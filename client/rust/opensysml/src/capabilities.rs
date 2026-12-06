@@ -70,8 +70,8 @@ pub const CAPABILITY_SYMBOL_WRITTEN_FACTS: &str = "symbol_written_facts";
 pub const CAPABILITY_SYMBOL_DERIVED_READS: &str = "symbol_derived_reads";
 /// The `GetElementProperties` RPC: an element's metamodel properties by their specification names.
 pub const CAPABILITY_ELEMENT_PROPERTIES: &str = "element_properties";
-/// `include_implied` honoured: the named properties are derived over the model with its implied
-/// relationships included.
+/// The `include_implied` of `GetElementPropertiesRequest`, and of a `GetSymbolRequest` naming
+/// properties, honoured: implied relationships read as elements.
 pub const CAPABILITY_ELEMENT_PROPERTIES_IMPLIED: &str = "element_properties_implied";
 /// A valueless feature of a value type as `Value.unset`.
 pub const CAPABILITY_UNSET_VALUE: &str = "unset_value";

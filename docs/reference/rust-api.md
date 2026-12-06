@@ -126,6 +126,8 @@ for instance in built.instances() {
 A qualified name and an element id can be spelled alike (`package Col__V__c_pend0` beside the
 unnamed connector end reported under that id), so `symbol_by_name` and `symbol_by_element_id`, or
 `SymbolOptions::lookup` and `element_properties_of` with a `Lookup`, state which the string is;
+`element_properties_read` takes an `ElementRead`, whose `include_implied` reads the implied
+relationships as elements too (`element_properties_implied`);
 `Lookup::Either`, the default, is the legacy form that reads a name first. Navigation over
 children, members and specialization targets asks by element id, and a service without
 `symbol_lookup_kind` is asked in the legacy form.

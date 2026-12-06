@@ -1251,6 +1251,16 @@ impl Lookup {
     }
 }
 
+/// How an element's properties are read: what the string names, and over which model.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ElementRead {
+    /// What the element string names.
+    pub lookup: Lookup,
+    /// Read the model with its implied relationships included as elements; needs
+    /// `element_properties_implied`.
+    pub include_implied: bool,
+}
+
 /// One member of a symbol, own or inherited.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Member {

@@ -144,6 +144,12 @@ public sealed class Capabilities : IEquatable<Capabilities>
     public const string ElementProperties = "element_properties";
 
     /// <summary>
+    /// Names the capability of honouring the <c>include_implied</c> of GetElementPropertiesRequest, and of a GetSymbolRequest
+    /// naming properties, which reads the model with its implied relationships included as elements. Without it the field is ignored.
+    /// </summary>
+    public const string ElementPropertiesImplied = "element_properties_implied";
+
+    /// <summary>
     /// Names the ListEngines RPC, the <c>engine</c> field of the verification and sweep requests, and the
     /// <c>engine</c>, <c>strength</c> and <c>bounds</c> fields of their responses and of every Verdict.
     /// </summary>
@@ -417,12 +423,6 @@ public sealed class Capabilities : IEquatable<Capabilities>
     /// properties a call names are derived on the symbol, as GetElementProperties derives them. Without it they are ignored.
     /// </summary>
     public const string SymbolDerivedReads = "symbol_derived_reads";
-
-    /// <summary>
-    /// Names the capability of honouring include_implied: the named properties are derived over the model with its implied
-    /// relationships included. Without it they are derived over the written relationships only.
-    /// </summary>
-    public const string ElementPropertiesImplied = "element_properties_implied";
 
     /// <summary>
     /// Names the capability of honouring the <c>lookup</c> of GetSymbolRequest and GetElementPropertiesRequest, which states

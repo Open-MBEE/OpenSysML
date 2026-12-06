@@ -2539,6 +2539,56 @@ class ApiIntegrationTest {
       """;
 
   @Test
+  void readsImpliedRelationshipsAsElementsOnlyWhenAskedFor() {
+    assertTrue(connection.capabilities().has(Capabilities.ELEMENT_PROPERTIES_IMPLIED));
+    Model model =
+        connection.parse(
+            "package P { action def Shorthand { action a1; action a2; first a1; then a2; } }");
+    ElementRef succession =
+        model
+            .elementProperties(Lookup.QUALIFIED_NAME, "P::Shorthand", "ownedMember")
+            .get("ownedMember")
+            .orElseThrow()
+            .elements()
+            .stream()
+            .filter(member -> member.metaclass().equals("SuccessionAsUsage"))
+            .findFirst()
+            .orElseThrow();
+    List<ElementRef> ends =
+        model
+            .elementProperties(Lookup.ELEMENT_ID, succession.id(), "connectorEnd")
+            .get("connectorEnd")
+            .orElseThrow()
+            .elements();
+    assertEquals(2, ends.size());
+    String first = ends.get(0).id();
+    String property = "ownedReferenceSubsetting";
+    assertTrue(
+        model
+            .elementProperties(Lookup.ELEMENT_ID, first, property)
+            .get(property)
+            .orElseThrow()
+            .elements()
+            .isEmpty());
+    List<ElementRef> implied =
+        model
+            .elementPropertiesWithImplied(Lookup.ELEMENT_ID, first, property)
+            .get(property)
+            .orElseThrow()
+            .elements();
+    assertEquals(1, implied.size());
+    List<ElementRef> referenced =
+        model
+            .elementPropertiesWithImplied(
+                Lookup.ELEMENT_ID, implied.get(0).id(), "referencedFeature")
+            .get("referencedFeature")
+            .orElseThrow()
+            .elements();
+    assertEquals(
+        List.of("P::Shorthand::a1"), referenced.stream().map(ElementRef::qualifiedName).toList());
+  }
+
+  @Test
   void readsAnElementsPropertiesBySpecificationNameAndAcceptsTheIdsBack() {
     assertTrue(connection.capabilities().has(Capabilities.ELEMENT_PROPERTIES));
     Model model = connection.parse(PROPERTIES);
@@ -2700,6 +2750,12 @@ class ApiIntegrationTest {
       assertEquals(
           Capabilities.ELEMENT_PROPERTIES,
           assertThrows(CapabilityException.class, () -> model.elementProperties("Demo::m"))
+              .capability());
+      assertEquals(
+          Capabilities.ELEMENT_PROPERTIES,
+          assertThrows(
+                  CapabilityException.class,
+                  () -> model.elementPropertiesWithImplied(Lookup.EITHER, "Demo::m"))
               .capability());
       assertEquals(
           Capabilities.INSTANCE_PATHS,

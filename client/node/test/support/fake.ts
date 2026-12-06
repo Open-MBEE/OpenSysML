@@ -3,6 +3,7 @@
 // process to spawn.
 
 import type { Transport } from "@connectrpc/connect";
+import * as capabilities from "../../src/core/capabilities.js";
 import { Connection } from "../../src/core/connection.js";
 
 /** The ServerInfo the fake service reports. */
@@ -11,61 +12,15 @@ export interface FakeInfo {
   capabilities: string[];
 }
 
-export const ALL_CAPABILITIES = [
-  "parse_sources",
-  "parse_sources_keep",
-  "inline_language",
-  "strict_conformance",
-  "convert",
-  "migrate",
-  "query",
-  "query_order_by",
-  "document_query",
-  "render_document",
-  "render_document_html",
-  "render_document_asciidoc",
-  "verification",
-  "verification_questions",
-  "engines",
-  "schedule",
-  "schedule_explore",
-  "performer",
-  "state_trace",
-  "feature_values",
-  "complex_values",
-  "structured_values",
-  "measurement_refs",
-  "function_values",
-  "metaobject_values",
-  "infinity_value",
-  "set_values",
-  "tensor_values",
-  "enum_values",
-  "unset_value",
-  "undetermined_value",
-  "coordinate_frame_values",
-  "render_node_shape",
-  "big_int_values",
-  "apply_edits",
-  "edit_documents",
-  "authoring",
-  "connection_authoring",
-  "satisfy_authoring",
-  "requirement_constraint_authoring",
-  "transition_authoring",
-  "verification_objective_authoring",
-  "metadata_authoring",
-  "metadata_prefix_authoring",
-  "sequence_authoring",
-  "action_body_statement_authoring",
-  "import_authoring",
-  "documentation_authoring",
-  "comment_authoring",
-  "member_modifiers",
-  "implicit_parameters",
-  "constraint_body_authoring",
-  "state_action_authoring",
-];
+/** Every capability the client names, read from its exported constants so a new one is advertised without an edit here. */
+export const ALL_CAPABILITIES: string[] = Object.entries(capabilities)
+  .filter(([name, value]) => name.startsWith("CAPABILITY_") && typeof value === "string")
+  .map(([, value]) => value as string);
+
+/** ALL_CAPABILITIES with `absent` left out: a service that lacks them. */
+export function capabilitiesWithout(...absent: string[]): string[] {
+  return ALL_CAPABILITIES.filter((name) => !absent.includes(name));
+}
 
 /**
  * A transport whose `unary` answers GetServerInfo with `info` and every other

@@ -1,9 +1,10 @@
 package codes
 
-// The sources the identity and diagram-layout codes cite.
+// The sources the identity, diagram-layout and rendering codes cite.
 const (
 	specElementIdentity = "SysML v2 API and Services (element identity)"
 	specDiagramLayout   = "OpenSysML diagram layout library"
+	specRenderings      = "OpenSysML renderings library"
 )
 
 // constraintCodes are the codes of the constraint tier: the well-formedness
@@ -645,6 +646,14 @@ var constraintCodes = []Entry{
 		Meaning: "Two annotations of one kind place the same element on the same view; the first stated applies. " +
 			"Drop the second.",
 		Spec: specDiagramLayout,
+	},
+	{
+		Code: "view-connection-context", Tier: TierConstraint, Severity: "warning",
+		Summary: "a ConnectionContext annotation that follows no connection",
+		Meaning: "`OpenSysMLRenderings::ConnectionContext` makes the interconnection view whose body it sits in also draw what its exposed elements are connected to. " +
+			"This one annotates something that is no view, sits outside the view's body or sits in a view that is rendered as another kind, so the view draws only what it exposes. " +
+			"State it in the body of an interconnection view.",
+		Spec: specRenderings,
 	},
 	{
 		Code: "control-node-owner", Tier: TierConstraint, Severity: "error",

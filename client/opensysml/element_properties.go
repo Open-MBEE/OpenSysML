@@ -18,8 +18,8 @@ type ElementProperties struct {
 	ExcludedDocuments []ExcludedDocument
 }
 
-// ExcludedDocument is a document ElementProperties left out of the model: one the
-// parser could not read whole, or one declaring a top-level name again.
+// ExcludedDocument is a document ElementProperties left out of the model: one the parser could not
+// read whole, one the element form cannot write, or one declaring an element an earlier document declares.
 type ExcludedDocument struct {
 	Document string
 	Error    string
@@ -136,6 +136,14 @@ func (c *client) ElementPropertiesByID(ctx context.Context, model *Model, id str
 
 func (c *client) ElementPropertiesIncludingImplied(ctx context.Context, model *Model, element string, properties ...string) (*ElementProperties, error) {
 	return c.elementProperties(ctx, model, pb.LookupKind_LOOKUP_KIND_UNSPECIFIED, element, properties, true)
+}
+
+func (c *client) ElementPropertiesByNameIncludingImplied(ctx context.Context, model *Model, name string, properties ...string) (*ElementProperties, error) {
+	return c.elementProperties(ctx, model, pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME, name, properties, true)
+}
+
+func (c *client) ElementPropertiesByIDIncludingImplied(ctx context.Context, model *Model, id string, properties ...string) (*ElementProperties, error) {
+	return c.elementProperties(ctx, model, pb.LookupKind_LOOKUP_KIND_ELEMENT_ID, id, properties, true)
 }
 
 // elementProperties reads element as the kind lookup states, which a service without the

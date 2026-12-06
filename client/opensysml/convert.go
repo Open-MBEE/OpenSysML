@@ -558,6 +558,19 @@ func instanceFromProto(inst *pb.Instance) *Instance {
 	return out
 }
 
+// instantiationFromProto is an instance graph as the client answers it.
+func instantiationFromProto(root *pb.Instance, all []*pb.Instance, diagnostics []*pb.Diagnostic) *Instantiation {
+	instances := make([]*Instance, 0, len(all))
+	for _, inst := range all {
+		instances = append(instances, instanceFromProto(inst))
+	}
+	return &Instantiation{
+		Root:        instanceFromProto(root),
+		Instances:   instances,
+		Diagnostics: diagnosticsFromProto(diagnostics),
+	}
+}
+
 func instancePathsFromProto(resp *pb.InstancePathsResponse) *InstancePaths {
 	out := &InstancePaths{Truncated: resp.Truncated}
 	for _, path := range resp.Paths {

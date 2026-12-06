@@ -134,6 +134,7 @@ read.get("inheritedFeature").orElseThrow().elements();   // ElementRefs, whose i
 read.get("isAbstract").orElseThrow().value();            // Optional<PropertyValue>: Bool, Text, Integer, Real, Number, Element
 read.get("connectorEnd").orElseThrow().unsupported();    // why a property has no values, when it cannot be answered
 model.elementProperties("Demo::Pair::@2");               // an unnamed member by position; no names reads every property
+model.elementPropertiesWithImplied(Lookup.ELEMENT_ID, endId, "ownedReferenceSubsetting");  // implied relationships read as elements (element_properties_implied)
 
 Instantiation built = model.instantiate("Demo::sedan");
 Instance engine = built.resolve(reference).orElseThrow();

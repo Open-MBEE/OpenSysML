@@ -5,7 +5,9 @@
   <diagram id="MixedExamples-mixedDiagram" name="MixedExamples::mixedDiagram">
     <mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1256" pageHeight="1169" math="0" shadow="0">
       <root>
-        <mxCell id="0"/>
+        <object label="" view="MixedExamples::mixedDiagram" render="depth=0" id="0">
+          <mxCell/>
+        </object>
         <mxCell id="1" parent="0"/>
         <mxCell id="frame" value="«view» MixedExamples::mixedDiagram" style="shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;width=310;height=40;" vertex="1" parent="1">
             <mxGeometry width="1256" height="1169" as="geometry"/>
@@ -13,91 +15,91 @@
         <mxCell id="frame_tr" value="expose MixedExamples" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="1">
             <mxGeometry x="1072" width="184" height="36" as="geometry"/>
         </mxCell>
-        <object id="n0" label="«package»&#xA;MixedExamples" fqn="MixedExamples" kind="package" view="MixedExamples::mixedDiagram" link="mixed.sysml:1">
+        <object id="n0" label="«package»&#xA;MixedExamples" fqn="MixedExamples" kind="package" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:1">
           <mxCell style="swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;rounded=1;arcSize=10;" vertex="1" parent="1">
             <mxGeometry x="50" y="50" width="1156" height="852" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n19" label="«port def»&#xA;FluidPort" fqn="MixedExamples::FluidPort" kind="port def" view="MixedExamples::mixedDiagram" link="mixed.sysml:5">
+        <object id="n19" label="«port def»&#xA;FluidPort" fqn="MixedExamples::FluidPort" kind="port def" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:5">
           <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n0">
             <mxGeometry x="16" y="92" width="100" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n20" label="«part def»&#xA;BaseUnit" fqn="MixedExamples::BaseUnit" kind="part def" view="MixedExamples::mixedDiagram" link="mixed.sysml:6">
+        <object id="n20" label="«part def»&#xA;BaseUnit" fqn="MixedExamples::BaseUnit" kind="part def" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:6">
           <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n0">
             <mxGeometry x="166" y="92" width="90" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n21" label="«part def»&#xA;Pump" fqn="MixedExamples::Pump" kind="part def" view="MixedExamples::mixedDiagram" link="mixed.sysml:8">
+        <object id="n21" label="«part def»&#xA;Pump" fqn="MixedExamples::Pump" kind="part def" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:8">
           <mxCell style="swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;" vertex="1" parent="n0">
             <mxGeometry x="306" y="92" width="104" height="145" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n22" label="«port»&#xA;outlet" fqn="MixedExamples::Pump::outlet" kind="port" view="MixedExamples::mixedDiagram" link="mixed.sysml:9">
+        <object id="n22" label="«port»&#xA;outlet" fqn="MixedExamples::Pump::outlet" kind="port" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:9">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n21">
             <mxGeometry x="16" y="92" width="72" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n23" label="«part def»&#xA;Tank" fqn="MixedExamples::Tank" kind="part def" view="MixedExamples::mixedDiagram" link="mixed.sysml:12">
+        <object id="n23" label="«part def»&#xA;Tank" fqn="MixedExamples::Tank" kind="part def" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:12">
           <mxCell style="swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;" vertex="1" parent="n0">
             <mxGeometry x="460" y="92" width="100" height="145" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n24" label="«port»&#xA;inlet" fqn="MixedExamples::Tank::inlet" kind="port" view="MixedExamples::mixedDiagram" link="mixed.sysml:13">
+        <object id="n24" label="«port»&#xA;inlet" fqn="MixedExamples::Tank::inlet" kind="port" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:13">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n23">
             <mxGeometry x="16" y="92" width="63" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n25" label="«part def»&#xA;Plant" fqn="MixedExamples::Plant" kind="part def" view="MixedExamples::mixedDiagram" link="mixed.sysml:16">
+        <object id="n25" label="«part def»&#xA;Plant" fqn="MixedExamples::Plant" kind="part def" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:16">
           <mxCell style="swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;" vertex="1" parent="n0">
             <mxGeometry x="610" y="92" width="190" height="145" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n26" label="«part»&#xA;pump" fqn="MixedExamples::Plant::pump" kind="part" view="MixedExamples::mixedDiagram" link="mixed.sysml:17">
+        <object id="n26" label="«part»&#xA;pump" fqn="MixedExamples::Plant::pump" kind="part" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:17">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n25">
             <mxGeometry x="16" y="92" width="54" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n26:n26.0" label="^outlet" fqn="MixedExamples::Pump::outlet" kind="port" view="MixedExamples::mixedDiagram" link="mixed.sysml:9">
+        <object id="n26:n26.0" label="^outlet" fqn="MixedExamples::Pump::outlet" kind="port" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:9">
           <mxCell style="rounded=0;whiteSpace=wrap;html=0;fontSize=10;labelPosition=center;verticalLabelPosition=top;align=center;verticalAlign=bottom;" vertex="1" parent="n26">
             <mxGeometry x="0.5" y="0" width="12" height="12" relative="1" as="geometry">
               <mxPoint x="-6" y="-6" as="offset"/>
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="n27" label="«part»&#xA;tank" fqn="MixedExamples::Plant::tank" kind="part" view="MixedExamples::mixedDiagram" link="mixed.sysml:18">
+        <object id="n27" label="«part»&#xA;tank" fqn="MixedExamples::Plant::tank" kind="part" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:18">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n25">
             <mxGeometry x="120" y="92" width="54" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n27:n27.0" label="^inlet" fqn="MixedExamples::Tank::inlet" kind="port" view="MixedExamples::mixedDiagram" link="mixed.sysml:13">
+        <object id="n27:n27.0" label="^inlet" fqn="MixedExamples::Tank::inlet" kind="port" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:13">
           <mxCell style="rounded=0;whiteSpace=wrap;html=0;fontSize=10;labelPosition=center;verticalLabelPosition=top;align=center;verticalAlign=bottom;" vertex="1" parent="n27">
             <mxGeometry x="0.5" y="0" width="12" height="12" relative="1" as="geometry">
               <mxPoint x="-6" y="-6" as="offset"/>
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="n28" label="«connection def»&#xA;Connection" fqn="MixedExamples::Connection" kind="connection def" view="MixedExamples::mixedDiagram" link="mixed.sysml:22">
+        <object id="n28" label="«connection def»&#xA;Connection" fqn="MixedExamples::Connection" kind="connection def" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:22">
           <mxCell style="swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;" vertex="1" parent="n0">
             <mxGeometry x="16" y="287" width="234" height="145" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n29" label="«end part»&#xA;a" fqn="MixedExamples::Connection::a" kind="end part" view="MixedExamples::mixedDiagram" link="mixed.sysml:23">
+        <object id="n29" label="«end part»&#xA;a" fqn="MixedExamples::Connection::a" kind="end part" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:23">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n28">
             <mxGeometry x="16" y="92" width="76" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n30" label="«end part»&#xA;b" fqn="MixedExamples::Connection::b" kind="end part" view="MixedExamples::mixedDiagram" link="mixed.sysml:24">
+        <object id="n30" label="«end part»&#xA;b" fqn="MixedExamples::Connection::b" kind="end part" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:24">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n28">
             <mxGeometry x="142" y="92" width="76" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n1" label="«state def»&#xA;Ready&#xA;declares no states" fqn="MixedExamples::Ready" kind="state def" view="MixedExamples::mixedDiagram" link="mixed.sysml:27">
+        <object id="n1" label="«state def»&#xA;Ready&#xA;declares no states" fqn="MixedExamples::Ready" kind="state def" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:27">
           <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n0">
             <mxGeometry x="300" y="287" width="168" height="54" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n2" label="«state def»&#xA;Modes" fqn="MixedExamples::Modes" kind="state def" view="MixedExamples::mixedDiagram" link="mixed.sysml:29">
+        <object id="n2" label="«state def»&#xA;Modes" fqn="MixedExamples::Modes" kind="state def" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:29">
           <mxCell style="swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;" vertex="1" parent="n0">
             <mxGeometry x="518" y="287" width="177" height="187" as="geometry"/>
           </mxCell>
@@ -105,62 +107,62 @@
         <mxCell id="n2:c0" value="state transition" style="text;html=0;whiteSpace=wrap;strokeColor=inherit;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;portConstraint=eastwest;" vertex="1" parent="n2">
           <mxGeometry y="42" width="177" height="25" as="geometry"/>
         </mxCell>
-        <object id="n4" label="start" fqn="MixedExamples::Modes::start" kind="start" view="MixedExamples::mixedDiagram">
+        <object id="n4" label="start" fqn="MixedExamples::Modes::start" kind="start" view="MixedExamples::mixedDiagram" render="depth=0">
           <mxCell style="ellipse;html=0;fillColor=#000000;strokeColor=#000000;" vertex="1" parent="n2">
             <mxGeometry x="16" y="117" width="20" height="20" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n3" label="«state»&#xA;ready&#xA;initial" fqn="MixedExamples::Modes::ready" kind="state" view="MixedExamples::mixedDiagram" link="mixed.sysml:31">
+        <object id="n3" label="«state»&#xA;ready&#xA;initial" fqn="MixedExamples::Modes::ready" kind="state" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:31">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n2">
             <mxGeometry x="86" y="117" width="75" height="54" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n5" label="«action def»&#xA;Operate" fqn="MixedExamples::Operate" kind="action def" view="MixedExamples::mixedDiagram" link="mixed.sysml:34">
+        <object id="n5" label="«action def»&#xA;Operate" fqn="MixedExamples::Operate" kind="action def" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:34">
           <mxCell style="swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;" vertex="1" parent="n0">
             <mxGeometry x="745" y="287" width="174" height="225" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n6" label="initial" fqn="MixedExamples::Operate::start" kind="initial" view="MixedExamples::mixedDiagram" link="mixed.sysml:35">
+        <object id="n6" label="initial" fqn="MixedExamples::Operate::start" kind="initial" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:35">
           <mxCell style="ellipse;html=0;fillColor=#000000;strokeColor=#000000;" vertex="1" parent="n5">
             <mxGeometry x="16" y="92" width="20" height="20" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n7" label="«action»&#xA;&#39;step&#39;" fqn="MixedExamples::Operate::&#39;step&#39;" kind="action" view="MixedExamples::mixedDiagram" link="mixed.sysml:36">
+        <object id="n7" label="«action»&#xA;&#39;step&#39;" fqn="MixedExamples::Operate::&#39;step&#39;" kind="action" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:36">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n5">
             <mxGeometry x="86" y="92" width="72" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n8" label="final" fqn="MixedExamples::Operate::done" kind="final" view="MixedExamples::mixedDiagram" link="mixed.sysml:37">
+        <object id="n8" label="final" fqn="MixedExamples::Operate::done" kind="final" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:37">
           <mxCell style="ellipse;shape=endState;html=0;fillColor=#000000;strokeColor=#000000;" vertex="1" parent="n5">
             <mxGeometry x="16" y="179" width="30" height="30" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n9" label="«use case def»&#xA;Inspection" fqn="MixedExamples::Inspection" kind="use case def" view="MixedExamples::mixedDiagram" link="mixed.sysml:42">
+        <object id="n9" label="«use case def»&#xA;Inspection" fqn="MixedExamples::Inspection" kind="use case def" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:42">
           <mxCell style="ellipse;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n0">
             <mxGeometry x="969" y="287" width="109" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n10" label="«subject»&#xA;plant" fqn="MixedExamples::Inspection::plant" kind="subject" view="MixedExamples::mixedDiagram" link="mixed.sysml:43">
+        <object id="n10" label="«subject»&#xA;plant" fqn="MixedExamples::Inspection::plant" kind="subject" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:43">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n0">
             <mxGeometry x="16" y="562" width="70" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n11" label="«actor»&#xA;operator" fqn="MixedExamples::Inspection::operator" kind="actor" view="MixedExamples::mixedDiagram" link="mixed.sysml:44">
+        <object id="n11" label="«actor»&#xA;operator" fqn="MixedExamples::Inspection::operator" kind="actor" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:44">
           <mxCell style="shape=umlActor;html=0;whiteSpace=wrap;verticalLabelPosition=bottom;verticalAlign=top;" vertex="1" parent="n0">
             <mxGeometry x="136" y="562" width="90" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n12" label="objective&#xA;Inspect the plant and report its operating state." kind="objective" view="MixedExamples::mixedDiagram" link="mixed.sysml:45">
+        <object id="n12" label="objective&#xA;Inspect the plant and report its operating state." kind="objective" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:45">
           <mxCell style="shape=note;html=0;whiteSpace=wrap;size=14;align=left;verticalAlign=top;spacing=4;" vertex="1" parent="n0">
             <mxGeometry x="276" y="562" width="428" height="42" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n13" label="«perform action»&#xA;run&#xA;declares no nodes" fqn="MixedExamples::Inspection::run" kind="perform action" view="MixedExamples::mixedDiagram" link="mixed.sysml:48">
+        <object id="n13" label="«perform action»&#xA;run&#xA;declares no nodes" fqn="MixedExamples::Inspection::run" kind="perform action" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:48">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n0">
             <mxGeometry x="754" y="562" width="159" height="54" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n14" label="«exhibit state»&#xA;mode" fqn="MixedExamples::Inspection::mode" kind="exhibit state" view="MixedExamples::mixedDiagram" link="mixed.sysml:49">
+        <object id="n14" label="«exhibit state»&#xA;mode" fqn="MixedExamples::Inspection::mode" kind="exhibit state" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:49">
           <mxCell style="swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;rounded=1;arcSize=10;" vertex="1" parent="n0">
             <mxGeometry x="963" y="562" width="177" height="187" as="geometry"/>
           </mxCell>
@@ -168,32 +170,32 @@
         <mxCell id="n14:c0" value="state transition" style="text;html=0;whiteSpace=wrap;strokeColor=inherit;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;portConstraint=eastwest;" vertex="1" parent="n14">
           <mxGeometry y="42" width="177" height="25" as="geometry"/>
         </mxCell>
-        <object id="n16" label="start" fqn="MixedExamples::Inspection::mode::start" kind="start" view="MixedExamples::mixedDiagram">
+        <object id="n16" label="start" fqn="MixedExamples::Inspection::mode::start" kind="start" view="MixedExamples::mixedDiagram" render="depth=0">
           <mxCell style="ellipse;html=0;fillColor=#000000;strokeColor=#000000;" vertex="1" parent="n14">
             <mxGeometry x="16" y="117" width="20" height="20" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n15" label="«state»&#xA;^ready&#xA;initial" fqn="MixedExamples::Modes::ready" kind="state" view="MixedExamples::mixedDiagram" link="mixed.sysml:31">
+        <object id="n15" label="«state»&#xA;^ready&#xA;initial" fqn="MixedExamples::Modes::ready" kind="state" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:31">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n14">
             <mxGeometry x="86" y="117" width="75" height="54" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n31" label="«part def»&#xA;Person" fqn="MixedExamples::Person" kind="part def" view="MixedExamples::mixedDiagram" link="mixed.sysml:52">
+        <object id="n31" label="«part def»&#xA;Person" fqn="MixedExamples::Person" kind="part def" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:52">
           <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n0">
             <mxGeometry x="16" y="799" width="76" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n17" label="«view»&#xA;mixedDiagram" fqn="MixedExamples::mixedDiagram" kind="view" view="MixedExamples::mixedDiagram" link="mixed.sysml:54">
+        <object id="n17" label="«view»&#xA;mixedDiagram" fqn="MixedExamples::mixedDiagram" kind="view" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:54">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n0">
             <mxGeometry x="142" y="799" width="127" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n18" label="«view»&#xA;mixedLayout" fqn="MixedExamples::mixedLayout" kind="view" view="MixedExamples::mixedDiagram" link="mixed.sysml:59">
+        <object id="n18" label="«view»&#xA;mixedLayout" fqn="MixedExamples::mixedLayout" kind="view" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:59">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n0">
             <mxGeometry x="319" y="799" width="118" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="e0" label="" kind="transition" view="MixedExamples::mixedDiagram" link="mixed.sysml:30">
+        <object id="e0" label="" kind="transition" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:30">
           <mxCell style="edgeStyle=none;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0;entryY=0.7593;entryPerimeter=0;rounded=0;html=0;endArrow=open;" edge="1" parent="1" source="n4" target="n3">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -202,7 +204,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e1" label="" kind="succession" view="MixedExamples::mixedDiagram" link="mixed.sysml:38">
+        <object id="e1" label="" kind="succession" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:38">
           <mxCell style="edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.2432;entryPerimeter=0;rounded=0;html=0;dashed=1;endArrow=open;" edge="1" parent="1" source="n6" target="n7">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -212,7 +214,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e2" label="" kind="succession" view="MixedExamples::mixedDiagram" link="mixed.sysml:39">
+        <object id="e2" label="" kind="succession" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:39">
           <mxCell style="edgeStyle=none;exitX=0.5;exitY=1;exitPerimeter=0;entryX=1;entryY=0.2667;entryPerimeter=0;rounded=0;html=0;dashed=1;endArrow=open;" edge="1" parent="1" source="n7" target="n8">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -221,7 +223,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e3" label="«subject»" kind="association" view="MixedExamples::mixedDiagram" link="mixed.sysml:43">
+        <object id="e3" label="«subject»" kind="association" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:43">
           <mxCell style="edgeStyle=none;exitX=0;exitY=0.5135;exitPerimeter=0;entryX=1;entryY=0.2432;entryPerimeter=0;rounded=0;html=0;endArrow=none;" edge="1" parent="1" source="n9" target="n10">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -233,7 +235,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e4" label="" kind="association" view="MixedExamples::mixedDiagram" link="mixed.sysml:44">
+        <object id="e4" label="" kind="association" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:44">
           <mxCell style="edgeStyle=none;exitX=0.5;exitY=0;exitPerimeter=0;entryX=0.2477;entryY=1;entryPerimeter=0;rounded=0;html=0;endArrow=none;" edge="1" parent="1" source="n11" target="n9">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -243,7 +245,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e5" label="" kind="anchor" view="MixedExamples::mixedDiagram" link="mixed.sysml:45">
+        <object id="e5" label="" kind="anchor" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:45">
           <mxCell style="edgeStyle=none;exitX=0.5046;exitY=1;exitPerimeter=0;entryX=1;entryY=0.2619;entryPerimeter=0;rounded=0;html=0;dashed=1;endArrow=none;" edge="1" parent="1" source="n9" target="n12">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -254,7 +256,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e6" label="" kind="transition" view="MixedExamples::mixedDiagram" link="mixed.sysml:30">
+        <object id="e6" label="" kind="transition" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:30">
           <mxCell style="edgeStyle=none;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0;entryY=0.7593;entryPerimeter=0;rounded=0;html=0;endArrow=open;" edge="1" parent="1" source="n16" target="n15">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -263,7 +265,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e7" label="" fqn="MixedExamples::Plant::supply" kind="connection" view="MixedExamples::mixedDiagram" link="mixed.sysml:19">
+        <object id="e7" label="" fqn="MixedExamples::Plant::supply" kind="connection" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:19">
           <mxCell style="edgeStyle=none;exitX=0.5;exitY=0.0833;exitPerimeter=0;entryX=0.5;entryY=0.0833;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="1" source="n26:n26.0" target="n27:n27.0">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -273,17 +275,17 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e8" label="" kind="containment" view="MixedExamples::mixedDiagram" link="mixed.sysml:5">
+        <object id="e8" label="" kind="containment" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:5">
           <mxCell style="edgeStyle=none;exitX=0.0571;exitY=0.0493;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=circlePlus;startFill=0;endArrow=none;" edge="1" parent="1" source="n0" target="n19">
             <mxGeometry relative="1" as="geometry"/>
           </mxCell>
         </object>
-        <object id="e9" label="" kind="containment" view="MixedExamples::mixedDiagram" link="mixed.sysml:6">
+        <object id="e9" label="" kind="containment" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:6">
           <mxCell style="edgeStyle=none;exitX=0.1825;exitY=0.0493;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=circlePlus;startFill=0;endArrow=none;" edge="1" parent="1" source="n0" target="n20">
             <mxGeometry relative="1" as="geometry"/>
           </mxCell>
         </object>
-        <object id="e10" label="" kind="containment" view="MixedExamples::mixedDiagram" link="mixed.sysml:8">
+        <object id="e10" label="" kind="containment" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:8">
           <mxCell style="edgeStyle=none;exitX=0.3097;exitY=0.0493;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=circlePlus;startFill=0;endArrow=none;" edge="1" parent="1" source="n0" target="n21">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -293,22 +295,22 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e11" label="" kind="reference" view="MixedExamples::mixedDiagram" link="mixed.sysml:9">
+        <object id="e11" label="" kind="reference" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:9">
           <mxCell style="edgeStyle=none;exitX=0.5;exitY=0.2897;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=diamondThin;startFill=0;endArrow=none;" edge="1" parent="1" source="n21" target="n22">
             <mxGeometry relative="1" as="geometry"/>
           </mxCell>
         </object>
-        <object id="e12" label="" kind="containment" view="MixedExamples::mixedDiagram" link="mixed.sysml:12">
+        <object id="e12" label="" kind="containment" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:12">
           <mxCell style="edgeStyle=none;exitX=0.4412;exitY=0.0493;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=circlePlus;startFill=0;endArrow=none;" edge="1" parent="1" source="n0" target="n23">
             <mxGeometry relative="1" as="geometry"/>
           </mxCell>
         </object>
-        <object id="e13" label="" kind="reference" view="MixedExamples::mixedDiagram" link="mixed.sysml:13">
+        <object id="e13" label="" kind="reference" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:13">
           <mxCell style="edgeStyle=none;exitX=0.475;exitY=0.2897;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=diamondThin;startFill=0;endArrow=none;" edge="1" parent="1" source="n23" target="n24">
             <mxGeometry relative="1" as="geometry"/>
           </mxCell>
         </object>
-        <object id="e14" label="" kind="containment" view="MixedExamples::mixedDiagram" link="mixed.sysml:16">
+        <object id="e14" label="" kind="containment" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:16">
           <mxCell style="edgeStyle=none;exitX=0.6099;exitY=0.0493;exitPerimeter=0;entryX=0.75;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=circlePlus;startFill=0;endArrow=none;" edge="1" parent="1" source="n0" target="n25">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -318,32 +320,32 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e15" label="" kind="composition" view="MixedExamples::mixedDiagram" link="mixed.sysml:17">
+        <object id="e15" label="" kind="composition" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:17">
           <mxCell style="edgeStyle=none;exitX=0.2263;exitY=0.2897;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=diamondThin;startFill=1;endArrow=none;" edge="1" parent="1" source="n25" target="n26">
             <mxGeometry relative="1" as="geometry"/>
           </mxCell>
         </object>
-        <object id="e16" label="" kind="composition" view="MixedExamples::mixedDiagram" link="mixed.sysml:18">
+        <object id="e16" label="" kind="composition" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:18">
           <mxCell style="edgeStyle=none;exitX=0.7737;exitY=0.2897;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=diamondThin;startFill=1;endArrow=none;" edge="1" parent="1" source="n25" target="n27">
             <mxGeometry relative="1" as="geometry"/>
           </mxCell>
         </object>
-        <object id="e17" label="" kind="containment" view="MixedExamples::mixedDiagram" link="mixed.sysml:22">
+        <object id="e17" label="" kind="containment" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:22">
           <mxCell style="edgeStyle=none;exitX=0.1151;exitY=0.0493;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=circlePlus;startFill=0;endArrow=none;" edge="1" parent="1" source="n0" target="n28">
             <mxGeometry relative="1" as="geometry"/>
           </mxCell>
         </object>
-        <object id="e18" label="" kind="reference" view="MixedExamples::mixedDiagram" link="mixed.sysml:23">
+        <object id="e18" label="" kind="reference" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:23">
           <mxCell style="edgeStyle=none;exitX=0.2308;exitY=0.2897;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=diamondThin;startFill=0;endArrow=none;" edge="1" parent="1" source="n28" target="n29">
             <mxGeometry relative="1" as="geometry"/>
           </mxCell>
         </object>
-        <object id="e19" label="" kind="reference" view="MixedExamples::mixedDiagram" link="mixed.sysml:24">
+        <object id="e19" label="" kind="reference" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:24">
           <mxCell style="edgeStyle=none;exitX=0.7692;exitY=0.2897;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=diamondThin;startFill=0;endArrow=none;" edge="1" parent="1" source="n28" target="n30">
             <mxGeometry relative="1" as="geometry"/>
           </mxCell>
         </object>
-        <object id="e20" label="" kind="containment" view="MixedExamples::mixedDiagram" link="mixed.sysml:27">
+        <object id="e20" label="" kind="containment" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:27">
           <mxCell style="edgeStyle=none;exitX=0.3322;exitY=0.0493;exitPerimeter=0;entryX=0.75;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=circlePlus;startFill=0;endArrow=none;" edge="1" parent="1" source="n0" target="n1">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -353,7 +355,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e21" label="" kind="containment" view="MixedExamples::mixedDiagram" link="mixed.sysml:29">
+        <object id="e21" label="" kind="containment" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:29">
           <mxCell style="edgeStyle=none;exitX=0.5247;exitY=0.0493;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=circlePlus;startFill=0;endArrow=none;" edge="1" parent="1" source="n0" target="n2">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -365,17 +367,17 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e22" label="" kind="containment" view="MixedExamples::mixedDiagram" link="mixed.sysml:34">
+        <object id="e22" label="" kind="containment" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:34">
           <mxCell style="edgeStyle=none;exitX=0.7197;exitY=0.0493;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=circlePlus;startFill=0;endArrow=none;" edge="1" parent="1" source="n0" target="n5">
             <mxGeometry relative="1" as="geometry"/>
           </mxCell>
         </object>
-        <object id="e23" label="" kind="containment" view="MixedExamples::mixedDiagram" link="mixed.sysml:42">
+        <object id="e23" label="" kind="containment" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:42">
           <mxCell style="edgeStyle=none;exitX=0.8854;exitY=0.0493;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=circlePlus;startFill=0;endArrow=none;" edge="1" parent="1" source="n0" target="n9">
             <mxGeometry relative="1" as="geometry"/>
           </mxCell>
         </object>
-        <object id="e24" label="" kind="containment" view="MixedExamples::mixedDiagram" link="mixed.sysml:52">
+        <object id="e24" label="" kind="containment" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:52">
           <mxCell style="edgeStyle=none;exitX=0.0467;exitY=0.0493;exitPerimeter=0;entryX=1;entryY=0.5;entryPerimeter=0;rounded=0;html=0;startArrow=circlePlus;startFill=0;endArrow=none;" edge="1" parent="1" source="n0" target="n31">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -388,7 +390,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e25" label="" kind="composition" view="MixedExamples::mixedDiagram" link="mixed.sysml:54">
+        <object id="e25" label="" kind="composition" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:54">
           <mxCell style="edgeStyle=none;exitX=0.1778;exitY=0.0493;exitPerimeter=0;entryX=0;entryY=0.25;entryPerimeter=0;rounded=0;html=0;startArrow=diamondThin;startFill=1;endArrow=none;" edge="1" parent="1" source="n0" target="n17">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -401,7 +403,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e26" label="" kind="composition" view="MixedExamples::mixedDiagram" link="mixed.sysml:59">
+        <object id="e26" label="" kind="composition" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:59">
           <mxCell style="edgeStyle=none;exitX=0.327;exitY=0.0493;exitPerimeter=0;entryX=0.25;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=diamondThin;startFill=1;endArrow=none;" edge="1" parent="1" source="n0" target="n18">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -415,7 +417,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e27" label="" kind="typing" view="MixedExamples::mixedDiagram" link="mixed.sysml:31">
+        <object id="e27" label="" kind="typing" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:31">
           <mxCell style="edgeStyle=none;exitX=0.5067;exitY=0;exitPerimeter=0;entryX=0.75;entryY=1;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="1" source="n3" target="n1">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -425,7 +427,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e28" label="" kind="typing" view="MixedExamples::mixedDiagram" link="mixed.sysml:43">
+        <object id="e28" label="" kind="typing" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:43">
           <mxCell style="edgeStyle=none;exitX=0.5;exitY=0;exitPerimeter=0;entryX=0;entryY=0.2207;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="1" source="n10" target="n25">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -438,7 +440,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e29" label="" kind="typing" view="MixedExamples::mixedDiagram" link="mixed.sysml:44">
+        <object id="e29" label="" kind="typing" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:44">
           <mxCell style="edgeStyle=none;exitX=0;exitY=0.5135;exitPerimeter=0;entryX=1;entryY=0.2432;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="1" source="n11" target="n31">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -448,7 +450,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e30" label="«perform»" kind="perform" view="MixedExamples::mixedDiagram" link="mixed.sysml:48">
+        <object id="e30" label="«perform»" kind="perform" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:48">
           <mxCell style="edgeStyle=none;exitX=0.5031;exitY=0;exitPerimeter=0;entryX=0.5;entryY=1;entryPerimeter=0;rounded=0;html=0;dashed=1;endArrow=open;" edge="1" parent="1" source="n13" target="n5">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -458,7 +460,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e31" label="«exhibit»" kind="exhibit" view="MixedExamples::mixedDiagram" link="mixed.sysml:49">
+        <object id="e31" label="«exhibit»" kind="exhibit" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:49">
           <mxCell style="edgeStyle=none;exitX=0;exitY=0.5027;exitPerimeter=0;entryX=1;entryY=0.2674;entryPerimeter=0;rounded=0;html=0;dashed=1;endArrow=open;" edge="1" parent="1" source="n14" target="n2">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -468,7 +470,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e32" label="" kind="specialization" view="MixedExamples::mixedDiagram" link="mixed.sysml:8">
+        <object id="e32" label="" kind="specialization" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:8">
           <mxCell style="edgeStyle=none;exitX=0;exitY=0.1448;exitPerimeter=0;entryX=1;entryY=0.5135;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="1" source="n21" target="n20">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -478,7 +480,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e33" label="" kind="typing" view="MixedExamples::mixedDiagram" link="mixed.sysml:9">
+        <object id="e33" label="" kind="typing" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:9">
           <mxCell style="edgeStyle=none;exitX=0;exitY=0.5135;exitPerimeter=0;entryX=0.5;entryY=1;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="1" source="n22" target="n19">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -487,7 +489,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e34" label="" kind="specialization" view="MixedExamples::mixedDiagram" link="mixed.sysml:12">
+        <object id="e34" label="" kind="specialization" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:12">
           <mxCell style="edgeStyle=none;exitX=0.5;exitY=0.2897;exitPerimeter=0;entryX=0.7556;entryY=1;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="1" source="n23" target="n20">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -497,7 +499,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e35" label="" kind="typing" view="MixedExamples::mixedDiagram" link="mixed.sysml:13">
+        <object id="e35" label="" kind="typing" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:13">
           <mxCell style="edgeStyle=none;exitX=0.5079;exitY=0;exitPerimeter=0;entryX=0.75;entryY=1;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="1" source="n24" target="n19">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -507,7 +509,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e36" label="" kind="specialization" view="MixedExamples::mixedDiagram" link="mixed.sysml:16">
+        <object id="e36" label="" kind="specialization" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:16">
           <mxCell style="edgeStyle=none;exitX=0.5;exitY=0;exitPerimeter=0;entryX=0.7556;entryY=0;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="1" source="n25" target="n20">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -517,7 +519,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e37" label="" kind="typing" view="MixedExamples::mixedDiagram" link="mixed.sysml:17">
+        <object id="e37" label="" kind="typing" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:17">
           <mxCell style="edgeStyle=none;exitX=0.5;exitY=0;exitPerimeter=0;entryX=1;entryY=0.2207;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="1" source="n26" target="n21">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -528,7 +530,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e38" label="" kind="typing" view="MixedExamples::mixedDiagram" link="mixed.sysml:18">
+        <object id="e38" label="" kind="typing" view="MixedExamples::mixedDiagram" render="depth=0" link="mixed.sysml:18">
           <mxCell style="edgeStyle=none;exitX=0.5;exitY=0;exitPerimeter=0;entryX=1;entryY=0.2207;entryPerimeter=0;rounded=0;html=0;endArrow=block;endFill=0;" edge="1" parent="1" source="n27" target="n23">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">

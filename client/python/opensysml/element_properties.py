@@ -88,8 +88,8 @@ class ElementProperty:
 
 @dataclass(frozen=True)
 class ExcludedDocument:
-    """A document the read left out of the model: one the parser could not read
-    whole, or one declaring a top-level name another document already declares."""
+    """A document the read left out of the model: one the parser could not read whole, one the
+    element form cannot write, or one declaring an element an earlier document declares."""
 
     document: str
     error: str

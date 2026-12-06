@@ -5984,6 +5984,133 @@ func (x *InstantiateResponse) GetInstances() []*Instance {
 	return nil
 }
 
+// GetInstanceRequest names one object of the model's population.
+type GetInstanceRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ModelHash string                 `protobuf:"bytes,1,opt,name=model_hash,json=modelHash,proto3" json:"model_hash,omitempty"`
+	// The object, by id or by path: NOT_FOUND when the population has no such
+	// id or name, INVALID_ARGUMENT when neither is given or the path ends nowhere.
+	Object        *DocumentObject `protobuf:"bytes,2,opt,name=object,proto3" json:"object,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetInstanceRequest) Reset() {
+	*x = GetInstanceRequest{}
+	mi := &file_sysml_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetInstanceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetInstanceRequest) ProtoMessage() {}
+
+func (x *GetInstanceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sysml_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetInstanceRequest.ProtoReflect.Descriptor instead.
+func (*GetInstanceRequest) Descriptor() ([]byte, []int) {
+	return file_sysml_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *GetInstanceRequest) GetModelHash() string {
+	if x != nil {
+		return x.ModelHash
+	}
+	return ""
+}
+
+func (x *GetInstanceRequest) GetObject() *DocumentObject {
+	if x != nil {
+		return x.Object
+	}
+	return nil
+}
+
+// GetInstanceResponse is the object's graph as Instantiate shapes and bounds
+// it; `reached_by` is unset for `instance` and relative to it for the others.
+type GetInstanceResponse struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Instance *Instance              `protobuf:"bytes,1,opt,name=instance,proto3" json:"instance,omitempty"`
+	// Every instance reachable from `instance`, including `instance` itself.
+	Instances []*Instance `protobuf:"bytes,2,rep,name=instances,proto3" json:"instances,omitempty"`
+	Error     string      `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
+	// The `graph-*` warnings of InstantiateResponse, for this graph.
+	Diagnostics   []*Diagnostic `protobuf:"bytes,4,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetInstanceResponse) Reset() {
+	*x = GetInstanceResponse{}
+	mi := &file_sysml_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetInstanceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetInstanceResponse) ProtoMessage() {}
+
+func (x *GetInstanceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sysml_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetInstanceResponse.ProtoReflect.Descriptor instead.
+func (*GetInstanceResponse) Descriptor() ([]byte, []int) {
+	return file_sysml_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *GetInstanceResponse) GetInstance() *Instance {
+	if x != nil {
+		return x.Instance
+	}
+	return nil
+}
+
+func (x *GetInstanceResponse) GetInstances() []*Instance {
+	if x != nil {
+		return x.Instances
+	}
+	return nil
+}
+
+func (x *GetInstanceResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *GetInstanceResponse) GetDiagnostics() []*Diagnostic {
+	if x != nil {
+		return x.Diagnostics
+	}
+	return nil
+}
+
 // InstancePathsRequest asks for every root-relative usage path that reaches
 // one object: the paths by which a client can address it, and so the parts
 // that share it. A port and the connector end referencing it, or an object and
@@ -6001,7 +6128,7 @@ type InstancePathsRequest struct {
 
 func (x *InstancePathsRequest) Reset() {
 	*x = InstancePathsRequest{}
-	mi := &file_sysml_proto_msgTypes[61]
+	mi := &file_sysml_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6013,7 +6140,7 @@ func (x *InstancePathsRequest) String() string {
 func (*InstancePathsRequest) ProtoMessage() {}
 
 func (x *InstancePathsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[61]
+	mi := &file_sysml_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6026,7 +6153,7 @@ func (x *InstancePathsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstancePathsRequest.ProtoReflect.Descriptor instead.
 func (*InstancePathsRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{61}
+	return file_sysml_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *InstancePathsRequest) GetModelHash() string {
@@ -6064,7 +6191,7 @@ type InstancePathsResponse struct {
 
 func (x *InstancePathsResponse) Reset() {
 	*x = InstancePathsResponse{}
-	mi := &file_sysml_proto_msgTypes[62]
+	mi := &file_sysml_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6076,7 +6203,7 @@ func (x *InstancePathsResponse) String() string {
 func (*InstancePathsResponse) ProtoMessage() {}
 
 func (x *InstancePathsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[62]
+	mi := &file_sysml_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6089,7 +6216,7 @@ func (x *InstancePathsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstancePathsResponse.ProtoReflect.Descriptor instead.
 func (*InstancePathsResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{62}
+	return file_sysml_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *InstancePathsResponse) GetPaths() []*InstancePath {
@@ -6136,7 +6263,7 @@ type InstancePath struct {
 
 func (x *InstancePath) Reset() {
 	*x = InstancePath{}
-	mi := &file_sysml_proto_msgTypes[63]
+	mi := &file_sysml_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6148,7 +6275,7 @@ func (x *InstancePath) String() string {
 func (*InstancePath) ProtoMessage() {}
 
 func (x *InstancePath) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[63]
+	mi := &file_sysml_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6161,7 +6288,7 @@ func (x *InstancePath) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstancePath.ProtoReflect.Descriptor instead.
 func (*InstancePath) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{63}
+	return file_sysml_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *InstancePath) GetRoot() *InstanceRoot {
@@ -6200,7 +6327,7 @@ type InstanceRoot struct {
 
 func (x *InstanceRoot) Reset() {
 	*x = InstanceRoot{}
-	mi := &file_sysml_proto_msgTypes[64]
+	mi := &file_sysml_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6212,7 +6339,7 @@ func (x *InstanceRoot) String() string {
 func (*InstanceRoot) ProtoMessage() {}
 
 func (x *InstanceRoot) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[64]
+	mi := &file_sysml_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6225,7 +6352,7 @@ func (x *InstanceRoot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstanceRoot.ProtoReflect.Descriptor instead.
 func (*InstanceRoot) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{64}
+	return file_sysml_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *InstanceRoot) GetInstanceId() int64 {
@@ -6255,7 +6382,7 @@ type InstancePathStep struct {
 
 func (x *InstancePathStep) Reset() {
 	*x = InstancePathStep{}
-	mi := &file_sysml_proto_msgTypes[65]
+	mi := &file_sysml_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6267,7 +6394,7 @@ func (x *InstancePathStep) String() string {
 func (*InstancePathStep) ProtoMessage() {}
 
 func (x *InstancePathStep) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[65]
+	mi := &file_sysml_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6280,7 +6407,7 @@ func (x *InstancePathStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstancePathStep.ProtoReflect.Descriptor instead.
 func (*InstancePathStep) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{65}
+	return file_sysml_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *InstancePathStep) GetFeatureName() string {
@@ -6374,7 +6501,7 @@ type ExecuteActionRequest struct {
 
 func (x *ExecuteActionRequest) Reset() {
 	*x = ExecuteActionRequest{}
-	mi := &file_sysml_proto_msgTypes[66]
+	mi := &file_sysml_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6386,7 +6513,7 @@ func (x *ExecuteActionRequest) String() string {
 func (*ExecuteActionRequest) ProtoMessage() {}
 
 func (x *ExecuteActionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[66]
+	mi := &file_sysml_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6399,7 +6526,7 @@ func (x *ExecuteActionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecuteActionRequest.ProtoReflect.Descriptor instead.
 func (*ExecuteActionRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{66}
+	return file_sysml_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *ExecuteActionRequest) GetModelHash() string {
@@ -6517,7 +6644,7 @@ type ExecuteActionResponse struct {
 
 func (x *ExecuteActionResponse) Reset() {
 	*x = ExecuteActionResponse{}
-	mi := &file_sysml_proto_msgTypes[67]
+	mi := &file_sysml_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6529,7 +6656,7 @@ func (x *ExecuteActionResponse) String() string {
 func (*ExecuteActionResponse) ProtoMessage() {}
 
 func (x *ExecuteActionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[67]
+	mi := &file_sysml_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6542,7 +6669,7 @@ func (x *ExecuteActionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecuteActionResponse.ProtoReflect.Descriptor instead.
 func (*ExecuteActionResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{67}
+	return file_sysml_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *ExecuteActionResponse) GetOutputs() map[string]*Value {
@@ -6650,7 +6777,7 @@ type ExecuteStateRequest struct {
 
 func (x *ExecuteStateRequest) Reset() {
 	*x = ExecuteStateRequest{}
-	mi := &file_sysml_proto_msgTypes[68]
+	mi := &file_sysml_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6662,7 +6789,7 @@ func (x *ExecuteStateRequest) String() string {
 func (*ExecuteStateRequest) ProtoMessage() {}
 
 func (x *ExecuteStateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[68]
+	mi := &file_sysml_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6675,7 +6802,7 @@ func (x *ExecuteStateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecuteStateRequest.ProtoReflect.Descriptor instead.
 func (*ExecuteStateRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{68}
+	return file_sysml_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *ExecuteStateRequest) GetModelHash() string {
@@ -6780,7 +6907,7 @@ type ExecuteStateResponse struct {
 
 func (x *ExecuteStateResponse) Reset() {
 	*x = ExecuteStateResponse{}
-	mi := &file_sysml_proto_msgTypes[69]
+	mi := &file_sysml_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6792,7 +6919,7 @@ func (x *ExecuteStateResponse) String() string {
 func (*ExecuteStateResponse) ProtoMessage() {}
 
 func (x *ExecuteStateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[69]
+	mi := &file_sysml_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6805,7 +6932,7 @@ func (x *ExecuteStateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecuteStateResponse.ProtoReflect.Descriptor instead.
 func (*ExecuteStateResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{69}
+	return file_sysml_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *ExecuteStateResponse) GetStatesVisited() []string {
@@ -6895,7 +7022,7 @@ type ConvertProjection struct {
 
 func (x *ConvertProjection) Reset() {
 	*x = ConvertProjection{}
-	mi := &file_sysml_proto_msgTypes[70]
+	mi := &file_sysml_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6907,7 +7034,7 @@ func (x *ConvertProjection) String() string {
 func (*ConvertProjection) ProtoMessage() {}
 
 func (x *ConvertProjection) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[70]
+	mi := &file_sysml_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6920,7 +7047,7 @@ func (x *ConvertProjection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConvertProjection.ProtoReflect.Descriptor instead.
 func (*ConvertProjection) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{70}
+	return file_sysml_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ConvertProjection) GetQualifiedNames() []string {
@@ -7026,7 +7153,7 @@ type ConvertRequest struct {
 
 func (x *ConvertRequest) Reset() {
 	*x = ConvertRequest{}
-	mi := &file_sysml_proto_msgTypes[71]
+	mi := &file_sysml_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7038,7 +7165,7 @@ func (x *ConvertRequest) String() string {
 func (*ConvertRequest) ProtoMessage() {}
 
 func (x *ConvertRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[71]
+	mi := &file_sysml_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7051,7 +7178,7 @@ func (x *ConvertRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConvertRequest.ProtoReflect.Descriptor instead.
 func (*ConvertRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{71}
+	return file_sysml_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *ConvertRequest) GetSource() isConvertRequest_Source {
@@ -7225,7 +7352,7 @@ type ConvertResponse struct {
 
 func (x *ConvertResponse) Reset() {
 	*x = ConvertResponse{}
-	mi := &file_sysml_proto_msgTypes[72]
+	mi := &file_sysml_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7237,7 +7364,7 @@ func (x *ConvertResponse) String() string {
 func (*ConvertResponse) ProtoMessage() {}
 
 func (x *ConvertResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[72]
+	mi := &file_sysml_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7250,7 +7377,7 @@ func (x *ConvertResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConvertResponse.ProtoReflect.Descriptor instead.
 func (*ConvertResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{72}
+	return file_sysml_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *ConvertResponse) GetContent() string {
@@ -7322,7 +7449,7 @@ type LibraryReference struct {
 
 func (x *LibraryReference) Reset() {
 	*x = LibraryReference{}
-	mi := &file_sysml_proto_msgTypes[73]
+	mi := &file_sysml_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7334,7 +7461,7 @@ func (x *LibraryReference) String() string {
 func (*LibraryReference) ProtoMessage() {}
 
 func (x *LibraryReference) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[73]
+	mi := &file_sysml_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7347,7 +7474,7 @@ func (x *LibraryReference) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LibraryReference.ProtoReflect.Descriptor instead.
 func (*LibraryReference) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{73}
+	return file_sysml_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *LibraryReference) GetId() string {
@@ -7428,7 +7555,7 @@ type MigrateRequest struct {
 
 func (x *MigrateRequest) Reset() {
 	*x = MigrateRequest{}
-	mi := &file_sysml_proto_msgTypes[74]
+	mi := &file_sysml_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7440,7 +7567,7 @@ func (x *MigrateRequest) String() string {
 func (*MigrateRequest) ProtoMessage() {}
 
 func (x *MigrateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[74]
+	mi := &file_sysml_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7453,7 +7580,7 @@ func (x *MigrateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MigrateRequest.ProtoReflect.Descriptor instead.
 func (*MigrateRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{74}
+	return file_sysml_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *MigrateRequest) GetSource() isMigrateRequest_Source {
@@ -7611,7 +7738,7 @@ type MigrateResponse struct {
 
 func (x *MigrateResponse) Reset() {
 	*x = MigrateResponse{}
-	mi := &file_sysml_proto_msgTypes[75]
+	mi := &file_sysml_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7623,7 +7750,7 @@ func (x *MigrateResponse) String() string {
 func (*MigrateResponse) ProtoMessage() {}
 
 func (x *MigrateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[75]
+	mi := &file_sysml_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7636,7 +7763,7 @@ func (x *MigrateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MigrateResponse.ProtoReflect.Descriptor instead.
 func (*MigrateResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{75}
+	return file_sysml_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *MigrateResponse) GetContent() string {
@@ -7731,7 +7858,7 @@ type MigrationReport struct {
 
 func (x *MigrationReport) Reset() {
 	*x = MigrationReport{}
-	mi := &file_sysml_proto_msgTypes[76]
+	mi := &file_sysml_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7743,7 +7870,7 @@ func (x *MigrationReport) String() string {
 func (*MigrationReport) ProtoMessage() {}
 
 func (x *MigrationReport) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[76]
+	mi := &file_sysml_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7756,7 +7883,7 @@ func (x *MigrationReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MigrationReport.ProtoReflect.Descriptor instead.
 func (*MigrationReport) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{76}
+	return file_sysml_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *MigrationReport) GetSource() string {
@@ -7844,7 +7971,7 @@ type MigrationEntry struct {
 
 func (x *MigrationEntry) Reset() {
 	*x = MigrationEntry{}
-	mi := &file_sysml_proto_msgTypes[77]
+	mi := &file_sysml_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7856,7 +7983,7 @@ func (x *MigrationEntry) String() string {
 func (*MigrationEntry) ProtoMessage() {}
 
 func (x *MigrationEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[77]
+	mi := &file_sysml_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7869,7 +7996,7 @@ func (x *MigrationEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MigrationEntry.ProtoReflect.Descriptor instead.
 func (*MigrationEntry) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{77}
+	return file_sysml_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *MigrationEntry) GetId() string {
@@ -7925,7 +8052,7 @@ type MigrationFile struct {
 
 func (x *MigrationFile) Reset() {
 	*x = MigrationFile{}
-	mi := &file_sysml_proto_msgTypes[78]
+	mi := &file_sysml_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7937,7 +8064,7 @@ func (x *MigrationFile) String() string {
 func (*MigrationFile) ProtoMessage() {}
 
 func (x *MigrationFile) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[78]
+	mi := &file_sysml_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7950,7 +8077,7 @@ func (x *MigrationFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MigrationFile.ProtoReflect.Descriptor instead.
 func (*MigrationFile) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{78}
+	return file_sysml_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *MigrationFile) GetPath() string {
@@ -7998,7 +8125,7 @@ type ApplyEditsRequest struct {
 
 func (x *ApplyEditsRequest) Reset() {
 	*x = ApplyEditsRequest{}
-	mi := &file_sysml_proto_msgTypes[79]
+	mi := &file_sysml_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8010,7 +8137,7 @@ func (x *ApplyEditsRequest) String() string {
 func (*ApplyEditsRequest) ProtoMessage() {}
 
 func (x *ApplyEditsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[79]
+	mi := &file_sysml_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8023,7 +8150,7 @@ func (x *ApplyEditsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyEditsRequest.ProtoReflect.Descriptor instead.
 func (*ApplyEditsRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{79}
+	return file_sysml_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *ApplyEditsRequest) GetModelHash() string {
@@ -8083,7 +8210,7 @@ type EditOperation struct {
 
 func (x *EditOperation) Reset() {
 	*x = EditOperation{}
-	mi := &file_sysml_proto_msgTypes[80]
+	mi := &file_sysml_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8095,7 +8222,7 @@ func (x *EditOperation) String() string {
 func (*EditOperation) ProtoMessage() {}
 
 func (x *EditOperation) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[80]
+	mi := &file_sysml_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8108,7 +8235,7 @@ func (x *EditOperation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditOperation.ProtoReflect.Descriptor instead.
 func (*EditOperation) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{80}
+	return file_sysml_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *EditOperation) GetOperation() isEditOperation_Operation {
@@ -8418,7 +8545,7 @@ type AddMemberEdit struct {
 
 func (x *AddMemberEdit) Reset() {
 	*x = AddMemberEdit{}
-	mi := &file_sysml_proto_msgTypes[81]
+	mi := &file_sysml_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8430,7 +8557,7 @@ func (x *AddMemberEdit) String() string {
 func (*AddMemberEdit) ProtoMessage() {}
 
 func (x *AddMemberEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[81]
+	mi := &file_sysml_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8443,7 +8570,7 @@ func (x *AddMemberEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddMemberEdit.ProtoReflect.Descriptor instead.
 func (*AddMemberEdit) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{81}
+	return file_sysml_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *AddMemberEdit) GetOwner() string {
@@ -8563,7 +8690,7 @@ type AddSatisfyEdit struct {
 
 func (x *AddSatisfyEdit) Reset() {
 	*x = AddSatisfyEdit{}
-	mi := &file_sysml_proto_msgTypes[82]
+	mi := &file_sysml_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8575,7 +8702,7 @@ func (x *AddSatisfyEdit) String() string {
 func (*AddSatisfyEdit) ProtoMessage() {}
 
 func (x *AddSatisfyEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[82]
+	mi := &file_sysml_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8588,7 +8715,7 @@ func (x *AddSatisfyEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddSatisfyEdit.ProtoReflect.Descriptor instead.
 func (*AddSatisfyEdit) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{82}
+	return file_sysml_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *AddSatisfyEdit) GetOwner() string {
@@ -8643,7 +8770,7 @@ type AddRequirementConstraintEdit struct {
 
 func (x *AddRequirementConstraintEdit) Reset() {
 	*x = AddRequirementConstraintEdit{}
-	mi := &file_sysml_proto_msgTypes[83]
+	mi := &file_sysml_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8655,7 +8782,7 @@ func (x *AddRequirementConstraintEdit) String() string {
 func (*AddRequirementConstraintEdit) ProtoMessage() {}
 
 func (x *AddRequirementConstraintEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[83]
+	mi := &file_sysml_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8668,7 +8795,7 @@ func (x *AddRequirementConstraintEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddRequirementConstraintEdit.ProtoReflect.Descriptor instead.
 func (*AddRequirementConstraintEdit) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{83}
+	return file_sysml_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *AddRequirementConstraintEdit) GetOwner() string {
@@ -8724,7 +8851,7 @@ type AddTransitionEdit struct {
 
 func (x *AddTransitionEdit) Reset() {
 	*x = AddTransitionEdit{}
-	mi := &file_sysml_proto_msgTypes[84]
+	mi := &file_sysml_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8736,7 +8863,7 @@ func (x *AddTransitionEdit) String() string {
 func (*AddTransitionEdit) ProtoMessage() {}
 
 func (x *AddTransitionEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[84]
+	mi := &file_sysml_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8749,7 +8876,7 @@ func (x *AddTransitionEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddTransitionEdit.ProtoReflect.Descriptor instead.
 func (*AddTransitionEdit) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{84}
+	return file_sysml_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *AddTransitionEdit) GetOwner() string {
@@ -8821,7 +8948,7 @@ type AddVerifyEdit struct {
 
 func (x *AddVerifyEdit) Reset() {
 	*x = AddVerifyEdit{}
-	mi := &file_sysml_proto_msgTypes[85]
+	mi := &file_sysml_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8833,7 +8960,7 @@ func (x *AddVerifyEdit) String() string {
 func (*AddVerifyEdit) ProtoMessage() {}
 
 func (x *AddVerifyEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[85]
+	mi := &file_sysml_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8846,7 +8973,7 @@ func (x *AddVerifyEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddVerifyEdit.ProtoReflect.Descriptor instead.
 func (*AddVerifyEdit) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{85}
+	return file_sysml_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *AddVerifyEdit) GetOwner() string {
@@ -8876,7 +9003,7 @@ type MetadataFeatureValue struct {
 
 func (x *MetadataFeatureValue) Reset() {
 	*x = MetadataFeatureValue{}
-	mi := &file_sysml_proto_msgTypes[86]
+	mi := &file_sysml_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8888,7 +9015,7 @@ func (x *MetadataFeatureValue) String() string {
 func (*MetadataFeatureValue) ProtoMessage() {}
 
 func (x *MetadataFeatureValue) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[86]
+	mi := &file_sysml_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8901,7 +9028,7 @@ func (x *MetadataFeatureValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetadataFeatureValue.ProtoReflect.Descriptor instead.
 func (*MetadataFeatureValue) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{86}
+	return file_sysml_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *MetadataFeatureValue) GetFeature() string {
@@ -8939,7 +9066,7 @@ type AddMetadataEdit struct {
 
 func (x *AddMetadataEdit) Reset() {
 	*x = AddMetadataEdit{}
-	mi := &file_sysml_proto_msgTypes[87]
+	mi := &file_sysml_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8951,7 +9078,7 @@ func (x *AddMetadataEdit) String() string {
 func (*AddMetadataEdit) ProtoMessage() {}
 
 func (x *AddMetadataEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[87]
+	mi := &file_sysml_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8964,7 +9091,7 @@ func (x *AddMetadataEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddMetadataEdit.ProtoReflect.Descriptor instead.
 func (*AddMetadataEdit) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{87}
+	return file_sysml_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *AddMetadataEdit) GetOwner() string {
@@ -9022,7 +9149,7 @@ type AddMetadataPrefixEdit struct {
 
 func (x *AddMetadataPrefixEdit) Reset() {
 	*x = AddMetadataPrefixEdit{}
-	mi := &file_sysml_proto_msgTypes[88]
+	mi := &file_sysml_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9034,7 +9161,7 @@ func (x *AddMetadataPrefixEdit) String() string {
 func (*AddMetadataPrefixEdit) ProtoMessage() {}
 
 func (x *AddMetadataPrefixEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[88]
+	mi := &file_sysml_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9047,7 +9174,7 @@ func (x *AddMetadataPrefixEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddMetadataPrefixEdit.ProtoReflect.Descriptor instead.
 func (*AddMetadataPrefixEdit) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{88}
+	return file_sysml_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *AddMetadataPrefixEdit) GetTarget() string {
@@ -9085,7 +9212,7 @@ type AddImportEdit struct {
 
 func (x *AddImportEdit) Reset() {
 	*x = AddImportEdit{}
-	mi := &file_sysml_proto_msgTypes[89]
+	mi := &file_sysml_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9097,7 +9224,7 @@ func (x *AddImportEdit) String() string {
 func (*AddImportEdit) ProtoMessage() {}
 
 func (x *AddImportEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[89]
+	mi := &file_sysml_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9110,7 +9237,7 @@ func (x *AddImportEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddImportEdit.ProtoReflect.Descriptor instead.
 func (*AddImportEdit) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{89}
+	return file_sysml_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *AddImportEdit) GetOwner() string {
@@ -9176,7 +9303,7 @@ type AddDocumentationEdit struct {
 
 func (x *AddDocumentationEdit) Reset() {
 	*x = AddDocumentationEdit{}
-	mi := &file_sysml_proto_msgTypes[90]
+	mi := &file_sysml_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9188,7 +9315,7 @@ func (x *AddDocumentationEdit) String() string {
 func (*AddDocumentationEdit) ProtoMessage() {}
 
 func (x *AddDocumentationEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[90]
+	mi := &file_sysml_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9201,7 +9328,7 @@ func (x *AddDocumentationEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddDocumentationEdit.ProtoReflect.Descriptor instead.
 func (*AddDocumentationEdit) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{90}
+	return file_sysml_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *AddDocumentationEdit) GetTarget() string {
@@ -9260,7 +9387,7 @@ type AddCommentEdit struct {
 
 func (x *AddCommentEdit) Reset() {
 	*x = AddCommentEdit{}
-	mi := &file_sysml_proto_msgTypes[91]
+	mi := &file_sysml_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9272,7 +9399,7 @@ func (x *AddCommentEdit) String() string {
 func (*AddCommentEdit) ProtoMessage() {}
 
 func (x *AddCommentEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[91]
+	mi := &file_sysml_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9285,7 +9412,7 @@ func (x *AddCommentEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddCommentEdit.ProtoReflect.Descriptor instead.
 func (*AddCommentEdit) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{91}
+	return file_sysml_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *AddCommentEdit) GetOwner() string {
@@ -9337,7 +9464,7 @@ type AddNoteEdit struct {
 
 func (x *AddNoteEdit) Reset() {
 	*x = AddNoteEdit{}
-	mi := &file_sysml_proto_msgTypes[92]
+	mi := &file_sysml_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9349,7 +9476,7 @@ func (x *AddNoteEdit) String() string {
 func (*AddNoteEdit) ProtoMessage() {}
 
 func (x *AddNoteEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[92]
+	mi := &file_sysml_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9362,7 +9489,7 @@ func (x *AddNoteEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddNoteEdit.ProtoReflect.Descriptor instead.
 func (*AddNoteEdit) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{92}
+	return file_sysml_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *AddNoteEdit) GetTarget() string {
@@ -9426,7 +9553,7 @@ type AddSequenceEdit struct {
 
 func (x *AddSequenceEdit) Reset() {
 	*x = AddSequenceEdit{}
-	mi := &file_sysml_proto_msgTypes[93]
+	mi := &file_sysml_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9438,7 +9565,7 @@ func (x *AddSequenceEdit) String() string {
 func (*AddSequenceEdit) ProtoMessage() {}
 
 func (x *AddSequenceEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[93]
+	mi := &file_sysml_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9451,7 +9578,7 @@ func (x *AddSequenceEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddSequenceEdit.ProtoReflect.Descriptor instead.
 func (*AddSequenceEdit) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{93}
+	return file_sysml_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *AddSequenceEdit) GetOwner() string {
@@ -9588,7 +9715,7 @@ type AddConnectionEdit struct {
 
 func (x *AddConnectionEdit) Reset() {
 	*x = AddConnectionEdit{}
-	mi := &file_sysml_proto_msgTypes[94]
+	mi := &file_sysml_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9600,7 +9727,7 @@ func (x *AddConnectionEdit) String() string {
 func (*AddConnectionEdit) ProtoMessage() {}
 
 func (x *AddConnectionEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[94]
+	mi := &file_sysml_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9613,7 +9740,7 @@ func (x *AddConnectionEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddConnectionEdit.ProtoReflect.Descriptor instead.
 func (*AddConnectionEdit) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{94}
+	return file_sysml_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *AddConnectionEdit) GetOwner() string {
@@ -9671,7 +9798,7 @@ type DeleteEdit struct {
 
 func (x *DeleteEdit) Reset() {
 	*x = DeleteEdit{}
-	mi := &file_sysml_proto_msgTypes[95]
+	mi := &file_sysml_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9683,7 +9810,7 @@ func (x *DeleteEdit) String() string {
 func (*DeleteEdit) ProtoMessage() {}
 
 func (x *DeleteEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[95]
+	mi := &file_sysml_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9696,7 +9823,7 @@ func (x *DeleteEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteEdit.ProtoReflect.Descriptor instead.
 func (*DeleteEdit) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{95}
+	return file_sysml_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *DeleteEdit) GetTarget() string {
@@ -9729,7 +9856,7 @@ type MoveEdit struct {
 
 func (x *MoveEdit) Reset() {
 	*x = MoveEdit{}
-	mi := &file_sysml_proto_msgTypes[96]
+	mi := &file_sysml_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9741,7 +9868,7 @@ func (x *MoveEdit) String() string {
 func (*MoveEdit) ProtoMessage() {}
 
 func (x *MoveEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[96]
+	mi := &file_sysml_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9754,7 +9881,7 @@ func (x *MoveEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveEdit.ProtoReflect.Descriptor instead.
 func (*MoveEdit) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{96}
+	return file_sysml_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *MoveEdit) GetTarget() string {
@@ -9786,7 +9913,7 @@ type SetValueEdit struct {
 
 func (x *SetValueEdit) Reset() {
 	*x = SetValueEdit{}
-	mi := &file_sysml_proto_msgTypes[97]
+	mi := &file_sysml_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9798,7 +9925,7 @@ func (x *SetValueEdit) String() string {
 func (*SetValueEdit) ProtoMessage() {}
 
 func (x *SetValueEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[97]
+	mi := &file_sysml_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9811,7 +9938,7 @@ func (x *SetValueEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetValueEdit.ProtoReflect.Descriptor instead.
 func (*SetValueEdit) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{97}
+	return file_sysml_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *SetValueEdit) GetTarget() string {
@@ -9842,7 +9969,7 @@ type RenameEdit struct {
 
 func (x *RenameEdit) Reset() {
 	*x = RenameEdit{}
-	mi := &file_sysml_proto_msgTypes[98]
+	mi := &file_sysml_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9854,7 +9981,7 @@ func (x *RenameEdit) String() string {
 func (*RenameEdit) ProtoMessage() {}
 
 func (x *RenameEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[98]
+	mi := &file_sysml_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9867,7 +9994,7 @@ func (x *RenameEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameEdit.ProtoReflect.Descriptor instead.
 func (*RenameEdit) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{98}
+	return file_sysml_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *RenameEdit) GetTarget() string {
@@ -9929,7 +10056,7 @@ type ApplyEditsResponse struct {
 
 func (x *ApplyEditsResponse) Reset() {
 	*x = ApplyEditsResponse{}
-	mi := &file_sysml_proto_msgTypes[99]
+	mi := &file_sysml_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9941,7 +10068,7 @@ func (x *ApplyEditsResponse) String() string {
 func (*ApplyEditsResponse) ProtoMessage() {}
 
 func (x *ApplyEditsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[99]
+	mi := &file_sysml_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9954,7 +10081,7 @@ func (x *ApplyEditsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyEditsResponse.ProtoReflect.Descriptor instead.
 func (*ApplyEditsResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{99}
+	return file_sysml_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *ApplyEditsResponse) GetContent() string {
@@ -10028,7 +10155,7 @@ type EditedDocument struct {
 
 func (x *EditedDocument) Reset() {
 	*x = EditedDocument{}
-	mi := &file_sysml_proto_msgTypes[100]
+	mi := &file_sysml_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10040,7 +10167,7 @@ func (x *EditedDocument) String() string {
 func (*EditedDocument) ProtoMessage() {}
 
 func (x *EditedDocument) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[100]
+	mi := &file_sysml_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10053,7 +10180,7 @@ func (x *EditedDocument) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditedDocument.ProtoReflect.Descriptor instead.
 func (*EditedDocument) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{100}
+	return file_sysml_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *EditedDocument) GetName() string {
@@ -10084,7 +10211,7 @@ type Referrer struct {
 
 func (x *Referrer) Reset() {
 	*x = Referrer{}
-	mi := &file_sysml_proto_msgTypes[101]
+	mi := &file_sysml_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10096,7 +10223,7 @@ func (x *Referrer) String() string {
 func (*Referrer) ProtoMessage() {}
 
 func (x *Referrer) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[101]
+	mi := &file_sysml_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10109,7 +10236,7 @@ func (x *Referrer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Referrer.ProtoReflect.Descriptor instead.
 func (*Referrer) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{101}
+	return file_sysml_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *Referrer) GetName() string {
@@ -10148,7 +10275,7 @@ type AppliedEdit struct {
 
 func (x *AppliedEdit) Reset() {
 	*x = AppliedEdit{}
-	mi := &file_sysml_proto_msgTypes[102]
+	mi := &file_sysml_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10160,7 +10287,7 @@ func (x *AppliedEdit) String() string {
 func (*AppliedEdit) ProtoMessage() {}
 
 func (x *AppliedEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[102]
+	mi := &file_sysml_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10173,7 +10300,7 @@ func (x *AppliedEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppliedEdit.ProtoReflect.Descriptor instead.
 func (*AppliedEdit) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{102}
+	return file_sysml_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *AppliedEdit) GetOperationIndex() int32 {
@@ -10320,7 +10447,7 @@ type SymbolInfo struct {
 
 func (x *SymbolInfo) Reset() {
 	*x = SymbolInfo{}
-	mi := &file_sysml_proto_msgTypes[103]
+	mi := &file_sysml_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10332,7 +10459,7 @@ func (x *SymbolInfo) String() string {
 func (*SymbolInfo) ProtoMessage() {}
 
 func (x *SymbolInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[103]
+	mi := &file_sysml_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10345,7 +10472,7 @@ func (x *SymbolInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SymbolInfo.ProtoReflect.Descriptor instead.
 func (*SymbolInfo) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{103}
+	return file_sysml_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *SymbolInfo) GetId() string {
@@ -10560,7 +10687,7 @@ type FeatureValueInfo struct {
 
 func (x *FeatureValueInfo) Reset() {
 	*x = FeatureValueInfo{}
-	mi := &file_sysml_proto_msgTypes[104]
+	mi := &file_sysml_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10572,7 +10699,7 @@ func (x *FeatureValueInfo) String() string {
 func (*FeatureValueInfo) ProtoMessage() {}
 
 func (x *FeatureValueInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[104]
+	mi := &file_sysml_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10585,7 +10712,7 @@ func (x *FeatureValueInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FeatureValueInfo.ProtoReflect.Descriptor instead.
 func (*FeatureValueInfo) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{104}
+	return file_sysml_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *FeatureValueInfo) GetIsDefault() bool {
@@ -10627,7 +10754,7 @@ type AnnotationInfo struct {
 
 func (x *AnnotationInfo) Reset() {
 	*x = AnnotationInfo{}
-	mi := &file_sysml_proto_msgTypes[105]
+	mi := &file_sysml_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10639,7 +10766,7 @@ func (x *AnnotationInfo) String() string {
 func (*AnnotationInfo) ProtoMessage() {}
 
 func (x *AnnotationInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[105]
+	mi := &file_sysml_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10652,7 +10779,7 @@ func (x *AnnotationInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnnotationInfo.ProtoReflect.Descriptor instead.
 func (*AnnotationInfo) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{105}
+	return file_sysml_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *AnnotationInfo) GetId() string {
@@ -10704,7 +10831,7 @@ type MemberInfo struct {
 
 func (x *MemberInfo) Reset() {
 	*x = MemberInfo{}
-	mi := &file_sysml_proto_msgTypes[106]
+	mi := &file_sysml_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10716,7 +10843,7 @@ func (x *MemberInfo) String() string {
 func (*MemberInfo) ProtoMessage() {}
 
 func (x *MemberInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[106]
+	mi := &file_sysml_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10729,7 +10856,7 @@ func (x *MemberInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberInfo.ProtoReflect.Descriptor instead.
 func (*MemberInfo) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{106}
+	return file_sysml_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *MemberInfo) GetId() string {
@@ -10795,7 +10922,7 @@ type Specialization struct {
 
 func (x *Specialization) Reset() {
 	*x = Specialization{}
-	mi := &file_sysml_proto_msgTypes[107]
+	mi := &file_sysml_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10807,7 +10934,7 @@ func (x *Specialization) String() string {
 func (*Specialization) ProtoMessage() {}
 
 func (x *Specialization) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[107]
+	mi := &file_sysml_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10820,7 +10947,7 @@ func (x *Specialization) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Specialization.ProtoReflect.Descriptor instead.
 func (*Specialization) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{107}
+	return file_sysml_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *Specialization) GetKind() string {
@@ -10895,7 +11022,7 @@ type TypeInfo struct {
 
 func (x *TypeInfo) Reset() {
 	*x = TypeInfo{}
-	mi := &file_sysml_proto_msgTypes[108]
+	mi := &file_sysml_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10907,7 +11034,7 @@ func (x *TypeInfo) String() string {
 func (*TypeInfo) ProtoMessage() {}
 
 func (x *TypeInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[108]
+	mi := &file_sysml_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10920,7 +11047,7 @@ func (x *TypeInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TypeInfo.ProtoReflect.Descriptor instead.
 func (*TypeInfo) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{108}
+	return file_sysml_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *TypeInfo) GetDeclared() string {
@@ -10999,7 +11126,7 @@ type TypeRef struct {
 
 func (x *TypeRef) Reset() {
 	*x = TypeRef{}
-	mi := &file_sysml_proto_msgTypes[109]
+	mi := &file_sysml_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11011,7 +11138,7 @@ func (x *TypeRef) String() string {
 func (*TypeRef) ProtoMessage() {}
 
 func (x *TypeRef) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[109]
+	mi := &file_sysml_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11024,7 +11151,7 @@ func (x *TypeRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TypeRef.ProtoReflect.Descriptor instead.
 func (*TypeRef) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{109}
+	return file_sysml_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *TypeRef) GetId() string {
@@ -11053,7 +11180,7 @@ type MultiplicityInfo struct {
 
 func (x *MultiplicityInfo) Reset() {
 	*x = MultiplicityInfo{}
-	mi := &file_sysml_proto_msgTypes[110]
+	mi := &file_sysml_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11065,7 +11192,7 @@ func (x *MultiplicityInfo) String() string {
 func (*MultiplicityInfo) ProtoMessage() {}
 
 func (x *MultiplicityInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[110]
+	mi := &file_sysml_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11078,7 +11205,7 @@ func (x *MultiplicityInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MultiplicityInfo.ProtoReflect.Descriptor instead.
 func (*MultiplicityInfo) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{110}
+	return file_sysml_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *MultiplicityInfo) GetLower() string {
@@ -11108,7 +11235,7 @@ type AttributeInfo struct {
 
 func (x *AttributeInfo) Reset() {
 	*x = AttributeInfo{}
-	mi := &file_sysml_proto_msgTypes[111]
+	mi := &file_sysml_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11120,7 +11247,7 @@ func (x *AttributeInfo) String() string {
 func (*AttributeInfo) ProtoMessage() {}
 
 func (x *AttributeInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[111]
+	mi := &file_sysml_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11133,7 +11260,7 @@ func (x *AttributeInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttributeInfo.ProtoReflect.Descriptor instead.
 func (*AttributeInfo) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{111}
+	return file_sysml_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *AttributeInfo) GetName() string {
@@ -11201,7 +11328,7 @@ type Value struct {
 
 func (x *Value) Reset() {
 	*x = Value{}
-	mi := &file_sysml_proto_msgTypes[112]
+	mi := &file_sysml_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11213,7 +11340,7 @@ func (x *Value) String() string {
 func (*Value) ProtoMessage() {}
 
 func (x *Value) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[112]
+	mi := &file_sysml_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11226,7 +11353,7 @@ func (x *Value) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Value.ProtoReflect.Descriptor instead.
 func (*Value) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{112}
+	return file_sysml_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *Value) GetKind() isValue_Kind {
@@ -11662,7 +11789,7 @@ type CoordinateFrame struct {
 
 func (x *CoordinateFrame) Reset() {
 	*x = CoordinateFrame{}
-	mi := &file_sysml_proto_msgTypes[113]
+	mi := &file_sysml_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11674,7 +11801,7 @@ func (x *CoordinateFrame) String() string {
 func (*CoordinateFrame) ProtoMessage() {}
 
 func (x *CoordinateFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[113]
+	mi := &file_sysml_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11687,7 +11814,7 @@ func (x *CoordinateFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CoordinateFrame.ProtoReflect.Descriptor instead.
 func (*CoordinateFrame) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{113}
+	return file_sysml_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *CoordinateFrame) GetName() string {
@@ -11760,7 +11887,7 @@ type MeasurementScale struct {
 
 func (x *MeasurementScale) Reset() {
 	*x = MeasurementScale{}
-	mi := &file_sysml_proto_msgTypes[114]
+	mi := &file_sysml_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11772,7 +11899,7 @@ func (x *MeasurementScale) String() string {
 func (*MeasurementScale) ProtoMessage() {}
 
 func (x *MeasurementScale) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[114]
+	mi := &file_sysml_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11785,7 +11912,7 @@ func (x *MeasurementScale) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MeasurementScale.ProtoReflect.Descriptor instead.
 func (*MeasurementScale) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{114}
+	return file_sysml_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *MeasurementScale) GetUnit() *MeasurementRef {
@@ -11814,7 +11941,7 @@ type QuantityValueMapping struct {
 
 func (x *QuantityValueMapping) Reset() {
 	*x = QuantityValueMapping{}
-	mi := &file_sysml_proto_msgTypes[115]
+	mi := &file_sysml_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11826,7 +11953,7 @@ func (x *QuantityValueMapping) String() string {
 func (*QuantityValueMapping) ProtoMessage() {}
 
 func (x *QuantityValueMapping) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[115]
+	mi := &file_sysml_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11839,7 +11966,7 @@ func (x *QuantityValueMapping) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuantityValueMapping.ProtoReflect.Descriptor instead.
 func (*QuantityValueMapping) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{115}
+	return file_sysml_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *QuantityValueMapping) GetMapped() *Quantity {
@@ -11891,7 +12018,7 @@ type CoordinateTransformation struct {
 
 func (x *CoordinateTransformation) Reset() {
 	*x = CoordinateTransformation{}
-	mi := &file_sysml_proto_msgTypes[116]
+	mi := &file_sysml_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11903,7 +12030,7 @@ func (x *CoordinateTransformation) String() string {
 func (*CoordinateTransformation) ProtoMessage() {}
 
 func (x *CoordinateTransformation) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[116]
+	mi := &file_sysml_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11916,7 +12043,7 @@ func (x *CoordinateTransformation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CoordinateTransformation.ProtoReflect.Descriptor instead.
 func (*CoordinateTransformation) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{116}
+	return file_sysml_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *CoordinateTransformation) GetName() string {
@@ -12039,7 +12166,7 @@ type FramePose struct {
 
 func (x *FramePose) Reset() {
 	*x = FramePose{}
-	mi := &file_sysml_proto_msgTypes[117]
+	mi := &file_sysml_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12051,7 +12178,7 @@ func (x *FramePose) String() string {
 func (*FramePose) ProtoMessage() {}
 
 func (x *FramePose) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[117]
+	mi := &file_sysml_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12064,7 +12191,7 @@ func (x *FramePose) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FramePose.ProtoReflect.Descriptor instead.
 func (*FramePose) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{117}
+	return file_sysml_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *FramePose) GetOrigin() []float64 {
@@ -12096,7 +12223,7 @@ type FramePlacement struct {
 
 func (x *FramePlacement) Reset() {
 	*x = FramePlacement{}
-	mi := &file_sysml_proto_msgTypes[118]
+	mi := &file_sysml_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12108,7 +12235,7 @@ func (x *FramePlacement) String() string {
 func (*FramePlacement) ProtoMessage() {}
 
 func (x *FramePlacement) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[118]
+	mi := &file_sysml_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12121,7 +12248,7 @@ func (x *FramePlacement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FramePlacement.ProtoReflect.Descriptor instead.
 func (*FramePlacement) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{118}
+	return file_sysml_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *FramePlacement) GetOrigin() *Value {
@@ -12149,7 +12276,7 @@ type TranslationRotationSequence struct {
 
 func (x *TranslationRotationSequence) Reset() {
 	*x = TranslationRotationSequence{}
-	mi := &file_sysml_proto_msgTypes[119]
+	mi := &file_sysml_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12161,7 +12288,7 @@ func (x *TranslationRotationSequence) String() string {
 func (*TranslationRotationSequence) ProtoMessage() {}
 
 func (x *TranslationRotationSequence) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[119]
+	mi := &file_sysml_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12174,7 +12301,7 @@ func (x *TranslationRotationSequence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TranslationRotationSequence.ProtoReflect.Descriptor instead.
 func (*TranslationRotationSequence) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{119}
+	return file_sysml_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *TranslationRotationSequence) GetSteps() []*FrameStep {
@@ -12200,7 +12327,7 @@ type FrameStep struct {
 
 func (x *FrameStep) Reset() {
 	*x = FrameStep{}
-	mi := &file_sysml_proto_msgTypes[120]
+	mi := &file_sysml_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12212,7 +12339,7 @@ func (x *FrameStep) String() string {
 func (*FrameStep) ProtoMessage() {}
 
 func (x *FrameStep) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[120]
+	mi := &file_sysml_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12225,7 +12352,7 @@ func (x *FrameStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FrameStep.ProtoReflect.Descriptor instead.
 func (*FrameStep) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{120}
+	return file_sysml_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *FrameStep) GetStep() isFrameStep_Step {
@@ -12290,7 +12417,7 @@ type FrameRotation struct {
 
 func (x *FrameRotation) Reset() {
 	*x = FrameRotation{}
-	mi := &file_sysml_proto_msgTypes[121]
+	mi := &file_sysml_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12302,7 +12429,7 @@ func (x *FrameRotation) String() string {
 func (*FrameRotation) ProtoMessage() {}
 
 func (x *FrameRotation) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[121]
+	mi := &file_sysml_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12315,7 +12442,7 @@ func (x *FrameRotation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FrameRotation.ProtoReflect.Descriptor instead.
 func (*FrameRotation) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{121}
+	return file_sysml_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *FrameRotation) GetAxisDirection() *Value {
@@ -12351,7 +12478,7 @@ type AffineTransformation3D struct {
 
 func (x *AffineTransformation3D) Reset() {
 	*x = AffineTransformation3D{}
-	mi := &file_sysml_proto_msgTypes[122]
+	mi := &file_sysml_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12363,7 +12490,7 @@ func (x *AffineTransformation3D) String() string {
 func (*AffineTransformation3D) ProtoMessage() {}
 
 func (x *AffineTransformation3D) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[122]
+	mi := &file_sysml_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12376,7 +12503,7 @@ func (x *AffineTransformation3D) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AffineTransformation3D.ProtoReflect.Descriptor instead.
 func (*AffineTransformation3D) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{122}
+	return file_sysml_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *AffineTransformation3D) GetRotation() []float64 {
@@ -12406,7 +12533,7 @@ type Rational struct {
 
 func (x *Rational) Reset() {
 	*x = Rational{}
-	mi := &file_sysml_proto_msgTypes[123]
+	mi := &file_sysml_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12418,7 +12545,7 @@ func (x *Rational) String() string {
 func (*Rational) ProtoMessage() {}
 
 func (x *Rational) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[123]
+	mi := &file_sysml_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12431,7 +12558,7 @@ func (x *Rational) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Rational.ProtoReflect.Descriptor instead.
 func (*Rational) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{123}
+	return file_sysml_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *Rational) GetNumerator() string {
@@ -12471,7 +12598,7 @@ type Metaobject struct {
 
 func (x *Metaobject) Reset() {
 	*x = Metaobject{}
-	mi := &file_sysml_proto_msgTypes[124]
+	mi := &file_sysml_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12483,7 +12610,7 @@ func (x *Metaobject) String() string {
 func (*Metaobject) ProtoMessage() {}
 
 func (x *Metaobject) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[124]
+	mi := &file_sysml_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12496,7 +12623,7 @@ func (x *Metaobject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Metaobject.ProtoReflect.Descriptor instead.
 func (*Metaobject) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{124}
+	return file_sysml_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *Metaobject) GetElementId() string {
@@ -12533,7 +12660,7 @@ type Undetermined struct {
 
 func (x *Undetermined) Reset() {
 	*x = Undetermined{}
-	mi := &file_sysml_proto_msgTypes[125]
+	mi := &file_sysml_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12545,7 +12672,7 @@ func (x *Undetermined) String() string {
 func (*Undetermined) ProtoMessage() {}
 
 func (x *Undetermined) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[125]
+	mi := &file_sysml_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12558,7 +12685,7 @@ func (x *Undetermined) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Undetermined.ProtoReflect.Descriptor instead.
 func (*Undetermined) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{125}
+	return file_sysml_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *Undetermined) GetReason() string {
@@ -12597,7 +12724,7 @@ type Function struct {
 
 func (x *Function) Reset() {
 	*x = Function{}
-	mi := &file_sysml_proto_msgTypes[126]
+	mi := &file_sysml_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12609,7 +12736,7 @@ func (x *Function) String() string {
 func (*Function) ProtoMessage() {}
 
 func (x *Function) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[126]
+	mi := &file_sysml_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12622,7 +12749,7 @@ func (x *Function) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Function.ProtoReflect.Descriptor instead.
 func (*Function) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{126}
+	return file_sysml_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *Function) GetCalcId() string {
@@ -12656,7 +12783,7 @@ type ValueSet struct {
 
 func (x *ValueSet) Reset() {
 	*x = ValueSet{}
-	mi := &file_sysml_proto_msgTypes[127]
+	mi := &file_sysml_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12668,7 +12795,7 @@ func (x *ValueSet) String() string {
 func (*ValueSet) ProtoMessage() {}
 
 func (x *ValueSet) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[127]
+	mi := &file_sysml_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12681,7 +12808,7 @@ func (x *ValueSet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValueSet.ProtoReflect.Descriptor instead.
 func (*ValueSet) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{127}
+	return file_sysml_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *ValueSet) GetElements() []*Value {
@@ -12708,7 +12835,7 @@ type TensorQuantity struct {
 
 func (x *TensorQuantity) Reset() {
 	*x = TensorQuantity{}
-	mi := &file_sysml_proto_msgTypes[128]
+	mi := &file_sysml_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12720,7 +12847,7 @@ func (x *TensorQuantity) String() string {
 func (*TensorQuantity) ProtoMessage() {}
 
 func (x *TensorQuantity) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[128]
+	mi := &file_sysml_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12733,7 +12860,7 @@ func (x *TensorQuantity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TensorQuantity.ProtoReflect.Descriptor instead.
 func (*TensorQuantity) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{128}
+	return file_sysml_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *TensorQuantity) GetDimensions() []int64 {
@@ -12765,7 +12892,7 @@ type Array struct {
 
 func (x *Array) Reset() {
 	*x = Array{}
-	mi := &file_sysml_proto_msgTypes[129]
+	mi := &file_sysml_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12777,7 +12904,7 @@ func (x *Array) String() string {
 func (*Array) ProtoMessage() {}
 
 func (x *Array) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[129]
+	mi := &file_sysml_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12790,7 +12917,7 @@ func (x *Array) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Array.ProtoReflect.Descriptor instead.
 func (*Array) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{129}
+	return file_sysml_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *Array) GetDimensions() []int64 {
@@ -12820,7 +12947,7 @@ type Vector struct {
 
 func (x *Vector) Reset() {
 	*x = Vector{}
-	mi := &file_sysml_proto_msgTypes[130]
+	mi := &file_sysml_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12832,7 +12959,7 @@ func (x *Vector) String() string {
 func (*Vector) ProtoMessage() {}
 
 func (x *Vector) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[130]
+	mi := &file_sysml_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12845,7 +12972,7 @@ func (x *Vector) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Vector.ProtoReflect.Descriptor instead.
 func (*Vector) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{130}
+	return file_sysml_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *Vector) GetComponents() []*Value {
@@ -12868,7 +12995,7 @@ type VectorQuantity struct {
 
 func (x *VectorQuantity) Reset() {
 	*x = VectorQuantity{}
-	mi := &file_sysml_proto_msgTypes[131]
+	mi := &file_sysml_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12880,7 +13007,7 @@ func (x *VectorQuantity) String() string {
 func (*VectorQuantity) ProtoMessage() {}
 
 func (x *VectorQuantity) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[131]
+	mi := &file_sysml_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12893,7 +13020,7 @@ func (x *VectorQuantity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VectorQuantity.ProtoReflect.Descriptor instead.
 func (*VectorQuantity) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{131}
+	return file_sysml_proto_rawDescGZIP(), []int{133}
 }
 
 func (x *VectorQuantity) GetComponents() []*Quantity {
@@ -12915,7 +13042,7 @@ type Complex struct {
 
 func (x *Complex) Reset() {
 	*x = Complex{}
-	mi := &file_sysml_proto_msgTypes[132]
+	mi := &file_sysml_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12927,7 +13054,7 @@ func (x *Complex) String() string {
 func (*Complex) ProtoMessage() {}
 
 func (x *Complex) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[132]
+	mi := &file_sysml_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12940,7 +13067,7 @@ func (x *Complex) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Complex.ProtoReflect.Descriptor instead.
 func (*Complex) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{132}
+	return file_sysml_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *Complex) GetReal() float64 {
@@ -12977,7 +13104,7 @@ type EnumLiteral struct {
 
 func (x *EnumLiteral) Reset() {
 	*x = EnumLiteral{}
-	mi := &file_sysml_proto_msgTypes[133]
+	mi := &file_sysml_proto_msgTypes[135]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12989,7 +13116,7 @@ func (x *EnumLiteral) String() string {
 func (*EnumLiteral) ProtoMessage() {}
 
 func (x *EnumLiteral) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[133]
+	mi := &file_sysml_proto_msgTypes[135]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13002,7 +13129,7 @@ func (x *EnumLiteral) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnumLiteral.ProtoReflect.Descriptor instead.
 func (*EnumLiteral) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{133}
+	return file_sysml_proto_rawDescGZIP(), []int{135}
 }
 
 func (x *EnumLiteral) GetLiteralId() string {
@@ -13042,7 +13169,7 @@ type ValueSequence struct {
 
 func (x *ValueSequence) Reset() {
 	*x = ValueSequence{}
-	mi := &file_sysml_proto_msgTypes[134]
+	mi := &file_sysml_proto_msgTypes[136]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13054,7 +13181,7 @@ func (x *ValueSequence) String() string {
 func (*ValueSequence) ProtoMessage() {}
 
 func (x *ValueSequence) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[134]
+	mi := &file_sysml_proto_msgTypes[136]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13067,7 +13194,7 @@ func (x *ValueSequence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValueSequence.ProtoReflect.Descriptor instead.
 func (*ValueSequence) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{134}
+	return file_sysml_proto_rawDescGZIP(), []int{136}
 }
 
 func (x *ValueSequence) GetElements() []*Value {
@@ -13106,7 +13233,7 @@ type Quantity struct {
 
 func (x *Quantity) Reset() {
 	*x = Quantity{}
-	mi := &file_sysml_proto_msgTypes[135]
+	mi := &file_sysml_proto_msgTypes[137]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13118,7 +13245,7 @@ func (x *Quantity) String() string {
 func (*Quantity) ProtoMessage() {}
 
 func (x *Quantity) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[135]
+	mi := &file_sysml_proto_msgTypes[137]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13131,7 +13258,7 @@ func (x *Quantity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Quantity.ProtoReflect.Descriptor instead.
 func (*Quantity) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{135}
+	return file_sysml_proto_rawDescGZIP(), []int{137}
 }
 
 func (x *Quantity) GetMagnitude() isQuantity_Magnitude {
@@ -13256,7 +13383,7 @@ type MeasurementRef struct {
 
 func (x *MeasurementRef) Reset() {
 	*x = MeasurementRef{}
-	mi := &file_sysml_proto_msgTypes[136]
+	mi := &file_sysml_proto_msgTypes[138]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13268,7 +13395,7 @@ func (x *MeasurementRef) String() string {
 func (*MeasurementRef) ProtoMessage() {}
 
 func (x *MeasurementRef) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[136]
+	mi := &file_sysml_proto_msgTypes[138]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13281,7 +13408,7 @@ func (x *MeasurementRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MeasurementRef.ProtoReflect.Descriptor instead.
 func (*MeasurementRef) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{136}
+	return file_sysml_proto_rawDescGZIP(), []int{138}
 }
 
 func (x *MeasurementRef) GetUnit() string {
@@ -13320,7 +13447,7 @@ type UnitTerm struct {
 
 func (x *UnitTerm) Reset() {
 	*x = UnitTerm{}
-	mi := &file_sysml_proto_msgTypes[137]
+	mi := &file_sysml_proto_msgTypes[139]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13332,7 +13459,7 @@ func (x *UnitTerm) String() string {
 func (*UnitTerm) ProtoMessage() {}
 
 func (x *UnitTerm) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[137]
+	mi := &file_sysml_proto_msgTypes[139]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13345,7 +13472,7 @@ func (x *UnitTerm) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnitTerm.ProtoReflect.Descriptor instead.
 func (*UnitTerm) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{137}
+	return file_sysml_proto_rawDescGZIP(), []int{139}
 }
 
 func (x *UnitTerm) GetScaleNum() float64 {
@@ -13381,7 +13508,7 @@ type UnitFactor struct {
 
 func (x *UnitFactor) Reset() {
 	*x = UnitFactor{}
-	mi := &file_sysml_proto_msgTypes[138]
+	mi := &file_sysml_proto_msgTypes[140]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13393,7 +13520,7 @@ func (x *UnitFactor) String() string {
 func (*UnitFactor) ProtoMessage() {}
 
 func (x *UnitFactor) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[138]
+	mi := &file_sysml_proto_msgTypes[140]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13406,7 +13533,7 @@ func (x *UnitFactor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnitFactor.ProtoReflect.Descriptor instead.
 func (*UnitFactor) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{138}
+	return file_sysml_proto_rawDescGZIP(), []int{140}
 }
 
 func (x *UnitFactor) GetUnitId() string {
@@ -13445,7 +13572,7 @@ type Diagnostic struct {
 
 func (x *Diagnostic) Reset() {
 	*x = Diagnostic{}
-	mi := &file_sysml_proto_msgTypes[139]
+	mi := &file_sysml_proto_msgTypes[141]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13457,7 +13584,7 @@ func (x *Diagnostic) String() string {
 func (*Diagnostic) ProtoMessage() {}
 
 func (x *Diagnostic) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[139]
+	mi := &file_sysml_proto_msgTypes[141]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13470,7 +13597,7 @@ func (x *Diagnostic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Diagnostic.ProtoReflect.Descriptor instead.
 func (*Diagnostic) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{139}
+	return file_sysml_proto_rawDescGZIP(), []int{141}
 }
 
 func (x *Diagnostic) GetSeverity() string {
@@ -13529,7 +13656,7 @@ type Span struct {
 
 func (x *Span) Reset() {
 	*x = Span{}
-	mi := &file_sysml_proto_msgTypes[140]
+	mi := &file_sysml_proto_msgTypes[142]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13541,7 +13668,7 @@ func (x *Span) String() string {
 func (*Span) ProtoMessage() {}
 
 func (x *Span) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[140]
+	mi := &file_sysml_proto_msgTypes[142]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13554,7 +13681,7 @@ func (x *Span) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Span.ProtoReflect.Descriptor instead.
 func (*Span) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{140}
+	return file_sysml_proto_rawDescGZIP(), []int{142}
 }
 
 func (x *Span) GetFile() string {
@@ -13602,7 +13729,7 @@ type ServerInfoRequest struct {
 
 func (x *ServerInfoRequest) Reset() {
 	*x = ServerInfoRequest{}
-	mi := &file_sysml_proto_msgTypes[141]
+	mi := &file_sysml_proto_msgTypes[143]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13614,7 +13741,7 @@ func (x *ServerInfoRequest) String() string {
 func (*ServerInfoRequest) ProtoMessage() {}
 
 func (x *ServerInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[141]
+	mi := &file_sysml_proto_msgTypes[143]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13627,7 +13754,7 @@ func (x *ServerInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerInfoRequest.ProtoReflect.Descriptor instead.
 func (*ServerInfoRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{141}
+	return file_sysml_proto_rawDescGZIP(), []int{143}
 }
 
 // ServerInfoResponse describes the running service.
@@ -13771,7 +13898,7 @@ type ServerInfoResponse struct {
 
 func (x *ServerInfoResponse) Reset() {
 	*x = ServerInfoResponse{}
-	mi := &file_sysml_proto_msgTypes[142]
+	mi := &file_sysml_proto_msgTypes[144]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13783,7 +13910,7 @@ func (x *ServerInfoResponse) String() string {
 func (*ServerInfoResponse) ProtoMessage() {}
 
 func (x *ServerInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[142]
+	mi := &file_sysml_proto_msgTypes[144]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13796,7 +13923,7 @@ func (x *ServerInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerInfoResponse.ProtoReflect.Descriptor instead.
 func (*ServerInfoResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{142}
+	return file_sysml_proto_rawDescGZIP(), []int{144}
 }
 
 func (x *ServerInfoResponse) GetVersion() string {
@@ -13829,7 +13956,7 @@ type QueryRequest struct {
 
 func (x *QueryRequest) Reset() {
 	*x = QueryRequest{}
-	mi := &file_sysml_proto_msgTypes[143]
+	mi := &file_sysml_proto_msgTypes[145]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13841,7 +13968,7 @@ func (x *QueryRequest) String() string {
 func (*QueryRequest) ProtoMessage() {}
 
 func (x *QueryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[143]
+	mi := &file_sysml_proto_msgTypes[145]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13854,7 +13981,7 @@ func (x *QueryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryRequest.ProtoReflect.Descriptor instead.
 func (*QueryRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{143}
+	return file_sysml_proto_rawDescGZIP(), []int{145}
 }
 
 func (x *QueryRequest) GetModelHash() string {
@@ -13901,7 +14028,7 @@ type QueryResponse struct {
 
 func (x *QueryResponse) Reset() {
 	*x = QueryResponse{}
-	mi := &file_sysml_proto_msgTypes[144]
+	mi := &file_sysml_proto_msgTypes[146]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13913,7 +14040,7 @@ func (x *QueryResponse) String() string {
 func (*QueryResponse) ProtoMessage() {}
 
 func (x *QueryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[144]
+	mi := &file_sysml_proto_msgTypes[146]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13926,7 +14053,7 @@ func (x *QueryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryResponse.ProtoReflect.Descriptor instead.
 func (*QueryResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{144}
+	return file_sysml_proto_rawDescGZIP(), []int{146}
 }
 
 func (x *QueryResponse) GetElements() []*QueryResultElement {
@@ -13967,7 +14094,7 @@ type Query struct {
 
 func (x *Query) Reset() {
 	*x = Query{}
-	mi := &file_sysml_proto_msgTypes[145]
+	mi := &file_sysml_proto_msgTypes[147]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13979,7 +14106,7 @@ func (x *Query) String() string {
 func (*Query) ProtoMessage() {}
 
 func (x *Query) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[145]
+	mi := &file_sysml_proto_msgTypes[147]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13992,7 +14119,7 @@ func (x *Query) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Query.ProtoReflect.Descriptor instead.
 func (*Query) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{145}
+	return file_sysml_proto_rawDescGZIP(), []int{147}
 }
 
 func (x *Query) GetScope() []string {
@@ -14038,7 +14165,7 @@ type Constraint struct {
 
 func (x *Constraint) Reset() {
 	*x = Constraint{}
-	mi := &file_sysml_proto_msgTypes[146]
+	mi := &file_sysml_proto_msgTypes[148]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14050,7 +14177,7 @@ func (x *Constraint) String() string {
 func (*Constraint) ProtoMessage() {}
 
 func (x *Constraint) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[146]
+	mi := &file_sysml_proto_msgTypes[148]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14063,7 +14190,7 @@ func (x *Constraint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Constraint.ProtoReflect.Descriptor instead.
 func (*Constraint) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{146}
+	return file_sysml_proto_rawDescGZIP(), []int{148}
 }
 
 func (x *Constraint) GetConstraint() isConstraint_Constraint {
@@ -14126,7 +14253,7 @@ type PrimitiveConstraint struct {
 
 func (x *PrimitiveConstraint) Reset() {
 	*x = PrimitiveConstraint{}
-	mi := &file_sysml_proto_msgTypes[147]
+	mi := &file_sysml_proto_msgTypes[149]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14138,7 +14265,7 @@ func (x *PrimitiveConstraint) String() string {
 func (*PrimitiveConstraint) ProtoMessage() {}
 
 func (x *PrimitiveConstraint) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[147]
+	mi := &file_sysml_proto_msgTypes[149]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14151,7 +14278,7 @@ func (x *PrimitiveConstraint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrimitiveConstraint.ProtoReflect.Descriptor instead.
 func (*PrimitiveConstraint) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{147}
+	return file_sysml_proto_rawDescGZIP(), []int{149}
 }
 
 func (x *PrimitiveConstraint) GetInverse() bool {
@@ -14195,7 +14322,7 @@ type CompositeConstraint struct {
 
 func (x *CompositeConstraint) Reset() {
 	*x = CompositeConstraint{}
-	mi := &file_sysml_proto_msgTypes[148]
+	mi := &file_sysml_proto_msgTypes[150]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14207,7 +14334,7 @@ func (x *CompositeConstraint) String() string {
 func (*CompositeConstraint) ProtoMessage() {}
 
 func (x *CompositeConstraint) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[148]
+	mi := &file_sysml_proto_msgTypes[150]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14220,7 +14347,7 @@ func (x *CompositeConstraint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompositeConstraint.ProtoReflect.Descriptor instead.
 func (*CompositeConstraint) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{148}
+	return file_sysml_proto_rawDescGZIP(), []int{150}
 }
 
 func (x *CompositeConstraint) GetOperator() CompositeOperator {
@@ -14257,7 +14384,7 @@ type QueryResultElement struct {
 
 func (x *QueryResultElement) Reset() {
 	*x = QueryResultElement{}
-	mi := &file_sysml_proto_msgTypes[149]
+	mi := &file_sysml_proto_msgTypes[151]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14269,7 +14396,7 @@ func (x *QueryResultElement) String() string {
 func (*QueryResultElement) ProtoMessage() {}
 
 func (x *QueryResultElement) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[149]
+	mi := &file_sysml_proto_msgTypes[151]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14282,7 +14409,7 @@ func (x *QueryResultElement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryResultElement.ProtoReflect.Descriptor instead.
 func (*QueryResultElement) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{149}
+	return file_sysml_proto_rawDescGZIP(), []int{151}
 }
 
 func (x *QueryResultElement) GetId() string {
@@ -14334,7 +14461,7 @@ type SweepRange struct {
 
 func (x *SweepRange) Reset() {
 	*x = SweepRange{}
-	mi := &file_sysml_proto_msgTypes[150]
+	mi := &file_sysml_proto_msgTypes[152]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14346,7 +14473,7 @@ func (x *SweepRange) String() string {
 func (*SweepRange) ProtoMessage() {}
 
 func (x *SweepRange) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[150]
+	mi := &file_sysml_proto_msgTypes[152]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14359,7 +14486,7 @@ func (x *SweepRange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SweepRange.ProtoReflect.Descriptor instead.
 func (*SweepRange) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{150}
+	return file_sysml_proto_rawDescGZIP(), []int{152}
 }
 
 func (x *SweepRange) GetParameter() string {
@@ -14424,7 +14551,7 @@ type RunSweepRequest struct {
 
 func (x *RunSweepRequest) Reset() {
 	*x = RunSweepRequest{}
-	mi := &file_sysml_proto_msgTypes[151]
+	mi := &file_sysml_proto_msgTypes[153]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14436,7 +14563,7 @@ func (x *RunSweepRequest) String() string {
 func (*RunSweepRequest) ProtoMessage() {}
 
 func (x *RunSweepRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[151]
+	mi := &file_sysml_proto_msgTypes[153]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14449,7 +14576,7 @@ func (x *RunSweepRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunSweepRequest.ProtoReflect.Descriptor instead.
 func (*RunSweepRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{151}
+	return file_sysml_proto_rawDescGZIP(), []int{153}
 }
 
 func (x *RunSweepRequest) GetModelHash() string {
@@ -14543,7 +14670,7 @@ type SweepRow struct {
 
 func (x *SweepRow) Reset() {
 	*x = SweepRow{}
-	mi := &file_sysml_proto_msgTypes[152]
+	mi := &file_sysml_proto_msgTypes[154]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14555,7 +14682,7 @@ func (x *SweepRow) String() string {
 func (*SweepRow) ProtoMessage() {}
 
 func (x *SweepRow) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[152]
+	mi := &file_sysml_proto_msgTypes[154]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14568,7 +14695,7 @@ func (x *SweepRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SweepRow.ProtoReflect.Descriptor instead.
 func (*SweepRow) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{152}
+	return file_sysml_proto_rawDescGZIP(), []int{154}
 }
 
 func (x *SweepRow) GetInputs() []*CalcOutput {
@@ -14654,7 +14781,7 @@ type RunSweepResponse struct {
 
 func (x *RunSweepResponse) Reset() {
 	*x = RunSweepResponse{}
-	mi := &file_sysml_proto_msgTypes[153]
+	mi := &file_sysml_proto_msgTypes[155]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14666,7 +14793,7 @@ func (x *RunSweepResponse) String() string {
 func (*RunSweepResponse) ProtoMessage() {}
 
 func (x *RunSweepResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[153]
+	mi := &file_sysml_proto_msgTypes[155]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14679,7 +14806,7 @@ func (x *RunSweepResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunSweepResponse.ProtoReflect.Descriptor instead.
 func (*RunSweepResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{153}
+	return file_sysml_proto_rawDescGZIP(), []int{155}
 }
 
 func (x *RunSweepResponse) GetRows() []*SweepRow {
@@ -14803,7 +14930,7 @@ type RunRunsRequest struct {
 
 func (x *RunRunsRequest) Reset() {
 	*x = RunRunsRequest{}
-	mi := &file_sysml_proto_msgTypes[154]
+	mi := &file_sysml_proto_msgTypes[156]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14815,7 +14942,7 @@ func (x *RunRunsRequest) String() string {
 func (*RunRunsRequest) ProtoMessage() {}
 
 func (x *RunRunsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[154]
+	mi := &file_sysml_proto_msgTypes[156]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14828,7 +14955,7 @@ func (x *RunRunsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunRunsRequest.ProtoReflect.Descriptor instead.
 func (*RunRunsRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{154}
+	return file_sysml_proto_rawDescGZIP(), []int{156}
 }
 
 func (x *RunRunsRequest) GetModelHash() string {
@@ -14954,7 +15081,7 @@ type RunDistribution struct {
 
 func (x *RunDistribution) Reset() {
 	*x = RunDistribution{}
-	mi := &file_sysml_proto_msgTypes[155]
+	mi := &file_sysml_proto_msgTypes[157]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14966,7 +15093,7 @@ func (x *RunDistribution) String() string {
 func (*RunDistribution) ProtoMessage() {}
 
 func (x *RunDistribution) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[155]
+	mi := &file_sysml_proto_msgTypes[157]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14979,7 +15106,7 @@ func (x *RunDistribution) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunDistribution.ProtoReflect.Descriptor instead.
 func (*RunDistribution) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{155}
+	return file_sysml_proto_rawDescGZIP(), []int{157}
 }
 
 func (x *RunDistribution) GetName() string {
@@ -15070,7 +15197,7 @@ type RunPercentile struct {
 
 func (x *RunPercentile) Reset() {
 	*x = RunPercentile{}
-	mi := &file_sysml_proto_msgTypes[156]
+	mi := &file_sysml_proto_msgTypes[158]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15082,7 +15209,7 @@ func (x *RunPercentile) String() string {
 func (*RunPercentile) ProtoMessage() {}
 
 func (x *RunPercentile) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[156]
+	mi := &file_sysml_proto_msgTypes[158]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15095,7 +15222,7 @@ func (x *RunPercentile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunPercentile.ProtoReflect.Descriptor instead.
 func (*RunPercentile) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{156}
+	return file_sysml_proto_rawDescGZIP(), []int{158}
 }
 
 func (x *RunPercentile) GetPercentile() float64 {
@@ -15125,7 +15252,7 @@ type RunHistogramBin struct {
 
 func (x *RunHistogramBin) Reset() {
 	*x = RunHistogramBin{}
-	mi := &file_sysml_proto_msgTypes[157]
+	mi := &file_sysml_proto_msgTypes[159]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15137,7 +15264,7 @@ func (x *RunHistogramBin) String() string {
 func (*RunHistogramBin) ProtoMessage() {}
 
 func (x *RunHistogramBin) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[157]
+	mi := &file_sysml_proto_msgTypes[159]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15150,7 +15277,7 @@ func (x *RunHistogramBin) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunHistogramBin.ProtoReflect.Descriptor instead.
 func (*RunHistogramBin) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{157}
+	return file_sysml_proto_rawDescGZIP(), []int{159}
 }
 
 func (x *RunHistogramBin) GetLow() *Value {
@@ -15185,7 +15312,7 @@ type RunCountedValue struct {
 
 func (x *RunCountedValue) Reset() {
 	*x = RunCountedValue{}
-	mi := &file_sysml_proto_msgTypes[158]
+	mi := &file_sysml_proto_msgTypes[160]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15197,7 +15324,7 @@ func (x *RunCountedValue) String() string {
 func (*RunCountedValue) ProtoMessage() {}
 
 func (x *RunCountedValue) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[158]
+	mi := &file_sysml_proto_msgTypes[160]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15210,7 +15337,7 @@ func (x *RunCountedValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunCountedValue.ProtoReflect.Descriptor instead.
 func (*RunCountedValue) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{158}
+	return file_sysml_proto_rawDescGZIP(), []int{160}
 }
 
 func (x *RunCountedValue) GetValue() *Value {
@@ -15241,7 +15368,7 @@ type SelfCheckRequest struct {
 
 func (x *SelfCheckRequest) Reset() {
 	*x = SelfCheckRequest{}
-	mi := &file_sysml_proto_msgTypes[159]
+	mi := &file_sysml_proto_msgTypes[161]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15253,7 +15380,7 @@ func (x *SelfCheckRequest) String() string {
 func (*SelfCheckRequest) ProtoMessage() {}
 
 func (x *SelfCheckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[159]
+	mi := &file_sysml_proto_msgTypes[161]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15266,7 +15393,7 @@ func (x *SelfCheckRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelfCheckRequest.ProtoReflect.Descriptor instead.
 func (*SelfCheckRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{159}
+	return file_sysml_proto_rawDescGZIP(), []int{161}
 }
 
 func (x *SelfCheckRequest) GetModelHash() string {
@@ -15303,7 +15430,7 @@ type SelfCheckFinding struct {
 
 func (x *SelfCheckFinding) Reset() {
 	*x = SelfCheckFinding{}
-	mi := &file_sysml_proto_msgTypes[160]
+	mi := &file_sysml_proto_msgTypes[162]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15315,7 +15442,7 @@ func (x *SelfCheckFinding) String() string {
 func (*SelfCheckFinding) ProtoMessage() {}
 
 func (x *SelfCheckFinding) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[160]
+	mi := &file_sysml_proto_msgTypes[162]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15328,7 +15455,7 @@ func (x *SelfCheckFinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelfCheckFinding.ProtoReflect.Descriptor instead.
 func (*SelfCheckFinding) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{160}
+	return file_sysml_proto_rawDescGZIP(), []int{162}
 }
 
 func (x *SelfCheckFinding) GetStatus() string {
@@ -15391,7 +15518,7 @@ type SelfCheckApplication struct {
 
 func (x *SelfCheckApplication) Reset() {
 	*x = SelfCheckApplication{}
-	mi := &file_sysml_proto_msgTypes[161]
+	mi := &file_sysml_proto_msgTypes[163]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15403,7 +15530,7 @@ func (x *SelfCheckApplication) String() string {
 func (*SelfCheckApplication) ProtoMessage() {}
 
 func (x *SelfCheckApplication) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[161]
+	mi := &file_sysml_proto_msgTypes[163]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15416,7 +15543,7 @@ func (x *SelfCheckApplication) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelfCheckApplication.ProtoReflect.Descriptor instead.
 func (*SelfCheckApplication) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{161}
+	return file_sysml_proto_rawDescGZIP(), []int{163}
 }
 
 func (x *SelfCheckApplication) GetConstraint() string {
@@ -15456,7 +15583,7 @@ type SelfCheckResponse struct {
 
 func (x *SelfCheckResponse) Reset() {
 	*x = SelfCheckResponse{}
-	mi := &file_sysml_proto_msgTypes[162]
+	mi := &file_sysml_proto_msgTypes[164]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15468,7 +15595,7 @@ func (x *SelfCheckResponse) String() string {
 func (*SelfCheckResponse) ProtoMessage() {}
 
 func (x *SelfCheckResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[162]
+	mi := &file_sysml_proto_msgTypes[164]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15481,7 +15608,7 @@ func (x *SelfCheckResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelfCheckResponse.ProtoReflect.Descriptor instead.
 func (*SelfCheckResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{162}
+	return file_sysml_proto_rawDescGZIP(), []int{164}
 }
 
 func (x *SelfCheckResponse) GetStatus() string {
@@ -15589,7 +15716,7 @@ type RecordRunRequest struct {
 
 func (x *RecordRunRequest) Reset() {
 	*x = RecordRunRequest{}
-	mi := &file_sysml_proto_msgTypes[163]
+	mi := &file_sysml_proto_msgTypes[165]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15601,7 +15728,7 @@ func (x *RecordRunRequest) String() string {
 func (*RecordRunRequest) ProtoMessage() {}
 
 func (x *RecordRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[163]
+	mi := &file_sysml_proto_msgTypes[165]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15614,7 +15741,7 @@ func (x *RecordRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordRunRequest.ProtoReflect.Descriptor instead.
 func (*RecordRunRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{163}
+	return file_sysml_proto_rawDescGZIP(), []int{165}
 }
 
 func (x *RecordRunRequest) GetModelHash() string {
@@ -15734,7 +15861,7 @@ type RecordRunResponse struct {
 
 func (x *RecordRunResponse) Reset() {
 	*x = RecordRunResponse{}
-	mi := &file_sysml_proto_msgTypes[164]
+	mi := &file_sysml_proto_msgTypes[166]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15746,7 +15873,7 @@ func (x *RecordRunResponse) String() string {
 func (*RecordRunResponse) ProtoMessage() {}
 
 func (x *RecordRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[164]
+	mi := &file_sysml_proto_msgTypes[166]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15759,7 +15886,7 @@ func (x *RecordRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordRunResponse.ProtoReflect.Descriptor instead.
 func (*RecordRunResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{164}
+	return file_sysml_proto_rawDescGZIP(), []int{166}
 }
 
 func (x *RecordRunResponse) GetRun() *RunAnalysisResponse {
@@ -15904,7 +16031,7 @@ type RunRunsResponse struct {
 
 func (x *RunRunsResponse) Reset() {
 	*x = RunRunsResponse{}
-	mi := &file_sysml_proto_msgTypes[165]
+	mi := &file_sysml_proto_msgTypes[167]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15916,7 +16043,7 @@ func (x *RunRunsResponse) String() string {
 func (*RunRunsResponse) ProtoMessage() {}
 
 func (x *RunRunsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[165]
+	mi := &file_sysml_proto_msgTypes[167]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15929,7 +16056,7 @@ func (x *RunRunsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunRunsResponse.ProtoReflect.Descriptor instead.
 func (*RunRunsResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{165}
+	return file_sysml_proto_rawDescGZIP(), []int{167}
 }
 
 func (x *RunRunsResponse) GetRows() []*SweepRow {
@@ -16067,7 +16194,7 @@ type RunDocumentQueryRequest struct {
 
 func (x *RunDocumentQueryRequest) Reset() {
 	*x = RunDocumentQueryRequest{}
-	mi := &file_sysml_proto_msgTypes[166]
+	mi := &file_sysml_proto_msgTypes[168]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16079,7 +16206,7 @@ func (x *RunDocumentQueryRequest) String() string {
 func (*RunDocumentQueryRequest) ProtoMessage() {}
 
 func (x *RunDocumentQueryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[166]
+	mi := &file_sysml_proto_msgTypes[168]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16092,7 +16219,7 @@ func (x *RunDocumentQueryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunDocumentQueryRequest.ProtoReflect.Descriptor instead.
 func (*RunDocumentQueryRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{166}
+	return file_sysml_proto_rawDescGZIP(), []int{168}
 }
 
 func (x *RunDocumentQueryRequest) GetModelHash() string {
@@ -16141,7 +16268,7 @@ type DocumentQueryBinding struct {
 
 func (x *DocumentQueryBinding) Reset() {
 	*x = DocumentQueryBinding{}
-	mi := &file_sysml_proto_msgTypes[167]
+	mi := &file_sysml_proto_msgTypes[169]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16153,7 +16280,7 @@ func (x *DocumentQueryBinding) String() string {
 func (*DocumentQueryBinding) ProtoMessage() {}
 
 func (x *DocumentQueryBinding) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[167]
+	mi := &file_sysml_proto_msgTypes[169]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16166,7 +16293,7 @@ func (x *DocumentQueryBinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DocumentQueryBinding.ProtoReflect.Descriptor instead.
 func (*DocumentQueryBinding) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{167}
+	return file_sysml_proto_rawDescGZIP(), []int{169}
 }
 
 func (x *DocumentQueryBinding) GetParameter() string {
@@ -16213,7 +16340,7 @@ type DocumentValue struct {
 
 func (x *DocumentValue) Reset() {
 	*x = DocumentValue{}
-	mi := &file_sysml_proto_msgTypes[168]
+	mi := &file_sysml_proto_msgTypes[170]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16225,7 +16352,7 @@ func (x *DocumentValue) String() string {
 func (*DocumentValue) ProtoMessage() {}
 
 func (x *DocumentValue) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[168]
+	mi := &file_sysml_proto_msgTypes[170]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16238,7 +16365,7 @@ func (x *DocumentValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DocumentValue.ProtoReflect.Descriptor instead.
 func (*DocumentValue) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{168}
+	return file_sysml_proto_rawDescGZIP(), []int{170}
 }
 
 func (x *DocumentValue) GetKind() isDocumentValue_Kind {
@@ -16483,7 +16610,7 @@ type DocumentObject struct {
 
 func (x *DocumentObject) Reset() {
 	*x = DocumentObject{}
-	mi := &file_sysml_proto_msgTypes[169]
+	mi := &file_sysml_proto_msgTypes[171]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16495,7 +16622,7 @@ func (x *DocumentObject) String() string {
 func (*DocumentObject) ProtoMessage() {}
 
 func (x *DocumentObject) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[169]
+	mi := &file_sysml_proto_msgTypes[171]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16508,7 +16635,7 @@ func (x *DocumentObject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DocumentObject.ProtoReflect.Descriptor instead.
 func (*DocumentObject) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{169}
+	return file_sysml_proto_rawDescGZIP(), []int{171}
 }
 
 func (x *DocumentObject) GetInstanceId() int64 {
@@ -16563,7 +16690,7 @@ type DocumentVerdict struct {
 
 func (x *DocumentVerdict) Reset() {
 	*x = DocumentVerdict{}
-	mi := &file_sysml_proto_msgTypes[170]
+	mi := &file_sysml_proto_msgTypes[172]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16575,7 +16702,7 @@ func (x *DocumentVerdict) String() string {
 func (*DocumentVerdict) ProtoMessage() {}
 
 func (x *DocumentVerdict) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[170]
+	mi := &file_sysml_proto_msgTypes[172]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16588,7 +16715,7 @@ func (x *DocumentVerdict) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DocumentVerdict.ProtoReflect.Descriptor instead.
 func (*DocumentVerdict) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{170}
+	return file_sysml_proto_rawDescGZIP(), []int{172}
 }
 
 func (x *DocumentVerdict) GetAssertion() *DocumentValue {
@@ -16674,7 +16801,7 @@ type DocumentState struct {
 
 func (x *DocumentState) Reset() {
 	*x = DocumentState{}
-	mi := &file_sysml_proto_msgTypes[171]
+	mi := &file_sysml_proto_msgTypes[173]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16686,7 +16813,7 @@ func (x *DocumentState) String() string {
 func (*DocumentState) ProtoMessage() {}
 
 func (x *DocumentState) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[171]
+	mi := &file_sysml_proto_msgTypes[173]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16699,7 +16826,7 @@ func (x *DocumentState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DocumentState.ProtoReflect.Descriptor instead.
 func (*DocumentState) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{171}
+	return file_sysml_proto_rawDescGZIP(), []int{173}
 }
 
 func (x *DocumentState) GetObject() *DocumentObject {
@@ -16808,7 +16935,7 @@ type DocumentEvent struct {
 
 func (x *DocumentEvent) Reset() {
 	*x = DocumentEvent{}
-	mi := &file_sysml_proto_msgTypes[172]
+	mi := &file_sysml_proto_msgTypes[174]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16820,7 +16947,7 @@ func (x *DocumentEvent) String() string {
 func (*DocumentEvent) ProtoMessage() {}
 
 func (x *DocumentEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[172]
+	mi := &file_sysml_proto_msgTypes[174]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16833,7 +16960,7 @@ func (x *DocumentEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DocumentEvent.ProtoReflect.Descriptor instead.
 func (*DocumentEvent) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{172}
+	return file_sysml_proto_rawDescGZIP(), []int{174}
 }
 
 func (x *DocumentEvent) GetKind() string {
@@ -16965,7 +17092,7 @@ type DocumentQueryColumn struct {
 
 func (x *DocumentQueryColumn) Reset() {
 	*x = DocumentQueryColumn{}
-	mi := &file_sysml_proto_msgTypes[173]
+	mi := &file_sysml_proto_msgTypes[175]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16977,7 +17104,7 @@ func (x *DocumentQueryColumn) String() string {
 func (*DocumentQueryColumn) ProtoMessage() {}
 
 func (x *DocumentQueryColumn) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[173]
+	mi := &file_sysml_proto_msgTypes[175]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16990,7 +17117,7 @@ func (x *DocumentQueryColumn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DocumentQueryColumn.ProtoReflect.Descriptor instead.
 func (*DocumentQueryColumn) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{173}
+	return file_sysml_proto_rawDescGZIP(), []int{175}
 }
 
 func (x *DocumentQueryColumn) GetName() string {
@@ -17010,7 +17137,7 @@ type DocumentQueryCell struct {
 
 func (x *DocumentQueryCell) Reset() {
 	*x = DocumentQueryCell{}
-	mi := &file_sysml_proto_msgTypes[174]
+	mi := &file_sysml_proto_msgTypes[176]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17022,7 +17149,7 @@ func (x *DocumentQueryCell) String() string {
 func (*DocumentQueryCell) ProtoMessage() {}
 
 func (x *DocumentQueryCell) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[174]
+	mi := &file_sysml_proto_msgTypes[176]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17035,7 +17162,7 @@ func (x *DocumentQueryCell) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DocumentQueryCell.ProtoReflect.Descriptor instead.
 func (*DocumentQueryCell) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{174}
+	return file_sysml_proto_rawDescGZIP(), []int{176}
 }
 
 func (x *DocumentQueryCell) GetValues() []*DocumentValue {
@@ -17061,7 +17188,7 @@ type DocumentQueryRow struct {
 
 func (x *DocumentQueryRow) Reset() {
 	*x = DocumentQueryRow{}
-	mi := &file_sysml_proto_msgTypes[175]
+	mi := &file_sysml_proto_msgTypes[177]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17073,7 +17200,7 @@ func (x *DocumentQueryRow) String() string {
 func (*DocumentQueryRow) ProtoMessage() {}
 
 func (x *DocumentQueryRow) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[175]
+	mi := &file_sysml_proto_msgTypes[177]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17086,7 +17213,7 @@ func (x *DocumentQueryRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DocumentQueryRow.ProtoReflect.Descriptor instead.
 func (*DocumentQueryRow) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{175}
+	return file_sysml_proto_rawDescGZIP(), []int{177}
 }
 
 func (x *DocumentQueryRow) GetElement() *DocumentValue {
@@ -17120,7 +17247,7 @@ type RunDocumentQueryResponse struct {
 
 func (x *RunDocumentQueryResponse) Reset() {
 	*x = RunDocumentQueryResponse{}
-	mi := &file_sysml_proto_msgTypes[176]
+	mi := &file_sysml_proto_msgTypes[178]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17132,7 +17259,7 @@ func (x *RunDocumentQueryResponse) String() string {
 func (*RunDocumentQueryResponse) ProtoMessage() {}
 
 func (x *RunDocumentQueryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[176]
+	mi := &file_sysml_proto_msgTypes[178]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17145,7 +17272,7 @@ func (x *RunDocumentQueryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunDocumentQueryResponse.ProtoReflect.Descriptor instead.
 func (*RunDocumentQueryResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{176}
+	return file_sysml_proto_rawDescGZIP(), []int{178}
 }
 
 func (x *RunDocumentQueryResponse) GetColumns() []*DocumentQueryColumn {
@@ -17180,7 +17307,7 @@ type QueryResultView struct {
 
 func (x *QueryResultView) Reset() {
 	*x = QueryResultView{}
-	mi := &file_sysml_proto_msgTypes[177]
+	mi := &file_sysml_proto_msgTypes[179]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17192,7 +17319,7 @@ func (x *QueryResultView) String() string {
 func (*QueryResultView) ProtoMessage() {}
 
 func (x *QueryResultView) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[177]
+	mi := &file_sysml_proto_msgTypes[179]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17205,7 +17332,7 @@ func (x *QueryResultView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryResultView.ProtoReflect.Descriptor instead.
 func (*QueryResultView) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{177}
+	return file_sysml_proto_rawDescGZIP(), []int{179}
 }
 
 func (x *QueryResultView) GetText() string {
@@ -17235,7 +17362,7 @@ type QueryOutcome struct {
 
 func (x *QueryOutcome) Reset() {
 	*x = QueryOutcome{}
-	mi := &file_sysml_proto_msgTypes[178]
+	mi := &file_sysml_proto_msgTypes[180]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17247,7 +17374,7 @@ func (x *QueryOutcome) String() string {
 func (*QueryOutcome) ProtoMessage() {}
 
 func (x *QueryOutcome) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[178]
+	mi := &file_sysml_proto_msgTypes[180]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17260,7 +17387,7 @@ func (x *QueryOutcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryOutcome.ProtoReflect.Descriptor instead.
 func (*QueryOutcome) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{178}
+	return file_sysml_proto_rawDescGZIP(), []int{180}
 }
 
 func (x *QueryOutcome) GetKind() string {
@@ -17332,7 +17459,7 @@ type QueryFailure struct {
 
 func (x *QueryFailure) Reset() {
 	*x = QueryFailure{}
-	mi := &file_sysml_proto_msgTypes[179]
+	mi := &file_sysml_proto_msgTypes[181]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17344,7 +17471,7 @@ func (x *QueryFailure) String() string {
 func (*QueryFailure) ProtoMessage() {}
 
 func (x *QueryFailure) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[179]
+	mi := &file_sysml_proto_msgTypes[181]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17357,7 +17484,7 @@ func (x *QueryFailure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryFailure.ProtoReflect.Descriptor instead.
 func (*QueryFailure) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{179}
+	return file_sysml_proto_rawDescGZIP(), []int{181}
 }
 
 func (x *QueryFailure) GetStep() string {
@@ -17401,7 +17528,7 @@ type QueryFrontier struct {
 
 func (x *QueryFrontier) Reset() {
 	*x = QueryFrontier{}
-	mi := &file_sysml_proto_msgTypes[180]
+	mi := &file_sysml_proto_msgTypes[182]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17413,7 +17540,7 @@ func (x *QueryFrontier) String() string {
 func (*QueryFrontier) ProtoMessage() {}
 
 func (x *QueryFrontier) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[180]
+	mi := &file_sysml_proto_msgTypes[182]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17426,7 +17553,7 @@ func (x *QueryFrontier) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryFrontier.ProtoReflect.Descriptor instead.
 func (*QueryFrontier) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{180}
+	return file_sysml_proto_rawDescGZIP(), []int{182}
 }
 
 func (x *QueryFrontier) GetAt() string {
@@ -17495,7 +17622,7 @@ type QueryFrontierMember struct {
 
 func (x *QueryFrontierMember) Reset() {
 	*x = QueryFrontierMember{}
-	mi := &file_sysml_proto_msgTypes[181]
+	mi := &file_sysml_proto_msgTypes[183]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17507,7 +17634,7 @@ func (x *QueryFrontierMember) String() string {
 func (*QueryFrontierMember) ProtoMessage() {}
 
 func (x *QueryFrontierMember) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[181]
+	mi := &file_sysml_proto_msgTypes[183]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17520,7 +17647,7 @@ func (x *QueryFrontierMember) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryFrontierMember.ProtoReflect.Descriptor instead.
 func (*QueryFrontierMember) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{181}
+	return file_sysml_proto_rawDescGZIP(), []int{183}
 }
 
 func (x *QueryFrontierMember) GetName() string {
@@ -17547,7 +17674,7 @@ type QueryFrontierFeature struct {
 
 func (x *QueryFrontierFeature) Reset() {
 	*x = QueryFrontierFeature{}
-	mi := &file_sysml_proto_msgTypes[182]
+	mi := &file_sysml_proto_msgTypes[184]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17559,7 +17686,7 @@ func (x *QueryFrontierFeature) String() string {
 func (*QueryFrontierFeature) ProtoMessage() {}
 
 func (x *QueryFrontierFeature) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[182]
+	mi := &file_sysml_proto_msgTypes[184]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17572,7 +17699,7 @@ func (x *QueryFrontierFeature) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryFrontierFeature.ProtoReflect.Descriptor instead.
 func (*QueryFrontierFeature) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{182}
+	return file_sysml_proto_rawDescGZIP(), []int{184}
 }
 
 func (x *QueryFrontierFeature) GetName() string {
@@ -17603,7 +17730,7 @@ type QueryFinding struct {
 
 func (x *QueryFinding) Reset() {
 	*x = QueryFinding{}
-	mi := &file_sysml_proto_msgTypes[183]
+	mi := &file_sysml_proto_msgTypes[185]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17615,7 +17742,7 @@ func (x *QueryFinding) String() string {
 func (*QueryFinding) ProtoMessage() {}
 
 func (x *QueryFinding) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[183]
+	mi := &file_sysml_proto_msgTypes[185]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17628,7 +17755,7 @@ func (x *QueryFinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryFinding.ProtoReflect.Descriptor instead.
 func (*QueryFinding) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{183}
+	return file_sysml_proto_rawDescGZIP(), []int{185}
 }
 
 func (x *QueryFinding) GetStep() string {
@@ -17681,7 +17808,7 @@ type RenderDocumentRequest struct {
 
 func (x *RenderDocumentRequest) Reset() {
 	*x = RenderDocumentRequest{}
-	mi := &file_sysml_proto_msgTypes[184]
+	mi := &file_sysml_proto_msgTypes[186]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17693,7 +17820,7 @@ func (x *RenderDocumentRequest) String() string {
 func (*RenderDocumentRequest) ProtoMessage() {}
 
 func (x *RenderDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[184]
+	mi := &file_sysml_proto_msgTypes[186]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17706,7 +17833,7 @@ func (x *RenderDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderDocumentRequest.ProtoReflect.Descriptor instead.
 func (*RenderDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{184}
+	return file_sysml_proto_rawDescGZIP(), []int{186}
 }
 
 func (x *RenderDocumentRequest) GetModelHash() string {
@@ -17749,7 +17876,7 @@ type RenderDocumentResponse struct {
 
 func (x *RenderDocumentResponse) Reset() {
 	*x = RenderDocumentResponse{}
-	mi := &file_sysml_proto_msgTypes[185]
+	mi := &file_sysml_proto_msgTypes[187]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17761,7 +17888,7 @@ func (x *RenderDocumentResponse) String() string {
 func (*RenderDocumentResponse) ProtoMessage() {}
 
 func (x *RenderDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[185]
+	mi := &file_sysml_proto_msgTypes[187]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17774,7 +17901,7 @@ func (x *RenderDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderDocumentResponse.ProtoReflect.Descriptor instead.
 func (*RenderDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{185}
+	return file_sysml_proto_rawDescGZIP(), []int{187}
 }
 
 func (x *RenderDocumentResponse) GetMarkdown() string {
@@ -17854,7 +17981,7 @@ type RenderViewRequest struct {
 
 func (x *RenderViewRequest) Reset() {
 	*x = RenderViewRequest{}
-	mi := &file_sysml_proto_msgTypes[186]
+	mi := &file_sysml_proto_msgTypes[188]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17866,7 +17993,7 @@ func (x *RenderViewRequest) String() string {
 func (*RenderViewRequest) ProtoMessage() {}
 
 func (x *RenderViewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[186]
+	mi := &file_sysml_proto_msgTypes[188]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17879,7 +18006,7 @@ func (x *RenderViewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderViewRequest.ProtoReflect.Descriptor instead.
 func (*RenderViewRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{186}
+	return file_sysml_proto_rawDescGZIP(), []int{188}
 }
 
 func (x *RenderViewRequest) GetModelHash() string {
@@ -18005,7 +18132,7 @@ type RenderViewResponse struct {
 
 func (x *RenderViewResponse) Reset() {
 	*x = RenderViewResponse{}
-	mi := &file_sysml_proto_msgTypes[187]
+	mi := &file_sysml_proto_msgTypes[189]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18017,7 +18144,7 @@ func (x *RenderViewResponse) String() string {
 func (*RenderViewResponse) ProtoMessage() {}
 
 func (x *RenderViewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[187]
+	mi := &file_sysml_proto_msgTypes[189]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18030,7 +18157,7 @@ func (x *RenderViewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderViewResponse.ProtoReflect.Descriptor instead.
 func (*RenderViewResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{187}
+	return file_sysml_proto_rawDescGZIP(), []int{189}
 }
 
 func (x *RenderViewResponse) GetView() string {
@@ -18142,7 +18269,7 @@ type RenderHeaderField struct {
 
 func (x *RenderHeaderField) Reset() {
 	*x = RenderHeaderField{}
-	mi := &file_sysml_proto_msgTypes[188]
+	mi := &file_sysml_proto_msgTypes[190]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18154,7 +18281,7 @@ func (x *RenderHeaderField) String() string {
 func (*RenderHeaderField) ProtoMessage() {}
 
 func (x *RenderHeaderField) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[188]
+	mi := &file_sysml_proto_msgTypes[190]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18167,7 +18294,7 @@ func (x *RenderHeaderField) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderHeaderField.ProtoReflect.Descriptor instead.
 func (*RenderHeaderField) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{188}
+	return file_sysml_proto_rawDescGZIP(), []int{190}
 }
 
 func (x *RenderHeaderField) GetName() string {
@@ -18200,7 +18327,7 @@ type RenderFrame struct {
 
 func (x *RenderFrame) Reset() {
 	*x = RenderFrame{}
-	mi := &file_sysml_proto_msgTypes[189]
+	mi := &file_sysml_proto_msgTypes[191]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18212,7 +18339,7 @@ func (x *RenderFrame) String() string {
 func (*RenderFrame) ProtoMessage() {}
 
 func (x *RenderFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[189]
+	mi := &file_sysml_proto_msgTypes[191]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18225,7 +18352,7 @@ func (x *RenderFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderFrame.ProtoReflect.Descriptor instead.
 func (*RenderFrame) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{189}
+	return file_sysml_proto_rawDescGZIP(), []int{191}
 }
 
 func (x *RenderFrame) GetName() string {
@@ -18305,7 +18432,7 @@ type RenderNode struct {
 
 func (x *RenderNode) Reset() {
 	*x = RenderNode{}
-	mi := &file_sysml_proto_msgTypes[190]
+	mi := &file_sysml_proto_msgTypes[192]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18317,7 +18444,7 @@ func (x *RenderNode) String() string {
 func (*RenderNode) ProtoMessage() {}
 
 func (x *RenderNode) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[190]
+	mi := &file_sysml_proto_msgTypes[192]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18330,7 +18457,7 @@ func (x *RenderNode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderNode.ProtoReflect.Descriptor instead.
 func (*RenderNode) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{190}
+	return file_sysml_proto_rawDescGZIP(), []int{192}
 }
 
 func (x *RenderNode) GetId() string {
@@ -18484,7 +18611,7 @@ type RenderPort struct {
 
 func (x *RenderPort) Reset() {
 	*x = RenderPort{}
-	mi := &file_sysml_proto_msgTypes[191]
+	mi := &file_sysml_proto_msgTypes[193]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18496,7 +18623,7 @@ func (x *RenderPort) String() string {
 func (*RenderPort) ProtoMessage() {}
 
 func (x *RenderPort) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[191]
+	mi := &file_sysml_proto_msgTypes[193]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18509,7 +18636,7 @@ func (x *RenderPort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderPort.ProtoReflect.Descriptor instead.
 func (*RenderPort) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{191}
+	return file_sysml_proto_rawDescGZIP(), []int{193}
 }
 
 func (x *RenderPort) GetId() string {
@@ -18576,7 +18703,7 @@ type RenderEdge struct {
 
 func (x *RenderEdge) Reset() {
 	*x = RenderEdge{}
-	mi := &file_sysml_proto_msgTypes[192]
+	mi := &file_sysml_proto_msgTypes[194]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18588,7 +18715,7 @@ func (x *RenderEdge) String() string {
 func (*RenderEdge) ProtoMessage() {}
 
 func (x *RenderEdge) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[192]
+	mi := &file_sysml_proto_msgTypes[194]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18601,7 +18728,7 @@ func (x *RenderEdge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderEdge.ProtoReflect.Descriptor instead.
 func (*RenderEdge) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{192}
+	return file_sysml_proto_rawDescGZIP(), []int{194}
 }
 
 func (x *RenderEdge) GetFrom() string {
@@ -18698,7 +18825,7 @@ type RenderGeometry struct {
 
 func (x *RenderGeometry) Reset() {
 	*x = RenderGeometry{}
-	mi := &file_sysml_proto_msgTypes[193]
+	mi := &file_sysml_proto_msgTypes[195]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18710,7 +18837,7 @@ func (x *RenderGeometry) String() string {
 func (*RenderGeometry) ProtoMessage() {}
 
 func (x *RenderGeometry) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[193]
+	mi := &file_sysml_proto_msgTypes[195]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18723,7 +18850,7 @@ func (x *RenderGeometry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderGeometry.ProtoReflect.Descriptor instead.
 func (*RenderGeometry) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{193}
+	return file_sysml_proto_rawDescGZIP(), []int{195}
 }
 
 func (x *RenderGeometry) GetX() float64 {
@@ -18788,7 +18915,7 @@ type RenderCanvas struct {
 
 func (x *RenderCanvas) Reset() {
 	*x = RenderCanvas{}
-	mi := &file_sysml_proto_msgTypes[194]
+	mi := &file_sysml_proto_msgTypes[196]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18800,7 +18927,7 @@ func (x *RenderCanvas) String() string {
 func (*RenderCanvas) ProtoMessage() {}
 
 func (x *RenderCanvas) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[194]
+	mi := &file_sysml_proto_msgTypes[196]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18813,7 +18940,7 @@ func (x *RenderCanvas) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderCanvas.ProtoReflect.Descriptor instead.
 func (*RenderCanvas) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{194}
+	return file_sysml_proto_rawDescGZIP(), []int{196}
 }
 
 func (x *RenderCanvas) GetUnit() string {
@@ -18860,7 +18987,7 @@ type RenderStyle struct {
 
 func (x *RenderStyle) Reset() {
 	*x = RenderStyle{}
-	mi := &file_sysml_proto_msgTypes[195]
+	mi := &file_sysml_proto_msgTypes[197]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18872,7 +18999,7 @@ func (x *RenderStyle) String() string {
 func (*RenderStyle) ProtoMessage() {}
 
 func (x *RenderStyle) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[195]
+	mi := &file_sysml_proto_msgTypes[197]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18885,7 +19012,7 @@ func (x *RenderStyle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderStyle.ProtoReflect.Descriptor instead.
 func (*RenderStyle) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{195}
+	return file_sysml_proto_rawDescGZIP(), []int{197}
 }
 
 func (x *RenderStyle) GetFill() string {
@@ -18948,7 +19075,7 @@ type RenderPoint struct {
 
 func (x *RenderPoint) Reset() {
 	*x = RenderPoint{}
-	mi := &file_sysml_proto_msgTypes[196]
+	mi := &file_sysml_proto_msgTypes[198]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18960,7 +19087,7 @@ func (x *RenderPoint) String() string {
 func (*RenderPoint) ProtoMessage() {}
 
 func (x *RenderPoint) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[196]
+	mi := &file_sysml_proto_msgTypes[198]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18973,7 +19100,7 @@ func (x *RenderPoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderPoint.ProtoReflect.Descriptor instead.
 func (*RenderPoint) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{196}
+	return file_sysml_proto_rawDescGZIP(), []int{198}
 }
 
 func (x *RenderPoint) GetX() float64 {
@@ -19001,7 +19128,7 @@ type RenderRow struct {
 
 func (x *RenderRow) Reset() {
 	*x = RenderRow{}
-	mi := &file_sysml_proto_msgTypes[197]
+	mi := &file_sysml_proto_msgTypes[199]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19013,7 +19140,7 @@ func (x *RenderRow) String() string {
 func (*RenderRow) ProtoMessage() {}
 
 func (x *RenderRow) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[197]
+	mi := &file_sysml_proto_msgTypes[199]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19026,7 +19153,7 @@ func (x *RenderRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderRow.ProtoReflect.Descriptor instead.
 func (*RenderRow) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{197}
+	return file_sysml_proto_rawDescGZIP(), []int{199}
 }
 
 func (x *RenderRow) GetCells() []string {
@@ -19062,7 +19189,7 @@ type RenderNote struct {
 
 func (x *RenderNote) Reset() {
 	*x = RenderNote{}
-	mi := &file_sysml_proto_msgTypes[198]
+	mi := &file_sysml_proto_msgTypes[200]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19074,7 +19201,7 @@ func (x *RenderNote) String() string {
 func (*RenderNote) ProtoMessage() {}
 
 func (x *RenderNote) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[198]
+	mi := &file_sysml_proto_msgTypes[200]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19087,7 +19214,7 @@ func (x *RenderNote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderNote.ProtoReflect.Descriptor instead.
 func (*RenderNote) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{198}
+	return file_sysml_proto_rawDescGZIP(), []int{200}
 }
 
 func (x *RenderNote) GetText() string {
@@ -19172,7 +19299,7 @@ type ExportGraphsRequest struct {
 
 func (x *ExportGraphsRequest) Reset() {
 	*x = ExportGraphsRequest{}
-	mi := &file_sysml_proto_msgTypes[199]
+	mi := &file_sysml_proto_msgTypes[201]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19184,7 +19311,7 @@ func (x *ExportGraphsRequest) String() string {
 func (*ExportGraphsRequest) ProtoMessage() {}
 
 func (x *ExportGraphsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[199]
+	mi := &file_sysml_proto_msgTypes[201]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19197,7 +19324,7 @@ func (x *ExportGraphsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportGraphsRequest.ProtoReflect.Descriptor instead.
 func (*ExportGraphsRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{199}
+	return file_sysml_proto_rawDescGZIP(), []int{201}
 }
 
 func (x *ExportGraphsRequest) GetModelHash() string {
@@ -19231,7 +19358,7 @@ type ExportGraphsResponse struct {
 
 func (x *ExportGraphsResponse) Reset() {
 	*x = ExportGraphsResponse{}
-	mi := &file_sysml_proto_msgTypes[200]
+	mi := &file_sysml_proto_msgTypes[202]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19243,7 +19370,7 @@ func (x *ExportGraphsResponse) String() string {
 func (*ExportGraphsResponse) ProtoMessage() {}
 
 func (x *ExportGraphsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[200]
+	mi := &file_sysml_proto_msgTypes[202]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19256,7 +19383,7 @@ func (x *ExportGraphsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportGraphsResponse.ProtoReflect.Descriptor instead.
 func (*ExportGraphsResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{200}
+	return file_sysml_proto_rawDescGZIP(), []int{202}
 }
 
 func (x *ExportGraphsResponse) GetContent() string {
@@ -19303,7 +19430,7 @@ type ImportDataRequest struct {
 
 func (x *ImportDataRequest) Reset() {
 	*x = ImportDataRequest{}
-	mi := &file_sysml_proto_msgTypes[201]
+	mi := &file_sysml_proto_msgTypes[203]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19315,7 +19442,7 @@ func (x *ImportDataRequest) String() string {
 func (*ImportDataRequest) ProtoMessage() {}
 
 func (x *ImportDataRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[201]
+	mi := &file_sysml_proto_msgTypes[203]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19328,7 +19455,7 @@ func (x *ImportDataRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportDataRequest.ProtoReflect.Descriptor instead.
 func (*ImportDataRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{201}
+	return file_sysml_proto_rawDescGZIP(), []int{203}
 }
 
 func (x *ImportDataRequest) GetModelHash() string {
@@ -19384,7 +19511,7 @@ type DataImport struct {
 
 func (x *DataImport) Reset() {
 	*x = DataImport{}
-	mi := &file_sysml_proto_msgTypes[202]
+	mi := &file_sysml_proto_msgTypes[204]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19396,7 +19523,7 @@ func (x *DataImport) String() string {
 func (*DataImport) ProtoMessage() {}
 
 func (x *DataImport) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[202]
+	mi := &file_sysml_proto_msgTypes[204]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19409,7 +19536,7 @@ func (x *DataImport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DataImport.ProtoReflect.Descriptor instead.
 func (*DataImport) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{202}
+	return file_sysml_proto_rawDescGZIP(), []int{204}
 }
 
 func (x *DataImport) GetName() string {
@@ -19461,7 +19588,7 @@ type ImportDataResponse struct {
 
 func (x *ImportDataResponse) Reset() {
 	*x = ImportDataResponse{}
-	mi := &file_sysml_proto_msgTypes[203]
+	mi := &file_sysml_proto_msgTypes[205]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19473,7 +19600,7 @@ func (x *ImportDataResponse) String() string {
 func (*ImportDataResponse) ProtoMessage() {}
 
 func (x *ImportDataResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[203]
+	mi := &file_sysml_proto_msgTypes[205]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19486,7 +19613,7 @@ func (x *ImportDataResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportDataResponse.ProtoReflect.Descriptor instead.
 func (*ImportDataResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{203}
+	return file_sysml_proto_rawDescGZIP(), []int{205}
 }
 
 func (x *ImportDataResponse) GetFiles() []*ImportedFile {
@@ -19545,7 +19672,7 @@ type ImportedFile struct {
 
 func (x *ImportedFile) Reset() {
 	*x = ImportedFile{}
-	mi := &file_sysml_proto_msgTypes[204]
+	mi := &file_sysml_proto_msgTypes[206]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19557,7 +19684,7 @@ func (x *ImportedFile) String() string {
 func (*ImportedFile) ProtoMessage() {}
 
 func (x *ImportedFile) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[204]
+	mi := &file_sysml_proto_msgTypes[206]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19570,7 +19697,7 @@ func (x *ImportedFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportedFile.ProtoReflect.Descriptor instead.
 func (*ImportedFile) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{204}
+	return file_sysml_proto_rawDescGZIP(), []int{206}
 }
 
 func (x *ImportedFile) GetName() string {
@@ -19620,7 +19747,7 @@ type ImportedValue struct {
 
 func (x *ImportedValue) Reset() {
 	*x = ImportedValue{}
-	mi := &file_sysml_proto_msgTypes[205]
+	mi := &file_sysml_proto_msgTypes[207]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19632,7 +19759,7 @@ func (x *ImportedValue) String() string {
 func (*ImportedValue) ProtoMessage() {}
 
 func (x *ImportedValue) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[205]
+	mi := &file_sysml_proto_msgTypes[207]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19645,7 +19772,7 @@ func (x *ImportedValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportedValue.ProtoReflect.Descriptor instead.
 func (*ImportedValue) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{205}
+	return file_sysml_proto_rawDescGZIP(), []int{207}
 }
 
 func (x *ImportedValue) GetElement() string {
@@ -19723,7 +19850,7 @@ type CompareResultsRequest struct {
 
 func (x *CompareResultsRequest) Reset() {
 	*x = CompareResultsRequest{}
-	mi := &file_sysml_proto_msgTypes[206]
+	mi := &file_sysml_proto_msgTypes[208]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19735,7 +19862,7 @@ func (x *CompareResultsRequest) String() string {
 func (*CompareResultsRequest) ProtoMessage() {}
 
 func (x *CompareResultsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[206]
+	mi := &file_sysml_proto_msgTypes[208]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19748,7 +19875,7 @@ func (x *CompareResultsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompareResultsRequest.ProtoReflect.Descriptor instead.
 func (*CompareResultsRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{206}
+	return file_sysml_proto_rawDescGZIP(), []int{208}
 }
 
 func (x *CompareResultsRequest) GetModelHash() string {
@@ -19826,7 +19953,7 @@ type ObservablePair struct {
 
 func (x *ObservablePair) Reset() {
 	*x = ObservablePair{}
-	mi := &file_sysml_proto_msgTypes[207]
+	mi := &file_sysml_proto_msgTypes[209]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19838,7 +19965,7 @@ func (x *ObservablePair) String() string {
 func (*ObservablePair) ProtoMessage() {}
 
 func (x *ObservablePair) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[207]
+	mi := &file_sysml_proto_msgTypes[209]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19851,7 +19978,7 @@ func (x *ObservablePair) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservablePair.ProtoReflect.Descriptor instead.
 func (*ObservablePair) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{207}
+	return file_sysml_proto_rawDescGZIP(), []int{209}
 }
 
 func (x *ObservablePair) GetStored() string {
@@ -19888,7 +20015,7 @@ type CompareResultsResponse struct {
 
 func (x *CompareResultsResponse) Reset() {
 	*x = CompareResultsResponse{}
-	mi := &file_sysml_proto_msgTypes[208]
+	mi := &file_sysml_proto_msgTypes[210]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19900,7 +20027,7 @@ func (x *CompareResultsResponse) String() string {
 func (*CompareResultsResponse) ProtoMessage() {}
 
 func (x *CompareResultsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[208]
+	mi := &file_sysml_proto_msgTypes[210]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19913,7 +20040,7 @@ func (x *CompareResultsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompareResultsResponse.ProtoReflect.Descriptor instead.
 func (*CompareResultsResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{208}
+	return file_sysml_proto_rawDescGZIP(), []int{210}
 }
 
 func (x *CompareResultsResponse) GetConfigurations() []*ConfigurationComparison {
@@ -20013,7 +20140,7 @@ type ConfigurationComparison struct {
 
 func (x *ConfigurationComparison) Reset() {
 	*x = ConfigurationComparison{}
-	mi := &file_sysml_proto_msgTypes[209]
+	mi := &file_sysml_proto_msgTypes[211]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20025,7 +20152,7 @@ func (x *ConfigurationComparison) String() string {
 func (*ConfigurationComparison) ProtoMessage() {}
 
 func (x *ConfigurationComparison) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[209]
+	mi := &file_sysml_proto_msgTypes[211]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20038,7 +20165,7 @@ func (x *ConfigurationComparison) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigurationComparison.ProtoReflect.Descriptor instead.
 func (*ConfigurationComparison) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{209}
+	return file_sysml_proto_rawDescGZIP(), []int{211}
 }
 
 func (x *ConfigurationComparison) GetId() string {
@@ -20216,7 +20343,7 @@ type ObservableComparison struct {
 
 func (x *ObservableComparison) Reset() {
 	*x = ObservableComparison{}
-	mi := &file_sysml_proto_msgTypes[210]
+	mi := &file_sysml_proto_msgTypes[212]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20228,7 +20355,7 @@ func (x *ObservableComparison) String() string {
 func (*ObservableComparison) ProtoMessage() {}
 
 func (x *ObservableComparison) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[210]
+	mi := &file_sysml_proto_msgTypes[212]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20241,7 +20368,7 @@ func (x *ObservableComparison) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservableComparison.ProtoReflect.Descriptor instead.
 func (*ObservableComparison) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{210}
+	return file_sysml_proto_rawDescGZIP(), []int{212}
 }
 
 func (x *ObservableComparison) GetStored() string {
@@ -20345,7 +20472,7 @@ type ComparedDistribution struct {
 
 func (x *ComparedDistribution) Reset() {
 	*x = ComparedDistribution{}
-	mi := &file_sysml_proto_msgTypes[211]
+	mi := &file_sysml_proto_msgTypes[213]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20357,7 +20484,7 @@ func (x *ComparedDistribution) String() string {
 func (*ComparedDistribution) ProtoMessage() {}
 
 func (x *ComparedDistribution) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[211]
+	mi := &file_sysml_proto_msgTypes[213]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20370,7 +20497,7 @@ func (x *ComparedDistribution) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComparedDistribution.ProtoReflect.Descriptor instead.
 func (*ComparedDistribution) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{211}
+	return file_sysml_proto_rawDescGZIP(), []int{213}
 }
 
 func (x *ComparedDistribution) GetCount() int64 {
@@ -20437,7 +20564,7 @@ type StatisticDifference struct {
 
 func (x *StatisticDifference) Reset() {
 	*x = StatisticDifference{}
-	mi := &file_sysml_proto_msgTypes[212]
+	mi := &file_sysml_proto_msgTypes[214]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20449,7 +20576,7 @@ func (x *StatisticDifference) String() string {
 func (*StatisticDifference) ProtoMessage() {}
 
 func (x *StatisticDifference) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[212]
+	mi := &file_sysml_proto_msgTypes[214]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20462,7 +20589,7 @@ func (x *StatisticDifference) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatisticDifference.ProtoReflect.Descriptor instead.
 func (*StatisticDifference) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{212}
+	return file_sysml_proto_rawDescGZIP(), []int{214}
 }
 
 func (x *StatisticDifference) GetMin() string {
@@ -20513,7 +20640,7 @@ type CaseStatistics struct {
 
 func (x *CaseStatistics) Reset() {
 	*x = CaseStatistics{}
-	mi := &file_sysml_proto_msgTypes[213]
+	mi := &file_sysml_proto_msgTypes[215]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20525,7 +20652,7 @@ func (x *CaseStatistics) String() string {
 func (*CaseStatistics) ProtoMessage() {}
 
 func (x *CaseStatistics) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[213]
+	mi := &file_sysml_proto_msgTypes[215]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20538,7 +20665,7 @@ func (x *CaseStatistics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaseStatistics.ProtoReflect.Descriptor instead.
 func (*CaseStatistics) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{213}
+	return file_sysml_proto_rawDescGZIP(), []int{215}
 }
 
 func (x *CaseStatistics) GetAnalysis() string {
@@ -20577,7 +20704,7 @@ type CaseStatistic struct {
 
 func (x *CaseStatistic) Reset() {
 	*x = CaseStatistic{}
-	mi := &file_sysml_proto_msgTypes[214]
+	mi := &file_sysml_proto_msgTypes[216]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20589,7 +20716,7 @@ func (x *CaseStatistic) String() string {
 func (*CaseStatistic) ProtoMessage() {}
 
 func (x *CaseStatistic) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[214]
+	mi := &file_sysml_proto_msgTypes[216]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20602,7 +20729,7 @@ func (x *CaseStatistic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaseStatistic.ProtoReflect.Descriptor instead.
 func (*CaseStatistic) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{214}
+	return file_sysml_proto_rawDescGZIP(), []int{216}
 }
 
 func (x *CaseStatistic) GetStatistic() string {
@@ -21134,7 +21261,16 @@ const file_sysml_proto_rawDesc = "" +
 	"\binstance\x18\x01 \x01(\v2\x0f.sysml.InstanceR\binstance\x12\x14\n" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x123\n" +
 	"\vdiagnostics\x18\x03 \x03(\v2\x11.sysml.DiagnosticR\vdiagnostics\x12-\n" +
-	"\tinstances\x18\x04 \x03(\v2\x0f.sysml.InstanceR\tinstances\"d\n" +
+	"\tinstances\x18\x04 \x03(\v2\x0f.sysml.InstanceR\tinstances\"b\n" +
+	"\x12GetInstanceRequest\x12\x1d\n" +
+	"\n" +
+	"model_hash\x18\x01 \x01(\tR\tmodelHash\x12-\n" +
+	"\x06object\x18\x02 \x01(\v2\x15.sysml.DocumentObjectR\x06object\"\xbc\x01\n" +
+	"\x13GetInstanceResponse\x12+\n" +
+	"\binstance\x18\x01 \x01(\v2\x0f.sysml.InstanceR\binstance\x12-\n" +
+	"\tinstances\x18\x02 \x03(\v2\x0f.sysml.InstanceR\tinstances\x12\x14\n" +
+	"\x05error\x18\x03 \x01(\tR\x05error\x123\n" +
+	"\vdiagnostics\x18\x04 \x03(\v2\x11.sysml.DiagnosticR\vdiagnostics\"d\n" +
 	"\x14InstancePathsRequest\x12\x1d\n" +
 	"\n" +
 	"model_hash\x18\x01 \x01(\tR\tmodelHash\x12-\n" +
@@ -22440,7 +22576,7 @@ const file_sysml_proto_rawDesc = "" +
 	"\x11CompositeOperator\x12\"\n" +
 	"\x1eCOMPOSITE_OPERATOR_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16COMPOSITE_OPERATOR_AND\x10\x01\x12\x19\n" +
-	"\x15COMPOSITE_OPERATOR_OR\x10\x022\xca\x12\n" +
+	"\x15COMPOSITE_OPERATOR_OR\x10\x022\x90\x13\n" +
 	"\fSysMLService\x12D\n" +
 	"\rGetServerInfo\x12\x18.sysml.ServerInfoRequest\x1a\x19.sysml.ServerInfoResponse\x12>\n" +
 	"\tParseFile\x12\x17.sysml.ParseFileRequest\x1a\x18.sysml.ParseFileResponse\x12G\n" +
@@ -22449,7 +22585,8 @@ const file_sysml_proto_rawDesc = "" +
 	"\x0eGetDiagnostics\x12\x19.sysml.DiagnosticsRequest\x1a\x1a.sysml.DiagnosticsResponse\x12;\n" +
 	"\bEvaluate\x12\x16.sysml.EvaluateRequest\x1a\x17.sysml.EvaluateResponse\x12D\n" +
 	"\vInstantiate\x12\x19.sysml.InstantiateRequest\x1a\x1a.sysml.InstantiateResponse\x12J\n" +
-	"\rInstancePaths\x12\x1b.sysml.InstancePathsRequest\x1a\x1c.sysml.InstancePathsResponse\x12J\n" +
+	"\rInstancePaths\x12\x1b.sysml.InstancePathsRequest\x1a\x1c.sysml.InstancePathsResponse\x12D\n" +
+	"\vGetInstance\x12\x19.sysml.GetInstanceRequest\x1a\x1a.sysml.GetInstanceResponse\x12J\n" +
 	"\rExecuteAction\x12\x1b.sysml.ExecuteActionRequest\x1a\x1c.sysml.ExecuteActionResponse\x12G\n" +
 	"\fExecuteState\x12\x1a.sysml.ExecuteStateRequest\x1a\x1b.sysml.ExecuteStateResponse\x128\n" +
 	"\aConvert\x12\x15.sysml.ConvertRequest\x1a\x16.sysml.ConvertResponse\x128\n" +
@@ -22493,7 +22630,7 @@ func file_sysml_proto_rawDescGZIP() []byte {
 }
 
 var file_sysml_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_sysml_proto_msgTypes = make([]protoimpl.MessageInfo, 234)
+var file_sysml_proto_msgTypes = make([]protoimpl.MessageInfo, 236)
 var file_sysml_proto_goTypes = []any{
 	(FailureReason)(0),                   // 0: sysml.FailureReason
 	(LookupKind)(0),                      // 1: sysml.LookupKind
@@ -22561,226 +22698,228 @@ var file_sysml_proto_goTypes = []any{
 	(*FeatureValue)(nil),                 // 63: sysml.FeatureValue
 	(*InstantiateRequest)(nil),           // 64: sysml.InstantiateRequest
 	(*InstantiateResponse)(nil),          // 65: sysml.InstantiateResponse
-	(*InstancePathsRequest)(nil),         // 66: sysml.InstancePathsRequest
-	(*InstancePathsResponse)(nil),        // 67: sysml.InstancePathsResponse
-	(*InstancePath)(nil),                 // 68: sysml.InstancePath
-	(*InstanceRoot)(nil),                 // 69: sysml.InstanceRoot
-	(*InstancePathStep)(nil),             // 70: sysml.InstancePathStep
-	(*ExecuteActionRequest)(nil),         // 71: sysml.ExecuteActionRequest
-	(*ExecuteActionResponse)(nil),        // 72: sysml.ExecuteActionResponse
-	(*ExecuteStateRequest)(nil),          // 73: sysml.ExecuteStateRequest
-	(*ExecuteStateResponse)(nil),         // 74: sysml.ExecuteStateResponse
-	(*ConvertProjection)(nil),            // 75: sysml.ConvertProjection
-	(*ConvertRequest)(nil),               // 76: sysml.ConvertRequest
-	(*ConvertResponse)(nil),              // 77: sysml.ConvertResponse
-	(*LibraryReference)(nil),             // 78: sysml.LibraryReference
-	(*MigrateRequest)(nil),               // 79: sysml.MigrateRequest
-	(*MigrateResponse)(nil),              // 80: sysml.MigrateResponse
-	(*MigrationReport)(nil),              // 81: sysml.MigrationReport
-	(*MigrationEntry)(nil),               // 82: sysml.MigrationEntry
-	(*MigrationFile)(nil),                // 83: sysml.MigrationFile
-	(*ApplyEditsRequest)(nil),            // 84: sysml.ApplyEditsRequest
-	(*EditOperation)(nil),                // 85: sysml.EditOperation
-	(*AddMemberEdit)(nil),                // 86: sysml.AddMemberEdit
-	(*AddSatisfyEdit)(nil),               // 87: sysml.AddSatisfyEdit
-	(*AddRequirementConstraintEdit)(nil), // 88: sysml.AddRequirementConstraintEdit
-	(*AddTransitionEdit)(nil),            // 89: sysml.AddTransitionEdit
-	(*AddVerifyEdit)(nil),                // 90: sysml.AddVerifyEdit
-	(*MetadataFeatureValue)(nil),         // 91: sysml.MetadataFeatureValue
-	(*AddMetadataEdit)(nil),              // 92: sysml.AddMetadataEdit
-	(*AddMetadataPrefixEdit)(nil),        // 93: sysml.AddMetadataPrefixEdit
-	(*AddImportEdit)(nil),                // 94: sysml.AddImportEdit
-	(*AddDocumentationEdit)(nil),         // 95: sysml.AddDocumentationEdit
-	(*AddCommentEdit)(nil),               // 96: sysml.AddCommentEdit
-	(*AddNoteEdit)(nil),                  // 97: sysml.AddNoteEdit
-	(*AddSequenceEdit)(nil),              // 98: sysml.AddSequenceEdit
-	(*AddConnectionEdit)(nil),            // 99: sysml.AddConnectionEdit
-	(*DeleteEdit)(nil),                   // 100: sysml.DeleteEdit
-	(*MoveEdit)(nil),                     // 101: sysml.MoveEdit
-	(*SetValueEdit)(nil),                 // 102: sysml.SetValueEdit
-	(*RenameEdit)(nil),                   // 103: sysml.RenameEdit
-	(*ApplyEditsResponse)(nil),           // 104: sysml.ApplyEditsResponse
-	(*EditedDocument)(nil),               // 105: sysml.EditedDocument
-	(*Referrer)(nil),                     // 106: sysml.Referrer
-	(*AppliedEdit)(nil),                  // 107: sysml.AppliedEdit
-	(*SymbolInfo)(nil),                   // 108: sysml.SymbolInfo
-	(*FeatureValueInfo)(nil),             // 109: sysml.FeatureValueInfo
-	(*AnnotationInfo)(nil),               // 110: sysml.AnnotationInfo
-	(*MemberInfo)(nil),                   // 111: sysml.MemberInfo
-	(*Specialization)(nil),               // 112: sysml.Specialization
-	(*TypeInfo)(nil),                     // 113: sysml.TypeInfo
-	(*TypeRef)(nil),                      // 114: sysml.TypeRef
-	(*MultiplicityInfo)(nil),             // 115: sysml.MultiplicityInfo
-	(*AttributeInfo)(nil),                // 116: sysml.AttributeInfo
-	(*Value)(nil),                        // 117: sysml.Value
-	(*CoordinateFrame)(nil),              // 118: sysml.CoordinateFrame
-	(*MeasurementScale)(nil),             // 119: sysml.MeasurementScale
-	(*QuantityValueMapping)(nil),         // 120: sysml.QuantityValueMapping
-	(*CoordinateTransformation)(nil),     // 121: sysml.CoordinateTransformation
-	(*FramePose)(nil),                    // 122: sysml.FramePose
-	(*FramePlacement)(nil),               // 123: sysml.FramePlacement
-	(*TranslationRotationSequence)(nil),  // 124: sysml.TranslationRotationSequence
-	(*FrameStep)(nil),                    // 125: sysml.FrameStep
-	(*FrameRotation)(nil),                // 126: sysml.FrameRotation
-	(*AffineTransformation3D)(nil),       // 127: sysml.AffineTransformation3d
-	(*Rational)(nil),                     // 128: sysml.Rational
-	(*Metaobject)(nil),                   // 129: sysml.Metaobject
-	(*Undetermined)(nil),                 // 130: sysml.Undetermined
-	(*Function)(nil),                     // 131: sysml.Function
-	(*ValueSet)(nil),                     // 132: sysml.ValueSet
-	(*TensorQuantity)(nil),               // 133: sysml.TensorQuantity
-	(*Array)(nil),                        // 134: sysml.Array
-	(*Vector)(nil),                       // 135: sysml.Vector
-	(*VectorQuantity)(nil),               // 136: sysml.VectorQuantity
-	(*Complex)(nil),                      // 137: sysml.Complex
-	(*EnumLiteral)(nil),                  // 138: sysml.EnumLiteral
-	(*ValueSequence)(nil),                // 139: sysml.ValueSequence
-	(*Quantity)(nil),                     // 140: sysml.Quantity
-	(*MeasurementRef)(nil),               // 141: sysml.MeasurementRef
-	(*UnitTerm)(nil),                     // 142: sysml.UnitTerm
-	(*UnitFactor)(nil),                   // 143: sysml.UnitFactor
-	(*Diagnostic)(nil),                   // 144: sysml.Diagnostic
-	(*Span)(nil),                         // 145: sysml.Span
-	(*ServerInfoRequest)(nil),            // 146: sysml.ServerInfoRequest
-	(*ServerInfoResponse)(nil),           // 147: sysml.ServerInfoResponse
-	(*QueryRequest)(nil),                 // 148: sysml.QueryRequest
-	(*QueryResponse)(nil),                // 149: sysml.QueryResponse
-	(*Query)(nil),                        // 150: sysml.Query
-	(*Constraint)(nil),                   // 151: sysml.Constraint
-	(*PrimitiveConstraint)(nil),          // 152: sysml.PrimitiveConstraint
-	(*CompositeConstraint)(nil),          // 153: sysml.CompositeConstraint
-	(*QueryResultElement)(nil),           // 154: sysml.QueryResultElement
-	(*SweepRange)(nil),                   // 155: sysml.SweepRange
-	(*RunSweepRequest)(nil),              // 156: sysml.RunSweepRequest
-	(*SweepRow)(nil),                     // 157: sysml.SweepRow
-	(*RunSweepResponse)(nil),             // 158: sysml.RunSweepResponse
-	(*RunRunsRequest)(nil),               // 159: sysml.RunRunsRequest
-	(*RunDistribution)(nil),              // 160: sysml.RunDistribution
-	(*RunPercentile)(nil),                // 161: sysml.RunPercentile
-	(*RunHistogramBin)(nil),              // 162: sysml.RunHistogramBin
-	(*RunCountedValue)(nil),              // 163: sysml.RunCountedValue
-	(*SelfCheckRequest)(nil),             // 164: sysml.SelfCheckRequest
-	(*SelfCheckFinding)(nil),             // 165: sysml.SelfCheckFinding
-	(*SelfCheckApplication)(nil),         // 166: sysml.SelfCheckApplication
-	(*SelfCheckResponse)(nil),            // 167: sysml.SelfCheckResponse
-	(*RecordRunRequest)(nil),             // 168: sysml.RecordRunRequest
-	(*RecordRunResponse)(nil),            // 169: sysml.RecordRunResponse
-	(*RunRunsResponse)(nil),              // 170: sysml.RunRunsResponse
-	(*RunDocumentQueryRequest)(nil),      // 171: sysml.RunDocumentQueryRequest
-	(*DocumentQueryBinding)(nil),         // 172: sysml.DocumentQueryBinding
-	(*DocumentValue)(nil),                // 173: sysml.DocumentValue
-	(*DocumentObject)(nil),               // 174: sysml.DocumentObject
-	(*DocumentVerdict)(nil),              // 175: sysml.DocumentVerdict
-	(*DocumentState)(nil),                // 176: sysml.DocumentState
-	(*DocumentEvent)(nil),                // 177: sysml.DocumentEvent
-	(*DocumentQueryColumn)(nil),          // 178: sysml.DocumentQueryColumn
-	(*DocumentQueryCell)(nil),            // 179: sysml.DocumentQueryCell
-	(*DocumentQueryRow)(nil),             // 180: sysml.DocumentQueryRow
-	(*RunDocumentQueryResponse)(nil),     // 181: sysml.RunDocumentQueryResponse
-	(*QueryResultView)(nil),              // 182: sysml.QueryResultView
-	(*QueryOutcome)(nil),                 // 183: sysml.QueryOutcome
-	(*QueryFailure)(nil),                 // 184: sysml.QueryFailure
-	(*QueryFrontier)(nil),                // 185: sysml.QueryFrontier
-	(*QueryFrontierMember)(nil),          // 186: sysml.QueryFrontierMember
-	(*QueryFrontierFeature)(nil),         // 187: sysml.QueryFrontierFeature
-	(*QueryFinding)(nil),                 // 188: sysml.QueryFinding
-	(*RenderDocumentRequest)(nil),        // 189: sysml.RenderDocumentRequest
-	(*RenderDocumentResponse)(nil),       // 190: sysml.RenderDocumentResponse
-	(*RenderViewRequest)(nil),            // 191: sysml.RenderViewRequest
-	(*RenderViewResponse)(nil),           // 192: sysml.RenderViewResponse
-	(*RenderHeaderField)(nil),            // 193: sysml.RenderHeaderField
-	(*RenderFrame)(nil),                  // 194: sysml.RenderFrame
-	(*RenderNode)(nil),                   // 195: sysml.RenderNode
-	(*RenderPort)(nil),                   // 196: sysml.RenderPort
-	(*RenderEdge)(nil),                   // 197: sysml.RenderEdge
-	(*RenderGeometry)(nil),               // 198: sysml.RenderGeometry
-	(*RenderCanvas)(nil),                 // 199: sysml.RenderCanvas
-	(*RenderStyle)(nil),                  // 200: sysml.RenderStyle
-	(*RenderPoint)(nil),                  // 201: sysml.RenderPoint
-	(*RenderRow)(nil),                    // 202: sysml.RenderRow
-	(*RenderNote)(nil),                   // 203: sysml.RenderNote
-	(*ExportGraphsRequest)(nil),          // 204: sysml.ExportGraphsRequest
-	(*ExportGraphsResponse)(nil),         // 205: sysml.ExportGraphsResponse
-	(*ImportDataRequest)(nil),            // 206: sysml.ImportDataRequest
-	(*DataImport)(nil),                   // 207: sysml.DataImport
-	(*ImportDataResponse)(nil),           // 208: sysml.ImportDataResponse
-	(*ImportedFile)(nil),                 // 209: sysml.ImportedFile
-	(*ImportedValue)(nil),                // 210: sysml.ImportedValue
-	(*CompareResultsRequest)(nil),        // 211: sysml.CompareResultsRequest
-	(*ObservablePair)(nil),               // 212: sysml.ObservablePair
-	(*CompareResultsResponse)(nil),       // 213: sysml.CompareResultsResponse
-	(*ConfigurationComparison)(nil),      // 214: sysml.ConfigurationComparison
-	(*ObservableComparison)(nil),         // 215: sysml.ObservableComparison
-	(*ComparedDistribution)(nil),         // 216: sysml.ComparedDistribution
-	(*StatisticDifference)(nil),          // 217: sysml.StatisticDifference
-	(*CaseStatistics)(nil),               // 218: sysml.CaseStatistics
-	(*CaseStatistic)(nil),                // 219: sysml.CaseStatistic
-	nil,                                  // 220: sysml.VerifyConstraintRequest.NamedArgumentsEntry
-	nil,                                  // 221: sysml.VerifyRequirementRequest.NamedArgumentsEntry
-	nil,                                  // 222: sysml.RunAnalysisRequest.NamedArgumentsEntry
-	nil,                                  // 223: sysml.Outcome.OutputsEntry
-	nil,                                  // 224: sysml.CheckBehaviorRequest.InputsEntry
-	nil,                                  // 225: sysml.CheckFinal.ValuesEntry
-	nil,                                  // 226: sysml.Instance.FeatureValuesEntry
-	nil,                                  // 227: sysml.ExecuteActionRequest.InputsEntry
-	nil,                                  // 228: sysml.ExecuteActionResponse.OutputsEntry
-	nil,                                  // 229: sysml.ExecuteActionResponse.PerformerAttributesEntry
-	nil,                                  // 230: sysml.ExecuteActionResponse.OrderDependentEntry
-	nil,                                  // 231: sysml.ExecuteStateResponse.FinalContextEntry
-	nil,                                  // 232: sysml.ExecuteStateResponse.OrderDependentEntry
-	nil,                                  // 233: sysml.SymbolInfo.MetadataEntry
-	nil,                                  // 234: sysml.QueryResultElement.PropertiesEntry
-	nil,                                  // 235: sysml.RunSweepRequest.NamedArgumentsEntry
-	nil,                                  // 236: sysml.RunRunsRequest.InputsEntry
-	nil,                                  // 237: sysml.RunRunsRequest.NamedArgumentsEntry
-	nil,                                  // 238: sysml.RecordRunRequest.NamedArgumentsEntry
+	(*GetInstanceRequest)(nil),           // 66: sysml.GetInstanceRequest
+	(*GetInstanceResponse)(nil),          // 67: sysml.GetInstanceResponse
+	(*InstancePathsRequest)(nil),         // 68: sysml.InstancePathsRequest
+	(*InstancePathsResponse)(nil),        // 69: sysml.InstancePathsResponse
+	(*InstancePath)(nil),                 // 70: sysml.InstancePath
+	(*InstanceRoot)(nil),                 // 71: sysml.InstanceRoot
+	(*InstancePathStep)(nil),             // 72: sysml.InstancePathStep
+	(*ExecuteActionRequest)(nil),         // 73: sysml.ExecuteActionRequest
+	(*ExecuteActionResponse)(nil),        // 74: sysml.ExecuteActionResponse
+	(*ExecuteStateRequest)(nil),          // 75: sysml.ExecuteStateRequest
+	(*ExecuteStateResponse)(nil),         // 76: sysml.ExecuteStateResponse
+	(*ConvertProjection)(nil),            // 77: sysml.ConvertProjection
+	(*ConvertRequest)(nil),               // 78: sysml.ConvertRequest
+	(*ConvertResponse)(nil),              // 79: sysml.ConvertResponse
+	(*LibraryReference)(nil),             // 80: sysml.LibraryReference
+	(*MigrateRequest)(nil),               // 81: sysml.MigrateRequest
+	(*MigrateResponse)(nil),              // 82: sysml.MigrateResponse
+	(*MigrationReport)(nil),              // 83: sysml.MigrationReport
+	(*MigrationEntry)(nil),               // 84: sysml.MigrationEntry
+	(*MigrationFile)(nil),                // 85: sysml.MigrationFile
+	(*ApplyEditsRequest)(nil),            // 86: sysml.ApplyEditsRequest
+	(*EditOperation)(nil),                // 87: sysml.EditOperation
+	(*AddMemberEdit)(nil),                // 88: sysml.AddMemberEdit
+	(*AddSatisfyEdit)(nil),               // 89: sysml.AddSatisfyEdit
+	(*AddRequirementConstraintEdit)(nil), // 90: sysml.AddRequirementConstraintEdit
+	(*AddTransitionEdit)(nil),            // 91: sysml.AddTransitionEdit
+	(*AddVerifyEdit)(nil),                // 92: sysml.AddVerifyEdit
+	(*MetadataFeatureValue)(nil),         // 93: sysml.MetadataFeatureValue
+	(*AddMetadataEdit)(nil),              // 94: sysml.AddMetadataEdit
+	(*AddMetadataPrefixEdit)(nil),        // 95: sysml.AddMetadataPrefixEdit
+	(*AddImportEdit)(nil),                // 96: sysml.AddImportEdit
+	(*AddDocumentationEdit)(nil),         // 97: sysml.AddDocumentationEdit
+	(*AddCommentEdit)(nil),               // 98: sysml.AddCommentEdit
+	(*AddNoteEdit)(nil),                  // 99: sysml.AddNoteEdit
+	(*AddSequenceEdit)(nil),              // 100: sysml.AddSequenceEdit
+	(*AddConnectionEdit)(nil),            // 101: sysml.AddConnectionEdit
+	(*DeleteEdit)(nil),                   // 102: sysml.DeleteEdit
+	(*MoveEdit)(nil),                     // 103: sysml.MoveEdit
+	(*SetValueEdit)(nil),                 // 104: sysml.SetValueEdit
+	(*RenameEdit)(nil),                   // 105: sysml.RenameEdit
+	(*ApplyEditsResponse)(nil),           // 106: sysml.ApplyEditsResponse
+	(*EditedDocument)(nil),               // 107: sysml.EditedDocument
+	(*Referrer)(nil),                     // 108: sysml.Referrer
+	(*AppliedEdit)(nil),                  // 109: sysml.AppliedEdit
+	(*SymbolInfo)(nil),                   // 110: sysml.SymbolInfo
+	(*FeatureValueInfo)(nil),             // 111: sysml.FeatureValueInfo
+	(*AnnotationInfo)(nil),               // 112: sysml.AnnotationInfo
+	(*MemberInfo)(nil),                   // 113: sysml.MemberInfo
+	(*Specialization)(nil),               // 114: sysml.Specialization
+	(*TypeInfo)(nil),                     // 115: sysml.TypeInfo
+	(*TypeRef)(nil),                      // 116: sysml.TypeRef
+	(*MultiplicityInfo)(nil),             // 117: sysml.MultiplicityInfo
+	(*AttributeInfo)(nil),                // 118: sysml.AttributeInfo
+	(*Value)(nil),                        // 119: sysml.Value
+	(*CoordinateFrame)(nil),              // 120: sysml.CoordinateFrame
+	(*MeasurementScale)(nil),             // 121: sysml.MeasurementScale
+	(*QuantityValueMapping)(nil),         // 122: sysml.QuantityValueMapping
+	(*CoordinateTransformation)(nil),     // 123: sysml.CoordinateTransformation
+	(*FramePose)(nil),                    // 124: sysml.FramePose
+	(*FramePlacement)(nil),               // 125: sysml.FramePlacement
+	(*TranslationRotationSequence)(nil),  // 126: sysml.TranslationRotationSequence
+	(*FrameStep)(nil),                    // 127: sysml.FrameStep
+	(*FrameRotation)(nil),                // 128: sysml.FrameRotation
+	(*AffineTransformation3D)(nil),       // 129: sysml.AffineTransformation3d
+	(*Rational)(nil),                     // 130: sysml.Rational
+	(*Metaobject)(nil),                   // 131: sysml.Metaobject
+	(*Undetermined)(nil),                 // 132: sysml.Undetermined
+	(*Function)(nil),                     // 133: sysml.Function
+	(*ValueSet)(nil),                     // 134: sysml.ValueSet
+	(*TensorQuantity)(nil),               // 135: sysml.TensorQuantity
+	(*Array)(nil),                        // 136: sysml.Array
+	(*Vector)(nil),                       // 137: sysml.Vector
+	(*VectorQuantity)(nil),               // 138: sysml.VectorQuantity
+	(*Complex)(nil),                      // 139: sysml.Complex
+	(*EnumLiteral)(nil),                  // 140: sysml.EnumLiteral
+	(*ValueSequence)(nil),                // 141: sysml.ValueSequence
+	(*Quantity)(nil),                     // 142: sysml.Quantity
+	(*MeasurementRef)(nil),               // 143: sysml.MeasurementRef
+	(*UnitTerm)(nil),                     // 144: sysml.UnitTerm
+	(*UnitFactor)(nil),                   // 145: sysml.UnitFactor
+	(*Diagnostic)(nil),                   // 146: sysml.Diagnostic
+	(*Span)(nil),                         // 147: sysml.Span
+	(*ServerInfoRequest)(nil),            // 148: sysml.ServerInfoRequest
+	(*ServerInfoResponse)(nil),           // 149: sysml.ServerInfoResponse
+	(*QueryRequest)(nil),                 // 150: sysml.QueryRequest
+	(*QueryResponse)(nil),                // 151: sysml.QueryResponse
+	(*Query)(nil),                        // 152: sysml.Query
+	(*Constraint)(nil),                   // 153: sysml.Constraint
+	(*PrimitiveConstraint)(nil),          // 154: sysml.PrimitiveConstraint
+	(*CompositeConstraint)(nil),          // 155: sysml.CompositeConstraint
+	(*QueryResultElement)(nil),           // 156: sysml.QueryResultElement
+	(*SweepRange)(nil),                   // 157: sysml.SweepRange
+	(*RunSweepRequest)(nil),              // 158: sysml.RunSweepRequest
+	(*SweepRow)(nil),                     // 159: sysml.SweepRow
+	(*RunSweepResponse)(nil),             // 160: sysml.RunSweepResponse
+	(*RunRunsRequest)(nil),               // 161: sysml.RunRunsRequest
+	(*RunDistribution)(nil),              // 162: sysml.RunDistribution
+	(*RunPercentile)(nil),                // 163: sysml.RunPercentile
+	(*RunHistogramBin)(nil),              // 164: sysml.RunHistogramBin
+	(*RunCountedValue)(nil),              // 165: sysml.RunCountedValue
+	(*SelfCheckRequest)(nil),             // 166: sysml.SelfCheckRequest
+	(*SelfCheckFinding)(nil),             // 167: sysml.SelfCheckFinding
+	(*SelfCheckApplication)(nil),         // 168: sysml.SelfCheckApplication
+	(*SelfCheckResponse)(nil),            // 169: sysml.SelfCheckResponse
+	(*RecordRunRequest)(nil),             // 170: sysml.RecordRunRequest
+	(*RecordRunResponse)(nil),            // 171: sysml.RecordRunResponse
+	(*RunRunsResponse)(nil),              // 172: sysml.RunRunsResponse
+	(*RunDocumentQueryRequest)(nil),      // 173: sysml.RunDocumentQueryRequest
+	(*DocumentQueryBinding)(nil),         // 174: sysml.DocumentQueryBinding
+	(*DocumentValue)(nil),                // 175: sysml.DocumentValue
+	(*DocumentObject)(nil),               // 176: sysml.DocumentObject
+	(*DocumentVerdict)(nil),              // 177: sysml.DocumentVerdict
+	(*DocumentState)(nil),                // 178: sysml.DocumentState
+	(*DocumentEvent)(nil),                // 179: sysml.DocumentEvent
+	(*DocumentQueryColumn)(nil),          // 180: sysml.DocumentQueryColumn
+	(*DocumentQueryCell)(nil),            // 181: sysml.DocumentQueryCell
+	(*DocumentQueryRow)(nil),             // 182: sysml.DocumentQueryRow
+	(*RunDocumentQueryResponse)(nil),     // 183: sysml.RunDocumentQueryResponse
+	(*QueryResultView)(nil),              // 184: sysml.QueryResultView
+	(*QueryOutcome)(nil),                 // 185: sysml.QueryOutcome
+	(*QueryFailure)(nil),                 // 186: sysml.QueryFailure
+	(*QueryFrontier)(nil),                // 187: sysml.QueryFrontier
+	(*QueryFrontierMember)(nil),          // 188: sysml.QueryFrontierMember
+	(*QueryFrontierFeature)(nil),         // 189: sysml.QueryFrontierFeature
+	(*QueryFinding)(nil),                 // 190: sysml.QueryFinding
+	(*RenderDocumentRequest)(nil),        // 191: sysml.RenderDocumentRequest
+	(*RenderDocumentResponse)(nil),       // 192: sysml.RenderDocumentResponse
+	(*RenderViewRequest)(nil),            // 193: sysml.RenderViewRequest
+	(*RenderViewResponse)(nil),           // 194: sysml.RenderViewResponse
+	(*RenderHeaderField)(nil),            // 195: sysml.RenderHeaderField
+	(*RenderFrame)(nil),                  // 196: sysml.RenderFrame
+	(*RenderNode)(nil),                   // 197: sysml.RenderNode
+	(*RenderPort)(nil),                   // 198: sysml.RenderPort
+	(*RenderEdge)(nil),                   // 199: sysml.RenderEdge
+	(*RenderGeometry)(nil),               // 200: sysml.RenderGeometry
+	(*RenderCanvas)(nil),                 // 201: sysml.RenderCanvas
+	(*RenderStyle)(nil),                  // 202: sysml.RenderStyle
+	(*RenderPoint)(nil),                  // 203: sysml.RenderPoint
+	(*RenderRow)(nil),                    // 204: sysml.RenderRow
+	(*RenderNote)(nil),                   // 205: sysml.RenderNote
+	(*ExportGraphsRequest)(nil),          // 206: sysml.ExportGraphsRequest
+	(*ExportGraphsResponse)(nil),         // 207: sysml.ExportGraphsResponse
+	(*ImportDataRequest)(nil),            // 208: sysml.ImportDataRequest
+	(*DataImport)(nil),                   // 209: sysml.DataImport
+	(*ImportDataResponse)(nil),           // 210: sysml.ImportDataResponse
+	(*ImportedFile)(nil),                 // 211: sysml.ImportedFile
+	(*ImportedValue)(nil),                // 212: sysml.ImportedValue
+	(*CompareResultsRequest)(nil),        // 213: sysml.CompareResultsRequest
+	(*ObservablePair)(nil),               // 214: sysml.ObservablePair
+	(*CompareResultsResponse)(nil),       // 215: sysml.CompareResultsResponse
+	(*ConfigurationComparison)(nil),      // 216: sysml.ConfigurationComparison
+	(*ObservableComparison)(nil),         // 217: sysml.ObservableComparison
+	(*ComparedDistribution)(nil),         // 218: sysml.ComparedDistribution
+	(*StatisticDifference)(nil),          // 219: sysml.StatisticDifference
+	(*CaseStatistics)(nil),               // 220: sysml.CaseStatistics
+	(*CaseStatistic)(nil),                // 221: sysml.CaseStatistic
+	nil,                                  // 222: sysml.VerifyConstraintRequest.NamedArgumentsEntry
+	nil,                                  // 223: sysml.VerifyRequirementRequest.NamedArgumentsEntry
+	nil,                                  // 224: sysml.RunAnalysisRequest.NamedArgumentsEntry
+	nil,                                  // 225: sysml.Outcome.OutputsEntry
+	nil,                                  // 226: sysml.CheckBehaviorRequest.InputsEntry
+	nil,                                  // 227: sysml.CheckFinal.ValuesEntry
+	nil,                                  // 228: sysml.Instance.FeatureValuesEntry
+	nil,                                  // 229: sysml.ExecuteActionRequest.InputsEntry
+	nil,                                  // 230: sysml.ExecuteActionResponse.OutputsEntry
+	nil,                                  // 231: sysml.ExecuteActionResponse.PerformerAttributesEntry
+	nil,                                  // 232: sysml.ExecuteActionResponse.OrderDependentEntry
+	nil,                                  // 233: sysml.ExecuteStateResponse.FinalContextEntry
+	nil,                                  // 234: sysml.ExecuteStateResponse.OrderDependentEntry
+	nil,                                  // 235: sysml.SymbolInfo.MetadataEntry
+	nil,                                  // 236: sysml.QueryResultElement.PropertiesEntry
+	nil,                                  // 237: sysml.RunSweepRequest.NamedArgumentsEntry
+	nil,                                  // 238: sysml.RunRunsRequest.InputsEntry
+	nil,                                  // 239: sysml.RunRunsRequest.NamedArgumentsEntry
+	nil,                                  // 240: sysml.RecordRunRequest.NamedArgumentsEntry
 }
 var file_sysml_proto_depIdxs = []int32{
 	0,   // 0: sysml.Verdict.failure_reason:type_name -> sysml.FailureReason
 	8,   // 1: sysml.Verdict.bounds:type_name -> sysml.Bound
 	7,   // 2: sysml.Verdict.witness:type_name -> sysml.WitnessAssignment
 	6,   // 3: sysml.Verdict.notes:type_name -> sysml.VerdictNote
-	117, // 4: sysml.WitnessAssignment.value:type_name -> sysml.Value
-	117, // 5: sysml.VerifyConstraintRequest.arguments:type_name -> sysml.Value
-	220, // 6: sysml.VerifyConstraintRequest.named_arguments:type_name -> sysml.VerifyConstraintRequest.NamedArgumentsEntry
+	119, // 4: sysml.WitnessAssignment.value:type_name -> sysml.Value
+	119, // 5: sysml.VerifyConstraintRequest.arguments:type_name -> sysml.Value
+	222, // 6: sysml.VerifyConstraintRequest.named_arguments:type_name -> sysml.VerifyConstraintRequest.NamedArgumentsEntry
 	5,   // 7: sysml.VerifyConstraintResponse.verdict:type_name -> sysml.Verdict
 	61,  // 8: sysml.VerifyConstraintResponse.instances:type_name -> sysml.Instance
-	144, // 9: sysml.VerifyConstraintResponse.diagnostics:type_name -> sysml.Diagnostic
-	117, // 10: sysml.VerifyRequirementRequest.arguments:type_name -> sysml.Value
-	221, // 11: sysml.VerifyRequirementRequest.named_arguments:type_name -> sysml.VerifyRequirementRequest.NamedArgumentsEntry
+	146, // 9: sysml.VerifyConstraintResponse.diagnostics:type_name -> sysml.Diagnostic
+	119, // 10: sysml.VerifyRequirementRequest.arguments:type_name -> sysml.Value
+	223, // 11: sysml.VerifyRequirementRequest.named_arguments:type_name -> sysml.VerifyRequirementRequest.NamedArgumentsEntry
 	5,   // 12: sysml.VerifyRequirementResponse.verdict:type_name -> sysml.Verdict
 	61,  // 13: sysml.VerifyRequirementResponse.instances:type_name -> sysml.Instance
-	144, // 14: sysml.VerifyRequirementResponse.diagnostics:type_name -> sysml.Diagnostic
+	146, // 14: sysml.VerifyRequirementResponse.diagnostics:type_name -> sysml.Diagnostic
 	12,  // 15: sysml.VerifyRequirementResponse.verification_verdicts:type_name -> sysml.VerificationVerdict
 	5,   // 16: sysml.VerifySatisfactionResponse.verdicts:type_name -> sysml.Verdict
 	61,  // 17: sysml.VerifySatisfactionResponse.instances:type_name -> sysml.Instance
-	144, // 18: sysml.VerifySatisfactionResponse.diagnostics:type_name -> sysml.Diagnostic
+	146, // 18: sysml.VerifySatisfactionResponse.diagnostics:type_name -> sysml.Diagnostic
 	0,   // 19: sysml.VerifySatisfactionResponse.failure_reason:type_name -> sysml.FailureReason
 	12,  // 20: sysml.VerifySatisfactionResponse.verification_verdicts:type_name -> sysml.VerificationVerdict
 	5,   // 21: sysml.ValidateInstanceResponse.verdicts:type_name -> sysml.Verdict
 	5,   // 22: sysml.ValidateInstanceResponse.summary:type_name -> sysml.Verdict
 	61,  // 23: sysml.ValidateInstanceResponse.instances:type_name -> sysml.Instance
-	144, // 24: sysml.ValidateInstanceResponse.diagnostics:type_name -> sysml.Diagnostic
+	146, // 24: sysml.ValidateInstanceResponse.diagnostics:type_name -> sysml.Diagnostic
 	0,   // 25: sysml.ValidateInstanceResponse.failure_reason:type_name -> sysml.FailureReason
 	12,  // 26: sysml.ValidateInstanceResponse.verification_verdicts:type_name -> sysml.VerificationVerdict
-	117, // 27: sysml.EvaluateCalcRequest.arguments:type_name -> sysml.Value
-	117, // 28: sysml.EvaluateCalcResponse.result:type_name -> sysml.Value
+	119, // 27: sysml.EvaluateCalcRequest.arguments:type_name -> sysml.Value
+	119, // 28: sysml.EvaluateCalcResponse.result:type_name -> sysml.Value
 	20,  // 29: sysml.EvaluateCalcResponse.outputs:type_name -> sysml.CalcOutput
-	144, // 30: sysml.EvaluateCalcResponse.diagnostics:type_name -> sysml.Diagnostic
+	146, // 30: sysml.EvaluateCalcResponse.diagnostics:type_name -> sysml.Diagnostic
 	0,   // 31: sysml.EvaluateCalcResponse.failure_reason:type_name -> sysml.FailureReason
 	8,   // 32: sysml.EvaluateCalcResponse.bounds:type_name -> sysml.Bound
-	117, // 33: sysml.CalcOutput.value:type_name -> sysml.Value
-	117, // 34: sysml.CaseEvaluation.arguments:type_name -> sysml.Value
-	117, // 35: sysml.CaseEvaluation.result:type_name -> sysml.Value
-	117, // 36: sysml.RunAnalysisRequest.arguments:type_name -> sysml.Value
-	222, // 37: sysml.RunAnalysisRequest.named_arguments:type_name -> sysml.RunAnalysisRequest.NamedArgumentsEntry
+	119, // 33: sysml.CalcOutput.value:type_name -> sysml.Value
+	119, // 34: sysml.CaseEvaluation.arguments:type_name -> sysml.Value
+	119, // 35: sysml.CaseEvaluation.result:type_name -> sysml.Value
+	119, // 36: sysml.RunAnalysisRequest.arguments:type_name -> sysml.Value
+	224, // 37: sysml.RunAnalysisRequest.named_arguments:type_name -> sysml.RunAnalysisRequest.NamedArgumentsEntry
 	24,  // 38: sysml.ToolDryRun.input_file:type_name -> sysml.ToolDryRunFile
 	25,  // 39: sysml.ToolDryRun.inputs:type_name -> sysml.ToolDryRunInput
 	26,  // 40: sysml.ToolDryRun.outputs:type_name -> sysml.ToolDryRunOutput
 	20,  // 41: sysml.RunAnalysisResponse.outputs:type_name -> sysml.CalcOutput
 	5,   // 42: sysml.RunAnalysisResponse.verdicts:type_name -> sysml.Verdict
 	61,  // 43: sysml.RunAnalysisResponse.instances:type_name -> sysml.Instance
-	144, // 44: sysml.RunAnalysisResponse.diagnostics:type_name -> sysml.Diagnostic
+	146, // 44: sysml.RunAnalysisResponse.diagnostics:type_name -> sysml.Diagnostic
 	0,   // 45: sysml.RunAnalysisResponse.failure_reason:type_name -> sysml.FailureReason
 	12,  // 46: sysml.RunAnalysisResponse.verification_verdicts:type_name -> sysml.VerificationVerdict
 	29,  // 47: sysml.RunAnalysisResponse.outcomes:type_name -> sysml.Outcome
@@ -22788,17 +22927,17 @@ var file_sysml_proto_depIdxs = []int32{
 	21,  // 49: sysml.RunAnalysisResponse.evaluations:type_name -> sysml.CaseEvaluation
 	8,   // 50: sysml.RunAnalysisResponse.bounds:type_name -> sysml.Bound
 	23,  // 51: sysml.RunAnalysisResponse.tool_dry_run:type_name -> sysml.ToolDryRun
-	223, // 52: sysml.Outcome.outputs:type_name -> sysml.Outcome.OutputsEntry
-	144, // 53: sysml.Outcome.diagnostics:type_name -> sysml.Diagnostic
+	225, // 52: sysml.Outcome.outputs:type_name -> sysml.Outcome.OutputsEntry
+	146, // 53: sysml.Outcome.diagnostics:type_name -> sysml.Diagnostic
 	28,  // 54: sysml.Outcome.probability_range:type_name -> sysml.ProbabilityRange
 	31,  // 55: sysml.ExplorationStatus.coverage:type_name -> sysml.Coverage
 	32,  // 56: sysml.Coverage.states:type_name -> sysml.CoverageEntry
 	32,  // 57: sysml.Coverage.transitions:type_name -> sysml.CoverageEntry
-	224, // 58: sysml.CheckBehaviorRequest.inputs:type_name -> sysml.CheckBehaviorRequest.InputsEntry
+	226, // 58: sysml.CheckBehaviorRequest.inputs:type_name -> sysml.CheckBehaviorRequest.InputsEntry
 	34,  // 59: sysml.CheckViolation.witness:type_name -> sysml.CheckWitness
 	34,  // 60: sysml.CheckDivergentValue.witness:type_name -> sysml.CheckWitness
 	36,  // 61: sysml.CheckDivergence.values:type_name -> sysml.CheckDivergentValue
-	225, // 62: sysml.CheckFinal.values:type_name -> sysml.CheckFinal.ValuesEntry
+	227, // 62: sysml.CheckFinal.values:type_name -> sysml.CheckFinal.ValuesEntry
 	34,  // 63: sysml.CheckFinal.witness:type_name -> sysml.CheckWitness
 	31,  // 64: sysml.CheckSearch.coverage:type_name -> sysml.Coverage
 	39,  // 65: sysml.CheckBehaviorResponse.search:type_name -> sysml.CheckSearch
@@ -22810,12 +22949,12 @@ var file_sysml_proto_depIdxs = []int32{
 	8,   // 71: sysml.CheckBehaviorResponse.bounds:type_name -> sysml.Bound
 	42,  // 72: sysml.ListEnginesResponse.engines:type_name -> sysml.EngineInfo
 	45,  // 73: sysml.ParseSourcesRequest.documents:type_name -> sysml.SourceDocument
-	108, // 74: sysml.ParseSourcesResponse.roots:type_name -> sysml.SymbolInfo
-	144, // 75: sysml.ParseSourcesResponse.diagnostics:type_name -> sysml.Diagnostic
-	108, // 76: sysml.ParseFileResponse.root:type_name -> sysml.SymbolInfo
-	144, // 77: sysml.ParseFileResponse.diagnostics:type_name -> sysml.Diagnostic
+	110, // 74: sysml.ParseSourcesResponse.roots:type_name -> sysml.SymbolInfo
+	146, // 75: sysml.ParseSourcesResponse.diagnostics:type_name -> sysml.Diagnostic
+	110, // 76: sysml.ParseFileResponse.root:type_name -> sysml.SymbolInfo
+	146, // 77: sysml.ParseFileResponse.diagnostics:type_name -> sysml.Diagnostic
 	1,   // 78: sysml.GetSymbolRequest.lookup:type_name -> sysml.LookupKind
-	108, // 79: sysml.SymbolResponse.symbol:type_name -> sysml.SymbolInfo
+	110, // 79: sysml.SymbolResponse.symbol:type_name -> sysml.SymbolInfo
 	53,  // 80: sysml.SymbolResponse.excluded_documents:type_name -> sysml.ExcludedDocument
 	1,   // 81: sysml.GetElementPropertiesRequest.lookup:type_name -> sysml.LookupKind
 	54,  // 82: sysml.GetElementPropertiesResponse.element:type_name -> sysml.ElementRef
@@ -22823,334 +22962,340 @@ var file_sysml_proto_depIdxs = []int32{
 	53,  // 84: sysml.GetElementPropertiesResponse.excluded_documents:type_name -> sysml.ExcludedDocument
 	56,  // 85: sysml.ElementProperty.values:type_name -> sysml.ElementPropertyValue
 	54,  // 86: sysml.ElementPropertyValue.element:type_name -> sysml.ElementRef
-	144, // 87: sysml.DiagnosticsResponse.diagnostics:type_name -> sysml.Diagnostic
-	117, // 88: sysml.EvaluateResponse.result:type_name -> sysml.Value
-	144, // 89: sysml.EvaluateResponse.diagnostics:type_name -> sysml.Diagnostic
-	226, // 90: sysml.Instance.feature_values:type_name -> sysml.Instance.FeatureValuesEntry
+	146, // 87: sysml.DiagnosticsResponse.diagnostics:type_name -> sysml.Diagnostic
+	119, // 88: sysml.EvaluateResponse.result:type_name -> sysml.Value
+	146, // 89: sysml.EvaluateResponse.diagnostics:type_name -> sysml.Diagnostic
+	228, // 90: sysml.Instance.feature_values:type_name -> sysml.Instance.FeatureValuesEntry
 	62,  // 91: sysml.Instance.reached_by:type_name -> sysml.InstanceReach
-	117, // 92: sysml.FeatureValue.value:type_name -> sysml.Value
-	117, // 93: sysml.FeatureValue.values:type_name -> sysml.Value
+	119, // 92: sysml.FeatureValue.value:type_name -> sysml.Value
+	119, // 93: sysml.FeatureValue.values:type_name -> sysml.Value
 	61,  // 94: sysml.InstantiateResponse.instance:type_name -> sysml.Instance
-	144, // 95: sysml.InstantiateResponse.diagnostics:type_name -> sysml.Diagnostic
+	146, // 95: sysml.InstantiateResponse.diagnostics:type_name -> sysml.Diagnostic
 	61,  // 96: sysml.InstantiateResponse.instances:type_name -> sysml.Instance
-	174, // 97: sysml.InstancePathsRequest.object:type_name -> sysml.DocumentObject
-	68,  // 98: sysml.InstancePathsResponse.paths:type_name -> sysml.InstancePath
-	144, // 99: sysml.InstancePathsResponse.diagnostics:type_name -> sysml.Diagnostic
-	69,  // 100: sysml.InstancePath.root:type_name -> sysml.InstanceRoot
-	70,  // 101: sysml.InstancePath.steps:type_name -> sysml.InstancePathStep
-	227, // 102: sysml.ExecuteActionRequest.inputs:type_name -> sysml.ExecuteActionRequest.InputsEntry
-	228, // 103: sysml.ExecuteActionResponse.outputs:type_name -> sysml.ExecuteActionResponse.OutputsEntry
-	144, // 104: sysml.ExecuteActionResponse.diagnostics:type_name -> sysml.Diagnostic
-	29,  // 105: sysml.ExecuteActionResponse.outcomes:type_name -> sysml.Outcome
-	30,  // 106: sysml.ExecuteActionResponse.exploration:type_name -> sysml.ExplorationStatus
-	229, // 107: sysml.ExecuteActionResponse.performer_attributes:type_name -> sysml.ExecuteActionResponse.PerformerAttributesEntry
-	230, // 108: sysml.ExecuteActionResponse.order_dependent:type_name -> sysml.ExecuteActionResponse.OrderDependentEntry
-	177, // 109: sysml.ExecuteActionResponse.trace:type_name -> sysml.DocumentEvent
-	231, // 110: sysml.ExecuteStateResponse.final_context:type_name -> sysml.ExecuteStateResponse.FinalContextEntry
-	144, // 111: sysml.ExecuteStateResponse.diagnostics:type_name -> sysml.Diagnostic
-	29,  // 112: sysml.ExecuteStateResponse.outcomes:type_name -> sysml.Outcome
-	30,  // 113: sysml.ExecuteStateResponse.exploration:type_name -> sysml.ExplorationStatus
-	177, // 114: sysml.ExecuteStateResponse.trace:type_name -> sysml.DocumentEvent
-	232, // 115: sysml.ExecuteStateResponse.order_dependent:type_name -> sysml.ExecuteStateResponse.OrderDependentEntry
-	75,  // 116: sysml.ConvertRequest.projection:type_name -> sysml.ConvertProjection
-	144, // 117: sysml.ConvertResponse.diagnostics:type_name -> sysml.Diagnostic
-	78,  // 118: sysml.ConvertResponse.library_references:type_name -> sysml.LibraryReference
-	81,  // 119: sysml.MigrateResponse.report:type_name -> sysml.MigrationReport
-	83,  // 120: sysml.MigrateResponse.files:type_name -> sysml.MigrationFile
-	82,  // 121: sysml.MigrationReport.entries:type_name -> sysml.MigrationEntry
-	85,  // 122: sysml.ApplyEditsRequest.operations:type_name -> sysml.EditOperation
-	102, // 123: sysml.EditOperation.set_value:type_name -> sysml.SetValueEdit
-	103, // 124: sysml.EditOperation.rename:type_name -> sysml.RenameEdit
-	86,  // 125: sysml.EditOperation.add_member:type_name -> sysml.AddMemberEdit
-	100, // 126: sysml.EditOperation.delete:type_name -> sysml.DeleteEdit
-	101, // 127: sysml.EditOperation.move:type_name -> sysml.MoveEdit
-	99,  // 128: sysml.EditOperation.add_connection:type_name -> sysml.AddConnectionEdit
-	87,  // 129: sysml.EditOperation.add_satisfy:type_name -> sysml.AddSatisfyEdit
-	88,  // 130: sysml.EditOperation.add_requirement_constraint:type_name -> sysml.AddRequirementConstraintEdit
-	89,  // 131: sysml.EditOperation.add_transition:type_name -> sysml.AddTransitionEdit
-	94,  // 132: sysml.EditOperation.add_import:type_name -> sysml.AddImportEdit
-	95,  // 133: sysml.EditOperation.add_documentation:type_name -> sysml.AddDocumentationEdit
-	90,  // 134: sysml.EditOperation.add_verify:type_name -> sysml.AddVerifyEdit
-	92,  // 135: sysml.EditOperation.add_metadata:type_name -> sysml.AddMetadataEdit
-	98,  // 136: sysml.EditOperation.add_sequence:type_name -> sysml.AddSequenceEdit
-	93,  // 137: sysml.EditOperation.add_metadata_prefix:type_name -> sysml.AddMetadataPrefixEdit
-	96,  // 138: sysml.EditOperation.add_comment:type_name -> sysml.AddCommentEdit
-	97,  // 139: sysml.EditOperation.add_note:type_name -> sysml.AddNoteEdit
-	91,  // 140: sysml.AddMetadataEdit.values:type_name -> sysml.MetadataFeatureValue
-	98,  // 141: sysml.AddSequenceEdit.body:type_name -> sysml.AddSequenceEdit
-	98,  // 142: sysml.AddSequenceEdit.else_body:type_name -> sysml.AddSequenceEdit
-	107, // 143: sysml.ApplyEditsResponse.applied:type_name -> sysml.AppliedEdit
-	2,   // 144: sysml.ApplyEditsResponse.failure:type_name -> sysml.EditFailure
-	144, // 145: sysml.ApplyEditsResponse.diagnostics:type_name -> sysml.Diagnostic
-	105, // 146: sysml.ApplyEditsResponse.documents:type_name -> sysml.EditedDocument
-	106, // 147: sysml.ApplyEditsResponse.referrers:type_name -> sysml.Referrer
-	233, // 148: sysml.SymbolInfo.metadata:type_name -> sysml.SymbolInfo.MetadataEntry
-	116, // 149: sysml.SymbolInfo.attributes:type_name -> sysml.AttributeInfo
-	113, // 150: sysml.SymbolInfo.type_info:type_name -> sysml.TypeInfo
-	115, // 151: sysml.SymbolInfo.multiplicity:type_name -> sysml.MultiplicityInfo
-	112, // 152: sysml.SymbolInfo.specializations:type_name -> sysml.Specialization
-	111, // 153: sysml.SymbolInfo.members:type_name -> sysml.MemberInfo
-	109, // 154: sysml.SymbolInfo.value:type_name -> sysml.FeatureValueInfo
-	110, // 155: sysml.SymbolInfo.documentation:type_name -> sysml.AnnotationInfo
-	110, // 156: sysml.SymbolInfo.comments:type_name -> sysml.AnnotationInfo
-	110, // 157: sysml.SymbolInfo.textual_representations:type_name -> sysml.AnnotationInfo
-	55,  // 158: sysml.SymbolInfo.properties:type_name -> sysml.ElementProperty
-	114, // 159: sysml.SymbolInfo.all_supertypes:type_name -> sysml.TypeRef
-	114, // 160: sysml.TypeInfo.types:type_name -> sysml.TypeRef
-	117, // 161: sysml.AttributeInfo.value:type_name -> sysml.Value
-	139, // 162: sysml.Value.sequence:type_name -> sysml.ValueSequence
-	140, // 163: sysml.Value.quantity:type_name -> sysml.Quantity
-	138, // 164: sysml.Value.enum_literal:type_name -> sysml.EnumLiteral
-	137, // 165: sysml.Value.complex:type_name -> sysml.Complex
-	134, // 166: sysml.Value.array:type_name -> sysml.Array
-	135, // 167: sysml.Value.vector:type_name -> sysml.Vector
-	136, // 168: sysml.Value.vector_quantity:type_name -> sysml.VectorQuantity
-	141, // 169: sysml.Value.measurement_ref:type_name -> sysml.MeasurementRef
-	131, // 170: sysml.Value.function:type_name -> sysml.Function
-	132, // 171: sysml.Value.set:type_name -> sysml.ValueSet
-	133, // 172: sysml.Value.tensor_quantity:type_name -> sysml.TensorQuantity
-	129, // 173: sysml.Value.metaobject:type_name -> sysml.Metaobject
-	130, // 174: sysml.Value.undetermined:type_name -> sysml.Undetermined
-	128, // 175: sysml.Value.rational_value:type_name -> sysml.Rational
-	118, // 176: sysml.Value.coordinate_frame:type_name -> sysml.CoordinateFrame
-	121, // 177: sysml.Value.coordinate_transformation:type_name -> sysml.CoordinateTransformation
-	141, // 178: sysml.CoordinateFrame.axes:type_name -> sysml.MeasurementRef
-	121, // 179: sysml.CoordinateFrame.transformation:type_name -> sysml.CoordinateTransformation
-	119, // 180: sysml.CoordinateFrame.scale:type_name -> sysml.MeasurementScale
-	141, // 181: sysml.MeasurementScale.unit:type_name -> sysml.MeasurementRef
-	120, // 182: sysml.MeasurementScale.mapping:type_name -> sysml.QuantityValueMapping
-	140, // 183: sysml.QuantityValueMapping.mapped:type_name -> sysml.Quantity
-	140, // 184: sysml.QuantityValueMapping.reference:type_name -> sysml.Quantity
-	118, // 185: sysml.CoordinateTransformation.source:type_name -> sysml.CoordinateFrame
-	118, // 186: sysml.CoordinateTransformation.target:type_name -> sysml.CoordinateFrame
-	123, // 187: sysml.CoordinateTransformation.placement:type_name -> sysml.FramePlacement
-	124, // 188: sysml.CoordinateTransformation.sequence:type_name -> sysml.TranslationRotationSequence
-	127, // 189: sysml.CoordinateTransformation.affine:type_name -> sysml.AffineTransformation3d
-	122, // 190: sysml.CoordinateTransformation.pose:type_name -> sysml.FramePose
-	117, // 191: sysml.FramePlacement.origin:type_name -> sysml.Value
-	117, // 192: sysml.FramePlacement.basis_directions:type_name -> sysml.Value
-	125, // 193: sysml.TranslationRotationSequence.steps:type_name -> sysml.FrameStep
-	117, // 194: sysml.FrameStep.translation:type_name -> sysml.Value
-	126, // 195: sysml.FrameStep.rotation:type_name -> sysml.FrameRotation
-	117, // 196: sysml.FrameRotation.axis_direction:type_name -> sysml.Value
-	140, // 197: sysml.FrameRotation.angle:type_name -> sysml.Quantity
-	115, // 198: sysml.Undetermined.count:type_name -> sysml.MultiplicityInfo
-	117, // 199: sysml.ValueSet.elements:type_name -> sysml.Value
-	140, // 200: sysml.TensorQuantity.components:type_name -> sysml.Quantity
-	117, // 201: sysml.Array.elements:type_name -> sysml.Value
-	117, // 202: sysml.Vector.components:type_name -> sysml.Value
-	140, // 203: sysml.VectorQuantity.components:type_name -> sysml.Quantity
-	117, // 204: sysml.EnumLiteral.value:type_name -> sysml.Value
-	117, // 205: sysml.ValueSequence.elements:type_name -> sysml.Value
-	128, // 206: sysml.Quantity.rational_magnitude:type_name -> sysml.Rational
-	142, // 207: sysml.Quantity.unit_term:type_name -> sysml.UnitTerm
-	142, // 208: sysml.MeasurementRef.unit_term:type_name -> sysml.UnitTerm
-	143, // 209: sysml.UnitTerm.factors:type_name -> sysml.UnitFactor
-	145, // 210: sysml.Diagnostic.span:type_name -> sysml.Span
-	150, // 211: sysml.QueryRequest.query:type_name -> sysml.Query
-	154, // 212: sysml.QueryResponse.elements:type_name -> sysml.QueryResultElement
-	151, // 213: sysml.Query.where:type_name -> sysml.Constraint
-	152, // 214: sysml.Constraint.primitive:type_name -> sysml.PrimitiveConstraint
-	153, // 215: sysml.Constraint.composite:type_name -> sysml.CompositeConstraint
-	3,   // 216: sysml.PrimitiveConstraint.operator:type_name -> sysml.PrimitiveOperator
-	4,   // 217: sysml.CompositeConstraint.operator:type_name -> sysml.CompositeOperator
-	151, // 218: sysml.CompositeConstraint.constraint:type_name -> sysml.Constraint
-	234, // 219: sysml.QueryResultElement.properties:type_name -> sysml.QueryResultElement.PropertiesEntry
-	117, // 220: sysml.SweepRange.start:type_name -> sysml.Value
-	117, // 221: sysml.SweepRange.end:type_name -> sysml.Value
-	117, // 222: sysml.SweepRange.step:type_name -> sysml.Value
-	117, // 223: sysml.RunSweepRequest.arguments:type_name -> sysml.Value
-	235, // 224: sysml.RunSweepRequest.named_arguments:type_name -> sysml.RunSweepRequest.NamedArgumentsEntry
-	155, // 225: sysml.RunSweepRequest.ranges:type_name -> sysml.SweepRange
-	20,  // 226: sysml.SweepRow.inputs:type_name -> sysml.CalcOutput
-	20,  // 227: sysml.SweepRow.outputs:type_name -> sysml.CalcOutput
-	5,   // 228: sysml.SweepRow.verdicts:type_name -> sysml.Verdict
-	0,   // 229: sysml.SweepRow.failure_reason:type_name -> sysml.FailureReason
-	21,  // 230: sysml.SweepRow.evaluations:type_name -> sysml.CaseEvaluation
-	157, // 231: sysml.RunSweepResponse.rows:type_name -> sysml.SweepRow
-	144, // 232: sysml.RunSweepResponse.diagnostics:type_name -> sysml.Diagnostic
-	0,   // 233: sysml.RunSweepResponse.failure_reason:type_name -> sysml.FailureReason
-	61,  // 234: sysml.RunSweepResponse.instances:type_name -> sysml.Instance
-	8,   // 235: sysml.RunSweepResponse.bounds:type_name -> sysml.Bound
-	236, // 236: sysml.RunRunsRequest.inputs:type_name -> sysml.RunRunsRequest.InputsEntry
-	117, // 237: sysml.RunRunsRequest.arguments:type_name -> sysml.Value
-	237, // 238: sysml.RunRunsRequest.named_arguments:type_name -> sysml.RunRunsRequest.NamedArgumentsEntry
-	117, // 239: sysml.RunDistribution.min:type_name -> sysml.Value
-	117, // 240: sysml.RunDistribution.max:type_name -> sysml.Value
-	117, // 241: sysml.RunDistribution.mean:type_name -> sysml.Value
-	161, // 242: sysml.RunDistribution.percentiles:type_name -> sysml.RunPercentile
-	162, // 243: sysml.RunDistribution.histogram:type_name -> sysml.RunHistogramBin
-	163, // 244: sysml.RunDistribution.values:type_name -> sysml.RunCountedValue
-	117, // 245: sysml.RunPercentile.value:type_name -> sysml.Value
-	117, // 246: sysml.RunHistogramBin.low:type_name -> sysml.Value
-	117, // 247: sysml.RunHistogramBin.high:type_name -> sysml.Value
-	117, // 248: sysml.RunCountedValue.value:type_name -> sysml.Value
-	165, // 249: sysml.SelfCheckResponse.findings:type_name -> sysml.SelfCheckFinding
-	166, // 250: sysml.SelfCheckResponse.applications:type_name -> sysml.SelfCheckApplication
-	144, // 251: sysml.SelfCheckResponse.diagnostics:type_name -> sysml.Diagnostic
-	117, // 252: sysml.RecordRunRequest.arguments:type_name -> sysml.Value
-	238, // 253: sysml.RecordRunRequest.named_arguments:type_name -> sysml.RecordRunRequest.NamedArgumentsEntry
-	155, // 254: sysml.RecordRunRequest.ranges:type_name -> sysml.SweepRange
-	27,  // 255: sysml.RecordRunResponse.run:type_name -> sysml.RunAnalysisResponse
-	158, // 256: sysml.RecordRunResponse.sweep:type_name -> sysml.RunSweepResponse
-	170, // 257: sysml.RecordRunResponse.sample:type_name -> sysml.RunRunsResponse
-	105, // 258: sysml.RecordRunResponse.documents:type_name -> sysml.EditedDocument
-	0,   // 259: sysml.RecordRunResponse.failure_reason:type_name -> sysml.FailureReason
-	144, // 260: sysml.RecordRunResponse.diagnostics:type_name -> sysml.Diagnostic
-	157, // 261: sysml.RunRunsResponse.rows:type_name -> sysml.SweepRow
-	160, // 262: sysml.RunRunsResponse.distributions:type_name -> sysml.RunDistribution
-	20,  // 263: sysml.RunRunsResponse.outputs:type_name -> sysml.CalcOutput
-	5,   // 264: sysml.RunRunsResponse.verdicts:type_name -> sysml.Verdict
-	144, // 265: sysml.RunRunsResponse.diagnostics:type_name -> sysml.Diagnostic
-	0,   // 266: sysml.RunRunsResponse.failure_reason:type_name -> sysml.FailureReason
-	61,  // 267: sysml.RunRunsResponse.instances:type_name -> sysml.Instance
-	8,   // 268: sysml.RunRunsResponse.bounds:type_name -> sysml.Bound
-	172, // 269: sysml.RunDocumentQueryRequest.bindings:type_name -> sysml.DocumentQueryBinding
-	173, // 270: sysml.DocumentQueryBinding.values:type_name -> sysml.DocumentValue
-	140, // 271: sysml.DocumentValue.quantity:type_name -> sysml.Quantity
-	175, // 272: sysml.DocumentValue.verdict:type_name -> sysml.DocumentVerdict
-	174, // 273: sysml.DocumentValue.object:type_name -> sysml.DocumentObject
-	176, // 274: sysml.DocumentValue.state:type_name -> sysml.DocumentState
-	177, // 275: sysml.DocumentValue.event:type_name -> sysml.DocumentEvent
-	128, // 276: sysml.DocumentValue.rational_value:type_name -> sysml.Rational
-	173, // 277: sysml.DocumentObject.element:type_name -> sysml.DocumentValue
-	173, // 278: sysml.DocumentVerdict.assertion:type_name -> sysml.DocumentValue
-	174, // 279: sysml.DocumentState.object:type_name -> sysml.DocumentObject
-	173, // 280: sysml.DocumentState.state:type_name -> sysml.DocumentValue
-	173, // 281: sysml.DocumentEvent.time:type_name -> sysml.DocumentValue
-	174, // 282: sysml.DocumentEvent.object:type_name -> sysml.DocumentObject
-	174, // 283: sysml.DocumentEvent.target:type_name -> sysml.DocumentObject
-	117, // 284: sysml.DocumentEvent.value:type_name -> sysml.Value
-	173, // 285: sysml.DocumentQueryCell.values:type_name -> sysml.DocumentValue
-	173, // 286: sysml.DocumentQueryRow.element:type_name -> sysml.DocumentValue
-	179, // 287: sysml.DocumentQueryRow.cells:type_name -> sysml.DocumentQueryCell
-	178, // 288: sysml.RunDocumentQueryResponse.columns:type_name -> sysml.DocumentQueryColumn
-	180, // 289: sysml.RunDocumentQueryResponse.rows:type_name -> sysml.DocumentQueryRow
-	184, // 290: sysml.QueryOutcome.failures:type_name -> sysml.QueryFailure
-	188, // 291: sysml.QueryOutcome.findings:type_name -> sysml.QueryFinding
-	184, // 292: sysml.QueryOutcome.path_failures:type_name -> sysml.QueryFailure
-	185, // 293: sysml.QueryFailure.frontier:type_name -> sysml.QueryFrontier
-	186, // 294: sysml.QueryFrontier.members:type_name -> sysml.QueryFrontierMember
-	187, // 295: sysml.QueryFrontier.features:type_name -> sysml.QueryFrontierFeature
-	195, // 296: sysml.RenderViewResponse.nodes:type_name -> sysml.RenderNode
-	197, // 297: sysml.RenderViewResponse.edges:type_name -> sysml.RenderEdge
-	202, // 298: sysml.RenderViewResponse.rows:type_name -> sysml.RenderRow
-	199, // 299: sysml.RenderViewResponse.canvas:type_name -> sysml.RenderCanvas
-	203, // 300: sysml.RenderViewResponse.notes:type_name -> sysml.RenderNote
-	194, // 301: sysml.RenderViewResponse.frame:type_name -> sysml.RenderFrame
-	193, // 302: sysml.RenderViewResponse.header:type_name -> sysml.RenderHeaderField
-	196, // 303: sysml.RenderNode.ports:type_name -> sysml.RenderPort
-	145, // 304: sysml.RenderNode.origin:type_name -> sysml.Span
-	198, // 305: sysml.RenderNode.geometry:type_name -> sysml.RenderGeometry
-	200, // 306: sysml.RenderNode.style:type_name -> sysml.RenderStyle
-	145, // 307: sysml.RenderEdge.origin:type_name -> sysml.Span
-	201, // 308: sysml.RenderEdge.route:type_name -> sysml.RenderPoint
-	200, // 309: sysml.RenderEdge.style:type_name -> sysml.RenderStyle
-	145, // 310: sysml.RenderRow.origin:type_name -> sysml.Span
-	145, // 311: sysml.RenderNote.origin:type_name -> sysml.Span
-	207, // 312: sysml.ImportDataRequest.imports:type_name -> sysml.DataImport
-	209, // 313: sysml.ImportDataResponse.files:type_name -> sysml.ImportedFile
-	105, // 314: sysml.ImportDataResponse.documents:type_name -> sysml.EditedDocument
-	144, // 315: sysml.ImportDataResponse.diagnostics:type_name -> sysml.Diagnostic
-	210, // 316: sysml.ImportedFile.assignments:type_name -> sysml.ImportedValue
-	212, // 317: sysml.CompareResultsRequest.observe:type_name -> sysml.ObservablePair
-	214, // 318: sysml.CompareResultsResponse.configurations:type_name -> sysml.ConfigurationComparison
-	144, // 319: sysml.CompareResultsResponse.diagnostics:type_name -> sysml.Diagnostic
-	0,   // 320: sysml.CompareResultsResponse.failure_reason:type_name -> sysml.FailureReason
-	8,   // 321: sysml.CompareResultsResponse.bounds:type_name -> sysml.Bound
-	157, // 322: sysml.ConfigurationComparison.rows:type_name -> sysml.SweepRow
-	61,  // 323: sysml.ConfigurationComparison.instances:type_name -> sysml.Instance
-	215, // 324: sysml.ConfigurationComparison.observables:type_name -> sysml.ObservableComparison
-	216, // 325: sysml.ObservableComparison.tool:type_name -> sysml.ComparedDistribution
-	216, // 326: sysml.ObservableComparison.run:type_name -> sysml.ComparedDistribution
-	217, // 327: sysml.ObservableComparison.difference:type_name -> sysml.StatisticDifference
-	218, // 328: sysml.ObservableComparison.declared:type_name -> sysml.CaseStatistics
-	219, // 329: sysml.CaseStatistics.rows:type_name -> sysml.CaseStatistic
-	117, // 330: sysml.VerifyConstraintRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
-	117, // 331: sysml.VerifyRequirementRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
-	117, // 332: sysml.RunAnalysisRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
-	117, // 333: sysml.Outcome.OutputsEntry.value:type_name -> sysml.Value
-	117, // 334: sysml.CheckBehaviorRequest.InputsEntry.value:type_name -> sysml.Value
-	63,  // 335: sysml.Instance.FeatureValuesEntry.value:type_name -> sysml.FeatureValue
-	117, // 336: sysml.ExecuteActionRequest.InputsEntry.value:type_name -> sysml.Value
-	117, // 337: sysml.ExecuteActionResponse.OutputsEntry.value:type_name -> sysml.Value
-	117, // 338: sysml.ExecuteActionResponse.PerformerAttributesEntry.value:type_name -> sysml.Value
-	117, // 339: sysml.ExecuteStateResponse.FinalContextEntry.value:type_name -> sysml.Value
-	117, // 340: sysml.RunSweepRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
-	117, // 341: sysml.RunRunsRequest.InputsEntry.value:type_name -> sysml.Value
-	117, // 342: sysml.RunRunsRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
-	117, // 343: sysml.RecordRunRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
-	146, // 344: sysml.SysMLService.GetServerInfo:input_type -> sysml.ServerInfoRequest
-	44,  // 345: sysml.SysMLService.ParseFile:input_type -> sysml.ParseFileRequest
-	46,  // 346: sysml.SysMLService.ParseSources:input_type -> sysml.ParseSourcesRequest
-	49,  // 347: sysml.SysMLService.GetSymbol:input_type -> sysml.GetSymbolRequest
-	57,  // 348: sysml.SysMLService.GetDiagnostics:input_type -> sysml.DiagnosticsRequest
-	59,  // 349: sysml.SysMLService.Evaluate:input_type -> sysml.EvaluateRequest
-	64,  // 350: sysml.SysMLService.Instantiate:input_type -> sysml.InstantiateRequest
-	66,  // 351: sysml.SysMLService.InstancePaths:input_type -> sysml.InstancePathsRequest
-	71,  // 352: sysml.SysMLService.ExecuteAction:input_type -> sysml.ExecuteActionRequest
-	73,  // 353: sysml.SysMLService.ExecuteState:input_type -> sysml.ExecuteStateRequest
-	76,  // 354: sysml.SysMLService.Convert:input_type -> sysml.ConvertRequest
-	79,  // 355: sysml.SysMLService.Migrate:input_type -> sysml.MigrateRequest
-	84,  // 356: sysml.SysMLService.ApplyEdits:input_type -> sysml.ApplyEditsRequest
-	9,   // 357: sysml.SysMLService.VerifyConstraint:input_type -> sysml.VerifyConstraintRequest
-	11,  // 358: sysml.SysMLService.VerifyRequirement:input_type -> sysml.VerifyRequirementRequest
-	14,  // 359: sysml.SysMLService.VerifySatisfaction:input_type -> sysml.VerifySatisfactionRequest
-	16,  // 360: sysml.SysMLService.ValidateInstance:input_type -> sysml.ValidateInstanceRequest
-	18,  // 361: sysml.SysMLService.EvaluateCalc:input_type -> sysml.EvaluateCalcRequest
-	22,  // 362: sysml.SysMLService.RunAnalysis:input_type -> sysml.RunAnalysisRequest
-	33,  // 363: sysml.SysMLService.CheckBehavior:input_type -> sysml.CheckBehaviorRequest
-	156, // 364: sysml.SysMLService.RunSweep:input_type -> sysml.RunSweepRequest
-	159, // 365: sysml.SysMLService.RunRuns:input_type -> sysml.RunRunsRequest
-	164, // 366: sysml.SysMLService.SelfCheck:input_type -> sysml.SelfCheckRequest
-	168, // 367: sysml.SysMLService.RecordRun:input_type -> sysml.RecordRunRequest
-	41,  // 368: sysml.SysMLService.ListEngines:input_type -> sysml.ListEnginesRequest
-	148, // 369: sysml.SysMLService.Query:input_type -> sysml.QueryRequest
-	51,  // 370: sysml.SysMLService.GetElementProperties:input_type -> sysml.GetElementPropertiesRequest
-	171, // 371: sysml.SysMLService.RunDocumentQuery:input_type -> sysml.RunDocumentQueryRequest
-	189, // 372: sysml.SysMLService.RenderDocument:input_type -> sysml.RenderDocumentRequest
-	191, // 373: sysml.SysMLService.RenderView:input_type -> sysml.RenderViewRequest
-	204, // 374: sysml.SysMLService.ExportGraphs:input_type -> sysml.ExportGraphsRequest
-	206, // 375: sysml.SysMLService.ImportData:input_type -> sysml.ImportDataRequest
-	211, // 376: sysml.SysMLService.CompareResults:input_type -> sysml.CompareResultsRequest
-	147, // 377: sysml.SysMLService.GetServerInfo:output_type -> sysml.ServerInfoResponse
-	48,  // 378: sysml.SysMLService.ParseFile:output_type -> sysml.ParseFileResponse
-	47,  // 379: sysml.SysMLService.ParseSources:output_type -> sysml.ParseSourcesResponse
-	50,  // 380: sysml.SysMLService.GetSymbol:output_type -> sysml.SymbolResponse
-	58,  // 381: sysml.SysMLService.GetDiagnostics:output_type -> sysml.DiagnosticsResponse
-	60,  // 382: sysml.SysMLService.Evaluate:output_type -> sysml.EvaluateResponse
-	65,  // 383: sysml.SysMLService.Instantiate:output_type -> sysml.InstantiateResponse
-	67,  // 384: sysml.SysMLService.InstancePaths:output_type -> sysml.InstancePathsResponse
-	72,  // 385: sysml.SysMLService.ExecuteAction:output_type -> sysml.ExecuteActionResponse
-	74,  // 386: sysml.SysMLService.ExecuteState:output_type -> sysml.ExecuteStateResponse
-	77,  // 387: sysml.SysMLService.Convert:output_type -> sysml.ConvertResponse
-	80,  // 388: sysml.SysMLService.Migrate:output_type -> sysml.MigrateResponse
-	104, // 389: sysml.SysMLService.ApplyEdits:output_type -> sysml.ApplyEditsResponse
-	10,  // 390: sysml.SysMLService.VerifyConstraint:output_type -> sysml.VerifyConstraintResponse
-	13,  // 391: sysml.SysMLService.VerifyRequirement:output_type -> sysml.VerifyRequirementResponse
-	15,  // 392: sysml.SysMLService.VerifySatisfaction:output_type -> sysml.VerifySatisfactionResponse
-	17,  // 393: sysml.SysMLService.ValidateInstance:output_type -> sysml.ValidateInstanceResponse
-	19,  // 394: sysml.SysMLService.EvaluateCalc:output_type -> sysml.EvaluateCalcResponse
-	27,  // 395: sysml.SysMLService.RunAnalysis:output_type -> sysml.RunAnalysisResponse
-	40,  // 396: sysml.SysMLService.CheckBehavior:output_type -> sysml.CheckBehaviorResponse
-	158, // 397: sysml.SysMLService.RunSweep:output_type -> sysml.RunSweepResponse
-	170, // 398: sysml.SysMLService.RunRuns:output_type -> sysml.RunRunsResponse
-	167, // 399: sysml.SysMLService.SelfCheck:output_type -> sysml.SelfCheckResponse
-	169, // 400: sysml.SysMLService.RecordRun:output_type -> sysml.RecordRunResponse
-	43,  // 401: sysml.SysMLService.ListEngines:output_type -> sysml.ListEnginesResponse
-	149, // 402: sysml.SysMLService.Query:output_type -> sysml.QueryResponse
-	52,  // 403: sysml.SysMLService.GetElementProperties:output_type -> sysml.GetElementPropertiesResponse
-	181, // 404: sysml.SysMLService.RunDocumentQuery:output_type -> sysml.RunDocumentQueryResponse
-	190, // 405: sysml.SysMLService.RenderDocument:output_type -> sysml.RenderDocumentResponse
-	192, // 406: sysml.SysMLService.RenderView:output_type -> sysml.RenderViewResponse
-	205, // 407: sysml.SysMLService.ExportGraphs:output_type -> sysml.ExportGraphsResponse
-	208, // 408: sysml.SysMLService.ImportData:output_type -> sysml.ImportDataResponse
-	213, // 409: sysml.SysMLService.CompareResults:output_type -> sysml.CompareResultsResponse
-	377, // [377:410] is the sub-list for method output_type
-	344, // [344:377] is the sub-list for method input_type
-	344, // [344:344] is the sub-list for extension type_name
-	344, // [344:344] is the sub-list for extension extendee
-	0,   // [0:344] is the sub-list for field type_name
+	176, // 97: sysml.GetInstanceRequest.object:type_name -> sysml.DocumentObject
+	61,  // 98: sysml.GetInstanceResponse.instance:type_name -> sysml.Instance
+	61,  // 99: sysml.GetInstanceResponse.instances:type_name -> sysml.Instance
+	146, // 100: sysml.GetInstanceResponse.diagnostics:type_name -> sysml.Diagnostic
+	176, // 101: sysml.InstancePathsRequest.object:type_name -> sysml.DocumentObject
+	70,  // 102: sysml.InstancePathsResponse.paths:type_name -> sysml.InstancePath
+	146, // 103: sysml.InstancePathsResponse.diagnostics:type_name -> sysml.Diagnostic
+	71,  // 104: sysml.InstancePath.root:type_name -> sysml.InstanceRoot
+	72,  // 105: sysml.InstancePath.steps:type_name -> sysml.InstancePathStep
+	229, // 106: sysml.ExecuteActionRequest.inputs:type_name -> sysml.ExecuteActionRequest.InputsEntry
+	230, // 107: sysml.ExecuteActionResponse.outputs:type_name -> sysml.ExecuteActionResponse.OutputsEntry
+	146, // 108: sysml.ExecuteActionResponse.diagnostics:type_name -> sysml.Diagnostic
+	29,  // 109: sysml.ExecuteActionResponse.outcomes:type_name -> sysml.Outcome
+	30,  // 110: sysml.ExecuteActionResponse.exploration:type_name -> sysml.ExplorationStatus
+	231, // 111: sysml.ExecuteActionResponse.performer_attributes:type_name -> sysml.ExecuteActionResponse.PerformerAttributesEntry
+	232, // 112: sysml.ExecuteActionResponse.order_dependent:type_name -> sysml.ExecuteActionResponse.OrderDependentEntry
+	179, // 113: sysml.ExecuteActionResponse.trace:type_name -> sysml.DocumentEvent
+	233, // 114: sysml.ExecuteStateResponse.final_context:type_name -> sysml.ExecuteStateResponse.FinalContextEntry
+	146, // 115: sysml.ExecuteStateResponse.diagnostics:type_name -> sysml.Diagnostic
+	29,  // 116: sysml.ExecuteStateResponse.outcomes:type_name -> sysml.Outcome
+	30,  // 117: sysml.ExecuteStateResponse.exploration:type_name -> sysml.ExplorationStatus
+	179, // 118: sysml.ExecuteStateResponse.trace:type_name -> sysml.DocumentEvent
+	234, // 119: sysml.ExecuteStateResponse.order_dependent:type_name -> sysml.ExecuteStateResponse.OrderDependentEntry
+	77,  // 120: sysml.ConvertRequest.projection:type_name -> sysml.ConvertProjection
+	146, // 121: sysml.ConvertResponse.diagnostics:type_name -> sysml.Diagnostic
+	80,  // 122: sysml.ConvertResponse.library_references:type_name -> sysml.LibraryReference
+	83,  // 123: sysml.MigrateResponse.report:type_name -> sysml.MigrationReport
+	85,  // 124: sysml.MigrateResponse.files:type_name -> sysml.MigrationFile
+	84,  // 125: sysml.MigrationReport.entries:type_name -> sysml.MigrationEntry
+	87,  // 126: sysml.ApplyEditsRequest.operations:type_name -> sysml.EditOperation
+	104, // 127: sysml.EditOperation.set_value:type_name -> sysml.SetValueEdit
+	105, // 128: sysml.EditOperation.rename:type_name -> sysml.RenameEdit
+	88,  // 129: sysml.EditOperation.add_member:type_name -> sysml.AddMemberEdit
+	102, // 130: sysml.EditOperation.delete:type_name -> sysml.DeleteEdit
+	103, // 131: sysml.EditOperation.move:type_name -> sysml.MoveEdit
+	101, // 132: sysml.EditOperation.add_connection:type_name -> sysml.AddConnectionEdit
+	89,  // 133: sysml.EditOperation.add_satisfy:type_name -> sysml.AddSatisfyEdit
+	90,  // 134: sysml.EditOperation.add_requirement_constraint:type_name -> sysml.AddRequirementConstraintEdit
+	91,  // 135: sysml.EditOperation.add_transition:type_name -> sysml.AddTransitionEdit
+	96,  // 136: sysml.EditOperation.add_import:type_name -> sysml.AddImportEdit
+	97,  // 137: sysml.EditOperation.add_documentation:type_name -> sysml.AddDocumentationEdit
+	92,  // 138: sysml.EditOperation.add_verify:type_name -> sysml.AddVerifyEdit
+	94,  // 139: sysml.EditOperation.add_metadata:type_name -> sysml.AddMetadataEdit
+	100, // 140: sysml.EditOperation.add_sequence:type_name -> sysml.AddSequenceEdit
+	95,  // 141: sysml.EditOperation.add_metadata_prefix:type_name -> sysml.AddMetadataPrefixEdit
+	98,  // 142: sysml.EditOperation.add_comment:type_name -> sysml.AddCommentEdit
+	99,  // 143: sysml.EditOperation.add_note:type_name -> sysml.AddNoteEdit
+	93,  // 144: sysml.AddMetadataEdit.values:type_name -> sysml.MetadataFeatureValue
+	100, // 145: sysml.AddSequenceEdit.body:type_name -> sysml.AddSequenceEdit
+	100, // 146: sysml.AddSequenceEdit.else_body:type_name -> sysml.AddSequenceEdit
+	109, // 147: sysml.ApplyEditsResponse.applied:type_name -> sysml.AppliedEdit
+	2,   // 148: sysml.ApplyEditsResponse.failure:type_name -> sysml.EditFailure
+	146, // 149: sysml.ApplyEditsResponse.diagnostics:type_name -> sysml.Diagnostic
+	107, // 150: sysml.ApplyEditsResponse.documents:type_name -> sysml.EditedDocument
+	108, // 151: sysml.ApplyEditsResponse.referrers:type_name -> sysml.Referrer
+	235, // 152: sysml.SymbolInfo.metadata:type_name -> sysml.SymbolInfo.MetadataEntry
+	118, // 153: sysml.SymbolInfo.attributes:type_name -> sysml.AttributeInfo
+	115, // 154: sysml.SymbolInfo.type_info:type_name -> sysml.TypeInfo
+	117, // 155: sysml.SymbolInfo.multiplicity:type_name -> sysml.MultiplicityInfo
+	114, // 156: sysml.SymbolInfo.specializations:type_name -> sysml.Specialization
+	113, // 157: sysml.SymbolInfo.members:type_name -> sysml.MemberInfo
+	111, // 158: sysml.SymbolInfo.value:type_name -> sysml.FeatureValueInfo
+	112, // 159: sysml.SymbolInfo.documentation:type_name -> sysml.AnnotationInfo
+	112, // 160: sysml.SymbolInfo.comments:type_name -> sysml.AnnotationInfo
+	112, // 161: sysml.SymbolInfo.textual_representations:type_name -> sysml.AnnotationInfo
+	55,  // 162: sysml.SymbolInfo.properties:type_name -> sysml.ElementProperty
+	116, // 163: sysml.SymbolInfo.all_supertypes:type_name -> sysml.TypeRef
+	116, // 164: sysml.TypeInfo.types:type_name -> sysml.TypeRef
+	119, // 165: sysml.AttributeInfo.value:type_name -> sysml.Value
+	141, // 166: sysml.Value.sequence:type_name -> sysml.ValueSequence
+	142, // 167: sysml.Value.quantity:type_name -> sysml.Quantity
+	140, // 168: sysml.Value.enum_literal:type_name -> sysml.EnumLiteral
+	139, // 169: sysml.Value.complex:type_name -> sysml.Complex
+	136, // 170: sysml.Value.array:type_name -> sysml.Array
+	137, // 171: sysml.Value.vector:type_name -> sysml.Vector
+	138, // 172: sysml.Value.vector_quantity:type_name -> sysml.VectorQuantity
+	143, // 173: sysml.Value.measurement_ref:type_name -> sysml.MeasurementRef
+	133, // 174: sysml.Value.function:type_name -> sysml.Function
+	134, // 175: sysml.Value.set:type_name -> sysml.ValueSet
+	135, // 176: sysml.Value.tensor_quantity:type_name -> sysml.TensorQuantity
+	131, // 177: sysml.Value.metaobject:type_name -> sysml.Metaobject
+	132, // 178: sysml.Value.undetermined:type_name -> sysml.Undetermined
+	130, // 179: sysml.Value.rational_value:type_name -> sysml.Rational
+	120, // 180: sysml.Value.coordinate_frame:type_name -> sysml.CoordinateFrame
+	123, // 181: sysml.Value.coordinate_transformation:type_name -> sysml.CoordinateTransformation
+	143, // 182: sysml.CoordinateFrame.axes:type_name -> sysml.MeasurementRef
+	123, // 183: sysml.CoordinateFrame.transformation:type_name -> sysml.CoordinateTransformation
+	121, // 184: sysml.CoordinateFrame.scale:type_name -> sysml.MeasurementScale
+	143, // 185: sysml.MeasurementScale.unit:type_name -> sysml.MeasurementRef
+	122, // 186: sysml.MeasurementScale.mapping:type_name -> sysml.QuantityValueMapping
+	142, // 187: sysml.QuantityValueMapping.mapped:type_name -> sysml.Quantity
+	142, // 188: sysml.QuantityValueMapping.reference:type_name -> sysml.Quantity
+	120, // 189: sysml.CoordinateTransformation.source:type_name -> sysml.CoordinateFrame
+	120, // 190: sysml.CoordinateTransformation.target:type_name -> sysml.CoordinateFrame
+	125, // 191: sysml.CoordinateTransformation.placement:type_name -> sysml.FramePlacement
+	126, // 192: sysml.CoordinateTransformation.sequence:type_name -> sysml.TranslationRotationSequence
+	129, // 193: sysml.CoordinateTransformation.affine:type_name -> sysml.AffineTransformation3d
+	124, // 194: sysml.CoordinateTransformation.pose:type_name -> sysml.FramePose
+	119, // 195: sysml.FramePlacement.origin:type_name -> sysml.Value
+	119, // 196: sysml.FramePlacement.basis_directions:type_name -> sysml.Value
+	127, // 197: sysml.TranslationRotationSequence.steps:type_name -> sysml.FrameStep
+	119, // 198: sysml.FrameStep.translation:type_name -> sysml.Value
+	128, // 199: sysml.FrameStep.rotation:type_name -> sysml.FrameRotation
+	119, // 200: sysml.FrameRotation.axis_direction:type_name -> sysml.Value
+	142, // 201: sysml.FrameRotation.angle:type_name -> sysml.Quantity
+	117, // 202: sysml.Undetermined.count:type_name -> sysml.MultiplicityInfo
+	119, // 203: sysml.ValueSet.elements:type_name -> sysml.Value
+	142, // 204: sysml.TensorQuantity.components:type_name -> sysml.Quantity
+	119, // 205: sysml.Array.elements:type_name -> sysml.Value
+	119, // 206: sysml.Vector.components:type_name -> sysml.Value
+	142, // 207: sysml.VectorQuantity.components:type_name -> sysml.Quantity
+	119, // 208: sysml.EnumLiteral.value:type_name -> sysml.Value
+	119, // 209: sysml.ValueSequence.elements:type_name -> sysml.Value
+	130, // 210: sysml.Quantity.rational_magnitude:type_name -> sysml.Rational
+	144, // 211: sysml.Quantity.unit_term:type_name -> sysml.UnitTerm
+	144, // 212: sysml.MeasurementRef.unit_term:type_name -> sysml.UnitTerm
+	145, // 213: sysml.UnitTerm.factors:type_name -> sysml.UnitFactor
+	147, // 214: sysml.Diagnostic.span:type_name -> sysml.Span
+	152, // 215: sysml.QueryRequest.query:type_name -> sysml.Query
+	156, // 216: sysml.QueryResponse.elements:type_name -> sysml.QueryResultElement
+	153, // 217: sysml.Query.where:type_name -> sysml.Constraint
+	154, // 218: sysml.Constraint.primitive:type_name -> sysml.PrimitiveConstraint
+	155, // 219: sysml.Constraint.composite:type_name -> sysml.CompositeConstraint
+	3,   // 220: sysml.PrimitiveConstraint.operator:type_name -> sysml.PrimitiveOperator
+	4,   // 221: sysml.CompositeConstraint.operator:type_name -> sysml.CompositeOperator
+	153, // 222: sysml.CompositeConstraint.constraint:type_name -> sysml.Constraint
+	236, // 223: sysml.QueryResultElement.properties:type_name -> sysml.QueryResultElement.PropertiesEntry
+	119, // 224: sysml.SweepRange.start:type_name -> sysml.Value
+	119, // 225: sysml.SweepRange.end:type_name -> sysml.Value
+	119, // 226: sysml.SweepRange.step:type_name -> sysml.Value
+	119, // 227: sysml.RunSweepRequest.arguments:type_name -> sysml.Value
+	237, // 228: sysml.RunSweepRequest.named_arguments:type_name -> sysml.RunSweepRequest.NamedArgumentsEntry
+	157, // 229: sysml.RunSweepRequest.ranges:type_name -> sysml.SweepRange
+	20,  // 230: sysml.SweepRow.inputs:type_name -> sysml.CalcOutput
+	20,  // 231: sysml.SweepRow.outputs:type_name -> sysml.CalcOutput
+	5,   // 232: sysml.SweepRow.verdicts:type_name -> sysml.Verdict
+	0,   // 233: sysml.SweepRow.failure_reason:type_name -> sysml.FailureReason
+	21,  // 234: sysml.SweepRow.evaluations:type_name -> sysml.CaseEvaluation
+	159, // 235: sysml.RunSweepResponse.rows:type_name -> sysml.SweepRow
+	146, // 236: sysml.RunSweepResponse.diagnostics:type_name -> sysml.Diagnostic
+	0,   // 237: sysml.RunSweepResponse.failure_reason:type_name -> sysml.FailureReason
+	61,  // 238: sysml.RunSweepResponse.instances:type_name -> sysml.Instance
+	8,   // 239: sysml.RunSweepResponse.bounds:type_name -> sysml.Bound
+	238, // 240: sysml.RunRunsRequest.inputs:type_name -> sysml.RunRunsRequest.InputsEntry
+	119, // 241: sysml.RunRunsRequest.arguments:type_name -> sysml.Value
+	239, // 242: sysml.RunRunsRequest.named_arguments:type_name -> sysml.RunRunsRequest.NamedArgumentsEntry
+	119, // 243: sysml.RunDistribution.min:type_name -> sysml.Value
+	119, // 244: sysml.RunDistribution.max:type_name -> sysml.Value
+	119, // 245: sysml.RunDistribution.mean:type_name -> sysml.Value
+	163, // 246: sysml.RunDistribution.percentiles:type_name -> sysml.RunPercentile
+	164, // 247: sysml.RunDistribution.histogram:type_name -> sysml.RunHistogramBin
+	165, // 248: sysml.RunDistribution.values:type_name -> sysml.RunCountedValue
+	119, // 249: sysml.RunPercentile.value:type_name -> sysml.Value
+	119, // 250: sysml.RunHistogramBin.low:type_name -> sysml.Value
+	119, // 251: sysml.RunHistogramBin.high:type_name -> sysml.Value
+	119, // 252: sysml.RunCountedValue.value:type_name -> sysml.Value
+	167, // 253: sysml.SelfCheckResponse.findings:type_name -> sysml.SelfCheckFinding
+	168, // 254: sysml.SelfCheckResponse.applications:type_name -> sysml.SelfCheckApplication
+	146, // 255: sysml.SelfCheckResponse.diagnostics:type_name -> sysml.Diagnostic
+	119, // 256: sysml.RecordRunRequest.arguments:type_name -> sysml.Value
+	240, // 257: sysml.RecordRunRequest.named_arguments:type_name -> sysml.RecordRunRequest.NamedArgumentsEntry
+	157, // 258: sysml.RecordRunRequest.ranges:type_name -> sysml.SweepRange
+	27,  // 259: sysml.RecordRunResponse.run:type_name -> sysml.RunAnalysisResponse
+	160, // 260: sysml.RecordRunResponse.sweep:type_name -> sysml.RunSweepResponse
+	172, // 261: sysml.RecordRunResponse.sample:type_name -> sysml.RunRunsResponse
+	107, // 262: sysml.RecordRunResponse.documents:type_name -> sysml.EditedDocument
+	0,   // 263: sysml.RecordRunResponse.failure_reason:type_name -> sysml.FailureReason
+	146, // 264: sysml.RecordRunResponse.diagnostics:type_name -> sysml.Diagnostic
+	159, // 265: sysml.RunRunsResponse.rows:type_name -> sysml.SweepRow
+	162, // 266: sysml.RunRunsResponse.distributions:type_name -> sysml.RunDistribution
+	20,  // 267: sysml.RunRunsResponse.outputs:type_name -> sysml.CalcOutput
+	5,   // 268: sysml.RunRunsResponse.verdicts:type_name -> sysml.Verdict
+	146, // 269: sysml.RunRunsResponse.diagnostics:type_name -> sysml.Diagnostic
+	0,   // 270: sysml.RunRunsResponse.failure_reason:type_name -> sysml.FailureReason
+	61,  // 271: sysml.RunRunsResponse.instances:type_name -> sysml.Instance
+	8,   // 272: sysml.RunRunsResponse.bounds:type_name -> sysml.Bound
+	174, // 273: sysml.RunDocumentQueryRequest.bindings:type_name -> sysml.DocumentQueryBinding
+	175, // 274: sysml.DocumentQueryBinding.values:type_name -> sysml.DocumentValue
+	142, // 275: sysml.DocumentValue.quantity:type_name -> sysml.Quantity
+	177, // 276: sysml.DocumentValue.verdict:type_name -> sysml.DocumentVerdict
+	176, // 277: sysml.DocumentValue.object:type_name -> sysml.DocumentObject
+	178, // 278: sysml.DocumentValue.state:type_name -> sysml.DocumentState
+	179, // 279: sysml.DocumentValue.event:type_name -> sysml.DocumentEvent
+	130, // 280: sysml.DocumentValue.rational_value:type_name -> sysml.Rational
+	175, // 281: sysml.DocumentObject.element:type_name -> sysml.DocumentValue
+	175, // 282: sysml.DocumentVerdict.assertion:type_name -> sysml.DocumentValue
+	176, // 283: sysml.DocumentState.object:type_name -> sysml.DocumentObject
+	175, // 284: sysml.DocumentState.state:type_name -> sysml.DocumentValue
+	175, // 285: sysml.DocumentEvent.time:type_name -> sysml.DocumentValue
+	176, // 286: sysml.DocumentEvent.object:type_name -> sysml.DocumentObject
+	176, // 287: sysml.DocumentEvent.target:type_name -> sysml.DocumentObject
+	119, // 288: sysml.DocumentEvent.value:type_name -> sysml.Value
+	175, // 289: sysml.DocumentQueryCell.values:type_name -> sysml.DocumentValue
+	175, // 290: sysml.DocumentQueryRow.element:type_name -> sysml.DocumentValue
+	181, // 291: sysml.DocumentQueryRow.cells:type_name -> sysml.DocumentQueryCell
+	180, // 292: sysml.RunDocumentQueryResponse.columns:type_name -> sysml.DocumentQueryColumn
+	182, // 293: sysml.RunDocumentQueryResponse.rows:type_name -> sysml.DocumentQueryRow
+	186, // 294: sysml.QueryOutcome.failures:type_name -> sysml.QueryFailure
+	190, // 295: sysml.QueryOutcome.findings:type_name -> sysml.QueryFinding
+	186, // 296: sysml.QueryOutcome.path_failures:type_name -> sysml.QueryFailure
+	187, // 297: sysml.QueryFailure.frontier:type_name -> sysml.QueryFrontier
+	188, // 298: sysml.QueryFrontier.members:type_name -> sysml.QueryFrontierMember
+	189, // 299: sysml.QueryFrontier.features:type_name -> sysml.QueryFrontierFeature
+	197, // 300: sysml.RenderViewResponse.nodes:type_name -> sysml.RenderNode
+	199, // 301: sysml.RenderViewResponse.edges:type_name -> sysml.RenderEdge
+	204, // 302: sysml.RenderViewResponse.rows:type_name -> sysml.RenderRow
+	201, // 303: sysml.RenderViewResponse.canvas:type_name -> sysml.RenderCanvas
+	205, // 304: sysml.RenderViewResponse.notes:type_name -> sysml.RenderNote
+	196, // 305: sysml.RenderViewResponse.frame:type_name -> sysml.RenderFrame
+	195, // 306: sysml.RenderViewResponse.header:type_name -> sysml.RenderHeaderField
+	198, // 307: sysml.RenderNode.ports:type_name -> sysml.RenderPort
+	147, // 308: sysml.RenderNode.origin:type_name -> sysml.Span
+	200, // 309: sysml.RenderNode.geometry:type_name -> sysml.RenderGeometry
+	202, // 310: sysml.RenderNode.style:type_name -> sysml.RenderStyle
+	147, // 311: sysml.RenderEdge.origin:type_name -> sysml.Span
+	203, // 312: sysml.RenderEdge.route:type_name -> sysml.RenderPoint
+	202, // 313: sysml.RenderEdge.style:type_name -> sysml.RenderStyle
+	147, // 314: sysml.RenderRow.origin:type_name -> sysml.Span
+	147, // 315: sysml.RenderNote.origin:type_name -> sysml.Span
+	209, // 316: sysml.ImportDataRequest.imports:type_name -> sysml.DataImport
+	211, // 317: sysml.ImportDataResponse.files:type_name -> sysml.ImportedFile
+	107, // 318: sysml.ImportDataResponse.documents:type_name -> sysml.EditedDocument
+	146, // 319: sysml.ImportDataResponse.diagnostics:type_name -> sysml.Diagnostic
+	212, // 320: sysml.ImportedFile.assignments:type_name -> sysml.ImportedValue
+	214, // 321: sysml.CompareResultsRequest.observe:type_name -> sysml.ObservablePair
+	216, // 322: sysml.CompareResultsResponse.configurations:type_name -> sysml.ConfigurationComparison
+	146, // 323: sysml.CompareResultsResponse.diagnostics:type_name -> sysml.Diagnostic
+	0,   // 324: sysml.CompareResultsResponse.failure_reason:type_name -> sysml.FailureReason
+	8,   // 325: sysml.CompareResultsResponse.bounds:type_name -> sysml.Bound
+	159, // 326: sysml.ConfigurationComparison.rows:type_name -> sysml.SweepRow
+	61,  // 327: sysml.ConfigurationComparison.instances:type_name -> sysml.Instance
+	217, // 328: sysml.ConfigurationComparison.observables:type_name -> sysml.ObservableComparison
+	218, // 329: sysml.ObservableComparison.tool:type_name -> sysml.ComparedDistribution
+	218, // 330: sysml.ObservableComparison.run:type_name -> sysml.ComparedDistribution
+	219, // 331: sysml.ObservableComparison.difference:type_name -> sysml.StatisticDifference
+	220, // 332: sysml.ObservableComparison.declared:type_name -> sysml.CaseStatistics
+	221, // 333: sysml.CaseStatistics.rows:type_name -> sysml.CaseStatistic
+	119, // 334: sysml.VerifyConstraintRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
+	119, // 335: sysml.VerifyRequirementRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
+	119, // 336: sysml.RunAnalysisRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
+	119, // 337: sysml.Outcome.OutputsEntry.value:type_name -> sysml.Value
+	119, // 338: sysml.CheckBehaviorRequest.InputsEntry.value:type_name -> sysml.Value
+	63,  // 339: sysml.Instance.FeatureValuesEntry.value:type_name -> sysml.FeatureValue
+	119, // 340: sysml.ExecuteActionRequest.InputsEntry.value:type_name -> sysml.Value
+	119, // 341: sysml.ExecuteActionResponse.OutputsEntry.value:type_name -> sysml.Value
+	119, // 342: sysml.ExecuteActionResponse.PerformerAttributesEntry.value:type_name -> sysml.Value
+	119, // 343: sysml.ExecuteStateResponse.FinalContextEntry.value:type_name -> sysml.Value
+	119, // 344: sysml.RunSweepRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
+	119, // 345: sysml.RunRunsRequest.InputsEntry.value:type_name -> sysml.Value
+	119, // 346: sysml.RunRunsRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
+	119, // 347: sysml.RecordRunRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
+	148, // 348: sysml.SysMLService.GetServerInfo:input_type -> sysml.ServerInfoRequest
+	44,  // 349: sysml.SysMLService.ParseFile:input_type -> sysml.ParseFileRequest
+	46,  // 350: sysml.SysMLService.ParseSources:input_type -> sysml.ParseSourcesRequest
+	49,  // 351: sysml.SysMLService.GetSymbol:input_type -> sysml.GetSymbolRequest
+	57,  // 352: sysml.SysMLService.GetDiagnostics:input_type -> sysml.DiagnosticsRequest
+	59,  // 353: sysml.SysMLService.Evaluate:input_type -> sysml.EvaluateRequest
+	64,  // 354: sysml.SysMLService.Instantiate:input_type -> sysml.InstantiateRequest
+	68,  // 355: sysml.SysMLService.InstancePaths:input_type -> sysml.InstancePathsRequest
+	66,  // 356: sysml.SysMLService.GetInstance:input_type -> sysml.GetInstanceRequest
+	73,  // 357: sysml.SysMLService.ExecuteAction:input_type -> sysml.ExecuteActionRequest
+	75,  // 358: sysml.SysMLService.ExecuteState:input_type -> sysml.ExecuteStateRequest
+	78,  // 359: sysml.SysMLService.Convert:input_type -> sysml.ConvertRequest
+	81,  // 360: sysml.SysMLService.Migrate:input_type -> sysml.MigrateRequest
+	86,  // 361: sysml.SysMLService.ApplyEdits:input_type -> sysml.ApplyEditsRequest
+	9,   // 362: sysml.SysMLService.VerifyConstraint:input_type -> sysml.VerifyConstraintRequest
+	11,  // 363: sysml.SysMLService.VerifyRequirement:input_type -> sysml.VerifyRequirementRequest
+	14,  // 364: sysml.SysMLService.VerifySatisfaction:input_type -> sysml.VerifySatisfactionRequest
+	16,  // 365: sysml.SysMLService.ValidateInstance:input_type -> sysml.ValidateInstanceRequest
+	18,  // 366: sysml.SysMLService.EvaluateCalc:input_type -> sysml.EvaluateCalcRequest
+	22,  // 367: sysml.SysMLService.RunAnalysis:input_type -> sysml.RunAnalysisRequest
+	33,  // 368: sysml.SysMLService.CheckBehavior:input_type -> sysml.CheckBehaviorRequest
+	158, // 369: sysml.SysMLService.RunSweep:input_type -> sysml.RunSweepRequest
+	161, // 370: sysml.SysMLService.RunRuns:input_type -> sysml.RunRunsRequest
+	166, // 371: sysml.SysMLService.SelfCheck:input_type -> sysml.SelfCheckRequest
+	170, // 372: sysml.SysMLService.RecordRun:input_type -> sysml.RecordRunRequest
+	41,  // 373: sysml.SysMLService.ListEngines:input_type -> sysml.ListEnginesRequest
+	150, // 374: sysml.SysMLService.Query:input_type -> sysml.QueryRequest
+	51,  // 375: sysml.SysMLService.GetElementProperties:input_type -> sysml.GetElementPropertiesRequest
+	173, // 376: sysml.SysMLService.RunDocumentQuery:input_type -> sysml.RunDocumentQueryRequest
+	191, // 377: sysml.SysMLService.RenderDocument:input_type -> sysml.RenderDocumentRequest
+	193, // 378: sysml.SysMLService.RenderView:input_type -> sysml.RenderViewRequest
+	206, // 379: sysml.SysMLService.ExportGraphs:input_type -> sysml.ExportGraphsRequest
+	208, // 380: sysml.SysMLService.ImportData:input_type -> sysml.ImportDataRequest
+	213, // 381: sysml.SysMLService.CompareResults:input_type -> sysml.CompareResultsRequest
+	149, // 382: sysml.SysMLService.GetServerInfo:output_type -> sysml.ServerInfoResponse
+	48,  // 383: sysml.SysMLService.ParseFile:output_type -> sysml.ParseFileResponse
+	47,  // 384: sysml.SysMLService.ParseSources:output_type -> sysml.ParseSourcesResponse
+	50,  // 385: sysml.SysMLService.GetSymbol:output_type -> sysml.SymbolResponse
+	58,  // 386: sysml.SysMLService.GetDiagnostics:output_type -> sysml.DiagnosticsResponse
+	60,  // 387: sysml.SysMLService.Evaluate:output_type -> sysml.EvaluateResponse
+	65,  // 388: sysml.SysMLService.Instantiate:output_type -> sysml.InstantiateResponse
+	69,  // 389: sysml.SysMLService.InstancePaths:output_type -> sysml.InstancePathsResponse
+	67,  // 390: sysml.SysMLService.GetInstance:output_type -> sysml.GetInstanceResponse
+	74,  // 391: sysml.SysMLService.ExecuteAction:output_type -> sysml.ExecuteActionResponse
+	76,  // 392: sysml.SysMLService.ExecuteState:output_type -> sysml.ExecuteStateResponse
+	79,  // 393: sysml.SysMLService.Convert:output_type -> sysml.ConvertResponse
+	82,  // 394: sysml.SysMLService.Migrate:output_type -> sysml.MigrateResponse
+	106, // 395: sysml.SysMLService.ApplyEdits:output_type -> sysml.ApplyEditsResponse
+	10,  // 396: sysml.SysMLService.VerifyConstraint:output_type -> sysml.VerifyConstraintResponse
+	13,  // 397: sysml.SysMLService.VerifyRequirement:output_type -> sysml.VerifyRequirementResponse
+	15,  // 398: sysml.SysMLService.VerifySatisfaction:output_type -> sysml.VerifySatisfactionResponse
+	17,  // 399: sysml.SysMLService.ValidateInstance:output_type -> sysml.ValidateInstanceResponse
+	19,  // 400: sysml.SysMLService.EvaluateCalc:output_type -> sysml.EvaluateCalcResponse
+	27,  // 401: sysml.SysMLService.RunAnalysis:output_type -> sysml.RunAnalysisResponse
+	40,  // 402: sysml.SysMLService.CheckBehavior:output_type -> sysml.CheckBehaviorResponse
+	160, // 403: sysml.SysMLService.RunSweep:output_type -> sysml.RunSweepResponse
+	172, // 404: sysml.SysMLService.RunRuns:output_type -> sysml.RunRunsResponse
+	169, // 405: sysml.SysMLService.SelfCheck:output_type -> sysml.SelfCheckResponse
+	171, // 406: sysml.SysMLService.RecordRun:output_type -> sysml.RecordRunResponse
+	43,  // 407: sysml.SysMLService.ListEngines:output_type -> sysml.ListEnginesResponse
+	151, // 408: sysml.SysMLService.Query:output_type -> sysml.QueryResponse
+	52,  // 409: sysml.SysMLService.GetElementProperties:output_type -> sysml.GetElementPropertiesResponse
+	183, // 410: sysml.SysMLService.RunDocumentQuery:output_type -> sysml.RunDocumentQueryResponse
+	192, // 411: sysml.SysMLService.RenderDocument:output_type -> sysml.RenderDocumentResponse
+	194, // 412: sysml.SysMLService.RenderView:output_type -> sysml.RenderViewResponse
+	207, // 413: sysml.SysMLService.ExportGraphs:output_type -> sysml.ExportGraphsResponse
+	210, // 414: sysml.SysMLService.ImportData:output_type -> sysml.ImportDataResponse
+	215, // 415: sysml.SysMLService.CompareResults:output_type -> sysml.CompareResultsResponse
+	382, // [382:416] is the sub-list for method output_type
+	348, // [348:382] is the sub-list for method input_type
+	348, // [348:348] is the sub-list for extension type_name
+	348, // [348:348] is the sub-list for extension extendee
+	0,   // [0:348] is the sub-list for field type_name
 }
 
 func init() { file_sysml_proto_init() }
@@ -23175,20 +23320,20 @@ func file_sysml_proto_init() {
 		(*ElementPropertyValue_RealValue)(nil),
 		(*ElementPropertyValue_Number)(nil),
 	}
-	file_sysml_proto_msgTypes[66].OneofWrappers = []any{}
 	file_sysml_proto_msgTypes[68].OneofWrappers = []any{}
-	file_sysml_proto_msgTypes[71].OneofWrappers = []any{
+	file_sysml_proto_msgTypes[70].OneofWrappers = []any{}
+	file_sysml_proto_msgTypes[73].OneofWrappers = []any{
 		(*ConvertRequest_FilePath)(nil),
 		(*ConvertRequest_Content)(nil),
 		(*ConvertRequest_ModelHash)(nil),
 	}
-	file_sysml_proto_msgTypes[74].OneofWrappers = []any{
+	file_sysml_proto_msgTypes[76].OneofWrappers = []any{
 		(*MigrateRequest_FilePath)(nil),
 		(*MigrateRequest_Content)(nil),
 		(*MigrateRequest_LayoutPath)(nil),
 		(*MigrateRequest_LayoutContent)(nil),
 	}
-	file_sysml_proto_msgTypes[80].OneofWrappers = []any{
+	file_sysml_proto_msgTypes[82].OneofWrappers = []any{
 		(*EditOperation_SetValue)(nil),
 		(*EditOperation_Rename)(nil),
 		(*EditOperation_AddMember)(nil),
@@ -23207,8 +23352,8 @@ func file_sysml_proto_init() {
 		(*EditOperation_AddComment)(nil),
 		(*EditOperation_AddNote)(nil),
 	}
-	file_sysml_proto_msgTypes[103].OneofWrappers = []any{}
-	file_sysml_proto_msgTypes[112].OneofWrappers = []any{
+	file_sysml_proto_msgTypes[105].OneofWrappers = []any{}
+	file_sysml_proto_msgTypes[114].OneofWrappers = []any{
 		(*Value_IntValue)(nil),
 		(*Value_RealValue)(nil),
 		(*Value_BoolValue)(nil),
@@ -23235,29 +23380,29 @@ func file_sysml_proto_init() {
 		(*Value_CoordinateFrame)(nil),
 		(*Value_CoordinateTransformation)(nil),
 	}
-	file_sysml_proto_msgTypes[116].OneofWrappers = []any{
+	file_sysml_proto_msgTypes[118].OneofWrappers = []any{
 		(*CoordinateTransformation_Placement)(nil),
 		(*CoordinateTransformation_Sequence)(nil),
 		(*CoordinateTransformation_Affine)(nil),
 	}
-	file_sysml_proto_msgTypes[120].OneofWrappers = []any{
+	file_sysml_proto_msgTypes[122].OneofWrappers = []any{
 		(*FrameStep_Translation)(nil),
 		(*FrameStep_Rotation)(nil),
 	}
-	file_sysml_proto_msgTypes[135].OneofWrappers = []any{
+	file_sysml_proto_msgTypes[137].OneofWrappers = []any{
 		(*Quantity_IntMagnitude)(nil),
 		(*Quantity_RealMagnitude)(nil),
 		(*Quantity_BigIntMagnitude)(nil),
 		(*Quantity_RationalMagnitude)(nil),
 	}
-	file_sysml_proto_msgTypes[146].OneofWrappers = []any{
+	file_sysml_proto_msgTypes[148].OneofWrappers = []any{
 		(*Constraint_Primitive)(nil),
 		(*Constraint_Composite)(nil),
 	}
-	file_sysml_proto_msgTypes[154].OneofWrappers = []any{}
-	file_sysml_proto_msgTypes[163].OneofWrappers = []any{}
+	file_sysml_proto_msgTypes[156].OneofWrappers = []any{}
 	file_sysml_proto_msgTypes[165].OneofWrappers = []any{}
-	file_sysml_proto_msgTypes[168].OneofWrappers = []any{
+	file_sysml_proto_msgTypes[167].OneofWrappers = []any{}
+	file_sysml_proto_msgTypes[170].OneofWrappers = []any{
 		(*DocumentValue_ElementId)(nil),
 		(*DocumentValue_StringValue)(nil),
 		(*DocumentValue_IntValue)(nil),
@@ -23272,15 +23417,15 @@ func file_sysml_proto_init() {
 		(*DocumentValue_BigIntValue)(nil),
 		(*DocumentValue_RationalValue)(nil),
 	}
-	file_sysml_proto_msgTypes[206].OneofWrappers = []any{}
-	file_sysml_proto_msgTypes[209].OneofWrappers = []any{}
+	file_sysml_proto_msgTypes[208].OneofWrappers = []any{}
+	file_sysml_proto_msgTypes[211].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sysml_proto_rawDesc), len(file_sysml_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   234,
+			NumMessages:   236,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

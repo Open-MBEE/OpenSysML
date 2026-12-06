@@ -456,9 +456,37 @@ public final class Model {
    * @throws ServiceException if the service does not hold this model
    */
   public ElementProperties elementProperties(Lookup lookup, String element, String... properties) {
+    return readElementProperties(lookup, false, element, properties);
+  }
+
+  /**
+   * Reads the metamodel properties of one element over the model with its implied relationships
+   * (KerML 8.3.2.1) included as elements: an end written by position then owns the {@code
+   * ReferenceSubsetting} the notation leaves implied.
+   *
+   * @param lookup a qualified name, an element form id or symbol id, or either (the legacy form)
+   * @param element the name or id
+   * @param properties the specification names, none for every property
+   * @return the element and one entry per property, answered or saying why not
+   * @throws SymbolNotFoundException if the model has no such element
+   * @throws ModelException if the service refused the read
+   * @throws CapabilityException if the service does not advertise {@code element_properties} and
+   *     {@code element_properties_implied}
+   * @throws ServiceException if the service does not hold this model
+   */
+  public ElementProperties elementPropertiesWithImplied(
+      Lookup lookup, String element, String... properties) {
+    return readElementProperties(lookup, true, element, properties);
+  }
+
+  private ElementProperties readElementProperties(
+      Lookup lookup, boolean includeImplied, String element, String... properties) {
     Objects.requireNonNull(lookup, "lookup");
     Objects.requireNonNull(element, "element");
     connection.capabilities().require(Capabilities.ELEMENT_PROPERTIES);
+    if (includeImplied) {
+      connection.capabilities().require(Capabilities.ELEMENT_PROPERTIES_IMPLIED);
+    }
     GetElementPropertiesResponse response =
         connection.call(
             "GetElementProperties",
@@ -466,6 +494,7 @@ public final class Model {
                 .setModelHash(hash)
                 .setElementId(element)
                 .setLookup(lookupKind(lookup))
+                .setIncludeImplied(includeImplied)
                 .addAllProperties(List.of(properties))
                 .build(),
             GetElementPropertiesResponse.getDefaultInstance());

@@ -156,11 +156,11 @@ public final class Capabilities {
   /** {@code GetSymbol} derives the named properties and the supertype closure on request. */
   public static final String SYMBOL_DERIVED_READS = "symbol_derived_reads";
 
-  /** {@code include_implied} honoured: properties derived over the implied relationships too. */
-  public static final String ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied";
-
   /** The {@code GetElementProperties} RPC: an element's metamodel properties by their specification names. */
   public static final String ELEMENT_PROPERTIES = "element_properties";
+
+  /** {@code GetElementProperties}, and a {@code GetSymbol} naming properties, read the implied relationships as elements on request. */
+  public static final String ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied";
 
   /** The {@code InstancePaths} RPC, and {@code Instance.reached_by} on every instantiated object. */
   public static final String INSTANCE_PATHS = "instance_paths";
