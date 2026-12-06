@@ -350,6 +350,9 @@ func (c *pkgClient) evaluate(ctx context.Context, request protoreflect.Message) 
 	if req.SubjectSymbolId != "" {
 		opts = append(opts, opensysml.WithSubject(req.SubjectSymbolId))
 	}
+	if req.UnitSystem != "" {
+		opts = append(opts, opensysml.WithUnitSystem(req.UnitSystem))
+	}
 	value, err := c.api.Evaluate(ctx, c.model(req.ModelHash), req.Expression, opts...)
 	var failure *opensysml.FailureError
 	if errors.As(err, &failure) {
@@ -358,7 +361,7 @@ func (c *pkgClient) evaluate(ctx context.Context, request protoreflect.Message) 
 	if err != nil {
 		return nil, apiError(err)
 	}
-	return &pb.EvaluateResponse{Result: valueToProto(value)}, nil
+	return &pb.EvaluateResponse{Result: valueToProto(value), UnitSystem: req.UnitSystem}, nil
 }
 
 func (c *pkgClient) instantiate(ctx context.Context, request protoreflect.Message) (proto.Message, error) {
