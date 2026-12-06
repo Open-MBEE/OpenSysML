@@ -9,7 +9,7 @@ use crate::conversion::{
     FORMAT_TURTLE,
 };
 use crate::document::{DocumentForm, DocumentQueryResult, DocumentValue};
-use crate::domain::{Lookup, Model, Symbol, SymbolOptions, Value};
+use crate::domain::{ElementRead, Lookup, Model, Symbol, SymbolOptions, Value};
 use crate::edit::Editor;
 use crate::element_properties::ElementProperties;
 use crate::error::Error;
@@ -136,6 +136,17 @@ impl Model {
     ) -> Result<ElementProperties, Error> {
         self.connection
             .element_properties_of(self.hash(), element, lookup, properties)
+    }
+    /// Read the metamodel properties of one element as `read` states, implied relationships
+    /// included as elements when it asks for them.
+    pub fn element_properties_read(
+        &self,
+        element: &str,
+        read: ElementRead,
+        properties: &[&str],
+    ) -> Result<ElementProperties, Error> {
+        self.connection
+            .element_properties_read(self.hash(), element, read, properties)
     }
     /// Select elements with OSLC Query 3.0 parameter text.
     pub fn query_oslc(&self, oslc: &str) -> Result<Vec<QueryElement>, Error> {
