@@ -69,6 +69,12 @@ public sealed record Analysis
     /// <summary>What the external tool the run reached would have been given; null unless <see cref="AnalysisOptions.ToolDryRun"/> asked and one was reached.</summary>
     public ToolDryRun? ToolDryRun { get; }
 
+    /// <summary>
+    /// The unit system the service reported the computed quantities in, <c>si</c> or <c>us-customary</c>; null when
+    /// <see cref="AnalysisOptions.UnitSystem"/> named none, and the quantities are in the units their operations gave.
+    /// </summary>
+    public string? UnitSystem { get; init; }
+
     /// <summary>Whether every verdict is decided and holds; true for a case stating none.</summary>
     public bool Holds => Verdicts.All(verdict => verdict.Decided && verdict.Holds);
 
