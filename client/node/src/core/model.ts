@@ -9,6 +9,7 @@ import {
   CAPABILITY_SYMBOL_LOOKUP_KIND,
   CAPABILITY_SYMBOL_MEMBERS,
   CAPABILITY_SYMBOL_NAME_RESOLUTION,
+  CAPABILITY_UNIT_SYSTEM,
   type ServerInfo,
   requireCapability,
   upgradeRemedy,
@@ -133,6 +134,8 @@ export interface EvalOptions {
   context?: string;
   /** FQN of a usage to instantiate and evaluate against; requires `evaluate_subject`. */
   subject?: string;
+  /** Reports every computed quantity in this unit system (`"si"` or `"us-customary"`); requires `unit_system`. */
+  unitSystem?: string;
 }
 
 /** A declared multiplicity range. A bound the service could not evaluate is empty. */
@@ -363,6 +366,10 @@ export class Model {
         upgradeRemedy(CAPABILITY_EVALUATE_SUBJECT),
       );
     }
+    const unitSystem = options.unitSystem ?? "";
+    if (unitSystem !== "") {
+      requireCapability(this.connection.info, CAPABILITY_UNIT_SYSTEM, upgradeRemedy(CAPABILITY_UNIT_SYSTEM));
+    }
     const response = await callRpc(
       this.connection.rpc.evaluate(
         {
@@ -370,6 +377,7 @@ export class Model {
           expression,
           ...(options.context === undefined ? {} : { contextSymbolId: options.context }),
           ...(options.subject === undefined ? {} : { subjectSymbolId: options.subject }),
+          unitSystem,
         },
         this.connection.callOptions(),
       ),

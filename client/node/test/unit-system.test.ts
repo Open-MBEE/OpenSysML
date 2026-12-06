@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { create } from "@bufbuild/protobuf";
-import { ExecuteActionResponseSchema, RunAnalysisResponseSchema } from "../src/generated/sysml_pb.js";
+import { EvaluateResponseSchema, ExecuteActionResponseSchema, RunAnalysisResponseSchema } from "../src/generated/sysml_pb.js";
 import {
   CAPABILITY_UNIT_SYSTEM,
   CAPABILITY_VERIFICATION,
@@ -38,7 +38,7 @@ function unitOf(value: unknown): string {
   return quantity.unit ?? "";
 }
 
-test("calc, action and analysis results are reported in the unit system named", async () => {
+test("evaluate, calc, action and analysis results are reported in the unit system named", async () => {
   await using connection = await connect();
   assert.ok(connection.info.has(CAPABILITY_UNIT_SYSTEM));
   const model = await connection.loads(MODEL);
@@ -47,6 +47,8 @@ test("calc, action and analysis results are reported in the unit system named", 
     ["us-customary", "USCustomaryUnits::ft"],
     ["", "m"],
   ] as const) {
+    const evaluated = await model.eval("1 [m] + 1 [m]", { context: "U", unitSystem });
+    assert.equal(unitOf(evaluated), unit, `evaluate under ${unitSystem}`);
     const calc = await model.calc("U::Total", { unitSystem });
     assert.equal(unitOf(calc.value), unit, `calc under ${unitSystem}`);
     const action = await model.executeAction("U::Sum", { unitSystem });
@@ -61,10 +63,14 @@ test("a unit system is refused by a service that does not report in one", async 
   const asked: string[] = [];
   const answer = (method: string, input: unknown) => {
     asked.push((input as { unitSystem: string }).unitSystem);
+    if (method === "Evaluate") {
+      return create(EvaluateResponseSchema, {});
+    }
     return create(method === "RunAnalysis" ? RunAnalysisResponseSchema : ExecuteActionResponseSchema, {});
   };
   const without = (await fakeConnection([CAPABILITY_VERIFICATION], answer)).model("hash");
   const unitSystem = "us-customary";
+  await assert.rejects(without.eval("1 [m] + 1 [m]", { unitSystem }), MissingCapabilityError);
   await assert.rejects(without.calc("U::Total", { unitSystem }), MissingCapabilityError);
   await assert.rejects(without.executeAction("U::Sum", { unitSystem }), MissingCapabilityError);
   await assert.rejects(without.exploreAction("U::Sum", { unitSystem }), MissingCapabilityError);
@@ -75,5 +81,6 @@ test("a unit system is refused by a service that does not report in one", async 
   const reporting = (await fakeConnection([CAPABILITY_VERIFICATION, CAPABILITY_UNIT_SYSTEM], answer)).model("hash");
   await reporting.executeAction("U::Sum", { unitSystem });
   await reporting.runAnalysis("U::Reach", { unitSystem });
-  assert.deepEqual(asked, ["", unitSystem, unitSystem]);
+  await reporting.eval("1 [m] + 1 [m]", { unitSystem });
+  assert.deepEqual(asked, ["", unitSystem, unitSystem, unitSystem]);
 });
