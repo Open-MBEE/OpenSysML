@@ -166,6 +166,25 @@ func TestUnreadLibraryFilesAreReported(t *testing.T) {
 	}
 }
 
+func TestAReflectivePackageQualifiesOnlyWhatItHolds(t *testing.T) {
+	s := testSet(memorySource{
+		"Kernel Libraries/KerML.kerml": []byte("package KerML { package Root { metaclass Element; metaclass Left; } }"),
+		"Systems Library/SysML.sysml":  []byte("package SysML { package Systems { metadata def Both; } }"),
+	})
+	for name, metaclass := range map[string]bool{"KerML::Left": true, "SysML::Left": true, "SysML::Both": true, "Both": true, "KerML::Both": false} {
+		a, err := s.Lookup(name)
+		if got := err == nil && a.Metaclass != nil; got != metaclass {
+			t.Errorf("%s names a metaclass = %v, want %v (%v)", name, got, metaclass, err)
+		}
+	}
+	if a, err := s.Lookup("SysML::Both::own"); err != nil || a.Property == nil {
+		t.Errorf("SysML::Both::own = %+v, %v", a, err)
+	}
+	if a, err := s.Lookup("KerML::Both::own"); err == nil {
+		t.Errorf("KerML::Both::own = %+v, want it to name nothing", a)
+	}
+}
+
 func TestSearchMatchesAQualifiedName(t *testing.T) {
 	s := testSet(memorySource{
 		"Systems Library/Lib.sysml": []byte("package Lib { part def Left; part def Leftover; }\npackage Glib { part def Left; }"),

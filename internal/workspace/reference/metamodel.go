@@ -4,6 +4,7 @@ import (
 	"sort"
 	"strconv"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
 )
 
@@ -48,20 +49,45 @@ type Enumeration struct {
 	Source   Source   `json:"source"`
 }
 
-// metamodelPackages are the names a metaclass may be qualified with: the
-// reflective library packages that declare the metaclasses.
-var metamodelPackages = map[string]bool{"SysML": true, "KerML": true}
+// metamodelPackages are the reflective packages a metaclass may be qualified
+// with, each with the packages whose members it holds: SysML imports KerML's.
+var metamodelPackages = map[string][]string{"SysML": {"SysML", "KerML"}, "KerML": {"KerML"}}
 
 // metamodelName is the unqualified metamodel name segments spell, when they
-// name one: the name alone, or qualified by a reflective package.
-func metamodelName(segments []string) (string, bool) {
+// name one: the name alone, or qualified by a reflective package that holds it.
+func (s *Set) metamodelName(segments []string) (string, bool) {
 	switch {
 	case len(segments) == 1:
 		return segments[0], true
-	case len(segments) == 2 && metamodelPackages[segments[0]]:
+	case len(segments) == 2 && s.reflects(segments[0], segments[1]):
 		return segments[1], true
 	}
 	return "", false
+}
+
+// reflects reports whether the reflective package pkg holds a declaration
+// named name; any name passes where the library has no such package to ask.
+func (s *Set) reflects(pkg, name string) bool {
+	owners, ok := metamodelPackages[pkg]
+	if !ok {
+		return false
+	}
+	d, err := s.load()
+	if err != nil || len(d.byName[pkg]) == 0 {
+		return true
+	}
+	for _, decl := range d.all {
+		segments := symbols.SegmentsOf(decl.QualifiedName)
+		if len(segments) < 2 || segments[len(segments)-1] != name {
+			continue
+		}
+		for _, owner := range owners {
+			if segments[0] == owner {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // Metaclass describes the named class with its own and inherited properties.

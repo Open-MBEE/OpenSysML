@@ -47,7 +47,7 @@ func (s *Set) Lookup(name string) (Answer, error) {
 	}
 	segments := symbols.SegmentsOf(name)
 	a := Answer{Release: s.release, Name: source.QualifiedNameOf(segments), Declarations: []Declaration{}}
-	if local, ok := metamodelName(segments); ok {
+	if local, ok := s.metamodelName(segments); ok {
 		if m, ok := s.Metaclass(local); ok {
 			a.Metaclass = &m
 		}
@@ -56,7 +56,7 @@ func (s *Set) Lookup(name string) (Answer, error) {
 		}
 	}
 	if n := len(segments); n >= 2 {
-		if class, ok := metamodelName(segments[:n-1]); ok {
+		if class, ok := s.metamodelName(segments[:n-1]); ok {
 			if p, ok := s.Property(class, segments[n-1]); ok {
 				a.Property = &p
 			}
