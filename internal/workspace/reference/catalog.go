@@ -30,22 +30,40 @@ func NewCatalog(remote *Remote) *Catalog {
 	return &Catalog{bundled: Bundled(), remote: remote, loaded: map[string]*Set{}}
 }
 
-// CatalogFromEnvironment is the bundled release alone, or with RemoteEnvVar
-// set the fetched ones too, cached under the user's cache directory.
+// shared holds the one catalog of each environment, so the servers of a
+// process hold a fetched release once between them.
+var shared = struct {
+	mu       sync.Mutex
+	catalogs map[string]*Catalog
+}{catalogs: map[string]*Catalog{}}
+
+// CatalogFromEnvironment is the one catalog of the environment: the bundled
+// release, and with RemoteEnvVar set the fetched ones, cached on disk.
 func CatalogFromEnvironment() *Catalog {
+	key, dir := "off", ""
 	switch strings.ToLower(envvar.Lookup(RemoteEnvVar)) {
 	case "1", "true":
-	default:
-		return NewCatalog(nil)
+		base := os.Getenv("XDG_CACHE_HOME")
+		if base == "" {
+			base, _ = os.UserCacheDir()
+		}
+		if base != "" {
+			dir = filepath.Join(base, "sysml-ls", "reference")
+		}
+		key = "remote:" + dir
 	}
-	base := os.Getenv("XDG_CACHE_HOME")
-	if base == "" {
-		base, _ = os.UserCacheDir()
+	shared.mu.Lock()
+	defer shared.mu.Unlock()
+	c, ok := shared.catalogs[key]
+	if !ok {
+		if key == "off" {
+			c = NewCatalog(nil)
+		} else {
+			c = NewCatalog(NewRemote(dir))
+		}
+		shared.catalogs[key] = c
 	}
-	if base == "" {
-		return NewCatalog(NewRemote(""))
-	}
-	return NewCatalog(NewRemote(filepath.Join(base, "sysml-ls", "reference")))
+	return c
 }
 
 // UnavailableReleaseError reports a release the catalog cannot answer about.

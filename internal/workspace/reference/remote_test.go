@@ -285,6 +285,9 @@ func TestCatalogFromEnvironmentFetchesOnlyWhenAsked(t *testing.T) {
 	}
 	t.Setenv(RemoteEnvVar, "1")
 	c := CatalogFromEnvironment()
+	if CatalogFromEnvironment() != c {
+		t.Error("one environment yielded two catalogs, each holding its own fetched releases")
+	}
 	if want := filepath.Join(os.Getenv("XDG_CACHE_HOME"), "sysml-ls", "reference"); c.remote.dir != want {
 		t.Errorf("cache directory = %q, want %q", c.remote.dir, want)
 	}
