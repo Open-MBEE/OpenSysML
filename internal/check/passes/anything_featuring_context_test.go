@@ -83,6 +83,29 @@ func TestVariableFeatureKeepsItsOwnersRestriction(t *testing.T) {
 	})
 }
 
+// A variable feature is featured within its owning type whatever featuring type it declares, while
+// a feature that is not variable needs every featuring type to accept (KerML 8.3.3.3.4 isFeaturedWithin).
+func TestVariableFeatureIsFeaturedWithinItsOwningType(t *testing.T) {
+	const reference, connector = "feature-reference-featuring-types", "connector-type-featuring"
+	const s = "Occurrences::Occurrence::snapshots"
+	standalone := "\n\tfeaturing A::x by " + s + ";\n\tfeaturing A::y by " + s + ";"
+	runFeaturingRows(t, []featuringRow{
+		{"reference/only the referenced feature", "class A { var feature x featured by " + s + "; var feature y = x; }", reference, 0},
+		{"reference/inline", "class A { var feature x featured by " + s + "; var feature y featured by " + s + " = x; }", reference, 0},
+		{"reference/inline by T", "class A { var feature x featured by T; var feature y featured by T = x; }", reference, 0},
+		{"reference/standalone", "class A { var feature x; var feature y = x; }" + standalone, reference, 0},
+		{"reference/from a feature that is not variable", "class A { var feature x featured by " + s + "; feature v = x; }", reference, 0},
+		{"reference/from a specialization of the owner", "class A { var feature x featured by T; }\n\tclass C specializes A { feature v = x; }", reference, 0},
+		{"connector/inline", "class A { var feature x featured by " + s + "; var feature y featured by " + s + "; connector c from x to y; }", connector, 0},
+		{"connector/standalone", "class A { var feature x; var feature y; connector c from x to y; }" + standalone, connector, 0},
+		{"reference/not variable, inline", "class A { feature x featured by " + s + "; feature y featured by " + s + " = x; }", reference, 1},
+		{"reference/not variable, standalone", "class A { feature x; feature y = x; }" + standalone, reference, 1},
+		{"connector/not variable, inline", "class A { feature x featured by " + s + "; feature y featured by " + s + "; connector c from x to y; }", connector, 2},
+		{"connector/not variable, standalone", "class A { feature x; feature y; connector c from x to y; }" + standalone, connector, 2},
+		{"reference/from a type that is not the owner", "class A { var feature x featured by T; }\n\tclassifier B specializes T { feature v = A::x; }", reference, 1},
+	})
+}
+
 // A feature that subsets a declared chain accesses the first feature the chain leads through too
 // (KerML deriveFeatureFeaturingType, validateSubsettingFeaturingTypes).
 func TestSubsettingAPackageLevelChainReachesItsFirstLink(t *testing.T) {

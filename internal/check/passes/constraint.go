@@ -669,8 +669,8 @@ func (cc *constraintChecker) firstChainingFeature(sym *symbols.Symbol) *symbols.
 	return nil
 }
 
-// featuredWithin reports whether feature b is featured within type t: every
-// featuring context of b accepts t (KerML 1.0 §8.3.3.3, Feature::isFeaturedWithin).
+// featuredWithin reports whether feature b is featured within type t: every featuring context of b
+// accepts t, or b is variable and t specializes its owning type (KerML 8.3.3.3.4 isFeaturedWithin).
 func (cc *constraintChecker) featuredWithin(b, t *symbols.Symbol) bool {
 	ctxs := cc.featuringContexts(b)
 	if len(ctxs) == 0 {
@@ -678,10 +678,15 @@ func (cc *constraintChecker) featuredWithin(b, t *symbols.Symbol) bool {
 	}
 	for _, f := range ctxs {
 		if !semantics.IsAnything(f) && !cc.featuringContextConforms(t, f) {
-			return false
+			return cc.variableWithinOwner(b, t) || cc.variableWithinOwner(cc.firstChainingFeature(b), t)
 		}
 	}
 	return true
+}
+
+// variableWithinOwner reports whether b is a variable feature whose owning type t specializes.
+func (cc *constraintChecker) variableWithinOwner(b, t *symbols.Symbol) bool {
+	return b != nil && cc.model.FeatureIsVariable(b) && cc.model.SpecializesThroughReferences(t, cc.model.OwningType(b))
 }
 
 // featuringContextConforms reports whether featuring context t conforms to f: by

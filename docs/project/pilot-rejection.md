@@ -203,7 +203,9 @@ by the same constraint: a connector end names its related feature through a Refe
 Subsetting (§8.3.3.3.9), and the result of a FeatureReferenceExpression subsets its referent
 (§8.3.4.8.5 `checkFeatureReferenceExpressionResultSpecialization`, §8.4.4.9.3), which the validation constraints
 presume satisfied (§8.3.1). The pilot accepts all four; rejecting them is the maintainer's decision of 2026-12-02, and
-accepting them again needs a new one. Beside them, outside the corpus since the pilot accepts it: a multiplicity
+accepting them again needs a new one. A variable feature is the exception §8.3.3.3.4 `isFeaturedWithin` itself
+makes (`isVariable and type.specializes(owningType)`): `class A { var feature x featured by T; var feature y featured by T = x; }` is
+accepted, a reference or a connector end alike, for the clause and the declaration, where the pilot reports the reference. Beside them, outside the corpus since the pilot accepts it: a multiplicity
 featured by a classifier its feature lacks, `class A { feature g featured by Base::Anything { multiplicity m [1]; } }` with
 `featuring A::g::m by T;`, is reported as `multiplicity-featuring-type`, since §8.3.3.1.9 `checkMultiplicityTypeFeaturing`
 asks that the multiplicity "have the same featuringTypes as that Feature"; the pinned pilot does not report that
