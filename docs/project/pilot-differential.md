@@ -374,6 +374,14 @@ agreed, 147 only ours, 2469 only the pilot's, before and after. Both sides read 
 invocations as they read the ones they replace, so the baseline is re-recorded for the
 `opensysml-libraries` digest alone.
 
+### Connection context round
+
+The `OpenSysMLRenderings` library gains the `ConnectionContext` metadata definition and
+`DiagramLayout` its arrangement and rank vocabulary, declarations no file of a corpus root states.
+This moves **no row**: 945 files, 546 fully agreeing, 1119 agreed, 146 only ours, 2469 only the
+pilot's, before and after. The pilot validates both libraries clean, as this repository does, so
+the baseline is re-recorded for the `opensysml-libraries` digest alone.
+
 ### HDBK1009 library round
 
 `examples/hdbk1009-demo/hdbk1009-demo.sysml` is one file added to the `examples` root, and
@@ -3069,6 +3077,33 @@ one-sided, and none of the five coarse categories describes a cycle in the speci
 — it is neither a name that failed to resolve, nor a metaclass used where it is not allowed, nor
 bounds, units or syntax. Inventing a sixth category for a single check would empty the bucket
 without adding a comparison, since the pilot has nothing to put in it.
+
+### A model package of a library package's name — deviation by decision
+
+Not a corpus row: no file under the measured roots declares a root package of a library package's
+name. Recorded here because the reference implementation and this one differ on it by decision.
+
+Which package a qualified name reads below a model package of a library package's name
+(`package ScalarValues { attribute def Integer; }`, which has `Integer` and lacks `Real`), at pilot
+`2026-09.1`:
+
+| Layout of the reference | Ours | Pilot |
+|---|---|---|
+| Nested in a package of the declaring file (`package P { attribute r : ScalarValues::Real; }`) | the model's (`unresolved reference: ScalarValues::Real`) | the model's (`Couldn't resolve reference to Type 'ScalarValues::Real'`) |
+| At the root of the declaring file | the model's | inconsistent: `ScalarValues::Real` is unresolved (the model's), while `part q : ScalarValues::Mine` for a `part def Mine` the model's package declares is unresolved too (the library's) |
+| In another file | the model's | the library's: `ScalarValues::Real` draws no diagnostic, and `Parts::Wheel` for a model `package Parts { part def Wheel; }` is `Couldn't resolve reference to Type 'Parts::Wheel'` |
+
+We read the model's package in all three layouts, so a project's own package is usable from its
+other files whatever the library names. KerML 8.2.3.5.4 leaves the choice among several global
+memberships of one name undetermined, so neither reading is a non-conformance.
+
+Severity differs on one binding. For `attribute n : ScalarValues::Integer = 4` at the root of the
+declaring file both implementations read the model's `Integer`. The pilot reports the warning
+`Bound features should have conforming types`; we report the error
+`binding-connector-type-conformance` (`cannot bind Natural value to a feature typed by Integer`),
+as we do for the same model under any other package name. A model definition is not the library's
+scalar type for standing under its qualified name, and a literal bound to a feature a non-scalar
+definition types is an error of ours throughout.
 
 ### Specialization cycles (F4)
 

@@ -32,6 +32,9 @@ service SysMLService {
   // population holds, aliases through connector ends and references included.
   // Reported as the "instance_paths" capability.
   rpc InstancePaths(InstancePathsRequest) returns (InstancePathsResponse);
+  // The graph of an object the service already holds, by id or by path; it
+  // creates no root. Reported as the "instance_fetch" capability.
+  rpc GetInstance(GetInstanceRequest) returns (GetInstanceResponse);
   rpc ExecuteAction(ExecuteActionRequest) returns (ExecuteActionResponse);
   rpc ExecuteState(ExecuteStateRequest) returns (ExecuteStateResponse);
 
@@ -1258,6 +1261,25 @@ message InstantiateResponse {
   // Every instance reachable from `instance`, including `instance` itself, so a
   // client can resolve an `instance_id` feature value without a follow-up RPC.
   repeated Instance instances = 4;
+}
+
+// GetInstanceRequest names one object of the model's population.
+message GetInstanceRequest {
+  string model_hash = 1;
+  // The object, by id or by path: NOT_FOUND when the population has no such
+  // id or name, INVALID_ARGUMENT when neither is given or the path ends nowhere.
+  DocumentObject object = 2;
+}
+
+// GetInstanceResponse is the object's graph as Instantiate shapes and bounds
+// it; `reached_by` is unset for `instance` and relative to it for the others.
+message GetInstanceResponse {
+  Instance instance = 1;
+  // Every instance reachable from `instance`, including `instance` itself.
+  repeated Instance instances = 2;
+  string error = 3;
+  // The `graph-*` warnings of InstantiateResponse, for this graph.
+  repeated Diagnostic diagnostics = 4;
 }
 
 // InstancePathsRequest asks for every root-relative usage path that reaches
@@ -2619,7 +2641,7 @@ message MeasurementRef {
   // which case `unit` is read as a Quantity's is; sent, it must name a
   // measurement unit of the model that reduces to unit_term and that `unit`
   // spells, or the value is rejected.
-  string unit_id = 3;
+  string unit_id = 3; // An identity as UnitFactor.unit_id is: not an FQN beside a model unit of a library unit's FQN.
 }
 
 // UnitTerm is a unit reduced to a scale factor over base units: `km/h` reduces
@@ -2634,7 +2656,8 @@ message UnitTerm {
 
 // UnitFactor is one base unit raised to an exponent.
 message UnitFactor {
-  // FQN of the base unit ("SI::m"), naming it across processes.
+  // Identity of the base unit across processes: its FQN ("SI::metre"), or a library
+  // unit's normative element id where a unit of the model is declared under that FQN.
   string unit_id = 1;
   double exponent = 2;
 }

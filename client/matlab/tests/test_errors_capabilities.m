@@ -38,6 +38,16 @@ function test_errors_capabilities()
     err = opensysml.lastError();
     assert_equal(err.details.capability, 'element_properties', 'elementProperties capability gate');
     expect_error(@() opensysml.elementProperties(queryOnly, ''), 'opensysml:argument');
+    assert_equal(caps.elementPropertiesImplied, 'element_properties_implied', 'implied relationships capability');
+    written = opensysml.external('127.0.0.1:1');
+    written.primeServerInfo(struct('version', 'v1', 'capabilities', {{'element_properties'}}));
+    writtenOnly = opensysml.Model(written, 'offline-hash', {}, {}, {}, '', {});
+    expect_error(@() writtenOnly.elementProperties('Demo::Pair', struct('includeImplied', true)), ...
+        'opensysml:missingCapability');
+    err = opensysml.lastError();
+    assert_equal(err.details.capability, 'element_properties_implied', 'implied relationships capability gate');
+    expect_error(@() writtenOnly.elementProperties('Demo::Pair', struct('includeImplied', 'yes')), ...
+        'opensysml:argument');
     assert_equal(caps.symbolLookupKind, 'symbol_lookup_kind', 'lookup kind capability');
     asked = struct('symbolId', 'P::@2');
     assert_equal(isfield(opensysml.internal.lookupKind(conn, asked, 'element_id'), 'lookup'), false, ...

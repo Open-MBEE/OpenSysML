@@ -1219,7 +1219,7 @@ func (ids *ElementIDs) OwningMembershipOfDeclaration(doc string, decl ast.Node, 
 		return "", false
 	}
 	facts := ids.encoders[0].ids
-	for _, sym := range ids.res.Index().LookupQualified(fqn) {
+	for _, sym := range ids.res.Index().LookupLibrary(fqn) {
 		if libraryFQN, ok := facts.libraryElement(sym); ok {
 			member := facts.subjectForNode(sym.Decl, libraryFQN)
 			return rdf.LocalName(facts.owningMembershipOf(sym.Decl, member).Value), true
@@ -1261,7 +1261,7 @@ func (ids *ElementIDs) Of(fqn string) (string, bool) {
 		return "", false
 	}
 	facts := ids.encoders[0].ids
-	for _, sym := range ids.res.Index().LookupQualified(fqn) {
+	for _, sym := range ids.res.Index().LookupLibrary(fqn) {
 		if libraryFQN, ok := facts.libraryElement(sym); ok {
 			return rdf.LocalName(facts.subjectForNode(sym.Decl, libraryFQN).Value), true
 		}

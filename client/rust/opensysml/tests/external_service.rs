@@ -5,7 +5,7 @@ use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 
-use opensysml::{Connection, Error, Language, ParseOptions, Status};
+use opensysml::{Connection, ElementRead, Error, Language, ParseOptions, Status};
 
 struct ExternalService {
     child: Child,
@@ -153,6 +153,32 @@ fn instantiation_is_refused_by_a_service_without_feature_values() {
         matches!(&error, Error::MissingCapability { capability, .. } if capability == "feature_values"),
         "{error}"
     );
+}
+
+#[test]
+fn implied_relationships_are_refused_by_a_service_without_the_capability() {
+    let Some(service) = start_external_service("element_properties_implied") else {
+        return;
+    };
+    let connection = Connection::external(service.host.clone(), service.port)
+        .unwrap_or_else(|error| panic!("external connection failed: {error}"));
+    let model = connection
+        .parse_content("package P { part def A; }", &ParseOptions::default())
+        .unwrap_or_else(|error| panic!("parse failed: {error}"));
+    let read = ElementRead {
+        include_implied: true,
+        ..ElementRead::default()
+    };
+    let error = model
+        .element_properties_read("P::A", read, &["ownedMember"])
+        .expect_err("implied relationships need element_properties_implied");
+    assert!(
+        matches!(&error, Error::MissingCapability { capability, .. } if capability == "element_properties_implied"),
+        "{error}"
+    );
+    model
+        .element_properties_read("P::A", ElementRead::default(), &["ownedMember"])
+        .unwrap_or_else(|error| panic!("the model as written was refused: {error}"));
 }
 
 #[test]

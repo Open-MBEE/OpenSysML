@@ -347,8 +347,8 @@ func (e *executor) bindable(value Value, binds string) bool {
 // metaclassSpecializes tells whether the metaclass named meta is general
 // itself or specializes it.
 func (e *executor) metaclassSpecializes(meta, general string) bool {
-	for _, target := range e.context.Index.LookupQualified(general) {
-		for _, sym := range e.context.Index.LookupQualified(meta) {
+	for _, target := range e.context.Index.LookupLibrary(general) {
+		for _, sym := range e.context.Index.LookupLibrary(meta) {
 			if symbols.SameElement(sym, target) || e.context.Model.Conforms(sym, target) {
 				return true
 			}
