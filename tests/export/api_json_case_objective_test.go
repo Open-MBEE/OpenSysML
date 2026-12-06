@@ -10,6 +10,8 @@ import (
 // TestAPIJSONStatesACaseObjectiveRequirement: a case's objectiveRequirement is the requirement
 // usage its ObjectiveMembership owns (SysML 8.3.22.2 deriveCaseDefinitionObjectiveRequirement,
 // 8.3.22.3 deriveCaseUsageObjectiveRequirement), whether the objective redefines the library's or not.
+// An objective redefines the objective of every case its owner specializes (SysML 8.3.21.9
+// checkRequirementUsageObjectiveRedefinition), so one naming only A's still replaces B's.
 func TestAPIJSONStatesACaseObjectiveRequirement(t *testing.T) {
 	t.Parallel()
 	const source = `package P {
@@ -20,6 +22,12 @@ func TestAPIJSONStatesACaseObjectiveRequirement(t *testing.T) {
         objective obj redefines Cases::Case::obj;
     }
     case bare;
+    case def A { objective oa; }
+    case def B { objective ob; }
+    case def Mixed specializes A, B { objective oc redefines A::oa; }
+    case def Left specializes A { objective ol redefines A::oa; }
+    case def Right specializes A { objective or redefines A::oa; }
+    case def Diamond specializes Left, Right { objective od redefines Left::ol; }
 }
 `
 	_, elements := interchangeElementsOf(t, source, export.APIJSONOptions{})
@@ -34,7 +42,8 @@ func TestAPIJSONStatesACaseObjectiveRequirement(t *testing.T) {
 			requirementID[text(element, "declaredName")] = text(element, "@id")
 		}
 	}
-	want := map[string]string{"CD": "declared", "redefining": "obj", "bare": ""}
+	want := map[string]string{"CD": "declared", "redefining": "obj", "bare": "", "A": "oa", "B": "ob", "Mixed": "oc",
+		"Left": "ol", "Right": "or", "Diamond": "od"}
 	seen := 0
 	for _, element := range elements {
 		objective, isCase := want[text(element, "declaredName")]
