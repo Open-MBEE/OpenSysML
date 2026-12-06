@@ -110,3 +110,42 @@ func TestUnitSystemFlagRefusesAnUnknownSystem(t *testing.T) {
 		}
 	}
 }
+
+// -schedule explore tables each outcome's computed quantities in the unit system, as one run reports them.
+func TestUnitSystemFlagReportsExploredOutcomes(t *testing.T) {
+	binary := buildCLI(t)
+	model := filepath.Join(t.TempDir(), "a.sysml")
+	if err := os.WriteFile(model, []byte(`package P {
+	private import ISQ::*;
+	private import USCustomaryUnits::*;
+	action def A {
+		out total : LengthValue = 1 [ft] + 1 [ft];
+		out written : LengthValue = 3 [ft];
+	}
+}
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []struct {
+		flags []string
+		want  string
+	}{
+		{nil, "total = [2 [ft]]; written = [3 [ft]]"},
+		{[]string{"-unit-system", "si"}, "total = [0.6096 [SI::m]]; written = [3 [ft]]"},
+		{[]string{"-unit-system", "us-customary"}, "total = [2 [ft]]; written = [3 [ft]]"},
+	} {
+		for _, form := range [][]string{nil, {"-json"}} {
+			args := append(append(append([]string{}, mode.flags...), form...), "-schedule", "explore", "-action", "P::A", model)
+			out, err := exec.Command(binary, args...).CombinedOutput()
+			if err != nil {
+				t.Fatalf("%v: %v\n%s", args, err, out)
+			}
+			if !strings.Contains(string(out), mode.want) {
+				t.Errorf("%v reports\n%s\nwant %s", args, out, mode.want)
+			}
+			if form != nil && len(mode.flags) > 0 && mode.flags[1] == "si" && !strings.Contains(string(out), `"value": "[0.6096 [SI::m]]"`) {
+				t.Errorf("%v lists no value in the system's unit:\n%s", args, out)
+			}
+		}
+	}
+}
