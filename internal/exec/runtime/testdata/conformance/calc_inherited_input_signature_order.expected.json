@@ -1,0 +1,18 @@
+{
+  "type": "instance",
+  "instantiate": "test::calls",
+  "libraries": true,
+  "slots": {
+    "k": {"type": "Integer", "value": 1},
+    "kReads": {"type": "Integer", "value": 102},
+    "kNamed": {"type": "Integer", "value": 102},
+    "kDeeper": {"type": "Integer", "value": 304},
+    "m": {"type": "Integer", "value": 4},
+    "mReads": {"type": "Integer", "value": 401},
+    "v": {"type": "Integer", "value": 4},
+    "later": {"type": "Integer", "value": 5},
+    "atFirst": {"type": "Integer", "value": 6},
+    "atFirstReads": {"type": "Integer", "value": 12},
+    "pastGeneral": {"type": "Integer", "value": 15}
+  }
+}

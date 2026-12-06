@@ -251,17 +251,17 @@ func testFunctionValueClosesOverWhatItNames(t *testing.T) {
 		calc def Sibling { in v : Integer; calc k { return : Integer = v; } calc s : Unary { in :>> x; return : Integer = x + k(); } return : Unary = s; }
 		calc def Qualified { in v : Integer; calc s : Unary { in :>> x; return : Integer = x + test::Qualified::v; } return : Unary = s; }
 		calc def Sized :> Unary { in :>> x; in q; return : Integer = x + q.num; }
-		calc def Measured { in v : Integer; in u : ISQ::LengthUnit = SI::mm; calc s : Sized { in :>> q = 3 [u]; } return : Unary = s; }
+		calc def Measured { in v : Integer; in u : ISQ::LengthUnit = SI::mm; calc s : Sized { in :>> x; in :>> q = 3 [u]; } return : Unary = s; }
 		calc def Scaled { in v : Integer; attribute u : ISQ::LengthUnit = SI::mm; calc s : Unary { in :>> x; return : Integer = x + (3 [u]).num; } return : Unary = s; }
-		calc def Imported { in v : Integer; calc s : Sized { private import SI::*; in :>> q = 3 [mm]; } return : Unary = s; }
+		calc def Imported { in v : Integer; calc s : Sized { private import SI::*; in :>> x; in :>> q = 3 [mm]; } return : Unary = s; }
 		package Deep { package K { calc def Three { return : Integer = 3; } } }
-		calc def Reached { in v : Integer; calc s : Sized { private import test::Deep::*; in :>> q = K::Three() [SI::mm]; } return : Unary = s; }
+		calc def Reached { in v : Integer; calc s : Sized { private import test::Deep::*; in :>> x; in :>> q = K::Three() [SI::mm]; } return : Unary = s; }
 		calc def Inherited { in v : Integer; calc s : Unary { in :>> x; return : Integer = x + test::Inheriting::v; } return : Unary = s; }
 		calc def Inheriting :> Inherited;
 		calc def Placed :> Unary { in :>> x; in p; return : Integer = x + SequenceFunctions::size(p.mRef.mRefs) + 2; }
-		calc def Composed { in v : Integer; in u : ISQ::DurationUnit = SI::s; calc s : Placed { in :>> p = (1.0, 2.0, 3.0) [ISQ::universalCartesianSpatial3dCoordinateFrame / u]; } return : Unary = s; }
-		calc def Made { in v : Integer; in cf : ISQ::CartesianSpatial3dCoordinateFrame = ISQ::universalCartesianSpatial3dCoordinateFrame; calc maker { return r : ISQ::CartesianSpatial3dCoordinateFrame = cf; } calc s : Placed { in :>> p = (1.0, 2.0, 3.0) [maker::r]; } return : Unary = s; }
-		calc def Framed { in v : Integer; in cf : ISQ::CartesianSpatial3dCoordinateFrame = ISQ::universalCartesianSpatial3dCoordinateFrame; calc s : Placed { in :>> p = (1.0, 2.0, 3.0) [cf]; } return : Unary = s; }
+		calc def Composed { in v : Integer; in u : ISQ::DurationUnit = SI::s; calc s : Placed { in :>> x; in :>> p = (1.0, 2.0, 3.0) [ISQ::universalCartesianSpatial3dCoordinateFrame / u]; } return : Unary = s; }
+		calc def Made { in v : Integer; in cf : ISQ::CartesianSpatial3dCoordinateFrame = ISQ::universalCartesianSpatial3dCoordinateFrame; calc maker { return r : ISQ::CartesianSpatial3dCoordinateFrame = cf; } calc s : Placed { in :>> x; in :>> p = (1.0, 2.0, 3.0) [maker::r]; } return : Unary = s; }
+		calc def Framed { in v : Integer; in cf : ISQ::CartesianSpatial3dCoordinateFrame = ISQ::universalCartesianSpatial3dCoordinateFrame; calc s : Placed { in :>> x; in :>> p = (1.0, 2.0, 3.0) [cf]; } return : Unary = s; }
 		calc def Defaulted { in v : Integer; calc s : Unary { in :>> x; in y : Integer = v; return : Integer = x + y; } return : Unary = s; }
 	}`
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))

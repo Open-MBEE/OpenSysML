@@ -21,7 +21,7 @@ package test {
 	}
 	// A nested usage inheriting its body still closes over a default it declares in the run.
 	calc def Mul { in a : Real; in b : Real; return : Real = a * b; }
-	calc def Fixer { in k : Real; calc byK : Mul { in :>> b = k; } return : Mul = byK; }
+	calc def Fixer { in k : Real; calc byK : Mul { in :>> a; in :>> b = k; } return : Mul = byK; }
 	calc def ApplyOne { in calc f { in a : Real; return : Real; } in a : Real; return : Real = f(a); }
 	// A nested calc reads the run of the calc it is declared in, not the caller
 	// between them, even where that caller binds the same name.

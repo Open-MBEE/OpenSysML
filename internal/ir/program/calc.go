@@ -179,7 +179,7 @@ func (c *Calc) SubjectParameter() (*CalcParam, bool) {
 }
 
 // PositionalIndexes are the indexes in Params a positional argument can bind, in
-// declaration order: every parameter but the actors, which bind by name only.
+// signature order: every parameter but the actors, which bind by name only.
 func (c *Calc) PositionalIndexes() []int {
 	indexes := make([]int, 0, len(c.Params))
 	for i := range c.Params {

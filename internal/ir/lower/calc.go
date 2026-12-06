@@ -444,8 +444,8 @@ func CalcInputs(sym *symbols.Symbol, env CalcEnv) []program.CalcParam {
 	return calcParameters(CalcChain(sym, env), env, trees, &aliases)
 }
 
-// calcParameters flattens the input parameters declared along chain (most general
-// first): a redeclaration keeps its position and default, a renamed one is aliased.
+// calcParameters flattens the input parameters declared along chain into signature order:
+// a redeclaration stands for what it redefines and keeps its default, a renamed one is aliased.
 func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, aliases *map[string]string) []program.CalcParam {
 	var params []program.CalcParam
 	index := make(map[string]int)
@@ -490,10 +490,11 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 				delete(index, name)
 				delete(*aliases, name)
 			}
-			if at, seen := redeclaredIndex(index, sym, name, env); seen {
+			if at, seen := redeclaredInput(index, sym, name, env); seen {
 				// One input redefining inputs of several generals stands for them all.
 				var redeclared []program.CalcMember
-				redefined := append([]int{at}, alsoRedeclared(index, sym, at, unnamed, env)...)
+				_, named := index[name]
+				redefined := append([]int{at}, alsoRedeclared(index, sym, at, unnamed || !named, env)...)
 				merged := slices.Sorted(slices.Values(redefined))
 				at = merged[0]
 				inherits := param.Default == 0
@@ -521,6 +522,35 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 			index[param.Name] = len(params)
 			params = append(params, param)
 		}
+	}
+	if len(chain) == 0 {
+		return params
+	}
+	return inSignatureOrder(params, chain[len(chain)-1], env)
+}
+
+// inSignatureOrder puts the flattened inputs in the order an invocation of sym is validated
+// against (KerML 7.4.7.2); one the signature does not list, such as an actor, keeps its place.
+func inSignatureOrder(params []program.CalcParam, sym *symbols.Symbol, env CalcEnv) []program.CalcParam {
+	signature := env.Semantics.SignatureParametersOf(sym)
+	position := func(param program.CalcParam) int {
+		return slices.IndexFunc(signature, func(listed semantics.SignatureParameter) bool {
+			return listed.Symbol == param.Sym || slices.ContainsFunc(param.Declarations, func(declared program.CalcMember) bool {
+				return declared.Feature == listed.Symbol
+			})
+		})
+	}
+	var slots []int
+	var listed []program.CalcParam
+	for i, param := range params {
+		if position(param) >= 0 {
+			slots = append(slots, i)
+			listed = append(listed, param)
+		}
+	}
+	slices.SortStableFunc(listed, func(a, b program.CalcParam) int { return position(a) - position(b) })
+	for i, slot := range slots {
+		params[slot] = listed[i]
 	}
 	return params
 }
@@ -589,6 +619,20 @@ func redeclaredIndex(index map[string]int, sym *symbols.Symbol, name string, env
 	return 0, false
 }
 
+// redeclaredInput is redeclaredIndex for an input, which stating neither a name the chain
+// knows nor a redefinition redefines the input at its position in a general (KerML 7.4.7.2).
+func redeclaredInput(index map[string]int, sym *symbols.Symbol, name string, env CalcEnv) (int, bool) {
+	if at, seen := redeclaredIndex(index, sym, name, env); seen {
+		return at, true
+	}
+	for _, redefined := range env.Semantics.ImplicitParameterRedefinitions(sym) {
+		if at, seen := index[redefined.Name]; seen {
+			return at, true
+		}
+	}
+	return 0, false
+}
+
 // redefinesByPosition reports whether sym, stating no redefinition, sits at the
 // position of a declaration of param in a general calc (KerML 7.4.7.2).
 func redefinesByPosition(sym *symbols.Symbol, param program.CalcParam, env CalcEnv) bool {
@@ -623,10 +667,10 @@ func firstGeneralFirst(slots []int, params []program.CalcParam, link *symbols.Sy
 }
 
 // alsoRedeclared lists the flattened inputs sym redefines besides the one at at:
-// by clause, or for an unnamed input by its position.
-func alsoRedeclared(index map[string]int, sym *symbols.Symbol, at int, unnamed bool, env CalcEnv) []int {
+// by clause, or by its position when byPosition says it restates no input by name.
+func alsoRedeclared(index map[string]int, sym *symbols.Symbol, at int, byPosition bool, env CalcEnv) []int {
 	redefined := env.Semantics.RedefinedFeatures(sym)
-	if unnamed {
+	if byPosition {
 		redefined = append(redefined[:len(redefined):len(redefined)], env.Semantics.ImplicitParameterRedefinitions(sym)...)
 	}
 	var out []int

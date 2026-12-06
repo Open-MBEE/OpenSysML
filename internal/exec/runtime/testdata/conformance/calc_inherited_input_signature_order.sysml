@@ -1,0 +1,49 @@
+package test {
+	private import ScalarValues::*;
+
+	// The inputs of a calc are bound in the order of its signature (KerML 7.4.7.2):
+	// the owned ones as declared, then what each general lends and no owned one
+	// redefines, in the order the generals are stated. An invocation is validated
+	// against that order, so the run binds by it too.
+	calc def F { in a : Integer; in s : String; return r : Integer = a; }
+	calc def N { in p : Integer; in b : Boolean; }
+	// F again, its result left for a specialization to compute from what it was passed.
+	calc def G { in a : Integer; in s : String; return r : Integer; }
+
+	// Nothing owned: F's inputs, then N's.
+	calc def K :> F, N { }
+	calc def KReads :> G, N { if b and s == "a" ? a * 100 + p else -1 }
+	calc def KDeeper :> KReads { }
+
+	// One owned input standing for the first of each general, then the rest of
+	// F, then the rest of N.
+	calc def M :> F, N { in x :>> a, p; }
+	calc def MReads :> G, N { in x :>> a, p; if b and s == "a" ? x * 100 + 1 else -1 }
+
+	// Every inherited input redefined.
+	calc def V :> F, N { in x :>> a, p; in y :>> s, b; }
+
+	// An owned input comes first whichever input it redefines.
+	calc def Later :> F { in t :>> s; }
+
+	// An owned input stating no redefinition redefines the one at its position.
+	calc def AtFirst :> F { in z : Integer; }
+	calc def AtFirstReads :> G { in z : Integer; if s == "a" ? z * 2 else -1 }
+	// One past the general's inputs is an input more.
+	calc def PastGeneral :> G { in z : Integer; in u : String; in more : Integer; if u == "a" ? z + more else -1 }
+
+	part def Calls {
+		attribute k : Integer = K(1, "a", 2, true);
+		attribute kReads : Integer = KReads(1, "a", 2, true);
+		attribute kNamed : Integer = KReads(b = true, p = 2, s = "a", a = 1);
+		attribute kDeeper : Integer = KDeeper(3, "a", 4, true);
+		attribute m : Integer = M(4, "a", true);
+		attribute mReads : Integer = MReads(4, "a", true);
+		attribute v : Integer = V(4, "a");
+		attribute later : Integer = Later("a", 5);
+		attribute atFirst : Integer = AtFirst(6, "a");
+		attribute atFirstReads : Integer = AtFirstReads(6, "a");
+		attribute pastGeneral : Integer = PastGeneral(7, "a", 8);
+	}
+	part calls : Calls;
+}
