@@ -230,6 +230,9 @@ func (r *Renderer) resolveElementIDs(out *Rendering) {
 			if node.Ports[i].ElementID == "" {
 				node.Ports[i].ElementID = id(node.Ports[i].Origin)
 			}
+			if member := node.Ports[i].Membership; member != nil {
+				member.ElementID = node.Ports[i].ElementID
+			}
 		}
 	})
 	for i := range out.Edges {

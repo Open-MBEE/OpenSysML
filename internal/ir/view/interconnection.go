@@ -317,7 +317,11 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 			w.pin(node, sym, member, pinDirection(member), false, r.geometryOf(w.view, member, w.out))
 		case w.borderPort(sym, member):
 			w.pin(node, sym, member, PortUndirected, false, r.inheritedGeometryOf(w.view, sym, member, w.out))
-			node.Ports[len(node.Ports)-1].Kind = declKind(member)
+			port := &node.Ports[len(node.Ports)-1]
+			port.Kind = declKind(member)
+			if w.mixed {
+				port.Membership = w.r.membership(w.view, node, port, member, w.out)
+			}
 		case isReferencedIncludedCase(member):
 			// an `include u;` is drawn by the connection to the case it names
 		case w.drawsFeature(member):
@@ -358,6 +362,14 @@ func (w *featureWalk) pinPorts(node *Node, sym *symbols.Symbol) {
 		}
 		w.pin(node, sym, port, PortUndirected, false, w.r.memberGeometryOf(w.view, sym, port.Name, w.out))
 	}
+}
+
+// membership is the edge a mixed rendering draws from node to member, a port node declares
+// and pins as port, as mixedWalk.membershipEdges draws one to a member that is a node.
+func (r *Renderer) membership(view *symbols.Symbol, node *Node, port *Port, member *symbols.Symbol, out *Rendering) *EdgeData {
+	edge := Edge{From: node.ID, To: port.ID, Origin: port.Origin, Route: r.routeOf(view, member, out), Style: r.styleOf(view, member, out)}
+	r.memberEdge(member, &edge)
+	return &EdgeData{From: edge.From, To: edge.To, Label: edge.Label, ToLabel: edge.ToLabel, Kind: edge.Kind, Origin: edge.Origin, Route: edge.Route, Style: edge.Style}
 }
 
 // borderPort reports whether member is a port the usage sym declares and draws on its

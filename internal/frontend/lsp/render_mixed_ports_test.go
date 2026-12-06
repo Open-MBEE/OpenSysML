@@ -111,3 +111,45 @@ func TestRenderMixedCarriesConnectorPortData(t *testing.T) {
 		}
 	}
 }
+
+// A mixed rendering draws each member's membership as an edge from its owner. A port a part
+// declares is a pin in the rendering and a port node in the panel's result, so the result
+// carries the port's membership edge to that node, as it does for every other member.
+func TestRenderMixedKeepsTheMembershipEdgeOfADeclaredPort(t *testing.T) {
+	const mixed = `package Demo {
+    private import OpenSysMLRenderings::*;
+    part rig {
+        part sn { port shortNamed; }
+    }
+    view parts { expose Demo::rig::**; render asMixedDiagram; }
+    view wiring { expose Demo::rig::**; render Views::asInterconnectionDiagram; }
+}
+`
+	s, docURI := renderServer(t, "mixed-membership.sysml", mixed)
+	membership := func(view string) (edges []RenderEdge) {
+		res := render(t, s, docURI, view)
+		ids := map[string]string{}
+		for _, node := range res.Nodes {
+			ids[node.Name] = node.ID
+		}
+		if ids["sn"] == "" || ids["shortNamed"] == "" {
+			t.Fatalf("render(%s) nodes = %v, want sn and its port shortNamed", view, ids)
+		}
+		for _, edge := range res.Edges {
+			if edge.From == ids["sn"] && edge.To == ids["shortNamed"] {
+				edges = append(edges, edge)
+			}
+		}
+		return edges
+	}
+	edges := membership("Demo::parts")
+	if len(edges) != 1 {
+		t.Fatalf("mixed: %d edges from sn to its port, want its one membership edge", len(edges))
+	}
+	if edge := edges[0]; edge.Kind != "reference" || edge.FQN != "Demo::rig::sn::shortNamed" || edge.ElementID != "Demo__rig__sn__shortNamed" || edge.FromPort != "" || edge.ToPort != "" {
+		t.Errorf("mixed: membership edge = %+v, want a reference to Demo::rig::sn::shortNamed, ending at the two nodes", edge)
+	}
+	if edges := membership("Demo::wiring"); len(edges) != 0 {
+		t.Errorf("interconnection: edges from sn to its port = %+v, want none: nesting shows the membership", edges)
+	}
+}

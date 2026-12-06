@@ -484,6 +484,10 @@ type Port struct {
 	// for a parameter and for a port the node has from its type. A declared port is
 	// drawn whatever the display shows of the other pins, as any declared member is.
 	Kind string `json:",omitempty"`
+	// Membership is the edge a mixed rendering draws from an owner to a member, for a
+	// port its node declares: From the node and To the port. No form draws it, the pin
+	// being on the node's border; a consumer drawing the port as a node of its own does.
+	Membership *EdgeData `json:"-"`
 }
 
 // PortDirection is which way a port's values flow.

@@ -589,9 +589,11 @@ type heldNode struct {
 // the pin the rendering draws it as, with the edges ending at the pin ending at that node. The
 // panel draws a port node on its owner's border as it draws a pin, and reaches the port's
 // declaration by the node: it is renamed, moved, deleted and placed as any other node is.
+// A mixed rendering's membership edge to the port, which no pin has, is drawn to the node.
 func declaredPortNodes(data *view.Data) {
 	nodes := make([]view.NodeData, 0, len(data.Nodes))
 	declared := map[string]bool{}
+	var members []view.EdgeData
 	for _, node := range data.Nodes {
 		pins := node.Ports
 		node.Ports = nil
@@ -602,6 +604,9 @@ func declaredPortNodes(data *view.Data) {
 				continue
 			}
 			declared[pin.ID] = true
+			if pin.Membership != nil {
+				members = append(members, *pin.Membership)
+			}
 			port := view.NodeData{ID: pin.ID, ElementID: pin.ElementID, Kind: pin.Kind, Name: pin.Name, NameSynthesized: pin.NameSynthesized,
 				Type: pin.Type, Parent: node.ID, Origin: pin.Origin, Geometry: pin.Geometry}
 			port.Shape = view.NodeShape(data.Kind, port)
@@ -610,6 +615,7 @@ func declaredPortNodes(data *view.Data) {
 		nodes = append(append(nodes, node), ports...)
 	}
 	data.Nodes = nodes
+	data.Edges = append(data.Edges, members...)
 	for i := range data.Edges {
 		edge := &data.Edges[i]
 		if declared[edge.FromPort] {
