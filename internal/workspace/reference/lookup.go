@@ -97,8 +97,8 @@ type Results struct {
 	Unread  []string `json:"unread,omitempty"`
 }
 
-// Search finds the metamodel types and library declarations whose name contains
-// query, ignoring case: exact names first, then prefixes, then the rest.
+// Search finds the metamodel and library names containing query, ignoring case,
+// exact then prefix then the rest; a "::" query matches qualified names.
 func (s *Set) Search(query string, limit int) (Results, error) {
 	query = strings.ToLower(strings.TrimSpace(query))
 	if query == "" {
@@ -115,8 +115,12 @@ func (s *Set) Search(query string, limit int) (Results, error) {
 		rank int
 	}
 	var found []ranked
+	qualified := strings.Contains(query, "::")
 	add := func(name, short string, hit Hit) {
 		rank := matchRank(name, query)
+		if qualified {
+			rank = matchRank(hit.QualifiedName, query)
+		}
 		if r := matchRank(short, query); short != "" && r < rank {
 			rank = r
 		}

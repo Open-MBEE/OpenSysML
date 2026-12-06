@@ -30,7 +30,7 @@ type ReferenceLookupInput struct {
 
 // ReferenceSearchInput names what to search for and in which release.
 type ReferenceSearchInput struct {
-	Query   string `json:"query" jsonschema:"text a name must contain, ignoring case; a library declaration also matches by its short name"`
+	Query   string `json:"query" jsonschema:"text a name must contain, ignoring case; a library declaration also matches by its short name, and by its qualified name when the query holds :: (ScalarValues::Real)"`
 	Release string `json:"release,omitempty" jsonschema:"the release to search, by its tag (2025-12); empty is the bundled release, and another is fetched only where reference_releases reports remote"`
 	Limit   int    `json:"limit,omitempty" jsonschema:"the most hits to return; 0 is 50, and no more than 500 are returned"`
 }

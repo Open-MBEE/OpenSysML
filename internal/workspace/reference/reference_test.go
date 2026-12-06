@@ -166,6 +166,23 @@ func TestUnreadLibraryFilesAreReported(t *testing.T) {
 	}
 }
 
+func TestSearchMatchesAQualifiedName(t *testing.T) {
+	s := testSet(memorySource{
+		"Systems Library/Lib.sysml": []byte("package Lib { part def Left; part def Leftover; }\npackage Glib { part def Left; }"),
+	})
+	res, err := s.Search("lib::left", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, h := range res.Hits {
+		got = append(got, h.QualifiedName)
+	}
+	if want := []string{"Lib::Left", "Lib::Leftover", "Glib::Left"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("hits = %v, want %v", got, want)
+	}
+}
+
 func TestSearchRanksExactThenPrefixThenSubstring(t *testing.T) {
 	s := testSet(memorySource{
 		"Systems Library/Lib.sysml": []byte("package Lib { part def left; part def Leftover; part def cleft; attribute <LEFT> other; }"),
