@@ -5,6 +5,7 @@ package reference
 import (
 	"fmt"
 	"net/url"
+	"path"
 	"sort"
 	"strings"
 	"sync"
@@ -24,6 +25,13 @@ const PilotRepository = "https://github.com/Systems-Modeling/SysML-v2-Pilot-Impl
 const (
 	MetamodelPath = "org.omg.sysml/model/SysML.ecore"
 	LibraryPath   = "sysml.library"
+)
+
+// ExtensionCommit is the commit scripts/extension-libraries-pin.sh vendors the
+// OpenSysML Libraries from, and extensionPath their directory at it.
+const (
+	ExtensionCommit = "cb7c9dc638c39880d19e30942dc5560dc7fb6262"
+	extensionPath   = "libraries"
 )
 
 // metamodelNamespace is the namespace the metamodel version is the last segment of.
@@ -53,7 +61,7 @@ type Source struct {
 	Release string `json:"release,omitempty"`
 	// Repository is the repository holding the file.
 	Repository string `json:"repository"`
-	// Path is the file, relative to the repository root for a release file.
+	// Path is the file, relative to the repository root.
 	Path string `json:"path,omitempty"`
 	// Line is the 1-based line of the declaration, when the answer has one.
 	Line int `json:"line,omitempty"`
@@ -139,15 +147,20 @@ func (s *Set) metamodelSource() Source {
 func (s *Set) librarySource(name string, line int) Source {
 	if isExtension(name) {
 		repo := strings.TrimSuffix(identity.ExtensionPrefix, "/")
-		return Source{Repository: repo, Path: name, Line: line, URL: repo}
+		upstream := extensionPath + "/" + path.Base(name)
+		u := repo + "/blob/" + ExtensionCommit + "/" + escapePath(upstream)
+		if line > 0 {
+			u += fmt.Sprintf("#L%d", line)
+		}
+		return Source{Repository: repo, Path: upstream, Line: line, URL: u}
 	}
-	path := LibraryPath + "/" + name
+	file := LibraryPath + "/" + name
 	return Source{
 		Release:    s.release.ID,
 		Repository: s.release.Repository,
-		Path:       path,
+		Path:       file,
 		Line:       line,
-		URL:        blobURL(s.release, path, line),
+		URL:        blobURL(s.release, file, line),
 	}
 }
 
@@ -158,14 +171,19 @@ func isExtension(name string) bool {
 }
 
 // blobURL is the page of a release file, at a line when line is positive.
-func blobURL(release Release, path string, line int) string {
-	segs := strings.Split(path, "/")
-	for i, seg := range segs {
-		segs[i] = url.PathEscape(seg)
-	}
-	u := release.Repository + "/blob/" + url.PathEscape(release.ID) + "/" + strings.Join(segs, "/")
+func blobURL(release Release, file string, line int) string {
+	u := release.Repository + "/blob/" + url.PathEscape(release.ID) + "/" + escapePath(file)
 	if line > 0 {
 		u += fmt.Sprintf("#L%d", line)
 	}
 	return u
+}
+
+// escapePath escapes each segment of a slash-separated path for a URL.
+func escapePath(file string) string {
+	segs := strings.Split(file, "/")
+	for i, seg := range segs {
+		segs[i] = url.PathEscape(seg)
+	}
+	return strings.Join(segs, "/")
 }

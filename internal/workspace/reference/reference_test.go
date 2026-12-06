@@ -3,6 +3,7 @@ package reference
 import (
 	"errors"
 	"fmt"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -138,7 +139,8 @@ func TestLookupReadsMetamodelAndLibraryNames(t *testing.T) {
 	}
 	a, err = s.Lookup("Ext::E")
 	if err != nil || a.Declarations[0].Normative || a.Declarations[0].Source.Release != "" ||
-		a.Declarations[0].Source.URL != "https://github.com/Open-MBEE/OpenSysML-Extensions-Library" {
+		a.Declarations[0].Source.Path != "libraries/Ext.sysml" ||
+		a.Declarations[0].Source.URL != "https://github.com/Open-MBEE/OpenSysML-Extensions-Library/blob/"+ExtensionCommit+"/libraries/Ext.sysml#L1" {
 		t.Errorf("Ext::E = %+v, %v", a.Declarations, err)
 	}
 	var notFound *NotFoundError
@@ -163,6 +165,16 @@ func TestUnreadLibraryFilesAreReported(t *testing.T) {
 	}
 	if _, err = testSet(nil).Lookup("Lib::Left"); err == nil {
 		t.Error("a library name without a library is an error")
+	}
+}
+
+func TestExtensionCommitIsThePinnedOne(t *testing.T) {
+	pin, err := os.ReadFile("../../../scripts/extension-libraries-pin.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(pin), "EXTENSIONS_COMMIT:-"+ExtensionCommit+"}") {
+		t.Errorf("ExtensionCommit %s is not the commit scripts/extension-libraries-pin.sh pins", ExtensionCommit)
 	}
 }
 
