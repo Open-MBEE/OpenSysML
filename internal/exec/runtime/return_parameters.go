@@ -351,7 +351,7 @@ func (ctx *Context) verificationVerdictValue(typ *symbols.Symbol, inst *Instance
 	if verdict.Detail != "" {
 		return undeterminedFeatureValue(verdict.Detail, feat.Multiplicity, sym), nil
 	}
-	for _, lit := range ctx.model.resolver.Index().LookupQualified(verdictLiteralName + string(verdict.Kind)) {
+	for _, lit := range ctx.model.resolver.Index().LookupLibrary(verdictLiteralName + string(verdict.Kind)) {
 		return NewEnumLiteral(lit), nil
 	}
 	return undeterminedFeatureValue("the library declares no VerdictKind::"+string(verdict.Kind), feat.Multiplicity, sym), nil

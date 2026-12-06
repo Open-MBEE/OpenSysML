@@ -70,11 +70,12 @@ func (s *Service) elementProperties(reader *elementReader, req *pb.GetElementPro
 			return &pb.GetElementPropertiesResponse{Error: fmt.Sprintf("element not found: %v", err)}
 		}
 	}
-	return reader.answer(sym, ok, req.ElementId, req.Properties, s.looksUpByName(req))
+	return reader.answer(sym, ok, req.ElementId, req.Properties, s.looksUpByName(req), s.looksUpByID(req))
 }
 
-// answer reads properties of the symbol a lookup of id found (ok), a library element from its document's form.
-func (r *elementReader) answer(sym *symbols.Symbol, ok bool, id string, properties []string, byName bool) *pb.GetElementPropertiesResponse {
+// answer reads properties of the symbol a lookup of id found (ok), a library element from its document's form;
+// byID says the lookup read id as an id alone.
+func (r *elementReader) answer(sym *symbols.Symbol, ok bool, id string, properties []string, byName, byID bool) *pb.GetElementPropertiesResponse {
 	if ok && !r.model.Index.Library(sym) {
 		if excluded := r.excluded[sym.DocName]; excluded != nil {
 			return &pb.GetElementPropertiesResponse{Error: excluded.Error}
@@ -87,6 +88,10 @@ func (r *elementReader) answer(sym *symbols.Symbol, ok bool, id string, properti
 		// An alias's name reads as the element it names; its own id is the Membership's.
 		id = r.model.Index.GetFQN(sym)
 	}
+	if !ok && !byID && r.model.Index.BelowWorkspaceRoot(id) {
+		// The model's namespace of a library's name is the one the name is read under.
+		return &pb.GetElementPropertiesResponse{Error: fmt.Sprintf("element not found: %s", id)}
+	}
 	return libraryElementProperties(id, properties, byName)
 }
 
@@ -97,7 +102,7 @@ func (r *elementReader) symbolProperties(sym *symbols.Symbol, id string, names [
 	if r.idsRefusal != nil {
 		resp = &pb.GetElementPropertiesResponse{Error: r.idsRefusal.Error()}
 	} else {
-		resp = r.answer(sym, true, id, names, false)
+		resp = r.answer(sym, true, id, names, false, false)
 	}
 	if resp.Error == "" {
 		return resp.Properties
@@ -107,6 +112,11 @@ func (r *elementReader) symbolProperties(sym *symbols.Symbol, id string, names [
 		out[i] = &pb.ElementProperty{Name: name, Unsupported: resp.Error}
 	}
 	return out
+}
+
+// looksUpByID reports whether the request reads its element by id alone.
+func (s *Service) looksUpByID(req *pb.GetElementPropertiesRequest) bool {
+	return s.capabilities.has(CapabilitySymbolLookupKind) && req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID
 }
 
 // lookupElement finds the symbol a request names, as the lookup kind it states; without

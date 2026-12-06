@@ -674,7 +674,7 @@ func (sc *Context) markQuantity(sym *symbols.Symbol, info *TypeInfo, value ast.N
 // libSymbol looks up a library element by qualified name, uniquely or not at
 // all: an ambiguous name is no evidence of the library's element.
 func (sc *Context) libSymbol(fqn string) *symbols.Symbol {
-	matches := sc.Index.LookupQualified(fqn)
+	matches := sc.Index.LookupLibrary(fqn)
 	if len(matches) != 1 {
 		return nil
 	}

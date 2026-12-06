@@ -146,7 +146,7 @@ func (r *Renderer) metaclassGraph(fqn string) (Kind, bool) {
 	if idx == nil {
 		return "", false
 	}
-	metas := idx.LookupQualified(fqn)
+	metas := idx.LookupLibrary(fqn)
 	if len(metas) == 0 {
 		return "", false
 	}

@@ -55344,7 +55344,8 @@ namespace OpenMBEE.OpenSysML.Wire {
     public const int UnitIdFieldNumber = 1;
     private string unitId_ = "";
     /// <summary>
-    /// FQN of the base unit ("SI::m"), naming it across processes.
+    /// Identity of the base unit across processes: its FQN ("SI::metre"), or a library
+    /// unit's normative element id where a unit of the model is declared under that FQN.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
