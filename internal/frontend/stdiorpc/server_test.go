@@ -18,6 +18,7 @@ import (
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	sysmlgrpc "github.com/Open-MBEE/OpenSysML/internal/frontend/grpc"
+	"github.com/Open-MBEE/OpenSysML/internal/frontend/jsonrpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -95,8 +96,8 @@ func (s *session) call(id int, method string, req proto.Message) {
 	if err != nil {
 		s.t.Fatalf("marshal params: %v", err)
 	}
-	body, err := json.Marshal(request{
-		JSONRPC: jsonrpcVersion,
+	body, err := json.Marshal(jsonrpc.Request{
+		JSONRPC: jsonrpc.Version,
 		ID:      json.RawMessage(strconv.Itoa(id)),
 		Method:  method,
 		Params:  params,
@@ -131,16 +132,16 @@ func (s *session) receive() (textproto.MIMEHeader, []byte) {
 	return f.header, f.body
 }
 
-func (s *session) receiveJSON() response {
+func (s *session) receiveJSON() jsonrpc.Response {
 	s.t.Helper()
 
 	_, body := s.receive()
-	var res response
+	var res jsonrpc.Response
 	if err := json.Unmarshal(body, &res); err != nil {
 		s.t.Fatalf("unmarshal answer %s: %v", body, err)
 	}
-	if res.JSONRPC != jsonrpcVersion {
-		s.t.Errorf("answer jsonrpc = %q, want %q", res.JSONRPC, jsonrpcVersion)
+	if res.JSONRPC != jsonrpc.Version {
+		s.t.Errorf("answer jsonrpc = %q, want %q", res.JSONRPC, jsonrpc.Version)
 	}
 	return res
 }

@@ -139,6 +139,7 @@ type Model struct {
 	filterVerdicts map[filterKey]filterVerdict
 	filterTypes    map[string]*symbols.Symbol
 	typeElements   map[string]*symbols.Symbol
+	libraryTypes   map[string]*symbols.Symbol
 	annotations    map[*symbols.Symbol][]annotation
 	// metadataDefaults memoizes the values each metadata type declares for its features.
 	metadataDefaults map[*symbols.Symbol]map[string][]symbols.FilterValue
@@ -335,6 +336,7 @@ func NewModel(resolver *resolve.Resolver) *Model {
 		filterVerdicts:   make(map[filterKey]filterVerdict),
 		filterTypes:      make(map[string]*symbols.Symbol),
 		typeElements:     make(map[string]*symbols.Symbol),
+		libraryTypes:     make(map[string]*symbols.Symbol),
 		annotations:      make(map[*symbols.Symbol][]annotation),
 		metadataDefaults: make(map[*symbols.Symbol]map[string][]symbols.FilterValue),
 		layoutSites:      make(map[*symbols.Symbol][]*LayoutSite),
@@ -1045,7 +1047,7 @@ func (m *Model) IsDataType(sym *symbols.Symbol) bool {
 	if m == nil || sym == nil || m.resolver == nil || m.resolver.Index() == nil {
 		return false
 	}
-	for _, dataValue := range m.resolver.Index().LookupQualified(dataValueFQN) {
+	for _, dataValue := range m.resolver.Index().LookupLibrary(dataValueFQN) {
 		if dataValue != nil && m.Conforms(sym, dataValue) {
 			return true
 		}
@@ -1145,7 +1147,7 @@ func (m *Model) FeatureTypeSet(sym *symbols.Symbol) []*symbols.Symbol {
 	if !ok || m.resolver == nil || m.resolver.Index() == nil {
 		return nil
 	}
-	for _, base := range m.resolver.Index().LookupQualified(fqn) {
+	for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 		if base == nil || base == sym {
 			continue
 		}
@@ -1272,7 +1274,7 @@ func (m *Model) withUsageBases(sym *symbols.Symbol, bases []*symbols.Symbol) []*
 		}
 	}
 	for _, fqn := range fqns {
-		for _, base := range m.resolver.Index().LookupQualified(fqn) {
+		for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 			if base != nil && base != sym && !containsElement(bases, base) {
 				bases = append(bases, base)
 			}

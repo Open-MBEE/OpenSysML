@@ -839,8 +839,12 @@ func TestWorkspaceLibraryVersionOfAmbiguousRootIsNoVersion(t *testing.T) {
 	if syms := ws.LookupQualified("P::A"); len(syms) != 2 {
 		t.Errorf("P::A = %v, want %s's and the copy's", syms, a)
 	}
-	if syms := ws.LookupQualified("P::B"); len(syms) != 1 || syms[0].DocName != b {
-		t.Errorf("P::B = %v, want the one %s declares", syms, b)
+	// The copy's P is the one a name rooted at P reads, and it has no B (KerML 8.2.3.5).
+	if syms := ws.LookupQualified("P::B"); len(syms) != 0 {
+		t.Errorf("P::B = %v, want none: the copy's P declares no B", syms)
+	}
+	if syms := ws.index.LookupLibrary("P::B"); len(syms) != 1 || syms[0].DocName != b {
+		t.Errorf("the library's P::B = %v, want the one %s declares", syms, b)
 	}
 }
 

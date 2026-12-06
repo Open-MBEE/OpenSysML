@@ -75,7 +75,7 @@ func (m *Model) IsControlKindMember(sym, member *symbols.Symbol) bool {
 	if m == nil || sym == nil || member == nil {
 		return false
 	}
-	base := m.symbolByFQN(controlBaseFQNs[controlFormOf(sym.Decl)])
+	base := m.libraryElementByFQN(controlBaseFQNs[controlFormOf(sym.Decl)])
 	owner := m.ownerOf(member)
 	return base != nil && owner != nil && m.Conforms(base, owner)
 }
