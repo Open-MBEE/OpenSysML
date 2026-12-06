@@ -1452,7 +1452,7 @@ func (e *Evaluator) structureMemberCompletenessReason(sym *symbols.Symbol) Reaso
 			super, source.KindOf(symbols.DocNameOf(super.Scope)) == source.KindKerML,
 		) {
 			if e.resolver == nil || e.resolver.Index() == nil ||
-				len(e.resolver.Index().LookupQualified(base)) == 0 {
+				len(e.resolver.Index().LookupLibrary(base)) == 0 {
 				return Reason{
 					Category: ReasonUnresolvedReference,
 					Detail:   "cannot resolve supertype base " + base,
@@ -1489,7 +1489,7 @@ func (e *Evaluator) structureFinalNodeSymbol() (*symbols.Symbol, bool) {
 	index := e.resolver.Index()
 	catalog := identity.LibraryCatalog(index)
 	var target *symbols.Symbol
-	for _, candidate := range index.LookupQualified("Actions::Action::done") {
+	for _, candidate := range index.LookupLibrary("Actions::Action::done") {
 		if _, library := catalog.ElementForSymbol(candidate); !library {
 			continue
 		}
@@ -2978,7 +2978,7 @@ func (e *Evaluator) structurePayloadFeatureNamingTarget() (Element, bool) {
 	index := e.resolver.Index()
 	catalog := identity.LibraryCatalog(index)
 	var target *symbols.Symbol
-	for _, candidate := range index.LookupQualified("Transfers::Transfer::payload") {
+	for _, candidate := range index.LookupLibrary("Transfers::Transfer::payload") {
 		if _, library := catalog.ElementForSymbol(candidate); !library {
 			continue
 		}
@@ -4973,7 +4973,7 @@ func (e *Evaluator) computeStructureGeneralTypes(element Element) ([]Element, bo
 		return nil, false
 	}
 	for _, fqn := range impliedBases {
-		symbols := e.resolver.Index().LookupQualified(fqn)
+		symbols := e.resolver.Index().LookupLibrary(fqn)
 		if len(symbols) == 0 {
 			// Without the standard library there is no implied base to inherit from.
 			if !e.resolver.Index().HasLibrary() {
@@ -6931,7 +6931,7 @@ func (e *Evaluator) structureImpliedFlowEndTypes(flow Element) ([]Element, bool)
 	bases := e.model.ImpliedBaseFQNsForMetaclass(metaclass, kind)
 	var types []Element
 	for _, fqn := range bases {
-		for _, base := range e.resolver.Index().LookupQualified(fqn) {
+		for _, base := range e.resolver.Index().LookupLibrary(fqn) {
 			if base == nil || !base.IsFeature() {
 				continue
 			}
