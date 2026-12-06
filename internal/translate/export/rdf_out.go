@@ -158,9 +158,11 @@ const (
 	// The identity properties: whether an element's id came from an explicit
 	// ElementId annotation, and the ProjectRef provenance of a scope root.
 	xDeclaredID = "declaredId"
-	xProjectID  = "projectId"
-	xBranch     = "branch"
-	xOrg        = "org"
+	// Whether that annotation was an `about`-form one, stated away from the element.
+	xDeclaredIDAbout = "declaredIdAbout"
+	xProjectID       = "projectId"
+	xBranch          = "branch"
+	xOrg             = "org"
 )
 
 // The notations a head that binds ends writes its ends in, stated as
@@ -1487,6 +1489,9 @@ func (e *encoder) head(subject rdf.Term, h memberHead) {
 	}
 	if e.ids.declaredIDAt(node) {
 		e.graph.Add(subject, e.sysx(xDeclaredID), rdf.Bool(true))
+	}
+	if e.ids.declaredAboutAt(node) {
+		e.graph.Add(subject, e.sysx(xDeclaredIDAbout), rdf.Bool(true))
 	}
 	e.provenance(subject, node)
 	membership := rdf.Term{}
