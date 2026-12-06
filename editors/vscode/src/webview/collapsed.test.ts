@@ -51,13 +51,23 @@ for (const view of ["tree", "wiring"] as const) {
     const engine = named(layout, "engine");
     assert.equal(engine.collapsed, true);
     assert.equal(svg.querySelector(`g[data-opensysml-id="${engine.node.id}"] text.collapsed`)?.textContent, "+");
-    assert.deepEqual(
-      engine.children.map((child) => `${child.node.kind} ${child.node.name}`),
-      ["port fuelIn", "port shaftOut"],
-    );
-    for (const port of engine.children) {
-      assert.ok(port.snapped, `${port.node.name} is a pin`);
-      assert.ok(onBorder(port, engine), `${port.node.name} is drawn on engine's border`);
+    if (view === "tree") {
+      assert.deepEqual(
+        engine.children.map((child) => `${child.node.kind} ${child.node.name}`),
+        ["port fuelIn", "port shaftOut"],
+      );
+      for (const port of engine.children) {
+        assert.ok(port.snapped, `${port.node.name} is a pin`);
+        assert.ok(onBorder(port, engine), `${port.node.name} is drawn on engine's border`);
+      }
+    } else {
+      // The wiring's ports are pins of engine itself, each drawn as a square on its border.
+      assert.deepEqual(engine.children, []);
+      assert.deepEqual(engine.ports.map((port) => port.port.name), ["fuelIn", "shaftOut"]);
+      for (const port of engine.ports) {
+        const pin = svg.querySelector(`g[data-opensysml-id="${engine.node.id}"] > g.port[data-port="${port.port.id}"]`);
+        assert.ok(pin, `${port.port.name} is drawn on engine`);
+      }
     }
     for (const name of ["injector", "feed"]) {
       assert.equal([...layout.nodes.values()].some((entry) => entry.node.name === name), false);
@@ -75,8 +85,11 @@ for (const view of ["tree", "wiring"] as const) {
 test("the wiring fixture's connectors end at the collapsed part's ports", () => {
   const result = fixture.wiring;
   const nameOf = new Map(result.nodes.map((node) => [node.id, node.name]));
+  for (const port of result.nodes.flatMap((node) => node.ports ?? [])) {
+    nameOf.set(port.id, port.name);
+  }
   assert.deepEqual(
-    result.edges.map((edge) => `${nameOf.get(edge.from)} -- ${nameOf.get(edge.to)}`),
+    result.edges.map((edge) => `${nameOf.get(edge.fromPort ?? edge.from)} -- ${nameOf.get(edge.toPort ?? edge.to)}`),
     ["fuelOut -- fuelIn", "shaftOut -- hub", "engine -- fuelOut"],
   );
 });

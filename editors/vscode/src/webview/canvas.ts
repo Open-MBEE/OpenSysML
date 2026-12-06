@@ -309,7 +309,7 @@ function nodeGroup(entry: PlacedNode, layout: CanvasLayout): SVGGElement {
 }
 
 function drawPort(box: PlacedNode["box"], port: PlacedPort, entry: PlacedNode): SVGGElement {
-  const group = element("g", { class: "port", "data-port": port.port.id }) as SVGGElement;
+  const group = element("g", { class: port.port.included ? "port included" : "port", "data-port": port.port.id }) as SVGGElement;
   group.append(...pinGraphic(box, port, entry));
   return group;
 }

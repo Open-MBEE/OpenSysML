@@ -142,7 +142,7 @@ func TestRenderIncludeDoesNotMarkWhatTheViewDrawsNested(t *testing.T) {
 	}
 }
 
-// An included element the view's filters reject is drawn in place by the include alone,
+// An included port the view's filters reject is pinned on its part by the include alone,
 // so it is marked included; its owner and an unnamed sibling the filters prune are not.
 func TestRenderIncludeMarksWhatTheFiltersRejectDrawnInPlace(t *testing.T) {
 	const model = `package Rel {
@@ -165,10 +165,17 @@ func TestRenderIncludeMarksWhatTheFiltersRejectDrawnInPlace(t *testing.T) {
 		t.Run(exposes, func(t *testing.T) {
 			s, docURI := renderServer(t, "rel.sysml", fmt.Sprintf(model, exposes))
 			out := renderWithInclude(t, s, docURI, "Rel::x::p1::o", "Rel::x::p2::i")
-			for _, name := range []string{"Rel::x::p1::o", "Rel::x::p2::i"} {
-				if node := findNode(out, name); node == nil || node.Parent == "" || !node.Included {
-					t.Errorf("%s = %+v, want drawn in place and marked included", name, node)
+			for part, name := range map[string]string{"Rel::x::p1": "o", "Rel::x::p2": "i"} {
+				owner := findNode(out, part)
+				if owner == nil || len(owner.Ports) != 1 || owner.Ports[0].Name != name || !owner.Ports[0].Included {
+					t.Errorf("%s = %+v, want %s pinned on it and marked included", part, owner, name)
 				}
+				if node := findNode(out, part+"::"+name); node != nil {
+					t.Errorf("%s::%s = %+v, want a pin of its part, no node", part, name, node)
+				}
+			}
+			if len(out.Edges) != 1 || out.Edges[0].FromPort == "" || out.Edges[0].ToPort == "" {
+				t.Errorf("edges = %+v, want the one connection between the two pins", out.Edges)
 			}
 			if p1 := findNode(out, "Rel::x::p1"); p1 == nil || p1.Included {
 				t.Errorf("p1 = %+v, want drawn by the view and not marked included", p1)

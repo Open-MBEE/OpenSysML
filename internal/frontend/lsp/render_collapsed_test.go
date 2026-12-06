@@ -3,6 +3,7 @@
 package lsp
 
 import (
+	"cmp"
 	"encoding/json"
 	"flag"
 	"os"
@@ -54,9 +55,15 @@ func TestRenderCollapsedKeepsBoundaryPorts(t *testing.T) {
 			if n.Parent == engine.ID {
 				kept = append(kept, n.Kind+" "+n.Name)
 			}
+			for _, port := range n.Ports {
+				names[port.ID] = port.Name
+				if n.ID == engine.ID {
+					kept = append(kept, "port "+port.Name)
+				}
+			}
 		}
 		if want := []string{"port fuelIn", "port shaftOut"}; !reflect.DeepEqual(kept, want) {
-			t.Errorf("%s: under collapsed engine: got %v, want %v", view, kept, want)
+			t.Errorf("%s: on collapsed engine: got %v, want %v", view, kept, want)
 		}
 		for _, name := range []string{"injector", "feed", "rate", "mass"} {
 			for id, got := range names {
@@ -70,7 +77,7 @@ func TestRenderCollapsedKeepsBoundaryPorts(t *testing.T) {
 		}
 		var ends []string
 		for _, e := range result.Edges {
-			ends = append(ends, names[e.From]+" -- "+names[e.To])
+			ends = append(ends, names[cmp.Or(e.FromPort, e.From)]+" -- "+names[cmp.Or(e.ToPort, e.To)])
 		}
 		if want := []string{"fuelOut -- fuelIn", "shaftOut -- hub", "engine -- fuelOut"}; !reflect.DeepEqual(ends, want) {
 			t.Errorf("%s: edges: got %v, want %v", view, ends, want)

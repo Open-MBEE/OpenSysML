@@ -153,6 +153,8 @@ export interface RenderPort {
   direction?: string;
   /** The node's owner has the port from its type rather than declares it; the label prefixes `name` with `^`. */
   inherited?: boolean;
+  /** The request's `include` pinned the port, which the view's filters reject. */
+  included?: boolean;
 }
 
 /** How a Style annotation draws a node or edge: `#RRGGBB` colours and the face, size in points and weight of its text, each absent when unstated. */

@@ -271,6 +271,8 @@ type RenderPort struct {
 	Type      string `json:"type,omitempty"`
 	Direction string `json:"direction,omitempty"`
 	Inherited bool   `json:"inherited,omitzero"`
+	// Included marks a port the request's `include` pinned past the view's filters.
+	Included bool `json:"included,omitzero"`
 }
 
 // RenderEdge is one edge of a rendering, located at the connector, transition,
@@ -617,6 +619,7 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 		for _, port := range node.Ports {
 			n.Ports = append(n.Ports, RenderPort{
 				ID: port.ID, ElementID: port.ElementID, Name: port.Name, Type: port.Type, Direction: port.Direction.String(), Inherited: port.Inherited,
+				Included: slices.Contains(pastFilters, port.Origin),
 			})
 		}
 		if node.Style != nil {
