@@ -178,6 +178,45 @@ func TestUnitSystemReportsDeclaredActionOutputs(t *testing.T) {
 	}
 }
 
+// A declared type that restricts its unit to no kind leaves the kind to the unit the result
+// is in: a joule sum held as a quantity of any unit is still reported as energy.
+func TestUnitSystemKeepsTheUnitsKindUnderAnUnrestrictedType(t *testing.T) {
+	srv := mustNewService(t, 10)
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Source: &pb.ParseFileRequest_Content{Content: `package G {
+	private import SI::*;
+	private import Quantities::*;
+	attribute def Reading :> ScalarQuantityValue;
+	calc def Sum { return : Reading = 1 [J] + 1 [J]; }
+	action def Read {
+		out held : Reading = 1 [J] + 1 [J];
+		out any : ScalarQuantityValue = 1 [J] + 1 [J];
+		out bare = 1 [J] + 1 [J];
+	}
+}`},
+	})
+	if err != nil {
+		t.Fatalf("ParseFile: %v", err)
+	}
+	const want = "USCustomaryUnits::'ft⋅lbf'"
+	returned, err := srv.EvaluateCalc(context.Background(), &pb.EvaluateCalcRequest{ModelHash: parsed.ModelHash, SymbolId: "G::Sum", UnitSystem: "us-customary"})
+	if err != nil || returned.Error != "" {
+		t.Fatalf("EvaluateCalc: %v %s", err, returned.GetError())
+	}
+	if got := reportedUnit(returned.Result); got != want {
+		t.Errorf("a joule sum returned as a Reading is in %s, want %s", got, want)
+	}
+	action, err := srv.ExecuteAction(context.Background(), &pb.ExecuteActionRequest{ModelHash: parsed.ModelHash, ActionSymbolId: "G::Read", UnitSystem: "us-customary"})
+	if err != nil || action.Error != "" {
+		t.Fatalf("ExecuteAction: %v %s", err, action.GetError())
+	}
+	for _, output := range []string{"held", "any", "bare"} {
+		if got := reportedUnit(action.Outputs[output]); got != want {
+			t.Errorf("output %s is in %s, want %s", output, got, want)
+		}
+	}
+}
+
 // A unit system is how a result is reported, so no value read bare and no verdict depends on it.
 func TestUnitSystemChangesNoVerdict(t *testing.T) {
 	srv := mustNewService(t, 10)

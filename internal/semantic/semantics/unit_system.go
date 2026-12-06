@@ -2,6 +2,7 @@ package semantics
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
@@ -93,10 +94,10 @@ func (m *Model) systemUnitOf(unit Unit, system UnitSystem, declared *symbols.Sym
 }
 
 // unitsOfKind admits the units measuring what a result measures: those the declared type
-// admits, else those declared by a unit definition the result's own named unit is (`J` and
+// restricts it to, else those declared by a unit definition the result's own named unit is (`J` and
 // `'ft⋅lbf'` are EnergyUnits). The base-unit spelling a bare product gets names no kind.
 func (m *Model) unitsOfKind(unit Unit, declared *symbols.Symbol) func(*symbols.Symbol) bool {
-	if declared != nil {
+	if m.namesUnitKind(declared) {
 		return func(sym *symbols.Symbol) bool { return m.measuredBy(sym, declared) }
 	}
 	any := func(*symbols.Symbol) bool { return true }
@@ -108,6 +109,17 @@ func (m *Model) unitsOfKind(unit Unit, declared *symbols.Symbol) func(*symbols.S
 		return any
 	}
 	return func(sym *symbols.Symbol) bool { return m.shareUnitType([]coherentUnit{{sym: named}, {sym: sym}}) }
+}
+
+// namesUnitKind reports whether a declared type narrows its measurement reference below
+// what every scalar quantity's is typed by; `attribute def Q :> ScalarQuantityValue` does not.
+func (m *Model) namesUnitKind(declared *symbols.Symbol) bool {
+	types := m.admittedUnitTypes(declared)
+	if any, ok := m.LookupMember(m.libSymbol(fqnScalarQuantityValue), memberMRef); ok {
+		unrestricted := m.unitTypesOf(any)
+		types = slices.DeleteFunc(types, func(typ *symbols.Symbol) bool { return slices.Contains(unrestricted, typ) })
+	}
+	return len(types) > 0
 }
 
 // usCustomaryUnitOf is the preferred US customary unit commensurable with unit among those

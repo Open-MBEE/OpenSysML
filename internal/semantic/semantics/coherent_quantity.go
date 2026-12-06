@@ -258,8 +258,20 @@ func rootScopeOf(scope *symbols.Scope) *symbols.Scope {
 // measuredBy reports whether the declared type's measurement reference admits the
 // unit; a type declaring none, or one typed by no unit definition, admits every unit.
 func (m *Model) measuredBy(unit, declared *symbols.Symbol) bool {
+	types := m.admittedUnitTypes(declared)
+	for _, ref := range types {
+		if m.Conforms(unit, ref) {
+			return true
+		}
+	}
+	return len(types) == 0
+}
+
+// admittedUnitTypes are the unit definitions a declared quantity type's measurement
+// reference is typed by; none for a type that declares no reference.
+func (m *Model) admittedUnitTypes(declared *symbols.Symbol) []*symbols.Symbol {
 	if declared == nil {
-		return true
+		return nil
 	}
 	if m.resolver != nil {
 		if alias, ok := m.resolver.ResolveAliasTarget(declared); ok {
@@ -268,23 +280,13 @@ func (m *Model) measuredBy(unit, declared *symbols.Symbol) bool {
 	}
 	typ := m.quantityValueTypeIn(append([]*symbols.Symbol{declared}, m.AllSupertypes(declared)...))
 	if typ == nil {
-		return true
+		return nil
 	}
 	mRef, ok := m.LookupMember(typ, memberMRef)
 	if !ok {
-		return true
+		return nil
 	}
-	typed := false
-	for _, ref := range m.DirectSupertypes(mRef) {
-		if ref.Kind != symbols.SymbolAttributeDef {
-			continue
-		}
-		typed = true
-		if m.Conforms(unit, ref) {
-			return true
-		}
-	}
-	return !typed
+	return m.unitTypesOf(mRef)
 }
 
 // shareUnitType reports whether every candidate is declared by one unit definition
