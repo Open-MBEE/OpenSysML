@@ -20,6 +20,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/objref"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -113,7 +114,7 @@ func valueToProto(rt *runtime.Context, val runtime.Value, idx *symbols.Index, id
 		}
 		return &JValue{Null: text("unsupported: variant selection")}
 	case runtime.ValQuantity:
-		pq := quantityToProto(val.Quantity())
+		pq := quantityToProto(val.Quantity(), idx)
 		if pq == nil {
 			return &JValue{Null: text("unsupported: quantity with a non-numeric magnitude")}
 		}
@@ -128,20 +129,20 @@ func valueToProto(rt *runtime.Context, val runtime.Value, idx *symbols.Index, id
 	case runtime.ValVector:
 		return &JValue{Vector: vectorToProto(val.Vector())}
 	case runtime.ValVectorQuantity:
-		pvq := vectorQuantityToProto(val.VectorQuantity())
+		pvq := vectorQuantityToProto(val.VectorQuantity(), idx)
 		if pvq == nil {
 			return &JValue{Null: text("unsupported: vector quantity with a non-numeric component")}
 		}
 		return &JValue{VectorQuantity: pvq}
 	case runtime.ValMeasurementRef:
-		return &JValue{MeasurementRef: measurementRefToProto(val.MeasurementRef())}
+		return &JValue{MeasurementRef: measurementRefToProto(val.MeasurementRef(), idx)}
 	case runtime.ValFunction:
 		if val.FunctionClosesOverBody() {
 			return &JValue{Null: text("unsupported: function " + val.FunctionName() + " closing over a body's bindings")}
 		}
 		return &JValue{Function: functionToProto(val, idx)}
 	case runtime.ValTensorQuantity:
-		ptq := tensorQuantityToProto(val.TensorQuantity())
+		ptq := tensorQuantityToProto(val.TensorQuantity(), idx)
 		if ptq == nil {
 			return &JValue{Null: text("unsupported: tensor quantity with a non-numeric component")}
 		}
@@ -315,7 +316,7 @@ func unsupportedSet(shown runtime.Value, reason string) string {
 
 // tensorQuantityToProto marshals a tensor as its dimensions and one Quantity
 // per row-major component; nil if a component's magnitude is not a number.
-func tensorQuantityToProto(tq *runtime.TensorQuantity) *JTensorQuantity {
+func tensorQuantityToProto(tq *runtime.TensorQuantity, idx *symbols.Index) *JTensorQuantity {
 	if tq == nil {
 		return nil
 	}
@@ -325,7 +326,7 @@ func tensorQuantityToProto(tq *runtime.TensorQuantity) *JTensorQuantity {
 	}
 	ptq := &JTensorQuantity{Dimensions: dimensions}
 	for i := range tq.Num {
-		pq := quantityToProto(&runtime.Quantity{Num: tq.Num[i], Unit: tq.Units[i]})
+		pq := quantityToProto(&runtime.Quantity{Num: tq.Num[i], Unit: tq.Units[i]}, idx)
 		if pq == nil {
 			return nil
 		}
@@ -345,10 +346,10 @@ func vectorToProto(v *runtime.Vector) *JVector {
 
 // vectorQuantityToProto marshals a vector quantity as one Quantity per axis;
 // nil if a component's magnitude is not a number.
-func vectorQuantityToProto(vq *runtime.VectorQuantity) *JVectorQuantity {
+func vectorQuantityToProto(vq *runtime.VectorQuantity, idx *symbols.Index) *JVectorQuantity {
 	pvq := &JVectorQuantity{}
 	for i := range vq.Num {
-		pq := quantityToProto(&runtime.Quantity{Num: vq.Num[i], Unit: vq.Units[i]})
+		pq := quantityToProto(&runtime.Quantity{Num: vq.Num[i], Unit: vq.Units[i]}, idx)
 		if pq == nil {
 			return nil
 		}
@@ -359,10 +360,10 @@ func vectorQuantityToProto(vq *runtime.VectorQuantity) *JVectorQuantity {
 
 // measurementRefToProto marshals a bare reference: the unit as written, what it
 // reduces to, and the one declaration it names when it names one.
-func measurementRefToProto(ref *runtime.MeasurementRef) *JMeasurementRef {
-	pm := &JMeasurementRef{Unit: ref.Unit.Text, UnitTerm: unitTermToProto(ref.Unit.Term)}
+func measurementRefToProto(ref *runtime.MeasurementRef, idx *symbols.Index) *JMeasurementRef {
+	pm := &JMeasurementRef{Unit: ref.Unit.Text, UnitTerm: unitTermToProto(ref.Unit.Term, idx)}
 	if decl := ref.Declaration(); decl != nil {
-		pm.UnitId = symbols.FQNOf(decl)
+		pm.UnitId = identity.ReportedID(idx, decl)
 	}
 	return pm
 }
@@ -378,11 +379,11 @@ func quantityValueTypeName(kind *symbols.Symbol, idx *symbols.Index) string {
 
 // quantityToProto marshals a quantity: the magnitude in the unit written, plus
 // what that unit reduces to. Reports nil for a magnitude that is not a number.
-func quantityToProto(q *runtime.Quantity) *JQuantity {
+func quantityToProto(q *runtime.Quantity, idx *symbols.Index) *JQuantity {
 	if q == nil {
 		return nil
 	}
-	pq := &JQuantity{Unit: q.Unit.Text, UnitTerm: unitTermToProto(q.Unit.Term)}
+	pq := &JQuantity{Unit: q.Unit.Text, UnitTerm: unitTermToProto(q.Unit.Term, idx)}
 	switch q.Num.Kind {
 	case semantics.ValInt:
 		if n, fits := q.Num.Int64(); fits {
@@ -406,11 +407,11 @@ func quantityToProto(q *runtime.Quantity) *JQuantity {
 
 // unitTermToProto marshals a unit's reduction to base units, naming each base
 // unit by qualified name: a symbol pointer means nothing to another process.
-func unitTermToProto(term semantics.UnitTerm) *JUnitTerm {
+func unitTermToProto(term semantics.UnitTerm, idx *symbols.Index) *JUnitTerm {
 	pt := &JUnitTerm{ScaleNum: F64(term.Scale.Num), ScaleDen: F64(term.Scale.Den)}
 	for _, f := range term.Factors {
 		pt.Factors = append(pt.Factors, &JUnitFactor{
-			UnitId:   symbols.FQNOf(f.Unit),
+			UnitId:   identity.ReportedID(idx, f.Unit),
 			Exponent: F64(f.Exponent),
 		})
 	}
@@ -596,7 +597,7 @@ func functionFromProto(rt *runtime.Context, fn *JFunction, idx *symbols.Index) (
 			"%w: %s: self_id %d names no object of this call: an object lives only within the response that created it",
 			errFunctionUnbound, fn.CalcId, int64(fn.SelfId))
 	}
-	for _, sym := range idx.LookupQualified(fn.CalcId) {
+	for _, sym := range idx.LookupReported(fn.CalcId) {
 		val, isFunction, err := rt.FunctionValue(sym)
 		if !isFunction {
 			continue
@@ -647,7 +648,7 @@ func resolveElement(id string, idx *symbols.Index, sem *semantics.Model, ids ele
 	if ids != nil {
 		return ids.ResolveElement(id, sem)
 	}
-	return idx.LookupQualified(id)
+	return idx.LookupReported(id)
 }
 
 // protoToSet rebuilds a set from elements sent in any order, refusing one sent
@@ -861,7 +862,7 @@ func protoToQuantity(pq *JQuantity, idx *symbols.Index, sem *semantics.Model) (r
 	if idx == nil || sem == nil {
 		return runtime.Value{}, fmt.Errorf("%w: %s", errQuantityNeedsIndex, pq.ValueType)
 	}
-	matches := idx.LookupQualified(pq.ValueType)
+	matches := idx.LookupReported(pq.ValueType)
 	if len(matches) != 1 {
 		return runtime.Value{}, fmt.Errorf("%w: %s", runtime.ErrNotAQuantityValueType, pq.ValueType)
 	}
@@ -902,7 +903,7 @@ func protoToMeasurementRef(pm *JMeasurementRef, idx *symbols.Index, sem *semanti
 // declaredMeasurementRef is the reference to the unit declaration id names, refused
 // unless it is a measurement unit reducing to term that text, if any, spells.
 func declaredMeasurementRef(id, text string, term semantics.UnitTerm, idx *symbols.Index, sem *semantics.Model) (runtime.Value, error) {
-	matches := idx.LookupQualified(id)
+	matches := identity.ReportedElements(idx, id)
 	if len(matches) != 1 {
 		return runtime.Value{}, fmt.Errorf("%w: %s", errUnknownMeasurementUnit, id)
 	}
@@ -1151,7 +1152,7 @@ func shortUnitReadings(names []*ast.QualifiedName, idx *symbols.Index, sem *sema
 func unitsNamed(name string, idx *symbols.Index, sem *semantics.Model) []*symbols.Symbol {
 	var units []*symbols.Symbol
 	for _, fqn := range idx.FQNsEndingIn(name, math.MaxInt) {
-		for _, sym := range idx.LookupQualified(fqn) {
+		for _, sym := range idx.LookupReported(fqn) {
 			if unit, ok := measurementRefOf(sym, sem); ok && !slices.Contains(units, unit) {
 				units = append(units, unit)
 			}
@@ -1274,7 +1275,7 @@ func protoToUnitTerm(pt *JUnitTerm, idx *symbols.Index, sem *semantics.Model) (s
 		if f.UnitId == "" {
 			return semantics.UnitTerm{}, fmt.Errorf("%w: unit factor names no unit", errUnknownBaseUnit)
 		}
-		matches := idx.LookupQualified(f.UnitId)
+		matches := identity.ReportedElements(idx, f.UnitId)
 		if len(matches) != 1 {
 			return semantics.UnitTerm{}, fmt.Errorf("%w: %s", errUnknownBaseUnit, f.UnitId)
 		}
@@ -1296,7 +1297,7 @@ func protoToUnitTerm(pt *JUnitTerm, idx *symbols.Index, sem *semantics.Model) (s
 	term = term.Normalized()
 	for _, f := range term.Factors {
 		if !finite(f.Exponent) {
-			return semantics.UnitTerm{}, fmt.Errorf("%w: %s**%g", errUnitExponentUnusable, symbols.FQNOf(f.Unit), f.Exponent)
+			return semantics.UnitTerm{}, fmt.Errorf("%w: %s**%g", errUnitExponentUnusable, identity.ReportedID(idx, f.Unit), f.Exponent)
 		}
 	}
 	if pointOn != nil {
@@ -1321,7 +1322,7 @@ func enumLiteralFromProto(rt *runtime.Context, lit *JEnumLiteral, idx *symbols.I
 	if idx == nil {
 		return runtime.Value{}, fmt.Errorf("enumeration literal %s: no model to resolve it against", lit.LiteralId)
 	}
-	for _, sym := range idx.LookupQualified(lit.LiteralId) {
+	for _, sym := range idx.LookupReported(lit.LiteralId) {
 		if semantics.EnumerationOwning(sym) == nil {
 			continue
 		}

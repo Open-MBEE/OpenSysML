@@ -70,6 +70,9 @@ const (
 	xTypeArgument     = "typeArgument"
 	xBodyParameter    = "bodyParameter"
 	xResultExpression = "resultExpression"
+	// xIsSequenceTail marks the `,` of the elements after the first, which the notation
+	// writes in the same parentheses: `(a, b, c)`, where `(a, (b, c))` nests a sequence.
+	xIsSequenceTail = "isSequenceTail"
 )
 
 // Operator spellings whose notation is not the plain infix form; `[` is the
@@ -337,6 +340,12 @@ func (e *encoder) expressionOperands(subject rdf.Term, owner string, node ast.No
 
 	case *ast.SequenceExpr:
 		e.graph.Add(subject, e.sysml(pOperator), rdf.String(opSequence))
+		if tail := ast.SequenceTail(n); tail != nil {
+			// `,` is binary: `a, b, c` applies it to a and to the `,` of the rest (KerML 8.2.5.8.2).
+			rest := e.ids.mintedNode(rdf.ExpressionIRI(subject, "a1"), subject, "a1")
+			e.graph.Add(rest, e.sysx(xIsSequenceTail), rdf.Bool(true))
+			return e.arguments(subject, owner, []ast.Node{n.Elements[0], tail}, true)
+		}
 		return e.arguments(subject, owner, n.Elements, true)
 
 	case *ast.MetadataAccessExpr:
@@ -2190,6 +2199,10 @@ func (d *decoder) operatorForm(node rdf.Term, in *element) (operand, error) {
 	switch {
 	case operator == opSequence:
 		elements := joinOperands(args, bindConditional)
+		if terms, _, err := d.expressionOperandTerms(node); err == nil && len(args) == 2 && len(terms) == 2 &&
+			args[1].elements != "" && d.graph.BoolValue(terms[1].term, rdf.OpenSysML+xIsSequenceTail) {
+			elements = joinOperands(args[:1], bindConditional) + ", " + args[1].elements
+		}
 		return operand{text: "(" + elements + ")", binding: bindPrimary, elements: elements}, nil
 	case operator == opIf && len(args) == 3:
 		// The condition is read below the conditional form; either branch may be one.

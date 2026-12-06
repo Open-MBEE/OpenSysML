@@ -1410,7 +1410,8 @@ expr:Chains__ctx__x_pvalue_pa0_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:Chains__ctx__x_pvalue_pa0_pa0 ;
     sysml:owningRelationship expr:Chains__ctx__x_pvalue_pa0_pa0_pout_om ;
-    sysml:owningMembership expr:Chains__ctx__x_pvalue_pa0_pa0_pout_om .
+    sysml:owningMembership expr:Chains__ctx__x_pvalue_pa0_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:Chains__ctx__x_pvalue_pa0_pa0_pout_om
     a sysml:ReturnParameterMembership ;
@@ -1426,6 +1427,7 @@ expr:Chains__ctx__x_pvalue_pa0_pa0_pout_om
     sysml:relatedElement expr:Chains__ctx__x_pvalue_pa0_pa0, expr:Chains__ctx__x_pvalue_pa0_pa0_pout ;
     sysml:ownedMemberFeature expr:Chains__ctx__x_pvalue_pa0_pa0_pout ;
     sysml:ownedMemberParameter expr:Chains__ctx__x_pvalue_pa0_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Chains__ctx__x_pvalue_pa0_pa0\"},{\"@id\":\"Chains__ctx__x_pvalue_pa0_pa0_pout\"}]" .
 
 expr:Chains__ctx__x_pvalue_pa0_pin0
@@ -1437,7 +1439,8 @@ expr:Chains__ctx__x_pvalue_pa0_pin0
     sysml:owningRelationship expr:Chains__ctx__x_pvalue_pa0_pin0_om ;
     sysml:owningMembership expr:Chains__ctx__x_pvalue_pa0_pin0_om ;
     sysml:ownedRelationship expr:Chains__ctx__x_pvalue_pa0_pa0_om ;
-    sysml:ownedMembership expr:Chains__ctx__x_pvalue_pa0_pa0_om .
+    sysml:ownedMembership expr:Chains__ctx__x_pvalue_pa0_pa0_om ;
+    sysml:name "source" .
 
 expr:Chains__ctx__x_pvalue_pa0_pin0_om
     a sysml:ParameterMembership ;
@@ -1454,6 +1457,7 @@ expr:Chains__ctx__x_pvalue_pa0_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Chains__ctx__x_pvalue_pa0_pin0 ;
     sysml:ownedMemberParameter expr:Chains__ctx__x_pvalue_pa0_pin0 ;
+    sysml:memberName "source" ;
     json:relatedElement "[{\"@id\":\"Chains__ctx__x_pvalue_pa0\"},{\"@id\":\"Chains__ctx__x_pvalue_pa0_pin0\"}]" .
 
 expr:Chains__ctx__x_pvalue_pa0_pa0_om
@@ -1490,7 +1494,8 @@ expr:Chains__ctx__x_pvalue_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:Chains__ctx__x_pvalue_pa0 ;
     sysml:owningRelationship expr:Chains__ctx__x_pvalue_pa0_pout_om ;
-    sysml:owningMembership expr:Chains__ctx__x_pvalue_pa0_pout_om .
+    sysml:owningMembership expr:Chains__ctx__x_pvalue_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:Chains__ctx__x_pvalue_pa0_pout_om
     a sysml:ReturnParameterMembership ;
@@ -1506,6 +1511,7 @@ expr:Chains__ctx__x_pvalue_pa0_pout_om
     sysml:relatedElement expr:Chains__ctx__x_pvalue_pa0, expr:Chains__ctx__x_pvalue_pa0_pout ;
     sysml:ownedMemberFeature expr:Chains__ctx__x_pvalue_pa0_pout ;
     sysml:ownedMemberParameter expr:Chains__ctx__x_pvalue_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Chains__ctx__x_pvalue_pa0\"},{\"@id\":\"Chains__ctx__x_pvalue_pa0_pout\"}]" .
 
 expr:Chains__ctx__x_pvalue_pin0
@@ -1517,7 +1523,8 @@ expr:Chains__ctx__x_pvalue_pin0
     sysml:owningRelationship expr:Chains__ctx__x_pvalue_pin0_om ;
     sysml:owningMembership expr:Chains__ctx__x_pvalue_pin0_om ;
     sysml:ownedRelationship expr:Chains__ctx__x_pvalue_pa0_om ;
-    sysml:ownedMembership expr:Chains__ctx__x_pvalue_pa0_om .
+    sysml:ownedMembership expr:Chains__ctx__x_pvalue_pa0_om ;
+    sysml:name "source" .
 
 expr:Chains__ctx__x_pvalue_pin0_om
     a sysml:ParameterMembership ;
@@ -1534,6 +1541,7 @@ expr:Chains__ctx__x_pvalue_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Chains__ctx__x_pvalue_pin0 ;
     sysml:ownedMemberParameter expr:Chains__ctx__x_pvalue_pin0 ;
+    sysml:memberName "source" ;
     json:relatedElement "[{\"@id\":\"Chains__ctx__x_pvalue\"},{\"@id\":\"Chains__ctx__x_pvalue_pin0\"}]" .
 
 expr:Chains__ctx__x_pvalue_pa0_om
@@ -1570,7 +1578,8 @@ expr:Chains__ctx__x_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:Chains__ctx__x_pvalue ;
     sysml:owningRelationship expr:Chains__ctx__x_pvalue_pout_om ;
-    sysml:owningMembership expr:Chains__ctx__x_pvalue_pout_om .
+    sysml:owningMembership expr:Chains__ctx__x_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:Chains__ctx__x_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
@@ -1586,6 +1595,7 @@ expr:Chains__ctx__x_pvalue_pout_om
     sysml:relatedElement expr:Chains__ctx__x_pvalue, expr:Chains__ctx__x_pvalue_pout ;
     sysml:ownedMemberFeature expr:Chains__ctx__x_pvalue_pout ;
     sysml:ownedMemberParameter expr:Chains__ctx__x_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Chains__ctx__x_pvalue\"},{\"@id\":\"Chains__ctx__x_pvalue_pout\"}]" .
 
 expr:Chains__ctx__x_pvalue_om

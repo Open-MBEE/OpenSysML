@@ -2409,10 +2409,14 @@ func unresolvedNames(graph *rdf.Graph, meta func(rdf.Term) string) (map[string]s
 	return unresolvedID, unresolvedTR
 }
 
-// plainQualifiedName spells the identity form of a qualified name.
+// plainQualifiedName spells the identity form of a qualified name; a bare `@` segment is
+// an address segment already, which a name beginning with `@` is only when quoted.
 func plainQualifiedName(name string) string {
 	segments := naming.Segments(name)
 	for i, segment := range segments {
+		if strings.HasPrefix(segment, "@") {
+			continue
+		}
 		segments[i] = naming.Segment(identityName(segment))
 	}
 	return strings.Join(segments, "::")

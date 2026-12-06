@@ -182,8 +182,6 @@ var impliedDifferenceReasons = map[string]string{
 		"the pilot states none for the value of a variable feature",
 	"lazy-operand": "the pilot owns the then and else operands of a conditional through a FeatureReferenceExpression referring to " +
 		"the written expression; the model holds the written expression as the operand, so the rows under it differ",
-	"sequence-nesting": "KerML 8.2.5.8.1: a sequence expression of more than two items nests, each ',' taking the rest as its second argument; " +
-		"the model holds one ',' expression over all the items, so the rows under the nested ones differ",
 	"loop-variable-subsetting": "the pilot has the variable of a for loop subset the loop's own seq parameter; no constraint states it: " +
 		"checkForLoopActionUsageVarRedefinition names Actions::ForLoopAction::var alone, which the library has subset ForLoopAction::seq",
 	"loop-variable-data-value": "checkFeatureDataValueSpecialization holds of a feature typed by a data type, the typed variable of a for loop included; " +

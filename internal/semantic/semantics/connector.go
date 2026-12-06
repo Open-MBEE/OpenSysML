@@ -1058,7 +1058,7 @@ func (m *Model) ImpliedEndName(kind ast.UsageKind, i int) string {
 // impliedEnd is the end at i of the base a connector of kind implicitly specializes, nil when it has none.
 func (m *Model) impliedEnd(kind ast.UsageKind, i int) *symbols.Symbol {
 	if fqn, ok := implicitUsageBases[kind]; ok && m.resolver != nil && m.resolver.Index() != nil {
-		for _, base := range m.resolver.Index().LookupQualified(fqn) {
+		for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 			if ends := m.endsOf(base); i < len(ends) && ends[i] != nil && ends[i].Named() {
 				return ends[i]
 			}
@@ -1090,7 +1090,7 @@ func (m *Model) implicitEndParticipant(sym *symbols.Symbol, redefinesEnd bool) *
 	if owner == nil || !m.IsAssociationOrConnector(owner) && !m.isConnectorLike(owner) {
 		return nil
 	}
-	return m.symbolByFQN(linkParticipantFQN)
+	return m.libraryElementByFQN(linkParticipantFQN)
 }
 
 func declaresRedefinition(sym *symbols.Symbol) bool {

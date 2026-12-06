@@ -254,7 +254,8 @@ pub struct UnitTerm {
 /// One base unit raised to an exponent.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UnitFactor {
-    /// Fully qualified base-unit identifier.
+    /// Identity of the base unit: its qualified name, or a library unit's element id where the
+    /// model declares a unit under that name.
     pub unit_id: String,
     /// Exponent of the base unit.
     pub exponent: f64,
@@ -1237,6 +1238,16 @@ impl Lookup {
             Self::ElementId => wire::LookupKind::ElementId,
         }
     }
+}
+
+/// How an element's properties are read: what the string names, and over which model.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ElementRead {
+    /// What the element string names.
+    pub lookup: Lookup,
+    /// Read the model with its implied relationships included as elements; needs
+    /// `element_properties_implied`.
+    pub include_implied: bool,
 }
 
 /// One member of a symbol, own or inherited.
@@ -2575,6 +2586,16 @@ mod tests {
                 true,
             ),
             (m(1), cm(1), false),
+            // A library unit named by element id is not the model's unit of its name.
+            (
+                m(1),
+                quantity(
+                    Magnitude::Integer(1),
+                    "m",
+                    term(1.0, 1.0, &[("9b6ca5f3-2a51-5f0c-9d0e-6f4a6d2e8a11", 1.0)]),
+                ),
+                false,
+            ),
             (m(1000), km(1), true),
             (m(1001), km(1), false),
             (m(1000 * huge), km(huge), true),

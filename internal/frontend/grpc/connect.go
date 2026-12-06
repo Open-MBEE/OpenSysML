@@ -86,6 +86,11 @@ func (a *ConnectAdapter) Instantiate(ctx context.Context, req *connect.Request[p
 	return connectCall(ctx, req, a.svc.Instantiate)
 }
 
+// GetInstance answers the graph of an object the service holds.
+func (a *ConnectAdapter) GetInstance(ctx context.Context, req *connect.Request[pb.GetInstanceRequest]) (*connect.Response[pb.GetInstanceResponse], error) {
+	return connectCall(ctx, req, a.svc.GetInstance)
+}
+
 // InstancePaths lists every root-relative path reaching an object.
 func (a *ConnectAdapter) InstancePaths(ctx context.Context, req *connect.Request[pb.InstancePathsRequest]) (*connect.Response[pb.InstancePathsResponse], error) {
 	return connectCall(ctx, req, a.svc.InstancePaths)
