@@ -173,6 +173,38 @@ func TestElementPropertiesUnresolvedConnectorEndAnswersResolvedEndsByPosition(t 
 	}
 }
 
+// A succession end attached to a statement no element stands for is not an end naming nothing: the succession's
+// end features stay unanswered rather than short, so no later end is read at the wrong position.
+func TestElementPropertiesUnrepresentedSuccessionEndIsUnanswered(t *testing.T) {
+	r := parseForElementPropertiesWithErrors(t, `package P {
+	action def D { first start; then merge again; then decide; if true then again; else a; action a; then done; }
+}`)
+	answered, unanswered := 0, 0
+	for _, member := range r.property("P::D", "ownedMember").Values {
+		if member.GetElement().GetMetaclass() != "SuccessionAsUsage" {
+			continue
+		}
+		id := member.GetElement().GetId()
+		related := r.property(id, "relatedFeature")
+		if related.GetUnsupported() != "" {
+			unanswered++
+			for _, name := range []string{"sourceFeature", "targetFeature"} {
+				if property := r.property(id, name); property.GetUnsupported() == "" {
+					t.Errorf("%s %s = %v though relatedFeature is unanswered", id, name, property.Values)
+				}
+			}
+			continue
+		}
+		answered++
+		if len(related.Values) != 2 {
+			t.Errorf("%s relatedFeature = %v, want both ends or unanswered", id, related.Values)
+		}
+	}
+	if answered == 0 || unanswered == 0 {
+		t.Fatalf("%d successions answered and %d unanswered, want some of each", answered, unanswered)
+	}
+}
+
 // A `first a then b.c` succession's target end references the chain Feature its ReferenceSubsetting owns, a resolved
 // end (KerML 1.0 §8.3.4.5.3): it is answered by the id the export states, not dropped as an end resolving to nothing.
 func TestElementPropertiesAnswerAChainedSuccessionTarget(t *testing.T) {
