@@ -19,6 +19,7 @@ const impliedLibraryFeatureModel = `package P {
 		part tank : Tank;
 		part engine : Engine;
 		message msg of Sig from tank to engine;
+		message bare of Sig;
 	}
 	state def Machine {
 		state s1;
@@ -82,9 +83,14 @@ func TestImpliedIncludedReadsThroughLibraryFeatures(t *testing.T) {
 			msg := structure.ElementFor(testSymbol(t, vehicle.Scope, "msg"))
 
 			// KerML 8.3.3.1.10 deriveTypeEndFeature: a message inherits the two ends of Flows::flows.
-			ends := elementNames(t, structure, valueElements(t, testProperty(t, e, msg, "Type", "endFeature")))
-			if len(ends) != 2 || ends[0] != "Flows::flows::source" || ends[1] != "Flows::flows::target" {
-				t.Errorf("msg endFeature = %v, want Flows::flows::source and ::target", ends)
+			for _, message := range []string{"msg", "bare"} {
+				element := structure.ElementFor(testSymbol(t, vehicle.Scope, message))
+				for _, property := range [][2]string{{"Type", "endFeature"}, {"Connector", "connectorEnd"}} {
+					ends := elementNames(t, structure, valueElements(t, testProperty(t, e, element, property[0], property[1])))
+					if len(ends) != 2 || ends[0] != "Flows::flows::source" || ends[1] != "Flows::flows::target" {
+						t.Errorf("%s %s = %v, want Flows::flows::source and ::target", message, property[1], ends)
+					}
+				}
 			}
 			if inherited := valueElements(t, testProperty(t, e, msg, "Type", "inheritedFeature")); len(inherited) == 0 {
 				t.Error("msg inherits no feature")
