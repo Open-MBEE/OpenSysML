@@ -5,7 +5,9 @@
   <diagram id="AnnotationViews-definitions" name="AnnotationViews::definitions">
     <mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
-        <mxCell id="0"/>
+        <object label="" view="AnnotationViews::definitions" render="depth=0" id="0">
+          <mxCell/>
+        </object>
         <mxCell id="1" parent="0"/>
         <mxCell id="frame" value="«view» AnnotationViews::definitions : GeneralView" style="shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;width=436;height=40;" vertex="1" parent="1">
             <mxGeometry width="827" height="1169" as="geometry"/>
@@ -16,27 +18,27 @@
         <mxCell id="frame_bl" value="filter @SysML::PartDefinition" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="1">
             <mxGeometry y="1133" width="260" height="36" as="geometry"/>
         </mxCell>
-        <object id="n0" label="«part def»&#xA;Pump" fqn="Annotated::Pump" kind="part def" view="AnnotationViews::definitions" link="annotations.sysml:5">
+        <object id="n0" label="«part def»&#xA;Pump" fqn="Annotated::Pump" kind="part def" view="AnnotationViews::definitions" render="depth=0" link="annotations.sysml:5">
           <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="1">
             <mxGeometry x="50" y="50" width="76" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n1" label="«part def»&#xA;Tank" fqn="Annotated::Tank" kind="part def" view="AnnotationViews::definitions" link="annotations.sysml:13">
+        <object id="n1" label="«part def»&#xA;Tank" fqn="Annotated::Tank" kind="part def" view="AnnotationViews::definitions" render="depth=0" link="annotations.sysml:13">
           <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="1">
             <mxGeometry x="176" y="50" width="76" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n2" label="«part def»&#xA;Valve" fqn="Annotated::Valve" kind="part def" view="AnnotationViews::definitions" link="annotations.sysml:16">
+        <object id="n2" label="«part def»&#xA;Valve" fqn="Annotated::Valve" kind="part def" view="AnnotationViews::definitions" render="depth=0" link="annotations.sysml:16">
           <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="1">
             <mxGeometry x="50" y="137" width="76" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n3" label="«part def»&#xA;Seat" fqn="Annotated::Seat" kind="part def" view="AnnotationViews::definitions" link="annotations.sysml:22">
+        <object id="n3" label="«part def»&#xA;Seat" fqn="Annotated::Seat" kind="part def" view="AnnotationViews::definitions" render="depth=0" link="annotations.sysml:22">
           <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="1">
             <mxGeometry x="176" y="137" width="76" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="e0" label="" kind="composition" view="AnnotationViews::definitions" link="annotations.sysml:18">
+        <object id="e0" label="" kind="composition" view="AnnotationViews::definitions" render="depth=0" link="annotations.sysml:18">
           <mxCell style="edgeStyle=none;exitX=1;exitY=0.5135;exitPerimeter=0;entryX=0;entryY=0.5135;entryPerimeter=0;rounded=0;html=0;startArrow=diamondThin;startFill=1;endArrow=none;" edge="1" parent="1" source="n2" target="n3">
             <mxGeometry relative="1" as="geometry"/>
           </mxCell>

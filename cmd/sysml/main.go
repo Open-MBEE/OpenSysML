@@ -147,6 +147,7 @@ var (
 	importDiagramPath        string
 	importView               string
 	dryRun                   bool
+	importStructure          bool
 	graphsSubject            string
 	renderAllDir             string
 	renderForm               string
@@ -483,6 +484,10 @@ func runCLI() int {
 	}
 	if dryRun && importDiagramPath == "" {
 		fmt.Fprintln(os.Stderr, "sysml: -dry-run shows what -import-diagram would write; name the file with -import-diagram")
+		return 2
+	}
+	if importStructure && importDiagramPath == "" {
+		fmt.Fprintln(os.Stderr, "sysml: -import-structure lets -import-diagram author the model; name the file with -import-diagram")
 		return 2
 	}
 	if renderForm != "" && renderView == "" && renderAllDir == "" && len(renderRuns) == 0 {

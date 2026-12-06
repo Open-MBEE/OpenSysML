@@ -19,19 +19,19 @@ import (
 	"strings"
 )
 
-// Content types a frame may carry, as stdiorpc reads them. Only JSON is served;
-// a protobuf frame is refused rather than answered in kind.
+// Content types a frame may carry. Serve answers only JSON and refuses a protobuf
+// frame; stdiorpc answers both.
 const (
 	ContentTypeJSON     = "application/json"
 	ContentTypeProtobuf = "application/proto"
 )
 
-// jsonrpcVersion is the only version this server answers.
-const jsonrpcVersion = "2.0"
+// Version is the only JSON-RPC version a server of this protocol answers.
+const Version = "2.0"
 
-// maxBodyBytes bounds one frame, so a client that miscounts a header cannot
+// MaxBodyBytes bounds one frame, so a client that miscounts a header cannot
 // make the server allocate without limit.
-const maxBodyBytes = 128 << 20
+const MaxBodyBytes = 128 << 20
 
 // The canonical gRPC status codes an answer is reported under, numbered as
 // every transport of the service numbers them.
@@ -98,34 +98,36 @@ func Envelope(body []byte, err error) string {
 	return fmt.Sprintf(`{"jsonrpc":"2.0","id":null,"result":%s}`, body)
 }
 
-// request is one call: the method names a served method, and params carries
+// Request is one call: the method names a served method, and params carries
 // its request message.
-type request struct {
+type Request struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      json.RawMessage `json:"id"`
 	Method  string          `json:"method"`
 	Params  json.RawMessage `json:"params"`
 }
 
-// response is one answer, carrying either a result or an error, never both.
-type response struct {
+// Response is one answer, carrying either a result or an error, never both.
+type Response struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      json.RawMessage `json:"id"`
 	Result  json.RawMessage `json:"result,omitempty"`
-	Error   *responseError  `json:"error,omitempty"`
+	Error   *ResponseError  `json:"error,omitempty"`
 }
 
-// responseError reports a failed call. Code is the canonical status code the
+// ResponseError reports a failed call. Code is the canonical status code the
 // service returned, so a client reads the same code it reads over gRPC.
-type responseError struct {
+type ResponseError struct {
 	Code    uint32 `json:"code"`
 	Message string `json:"message"`
 }
 
-// frame is one message read off the pipe: its headers and its body.
-type frame struct {
-	body        []byte
-	contentType string
+// Frame is one message read off the pipe: its headers under their canonical
+// keys, its body, and the media type the body is encoded in.
+type Frame struct {
+	Header      map[string][]string
+	Body        []byte
+	ContentType string
 }
 
 // Handler answers one call's params body, as an engine does.
@@ -141,7 +143,7 @@ func Serve(ctx context.Context, r io.Reader, w io.Writer, call Handler) error {
 	reader := bufio.NewReader(r)
 
 	for {
-		f, err := readFrame(reader)
+		f, err := ReadFrame(reader)
 		if err != nil {
 			if errors.Is(err, io.EOF) {
 				return nil
@@ -154,30 +156,30 @@ func Serve(ctx context.Context, r io.Reader, w io.Writer, call Handler) error {
 
 // handle answers one frame; a frame that is not a call at all is still
 // answered, under a null id, so a client sees the failure.
-func handle(ctx context.Context, f frame, out *bufio.Writer, call Handler) {
-	if f.contentType == ContentTypeProtobuf {
-		writeJSON(out, response{
-			JSONRPC: jsonrpcVersion,
-			Error:   &responseError{Code: CodeInvalidArgument, Message: "only application/json bodies are served"},
+func handle(ctx context.Context, f Frame, out *bufio.Writer, call Handler) {
+	if f.ContentType == ContentTypeProtobuf {
+		writeJSON(out, Response{
+			JSONRPC: Version,
+			Error:   &ResponseError{Code: CodeInvalidArgument, Message: "only application/json bodies are served"},
 		})
 		return
 	}
 
-	var req request
-	if err := json.Unmarshal(f.body, &req); err != nil {
-		writeJSON(out, response{
-			JSONRPC: jsonrpcVersion,
-			Error:   &responseError{Code: CodeInvalidArgument, Message: err.Error()},
+	var req Request
+	if err := json.Unmarshal(f.Body, &req); err != nil {
+		writeJSON(out, Response{
+			JSONRPC: Version,
+			Error:   &ResponseError{Code: CodeInvalidArgument, Message: err.Error()},
 		})
 		return
 	}
-	if req.JSONRPC != jsonrpcVersion {
-		writeJSON(out, response{
-			JSONRPC: jsonrpcVersion,
+	if req.JSONRPC != Version {
+		writeJSON(out, Response{
+			JSONRPC: Version,
 			ID:      req.ID,
-			Error: &responseError{
+			Error: &ResponseError{
 				Code:    CodeInvalidArgument,
-				Message: fmt.Sprintf("jsonrpc %q is not %q", req.JSONRPC, jsonrpcVersion),
+				Message: fmt.Sprintf("jsonrpc %q is not %q", req.JSONRPC, Version),
 			},
 		})
 		return
@@ -186,45 +188,51 @@ func handle(ctx context.Context, f frame, out *bufio.Writer, call Handler) {
 	body, err := call(ctx, req.Method, req.Params)
 	if err != nil {
 		code, message := ErrorParts(err)
-		writeJSON(out, response{
-			JSONRPC: jsonrpcVersion,
+		writeJSON(out, Response{
+			JSONRPC: Version,
 			ID:      req.ID,
-			Error:   &responseError{Code: code, Message: message},
+			Error:   &ResponseError{Code: code, Message: message},
 		})
 		return
 	}
-	writeJSON(out, response{JSONRPC: jsonrpcVersion, ID: req.ID, Result: body})
+	writeJSON(out, Response{JSONRPC: Version, ID: req.ID, Result: body})
 }
 
 // writeJSON frames one JSON-RPC answer.
-func writeJSON(out *bufio.Writer, res response) {
-	body, err := json.Marshal(res)
-	if err != nil {
-		body = []byte(`{"jsonrpc":"2.0","error":{"code":13,"message":"response could not be encoded"}}`)
-	}
+func writeJSON(out *bufio.Writer, res Response) {
+	body := EncodeResponse(res)
 	fmt.Fprintf(out, "Content-Length: %d\r\nContent-Type: %s\r\n\r\n", len(body), ContentTypeJSON)
 	_, _ = out.Write(body)
 	_ = out.Flush()
 }
 
-// readFrame reads one Content-Length-delimited frame, defaulting to a JSON body
+// EncodeResponse is the body of one JSON-RPC answer.
+func EncodeResponse(res Response) []byte {
+	body, err := json.Marshal(res)
+	if err != nil {
+		return []byte(`{"jsonrpc":"2.0","error":{"code":13,"message":"response could not be encoded"}}`)
+	}
+	return body
+}
+
+// ReadFrame reads one Content-Length-delimited frame, defaulting to a JSON body
 // when the frame names no content type.
-func readFrame(r *bufio.Reader) (frame, error) {
+func ReadFrame(r *bufio.Reader) (Frame, error) {
 	header, err := readMIMEHeader(r)
 	if err != nil {
-		return frame{}, err
+		return Frame{}, err
 	}
 
 	written := headerGet(header, "Content-Length")
 	if written == "" {
-		return frame{}, errors.New("frame has no Content-Length")
+		return Frame{}, errors.New("frame has no Content-Length")
 	}
 	length, err := strconv.Atoi(written)
 	if err != nil || length < 0 {
-		return frame{}, fmt.Errorf("frame has an unreadable Content-Length %q", written)
+		return Frame{}, fmt.Errorf("frame has an unreadable Content-Length %q", written)
 	}
-	if length > maxBodyBytes {
-		return frame{}, fmt.Errorf("frame of %d bytes exceeds the %d-byte limit", length, maxBodyBytes)
+	if length > MaxBodyBytes {
+		return Frame{}, fmt.Errorf("frame of %d bytes exceeds the %d-byte limit", length, MaxBodyBytes)
 	}
 
 	// A charset parameter is the LSP spelling; only the media type selects the
@@ -237,7 +245,7 @@ func readFrame(r *bufio.Reader) (frame, error) {
 
 	body := make([]byte, length)
 	if _, err := io.ReadFull(r, body); err != nil {
-		return frame{}, err
+		return Frame{}, err
 	}
-	return frame{body: body, contentType: contentType}, nil
+	return Frame{Header: header, Body: body, ContentType: contentType}, nil
 }

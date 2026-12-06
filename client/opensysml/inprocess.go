@@ -130,6 +130,10 @@ func (p *inprocess) instantiate(ctx context.Context, req *pb.InstantiateRequest)
 	return answer(ctx, req, p.svc.Instantiate)
 }
 
+func (p *inprocess) getInstance(ctx context.Context, req *pb.GetInstanceRequest) (*pb.GetInstanceResponse, error) {
+	return answer(ctx, req, p.svc.GetInstance)
+}
+
 func (p *inprocess) instancePaths(ctx context.Context, req *pb.InstancePathsRequest) (*pb.InstancePathsResponse, error) {
 	return answer(ctx, req, p.svc.InstancePaths)
 }

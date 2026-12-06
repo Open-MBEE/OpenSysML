@@ -26,7 +26,10 @@ over them. The 32nd, `InstancePaths` (every root-relative path to one object, ca
 `Model.InstancePathsAsync()` and `InstancePathsAtAsync()` beside `Instance.ReachedBy`, `.Path` and
 `Instantiation.FindOwner()`, each reading the `reached_by` of an instantiated `Instance` — and the
 other clients carry `reached_by`
-through their generated `Instance` message. The service has no streaming RPC. Capability preflight (`GetServerInfo`
+through their generated `Instance` message. `GetInstance` (one held object by id or by path, with
+the graph below it, capability `instance_fetch`) is typed in the Python client as
+`Model.get_instance()` and in the Go package as `Client.GetInstance`; the other clients reach it
+through their generated stub. The service has no streaming RPC. Capability preflight (`GetServerInfo`
 capabilities checked before a call) is typed in every client.
 
 ## Capabilities
@@ -133,6 +136,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `import_data` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `compare_results` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `instance_paths` | bound | bound | bound | bound | not bound | not bound | not bound | bound |
+| `instance_fetch` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
 | `check` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_documents` | bound | bound | bound | bound | bound | bound | not bound | bound |
 | `convert_compact` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -147,7 +151,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `order_dependence` | bound | not bound | bound | not bound | not bound | not bound | not bound | bound |
 | `verdict_notes` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `element_properties_implied` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
+| `element_properties_implied` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `graph_cutoff_warnings` | bound | not bound | not bound | not bound | not bound | not bound | not bound | not bound |
 | `symbol_annotating_metadata` | bound | bound | bound | bound | bound | not bound | not bound | bound |
 | `symbol_member_direction` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
