@@ -2655,6 +2655,8 @@ func (e *encoder) messageEnd(subject rdf.Term, index int, target ast.Node) error
 	e.graph.Prefixes[rdf.ExpressionPrefix] = rdf.Expression
 	e.typed(feature, mEventOccurrenceUsage)
 	e.graph.Add(feature, e.sysml(pElementID), rdf.String(rdf.LocalName(feature.Value)))
+	// An event is a parameter of the message, so its direction is in (KerML 8.3.4.6.4 parameterDirection).
+	e.graph.Add(feature, e.sysml(pDirection), rdf.String(directionKeyword(ast.DirIn)))
 	e.graph.Add(subject, e.sysml(pOwnedRelationship), membership)
 	e.graph.Add(subject, e.sysml(pOwnedMembership), membership)
 	e.graph.Add(subject, e.sysml(pOwnedFeatureMembership), membership)
