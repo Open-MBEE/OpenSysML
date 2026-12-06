@@ -537,13 +537,10 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 				delete(index, name)
 				delete(*aliases, name)
 			}
-			if at, seen := redeclaredInput(index, sym, name, env); seen {
+			if merged := redeclaredInputs(index, params, param, unnamed, env); len(merged) > 0 {
 				// One input redefining inputs of several generals stands for them all.
 				var redeclared []program.CalcMember
-				_, named := index[name]
-				redefined := append([]int{at}, alsoRedeclared(index, sym, at, unnamed || !named, env)...)
-				merged := slices.Sorted(slices.Values(redefined))
-				at = merged[0]
+				at := merged[0]
 				var apart []program.CalcParam
 				for _, other := range merged {
 					if rest, stays := declaredApart(&params[other], sym, name, env, trees); stays {
@@ -676,6 +673,21 @@ func redeclaredIndex(index map[string]int, sym *symbols.Symbol, name string, env
 		}
 	}
 	return 0, false
+}
+
+// redeclaredInputs lists, in order, the flattened inputs param redeclares. An input its own
+// calc declared under another name is a second parameter at that place, never one of them.
+func redeclaredInputs(index map[string]int, params []program.CalcParam, param program.CalcParam, unnamed bool, env CalcEnv) []int {
+	at, seen := redeclaredInput(index, param.Sym, param.Name, env)
+	if !seen {
+		return nil
+	}
+	_, named := index[param.Name]
+	redefined := append([]int{at}, alsoRedeclared(index, param.Sym, at, unnamed || !named, env)...)
+	redefined = slices.DeleteFunc(redefined, func(other int) bool {
+		return params[other].Owner == param.Owner && params[other].Sym != param.Sym && params[other].Name != param.Name
+	})
+	return slices.Sorted(slices.Values(redefined))
 }
 
 // redeclaredInput is redeclaredIndex for an input, which stating neither a name the chain

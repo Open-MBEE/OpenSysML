@@ -20,6 +20,10 @@
     "bothNamed": {"type": "Integer", "value": 113},
     "bothStated": {"type": "Integer", "value": 113},
     "otherClaimed": {"type": "Integer", "value": 110},
-    "statedClaimed": {"type": "Integer", "value": 111}
+    "statedClaimed": {"type": "Integer", "value": 111},
+    "clauseOne": {"type": "Integer", "value": 5},
+    "clauseTwo": {"type": "Integer", "value": 5},
+    "clauseLater": {"type": "Integer", "value": 1},
+    "clauseEach": {"type": "Integer", "value": 5}
   }
 }
