@@ -98,6 +98,38 @@ func TestUnusedDefinitionLint(t *testing.T) {
 		[]string{"part def SelfOnly is named nowhere in the workspace"})
 }
 
+// A feature chain names a definition where the name it opens with, or a
+// later member's qualifier, is qualified by one.
+func TestUnusedDefinitionLintCountsAChainsQualifiers(t *testing.T) {
+	const src = `package P {
+	part def Lead { part c { attribute x = 1; } }
+	part def Valued { part c { attribute x = 1; } }
+	part def Qualifier { attribute z = 2; }
+	package Pkg { part def Def { attribute f = 4; } }
+	part def Unused { attribute x = 3; }
+	part o { attribute x = 5; }
+	part user {
+		attribute y :> Lead::c.x;
+		attribute k = Valued::c.x;
+		attribute v = o.Qualifier::z;
+		attribute d = o.Pkg::Def::f;
+		attribute w = o.x;
+	}
+}`
+	wantLintMessages(t, CodeUnusedDefinition, sysmlMessages(t, src, CodeUnusedDefinition),
+		"part def Unused is named nowhere in the workspace")
+}
+
+// sysmlMessages returns the messages of the findings of src carrying code.
+func sysmlMessages(t *testing.T, src, code string) []string {
+	t.Helper()
+	var out []string
+	for _, d := range lintDiags(t, src, code, diag.ConformanceDefault) {
+		out = append(out, d.Message)
+	}
+	return out
+}
+
 // The hygiene lints are opt-in: none is kept until a surface enables it.
 func TestHygieneLintsAreOptIn(t *testing.T) {
 	const src = `package P { part def unused; enum def E; }`

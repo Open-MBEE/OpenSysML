@@ -114,11 +114,19 @@ func gatherUsedDefinitions(ctx *Context, root *symbols.Scope) map[definitionName
 	var refs []resolve.Reference
 	copies := map[ast.Node]bool{}
 	for _, ref := range resolve.References(tree, root) {
-		// A member of a feature chain names a feature of its operand, never a definition.
-		if ref.QN == nil || len(ref.QN.Parts) == 0 || ref.Chain != nil || ref.Head != nil && ref.Head.Member != nil {
+		if ref.QN == nil || len(ref.QN.Parts) == 0 {
 			continue
 		}
 		qn := *ref.QN
+		if chainMember(ref) {
+			// A chain's member names a feature of its operand; a definition is
+			// named by its qualifier alone, which reads outward (KerML 7.2.5).
+			if len(qn.Parts) == 1 {
+				continue
+			}
+			qn.Parts = qn.Parts[:len(qn.Parts)-1]
+			ref = resolve.Reference{Scope: ref.Scope, QN: ref.QN}
+		}
 		copies[&qn] = true
 		refs = append(refs, ref.Spelled(&qn))
 	}
@@ -141,6 +149,14 @@ func gatherUsedDefinitions(ctx *Context, root *symbols.Scope) map[definitionName
 		}
 	})
 	return used
+}
+
+// chainMember reports a name written after the one its feature chain opens with.
+func chainMember(ref resolve.Reference) bool {
+	if ref.Head != nil && ref.Head.Member != nil {
+		return ref.Head.Lead != ref.QN
+	}
+	return ref.Chain != nil
 }
 
 // usedDefinitionUnion is the definitions every workspace document names,
