@@ -67,8 +67,10 @@ func (cc *constraintChecker) checkSubsettedFeatureAccessible(sym *symbols.Symbol
 		return
 	}
 	// A package-level feature is featured by Anything, so Feature::canAccess holds for it everywhere;
-	// the pilot accepts a feature the library declares from any context as well.
-	if cc.model.CanAccess(sym, subsetted) && cc.canAccessChainedFrom(sym, subsetted) || cc.libraryDeclared(subsetted) {
+	// the pilot accepts a feature the library declares from any context as well, which holds here
+	// until a standalone `featuring` declaration gives that feature a type of the model's.
+	if cc.model.CanAccess(sym, subsetted) && cc.canAccessChainedFrom(sym, subsetted) ||
+		cc.libraryDeclared(subsetted) && !cc.standaloneFeatured(subsetted) {
 		return
 	}
 	cc.diags = append(cc.diags, diag.Diagnostic{
@@ -78,6 +80,19 @@ func (cc *constraintChecker) checkSubsettedFeatureAccessible(sym *symbols.Symbol
 		Code:     "subsetting-featuring-types",
 		Source:   "constraint",
 	})
+}
+
+// standaloneFeatured reports whether a standalone `featuring` declaration names feature, or a
+// first feature its declared chain leads through.
+func (cc *constraintChecker) standaloneFeatured(feature *symbols.Symbol) bool {
+	seen := map[*symbols.Symbol]bool{}
+	for link := feature; link != nil && !seen[link]; link = cc.firstChainingFeature(link) {
+		seen[link] = true
+		if len(cc.model.StandaloneFeaturingTypes(link)) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // canAccessChainedFrom reports whether sym can access each first feature a declared chain leads
