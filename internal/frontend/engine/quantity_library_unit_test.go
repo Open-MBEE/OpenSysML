@@ -95,3 +95,31 @@ func TestBaseUnitIDRoundTripsBesideAModelUnitOfTheLibraryUnitsName(t *testing.T)
 		}
 	}
 }
+
+// A library enumeration literal is read back by its qualified name where the model declares
+// an attribute of that name.
+func TestLibraryLiteralIsReadBackBesideAModelAttributeOfItsName(t *testing.T) {
+	e, err := New()
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	content := "package VerificationCases { package VerdictKind { attribute pass = 1; } }\n"
+	params, _ := json.Marshal(JParseSourcesRequest{Documents: []*JSourceDocument{{Name: "l.sysml", Content: &content}}})
+	raw, err := e.Call(context.Background(), "ParseSources", params)
+	if err != nil {
+		t.Fatalf("ParseSources: %v", err)
+	}
+	var parsed JParseSourcesResponse
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		t.Fatalf("ParseSources response: %v", err)
+	}
+	cached, ok := e.get(parsed.ModelHash)
+	if !ok {
+		t.Fatal("parsed model is not cached")
+	}
+	lit := &JEnumLiteral{LiteralId: "VerificationCases::VerdictKind::pass", EnumerationId: "VerificationCases::VerdictKind"}
+	val, err := enumLiteralFromProto(nil, lit, cached.Index, cached.typedModel())
+	if err != nil || !cached.Index.Library(val.EnumerationLiteral()) {
+		t.Fatalf("read back = %v, %v; want the library's literal", val, err)
+	}
+}

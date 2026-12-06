@@ -80,3 +80,26 @@ func TestBaseUnitIDRoundTripsBesideAModelUnitOfTheLibraryUnitsName(t *testing.T)
 		})
 	}
 }
+
+// A library enumeration literal a calc is given by its reported id evaluates where the model
+// declares an attribute of that literal's qualified name.
+func TestCalcTakesALibraryLiteralBesideAModelAttributeOfItsName(t *testing.T) {
+	srv := mustNewService(t, 4)
+	hash := mustParsedModel(t, srv, "package VerificationCases { package VerdictKind { attribute pass = 1; } }\n"+
+		"package Q { calc def same { in v; v } }\n")
+	const literal = "VerificationCases::VerdictKind::pass"
+	resp, err := srv.EvaluateCalc(context.Background(), &pb.EvaluateCalcRequest{
+		ModelHash: hash,
+		SymbolId:  "Q::same",
+		Arguments: []*pb.Value{{Kind: &pb.Value_EnumLiteral{EnumLiteral: &pb.EnumLiteral{LiteralId: literal, EnumerationId: "VerificationCases::VerdictKind"}}}},
+	})
+	if err != nil {
+		t.Fatalf("EvaluateCalc: %v", err)
+	}
+	if resp.Error != "" {
+		t.Fatalf("EvaluateCalc reported %q", resp.Error)
+	}
+	if got := soleElement(t, "same", resp.Result).GetEnumLiteral().GetLiteralId(); got != literal {
+		t.Errorf("same(%s) = %v, want the literal", literal, resp.Result)
+	}
+}

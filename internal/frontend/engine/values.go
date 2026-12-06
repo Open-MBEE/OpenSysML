@@ -597,7 +597,7 @@ func functionFromProto(rt *runtime.Context, fn *JFunction, idx *symbols.Index) (
 			"%w: %s: self_id %d names no object of this call: an object lives only within the response that created it",
 			errFunctionUnbound, fn.CalcId, int64(fn.SelfId))
 	}
-	for _, sym := range identity.ReportedElements(idx, fn.CalcId) {
+	for _, sym := range idx.LookupReported(fn.CalcId) {
 		val, isFunction, err := rt.FunctionValue(sym)
 		if !isFunction {
 			continue
@@ -648,7 +648,7 @@ func resolveElement(id string, idx *symbols.Index, sem *semantics.Model, ids ele
 	if ids != nil {
 		return ids.ResolveElement(id, sem)
 	}
-	return identity.ReportedElements(idx, id)
+	return idx.LookupReported(id)
 }
 
 // protoToSet rebuilds a set from elements sent in any order, refusing one sent
@@ -862,7 +862,7 @@ func protoToQuantity(pq *JQuantity, idx *symbols.Index, sem *semantics.Model) (r
 	if idx == nil || sem == nil {
 		return runtime.Value{}, fmt.Errorf("%w: %s", errQuantityNeedsIndex, pq.ValueType)
 	}
-	matches := identity.ReportedElements(idx, pq.ValueType)
+	matches := idx.LookupReported(pq.ValueType)
 	if len(matches) != 1 {
 		return runtime.Value{}, fmt.Errorf("%w: %s", runtime.ErrNotAQuantityValueType, pq.ValueType)
 	}
@@ -1152,7 +1152,7 @@ func shortUnitReadings(names []*ast.QualifiedName, idx *symbols.Index, sem *sema
 func unitsNamed(name string, idx *symbols.Index, sem *semantics.Model) []*symbols.Symbol {
 	var units []*symbols.Symbol
 	for _, fqn := range idx.FQNsEndingIn(name, math.MaxInt) {
-		for _, sym := range identity.ReportedElements(idx, fqn) {
+		for _, sym := range idx.LookupReported(fqn) {
 			if unit, ok := measurementRefOf(sym, sem); ok && !slices.Contains(units, unit) {
 				units = append(units, unit)
 			}
@@ -1322,7 +1322,7 @@ func enumLiteralFromProto(rt *runtime.Context, lit *JEnumLiteral, idx *symbols.I
 	if idx == nil {
 		return runtime.Value{}, fmt.Errorf("enumeration literal %s: no model to resolve it against", lit.LiteralId)
 	}
-	for _, sym := range identity.ReportedElements(idx, lit.LiteralId) {
+	for _, sym := range idx.LookupReported(lit.LiteralId) {
 		if semantics.EnumerationOwning(sym) == nil {
 			continue
 		}
