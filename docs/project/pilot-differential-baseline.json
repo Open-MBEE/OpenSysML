@@ -68,8 +68,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 74,
-        "digest": "sha256:25fc6118410b146caee50929fd5e29926471ab9714b1dca96074e7ca3359ecd0"
+        "files": 73,
+        "digest": "sha256:8d79546d5daa868cc590635b1a443053819b604e25bc67b043d4ea60a527b6e5"
       },
       {
         "name": "probes",
@@ -89,14 +89,14 @@
     "recorded": "2026-12-06"
   },
   "totals": {
-    "files": 946,
+    "files": 945,
     "filesFullyAgreeing": 546,
     "agreement": 1119,
     "severityMismatch": 8,
     "openSysMLOnly": 146,
-    "pilotOnly": 2470,
+    "pilotOnly": 2469,
     "openSysMLDiagnostics": 1273,
-    "pilotDiagnostics": 3597
+    "pilotDiagnostics": 3596
   },
   "roots": [
     {
@@ -510,14 +510,14 @@
             },
             {
               "line": 15,
-              "severity": "error",
-              "category": "unmapped",
+              "severity": "warning",
+              "category": "kind-mismatch",
               "count": 1
             },
             {
               "line": 16,
-              "severity": "error",
-              "category": "unmapped",
+              "severity": "warning",
+              "category": "kind-mismatch",
               "count": 1
             },
             {
@@ -17715,14 +17715,14 @@
       "name": "examples",
       "dir": "examples",
       "totals": {
-        "files": 74,
+        "files": 73,
         "filesFullyAgreeing": 62,
         "agreement": 4,
         "severityMismatch": 0,
         "openSysMLOnly": 34,
-        "pilotOnly": 89,
+        "pilotOnly": 88,
         "openSysMLDiagnostics": 38,
-        "pilotDiagnostics": 93
+        "pilotDiagnostics": 92
       },
       "files": [
         {
@@ -17978,20 +17978,6 @@
             },
             {
               "line": 438,
-              "severity": "warning",
-              "category": "kind-mismatch",
-              "count": 1
-            }
-          ]
-        },
-        {
-          "path": "npr7120-demo/npr7120-demo.sysml",
-          "agreement": [],
-          "severityMismatch": [],
-          "openSysMLOnly": [],
-          "pilotOnly": [
-            {
-              "line": 202,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
@@ -18568,11 +18554,6 @@
     {
       "side": "opensysml",
       "message": "Duplicate of inherited member name 'limit' from R",
-      "count": 2
-    },
-    {
-      "side": "opensysml",
-      "message": "operator '+' is not defined for String and Natural",
       "count": 2
     },
     {
@@ -25513,14 +25494,14 @@
       }
     ],
     "totals": {
-      "files": 946,
+      "files": 945,
       "filesFullyAgreeing": 547,
       "agreement": 1119,
       "severityMismatch": 8,
       "openSysMLOnly": 145,
-      "pilotOnly": 2470,
+      "pilotOnly": 2469,
       "openSysMLDiagnostics": 1272,
-      "pilotDiagnostics": 3597
+      "pilotDiagnostics": 3596
     },
     "findings": [
       {

@@ -313,7 +313,7 @@ errors — the pair sits in severity-only rather than either side changing what 
 
 Per category, the only-ours totals are: `training` 1 `multiplicity`; `pilot-examples` 4
 `unmapped`, 26 `unresolved-reference`, 2 `units`, 1 `kind-mismatch`, 1 `multiplicity`; `pilot-validation`
-3 `unresolved-reference`; `kerml-examples` 9 `unmapped`, 3 `unresolved-reference`; `testdata` 8 `unmapped`,
+3 `unresolved-reference`; `kerml-examples` 7 `unmapped`, 2 `kind-mismatch`, 3 `unresolved-reference`; `testdata` 8 `unmapped`,
 1 `unresolved-reference`, 2 `multiplicity`; `examples` 29
 `unmapped`, 2 `kind-mismatch`, 2 `multiplicity`, 1 `unresolved-reference`; `probes` 6 `unmapped`; `spec-examples` 5 `syntax`,
 39 `unresolved-reference`, 1 `unmapped`. Only-pilot: `testdata` 14 `kind-mismatch`, 17 `unmapped`,
@@ -323,6 +323,37 @@ Per category, the only-ours totals are: `training` 1 `multiplicity`; `pilot-exam
 The `spec-examples` figures are dominated by fragments: the specification's examples leave
 cross-example names undeclared, and the pilot's typing and EMF cascade follows each one; every
 file is adjudicated in [spec-examples.md](spec-examples.md).
+
+### Collection specification-typing round
+
+A finding that rests only on a type OpenSysML infers for a collection operation, where the
+specification's own typing violates nothing, is a warning rather than an error. The rule reaches
+one file of the reference corpora, `kerml-examples/Simple Tests/Expressions.kerml`, lines 15 and
+16: `c = x->collect {in xx; xx + 1};` and `c1 = x.{in xx; xx + 1};`. `xx` is declared without a
+type, so by the specification it is typed `Anything` and `xx + 1` is well formed; that `xx` is the
+`String` of `x` is the inference of the
+[collection-body element typing round](#collection-body-element-typing-round). Both reports stay,
+at the same lines, as warnings that name the inferred type. The pilot's `validate-kerml` reports
+nothing on either line, as before, so the two rows remain only ours and one-sided by design; they
+no longer contradict the pilot's acceptance of the file. Line 12's `-x` is unchanged: `x` is typed
+by declaration, so it stays an error.
+
+The two rows move category as well as severity, `unmapped` to `kind-mismatch`, because the warning
+names the inferred type and the category is read from the message. The message table loses its
+`operator '+' is not defined for String and Natural` entry (count 2) for the same reason: it lists
+`unmapped` messages only. No count of files, agreements or one-sided diagnostics moves, and no
+other file's entry changes.
+
+| Count | Before | Now |
+|---|---:|---:|
+| `kerml-examples` only-ours `unmapped` | 9 | **7** |
+| `kerml-examples` only-ours `kind-mismatch` | 0 | **2** |
+| `Expressions.kerml` lines 15, 16 severity | error | **warning** |
+| unmapped, our side | 90 | **88** |
+| distinct `unmapped` messages | 1377 | **1376** |
+
+The Xpect harness moves three rows with it, recorded in
+[pilot-xpect.md](pilot-xpect.md#noerrors--273-of-277-agree).
 
 ### Accept node usage declaration round
 
@@ -1096,7 +1127,7 @@ so the expression has no value. It is **ours, one-sided by design**: the operand
 unchanged, and the round only lets it see a parameter it could not type before. Recorded in the
 pilot-corpora ratchet (`Expressions.kerml` 0 → 2) and here; the Xpect harness moves one row, the
 file's `noErrors` (1268 agree / 57 disagree → 1267 / 58), recorded in
-[pilot-xpect.md](pilot-xpect.md#noerrors--271-of-277-agree).
+[pilot-xpect.md](pilot-xpect.md#noerrors--273-of-277-agree).
 
 | Count | Before | Now |
 |---|---:|---:|
@@ -1466,7 +1497,7 @@ overall count 2451 → **2458**, with no movement in any other root or column.
 | only pilot | **2470** |
 | pilot diagnostics | **3597** |
 | severity-only | **8** |
-| unmapped, our side | **90** |
+| unmapped, our side | **88** |
 | kerml-examples: only ours | **12** |
 | pilot-examples: only ours | **34** |
 | examples: only pilot | **89** |
