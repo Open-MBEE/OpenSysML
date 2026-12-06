@@ -193,7 +193,7 @@ func BuildOver(catalog func() *Catalog, model *semantics.Model, res *resolve.Res
 	b := newBuilder(model, res)
 	b.catalog = catalog
 	t := &Table{infos: make(map[*symbols.Symbol]*Info)}
-	syms := collectSymbols(roots)
+	syms := symbols.CollectSymbols(roots...)
 	// `about` annotations may target elements outside the roots — bundled
 	// library ones included — and those targets still carry the identity
 	// their annotations declare. A ProjectRef binds the target's whole
@@ -201,7 +201,7 @@ func BuildOver(catalog func() *Catalog, model *semantics.Model, res *resolve.Res
 	for _, sym := range model.AboutAnnotatedSymbols() {
 		syms = append(syms, sym)
 		if hasProjectRefSite(model, sym) {
-			syms = append(syms, collectSymbols([]*symbols.Scope{sym.Scope})...)
+			syms = append(syms, symbols.CollectSymbols(sym.Scope)...)
 		}
 	}
 	for _, sym := range syms {
@@ -423,37 +423,6 @@ func siteString(site semantics.AnnotationSite, feature string) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-// collectSymbols visits every symbol of the scope subtrees exactly once, in
-// declaration order.
-func collectSymbols(roots []*symbols.Scope) []*symbols.Symbol {
-	seenSyms := make(map[*symbols.Symbol]bool)
-	seenScopes := make(map[*symbols.Scope]bool)
-	var out []*symbols.Symbol
-	var walk func(*symbols.Scope)
-	walk = func(scope *symbols.Scope) {
-		if scope == nil || seenScopes[scope] {
-			return
-		}
-		seenScopes[scope] = true
-		scope.ForEachMember(func(sym *symbols.Symbol) bool {
-			if sym == nil || seenSyms[sym] {
-				return true
-			}
-			seenSyms[sym] = true
-			out = append(out, sym)
-			walk(sym.Scope)
-			return true
-		})
-		for _, child := range scope.Children() {
-			walk(child)
-		}
-	}
-	for _, root := range roots {
-		walk(root)
-	}
-	return out
 }
 
 // qualifiedName is the symbol's qualified name as the model derives it (a metadata body feature's under

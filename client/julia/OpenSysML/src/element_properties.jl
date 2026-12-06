@@ -48,8 +48,8 @@ is_answered(property::ElementProperty) = isempty(property.unsupported)
 """
     ExcludedDocument
 
-A document a read left out of the model: one the parser could not read whole, or one
-declaring an element another document already declares. `error` says why.
+A document a read left out of the model: one the parser could not read whole, one the element
+form cannot write, or one declaring an element an earlier document declares. `error` says why.
 """
 struct ExcludedDocument
     document::String

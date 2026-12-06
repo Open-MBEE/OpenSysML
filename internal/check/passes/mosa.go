@@ -326,9 +326,9 @@ func (a *mosaAudit) conformanceEnds(sym *symbols.Symbol) (standards, conformant 
 		}
 		switch {
 		case a.annotatedWith(end, mosaConformsToMetadata):
-			standards = append(standards, a.referents(end, u)...)
+			standards = append(standards, endReferents(a.ctx, end, u)...)
 		case a.annotatedWith(end, mosaConformantMetadata):
-			conformant = append(conformant, a.referents(end, u)...)
+			conformant = append(conformant, endReferents(a.ctx, end, u)...)
 		}
 	}
 	return standards, conformant, true
@@ -397,8 +397,8 @@ func (a *mosaAudit) bodyEnds(sym *symbols.Symbol) []*symbols.Symbol {
 	return ends
 }
 
-// referents resolves the features an end refers to or subsets.
-func (a *mosaAudit) referents(sym *symbols.Symbol, usage *ast.Usage) []*symbols.Symbol {
+// endReferents resolves the features an end refers to or subsets.
+func endReferents(ctx *Context, sym *symbols.Symbol, usage *ast.Usage) []*symbols.Symbol {
 	var out []*symbols.Symbol
 	for _, rel := range usage.Relationships {
 		if rel == nil || rel.Target == nil {
@@ -407,7 +407,7 @@ func (a *mosaAudit) referents(sym *symbols.Symbol, usage *ast.Usage) []*symbols.
 		if rel.Kind != ast.RelReferences && rel.Kind != ast.RelSubsets {
 			continue
 		}
-		if target, ok := a.ctx.Resolver().ResolveTarget(sym.OwnerScope, rel.Target); ok && target != nil {
+		if target, ok := ctx.Resolver().ResolveTarget(sym.OwnerScope, rel.Target); ok && target != nil {
 			out = append(out, target)
 		}
 	}

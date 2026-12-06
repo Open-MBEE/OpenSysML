@@ -18,8 +18,8 @@ type ElementProperties struct {
 	ExcludedDocuments []ExcludedDocument
 }
 
-// ExcludedDocument is a document ElementProperties left out of the model: one the
-// parser could not read whole, or one declaring a top-level name again.
+// ExcludedDocument is a document ElementProperties left out of the model: one the parser could not
+// read whole, one the element form cannot write, or one declaring an element an earlier document declares.
 type ExcludedDocument struct {
 	Document string
 	Error    string
