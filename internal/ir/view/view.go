@@ -14,6 +14,7 @@ package view
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -158,7 +159,7 @@ type Renderer struct {
 	// depth, when set, overrides the depth every view states (SetDepth).
 	depth int
 	// filters caches each view's filter conditions for its walks.
-	filters map[*symbols.Symbol][]symbols.ElementFilter
+	filters map[*symbols.Symbol]walkFilter
 	// queryMembers reuses effective members across drawn-set queries of one model.
 	queryMembers           map[*symbols.Symbol][]*symbols.Symbol
 	queryGraph             *treeQueryGraph
@@ -393,6 +394,9 @@ type Node struct {
 	// the notation prefixes its name with `^`, and a folding that hides it hides nothing
 	// of the owner's. A redefining usage the owner declares is its own, not inherited.
 	Inherited bool
+	// InheritedBy is the owner an inherited node is drawn as a member of — a case's role,
+	// a state or step of a general's body: a Layout about its name there places it.
+	InheritedBy Origin
 	// Parallel marks a state whose substates run in parallel (`state s parallel { … }`):
 	// the notation writes «parallel» after the name in its name compartment.
 	Parallel bool
@@ -437,6 +441,8 @@ type Node struct {
 	Verdict string
 	// verdictStyled marks a Style taken from the Verdict, not from the model.
 	verdictStyled bool
+	// step marks a node of a behavior's flow, which the nodes its edges reach place when it has no name.
+	step bool
 }
 
 // Port is a feature drawn on a node's border: an input or output pin of an
@@ -549,6 +555,9 @@ type Edge struct {
 	// Origin is where the connection, transition, succession or flow was
 	// declared, the zero Origin for one with no locatable declaration.
 	Origin Origin
+	// InheritedBy is the owner the edge of an inherited member is drawn for — a case's
+	// role: a Route naming the member as that owner's steers it.
+	InheritedBy Origin
 	// Route is the waypoints the edge follows, from the Route annotation of the
 	// element it was declared as; empty leaves the routing to the writer.
 	Route []Point
@@ -560,6 +569,8 @@ type Edge struct {
 	openFrom, openTo bool
 	// row is the compartment row a folded membership edge leaves, greyed once the edge is drawn.
 	row string
+	// libraryMember marks the membership of a usage the standard library declares.
+	libraryMember bool
 }
 
 // Rendering is what a view or run renders to. It is a value, not a live view of
@@ -595,13 +606,15 @@ type Rendering struct {
 	// recorded them.
 	Lanes []Lane
 	// Header is what a query-result rendering states about its run, in the
-	// order the QVTS library declares the attributes; nil for every other view.
+	// order the QVTSView library declares the attributes; nil for every other view.
 	Header []HeaderField
 	// RowOrigins is where each row's element was declared, one entry per row.
 	RowOrigins []Origin
 	// Shown is the optional notation elements the view's rendering shows, read
 	// from the rendering the view states; nil is DefaultShown.
 	Shown Shown
+	// Depth is the depth the caller rendered with in place of the view's own, 0 for the view's.
+	Depth int
 	// Canvas is the drawing surface the view states, nil for a view stating
 	// none.
 	Canvas *Canvas
@@ -624,6 +637,12 @@ type Rendering struct {
 	// Included is where each element drawn by SetIncluded rather than by the
 	// view was declared, in the order the renderer was given them.
 	Included []Origin
+	// IncludedPastFilters is where each included element the view's filter conditions
+	// reject was declared: the walk draws it where it reaches it, by SetIncluded alone.
+	IncludedPastFilters []Origin
+	// includeDrew is set when the included elements changed what the rendering draws:
+	// one the view draws anyway, as a node or as a line, changes nothing.
+	includeDrew bool
 	// depthCut counts the elements a depth bound kept the walk from drawing.
 	depthCut int
 
@@ -698,7 +717,33 @@ func (r *Rendering) Positioned() bool {
 // recognized kind this package does not produce is an *UnsupportedKindError —
 // never another kind's rendering.
 func (r *Renderer) Render(view *symbols.Symbol) (*Rendering, error) {
-	return r.render(view, newDrawn(), false)
+	out, err := r.render(view, newDrawn(), false)
+	if err != nil || len(r.included) == 0 {
+		return out, err
+	}
+	// What the included elements drew is what the view's own rendering lacks.
+	included := r.included
+	r.included = nil
+	own, err := r.render(view, newDrawn(), false)
+	r.included = included
+	if err != nil {
+		return nil, err
+	}
+	out.includeDrew = !out.drawsAs(own)
+	return out, nil
+}
+
+// drawsAs reports whether r draws what other does: the same nodes, edges, cells and annotations,
+// whatever each was asked to include and whatever it reports of what it left out.
+func (r *Rendering) drawsAs(other *Rendering) bool {
+	drawing := func(r *Rendering) *Rendering {
+		return &Rendering{
+			Kind: r.Kind, Roots: r.Roots, Edges: r.Edges, Lanes: r.Lanes, Header: r.Header,
+			Columns: r.Columns, Rows: r.Rows, RowOrigins: r.RowOrigins,
+			Canvas: r.Canvas, Notes: r.Notes, Pictures: r.Pictures, Frame: r.Frame,
+		}
+	}
+	return reflect.DeepEqual(drawing(r), drawing(other))
 }
 
 // Drawn is what the rendering draws, for the edits that apply to it.
@@ -719,8 +764,15 @@ func (r *Renderer) render(view *symbols.Symbol, drawn *Drawn, query bool) (*Rend
 	if err != nil {
 		return nil, err
 	}
-	out := &Rendering{View: r.notationName(view), Kind: kind, Stated: stated, Shown: r.shownOf(view), drawn: drawn, query: query}
+	out := &Rendering{View: r.notationName(view), Kind: kind, Stated: stated, Shown: r.shownOf(view), Depth: r.depth, drawn: drawn, query: query}
 	exposed = r.withIncluded(exposed, out)
+	if filters := r.walkFilters(view); !filters.none() {
+		for _, sym := range r.included {
+			if sym != nil && !r.passes(filters, sym) {
+				out.IncludedPastFilters = append(out.IncludedPastFilters, symbolOrigin(sym))
+			}
+		}
+	}
 	switch kind {
 	case KindTree:
 		r.renderTree(view, exposed, out)
@@ -1264,6 +1316,16 @@ func referenceText(node ast.Node) string {
 // target, an accepted signal, a `via` port) as the notation does.
 func notationName(fqn string) string {
 	return source.QualifiedNameText(fqn)
+}
+
+// payloadName is the name a flow's payload goes by: the one its `of` clause writes, else the one a
+// payload declared without a name takes from the feature it redefines (`of :>> payload : T`).
+func payloadName(ends *ast.FlowEnds) string {
+	if name := qualifiedText(ends.Payload); name != "" {
+		return name
+	}
+	name, _ := ast.EffectiveName(ends.PayloadDecl)
+	return name
 }
 
 // qualifiedText renders a name reference as it was written, dotted chains

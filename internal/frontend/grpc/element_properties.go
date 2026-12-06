@@ -45,6 +45,9 @@ func (s *Service) GetElementProperties(ctx context.Context, req *pb.GetElementPr
 	}
 	// The reader is built once for every call on the model, so it is not abandoned midway.
 	reader := cached.elementReader()
+	if req.IncludeImplied && s.capabilities.has(CapabilityElementPropertiesImplied) {
+		reader = cached.impliedElementReader()
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -70,12 +73,26 @@ func (s *Service) elementProperties(reader *elementReader, req *pb.GetElementPro
 			return reader.read(sym, req.Properties)
 		}
 	}
+	if !ok && req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID && s.capabilities.has(CapabilitySymbolLookupKind) {
+		if err := reader.model.UnrecordedID(req.ElementId); err != nil {
+			return &pb.GetElementPropertiesResponse{Error: fmt.Sprintf("element not found: %v", err)}
+		}
+	}
 	id := req.ElementId
 	if ok && sym.Named() && sym.Kind != symbols.SymbolAlias {
 		// An alias's name reads as the element it names; its own id is the Membership's.
 		id = reader.model.Index.GetFQN(sym)
 	}
+	if !ok && !s.looksUpByID(req) && reader.model.Index.BelowWorkspaceRoot(id) {
+		// The model's namespace of a library's name is the one the name is read under.
+		return &pb.GetElementPropertiesResponse{Error: fmt.Sprintf("element not found: %s", id)}
+	}
 	return libraryElementProperties(id, req.Properties, s.looksUpByName(req))
+}
+
+// looksUpByID reports whether the request reads its element by id alone.
+func (s *Service) looksUpByID(req *pb.GetElementPropertiesRequest) bool {
+	return s.capabilities.has(CapabilitySymbolLookupKind) && req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID
 }
 
 // lookupElement finds the symbol a request names, as the lookup kind it states; without
@@ -152,10 +169,31 @@ type elementReader struct {
 // elementReader is the model's symbol-backed property reader, built on first use.
 func (m *CachedModel) elementReader() *elementReader {
 	m.elementReaderOnce.Do(func() {
+		m.elementReaderValue = m.newElementReader(false)
+	})
+	return m.elementReaderValue
+}
+
+// impliedElementReader is elementReader over the model with its implied relationships included
+// (KerML 8.3.2.1: every element states isImpliedIncluded and owns the ones it implies), built on first use.
+func (m *CachedModel) impliedElementReader() *elementReader {
+	m.impliedElementReaderOnce.Do(func() {
+		m.impliedElementReaderValue = m.newElementReader(true)
+	})
+	return m.impliedElementReaderValue
+}
+
+// newElementReader builds a property reader over the model's symbols, its semantic model including
+// the implied relationships or leaving them out for every element alike.
+func (m *CachedModel) newElementReader(includeImplied bool) *elementReader {
+	{
 		resolver := resolve.New(m.Index)
 		// References are read through the resolver's record of the documents (referencedSymbol), made
 		// with the semantic model attached so what a redefinition masks (KerML 8.3.3.3.6) is not inherited by name.
 		sem := semantics.NewModel(resolver)
+		if includeImplied {
+			sem.IncludeImpliedRelationships()
+		}
 		resolver.SetModel(sem)
 		for _, doc := range m.Documents {
 			if doc != nil && doc.Source != nil && doc.Root != nil {
@@ -182,9 +220,8 @@ func (m *CachedModel) elementReader() *elementReader {
 			reader.exclusions = append(reader.exclusions, left)
 			reader.excluded[left.Document] = left
 		}
-		m.elementReaderValue = reader
-	})
-	return m.elementReaderValue
+		return reader
+	}
 }
 
 // readable is the first of syms a document the model is read with declares, else the first.

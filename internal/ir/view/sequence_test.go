@@ -753,3 +753,34 @@ func TestSequenceRenderingDrawsSuccessionChainInCausalOrder(t *testing.T) {
 		})
 	}
 }
+
+// A payload declared without a name is labeled by the name of the feature it redefines; one that
+// only subsets a feature takes no name, and is labeled by its type as `of T` is.
+func TestSequenceLabelsAPayloadDeclaredWithoutAName(t *testing.T) {
+	src := `package Signals {
+	item def Ping;
+}
+package Talk {
+	private import Signals::*;
+	occurrence def Handshake {
+		part caller { event occurrence sent; event occurrence resent; }
+		part callee { event occurrence taken; event occurrence retaken; }
+		message of :>> payload : Ping from caller.sent to callee.taken;
+		message of :> payload : Ping from caller.resent to callee.retaken;
+	}
+}
+package Views {
+	private import StandardViewDefinitions::*;
+	view handshakeView : SequenceView {
+		expose Talk::Handshake;
+	}
+}`
+	r, idx := loadSources(t, []string{"unnamed-payload.sysml"}, [][]byte{[]byte(src)})
+	rendering, err := r.Render(lookup(t, idx, "Views::handshakeView"))
+	if err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	if got := messageLabels(rendering); !slices.Equal(got, []string{"of payload : Ping", "of Ping"}) {
+		t.Errorf("messages = %v, want the redefined feature's name, then the type alone", got)
+	}
+}

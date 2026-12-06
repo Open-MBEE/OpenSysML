@@ -124,10 +124,44 @@ func apiJSONElementsWithOptions(graph *rdf.Graph, options APIJSONOptions) ([]api
 	return elements, nil
 }
 
+// libraryStubsOfOneType states each library stub of several rdf:types as the most specific of
+// them, the metaclass the notation reader takes it for; one with no such type is left as it is.
+func libraryStubsOfOneType(graph *rdf.Graph) *rdf.Graph {
+	specific := map[rdf.Term]string{}
+	for _, subject := range graph.SubjectsView() {
+		types := graph.ObjectsView(subject, rdf.RDFType)
+		if len(types) < 2 || !LibraryReference(graph, subject) {
+			continue
+		}
+		classes := make([]string, len(types))
+		for i, class := range types {
+			classes[i] = class.Value
+		}
+		if class, ok := ontology.MostSpecific(classes); ok {
+			specific[subject] = class
+		}
+	}
+	if len(specific) == 0 {
+		return graph
+	}
+	triples := make([]rdf.Triple, 0, graph.Len())
+	for _, triple := range graph.Triples() {
+		class, stub := specific[triple.Subject]
+		if stub && triple.Predicate.Value == rdf.RDFType && triple.Object.Value != class {
+			continue
+		}
+		triples = append(triples, triple)
+	}
+	return rdf.NewGraphOf(triples, graph.Prefixes)
+}
+
 // apiJSONSettledWriter settles a graph for the element writer and returns both:
 // the collections the writer reads and the indexes it derives names with.
 func apiJSONSettledWriter(graph *rdf.Graph, options APIJSONOptions) (*rdf.Graph, *apiJSONElementWriter, error) {
-	wrapped, err := withRootNamespace(graph)
+	if options.Interchange {
+		graph = withUnresolvedReferenceCarriers(graph)
+	}
+	wrapped, err := withRootNamespace(libraryStubsOfOneType(graph))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -197,10 +231,10 @@ func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(api
 		if projection != nil && !projection.Matches(subject) {
 			continue
 		}
-		// The element form holds the model's own elements only; a library element
-		// stays a bare reference, as an ownerless element there is a root (the OMG API JSON shape).
+		// The element form holds the model's own elements only. A library element stays a bare
+		// reference unless nothing else names it: no bundled id, and no table receiving its name.
 		library := LibraryReference(settled, subject)
-		if library && !options.IncludeLibraryStubs {
+		if library && !options.IncludeLibraryStubs && (options.LibraryReferences != nil || bundledLibraryID(subject)) {
 			continue
 		}
 		if id, _ := rdf.SubjectID(subject); library && reached != nil && !reached[id] {
@@ -224,6 +258,9 @@ func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(api
 				}
 				return !settled.HasProperty(subject, rdf.SysML+member.key)
 			})
+		}
+		if library && options.Interchange && !options.IncludeLibraryStubs {
+			element = interchangeLibraryStub(settled.Type(subject), element)
 		}
 		if referenced != nil {
 			apiJSONNoteReferencedIDs(referenced, element)
@@ -526,6 +563,9 @@ func (w *apiJSONElementWriter) element(subject rdf.Term) (apiJSONObject, error) 
 			)
 			if derived, ok := w.derivedOverStated(subject, metaclass, key); ok {
 				value, keep = derived, true
+			}
+			if keep && w.connectorEndUnanswered(subject, metaclass, key) {
+				value, keep = nil, false
 			}
 			comparison, err := apiJSONPropertyValuesEqual(
 				w.graph, w.nameIndex, subject, predicate, key, metaclass, value, keep, w.comparisonCache,
@@ -1244,7 +1284,12 @@ func apiJSONSysMLValue(
 	if key == "chainingFeature" {
 		ordered := apiJSONOrderedFeatureChain(graph, nameIndex, subject)
 		if len(ordered) > 0 {
-			return apiJSONValues(subject, key, ordered, objectProperty)
+			value, err := apiJSONValues(subject, key, ordered, objectProperty)
+			if _, list := value.([]any); err == nil && !list && propertyKnown && property.Many {
+				// A one-link chain is still the list Feature::chainingFeature is.
+				value = []any{value}
+			}
+			return value, err
 		}
 	}
 	objects := graph.ObjectsView(subject, predicate)
@@ -1369,6 +1414,27 @@ func apiJSONResolveUnresolvedProperty(
 		return nil, property.Lower == 0
 	}
 	return nil, false
+}
+
+// connectorEndUnanswered reports the resolved end a connector states beside one it names and nothing resolves:
+// the element form answers neither (KerML 8.3.4.5.3), and the mapping values carry it for the way back. A
+// resolved first end stays the Relationship::source, as the semantic model answers it.
+func (w *apiJSONElementWriter) connectorEndUnanswered(subject rdf.Term, metaclass, key string) bool {
+	switch key {
+	case pSourceFeature, pTargetFeature, pSource, pTarget:
+	default:
+		return false
+	}
+	if !ontology.IsAncestorOrSelf(apiJSONOntologyMetaclass(metaclass), "Connector") {
+		return false
+	}
+	named := func(end string) bool {
+		return slices.ContainsFunc(w.graph.ObjectsView(subject, rdf.SysML+end), rdf.Term.IsLiteral)
+	}
+	if named(pSourceFeature) {
+		return true
+	}
+	return key != pSource && named(pTargetFeature)
 }
 
 // apiJSONValues spells a property's objects as the key's value: one object a

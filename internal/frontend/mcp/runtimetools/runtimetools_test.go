@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -300,7 +301,7 @@ func TestEveryToolTakingAModelTakesPathsAndSources(t *testing.T) {
 		t.Errorf("%d tools take a model, want the model tools: %v", modelTools, names)
 	}
 	slices.Sort(names)
-	want := []string{"apply_edits", "check_behavior", "compare_results", "convert", "diagnostics", "element_properties", "evaluate", "evaluate_calc", "execute_action", "execute_state", "explain_diagnostic", "export_graphs", "import_data", "instance_paths", "instantiate", "list_engines", "migrate", "parse", "query", "record_run", "reference_lookup", "reference_releases", "reference_search", "render_model_document", "render_model_view", "run_analysis", "run_document_query", "run_runs", "run_sweep", "self_check", "server_info", "symbol", "validate_instance", "verify_constraint", "verify_requirement", "verify_satisfaction"}
+	want := []string{"apply_edits", "check_behavior", "compare_results", "convert", "diagnostics", "element_properties", "evaluate", "evaluate_calc", "execute_action", "execute_state", "explain_diagnostic", "export_graphs", "get_instance", "import_data", "instance_paths", "instantiate", "list_engines", "migrate", "parse", "query", "record_run", "reference_lookup", "reference_releases", "reference_search", "render_model_document", "render_model_view", "run_analysis", "run_document_query", "run_runs", "run_sweep", "self_check", "server_info", "symbol", "validate_instance", "verify_constraint", "verify_requirement", "verify_satisfaction"}
 	if !slices.Equal(names, want) {
 		t.Errorf("tools = %v, want %v", names, want)
 	}
@@ -455,6 +456,33 @@ func TestInstantiateReportsTheObject(t *testing.T) {
 	}
 	if !strings.Contains(out, "mass = 1200") {
 		t.Errorf("text lacks the mass:\n%s", out)
+	}
+}
+
+func TestGetInstanceFetchesAHeldObject(t *testing.T) {
+	h := attach(t, newService(t))
+	hash := h.parse()
+	var made pb.InstantiateResponse
+	h.ok("instantiate", map[string]any{"modelHash": hash, "symbolId": "Demo::sedan"}, &made)
+	id := made.GetInstance().GetId()
+	for name, object := range map[string]map[string]any{
+		"by id":   {"instanceId": fmt.Sprint(id)},
+		"by path": {"path": "Demo::sedan"},
+	} {
+		var resp pb.GetInstanceResponse
+		_, out := h.ok("get_instance", map[string]any{"modelHash": hash, "object": object}, &resp)
+		if resp.GetInstance().GetId() != id || len(resp.GetInstances()) != len(made.GetInstances()) {
+			t.Errorf("%s: fetched #%d with %d instances, instantiated #%d with %d", name, resp.GetInstance().GetId(), len(resp.GetInstances()), id, len(made.GetInstances()))
+		}
+		if !strings.Contains(out, "mass = 1200") {
+			t.Errorf("%s: text lacks the mass:\n%s", name, out)
+		}
+	}
+	if msg := h.fails("get_instance", map[string]any{"modelHash": hash, "object": map[string]any{"instanceId": "999"}}); !strings.Contains(msg, "NOT_FOUND") {
+		t.Errorf("an id nothing holds: %s", msg)
+	}
+	if msg := h.fails("get_instance", map[string]any{"modelHash": hash}); !strings.Contains(msg, "INVALID_ARGUMENT") {
+		t.Errorf("no object: %s", msg)
 	}
 }
 

@@ -181,7 +181,7 @@ func TestCrossFeatureFormsComeBackFromTheGraphAlone(t *testing.T) {
 	for _, want := range []string{
 		"elmt:P__Head__cart__inCart\n    a sysml:Feature ;",
 		"elmt:P__Head__cart__inCart_om\n    a sysml:OwningMembership ;",
-		"elmt:P__Body__cart__inCart\n    a sysml:AttributeUsage ;",
+		"elmt:P__Body__cart__inCart\n    a sysml:Feature ;",
 		"elmt:P__Body__cart__inCart_om\n    a sysml:OwningMembership ;",
 	} {
 		if !strings.Contains(string(turtle), want) {

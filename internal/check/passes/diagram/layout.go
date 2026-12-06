@@ -13,7 +13,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// LayoutPass validates the DiagramLayout annotations of a document: a
+// LayoutPass validates the DiagramLayout annotations of a document, and its
+// ConnectionContext annotations that follow nothing: a
 // Layout, Route, Style or Note the rendering it applies to cannot draw, a
 // binding that does not read as geometry, a Canvas stated outside the body of
 // the view it annotates, a Picture annotating anything but a view, and two
@@ -23,11 +24,12 @@ type LayoutPass struct{}
 
 // Diagnostic codes of the pass.
 const (
-	layoutUnplacedCode  = "diagram-layout-unplaced"
-	layoutValueCode     = "diagram-layout-value"
-	layoutCanvasCode    = "diagram-layout-canvas"
-	layoutDuplicateCode = "diagram-layout-duplicate"
-	viewDepthCode       = "view-depth-value"
+	layoutUnplacedCode    = "diagram-layout-unplaced"
+	layoutValueCode       = "diagram-layout-value"
+	layoutCanvasCode      = "diagram-layout-canvas"
+	layoutDuplicateCode   = "diagram-layout-duplicate"
+	viewDepthCode         = "view-depth-value"
+	connectionContextCode = "view-connection-context"
 )
 
 func (LayoutPass) Level() kit.PassLevel { return kit.LevelConstraint }
@@ -55,11 +57,13 @@ func (LayoutPass) Run(ctx *kit.Context, name string, root *ast.RootNamespace) []
 		seen[sym] = true
 		c.check(sym)
 		c.checkDepth(sym)
+		c.checkConnectionContext(sym)
 	})
 	for _, sym := range c.model.AboutAnnotatedSymbols() {
 		if !seen[sym] {
 			seen[sym] = true
 			c.check(sym)
+			c.checkConnectionContext(sym)
 		}
 	}
 	return c.diags
@@ -94,6 +98,32 @@ func (c *layoutChecker) inDoc(scope *symbols.Scope) bool {
 func (c *layoutChecker) checkDepth(sym *symbols.Symbol) {
 	for _, problem := range c.model.ViewDepthProblems(sym) {
 		c.errorf(problem.Node.Span(), viewDepthCode, "%s: %s", c.describe(sym), problem.Message)
+	}
+}
+
+// checkConnectionContext reports each ConnectionContext annotation of sym
+// that follows nothing: one that annotates no view or is stated outside the
+// view's body, and one in a view that is no interconnection view. A limit
+// that names no element is an unresolved reference already.
+func (c *layoutChecker) checkConnectionContext(sym *symbols.Symbol) {
+	for _, stated := range c.model.ConnectionContextsOf(sym) {
+		if !c.inDoc(stated.Scope) {
+			continue
+		}
+		switch {
+		case !semantics.IsView(sym):
+			c.warnf(stated.Node.Span(), connectionContextCode,
+				"ConnectionContext annotates %s, which is no view; it belongs in the body of the interconnection view it extends", c.describe(sym))
+			continue
+		case !stated.StatedInBodyOf(sym):
+			c.warnf(stated.Node.Span(), connectionContextCode,
+				"ConnectionContext about %s is stated outside its body and follows nothing; it belongs in the body of the view it extends", c.describe(sym))
+			continue
+		}
+		if kind, _, err := c.renderer.KindOf(sym); err == nil && kind != view.KindInterconnection {
+			c.warnf(stated.Node.Span(), connectionContextCode,
+				"ConnectionContext is stated in %s, which is rendered as %s; only an interconnection view follows connections", c.describe(sym), kind)
+		}
 	}
 }
 
@@ -174,10 +204,20 @@ type viewKey struct {
 	general ast.Node
 }
 
-// memberOwner is the namespace a Layout positions sym as a member of, nil for
-// an annotation of another kind or one naming no owner.
+// memberOwner is the namespace a Layout positions sym as a member of, or a Route steers or a
+// Style colours it as one where the view draws it per owner; nil for another kind or no owner.
 func (c *layoutChecker) memberOwner(site *semantics.LayoutSite, sym *symbols.Symbol) *symbols.Symbol {
-	if site.TypeFQN != semantics.LayoutFQN {
+	switch site.TypeFQN {
+	case semantics.LayoutFQN:
+	case semantics.StyleFQN:
+		if drawn, ok := c.drawnIn(site.View); !ok || !drawn.NodePerOwner(sym) && !drawn.EdgePerOwner(sym) {
+			return nil
+		}
+	case semantics.RouteFQN:
+		if drawn, ok := c.drawnIn(site.View); !ok || !drawn.EdgePerOwner(sym) {
+			return nil
+		}
+	default:
 		return nil
 	}
 	return c.model.MemberLayoutOwner(site, sym)
@@ -222,11 +262,11 @@ func (c *layoutChecker) checkPlaced(site *semantics.LayoutSite, sym *symbols.Sym
 	if !ok {
 		return
 	}
-	node := drawn.Node(sym)
+	node, edge := drawn.Node(sym), drawn.Edge(sym)
 	if owner := c.memberOwner(site, sym); owner != nil {
-		node = drawn.MemberNode(owner, sym)
+		node, edge = drawn.MemberNode(owner, sym), drawn.MemberEdge(owner, sym)
 	}
-	if !(wantNode && node) && !(wantEdge && drawn.Edge(sym)) {
+	if !(wantNode && node) && !(wantEdge && edge) {
 		c.warnf(site.Node.Span(), layoutUnplacedCode,
 			"%s %s, which the %s rendering of %s does not draw as %s",
 			verb, c.describe(sym), kind, c.describe(site.View), role)

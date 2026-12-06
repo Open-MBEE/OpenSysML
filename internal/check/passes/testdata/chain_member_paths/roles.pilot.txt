@@ -1,0 +1,11 @@
+roles.sysml:25:22: error: Couldn't resolve reference to Element 's'.
+roles.sysml:27:22: error: Couldn't resolve reference to Element 'subj'.
+roles.sysml:28:22: error: Couldn't resolve reference to Element 'subj'.
+roles.sysml:32:22: error: Couldn't resolve reference to Element 'result'.
+roles.sysml:33:28: error: Couldn't resolve reference to Element 'subj'.
+roles.sysml:34:28: error: Couldn't resolve reference to Element 'subj'.
+roles.sysml:35:28: error: Couldn't resolve reference to Element 'subj'.
+roles.sysml:36:28: error: Couldn't resolve reference to Element 'result'.
+roles.sysml:37:28: error: Couldn't resolve reference to Element 'obj'.
+roles.sysml:39:28: error: Couldn't resolve reference to Element 'subj'.
+roles.sysml:40:28: error: Couldn't resolve reference to Element 'subj'.

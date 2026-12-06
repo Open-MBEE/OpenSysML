@@ -366,23 +366,32 @@ func (m *Model) MemberNotesThrough(view *symbols.Symbol, owners []*symbols.Symbo
 	return out
 }
 
-// memberSitesOf lists the annotations of type typeFQN naming the member owner
-// has under name as owner's, then those of the declaring owner an inheriting
-// owner falls back to, each in declaration order.
+// memberSitesOf lists the annotations of type typeFQN naming owner's member name as owner's,
+// then as a general's it comes through, nearest first, then through another definition typing
+// the owner, then as the declaring owner's.
 func (m *Model) memberSitesOf(owner *symbols.Symbol, name, typeFQN string) []*LayoutSite {
 	member, ok := m.LookupMember(owner, name)
 	if !ok {
 		return nil
 	}
 	declares := sameElement(member.Owner(), owner)
+	generals := m.AllSupertypes(owner)
+	through := make([][]*LayoutSite, len(generals))
 	var owners, typing, inherited []*LayoutSite
 	for _, site := range m.LayoutSitesOf(member) {
 		if site.TypeFQN != typeFQN {
 			continue
 		}
-		switch via := m.memberSiteOwner(site, member, name); {
+		via := m.memberSiteOwner(site, member, name)
+		general := -1
+		if via != nil && !sameElement(via, member.Owner()) {
+			general = slices.IndexFunc(generals, func(general *symbols.Symbol) bool { return sameElement(via, general) })
+		}
+		switch {
 		case sameElement(via, owner), via == nil && declares:
 			owners = append(owners, site)
+		case general >= 0:
+			through[general] = append(through[general], site)
 		case via != nil && !sameElement(via, member.Owner()) && m.Conforms(via, member.Owner()) && m.locates(via, owner, member):
 			// One through a definition inheriting the member, typing the owner, is nearer than the declaration's.
 			typing = append(typing, site)
@@ -390,7 +399,38 @@ func (m *Model) memberSitesOf(owner *symbols.Symbol, name, typeFQN string) []*La
 			inherited = append(inherited, site)
 		}
 	}
-	return append(append(owners, typing...), inherited...)
+	return slices.Concat(owners, slices.Concat(through...), typing, inherited)
+}
+
+// MemberRouteOf resolves the Route of the edge drawn for the member owner has
+// under name in view, as MemberLayoutOf resolves that member's Layout.
+func (m *Model) MemberRouteOf(view, owner *symbols.Symbol, name string) (*LayoutSite, bool) {
+	sites := m.memberSitesOf(owner, name, RouteFQN)
+	return pickSite(view, slices.DeleteFunc(sites, func(site *LayoutSite) bool { return site.General != nil }))
+}
+
+// GeneralsMemberRouteOf resolves the Route owner's member name takes from a general in view
+// once owner states none of its own: what an emptied Route of owner's own overrides.
+func (m *Model) GeneralsMemberRouteOf(view, owner *symbols.Symbol, name string) (*LayoutSite, bool) {
+	return m.generalsMemberSiteOf(view, owner, name, RouteFQN)
+}
+
+// GeneralsMemberStyleOf resolves the Style owner's member name takes from a general in view
+// once owner states none of its own: what an emptied Style of owner's own overrides.
+func (m *Model) GeneralsMemberStyleOf(view, owner *symbols.Symbol, name string) (*LayoutSite, bool) {
+	return m.generalsMemberSiteOf(view, owner, name, StyleFQN)
+}
+
+// generalsMemberSiteOf is the annotation of a kind owner's member name takes from a general in view.
+func (m *Model) generalsMemberSiteOf(view, owner *symbols.Symbol, name, typeFQN string) (*LayoutSite, bool) {
+	member, ok := m.LookupMember(owner, name)
+	if !ok {
+		return nil, false
+	}
+	sites := m.memberSitesOf(owner, name, typeFQN)
+	return pickSite(view, slices.DeleteFunc(sites, func(site *LayoutSite) bool {
+		return site.General != nil || sameElement(m.memberSiteOwner(site, member, name), owner)
+	}))
 }
 
 // MemberLayoutThrough is MemberLayoutOf for the member drawn under owners, the nodes it is drawn
@@ -863,24 +903,17 @@ func (m *Model) readRoute(site *LayoutSite, bindings []MetadataBinding) {
 // readGeneral reads the general a Route body names, `ref :>> general : G;`,
 // into site.General; false when G resolves to no element.
 func (m *Model) readGeneral(site *LayoutSite) bool {
-	for _, member := range metadataBody(site.Node) {
-		usage := metadataBodyFeature(member)
-		if usage == nil || redefinedFeatureName(usage) != "general" {
-			continue
-		}
-		typeRef := typingTargetName(usage)
-		if typeRef == nil {
-			continue
-		}
-		if general := m.resolveMetadataType(valueScope(site.Scope, site.Node), typeRef); general != nil {
-			site.General = general
-			return true
-		}
-		site.Problems = append(site.Problems, LayoutProblem{Node: typeRef,
-			Message: fmt.Sprintf("Route names general %s, which resolves to no element", typeRef.Text())})
-		return false
+	typeRef := metadataFeatureTyping(site.Node, "general")
+	if typeRef == nil {
+		return true
 	}
-	return true
+	if general := m.resolveMetadataType(valueScope(site.Scope, site.Node), typeRef); general != nil {
+		site.General = general
+		return true
+	}
+	site.Problems = append(site.Problems, LayoutProblem{Node: typeRef,
+		Message: fmt.Sprintf("Route names general %s, which resolves to no element", typeRef.Text())})
+	return false
 }
 
 // typingTargetName is the name a usage's typing clause states, nil when it

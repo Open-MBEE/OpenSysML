@@ -233,14 +233,14 @@ commands:
 
       - restore_cache:
           keys:
-            - training-corpus-v1-{{ checksum "scripts/download-training-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+            - training-corpus-v1-{{ checksum "scripts/download-training-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
 
       - run:
           name: Download the OMG training corpus
           command: ./scripts/download-training-examples.sh
 
       - save_cache:
-          key: training-corpus-v1-{{ checksum "scripts/download-training-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+          key: training-corpus-v1-{{ checksum "scripts/download-training-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
           paths:
             - examples/sysml-v2-training
 
@@ -249,14 +249,14 @@ commands:
       # (tools/referee/diff) needs Java validators and is not run in CI.
       - restore_cache:
           keys:
-            - pilot-corpora-v1-{{ checksum "scripts/download-pilot-corpora.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+            - pilot-corpora-v1-{{ checksum "scripts/download-pilot-corpora.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
 
       - run:
           name: Download the OMG pilot corpora
           command: ./scripts/download-pilot-corpora.sh
 
       - save_cache:
-          key: pilot-corpora-v1-{{ checksum "scripts/download-pilot-corpora.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+          key: pilot-corpora-v1-{{ checksum "scripts/download-pilot-corpora.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
           paths:
             - examples/pilot-corpora
 
@@ -264,7 +264,7 @@ commands:
       # the PDFs are cached and the extraction reruns from them.
       - restore_cache:
           keys:
-            - spec-docs-v1-{{ checksum "scripts/download-spec-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+            - spec-docs-v1-{{ checksum "scripts/download-spec-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
 
       - run:
           name: Extract the OMG specification examples
@@ -273,7 +273,7 @@ commands:
             ./scripts/download-spec-examples.sh
 
       - save_cache:
-          key: spec-docs-v1-{{ checksum "scripts/download-spec-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+          key: spec-docs-v1-{{ checksum "scripts/download-spec-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
           paths:
             - build/spec-docs/pdf
 
@@ -324,14 +324,14 @@ commands:
       # The pilot's XMI of the standard library, gated by tests/identity.
       - restore_cache:
           keys:
-            - pilot-library-xmi-v1-{{ checksum "scripts/download-pilot-library-xmi.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+            - pilot-library-xmi-v1-{{ checksum "scripts/download-pilot-library-xmi.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
 
       - run:
           name: Download the pilot library XMI
           command: ./scripts/download-pilot-library-xmi.sh
 
       - save_cache:
-          key: pilot-library-xmi-v1-{{ checksum "scripts/download-pilot-library-xmi.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+          key: pilot-library-xmi-v1-{{ checksum "scripts/download-pilot-library-xmi.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
           paths:
             - build/pilot-library-xmi
 
@@ -398,8 +398,9 @@ jobs:
   # CircleCI auto-cancels redundant runs only off the default branch, so every
   # merge into develop queued behind the pipelines it superseded. This cancels
   # the branch's older build-test workflows. The Go jobs require it so that it
-  # runs before they take containers, which is why it never fails: without a
-  # token, or with one the API rejects, it says so and the pipeline goes on.
+  # runs before they take containers. Without a token, or with one the API
+  # rejects, it fails: a pipeline that cannot cancel must not look as if it did.
+  # An API outage is not a misconfiguration, so that one is reported and passed.
   # CIRCLE_TOKEN is taken (the release jobs read it as a GitHub token).
   cancel-superseded:
     docker:
@@ -420,10 +421,10 @@ jobs:
               *) echo "Branch ${CIRCLE_BRANCH:-?} is not an integration branch: nothing to cancel."; exit 0 ;;
             esac
             if [ -z "${CIRCLECI_API_TOKEN:-}" ]; then
-              echo "CIRCLECI_API_TOKEN is not set, so older pipelines on ${CIRCLE_BRANCH} keep running."
-              echo "A maintainer enables cancellation by adding a CircleCI personal API token as the"
-              echo "project environment variable CIRCLECI_API_TOKEN (Project Settings > Environment Variables)."
-              exit 0
+              echo "error: CIRCLECI_API_TOKEN is not set, so older pipelines on ${CIRCLE_BRANCH} cannot be cancelled." >&2
+              echo "A maintainer adds a CircleCI personal API token as the project environment variable" >&2
+              echo "CIRCLECI_API_TOKEN (Project Settings > Environment Variables)." >&2
+              exit 1
             fi
             python3 - \<<'PY'
             import datetime, json, os, sys, time, urllib.error, urllib.request
@@ -442,9 +443,9 @@ jobs:
                             return json.load(response)
                     except urllib.error.HTTPError as err:
                         if err.code in (401, 403):
-                            print(f"error: the CircleCI API rejected CIRCLECI_API_TOKEN ({err.code}); older pipelines keep running")
-                            print("The project variable needs a valid CircleCI personal API token.")
-                            sys.exit(0)
+                            print(f"error: the CircleCI API rejected CIRCLECI_API_TOKEN ({err.code}); older pipelines keep running", file=sys.stderr)
+                            print("The project variable needs a valid CircleCI personal API token.", file=sys.stderr)
+                            sys.exit(1)
                         failure = f"HTTP {err.code}"
                     except (urllib.error.URLError, TimeoutError) as err:
                         failure = str(err)
@@ -592,11 +593,14 @@ jobs:
               exit 1
             fi
 
+      # no_output_timeout: go vet prints nothing while it passes, and the two runs take 8 to 10 minutes,
+      # which is CircleCI's 10m default.
       - run:
           name: Run Go vet
           command: |
             go vet ./...
             go vet -C tools ./...
+          no_output_timeout: 30m
 
       - run:
           name: Check documentation links
@@ -871,8 +875,8 @@ jobs:
         description: Halt on a verified tree; set only where nothing downstream reads this job's output.
     executor: go-executor
     resource_class: large
-    # The race test's shards but the runtime's corpus ones: without -race the runtime runs whole in about 19 minutes.
-    parallelism: 21
+    # One node per race shard and two of coverage's own (the Makefile's COVERAGE_SHARDS): the runtime and cmd/sysml whole each passed this job's 30 minutes.
+    parallelism: 25
     steps:
       - checkout
       - rehearsal-checkout-tag
@@ -893,9 +897,9 @@ jobs:
       - run:
           name: Write this shard's coverage profile
           command: |
-            # tests/export and tests/corpus whole overran 30 minutes, so make coverage-shard splits them by test name.
-            # cmd/sysml has its own node: its exploration budgets took 23-30 minutes on the rest node.
-            shards=(runtime model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli)
+            # internal/exec/runtime, cmd/sysml, tests/export and tests/corpus whole overran 30 minutes, so make coverage-shard splits them by test name:
+            # runtime-robustness and cli-exploration, which only this job has, run the first two's robustness and exploration tests.
+            shards=(runtime runtime-corpus runtime-exploration model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli runtime-robustness cli-exploration)
             if [ "$CIRCLE_NODE_TOTAL" != "${#shards[@]}" ]; then
               echo "error: parallelism is $CIRCLE_NODE_TOTAL, but the Makefile's COVERAGE_SHARDS has ${#shards[@]} shards" >&2
               exit 1
@@ -1024,14 +1028,14 @@ jobs:
       # a pin bump without regenerating it fails here.
       - restore_cache:
           keys:
-            - pilot-metamodel-v1-{{ checksum "scripts/download-pilot-metamodel.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+            - pilot-metamodel-v1-{{ checksum "scripts/download-pilot-metamodel.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
 
       - run:
           name: Download the pilot metamodel
           command: ./scripts/download-pilot-metamodel.sh
 
       - save_cache:
-          key: pilot-metamodel-v1-{{ checksum "scripts/download-pilot-metamodel.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+          key: pilot-metamodel-v1-{{ checksum "scripts/download-pilot-metamodel.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
           paths:
             - build/pilot-metamodel
 
@@ -1740,12 +1744,13 @@ jobs:
     steps:
       # The SDK image runs as root and carries neither make nor an SSH client for checkout,
       # nor the solver the verdict-notes test asks the service a question with, nor the
-      # Python the gates and the cache lock interop tests run.
+      # Python the gates and the cache lock interop tests run, nor the version parser
+      # check_version.py reads a release tag with.
       - run:
           name: Install build prerequisites
           command: |
             apt-get update
-            apt-get install -y --no-install-recommends ca-certificates curl git make openssh-client python3 z3
+            apt-get install -y --no-install-recommends ca-certificates curl git make openssh-client python3 python3-packaging z3
             z3 --version
 
       - checkout
@@ -1781,6 +1786,7 @@ jobs:
           command: make build-grpc
 
       # A test that needs the service, a solver or Python fails rather than skips without it.
+      # Root gives up its override of file permissions, which the tests of what they refuse need.
       - run:
           name: Run .NET client tests
           command: |
@@ -1788,7 +1794,7 @@ jobs:
             OPENSYSML_REQUIRE_SERVICE=1 \
             OPENSYSML_REQUIRE_INTEROP=1 \
             OPENSYSML_REQUIRE_SMT=1 \
-              make dotnet-test
+              setpriv --bounding-set -dac_override,-dac_read_search make dotnet-test
 
       - run:
           name: Compare the .NET conformance run with the reference runner
@@ -3199,8 +3205,8 @@ jobs:
             - run:
                 name: Sign the checksum manifest with cosign keyless
                 command: |
-                  go install github.com/sigstore/cosign/v3/cmd/cosign@v3.1.4
-                  export PATH="$(go env GOPATH)/bin:$PATH"
+                  # The release binary, held to the digest scripts/ci-install-cosign.sh pins.
+                  scripts/ci-install-cosign.sh
 
                   # Fulcio requires the 'sigstore' audience, which the ambient
                   # $CIRCLE_OIDC_TOKEN_V2 does not carry.
@@ -3219,7 +3225,6 @@ jobs:
             - run:
                 name: Verify the signature against the identity clients pin
                 command: |
-                  export PATH="$(go env GOPATH)/bin:$PATH"
                   cd dist
                   cosign verify-blob SHA256SUMS.txt \
                     --bundle SHA256SUMS.txt.bundle \
@@ -3235,7 +3240,6 @@ jobs:
             - run:
                 name: Attest the release's SLSA provenance with cosign keyless
                 command: |
-                  export PATH="$(go env GOPATH)/bin:$PATH"
                   python3 scripts/release-provenance.py \
                     --manifest dist/SHA256SUMS.txt --out dist/provenance.intoto.json
                   SIGSTORE_ID_TOKEN="$(circleci run oidc get --claims '{"aud": "sigstore"}')"
@@ -3255,7 +3259,6 @@ jobs:
             - run:
                 name: Verify the provenance names the artifacts under the identity clients pin
                 command: |
-                  export PATH="$(go env GOPATH)/bin:$PATH"
                   cd dist
                   for artifact in opensysml-linux-amd64.tar.gz grpc/sysml-grpc-linux-amd64 jupyter/sysml-jupyter-kernel-linux-amd64 wasm/sysml-wasm.wasm opensysml-*-py3-none-any.whl jupyter_opensysml_kernel-*-py3-none-*.whl npm/openmbee-opensysml-[0-9]*.tgz sbom/opensysml-linux-amd64.tar.gz.spdx.json sbom/opensysml-*-py3-none-any.whl.spdx.json sbom/sysml-wasm.wasm.spdx.json; do
                     cosign verify-blob-attestation "$artifact" \

@@ -179,7 +179,7 @@ func (m *Model) isSemanticMetadata(def *symbols.Symbol) bool {
 	if m.resolver.Index() == nil {
 		return false
 	}
-	for _, meta := range m.resolver.Index().LookupQualified(semanticMetadataFQN) {
+	for _, meta := range m.resolver.Index().LookupLibrary(semanticMetadataFQN) {
 		if meta == nil {
 			continue
 		}

@@ -126,7 +126,7 @@ func TestSymbolKindReadsNamedAndAnonymousMembers(t *testing.T) {
 		}
 		return true
 	})
-	want := []string{"actionUsage", "successionUsage", "actionUsage", "actionUsage"}
+	want := []string{"actionUsage", "successionAsUsage", "actionUsage", "actionUsage"}
 	if !slices.Equal(anonymous, want) {
 		t.Errorf("anonymous members of Demo::Lamp: symbolKind = %q, want %q", anonymous, want)
 	}

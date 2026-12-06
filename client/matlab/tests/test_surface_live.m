@@ -202,6 +202,24 @@ function test_surface_live()
     assert_equal(isstruct(walked.byName('owner').values{1}), true, 'an answered id reads back');
     assert_equal(~isempty(pairModel.elementProperties('Demo::Pair', 'connectorEnd').byName('connectorEnd').unsupported), ...
         true, 'undeclared property says why');
+    assert_equal(conn.hasCapability('element_properties_implied'), true, 'element_properties_implied advertised');
+    shorthand = opensysml.parseSource(conn, ...
+        'package P { action def Shorthand { action a1; action a2; first a1; then a2; } }');
+    members = shorthand.elementProperties('P::Shorthand', 'ownedMember').byName('ownedMember').values;
+    succession = members{cellfun(@(v) strcmp(v.metaclass, 'SuccessionAsUsage'), members)};
+    byId = struct('lookup', 'element_id');
+    ends = shorthand.elementProperties(succession.id, 'connectorEnd', byId).byName('connectorEnd').values;
+    assert_equal(numel(ends), 2, 'a succession has two ends');
+    asWritten = shorthand.elementProperties(ends{1}.id, 'ownedReferenceSubsetting', byId);
+    assert_equal(isempty(asWritten.byName('ownedReferenceSubsetting').values), true, ...
+        'the model as written leaves the first end''s reference implied');
+    withImplied = struct('lookup', 'element_id', 'includeImplied', true);
+    implied = shorthand.elementProperties(ends{1}.id, 'ownedReferenceSubsetting', withImplied);
+    implied = implied.byName('ownedReferenceSubsetting').values;
+    assert_equal(numel(implied), 1, 'the implied reference is read as an element');
+    referenced = shorthand.elementProperties(implied{1}.id, 'referencedFeature', withImplied);
+    assert_equal(referenced.byName('referencedFeature').values{1}.qualifiedName, 'P::Shorthand::a1', ...
+        'the implied reference names the first action');
     assert_equal(iscell(structuredRows), true, 'structured Model.query');
     assert_equal(~isempty(optionRows), true, 'structured query where rows');
     optionIds = cellfun(@(item) item.id, optionRows, 'UniformOutput', false);

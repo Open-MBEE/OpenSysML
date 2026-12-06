@@ -2,7 +2,9 @@ package export
 
 import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
 )
 
@@ -144,7 +146,7 @@ var kermlTypeMetaclassUsage = map[string]ast.UsageKind{
 }
 
 // kermlTypeKeyword reads kermlTypeMetaclass back to the keyword, for a graph that states none;
-// `datatype` and `function` are read the same way from the metaclass only they build.
+// `datatype`, `function` and `feature` are read the same way from the metaclass only they build.
 var kermlTypeKeyword = func() map[string]string {
 	out := map[string]string{}
 	for keyword, metaclass := range kermlTypeMetaclass {
@@ -153,6 +155,7 @@ var kermlTypeKeyword = func() map[string]string {
 	for _, keyword := range []string{"datatype", "function"} {
 		out[keywordMetaclass[keyword]] = keyword
 	}
+	out[mFeature] = "feature"
 	return out
 }()
 
@@ -254,9 +257,14 @@ func init() {
 	}
 }
 
+// kermlSymbol reports whether sym is declared in a KerML document.
+func kermlSymbol(sym *symbols.Symbol) bool {
+	return sym != nil && source.KindOf(sym.DocName) == source.KindKerML
+}
+
 // declaredMetaclass gives the metaclass a declaration outside any metadata body
-// builds, or "" for a node that declares no element of its own.
-func declaredMetaclass(decl ast.Node) string {
+// builds in a document of the given language, or "" for a node that declares no element of its own.
+func declaredMetaclass(decl ast.Node, kerml bool) string {
 	switch n := decl.(type) {
 	case *ast.Namespace:
 		return "Namespace"
@@ -269,7 +277,7 @@ func declaredMetaclass(decl ast.Node) string {
 		m, _ := definitionMetaclassOf(n)
 		return m
 	case *ast.Usage:
-		m, _ := usageMetaclassOf(n, false)
+		m, _ := usageMetaclassOf(n, false, kerml)
 		return m
 	}
 	return ""
@@ -278,9 +286,13 @@ func declaredMetaclass(decl ast.Node) string {
 // usageMetaclassOf gives the metaclass a usage builds, reading the keyword where
 // the kind does not decide it; a kindless one is a DefaultReferenceUsage, as is
 // a kindless `name = value;` in a metadata body (SysML.xtext MetadataBodyUsage).
-func usageMetaclassOf(n *ast.Usage, inMetadataBody bool) (string, bool) {
+func usageMetaclassOf(n *ast.Usage, inMetadataBody, kerml bool) (string, bool) {
 	if m, ok := keywordMetaclass[n.Keyword]; ok {
 		return m, true
+	}
+	// KerML has no AttributeUsage: its `feature` declares a Feature (KerML.xtext Feature).
+	if kerml && n.Keyword == "feature" {
+		return mFeature, true
 	}
 	if m, ok := kermlTypeMetaclass[n.Keyword]; ok && kermlTypeUsage[n.Kind] {
 		return m, true
@@ -380,6 +392,7 @@ const legacyConnectorAsUsage = "ConnectorAsUsage"
 var metaclassKeywordUsage = map[string]ast.UsageKind{
 	legacyConnectorAsUsage: ast.UsageConnector,
 	"DataType":             ast.UsageAttribute,
+	"Feature":              ast.UsageAttribute,
 	"Function":             ast.UsageCalc,
 	"ReferenceUsage":       ast.UsageAttribute,
 	mUsage:                 ast.UsageAttribute,

@@ -153,6 +153,9 @@ public final class Capabilities {
   /** The {@code GetElementProperties} RPC: an element's metamodel properties by their specification names. */
   public static final String ELEMENT_PROPERTIES = "element_properties";
 
+  /** {@code GetElementProperties} reads the model's implied relationships as elements on request. */
+  public static final String ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied";
+
   /** The {@code InstancePaths} RPC, and {@code Instance.reached_by} on every instantiated object. */
   public static final String INSTANCE_PATHS = "instance_paths";
 
@@ -225,7 +228,7 @@ public final class Capabilities {
 
   /**
    * {@code as_view} of the two query requests and {@code form} of {@code RenderViewRequest}: an
-   * answer written as a {@code QVTS::QueryResult} view, and such a view rendered as a document.
+   * answer written as a {@code QVTSView::QueryResult} view, and such a view rendered as a document.
    */
   public static final String QUERY_RESULT_VIEW = "query_result_view";
 
