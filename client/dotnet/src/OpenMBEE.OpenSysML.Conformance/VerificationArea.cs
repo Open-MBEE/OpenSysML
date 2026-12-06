@@ -27,10 +27,10 @@ internal static class VerificationArea
             VerifyRequirementAsync),
         RpcAdapter.Of<Wire.VerifySatisfactionRequest>("VerifySatisfaction", ["model_hash", "symbol_id", "engine", "question"], VerifySatisfactionAsync),
         RpcAdapter.Of<Wire.ValidateInstanceRequest>("ValidateInstance", ["model_hash", "symbol_id", "engine"], ValidateInstanceAsync),
-        RpcAdapter.Of<Wire.EvaluateCalcRequest>("EvaluateCalc", ["model_hash", "symbol_id", "arguments", "engine"], EvaluateCalcAsync),
+        RpcAdapter.Of<Wire.EvaluateCalcRequest>("EvaluateCalc", ["model_hash", "symbol_id", "arguments", "engine", "unit_system"], EvaluateCalcAsync),
         RpcAdapter.Of<Wire.RunAnalysisRequest>(
             "RunAnalysis",
-            ["model_hash", "symbol_id", "subject_symbol_id", "arguments", "named_arguments", "schedule", "engine", "tool_dry_run"],
+            ["model_hash", "symbol_id", "subject_symbol_id", "arguments", "named_arguments", "schedule", "engine", "tool_dry_run", "unit_system"],
             RunAnalysisAsync),
         RpcAdapter.Of<Wire.RunSweepRequest>(
             "RunSweep",
@@ -142,7 +142,7 @@ internal static class VerificationArea
         var arguments = RequestValues.List(request.Arguments, "arguments");
         try
         {
-            var calculation = await model.CalcAsync(request.SymbolId, arguments, new CalcOptions { Engine = Named(request.Engine) }, cancellationToken).ConfigureAwait(false);
+            var calculation = await model.CalcAsync(request.SymbolId, arguments, new CalcOptions { Engine = Named(request.Engine), UnitSystem = Named(request.UnitSystem) }, cancellationToken).ConfigureAwait(false);
             return new ScenarioAnswer.Answered(Rendering.Calculation(calculation));
         }
         catch (VerificationException failure)
@@ -171,6 +171,7 @@ internal static class VerificationArea
             Schedule = Named(request.Schedule),
             Engine = Named(request.Engine),
             ToolDryRun = request.ToolDryRun,
+            UnitSystem = Named(request.UnitSystem),
         };
         try
         {
@@ -184,6 +185,7 @@ internal static class VerificationArea
                     Engine = exploration.Standing.Engine,
                     Strength = exploration.Standing.Strength,
                     Bounds = { Rendering.Bounds(exploration.Standing) },
+                    UnitSystem = exploration.UnitSystem ?? string.Empty,
                 });
             }
 

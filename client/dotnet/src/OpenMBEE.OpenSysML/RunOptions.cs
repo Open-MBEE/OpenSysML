@@ -76,6 +76,12 @@ public sealed class RunOptions
     /// </summary>
     public double ClockStep { get; init; }
 
+    /// <summary>
+    /// The unit system computed quantities are reported in (<c>sysml -unit-system</c>): <c>si</c> or
+    /// <c>us-customary</c>; null reports them as computed. Only an action run or exploration takes one; a state run reports no quantity. Needs <see cref="Capabilities.UnitSystem"/>.
+    /// </summary>
+    public string? UnitSystem { get; init; }
+
     /// <summary>Whether <see cref="Schedule"/> explores every order rather than running one: <c>explore</c> or <c>explore:…</c>.</summary>
     public bool Explores => Schedule is { } schedule && IsExploring(schedule);
 
