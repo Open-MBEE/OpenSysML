@@ -157,6 +157,10 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `symbol_annotating_metadata` | bound | bound | bound | bound | bound | not bound | not bound | bound |
 | `symbol_member_direction` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
 
+All eight clients bind the `unit_system` request option with the same name and default. Only the .NET client
+also reports the system an answer names (`UnitSystem` on its result types), because its conformance tests
+require every response field to be reachable through the API.
+
 
 ## Request options
 
