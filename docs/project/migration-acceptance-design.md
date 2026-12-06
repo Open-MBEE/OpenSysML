@@ -122,12 +122,22 @@ Keep configuration small. We do not yet need team profiles, per-element exceptio
 
 - A faithful model passes; a model containing a rejected verdict fails and identifies the affected element.
 - Changing the acceptance rule changes only the decision, never the generated files.
-- Invalid or incomplete report input cannot silently pass.
+- Malformed reports, unknown verdicts and missing required entry fields cannot silently pass. Ledger completeness remains a separate unverified property.
 - Failed migrations and all-skipped reports follow an explicit, tested rule.
 - Rejected results keep their report and model available for review.
 - Future file matching detects an old, missing or modified artifact.
 
-Ten Python tests pass, including the extracted evaluator and reports with no mapped or approximated content. Real-model migration and the repository Go checks have not run in that environment because `go` and `gofmt` were unavailable. The checks above describe the remaining work.
+Eleven focused Python tests pass. The real-model integration suite also passes: it runs a minimal Block and the vehicle fixture under default, strict, portable and combined modes, checks three policies per report, and verifies all input/output file fingerprints remain unchanged. A failed migration in a fresh directory produces no report and cannot pass the checker.
+
+```bash
+make build-sysml
+python3 scripts/migration-acceptance-test.py
+python3 scripts/migration-acceptance-integration-test.py --sysml bin/sysml
+```
+
+The integration command requires an existing binary and fails rather than skipping when it is absent. The migration shard in `.github/workflows/pr.yml` runs both suites against a freshly built binary. The focused suite is also included in `make scripts-coverage`.
+
+These checks do not establish completeness, prevent a stale report in a reused directory, or prove equivalent behavior. `go build ./...`, `go vet ./...`, `gofmt -l .`, `make lint`, the hygiene suite and both existing migration packages passed locally with Go 1.27.4. A clean full-suite result is not claimed: broad runs exposed an engine-manifest permission failure under `umask 0002`, a REPL permission-preservation failure under `umask 0077`, and corpus checks without their downloaded inputs. Both isolated permission tests pass under `umask 0022`. The pinned training, pilot and specification examples are now provisioned for follow-up checks. No production permission check or test assertion was changed.
 
 ## Tracking
 
@@ -136,9 +146,13 @@ Ten Python tests pass, including the extracted evaluator and reports with no map
 
 ## Where to look
 
-- [Experimental checker](../../scripts/migration-acceptance.py) and [tests](../../scripts/migration-acceptance-test.py)
+- [Experimental checker](../../scripts/migration-acceptance.py), [focused tests](../../scripts/migration-acceptance-test.py) and [real-model tests](../../scripts/migration-acceptance-integration-test.py)
 - [Go migration entry point](../../internal/translate/convert/migrate.go) and [report definitions](../../internal/translate/migrate/report.go)
 - [OMG research and configuration plan](sysml-v1-migration-configuration-plan.md)
 - [Research on similar tools](migration-policy-patterns-research.md)
 
 The research informs this proposal. Actual team needs still need to be tested with representative models.
+
+### Verification after interruption
+
+The eleven focused tests and both real-model tests passed again on 7 December 2026 using the retained branch-built binary. The checker has 96% statement coverage under the repository coverage configuration. Local logs are retained under `build/migration-acceptance-validation/` (ignored by Git). Earlier export, WebAssembly, corpus and REPL reruns passed, but the final runtime and remaining-package runs were interrupted without retained completion results. The temporary Go toolchain and its logs are no longer available. Full-suite completion remains unverified; the pull request stays draft pending CI and review.

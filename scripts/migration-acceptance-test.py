@@ -1,6 +1,8 @@
-"""Exercise the acceptance command through its public process interface."""
+"""Exercise policy evaluation and the command process interface."""
 
 import copy
+import io
+from contextlib import redirect_stderr, redirect_stdout
 import runpy
 import json
 import subprocess
@@ -74,11 +76,32 @@ class AcceptanceTest(unittest.TestCase):
             with self.subTest(policy=policy), self.assertRaises(ValueError):
                 evaluate(report, policy)
 
+    def test_command_entrypoint_reports_decisions(self):
+        main = runpy.run_path(str(SCRIPT))["main"]
+        cases = ((self.report("mapped"), 0),
+                 (self.report("mapped", "unmapped"), 1), ({"entries": []}, 2))
+        for report, expected in cases:
+            with self.subTest(expected=expected), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "report.json"
+                path.write_text(json.dumps(report))
+                stdout, stderr = io.StringIO(), io.StringIO()
+                with redirect_stdout(stdout), redirect_stderr(stderr):
+                    status = main([str(path), "--reject", "unmapped"])
+                self.assertEqual(status, expected)
+                if expected == 2:
+                    self.assertIn("no entries", stderr.getvalue())
+                else:
+                    self.assertIn("reject verdicts: unmapped", stdout.getvalue())
+                    self.assertEqual(stderr.getvalue(), "")
+
     def test_invalid_reports_fail_closed(self):
+        evaluate = runpy.run_path(str(SCRIPT))["evaluate"]
         for report in ([], {}, {"entries": []}, {"entries": [None]},
                        self.report("future-verdict"), {"entries": [{"verdict": "mapped"}]}):
             with self.subTest(report=report):
                 self.assertEqual(self.run_report(report).returncode, 2)
+                with self.assertRaises(ValueError):
+                    evaluate(report, ["unmapped"])
 
     def test_malformed_and_missing_report_files(self):
         with tempfile.TemporaryDirectory() as directory:

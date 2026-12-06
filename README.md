@@ -726,4 +726,4 @@ The project is under active development. See [CONTRIBUTING.md](CONTRIBUTING.md) 
 
 ### Experimental migration report acceptance
 
-The repository includes a Python 3 report checker for trying team acceptance rules without changing migration output. See the [design note](docs/project/migration-acceptance-design.md) for usage, limitations and the proposed direction. Run its tests with `python3 scripts/migration-acceptance-test.py`. This experiment is separate from the shipped CLI and clients.
+The repository includes a Python 3 report checker for trying team acceptance rules without changing migration output. See the [design note](docs/project/migration-acceptance-design.md) for usage, limitations and the proposed direction. Run its focused tests with `python3 scripts/migration-acceptance-test.py`. After `make build-sysml`, run real-model tests with `python3 scripts/migration-acceptance-integration-test.py --sysml bin/sysml`. This experiment is separate from the shipped CLI and clients.

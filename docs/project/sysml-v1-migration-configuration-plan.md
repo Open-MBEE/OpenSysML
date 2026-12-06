@@ -141,4 +141,8 @@ Exit statuses are 0 for accepted, 1 for rejected and 2 for invalid input or usag
 
 The subprocess tests cover default and explicit policies, mixed verdicts, rejected-element identification, invalid input, invalid options and report preservation. The next integration check is to run the real vehicle fixture above, inspect which entries cause rejection, then repeat on a fully mapped minimal Block model: that model should pass both policies. Compare output hashes before and after each report check to verify the acceptance stage does not alter notation. Repeat under default, strict and portable migration modes; report policy should see the actual verdicts from each mode, without changing their mapping.
 
-Experiment validation in the initial environment: all ten Python tests passed. The real migration and repository Go build, vet, test and formatting checks could not run because `go` and `gofmt` were unavailable. No real-model acceptance result is claimed. This experiment is not yet integrated into the shipped CLI, APIs, clients or CI; feedback on its report decisions should precede that expansion.
+Initial validation was limited to Python tests. The real-model and CI integration added afterward are recorded below. Shipped CLI and client integration remain outside the experiment.
+
+### Real-model validation update
+
+A checksum-verified local Go 1.27.4 toolchain built the branch CLI. `python3 scripts/migration-acceptance-integration-test.py --sysml bin/sysml` passed both test methods: eight successful fixture/mode migrations, three policy checks per report, unchanged fingerprints of all files, and a failed migration in a fresh directory with no report. The migration CI shard now runs this suite and the eleven focused Python tests. This supersedes the initial environment limitation above for these checks; no pilot or cross-tool equivalence result is claimed.
