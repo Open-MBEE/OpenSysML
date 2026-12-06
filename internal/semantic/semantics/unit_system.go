@@ -114,15 +114,13 @@ func (m *Model) unitsOfKind(unit Unit, declared *symbols.Symbol) func(*symbols.S
 	}
 }
 
-// unitKindsOf lists the unit definitions a unit is one of: those it is declared by and the
-// concrete ones they specialize (a unit typed by `attribute def SurveyUnit :> LengthUnit` is a LengthUnit).
+// unitKindsOf lists the unit definitions a unit is one of: those it is declared by and the concrete
+// ones it conforms to, through a specialized definition (`SurveyUnit :> LengthUnit`) or a subsetted unit.
 func (m *Model) unitKindsOf(unit *symbols.Symbol) []*symbols.Symbol {
 	kinds := m.unitTypesOf(unit)
-	for _, typ := range m.unitTypesOf(unit) {
-		for _, super := range m.AllSupertypes(typ) {
-			if m.isUnitDefinition(super) && !symbols.IsAbstract(super) && !slices.Contains(kinds, super) {
-				kinds = append(kinds, super)
-			}
+	for _, super := range m.AllSupertypes(unit) {
+		if m.isUnitDefinition(super) && !symbols.IsAbstract(super) && !slices.Contains(kinds, super) {
+			kinds = append(kinds, super)
 		}
 	}
 	return kinds

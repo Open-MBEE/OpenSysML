@@ -272,8 +272,8 @@ func TestGRPCRobustnessUnitSystem(t *testing.T) {
 	}
 }
 
-// A unit typed by a specialization of a unit definition is of that definition's kind: a sum
-// in a model's own LengthUnit subtype reports in the system's length unit.
+// A unit typed by a specialization of a unit definition, or subsetting another unit, is of that
+// definition's kind: a sum in a model's own length unit reports in the system's length unit.
 func TestUnitSystemReportsAUnitOfASpecializedUnitDefinition(t *testing.T) {
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
@@ -285,11 +285,15 @@ func TestUnitSystemReportsAUnitOfASpecializedUnitDefinition(t *testing.T) {
     attribute def SurveyUnit :> LengthUnit;
     attribute <ch> chain : SurveyUnit { :>> unitConversion: ConversionByConvention { :>> referenceUnit = m; :>> conversionFactor = 20.1168; } }
     attribute <rd> rod : LengthUnit { :>> unitConversion: ConversionByConvention { :>> referenceUnit = m; :>> conversionFactor = 5.0292; } }
+    attribute <sch> surveyChain :> ch;
+    attribute <srd> surveyRod :> rd;
     action def Survey {
         out specialized = 1 [ch] + 1 [ch];
         out generic : ScalarQuantityValue = 1 [ch] + 1 [ch];
         out length : LengthValue = 1 [ch] + 1 [ch];
         out direct = 1 [rd] + 1 [rd];
+        out subsetting = 1 [sch] + 1 [sch];
+        out subsettingDirect = 1 [srd] + 1 [srd];
     }
 }`},
 	})
@@ -306,7 +310,7 @@ func TestUnitSystemReportsAUnitOfASpecializedUnitDefinition(t *testing.T) {
 		if err != nil || action.Error != "" {
 			t.Fatalf("ExecuteAction under %s: %v %s", tc.system, err, action.GetError())
 		}
-		for _, output := range []string{"specialized", "generic", "length", "direct"} {
+		for _, output := range []string{"specialized", "generic", "length", "direct", "subsetting", "subsettingDirect"} {
 			if got := reportedUnit(action.Outputs[output]); got != tc.unit {
 				t.Errorf("under %s output %s is in %s, want %s", tc.system, output, got, tc.unit)
 			}
