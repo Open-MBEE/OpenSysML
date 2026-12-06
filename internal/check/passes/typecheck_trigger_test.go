@@ -530,9 +530,14 @@ func TestCollectAndSelectTriggerArguments(t *testing.T) {
 		{"when (counts.{in n : Integer; noCount}).{in n : Integer; 5}", "trigger-when-boolean", nothing},
 		{"when (().{in a : Integer; a}).?{in n : Integer; true}", "trigger-when-boolean", nothing},
 		{"when counts.{in n : Integer; (noCount, 5)}", "trigger-when-boolean", "found Natural"},
-		{"when flags.{in f; (f > 3, true)}", "operator-operand-type", "operator '>' is not defined for Boolean and Natural"},
 	} {
 		wantTriggerDiag(t, "transition first a accept "+tc.trigger+" then b;", tc.code, tc.found)
+	}
+	// An operand typed only by inference is judged as a warning, beside the condition's own.
+	mixed := triggerDiags(t, "transition first a accept when flags.{in f; (f > 3, true)} then b;")
+	if judged, relied := inferredTypingDiags(mixed); len(mixed) != 2 || len(relied) != 1 || len(judged) != 1 ||
+		judged[0].Code != "operator-operand-type" || relied[0].Code != "trigger-when-boolean" {
+		t.Errorf("got %v, want an inferred operand warning and a condition typed only by inference", mixed)
 	}
 	for _, trigger := range []string{
 		"when counts.{in n; n > 3}",
@@ -544,6 +549,14 @@ func TestCollectAndSelectTriggerArguments(t *testing.T) {
 		"when flags.{in f : Boolean; (f, true)}",
 		"when counts.{in n; (n > 3, true)}",
 		"after waits.{in w : DurationValue; w}",
+	} {
+		// `xs.{…}` satisfies a trigger only by the element type inferred for it.
+		diags := triggerDiags(t, "transition first a accept "+trigger+" then b;")
+		if _, relied := inferredTypingDiags(diags); len(diags) != 1 || len(relied) != 1 {
+			t.Errorf("%q: got %v, want one warning of reliance on inferred typing", trigger, diags)
+		}
+	}
+	for _, trigger := range []string{
 		"when flags.?{in f; f}",
 		"when flags.?{in f; f}#(1)",
 		"after waits.?{in w; w > 1 [s]}",
