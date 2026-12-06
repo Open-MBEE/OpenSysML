@@ -746,12 +746,41 @@ func (r *Renderer) Render(view *symbols.Symbol) (*Rendering, error) {
 func (r *Rendering) drawsAs(other *Rendering) bool {
 	drawing := func(r *Rendering) *Rendering {
 		return &Rendering{
-			Kind: r.Kind, Roots: r.Roots, Edges: r.Edges, Lanes: r.Lanes, Header: r.Header,
+			Kind: r.Kind, Roots: r.exposureAside(), Edges: r.Edges, Lanes: r.Lanes, Header: r.Header,
 			Columns: r.Columns, Rows: r.Rows, RowOrigins: r.RowOrigins,
 			Canvas: r.Canvas, Notes: r.Notes, Pictures: r.Pictures, Frame: r.Frame,
 		}
 	}
 	return reflect.DeepEqual(drawing(r), drawing(other))
+}
+
+// exposureAside is the rendering's nodes with the exposure cleared of each pin drawn without
+// it, as portView.of decides under the minimal display: what the pin's exposure adds to a
+// drawing is nothing. Under the full display every pin is drawn, exposed or not.
+func (r *Rendering) exposureAside() []*Node {
+	ports := r.portView(PortsMinimal)
+	out := cloneNodes(r.Roots)
+	var clear func(nodes []*Node)
+	clear = func(nodes []*Node) {
+		for _, node := range nodes {
+			for i := range node.Ports {
+				if !node.Ports[i].Exposed {
+					continue
+				}
+				node.Ports[i].Exposed = false
+				id := node.Ports[i].ID
+				if !slices.ContainsFunc(ports.of(node), func(port Port) bool { return port.ID == id }) {
+					node.Ports[i].Exposed = true
+				}
+			}
+			clear(node.Children)
+			for _, compartment := range node.Compartments {
+				clear(compartment.Rows)
+			}
+		}
+	}
+	clear(out)
+	return out
 }
 
 // Drawn is what the rendering draws, for the edits that apply to it.
