@@ -611,12 +611,15 @@ the type of the collection's elements, so a member it does not have is reported 
 `unresolved member` at validation, not left for the run to discover.
 
 Typing a `collect` or a `reduce` by its body, and an untyped body parameter by the elements, is an
-OpenSysML extension: the specification types each `Anything`. A mismatch found only through such
-an inferred type is therefore a warning, and a model that is accepted only because of one — a
-member read through an untyped parameter, a `when` condition that is a `collect` — draws a warning
-with a quick fix that writes the type (`in i : Instrument`), which is an error under
-[`-strict`](03-command-line.md#strict-conformance). A selection (`xs.?{…}`) and an indexed element
-(`xs#(1)`) keep the collection's type by the specification itself and are checked as before.
+OpenSysML extension: the specification types each `Anything`. A mismatch found only through such an
+inferred type is therefore a warning, and a model that is accepted only because of one — a member
+read through an untyped parameter, a `when` condition that is a `collect` — draws a warning with a
+quick fix that writes the type (`in i : Instrument`), which is an error under
+[`-strict`](03-command-line.md#strict-conformance). A mismatch the specification's typing confirms
+stays an error, and so does one it cannot judge yet because an untyped parameter in the same
+document leaves a member unresolved under it; typing that parameter makes it a warning. A selection
+(`xs.?{…}`) and an indexed element (`xs#(1)`) keep the collection's type by the specification itself
+and are checked as before.
 
 ```sysml
 sysml> package Rollup {
