@@ -472,9 +472,7 @@ func (w *notationWalker) transition(n *ast.TransitionMember) {
 }
 
 // transitionEffect reports a transition effect that is no EffectBehaviorUsage
-// (SysML.xtext; SysML v2 8.2.2.18.3): EmptyActionUsage, or a perform, accept,
-// send or assignment declaration with an optional body. A bare `do { … }`
-// declares no action, and PerformActionUsageDeclaration has no `perform`.
+// (SysML v2 8.2.2.18.3): a bare `do { … }` or a written `perform`.
 func (w *notationWalker) transitionEffect(n *ast.TransitionMember) {
 	if len(n.Effect) != 1 {
 		return

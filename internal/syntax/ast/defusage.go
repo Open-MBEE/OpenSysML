@@ -549,9 +549,7 @@ func (u *Usage) IsSuccessionFlow() bool {
 }
 
 // PerformKeywordImplied reports whether the usage is a perform that wrote no
-// `perform`: a transition's `do notify`, whose `do` states it (SysML.xtext
-// EffectBehaviorUsage → PerformActionUsageDeclaration). It starts at the
-// action it references.
+// `perform`: a transition's `do notify`, which starts at the action it references.
 func (u *Usage) PerformKeywordImplied() bool {
 	if u.Kind != UsageAction || u.Keyword != "perform" || u.PrefixKeyword != "" || len(u.Relationships) == 0 {
 		return false

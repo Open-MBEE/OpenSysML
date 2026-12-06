@@ -3459,10 +3459,8 @@ func (p *Parser) parseTransitionTail(start int, name ast.NameSegment, source *as
 	return node
 }
 
-// parseTransitionEffect parses the effect of a transition, whose `do` is already
-// consumed (SysML.xtext EffectBehaviorUsage): nothing, or a perform, accept, send
-// or assignment declaration. A bare `do { … }` parses as an anonymous action,
-// which the notation pass reports as nonstandard.
+// parseTransitionEffect parses a transition's effect after its `do` (SysML.xtext
+// EffectBehaviorUsage); a bare `do { … }` parses as an anonymous action.
 func (p *Parser) parseTransitionEffect(start int) ([]ast.Node, ast.Node) {
 	if p.at(lexer.LBrace) {
 		leave := p.enterTransitionEffect()
@@ -3514,9 +3512,8 @@ func (p *Parser) parseTransitionEffect(start int) ([]ast.Node, ast.Node) {
 	return nil, en
 }
 
-// rejectTerminateEffect reports a transition effect that is a terminate action
-// usage: EffectBehaviorUsage is EmptyActionUsage | PerformedActionUsage
-// (SysML.xtext), and TerminateNode is not a PerformedActionUsage.
+// rejectTerminateEffect reports a terminate action as a transition effect:
+// TerminateNode is not a PerformedActionUsage (SysML.xtext EffectBehaviorUsage).
 func (p *Parser) rejectTerminateEffect(tok lexer.Token, effect ast.Node) {
 	if m, ok := effect.(*ast.Membership); ok {
 		effect = m.Member
