@@ -298,6 +298,22 @@ func (ss *Session) SetSchedule(spelling string) error {
 	return nil
 }
 
+// SetUnitSystem makes the session report computed quantities in the unit system named,
+// "" for none, from now on; what it holds and what it evaluates stay as they are.
+func (ss *Session) SetUnitSystem(name string) error {
+	done, err := ss.enter()
+	if err != nil {
+		return err
+	}
+	defer done()
+	system, err := ss.svc.unitSystemOf(name)
+	if err != nil {
+		return err
+	}
+	reportIn(ss.rt, system)
+	return nil
+}
+
 // Now is the session's clock.
 func (ss *Session) Now() (float64, error) {
 	done, err := ss.enter()

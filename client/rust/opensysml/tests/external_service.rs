@@ -5,7 +5,11 @@ use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 
-use opensysml::{Connection, ElementRead, Error, Language, ParseOptions, Status};
+use opensysml::{
+    AnalysisOptions, CalcRunOptions, Connection, ElementRead, Error, EvalOptions, Language,
+    ParseOptions, RunOptions, Status, Value,
+};
+use std::collections::BTreeMap;
 
 struct ExternalService {
     child: Child,
@@ -179,6 +183,162 @@ fn implied_relationships_are_refused_by_a_service_without_the_capability() {
     model
         .element_properties_read("P::A", ElementRead::default(), &["ownedMember"])
         .unwrap_or_else(|error| panic!("the model as written was refused: {error}"));
+}
+
+const UNIT_SYSTEM_MODEL: &str = "package U {
+    private import SI::*;
+    private import ISQ::*;
+    calc def Total { return : LengthValue = 1 [m] + 1 [m]; }
+    action def Sum { out total : LengthValue = 1 [m] + 1 [m]; }
+    analysis def Reach { out reach : LengthValue = 1 [m] + 1 [m]; }
+}";
+
+fn unit_of(value: &Value) -> String {
+    match value {
+        Value::Quantity(quantity) => quantity.unit.clone(),
+        Value::Sequence(values) if values.len() == 1 => unit_of(&values[0]),
+        other => panic!("{other:?} is not a quantity"),
+    }
+}
+
+#[test]
+fn results_are_reported_in_the_unit_system_named() {
+    let Some(service) = start_external_service("") else {
+        return;
+    };
+    let connection = Connection::external(service.host.clone(), service.port)
+        .unwrap_or_else(|error| panic!("external connection failed: {error}"));
+    let model = connection
+        .parse_content(UNIT_SYSTEM_MODEL, &ParseOptions::default())
+        .unwrap_or_else(|error| panic!("parse failed: {error}"));
+    for (system, unit) in [
+        (Some("us-customary"), "USCustomaryUnits::ft"),
+        (Some("si"), "m"),
+        (None, "m"),
+    ] {
+        let unit_system = system.map(str::to_owned);
+        let evaluated = model
+            .evaluate(
+                "1 [SI::m] + 1 [SI::m]",
+                &EvalOptions {
+                    unit_system: unit_system.clone(),
+                    ..EvalOptions::default()
+                },
+            )
+            .unwrap_or_else(|error| panic!("evaluate under {system:?}: {error}"));
+        let written = if unit == "m" { "SI::m" } else { unit };
+        assert_eq!(
+            unit_of(&evaluated.result),
+            written,
+            "evaluate under {system:?}"
+        );
+        let calc = model
+            .calc_with(
+                "U::Total",
+                &[],
+                &CalcRunOptions {
+                    unit_system: unit_system.clone(),
+                    ..CalcRunOptions::default()
+                },
+            )
+            .unwrap_or_else(|error| panic!("calc under {system:?}: {error}"));
+        let returned = calc.value.expect("the calc returns a value");
+        assert_eq!(unit_of(&returned), unit, "calc under {system:?}");
+        let run = model
+            .execute_action(
+                "U::Sum",
+                &BTreeMap::new(),
+                &RunOptions {
+                    unit_system: unit_system.clone(),
+                    ..RunOptions::default()
+                },
+            )
+            .unwrap_or_else(|error| panic!("action under {system:?}: {error}"));
+        assert_eq!(
+            unit_of(&run.outputs["total"]),
+            unit,
+            "action under {system:?}"
+        );
+        let analysis = model
+            .run_analysis(
+                "U::Reach",
+                &AnalysisOptions {
+                    unit_system,
+                    ..AnalysisOptions::default()
+                },
+            )
+            .unwrap_or_else(|error| panic!("analysis under {system:?}: {error}"));
+        assert_eq!(
+            unit_of(analysis.output("reach").expect("the case reports reach")),
+            unit,
+            "analysis under {system:?}"
+        );
+    }
+    let state = model.execute_state(
+        "U::Sum",
+        &[] as &[&str],
+        &RunOptions {
+            unit_system: Some("si".to_owned()),
+            ..RunOptions::default()
+        },
+    );
+    assert!(matches!(state, Err(Error::InvalidRequest(_))), "{state:?}");
+}
+
+#[test]
+fn a_unit_system_is_refused_by_a_service_without_the_capability() {
+    let Some(service) = start_external_service("unit_system") else {
+        return;
+    };
+    let connection = Connection::external(service.host.clone(), service.port)
+        .unwrap_or_else(|error| panic!("external connection failed: {error}"));
+    let model = connection
+        .parse_content(UNIT_SYSTEM_MODEL, &ParseOptions::default())
+        .unwrap_or_else(|error| panic!("parse failed: {error}"));
+    let named = Some("us-customary".to_owned());
+    let run = RunOptions {
+        unit_system: named.clone(),
+        ..RunOptions::default()
+    };
+    let case = AnalysisOptions {
+        unit_system: named.clone(),
+        ..AnalysisOptions::default()
+    };
+    let refusals = [
+        model
+            .evaluate(
+                "1 [SI::m] + 1 [SI::m]",
+                &EvalOptions {
+                    unit_system: named.clone(),
+                    ..EvalOptions::default()
+                },
+            )
+            .err(),
+        model
+            .calc_with(
+                "U::Total",
+                &[],
+                &CalcRunOptions {
+                    unit_system: named,
+                    ..CalcRunOptions::default()
+                },
+            )
+            .err(),
+        model.execute_action("U::Sum", &BTreeMap::new(), &run).err(),
+        model.explore_action("U::Sum", &BTreeMap::new(), &run).err(),
+        model.run_analysis("U::Reach", &case).err(),
+        model.explore_analysis("U::Reach", &case).err(),
+    ];
+    for refusal in refusals {
+        assert!(
+            matches!(&refusal, Some(Error::MissingCapability { capability, .. }) if capability == "unit_system"),
+            "{refusal:?}"
+        );
+    }
+    let run = model
+        .execute_action("U::Sum", &BTreeMap::new(), &RunOptions::default())
+        .unwrap_or_else(|error| panic!("a run naming no unit system was refused: {error}"));
+    assert_eq!(unit_of(&run.outputs["total"]), "m");
 }
 
 #[test]
