@@ -1223,7 +1223,7 @@ func documentValueToJSON(idx *symbols.Index, value queryexec.Value) *JDocumentVa
 		return &JDocumentValue{Infinity: &yes}
 	case queryexec.ValueQuantity:
 		quantity, _ := value.Quantity()
-		wire := quantityToProto(&quantity)
+		wire := quantityToProto(&quantity, idx)
 		if wire != nil {
 			wire.ValueType = quantityValueTypeName(value.QuantityKind(), idx)
 		}

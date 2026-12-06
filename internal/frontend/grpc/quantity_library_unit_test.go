@@ -35,10 +35,47 @@ func TestQuantityRoundTripBesideAModelPackageOfTheUnitLibrarysName(t *testing.T)
 			if val.Kind != runtime.ValQuantity || val.Quantity() == nil {
 				t.Fatalf("kind = %v, want a quantity", val.Kind)
 			}
-			back := protoconv.QuantityToProto(val.Quantity())
+			back := protoconv.QuantityToProto(val.Quantity(), idx)
 			if back.GetUnit() != sent.GetUnit() || describeUnitTerm(back.GetUnitTerm()) != describeUnitTerm(sent.GetUnitTerm()) {
 				t.Errorf("read back as %q over %q, want %q over %q", back.GetUnit(), describeUnitTerm(back.GetUnitTerm()),
 					sent.GetUnit(), describeUnitTerm(sent.GetUnitTerm()))
+			}
+		})
+	}
+}
+
+// A base unit id the service reports is read back as the element it was reported for, where
+// the model declares a unit of the library unit's qualified name: the model's as the model's
+// and the library's as the library's.
+func TestBaseUnitIDRoundTripsBesideAModelUnitOfTheLibraryUnitsName(t *testing.T) {
+	srv := mustNewService(t, 4)
+	resp, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Source: &pb.ParseFileRequest_Content{Content: "package SI { private import ISQ::*; attribute <m> metre : LengthUnit; }\n" +
+			"package P { attribute d = 2.0 [USCustomaryUnits::ft]; attribute e = 3.0 [SI::metre]; }\n"},
+	})
+	if err != nil {
+		t.Fatalf("ParseFile: %v", err)
+	}
+	cached, ok := srv.cache.Get(resp.ModelHash)
+	if !ok {
+		t.Fatal("parsed model is not cached")
+	}
+	idx, sem := cached.Index, NewSymbolContext(cached.Index).Semantics
+
+	for expr, library := range map[string]bool{"2.0 [USCustomaryUnits::ft]": true, "3.0 [SI::metre]": false} {
+		t.Run(expr, func(t *testing.T) {
+			sent := mustEvaluateQuantity(t, srv, resp.ModelHash, expr)
+			val, err := protoconv.ProtoToValueIn(&pb.Value{Kind: &pb.Value_Quantity{Quantity: sent}}, idx, sem)
+			if err != nil {
+				t.Fatalf("ProtoToValueIn(%s over %s): %v", sent.GetUnit(), describeUnitTerm(sent.GetUnitTerm()), err)
+			}
+			factors := val.Quantity().Unit.Term.Factors
+			if len(factors) != 1 || idx.Library(factors[0].Unit) != library {
+				t.Fatalf("%s read back over %v, want one base unit, the library's: %t", describeUnitTerm(sent.GetUnitTerm()), factors, library)
+			}
+			back := protoconv.QuantityToProto(val.Quantity(), idx)
+			if describeUnitTerm(back.GetUnitTerm()) != describeUnitTerm(sent.GetUnitTerm()) {
+				t.Errorf("read back over %q, want %q", describeUnitTerm(back.GetUnitTerm()), describeUnitTerm(sent.GetUnitTerm()))
 			}
 		})
 	}
