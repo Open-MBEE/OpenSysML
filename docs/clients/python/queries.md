@@ -68,7 +68,7 @@ converter toolchain. The service must advertise `document_query`,
 ## The answer as a view
 
 `as_view=True` on `query` and `run_document_query` also answers the selection
-as a `QVTS::QueryResult` view: SysML text that exposes each selected element and
+as a `QVTSView::QueryResult` view: SysML text that exposes each selected element and
 states the query, its source, the outcome and the provenance. A query that ends
 in a path or model error still raises, with the view of that outcome as the
 error's `result_view`.

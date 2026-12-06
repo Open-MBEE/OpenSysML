@@ -13,14 +13,14 @@ const FIXTURES = normpath(joinpath(@__DIR__, "..", "..", "..", "..", "conformanc
     raw = Dict{String,Any}(
         "view" => "Demo::view", "kind" => "interconnection", "stated" => "rendered",
         "nodes" => [Dict{String,Any}(
-            "id" => "n0", "kind" => "part", "name" => "root", "nameSynthesized" => true,
+            "id" => "n0", "elementId" => "Demo__root", "kind" => "part", "name" => "root", "nameSynthesized" => true,
             "type" => "Demo::Part", "detail" => "detail", "text" => "text", "standIn" => true,
-            "ports" => [Dict("id" => "n0.0", "name" => "api", "type" => "Demo::API", "direction" => "inout")],
+            "ports" => [Dict("id" => "n0.0", "elementId" => "Demo__API__api", "name" => "api", "type" => "Demo::API", "direction" => "inout")],
             "origin" => Dict("file" => "views.sysml", "startLine" => 4),
             "geometry" => Dict("x" => 1, "y" => 2, "width" => 3, "height" => 4, "hasSize" => true, "collapsed" => true, "unplaced" => true),
             "style" => Dict("fill" => "#fff", "fontSize" => 12, "bold" => true, "italic" => true),
         )],
-        "edges" => [Dict("from" => "n0", "to" => "n1", "fromPort" => "n0.0",
+        "edges" => [Dict("elementId" => "Demo__link", "from" => "n0", "to" => "n1", "fromPort" => "n0.0",
             "toPort" => "n1.0", "label" => "wire", "name" => "wire", "kind" => "connection",
             "route" => [Dict("x" => 2, "y" => 3)], "style" => Dict("line" => "#222"))],
         "columns" => ["a"],
@@ -32,6 +32,9 @@ const FIXTURES = normpath(joinpath(@__DIR__, "..", "..", "..", "..", "conformanc
     )
     rendered = OpenSysML.rendered_view_result(raw)
     @test rendered.view == "Demo::view"
+    @test rendered.nodes[1].element_id == "Demo__root"
+    @test rendered.nodes[1].ports[1].element_id == "Demo__API__api"
+    @test rendered.edges[1].element_id == "Demo__link"
     @test rendered.nodes[1].name_synthesized
     @test rendered.nodes[1].ports[1].direction == "inout"
     @test rendered.nodes[1].origin.start_line == 4
@@ -641,6 +644,20 @@ const GRPC_BINARY = get(ENV, "OPENSYSML_GRPC_BINARY",
             walked = element_properties(pmodel, property_elements(pair["inheritedFeature"])[1].id, "owner")
             @test property_value(walked["owner"]) isa ElementIdentity
             @test !is_answered(element_properties(pmodel, "Demo::Pair", "connectorEnd")["connectorEnd"])
+
+            @test has_capability(conn, CAPABILITY_ELEMENT_PROPERTIES_IMPLIED)
+            smodel = parse_source(conn, "package P { action def Shorthand { action a1; action a2; first a1; then a2; } }")
+            members = property_elements(element_properties(smodel, "P::Shorthand", "ownedMember")["ownedMember"])
+            succession = only(filter(e -> e.metaclass == "SuccessionAsUsage", members))
+            ends = property_elements(element_properties(smodel, succession.id, "connectorEnd"; lookup=:element_id)["connectorEnd"])
+            @test length(ends) == 2
+            subsetting = "ownedReferenceSubsetting"
+            @test isempty(property_elements(element_properties(smodel, ends[1].id, subsetting; lookup=:element_id)[subsetting]))
+            implied = property_elements(element_properties(smodel, ends[1].id, subsetting;
+                                                           lookup=:element_id, include_implied=true)[subsetting])
+            @test length(implied) == 1
+            referenced = element_properties(smodel, implied[1].id, "referencedFeature"; lookup=:element_id, include_implied=true)
+            @test [e.qualified_name for e in property_elements(referenced["referencedFeature"])] == ["P::Shorthand::a1"]
 
             @test_throws DiagnosticError evaluate(model, "1 +")
             @test_throws ConnectError symbol(Model(conn, "0"^64, Diagnostic[]), "X")

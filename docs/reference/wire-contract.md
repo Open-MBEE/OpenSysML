@@ -143,7 +143,16 @@ id, under `LOOKUP_KIND_ELEMENT_ID` it is the form's own `@id` or an id `GetSymbo
 a name; the `symbol_lookup_kind` capability advertises the field. With no `lookup`, the legacy
 form, `elementId` is one string for either: the form's own `@id` first,
 then a qualified name, then the positional id of an unnamed member (`Owner::@2`), so here an id
-shadows the declaration spelled like it. `properties` names what to read, and empty reads every property the form carries
+shadows the declaration spelled like it. `includeImplied` reads the model with its implied
+relationships included, as `Convert`'s include-implied form writes it (KerML 1.1 §8.3.2.1): every
+element of the model's own documents then states `isImpliedIncluded` true and owns the relationships the semantic constraints
+imply — the `ownedReferenceSubsetting` of the unwritten source end of a `then` succession or of a
+transition's succession among them (SysML 2.1 §7.17.4, `checkTransitionUsageSuccessionSourceSpecialization`).
+Unset, no element owns an implied relationship and each states `isImpliedIncluded` false: an element
+holds all of them or none, so the two answers are not mixed. A standard-library element is read from
+its own library document's form in either mode, which holds no implied relationship, and states
+`isImpliedIncluded` false. The `element_properties_implied`
+capability advertises the field; a service without it ignores it. `properties` names what to read, and empty reads every property the form carries
 for the element. Each `ElementProperty` carries its `definingClass`, `many` and `derived` from the
 metamodel, its `values` — an `element` (`id`, `qualifiedName`, `metaclass`; the id is accepted back as
 `elementId`, so a client walks the graph), a `stringValue` (an enumeration literal included), a
@@ -212,7 +221,10 @@ element the id was generated for (`symbolId: "Col__V__c_pend0"` answers the pack
 `symbolId: "Owner::@3"` the member declared `'@3'`). An id is a fully qualified name, or the
 positional id an unnamed declaration has in the query API and the export (`Owner::@3` for
 the fourth member of `Owner`, `Owner::@3::wheel` for a named member of it), or an element-form
-`@id`. `childIds` are the
+`@id`. The owners of a positional id may be written as the notation quotes them
+(`'HL Requirements'::@2` for `HL Requirements::@2`), except where the lookup kind states an
+element id, which is read exactly as reported: there, and in a document-query element binding,
+the quoted spelling is refused with an error naming the reported id. `childIds` are the
 members the element itself declares under the same ids, named and unnamed alike (a `bind`, a
 `connect`, a `part : P;`, a `@M { … }` or `#M` annotation), each of which `GetSymbol` resolves;
 a member no id reaches, such as a body-local declaration, is not listed. A connection, interface
@@ -273,6 +285,7 @@ declaration kinds are not merged.
 | `abstract` | `true` | an `abstract` definition or usage, and every variation (a variation is always abstract, SysML v2.1 §7.6.7) |
 | `variation` | `true` | a `variation` definition or usage, and every enumeration definition (SysML v2.1 §8.3: an enumeration is a variation of its values) |
 | `variant` | `true` | a `variant` usage, and every enumerated value of an enumeration definition |
+| `end` | `true` | an end feature (KerML `Feature::isEnd`): an end of a `connect` clause, a body feature declared `end`, an end a succession or a flow owns |
 
 ```console
 $ … /GetSymbol -d '{"modelHash":"…","symbolId":"PLE::EngineChoices"}'
@@ -737,6 +750,10 @@ input. A service that does not advertise `undetermined_value` sends the arm as a
   km/h is 5/18 m/s). A client converting between units multiplies by this ratio; a client
   comparing two quantities for the same dimension compares `factors`. The scale is a
   *ratio*, not a decimal — do not read `scaleNum` alone as "the scale".
+- A `unitId` is the unit's identity, compared whole and never parsed: its fully qualified name, or,
+  for a library unit whose qualified name the model declares a unit of its own under, the library
+  unit's element id, since the name then names the model's unit. The two are different base units,
+  to the service as to a client, so a quantity over one does not convert to the other.
 - `valueType` is the fully qualified name of the quantity value type the quantity is held as
   (`ISQThermodynamics::EnergyValue` for one read off `e : ISQ::EnergyValue`), absent for a
   quantity held as none, which every computed one is. A client keeps it and sends it back with
@@ -857,6 +874,9 @@ $ … /Evaluate -d '{"modelHash":"e587…f81e","expression":"F::scaler"}'
   has ended and cannot be reconstructed remotely. It is sent as the unsupported null
   `{"null":"unsupported: function <calcId> closing over a body's bindings"}`, under the `null`
   arm's rule.
+  A calc declared in a behavior body whose own body and defaults name nothing of that
+  behavior (`calc inner :> Unary { in :>> v; return : Real = v * 2.0; }`) closes over
+  nothing, and crosses as the calc it names.
 - The arm is gated by the `function_values` capability (see [Capabilities, and what an absent one does](service-transports.md#capabilities-and-what-an-absent-one-does)).
   A service without it sends every function, at any depth, as
   `{"null":"unsupported: function <calcId>"}` and refuses a request that carries one.
@@ -1347,6 +1367,23 @@ $ … /Instantiate -d '{"modelHash":"5a897a97ae46b32a0ac8c79adaf94d674cdf95d3f75
   object is often a value of several features (a port and the connector end referencing it
   are one object): `reachedBy` is the one path the traversal came by, and `InstancePaths`
   below lists every path.
+- `instances` is the whole graph unless `diagnostics` says otherwise. The traversal stops at
+  1000 instances, eight steps below the root, and at a part whose type an instance on the path
+  to it already has (a `Node` holding a `Node`, which has no last object). What it leaves out
+  stays in its holder's feature value as an `instanceId` that `instances` does not list, and
+  each reason is reported once as a `warning` diagnostic — `code` `graph-object-bound`,
+  `graph-depth-bound` or `graph-recursive-type` — whose message counts the instances left out
+  and names the first eight references to them as a path from the root and the id held there:
+
+  ```json
+  {"severity": "warning", "code": "graph-recursive-type",
+   "message": "graph stops at a recursive type: 1 object not expanded: next -> #2 (a Node within a Node)"}
+  ```
+
+  A response without one of these codes names no id it does not hold, from a service
+  advertising the `graph_cutoff_warnings` capability; one that does not says nothing of a
+  cut, and neither do the `instances` of a verification or analysis response. The request has no
+  field that lifts a bound; the REPL's `%features <object> all json` lifts the first two.
 
 ### `InstancePaths`: every path to one object
 
@@ -1390,6 +1427,34 @@ eight steps ended at an object from which the target is reachable, the response 
 `truncated`. An object no root reaches lists no
 path; an id or name nothing materialized is `NOT_FOUND`, a path through no object
 `INVALID_ARGUMENT`, and a service without the capability `UNIMPLEMENTED`.
+
+### `GetInstance`: one held object, by id or by path
+
+`instances` holds at most 1000 objects, eight levels deep, so a feature value of a larger
+graph can name an `instanceId` that `instances` does not hold. The object is still held by
+the service, and `GetInstance` (capability `instance_fetch`) answers it:
+
+```console
+$ … /GetInstance -d '{"modelHash":"…","object":{"instanceId":"1001"}}'
+$ … /GetInstance -d '{"modelHash":"…","object":{"path":"graphRoot.leaves[1000]"}}'
+```
+
+```json
+{"instance": {"id": "1001", "typeSymbolId": "Leaf", "featureValues": { … }}, "instances": [ … ]}
+```
+
+`object` names the object as `InstancePaths` takes it. The response has the shape of
+`Instantiate`'s: `instance` is the object and `instances` everything reachable from it,
+`instance` included, serialized from that object under the same bounds, so `reachedBy` is
+absent on `instance` and relative to it on the others. Nothing is instantiated: the ids are
+those `Instantiate` answered, and the model's population gains no root. A graph fetched this
+way can be cut in its turn: `diagnostics` then carries the same `graph-*` warnings, naming
+each reference by its path from the fetched object, and it is read on the same way. An id or name nothing materialized
+is `NOT_FOUND`, a request naming no object or a path through no object `INVALID_ARGUMENT`,
+and a service without the capability `UNIMPLEMENTED`. Reading the graph makes the objects it
+reaches that were not yet made; where that would pass the held-objects bound the call is
+`RESOURCE_EXHAUSTED`, an id reserved for an object not yet made included, and none of the
+objects it made stays held.
 
 An error on one feature does not fail the call. `conformance/fixtures/cyclic.sysml` defines
 `a = b + 1.0` and `b = a + 1.0`:
@@ -2359,7 +2424,7 @@ was asked (a failure classified before the run) carries none of the three.
 ```console
 $ … /VerifyConstraint -d '{"modelHash":"9794…8610","symbolId":"Demo::Vehicle::massLight","subjectSymbolId":"Demo::sedan"}'
 {"verdict":{"kind":"constraint", …, "condition":"mass < 100.0","engine":"run","strength":"witnessed",
-  "bounds":[{"name":"steps","limit":"10000000"},{"name":"elements","limit":"1000000"}]}, "instances":[…]}
+  "bounds":[{"name":"steps","limit":"650000"},{"name":"elements","limit":"1000000"}]}, "instances":[…]}
 ```
 
 `limit` is an `int64`, so it arrives as a string in JSON, and `reached` is omitted when false
@@ -2409,6 +2474,40 @@ the model does not hold, or `documents` for a `filePath` or `content`, is `inval
 object in place of the element array; `omit_derived` and `keep_derived` leave out the metamodel's
 derived properties. Expanded, it is the element array. The format is defined in
 [Compact API JSON](api-json-compact.md).
+
+`projection`, under the `convert_projection` capability, writes only the API JSON elements a
+caller reads. It is a `ConvertProjection` object with up to three `repeated string` selectors:
+`qualifiedNames` (elements whose written `qualifiedName` is named, such as `Structure::boiler`),
+`metaclasses` (elements whose written `@type` is named, such as `PartUsage`), and
+`annotationTypes` (annotations whose annotating element's metaclass or metadata-definition name is
+named, with the annotation element, its annotating element and the declaration it annotates). The
+selectors are unioned; an empty one contributes nothing, and all three empty write the whole
+model as if no projection were sent. A metadata usage typed by `@Facet` can be named `Facet` or by
+its qualified name, and a `Comment`, `Documentation` or `TextualRepresentation` by its metaclass.
+
+Everything the projection writes is **byte-identical to the same element in a whole-corpus
+conversion**, including its `@id` and every reference: the writer's indexes and the element shape
+are built from the whole model and only the set of written subjects is narrowed. Elements left out
+become bare `@id` references from the ones still written, just as library elements are. The
+standard element array is written one element at a time, so a projection returns a smaller reply
+without the client ever materializing the full array. Projection composes with `documents`,
+`idForm`, `compact`, `includeLibraryStubs` and `inheritedMembers`: the documents and the elements
+both narrow the answer, and the compact document's id table keeps the same shape. It is
+`invalid_argument` for any target other than `api-json`, and a selector naming no element the model
+carries is `invalid_argument` with the selector and the name, so a misspelled name never quietly
+answers an empty array. A metaclass the metamodel declares is known even when this model holds no
+element of it; that projection is simply empty.
+
+```console
+$ … /Convert -d '{"content":"package P { part def Plain; part def Faceted; metadata def Facet; metadata f : Facet about Faceted; }","fromFormat":"sysml","toFormat":"api-json","projection":{"qualifiedNames":["P::Faceted"]}}'
+# content holds only the P::Faceted element object, byte-for-byte as the whole-corpus reply writes it
+```
+
+The Go client offers `WithProjection(Projection{...})`, Python `projection=Projection(...)`, Node
+`projection: {qualifiedNames, metaclasses, annotationTypes}`, Java `withProjection(Projection)`,
+Rust `ConvertOptions.projection`, Julia `projection=Projection(...)`, MATLAB the `projection`
+name-value option, and the MCP `convert` tool the `projection` object. Only clients whose service
+advertises `convert_projection` send it.
 
 `libraryReferences` on a successful API JSON response, including a compact conversion,
 names every standard-library element the output references: each entry has `id` (the
@@ -2579,6 +2678,26 @@ with `file not found:`.
 `RenderView` returns the machine-readable fields of a named view or targeted pseudo-view. The
 response preserves node and edge order, parent links, ports, source spans, table and matrix rows, notes and
 notices; optional canvas, geometry and style messages are absent when the model states none.
+Each node, port and edge also carries `elementId`: the `@id` the API element form writes for the
+element it stands for, so [`GetElementProperties`](#getelementproperties) reads every one back
+under `LOOKUP_KIND_ELEMENT_ID`, and the same value a written form's `{id}` link anchor uses. A
+relationship edge (a typing, specialization, subsetting, reference subsetting, redefinition,
+import or expose) carries the id of its relationship element, a standard-library element's
+included. `elementId` is separate from `id`, which is the node or port's identity within this
+rendering only and is reused by the next one. It is absent only where the element form holds no
+element: a model the conversion refuses, or a document it leaves out. The WebAssembly engine
+answers `RenderView` with no `elementId` at all: it links no converter, so it has no table to
+read ids from and no `GetElementProperties` to read one back, and it never reports an id of its
+own making instead.
+
+The ids of standard-library elements that only a library document's own form writes (its
+relationships, implied features, memberships, literals and multiplicities) are resolved through
+an index generated from the bundled library and built into the service. A service built over a
+library other than the one the index was generated from reads no such id from it: the lookup
+answers `element not found` for them and a library relationship edge carries no `elementId`,
+never an id of another library's element. A WebAssembly build of a command that links the
+converter (the browser REPL) carries no index, to stay inside the size its page downloads, and
+answers the same way.
 Pictures are not included; a refused picture contributes its reason to `notices`. An omitted or
 `minimal` `ports` value includes only ports used by rendered connections; `full` includes every
 declared port. The service advertises this method as
@@ -2602,6 +2721,7 @@ with protobuf JSON:
   "nodes": [
     {
       "id": "n0",
+      "elementId": "RenderViewDemo__Assembly",
       "kind": "part def",
       "name": "RenderViewDemo::Assembly",
       "origin": {
@@ -2614,12 +2734,13 @@ with protobuf JSON:
     },
     {
       "id": "n1",
+      "elementId": "RenderViewDemo__Assembly__sender",
       "kind": "part",
       "name": "sender",
       "type": "Sender",
       "parent": "n0",
       "ports": [
-        {"id": "n1.0", "name": "api", "type": "API"}
+        {"id": "n1.0", "elementId": "RenderViewDemo__Sender__api", "name": "api", "type": "API"}
       ],
       "origin": {
         "file": "<content>",
@@ -2631,12 +2752,13 @@ with protobuf JSON:
     },
     {
       "id": "n2",
+      "elementId": "RenderViewDemo__Assembly__receiver",
       "kind": "part",
       "name": "receiver",
       "type": "Receiver",
       "parent": "n0",
       "ports": [
-        {"id": "n2.0", "name": "api", "type": "API"}
+        {"id": "n2.0", "elementId": "RenderViewDemo__Receiver__api", "name": "api", "type": "API"}
       ],
       "origin": {
         "file": "<content>",
@@ -2651,6 +2773,7 @@ with protobuf JSON:
     {
       "from": "n1",
       "to": "n2",
+      "elementId": "RenderViewDemo__Assembly__link",
       "fromPort": "n1.0",
       "toPort": "n2.0",
       "label": "link",

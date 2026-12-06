@@ -17,6 +17,8 @@ type candidateNames struct {
 	byName map[string][]candidateName
 	// under lists the names held below each namespace.
 	under map[string][]string
+	// targets lists, per stated import of each namespace, what an unresolved target may name.
+	targets map[string][][]string
 }
 
 // candidateName is one element an import may bring under a name; private when only
@@ -97,28 +99,75 @@ func (idx *Index) pastFilterByNameLookup(fqn string, syms []*Symbol) ([]*Symbol,
 	return idx.readByNameLookup(fqn[:sep], fqn[sep+len("::"):])
 }
 
-// shadowedByWorkspace reports whether every element of syms is a library's, under a
-// namespace a workspace document declares too: from the workspace that declaration
-// shadows the library's, so the name is its to read.
+// shadowedByWorkspace reports whether every element of syms is a library's, under a root namespace a
+// workspace document declares too: that declaration shadows the library's, so the name is its to read.
 func (idx *Index) shadowedByWorkspace(fqn string, syms []*Symbol) bool {
-	sep := lastSeparator(fqn)
-	if sep < 0 || len(syms) == 0 {
-		return false
-	}
-	for _, sym := range syms {
-		if !idx.IsLibraryDocument(sym.DocName) {
-			return false
-		}
-	}
-	return slices.ContainsFunc(idx.fqn.at(fqn[:sep]), func(owner *Symbol) bool {
-		return !idx.IsLibraryDocument(owner.DocName)
-	})
+	return len(syms) != 0 && !slices.ContainsFunc(syms, func(sym *Symbol) bool { return !idx.inLibrary(sym) }) &&
+		idx.BelowWorkspaceRoot(fqn)
 }
 
-// belowShadowingNamespaceByNameLookup returns what name lookup reads fqn as below the
-// workspace's declarations of its namespace, when they shadow a library's and bring
-// an element under the name.
-func (idx *Index) belowShadowingNamespaceByNameLookup(fqn string, syms []*Symbol) (out []*Symbol, ok bool) {
+// BelowWorkspaceRoot reports whether fqn names a member of a root namespace a workspace
+// document declares, which a library's root namespace of that name is then not read for.
+func (idx *Index) BelowWorkspaceRoot(fqn string) bool {
+	sep := strings.Index(fqn, "::")
+	if sep < 0 {
+		return false
+	}
+	return slices.ContainsFunc(idx.fqn.at(fqn[:sep]), func(root *Symbol) bool { return !idx.inLibrary(root) })
+}
+
+// inLibrary reports whether a library document declares sym.
+func (idx *Index) inLibrary(sym *Symbol) bool { return idx.IsLibraryDocument(sym.DocName) }
+
+// workspaceOwners returns the elements name lookup reads ns as, below the workspace's
+// declarations of its root namespace alone.
+func (idx *Index) workspaceOwners(lookup *sharedNameLookup, ns string) (out []*Symbol) {
+	sep := lastSeparator(ns)
+	if sep < 0 {
+		for _, root := range idx.fqn.at(ns) {
+			if !idx.inLibrary(root) {
+				out = append(out, root)
+			}
+		}
+		return out
+	}
+	for _, owner := range idx.workspaceOwners(lookup, ns[:sep]) {
+		for _, sym := range lookup.read(owner, ns[sep+len("::"):]) {
+			if !slices.Contains(out, sym) {
+				out = append(out, sym)
+			}
+		}
+	}
+	return out
+}
+
+// LookupLibrary returns the library's elements under fqn, whatever a workspace namespace of the same
+// name declares or imports there; where no library declares one it is LookupQualified.
+func (idx *Index) LookupLibrary(fqn string) []*Symbol {
+	var library []*Symbol
+	for _, sym := range idx.LookupQualifiedFrom(fqn, "") {
+		if idx.inLibrary(sym) {
+			library = append(library, sym)
+		}
+	}
+	if len(library) != 0 {
+		return library
+	}
+	return idx.LookupQualified(fqn)
+}
+
+// LookupReported returns the elements an element's reported qualified name names: what the
+// name reads as, else the library's below a workspace namespace that brings none under it.
+func (idx *Index) LookupReported(fqn string) []*Symbol {
+	if syms := idx.LookupQualified(fqn); len(syms) != 0 {
+		return syms
+	}
+	return idx.LookupLibrary(fqn)
+}
+
+// belowShadowingNamespaceByNameLookup returns what name lookup reads fqn as below the workspace's
+// declarations of its root namespace, when they shadow a library's: nothing where they bring none.
+func (idx *Index) belowShadowingNamespaceByNameLookup(fqn string, syms []*Symbol) ([]*Symbol, bool) {
 	if !idx.shadowedByWorkspace(fqn, syms) {
 		return nil, false
 	}
@@ -126,23 +175,11 @@ func (idx *Index) belowShadowingNamespaceByNameLookup(fqn string, syms []*Symbol
 	if lookup == nil {
 		return nil, false
 	}
-	sep := lastSeparator(fqn)
-	for _, owner := range idx.fqn.at(fqn[:sep]) {
-		if idx.IsLibraryDocument(owner.DocName) {
-			continue
-		}
-		for _, sym := range lookup.read(owner, fqn[sep+len("::"):]) {
-			if !slices.Contains(out, sym) {
-				out = append(out, sym)
-			}
-		}
-	}
-	return out, len(out) != 0
+	return idx.workspaceOwners(lookup, fqn), true
 }
 
-// pastUnfollowedImportByNameLookup returns what name lookup reads fqn as, when a
-// recursive import or one of an inherited target reaches its namespace, or a named import
-// there may bring the name: the index registers nothing they bring, which may hide what it does.
+// pastUnfollowedImportByNameLookup returns what name lookup reads fqn as, when its namespace reaches a recursive
+// import, an inherited target or a named import that may bring the name: the index registers nothing they bring.
 func (idx *Index) pastUnfollowedImportByNameLookup(fqn string) ([]*Symbol, bool) {
 	sep := lastSeparator(fqn)
 	if sep < 0 {
@@ -155,42 +192,87 @@ func (idx *Index) pastUnfollowedImportByNameLookup(fqn string) ([]*Symbol, bool)
 	return idx.readByNameLookup(ns, name)
 }
 
-// namedByImport reports whether the namespace under ns states a named import that
-// may bring name, which hides an element another of its imports brings under it.
+// namedByImport reports whether the namespace under ns states a named import that may
+// bring name, or imports the members of a namespace one reaches: it hides what another import brings.
 func (idx *Index) namedByImport(ns, name string) bool {
-	return slices.ContainsFunc(idx.fqn.at(ns), func(owner *Symbol) bool {
-		return owner.Scope != nil && slices.ContainsFunc(owner.Scope.Imports(), func(imp *ast.Import) bool {
-			return imp.Kind == ast.ImportMembership && !imp.IsRecursive && idx.mayName(imp, name)
-		})
+	return idx.reachesImport(ns, true, map[reached]bool{}, func(imp *ast.Import) bool {
+		return imp.Kind == ast.ImportMembership && !imp.IsRecursive && idx.mayName(imp, name)
+	})
+}
+
+// ImportsNamedImporter reports whether the namespace under fqn imports the members of a
+// namespace that states a named import, or of one that reaches such a namespace.
+func (idx *Index) ImportsNamedImporter(fqn string) bool {
+	return idx.reachesImportBelow(fqn, true, map[reached]bool{{fqn, true}: true}, func(imp *ast.Import) bool {
+		return imp.Kind == ast.ImportMembership && !imp.IsRecursive
 	})
 }
 
 // ReachesRecursiveImport reports whether the namespace under fqn states a recursive
 // import, or imports the members of a namespace one reaches.
 func (idx *Index) ReachesRecursiveImport(fqn string) bool {
-	return idx.reachesRecursiveImport(fqn, true, map[string]bool{})
+	return idx.reachesImport(fqn, true, map[reached]bool{}, func(imp *ast.Import) bool { return imp.IsRecursive })
 }
 
-// reachesRecursiveImport is ReachesRecursiveImport past the namespaces in seen;
-// private tells whether the private imports of the namespace count.
-func (idx *Index) reachesRecursiveImport(fqn string, private bool, seen map[string]bool) bool {
-	if seen[fqn] {
+// reached is a namespace an import walk came to, and whether its private imports counted there.
+type reached struct {
+	fqn     string
+	private bool
+}
+
+// visit marks the namespace under fqn as come to; not ok when a walk that counted as much was there.
+func visit(seen map[reached]bool, fqn string, private bool) bool {
+	if seen[reached{fqn, true}] || seen[reached{fqn, private}] {
 		return false
 	}
-	seen[fqn] = true
+	seen[reached{fqn, private}] = true
+	return true
+}
+
+// reachesImport reports whether the namespace under fqn, or one whose members it imports,
+// states an import may accepts; private tells whether its private imports count.
+func (idx *Index) reachesImport(fqn string, private bool, seen map[reached]bool, may func(*ast.Import) bool) bool {
+	if !visit(seen, fqn, private) {
+		return false
+	}
 	for _, owner := range idx.fqn.at(fqn) {
 		if owner.Scope == nil {
 			continue
 		}
 		for _, imp := range owner.Scope.Imports() {
-			if imp.IsRecursive && (private || VisibleOutside(imp.Visibility)) {
+			if (private || VisibleOutside(imp.Visibility)) && may(imp) {
 				return true
 			}
 		}
 	}
-	for _, imp := range idx.lastTargets.at(fqn) {
-		if imp.fqn != "" && (private || !imp.private) && idx.reachesRecursiveImport(imp.fqn, imp.all, seen) {
-			return true
+	return idx.reachesImportBelow(fqn, private, seen, may)
+}
+
+// reachesImportBelow is reachesImport over the namespaces whose members the one under fqn
+// imports: every namespace a target left to name lookup may name is one.
+func (idx *Index) reachesImportBelow(fqn string, private bool, seen map[reached]bool, may func(*ast.Import) bool) bool {
+	resolved := idx.lastTargets.at(fqn)
+	var left [][]string
+	for i, imp := range resolved {
+		if !private && imp.private {
+			continue
+		}
+		if imp.fqn != "" {
+			if idx.reachesImport(imp.fqn, imp.all, seen, may) {
+				return true
+			}
+			continue
+		}
+		if left == nil {
+			left = idx.candidates().targets[fqn]
+		}
+		if len(left) != len(resolved) {
+			break // not expanded since its imports changed
+		}
+		for _, target := range left[i] {
+			if idx.reachesImport(target, imp.all, seen, may) {
+				return true
+			}
 		}
 	}
 	return false
@@ -199,17 +281,16 @@ func (idx *Index) reachesRecursiveImport(fqn string, private bool, seen map[stri
 // ReachesInheritedTarget reports whether the namespace under fqn imports, itself or
 // through the namespaces it imports, a namespace one around the import may inherit.
 func (idx *Index) ReachesInheritedTarget(fqn string) bool {
-	return idx.reachesInheritedTarget(fqn, true, map[string]bool{})
+	return idx.reachesInheritedTarget(fqn, true, map[reached]bool{})
 }
 
 // reachesInheritedTarget reports whether the namespace under fqn states a wildcard import
 // whose target a namespace around it may inherit, or imports the members of a namespace
 // one reaches; private tells whether its private imports count.
-func (idx *Index) reachesInheritedTarget(fqn string, private bool, seen map[string]bool) bool {
-	if seen[fqn] {
+func (idx *Index) reachesInheritedTarget(fqn string, private bool, seen map[reached]bool) bool {
+	if !visit(seen, fqn, private) {
 		return false
 	}
-	seen[fqn] = true
 	stated, resolved := idx.imports(fqn), idx.lastTargets.at(fqn)
 	for i, imp := range resolved {
 		if !private && imp.private {
@@ -326,7 +407,7 @@ func (idx *Index) candidates() *candidateNames {
 // unresolved import's target may name, then what a resolved import of a namespace
 // holding some carries onward, until nothing is added.
 func (idx *Index) buildCandidates() *candidateNames {
-	names := &candidateNames{byName: map[string][]candidateName{}, under: map[string][]string{}}
+	names := &candidateNames{byName: map[string][]candidateName{}, under: map[string][]string{}, targets: map[string][][]string{}}
 	importers := idx.wildcardMeta.keys()
 	sort.Strings(importers)
 	left := false
@@ -358,6 +439,7 @@ func (idx *Index) buildCandidates() *candidateNames {
 					decided = decided || conditional
 				}
 			}
+			names.targets[importer] = targets
 			for i, imp := range stated {
 				if resolved[i].fqn != "" {
 					widened = idx.carryCandidates(names, importer, resolved[i].fqn, imp) || widened

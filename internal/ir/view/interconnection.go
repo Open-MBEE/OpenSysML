@@ -33,7 +33,14 @@ func (r *Renderer) renderInterconnectionWithIDs(view *symbols.Symbol, exposed []
 			roots = append(roots, elem)
 		}
 	}
-	if !mixed && out.Kind == KindInterconnection {
+	if w.context = w.connectionContextOf(exposed); w.context != nil {
+		exposed = append(slices.Clone(exposed), w.context.roots...)
+		roots = append(roots, w.context.roots...)
+		for _, connector := range w.context.connectors {
+			w.connectors = append(w.connectors, connectorSite{sym: connector})
+		}
+	} else if !mixed && out.Kind == KindInterconnection {
+		// A context draws its holders in part, which no fold of whole occurrences describes.
 		w.fold = r.prepareExpansionFold(view, exposed, out, KindInterconnection)
 	}
 	var descendants map[symbols.ElementKey]bool
@@ -57,6 +64,7 @@ func (r *Renderer) renderInterconnectionWithIDs(view *symbols.Symbol, exposed []
 				continue
 			}
 			out.Roots = append(out.Roots, w.featureNode(elem, nil, expansion{}, 0, true))
+		case w.context != nil && w.context.redefining[elem]:
 		default:
 			out.Notices = append(out.Notices, fmt.Sprintf(
 				"%s %s has no place in an interconnection rendering; it is not shown",
@@ -141,6 +149,8 @@ type featureWalk struct {
 	fold       *expansionFold
 	occurrence string
 	insideFold bool
+	// context is what a view stating ConnectionContext draws besides what it exposes, else nil.
+	context *connectionContext
 }
 
 // drawnSite is one drawing of a feature: as a node, or as a pin of one.
@@ -256,6 +266,7 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 	}
 	w.nodes[sym] = append(w.nodes[sym], node)
 	w.sites = append(w.sites, drawnSite{sym: sym, at: edgeEnd{node: node}})
+	defer w.out.under(sym)()
 	w.pinPorts(node, sym)
 	w.pinParameters(node, sym)
 	r.notesOf(w.view, sym, node.ID, w.out)
@@ -274,13 +285,16 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 		if _, pinned := w.pins[node][member]; pinned || recursive != nil && !declares(sym, member) {
 			continue
 		}
+		if !w.context.keeps(r, sym, member) {
+			continue
+		}
 		if folded && !pinnedAt(sym, member) {
 			if depth >= bound && w.drawsFeature(member) {
 				cut++
 			}
 			continue
 		}
-		if canFold && w.drawsMember(sym, member) && !pinnedAt(sym, member) && w.fold.omits(sym, member) {
+		if canFold && w.drawsMember(sym, member) && !pinnedAt(sym, member) && w.fold.omits(w.out.ownersTo(sym), member) {
 			skipped = true
 			continue
 		}
@@ -330,7 +344,7 @@ func (w *featureWalk) pinPorts(node *Node, sym *symbols.Symbol) {
 		if !w.admitted(port) {
 			continue
 		}
-		w.pin(node, sym, port, PortUndirected, false, w.r.memberGeometryOf(w.view, sym, localName(port), w.out))
+		w.pin(node, sym, port, PortUndirected, false, w.r.memberGeometryOf(w.view, sym, port.Name, w.out))
 	}
 }
 
@@ -354,7 +368,7 @@ func (w *featureWalk) pinParameters(node *Node, sym *symbols.Symbol) {
 		if !w.admitted(parameter) {
 			continue
 		}
-		w.pin(node, sym, parameter, pinDirection(parameter), false, w.r.memberGeometryOf(w.view, sym, localName(parameter), w.out))
+		w.pin(node, sym, parameter, pinDirection(parameter), false, w.r.memberGeometryOf(w.view, sym, parameter.Name, w.out))
 	}
 }
 
@@ -528,7 +542,7 @@ func (w *featureWalk) nestedFeatures(sym *symbols.Symbol) []*symbols.Symbol {
 		if member.Kind == symbols.SymbolPortUsage && !declares(sym, member) {
 			continue
 		}
-		if w.drawsFeature(member) && !isReferencedIncludedCase(member) {
+		if w.drawsFeature(member) && !isReferencedIncludedCase(member) && w.context.keeps(w.r, sym, member) {
 			out = append(out, member)
 		}
 	}
@@ -582,7 +596,7 @@ func (w *featureWalk) connectionEdges(connector *symbols.Symbol, within *Node) {
 	style := r.edgeDress(w.view, connector, resolved[0].node.ID, resolved[1].node.ID, out)
 	noteEnd := len(out.Notes)
 	if kind == EdgeConnection && nary(len(resolved)) {
-		w.naryConnection(connector, within, ends, resolved, r.unsteeredRoute(w.view, connector, out), style)
+		w.naryConnection(connector, within, ends, resolved, r.dotRoute(w.view, connector, out), style)
 		// The connection's notes, anchored on its first two ends by edgeDress, sit at the dot.
 		for i := notes; i < len(out.Notes); i++ {
 			out.Notes[i].Anchor, out.Notes[i].EdgeFrom, out.Notes[i].EdgeTo = w.nodes[connector][len(w.nodes[connector])-1].ID, "", ""
@@ -913,7 +927,7 @@ func flowPayload(sym *symbols.Symbol) string {
 		return ""
 	}
 	usage, _ := sym.Decl.(*ast.Usage)
-	return qualifiedText(usage.FlowEnds.Payload)
+	return payloadName(usage.FlowEnds)
 }
 
 // isBindingUsage reports whether a symbol is a binding equating two features,

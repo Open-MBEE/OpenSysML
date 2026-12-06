@@ -1452,7 +1452,7 @@ func (e *Evaluator) structureMemberCompletenessReason(sym *symbols.Symbol) Reaso
 			super, source.KindOf(symbols.DocNameOf(super.Scope)) == source.KindKerML,
 		) {
 			if e.resolver == nil || e.resolver.Index() == nil ||
-				len(e.resolver.Index().LookupQualified(base)) == 0 {
+				len(e.resolver.Index().LookupLibrary(base)) == 0 {
 				return Reason{
 					Category: ReasonUnresolvedReference,
 					Detail:   "cannot resolve supertype base " + base,
@@ -1489,7 +1489,7 @@ func (e *Evaluator) structureFinalNodeSymbol() (*symbols.Symbol, bool) {
 	index := e.resolver.Index()
 	catalog := identity.LibraryCatalog(index)
 	var target *symbols.Symbol
-	for _, candidate := range index.LookupQualified("Actions::Action::done") {
+	for _, candidate := range index.LookupLibrary("Actions::Action::done") {
 		if _, library := catalog.ElementForSymbol(candidate); !library {
 			continue
 		}
@@ -2978,7 +2978,7 @@ func (e *Evaluator) structurePayloadFeatureNamingTarget() (Element, bool) {
 	index := e.resolver.Index()
 	catalog := identity.LibraryCatalog(index)
 	var target *symbols.Symbol
-	for _, candidate := range index.LookupQualified("Transfers::Transfer::payload") {
+	for _, candidate := range index.LookupLibrary("Transfers::Transfer::payload") {
 		if _, library := catalog.ElementForSymbol(candidate); !library {
 			continue
 		}
@@ -4973,7 +4973,7 @@ func (e *Evaluator) computeStructureGeneralTypes(element Element) ([]Element, bo
 		return nil, false
 	}
 	for _, fqn := range impliedBases {
-		symbols := e.resolver.Index().LookupQualified(fqn)
+		symbols := e.resolver.Index().LookupLibrary(fqn)
 		if len(symbols) == 0 {
 			// Without the standard library there is no implied base to inherit from.
 			if !e.resolver.Index().HasLibrary() {
@@ -5048,6 +5048,14 @@ func (e *Evaluator) structureImpliedBaseFQNs(element Element) ([]string, bool) {
 	}
 	var impliedBases []string
 	if metaclass, known := e.options.Structure.Metaclass(element); known {
+		trigger, ok := e.structureIsTriggerAccept(element, metaclass)
+		if !ok {
+			return nil, false
+		}
+		if trigger && kind != source.KindKerML {
+			// A trigger's accept is no subaction either: it subsets neither acceptActions nor acceptSubactions.
+			return []string{semantics.TransitionAccepterFQN}, true
+		}
 		impliedBases = e.model.ImpliedBaseFQNsForMetaclass(metaclass, kind)
 	}
 	if len(impliedBases) == 0 && element.Node != nil {
@@ -5064,6 +5072,24 @@ func (e *Evaluator) structureImpliedBaseFQNs(element Element) ([]string, bool) {
 		impliedBases = append(impliedBases, nested)
 	}
 	return impliedBases, true
+}
+
+// structureIsTriggerAccept reports an accept a transition owns as its trigger, which subsets
+// TransitionAction::accepter in place of a standalone accept's acceptActions (SysML 8.3.17.2).
+func (e *Evaluator) structureIsTriggerAccept(element Element, metaclass string) (bool, bool) {
+	if metaclass != "AcceptActionUsage" {
+		return false, true
+	}
+	membership, _, ok := e.structureOwningFeatureMembership(element)
+	if !ok || membership.Kind == NullValue {
+		return false, ok
+	}
+	handle := MembershipElement(membership.Membership)
+	if owning, known := e.options.Structure.Metaclass(handle); !known || owning != "TransitionFeatureMembership" {
+		return false, true
+	}
+	kind, known := e.options.Structure.Attribute(handle, "kind")
+	return known && kind.String+kind.Enum == "trigger", true
 }
 
 // structureSpecializedGeneralTypes lists the types the element's owned specializations name as general.
@@ -5286,7 +5312,7 @@ func (e *Evaluator) computeStructureLibraryTypeMembers(base Element, property st
 	if e.model == nil || !e.completeMembers(base.Symbol) {
 		return nil, false
 	}
-	members, ok := e.model.ReflectiveElements(base.Symbol, "member")
+	members, ok := e.structureLibraryMembers(base.Symbol)
 	if !ok {
 		return nil, false
 	}
@@ -5326,6 +5352,65 @@ func (e *Evaluator) computeStructureLibraryTypeMembers(base Element, property st
 		}
 	}
 	return append(append(public, protected...), inherited...), true
+}
+
+// structureLibraryMembers is a library type's members with those it inherits by position: a
+// composite nested library usage, and any it specializes, subsets a feature of its owning type (SysML
+// 8.3.6.4), whose members replace the ones they redefine, as `subactions::this` does `this`.
+func (e *Evaluator) structureLibraryMembers(base *symbols.Symbol) ([]*symbols.Symbol, bool) {
+	members, ok := e.model.ReflectiveElements(base, "member")
+	if !ok {
+		return nil, false
+	}
+	seen := map[*symbols.Symbol]bool{base: true}
+	pending := []*symbols.Symbol{base}
+	var positional []*symbols.Symbol
+	for len(pending) > 0 {
+		current := pending[0]
+		pending = pending[1:]
+		for _, super := range e.model.AllSupertypes(current) {
+			if !seen[super] {
+				seen[super] = true
+				pending = append(pending, super)
+			}
+		}
+		// A referential usage, as a state's `do` action is, is no part of its owner and takes no place.
+		if !e.model.UsageIsComposite(current) {
+			continue
+		}
+		for _, subsetted := range e.model.ImplicitSubsettings(current) {
+			if !seen[subsetted] {
+				seen[subsetted] = true
+				pending = append(pending, subsetted)
+				positional = append(positional, subsetted)
+			}
+		}
+	}
+	if len(positional) == 0 {
+		return members, true
+	}
+	members = slices.Clone(members)
+	for _, subsetted := range positional {
+		if !e.completeMembers(subsetted) {
+			return nil, false
+		}
+		inherited, ok := e.model.ReflectiveElements(subsetted, "member")
+		if !ok {
+			return nil, false
+		}
+		for _, member := range inherited {
+			if !slices.Contains(members, member) {
+				members = append(members, member)
+			}
+		}
+	}
+	redefined := map[*symbols.Symbol]bool{}
+	for _, member := range members {
+		for _, target := range e.model.AllRedefinedFeatures(member) {
+			redefined[target] = true
+		}
+	}
+	return slices.DeleteFunc(members, func(member *symbols.Symbol) bool { return redefined[member] }), true
 }
 
 // structureMembershipMemberElements is structureMembershipMembers for a membership the
@@ -6846,7 +6931,7 @@ func (e *Evaluator) structureImpliedFlowEndTypes(flow Element) ([]Element, bool)
 	bases := e.model.ImpliedBaseFQNsForMetaclass(metaclass, kind)
 	var types []Element
 	for _, fqn := range bases {
-		for _, base := range e.resolver.Index().LookupQualified(fqn) {
+		for _, base := range e.resolver.Index().LookupLibrary(fqn) {
 			if base == nil || !base.IsFeature() {
 				continue
 			}
@@ -7714,6 +7799,15 @@ func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, b
 			Detail:   "Connector::relatedFeature has no owned end features",
 		})
 	}
+	// An end stated by a name that does not resolve leaves the list unanswered, not short of that end.
+	for _, endpoint := range []string{"sourceFeature", "targetFeature"} {
+		if e.hasUnresolvedRelatedElement(element, endpoint) {
+			return unsupported(Reason{
+				Category: ReasonUnresolvedReference,
+				Detail:   "Connector::relatedFeature " + endpoint + " is unresolved",
+			})
+		}
+	}
 	var features []Value
 	for _, end := range ends.Values {
 		if end.Kind != ElementValue {
@@ -7730,8 +7824,15 @@ func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, b
 			})
 		}
 		if len(references.Values) == 0 {
-			if implied, found := e.structureImpliedEndReference(end.Element); found {
+			implied, unresolved, found := e.structureImpliedEndReference(end.Element)
+			if found {
 				features = append(features, implied)
+			} else if unresolved {
+				// An end written to reference what does not resolve leaves the list unanswered, not short.
+				return unsupported(Reason{
+					Category: ReasonUnresolvedReference,
+					Detail:   "Connector::relatedFeature implied end reference is unresolved",
+				})
 			}
 			continue
 		}
@@ -7768,25 +7869,25 @@ func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, b
 	return sequence(features...), true, true
 }
 
-// structureImpliedEndReference is the feature a succession's minted end references without owning the
-// subsetting: the occurrence before a `then x;` or a transition's source (EndReferencedFeature), as written.
-func (e *Evaluator) structureImpliedEndReference(end Element) (Value, bool) {
+// structureImpliedEndReference is the feature a succession's minted end references without owning the subsetting
+// (EndReferencedFeature); unresolved reports an end written to reference a name that resolves to nothing.
+func (e *Evaluator) structureImpliedEndReference(end Element) (value Value, unresolved, found bool) {
 	sym, ok := e.structureSymbolOf(end)
 	if !ok || e.model == nil {
-		return Value{}, false
+		return Value{}, false, false
 	}
 	if _, minted := symbols.ImpliedConnectorEndIndex(sym); !minted {
-		return Value{}, false
+		return Value{}, false, false
 	}
 	structure, ok := e.options.Structure.(symbolBackedStructure)
 	if !ok {
-		return Value{}, false
+		return Value{}, false, false
 	}
 	target := e.model.EndReferencedFeature(sym)
 	if target == nil {
-		return Value{}, false
+		return Value{}, e.model.SuccessionEndUnresolved(sym), false
 	}
-	return Value{Kind: ElementValue, Element: structure.ElementFor(target), Success: true}, true
+	return Value{Kind: ElementValue, Element: structure.ElementFor(target), Success: true}, false, true
 }
 
 func (e *Evaluator) structureConnectorEndpoint(element Element, endpoint string) (Value, bool, bool) {

@@ -226,7 +226,7 @@ func (e *encoder) encodeBehavior(node ast.Node, head func(rdf.Term), subject rdf
 		}
 		// The body SendNode ends in declares the send's own members, after its arguments.
 		e.graph.Add(subject, e.sysx(xHasBody), rdf.Bool(n.HasBody))
-		return true, e.encode(n.Members, fqn, subject)
+		return true, e.encodeAt(n.Members, naming.MemberOffset(n), fqn, subject)
 
 	case *ast.TerminateStatement:
 		head(rdf.SysMLTerm(mTerminate))
@@ -315,7 +315,7 @@ func (e *encoder) encodeBehavior(node ast.Node, head func(rdf.Term), subject rdf
 // initialSuccessionEnds emits the two connector ends of `first a then b;`: the
 // source the initial node names, the target its successor names.
 func (e *encoder) initialSuccessionEnds(subject rdf.Term, owner string, n *ast.InitialNode) (rdf.Term, error) {
-	source := connectorEndSpec{owner: owner, slot: "end0", index: 0, memberName: e.ids.model.ImpliedEndName(ast.UsageSuccession, 0), ends: 2, noCollapse: true}
+	source := connectorEndSpec{owner: owner, slot: rdf.ConnectorEndPosition(0), index: 0, memberName: e.ids.model.ImpliedEndName(ast.UsageSuccession, 0), ends: 2, noCollapse: true}
 	if decl, fqn, ok := e.linked(e.res.InitialSymbol(n)); ok {
 		source.targetTerm = e.ids.subjectForNode(decl, fqn)
 	} else {
@@ -324,7 +324,7 @@ func (e *encoder) initialSuccessionEnds(subject rdf.Term, owner string, n *ast.I
 	if _, err := e.connectorEnd(subject, source); err != nil {
 		return rdf.Term{}, err
 	}
-	return e.connectorEnd(subject, connectorEndSpec{owner: owner, slot: "end1", index: 1, memberName: e.ids.model.ImpliedEndName(ast.UsageSuccession, 1), ends: 2, target: n.Successor, mult: n.TargetMultiplicity, noCollapse: true})
+	return e.connectorEnd(subject, connectorEndSpec{owner: owner, slot: rdf.ConnectorEndPosition(1), index: 1, memberName: e.ids.model.ImpliedEndName(ast.UsageSuccession, 1), ends: 2, target: n.Successor, mult: n.TargetMultiplicity, noCollapse: true})
 }
 
 // encodeInitialNode emits `first x;` — a Membership of the member the body
@@ -430,10 +430,10 @@ func (e *encoder) encodeSuccessionEdge(n *ast.SuccessionEdge, head func(rdf.Term
 		// A `then` succession owns its two ends however its source is reached (SysML.xtext TargetSuccession:
 		// MultiplicitySourceEndMember + ConnectorEndMember); the target end carries the crossing multiplicity `then [m] b;` writes.
 		e.graph.Add(subject, e.sysx(xEndForm), rdf.String(formThen))
-		if _, err := e.connectorEnd(subject, connectorEndSpec{owner: owner, slot: "end0", index: 0, memberName: e.ids.model.ImpliedEndName(ast.UsageSuccession, 0), ends: 2, empty: true, mult: n.SourceMultiplicity, noCollapse: true}); err != nil {
+		if _, err := e.connectorEnd(subject, connectorEndSpec{owner: owner, slot: rdf.ConnectorEndPosition(0), index: 0, memberName: e.ids.model.ImpliedEndName(ast.UsageSuccession, 0), ends: 2, empty: true, mult: n.SourceMultiplicity, noCollapse: true}); err != nil {
 			return err
 		}
-		target := connectorEndSpec{owner: owner, slot: "end1", index: 1, memberName: e.ids.model.ImpliedEndName(ast.UsageSuccession, 1), ends: 2, mult: n.TargetMultiplicity, noCollapse: true}
+		target := connectorEndSpec{owner: owner, slot: rdf.ConnectorEndPosition(1), index: 1, memberName: e.ids.model.ImpliedEndName(ast.UsageSuccession, 1), ends: 2, mult: n.TargetMultiplicity, noCollapse: true}
 		if n.Target != nil {
 			target.target = n.Target
 		} else if _, done := n.TargetMember.(*ast.FinalNode); done {
@@ -681,7 +681,10 @@ func bareSubactionKind(node ast.Node) string {
 func (e *encoder) markPerformed(members []ast.Node) {
 	for _, member := range members {
 		if node, _ := naming.UnwrapMember(member); node != nil {
-			if usage, ok := node.(*ast.Usage); ok && usage.Kind == ast.UsageAction && acceptPayload(usage) == nil {
+			// An effect written as a node is that node, declared name and all (SysML.xtext
+			// TransitionSendActionUsage, TransitionAssignmentActionUsage), as an accept is.
+			if usage, ok := node.(*ast.Usage); ok && usage.Kind == ast.UsageAction && acceptPayload(usage) == nil &&
+				naming.NodeStatement(usage) == nil {
 				e.performed[usage] = true
 			}
 		}
@@ -930,12 +933,12 @@ func (e *encoder) transitionSuccession(subject rdf.Term, n *ast.TransitionMember
 	e.typed(succession, mSuccession)
 	e.graph.Add(succession, e.sysml(pElementID), rdf.String(rdf.LocalName(succession.Value)))
 	e.graph.Add(subject, e.sysml("succession"), succession)
-	if _, err := e.connectorEnd(succession, connectorEndSpec{owner: owner, slot: "end0", index: 0, memberName: e.ids.model.ImpliedEndName(ast.UsageSuccession, 0), ends: 2, empty: true, noCollapse: true}); err != nil {
+	if _, err := e.connectorEnd(succession, connectorEndSpec{owner: owner, slot: rdf.ConnectorEndPosition(0), index: 0, memberName: e.ids.model.ImpliedEndName(ast.UsageSuccession, 0), ends: 2, empty: true, noCollapse: true}); err != nil {
 		return rdf.Term{}, rdf.Term{}, err
 	}
 	// A chained target (`then b.c`) is the OwnedFeatureChain its end's
 	// reference subsetting owns; a name is the member it resolves to here.
-	target := connectorEndSpec{owner: owner, slot: "end1", index: 1, memberName: e.ids.model.ImpliedEndName(ast.UsageSuccession, 1), ends: 2, mult: n.TargetMultiplicity, noCollapse: true}
+	target := connectorEndSpec{owner: owner, slot: rdf.ConnectorEndPosition(1), index: 1, memberName: e.ids.model.ImpliedEndName(ast.UsageSuccession, 1), ends: 2, mult: n.TargetMultiplicity, noCollapse: true}
 	if qualifiedNameHasChain(n.Target) {
 		target.target = n.Target
 	} else {
@@ -945,10 +948,23 @@ func (e *encoder) transitionSuccession(subject rdf.Term, n *ast.TransitionMember
 	if err != nil {
 		return rdf.Term{}, rdf.Term{}, err
 	}
+	sourceUnresolved := unresolvedName(source)
+	targetUnresolved := unresolvedName(targetReference)
 	for _, end := range []struct {
 		term             rdf.Term
 		feature, related string
 	}{{source, pSourceFeature, pSource}, {targetReference, pTargetFeature, pTarget}} {
+		// An end that names nothing resolved leaves the succession relating neither (KerML 8.3.4.5.3):
+		// it states that name alone, as a `first a then b;` does.
+		if sourceUnresolved || targetUnresolved {
+			if unresolvedName(end.term) {
+				e.graph.Add(succession, e.sysml(end.feature), end.term)
+			} else if end.related == pSource && end.term.IsIRI() {
+				// The resolved first end stays the Relationship::source.
+				e.graph.Add(succession, e.sysml(pSource), end.term)
+			}
+			continue
+		}
 		if end.term.Value == "" || !end.term.IsIRI() {
 			continue
 		}
@@ -959,6 +975,9 @@ func (e *encoder) transitionSuccession(subject rdf.Term, n *ast.TransitionMember
 	}
 	return succession, membership, nil
 }
+
+// unresolvedName reports the literal an end written as a name nothing declares is carried as.
+func unresolvedName(term rdf.Term) bool { return term.IsLiteral() && term.Value != "" }
 
 // transitionSourceTerm is the state a transition leaves, as its TransitionUsage::source states it: the
 // `first` name, the member before a state body's `then x;`, or the state before a guarded `if g then x;`.
@@ -1490,7 +1509,12 @@ func (d *decoder) behaviorHead(el *element) (string, bool, error) {
 		return "done", true, nil
 
 	case mFork, mJoin, mMerge, mDecision:
-		words := []string{controlNodeKeyword[el.metaclass]}
+		// `#M fork f;`: a control node's user keywords lead it (SysML.xtext ActionNodePrefix).
+		words, err := d.prefixWords(el)
+		if err != nil {
+			return "", true, err
+		}
+		words = append(words, controlNodeKeyword[el.metaclass])
 		return strings.Join(append(words, d.identWords(el)...), " "), true, nil
 
 	case mActionExecution:
@@ -1564,7 +1588,11 @@ func (d *decoder) behaviorHead(el *element) (string, bool, error) {
 		if d.declaresUsage(el) || len(d.identWords(el)) > 0 {
 			return "", false, nil
 		}
-		words := []string{"terminate"}
+		words, err := d.prefixWords(el)
+		if err != nil {
+			return "", true, err
+		}
+		words = append(words, "terminate")
 		if target, ok := d.stringOf(el, rdf.OpenSysML+xExpression); ok {
 			words = append(words, target)
 		}
@@ -1598,11 +1626,8 @@ func (d *decoder) sendHead(el *element) (string, error) {
 		}
 		texts[i] = text
 	}
-	// A head whose parameters all stand empty is a bare `send`: its body
-	// declares the parameters (`action snd send { in :>> payload = s; }`).
-	if texts == [3]string{} && len(d.sendArgumentParams(el)) == 0 {
-		return "", d.missing(el, "sysml:"+pPayloadArgument+", sysml:"+pSenderArgument+" or sysml:"+pReceiverArgument, "a send states what it sends or where")
-	}
+	// A head stating no argument is a bare `send`, owning no parameter of its own: its body
+	// declares them (`action snd send { in :>> payload = s; }`, SysML.xtext SendNode).
 	words, err := nodeDeclaration(d, el)
 	if err != nil {
 		return "", err
@@ -3075,6 +3100,14 @@ func nodeDeclaration(d *decoder, el *element) ([]string, error) {
 	if head == "action" {
 		return nil, nil
 	}
+	// `#M send x;`: the bare statement keeps its user keywords and no `action`.
+	prefixes, err := d.prefixWords(el)
+	if err != nil {
+		return nil, err
+	}
+	if len(prefixes) > 0 && head == strings.Join(append(prefixes, "action"), " ") {
+		return prefixes, nil
+	}
 	return []string{head}, nil
 }
 
@@ -3374,7 +3407,7 @@ func (d *decoder) membersText(members []*element, braced bool, depth int, lead .
 	}
 	var b strings.Builder
 	if braced {
-		about, err := d.memberNodeAnnotations(members)
+		about, err := d.memberNodeAnnotations(members, members)
 		if err != nil {
 			return "", err
 		}

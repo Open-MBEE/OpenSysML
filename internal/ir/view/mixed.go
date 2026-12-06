@@ -562,7 +562,7 @@ func (w *mixedWalk) membershipEdges() {
 // referenceEdges adds typing, specialization, perform and exhibit links between drawn nodes.
 func (w *mixedWalk) referenceEdges() {
 	seen := map[string]bool{}
-	add := func(from, to *symbols.Symbol, kind EdgeKind, label string, decl *symbols.Symbol, reference ast.Node) {
+	add := func(from, to *symbols.Symbol, kind EdgeKind, label string, decl *symbols.Symbol, reference ast.Node, id string) {
 		sources, targets := w.nodesFor(from), w.nodesFor(to)
 		if len(sources) == 0 || len(targets) == 0 {
 			return
@@ -611,7 +611,7 @@ func (w *mixedWalk) referenceEdges() {
 				}
 				seen[key] = true
 				w.out.Edges = append(w.out.Edges, Edge{From: source.ID, To: target.ID, Kind: kind,
-					Label: label, Origin: symbolOrigin(decl), Route: w.relationshipRoute(kind, decl, to),
+					Label: label, Origin: symbolOrigin(decl), ElementID: id, Route: w.relationshipRoute(kind, decl, to),
 					Style: w.r.edgeDress(w.view, decl, source.ID, target.ID, w.out)})
 				emitted = true
 			}
@@ -634,7 +634,7 @@ func (w *mixedWalk) referenceEdges() {
 		if sym.Kind.IsFeature() && specialLabel == "" {
 			for _, target := range w.r.drawnTypes(sym) {
 				if target.Kind.IsDefinition() {
-					add(sym, target, EdgeTyping, "", sym, nil)
+					add(sym, target, EdgeTyping, "", sym, nil, w.r.typingID(sym, target))
 				}
 			}
 		}
@@ -643,12 +643,12 @@ func (w *mixedWalk) referenceEdges() {
 				continue
 			}
 			if target := w.r.model.RelationshipTarget(sym, rel); target != nil {
-				add(sym, target, EdgeSpecialization, "", sym, nil)
+				add(sym, target, EdgeSpecialization, "", sym, nil, w.r.relationshipID(sym, rel))
 			}
 		}
 		if kind, ref, ok := statedReference(sym); ok && sym.Owner() != nil {
 			if target, resolved := w.r.resolveEnd(sym.OwnerScope, ref); resolved {
-				add(sym.Owner(), target, kind, "«"+kind.String()+"»", sym, ref)
+				add(sym.Owner(), target, kind, "«"+kind.String()+"»", sym, ref, "")
 			}
 		}
 		if semantics.IsView(sym) && sym.Scope != nil {
@@ -658,14 +658,14 @@ func (w *mixedWalk) referenceEdges() {
 				}
 				// A view exposing a namespace it is nested in is shown by the nesting.
 				if target, resolved := w.r.resolver.ImportTarget(sym.Scope, imp); resolved && target != nil && !ownedWithin(sym, target) {
-					add(sym, target, EdgeExpose, exposeLabel(imp), sym, imp.Imported)
+					add(sym, target, EdgeExpose, exposeLabel(imp), sym, imp.Imported, w.r.importID(sym, imp))
 				}
 			}
 		}
 		if specialLabel != "" {
 			target := w.r.model.ReferencedFeature(sym)
 			if target != nil {
-				add(sym, target, specialKind, specialLabel, sym, referenceTargetNode(sym))
+				add(sym, target, specialKind, specialLabel, sym, referenceTargetNode(sym), "")
 				continue
 			}
 			for _, rel := range viewRelationshipsOf(sym) {
@@ -673,7 +673,7 @@ func (w *mixedWalk) referenceEdges() {
 					continue
 				}
 				if target := w.r.model.RelationshipTarget(sym, rel); target != nil {
-					add(sym, target, specialKind, specialLabel, sym, rel.Target)
+					add(sym, target, specialKind, specialLabel, sym, rel.Target, "")
 					break
 				}
 			}

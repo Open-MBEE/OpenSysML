@@ -93,6 +93,9 @@ public final class Capabilities {
   /** Convert reports the semantic check's diagnostics, with their severities, alongside the output. */
   public static final String CONVERT_CHECK_DIAGNOSTICS = "convert_check_diagnostics";
 
+  /** api-json writes only the elements named by qualified name, metaclass or annotation type. */
+  public static final String CONVERT_PROJECTION = "convert_projection";
+
   /** A parse names the documents whose results may differ from those of {@code base_model_hash}. */
   public static final String PARSE_SOURCES_AFFECTED = "parse_sources_affected";
 
@@ -149,6 +152,9 @@ public final class Capabilities {
 
   /** The {@code GetElementProperties} RPC: an element's metamodel properties by their specification names. */
   public static final String ELEMENT_PROPERTIES = "element_properties";
+
+  /** {@code GetElementProperties} reads the model's implied relationships as elements on request. */
+  public static final String ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied";
 
   /** The {@code InstancePaths} RPC, and {@code Instance.reached_by} on every instantiated object. */
   public static final String INSTANCE_PATHS = "instance_paths";
@@ -222,7 +228,7 @@ public final class Capabilities {
 
   /**
    * {@code as_view} of the two query requests and {@code form} of {@code RenderViewRequest}: an
-   * answer written as a {@code QVTS::QueryResult} view, and such a view rendered as a document.
+   * answer written as a {@code QVTSView::QueryResult} view, and such a view rendered as a document.
    */
   public static final String QUERY_RESULT_VIEW = "query_result_view";
 
@@ -240,6 +246,9 @@ public final class Capabilities {
 
   /** The {@code RenderView} RPC also writes the view in a named form, with writer options. */
   public static final String RENDER_VIEW_FORM = "render_view_form";
+
+  /** {@code shape} on a rendered node carries its notation outline without parsing a written form. */
+  public static final String RENDER_NODE_SHAPE = "render_node_shape";
 
   /** The {@code ExportGraphs} RPC exports a behavior's lowered graph as {@code graphs:1} JSON. */
   public static final String EXPORT_GRAPHS = "export_graphs";

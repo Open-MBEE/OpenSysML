@@ -1595,6 +1595,7 @@ func isLiteralAnswerError(err error) bool {
 		runtime.ErrTypeMismatch,
 		runtime.ErrDivisionByZero,
 		runtime.ErrMultiplicityViolation,
+		runtime.ErrSubsettingViolation,
 		runtime.ErrStepLimitExceeded,
 		runtime.ErrElementLimitExceeded,
 	} {
@@ -3145,7 +3146,7 @@ func (s *Session) doStep() ([]string, bool, error) {
 
 	exec := a.executor
 
-	if exec.State().Ended() {
+	if exec.State().Ended() && exec.Failure() == nil {
 		return []string{"✓ Action already " + strings.ToLower(exec.State().String())}, false, nil
 	}
 
@@ -3196,7 +3197,7 @@ func (s *Session) continueAction() ([]string, []NamedValue, error) {
 
 	exec := s.actionExec.executor
 
-	if exec.State().Ended() {
+	if exec.State().Ended() && exec.Failure() == nil {
 		out := []string{"✓ Action already " + strings.ToLower(exec.State().String())}
 		out = append(out, renderResults(s.actionExec.contextOf(), exec.Results())...)
 		return out, namedValues(s.actionExec.contextOf(), exec.Results()), nil

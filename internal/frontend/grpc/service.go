@@ -126,10 +126,18 @@ const CapabilityExportGraphs = "export_graphs"
 // a CSV, TSV, JSON or JSON Lines file assigns, one row per element.
 const CapabilityImportData = "import_data"
 
+// CapabilityGraphCutoffWarnings names the capability of reporting an instance graph
+// cut short as `graph-*` warnings; without it an InstantiateResponse says nothing of it.
+const CapabilityGraphCutoffWarnings = "graph_cutoff_warnings"
+
 // CapabilityInstancePaths names the InstancePaths RPC, which lists every
 // root-relative path reaching an object, and the `reached_by` of an Instance
 // in an instantiated graph, which says how the traversal reached it.
 const CapabilityInstancePaths = "instance_paths"
+
+// CapabilityInstanceFetch names the GetInstance RPC, which answers the graph
+// of an object the service already holds, by id or by path.
+const CapabilityInstanceFetch = "instance_fetch"
 
 // CapabilityCompareResults names the CompareResults RPC, which runs the
 // configurations a tool's results sidecar indexes and tables the tool's
@@ -285,6 +293,10 @@ const CapabilityConvertLibraryStubs = "convert_library_stubs"
 // the converted output.
 const CapabilityConvertCheckDiagnostics = "convert_check_diagnostics"
 
+// CapabilityConvertProjection names ConvertRequest.projection: writing only the
+// api-json elements named by qualified name, metaclass or annotation type.
+const CapabilityConvertProjection = "convert_projection"
+
 // CapabilityParseSourcesAffected names ParseSourcesRequest.base_model_hash and
 // ParseSourcesResponse.affected: the documents whose results may differ from
 // the base model's, so a client re-reads only those after an edit.
@@ -402,9 +414,17 @@ const CapabilityUndeterminedValue = "undetermined_value"
 // and a coordinate transformation on their own Value arms rather than as unsupported nulls.
 const CapabilityCoordinateFrameValues = "coordinate_frame_values"
 
+// CapabilityRenderNodeShape names the capability of carrying a node's notation
+// shape on RenderNode, so a canvas draws notation without parsing a written form.
+const CapabilityRenderNodeShape = "render_node_shape"
+
 // CapabilityElementProperties names the GetElementProperties RPC, which reads
 // the metamodel properties of one element by their specification names.
 const CapabilityElementProperties = "element_properties"
+
+// CapabilityElementPropertiesImplied names the capability of honouring
+// GetElementPropertiesRequest.include_implied: the model read with its implied relationships included.
+const CapabilityElementPropertiesImplied = "element_properties_implied"
 
 // capabilities is what this build supports, in report order. A capability is
 // only ever added: renaming or dropping one breaks clients that require it.
@@ -458,6 +478,7 @@ var capabilities = []string{
 	CapabilityImportData,
 	CapabilityCompareResults,
 	CapabilityInstancePaths,
+	CapabilityInstanceFetch,
 	CapabilityCheck,
 	CapabilityConvertDocuments,
 	CapabilityConvertCompact,
@@ -465,6 +486,7 @@ var capabilities = []string{
 	CapabilityConvertLibraryStubs,
 	CapabilityConvertInheritedMembers,
 	CapabilityConvertCheckDiagnostics,
+	CapabilityConvertProjection,
 	CapabilityParseSourcesAffected,
 	CapabilityParseSourcesKeep,
 	CapabilityRenderDocumentFileName,
@@ -479,6 +501,9 @@ var capabilities = []string{
 	CapabilitySymbolMemberDirection,
 	CapabilityCoordinateFrameValues,
 	CapabilityQueryResultView,
+	CapabilityRenderNodeShape,
+	CapabilityElementPropertiesImplied,
+	CapabilityGraphCutoffWarnings,
 }
 
 type capabilityAvailability struct {
@@ -1238,6 +1263,11 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 
 	syms := s.lookupSymbol(cached, req)
 	if len(syms) == 0 {
+		if req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID && s.capabilities.has(CapabilitySymbolLookupKind) {
+			if err := cached.UnrecordedID(req.SymbolId); err != nil {
+				return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)}, nil
+			}
+		}
 		return &pb.SymbolResponse{
 			Error: fmt.Sprintf("symbol not found: %s", req.SymbolId),
 		}, nil
@@ -1247,6 +1277,9 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 	if req.MemberOf != "" && s.capabilities.has(CapabilitySymbolMemberDirection) {
 		owners := cached.LookupElementID(req.MemberOf)
 		if len(owners) == 0 {
+			if err := cached.UnrecordedID(req.MemberOf); err != nil {
+				return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)}, nil
+			}
 			return &pb.SymbolResponse{
 				Error: fmt.Sprintf("symbol not found: %s", req.MemberOf),
 			}, nil
@@ -1552,10 +1585,15 @@ func (s *Service) Instantiate(ctx context.Context, req *pb.InstantiateRequest) (
 	}
 	held.hold(sym, inst)
 
+	// A graph cut short says so: the response then names ids it does not hold.
+	diagnostics := RunNoteDiagnosticsToProto(runtimeCtx.StartFailureNotes(inst), cached)
+	if s.capabilities.has(CapabilityGraphCutoffWarnings) {
+		diagnostics = append(diagnostics, graph.CutoffDiagnostics(nil)...)
+	}
 	return &pb.InstantiateResponse{
 		Instance:    graph.Root,
 		Instances:   graph.All,
-		Diagnostics: RunNoteDiagnosticsToProto(runtimeCtx.StartFailureNotes(inst), cached),
+		Diagnostics: diagnostics,
 	}, nil
 }
 

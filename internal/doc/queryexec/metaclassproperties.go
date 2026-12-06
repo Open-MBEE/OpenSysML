@@ -102,7 +102,7 @@ func DeclaredMetaclassFeatures(index *symbols.Index) map[string][]*symbols.Symbo
 		return features
 	}
 	for _, pkg := range MetaclassPackages {
-		for _, owner := range index.LookupQualified(pkg) {
+		for _, owner := range index.LookupLibrary(pkg) {
 			if owner.Scope == nil {
 				continue
 			}

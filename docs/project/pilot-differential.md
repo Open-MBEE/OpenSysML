@@ -255,7 +255,7 @@ nor double-counted as two independent disagreements.
 
 ---
 
-## Results (pilot `2026-09.1`, 944 files)
+## Results (pilot `2026-09.1`, 945 files)
 
 | Root | Files | Fully agreeing | Ours | Pilot | Agreed | Severity-only | Only ours | Only pilot |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -263,11 +263,11 @@ nor double-counted as two independent disagreements.
 | `examples/pilot-corpora/sysml-examples` | 99 | 92 | 34 | 0 | 0 | 0 | 34 | 0 |
 | `examples/pilot-corpora/sysml-validation` | 56 | 55 | 3 | 0 | 0 | 0 | 3 | 0 |
 | `examples/pilot-corpora/kerml-examples` | 58 | 55 | 12 | 0 | 0 | 0 | 12 | 0 |
-| `examples/spec-examples` | 511 | 151 | 1092 | 3391 | 1042 | 4 | 46 | 2345 |
+| `examples/spec-examples` | 511 | 152 | 1091 | 3391 | 1042 | 4 | 45 | 2345 |
 | `tests/testdata` | 44 | 30 | 88 | 113 | 73 | 4 | 11 | 36 |
-| `examples` | 72 | 62 | 31 | 87 | 4 | 0 | 27 | 83 |
+| `examples` | 73 | 62 | 38 | 92 | 4 | 0 | 34 | 88 |
 | `tools/referee/diff/testdata` (probes) | 4 | 1 | 6 | 0 | 0 | 0 | 6 | 0 |
-| **Total** | **944** | **545** | **1267** | **3591** | **1119** | **8** | **140** | **2464** |
+| **Total** | **945** | **546** | **1273** | **3596** | **1119** | **8** | **146** | **2469** |
 
 **Read the `only ours` total by root, never as one number.** Step 2 removes nine resolver false
 positives from the reference's **own** corpora: `pilot-examples` 16 → **7** and
@@ -314,15 +314,32 @@ errors — the pair sits in severity-only rather than either side changing what 
 Per category, the only-ours totals are: `training` 1 `multiplicity`; `pilot-examples` 4
 `unmapped`, 26 `unresolved-reference`, 2 `units`, 1 `kind-mismatch`, 1 `multiplicity`; `pilot-validation`
 3 `unresolved-reference`; `kerml-examples` 9 `unmapped`, 3 `unresolved-reference`; `testdata` 8 `unmapped`,
-1 `unresolved-reference`, 2 `multiplicity`; `examples` 23
-`unmapped`, 1 `kind-mismatch`, 2 `multiplicity`, 1 `unresolved-reference`; `probes` 6 `unmapped`; `spec-examples` 6 `syntax`,
+1 `unresolved-reference`, 2 `multiplicity`; `examples` 29
+`unmapped`, 2 `kind-mismatch`, 2 `multiplicity`, 1 `unresolved-reference`; `probes` 6 `unmapped`; `spec-examples` 5 `syntax`,
 39 `unresolved-reference`, 1 `unmapped`. Only-pilot: `testdata` 14 `kind-mismatch`, 17 `unmapped`,
-3 `syntax`, 2 `unresolved-reference`; `examples` 24 `unmapped`, 59 `kind-mismatch`; `spec-examples` 1359 `unmapped`,
+3 `syntax`, 2 `unresolved-reference`; `examples` 24 `unmapped`, 64 `kind-mismatch`; `spec-examples` 1359 `unmapped`,
 584 `kind-mismatch`, 196 `syntax`, 152 `unresolved-reference`, 50 `multiplicity`, 4 `units`.
 
 The `spec-examples` figures are dominated by fragments: the specification's examples leave
 cross-example names undeclared, and the pilot's typing and EMF cascade follows each one; every
 file is adjudicated in [spec-examples.md](spec-examples.md).
+
+### Accept node usage declaration round
+
+`sysml/8.4.13.6/8.sysml:9` reads `action subsets Actions::Action::acceptSubactions accept after 30 [SI::s];`.
+An accept node states a full usage declaration before `accept` (`AcceptNodeDeclaration`,
+SysML.xtext), and the parser read only a name there, so the subsetting was our one syntax error
+on the file. The declaration now parses, the reference reports nothing on the file, and it becomes
+fully agreeing. No other file's entry moves.
+
+| Count | Before | Now |
+|---|---:|---:|
+| fully agreeing | 545 | **546** |
+| only ours | 147 | **146** |
+| our diagnostics | 1274 | **1273** |
+| `spec-examples`: fully agreeing | 151 | **152** |
+| `spec-examples`: only ours / our diagnostics | 46 / 1092 | **45 / 1091** |
+| `spec-examples` only-ours `syntax` | 6 | **5** |
 
 ### NPR7150 library round
 
@@ -347,6 +364,23 @@ checks, all only-ours: the reference has no such rules. The pilot adds three
 | pilot diagnostics | 3581 | **3584** |
 | `examples`: only ours | 14 | **19** |
 | `examples`: only pilot | 73 | **76** |
+
+### NPR7150 register queries round
+
+The `NPR7150` library's `RequirementMappingEntries` and `SoftwareClassificationRegister` queries now
+keep usages only (a `WhereType` on `RequirementUsage` and on `PartUsage`), so a reusable definition
+is no row of a project's register. This moves **no row**: 945 files, 545 fully agreeing, 1119
+agreed, 147 only ours, 2469 only the pilot's, before and after. Both sides read the two nested query
+invocations as they read the ones they replace, so the baseline is re-recorded for the
+`opensysml-libraries` digest alone.
+
+### Connection context round
+
+The `OpenSysMLRenderings` library gains the `ConnectionContext` metadata definition and
+`DiagramLayout` its arrangement and rank vocabulary, declarations no file of a corpus root states.
+This moves **no row**: 945 files, 546 fully agreeing, 1119 agreed, 146 only ours, 2469 only the
+pilot's, before and after. The pilot validates both libraries clean, as this repository does, so
+the baseline is re-recorded for the `opensysml-libraries` digest alone.
 
 ### HDBK1009 library round
 
@@ -1044,7 +1078,7 @@ so the expression has no value. It is **ours, one-sided by design**: the operand
 unchanged, and the round only lets it see a parameter it could not type before. Recorded in the
 pilot-corpora ratchet (`Expressions.kerml` 0 → 2) and here; the Xpect harness moves one row, the
 file's `noErrors` (1268 agree / 57 disagree → 1267 / 58), recorded in
-[pilot-xpect.md](pilot-xpect.md#noerrors--266-of-277-agree).
+[pilot-xpect.md](pilot-xpect.md#noerrors--271-of-277-agree).
 
 | Count | Before | Now |
 |---|---:|---:|
@@ -1164,8 +1198,8 @@ cascades through the rest of the file. The movement is entirely one file,
 
 | Count | Before the initializer rewrite | Now |
 |---|---:|---:|
-| only pilot | 82 | **2464** |
-| pilot diagnostics | 123 | **3591** |
+| only pilot | 82 | **2469** |
+| pilot diagnostics | 123 | **3596** |
 | severity-only | 9 | **8** |
 
 The rewrite itself took only-pilot to 61 and pilot diagnostics to 101; the `Now` column states
@@ -1252,7 +1286,7 @@ baseline is re-recorded for the `examples` digest alone.
 ### QVTS library and result-view examples round
 
 Vendoring the `QVTS` library (`OpenSysML Libraries` 17 → 18 files) and adding eleven files under
-`examples/qvts` — nine recorded `QVTS::QueryResult` views under `expected/views/` and the QVTS
+`examples/qvts` — nine recorded `QVTSView::QueryResult` views under `expected/views/` and the QVTS
 repository's `observatory.sysml` and `result.sysml` — moves **no existing row**: the `examples` root
 goes from 57 files, 49 fully agreeing to 68 and 60, the totals from 925 and 528 to 936 and 539, and
 every diagnostic count stays as recorded (1107 agreed, 126 only ours, 2451 only the pilot's). The
@@ -1410,14 +1444,14 @@ overall count 2451 → **2458**, with no movement in any other root or column.
 
 | Count | Now |
 |---|---:|
-| overall: fully agreeing / only ours / our diagnostics | **545 / 140 / 1267** |
-| only pilot | **2464** |
-| pilot diagnostics | **3591** |
+| overall: fully agreeing / only ours / our diagnostics | **546 / 146 / 1273** |
+| only pilot | **2469** |
+| pilot diagnostics | **3596** |
 | severity-only | **8** |
-| unmapped, our side | **84** |
+| unmapped, our side | **90** |
 | kerml-examples: only ours | **12** |
 | pilot-examples: only ours | **34** |
-| examples: only pilot | **83** |
+| examples: only pilot | **88** |
 
 The KerML root is now the *cleanest* of the three OMG roots in proportion: **9** only-ours against 6
 only-pilot, with 56 of 58 files fully agreeing (439 / 6 and 10 / 58 when the root was added, and
@@ -3026,6 +3060,33 @@ one-sided, and none of the five coarse categories describes a cycle in the speci
 bounds, units or syntax. Inventing a sixth category for a single check would empty the bucket
 without adding a comparison, since the pilot has nothing to put in it.
 
+### A model package of a library package's name — deviation by decision
+
+Not a corpus row: no file under the measured roots declares a root package of a library package's
+name. Recorded here because the reference implementation and this one differ on it by decision.
+
+Which package a qualified name reads below a model package of a library package's name
+(`package ScalarValues { attribute def Integer; }`, which has `Integer` and lacks `Real`), at pilot
+`2026-09.1`:
+
+| Layout of the reference | Ours | Pilot |
+|---|---|---|
+| Nested in a package of the declaring file (`package P { attribute r : ScalarValues::Real; }`) | the model's (`unresolved reference: ScalarValues::Real`) | the model's (`Couldn't resolve reference to Type 'ScalarValues::Real'`) |
+| At the root of the declaring file | the model's | inconsistent: `ScalarValues::Real` is unresolved (the model's), while `part q : ScalarValues::Mine` for a `part def Mine` the model's package declares is unresolved too (the library's) |
+| In another file | the model's | the library's: `ScalarValues::Real` draws no diagnostic, and `Parts::Wheel` for a model `package Parts { part def Wheel; }` is `Couldn't resolve reference to Type 'Parts::Wheel'` |
+
+We read the model's package in all three layouts, so a project's own package is usable from its
+other files whatever the library names. KerML 8.2.3.5.4 leaves the choice among several global
+memberships of one name undetermined, so neither reading is a non-conformance.
+
+Severity differs on one binding. For `attribute n : ScalarValues::Integer = 4` at the root of the
+declaring file both implementations read the model's `Integer`. The pilot reports the warning
+`Bound features should have conforming types`; we report the error
+`binding-connector-type-conformance` (`cannot bind Natural value to a feature typed by Integer`),
+as we do for the same model under any other package name. A model definition is not the library's
+scalar type for standing under its qualified name, and a literal bound to a feature a non-scalar
+definition types is an error of ours throughout.
+
 ### Specialization cycles (F4)
 
 The question was whether the pilot is silent because it has no cycle check or because our
@@ -3052,14 +3113,20 @@ harness never got the question asked. Evidence, in the pinned release `2026-05`
 
 | Probe | Pilot `2026-05` | OpenSysML |
 |---|---|---|
-| [`specialization-cycle-self.sysml`](../../tools/referee/diff/testdata/specialization-cycle-self.sysml) (`part def A specializes A;`) | no diagnostics, exit 0 | 1 error, `constraint/specialization-cycle` |
-| [`specialization-cycle-pair.sysml`](../../tools/referee/diff/testdata/specialization-cycle-pair.sysml) (`B1` ↔ `B2`) | no diagnostics, exit 0 | 2 errors |
-| [`specialization-cycle-three.sysml`](../../tools/referee/diff/testdata/specialization-cycle-three.sysml) (`C1` → `C2` → `C3` → `C1`) | no diagnostics, exit 0 | 3 errors |
+| [`specialization-cycle-self.sysml`](../../tools/referee/diff/testdata/specialization-cycle-self.sysml) (`part def A specializes A;`) | no diagnostics, exit 0 | 1 warning, `constraint/specialization-cycle` |
+| [`specialization-cycle-pair.sysml`](../../tools/referee/diff/testdata/specialization-cycle-pair.sysml) (`B1` ↔ `B2`) | no diagnostics, exit 0 | 2 warnings |
+| [`specialization-cycle-three.sysml`](../../tools/referee/diff/testdata/specialization-cycle-three.sysml) (`C1` → `C2` → `C3` → `C1`) | no diagnostics, exit 0 | 3 warnings |
 
 That the pilot reports *something* in such a file when there is something to report was checked
 the same way: adding `part p : Nowhere;` to the pair probe makes it emit
 `Couldn't resolve reference to Type 'Nowhere'.` and exit 1. Silence on the cycle is therefore a
 result, not an unreached validation stage.
+
+The pilot's silence is also what the specification asks for: KerML 7.3.2.3 says specialization
+relationships can form cycles, whose types then have the same instances. Our report was an error when
+this section was written and is a warning now, so these rows stay only-ours and `unmapped` but no
+longer reject a model; the adjudication is in
+[adjudications.md](adjudications.md#a-specialization-cycle-is-a-warning-and-the-pilot-has-no-such-check).
 
 The probes are part of the `probes` root, so their six only-ours diagnostics are in the results
 table and the refreshed baseline above.

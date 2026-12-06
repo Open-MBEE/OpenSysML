@@ -1,5 +1,5 @@
 package EmptySelectionResult {
-	private import QVTS::*;
+	private import QVTSView::*;
 
 	view emptySelection : QueryResult {
 		attribute :>> query = "QVTSDemo::EmptySelection";

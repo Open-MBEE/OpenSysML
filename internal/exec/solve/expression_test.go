@@ -560,7 +560,7 @@ func TestTranslatorConditionsStopAtTheFirstFailure(t *testing.T) {
 			part def P {
 				attribute a : Integer;
 				attribute b : Integer;
-				requirement ordered { require b > 0; assume a > 0; require a / b > 1; require 10 / a > 1; }
+				requirement 'ordered' { require b > 0; assume a > 0; require a / b > 1; require 10 / a > 1; }
 			}
 		}`)
 	sym := symbolNamed(t, idx, "test::P::ordered")

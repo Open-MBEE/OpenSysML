@@ -211,6 +211,7 @@ func (h *heldObjects) queryContext() queryexec.Context {
 		ElementID: func(sym *symbols.Symbol) (string, error) {
 			return queryexec.ElementIDOf(h.model.elementIDReader(), h.idx, sym)
 		},
+		Rendered: h.model.renderElementIDs,
 	}
 }
 
@@ -275,10 +276,18 @@ func (h *heldObjects) byID(id int64) (*runtime.Instance, error) {
 	if id <= 0 {
 		return nil, notAnID(id)
 	}
-	if inst, ok := h.rt.Instance(id); ok {
-		return inst, nil
+	inst, err := h.rt.Reach(id)
+	if err != nil {
+		// The id is reserved for an object that could not be made now.
+		if status := h.exhausted(err); status != nil {
+			return nil, status
+		}
+		return nil, statusErrorf(connect.CodeFailedPrecondition, "object #%d could not be made: %v", id, err)
 	}
-	return nil, h.unknownID(id)
+	if inst == nil {
+		return nil, h.unknownID(id)
+	}
+	return inst, nil
 }
 
 // unknownIDListed bounds the ids an unknown-id error spells out.

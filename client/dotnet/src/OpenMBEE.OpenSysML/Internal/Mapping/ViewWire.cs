@@ -51,7 +51,7 @@ internal static class ViewWire
                 node.Text,
                 node.StandIn,
                 node.Parent,
-                node.Ports.Select(port => new ViewPort(port.Id, port.Name, port.Type, port.Direction, port.Inherited)),
+                node.Ports.Select(port => new ViewPort(port.Id, port.Name, port.Type, port.Direction, port.Inherited, port.ElementId)),
                 Span(node.Origin),
                 node.Geometry is { } geometry
                     ? new ViewGeometry(geometry.X, geometry.Y, geometry.Width, geometry.Height, geometry.HasSize, geometry.Collapsed, geometry.Unplaced)
@@ -60,7 +60,9 @@ internal static class ViewWire
                 node.Compartment,
                 node.Inherited,
                 node.Arrow,
-                node.Parallel));
+                node.Parallel,
+                node.ElementId,
+                node.Shape));
         }
 
         return new RenderedView(
@@ -78,7 +80,8 @@ internal static class ViewWire
                 edge.Kind,
                 Span(edge.Origin),
                 edge.Route.Select(point => new ViewPoint(point.X, point.Y)),
-                Style(edge.Style))),
+                Style(edge.Style),
+                edge.ElementId)),
             response.Columns,
             response.Rows.Select(row => new ViewRow(row.Cells, Span(row.Origin))),
             response.Canvas is { } canvas ? new ViewCanvas(canvas.Unit, canvas.Width, canvas.Height, canvas.HasSize) : null,

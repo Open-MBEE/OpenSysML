@@ -184,15 +184,16 @@ func (m *Model) effectiveEnds(sym *symbols.Symbol) []connectorEnd {
 			}
 		}
 	}
-	out = append(out, m.unmaskedEnds(inherited)...)
+	out = append(out, m.unmaskedEnds(inherited, !sym.IsFeature())...)
 
 	m.ends[sym] = out
 	return out
 }
 
-// unmaskedEnds drops ends already listed, ends another listed end redefines, and ends redefining an end one
-// of another general listed before them redefines; one general's own ends all pass down (KerML 8.3.4.1.1).
-func (m *Model) unmaskedEnds(ends []connectorEnd) []connectorEnd {
+// unmaskedEnds drops ends already listed and ends another listed end redefines and, for a definition (merge),
+// ends redefining an end one of another general listed before them redefines; one general's own ends all pass
+// down (KerML 8.3.4.1.1). A usage keeps the ends of each general apart, as the pilot counts them.
+func (m *Model) unmaskedEnds(ends []connectorEnd, merge bool) []connectorEnd {
 	masked := make(map[*symbols.Symbol]bool)
 	for _, end := range ends {
 		for _, redefined := range m.AllRedefinedFeatures(end.feature) {
@@ -209,7 +210,7 @@ func (m *Model) unmaskedEnds(ends []connectorEnd) []connectorEnd {
 			owner, ok := covered[s]
 			return ok && owner != end.owner
 		}
-		if masked[end.feature] || seen[id] || slices.ContainsFunc(redefined, coveredElsewhere) {
+		if masked[end.feature] || seen[id] || merge && slices.ContainsFunc(redefined, coveredElsewhere) {
 			continue
 		}
 		seen[id] = true
@@ -221,6 +222,20 @@ func (m *Model) unmaskedEnds(ends []connectorEnd) []connectorEnd {
 		out = append(out, end)
 	}
 	return out
+}
+
+// RedefinedByAnEnd reports whether an end of typ redefines feature, by clause or by position: an
+// instance of typ has that end in feature's place, whatever name the type itself keeps (KerML 7.3.4.5).
+func (m *Model) RedefinedByAnEnd(typ, feature *symbols.Symbol) bool {
+	if m == nil || typ == nil || feature == nil {
+		return false
+	}
+	for _, end := range m.endsOf(typ) {
+		if end != nil && end != feature && slices.Contains(m.AllRedefinedFeatures(end), feature) {
+			return true
+		}
+	}
+	return false
 }
 
 // redefinedByEnds returns every feature the owned ends redefine, by clause or by position.
@@ -373,7 +388,7 @@ func (m *Model) declaredEndCount(sym *symbols.Symbol) int {
 			}
 		}
 	}
-	return len(owned) + len(m.unmaskedEnds(inherited))
+	return len(owned) + len(m.unmaskedEnds(inherited, !sym.IsFeature()))
 }
 
 // endClaimed reports whether an owned end takes over general end i: by position,
@@ -391,6 +406,11 @@ func endClaimed(end *symbols.Symbol, i int, owned, general []*symbols.Symbol) bo
 		}
 	}
 	return false
+}
+
+// IsEndFeature reports whether sym is an end feature (KerML Feature::isEnd), as declaresEnd reads it.
+func IsEndFeature(sym *symbols.Symbol) bool {
+	return declaresEnd(sym)
 }
 
 // declaresEnd reports whether sym declares an end feature: an end of a
@@ -1038,7 +1058,7 @@ func (m *Model) ImpliedEndName(kind ast.UsageKind, i int) string {
 // impliedEnd is the end at i of the base a connector of kind implicitly specializes, nil when it has none.
 func (m *Model) impliedEnd(kind ast.UsageKind, i int) *symbols.Symbol {
 	if fqn, ok := implicitUsageBases[kind]; ok && m.resolver != nil && m.resolver.Index() != nil {
-		for _, base := range m.resolver.Index().LookupQualified(fqn) {
+		for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 			if ends := m.endsOf(base); i < len(ends) && ends[i] != nil && ends[i].Named() {
 				return ends[i]
 			}
@@ -1070,7 +1090,7 @@ func (m *Model) implicitEndParticipant(sym *symbols.Symbol, redefinesEnd bool) *
 	if owner == nil || !m.IsAssociationOrConnector(owner) && !m.isConnectorLike(owner) {
 		return nil
 	}
-	return m.symbolByFQN(linkParticipantFQN)
+	return m.libraryElementByFQN(linkParticipantFQN)
 }
 
 func declaresRedefinition(sym *symbols.Symbol) bool {

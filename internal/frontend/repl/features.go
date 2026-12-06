@@ -87,15 +87,16 @@ func (l featureListing) truncationHint(name string) string {
 	return fmt.Sprintf("%%features %s all shows it whole, %%features %s depth <n> to a depth", name, name)
 }
 
-// featuresJSON writes the object and everything reachable from it as the API's
-// Instantiate does, so a client reads one shape whether it asked the service or
-// the REPL. A graph the object bound cut short says so as a warning, since the
-// listing that comes back is a real answer about part of the run.
+// featuresJSON writes the object's graph as the API's Instantiate does. A graph
+// cut short says so as warnings naming the references it left unexpanded.
 func (s *Session) featuresJSON(ctx *runtime.Context, inst *runtime.Instance, name string, listing featureListing) ([]string, bool, error) {
-	warning := func() string {
-		return fmt.Sprintf("graph truncated at %d objects; %s", listing.budget, listing.truncationHint(name))
+	hint := func(reason runtime.CutoffReason) string {
+		if reason == runtime.CutRecursiveType {
+			return fmt.Sprintf("no option expands it, %%features %s.<path> reads on from a reference", name)
+		}
+		return listing.truncationHint(name)
 	}
-	out, failures, err := replext.Graph().Write(ctx, inst, s.symbolIndex(), listing.depth, listing.budget, warning)
+	out, failures, err := replext.Graph().Write(ctx, inst, s.symbolIndex(), listing.depth, listing.budget, hint)
 	// A feature value the graph reports as an error is one the session could not
 	// answer about, which a non-interactive run exits on.
 	for _, failure := range failures {

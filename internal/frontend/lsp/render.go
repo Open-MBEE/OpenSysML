@@ -15,6 +15,7 @@ import (
 	"go.lsp.dev/protocol"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/modelrt"
@@ -75,6 +76,10 @@ const RenderDepthCapability = "openSysmlRenderDepth"
 // request's `include` draws elements besides the view's own content, marking
 // each node drawn that way `included`.
 const RenderIncludeCapability = "openSysmlRenderInclude"
+
+// RenderNodeShapeCapability is advertised when the render result carries each
+// node's notation shape, so a canvas needs no written form to draw its glyph.
+const RenderNodeShapeCapability = "openSysmlRenderNodeShape"
 
 // renderElementNames lists the optional notation elements, then "all".
 func renderElementNames() []string {
@@ -209,7 +214,10 @@ type RenderResult struct {
 // for a node left black and white, and for every node when no palette is asked for.
 // Style is the node's own Style annotation, which wins over the palette and the drawing style.
 type RenderNode struct {
-	ID              string          `json:"id"`
+	ID string `json:"id"`
+	// ElementID is the declared element's EffectiveID, the same id a written
+	// form's {id} link anchor carries; empty for one drawn from no element.
+	ElementID       string          `json:"elementId,omitempty"`
 	Kind            string          `json:"kind"`
 	Name            string          `json:"name"`
 	NameSynthesized bool            `json:"nameSynthesized,omitzero"`
@@ -221,6 +229,7 @@ type RenderNode struct {
 	Arrow           string          `json:"arrow,omitempty"`
 	Parent          string          `json:"parent,omitempty"`
 	Compartment     string          `json:"compartment,omitempty"`
+	Shape           string          `json:"shape,omitempty"`
 	Fill            string          `json:"fill,omitempty"`
 	Border          string          `json:"border,omitempty"`
 	Style           *RenderStyle    `json:"style,omitzero"`
@@ -231,6 +240,7 @@ type RenderNode struct {
 	Owners          []RenderOwner   `json:"owners,omitempty"`
 	Declaration     *protocol.Range `json:"declaration,omitempty"`
 	Origin          *RenderOrigin   `json:"origin,omitzero"`
+	PlacedAs        *RenderMember   `json:"placedAs,omitzero"`
 	X               *float64        `json:"x,omitzero"`
 	Y               *float64        `json:"y,omitzero"`
 	Width           *float64        `json:"width,omitzero"`
@@ -243,11 +253,20 @@ type RenderNode struct {
 	Included bool `json:"included,omitzero"`
 }
 
+// RenderMember names an inherited node or edge as a member of the owner it is drawn for: Target
+// is what an operation targets in place of FQN, Origin where that owner is declared, to pin.
+type RenderMember struct {
+	Target string        `json:"target"`
+	Origin *RenderOrigin `json:"origin,omitzero"`
+}
+
 // RenderOwner is a namespace declaring a node: its qualified name, and whether
 // it is a feature, which an end path chains through with `.` rather than `::`.
 
 type RenderPort struct {
-	ID        string `json:"id"`
+	ID string `json:"id"`
+	// ElementID is the declared feature's EffectiveID; empty when none declares it.
+	ElementID string `json:"elementId,omitempty"`
 	Name      string `json:"name"`
 	Type      string `json:"type,omitempty"`
 	Direction string `json:"direction,omitempty"`
@@ -259,6 +278,8 @@ type RenderPort struct {
 // FQN and Declaration identify that declaration to a setRoute as a node's do.
 // Style is the edge's own Style annotation.
 type RenderEdge struct {
+	// ElementID is the connection's EffectiveID; empty when none declares it.
+	ElementID   string          `json:"elementId,omitempty"`
 	From        string          `json:"from"`
 	To          string          `json:"to"`
 	Label       string          `json:"label"`
@@ -269,6 +290,7 @@ type RenderEdge struct {
 	FQN         string          `json:"fqn,omitempty"`
 	Declaration *protocol.Range `json:"declaration,omitempty"`
 	Origin      *RenderOrigin   `json:"origin,omitzero"`
+	PlacedAs    *RenderMember   `json:"placedAs,omitzero"`
 	Route       []RenderPoint   `json:"route,omitempty"`
 }
 
@@ -521,7 +543,7 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if f := data.Frame; f != nil {
 		out.Frame = &RenderFrame{Name: f.Name, Type: f.Type, Exposes: f.Exposes, Filters: f.Filters, Annotations: f.Annotations}
 	}
-	s.renderNodes(out, snapshot, data.Nodes, fills, rendering.Included)
+	s.renderNodes(out, snapshot, data.Nodes, fills, rendering.Included, rendering.IncludedPastFilters)
 	s.renderEdges(out, snapshot, data.Edges)
 	for _, row := range data.Rows {
 		out.Rows = append(out.Rows, RenderRow{Cells: row.Cells, Origin: origin(row.Origin)})
@@ -552,15 +574,27 @@ func analysisNotice(name string, doc *model.Document, d diag.Diagnostic) string 
 		filepath.Base(name), at.Line+1, at.Character+1, d.Message)
 }
 
+// heldNode is a node drawn, as the members drawn in it are named through it: its symbol, the
+// name it is placed by, and the origin that name is pinned to.
+type heldNode struct {
+	sym    *symbols.Symbol
+	path   string
+	origin *RenderOrigin
+	// through is set for a node placed by another name than its declaration's.
+	through bool
+}
+
 // renderNodes converts the rendering's nodes into out, each coloured as fills
 // says; a node the document declares confines the palette to its notation and
 // is admitted once all are known.
-func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes []view.NodeData, fills map[string]view.Fill, included []view.Origin) {
+func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes []view.NodeData, fills map[string]view.Fill, included, pastFilters []view.Origin) {
+	holders := map[string]heldNode{}
 	name := snapshot.Rendered.Name
 	var declared []declaredNode
 	for _, node := range nodes {
 		n := RenderNode{
 			ID:              node.ID,
+			ElementID:       node.ElementID,
 			Kind:            node.Kind,
 			Name:            node.Name,
 			NameSynthesized: node.NameSynthesized,
@@ -572,16 +606,17 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 			Arrow:           node.Arrow,
 			Parent:          node.Parent,
 			Compartment:     node.Compartment,
+			Shape:           string(node.Shape),
 			Fill:            fills[node.ID].Fill,
 			Border:          fills[node.ID].Border,
 			Style:           wireStyle(node.Style),
 			Verdict:         node.Verdict,
 			Fitted:          node.Fitted,
-			Included:        node.Parent == "" && slices.Contains(included, node.Origin),
+			Included:        node.Parent == "" && slices.Contains(included, node.Origin) || slices.Contains(pastFilters, node.Origin),
 		}
 		for _, port := range node.Ports {
 			n.Ports = append(n.Ports, RenderPort{
-				ID: port.ID, Name: port.Name, Type: port.Type, Direction: port.Direction.String(), Inherited: port.Inherited,
+				ID: port.ID, ElementID: port.ElementID, Name: port.Name, Type: port.Type, Direction: port.Direction.String(), Inherited: port.Inherited,
 			})
 		}
 		if node.Style != nil {
@@ -600,6 +635,16 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 				n.Notation = sym.Notation()
 				n.Owners = owners
 				n.DeclaredHere = declaring.Name == name
+				n.PlacedAs = s.placedAs(snapshot, node.InheritedBy, sym)
+				if held := holders[node.Parent]; n.PlacedAs == nil && held.sym != nil && sym.Owner() != nil &&
+					(held.through || !held.sym.Kind.IsDefinition() && sym.Owner().Decl != held.sym.Decl) {
+					// A member drawn in a usage inheriting it, or in one placed so, is that usage's, not every usage's.
+					n.PlacedAs = &RenderMember{Target: held.path + "::" + source.QualifiedNameOf([]string{sym.Name}), Origin: held.origin}
+				}
+				holders[node.ID] = heldNode{sym: sym, path: n.FQN, origin: n.Origin}
+				if n.PlacedAs != nil {
+					holders[node.ID] = heldNode{sym: sym, path: n.PlacedAs.Target, origin: n.PlacedAs.Origin, through: true}
+				}
 				if out.Palette != nil && n.DeclaredHere {
 					out.Palette.confine(n.Notation)
 					declared = append(declared, declaredNode{node.ID, sym.Decl})
@@ -632,7 +677,7 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 func (s *Server) renderEdges(out *RenderResult, snapshot *model.Snapshot, edges []view.EdgeData) {
 	for _, edge := range edges {
 		e := RenderEdge{
-			From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort,
+			From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort, ElementID: edge.ElementID,
 			Label: edge.Text(), Kind: edge.Kind.String(), Style: wireStyle(edge.Style),
 		}
 		declaring := s.declaring(snapshot, edge.Origin)
@@ -640,6 +685,7 @@ func (s *Server) renderEdges(out *RenderResult, snapshot *model.Snapshot, edges 
 		if sym := nodeSymbol(s.targetable(snapshot, declaring), edge.Origin); sym != nil {
 			if _, ok := nodeOwners(sym); ok {
 				e.FQN = notationName(sym)
+				e.PlacedAs = s.placedAs(snapshot, edge.InheritedBy, sym)
 			} else {
 				decl := positionsOf(declaring).rangeOf(sym.DeclSpan)
 				e.Declaration = &decl
@@ -735,6 +781,21 @@ func wireStyle(style *view.Style) *RenderStyle {
 		return nil
 	}
 	return &RenderStyle{Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font, FontSize: style.FontSize, Bold: style.Bold, Italic: style.Italic}
+}
+
+// placedAs names a node or edge drawn for the owner at inheritedBy as that owner's member
+// sym, nil for one of its declaring owner's or an owner no operation may target by name.
+func (s *Server) placedAs(snapshot *model.Snapshot, inheritedBy view.Origin, sym *symbols.Symbol) *RenderMember {
+	declaring := s.targetable(snapshot, s.declaring(snapshot, inheritedBy))
+	owner := nodeSymbol(declaring, inheritedBy)
+	if owner == nil {
+		return nil
+	}
+	if _, ok := nodeOwners(owner); !ok {
+		return nil
+	}
+	return &RenderMember{Target: notationName(owner) + "::" + source.QualifiedNameOf([]string{sym.Name}),
+		Origin: s.originOf(declaring, inheritedBy)}
 }
 
 // declaring is the document an origin is located in, as the rendering read it:

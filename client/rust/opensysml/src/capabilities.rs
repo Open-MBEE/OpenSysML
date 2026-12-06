@@ -37,6 +37,8 @@ pub const CAPABILITY_RENDER_DOCUMENT_ASCIIDOC: &str = "render_document_asciidoc"
 pub const CAPABILITY_RENDER_VIEW: &str = "render_view";
 /// `form` and the writer options on `RenderViewRequest`, answered in `text`.
 pub const CAPABILITY_RENDER_VIEW_FORM: &str = "render_view_form";
+/// `shape` on a rendered node carries its notation outline without parsing a written form.
+pub const CAPABILITY_RENDER_NODE_SHAPE: &str = "render_node_shape";
 /// The `ExportGraphs` RPC, exporting a behavior's lowered graph as `graphs:1` JSON.
 pub const CAPABILITY_EXPORT_GRAPHS: &str = "export_graphs";
 /// The ImportData RPC, which sets the feature values data files assign.
@@ -62,6 +64,9 @@ pub const CAPABILITY_SYMBOL_ANNOTATING_METADATA: &str = "symbol_annotating_metad
 pub const CAPABILITY_SYMBOL_LOOKUP_KIND: &str = "symbol_lookup_kind";
 /// The `GetElementProperties` RPC: an element's metamodel properties by their specification names.
 pub const CAPABILITY_ELEMENT_PROPERTIES: &str = "element_properties";
+/// The `include_implied` of `GetElementPropertiesRequest` honoured: implied
+/// relationships read as elements.
+pub const CAPABILITY_ELEMENT_PROPERTIES_IMPLIED: &str = "element_properties_implied";
 /// A valueless feature of a value type as `Value.unset`.
 pub const CAPABILITY_UNSET_VALUE: &str = "unset_value";
 /// An object's values as `Instance.feature_values`.
@@ -177,6 +182,10 @@ pub const CAPABILITY_CONVERT_INHERITED_MEMBERS: &str = "convert_inherited_member
 /// `ConvertRequest.include_check_diagnostics`: the semantic check's diagnostics, each with its
 /// own severity, reported alongside the converted output.
 pub const CAPABILITY_CONVERT_CHECK_DIAGNOSTICS: &str = "convert_check_diagnostics";
+
+/// `ConvertRequest.projection`: api-json written for only the elements named by qualified name,
+/// metaclass or annotation type.
+pub const CAPABILITY_CONVERT_PROJECTION: &str = "convert_projection";
 /// `ParseSourcesRequest.base_model_hash` and `ParseSourcesResponse.affected`: the documents whose
 /// results may differ from the base model's, so a client re-reads only those after an edit.
 pub const CAPABILITY_PARSE_SOURCES_AFFECTED: &str = "parse_sources_affected";

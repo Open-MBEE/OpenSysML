@@ -201,6 +201,11 @@ Decisions, each with its reason:
   waypoints are one flattened sequence (`x0, y0, x1, y1, …`) because a metadata feature
   holds scalars: a sequence of pairs would need a second attribute definition for the
   pair, which no other tool would read as a point.
+- **An n-ary dot takes no `Route`.** A connection, connection definition or dependency of
+  more than two ends is drawn as a dot with a segment to each end, which no waypoint
+  steers. A `Route` written about one by hand is reported in the rendering's notices and
+  ignored; `setRoute` naming a view that draws the element so is refused rather than
+  written, and still clears a `Route` already there.
 - **A specialization edge is routed from its specific element, naming the general.** A
   `:>`, `:` or `:>>` clause declares no element of its own that an `about` could name, so
   the Route of the line a tree draws for it is stated about the specific element and
@@ -339,6 +344,139 @@ body's never positions this one. The validation pass judges each site by the bod
 placed when the rendering draws the node as that body's — as any body's, for the declaring
 body's sites.
 
+A case diagram draws a role — the subject, an actor, a stakeholder — once per case that has
+it, so a role resolves the same way, down the specialization chain: with `Trip :> Base` and
+`Leaf :> Trip`, `about Trip::driver` places the actor of `Trip` and of `Leaf`, the nearest
+general's site first, and never that of `Base` or of a sibling of `Trip`, whichever site is
+stated first. The edge joining the role to its case is drawn per case too, so its `Route`
+resolves by the same rule (`semantics.MemberRouteOf`), and the pass judges it per case; a
+`Style` naming the role as a case's colors that case's node and edge alike, is judged per case as well, and is written by an import of either's changed colors. A
+state or an action diagram draws an inherited transition or succession once, so a `Route`
+names those by their declaration only. A drag, a steered edge and a draw.io import each
+write the site naming the member as the owner whose node or edge was moved.
+
+A site only the declaring owner states is every inheriting owner's fallback, so the copies
+it places share one point — four cases under one `about Base::driver` draw their four
+`driver` nodes stacked, as they always have — and a drag there takes the node drawn last
+and writes that case's own site. Clearing an inherited member's `Layout` removes its owner's
+own site, which uncovers its general's, and never a general's, which the other owners share.
+Removing the last waypoint of an inherited member's edge makes that edge automatic, whether
+the waypoints were the owner's own or a general's: where a general supplies waypoints the
+owner's `Route` states none (`about Trip::driver { }`), its own emptied or one added, and
+where none does its own `Route` goes. A `Route` with no waypoint means automatic routing for
+this case and its specializations: `Leaf :> Trip` follows it only as it would any `Route` of
+`Trip`, a `Route` of its own steers it again, and `Base` and a sibling keep theirs. Following
+the general's waypoints again is a separate act, deleting the empty `Route` in the text: no
+edit of the panel does it. A draw.io import resetting the colors a general's `Style` gives an
+inherited member does the same with an empty `Style` (`about Trip::driver { }`), and reads a
+role's node and its edge as the one `Style` they share: changes to both are written together.
+
+A statement naming several targets (`about Trip::driver, Commute::driver`) is one site of
+each. An edit through one inheriting owner, or of a case's role through the case declaring
+it — a drag, a steered edge, a removed last waypoint, in a view or in none — splits that
+owner's name out, as an edit of one usage of a shared statement does: the statement keeps
+the other targets and what it states, and the owner edited is given a statement of its own
+on the next line. The targets are counted by what the names resolve to: one target named
+twice is one, and the statement is rewritten in place. A Note or Picture edited by its
+own declaration is rewritten whole.
+
+An edit in no view — a pseudo-view of the panel, an inline draw.io import — follows the
+same rule with no view body to write in. Made through the declaring owner it is the inline
+annotation on the declaration (`actor driver { @Layout { … } }`), every inheriting owner's
+fallback; made through an owner inheriting the member it is stated in that owner's own
+body, by the member's name (`use case def Trip :> Base { metadata DiagramLayout::Layout
+about driver { … } }`), and holds for that owner and those specializing it in every view
+that states nothing nearer. A usage inheriting the member from its definition
+(`part a : S`) takes the statement in its body the same way where the drawing shows the
+member once; where it shows the member under several usages the edit is refused, naming them.
+A draw.io import that changes a case's role and leaves the nodes of the cases specializing
+it as they were writes that case's statement, which those follow; nodes one statement
+draws that are no specialization's must still be edited alike. An edit through one owner never rewrites another's statement,
+and rewrites its own where it is stated, in another document too. An inline draw.io
+import of an element the imported view's body states an annotation about rewrites that
+statement: the view draws the element by it, so one beside the element would change nothing there.
+
+A member inherited through several usages is drawn once per chain of usages, and a site names
+the chain it is about: `about Plant::tank2::valve::seat` positions the seat of `tank2`'s
+valve and no other, at any depth, while `about Tank::valve::seat` and the `Layout` in the
+seat's own body are about the seat of every tank. An `about` records each namespace it names
+the member through once (`LayoutSite.Through`), and the renderer, the draw.io import and the
+layout edit match that against the nodes the walk draws the member in
+(`semantics.MemberLayoutThrough`). A site naming more of the chain applies before one naming
+less. Dragging one such node in draw.io writes, for a view-body import, a `Layout` about that
+node's whole chain in the view; an inline import, which may only rewrite the site already
+there, refuses the drag where that one site is about the other usages' nodes as well.
+A usage with no site of its own stays unplaced: one `Layout` about `tank2`'s seat does not place
+`tank1`'s. The same chain decides what a repeated-expansion fold keeps expanded (only the usage a
+site names), what a part an inherited container declares itself is placed by, and which site a
+`setLayout` naming one usage may rewrite or clear: only one naming that usage, never one about
+every usage's.
+
+A site may also name the member through a namespace that is neither a usage nor its declaring
+body. Through a package that re-exports it (`about B::valve`, with `public import Tank::*` in
+`B`) the site is about the member as declared, like `about Tank::valve`. Through a definition
+specializing the declaring one (`about A::valve`, with `part def A :> Tank`) it is about the
+member in the usages `A` types, and applies there before a site about the member as declared.
+An inline edit of the member as declared rewrites the site about it as declared in whichever
+document states it, rather than adding a second one in the member's body.
+
+A view that exposes usages of one member by path (`expose Plant::tank1::valve; expose
+Plant::tank2::valve;`) draws them as one node, and every site about the member, by either path
+or its declared name, is about that node. An edit naming the view by any of those names rewrites
+or clears each of them: two statements are both set, in what the edit states and what both
+state, keeping what only one of them states (a `bold`, whichever is written first) and what a
+set never writes (a `showParts` switch). An imported drawing states the node whole, so an
+outline the drawing no longer has is removed from the statement drawing the node; a switch
+only one of them writes `false` (`bold = false;`), which no drawing shows, stays as written. A
+move or drag of the node keeps a `collapsed = false;` wherever its Layouts write it. A
+statement naming another element as well keeps that element's part, what
+it alone states of the valve going with the valve's names into a statement of their own. An
+inline edit leaves a statement outside the view that another view draws a node of each usage by
+(`expose Plant::**;`): that statement places that view's nodes. So
+clearing the valve from `Layout about Plant::tank1::valve, Plant::tank2::valve, motor` leaves
+`Layout about motor`, and the valve is then left undrawn: the renderer draws no node without a
+position in a view that positions another, here as for any hand-written model, and reports it
+(`not represented: 1 node(s) without a position, left undrawn`).
+
+An edit naming no view is made on the statement outside a view that the views of the workspace
+read. By the declared name, a set rewrites the statement naming it and a clear removes that
+statement, or, where none names it, every statement about a usage of it by path; this is the
+declaration's default, and a usage's own statement still wins where one is stated. The clear
+takes the usages' statements in every document of the workspace, and is refused where one of
+them cannot be rewritten. Any clear is refused where it would remove an annotation declared
+with a name (`metadata spot : Layout about …`) that another declaration refers to, naming the
+referrer. By a usage
+path, the edit is taken only where some view reads the statement for what it draws, so that it
+shows:
+
+| The views reading the statement | An edit by `Plant::tank2::valve`, no view |
+|---|---|
+| draw one node of the valve (`expose Plant::tank2::valve;`, or both paths) | every name the statement gives the valve is edited together: the node is the element's, and each such view moves. Another element it names (`motor`) keeps its part |
+| draw a node for each usage (`expose Plant::**;`) | the usage is split out of the statement, and only its node moves. A clear is refused where the statement is about the valve as declared too, which would still draw the node |
+| some draw one node, some a node for each usage | refused, naming the statement and the two views: neither a rewrite nor a split is right for both. Edit in a view |
+| none (a view reading it for `motor` alone does not read it for the valve); a view draws the node by another statement | refused, naming that statement (`no view draws P::Plant::tank2::valve by this Layout: the one about Plant::tank1::valve draws it`) |
+
+The first row in the editor's panel, for `metadata Layout about Plant::tank1::valve,
+Plant::tank2::valve { x = 300; y = 200; }` beside `view v { expose Plant::tank2::valve; }` and
+`view w { expose Plant::tank1::valve; }`, edited by `Plant::tank2::valve` to `x = 340` with no
+view: both views draw their one valve 40 to the right.
+
+![Views v and w before and after the edit: the valve moves from x 300 to x 340 in both](images/layout-edit-merged-node.png)
+
+In a view drawing a node for each usage, clearing one usage's `Layout` beside another placed
+usage leaves that node without a position, as above. What then shows depends on the form, and
+no form drops the node silently:
+
+| Form | The node without a position |
+|---|---|
+| the editor's panel | drawn, laid out by the panel beside the placed ones; no notice |
+| Mermaid | left undrawn, with `%% not represented: … node(s) without a position, left undrawn` |
+| draw.io export | left undrawn, with the leading comment `<!-- notice: … node(s) without a position, left undrawn -->` |
+
+The notice is the renderer's count of the nodes left undrawn, which the clear raises by one;
+it does not name the node. Undoing the edit restores the statement, the node's place and the
+count.
+
 ### Validation (a constraint-tier pass)
 
 `internal/check/passes/diagram/layout.go`, `DiagramLayoutPass`, source `constraint`:
@@ -433,3 +571,51 @@ exactly the bytes it produced before; the existing rendering goldens pin that.
   the parent) were considered and rejected for now: absolute coordinates are what every
   targeted format takes, and relative ones would make moving a parent a rewrite of every
   child.
+
+## Authoring the model from draw.io
+
+The round trip above is layout-only: a shape or line drawn in draw.io and a deleted cell are
+reported, and the model keeps its structure. `sysml -import-diagram <file> -import-structure`
+(`structure` on `opensysml/importDiagram` and on the MCP `import_diagram` tool) opts in to
+authoring, through the same model editor every other edit goes through:
+
+| Drawn in draw.io | Model edit |
+|---|---|
+| A shape labelled `«kind» name` or `kind name`, or a copy of an exported shape retyped to a new name | The element is declared in the element the shape is drawn inside; on the canvas, in the namespace of the elements the view draws at its top |
+| A line between two elements, its label empty, `name`, `«kind»` or `«kind» name` | A `connection` — a `transition` between states, a `succession` between actions, or the stated kind — declared in the innermost namespace holding both ends |
+| An element none of whose cells the file kept | The declaration is deleted, with its members |
+| A named connection, transition, succession, flow or binding whose line was deleted | The declaration is deleted |
+
+A deletion never cascades: an element something else still refers to is kept and the referrer
+named in a notice. So are a kind the owner does not admit, a name already taken, a shape whose
+label declares nothing, a line with a loose end, a line to a definition or package (or to a usage only one of them reaches), an exported line re-attached to other ends, a line of a declaration that draws other lines the file kept, an anonymous line (the editor deletes by name),
+a line the declaration of one of its ends states (a composition, a typing, a specialization) and
+a member drawn where it is inherited rather than declared. The structural edits are applied before
+the annotations and renames of the same import, and `-dry-run` prints them with the unified diff.
+
+The file is compared with the model as it is now, so a cell missing because the element was added
+to the model after the export reads as a deletion: import a file exported from the current model.
+An element the export left out is not one: every cell records the options that decided what the
+export drew (`render`), as does the page itself for a file whose every cell was deleted, and a file that records none — one an earlier version wrote — or other
+options than the import renders with, as one written with `-render-depth`, has its missing cells
+reported and nothing deleted, while its shapes and lines are still imported. A
+shape or line refused takes with it what is drawn inside it or attached to it. A declaration is
+written in the body of its owner, in whichever file declares it: a shape drawn in an element another
+file of the workspace declares is added to that file, which the dry run's diff shows beside the
+view's, and one whose owner is declared where the import cannot write (a library) is reported.
+A shape added this way is given a `Layout` where the file drew it, so the view draws it there with
+the lines that join it, and the import places the view's other nodes with it as it does when a
+cell is moved. A shape the view does not draw (a definition added beside the elements a view
+exposes by name) is added and reported as not placed. A line is drawn again as the view draws its kind: a general view shows a transition
+as a node of its own, never as a line between two states, and one with no name it does not draw.
+A named line the view draws as a node is given a `Layout` at the middle of the line the file drew,
+so the node stands where the line ran. A shape drawn inside a draw.io group, which declares nothing,
+is declared and placed in the element the group is drawn in, at its own position on the page; the group
+itself is not kept, and the next export draws its shapes ungrouped. A page left with no cell is the page of
+the view the export recorded on it, whatever its tab was renamed to; the layout-only import still reads
+such a page by its name.
+A copy pasted and renamed is declared beside its original wherever draw.io parents it; a line
+draw.io leaves with a loose end where its shape was deleted goes with that shape. A structural edit
+that leaves the model invalid — a `flow` between two parts, which names no feature — is refused
+like any other and the rest is imported. Re-parenting a shape and editing a type or multiplicity
+in a label are not imported.

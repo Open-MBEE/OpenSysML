@@ -1,12 +1,35 @@
 package semantics
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // UsageMayTimeVary derives SysML Usage::mayTimeVary (SysML v2 §8.3.6.4).
 func (m *Model) UsageMayTimeVary(sym *symbols.Symbol) bool {
+	return m.usageMayTimeVary(sym, func() bool { return m.conformsByName(sym, "Actions::Action") })
+}
+
+// UsageMayTimeVaryNaming is UsageMayTimeVary for sym once it names target in place of the types in
+// but, which a declaration still being written names where the feature goes.
+func (m *Model) UsageMayTimeVaryNaming(sym, target *symbols.Symbol, but []*symbols.Symbol) bool {
+	return m.usageMayTimeVary(sym, func() bool {
+		if m.conformsByName(target, "Actions::Action") {
+			return true
+		}
+		for _, general := range m.DirectSupertypes(sym) {
+			if !slices.Contains(but, general) && m.conformsByName(general, "Actions::Action") {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// usageMayTimeVary derives Usage::mayTimeVary, with performs reporting whether sym is an action.
+func (m *Model) usageMayTimeVary(sym *symbols.Symbol, performs func() bool) bool {
 	if sym == nil {
 		return false
 	}
@@ -65,7 +88,7 @@ func (m *Model) UsageMayTimeVary(sym *symbols.Symbol) bool {
 		return false
 	}
 	return !m.EffectiveIsComposite(sym) ||
-		(!actionKind && !m.conformsByName(sym, "Actions::Action"))
+		(!actionKind && !performs())
 }
 
 // synthesizedUsageMayTimeVary derives Usage::mayTimeVary for a referential part the model synthesizes: a flow
@@ -494,6 +517,11 @@ func usageIsComposite(usage *ast.Usage) bool {
 	}
 	if usage.Kind.ReferenceSubsettingSpecializes() {
 		return true
+	}
+	// A state's `entry`, `do` or `exit` action is a perform action usage, referential (SysML 8.3.17.14);
+	// an accept in that role (`entry accept S;`) is an accept action usage the state owns.
+	if usage.IsStateAction() && symbols.AcceptPayloadOf(usage) == nil {
+		return false
 	}
 	// A usage referring to what it names (`perform a`, `exhibit s`, `include u`, `render r`) is a
 	// reference; an asserted constraint (`assert c`) subsets c by reference and stays composite.

@@ -1,9 +1,10 @@
 package codes
 
-// The sources the identity and diagram-layout codes cite.
+// The sources the identity, diagram-layout and rendering codes cite.
 const (
 	specElementIdentity = "SysML v2 API and Services (element identity)"
 	specDiagramLayout   = "OpenSysML diagram layout library"
+	specRenderings      = "OpenSysML renderings library"
 )
 
 // constraintCodes are the codes of the constraint tier: the well-formedness
@@ -206,11 +207,11 @@ var constraintCodes = []Entry{
 		Spec: "KerML 1.0 §8.3.3.3.6 Redefinition",
 	},
 	{
-		Code: "specialization-cycle", Tier: TierConstraint, Severity: "error",
+		Code: "specialization-cycle", Tier: TierConstraint, Severity: "warning",
 		Summary: "a type that specializes itself, directly or through others",
-		Meaning: "Specialization is acyclic: following `:>` from this type leads back to it. " +
-			"Break the cycle by dropping one specialization.",
-		Spec: "KerML 1.0 §8.3.3.1 (specialization is a partial order)",
+		Meaning: "Following `:>` from this type leads back to it. A specialization cycle is allowed and gives every type in it the same instances, which is seldom what was meant. " +
+			"Drop one specialization unless the types are meant to have the same extent.",
+		Spec: "KerML 1.0 §7.3.2.3 Specialization (specializations can form cycles)",
 	},
 	{
 		Code: "multiplicity-range", Tier: TierConstraint, Severity: "error",
@@ -546,7 +547,7 @@ var constraintCodes = []Entry{
 		Summary: "`satisfy` in a view body naming no viewpoint",
 		Meaning: "A view satisfies viewpoints, which frame the concerns it is to address; the element named is a requirement or something else. " +
 			"Name a viewpoint usage.",
-		Spec: "SysML v2 §7.24 (views satisfy viewpoints)",
+		Spec: "SysML v2 §7.26 (views satisfy viewpoints)",
 	},
 	{
 		Code: "only-one-view-rendering", Tier: TierConstraint, Severity: "error",
@@ -645,6 +646,14 @@ var constraintCodes = []Entry{
 		Meaning: "Two annotations of one kind place the same element on the same view; the first stated applies. " +
 			"Drop the second.",
 		Spec: specDiagramLayout,
+	},
+	{
+		Code: "view-connection-context", Tier: TierConstraint, Severity: "warning",
+		Summary: "a ConnectionContext annotation that follows no connection",
+		Meaning: "`OpenSysMLRenderings::ConnectionContext` makes the interconnection view whose body it sits in also draw what its exposed elements are connected to. " +
+			"This one annotates something that is no view, sits outside the view's body or sits in a view that is rendered as another kind, so the view draws only what it exposes. " +
+			"State it in the body of an interconnection view.",
+		Spec: specRenderings,
 	},
 	{
 		Code: "control-node-owner", Tier: TierConstraint, Severity: "error",

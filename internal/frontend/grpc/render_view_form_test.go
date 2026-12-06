@@ -106,8 +106,8 @@ func TestRenderViewFormMatchesEngineJSON(t *testing.T) {
 			if err := protojson.Unmarshal(body, &got); err != nil {
 				t.Fatalf("decode engine RenderView as protojson: %v\n%s", err, body)
 			}
-			if !proto.Equal(want, &got) {
-				t.Errorf("engine RenderView JSON differs from the gRPC answer:\nengine: %s\ngRPC: %s", body, protojson.Format(want))
+			if !proto.Equal(withoutElementIDs(want), &got) {
+				t.Errorf("engine RenderView JSON differs from the gRPC answer beyond its element ids:\nengine: %s\ngRPC: %s", body, protojson.Format(want))
 			}
 		})
 	}
@@ -188,7 +188,7 @@ func TestRenderViewFormLinksTheSourceOfAFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RenderView: %v", err)
 	}
-	if want := `fqn="FormDemo::Vehicle::wheel" kind="part" view="FormDemo::structure" link="` + filepath.ToSlash(path) + `:5"`; !strings.Contains(drawio.Text, want) {
+	if want := `fqn="FormDemo::Vehicle::wheel" kind="part" view="FormDemo::structure" render="depth=0" link="` + filepath.ToSlash(path) + `:5"`; !strings.Contains(drawio.Text, want) {
 		t.Errorf("draw.io lacks %s:\n%s", want, drawio.Text)
 	}
 

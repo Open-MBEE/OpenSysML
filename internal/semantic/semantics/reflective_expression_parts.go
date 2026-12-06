@@ -502,13 +502,18 @@ func (m *Model) expressionMemberships(sym *symbols.Symbol) []*symbols.Symbol {
 		return out
 	}
 	if IsFilterPackage(sym) {
-		out := []*symbols.Symbol{m.filterPackagePartsOf(sym).membership}
+		out := m.filterPackagePartsOf(sym).memberships
 		m.memberships[sym] = out
 		return out
 	}
 	if isLoopBody(sym) {
-		// A loop's body owns what it declares and the statements it writes, in source order.
-		out := m.withBodyMemberships(sym, nil, 0, make(map[*symbols.Symbol]bool))
+		// A loop's body owns what it declares and the statements it writes, in source order;
+		// the user keywords in the scope it shares with the loop are the loop's.
+		seen := make(map[*symbols.Symbol]bool)
+		for _, prefix := range m.prefixMetadataSymbols(sym) {
+			seen[prefix] = true
+		}
+		out := m.withBodyMemberships(sym, nil, 0, seen)
 		out = mergeMemberships(out, statementMembershipsOf(sym, m.statementNodes(sym)))
 		m.memberships[sym] = out
 		return out

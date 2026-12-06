@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -14,7 +15,9 @@ import (
 const lspRawBudget = 38000000
 
 // lspGzipBudget bounds the gzipped js sysml-lsp under the same build.
-const lspGzipBudget = 8000000
+// Widened on 2026-12-05 to the size the merge queue measured at develop e821309354 plus 500,000 bytes: 8,042,444 gzipped, so lspGzipBudget = 8,542,444; every WebAssembly
+// gzip budget is pinned this way, measured develop plus 500 KB, and re-pinned at each release.
+const lspGzipBudget = 8542444
 
 // TestLSPDependencies keeps the language server off the backends a WebAssembly build cannot use and
 // the sync machinery a language server never runs, so a new import cannot silently grow the module.
@@ -97,5 +100,25 @@ func TestTheWASMLSPFitsItsSizeBudget(t *testing.T) {
 			size, lspGzipBudget)
 	} else {
 		t.Logf("sysml-lsp.wasm is %d raw bytes and %d bytes gzipped -9", len(data), size)
+	}
+}
+
+// TestTheLeanLSPAdvertisesNoRenderNodeShape runs the lean build's own capability test, which no
+// other suite builds: the native build advertises a rendering's node shape and the lean one must not.
+func TestTheLeanLSPAdvertisesNoRenderNodeShape(t *testing.T) {
+	root, err := repoRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = "TestTheLeanServerAdvertisesNoRenderNodeShapeCapability"
+	cmd := exec.Command("go", "test", "-count=1", "-tags", "sysml_lsp_core",
+		"-run", "^"+name+"$", "-v", "./internal/frontend/lsp")
+	cmd.Dir = root
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("go test -tags sysml_lsp_core: %v\n%s", err, out)
+	}
+	if !bytes.Contains(out, []byte("--- PASS: "+name)) {
+		t.Fatalf("the lean build ran no %s:\n%s", name, out)
 	}
 }

@@ -18,6 +18,7 @@ import {
   CAPABILITY_CONVERT_COMPACT,
   CAPABILITY_CONVERT_INHERITED_MEMBERS,
   CAPABILITY_CONVERT_LIBRARY_STUBS,
+  CAPABILITY_CONVERT_PROJECTION,
   CAPABILITY_DOCUMENT_QUERY,
   CAPABILITY_ENGINES,
   CAPABILITY_FEATURE_VALUES,
@@ -31,6 +32,7 @@ import {
   CAPABILITY_ACTION_TRACE,
   CAPABILITY_QUERY,
   CAPABILITY_ELEMENT_PROPERTIES,
+  CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
   CAPABILITY_SYMBOL_LOOKUP_KIND,
   CAPABILITY_INLINE_DOCUMENT_QUERY,
   CAPABILITY_QUERY_ORDER_BY,
@@ -76,6 +78,7 @@ import {
   ExecuteActionRequestSchema,
   ExecuteStateRequestSchema,
   ConvertRequestSchema,
+  ConvertProjectionSchema,
   ListEnginesRequestSchema,
   MigrateRequestSchema,
   ParseSourcesRequestSchema,
@@ -504,6 +507,19 @@ export class Connection {
         upgradeRemedy(CAPABILITY_CONVERT_CHECK_DIAGNOSTICS),
       );
     }
+    const projection = options.projection;
+    if (
+      projection &&
+      ((projection.qualifiedNames?.length ?? 0) > 0 ||
+        (projection.metaclasses?.length ?? 0) > 0 ||
+        (projection.annotationTypes?.length ?? 0) > 0)
+    ) {
+      requireCapability(
+        this.info,
+        CAPABILITY_CONVERT_PROJECTION,
+        upgradeRemedy(CAPABILITY_CONVERT_PROJECTION),
+      );
+    }
     const request = create(ConvertRequestSchema, {
       toFormat,
       fromFormat: options.fromFormat ?? "",
@@ -515,6 +531,13 @@ export class Connection {
       omitDerived: options.omitDerived === true,
       keepDerived,
       includeCheckDiagnostics: options.includeCheckDiagnostics === true,
+      projection: projection
+        ? create(ConvertProjectionSchema, {
+            qualifiedNames: [...(projection.qualifiedNames ?? [])],
+            metaclasses: [...(projection.metaclasses ?? [])],
+            annotationTypes: [...(projection.annotationTypes ?? [])],
+          })
+        : undefined,
     });
     if ("path" in source) {
       request.source = { case: "filePath", value: source.path };
@@ -689,6 +712,8 @@ export class Connection {
    * element is `{ name }`, its qualified name, or `{ id }`, an element form id or
    * a symbol's id. One string is the legacy form: an element form id first, then
    * a qualified name, then the positional id of an unnamed member (`Owner::@2`).
+   * `{ element }` is that legacy form beside `includeImplied`.
+   * `includeImplied` needs `element_properties_implied`, and is refused without it.
    */
   async elementProperties(
     modelHash: string,
@@ -700,17 +725,28 @@ export class Connection {
       CAPABILITY_ELEMENT_PROPERTIES,
       upgradeRemedy(CAPABILITY_ELEMENT_PROPERTIES),
     );
+    const needed = [CAPABILITY_ELEMENT_PROPERTIES];
+    const includeImplied = typeof element !== "string" && element.includeImplied === true;
+    if (includeImplied) {
+      requireCapability(
+        this.info,
+        CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
+        upgradeRemedy(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED),
+      );
+      needed.push(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED);
+    }
     const response = await callRpc(
       this.rpc.getElementProperties(
         create(GetElementPropertiesRequestSchema, {
           modelHash,
           properties: [...properties],
           ...elementLookup(this.info, element),
+          includeImplied: includeImplied,
         }),
         this.callOptions(),
       ),
       "model",
-      capabilityRefusal(this.info, [CAPABILITY_ELEMENT_PROPERTIES]),
+      capabilityRefusal(this.info, needed),
     );
     if (response.error !== "") {
       if (response.error.startsWith("element not found")) {
@@ -2226,6 +2262,9 @@ function askedElement(element: string | ElementLookup): string {
   if (typeof element === "string") {
     return element;
   }
+  if ("element" in element) {
+    return element.element;
+  }
   return "name" in element ? element.name : element.id;
 }
 
@@ -2237,7 +2276,7 @@ function elementLookup(
   info: ServerInfo,
   element: string | ElementLookup,
 ): Pick<MessageInitShape<typeof GetElementPropertiesRequestSchema>, "elementId" | "lookup"> {
-  if (typeof element === "string" || !info.has(CAPABILITY_SYMBOL_LOOKUP_KIND)) {
+  if (typeof element === "string" || "element" in element || !info.has(CAPABILITY_SYMBOL_LOOKUP_KIND)) {
     return { elementId: askedElement(element) };
   }
   return {

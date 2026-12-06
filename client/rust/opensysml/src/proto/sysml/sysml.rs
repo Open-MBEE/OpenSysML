@@ -1206,6 +1206,13 @@ pub struct GetElementPropertiesRequest {
     /// capability. An alias named by qualified name answers as its membership.
     #[prost(enumeration="LookupKind", tag="4")]
     pub lookup: i32,
+    /// Read the model with its implied relationships included (KerML 8.3.2.1), as Convert's
+    /// include-implied form writes it: every element states isImpliedIncluded and owns the
+    /// relationships the semantic constraints imply, so a succession's unwritten source end
+    /// has its ReferenceSubsetting. Unset, no element owns an implied relationship. Read with
+    /// the "element_properties_implied" capability.
+    #[prost(bool, tag="5")]
+    pub include_implied: bool,
 }
 /// GetElementPropertiesResponse is one property entry per requested name, in
 /// the request's order, or every property the element carries when none was
@@ -1441,12 +1448,39 @@ pub struct InstantiateResponse {
     pub instance: ::core::option::Option<Instance>,
     #[prost(string, tag="2")]
     pub error: ::prost::alloc::string::String,
+    /// A `graph-object-bound`, `graph-depth-bound` or `graph-recursive-type` warning
+    /// here names the references `instances` leaves out; without one it is whole.
     #[prost(message, repeated, tag="3")]
     pub diagnostics: ::prost::alloc::vec::Vec<Diagnostic>,
     /// Every instance reachable from `instance`, including `instance` itself, so a
     /// client can resolve an `instance_id` feature value without a follow-up RPC.
     #[prost(message, repeated, tag="4")]
     pub instances: ::prost::alloc::vec::Vec<Instance>,
+}
+/// GetInstanceRequest names one object of the model's population.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetInstanceRequest {
+    #[prost(string, tag="1")]
+    pub model_hash: ::prost::alloc::string::String,
+    /// The object, by id or by path: NOT_FOUND when the population has no such
+    /// id or name, INVALID_ARGUMENT when neither is given or the path ends nowhere.
+    #[prost(message, optional, tag="2")]
+    pub object: ::core::option::Option<DocumentObject>,
+}
+/// GetInstanceResponse is the object's graph as Instantiate shapes and bounds
+/// it; `reached_by` is unset for `instance` and relative to it for the others.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetInstanceResponse {
+    #[prost(message, optional, tag="1")]
+    pub instance: ::core::option::Option<Instance>,
+    /// Every instance reachable from `instance`, including `instance` itself.
+    #[prost(message, repeated, tag="2")]
+    pub instances: ::prost::alloc::vec::Vec<Instance>,
+    #[prost(string, tag="3")]
+    pub error: ::prost::alloc::string::String,
+    /// The `graph-*` warnings of InstantiateResponse, for this graph.
+    #[prost(message, repeated, tag="4")]
+    pub diagnostics: ::prost::alloc::vec::Vec<Diagnostic>,
 }
 /// InstancePathsRequest asks for every root-relative usage path that reaches
 /// one object: the paths by which a client can address it, and so the parts
@@ -1718,6 +1752,21 @@ pub struct ExecuteStateResponse {
     #[prost(map="string, int32", tag="10")]
     pub order_dependent: ::std::collections::HashMap<::prost::alloc::string::String, i32>,
 }
+/// ConvertProjection names the api-json elements a conversion writes.
+/// Selectors are unioned; all empty writes the model whole.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ConvertProjection {
+    /// Elements whose qualifiedName is one of these, for example "Structure::boiler".
+    #[prost(string, repeated, tag="1")]
+    pub qualified_names: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Elements whose written @type is one of these, for example "PartUsage".
+    #[prost(string, repeated, tag="2")]
+    pub metaclasses: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Annotations named by their annotating element's metaclass or metadata type,
+    /// with the annotation, its annotating element and the element annotated.
+    #[prost(string, repeated, tag="3")]
+    pub annotation_types: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
 /// ConvertRequest asks for a model in another representation. A model_hash
 /// converts the source that parse read, so a file edited since then does not
 /// change the answer; a file_path is read afresh and content is carried inline.
@@ -1796,6 +1845,10 @@ pub struct ConvertRequest {
     /// default false writes owned structure. Capability "convert_inherited_members"; a service without it always writes them.
     #[prost(bool, tag="14")]
     pub inherited_members: bool,
+    /// For api-json, write only the elements named by projection, byte-identical
+    /// to an unprojected conversion. Reported as "convert_projection".
+    #[prost(message, optional, tag="15")]
+    pub projection: ::core::option::Option<ConvertProjection>,
     #[prost(oneof="convert_request::Source", tags="1, 2, 6")]
     pub source: ::core::option::Option<convert_request::Source>,
 }
@@ -3241,6 +3294,8 @@ pub struct MeasurementRef {
     /// which case `unit` is read as a Quantity's is; sent, it must name a
     /// measurement unit of the model that reduces to unit_term and that `unit`
     /// spells, or the value is rejected.
+    ///
+    /// An identity as UnitFactor.unit_id is: not an FQN beside a model unit of a library unit's FQN.
     #[prost(string, tag="3")]
     pub unit_id: ::prost::alloc::string::String,
 }
@@ -3260,7 +3315,8 @@ pub struct UnitTerm {
 /// UnitFactor is one base unit raised to an exponent.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct UnitFactor {
-    /// FQN of the base unit ("SI::m"), naming it across processes.
+    /// Identity of the base unit across processes: its FQN ("SI::metre"), or a library
+    /// unit's normative element id where a unit of the model is declared under that FQN.
     #[prost(string, tag="1")]
     pub unit_id: ::prost::alloc::string::String,
     #[prost(double, tag="2")]
@@ -3405,7 +3461,7 @@ pub struct ServerInfoResponse {
     ///                   and the response carries the document in `asciidoc`.
     ///    "render_view" - the RenderView RPC renders a declared view or targeted
     ///                   pseudo-view as machine-readable diagram data.
-    ///    "query_result_view" - as_view writes a query's answer as a QVTS::QueryResult view: result_view on success, a
+    ///    "query_result_view" - as_view writes a query's answer as a QVTSView::QueryResult view: result_view on success, a
     ///                   QueryResultView detail on failure; RenderView answers such a view's header and, for form, a document.
     ///    "export_graphs" - the ExportGraphs RPC exports the lowered graph of an
     ///                   action or state machine as canonical graphs:1 JSON.
@@ -3458,7 +3514,7 @@ pub struct QueryRequest {
     /// OSLC Query 3.0 parameter text, mutually exclusive with query.
     #[prost(string, tag="3")]
     pub oslc_query: ::prost::alloc::string::String,
-    /// Also write the answer as a QVTS::QueryResult view, in result_view or a failure's
+    /// Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
     /// QueryResultView detail. Under the "query_result_view" capability.
     #[prost(bool, tag="4")]
     pub as_view: bool,
@@ -4055,7 +4111,7 @@ pub struct RunDocumentQueryRequest {
     /// named query's does. Reported as the "inline_document_query" capability.
     #[prost(string, tag="4")]
     pub inline_query: ::prost::alloc::string::String,
-    /// Also write the answer as a QVTS::QueryResult view, in result_view or a failure's
+    /// Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
     /// QueryResultView detail. Under the "query_result_view" capability.
     #[prost(bool, tag="5")]
     pub as_view: bool,
@@ -4312,12 +4368,12 @@ pub struct RunDocumentQueryResponse {
     pub columns: ::prost::alloc::vec::Vec<DocumentQueryColumn>,
     #[prost(message, repeated, tag="2")]
     pub rows: ::prost::alloc::vec::Vec<DocumentQueryRow>,
-    /// The answer as SysML text when the request set as_view: a package holding one `view : QVTS::QueryResult`
+    /// The answer as SysML text when the request set as_view: a package holding one `view : QVTSView::QueryResult`
     /// that exposes each selected element and states the query, its bindings, the source, the outcome and the provenance.
     #[prost(string, tag="3")]
     pub result_view: ::prost::alloc::string::String,
 }
-/// QueryResultView is a failed query written as a QVTS::QueryResult view, an error
+/// QueryResultView is a failed query written as a QVTSView::QueryResult view, an error
 /// detail beside QueryOutcome when the request set as_view: it exposes the frontier and finding elements.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct QueryResultView {
@@ -4487,7 +4543,7 @@ pub struct RenderViewRequest {
     #[prost(string, tag="6")]
     pub compartments: ::prost::alloc::string::String,
     /// Form to also write into RenderViewResponse.text: "text", "mermaid", "markdown", "dot", "plantuml", "d2", "drawio", "csv" or "tsv", and for a
-    /// QVTS::QueryResult view "markdown", "html" or "asciidoc", a document of its header and rows; a wrong-kind form is INVALID_ARGUMENT. Needs render_view_form.
+    /// QVTSView::QueryResult view "markdown", "html" or "asciidoc", a document of its header and rows; a wrong-kind form is INVALID_ARGUMENT. Needs render_view_form.
     #[prost(string, tag="7")]
     pub form: ::prost::alloc::string::String,
     /// Palette the dot, mermaid, plantuml, d2 or drawio form fills nodes from,
@@ -4551,12 +4607,12 @@ pub struct RenderViewResponse {
     /// -render writes at no particular width; empty when the request names no form.
     #[prost(string, tag="13")]
     pub text: ::prost::alloc::string::String,
-    /// A QVTS::QueryResult view's query, source, outcome and provenance, in that
+    /// A QVTSView::QueryResult view's query, source, outcome and provenance, in that
     /// order, above its rows; empty for any other view.
     #[prost(message, repeated, tag="14")]
     pub header: ::prost::alloc::vec::Vec<RenderHeaderField>,
 }
-/// RenderHeaderField is one stated attribute of a QVTS::QueryResult view.
+/// RenderHeaderField is one stated attribute of a QVTSView::QueryResult view.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RenderHeaderField {
     #[prost(string, tag="1")]
@@ -4627,6 +4683,14 @@ pub struct RenderNode {
     /// The state's substates run in parallel; a label writes «parallel» under the name.
     #[prost(bool, tag="17")]
     pub parallel: bool,
+    /// The element's EffectiveID, the id a written form's {id} anchor carries.
+    /// Empty when no element declares it; `id` is local to this rendering.
+    #[prost(string, tag="18")]
+    pub element_id: ::prost::alloc::string::String,
+    /// The notation outline derived from the node's metaclass: "rectangle", "rounded",
+    /// "stadium", "actor", "note", "diamond", "circle", "ring", "cross", "bar", "history", "item".
+    #[prost(string, tag="19")]
+    pub shape: ::prost::alloc::string::String,
 }
 /// RenderPort is a feature drawn on a node's border.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -4642,6 +4706,10 @@ pub struct RenderPort {
     /// The node's owner has the port from its type rather than declares it; drawn with a `^` before `name`.
     #[prost(bool, tag="5")]
     pub inherited: bool,
+    /// The feature's EffectiveID, as in a written form's {id} anchor.
+    /// Empty when no element declares the port.
+    #[prost(string, tag="6")]
+    pub element_id: ::prost::alloc::string::String,
 }
 /// RenderEdge joins two rendered nodes and may connect their ports.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -4666,6 +4734,10 @@ pub struct RenderEdge {
     pub route: ::prost::alloc::vec::Vec<RenderPoint>,
     #[prost(message, optional, tag="10")]
     pub style: ::core::option::Option<RenderStyle>,
+    /// The connection's EffectiveID, as in a written form's {id} anchor.
+    /// Empty when no element declares the edge.
+    #[prost(string, tag="11")]
+    pub element_id: ::prost::alloc::string::String,
 }
 /// RenderGeometry locates a node on the rendering's canvas.
 #[derive(Clone, Copy, PartialEq, ::prost::Message)]

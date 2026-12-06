@@ -58,6 +58,7 @@ func (r *Rendering) drawioPrepare(options Options) (*Rendering, *drawioWriter, e
 		names:     map[string]drawioName{},
 		links:     options.Links,
 		view:      r.View,
+		render:    drawioRenderOptions(r, options),
 		cells:     map[string]bool{},
 		portBoxes: map[string]drawioBox{},
 		fqns:      map[string]bool{},
@@ -88,10 +89,12 @@ type drawioWriter struct {
 	// sections counts the body sections being written, whose nodes get no fqn.
 	sections int
 	arranger
-	fills     familyFills
-	used      map[string]map[string]bool
-	links     Links
-	view      string
+	fills familyFills
+	used  map[string]map[string]bool
+	links Links
+	view  string
+	// render is the record of the options that decide which elements the file draws, written on every semantic cell.
+	render    string
 	cells     map[string]bool       // the cell IDs written, the ends an edge may attach to
 	portBoxes map[string]drawioBox  // port cell ID -> its box in canvas coordinates
 	fqns      map[string]bool       // the qualified names written on cells so far
@@ -200,7 +203,12 @@ func (w *drawioWriter) document(r *Rendering, options Options) string {
 		w.attr("unit", r.Canvas.Unit)
 	}
 	w.b.WriteString(` math="0" shadow="0">` + "\n")
-	w.b.WriteString("      <root>\n        <mxCell id=\"0\"/>\n        <mxCell id=\"1\" parent=\"0\"/>\n")
+	// The page records its view and the render options too, as draw.io keeps a page's data: on its root cell,
+	// which outlives every cell a user deletes and which renaming the page does not change.
+	w.b.WriteString("      <root>\n        <object label=\"\"")
+	w.attr("view", w.view)
+	w.attr("render", w.render)
+	w.b.WriteString(" id=\"0\">\n          <mxCell/>\n        </object>\n        <mxCell id=\"1\" parent=\"0\"/>\n")
 	w.writeFrame(r, width, height)
 	refusals := r.pictureRefusals()
 	for i, picture := range r.Pictures {
@@ -231,6 +239,38 @@ func drawioPage(canvas *Canvas, extent drawioBox) (width, height float64) {
 		return canvas.Width, canvas.Height
 	}
 	return math.Max(drawioPageWidth, math.Ceil(extent.right()+drawioGridGap)), math.Max(drawioPageHeight, math.Ceil(extent.bottom()+drawioGridGap))
+}
+
+// drawioRenderOptions records the options that decide which elements an export draws — the depth, what is included,
+// shown, folded and left unplaced — so an import can tell a cell the user deleted from one the export never wrote.
+func drawioRenderOptions(r *Rendering, options Options) string {
+	parts := []string{"depth=" + strconv.Itoa(r.Depth)}
+	// Included elements the view draws anyway add no cell and move none, so they are no difference.
+	included := 0
+	if r.includeDrew {
+		included = len(r.Included) + len(r.IncludedPastFilters)
+	}
+	if included > 0 {
+		parts = append(parts, "include="+strconv.Itoa(included))
+	}
+	for _, option := range []struct{ name, value, byDefault string }{
+		{"ports", string(options.Ports), string(PortsMinimal)},
+		{"compartments", string(options.Compartments), string(CompartmentsPositioned)},
+		{"unplaced", string(options.Unplaced), string(UnplacedOmit)},
+	} {
+		if option.value != "" && option.value != option.byDefault {
+			parts = append(parts, option.name+"="+option.value)
+		}
+	}
+	shown := make([]string, 0, len(options.Show))
+	for element, on := range options.Show {
+		shown = append(shown, string(element)+":"+strconv.FormatBool(on))
+	}
+	if len(shown) > 0 {
+		slices.Sort(shown)
+		parts = append(parts, "show="+strings.Join(shown, ","))
+	}
+	return strings.Join(parts, " ")
 }
 
 // drawioDiagramID is the diagram's stable identifier, the view's name made safe
@@ -339,6 +379,7 @@ func (w *drawioWriter) openObject(o drawioObject) {
 	}
 	w.attr("kind", o.kind)
 	w.attr("view", w.view)
+	w.attr("render", w.render)
 	if o.link != "" {
 		w.attr("link", o.link)
 	}
@@ -387,8 +428,8 @@ func drawioEdgeName(edge Edge) drawioName {
 
 // link is a declaration's site, `file:line`, or the link template's URL when
 // one is set; nothing for an origin with no source.
-func (w *drawioWriter) link(origin Origin) string {
-	if url, ok := w.links.URL(origin); ok {
+func (w *drawioWriter) link(origin Origin, elementID string) string {
+	if url, ok := w.links.URL(origin, elementID); ok {
 		return url
 	}
 	if !origin.Located() || w.links.Sites == nil {
@@ -471,7 +512,7 @@ func (w *drawioWriter) writeNode(node *Node, parent, parentFQN string) {
 			label, name = before+head, drawioName{Offset: len(before), Len: len(head)}
 		}
 	}
-	w.openObject(drawioObject{id: node.ID, label: label, fqn: fqn, kind: node.Kind, link: w.link(node.Origin), name: name})
+	w.openObject(drawioObject{id: node.ID, label: label, fqn: fqn, kind: node.Kind, link: w.link(node.Origin, node.ElementID), name: name})
 	w.attr("style", w.nodeStyle(node, header, len(compartments) > 0 || ellipsis > 0))
 	w.b.WriteString(` vertex="1"`)
 	if collapsed(node) {
@@ -548,7 +589,7 @@ func (w *drawioWriter) writePorts(node *Node, fqn string) {
 		if portFQN == "" && fqn != "" && port.Name != "" && !port.NameSynthesized {
 			portFQN = fqn + "::" + port.Name
 		}
-		w.openObject(drawioObject{id: id, label: w.ports.pinLabel(port), fqn: portFQN, kind: drawioPortKind(port), link: w.link(port.Origin), name: drawioPortName(port)})
+		w.openObject(drawioObject{id: id, label: w.ports.pinLabel(port), fqn: portFQN, kind: drawioPortKind(port), link: w.link(port.Origin, port.ElementID), name: drawioPortName(port)})
 		w.attr("style", drawioPortStyle(port, side)+drawioStyleOf(nil, ""))
 		w.b.WriteString(` vertex="1"`)
 		w.attr("parent", node.ID)
@@ -935,7 +976,7 @@ func (w *drawioWriter) writeEdge(i int, edge Edge) {
 		// No route, but an end at a port still leaves through the port's face.
 		anchors = w.faceAnchor("exit", source, w.inward[i]&drawioFrom != 0) + w.faceAnchor("entry", target, w.inward[i]&drawioTo != 0)
 	}
-	w.openObject(drawioObject{id: id, label: edge.Label, fqn: w.edgeFQN(edge), kind: edge.Kind.String(), link: w.link(edge.Origin), name: drawioEdgeName(edge)})
+	w.openObject(drawioObject{id: id, label: edge.Label, fqn: w.edgeFQN(edge), kind: edge.Kind.String(), link: w.link(edge.Origin, edge.ElementID), name: drawioEdgeName(edge)})
 	w.attr("style", drawioEdgeFullStyle(edge, anchors))
 	w.b.WriteString(` edge="1"`)
 	w.attr("parent", "1")

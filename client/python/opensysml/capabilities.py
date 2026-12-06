@@ -73,7 +73,7 @@ CAPABILITY_DOCUMENT_QUERY = "document_query"
 #: the field with ``UNIMPLEMENTED``.
 CAPABILITY_INLINE_DOCUMENT_QUERY = "inline_document_query"
 
-#: A query's answer as a ``QVTS::QueryResult`` view (``as_view``) and such a view
+#: A query's answer as a ``QVTSView::QueryResult`` view (``as_view``) and such a view
 #: rendered as a document (``form``); without it the service ignores both fields.
 CAPABILITY_QUERY_RESULT_VIEW = "query_result_view"
 
@@ -87,6 +87,10 @@ CAPABILITY_RENDER_VIEW = "render_view"
 #: ``RenderViewRequest.form`` and its writer options, answered in
 #: ``RenderViewResponse.text``. Without it the service drops them unanswered.
 CAPABILITY_RENDER_VIEW_FORM = "render_view_form"
+
+#: ``RenderNode.shape`` carries the notation outline of a rendered node, so a
+#: canvas draws case, requirement and actor glyphs without parsing a form.
+CAPABILITY_RENDER_NODE_SHAPE = "render_node_shape"
 
 #: The ``ExportGraphs`` RPC, which exports the lowered graph of an action or
 #: state machine as the canonical ``graphs:1`` JSON an external engine is sent.
@@ -145,6 +149,14 @@ CAPABILITY_SYMBOL_MEMBER_DIRECTION = "symbol_member_direction"
 #: Without it the service refuses the call with ``UNIMPLEMENTED``.
 CAPABILITY_ELEMENT_PROPERTIES = "element_properties"
 
+#: ``GetElementPropertiesRequest.include_implied`` honoured: the model read with
+#: its implied relationships included (KerML 8.3.2.1 ``isImpliedIncluded``).
+CAPABILITY_ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied"
+
+#: An instance graph cut short reported as ``graph-*`` warnings. Without it a
+#: service says nothing of a cut, so ``Instance.complete`` is ``None``.
+CAPABILITY_GRAPH_CUTOFF_WARNINGS = "graph_cutoff_warnings"
+
 #: A valueless feature of a value type as ``Value.unset``, read as
 #: :data:`opensysml.UNSET`. Without it the empty object such a feature materializes
 #: crosses as an instance id, which is indistinguishable from an object of a
@@ -157,6 +169,9 @@ CAPABILITY_UNSET_VALUE = "unset_value"
 CAPABILITY_FEATURE_VALUES = "feature_values"
 # InstancePaths, and the reached_by of an instantiated Instance.
 CAPABILITY_INSTANCE_PATHS = "instance_paths"
+#: The ``GetInstance`` RPC, which answers the graph of an object the service
+#: already holds, by id or by path: how to read on from an ``InstanceRef``.
+CAPABILITY_INSTANCE_FETCH = "instance_fetch"
 
 #: The ``ApplyEdits`` RPC, which edits a loaded model's own source and hands back
 #: the edited notation. Without it the service refuses edits with
@@ -362,6 +377,10 @@ CAPABILITY_CONVERT_LIBRARY_STUBS = "convert_library_stubs"
 #: ``ConvertRequest.inherited_members``: api-json written with the derived lists that repeat each
 #: Namespace's and Type's inherited and imported members; a service without it always writes them.
 CAPABILITY_CONVERT_INHERITED_MEMBERS = "convert_inherited_members"
+
+#: ``ConvertRequest.projection``: api-json written for only the elements named by
+#: qualified name, metaclass or annotation type.
+CAPABILITY_CONVERT_PROJECTION = "convert_projection"
 
 #: ``ParseSourcesRequest.base_model_hash`` and ``ParseSourcesResponse.affected``: the documents
 #: whose results may differ from the base model's, so a client re-reads only those after an edit.

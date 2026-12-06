@@ -34,11 +34,13 @@ const (
 // is where those paths resolve, which is what routing asks to learn the
 // direction an end's flow features carry.
 type Connection struct {
-	Ends      []ConnectionEnd // port path beside the indexed end's selector
-	Variation string          // variation point the connection is a variant of, empty when it is not
-	Variant   string          // name of the variant declaring it, empty when it is not one
-	Owner     ConnectionOwner // what declares it, whose selection governs a variant's connection
-	Scope     *symbols.Scope  // scope the end paths resolve in, nil when unknown
+	Ends          []ConnectionEnd // port path beside the indexed end's selector
+	Name          string          // name of the usage, by which routing asks its owner what connectors it holds (KerML §7.4.12); empty when anonymous
+	Variation     string          // variation point the connection is a variant of, empty when it is not
+	Variant       string          // name of the variant declaring it, empty when it is not one
+	VariationDecl *symbols.Symbol // declaration of that variation point, which a selection is matched against
+	Owner         ConnectionOwner // what declares it, whose selection governs a variant's connection
+	Scope         *symbols.Scope  // scope the end paths resolve in, nil when unknown
 }
 
 // ConnectionEnd is a lowered end's routing Path, its Index selecting one
@@ -78,6 +80,18 @@ func ToObjectConnections(decl ast.Node, scope *symbols.Scope) []Connection {
 	return lowerConnections(members, OwnerObject, scope)
 }
 
+// ToNamespaceConnections lowers the connectors a package or namespace declares at its own level,
+// which join ports of the objects its usages stand for, as a type's join those of its parts.
+func ToNamespaceConnections(decl ast.Node, scope *symbols.Scope) []Connection {
+	switch n := decl.(type) {
+	case *ast.Package:
+		return lowerConnections(n.Members, OwnerObject, scope)
+	case *ast.Namespace:
+		return lowerConnections(n.Members, OwnerObject, scope)
+	}
+	return nil
+}
+
 // lowerConnections extracts the connectors declared among members, in
 // declaration order. Usages that are connector-shaped but declare fewer than
 // two ends join nothing and are dropped: the constraint pass reports them, and
@@ -114,14 +128,14 @@ func lowerConnection(u *ast.Usage, owner ConnectionOwner, scope *symbols.Scope) 
 	if len(ends) < 2 {
 		return Connection{}, false
 	}
-	return Connection{Ends: ends, Owner: owner, Scope: scope}, true
+	return Connection{Ends: ends, Name: u.Ident.Name, Owner: owner, Scope: scope}, true
 }
 
 // lowerVariantConnections extracts the connections the variants of a variation
 // connector declare, each tagged with the variation and variant it came from so
 // routing can honor the selection.
 func lowerVariantConnections(variation *ast.Usage, owner ConnectionOwner, scope *symbols.Scope) []Connection {
-	name := variation.Ident.Name
+	name, decl := variation.Ident.Name, scope.MemberDeclaring(variation)
 	var out []Connection
 	for _, member := range variation.Members {
 		u, isUsage := unwrapMembership(member).(*ast.Usage)
@@ -132,7 +146,7 @@ func lowerVariantConnections(variation *ast.Usage, owner ConnectionOwner, scope 
 		if !ok {
 			continue
 		}
-		conn.Variation, conn.Variant = name, u.Ident.Name
+		conn.Variation, conn.Variant, conn.VariationDecl = name, u.Ident.Name, decl
 		out = append(out, conn)
 	}
 	return out

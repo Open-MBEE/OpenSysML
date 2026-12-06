@@ -713,7 +713,7 @@ func (e *encoder) conjugatedPortDefinition(subject rdf.Term, fqn string, n *ast.
 // has, since a satisfy's `by` is the subject it evaluates the requirement for.
 func (e *encoder) subjectParameter(subject rdf.Term, owner string, ownerSym *symbols.Symbol, rel *ast.Relationship) error {
 	target := rel.Target
-	usage := e.ids.minted(rdf.RelationshipIRI(subject, "_subject"), subject, "_subject")
+	usage := e.ids.minted(rdf.RelationshipIRI(subject, rdf.SubjectParameterSuffix), subject, rdf.SubjectParameterSuffix)
 	membership := e.ids.minted(rdf.OwningMembershipIRIOf(usage), usage, rdf.OwningMembershipSuffix)
 	for _, c := range []struct{ iri, standsFor string }{
 		{usage.Value, "the subject parameter of " + rdf.LocalName(subject.Value)},

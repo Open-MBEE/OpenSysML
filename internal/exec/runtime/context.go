@@ -129,9 +129,8 @@ type Context struct {
 	// selected it, so repeated reads of one selection read the same object.
 	variantObjects map[variantObject]int64
 
-	// selectedVariants records, per owner and variation name, the variant bound
-	// to it in this run. Routing consults it: a connection a `variant interface`
-	// declares joins its ends only where that variant is the one selected.
+	// selectedVariants records, per owner and variation declaration, the variant bound to it
+	// in this run; routing realizes a `variant interface`'s connection only where it is selected.
 	selectedVariants map[variantSelection]string
 
 	// materializingConnectors holds the connectors whose ends are being attached,
@@ -269,6 +268,9 @@ type Context struct {
 
 	// probes is the number of probes under way; see beginProbe.
 	probes int
+	// identityScans counts the walks over every held identity made to release
+	// the ones a probe took (see holdsIdentityFrom); a probe that took none makes no walk.
+	identityScans int
 	// statementOrderSweep resolves statement-order choices locally while a probe
 	// enumerates the orders it can observe.
 	statementOrderSweep       *statementOrderSweep
@@ -391,12 +393,33 @@ type Context struct {
 	// collectingSubsets holds the feature values whose subsetting features are being read,
 	// so features that subset each other are reported as a cycle.
 	collectingSubsets map[featureValueRef]bool
+	// leadingSubsetters holds the single-valued feature values reading their leading subsetter.
+	leadingSubsetters map[featureValueRef]bool
+	// readingLed holds the feature values reading the single-valued feature whose value they hold.
+	readingLed map[featureValueRef]bool
+	// boundOutside holds, per bound feature value checked, the error of its value lying outside a feature it subsets.
+	boundOutside map[featureValueRef]error
+	// checkingOutside marks the feature values whose boundOutside verdict is being reached.
+	checkingOutside map[featureValueRef]bool
+	// awaitedOutside is the feature values the verdict being reached read while theirs was still being reached.
+	awaitedOutside map[featureValueRef]bool
+	// settled is the objects whose subsetting features were read together (settleSubsetting).
+	settled map[int64]bool
+	// settledRefusals is what those reads reported, by the feature read.
+	settledRefusals map[featureValueRef]error
+	// readingBound is the features whose bound features are being read ahead of them (readBoundData).
+	readingBound map[featureValueRef]bool
+	// materializing counts the reads materializing each feature value.
+	materializing map[featureValueRef]int
 	// readingSubsetted holds the optional features whose subsetted collections are
 	// being read ahead of them, so two subsetting each other do not recurse.
 	readingSubsetted map[featureValueRef]bool
 	// drawingSubsetters holds the features drawing their values from what they subset
 	// (materializeFromSubsetted), so a read of the subsetted feature meanwhile skips them.
 	drawingSubsetters map[featureValueRef]bool
+	// readingHoldersOf holds the features whose holders are being read ahead of them
+	// (materializeHolders), so a holder's derivation does not give way to a read of one again.
+	readingHoldersOf map[featureValueRef]bool
 
 	// resolvingNamespaceClasses holds the namespace binding classes being resolved, so
 	// a member read while one is under way resolves as usual rather than recursing.
@@ -404,6 +427,12 @@ type Context struct {
 	// namespaceChainReads holds the classes whose chain ends are being evaluated:
 	// such a read of a member of the same class is a cyclic dependency.
 	namespaceChainReads map[*namespaceClass]bool
+	// heldConstruction is the constructor value a namespace usage or a feature is taking,
+	// innermost first: the object it makes starts once it is held, not as it is made.
+	heldConstruction *heldConstruction
+	// heldStarts is the objects made while a package's reference takes its value, innermost
+	// first: they start once the reference holds them, so their sends are routed through it.
+	heldStarts *heldStarts
 	// namespaceCollecting holds the namespace usages whose subsetting usages are
 	// being read, so two subsetting each other are reported as a cycle.
 	namespaceCollecting map[*symbols.Symbol]bool
@@ -420,11 +449,11 @@ type featureOfType struct {
 	feature, owner *symbols.Symbol
 }
 
-// variantSelection identifies a variation point of one object: two objects of a
-// type each select their own variant of the same variation.
+// variantSelection identifies a variation point of one object, by the declaration
+// owning its variants: same-named variations are distinct, and so are two objects' selections.
 type variantSelection struct {
 	owner     int64
-	variation string
+	variation *symbols.Symbol
 }
 
 // connectorRef identifies one connector being materialized in the context of
@@ -487,8 +516,18 @@ func NewContext(model *Model, maxSteps int64) *Context {
 		resolvingBindings:       make(map[featureValueRef]bool),
 		bindingOwners:           make(map[featureValueRef]program.Origin),
 		collectingSubsets:       make(map[featureValueRef]bool),
+		leadingSubsetters:       make(map[featureValueRef]bool),
+		readingLed:              make(map[featureValueRef]bool),
+		boundOutside:            make(map[featureValueRef]error),
+		checkingOutside:         make(map[featureValueRef]bool),
+		awaitedOutside:          make(map[featureValueRef]bool),
+		settled:                 make(map[int64]bool),
+		settledRefusals:         make(map[featureValueRef]error),
+		readingBound:            make(map[featureValueRef]bool),
+		materializing:           make(map[featureValueRef]int),
 		readingSubsetted:        make(map[featureValueRef]bool),
 		drawingSubsetters:       make(map[featureValueRef]bool),
+		readingHoldersOf:        make(map[featureValueRef]bool),
 		successionOrderNotes:    make(map[successionOrderNoteKey]bool),
 
 		resolvingNamespaceClasses: make(map[*namespaceClass]bool),
@@ -759,6 +798,7 @@ func (s *idSequence) release(ctx *Context, id int64) {
 // holdsIdentityFrom reports whether an object, or a connector one set aside,
 // holds an identity at or past id.
 func (ctx *Context) holdsIdentityFrom(id int64) bool {
+	ctx.identityScans++
 	for _, r := range ctx.required {
 		if r.first+r.count > id {
 			if _, live := ctx.requiredOf(r.first); live {
@@ -1300,15 +1340,20 @@ func (ctx *Context) instanceRoom() error {
 
 // getInstance retrieves an instance by ID.
 func (ctx *Context) getInstance(id int64) (*Instance, bool) {
+	inst, err := ctx.Reach(id)
+	return inst, err == nil && inst != nil
+}
+
+// Reach is Instance saying why an object its id is reserved for could not be
+// made; neither an object nor an error means no object has the id.
+func (ctx *Context) Reach(id int64) (*Instance, error) {
 	if inst, ok := ctx.instances[id]; ok {
-		return inst, true
+		return inst, nil
 	}
 	if r, ok := ctx.requiredOf(id); ok {
-		if inst, err := ctx.requiredMember(r, id); err == nil {
-			return inst, true
-		}
+		return ctx.requiredMember(r, id)
 	}
-	return nil, false
+	return nil, nil
 }
 
 // registerInstance stores an instance in the registry.
@@ -1412,11 +1457,12 @@ func (ctx *Context) checkConstraintOn(sym *symbols.Symbol, scope *symbols.Scope,
 	// Evaluate every condition the constraint states, inherited ones included.
 	conds := ctx.conditionsOf(sym, members)
 	verdict, err := ctx.judgeVerdict(conditionCheck{
-		sym:      sym,
-		kind:     "constraint",
-		what:     "assertion",
-		self:     subject.instance,
-		bindings: mapFrame(bindings),
+		sym:  sym,
+		kind: "constraint",
+		what: "assertion",
+		self: subject.instance,
+		// The check is the constraint's evaluation, which a predicate declared in its body reads.
+		bindings: ownedFrame(ctx.predicateShapeOf(sym), bindings),
 		negated:  NegatedDecl(sym),
 	}, conds)
 	return ctx.checkResultOf(verdict.holds, subject), err

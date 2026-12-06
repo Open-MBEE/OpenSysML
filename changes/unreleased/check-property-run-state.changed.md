@@ -1,0 +1,1 @@
+- **The default evaluation step budget is 650,000, down from 10,000,000.** An action that loops keeps records for each pass, so `-engine check` of a long loop under the old default exhausted memory and was killed before the budget was reached; it now answers `no violation within bounds`, naming `steps`, at about 1.6 GB. A run that needs more steps sets `OPENSYSML_MAX_STEPS`.

@@ -144,6 +144,12 @@ public sealed class Capabilities : IEquatable<Capabilities>
     public const string ElementProperties = "element_properties";
 
     /// <summary>
+    /// Names the capability of honouring the <c>include_implied</c> of GetElementPropertiesRequest, which
+    /// reads the model with its implied relationships included as elements. Without it the field is ignored.
+    /// </summary>
+    public const string ElementPropertiesImplied = "element_properties_implied";
+
+    /// <summary>
     /// Names the ListEngines RPC, the <c>engine</c> field of the verification and sweep requests, and the
     /// <c>engine</c>, <c>strength</c> and <c>bounds</c> fields of their responses and of every Verdict.
     /// </summary>
@@ -339,6 +345,12 @@ public sealed class Capabilities : IEquatable<Capabilities>
     /// (Mermaid, DOT, PlantUML, D2, draw.io, Markdown, CSV, …) into RenderViewResponse.text.
     /// </summary>
     public const string RenderViewForm = "render_view_form";
+
+    /// <summary>
+    /// Names RenderNode.shape, the notation outline of a rendered node; a service without it leaves
+    /// <see cref="ViewNode.Shape"/> empty on every node.
+    /// </summary>
+    public const string RenderNodeShape = "render_node_shape";
 
     /// <summary>Names the ApplyEdits add_requirement_constraint operation.</summary>
     public const string RequirementConstraintAuthoring = "requirement_constraint_authoring";

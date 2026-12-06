@@ -71,6 +71,10 @@ type Client interface {
 	// instance_paths capability.
 	InstancePaths(ctx context.Context, model *Model, ref ObjectRef) (*InstancePaths, error)
 
+	// GetInstance fetches a held object by id or path with what it reaches, creating none;
+	// CodeNotFound when nothing has the name. Requires the instance_fetch capability.
+	GetInstance(ctx context.Context, model *Model, ref ObjectRef) (*Instantiation, error)
+
 	// ExecuteAction executes the named action with the inputs given, bound by
 	// parameter name, and reports the outputs it produced. A Complex input
 	// requires the complex_values capability, an Array, Vector or
@@ -176,7 +180,7 @@ type Client interface {
 	// the oslc_query capability.
 	QueryOSLC(ctx context.Context, model *Model, oslc string) ([]QueryElement, error)
 
-	// QueryAsView is Query answering the selection with its QVTS::QueryResult view; a path error
+	// QueryAsView is Query answering the selection with its QVTSView::QueryResult view; a path error
 	// carries its view in the StatusError. Requires query_result_view.
 	QueryAsView(ctx context.Context, model *Model, query Query) (*QueryAnswer, error)
 
@@ -192,6 +196,17 @@ type Client interface {
 	// ElementPropertiesByID is ElementProperties of the element carrying an element form
 	// id or a symbol id, the id never read as a name.
 	ElementPropertiesByID(ctx context.Context, model *Model, id string, properties ...string) (*ElementProperties, error)
+	// ElementPropertiesIncludingImplied is ElementProperties of the model with its implied relationships
+	// included (KerML 8.3.2.1), as Convert's include-implied form writes it: every element states
+	// isImpliedIncluded and owns the relationships the semantic constraints imply, so a succession's
+	// unwritten source end has its ReferenceSubsetting. Needs CapabilityElementPropertiesImplied.
+	ElementPropertiesIncludingImplied(ctx context.Context, model *Model, element string, properties ...string) (*ElementProperties, error)
+	// ElementPropertiesByNameIncludingImplied is ElementPropertiesIncludingImplied of the element a
+	// qualified name resolves to, the name never read as an id.
+	ElementPropertiesByNameIncludingImplied(ctx context.Context, model *Model, name string, properties ...string) (*ElementProperties, error)
+	// ElementPropertiesByIDIncludingImplied is ElementPropertiesIncludingImplied of the element carrying
+	// an element form id or a symbol id, the id never read as a name.
+	ElementPropertiesByIDIncludingImplied(ctx context.Context, model *Model, id string, properties ...string) (*ElementProperties, error)
 
 	// RunDocumentQuery runs the named document query, binding its entry
 	// parameters — to elements, scalars, or objects the service holds for the
@@ -203,7 +218,7 @@ type Client interface {
 	// query, as RunDocumentQuery runs one. Requires inline_document_query.
 	RunInlineDocumentQuery(ctx context.Context, model *Model, expression string, bindings ...Binding) (*Rows, error)
 
-	// RunDocumentQueryAsView is RunDocumentQuery whose Rows also carry the answer as a QVTS::QueryResult
+	// RunDocumentQueryAsView is RunDocumentQuery whose Rows also carry the answer as a QVTSView::QueryResult
 	// view; a path or model error carries its view in the StatusError. Requires query_result_view.
 	RunDocumentQueryAsView(ctx context.Context, model *Model, queryID string, bindings ...Binding) (*Rows, error)
 
@@ -388,6 +403,7 @@ type caller interface {
 	evaluate(ctx context.Context, req *pb.EvaluateRequest) (*pb.EvaluateResponse, error)
 	instantiate(ctx context.Context, req *pb.InstantiateRequest) (*pb.InstantiateResponse, error)
 	instancePaths(ctx context.Context, req *pb.InstancePathsRequest) (*pb.InstancePathsResponse, error)
+	getInstance(ctx context.Context, req *pb.GetInstanceRequest) (*pb.GetInstanceResponse, error)
 	executeAction(ctx context.Context, req *pb.ExecuteActionRequest) (*pb.ExecuteActionResponse, error)
 	executeState(ctx context.Context, req *pb.ExecuteStateRequest) (*pb.ExecuteStateResponse, error)
 	verifyConstraint(ctx context.Context, req *pb.VerifyConstraintRequest) (*pb.VerifyConstraintResponse, error)
@@ -648,7 +664,8 @@ func (c *client) parse(ctx context.Context, req *pb.ParseFileRequest) (*Model, e
 	}, nil
 }
 
-// DiagnosticsOption selects the lints Diagnostics reports.
+// DiagnosticsOption selects the lints Diagnostics reports. Options run in order over the request sent, after
+// ModelHash is set, so one written outside this package can overwrite it and ask about another model.
 type DiagnosticsOption func(*pb.DiagnosticsRequest)
 
 // DisableLint leaves the named lint codes out, as sysml -disable-lint does.
@@ -685,7 +702,8 @@ func (c *client) Diagnostics(ctx context.Context, model *Model, opts ...Diagnost
 	return diagnosticsFromProto(resp.Diagnostics), nil
 }
 
-// SymbolOption widens what LookupSymbol asks the service to report.
+// SymbolOption widens what LookupSymbol asks the service to report. Options run in order over the request sent, after
+// ModelHash, SymbolId and ResolveName are set, so one written outside this package can overwrite them (README, Stability).
 type SymbolOption func(*pb.GetSymbolRequest)
 
 // WithLibraryMembers lists the members inherited from standard-library content
@@ -816,15 +834,33 @@ func (c *client) Instantiate(ctx context.Context, model *Model, symbolID string)
 	if resp.Error != "" {
 		return nil, &FailureError{Op: "Instantiate", Message: resp.Error, Diagnostics: diagnosticsFromProto(resp.Diagnostics)}
 	}
-	instances := make([]*Instance, 0, len(resp.Instances))
-	for _, inst := range resp.Instances {
-		instances = append(instances, instanceFromProto(inst))
+	return instantiationFromProto(resp.Instance, resp.Instances, resp.Diagnostics), nil
+}
+
+func (c *client) GetInstance(ctx context.Context, model *Model, ref ObjectRef) (*Instantiation, error) {
+	done, err := c.begin()
+	if err != nil {
+		return nil, err
 	}
-	return &Instantiation{
-		Root:        instanceFromProto(resp.Instance),
-		Instances:   instances,
-		Diagnostics: diagnosticsFromProto(resp.Diagnostics),
-	}, nil
+	defer done()
+	hash, err := modelHash(model)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.requireCapabilities(ctx, CapabilityInstanceFetch); err != nil {
+		return nil, err
+	}
+	resp, err := c.caller.getInstance(ctx, &pb.GetInstanceRequest{
+		ModelHash: hash,
+		Object:    &pb.DocumentObject{InstanceId: ref.InstanceID, Path: ref.Path},
+	})
+	if err != nil {
+		return nil, err
+	}
+	if resp.Error != "" {
+		return nil, &FailureError{Op: "GetInstance", Message: resp.Error, Diagnostics: diagnosticsFromProto(resp.Diagnostics)}
+	}
+	return instantiationFromProto(resp.Instance, resp.Instances, resp.Diagnostics), nil
 }
 
 func (c *client) InstancePaths(ctx context.Context, model *Model, ref ObjectRef) (*InstancePaths, error) {

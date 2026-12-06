@@ -40,9 +40,13 @@ func TestAliasOfRedefinedFeatureIsUnresolvedInTheRedefiningType(t *testing.T) {
 	}
 }
 
-// An inherited feature redefining what an owned feature directly redefines is
-// removed with it (KerML 8.3.3.1.10 removeRedefinedFeatures, condition 2).
-func TestInheritedRedefinitionOfADirectlyRedefinedFeatureIsUnresolved(t *testing.T) {
+// The pilot hides from a chain and from a qualified name only what a feature on the path
+// redefines itself: `w.b` and `C::b` resolve and `w.a` does not. `C::b` is then refused as
+// inaccessible, which the constraint tier reports once the names resolve.
+//
+//	pilot 0.63.1: 8:26 Must be an accessible feature (use dot notation for nesting)
+//	              9:18 Couldn't resolve reference to Feature 'a'.
+func TestInheritedRedefinitionOfADirectlyRedefinedFeatureIsStillRead(t *testing.T) {
 	got := nameresDiags(t, `package P {
 		part def A { part a; }
 		part def B :> A { part b :>> a; }
@@ -51,15 +55,18 @@ func TestInheritedRedefinitionOfADirectlyRedefinedFeatureIsUnresolved(t *testing
 		part kept :> w.c;
 		part viaChain :> w.b;
 		part viaQualified :> C::b;
+		part redefined :> w.a;
 	}`)
-	if names := unresolvedNames(t, got); strings.Join(names, " ") != "b C::b" {
-		t.Fatalf("unresolved %v, want b through C only", names)
+	if names := unresolvedNames(t, got); strings.Join(names, " ") != "a" {
+		t.Fatalf("unresolved %v, want w.a only", names)
 	}
 }
 
-// A private redefinition and one a general itself lost leave the feature inherited
-// along another specialization (KerML 8.3.3.1.10 inheritableMemberships; pilot alike).
-func TestFeatureStaysInheritedPastARedefinitionNotPassedOn(t *testing.T) {
+// A private redefinition and one a general itself lost leave the feature inherited along another
+// specialization (KerML 8.3.3.1.10 inheritableMemberships), and so does a redefinition another
+// general passes on: `d.a` is read through Plain, which redefines nothing. The pilot (0.63.1)
+// accepts the whole model.
+func TestFeatureStaysInheritedPastARedefinitionOnAnotherPath(t *testing.T) {
 	got := nameresDiags(t, `package P {
 		part def A { part a; part a2; }
 		part def Private :> A { private part b :>> a; }
@@ -72,9 +79,9 @@ func TestFeatureStaysInheritedPastARedefinitionNotPassedOn(t *testing.T) {
 		part def D :> C, Plain;
 		part d : D;
 		part keptPastLost :> d.a2;
-		part removed :> d.a;
+		part keptPastRedefined :> d.a;
 	}`)
-	if names := unresolvedNames(t, got); strings.Join(names, " ") != "a" {
-		t.Fatalf("unresolved %v, want d.a only", names)
+	if names := unresolvedNames(t, got); len(names) != 0 {
+		t.Fatalf("unresolved %v, want none", names)
 	}
 }

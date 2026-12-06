@@ -19,10 +19,10 @@ the pilot's, or the suite's. It is never evidence of SysML v2 conformance.
 | | |
 |---|---|
 | Repository | <https://github.com/hideo67/sysmlv2-tests> |
-| Commit | `99eae49af071a79c81bf4262eb0c73d014fbb983`, the head of its default branch on 2026-11-11; the suite publishes no tags |
+| Commit | `a478b979b6f5bdf831f8aee5cfcd4d036181bb60`, the head of its default branch on 2026-12-02; the suite publishes no tags |
 | Pin | `scripts/hideo-suite-pin.sh` (`HIDEO_SUITE_REPO`, `HIDEO_SUITE_COMMIT`) |
 | Download | `./scripts/download-hideo-suite.sh`, into the git-ignored `build/hideo-suite/`, idempotently; a checkout that is not the pinned commit, or that holds no case file, is refused, and the ratchet refuses to run a checkout whose commit or tracked files are not the pinned ones |
-| Contents | 23 matrices (`A01` … `F10`) under `test-suite/data/matrices/`, the cases generated from them under `test-suite/data/cases/` (1,813 at this pin), and the models they read under `test-suite/data/` |
+| Contents | 24 matrices (`A01` … `F10`) under `test-suite/data/matrices/`, the cases generated from them under `test-suite/data/cases/` (2,128 at this pin), and the models they read under `test-suite/data/` |
 
 The suite is not vendored. It is its author's and states no licence, so nothing of it is
 committed here: only this implementation's outcome per case id.
@@ -134,33 +134,32 @@ named when there is one. The matrices themselves are described in the suite's
 | Matrix | Cases | `opensysml-py-props` | `opensysml-go-props` | `opensysml-py` | `opensysml-go` |
 |---|---:|---:|---:|---:|---:|
 | A01 | 117 | 117 / 0 / 0 | 117 / 0 / 0 | 87 / 0 / 30 | 87 / 0 / 30 |
-| A02 | 50 | 40 / 0 / 10 | 40 / 0 / 10 | 30 / 10 / 10 | 30 / 10 / 10 |
+| A02 | 50 | 40 / 0 / 10 | 40 / 0 / 10 | 40 / 0 / 10 | 40 / 0 / 10 |
 | A03 | 128 | 128 / 0 / 0 | 128 / 0 / 0 | 96 / 0 / 32 | 96 / 0 / 32 |
-| A10 | 36 | 36 / 0 / 0 | 36 / 0 / 0 | 20 / 0 / 16 | 18 / 2 / 16 |
+| A10 | 36 | 36 / 0 / 0 | 36 / 0 / 0 | 20 / 0 / 16 | 20 / 0 / 16 |
 | A20 | 100 | 100 / 0 / 0 | 100 / 0 / 0 | 80 / 0 / 20 | 80 / 0 / 20 |
-| A30 | 44 | 44 / 0 / 0 | 44 / 0 / 0 | 44 / 0 / 0 | 34 / 10 / 0 |
+| A30 | 44 | 44 / 0 / 0 | 44 / 0 / 0 | 44 / 0 / 0 | 44 / 0 / 0 |
 | A40 | 45 | 45 / 0 / 0 | 45 / 0 / 0 | 45 / 0 / 0 | 45 / 0 / 0 |
-| A50 | 54 | 54 / 0 / 0 | 54 / 0 / 0 | 36 / 0 / 18 | 24 / 12 / 18 |
+| A50 | 54 | 54 / 0 / 0 | 54 / 0 / 0 | 36 / 0 / 18 | 36 / 0 / 18 |
 | A60 | 32 | 32 / 0 / 0 | 32 / 0 / 0 | 32 / 0 / 0 | 32 / 0 / 0 |
 | B10 | 98 | 98 / 0 / 0 | 98 / 0 / 0 | 36 / 0 / 62 | 36 / 0 / 62 |
-| B11 | 90 | 90 / 0 / 0 | 90 / 0 / 0 | 36 / 0 / 54 | 24 / 12 / 54 |
+| B11 | 90 | 90 / 0 / 0 | 90 / 0 / 0 | 36 / 0 / 54 | 36 / 0 / 54 |
 | B12 | 108 | 108 / 0 / 0 | 108 / 0 / 0 | 54 / 0 / 54 | 54 / 0 / 54 |
-| B13 | 165 | 150 / 15 / 0 | 150 / 15 / 0 | 6 / 60 / 99 | 6 / 60 / 99 |
-| B20 | 75 | 75 / 0 / 0 | 75 / 0 / 0 | 15 / 15 / 45 | 15 / 15 / 45 |
+| B13 | 165 | 150 / 15 / 0 | 150 / 15 / 0 | 28 / 38 / 99 | 28 / 38 / 99 |
+| B20 | 90 | 87 / 0 / 3 | 87 / 0 / 3 | 27 / 3 / 60 | 27 / 3 / 60 |
 | C01 | 114 | 114 / 0 / 0 | 114 / 0 / 0 | 76 / 0 / 38 | 76 / 0 / 38 |
 | C10 | 116 | 96 / 0 / 20 | 96 / 0 / 20 | 36 / 0 / 80 | 36 / 0 / 80 |
-| C20 | 120 | 117 / 0 / 3 | 117 / 0 / 3 | 24 / 0 / 96 | 24 / 0 / 96 |
-| C21 | 72 | 72 / 0 / 0 | 72 / 0 / 0 | 0 / 0 / 72 | 0 / 0 / 72 |
-| C30 | 78 | 78 / 0 / 0 | 78 / 0 / 0 | 6 / 0 / 72 | 6 / 0 / 72 |
-| D10 | 45 | 45 / 0 / 0 | 45 / 0 / 0 | 20 / 10 / 15 | 20 / 10 / 15 |
+| C20 | 168 | 162 / 3 / 3 | 162 / 3 / 3 | 24 / 0 / 144 | 24 / 0 / 144 |
+| C21 | 252 | 252 / 0 / 0 | 252 / 0 / 0 | 0 / 0 / 252 | 0 / 0 / 252 |
+| C30 | 108 | 108 / 0 / 0 | 108 / 0 / 0 | 6 / 0 / 102 | 6 / 0 / 102 |
+| C31 | 42 | 42 / 0 / 0 | 42 / 0 / 0 | 30 / 0 / 12 | 30 / 0 / 12 |
+| D10 | 45 | 45 / 0 / 0 | 45 / 0 / 0 | 30 / 0 / 15 | 30 / 0 / 15 |
 | D20 | 48 | 48 / 0 / 0 | 48 / 0 / 0 | 0 / 0 / 48 | 0 / 0 / 48 |
 | E10 | 48 | 48 / 0 / 0 | 48 / 0 / 0 | 48 / 0 / 0 | 48 / 0 / 0 |
 | F10 | 30 | 30 / 0 / 0 | 30 / 0 / 0 | 30 / 0 / 0 | 30 / 0 / 0 |
-| **All** | 1813 | 1765 / 15 / 33 | 1765 / 15 / 33 | 857 / 95 / 861 | 821 / 131 / 861 |
+| **All** | 2128 | 2074 / 18 / 36 | 2074 / 18 / 36 | 941 / 41 / 1146 | 941 / 41 / 1146 |
 <!-- hideo-suite:end counts -->
 
-The two element-properties readers agree on every case. The two Symbol readers differ on 14:
-12 cases of `A10` and `A50` pass from Python and fail from Go, whose reader reports an unnamed
-member as not listed, and 2 cases of `A60` fail from Python and pass from Go. The Symbol API
-covers fewer of the suite's reads than the element-properties API does, which is what its
-`unsupported` column counts.
+The two element-properties readers agree on every case, and so do the two Symbol readers. The
+Symbol API covers fewer of the suite's reads than the element-properties API does, which is what
+its `unsupported` column counts.

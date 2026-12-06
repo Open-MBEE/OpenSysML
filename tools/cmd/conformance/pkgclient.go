@@ -112,6 +112,8 @@ func (c *pkgClient) runtimeCall(method string) (pkgCall, bool) {
 		return c.instantiate, true
 	case "InstancePaths":
 		return c.instancePaths, true
+	case "GetInstance":
+		return c.getInstance, true
 	case "ExecuteAction":
 		return c.executeAction, true
 	case "ExecuteState":
@@ -377,6 +379,30 @@ func (c *pkgClient) instantiate(ctx context.Context, request protoreflect.Messag
 		Diagnostics: diagnosticsToProto(instantiation.Diagnostics),
 	}
 	for _, instance := range instantiation.Instances {
+		response.Instances = append(response.Instances, instanceToProto(instance))
+	}
+	return response, nil
+}
+
+func (c *pkgClient) getInstance(ctx context.Context, request protoreflect.Message) (proto.Message, error) {
+	req := &pb.GetInstanceRequest{}
+	if err := retype(request, req); err != nil {
+		return nil, err
+	}
+	ref := opensysml.ObjectRef{InstanceID: req.GetObject().GetInstanceId(), Path: req.GetObject().GetPath()}
+	graph, err := c.api.GetInstance(ctx, c.model(req.ModelHash), ref)
+	var failure *opensysml.FailureError
+	if errors.As(err, &failure) {
+		return &pb.GetInstanceResponse{Error: failure.Message, Diagnostics: diagnosticsToProto(failure.Diagnostics)}, nil
+	}
+	if err != nil {
+		return nil, apiError(err)
+	}
+	response := &pb.GetInstanceResponse{
+		Instance:    instanceToProto(graph.Root),
+		Diagnostics: diagnosticsToProto(graph.Diagnostics),
+	}
+	for _, instance := range graph.Instances {
 		response.Instances = append(response.Instances, instanceToProto(instance))
 	}
 	return response, nil
@@ -1102,10 +1128,17 @@ func (c *pkgClient) getElementProperties(ctx context.Context, request protorefle
 	}
 	var read *opensysml.ElementProperties
 	var err error
-	switch req.Lookup {
-	case pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME:
+	model, element := c.model(req.ModelHash), req.ElementId
+	switch {
+	case req.IncludeImplied && req.Lookup == pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME:
+		read, err = c.api.ElementPropertiesByNameIncludingImplied(ctx, model, element, req.Properties...)
+	case req.IncludeImplied && req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID:
+		read, err = c.api.ElementPropertiesByIDIncludingImplied(ctx, model, element, req.Properties...)
+	case req.IncludeImplied:
+		read, err = c.api.ElementPropertiesIncludingImplied(ctx, model, element, req.Properties...)
+	case req.Lookup == pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME:
 		read, err = c.api.ElementPropertiesByName(ctx, c.model(req.ModelHash), req.ElementId, req.Properties...)
-	case pb.LookupKind_LOOKUP_KIND_ELEMENT_ID:
+	case req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID:
 		read, err = c.api.ElementPropertiesByID(ctx, c.model(req.ModelHash), req.ElementId, req.Properties...)
 	default:
 		read, err = c.api.ElementProperties(ctx, c.model(req.ModelHash), req.ElementId, req.Properties...)
@@ -1417,13 +1450,13 @@ func (c *pkgClient) renderView(ctx context.Context, request protoreflect.Message
 			return nil, fmt.Errorf("convert RenderView node %q origin: %w", node.Name, err)
 		}
 		converted := &pb.RenderNode{
-			Id: node.ID, Kind: node.Kind, Name: node.Name, NameSynthesized: node.NameSynthesized,
+			Id: node.ID, ElementId: node.ElementID, Kind: node.Kind, Name: node.Name, NameSynthesized: node.NameSynthesized,
 			Type: node.Type, Detail: node.Detail, Text: node.Text, StandIn: node.StandIn, Parent: node.Parent,
-			Origin: origin,
+			Shape: node.Shape, Origin: origin,
 		}
 		for _, port := range node.Ports {
 			converted.Ports = append(converted.Ports, &pb.RenderPort{
-				Id: port.ID, Name: port.Name, Type: port.Type, Direction: port.Direction,
+				Id: port.ID, ElementId: port.ElementID, Name: port.Name, Type: port.Type, Direction: port.Direction,
 			})
 		}
 		if node.Geometry != nil {
@@ -1442,7 +1475,7 @@ func (c *pkgClient) renderView(ctx context.Context, request protoreflect.Message
 		}
 		converted := &pb.RenderEdge{
 			From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort,
-			Label: edge.Label, Name: edge.Name, Kind: edge.Kind, Origin: origin,
+			Label: edge.Label, Name: edge.Name, Kind: edge.Kind, ElementId: edge.ElementID, Origin: origin,
 			Style: renderStyleToProto(edge.Style),
 		}
 		for _, point := range edge.Route {

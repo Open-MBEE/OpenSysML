@@ -58,7 +58,7 @@ func (e *Evaluator) structureBehaviorGenerals(owner Element) ([]Element, bool) {
 	}
 	implied := make(map[ElementKey]bool)
 	for _, fqn := range impliedBases {
-		for _, symbol := range e.resolver.Index().LookupQualified(fqn) {
+		for _, symbol := range e.resolver.Index().LookupLibrary(fqn) {
 			if symbol.IsFeature() {
 				implied[ElementOf(symbol).Key()] = true
 			}

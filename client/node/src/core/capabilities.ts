@@ -19,6 +19,8 @@ export const CAPABILITY_SYMBOL_ANNOTATING_METADATA = "symbol_annotating_metadata
 export const CAPABILITY_SYMBOL_LOOKUP_KIND = "symbol_lookup_kind";
 /** The `GetElementProperties` RPC: an element's metamodel properties by their specification names. */
 export const CAPABILITY_ELEMENT_PROPERTIES = "element_properties";
+/** The `include_implied` of `GetElementPropertiesRequest` honoured: implied relationships read as elements. */
+export const CAPABILITY_ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied";
 /** `RunDocumentQueryRequest.inline_query`: a query expression run in place of a named query. */
 export const CAPABILITY_INLINE_DOCUMENT_QUERY = "inline_document_query";
 /** The `InstancePaths` RPC, and `Instance.reached_by` on every instantiated object. */
@@ -88,6 +90,8 @@ export const CAPABILITY_RENDER_DOCUMENT_ASCIIDOC = "render_document_asciidoc";
 export const CAPABILITY_RENDER_VIEW = "render_view";
 /** `form` and the writer options on `RenderViewRequest`, answered in `text`. */
 export const CAPABILITY_RENDER_VIEW_FORM = "render_view_form";
+/** `shape` on a rendered node carries its notation outline without parsing a written form. */
+export const CAPABILITY_RENDER_NODE_SHAPE = "render_node_shape";
 /** The `ExportGraphs` RPC, exporting a behavior's lowered graph as `graphs:1` JSON. */
 export const CAPABILITY_EXPORT_GRAPHS = "export_graphs";
 export const CAPABILITY_IMPORT_DATA = "import_data";
@@ -172,6 +176,8 @@ export const CAPABILITY_CONVERT_LIBRARY_STUBS = "convert_library_stubs";
 export const CAPABILITY_CONVERT_INHERITED_MEMBERS = "convert_inherited_members";
 /** `ConvertRequest.includeCheckDiagnostics`: the semantic check's diagnostics, each with its own severity, reported alongside the converted output. */
 export const CAPABILITY_CONVERT_CHECK_DIAGNOSTICS = "convert_check_diagnostics";
+/** `ConvertRequest.projection`: api-json written for only the elements named by qualified name, metaclass or annotation type. */
+export const CAPABILITY_CONVERT_PROJECTION = "convert_projection";
 /** `ParseSourcesRequest.baseModelHash` and `ParseSourcesResponse.affected`: the documents whose results may differ from the base model's, so a client re-reads only those after an edit. */
 export const CAPABILITY_PARSE_SOURCES_AFFECTED = "parse_sources_affected";
 /** `ParseSourcesRequest.keep`: answer a parse without keeping the model, so a transient union cannot evict one the caller holds. */
