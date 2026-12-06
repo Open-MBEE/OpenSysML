@@ -15,6 +15,11 @@
     "atFirstReads": {"type": "Integer", "value": 12},
     "pastGeneral": {"type": "Integer", "value": 15},
     "doubledFirst": {"type": "Integer", "value": 15},
-    "doubledOf": {"type": "Integer", "value": 21}
+    "doubledOf": {"type": "Integer", "value": 21},
+    "both": {"type": "Integer", "value": 113},
+    "bothNamed": {"type": "Integer", "value": 113},
+    "bothStated": {"type": "Integer", "value": 113},
+    "otherClaimed": {"type": "Integer", "value": 110},
+    "statedClaimed": {"type": "Integer", "value": 111}
   }
 }

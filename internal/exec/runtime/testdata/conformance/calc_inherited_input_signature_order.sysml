@@ -37,6 +37,18 @@ package test {
 	calc def DoubledFirst :> Doubled { in :>> y; in :>> x; }
 	calc def DoubledOf :> Doubled { in :>> y default = Doubled::x * 2; in :>> x default = 7; }
 
+	// An input redefined under another name leaves a like-named input of an unrelated
+	// general an input of its own, after the inputs of the generals stated before it.
+	calc def Renamed :> G { in z : Integer; }
+	calc def Other { in a : Integer; }
+	calc def Both :> Renamed, Other { z * 100 + (if s == "a" ? 10 else 0) + a }
+	calc def Stated :> G { in z :>> a; }
+	calc def BothStated :> Stated, Other { z * 100 + (if s == "a" ? 10 else 0) + a }
+	// An owned input redefining one general's input by clause redefines the input at its
+	// position in a general the clause names nothing of.
+	calc def OtherClaimed :> Stated, Other { in :>> z; z * 100 + (if s == "a" ? 10 else 0) }
+	calc def StatedClaimed :> Stated, Other { in :>> a; z * 100 + (if s == "a" ? 10 else 0) + a }
+
 	part def Calls {
 		attribute k : Integer = K(1, "a", 2, true);
 		attribute kReads : Integer = KReads(1, "a", 2, true);
@@ -51,6 +63,11 @@ package test {
 		attribute pastGeneral : Integer = PastGeneral(7, "a", 8);
 		attribute doubledFirst : Integer = DoubledFirst();
 		attribute doubledOf : Integer = DoubledOf();
+		attribute both : Integer = Both(1, "a", 3);
+		attribute bothNamed : Integer = Both(a = 3, s = "a", z = 1);
+		attribute bothStated : Integer = BothStated(1, "a", 3);
+		attribute otherClaimed : Integer = OtherClaimed(1, "a");
+		attribute statedClaimed : Integer = StatedClaimed(1, "a");
 	}
 	part calls : Calls;
 }

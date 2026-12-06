@@ -434,6 +434,35 @@ func (m *Model) ImplicitParameterRedefinitions(sym *symbols.Symbol) []*symbols.S
 	return m.implicitParameterTargets(sym, true, true)
 }
 
+// PositionalParameterClaims returns the parameters sym redefines by its position in the
+// signature: one of each general none of whose parameters a clause of sym names (KerML 7.4.7.2).
+func (m *Model) PositionalParameterClaims(sym *symbols.Symbol) []*symbols.Symbol {
+	if sym == nil || sym.OwnerScope == nil {
+		return nil
+	}
+	owner := sym.OwnerScope.Owner()
+	if !behaviorLike(owner) {
+		return nil
+	}
+	// The owner's memoized parameters list its owned ones first, in order.
+	owned := m.parametersOf(owner).positional
+	position := slices.IndexFunc(owned, func(p parameter) bool { return p.sym == sym })
+	if position < 0 {
+		return nil
+	}
+	var out []*symbols.Symbol
+	m.forBehaviorGenerals(owner, func(sup *symbols.Symbol) {
+		general := m.parametersOf(sup)
+		if len(namedParameters(owned[position], general)) > 0 || position >= len(general.positional) {
+			return
+		}
+		if target := general.positional[position]; target.sym != nil && target.sym != sym && target.direction == owned[position].direction {
+			out = append(out, target.sym)
+		}
+	})
+	return out
+}
+
 // implicitParameterCounterparts returns the parameters at sym's position in the general
 // behaviors whatever their direction (KerML 8.4.4.6): a disagreeing one is a violation there.
 func (m *Model) implicitParameterCounterparts(sym *symbols.Symbol) []*symbols.Symbol {

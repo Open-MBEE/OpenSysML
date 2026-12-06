@@ -544,6 +544,12 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 				redefined := append([]int{at}, alsoRedeclared(index, sym, at, unnamed || !named, env)...)
 				merged := slices.Sorted(slices.Values(redefined))
 				at = merged[0]
+				var apart []program.CalcParam
+				for _, other := range merged {
+					if rest, stays := declaredApart(&params[other], sym, name, env, trees); stays {
+						apart = append(apart, rest)
+					}
+				}
 				inherits := param.Default == 0
 				// A redeclaration binding no value keeps the inherited one, written in the scope of
 				// the calc that stated it: a fixed binding, else the first general's default.
@@ -556,13 +562,19 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 				}
 				for _, other := range merged {
 					redeclared = append(redeclared, params[other].Declarations...)
-					*aliases = program.AliasRedefined(*aliases, params[other].Name, name)
+					if !slices.ContainsFunc(apart, func(rest program.CalcParam) bool { return rest.Name == params[other].Name }) {
+						*aliases = program.AliasRedefined(*aliases, params[other].Name, name)
+					}
 				}
 				param.Declarations = declarationsOf(redeclared, link, sym, name)
 				params[at] = param
 				index[name] = at
 				for i := len(merged) - 1; i > 0; i-- {
 					params = dropParameter(params, index, merged[i], at)
+				}
+				for _, rest := range apart {
+					index[rest.Name] = len(params)
+					params = append(params, rest)
 				}
 				continue
 			}
@@ -680,6 +692,53 @@ func redeclaredInput(index map[string]int, sym *symbols.Symbol, name string, env
 	return 0, false
 }
 
+// declaredApart takes out of param, which sym redefines under name, the declarations by
+// generals unrelated to the one sym redefines: an input of their own, under the name they state.
+func declaredApart(param *program.CalcParam, sym *symbols.Symbol, name string, env CalcEnv, trees *CalcTrees) (program.CalcParam, bool) {
+	if param.Name == name {
+		return program.CalcParam{}, false
+	}
+	targets := append(env.Semantics.RedefinedFeatures(sym), env.Semantics.PositionalParameterClaims(sym)...)
+	var redefined, rest []program.CalcMember
+	for _, declared := range param.Declarations {
+		if slices.Contains(targets, declared.Feature) {
+			redefined = append(redefined, declared)
+		}
+	}
+	related := func(a, b *symbols.Symbol) bool {
+		return a == b || slices.Contains(env.Semantics.MemberSources(a), b) || slices.Contains(env.Semantics.MemberSources(b), a)
+	}
+	kept := make([]program.CalcMember, 0, len(param.Declarations))
+	for _, declared := range param.Declarations {
+		if slices.ContainsFunc(redefined, func(target program.CalcMember) bool { return related(target.Owner, declared.Owner) }) {
+			kept = append(kept, declared)
+		} else {
+			rest = append(rest, declared)
+		}
+	}
+	if len(redefined) == 0 || len(rest) == 0 {
+		return program.CalcParam{}, false
+	}
+	apart := *param
+	apart.Declarations = rest
+	restate := func(into *program.CalcParam) {
+		last := into.Declarations[len(into.Declarations)-1]
+		into.Sym, into.Owner, into.Default = last.Feature, last.Owner, 0
+		for _, declared := range slices.Backward(into.Declarations) {
+			if usage, ok := unwrapMembership(declared.Feature.Decl).(*ast.Usage); ok && usage.Value != nil {
+				into.Owner, into.Default = declared.Owner, trees.intern(usage.Value, declared.Owner)
+				break
+			}
+		}
+	}
+	restate(&apart)
+	param.Declarations = kept
+	if slices.ContainsFunc(rest, func(declared program.CalcMember) bool { return declared.Owner == param.Owner }) {
+		restate(param)
+	}
+	return apart, true
+}
+
 // redefinesByPosition reports whether sym, stating no redefinition, sits at the
 // position of a declaration of param in a general calc (KerML 7.4.7.2).
 func redefinesByPosition(sym *symbols.Symbol, param program.CalcParam, env CalcEnv) bool {
@@ -713,12 +772,12 @@ func firstGeneralFirst(slots []int, params []program.CalcParam, link *symbols.Sy
 	return out
 }
 
-// alsoRedeclared lists the flattened inputs sym redefines besides the one at at:
-// by clause, or by its position when byPosition says it restates no input by name.
+// alsoRedeclared lists the flattened inputs sym redefines besides the one at at: by clause,
+// and by its position unless it only restates an input by name (byPosition says it does not).
 func alsoRedeclared(index map[string]int, sym *symbols.Symbol, at int, byPosition bool, env CalcEnv) []int {
 	redefined := env.Semantics.RedefinedFeatures(sym)
-	if byPosition {
-		redefined = append(redefined[:len(redefined):len(redefined)], env.Semantics.ImplicitParameterRedefinitions(sym)...)
+	if byPosition || len(redefined) != 0 {
+		redefined = append(redefined[:len(redefined):len(redefined)], env.Semantics.PositionalParameterClaims(sym)...)
 	}
 	var out []int
 	for _, feature := range redefined {
