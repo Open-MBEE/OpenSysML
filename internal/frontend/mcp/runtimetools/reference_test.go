@@ -2,6 +2,7 @@ package runtimetools
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -51,6 +52,9 @@ func TestReferenceToolsNameTheReleaseAndTheSource(t *testing.T) {
 func TestReferenceToolsRefuseWhatTheyCannotAnswer(t *testing.T) {
 	t.Setenv(reference.RemoteEnvVar, "")
 	h := attach(t, newService(t))
+	if open := openWorld(t, h); open["reference_lookup"] || open["reference_search"] {
+		t.Errorf("open-world hints with fetching off = %v", open)
+	}
 	for _, tc := range []struct {
 		tool string
 		args map[string]any
@@ -86,6 +90,9 @@ func TestReferenceToolsSayAReleaseCouldNotBeReached(t *testing.T) {
 	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:1")
 	t.Setenv("NO_PROXY", "")
 	h := attach(t, newService(t))
+	if open := openWorld(t, h); !reflect.DeepEqual(open, map[string]bool{"reference_releases": false, "reference_lookup": true, "reference_search": true}) {
+		t.Errorf("open-world hints with fetching on = %v", open)
+	}
 	res := h.call("reference_lookup", map[string]any{"name": "PartUsage", "release": "2025-12"})
 	if !res.IsError || !strings.HasPrefix(text(res), "UNAVAILABLE: fetch release 2025-12 from "+reference.PilotRepository) {
 		t.Errorf("reference_lookup with no network = %q", text(res))
@@ -97,4 +104,20 @@ func TestReferenceToolsSayAReleaseCouldNotBeReached(t *testing.T) {
 	if res = h.call("reference_lookup", map[string]any{"name": "PartUsage"}); res.IsError {
 		t.Errorf("the bundled release needs no network: %q", text(res))
 	}
+}
+
+// openWorld is the open-world hint each reference tool declares.
+func openWorld(t *testing.T, h *harness) map[string]bool {
+	t.Helper()
+	res, err := h.client.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]bool{}
+	for _, tool := range res.Tools {
+		if strings.HasPrefix(tool.Name, "reference_") {
+			out[tool.Name] = *tool.Annotations.OpenWorldHint
+		}
+	}
+	return out
 }

@@ -35,6 +35,17 @@ type ReferenceSearchInput struct {
 	Limit   int    `json:"limit,omitempty" jsonschema:"the most hits to return; 0 is 50, and no more than 500 are returned"`
 }
 
+// referenceAnnotations annotates a lookup tool: read-only, and open-world
+// where a call may fetch a release from the repository.
+func (g *group) referenceAnnotations(title string) *mcp.ToolAnnotations {
+	a := toolkit.ReadOnly(title)
+	if g.refs.Remote() {
+		open := true
+		a.OpenWorldHint = &open
+	}
+	return a
+}
+
 func (g *group) registerReference(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "reference_releases",
@@ -58,7 +69,7 @@ func (g *group) registerReference(s *mcp.Server) {
 			"and the standard library declarations of that qualified name with file, line and declaration text. Every answer names " +
 			"the release and links its source in that release. A library name is the one it is declared under, not one an import " +
 			"makes visible; reference_search finds where a name is declared.",
-		Annotations: toolkit.ReadOnly("Reference lookup"),
+		Annotations: g.referenceAnnotations("Reference lookup"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReferenceLookupInput) (*mcp.CallToolResult, reference.Answer, error) {
 		set, err := g.refs.Set(ctx, strings.TrimSpace(in.Release))
 		if err != nil {
@@ -76,7 +87,7 @@ func (g *group) registerReference(s *mcp.Server) {
 		Description: "Search a SysML v2 / KerML release by name, with no model: the metamodel's classes and enumerations and every named " +
 			"declaration of the standard library, the bundled OpenSysML extension libraries included. Exact names come first, then " +
 			"names that start with the query. Each hit names its source in the release; reference_lookup describes one.",
-		Annotations: toolkit.ReadOnly("Reference search"),
+		Annotations: g.referenceAnnotations("Reference search"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReferenceSearchInput) (*mcp.CallToolResult, reference.Results, error) {
 		set, err := g.refs.Set(ctx, strings.TrimSpace(in.Release))
 		if err != nil {
