@@ -149,7 +149,11 @@ instantiation, action/state execution and exploration, verification,
 instance validation, calculation, analysis, and parameter sweeps.
 Options are MATLAB name-value pairs such as `inputs`, `events`,
 `schedule`, `performer`, `subject`, `arguments`, `namedArguments`,
-`engine`, and `question`, as supported by each call.
+`engine`, and `question`, as supported by each call. `'unitSystem', 'si'` or
+`'us-customary'` on `evaluate`, `calc`, `executeAction`, `exploreAction`,
+`runAnalysis` and `exploreAnalysis` reports every computed quantity in that
+system; it is off by default, changes no value or verdict, and is refused
+before the call by a service without the `unit_system` capability.
 
 - `Verdict` records a verification or execution outcome and provides
   `explain`, `raiseForError`, and logical conversion; its `notes` list what a

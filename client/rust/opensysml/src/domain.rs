@@ -1494,6 +1494,9 @@ pub struct EvalOptions {
     pub context: Option<String>,
     /// Optional subject symbol identifier.
     pub subject: Option<String>,
+    /// The unit system computed quantities are reported in (`sysml -unit-system`): `si` or
+    /// `us-customary`; `None` reports them as computed. Needs the `unit_system` capability.
+    pub unit_system: Option<String>,
 }
 
 /// An evaluated expression and its wire response.

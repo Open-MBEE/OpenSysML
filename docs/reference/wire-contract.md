@@ -719,6 +719,20 @@ $ … /Evaluate -d '{"modelHash":"07bfcf7c99b9bc7176279e47f22e7c6deabae0e012fdae
 boolean and testing it for truth is therefore a bug waiting for the arm to be absent: the
 question is "is the `unset` key present", never "is `unset` true".
 
+**`unitSystem`.** `unitSystem` on `EvaluateRequest`, `EvaluateCalcRequest`, `ExecuteActionRequest`
+and `RunAnalysisRequest` names the unit system every computed quantity of the answer is reported
+in, `si` or `us-customary`, as `sysml -unit-system` does (see
+[Choosing a unit system](../guide/05-checking.md#choosing-a-unit-system)); absent or empty, each
+result is in the unit its operation gives, as before the field existed. It is a reporting
+setting: the run evaluates as it does without it and the conversion is made as each value is
+written to the response, so no bare magnitude, verdict or outcome depends on it. The response
+repeats the name in its own `unitSystem`, on a result and on an in-band `error` alike, so a stored
+answer states the system it is reported in; it is absent when none was asked for. The other RPCs
+have no such field and answer in the units their operations give. Any other name is
+`INVALID_ARGUMENT`. The field needs the `unit_system` capability: a service without it
+refuses a request that names a system with `UNIMPLEMENTED` rather than answer in units that
+would read as the system's, and a request that names none is unaffected.
+
 `undetermined` is the engine declining to invent an answer the model does not give: with a
 `subjectSymbolId` the feature is read on the object standing for the subject, and a required
 value that object lacks is `unset`; without one the model alone is asked, `d` is a feature no

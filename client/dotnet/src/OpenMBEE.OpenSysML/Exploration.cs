@@ -95,4 +95,10 @@ public sealed record Exploration
     /// under; <see cref="Standing.None"/> for a behavior's, whose answer names no engine.
     /// </summary>
     public Standing Standing { get; }
+
+    /// <summary>
+    /// The unit system the service reported the computed quantities in, <c>si</c> or <c>us-customary</c>; null when
+    /// the run's options named none, and the quantities are in the units their operations gave.
+    /// </summary>
+    public string? UnitSystem { get; init; }
 }

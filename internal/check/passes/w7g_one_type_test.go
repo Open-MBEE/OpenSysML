@@ -336,10 +336,18 @@ func TestW7GASelectedEnumeratedValueKeepsItsOperandType(t *testing.T) {
 	}`
 	var got []string
 	for _, d := range only(libraryTypeDiags(t, src), "one-type") {
-		if d.Message != oneTypeUsageMessages[ast.UsageEnumeration] {
-			t.Fatalf("unexpected message %q", d.Message)
+		name := strings.Fields(src[d.Span.Offset:d.Span.End()])[0]
+		want := oneTypeUsageMessages[ast.UsageEnumeration]
+		// `xs.{…}` is typed by its body only by inference, so its finding is a warning.
+		if inferred := strings.Contains("qrst", name); inferred {
+			want += noteInferredTyping
+		} else if d.Severity != diag.SeverityError {
+			t.Fatalf("%s: got a %v, want an error", name, d.Severity)
 		}
-		got = append(got, strings.Fields(src[d.Span.Offset:d.Span.End()])[0])
+		if d.Message != want {
+			t.Fatalf("%s: unexpected message %q", name, d.Message)
+		}
+		got = append(got, name)
 	}
 	want := []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "q", "r", "t", "u", "o", "p", "s"}
 	if strings.Join(got, " ") != strings.Join(want, " ") {

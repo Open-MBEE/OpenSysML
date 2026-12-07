@@ -57,8 +57,8 @@ root examples: models 73, skipped 0, matched 61851, unmatched 30
   Membership::memberName: equal 27987, different 3, symbol-missing 0, symbol-extra 0
   Membership::memberShortName: equal 27985, different 5, symbol-missing 0, symbol-extra 0
   Namespace::importedMembership: equal 25734, different 3, symbol-missing 0, symbol-extra 0
-  Namespace::member: equal 25160, different 571, symbol-missing 3, symbol-extra 3
-  Namespace::membership: equal 25181, different 550, symbol-missing 3, symbol-extra 3
+  Namespace::member: equal 25166, different 565, symbol-missing 3, symbol-extra 3
+  Namespace::membership: equal 25187, different 544, symbol-missing 3, symbol-extra 3
   Namespace::ownedImport: equal 25736, different 1, symbol-missing 0, symbol-extra 0
   Namespace::ownedMember: equal 25687, different 50, symbol-missing 0, symbol-extra 0
   Namespace::ownedMembership: equal 25681, different 56, symbol-missing 0, symbol-extra 0
@@ -80,20 +80,20 @@ root examples: models 73, skipped 0, matched 61851, unmatched 30
   Step::parameter: equal 7650, different 20, symbol-missing 0, symbol-extra 0
   TransitionUsage::source: equal 6, different 0, symbol-missing 0, symbol-extra 216
   TransitionUsage::target: equal 0, different 0, symbol-missing 0, symbol-extra 222
-  Type::directedFeature: equal 25476, different 28, symbol-missing 3, symbol-extra 3
+  Type::directedFeature: equal 25482, different 22, symbol-missing 3, symbol-extra 3
   Type::endFeature: equal 25504, different 0, symbol-missing 3, symbol-extra 3
-  Type::feature: equal 24952, different 552, symbol-missing 3, symbol-extra 3
-  Type::featureMembership: equal 24976, different 528, symbol-missing 3, symbol-extra 3
-  Type::inheritedFeature: equal 24990, different 514, symbol-missing 3, symbol-extra 3
-  Type::inheritedMembership: equal 24989, different 515, symbol-missing 3, symbol-extra 3
-  Type::input: equal 25476, different 28, symbol-missing 3, symbol-extra 3
+  Type::feature: equal 24958, different 546, symbol-missing 3, symbol-extra 3
+  Type::featureMembership: equal 24982, different 522, symbol-missing 3, symbol-extra 3
+  Type::inheritedFeature: equal 24996, different 508, symbol-missing 3, symbol-extra 3
+  Type::inheritedMembership: equal 24995, different 509, symbol-missing 3, symbol-extra 3
+  Type::input: equal 25482, different 22, symbol-missing 3, symbol-extra 3
   Type::multiplicity: equal 25507, different 3, symbol-missing 0, symbol-extra 0
   Type::output: equal 25503, different 1, symbol-missing 3, symbol-extra 3
   Type::ownedFeature: equal 25464, different 46, symbol-missing 0, symbol-extra 0
   Type::ownedFeatureMembership: equal 25464, different 46, symbol-missing 0, symbol-extra 0
   Type::ownedSpecialization: equal 25158, different 352, symbol-missing 0, symbol-extra 0
   Usage::definition: equal 4454, different 3370, symbol-missing 0, symbol-extra 1911
-  Usage::directedUsage: equal 9722, different 7, symbol-missing 3, symbol-extra 3
+  Usage::directedUsage: equal 9722, different 1, symbol-missing 3, symbol-extra 3
   Usage::isReference: equal 9714, different 21, symbol-missing 0, symbol-extra 0
   Usage::mayTimeVary: equal 1426, different 0, symbol-missing 0, symbol-extra 8309
   Usage::nestedAction: equal 9732, different 3, symbol-missing 0, symbol-extra 0
@@ -101,7 +101,7 @@ root examples: models 73, skipped 0, matched 61851, unmatched 30
   Usage::nestedReference: equal 9723, different 12, symbol-missing 0, symbol-extra 0
   Usage::nestedUsage: equal 9700, different 35, symbol-missing 0, symbol-extra 0
   Usage::owningUsage: equal 9711, different 24, symbol-missing 0, symbol-extra 0
-  Usage::usage: equal 9624, different 105, symbol-missing 3, symbol-extra 3
+  Usage::usage: equal 9624, different 99, symbol-missing 3, symbol-extra 3
   UseCaseUsage::useCaseDefinition: equal 3, different 2, symbol-missing 0, symbol-extra 0
   VerificationCaseUsage::verificationCaseDefinition: equal 20, different 3, symbol-missing 0, symbol-extra 0
   ViewUsage::viewDefinition: equal 57, different 32, symbol-missing 0, symbol-extra 3
@@ -469,8 +469,8 @@ root examples/spec-examples: models 474, skipped 37, matched 12858, unmatched 23
   Membership::memberElementId: equal 5444, different 0, symbol-missing 0, symbol-extra 3
   Membership::memberName: equal 5433, different 12, symbol-missing 0, symbol-extra 2
   Membership::memberShortName: equal 5424, different 0, symbol-missing 4, symbol-extra 19
-  Namespace::member: equal 5390, different 121, symbol-missing 1, symbol-extra 18
-  Namespace::membership: equal 5392, different 119, symbol-missing 1, symbol-extra 18
+  Namespace::member: equal 5389, different 122, symbol-missing 1, symbol-extra 18
+  Namespace::membership: equal 5391, different 120, symbol-missing 1, symbol-extra 18
   Namespace::ownedMember: equal 5498, different 32, symbol-missing 0, symbol-extra 0
   Namespace::ownedMembership: equal 5492, different 38, symbol-missing 0, symbol-extra 0
   OccurrenceUsage::individualDefinition: equal 613, different 0, symbol-missing 0, symbol-extra 117
@@ -497,7 +497,7 @@ root examples/spec-examples: models 474, skipped 37, matched 12858, unmatched 23
   Type::feature: equal 4428, different 109, symbol-missing 1, symbol-extra 18
   Type::featureMembership: equal 4429, different 108, symbol-missing 1, symbol-extra 18
   Type::inheritedFeature: equal 4451, different 86, symbol-missing 1, symbol-extra 18
-  Type::inheritedMembership: equal 4444, different 93, symbol-missing 1, symbol-extra 18
+  Type::inheritedMembership: equal 4443, different 94, symbol-missing 1, symbol-extra 18
   Type::input: equal 4522, different 15, symbol-missing 1, symbol-extra 18
   Type::isConjugated: equal 4551, different 5, symbol-missing 0, symbol-extra 0
   Type::output: equal 4537, different 0, symbol-missing 1, symbol-extra 18

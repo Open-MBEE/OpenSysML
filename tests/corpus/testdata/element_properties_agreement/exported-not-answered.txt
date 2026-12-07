@@ -32,7 +32,7 @@ ReferenceUsage::isReference	172	symbol-44
 ReferenceUsage::isVariation	172	symbol-44
 ReferenceUsage::mayTimeVary	172	symbol-44
 ReferenceUsage::owningUsage	54	symbol-44
-ReferenceUsage::usage	13	symbol-43
+ReferenceUsage::usage	14	symbol-43
 Specialization::general	2	export-27
 Specialization::specific	3	export-27
 Subclassification::general	1	export-27

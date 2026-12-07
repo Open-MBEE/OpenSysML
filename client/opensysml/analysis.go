@@ -176,6 +176,13 @@ type analysisOptions struct {
 	schedule        string
 	engine          string
 	toolDryRun      bool
+	unitSystem      string
+}
+
+// UnitSystem reports what the case computes in one unit system, as WithUnitSystem
+// does for Evaluate. Needs CapabilityUnitSystem.
+func UnitSystem(system string) AnalysisOption {
+	return func(o *analysisOptions) { o.unitSystem = system }
 }
 
 // WithToolDryRun runs the case up to its first external tool call and previews
@@ -317,6 +324,9 @@ func (c *client) analysisRequest(ctx context.Context, hash, symbolID string, opt
 	if err := c.requireEngine(ctx, options.engine); err != nil {
 		return nil, err
 	}
+	if err := c.requireUnitSystem(ctx, options.unitSystem); err != nil {
+		return nil, err
+	}
 	req := &pb.RunAnalysisRequest{
 		ModelHash:       hash,
 		SymbolId:        symbolID,
@@ -324,6 +334,7 @@ func (c *client) analysisRequest(ctx context.Context, hash, symbolID string, opt
 		Schedule:        options.schedule,
 		Engine:          engineField(options.engine),
 		ToolDryRun:      options.toolDryRun,
+		UnitSystem:      options.unitSystem,
 	}
 	for _, argument := range options.positional {
 		sent, err := valueToProto(argument)

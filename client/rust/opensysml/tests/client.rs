@@ -289,6 +289,7 @@ fn a_complex_number_is_one_value_with_both_parts() {
     let options = EvalOptions {
         context: Some("C::Signal".to_owned()),
         subject: None,
+        ..EvalOptions::default()
     };
     let evaluated = match model.evaluate("z", &options) {
         Ok(evaluation) => evaluation.result,
