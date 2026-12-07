@@ -13,13 +13,13 @@ digraph "FoldedViews::foldOnlyLinks" {
     labelloc=t;
     penwidth=0.5;
     margin=8;
-    bb="42,-506,344,-22";
+    bb="42,-410,312,-22";
     subgraph "cluster_n0" {
       label=<<font point-size="10"><i>«part»</i></font><br/><b>vehicle</b>>;
       color=black;
       penwidth=0.5;
-      bb="50,-498,336,-50";
-      "n0" [shape=point, style=invis, width=0, height=0, label="", pos="193,-274!", pin=true];
+      bb="50,-402,304,-50";
+      "n0" [shape=point, style=invis, width=0, height=0, label="", pos="177,-226!", pin=true];
       subgraph "cluster_n1" {
         label=<<font point-size="10"><i>«part»</i></font><br/><b>wheel</b>>;
         color=black;
@@ -28,25 +28,12 @@ digraph "FoldedViews::foldOnlyLinks" {
         "n1" [shape=point, style=invis, width=0, height=0, label="", pos="116,-214.5!", pin=true];
         "n2" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>hub</b>>, margin=0, pos="109,-252.5!", pin=true, width=0.75, height=0.5138888888888888, fixedsize=true];
       }
-      subgraph "cluster_n3" {
-        label=<<font point-size="10"><i>«part»</i></font><br/><b>engine</b>>;
-        color=black;
-        penwidth=0.5;
-        bb="216,-287,320,-142";
-        comment="collapsed";
-        "n3" [shape=point, style=invis, width=0, height=0, label="", pos="268,-214.5!", pin=true];
-        "n4" [style="rounded,filled", label=<<font point-size="10"><i>«port»</i></font><br/><b>fuelIn</b>>, pos="268,-252.5!", pin=true, width=1, height=0.5138888888888888];
-      }
-      subgraph "cluster_n5" {
-        label=<<font point-size="10"><i>«part»</i></font><br/><b>tank</b>>;
-        color=black;
-        penwidth=0.5;
-        bb="66,-482,166,-337";
-        "n5" [shape=point, style=invis, width=0, height=0, label="", pos="116,-409.5!", pin=true];
-        "n6" [style="rounded,filled", label=<<font point-size="10"><i>«port»</i></font><br/><b>&#39;out&#39;</b>>, pos="113.5,-447.5!", pin=true, width=0.875, height=0.5138888888888888];
-      }
+      "n3" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>engine</b>>, margin=0, pos="252,-160.5!", pin=true, width=1, height=0.5138888888888888, fixedsize=true, comment="collapsed"];
+      "n3.0" [shape=box, label="", xlabel="fuelIn", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="252,-136!", pin=true];
+      "n4" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>tank</b>>, margin=0, pos="93,-355.5!", pin=true, width=0.75, height=0.5138888888888888, fixedsize=true];
+      "n4.0" [shape=box, label="", xlabel="'out'", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="93,-380!", pin=true];
     }
-    "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose vehicle</font>>, pos="269,-68!", pin=true, width=1.8611111111111112, height=0.5];
+    "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose vehicle</font>>, pos="237,-68!", pin=true, width=1.8611111111111112, height=0.5];
   }
-  "n6" -> "n4" [label="connect", arrowhead=none, penwidth=3, pos="145,-448 145,-448 250,-448 250,-448 250,-448 250,-271 250,-271", lp="218.5,-359.5"];
+  "n4.0" -> "n3.0" [label="connect", arrowhead=none, penwidth=3, pos="93,-379 93,-379 93,-395 93,-395 93,-395 191,-395 191,-395 191,-395 191,-121 191,-121 191,-121 252,-121 252,-121 252,-121 252,-137 252,-137", lp="222.5,-258"];
 }

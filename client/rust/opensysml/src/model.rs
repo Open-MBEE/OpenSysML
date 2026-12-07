@@ -253,6 +253,15 @@ impl Model {
         self.connection.export_graphs(self.hash(), subject)
     }
 
+    /// Imports an edited draw.io file of one of this model's views.
+    pub fn import_diagram(
+        &self,
+        drawio: &str,
+        options: &crate::DiagramImportOptions,
+    ) -> Result<crate::DiagramImportResult, Error> {
+        self.connection.import_diagram(self.hash(), drawio, options)
+    }
+
     /// Sets the feature values data files assign into this model.
     pub fn import_data(
         &self,

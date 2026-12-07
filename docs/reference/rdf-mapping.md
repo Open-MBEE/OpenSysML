@@ -2514,7 +2514,19 @@ and definition's owning, defining and nested/owned usage collections, the
 requirement, case, state, send/accept and flow properties their §8.4
 constraints derive — and lists the keys it completed on the element in
 `"sysx:completedProperties": [...]`; a property the graph states is written as
-stated and not listed. A membership's and an import's `visibility` the graph
+stated and not listed. A feature's `featuringType` reads the standalone
+`featuring` declarations of the written documents too: a featuring type a
+document that is not written declares is written by its id, after the feature's
+own `featured by` types, and a declaration in a document that is not written
+adds nothing, as a comment `about` the element in one adds none. A nested
+feature keeps its owning type after such a type, stated inline or standalone;
+a featuring type whose name does not resolve is left out, as its TypeFeaturing
+leaves it out, and the owning type is still written. A
+standard-library element is not written with a model, so the model's
+`featuring` of a library feature is written as its TypeFeaturing alone;
+`GetElementProperties` answers the library feature from its library document's
+form and adds the types the model's `featuring` declarations give it
+(KerML 8.3.3.3.4). A membership's and an import's `visibility` the graph
 leaves at the metamodel default is completed at it (`public`, 8.3.2.4.3;
 `private`, 8.3.2.4.2) and listed the same way. The inherited-member family
 (`inheritedMembership`, `feature`, `featureMembership`, `inheritedFeature`,

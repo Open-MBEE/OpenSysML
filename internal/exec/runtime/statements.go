@@ -1027,7 +1027,8 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 			e.env.data.setBody(e.ctx, s.Name, value)
 			return flowNext, nil
 		}
-		if e.host.declaredOutput(s.Name) {
+		// A block's declaration is the block's own feature, whatever output shares its name.
+		if len(e.env.frames) == 0 && e.host.declaredOutput(s.Name) {
 			value := Value{Kind: ValNull}
 			if s.Value != nil {
 				evaluated, err := e.declaredIn(s).evalPayload(s.ValueID)

@@ -518,6 +518,11 @@ file assigns, one row per element (rpc ImportData, sysml \-import, sysml
 \-import\-as, sysml \-import\-map, sysml \-import\-format, sysml
 \-import\-dry\-run).
 .TP
+.B import_model_diagram
+runtime, sysml:read: Import a draw.io file render_model_view wrote with form
+drawio and a user edited into a model given by modelHash, paths or sources
+(rpc ImportDiagram).
+.TP
 .B instantiate
 runtime, sysml:execute: Instantiate a definition or usage and report the
 object's feature values (rpc Instantiate, sysml \-instantiate).

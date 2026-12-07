@@ -300,6 +300,12 @@ Beside the model reads above, the client covers every RPC the service offers:
   `ElementRef`/`ObjectRef` bindings, **`model.renderDocument`** to Markdown or
   HTML, and **`model.renderView`** for typed view data with minimal or full ports
   and the optional notation elements to `show` (its `shown` lists those drawn);
+- **`model.importDiagram(drawio, { view, inline, dryRun, acceptDocuments })`** to
+  import an edited draw.io file of one of the model's views, as
+  `sysml -import-diagram` does: the `DiagramImportResult` holds the `edits` (each
+  a `DiagramEdit`), the `unmatched`, `unknown` and `deleted` cells left alone, the
+  `notices`, the edited `content` or `documents`, and the `modelHash` of the
+  imported model, empty on a dry run, which imports none;
 - **`model.executeAction`/`executeState`** for runs and
   **`exploreAction`/`exploreState`/`exploreAnalysis`** for explorations of every
   schedule — the two families refuse each other's `schedule`, as the wire does.

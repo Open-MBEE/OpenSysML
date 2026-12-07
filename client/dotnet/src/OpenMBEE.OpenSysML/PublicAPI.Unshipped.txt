@@ -275,6 +275,7 @@
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.ImplicitParameters = "implicit_parameters" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.ImportAuthoring = "import_authoring" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.ImportData = "import_data" -> string!
+[OSML0001]const OpenMBEE.OpenSysML.Capabilities.ImportDiagram = "import_diagram" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.InfinityValue = "infinity_value" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.InlineDocumentQuery = "inline_document_query" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.InlineLanguage = "inline_language" -> string!
@@ -3150,6 +3151,38 @@
 [OSML0001]OpenMBEE.OpenSysML.ConfigurationComparison.StoredSnapshots.get -> long
 [OSML0001]OpenMBEE.OpenSysML.ConfigurationComparison.Target.get -> string!
 [OSML0001]OpenMBEE.OpenSysML.ConfigurationComparison.Unresolved.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.DiagramEdit
+[OSML0001]OpenMBEE.OpenSysML.DiagramEdit.<Clone>$() -> OpenMBEE.OpenSysML.DiagramEdit!
+[OSML0001]OpenMBEE.OpenSysML.DiagramEdit.Cell.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.DiagramEdit.DiagramEdit(string! kind, string! target, string? newName, string? label, string! cell) -> void
+[OSML0001]OpenMBEE.OpenSysML.DiagramEdit.Equals(OpenMBEE.OpenSysML.DiagramEdit? other) -> bool
+[OSML0001]OpenMBEE.OpenSysML.DiagramEdit.Kind.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.DiagramEdit.Label.get -> string?
+[OSML0001]OpenMBEE.OpenSysML.DiagramEdit.NewName.get -> string?
+[OSML0001]OpenMBEE.OpenSysML.DiagramEdit.Target.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.AcceptDocuments.get -> bool
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.AcceptDocuments.init -> void
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.DiagramImportOptions() -> void
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.DryRun.get -> bool
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.DryRun.init -> void
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.Inline.get -> bool
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.Inline.init -> void
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.View.get -> string?
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.View.init -> void
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportResult
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportResult.<Clone>$() -> OpenMBEE.OpenSysML.DiagramImportResult!
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportResult.Content.get -> string?
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportResult.Deleted.get -> OpenMBEE.OpenSysML.ValueList<string!>
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportResult.Documents.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.EditedDocument!>
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportResult.Edits.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.DiagramEdit!>
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportResult.Equals(OpenMBEE.OpenSysML.DiagramImportResult? other) -> bool
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportResult.IsDryRun.get -> bool
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportResult.Model.get -> OpenMBEE.OpenSysML.Model?
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportResult.Notices.get -> OpenMBEE.OpenSysML.ValueList<string!>
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportResult.Unknown.get -> OpenMBEE.OpenSysML.ValueList<string!>
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportResult.Unmatched.get -> OpenMBEE.OpenSysML.ValueList<string!>
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportResult.View.get -> string!
 [OSML0001]OpenMBEE.OpenSysML.DataImport
 [OSML0001]OpenMBEE.OpenSysML.DataImport.<Clone>$() -> OpenMBEE.OpenSysML.DataImport!
 [OSML0001]OpenMBEE.OpenSysML.DataImport.Content.get -> string!
@@ -3206,6 +3239,7 @@
 [OSML0001]OpenMBEE.OpenSysML.Model.CompareResultsAsync(string! results, OpenMBEE.OpenSysML.CompareOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.Comparison!>!
 [OSML0001]OpenMBEE.OpenSysML.Model.ExportGraphsAsync(string! subject, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.Graphs!>!
 [OSML0001]OpenMBEE.OpenSysML.Model.ImportDataAsync(System.Collections.Generic.IEnumerable<OpenMBEE.OpenSysML.DataImport!>! imports, OpenMBEE.OpenSysML.ImportOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.ImportResult!>!
+[OSML0001]OpenMBEE.OpenSysML.Model.ImportDiagramAsync(string! drawio, OpenMBEE.OpenSysML.DiagramImportOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.DiagramImportResult!>!
 [OSML0001]OpenMBEE.OpenSysML.ObservableComparison
 [OSML0001]OpenMBEE.OpenSysML.ObservableComparison.<Clone>$() -> OpenMBEE.OpenSysML.ObservableComparison!
 [OSML0001]OpenMBEE.OpenSysML.ObservableComparison.Compared.get -> bool
@@ -3258,6 +3292,12 @@
 [OSML0001]override OpenMBEE.OpenSysML.Graphs.Equals(object? obj) -> bool
 [OSML0001]override OpenMBEE.OpenSysML.Graphs.GetHashCode() -> int
 [OSML0001]override OpenMBEE.OpenSysML.Graphs.ToString() -> string!
+[OSML0001]override OpenMBEE.OpenSysML.DiagramEdit.Equals(object? obj) -> bool
+[OSML0001]override OpenMBEE.OpenSysML.DiagramEdit.GetHashCode() -> int
+[OSML0001]override OpenMBEE.OpenSysML.DiagramEdit.ToString() -> string!
+[OSML0001]override OpenMBEE.OpenSysML.DiagramImportResult.Equals(object? obj) -> bool
+[OSML0001]override OpenMBEE.OpenSysML.DiagramImportResult.GetHashCode() -> int
+[OSML0001]override OpenMBEE.OpenSysML.DiagramImportResult.ToString() -> string!
 [OSML0001]override OpenMBEE.OpenSysML.ImportResult.Equals(object? obj) -> bool
 [OSML0001]override OpenMBEE.OpenSysML.ImportResult.GetHashCode() -> int
 [OSML0001]override OpenMBEE.OpenSysML.ImportResult.ToString() -> string!
@@ -3291,6 +3331,11 @@
 [OSML0001]static OpenMBEE.OpenSysML.DataImport.operator ==(OpenMBEE.OpenSysML.DataImport? left, OpenMBEE.OpenSysML.DataImport? right) -> bool
 [OSML0001]static OpenMBEE.OpenSysML.Graphs.operator !=(OpenMBEE.OpenSysML.Graphs? left, OpenMBEE.OpenSysML.Graphs? right) -> bool
 [OSML0001]static OpenMBEE.OpenSysML.Graphs.operator ==(OpenMBEE.OpenSysML.Graphs? left, OpenMBEE.OpenSysML.Graphs? right) -> bool
+[OSML0001]static OpenMBEE.OpenSysML.DiagramEdit.operator !=(OpenMBEE.OpenSysML.DiagramEdit? left, OpenMBEE.OpenSysML.DiagramEdit? right) -> bool
+[OSML0001]static OpenMBEE.OpenSysML.DiagramEdit.operator ==(OpenMBEE.OpenSysML.DiagramEdit? left, OpenMBEE.OpenSysML.DiagramEdit? right) -> bool
+[OSML0001]static OpenMBEE.OpenSysML.DiagramImportOptions.Default.get -> OpenMBEE.OpenSysML.DiagramImportOptions!
+[OSML0001]static OpenMBEE.OpenSysML.DiagramImportResult.operator !=(OpenMBEE.OpenSysML.DiagramImportResult? left, OpenMBEE.OpenSysML.DiagramImportResult? right) -> bool
+[OSML0001]static OpenMBEE.OpenSysML.DiagramImportResult.operator ==(OpenMBEE.OpenSysML.DiagramImportResult? left, OpenMBEE.OpenSysML.DiagramImportResult? right) -> bool
 [OSML0001]static OpenMBEE.OpenSysML.ImportOptions.Default.get -> OpenMBEE.OpenSysML.ImportOptions!
 [OSML0001]static OpenMBEE.OpenSysML.ImportResult.operator !=(OpenMBEE.OpenSysML.ImportResult? left, OpenMBEE.OpenSysML.ImportResult? right) -> bool
 [OSML0001]static OpenMBEE.OpenSysML.ImportResult.operator ==(OpenMBEE.OpenSysML.ImportResult? left, OpenMBEE.OpenSysML.ImportResult? right) -> bool

@@ -60,7 +60,7 @@
         "dir": "examples",
         "origin": "ours",
         "files": 73,
-        "digest": "sha256:8d79546d5daa868cc590635b1a443053819b604e25bc67b043d4ea60a527b6e5"
+        "digest": "sha256:418fc87d2594428b8bdb36c1a398401d47417deaeb9892b98cf1f321eec32cee"
       },
       {
         "name": "probes",
@@ -1101,8 +1101,8 @@
         "presentEqual": 2648486,
         "presentDifferent": 176764,
         "oursMissing": 170221,
-        "pilotMissing": 92776,
-        "absentBoth": 2805246,
+        "pilotMissing": 92777,
+        "absentBoth": 2805245,
         "indeterminate": 84471,
         "pilotNondeterministic": 656
       },
@@ -1251,8 +1251,8 @@
           "presentEqual": 136386,
           "presentDifferent": 10680,
           "oursMissing": 7711,
-          "pilotMissing": 7420,
-          "absentBoth": 122172,
+          "pilotMissing": 7421,
+          "absentBoth": 122171,
           "indeterminate": 1872,
           "pilotNondeterministic": 10
         },

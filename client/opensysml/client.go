@@ -241,6 +241,9 @@ type Client interface {
 	// ImportData sets the feature values data files assign, one edit of the
 	// model per file (import_data capability).
 	ImportData(ctx context.Context, model *Model, imports []DataImport, opts ...ImportOption) (*ImportResult, error)
+	// ImportDiagram imports an edited draw.io file of one of the model's views
+	// as layout annotations and renames (import_diagram capability).
+	ImportDiagram(ctx context.Context, model *Model, drawio string, opts ...ImportDiagramOption) (*DiagramImportResult, error)
 	// CompareResults runs the configurations a tool's results sidecar indexes
 	// and tables the tool's distributions beside the runs' (compare_results capability).
 	CompareResults(ctx context.Context, model *Model, results string, opts ...CompareOption) (*Comparison, error)
@@ -430,6 +433,7 @@ type caller interface {
 	renderView(ctx context.Context, req *pb.RenderViewRequest) (*pb.RenderViewResponse, error)
 	exportGraphs(ctx context.Context, req *pb.ExportGraphsRequest) (*pb.ExportGraphsResponse, error)
 	importData(ctx context.Context, req *pb.ImportDataRequest) (*pb.ImportDataResponse, error)
+	importDiagram(ctx context.Context, req *pb.ImportDiagramRequest) (*pb.ImportDiagramResponse, error)
 	compareResults(ctx context.Context, req *pb.CompareResultsRequest) (*pb.CompareResultsResponse, error)
 	checkBehavior(ctx context.Context, req *pb.CheckBehaviorRequest) (*pb.CheckBehaviorResponse, error)
 	convert(ctx context.Context, req *pb.ConvertRequest) (*pb.ConvertResponse, error)
