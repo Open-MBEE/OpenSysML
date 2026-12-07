@@ -19,11 +19,15 @@
     "both": {"type": "Integer", "value": 113},
     "bothNamed": {"type": "Integer", "value": 113},
     "bothStated": {"type": "Integer", "value": 113},
+    "bothQualified": {"type": "Integer", "value": 103},
     "otherClaimed": {"type": "Integer", "value": 110},
     "statedClaimed": {"type": "Integer", "value": 111},
     "clauseOne": {"type": "Integer", "value": 57},
     "clauseTwo": {"type": "Integer", "value": 57},
     "clauseLater": {"type": "Integer", "value": 73},
-    "clauseEach": {"type": "Integer", "value": 753}
+    "clauseEach": {"type": "Integer", "value": 753},
+    "twoOfOne": {"type": "Integer", "value": 12},
+    "twoOfOneDefault": {"type": "Integer", "value": 14},
+    "byShort": {"type": "Integer", "value": 7}
   }
 }

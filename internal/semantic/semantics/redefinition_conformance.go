@@ -117,7 +117,7 @@ func (m *Model) parameterTypeViolations(sym, target *symbols.Symbol, ref ast.Nod
 		return nil
 	}
 	for _, want := range m.DeclaredFeatureTypes(target) {
-		related := func(t *symbols.Symbol) bool { return m.Conforms(t, want) || m.Conforms(want, t) }
+		related := func(t *symbols.Symbol) bool { return m.typesRelated(t, want, nil) }
 		if !slices.ContainsFunc(written, related) {
 			return []ConformanceViolation{{
 				Kind: ViolationParameterType, Feature: sym, Target: target, Ref: ref,
@@ -126,6 +126,30 @@ func (m *Model) parameterTypeViolations(sym, target *symbols.Symbol, ref ast.Nod
 		}
 	}
 	return nil
+}
+
+// typesRelated reports whether a and b are related: one specializes the other, or one is a
+// union with an alternative related to the other, whose values it admits.
+func (m *Model) typesRelated(a, b *symbols.Symbol, unioning map[*symbols.Symbol]bool) bool {
+	if m.Conforms(a, b) || m.Conforms(b, a) {
+		return true
+	}
+	if unioning == nil {
+		unioning = make(map[*symbols.Symbol]bool)
+	}
+	for _, pair := range [][2]*symbols.Symbol{{a, b}, {b, a}} {
+		union, other := pair[0], pair[1]
+		if unioning[union] {
+			continue
+		}
+		unioning[union] = true
+		for _, alternative := range m.UnioningTypes(union) {
+			if m.typesRelated(alternative, other, unioning) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // isCalcParameter reports whether sym is a directed feature a calculation definition or usage owns.

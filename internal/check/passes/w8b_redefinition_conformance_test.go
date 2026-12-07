@@ -564,6 +564,13 @@ func TestW8BParameterTypeConflict(t *testing.T) {
 		{"same type", `calc def G :> R4 { in k : Integer; k }`, nil},
 		{"untyped", `calc def G :> R4, R1 { in x10 :>> a5; x10 }`, nil},
 		{"untyped general", `calc def U { in u; } calc def G :> U { in k : Integer; k }`, nil},
+		{"alternative of a union", `attribute def IorS unions Integer, String; calc def U { in v : IorS; }
+			calc def G :> U { in w : Integer :>> v; w }`, nil},
+		{"no alternative of a union", `attribute def IorS unions Integer, String; calc def U { in v : IorS; }
+			calc def G :> U { in w : Boolean :>> v; w }`,
+			[]string{"w is typed by Boolean, P::U::v by IorS"}},
+		{"clause by short name", `calc def S { in <p1> one : Integer; in <p2> other : String; }
+			calc def G :> S { in x : String :>> p2; x }`, nil},
 		{"action parameter", `action def A { in a : Boolean; } action def B :> A { in b : Integer; }`, nil},
 		{"feature redefinition", `part def C { attribute x : Integer; } part def D :> C { attribute y : Boolean :>> x; }`, nil},
 	}

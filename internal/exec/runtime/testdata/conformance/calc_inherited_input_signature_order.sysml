@@ -44,6 +44,8 @@ package test {
 	calc def Both :> Renamed, Other { z * 100 + (if s == "a" ? 10 else 0) + a }
 	calc def Stated :> G { in z :>> a; }
 	calc def BothStated :> Stated, Other { z * 100 + (if s == "a" ? 10 else 0) + a }
+	// The redefined input, named through the general that declared it, reads the redefining one.
+	calc def BothQualified :> Renamed, Other { G::a * 100 + a }
 	// An owned input redefining one general's input by clause redefines the input at its
 	// position in a general the clause names nothing of.
 	calc def OtherClaimed :> Stated, Other { in :>> z; z * 100 + (if s == "a" ? 10 else 0) }
@@ -56,6 +58,12 @@ package test {
 	calc def ClauseTwo :> Single, Pair { in x : Integer :>> n; in t : Integer :>> tag; x * 10 + t }
 	calc def ClauseLater :> Pair, Single { in t : Integer :>> tag; t * 10 + flag }
 	calc def ClauseEach :> Single, Pair { in t : Integer :>> tag; in x : Integer :>> n; t * 100 + x * 10 + flag }
+	// Two owned inputs redefining one inherited input stay two when it has a default, which each inherits.
+	calc def Defaulted { in n : Integer default = 4; }
+	calc def TwoOfOne :> Defaulted { in x :>> n; in y :>> n; x * 10 + y }
+	// A clause naming an input by its short name redefines that input and not the one at its position.
+	calc def Short { in <p1> one : Integer; in <p2> other : String; }
+	calc def ByShort :> Short { in x : String :>> p2; if x == "a" ? one else -1 }
 
 	part def Calls {
 		attribute k : Integer = K(1, "a", 2, true);
@@ -74,12 +82,16 @@ package test {
 		attribute both : Integer = Both(1, "a", 3);
 		attribute bothNamed : Integer = Both(a = 3, s = "a", z = 1);
 		attribute bothStated : Integer = BothStated(1, "a", 3);
+		attribute bothQualified : Integer = BothQualified(1, "a", 3);
 		attribute otherClaimed : Integer = OtherClaimed(1, "a");
 		attribute statedClaimed : Integer = StatedClaimed(1, "a");
 		attribute clauseOne : Integer = ClauseOne(5, 7);
 		attribute clauseTwo : Integer = ClauseTwo(5, 7);
 		attribute clauseLater : Integer = ClauseLater(7, 3);
 		attribute clauseEach : Integer = ClauseEach(7, 5, 3);
+		attribute twoOfOne : Integer = TwoOfOne(1, 2);
+		attribute twoOfOneDefault : Integer = TwoOfOne(1);
+		attribute byShort : Integer = ByShort("a", 7);
 	}
 	part calls : Calls;
 }
