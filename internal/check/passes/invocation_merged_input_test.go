@@ -91,3 +91,19 @@ func TestInvocationInputNamedAsItsQualifier(t *testing.T) {
 		attribute a : Integer = Named(1, "s", 3);
 	}`)
 }
+
+// Like-named inputs inherited through several generals are one input, bound where the first of
+// them stands: the call is checked in the order the run binds it.
+func TestInvocationInputsInheritedThroughSeveralGenerals(t *testing.T) {
+	wantLibraryClean(t, `package P {
+		private import ScalarValues::*;
+		calc def Base { in p : Integer; in s : String; }
+		calc def A :> Base { }
+		calc def B { in p : Integer; }
+		calc def Swapped { in s : String; in p : Integer; }
+		calc def C :> A, B { p }
+		calc def E :> A, Swapped { p }
+		attribute c : Integer = C(1, "s");
+		attribute e : Integer = E(1, "s");
+	}`)
+}

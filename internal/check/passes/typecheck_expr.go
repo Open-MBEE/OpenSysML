@@ -1695,8 +1695,9 @@ func (ec *exprChecker) effectiveInParameters(sym, node *symbols.Symbol) ([]param
 	return nil, len(ec.model.DirectSupertypes(sym)) == 0 && (sym.Decl != nil || sym.Recorded())
 }
 
-// loweredInputs drops from a calc's parameters the inputs lowering merges into one
-// redefining several of them, so the call is checked against the list the runtime binds.
+// loweredInputs returns a calc's parameters as lowering binds them, so the call is checked
+// against the list the runtime takes: the inputs lowering merges into one are dropped, and
+// the rest stand in the order lowering gives them.
 func (ec *exprChecker) loweredInputs(sym *symbols.Symbol, params []parameter) []parameter {
 	if !lower.IsCalcDecl(sym.Decl) {
 		return params
@@ -1707,10 +1708,12 @@ func (ec *exprChecker) loweredInputs(sym *symbols.Symbol, params []parameter) []
 	}
 	absorbed := make(map[*symbols.Symbol]bool)
 	valued := make(map[*symbols.Symbol]bool)
-	for _, input := range lower.CalcInputs(sym, lower.CalcEnv{Semantics: ec.model, Resolver: ec.resolver}) {
+	bound := make(map[*symbols.Symbol]int)
+	for at, input := range lower.CalcInputs(sym, lower.CalcEnv{Semantics: ec.model, Resolver: ec.resolver}) {
 		if input.Sym == nil || !declared[input.Sym] {
 			continue
 		}
+		bound[input.Sym] = at
 		for _, declaration := range input.Declarations {
 			if declaration.Feature != input.Sym && declared[declaration.Feature] {
 				absorbed[declaration.Feature] = true
@@ -1722,12 +1725,22 @@ func (ec *exprChecker) loweredInputs(sym *symbols.Symbol, params []parameter) []
 		return params
 	}
 	kept := make([]parameter, 0, len(params))
+	var slots []int
+	var inputs []parameter
 	for _, p := range params {
 		if absorbed[p.sym] {
 			continue
 		}
 		p.merged = valued[p.sym]
+		if _, lowered := bound[p.sym]; lowered {
+			slots = append(slots, len(kept))
+			inputs = append(inputs, p)
+		}
 		kept = append(kept, p)
+	}
+	slices.SortStableFunc(inputs, func(a, b parameter) int { return bound[a.sym] - bound[b.sym] })
+	for i, slot := range slots {
+		kept[slot] = inputs[i]
 	}
 	return kept
 }
