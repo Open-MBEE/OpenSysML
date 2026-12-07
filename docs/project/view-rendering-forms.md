@@ -711,7 +711,7 @@ digraph "VehicleViews::vehicleView" {
   drawn, and how they are named, is the `Options.Ports` display (`ports.go`: `PortsMinimal`,
   `PortsFull`, `portView`), the interconnection and mixed renderings (`Kind.SupportsPorts`); the node keeps
   every port, the form filtering what it draws. Under `minimal`, the default, a part draws the
-  pins an edge of the rendering ends at (`Edge.FromPort`/`Edge.ToPort`) and no other, each named
+  pins an edge of the rendering ends at (`Edge.FromPort`/`Edge.ToPort`) and the pins of the ports it declares itself (`Port.Kind`), and no other, each named
   alone: in DOT a plain node becomes a `shape=plain, style=solid` HTML table whose body cell is
   the part's box — a bordered inner table, rounded as the skin rounds, penned in the node's own
   colour, which an HTML table takes from its node, and filled by its own `bgcolor` (`boxFill`:
