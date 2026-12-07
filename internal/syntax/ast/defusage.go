@@ -548,6 +548,12 @@ func (u *Usage) IsSuccessionFlow() bool {
 	return u.Kind == UsageFlow && u.PrefixKeyword == "succession"
 }
 
+// IsEmptyAction reports the action a transition's bare `do` performs, which
+// states nothing (SysML.xtext EmptyActionUsage).
+func (u *Usage) IsEmptyAction() bool {
+	return u.Kind == UsageAction && u.Keyword == "" && u.NodeSpan.Len == 0
+}
+
 // PerformKeywordImplied reports whether the usage is a perform that wrote no
 // `perform`: a transition's `do notify`, which starts at the action it references.
 func (u *Usage) PerformKeywordImplied() bool {

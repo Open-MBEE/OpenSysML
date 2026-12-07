@@ -18,7 +18,9 @@
                 (*ast.QualifiedName))))
           (SubstateMember name="idle")
           (SubstateMember name="alerting")
-          (TransitionMember source="idle" target="alerting" emptyEffect=true)
+          (TransitionMember source="idle" target="alerting"
+            (Membership visibility="default"
+              (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false)))
           (TransitionMember source="alerting" target="idle"
             (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="perform"
               (Relationship kind="references" target=bump
@@ -34,7 +36,9 @@
                   (Usage kind="attribute" name="" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
                     (Relationship kind="typing" target=Alert
                       (*ast.QualifiedName)))))))
-          (TransitionMember source="idle" target="alerting" emptyBody=true emptyEffect=true
+          (TransitionMember source="idle" target="alerting" emptyBody=true
             (Usage kind="attribute" name="" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
               (Relationship kind="typing" target=Alert
-                (*ast.QualifiedName)))))))))
+                (*ast.QualifiedName)))
+            (Membership visibility="default"
+              (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))))))))

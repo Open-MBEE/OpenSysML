@@ -3469,8 +3469,12 @@ func (p *Parser) parseTransitionEffect(start int) ([]ast.Node, ast.Node) {
 		return []ast.Node{p.parseBracedActionUsage("")}, nil
 	}
 	if p.atKeyword("then") {
-		// EmptyActionUsage: the `do` performs an action that states nothing.
-		return nil, nil
+		// EmptyActionUsage: the `do` performs an anonymous action that states nothing.
+		empty := &ast.Usage{Kind: ast.UsageAction}
+		empty.NodeSpan = source.Span{Offset: p.peek().Span.Offset}
+		member := &ast.Membership{Member: empty}
+		member.NodeSpan = empty.NodeSpan
+		return []ast.Node{member}, nil
 	}
 	effectTok := p.peek()
 	if p.atKeyword("accept") {

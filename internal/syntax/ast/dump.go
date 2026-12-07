@@ -640,10 +640,6 @@ func dumpBehavior(b *strings.Builder, n Node, depth int) bool {
 		if v.HasBody && len(v.Members) == 0 {
 			b.WriteString(` emptyBody=true`)
 		}
-		// An empty effect (`do then b`) leaves no child either.
-		if v.HasEffect && len(v.Effect) == 0 {
-			b.WriteString(` emptyEffect=true`)
-		}
 		kids := make([]Node, 0, len(v.Effect)+2)
 		// Keep bare-name injected-signal triggers written with `when` beside
 		// the ends; typed `accept` payload usages remain children.
