@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/selfcheck"
 )
 
 func TestSelfCheckAppliesValidationLibraryToWorkspaceElements(t *testing.T) {
@@ -56,7 +57,7 @@ func TestSelfCheckAppliesValidationLibraryToWorkspaceElements(t *testing.T) {
 		"validateEventOccurrenceUsageIsReference":       2,
 		"validateEnumerationDefinitionIsVariation":      1,
 		"validatePortDefinitionOwnedUsagesNotComposite": 4, // two port definitions and the conjugates they imply
-		"validateAttributeUsageIsReference":             7,
+		"validateAttributeUsageIsReference":             5, // the two `first start;` markers are Memberships, no attribute usages
 	} {
 		got := 0
 		for name, count := range stats.Applications {
@@ -1365,5 +1366,45 @@ func TestSelfCheckEvaluatesPortDefinitionRulesOnTheImpliedConjugate(t *testing.T
 	summary := verdicts[len(verdicts)-1]
 	if summary.Status != VerdictHolds || !strings.Contains(strings.Join(summary.Lines, "\n"), ", 0 unevaluated") {
 		t.Fatalf("summary = %+v, want a passing summary with no unevaluated check", summary)
+	}
+}
+
+func TestSelfCheckValidatesAStartMarkerAsAMembership(t *testing.T) {
+	const rules = `package Acme {
+		package Rules {
+			constraint def membershipNamesNothing { in m : KerML::Membership; false }
+			constraint def featureIsNeverValid { in f : KerML::Feature; false }
+		}
+	}`
+	run := func(body string) (string, selfcheck.Counts) {
+		s := loadSelfCheckFixture(t,
+			SourceFile{Name: "model.sysml", Text: "package M { action def A { " + body + " } }"},
+			SourceFile{Name: "rules.sysml", Text: rules})
+		verdicts, stats, err := s.selfCheckRun("SysMLValidation", false, []string{"Acme::Rules"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var failed []string
+		for _, verdict := range verdicts {
+			if verdict.Status == VerdictFails {
+				failed = append(failed, verdict.Subject)
+			}
+		}
+		return strings.Join(failed, "\n"), stats
+	}
+	_, bare := run("")
+	failed, marked := run("first start;")
+	if marked.Elements != bare.Elements+1 {
+		t.Errorf("the marker added %d elements, want 1", marked.Elements-bare.Elements)
+	}
+	// The Membership rule is the marker's only check: no bundled constraint is declared on Membership or above it.
+	if marked.Checks != bare.Checks+1 {
+		t.Errorf("the marker added %d checks, want the Membership rule alone", marked.Checks-bare.Checks)
+	}
+	if !strings.Contains(failed, "Acme::Rules::membershipNamesNothing for M::A::start") {
+		t.Errorf("the Membership rule was not applied to the marker: %s", failed)
+	}
+	if strings.Contains(failed, "Acme::Rules::featureIsNeverValid for M::A::start") {
+		t.Errorf("a Feature rule was applied to the marker: %s", failed)
 	}
 }

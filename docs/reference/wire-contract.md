@@ -267,6 +267,35 @@ conjugation on the way reverses, so a feature declared `out` reads `in` through 
 `~P` (SysML 8.3.12.3). Without it `direction` is the feature's own. An id that names nothing is
 an error. The `symbol_member_direction` capability advertises the field; a service without it
 ignores it.
+The symbol also carries what its declaration writes of itself, under the `symbol_written_facts`
+capability: `shortName`; `ownerId`, the id of `Element::owner`, empty for a document's top-level
+element; `metaclass`, which tells apart what `kind` does not (an `ExhibitStateUsage` is kinded
+`stateUsage`); `isIndividual`, `isComposite`, `isReference` and `isEnd`, each absent where the
+metaclass has no such feature, so `isEnd` marks an end feature whatever its kind; `value`, present
+when the declaration writes a value, with `isDefault` (`default`, else bound), `isInitial` (`:=`) and
+`expressionId`, the value expression's element id; `documentation`, `comments` and
+`textualRepresentations`, the annotating elements the element owns about itself in declaration
+order, each with `id`, `body`, `locale` and `language`; and, on a comment, documentation, textual
+representation or metadata usage, `annotatedElementIds` with `annotating` set, so one that
+annotates nothing is told from an element that is not annotating. A service without the capability
+sends none of them.
+Nothing is derived for a symbol unless the request names it, so a plain read costs what it did.
+`properties` names metamodel properties by specification name (`sourceFeature`, `ownedMember`,
+`entryAction`, `payloadType`, `loopVariable`, `result`); each is answered in the symbol's
+`properties`, in request order, exactly as `GetElementProperties` answers it, including the
+`unsupported` reason of one that cannot be read, and `includeImplied` reads them over the model
+with its implied relationships. `SymbolResponse.excludedDocuments` lists the documents those
+answers leave out. `allSupertypes` asks for `Type::allSupertypes()` in the symbol's
+`allSupertypes`: every direct and indirect supertype, implied ones included, breadth-first. The
+`symbol_derived_reads` capability advertises both; a service without it answers the symbol with
+nothing derived. An element with no qualified name, such as an unnamed succession, is read by the
+id a derived read or `childIds` reports for it, under `LOOKUP_KIND_ELEMENT_ID`.
+A relationship a derived read answers (a `ReferenceSubsetting`, an implied `Redefinition`) is in
+no scope, so its id reads as a symbol only in a request that names `properties`, with
+`includeImplied` for an implied one; a plain read of it answers `symbol not found`.
+A standard-library element that has no symbol (an unnamed membership, typing or multiplicity of the
+library) is not answered by `GetSymbol`, named `properties` or not; its id reopens through
+`GetElementProperties`.
 Beside the other typed fields (`typeInfo`, `multiplicity`, `specializations`, `attributes`),
 `metadata` is a string map of facts about the declaration, each present only when it holds:
 

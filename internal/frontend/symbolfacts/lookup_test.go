@@ -28,7 +28,7 @@ package Parts {
 
 // modelWithLibrary indexes one document over the standard library, as every
 // frontend does, and returns the index with a context over it.
-func modelWithLibrary(t *testing.T, text string) (*symbols.Index, *Context) {
+func modelWithLibrary(t testing.TB, text string) (*symbols.Index, *Context) {
 	t.Helper()
 	base, _ := libs.SharedLibrary()
 	idx := symbols.NewOverlay(base)

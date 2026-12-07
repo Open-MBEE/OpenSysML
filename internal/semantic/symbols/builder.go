@@ -334,8 +334,8 @@ func buildInitialNode(scope *Scope, d *ast.InitialNode, vis ast.Visibility, triv
 		child.markBodyLocal()
 	} else {
 		id := ast.Identification{Name: d.Name()}
-		// Use attribute usage kind (control flow nodes are structural members)
-		sym := newSymbol(id, SymbolAttributeUsage, d, vis, child, scope, trivia)
+		// `first x;` is a Membership of the member it names (SysML.xtext InitialNodeMember), a relationship and no feature.
+		sym := newSymbol(id, SymbolRelationship, d, vis, child, scope, trivia)
 		defineIdent(scope, id, sym)
 	}
 	scope.AddChild(child)
