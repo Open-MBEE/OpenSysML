@@ -8,6 +8,7 @@ abstract part vehicleFamily
   part chassis
 variation part def Models
   variant sedan
+    port ^fuel
     abstract part ^engine
     part ^chassis
 
@@ -15,7 +16,6 @@ relationships:
   engine -- chassis
   engine -- chassis
   Vehicle o-- mass
-  vehicleFamily o-- fuel
   vehicleFamily *-- engine
   vehicleFamily *-- chassis
   Models o-- sedan

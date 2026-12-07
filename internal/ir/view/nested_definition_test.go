@@ -273,21 +273,20 @@ package V {
 			if err != nil {
 				t.Fatalf("render: %v", err)
 			}
-			nodes := everyNode(rendering.Roots)
 			ports := map[string]string{}
-			for _, node := range nodes {
-				if node.Kind == "port" {
-					ports[node.Name] = node.ID
+			for name, pins := range pinnedPorts(rendering.Roots) {
+				for _, pin := range pins {
+					ports[name] = pin.ID
 				}
 			}
 			if len(ports) != 2 || ports["o"] == "" || ports["i"] == "" {
-				t.Fatalf("ports drawn: %v, want the included o and i only; nodes %v", ports, nodeNames(nodes))
+				t.Fatalf("ports pinned: %v, want the included o and i only; nodes %v", ports, nodeNames(rendering.Roots))
 			}
 			if len(rendering.Edges) != 1 {
 				t.Fatalf("edges = %+v, want the one connection", rendering.Edges)
 			}
-			if edge := rendering.Edges[0]; edge.From != ports["o"] || edge.To != ports["i"] {
-				t.Errorf("edge joins %s and %s, want o %s and i %s", edge.From, edge.To, ports["o"], ports["i"])
+			if edge := rendering.Edges[0]; edge.FromPort != ports["o"] || edge.ToPort != ports["i"] {
+				t.Errorf("edge joins %s and %s, want o %s and i %s", edge.FromPort, edge.ToPort, ports["o"], ports["i"])
 			}
 			if len(rendering.Notices) != 0 {
 				t.Errorf("notices = %v, want none", rendering.Notices)
