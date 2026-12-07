@@ -189,6 +189,9 @@ exclude_docs: |
   project/validation-constraints.md
   project/constraint-census-triage.md
   project/sysml-v1-transformation-census.md
+  project/migration-acceptance-design.md
+  project/migration-policy-patterns-research.md
+  project/sysml-v1-migration-configuration-plan.md
   project/graphical-notation-census.md
   project/element-identity-annotations.md
   project/diagram-layout-annotations.md
