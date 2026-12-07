@@ -72,6 +72,14 @@ func migrateBranch(input string, to convert.Format, produce producer) (status in
 	return status, true, err
 }
 
+// pushStatePath names the sync state a push of the model file input records beside it, "" where -o names no branch.
+func pushStatePath(input string) string {
+	if _, pushes, _ := flexo.ParseBranchURL(outputPath); !pushes {
+		return ""
+	}
+	return reposync.StatePath(input)
+}
+
 // branchURL reports whether path names a repository branch, and the branch as
 // a message names it.
 func branchURL(path string) (string, bool, error) {

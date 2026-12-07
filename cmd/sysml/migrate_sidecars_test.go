@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -179,6 +180,69 @@ func TestMigrateWithdrawsOnlySidecars(t *testing.T) {
 			})
 		}
 	}
+
+	keeps := func(t *testing.T, what, kept string, cmd *exec.Cmd) {
+		t.Helper()
+		before, err := os.ReadFile(kept)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res := runCommand(t, cmd); res.status == 0 {
+			t.Fatalf("the run held:\n%s", res.stderr)
+		}
+		if after, err := os.ReadFile(kept); err != nil || string(after) != string(before) {
+			t.Errorf("the failed run removed or changed %s: %v", what, err)
+		}
+	}
+	for _, flag := range []string{"-migration-report", "-migration-results"} {
+		t.Run(flag+" over the model on standard input", func(t *testing.T) {
+			dir := t.TempDir()
+			xmi := writeModel(t, dir, "source.xmi", string(source))
+			stdin, err := os.Open(xmi)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer stdin.Close()
+			cmd := exec.Command(binary, "-", "-from", "xmi", "-migrate", "sysml", "-o", filepath.Join(dir, "missing", "model.sysml"), flag, xmi)
+			cmd.Stdin = stdin
+			keeps(t, "the model on standard input", xmi, cmd)
+		})
+		t.Run(flag+" over the archive of the input", func(t *testing.T) {
+			dir := t.TempDir()
+			archive := writeModel(t, dir, "project.kpar", "not an archive\n")
+			keeps(t, "the archive", archive, exec.Command(binary, filepath.Join(archive, "source.xmi"), "-migrate", "sysml", "-o", filepath.Join(dir, "model.sysml"), flag, archive))
+		})
+		for _, named := range []string{"named", "beside the model"} {
+			t.Run(flag+" over the sync state "+named, func(t *testing.T) {
+				needs(t, syncFeature)
+				dir := t.TempDir()
+				xmi := writeModel(t, dir, "source.xmi", string(source))
+				args := []string{xmi, "-migrate", "ttl", "-o", "flexo://proj-1/main"}
+				state := writeModel(t, dir, "source.xmi.sync.json", "{}\n")
+				if named == "named" {
+					state = writeModel(t, dir, "state.json", "{}\n")
+					args = append(args, "-sync-state", state)
+				}
+				keeps(t, "the sync state", state, exec.Command(binary, append(args, flag, state)...))
+			})
+		}
+	}
+
+	t.Run("keeping its permissions", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("Windows files carry no permission bits to keep")
+		}
+		dir := t.TempDir()
+		xmi := writeModel(t, dir, "source.xmi", string(source))
+		report := writeModel(t, dir, "report.json", "{}\n")
+		if err := os.Chmod(report, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		run(t, binary, xmi, "-migrate", "sysml", "-o", filepath.Join(dir, "model.sysml"), "-migration-report", report)
+		if info, err := os.Stat(report); err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("the rerun's report is not as private as the one it replaced: %v, %v", info.Mode().Perm(), err)
+		}
+	})
 
 	t.Run("through a link", func(t *testing.T) {
 		dir := t.TempDir()

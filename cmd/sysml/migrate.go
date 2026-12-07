@@ -117,22 +117,24 @@ func migrateFlagsMisuse(input string) error {
 	return nil
 }
 
-// withdrawMigrationSidecars removes an earlier run's report and results, so a
-// failed run leaves none to be read as its own; only a regular file no other flag names goes.
+// withdrawnSidecarModes holds the permissions of the report and results the run removed, by the file removed.
+var withdrawnSidecarModes map[string]os.FileMode
+
+// withdrawMigrationSidecars removes an earlier run's report and results, so a failed run leaves
+// none to be read as its own; only a regular file the run neither reads nor keeps goes.
 func withdrawMigrationSidecars(inputs []string) error {
+	withdrawnSidecarModes = map[string]os.FileMode{}
+	kept := migrationKeptPaths(inputs)
 	for _, pair := range [][2]string{{migrationReport, migrationResults}, {migrationResults, migrationReport}} {
 		sidecar := pair[0]
-		if sidecar == "" {
-			continue
-		}
-		others := append([]string{pair[1], outputPath, layoutPath}, inputs...)
-		if slices.ContainsFunc(others, func(other string) bool {
-			return other != "" && other != "-" && samePath(sidecar, other)
-		}) {
+		if sidecar == "" || pair[1] != "" && samePath(sidecar, pair[1]) {
 			continue
 		}
 		target, info, err := export.Destination(sidecar)
 		if err != nil || info == nil || !info.Mode().IsRegular() {
+			continue
+		}
+		if slices.ContainsFunc(kept, func(other string) bool { return samePath(sidecar, other) }) || isStdinFile(inputs, info) {
 			continue
 		}
 		err = os.Remove(target)
@@ -143,8 +145,35 @@ func withdrawMigrationSidecars(inputs []string) error {
 		if err != nil {
 			return fmt.Errorf("removing the earlier %s: %w", sidecar, err)
 		}
+		withdrawnSidecarModes[target] = info.Mode().Perm()
 	}
 	return nil
+}
+
+// migrationKeptPaths lists the files a migration of inputs reads or keeps: each input, the archive
+// holding it, the output, the layout export and the sync state of a push.
+func migrationKeptPaths(inputs []string) []string {
+	kept := []string{outputPath, layoutPath, syncState}
+	for _, input := range inputs {
+		if project.IsStdin(input) {
+			continue
+		}
+		kept = append(kept, input)
+		if archive, _, ok := project.SplitMemberPath(input); ok {
+			kept = append(kept, archive)
+		}
+		kept = append(kept, pushStatePath(input))
+	}
+	return slices.DeleteFunc(kept, func(path string) bool { return path == "" })
+}
+
+// isStdinFile reports whether info is the file standard input is redirected from, where an input is read from it.
+func isStdinFile(inputs []string, info os.FileInfo) bool {
+	if !slices.ContainsFunc(inputs, project.IsStdin) {
+		return false
+	}
+	stdin, err := os.Stdin.Stat()
+	return err == nil && os.SameFile(stdin, info)
 }
 
 // migrateInput runs the migration -migrate asks for. Its report and results
@@ -219,13 +248,24 @@ func stageMigrationResults(beside *besideOutput, results *simresults.Results) er
 	return beside.stageSidecar(migrationResults, append(body, '\n'), results.Summary())
 }
 
-// stageSidecar stages a migration's report or results for path, which may
-// name what is not a file, a terminal or a pipe, as the model's -o may.
+// stageSidecar stages a migration's report or results for path, which may name what is not a file,
+// a terminal or a pipe, as the model's -o may; one the run removed is written with the permissions it had.
 func (b *besideOutput) stageSidecar(path string, data []byte, what string) error {
-	if _, info, err := export.Destination(path); err == nil && info != nil && !info.IsDir() && !info.Mode().IsRegular() {
+	target, info, err := export.Destination(path)
+	mode, withdrawn := withdrawnSidecarModes[target]
+	switch {
+	case err == nil && info != nil && !info.IsDir() && !info.Mode().IsRegular():
 		b.through = append(b.through, throughWrite{path, data})
-	} else if err := b.stage(path, data); err != nil {
-		return err
+	case err == nil && info == nil && withdrawn:
+		s, err := export.StageMode(path, data, mode)
+		if err != nil {
+			return err
+		}
+		b.staged = append(b.staged, s)
+	default:
+		if err := b.stage(path, data); err != nil {
+			return err
+		}
 	}
 	b.notices = append(b.notices, fmt.Sprintf("wrote %s (%s)", path, what))
 	return nil
