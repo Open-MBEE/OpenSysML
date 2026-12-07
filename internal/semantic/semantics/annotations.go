@@ -2798,8 +2798,16 @@ func (m *Model) successionEndUnrepresented(sym *symbols.Symbol) bool {
 		}
 		return slices.ContainsFunc(sym.Facts.RelatedFeatures, symbols.ElementRef.IsZero)
 	}
-	_, unrepresented := m.connectorSuccessionRelatedFeatures(sym)
-	return unrepresented
+	if _, unrepresented := m.connectorSuccessionRelatedFeatures(sym); unrepresented {
+		return true
+	}
+	// So is an end the succession mints that references nothing though the name written for it, if any, resolves.
+	for _, end := range m.EndFeatures(sym) {
+		if written, ok := m.mintedSuccessionEnd(end); ok && !written.Unresolved && m.EndReferencedFeature(end) == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // ownedMembersOf is every element sym's own body declares, in declaration order:

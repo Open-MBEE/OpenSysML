@@ -162,7 +162,7 @@ func TestElementPropertiesUnresolvedConnectorEndAnswersResolvedEndsByPosition(t 
 				continue
 			}
 			related := r.property(connector, "relatedFeature").Values
-			for _, name := range []string{"sourceFeature", "targetFeature"} {
+			for _, name := range []string{"sourceFeature", "targetFeature", "relatedElement", "source", "target"} {
 				for _, value := range r.property(connector, name).Values {
 					if len(related) != 1 || value.GetElement().GetId() != related[0].GetElement().GetId() {
 						t.Errorf("%s connector %d %s = %v, want its one relatedFeature %v", tc.owner, i, name, value, related)
@@ -188,7 +188,7 @@ func TestElementPropertiesUnrepresentedSuccessionEndIsUnanswered(t *testing.T) {
 		related := r.property(id, "relatedFeature")
 		if related.GetUnsupported() != "" {
 			unanswered++
-			for _, name := range []string{"sourceFeature", "targetFeature"} {
+			for _, name := range []string{"sourceFeature", "targetFeature", "relatedElement", "source", "target"} {
 				if property := r.property(id, name); property.GetUnsupported() == "" {
 					t.Errorf("%s %s = %v though relatedFeature is unanswered", id, name, property.Values)
 				}
@@ -202,6 +202,44 @@ func TestElementPropertiesUnrepresentedSuccessionEndIsUnanswered(t *testing.T) {
 	}
 	if answered == 0 || unanswered == 0 {
 		t.Fatalf("%d successions answered and %d unanswered, want some of each", answered, unanswered)
+	}
+}
+
+// A succession after a `perform` with a body leaves a member no element stands for: `source` and `target` are
+// unanswered with `relatedFeature`, not read by position from the one end that has an element.
+func TestElementPropertiesUnrepresentedSuccessionSourceLeavesSourceAndTargetUnanswered(t *testing.T) {
+	r := parseForElementPropertiesWithErrors(t, `package P {
+	action advance while t < endTime
+		action step {
+			perform advanceState { :>> deltaT = dt; }
+			then assign t := t + dt;
+		} until t >= endPosition;
+}`)
+	var successions []string
+	var collect func(owner string, depth int)
+	collect = func(owner string, depth int) {
+		for _, member := range r.property(owner, "ownedMember").Values {
+			id := member.GetElement().GetId()
+			if member.GetElement().GetMetaclass() == "SuccessionAsUsage" {
+				successions = append(successions, id)
+			} else if depth > 0 {
+				collect(id, depth-1)
+			}
+		}
+	}
+	collect("P", 3)
+	for _, id := range successions {
+		if r.property(id, "relatedFeature").GetUnsupported() == "" {
+			t.Fatalf("%s relatedFeature is answered: the fixture's source end is represented", id)
+		}
+		for _, name := range []string{"sourceFeature", "targetFeature", "relatedElement", "source", "target"} {
+			if property := r.property(id, name); property.GetUnsupported() == "" {
+				t.Errorf("%s %s = %v though relatedFeature is unanswered", id, name, property.Values)
+			}
+		}
+	}
+	if len(successions) == 0 {
+		t.Fatal("the fixture declares no succession")
 	}
 }
 
