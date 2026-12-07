@@ -49,7 +49,7 @@ package test {
 	// An owned input redefining one general's input by clause redefines the input at its
 	// position in a general the clause names nothing of.
 	calc def OtherClaimed :> Stated, Other { in :>> z; z * 100 + (if s == "a" ? 10 else 0) }
-	calc def StatedClaimed :> Stated, Other { in :>> a; z * 100 + (if s == "a" ? 10 else 0) + a }
+	calc def StatedClaimed :> Stated, Other { in :>> a; a * 100 + (if s == "a" ? 10 else 0) }
 	// An input redefining one general's input by clause is still the input at its position
 	// in the other general; two owned inputs redefining one inherited input stay two.
 	calc def Single { in n : Integer; }

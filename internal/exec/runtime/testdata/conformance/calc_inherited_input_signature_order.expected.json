@@ -21,7 +21,7 @@
     "bothStated": {"type": "Integer", "value": 113},
     "bothQualified": {"type": "Integer", "value": 103},
     "otherClaimed": {"type": "Integer", "value": 110},
-    "statedClaimed": {"type": "Integer", "value": 111},
+    "statedClaimed": {"type": "Integer", "value": 110},
     "clauseOne": {"type": "Integer", "value": 57},
     "clauseTwo": {"type": "Integer", "value": 57},
     "clauseLater": {"type": "Integer", "value": 73},
