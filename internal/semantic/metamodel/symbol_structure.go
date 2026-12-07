@@ -1,6 +1,7 @@
 package metamodel
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,6 +33,8 @@ type SymbolStructure struct {
 	// identities, when set, spells every element by the API element form's id (SetIdentities);
 	// else a named declared element carries its identity-table id and an anonymous one none.
 	identities func(*symbols.Symbol) (string, bool)
+	// unread, when set, reports a document the model is read without (SetUnreadDocuments).
+	unread func(document string) bool
 
 	mu        sync.Mutex
 	elements  []symbolElement
@@ -140,6 +143,7 @@ func (s *SymbolStructure) place(sym *symbols.Symbol) symbolElement {
 	row := symbolElement{sym: sym}
 	switch _, marker := s.model.InitialNodeTarget(sym); {
 	case marker:
+		// A marker naming a member is its Membership whether or not the library declares the metaclass.
 		row.class, row.known = "Membership", true
 	case isSubjectDeclaration(sym):
 		row.class, row.known = "ReferenceUsage", true
@@ -233,23 +237,15 @@ func (s *SymbolStructure) markerRelated(sym *symbols.Symbol, property string) ([
 	if !marker {
 		return nil, false
 	}
-	owner := s.model.OwningRelationship(sym)
-	if owner != nil && owner.Implicit != nil {
-		owner = owner.Implicit.Owner
-	}
+	// The namespace declaring the marker owns its Membership (KerML 8.3.2.4.2 membershipOwningNamespace).
+	owners, _ := s.model.ReflectiveElements(sym, "owner")
 	switch property {
 	case "memberElement", "target":
 		return []*symbols.Symbol{target}, true
 	case "source", "membershipOwningNamespace", "owningRelatedElement", "owner", "owningNamespace":
-		if owner == nil {
-			return nil, true
-		}
-		return []*symbols.Symbol{owner}, true
+		return owners, true
 	case "relatedElement":
-		if owner == nil {
-			return []*symbols.Symbol{target}, true
-		}
-		return []*symbols.Symbol{owner, target}, true
+		return append(slices.Clone(owners), target), true
 	case "ownedRelatedElement", "ownedRelationship", "ownedElement", "owningRelationship", "owningMembership":
 		return nil, true
 	}
@@ -730,6 +726,33 @@ func (s *SymbolStructure) Annotations(element Element) ([]Element, bool) {
 		sym = element.Symbol
 	}
 	return s.relationshipsOf(s.model.MetadataAnnotationsOf(sym)), true
+}
+
+// StandaloneTypeFeaturings lists the `featuring f by T;` declarations that feature the element.
+func (s *SymbolStructure) StandaloneTypeFeaturings(element Element) ([]Element, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sym, ok := s.symbolOfLocked(element)
+	if !ok {
+		// An element that stands for no symbol has no name a declaration could feature it by.
+		if element.IsMembership || element.Symbol == nil {
+			return nil, true
+		}
+		sym = element.Symbol
+	}
+	featurings := s.model.StandaloneTypeFeaturings(sym)
+	if s.unread != nil {
+		featurings = slices.DeleteFunc(slices.Clone(featurings), func(rel *symbols.Symbol) bool { return s.unread(rel.DocName) })
+	}
+	return s.relationshipsOf(featurings), true
+}
+
+// SetUnreadDocuments names the documents the model is read without: a relationship one of
+// them declares about an element of another document is not read.
+func (s *SymbolStructure) SetUnreadDocuments(unread func(document string) bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.unread = unread
 }
 
 // LibraryMember is the library symbol whose membership a library membership's handle

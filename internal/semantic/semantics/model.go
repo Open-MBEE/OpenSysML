@@ -27,6 +27,9 @@ type Model struct {
 	kermlDocs map[string]bool
 	resolver  *resolve.Resolver
 
+	// flagsRead is the feature-flag derivation a ReflectiveFeatureBooleans call in progress shares.
+	flagsRead *featureFlagsRead
+
 	directSupers map[*symbols.Symbol][]*symbols.Symbol
 	allSupers    map[*symbols.Symbol][]*symbols.Symbol
 	// provisionalSupers holds the symbols whose last DirectSupertypes answer was
@@ -48,14 +51,18 @@ type Model struct {
 	allRedefined  map[*symbols.Symbol][]*symbols.Symbol // memoized redefinition closure
 	// derivedFeaturing memoizes DerivedFeaturingTypes (see featuring.go).
 	derivedFeaturing map[*symbols.Symbol][]FeaturingType
-	primTypes        map[*symbols.Symbol]PrimType
-	scalars          map[*symbols.Symbol]PrimType // stdlib scalar symbols, resolved once
-	params           map[*symbols.Symbol]behaviorParameters
-	computingParams  map[*symbols.Symbol]int // lookup depth of a params entry being computed
-	invocations      map[invocationKey]*InvocationSelection
-	arguments        ArgumentTyper // the checker's argument typing, nil when no checker runs
-	sourceText       source.Lookup // notation of the loaded documents, nil when unavailable
-	sourceFile       source.Locate // the files the documents were read from, nil for source.FileNamed
+	// standaloneFeaturing indexes the standalone `featuring` declarations by the feature each
+	// features, nil until read; featuringBuilding is the resolver depth of the build in progress.
+	standaloneFeaturing *standaloneFeaturing
+	featuringBuilding   int
+	primTypes           map[*symbols.Symbol]PrimType
+	scalars             map[*symbols.Symbol]PrimType // stdlib scalar symbols, resolved once
+	params              map[*symbols.Symbol]behaviorParameters
+	computingParams     map[*symbols.Symbol]int // lookup depth of a params entry being computed
+	invocations         map[invocationKey]*InvocationSelection
+	arguments           ArgumentTyper // the checker's argument typing, nil when no checker runs
+	sourceText          source.Lookup // notation of the loaded documents, nil when unavailable
+	sourceFile          source.Locate // the files the documents were read from, nil for source.FileNamed
 	// typingArgs holds the calls whose arguments are being typed, so an argument
 	// whose type leads back to its own call is not typed again.
 	typingArgs map[*ast.InvocationExpr]bool
@@ -1066,7 +1073,7 @@ func (m *Model) conforms(a, b *symbols.Symbol, unioning map[*symbols.Symbol]bool
 	if a == nil || b == nil {
 		return false
 	}
-	if a == b || m.isTopType(b) {
+	if a == b || m.IsTopType(b) {
 		return true
 	}
 	key := symbols.KeyOf(b)
@@ -1081,9 +1088,9 @@ func (m *Model) conforms(a, b *symbols.Symbol, unioning map[*symbols.Symbol]bool
 	return m.unionConforms(a, b, unioning)
 }
 
-// isTopType reports whether b is the library's Base::Anything, which every type
+// IsTopType reports whether b is the library's Base::Anything, which every type
 // conforms to (KerML 1.0 §9.2.2.2); a workspace namesake of it is an ordinary type.
-func (m *Model) isTopType(b *symbols.Symbol) bool {
+func (m *Model) IsTopType(b *symbols.Symbol) bool {
 	return IsAnything(b) && (m.resolver == nil || m.resolver.Index() == nil || m.isLibraryElement(b))
 }
 
@@ -1129,9 +1136,24 @@ func (m *Model) FeatureTypeSet(sym *symbols.Symbol) []*symbols.Symbol {
 	if sym == nil || !sym.IsFeature() {
 		return nil
 	}
-	if types := m.TypedFeatureTypes(sym); len(types) > 0 {
-		return m.withUntypedResultGenerals(sym, types)
+	types, stated := m.specializedFeatureTypes(sym, true)
+	if len(types) == 0 {
+		return m.kindFeatureTypes(sym)
 	}
+	if !stated {
+		// Only library features' kinds reached sym, so its own kind types it beside them.
+		for _, typ := range m.kindFeatureTypes(sym) {
+			if !containsElement(types, typ) {
+				types = append(types, typ)
+			}
+		}
+		types = m.mostSpecificTypes(types)
+	}
+	return m.withUntypedResultGenerals(sym, types)
+}
+
+// kindFeatureTypes is the types sym's kind gives it where no typing reaches it.
+func (m *Model) kindFeatureTypes(sym *symbols.Symbol) []*symbols.Symbol {
 	var types []*symbols.Symbol
 	// The definition its kind implies types the usage before the base feature's
 	// types stand in: an individual occurrence is a Life (SysML v2 §8.3.9.4).
@@ -1192,34 +1214,81 @@ func isExpressionResult(sym *symbols.Symbol) bool {
 	return sym.Expr != nil && sym.Expr.Role == symbols.ExpressionResult
 }
 
-// TypedFeatureTypes is FeatureTypeSet without the kind's base: the most specific types a
+// TypedFeatureTypes is FeatureTypeSet without any kind's base: the most specific types a
 // typing gives sym or a feature it subsets, redefines or references; nil when none does.
 func (m *Model) TypedFeatureTypes(sym *symbols.Symbol) []*symbols.Symbol {
+	types, _ := m.specializedFeatureTypes(sym, false)
+	return types
+}
+
+// specializedFeatureTypes is the most specific types a typing gives sym or a feature it specializes. With kinds, a
+// library feature no typing reaches, which sym specializes as written, gives its kind's types; typing reports a typing.
+func (m *Model) specializedFeatureTypes(sym *symbols.Symbol, kinds bool) (types []*symbols.Symbol, typing bool) {
 	if sym == nil || !sym.IsFeature() {
-		return nil
+		return nil, false
 	}
-	var types []*symbols.Symbol
-	seen := make(map[*symbols.Symbol]bool)
-	var visit func(f *symbols.Symbol)
-	visit = func(f *symbols.Symbol) {
-		if f == nil || seen[f] {
-			return
+	add := func(typ *symbols.Symbol) {
+		if !containsElement(types, typ) {
+			types = append(types, typ)
 		}
-		seen[f] = true
+	}
+	reached := make(map[*symbols.Symbol]bool)
+	// visit reports whether a typing reaches f, which sym specializes by written relationships alone when written.
+	var visit func(f *symbols.Symbol, written bool) bool
+	visit = func(f *symbols.Symbol, written bool) (typed bool) {
+		if f == nil {
+			return false
+		}
+		if answer, seen := reached[f]; seen {
+			return answer
+		}
+		reached[f] = false
+		defer func() { reached[f] = typed }()
 		bases := m.generalsOutsideTyping(f)
+		stated := m.writtenGenerals(f)
 		for _, super := range m.DirectSupertypes(f) {
 			switch {
 			case containsElement(bases, super):
 			case super.IsFeature():
-				visit(super)
-			case !containsElement(types, super):
-				types = append(types, super)
+				typed = visit(super, written && containsElement(stated, super)) || typed
+			default:
+				typed = true
+				add(super)
 			}
 		}
-		visit(m.ReferencedFeature(f))
+		// An end a flow or a succession mints references the feature it relates, which no declaration states.
+		if chain, _ := m.ReferencedFeatureChain(f); len(chain) > 0 {
+			related := chain[len(chain)-1]
+			// A `first x;` marker is a Membership of the member it names, which is the feature related.
+			if named, ok := m.InitialNodeTarget(related); ok {
+				related = named
+			}
+			typed = visit(related, written) || typed
+		}
+		if typed || !kinds || !written || f == sym || !m.isLibraryElement(f) {
+			return typed
+		}
+		for _, typ := range m.kindFeatureTypes(f) {
+			add(typ)
+		}
+		return false
 	}
-	visit(sym)
-	return m.mostSpecificTypes(types)
+	typing = visit(sym, true)
+	return m.mostSpecificTypes(types), typing
+}
+
+// writtenGenerals lists what the generalizations sym writes name.
+func (m *Model) writtenGenerals(sym *symbols.Symbol) []*symbols.Symbol {
+	var out []*symbols.Symbol
+	for _, rel := range RelationshipsOf(sym) {
+		if rel == nil || rel.Target == nil || !GeneralizationKind(rel.Kind) {
+			continue
+		}
+		if target := m.RelationshipTarget(sym, rel); target != nil {
+			out = append(out, target)
+		}
+	}
+	return out
 }
 
 // FeatureTypeSetWithImplied is FeatureTypeSet plus the types the implied specializations of

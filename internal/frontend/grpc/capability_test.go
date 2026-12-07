@@ -469,6 +469,7 @@ func TestImportDiagramStructureCapabilityIsTheNewest(t *testing.T) {
 		CapabilitySymbolAnnotatingMetadata, CapabilitySymbolLookupKind, CapabilitySymbolMemberDirection,
 		CapabilityCoordinateFrameValues, CapabilityQueryResultView, CapabilityRenderNodeShape,
 		CapabilityElementPropertiesImplied, CapabilityGraphCutoffWarnings, CapabilityUnitSystem,
+		CapabilitySymbolWrittenFacts, CapabilitySymbolDerivedReads,
 		CapabilityImportDiagramStructure,
 	}
 	if len(all) < len(want) || !slices.Equal(all[len(all)-len(want):], want) {

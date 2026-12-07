@@ -182,6 +182,8 @@ What a request asks for is fixed per capability:
 | `element_properties_implied` | Request-interpretation capability: ignore `GetElementPropertiesRequest.include_implied`, so no element owns an implied relationship and each states `isImpliedIncluded` false. |
 | `symbol_member_direction` | Request-interpretation capability: ignore `GetSymbolRequest.member_of`, so `SymbolInfo.metadata["direction"]` stays the feature's own direction. |
 | `graph_cutoff_warnings` | Response-population capability: omit the `graph-object-bound`, `graph-depth-bound` and `graph-recursive-type` warnings of an `InstantiateResponse` whose graph was cut short; no request asks for them. |
+| `symbol_written_facts` | Response-population capability: omit the written facts of `SymbolInfo` (`short_name`, `owner_id`, `metaclass`, `is_individual`, `is_composite`, `is_reference`, `is_end`, `value`, `documentation`, `comments`, `textual_representations`, `annotated_element_ids`, `annotating`). |
+| `symbol_derived_reads` | Request-interpretation capability: ignore `GetSymbolRequest.properties` and `all_supertypes`, so `SymbolInfo.properties`, `SymbolInfo.all_supertypes` and `SymbolResponse.excluded_documents` stay empty. |
 | `feature_values` | Response-population capability: omit instance feature values; no request asks for them. |
 | `enum_values` | Response-population capability: encode enum values as unsupported nulls; no request asks for them. |
 | `unset_value` | Response-population capability: encode unset values as unsupported nulls; no request asks for them. |

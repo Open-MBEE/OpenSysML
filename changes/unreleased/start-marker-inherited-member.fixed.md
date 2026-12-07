@@ -1,0 +1,1 @@
+- A `first x;` start marker no longer hides the member it names when the body inherits that member. Under `action def Derived :> Base { first step; }`, a read of `d.step` failed with a missing feature and `GetSymbol` left `step` out of `Derived`'s members; the inherited action is a member again, as is the library's `start` beside `first start;`.

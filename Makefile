@@ -817,6 +817,7 @@ scripts-coverage: ## Run the repository scripts and their tests under coverage a
 	@echo "Running the repository scripts with coverage..."
 	$(PYTHON) -m coverage erase --rcfile=scripts/coverage-scripts.ini
 	$(SCRIPTS_COVERAGE) scripts/changelog-test.py
+	$(SCRIPTS_COVERAGE) scripts/migration-acceptance-test.py
 	$(SCRIPTS_COVERAGE) scripts/changelog.py check
 	$(SCRIPTS_COVERAGE) scripts/spec_compliance-test.py
 	$(SCRIPTS_COVERAGE) scripts/spec_compliance.py check

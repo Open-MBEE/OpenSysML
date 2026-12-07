@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace OpenMBEE.OpenSysML;
 
 /// <summary>
@@ -29,4 +31,24 @@ public sealed class SymbolOptions
     /// <see cref="Capabilities.SymbolNameResolution"/> is asked by reported id.
     /// </summary>
     public bool ResolveName { get; init; }
+
+    /// <summary>
+    /// The metamodel properties to derive on the symbol, by name (<c>ownedElement</c>, <c>type</c>, …), as
+    /// <see cref="Model.ElementPropertiesAsync"/> derives them. Naming any needs the <see cref="Capabilities.SymbolDerivedReads"/>
+    /// capability; none are derived when the list is empty, which is what keeps a plain lookup cheap.
+    /// </summary>
+    public IReadOnlyList<string> Properties { get; init; } = [];
+
+    /// <summary>
+    /// Whether the derived <see cref="Properties"/> include the relationships the metamodel implies beside the written ones.
+    /// It needs the <see cref="Capabilities.SymbolDerivedReads"/> capability and, with <see cref="Properties"/> named, the
+    /// <see cref="Capabilities.ElementPropertiesImplied"/> one.
+    /// </summary>
+    public bool IncludeImplied { get; init; }
+
+    /// <summary>
+    /// Whether to report every direct and indirect supertype in <see cref="Symbol.AllSupertypes"/>. It needs the
+    /// <see cref="Capabilities.SymbolDerivedReads"/> capability.
+    /// </summary>
+    public bool AllSupertypes { get; init; }
 }

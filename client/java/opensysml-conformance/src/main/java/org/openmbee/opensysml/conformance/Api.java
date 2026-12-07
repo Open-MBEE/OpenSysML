@@ -428,10 +428,21 @@ final class Api {
         SymbolOptions.defaults()
             .withLibraryMembers(request.getIncludeLibraryMembers())
             .byReportedId(!request.getResolveName())
-            .lookup(Lookup.of(request.getLookup()));
+            .lookup(Lookup.of(request.getLookup()))
+            .withProperties(request.getPropertiesList())
+            .withImplied(request.getIncludeImplied())
+            .withAllSupertypes(request.getAllSupertypes());
     try {
       Symbol symbol = model.symbol(request.getSymbolId(), options);
-      return SymbolResponse.newBuilder().setSymbol(Rendering.symbol(symbol)).build();
+      SymbolResponse.Builder response =
+          SymbolResponse.newBuilder().setSymbol(Rendering.symbol(symbol));
+      for (ElementProperties.ExcludedDocument excluded : symbol.excludedDocuments()) {
+        response.addExcludedDocuments(
+            org.openmbee.opensysml.proto.ExcludedDocument.newBuilder()
+                .setDocument(excluded.document())
+                .setError(excluded.error()));
+      }
+      return response.build();
     } catch (ModelException e) {
       return SymbolResponse.newBuilder().setError(e.getMessage()).build();
     }

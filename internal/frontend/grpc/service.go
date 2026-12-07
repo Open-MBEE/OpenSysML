@@ -193,6 +193,14 @@ const CapabilitySymbolLookupKind = "symbol_lookup_kind"
 // GetSymbolRequest.member_of, reporting a feature's direction relative to that type.
 const CapabilitySymbolMemberDirection = "symbol_member_direction"
 
+// CapabilitySymbolWrittenFacts names the capability of reporting what a declaration writes of itself on
+// SymbolInfo: short name, owner, metaclass, the feature flags, the value part and the owned annotations.
+const CapabilitySymbolWrittenFacts = "symbol_written_facts"
+
+// CapabilitySymbolDerivedReads names the capability of honouring GetSymbolRequest.properties and
+// all_supertypes: derived reads answered on SymbolInfo only when the request names them.
+const CapabilitySymbolDerivedReads = "symbol_derived_reads"
+
 // CapabilityUnsetValue names the capability of reporting a valueless feature of
 // a value type as Value.unset, rather than as the empty object it materializes.
 const CapabilityUnsetValue = "unset_value"
@@ -519,6 +527,8 @@ var capabilities = []string{
 	CapabilityElementPropertiesImplied,
 	CapabilityGraphCutoffWarnings,
 	CapabilityUnitSystem,
+	CapabilitySymbolWrittenFacts,
+	CapabilitySymbolDerivedReads,
 	CapabilityImportDiagramStructure,
 }
 
@@ -1277,7 +1287,29 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 		return nil, statusErrorf(connect.CodeNotFound, msgModelNotFound, req.ModelHash)
 	}
 
+	for _, name := range req.Properties {
+		if strings.TrimSpace(name) == "" {
+			return nil, statusError(connect.CodeInvalidArgument, "a property name is empty")
+		}
+	}
+	derived := s.capabilities.has(CapabilitySymbolDerivedReads)
+	var reader *elementReader
+	if derived && len(req.Properties) > 0 {
+		reader = cached.elementReader()
+		if req.IncludeImplied && s.capabilities.has(CapabilityElementPropertiesImplied) {
+			reader = cached.impliedElementReader()
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
 	syms := s.lookupSymbol(cached, req)
+	if len(syms) == 0 && reader != nil && reader.idsRefusal == nil && !s.looksUpSymbolByName(req) {
+		// A relationship a property read answered is no member of any scope: the reader holds it by its id.
+		if sym, ok := reader.ids.Symbol(req.SymbolId); ok {
+			syms = []*symbols.Symbol{sym}
+		}
+	}
 	if len(syms) == 0 {
 		if req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID && s.capabilities.has(CapabilitySymbolLookupKind) {
 			if err := cached.UnrecordedID(req.SymbolId); err != nil {
@@ -1302,11 +1334,20 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 		}
 		opts.MemberOf = owners[0]
 	}
+	opts.AllSupertypes = derived && req.AllSupertypes
 
 	// Convert first match to proto
-	return &pb.SymbolResponse{
-		Symbol: s.symbolToProtoWith(syms[0], cached.SymbolContext(), opts),
-	}, nil
+	info := s.symbolToProtoWith(syms[0], cached.SymbolContext(), opts)
+	resp := &pb.SymbolResponse{Symbol: info}
+	if reader != nil {
+		if info.Id == "" {
+			// Found by the reader's id alone, which is the one it reads again under.
+			info.Id = req.SymbolId
+		}
+		info.Properties = reader.symbolProperties(syms[0], info.Id, req.Properties)
+		resp.ExcludedDocuments = reader.exclusions
+	}
+	return resp, nil
 }
 
 // GetDiagnostics retrieves all diagnostics for a parsed model (parser + semantic passes)
@@ -2071,6 +2112,12 @@ func resolveEvent(lookup func(string) []*symbols.Symbol, action *symbols.Symbol,
 		}
 	}
 	return nil
+}
+
+// looksUpSymbolByName reports whether the request reads its symbol as a qualified name alone, which no element id
+// answers; one stating no kind reads a name first and then an id, with resolve_name or without.
+func (s *Service) looksUpSymbolByName(req *pb.GetSymbolRequest) bool {
+	return s.capabilities.has(CapabilitySymbolLookupKind) && req.Lookup == pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME
 }
 
 // lookupSymbol finds what a GetSymbol request names, as the kind it states or name first.

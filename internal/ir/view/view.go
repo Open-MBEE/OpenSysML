@@ -434,6 +434,9 @@ type Node struct {
 	// Geometry is where the element is drawn, from the Layout annotation that
 	// positions it in this view; nil leaves the placement to the writer.
 	Geometry *Geometry
+	// Rank is the node's place among the siblings a Rank of the view orders, from 1;
+	// siblings sharing a value share a rank, and 0 is an unranked node, drawn last.
+	Rank int `json:",omitempty"`
 	// Style is how the element is drawn, from the Style annotation colouring it
 	// in this view, or from its verdict; nil leaves the look to the drawing style.
 	Style *Style
@@ -646,6 +649,9 @@ type Rendering struct {
 	// Canvas is the drawing surface the view states, nil for a view stating
 	// none.
 	Canvas *Canvas
+	// Direction is the flow direction the view's Arrangement states, empty for none;
+	// a direction a rendering is written with takes its place.
+	Direction Direction
 	// Notes are the note boxes drawn on the canvas, anchored to a node or free,
 	// in the order the nodes they annotate are drawn, free ones last.
 	Notes []Note
@@ -872,6 +878,8 @@ func (r *Renderer) render(view *symbols.Symbol, drawn *Drawn, query bool) (*Rend
 	case KindTree, KindInterconnection, KindState, KindAction, KindCase, KindMixed, KindRequirement, KindDefinition, KindPackage:
 		// The graph-shaped kinds are drawn on a canvas; a table or sequence is not.
 		out.Canvas = r.canvasOf(view, out)
+		out.Direction = r.directionOf(view, out)
+		r.noteUnrankedKind(view, kind, out)
 		out.Frame = r.frameOf(view)
 		r.notesOf(view, view, "", out)
 		r.picturesOf(view, out)

@@ -323,6 +323,20 @@ A member is fetched as a feature of the symbol that lists it, so its
 looked up on its own with `model.symbol("Demo::CmdPort::cmd")`. This needs the service's
 `symbol_member_direction` capability; an older service reports the declared direction.
 
+A symbol also reports what its declaration writes: `short_name`, `owner_id`, `metaclass`,
+`is_individual`, `is_composite`, `is_reference` and `is_end` (each `None` where the metaclass has
+no such feature), `value` (`is_default`, `is_initial`, `expression_id`; `None` when no value is
+written), `documentation`, `comments`, `textual_representations` and `annotated_element_ids`.
+These need the service's `symbol_written_facts` capability and read empty without it.
+
+Derived reads are made only when asked for:
+`model.get(name="P::A", properties=["ownedMember"], all_supertypes=True)` fills
+`Symbol.derived_properties`, decoded as `element_properties` decodes them, and
+`Symbol.all_supertypes`. They need `symbol_derived_reads`; a service without it is refused
+rather than answered without them.
+`Symbol.excluded_documents` lists the documents those properties were derived without, each
+with why, as `ElementProperties.excluded_documents` does.
+
 ::: opensysml.Symbol
     options:
       heading_level: 3

@@ -24,6 +24,7 @@ func (r *Renderer) renderMixed(view *symbols.Symbol, exposed []*symbols.Symbol, 
 	w.rememberCaseNodes()
 	w.membershipEdges()
 	w.referenceEdges()
+	rerank(out.Roots)
 }
 
 // mixedWalk tracks the nodes and deferred structural work of one mixed rendering.

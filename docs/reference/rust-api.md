@@ -122,7 +122,12 @@ let car = model.symbol("Demo::Car")?;
 for child in car.children()? { }       // one call per level
 car.members();                         // own then inherited, each with inherited_from and library
 car.withheld_library_members();        // standard-library members left out, until:
-model.symbol_with("Demo::Car", &SymbolOptions { include_library_members: true })?;
+model.symbol_with("Demo::Car", &SymbolOptions { include_library_members: true, ..Default::default() })?;
+car.short_name(); car.owner_id(); car.metaclass();   // written facts, with no extra call
+let derived = model.symbol_with("Demo::Car", &SymbolOptions {
+    properties: vec!["ownedElement".into()], all_supertypes: true, ..Default::default()
+})?;
+derived.property("ownedElement");      // derived only because it was named
 model.symbol_by_name("Demo::Car")?;            // only as a qualified name
 model.symbol_by_element_id("Demo::Car::@3")?;  // only as an id the service reported
 
@@ -147,7 +152,16 @@ children, members and specialization targets asks by element id, and a service w
 `inherited_members()`, `withheld_library_members()`, `annotating_metadata_ids()` and
 `annotating_metadata()`, the metadata usages annotating it, `about` ones written elsewhere
 included (`symbol_with` and `include_library_members` need the `symbol_members` capability,
-`annotating_metadata()` needs `symbol_annotating_metadata`); `Instance` exposes
+`annotating_metadata()` needs `symbol_annotating_metadata`). Under `symbol_written_facts` it
+also reads what the declaration writes: `short_name()`, `owner_id()`, `metaclass()`,
+`is_individual()`, `is_composite()`, `is_reference()`, `is_end()` (`None` where the metaclass has
+no such feature), `declared_value()`, `documentation()`, `comments()`, `textual_representations()`,
+`annotated_element_ids()` and `annotating()`. `SymbolOptions::properties`, `include_implied` and
+`all_supertypes` (`symbol_derived_reads`; `include_implied` with `properties` also needs
+`element_properties_implied`) derive the named metamodel properties on the symbol,
+read with `properties()`, `property(name)`, `all_supertypes()` and `excluded_documents()`;
+nothing is derived unless asked. `Instance` exposes
+`Instance` exposes
 `id()`, `type_symbol_id()`, `feature_values()` and `feature(name)`; `FeatureValue`
 exposes `name()`, `value()`, `values()`, `materialized()` and `error()`, which is
 how a feature the service could not compute is told apart from one it computed as
