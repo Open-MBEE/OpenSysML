@@ -120,3 +120,38 @@ func TestImplicitSubsettingBesideAModelPackageOfALibraryName(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A copy standing in for a bundled file and a plain package of its name are two loaded
+// declarations: a name is ambiguous between them, and only the copy is reported as a replacement.
+func TestStandInBesideALoadedPackageOfItsNameStaysAmbiguous(t *testing.T) {
+	ws := NewWorkspace()
+	ws.Open("file:///copy.sysml", ws.LibraryDocument("OpenSysML Libraries/QVTSView.sysml").Content, 1)
+	ws.Open("file:///plain.sysml", []byte("package QVTSView { part def Outcome; }"), 1)
+	if !ws.StandsIn("file:///copy.sysml") {
+		t.Fatal("the copy does not stand in for the bundled file")
+	}
+	err := ws.Read(func(r *Reading) error {
+		idx := r.Index()
+		for _, name := range []string{"QVTSView", "QVTSView::Outcome"} {
+			if got := idx.LookupQualified(name); len(got) != 2 {
+				t.Errorf("LookupQualified(%s) = %d elements, want the two loaded", name, len(got))
+			}
+			if got := idx.LookupUniqueCandidates(name); len(got) != 2 {
+				t.Errorf("LookupUniqueCandidates(%s) = %d elements, want the two loaded", name, len(got))
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reported []string
+	for _, f := range ws.WorkspaceFindings() {
+		if f.Diagnostic.Code == "library-replaced" {
+			reported = append(reported, f.Document)
+		}
+	}
+	if !slices.Equal(reported, []string{"file:///copy.sysml"}) {
+		t.Errorf("library-replaced on %v, want the copy alone", reported)
+	}
+}

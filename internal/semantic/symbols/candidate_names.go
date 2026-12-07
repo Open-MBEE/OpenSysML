@@ -103,8 +103,14 @@ func (idx *Index) pastFilterByNameLookup(fqn string, syms []*Symbol) ([]*Symbol,
 // workspace document declares too: that declaration replaces the library's, so the name is its to read.
 func (idx *Index) replacesLibrary(fqn string, syms []*Symbol) bool {
 	root, _, _ := strings.Cut(fqn, "::")
-	return slices.ContainsFunc(syms, idx.inLibrary) &&
-		slices.ContainsFunc(idx.fqn.at(root), func(sym *Symbol) bool { return !idx.inLibrary(sym) })
+	return slices.ContainsFunc(syms, idx.bundled) &&
+		slices.ContainsFunc(idx.fqn.at(root), func(sym *Symbol) bool { return !idx.bundled(sym) })
+}
+
+// bundled reports whether a library document that no loaded document stands in for declares sym:
+// a stand-in is a loaded declaration, which another loaded one does not replace.
+func (idx *Index) bundled(sym *Symbol) bool {
+	return idx.inLibrary(sym) && !idx.LibraryDocumentOf(sym.DocName).StandIn
 }
 
 // BelowWorkspaceRoot reports whether fqn names a member of a root namespace a workspace
@@ -126,7 +132,7 @@ func (idx *Index) workspaceOwners(lookup *sharedNameLookup, ns string) (out []*S
 	sep := lastSeparator(ns)
 	if sep < 0 {
 		for _, root := range idx.fqn.at(ns) {
-			if !idx.inLibrary(root) {
+			if !idx.bundled(root) {
 				out = append(out, root)
 			}
 		}

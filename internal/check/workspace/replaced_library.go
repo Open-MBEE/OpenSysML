@@ -53,8 +53,10 @@ func ReplacedLibraries(idx *symbols.Index, digest func(doc string) string) []Fin
 				return true
 			}
 			for _, library := range idx.LookupLibrary(sym.Name) {
-				if library.Kind == symbols.SymbolPackage && idx.IsLibraryDocument(library.DocName) {
-					same := CompareDigests(digest(doc), idx.LibraryDocumentOf(library.DocName).Digest)
+				record := idx.LibraryDocumentOf(library.DocName)
+				// A stand-in is a loaded declaration: a name is ambiguous between it and this one.
+				if library.Kind == symbols.SymbolPackage && idx.IsLibraryDocument(library.DocName) && !record.StandIn {
+					same := CompareDigests(digest(doc), record.Digest)
 					out = append(out, Replacement(sym, library.DocName, same))
 					break
 				}
