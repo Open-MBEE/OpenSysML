@@ -129,22 +129,24 @@ func (m *Model) parameterTypeViolations(sym, target *symbols.Symbol, ref ast.Nod
 }
 
 // typesRelated reports whether a and b are related: one specializes the other, or one is a
-// union with an alternative related to the other, whose values it admits.
-func (m *Model) typesRelated(a, b *symbols.Symbol, unioning map[*symbols.Symbol]bool) bool {
+// union with an alternative related to the other, whose values it admits. comparing holds the
+// pairs under comparison, so that a union among its own alternatives ends the walk.
+func (m *Model) typesRelated(a, b *symbols.Symbol, comparing map[[2]*symbols.Symbol]bool) bool {
 	if m.Conforms(a, b) || m.Conforms(b, a) {
 		return true
 	}
-	if unioning == nil {
-		unioning = make(map[*symbols.Symbol]bool)
+	if comparing[[2]*symbols.Symbol{a, b}] || comparing[[2]*symbols.Symbol{b, a}] {
+		return false
 	}
+	if comparing == nil {
+		comparing = make(map[[2]*symbols.Symbol]bool)
+	}
+	comparing[[2]*symbols.Symbol{a, b}] = true
+	defer delete(comparing, [2]*symbols.Symbol{a, b})
 	for _, pair := range [][2]*symbols.Symbol{{a, b}, {b, a}} {
 		union, other := pair[0], pair[1]
-		if unioning[union] {
-			continue
-		}
-		unioning[union] = true
 		for _, alternative := range m.UnioningTypes(union) {
-			if m.typesRelated(alternative, other, unioning) {
+			if m.typesRelated(alternative, other, comparing) {
 				return true
 			}
 		}

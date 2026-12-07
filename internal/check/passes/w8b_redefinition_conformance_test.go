@@ -569,6 +569,14 @@ func TestW8BParameterTypeConflict(t *testing.T) {
 		{"no alternative of a union", `attribute def IorS unions Integer, String; calc def U { in v : IorS; }
 			calc def G :> U { in w : Boolean :>> v; w }`,
 			[]string{"w is typed by Boolean, P::U::v by IorS"}},
+		{"unions sharing a later alternative", `attribute def IorS unions Integer, String; attribute def BorS unions Boolean, String;
+			calc def U { in v : IorS; } calc def G :> U { in w : BorS :>> v; 1 }
+			calc def V { in v : BorS; } calc def H :> V { in w : IorS :>> v; 1 }`, nil},
+		{"unions sharing no alternative", `attribute def IorS unions Integer, String; attribute def Tag; attribute def BorT unions Boolean, Tag;
+			calc def U { in v : IorS; } calc def G :> U { in w : BorT :>> v; 1 }`,
+			[]string{"w is typed by BorT, P::U::v by IorS"}},
+		{"clause qualified by short name", `calc def S1 { in a : Integer; in <p> one : String; } calc def S2 { in <p> two : Integer; in t : Integer; }
+			calc def G :> S1, S2 { in x : Integer :>> S2::p; x }`, nil},
 		{"clause by short name", `calc def S { in <p1> one : Integer; in <p2> other : String; }
 			calc def G :> S { in x : String :>> p2; x }`, nil},
 		{"action parameter", `action def A { in a : Boolean; } action def B :> A { in b : Integer; }`, nil},
