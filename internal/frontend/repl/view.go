@@ -201,20 +201,25 @@ func (s *Session) ViewSites() (view.Sites, error) {
 // typed at the prompt is placed in the session itself, which no file names.
 func (s *Session) sessionLocator(typed bool) view.Locator {
 	indexes := map[int]*source.LineIndex{}
+	var session *source.LineIndex
 	return func(origin view.Origin) (string, source.Pos, bool) {
 		if !origin.Located() {
 			return "", source.Pos{}, false
 		}
 		file := s.sessionSourceFile(origin.Doc, origin.Span)
 		if file == "" && typed && origin.Doc == docName {
-			file = docName
+			// What was typed is one document of every submission, so its line counts from the first.
+			if session == nil {
+				session = source.NewLineIndex([]byte(s.joined()))
+			}
+			return docName, session.PosAt(origin.Span.Offset), true
 		}
 		if file == "" {
 			return "", source.Pos{}, false
 		}
 		if origin.Doc == docName {
 			sn, start := s.snippetAt(origin.Span.Offset)
-			if sn.origin == "" && !typed {
+			if sn.origin == "" {
 				return "", source.Pos{}, false
 			}
 			lines := indexes[start]

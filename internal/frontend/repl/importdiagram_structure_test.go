@@ -89,3 +89,17 @@ func TestImportDiagramPlacesAnInheritedMemberThatWasTyped(t *testing.T) {
 		}
 	}
 }
+
+// What was typed is one document of every submission, so a cell links the line counted from the first.
+func TestRenderDrawioLinksTheSessionLineOfALaterSubmission(t *testing.T) {
+	s := NewSession()
+	for _, src := range []string{"package Spare {\n\tpart def Valve;\n}", diagramPlant, diagramPlantViews} {
+		if errs := errorDiagnostics(s.Submit(src).Diagnostics); len(errs) > 0 {
+			t.Fatalf("model has errors: %v", errs)
+		}
+	}
+	drawn := run(t, s, "%render "+diagramView+" drawio")
+	if !strings.Contains(drawn, `fqn="Plant::Loop" kind="part def" view="PlantViews::loopView" render="depth=0" link="&lt;repl&gt;:7"`) {
+		t.Errorf("the loop is declared on line 7 of the session, which its cell does not link:\n%s", drawn)
+	}
+}
