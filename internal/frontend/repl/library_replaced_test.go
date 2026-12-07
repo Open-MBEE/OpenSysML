@@ -2,6 +2,7 @@ package repl
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -161,5 +162,37 @@ func TestLibraryReplacedNoticeFailsNothingAndIsQuietable(t *testing.T) {
 		if lines := strings.Join(s.DiagnosticLines(), "\n"); strings.Contains(lines, "library-replaced") {
 			t.Errorf("strict=%v: a quiet session reports the notice:\n%s", strict, lines)
 		}
+	}
+}
+
+// A dependency of a project a pattern matches is exempt as one of a named project is; the
+// project's own file of a library package's name is still reported.
+func TestReplacementByADependencyOfAProjectAPatternMatchesIsNotReported(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		path func(dir string) string
+	}{
+		{"named", func(dir string) string { return filepath.Join(dir, "app") }},
+		{"pattern", func(dir string) string { return filepath.Join(dir, "a*") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := NewSession()
+			dir := t.TempDir()
+			app := filepath.Join(dir, "app")
+			writeFile(t, filepath.Join(app, ".project.json"), `{"name": "App", "version": "1.0.0", "usage": [{"resource": "pkg:sysand/acme/views"}]}`)
+			own := writeFile(t, filepath.Join(app, "scalars.sysml"), "package ScalarValues { attribute def Integer; }\n")
+			writeFile(t, filepath.Join(app, ".sysand", "lib", "views", ".project.json"), `{"name": "Views", "publisher": "acme", "version": "1.0.0"}`)
+			used := writeFile(t, filepath.Join(app, ".sysand", "lib", "views", "QVTSView.sysml"), string(s.ws.LibraryDocument(bundledQVTSView).Content))
+			if _, err := s.LoadPaths([]string{tc.path(dir)}); err != nil {
+				t.Fatal(err)
+			}
+			if files := s.Files(); !slices.Contains(files, used) || !slices.Contains(files, own) {
+				t.Fatalf("files = %v, want the project's and its dependency's", files)
+			}
+			notices := replacedNotices(s)
+			if len(notices) != 1 || notices[0].File != own {
+				t.Errorf("library-replaced notices = %+v, want one, on %s", notices, own)
+			}
+		})
 	}
 }

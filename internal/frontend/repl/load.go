@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/notebook"
@@ -60,7 +61,7 @@ func (s *Session) loadPathsReport(paths []string, opts loadOptions) (LoadReport,
 	if err != nil {
 		return LoadReport{}, err
 	}
-	s.noteDependencies(paths)
+	s.noteDependencies(paths, files)
 	read, err := s.readSources(files, opts)
 	if err != nil {
 		return LoadReport{}, err
@@ -78,15 +79,26 @@ func (s *Session) loadPathsReport(paths []string, opts loadOptions) (LoadReport,
 	return LoadReport{Loaded: loaded, Found: found, Declared: declared, Errors: s.hasAnalysisErrors()}, nil
 }
 
-// noteDependencies records the files of the installed projects the projects around paths use.
-func (s *Session) noteDependencies(paths []string) {
-	for _, used := range s.discovery().Around(expandHomes(paths)).Used {
-		for _, file := range used.Files() {
-			if s.dependencies == nil {
-				s.dependencies = map[string]bool{}
-				s.ws.SetDependencies(func() map[string]bool { return s.dependencies })
+// noteDependencies records the files of the installed projects used by the project around each of
+// the paths and of the files they expand to: a pattern names its projects only through those files.
+func (s *Session) noteDependencies(paths, files []string) {
+	d := s.discovery()
+	asked := map[string]bool{}
+	for _, path := range slices.Concat(expandHomes(paths), files) {
+		// One project at a time: a dependency loaded beside its user is still that user's.
+		enclosing := project.EnclosingProjects(path)
+		if project.IsStdin(path) || len(enclosing) == 0 || asked[enclosing[0]] {
+			continue
+		}
+		asked[enclosing[0]] = true
+		for _, used := range d.Around([]string{path}).Used {
+			for _, file := range used.Files() {
+				if s.dependencies == nil {
+					s.dependencies = map[string]bool{}
+					s.ws.SetDependencies(func() map[string]bool { return s.dependencies })
+				}
+				s.dependencies[file] = true
 			}
-			s.dependencies[file] = true
 		}
 	}
 }
