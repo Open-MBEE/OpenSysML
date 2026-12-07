@@ -81228,7 +81228,7 @@ namespace OpenMBEE.OpenSysML.Wire {
     private readonly pbc::RepeatedField<string> unknown_ = new pbc::RepeatedField<string>();
     /// <summary>
     /// Ids of cells naming no element; nothing is created for them. With structure,
-    /// the ones left after the shapes and lines the import declares.
+    /// the ones no shape or line was read from; one read and then refused is in notices.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
@@ -81243,7 +81243,8 @@ namespace OpenMBEE.OpenSysML.Wire {
     private readonly pbc::RepeatedField<string> deleted_ = new pbc::RepeatedField<string>();
     /// <summary>
     /// Elements whose cells the file lost; nothing is deleted for them. With structure,
-    /// the ones left after the elements the import deletes.
+    /// each is deleted or a notice says why it is kept, so none is listed unless the file's
+    /// missing cells cannot be told from elements its export left out.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]

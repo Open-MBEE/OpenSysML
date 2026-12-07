@@ -19695,10 +19695,11 @@ type ImportDiagramResponse struct {
 	// Elements the file names that the rendering lacks; their cells are not imported.
 	Unmatched []string `protobuf:"bytes,3,rep,name=unmatched,proto3" json:"unmatched,omitempty"`
 	// Ids of cells naming no element; nothing is created for them. With structure,
-	// the ones left after the shapes and lines the import declares.
+	// the ones no shape or line was read from; one read and then refused is in notices.
 	Unknown []string `protobuf:"bytes,4,rep,name=unknown,proto3" json:"unknown,omitempty"`
 	// Elements whose cells the file lost; nothing is deleted for them. With structure,
-	// the ones left after the elements the import deletes.
+	// each is deleted or a notice says why it is kept, so none is listed unless the file's
+	// missing cells cannot be told from elements its export left out.
 	Deleted []string `protobuf:"bytes,5,rep,name=deleted,proto3" json:"deleted,omitempty"`
 	// Changes the file shows that no edit carries, a refused rename among them.
 	Notices []string `protobuf:"bytes,6,rep,name=notices,proto3" json:"notices,omitempty"`

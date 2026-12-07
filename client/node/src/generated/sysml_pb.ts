@@ -11354,7 +11354,7 @@ export type ImportDiagramResponse = Message<"sysml.ImportDiagramResponse"> & {
 
   /**
    * Ids of cells naming no element; nothing is created for them. With structure,
-   * the ones left after the shapes and lines the import declares.
+   * the ones no shape or line was read from; one read and then refused is in notices.
    *
    * @generated from field: repeated string unknown = 4;
    */
@@ -11362,7 +11362,8 @@ export type ImportDiagramResponse = Message<"sysml.ImportDiagramResponse"> & {
 
   /**
    * Elements whose cells the file lost; nothing is deleted for them. With structure,
-   * the ones left after the elements the import deletes.
+   * each is deleted or a notice says why it is kept, so none is listed unless the file's
+   * missing cells cannot be told from elements its export left out.
    *
    * @generated from field: repeated string deleted = 5;
    */
