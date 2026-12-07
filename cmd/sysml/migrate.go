@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/simresults"
@@ -116,8 +117,38 @@ func migrateFlagsMisuse(input string) error {
 	return nil
 }
 
+// withdrawMigrationSidecars removes an earlier run's report and results, so a
+// failed run leaves none to be read as its own; only a regular file no other flag names goes.
+func withdrawMigrationSidecars(inputs []string) error {
+	for _, pair := range [][2]string{{migrationReport, migrationResults}, {migrationResults, migrationReport}} {
+		sidecar := pair[0]
+		if sidecar == "" {
+			continue
+		}
+		others := append([]string{pair[1], outputPath, layoutPath}, inputs...)
+		if slices.ContainsFunc(others, func(other string) bool {
+			return other != "" && other != "-" && samePath(sidecar, other)
+		}) {
+			continue
+		}
+		target, info, err := export.Destination(sidecar)
+		if err != nil || info == nil || !info.Mode().IsRegular() {
+			continue
+		}
+		err = os.Remove(target)
+		if errors.Is(err, os.ErrPermission) {
+			// A writable file in a directory that lets none be removed is emptied, as it is written in place.
+			err = os.Truncate(target, 0)
+		}
+		if err != nil {
+			return fmt.Errorf("removing the earlier %s: %w", sidecar, err)
+		}
+	}
+	return nil
+}
+
 // migrateInput runs the migration -migrate asks for. Its report and results
-// are written by the sidecars, once the destination has taken the model.
+// are staged by the sidecars and land once the destination has taken the model.
 func migrateInput(name string, data []byte, _, to convert.Format) (produced, error) {
 	migOpts, err := migrationOptions()
 	if err != nil {
@@ -131,11 +162,11 @@ func migrateInput(name string, data []byte, _, to convert.Format) (produced, err
 		out:   migrated.Output,
 		files: migrated.Files,
 		empty: migrated.Report.NothingWritten(),
-		sidecars: func() error {
-			if err := writeMigrationReport(migrated.Report); err != nil {
+		sidecars: func(beside *besideOutput) error {
+			if err := stageMigrationReport(beside, migrated.Report); err != nil {
 				return err
 			}
-			return writeMigrationResults(migrated.Results)
+			return stageMigrationResults(beside, migrated.Results)
 		},
 	}, nil
 }
@@ -157,11 +188,11 @@ func migrationOptions() (convert.MigrateOptions, error) {
 	return convert.MigrateOptions{Layout: layout, LayoutSource: layoutPath, ImageBaseURL: imageBaseURL, Strict: strictMode, Portable: portableMode}, nil
 }
 
-// writeMigrationReport writes the report to the -migration-report file (JSON when
-// it ends in .json), or just its summary to stderr when the flag was not given.
-func writeMigrationReport(report *migrate.Report) error {
+// stageMigrationReport stages the report for the -migration-report file (JSON
+// when it ends in .json), or just its summary for stderr when the flag was not given.
+func stageMigrationReport(beside *besideOutput, report *migrate.Report) error {
 	if migrationReport == "" {
-		fmt.Fprintf(os.Stderr, "migration: %s; pass -migration-report FILE for the element-by-element report\n", report.Summary())
+		beside.notices = append(beside.notices, fmt.Sprintf("migration: %s; pass -migration-report FILE for the element-by-element report", report.Summary()))
 		return nil
 	}
 	var body bytes.Buffer
@@ -172,16 +203,12 @@ func writeMigrationReport(report *migrate.Report) error {
 	if err := write(&body); err != nil {
 		return err
 	}
-	if _, err := export.WriteFile(migrationReport, body.Bytes()); err != nil {
-		return err
-	}
-	fmt.Fprintf(os.Stderr, "wrote %s (migration report: %s)\n", migrationReport, report.Summary())
-	return nil
+	return beside.stageSidecar(migrationReport, body.Bytes(), fmt.Sprintf("migration report: %s", report.Summary()))
 }
 
-// writeMigrationResults writes the result snapshots the migration indexed to the
+// stageMigrationResults stages the result snapshots the migration indexed for the
 // -migration-results file as JSON, for -compare-results to read against the migrated model.
-func writeMigrationResults(results *simresults.Results) error {
+func stageMigrationResults(beside *besideOutput, results *simresults.Results) error {
 	if migrationResults == "" {
 		return nil
 	}
@@ -189,9 +216,17 @@ func writeMigrationResults(results *simresults.Results) error {
 	if err != nil {
 		return err
 	}
-	if _, err := export.WriteFile(migrationResults, append(body, '\n')); err != nil {
+	return beside.stageSidecar(migrationResults, append(body, '\n'), results.Summary())
+}
+
+// stageSidecar stages a migration's report or results for path, which may
+// name what is not a file, a terminal or a pipe, as the model's -o may.
+func (b *besideOutput) stageSidecar(path string, data []byte, what string) error {
+	if _, info, err := export.Destination(path); err == nil && info != nil && !info.IsDir() && !info.Mode().IsRegular() {
+		b.through = append(b.through, throughWrite{path, data})
+	} else if err := b.stage(path, data); err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "wrote %s (%s)\n", migrationResults, results.Summary())
+	b.notices = append(b.notices, fmt.Sprintf("wrote %s (%s)", path, what))
 	return nil
 }

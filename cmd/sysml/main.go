@@ -941,6 +941,9 @@ func runCLI() int {
 	}
 
 	if migrateFormat != "" {
+		if err := withdrawMigrationSidecars(args); err != nil {
+			return fail(err)
+		}
 		if queryText != "" {
 			fmt.Fprintln(os.Stderr, "sysml: -migrate and -query are mutually exclusive")
 			return 2

@@ -226,13 +226,24 @@ func pushBranch(input string, to convert.Format, ref flexo.BranchRef, verb strin
 	if len(made.files) > 0 {
 		return 0, fmt.Errorf("the migration wrote %d image file(s); a repository branch cannot hold them: -o a local file path is required", len(made.files))
 	}
-	if err := made.writeSidecars(); err != nil {
+	// The report of a migration that wrote nothing says why; any other lands once the branch has the model.
+	var beside besideOutput
+	if err := made.stageSidecars(&beside); err != nil {
+		beside.discard()
 		return 0, err
 	}
 	if made.empty != "" {
+		if err := beside.commit(); err != nil {
+			return 0, err
+		}
 		return 0, fmt.Errorf("%s; the branch is left as it was", made.empty)
 	}
-	return pushGraph(repo, ref, scope, made.out, fmt.Sprintf("sysml %s %s", verb, to), state, statePath)
+	status, err := pushGraph(repo, ref, scope, made.out, fmt.Sprintf("sysml %s %s", verb, to), state, statePath)
+	if err != nil || status != exitHolds {
+		beside.discard()
+		return status, err
+	}
+	return status, beside.commit()
 }
 
 // pushLibrary publishes the standard library's graph to the repository branch
