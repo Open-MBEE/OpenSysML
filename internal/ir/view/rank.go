@@ -28,31 +28,63 @@ func (k rankKey) compare(other rankKey) int {
 	return 0
 }
 
-// directionOf is the direction view states with an Arrangement annotation,
-// empty for a view stating none and for a rendering outside any view.
-func (r *Renderer) directionOf(view *symbols.Symbol, out *Rendering) Direction {
-	site, ok := r.model.ArrangementOf(view)
-	if !ok {
-		return ""
+// statingViews is view and then the views it specializes or is typed by, nearest
+// first: what view states itself applies before what a definition states for it.
+func (r *Renderer) statingViews(view *symbols.Symbol) []*symbols.Symbol {
+	if view == nil {
+		return nil
 	}
-	r.noteLayoutProblems(site, view, out)
-	if site.Arrangement == nil || site.Arrangement.Direction == "" {
-		return ""
+	out := []*symbols.Symbol{view}
+	for _, super := range r.model.AllSupertypes(view) {
+		if semantics.IsView(super) {
+			out = append(out, super)
+		}
 	}
-	direction, ok := ParseDirection(site.Arrangement.Direction)
-	if !ok {
-		out.Notices = append(out.Notices, fmt.Sprintf("Arrangement annotation of %s %s is not applied: %s is no direction a view is drawn in",
-			declKind(view), r.notationName(view), site.Arrangement.Direction))
-	}
-	return direction
+	return out
 }
 
-// ranksOf is the attributes view's Rank annotations rank its elements by, in
-// the order stated; one that does not read is reported and ranks nothing.
+// directionOf is the direction an Arrangement annotation states for view: its
+// own, else that of the nearest view it specializes or is typed by that states
+// one. It is empty where none does and for a rendering outside any view.
+func (r *Renderer) directionOf(view *symbols.Symbol, out *Rendering) Direction {
+	for _, stating := range r.statingViews(view) {
+		site, ok := r.model.ArrangementOf(stating)
+		if !ok {
+			continue
+		}
+		r.noteLayoutProblems(site, stating, out)
+		if site.Arrangement == nil || site.Arrangement.Direction == "" {
+			continue
+		}
+		direction, ok := ParseDirection(site.Arrangement.Direction)
+		if !ok {
+			out.Notices = append(out.Notices, fmt.Sprintf("Arrangement annotation of %s %s is not applied: %s is no direction a view is drawn in",
+				declKind(stating), r.notationName(stating), site.Arrangement.Direction))
+		}
+		return direction
+	}
+	return ""
+}
+
+// rankSitesOf is the Rank annotations that rank view's elements and the view
+// stating them: view's own, else those of the nearest view it specializes or is
+// typed by that states any.
+func (r *Renderer) rankSitesOf(view *symbols.Symbol) ([]*semantics.LayoutSite, *symbols.Symbol) {
+	for _, stating := range r.statingViews(view) {
+		if sites := r.model.RanksOf(stating); len(sites) > 0 {
+			return sites, stating
+		}
+	}
+	return nil, nil
+}
+
+// ranksOf is the attributes the Rank annotations for view rank its elements by,
+// in the order stated; one that does not read is reported and ranks nothing.
 func (r *Renderer) ranksOf(view *symbols.Symbol, out *Rendering) []*semantics.Rank {
 	var ranks []*semantics.Rank
-	for _, site := range r.model.RanksOf(view) {
-		r.noteLayoutProblems(site, view, out)
+	sites, stating := r.rankSitesOf(view)
+	for _, site := range sites {
+		r.noteLayoutProblems(site, stating, out)
 		if site.Rank != nil {
 			ranks = append(ranks, site.Rank)
 		}
@@ -60,14 +92,15 @@ func (r *Renderer) ranksOf(view *symbols.Symbol, out *Rendering) []*semantics.Ra
 	return ranks
 }
 
-// noteUnrankedKind reports the Rank annotations of a view whose rendering
+// noteUnrankedKind reports the Rank annotations for a view whose rendering
 // orders no siblings by them: only the interconnection walk does.
 func (r *Renderer) noteUnrankedKind(view *symbols.Symbol, kind Kind, out *Rendering) {
-	if kind == KindInterconnection || kind == KindMixed || len(r.model.RanksOf(view)) == 0 {
+	sites, stating := r.rankSitesOf(view)
+	if kind == KindInterconnection || kind == KindMixed || len(sites) == 0 {
 		return
 	}
 	out.Notices = append(out.Notices, fmt.Sprintf("Rank annotation of %s %s is not applied: a %s rendering ranks no elements",
-		declKind(view), r.notationName(view), kind))
+		declKind(stating), r.notationName(stating), kind))
 }
 
 // rank records the first of the view's Rank annotations whose attribute sym's

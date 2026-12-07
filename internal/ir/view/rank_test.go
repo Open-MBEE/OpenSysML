@@ -371,3 +371,40 @@ func plainY(t *testing.T, plain, id string) float64 {
 	t.Fatalf("node %s is not in:\n%s", id, plain)
 	return 0
 }
+
+// What a view definition states with Arrangement and Rank holds for a view
+// typed by it, and what the view states itself takes its place.
+func TestArrangementAndRankOfADefinitionReachItsUsages(t *testing.T) {
+	byTier, byStage := []string{"c", "b", "a"}, []string{"a", "c", "b"}
+	for _, tc := range []struct {
+		view      string
+		direction Direction
+		order     []string
+	}{
+		{"fromDefinition", DirectionTopBottom, byTier},
+		{"fromInherited", DirectionTopBottom, byTier},
+		{"own", DirectionRightLeft, byStage},
+		{"both", DirectionRightLeft, byStage},
+		{"directionOnly", DirectionBottomTop, byTier},
+	} {
+		t.Run(tc.view, func(t *testing.T) {
+			rendering := render(t, "ranked-definition.sysml", "Typed::"+tc.view)
+			if rendering.Direction != tc.direction {
+				t.Errorf("direction = %q, want %q", rendering.Direction, tc.direction)
+			}
+			sys := findNode(t, rendering.Roots, "Typed::sys")
+			if got := childNames(sys); !slices.Equal(got, tc.order) {
+				t.Errorf("siblings = %v, want %v", got, tc.order)
+			}
+			for i, child := range sys.Children {
+				if child.Rank != i+1 {
+					t.Errorf("%s has rank %d, want %d", child.Name, child.Rank, i+1)
+				}
+			}
+			wantContains(t, "mermaid", rendering.Mermaid(), "flowchart "+string(tc.direction)+"\n", "~~~")
+			if len(rendering.Notices) != 0 {
+				t.Errorf("notices = %v", rendering.Notices)
+			}
+		})
+	}
+}
