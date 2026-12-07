@@ -79,8 +79,12 @@ func TestQueryNamesTheLoadedPackageOfABundledLibraryName(t *testing.T) {
 			}
 			for _, name := range tc.none {
 				out, _, err := s.RunMeta(`%run-query inline Named(qualifiedName = "` + name + `")`)
-				if got := strings.Join(out, "\n"); err == nil && !strings.Contains(got, "names no element") {
-					t.Errorf("%s is answered, want no element:\n%s", name, got)
+				got := strings.Join(out, "\n")
+				if err != nil {
+					got += "\n" + err.Error()
+				}
+				if !strings.Contains(got, "names no element") {
+					t.Errorf("%s: want the query to name no element, got:\n%s", name, got)
 				}
 			}
 			notices := replacedNotices(s)
