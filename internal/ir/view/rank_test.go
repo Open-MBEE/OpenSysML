@@ -1,7 +1,10 @@
 package view
 
 import (
+	"math"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -250,4 +253,37 @@ func TestMixedRenderingKeepsRankOrder(t *testing.T) {
 			t.Errorf("rank links = %v, want %v among them", links, want)
 		}
 	}
+}
+
+// The layered layout an orthogonal DOT drawing pins its nodes from takes the rank links.
+func TestOrthogonalDOTLaysRankedSiblingsOutInOrder(t *testing.T) {
+	installedDot(t)
+	rendering := render(t, "ranked-siblings.sysml", "Ranked::ranked")
+	dot, err := rendering.DOTWith(Options{Lines: LinesOrtho})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The view is arranged bottom to top, so each rank is pinned above the one before.
+	last := math.Inf(-1)
+	for _, name := range []string{"a", "c", "m", "l", "u1"} {
+		y := pinnedY(t, dot, findNode(t, rendering.Roots, name).ID)
+		if y <= last {
+			t.Errorf("%s is pinned at y %v, not past the rank before it (%v)", name, y, last)
+		}
+		last = y
+	}
+}
+
+// pinnedY is the y a DOT drawing pins the node id at.
+func pinnedY(t *testing.T, dot, id string) float64 {
+	t.Helper()
+	match := regexp.MustCompile(`(?m)^\s*"` + regexp.QuoteMeta(id) + `" \[.*pos="[^,"]+,([^!"]+)!"`).FindStringSubmatch(dot)
+	if match == nil {
+		t.Fatalf("node %s is not pinned in:\n%s", id, dot)
+	}
+	y, err := strconv.ParseFloat(match[1], 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return y
 }

@@ -95,6 +95,9 @@ func (r *Rendering) layered(a *arranger, direction Direction) (map[string]drawio
 	for _, edge := range r.Edges {
 		g.Edges = append(g.Edges, layout.Edge{From: edge.From, To: edge.To})
 	}
+	for _, link := range r.rankLinks() {
+		g.Edges = append(g.Edges, layout.Edge{From: link.From, To: link.To})
+	}
 	placed, err := layout.Place(path, g)
 	if err != nil {
 		return nil, fmt.Sprintf("lines ortho laid out on a grid, not layered: %v", err)

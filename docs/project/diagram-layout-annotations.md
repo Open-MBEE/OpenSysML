@@ -303,7 +303,8 @@ view layers {
   `lhead`/`ltail`), D2 `a -> b: { style.opacity: 0 }`, PlantUML `a -[hidden]-> b`.
   They are no edges of the rendering: the text form, the structured data and the edge
   counts are unchanged, and a DOT drawing whose nodes are positioned writes none, since
-  a `Layout` already says where each node is. The structured data carries the
+  a `Layout` already says where each node is; an orthogonal DOT drawing of an
+  unpositioned view lays its nodes out with them before it pins each one. The structured data carries the
   `direction` of the rendering and the `rank` number of each ranked node.
 
 ## Semantics
