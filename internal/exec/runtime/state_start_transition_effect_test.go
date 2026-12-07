@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -94,22 +95,27 @@ func TestStartTransitionStartsTheMachineAndRunsItsEffect(t *testing.T) {
 // The effect of a nested state's `start` transition writes that state's own attribute, so
 // the guard reading it afterwards sees the new value.
 func TestNestedStartTransitionEffectWritesItsStatesAttribute(t *testing.T) {
-	for name, start := range map[string]string{
-		"start shot":   "transition first start do assign n := n + 10 then inner;",
-		"entry action": "entry action boot; transition first boot do assign n := n + 10 then inner;",
+	const sequential, parallel = "state outer {", "state outer parallel { state other; state region {"
+	for name, tc := range map[string]struct{ open, start string }{
+		"start shot":   {sequential, "transition first start do assign n := n + 10 then inner;"},
+		"entry action": {sequential, "entry action boot; transition first boot do assign n := n + 10 then inner;"},
+		// A substate of a parallel state starts as one of its regions and still owns its attributes.
+		"start shot in a parallel substate":   {parallel, "transition first start do assign n := n + 10 then inner;"},
+		"entry action in a parallel substate": {parallel, "entry action boot; transition first boot do assign n := n + 10 then inner;"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			closing := strings.Repeat("}", strings.Count(tc.open, "{"))
 			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package test {
 				private import ScalarValues::*;
 				state Machine {
 					entry; then outer;
-					state outer {
+					`+tc.open+`
 						attribute n : Integer = 1;
 						state inner;
 						state big;
-						`+start+`
+						`+tc.start+`
 						transition first inner if n > 5 then big;
-					}
+					`+closing+`
 				}
 			}`))
 			sym := findSymbolByName(idx.DocumentRoot("<test>"), "Machine", ast.DefState)
@@ -130,8 +136,8 @@ func TestNestedStartTransitionEffectWritesItsStatesAttribute(t *testing.T) {
 			for _, state := range exec.ActiveLeaves() {
 				leaves = append(leaves, state.Name)
 			}
-			if fmt.Sprint(leaves) != "[big]" {
-				t.Errorf("the machine rests in %v, want [big]: the effect's write to n was lost", leaves)
+			if !slices.Contains(leaves, "big") {
+				t.Errorf("the machine rests in %v, want big among them: the effect's write to n was lost", leaves)
 			}
 		})
 	}

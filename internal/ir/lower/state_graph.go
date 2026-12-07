@@ -516,7 +516,7 @@ func (g *StateGraph) noInitialState(region *ast.StateRegion, described string) e
 // whose body it starts.
 func (g *StateGraph) ownTransitionEffects() {
 	for owner, entries := range g.EntryTransitions {
-		state := g.declaringState(owner)
+		state := g.entryState(owner)
 		if state == nil {
 			continue
 		}
