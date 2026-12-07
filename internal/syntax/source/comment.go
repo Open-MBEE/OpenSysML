@@ -105,9 +105,9 @@ func lineBreakOffset(raw string, start, end int, offsets []int, next []mappedByt
 	return from
 }
 
-// lineBreaks spells each line terminator, `\r\n`, `\r` or `\n` (KerML 1.1
+// LineBreaks spells each line terminator, `\r\n`, `\r` or `\n` (KerML 1.1
 // §8.2.2.1), as `\n`.
-func lineBreaks(raw string) string {
+func LineBreaks(raw string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(raw, "\r\n", "\n"), "\r", "\n")
 }
 
@@ -158,7 +158,7 @@ func CommentProse(raw string) string {
 			break
 		}
 	}
-	lines := strings.Split(lineBreaks(raw), "\n")
+	lines := strings.Split(LineBreaks(raw), "\n")
 	for i, line := range lines {
 		line = strings.TrimSpace(line)
 		if !block {

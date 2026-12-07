@@ -80,10 +80,42 @@ func TestReindentsCommentLinesWithTabs(t *testing.T) {
 	}
 }
 
-func TestReindentsCommentLinesWithWindowsLineEndings(t *testing.T) {
-	got := format(t, "package P {\r\ndoc /* body\r\n        * more */\r\n}\r\n")
-	if want := "package P {\r\n    doc /* body\r\n     * more */\r\n}\r\n"; got != want {
-		t.Fatalf("got:  %q\nwant: %q", got, want)
+// Every line terminator, `\r\n`, `\r` or `\n` (KerML 1.1 8.2.2.1), is one line
+// break, written in the document's dominant ending; a comment keeps its body.
+func TestReindentsCommentLinesAcrossLineTerminators(t *testing.T) {
+	for _, tc := range []struct{ name, src, want string }{{
+		name: "CRLF file",
+		src:  "package P {\r\ndoc /* body\r\n        * more */\r\n}\r\n",
+		want: "package P {\r\n    doc /* body\r\n     * more */\r\n}\r\n",
+	}, {
+		name: "bare CR before CRLF in a CRLF file",
+		src:  "package P {\r\ndoc /* first\r\r\n * second */\r\n}\r\n",
+		want: "package P {\r\n    doc /* first\r\n\r\n     * second */\r\n}\r\n",
+	}, {
+		name: "bare CR before CRLF in an LF file",
+		src:  "package P {\ndoc /* first\r\r\n * second */\n}\n",
+		want: "package P {\n    doc /* first\n\n     * second */\n}\n",
+	}, {
+		name: "bare CR",
+		src:  "package P {\ndoc /* first\r * second */\n}\n",
+		want: "package P {\n    doc /* first\n     * second */\n}\n",
+	}, {
+		name: "line note ending in a bare CR",
+		src:  "package P {\n// note\rpart p;\n}\n",
+		want: "package P {\n    // note\n    part p;\n}\n",
+	}} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := format(t, tc.src)
+			if got != tc.want {
+				t.Fatalf("got:  %q\nwant: %q", got, tc.want)
+			}
+			if again := format(t, got); again != got {
+				t.Fatalf("not idempotent, second pass: %q", again)
+			}
+			if before, after := commentBodies(tc.src), commentBodies(got); strings.Join(before, "\x00") != strings.Join(after, "\x00") {
+				t.Fatalf("comment bodies changed:\n%q\n%q", before, after)
+			}
+		})
 	}
 }
 

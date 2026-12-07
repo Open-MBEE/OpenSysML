@@ -190,11 +190,11 @@ func (f *formatter) emit(tok lexer.Token) {
 	}
 	text := f.text(tok)
 	if !keepsLineEndings(tok.Kind) {
-		text = normalizeNewlines(text, "\n")
+		text = source.LineBreaks(text)
 		if isBlockComment(tok.Kind) {
 			text = f.reindentComment(tok, text)
 		}
-		text = normalizeNewlines(text, f.nl)
+		text = strings.ReplaceAll(text, "\n", f.nl)
 	}
 	f.buf.WriteString(text)
 
@@ -293,15 +293,6 @@ func (f *formatter) trailingNewlines() int {
 // a string or unrestricted name means exactly the characters between its quotes.
 func keepsLineEndings(kind lexer.Kind) bool {
 	return kind == lexer.String || kind == lexer.UnrestrictedName
-}
-
-// normalizeNewlines rewrites the line endings inside a token's own text — a
-// multi-line note or block comment, or a line comment carrying its terminator — to nl.
-func normalizeNewlines(text, nl string) string {
-	if !strings.Contains(text, "\n") {
-		return text
-	}
-	return strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\n", nl)
 }
 
 // wantSpace reports whether whitespace the author wrote before tok is kept.
@@ -487,39 +478,28 @@ func nextSignificant(toks []lexer.Token, i int) int {
 // sameText compares two tokens' text with line endings normalized, since emitting the document's
 // dominant ending is an intended rewrite — except inside a literal, whose line endings are its value.
 func sameText(kind lexer.Kind, a, b []byte) bool {
-	if keepsLineEndings(kind) {
-		return bytes.Equal(a, b)
-	}
-	if kind == lexer.SLNote {
-		// A line comment's text includes its terminating newline, which
-		// the formatter supplies when the file did not end with one.
-		a, b = trimLineEnd(a), trimLineEnd(b)
-	}
 	if bytes.Equal(a, b) {
 		return true
 	}
-	if isBlockComment(kind) {
-		return dropLineIndents(a) == dropLineIndents(b)
-	}
-	if !bytes.Contains(a, crlf) && !bytes.Contains(b, crlf) {
+	if keepsLineEndings(kind) {
 		return false
 	}
-	return bytes.Equal(bytes.ReplaceAll(a, crlf, lf), bytes.ReplaceAll(b, crlf, lf))
-}
-
-var crlf, lf = []byte("\r\n"), []byte("\n")
-
-func trimLineEnd(text []byte) []byte {
-	if trimmed, ok := bytes.CutSuffix(text, crlf); ok {
-		return trimmed
+	x, y := source.LineBreaks(string(a)), source.LineBreaks(string(b))
+	switch {
+	case kind == lexer.SLNote:
+		// A line comment's text includes its terminating newline, which
+		// the formatter supplies when the file did not end with one.
+		x, y = strings.TrimSuffix(x, "\n"), strings.TrimSuffix(y, "\n")
+	case isBlockComment(kind):
+		x, y = dropLineIndents(x), dropLineIndents(y)
 	}
-	return bytes.TrimSuffix(text, lf)
+	return x == y
 }
 
-// dropLineIndents is a comment's text with line endings normalized and the white
-// space opening each line but its first removed: what reindentComment rewrites.
-func dropLineIndents(text []byte) string {
-	lines := strings.Split(normalizeNewlines(string(text), "\n"), "\n")
+// dropLineIndents is a comment's text, its line endings spelled `\n`, with the
+// white space opening each line but its first removed: what reindentComment rewrites.
+func dropLineIndents(text string) string {
+	lines := strings.Split(text, "\n")
 	for i := 1; i < len(lines); i++ {
 		lines[i] = strings.TrimLeft(lines[i], source.CommentSpace)
 	}
