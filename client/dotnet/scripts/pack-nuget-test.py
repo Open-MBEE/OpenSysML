@@ -98,6 +98,22 @@ class PackTest(unittest.TestCase):
             with self.assertRaises(pack.PackError):
                 pack.version_of(tag)
 
+    def test_a_nights_tag_names_the_snapshot_of_the_core_it_is_given(self):
+        self.assertEqual(pack.version_of("nightly-20261006-abc1234", "0.9.3"), "0.9.3-nightly.20261006.gabc1234")
+        for tag, core in (
+            ("nightly-20261006-abc1234", None), ("nightly-20261006-abc1234", "0.9"), ("nightly-20261006-abc1234", "0.9.3-rc.1"),
+            ("nightly-20261006-abc1234", "0.9.03"), ("nightly", "0.9.3"), ("nightly-2026106-abc1234", "0.9.3"),
+            ("nightly-20261006-ABC1234", "0.9.3"), ("nightly-20261006-", "0.9.3"), ("v" + pack.declared_version(), "0.9.3"),
+        ):
+            with self.assertRaises(pack.PackError, msg=f"{tag} {core}"):
+                pack.version_of(tag, core)
+
+    def test_a_package_version_names_the_release_its_client_starts(self):
+        self.assertEqual(pack.release_of("0.9.3"), "v0.9.3")
+        self.assertEqual(pack.release_of("0.9.0-rc.1"), "v0.9.0-rc.1")
+        night = pack.version_of("nightly-20261006-abc1234", "0.9.3")
+        self.assertEqual(pack.release_of(night), "nightly-20261006-abc1234")
+
     def test_a_binary_the_manifest_does_not_vouch_for_is_refused(self):
         tampered = os.path.join(self.release, pack.asset("linux-arm64"))
         with open(tampered, "ab") as handle:
