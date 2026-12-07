@@ -97,10 +97,11 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
     siblings.push(node);
     children.set(parent, siblings);
   }
-  // A port with nothing under it that the model leaves unplaced is a pin on its owner's border, not a node inside it.
+  // A port with nothing under it and no pin of its own, that the model leaves unplaced, is a pin on its owner's border, not a node inside it.
   const pinOnBorder = (node: RenderNode): boolean =>
     portKind(node.kind) &&
     (children.get(node.id) ?? []).length === 0 &&
+    (node.ports ?? []).length === 0 &&
     node.parent !== undefined &&
     node.parent !== node.id &&
     byId.has(node.parent) &&

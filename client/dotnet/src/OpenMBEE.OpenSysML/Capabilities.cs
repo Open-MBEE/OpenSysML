@@ -210,6 +210,11 @@ public sealed class Capabilities : IEquatable<Capabilities>
     public const string ImportAuthoring = "import_authoring";
 
     /// <summary>
+    /// Names the ImportDiagram RPC, which imports an edited draw.io file of a view as layout annotations and renames.
+    /// </summary>
+    public const string ImportDiagram = "import_diagram";
+
+    /// <summary>
     /// Names the ImportData RPC, which sets the feature values a CSV, TSV, JSON or JSON Lines file assigns,
     /// one row per element.
     /// </summary>

@@ -36,6 +36,10 @@ type apiJSONGraphStructure struct {
 	annotationsByLibrary        map[*symbols.Symbol][]metamodel.Element
 	annotationsOutside          bool
 	annotationsComplete         bool
+	featuringsOnce              sync.Once
+	featuringsByFeature         map[int][]metamodel.Element
+	featuringsOutside           bool
+	featuringsComplete          bool
 	catalogOnce                 sync.Once
 	catalog                     *identity.Catalog
 }
@@ -110,6 +114,60 @@ func (s *apiJSONGraphStructure) indexAnnotations() {
 		}
 	}
 	s.annotationsComplete = true
+}
+
+// StandaloneTypeFeaturings lists the TypeFeaturing relationships that feature element without
+// being owned by it, in graph order; nothing is answered when a featured feature is not placed.
+func (s *apiJSONGraphStructure) StandaloneTypeFeaturings(element metamodel.Element) ([]metamodel.Element, bool) {
+	position, placed := s.position(element)
+	s.featuringsOnce.Do(s.indexStandaloneTypeFeaturings)
+	if !s.featuringsComplete {
+		return nil, false
+	}
+	if !placed {
+		// A library element reached through the library: a declaration naming one by a name
+		// the graph does not resolve may feature it.
+		return nil, !s.featuringsOutside
+	}
+	return s.featuringsByFeature[position], true
+}
+
+func (s *apiJSONGraphStructure) indexStandaloneTypeFeaturings() {
+	s.featuringsByFeature = make(map[int][]metamodel.Element)
+	for _, subject := range s.index.subjects {
+		class, ok := s.metaclass(subject)
+		if !ok || !s.Specializes(class, "TypeFeaturing") {
+			continue
+		}
+		featuring, ok := s.element(subject)
+		if !ok {
+			return
+		}
+		owners := s.graph.ObjectsView(subject, apiJSONSysMLPredicate("owningFeatureOfType"))
+		for _, object := range s.graph.ObjectsView(subject, apiJSONSysMLPredicate("featureOfType")) {
+			if object.IsLiteral() {
+				// A name the graph does not resolve is a feature outside it.
+				s.featuringsOutside = true
+				continue
+			}
+			if slices.Contains(owners, object) {
+				continue
+			}
+			feature, ok := s.element(object)
+			if !ok {
+				// A feature another document declares is not written, so only an element
+				// outside the graph can be the one featured.
+				s.featuringsOutside = true
+				continue
+			}
+			position, ok := s.position(feature)
+			if !ok {
+				return
+			}
+			s.featuringsByFeature[position] = append(s.featuringsByFeature[position], featuring)
+		}
+	}
+	s.featuringsComplete = true
 }
 
 // LibraryMember is the library symbol whose membership a library reference names: the member

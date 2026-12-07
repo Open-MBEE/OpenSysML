@@ -10,11 +10,11 @@ use crate::capabilities::{
     CAPABILITY_CONVERT_PROJECTION, CAPABILITY_DOCUMENT_QUERY, CAPABILITY_ELEMENT_PROPERTIES,
     CAPABILITY_ELEMENT_PROPERTIES_IMPLIED, CAPABILITY_ENGINES, CAPABILITY_ENUM_VALUES,
     CAPABILITY_EXPORT_GRAPHS, CAPABILITY_FUNCTION_VALUES, CAPABILITY_IMPORT_DATA,
-    CAPABILITY_INFINITY_VALUE, CAPABILITY_INLINE_DOCUMENT_QUERY, CAPABILITY_INLINE_LANGUAGE,
-    CAPABILITY_MEASUREMENT_REFS, CAPABILITY_METAOBJECT_VALUES, CAPABILITY_MIGRATE,
-    CAPABILITY_OSLC_QUERY, CAPABILITY_PARSE_SOURCES, CAPABILITY_PARSE_SOURCES_AFFECTED,
-    CAPABILITY_PARSE_SOURCES_KEEP, CAPABILITY_PERFORMER, CAPABILITY_QUERY,
-    CAPABILITY_QUERY_ORDER_BY, CAPABILITY_RATIONAL_VALUES, CAPABILITY_RECORD_RUN,
+    CAPABILITY_IMPORT_DIAGRAM, CAPABILITY_INFINITY_VALUE, CAPABILITY_INLINE_DOCUMENT_QUERY,
+    CAPABILITY_INLINE_LANGUAGE, CAPABILITY_MEASUREMENT_REFS, CAPABILITY_METAOBJECT_VALUES,
+    CAPABILITY_MIGRATE, CAPABILITY_OSLC_QUERY, CAPABILITY_PARSE_SOURCES,
+    CAPABILITY_PARSE_SOURCES_AFFECTED, CAPABILITY_PARSE_SOURCES_KEEP, CAPABILITY_PERFORMER,
+    CAPABILITY_QUERY, CAPABILITY_QUERY_ORDER_BY, CAPABILITY_RATIONAL_VALUES, CAPABILITY_RECORD_RUN,
     CAPABILITY_RENDER_DOCUMENT, CAPABILITY_RENDER_DOCUMENT_ASCIIDOC,
     CAPABILITY_RENDER_DOCUMENT_HTML, CAPABILITY_RUNS, CAPABILITY_SCHEDULE,
     CAPABILITY_SCHEDULE_EXPLORE, CAPABILITY_SELF_CHECK, CAPABILITY_SET_VALUES,
@@ -40,11 +40,12 @@ use crate::migration::{
 };
 use crate::query::{elements_of, Query, QueryElement};
 use crate::results::{
-    analysis_of, calc_of, comparison_of, diagnostics_of, exploration_of, import_result_of,
-    recording_of, runs_of, satisfaction_of, self_check_of, single_verdict, sweep_of, validation_of,
-    value_map, ActionRun, AnalysisResult, CalcResult, Comparison, EngineInfo, Exploration,
-    ExploredResponse, ImportResult, Recording, RunsResult, Satisfaction, SelfCheckResult, StateRun,
-    SweepRange, SweepTable, Validation, Verdict, ENGINE_AUTO, ENGINE_EXPLORE, QUESTION_EVALUATE,
+    analysis_of, calc_of, comparison_of, diagnostics_of, diagram_import_result_of, exploration_of,
+    import_result_of, recording_of, runs_of, satisfaction_of, self_check_of, single_verdict,
+    sweep_of, validation_of, value_map, ActionRun, AnalysisResult, CalcResult, Comparison,
+    DiagramImportResult, EngineInfo, Exploration, ExploredResponse, ImportResult, Recording,
+    RunsResult, Satisfaction, SelfCheckResult, StateRun, SweepRange, SweepTable, Validation,
+    Verdict, ENGINE_AUTO, ENGINE_EXPLORE, QUESTION_EVALUATE,
 };
 use crate::sources::{documents_to_wire, SourceDocument};
 use crate::wire;
@@ -1515,6 +1516,19 @@ pub struct DataImportOptions {
     pub accept_documents: bool,
 }
 
+/// Options of [`Connection::import_diagram`].
+#[derive(Clone, Debug, Default)]
+pub struct DiagramImportOptions {
+    /// The page imported, by the view's qualified name; the file's only page when unset.
+    pub view: Option<String>,
+    /// Write each annotation beside the element it is about rather than in the view's body.
+    pub inline: bool,
+    /// Report the edits and the notation they amount to, changing nothing.
+    pub dry_run: bool,
+    /// Accept every edited document of a model of several.
+    pub accept_documents: bool,
+}
+
 /// Options of [`Connection::compare_results`]: which configurations, how many
 /// runs, how seeded and what to observe.
 #[derive(Clone, Debug, Default)]
@@ -1563,6 +1577,28 @@ impl Connection {
         };
         let response = self.gated_rpc("ImportData", request, &capabilities)?;
         import_result_of(response)
+    }
+
+    /// Imports an edited draw.io file of a view as layout annotations and
+    /// renames, as `sysml -import-diagram` does.
+    pub fn import_diagram(
+        &self,
+        model_hash: &str,
+        drawio: &str,
+        options: &DiagramImportOptions,
+    ) -> Result<DiagramImportResult, Error> {
+        let capabilities = vec![CAPABILITY_IMPORT_DIAGRAM];
+        self.require_all(&capabilities)?;
+        let request = wire::ImportDiagramRequest {
+            model_hash: model_hash.to_owned(),
+            content: drawio.to_owned(),
+            view: options.view.clone().unwrap_or_default(),
+            inline: options.inline,
+            dry_run: options.dry_run,
+            accept_documents: options.accept_documents,
+        };
+        let response = self.gated_rpc("ImportDiagram", request, &capabilities)?;
+        diagram_import_result_of(response)
     }
 
     /// Runs the configurations a SysML v1 tool's results sidecar indexes

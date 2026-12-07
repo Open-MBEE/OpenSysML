@@ -383,3 +383,39 @@ func TestDrawioImporterSharesOneBaseline(t *testing.T) {
 		t.Errorf("another view's page imported with %v, want a DrawioViewError naming %s", err, layoutCase.view)
 	}
 }
+
+func TestDrawioImportOfAPaletteExportTakesNoFillForAStyle(t *testing.T) {
+	rendering, options := renderWithSites(t, layoutCase.file, layoutCase.view)
+	filled := options
+	filled.Palette = PaletteOkabeIto
+	exported, err := rendering.WriteWith(FormDrawio, filled)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(exported, `palette="okabe-ito"`) || !strings.Contains(exported, "fillColor=#") {
+		t.Fatalf("the export states no palette or fills nothing:\n%s", exported)
+	}
+	for name, document := range map[string]string{
+		"untouched": exported,
+		"moved": mutateCell(t, exported, "n2", func(cell string) string {
+			return setGeometryAttr(t, cell, "y", "171.5")
+		}),
+	} {
+		file, err := ReadDrawio([]byte(document), layoutCase.view)
+		if err != nil {
+			t.Fatal(err)
+		}
+		imp, err := rendering.ImportDrawio(file, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, edit := range imp.Edits {
+			if edit.Kind == DrawioEditStyle {
+				t.Errorf("%s: the palette's fill of %s is imported as a style", name, edit.FQN)
+			}
+		}
+		if (name == "untouched") != (len(imp.Edits) == 0) {
+			t.Errorf("%s: edits %+v", name, imp.Edits)
+		}
+	}
+}

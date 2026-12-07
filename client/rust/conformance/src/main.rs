@@ -425,6 +425,7 @@ impl Runner {
             "RenderView" => self.render_view(request),
             "ExportGraphs" => self.export_graphs(request),
             "ImportData" => self.import_data(request),
+            "ImportDiagram" => self.import_diagram(request),
             "CompareResults" => self.compare_results(request),
             "CheckBehavior" => self.check_behavior(request),
             "ExecuteAction" => self.execute_action(request),
@@ -972,6 +973,38 @@ impl Runner {
                 Ok(failure) => Answer::Response(self.wire_json(
                     "sysml.ImportDataResponse",
                     &wire::ImportDataResponse {
+                        error: failure.error,
+                        diagnostics: failure.diagnostics,
+                        ..Default::default()
+                    },
+                )),
+                Err(answer) => answer,
+            },
+        }
+    }
+
+    fn import_diagram(&self, request: &DynamicMessage) -> Answer {
+        let request: wire::ImportDiagramRequest = match decode(request) {
+            Ok(request) => request,
+            Err(answer) => return answer,
+        };
+        let options = opensysml::DiagramImportOptions {
+            view: (!request.view.is_empty()).then(|| request.view.clone()),
+            inline: request.inline,
+            dry_run: request.dry_run,
+            accept_documents: request.accept_documents,
+        };
+        match self
+            .connection
+            .import_diagram(&request.model_hash, &request.content, &options)
+        {
+            Ok(result) => {
+                Answer::Response(self.wire_json("sysml.ImportDiagramResponse", result.wire()))
+            }
+            Err(error) => match Failure::of(error, self.connection.capabilities()) {
+                Ok(failure) => Answer::Response(self.wire_json(
+                    "sysml.ImportDiagramResponse",
+                    &wire::ImportDiagramResponse {
                         error: failure.error,
                         diagnostics: failure.diagnostics,
                         ..Default::default()

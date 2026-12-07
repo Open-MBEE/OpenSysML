@@ -62,6 +62,7 @@ func Register(s *mcp.Server, svc *sysmlgrpc.Service, root string) error {
 	g.registerQueries(s)
 	g.registerConversion(s)
 	g.registerImportData(s)
+	g.registerImportDiagram(s)
 	g.registerCompareResults(s)
 	return nil
 }
@@ -286,7 +287,8 @@ func result(resp proto.Message, m model) (Result, error) {
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, err
 	}
-	if m.parsed != nil {
+	// A response naming a model of its own, the edited one or none on a dry run, keeps its answer.
+	if _, own := out["modelHash"]; m.parsed != nil && !own {
 		out["modelHash"] = m.hash
 	}
 	return out, nil
@@ -533,4 +535,10 @@ func coordinateFrameText(frame *pb.CoordinateFrame) string {
 		units = append(units, axis.GetUnit())
 	}
 	return frame.GetName() + " [" + strings.Join(units, ", ") + "]"
+}
+
+// underRoot confines the picture files a call made with the returned context reads to the
+// workspace root, whatever a document given as text is named: each is judged as it is opened.
+func (g *group) underRoot(ctx context.Context) context.Context {
+	return sysmlgrpc.WithPictureGuard(ctx, g.root.Opens)
 }
