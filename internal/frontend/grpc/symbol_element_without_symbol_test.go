@@ -2,6 +2,8 @@ package grpc
 
 import (
 	"context"
+	"fmt"
+	"sync"
 	"testing"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
@@ -227,5 +229,56 @@ func TestSymbolOfAMintedMultiplicityAnswersUnderItsID(t *testing.T) {
 				t.Errorf("GetSymbol(%s, %v, %v) = %+v; want id %s owned by U::P::a", id, lookup, properties, got, id)
 			}
 		}
+	}
+}
+
+// Reading the owner of an element held by its id alone takes the lock of the model it reads: plain reads of the
+// root memberships of a model read without one document run beside the symbol reads that record each root namespace.
+func TestSymbolOwnerOfAnElementHeldByIDIsReadUnderLock(t *testing.T) {
+	const packages, iterations = 40, 2
+	doc := func(name, content string) *pb.SourceDocument {
+		return &pb.SourceDocument{Source: &pb.SourceDocument_Content{Content: content}, Name: name}
+	}
+	documents := []*pb.SourceDocument{doc("bad.sysml", "package Bad { part def ; ; }}")}
+	for p := range packages {
+		documents = append(documents, doc(fmt.Sprintf("p%d.sysml", p), fmt.Sprintf("package P%d { part p; }\n", p)))
+	}
+	for range iterations {
+		srv := mustNewService(t, 10)
+		parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: documents})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var wg sync.WaitGroup
+		start := make(chan struct{})
+		read := func(id, owner string) {
+			wg.Go(func() {
+				<-start
+				got, err := srv.GetSymbol(context.Background(), &pb.GetSymbolRequest{ModelHash: parsed.ModelHash, SymbolId: id})
+				if err != nil {
+					t.Errorf("GetSymbol(%s): %v", id, err)
+					return
+				}
+				if got.Symbol == nil || got.Symbol.Id != id || got.Symbol.OwnerId != owner {
+					t.Errorf("GetSymbol(%s) = %+v; want id %s, owner_id %q", id, got, id, owner)
+				}
+			})
+		}
+		for p := range packages {
+			name := fmt.Sprintf("P%d", p)
+			read(name+"_om", name+"_ns")
+			read(name, "")
+			read(name+"::p", name)
+			wg.Go(func() {
+				<-start
+				id := name + "__p_om"
+				req := &pb.GetElementPropertiesRequest{ModelHash: parsed.ModelHash, ElementId: id, Properties: []string{"owner"}}
+				if got, err := srv.GetElementProperties(context.Background(), req); err != nil || got.Error != "" {
+					t.Errorf("GetElementProperties(%s) = %+v, %v", id, got, err)
+				}
+			})
+		}
+		close(start)
+		wg.Wait()
 	}
 }

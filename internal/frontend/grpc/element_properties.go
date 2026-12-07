@@ -129,13 +129,22 @@ func (r *elementReader) symbolProperties(sym *symbols.Symbol, id string, names [
 
 // ownerID is the id the reader holds the owner sym's declaration states under, "" when it states none: what
 // names the owner of an element held by its id alone in a model whose own identities do not reach that owner.
+// The owner is read from the model's symbol context under its lock, the id from the reader's under r.mu.
 func (r *elementReader) ownerID(sym *symbols.Symbol) string {
-	owners, ok := r.model.SymbolContext().Semantics.StatedReflectiveElements(sym, "owner")
+	owners, ok := r.statedOwners(sym)
 	if !ok || len(owners) == 0 {
 		return ""
 	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	id, _ := r.ids.Of(owners[0])
 	return id
+}
+
+func (r *elementReader) statedOwners(sym *symbols.Symbol) ([]*symbols.Symbol, bool) {
+	sc := r.model.SymbolContext()
+	defer sc.Lock()()
+	return sc.Semantics.StatedReflectiveElements(sym, "owner")
 }
 
 // readsLibraryElement reports whether id read as an element id, stated so or not, is an element of the
