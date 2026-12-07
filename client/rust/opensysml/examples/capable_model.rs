@@ -110,6 +110,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         &EvalOptions {
             context: Some("Vehicles::sedan".to_owned()),
             subject: None,
+            ..EvalOptions::default()
         },
     )?;
     println!("mass in Vehicles::sedan => {:?}", scoped.result);

@@ -2591,6 +2591,53 @@ class ApiIntegrationTest {
     assertEquals(StatusCode.NOT_FOUND, missing.status());
   }
 
+  private static final String UNIT_SYSTEM_MODEL =
+      """
+      package U {
+        private import SI::*;
+        private import ISQ::*;
+        calc def Total { return : LengthValue = 1 [m] + 1 [m]; }
+        action def Sum { out total : LengthValue = 1 [m] + 1 [m]; }
+        analysis def Reach { out reach : LengthValue = 1 [m] + 1 [m]; }
+      }
+      """;
+
+  private static String unitOf(Value value) {
+    if (value instanceof Value.Sequence sequence) {
+      assertEquals(1, sequence.elements().size());
+      return unitOf(sequence.elements().get(0));
+    }
+    String unit = ((Value.QuantityValue) value).quantity().unit().orElseThrow();
+    return unit.substring(unit.lastIndexOf(':') + 1);
+  }
+
+  @Test
+  void resultsAreReportedInTheUnitSystemNamed() {
+    assertTrue(connection.capabilities().has(Capabilities.UNIT_SYSTEM));
+    Model asComputed = connection.parse(UNIT_SYSTEM_MODEL);
+    assertEquals(Optional.empty(), asComputed.unitSystem());
+    Model customary = asComputed.withUnitSystem("us-customary");
+    assertEquals(Optional.of("us-customary"), customary.unitSystem());
+    assertEquals(Optional.of("us-customary"), customary.withEngine("auto").unitSystem());
+
+    for (Map.Entry<Model, String> reported :
+        Map.of(asComputed, "m", asComputed.withUnitSystem("si"), "m", customary, "ft").entrySet()) {
+      Model model = reported.getKey();
+      String unit = reported.getValue();
+      String system = model.unitSystem().orElse("none");
+      assertEquals(unit, unitOf(model.evalInContext("1 [m] + 1 [m]", "U::Total")), system);
+      assertEquals(unit, unitOf(model.evaluateCalc("U::Total", List.of()).value().orElseThrow()), system);
+      assertEquals(unit, unitOf(model.executeAction("U::Sum").outputs().get("total")), system);
+      assertEquals(unit, unitOf(model.runAnalysis("U::Reach").outputs().get("reach")), system);
+    }
+
+    ServiceException unknown =
+        assertThrows(
+            ServiceException.class,
+            () -> asComputed.withUnitSystem("imperial").evaluateCalc("U::Total", List.of()));
+    assertEquals(StatusCode.INVALID_ARGUMENT, unknown.status());
+  }
+
   @Test
   void theNewReadsAreRefusedBeforeAskingAServiceWithoutTheirCapabilities() throws Exception {
     HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -2637,6 +2684,10 @@ class ApiIntegrationTest {
       assertEquals(
           Capabilities.INSTANCE_PATHS,
           assertThrows(CapabilityException.class, () -> model.instancePaths(1)).capability());
+      assertEquals(
+          Capabilities.UNIT_SYSTEM,
+          assertThrows(CapabilityException.class, () -> model.withUnitSystem("us-customary"))
+              .capability());
     } finally {
       server.stop(0);
     }

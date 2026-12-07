@@ -153,8 +153,13 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `element_properties` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties_implied` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `graph_cutoff_warnings` | bound | not bound | not bound | not bound | not bound | not bound | not bound | not bound |
+| `unit_system` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_annotating_metadata` | bound | bound | bound | bound | bound | not bound | not bound | bound |
 | `symbol_member_direction` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
+
+All eight clients bind the `unit_system` request option with the same name and default. Only the .NET client
+also reports the system an answer names (`UnitSystem` on its result types), because its conformance tests
+require every response field to be reachable through the API.
 
 
 ## Request options

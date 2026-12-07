@@ -313,6 +313,10 @@ Beside the model reads above, the client covers every RPC the service offers:
   back in `finalTime`), `seed`, `draws` (`"random"`, `"min"`, `"max"` or
   `"average"`) and `clockStep` — and `runAnalysis` takes `toolDryRun` to preview
   the first external tool call instead of making it;
+- **`unitSystem`** (`"si"` or `"us-customary"`) on `evaluate`, `calc`, `executeAction`,
+  `exploreAction`, `runAnalysis` and `exploreAnalysis` reports every computed quantity in
+  that system; it is off by default, changes no value or verdict, and is refused before
+  the call by a service without the `unit_system` capability;
 - **`model.verifyConstraint`/`verifyRequirement`/`verifySatisfaction`/`satisfied`,
   `validateInstance`, `calc`, `runAnalysis`, `runSweep`** (ranges as
   `parameter → [from, to]` or `[from, to, step]`), all taking `engine`,

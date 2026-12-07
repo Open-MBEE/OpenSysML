@@ -384,6 +384,53 @@ handing `MassValue`s to `RealFunctions::sum`, declared over `Real`, draws the va
 `Bound features should have conforming types` at the argument, as the SysML v2 pilot reports it;
 `QuantityCalculations::sum` is the sum declared over quantities, and takes them silently.
 
+### Choosing a unit system
+
+A sum or difference is in its left operand's unit, so `1 ['in'] + 25.4 [mm]` is `2.0 ['in']`
+and `25.4 [mm] + 1 ['in']` is `50.8 [mm]`, while a product, quotient or power is in the coherent
+SI unit. `sysml -unit-system si` or `-unit-system us-customary` reports every computed quantity
+in one system instead, whatever the expression's shape; it is off unless asked for, and the
+output without it is unchanged. It is a reporting setting: the model evaluates exactly as it does
+without it, and the conversion is made when a result is shown, so no value and no verdict
+depends on the system. `QuantityCalculations::ToInteger(1 [ft] + 1 [ft])` and
+`(1 [ft] + 1 [ft]).num` are `2` under either system, as they are without the flag, and a
+constraint that reads them holds or fails the same way.
+
+| Expression | No flag | `-unit-system si` | `-unit-system us-customary` |
+|---|---|---|---|
+| `1 ['in'] + 25.4 [mm]` | `2.0 ['in']` | `0.0508 [SI::m]` | `1/6 [USCustomaryUnits::ft]` |
+| `25.4 [mm] + 1 ['in']` | `50.8 [mm]` | `0.0508 [SI::m]` | `1/6 [USCustomaryUnits::ft]` |
+| `(3 [ft]) ** 2` | `0.83612736 [SI::'m²']` | `0.83612736 [SI::'m²']` | `9.0 [USCustomaryUnits::'ft²']` |
+| `20 ['°C'] + 5 [K]` | `25 ['°C']` | `25 ['°C']` | `45.0 [USCustomaryUnits::'°R']` |
+| `1 [ft] + 1 [ft]` | `2 [ft]` | `0.6096 [SI::m]` | `2 [ft]` |
+| `2 [A] * 3 [s]` | `6 [SI::C]` | `6 [SI::C]` | `6 [SI::C]` |
+
+A result already in a unit of the system's scale keeps the unit it has: a temperature difference
+in `°C` is a kelvin by another name, and a sum of feet is already in feet. Under `us-customary` a
+result is reported in the unit of `USCustomaryUnits` preferred for its quantity
+kind: `ft`, `lb`, `lbf`, `°R`, `ft²`, `ft³`, `ft/s`, `ft/s²`, `ft⋅lbf`, `lbf⋅ft`, `ft⋅lbf/s`,
+`lbf/in²`, `lb/ft³`, `ft³/s`, `lb/s` and `lbf⋅s/ft²`. The conversion factors are the library's
+own. A dimension the system has no preferred unit for, electric charge above, stays in the
+coherent SI unit. Where two units share a dimension the declared type of the feature holding the
+result decides: `attribute e : EnergyValue = 10 [lbf] * 2 [ft]` is `20.0 [USCustomaryUnits::'ft⋅lbf']`
+and the same product held as a `MomentOfForceValue` is `20.0 [USCustomaryUnits::'lbf⋅ft']`. A
+bare `10 [lbf] * 2 [ft]` states no kind, so the system does not guess one: it stays
+`27.116361312 [SI::'kg⋅m²⋅s⁻²']`, as without the flag. A result in one named unit states its kind
+by that unit: `1 ['ft⋅lbf'] + 1 ['ft⋅lbf']` is an energy, reported as `2 ['ft⋅lbf']` under
+`us-customary` and `2.7116361312 [SI::J]` under `si`, and `1 [J] + 1 [J]` is `2 [J]` under `si`.
+
+The system reports computed magnitudes only. A literal keeps the unit it is written in, so
+`attribute len : LengthValue = 1 [SI::m]` reads `1 [SI::m]` under either system.
+`QuantityCalculations::ConvertQuantity(x, mm)` answers in `mm`: it is the local override when
+the system's unit is not the one wanted. A point on a scale (`20 ['°C_abs']`), a cyclic value, a
+vector measured in a coordinate frame, a tensor built over a measurement reference and a number
+of dimension one keep their own references; a computed vector or tensor that states none is
+reported component by component. A magnitude the system's unit cannot hold within the run's
+integer bound is reported as evaluated. The service takes the same setting as `unit_system` on
+`Evaluate`, `EvaluateCalc`, `ExecuteAction` and `RunAnalysis`, and the MCP `evaluate`,
+`evaluate_calc`, `execute_action` and `run_analysis` tools as `unitSystem`; each names the system
+in its answer.
+
 ## Arrays, sets and tensors
 
 **Arrays:** a `Collections::Array` is one value of a fixed shape — `dimensions` gives the length

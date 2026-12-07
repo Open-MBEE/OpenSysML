@@ -253,7 +253,14 @@ Analysis bound = model.runAnalysis("Trade::perOffset",
     AnalysisOptions.defaults()
         .withNamedArguments(Map.of("offset", new Value.IntegerValue(3)))
         .withSubject("Trade::sedan"));
+model.withUnitSystem("us-customary").evaluateCalc("Demo::reach");  // computed quantities reported in one unit system (unit_system)
 ```
+
+`Model.withUnitSystem("si")` or `("us-customary")` returns a model whose `evaluate`,
+`evaluateCalc`, `executeAction`, `exploreAction`, `runAnalysis` and `exploreAnalysis` report
+every computed quantity in that system. A model has none by default, the setting changes no
+value or verdict, and a service without the `unit_system` capability
+(`Capabilities.UNIT_SYSTEM`) refuses it before the call.
 
 `Calculation`, `Analysis` and every `Verdict` carry the `Standing` of the answer:
 which `engine` answered (`run`, `explore`, `solve`, `sweep`), the `strength` of

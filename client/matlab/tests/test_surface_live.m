@@ -203,6 +203,24 @@ function test_surface_live()
     assert_equal(~isempty(pairModel.elementProperties('Demo::Pair', 'connectorEnd').byName('connectorEnd').unsupported), ...
         true, 'undeclared property says why');
     assert_equal(conn.hasCapability('element_properties_implied'), true, 'element_properties_implied advertised');
+    assert_equal(conn.hasCapability('unit_system'), true, 'unit_system advertised');
+    units = opensysml.parseSource(conn, ['package U { private import SI::*; private import ISQ::*; ' ...
+        'calc def Total { return : LengthValue = 1 [m] + 1 [m]; } ' ...
+        'action def Sum { out total : LengthValue = 1 [m] + 1 [m]; } ' ...
+        'analysis def Reach { out reach : LengthValue = 1 [m] + 1 [m]; } }']);
+    reported = {'', 'm'; 'si', 'm'; 'us-customary', 'ft'};
+    for i = 1:size(reported, 1)
+        system = reported{i, 1};
+        label = sprintf('unitSystem ''%s'' ', system);
+        assert_equal(unitOf(units.evaluate('1 [m] + 1 [m]', 'context', 'U::Total', 'unitSystem', system)), ...
+            reported{i, 2}, [label 'evaluate']);
+        assert_equal(unitOf(units.calc('U::Total', 'unitSystem', system).value), reported{i, 2}, [label 'calc']);
+        assert_equal(unitOf(units.executeAction('U::Sum', 'unitSystem', system).outputs.total), ...
+            reported{i, 2}, [label 'executeAction']);
+        assert_equal(unitOf(units.runAnalysis('U::Reach', 'unitSystem', system).outputs.reach), ...
+            reported{i, 2}, [label 'runAnalysis']);
+    end
+    assert_equal(unitOf(units.calc('U::Total').value), 'm', 'calc reports as computed by default');
     shorthand = opensysml.parseSource(conn, ...
         'package P { action def Shorthand { action a1; action a2; first a1; then a2; } }');
     members = shorthand.elementProperties('P::Shorthand', 'ownedMember').byName('ownedMember').values;
@@ -718,4 +736,10 @@ function codes = diagnosticCodes(diags)
         d = diags{i};
         if isstruct(d) && isfield(d, 'code'), codes{i} = char(d.code); else, codes{i} = ''; end
     end
+end
+
+function unit = unitOf(value)
+    while iscell(value), value = value{1}; end
+    parts = strsplit(value.unit, '::');
+    unit = parts{end};
 end

@@ -241,7 +241,7 @@ internal static class Rendering
     internal static Wire.ExecuteActionResponse ActionRun(ActionRun run)
     {
         ArgumentNullException.ThrowIfNull(run);
-        var rendered = new Wire.ExecuteActionResponse { FinalTime = run.FinalTime, TraceDropped = run.TraceDropped };
+        var rendered = new Wire.ExecuteActionResponse { FinalTime = run.FinalTime, TraceDropped = run.TraceDropped, UnitSystem = run.UnitSystem ?? string.Empty };
         Values(rendered.Outputs, run.Outputs);
         rendered.Diagnostics.AddRange(Diagnostics(run.Diagnostics));
         Values(rendered.PerformerAttributes, run.PerformerAttributes);
@@ -469,6 +469,7 @@ internal static class Rendering
             Engine = calculation.Standing.Engine,
             Strength = calculation.Standing.Strength,
             Bounds = { Bounds(calculation.Standing) },
+            UnitSystem = calculation.UnitSystem ?? string.Empty,
         };
         if (calculation.Result is { } result)
         {
@@ -493,6 +494,7 @@ internal static class Rendering
             Engine = analysis.Standing.Engine,
             Strength = analysis.Standing.Strength,
             Bounds = { Bounds(analysis.Standing) },
+            UnitSystem = analysis.UnitSystem ?? string.Empty,
         };
         if (analysis.ToolDryRun is { } preview)
         {

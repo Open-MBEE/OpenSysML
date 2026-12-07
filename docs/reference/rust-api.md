@@ -75,6 +75,12 @@ and is started without `$OPENSYSML_GRPC_TOKEN` in its environment.
 | `apply_edits(hash, document, operations)` | one atomic batch of source-preserving edits |
 | `call(method, request)` | sends any `opensysml::wire` request message, for a field not yet wrapped |
 
+`unit_system` (`Some("si".into())` or `Some("us-customary".into())`) on `EvalOptions`,
+`RunOptions`, `CalcRunOptions` (`Model::calc_with`) and `AnalysisOptions` reports every
+computed quantity in that system. It is `None` by default, changes no value or verdict,
+and is refused before the call by a service without the `unit_system` capability
+(`CAPABILITY_UNIT_SYSTEM`).
+
 `Model::render_view(name, RenderViewPorts::Minimal)` returns a typed
 `RenderedView`; use `RenderViewPorts::Full` to include every declared port.
 `Model::render_view_showing(name, ports, &["edge-labels", "typings"])` also names

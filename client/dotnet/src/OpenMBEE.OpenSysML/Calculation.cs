@@ -37,6 +37,12 @@ public sealed record Calculation
     /// <summary>The engine that computed the answer, the strength of its evidence and the bounds it ran under.</summary>
     public Standing Standing { get; }
 
+    /// <summary>
+    /// The unit system the service reported the computed quantities in, <c>si</c> or <c>us-customary</c>; null when
+    /// <see cref="CalcOptions.UnitSystem"/> named none, and the quantities are in the units their operations gave.
+    /// </summary>
+    public string? UnitSystem { get; init; }
+
     /// <summary>The one value computed: <see cref="Result"/>, or the only output; null when there are several outputs.</summary>
     public Value? Value => Result ?? (Outputs.Count == 1 ? Outputs[0].Value : null);
 }

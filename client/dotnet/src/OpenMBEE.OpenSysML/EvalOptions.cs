@@ -18,4 +18,10 @@ public sealed class EvalOptions
     /// the subject also names the scope. Needs the <see cref="Capabilities.EvaluateSubject"/> capability.
     /// </summary>
     public string? SubjectSymbolId { get; init; }
+
+    /// <summary>
+    /// The unit system computed quantities are reported in (<c>sysml -unit-system</c>): <c>si</c> or
+    /// <c>us-customary</c>; null reports them as computed. Needs <see cref="Capabilities.UnitSystem"/>.
+    /// </summary>
+    public string? UnitSystem { get; init; }
 }

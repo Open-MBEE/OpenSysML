@@ -1639,7 +1639,10 @@ type EvaluateCalcRequest struct {
 	// invocation's parentheses, which this request does not carry.
 	Arguments []*Value `protobuf:"bytes,3,rep,name=arguments,proto3" json:"arguments,omitempty"`
 	// The engine the calculation is put to; see VerifyConstraintRequest.engine.
-	Engine        string `protobuf:"bytes,4,opt,name=engine,proto3" json:"engine,omitempty"`
+	Engine string `protobuf:"bytes,4,opt,name=engine,proto3" json:"engine,omitempty"`
+	// optional: "si" or "us-customary", the unit system computed quantities are reported
+	// in, as EvaluateRequest.unit_system; any other name is INVALID_ARGUMENT. Capability "unit_system".
+	UnitSystem    string `protobuf:"bytes,5,opt,name=unit_system,json=unitSystem,proto3" json:"unit_system,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1702,6 +1705,13 @@ func (x *EvaluateCalcRequest) GetEngine() string {
 	return ""
 }
 
+func (x *EvaluateCalcRequest) GetUnitSystem() string {
+	if x != nil {
+		return x.UnitSystem
+	}
+	return ""
+}
+
 // EvaluateCalcResponse carries what the calculation computed.
 type EvaluateCalcResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1717,9 +1727,12 @@ type EvaluateCalcResponse struct {
 	// The engine that computed the answer, the strength of its evidence and the
 	// bounds it ran under, as Verdict carries them. Empty when the request was
 	// answered before any engine was asked. Reported as the "engines" capability.
-	Engine        string   `protobuf:"bytes,6,opt,name=engine,proto3" json:"engine,omitempty"`
-	Strength      string   `protobuf:"bytes,7,opt,name=strength,proto3" json:"strength,omitempty"`
-	Bounds        []*Bound `protobuf:"bytes,8,rep,name=bounds,proto3" json:"bounds,omitempty"`
+	Engine   string   `protobuf:"bytes,6,opt,name=engine,proto3" json:"engine,omitempty"`
+	Strength string   `protobuf:"bytes,7,opt,name=strength,proto3" json:"strength,omitempty"`
+	Bounds   []*Bound `protobuf:"bytes,8,rep,name=bounds,proto3" json:"bounds,omitempty"`
+	// The unit system the run reported its computed quantities in, as the request named
+	// it; empty when it named none.
+	UnitSystem    string `protobuf:"bytes,9,opt,name=unit_system,json=unitSystem,proto3" json:"unit_system,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1808,6 +1821,13 @@ func (x *EvaluateCalcResponse) GetBounds() []*Bound {
 		return x.Bounds
 	}
 	return nil
+}
+
+func (x *EvaluateCalcResponse) GetUnitSystem() string {
+	if x != nil {
+		return x.UnitSystem
+	}
+	return ""
 }
 
 // CalcOutput is one output feature a calc usage computed.
@@ -1995,7 +2015,10 @@ type RunAnalysisRequest struct {
 	// without starting it (`sysml -tool-dry-run`); nothing the run did is kept.
 	// A run that reaches no tool call reports that in `error`. Refused under an
 	// explore schedule or engine (INVALID_ARGUMENT).
-	ToolDryRun    bool `protobuf:"varint,8,opt,name=tool_dry_run,json=toolDryRun,proto3" json:"tool_dry_run,omitempty"`
+	ToolDryRun bool `protobuf:"varint,8,opt,name=tool_dry_run,json=toolDryRun,proto3" json:"tool_dry_run,omitempty"`
+	// optional: "si" or "us-customary", the unit system computed quantities are reported
+	// in, as EvaluateRequest.unit_system; any other name is INVALID_ARGUMENT. Capability "unit_system".
+	UnitSystem    string `protobuf:"bytes,9,opt,name=unit_system,json=unitSystem,proto3" json:"unit_system,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2084,6 +2107,13 @@ func (x *RunAnalysisRequest) GetToolDryRun() bool {
 		return x.ToolDryRun
 	}
 	return false
+}
+
+func (x *RunAnalysisRequest) GetUnitSystem() string {
+	if x != nil {
+		return x.UnitSystem
+	}
+	return ""
 }
 
 // ToolDryRun is what one external tool call would be given, composed without
@@ -2507,7 +2537,10 @@ type RunAnalysisResponse struct {
 	// Set when the request asked for a tool dry run and the case reached a tool
 	// call: what the tool would have been given. The run's outputs, verdicts and
 	// instances are then empty, nothing of it having been kept.
-	ToolDryRun    *ToolDryRun `protobuf:"bytes,14,opt,name=tool_dry_run,json=toolDryRun,proto3" json:"tool_dry_run,omitempty"`
+	ToolDryRun *ToolDryRun `protobuf:"bytes,14,opt,name=tool_dry_run,json=toolDryRun,proto3" json:"tool_dry_run,omitempty"`
+	// The unit system the run reported its computed quantities in, as the request named
+	// it; empty when it named none.
+	UnitSystem    string `protobuf:"bytes,15,opt,name=unit_system,json=unitSystem,proto3" json:"unit_system,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2638,6 +2671,13 @@ func (x *RunAnalysisResponse) GetToolDryRun() *ToolDryRun {
 		return x.ToolDryRun
 	}
 	return nil
+}
+
+func (x *RunAnalysisResponse) GetUnitSystem() string {
+	if x != nil {
+		return x.UnitSystem
+	}
+	return ""
 }
 
 // ProbabilityRange is the model-draw probability of an outcome, bounded by the
@@ -5443,8 +5483,11 @@ type EvaluateRequest struct {
 	// optional: FQN to instantiate and evaluate against, so a feature reads that
 	// object's value rather than the declared default (as %eval after %instantiate)
 	SubjectSymbolId string `protobuf:"bytes,4,opt,name=subject_symbol_id,json=subjectSymbolId,proto3" json:"subject_symbol_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// optional: "si" or "us-customary", the unit system computed quantities are reported
+	// in; any other name is INVALID_ARGUMENT. Capability "unit_system".
+	UnitSystem    string `protobuf:"bytes,5,opt,name=unit_system,json=unitSystem,proto3" json:"unit_system,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EvaluateRequest) Reset() {
@@ -5505,12 +5548,22 @@ func (x *EvaluateRequest) GetSubjectSymbolId() string {
 	return ""
 }
 
+func (x *EvaluateRequest) GetUnitSystem() string {
+	if x != nil {
+		return x.UnitSystem
+	}
+	return ""
+}
+
 // EvaluateResponse contains evaluation result
 type EvaluateResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Result        *Value                 `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
-	Error         string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"` // non-empty if evaluation failed
-	Diagnostics   []*Diagnostic          `protobuf:"bytes,3,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Result      *Value                 `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
+	Error       string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"` // non-empty if evaluation failed
+	Diagnostics []*Diagnostic          `protobuf:"bytes,3,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
+	// The unit system the result was computed under, as the request named it;
+	// empty when it named none.
+	UnitSystem    string `protobuf:"bytes,4,opt,name=unit_system,json=unitSystem,proto3" json:"unit_system,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5564,6 +5617,13 @@ func (x *EvaluateResponse) GetDiagnostics() []*Diagnostic {
 		return x.Diagnostics
 	}
 	return nil
+}
+
+func (x *EvaluateResponse) GetUnitSystem() string {
+	if x != nil {
+		return x.UnitSystem
+	}
+	return ""
 }
 
 // Instance represents a runtime instance of a part/usage
@@ -6455,7 +6515,10 @@ type ExecuteActionRequest struct {
 	// definition answers to is matched by name alone, as ExecuteState's events
 	// are. Posted to the object performer_symbol_id names, as `%send` posts to
 	// one: INVALID_ARGUMENT without it.
-	Events        []string `protobuf:"bytes,11,rep,name=events,proto3" json:"events,omitempty"`
+	Events []string `protobuf:"bytes,11,rep,name=events,proto3" json:"events,omitempty"`
+	// optional: "si" or "us-customary", the unit system computed quantities are reported
+	// in, as EvaluateRequest.unit_system; any other name is INVALID_ARGUMENT. Capability "unit_system".
+	UnitSystem    string `protobuf:"bytes,12,opt,name=unit_system,json=unitSystem,proto3" json:"unit_system,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6567,6 +6630,13 @@ func (x *ExecuteActionRequest) GetEvents() []string {
 	return nil
 }
 
+func (x *ExecuteActionRequest) GetUnitSystem() string {
+	if x != nil {
+		return x.UnitSystem
+	}
+	return ""
+}
+
 // ExecuteActionResponse contains action execution results
 type ExecuteActionResponse struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
@@ -6598,7 +6668,10 @@ type ExecuteActionResponse struct {
 	// run that failed, up to the failure. Empty under an explore schedule.
 	Trace []*DocumentEvent `protobuf:"bytes,9,rep,name=trace,proto3" json:"trace,omitempty"`
 	// How many of the oldest records the service's held-events bound discarded.
-	TraceDropped  int32 `protobuf:"varint,10,opt,name=trace_dropped,json=traceDropped,proto3" json:"trace_dropped,omitempty"`
+	TraceDropped int32 `protobuf:"varint,10,opt,name=trace_dropped,json=traceDropped,proto3" json:"trace_dropped,omitempty"`
+	// The unit system the run reported its computed quantities in, as the request named
+	// it; empty when it named none.
+	UnitSystem    string `protobuf:"bytes,11,opt,name=unit_system,json=unitSystem,proto3" json:"unit_system,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6701,6 +6774,13 @@ func (x *ExecuteActionResponse) GetTraceDropped() int32 {
 		return x.TraceDropped
 	}
 	return 0
+}
+
+func (x *ExecuteActionResponse) GetUnitSystem() string {
+	if x != nil {
+		return x.UnitSystem
+	}
+	return ""
 }
 
 // ExecuteStateRequest requests state machine execution
@@ -20559,13 +20639,15 @@ const file_sysml_proto_rawDesc = "" +
 	"\vdiagnostics\x18\x05 \x03(\v2\x11.sysml.DiagnosticR\vdiagnostics\x12;\n" +
 	"\x0efailure_reason\x18\x06 \x01(\x0e2\x14.sysml.FailureReasonR\rfailureReason\x12O\n" +
 	"\x15verification_verdicts\x18\a \x03(\v2\x1a.sysml.VerificationVerdictR\x14verificationVerdicts\x12\x18\n" +
-	"\abounded\x18\b \x01(\bR\abounded\"\x95\x01\n" +
+	"\abounded\x18\b \x01(\bR\abounded\"\xb6\x01\n" +
 	"\x13EvaluateCalcRequest\x12\x1d\n" +
 	"\n" +
 	"model_hash\x18\x01 \x01(\tR\tmodelHash\x12\x1b\n" +
 	"\tsymbol_id\x18\x02 \x01(\tR\bsymbolId\x12*\n" +
 	"\targuments\x18\x03 \x03(\v2\f.sysml.ValueR\targuments\x12\x16\n" +
-	"\x06engine\x18\x04 \x01(\tR\x06engine\"\xcb\x02\n" +
+	"\x06engine\x18\x04 \x01(\tR\x06engine\x12\x1f\n" +
+	"\vunit_system\x18\x05 \x01(\tR\n" +
+	"unitSystem\"\xec\x02\n" +
 	"\x14EvaluateCalcResponse\x12$\n" +
 	"\x06result\x18\x01 \x01(\v2\f.sysml.ValueR\x06result\x12+\n" +
 	"\aoutputs\x18\x02 \x03(\v2\x11.sysml.CalcOutputR\aoutputs\x12\x14\n" +
@@ -20574,7 +20656,9 @@ const file_sysml_proto_rawDesc = "" +
 	"\x0efailure_reason\x18\x05 \x01(\x0e2\x14.sysml.FailureReasonR\rfailureReason\x12\x16\n" +
 	"\x06engine\x18\x06 \x01(\tR\x06engine\x12\x1a\n" +
 	"\bstrength\x18\a \x01(\tR\bstrength\x12$\n" +
-	"\x06bounds\x18\b \x03(\v2\f.sysml.BoundR\x06bounds\"D\n" +
+	"\x06bounds\x18\b \x03(\v2\f.sysml.BoundR\x06bounds\x12\x1f\n" +
+	"\vunit_system\x18\t \x01(\tR\n" +
+	"unitSystem\"D\n" +
 	"\n" +
 	"CalcOutput\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\"\n" +
@@ -20586,7 +20670,7 @@ const file_sysml_proto_rawDesc = "" +
 	"\x06result\x18\x03 \x01(\v2\f.sysml.ValueR\x06result\x12\x14\n" +
 	"\x05error\x18\x04 \x01(\tR\x05error\x12\x1a\n" +
 	"\bselected\x18\x05 \x01(\bR\bselected\x12\x12\n" +
-	"\x04tied\x18\x06 \x01(\bR\x04tied\"\xa7\x03\n" +
+	"\x04tied\x18\x06 \x01(\bR\x04tied\"\xc8\x03\n" +
 	"\x12RunAnalysisRequest\x12\x1d\n" +
 	"\n" +
 	"model_hash\x18\x01 \x01(\tR\tmodelHash\x12\x1b\n" +
@@ -20597,7 +20681,9 @@ const file_sysml_proto_rawDesc = "" +
 	"\bschedule\x18\x06 \x01(\tR\bschedule\x12\x16\n" +
 	"\x06engine\x18\a \x01(\tR\x06engine\x12 \n" +
 	"\ftool_dry_run\x18\b \x01(\bR\n" +
-	"toolDryRun\x1aO\n" +
+	"toolDryRun\x12\x1f\n" +
+	"\vunit_system\x18\t \x01(\tR\n" +
+	"unitSystem\x1aO\n" +
 	"\x13NamedArgumentsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\"\n" +
 	"\x05value\x18\x02 \x01(\v2\f.sysml.ValueR\x05value:\x028\x01\"\x88\x04\n" +
@@ -20637,7 +20723,7 @@ const file_sysml_proto_rawDesc = "" +
 	"\x04unit\x18\x04 \x01(\tR\x04unit\"L\n" +
 	"\x10ToolDryRunOutput\x12\x1a\n" +
 	"\bvariable\x18\x01 \x01(\tR\bvariable\x12\x1c\n" +
-	"\tparameter\x18\x02 \x01(\tR\tparameter\"\xa6\x05\n" +
+	"\tparameter\x18\x02 \x01(\tR\tparameter\"\xc7\x05\n" +
 	"\x13RunAnalysisResponse\x12+\n" +
 	"\aoutputs\x18\x01 \x03(\v2\x11.sysml.CalcOutputR\aoutputs\x12*\n" +
 	"\bverdicts\x18\x02 \x03(\v2\x0e.sysml.VerdictR\bverdicts\x12-\n" +
@@ -20654,7 +20740,9 @@ const file_sysml_proto_rawDesc = "" +
 	"\bstrength\x18\f \x01(\tR\bstrength\x12$\n" +
 	"\x06bounds\x18\r \x03(\v2\f.sysml.BoundR\x06bounds\x123\n" +
 	"\ftool_dry_run\x18\x0e \x01(\v2\x11.sysml.ToolDryRunR\n" +
-	"toolDryRun\"6\n" +
+	"toolDryRun\x12\x1f\n" +
+	"\vunit_system\x18\x0f \x01(\tR\n" +
+	"unitSystem\"6\n" +
 	"\x10ProbabilityRange\x12\x10\n" +
 	"\x03min\x18\x01 \x01(\x01R\x03min\x12\x10\n" +
 	"\x03max\x18\x02 \x01(\x01R\x03max\"\xc7\x03\n" +
@@ -20893,7 +20981,7 @@ const file_sysml_proto_rawDesc = "" +
 	"enableLint\"`\n" +
 	"\x13DiagnosticsResponse\x123\n" +
 	"\vdiagnostics\x18\x01 \x03(\v2\x11.sysml.DiagnosticR\vdiagnostics\x12\x14\n" +
-	"\x05error\x18\x02 \x01(\tR\x05error\"\xa8\x01\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error\"\xc9\x01\n" +
 	"\x0fEvaluateRequest\x12\x1d\n" +
 	"\n" +
 	"model_hash\x18\x01 \x01(\tR\tmodelHash\x12\x1e\n" +
@@ -20901,11 +20989,15 @@ const file_sysml_proto_rawDesc = "" +
 	"expression\x18\x02 \x01(\tR\n" +
 	"expression\x12*\n" +
 	"\x11context_symbol_id\x18\x03 \x01(\tR\x0fcontextSymbolId\x12*\n" +
-	"\x11subject_symbol_id\x18\x04 \x01(\tR\x0fsubjectSymbolId\"\x83\x01\n" +
+	"\x11subject_symbol_id\x18\x04 \x01(\tR\x0fsubjectSymbolId\x12\x1f\n" +
+	"\vunit_system\x18\x05 \x01(\tR\n" +
+	"unitSystem\"\xa4\x01\n" +
 	"\x10EvaluateResponse\x12$\n" +
 	"\x06result\x18\x01 \x01(\v2\f.sysml.ValueR\x06result\x12\x14\n" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x123\n" +
-	"\vdiagnostics\x18\x03 \x03(\v2\x11.sysml.DiagnosticR\vdiagnostics\"\xa4\x02\n" +
+	"\vdiagnostics\x18\x03 \x03(\v2\x11.sysml.DiagnosticR\vdiagnostics\x12\x1f\n" +
+	"\vunit_system\x18\x04 \x01(\tR\n" +
+	"unitSystem\"\xa4\x02\n" +
 	"\bInstance\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12$\n" +
 	"\x0etype_symbol_id\x18\x02 \x01(\tR\ftypeSymbolId\x12I\n" +
@@ -20969,7 +21061,7 @@ const file_sysml_proto_rawDesc = "" +
 	"\x11feature_symbol_id\x18\x02 \x01(\tR\x0ffeatureSymbolId\x12\x14\n" +
 	"\x05index\x18\x03 \x01(\x05R\x05index\x12\x1f\n" +
 	"\vinstance_id\x18\x04 \x01(\x03R\n" +
-	"instanceId\"\xe5\x03\n" +
+	"instanceId\"\x86\x04\n" +
 	"\x14ExecuteActionRequest\x12\x1d\n" +
 	"\n" +
 	"model_hash\x18\x01 \x01(\tR\tmodelHash\x12(\n" +
@@ -20984,13 +21076,15 @@ const file_sysml_proto_rawDesc = "" +
 	"clock_step\x18\t \x01(\x01R\tclockStep\x12\x14\n" +
 	"\x05trace\x18\n" +
 	" \x01(\bR\x05trace\x12\x16\n" +
-	"\x06events\x18\v \x03(\tR\x06events\x1aG\n" +
+	"\x06events\x18\v \x03(\tR\x06events\x12\x1f\n" +
+	"\vunit_system\x18\f \x01(\tR\n" +
+	"unitSystem\x1aG\n" +
 	"\vInputsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\"\n" +
 	"\x05value\x18\x02 \x01(\v2\f.sysml.ValueR\x05value:\x028\x01B\n" +
 	"\n" +
 	"\b_advanceB\a\n" +
-	"\x05_seed\"\xa7\x06\n" +
+	"\x05_seed\"\xc8\x06\n" +
 	"\x15ExecuteActionResponse\x12C\n" +
 	"\aoutputs\x18\x01 \x03(\v2).sysml.ExecuteActionResponse.OutputsEntryR\aoutputs\x12\x14\n" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x123\n" +
@@ -21003,7 +21097,9 @@ const file_sysml_proto_rawDesc = "" +
 	"\x0forder_dependent\x18\b \x03(\v20.sysml.ExecuteActionResponse.OrderDependentEntryR\x0eorderDependent\x12*\n" +
 	"\x05trace\x18\t \x03(\v2\x14.sysml.DocumentEventR\x05trace\x12#\n" +
 	"\rtrace_dropped\x18\n" +
-	" \x01(\x05R\ftraceDropped\x1aH\n" +
+	" \x01(\x05R\ftraceDropped\x12\x1f\n" +
+	"\vunit_system\x18\v \x01(\tR\n" +
+	"unitSystem\x1aH\n" +
 	"\fOutputsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\"\n" +
 	"\x05value\x18\x02 \x01(\v2\f.sysml.ValueR\x05value:\x028\x01\x1aT\n" +

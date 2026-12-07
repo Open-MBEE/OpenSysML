@@ -125,9 +125,10 @@ public final class Model {
   private final List<String> documents;
   private final List<String> affected;
   private final Optional<String> engine;
+  private final Optional<String> unitSystem;
 
   Model(Connection connection, String hash, List<Symbol> roots, List<Diagnostic> parseDiagnostics) {
-    this(connection, hash, roots, parseDiagnostics, List.of(), List.of(), Optional.empty());
+    this(connection, hash, roots, parseDiagnostics, List.of(), List.of(), Optional.empty(), Optional.empty());
   }
 
   Model(
@@ -136,7 +137,7 @@ public final class Model {
       List<Symbol> roots,
       List<Diagnostic> parseDiagnostics,
       List<String> documents) {
-    this(connection, hash, roots, parseDiagnostics, documents, List.of(), Optional.empty());
+    this(connection, hash, roots, parseDiagnostics, documents, List.of(), Optional.empty(), Optional.empty());
   }
 
   Model(
@@ -146,7 +147,7 @@ public final class Model {
       List<Diagnostic> parseDiagnostics,
       List<String> documents,
       List<String> affected) {
-    this(connection, hash, roots, parseDiagnostics, documents, affected, Optional.empty());
+    this(connection, hash, roots, parseDiagnostics, documents, affected, Optional.empty(), Optional.empty());
   }
 
   private Model(
@@ -156,7 +157,8 @@ public final class Model {
       List<Diagnostic> parseDiagnostics,
       List<String> documents,
       List<String> affected,
-      Optional<String> engine) {
+      Optional<String> engine,
+      Optional<String> unitSystem) {
     this.connection = connection;
     this.hash = hash;
     this.roots = List.copyOf(roots);
@@ -164,6 +166,7 @@ public final class Model {
     this.documents = List.copyOf(documents);
     this.affected = List.copyOf(affected);
     this.engine = engine;
+    this.unitSystem = unitSystem;
   }
 
   /**
@@ -313,7 +316,33 @@ public final class Model {
       connection.capabilities().require(Capabilities.SCHEDULE_EXPLORE);
     }
     return new Model(
-        connection, hash, roots, parseDiagnostics, documents, affected, Optional.of(engine));
+        connection, hash, roots, parseDiagnostics, documents, affected, Optional.of(engine), unitSystem);
+  }
+
+  /**
+   * The unit system this model's computed quantities are reported in.
+   *
+   * @return the unit system, absent when quantities are reported as computed
+   */
+  public Optional<String> unitSystem() {
+    return unitSystem;
+  }
+
+  /**
+   * The same model, every quantity its evaluations, calculations, action runs and analyses compute
+   * reported in one unit system ({@code sysml -unit-system}): {@code "si"} or {@code
+   * "us-customary"}. Any other name fails the call with {@link StatusCode#INVALID_ARGUMENT}.
+   *
+   * @param unitSystem the unit system
+   * @return a model bound to it
+   * @throws CapabilityException if the service does not advertise {@code unit_system}, which it
+   *     would otherwise ignore, answering in the default units
+   */
+  public Model withUnitSystem(String unitSystem) {
+    Objects.requireNonNull(unitSystem, "unitSystem");
+    connection.capabilities().require(Capabilities.UNIT_SYSTEM);
+    return new Model(
+        connection, hash, roots, parseDiagnostics, documents, affected, engine, Optional.of(unitSystem));
   }
 
   /**
@@ -941,6 +970,7 @@ public final class Model {
     options.seed().ifPresent(request::setSeed);
     options.draws().ifPresent(request::setDraws);
     request.setClockStep(options.clockStep());
+    unitSystem.ifPresent(request::setUnitSystem);
     ExecuteActionResponse response =
         connection.call("ExecuteAction", request.build(), ExecuteActionResponse.getDefaultInstance());
     if (!response.getError().isEmpty()) {
@@ -1363,6 +1393,7 @@ public final class Model {
             .setSymbolId(symbolId)
             .addAllArguments(Protos.protos(arguments, connection.capabilities()));
     engine.ifPresent(request::setEngine);
+    unitSystem.ifPresent(request::setUnitSystem);
     EvaluateCalcResponse response =
         connection.call("EvaluateCalc", request.build(), EvaluateCalcResponse.getDefaultInstance());
     failed(response.getError(), response.getFailureReason(), response.getDiagnosticsList());
@@ -1464,6 +1495,7 @@ public final class Model {
             .setToolDryRun(options.toolDryRun());
     options.subject().ifPresent(request::setSubjectSymbolId);
     engine.ifPresent(request::setEngine);
+    unitSystem.ifPresent(request::setUnitSystem);
     return connection.call("RunAnalysis", request.build(), RunAnalysisResponse.getDefaultInstance());
   }
 
@@ -2540,7 +2572,10 @@ public final class Model {
 
   private EvaluateRequest.Builder request(String expression) {
     Objects.requireNonNull(expression, NAME_EXPRESSION);
-    return EvaluateRequest.newBuilder().setModelHash(hash).setExpression(expression);
+    EvaluateRequest.Builder request =
+        EvaluateRequest.newBuilder().setModelHash(hash).setExpression(expression);
+    unitSystem.ifPresent(request::setUnitSystem);
+    return request;
   }
 
   private Value evaluated(EvaluateRequest request) {

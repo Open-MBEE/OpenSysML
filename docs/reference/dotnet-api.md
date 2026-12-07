@@ -106,6 +106,12 @@ borrows it. Each method below is one RPC:
 | Editing | `Edit()`, `ApplyEditsAsync` | an `Editor`; `EditResult` |
 | Graphs and data | `ExportGraphsAsync`, `ImportDataAsync`, `CompareResultsAsync` | `Graphs`, `ImportResult`, `Comparison` |
 
+`UnitSystem` (`"si"` or `"us-customary"`) on `EvalOptions`, `CalcOptions`, `RunOptions` and `AnalysisOptions`
+reports every computed quantity in that system. It is unset by default, changes no value or verdict, and is
+refused before the call by a service without the `unit_system` capability (`Capabilities.UnitSystem`). The answer
+names the system it is reported in as `UnitSystem` on `Evaluation`, `Calculation`, `ActionRun`, `Analysis` and
+`Exploration`, null when none was named.
+
 A `Symbol`'s `Members` are its `SymbolMember`s, own then inherited, each naming the type it is
 `InheritedFrom` (`symbol_members`); `SymbolOptions.IncludeLibraryMembers` lists the standard-library
 ones `WithheldLibraryMembers` otherwise counts, and `SymbolOptions.Lookup` (`Lookup`) states whether a

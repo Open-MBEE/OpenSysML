@@ -9,6 +9,7 @@ import {
   CAPABILITY_SYMBOL_LOOKUP_KIND,
   CAPABILITY_SYMBOL_MEMBERS,
   CAPABILITY_SYMBOL_NAME_RESOLUTION,
+  CAPABILITY_UNIT_SYSTEM,
   type ServerInfo,
   requireCapability,
   upgradeRemedy,
@@ -133,6 +134,8 @@ export interface EvalOptions {
   context?: string;
   /** FQN of a usage to instantiate and evaluate against; requires `evaluate_subject`. */
   subject?: string;
+  /** Reports every computed quantity in this unit system (`"si"` or `"us-customary"`); requires `unit_system`. */
+  unitSystem?: string;
 }
 
 /** A declared multiplicity range. A bound the service could not evaluate is empty. */
@@ -363,6 +366,10 @@ export class Model {
         upgradeRemedy(CAPABILITY_EVALUATE_SUBJECT),
       );
     }
+    const unitSystem = options.unitSystem ?? "";
+    if (unitSystem !== "") {
+      requireCapability(this.connection.info, CAPABILITY_UNIT_SYSTEM, upgradeRemedy(CAPABILITY_UNIT_SYSTEM));
+    }
     const response = await callRpc(
       this.connection.rpc.evaluate(
         {
@@ -370,6 +377,7 @@ export class Model {
           expression,
           ...(options.context === undefined ? {} : { contextSymbolId: options.context }),
           ...(options.subject === undefined ? {} : { subjectSymbolId: options.subject }),
+          unitSystem,
         },
         this.connection.callOptions(),
       ),
@@ -567,6 +575,8 @@ export class Model {
       trace?: boolean;
       /** Signals to post to the performer in order as the run waits; needs `performer`. */
       events?: readonly string[];
+      /** The unit system computed quantities are reported in (`sysml -unit-system`): si or us-customary. */
+      unitSystem?: string;
     } = {},
   ) {
     return this.connection.executeAction(this.hash, actionSymbolId, options);
@@ -579,6 +589,8 @@ export class Model {
       inputs?: Readonly<Record<string, ValueInput>>;
       schedule?: string;
       performer?: string;
+      /** The unit system computed quantities are reported in (`sysml -unit-system`): si or us-customary. */
+      unitSystem?: string;
     } = {},
   ): Promise<Exploration> {
     return this.connection.exploreAction(this.hash, actionSymbolId, options);
@@ -648,7 +660,12 @@ export class Model {
   /** Invokes a calculation of this model. */
   calc(
     symbolId: string,
-    options: { arguments?: readonly ValueInput[]; engine?: string } = {},
+    options: {
+      arguments?: readonly ValueInput[];
+      engine?: string;
+      /** The unit system computed quantities are reported in (`sysml -unit-system`): si or us-customary. */
+      unitSystem?: string;
+    } = {},
   ): Promise<CalcResult> {
     return this.connection.calc(this.hash, symbolId, options);
   }
@@ -664,6 +681,8 @@ export class Model {
       engine?: string;
       /** Preview the external tool call the case would make instead of running it. */
       toolDryRun?: boolean;
+      /** The unit system computed quantities are reported in (`sysml -unit-system`): si or us-customary. */
+      unitSystem?: string;
     } = {},
   ): Promise<AnalysisResult> {
     return this.connection.runAnalysis(this.hash, symbolId, options);
@@ -677,6 +696,8 @@ export class Model {
       arguments?: readonly ValueInput[];
       namedArguments?: Readonly<Record<string, ValueInput>>;
       schedule?: string;
+      /** The unit system computed quantities are reported in (`sysml -unit-system`): si or us-customary. */
+      unitSystem?: string;
     } = {},
   ): Promise<Exploration> {
     return this.connection.exploreAnalysis(this.hash, symbolId, options);

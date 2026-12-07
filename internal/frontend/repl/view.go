@@ -631,6 +631,9 @@ func (r *reportRuntime) runtime() (*runtime.Context, error) {
 	if err := ctx.SetBudgets(r.session.budgets); err != nil {
 		return nil, err
 	}
+	if err := ctx.SetUnitSystem(r.session.unitSystem); err != nil {
+		return nil, err
+	}
 	ctx.SetInterrupt(r.session.interrupt)
 	// Recorded like the session's own evaluation, so a trace does not depend on
 	// which objects the report had to materialize.

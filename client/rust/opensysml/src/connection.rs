@@ -350,6 +350,11 @@ impl Connection {
             self.capabilities()
                 .require("evaluate_subject", upgrade_remedy("evaluate_subject"))?;
         }
+        let unit_system = options.unit_system.as_deref().unwrap_or_default();
+        if !unit_system.is_empty() {
+            self.capabilities()
+                .require("unit_system", upgrade_remedy("unit_system"))?;
+        }
         let response: wire::EvaluateResponse = self.rpc(
             "Evaluate",
             wire::EvaluateRequest {
@@ -357,6 +362,7 @@ impl Connection {
                 expression: expression.to_owned(),
                 context_symbol_id: options.context.clone().unwrap_or_default(),
                 subject_symbol_id: options.subject.clone().unwrap_or_default(),
+                unit_system: unit_system.to_owned(),
             },
         )?;
         if !response.error.is_empty() {

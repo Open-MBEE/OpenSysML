@@ -1443,6 +1443,52 @@ end
     end
 end
 
+@testset "a unit system is asked only of a service that reports in one" begin
+    calls = (
+        ("Evaluate", (model; options...) -> evaluate(model, "1 + 1"; options...)),
+        ("EvaluateCalc", (model; options...) -> calc(model, "U::Total"; options...)),
+        ("ExecuteAction", (model; options...) -> execute_action(model, "U::Sum"; options...)),
+        ("ExecuteAction", (model; options...) -> explore_action(model, "U::Sum"; options...)),
+        ("RunAnalysis", (model; options...) -> run_analysis(model, "U::Reach"; options...)),
+        ("RunAnalysis", (model; options...) -> explore_analysis(model, "U::Reach"; options...)),
+    )
+    answer = Dict{String,Any}("result" => Dict("intValue" => "2"))
+    base = ["verification", "schedule", "schedule_explore"]
+    for (capabilities, refused) in ((base, true), ([base; "unit_system"], false))
+        server, requests, address = recording_service(capabilities; handler=(method, body) -> answer)
+        conn = external(address)
+        try
+            model = Model(conn, "a"^64, Diagnostic[])
+            for (method, request) in calls
+                request(model)
+                @test requests[end].method == method
+                @test !haskey(requests[end].body, "unitSystem")
+                request(model; unit_system="")
+                @test !haskey(requests[end].body, "unitSystem")
+                asked = count(r -> r.method != "GetServerInfo", requests)
+                failure = try
+                    request(model; unit_system="us-customary")
+                    nothing
+                catch error
+                    error
+                end
+                if refused
+                    @test failure isa MissingCapabilityError
+                    @test failure.capability == CAPABILITY_UNIT_SYSTEM
+                    @test count(r -> r.method != "GetServerInfo", requests) == asked
+                else
+                    @test failure === nothing
+                    @test requests[end].method == method
+                    @test requests[end].body["unitSystem"] == "us-customary"
+                end
+            end
+        finally
+            close(conn)
+            close(server)
+        end
+    end
+end
+
 @testset "element_properties asks for implied relationships only of a service that reads them" begin
     answer = Dict{String,Any}("element" => Dict("id" => "P", "qualifiedName" => "P", "metaclass" => "Package"))
     for (capabilities, refused) in ((["element_properties"], true),

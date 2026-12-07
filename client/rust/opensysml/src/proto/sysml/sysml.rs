@@ -385,6 +385,10 @@ pub struct EvaluateCalcRequest {
     /// The engine the calculation is put to; see VerifyConstraintRequest.engine.
     #[prost(string, tag="4")]
     pub engine: ::prost::alloc::string::String,
+    /// optional: "si" or "us-customary", the unit system computed quantities are reported
+    /// in, as EvaluateRequest.unit_system; any other name is INVALID_ARGUMENT. Capability "unit_system".
+    #[prost(string, tag="5")]
+    pub unit_system: ::prost::alloc::string::String,
 }
 /// EvaluateCalcResponse carries what the calculation computed.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -412,6 +416,10 @@ pub struct EvaluateCalcResponse {
     pub strength: ::prost::alloc::string::String,
     #[prost(message, repeated, tag="8")]
     pub bounds: ::prost::alloc::vec::Vec<Bound>,
+    /// The unit system the run reported its computed quantities in, as the request named
+    /// it; empty when it named none.
+    #[prost(string, tag="9")]
+    pub unit_system: ::prost::alloc::string::String,
 }
 /// CalcOutput is one output feature a calc usage computed.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -493,6 +501,10 @@ pub struct RunAnalysisRequest {
     /// explore schedule or engine (INVALID_ARGUMENT).
     #[prost(bool, tag="8")]
     pub tool_dry_run: bool,
+    /// optional: "si" or "us-customary", the unit system computed quantities are reported
+    /// in, as EvaluateRequest.unit_system; any other name is INVALID_ARGUMENT. Capability "unit_system".
+    #[prost(string, tag="9")]
+    pub unit_system: ::prost::alloc::string::String,
 }
 /// ToolDryRun is what one external tool call would be given, composed without
 /// starting the process: the preview `sysml -tool-dry-run` prints.
@@ -642,6 +654,10 @@ pub struct RunAnalysisResponse {
     /// instances are then empty, nothing of it having been kept.
     #[prost(message, optional, tag="14")]
     pub tool_dry_run: ::core::option::Option<ToolDryRun>,
+    /// The unit system the run reported its computed quantities in, as the request named
+    /// it; empty when it named none.
+    #[prost(string, tag="15")]
+    pub unit_system: ::prost::alloc::string::String,
 }
 /// ProbabilityRange is the model-draw probability of an outcome, bounded by the
 /// least and greatest probabilities over schedulers resolving scheduling choices.
@@ -1349,6 +1365,10 @@ pub struct EvaluateRequest {
     /// object's value rather than the declared default (as %eval after %instantiate)
     #[prost(string, tag="4")]
     pub subject_symbol_id: ::prost::alloc::string::String,
+    /// optional: "si" or "us-customary", the unit system computed quantities are reported
+    /// in; any other name is INVALID_ARGUMENT. Capability "unit_system".
+    #[prost(string, tag="5")]
+    pub unit_system: ::prost::alloc::string::String,
 }
 /// EvaluateResponse contains evaluation result
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1360,6 +1380,10 @@ pub struct EvaluateResponse {
     pub error: ::prost::alloc::string::String,
     #[prost(message, repeated, tag="3")]
     pub diagnostics: ::prost::alloc::vec::Vec<Diagnostic>,
+    /// The unit system the result was computed under, as the request named it;
+    /// empty when it named none.
+    #[prost(string, tag="4")]
+    pub unit_system: ::prost::alloc::string::String,
 }
 /// Instance represents a runtime instance of a part/usage
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1628,6 +1652,10 @@ pub struct ExecuteActionRequest {
     /// one: INVALID_ARGUMENT without it.
     #[prost(string, repeated, tag="11")]
     pub events: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// optional: "si" or "us-customary", the unit system computed quantities are reported
+    /// in, as EvaluateRequest.unit_system; any other name is INVALID_ARGUMENT. Capability "unit_system".
+    #[prost(string, tag="12")]
+    pub unit_system: ::prost::alloc::string::String,
 }
 /// ExecuteActionResponse contains action execution results
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1672,6 +1700,10 @@ pub struct ExecuteActionResponse {
     /// How many of the oldest records the service's held-events bound discarded.
     #[prost(int32, tag="10")]
     pub trace_dropped: i32,
+    /// The unit system the run reported its computed quantities in, as the request named
+    /// it; empty when it named none.
+    #[prost(string, tag="11")]
+    pub unit_system: ::prost::alloc::string::String,
 }
 /// ExecuteStateRequest requests state machine execution
 #[derive(Clone, PartialEq, ::prost::Message)]

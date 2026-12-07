@@ -331,10 +331,25 @@ function symbol(model::Model, id::AbstractString)
     return get(answer, "symbol", answer)
 end
 
-"""Evaluate an expression, optionally in a symbol context or subject instance."""
-function evaluate(model::Model, expression::AbstractString; context=nothing, subject=nothing)
+# The unit system a computing request names (`sysml -unit-system`), refused up front by a
+# service that would ignore it and answer in the default units.
+function _unit_system!(conn::Connection, request::Dict{String,Any}, unit_system)
+    (unit_system === nothing || isempty(String(unit_system))) && return request
+    require_capability(conn, CAPABILITY_UNIT_SYSTEM)
+    request["unitSystem"] = String(unit_system)
+    request
+end
+
+"""
+Evaluate an expression, optionally in a symbol context or subject instance. `unit_system`
+(`"si"` or `"us-customary"`) reports computed quantities in that unit system; it requires
+`unit_system`.
+"""
+function evaluate(model::Model, expression::AbstractString; context=nothing, subject=nothing,
+                  unit_system=nothing)
     subject === nothing || require_capability(model.connection, CAPABILITY_EVALUATE_SUBJECT)
     request = Dict{String,Any}("modelHash" => model.hash, "expression" => String(expression))
+    _unit_system!(model.connection, request, unit_system)
     context === nothing || (request["contextSymbolId"] = String(context))
     subject === nothing || (request["subjectSymbolId"] = String(subject))
     answer = _check_error(call(model.connection, "Evaluate", request), "Evaluate")
@@ -468,11 +483,12 @@ end
 """
 Execute an action once. `trace` answers its token steps, waits, accepts, decisions and
 assignments; `events` are signals posted to `performer` in order, each once every token waits.
+`unit_system` (`"si"` or `"us-customary"`) reports computed quantities in that unit system.
 """
 function execute_action(model::Model, action_id::AbstractString; inputs=Dict(),
                         schedule::AbstractString="", performer=nothing, advance=nothing,
                         seed=nothing, draws=nothing, clock_step::Real=0.0, trace::Bool=false,
-                        events=())
+                        events=(), unit_system=nothing)
     _check_schedule(schedule)
     events = String[string(e) for e in events]
     isempty(events) || performer !== nothing ||
@@ -495,6 +511,7 @@ function execute_action(model::Model, action_id::AbstractString; inputs=Dict(),
     end
     trace && (request["trace"] = true)
     isempty(events) || (request["events"] = events)
+    _unit_system!(model.connection, request, unit_system)
     answer = _translate(; capabilities=Tuple(unique(needed)), connection=model.connection) do
         call(model.connection, "ExecuteAction", request)
     end

@@ -150,6 +150,12 @@ public sealed class Capabilities : IEquatable<Capabilities>
     public const string ElementPropertiesImplied = "element_properties_implied";
 
     /// <summary>
+    /// Names the capability of honouring the <c>unit_system</c> of the computing requests, which reports every
+    /// computed quantity in the unit system named. Without it the field is ignored.
+    /// </summary>
+    public const string UnitSystem = "unit_system";
+
+    /// <summary>
     /// Names the ListEngines RPC, the <c>engine</c> field of the verification and sweep requests, and the
     /// <c>engine</c>, <c>strength</c> and <c>bounds</c> fields of their responses and of every Verdict.
     /// </summary>

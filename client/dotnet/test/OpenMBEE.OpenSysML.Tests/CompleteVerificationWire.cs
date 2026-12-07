@@ -111,6 +111,7 @@ internal static class CompleteVerificationWire
         Engine = "run",
         Strength = "observed",
         Bounds = { Bounds },
+        UnitSystem = "us-customary",
     };
 
     /// <summary>A preview of a tool call, every fact set.</summary>
@@ -152,6 +153,7 @@ internal static class CompleteVerificationWire
         Strength = "observed",
         Bounds = { Bounds },
         ToolDryRun = ToolDryRun,
+        UnitSystem = "si",
     };
 
     /// <summary>A run that failed after computing an output and making an evaluation.</summary>

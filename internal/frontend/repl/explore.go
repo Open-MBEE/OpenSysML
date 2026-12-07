@@ -213,7 +213,7 @@ func explorationVerdict(subject string, x *runtime.Exploration) Verdict {
 		}
 		outcomes = append(outcomes, vo)
 		cells = append(cells, []string{
-			oneLine(o.Outcome.String()),
+			oneLine(o.Outcome.Reported()),
 			strconv.Itoa(o.Linearizations),
 			probability,
 			runtime.FormatChoices(o.Witness),
@@ -277,7 +277,7 @@ func outcomeValues(o runtime.Outcome) []NamedValue {
 	if len(o.StateVisits) > 0 {
 		values = append(values, NamedValue{Name: "stateVisits", Value: strings.Join(o.StateVisits, ", ")})
 	}
-	for _, out := range o.RenderedOutputs() {
+	for _, out := range o.ReportedOutputs() {
 		values = append(values, NamedValue{Name: out.Name, Value: out.Text})
 	}
 	return values
