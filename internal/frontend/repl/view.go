@@ -173,15 +173,16 @@ func (s *Session) renderLines(name string, form view.Form, opts view.Options, ov
 }
 
 // artifact writes a rendering in form at the session's width, linking elements
-// to their source when a link template is set.
+// to their source when a link template is set or the form records each one's site.
 func (s *Session) artifact(rendering *view.Rendering, form view.Form, opts view.Options) ([]string, error) {
 	opts.Width = s.renderWidth
-	if opts.Links.Template != "" {
+	if opts.NeedsSites(form) {
 		renderer, err := s.viewRenderer()
 		if err != nil {
 			return nil, err
 		}
-		opts.Links.Sites = renderer.Sites(s.sessionLocator())
+		// %import-diagram reads a draw.io file against this export, so both place what was typed too.
+		opts.Links.Sites = renderer.Sites(s.sessionLocator(form == view.FormDrawio))
 	}
 	return artifactLines(rendering, form, opts)
 }
@@ -193,22 +194,27 @@ func (s *Session) ViewSites() (view.Sites, error) {
 	if err != nil {
 		return nil, err
 	}
-	return renderer.Sites(s.sessionLocator()), nil
+	return renderer.Sites(s.sessionLocator(false)), nil
 }
 
-func (s *Session) sessionLocator() view.Locator {
+// sessionLocator places an origin in the file it was loaded from; with typed, what was
+// typed at the prompt is placed in the session itself, which no file names.
+func (s *Session) sessionLocator(typed bool) view.Locator {
 	indexes := map[int]*source.LineIndex{}
 	return func(origin view.Origin) (string, source.Pos, bool) {
 		if !origin.Located() {
 			return "", source.Pos{}, false
 		}
 		file := s.sessionSourceFile(origin.Doc, origin.Span)
+		if file == "" && typed && origin.Doc == docName {
+			file = docName
+		}
 		if file == "" {
 			return "", source.Pos{}, false
 		}
 		if origin.Doc == docName {
 			sn, start := s.snippetAt(origin.Span.Offset)
-			if sn.origin == "" {
+			if sn.origin == "" && !typed {
 				return "", source.Pos{}, false
 			}
 			lines := indexes[start]

@@ -54,3 +54,38 @@ func TestImportDiagramWithStructureDeletesFromLoadedFiles(t *testing.T) {
 		t.Errorf("the session keeps the connection or lost a part:\n%s", text)
 	}
 }
+
+// What was typed at the prompt has no file, and a cell deleted from its view still deletes it.
+func TestImportDiagramWithStructureDeletesWhatWasTyped(t *testing.T) {
+	s, drawn := diagramSession(t)
+	line := regexp.MustCompile(`(?s)<object id="[^"]*" [^>]*kind="connection"[^>]*>.*?</object>`)
+	if !line.MatchString(drawn) {
+		t.Fatalf("no connection in the export:\n%s", drawn)
+	}
+	path := writeData(t, "loop.drawio", line.ReplaceAllString(drawn, ""))
+	wants(t, run(t, s, "%import-diagram "+path+" structure"), "✓ imported 1 edit into "+diagramView, "delete Plant::Loop::supply")
+	if text := s.text(); strings.Contains(text, "connection supply") || !strings.Contains(text, "part pump : Pump;") {
+		t.Errorf("the session keeps the connection or lost a part:\n%s", text)
+	}
+}
+
+// An inherited member is exported under the name the import reads it by, so moving it places it.
+func TestImportDiagramPlacesAnInheritedMemberThatWasTyped(t *testing.T) {
+	s := NewSession()
+	for _, src := range []string{
+		"package Plant {\n\tpart def Pump;\n\tpart def Base { part pump : Pump; }\n\tpart def Loop :> Base { part tank; }\n}",
+		"package PlantViews {\n\tprivate import Views::*;\n\tprivate import StandardViewDefinitions::*;\n\tview loopView : InterconnectionView { expose Plant::Loop; }\n}",
+	} {
+		if errs := errorDiagnostics(s.Submit(src).Diagnostics); len(errs) > 0 {
+			t.Fatalf("model has errors: %v", errs)
+		}
+	}
+	path := writeData(t, "loop.drawio", moveDiagramCell(t, run(t, s, "%render "+diagramView+" drawio"), "Plant::Base::pump"))
+	for _, mode := range []string{"", " structure"} {
+		got := run(t, s, "%import-diagram "+path+mode+" dry-run")
+		wants(t, got, "dry run: would import", "Layout about Plant::Loop::pump")
+		if strings.Contains(got, "not imported") || strings.Contains(got, "was deleted") {
+			t.Errorf("%q left the moved pump alone:\n%s", mode, got)
+		}
+	}
+}
