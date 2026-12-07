@@ -497,6 +497,14 @@ func (r *remote) importData(ctx context.Context, req *pb.ImportDataRequest) (*pb
 	return resp.Msg, nil
 }
 
+func (r *remote) importDiagram(ctx context.Context, req *pb.ImportDiagramRequest) (*pb.ImportDiagramResponse, error) {
+	resp, err := r.rpc.ImportDiagram(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, connectToError(err)
+	}
+	return resp.Msg, nil
+}
+
 func (r *remote) compareResults(ctx context.Context, req *pb.CompareResultsRequest) (*pb.CompareResultsResponse, error) {
 	resp, err := r.rpc.CompareResults(ctx, connect.NewRequest(req))
 	if err != nil {

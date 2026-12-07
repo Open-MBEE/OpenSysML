@@ -163,6 +163,8 @@ var Tools = []Entry{
 	{Name: "import_data", Group: GroupRuntime, Scope: ScopeRead, RPCs: []string{"ImportData"},
 		Flags:   []string{"import", "import-as", "import-map", "import-format", "import-dry-run"},
 		Summary: "Set the feature values a CSV, TSV, JSON or JSON Lines file assigns, one row per element."},
+	{Name: "import_model_diagram", Group: GroupRuntime, Scope: ScopeRead, RPCs: []string{"ImportDiagram"},
+		Summary: "Import a draw.io file render_model_view wrote with form drawio and a user edited into a model given by modelHash, paths or sources."},
 	{Name: "instantiate", Group: GroupRuntime, Scope: ScopeExecute, RPCs: []string{"Instantiate"}, Flags: []string{"instantiate"},
 		Summary: "Instantiate a definition or usage and report the object's feature values."},
 	{Name: "instance_paths", Group: GroupRuntime, Scope: ScopeExecute, RPCs: []string{"InstancePaths"},

@@ -211,6 +211,11 @@ func (a *ConnectAdapter) ExportGraphs(ctx context.Context, req *connect.Request[
 	return connectCall(ctx, req, a.svc.ExportGraphs)
 }
 
+// ImportDiagram imports an edited draw.io file of a view, as `sysml -import-diagram` does.
+func (a *ConnectAdapter) ImportDiagram(ctx context.Context, req *connect.Request[pb.ImportDiagramRequest]) (*connect.Response[pb.ImportDiagramResponse], error) {
+	return connectCall(ctx, req, a.svc.ImportDiagram)
+}
+
 // ImportData sets the feature values data files assign, as `sysml -import` does.
 func (a *ConnectAdapter) ImportData(ctx context.Context, req *connect.Request[pb.ImportDataRequest]) (*connect.Response[pb.ImportDataResponse], error) {
 	return connectCall(ctx, req, a.svc.ImportData)

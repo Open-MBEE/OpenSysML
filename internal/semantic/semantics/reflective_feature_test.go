@@ -577,7 +577,7 @@ func TestReflectiveOwnershipAndFeaturingTypes(t *testing.T) {
 		assertReflectiveElements(t, fixture.model, child, "owningNamespace", "P::owner")
 		assertReflectiveElements(t, fixture.model, child, "featuringType", "P::owner")
 		featured := nestedSym(t, fixture.root, "P::owner::featured")
-		assertReflectiveElements(t, fixture.model, featured, "featuringType", "P::owner", "P::B")
+		assertReflectiveElements(t, fixture.model, featured, "featuringType", "P::B", "P::owner")
 		assertReflectiveElements(t, fixture.model, nestedSym(t, fixture.root, "P::A"), "owningNamespace", "P")
 	}
 }

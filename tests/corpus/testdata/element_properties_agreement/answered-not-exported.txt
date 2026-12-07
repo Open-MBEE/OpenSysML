@@ -87,8 +87,6 @@ Behavior::step	9	symbol-24
 BindingConnectorAsUsage::association	36	symbol-20
 BindingConnectorAsUsage::defaultFeaturingType	35	symbol-39
 BindingConnectorAsUsage::definition	20	symbol-37
-BindingConnectorAsUsage::owningFeatureMembership	2	symbol-45
-BindingConnectorAsUsage::owningType	2	symbol-45
 BindingConnectorAsUsage::type	36	symbol-19
 BooleanUsage::behavior	3	symbol-26
 BooleanUsage::declaredName	3	symbol-47
@@ -280,7 +278,7 @@ Documentation::annotatedElement	9	symbol-45
 Documentation::annotation	9	symbol-04
 Documentation::documentedElement	9	symbol-78
 Documentation::owningAnnotatingRelationship	9	symbol-45
-EndFeatureMembership::ownedMemberFeature	2063	symbol-16
+EndFeatureMembership::ownedMemberFeature	2055	symbol-16
 EnumerationUsage::attributeDefinition	47	symbol-40
 EnumerationUsage::definition	47	symbol-37
 EnumerationUsage::enumerationDefinition	47	symbol-45
@@ -318,8 +316,6 @@ Feature::ownedConjugator	1	symbol-45
 Feature::ownedRedefinition	350	symbol-72
 Feature::ownedSpecialization	350	symbol-72
 Feature::ownedSubsetting	350	symbol-72
-Feature::owningFeatureMembership	2	symbol-45
-Feature::owningType	2	symbol-45
 Feature::qualifiedName	14	symbol-86
 Feature::type	7373	symbol-19
 Feature::unioningType	1	symbol-45
@@ -359,8 +355,8 @@ FlowUsage::flowDefinition	112	symbol-45
 FlowUsage::interaction	118	symbol-31
 FlowUsage::occurrenceDefinition	109	symbol-41
 FlowUsage::parameter	1	symbol-27
-FlowUsage::source	25	symbol-11
-FlowUsage::target	25	symbol-12
+FlowUsage::source	26	symbol-11
+FlowUsage::target	24	symbol-12
 FlowUsage::type	115	symbol-19
 ForLoopActionUsage::actionDefinition	5	symbol-35
 ForLoopActionUsage::behavior	5	symbol-26
@@ -475,8 +471,8 @@ OperatorExpression::isModelLevelEvaluable	827	symbol-45
 OperatorExpression::name	14	symbol-86
 OperatorExpression::operand	1075	symbol-30
 OperatorExpression::qualifiedName	4	symbol-86
-OwningMembership::ownedMemberFeature	9	symbol-16
-OwningMembership::owningType	9	symbol-45
+OwningMembership::ownedMemberFeature	4	symbol-16
+OwningMembership::owningType	4	symbol-45
 Package::filterCondition	25	symbol-45
 ParameterMembership::ownedMemberFeature	16	symbol-16
 ParameterMembership::ownedMemberName	16	symbol-85
@@ -522,7 +518,7 @@ Redefinition::relatedElement	31	symbol-10
 Redefinition::subsettedFeature	3	symbol-45
 Redefinition::target	3	symbol-12
 ReferenceUsage::crossFeature	3	symbol-45
-ReferenceUsage::definition	4034	symbol-37
+ReferenceUsage::definition	4026	symbol-37
 ReferenceUsage::feature	34	symbol-14
 ReferenceUsage::featureMembership	34	symbol-15
 ReferenceUsage::featuringType	3	symbol-17
@@ -535,7 +531,7 @@ ReferenceUsage::owningDefinition	1	symbol-45
 ReferenceUsage::owningFeatureMembership	3	symbol-45
 ReferenceUsage::owningType	3	symbol-45
 ReferenceUsage::qualifiedName	4	symbol-47
-ReferenceUsage::type	4131	symbol-19
+ReferenceUsage::type	4123	symbol-19
 ReferenceUsage::usage	3	symbol-50
 RenderingDefinition::ownedRendering	1	symbol-45
 RenderingDefinition::ownedView	1	symbol-45
@@ -628,9 +624,18 @@ Subsetting::ownedElement	1	symbol-50
 SuccessionAsUsage::association	483	symbol-20
 SuccessionAsUsage::defaultFeaturingType	443	symbol-39
 SuccessionAsUsage::definition	474	symbol-37
-SuccessionAsUsage::owningFeatureMembership	1	symbol-45
-SuccessionAsUsage::owningType	1	symbol-45
+SuccessionAsUsage::nestedReference	4	symbol-58
+SuccessionAsUsage::nestedUsage	4	symbol-58
+SuccessionAsUsage::ownedElement	4	symbol-58
+SuccessionAsUsage::ownedEndFeature	4	symbol-58
+SuccessionAsUsage::ownedFeature	4	symbol-58
+SuccessionAsUsage::ownedFeatureMembership	4	symbol-58
+SuccessionAsUsage::ownedMember	4	symbol-58
+SuccessionAsUsage::ownedMembership	4	symbol-58
+SuccessionAsUsage::source	9	symbol-11
+SuccessionAsUsage::target	2	symbol-81
 SuccessionAsUsage::type	483	symbol-19
+SuccessionAsUsage::usage	4	symbol-58
 SuccessionFlowUsage::actionDefinition	4	symbol-35
 SuccessionFlowUsage::association	4	symbol-20
 SuccessionFlowUsage::behavior	4	symbol-26

@@ -24,7 +24,7 @@ func (r *Renderer) renderInterconnection(view *symbols.Symbol, exposed []*symbol
 }
 
 // renderInterconnectionWithIDs walks structural features with shared node IDs.
-func (r *Renderer) renderInterconnectionWithIDs(view *symbols.Symbol, exposed []*symbols.Symbol, out *Rendering, ids *nodeIDs, mixed bool) map[*symbols.Symbol]*Node {
+func (r *Renderer) renderInterconnectionWithIDs(view *symbols.Symbol, exposed []*symbols.Symbol, out *Rendering, ids *nodeIDs, mixed bool) (map[*symbols.Symbol]*Node, map[*symbols.Symbol]declaredPin) {
 	w := &featureWalk{r: r, view: view, ids: ids, nodes: map[*symbols.Symbol][]*Node{}, pruned: map[*symbols.Symbol]bool{},
 		pins: map[*Node]map[*symbols.Symbol]string{}, parent: map[*Node]*Node{}, out: out, mixed: mixed}
 	var roots []*symbols.Symbol
@@ -50,17 +50,17 @@ func (r *Renderer) renderInterconnectionWithIDs(view *symbols.Symbol, exposed []
 	} else {
 		descendants = r.exposedDescendants(view, roots, w.nestedFeatures)
 	}
-	var ports []*symbols.Symbol
+	var ports []exposedPort
 	for _, elem := range exposed {
 		switch {
 		case r.drawsConnector(elem):
 			w.connectors = append(w.connectors, connectorSite{sym: elem})
 		case w.drawsFeature(elem):
-			if descendants[symbols.KeyOf(elem)] {
+			if elem.Kind == symbols.SymbolPortUsage {
+				ports = append(ports, exposedPort{sym: elem, nested: descendants[symbols.KeyOf(elem)]})
 				continue
 			}
-			if elem.Kind == symbols.SymbolPortUsage {
-				ports = append(ports, elem)
+			if descendants[symbols.KeyOf(elem)] {
 				continue
 			}
 			out.Roots = append(out.Roots, w.featureNode(elem, nil, expansion{}, 0, true))
@@ -78,19 +78,54 @@ func (r *Renderer) renderInterconnectionWithIDs(view *symbols.Symbol, exposed []
 	for sym, nodes := range w.nodes {
 		first[sym] = nodes[0]
 	}
-	return first
+	return first, w.declaredPins()
+}
+
+// declaredPin is a port drawn as a pin of the node that declares it: the node, and the
+// pin's index among the node's ports.
+type declaredPin struct {
+	node  *Node
+	index int
+}
+
+// port is the pin itself.
+func (p declaredPin) port() *Port { return &p.node.Ports[p.index] }
+
+// declaredPins is each port a drawn node declares and pins, at the first node drawing it.
+func (w *featureWalk) declaredPins() map[*symbols.Symbol]declaredPin {
+	pins := map[*symbols.Symbol]declaredPin{}
+	for _, site := range w.sites {
+		if _, found := pins[site.sym]; found || site.at.port == "" {
+			continue
+		}
+		for i := range site.at.node.Ports {
+			if port := &site.at.node.Ports[i]; port.ID == site.at.port && port.Kind != "" {
+				pins[site.sym] = declaredPin{node: site.at.node, index: i}
+			}
+		}
+	}
+	return pins
+}
+
+// exposedPort is a port the view exposes; nested marks one an exposed feature
+// holds, which that feature draws, pins, or leaves out with what it folds.
+type exposedPort struct {
+	sym    *symbols.Symbol
+	nested bool
 }
 
 // exposedPorts marks each exposed port where the drawn usages of its owner pin
 // it — on each of them, whatever the display shows — and draws the rest as nodes.
-func (w *featureWalk) exposedPorts(ports []*symbols.Symbol) {
+func (w *featureWalk) exposedPorts(ports []exposedPort) {
 	for _, port := range ports {
-		if w.node(port) != nil {
+		if w.node(port.sym) != nil {
 			continue
 		}
-		sites := w.pinSites(port)
+		sites := w.pinSites(port.sym)
 		if len(sites) == 0 {
-			w.out.Roots = append(w.out.Roots, w.featureNode(port, nil, expansion{}, 0, true))
+			if !port.nested {
+				w.out.Roots = append(w.out.Roots, w.featureNode(port.sym, nil, expansion{}, 0, true))
+			}
 			continue
 		}
 		for _, site := range sites {
@@ -306,6 +341,16 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 			w.pin(node, sym, member, pinDirection(member), true, r.geometryOf(w.view, member, w.out))
 		case constraintParameter(sym, member):
 			w.pin(node, sym, member, pinDirection(member), false, r.geometryOf(w.view, member, w.out))
+		case w.borderPort(sym, member):
+			w.pin(node, sym, member, PortUndirected, false, r.inheritedGeometryOf(w.view, sym, member, w.out))
+			port := &node.Ports[len(node.Ports)-1]
+			port.Kind = declKind(member)
+			if n := len(node.Children); n > 0 {
+				port.AfterChild = node.Children[n-1].ID
+			}
+			if w.mixed {
+				port.Membership = w.r.membership(w.view, node, port, member, w.out)
+			}
 		case isReferencedIncludedCase(member):
 			// an `include u;` is drawn by the connection to the case it names
 		case w.drawsFeature(member):
@@ -346,6 +391,25 @@ func (w *featureWalk) pinPorts(node *Node, sym *symbols.Symbol) {
 		}
 		w.pin(node, sym, port, PortUndirected, false, w.r.memberGeometryOf(w.view, sym, port.Name, w.out))
 	}
+}
+
+// membership is the edge a mixed rendering draws from node to member, a port node declares
+// and pins as port, as mixedWalk.membershipEdges draws one to a member that is a node.
+func (r *Renderer) membership(view *symbols.Symbol, node *Node, port *Port, member *symbols.Symbol, out *Rendering) *PortEdge {
+	edge := Edge{From: node.ID, To: port.ID, Origin: port.Origin, Route: r.routeOf(view, member, out), Style: r.styleOf(view, member, out)}
+	r.memberEdge(member, &edge)
+	return &PortEdge{Edge: EdgeData{From: edge.From, To: edge.To, Label: edge.Label, ToLabel: edge.ToLabel, Kind: edge.Kind,
+		Origin: edge.Origin, Route: edge.Route, Style: edge.Style}}
+}
+
+// borderPort reports whether member is a port the usage sym declares and draws on its
+// border (§8.2.3.11), as it draws one had from its type. A port with ports or features
+// of its own to show stays a node, which holds them: a pin shows nothing nested in it.
+func (w *featureWalk) borderPort(sym, member *symbols.Symbol) bool {
+	if member.Kind != symbols.SymbolPortUsage || sym.Kind.IsDefinition() || sym.Kind == symbols.SymbolPortUsage || !w.drawsFeature(member) {
+		return false
+	}
+	return len(w.nestedFeatures(member)) == 0 && len(w.r.typedPorts(member)) == 0
 }
 
 // admitted reports whether the view's filter conditions admit an inherited port
