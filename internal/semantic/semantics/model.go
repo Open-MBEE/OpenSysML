@@ -1070,7 +1070,7 @@ func (m *Model) conforms(a, b *symbols.Symbol, unioning map[*symbols.Symbol]bool
 	if a == nil || b == nil {
 		return false
 	}
-	if a == b || m.isTopType(b) {
+	if a == b || m.IsTopType(b) {
 		return true
 	}
 	key := symbols.KeyOf(b)
@@ -1085,9 +1085,9 @@ func (m *Model) conforms(a, b *symbols.Symbol, unioning map[*symbols.Symbol]bool
 	return m.unionConforms(a, b, unioning)
 }
 
-// isTopType reports whether b is the library's Base::Anything, which every type
+// IsTopType reports whether b is the library's Base::Anything, which every type
 // conforms to (KerML 1.0 §9.2.2.2); a workspace namesake of it is an ordinary type.
-func (m *Model) isTopType(b *symbols.Symbol) bool {
+func (m *Model) IsTopType(b *symbols.Symbol) bool {
 	return IsAnything(b) && (m.resolver == nil || m.resolver.Index() == nil || m.isLibraryElement(b))
 }
 

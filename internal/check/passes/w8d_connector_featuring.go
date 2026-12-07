@@ -1,6 +1,8 @@
 package passes
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -109,9 +111,14 @@ func w8dEndAccessible(cc *constraintChecker, connector *symbols.Symbol, contexts
 	if len(contexts) == 0 {
 		return false
 	}
-	owner := owningType(connector)
+	// A `member` connector has no owning type: the types it declares are all its featuring types.
+	owner := cc.model.OwningType(connector)
+	declared, _ := cc.featuringOwners(connector)
 	for _, t := range contexts {
-		if t == owner && !cc.featuredWithinImplied(target, t, connector) || t != owner && !cc.featuredWithin(target, t) {
+		if t == owner && !cc.featuredWithinImplied(target, connector) {
+			return false
+		}
+		if (t != owner || slices.Contains(declared, t)) && !cc.featuredWithin(target, t) {
 			return false
 		}
 	}

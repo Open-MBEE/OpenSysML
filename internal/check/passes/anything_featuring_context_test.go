@@ -102,6 +102,14 @@ func TestVariableFeatureIsFeaturedWithinItsOwningType(t *testing.T) {
 		// A variable connector is featured by the snapshots of its owner, which do not specialize the owner.
 		{"connector/variable, by T", "class A { var feature x featured by T; var feature y featured by T; var connector c from x to y; }", connector, 2},
 		{"connector/variable, one end by T", "class A { var feature x featured by T; var feature y; var connector c from x to y; }", connector, 1},
+		// The snapshots of A redefine Occurrence::snapshots, so they are compatible with it (KerML 8.4.4.3).
+		{"connector/variable, by snapshots", "class A { var feature x featured by " + s + "; var feature y featured by " + s + "; var connector c from x to y; }", connector, 0},
+		{"connector/variable, ends not variable by snapshots", "class A { feature x featured by " + s + "; feature y featured by " + s + "; var connector c from x to y; }", connector, 2},
+		// A `member` connector has no owning type, so the declared A is its featuring type (KerML 8.4.4.1).
+		{"connector/variable member by A, inline", "class A { var feature x featured by T; var feature y featured by T; member var connector c featured by A from x to y; }", connector, 0},
+		{"connector/variable member by A, standalone", "class A { var feature x featured by T; var feature y featured by T; member var connector c from x to y; }\n\tfeaturing A::c by A;", connector, 0},
+		{"connector/variable member by A, ends not variable", "class A { feature x featured by T; feature y featured by T; member var connector c featured by A from x to y; }", connector, 2},
+		{"connector/variable, also by A", "class A { var feature x featured by T; var feature y featured by T; var connector c featured by A from x to y; }", connector, 2},
 		{"connector/variable, no featuring", "class A { var feature x; var feature y; var connector c from x to y; }", connector, 0},
 		{"reference/not variable, inline", "class A { feature x featured by " + s + "; feature y featured by " + s + " = x; }", reference, 1},
 		{"reference/not variable, standalone", "class A { feature x; feature y = x; }" + standalone, reference, 1},

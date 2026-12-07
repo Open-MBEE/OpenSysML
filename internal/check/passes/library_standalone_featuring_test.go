@@ -50,6 +50,16 @@ func TestSubsettingALibraryFeatureFollowsItsStandaloneFeaturing(t *testing.T) {
 			featuring Base::things by T;
 			class B { feature v subsets Base::things; }
 		}`, []string{"Base::things"}},
+		{"a model classifier named Base::Anything restricts", `package P {
+			package Base { classifier Anything; }
+			featuring Occurrences::Occurrence::snapshots by P::Base::Anything;
+			classifier B { feature v subsets Occurrences::Occurrence::snapshots; }
+		}`, []string{"Occurrences::Occurrence::snapshots"}},
+		{"an alias of Base::Anything restricts nothing", `package P {
+			alias Top for Base::Anything;
+			featuring Base::things by Top;
+			class B { feature v subsets Base::things; }
+		}`, nil},
 		{"a declaration naming another library feature changes nothing", `package P {
 			classifier T;
 			featuring Base::things by T;

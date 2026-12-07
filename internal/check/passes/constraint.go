@@ -672,28 +672,46 @@ func (cc *constraintChecker) firstChainingFeature(sym *symbols.Symbol) *symbols.
 // featuredWithin reports whether feature b is featured within type t: every featuring context of b
 // accepts t, or the model's rule for a variable feature holds (KerML 8.3.3.3.4 isFeaturedWithin).
 func (cc *constraintChecker) featuredWithin(b, t *symbols.Symbol) bool {
-	return cc.featuredWithinOr(b, t, cc.model.VariableFeaturedWithin)
+	return cc.featuringContextsAccept(b, t) ||
+		len(cc.featuringContexts(b)) > 0 && cc.model.VariableFeaturedWithin(b, t)
 }
 
-// featuredWithinImplied is featuredWithin for the context t that accessor's membership in t implies:
-// for a variable accessor t stands for its snapshots, which the rule for a variable feature leaves out.
-func (cc *constraintChecker) featuredWithinImplied(b, t, accessor *symbols.Symbol) bool {
-	return cc.featuredWithinOr(b, t, func(b, t *symbols.Symbol) bool {
-		return cc.model.VariableFeaturedWithinImplied(b, t, accessor)
-	})
-}
-
-func (cc *constraintChecker) featuredWithinOr(b, t *symbols.Symbol, variable func(b, t *symbols.Symbol) bool) bool {
+// featuringContextsAccept reports whether b has featuring contexts and t conforms to each of them.
+func (cc *constraintChecker) featuringContextsAccept(b, t *symbols.Symbol) bool {
 	ctxs := cc.featuringContexts(b)
-	if len(ctxs) == 0 {
-		return false
-	}
 	for _, f := range ctxs {
 		if !semantics.IsAnything(f) && !cc.featuringContextConforms(t, f) {
-			return variable(b, t)
+			return false
 		}
 	}
-	return true
+	return len(ctxs) > 0
+}
+
+// featuredWithinImplied is featuredWithin for the featuring type accessor's membership in its owning
+// type implies: the snapshots of that type for a variable accessor, which specialize no owning type.
+func (cc *constraintChecker) featuredWithinImplied(b, accessor *symbols.Symbol) bool {
+	t, ok := cc.model.ImpliedFeaturingType(accessor)
+	if !ok {
+		return false
+	}
+	if !t.Snapshots {
+		return cc.featuredWithin(b, t.Type)
+	}
+	// The snapshots redefine Occurrence::snapshots (KerML 8.4.4.3); their type stands for them otherwise.
+	return cc.featuringContextsAccept(b, t.Type) || cc.snapshotsCompatible(b, t)
+}
+
+// snapshotsCompatible reports whether snapshots type t is compatible with every featuring type of b,
+// each read as the model derives it (KerML 8.3.3.3.4 isFeaturedWithin, first alternative).
+func (cc *constraintChecker) snapshotsCompatible(b *symbols.Symbol, t semantics.FeaturingType) bool {
+	declared, _ := cc.featuringOwners(b)
+	for _, f := range declared {
+		if !cc.model.FeaturingTypeCompatible(t, cc.model.DeclaredFeaturingType(f)) {
+			return false
+		}
+	}
+	implied, owned := cc.model.ImpliedFeaturingType(b)
+	return owned && cc.model.FeaturingTypeCompatible(t, implied)
 }
 
 // featuringContextConforms reports whether featuring context t conforms to f: by

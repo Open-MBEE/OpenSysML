@@ -90,8 +90,8 @@ func (cc *constraintChecker) standaloneFeatured(feature *symbols.Symbol) bool {
 	seen := map[*symbols.Symbol]bool{}
 	for link := feature; link != nil && !seen[link]; link = cc.firstChainingFeature(link) {
 		seen[link] = true
-		// Base::Anything accepts every type, so a declaration naming it restricts nothing.
-		if slices.ContainsFunc(cc.model.StandaloneFeaturingTypes(link), func(t *symbols.Symbol) bool { return !semantics.IsAnything(t) }) {
+		// The library's Base::Anything accepts every type, so a declaration naming it restricts nothing.
+		if slices.ContainsFunc(cc.model.StandaloneFeaturingTypes(link), func(t *symbols.Symbol) bool { return !cc.model.IsTopType(t) }) {
 			return true
 		}
 	}

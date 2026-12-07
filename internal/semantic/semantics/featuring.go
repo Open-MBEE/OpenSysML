@@ -223,7 +223,7 @@ func isTypeFeatureMemberOf(owner, feature *symbols.Symbol) bool {
 }
 
 func (m *Model) plainFeaturingType(t *symbols.Symbol) FeaturingType {
-	if t == nil || m.isTopType(t) {
+	if t == nil || m.IsTopType(t) {
 		return FeaturingType{}
 	}
 	return FeaturingType{Type: t}
@@ -341,11 +341,24 @@ func (a *featureAccess) featuredWithin(feature, t FeaturingType) bool {
 	return a.m.VariableFeaturedWithin(feature.Type, t.Type)
 }
 
-// VariableFeaturedWithinImplied is VariableFeaturedWithin for the featuring type accessor's FeatureMembership
-// in owner implies: the snapshots of owner for a variable accessor, which specialize no owning type.
-func (m *Model) VariableFeaturedWithinImplied(feature, owner, accessor *symbols.Symbol) bool {
-	t := m.impliedFeaturingType(owner, accessor, m.FeatureIsVariable(accessor))
-	return !t.Snapshots && m.VariableFeaturedWithin(feature, t.Type)
+// ImpliedFeaturingType is the featuring type the FeatureMembership owning feature implies, the
+// snapshots of its owning type for a variable feature; false for a feature no type owns that way.
+func (m *Model) ImpliedFeaturingType(feature *symbols.Symbol) (FeaturingType, bool) {
+	owner := m.OwningType(feature)
+	if owner == nil {
+		return FeaturingType{}, false
+	}
+	return m.impliedFeaturingType(owner, feature, m.FeatureIsVariable(feature)), true
+}
+
+// DeclaredFeaturingType is t as a featuring type a declaration names.
+func (m *Model) DeclaredFeaturingType(t *symbols.Symbol) FeaturingType {
+	return m.plainFeaturingType(t)
+}
+
+// FeaturingTypeCompatible derives Type::isCompatibleWith between featuring types (KerML 1.1 §8.3.3.3.4).
+func (m *Model) FeaturingTypeCompatible(t, f FeaturingType) bool {
+	return m.featureAccess().compatible(t, f)
 }
 
 // VariableFeaturedWithin is the alternative of Feature::isFeaturedWithin for a variable feature, or a
