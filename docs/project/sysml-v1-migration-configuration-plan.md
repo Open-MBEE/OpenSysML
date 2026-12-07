@@ -126,23 +126,24 @@ Run `go run -C tools ./cmd/transformation-census -check`; adjudicate genuine map
 The repository script `scripts/migration-acceptance.py` is an experimental consumer of the existing JSON report. It introduces no migration option, transport change or mapping change. Python 3's standard library is sufficient.
 
 ```bash
-make build-sysml
+make build-sysml &&
+run_dir=$(mktemp -d) &&
 ./bin/sysml tests/migrate/testdata/xmi/vehicle.xmi -migrate sysml \
-  -o /tmp/vehicle.sysml -migration-report /tmp/vehicle.report.json
-python3 scripts/migration-acceptance.py /tmp/vehicle.report.json
-python3 scripts/migration-acceptance.py /tmp/vehicle.report.json \
+  -o "$run_dir/vehicle.sysml" -migration-report "$run_dir/vehicle.report.json" &&
+python3 scripts/migration-acceptance.py "$run_dir/vehicle.report.json" \
   --reject unmapped --reject approximated
-python3 scripts/migration-acceptance-test.py
 ```
+
+The vehicle fixture contains reported losses, so the checker is expected to reject it. The `&&` operators prevent checking if the build, directory creation or migration fails. A fresh directory alone is insufficient: a report can be written before a model-output failure. A failed rerun can also leave an older report that the standalone checker accepts.
 
 By default, unmapped entries reject the report. Repeating `--reject` selects the exact set of rejected verdicts, replacing the default. Available choices are `unmapped`, `approximated` and `skipped`. Teams wanting both unmapped and approximated entries rejected must name both. Rejecting skipped entries includes routine profile/library content; it does not distinguish semantic loss. No mode certifies semantic equivalence or target-tool compatibility, and layout-summary losses are not independently checked.
 
 Exit statuses are 0 for accepted, 1 for rejected and 2 for invalid input or usage. Empty reports, malformed entries, unknown verdicts and reports with no mapped or approximated entries fail closed. The command prints counts, the selected policy and each rejected entry as JSON, retaining its source ID and notes. It reads the report without modifying it or the migrated artifacts. It cannot establish whether a report is authentic, complete or current for a particular output; run migration and checking in sequence, using a fresh output directory and proceeding only when migration succeeds.
 
-The subprocess tests cover default and explicit policies, mixed verdicts, rejected-element identification, invalid input, invalid options and report preservation. The next integration check is to run the real vehicle fixture above, inspect which entries cause rejection, then repeat on a fully mapped minimal Block model: that model should pass both policies. Compare output hashes before and after each report check to verify the acceptance stage does not alter notation. Repeat under default, strict and portable migration modes; report policy should see the actual verdicts from each mode, without changing their mapping.
+The subprocess tests cover default and explicit policies, mixed verdicts, rejected-element identification, invalid input, invalid options and report preservation. The integration suite exercises a fully mapped minimal Block and the lossy vehicle fixture under default, strict, portable and combined modes. It checks file fingerprints before and after acceptance and covers the chained workflow's success, policy rejection and migration-failure paths.
 
 Initial validation was limited to Python tests. The real-model and CI integration added afterward are recorded below. Shipped CLI and client integration remain outside the experiment.
 
-### Real-model validation update
+### Real-model validation
 
-A checksum-verified local Go 1.27.4 toolchain built the branch CLI. `python3 scripts/migration-acceptance-integration-test.py --sysml bin/sysml` passed both test methods: eight successful fixture/mode migrations, three policy checks per report, unchanged fingerprints of all files, and a failed migration in a fresh directory with no report. The migration CI shard now runs this suite and the eleven focused Python tests. This supersedes the initial environment limitation above for these checks; no pilot or cross-tool equivalence result is claimed.
+Run `python3 scripts/migration-acceptance-integration-test.py --sysml bin/sysml` against a branch-built binary. An unparseable source in a fresh directory leaves no report, but output-write failures and failed reruns can leave reports that pass standalone checking. The suite verifies that the chained workflow does not invoke the checker after a nonzero migration exit. The migration CI shard runs this suite and the focused Python tests. This provides no pilot or cross-tool equivalence claim and does not add artifact binding to detached reports.
