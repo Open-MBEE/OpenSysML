@@ -17,6 +17,7 @@ from opensysml.typefacts import (
     Specialization,
     SymbolFacts,
     TypeFacts,
+    TypeRef,
 )
 
 if TYPE_CHECKING:
@@ -56,7 +57,8 @@ class SymbolSource(Protocol):
     def get_symbol(
         self, model_hash: str, symbol_id: Optional[str] = None, include_library_members: bool = False,
         resolve_name: bool = False, *, name: Optional[str] = None, id: Optional[str] = None,
-        member_of: str = "",
+        member_of: str = "", properties: Iterable[str] = (), include_implied: bool = False,
+        all_supertypes: bool = False, excluded_documents: Optional[list] = None,
     ) -> Any:
         """The ``SymbolInfo`` for a qualified ``name`` or a reported ``id``, or None
         when the model has no such symbol."""
@@ -99,7 +101,8 @@ class Symbol:
     """
     
     def __init__(self, pb_symbol: "sysml_pb2.SymbolInfo", client: Optional[SymbolSource],
-                 model_hash: str, inherited_from: Optional[str] = None):
+                 model_hash: str, inherited_from: Optional[str] = None,
+                 excluded_documents: Iterable = ()):
         """Initialize Symbol from SymbolInfo protobuf.
         
         Args:
@@ -113,6 +116,8 @@ class Symbol:
         self._client = client
         self._model_hash = model_hash
         self._inherited_from = inherited_from
+        #: The documents ``derived_properties`` were derived without, each with why.
+        self.excluded_documents = list(excluded_documents)
         self._members_cache: Dict[bool, Members] = {}
         self._own_cache: Optional[Members] = None
         self._walked_cache: Optional[Members] = None
@@ -210,6 +215,95 @@ class Symbol:
         metamodel adds.
         """
         return [Specialization.from_pb(spec) for spec in self._pb.specializations]
+
+    @property
+    def short_name(self) -> str:
+        """Return ``Element::shortName``, empty when the element has none.
+
+        This and the other written facts (:attr:`owner_id`, :attr:`metaclass`,
+        :attr:`is_individual`, :attr:`is_composite`, :attr:`is_reference`,
+        :attr:`is_end`, :attr:`value`, :attr:`documentation`, :attr:`comments`,
+        :attr:`textual_representations`, :attr:`annotated_element_ids`) read
+        empty from a service without ``symbol_written_facts``.
+        """
+        return self._pb.short_name
+
+    @property
+    def owner_id(self) -> str:
+        """Return the id of ``Element::owner``, empty for a document's top-level element."""
+        return self._pb.owner_id
+
+    @property
+    def metaclass(self) -> str:
+        """Return the element's metaclass name, e.g. ``ExhibitStateUsage``."""
+        return self._pb.metaclass
+
+    def _written_flag(self, field: str) -> Optional[bool]:
+        return getattr(self._pb, field) if self._pb.HasField(field) else None
+
+    @property
+    def is_individual(self) -> Optional[bool]:
+        """Return ``isIndividual``, None for an element that is not an occurrence."""
+        return self._written_flag("is_individual")
+
+    @property
+    def is_composite(self) -> Optional[bool]:
+        """Return ``Feature::isComposite``, None for an element that is not a feature."""
+        return self._written_flag("is_composite")
+
+    @property
+    def is_reference(self) -> Optional[bool]:
+        """Return ``Usage::isReference``, None for an element that is not a usage."""
+        return self._written_flag("is_reference")
+
+    @property
+    def is_end(self) -> Optional[bool]:
+        """Return ``Feature::isEnd`` whatever the feature's kind, None for an
+        element that is not a feature."""
+        return self._written_flag("is_end")
+
+    @property
+    def value(self):
+        """Return the value part the declaration writes (``FeatureValueInfo``:
+        ``is_default``, ``is_initial``, ``expression_id``), None when it writes none."""
+        return self._pb.value if self._pb.HasField("value") else None
+
+    @property
+    def documentation(self) -> list:
+        """Return the ``doc`` elements the element owns (``AnnotationInfo``:
+        ``id``, ``body``, ``locale``), in declaration order."""
+        return list(self._pb.documentation)
+
+    @property
+    def comments(self) -> list:
+        """Return the comments the element owns that annotate it, in declaration order."""
+        return list(self._pb.comments)
+
+    @property
+    def textual_representations(self) -> list:
+        """Return the ``rep`` elements the element owns (``AnnotationInfo`` with
+        ``language``), in declaration order."""
+        return list(self._pb.textual_representations)
+
+    @property
+    def annotated_element_ids(self) -> Optional[List[str]]:
+        """Return the ids a comment, documentation, textual representation or
+        metadata usage annotates; None for an element that annotates nothing by kind."""
+        return list(self._pb.annotated_element_ids) if self._pb.annotating else None
+
+    @property
+    def derived_properties(self) -> list:
+        """Return the metamodel properties the fetch asked the service to derive
+        (``get_symbol(..., properties=...)``), as
+        :class:`~opensysml.element_properties.ElementProperty` in request order."""
+        from opensysml.element_properties import element_property_list
+        return element_property_list(self._pb.properties)
+
+    @property
+    def all_supertypes(self) -> List[TypeRef]:
+        """Return every direct and indirect supertype, when the fetch asked for
+        them (``get_symbol(..., all_supertypes=True)``); empty otherwise."""
+        return [TypeRef(id=ref.id, kind=ref.kind) for ref in self._pb.all_supertypes]
 
     @property
     def withheld_library_attributes(self) -> int:

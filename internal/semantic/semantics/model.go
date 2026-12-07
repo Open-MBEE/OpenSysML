@@ -27,6 +27,9 @@ type Model struct {
 	kermlDocs map[string]bool
 	resolver  *resolve.Resolver
 
+	// flagsRead is the feature-flag derivation a ReflectiveFeatureBooleans call in progress shares.
+	flagsRead *featureFlagsRead
+
 	directSupers map[*symbols.Symbol][]*symbols.Symbol
 	allSupers    map[*symbols.Symbol][]*symbols.Symbol
 	// provisionalSupers holds the symbols whose last DirectSupertypes answer was

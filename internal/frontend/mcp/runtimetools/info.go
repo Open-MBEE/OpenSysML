@@ -39,6 +39,8 @@ var CapabilityTools = map[string]string{
 	sysmlgrpc.CapabilitySymbolAnnotatingMetadata:       "symbol",
 	sysmlgrpc.CapabilitySymbolLookupKind:               "symbol",
 	sysmlgrpc.CapabilitySymbolMemberDirection:          "symbol",
+	sysmlgrpc.CapabilitySymbolWrittenFacts:             "symbol",
+	sysmlgrpc.CapabilitySymbolDerivedReads:             "symbol",
 	sysmlgrpc.CapabilityElementProperties:              "element_properties",
 	sysmlgrpc.CapabilityElementPropertiesImplied:       "element_properties",
 	sysmlgrpc.CapabilityUnitSystem:                     "evaluate",

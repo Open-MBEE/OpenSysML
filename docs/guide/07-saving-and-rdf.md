@@ -103,7 +103,10 @@ lays the statements out — a new line after the `{` of a body and after each `;
 on a line of its own, each level indented — so a model generated on one line comes back one
 statement per line. Every lexeme is kept, and so is every line break the author wrote; a body
 holding only an expression (`assert constraint { x > 0 }`), an empty body, the body of an
-expression (`->forAll { in x; ... }`) and a note at the end of a line stay as written.
+expression (`->forAll { in x; ... }`) and a note at the end of a line stay as written. The
+later lines of a multi-line comment or note move with its first: a line opening with `*` goes
+one column in from the first line's indentation, any other keeps its column relative to `/*`.
+Only the white space opening each line changes, which a comment's body leaves out.
 `sysml model.sysml -convert sysml -o model.sysml` is therefore the way to tidy a file from the
 command line, and the editor's Format Document lays a file out the same way; a save (below)
 writes the text as it stands. To keep every line break instead and fix indentation and spacing

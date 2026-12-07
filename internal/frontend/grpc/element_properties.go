@@ -66,41 +66,65 @@ func (s *Service) elementProperties(reader *elementReader, req *pb.GetElementPro
 		return &pb.GetElementPropertiesResponse{Error: reader.idsRefusal.Error()}
 	}
 	sym, ok := s.lookupElement(reader, req)
-	if ok && !reader.model.Index.Library(sym) {
-		if excluded := reader.excluded[sym.DocName]; excluded != nil {
-			return &pb.GetElementPropertiesResponse{Error: excluded.Error}
-		}
-		if sym, ok = reader.held(sym); ok && !reader.model.Index.Library(sym) {
-			return reader.read(sym, req.Properties)
-		}
-	}
 	if !ok && req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID && s.capabilities.has(CapabilitySymbolLookupKind) {
 		if err := reader.model.UnrecordedID(req.ElementId); err != nil {
 			return &pb.GetElementPropertiesResponse{Error: fmt.Sprintf("element not found: %v", err)}
 		}
 	}
-	id := req.ElementId
+	return reader.answer(sym, ok, req.ElementId, req.Properties, s.looksUpByName(req), s.looksUpByID(req))
+}
+
+// answer reads properties of the symbol a lookup of id found (ok), a library element from its document's form;
+// byID says the lookup read id as an id alone.
+func (r *elementReader) answer(sym *symbols.Symbol, ok bool, id string, properties []string, byName, byID bool) *pb.GetElementPropertiesResponse {
+	if ok && !r.model.Index.Library(sym) {
+		if excluded := r.excluded[sym.DocName]; excluded != nil {
+			return &pb.GetElementPropertiesResponse{Error: excluded.Error}
+		}
+		if sym, ok = r.held(sym); ok && !r.model.Index.Library(sym) {
+			return r.read(sym, properties)
+		}
+	}
 	if ok && sym.Named() && sym.Kind != symbols.SymbolAlias {
 		// An alias's name reads as the element it names; its own id is the Membership's.
-		id = reader.model.Index.GetFQN(sym)
+		id = r.model.Index.GetFQN(sym)
 	}
-	if !ok && !s.looksUpByID(req) && reader.model.Index.BelowWorkspaceRoot(id) {
+	if !ok && !byID && r.model.Index.BelowWorkspaceRoot(id) {
 		// The model's namespace of a library's name is the one the name is read under.
 		return &pb.GetElementPropertiesResponse{Error: fmt.Sprintf("element not found: %s", id)}
 	}
-	resp := libraryElementProperties(id, req.Properties, s.looksUpByName(req))
+	resp := libraryElementProperties(id, properties, byName)
 	if ok && resp.Error == "" {
 		// A read of every property lists only what the library form populates.
-		if len(req.Properties) == 0 && !slices.ContainsFunc(resp.Properties, isFeaturingType) {
-			named := libraryElementProperties(id, []string{"featuringType"}, s.looksUpByName(req))
-			if reader.addModelFeaturingTypes(sym, named) {
+		if len(properties) == 0 && !slices.ContainsFunc(resp.Properties, isFeaturingType) {
+			named := libraryElementProperties(id, []string{"featuringType"}, byName)
+			if r.addModelFeaturingTypes(sym, named) {
 				resp.Properties = append(resp.Properties, named.Properties...)
 			}
 			return resp
 		}
-		reader.addModelFeaturingTypes(sym, resp)
+		r.addModelFeaturingTypes(sym, resp)
 	}
 	return resp
+}
+
+// symbolProperties derives the named properties of sym, reported under id, for GetSymbol: one entry per name, in order,
+// each saying in `unsupported` why the element cannot be read when it cannot.
+func (r *elementReader) symbolProperties(sym *symbols.Symbol, id string, names []string) []*pb.ElementProperty {
+	var resp *pb.GetElementPropertiesResponse
+	if r.idsRefusal != nil {
+		resp = &pb.GetElementPropertiesResponse{Error: r.idsRefusal.Error()}
+	} else {
+		resp = r.answer(sym, true, id, names, false, false)
+	}
+	if resp.Error == "" {
+		return resp.Properties
+	}
+	out := make([]*pb.ElementProperty, len(names))
+	for i, name := range names {
+		out[i] = &pb.ElementProperty{Name: name, Unsupported: resp.Error}
+	}
+	return out
 }
 
 // addModelFeaturingTypes adds to a library feature's featuringType the types the model's own

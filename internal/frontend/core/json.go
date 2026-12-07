@@ -153,6 +153,34 @@ type JSymbolInfo struct {
 	Members                   []*JMemberInfo     `json:"members,omitempty"`
 	WithheldLibraryMembers    int32              `json:"withheldLibraryMembers,omitempty"`
 	AnnotatingMetadataIds     []string           `json:"annotatingMetadataIds,omitempty"`
+	ShortName                 string             `json:"shortName,omitempty"`
+	OwnerId                   string             `json:"ownerId,omitempty"`
+	Metaclass                 string             `json:"metaclass,omitempty"`
+	IsIndividual              *bool              `json:"isIndividual,omitempty"`
+	IsComposite               *bool              `json:"isComposite,omitempty"`
+	IsReference               *bool              `json:"isReference,omitempty"`
+	IsEnd                     *bool              `json:"isEnd,omitempty"`
+	Value                     *JFeatureValueInfo `json:"value,omitempty"`
+	Documentation             []*JAnnotationInfo `json:"documentation,omitempty"`
+	Comments                  []*JAnnotationInfo `json:"comments,omitempty"`
+	TextualRepresentations    []*JAnnotationInfo `json:"textualRepresentations,omitempty"`
+	AnnotatedElementIds       []string           `json:"annotatedElementIds,omitempty"`
+	Annotating                bool               `json:"annotating,omitempty"`
+}
+
+// JFeatureValueInfo is the protojson-shaped value part of a feature's declaration.
+type JFeatureValueInfo struct {
+	IsDefault    bool   `json:"isDefault,omitempty"`
+	IsInitial    bool   `json:"isInitial,omitempty"`
+	ExpressionId string `json:"expressionId,omitempty"`
+}
+
+// JAnnotationInfo is the protojson-shaped owned comment, documentation or textual representation.
+type JAnnotationInfo struct {
+	Id       string `json:"id,omitempty"`
+	Body     string `json:"body,omitempty"`
+	Locale   string `json:"locale,omitempty"`
+	Language string `json:"language,omitempty"`
 }
 
 // JMemberInfo is the protojson-shaped member message.

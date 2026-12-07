@@ -252,20 +252,7 @@ func (m *Model) actionSymbolNamed(scope *symbols.Scope, owner *symbols.Symbol, n
 			candidates = append(candidates, member)
 		}
 	}
-	if sym := nonInitialDecl(candidates); sym != nil {
-		return sym
-	}
-	// A `first j;` marker names j without declaring it, but its label masks the
-	// inherited j in MembersOf; look the node up where it is declared.
-	for _, src := range m.MemberSources(owner) {
-		if src == nil || src.Scope == nil {
-			continue
-		}
-		if sym := nonInitialDecl(src.Scope.LookupLocalAll(name)); sym != nil {
-			return sym
-		}
-	}
-	return nil
+	return nonInitialDecl(candidates)
 }
 
 func nonInitialDecl(syms []*symbols.Symbol) *symbols.Symbol {
@@ -306,14 +293,19 @@ func ActionDeclaration(decl ast.Node) bool {
 	return false
 }
 
+// isStartMarker reports a one-ended `first a;` marker, which names a member and declares none.
+func isStartMarker(sym *symbols.Symbol) bool {
+	node, ok := sym.Decl.(*ast.InitialNode)
+	return ok && !symbols.FirstNamesSource(node) && node.Guard == nil
+}
+
 // InitialNodeTarget is the action a one-ended `first a;` marker names: the
 // declaration or inherited member under that name, which the marker is a Membership of.
 func (m *Model) InitialNodeTarget(sym *symbols.Symbol) (*symbols.Symbol, bool) {
 	if m == nil || sym == nil {
 		return nil, false
 	}
-	node, ok := sym.Decl.(*ast.InitialNode)
-	if !ok || symbols.FirstNamesSource(node) || node.Guard != nil {
+	if !isStartMarker(sym) {
 		return nil, false
 	}
 	target := m.actionSymbolNamed(sym.OwnerScope, m.ownerOf(sym), sym.Name)

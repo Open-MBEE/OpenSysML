@@ -646,13 +646,6 @@
           },
           "materialized": true
         },
-        "start": {
-          "featureName": "start",
-          "value": {
-            "instanceId": "11"
-          },
-          "materialized": true
-        },
         "subactions": {
           "featureName": "subactions",
           "values": [
@@ -807,7 +800,7 @@
         "aState": {
           "featureName": "aState",
           "value": {
-            "instanceId": "12"
+            "instanceId": "11"
           },
           "materialized": true
         },
@@ -866,7 +859,7 @@
           "featureName": "subactions",
           "values": [
             {
-              "instanceId": "12"
+              "instanceId": "11"
             }
           ],
           "materialized": true
@@ -892,7 +885,7 @@
       }
     },
     {
-      "id": "12",
+      "id": "11",
       "typeSymbolId": "Actions::AcceptAction::aState",
       "featureValues": {
         "aTransition": {
@@ -921,14 +914,14 @@
         "doAction": {
           "featureName": "doAction",
           "value": {
-            "instanceId": "13"
+            "instanceId": "12"
           },
           "materialized": true
         },
         "entryAction": {
           "featureName": "entryAction",
           "value": {
-            "instanceId": "14"
+            "instanceId": "13"
           },
           "materialized": true
         },
@@ -939,7 +932,7 @@
         "exitAction": {
           "featureName": "exitAction",
           "value": {
-            "instanceId": "15"
+            "instanceId": "14"
           },
           "materialized": true
         },
@@ -1011,7 +1004,7 @@
       }
     },
     {
-      "id": "13",
+      "id": "12",
       "typeSymbolId": "Actions::Action",
       "featureValues": {
         "acceptSubactions": {
@@ -1080,14 +1073,14 @@
         }
       },
       "reachedBy": {
-        "instanceId": "12",
+        "instanceId": "11",
         "featureName": "doAction",
         "featureSymbolId": "States::StateAction::doAction",
         "path": "mission.awaitGo.aState.doAction"
       }
     },
     {
-      "id": "14",
+      "id": "13",
       "typeSymbolId": "States::StateAction::entryAction",
       "featureValues": {
         "acceptSubactions": {
@@ -1156,14 +1149,14 @@
         }
       },
       "reachedBy": {
-        "instanceId": "12",
+        "instanceId": "11",
         "featureName": "entryAction",
         "featureSymbolId": "States::StateAction::entryAction",
         "path": "mission.awaitGo.aState.entryAction"
       }
     },
     {
-      "id": "15",
+      "id": "14",
       "typeSymbolId": "Actions::Action",
       "featureValues": {
         "acceptSubactions": {
@@ -1232,7 +1225,7 @@
         }
       },
       "reachedBy": {
-        "instanceId": "12",
+        "instanceId": "11",
         "featureName": "exitAction",
         "featureSymbolId": "States::StateAction::exitAction",
         "path": "mission.awaitGo.aState.exitAction"

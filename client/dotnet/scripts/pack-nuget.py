@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Packs the .NET client's NuGet packages for one release, and checks what it packed.
 
-    python3 client/dotnet/scripts/pack-nuget.py pack --tag vX.Y.Z --binaries DIR --manifest SHA256SUMS.txt \
+    python3 client/dotnet/scripts/pack-nuget.py pack --tag TAG [--core X.Y.Z] --binaries DIR --manifest SHA256SUMS.txt \
         --output DIR [--dotnet DOTNET]
-    python3 client/dotnet/scripts/pack-nuget.py version --tag vX.Y.Z
+    python3 client/dotnet/scripts/pack-nuget.py version --tag TAG [--core X.Y.Z]
     python3 client/dotnet/scripts/pack-nuget.py smoke --packages DIR --version X.Y.Z [--dotnet DOTNET]
+
+TAG is a release's `vX.Y.Z`, whose packages take the declared Version, or a nightly snapshot's
+`nightly-<yyyymmdd>-<commit>` with --core, the release the snapshot leads to: its packages are the
+pre-release `<core>-nightly.<yyyymmdd>.g<commit>`, the version its npm packages carry.
 
 `pack` writes nine packages of one version, the core's, to --output:
 
@@ -93,12 +97,31 @@ def declared_version(props=PROPS):
     return found[0].text.strip()
 
 
-def version_of(tag, props=PROPS):
-    """The package version a tag names: the declared Version, which the tag must name.
+SNAPSHOT_TAG = re.compile(r"nightly-(?P<date>[0-9]{8})-(?P<commit>[0-9a-f]+)")
+SNAPSHOT_VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+-nightly\.(?P<date>[0-9]{8})\.g(?P<commit>[0-9a-f]+)")
+CORE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+
+
+def release_of(version):
+    """The release tag the client of a package version starts: ReleaseRequest.ReleaseOf in the client."""
+    night = SNAPSHOT_VERSION.fullmatch(version)
+    return f"nightly-{night['date']}-{night['commit']}" if night else "v" + version
+
+
+def version_of(tag, core=None, props=PROPS):
+    """The package version a tag names: for a release the declared Version, which the tag must name.
 
     check_version.py decides whether it does, since a pre-release tag spells the version another
     way (`v0.9.0-rc1` for `0.9.0-rc.1`); such a version is a NuGet pre-release as it stands.
+    A night's tag names no version, so the caller gives the core its other packages were built at.
     """
+    night = SNAPSHOT_TAG.fullmatch(tag)
+    if night:
+        if core is None or not CORE.fullmatch(core):
+            raise PackError(f"snapshot {tag} needs --core, the <major>.<minor>.<patch> release it leads to, not {core!r}")
+        return f"{core}-nightly.{night['date']}.g{night['commit']}"
+    if core is not None:
+        raise PackError(f"--core is a snapshot's; tag {tag} names its own version")
     checked = subprocess.run(
         [sys.executable, CHECK_VERSION, "--dotnet", "--tag", tag], cwd=REPO_ROOT, capture_output=True, text=True, check=False)
     if checked.returncode != 0:
@@ -166,8 +189,10 @@ def executable_targets(rid):
 
 
 def pack(dotnet, version, binaries, output):
+    # A snapshot's version is no file's; a release's is stated too, so both are packed one way.
+    stated = f"-p:Version={version}"
     for project in PROJECTS:
-        run([dotnet, "pack", os.path.join(DOTNET_DIR, "src", project), "-c", "Release", "-warnaserror", "-o", output, "-p:ContinuousIntegrationBuild=true"])
+        run([dotnet, "pack", os.path.join(DOTNET_DIR, "src", project), "-c", "Release", "-warnaserror", "-o", output, "-p:ContinuousIntegrationBuild=true", stated])
     with tempfile.TemporaryDirectory() as scratch:
         for pair, rid in PLATFORMS.items():
             properties = [f"-p:ServiceRid={rid}", f"-p:ServiceBinary={binaries[pair][0]}", f"-p:ServiceName={binary_name(pair)}", f"-p:ServiceLicense={LICENSE}"]
@@ -176,8 +201,8 @@ def pack(dotnet, version, binaries, output):
                 with open(targets, "w", encoding="utf-8", newline="\n") as handle:
                     handle.write(executable_targets(rid))
                 properties.append(f"-p:ServiceTargets={targets}")
-            run([dotnet, "pack", SERVICE_PROJECT, "-c", "Release", "-o", output, f"-p:BaseIntermediateOutputPath={os.path.join(scratch, rid)}{os.sep}", *properties])
-        run([dotnet, "pack", SERVICE_PROJECT, "-c", "Release", "-o", output, f"-p:BaseIntermediateOutputPath={os.path.join(scratch, 'all')}{os.sep}"])
+            run([dotnet, "pack", SERVICE_PROJECT, "-c", "Release", "-o", output, f"-p:BaseIntermediateOutputPath={os.path.join(scratch, rid)}{os.sep}", stated, *properties])
+        run([dotnet, "pack", SERVICE_PROJECT, "-c", "Release", "-o", output, f"-p:BaseIntermediateOutputPath={os.path.join(scratch, 'all')}{os.sep}", stated])
 
 
 def _nuspec(archive, package):
@@ -236,7 +261,7 @@ def check(output, version, binaries):
     for pair, (_, digest) in binaries.items():
         # The table is an embedded resource, so its JSON is in the assembly as it was written.
         if json.dumps(asset(pair)).encode() + b': "' + digest.encode() + b'"' not in assembly:
-            raise PackError(f"the packed {CLIENT}.dll does not pin {asset(pair)} at {digest} for v{version}")
+            raise PackError(f"the packed {CLIENT}.dll does not pin {asset(pair)} at {digest} for {release_of(version)}")
 
 
 def _check_payload(archive, package, name, version, payload, metadata, binaries):
@@ -342,9 +367,9 @@ def smoke(dotnet, packages, version):
         isolated.update(HOME=home, USERPROFILE=home, HTTPS_PROXY="http://127.0.0.1:9", HTTP_PROXY="http://127.0.0.1:9", NO_PROXY="")
         ran = subprocess.run(
             [host, os.path.join(scratch, "out", "consumer.dll")], cwd=home, env=isolated, capture_output=True, text=True, timeout=300, check=False)
-        if ran.returncode != 0 or ran.stdout.strip() != "v" + version:
+        if ran.returncode != 0 or ran.stdout.strip() != release_of(version):
             raise PackError(
-                f"the packed client did not start the packaged sysml-grpc v{version}: exit {ran.returncode}, "
+                f"the packed client did not start the packaged sysml-grpc {release_of(version)}: exit {ran.returncode}, "
                 f"stdout {ran.stdout.strip()!r}, stderr {ran.stderr.strip()!r}")
         if os.path.exists(os.path.join(home, ".opensysml")):
             raise PackError("the packed client installed into ~/.opensysml instead of starting the packaged binary")
@@ -366,13 +391,15 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Pack and check the .NET client's NuGet packages for a release.")
     commands = parser.add_subparsers(dest="command", required=True)
     pck = commands.add_parser("pack", help="stamp the pins, pack the nine packages and check them")
-    pck.add_argument("--tag", required=True, help="the release tag, vX.Y.Z")
+    pck.add_argument("--tag", required=True, help="the release tag, vX.Y.Z or a night's nightly-<yyyymmdd>-<commit>")
+    pck.add_argument("--core", help="for a night's tag, the X.Y.Z release the snapshot leads to")
     pck.add_argument("--binaries", required=True, help="directory of the release's sysml-grpc-* assets")
     pck.add_argument("--manifest", required=True, help="the release's verified SHA256SUMS.txt")
     pck.add_argument("--output", required=True, help="empty directory the packages are written to")
     pck.add_argument("--dotnet", default="dotnet")
     ver = commands.add_parser("version", help="print the package version a release tag names")
     ver.add_argument("--tag", required=True)
+    ver.add_argument("--core", help="for a night's tag, the X.Y.Z release the snapshot leads to")
     smk = commands.add_parser("smoke", help="run an application built on the packed packages")
     smk.add_argument("--packages", required=True, help="directory pack wrote")
     smk.add_argument("--version", required=True, help="the version packed")
@@ -380,13 +407,15 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.command == "version":
-            print(version_of(args.tag))
+            print(version_of(args.tag, args.core))
             return 0
         if args.command == "smoke":
             smoke(args.dotnet, os.path.abspath(args.packages), args.version)
             return 0
         output = os.path.abspath(args.output)
-        version = version_of(args.tag)
+        version = version_of(args.tag, args.core)
+        if release_of(version) != args.tag and SNAPSHOT_TAG.fullmatch(args.tag):
+            raise PackError(f"the client of {version} would start {release_of(version)}, not the {args.tag} it is packed with")
         binaries = verified_binaries(os.path.abspath(args.binaries), os.path.abspath(args.manifest))
         os.makedirs(output, exist_ok=True)
         if os.listdir(output):

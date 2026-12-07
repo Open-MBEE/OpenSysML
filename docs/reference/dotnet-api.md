@@ -116,7 +116,13 @@ A `Symbol`'s `Members` are its `SymbolMember`s, own then inherited, each naming 
 `InheritedFrom` (`symbol_members`); `SymbolOptions.IncludeLibraryMembers` lists the standard-library
 ones `WithheldLibraryMembers` otherwise counts, and `SymbolOptions.Lookup` (`Lookup`) states whether a
 string is a qualified name or an element id (`symbol_lookup_kind`). `Symbol.AnnotatingMetadataIds` lists
-the metadata usages annotating an element (`symbol_annotating_metadata`). `TypeFacts.Types` are a feature's derived types
+the metadata usages annotating an element (`symbol_annotating_metadata`). `Symbol.WrittenFacts` is what the
+declaration writes beyond name and kind (`symbol_written_facts`): short name, owner, metaclass, the written
+flags (null where the metaclass has none), the `DeclaredValue` and the owned `Annotation`s.
+`SymbolOptions.Properties` names metamodel properties to derive on the symbol, with `IncludeImplied` and
+`AllSupertypes` (`symbol_derived_reads`; `IncludeImplied` with `Properties` also needs
+`element_properties_implied`); they come back as `Symbol.Properties`, `Symbol.AllSupertypes` and
+`Symbol.ExcludedDocuments`, and nothing is derived unless asked. `TypeFacts.Types` are a feature's derived types
 (`Feature::type`), beside the typing as written. `ElementPropertiesAsync` reads an element's
 metamodel properties by specification name (`element_properties`), each an `ElementProperty` whose
 `Values` are `ElementPropertyValue` arms, an element among them an `ElementRef` whose `Id` it accepts
