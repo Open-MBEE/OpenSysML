@@ -338,15 +338,22 @@ func (a *featureAccess) featuredWithin(feature, t FeaturingType) bool {
 	if compatible || feature.Snapshots || t.IsAnything() || t.Snapshots {
 		return compatible
 	}
-	// A variable feature, or a chain starting at one, is also featured within its owning type.
-	m := a.m
-	specializes := func(owner *symbols.Symbol) bool {
-		return m.specializesByReference(t.Type, owner, map[*symbols.Symbol]bool{})
+	return a.m.VariableFeaturedWithin(feature.Type, t.Type)
+}
+
+// VariableFeaturedWithin is the alternative of Feature::isFeaturedWithin for a variable feature, or a
+// chain starting at one: t specializes the owning type of that feature (KerML 1.1 §8.3.3.3.4).
+func (m *Model) VariableFeaturedWithin(feature, t *symbols.Symbol) bool {
+	if feature == nil || t == nil {
+		return false
 	}
-	if m.FeatureIsVariable(feature.Type) && specializes(m.OwningType(feature.Type)) {
+	specializes := func(owner *symbols.Symbol) bool {
+		return m.specializesByReference(t, owner, map[*symbols.Symbol]bool{})
+	}
+	if m.FeatureIsVariable(feature) && specializes(m.OwningType(feature)) {
 		return true
 	}
-	chaining := m.ChainingFeatures(feature.Type)
+	chaining := m.ChainingFeatures(feature)
 	return len(chaining) > 0 && m.FeatureIsVariable(chaining[0]) && specializes(m.OwningType(chaining[0]))
 }
 
