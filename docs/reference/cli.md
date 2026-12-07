@@ -1122,7 +1122,8 @@ sysml Project.sysml -render-document Project::DesignDescription \
 `-render-ports <display>` is how much of a part's ports an interconnection or mixed rendering draws. `minimal`,
 the default, draws on each part the ports a connector, interface, flow or binding of the view
 ends at and the ports the part usage declares itself, and no other — each a small square on the
-part's border with its name beside it, the connector ending at the square — so a crowded diagram
+part's border with its name beside it (and, for a port the part usage declares, `: Type` after
+the name when `-render-show typings` shows the typings), the connector ending at the square — so a crowded diagram
 shows what it connects and what its parts declare, and nothing more; a part that declares no port
 and none of whose ports is connected draws as a part without ports does. `full` draws every
 port a part has, its own and those from its definition, labelled `name : Type` (with `~` for a

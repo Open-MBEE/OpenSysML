@@ -98,23 +98,23 @@ func TestExposedNestedFeaturesAreNoSecondRoots(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
-	checkPortDrawnOnce(t, "DOT", dot, `xlabel="pa"`)
-	checkPortDrawnOnce(t, "DOT", dot, `xlabel="pb"`)
+	checkPortDrawnOnce(t, "DOT", dot, `xlabel="pa : P"`)
+	checkPortDrawnOnce(t, "DOT", dot, `xlabel="pb : P"`)
 	cameo, err := rendering.DOTWith(Options{Show: AllShown(), Style: StyleCameo})
 	if err != nil {
 		t.Fatalf("DOTWith: %v", err)
 	}
-	checkPortDrawnOnce(t, "cameo DOT", cameo, `xlabel="pa"`)
-	checkPortDrawnOnce(t, "cameo DOT", cameo, `xlabel="pb"`)
+	checkPortDrawnOnce(t, "cameo DOT", cameo, `xlabel="pa : P"`)
+	checkPortDrawnOnce(t, "cameo DOT", cameo, `xlabel="pb : P"`)
 	mermaid := rendering.MermaidWith(fullNotation)
-	checkPortDrawnOnce(t, "Mermaid", mermaid, `["pa"]`)
-	checkPortDrawnOnce(t, "Mermaid", mermaid, `["pb"]`)
+	checkPortDrawnOnce(t, "Mermaid", mermaid, `["pa : P"]`)
+	checkPortDrawnOnce(t, "Mermaid", mermaid, `["pb : P"]`)
 	plantuml, err := rendering.PlantUMLWith(fullNotation)
 	if err != nil {
 		t.Fatalf("PlantUML: %v", err)
 	}
-	checkPortDrawnOnce(t, "PlantUML", plantuml, `port "pa"`)
-	checkPortDrawnOnce(t, "PlantUML", plantuml, `port "pb"`)
+	checkPortDrawnOnce(t, "PlantUML", plantuml, `port "pa : P"`)
+	checkPortDrawnOnce(t, "PlantUML", plantuml, `port "pb : P"`)
 }
 
 // An exposed port's one pin keeps its Layout's place: on the border of its owner's stated
@@ -126,8 +126,8 @@ func TestExposedNestedFeaturesKeepTheirLayout(t *testing.T) {
 		t.Fatalf("DOT: %v", err)
 	}
 	for _, want := range []string{
-		`"n1.0" [shape=box, label="", xlabel="pa", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="176,-90!", pin=true]`,
-		`"n2.0" [shape=box, label="", xlabel="pb", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="230,-90!", pin=true]`,
+		`"n1.0" [shape=box, label="", xlabel="pa : P", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="176,-90!", pin=true]`,
+		`"n2.0" [shape=box, label="", xlabel="pb : P", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="230,-90!", pin=true]`,
 		`"n2" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>b</b>>, pos="230,-90!", pin=true`,
 	} {
 		if !strings.Contains(dot, want) {
@@ -225,6 +225,6 @@ func TestExposeOrderDoesNotDuplicateNestedFeatures(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DOT: %v", err)
 	}
-	checkPortDrawnOnce(t, "DOT", dot, `xlabel="pa"`)
-	checkPortDrawnOnce(t, "DOT", dot, `xlabel="pb"`)
+	checkPortDrawnOnce(t, "DOT", dot, `xlabel="pa : P"`)
+	checkPortDrawnOnce(t, "DOT", dot, `xlabel="pb : P"`)
 }
