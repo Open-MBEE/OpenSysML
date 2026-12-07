@@ -19579,6 +19579,323 @@ func (x *ImportedValue) GetDescription() string {
 	return ""
 }
 
+// ImportDiagramRequest is the edited draw.io file and the model whose view it draws.
+type ImportDiagramRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ModelHash string                 `protobuf:"bytes,1,opt,name=model_hash,json=modelHash,proto3" json:"model_hash,omitempty"`
+	// The draw.io file's text, as RenderView form "drawio" wrote it and draw.io
+	// saved it, compressed or not.
+	Content string `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	// The view to import when the file has several pages; empty for the one page's view.
+	View string `protobuf:"bytes,3,opt,name=view,proto3" json:"view,omitempty"`
+	// Write the annotations beside the elements rather than in the view's body.
+	Inline bool `protobuf:"varint,4,opt,name=inline,proto3" json:"inline,omitempty"`
+	// Report the edits the import would make and the notation they amount to,
+	// changing nothing: no model is parsed or cached, and the model hash is unset.
+	DryRun bool `protobuf:"varint,5,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
+	// Accept every edited document in documents when the model has several;
+	// without it, a model of several documents is refused as ApplyEdits refuses it.
+	AcceptDocuments bool `protobuf:"varint,6,opt,name=accept_documents,json=acceptDocuments,proto3" json:"accept_documents,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ImportDiagramRequest) Reset() {
+	*x = ImportDiagramRequest{}
+	mi := &file_sysml_proto_msgTypes[206]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImportDiagramRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImportDiagramRequest) ProtoMessage() {}
+
+func (x *ImportDiagramRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sysml_proto_msgTypes[206]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImportDiagramRequest.ProtoReflect.Descriptor instead.
+func (*ImportDiagramRequest) Descriptor() ([]byte, []int) {
+	return file_sysml_proto_rawDescGZIP(), []int{206}
+}
+
+func (x *ImportDiagramRequest) GetModelHash() string {
+	if x != nil {
+		return x.ModelHash
+	}
+	return ""
+}
+
+func (x *ImportDiagramRequest) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+func (x *ImportDiagramRequest) GetView() string {
+	if x != nil {
+		return x.View
+	}
+	return ""
+}
+
+func (x *ImportDiagramRequest) GetInline() bool {
+	if x != nil {
+		return x.Inline
+	}
+	return false
+}
+
+func (x *ImportDiagramRequest) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
+func (x *ImportDiagramRequest) GetAcceptDocuments() bool {
+	if x != nil {
+		return x.AcceptDocuments
+	}
+	return false
+}
+
+// ImportDiagramResponse is what the import made of the file, what it left
+// alone, and the model the edits made.
+type ImportDiagramResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The view the file draws, by qualified name.
+	View string `protobuf:"bytes,1,opt,name=view,proto3" json:"view,omitempty"`
+	// The edits, in file order, one per annotation changed or element renamed;
+	// those of an import the model refuses too, none of which was made.
+	Edits []*DiagramEdit `protobuf:"bytes,2,rep,name=edits,proto3" json:"edits,omitempty"`
+	// Elements the file names that the rendering lacks; their cells are not imported.
+	Unmatched []string `protobuf:"bytes,3,rep,name=unmatched,proto3" json:"unmatched,omitempty"`
+	// Ids of cells naming no element; nothing is created for them.
+	Unknown []string `protobuf:"bytes,4,rep,name=unknown,proto3" json:"unknown,omitempty"`
+	// Elements whose cells the file lost; nothing is deleted for them.
+	Deleted []string `protobuf:"bytes,5,rep,name=deleted,proto3" json:"deleted,omitempty"`
+	// Changes the file shows that no edit carries, a refused rename among them.
+	Notices []string `protobuf:"bytes,6,rep,name=notices,proto3" json:"notices,omitempty"`
+	// The edited documents, as ApplyEdits answers them; none when the file
+	// differs in nothing.
+	Documents []*EditedDocument `protobuf:"bytes,7,rep,name=documents,proto3" json:"documents,omitempty"`
+	// The edited content of a one-document model.
+	Content string `protobuf:"bytes,8,opt,name=content,proto3" json:"content,omitempty"`
+	// The hash of the imported model, parsed and cached; the request's when the
+	// file differs in nothing, unset on a dry run.
+	ModelHash string `protobuf:"bytes,9,opt,name=model_hash,json=modelHash,proto3" json:"model_hash,omitempty"`
+	// Why the import was refused, "" when it was made; the model is then unchanged.
+	Error string `protobuf:"bytes,10,opt,name=error,proto3" json:"error,omitempty"`
+	// The errors behind a refusal, as ApplyEdits answers them.
+	Diagnostics   []*Diagnostic `protobuf:"bytes,11,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImportDiagramResponse) Reset() {
+	*x = ImportDiagramResponse{}
+	mi := &file_sysml_proto_msgTypes[207]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImportDiagramResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImportDiagramResponse) ProtoMessage() {}
+
+func (x *ImportDiagramResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sysml_proto_msgTypes[207]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImportDiagramResponse.ProtoReflect.Descriptor instead.
+func (*ImportDiagramResponse) Descriptor() ([]byte, []int) {
+	return file_sysml_proto_rawDescGZIP(), []int{207}
+}
+
+func (x *ImportDiagramResponse) GetView() string {
+	if x != nil {
+		return x.View
+	}
+	return ""
+}
+
+func (x *ImportDiagramResponse) GetEdits() []*DiagramEdit {
+	if x != nil {
+		return x.Edits
+	}
+	return nil
+}
+
+func (x *ImportDiagramResponse) GetUnmatched() []string {
+	if x != nil {
+		return x.Unmatched
+	}
+	return nil
+}
+
+func (x *ImportDiagramResponse) GetUnknown() []string {
+	if x != nil {
+		return x.Unknown
+	}
+	return nil
+}
+
+func (x *ImportDiagramResponse) GetDeleted() []string {
+	if x != nil {
+		return x.Deleted
+	}
+	return nil
+}
+
+func (x *ImportDiagramResponse) GetNotices() []string {
+	if x != nil {
+		return x.Notices
+	}
+	return nil
+}
+
+func (x *ImportDiagramResponse) GetDocuments() []*EditedDocument {
+	if x != nil {
+		return x.Documents
+	}
+	return nil
+}
+
+func (x *ImportDiagramResponse) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+func (x *ImportDiagramResponse) GetModelHash() string {
+	if x != nil {
+		return x.ModelHash
+	}
+	return ""
+}
+
+func (x *ImportDiagramResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *ImportDiagramResponse) GetDiagnostics() []*Diagnostic {
+	if x != nil {
+		return x.Diagnostics
+	}
+	return nil
+}
+
+// DiagramEdit is one edit a diagram import makes, from one cell of the file.
+type DiagramEdit struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
+	// "Picture"; or "Rename".
+	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	// What the edit is about: the element's qualified name, an edge's ends, or
+	// "" for the page.
+	Target string `protobuf:"bytes,2,opt,name=target,proto3" json:"target,omitempty"`
+	// The name a rename gives the element.
+	NewName string `protobuf:"bytes,3,opt,name=new_name,json=newName,proto3" json:"new_name,omitempty"`
+	// The cell's label, which names an element no qualified name reaches.
+	Label string `protobuf:"bytes,4,opt,name=label,proto3" json:"label,omitempty"`
+	// The id of the file's cell the edit comes from.
+	Cell          string `protobuf:"bytes,5,opt,name=cell,proto3" json:"cell,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiagramEdit) Reset() {
+	*x = DiagramEdit{}
+	mi := &file_sysml_proto_msgTypes[208]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiagramEdit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiagramEdit) ProtoMessage() {}
+
+func (x *DiagramEdit) ProtoReflect() protoreflect.Message {
+	mi := &file_sysml_proto_msgTypes[208]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiagramEdit.ProtoReflect.Descriptor instead.
+func (*DiagramEdit) Descriptor() ([]byte, []int) {
+	return file_sysml_proto_rawDescGZIP(), []int{208}
+}
+
+func (x *DiagramEdit) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *DiagramEdit) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *DiagramEdit) GetNewName() string {
+	if x != nil {
+		return x.NewName
+	}
+	return ""
+}
+
+func (x *DiagramEdit) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *DiagramEdit) GetCell() string {
+	if x != nil {
+		return x.Cell
+	}
+	return ""
+}
+
 // CompareResultsRequest runs the configurations a tool's results sidecar indexes
 // — the JSON `sysml -migration-results` writes — against the migrated model.
 type CompareResultsRequest struct {
@@ -19612,7 +19929,7 @@ type CompareResultsRequest struct {
 
 func (x *CompareResultsRequest) Reset() {
 	*x = CompareResultsRequest{}
-	mi := &file_sysml_proto_msgTypes[206]
+	mi := &file_sysml_proto_msgTypes[209]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19624,7 +19941,7 @@ func (x *CompareResultsRequest) String() string {
 func (*CompareResultsRequest) ProtoMessage() {}
 
 func (x *CompareResultsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[206]
+	mi := &file_sysml_proto_msgTypes[209]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19637,7 +19954,7 @@ func (x *CompareResultsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompareResultsRequest.ProtoReflect.Descriptor instead.
 func (*CompareResultsRequest) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{206}
+	return file_sysml_proto_rawDescGZIP(), []int{209}
 }
 
 func (x *CompareResultsRequest) GetModelHash() string {
@@ -19715,7 +20032,7 @@ type ObservablePair struct {
 
 func (x *ObservablePair) Reset() {
 	*x = ObservablePair{}
-	mi := &file_sysml_proto_msgTypes[207]
+	mi := &file_sysml_proto_msgTypes[210]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19727,7 +20044,7 @@ func (x *ObservablePair) String() string {
 func (*ObservablePair) ProtoMessage() {}
 
 func (x *ObservablePair) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[207]
+	mi := &file_sysml_proto_msgTypes[210]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19740,7 +20057,7 @@ func (x *ObservablePair) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservablePair.ProtoReflect.Descriptor instead.
 func (*ObservablePair) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{207}
+	return file_sysml_proto_rawDescGZIP(), []int{210}
 }
 
 func (x *ObservablePair) GetStored() string {
@@ -19777,7 +20094,7 @@ type CompareResultsResponse struct {
 
 func (x *CompareResultsResponse) Reset() {
 	*x = CompareResultsResponse{}
-	mi := &file_sysml_proto_msgTypes[208]
+	mi := &file_sysml_proto_msgTypes[211]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19789,7 +20106,7 @@ func (x *CompareResultsResponse) String() string {
 func (*CompareResultsResponse) ProtoMessage() {}
 
 func (x *CompareResultsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[208]
+	mi := &file_sysml_proto_msgTypes[211]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19802,7 +20119,7 @@ func (x *CompareResultsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompareResultsResponse.ProtoReflect.Descriptor instead.
 func (*CompareResultsResponse) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{208}
+	return file_sysml_proto_rawDescGZIP(), []int{211}
 }
 
 func (x *CompareResultsResponse) GetConfigurations() []*ConfigurationComparison {
@@ -19902,7 +20219,7 @@ type ConfigurationComparison struct {
 
 func (x *ConfigurationComparison) Reset() {
 	*x = ConfigurationComparison{}
-	mi := &file_sysml_proto_msgTypes[209]
+	mi := &file_sysml_proto_msgTypes[212]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19914,7 +20231,7 @@ func (x *ConfigurationComparison) String() string {
 func (*ConfigurationComparison) ProtoMessage() {}
 
 func (x *ConfigurationComparison) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[209]
+	mi := &file_sysml_proto_msgTypes[212]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19927,7 +20244,7 @@ func (x *ConfigurationComparison) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigurationComparison.ProtoReflect.Descriptor instead.
 func (*ConfigurationComparison) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{209}
+	return file_sysml_proto_rawDescGZIP(), []int{212}
 }
 
 func (x *ConfigurationComparison) GetId() string {
@@ -20105,7 +20422,7 @@ type ObservableComparison struct {
 
 func (x *ObservableComparison) Reset() {
 	*x = ObservableComparison{}
-	mi := &file_sysml_proto_msgTypes[210]
+	mi := &file_sysml_proto_msgTypes[213]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20117,7 +20434,7 @@ func (x *ObservableComparison) String() string {
 func (*ObservableComparison) ProtoMessage() {}
 
 func (x *ObservableComparison) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[210]
+	mi := &file_sysml_proto_msgTypes[213]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20130,7 +20447,7 @@ func (x *ObservableComparison) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservableComparison.ProtoReflect.Descriptor instead.
 func (*ObservableComparison) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{210}
+	return file_sysml_proto_rawDescGZIP(), []int{213}
 }
 
 func (x *ObservableComparison) GetStored() string {
@@ -20234,7 +20551,7 @@ type ComparedDistribution struct {
 
 func (x *ComparedDistribution) Reset() {
 	*x = ComparedDistribution{}
-	mi := &file_sysml_proto_msgTypes[211]
+	mi := &file_sysml_proto_msgTypes[214]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20246,7 +20563,7 @@ func (x *ComparedDistribution) String() string {
 func (*ComparedDistribution) ProtoMessage() {}
 
 func (x *ComparedDistribution) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[211]
+	mi := &file_sysml_proto_msgTypes[214]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20259,7 +20576,7 @@ func (x *ComparedDistribution) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComparedDistribution.ProtoReflect.Descriptor instead.
 func (*ComparedDistribution) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{211}
+	return file_sysml_proto_rawDescGZIP(), []int{214}
 }
 
 func (x *ComparedDistribution) GetCount() int64 {
@@ -20326,7 +20643,7 @@ type StatisticDifference struct {
 
 func (x *StatisticDifference) Reset() {
 	*x = StatisticDifference{}
-	mi := &file_sysml_proto_msgTypes[212]
+	mi := &file_sysml_proto_msgTypes[215]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20338,7 +20655,7 @@ func (x *StatisticDifference) String() string {
 func (*StatisticDifference) ProtoMessage() {}
 
 func (x *StatisticDifference) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[212]
+	mi := &file_sysml_proto_msgTypes[215]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20351,7 +20668,7 @@ func (x *StatisticDifference) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatisticDifference.ProtoReflect.Descriptor instead.
 func (*StatisticDifference) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{212}
+	return file_sysml_proto_rawDescGZIP(), []int{215}
 }
 
 func (x *StatisticDifference) GetMin() string {
@@ -20402,7 +20719,7 @@ type CaseStatistics struct {
 
 func (x *CaseStatistics) Reset() {
 	*x = CaseStatistics{}
-	mi := &file_sysml_proto_msgTypes[213]
+	mi := &file_sysml_proto_msgTypes[216]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20414,7 +20731,7 @@ func (x *CaseStatistics) String() string {
 func (*CaseStatistics) ProtoMessage() {}
 
 func (x *CaseStatistics) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[213]
+	mi := &file_sysml_proto_msgTypes[216]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20427,7 +20744,7 @@ func (x *CaseStatistics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaseStatistics.ProtoReflect.Descriptor instead.
 func (*CaseStatistics) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{213}
+	return file_sysml_proto_rawDescGZIP(), []int{216}
 }
 
 func (x *CaseStatistics) GetAnalysis() string {
@@ -20466,7 +20783,7 @@ type CaseStatistic struct {
 
 func (x *CaseStatistic) Reset() {
 	*x = CaseStatistic{}
-	mi := &file_sysml_proto_msgTypes[214]
+	mi := &file_sysml_proto_msgTypes[217]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20478,7 +20795,7 @@ func (x *CaseStatistic) String() string {
 func (*CaseStatistic) ProtoMessage() {}
 
 func (x *CaseStatistic) ProtoReflect() protoreflect.Message {
-	mi := &file_sysml_proto_msgTypes[214]
+	mi := &file_sysml_proto_msgTypes[217]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20491,7 +20808,7 @@ func (x *CaseStatistic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaseStatistic.ProtoReflect.Descriptor instead.
 func (*CaseStatistic) Descriptor() ([]byte, []int) {
-	return file_sysml_proto_rawDescGZIP(), []int{214}
+	return file_sysml_proto_rawDescGZIP(), []int{217}
 }
 
 func (x *CaseStatistic) GetStatistic() string {
@@ -22172,7 +22489,35 @@ const file_sysml_proto_rawDesc = "" +
 	"\x05value\x18\x03 \x01(\tR\x05value\x12\x1c\n" +
 	"\tredefines\x18\x04 \x01(\tR\tredefines\x12\x14\n" +
 	"\x05where\x18\x05 \x01(\tR\x05where\x12 \n" +
-	"\vdescription\x18\x06 \x01(\tR\vdescription\"\xb2\x02\n" +
+	"\vdescription\x18\x06 \x01(\tR\vdescription\"\xbf\x01\n" +
+	"\x14ImportDiagramRequest\x12\x1d\n" +
+	"\n" +
+	"model_hash\x18\x01 \x01(\tR\tmodelHash\x12\x18\n" +
+	"\acontent\x18\x02 \x01(\tR\acontent\x12\x12\n" +
+	"\x04view\x18\x03 \x01(\tR\x04view\x12\x16\n" +
+	"\x06inline\x18\x04 \x01(\bR\x06inline\x12\x17\n" +
+	"\adry_run\x18\x05 \x01(\bR\x06dryRun\x12)\n" +
+	"\x10accept_documents\x18\x06 \x01(\bR\x0facceptDocuments\"\xfa\x02\n" +
+	"\x15ImportDiagramResponse\x12\x12\n" +
+	"\x04view\x18\x01 \x01(\tR\x04view\x12(\n" +
+	"\x05edits\x18\x02 \x03(\v2\x12.sysml.DiagramEditR\x05edits\x12\x1c\n" +
+	"\tunmatched\x18\x03 \x03(\tR\tunmatched\x12\x18\n" +
+	"\aunknown\x18\x04 \x03(\tR\aunknown\x12\x18\n" +
+	"\adeleted\x18\x05 \x03(\tR\adeleted\x12\x18\n" +
+	"\anotices\x18\x06 \x03(\tR\anotices\x123\n" +
+	"\tdocuments\x18\a \x03(\v2\x15.sysml.EditedDocumentR\tdocuments\x12\x18\n" +
+	"\acontent\x18\b \x01(\tR\acontent\x12\x1d\n" +
+	"\n" +
+	"model_hash\x18\t \x01(\tR\tmodelHash\x12\x14\n" +
+	"\x05error\x18\n" +
+	" \x01(\tR\x05error\x123\n" +
+	"\vdiagnostics\x18\v \x03(\v2\x11.sysml.DiagnosticR\vdiagnostics\"~\n" +
+	"\vDiagramEdit\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x16\n" +
+	"\x06target\x18\x02 \x01(\tR\x06target\x12\x19\n" +
+	"\bnew_name\x18\x03 \x01(\tR\anewName\x12\x14\n" +
+	"\x05label\x18\x04 \x01(\tR\x05label\x12\x12\n" +
+	"\x04cell\x18\x05 \x01(\tR\x04cell\"\xb2\x02\n" +
 	"\x15CompareResultsRequest\x12\x1d\n" +
 	"\n" +
 	"model_hash\x18\x01 \x01(\tR\tmodelHash\x12\x18\n" +
@@ -22312,7 +22657,7 @@ const file_sysml_proto_rawDesc = "" +
 	"\x11CompositeOperator\x12\"\n" +
 	"\x1eCOMPOSITE_OPERATOR_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16COMPOSITE_OPERATOR_AND\x10\x01\x12\x19\n" +
-	"\x15COMPOSITE_OPERATOR_OR\x10\x022\x90\x13\n" +
+	"\x15COMPOSITE_OPERATOR_OR\x10\x022\xdc\x13\n" +
 	"\fSysMLService\x12D\n" +
 	"\rGetServerInfo\x12\x18.sysml.ServerInfoRequest\x1a\x19.sysml.ServerInfoResponse\x12>\n" +
 	"\tParseFile\x12\x17.sysml.ParseFileRequest\x1a\x18.sysml.ParseFileResponse\x12G\n" +
@@ -22349,7 +22694,8 @@ const file_sysml_proto_rawDesc = "" +
 	"RenderView\x12\x18.sysml.RenderViewRequest\x1a\x19.sysml.RenderViewResponse\x12G\n" +
 	"\fExportGraphs\x12\x1a.sysml.ExportGraphsRequest\x1a\x1b.sysml.ExportGraphsResponse\x12A\n" +
 	"\n" +
-	"ImportData\x12\x18.sysml.ImportDataRequest\x1a\x19.sysml.ImportDataResponse\x12M\n" +
+	"ImportData\x12\x18.sysml.ImportDataRequest\x1a\x19.sysml.ImportDataResponse\x12J\n" +
+	"\rImportDiagram\x12\x1b.sysml.ImportDiagramRequest\x1a\x1c.sysml.ImportDiagramResponse\x12M\n" +
 	"\x0eCompareResults\x12\x1c.sysml.CompareResultsRequest\x1a\x1d.sysml.CompareResultsResponseBJ\n" +
 	"\x1corg.openmbee.opensysml.protoP\x01Z(github.com/Open-MBEE/OpenSysML/api/protob\x06proto3"
 
@@ -22366,7 +22712,7 @@ func file_sysml_proto_rawDescGZIP() []byte {
 }
 
 var file_sysml_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_sysml_proto_msgTypes = make([]protoimpl.MessageInfo, 234)
+var file_sysml_proto_msgTypes = make([]protoimpl.MessageInfo, 237)
 var file_sysml_proto_goTypes = []any{
 	(FailureReason)(0),                   // 0: sysml.FailureReason
 	(LookupKind)(0),                      // 1: sysml.LookupKind
@@ -22579,34 +22925,37 @@ var file_sysml_proto_goTypes = []any{
 	(*ImportDataResponse)(nil),           // 208: sysml.ImportDataResponse
 	(*ImportedFile)(nil),                 // 209: sysml.ImportedFile
 	(*ImportedValue)(nil),                // 210: sysml.ImportedValue
-	(*CompareResultsRequest)(nil),        // 211: sysml.CompareResultsRequest
-	(*ObservablePair)(nil),               // 212: sysml.ObservablePair
-	(*CompareResultsResponse)(nil),       // 213: sysml.CompareResultsResponse
-	(*ConfigurationComparison)(nil),      // 214: sysml.ConfigurationComparison
-	(*ObservableComparison)(nil),         // 215: sysml.ObservableComparison
-	(*ComparedDistribution)(nil),         // 216: sysml.ComparedDistribution
-	(*StatisticDifference)(nil),          // 217: sysml.StatisticDifference
-	(*CaseStatistics)(nil),               // 218: sysml.CaseStatistics
-	(*CaseStatistic)(nil),                // 219: sysml.CaseStatistic
-	nil,                                  // 220: sysml.VerifyConstraintRequest.NamedArgumentsEntry
-	nil,                                  // 221: sysml.VerifyRequirementRequest.NamedArgumentsEntry
-	nil,                                  // 222: sysml.RunAnalysisRequest.NamedArgumentsEntry
-	nil,                                  // 223: sysml.Outcome.OutputsEntry
-	nil,                                  // 224: sysml.CheckBehaviorRequest.InputsEntry
-	nil,                                  // 225: sysml.CheckFinal.ValuesEntry
-	nil,                                  // 226: sysml.Instance.FeatureValuesEntry
-	nil,                                  // 227: sysml.ExecuteActionRequest.InputsEntry
-	nil,                                  // 228: sysml.ExecuteActionResponse.OutputsEntry
-	nil,                                  // 229: sysml.ExecuteActionResponse.PerformerAttributesEntry
-	nil,                                  // 230: sysml.ExecuteActionResponse.OrderDependentEntry
-	nil,                                  // 231: sysml.ExecuteStateResponse.FinalContextEntry
-	nil,                                  // 232: sysml.ExecuteStateResponse.OrderDependentEntry
-	nil,                                  // 233: sysml.SymbolInfo.MetadataEntry
-	nil,                                  // 234: sysml.QueryResultElement.PropertiesEntry
-	nil,                                  // 235: sysml.RunSweepRequest.NamedArgumentsEntry
-	nil,                                  // 236: sysml.RunRunsRequest.InputsEntry
-	nil,                                  // 237: sysml.RunRunsRequest.NamedArgumentsEntry
-	nil,                                  // 238: sysml.RecordRunRequest.NamedArgumentsEntry
+	(*ImportDiagramRequest)(nil),         // 211: sysml.ImportDiagramRequest
+	(*ImportDiagramResponse)(nil),        // 212: sysml.ImportDiagramResponse
+	(*DiagramEdit)(nil),                  // 213: sysml.DiagramEdit
+	(*CompareResultsRequest)(nil),        // 214: sysml.CompareResultsRequest
+	(*ObservablePair)(nil),               // 215: sysml.ObservablePair
+	(*CompareResultsResponse)(nil),       // 216: sysml.CompareResultsResponse
+	(*ConfigurationComparison)(nil),      // 217: sysml.ConfigurationComparison
+	(*ObservableComparison)(nil),         // 218: sysml.ObservableComparison
+	(*ComparedDistribution)(nil),         // 219: sysml.ComparedDistribution
+	(*StatisticDifference)(nil),          // 220: sysml.StatisticDifference
+	(*CaseStatistics)(nil),               // 221: sysml.CaseStatistics
+	(*CaseStatistic)(nil),                // 222: sysml.CaseStatistic
+	nil,                                  // 223: sysml.VerifyConstraintRequest.NamedArgumentsEntry
+	nil,                                  // 224: sysml.VerifyRequirementRequest.NamedArgumentsEntry
+	nil,                                  // 225: sysml.RunAnalysisRequest.NamedArgumentsEntry
+	nil,                                  // 226: sysml.Outcome.OutputsEntry
+	nil,                                  // 227: sysml.CheckBehaviorRequest.InputsEntry
+	nil,                                  // 228: sysml.CheckFinal.ValuesEntry
+	nil,                                  // 229: sysml.Instance.FeatureValuesEntry
+	nil,                                  // 230: sysml.ExecuteActionRequest.InputsEntry
+	nil,                                  // 231: sysml.ExecuteActionResponse.OutputsEntry
+	nil,                                  // 232: sysml.ExecuteActionResponse.PerformerAttributesEntry
+	nil,                                  // 233: sysml.ExecuteActionResponse.OrderDependentEntry
+	nil,                                  // 234: sysml.ExecuteStateResponse.FinalContextEntry
+	nil,                                  // 235: sysml.ExecuteStateResponse.OrderDependentEntry
+	nil,                                  // 236: sysml.SymbolInfo.MetadataEntry
+	nil,                                  // 237: sysml.QueryResultElement.PropertiesEntry
+	nil,                                  // 238: sysml.RunSweepRequest.NamedArgumentsEntry
+	nil,                                  // 239: sysml.RunRunsRequest.InputsEntry
+	nil,                                  // 240: sysml.RunRunsRequest.NamedArgumentsEntry
+	nil,                                  // 241: sysml.RecordRunRequest.NamedArgumentsEntry
 }
 var file_sysml_proto_depIdxs = []int32{
 	0,   // 0: sysml.Verdict.failure_reason:type_name -> sysml.FailureReason
@@ -22615,12 +22964,12 @@ var file_sysml_proto_depIdxs = []int32{
 	6,   // 3: sysml.Verdict.notes:type_name -> sysml.VerdictNote
 	117, // 4: sysml.WitnessAssignment.value:type_name -> sysml.Value
 	117, // 5: sysml.VerifyConstraintRequest.arguments:type_name -> sysml.Value
-	220, // 6: sysml.VerifyConstraintRequest.named_arguments:type_name -> sysml.VerifyConstraintRequest.NamedArgumentsEntry
+	223, // 6: sysml.VerifyConstraintRequest.named_arguments:type_name -> sysml.VerifyConstraintRequest.NamedArgumentsEntry
 	5,   // 7: sysml.VerifyConstraintResponse.verdict:type_name -> sysml.Verdict
 	61,  // 8: sysml.VerifyConstraintResponse.instances:type_name -> sysml.Instance
 	144, // 9: sysml.VerifyConstraintResponse.diagnostics:type_name -> sysml.Diagnostic
 	117, // 10: sysml.VerifyRequirementRequest.arguments:type_name -> sysml.Value
-	221, // 11: sysml.VerifyRequirementRequest.named_arguments:type_name -> sysml.VerifyRequirementRequest.NamedArgumentsEntry
+	224, // 11: sysml.VerifyRequirementRequest.named_arguments:type_name -> sysml.VerifyRequirementRequest.NamedArgumentsEntry
 	5,   // 12: sysml.VerifyRequirementResponse.verdict:type_name -> sysml.Verdict
 	61,  // 13: sysml.VerifyRequirementResponse.instances:type_name -> sysml.Instance
 	144, // 14: sysml.VerifyRequirementResponse.diagnostics:type_name -> sysml.Diagnostic
@@ -22646,7 +22995,7 @@ var file_sysml_proto_depIdxs = []int32{
 	117, // 34: sysml.CaseEvaluation.arguments:type_name -> sysml.Value
 	117, // 35: sysml.CaseEvaluation.result:type_name -> sysml.Value
 	117, // 36: sysml.RunAnalysisRequest.arguments:type_name -> sysml.Value
-	222, // 37: sysml.RunAnalysisRequest.named_arguments:type_name -> sysml.RunAnalysisRequest.NamedArgumentsEntry
+	225, // 37: sysml.RunAnalysisRequest.named_arguments:type_name -> sysml.RunAnalysisRequest.NamedArgumentsEntry
 	24,  // 38: sysml.ToolDryRun.input_file:type_name -> sysml.ToolDryRunFile
 	25,  // 39: sysml.ToolDryRun.inputs:type_name -> sysml.ToolDryRunInput
 	26,  // 40: sysml.ToolDryRun.outputs:type_name -> sysml.ToolDryRunOutput
@@ -22661,17 +23010,17 @@ var file_sysml_proto_depIdxs = []int32{
 	21,  // 49: sysml.RunAnalysisResponse.evaluations:type_name -> sysml.CaseEvaluation
 	8,   // 50: sysml.RunAnalysisResponse.bounds:type_name -> sysml.Bound
 	23,  // 51: sysml.RunAnalysisResponse.tool_dry_run:type_name -> sysml.ToolDryRun
-	223, // 52: sysml.Outcome.outputs:type_name -> sysml.Outcome.OutputsEntry
+	226, // 52: sysml.Outcome.outputs:type_name -> sysml.Outcome.OutputsEntry
 	144, // 53: sysml.Outcome.diagnostics:type_name -> sysml.Diagnostic
 	28,  // 54: sysml.Outcome.probability_range:type_name -> sysml.ProbabilityRange
 	31,  // 55: sysml.ExplorationStatus.coverage:type_name -> sysml.Coverage
 	32,  // 56: sysml.Coverage.states:type_name -> sysml.CoverageEntry
 	32,  // 57: sysml.Coverage.transitions:type_name -> sysml.CoverageEntry
-	224, // 58: sysml.CheckBehaviorRequest.inputs:type_name -> sysml.CheckBehaviorRequest.InputsEntry
+	227, // 58: sysml.CheckBehaviorRequest.inputs:type_name -> sysml.CheckBehaviorRequest.InputsEntry
 	34,  // 59: sysml.CheckViolation.witness:type_name -> sysml.CheckWitness
 	34,  // 60: sysml.CheckDivergentValue.witness:type_name -> sysml.CheckWitness
 	36,  // 61: sysml.CheckDivergence.values:type_name -> sysml.CheckDivergentValue
-	225, // 62: sysml.CheckFinal.values:type_name -> sysml.CheckFinal.ValuesEntry
+	228, // 62: sysml.CheckFinal.values:type_name -> sysml.CheckFinal.ValuesEntry
 	34,  // 63: sysml.CheckFinal.witness:type_name -> sysml.CheckWitness
 	31,  // 64: sysml.CheckSearch.coverage:type_name -> sysml.Coverage
 	39,  // 65: sysml.CheckBehaviorResponse.search:type_name -> sysml.CheckSearch
@@ -22698,7 +23047,7 @@ var file_sysml_proto_depIdxs = []int32{
 	144, // 86: sysml.DiagnosticsResponse.diagnostics:type_name -> sysml.Diagnostic
 	117, // 87: sysml.EvaluateResponse.result:type_name -> sysml.Value
 	144, // 88: sysml.EvaluateResponse.diagnostics:type_name -> sysml.Diagnostic
-	226, // 89: sysml.Instance.feature_values:type_name -> sysml.Instance.FeatureValuesEntry
+	229, // 89: sysml.Instance.feature_values:type_name -> sysml.Instance.FeatureValuesEntry
 	62,  // 90: sysml.Instance.reached_by:type_name -> sysml.InstanceReach
 	117, // 91: sysml.FeatureValue.value:type_name -> sysml.Value
 	117, // 92: sysml.FeatureValue.values:type_name -> sysml.Value
@@ -22714,20 +23063,20 @@ var file_sysml_proto_depIdxs = []int32{
 	144, // 102: sysml.InstancePathsResponse.diagnostics:type_name -> sysml.Diagnostic
 	71,  // 103: sysml.InstancePath.root:type_name -> sysml.InstanceRoot
 	72,  // 104: sysml.InstancePath.steps:type_name -> sysml.InstancePathStep
-	227, // 105: sysml.ExecuteActionRequest.inputs:type_name -> sysml.ExecuteActionRequest.InputsEntry
-	228, // 106: sysml.ExecuteActionResponse.outputs:type_name -> sysml.ExecuteActionResponse.OutputsEntry
+	230, // 105: sysml.ExecuteActionRequest.inputs:type_name -> sysml.ExecuteActionRequest.InputsEntry
+	231, // 106: sysml.ExecuteActionResponse.outputs:type_name -> sysml.ExecuteActionResponse.OutputsEntry
 	144, // 107: sysml.ExecuteActionResponse.diagnostics:type_name -> sysml.Diagnostic
 	29,  // 108: sysml.ExecuteActionResponse.outcomes:type_name -> sysml.Outcome
 	30,  // 109: sysml.ExecuteActionResponse.exploration:type_name -> sysml.ExplorationStatus
-	229, // 110: sysml.ExecuteActionResponse.performer_attributes:type_name -> sysml.ExecuteActionResponse.PerformerAttributesEntry
-	230, // 111: sysml.ExecuteActionResponse.order_dependent:type_name -> sysml.ExecuteActionResponse.OrderDependentEntry
+	232, // 110: sysml.ExecuteActionResponse.performer_attributes:type_name -> sysml.ExecuteActionResponse.PerformerAttributesEntry
+	233, // 111: sysml.ExecuteActionResponse.order_dependent:type_name -> sysml.ExecuteActionResponse.OrderDependentEntry
 	177, // 112: sysml.ExecuteActionResponse.trace:type_name -> sysml.DocumentEvent
-	231, // 113: sysml.ExecuteStateResponse.final_context:type_name -> sysml.ExecuteStateResponse.FinalContextEntry
+	234, // 113: sysml.ExecuteStateResponse.final_context:type_name -> sysml.ExecuteStateResponse.FinalContextEntry
 	144, // 114: sysml.ExecuteStateResponse.diagnostics:type_name -> sysml.Diagnostic
 	29,  // 115: sysml.ExecuteStateResponse.outcomes:type_name -> sysml.Outcome
 	30,  // 116: sysml.ExecuteStateResponse.exploration:type_name -> sysml.ExplorationStatus
 	177, // 117: sysml.ExecuteStateResponse.trace:type_name -> sysml.DocumentEvent
-	232, // 118: sysml.ExecuteStateResponse.order_dependent:type_name -> sysml.ExecuteStateResponse.OrderDependentEntry
+	235, // 118: sysml.ExecuteStateResponse.order_dependent:type_name -> sysml.ExecuteStateResponse.OrderDependentEntry
 	77,  // 119: sysml.ConvertRequest.projection:type_name -> sysml.ConvertProjection
 	144, // 120: sysml.ConvertResponse.diagnostics:type_name -> sysml.Diagnostic
 	80,  // 121: sysml.ConvertResponse.library_references:type_name -> sysml.LibraryReference
@@ -22760,7 +23109,7 @@ var file_sysml_proto_depIdxs = []int32{
 	144, // 148: sysml.ApplyEditsResponse.diagnostics:type_name -> sysml.Diagnostic
 	107, // 149: sysml.ApplyEditsResponse.documents:type_name -> sysml.EditedDocument
 	108, // 150: sysml.ApplyEditsResponse.referrers:type_name -> sysml.Referrer
-	233, // 151: sysml.SymbolInfo.metadata:type_name -> sysml.SymbolInfo.MetadataEntry
+	236, // 151: sysml.SymbolInfo.metadata:type_name -> sysml.SymbolInfo.MetadataEntry
 	116, // 152: sysml.SymbolInfo.attributes:type_name -> sysml.AttributeInfo
 	113, // 153: sysml.SymbolInfo.type_info:type_name -> sysml.TypeInfo
 	115, // 154: sysml.SymbolInfo.multiplicity:type_name -> sysml.MultiplicityInfo
@@ -22825,12 +23174,12 @@ var file_sysml_proto_depIdxs = []int32{
 	3,   // 213: sysml.PrimitiveConstraint.operator:type_name -> sysml.PrimitiveOperator
 	4,   // 214: sysml.CompositeConstraint.operator:type_name -> sysml.CompositeOperator
 	151, // 215: sysml.CompositeConstraint.constraint:type_name -> sysml.Constraint
-	234, // 216: sysml.QueryResultElement.properties:type_name -> sysml.QueryResultElement.PropertiesEntry
+	237, // 216: sysml.QueryResultElement.properties:type_name -> sysml.QueryResultElement.PropertiesEntry
 	117, // 217: sysml.SweepRange.start:type_name -> sysml.Value
 	117, // 218: sysml.SweepRange.end:type_name -> sysml.Value
 	117, // 219: sysml.SweepRange.step:type_name -> sysml.Value
 	117, // 220: sysml.RunSweepRequest.arguments:type_name -> sysml.Value
-	235, // 221: sysml.RunSweepRequest.named_arguments:type_name -> sysml.RunSweepRequest.NamedArgumentsEntry
+	238, // 221: sysml.RunSweepRequest.named_arguments:type_name -> sysml.RunSweepRequest.NamedArgumentsEntry
 	155, // 222: sysml.RunSweepRequest.ranges:type_name -> sysml.SweepRange
 	20,  // 223: sysml.SweepRow.inputs:type_name -> sysml.CalcOutput
 	20,  // 224: sysml.SweepRow.outputs:type_name -> sysml.CalcOutput
@@ -22842,9 +23191,9 @@ var file_sysml_proto_depIdxs = []int32{
 	0,   // 230: sysml.RunSweepResponse.failure_reason:type_name -> sysml.FailureReason
 	61,  // 231: sysml.RunSweepResponse.instances:type_name -> sysml.Instance
 	8,   // 232: sysml.RunSweepResponse.bounds:type_name -> sysml.Bound
-	236, // 233: sysml.RunRunsRequest.inputs:type_name -> sysml.RunRunsRequest.InputsEntry
+	239, // 233: sysml.RunRunsRequest.inputs:type_name -> sysml.RunRunsRequest.InputsEntry
 	117, // 234: sysml.RunRunsRequest.arguments:type_name -> sysml.Value
-	237, // 235: sysml.RunRunsRequest.named_arguments:type_name -> sysml.RunRunsRequest.NamedArgumentsEntry
+	240, // 235: sysml.RunRunsRequest.named_arguments:type_name -> sysml.RunRunsRequest.NamedArgumentsEntry
 	117, // 236: sysml.RunDistribution.min:type_name -> sysml.Value
 	117, // 237: sysml.RunDistribution.max:type_name -> sysml.Value
 	117, // 238: sysml.RunDistribution.mean:type_name -> sysml.Value
@@ -22859,7 +23208,7 @@ var file_sysml_proto_depIdxs = []int32{
 	166, // 247: sysml.SelfCheckResponse.applications:type_name -> sysml.SelfCheckApplication
 	144, // 248: sysml.SelfCheckResponse.diagnostics:type_name -> sysml.Diagnostic
 	117, // 249: sysml.RecordRunRequest.arguments:type_name -> sysml.Value
-	238, // 250: sysml.RecordRunRequest.named_arguments:type_name -> sysml.RecordRunRequest.NamedArgumentsEntry
+	241, // 250: sysml.RecordRunRequest.named_arguments:type_name -> sysml.RecordRunRequest.NamedArgumentsEntry
 	155, // 251: sysml.RecordRunRequest.ranges:type_name -> sysml.SweepRange
 	27,  // 252: sysml.RecordRunResponse.run:type_name -> sysml.RunAnalysisResponse
 	158, // 253: sysml.RecordRunResponse.sweep:type_name -> sysml.RunSweepResponse
@@ -22923,106 +23272,111 @@ var file_sysml_proto_depIdxs = []int32{
 	107, // 311: sysml.ImportDataResponse.documents:type_name -> sysml.EditedDocument
 	144, // 312: sysml.ImportDataResponse.diagnostics:type_name -> sysml.Diagnostic
 	210, // 313: sysml.ImportedFile.assignments:type_name -> sysml.ImportedValue
-	212, // 314: sysml.CompareResultsRequest.observe:type_name -> sysml.ObservablePair
-	214, // 315: sysml.CompareResultsResponse.configurations:type_name -> sysml.ConfigurationComparison
-	144, // 316: sysml.CompareResultsResponse.diagnostics:type_name -> sysml.Diagnostic
-	0,   // 317: sysml.CompareResultsResponse.failure_reason:type_name -> sysml.FailureReason
-	8,   // 318: sysml.CompareResultsResponse.bounds:type_name -> sysml.Bound
-	157, // 319: sysml.ConfigurationComparison.rows:type_name -> sysml.SweepRow
-	61,  // 320: sysml.ConfigurationComparison.instances:type_name -> sysml.Instance
-	215, // 321: sysml.ConfigurationComparison.observables:type_name -> sysml.ObservableComparison
-	216, // 322: sysml.ObservableComparison.tool:type_name -> sysml.ComparedDistribution
-	216, // 323: sysml.ObservableComparison.run:type_name -> sysml.ComparedDistribution
-	217, // 324: sysml.ObservableComparison.difference:type_name -> sysml.StatisticDifference
-	218, // 325: sysml.ObservableComparison.declared:type_name -> sysml.CaseStatistics
-	219, // 326: sysml.CaseStatistics.rows:type_name -> sysml.CaseStatistic
-	117, // 327: sysml.VerifyConstraintRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
-	117, // 328: sysml.VerifyRequirementRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
-	117, // 329: sysml.RunAnalysisRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
-	117, // 330: sysml.Outcome.OutputsEntry.value:type_name -> sysml.Value
-	117, // 331: sysml.CheckBehaviorRequest.InputsEntry.value:type_name -> sysml.Value
-	63,  // 332: sysml.Instance.FeatureValuesEntry.value:type_name -> sysml.FeatureValue
-	117, // 333: sysml.ExecuteActionRequest.InputsEntry.value:type_name -> sysml.Value
-	117, // 334: sysml.ExecuteActionResponse.OutputsEntry.value:type_name -> sysml.Value
-	117, // 335: sysml.ExecuteActionResponse.PerformerAttributesEntry.value:type_name -> sysml.Value
-	117, // 336: sysml.ExecuteStateResponse.FinalContextEntry.value:type_name -> sysml.Value
-	117, // 337: sysml.RunSweepRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
-	117, // 338: sysml.RunRunsRequest.InputsEntry.value:type_name -> sysml.Value
-	117, // 339: sysml.RunRunsRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
-	117, // 340: sysml.RecordRunRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
-	146, // 341: sysml.SysMLService.GetServerInfo:input_type -> sysml.ServerInfoRequest
-	44,  // 342: sysml.SysMLService.ParseFile:input_type -> sysml.ParseFileRequest
-	46,  // 343: sysml.SysMLService.ParseSources:input_type -> sysml.ParseSourcesRequest
-	49,  // 344: sysml.SysMLService.GetSymbol:input_type -> sysml.GetSymbolRequest
-	57,  // 345: sysml.SysMLService.GetDiagnostics:input_type -> sysml.DiagnosticsRequest
-	59,  // 346: sysml.SysMLService.Evaluate:input_type -> sysml.EvaluateRequest
-	64,  // 347: sysml.SysMLService.Instantiate:input_type -> sysml.InstantiateRequest
-	68,  // 348: sysml.SysMLService.InstancePaths:input_type -> sysml.InstancePathsRequest
-	66,  // 349: sysml.SysMLService.GetInstance:input_type -> sysml.GetInstanceRequest
-	73,  // 350: sysml.SysMLService.ExecuteAction:input_type -> sysml.ExecuteActionRequest
-	75,  // 351: sysml.SysMLService.ExecuteState:input_type -> sysml.ExecuteStateRequest
-	78,  // 352: sysml.SysMLService.Convert:input_type -> sysml.ConvertRequest
-	81,  // 353: sysml.SysMLService.Migrate:input_type -> sysml.MigrateRequest
-	86,  // 354: sysml.SysMLService.ApplyEdits:input_type -> sysml.ApplyEditsRequest
-	9,   // 355: sysml.SysMLService.VerifyConstraint:input_type -> sysml.VerifyConstraintRequest
-	11,  // 356: sysml.SysMLService.VerifyRequirement:input_type -> sysml.VerifyRequirementRequest
-	14,  // 357: sysml.SysMLService.VerifySatisfaction:input_type -> sysml.VerifySatisfactionRequest
-	16,  // 358: sysml.SysMLService.ValidateInstance:input_type -> sysml.ValidateInstanceRequest
-	18,  // 359: sysml.SysMLService.EvaluateCalc:input_type -> sysml.EvaluateCalcRequest
-	22,  // 360: sysml.SysMLService.RunAnalysis:input_type -> sysml.RunAnalysisRequest
-	33,  // 361: sysml.SysMLService.CheckBehavior:input_type -> sysml.CheckBehaviorRequest
-	156, // 362: sysml.SysMLService.RunSweep:input_type -> sysml.RunSweepRequest
-	159, // 363: sysml.SysMLService.RunRuns:input_type -> sysml.RunRunsRequest
-	164, // 364: sysml.SysMLService.SelfCheck:input_type -> sysml.SelfCheckRequest
-	168, // 365: sysml.SysMLService.RecordRun:input_type -> sysml.RecordRunRequest
-	41,  // 366: sysml.SysMLService.ListEngines:input_type -> sysml.ListEnginesRequest
-	148, // 367: sysml.SysMLService.Query:input_type -> sysml.QueryRequest
-	51,  // 368: sysml.SysMLService.GetElementProperties:input_type -> sysml.GetElementPropertiesRequest
-	171, // 369: sysml.SysMLService.RunDocumentQuery:input_type -> sysml.RunDocumentQueryRequest
-	189, // 370: sysml.SysMLService.RenderDocument:input_type -> sysml.RenderDocumentRequest
-	191, // 371: sysml.SysMLService.RenderView:input_type -> sysml.RenderViewRequest
-	204, // 372: sysml.SysMLService.ExportGraphs:input_type -> sysml.ExportGraphsRequest
-	206, // 373: sysml.SysMLService.ImportData:input_type -> sysml.ImportDataRequest
-	211, // 374: sysml.SysMLService.CompareResults:input_type -> sysml.CompareResultsRequest
-	147, // 375: sysml.SysMLService.GetServerInfo:output_type -> sysml.ServerInfoResponse
-	48,  // 376: sysml.SysMLService.ParseFile:output_type -> sysml.ParseFileResponse
-	47,  // 377: sysml.SysMLService.ParseSources:output_type -> sysml.ParseSourcesResponse
-	50,  // 378: sysml.SysMLService.GetSymbol:output_type -> sysml.SymbolResponse
-	58,  // 379: sysml.SysMLService.GetDiagnostics:output_type -> sysml.DiagnosticsResponse
-	60,  // 380: sysml.SysMLService.Evaluate:output_type -> sysml.EvaluateResponse
-	65,  // 381: sysml.SysMLService.Instantiate:output_type -> sysml.InstantiateResponse
-	69,  // 382: sysml.SysMLService.InstancePaths:output_type -> sysml.InstancePathsResponse
-	67,  // 383: sysml.SysMLService.GetInstance:output_type -> sysml.GetInstanceResponse
-	74,  // 384: sysml.SysMLService.ExecuteAction:output_type -> sysml.ExecuteActionResponse
-	76,  // 385: sysml.SysMLService.ExecuteState:output_type -> sysml.ExecuteStateResponse
-	79,  // 386: sysml.SysMLService.Convert:output_type -> sysml.ConvertResponse
-	82,  // 387: sysml.SysMLService.Migrate:output_type -> sysml.MigrateResponse
-	106, // 388: sysml.SysMLService.ApplyEdits:output_type -> sysml.ApplyEditsResponse
-	10,  // 389: sysml.SysMLService.VerifyConstraint:output_type -> sysml.VerifyConstraintResponse
-	13,  // 390: sysml.SysMLService.VerifyRequirement:output_type -> sysml.VerifyRequirementResponse
-	15,  // 391: sysml.SysMLService.VerifySatisfaction:output_type -> sysml.VerifySatisfactionResponse
-	17,  // 392: sysml.SysMLService.ValidateInstance:output_type -> sysml.ValidateInstanceResponse
-	19,  // 393: sysml.SysMLService.EvaluateCalc:output_type -> sysml.EvaluateCalcResponse
-	27,  // 394: sysml.SysMLService.RunAnalysis:output_type -> sysml.RunAnalysisResponse
-	40,  // 395: sysml.SysMLService.CheckBehavior:output_type -> sysml.CheckBehaviorResponse
-	158, // 396: sysml.SysMLService.RunSweep:output_type -> sysml.RunSweepResponse
-	170, // 397: sysml.SysMLService.RunRuns:output_type -> sysml.RunRunsResponse
-	167, // 398: sysml.SysMLService.SelfCheck:output_type -> sysml.SelfCheckResponse
-	169, // 399: sysml.SysMLService.RecordRun:output_type -> sysml.RecordRunResponse
-	43,  // 400: sysml.SysMLService.ListEngines:output_type -> sysml.ListEnginesResponse
-	149, // 401: sysml.SysMLService.Query:output_type -> sysml.QueryResponse
-	52,  // 402: sysml.SysMLService.GetElementProperties:output_type -> sysml.GetElementPropertiesResponse
-	181, // 403: sysml.SysMLService.RunDocumentQuery:output_type -> sysml.RunDocumentQueryResponse
-	190, // 404: sysml.SysMLService.RenderDocument:output_type -> sysml.RenderDocumentResponse
-	192, // 405: sysml.SysMLService.RenderView:output_type -> sysml.RenderViewResponse
-	205, // 406: sysml.SysMLService.ExportGraphs:output_type -> sysml.ExportGraphsResponse
-	208, // 407: sysml.SysMLService.ImportData:output_type -> sysml.ImportDataResponse
-	213, // 408: sysml.SysMLService.CompareResults:output_type -> sysml.CompareResultsResponse
-	375, // [375:409] is the sub-list for method output_type
-	341, // [341:375] is the sub-list for method input_type
-	341, // [341:341] is the sub-list for extension type_name
-	341, // [341:341] is the sub-list for extension extendee
-	0,   // [0:341] is the sub-list for field type_name
+	213, // 314: sysml.ImportDiagramResponse.edits:type_name -> sysml.DiagramEdit
+	107, // 315: sysml.ImportDiagramResponse.documents:type_name -> sysml.EditedDocument
+	144, // 316: sysml.ImportDiagramResponse.diagnostics:type_name -> sysml.Diagnostic
+	215, // 317: sysml.CompareResultsRequest.observe:type_name -> sysml.ObservablePair
+	217, // 318: sysml.CompareResultsResponse.configurations:type_name -> sysml.ConfigurationComparison
+	144, // 319: sysml.CompareResultsResponse.diagnostics:type_name -> sysml.Diagnostic
+	0,   // 320: sysml.CompareResultsResponse.failure_reason:type_name -> sysml.FailureReason
+	8,   // 321: sysml.CompareResultsResponse.bounds:type_name -> sysml.Bound
+	157, // 322: sysml.ConfigurationComparison.rows:type_name -> sysml.SweepRow
+	61,  // 323: sysml.ConfigurationComparison.instances:type_name -> sysml.Instance
+	218, // 324: sysml.ConfigurationComparison.observables:type_name -> sysml.ObservableComparison
+	219, // 325: sysml.ObservableComparison.tool:type_name -> sysml.ComparedDistribution
+	219, // 326: sysml.ObservableComparison.run:type_name -> sysml.ComparedDistribution
+	220, // 327: sysml.ObservableComparison.difference:type_name -> sysml.StatisticDifference
+	221, // 328: sysml.ObservableComparison.declared:type_name -> sysml.CaseStatistics
+	222, // 329: sysml.CaseStatistics.rows:type_name -> sysml.CaseStatistic
+	117, // 330: sysml.VerifyConstraintRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
+	117, // 331: sysml.VerifyRequirementRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
+	117, // 332: sysml.RunAnalysisRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
+	117, // 333: sysml.Outcome.OutputsEntry.value:type_name -> sysml.Value
+	117, // 334: sysml.CheckBehaviorRequest.InputsEntry.value:type_name -> sysml.Value
+	63,  // 335: sysml.Instance.FeatureValuesEntry.value:type_name -> sysml.FeatureValue
+	117, // 336: sysml.ExecuteActionRequest.InputsEntry.value:type_name -> sysml.Value
+	117, // 337: sysml.ExecuteActionResponse.OutputsEntry.value:type_name -> sysml.Value
+	117, // 338: sysml.ExecuteActionResponse.PerformerAttributesEntry.value:type_name -> sysml.Value
+	117, // 339: sysml.ExecuteStateResponse.FinalContextEntry.value:type_name -> sysml.Value
+	117, // 340: sysml.RunSweepRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
+	117, // 341: sysml.RunRunsRequest.InputsEntry.value:type_name -> sysml.Value
+	117, // 342: sysml.RunRunsRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
+	117, // 343: sysml.RecordRunRequest.NamedArgumentsEntry.value:type_name -> sysml.Value
+	146, // 344: sysml.SysMLService.GetServerInfo:input_type -> sysml.ServerInfoRequest
+	44,  // 345: sysml.SysMLService.ParseFile:input_type -> sysml.ParseFileRequest
+	46,  // 346: sysml.SysMLService.ParseSources:input_type -> sysml.ParseSourcesRequest
+	49,  // 347: sysml.SysMLService.GetSymbol:input_type -> sysml.GetSymbolRequest
+	57,  // 348: sysml.SysMLService.GetDiagnostics:input_type -> sysml.DiagnosticsRequest
+	59,  // 349: sysml.SysMLService.Evaluate:input_type -> sysml.EvaluateRequest
+	64,  // 350: sysml.SysMLService.Instantiate:input_type -> sysml.InstantiateRequest
+	68,  // 351: sysml.SysMLService.InstancePaths:input_type -> sysml.InstancePathsRequest
+	66,  // 352: sysml.SysMLService.GetInstance:input_type -> sysml.GetInstanceRequest
+	73,  // 353: sysml.SysMLService.ExecuteAction:input_type -> sysml.ExecuteActionRequest
+	75,  // 354: sysml.SysMLService.ExecuteState:input_type -> sysml.ExecuteStateRequest
+	78,  // 355: sysml.SysMLService.Convert:input_type -> sysml.ConvertRequest
+	81,  // 356: sysml.SysMLService.Migrate:input_type -> sysml.MigrateRequest
+	86,  // 357: sysml.SysMLService.ApplyEdits:input_type -> sysml.ApplyEditsRequest
+	9,   // 358: sysml.SysMLService.VerifyConstraint:input_type -> sysml.VerifyConstraintRequest
+	11,  // 359: sysml.SysMLService.VerifyRequirement:input_type -> sysml.VerifyRequirementRequest
+	14,  // 360: sysml.SysMLService.VerifySatisfaction:input_type -> sysml.VerifySatisfactionRequest
+	16,  // 361: sysml.SysMLService.ValidateInstance:input_type -> sysml.ValidateInstanceRequest
+	18,  // 362: sysml.SysMLService.EvaluateCalc:input_type -> sysml.EvaluateCalcRequest
+	22,  // 363: sysml.SysMLService.RunAnalysis:input_type -> sysml.RunAnalysisRequest
+	33,  // 364: sysml.SysMLService.CheckBehavior:input_type -> sysml.CheckBehaviorRequest
+	156, // 365: sysml.SysMLService.RunSweep:input_type -> sysml.RunSweepRequest
+	159, // 366: sysml.SysMLService.RunRuns:input_type -> sysml.RunRunsRequest
+	164, // 367: sysml.SysMLService.SelfCheck:input_type -> sysml.SelfCheckRequest
+	168, // 368: sysml.SysMLService.RecordRun:input_type -> sysml.RecordRunRequest
+	41,  // 369: sysml.SysMLService.ListEngines:input_type -> sysml.ListEnginesRequest
+	148, // 370: sysml.SysMLService.Query:input_type -> sysml.QueryRequest
+	51,  // 371: sysml.SysMLService.GetElementProperties:input_type -> sysml.GetElementPropertiesRequest
+	171, // 372: sysml.SysMLService.RunDocumentQuery:input_type -> sysml.RunDocumentQueryRequest
+	189, // 373: sysml.SysMLService.RenderDocument:input_type -> sysml.RenderDocumentRequest
+	191, // 374: sysml.SysMLService.RenderView:input_type -> sysml.RenderViewRequest
+	204, // 375: sysml.SysMLService.ExportGraphs:input_type -> sysml.ExportGraphsRequest
+	206, // 376: sysml.SysMLService.ImportData:input_type -> sysml.ImportDataRequest
+	211, // 377: sysml.SysMLService.ImportDiagram:input_type -> sysml.ImportDiagramRequest
+	214, // 378: sysml.SysMLService.CompareResults:input_type -> sysml.CompareResultsRequest
+	147, // 379: sysml.SysMLService.GetServerInfo:output_type -> sysml.ServerInfoResponse
+	48,  // 380: sysml.SysMLService.ParseFile:output_type -> sysml.ParseFileResponse
+	47,  // 381: sysml.SysMLService.ParseSources:output_type -> sysml.ParseSourcesResponse
+	50,  // 382: sysml.SysMLService.GetSymbol:output_type -> sysml.SymbolResponse
+	58,  // 383: sysml.SysMLService.GetDiagnostics:output_type -> sysml.DiagnosticsResponse
+	60,  // 384: sysml.SysMLService.Evaluate:output_type -> sysml.EvaluateResponse
+	65,  // 385: sysml.SysMLService.Instantiate:output_type -> sysml.InstantiateResponse
+	69,  // 386: sysml.SysMLService.InstancePaths:output_type -> sysml.InstancePathsResponse
+	67,  // 387: sysml.SysMLService.GetInstance:output_type -> sysml.GetInstanceResponse
+	74,  // 388: sysml.SysMLService.ExecuteAction:output_type -> sysml.ExecuteActionResponse
+	76,  // 389: sysml.SysMLService.ExecuteState:output_type -> sysml.ExecuteStateResponse
+	79,  // 390: sysml.SysMLService.Convert:output_type -> sysml.ConvertResponse
+	82,  // 391: sysml.SysMLService.Migrate:output_type -> sysml.MigrateResponse
+	106, // 392: sysml.SysMLService.ApplyEdits:output_type -> sysml.ApplyEditsResponse
+	10,  // 393: sysml.SysMLService.VerifyConstraint:output_type -> sysml.VerifyConstraintResponse
+	13,  // 394: sysml.SysMLService.VerifyRequirement:output_type -> sysml.VerifyRequirementResponse
+	15,  // 395: sysml.SysMLService.VerifySatisfaction:output_type -> sysml.VerifySatisfactionResponse
+	17,  // 396: sysml.SysMLService.ValidateInstance:output_type -> sysml.ValidateInstanceResponse
+	19,  // 397: sysml.SysMLService.EvaluateCalc:output_type -> sysml.EvaluateCalcResponse
+	27,  // 398: sysml.SysMLService.RunAnalysis:output_type -> sysml.RunAnalysisResponse
+	40,  // 399: sysml.SysMLService.CheckBehavior:output_type -> sysml.CheckBehaviorResponse
+	158, // 400: sysml.SysMLService.RunSweep:output_type -> sysml.RunSweepResponse
+	170, // 401: sysml.SysMLService.RunRuns:output_type -> sysml.RunRunsResponse
+	167, // 402: sysml.SysMLService.SelfCheck:output_type -> sysml.SelfCheckResponse
+	169, // 403: sysml.SysMLService.RecordRun:output_type -> sysml.RecordRunResponse
+	43,  // 404: sysml.SysMLService.ListEngines:output_type -> sysml.ListEnginesResponse
+	149, // 405: sysml.SysMLService.Query:output_type -> sysml.QueryResponse
+	52,  // 406: sysml.SysMLService.GetElementProperties:output_type -> sysml.GetElementPropertiesResponse
+	181, // 407: sysml.SysMLService.RunDocumentQuery:output_type -> sysml.RunDocumentQueryResponse
+	190, // 408: sysml.SysMLService.RenderDocument:output_type -> sysml.RenderDocumentResponse
+	192, // 409: sysml.SysMLService.RenderView:output_type -> sysml.RenderViewResponse
+	205, // 410: sysml.SysMLService.ExportGraphs:output_type -> sysml.ExportGraphsResponse
+	208, // 411: sysml.SysMLService.ImportData:output_type -> sysml.ImportDataResponse
+	212, // 412: sysml.SysMLService.ImportDiagram:output_type -> sysml.ImportDiagramResponse
+	216, // 413: sysml.SysMLService.CompareResults:output_type -> sysml.CompareResultsResponse
+	379, // [379:414] is the sub-list for method output_type
+	344, // [344:379] is the sub-list for method input_type
+	344, // [344:344] is the sub-list for extension type_name
+	344, // [344:344] is the sub-list for extension extendee
+	0,   // [0:344] is the sub-list for field type_name
 }
 
 func init() { file_sysml_proto_init() }
@@ -23143,15 +23497,15 @@ func file_sysml_proto_init() {
 		(*DocumentValue_BigIntValue)(nil),
 		(*DocumentValue_RationalValue)(nil),
 	}
-	file_sysml_proto_msgTypes[206].OneofWrappers = []any{}
 	file_sysml_proto_msgTypes[209].OneofWrappers = []any{}
+	file_sysml_proto_msgTypes[212].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sysml_proto_rawDesc), len(file_sysml_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   234,
+			NumMessages:   237,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

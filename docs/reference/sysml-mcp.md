@@ -418,12 +418,16 @@ agent can discover the surface without this page.
 | `explain_diagnostic` | Explain a diagnostic code (as the CLI's -explain does): what it means, how to resolve it and the specification clause or validation constraint behind it. | no |
 | `export_graphs` | Export the lowered graph of an action or state machine — the subject's and every behavior it performs — as the canonical graphs:<version> JSON external analysis engines read (the ExportGraphs RPC). | no |
 | `import_data` | Set the feature values a CSV, TSV, JSON or JSON Lines file assigns, one row per element (the ImportData RPC, the CLI's -import with -import-as, -import-map, -import-format and -import-dry-run): a feature the element declares has its value set, one it inherits is redefined in the element's body with the value, as one edit per file; a value the model refuses leaves every row unapplied and answers `error`. | no |
+| `import_model_diagram` | Import a draw.io file render_model_view wrote with form drawio and a user edited into a model given by modelHash, paths or sources (the ImportDiagram RPC; the workspace group's import_diagram imports into the documents under the root): moved, resized, restyled and rerouted cells become DiagramLayout metadata and a retyped label a rename, `dryRun` plans without changing anything, and the edited text comes back with the imported model's hash |
 | `instantiate` | Build an object of a part definition or usage and report its feature values (the Instantiate RPC, the REPL's %instantiate): every attribute's value or default, nested parts as instance ids, with every reachable instance in `instances`. | yes |
 | `list_engines` | List the analysis engines this build registers (the ListEngines RPC, as the CLI's -engines does): each with the questions it answers (evaluate, outcomes, holds, sensitive, satisfiable, sweep, compute), the strongest evidence it can produce, the bounds it takes, and whether it can run here. | no |
 | `migrate` | Migrate a SysML v1 model — UML XMI with the SysML profile, an Eclipse UML2 .uml file or a Cameo/MagicDraw .mdzip archive — to SysML v2 in one of the representations convert writes (the Migrate RPC, the CLI's -migrate). | no |
 | `parse` | Parse SysML v2 / KerML documents as one model and return its modelHash, the root namespace of each document and every diagnostic (the ParseSources RPC). With `keep:false` the answer for several documents is transient and leaves the service's cached models untouched (needs `parse_sources_keep`); a model of one document is always kept, so `keep` is refused for one. | no |
 | `query` | Select elements of a parsed model with a SysML v2 API & Services Query — scope, select, where, orderBy — or OSLC query text (the Query RPC), run as a document-query plan over the model's elements, or over the objects `instantiate` created when `@type` names an element (`rdf:type=elmt:<id>`); an object answers its path too. `asView` also writes the answer as a `QVTSView::QueryResult` view, in `resultView`. | no |
 | `record_run` | Run an analysis case — once, over the rows of a sweep (`ranges`), or as a Monte Carlo sample (`runs`) — and record the runs into the model as AnalysisRecords declarations (the RecordRun RPC, the CLI's -record-run/-record-into, the REPL's %record). | no |
+| `reference_lookup` | Look a name up in a SysML v2 / KerML release, with no model: a metaclass with its own and inherited properties, an enumeration with its literals, one metamodel property (type, multiplicity, derivation, what it subsets and redefines), and the standard library declarations of that qualified name with file, line and declaration text. | no |
+| `reference_releases` | Name the SysML v2 / KerML release the reference tools answer about: its tag in the OMG submission team's repository, the commit, and the metamodel version. | no |
+| `reference_search` | Search a SysML v2 / KerML release by name, with no model: the metamodel's classes and enumerations and every named declaration of the standard library, the bundled OpenSysML extension libraries included. | no |
 | `render_model_document` | Render a named document of a model given by modelHash, paths or sources (the workspace group's render_document renders by name over the root) — a part def specializing DocumentQueries::Document — to Markdown or HTML (the RenderDocument RPC, the CLI's -render-document), byte for byte what the CLI writes. | no |
 | `render_model_view` | Render a declared view or a targeted pseudo-view of a model given by modelHash, paths or sources as diagram data (the RenderView RPC; the workspace group's render_view renders by name over the root): nodes flattened parents first, edges with their ports, table columns and rows, canvas, notes and notices. With `form` the rendering is also written as text, Mermaid, Markdown, Graphviz dot, PlantUML, D2, draw.io, CSV or TSV, exactly as `sysml -render` writes it; a QVTSView::QueryResult view is written as a document of its header and rows in Markdown, HTML or AsciiDoc. | no |
 | `run_analysis` | Run an analysis case (the RunAnalysis RPC, the REPL's %analysis): its subject and inputs bound from the arguments and its own declarations, its body run, every declared output answered with the verdict of its objective and of each assertion in its body; a verification case also answers its own verdict. | no |
@@ -437,6 +441,39 @@ agent can discover the surface without this page.
 | `verify_constraint` | Ask whether a constraint holds (the VerifyConstraint RPC, the REPL's %constraint): against its declared values, or against an object of subjectSymbolId built for the call. | no |
 | `verify_requirement` | Ask whether a requirement is satisfied (the VerifyRequirement RPC, the REPL's %requirement): its require constraints evaluated against declared values or against an object of subjectSymbolId. | no |
 | `verify_satisfaction` | Evaluate the satisfy assertions a model states (the VerifySatisfaction RPC, the REPL's %satisfy): each against an object of its subject built for the call, answering one Verdict per assertion in declaration order. | no |
+
+The three `reference_*` tools take no model. They answer about a SysML v2 / KerML release as the
+OMG submission team publishes it in the
+[pilot implementation repository](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation):
+`reference_releases` names the release this build carries (its tag, commit and metamodel version),
+`reference_lookup` reads one name — a metaclass with its own and inherited properties, an
+enumeration, a property as `Class::property`, or a standard library declaration by qualified name,
+with its file, line and declaration text — and `reference_search` finds names by a part of them,
+or by a part of the qualified name when the query holds `::`. In both, a metaclass may be
+qualified by the reflective package that holds it (`SysML::PartUsage`, `KerML::Feature`, not
+`KerML::PartUsage`) and a library declaration by its short name (`StandardViewDefinitions::gv`).
+Every answer states the release it was read from and links its source at that release's tag; a
+declaration of a bundled OpenSysML extension library links its file at the commit of the
+[extension libraries' repository](https://github.com/Open-MBEE/OpenSysML-Extensions-Library) the
+build vendors. The
+bundled release is read from the binary, with no network, and is the published library whatever
+`OPENSYSML_LIBRARY_PATH` names.
+
+A lookup may name another release by its tag (`"release": "2025-12"`) where the operator set
+`OPENSYSML_REFERENCE_REMOTE=1` in the server's environment; it is off by default, and
+`reference_releases` reports which. The server then downloads that tag's archive from GitHub
+(`codeload.github.com`, one request of about 20 MB, no API token), keeps the metamodel and the
+library files out of it under the user cache directory (`sysml-ls/reference/<tag>`), and answers
+later lookups of that release from there; the servers of one process share the fetched releases,
+and a fetch of one release does not hold up a lookup of another, though at most four are
+downloaded at once. A cached release that no longer
+reads back whole is fetched again and replaced.
+Only a name of the form of one of that repository's tags is fetched, taken whole with no
+surrounding space (`2025-12`, `2025-09.1`, `2021-02a`, `2026-05-pre`, `2021-08-internal`), and an
+archive that decompresses to more than 2 GiB is refused. A release before 2023-02 reports metamodel version
+`2.0`, and an early one whose metamodel does not read (2019-12, for one) is refused with the
+reason. With fetching on, `reference_lookup` and `reference_search` declare themselves open-world.
+Models are still analyzed against the bundled release: a fetched one is reference material only.
 
 ### `session`
 
@@ -522,7 +559,7 @@ authorization server issues carries the scopes it was granted.
 
 | Scope | Grants | Tools |
 |---|---|---|
-| `sysml:read` | Ask about the workspace and the model: queries, diagnostics, hover, conversions and edits answered as text; nothing another caller sees changes | `apply_edits`, `code_actions`, `completion`, `convert`, `debug_current`, `definition`, `diagnostics`, `document_symbols`, `documents`, `element_properties`, `evaluate`, `evaluate_calc`, `explain_diagnostic`, `export_graphs`, `features`, `hover`, `import_data`, `inlay_hints`, `instances`, `list_engines`, `migrate`, `parse`, `query`, `references`, `render_document`, `render_model_document`, `render_model_view`, `render_run`, `render_view`, `repl_command`, `run_document_query`, `self_check`, `server_info`, `session_print`, `signature_help`, `symbol`, `tool_catalog`, `verify_constraint`, `verify_requirement`, `verify_satisfaction`, `views`, `workspace_diagnostics`, `workspace_info`, `workspace_symbols` |
+| `sysml:read` | Ask about the workspace and the model: queries, diagnostics, hover, conversions and edits answered as text; nothing another caller sees changes | `apply_edits`, `code_actions`, `completion`, `convert`, `debug_current`, `definition`, `diagnostics`, `document_symbols`, `documents`, `element_properties`, `evaluate`, `evaluate_calc`, `explain_diagnostic`, `export_graphs`, `features`, `hover`, `import_data`, `import_model_diagram`, `inlay_hints`, `instances`, `list_engines`, `migrate`, `parse`, `query`, `reference_lookup`, `reference_releases`, `reference_search`, `references`, `render_document`, `render_model_document`, `render_model_view`, `render_run`, `render_view`, `repl_command`, `run_document_query`, `self_check`, `server_info`, `session_print`, `signature_help`, `symbol`, `tool_catalog`, `verify_constraint`, `verify_requirement`, `verify_satisfaction`, `views`, `workspace_diagnostics`, `workspace_info`, `workspace_symbols` |
 | `sysml:write` | Write the workspace: files replaced with `apply`, documents held open or released, prompt commands that may save | `apply_model_edit`, `close_document`, `format`, `import_diagram`, `open_document`, `rename`, `session_save`, `update_document` |
 | `sysml:execute` | Execute the model: actions, state machines, analyses, solving, debugging and REPL evaluation in a session | `advance`, `check`, `check_behavior`, `compare_results`, `configure`, `debug_breakpoints`, `debug_continue`, `debug_start`, `debug_step`, `debug_stop`, `execute_action`, `execute_state`, `explain`, `get_instance`, `instance_paths`, `instantiate`, `optimize`, `record_run`, `run_analysis`, `run_runs`, `run_sweep`, `runs`, `send`, `session_eval`, `session_run`, `solve`, `sweep`, `validate_instance` |
 | `sysml:session` | Open, load, list, clear and close your own REPL sessions; a session name is private to the principal that opened it | `session_clear`, `session_close`, `session_list`, `session_load`, `session_open`, `session_submit` |

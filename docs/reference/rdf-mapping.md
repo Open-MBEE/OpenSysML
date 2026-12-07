@@ -2514,7 +2514,19 @@ and definition's owning, defining and nested/owned usage collections, the
 requirement, case, state, send/accept and flow properties their §8.4
 constraints derive — and lists the keys it completed on the element in
 `"sysx:completedProperties": [...]`; a property the graph states is written as
-stated and not listed. A membership's and an import's `visibility` the graph
+stated and not listed. A feature's `featuringType` reads the standalone
+`featuring` declarations of the written documents too: a featuring type a
+document that is not written declares is written by its id, after the feature's
+own `featured by` types, and a declaration in a document that is not written
+adds nothing, as a comment `about` the element in one adds none. A nested
+feature keeps its owning type after such a type, stated inline or standalone;
+a featuring type whose name does not resolve is left out, as its TypeFeaturing
+leaves it out, and the owning type is still written. A
+standard-library element is not written with a model, so the model's
+`featuring` of a library feature is written as its TypeFeaturing alone;
+`GetElementProperties` answers the library feature from its library document's
+form and adds the types the model's `featuring` declarations give it
+(KerML 8.3.3.3.4). A membership's and an import's `visibility` the graph
 leaves at the metamodel default is completed at it (`public`, 8.3.2.4.3;
 `private`, 8.3.2.4.2) and listed the same way. The inherited-member family
 (`inheritedMembership`, `feature`, `featureMembership`, `inheritedFeature`,
@@ -2824,6 +2836,76 @@ which an element owns a relationship stating `isImplied` without stating
 `isImpliedIncluded` is refused (`validateElementIsImpliedIncluded`, KerML
 8.3.2.1.2); a conversion between Turtle and API JSON does not check it and
 writes such a graph as it stands.
+
+#### The inclusion record
+
+Nothing in an included relationship says why it is there, and the metamodel has
+no property for it. With `-o` naming a file, the run therefore writes a second
+file beside it, `<output>.prov.ttl` (`convert.Options.InclusionRecord` in
+process): a [PROV-O](https://www.w3.org/TR/prov-o/) document in Turtle that
+describes the run and is bound to the output by digest. Its terms beyond PROV-O
+and Dublin Core are `osprov:` (`urn:opensysml:provenance:`).
+
+| Subject | States |
+|---------|--------|
+| the run (`prov:Activity`, `osprov:ImpliedInclusion`), one per record | `prov:used` the written model, the standard library and the two specifications; `prov:wasAssociatedWith` the tool |
+| the tool (`prov:SoftwareAgent`) | `rdfs:label`, `osprov:version` |
+| the written model (`osprov:WrittenModel`) | `osprov:digest`; `prov:wasDerivedFrom` each source document (`osprov:SourceDocument`: `rdfs:label` its name, `osprov:digest` of its bytes) |
+| the standard library (`osprov:StandardLibrary`) | `osprov:version`, the digest of the bundled library set |
+| KerML and SysML (`osprov:Specification`) | `rdfs:label`, `osprov:version`, `osprov:pilotTag` (the pilot release the constraint tables were read at) |
+| the output (`osprov:IncludingExport`) | `osprov:digest` of its bytes, `osprov:format` (`ttl` or `api-json`), `prov:wasGeneratedBy` the run, `prov:wasDerivedFrom` the written model |
+| the relationship set (`prov:Collection`, `osprov:ImpliedRelationshipSet`) | `osprov:digest`, `prov:wasGeneratedBy` the run, `prov:wasDerivedFrom` the written model, `prov:hadMember` each included relationship |
+| each included relationship, under the IRI the output reads back with | `dcterms:identifier` (its `elementId`), `osprov:semanticConstraint` (the `check…` constraint of KerML 8.4 or SysML 8.4 that requires it) or `osprov:specificationClause` (the clause that requires it, where the specification names no constraint), exactly one of the two, `osprov:specification`, `osprov:constrainedElement` (the written element the constraint is stated of) |
+
+Every implied relationship has an entry, and so does every relationship among
+the elements held for one (a membership, the reference subsetting of a connector
+end), under the constraint that requires the relationship it is held for. A
+relationship neither a constraint nor a clause accounts for fails the conversion
+instead of being recorded without a reason.
+
+One relationship is required by prose alone. The source end of a `then`
+succession refers to the occurrence usage before it through an implied
+`ReferenceSubsetting`, which SysML requires in 7.17.4 (Succession Shorthands)
+and names no constraint for; its entry states that clause, of the succession.
+The same reference under a `TransitionUsage` is recorded under
+`checkTransitionUsageSuccessionSourceSpecialization`, of the transition. A
+record whose entry states neither a constraint nor a clause, or both, does not
+parse or verify.
+
+The digests are `sha256:` and hexadecimal. That of the output is over its bytes.
+The other two are over the statements the output reads back as, each as a
+canonical N-Triples line, sorted: the written model is what remains when the
+included relationships, the elements held for them and the inclusion markers
+are left out (the same statements the reader keeps), and the relationship set is
+the rest. A reader can therefore tell a re-serialized output (the output digest
+differs, the other two hold) from one whose model or whose included set changed.
+`export.ParseInclusionRecord` reads a record and `InclusionRecord.Verify` checks
+an output against it, naming the part that differs. The record carries no
+timestamp and no signature: the same model, library and tool write the same
+record. What a reader does with a record that no longer matches is not decided
+here. Output to stdout or to something that is not a file has nothing to write
+the record beside; a notice says the record was not written.
+
+The record and the `-library-references` table are staged while the output is
+and put in place once the output is: a run that cannot write one of them writes
+no output, and a run that cannot write its output leaves both as they were. A
+later conversion to the same `-o` file that includes no implied relationship
+removes the record the earlier one left beside it and says so, since the record
+would describe an output that is no longer there. It keeps the record where the
+new output still passes `InclusionRecord.VerifyModel`: an included Turtle
+output converted to Turtle again is the same model. The digests of the written
+model and of the relationship set are the identity of what a record describes;
+the digest of the output's bytes, which `Verify` checks as well, is advisory
+until reading a record is settled, so a kept record may state a bytes digest
+the output written again no longer has. A file of that name that
+does not parse as an inclusion record is left alone, and one larger than 64 MiB
+refuses the conversion rather than being read, or being written over by a
+conversion that includes implied relationships; a link of that name counts as
+the file it leads to, for the size and for what a conversion that includes them
+writes over. A record or a table that is a
+writable file in a directory taking no new file is written in place once the
+output is, as the output itself is there. `-stdlib -include-implied` writes the
+library's record beside its `-o` file the same way.
 
 `-interchange` refuses the option, and a graph written with it (Turtle or API
 JSON converted again). Its document leaves out the `sysx:` keys, the
