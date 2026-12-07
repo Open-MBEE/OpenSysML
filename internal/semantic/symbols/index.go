@@ -2701,8 +2701,8 @@ func (idx *Index) LookupQualified(fqn string) []*Symbol {
 		return syms
 	}
 	// The namespace's own member shadows whatever an import brings under the name,
-	// unless a workspace namespace of the same name shadows the library's.
-	if imported := idx.reexported.at(fqn); !idx.shadowedByWorkspace(fqn, syms) &&
+	// unless a workspace namespace of the same name replaces the library's.
+	if imported := idx.reexported.at(fqn); !idx.replacesLibrary(fqn, syms) &&
 		slices.ContainsFunc(syms, func(sym *Symbol) bool { return !imported.has(sym) }) {
 		return syms
 	}
@@ -2721,7 +2721,7 @@ func (idx *Index) LookupQualified(fqn string) []*Symbol {
 // readPastIndex returns what a name reads as past the index: what name lookup reads
 // where the index does not decide the name, which asked reports, else syms.
 func (idx *Index) readPastIndex(fqn string, syms []*Symbol) (read []*Symbol, asked bool) {
-	if read, ok := idx.belowShadowingNamespaceByNameLookup(fqn, syms); ok {
+	if read, ok := idx.replacedByWorkspace(fqn, syms); ok {
 		return read, true
 	}
 	if read, ok := idx.leftToNameLookup(fqn); ok {
@@ -2953,7 +2953,12 @@ func (idx *Index) LookupUniqueCandidates(name string) []*Symbol {
 // readingAs is LookupQualified(fqn) less the symbols segments do not name: once a
 // name holding `::` is involved, fqn's boundaries are checked against them name by name.
 func (idx *Index) readingAs(fqn string, segments []string) []*Symbol {
-	return slices.DeleteFunc(slices.Clone(idx.LookupQualifiedFrom(fqn, "")), func(sym *Symbol) bool {
+	syms := idx.LookupQualifiedFrom(fqn, "")
+	// A root namespace the workspace declares replaces the library's of its name, as for an import.
+	if read, ok := idx.replacedByWorkspace(fqn, syms); ok {
+		syms = read
+	}
+	return slices.DeleteFunc(slices.Clone(syms), func(sym *Symbol) bool {
 		return (holdsSeparator(segments) || holdsSeparator(NameChain(sym))) && !idx.keyReadsAs(fqn, sym, segments)
 	})
 }

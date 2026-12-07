@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	checkws "github.com/Open-MBEE/OpenSysML/internal/check/workspace"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -548,14 +549,14 @@ func TestWorkspaceLibraryVersionEditIndexFollowsRoots(t *testing.T) {
 	for _, tc := range []struct {
 		name, text string
 		library    bool
-		realDocs   []string // documents declaring ScalarValues::Real, sorted
+		realDocs   []string // documents declaring the ScalarValues::Real a name reads, sorted
 	}{
 		{"member added", strings.Replace(src, "datatype Real specializes", "datatype Furlong;\n\tdatatype Real specializes", 1),
 			true, []string{"copy.kerml"}},
 		{"root renamed", strings.Replace(src, "standard library package ScalarValues", "standard library package MyValues", 1),
 			false, []string{scalarValues}},
 		{"keywords dropped", strings.Replace(src, "standard library package ScalarValues", "package ScalarValues", 1),
-			false, []string{scalarValues, "copy.kerml"}},
+			false, []string{"copy.kerml"}},
 	} {
 		if tc.text == src {
 			t.Fatalf("%s: the text is not declared where expected", tc.name)
@@ -690,8 +691,12 @@ func TestWorkspaceLibraryVersionNeedsTheLibraryLanguage(t *testing.T) {
 	if !ws.IsLibraryDocument(scalarValues) {
 		t.Error("the bundled KerML file was displaced")
 	}
-	if syms := ws.LookupQualified("ScalarValues::Real"); len(syms) != 2 {
-		t.Errorf("ScalarValues::Real = %d symbols, want the bundled one and the file's", len(syms))
+	// The file's package is the one a name reads; the bundled one stays the library's.
+	if syms := ws.LookupQualified("ScalarValues::Real"); len(syms) != 1 || syms[0].DocName != "copy.sysml" {
+		t.Errorf("ScalarValues::Real = %v, want the file's", syms)
+	}
+	if syms := ws.index.LookupLibrary("ScalarValues::Real"); len(syms) != 1 || syms[0].DocName != scalarValues {
+		t.Errorf("the library's ScalarValues::Real = %v, want the bundled one", syms)
 	}
 	ws.Remove("copy.sysml")
 	ws.Open("copy.kerml", lib.Content, 1)
@@ -836,8 +841,11 @@ func TestWorkspaceLibraryVersionOfAmbiguousRootIsNoVersion(t *testing.T) {
 			t.Errorf("%s was displaced", lib)
 		}
 	}
-	if syms := ws.LookupQualified("P::A"); len(syms) != 2 {
-		t.Errorf("P::A = %v, want %s's and the copy's", syms, a)
+	if syms := ws.LookupQualified("P::A"); len(syms) != 1 || syms[0].DocName != "copy.sysml" {
+		t.Errorf("P::A = %v, want the copy's", syms)
+	}
+	if syms := ws.index.LookupLibrary("P::A"); len(syms) != 1 || syms[0].DocName != a {
+		t.Errorf("the library's P::A = %v, want the one %s declares", syms, a)
 	}
 	// The copy's P is the one a name rooted at P reads, and it has no B (KerML 8.2.3.5).
 	if syms := ws.LookupQualified("P::B"); len(syms) != 0 {
@@ -1049,5 +1057,34 @@ func TestWorkspaceLibraryVersionOverShadowedBase(t *testing.T) {
 	ws.Open("old.sysml", oldText, 1)
 	if got := ws.StandsInFor("old.sysml"); got != "" {
 		t.Errorf("StandsInFor = %q of the shadowed package's copy, want nothing", got)
+	}
+}
+
+// A document of an installed project in use is the copy a usage asks for: its
+// replacement of the bundled file is not reported, another document's is.
+func TestReplacementByADependencyIsNotReported(t *testing.T) {
+	w := NewWorkspace()
+	const library = "OpenSysML Libraries/QVTSView.sysml"
+	text := w.LibraryDocument(library).Content
+	w.Open("lib/installed/QVTSView.sysml", text, 1)
+	replaced := func() int {
+		n := 0
+		for _, f := range w.WorkspaceFindings() {
+			if f.Diagnostic.Code == checkws.CodeLibraryReplaced {
+				n++
+			}
+		}
+		return n
+	}
+	if got := replaced(); got != 1 {
+		t.Fatalf("%d library-replaced notices, want 1", got)
+	}
+	w.SetDependencies(func() map[string]bool { return map[string]bool{"lib/installed/QVTSView.sysml": true} })
+	if got := replaced(); got != 0 {
+		t.Errorf("%d library-replaced notices on a dependency, want none", got)
+	}
+	w.SetDependencies(func() map[string]bool { return map[string]bool{"other.sysml": true} })
+	if got := replaced(); got != 1 {
+		t.Errorf("%d library-replaced notices beside another dependency, want 1", got)
 	}
 }

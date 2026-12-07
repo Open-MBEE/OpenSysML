@@ -458,3 +458,15 @@ func (c *Cache) insert(hash string, model *CachedModel) {
 	elem := c.lruList.PushFront(entry)
 	c.items[hash] = elem
 }
+
+// textDigests answers the text digest of each of the documents by name, "" for another.
+func textDigests(documents []*CachedDocument) func(doc string) string {
+	return func(doc string) string {
+		for _, d := range documents {
+			if d.Source != nil && d.Source.Name() == doc {
+				return symbols.TextDigest(d.Source.Bytes())
+			}
+		}
+		return ""
+	}
+}

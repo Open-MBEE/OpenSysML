@@ -1,6 +1,7 @@
 package model
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
@@ -37,11 +38,19 @@ func TestQualifiedNameUnderAModelPackageOfALibraryNameReadsAsItResolves(t *testi
 		if workspace, library := declaredIn(idx.LookupQualified("ScalarValues::Real")); workspace != 1 || library != 0 {
 			t.Errorf("ScalarValues::Real reads as %d model and %d library elements, want the model's one", workspace, library)
 		}
-		// A name both declare stays both declarations'.
-		if workspace, _ := declaredIn(idx.LookupQualified("ScalarValues::Boolean")); workspace != 1 {
-			t.Errorf("ScalarValues::Boolean reads as %d model elements, want the model's one", workspace)
+		// A name both declare, the package's own included, is the model's: its package replaces the library's.
+		for _, name := range []string{"ScalarValues", "ScalarValues::Boolean"} {
+			if workspace, library := declaredIn(idx.LookupQualified(name)); workspace != 1 || library != 0 {
+				t.Errorf("%s reads as %d model and %d library elements, want the model's one", name, workspace, library)
+			}
+			if got := idx.LookupUniqueCandidates(name); len(got) != 1 || idx.IsLibraryDocument(got[0].DocName) {
+				t.Errorf("%s names %d elements, want the model's one", name, len(got))
+			}
+			if workspace, library := declaredIn(idx.LookupReported(name)); workspace != 1 || library != 1 {
+				t.Errorf("%s is reported of %d model and %d library elements, want one of each", name, workspace, library)
+			}
 		}
-		for _, name := range []string{"ScalarValues::Integer", "ScalarValues::Real", "ScalarValues::Boolean"} {
+		for _, name := range []string{"ScalarValues", "ScalarValues::Integer", "ScalarValues::Real", "ScalarValues::Boolean"} {
 			if workspace, library := declaredIn(idx.LookupLibrary(name)); workspace != 0 || library != 1 {
 				t.Errorf("the library's %s reads as %d model and %d library elements, want the library's one", name, workspace, library)
 			}
@@ -59,6 +68,30 @@ func TestQualifiedNameUnderAModelPackageOfALibraryNameReadsAsItResolves(t *testi
 		if sym.Name == "Integer" {
 			t.Error("completion below ScalarValues offers the library's Integer")
 		}
+	}
+}
+
+// Two documents of the workspace declaring a package of a library package's name are two
+// declarations a name is ambiguous between; the library's is still not one of them.
+func TestQualifiedNameUnderTwoModelPackagesOfALibraryNameStaysAmbiguous(t *testing.T) {
+	ws := NewWorkspace()
+	ws.Open("file:///a.sysml", []byte("package ScalarValues { attribute def Boolean; }"), 1)
+	ws.Open("file:///b.sysml", []byte("package ScalarValues { attribute def Boolean; }"), 1)
+	err := ws.Read(func(r *Reading) error {
+		idx := r.Index()
+		for _, name := range []string{"ScalarValues", "ScalarValues::Boolean"} {
+			for reader, got := range map[string][]*symbols.Symbol{
+				"LookupQualified": idx.LookupQualified(name), "LookupUniqueCandidates": idx.LookupUniqueCandidates(name),
+			} {
+				if len(got) != 2 || slices.ContainsFunc(got, idx.Library) {
+					t.Errorf("%s(%s) = %d elements, want the two the workspace declares", reader, name, len(got))
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

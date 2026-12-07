@@ -247,7 +247,7 @@ func (s *Service) restoreFromDisk(ctx context.Context, inputs []sourceInput, mod
 
 	model := &CachedModel{
 		Documents: documents, Index: idx, Library: library, Mode: mode,
-		Findings: checkws.DuplicateLibraries(idx), analysis: analysis,
+		Findings: checkws.Findings(idx, textDigests(documents)), analysis: analysis,
 	}
 	return model, true, nil
 }

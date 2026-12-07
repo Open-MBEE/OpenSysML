@@ -99,11 +99,12 @@ func (idx *Index) pastFilterByNameLookup(fqn string, syms []*Symbol) ([]*Symbol,
 	return idx.readByNameLookup(fqn[:sep], fqn[sep+len("::"):])
 }
 
-// shadowedByWorkspace reports whether every element of syms is a library's, under a root namespace a
-// workspace document declares too: that declaration shadows the library's, so the name is its to read.
-func (idx *Index) shadowedByWorkspace(fqn string, syms []*Symbol) bool {
-	return len(syms) != 0 && !slices.ContainsFunc(syms, func(sym *Symbol) bool { return !idx.inLibrary(sym) }) &&
-		idx.BelowWorkspaceRoot(fqn)
+// replacesLibrary reports whether syms holds a library's element at or under a root namespace a
+// workspace document declares too: that declaration replaces the library's, so the name is its to read.
+func (idx *Index) replacesLibrary(fqn string, syms []*Symbol) bool {
+	root, _, _ := strings.Cut(fqn, "::")
+	return slices.ContainsFunc(syms, idx.inLibrary) &&
+		slices.ContainsFunc(idx.fqn.at(root), func(sym *Symbol) bool { return !idx.inLibrary(sym) })
 }
 
 // BelowWorkspaceRoot reports whether fqn names a member of a root namespace a workspace
@@ -157,22 +158,25 @@ func (idx *Index) LookupLibrary(fqn string) []*Symbol {
 }
 
 // LookupReported returns the elements an element's reported qualified name names: what the
-// name reads as, else the library's below a workspace namespace that brings none under it.
+// name reads as, and the library's under a workspace namespace of its root namespace's name.
 func (idx *Index) LookupReported(fqn string) []*Symbol {
-	if syms := idx.LookupQualified(fqn); len(syms) != 0 {
-		return syms
+	syms := slices.Clone(idx.LookupQualified(fqn))
+	for _, sym := range idx.LookupLibrary(fqn) {
+		if !slices.Contains(syms, sym) {
+			syms = append(syms, sym)
+		}
 	}
-	return idx.LookupLibrary(fqn)
+	return syms
 }
 
-// belowShadowingNamespaceByNameLookup returns what name lookup reads fqn as below the workspace's
-// declarations of its root namespace, when they shadow a library's: nothing where they bring none.
-func (idx *Index) belowShadowingNamespaceByNameLookup(fqn string, syms []*Symbol) ([]*Symbol, bool) {
-	if !idx.shadowedByWorkspace(fqn, syms) {
+// replacedByWorkspace returns what fqn names at or below the workspace's declarations of its root
+// namespace, when they replace a library's: nothing where they bring none.
+func (idx *Index) replacedByWorkspace(fqn string, syms []*Symbol) ([]*Symbol, bool) {
+	if !idx.replacesLibrary(fqn, syms) {
 		return nil, false
 	}
 	lookup := idx.nameLookup()
-	if lookup == nil {
+	if lookup == nil && strings.Contains(fqn, "::") {
 		return nil, false
 	}
 	return idx.workspaceOwners(lookup, fqn), true

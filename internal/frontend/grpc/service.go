@@ -1259,7 +1259,7 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 
 	// A parse racing another of the same model keeps the entry already cached,
 	// so the objects held on it stay reachable under the hash.
-	model := &CachedModel{Documents: documents, Index: idx, Library: library, Mode: mode, Findings: checkws.DuplicateLibraries(idx)}
+	model := &CachedModel{Documents: documents, Index: idx, Library: library, Mode: mode, Findings: checkws.Findings(idx, textDigests(documents))}
 	return modelHash, store(modelHash, model), nil
 }
 

@@ -93,7 +93,9 @@ type Workspace struct {
 	standIns  map[string]string
 	displaced map[string]symbols.LibraryDocument
 	// findings caches WorkspaceFindings for the generation it was computed at.
-	findings      []checkws.Finding
+	findings []checkws.Finding
+	// dependencies lists the documents of the installed projects in use, nil when none is stated.
+	dependencies  func() map[string]bool
 	findingsGen   uint64
 	findingsKnown bool
 

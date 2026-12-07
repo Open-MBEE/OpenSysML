@@ -60,6 +60,7 @@ func (s *Session) loadPathsReport(paths []string, opts loadOptions) (LoadReport,
 	if err != nil {
 		return LoadReport{}, err
 	}
+	s.noteDependencies(paths)
 	read, err := s.readSources(files, opts)
 	if err != nil {
 		return LoadReport{}, err
@@ -75,6 +76,19 @@ func (s *Session) loadPathsReport(paths []string, opts loadOptions) (LoadReport,
 	found = append(found, conversionWarnings(srcs, s.verbosity)...)
 	found = append(found, archives...)
 	return LoadReport{Loaded: loaded, Found: found, Declared: declared, Errors: s.hasAnalysisErrors()}, nil
+}
+
+// noteDependencies records the files of the installed projects the projects around paths use.
+func (s *Session) noteDependencies(paths []string) {
+	for _, used := range s.discovery().Around(expandHomes(paths)).Used {
+		for _, file := range used.Files() {
+			if s.dependencies == nil {
+				s.dependencies = map[string]bool{}
+				s.ws.SetDependencies(func() map[string]bool { return s.dependencies })
+			}
+			s.dependencies[file] = true
+		}
+	}
 }
 
 // loadedFiles lists the files a load read when it read more than one — those
