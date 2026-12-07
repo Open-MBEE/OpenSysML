@@ -759,6 +759,10 @@ func (m *Model) membershipMetaclassName(owner, member *symbols.Symbol) string {
 		// A chain Feature is owned through an OwningMembership (KerML 8.3.3.3.9).
 		return "OwningMembership"
 	}
+	if isTypeFeatureMemberOf(owner, member) {
+		// A type owns a `member` feature through an OwningMembership (KerML.xtext TypeFeatureMember).
+		return "OwningMembership"
+	}
 	if member != nil && member.Kind == symbols.SymbolCrossFeature {
 		// An end owns its inline cross feature through an OwningMembership (KerML.xtext OwnedCrossFeatureMember).
 		return "OwningMembership"

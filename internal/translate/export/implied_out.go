@@ -25,6 +25,15 @@ type modelReflection struct {
 	structure *metamodel.SymbolStructure
 }
 
+// ImpliedRecord attributes one included relationship to the semantic constraint that requires it.
+type ImpliedRecord struct {
+	// Element is the IRI the relationship is written as, and Metaclass its metaclass.
+	Element, Metaclass string
+	Constraint         semantics.ImpliedConstraint
+	// Constrained is the IRI of the written element the constraint is stated of.
+	Constrained string
+}
+
 // includeImplied makes the model of the encoders include its implied relationships, each encoder writing its document's.
 func includeImplied(model *semantics.Model, encoders []*encoder) {
 	model.IncludeImpliedRelationships()
@@ -255,6 +264,9 @@ func (w *impliedWriter) element(sym *symbols.Symbol) {
 		}
 		return
 	}
+	if ontology.IsAncestorOrSelf(metaclass, "Relationship") && !w.record(sym, subject, metaclass) {
+		return
+	}
 	e.typed(subject, metaclass)
 	e.graph.Add(subject, e.sysml(pElementID), rdf.String(rdf.LocalName(subject.Value)))
 	for _, property := range ontology.Properties() {
@@ -295,6 +307,29 @@ func (w *impliedWriter) element(sym *symbols.Symbol) {
 			}
 		}
 	}
+}
+
+// record keeps the constraint requiring an included relationship; one no constraint requires is refused.
+func (w *impliedWriter) record(sym *symbols.Symbol, subject rdf.Term, metaclass string) bool {
+	e := w.e
+	constraint, constrained, ok := e.reflection.model.ImpliedConstraint(sym)
+	var target rdf.Term
+	if ok {
+		target, ok = w.term(writtenOwner(constrained))
+	}
+	if !ok {
+		if e.idErr == nil {
+			e.idErr = &UnsupportedError{
+				What: "the implied " + metaclass + " <" + subject.Value + ">",
+				Note: "no semantic constraint or clause of the specifications is known to require it, and its provenance could not say why it is there",
+			}
+		}
+		return false
+	}
+	e.impliedRecords = append(e.impliedRecords, ImpliedRecord{
+		Element: subject.Value, Metaclass: metaclass, Constraint: constraint, Constrained: target.Value,
+	})
+	return true
 }
 
 // statedDerivedProperty are the derived element-valued properties this mapping states on the elements

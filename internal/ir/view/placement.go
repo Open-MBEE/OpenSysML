@@ -2,6 +2,7 @@ package view
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -174,7 +175,7 @@ func (p *placement) place(node *Node, tree bool, routed map[string]bool) {
 	switch {
 	case node.Geometry.placed():
 		p.extent[node.ID] = !cluster || node.Geometry.HasSize || members
-	case cluster && members, routed[node.ID]:
+	case cluster && members, routed[node.ID], pinPlaced(node):
 		p.extent[node.ID] = true
 	default:
 		switch {
@@ -188,9 +189,24 @@ func (p *placement) place(node *Node, tree bool, routed map[string]bool) {
 	}
 	p.placed[node.ID] = true
 	p.count++
-	if node.Kind != swimlaneKind && (node.Geometry.placed() || routed[node.ID]) {
+	if node.Kind != swimlaneKind && (node.Geometry.placed() || routed[node.ID] || declaredPortPlaced(node)) {
 		p.pinned = true
 	}
+}
+
+// declaredPortPlaced reports whether a Layout places a port node declares. Such a port
+// positions the drawing with no other node placed, as a placed member does; the Layout
+// of a pin node has from its type, or of a parameter, places its square alone.
+func declaredPortPlaced(node *Node) bool {
+	return slices.ContainsFunc(node.Ports, func(port Port) bool {
+		return port.Geometry.placed() && port.Kind != ""
+	})
+}
+
+// pinPlaced reports whether a Layout places a port pinned on node, which then
+// has its place round the port as a cluster has round a placed member.
+func pinPlaced(node *Node) bool {
+	return slices.ContainsFunc(node.Ports, func(port Port) bool { return port.Geometry.placed() })
 }
 
 // positioned reports whether anything in the rendering has a stated place, a

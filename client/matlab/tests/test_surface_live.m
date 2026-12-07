@@ -398,6 +398,36 @@ function test_surface_live()
     expect_identifier(@() opensysml.importData(importModel, ...
         {struct('name', 'fleet.csv', 'content', sprintf('element,count\nV::car,9\nV::Nowhere,1\n'))}), 'opensysml:', 'ImportData unknown element');
     expect_identifier(@() opensysml.importData(importModel, {}), 'opensysml:', 'ImportData nothing');
+    plant = opensysml.parseSource(conn, fileread(fullfile(fixtures, 'import_diagram.sysml')), ...
+        'name', 'import_diagram.sysml');
+    drawn = fileread(fullfile(fixtures, 'import_diagram.drawio'));
+    untouched = opensysml.importDiagram(plant, drawn);
+    assert_equal(untouched.view, 'PlantViews::loopView', 'ImportDiagram view');
+    assert_equal(numel(untouched.edits), 0, 'ImportDiagram untouched edits');
+    assert_equal(untouched.modelHash, plant.hash, 'ImportDiagram untouched model');
+    pumpLabel = ['label="', char([194 171]), 'part', char([194 187]), '&#xA;pump"'];
+    assert_equal(isempty(strfind(drawn, pumpLabel)), false, 'ImportDiagram fixture label');
+    renamed = strrep(drawn, pumpLabel, strrep(pumpLabel, 'pump', 'feedPump'));
+    dryRename = plant.importDiagram(renamed, 'view', 'PlantViews::loopView', 'dryRun', true);
+    assert_equal(numel(dryRename.edits), 1, 'ImportDiagram dry run edits');
+    assert_equal(dryRename.edits{1}.kind, 'Rename', 'ImportDiagram edit kind');
+    assert_equal(dryRename.edits{1}.target, 'Plant::Loop::pump', 'ImportDiagram edit target');
+    assert_equal(dryRename.edits{1}.newName, 'feedPump', 'ImportDiagram edit new name');
+    assert_equal(isempty(dryRename.edits{1}.cell), false, 'ImportDiagram edit cell');
+    assert_equal(isempty(dryRename.modelHash), true, 'ImportDiagram dry run makes no model');
+    assert_equal(isempty(strfind(dryRename.content, 'part feedPump : Pump;')), false, 'ImportDiagram dry run content');
+    madeRename = opensysml.importDiagram(plant, renamed);
+    assert_equal(madeRename.content, dryRename.content, 'ImportDiagram content');
+    assert_equal(numel(madeRename.documents), 1, 'ImportDiagram documents');
+    assert_equal(isempty(madeRename.modelHash) || strcmp(madeRename.modelHash, plant.hash), false, 'ImportDiagram new model');
+    taken = opensysml.importDiagram(plant, strrep(drawn, pumpLabel, strrep(pumpLabel, 'pump', 'tank')), 'inline', true);
+    assert_equal(numel(taken.edits), 0, 'ImportDiagram refused rename edits');
+    assert_equal(numel(taken.notices), 1, 'ImportDiagram refused rename notice');
+    assert_equal(isempty(strfind(taken.notices{1}, 'not renamed to "tank"')), false, 'ImportDiagram notice text');
+    expect_identifier(@() opensysml.importDiagram(plant, drawn, 'view', 'PlantViews::other'), ...
+        'opensysml:connect:invalidRequest', 'ImportDiagram unknown page');
+    expect_identifier(@() opensysml.importDiagram(plant, ''), ...
+        'opensysml:connect:invalidRequest', 'ImportDiagram empty file');
 
     probeModel = opensysml.parseSource(conn, fileread(fullfile(fixtures, 'probe.sysml')), ...
         'name', 'probe.sysml');

@@ -259,6 +259,9 @@ public final class Capabilities {
   /** The {@code ImportData} RPC sets feature values from CSV, TSV, JSON or JSON Lines data. */
   public static final String IMPORT_DATA = "import_data";
 
+  /** The {@code ImportDiagram} RPC imports an edited draw.io file of a view. */
+  public static final String IMPORT_DIAGRAM = "import_diagram";
+
   /** The {@code CompareResults} RPC runs a SysML v1 tool's results index and compares. */
   public static final String COMPARE_RESULTS = "compare_results";
 

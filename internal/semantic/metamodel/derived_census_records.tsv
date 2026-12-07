@@ -148,7 +148,7 @@ Behavior::parameter	manual-examples	113	112	1	0	113	112	1	0	0
 Behavior::step	training	85	85	0	0	85	85	0	0	0
 Behavior::step	pilot-examples	142	142	0	0	142	142	0	0	0
 Behavior::step	pilot-validation	55	55	0	0	53	53	0	0	0
-Behavior::step	kerml-examples	43	23	20	0	43	43	0	0	0
+Behavior::step	kerml-examples	43	22	21	0	43	43	0	0	0
 Behavior::step	spec-examples	143	116	17	10	170	170	0	0	0
 Behavior::step	testdata	34	34	0	0	34	34	0	0	0
 Behavior::step	examples	228	222	6	0	228	228	0	0	0
@@ -829,7 +829,7 @@ Feature::featureTarget	manual-examples	3476	3476	0	0	3546	3546	0	0	0
 Feature::featuringType	training	4254	3282	972	0	4506	4105	307	0	94
 Feature::featuringType	pilot-examples	15385	11278	4102	5	15943	14451	1223	0	269
 Feature::featuringType	pilot-validation	5064	3715	1349	0	5259	4745	417	0	97
-Feature::featuringType	kerml-examples	2749	1751	998	0	2884	2629	241	0	14
+Feature::featuringType	kerml-examples	2749	1732	1017	0	2884	2629	241	0	14
 Feature::featuringType	spec-examples	4154	2983	1140	31	5510	4143	1332	0	35
 Feature::featuringType	testdata	917	593	324	0	1011	795	212	0	4
 Feature::featuringType	examples	24495	17292	7201	2	25715	21731	3702	0	282
@@ -946,8 +946,8 @@ Feature::ownedTyping	manual-examples	3476	330	3146	0	3546	330	3216	0	0
 Feature::owningFeatureMembership	training	4254	2780	1474	0	4506	2862	0	1644	0
 Feature::owningFeatureMembership	pilot-examples	15385	9430	5955	0	15943	9574	0	6369	0
 Feature::owningFeatureMembership	pilot-validation	5064	3148	1916	0	5259	3226	0	2033	0
-Feature::owningFeatureMembership	kerml-examples	2749	1385	1364	0	2884	1369	0	1515	0
-Feature::owningFeatureMembership	spec-examples	4154	2560	1594	0	5510	2731	0	2779	0
+Feature::owningFeatureMembership	kerml-examples	2749	1306	1443	0	2884	1369	0	1515	0
+Feature::owningFeatureMembership	spec-examples	4154	2555	1599	0	5510	2731	0	2779	0
 Feature::owningFeatureMembership	testdata	917	507	410	0	1011	538	0	473	0
 Feature::owningFeatureMembership	examples	24495	14460	10035	0	25715	14845	0	10870	0
 Feature::owningFeatureMembership	probes	8	5	3	0	8	5	0	3	0
@@ -955,8 +955,8 @@ Feature::owningFeatureMembership	manual-examples	3476	2139	1337	0	3546	2166	0	13
 Feature::owningType	training	4254	2780	1474	0	4506	2862	0	1644	0
 Feature::owningType	pilot-examples	15385	9430	5955	0	15943	9574	0	6369	0
 Feature::owningType	pilot-validation	5064	3148	1916	0	5259	3226	0	2033	0
-Feature::owningType	kerml-examples	2749	1385	1364	0	2884	1369	0	1515	0
-Feature::owningType	spec-examples	4154	2560	1594	0	5510	2731	0	2779	0
+Feature::owningType	kerml-examples	2749	1306	1443	0	2884	1369	0	1515	0
+Feature::owningType	spec-examples	4154	2555	1599	0	5510	2731	0	2779	0
 Feature::owningType	testdata	917	507	410	0	1011	538	0	473	0
 Feature::owningType	examples	24495	14460	10035	0	25715	14845	0	10870	0
 Feature::owningType	probes	8	5	3	0	8	5	0	3	0
@@ -1000,8 +1000,8 @@ FeatureInverting::owningFeature	examples	2	2	0	0	2	2	0	0	0
 FeatureMembership::ownedMemberFeature	training	2780	2780	0	0	2862	2862	0	0	0
 FeatureMembership::ownedMemberFeature	pilot-examples	9430	9430	0	0	9574	9574	0	0	0
 FeatureMembership::ownedMemberFeature	pilot-validation	3148	3148	0	0	3226	3226	0	0	0
-FeatureMembership::ownedMemberFeature	kerml-examples	1385	1385	0	0	1369	1369	0	0	0
-FeatureMembership::ownedMemberFeature	spec-examples	2564	2564	0	0	2734	2731	0	3	0
+FeatureMembership::ownedMemberFeature	kerml-examples	1306	1306	0	0	1369	1369	0	0	0
+FeatureMembership::ownedMemberFeature	spec-examples	2559	2559	0	0	2734	2731	0	3	0
 FeatureMembership::ownedMemberFeature	testdata	507	507	0	0	538	538	0	0	0
 FeatureMembership::ownedMemberFeature	examples	14460	14460	0	0	14845	14845	0	0	0
 FeatureMembership::ownedMemberFeature	probes	5	5	0	0	5	5	0	0	0
@@ -1009,8 +1009,8 @@ FeatureMembership::ownedMemberFeature	manual-examples	2139	2139	0	0	2166	2166	0	
 FeatureMembership::owningType	training	2780	2780	0	0	2862	2862	0	0	0
 FeatureMembership::owningType	pilot-examples	9430	9430	0	0	9574	9574	0	0	0
 FeatureMembership::owningType	pilot-validation	3148	3148	0	0	3226	3226	0	0	0
-FeatureMembership::owningType	kerml-examples	1385	1385	0	0	1369	1369	0	0	0
-FeatureMembership::owningType	spec-examples	2564	2564	0	0	2734	2734	0	0	0
+FeatureMembership::owningType	kerml-examples	1306	1306	0	0	1369	1369	0	0	0
+FeatureMembership::owningType	spec-examples	2559	2559	0	0	2734	2734	0	0	0
 FeatureMembership::owningType	testdata	507	507	0	0	538	538	0	0	0
 FeatureMembership::owningType	examples	14460	14460	0	0	14845	14845	0	0	0
 FeatureMembership::owningType	probes	5	5	0	0	5	5	0	0	0
@@ -1895,7 +1895,7 @@ Type::endFeature	manual-examples	3640	29	3565	46	3710	33	3677	0	0
 Type::feature	training	4600	3569	1028	3	4842	4834	8	0	0
 Type::feature	pilot-examples	16113	11703	4381	29	16640	16566	74	0	0
 Type::feature	pilot-validation	5450	4163	1287	0	5619	5593	26	0	0
-Type::feature	kerml-examples	3072	2236	833	3	3204	3197	7	0	0
+Type::feature	kerml-examples	3072	2190	879	3	3204	3197	7	0	0
 Type::feature	spec-examples	4533	2870	899	764	6446	5384	1062	0	0
 Type::feature	testdata	1069	825	234	10	1163	1129	34	0	0
 Type::feature	examples	25272	19940	5329	3	26492	26425	67	0	0
@@ -1904,7 +1904,7 @@ Type::feature	manual-examples	3640	2769	825	46	3710	3707	3	0	0
 Type::featureMembership	training	4600	3569	1028	3	4842	4834	8	0	0
 Type::featureMembership	pilot-examples	16113	11703	4381	29	16640	16566	74	0	0
 Type::featureMembership	pilot-validation	5450	4163	1287	0	5619	5593	26	0	0
-Type::featureMembership	kerml-examples	3072	2236	833	3	3204	3197	7	0	0
+Type::featureMembership	kerml-examples	3072	2190	879	3	3204	3197	7	0	0
 Type::featureMembership	spec-examples	4533	2870	899	764	6446	5384	1062	0	0
 Type::featureMembership	testdata	1069	825	234	10	1163	1129	34	0	0
 Type::featureMembership	examples	25272	19940	5329	3	26492	26425	67	0	0
@@ -1913,7 +1913,7 @@ Type::featureMembership	manual-examples	3640	2769	825	46	3710	3707	3	0	0
 Type::inheritedFeature	training	4600	3566	1031	3	4842	4842	0	0	0
 Type::inheritedFeature	pilot-examples	16113	11632	4452	29	16640	16630	10	0	0
 Type::inheritedFeature	pilot-validation	5450	4157	1293	0	5619	5618	1	0	0
-Type::inheritedFeature	kerml-examples	3072	1983	1086	3	3204	3203	1	0	0
+Type::inheritedFeature	kerml-examples	3072	1966	1103	3	3204	3203	1	0	0
 Type::inheritedFeature	spec-examples	4533	2749	1020	764	6446	5390	1056	0	0
 Type::inheritedFeature	testdata	1069	814	245	10	1163	1138	25	0	0
 Type::inheritedFeature	examples	25272	19852	5417	3	26492	26446	46	0	0
@@ -1922,7 +1922,7 @@ Type::inheritedFeature	manual-examples	3640	2769	825	46	3710	3710	0	0	0
 Type::inheritedMembership	training	4600	3566	1031	3	4842	4842	0	0	0
 Type::inheritedMembership	pilot-examples	16113	11632	4452	29	16640	16630	10	0	0
 Type::inheritedMembership	pilot-validation	5450	4158	1292	0	5619	5619	0	0	0
-Type::inheritedMembership	kerml-examples	3072	2072	997	3	3204	3203	1	0	0
+Type::inheritedMembership	kerml-examples	3072	2077	992	3	3204	3203	1	0	0
 Type::inheritedMembership	spec-examples	4533	2755	1014	764	6446	5390	1056	0	0
 Type::inheritedMembership	testdata	1069	817	242	10	1163	1138	25	0	0
 Type::inheritedMembership	examples	25272	19889	5380	3	26492	26447	45	0	0
@@ -2012,7 +2012,7 @@ Type::ownedEndFeature	manual-examples	3640	29	3611	0	3710	29	3681	0	0
 Type::ownedFeature	training	4600	1371	3229	0	4842	1453	3389	0	0
 Type::ownedFeature	pilot-examples	16113	4575	11538	0	16640	4767	11873	0	0
 Type::ownedFeature	pilot-validation	5450	1577	3873	0	5619	1655	3964	0	0
-Type::ownedFeature	kerml-examples	3072	689	2383	0	3204	667	2537	0	0
+Type::ownedFeature	kerml-examples	3072	632	2440	0	3204	667	2537	0	0
 Type::ownedFeature	spec-examples	4533	1327	3206	0	6446	1415	5031	0	0
 Type::ownedFeature	testdata	1069	241	828	0	1163	258	905	0	0
 Type::ownedFeature	examples	25272	6397	18875	0	26492	6729	19763	0	0
@@ -2021,7 +2021,7 @@ Type::ownedFeature	manual-examples	3640	973	2667	0	3710	1005	2705	0	0
 Type::ownedFeatureMembership	training	4600	1371	3229	0	4842	1453	3389	0	0
 Type::ownedFeatureMembership	pilot-examples	16113	4575	11538	0	16640	4767	11873	0	0
 Type::ownedFeatureMembership	pilot-validation	5450	1577	3873	0	5619	1655	3964	0	0
-Type::ownedFeatureMembership	kerml-examples	3072	689	2383	0	3204	667	2537	0	0
+Type::ownedFeatureMembership	kerml-examples	3072	632	2440	0	3204	667	2537	0	0
 Type::ownedFeatureMembership	spec-examples	4533	1327	3206	0	6446	1416	5030	0	0
 Type::ownedFeatureMembership	testdata	1069	241	828	0	1163	258	905	0	0
 Type::ownedFeatureMembership	examples	25272	6397	18875	0	26492	6729	19763	0	0

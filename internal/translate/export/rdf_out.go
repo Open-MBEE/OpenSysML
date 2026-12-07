@@ -274,44 +274,48 @@ func ToRDF(file *source.SourceFile, root *ast.RootNamespace) (*rdf.Graph, error)
 
 // ToRDFWith is ToRDF with the id form the caller asks for.
 func ToRDFWith(file *source.SourceFile, root *ast.RootNamespace, form IDForm) (*rdf.Graph, error) {
-	return toRDF(file, root, form, false)
+	graph, _, err := toRDFRecording(file, root, form, false)
+	return graph, err
 }
 
 // ToRDFIncludingImplied is ToRDFWith of the model with its implied relationships included (KerML 8.3.2.1):
 // each is an element stating isImplied, and every element states isImpliedIncluded.
-func ToRDFIncludingImplied(file *source.SourceFile, root *ast.RootNamespace, form IDForm) (*rdf.Graph, error) {
-	return toRDF(file, root, form, true)
+func ToRDFIncludingImplied(file *source.SourceFile, root *ast.RootNamespace, form IDForm) (*rdf.Graph, []ImpliedRecord, error) {
+	return toRDFRecording(file, root, form, true)
 }
 
-func toRDF(file *source.SourceFile, root *ast.RootNamespace, form IDForm, implied bool) (*rdf.Graph, error) {
+// toRDFRecording is toRDF with what requires each implied relationship the graph includes.
+func toRDFRecording(file *source.SourceFile, root *ast.RootNamespace, form IDForm, implied bool) (*rdf.Graph, []ImpliedRecord, error) {
 	e, err := encodeDocument(file, root, "", form, implied)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	e.inheritedLibraryNames()
-	return e.graph, nil
+	return e.graph, e.impliedRecords, nil
 }
 
 // ElementGraphWith is ToRDFWith for a graph only the element form is written from: it
 // leaves the library members only a completed property references to that writer.
 func ElementGraphWith(file *source.SourceFile, root *ast.RootNamespace, form IDForm) (*rdf.Graph, error) {
-	return elementGraph(file, root, form, false)
+	graph, _, err := elementGraphRecording(file, root, form, false)
+	return graph, err
 }
 
 // ElementGraphIncludingImplied is ElementGraphWith of the model with its implied relationships included.
-func ElementGraphIncludingImplied(file *source.SourceFile, root *ast.RootNamespace, form IDForm) (*rdf.Graph, error) {
-	return elementGraph(file, root, form, true)
+func ElementGraphIncludingImplied(file *source.SourceFile, root *ast.RootNamespace, form IDForm) (*rdf.Graph, []ImpliedRecord, error) {
+	return elementGraphRecording(file, root, form, true)
 }
 
-func elementGraph(file *source.SourceFile, root *ast.RootNamespace, form IDForm, implied bool) (*rdf.Graph, error) {
+// elementGraphRecording is elementGraph with what requires each implied relationship the graph includes.
+func elementGraphRecording(file *source.SourceFile, root *ast.RootNamespace, form IDForm, implied bool) (*rdf.Graph, []ImpliedRecord, error) {
 	e, err := encodeDocument(file, root, "", form, implied)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if e.ids.model != nil {
 		addReferencedLibraryStubs(e.graph, nil)
 	}
-	return e.graph, nil
+	return e.graph, e.impliedRecords, nil
 }
 
 // mintedSubject is a subject an encoder minted for a declaration, and where.
@@ -381,28 +385,40 @@ func ModelToRDFWith(documents []ModelDocument, form IDForm) (*rdf.Graph, error) 
 }
 
 // ModelToRDFIncludingImplied is ModelToRDFWith of the model with its implied relationships included.
-func ModelToRDFIncludingImplied(documents []ModelDocument, form IDForm) (*rdf.Graph, error) {
-	out, _, _, err := modelToRDF(documents, form, true)
-	return out, err
+func ModelToRDFIncludingImplied(documents []ModelDocument, form IDForm) (*rdf.Graph, []ImpliedRecord, error) {
+	out, _, encoders, err := modelToRDF(documents, form, true)
+	return out, impliedRecordsOf(encoders), err
+}
+
+// impliedRecordsOf is what requires each implied relationship the documents wrote, in their order.
+func impliedRecordsOf(encoders []*encoder) []ImpliedRecord {
+	var out []ImpliedRecord
+	for _, e := range encoders {
+		out = append(out, e.impliedRecords...)
+	}
+	return out
 }
 
 // ModelElementGraphWith is ModelToRDFWith for a graph only the element form is written
 // from: it leaves the library members only a completed property references to that writer.
 func ModelElementGraphWith(documents []ModelDocument, form IDForm) (*rdf.Graph, error) {
-	return modelElementGraph(documents, form, false)
+	graph, _, err := modelElementGraphRecording(documents, form, false)
+	return graph, err
 }
 
 // ModelElementGraphIncludingImplied is ModelElementGraphWith of the model with its implied relationships included.
-func ModelElementGraphIncludingImplied(documents []ModelDocument, form IDForm) (*rdf.Graph, error) {
-	return modelElementGraph(documents, form, true)
+func ModelElementGraphIncludingImplied(documents []ModelDocument, form IDForm) (*rdf.Graph, []ImpliedRecord, error) {
+	return modelElementGraphRecording(documents, form, true)
 }
 
-func modelElementGraph(documents []ModelDocument, form IDForm, implied bool) (*rdf.Graph, error) {
+// modelElementGraphRecording is the element graph of the model with what requires each implied relationship it includes.
+func modelElementGraphRecording(documents []ModelDocument, form IDForm, implied bool) (*rdf.Graph, []ImpliedRecord, error) {
 	_, encoders, err := modelEncodersIncluding(documents, form, implied)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return encodeModelDocuments(context.Background(), documents, encoders, addLinkedLibraryStubs)
+	out, err := encodeModelDocuments(context.Background(), documents, encoders, addLinkedLibraryStubs)
+	return out, impliedRecordsOf(encoders), err
 }
 
 // libraryNamer states the library stubs of a written graph; a done ctx is its error.
@@ -762,6 +778,8 @@ func newEncoderOver(file *source.SourceFile, root *ast.RootNamespace, form IDFor
 type encoder struct {
 	// implied is set when the conversion includes the model's implied relationships (writeImplied).
 	implied bool
+	// impliedRecords is what requires each included relationship the document wrote.
+	impliedRecords []ImpliedRecord
 	// reflection is the model's own elements by the ids this conversion mints, shared by the model's encoders.
 	reflection *modelReflection
 	// sysmlTerms are the SysML vocabulary terms the document's triples have used, by name.

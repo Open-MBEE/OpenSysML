@@ -375,6 +375,48 @@ end
     end
 end
 
+@testset "import_diagram sends its options and reads the answer" begin
+    answer = Dict{String,Any}("view" => "V::loop", "modelHash" => "made",
+        "edits" => [Dict("kind" => "Rename", "target" => "V::pump", "newName" => "feed",
+            "label" => "feed", "cell" => "c1")],
+        "unmatched" => ["V::valve"], "unknown" => ["c9"], "deleted" => ["V::drain"],
+        "notices" => ["declined"], "content" => "package V;",
+        "documents" => [Dict("name" => "v.sysml", "content" => "package V;")])
+    server, requests, address = recording_service(["import_diagram"];
+        handler=(method, body) -> get(body, "content", "") == "refused" ?
+            Dict{String,Any}("error" => "the edits make the model invalid") :
+            get(body, "dryRun", false) ? Dict{String,Any}("view" => "V::loop", "content" => "package V;") : answer)
+    conn = external(address)
+    model = Model(conn, "hash", Diagnostic[])
+    try
+        made = import_diagram(model, "<mxfile/>"; view="V::loop", inline=true, accept_documents=true)
+        @test requests[end].method == "ImportDiagram"
+        @test requests[end].body == Dict{String,Any}("modelHash" => "hash", "content" => "<mxfile/>",
+            "view" => "V::loop", "inline" => true, "dryRun" => false, "acceptDocuments" => true)
+        @test made isa DiagramImportResult && applied(made) && made.model_hash == "made"
+        @test made.edits == [DiagramEdit("Rename", "V::pump", "feed", "feed", "c1")]
+        @test (made.view, made.unmatched, made.unknown, made.deleted, made.notices) ==
+              ("V::loop", ["V::valve"], ["c9"], ["V::drain"], ["declined"])
+        @test made.content == "package V;" && made.documents[1].name == "v.sysml"
+        dry = import_diagram(model, "<mxfile/>"; dry_run=true)
+        @test requests[end].body["dryRun"] == true && requests[end].body["view"] == ""
+        @test !applied(dry) && isempty(dry.model_hash) && dry.content == "package V;"
+        @test_throws ExecutionError import_diagram(model, "refused")
+    finally
+        close(conn)
+        close(server)
+    end
+    server, requests, address = recording_service(String[])
+    conn = external(address)
+    try
+        @test_throws MissingCapabilityError import_diagram(Model(conn, "hash", Diagnostic[]), "<mxfile/>")
+        @test all(r -> r.method != "ImportDiagram", requests)
+    finally
+        close(conn)
+        close(server)
+    end
+end
+
 @testset "migrate sends the Migrate request and reads the answer" begin
     answer = Dict{String,Any}("content" => "package Vehicle;", "fromFormat" => "xmi",
         "toFormat" => "sysml", "experimental" => true,
@@ -1135,6 +1177,27 @@ end
                 @test_throws ExecutionError import_data(import_model,
                     ["fleet.csv" => "element,count\nV::car,9\nV::Nowhere,1\n"])
                 @test_throws OpenSysMLError import_data(import_model, [])
+                fixtures = joinpath(@__DIR__, "..", "..", "..", "..", "conformance", "fixtures")
+                plant = parse_source(conn, read(joinpath(fixtures, "import_diagram.sysml"), String))
+                drawn = read(joinpath(fixtures, "import_diagram.drawio"), String)
+                untouched = import_diagram(plant, drawn)
+                @test untouched.view == "PlantViews::loopView" && isempty(untouched.edits)
+                @test !applied(untouched) && untouched.model_hash == plant.hash
+                pump_label = "label=\"«part»&#xA;pump\""
+                @test occursin(pump_label, drawn)
+                renamed = replace(drawn, pump_label => "label=\"«part»&#xA;feedPump\"")
+                dry_rename = import_diagram(plant, renamed; view="PlantViews::loopView", dry_run=true)
+                @test [(e.kind, e.target, e.new_name) for e in dry_rename.edits] ==
+                      [("Rename", "Plant::Loop::pump", "feedPump")]
+                @test !applied(dry_rename) && isempty(dry_rename.model_hash)
+                @test occursin("part feedPump : Pump;", dry_rename.content)
+                made_rename = import_diagram(plant, renamed)
+                @test applied(made_rename) && made_rename.content == dry_rename.content
+                @test length(made_rename.documents) == 1
+                taken = import_diagram(plant, replace(drawn, pump_label => "label=\"«part»&#xA;tank\""); inline=true)
+                @test isempty(taken.edits) && occursin("not renamed to \"tank\"", only(taken.notices))
+                @test_throws InvalidRequestError import_diagram(plant, drawn; view="PlantViews::other")
+                @test_throws InvalidRequestError import_diagram(plant, "")
                 probe_model = parse_source(conn, """
                     package Cfg {
                         private import ScalarValues::*;

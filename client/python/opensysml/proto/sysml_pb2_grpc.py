@@ -200,6 +200,11 @@ class SysMLServiceStub:
                 request_serializer=sysml__pb2.ImportDataRequest.SerializeToString,
                 response_deserializer=sysml__pb2.ImportDataResponse.FromString,
                 _registered_method=True)
+        self.ImportDiagram = channel.unary_unary(
+                '/sysml.SysMLService/ImportDiagram',
+                request_serializer=sysml__pb2.ImportDiagramRequest.SerializeToString,
+                response_deserializer=sysml__pb2.ImportDiagramResponse.FromString,
+                _registered_method=True)
         self.CompareResults = channel.unary_unary(
                 '/sysml.SysMLService/CompareResults',
                 request_serializer=sysml__pb2.CompareResultsRequest.SerializeToString,
@@ -497,6 +502,14 @@ class SysMLServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def ImportDiagram(self, request, context):
+        """Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+        dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def CompareResults(self, request, context):
         """Run every configuration a SysML v1 tool's results sidecar indexes, as
         `sysml -compare-results` does, and table the tool's and OpenSysML's min,
@@ -674,6 +687,11 @@ def add_SysMLServiceServicer_to_server(servicer, server):
                     servicer.ImportData,
                     request_deserializer=sysml__pb2.ImportDataRequest.FromString,
                     response_serializer=sysml__pb2.ImportDataResponse.SerializeToString,
+            ),
+            'ImportDiagram': grpc.unary_unary_rpc_method_handler(
+                    servicer.ImportDiagram,
+                    request_deserializer=sysml__pb2.ImportDiagramRequest.FromString,
+                    response_serializer=sysml__pb2.ImportDiagramResponse.SerializeToString,
             ),
             'CompareResults': grpc.unary_unary_rpc_method_handler(
                     servicer.CompareResults,
@@ -1573,6 +1591,33 @@ class SysMLService:
             '/sysml.SysMLService/ImportData',
             sysml__pb2.ImportDataRequest.SerializeToString,
             sysml__pb2.ImportDataResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ImportDiagram(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/sysml.SysMLService/ImportDiagram',
+            sysml__pb2.ImportDiagramRequest.SerializeToString,
+            sysml__pb2.ImportDiagramResponse.FromString,
             options,
             channel_credentials,
             insecure,

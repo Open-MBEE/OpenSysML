@@ -321,6 +321,10 @@ func (p *inprocess) importData(ctx context.Context, req *pb.ImportDataRequest) (
 	return answer(ctx, req, p.svc.ImportData)
 }
 
+func (p *inprocess) importDiagram(ctx context.Context, req *pb.ImportDiagramRequest) (*pb.ImportDiagramResponse, error) {
+	return answer(ctx, req, p.svc.ImportDiagram)
+}
+
 func (p *inprocess) compareResults(ctx context.Context, req *pb.CompareResultsRequest) (*pb.CompareResultsResponse, error) {
 	return answer(ctx, req, p.svc.CompareResults)
 }
