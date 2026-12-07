@@ -512,8 +512,20 @@ func (g *StateGraph) noInitialState(region *ast.StateRegion, described string) e
 
 // ownTransitionEffects records, on every transition effect, the state whose
 // attributes it reads and writes: the state the transition leaves, or the one
-// declaring the pseudostate it leaves.
+// declaring the pseudostate it leaves, and for an entry transition the state
+// whose body it starts.
 func (g *StateGraph) ownTransitionEffects() {
+	for owner, entries := range g.EntryTransitions {
+		state := g.declaringState(owner)
+		if state == nil {
+			continue
+		}
+		for _, entry := range entries {
+			for i := range entry.Effect {
+				entry.Effect[i].Owner = state
+			}
+		}
+	}
 	for source, transitions := range g.Transitions {
 		var state *ast.StateNode
 		switch s := source.(type) {

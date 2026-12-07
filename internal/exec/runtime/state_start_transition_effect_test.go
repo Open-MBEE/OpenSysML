@@ -90,3 +90,49 @@ func TestStartTransitionStartsTheMachineAndRunsItsEffect(t *testing.T) {
 		})
 	}
 }
+
+// The effect of a nested state's `start` transition writes that state's own attribute, so
+// the guard reading it afterwards sees the new value.
+func TestNestedStartTransitionEffectWritesItsStatesAttribute(t *testing.T) {
+	for name, start := range map[string]string{
+		"start shot":   "transition first start do assign n := n + 10 then inner;",
+		"entry action": "entry action boot; transition first boot do assign n := n + 10 then inner;",
+	} {
+		t.Run(name, func(t *testing.T) {
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package test {
+				private import ScalarValues::*;
+				state Machine {
+					entry; then outer;
+					state outer {
+						attribute n : Integer = 1;
+						state inner;
+						state big;
+						`+start+`
+						transition first inner if n > 5 then big;
+					}
+				}
+			}`))
+			sym := findSymbolByName(idx.DocumentRoot("<test>"), "Machine", ast.DefState)
+			if sym == nil {
+				t.Fatal("state machine Machine not found")
+			}
+			exec, err := newStateExecutor(ctx, sym, nil)
+			if err != nil {
+				t.Fatalf("newStateExecutor: %v", err)
+			}
+			if err := exec.initialize(); err != nil {
+				t.Fatalf("initialize: %v", err)
+			}
+			if err := exec.RunToCompletion(); err != nil {
+				t.Fatalf("RunToCompletion: %v", err)
+			}
+			var leaves []string
+			for _, state := range exec.ActiveLeaves() {
+				leaves = append(leaves, state.Name)
+			}
+			if fmt.Sprint(leaves) != "[big]" {
+				t.Errorf("the machine rests in %v, want [big]: the effect's write to n was lost", leaves)
+			}
+		})
+	}
+}
