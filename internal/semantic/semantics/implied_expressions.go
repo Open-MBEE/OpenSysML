@@ -13,6 +13,10 @@ func (m *Model) ExpressionFunction(expr *symbols.Symbol) *symbols.Symbol {
 	if m == nil || !isExpressionSymbol(expr) || expr.Kind != symbols.SymbolExpression {
 		return nil
 	}
+	if isSatisfySubjectChainValue(expr) {
+		// A satisfy subject's `by a.b` is a FeatureReferenceExpression, which invokes nothing.
+		return nil
+	}
 	if function := m.ExpressionNodeFunction(expr.Decl); function != nil {
 		return function
 	}
