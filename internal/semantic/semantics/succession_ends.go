@@ -96,27 +96,44 @@ func (m *Model) successionEndReference(end *symbols.Symbol) (target *symbols.Sym
 	return target, stated
 }
 
+// SuccessionEndUnresolved reports a succession's minted end whose source or target resolves to nothing:
+// a `first x;` or `then x;` naming no element, as opposed to an end no element stands for yet.
+func (m *Model) SuccessionEndUnresolved(end *symbols.Symbol) bool {
+	written, ok := m.mintedSuccessionEnd(end)
+	return ok && written.Unresolved
+}
+
 // SuccessionEndUnrepresented reports a succession's minted end attached to a member no element stands for (a
 // statement, a node written after `then`): it references a feature the model cannot name, not a name resolving to none.
 func (m *Model) SuccessionEndUnrepresented(end *symbols.Symbol) bool {
-	i, ok := symbols.ImpliedSuccessionEndIndex(end)
-	if m == nil || !ok || end.OwnerScope == nil {
+	written, ok := m.mintedSuccessionEnd(end)
+	if !ok || written.Unresolved {
 		return false
 	}
 	succession := end.OwnerScope.Owner()
+	_, unrepresented := m.successionEndTarget(succession, m.ownerOf(succession), written)
+	return unrepresented
+}
+
+// mintedSuccessionEnd is what the succession owning the minted end writes at that end's position.
+func (m *Model) mintedSuccessionEnd(end *symbols.Symbol) (ActionSuccessionEnd, bool) {
+	i, ok := symbols.ImpliedSuccessionEndIndex(end)
+	if m == nil || !ok || end.OwnerScope == nil {
+		return ActionSuccessionEnd{}, false
+	}
+	succession := end.OwnerScope.Owner()
 	if succession == nil {
-		return false
+		return ActionSuccessionEnd{}, false
 	}
 	owner := m.ownerOf(succession)
 	if owner == nil {
-		return false
+		return ActionSuccessionEnd{}, false
 	}
 	ends := m.successionEndsOf(succession, owner)
-	if i >= len(ends) || ends[i].Unresolved {
-		return false
+	if i >= len(ends) {
+		return ActionSuccessionEnd{}, false
 	}
-	_, unrepresented := m.successionEndTarget(succession, owner, ends[i])
-	return unrepresented
+	return ends[i], true
 }
 
 // successionEndMultiplicity is the range a `then` succession writes for the generated end sym, as the
