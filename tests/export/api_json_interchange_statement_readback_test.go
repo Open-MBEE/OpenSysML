@@ -128,3 +128,31 @@ func TestAssignmentWithAnInitializedBodyParameterReadsBackFromInterchange(t *tes
 		}
 	}
 }
+
+// An alias an assignment's body declares is a named Membership, not the feature the assignment
+// writes: the head's operands read back from interchange, and only the alias is refused.
+func TestAssignmentBodyAliasIsNoSecondTargetFromInterchange(t *testing.T) {
+	t.Parallel()
+	const model = `package P {
+    action act {
+        attribute x : ScalarValues::Integer;
+        attribute z : ScalarValues::Integer;
+        assign x := 1 { alias y for z; }
+    }
+}
+`
+	document, err := convert.ConvertWith("m.sysml", []byte(model), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{Interchange: true})
+	if err != nil {
+		t.Fatalf("to the interchange form: %v", err)
+	}
+	back, err := convert.Convert("m.json", document, convert.FormatAPIJSON, convert.FormatSysML)
+	if err == nil {
+		if !strings.Contains(string(back), "assign x := 1 {") {
+			t.Errorf("the notation read back should state the assignment and its body\n%s", back)
+		}
+		return
+	}
+	if strings.Contains(err.Error(), "sysx:target") || !strings.Contains(err.Error(), "P::act::z") {
+		t.Errorf("the assignment's operands should read back, leaving the alias's reference to refuse: %v", err)
+	}
+}

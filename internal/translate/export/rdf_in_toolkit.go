@@ -1348,7 +1348,9 @@ func (n *normalizer) onlyAssignmentOperands(subject rdf.Term) bool {
 		switch m := n.meta(membership); {
 		case assignmentParameter(mAssignment, m, n.meta(member)):
 		case m == mOwningMembership && ontology.IsAncestorOrSelf(n.meta(member), mExpression):
-		case m == mMembership, m == mOwningMembership && n.meta(member) == mFeature:
+		case m == mMembership && !n.graph.HasProperty(membership, rdf.SysML+pMemberName) &&
+			!n.graph.HasProperty(membership, rdf.SysML+pMemberShortName):
+		case m == mOwningMembership && n.meta(member) == mFeature:
 		default:
 			return false
 		}
@@ -1369,8 +1371,10 @@ func deriveAssignmentOperands(graph *rdf.Graph, meta func(rdf.Term) string) {
 			member := firstIRI(graph, membership, pOwnedRelatedElement, pMemberElement)
 			switch meta(membership) {
 			case mMembership:
-				// The Membership naming the one feature written is itself the target (assignmentTargetMember).
-				targets = append(targets, membership)
+				// A Membership stating a name is an alias the body declares, not the feature written.
+				if !graph.HasProperty(membership, rdf.SysML+pMemberName) && !graph.HasProperty(membership, rdf.SysML+pMemberShortName) {
+					targets = append(targets, membership)
+				}
 			case mOwningMembership:
 				if meta(member) == mFeature || ontology.IsAncestorOrSelf(meta(member), mExpression) {
 					targets = append(targets, member)
