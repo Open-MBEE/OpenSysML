@@ -422,11 +422,7 @@ func convertOptions(from, to convert.Format) (convert.Options, error) {
 	conversionInclusionRecord = nil
 	opts.Tool, opts.ToolVersion = "sysml", build().Version
 	if from == convert.FormatTurtle || from == convert.FormatAPIJSON {
-		inclusion, err := inclusionInput()
-		if err != nil {
-			return opts, err
-		}
-		opts.Inclusion = inclusion
+		opts.Inclusion = inclusionInput()
 	} else if refuseUnverifiedImplied {
 		return opts, errors.New("-refuse-unverified-implied applies to a ttl or api-json input: it is the input whose implied relationships are checked against its record")
 	}
@@ -767,35 +763,43 @@ const maxInclusionDifferences = 20
 
 // inclusionInput is how a ttl or api-json input including implied relationships is read: against the
 // record beside the input file, <input>.prov.ttl, and refused or analyzed again where that does not vouch for it.
-func inclusionInput() (*convert.InclusionInput, error) {
+func inclusionInput() *convert.InclusionInput {
 	in := &convert.InclusionInput{Refuse: refuseUnverifiedImplied, Report: reportInclusion}
 	if len(conversionInputs) != 1 || project.IsStdin(conversionInputs[0]) {
-		return in, nil
+		return in
 	}
-	path := conversionInputs[0] + export.InclusionRecordSuffix
-	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() {
-		return in, nil
+	// The record is beside the file a link leads to, where the conversion that wrote it put it.
+	target, info, err := export.Destination(conversionInputs[0])
+	if err != nil || info == nil || !info.Mode().IsRegular() {
+		return in
 	}
-	tooLarge := fmt.Errorf("%s is larger than %d MiB, too large to read as the inclusion record of %s; remove it to have the input read without one", path, maxInclusionRecordBytes>>20, conversionInputs[0])
+	path := target + export.InclusionRecordSuffix
+	if info, err = os.Stat(path); err != nil || !info.Mode().IsRegular() {
+		return in
+	}
+	// A record that cannot be read vouches for nothing; an input that includes nothing never asks.
+	tooLarge := fmt.Errorf("%s is larger than %d MiB, too large to read as an inclusion record", path, maxInclusionRecordBytes>>20)
 	if info.Size() > maxInclusionRecordBytes {
-		return nil, tooLarge
+		in.Unread = tooLarge
+		return in
 	}
 	file, err := os.Open(path) // #nosec G304 -- the record is beside the input the command line names
 	if err != nil {
-		return nil, fmt.Errorf("reading %s, the inclusion record of %s: %w", path, conversionInputs[0], err)
+		in.Unread = fmt.Errorf("its inclusion record does not read: %w", err)
+		return in
 	}
 	defer func() { _ = file.Close() }()
 	data, err := io.ReadAll(io.LimitReader(file, maxInclusionRecordBytes+1))
-	if err != nil {
-		return nil, fmt.Errorf("reading %s, the inclusion record of %s: %w", path, conversionInputs[0], err)
+	switch {
+	case err != nil:
+		in.Unread = fmt.Errorf("its inclusion record does not read: %w", err)
+	case len(data) > maxInclusionRecordBytes:
+		in.Unread = tooLarge
+	default:
+		// An empty file is still a record that came with the input, and one that does not read.
+		in.Record = append([]byte{}, data...)
 	}
-	if len(data) > maxInclusionRecordBytes {
-		return nil, tooLarge
-	}
-	// An empty file is still a record that came with the input, and one that does not read.
-	in.Record = append([]byte{}, data...)
-	return in, nil
+	return in
 }
 
 // reportInclusion warns of an input whose implied relationships its record does not vouch for, and

@@ -2923,16 +2923,21 @@ where the record vouches for it (`InclusionRecord.Current`):
 | the tool and its version | they are the tool reading |
 
 The digest of the output's bytes is not checked, so a re-serialized export
-keeps its record. An input with no record (a file with none beside it, or
-standard input), a record that does not parse, or one that fails a row above is
-unverified. By default the model is then analyzed again: the input is converted
+keeps its record. The record of an input reached through a link is beside the
+file the link leads to, where writing put it. An input with no record (a file
+with none beside it, or standard input), a record that cannot be read (no
+permission, larger than 64 MiB) or does not parse, or one that fails a row
+above is unverified; none of these touches an input that includes no implied
+relationship. By default the model is then analyzed again: the input is converted
 to the notation, which leaves the included relationships out, the notation is
 converted back with them included, in the id form the written model reads back
-in, and the elements inclusion added are compared with the input's by their
-statements. A warning names why the input is unverified and says either that the
-model implies the same relationships or which elements differ: one the model
-implies and the input leaves out, one the input includes and the model does not
-imply, one both state differently. The first 20 are listed and the rest counted.
+in, and the statements inclusion added are compared with the input's, element
+by element: those of each added element and those a written element makes of
+one (the owner's `ownedRelationship`, its `isImpliedIncluded`). A warning names
+why the input is unverified and says either that the model implies the same
+relationships or which elements differ: one the model implies statements of and
+the input makes none, one the input includes statements of and the model implies
+none, one both state differently. The first 20 are listed and the rest counted.
 The output is written from the input as it stands either way; the comparison
 reports and does not repair. A model that cannot be analyzed again, because it
 does not convert to the notation, is reported as not compared, and the
