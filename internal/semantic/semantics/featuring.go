@@ -356,9 +356,10 @@ func (m *Model) DeclaredFeaturingType(t *symbols.Symbol) FeaturingType {
 	return m.plainFeaturingType(t)
 }
 
-// FeaturingTypeCompatible derives Type::isCompatibleWith between featuring types (KerML 1.1 §8.3.3.3.4).
-func (m *Model) FeaturingTypeCompatible(t, f FeaturingType) bool {
-	return m.featureAccess().compatible(t, f)
+// FeaturingTypeSpecializes reports whether featuring type t is f or specializes it, the first
+// alternative of Type::isCompatibleWith (KerML 1.1 §8.3.3.1.10).
+func (m *Model) FeaturingTypeSpecializes(t, f FeaturingType) bool {
+	return f.IsAnything() || sameFeaturingType(t, f) || !t.IsAnything() && m.featureAccess().specializes(t, f)
 }
 
 // VariableFeaturedWithin is the alternative of Feature::isFeaturedWithin for a variable feature, or a

@@ -701,17 +701,17 @@ func (cc *constraintChecker) featuredWithinImplied(b, accessor *symbols.Symbol) 
 	return cc.featuringContextsAccept(b, t.Type) || cc.snapshotsCompatible(b, t)
 }
 
-// snapshotsCompatible reports whether snapshots type t is compatible with every featuring type of b,
-// each read as the model derives it (KerML 8.3.3.3.4 isFeaturedWithin, first alternative).
+// snapshotsCompatible reports whether snapshots type t is, or specializes, every featuring type of b,
+// each read as the model derives it; sibling snapshots that only share a redefined feature are not.
 func (cc *constraintChecker) snapshotsCompatible(b *symbols.Symbol, t semantics.FeaturingType) bool {
 	declared, _ := cc.featuringOwners(b)
 	for _, f := range declared {
-		if !cc.model.FeaturingTypeCompatible(t, cc.model.DeclaredFeaturingType(f)) {
+		if !cc.model.FeaturingTypeSpecializes(t, cc.model.DeclaredFeaturingType(f)) {
 			return false
 		}
 	}
 	implied, owned := cc.model.ImpliedFeaturingType(b)
-	return owned && cc.model.FeaturingTypeCompatible(t, implied)
+	return owned && cc.model.FeaturingTypeSpecializes(t, implied)
 }
 
 // featuringContextConforms reports whether featuring context t conforms to f: by
