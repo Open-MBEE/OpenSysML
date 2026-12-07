@@ -14,7 +14,7 @@ func (r *Renderer) renderMixed(view *symbols.Symbol, exposed []*symbols.Symbol, 
 		nodes: map[*symbols.Symbol]*Node{}, seen: map[*symbols.Symbol]bool{},
 		cases:           &caseWalk{r: r, view: view, ids: nil, drawn: map[*symbols.Symbol]*Node{}, occurrences: map[*symbols.Symbol][]*Node{}, roleCase: map[*Node]*Node{}, out: out, deferIncludes: true},
 		structureOwners: map[*symbols.Symbol]bool{}, deferredMembers: map[*symbols.Symbol][]*symbols.Symbol{},
-		behaviors: map[*Node]bool{}, memberEdged: map[*symbols.Symbol]bool{}}
+		behaviors: map[*Node]bool{}, memberEdged: map[*symbols.Symbol]bool{}, pinned: map[*symbols.Symbol]declaredPin{}}
 	w.cases.ids = w.ids
 	for _, elem := range exposed {
 		w.render(elem, true, nil)
@@ -45,6 +45,29 @@ type mixedWalk struct {
 	behaviors map[*Node]bool
 	// memberEdged marks each member whose membership membershipEdges drew.
 	memberEdged map[*symbols.Symbol]bool
+	// pinned are the ports a structure declares and draws as pins; each has its place in
+	// order, as a member drawn as a node has.
+	pinned map[*symbols.Symbol]declaredPin
+	// last is the edge drawn last, an edge of a pin included: the one the next edge of a
+	// pin follows. edges is how many edges the rendering had when last was read.
+	last  *EdgeData
+	edges int
+}
+
+// lastEdge is the edge drawn last, an edge of a pin included, nil when none is drawn yet.
+func (w *mixedWalk) lastEdge() *EdgeData {
+	if n := len(w.out.Edges); n != w.edges {
+		w.last, w.edges = followed(w.out.Edges[n-1]), n
+	}
+	return w.last
+}
+
+// pinEdge keeps edge, which ends at the pin port, with the pin, in its place after the
+// edge drawn last.
+func (w *mixedWalk) pinEdge(port *Port, edge EdgeData) {
+	kept := &PortEdge{Edge: edge, After: w.lastEdge()}
+	port.Relationships = append(port.Relationships, kept)
+	w.last = &kept.Edge
 }
 
 // mixedStructure records a structure queued for the interconnection builder.
@@ -297,10 +320,17 @@ func (w *mixedWalk) renderStructures() {
 		exposed[i] = entry.sym
 	}
 	temp := &Rendering{drawn: w.out.drawn}
-	members := w.r.renderInterconnectionWithIDs(w.view, exposed, temp, w.ids, true)
+	members, pins := w.r.renderInterconnectionWithIDs(w.view, exposed, temp, w.ids, true)
 	var index func(*symbols.Symbol)
 	index = func(sym *symbols.Symbol) {
 		node := members[sym]
+		if pin, pinned := pins[sym]; pinned && node == nil && w.nodes[sym] == nil {
+			if _, known := w.pinned[sym]; !known {
+				w.pinned[sym] = pin
+				w.order = append(w.order, sym)
+			}
+			return
+		}
 		if node == nil || w.nodes[sym] != nil {
 			return
 		}
@@ -537,8 +567,8 @@ func followed(edge Edge) *EdgeData {
 	return &EdgeData{From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort, Kind: edge.Kind, Origin: edge.Origin}
 }
 
-// Follows reports whether the membership comes right after edge in the rendering's order.
-func (m *PortMembership) Follows(edge EdgeData) bool {
+// Follows reports whether the edge of a pin comes right after edge in the rendering's order.
+func (m *PortEdge) Follows(edge EdgeData) bool {
 	after := m.After
 	return after != nil && edge.From == after.From && edge.To == after.To && edge.FromPort == after.FromPort &&
 		edge.ToPort == after.ToPort && edge.Kind == after.Kind && edge.Origin == after.Origin
@@ -553,11 +583,9 @@ func (w *mixedWalk) membershipEdges() {
 			drawn[node] = sym
 		}
 	}
-	// last is the edge drawn last, a pin's membership included: the one the next pin's
-	// membership follows. The memberships come after the edges drawn before them.
-	var last *EdgeData
-	if n := len(w.out.Edges); n > 0 {
-		last = followed(w.out.Edges[n-1])
+	pinned := map[*Port]*symbols.Symbol{}
+	for sym, pin := range w.pinned {
+		pinned[pin.port()] = sym
 	}
 	var walk func(node *Node, inBehavior bool)
 	walk = func(node *Node, inBehavior bool) {
@@ -581,7 +609,11 @@ func (w *mixedWalk) membershipEdges() {
 					node.Ports[i].Membership = nil
 					continue
 				}
-				membership.After, last = last, &membership.Edge
+				membership.After = w.lastEdge()
+				w.last = &membership.Edge
+				if member := pinned[&node.Ports[i]]; member != nil {
+					w.memberEdged[member] = true
+				}
 			}
 		}
 		pins("")
@@ -593,7 +625,6 @@ func (w *mixedWalk) membershipEdges() {
 				w.r.memberEdge(member, &edge)
 				w.out.Edges = append(w.out.Edges, edge)
 				w.memberEdged[member] = true
-				last = followed(edge)
 			}
 			walk(child, inBehavior)
 			pins(child.ID)
@@ -605,10 +636,45 @@ func (w *mixedWalk) membershipEdges() {
 }
 
 // referenceEdges adds typing, specialization, perform and exhibit links between drawn nodes.
+// One ending at a port drawn as a pin is kept with the pin.
 func (w *mixedWalk) referenceEdges() {
 	seen := map[string]bool{}
 	add := func(from, to *symbols.Symbol, kind EdgeKind, label string, decl *symbols.Symbol, reference ast.Node, id string) {
 		sources, targets := w.nodesFor(from), w.nodesFor(to)
+		source, sourcePinned := w.pinned[from]
+		target, targetPinned := w.pinned[to]
+		sourcePinned, targetPinned = sourcePinned && len(sources) == 0, targetPinned && len(targets) == 0
+		if sourcePinned || targetPinned {
+			var starts []string
+			end, holder := "", (*Port)(nil)
+			if targetPinned {
+				end, holder = target.port().ID, target.port()
+			} else if node := w.nodes[to]; node != nil {
+				end = node.ID
+			}
+			if sourcePinned {
+				starts, holder = []string{source.port().ID}, source.port()
+			} else {
+				for _, node := range sources {
+					if node != nil && !slices.Contains(starts, node.ID) {
+						starts = append(starts, node.ID)
+					}
+				}
+			}
+			for _, start := range starts {
+				key := start + "\x00" + end + "\x00" + kind.String() + "\x00" + label
+				if end == "" || seen[key] {
+					continue
+				}
+				seen[key] = true
+				w.pinEdge(holder, EdgeData{From: start, To: end, Kind: kind, Label: label, Origin: symbolOrigin(decl), ElementID: id,
+					Route: w.relationshipRoute(kind, decl, to), Style: w.r.edgeDress(w.view, decl, start, end, w.out)})
+				if w.out.drawn != nil {
+					w.out.drawn.note(decl, true)
+				}
+			}
+			return
+		}
 		if len(sources) == 0 || len(targets) == 0 {
 			return
 		}

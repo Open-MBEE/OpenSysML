@@ -24,7 +24,7 @@ func (r *Renderer) renderInterconnection(view *symbols.Symbol, exposed []*symbol
 }
 
 // renderInterconnectionWithIDs walks structural features with shared node IDs.
-func (r *Renderer) renderInterconnectionWithIDs(view *symbols.Symbol, exposed []*symbols.Symbol, out *Rendering, ids *nodeIDs, mixed bool) map[*symbols.Symbol]*Node {
+func (r *Renderer) renderInterconnectionWithIDs(view *symbols.Symbol, exposed []*symbols.Symbol, out *Rendering, ids *nodeIDs, mixed bool) (map[*symbols.Symbol]*Node, map[*symbols.Symbol]declaredPin) {
 	w := &featureWalk{r: r, view: view, ids: ids, nodes: map[*symbols.Symbol][]*Node{}, pruned: map[*symbols.Symbol]bool{},
 		pins: map[*Node]map[*symbols.Symbol]string{}, parent: map[*Node]*Node{}, out: out, mixed: mixed}
 	var roots []*symbols.Symbol
@@ -78,7 +78,33 @@ func (r *Renderer) renderInterconnectionWithIDs(view *symbols.Symbol, exposed []
 	for sym, nodes := range w.nodes {
 		first[sym] = nodes[0]
 	}
-	return first
+	return first, w.declaredPins()
+}
+
+// declaredPin is a port drawn as a pin of the node that declares it: the node, and the
+// pin's index among the node's ports.
+type declaredPin struct {
+	node  *Node
+	index int
+}
+
+// port is the pin itself.
+func (p declaredPin) port() *Port { return &p.node.Ports[p.index] }
+
+// declaredPins is each port a drawn node declares and pins, at the first node drawing it.
+func (w *featureWalk) declaredPins() map[*symbols.Symbol]declaredPin {
+	pins := map[*symbols.Symbol]declaredPin{}
+	for _, site := range w.sites {
+		if _, found := pins[site.sym]; found || site.at.port == "" {
+			continue
+		}
+		for i := range site.at.node.Ports {
+			if port := &site.at.node.Ports[i]; port.ID == site.at.port && port.Kind != "" {
+				pins[site.sym] = declaredPin{node: site.at.node, index: i}
+			}
+		}
+	}
+	return pins
 }
 
 // exposedPort is a port the view exposes; nested marks one an exposed feature
@@ -369,10 +395,10 @@ func (w *featureWalk) pinPorts(node *Node, sym *symbols.Symbol) {
 
 // membership is the edge a mixed rendering draws from node to member, a port node declares
 // and pins as port, as mixedWalk.membershipEdges draws one to a member that is a node.
-func (r *Renderer) membership(view *symbols.Symbol, node *Node, port *Port, member *symbols.Symbol, out *Rendering) *PortMembership {
+func (r *Renderer) membership(view *symbols.Symbol, node *Node, port *Port, member *symbols.Symbol, out *Rendering) *PortEdge {
 	edge := Edge{From: node.ID, To: port.ID, Origin: port.Origin, Route: r.routeOf(view, member, out), Style: r.styleOf(view, member, out)}
 	r.memberEdge(member, &edge)
-	return &PortMembership{Edge: EdgeData{From: edge.From, To: edge.To, Label: edge.Label, ToLabel: edge.ToLabel, Kind: edge.Kind,
+	return &PortEdge{Edge: EdgeData{From: edge.From, To: edge.To, Label: edge.Label, ToLabel: edge.ToLabel, Kind: edge.Kind,
 		Origin: edge.Origin, Route: edge.Route, Style: edge.Style}}
 }
 

@@ -209,3 +209,37 @@ func TestRenderMixedKeepsMembershipEdgesInDeclarationOrder(t *testing.T) {
 		})
 	}
 }
+
+// A mixed rendering joins a typed usage to its definition, when it draws both, by a typing
+// edge. A port a part declares is a pin in the rendering, which names its type beside it, so
+// the rendering's own edges have none for it; the result, where the port is a node, keeps
+// the edge, in its place among the typing edges of the other members.
+func TestRenderMixedKeepsTheTypingEdgeOfADeclaredPort(t *testing.T) {
+	s, docURI := renderServer(t, "mixed-port-typing.sysml", `package Demo {
+    private import OpenSysMLRenderings::*;
+    port def Signal;
+    part def Box;
+    part rig {
+        port lead : Signal;
+        part inner : Box { port deep : Signal; }
+        port last : Signal;
+    }
+    view parts { expose Demo::**; render asMixedDiagram; }
+}
+`)
+	res := render(t, s, docURI, "Demo::parts")
+	names := map[string]string{}
+	for _, node := range res.Nodes {
+		names[node.ID] = node.Name
+	}
+	var got []string
+	for _, edge := range res.Edges {
+		if edge.Kind == "typing" {
+			got = append(got, names[edge.From]+" > "+names[edge.To])
+		}
+	}
+	want := []string{"lead > Demo::Signal", "inner > Demo::Box", "deep > Demo::Signal", "last > Demo::Signal"}
+	if !slices.Equal(got, want) {
+		t.Errorf("mixed: typing edges in order\n got %q\nwant %q", got, want)
+	}
+}

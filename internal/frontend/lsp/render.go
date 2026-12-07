@@ -592,7 +592,7 @@ type heldNode struct {
 // A mixed rendering's membership edge to the port, which no pin has, is drawn to the node.
 func declaredPortNodes(data *view.Data) {
 	declared := map[string]bool{}
-	var members []*view.PortMembership
+	var members []*view.PortEdge
 	// ports are the nodes of the ports each node declares, in the order it pins them.
 	ports := map[string][]portNode{}
 	for i := range data.Nodes {
@@ -608,6 +608,7 @@ func declaredPortNodes(data *view.Data) {
 			if pin.Membership != nil {
 				members = append(members, pin.Membership)
 			}
+			members = append(members, pin.Relationships...)
 			port := view.NodeData{ID: pin.ID, ElementID: pin.ElementID, Kind: pin.Kind, Name: pin.Name, NameSynthesized: pin.NameSynthesized,
 				Type: pin.Type, Parent: node.ID, Origin: pin.Origin, Geometry: pin.Geometry}
 			port.Shape = view.NodeShape(data.Kind, port)
@@ -617,7 +618,7 @@ func declaredPortNodes(data *view.Data) {
 	if len(declared) > 0 {
 		data.Nodes = withPortNodes(data.Nodes, ports)
 	}
-	data.Edges = withMemberships(data.Edges, members)
+	data.Edges = withPortEdges(data.Edges, members)
 	for i := range data.Edges {
 		edge := &data.Edges[i]
 		if declared[edge.FromPort] {
@@ -690,10 +691,10 @@ func withPortNodes(nodes []view.NodeData, ports map[string][]portNode) []view.No
 	return out
 }
 
-// withMemberships is edges with the membership edge of each port a node declares placed
+// withPortEdges is edges with the edges of the ports nodes declare, members, each placed
 // where the rendering orders it: after the edge it follows, one of edges or of members, and
 // first when no edge comes before it. One whose edge is not among them comes last.
-func withMemberships(edges []view.EdgeData, members []*view.PortMembership) []view.EdgeData {
+func withPortEdges(edges []view.EdgeData, members []*view.PortEdge) []view.EdgeData {
 	if len(members) == 0 {
 		return edges
 	}

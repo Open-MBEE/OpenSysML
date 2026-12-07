@@ -491,16 +491,20 @@ type Port struct {
 	// Membership is the edge a mixed rendering draws from an owner to a member, for a
 	// port its node declares. No form draws it, the pin being on the node's border; a
 	// consumer drawing the port as a node of its own does.
-	Membership *PortMembership `json:"-"`
+	Membership *PortEdge `json:"-"`
+	// Relationships are the edges a mixed rendering draws between a port its node declares
+	// and another element, the port's typing by a definition the rendering draws among
+	// them. No form draws them, a pin naming its type beside it; a consumer drawing the
+	// port as a node of its own does.
+	Relationships []*PortEdge `json:"-"`
 }
 
-// PortMembership is the membership edge of a port drawn as a pin, From its node and To
-// the port, which the rendering's edges leave out, and its place among them.
-type PortMembership struct {
+// PortEdge is an edge of a port drawn as a pin, ending at the port rather than at its
+// node, which the rendering's edges leave out, and its place among them.
+type PortEdge struct {
 	Edge EdgeData
 	// After is the edge this one follows in the rendering's order, by its ends, kind and
-	// origin: the membership of the member declared before the port, or the edge before the
-	// memberships when the port is the first member drawn. Nil when no edge comes before it.
+	// origin, an edge of a pin included. Nil when no edge comes before it.
 	After *EdgeData
 }
 
