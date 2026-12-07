@@ -160,12 +160,16 @@ func TestStandInBesideALoadedPackageOfItsNameStaysAmbiguous(t *testing.T) {
 // beside the loaded package's members: a private member, and a root named with `::`.
 func TestLoadedDeclarationsUnderALibraryMemberNameAreRead(t *testing.T) {
 	ws := NewWorkspace()
-	ws.Open("file:///a.sysml", []byte("package ScalarValues { private attribute def Boolean; }\npackage 'ScalarValues::Integer';"), 1)
+	ws.Open("file:///a.sysml", []byte("package ScalarValues { private attribute def Boolean; private attribute def <Real> Ratio; }\npackage 'ScalarValues::Integer';"), 1)
 	err := ws.Read(func(r *Reading) error {
 		idx := r.Index()
 		private := idx.LookupQualified("ScalarValues::Boolean")
 		if len(private) != 1 || idx.Library(private[0]) {
 			t.Errorf("LookupQualified(ScalarValues::Boolean) = %d elements, want the private one the workspace declares", len(private))
+		}
+		short := idx.LookupQualified("ScalarValues::Real")
+		if len(short) != 1 || idx.Library(short[0]) || short[0].Name != "Ratio" {
+			t.Errorf("LookupQualified(ScalarValues::Real) = %d elements, want the private one of that short name", len(short))
 		}
 		quoted := idx.LookupUniqueCandidates("'ScalarValues::Integer'")
 		if len(quoted) != 1 || idx.Library(quoted[0]) || quoted[0].Name != "ScalarValues::Integer" {

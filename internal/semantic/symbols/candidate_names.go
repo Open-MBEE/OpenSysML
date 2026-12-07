@@ -186,9 +186,12 @@ func (idx *Index) replacedByWorkspace(fqn string, syms []*Symbol) ([]*Symbol, bo
 		return nil, false
 	}
 	read := idx.workspaceOwners(lookup, fqn)
-	// What a loaded document declares under fqn itself stays: a private member, a name holding `::`.
+	// What a loaded document declares in fqn's namespace stays, under either of its names: a
+	// private member, a name holding `::`. What an import brings there does not.
+	ns := fqn[:max(lastSeparator(fqn), 0)]
 	for _, sym := range syms {
-		if !idx.bundled(sym) && idx.declaredAt.at(sym) == fqn && !slices.Contains(read, sym) {
+		declared := idx.declaredAt.at(sym)
+		if !idx.bundled(sym) && declared[:max(lastSeparator(declared), 0)] == ns && !slices.Contains(read, sym) {
 			read = append(read, sym)
 		}
 	}
