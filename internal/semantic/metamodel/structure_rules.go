@@ -5112,8 +5112,9 @@ func (e *Evaluator) structureImpliedControlForm(element Element) (semantics.Cont
 		return form, false
 	}
 	target := e.structureFeatureKey(ElementOf(symbols[0]))
+	visited := map[ElementKey]bool{e.structureFeatureKey(element): true}
 	for _, general := range generals {
-		conforms, ok := e.structureConformsTo(general, target, map[ElementKey]bool{element.Key(): true})
+		conforms, ok := e.structureConformsThrough(general, target, visited, e.structureStatedControlGenerals)
 		if !ok {
 			return form, false
 		}
@@ -5122,6 +5123,20 @@ func (e *Evaluator) structureImpliedControlForm(element Element) (semantics.Cont
 		}
 	}
 	return form, true
+}
+
+// structureStatedControlGenerals is the element's stated generals and its own form's feature,
+// which it specializes directly or through one of them. Reading them in place of its general
+// types keeps the walk from deriving another action's implied bases, so it ends on a cycle.
+func (e *Evaluator) structureStatedControlGenerals(element Element) ([]Element, bool) {
+	generals, ok := e.structureSpecializedGeneralTypes(element)
+	if !ok {
+		return nil, false
+	}
+	if symbol := e.librarySymbol(semantics.ControlBaseFQN(e.structureControlForm(element))); symbol != nil {
+		generals = append(slices.Clone(generals), ElementOf(symbol))
+	}
+	return generals, true
 }
 
 // structureControlForm is the control form the element's metaclass states; a conditional has an

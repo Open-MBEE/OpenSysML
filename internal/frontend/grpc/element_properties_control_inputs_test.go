@@ -98,3 +98,25 @@ func TestElementPropertiesKeepInheritedFeatureSharingAnIndirectRedefinition(t *t
 		}
 	}
 }
+
+// Two assignments that subset each other are invalid, yet reading one still answers: deciding
+// whether a stated general already specializes the form's feature must end on the cycle.
+func TestElementPropertiesReadInheritedFeaturesOfMutuallySubsettingAssignments(t *testing.T) {
+	r := parseForElementPropertiesWithErrors(t, `package P {
+    private import ScalarValues::*;
+    action def A {
+        attribute count : Integer;
+        action one subsets two assign count := 1;
+        action two subsets one assign count := 2;
+    }
+}`)
+	for _, action := range []string{"P__A__one", "P__A__two"} {
+		inherited := r.property(action, "inheritedFeature")
+		if inherited.Unsupported != "" {
+			t.Errorf("%s: inheritedFeature is unsupported: %s", action, inherited.Unsupported)
+		}
+		if len(inherited.Values) == 0 {
+			t.Errorf("%s: inheritedFeature is empty", action)
+		}
+	}
+}
