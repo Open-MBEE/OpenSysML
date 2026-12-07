@@ -316,10 +316,16 @@ With \-convert ttl or api\-json of a model in the notation, include the
 model's implied relationships (KerML 8.3.2.1): each implied specialization,
 redefinition, type featuring and binding connector is written as an element
 stating isImplied, with the elements held for it, and every element states
-isImpliedIncluded. With \-convert sysml or kerml they are left out, which a
-notice says: the notation has no form for an implied relationship. Not with
-\-interchange, whose document carries no marker to read them back by;
-\-interchange likewise refuses a graph written with this option (default off)
+isImpliedIncluded. With \-o naming a file, a provenance record is written
+beside it as <output>.prov.ttl: a PROV\-O document naming, for each included
+relationship, the semantic constraint that requires it, its specification and
+the constrained element, bound to the output by digest; a later conversion to
+that file without the option removes the record unless the output is still the
+model it describes; output to stdout gets a notice instead. With \-convert
+sysml or kerml they are left out, which a notice says: the notation has no
+form for an implied relationship. Not with \-interchange, whose document
+carries no marker to read them back by; \-interchange likewise refuses a graph
+written with this option (default off)
 .TP
 .B \-stdlib
 With \-convert ttl or api\-json, convert the bundled standard library \(em
