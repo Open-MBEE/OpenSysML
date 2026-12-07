@@ -295,9 +295,10 @@ element the element form mints an id for (a loop's body, `Actions__A__w_loopBody
 Such an id reads as a symbol under the unspecified lookup or `LOOKUP_KIND_ELEMENT_ID`, with
 `properties` named or not; an implied relationship's id needs `properties` and `includeImplied`,
 and a plain read of it answers `symbol not found`. Only a read that found no symbol looks the id
-up this way, so a read that finds its symbol still derives nothing. The symbol answers under the
-id asked, which reads it again, and its `ownerId` is an id its owner reads under, also in a model
-read without one of its documents.
+up this way, so a read that finds its symbol still derives nothing. An element that has a symbol
+id reading it (`Ok::A`, asked for as `Ok__A`) answers under that id, as its owner's `childIds` list
+it; one that has none answers under the id asked, which reads it again. Its `ownerId` is an id its
+owner reads under. All of this holds also in a model read without one of its documents.
 A standard-library element that has no symbol (an unnamed membership, typing or multiplicity of the
 library) is answered by the id `GetElementProperties` reports for it, under the same two lookups:
 the symbol carries `id`, `metaclass`, `ownerId` (the owner's qualified name, or its element id

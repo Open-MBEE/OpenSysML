@@ -3,6 +3,7 @@ package grpc
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 
@@ -170,7 +171,7 @@ func TestSymbolOfAPrivateLibraryNameIsNotAnsweredByItsElement(t *testing.T) {
 	}
 }
 
-// An element held by its id alone answers under the id asked and names the owner it states by the id the
+// An element held by its id alone, with no symbol id that reads it, answers under the id asked and names the owner it states by the id the
 // reader holds it under, in a model read without one of its documents as in one read whole.
 func TestSymbolOfAMintedIDInAModelReadWithoutADocument(t *testing.T) {
 	const loop = "package Ok { action def A { action w while true { action x; } } }"
@@ -213,6 +214,54 @@ func TestSymbolOfAMintedIDInAModelReadWithoutADocument(t *testing.T) {
 							t.Errorf("GetSymbol(%s, %v) = %+v; want the owner of %s", owner, lookup, read, id)
 						}
 					}
+				}
+			}
+		})
+	}
+}
+
+// An element that has a symbol answers under its symbol id when it is read by its element id, in a model
+// read without one of its documents as in one read whole: the id its owner lists it under, which reads it again.
+func TestSymbolOfANamedElementReadByItsElementIDAnswersUnderItsSymbolID(t *testing.T) {
+	const model = "package Ok { action def A { action w while true { action x; } } }\npackage D { part p; part def P { part a; } }\n"
+	inline := func(name, content string) *pb.SourceDocument {
+		return &pb.SourceDocument{Source: &pb.SourceDocument_Content{Content: content}, Name: name}
+	}
+	for _, tc := range []struct {
+		name      string
+		documents []*pb.SourceDocument
+	}{
+		{"whole", []*pb.SourceDocument{inline("ok.sysml", model)}},
+		{"a document with a syntax error", []*pb.SourceDocument{inline("ok.sysml", model), inline("bad.sysml", "package Bad { part def ; ; }}")}},
+		{"a document declaring the same package", []*pb.SourceDocument{inline("ok.sysml", model), inline("ok2.sysml", "package Ok { part q; }")}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := mustNewService(t, 10)
+			parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: tc.documents})
+			if err != nil {
+				t.Fatalf("ParseSources: %v", err)
+			}
+			r := &elementPropertiesReader{t: t, srv: srv, hash: parsed.ModelHash}
+			for _, want := range []struct{ elementID, id, owner string }{
+				{"Ok__A", "Ok::A", "Ok"},
+				{"Ok__A__w", "Ok::A::w", "Ok::A"},
+				{"D__p", "D::p", "D"},
+				{"D__P", "D::P", "D"},
+				{"D__P__a", "D::P::a", "D::P"},
+			} {
+				for _, lookup := range idLookups {
+					for _, properties := range [][]string{nil, {"owner"}} {
+						got := readSymbol(t, r, want.elementID, lookup, properties...)
+						if got.Symbol == nil || got.Symbol.Id != want.id || got.Symbol.OwnerId != want.owner {
+							t.Errorf("GetSymbol(%s, %v, %v) = %+v; want id %s, owner_id %s", want.elementID, lookup, properties, got, want.id, want.owner)
+						}
+					}
+				}
+				if read := readSymbol(t, r, want.id, pb.LookupKind_LOOKUP_KIND_UNSPECIFIED); read.Symbol == nil || read.Symbol.Id != want.id {
+					t.Errorf("GetSymbol(%s) = %+v; want the element %s reads", want.id, read, want.elementID)
+				}
+				if owner := readSymbol(t, r, want.owner, pb.LookupKind_LOOKUP_KIND_UNSPECIFIED); owner.Symbol == nil || !slices.Contains(owner.Symbol.ChildIds, want.id) {
+					t.Errorf("GetSymbol(%s) = %+v; want %s among its child_ids", want.owner, owner, want.id)
 				}
 			}
 		})

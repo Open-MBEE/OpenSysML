@@ -1350,8 +1350,8 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 	info := s.symbolToProtoWith(syms[0], cached.SymbolContext(), opts)
 	resp := &pb.SymbolResponse{Symbol: info}
 	if reader != nil {
-		if info.Id == "" || heldByID {
-			// Found by the reader's id alone, which is the one it reads again under.
+		if info.Id == "" || heldByID && !slices.Contains(cached.LookupSymbol(info.Id), syms[0]) {
+			// Found by the reader's id alone and under no id of its own that reads it: the id asked reads it again.
 			info.Id = req.SymbolId
 		}
 		if heldByID && info.OwnerId == "" {
