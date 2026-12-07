@@ -1,6 +1,8 @@
 package passes
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -82,10 +84,10 @@ func (W8DConnectorFeaturingPass) Run(ctx *Context, name string, root *ast.RootNa
 			// A package-level feature has no featuring type, so every connector
 			// reaches it; a variant, an enumeration literal included, is held by a
 			// variant membership and has none either.
-			if len(cc.featuringContexts(target)) == 0 || semantics.IsVariant(target) {
+			if len(cc.featuringRestrictions(target)) == 0 || semantics.IsVariant(target) {
 				continue
 			}
-			if w8dEndAccessible(cc, contexts, target) {
+			if w8dEndAccessible(cc, sym, contexts, target) {
 				continue
 			}
 			diags = append(diags, diag.Diagnostic{
@@ -105,12 +107,18 @@ func (W8DConnectorFeaturingPass) Run(ctx *Context, name string, root *ast.RootNa
 // connector with no featuring type (one owned by a package) reaches only
 // features that have none (FeatureUtil.canAccess: isFeaturedWithin(null)), so
 // a featured target is out of its reach however it is spelled.
-func w8dEndAccessible(cc *constraintChecker, contexts []*symbols.Symbol, target *symbols.Symbol) bool {
+func w8dEndAccessible(cc *constraintChecker, connector *symbols.Symbol, contexts []*symbols.Symbol, target *symbols.Symbol) bool {
 	if len(contexts) == 0 {
 		return false
 	}
+	// A `member` connector has no owning type: the types it declares are all its featuring types.
+	owner := cc.model.OwningType(connector)
+	declared, _ := cc.featuringOwners(connector)
 	for _, t := range contexts {
-		if !cc.featuredWithin(target, t) {
+		if t == owner && !cc.featuredWithinImplied(target, connector) {
+			return false
+		}
+		if (t != owner || slices.Contains(declared, t)) && !cc.featuredWithin(target, t) {
 			return false
 		}
 	}

@@ -65,8 +65,8 @@ func (m *Model) derivedFeaturingTypes(feature *symbols.Symbol, deriving map[*sym
 		}
 		out = append(out, t)
 	}
-	for _, declared := range m.FeaturingTypes(feature) {
-		add(m.plainFeaturingType(declared))
+	for _, t := range m.FeaturingTypes(feature) {
+		add(m.plainFeaturingType(t))
 	}
 	for _, implied := range m.impliedTypeFeaturings(feature, deriving) {
 		add(implied)
@@ -216,10 +216,25 @@ func (m *Model) IsTypeFeatureMember(feature *symbols.Symbol) bool {
 	if m == nil || feature == nil {
 		return false
 	}
+	return isTypeFeatureMemberOf(m.ownerOf(feature), feature)
+}
+
+// IsDeclaredTypeFeatureMember is IsTypeFeatureMember for a reader that holds no model, by the
+// owner feature is declared in.
+func IsDeclaredTypeFeatureMember(feature *symbols.Symbol) bool {
+	if feature == nil {
+		return false
+	}
+	return isTypeFeatureMemberOf(feature.Owner(), feature)
+}
+
+func isTypeFeatureMemberOf(owner, feature *symbols.Symbol) bool {
+	if feature == nil {
+		return false
+	}
 	if feature.Recorded() {
 		return feature.Facts.Modifiers.Has(symbols.ModTypeFeatureMember)
 	}
-	owner := m.ownerOf(feature)
 	if owner == nil || feature.Decl == nil {
 		return false
 	}
@@ -232,7 +247,7 @@ func (m *Model) IsTypeFeatureMember(feature *symbols.Symbol) bool {
 }
 
 func (m *Model) plainFeaturingType(t *symbols.Symbol) FeaturingType {
-	if t == nil || m.isTopType(t) {
+	if t == nil || m.IsTopType(t) {
 		return FeaturingType{}
 	}
 	return FeaturingType{Type: t}
@@ -347,15 +362,43 @@ func (a *featureAccess) featuredWithin(feature, t FeaturingType) bool {
 	if compatible || feature.Snapshots || t.IsAnything() || t.Snapshots {
 		return compatible
 	}
-	// A variable feature, or a chain starting at one, is also featured within its owning type.
-	m := a.m
-	specializes := func(owner *symbols.Symbol) bool {
-		return m.specializesByReference(t.Type, owner, map[*symbols.Symbol]bool{})
+	return a.m.VariableFeaturedWithin(feature.Type, t.Type)
+}
+
+// ImpliedFeaturingType is the featuring type the FeatureMembership owning feature implies, the
+// snapshots of its owning type for a variable feature; false for a feature no type owns that way.
+func (m *Model) ImpliedFeaturingType(feature *symbols.Symbol) (FeaturingType, bool) {
+	owner := m.OwningType(feature)
+	if owner == nil {
+		return FeaturingType{}, false
 	}
-	if m.FeatureIsVariable(feature.Type) && specializes(m.OwningType(feature.Type)) {
+	return m.impliedFeaturingType(owner, feature, m.FeatureIsVariable(feature)), true
+}
+
+// DeclaredFeaturingType is t as a featuring type a declaration names.
+func (m *Model) DeclaredFeaturingType(t *symbols.Symbol) FeaturingType {
+	return m.plainFeaturingType(t)
+}
+
+// FeaturingTypeSpecializes reports whether featuring type t is f or specializes it, the first
+// alternative of Type::isCompatibleWith (KerML 1.1 §8.3.3.1.10).
+func (m *Model) FeaturingTypeSpecializes(t, f FeaturingType) bool {
+	return f.IsAnything() || sameFeaturingType(t, f) || !t.IsAnything() && m.featureAccess().specializes(t, f)
+}
+
+// VariableFeaturedWithin is the alternative of Feature::isFeaturedWithin for a variable feature, or a
+// chain starting at one: t specializes the owning type of that feature (KerML 1.1 §8.3.3.3.4).
+func (m *Model) VariableFeaturedWithin(feature, t *symbols.Symbol) bool {
+	if feature == nil || t == nil {
+		return false
+	}
+	specializes := func(owner *symbols.Symbol) bool {
+		return m.specializesByReference(t, owner, map[*symbols.Symbol]bool{})
+	}
+	if m.FeatureIsVariable(feature) && specializes(m.OwningType(feature)) {
 		return true
 	}
-	chaining := m.ChainingFeatures(feature.Type)
+	chaining := m.ChainingFeatures(feature)
 	return len(chaining) > 0 && m.FeatureIsVariable(chaining[0]) && specializes(m.OwningType(chaining[0]))
 }
 
