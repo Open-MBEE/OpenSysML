@@ -11,16 +11,16 @@
       "typeMismatch": 8
     },
     "properties": {
-      "presentEqual": 6881,
-      "presentDifferent": 694,
-      "oursMissing": 296,
-      "pilotMissing": 442,
+      "presentEqual": 6895,
+      "presentDifferent": 688,
+      "oursMissing": 288,
+      "pilotMissing": 448,
       "absentBoth": 5918,
       "indeterminate": 30,
       "pilotNondeterministic": 0
     },
     "unkeyedReferences": 311,
-    "extensionProperties": 1333,
+    "extensionProperties": 1336,
     "duplicateElements": {
       "ours": 0,
       "pilot": 221
@@ -245,7 +245,7 @@
     "Feature.crossFeature": [0,0,8,0,0,0,0],
     "Feature.declaredName": [8,0,0,0,40,0,0],
     "Feature.declaredShortName": [0,0,0,0,48,0,0],
-    "Feature.definition": [0,0,0,2,0,0,0],
+    "Feature.definition": [0,0,0,8,0,0,0],
     "Feature.differencingType": [0,0,0,0,48,0,0],
     "Feature.directedFeature": [0,0,0,0,48,0,0],
     "Feature.direction": [0,0,0,0,48,0,0],
@@ -313,7 +313,7 @@
     "Feature.redefines": [0,0,0,30,0,0,0],
     "Feature.subsets": [0,0,0,2,0,0,0],
     "Feature.textualRepresentation": [0,0,0,0,48,0,0],
-    "Feature.type": [34,6,8,0,0,0,0],
+    "Feature.type": [48,0,0,0,0,0,0],
     "Feature.unioningType": [0,0,2,0,46,0,0],
     "Feature.unions": [0,0,0,2,0,0,0],
     "Feature.upperBound": [0,0,0,16,0,0,0],

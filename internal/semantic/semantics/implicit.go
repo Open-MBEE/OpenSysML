@@ -185,6 +185,37 @@ var implicitKerMLBases = map[string]string{
 	"type":        anythingFQN,
 }
 
+// impliedKerMLClassifierKeywords maps a KerML classifier metaclass to the keyword
+// implicitKerMLBases records its base under.
+var impliedKerMLClassifierKeywords = map[string]string{
+	"Type":                 "type",
+	"Classifier":           "classifier",
+	"Class":                "class",
+	"Structure":            "struct",
+	"Association":          "assoc",
+	"AssociationStructure": assocStructKw,
+	"Behavior":             "behavior",
+	"Function":             "function",
+	"Predicate":            "predicate",
+	"Interaction":          "interaction",
+	"Metaclass":            "metaclass",
+	"DataType":             "datatype",
+}
+
+// KerMLClassifierConformanceBaseFQNs names the library types a KerML type of the metaclass conforms to
+// by its kind (KerML 1.1 §8.4.2 checkTypeSpecialization); conformance, not the implied Subclassification.
+func (m *Model) KerMLClassifierConformanceBaseFQNs(metaclass string) []string {
+	keyword, ok := impliedKerMLClassifierKeywords[metaclass]
+	if !ok {
+		return nil
+	}
+	bases := []string{implicitKerMLBases[keyword]}
+	if base, ok := implicitKerMLBehaviorBases[keyword]; ok {
+		bases = append(bases, base)
+	}
+	return bases
+}
+
 // implicitKerMLFeatureBases maps a KerML feature keyword to the base feature
 // every feature of that kind subsets (KerML 1.1 §8.4.2).
 var implicitKerMLFeatureBases = map[string]string{
