@@ -485,6 +485,9 @@ func TestNegative(t *testing.T) {
 		{"transition_effect_assign_body_no_target", "state def S { attribute x; state a; state b; transition first a do assign x := 1 { } }"},
 		{"transition_effect_assign_body_no_semicolon", "state def S { attribute x; state a; state b; transition first a do assign x := 1 { } then b }"},
 		{"transition_effect_assign_body_unclosed", "state def S { attribute x; state a; state b; transition first a do assign x := 1 { then b; }"},
+		// An effect's ActionBody is absent or a block: a `;` ends the transition, not the effect.
+		{"transition_effect_accept_semicolon", "attribute def Sig; state def S { state a; state b; transition first a do accept Sig; then b; }"},
+		{"transition_effect_send_semicolon", "attribute def Sig; state def S { port p; state a; state b; transition first a do send new Sig() via p; then b; }"},
 		{"transition_effect_no_semicolon", "state def S { attribute x; state a; state b; transition first a do assign x := 1 then b }"},
 		{"transition_braced_effect_no_semicolon", "state def S { attribute x; state a; state b; transition first a do { assign x := 1; } then b }"},
 		// A braced state behavior block is one anonymous action's body, so it

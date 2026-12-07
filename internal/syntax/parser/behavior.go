@@ -258,6 +258,10 @@ func (p *Parser) parseNodeBodyContext(start int, what string, ctx bodyContext) (
 		defer p.pushBodyContext(ctx)()
 		return p.parseMixedBody(), true
 	}
+	if p.atTransitionEffectStatement(start) && p.atEffectEnd() {
+		// The transition ends its effect, so the ';' is the transition's own.
+		return nil, false
+	}
 	if !p.accept2(lexer.Semicolon) && !p.atEffectStatementEnd(start) {
 		p.missingTerminator("expected ';' or '{' after "+what, "missing ';' at end of "+what, p.insertSemicolonFix())
 	}
@@ -2866,7 +2870,8 @@ func (p *Parser) parseAcceptNode(start int, vis ast.Visibility, trivia []ast.Tri
 		action.Members = append(action.Members, p.parseActionBodyMixed()...)
 		leave()
 		action.HasBody = true
-	} else if !p.atKeyword("then") {
+	} else if !p.atKeyword("then") && !p.atTransitionEffectStatement(start) {
+		// A transition ends its effect: `do accept S; then b;` is no EffectBehaviorUsage.
 		p.expectSemicolon("accept action")
 	}
 
