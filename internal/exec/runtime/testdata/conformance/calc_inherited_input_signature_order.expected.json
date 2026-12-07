@@ -29,6 +29,8 @@
     "twoOfOne": {"type": "Integer", "value": 12},
     "twoOfOneDefault": {"type": "Integer", "value": 14},
     "byShort": {"type": "Integer", "value": 7},
+    "siblingOfTwo": {"type": "Integer", "value": 14},
+    "siblingStating": {"type": "Integer", "value": 54},
     "byQualifiedShort": {"type": "Integer", "value": 13},
     "byQualifiedName": {"type": "Integer", "value": 13}
   }

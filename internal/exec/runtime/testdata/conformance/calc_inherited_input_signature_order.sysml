@@ -64,6 +64,10 @@ package test {
 	// A clause naming an input by its short name redefines that input and not the one at its position.
 	calc def Short { in <p1> one : Integer; in <p2> other : String; }
 	calc def ByShort :> Short { in x : String :>> p2; if x == "a" ? one else -1 }
+	// A second input redefining one of the inputs the first redefines inherits that input's default.
+	calc def DefaultedToo { in m : Integer default = 9; }
+	calc def SiblingOfTwo :> DefaultedToo, Defaulted { in x :>> m, n; in y :>> n; x * 10 + y }
+	calc def SiblingStating :> Defaulted { in x :>> n default = 5; in y :>> n; x * 10 + y }
 	// A clause qualified by a general names that general's input, not another's of the same name or short name.
 	calc def ShortFirst { in a : Integer; in <p> one : String; }
 	calc def ShortSecond { in <p> two : Integer; in t : Integer; }
@@ -99,6 +103,8 @@ package test {
 		attribute twoOfOne : Integer = TwoOfOne(1, 2);
 		attribute twoOfOneDefault : Integer = TwoOfOne(1);
 		attribute byShort : Integer = ByShort("a", 7);
+		attribute siblingOfTwo : Integer = SiblingOfTwo(1);
+		attribute siblingStating : Integer = SiblingStating();
 		attribute byQualifiedShort : Integer = ByQualifiedShort(1, "s", 3);
 		attribute byQualifiedName : Integer = ByQualifiedName(1, "s", 3);
 	}

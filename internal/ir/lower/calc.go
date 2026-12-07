@@ -498,6 +498,8 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 	index := make(map[string]int)
 	// fixed holds the defaults written as a binding (`=`), which no redefinition overrides.
 	fixed := make(map[program.ExprID]bool)
+	// stated is, for each inherited input an owned one has redefined, the input as its general left it.
+	stated := make(map[*symbols.Symbol]program.CalcParam)
 
 	for _, link := range chain {
 		for _, member := range UnwrappedDeclMembers(link.Decl) {
@@ -547,6 +549,13 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 						apart = append(apart, rest)
 					}
 				}
+				for _, other := range merged {
+					for _, declared := range params[other].Declarations {
+						if _, kept := stated[declared.Feature]; !kept {
+							stated[declared.Feature] = params[other]
+						}
+					}
+				}
 				inherits := param.Default == 0
 				// A redeclaration binding no value keeps the inherited one, written in the scope of
 				// the calc that stated it: a fixed binding, else the first general's default.
@@ -575,9 +584,15 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 				}
 				continue
 			}
-			if sibling, shared := siblingRedeclaring(params, param, env); shared && param.Default == 0 && sibling.Owner != link {
-				// A second input redefining the same inherited input inherits its default as the first did.
-				param.Default, param.Owner = sibling.Default, sibling.Owner
+			if param.Default == 0 {
+				// A second input redefining an inherited input another already redefined keeps that
+				// input's default, not one the other took from elsewhere.
+				for _, target := range siblingRedeclared(params, param, env) {
+					if inherited, kept := stated[target]; kept && inherited.Default != 0 &&
+						(param.Default == 0 || fixed[inherited.Default] && !fixed[param.Default]) {
+						param.Default, param.Owner = inherited.Default, inherited.Owner
+					}
+				}
 			}
 			index[param.Name] = len(params)
 			params = append(params, param)
@@ -703,20 +718,20 @@ func declaringCalc(param program.CalcParam) *symbols.Symbol {
 	return param.Declarations[len(param.Declarations)-1].Owner
 }
 
-// siblingRedeclaring finds the input param's own calc declared before it that redefines
-// an inherited input param redefines too.
-func siblingRedeclaring(params []program.CalcParam, param program.CalcParam, env CalcEnv) (program.CalcParam, bool) {
-	targets := append(env.Semantics.RedefinedFeatures(param.Sym), env.Semantics.ImplicitParameterRedefinitions(param.Sym)...)
-	at := slices.IndexFunc(params, func(other program.CalcParam) bool {
-		return other.Sym != param.Sym && declaringCalc(other) == declaringCalc(param) &&
-			slices.ContainsFunc(other.Declarations, func(declared program.CalcMember) bool {
-				return slices.Contains(targets, declared.Feature)
-			})
-	})
-	if at < 0 {
-		return program.CalcParam{}, false
+// siblingRedeclared lists the inherited inputs param redefines that an input its own calc
+// declared before it redefines too.
+func siblingRedeclared(params []program.CalcParam, param program.CalcParam, env CalcEnv) []*symbols.Symbol {
+	var shared []*symbols.Symbol
+	for _, target := range append(env.Semantics.RedefinedFeatures(param.Sym), env.Semantics.ImplicitParameterRedefinitions(param.Sym)...) {
+		redeclares := func(other program.CalcParam) bool {
+			return other.Sym != param.Sym && declaringCalc(other) == declaringCalc(param) &&
+				slices.ContainsFunc(other.Declarations, func(declared program.CalcMember) bool { return declared.Feature == target })
+		}
+		if slices.ContainsFunc(params, redeclares) && !slices.Contains(shared, target) {
+			shared = append(shared, target)
+		}
 	}
-	return params[at], true
+	return shared
 }
 
 // redeclaredInput is redeclaredIndex for an input, which stating neither a name the chain
