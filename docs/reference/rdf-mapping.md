@@ -2882,8 +2882,8 @@ differs, the other two hold) from one whose model or whose included set changed.
 `export.ParseInclusionRecord` reads a record and `InclusionRecord.Verify` checks
 an output against it, naming the part that differs. The record carries no
 timestamp and no signature: the same model, library and tool write the same
-record. What a reader does with a record that no longer matches is not decided
-here. Output to stdout or to something that is not a file has nothing to write
+record. What a reader does with a record that no longer matches is under
+[Reading an included export](#reading-an-included-export). Output to stdout or to something that is not a file has nothing to write
 the record beside; a notice says the record was not written.
 
 The record and the `-library-references` table are staged while the output is
@@ -2895,8 +2895,8 @@ would describe an output that is no longer there. It keeps the record where the
 new output still passes `InclusionRecord.VerifyModel`: an included Turtle
 output converted to Turtle again is the same model. The digests of the written
 model and of the relationship set are the identity of what a record describes;
-the digest of the output's bytes, which `Verify` checks as well, is advisory
-until reading a record is settled, so a kept record may state a bytes digest
+the digest of the output's bytes, which `Verify` checks as well, is advisory,
+and reading does not check it, so a kept record may state a bytes digest
 the output written again no longer has. A file of that name that
 does not parse as an inclusion record is left alone, and one larger than 64 MiB
 refuses the conversion rather than being read, or being written over by a
@@ -2906,6 +2906,48 @@ writes over. A record or a table that is a
 writable file in a directory taking no new file is written in place once the
 output is, as the output itself is there. `-stdlib -include-implied` writes the
 library's record beside its `-o` file the same way.
+
+#### Reading an included export
+
+`sysml -convert` of a Turtle or API JSON file that includes implied
+relationships reads the record beside it, `<input>.prov.ttl`
+(`convert.Options.Inclusion` in process), and accepts the input without a word
+where the record vouches for it (`InclusionRecord.Current`):
+
+| The record states | The input is accepted when |
+|-------------------|----------------------------|
+| `osprov:format` | it is the form the input is read as |
+| the digest of the written model, the digest of the relationship set, and its members | the input reads back as the same statements (`VerifyModel`) |
+| the standard library's version | it is the bundled library's |
+| the pilot release, and each entry's specification version | they are the ones this build reads its constraint tables at |
+| the tool and its version | they are the tool reading |
+
+The digest of the output's bytes is not checked, so a re-serialized export
+keeps its record. An input with no record (a file with none beside it, or
+standard input), a record that does not parse, or one that fails a row above is
+unverified. By default the model is then analyzed again: the input is converted
+to the notation, which leaves the included relationships out, the notation is
+converted back with them included, in the id form the written model reads back
+in, and the elements inclusion added are compared with the input's by their
+statements. A warning names why the input is unverified and says either that the
+model implies the same relationships or which elements differ: one the model
+implies and the input leaves out, one the input includes and the model does not
+imply, one both state differently. The first 20 are listed and the rest counted.
+The output is written from the input as it stands either way; the comparison
+reports and does not repair. A model that cannot be analyzed again, because it
+does not convert to the notation, is reported as not compared, and the
+conversion goes on.
+
+`-refuse-unverified-implied` refuses an unverified input instead, before
+anything is written. It applies to a Turtle or API JSON input file or standard
+input, and is refused for a notation input and for a repository branch, which
+has no file to keep a record beside. An input that includes no implied
+relationship is read as before with or without the option. An export another
+writer made is checked the same way: any element stating `isImpliedIncluded`
+true, or relationship stating `isImplied` true, makes the input one that
+includes them, with or without this mapping's `sysx:statedDefaults` marker, and
+with no record it is analyzed again or refused. The service, the REPL and the
+MCP tools ask for no check.
 
 `-interchange` refuses the option, and a graph written with it (Turtle or API
 JSON converted again). Its document leaves out the `sysx:` keys, the

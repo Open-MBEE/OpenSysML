@@ -125,6 +125,7 @@ var (
 	inheritedMembers            bool
 	interchangeForm             bool
 	includeImplied              bool
+	refuseUnverifiedImplied     bool
 	keepLineBreaks              bool
 	conversionLibraryReferences []export.APIJSONLibraryReference
 	conversionInclusionRecord   []byte
@@ -721,6 +722,10 @@ func runCLI() int {
 	}
 	if includeImplied && convertFormat == "" {
 		fmt.Fprintln(os.Stderr, "sysml: -include-implied requires -convert")
+		return 2
+	}
+	if refuseUnverifiedImplied && convertFormat == "" {
+		fmt.Fprintln(os.Stderr, "sysml: -refuse-unverified-implied requires -convert")
 		return 2
 	}
 	if keepLineBreaks && convertFormat == "" {

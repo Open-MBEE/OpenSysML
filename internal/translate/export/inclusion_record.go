@@ -101,6 +101,8 @@ func SourceDigest(data []byte) string { return sha256Digest(data) }
 type includedParts struct {
 	model, relationships string
 	members              []string
+	// elements is the digest of the statements of each element inclusion added, by its IRI.
+	elements map[string]string
 	// subjects is each element of the export by its id (scopedID), as the export's form reads back.
 	subjects map[string]string
 }
@@ -130,8 +132,8 @@ func readIncludingExport(exported []byte, format string) (*includedParts, error)
 			metaclasses[subject.Value] = rdf.LocalName(class.Value)
 		}
 	}
-	written := rdf.NewGraphOf(slices.Clone(graph.Triples()), graph.Prefixes)
-	if err := dropIncludedImplied(written); err != nil {
+	written, err := WrittenModel(graph)
+	if err != nil {
 		return nil, err
 	}
 	kept := statementLines(written)
@@ -149,8 +151,25 @@ func readIncludingExport(exported []byte, format string) (*includedParts, error)
 			parts.members = append(parts.members, iri)
 		}
 	}
+	parts.elements = elementDigests(graph, metaclasses)
 	slices.Sort(parts.members)
 	return parts, nil
+}
+
+// elementDigests is the digest of the statements graph makes of each subject among added.
+func elementDigests(graph *rdf.Graph, added map[string]string) map[string]string {
+	lines := map[string][]string{}
+	for _, t := range graph.Triples() {
+		if _, ok := added[t.Subject.Value]; ok {
+			lines[t.Subject.Value] = append(lines[t.Subject.Value], "<"+t.Predicate.Value+"> "+canonicalTerm(t.Object))
+		}
+	}
+	out := make(map[string]string, len(lines))
+	for iri, of := range lines {
+		slices.Sort(of)
+		out[iri] = linesDigest(of)
+	}
+	return out
 }
 
 // statementLines is each statement of graph as a canonical N-Triples line, sorted.

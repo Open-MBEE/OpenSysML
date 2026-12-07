@@ -228,6 +228,9 @@ type Options struct {
 	InclusionRecord func(record []byte) error
 	// Tool and ToolVersion identify the program converting, for the inclusion record.
 	Tool, ToolVersion string
+	// Inclusion checks a Turtle or API JSON input that includes implied relationships against its
+	// inclusion record; nil reads the input as it is.
+	Inclusion *InclusionInput
 	// KeepLineBreaks keeps the input's line breaks on notation → notation (a
 	// save or echo); otherwise each statement of a body gets its own line.
 	KeepLineBreaks bool
@@ -499,6 +502,13 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 
 	case from == FormatAPIJSON:
 		if to == FormatSysML {
+			if opts.Inclusion != nil && bytes.Contains(data, []byte(export.ImpliedKey)) {
+				if graph, err := export.ReadAPIJSON(data); err == nil {
+					if err := opts.checkInclusion(name, data, graph, from); err != nil {
+						return nil, err
+					}
+				}
+			}
 			notation, err := export.APIJSONToSysML(data, opts.Warn)
 			var readErr *export.APIJSONReadError
 			if errors.As(err, &readErr) {
@@ -510,6 +520,9 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 		// as Turtle to Turtle does.
 		graph, err := readAPIJSON(name, data)
 		if err != nil {
+			return nil, err
+		}
+		if err := opts.checkInclusion(name, data, graph, from); err != nil {
 			return nil, err
 		}
 		return nil, FromGraphTo(out, graph, to, opts)
@@ -530,6 +543,9 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 		graph, err := rdf.ParseTurtle(data)
 		if err != nil {
 			return nil, &SyntaxError{Name: name, Messages: []string{err.Error()}}
+		}
+		if err := opts.checkInclusion(name, data, graph, from); err != nil {
+			return nil, err
 		}
 		return nil, FromGraphTo(out, graph, to, opts)
 	}
