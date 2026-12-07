@@ -50,7 +50,7 @@ Without `--reject`, only unmapped entries cause rejection. Explicit selections r
 
 There is no configuration file. A team can share its command in a script or CI job. Existing migration options such as `-strict` and `-portable` still control the generated output separately.
 
-Retain the `&&` between commands. A migration that fails leaves no report at the `-migration-report` path: the report is written only once the model is, and a failed rerun removes the report an earlier run left there. The standalone checker then exits 2 for the missing file. The checker still cannot see the migration's exit status or tie a report to the model beside it, so a report moved or copied elsewhere needs stronger verification.
+Retain the `&&` between commands. A migration that fails leaves no report at the `-migration-report` path: the report is written only once the model is, and a failed rerun removes the report an earlier run left there. The standalone checker then exits 2 for the missing file. An earlier report the run can neither remove nor empty (a read-only file in a read-only directory) is the exception: the migration stops with exit 2 naming that file, the file is still there, and the standalone checker reads it as before. The checker still cannot see the migration's exit status or tie a report to the model beside it, so a report moved or copied elsewhere needs stronger verification.
 
 ## The few concepts we need
 
@@ -133,7 +133,7 @@ The failure cases have different outcomes:
 
 - An unparseable source in a fresh directory leaves no report.
 - An output-write failure leaves no report.
-- A failed rerun removes the earlier run's report and keeps its model.
+- A failed rerun removes the earlier run's report and keeps its model; an earlier report it can neither remove nor empty stays, and the run exits 2 naming it.
 
 The `&&` workflow does not start the checker after a migration failure, and the standalone checker exits 2 for the missing report. These tests do not implement report-to-output verification.
 
