@@ -12,3 +12,6 @@
   element stands for here (the anonymous node of `then decide;`, the chained source of
   `transition first a.b then c;`): it answered the other end alone as `relatedFeature` and as
   `sourceFeature`, one feature short and at the wrong position.
+- Reflective queries read a connector end declared with no reference (`connection k { end e1; end e2 ::> c; }`)
+  as `GetElementProperties` and the exports do: it has no entry in `relatedFeature`, so `c` is the
+  `sourceFeature` (KerML 1.1 §8.3.4.5.3). Only an end whose written name resolves to nothing keeps its position.

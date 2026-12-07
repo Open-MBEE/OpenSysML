@@ -2528,7 +2528,17 @@ func (m *Model) connectorRelatedFeatures(sym *symbols.Symbol, feature string) []
 		// A flow's bare end references nothing by construction and drops out (`flow from a to b.y` relates b, its source).
 		byEnd = slices.DeleteFunc(slices.Clone(byEnd), func(end *symbols.Symbol) bool { return end == nil })
 	}
-	// Another end referencing nothing leaves its own position unanswered: the ends after it stay targets.
+	if ends := m.EndFeatures(sym); len(ends) > 0 {
+		// An end written with no reference has no entry (KerML 8.3.4.5.3): the first end referencing one is the source.
+		kept := make([]*symbols.Symbol, 0, len(byEnd))
+		for i, target := range byEnd {
+			if target != nil || i >= len(ends) || !m.endWritesNoReference(sym, ends[i]) {
+				kept = append(kept, target)
+			}
+		}
+		byEnd = kept
+	}
+	// An end whose reference names nothing leaves its own position unanswered: the ends after it stay targets.
 	switch feature {
 	case "sourceFeature":
 		byEnd = byEnd[:min(len(byEnd), 1)]
@@ -2545,6 +2555,18 @@ func (m *Model) connectorRelatedFeatures(sym *symbols.Symbol, feature string) []
 		return distinctSymbols(related)
 	}
 	return related
+}
+
+// endWritesNoReference reports an end the connector declares in its body with no reference (`end e1;`). A record
+// keeps no unresolved reference, so a recorded declared end referencing nothing reads as written with none.
+func (m *Model) endWritesNoReference(connector, end *symbols.Symbol) bool {
+	if end == nil || end.Kind == symbols.SymbolConnectorEnd || end.OwnerScope == nil || end.OwnerScope.Owner() != connector {
+		return false
+	}
+	if _, minted := symbols.ImpliedConnectorEndIndex(end); minted {
+		return false
+	}
+	return end.Recorded() || referenceSubsettingTarget(end) == nil
 }
 
 // ConnectorRelatedFeaturesByEnd is the feature each end of the connector sym
