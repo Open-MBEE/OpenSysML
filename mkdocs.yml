@@ -209,6 +209,7 @@ exclude_docs: |
   project/nasastd7009-library.md
   project/hdbk1009-library.md
   project/npr7150-library.md
+  project/npr7120-library.md
   project/statemachines-library.md
   project/extension-libraries.md
 

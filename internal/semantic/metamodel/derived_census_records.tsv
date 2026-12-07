@@ -33,7 +33,7 @@ ActionUsage::actionDefinition	pilot-examples	706	678	27	1	715	705	10	0	0
 ActionUsage::actionDefinition	pilot-validation	294	287	7	0	294	294	0	0	0
 ActionUsage::actionDefinition	spec-examples	338	243	28	67	572	378	194	0	0
 ActionUsage::actionDefinition	testdata	51	45	6	0	65	51	14	0	0
-ActionUsage::actionDefinition	examples	1125	997	128	0	1128	1128	0	0	0
+ActionUsage::actionDefinition	examples	1129	1001	128	0	1132	1132	0	0	0
 ActionUsage::actionDefinition	manual-examples	73	70	3	0	73	73	0	0	0
 ActorMembership::ownedActorParameter	training	16	16	0	0	16	16	0	0	0
 ActorMembership::ownedActorParameter	pilot-examples	15	15	0	0	15	15	0	0	0
@@ -58,7 +58,7 @@ AnnotatingElement::annotatedElement	pilot-validation	210	210	0	0	219	217	2	0	0
 AnnotatingElement::annotatedElement	kerml-examples	153	153	0	0	154	154	0	0	0
 AnnotatingElement::annotatedElement	spec-examples	62	55	0	7	84	80	4	0	0
 AnnotatingElement::annotatedElement	testdata	17	17	0	0	17	17	0	0	0
-AnnotatingElement::annotatedElement	examples	838	838	0	0	855	845	10	0	0
+AnnotatingElement::annotatedElement	examples	886	886	0	0	904	894	10	0	0
 AnnotatingElement::annotatedElement	manual-examples	71	71	0	0	71	65	6	0	0
 AnnotatingElement::annotation	training	51	3	48	0	56	3	53	0	0
 AnnotatingElement::annotation	pilot-examples	308	14	294	0	281	13	268	0	0
@@ -66,7 +66,7 @@ AnnotatingElement::annotation	pilot-validation	210	0	210	0	219	0	219	0	0
 AnnotatingElement::annotation	kerml-examples	153	3	150	0	154	3	151	0	0
 AnnotatingElement::annotation	spec-examples	62	16	39	7	84	11	73	0	0
 AnnotatingElement::annotation	testdata	17	1	16	0	17	1	16	0	0
-AnnotatingElement::annotation	examples	838	13	825	0	855	3	852	0	0
+AnnotatingElement::annotation	examples	886	13	873	0	904	3	901	0	0
 AnnotatingElement::annotation	manual-examples	71	6	65	0	71	0	71	0	0
 AnnotatingElement::ownedAnnotatingRelationship	training	51	3	48	0	56	3	53	0	0
 AnnotatingElement::ownedAnnotatingRelationship	pilot-examples	308	13	295	0	281	13	268	0	0
@@ -74,7 +74,7 @@ AnnotatingElement::ownedAnnotatingRelationship	pilot-validation	210	0	210	0	219	
 AnnotatingElement::ownedAnnotatingRelationship	kerml-examples	153	3	150	0	154	3	151	0	0
 AnnotatingElement::ownedAnnotatingRelationship	spec-examples	62	4	51	7	84	11	73	0	0
 AnnotatingElement::ownedAnnotatingRelationship	testdata	17	1	16	0	17	1	16	0	0
-AnnotatingElement::ownedAnnotatingRelationship	examples	838	3	835	0	855	3	852	0	0
+AnnotatingElement::ownedAnnotatingRelationship	examples	886	3	883	0	904	3	901	0	0
 AnnotatingElement::ownedAnnotatingRelationship	manual-examples	71	0	71	0	71	0	71	0	0
 AnnotatingElement::owningAnnotatingRelationship	training	51	0	51	0	56	0	0	56	0
 AnnotatingElement::owningAnnotatingRelationship	pilot-examples	308	1	307	0	281	0	0	281	0
@@ -82,7 +82,7 @@ AnnotatingElement::owningAnnotatingRelationship	pilot-validation	210	0	210	0	219
 AnnotatingElement::owningAnnotatingRelationship	kerml-examples	153	0	153	0	154	0	0	154	0
 AnnotatingElement::owningAnnotatingRelationship	spec-examples	62	12	50	0	84	0	0	84	0
 AnnotatingElement::owningAnnotatingRelationship	testdata	17	0	17	0	17	0	0	17	0
-AnnotatingElement::owningAnnotatingRelationship	examples	838	10	828	0	855	0	0	855	0
+AnnotatingElement::owningAnnotatingRelationship	examples	886	10	876	0	904	0	0	904	0
 AnnotatingElement::owningAnnotatingRelationship	manual-examples	71	6	65	0	71	0	0	71	0
 Annotation::annotatedElement	training	6	6	0	0	8	8	0	0	0
 Annotation::annotatedElement	pilot-examples	14	14	0	0	14	14	0	0	0
@@ -159,7 +159,7 @@ BooleanExpression::predicate	pilot-validation	78	78	0	0	77	77	0	0	0
 BooleanExpression::predicate	kerml-examples	2	2	0	0	2	2	0	0	0
 BooleanExpression::predicate	spec-examples	75	41	1	33	74	74	0	0	0
 BooleanExpression::predicate	testdata	10	10	0	0	10	10	0	0	0
-BooleanExpression::predicate	examples	540	540	0	0	540	540	0	0	0
+BooleanExpression::predicate	examples	559	559	0	0	559	559	0	0	0
 BooleanExpression::predicate	manual-examples	122	122	0	0	122	122	0	0	0
 CalculationDefinition::calculation	training	14	14	0	0	14	0	14	0	0
 CalculationDefinition::calculation	pilot-examples	57	57	0	0	57	0	57	0	0
@@ -173,7 +173,7 @@ CalculationUsage::calculationDefinition	pilot-examples	64	64	0	0	64	64	0	0	0
 CalculationUsage::calculationDefinition	pilot-validation	24	24	0	0	24	24	0	0	0
 CalculationUsage::calculationDefinition	spec-examples	35	19	0	16	37	37	0	0	0
 CalculationUsage::calculationDefinition	testdata	5	5	0	0	5	5	0	0	0
-CalculationUsage::calculationDefinition	examples	113	113	0	0	113	113	0	0	0
+CalculationUsage::calculationDefinition	examples	114	114	0	0	114	114	0	0	0
 CalculationUsage::calculationDefinition	manual-examples	52	52	0	0	52	52	0	0	0
 CaseDefinition::actorParameter	training	5	3	2	0	5	3	2	0	0
 CaseDefinition::actorParameter	pilot-examples	26	5	21	0	26	5	21	0	0
@@ -230,7 +230,7 @@ Classifier::ownedSubclassification	pilot-validation	386	88	298	0	360	69	291	0	0
 Classifier::ownedSubclassification	kerml-examples	308	140	168	0	305	139	166	0	0
 Classifier::ownedSubclassification	spec-examples	359	102	257	0	435	115	320	0	0
 Classifier::ownedSubclassification	testdata	146	25	121	0	143	25	118	0	0
-Classifier::ownedSubclassification	examples	777	252	525	0	777	252	525	0	0
+Classifier::ownedSubclassification	examples	778	253	525	0	778	253	525	0	0
 Classifier::ownedSubclassification	probes	7	7	0	0	7	7	0	0	0
 Classifier::ownedSubclassification	manual-examples	164	96	68	0	164	96	68	0	0
 ConcernUsage::concernDefinition	training	4	4	0	0	4	4	0	0	0
@@ -332,7 +332,7 @@ ConstraintUsage::constraintDefinition	pilot-examples	223	223	0	0	224	224	0	0	0
 ConstraintUsage::constraintDefinition	pilot-validation	78	78	0	0	77	77	0	0	0
 ConstraintUsage::constraintDefinition	spec-examples	73	41	0	32	67	67	0	0	0
 ConstraintUsage::constraintDefinition	testdata	10	10	0	0	10	10	0	0	0
-ConstraintUsage::constraintDefinition	examples	538	538	0	0	538	538	0	0	0
+ConstraintUsage::constraintDefinition	examples	557	557	0	0	557	557	0	0	0
 ConstraintUsage::constraintDefinition	manual-examples	122	122	0	0	122	122	0	0	0
 CrossSubsetting::crossingFeature	pilot-examples	2	2	0	0	2	2	0	0	0
 CrossSubsetting::crossingFeature	kerml-examples	13	13	0	0	13	13	0	0	0
@@ -345,7 +345,7 @@ Definition::directedUsage	pilot-examples	728	168	560	0	697	142	555	0	0
 Definition::directedUsage	pilot-validation	386	43	343	0	360	40	320	0	0
 Definition::directedUsage	spec-examples	227	52	161	14	264	61	203	0	0
 Definition::directedUsage	testdata	134	32	102	0	131	30	101	0	0
-Definition::directedUsage	examples	746	279	467	0	746	273	473	0	0
+Definition::directedUsage	examples	747	279	468	0	747	273	474	0	0
 Definition::directedUsage	probes	7	0	7	0	7	0	7	0	0
 Definition::directedUsage	manual-examples	164	112	52	0	164	112	52	0	0
 Definition::ownedAction	training	346	22	324	0	336	22	314	0	0
@@ -353,7 +353,7 @@ Definition::ownedAction	pilot-examples	728	43	685	0	697	42	655	0	0
 Definition::ownedAction	pilot-validation	386	14	372	0	360	14	346	0	0
 Definition::ownedAction	spec-examples	227	73	154	0	264	86	178	0	0
 Definition::ownedAction	testdata	134	6	128	0	131	6	125	0	0
-Definition::ownedAction	examples	746	66	680	0	746	66	680	0	0
+Definition::ownedAction	examples	747	66	681	0	747	66	681	0	0
 Definition::ownedAction	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedAction	manual-examples	164	2	162	0	164	2	162	0	0
 Definition::ownedAllocation	training	346	0	346	0	336	0	336	0	0
@@ -361,7 +361,7 @@ Definition::ownedAllocation	pilot-examples	728	0	728	0	697	0	697	0	0
 Definition::ownedAllocation	pilot-validation	386	0	386	0	360	0	360	0	0
 Definition::ownedAllocation	spec-examples	227	1	226	0	264	1	263	0	0
 Definition::ownedAllocation	testdata	134	0	134	0	131	0	131	0	0
-Definition::ownedAllocation	examples	746	0	746	0	746	0	746	0	0
+Definition::ownedAllocation	examples	747	0	747	0	747	0	747	0	0
 Definition::ownedAllocation	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedAllocation	manual-examples	164	0	164	0	164	0	164	0	0
 Definition::ownedAnalysisCase	training	346	0	346	0	336	0	336	0	0
@@ -369,7 +369,7 @@ Definition::ownedAnalysisCase	pilot-examples	728	1	727	0	697	1	696	0	0
 Definition::ownedAnalysisCase	pilot-validation	386	1	385	0	360	1	359	0	0
 Definition::ownedAnalysisCase	spec-examples	227	0	227	0	264	0	264	0	0
 Definition::ownedAnalysisCase	testdata	134	0	134	0	131	0	131	0	0
-Definition::ownedAnalysisCase	examples	746	0	746	0	746	0	746	0	0
+Definition::ownedAnalysisCase	examples	747	0	747	0	747	0	747	0	0
 Definition::ownedAnalysisCase	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedAnalysisCase	manual-examples	164	0	164	0	164	0	164	0	0
 Definition::ownedAttribute	training	346	41	305	0	336	39	297	0	0
@@ -377,7 +377,7 @@ Definition::ownedAttribute	pilot-examples	728	147	581	0	697	143	554	0	0
 Definition::ownedAttribute	pilot-validation	386	65	321	0	360	60	300	0	0
 Definition::ownedAttribute	spec-examples	227	28	199	0	264	30	234	0	0
 Definition::ownedAttribute	testdata	134	8	126	0	131	8	123	0	0
-Definition::ownedAttribute	examples	746	351	395	0	746	351	395	0	0
+Definition::ownedAttribute	examples	747	351	396	0	747	351	396	0	0
 Definition::ownedAttribute	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedAttribute	manual-examples	164	27	137	0	164	27	137	0	0
 Definition::ownedCalculation	training	346	1	345	0	336	1	335	0	0
@@ -385,7 +385,7 @@ Definition::ownedCalculation	pilot-examples	728	4	724	0	697	4	693	0	0
 Definition::ownedCalculation	pilot-validation	386	2	384	0	360	2	358	0	0
 Definition::ownedCalculation	spec-examples	227	1	226	0	264	1	263	0	0
 Definition::ownedCalculation	testdata	134	0	134	0	131	0	131	0	0
-Definition::ownedCalculation	examples	746	2	744	0	746	2	744	0	0
+Definition::ownedCalculation	examples	747	2	745	0	747	2	745	0	0
 Definition::ownedCalculation	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedCalculation	manual-examples	164	0	164	0	164	0	164	0	0
 Definition::ownedCase	training	346	0	346	0	336	0	336	0	0
@@ -393,7 +393,7 @@ Definition::ownedCase	pilot-examples	728	4	724	0	697	4	693	0	0
 Definition::ownedCase	pilot-validation	386	1	385	0	360	1	359	0	0
 Definition::ownedCase	spec-examples	227	1	226	0	264	1	263	0	0
 Definition::ownedCase	testdata	134	0	134	0	131	0	131	0	0
-Definition::ownedCase	examples	746	0	746	0	746	0	746	0	0
+Definition::ownedCase	examples	747	0	747	0	747	0	747	0	0
 Definition::ownedCase	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedCase	manual-examples	164	0	164	0	164	0	164	0	0
 Definition::ownedConcern	training	346	0	346	0	336	0	336	0	0
@@ -401,7 +401,7 @@ Definition::ownedConcern	pilot-examples	728	4	724	0	697	4	693	0	0
 Definition::ownedConcern	pilot-validation	386	0	386	0	360	0	360	0	0
 Definition::ownedConcern	spec-examples	227	2	225	0	264	2	262	0	0
 Definition::ownedConcern	testdata	134	0	134	0	131	0	131	0	0
-Definition::ownedConcern	examples	746	3	743	0	746	3	743	0	0
+Definition::ownedConcern	examples	747	3	744	0	747	3	744	0	0
 Definition::ownedConcern	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedConcern	manual-examples	164	0	164	0	164	0	164	0	0
 Definition::ownedConnection	training	346	19	327	0	336	19	317	0	0
@@ -409,7 +409,7 @@ Definition::ownedConnection	pilot-examples	728	23	705	0	697	23	674	0	0
 Definition::ownedConnection	pilot-validation	386	4	382	0	360	4	356	0	0
 Definition::ownedConnection	spec-examples	227	33	194	0	264	34	230	0	0
 Definition::ownedConnection	testdata	134	4	130	0	131	4	127	0	0
-Definition::ownedConnection	examples	746	52	694	0	746	52	694	0	0
+Definition::ownedConnection	examples	747	52	695	0	747	52	695	0	0
 Definition::ownedConnection	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedConnection	manual-examples	164	1	163	0	164	1	163	0	0
 Definition::ownedConstraint	training	346	11	335	0	336	11	325	0	0
@@ -417,7 +417,7 @@ Definition::ownedConstraint	pilot-examples	728	48	680	0	697	48	649	0	0
 Definition::ownedConstraint	pilot-validation	386	13	373	0	360	13	347	0	0
 Definition::ownedConstraint	spec-examples	227	20	207	0	264	20	244	0	0
 Definition::ownedConstraint	testdata	134	8	126	0	131	8	123	0	0
-Definition::ownedConstraint	examples	746	88	658	0	746	88	658	0	0
+Definition::ownedConstraint	examples	747	88	659	0	747	88	659	0	0
 Definition::ownedConstraint	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedConstraint	manual-examples	164	13	151	0	164	13	151	0	0
 Definition::ownedEnumeration	training	346	0	346	0	336	0	336	0	0
@@ -425,7 +425,7 @@ Definition::ownedEnumeration	pilot-examples	728	0	728	0	697	0	697	0	0
 Definition::ownedEnumeration	pilot-validation	386	0	386	0	360	0	360	0	0
 Definition::ownedEnumeration	spec-examples	227	0	227	0	264	0	264	0	0
 Definition::ownedEnumeration	testdata	134	0	134	0	131	0	131	0	0
-Definition::ownedEnumeration	examples	746	0	746	0	746	0	746	0	0
+Definition::ownedEnumeration	examples	747	0	747	0	747	0	747	0	0
 Definition::ownedEnumeration	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedEnumeration	manual-examples	164	0	164	0	164	0	164	0	0
 Definition::ownedFlow	training	346	9	337	0	336	9	327	0	0
@@ -433,7 +433,7 @@ Definition::ownedFlow	pilot-examples	728	10	718	0	697	10	687	0	0
 Definition::ownedFlow	pilot-validation	386	2	384	0	360	2	358	0	0
 Definition::ownedFlow	spec-examples	227	7	220	0	264	7	257	0	0
 Definition::ownedFlow	testdata	134	1	133	0	131	1	130	0	0
-Definition::ownedFlow	examples	746	11	735	0	746	11	735	0	0
+Definition::ownedFlow	examples	747	11	736	0	747	11	736	0	0
 Definition::ownedFlow	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedFlow	manual-examples	164	0	164	0	164	0	164	0	0
 Definition::ownedInterface	training	346	0	346	0	336	0	336	0	0
@@ -441,7 +441,7 @@ Definition::ownedInterface	pilot-examples	728	3	725	0	697	3	694	0	0
 Definition::ownedInterface	pilot-validation	386	0	386	0	360	0	360	0	0
 Definition::ownedInterface	spec-examples	227	1	226	0	264	2	262	0	0
 Definition::ownedInterface	testdata	134	0	134	0	131	0	131	0	0
-Definition::ownedInterface	examples	746	2	744	0	746	2	744	0	0
+Definition::ownedInterface	examples	747	2	745	0	747	2	745	0	0
 Definition::ownedInterface	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedInterface	manual-examples	164	0	164	0	164	0	164	0	0
 Definition::ownedItem	training	346	46	300	0	336	46	290	0	0
@@ -449,7 +449,7 @@ Definition::ownedItem	pilot-examples	728	101	627	0	697	97	600	0	0
 Definition::ownedItem	pilot-validation	386	17	369	0	360	17	343	0	0
 Definition::ownedItem	spec-examples	227	56	171	0	264	58	206	0	0
 Definition::ownedItem	testdata	134	30	104	0	131	30	101	0	0
-Definition::ownedItem	examples	746	155	591	0	746	155	591	0	0
+Definition::ownedItem	examples	747	156	591	0	747	156	591	0	0
 Definition::ownedItem	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedItem	manual-examples	164	12	152	0	164	12	152	0	0
 Definition::ownedMetadata	training	346	1	345	0	336	1	335	0	0
@@ -457,7 +457,7 @@ Definition::ownedMetadata	pilot-examples	728	10	718	0	697	6	691	0	0
 Definition::ownedMetadata	pilot-validation	386	1	385	0	360	1	359	0	0
 Definition::ownedMetadata	spec-examples	227	6	221	0	264	7	257	0	0
 Definition::ownedMetadata	testdata	134	0	134	0	131	0	131	0	0
-Definition::ownedMetadata	examples	746	134	612	0	746	136	610	0	0
+Definition::ownedMetadata	examples	747	134	613	0	747	136	611	0	0
 Definition::ownedMetadata	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedMetadata	manual-examples	164	0	164	0	164	0	164	0	0
 Definition::ownedOccurrence	training	346	73	273	0	336	72	264	0	0
@@ -465,7 +465,7 @@ Definition::ownedOccurrence	pilot-examples	728	199	529	0	697	192	505	0	0
 Definition::ownedOccurrence	pilot-validation	386	59	327	0	360	58	302	0	0
 Definition::ownedOccurrence	spec-examples	227	145	82	0	264	161	103	0	0
 Definition::ownedOccurrence	testdata	134	39	95	0	131	39	92	0	0
-Definition::ownedOccurrence	examples	746	303	443	0	746	303	443	0	0
+Definition::ownedOccurrence	examples	747	304	443	0	747	304	443	0	0
 Definition::ownedOccurrence	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedOccurrence	manual-examples	164	29	135	0	164	29	135	0	0
 Definition::ownedPart	training	346	31	315	0	336	31	305	0	0
@@ -473,7 +473,7 @@ Definition::ownedPart	pilot-examples	728	65	663	0	697	61	636	0	0
 Definition::ownedPart	pilot-validation	386	16	370	0	360	16	344	0	0
 Definition::ownedPart	spec-examples	227	39	188	0	264	41	223	0	0
 Definition::ownedPart	testdata	134	28	106	0	131	28	103	0	0
-Definition::ownedPart	examples	746	89	657	0	746	89	657	0	0
+Definition::ownedPart	examples	747	90	657	0	747	90	657	0	0
 Definition::ownedPart	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedPart	manual-examples	164	12	152	0	164	12	152	0	0
 Definition::ownedPort	training	346	10	336	0	336	10	326	0	0
@@ -481,7 +481,7 @@ Definition::ownedPort	pilot-examples	728	50	678	0	697	47	650	0	0
 Definition::ownedPort	pilot-validation	386	23	363	0	360	23	337	0	0
 Definition::ownedPort	spec-examples	227	13	214	0	264	14	250	0	0
 Definition::ownedPort	testdata	134	4	130	0	131	4	127	0	0
-Definition::ownedPort	examples	746	68	678	0	746	68	678	0	0
+Definition::ownedPort	examples	747	68	679	0	747	68	679	0	0
 Definition::ownedPort	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedPort	manual-examples	164	2	162	0	164	2	162	0	0
 Definition::ownedReference	training	346	65	281	0	336	59	277	0	0
@@ -489,7 +489,7 @@ Definition::ownedReference	pilot-examples	728	152	576	0	697	143	554	0	0
 Definition::ownedReference	pilot-validation	386	64	322	0	360	49	311	0	0
 Definition::ownedReference	spec-examples	227	51	176	0	264	54	210	0	0
 Definition::ownedReference	testdata	134	28	106	0	131	28	103	0	0
-Definition::ownedReference	examples	746	168	578	0	746	168	578	0	0
+Definition::ownedReference	examples	747	169	578	0	747	169	578	0	0
 Definition::ownedReference	probes	7	1	6	0	7	1	6	0	0
 Definition::ownedReference	manual-examples	164	88	76	0	164	88	76	0	0
 Definition::ownedRendering	training	346	0	346	0	336	0	336	0	0
@@ -497,7 +497,7 @@ Definition::ownedRendering	pilot-examples	728	3	725	0	697	3	694	0	0
 Definition::ownedRendering	pilot-validation	386	1	385	0	360	1	359	0	0
 Definition::ownedRendering	spec-examples	227	2	225	0	264	2	262	0	0
 Definition::ownedRendering	testdata	134	0	134	0	131	0	131	0	0
-Definition::ownedRendering	examples	746	0	746	0	746	0	746	0	0
+Definition::ownedRendering	examples	747	0	747	0	747	0	747	0	0
 Definition::ownedRendering	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedRendering	manual-examples	164	0	164	0	164	0	164	0	0
 Definition::ownedRequirement	training	346	4	342	0	336	4	332	0	0
@@ -505,7 +505,7 @@ Definition::ownedRequirement	pilot-examples	728	20	708	0	697	21	676	0	0
 Definition::ownedRequirement	pilot-validation	386	4	382	0	360	4	356	0	0
 Definition::ownedRequirement	spec-examples	227	12	215	0	264	11	253	0	0
 Definition::ownedRequirement	testdata	134	8	126	0	131	8	123	0	0
-Definition::ownedRequirement	examples	746	37	709	0	746	37	709	0	0
+Definition::ownedRequirement	examples	747	37	710	0	747	37	710	0	0
 Definition::ownedRequirement	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedRequirement	manual-examples	164	0	164	0	164	0	164	0	0
 Definition::ownedState	training	346	3	343	0	336	3	333	0	0
@@ -513,7 +513,7 @@ Definition::ownedState	pilot-examples	728	11	717	0	697	11	686	0	0
 Definition::ownedState	pilot-validation	386	7	379	0	360	7	353	0	0
 Definition::ownedState	spec-examples	227	12	215	0	264	16	248	0	0
 Definition::ownedState	testdata	134	3	131	0	131	3	128	0	0
-Definition::ownedState	examples	746	27	719	0	746	27	719	0	0
+Definition::ownedState	examples	747	27	720	0	747	27	720	0	0
 Definition::ownedState	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedState	manual-examples	164	2	162	0	164	2	162	0	0
 Definition::ownedTransition	training	346	3	343	0	336	3	333	0	0
@@ -521,7 +521,7 @@ Definition::ownedTransition	pilot-examples	728	3	725	0	697	3	694	0	0
 Definition::ownedTransition	pilot-validation	386	0	386	0	360	0	360	0	0
 Definition::ownedTransition	spec-examples	227	9	218	0	264	10	254	0	0
 Definition::ownedTransition	testdata	134	3	131	0	131	3	128	0	0
-Definition::ownedTransition	examples	746	26	720	0	746	26	720	0	0
+Definition::ownedTransition	examples	747	26	721	0	747	26	721	0	0
 Definition::ownedTransition	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedTransition	manual-examples	164	1	163	0	164	1	163	0	0
 Definition::ownedUsage	training	346	150	196	0	336	141	195	0	0
@@ -529,7 +529,7 @@ Definition::ownedUsage	pilot-examples	728	408	320	0	697	389	308	0	0
 Definition::ownedUsage	pilot-validation	386	163	223	0	360	143	217	0	0
 Definition::ownedUsage	spec-examples	227	186	41	0	264	203	61	0	0
 Definition::ownedUsage	testdata	134	52	82	0	131	52	79	0	0
-Definition::ownedUsage	examples	746	539	207	0	746	539	207	0	0
+Definition::ownedUsage	examples	747	540	207	0	747	540	207	0	0
 Definition::ownedUsage	probes	7	1	6	0	7	1	6	0	0
 Definition::ownedUsage	manual-examples	164	120	44	0	164	120	44	0	0
 Definition::ownedUseCase	training	346	0	346	0	336	0	336	0	0
@@ -537,7 +537,7 @@ Definition::ownedUseCase	pilot-examples	728	2	726	0	697	2	695	0	0
 Definition::ownedUseCase	pilot-validation	386	0	386	0	360	0	360	0	0
 Definition::ownedUseCase	spec-examples	227	1	226	0	264	1	263	0	0
 Definition::ownedUseCase	testdata	134	0	134	0	131	0	131	0	0
-Definition::ownedUseCase	examples	746	0	746	0	746	0	746	0	0
+Definition::ownedUseCase	examples	747	0	747	0	747	0	747	0	0
 Definition::ownedUseCase	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedUseCase	manual-examples	164	0	164	0	164	0	164	0	0
 Definition::ownedVerificationCase	training	346	0	346	0	336	0	336	0	0
@@ -545,7 +545,7 @@ Definition::ownedVerificationCase	pilot-examples	728	1	727	0	697	1	696	0	0
 Definition::ownedVerificationCase	pilot-validation	386	0	386	0	360	0	360	0	0
 Definition::ownedVerificationCase	spec-examples	227	0	227	0	264	0	264	0	0
 Definition::ownedVerificationCase	testdata	134	0	134	0	131	0	131	0	0
-Definition::ownedVerificationCase	examples	746	0	746	0	746	0	746	0	0
+Definition::ownedVerificationCase	examples	747	0	747	0	747	0	747	0	0
 Definition::ownedVerificationCase	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedVerificationCase	manual-examples	164	0	164	0	164	0	164	0	0
 Definition::ownedView	training	346	0	346	0	336	0	336	0	0
@@ -553,7 +553,7 @@ Definition::ownedView	pilot-examples	728	1	727	0	697	1	696	0	0
 Definition::ownedView	pilot-validation	386	0	386	0	360	0	360	0	0
 Definition::ownedView	spec-examples	227	2	225	0	264	2	262	0	0
 Definition::ownedView	testdata	134	0	134	0	131	0	131	0	0
-Definition::ownedView	examples	746	0	746	0	746	0	746	0	0
+Definition::ownedView	examples	747	0	747	0	747	0	747	0	0
 Definition::ownedView	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedView	manual-examples	164	0	164	0	164	0	164	0	0
 Definition::ownedViewpoint	training	346	0	346	0	336	0	336	0	0
@@ -561,7 +561,7 @@ Definition::ownedViewpoint	pilot-examples	728	1	727	0	697	1	696	0	0
 Definition::ownedViewpoint	pilot-validation	386	0	386	0	360	0	360	0	0
 Definition::ownedViewpoint	spec-examples	227	1	226	0	264	1	263	0	0
 Definition::ownedViewpoint	testdata	134	0	134	0	131	0	131	0	0
-Definition::ownedViewpoint	examples	746	0	746	0	746	0	746	0	0
+Definition::ownedViewpoint	examples	747	0	747	0	747	0	747	0	0
 Definition::ownedViewpoint	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedViewpoint	manual-examples	164	0	164	0	164	0	164	0	0
 Definition::usage	training	346	315	31	0	336	298	38	0	0
@@ -569,7 +569,7 @@ Definition::usage	pilot-examples	728	692	36	0	697	598	99	0	0
 Definition::usage	pilot-validation	386	345	41	0	360	296	64	0	0
 Definition::usage	spec-examples	227	203	10	14	264	247	17	0	0
 Definition::usage	testdata	134	122	12	0	131	116	15	0	0
-Definition::usage	examples	746	721	25	0	746	699	47	0	0
+Definition::usage	examples	747	722	25	0	747	700	47	0	0
 Definition::usage	probes	7	7	0	0	7	7	0	0	0
 Definition::usage	manual-examples	164	161	3	0	164	158	6	0	0
 Definition::variant	training	346	5	341	0	336	5	331	0	0
@@ -577,7 +577,7 @@ Definition::variant	pilot-examples	728	17	711	0	697	16	681	0	0
 Definition::variant	pilot-validation	386	6	380	0	360	4	356	0	0
 Definition::variant	spec-examples	227	3	224	0	264	3	261	0	0
 Definition::variant	testdata	134	1	133	0	131	1	130	0	0
-Definition::variant	examples	746	8	738	0	746	8	738	0	0
+Definition::variant	examples	747	8	739	0	747	8	739	0	0
 Definition::variant	probes	7	0	7	0	7	0	7	0	0
 Definition::variant	manual-examples	164	1	163	0	164	1	163	0	0
 Definition::variantMembership	training	346	5	341	0	336	5	331	0	0
@@ -585,7 +585,7 @@ Definition::variantMembership	pilot-examples	728	17	711	0	697	16	681	0	0
 Definition::variantMembership	pilot-validation	386	6	380	0	360	4	356	0	0
 Definition::variantMembership	spec-examples	227	3	224	0	264	3	261	0	0
 Definition::variantMembership	testdata	134	1	133	0	131	1	130	0	0
-Definition::variantMembership	examples	746	8	738	0	746	8	738	0	0
+Definition::variantMembership	examples	747	8	739	0	747	8	739	0	0
 Definition::variantMembership	probes	7	0	7	0	7	0	7	0	0
 Definition::variantMembership	manual-examples	164	1	163	0	164	1	163	0	0
 Differencing::typeDifferenced	kerml-examples	11	11	0	0	11	11	0	0	0
@@ -599,7 +599,7 @@ Documentation::documentedElement	pilot-validation	52	52	0	0	59	59	0	0	0
 Documentation::documentedElement	kerml-examples	39	39	0	0	39	39	0	0	0
 Documentation::documentedElement	spec-examples	20	20	0	0	32	32	0	0	0
 Documentation::documentedElement	testdata	5	5	0	0	5	5	0	0	0
-Documentation::documentedElement	examples	193	193	0	0	193	193	0	0	0
+Documentation::documentedElement	examples	202	202	0	0	202	202	0	0	0
 Documentation::documentedElement	manual-examples	45	45	0	0	45	45	0	0	0
 Element::documentation	training	11319	12	11307	0	11906	16	11890	0	0
 Element::documentation	pilot-examples	39883	104	39779	0	40861	96	40765	0	0
@@ -607,7 +607,7 @@ Element::documentation	pilot-validation	13915	52	13863	0	14222	59	14163	0	0
 Element::documentation	kerml-examples	8359	39	8320	0	8762	39	8723	0	0
 Element::documentation	spec-examples	11963	18	11945	0	15900	30	15870	0	0
 Element::documentation	testdata	2713	5	2708	0	2981	5	2976	0	0
-Element::documentation	examples	61979	193	61786	0	64051	193	63858	0	0
+Element::documentation	examples	62824	202	62622	0	64928	202	64726	0	0
 Element::documentation	probes	45	0	45	0	53	0	53	0	0
 Element::documentation	manual-examples	9169	45	9124	0	9379	45	9334	0	0
 Element::isImpliedIncluded	training	11319	11319	0	0	11906	11906	0	0	0
@@ -616,7 +616,7 @@ Element::isImpliedIncluded	pilot-validation	13915	13915	0	0	14222	14222	0	0	0
 Element::isImpliedIncluded	kerml-examples	8359	8359	0	0	8762	8762	0	0	0
 Element::isImpliedIncluded	spec-examples	11963	11963	0	0	15900	15900	0	0	0
 Element::isImpliedIncluded	testdata	2713	2713	0	0	2981	2981	0	0	0
-Element::isImpliedIncluded	examples	61979	61979	0	0	64051	64051	0	0	0
+Element::isImpliedIncluded	examples	62824	62824	0	0	64928	64928	0	0	0
 Element::isImpliedIncluded	probes	45	45	0	0	53	53	0	0	0
 Element::isImpliedIncluded	manual-examples	9169	9169	0	0	9379	9379	0	0	0
 Element::isLibraryElement	training	11319	11319	0	0	11906	11906	0	0	0
@@ -625,7 +625,7 @@ Element::isLibraryElement	pilot-validation	13915	13915	0	0	14222	14222	0	0	0
 Element::isLibraryElement	kerml-examples	8359	8359	0	0	8762	8762	0	0	0
 Element::isLibraryElement	spec-examples	11963	11963	0	0	15900	15900	0	0	0
 Element::isLibraryElement	testdata	2713	2713	0	0	2981	2981	0	0	0
-Element::isLibraryElement	examples	61979	61979	0	0	64051	64051	0	0	0
+Element::isLibraryElement	examples	62824	62824	0	0	64928	64928	0	0	0
 Element::isLibraryElement	probes	45	45	0	0	53	53	0	0	0
 Element::isLibraryElement	manual-examples	9169	9169	0	0	9379	9379	0	0	0
 Element::name	training	11319	3078	8241	0	11906	3211	0	8695	0
@@ -634,7 +634,7 @@ Element::name	pilot-validation	13915	3664	10251	0	14222	3735	0	10487	0
 Element::name	kerml-examples	8359	1868	6491	0	8762	1901	0	6861	0
 Element::name	spec-examples	11963	3389	8558	16	15900	3818	0	12082	0
 Element::name	testdata	2713	814	1899	0	2981	843	0	2138	0
-Element::name	examples	61979	14550	47429	0	64051	15105	0	48946	0
+Element::name	examples	62824	14736	48088	0	64928	15285	0	49643	0
 Element::name	probes	45	16	29	0	53	16	0	37	0
 Element::name	manual-examples	9169	2251	6918	0	9379	2288	0	7091	0
 Element::ownedAnnotation	training	11319	3	11316	0	11906	2	11904	0	0
@@ -643,7 +643,7 @@ Element::ownedAnnotation	pilot-validation	13915	0	13915	0	14222	6	14216	0	0
 Element::ownedAnnotation	kerml-examples	8359	3	8356	0	8762	0	8762	0	0
 Element::ownedAnnotation	spec-examples	11963	22	11941	0	15900	16	15884	0	0
 Element::ownedAnnotation	testdata	2713	1	2712	0	2981	0	2981	0	0
-Element::ownedAnnotation	examples	61979	13	61966	0	64051	10	64041	0	0
+Element::ownedAnnotation	examples	62824	13	62811	0	64928	10	64918	0	0
 Element::ownedAnnotation	probes	45	0	45	0	53	0	53	0	0
 Element::ownedAnnotation	manual-examples	9169	6	9163	0	9379	6	9373	0	0
 Element::ownedElement	training	11319	2615	8704	0	11906	2863	9043	0	0
@@ -652,7 +652,7 @@ Element::ownedElement	pilot-validation	13915	3192	10723	0	14222	3324	10898	0	0
 Element::ownedElement	kerml-examples	8359	1745	6614	0	8762	1891	6871	0	0
 Element::ownedElement	spec-examples	11963	3007	8956	0	15900	3953	11947	0	0
 Element::ownedElement	testdata	2713	633	2080	0	2981	719	2262	0	0
-Element::ownedElement	examples	61979	14078	47901	0	64051	14748	49303	0	0
+Element::ownedElement	examples	62824	14270	48554	0	64928	14941	49987	0	0
 Element::ownedElement	probes	45	10	35	0	53	14	39	0	0
 Element::ownedElement	manual-examples	9169	2118	7051	0	9379	2143	7236	0	0
 Element::ownedRelationship	training	11319	3129	8190	0	11906	3274	8632	0	0
@@ -661,7 +661,7 @@ Element::ownedRelationship	pilot-validation	13915	3811	10104	0	14222	3833	10389	
 Element::ownedRelationship	kerml-examples	8359	2318	6041	0	8762	2474	6288	0	0
 Element::ownedRelationship	spec-examples	11963	3677	8286	0	15900	4593	11307	0	0
 Element::ownedRelationship	testdata	2713	775	1938	0	2981	846	2135	0	0
-Element::ownedRelationship	examples	61979	15800	46179	0	64051	16213	47838	0	0
+Element::ownedRelationship	examples	62824	16025	46799	0	64928	16439	48489	0	0
 Element::ownedRelationship	probes	45	16	29	0	53	20	33	0	0
 Element::ownedRelationship	manual-examples	9169	2308	6861	0	9379	2349	7030	0	0
 Element::owner	training	11319	11319	0	0	11906	4988	0	6918	0
@@ -670,7 +670,7 @@ Element::owner	pilot-validation	13915	13915	0	0	14222	5962	0	8260	0
 Element::owner	kerml-examples	8359	8359	0	0	8762	3394	0	5368	0
 Element::owner	spec-examples	11963	11959	4	0	15900	6024	0	9876	0
 Element::owner	testdata	2713	2713	0	0	2981	1250	0	1731	0
-Element::owner	examples	61979	61979	0	0	64051	26866	0	37185	0
+Element::owner	examples	62824	62824	0	0	64928	27186	0	37742	0
 Element::owner	probes	45	45	0	0	53	19	0	34	0
 Element::owner	manual-examples	9169	9169	0	0	9379	3783	0	5596	0
 Element::owningMembership	training	11319	4678	6641	0	11906	4909	0	6997	0
@@ -679,7 +679,7 @@ Element::owningMembership	pilot-validation	13915	5730	8185	0	14222	5872	0	8350	0
 Element::owningMembership	kerml-examples	8359	3197	5162	0	8762	3318	0	5444	0
 Element::owningMembership	spec-examples	11963	5062	6901	0	15900	5934	0	9966	0
 Element::owningMembership	testdata	2713	1179	1534	0	2981	1237	0	1744	0
-Element::owningMembership	examples	61979	25553	36426	0	64051	26510	0	37541	0
+Element::owningMembership	examples	62824	25861	36963	0	64928	26830	0	38098	0
 Element::owningMembership	probes	45	19	26	0	53	19	0	34	0
 Element::owningMembership	manual-examples	9169	3672	5497	0	9379	3711	0	5668	0
 Element::owningNamespace	training	11319	4678	6641	0	11906	4909	0	6997	0
@@ -688,7 +688,7 @@ Element::owningNamespace	pilot-validation	13915	5730	8185	0	14222	5872	0	8350	0
 Element::owningNamespace	kerml-examples	8359	3196	5163	0	8762	3318	0	5444	0
 Element::owningNamespace	spec-examples	11963	5062	6901	0	15900	5934	0	9966	0
 Element::owningNamespace	testdata	2713	1179	1534	0	2981	1237	0	1744	0
-Element::owningNamespace	examples	61979	25553	36426	0	64051	26510	0	37541	0
+Element::owningNamespace	examples	62824	25861	36963	0	64928	26830	0	38098	0
 Element::owningNamespace	probes	45	19	26	0	53	19	0	34	0
 Element::owningNamespace	manual-examples	9169	3672	5497	0	9379	3711	0	5668	0
 Element::owningRelationship	training	11319	4755	6564	0	11906	4988	0	6918	0
@@ -697,7 +697,7 @@ Element::owningRelationship	pilot-validation	13915	5814	8101	0	14222	5962	0	8260
 Element::owningRelationship	kerml-examples	8359	3273	5086	0	8762	3404	0	5358	0
 Element::owningRelationship	spec-examples	11963	5144	6819	0	15900	6024	0	9876	0
 Element::owningRelationship	testdata	2713	1192	1521	0	2981	1250	0	1731	0
-Element::owningRelationship	examples	61979	25909	36070	0	64051	26868	0	37183	0
+Element::owningRelationship	examples	62824	26217	36607	0	64928	27188	0	37740	0
 Element::owningRelationship	probes	45	19	26	0	53	19	0	34	0
 Element::owningRelationship	manual-examples	9169	3715	5454	0	9379	3783	0	5596	0
 Element::qualifiedName	training	11319	1538	9781	0	11906	1543	0	10363	0
@@ -706,7 +706,7 @@ Element::qualifiedName	pilot-validation	13915	1866	12049	0	14222	1879	0	12343	0
 Element::qualifiedName	kerml-examples	8359	1348	7011	0	8762	1339	0	7423	0
 Element::qualifiedName	spec-examples	11963	2160	9787	16	15900	2464	0	13436	0
 Element::qualifiedName	testdata	2713	511	2202	0	2981	506	0	2475	0
-Element::qualifiedName	examples	61979	6283	55696	0	64051	6334	0	57717	0
+Element::qualifiedName	examples	62824	6396	56428	0	64928	6441	0	58487	0
 Element::qualifiedName	probes	45	12	33	0	53	12	0	41	0
 Element::qualifiedName	manual-examples	9169	856	8313	0	9379	876	0	8503	0
 Element::shortName	training	11319	5	11314	0	11906	7	0	11899	0
@@ -715,7 +715,7 @@ Element::shortName	pilot-validation	13915	21	13885	9	14222	16	0	14206	0
 Element::shortName	kerml-examples	8359	4	8354	1	8762	4	0	8758	0
 Element::shortName	spec-examples	11963	9	11904	50	15900	11	0	15889	0
 Element::shortName	testdata	2713	2	2711	0	2981	2	0	2979	0
-Element::shortName	examples	61979	23	61945	11	64051	28	0	64023	0
+Element::shortName	examples	62824	23	62785	16	64928	28	0	64900	0
 Element::shortName	probes	45	0	44	1	53	0	0	53	0
 Element::shortName	manual-examples	9169	47	9122	0	9379	63	0	9316	0
 Element::textualRepresentation	training	11319	1	11318	0	11906	1	11905	0	0
@@ -724,7 +724,7 @@ Element::textualRepresentation	pilot-validation	13915	0	13915	0	14222	0	14222	0	
 Element::textualRepresentation	kerml-examples	8359	2	8357	0	8762	2	8760	0	0
 Element::textualRepresentation	spec-examples	11963	0	11963	0	15900	4	15896	0	0
 Element::textualRepresentation	testdata	2713	0	2713	0	2981	0	2981	0	0
-Element::textualRepresentation	examples	61979	12	61967	0	64051	12	64039	0	0
+Element::textualRepresentation	examples	62824	12	62812	0	64928	12	64916	0	0
 Element::textualRepresentation	probes	45	0	45	0	53	0	53	0	0
 Element::textualRepresentation	manual-examples	9169	5	9164	0	9379	5	9374	0	0
 ElementFilterMembership::condition	training	7	7	0	0	7	7	0	0	0
@@ -760,7 +760,7 @@ Expression::function	pilot-validation	1159	1159	0	0	1124	1124	0	0	0
 Expression::function	kerml-examples	772	772	0	0	796	796	0	0	0
 Expression::function	spec-examples	957	902	1	54	1060	1060	0	0	0
 Expression::function	testdata	235	235	0	0	244	244	0	0	0
-Expression::function	examples	6647	6647	0	0	6582	6582	0	0	0
+Expression::function	examples	6738	6738	0	0	6673	6673	0	0	0
 Expression::function	probes	3	3	0	0	3	3	0	0	0
 Expression::function	manual-examples	1286	1286	0	0	1280	1280	0	0	0
 Expression::isModelLevelEvaluable	training	855	796	0	59	838	838	0	0	0
@@ -769,7 +769,7 @@ Expression::isModelLevelEvaluable	pilot-validation	1159	994	0	165	1124	1124	0	0	
 Expression::isModelLevelEvaluable	kerml-examples	772	756	0	16	796	796	0	0	0
 Expression::isModelLevelEvaluable	spec-examples	957	651	0	306	1060	1060	0	0	0
 Expression::isModelLevelEvaluable	testdata	235	207	0	28	244	244	0	0	0
-Expression::isModelLevelEvaluable	examples	6647	6071	0	576	6582	6582	0	0	0
+Expression::isModelLevelEvaluable	examples	6738	6119	0	619	6673	6673	0	0	0
 Expression::isModelLevelEvaluable	probes	3	1	0	2	3	3	0	0	0
 Expression::isModelLevelEvaluable	manual-examples	1286	1274	0	12	1280	1280	0	0	0
 Expression::result	training	855	852	0	3	838	838	0	0	0
@@ -778,7 +778,7 @@ Expression::result	pilot-validation	1159	1153	0	6	1124	1124	0	0	0
 Expression::result	kerml-examples	772	772	0	0	796	796	0	0	0
 Expression::result	spec-examples	957	916	0	41	1060	1060	0	0	0
 Expression::result	testdata	235	235	0	0	244	244	0	0	0
-Expression::result	examples	6647	6635	0	12	6582	6582	0	0	0
+Expression::result	examples	6738	6726	0	12	6673	6673	0	0	0
 Expression::result	probes	3	3	0	0	3	3	0	0	0
 Expression::result	manual-examples	1286	1257	0	29	1280	1280	0	0	0
 Feature::chainingFeature	training	4266	74	4192	0	4506	81	4425	0	0
@@ -787,7 +787,7 @@ Feature::chainingFeature	pilot-validation	5092	79	5013	0	5259	95	5164	0	0
 Feature::chainingFeature	kerml-examples	2749	96	2653	0	2884	105	2779	0	0
 Feature::chainingFeature	spec-examples	4192	40	4125	27	5510	73	5437	0	0
 Feature::chainingFeature	testdata	925	6	919	0	1011	7	1004	0	0
-Feature::chainingFeature	examples	24728	368	24360	0	25715	461	25254	0	0
+Feature::chainingFeature	examples	25020	368	24652	0	26024	461	25563	0	0
 Feature::chainingFeature	probes	8	0	8	0	8	0	8	0	0
 Feature::chainingFeature	manual-examples	3478	37	3441	0	3546	72	3474	0	0
 Feature::crossFeature	training	4266	0	4266	0	4506	8	0	4498	0
@@ -796,7 +796,7 @@ Feature::crossFeature	pilot-validation	5092	0	5092	0	5259	2	0	5257	0
 Feature::crossFeature	kerml-examples	2749	13	2736	0	2884	117	0	2767	0
 Feature::crossFeature	spec-examples	4192	11	4181	0	5510	72	0	5438	0
 Feature::crossFeature	testdata	925	0	925	0	1011	0	0	1011	0
-Feature::crossFeature	examples	24728	0	24728	0	25715	35	0	25680	0
+Feature::crossFeature	examples	25020	0	25020	0	26024	35	0	25989	0
 Feature::crossFeature	probes	8	0	8	0	8	0	0	8	0
 Feature::crossFeature	manual-examples	3478	0	3478	0	3546	0	0	3546	0
 Feature::direction	training	4266	1588	2678	0	4506	1592	0	2914	0
@@ -805,7 +805,7 @@ Feature::direction	pilot-validation	5092	1711	3381	0	5259	1702	0	3557	0
 Feature::direction	kerml-examples	2749	472	2277	0	2884	509	0	2375	0
 Feature::direction	spec-examples	4192	1269	2923	0	5510	1299	0	4211	0
 Feature::direction	testdata	925	323	602	0	1011	340	0	671	0
-Feature::direction	examples	24728	6992	17736	0	25715	6954	0	18761	0
+Feature::direction	examples	25020	7050	17970	0	26024	7012	0	19012	0
 Feature::direction	probes	8	4	4	0	8	4	0	4	0
 Feature::direction	manual-examples	3478	1490	1988	0	3546	1502	0	2044	0
 Feature::endOwningType	training	4266	310	3956	0	4506	308	0	4198	0
@@ -814,7 +814,7 @@ Feature::endOwningType	pilot-validation	5092	290	4802	0	5259	284	0	4975	0
 Feature::endOwningType	kerml-examples	2749	284	2465	0	2884	284	0	2600	0
 Feature::endOwningType	spec-examples	4192	385	3807	0	5510	427	0	5083	0
 Feature::endOwningType	testdata	925	41	884	0	1011	41	0	970	0
-Feature::endOwningType	examples	24728	1561	23167	0	25715	1561	0	24154	0
+Feature::endOwningType	examples	25020	1561	23459	0	26024	1561	0	24463	0
 Feature::endOwningType	probes	8	0	8	0	8	0	0	8	0
 Feature::endOwningType	manual-examples	3478	58	3420	0	3546	58	0	3488	0
 Feature::featureTarget	training	4266	4266	0	0	4506	4506	0	0	0
@@ -823,7 +823,7 @@ Feature::featureTarget	pilot-validation	5092	5092	0	0	5259	5259	0	0	0
 Feature::featureTarget	kerml-examples	2749	2749	0	0	2884	2884	0	0	0
 Feature::featureTarget	spec-examples	4192	4165	0	27	5510	5510	0	0	0
 Feature::featureTarget	testdata	925	925	0	0	1011	1011	0	0	0
-Feature::featureTarget	examples	24728	24728	0	0	25715	25715	0	0	0
+Feature::featureTarget	examples	25020	25020	0	0	26024	26024	0	0	0
 Feature::featureTarget	probes	8	8	0	0	8	8	0	0	0
 Feature::featureTarget	manual-examples	3478	3478	0	0	3546	3546	0	0	0
 Feature::featuringType	training	4266	3289	977	0	4506	4105	307	0	94
@@ -832,7 +832,7 @@ Feature::featuringType	pilot-validation	5092	3732	1360	0	5259	4745	417	0	97
 Feature::featuringType	kerml-examples	2749	1732	1017	0	2884	2629	241	0	14
 Feature::featuringType	spec-examples	4192	3005	1157	30	5510	4143	1332	0	35
 Feature::featuringType	testdata	925	597	328	0	1011	795	212	0	4
-Feature::featuringType	examples	24728	17410	7316	2	25715	21731	3702	0	282
+Feature::featuringType	examples	25020	17575	7443	2	26024	21923	3819	0	282
 Feature::featuringType	probes	8	5	3	0	8	7	1	0	0
 Feature::featuringType	manual-examples	3478	2337	1141	0	3546	3155	354	0	37
 Feature::isComposite	training	4266	4266	0	0	4506	4506	0	0	0
@@ -841,7 +841,7 @@ Feature::isComposite	pilot-validation	5092	5092	0	0	5259	5259	0	0	0
 Feature::isComposite	kerml-examples	2749	2749	0	0	2884	2884	0	0	0
 Feature::isComposite	spec-examples	4192	4192	0	0	5510	5510	0	0	0
 Feature::isComposite	testdata	925	925	0	0	1011	1011	0	0	0
-Feature::isComposite	examples	24728	24728	0	0	25715	25715	0	0	0
+Feature::isComposite	examples	25020	25020	0	0	26024	26024	0	0	0
 Feature::isComposite	probes	8	8	0	0	8	8	0	0	0
 Feature::isComposite	manual-examples	3478	3478	0	0	3546	3546	0	0	0
 Feature::isConstant	training	4266	4266	0	0	4506	4506	0	0	0
@@ -850,7 +850,7 @@ Feature::isConstant	pilot-validation	5092	5092	0	0	5259	5259	0	0	0
 Feature::isConstant	kerml-examples	2749	2749	0	0	2884	2884	0	0	0
 Feature::isConstant	spec-examples	4192	4192	0	0	5510	5510	0	0	0
 Feature::isConstant	testdata	925	925	0	0	1011	1011	0	0	0
-Feature::isConstant	examples	24728	24728	0	0	25715	25715	0	0	0
+Feature::isConstant	examples	25020	25020	0	0	26024	26024	0	0	0
 Feature::isConstant	probes	8	8	0	0	8	8	0	0	0
 Feature::isConstant	manual-examples	3478	3478	0	0	3546	3546	0	0	0
 Feature::isEnd	training	4266	4266	0	0	4506	4506	0	0	0
@@ -859,7 +859,7 @@ Feature::isEnd	pilot-validation	5092	5092	0	0	5259	5259	0	0	0
 Feature::isEnd	kerml-examples	2749	2749	0	0	2884	2884	0	0	0
 Feature::isEnd	spec-examples	4192	4192	0	0	5510	5510	0	0	0
 Feature::isEnd	testdata	925	925	0	0	1011	1011	0	0	0
-Feature::isEnd	examples	24728	24728	0	0	25715	25715	0	0	0
+Feature::isEnd	examples	25020	25020	0	0	26024	26024	0	0	0
 Feature::isEnd	probes	8	8	0	0	8	8	0	0	0
 Feature::isEnd	manual-examples	3478	3478	0	0	3546	3546	0	0	0
 Feature::isVariable	training	4266	2431	0	1835	4506	4506	0	0	0
@@ -868,7 +868,7 @@ Feature::isVariable	pilot-validation	5092	3028	0	2064	5259	5259	0	0	0
 Feature::isVariable	kerml-examples	2749	2745	0	4	2884	2884	0	0	0
 Feature::isVariable	spec-examples	4192	2618	0	1574	5510	5510	0	0	0
 Feature::isVariable	testdata	925	567	0	358	1011	1011	0	0	0
-Feature::isVariable	examples	24728	15059	0	9669	25715	25715	0	0	0
+Feature::isVariable	examples	25020	15190	0	9830	26024	26024	0	0	0
 Feature::isVariable	probes	8	7	0	1	8	8	0	0	0
 Feature::isVariable	manual-examples	3478	2689	0	789	3546	3546	0	0	0
 Feature::ownedCrossSubsetting	training	4266	0	4266	0	4506	0	0	4506	0
@@ -877,7 +877,7 @@ Feature::ownedCrossSubsetting	pilot-validation	5092	0	5092	0	5259	0	0	5259	0
 Feature::ownedCrossSubsetting	kerml-examples	2749	13	2736	0	2884	13	0	2871	0
 Feature::ownedCrossSubsetting	spec-examples	4192	11	4181	0	5510	11	0	5499	0
 Feature::ownedCrossSubsetting	testdata	925	0	925	0	1011	0	0	1011	0
-Feature::ownedCrossSubsetting	examples	24728	0	24728	0	25715	0	0	25715	0
+Feature::ownedCrossSubsetting	examples	25020	0	25020	0	26024	0	0	26024	0
 Feature::ownedCrossSubsetting	probes	8	0	8	0	8	0	0	8	0
 Feature::ownedCrossSubsetting	manual-examples	3478	0	3478	0	3546	0	0	3546	0
 Feature::ownedFeatureChaining	training	4266	74	4192	0	4506	81	4425	0	0
@@ -886,7 +886,7 @@ Feature::ownedFeatureChaining	pilot-validation	5092	79	5013	0	5259	95	5164	0	0
 Feature::ownedFeatureChaining	kerml-examples	2749	96	2653	0	2884	105	2779	0	0
 Feature::ownedFeatureChaining	spec-examples	4192	67	4125	0	5510	73	5437	0	0
 Feature::ownedFeatureChaining	testdata	925	6	919	0	1011	7	1004	0	0
-Feature::ownedFeatureChaining	examples	24728	368	24360	0	25715	461	25254	0	0
+Feature::ownedFeatureChaining	examples	25020	368	24652	0	26024	461	25563	0	0
 Feature::ownedFeatureChaining	probes	8	0	8	0	8	0	8	0	0
 Feature::ownedFeatureChaining	manual-examples	3478	37	3441	0	3546	72	3474	0	0
 Feature::ownedFeatureInverting	training	4266	0	4266	0	4506	0	4506	0	0
@@ -895,7 +895,7 @@ Feature::ownedFeatureInverting	pilot-validation	5092	0	5092	0	5259	0	5259	0	0
 Feature::ownedFeatureInverting	kerml-examples	2749	2	2747	0	2884	2	2882	0	0
 Feature::ownedFeatureInverting	spec-examples	4192	3	4189	0	5510	3	5507	0	0
 Feature::ownedFeatureInverting	testdata	925	0	925	0	1011	0	1011	0	0
-Feature::ownedFeatureInverting	examples	24728	2	24726	0	25715	2	25713	0	0
+Feature::ownedFeatureInverting	examples	25020	2	25018	0	26024	2	26022	0	0
 Feature::ownedFeatureInverting	probes	8	0	8	0	8	0	8	0	0
 Feature::ownedFeatureInverting	manual-examples	3478	0	3478	0	3546	0	3546	0	0
 Feature::ownedRedefinition	training	4266	195	4071	0	4506	187	4319	0	0
@@ -904,7 +904,7 @@ Feature::ownedRedefinition	pilot-validation	5092	300	4792	0	5259	283	4976	0	0
 Feature::ownedRedefinition	kerml-examples	2749	298	2451	0	2884	297	2587	0	0
 Feature::ownedRedefinition	spec-examples	4192	238	3954	0	5510	256	5254	0	0
 Feature::ownedRedefinition	testdata	925	16	909	0	1011	16	995	0	0
-Feature::ownedRedefinition	examples	24728	2027	22701	0	25715	2027	23688	0	0
+Feature::ownedRedefinition	examples	25020	2098	22922	0	26024	2098	23926	0	0
 Feature::ownedRedefinition	probes	8	1	7	0	8	1	7	0	0
 Feature::ownedRedefinition	manual-examples	3478	662	2816	0	3546	662	2884	0	0
 Feature::ownedReferenceSubsetting	training	4266	271	3995	0	4506	229	0	4277	0
@@ -913,7 +913,7 @@ Feature::ownedReferenceSubsetting	pilot-validation	5092	279	4813	0	5259	263	0	49
 Feature::ownedReferenceSubsetting	kerml-examples	2749	179	2570	0	2884	179	0	2705	0
 Feature::ownedReferenceSubsetting	spec-examples	4192	309	3883	0	5510	299	0	5211	0
 Feature::ownedReferenceSubsetting	testdata	925	20	905	0	1011	16	0	995	0
-Feature::ownedReferenceSubsetting	examples	24728	1287	23441	0	25715	1201	0	24514	0
+Feature::ownedReferenceSubsetting	examples	25020	1287	23733	0	26024	1201	0	24823	0
 Feature::ownedReferenceSubsetting	probes	8	0	8	0	8	0	0	8	0
 Feature::ownedReferenceSubsetting	manual-examples	3478	93	3385	0	3546	93	0	3453	0
 Feature::ownedSubsetting	training	4266	503	3763	0	4506	451	4055	0	0
@@ -922,7 +922,7 @@ Feature::ownedSubsetting	pilot-validation	5092	626	4466	0	5259	591	4668	0	0
 Feature::ownedSubsetting	kerml-examples	2749	558	2191	0	2884	557	2327	0	0
 Feature::ownedSubsetting	spec-examples	4192	707	3485	0	5510	754	4756	0	0
 Feature::ownedSubsetting	testdata	925	50	875	0	1011	46	965	0	0
-Feature::ownedSubsetting	examples	24728	3392	21336	0	25715	3306	22409	0	0
+Feature::ownedSubsetting	examples	25020	3480	21540	0	26024	3394	22630	0	0
 Feature::ownedSubsetting	probes	8	1	7	0	8	1	7	0	0
 Feature::ownedSubsetting	manual-examples	3478	756	2722	0	3546	756	2790	0	0
 Feature::ownedTypeFeaturing	training	4266	0	4266	0	4506	0	4506	0	0
@@ -931,7 +931,7 @@ Feature::ownedTypeFeaturing	pilot-validation	5092	0	5092	0	5259	0	5259	0	0
 Feature::ownedTypeFeaturing	kerml-examples	2749	72	2677	0	2884	72	2812	0	0
 Feature::ownedTypeFeaturing	spec-examples	4192	8	4184	0	5510	7	5503	0	0
 Feature::ownedTypeFeaturing	testdata	925	0	925	0	1011	0	1011	0	0
-Feature::ownedTypeFeaturing	examples	24728	0	24728	0	25715	0	25715	0	0
+Feature::ownedTypeFeaturing	examples	25020	0	25020	0	26024	0	26024	0	0
 Feature::ownedTypeFeaturing	probes	8	0	8	0	8	0	8	0	0
 Feature::ownedTypeFeaturing	manual-examples	3478	0	3478	0	3546	0	3546	0	0
 Feature::ownedTyping	training	4266	626	3640	0	4506	612	3894	0	0
@@ -940,7 +940,7 @@ Feature::ownedTyping	pilot-validation	5092	750	4342	0	5259	712	4547	0	0
 Feature::ownedTyping	kerml-examples	2749	551	2198	0	2884	548	2336	0	0
 Feature::ownedTyping	spec-examples	4192	600	3592	0	5510	638	4872	0	0
 Feature::ownedTyping	testdata	925	200	725	0	1011	201	810	0	0
-Feature::ownedTyping	examples	24728	3350	21378	0	25715	3350	22365	0	0
+Feature::ownedTyping	examples	25020	3423	21597	0	26024	3423	22601	0	0
 Feature::ownedTyping	probes	8	0	8	0	8	0	8	0	0
 Feature::ownedTyping	manual-examples	3478	330	3148	0	3546	330	3216	0	0
 Feature::owningFeatureMembership	training	4266	2787	1479	0	4506	2862	0	1644	0
@@ -949,7 +949,7 @@ Feature::owningFeatureMembership	pilot-validation	5092	3167	1925	0	5259	3226	0	2
 Feature::owningFeatureMembership	kerml-examples	2749	1306	1443	0	2884	1369	0	1515	0
 Feature::owningFeatureMembership	spec-examples	4192	2577	1615	0	5510	2731	0	2779	0
 Feature::owningFeatureMembership	testdata	925	511	414	0	1011	538	0	473	0
-Feature::owningFeatureMembership	examples	24728	14578	10150	0	25715	14845	0	10870	0
+Feature::owningFeatureMembership	examples	25020	14740	10280	0	26024	15007	0	11017	0
 Feature::owningFeatureMembership	probes	8	5	3	0	8	5	0	3	0
 Feature::owningFeatureMembership	manual-examples	3478	2140	1338	0	3546	2166	0	1380	0
 Feature::owningType	training	4266	2787	1479	0	4506	2862	0	1644	0
@@ -958,7 +958,7 @@ Feature::owningType	pilot-validation	5092	3167	1925	0	5259	3226	0	2033	0
 Feature::owningType	kerml-examples	2749	1306	1443	0	2884	1369	0	1515	0
 Feature::owningType	spec-examples	4192	2577	1615	0	5510	2731	0	2779	0
 Feature::owningType	testdata	925	511	414	0	1011	538	0	473	0
-Feature::owningType	examples	24728	14578	10150	0	25715	14845	0	10870	0
+Feature::owningType	examples	25020	14740	10280	0	26024	15007	0	11017	0
 Feature::owningType	probes	8	5	3	0	8	5	0	3	0
 Feature::owningType	manual-examples	3478	2140	1338	0	3546	2166	0	1380	0
 Feature::type	training	4266	4126	89	51	4506	4506	0	0	0
@@ -967,7 +967,7 @@ Feature::type	pilot-validation	5092	4978	85	29	5259	5259	0	0	0
 Feature::type	kerml-examples	2749	2744	2	3	2884	2883	1	0	0
 Feature::type	spec-examples	4192	3482	104	606	5510	4965	545	0	0
 Feature::type	testdata	925	890	25	10	1011	987	24	0	0
-Feature::type	examples	24728	24216	424	88	25715	25670	45	0	0
+Feature::type	examples	25020	24508	424	88	26024	25973	51	0	0
 Feature::type	probes	8	8	0	0	8	8	0	0	0
 Feature::type	manual-examples	3478	3458	8	12	3546	3546	0	0	0
 FeatureChainExpression::operator	training	108	108	0	0	94	94	0	0	0
@@ -1003,7 +1003,7 @@ FeatureMembership::ownedMemberFeature	pilot-validation	3167	3167	0	0	3226	3226	0
 FeatureMembership::ownedMemberFeature	kerml-examples	1306	1306	0	0	1369	1369	0	0	0
 FeatureMembership::ownedMemberFeature	spec-examples	2581	2581	0	0	2734	2731	0	3	0
 FeatureMembership::ownedMemberFeature	testdata	511	511	0	0	538	538	0	0	0
-FeatureMembership::ownedMemberFeature	examples	14578	14578	0	0	14845	14845	0	0	0
+FeatureMembership::ownedMemberFeature	examples	14740	14740	0	0	15007	15007	0	0	0
 FeatureMembership::ownedMemberFeature	probes	5	5	0	0	5	5	0	0	0
 FeatureMembership::ownedMemberFeature	manual-examples	2140	2140	0	0	2166	2166	0	0	0
 FeatureMembership::owningType	training	2787	2787	0	0	2862	2862	0	0	0
@@ -1012,7 +1012,7 @@ FeatureMembership::owningType	pilot-validation	3167	3167	0	0	3226	3226	0	0	0
 FeatureMembership::owningType	kerml-examples	1306	1306	0	0	1369	1369	0	0	0
 FeatureMembership::owningType	spec-examples	2581	2581	0	0	2734	2734	0	0	0
 FeatureMembership::owningType	testdata	511	511	0	0	538	538	0	0	0
-FeatureMembership::owningType	examples	14578	14578	0	0	14845	14845	0	0	0
+FeatureMembership::owningType	examples	14740	14740	0	0	15007	15007	0	0	0
 FeatureMembership::owningType	probes	5	5	0	0	5	5	0	0	0
 FeatureMembership::owningType	manual-examples	2140	2140	0	0	2166	2166	0	0	0
 FeatureReferenceExpression::referent	training	320	320	0	0	329	329	0	0	0
@@ -1021,7 +1021,7 @@ FeatureReferenceExpression::referent	pilot-validation	387	387	0	0	411	411	0	0	0
 FeatureReferenceExpression::referent	kerml-examples	115	110	0	5	137	137	0	0	0
 FeatureReferenceExpression::referent	spec-examples	289	159	0	130	298	298	0	0	0
 FeatureReferenceExpression::referent	testdata	38	29	0	9	48	48	0	0	0
-FeatureReferenceExpression::referent	examples	1579	1579	0	0	1610	1610	0	0	0
+FeatureReferenceExpression::referent	examples	1636	1636	0	0	1667	1667	0	0	0
 FeatureReferenceExpression::referent	probes	1	1	0	0	1	1	0	0	0
 FeatureReferenceExpression::referent	manual-examples	177	177	0	0	177	177	0	0	0
 FeatureTyping::owningFeature	training	626	626	0	0	612	612	0	0	0
@@ -1030,7 +1030,7 @@ FeatureTyping::owningFeature	pilot-validation	750	750	0	0	712	712	0	0	0
 FeatureTyping::owningFeature	kerml-examples	556	554	2	0	553	551	0	2	0
 FeatureTyping::owningFeature	spec-examples	609	605	4	0	651	647	0	4	0
 FeatureTyping::owningFeature	testdata	200	200	0	0	201	201	0	0	0
-FeatureTyping::owningFeature	examples	3353	3353	0	0	3353	3353	0	0	0
+FeatureTyping::owningFeature	examples	3426	3426	0	0	3426	3426	0	0	0
 FeatureTyping::owningFeature	manual-examples	330	330	0	0	330	330	0	0	0
 FeatureValue::featureWithValue	training	639	639	0	0	628	628	0	0	0
 FeatureValue::featureWithValue	pilot-examples	2828	2828	0	0	2762	2762	0	0	0
@@ -1038,7 +1038,7 @@ FeatureValue::featureWithValue	pilot-validation	846	846	0	0	826	826	0	0	0
 FeatureValue::featureWithValue	kerml-examples	312	312	0	0	314	314	0	0	0
 FeatureValue::featureWithValue	spec-examples	487	487	0	0	494	494	0	0	0
 FeatureValue::featureWithValue	testdata	177	177	0	0	185	185	0	0	0
-FeatureValue::featureWithValue	examples	5233	5233	0	0	5163	5163	0	0	0
+FeatureValue::featureWithValue	examples	5304	5304	0	0	5234	5234	0	0	0
 FeatureValue::featureWithValue	probes	3	3	0	0	3	3	0	0	0
 FeatureValue::featureWithValue	manual-examples	1000	1000	0	0	994	994	0	0	0
 FeatureValue::value	training	639	639	0	0	628	628	0	0	0
@@ -1047,7 +1047,7 @@ FeatureValue::value	pilot-validation	846	846	0	0	826	826	0	0	0
 FeatureValue::value	kerml-examples	312	312	0	0	314	314	0	0	0
 FeatureValue::value	spec-examples	487	487	0	0	494	494	0	0	0
 FeatureValue::value	testdata	177	177	0	0	185	185	0	0	0
-FeatureValue::value	examples	5233	5233	0	0	5163	5163	0	0	0
+FeatureValue::value	examples	5304	5304	0	0	5234	5234	0	0	0
 FeatureValue::value	probes	3	3	0	0	3	3	0	0	0
 FeatureValue::value	manual-examples	1000	1000	0	0	994	994	0	0	0
 Flow::flowEnd	training	39	23	16	0	39	23	16	0	0
@@ -1143,7 +1143,7 @@ Import::importOwningNamespace	pilot-validation	183	183	0	0	182	182	0	0	0
 Import::importOwningNamespace	kerml-examples	125	125	0	0	131	131	0	0	0
 Import::importOwningNamespace	spec-examples	124	124	0	0	121	121	0	0	0
 Import::importOwningNamespace	testdata	57	57	0	0	55	55	0	0	0
-Import::importOwningNamespace	examples	385	385	0	0	387	387	0	0	0
+Import::importOwningNamespace	examples	396	396	0	0	398	398	0	0	0
 Import::importOwningNamespace	probes	2	2	0	0	2	2	0	0	0
 Import::importOwningNamespace	manual-examples	48	48	0	0	48	48	0	0	0
 Import::importedElement	training	125	121	0	4	121	121	0	0	0
@@ -1152,7 +1152,7 @@ Import::importedElement	pilot-validation	183	175	0	8	182	182	0	0	0
 Import::importedElement	kerml-examples	125	124	0	1	131	130	0	1	0
 Import::importedElement	spec-examples	124	94	0	30	121	105	0	16	0
 Import::importedElement	testdata	57	46	0	11	55	54	0	1	0
-Import::importedElement	examples	385	374	0	11	387	387	0	0	0
+Import::importedElement	examples	396	385	0	11	398	398	0	0	0
 Import::importedElement	probes	2	2	0	0	2	2	0	0	0
 Import::importedElement	manual-examples	48	48	0	0	48	48	0	0	0
 InstantiationExpression::argument	training	289	274	15	0	270	264	6	0	0
@@ -1194,7 +1194,7 @@ ItemUsage::itemDefinition	pilot-examples	950	934	3	13	923	923	0	0	0
 ItemUsage::itemDefinition	pilot-validation	427	427	0	0	422	422	0	0	0
 ItemUsage::itemDefinition	spec-examples	207	97	4	106	214	214	0	0	0
 ItemUsage::itemDefinition	testdata	97	89	0	8	97	96	1	0	0
-ItemUsage::itemDefinition	examples	1769	1768	1	0	1769	1769	0	0	0
+ItemUsage::itemDefinition	examples	1843	1842	1	0	1843	1843	0	0	0
 ItemUsage::itemDefinition	manual-examples	185	185	0	0	185	185	0	0	0
 Membership::memberElement	training	5076	5076	0	0	5387	5387	0	0	0
 Membership::memberElement	pilot-examples	17753	17734	19	0	18213	18213	0	0	0
@@ -1202,7 +1202,7 @@ Membership::memberElement	pilot-validation	6240	6239	1	0	6394	6394	0	0	0
 Membership::memberElement	kerml-examples	3272	3271	1	0	3463	3462	0	1	0
 Membership::memberElement	spec-examples	4988	4796	192	0	6352	6326	0	26	0
 Membership::memberElement	testdata	1162	1147	15	0	1303	1302	0	1	0
-Membership::memberElement	examples	27856	27853	3	0	28747	28747	0	0	0
+Membership::memberElement	examples	28220	28217	3	0	29124	29124	0	0	0
 Membership::memberElement	probes	16	16	0	0	20	20	0	0	0
 Membership::memberElement	manual-examples	4112	4112	0	0	4155	4155	0	0	0
 Membership::memberElementId	training	5076	1920	0	3156	5387	5387	0	0	0
@@ -1211,7 +1211,7 @@ Membership::memberElementId	pilot-validation	6240	2372	0	3868	6394	6394	0	0	0
 Membership::memberElementId	kerml-examples	3272	1342	0	1930	3463	3462	0	1	0
 Membership::memberElementId	spec-examples	4988	1835	0	3153	6352	6326	0	26	0
 Membership::memberElementId	testdata	1162	484	0	678	1303	1302	0	1	0
-Membership::memberElementId	examples	27856	8553	0	19303	28747	28747	0	0	0
+Membership::memberElementId	examples	28220	8738	0	19482	29124	29124	0	0	0
 Membership::memberElementId	probes	16	9	0	7	20	20	0	0	0
 Membership::memberElementId	manual-examples	4112	1228	0	2884	4155	4155	0	0	0
 Membership::memberName	training	5076	2984	2092	0	5387	3219	0	2168	0
@@ -1220,7 +1220,7 @@ Membership::memberName	pilot-validation	6240	3612	2628	0	6394	3741	0	2653	0
 Membership::memberName	kerml-examples	3272	1803	1469	0	3463	1906	0	1557	0
 Membership::memberName	spec-examples	4988	2919	2053	16	6352	3823	0	2529	0
 Membership::memberName	testdata	1162	740	422	0	1303	853	0	450	0
-Membership::memberName	examples	27856	14439	13417	0	28747	15106	0	13641	0
+Membership::memberName	examples	28220	14624	13596	0	29124	15286	0	13838	0
 Membership::memberName	probes	16	12	4	0	20	16	0	4	0
 Membership::memberName	manual-examples	4112	2235	1877	0	4155	2288	0	1867	0
 Membership::memberShortName	training	5076	5	5071	0	5387	7	0	5380	0
@@ -1229,7 +1229,7 @@ Membership::memberShortName	pilot-validation	6240	21	6210	9	6394	16	0	6378	0
 Membership::memberShortName	kerml-examples	3272	4	3267	1	3463	4	0	3459	0
 Membership::memberShortName	spec-examples	4988	11	4927	50	6352	13	0	6339	0
 Membership::memberShortName	testdata	1162	2	1160	0	1303	2	0	1301	0
-Membership::memberShortName	examples	27856	23	27822	11	28747	28	0	28719	0
+Membership::memberShortName	examples	28220	23	28181	16	29124	28	0	29096	0
 Membership::memberShortName	probes	16	0	15	1	20	0	0	20	0
 Membership::memberShortName	manual-examples	4112	47	4065	0	4155	63	0	4092	0
 Membership::membershipOwningNamespace	training	5076	5076	0	0	5387	5387	0	0	0
@@ -1238,7 +1238,7 @@ Membership::membershipOwningNamespace	pilot-validation	6240	6240	0	0	6394	6394	0
 Membership::membershipOwningNamespace	kerml-examples	3272	3271	1	0	3463	3462	0	1	0
 Membership::membershipOwningNamespace	spec-examples	4988	4988	0	0	6352	6336	0	16	0
 Membership::membershipOwningNamespace	testdata	1162	1162	0	0	1303	1302	0	1	0
-Membership::membershipOwningNamespace	examples	27856	27856	0	0	28747	28747	0	0	0
+Membership::membershipOwningNamespace	examples	28220	28220	0	0	29124	29124	0	0	0
 Membership::membershipOwningNamespace	probes	16	16	0	0	20	20	0	0	0
 Membership::membershipOwningNamespace	manual-examples	4112	4112	0	0	4155	4155	0	0	0
 MetadataAccessExpression::referencedElement	pilot-examples	0	0	0	0	4	4	0	0	0
@@ -1251,14 +1251,14 @@ MetadataFeature::metaclass	pilot-validation	36	36	0	0	36	36	0	0	0
 MetadataFeature::metaclass	kerml-examples	73	73	0	0	73	73	0	0	0
 MetadataFeature::metaclass	spec-examples	24	1	0	23	29	29	0	0	0
 MetadataFeature::metaclass	testdata	10	10	0	0	10	10	0	0	0
-MetadataFeature::metaclass	examples	607	607	0	0	607	607	0	0	0
+MetadataFeature::metaclass	examples	646	646	0	0	646	646	0	0	0
 MetadataFeature::metaclass	manual-examples	21	21	0	0	21	21	0	0	0
 MetadataUsage::metadataDefinition	training	23	23	0	0	23	23	0	0	0
 MetadataUsage::metadataDefinition	pilot-examples	130	130	0	0	110	110	0	0	0
 MetadataUsage::metadataDefinition	pilot-validation	36	36	0	0	36	36	0	0	0
 MetadataUsage::metadataDefinition	spec-examples	14	1	0	13	16	16	0	0	0
 MetadataUsage::metadataDefinition	testdata	9	9	0	0	9	9	0	0	0
-MetadataUsage::metadataDefinition	examples	607	607	0	0	607	607	0	0	0
+MetadataUsage::metadataDefinition	examples	646	646	0	0	646	646	0	0	0
 MetadataUsage::metadataDefinition	manual-examples	21	21	0	0	21	21	0	0	0
 MultiplicityRange::bound	training	86	86	0	0	79	79	0	0	0
 MultiplicityRange::bound	pilot-examples	388	388	0	0	383	383	0	0	0
@@ -1290,7 +1290,7 @@ Namespace::importedMembership	pilot-validation	5637	93	5542	2	5832	95	5737	0	0
 Namespace::importedMembership	kerml-examples	3168	61	3107	0	3357	65	3292	0	0
 Namespace::importedMembership	spec-examples	5071	68	4981	22	7500	72	7428	0	0
 Namespace::importedMembership	testdata	1180	38	1139	3	1310	40	1270	0	0
-Namespace::importedMembership	examples	25659	211	25448	0	26719	212	26507	0	0
+Namespace::importedMembership	examples	25958	214	25744	0	27036	215	26821	0	0
 Namespace::importedMembership	probes	19	1	18	0	23	1	22	0	0
 Namespace::importedMembership	manual-examples	3659	17	3642	0	3738	17	3721	0	0
 Namespace::member	training	4725	4120	602	3	5053	5053	0	0	0
@@ -1299,7 +1299,7 @@ Namespace::member	pilot-validation	5637	4878	757	2	5832	5829	3	0	0
 Namespace::member	kerml-examples	3168	2752	413	3	3357	3352	5	0	0
 Namespace::member	spec-examples	5071	3705	583	783	7500	6425	1075	0	0
 Namespace::member	testdata	1180	1043	124	13	1310	1281	29	0	0
-Namespace::member	examples	25659	22445	3211	3	26719	26672	47	0	0
+Namespace::member	examples	25958	22687	3268	3	27036	26983	53	0	0
 Namespace::member	probes	19	17	2	0	23	23	0	0	0
 Namespace::member	manual-examples	3659	3053	560	46	3738	3738	0	0	0
 Namespace::membership	training	4725	4120	602	3	5053	5053	0	0	0
@@ -1308,7 +1308,7 @@ Namespace::membership	pilot-validation	5637	4878	757	2	5832	5829	3	0	0
 Namespace::membership	kerml-examples	3168	2752	413	3	3357	3352	5	0	0
 Namespace::membership	spec-examples	5071	3705	583	783	7500	6426	1074	0	0
 Namespace::membership	testdata	1180	1044	123	13	1310	1281	29	0	0
-Namespace::membership	examples	25659	22445	3211	3	26719	26672	47	0	0
+Namespace::membership	examples	25958	22687	3268	3	27036	26983	53	0	0
 Namespace::membership	probes	19	17	2	0	23	23	0	0	0
 Namespace::membership	manual-examples	3659	3053	560	46	3738	3738	0	0	0
 Namespace::ownedImport	training	4725	76	4649	0	5053	74	4979	0	0
@@ -1317,7 +1317,7 @@ Namespace::ownedImport	pilot-validation	5637	95	5542	0	5832	95	5737	0	0
 Namespace::ownedImport	kerml-examples	3168	61	3107	0	3357	65	3292	0	0
 Namespace::ownedImport	spec-examples	5071	90	4981	0	7500	87	7413	0	0
 Namespace::ownedImport	testdata	1180	45	1135	0	1310	43	1267	0	0
-Namespace::ownedImport	examples	25659	211	25448	0	26719	212	26507	0	0
+Namespace::ownedImport	examples	25958	214	25744	0	27036	215	26821	0	0
 Namespace::ownedImport	probes	19	1	18	0	23	1	22	0	0
 Namespace::ownedImport	manual-examples	3659	17	3642	0	3738	17	3721	0	0
 Namespace::ownedMember	training	4725	2588	2137	0	5053	2834	2219	0	0
@@ -1326,7 +1326,7 @@ Namespace::ownedMember	pilot-validation	5637	3173	2464	0	5832	3299	2533	0	0
 Namespace::ownedMember	kerml-examples	3168	1704	1464	0	3357	1851	1506	0	0
 Namespace::ownedMember	spec-examples	5071	2956	2115	0	7500	3895	3605	0	0
 Namespace::ownedMember	testdata	1180	629	551	0	1310	715	595	0	0
-Namespace::ownedMember	examples	25659	14020	11639	0	26719	14692	12027	0	0
+Namespace::ownedMember	examples	25958	14212	11746	0	27036	14885	12151	0	0
 Namespace::ownedMember	probes	19	10	9	0	23	14	9	0	0
 Namespace::ownedMember	manual-examples	3659	2112	1547	0	3738	2125	1613	0	0
 Namespace::ownedMembership	training	4725	2588	2137	0	5053	2834	2219	0	0
@@ -1335,7 +1335,7 @@ Namespace::ownedMembership	pilot-validation	5637	3174	2463	0	5832	3300	2532	0	0
 Namespace::ownedMembership	kerml-examples	3168	1704	1464	0	3357	1855	1502	0	0
 Namespace::ownedMembership	spec-examples	5071	2957	2114	0	7500	3900	3600	0	0
 Namespace::ownedMembership	testdata	1180	631	549	0	1310	717	593	0	0
-Namespace::ownedMembership	examples	25659	14025	11634	0	26719	14697	12022	0	0
+Namespace::ownedMembership	examples	25958	14217	11741	0	27036	14890	12146	0	0
 Namespace::ownedMembership	probes	19	10	9	0	23	14	9	0	0
 Namespace::ownedMembership	manual-examples	3659	2112	1547	0	3738	2125	1613	0	0
 ObjectiveMembership::ownedObjectiveRequirement	training	4	4	0	0	4	4	0	0	0
@@ -1350,14 +1350,14 @@ OccurrenceUsage::individualDefinition	pilot-examples	2382	55	2277	50	2360	55	0	2
 OccurrenceUsage::individualDefinition	pilot-validation	936	13	917	6	923	13	0	910	0
 OccurrenceUsage::individualDefinition	spec-examples	714	0	473	241	950	0	0	950	0
 OccurrenceUsage::individualDefinition	testdata	163	0	155	8	177	0	0	177	0
-OccurrenceUsage::individualDefinition	examples	3646	2	3610	34	3649	2	0	3647	0
+OccurrenceUsage::individualDefinition	examples	3749	2	3713	34	3752	2	0	3750	0
 OccurrenceUsage::individualDefinition	manual-examples	386	0	386	0	386	0	0	386	0
 OccurrenceUsage::occurrenceDefinition	training	808	786	8	14	803	803	0	0	0
 OccurrenceUsage::occurrenceDefinition	pilot-examples	2382	2313	19	50	2360	2350	10	0	0
 OccurrenceUsage::occurrenceDefinition	pilot-validation	936	924	6	6	923	923	0	0	0
 OccurrenceUsage::occurrenceDefinition	spec-examples	714	452	21	241	950	756	194	0	0
 OccurrenceUsage::occurrenceDefinition	testdata	163	150	5	8	177	162	15	0	0
-OccurrenceUsage::occurrenceDefinition	examples	3646	3487	125	34	3649	3649	0	0	0
+OccurrenceUsage::occurrenceDefinition	examples	3749	3590	125	34	3752	3752	0	0	0
 OccurrenceUsage::occurrenceDefinition	manual-examples	386	383	3	0	386	386	0	0	0
 OwningMembership::ownedMemberElement	training	4578	4578	0	0	4911	4911	0	0	0
 OwningMembership::ownedMemberElement	pilot-examples	16041	16041	0	0	16612	16612	0	0	0
@@ -1365,7 +1365,7 @@ OwningMembership::ownedMemberElement	pilot-validation	5674	5674	0	0	5874	5874	0	
 OwningMembership::ownedMemberElement	kerml-examples	3127	3127	0	0	3319	3319	0	0	0
 OwningMembership::ownedMemberElement	spec-examples	4592	4592	0	0	5943	5934	0	9	0
 OwningMembership::ownedMemberElement	testdata	1097	1097	0	0	1239	1239	0	0	0
-OwningMembership::ownedMemberElement	examples	25441	25441	0	0	26510	26510	0	0	0
+OwningMembership::ownedMemberElement	examples	25748	25748	0	0	26830	26830	0	0	0
 OwningMembership::ownedMemberElement	probes	15	15	0	0	19	19	0	0	0
 OwningMembership::ownedMemberElement	manual-examples	3656	3656	0	0	3711	3711	0	0	0
 OwningMembership::ownedMemberElementId	training	4578	1422	0	3156	4911	4911	0	0	0
@@ -1374,7 +1374,7 @@ OwningMembership::ownedMemberElementId	pilot-validation	5674	1807	0	3867	5874	58
 OwningMembership::ownedMemberElementId	kerml-examples	3127	1198	0	1929	3319	3319	0	0	0
 OwningMembership::ownedMemberElementId	spec-examples	4592	1631	0	2961	5943	5934	0	9	0
 OwningMembership::ownedMemberElementId	testdata	1097	434	0	663	1239	1239	0	0	0
-OwningMembership::ownedMemberElementId	examples	25441	6144	0	19297	26510	26510	0	0	0
+OwningMembership::ownedMemberElementId	examples	25748	6272	0	19476	26830	26830	0	0	0
 OwningMembership::ownedMemberElementId	probes	15	8	0	7	19	19	0	0	0
 OwningMembership::ownedMemberElementId	manual-examples	3656	772	0	2884	3711	3711	0	0	0
 OwningMembership::ownedMemberName	training	4578	2978	1600	0	4911	3213	0	1698	0
@@ -1383,7 +1383,7 @@ OwningMembership::ownedMemberName	pilot-validation	5674	3608	2066	0	5874	3737	0	
 OwningMembership::ownedMemberName	kerml-examples	3127	1798	1329	0	3319	1901	0	1418	0
 OwningMembership::ownedMemberName	spec-examples	4592	2914	1662	16	5943	3817	0	2126	0
 OwningMembership::ownedMemberName	testdata	1097	732	365	0	1239	845	0	394	0
-OwningMembership::ownedMemberName	examples	25441	14438	11003	0	26510	15105	0	11405	0
+OwningMembership::ownedMemberName	examples	25748	14623	11125	0	26830	15285	0	11545	0
 OwningMembership::ownedMemberName	probes	15	12	3	0	19	16	0	3	0
 OwningMembership::ownedMemberName	manual-examples	3656	2235	1421	0	3711	2288	0	1423	0
 OwningMembership::ownedMemberShortName	training	4578	7	4571	0	4911	7	0	4904	0
@@ -1392,7 +1392,7 @@ OwningMembership::ownedMemberShortName	pilot-validation	5674	26	5639	9	5874	16	0
 OwningMembership::ownedMemberShortName	kerml-examples	3127	4	3122	1	3319	4	0	3315	0
 OwningMembership::ownedMemberShortName	spec-examples	4592	9	4533	50	5943	11	0	5932	0
 OwningMembership::ownedMemberShortName	testdata	1097	2	1095	0	1239	2	0	1237	0
-OwningMembership::ownedMemberShortName	examples	25441	28	25402	11	26510	28	0	26482	0
+OwningMembership::ownedMemberShortName	examples	25748	28	25704	16	26830	28	0	26802	0
 OwningMembership::ownedMemberShortName	probes	15	0	14	1	19	0	0	19	0
 OwningMembership::ownedMemberShortName	manual-examples	3656	63	3593	0	3711	63	0	3648	0
 Package::filterCondition	training	113	6	107	0	111	6	105	0	0
@@ -1401,7 +1401,7 @@ Package::filterCondition	pilot-validation	159	10	149	0	157	10	147	0	0
 Package::filterCondition	kerml-examples	96	3	93	0	95	3	92	0	0
 Package::filterCondition	spec-examples	481	8	473	0	517	9	508	0	0
 Package::filterCondition	testdata	102	14	88	0	100	14	86	0	0
-Package::filterCondition	examples	154	11	143	0	154	11	143	0	0
+Package::filterCondition	examples	160	11	149	0	160	11	149	0	0
 Package::filterCondition	probes	4	0	4	0	4	0	4	0	0
 Package::filterCondition	manual-examples	17	0	17	0	17	0	17	0	0
 ParameterMembership::ownedMemberParameter	training	1265	1265	0	0	1250	1250	0	0	0
@@ -1410,7 +1410,7 @@ ParameterMembership::ownedMemberParameter	pilot-validation	1538	1538	0	0	1515	15
 ParameterMembership::ownedMemberParameter	kerml-examples	420	420	0	0	448	448	0	0	0
 ParameterMembership::ownedMemberParameter	spec-examples	1080	1080	0	0	1067	1067	0	0	0
 ParameterMembership::ownedMemberParameter	testdata	314	314	0	0	331	331	0	0	0
-ParameterMembership::ownedMemberParameter	examples	6615	6615	0	0	6480	6480	0	0	0
+ParameterMembership::ownedMemberParameter	examples	6672	6672	0	0	6537	6537	0	0	0
 ParameterMembership::ownedMemberParameter	probes	4	4	0	0	4	4	0	0	0
 ParameterMembership::ownedMemberParameter	manual-examples	1419	1419	0	0	1407	1407	0	0	0
 PartUsage::partDefinition	training	272	271	1	0	271	271	0	0	0
@@ -1418,7 +1418,7 @@ PartUsage::partDefinition	pilot-examples	711	694	4	13	704	704	0	0	0
 PartUsage::partDefinition	pilot-validation	381	381	0	0	377	377	0	0	0
 PartUsage::partDefinition	spec-examples	155	71	7	77	160	160	0	0	0
 PartUsage::partDefinition	testdata	80	72	0	8	80	79	1	0	0
-PartUsage::partDefinition	examples	989	988	1	0	989	989	0	0	0
+PartUsage::partDefinition	examples	1015	1014	1	0	1015	1015	0	0	0
 PartUsage::partDefinition	manual-examples	164	164	0	0	164	164	0	0	0
 PerformActionUsage::performedAction	training	28	28	0	0	28	28	0	0	0
 PerformActionUsage::performedAction	pilot-examples	141	141	0	0	141	141	0	0	0
@@ -1461,7 +1461,7 @@ Redefinition::owningFeature	pilot-validation	300	300	0	0	283	283	0	0	0
 Redefinition::owningFeature	kerml-examples	307	303	4	0	306	302	0	4	0
 Redefinition::owningFeature	spec-examples	259	255	4	0	277	273	0	4	0
 Redefinition::owningFeature	testdata	16	16	0	0	16	16	0	0	0
-Redefinition::owningFeature	examples	2027	2027	0	0	2027	2027	0	0	0
+Redefinition::owningFeature	examples	2098	2098	0	0	2098	2098	0	0	0
 Redefinition::owningFeature	probes	1	1	0	0	1	1	0	0	0
 Redefinition::owningFeature	manual-examples	662	662	0	0	662	662	0	0	0
 ReferenceSubsetting::owningFeature	training	271	271	0	0	229	229	0	0	0
@@ -1486,7 +1486,7 @@ Relationship::isImplied	pilot-validation	8261	8261	0	0	8355	8355	0	0	0
 Relationship::isImplied	kerml-examples	5252	5252	0	0	5465	5465	0	0	0
 Relationship::isImplied	spec-examples	7053	7053	0	0	8570	8570	0	0	0
 Relationship::isImplied	testdata	1546	1546	0	0	1684	1684	0	0	0
-Relationship::isImplied	examples	36887	36887	0	0	37882	37882	0	0	0
+Relationship::isImplied	examples	37424	37424	0	0	38432	38432	0	0	0
 Relationship::isImplied	probes	26	26	0	0	30	30	0	0	0
 Relationship::isImplied	manual-examples	5489	5489	0	0	5620	5620	0	0	0
 Relationship::ownedRelatedElement	training	6738	4655	2083	0	6990	4990	2000	0	0
@@ -1495,7 +1495,7 @@ Relationship::ownedRelatedElement	pilot-validation	8261	5758	2503	0	8355	5964	23
 Relationship::ownedRelatedElement	kerml-examples	5252	3203	2049	0	5465	3401	2064	0	0
 Relationship::ownedRelatedElement	spec-examples	7053	4674	2379	0	8570	6024	2546	0	0
 Relationship::ownedRelatedElement	testdata	1546	1110	436	0	1684	1252	432	0	0
-Relationship::ownedRelatedElement	examples	36887	25797	11090	0	37882	26867	11015	0	0
+Relationship::ownedRelatedElement	examples	37424	26104	11320	0	38432	27187	11245	0	0
 Relationship::ownedRelatedElement	probes	26	15	11	0	30	19	11	0	0
 Relationship::ownedRelatedElement	manual-examples	5489	3699	1790	0	5620	3783	1837	0	0
 Relationship::owningRelatedElement	training	6738	6564	174	0	6990	6818	0	172	0
@@ -1504,7 +1504,7 @@ Relationship::owningRelatedElement	pilot-validation	8261	8101	160	0	8355	8204	0	
 Relationship::owningRelatedElement	kerml-examples	5252	5086	166	0	5465	5298	0	167	0
 Relationship::owningRelatedElement	spec-examples	7053	6815	238	0	8570	8288	0	282	0
 Relationship::owningRelatedElement	testdata	1546	1521	25	0	1684	1658	0	26	0
-Relationship::owningRelatedElement	examples	36887	36070	817	0	37882	37065	0	817	0
+Relationship::owningRelatedElement	examples	37424	36607	817	0	38432	37615	0	817	0
 Relationship::owningRelatedElement	probes	26	26	0	0	30	30	0	0	0
 Relationship::owningRelatedElement	manual-examples	5489	5454	35	0	5620	5585	0	35	0
 Relationship::relatedElement	training	6738	6715	0	23	6990	6974	16	0	0
@@ -1513,7 +1513,7 @@ Relationship::relatedElement	pilot-validation	8261	8251	0	10	8355	8349	6	0	0
 Relationship::relatedElement	kerml-examples	5252	5243	4	5	5465	5463	2	0	0
 Relationship::relatedElement	spec-examples	7053	6295	38	720	8570	8538	32	0	0
 Relationship::relatedElement	testdata	1546	1536	0	10	1684	1683	1	0	0
-Relationship::relatedElement	examples	36887	36860	2	25	37882	37862	20	0	0
+Relationship::relatedElement	examples	37424	37397	2	25	38432	38412	20	0	0
 Relationship::relatedElement	probes	26	26	0	0	30	30	0	0	0
 Relationship::relatedElement	manual-examples	5489	5460	0	29	5620	5620	0	0	0
 Relationship::source	training	6738	6718	0	20	6990	6974	16	0	0
@@ -1522,7 +1522,7 @@ Relationship::source	pilot-validation	8261	8251	0	10	8355	8349	6	0	0
 Relationship::source	kerml-examples	5252	5245	5	2	5465	5463	2	0	0
 Relationship::source	spec-examples	7053	6952	39	62	8570	8538	32	0	0
 Relationship::source	testdata	1546	1546	0	0	1684	1683	1	0	0
-Relationship::source	examples	36887	36863	2	22	37882	37862	20	0	0
+Relationship::source	examples	37424	37400	2	22	38432	38412	20	0	0
 Relationship::source	probes	26	26	0	0	30	30	0	0	0
 Relationship::source	manual-examples	5489	5489	0	0	5620	5620	0	0	0
 Relationship::target	training	6738	6708	7	23	6990	6974	16	0	0
@@ -1531,7 +1531,7 @@ Relationship::target	pilot-validation	8261	8248	3	10	8355	8349	6	0	0
 Relationship::target	kerml-examples	5252	5242	5	5	5465	5463	2	0	0
 Relationship::target	spec-examples	7053	5990	343	720	8570	8505	65	0	0
 Relationship::target	testdata	1546	1516	20	10	1684	1683	1	0	0
-Relationship::target	examples	36887	36849	13	25	37882	37862	20	0	0
+Relationship::target	examples	37424	37386	13	25	38432	38412	20	0	0
 Relationship::target	probes	26	26	0	0	30	30	0	0	0
 Relationship::target	manual-examples	5489	5460	0	29	5620	5620	0	0	0
 RenderingUsage::renderingDefinition	training	5	5	0	0	5	5	0	0	0
@@ -1606,56 +1606,56 @@ RequirementUsage::actorParameter	pilot-examples	138	0	136	2	139	0	139	0	0
 RequirementUsage::actorParameter	pilot-validation	47	0	47	0	46	0	46	0	0
 RequirementUsage::actorParameter	spec-examples	43	0	17	26	36	0	36	0	0
 RequirementUsage::actorParameter	testdata	10	2	8	0	10	2	8	0	0
-RequirementUsage::actorParameter	examples	419	2	417	0	419	2	417	0	0
+RequirementUsage::actorParameter	examples	438	2	436	0	438	2	436	0	0
 RequirementUsage::actorParameter	manual-examples	109	0	80	29	109	0	109	0	0
 RequirementUsage::assumedConstraint	training	22	3	19	0	22	3	19	0	0
 RequirementUsage::assumedConstraint	pilot-examples	138	14	124	0	139	14	125	0	0
 RequirementUsage::assumedConstraint	pilot-validation	47	5	42	0	46	5	41	0	0
 RequirementUsage::assumedConstraint	spec-examples	43	1	42	0	36	1	35	0	0
 RequirementUsage::assumedConstraint	testdata	10	0	10	0	10	0	10	0	0
-RequirementUsage::assumedConstraint	examples	419	7	412	0	419	7	412	0	0
+RequirementUsage::assumedConstraint	examples	438	7	431	0	438	7	431	0	0
 RequirementUsage::assumedConstraint	manual-examples	109	0	109	0	109	0	109	0	0
 RequirementUsage::framedConcern	training	22	1	21	0	22	1	21	0	0
 RequirementUsage::framedConcern	pilot-examples	138	1	137	0	139	1	138	0	0
 RequirementUsage::framedConcern	pilot-validation	47	1	46	0	46	1	45	0	0
 RequirementUsage::framedConcern	spec-examples	43	0	43	0	36	0	36	0	0
 RequirementUsage::framedConcern	testdata	10	0	10	0	10	0	10	0	0
-RequirementUsage::framedConcern	examples	419	0	419	0	419	0	419	0	0
+RequirementUsage::framedConcern	examples	438	0	438	0	438	0	438	0	0
 RequirementUsage::framedConcern	manual-examples	109	0	109	0	109	0	109	0	0
 RequirementUsage::requiredConstraint	training	22	5	17	0	22	5	17	0	0
 RequirementUsage::requiredConstraint	pilot-examples	138	16	122	0	139	16	123	0	0
 RequirementUsage::requiredConstraint	pilot-validation	47	7	40	0	46	7	39	0	0
 RequirementUsage::requiredConstraint	spec-examples	43	4	39	0	36	1	35	0	0
 RequirementUsage::requiredConstraint	testdata	10	0	10	0	10	0	10	0	0
-RequirementUsage::requiredConstraint	examples	419	35	384	0	419	35	384	0	0
+RequirementUsage::requiredConstraint	examples	438	35	403	0	438	35	403	0	0
 RequirementUsage::requiredConstraint	manual-examples	109	18	91	0	109	18	91	0	0
 RequirementUsage::requirementDefinition	training	22	22	0	0	22	22	0	0	0
 RequirementUsage::requirementDefinition	pilot-examples	138	138	0	0	139	139	0	0	0
 RequirementUsage::requirementDefinition	pilot-validation	47	47	0	0	46	46	0	0	0
 RequirementUsage::requirementDefinition	spec-examples	43	17	0	26	36	36	0	0	0
 RequirementUsage::requirementDefinition	testdata	10	10	0	0	10	10	0	0	0
-RequirementUsage::requirementDefinition	examples	419	419	0	0	419	419	0	0	0
+RequirementUsage::requirementDefinition	examples	438	438	0	0	438	438	0	0	0
 RequirementUsage::requirementDefinition	manual-examples	109	109	0	0	109	109	0	0	0
 RequirementUsage::stakeholderParameter	training	22	4	18	0	22	4	18	0	0
 RequirementUsage::stakeholderParameter	pilot-examples	138	4	132	2	139	4	135	0	0
 RequirementUsage::stakeholderParameter	pilot-validation	47	2	45	0	46	2	44	0	0
 RequirementUsage::stakeholderParameter	spec-examples	43	2	15	26	36	2	34	0	0
 RequirementUsage::stakeholderParameter	testdata	10	2	8	0	10	2	8	0	0
-RequirementUsage::stakeholderParameter	examples	419	1	418	0	419	1	418	0	0
+RequirementUsage::stakeholderParameter	examples	438	1	437	0	438	1	437	0	0
 RequirementUsage::stakeholderParameter	manual-examples	109	0	80	29	109	0	109	0	0
 RequirementUsage::subjectParameter	training	22	16	6	0	22	22	0	0	0
 RequirementUsage::subjectParameter	pilot-examples	138	65	71	2	139	139	0	0	0
 RequirementUsage::subjectParameter	pilot-validation	47	22	25	0	46	46	0	0	0
 RequirementUsage::subjectParameter	spec-examples	43	4	13	26	36	34	0	2	0
 RequirementUsage::subjectParameter	testdata	10	2	8	0	10	10	0	0	0
-RequirementUsage::subjectParameter	examples	419	131	288	0	419	419	0	0	0
+RequirementUsage::subjectParameter	examples	438	131	307	0	438	438	0	0	0
 RequirementUsage::subjectParameter	manual-examples	109	17	63	29	109	109	0	0	0
 RequirementUsage::text	training	22	0	16	6	22	6	16	0	0
 RequirementUsage::text	pilot-examples	138	0	106	32	139	32	107	0	0
 RequirementUsage::text	pilot-validation	47	0	33	14	46	14	32	0	0
 RequirementUsage::text	spec-examples	43	0	39	4	36	4	32	0	0
 RequirementUsage::text	testdata	10	0	6	4	10	4	6	0	0
-RequirementUsage::text	examples	419	0	392	27	419	27	392	0	0
+RequirementUsage::text	examples	438	0	411	27	438	27	411	0	0
 RequirementUsage::text	manual-examples	109	0	67	42	109	42	67	0	0
 RequirementVerificationMembership::ownedRequirement	training	1	1	0	0	1	1	0	0	0
 RequirementVerificationMembership::ownedRequirement	pilot-examples	4	4	0	0	4	4	0	0	0
@@ -1701,7 +1701,7 @@ Specialization::owningType	pilot-validation	1478	1478	0	0	1386	1386	0	0	0
 Specialization::owningType	kerml-examples	1316	1300	16	0	1311	1295	0	16	0
 Specialization::owningType	spec-examples	1521	1501	20	0	1633	1613	0	20	0
 Specialization::owningType	testdata	280	280	0	0	277	277	0	0	0
-Specialization::owningType	examples	7003	7001	2	0	6917	6915	0	2	0
+Specialization::owningType	examples	7165	7163	2	0	7079	7077	0	2	0
 Specialization::owningType	probes	8	8	0	0	8	8	0	0	0
 Specialization::owningType	manual-examples	1182	1182	0	0	1182	1182	0	0	0
 StakeholderMembership::ownedStakeholderParameter	training	3	3	0	0	3	3	0	0	0
@@ -1779,7 +1779,7 @@ Step::behavior	pilot-validation	1429	1422	7	0	1394	1394	0	0	0
 Step::behavior	kerml-examples	821	820	1	0	845	845	0	0	0
 Step::behavior	spec-examples	1292	1143	28	121	1632	1438	194	0	0
 Step::behavior	testdata	281	275	6	0	304	290	14	0	0
-Step::behavior	examples	7666	7538	128	0	7604	7604	0	0	0
+Step::behavior	examples	7760	7632	128	0	7698	7698	0	0	0
 Step::behavior	probes	3	3	0	0	3	3	0	0	0
 Step::behavior	manual-examples	1307	1304	3	0	1301	1301	0	0	0
 Step::parameter	training	1112	787	325	0	1098	1020	78	0	0
@@ -1788,7 +1788,7 @@ Step::parameter	pilot-validation	1429	921	508	0	1394	1275	119	0	0
 Step::parameter	kerml-examples	821	245	576	0	845	812	33	0	0
 Step::parameter	spec-examples	1292	688	604	0	1632	1217	415	0	0
 Step::parameter	testdata	281	132	149	0	304	262	42	0	0
-Step::parameter	examples	7666	3768	3898	0	7604	7097	507	0	0
+Step::parameter	examples	7760	3826	3934	0	7698	7188	510	0	0
 Step::parameter	probes	3	2	1	0	3	3	0	0	0
 Step::parameter	manual-examples	1307	631	676	0	1301	1289	12	0	0
 Subclassification::owningClassifier	training	37	37	0	0	31	31	0	0	0
@@ -1797,7 +1797,7 @@ Subclassification::owningClassifier	pilot-validation	88	88	0	0	69	69	0	0	0
 Subclassification::owningClassifier	kerml-examples	148	148	0	0	151	147	0	4	0
 Subclassification::owningClassifier	spec-examples	107	107	0	0	124	120	0	4	0
 Subclassification::owningClassifier	testdata	27	27	0	0	27	27	0	0	0
-Subclassification::owningClassifier	examples	252	252	0	0	253	252	0	1	0
+Subclassification::owningClassifier	examples	253	253	0	0	254	253	0	1	0
 Subclassification::owningClassifier	probes	7	7	0	0	7	7	0	0	0
 Subclassification::owningClassifier	manual-examples	96	96	0	0	96	96	0	0	0
 SubjectMembership::ownedSubjectParameter	training	31	31	0	0	31	31	0	0	0
@@ -1813,7 +1813,7 @@ Subsetting::owningFeature	pilot-validation	640	640	0	0	605	605	0	0	0
 Subsetting::owningFeature	kerml-examples	591	584	7	0	590	583	0	7	0
 Subsetting::owningFeature	spec-examples	779	771	8	0	836	828	0	8	0
 Subsetting::owningFeature	testdata	50	50	0	0	46	46	0	0	0
-Subsetting::owningFeature	examples	3397	3396	1	0	3311	3310	0	1	0
+Subsetting::owningFeature	examples	3485	3484	1	0	3399	3398	0	1	0
 Subsetting::owningFeature	probes	1	1	0	0	1	1	0	0	0
 Subsetting::owningFeature	manual-examples	756	756	0	0	756	756	0	0	0
 TransitionFeatureMembership::transitionFeature	training	35	35	0	0	35	35	0	0	0
@@ -1871,7 +1871,7 @@ Type::differencingType	pilot-validation	5478	0	5478	0	5619	0	5619	0	0
 Type::differencingType	kerml-examples	3072	5	3067	0	3204	5	3199	0	0
 Type::differencingType	spec-examples	4571	1	4570	0	6446	1	6445	0	0
 Type::differencingType	testdata	1077	0	1077	0	1163	0	1163	0	0
-Type::differencingType	examples	25505	0	25505	0	26492	0	26492	0	0
+Type::differencingType	examples	25798	0	25798	0	26802	0	26802	0	0
 Type::differencingType	probes	15	0	15	0	15	0	15	0	0
 Type::differencingType	manual-examples	3642	0	3642	0	3710	0	3710	0	0
 Type::directedFeature	training	4612	1264	3345	3	4842	1354	3488	0	0
@@ -1880,7 +1880,7 @@ Type::directedFeature	pilot-validation	5478	1465	4013	0	5619	1523	4096	0	0
 Type::directedFeature	kerml-examples	3072	871	2198	3	3204	959	2245	0	0
 Type::directedFeature	spec-examples	4571	1151	2657	763	6446	1441	5005	0	0
 Type::directedFeature	testdata	1077	304	763	10	1163	319	844	0	0
-Type::directedFeature	examples	25505	7943	17559	3	26492	8397	18095	0	0
+Type::directedFeature	examples	25798	8034	17761	3	26802	8488	18314	0	0
 Type::directedFeature	probes	15	3	12	0	15	3	12	0	0
 Type::directedFeature	manual-examples	3642	1445	2151	46	3710	1511	2199	0	0
 Type::endFeature	training	4612	178	4431	3	4842	229	4613	0	0
@@ -1889,7 +1889,7 @@ Type::endFeature	pilot-validation	5478	159	5319	0	5619	192	5427	0	0
 Type::endFeature	kerml-examples	3072	150	2919	3	3204	158	3046	0	0
 Type::endFeature	spec-examples	4571	180	3628	763	6446	265	6181	0	0
 Type::endFeature	testdata	1077	23	1044	10	1163	26	1137	0	0
-Type::endFeature	examples	25505	819	24683	3	26492	1045	25447	0	0
+Type::endFeature	examples	25798	819	24976	3	26802	1045	25757	0	0
 Type::endFeature	probes	15	0	15	0	15	0	15	0	0
 Type::endFeature	manual-examples	3642	29	3567	46	3710	33	3677	0	0
 Type::feature	training	4612	3574	1035	3	4842	4834	8	0	0
@@ -1898,7 +1898,7 @@ Type::feature	pilot-validation	5478	4172	1306	0	5619	5593	26	0	0
 Type::feature	kerml-examples	3072	2190	879	3	3204	3197	7	0	0
 Type::feature	spec-examples	4571	2887	921	763	6446	5384	1062	0	0
 Type::feature	testdata	1077	829	238	10	1163	1129	34	0	0
-Type::feature	examples	25505	20055	5447	3	26492	26425	67	0	0
+Type::feature	examples	25798	20291	5504	3	26802	26729	73	0	0
 Type::feature	probes	15	11	4	0	15	15	0	0	0
 Type::feature	manual-examples	3642	2770	826	46	3710	3707	3	0	0
 Type::featureMembership	training	4612	3574	1035	3	4842	4834	8	0	0
@@ -1907,7 +1907,7 @@ Type::featureMembership	pilot-validation	5478	4172	1306	0	5619	5593	26	0	0
 Type::featureMembership	kerml-examples	3072	2190	879	3	3204	3197	7	0	0
 Type::featureMembership	spec-examples	4571	2887	921	763	6446	5384	1062	0	0
 Type::featureMembership	testdata	1077	829	238	10	1163	1129	34	0	0
-Type::featureMembership	examples	25505	20055	5447	3	26492	26425	67	0	0
+Type::featureMembership	examples	25798	20291	5504	3	26802	26729	73	0	0
 Type::featureMembership	probes	15	11	4	0	15	15	0	0	0
 Type::featureMembership	manual-examples	3642	2770	826	46	3710	3707	3	0	0
 Type::inheritedFeature	training	4612	3571	1038	3	4842	4842	0	0	0
@@ -1916,7 +1916,7 @@ Type::inheritedFeature	pilot-validation	5478	4166	1312	0	5619	5618	1	0	0
 Type::inheritedFeature	kerml-examples	3072	1966	1103	3	3204	3203	1	0	0
 Type::inheritedFeature	spec-examples	4571	2766	1042	763	6446	5390	1056	0	0
 Type::inheritedFeature	testdata	1077	818	249	10	1163	1138	25	0	0
-Type::inheritedFeature	examples	25505	19967	5535	3	26492	26446	46	0	0
+Type::inheritedFeature	examples	25798	20203	5592	3	26802	26750	52	0	0
 Type::inheritedFeature	probes	15	11	4	0	15	15	0	0	0
 Type::inheritedFeature	manual-examples	3642	2770	826	46	3710	3710	0	0	0
 Type::inheritedMembership	training	4612	3571	1038	3	4842	4842	0	0	0
@@ -1925,7 +1925,7 @@ Type::inheritedMembership	pilot-validation	5478	4167	1311	0	5619	5619	0	0	0
 Type::inheritedMembership	kerml-examples	3072	2077	992	3	3204	3203	1	0	0
 Type::inheritedMembership	spec-examples	4571	2772	1036	763	6446	5390	1056	0	0
 Type::inheritedMembership	testdata	1077	821	246	10	1163	1138	25	0	0
-Type::inheritedMembership	examples	25505	20004	5498	3	26492	26447	45	0	0
+Type::inheritedMembership	examples	25798	20240	5555	3	26802	26751	51	0	0
 Type::inheritedMembership	probes	15	11	4	0	15	15	0	0	0
 Type::inheritedMembership	manual-examples	3642	2770	826	46	3710	3710	0	0	0
 Type::input	training	4612	705	3904	3	4842	759	4083	0	0
@@ -1934,7 +1934,7 @@ Type::input	pilot-validation	5478	719	4759	0	5619	738	4881	0	0
 Type::input	kerml-examples	3072	188	2881	3	3204	224	2980	0	0
 Type::input	spec-examples	4571	470	3338	763	6446	571	5875	0	0
 Type::input	testdata	1077	154	913	10	1163	150	1013	0	0
-Type::input	examples	25505	3173	22329	3	26492	3333	23159	0	0
+Type::input	examples	25798	3193	22602	3	26802	3353	23449	0	0
 Type::input	probes	15	1	14	0	15	1	14	0	0
 Type::input	manual-examples	3642	666	2930	46	3710	731	2979	0	0
 Type::intersectingType	training	4612	0	4612	0	4842	0	4842	0	0
@@ -1943,7 +1943,7 @@ Type::intersectingType	pilot-validation	5478	0	5478	0	5619	0	5619	0	0
 Type::intersectingType	kerml-examples	3072	4	3068	0	3204	4	3200	0	0
 Type::intersectingType	spec-examples	4571	1	4570	0	6446	1	6445	0	0
 Type::intersectingType	testdata	1077	0	1077	0	1163	0	1163	0	0
-Type::intersectingType	examples	25505	0	25505	0	26492	0	26492	0	0
+Type::intersectingType	examples	25798	0	25798	0	26802	0	26802	0	0
 Type::intersectingType	probes	15	0	15	0	15	0	15	0	0
 Type::intersectingType	manual-examples	3642	0	3642	0	3710	0	3710	0	0
 Type::isConjugated	training	4612	4612	0	0	4842	4842	0	0	0
@@ -1952,7 +1952,7 @@ Type::isConjugated	pilot-validation	5478	5478	0	0	5619	5619	0	0	0
 Type::isConjugated	kerml-examples	3072	3072	0	0	3204	3204	0	0	0
 Type::isConjugated	spec-examples	4571	4571	0	0	6446	6446	0	0	0
 Type::isConjugated	testdata	1077	1077	0	0	1163	1163	0	0	0
-Type::isConjugated	examples	25505	25505	0	0	26492	26492	0	0	0
+Type::isConjugated	examples	25798	25798	0	0	26802	26802	0	0	0
 Type::isConjugated	probes	15	15	0	0	15	15	0	0	0
 Type::isConjugated	manual-examples	3642	3642	0	0	3710	3710	0	0	0
 Type::multiplicity	training	4612	457	4155	0	4842	643	0	4199	0
@@ -1961,7 +1961,7 @@ Type::multiplicity	pilot-validation	5478	524	4954	0	5619	686	0	4933	0
 Type::multiplicity	kerml-examples	3072	336	2736	0	3204	335	0	2869	0
 Type::multiplicity	spec-examples	4571	441	4130	0	6446	719	0	5727	0
 Type::multiplicity	testdata	1077	87	990	0	1163	115	0	1048	0
-Type::multiplicity	examples	25505	2655	22850	0	26492	3389	0	23103	0
+Type::multiplicity	examples	25798	2658	23140	0	26802	3403	0	23399	0
 Type::multiplicity	probes	15	0	15	0	15	0	0	15	0
 Type::multiplicity	manual-examples	3642	191	3451	0	3710	205	0	3505	0
 Type::output	training	4612	1134	3475	3	4842	1123	3719	0	0
@@ -1970,7 +1970,7 @@ Type::output	pilot-validation	5478	1403	4075	0	5619	1367	4252	0	0
 Type::output	kerml-examples	3072	813	2256	3	3204	905	2299	0	0
 Type::output	spec-examples	4571	1028	2780	763	6446	1258	5188	0	0
 Type::output	testdata	1077	287	780	10	1163	287	876	0	0
-Type::output	examples	25505	7491	18011	3	26492	7765	18727	0	0
+Type::output	examples	25798	7582	18213	3	26802	7856	18946	0	0
 Type::output	probes	15	3	12	0	15	3	12	0	0
 Type::output	manual-examples	3642	1444	2152	46	3710	1502	2208	0	0
 Type::ownedConjugator	training	4612	8	4604	0	4842	8	0	4834	0
@@ -1979,7 +1979,7 @@ Type::ownedConjugator	pilot-validation	5478	26	5452	0	5619	26	0	5593	0
 Type::ownedConjugator	kerml-examples	3072	6	3066	0	3204	6	0	3198	0
 Type::ownedConjugator	spec-examples	4571	8	4563	0	6446	8	0	6438	0
 Type::ownedConjugator	testdata	1077	9	1068	0	1163	9	0	1154	0
-Type::ownedConjugator	examples	25505	22	25483	0	26492	22	0	26470	0
+Type::ownedConjugator	examples	25798	22	25776	0	26802	22	0	26780	0
 Type::ownedConjugator	probes	15	0	15	0	15	0	0	15	0
 Type::ownedConjugator	manual-examples	3642	3	3639	0	3710	3	0	3707	0
 Type::ownedDifferencing	training	4612	0	4612	0	4842	0	4842	0	0
@@ -1988,7 +1988,7 @@ Type::ownedDifferencing	pilot-validation	5478	0	5478	0	5619	0	5619	0	0
 Type::ownedDifferencing	kerml-examples	3072	5	3067	0	3204	5	3199	0	0
 Type::ownedDifferencing	spec-examples	4571	1	4570	0	6446	1	6445	0	0
 Type::ownedDifferencing	testdata	1077	0	1077	0	1163	0	1163	0	0
-Type::ownedDifferencing	examples	25505	0	25505	0	26492	0	26492	0	0
+Type::ownedDifferencing	examples	25798	0	25798	0	26802	0	26802	0	0
 Type::ownedDifferencing	probes	15	0	15	0	15	0	15	0	0
 Type::ownedDifferencing	manual-examples	3642	0	3642	0	3710	0	3710	0	0
 Type::ownedDisjoining	training	4612	0	4612	0	4842	0	4842	0	0
@@ -1997,7 +1997,7 @@ Type::ownedDisjoining	pilot-validation	5478	0	5478	0	5619	0	5619	0	0
 Type::ownedDisjoining	kerml-examples	3072	6	3066	0	3204	6	3198	0	0
 Type::ownedDisjoining	spec-examples	4571	3	4568	0	6446	3	6443	0	0
 Type::ownedDisjoining	testdata	1077	0	1077	0	1163	0	1163	0	0
-Type::ownedDisjoining	examples	25505	0	25505	0	26492	0	26492	0	0
+Type::ownedDisjoining	examples	25798	0	25798	0	26802	0	26802	0	0
 Type::ownedDisjoining	probes	15	0	15	0	15	0	15	0	0
 Type::ownedDisjoining	manual-examples	3642	0	3642	0	3710	0	3710	0	0
 Type::ownedEndFeature	training	4612	155	4457	0	4842	154	4688	0	0
@@ -2006,7 +2006,7 @@ Type::ownedEndFeature	pilot-validation	5478	145	5333	0	5619	142	5477	0	0
 Type::ownedEndFeature	kerml-examples	3072	137	2935	0	3204	137	3067	0	0
 Type::ownedEndFeature	spec-examples	4571	189	4382	0	6446	210	6236	0	0
 Type::ownedEndFeature	testdata	1077	21	1056	0	1163	21	1142	0	0
-Type::ownedEndFeature	examples	25505	779	24726	0	26492	779	25713	0	0
+Type::ownedEndFeature	examples	25798	779	25019	0	26802	779	26023	0	0
 Type::ownedEndFeature	probes	15	0	15	0	15	0	15	0	0
 Type::ownedEndFeature	manual-examples	3642	29	3613	0	3710	29	3681	0	0
 Type::ownedFeature	training	4612	1376	3236	0	4842	1453	3389	0	0
@@ -2015,7 +2015,7 @@ Type::ownedFeature	pilot-validation	5478	1588	3890	0	5619	1655	3964	0	0
 Type::ownedFeature	kerml-examples	3072	632	2440	0	3204	667	2537	0	0
 Type::ownedFeature	spec-examples	4571	1344	3227	0	6446	1415	5031	0	0
 Type::ownedFeature	testdata	1077	245	832	0	1163	258	905	0	0
-Type::ownedFeature	examples	25505	6512	18993	0	26492	6729	19763	0	0
+Type::ownedFeature	examples	25798	6614	19184	0	26802	6831	19971	0	0
 Type::ownedFeature	probes	15	3	12	0	15	3	12	0	0
 Type::ownedFeature	manual-examples	3642	974	2668	0	3710	1005	2705	0	0
 Type::ownedFeatureMembership	training	4612	1376	3236	0	4842	1453	3389	0	0
@@ -2024,7 +2024,7 @@ Type::ownedFeatureMembership	pilot-validation	5478	1588	3890	0	5619	1655	3964	0	
 Type::ownedFeatureMembership	kerml-examples	3072	632	2440	0	3204	667	2537	0	0
 Type::ownedFeatureMembership	spec-examples	4571	1344	3227	0	6446	1416	5030	0	0
 Type::ownedFeatureMembership	testdata	1077	245	832	0	1163	258	905	0	0
-Type::ownedFeatureMembership	examples	25505	6512	18993	0	26492	6729	19763	0	0
+Type::ownedFeatureMembership	examples	25798	6614	19184	0	26802	6831	19971	0	0
 Type::ownedFeatureMembership	probes	15	3	12	0	15	3	12	0	0
 Type::ownedFeatureMembership	manual-examples	3642	974	2668	0	3710	1005	2705	0	0
 Type::ownedIntersecting	training	4612	0	4612	0	4842	0	4842	0	0
@@ -2033,7 +2033,7 @@ Type::ownedIntersecting	pilot-validation	5478	0	5478	0	5619	0	5619	0	0
 Type::ownedIntersecting	kerml-examples	3072	4	3068	0	3204	4	3200	0	0
 Type::ownedIntersecting	spec-examples	4571	1	4570	0	6446	1	6445	0	0
 Type::ownedIntersecting	testdata	1077	0	1077	0	1163	0	1163	0	0
-Type::ownedIntersecting	examples	25505	0	25505	0	26492	0	26492	0	0
+Type::ownedIntersecting	examples	25798	0	25798	0	26802	0	26802	0	0
 Type::ownedIntersecting	probes	15	0	15	0	15	0	15	0	0
 Type::ownedIntersecting	manual-examples	3642	0	3642	0	3710	0	3710	0	0
 Type::ownedSpecialization	training	4612	1140	3472	0	4842	1070	3772	0	0
@@ -2042,7 +2042,7 @@ Type::ownedSpecialization	pilot-validation	5478	1421	4057	0	5619	1335	4284	0	0
 Type::ownedSpecialization	kerml-examples	3072	1091	1981	0	3204	1087	2117	0	0
 Type::ownedSpecialization	spec-examples	4571	1321	3250	0	6446	1412	5034	0	0
 Type::ownedSpecialization	testdata	1077	276	801	0	1163	273	890	0	0
-Type::ownedSpecialization	examples	25505	6954	18551	0	26492	6868	19624	0	0
+Type::ownedSpecialization	examples	25798	7110	18688	0	26802	7024	19778	0	0
 Type::ownedSpecialization	probes	15	8	7	0	15	8	7	0	0
 Type::ownedSpecialization	manual-examples	3642	1182	2460	0	3710	1182	2528	0	0
 Type::ownedUnioning	training	4612	0	4612	0	4842	0	4842	0	0
@@ -2051,7 +2051,7 @@ Type::ownedUnioning	pilot-validation	5478	0	5478	0	5619	0	5619	0	0
 Type::ownedUnioning	kerml-examples	3072	21	3051	0	3204	21	3183	0	0
 Type::ownedUnioning	spec-examples	4571	3	4568	0	6446	3	6443	0	0
 Type::ownedUnioning	testdata	1077	0	1077	0	1163	0	1163	0	0
-Type::ownedUnioning	examples	25505	1	25504	0	26492	1	26491	0	0
+Type::ownedUnioning	examples	25798	1	25797	0	26802	1	26801	0	0
 Type::ownedUnioning	probes	15	0	15	0	15	0	15	0	0
 Type::ownedUnioning	manual-examples	3642	0	3642	0	3710	0	3710	0	0
 Type::unioningType	training	4612	0	4612	0	4842	0	4842	0	0
@@ -2060,7 +2060,7 @@ Type::unioningType	pilot-validation	5478	0	5478	0	5619	0	5619	0	0
 Type::unioningType	kerml-examples	3072	21	3051	0	3204	21	3183	0	0
 Type::unioningType	spec-examples	4571	0	4568	3	6446	3	6443	0	0
 Type::unioningType	testdata	1077	0	1077	0	1163	0	1163	0	0
-Type::unioningType	examples	25505	1	25504	0	26492	1	26491	0	0
+Type::unioningType	examples	25798	1	25797	0	26802	1	26801	0	0
 Type::unioningType	probes	15	0	15	0	15	0	15	0	0
 Type::unioningType	manual-examples	3642	0	3642	0	3710	0	3710	0	0
 TypeFeaturing::owningFeatureOfType	kerml-examples	73	72	1	0	73	72	0	1	0
@@ -2074,7 +2074,7 @@ Usage::definition	pilot-validation	2064	1996	62	6	2012	2012	0	0	0
 Usage::definition	kerml-examples	4	4	0	0	0	0	0	0	0
 Usage::definition	spec-examples	1574	1119	74	381	2002	1806	196	0	0
 Usage::definition	testdata	358	331	18	9	377	361	16	0	0
-Usage::definition	examples	9669	9354	281	34	9672	9672	0	0	0
+Usage::definition	examples	9830	9515	281	34	9833	9833	0	0	0
 Usage::definition	probes	1	1	0	0	1	1	0	0	0
 Usage::definition	manual-examples	789	782	7	0	789	789	0	0	0
 Usage::directedUsage	training	1835	313	1519	3	1821	346	1475	0	0
@@ -2083,7 +2083,7 @@ Usage::directedUsage	pilot-validation	2064	306	1758	0	2012	315	1697	0	0
 Usage::directedUsage	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::directedUsage	spec-examples	1574	187	945	442	2002	257	1745	0	0
 Usage::directedUsage	testdata	358	43	306	9	377	43	334	0	0
-Usage::directedUsage	examples	9669	1399	8267	3	9672	1448	8224	0	0
+Usage::directedUsage	examples	9830	1419	8408	3	9833	1468	8365	0	0
 Usage::directedUsage	probes	1	0	1	0	1	0	1	0	0
 Usage::directedUsage	manual-examples	789	177	566	46	789	206	583	0	0
 Usage::isReference	training	1835	1835	0	0	1821	1821	0	0	0
@@ -2092,7 +2092,7 @@ Usage::isReference	pilot-validation	2064	2064	0	0	2012	2012	0	0	0
 Usage::isReference	kerml-examples	4	4	0	0	0	0	0	0	0
 Usage::isReference	spec-examples	1574	1574	0	0	2002	2002	0	0	0
 Usage::isReference	testdata	358	358	0	0	377	377	0	0	0
-Usage::isReference	examples	9669	9669	0	0	9672	9672	0	0	0
+Usage::isReference	examples	9830	9830	0	0	9833	9833	0	0	0
 Usage::isReference	probes	1	1	0	0	1	1	0	0	0
 Usage::isReference	manual-examples	789	789	0	0	789	789	0	0	0
 Usage::mayTimeVary	training	1835	1835	0	0	1821	1821	0	0	0
@@ -2101,7 +2101,7 @@ Usage::mayTimeVary	pilot-validation	2064	2064	0	0	2012	2012	0	0	0
 Usage::mayTimeVary	kerml-examples	4	4	0	0	0	0	0	0	0
 Usage::mayTimeVary	spec-examples	1574	1574	0	0	2002	2002	0	0	0
 Usage::mayTimeVary	testdata	358	358	0	0	377	377	0	0	0
-Usage::mayTimeVary	examples	9669	9669	0	0	9672	9672	0	0	0
+Usage::mayTimeVary	examples	9830	9830	0	0	9833	9833	0	0	0
 Usage::mayTimeVary	probes	1	1	0	0	1	1	0	0	0
 Usage::mayTimeVary	manual-examples	789	789	0	0	789	789	0	0	0
 Usage::nestedAction	training	1835	93	1742	0	1821	93	1728	0	0
@@ -2110,7 +2110,7 @@ Usage::nestedAction	pilot-validation	2064	104	1960	0	2012	104	1908	0	0
 Usage::nestedAction	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedAction	spec-examples	1574	86	1488	0	2002	82	1920	0	0
 Usage::nestedAction	testdata	358	21	337	0	377	21	356	0	0
-Usage::nestedAction	examples	9669	267	9402	0	9672	267	9405	0	0
+Usage::nestedAction	examples	9830	268	9562	0	9833	268	9565	0	0
 Usage::nestedAction	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedAction	manual-examples	789	41	748	0	789	41	748	0	0
 Usage::nestedAllocation	training	1835	1	1834	0	1821	1	1820	0	0
@@ -2119,7 +2119,7 @@ Usage::nestedAllocation	pilot-validation	2064	2	2062	0	2012	2	2010	0	0
 Usage::nestedAllocation	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedAllocation	spec-examples	1574	1	1573	0	2002	1	2001	0	0
 Usage::nestedAllocation	testdata	358	0	358	0	377	0	377	0	0
-Usage::nestedAllocation	examples	9669	0	9669	0	9672	0	9672	0	0
+Usage::nestedAllocation	examples	9830	0	9830	0	9833	0	9833	0	0
 Usage::nestedAllocation	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedAllocation	manual-examples	789	0	789	0	789	0	789	0	0
 Usage::nestedAnalysisCase	training	1835	1	1834	0	1821	1	1820	0	0
@@ -2128,7 +2128,7 @@ Usage::nestedAnalysisCase	pilot-validation	2064	2	2062	0	2012	2	2010	0	0
 Usage::nestedAnalysisCase	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedAnalysisCase	spec-examples	1574	0	1574	0	2002	0	2002	0	0
 Usage::nestedAnalysisCase	testdata	358	0	358	0	377	0	377	0	0
-Usage::nestedAnalysisCase	examples	9669	0	9669	0	9672	0	9672	0	0
+Usage::nestedAnalysisCase	examples	9830	0	9830	0	9833	0	9833	0	0
 Usage::nestedAnalysisCase	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedAnalysisCase	manual-examples	789	0	789	0	789	0	789	0	0
 Usage::nestedAttribute	training	1835	29	1806	0	1821	29	1792	0	0
@@ -2137,7 +2137,7 @@ Usage::nestedAttribute	pilot-validation	2064	29	2035	0	2012	29	1983	0	0
 Usage::nestedAttribute	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedAttribute	spec-examples	1574	13	1561	0	2002	13	1989	0	0
 Usage::nestedAttribute	testdata	358	3	355	0	377	3	374	0	0
-Usage::nestedAttribute	examples	9669	309	9360	0	9672	309	9363	0	0
+Usage::nestedAttribute	examples	9830	309	9521	0	9833	309	9524	0	0
 Usage::nestedAttribute	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedAttribute	manual-examples	789	84	705	0	789	84	705	0	0
 Usage::nestedCalculation	training	1835	6	1829	0	1821	6	1815	0	0
@@ -2146,7 +2146,7 @@ Usage::nestedCalculation	pilot-validation	2064	8	2056	0	2012	8	2004	0	0
 Usage::nestedCalculation	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedCalculation	spec-examples	1574	9	1565	0	2002	9	1993	0	0
 Usage::nestedCalculation	testdata	358	0	358	0	377	0	377	0	0
-Usage::nestedCalculation	examples	9669	59	9610	0	9672	59	9613	0	0
+Usage::nestedCalculation	examples	9830	60	9770	0	9833	60	9773	0	0
 Usage::nestedCalculation	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedCalculation	manual-examples	789	34	755	0	789	34	755	0	0
 Usage::nestedCase	training	1835	3	1832	0	1821	3	1818	0	0
@@ -2155,7 +2155,7 @@ Usage::nestedCase	pilot-validation	2064	4	2060	0	2012	4	2008	0	0
 Usage::nestedCase	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedCase	spec-examples	1574	6	1568	0	2002	4	1998	0	0
 Usage::nestedCase	testdata	358	0	358	0	377	0	377	0	0
-Usage::nestedCase	examples	9669	1	9668	0	9672	1	9671	0	0
+Usage::nestedCase	examples	9830	1	9829	0	9833	1	9832	0	0
 Usage::nestedCase	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedCase	manual-examples	789	0	789	0	789	0	789	0	0
 Usage::nestedConcern	training	1835	1	1834	0	1821	1	1820	0	0
@@ -2164,7 +2164,7 @@ Usage::nestedConcern	pilot-validation	2064	1	2063	0	2012	1	2011	0	0
 Usage::nestedConcern	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedConcern	spec-examples	1574	0	1574	0	2002	1	2001	0	0
 Usage::nestedConcern	testdata	358	0	358	0	377	0	377	0	0
-Usage::nestedConcern	examples	9669	0	9669	0	9672	0	9672	0	0
+Usage::nestedConcern	examples	9830	0	9830	0	9833	0	9833	0	0
 Usage::nestedConcern	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedConcern	manual-examples	789	0	789	0	789	0	789	0	0
 Usage::nestedConnection	training	1835	37	1798	0	1821	37	1784	0	0
@@ -2173,7 +2173,7 @@ Usage::nestedConnection	pilot-validation	2064	37	2027	0	2012	37	1975	0	0
 Usage::nestedConnection	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedConnection	spec-examples	1574	15	1559	0	2002	14	1988	0	0
 Usage::nestedConnection	testdata	358	4	354	0	377	4	373	0	0
-Usage::nestedConnection	examples	9669	55	9614	0	9672	55	9617	0	0
+Usage::nestedConnection	examples	9830	55	9775	0	9833	55	9778	0	0
 Usage::nestedConnection	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedConnection	manual-examples	789	4	785	0	789	4	785	0	0
 Usage::nestedConstraint	training	1835	17	1818	0	1821	17	1804	0	0
@@ -2182,7 +2182,7 @@ Usage::nestedConstraint	pilot-validation	2064	31	2033	0	2012	31	1981	0	0
 Usage::nestedConstraint	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedConstraint	spec-examples	1574	18	1556	0	2002	12	1990	0	0
 Usage::nestedConstraint	testdata	358	0	358	0	377	0	377	0	0
-Usage::nestedConstraint	examples	9669	61	9608	0	9672	61	9611	0	0
+Usage::nestedConstraint	examples	9830	65	9765	0	9833	65	9768	0	0
 Usage::nestedConstraint	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedConstraint	manual-examples	789	61	728	0	789	61	728	0	0
 Usage::nestedEnumeration	training	1835	0	1835	0	1821	0	1821	0	0
@@ -2191,7 +2191,7 @@ Usage::nestedEnumeration	pilot-validation	2064	0	2064	0	2012	0	2012	0	0
 Usage::nestedEnumeration	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedEnumeration	spec-examples	1574	0	1574	0	2002	0	2002	0	0
 Usage::nestedEnumeration	testdata	358	0	358	0	377	0	377	0	0
-Usage::nestedEnumeration	examples	9669	0	9669	0	9672	0	9672	0	0
+Usage::nestedEnumeration	examples	9830	0	9830	0	9833	0	9833	0	0
 Usage::nestedEnumeration	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedEnumeration	manual-examples	789	0	789	0	789	0	789	0	0
 Usage::nestedFlow	training	1835	13	1822	0	1821	13	1808	0	0
@@ -2200,7 +2200,7 @@ Usage::nestedFlow	pilot-validation	2064	6	2058	0	2012	6	2006	0	0
 Usage::nestedFlow	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedFlow	spec-examples	1574	1	1573	0	2002	1	2001	0	0
 Usage::nestedFlow	testdata	358	0	358	0	377	0	377	0	0
-Usage::nestedFlow	examples	9669	1	9668	0	9672	1	9671	0	0
+Usage::nestedFlow	examples	9830	1	9829	0	9833	1	9832	0	0
 Usage::nestedFlow	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedFlow	manual-examples	789	0	789	0	789	0	789	0	0
 Usage::nestedInterface	training	1835	2	1833	0	1821	2	1819	0	0
@@ -2209,7 +2209,7 @@ Usage::nestedInterface	pilot-validation	2064	3	2061	0	2012	3	2009	0	0
 Usage::nestedInterface	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedInterface	spec-examples	1574	0	1574	0	2002	0	2002	0	0
 Usage::nestedInterface	testdata	358	0	358	0	377	0	377	0	0
-Usage::nestedInterface	examples	9669	1	9668	0	9672	1	9671	0	0
+Usage::nestedInterface	examples	9830	1	9829	0	9833	1	9832	0	0
 Usage::nestedInterface	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedInterface	manual-examples	789	0	789	0	789	0	789	0	0
 Usage::nestedItem	training	1835	114	1721	0	1821	114	1707	0	0
@@ -2218,7 +2218,7 @@ Usage::nestedItem	pilot-validation	2064	130	1934	0	2012	130	1882	0	0
 Usage::nestedItem	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedItem	spec-examples	1574	25	1549	0	2002	22	1980	0	0
 Usage::nestedItem	testdata	358	7	351	0	377	7	370	0	0
-Usage::nestedItem	examples	9669	107	9562	0	9672	107	9565	0	0
+Usage::nestedItem	examples	9830	116	9714	0	9833	116	9717	0	0
 Usage::nestedItem	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedItem	manual-examples	789	36	753	0	789	36	753	0	0
 Usage::nestedMetadata	training	1835	20	1815	0	1821	27	1794	0	0
@@ -2227,7 +2227,7 @@ Usage::nestedMetadata	pilot-validation	2064	34	2030	0	2012	52	1960	0	0
 Usage::nestedMetadata	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedMetadata	spec-examples	1574	3	1571	0	2002	4	1998	0	0
 Usage::nestedMetadata	testdata	358	8	350	0	377	22	355	0	0
-Usage::nestedMetadata	examples	9669	435	9234	0	9672	738	8934	0	0
+Usage::nestedMetadata	examples	9830	474	9356	0	9833	777	9056	0	0
 Usage::nestedMetadata	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedMetadata	manual-examples	789	15	774	0	789	15	774	0	0
 Usage::nestedOccurrence	training	1835	245	1590	0	1821	245	1576	0	0
@@ -2236,7 +2236,7 @@ Usage::nestedOccurrence	pilot-validation	2064	279	1785	0	2012	279	1733	0	0
 Usage::nestedOccurrence	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedOccurrence	spec-examples	1574	142	1432	0	2002	134	1868	0	0
 Usage::nestedOccurrence	testdata	358	26	332	0	377	26	351	0	0
-Usage::nestedOccurrence	examples	9669	452	9217	0	9672	452	9220	0	0
+Usage::nestedOccurrence	examples	9830	463	9367	0	9833	463	9370	0	0
 Usage::nestedOccurrence	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedOccurrence	manual-examples	789	133	656	0	789	133	656	0	0
 Usage::nestedPart	training	1835	82	1753	0	1821	82	1739	0	0
@@ -2245,7 +2245,7 @@ Usage::nestedPart	pilot-validation	2064	127	1937	0	2012	127	1885	0	0
 Usage::nestedPart	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedPart	spec-examples	1574	25	1549	0	2002	22	1980	0	0
 Usage::nestedPart	testdata	358	4	354	0	377	4	373	0	0
-Usage::nestedPart	examples	9669	99	9570	0	9672	99	9573	0	0
+Usage::nestedPart	examples	9830	107	9723	0	9833	107	9726	0	0
 Usage::nestedPart	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedPart	manual-examples	789	36	753	0	789	36	753	0	0
 Usage::nestedPort	training	1835	19	1816	0	1821	19	1802	0	0
@@ -2254,7 +2254,7 @@ Usage::nestedPort	pilot-validation	2064	39	2025	0	2012	39	1973	0	0
 Usage::nestedPort	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedPort	spec-examples	1574	10	1564	0	2002	10	1992	0	0
 Usage::nestedPort	testdata	358	0	358	0	377	0	377	0	0
-Usage::nestedPort	examples	9669	15	9654	0	9672	15	9657	0	0
+Usage::nestedPort	examples	9830	15	9815	0	9833	15	9818	0	0
 Usage::nestedPort	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedPort	manual-examples	789	3	786	0	789	3	786	0	0
 Usage::nestedReference	training	1835	319	1516	0	1821	321	1500	0	0
@@ -2263,7 +2263,7 @@ Usage::nestedReference	pilot-validation	2064	376	1688	0	2012	376	1636	0	0
 Usage::nestedReference	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedReference	spec-examples	1574	315	1259	0	2002	322	1680	0	0
 Usage::nestedReference	testdata	358	52	306	0	377	52	325	0	0
-Usage::nestedReference	examples	9669	1922	7747	0	9672	1922	7750	0	0
+Usage::nestedReference	examples	9830	1965	7865	0	9833	1965	7868	0	0
 Usage::nestedReference	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedReference	manual-examples	789	123	666	0	789	123	666	0	0
 Usage::nestedRendering	training	1835	4	1831	0	1821	4	1817	0	0
@@ -2272,7 +2272,7 @@ Usage::nestedRendering	pilot-validation	2064	3	2061	0	2012	3	2009	0	0
 Usage::nestedRendering	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedRendering	spec-examples	1574	2	1572	0	2002	2	2000	0	0
 Usage::nestedRendering	testdata	358	0	358	0	377	0	377	0	0
-Usage::nestedRendering	examples	9669	21	9648	0	9672	21	9651	0	0
+Usage::nestedRendering	examples	9830	21	9809	0	9833	21	9812	0	0
 Usage::nestedRendering	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedRendering	manual-examples	789	1	788	0	789	1	788	0	0
 Usage::nestedRequirement	training	1835	6	1829	0	1821	6	1815	0	0
@@ -2281,7 +2281,7 @@ Usage::nestedRequirement	pilot-validation	2064	15	2049	0	2012	15	1997	0	0
 Usage::nestedRequirement	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedRequirement	spec-examples	1574	14	1560	0	2002	8	1994	0	0
 Usage::nestedRequirement	testdata	358	0	358	0	377	0	377	0	0
-Usage::nestedRequirement	examples	9669	46	9623	0	9672	46	9626	0	0
+Usage::nestedRequirement	examples	9830	50	9780	0	9833	50	9783	0	0
 Usage::nestedRequirement	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedRequirement	manual-examples	789	61	728	0	789	61	728	0	0
 Usage::nestedState	training	1835	9	1826	0	1821	9	1812	0	0
@@ -2290,7 +2290,7 @@ Usage::nestedState	pilot-validation	2064	27	2037	0	2012	27	1985	0	0
 Usage::nestedState	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedState	spec-examples	1574	3	1571	0	2002	4	1998	0	0
 Usage::nestedState	testdata	358	2	356	0	377	2	375	0	0
-Usage::nestedState	examples	9669	26	9643	0	9672	26	9646	0	0
+Usage::nestedState	examples	9830	26	9804	0	9833	26	9807	0	0
 Usage::nestedState	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedState	manual-examples	789	3	786	0	789	3	786	0	0
 Usage::nestedTransition	training	1835	9	1826	0	1821	9	1812	0	0
@@ -2299,7 +2299,7 @@ Usage::nestedTransition	pilot-validation	2064	11	2053	0	2012	11	2001	0	0
 Usage::nestedTransition	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedTransition	spec-examples	1574	0	1574	0	2002	0	2002	0	0
 Usage::nestedTransition	testdata	358	0	358	0	377	0	377	0	0
-Usage::nestedTransition	examples	9669	23	9646	0	9672	23	9649	0	0
+Usage::nestedTransition	examples	9830	23	9807	0	9833	23	9810	0	0
 Usage::nestedTransition	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedTransition	manual-examples	789	2	787	0	789	2	787	0	0
 Usage::nestedUsage	training	1835	526	1309	0	1821	528	1293	0	0
@@ -2308,7 +2308,7 @@ Usage::nestedUsage	pilot-validation	2064	595	1469	0	2012	595	1417	0	0
 Usage::nestedUsage	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedUsage	spec-examples	1574	437	1137	0	2002	443	1559	0	0
 Usage::nestedUsage	testdata	358	72	286	0	377	72	305	0	0
-Usage::nestedUsage	examples	9669	2460	7209	0	9672	2460	7212	0	0
+Usage::nestedUsage	examples	9830	2504	7326	0	9833	2504	7329	0	0
 Usage::nestedUsage	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedUsage	manual-examples	789	264	525	0	789	264	525	0	0
 Usage::nestedUseCase	training	1835	2	1833	0	1821	2	1819	0	0
@@ -2317,7 +2317,7 @@ Usage::nestedUseCase	pilot-validation	2064	2	2062	0	2012	2	2010	0	0
 Usage::nestedUseCase	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedUseCase	spec-examples	1574	4	1570	0	2002	3	1999	0	0
 Usage::nestedUseCase	testdata	358	0	358	0	377	0	377	0	0
-Usage::nestedUseCase	examples	9669	1	9668	0	9672	1	9671	0	0
+Usage::nestedUseCase	examples	9830	1	9829	0	9833	1	9832	0	0
 Usage::nestedUseCase	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedUseCase	manual-examples	789	0	789	0	789	0	789	0	0
 Usage::nestedVerificationCase	training	1835	0	1835	0	1821	0	1821	0	0
@@ -2326,7 +2326,7 @@ Usage::nestedVerificationCase	pilot-validation	2064	0	2064	0	2012	0	2012	0	0
 Usage::nestedVerificationCase	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedVerificationCase	spec-examples	1574	1	1573	0	2002	0	2002	0	0
 Usage::nestedVerificationCase	testdata	358	0	358	0	377	0	377	0	0
-Usage::nestedVerificationCase	examples	9669	0	9669	0	9672	0	9672	0	0
+Usage::nestedVerificationCase	examples	9830	0	9830	0	9833	0	9833	0	0
 Usage::nestedVerificationCase	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedVerificationCase	manual-examples	789	0	789	0	789	0	789	0	0
 Usage::nestedView	training	1835	2	1833	0	1821	2	1819	0	0
@@ -2335,7 +2335,7 @@ Usage::nestedView	pilot-validation	2064	1	2063	0	2012	1	2011	0	0
 Usage::nestedView	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedView	spec-examples	1574	0	1574	0	2002	0	2002	0	0
 Usage::nestedView	testdata	358	0	358	0	377	0	377	0	0
-Usage::nestedView	examples	9669	3	9666	0	9672	3	9669	0	0
+Usage::nestedView	examples	9830	3	9827	0	9833	3	9830	0	0
 Usage::nestedView	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedView	manual-examples	789	0	789	0	789	0	789	0	0
 Usage::nestedViewpoint	training	1835	0	1835	0	1821	0	1821	0	0
@@ -2344,7 +2344,7 @@ Usage::nestedViewpoint	pilot-validation	2064	0	2064	0	2012	0	2012	0	0
 Usage::nestedViewpoint	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedViewpoint	spec-examples	1574	0	1574	0	2002	1	2001	0	0
 Usage::nestedViewpoint	testdata	358	0	358	0	377	0	377	0	0
-Usage::nestedViewpoint	examples	9669	0	9669	0	9672	0	9672	0	0
+Usage::nestedViewpoint	examples	9830	0	9830	0	9833	0	9833	0	0
 Usage::nestedViewpoint	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedViewpoint	manual-examples	789	0	789	0	789	0	789	0	0
 Usage::owningDefinition	training	1835	433	1402	0	1821	424	0	1397	0
@@ -2353,7 +2353,7 @@ Usage::owningDefinition	pilot-validation	2064	345	1719	0	2012	314	0	1698	0
 Usage::owningDefinition	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::owningDefinition	spec-examples	1574	486	1088	0	2002	531	0	1471	0
 Usage::owningDefinition	testdata	358	134	224	0	377	134	0	243	0
-Usage::owningDefinition	examples	9669	3027	6642	0	9672	3027	0	6645	0
+Usage::owningDefinition	examples	9830	3030	6800	0	9833	3030	0	6803	0
 Usage::owningDefinition	probes	1	1	0	0	1	1	0	0	0
 Usage::owningDefinition	manual-examples	789	182	607	0	789	182	0	607	0
 Usage::owningUsage	training	1835	1164	671	0	1821	1166	0	655	0
@@ -2362,7 +2362,7 @@ Usage::owningUsage	pilot-validation	2064	1389	675	0	2012	1389	0	623	0
 Usage::owningUsage	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::owningUsage	spec-examples	1574	818	756	0	2002	825	0	1177	0
 Usage::owningUsage	testdata	358	131	227	0	377	131	0	246	0
-Usage::owningUsage	examples	9669	5110	4559	0	9672	5113	0	4559	0
+Usage::owningUsage	examples	9830	5212	4618	0	9833	5215	0	4618	0
 Usage::owningUsage	probes	1	0	1	0	1	0	0	1	0
 Usage::owningUsage	manual-examples	789	503	286	0	789	503	0	286	0
 Usage::usage	training	1835	1328	504	3	1821	1549	272	0	0
@@ -2371,7 +2371,7 @@ Usage::usage	pilot-validation	2064	1548	516	0	2012	1684	328	0	0
 Usage::usage	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::usage	spec-examples	1574	637	495	442	2002	1102	900	0	0
 Usage::usage	testdata	358	250	99	9	377	279	98	0	0
-Usage::usage	examples	9669	5861	3805	3	9672	6607	3065	0	0
+Usage::usage	examples	9830	5978	3849	3	9833	6723	3110	0	0
 Usage::usage	probes	1	1	0	0	1	1	0	0	0
 Usage::usage	manual-examples	789	453	290	46	789	505	284	0	0
 Usage::variant	training	1835	1	1834	0	1821	1	1820	0	0
@@ -2380,7 +2380,7 @@ Usage::variant	pilot-validation	2064	11	2053	0	2012	11	2001	0	0
 Usage::variant	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::variant	spec-examples	1574	1	1573	0	2002	1	2001	0	0
 Usage::variant	testdata	358	0	358	0	377	0	377	0	0
-Usage::variant	examples	9669	5	9664	0	9672	5	9667	0	0
+Usage::variant	examples	9830	5	9825	0	9833	5	9828	0	0
 Usage::variant	probes	1	0	1	0	1	0	1	0	0
 Usage::variant	manual-examples	789	0	789	0	789	0	789	0	0
 Usage::variantMembership	training	1835	1	1834	0	1821	1	1820	0	0
@@ -2389,7 +2389,7 @@ Usage::variantMembership	pilot-validation	2064	11	2053	0	2012	11	2001	0	0
 Usage::variantMembership	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::variantMembership	spec-examples	1574	1	1573	0	2002	1	2001	0	0
 Usage::variantMembership	testdata	358	0	358	0	377	0	377	0	0
-Usage::variantMembership	examples	9669	5	9664	0	9672	5	9667	0	0
+Usage::variantMembership	examples	9830	5	9825	0	9833	5	9828	0	0
 Usage::variantMembership	probes	1	0	1	0	1	0	1	0	0
 Usage::variantMembership	manual-examples	789	0	789	0	789	0	789	0	0
 UseCaseDefinition::includedUseCase	training	3	0	3	0	3	0	3	0	0
