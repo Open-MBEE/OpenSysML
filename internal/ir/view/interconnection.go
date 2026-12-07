@@ -319,6 +319,9 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 			w.pin(node, sym, member, PortUndirected, false, r.inheritedGeometryOf(w.view, sym, member, w.out))
 			port := &node.Ports[len(node.Ports)-1]
 			port.Kind = declKind(member)
+			if n := len(node.Children); n > 0 {
+				port.AfterChild = node.Children[n-1].ID
+			}
 			if w.mixed {
 				port.Membership = w.r.membership(w.view, node, port, member, w.out)
 			}
@@ -369,8 +372,8 @@ func (w *featureWalk) pinPorts(node *Node, sym *symbols.Symbol) {
 func (r *Renderer) membership(view *symbols.Symbol, node *Node, port *Port, member *symbols.Symbol, out *Rendering) *PortMembership {
 	edge := Edge{From: node.ID, To: port.ID, Origin: port.Origin, Route: r.routeOf(view, member, out), Style: r.styleOf(view, member, out)}
 	r.memberEdge(member, &edge)
-	return &PortMembership{before: len(node.Children),
-		Edge: EdgeData{From: edge.From, To: edge.To, Label: edge.Label, ToLabel: edge.ToLabel, Kind: edge.Kind, Origin: edge.Origin, Route: edge.Route, Style: edge.Style}}
+	return &PortMembership{Edge: EdgeData{From: edge.From, To: edge.To, Label: edge.Label, ToLabel: edge.ToLabel, Kind: edge.Kind,
+		Origin: edge.Origin, Route: edge.Route, Style: edge.Style}}
 }
 
 // borderPort reports whether member is a port the usage sym declares and draws on its

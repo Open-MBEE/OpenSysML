@@ -1,6 +1,8 @@
 package view
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -561,14 +563,18 @@ func (w *mixedWalk) membershipEdges() {
 	walk = func(node *Node, inBehavior bool) {
 		owner, inBehavior := drawn[node], inBehavior || w.behaviors[node]
 		draws := owner != nil && !inBehavior && !caseNodeKind(node.Kind)
-		// pins places the memberships of the ports node pins that are declared before its
-		// child at index — after its last child, when it has no such child — each after the
-		// membership drawn before it; a node that draws no membership of a child draws none
-		// of a port.
-		pins := func(index int) {
+		// pins places the memberships of the ports node pins that are declared right after
+		// its child of that ID, or before every child for "", each after the membership
+		// drawn before it; a node that draws no membership of a child draws none of a port.
+		pins := func(afterChild string) {
 			for i := range node.Ports {
 				membership := node.Ports[i].Membership
-				if membership == nil || membership.before != index && (index < len(node.Children) || membership.before < index) {
+				if membership == nil {
+					continue
+				}
+				// A port declared after a child the node no longer has comes before every child.
+				if after := node.Ports[i].AfterChild; after != afterChild && (afterChild != "" ||
+					slices.ContainsFunc(node.Children, func(child *Node) bool { return child.ID == after })) {
 					continue
 				}
 				if !draws {
@@ -578,8 +584,8 @@ func (w *mixedWalk) membershipEdges() {
 				membership.After, last = last, &membership.Edge
 			}
 		}
-		for i, child := range node.Children {
-			pins(i)
+		pins("")
+		for _, child := range node.Children {
 			member := drawn[child]
 			if draws && member != nil && declaredUnder(owner, member) && !parameterSymbol(node, child) {
 				edge := Edge{From: node.ID, To: child.ID, Origin: symbolOrigin(member),
@@ -590,8 +596,8 @@ func (w *mixedWalk) membershipEdges() {
 				last = followed(edge)
 			}
 			walk(child, inBehavior)
+			pins(child.ID)
 		}
-		pins(len(node.Children))
 	}
 	for _, root := range w.out.Roots {
 		walk(root, false)

@@ -155,27 +155,30 @@ func TestRenderMixedKeepsTheMembershipEdgeOfADeclaredPort(t *testing.T) {
 	}
 }
 
-// The membership edges of a mixed rendering come in the order the members are declared,
-// owner by owner, after the connectors. A port a part declares is a pin in the rendering, so
-// its membership edge is not among the rendering's own; the result places it where the port
-// is declared: before the part's first other member, between two, or after the last, and
-// not after every other edge.
+// The nodes and the membership edges of a mixed rendering come in the order the members are
+// declared, owner by owner, the edges after the connectors. A port a part declares is a pin
+// in the rendering, so neither its node nor its membership edge is among the rendering's own;
+// the result places both where the port is declared: before the part's first other member,
+// between two, or after the last, and not the node before every other member and the edge
+// after every other edge.
 func TestRenderMixedKeepsMembershipEdgesInDeclarationOrder(t *testing.T) {
 	for _, row := range []struct {
 		name, members string
-		want          []string
+		want, nodes   []string
 	}{
 		{"ports around a child", `
         part a { port lead; part inner; port last; }
         part b { part deep; port tail; }`,
-			[]string{"Demo::rig > a", "a > lead", "a > inner", "a > last", "Demo::rig > b", "b > deep", "b > tail"}},
+			[]string{"Demo::rig > a", "a > lead", "a > inner", "a > last", "Demo::rig > b", "b > deep", "b > tail"},
+			[]string{"Demo::rig", "a", "lead", "inner", "last", "b", "deep", "tail"}},
 		{"a port first, after a connector", `
         port lead;
         part a { port out1; }
         part b { port in1; part deep; }
         connect a.out1 to b.in1;
         port trail;`,
-			[]string{"out1 > in1", "Demo::rig > lead", "Demo::rig > a", "a > out1", "Demo::rig > b", "b > in1", "b > deep", "Demo::rig > trail"}},
+			[]string{"out1 > in1", "Demo::rig > lead", "Demo::rig > a", "a > out1", "Demo::rig > b", "b > in1", "b > deep", "Demo::rig > trail"},
+			[]string{"Demo::rig", "lead", "a", "out1", "b", "in1", "deep", "trail"}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			s, docURI := renderServer(t, "mixed-membership-order.sysml", `package Demo {
@@ -190,12 +193,18 @@ func TestRenderMixedKeepsMembershipEdgesInDeclarationOrder(t *testing.T) {
 			for _, node := range res.Nodes {
 				names[node.ID] = node.Name
 			}
-			var got []string
+			var got, nodes []string
 			for _, edge := range res.Edges {
 				got = append(got, names[edge.From]+" > "+names[edge.To])
 			}
 			if !slices.Equal(got, row.want) {
 				t.Errorf("mixed: edges in order\n got %q\nwant %q", got, row.want)
+			}
+			for _, node := range res.Nodes {
+				nodes = append(nodes, node.Name)
+			}
+			if !slices.Equal(nodes, row.nodes) {
+				t.Errorf("mixed: nodes in order\n got %q\nwant %q", nodes, row.nodes)
 			}
 		})
 	}
