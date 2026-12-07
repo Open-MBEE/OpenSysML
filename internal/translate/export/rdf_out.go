@@ -3834,7 +3834,7 @@ func (e *encoder) linkedElement(name *ast.QualifiedName, sym *symbols.Symbol, ok
 }
 
 // linked is the declaration and qualified name of the element a symbol names,
-// declared or effectively, here or in the standard library; a `first x` label
+// by its name or its short name, declared or effectively, here or in the standard library; a `first x` label
 // stands for the member x reaches past it, and a loop variable names none.
 func (e *encoder) linked(sym *symbols.Symbol, ok bool) (ast.Node, string, bool) {
 	if !ok || sym == nil {
@@ -3856,7 +3856,7 @@ func (e *encoder) linked(sym *symbols.Symbol, ok bool) (ast.Node, string, bool) 
 		e.claimLibrary(sym, fqn)
 		return sym.Decl, fqn, true
 	}
-	if name, _ := naming.DeclaredNameAndMembers(sym.Decl); !name.Named && !sym.EffectiveName() {
+	if name, _ := naming.DeclaredNameAndMembers(sym.Decl); !name.Named && !sym.EffectiveName() && !sym.HasShortName() {
 		return nil, "", false
 	}
 	return sym.Decl, fqn, true

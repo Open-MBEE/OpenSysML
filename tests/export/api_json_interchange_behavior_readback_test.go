@@ -16,6 +16,8 @@ func TestBehaviorStatementsReadBackFromInterchange(t *testing.T) {
 		name, model, want string
 		// laid is what the notation written from the elements alone states, whole lines.
 		laid string
+		// validates has the notation read back analysed, which must report nothing.
+		validates bool
 	}{
 		{
 			name:  "entry action beside a state",
@@ -201,6 +203,76 @@ func TestBehaviorStatementsReadBackFromInterchange(t *testing.T) {
 			want:  "loop action <t1> {",
 		},
 		{
+			name:      "if action whose short-named branch performs itself",
+			model:     "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; if x > 1 action <t1> { perform t1; } }\n}\n",
+			want:      "if x > 1 action <t1> {",
+			laid:      "            perform t1;\n",
+			validates: true,
+		},
+		{
+			name:      "if action whose short-named else branch performs itself",
+			model:     "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; if x > 1 { perform q; } else action <t1> { perform t1; } }\n}\n",
+			want:      "else action <t1> {",
+			laid:      "            perform t1;\n",
+			validates: true,
+		},
+		{
+			name:      "while loop whose short-named body performs itself",
+			model:     "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; while x > 1 action <t1> { perform t1; } }\n}\n",
+			want:      "while x > 1 action <t1> {",
+			laid:      "            perform t1;\n",
+			validates: true,
+		},
+		{
+			name:      "for loop whose short-named body performs itself",
+			model:     "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; for i in (1, 2) action <t1> { perform t1; } }\n}\n",
+			want:      "action <t1> {",
+			laid:      "            perform t1;\n",
+			validates: true,
+		},
+		{
+			name:      "loop whose short-named body performs itself",
+			model:     "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; loop action <t1> { perform t1; } until x > 5; }\n}\n",
+			want:      "loop action <t1> {",
+			laid:      "            perform t1;\n",
+			validates: true,
+		},
+		{
+			name:      "if action whose short-named branch performs itself by the name an outer member has",
+			model:     "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; if x > 1 action <q> { perform q; } }\n}\n",
+			want:      "if x > 1 action <q> {",
+			laid:      "            perform q;\n",
+			validates: true,
+		},
+		{
+			name:      "if action whose short-named else branch performs itself by the name an outer member has",
+			model:     "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; if x > 1 { perform q; } else action <q> { perform q; } }\n}\n",
+			want:      "else action <q> {",
+			laid:      "            perform q;\n",
+			validates: true,
+		},
+		{
+			name:      "while loop whose short-named body performs itself by the name an outer member has",
+			model:     "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; while x > 1 action <q> { perform q; } }\n}\n",
+			want:      "while x > 1 action <q> {",
+			laid:      "            perform q;\n",
+			validates: true,
+		},
+		{
+			name:      "for loop whose short-named body performs itself by the name an outer member has",
+			model:     "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; for i in (1, 2) action <q> { perform q; } }\n}\n",
+			want:      "action <q> {",
+			laid:      "            perform q;\n",
+			validates: true,
+		},
+		{
+			name:      "loop whose short-named body performs itself by the name an outer member has",
+			model:     "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; loop action <q> { perform q; } until x > 5; }\n}\n",
+			want:      "loop action <q> {",
+			laid:      "            perform q;\n",
+			validates: true,
+		},
+		{
 			name:  "named if action whose named branches and else if perform an outer member",
 			model: "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; action top if x > 3 action a1 { perform q; } else if x > 1 action a2 { perform q; } else action a3 { perform q; } }\n}\n",
 			want:  "else if x > 1 action a2 {",
@@ -256,6 +328,9 @@ func TestBehaviorStatementsReadBackFromInterchange(t *testing.T) {
 				}
 				if options.Interchange && !strings.Contains(string(back), row.laid) {
 					t.Errorf("%s: the notation written from the elements should be %q\n%s", name, row.laid, back)
+				}
+				if diagnostics := diagnosticMessages("m.sysml", back); row.validates && len(diagnostics) > 0 {
+					t.Errorf("%s: the notation read back should analyse clean:\n%s\n%s", name, strings.Join(diagnostics, "\n"), back)
 				}
 				again, err := convert.ConvertWith("m.sysml", back, convert.FormatSysML, convert.FormatAPIJSON, options)
 				if err != nil {

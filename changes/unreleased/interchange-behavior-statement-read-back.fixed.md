@@ -22,3 +22,6 @@
 - A branch or loop body that declares only a short name and refers to a member outside it
   (`if c action <t> { perform q; }`, and the same for an `else` branch and a `while`, `for` or
   `loop` body) reads back from `-interchange -id uuid`, where it was refused.
+- A reference to an element that declares only a short name (`action <t> { perform t; }`, also as a
+  branch or loop body) reads back from `-interchange` by that short name. It was written as
+  `perform '@0';`, which does not validate, or refused.
