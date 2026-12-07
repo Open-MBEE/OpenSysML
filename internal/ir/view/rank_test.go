@@ -220,3 +220,34 @@ func TestRankOfANestedViewLeavesTheOuterViewUnranked(t *testing.T) {
 		t.Errorf("rank links = %v, want none", links)
 	}
 }
+
+// A mixed rendering regroups its structures after they are ranked; the order
+// and the links follow the ranks all the same.
+func TestMixedRenderingKeepsRankOrder(t *testing.T) {
+	rendering := render(t, "ranked-siblings.sysml", "Ranked::mixed")
+	if rendering.Kind != KindMixed {
+		t.Fatalf("kind = %s, want mixed", rendering.Kind)
+	}
+	sys := findNode(t, rendering.Roots, "Ranked::sys")
+	var names []string
+	for _, child := range sys.Children {
+		if child.Rank != 0 {
+			names = append(names, child.Name)
+		}
+	}
+	if want := []string{"a", "b", "c"}; !slices.Equal(names, want) {
+		t.Fatalf("ranked siblings = %v, want %v", names, want)
+	}
+	for i, child := range sys.Children[:len(names)] {
+		if child.Name != names[i] {
+			t.Fatalf("siblings start %v, want the ranked %v first", childNames(sys)[:len(names)], names)
+		}
+	}
+	id := func(name string) string { return findNode(t, rendering.Roots, name).ID }
+	links := rendering.rankLinks()
+	for _, want := range []rankLink{{id("a"), id("c")}, {id("b"), id("c")}} {
+		if !slices.Contains(links, want) {
+			t.Errorf("rank links = %v, want %v among them", links, want)
+		}
+	}
+}

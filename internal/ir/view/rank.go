@@ -128,6 +128,33 @@ type rankLink struct {
 	From, To string
 }
 
+// rerank puts siblings regrouped after they were ranked back in rank order,
+// the unranked last, and numbers them anew, under every node.
+func rerank(siblings []*Node) {
+	slices.SortStableFunc(siblings, func(a, b *Node) int {
+		switch {
+		case a.Rank == b.Rank:
+			return 0
+		case a.Rank == 0:
+			return 1
+		case b.Rank == 0:
+			return -1
+		}
+		return a.Rank - b.Rank
+	})
+	number, last := 0, 0
+	for _, node := range siblings {
+		if node.Rank != 0 {
+			if node.Rank != last {
+				last = node.Rank
+				number++
+			}
+			node.Rank = number
+		}
+		rerank(node.Children)
+	}
+}
+
 // rankLinks are the unseen links keeping ranked siblings in order in a layered
 // drawing: each node of a rank to each of the next, the last rank to the unranked.
 func (r *Rendering) rankLinks() []rankLink {
