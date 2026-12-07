@@ -575,6 +575,10 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 				}
 				continue
 			}
+			if sibling, shared := siblingRedeclaring(params, param, env); shared && param.Default == 0 && sibling.Owner != link {
+				// A second input redefining the same inherited input inherits its default as the first did.
+				param.Default, param.Owner = sibling.Default, sibling.Owner
+			}
 			index[param.Name] = len(params)
 			params = append(params, param)
 		}
@@ -685,9 +689,34 @@ func redeclaredInputs(index map[string]int, params []program.CalcParam, param pr
 	_, named := index[param.Name]
 	redefined := append([]int{at}, alsoRedeclared(index, param.Sym, at, unnamed || !named, env)...)
 	redefined = slices.DeleteFunc(redefined, func(other int) bool {
-		return params[other].Owner == param.Owner && params[other].Sym != param.Sym && params[other].Name != param.Name
+		return declaringCalc(params[other]) == declaringCalc(param) && params[other].Sym != param.Sym && params[other].Name != param.Name
 	})
 	return slices.Sorted(slices.Values(redefined))
+}
+
+// declaringCalc is the calc whose body declares param: its Owner is where its default was
+// written, a general's when the declaration binds none and inherits one.
+func declaringCalc(param program.CalcParam) *symbols.Symbol {
+	if len(param.Declarations) == 0 {
+		return param.Owner
+	}
+	return param.Declarations[len(param.Declarations)-1].Owner
+}
+
+// siblingRedeclaring finds the input param's own calc declared before it that redefines
+// an inherited input param redefines too.
+func siblingRedeclaring(params []program.CalcParam, param program.CalcParam, env CalcEnv) (program.CalcParam, bool) {
+	targets := append(env.Semantics.RedefinedFeatures(param.Sym), env.Semantics.ImplicitParameterRedefinitions(param.Sym)...)
+	at := slices.IndexFunc(params, func(other program.CalcParam) bool {
+		return other.Sym != param.Sym && declaringCalc(other) == declaringCalc(param) &&
+			slices.ContainsFunc(other.Declarations, func(declared program.CalcMember) bool {
+				return slices.Contains(targets, declared.Feature)
+			})
+	})
+	if at < 0 {
+		return program.CalcParam{}, false
+	}
+	return params[at], true
 }
 
 // redeclaredInput is redeclaredIndex for an input, which stating neither a name the chain
