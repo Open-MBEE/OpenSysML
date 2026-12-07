@@ -399,8 +399,8 @@ SuccessionAsUsage::membership	8	symbol-51
 SuccessionAsUsage::relatedElement	40	export-57
 SuccessionAsUsage::relatedFeature	40	export-57
 SuccessionAsUsage::source	31	export-57
-SuccessionAsUsage::sourceFeature	36	export-09
-SuccessionAsUsage::target	27	export-57
+SuccessionAsUsage::sourceFeature	35	export-09
+SuccessionAsUsage::target	33	export-57
 SuccessionAsUsage::targetFeature	33	export-10
 TransitionUsage::member	15	symbol-51
 TransitionUsage::membership	16	symbol-51

@@ -423,9 +423,9 @@ root examples/spec-examples: models 474, skipped 37, matched 12882, unmatched 23
   ConnectionUsage::connectionDefinition: equal 11, different 6, symbol-missing 0, symbol-extra 1
   Connector::association: equal 79, different 81, symbol-missing 0, symbol-extra 6
   Connector::defaultFeaturingType: equal 163, different 3, symbol-missing 0, symbol-extra 0
-  Connector::relatedFeature: equal 100, different 51, symbol-missing 15, symbol-extra 0
-  Connector::sourceFeature: equal 99, different 52, symbol-missing 15, symbol-extra 0
-  Connector::targetFeature: equal 107, different 44, symbol-missing 15, symbol-extra 0
+  Connector::relatedFeature: equal 100, different 52, symbol-missing 14, symbol-extra 0
+  Connector::sourceFeature: equal 99, different 53, symbol-missing 14, symbol-extra 0
+  Connector::targetFeature: equal 108, different 44, symbol-missing 14, symbol-extra 0
   ConstraintUsage::constraintDefinition: equal 34, different 21, symbol-missing 0, symbol-extra 18
   Definition::ownedAction: equal 223, different 2, symbol-missing 0, symbol-extra 0
   Definition::ownedConnection: equal 224, different 1, symbol-missing 0, symbol-extra 0
@@ -479,9 +479,9 @@ root examples/spec-examples: models 474, skipped 37, matched 12882, unmatched 23
   PartUsage::partDefinition: equal 92, different 40, symbol-missing 0, symbol-extra 23
   PortUsage::portDefinition: equal 18, different 8, symbol-missing 0, symbol-extra 13
   Relationship::ownedRelatedElement: equal 7490, different 15, symbol-missing 0, symbol-extra 0
-  Relationship::relatedElement: equal 7332, different 75, symbol-missing 19, symbol-extra 79
-  Relationship::source: equal 7426, different 64, symbol-missing 15, symbol-extra 0
-  Relationship::target: equal 7340, different 67, symbol-missing 19, symbol-extra 79
+  Relationship::relatedElement: equal 7332, different 76, symbol-missing 18, symbol-extra 79
+  Relationship::source: equal 7426, different 65, symbol-missing 14, symbol-extra 0
+  Relationship::target: equal 7341, different 67, symbol-missing 18, symbol-extra 79
   RenderingUsage::renderingDefinition: equal 3, different 0, symbol-missing 0, symbol-extra 1
   RequirementDefinition::text: equal 15, different 0, symbol-missing 1, symbol-extra 0
   RequirementUsage::requirementDefinition: equal 27, different 6, symbol-missing 0, symbol-extra 10

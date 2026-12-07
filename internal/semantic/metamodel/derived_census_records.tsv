@@ -307,7 +307,7 @@ Connector::relatedFeature	training	165	138	0	27	164	148	16	0	0
 Connector::relatedFeature	pilot-examples	454	419	0	35	455	435	20	0	0
 Connector::relatedFeature	pilot-validation	146	136	0	10	142	136	6	0	0
 Connector::relatedFeature	kerml-examples	90	88	0	2	90	89	1	0	0
-Connector::relatedFeature	spec-examples	166	114	28	24	192	177	15	0	0
+Connector::relatedFeature	spec-examples	166	115	28	23	192	177	15	0	0
 Connector::relatedFeature	testdata	16	16	0	0	16	16	0	0	0
 Connector::relatedFeature	examples	777	747	0	30	777	758	19	0	0
 Connector::relatedFeature	manual-examples	29	29	0	0	29	29	0	0	0
@@ -315,7 +315,7 @@ Connector::sourceFeature	training	165	138	0	27	164	148	0	16	0
 Connector::sourceFeature	pilot-examples	454	419	0	35	455	435	0	20	0
 Connector::sourceFeature	pilot-validation	146	136	0	10	142	136	0	6	0
 Connector::sourceFeature	kerml-examples	90	88	0	2	90	89	0	1	0
-Connector::sourceFeature	spec-examples	166	106	36	24	192	177	0	15	0
+Connector::sourceFeature	spec-examples	166	107	36	23	192	177	0	15	0
 Connector::sourceFeature	testdata	16	16	0	0	16	16	0	0	0
 Connector::sourceFeature	examples	777	747	0	30	777	758	0	19	0
 Connector::sourceFeature	manual-examples	29	29	0	0	29	29	0	0	0
@@ -323,7 +323,7 @@ Connector::targetFeature	training	165	138	0	27	164	148	16	0	0
 Connector::targetFeature	pilot-examples	454	419	0	35	455	435	20	0	0
 Connector::targetFeature	pilot-validation	146	136	0	10	142	136	6	0	0
 Connector::targetFeature	kerml-examples	90	88	0	2	90	89	1	0	0
-Connector::targetFeature	spec-examples	166	103	39	24	192	156	36	0	0
+Connector::targetFeature	spec-examples	166	103	40	23	192	156	36	0	0
 Connector::targetFeature	testdata	16	16	0	0	16	16	0	0	0
 Connector::targetFeature	examples	777	747	0	30	777	758	19	0	0
 Connector::targetFeature	manual-examples	29	29	0	0	29	29	0	0	0
@@ -1511,7 +1511,7 @@ Relationship::relatedElement	training	6738	6708	0	30	6990	6974	16	0	0
 Relationship::relatedElement	pilot-examples	23773	23716	1	56	24172	24151	21	0	0
 Relationship::relatedElement	pilot-validation	8261	8251	0	10	8355	8349	6	0	0
 Relationship::relatedElement	kerml-examples	5252	5243	4	5	5465	5463	2	0	0
-Relationship::relatedElement	spec-examples	7053	6306	65	682	8570	8538	32	0	0
+Relationship::relatedElement	spec-examples	7053	6307	65	681	8570	8538	32	0	0
 Relationship::relatedElement	testdata	1546	1536	0	10	1684	1683	1	0	0
 Relationship::relatedElement	examples	36887	36852	2	33	37882	37862	20	0	0
 Relationship::relatedElement	probes	26	26	0	0	30	30	0	0	0
@@ -1520,7 +1520,7 @@ Relationship::source	training	6738	6711	0	27	6990	6974	16	0	0
 Relationship::source	pilot-examples	23773	23737	1	35	24172	24151	21	0	0
 Relationship::source	pilot-validation	8261	8251	0	10	8355	8349	6	0	0
 Relationship::source	kerml-examples	5252	5245	5	2	5465	5463	2	0	0
-Relationship::source	spec-examples	7053	6955	74	24	8570	8538	32	0	0
+Relationship::source	spec-examples	7053	6956	74	23	8570	8538	32	0	0
 Relationship::source	testdata	1546	1546	0	0	1684	1683	1	0	0
 Relationship::source	examples	36887	36855	2	30	37882	37862	20	0	0
 Relationship::source	probes	26	26	0	0	30	30	0	0	0
@@ -1529,7 +1529,7 @@ Relationship::target	training	6738	6708	0	30	6990	6974	16	0	0
 Relationship::target	pilot-examples	23773	23695	22	56	24172	24151	21	0	0
 Relationship::target	pilot-validation	8261	8248	3	10	8355	8349	6	0	0
 Relationship::target	kerml-examples	5252	5242	5	5	5465	5463	2	0	0
-Relationship::target	spec-examples	7053	5999	372	682	8570	8505	65	0	0
+Relationship::target	spec-examples	7053	5999	373	681	8570	8505	65	0	0
 Relationship::target	testdata	1546	1516	20	10	1684	1683	1	0	0
 Relationship::target	examples	36887	36849	5	33	37882	37862	20	0	0
 Relationship::target	probes	26	26	0	0	30	30	0	0	0
