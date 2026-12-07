@@ -258,10 +258,6 @@ func (p *Parser) parseNodeBodyContext(start int, what string, ctx bodyContext) (
 		defer p.pushBodyContext(ctx)()
 		return p.parseMixedBody(), true
 	}
-	if p.atTransitionEffectStatement(start) && p.atEffectEnd() {
-		// The transition ends its effect, so the ';' is the transition's own.
-		return nil, false
-	}
 	if !p.accept2(lexer.Semicolon) && !p.atEffectStatementEnd(start) {
 		p.missingTerminator("expected ';' or '{' after "+what, "missing ';' at end of "+what, p.insertSemicolonFix())
 	}
