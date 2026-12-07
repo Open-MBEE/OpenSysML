@@ -12,8 +12,8 @@ import (
 func TestReflectiveConnectorWithUnresolvedEndRelatesResolvedEndsByPosition(t *testing.T) {
 	const src = `package P {
 		part def Host {
-			part a;
-			part b;
+			part a { out port x; }
+			part b { in port y; }
 			part c;
 			connection firstOnly connect a to missing;
 			connection secondOnly connect missing to b;
@@ -22,6 +22,10 @@ func TestReflectiveConnectorWithUnresolvedEndRelatesResolvedEndsByPosition(t *te
 			binding bound bind missing = b;
 			connection gap { end e1; end e2 ::> c; }
 			connection gapNamed { end e1 ::> missing; end e2 ::> c; }
+			connection gapInherited :> gap;
+			flow flowSource from a.x to missing.y;
+			flow flowTarget from missing.x to b.y;
+			flow flowBare from a to b.y;
 		}
 		action def Sequence {
 			action a;
@@ -38,8 +42,14 @@ func TestReflectiveConnectorWithUnresolvedEndRelatesResolvedEndsByPosition(t *te
 			"P::Host::nary":       {nil, {"P::Host::b", "P::Host::c"}},
 			"P::Host::bound":      {nil, {"P::Host::b"}},
 			// An end written with no reference has no entry, so the next end's feature is the first related one.
-			"P::Host::gap":            {{"P::Host::c"}, nil},
-			"P::Host::gapNamed":       {nil, {"P::Host::c"}},
+			"P::Host::gap":      {{"P::Host::c"}, nil},
+			"P::Host::gapNamed": {nil, {"P::Host::c"}},
+			// So has one the connector inherits.
+			"P::Host::gapInherited": {{"P::Host::c"}, nil},
+			"P::Host::flowSource":   {{"P::Host::a"}, nil},
+			"P::Host::flowTarget":   {nil, {"P::Host::b"}},
+			// A flow's bare end references nothing by construction, so it has no entry either.
+			"P::Host::flowBare":       {{"P::Host::b"}, nil},
 			"P::Sequence::firstOnly":  {{"P::Sequence::a"}, nil},
 			"P::Sequence::secondOnly": {nil, {"P::Sequence::b"}},
 		} {
@@ -48,8 +58,8 @@ func TestReflectiveConnectorWithUnresolvedEndRelatesResolvedEndsByPosition(t *te
 				// A record keeps a succession end naming nothing as it keeps one no element stands for: unanswered.
 				continue
 			}
-			if connector.Recorded() && path == "P::Host::gapNamed" {
-				// A record keeps no unresolved reference: a declared end naming nothing reads as written with none.
+			if connector.Recorded() && (path == "P::Host::gapNamed" || path == "P::Host::flowTarget") {
+				// A record keeps no unresolved reference: an end naming nothing reads as written with none.
 				continue
 			}
 			related := append(append([]string(nil), want[0]...), want[1]...)
