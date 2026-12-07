@@ -468,7 +468,7 @@ func TestSymbolDerivedReadsCapabilityIsTheNewest(t *testing.T) {
 		CapabilityInlineDocumentQuery, CapabilitySymbolNameResolution, CapabilityRenderViewForm,
 		CapabilitySymbolAnnotatingMetadata, CapabilitySymbolLookupKind, CapabilitySymbolMemberDirection,
 		CapabilityCoordinateFrameValues, CapabilityQueryResultView, CapabilityRenderNodeShape,
-		CapabilityElementPropertiesImplied, CapabilityGraphCutoffWarnings,
+		CapabilityElementPropertiesImplied, CapabilityGraphCutoffWarnings, CapabilityUnitSystem,
 		CapabilitySymbolWrittenFacts, CapabilitySymbolDerivedReads,
 	}
 	if len(all) < len(want) || !slices.Equal(all[len(all)-len(want):], want) {

@@ -123,6 +123,7 @@ fn a_qualified_value_reads_its_declaring_scope() {
             &EvalOptions {
                 context: Some("Vehicles::sedan".to_owned()),
                 subject: None,
+                ..EvalOptions::default()
             },
         )
         .unwrap_or_else(|error| panic!("scoped evaluation failed: {error}"))

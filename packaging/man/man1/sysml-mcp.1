@@ -489,7 +489,7 @@ summary (sysml \-explain).
 .TP
 .B evaluate
 runtime, sysml:read: Evaluate an expression against a parsed model (rpc
-Evaluate, sysml \-eval).
+Evaluate, sysml \-eval, sysml \-unit\-system).
 .TP
 .B evaluate_calc
 runtime, sysml:read: Evaluate a calculation definition or usage (rpc
@@ -594,6 +594,18 @@ element of a model (rpc SelfCheck, sysml \-self\-check, sysml
 .B server_info
 runtime, sysml:read: Report the service version and the capabilities it serves
 (rpc GetServerInfo).
+.TP
+.B reference_releases
+runtime, sysml:read: Name the SysML v2 / KerML release the reference tools
+answer about.
+.TP
+.B reference_lookup
+runtime, sysml:read: Look up a metamodel class, property or enumeration, or a
+standard library declaration, in a release, with its source.
+.TP
+.B reference_search
+runtime, sysml:read: Search a release's metamodel and standard library
+declarations by name.
 .TP
 .B symbol
 runtime, sysml:read: Describe one element of a parsed model (rpc GetSymbol).
@@ -782,6 +794,12 @@ Bits the magnitude of one Integer a run computes may take; Integers are
 otherwise unbounded, and a result past it, such as a large power, is refused
 before it is computed. At least 64, so every machine\-word Integer fits;
 default 1048576.
+.TP
+.B OPENSYSML_REFERENCE_REMOTE
+Set to 1 or true to let the reference_lookup and reference_search tools answer
+about a SysML v2 / KerML release other than the bundled one, downloading it by
+its tag from the pilot implementation repository on GitHub and caching it
+under the user cache directory. Unset, the tools use no network.
 .PP
 Each variable above also answers to its legacy SYSML_\-prefixed name
 (SYSML_MAX_STEPS for OPENSYSML_MAX_STEPS, and so on), which remains accepted.
