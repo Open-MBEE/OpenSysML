@@ -6343,6 +6343,12 @@ func (e *Evaluator) structureUnavailableTyping(element Element) (Reason, bool) {
 }
 
 func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[ElementKey]bool) (Value, bool, bool) {
+	if element.Symbol == nil {
+		// A library feature the structure only names is typed by the semantic model, through its symbol.
+		if base, library := e.structureLibraryBase(element); library {
+			element = base
+		}
+	}
 	key := structureElementKey(element, e.options.Structure)
 	if visiting[key] {
 		return sequence(), true, true
@@ -6528,15 +6534,7 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 					return Value{}, true, false
 				}
 				value := elementValue(ElementOf(target))
-				alreadyOwned := false
-				for _, owned := range values {
-					if owned.Kind == ElementValue &&
-						sameStructureElement(owned.Element, value.Element, e.options.Structure) {
-						alreadyOwned = true
-						break
-					}
-				}
-				if !alreadyOwned {
+				if !e.containsStructureElement(values, value.Element) {
 					values = append(values, value)
 				}
 			}
@@ -6548,6 +6546,33 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 			return Value{}, true, false
 		}
 		values = append(values, implied...)
+	}
+
+	// Semantic metadata makes its feature subset the baseType it names, with no Subsetting stated (KerML 8.3.4.12.3).
+	var metadataTypes []Value
+	metadataBases, ok := e.structureSemanticMetadataBases(element)
+	if !ok {
+		return Value{}, true, false
+	}
+	for _, base := range metadataBases {
+		if isFeature, known := e.isMetaclass(base, "Feature"); !known {
+			return Value{}, true, false
+		} else if !isFeature {
+			continue
+		}
+		types, handled, ok := e.structureFeatureTypesFrom(base, visiting)
+		if !handled || !ok {
+			return Value{}, true, false
+		}
+		metadataTypes = append(metadataTypes, types.Values...)
+	}
+	for _, typ := range metadataTypes {
+		if typ.Kind != ElementValue {
+			return Value{}, true, false
+		}
+		if !e.containsStructureElement(values, typ.Element) {
+			values = append(values, typ)
+		}
 	}
 
 	if len(chaining.Values) > 0 {
@@ -6564,8 +6589,30 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 	return e.mostSpecificFeatureTypes(values)
 }
 
+// containsStructureElement reports whether values holds element, in the form the structure gave it or as its symbol.
+func (e *Evaluator) containsStructureElement(values []Value, element Element) bool {
+	symbol := e.structureElementSymbol(element)
+	for _, value := range values {
+		if value.Kind != ElementValue {
+			continue
+		}
+		if sameStructureElement(value.Element, element, e.options.Structure) ||
+			symbol != nil && e.structureElementSymbol(value.Element) == symbol {
+			return true
+		}
+	}
+	return false
+}
+
 func (e *Evaluator) mostSpecificFeatureTypes(values []Value) (Value, bool, bool) {
-	values = uniqueStructureValueSequence(values, e.options.Structure).Values
+	// One type reached twice, as the structure's element and as its symbol, is one candidate.
+	unique := make([]Value, 0, len(values))
+	for _, value := range values {
+		if value.Kind != ElementValue || !e.containsStructureElement(unique, value.Element) {
+			unique = append(unique, value)
+		}
+	}
+	values = unique
 	if len(values) < 2 {
 		return sequence(values...), true, true
 	}
@@ -6639,6 +6686,21 @@ func (e *Evaluator) featureTypeConforms(specific, general Element) (bool, bool) 
 		supertypes, ok := e.structureOwnedSupertypes(candidate)
 		if !ok {
 			return false, false
+		}
+		if e.model != nil && e.resolver != nil && e.resolver.Index() != nil {
+			// A type conforms to the library types it specializes by implication and by its kind.
+			implied, ok := e.structureImpliedBaseFQNs(candidate)
+			if !ok {
+				return false, false
+			}
+			if metaclass, known := e.options.Structure.Metaclass(candidate); known {
+				implied = append(implied, e.model.KerMLClassifierConformanceBaseFQNs(metaclass)...)
+			}
+			for _, fqn := range implied {
+				for _, base := range e.resolver.Index().LookupQualified(fqn) {
+					queue = append(queue, ElementOf(base))
+				}
+			}
 		}
 		queue = append(queue, supertypes...)
 	}
