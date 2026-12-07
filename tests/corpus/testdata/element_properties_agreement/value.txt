@@ -144,7 +144,6 @@ FeatureTyping::target	47	export-14
 FeatureTyping::type	47	export-01
 FeatureValue::visibility	40	export-05
 FlowDefinition::relatedElement	3	export-64
-FlowEnd::type	120	export-65
 FlowUsage::connectorEnd	2	export-57
 FlowUsage::directedFeature	6	symbol-53
 FlowUsage::feature	6	symbol-51
@@ -169,11 +168,8 @@ InvocationExpression::function	42	export-57
 InvocationExpression::input	108	symbol-53
 InvocationExpression::operand	15	symbol-52
 InvocationExpression::parameter	109	symbol-54
-ItemUsage::definition	5	symbol-88
-ItemUsage::itemDefinition	5	symbol-88
-ItemUsage::occurrenceDefinition	5	symbol-88
 ItemUsage::ownedRelationship	6	symbol-03
-ItemUsage::type	10	export-01
+ItemUsage::type	5	export-01
 Membership::memberElement	38	export-56
 Membership::ownedRelatedElement	4	export-06
 Membership::owningNamespace	55	symbol-69
@@ -261,15 +257,12 @@ PartDefinition::ownedMembership	1	symbol-09
 PartDefinition::ownedRelationship	1	symbol-03
 PartDefinition::ownedUsage	1	symbol-53
 PartDefinition::usage	1	symbol-51
-PartUsage::definition	1	symbol-88
 PartUsage::feature	2	symbol-51
 PartUsage::featureMembership	2	symbol-51
-PartUsage::itemDefinition	1	symbol-88
 PartUsage::member	2	symbol-51
 PartUsage::membership	2	symbol-51
 PartUsage::name	10	export-56
 PartUsage::nestedUsage	14	symbol-53
-PartUsage::occurrenceDefinition	1	symbol-88
 PartUsage::ownedElement	14	symbol-02
 PartUsage::ownedFeature	14	symbol-53
 PartUsage::ownedFeatureMembership	14	symbol-53
@@ -277,7 +270,7 @@ PartUsage::ownedMember	14	symbol-08
 PartUsage::ownedMembership	14	symbol-09
 PartUsage::ownedRelationship	23	symbol-03
 PartUsage::qualifiedName	10	export-56
-PartUsage::type	5	export-01
+PartUsage::type	4	export-01
 PartUsage::usage	2	symbol-51
 PayloadFeature::type	3	export-01
 PerformActionUsage::declaredName	27	symbol-01
@@ -313,7 +306,7 @@ ReferenceSubsetting::relatedElement	10	export-13
 ReferenceSubsetting::subsettedFeature	10	export-08
 ReferenceSubsetting::target	10	export-14
 ReferenceUsage::declaredName	6	symbol-01
-ReferenceUsage::definition	65	export-71
+ReferenceUsage::definition	2	symbol-54
 ReferenceUsage::directedFeature	1	export-70
 ReferenceUsage::directedUsage	1	export-70
 ReferenceUsage::direction	18	export-57
@@ -343,7 +336,7 @@ ReferenceUsage::owningNamespace	4	export-03
 ReferenceUsage::owningRelationship	4	export-04
 ReferenceUsage::owningType	4	export-57
 ReferenceUsage::owningUsage	2	export-57
-ReferenceUsage::type	78	export-71
+ReferenceUsage::type	15	export-01
 ReferenceUsage::usage	31	symbol-51
 RenderingUsage::declaredName	28	symbol-01
 RenderingUsage::feature	26	symbol-51
