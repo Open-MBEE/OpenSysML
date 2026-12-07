@@ -11,9 +11,9 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 121,
+      "presentEqual": 122,
       "presentDifferent": 10,
-      "oursMissing": 1,
+      "oursMissing": 0,
       "pilotMissing": 10,
       "absentBoth": 109,
       "indeterminate": 2,
@@ -144,7 +144,7 @@
     "Multiplicity.owningType": [0,0,0,1,0,0,0],
     "Multiplicity.subsets": [0,0,0,1,0,0,0],
     "Multiplicity.textualRepresentation": [0,0,0,0,1,0,0],
-    "Multiplicity.type": [0,0,1,0,0,0,0],
+    "Multiplicity.type": [1,0,0,0,0,0,0],
     "Multiplicity.unioningType": [0,0,0,0,1,0,0],
     "Namespace.aliasIds": [0,0,0,0,1,0,0],
     "Namespace.declaredName": [0,0,0,0,1,0,0],

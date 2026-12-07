@@ -14,7 +14,7 @@
       "presentEqual": 7125,
       "presentDifferent": 625,
       "oursMissing": 531,
-      "pilotMissing": 339,
+      "pilotMissing": 343,
       "absentBoth": 6868,
       "indeterminate": 106,
       "pilotNondeterministic": 0
@@ -274,7 +274,7 @@
     "Feature.crosses": [0,0,0,4,0,0,0],
     "Feature.declaredName": [35,0,0,0,16,0,0],
     "Feature.declaredShortName": [0,0,0,0,51,0,0],
-    "Feature.definition": [0,0,0,6,0,0,0],
+    "Feature.definition": [0,0,0,10,0,0,0],
     "Feature.differencingType": [0,0,0,0,51,0,0],
     "Feature.directedFeature": [0,0,0,0,51,0,0],
     "Feature.direction": [2,0,0,0,49,0,0],
