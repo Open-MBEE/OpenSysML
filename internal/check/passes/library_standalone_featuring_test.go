@@ -39,6 +39,17 @@ func TestSubsettingALibraryFeatureFollowsItsStandaloneFeaturing(t *testing.T) {
 		{"a nested library feature without one stays accepted from any context", `package P {
 			classifier B { feature v subsets Occurrences::Occurrence::snapshots; }
 		}`, nil},
+		{"a declaration naming Base::Anything restricts nothing", `package P {
+			featuring Occurrences::Occurrence::snapshots by Base::Anything;
+			featuring Base::things by Base::Anything;
+			classifier B { feature v subsets Occurrences::Occurrence::snapshots; feature w subsets Base::things; }
+		}`, nil},
+		{"a declared type beside Base::Anything still restricts", `package P {
+			classifier T;
+			featuring Base::things by Base::Anything;
+			featuring Base::things by T;
+			class B { feature v subsets Base::things; }
+		}`, []string{"Base::things"}},
 		{"a declaration naming another library feature changes nothing", `package P {
 			classifier T;
 			featuring Base::things by T;

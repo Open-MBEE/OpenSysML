@@ -85,7 +85,7 @@ func (W8DConnectorFeaturingPass) Run(ctx *Context, name string, root *ast.RootNa
 			if len(cc.featuringRestrictions(target)) == 0 || semantics.IsVariant(target) {
 				continue
 			}
-			if w8dEndAccessible(cc, contexts, target) {
+			if w8dEndAccessible(cc, sym, contexts, target) {
 				continue
 			}
 			diags = append(diags, diag.Diagnostic{
@@ -105,12 +105,13 @@ func (W8DConnectorFeaturingPass) Run(ctx *Context, name string, root *ast.RootNa
 // connector with no featuring type (one owned by a package) reaches only
 // features that have none (FeatureUtil.canAccess: isFeaturedWithin(null)), so
 // a featured target is out of its reach however it is spelled.
-func w8dEndAccessible(cc *constraintChecker, contexts []*symbols.Symbol, target *symbols.Symbol) bool {
+func w8dEndAccessible(cc *constraintChecker, connector *symbols.Symbol, contexts []*symbols.Symbol, target *symbols.Symbol) bool {
 	if len(contexts) == 0 {
 		return false
 	}
+	owner := owningType(connector)
 	for _, t := range contexts {
-		if !cc.featuredWithin(target, t) {
+		if t == owner && !cc.featuredWithinImplied(target, t, connector) || t != owner && !cc.featuredWithin(target, t) {
 			return false
 		}
 	}

@@ -1,6 +1,8 @@
 package passes
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -82,13 +84,14 @@ func (cc *constraintChecker) checkSubsettedFeatureAccessible(sym *symbols.Symbol
 	})
 }
 
-// standaloneFeatured reports whether a standalone `featuring` declaration names feature, or a
-// first feature its declared chain leads through.
+// standaloneFeatured reports whether a standalone `featuring` declaration gives feature, or a first
+// feature its declared chain leads through, a featuring type other than Base::Anything.
 func (cc *constraintChecker) standaloneFeatured(feature *symbols.Symbol) bool {
 	seen := map[*symbols.Symbol]bool{}
 	for link := feature; link != nil && !seen[link]; link = cc.firstChainingFeature(link) {
 		seen[link] = true
-		if len(cc.model.StandaloneFeaturingTypes(link)) > 0 {
+		// Base::Anything accepts every type, so a declaration naming it restricts nothing.
+		if slices.ContainsFunc(cc.model.StandaloneFeaturingTypes(link), func(t *symbols.Symbol) bool { return !semantics.IsAnything(t) }) {
 			return true
 		}
 	}

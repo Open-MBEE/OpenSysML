@@ -341,6 +341,13 @@ func (a *featureAccess) featuredWithin(feature, t FeaturingType) bool {
 	return a.m.VariableFeaturedWithin(feature.Type, t.Type)
 }
 
+// VariableFeaturedWithinImplied is VariableFeaturedWithin for the featuring type accessor's FeatureMembership
+// in owner implies: the snapshots of owner for a variable accessor, which specialize no owning type.
+func (m *Model) VariableFeaturedWithinImplied(feature, owner, accessor *symbols.Symbol) bool {
+	t := m.impliedFeaturingType(owner, accessor, m.FeatureIsVariable(accessor))
+	return !t.Snapshots && m.VariableFeaturedWithin(feature, t.Type)
+}
+
 // VariableFeaturedWithin is the alternative of Feature::isFeaturedWithin for a variable feature, or a
 // chain starting at one: t specializes the owning type of that feature (KerML 1.1 §8.3.3.3.4).
 func (m *Model) VariableFeaturedWithin(feature, t *symbols.Symbol) bool {

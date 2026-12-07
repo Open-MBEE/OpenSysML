@@ -98,6 +98,11 @@ func TestVariableFeatureIsFeaturedWithinItsOwningType(t *testing.T) {
 		{"reference/from a specialization of the owner", "class A { var feature x featured by T; }\n\tclass C specializes A { feature v = x; }", reference, 0},
 		{"connector/inline", "class A { var feature x featured by " + s + "; var feature y featured by " + s + "; connector c from x to y; }", connector, 0},
 		{"connector/standalone", "class A { var feature x; var feature y; connector c from x to y; }" + standalone, connector, 0},
+		{"connector/by T", "class A { var feature x featured by T; var feature y featured by T; connector c from x to y; }", connector, 0},
+		// A variable connector is featured by the snapshots of its owner, which do not specialize the owner.
+		{"connector/variable, by T", "class A { var feature x featured by T; var feature y featured by T; var connector c from x to y; }", connector, 2},
+		{"connector/variable, one end by T", "class A { var feature x featured by T; var feature y; var connector c from x to y; }", connector, 1},
+		{"connector/variable, no featuring", "class A { var feature x; var feature y; var connector c from x to y; }", connector, 0},
 		{"reference/not variable, inline", "class A { feature x featured by " + s + "; feature y featured by " + s + " = x; }", reference, 1},
 		{"reference/not variable, standalone", "class A { feature x; feature y = x; }" + standalone, reference, 1},
 		{"connector/not variable, inline", "class A { feature x featured by " + s + "; feature y featured by " + s + "; connector c from x to y; }", connector, 2},

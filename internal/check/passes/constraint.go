@@ -672,13 +672,25 @@ func (cc *constraintChecker) firstChainingFeature(sym *symbols.Symbol) *symbols.
 // featuredWithin reports whether feature b is featured within type t: every featuring context of b
 // accepts t, or the model's rule for a variable feature holds (KerML 8.3.3.3.4 isFeaturedWithin).
 func (cc *constraintChecker) featuredWithin(b, t *symbols.Symbol) bool {
+	return cc.featuredWithinOr(b, t, cc.model.VariableFeaturedWithin)
+}
+
+// featuredWithinImplied is featuredWithin for the context t that accessor's membership in t implies:
+// for a variable accessor t stands for its snapshots, which the rule for a variable feature leaves out.
+func (cc *constraintChecker) featuredWithinImplied(b, t, accessor *symbols.Symbol) bool {
+	return cc.featuredWithinOr(b, t, func(b, t *symbols.Symbol) bool {
+		return cc.model.VariableFeaturedWithinImplied(b, t, accessor)
+	})
+}
+
+func (cc *constraintChecker) featuredWithinOr(b, t *symbols.Symbol, variable func(b, t *symbols.Symbol) bool) bool {
 	ctxs := cc.featuringContexts(b)
 	if len(ctxs) == 0 {
 		return false
 	}
 	for _, f := range ctxs {
 		if !semantics.IsAnything(f) && !cc.featuringContextConforms(t, f) {
-			return cc.model.VariableFeaturedWithin(b, t)
+			return variable(b, t)
 		}
 	}
 	return true
