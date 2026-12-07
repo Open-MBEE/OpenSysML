@@ -2554,7 +2554,17 @@ func (m *Model) connectorRelatedFeatures(sym *symbols.Symbol, feature string) []
 // bare end, or a declared `end e1;`, own or inherited. A record keeps no unresolved reference and reads the same.
 func (m *Model) endWritesNoReference(connector *symbols.Symbol, ends []*symbols.Symbol, paths []ConnectorEndPath, position int) bool {
 	if isFlowUsage(connector) {
-		return position >= len(paths) || len(paths[position].Features) > 0
+		usage, written := connector.Decl.(*ast.Usage)
+		if connector.Recorded() || !written || usage.FlowEnds == nil || position > 1 || usage.Keyword == "message" {
+			return position >= len(paths) || len(paths[position].Features) > 0
+		}
+		end := usage.FlowEnds.From
+		if position == 1 {
+			end = usage.FlowEnds.To
+		}
+		// The bare end's name is the flow feature its own redefines, resolved or not (SysML.xtext FlowEnd).
+		prefix, _ := ast.FlowEndSegments(end)
+		return prefix == nil
 	}
 	if position >= len(ends) || position < len(paths) {
 		return false

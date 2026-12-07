@@ -26,6 +26,7 @@ func TestReflectiveConnectorWithUnresolvedEndRelatesResolvedEndsByPosition(t *te
 			flow flowSource from a.x to missing.y;
 			flow flowTarget from missing.x to b.y;
 			flow flowBare from a to b.y;
+			flow flowBareMissing from missing to b.y;
 		}
 		action def Sequence {
 			action a;
@@ -49,9 +50,11 @@ func TestReflectiveConnectorWithUnresolvedEndRelatesResolvedEndsByPosition(t *te
 			"P::Host::flowSource":   {{"P::Host::a"}, nil},
 			"P::Host::flowTarget":   {nil, {"P::Host::b"}},
 			// A flow's bare end references nothing by construction, so it has no entry either.
-			"P::Host::flowBare":       {{"P::Host::b"}, nil},
-			"P::Sequence::firstOnly":  {{"P::Sequence::a"}, nil},
-			"P::Sequence::secondOnly": {nil, {"P::Sequence::b"}},
+			"P::Host::flowBare": {{"P::Host::b"}, nil},
+			// Whether or not its name resolves.
+			"P::Host::flowBareMissing": {{"P::Host::b"}, nil},
+			"P::Sequence::firstOnly":   {{"P::Sequence::a"}, nil},
+			"P::Sequence::secondOnly":  {nil, {"P::Sequence::b"}},
 		} {
 			connector := nestedSym(t, fixture.root, path)
 			if connector.Recorded() && connector.Kind == symbols.SymbolSuccessionUsage {
