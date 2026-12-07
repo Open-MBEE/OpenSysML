@@ -3,7 +3,9 @@ package view
 import (
 	"fmt"
 	"math"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -226,10 +228,28 @@ func TestRankOfANestedViewLeavesTheOuterViewUnranked(t *testing.T) {
 	}
 }
 
+const rankedMixedModel = `package RankedMixed {
+	use case operate;
+	view mixed {
+		expose Ranked::sys::**;
+		expose operate;
+		render OpenSysMLRenderings::asMixedDiagram;
+		@DiagramLayout::Rank about Ranked::Tier::position;
+	}
+}`
+
 // A mixed rendering regroups its structures after they are ranked; the order
 // and the links follow the ranks all the same.
 func TestMixedRenderingKeepsRankOrder(t *testing.T) {
-	rendering := render(t, "ranked-siblings.sysml", "Ranked::mixed")
+	ranked, err := os.ReadFile(filepath.Join("testdata", "ranked-siblings.sysml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, idx := loadSources(t, []string{"ranked-siblings.sysml", "mixed.sysml"}, [][]byte{ranked, []byte(rankedMixedModel)})
+	rendering, err := r.Render(lookup(t, idx, "RankedMixed::mixed"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if rendering.Kind != KindMixed {
 		t.Fatalf("kind = %s, want mixed", rendering.Kind)
 	}

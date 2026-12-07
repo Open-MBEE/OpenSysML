@@ -59,13 +59,4 @@ package Ranked {
             @DiagramLayout::Rank about Tier::position;
         }
     }
-
-    use case operate;
-
-    view mixed {
-        expose sys::**;
-        expose operate;
-        render OpenSysMLRenderings::asMixedDiagram;
-        @DiagramLayout::Rank about Tier::position;
-    }
 }

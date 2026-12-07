@@ -5,13 +5,13 @@ package Typed {
         attribute position : Integer;
     }
     metadata def Stage {
-        attribute step : Integer;
+        attribute order : Integer;
     }
 
     part sys {
-        part a { @Tier { position = 3; } @Stage { step = 1; } }
-        part b { @Tier { position = 2; } @Stage { step = 3; } }
-        part c { @Tier { position = 1; } @Stage { step = 2; } }
+        part a { @Tier { position = 3; } @Stage { order = 1; } }
+        part b { @Tier { position = 2; } @Stage { order = 3; } }
+        part c { @Tier { position = 1; } @Stage { order = 2; } }
     }
 
     // States a direction and a Rank for every view typed by it.
@@ -28,12 +28,12 @@ package Typed {
         expose sys::**;
         render Views::asInterconnectionDiagram;
         @DiagramLayout::Arrangement { direction = DiagramLayout::Direction::RL; }
-        @DiagramLayout::Rank about Stage::step;
+        @DiagramLayout::Rank about Stage::order;
     }
     view both : Layered {
         expose sys::**;
         @DiagramLayout::Arrangement { direction = DiagramLayout::Direction::RL; }
-        @DiagramLayout::Rank about Stage::step;
+        @DiagramLayout::Rank about Stage::order;
     }
     // States a direction only: the Rank is the definition's.
     view directionOnly : Layered {
