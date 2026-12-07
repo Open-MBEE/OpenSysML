@@ -93,7 +93,7 @@ root examples: models 73, skipped 0, matched 61851, unmatched 30
   Type::ownedFeatureMembership: equal 25464, different 46, symbol-missing 0, symbol-extra 0
   Type::ownedSpecialization: equal 25158, different 352, symbol-missing 0, symbol-extra 0
   Usage::definition: equal 4454, different 3370, symbol-missing 0, symbol-extra 1911
-  Usage::directedUsage: equal 9722, different 1, symbol-missing 3, symbol-extra 3
+  Usage::directedUsage: equal 9728, different 1, symbol-missing 3, symbol-extra 3
   Usage::isReference: equal 9714, different 21, symbol-missing 0, symbol-extra 0
   Usage::mayTimeVary: equal 1426, different 0, symbol-missing 0, symbol-extra 8309
   Usage::nestedAction: equal 9732, different 3, symbol-missing 0, symbol-extra 0
@@ -101,7 +101,7 @@ root examples: models 73, skipped 0, matched 61851, unmatched 30
   Usage::nestedReference: equal 9723, different 12, symbol-missing 0, symbol-extra 0
   Usage::nestedUsage: equal 9700, different 35, symbol-missing 0, symbol-extra 0
   Usage::owningUsage: equal 9711, different 24, symbol-missing 0, symbol-extra 0
-  Usage::usage: equal 9624, different 99, symbol-missing 3, symbol-extra 3
+  Usage::usage: equal 9630, different 99, symbol-missing 3, symbol-extra 3
   UseCaseUsage::useCaseDefinition: equal 3, different 2, symbol-missing 0, symbol-extra 0
   VerificationCaseUsage::verificationCaseDefinition: equal 20, different 3, symbol-missing 0, symbol-extra 0
   ViewUsage::viewDefinition: equal 57, different 32, symbol-missing 0, symbol-extra 3

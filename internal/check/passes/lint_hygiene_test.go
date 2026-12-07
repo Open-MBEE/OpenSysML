@@ -150,8 +150,8 @@ func TestHygieneLintsAreOptIn(t *testing.T) {
 	}
 }
 
-// fixedBy applies the only fix of the only finding of code in src.
-func fixedBy(t *testing.T, src, code string) string {
+// lintFixedBy applies the only fix of the only finding of code in src.
+func lintFixedBy(t *testing.T, src, code string) string {
 	t.Helper()
 	const name = "lint.sysml"
 	file := source.New(name, []byte(src))
@@ -204,7 +204,7 @@ func TestHygieneBodyFixes(t *testing.T) {
 			"enum def Color { attribute value1; }", "enum def Color { enum value2; attribute value1; }"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got := fixedBy(t, c.src, c.code)
+			got := lintFixedBy(t, c.src, c.code)
 			if got != c.want {
 				t.Fatalf("fixed to %q, want %q", got, c.want)
 			}
