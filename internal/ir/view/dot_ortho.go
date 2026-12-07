@@ -92,8 +92,17 @@ func (r *Rendering) layered(a *arranger, direction Direction) (map[string]drawio
 	for _, root := range r.Roots {
 		g.Nodes = append(g.Nodes, a.layoutNode(root))
 	}
+	order := r.rankOrder()
 	for _, edge := range r.Edges {
-		g.Edges = append(g.Edges, layout.Edge{From: edge.From, To: edge.To})
+		from, to := edge.From, edge.To
+		if order.against(from, to) {
+			// Laid out with the ranks it runs against; the edge is drawn as it reads.
+			from, to = to, from
+		}
+		g.Edges = append(g.Edges, layout.Edge{From: from, To: to})
+	}
+	for _, link := range r.rankLinks() {
+		g.Edges = append(g.Edges, layout.Edge{From: link.From, To: link.To})
 	}
 	placed, err := layout.Place(path, g)
 	if err != nil {

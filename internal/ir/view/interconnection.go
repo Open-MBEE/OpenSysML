@@ -26,7 +26,8 @@ func (r *Renderer) renderInterconnection(view *symbols.Symbol, exposed []*symbol
 // renderInterconnectionWithIDs walks structural features with shared node IDs.
 func (r *Renderer) renderInterconnectionWithIDs(view *symbols.Symbol, exposed []*symbols.Symbol, out *Rendering, ids *nodeIDs, mixed bool) (map[*symbols.Symbol]*Node, map[*symbols.Symbol]declaredPin) {
 	w := &featureWalk{r: r, view: view, ids: ids, nodes: map[*symbols.Symbol][]*Node{}, pruned: map[*symbols.Symbol]bool{},
-		pins: map[*Node]map[*symbols.Symbol]string{}, parent: map[*Node]*Node{}, out: out, mixed: mixed}
+		pins: map[*Node]map[*symbols.Symbol]string{}, parent: map[*Node]*Node{}, out: out, mixed: mixed,
+		ranks: r.ranksOf(view, out), ranked: map[*Node]rankKey{}}
 	var roots []*symbols.Symbol
 	for _, elem := range exposed {
 		if !r.drawsConnector(elem) && w.drawsFeature(elem) {
@@ -71,6 +72,7 @@ func (r *Renderer) renderInterconnectionWithIDs(view *symbols.Symbol, exposed []
 				declKind(elem), r.notationName(elem)))
 		}
 	}
+	w.rankSiblings(out.Roots)
 	w.exposedPorts(ports)
 	w.connectorEdges()
 	w.valueBindingEdges()
@@ -179,6 +181,10 @@ type featureWalk struct {
 	flows []flowSite
 	out   *Rendering
 	mixed bool
+	// ranks are the view's Rank annotations and ranked the key each ranks a
+	// drawn node by.
+	ranks  []*semantics.Rank
+	ranked map[*Node]rankKey
 	// pruned is each member the view's filter conditions kept the walk from drawing.
 	pruned     map[*symbols.Symbol]bool
 	fold       *expansionFold
@@ -291,6 +297,7 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 	node := &Node{ID: w.ids.take(), Kind: declKind(sym), Name: name, NameSynthesized: r.model.NameSynthesized(sym),
 		Type: r.headType(sym), Typings: r.headTypings(sym), Origin: symbolOrigin(sym), Geometry: r.inheritedGeometryOf(w.view, owner, sym, w.out),
 		Style: r.inheritedStyleOf(w.view, owner, sym, w.out)}
+	w.rank(node, sym)
 	if path[sym] {
 		node.Detail = detailWith(node.Detail, "already shown as "+w.node(sym).ID)
 		return node
@@ -360,6 +367,7 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 			node.Children = append(node.Children, child)
 		}
 	}
+	w.rankSiblings(node.Children)
 	if cut > 0 {
 		node.Detail = detailWith(node.Detail, cutNote(bound))
 		w.out.depthCut += cut
