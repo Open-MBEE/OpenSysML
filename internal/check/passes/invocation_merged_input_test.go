@@ -62,3 +62,19 @@ func TestInvocationInputRedefiningByQualifiedClause(t *testing.T) {
 		attribute d : Integer = ByNameSwapped(1, 3, "s");
 	}`)
 }
+
+// A qualifier that is an alias names the general the alias stands for, whatever the alias is
+// called: the clause redefines that general's input, and position decides in the other.
+func TestInvocationInputRedefiningThroughAlias(t *testing.T) {
+	wantLibraryClean(t, `package P {
+		private import ScalarValues::*;
+		package Q { calc def R1 { in a : Integer; in p : String; } }
+		calc def R2 { in b : Boolean; in p : Integer; }
+		alias R1 for R2;
+		alias Other for R2;
+		calc def ByLikeNamedAlias :> Q::R1, R2 { in x : Integer :>> R1::p; x }
+		calc def ByAlias :> Q::R1, R2 { in x : Integer :>> Other::p; x }
+		attribute a : Integer = ByLikeNamedAlias(1, "s", true);
+		attribute b : Integer = ByAlias(1, "s", true);
+	}`)
+}

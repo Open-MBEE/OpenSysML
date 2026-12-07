@@ -1678,7 +1678,7 @@ func (ec *exprChecker) effectiveInParameters(sym, node *symbols.Symbol) ([]param
 	// is restricted to the inputs.
 	all := ec.loweredInputs(sym, ec.mergedParameters(sym, map[*symbols.Symbol]bool{}))
 	if node != nil {
-		all = mergeParameters(all, node)
+		all = ec.mergeParameters(all, node)
 	}
 	var params []parameter
 	for _, p := range all {
@@ -1760,7 +1760,7 @@ func (ec *exprChecker) mergedParameters(sym *symbols.Symbol, visiting map[*symbo
 			inherited = append(inherited, p)
 		}
 	}
-	return mergeParameters(inherited, sym)
+	return ec.mergeParameters(inherited, sym)
 }
 
 // sameInherited reports whether a and b are one inherited parameter reached twice: the same
@@ -1781,7 +1781,7 @@ func (ec *exprChecker) sameInherited(a, b *symbols.Symbol) bool {
 // up does a declaration purely add to the list. This is the order and the
 // matching semantics.Model.parametersOf derives (KerML 7.4.7.2), so both tiers
 // see one parameter list.
-func mergeParameters(inherited []parameter, sym *symbols.Symbol) []parameter {
+func (ec *exprChecker) mergeParameters(inherited []parameter, sym *symbols.Symbol) []parameter {
 	declared := declaredParameters(sym)
 	if len(declared) == 0 {
 		return inherited
@@ -1789,7 +1789,7 @@ func mergeParameters(inherited []parameter, sym *symbols.Symbol) []parameter {
 	merged := make([]parameter, 0, len(declared)+len(inherited))
 	claimed := make([]bool, len(inherited))
 	for position, p := range declared {
-		i := indexOfRedefined(inherited, p)
+		i := ec.indexOfRedefined(inherited, p)
 		if i < 0 {
 			i = position
 		}
@@ -1813,15 +1813,15 @@ func mergeParameters(inherited []parameter, sym *symbols.Symbol) []parameter {
 // by its `:>>` target. A declaration with no explicit target redefines by
 // position (KerML 7.4.7.2), which the caller applies, so its own name does not
 // select the inherited parameter.
-func indexOfRedefined(params []parameter, p parameter) int {
-	for _, clause := range redefinedClauses(p) {
+func (ec *exprChecker) indexOfRedefined(params []parameter, p parameter) int {
+	for _, clause := range ec.model.RedefinitionClauses(p.sym, p.usage) {
 		// A clause names the parameter by its name or its short name, and one qualified by a
 		// general names that general's parameter before a like-named one of another.
-		named := func(q parameter) bool { return answersTo(q.sym, clause.name) }
+		named := func(q parameter) bool { return answersTo(q.sym, clause.Name) }
 		qualified := func(q parameter) bool {
-			return named(q) && (answersTo(q.owner, clause.qualifier) || answersTo(q.sym.Owner(), clause.qualifier))
+			return named(q) && (clause.Qualifies(q.owner) || clause.Qualifies(q.sym.Owner()))
 		}
-		if i := slices.IndexFunc(params, qualified); clause.qualifier != "" && i >= 0 {
+		if i := slices.IndexFunc(params, qualified); clause.Qualified && i >= 0 {
 			return i
 		}
 		if i := slices.IndexFunc(params, named); i >= 0 {
@@ -1847,41 +1847,6 @@ func indexOfName(params []parameter, name string) int {
 		}
 	}
 	return -1
-}
-
-// redefinedClause is one `:>>` target as written: the feature's name and, when the target
-// is qualified, the last segment of its qualifier.
-type redefinedClause struct{ qualifier, name string }
-
-// redefinedClauses returns the `:>>` targets a parameter declares.
-func redefinedClauses(p parameter) []redefinedClause {
-	var clauses []redefinedClause
-	clause := func(segments []string) {
-		if n := len(segments); n > 1 {
-			clauses = append(clauses, redefinedClause{qualifier: segments[n-2], name: segments[n-1]})
-		} else if n == 1 && segments[0] != "" {
-			clauses = append(clauses, redefinedClause{name: segments[0]})
-		}
-	}
-	if p.usage == nil {
-		for _, ref := range p.sym.Facts.Redefines {
-			clause(symbols.SegmentsOf(ref.FQN))
-		}
-		return clauses
-	}
-	for _, rel := range p.usage.Relationships {
-		if rel == nil || rel.Kind != ast.RelRedefines {
-			continue
-		}
-		if qn, ok := rel.Target.(*ast.QualifiedName); ok {
-			segments := make([]string, len(qn.Parts))
-			for i, part := range qn.Parts {
-				segments[i] = part.Text
-			}
-			clause(segments)
-		}
-	}
-	return clauses
 }
 
 // declaredParameters returns the parameters declared directly by a symbol's

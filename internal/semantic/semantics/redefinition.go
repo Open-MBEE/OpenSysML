@@ -337,37 +337,61 @@ func (m *Model) claimedParameters(owner *symbols.Symbol, owned behaviorParameter
 	return claimed
 }
 
-// redefinitionClause is one `:>>` target as written: the name of the feature and, when the
-// target is qualified, the last segment of its qualifier.
-type redefinitionClause struct{ qualifier, name string }
+// RedefinitionClause is one `:>>` target as written: the name of the feature and, when the
+// target is qualified, the namespace its qualifier resolves to, an alias followed.
+type RedefinitionClause struct {
+	Name      string
+	Qualified bool
+	// qualifier is the namespace the qualifier names; its last segment stands in where the
+	// declaration is recorded or the qualifier does not resolve.
+	qualifier *symbols.Symbol
+	segment   string
+}
 
-// redefinitionClauses returns the `:>>` targets a parameter declares.
-func redefinitionClauses(p parameter) []redefinitionClause {
-	var clauses []redefinitionClause
-	clause := func(segments []string) {
-		if n := len(segments); n > 1 {
-			clauses = append(clauses, redefinitionClause{qualifier: segments[n-2], name: segments[n-1]})
-		} else if n == 1 && segments[0] != "" {
-			clauses = append(clauses, redefinitionClause{name: segments[0]})
-		}
+// Qualifies reports whether the clause's qualifier names sym.
+func (c RedefinitionClause) Qualifies(sym *symbols.Symbol) bool {
+	if !c.Qualified || sym == nil {
+		return false
 	}
+	if c.qualifier != nil {
+		return c.qualifier == sym
+	}
+	return answersTo(sym, c.segment)
+}
+
+// RedefinitionClauses returns the `:>>` targets the parameter sym declares; usage is its
+// declaration, nil where sym is recorded.
+func (m *Model) RedefinitionClauses(sym *symbols.Symbol, usage *ast.Usage) []RedefinitionClause {
+	var clauses []RedefinitionClause
 	switch {
-	case p.usage != nil:
-		for _, rel := range p.usage.Relationships {
+	case usage != nil:
+		for _, rel := range usage.Relationships {
 			if rel == nil || rel.Kind != ast.RelRedefines {
 				continue
 			}
-			if qn, ok := rel.Target.(*ast.QualifiedName); ok {
-				segments := make([]string, len(qn.Parts))
-				for i, part := range qn.Parts {
-					segments[i] = part.Text
-				}
-				clause(segments)
+			qn, ok := rel.Target.(*ast.QualifiedName)
+			if !ok || len(qn.Parts) == 0 {
+				continue
+			}
+			n := len(qn.Parts)
+			clause := RedefinitionClause{Name: qn.Parts[n-1].Text, Qualified: n > 1}
+			if clause.Qualified {
+				clause.segment = qn.Parts[n-2].Text
+				prefix := &ast.QualifiedName{NodeBase: qn.NodeBase, Global: qn.Global, Parts: qn.Parts[:n-1]}
+				clause.qualifier, _ = m.resolveExprTarget(sym.OwnerScope, prefix)
+			}
+			if clause.Name != "" {
+				clauses = append(clauses, clause)
 			}
 		}
-	case p.sym.Recorded():
-		for _, ref := range p.sym.Facts.Redefines {
-			clause(symbols.SegmentsOf(ref.FQN))
+	case sym.Recorded():
+		for _, ref := range sym.Facts.Redefines {
+			segments := symbols.SegmentsOf(ref.FQN)
+			if n := len(segments); n > 1 {
+				clauses = append(clauses, RedefinitionClause{Name: segments[n-1], Qualified: true, segment: segments[n-2]})
+			} else if n == 1 && segments[0] != "" {
+				clauses = append(clauses, RedefinitionClause{Name: segments[0]})
+			}
 		}
 	}
 	return clauses
@@ -382,17 +406,17 @@ func answersTo(sym *symbols.Symbol, name string) bool {
 // `:>>` clauses name. A clause qualified by another general of owner names that general's
 // parameter and none of sup's, unless sup inherits it from there.
 func (m *Model) namedParameters(owner *symbols.Symbol, p parameter, sup *symbols.Symbol, general behaviorParameters) []parameter {
-	names := func(clause redefinitionClause, gp parameter) bool {
-		if !answersTo(gp.sym, clause.name) {
+	names := func(clause RedefinitionClause, gp parameter) bool {
+		if !answersTo(gp.sym, clause.Name) {
 			return false
 		}
-		if clause.qualifier == "" || answersTo(sup, clause.qualifier) || answersTo(gp.sym.Owner(), clause.qualifier) {
+		if !clause.Qualified || clause.Qualifies(sup) || clause.Qualifies(gp.sym.Owner()) {
 			return true
 		}
-		return !slices.ContainsFunc(m.behaviorGenerals(owner), func(other *symbols.Symbol) bool { return answersTo(other, clause.qualifier) })
+		return !slices.ContainsFunc(m.behaviorGenerals(owner), clause.Qualifies)
 	}
 	var out []parameter
-	for _, clause := range redefinitionClauses(p) {
+	for _, clause := range m.RedefinitionClauses(p.sym, p.usage) {
 		for _, gp := range general.positional {
 			if names(clause, gp) {
 				out = append(out, gp)
