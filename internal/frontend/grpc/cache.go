@@ -459,14 +459,28 @@ func (c *Cache) insert(hash string, model *CachedModel) {
 	c.items[hash] = elem
 }
 
-// textDigests answers the text digest of each of the documents by name, "" for another.
+// textDigests answers the text digest of each of the documents by name, "" for another:
+// the first of a name, digested once however often it is asked for.
 func textDigests(documents []*CachedDocument) func(doc string) string {
+	var byName map[string]*CachedDocument
+	digests := map[string]string{}
 	return func(doc string) string {
-		for _, d := range documents {
-			if d.Source != nil && d.Source.Name() == doc {
-				return symbols.TextDigest(d.Source.Bytes())
+		if byName == nil {
+			byName = make(map[string]*CachedDocument, len(documents))
+			for _, d := range documents {
+				if d.Source == nil {
+					continue
+				}
+				if _, held := byName[d.Source.Name()]; !held {
+					byName[d.Source.Name()] = d
+				}
 			}
 		}
-		return ""
+		digest, known := digests[doc]
+		if d := byName[doc]; !known && d != nil {
+			digest = symbols.TextDigest(d.Source.Bytes())
+			digests[doc] = digest
+		}
+		return digest
 	}
 }
