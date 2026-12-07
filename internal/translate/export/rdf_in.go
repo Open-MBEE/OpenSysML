@@ -5291,11 +5291,11 @@ func (d *decoder) namedMember(term rdf.Term) (*element, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	name, ok := d.effectiveName(target)
+	name, ok := d.referableName(target)
 	if !ok {
 		return nil, "", &UnsupportedError{
 			What: fmt.Sprintf("the element <%s>", target.iri),
-			Note: "a feature chain or `first` names it, but it declares no name and takes none from a feature it references or redefines",
+			Note: "a feature chain or `first` names it, but it declares no name or short name and takes none from a feature it references or redefines",
 		}
 	}
 	return target, name, nil
@@ -5317,10 +5317,7 @@ func (d *decoder) spelledName(el *element) string {
 			continue
 		}
 		if cur != nil && naming.PositionalSegment(segment) {
-			effective, ok := d.effectiveName(cur)
-			if !ok {
-				effective, ok = d.nameOf(cur, rdf.SysML+pDeclaredShortName)
-			}
+			effective, ok := d.referableName(cur)
 			if ok && effective != name {
 				segment = naming.Segment(effective)
 			} else if ontology.IsAncestorOrSelf(cur.metaclass, mOwningMembership) {
@@ -5337,6 +5334,14 @@ func (d *decoder) spelledName(el *element) string {
 	}
 	slices.Reverse(spelled)
 	return strings.Join(spelled, "::")
+}
+
+// referableName is a name a reference finds el by: the one it answers to, else its short name.
+func (d *decoder) referableName(el *element) (string, bool) {
+	if name, ok := d.effectiveName(el); ok {
+		return name, true
+	}
+	return d.nameOf(el, rdf.SysML+pDeclaredShortName)
 }
 
 // effectiveName is the name el answers to: its declared name, else the one its
