@@ -697,13 +697,21 @@ func (cc *constraintChecker) featuredWithinImplied(b, accessor *symbols.Symbol) 
 	if !t.Snapshots {
 		return cc.featuredWithin(b, t.Type)
 	}
-	// The snapshots redefine Occurrence::snapshots (KerML 8.4.4.3); their type stands for them otherwise.
-	return cc.featuringContextsAccept(b, t.Type) || cc.snapshotsCompatible(b, t)
+	// A chain keeps the featuring types of the first feature it chains (KerML 8.3.3.3.4 featuringType).
+	first := cc.firstChainingFeature(b)
+	return cc.snapshotsReach(b, t) &&
+		(first == nil || len(cc.featuringRestrictions(first)) == 0 || cc.snapshotsReach(first, t))
 }
 
-// snapshotsCompatible reports whether snapshots type t is, or specializes, every featuring type of b,
-// each read as the model derives it; sibling snapshots that only share a redefined feature are not.
-func (cc *constraintChecker) snapshotsCompatible(b *symbols.Symbol, t semantics.FeaturingType) bool {
+// snapshotsReach reports whether snapshots type t satisfies the featuring types b has of its own: they
+// redefine Occurrence::snapshots (KerML 8.4.4.3), and their type stands for them otherwise.
+func (cc *constraintChecker) snapshotsReach(b *symbols.Symbol, t semantics.FeaturingType) bool {
+	return cc.featuringContextsAccept(b, t.Type) || cc.snapshotsSpecialize(b, t)
+}
+
+// snapshotsSpecialize reports whether snapshots type t is, or specializes, every featuring type b has
+// of its own, as the model derives them; sibling snapshots that only share a redefined feature are not.
+func (cc *constraintChecker) snapshotsSpecialize(b *symbols.Symbol, t semantics.FeaturingType) bool {
 	declared, _ := cc.featuringOwners(b)
 	for _, f := range declared {
 		if !cc.model.FeaturingTypeSpecializes(t, cc.model.DeclaredFeaturingType(f)) {

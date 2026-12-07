@@ -104,6 +104,9 @@ func TestVariableFeatureIsFeaturedWithinItsOwningType(t *testing.T) {
 		{"connector/variable, one end by T", "class A { var feature x featured by T; var feature y; var connector c from x to y; }", connector, 1},
 		// The snapshots of A redefine Occurrence::snapshots, so they are compatible with it (KerML 8.4.4.3).
 		{"connector/variable, by snapshots", "class A { var feature x featured by " + s + "; var feature y featured by " + s + "; var connector c from x to y; }", connector, 0},
+		// A chain keeps the featuring types of the first feature it chains (KerML 8.3.3.3.4 featuringType).
+		{"connector/variable, chain by snapshots from a feature by A", "class Q { feature m; }\n\tclass A { var feature a : Q featured by A; var feature y featured by " + s + "; var feature ch chains a.m featured by " + s + "; var connector c from ch to y; }", connector, 0},
+		{"connector/variable, chain by snapshots from a feature by T", "class Q { feature m; }\n\tclass A { var feature a : Q featured by T; var feature y featured by " + s + "; var feature ch chains a.m featured by " + s + "; var connector c from ch to y; }", connector, 1},
 		{"connector/variable, ends not variable by snapshots", "class A { feature x featured by " + s + "; feature y featured by " + s + "; var connector c from x to y; }", connector, 2},
 		// A `member` connector has no owning type, so the declared A is its featuring type (KerML 8.4.4.1).
 		{"connector/variable member by A, inline", "class A { var feature x featured by T; var feature y featured by T; member var connector c featured by A from x to y; }", connector, 0},
