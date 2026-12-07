@@ -1225,15 +1225,18 @@ func (m *Model) specializedFeatureTypes(sym *symbols.Symbol, kinds bool) (types 
 			types = append(types, typ)
 		}
 	}
-	seen := make(map[*symbols.Symbol]bool)
+	reached := make(map[*symbols.Symbol]bool)
 	// visit reports whether a typing reaches f, which sym specializes by written relationships alone when written.
 	var visit func(f *symbols.Symbol, written bool) bool
-	visit = func(f *symbols.Symbol, written bool) bool {
-		if f == nil || seen[f] {
+	visit = func(f *symbols.Symbol, written bool) (typed bool) {
+		if f == nil {
 			return false
 		}
-		seen[f] = true
-		typed := false
+		if answer, seen := reached[f]; seen {
+			return answer
+		}
+		reached[f] = false
+		defer func() { reached[f] = typed }()
 		bases := m.generalsOutsideTyping(f)
 		stated := m.writtenGenerals(f)
 		for _, super := range m.DirectSupertypes(f) {
