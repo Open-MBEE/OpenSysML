@@ -543,6 +543,7 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if f := data.Frame; f != nil {
 		out.Frame = &RenderFrame{Name: f.Name, Type: f.Type, Exposes: f.Exposes, Filters: f.Filters, Annotations: f.Annotations}
 	}
+	declaredPortNodes(&data)
 	s.renderNodes(out, snapshot, data.Nodes, fills, rendering.Included, rendering.IncludedPastFilters)
 	s.renderEdges(out, snapshot, data.Edges)
 	for _, row := range data.Rows {
@@ -582,6 +583,149 @@ type heldNode struct {
 	origin *RenderOrigin
 	// through is set for a node placed by another name than its declaration's.
 	through bool
+}
+
+// declaredPortNodes gives each port a node declares a node of its own under it, in place of
+// the pin the rendering draws it as, with the edges ending at the pin ending at that node. The
+// panel draws a port node on its owner's border as it draws a pin, and reaches the port's
+// declaration by the node: it is renamed, moved, deleted and placed as any other node is.
+// A mixed rendering's membership edge to the port, which no pin has, is drawn to the node.
+func declaredPortNodes(data *view.Data) {
+	declared := map[string]bool{}
+	var members []*view.PortEdge
+	// ports are the nodes of the ports each node declares, in the order it pins them.
+	ports := map[string][]portNode{}
+	for i := range data.Nodes {
+		node := &data.Nodes[i]
+		pins := node.Ports
+		node.Ports = nil
+		for _, pin := range pins {
+			if pin.Kind == "" {
+				node.Ports = append(node.Ports, pin)
+				continue
+			}
+			declared[pin.ID] = true
+			if pin.Membership != nil {
+				members = append(members, pin.Membership)
+			}
+			members = append(members, pin.Relationships...)
+			port := view.NodeData{ID: pin.ID, ElementID: pin.ElementID, Kind: pin.Kind, Name: pin.Name, NameSynthesized: pin.NameSynthesized,
+				Type: pin.Type, Parent: node.ID, Origin: pin.Origin, Geometry: pin.Geometry}
+			port.Shape = view.NodeShape(data.Kind, port)
+			ports[node.ID] = append(ports[node.ID], portNode{node: port, after: pin.AfterChild})
+		}
+	}
+	if len(declared) > 0 {
+		data.Nodes = withPortNodes(data.Nodes, ports)
+	}
+	data.Edges = withPortEdges(data.Edges, members)
+	for i := range data.Edges {
+		edge := &data.Edges[i]
+		if declared[edge.FromPort] {
+			edge.From, edge.FromPort = edge.FromPort, ""
+		}
+		if declared[edge.ToPort] {
+			edge.To, edge.ToPort = edge.ToPort, ""
+		}
+	}
+}
+
+// portNode is the node of a port its owner declares, and the child of the owner the port
+// is declared after, "" for one declared before every child.
+type portNode struct {
+	node  view.NodeData
+	after string
+}
+
+// withPortNodes is nodes, each followed by its subtree, with the nodes of the ports a node
+// declares placed among its children where each port is declared: after the child it names,
+// and before every child when it names none or one the node does not have. The rows of a
+// node's compartments stay before its children.
+func withPortNodes(nodes []view.NodeData, ports map[string][]portNode) []view.NodeData {
+	ids := map[string]bool{}
+	for _, node := range nodes {
+		ids[node.ID] = true
+	}
+	children := map[string][]int{}
+	var roots []int
+	for i, node := range nodes {
+		if node.Parent != "" && ids[node.Parent] {
+			children[node.Parent] = append(children[node.Parent], i)
+		} else {
+			roots = append(roots, i)
+		}
+	}
+	out := make([]view.NodeData, 0, len(nodes)+len(ports))
+	var emit func(i int)
+	emit = func(i int) {
+		node := nodes[i]
+		out = append(out, node)
+		own, drawn := ports[node.ID], map[string]bool{}
+		for _, child := range children[node.ID] {
+			if nodes[child].Compartment != "" {
+				out = append(out, nodes[child])
+			} else {
+				drawn[nodes[child].ID] = true
+			}
+		}
+		for _, port := range own {
+			if !drawn[port.after] {
+				out = append(out, port.node)
+			}
+		}
+		for _, child := range children[node.ID] {
+			if nodes[child].Compartment != "" {
+				continue
+			}
+			emit(child)
+			for _, port := range own {
+				if port.after == nodes[child].ID {
+					out = append(out, port.node)
+				}
+			}
+		}
+	}
+	for _, root := range roots {
+		emit(root)
+	}
+	return out
+}
+
+// withPortEdges is edges with the edges of the ports nodes declare, members, each placed
+// where the rendering orders it: after the edge it follows, one of edges or of members, and
+// first when no edge comes before it. One whose edge is not among them comes last.
+func withPortEdges(edges []view.EdgeData, members []*view.PortEdge) []view.EdgeData {
+	if len(members) == 0 {
+		return edges
+	}
+	out := make([]view.EdgeData, 0, len(edges)+len(members))
+	placed := make([]bool, len(members))
+	// follow appends the memberships that come after edge, and those after each of them.
+	var follow func(edge view.EdgeData)
+	follow = func(edge view.EdgeData) {
+		out = append(out, edge)
+		for i, member := range members {
+			if !placed[i] && member.Follows(edge) {
+				placed[i] = true
+				follow(member.Edge)
+			}
+		}
+	}
+	for i, member := range members {
+		if member.After == nil {
+			placed[i] = true
+			follow(member.Edge)
+		}
+	}
+	for _, edge := range edges {
+		follow(edge)
+	}
+	for i, member := range members {
+		if !placed[i] {
+			out = append(out, member.Edge)
+		}
+	}
+	return out
 }
 
 // renderNodes converts the rendering's nodes into out, each coloured as fills

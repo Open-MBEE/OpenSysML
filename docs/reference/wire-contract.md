@@ -2713,8 +2713,8 @@ never an id of another library's element. A WebAssembly build of a command that 
 converter (the browser REPL) carries no index, to stay inside the size its page downloads, and
 answers the same way.
 Pictures are not included; a refused picture contributes its reason to `notices`. An omitted or
-`minimal` `ports` value includes only ports used by rendered connections; `full` includes every
-declared port. The service advertises this method as
+`minimal` `ports` value includes only the ports used by rendered connections and the ports a part
+usage declares itself; `full` adds the ports a part has from its definition. The service advertises this method as
 the `render_view` capability.
 
 A request naming a `form` (`text`, `mermaid`, `markdown`, `dot`, `plantuml`, `d2`, `drawio`, `csv`
