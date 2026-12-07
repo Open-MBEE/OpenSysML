@@ -22,21 +22,30 @@ func TestStartTransitionStartsTheMachineAndRunsItsEffect(t *testing.T) {
 		}`
 	for name, tc := range map[string]struct {
 		effect  string
+		body    string
 		assigns int
+		want    int64
 	}{
-		"empty effect":            {effect: "do"},
-		"anonymous action":        {effect: "do action"},
-		"anonymous action's body": {effect: "do action { assign counter := counter + 10; }", assigns: 1},
-		"performed action":        {effect: "do bump", assigns: 1},
+		"empty effect":            {effect: "do", want: 1},
+		"anonymous action":        {effect: "do action", want: 1},
+		"anonymous action's body": {effect: "do action { assign counter := counter + 10; }", assigns: 1, want: 11},
+		"performed action":        {effect: "do bump", assigns: 1, want: 11},
+		// The transition's body runs after its effect, as on any other transition.
+		"effect and body": {effect: "do assign counter := counter + 10", body: "assign counter := counter * 3;", assigns: 2, want: 33},
+		"body alone":      {body: "assign counter := counter * 3;", assigns: 1, want: 3},
 	} {
 		t.Run(name, func(t *testing.T) {
+			end := ";"
+			if tc.body != "" {
+				end = "{ " + tc.body + " }"
+			}
 			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package test {
 				private import ScalarValues::*;`+bump+`
 				state Machine {
 					attribute counter : Integer = 1;
 					action bump : Bump;
 					state idle;
-					transition first start `+tc.effect+` then idle;
+					transition first start `+tc.effect+` then idle `+end+`
 				}
 			}`))
 			trace := NewTraceRecorder()
@@ -59,9 +68,8 @@ func TestStartTransitionStartsTheMachineAndRunsItsEffect(t *testing.T) {
 			if fmt.Sprint(active) != "[idle]" {
 				t.Errorf("started in %v, want [idle]", active)
 			}
-			want := int64(1 + 10*tc.assigns)
-			if got := exec.StateData()["counter"]; got.Kind != ValConst || got.Const.Int != want {
-				t.Errorf("counter = %v, want %d", got, want)
+			if got := exec.StateData()["counter"]; got.Kind != ValConst || got.Const.Int != tc.want {
+				t.Errorf("counter = %v, want %d", got, tc.want)
 			}
 			// The effect assigns before the machine enters the state it starts in, once.
 			assigns, entered := 0, false

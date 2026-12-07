@@ -1894,7 +1894,8 @@ func isEntrySubaction(member ast.Node) bool {
 // action, or out of the `start` shot its state inherits (`first start then off;`),
 // starts the machine in, as `entry; then off;` does, and reports whether it did.
 // guard is the condition a `transition initial if c then off;` chooses it under,
-// and effect the transition whose `do` is performed as the machine starts, nil for none.
+// and effect the transition whose `do` and body are performed as the machine starts,
+// nil for none.
 func (g *StateGraph) startsAt(decl, guard ast.Node, body transitionBody, source, target ast.Node, effect *ast.TransitionMember) (bool, error) {
 	if isNilEndpoint(source) || isNilEndpoint(target) {
 		return false, nil
@@ -1913,9 +1914,11 @@ func (g *StateGraph) startsAt(decl, guard ast.Node, body transitionBody, source,
 		return false, err
 	}
 	entryTransition := &EntryTransition{Decl: decl, Guard: guard, Scope: body.scope}
-	if effect != nil && len(effect.Effect) > 0 {
-		entryTransition.Scope = symbols.TriggerScope(body.scope, effect)
-		entryTransition.Effect = LowerBehaviors(effect.Effect, nil, entryTransition.Scope, g.resolver, g.Exprs)
+	if effect != nil {
+		scope := symbols.TriggerScope(body.scope, effect)
+		if effects := transitionEffects(effect, scope, g.resolver, g.Exprs); len(effects) > 0 {
+			entryTransition.Scope, entryTransition.Effect = scope, effects
+		}
 	}
 	if err := addEntryTransitionTarget(g, entryTransition, vertex, body.entryOwner, body.scope); err != nil {
 		return false, err
