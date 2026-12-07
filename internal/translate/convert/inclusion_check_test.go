@@ -356,3 +356,33 @@ func TestInclusionCheckOfARecordThatDoesNotRead(t *testing.T) {
 		t.Errorf("a plain input beside an unreadable record: reports %v, error %v", reports, err)
 	}
 }
+
+// A KerML model's own export, read back with no record, implies what it includes: the model is
+// analyzed again in the grammar it is written in, and KerML does not imply what SysML does.
+func TestInclusionCheckAnalyzesKerMLAgainAsKerML(t *testing.T) {
+	const model = `package P {
+    behavior processRequest {
+        in feature request : Base::Anything;
+        feature timeout = 5;
+    }
+    class HttpClient {
+        feature config {
+            feature headers;
+        }
+    }
+}
+`
+	for _, to := range []Format{FormatTurtle, FormatAPIJSON} {
+		exported, err := ConvertWith("m.kerml", []byte(model), FormatSysML, to, Options{IncludeImplied: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		reports, err := readChecked(t, exported, to, to, InclusionInput{})
+		if err != nil || len(reports) != 1 {
+			t.Fatalf("%s: reports %+v, error %v; want one report", to, reports, err)
+		}
+		if got := reports[0]; got.Unrecomputed != nil || !got.Differences.Empty() {
+			t.Errorf("%s: analyzed again, the model differs: %v %q", to, got.Unrecomputed, got.Differences.Lines())
+		}
+	}
+}
