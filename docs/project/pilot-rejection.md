@@ -170,7 +170,7 @@ measured at their own round and are not the current baseline.
 Under the default `-conformance auto`:
 
 ```
-356 case(s): 346 both reject, 0 only the pilot rejects, 10 only we reject, 0 both accept
+366 case(s): 350 both reject, 0 only the pilot rejects, 16 only we reject, 0 both accept
   of which 2 agree only because we were asked strictly (the default mode accepts them, by design)
 ```
 
@@ -178,10 +178,10 @@ Under the default `-conformance auto`:
 | --- | --- | --- | --- | --- | --- |
 | extensions | 13 | 13 | 0 | 0 | 0 |
 | grammar | 114 | 114 | 0 | 0 | 0 |
-| semantic | 194 | 184 | 0 | 10 | 0 |
+| semantic | 204 | 188 | 0 | 16 | 0 |
 | xpect | 35 | 35 | 0 | 0 | 0 |
 
-Eight of the ten ours-only cases are the control-node succession rules (`cn01`–`cn04`, `cn06`–`cn09`)
+Eight of the sixteen ours-only cases are the control-node succession rules (`cn01`–`cn04`, `cn06`–`cn09`)
 the pinned pilot does not implement; `s81` is a non-Boolean guard on an action body's
 guarded succession, which the pinned pilot's `validateTransitionFeatureMembershipGuardExpression`
 leaves silent once the standard library types the guard (see the gap table below); and
@@ -192,7 +192,24 @@ Beta 2 §8.3.13.3 `connectionEnd : Usage` and §8.3.16.2 `flowEnd : Usage` — a
 in release `2026-09`, so both cases are both-reject since that pin; and `variation-usage-objective-not-variant` is an objective owned by a
 variation case usage, which SysML v2.1 Beta 2 §8.3.6.4 `validateUsageVariationOwnedFeatureMembership`
 (`isVariation implies ownedFeatureMembership->isEmpty()`) rejects and the pinned `SysMLValidator.checkUsage`
-exempts by its own `TODO` (see [gap register §27](spec-pilot-gap-register.md#27-variation-parameters-and-stakeholder-specialization)). None is a
+exempts by its own `TODO` (see [gap register §27](spec-pilot-gap-register.md#27-variation-parameters-and-stakeholder-specialization)). `k80` and `k81` are a feature that subsets or redefines one
+whose featuring type a `featuring g by T;` declaration of its own states: KerML §8.3.3.3.4
+`deriveFeatureFeaturingType` derives `featuringType` from every TypeFeaturing of the feature, so §8.3.3.3.10
+`validateSubsettingFeaturingTypes` rejects both, while the pinned pilot rejects only the `featured by` clause
+written on the feature. `k82` and `k83` are a reference to such a feature and a connector end naming one, and `k84` a reference to one
+a type holds as a `member`, which the declaration alone features, and `k85` a reference from the feature's own owning
+type, which does not conform to the declared one (§8.3.3.3.4 `isFeaturedWithin` asks for all the featuring types); all four are rejected
+by the same constraint: a connector end names its related feature through a ReferenceSubsetting, a kind of
+Subsetting (§8.3.3.3.9), and the result of a FeatureReferenceExpression subsets its referent
+(§8.3.4.8.5 `checkFeatureReferenceExpressionResultSpecialization`, §8.4.4.9.3), which the validation constraints
+presume satisfied (§8.3.1). The pilot accepts all four; rejecting them is the maintainer's decision of 2026-12-02, and
+accepting them again needs a new one. A variable feature is the exception §8.3.3.3.4 `isFeaturedWithin` itself
+makes (`isVariable and type.specializes(owningType)`): `class A { var feature x featured by T; var feature y featured by T = x; }` is
+accepted, a reference or a connector end alike, for the clause and the declaration, where the pilot reports the reference. Beside them, outside the corpus since the pilot accepts it: a multiplicity
+featured by a classifier its feature lacks, `class A { feature g featured by Base::Anything { multiplicity m [1]; } }` with
+`featuring A::g::m by T;`, is reported as `multiplicity-featuring-type`, since §8.3.3.1.9 `checkMultiplicityTypeFeaturing`
+asks that the multiplicity "have the same featuringTypes as that Feature"; the pinned pilot does not report that
+constraint for a declared featuring type, with or without `Base::Anything` on the feature. None is a
 permissiveness gap on our side; each is adjudicated as a pilot gap in the differential. The corpus grew from 79 cases to 119, to
 120 with `g60` (an `alias` named by a keyword), to 225 with the `semantic/` source (97 cases)
 and the 7 `grammar/` and 1 `extensions/` cases the SysML constraint census added beside it, to

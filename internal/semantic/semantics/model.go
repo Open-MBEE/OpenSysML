@@ -51,14 +51,18 @@ type Model struct {
 	allRedefined  map[*symbols.Symbol][]*symbols.Symbol // memoized redefinition closure
 	// derivedFeaturing memoizes DerivedFeaturingTypes (see featuring.go).
 	derivedFeaturing map[*symbols.Symbol][]FeaturingType
-	primTypes        map[*symbols.Symbol]PrimType
-	scalars          map[*symbols.Symbol]PrimType // stdlib scalar symbols, resolved once
-	params           map[*symbols.Symbol]behaviorParameters
-	computingParams  map[*symbols.Symbol]int // lookup depth of a params entry being computed
-	invocations      map[invocationKey]*InvocationSelection
-	arguments        ArgumentTyper // the checker's argument typing, nil when no checker runs
-	sourceText       source.Lookup // notation of the loaded documents, nil when unavailable
-	sourceFile       source.Locate // the files the documents were read from, nil for source.FileNamed
+	// standaloneFeaturing indexes the standalone `featuring` declarations by the feature each
+	// features, nil until read; featuringBuilding is the resolver depth of the build in progress.
+	standaloneFeaturing *standaloneFeaturing
+	featuringBuilding   int
+	primTypes           map[*symbols.Symbol]PrimType
+	scalars             map[*symbols.Symbol]PrimType // stdlib scalar symbols, resolved once
+	params              map[*symbols.Symbol]behaviorParameters
+	computingParams     map[*symbols.Symbol]int // lookup depth of a params entry being computed
+	invocations         map[invocationKey]*InvocationSelection
+	arguments           ArgumentTyper // the checker's argument typing, nil when no checker runs
+	sourceText          source.Lookup // notation of the loaded documents, nil when unavailable
+	sourceFile          source.Locate // the files the documents were read from, nil for source.FileNamed
 	// typingArgs holds the calls whose arguments are being typed, so an argument
 	// whose type leads back to its own call is not typed again.
 	typingArgs map[*ast.InvocationExpr]bool
@@ -1069,7 +1073,7 @@ func (m *Model) conforms(a, b *symbols.Symbol, unioning map[*symbols.Symbol]bool
 	if a == nil || b == nil {
 		return false
 	}
-	if a == b || m.isTopType(b) {
+	if a == b || m.IsTopType(b) {
 		return true
 	}
 	key := symbols.KeyOf(b)
@@ -1084,9 +1088,9 @@ func (m *Model) conforms(a, b *symbols.Symbol, unioning map[*symbols.Symbol]bool
 	return m.unionConforms(a, b, unioning)
 }
 
-// isTopType reports whether b is the library's Base::Anything, which every type
+// IsTopType reports whether b is the library's Base::Anything, which every type
 // conforms to (KerML 1.0 §9.2.2.2); a workspace namesake of it is an ordinary type.
-func (m *Model) isTopType(b *symbols.Symbol) bool {
+func (m *Model) IsTopType(b *symbols.Symbol) bool {
 	return IsAnything(b) && (m.resolver == nil || m.resolver.Index() == nil || m.isLibraryElement(b))
 }
 

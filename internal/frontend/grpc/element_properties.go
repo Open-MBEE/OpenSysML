@@ -3,6 +3,7 @@ package grpc
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -92,7 +93,19 @@ func (r *elementReader) answer(sym *symbols.Symbol, ok bool, id string, properti
 		// The model's namespace of a library's name is the one the name is read under.
 		return &pb.GetElementPropertiesResponse{Error: fmt.Sprintf("element not found: %s", id)}
 	}
-	return libraryElementProperties(id, properties, byName)
+	resp := libraryElementProperties(id, properties, byName)
+	if ok && resp.Error == "" {
+		// A read of every property lists only what the library form populates.
+		if len(properties) == 0 && !slices.ContainsFunc(resp.Properties, isFeaturingType) {
+			named := libraryElementProperties(id, []string{"featuringType"}, byName)
+			if r.addModelFeaturingTypes(sym, named) {
+				resp.Properties = append(resp.Properties, named.Properties...)
+			}
+			return resp
+		}
+		r.addModelFeaturingTypes(sym, resp)
+	}
+	return resp
 }
 
 // symbolProperties derives the named properties of sym, reported under id, for GetSymbol: one entry per name, in order,
@@ -112,6 +125,56 @@ func (r *elementReader) symbolProperties(sym *symbols.Symbol, id string, names [
 		out[i] = &pb.ElementProperty{Name: name, Unsupported: resp.Error}
 	}
 	return out
+}
+
+// addModelFeaturingTypes adds to a library feature's featuringType the types the model's own
+// `featuring` declarations give it (KerML 8.3.3.3.4), and reports whether it had any to add.
+func (r *elementReader) addModelFeaturingTypes(sym *symbols.Symbol, resp *pb.GetElementPropertiesResponse) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var types []*symbols.Symbol
+	for _, featuring := range r.semantics.StandaloneTypeFeaturings(sym) {
+		// A declaration of a document the model is read without is not read.
+		if typ := r.semantics.StandaloneFeaturingType(featuring); typ != nil && r.excluded[featuring.DocName] == nil &&
+			!slices.Contains(types, typ) {
+			types = append(types, typ)
+		}
+	}
+	names := func(typ *symbols.Symbol) func(*pb.ElementPropertyValue) bool {
+		ref := r.ref(typ, r.structure.ElementFor(typ))
+		return func(value *pb.ElementPropertyValue) bool {
+			element := value.GetElement()
+			return element != nil && (element.Id == ref.Id || ref.QualifiedName != "" && element.QualifiedName == ref.QualifiedName)
+		}
+	}
+	declared := r.semantics.FeaturingTypes(sym)
+	added := false
+	for _, property := range resp.Properties {
+		if len(types) == 0 || !isFeaturingType(property) {
+			continue
+		}
+		added = true
+		// The declared types come first and the owning type after, as every other read orders them.
+		at := slices.IndexFunc(property.Values, func(value *pb.ElementPropertyValue) bool {
+			return !slices.ContainsFunc(declared, func(typ *symbols.Symbol) bool { return names(typ)(value) })
+		})
+		if at < 0 {
+			at = len(property.Values)
+		}
+		for _, typ := range types {
+			if !slices.ContainsFunc(property.Values, names(typ)) {
+				ref := r.ref(typ, r.structure.ElementFor(typ))
+				property.Values = slices.Insert(property.Values, at, &pb.ElementPropertyValue{Value: &pb.ElementPropertyValue_Element{Element: ref}})
+				at++
+			}
+		}
+	}
+	return added
+}
+
+// isFeaturingType reports whether a read property is a supported Feature::featuringType.
+func isFeaturingType(property *pb.ElementProperty) bool {
+	return property.Name == "featuringType" && property.DefiningClass == "Feature" && property.Unsupported == ""
 }
 
 // looksUpByID reports whether the request reads its element by id alone.
@@ -244,6 +307,7 @@ func (m *CachedModel) newElementReader(includeImplied bool) *elementReader {
 			reader.exclusions = append(reader.exclusions, left)
 			reader.excluded[left.Document] = left
 		}
+		reader.structure.SetUnreadDocuments(func(document string) bool { return reader.excluded[document] != nil })
 		return reader
 	}
 }

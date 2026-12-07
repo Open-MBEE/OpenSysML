@@ -1514,6 +1514,12 @@ func (s *Session) tryEvalLiteral(expr string) (evaluated, bool, error) {
 		return evaluated{}, false, nil
 	}
 
+	// What an element reflects reads the session's declarations about it, a `featuring` or an
+	// `about` annotation of a library element included, so the empty model does not answer it.
+	if s.hasDeclarations() && reflectsOnAnElement(value) {
+		return evaluated{}, false, nil
+	}
+
 	// Use runtime context with empty model (no symbols needed for literals)
 	ctx, err := emptyRuntime(s.budgets, s.unitSystem)
 	if err != nil {
@@ -1540,6 +1546,22 @@ func (s *Session) tryEvalLiteral(expr string) (evaluated, bool, error) {
 	}
 
 	return answered(expr, ctx, val, formatValue(ctx, val)), true, nil
+}
+
+// reflectsOnAnElement reports whether the expression reads an element's metaobject, by
+// `x meta T` or `x.metadata`.
+func reflectsOnAnElement(expr ast.Node) bool {
+	reflects := false
+	ast.Inspect(expr, func(n ast.Node) bool {
+		switch v := n.(type) {
+		case *ast.MetadataAccessExpr:
+			reflects = true
+		case *ast.OperatorExpr:
+			reflects = reflects || v.Operator == ast.OpMeta
+		}
+		return !reflects
+	})
+	return reflects
 }
 
 // doBudget lists the bounds one run of this session may spend, each with the
