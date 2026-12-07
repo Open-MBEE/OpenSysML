@@ -143,7 +143,25 @@ func (r *Rendering) mermaidNotices(options Options, labels labeller) []string {
 	if options.Lines.routed() {
 		notices = append(notices, linesNotice(options.Lines, FormMermaid))
 	}
+	if count := r.arrowsAgainstRank(); count > 0 {
+		notices = append(notices, fmt.Sprintf("the rank order of the ends of %d arrow(s) pointing from a later rank to an earlier one; a flowchart lays an arrow out the way it points", count))
+	}
 	return notices
+}
+
+// arrowsAgainstRank counts the edges a flowchart draws with a head that run
+// against the rank order: Mermaid has no head at the start of a link alone.
+func (r *Rendering) arrowsAgainstRank() int {
+	if r.Kind != KindInterconnection && r.Kind != KindMixed {
+		return 0
+	}
+	order, count := r.rankOrder(), 0
+	for _, edge := range r.Edges {
+		if strings.HasSuffix(mermaidArrow(edge.Kind), ">") && order.against(edge.From, edge.To) {
+			count++
+		}
+	}
+	return count
 }
 
 // mermaidStyleNotices reports the styles the Mermaid form leaves undrawn.
@@ -711,6 +729,7 @@ func (r *Rendering) writeFlowchart(b *strings.Builder, direction Direction, labe
 	}
 	flowchart.writeNotes(b, noteOwners, "", "  ")
 	r.writePictures(b)
+	order := r.rankOrder()
 	for i, edge := range r.Edges {
 		if nested[i] {
 			continue
@@ -718,7 +737,12 @@ func (r *Rendering) writeFlowchart(b *strings.Builder, direction Direction, labe
 		from, to := r.edgeEnds(edge, portEnds)
 		from = flowchartEndpoint(from, w.clusterAnchors)
 		to = flowchartEndpoint(to, w.clusterAnchors)
-		w.edge(from, mermaidArrow(edge.Kind), mermaidEdgeLabel(r.Kind, edge), to, edge.Style, edge.Kind)
+		arrow := mermaidArrow(edge.Kind)
+		if !strings.HasSuffix(arrow, ">") && order.against(edge.From, edge.To) {
+			// A line with no head reads alike from either end; written with the ranks, it keeps them.
+			from, to = to, from
+		}
+		w.edge(from, arrow, mermaidEdgeLabel(r.Kind, edge), to, edge.Style, edge.Kind)
 	}
 	for _, link := range r.rankLinks() {
 		// An unseen link is one of the links `linkStyle` numbers.

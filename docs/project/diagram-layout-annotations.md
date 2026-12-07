@@ -299,13 +299,21 @@ view layers {
   naming the element; a rendering of another kind orders nothing and says so.
 - **Order is kept by links no form draws.** Declaration order alone does not bind a
   layered layout, so each writer joins every node of one rank to every node of the
-  next, and every node of the last rank to each unranked sibling: Mermaid `a ~~~ b`, DOT `a -> b [style=invis]` (clipped to a cluster with
-  `lhead`/`ltail`), D2 `a -> b: { style.opacity: 0 }`, PlantUML `a -[hidden]-> b`.
-  They are no edges of the rendering: the text form, the structured data and the edge
-  counts are unchanged, and a DOT drawing whose nodes are positioned writes none, since
-  a `Layout` already says where each node is; an orthogonal DOT drawing of an
-  unpositioned view lays its nodes out with them before it pins each one. The structured data carries the
-  `direction` of the rendering and the `rank` number of each ranked node.
+  next, and every node of the last rank to each unranked sibling: Mermaid `a ~~~ b`,
+  DOT `a -> b [style=invis]` (clipped to a cluster with `lhead`/`ltail`), D2
+  `a -> b: { style.opacity: 0 }`, PlantUML `a -[hidden]-> b`. They are no edges of the
+  rendering: the text form, the structured data and the edge counts are unchanged, and
+  a DOT drawing whose nodes are positioned writes none, since a `Layout` already says
+  where each node is; an orthogonal DOT drawing of an unpositioned view lays its nodes
+  out with them before it pins each one.
+- **An edge against the ranks ranks nothing.** An edge of the rendering that runs from
+  a later rank to an earlier one would pull the two back, so DOT writes it
+  `constraint=false` and PlantUML `norank`, each drawn from its own source to its
+  target. Mermaid has neither: a line with no head is written from its other end, which
+  draws alike, and an arrow, which a flowchart cannot turn, is reported as not
+  represented. D2 keeps the ranks as the edge is.
+- The structured data carries the `direction` of the rendering and the `rank` number of
+  each ranked node.
 
 ## Semantics
 

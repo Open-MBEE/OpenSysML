@@ -139,8 +139,14 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 		w.writeFrameCompartments(r, edges)
 		b.WriteString("  }\n")
 	}
+	order := r.rankOrder()
 	for _, edge := range edges {
-		w.writeEdge(edge, w.dotEdgeAttributes(edge))
+		attrs := w.dotEdgeAttributes(edge)
+		if len(w.rankLinks) > 0 && order.against(edge.From, edge.To) {
+			// An edge against the ranks ranks nothing, or it would undo the rank links.
+			attrs = append(attrs, "constraint=false")
+		}
+		w.writeEdge(edge, attrs)
 	}
 	for _, link := range w.rankLinks {
 		w.writeEdge(Edge{From: link.From, To: link.To}, []string{"style=invis"})

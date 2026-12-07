@@ -183,6 +183,41 @@ func (r *Rendering) rankLinks() []rankLink {
 	return links
 }
 
+// rankOrder tells which edges run against the rank order of a rendering.
+type rankOrder struct {
+	tree nodeTree
+}
+
+// rankOrder indexes the rendering's nodes for against.
+func (r *Rendering) rankOrder() rankOrder {
+	return rankOrder{tree: r.nodeTree()}
+}
+
+// against tells whether an edge from one node to another runs from a later rank to
+// an earlier one, among the siblings the two ends sit in or under; a layered layout
+// drawing such an edge down its ranks would draw the later rank first.
+func (o rankOrder) against(from, to string) bool {
+	above := map[string]string{}
+	for id, below := from, ""; id != "" || below != ""; id, below = o.tree.parents[id], id {
+		above[id] = below
+		if id == "" {
+			break
+		}
+	}
+	for id, below := to, ""; ; id, below = o.tree.parents[id], id {
+		if other, shared := above[id]; shared {
+			a, b := o.tree.nodes[other], o.tree.nodes[below]
+			if a == nil || b == nil || a == b || a.Rank == b.Rank {
+				return false
+			}
+			return a.Rank == 0 || b.Rank != 0 && a.Rank > b.Rank
+		}
+		if id == "" {
+			return false
+		}
+	}
+}
+
 // flow is the direction the rendering is written in: the one asked for, else
 // the one its view states.
 func (r *Rendering) flow(asked Direction) Direction {

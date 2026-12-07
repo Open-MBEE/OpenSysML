@@ -48,7 +48,7 @@ func (r *Rendering) PlantUMLWith(options Options) (string, error) {
 		return r.runTimelinePlantUML(options), nil
 	}
 	r = r.showing(options.Show).settleUnplaced(options.Unplaced, options.Compartments, FormPlantUML)
-	w := &plantumlWriter{kind: r.Kind, borders: r.Kind.paletteBorders(), fills: familyFills{palette: options.Palette, tree: r.Kind == KindTree, sequence: r.Kind == KindSequence},
+	w := &plantumlWriter{kind: r.Kind, order: r.rankOrder(), borders: r.Kind.paletteBorders(), fills: familyFills{palette: options.Palette, tree: r.Kind == KindTree, sequence: r.Kind == KindSequence},
 		labels: labelsOf(r.Roots, false, nil, r.Shown), ports: r.portView(options.Ports), links: options.Links,
 		writtenPorts: make(map[string]struct{}), nesting: r.nestingEdges()}
 	w.labels.listedPin = r.listedPin(func(node *Node, port Port) bool { return r.Kind == KindMixed && drawsPort(w.ports.of(node), port) })
@@ -136,6 +136,7 @@ type plantumlWriter struct {
 	links        Links
 	writtenPorts map[string]struct{}
 	nesting      map[[2]string]bool // the tree's children whose membership is an edge of its own
+	order        rankOrder          // which edges run against the rank order
 }
 
 // countGeometry counts the nodes a Geometry positions and the edges with a route.
@@ -605,6 +606,8 @@ func (w *plantumlWriter) writeArrowEdge(edge Edge, from, to string, sequence boo
 	arrow := plantumlArrow(edge.Kind)
 	if sequence {
 		arrow = plantumlSequenceArrow(edge.Kind)
+	} else if w.order.against(edge.From, edge.To) {
+		arrow = plantumlUnranked(arrow)
 	}
 	if edge.FromLabel != "" {
 		from += " " + plantumlQuote(plantumlEdgeText(w.kind, edge.FromLabel))
@@ -613,6 +616,16 @@ func (w *plantumlWriter) writeArrowEdge(edge Edge, from, to string, sequence boo
 		to = plantumlQuote(plantumlEdgeText(w.kind, edge.ToLabel)) + " " + to
 	}
 	w.writeArrow("", from, to, arrow, edge.Label, edge.Origin, edge.ElementID, sequence)
+}
+
+// plantumlUnranked is arrow ranking nothing: an edge against the ranks, laid out
+// like any other, would undo the hidden arrows that keep them.
+func plantumlUnranked(arrow string) string {
+	if style := strings.Index(arrow, "]"); style >= 0 {
+		return arrow[:style] + ",norank" + arrow[style:]
+	}
+	line := strings.IndexAny(arrow, "-.")
+	return arrow[:line+1] + "[norank]" + arrow[line+1:]
 }
 
 // plantumlEdgeText preserves case and mixed relationship guillemets in labels.

@@ -1,7 +1,9 @@
 package view
 
 import (
+	"fmt"
 	"math"
+	"os/exec"
 	"regexp"
 	"slices"
 	"strconv"
@@ -286,4 +288,86 @@ func pinnedY(t *testing.T, dot, id string) float64 {
 		t.Fatal(err)
 	}
 	return y
+}
+
+// An edge from a later rank to an earlier one ranks nothing in the forms a layered
+// layout would follow it in, and is still drawn from its own source to its target.
+func TestEdgeAgainstTheRanksLeavesTheRankOrder(t *testing.T) {
+	rendering := render(t, "ranked-against.sysml", "Against::v")
+	id := func(name string) string { return findNode(t, rendering.Roots, name).ID }
+	a, c := id("a"), id("c")
+	if edge := rendering.Edges[0]; edge.Kind != EdgeConnection || edge.From != c || edge.To != a {
+		t.Fatalf("edge = %+v, want the connection from c to a", edge)
+	}
+	flow := rendering.Edges[1]
+	dot, err := rendering.DOT()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantContains(t, "DOT", dot,
+		fmt.Sprintf(`"%s" -> "%s" [arrowhead=none, penwidth=3, constraint=false`, c, a),
+		fmt.Sprintf(`"%s" -> "%s" [constraint=false]`, flow.From, flow.To))
+	plantuml, err := rendering.PlantUML()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantContains(t, "PlantUML", plantuml,
+		fmt.Sprintf("%s -[thickness=3,norank]- %s\n", c, a),
+		fmt.Sprintf("%s -[norank]-> %s\n", flow.From, flow.To))
+	// A flowchart has no unranked link: the headless line is written with the
+	// ranks, and the arrow, which it cannot turn, is reported.
+	wantContains(t, "Mermaid", rendering.Mermaid(),
+		fmt.Sprintf("  %s_anchor === %s\n", a, c),
+		fmt.Sprintf("  %s --> %s\n", flow.From, flow.To),
+		"%% not represented: the rank order of the ends of 1 arrow(s) pointing from a later rank to an earlier one")
+	// D2 keeps the ranks as the edges are; it is written as before.
+	d2, err := rendering.D2()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantContains(t, "D2", d2, "n0."+c+" -- n0."+a+": { class: connection }")
+}
+
+// Graphviz lays the ranks out in order under an edge against them, routed either way.
+func TestDOTKeepsRankOrderUnderAnEdgeAgainstIt(t *testing.T) {
+	path := installedDot(t)
+	rendering := render(t, "ranked-against.sysml", "Against::v")
+	for _, lines := range []Lines{"", LinesOrtho} {
+		dot, err := rendering.DOTWith(Options{Lines: lines})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(path, "-Tplain")
+		cmd.Stdin = strings.NewReader(dot)
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("lines %q: %v", lines, err)
+		}
+		flow := rendering.Edges[1]
+		last := math.Inf(1)
+		for _, id := range []string{flow.To, findNode(t, rendering.Roots, "b1").ID, findNode(t, rendering.Roots, "c").ID, flow.From} {
+			y := plainY(t, string(out), id)
+			if y >= last {
+				t.Errorf("lines %q: %s is laid out at y %v, not below the rank before it (%v)", lines, id, y, last)
+			}
+			last = y
+		}
+	}
+}
+
+// plainY is the y of the node id in Graphviz's plain output, which grows upwards.
+func plainY(t *testing.T, plain, id string) float64 {
+	t.Helper()
+	for _, line := range strings.Split(plain, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) > 3 && fields[0] == "node" && strings.Trim(fields[1], `"`) == id {
+			y, err := strconv.ParseFloat(fields[3], 64)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return y
+		}
+	}
+	t.Fatalf("node %s is not in:\n%s", id, plain)
+	return 0
 }
