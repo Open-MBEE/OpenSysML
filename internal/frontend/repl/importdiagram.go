@@ -10,14 +10,15 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
-const importDiagramUsage = "usage: %import-diagram <file> [view <name>] [inline] [dry-run]"
+const importDiagramUsage = "usage: %import-diagram <file> [view <name>] [inline] [structure] [dry-run]"
 
-// DiagramImportOptions are how ImportDiagram reads its file: the page to take,
-// whether placements are written on the elements, and whether the model is left as it was.
+// DiagramImportOptions are how ImportDiagram reads its file: the page to take, whether placements are written
+// on the elements, whether the file authors the model, and whether the model is left as it was.
 type DiagramImportOptions struct {
-	View   string
-	Inline bool
-	DryRun bool
+	View      string
+	Inline    bool
+	Structure bool
+	DryRun    bool
 }
 
 // ImportDiagram reads a draw.io file rendered from a view of the session and
@@ -39,6 +40,8 @@ func (s *Session) doImportDiagram(tail string) ([]string, bool, error) {
 			opts.DryRun = true
 		case "inline":
 			opts.Inline = true
+		case "structure":
+			opts.Structure = true
 		case "view":
 			if i+1 >= len(args) {
 				return []string{errPrefix + "view names the page's view", importDiagramUsage}, false, nil
@@ -65,7 +68,11 @@ func (s *Session) importDiagram(path string, opts DiagramImportOptions) Verdict 
 	if err != nil {
 		return fail(err)
 	}
-	file, err := view.ReadDrawio(data, opts.View)
+	readFile := view.ReadDrawio
+	if opts.Structure {
+		readFile = view.ReadDrawioAuthoring
+	}
+	file, err := readFile(data, opts.View)
 	if err != nil {
 		return fail(fmt.Errorf("%s: %w", path, err))
 	}
@@ -77,7 +84,11 @@ func (s *Session) importDiagram(path string, opts DiagramImportOptions) Verdict 
 	if err != nil {
 		return fail(err)
 	}
-	imp, err := rendering.ImportDrawio(file, view.Options{Links: view.Links{Sites: renderer.Sites(s.sessionLocator())}})
+	read := rendering.ImportDrawio
+	if opts.Structure {
+		read = rendering.AuthorDrawio
+	}
+	imp, err := read(file, view.Options{Links: view.Links{Sites: renderer.Sites(s.sessionLocator())}})
 	if err != nil {
 		return fail(fmt.Errorf("%s: %w", path, err))
 	}
@@ -96,7 +107,7 @@ func (s *Session) importDiagram(path string, opts DiagramImportOptions) Verdict 
 		return res, applyErr
 	})
 	left := diagramImportLeft(imp)
-	if len(imp.Edits) == 0 {
+	if imp.Planned() == 0 {
 		head := fmt.Sprintf("✓ %s: nothing differs from the rendering of %s; nothing to import", path, imp.View)
 		return Verdict{Subject: path, Status: VerdictHolds, Lines: append([]string{head}, left...)}
 	}
@@ -114,13 +125,16 @@ func (s *Session) importDiagram(path string, opts DiagramImportOptions) Verdict 
 	if err != nil {
 		return fail(err)
 	}
-	head := fmt.Sprintf("✓ imported %s into %s from %s", countOf(len(imp.Edits), "edit", "edits"), imp.View, path)
+	head := fmt.Sprintf("✓ imported %s into %s from %s", countOf(imp.Planned(), "edit", "edits"), imp.View, path)
 	if opts.DryRun {
-		head = fmt.Sprintf("dry run: would import %s into %s from %s; the model is unchanged", countOf(len(imp.Edits), "edit", "edits"), imp.View, path)
+		head = fmt.Sprintf("dry run: would import %s into %s from %s; the model is unchanged", countOf(imp.Planned(), "edit", "edits"), imp.View, path)
 	} else if err := s.commitImport(edited); err != nil {
 		return fail(err)
 	}
 	lines := []string{head}
+	for _, e := range imp.Structure {
+		lines = append(lines, "  "+e.String())
+	}
 	for _, e := range imp.Edits {
 		if e.Kind == view.DrawioEditRename {
 			lines = append(lines, fmt.Sprintf("  %s %s to %s", e.Kind, diagramEditTarget(e), e.NewName))

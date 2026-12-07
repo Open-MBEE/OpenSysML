@@ -38,6 +38,7 @@ const (
 	CapabilitySymbolMemberDirection          = sysmlgrpc.CapabilitySymbolMemberDirection
 	CapabilityImportData                     = sysmlgrpc.CapabilityImportData
 	CapabilityImportDiagram                  = sysmlgrpc.CapabilityImportDiagram
+	CapabilityImportDiagramStructure         = sysmlgrpc.CapabilityImportDiagramStructure
 	CapabilityCompareResults                 = sysmlgrpc.CapabilityCompareResults
 	CapabilityCheck                          = sysmlgrpc.CapabilityCheck
 	CapabilityEnumValues                     = sysmlgrpc.CapabilityEnumValues

@@ -2962,10 +2962,14 @@ the `import_data` capability, and one without it refuses the call with `UNIMPLEM
 `sysml -import-diagram` does, as data. `ImportDiagramRequest` carries `model_hash`, `content` (the
 text of a file `RenderView` wrote with `form` `drawio` and draw.io edited since), `view` (the page
 to import when the file has several; the one page's view when empty), `inline` (each placement
-written on its element rather than in the view's body), `dry_run` and `accept_documents`.
+written on its element rather than in the view's body), `dry_run`, `accept_documents` and
+`structure` (the file authors the model as well, as `sysml -import-structure` does: a shape or
+line drawn in it is declared and an element whose cells were deleted is deleted, never cascading).
 `ImportDiagramResponse` carries `view` (the view imported into), `edits` (one `DiagramEdit` per
 edit applied: `kind`, `target` — the element, an edge's ends, or empty for the page — `new_name`
-for a rename, `label`, the cell's label, and `cell`, its id in the file), `unmatched` (elements
+for a rename, `label`, the cell's label, and `cell`, its id in the file; with `structure` what the
+file authors comes first, `kind` `add`, `connect` or `delete` and `target` what it does, such as
+`add part valve to Plant::Loop`), `unmatched` (elements
 the file names that the rendering lacks), `unknown` (ids of cells naming no element), `deleted`
 (elements removed from the file, which stay in the model), `notices` (what was left alone and
 why, a refused rename among them), `documents` (`EditedDocument`), `content` (a one-document
@@ -2976,6 +2980,9 @@ a model the service no longer holds is `NOT_FOUND`. A rename the model refuses i
 `notices` and the other edits are applied; any other refusal is answered in band through `error`
 with `content` and `model_hash` unset and the model unchanged. The service advertises this method
 as the `import_diagram` capability, and one without it refuses the call with `UNIMPLEMENTED`.
+`structure` is advertised apart, as `import_diagram_structure`: a service without it refuses a
+request that sets the field with `UNIMPLEMENTED` rather than importing the layout alone, and a
+client checks the capability before it sends one.
 
 ## `CompareResults`
 

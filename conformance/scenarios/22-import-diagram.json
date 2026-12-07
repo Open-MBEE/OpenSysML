@@ -256,6 +256,161 @@
       }
     },
     {
+      "id": "import_diagram/drawn_shape_is_reported_and_left_alone",
+      "description": "Without structure a shape drawn in the file names nothing the view draws: its cell is reported and the model is answered as it was given.",
+      "rpc": "ImportDiagram",
+      "requires_capabilities": [
+        "import_diagram"
+      ],
+      "expect_without_capability": {
+        "status": "UNIMPLEMENTED",
+        "status_message_contains": "import_diagram"
+      },
+      "model": {
+        "fixture": "import_diagram.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "content": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- PlantViews::loopView — interconnection rendering (view def InterconnectionView) -->\n<!-- 1 node(s) were not laid out and sit on a grid: the draw.io desktop command line (32 or later) arranges them with its normalize and layout elkLayered options, the editor with Arrange › Layout -->\n<mxfile host=\"OpenSysML\" type=\"device\" compressed=\"false\">\n  <diagram id=\"PlantViews-loopView\" name=\"PlantViews::loopView\">\n    <mxGraphModel dx=\"0\" dy=\"0\" grid=\"1\" gridSize=\"10\" guides=\"1\" tooltips=\"1\" connect=\"1\" arrows=\"1\" fold=\"1\" page=\"1\" pageScale=\"1\" pageWidth=\"827\" pageHeight=\"1169\" math=\"0\" shadow=\"0\">\n      <root>\n        <object label=\"\" view=\"PlantViews::loopView\" render=\"depth=0\" id=\"0\">\n          <mxCell/>\n        </object>\n        <mxCell id=\"1\" parent=\"0\"/>\n        <mxCell id=\"frame\" value=\"«view» PlantViews::loopView : InterconnectionView\" style=\"shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;width=436;height=40;\" vertex=\"1\" parent=\"1\">\n            <mxGeometry width=\"827\" height=\"1169\" as=\"geometry\"/>\n        </mxCell>\n        <mxCell id=\"frame_tr\" value=\"expose Plant::Loop\" style=\"text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;\" vertex=\"1\" parent=\"1\">\n            <mxGeometry x=\"659\" width=\"168\" height=\"36\" as=\"geometry\"/>\n        </mxCell>\n        <object id=\"n0\" label=\"«part def»&#xA;Loop\" fqn=\"Plant::Loop\" kind=\"part def\" view=\"PlantViews::loopView\" render=\"depth=0\">\n          <mxCell style=\"swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;\" vertex=\"1\" parent=\"1\">\n            <mxGeometry x=\"50\" y=\"50\" width=\"190\" height=\"145\" as=\"geometry\"/>\n          </mxCell>\n        </object>\n        <object id=\"n1\" label=\"«part»&#xA;pump\" fqn=\"Plant::Loop::pump\" kind=\"part\" view=\"PlantViews::loopView\" render=\"depth=0\">\n          <mxCell style=\"rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;\" vertex=\"1\" parent=\"n0\">\n            <mxGeometry x=\"16\" y=\"92\" width=\"54\" height=\"37\" as=\"geometry\"/>\n          </mxCell>\n        </object>\n        <object id=\"n2\" label=\"«part»&#xA;tank\" fqn=\"Plant::Loop::tank\" kind=\"part\" view=\"PlantViews::loopView\" render=\"depth=0\">\n          <mxCell style=\"rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;\" vertex=\"1\" parent=\"n0\">\n            <mxGeometry x=\"120\" y=\"92\" width=\"54\" height=\"37\" as=\"geometry\"/>\n          </mxCell>\n        </object>\n        <object id=\"e0\" label=\"\" kind=\"connection\" view=\"PlantViews::loopView\" render=\"depth=0\">\n          <mxCell style=\"edgeStyle=none;exitX=1;exitY=0.5135;exitPerimeter=0;entryX=0;entryY=0.5135;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;\" edge=\"1\" parent=\"1\" source=\"n1\" target=\"n2\">\n            <mxGeometry relative=\"1\" as=\"geometry\"/>\n          </mxCell>\n        </object>\n      <mxCell id=\"u1\" value=\"«part» valve\" style=\"rounded=1;html=1;\" vertex=\"1\" parent=\"n0\"><mxGeometry x=\"300\" y=\"90\" width=\"80\" height=\"40\" as=\"geometry\"/></mxCell></root>\n    </mxGraphModel>\n  </diagram>\n</mxfile>\n"
+      },
+      "expect": {
+        "response": {
+          "error": "",
+          "model_hash": "${model_hash}",
+          "unknown": [
+            "u1"
+          ]
+        },
+        "counts": {
+          "edits": 0,
+          "documents": 0
+        }
+      }
+    },
+    {
+      "id": "import_diagram/structure_declares_a_drawn_shape",
+      "description": "structure lets the file author the model: the shape drawn in it is declared in the element its cell sits in, and the edit leads the answer.",
+      "rpc": "ImportDiagram",
+      "requires_capabilities": [
+        "import_diagram",
+        "import_diagram_structure"
+      ],
+      "expect_without_capability": {
+        "status": "UNIMPLEMENTED",
+        "status_message_contains": "import_diagram_structure"
+      },
+      "model": {
+        "fixture": "import_diagram.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "content": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- PlantViews::loopView — interconnection rendering (view def InterconnectionView) -->\n<!-- 1 node(s) were not laid out and sit on a grid: the draw.io desktop command line (32 or later) arranges them with its normalize and layout elkLayered options, the editor with Arrange › Layout -->\n<mxfile host=\"OpenSysML\" type=\"device\" compressed=\"false\">\n  <diagram id=\"PlantViews-loopView\" name=\"PlantViews::loopView\">\n    <mxGraphModel dx=\"0\" dy=\"0\" grid=\"1\" gridSize=\"10\" guides=\"1\" tooltips=\"1\" connect=\"1\" arrows=\"1\" fold=\"1\" page=\"1\" pageScale=\"1\" pageWidth=\"827\" pageHeight=\"1169\" math=\"0\" shadow=\"0\">\n      <root>\n        <object label=\"\" view=\"PlantViews::loopView\" render=\"depth=0\" id=\"0\">\n          <mxCell/>\n        </object>\n        <mxCell id=\"1\" parent=\"0\"/>\n        <mxCell id=\"frame\" value=\"«view» PlantViews::loopView : InterconnectionView\" style=\"shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;width=436;height=40;\" vertex=\"1\" parent=\"1\">\n            <mxGeometry width=\"827\" height=\"1169\" as=\"geometry\"/>\n        </mxCell>\n        <mxCell id=\"frame_tr\" value=\"expose Plant::Loop\" style=\"text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;\" vertex=\"1\" parent=\"1\">\n            <mxGeometry x=\"659\" width=\"168\" height=\"36\" as=\"geometry\"/>\n        </mxCell>\n        <object id=\"n0\" label=\"«part def»&#xA;Loop\" fqn=\"Plant::Loop\" kind=\"part def\" view=\"PlantViews::loopView\" render=\"depth=0\">\n          <mxCell style=\"swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;\" vertex=\"1\" parent=\"1\">\n            <mxGeometry x=\"50\" y=\"50\" width=\"190\" height=\"145\" as=\"geometry\"/>\n          </mxCell>\n        </object>\n        <object id=\"n1\" label=\"«part»&#xA;pump\" fqn=\"Plant::Loop::pump\" kind=\"part\" view=\"PlantViews::loopView\" render=\"depth=0\">\n          <mxCell style=\"rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;\" vertex=\"1\" parent=\"n0\">\n            <mxGeometry x=\"16\" y=\"92\" width=\"54\" height=\"37\" as=\"geometry\"/>\n          </mxCell>\n        </object>\n        <object id=\"n2\" label=\"«part»&#xA;tank\" fqn=\"Plant::Loop::tank\" kind=\"part\" view=\"PlantViews::loopView\" render=\"depth=0\">\n          <mxCell style=\"rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;\" vertex=\"1\" parent=\"n0\">\n            <mxGeometry x=\"120\" y=\"92\" width=\"54\" height=\"37\" as=\"geometry\"/>\n          </mxCell>\n        </object>\n        <object id=\"e0\" label=\"\" kind=\"connection\" view=\"PlantViews::loopView\" render=\"depth=0\">\n          <mxCell style=\"edgeStyle=none;exitX=1;exitY=0.5135;exitPerimeter=0;entryX=0;entryY=0.5135;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;\" edge=\"1\" parent=\"1\" source=\"n1\" target=\"n2\">\n            <mxGeometry relative=\"1\" as=\"geometry\"/>\n          </mxCell>\n        </object>\n      <mxCell id=\"u1\" value=\"«part» valve\" style=\"rounded=1;html=1;\" vertex=\"1\" parent=\"n0\"><mxGeometry x=\"300\" y=\"90\" width=\"80\" height=\"40\" as=\"geometry\"/></mxCell></root>\n    </mxGraphModel>\n  </diagram>\n</mxfile>\n",
+        "structure": true
+      },
+      "expect": {
+        "response": {
+          "error": "",
+          "edits": [
+            {
+              "kind": "add",
+              "target": "add part valve to Plant::Loop",
+              "cell": "u1"
+            },
+            {
+              "kind": "Layout",
+              "target": "Plant::Loop",
+              "cell": "n0"
+            },
+            {
+              "kind": "Layout",
+              "target": "Plant::Loop::pump",
+              "cell": "n1"
+            },
+            {
+              "kind": "Layout",
+              "target": "Plant::Loop::tank",
+              "cell": "n2"
+            },
+            {
+              "kind": "Layout",
+              "target": "Plant::Loop::valve",
+              "cell": "u1"
+            }
+          ]
+        },
+        "non_empty": [
+          "model_hash"
+        ],
+        "counts": {
+          "documents": 1,
+          "unknown": 0
+        },
+        "contains": {
+          "content": "part valve;"
+        }
+      }
+    },
+    {
+      "id": "import_diagram/structure_dry_run_makes_no_model",
+      "description": "A dry run with structure reports what the file would author and the notation it amounts to, and makes no model.",
+      "rpc": "ImportDiagram",
+      "requires_capabilities": [
+        "import_diagram",
+        "import_diagram_structure"
+      ],
+      "expect_without_capability": {
+        "status": "UNIMPLEMENTED",
+        "status_message_contains": "import_diagram_structure"
+      },
+      "model": {
+        "fixture": "import_diagram.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "content": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- PlantViews::loopView — interconnection rendering (view def InterconnectionView) -->\n<!-- 1 node(s) were not laid out and sit on a grid: the draw.io desktop command line (32 or later) arranges them with its normalize and layout elkLayered options, the editor with Arrange › Layout -->\n<mxfile host=\"OpenSysML\" type=\"device\" compressed=\"false\">\n  <diagram id=\"PlantViews-loopView\" name=\"PlantViews::loopView\">\n    <mxGraphModel dx=\"0\" dy=\"0\" grid=\"1\" gridSize=\"10\" guides=\"1\" tooltips=\"1\" connect=\"1\" arrows=\"1\" fold=\"1\" page=\"1\" pageScale=\"1\" pageWidth=\"827\" pageHeight=\"1169\" math=\"0\" shadow=\"0\">\n      <root>\n        <object label=\"\" view=\"PlantViews::loopView\" render=\"depth=0\" id=\"0\">\n          <mxCell/>\n        </object>\n        <mxCell id=\"1\" parent=\"0\"/>\n        <mxCell id=\"frame\" value=\"«view» PlantViews::loopView : InterconnectionView\" style=\"shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;width=436;height=40;\" vertex=\"1\" parent=\"1\">\n            <mxGeometry width=\"827\" height=\"1169\" as=\"geometry\"/>\n        </mxCell>\n        <mxCell id=\"frame_tr\" value=\"expose Plant::Loop\" style=\"text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;\" vertex=\"1\" parent=\"1\">\n            <mxGeometry x=\"659\" width=\"168\" height=\"36\" as=\"geometry\"/>\n        </mxCell>\n        <object id=\"n0\" label=\"«part def»&#xA;Loop\" fqn=\"Plant::Loop\" kind=\"part def\" view=\"PlantViews::loopView\" render=\"depth=0\">\n          <mxCell style=\"swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;\" vertex=\"1\" parent=\"1\">\n            <mxGeometry x=\"50\" y=\"50\" width=\"190\" height=\"145\" as=\"geometry\"/>\n          </mxCell>\n        </object>\n        <object id=\"n1\" label=\"«part»&#xA;pump\" fqn=\"Plant::Loop::pump\" kind=\"part\" view=\"PlantViews::loopView\" render=\"depth=0\">\n          <mxCell style=\"rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;\" vertex=\"1\" parent=\"n0\">\n            <mxGeometry x=\"16\" y=\"92\" width=\"54\" height=\"37\" as=\"geometry\"/>\n          </mxCell>\n        </object>\n        <object id=\"n2\" label=\"«part»&#xA;tank\" fqn=\"Plant::Loop::tank\" kind=\"part\" view=\"PlantViews::loopView\" render=\"depth=0\">\n          <mxCell style=\"rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;\" vertex=\"1\" parent=\"n0\">\n            <mxGeometry x=\"120\" y=\"92\" width=\"54\" height=\"37\" as=\"geometry\"/>\n          </mxCell>\n        </object>\n        <object id=\"e0\" label=\"\" kind=\"connection\" view=\"PlantViews::loopView\" render=\"depth=0\">\n          <mxCell style=\"edgeStyle=none;exitX=1;exitY=0.5135;exitPerimeter=0;entryX=0;entryY=0.5135;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;\" edge=\"1\" parent=\"1\" source=\"n1\" target=\"n2\">\n            <mxGeometry relative=\"1\" as=\"geometry\"/>\n          </mxCell>\n        </object>\n      <mxCell id=\"u1\" value=\"«part» valve\" style=\"rounded=1;html=1;\" vertex=\"1\" parent=\"n0\"><mxGeometry x=\"300\" y=\"90\" width=\"80\" height=\"40\" as=\"geometry\"/></mxCell></root>\n    </mxGraphModel>\n  </diagram>\n</mxfile>\n",
+        "structure": true,
+        "dry_run": true
+      },
+      "expect": {
+        "response": {
+          "error": "",
+          "edits": [
+            {
+              "kind": "add",
+              "target": "add part valve to Plant::Loop",
+              "cell": "u1"
+            },
+            {
+              "kind": "Layout",
+              "target": "Plant::Loop",
+              "cell": "n0"
+            },
+            {
+              "kind": "Layout",
+              "target": "Plant::Loop::pump",
+              "cell": "n1"
+            },
+            {
+              "kind": "Layout",
+              "target": "Plant::Loop::tank",
+              "cell": "n2"
+            },
+            {
+              "kind": "Layout",
+              "target": "Plant::Loop::valve",
+              "cell": "u1"
+            }
+          ]
+        },
+        "absent": [
+          "model_hash"
+        ],
+        "contains": {
+          "content": "part valve;"
+        }
+      }
+    },
+    {
       "id": "import_diagram/view_names_a_page_the_file_lacks",
       "description": "view naming a page the file does not hold is refused as a status.",
       "rpc": "ImportDiagram",

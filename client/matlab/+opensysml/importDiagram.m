@@ -7,19 +7,28 @@ function result = importDiagram(model, drawio, varargin)
 %   every reference to it. 'view' names the page by the view it was drawn from (the
 %   file's only page when ''), 'inline' writes each annotation beside its element
 %   rather than in the view's body, and 'dryRun' reports the edits and the notation
-%   they amount to without making a model. The answer is a struct with view, edits
+%   they amount to without making a model. 'structure' lets the file author the model
+%   as well, as sysml -import-structure does: a shape or line drawn in it is declared
+%   and an element whose cells were deleted is deleted, each an edit of kind add,
+%   connect or delete; it needs the import_diagram_structure capability. The answer is a struct with view, edits
 %   (kind, target, newName, label and cell), unmatched, unknown, deleted, notices,
 %   documents (name and content), content and modelHash (the imported model's hash;
 %   '' on a dry run). A rename the model refuses is a notice; edits that make the
 %   model invalid raise an error and leave the model unchanged.
     options = opensysml.internal.nameValueOptions(struct('view', '', 'inline', false, ...
-        'dryRun', false, 'acceptDocuments', false), varargin, 'importDiagram');
-    model.connection.require('import_diagram');
+        'dryRun', false, 'acceptDocuments', false, 'structure', false), varargin, 'importDiagram');
+    capabilities = {'import_diagram'};
+    if logical(options.structure)
+        capabilities{end + 1} = 'import_diagram_structure';
+    end
+    for c = capabilities
+        model.connection.require(c{1});
+    end
     request = struct('modelHash', model.hash, 'content', char(drawio), 'view', char(options.view), ...
         'inline', logical(options.inline), 'dryRun', logical(options.dryRun), ...
-        'acceptDocuments', logical(options.acceptDocuments));
+        'acceptDocuments', logical(options.acceptDocuments), 'structure', logical(options.structure));
     raw = opensysml.internal.checkError(opensysml.call(model.connection, 'ImportDiagram', ...
-        request, {'import_diagram'}), 'ImportDiagram');
+        request, capabilities), 'ImportDiagram');
     result = struct('view', fieldOr(raw, 'view', ''), 'edits', {{}}, ...
         'unmatched', {names(fieldOr(raw, 'unmatched', {}))}, ...
         'unknown', {names(fieldOr(raw, 'unknown', {}))}, ...

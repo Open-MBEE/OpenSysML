@@ -242,7 +242,8 @@ type Client interface {
 	// model per file (import_data capability).
 	ImportData(ctx context.Context, model *Model, imports []DataImport, opts ...ImportOption) (*ImportResult, error)
 	// ImportDiagram imports an edited draw.io file of one of the model's views
-	// as layout annotations and renames (import_diagram capability).
+	// as layout annotations and renames (import_diagram capability), and with
+	// ImportDiagramStructure as declarations and deletions too (import_diagram_structure).
 	ImportDiagram(ctx context.Context, model *Model, drawio string, opts ...ImportDiagramOption) (*DiagramImportResult, error)
 	// CompareResults runs the configurations a tool's results sidecar indexes
 	// and tables the tool's distributions beside the runs' (compare_results capability).

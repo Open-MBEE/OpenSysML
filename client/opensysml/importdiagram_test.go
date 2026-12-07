@@ -3,6 +3,7 @@ package opensysml_test
 import (
 	"context"
 	"errors"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -86,5 +87,40 @@ func TestImportDiagramAgainstService(t *testing.T) {
 	_, err = client.ImportDiagram(ctx, model, rendered.Text, opensysml.ImportDiagramView("PlantViews::other"))
 	if !errors.As(err, &status) || status.Code != opensysml.CodeInvalidArgument {
 		t.Errorf("an import of a page the file lacks: %v, want INVALID_ARGUMENT", err)
+	}
+}
+
+// A shape drawn in the file is reported and left alone, and declared once the import is asked to author.
+func TestImportDiagramStructureAgainstService(t *testing.T) {
+	client := newClient(t)
+	model := parse(t, client, importDiagramPlant)
+	ctx := context.Background()
+	rendered, err := client.RenderView(ctx, model, "PlantViews::loopView", opensysml.WithForm(opensysml.ViewFormDrawio))
+	if err != nil {
+		t.Fatalf("RenderView: %v", err)
+	}
+	owner := regexp.MustCompile(`<object id="([^"]*)" [^>]*fqn="Plant::Loop"`).FindStringSubmatch(rendered.Text)
+	if owner == nil {
+		t.Fatalf("no cell of Plant::Loop in the export:\n%s", rendered.Text)
+	}
+	drawn := strings.Replace(rendered.Text, "</root>", `<mxCell id="u1" value="«part» valve" style="rounded=1;html=1;" vertex="1" parent="`+owner[1]+
+		`"><mxGeometry x="300" y="90" width="80" height="40" as="geometry"/></mxCell></root>`, 1)
+
+	plain, err := client.ImportDiagram(ctx, model, drawn)
+	if err != nil {
+		t.Fatalf("ImportDiagram: %v", err)
+	}
+	if len(plain.Edits) != 0 || len(plain.Unknown) != 1 || plain.Unknown[0] != "u1" {
+		t.Fatalf("the layout-only import answers %+v, want the drawn cell unknown and no edit", plain)
+	}
+	made, err := client.ImportDiagram(ctx, model, drawn, opensysml.ImportDiagramStructure())
+	if err != nil {
+		t.Fatalf("ImportDiagram with structure: %v", err)
+	}
+	if len(made.Edits) == 0 || made.Edits[0].Kind != "add" || made.Edits[0].Target != "add part valve to Plant::Loop" || made.Edits[0].Cell != "u1" {
+		t.Fatalf("edits %+v, want the valve added first", made.Edits)
+	}
+	if len(made.Unknown) != 0 || made.ModelHash == "" || !strings.Contains(made.Content, "part valve;") {
+		t.Errorf("import answered unknown %v, model %q and content:\n%s", made.Unknown, made.ModelHash, made.Content)
 	}
 }

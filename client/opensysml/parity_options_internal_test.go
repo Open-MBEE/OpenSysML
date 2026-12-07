@@ -241,3 +241,11 @@ func TestExecuteStateTakesNoUnitSystem(t *testing.T) {
 		t.Errorf("ExploreState with a unit system = %v, want CodeInvalidArgument", err)
 	}
 }
+
+// Structure is refused without import_diagram_structure, since a service
+// without it would import the layout alone as if the file had authored the model.
+func TestImportDiagramStructureIsNotAskedWithoutTheCapability(t *testing.T) {
+	c := &client{caller: &oldCaller{t: t, capabilities: []string{CapabilityImportDiagram}}}
+	_, err := c.ImportDiagram(context.Background(), &Model{Hash: "h"}, "<mxfile/>", ImportDiagramStructure())
+	wantMissingCapability(t, "ImportDiagram", err, CapabilityImportDiagramStructure)
+}

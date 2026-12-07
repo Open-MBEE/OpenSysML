@@ -93,7 +93,9 @@ requires the `render_view` capability.
 
 `Model::import_diagram(drawio, &DiagramImportOptions::default())` imports an
 edited draw.io file of one of the model's views, as `sysml -import-diagram` does.
-`DiagramImportOptions` sets `view`, `inline`, `dry_run` and `accept_documents`;
+`DiagramImportOptions` sets `view`, `inline`, `dry_run`, `accept_documents` and `structure`,
+which lets the file author the model as `sysml -import-structure` does, its `add`, `connect` and
+`delete` edits leading `edits`, and requires the `import_diagram_structure` capability;
 the `DiagramImportResult` holds the `edits` (each a `DiagramEdit`), the
 `unmatched`, `unknown` and `deleted` cells left alone, the `notices`, the edited
 `content` or `documents`, and the `model_hash` of the imported model, empty on a

@@ -1,5 +1,5 @@
 
-œƒ
+¸…
 sysml.protosysml"‡
 Verdict
 kind (	Rkind
@@ -1639,7 +1639,7 @@ model_hash (	R	modelHash
 value (	Rvalue
 	redefines (	R	redefines
 where (	Rwhere 
-description (	Rdescription"ø
+description (	Rdescription"›
 ImportDiagramRequest
 
 model_hash (	R	modelHash
@@ -1647,7 +1647,8 @@ model_hash (	R	modelHash
 view (	Rview
 inline (Rinline
 dry_run (RdryRun)
-accept_documents (RacceptDocuments"˙
+accept_documents (RacceptDocuments
+	structure (R	structure"˙
 ImportDiagramResponse
 view (	Rview(
 edits (2.sysml.DiagramEditRedits
@@ -1846,8 +1847,8 @@ RenderView.sysml.RenderViewRequest.sysml.RenderViewResponseG
 
 ImportData.sysml.ImportDataRequest.sysml.ImportDataResponseJ
 ImportDiagram.sysml.ImportDiagramRequest.sysml.ImportDiagramResponseM
-CompareResults.sysml.CompareResultsRequest.sysml.CompareResultsResponseB*Z(github.com/Open-MBEE/OpenSysML/api/protoJ≈∞
-  ç 
+CompareResults.sysml.CompareResultsRequest.sysml.CompareResultsResponseB*Z(github.com/Open-MBEE/OpenSysML/api/protoJ‘µ
+  ì 
 
   
 
@@ -15560,7 +15561,7 @@ W
 
 Õ∞
 c
-Œ¥ √T ImportDiagramRequest is the edited draw.io file and the model whose view it draws.
+Œ¥ ∆T ImportDiagramRequest is the edited draw.io file and the model whose view it draws.
 
 
 Œ¥
@@ -15620,910 +15621,923 @@ Z
 Œ¬
 
 Œ¬
+˙
+Œ≈Í Let the file author the model, as `sysml -import-structure` does: a shape or line drawn is declared and an element
+ whose cells were deleted is deleted, never cascading. UNIMPLEMENTED without the import_diagram_structure capability.
+
+
+Œ≈
+
+Œ≈
+
+Œ≈
 ~
-œ« ·o ImportDiagramResponse is what the import made of the file, what it left
+œ  Áo ImportDiagramResponse is what the import made of the file, what it left
  alone, and the model the edits made.
 
 
-œ«
+œ 
 <
-œ …- The view the file draws, by qualified name.
+œ Ã- The view the file draws, by qualified name.
 
 
-œ …
+œ Ã
 
-œ …	
+œ Ã	
 
-œ …
-ù
-œÃ!ç The edits, in file order, one per annotation changed or element renamed;
- those of an import the model refuses too, none of which was made.
+œ Ã
+Î
+œ–!€ The edits: the structural ones of an import with structure in the order they apply,
+ then one per annotation changed or element renamed in file order; those of an
+ import the model refuses too, none of which was made.
 
 
-œÃ
+œ–
 
 
-œÃ
+œ–
 
-œÃ
+œ–
 
-œÃ 
+œ– 
 `
-œŒ Q Elements the file names that the rendering lacks; their cells are not imported.
+œ“ Q Elements the file names that the rendering lacks; their cells are not imported.
 
 
-œŒ
+œ“
 
 
-œŒ
+œ“
 
-œŒ
+œ“
 
-œŒ
-M
-œ–> Ids of cells naming no element; nothing is created for them.
+œ“
+ù
+œ’ç Ids of cells naming no element; nothing is created for them. With structure,
+ the ones left after the shapes and lines the import declares.
 
 
-œ–
+œ’
 
 
-œ–
+œ’
 
-œ–
+œ’
 
-œ–
-Q
-œ“B Elements whose cells the file lost; nothing is deleted for them.
+œ’
+ò
+œÿà Elements whose cells the file lost; nothing is deleted for them. With structure,
+ the ones left after the elements the import deletes.
 
 
-œ“
+œÿ
 
 
-œ“
+œÿ
 
-œ“
+œÿ
 
-œ“
+œÿ
 Z
-œ‘K Changes the file shows that no edit carries, a refused rename among them.
+œ⁄K Changes the file shows that no edit carries, a refused rename among them.
 
 
-œ‘
+œ⁄
 
 
-œ‘
+œ⁄
 
-œ‘
+œ⁄
 
-œ‘
+œ⁄
 j
-œ◊([ The edited documents, as ApplyEdits answers them; none when the file
+œ›([ The edited documents, as ApplyEdits answers them; none when the file
  differs in nothing.
 
 
-œ◊
+œ›
 
 
-œ◊
+œ›
 
-œ◊#
+œ›#
 
-œ◊&'
+œ›&'
 <
-œŸ- The edited content of a one-document model.
+œﬂ- The edited content of a one-document model.
 
 
-œŸ
+œﬂ
 
-œŸ	
+œﬂ	
 
-œŸ
+œﬂ
 à
-œ‹y The hash of the imported model, parsed and cached; the request's when the
+œ‚y The hash of the imported model, parsed and cached; the request's when the
  file differs in nothing, unset on a dry run.
 
 
-œ‹
+œ‚
 
-œ‹	
+œ‚	
 
-œ‹
+œ‚
 ^
-œ	ﬁO Why the import was refused, "" when it was made; the model is then unchanged.
+œ	‰O Why the import was refused, "" when it was made; the model is then unchanged.
 
 
-œ	ﬁ
+œ	‰
 
-œ	ﬁ	
+œ	‰	
 
-œ	ﬁ
+œ	‰
 I
 œ
-‡': The errors behind a refusal, as ApplyEdits answers them.
+Ê': The errors behind a refusal, as ApplyEdits answers them.
 
 
 œ
-‡
+Ê
 
 
 œ
-‡
+Ê
 
 œ
-‡!
+Ê!
 
 œ
-‡$&
+Ê$&
 [
-–‰ ÒL DiagramEdit is one edit a diagram import makes, from one cell of the file.
+–Í ˜L DiagramEdit is one edit a diagram import makes, from one cell of the file.
 
 
-–‰
-q
-– Áb The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
- "Picture"; or "Rename".
+–Í
+¶
+– Ìñ The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
+ "Picture"; or "Rename"; or a structural edit: "add", "connect" or "delete".
 
 
-– Á
+– Ì
 
-– Á	
+– Ì	
 
-– Á
-k
-–Í\ What the edit is about: the element's qualified name, an edge's ends, or
- "" for the page.
+– Ì
+Ø
+–ü What the edit is about: the element's qualified name, an edge's ends, or
+ "" for the page; a structural edit in words, as `sysml -import-structure` lists it.
 
 
-–Í
+–
 
-–Í	
+–	
 
-–Í
+–
 5
-–Ï& The name a rename gives the element.
+–Ú& The name a rename gives the element.
 
 
-–Ï
+–Ú
 
-–Ï	
+–Ú	
 
-–Ï
+–Ú
 T
-–ÓE The cell's label, which names an element no qualified name reaches.
+–ÙE The cell's label, which names an element no qualified name reaches.
 
 
-–Ó
+–Ù
 
-–Ó	
+–Ù	
 
-–Ó
+–Ù
 ?
-–0 The id of the file's cell the edit comes from.
+–ˆ0 The id of the file's cell the edit comes from.
 
 
-–
+–ˆ
 
-–	
+–ˆ	
 
-–
+–ˆ
 ∞
-—ı ç† CompareResultsRequest runs the configurations a tool's results sidecar indexes
+—˚ ì† CompareResultsRequest runs the configurations a tool's results sidecar indexes
  ‚Äî the JSON `sysml -migration-results` writes ‚Äî against the migrated model.
 
 
-—ı
+—˚
 
-— ˆ
+— ¸
 
-— ˆ
+— ¸
 
-— ˆ	
+— ¸	
 
-— ˆ
+— ¸
 .
-—¯ The results sidecar, as JSON.
+—˛ The results sidecar, as JSON.
 
 
-—¯
+—˛
 
-—¯	
+—˛	
 
-—¯
+—˛
 ä
-—˚{ The configurations compared, by qualified or simple name, as -action names
+—Å{ The configurations compared, by qualified or simple name, as -action names
  them; every indexed configuration when empty.
 
 
-—˚
+—Å
 
 
-—˚
+—Å
 
-—˚
+—Å
 
-—˚
+—Å
 É
-—˛t The runs made of every configuration when positive, as -runs; else each
+—Ñt The runs made of every configuration when positive, as -runs; else each
  configuration's own numberOfRuns, or one.
 
 
-—˛
+—Ñ
 
-—˛
+—Ñ
 
-—˛
+—Ñ
 å
-—Å} The seed the runs derive theirs from, as -seed; without one, runs that draw
+—á} The seed the runs derive theirs from, as -seed; without one, runs that draw
  at random are refused unless draws fixes them.
 
 
-—Å
+—á
 
 
-—Å
+—á
 
-—Å
+—á
 
-—Å
+—á
 ä
-—Ñ{ The draw policy replacing every configuration's durationSimulationMode when
+—ä{ The draw policy replacing every configuration's durationSimulationMode when
  set, as -draws: random, min, max or average.
 
 
-—Ñ
+—ä
 
-—Ñ	
+—ä	
 
-—Ñ
+—ä
 s
-—á!d The clock step replacing every configuration's when set, as -clock-step;
+—ç!d The clock step replacing every configuration's when set, as -clock-step;
  0 is a continuous clock.
 
 
-—á
+—ç
 
 
-—á
+—ç
 
-—á
+—ç
 
-—á 
+—ç 
 À
-—ã&ª The stored observables compared, each with the feature of the run that
+—ë&ª The stored observables compared, each with the feature of the run that
  answers it, as -observe; without any, every stored observable is read from
  the target's feature of its own name.
 
 
-—ã
+—ë
 
 
-—ã
+—ë
 
-—ã!
+—ë!
 
-—ã$%
+—ë$%
 
-—å
+—í
 
-—å
+—í
 
-—å	
+—í	
 
-—å
+—í
 ´
-“ë îõ ObservablePair is a stored observable and the feature of the run that answers
+“ó öõ ObservablePair is a stored observable and the feature of the run that answers
  it; an empty feature is the target's feature of the observable's own name.
 
 
-“ë
+“ó
 
-“ í
+“ ò
 
-“ í
+“ ò
 
-“ í	
+“ ò	
 
-“ í
+“ ò
 
-“ì
+“ô
 
-“ì
+“ô
 
-“ì	
+“ô	
 
-“ì
+“ô
 t
-”ò £e CompareResultsResponse is one comparison per configuration, in the order the
+”û ©e CompareResultsResponse is one comparison per configuration, in the order the
  sidecar indexes them.
 
 
-”ò
+”û
 
-” ô6
+” ü6
 
-” ô
+” ü
 
 
-” ô"
+” ü"
 
-” ô#1
+” ü#1
 
-” ô45
+” ü45
 K
-”õ< The tool the sidecar records as the source of the results.
+”°< The tool the sidecar records as the source of the results.
 
 
-”õ
+”°
 
-”õ	
+”°	
 
-”õ
+”°
 O
-”ù@ Why nothing was compared, "" when the configurations were run.
+”£@ Why nothing was compared, "" when the configurations were run.
 
 
-”ù
+”£
 
-”ù	
+”£	
 
-”ù
+”£
 
-”û&
+”§&
 
-”û
-
-
-”û
-
-”û!
-
-”û$%
-
-”ü#
-
-”ü
-
-”ü
-
-”ü!"
-
-”†
-
-”†
-
-”†	
-
-”†
-
-”°
-
-”°
-
-”°	
-
-”°
-
-”¢
-
-”¢
+”§
 
 
-”¢
+”§
 
-”¢
+”§!
 
-”¢
+”§$%
+
+”•#
+
+”•
+
+”•
+
+”•!"
+
+”¶
+
+”¶
+
+”¶	
+
+”¶
+
+”ß
+
+”ß
+
+”ß	
+
+”ß
+
+”®
+
+”®
+
+
+”®
+
+”®
+
+”®
 _
-‘¶ «P ConfigurationComparison is one configuration's runs beside the tool's results.
+‘¨ ÕP ConfigurationComparison is one configuration's runs beside the tool's results.
 
 
-‘¶
+‘¨
 
-‘ ß
+‘ ≠
 
-‘ ß
+‘ ≠
 
-‘ ß	
+‘ ≠	
 
-‘ ß
+‘ ≠
 
-‘®
+‘Æ
 
-‘®
+‘Æ
 
-‘®	
+‘Æ	
 
-‘®
+‘Æ
 \
-‘™M The migrated behavior the configuration performs, "" when it performs none.
+‘∞M The migrated behavior the configuration performs, "" when it performs none.
 
 
-‘™
+‘∞
 
-‘™	
+‘∞	
 
-‘™
+‘∞
 P
-‘¨A The feature of the configuration the observables are read from.
+‘≤A The feature of the configuration the observables are read from.
 
 
-‘¨
+‘≤
 
-‘¨	
+‘≤	
 
-‘¨
+‘≤
 
-‘≠
+‘≥
 
-‘≠
+‘≥
 
-‘≠	
+‘≥	
 
-‘≠
+‘≥
 ¶
-‘∞ñ holds when runs complete and observables compare; undecided when some do not;
+‘∂ñ holds when runs complete and observables compare; undecided when some do not;
  fails when a run fails; unresolved when the configuration cannot run.
 
 
-‘∞
+‘∂
 
-‘∞	
+‘∂	
 
-‘∞
+‘∂
 S
-‘≤D Why the configuration could not be run, when status is unresolved.
+‘∏D Why the configuration could not be run, when status is unresolved.
 
 
-‘≤
+‘∏
 
-‘≤	
+‘∏	
 
-‘≤
+‘∏
 G
-‘¥8 The runs the tool stored, and over how many snapshots.
+‘∫8 The runs the tool stored, and over how many snapshots.
 
 
-‘¥
+‘∫
 
-‘¥
+‘∫
 
-‘¥
+‘∫
 
-‘µ
+‘ª
 
-‘µ
+‘ª
 
-‘µ
+‘ª
 
-‘µ
+‘ª
 @
-‘	∑1 The runs OpenSysML made and how many completed.
+‘	Ω1 The runs OpenSysML made and how many completed.
 
 
-‘	∑
+‘	Ω
 
-‘	∑
+‘	Ω
 
-‘	∑
+‘	Ω
 
 ‘
-∏
+æ
 
 ‘
-∏
+æ
 
 ‘
-∏
+æ
 
 ‘
-∏
+æ
 
-‘π
+‘ø
 
-‘π
+‘ø
 
-‘π	
+‘ø	
 
-‘π
+‘ø
 Y
-‘ªJ The seed the runs derived theirs from; unset when the runs drew nothing.
+‘¡J The seed the runs derived theirs from; unset when the runs drew nothing.
 
 
-‘ª
+‘¡
 
 
-‘ª
+‘¡
 
-‘ª
+‘¡
 
-‘ª
+‘¡
 
-‘º
+‘¬
 
-‘º
+‘¬
 
-‘º	
+‘¬	
 
-‘º
+‘¬
 :
-‘æ+ One row per run, as RunSweep tables them.
+‘ƒ+ One row per run, as RunSweep tables them.
 
 
-‘æ
+‘ƒ
 
 
-‘æ
+‘ƒ
 
-‘æ
+‘ƒ
 
-‘æ
+‘ƒ
 
-‘ø#
+‘≈#
 
-‘ø
-
-
-‘ø
-
-‘ø
-
-‘ø "
-
-‘¿1
-
-‘¿
+‘≈
 
 
-‘¿
+‘≈
 
-‘¿ +
+‘≈
 
-‘¿.0
+‘≈ "
+
+‘∆1
+
+‘∆
+
+
+‘∆
+
+‘∆ +
+
+‘∆.0
 q
-‘√b The errors failed runs ended in, deduplicated, and the notes on the
+‘…b The errors failed runs ended in, deduplicated, and the notes on the
  configuration and its runs.
 
 
-‘√
+‘…
 
 
-‘√
+‘…
 
-‘√
+‘…
 
-‘√
+‘…
 
-‘ƒ
+‘ 
 
-‘ƒ
+‘ 
 
 
-‘ƒ
+‘ 
 
-‘ƒ
+‘ 
 
-‘ƒ
+‘ 
 F
-‘∆7 The comparison as `sysml -compare-results` prints it.
+‘Ã7 The comparison as `sysml -compare-results` prints it.
 
 
-‘∆
+‘Ã
 
 
-‘∆
+‘Ã
 
-‘∆
+‘Ã
 
-‘∆
+‘Ã
 ≤
-’Ã Â¢ ObservableComparison is one observable: the tool's distribution beside the
+’“ Î¢ ObservableComparison is one observable: the tool's distribution beside the
  runs' with the relative difference of each statistic, or why they are not
  compared.
 
 
-’Ã
+’“
 
-’ Õ
+’ ”
 
-’ Õ
+’ ”
 
-’ Õ	
+’ ”	
 
-’ Õ
+’ ”
 
-’Œ
+’‘
 
-’Œ
+’‘
 
-’Œ	
+’‘	
 
-’Œ
+’‘
 A
-’–2 The unit the runs' numbers came in, "" for none.
+’÷2 The unit the runs' numbers came in, "" for none.
 
 
-’–
+’÷
 
-’–	
+’÷	
 
-’–
+’÷
 €
-’‘ À The tool's distribution, unset when it stored no number; pooled when it
+’⁄ À The tool's distribution, unset when it stored no number; pooled when it
  was pooled from summaries, so only count and mean are known; unstored
  when the tool stored no result at all to compare against.
 
 
-’‘
+’⁄
 
-’‘
+’⁄
 
-’‘
+’⁄
 
-’’
+’€
 
-’’
+’€
 
-’’
+’€
 
-’’
+’€
 
-’÷
+’‹
 
-’÷
+’‹
 
-’÷
+’‹
 
-’÷
+’‹
 ô
-’Ÿâ The distribution of the completed runs, unset when they are not compared;
+’ﬂâ The distribution of the completed runs, unset when they are not compared;
  produced is how many runs produced a number for the feature.
 
 
-’Ÿ
+’ﬂ
 
-’Ÿ
+’ﬂ
 
-’Ÿ
+’ﬂ
 
-’⁄
+’‡
 
-’⁄
+’‡
 
-’⁄
+’‡
 
-’⁄
+’‡
 à
-’›y Whether the runs were made and are reported, false when the tool stored no
+’„y Whether the runs were made and are reported, false when the tool stored no
  observable of the name or no number for it.
 
 
-’›
+’„
 
-’›
+’„
 
-’›
+’„
 ì
-’	‡&É The relative difference of each statistic, unset without both
+’	Ê&É The relative difference of each statistic, unset without both
  distributions; a pooled tool distribution compares the mean alone.
 
 
-’	‡
+’	Ê
 
-’	‡ 
+’	Ê 
 
-’	‡#%
+’	Ê#%
 Ñ
 ’
-„u The per-statistic comparison of the Simulation::MonteCarlo case the
+Èu The per-statistic comparison of the Simulation::MonteCarlo case the
  observable is analysed by, unset when none is.
 
 
 ’
-„
+È
 
 ’
-„
+È
 
 ’
-„
+È
 
-’‰
+’Í
 
-’‰
+’Í
 
 
-’‰
+’Í
 
-’‰
+’Í
 
-’‰
+’Í
 ~
-÷È Òo ComparedDistribution is a distribution of numbers by its statistics; a pooled
+÷Ô ˜o ComparedDistribution is a distribution of numbers by its statistics; a pooled
  one sets count and mean alone.
 
 
-÷È
+÷Ô
 
-÷ Í
+÷ 
 
-÷ Í
+÷ 
 
-÷ Í
+÷ 
 
-÷ Í
+÷ 
 
-÷Î
+÷Ò
 
-÷Î
+÷Ò
 
-÷Î	
+÷Ò	
 
-÷Î
+÷Ò
 
-÷Ï
+÷Ú
 
-÷Ï
+÷Ú
 
-÷Ï	
+÷Ú	
 
-÷Ï
+÷Ú
 
-÷Ì
+÷Û
 
-÷Ì
+÷Û
 
-÷Ì	
+÷Û	
 
-÷Ì
+÷Û
 
-÷Ó
+÷Ù
 
-÷Ó
+÷Ù
 
-÷Ó	
+÷Ù	
 
-÷Ó
+÷Ù
 
-÷Ô
+÷ı
 
-÷Ô
+÷ı
 
-÷Ô	
+÷ı	
 
-÷Ô
+÷ı
 
-÷
+÷ˆ
 
-÷
+÷ˆ
 
-÷	
+÷ˆ	
 
-÷
+÷ˆ
 á
-◊ı ˚x StatisticDifference is the relative difference of each statistic as a signed
+◊˚ Å x StatisticDifference is the relative difference of each statistic as a signed
  percentage, "" where it is not compared.
 
 
-◊ı
+◊˚
 
-◊ ˆ
+◊ ¸
 
-◊ ˆ
+◊ ¸
 
-◊ ˆ	
+◊ ¸	
 
-◊ ˆ
+◊ ¸
 
-◊˜
+◊˝
 
-◊˜
+◊˝
 
-◊˜	
+◊˝	
 
-◊˜
+◊˝
 
-◊¯
+◊˛
 
-◊¯
+◊˛
 
-◊¯	
+◊˛	
 
-◊¯
+◊˛
 
-◊˘
+◊ˇ
 
-◊˘
+◊ˇ
 
-◊˘	
+◊ˇ	
 
-◊˘
+◊ˇ
 
-◊˙
+◊Ä 
 
-◊˙
+◊Ä 
 
-◊˙	
+◊Ä 	
 
-◊˙
+◊Ä 
 ß
-ÿˇ É ó CaseStatistics compares the statistics a Simulation::MonteCarlo case declares
+ÿÖ  â ó CaseStatistics compares the statistics a Simulation::MonteCarlo case declares
  of an observable with the tool's pooled values, one row per statistic.
 
 
-ÿˇ
+ÿÖ 
 
-ÿ Ä 
+ÿ Ü 
 
-ÿ Ä 
+ÿ Ü 
 
-ÿ Ä 	
+ÿ Ü 	
 
-ÿ Ä 
+ÿ Ü 
 
-ÿÅ "
+ÿá "
 
-ÿÅ 
-
-
-ÿÅ 
-
-ÿÅ 
-
-ÿÅ  !
-
-ÿÇ 
-
-ÿÇ 
+ÿá 
 
 
-ÿÇ 
+ÿá 
 
-ÿÇ 
+ÿá 
 
-ÿÇ 
+ÿá  !
+
+ÿà 
+
+ÿà 
+
+
+ÿà 
+
+ÿà 
+
+ÿà 
 ¢
-Ÿá  ç í CaseStatistic is one statistic of the case: which, where the case declares
+Ÿç  ì í CaseStatistic is one statistic of the case: which, where the case declares
  it, the tool's value, the runs' value and their relative difference.
 
 
-Ÿá 
+Ÿç 
 
-Ÿ à 
+Ÿ é 
 
-Ÿ à 
+Ÿ é 
 
-Ÿ à 	
+Ÿ é 	
 
-Ÿ à 
+Ÿ é 
 
-Ÿâ 
+Ÿè 
 
-Ÿâ 
+Ÿè 
 
-Ÿâ 	
+Ÿè 	
 
-Ÿâ 
+Ÿè 
 
-Ÿä 
+Ÿê 
 
-Ÿä 
+Ÿê 
 
-Ÿä 	
+Ÿê 	
 
-Ÿä 
+Ÿê 
 
-Ÿã 
+Ÿë 
 
-Ÿã 
+Ÿë 
 
-Ÿã 	
+Ÿë 	
 
-Ÿã 
+Ÿë 
 
-Ÿå 
+Ÿí 
 
-Ÿå 
+Ÿí 
 
-Ÿå 	
+Ÿí 	
 
-Ÿå bproto3“ˆ  
+Ÿí bproto3“ˆ  

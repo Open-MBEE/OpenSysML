@@ -215,6 +215,12 @@ public sealed class Capabilities : IEquatable<Capabilities>
     public const string ImportDiagram = "import_diagram";
 
     /// <summary>
+    /// Names the capability of honouring <c>structure</c> on ImportDiagram: the file authors the model, its drawn
+    /// shapes and lines declared and the elements of its deleted cells deleted. Without it the request is refused.
+    /// </summary>
+    public const string ImportDiagramStructure = "import_diagram_structure";
+
+    /// <summary>
     /// Names the ImportData RPC, which sets the feature values a CSV, TSV, JSON or JSON Lines file assigns,
     /// one row per element.
     /// </summary>

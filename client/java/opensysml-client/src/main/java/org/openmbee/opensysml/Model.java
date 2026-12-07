@@ -2451,17 +2451,23 @@ public final class Model {
 
   /**
    * Imports an edited draw.io file of a view as layout annotations and renames, as {@code sysml
-   * -import-diagram} does, and parses the edited model.
+   * -import-diagram} does, and parses the edited model. With {@link
+   * DiagramImportOptions#withStructure} the file authors the model as well.
    *
    * @param drawio the file's text, as the service drew the view and a user then edited it
    * @param options which page to import, where the annotations go and whether to change the model
    * @return the edits made, what the file left alone and the edited model
    * @throws ModelException when the model refuses the edits; the model is then unchanged
+   * @throws CapabilityException when the service cannot import, or cannot let the file author the
+   *     model when {@code options} asks for it
    */
   public DiagramImportResult importDiagram(String drawio, DiagramImportOptions options) {
     Objects.requireNonNull(drawio, "drawio");
     Objects.requireNonNull(options, "options");
     connection.capabilities().require(Capabilities.IMPORT_DIAGRAM);
+    if (options.structure()) {
+      connection.capabilities().require(Capabilities.IMPORT_DIAGRAM_STRUCTURE);
+    }
     ImportDiagramRequest request =
         ImportDiagramRequest.newBuilder()
             .setModelHash(hash)
@@ -2470,6 +2476,7 @@ public final class Model {
             .setInline(options.inline())
             .setDryRun(options.dryRun())
             .setAcceptDocuments(options.acceptDocuments())
+            .setStructure(options.structure())
             .build();
     ImportDiagramResponse response =
         connection.call("ImportDiagram", request, ImportDiagramResponse.getDefaultInstance());

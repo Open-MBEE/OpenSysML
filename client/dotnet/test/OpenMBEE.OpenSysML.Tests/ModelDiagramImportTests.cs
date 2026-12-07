@@ -64,11 +64,11 @@ public sealed class ModelDiagramImportTests
         await using var connection = await FakeConnection.OpenAsync(handler);
         var model = connection.ModelByHash(Hash);
 
-        var result = await model.ImportDiagramAsync(Drawio, new DiagramImportOptions { View = "V::loop", Inline = true, AcceptDocuments = false }, Token);
+        var result = await model.ImportDiagramAsync(Drawio, new DiagramImportOptions { View = "V::loop", Inline = true, AcceptDocuments = false, Structure = true }, Token);
         await model.ImportDiagramAsync(Drawio, cancellationToken: Token);
 
         var sent = handler.RequestsFor("ImportDiagram").Select(request => request.Message(Wire.ImportDiagramRequest.Parser)).ToList();
-        Assert.Equal(new Wire.ImportDiagramRequest { ModelHash = Hash, Content = Drawio, View = "V::loop", Inline = true }, sent[0]);
+        Assert.Equal(new Wire.ImportDiagramRequest { ModelHash = Hash, Content = Drawio, View = "V::loop", Inline = true, Structure = true }, sent[0]);
         Assert.Equal(new Wire.ImportDiagramRequest { ModelHash = Hash, Content = Drawio, AcceptDocuments = true }, sent[1]);
         Assert.Equal("V::loop", result.View);
         Assert.Equal(
@@ -180,6 +180,23 @@ public sealed class ModelDiagramImportTests
 
         Assert.Equal(Capabilities.ImportDiagram, withheld.Capability);
         Assert.Empty(handler.RequestsFor("ImportDiagram"));
+    }
+
+    [Fact]
+    public async Task StructureIsRefusedBeforeAskingAServiceThatWouldImportTheLayoutAlone()
+    {
+        using var handler = new FakeServiceHandler(ClientWire.Grpc) { Capabilities = [.. FakeModels.ModelCapabilities.Where(capability => capability != Capabilities.ImportDiagramStructure)] }
+            .Parsing(Hash, FakeModels.Symbol("V", "V", "package"))
+            .On("ImportDiagram", Wire.ImportDiagramRequest.Parser, _ => new Wire.ImportDiagramResponse { View = "V::loop", ModelHash = Hash });
+        await using var connection = await FakeConnection.OpenAsync(handler);
+        var model = connection.ModelByHash(Hash);
+
+        var withheld = await Assert.ThrowsAsync<CapabilityException>(() => model.ImportDiagramAsync(Drawio, new DiagramImportOptions { Structure = true }, Token));
+        Assert.Equal(Capabilities.ImportDiagramStructure, withheld.Capability);
+        Assert.Empty(handler.RequestsFor("ImportDiagram"));
+
+        await model.ImportDiagramAsync(Drawio, cancellationToken: Token);
+        Assert.False(Assert.Single(handler.RequestsFor("ImportDiagram")).Message(Wire.ImportDiagramRequest.Parser).Structure);
     }
 
     [Fact]

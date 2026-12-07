@@ -298,9 +298,11 @@ class DiagramEdit:
 
     Attributes:
         kind (str): What the edit sets: ``Layout``, ``Route``, ``Style``,
-            ``Canvas``, ``Note``, ``Picture`` or ``Rename``
+            ``Canvas``, ``Note``, ``Picture`` or ``Rename``; with ``structure``
+            also what the file authors: ``add``, ``connect`` or ``delete``
         target (str): The element or the connection the edit is about; ``""``
-            for the page
+            for the page; what an authoring edit does, as
+            ``add part valve to Plant::Loop``
         new_name (str): The name a ``Rename`` gives; ``""`` otherwise
         label (str): The label of the cell the edit was read from
         cell (str): The id of the draw.io cell the edit was read from
@@ -328,8 +330,9 @@ class DiagramImportResult:
         unmatched (list[str]): Elements the view draws that the file's cells
             no longer name
         unknown (list[str]): Ids of cells that name nothing the view draws
-        deleted (list[str]): Elements whose cells the file no longer holds;
-            the import never deletes them from the model
+        deleted (list[str]): Elements whose cells the file no longer holds
+            and the import left in the model; empty with ``structure``, which
+            deletes them
         notices (list[str]): What the import declined, such as a refused rename
         content (str): The edited content of a one-document model; ``""``
             when nothing changed

@@ -1341,6 +1341,9 @@ func (c *pkgClient) importDiagram(ctx context.Context, request protoreflect.Mess
 	if req.AcceptDocuments {
 		opts = append(opts, opensysml.ImportDiagramAcceptDocuments())
 	}
+	if req.Structure {
+		opts = append(opts, opensysml.ImportDiagramStructure())
+	}
 	result, err := c.api.ImportDiagram(ctx, c.model(req.ModelHash), req.Content, opts...)
 	var failure *opensysml.FailureError
 	if errors.As(err, &failure) {

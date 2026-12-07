@@ -106,6 +106,11 @@ borrows it. Each method below is one RPC:
 | Editing | `Edit()`, `ApplyEditsAsync` | an `Editor`; `EditResult` |
 | Graphs and data | `ExportGraphsAsync`, `ImportDataAsync`, `ImportDiagramAsync`, `CompareResultsAsync` | `Graphs`, `ImportResult`, `DiagramImportResult`, `Comparison` |
 
+`ImportDiagramAsync` takes `DiagramImportOptions`: `View`, `Inline`, `DryRun`, `AcceptDocuments` and `Structure`,
+which lets the draw.io file author the model as `sysml -import-structure` does, its `add`, `connect` and `delete`
+edits leading `Edits`. `Structure` is refused before the call by a service without the `import_diagram_structure`
+capability (`Capabilities.ImportDiagramStructure`).
+
 `UnitSystem` (`"si"` or `"us-customary"`) on `EvalOptions`, `CalcOptions`, `RunOptions` and `AnalysisOptions`
 reports every computed quantity in that system. It is unset by default, changes no value or verdict, and is
 refused before the call by a service without the `unit_system` capability (`Capabilities.UnitSystem`). The answer

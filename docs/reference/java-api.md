@@ -504,8 +504,10 @@ views, as `sysml -import-diagram` does, and returns a `DiagramImportResult`: its
 `edits()` (each a `DiagramEdit`), the `unmatched()`, `unknown()` and `deleted()`
 cells left alone, the `notices()`, the edited `content()` or `documents()`, and the
 `modelHash()` of the imported model. `DiagramImportOptions.defaults()` with
-`withView`, `withInline`, `withDryRun` and `withAcceptDocuments` is the second
-argument; a dry run reports the edits and imports no model. A rename the model refuses is a notice and the other edits are still made; a file of a view the model lacks is refused as a failed precondition, and the call requires the `import_diagram` capability.
+`withView`, `withInline`, `withDryRun`, `withAcceptDocuments` and `withStructure` is the
+second argument; `withStructure(true)` lets the file author the model as `sysml -import-structure`
+does, its `add`, `connect` and `delete` edits leading `edits()`, and requires the
+`import_diagram_structure` capability; a dry run reports the edits and imports no model. A rename the model refuses is a notice and the other edits are still made; a file of a view the model lacks is refused as a failed precondition, and the call requires the `import_diagram` capability.
 
 #### The answer as a view
 

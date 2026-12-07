@@ -45,6 +45,9 @@ pub const CAPABILITY_EXPORT_GRAPHS: &str = "export_graphs";
 pub const CAPABILITY_IMPORT_DATA: &str = "import_data";
 /// The ImportDiagram RPC, which imports an edited draw.io file of a view.
 pub const CAPABILITY_IMPORT_DIAGRAM: &str = "import_diagram";
+/// `structure` honoured on ImportDiagram: the file authors the model, its drawn shapes and
+/// lines declared and its deleted cells' elements deleted.
+pub const CAPABILITY_IMPORT_DIAGRAM_STRUCTURE: &str = "import_diagram_structure";
 /// The CompareResults RPC, which compares a tool's stored results with the runs.
 pub const CAPABILITY_COMPARE_RESULTS: &str = "compare_results";
 /// The `CheckBehavior` RPC, searching every schedule of a behavior for violations and divergent values.

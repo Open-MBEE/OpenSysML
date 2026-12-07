@@ -493,6 +493,7 @@ export class Runner {
         ...flagOption(call.request, "inline", "inline"),
         ...flagOption(call.request, "dry_run", "dryRun"),
         ...flagOption(call.request, "accept_documents", "acceptDocuments"),
+        ...flagOption(call.request, "structure", "structure"),
       }),
     CompareResults: (call) =>
       this.model(call).compareResults(stringOf(call.request["results"]), {
