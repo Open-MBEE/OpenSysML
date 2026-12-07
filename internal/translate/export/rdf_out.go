@@ -2724,17 +2724,20 @@ func (e *encoder) connectorRelated(subject rdf.Term, references []rdf.Term) {
 		if reference.Value == "" || !reference.IsIRI() {
 			continue
 		}
-		// A connector of more than two ends states its related features alone, as its n-ary form reads back.
+		// A connector of more than two ends states no sourceFeature or targetFeature, as its n-ary form reads back.
 		e.connectorRelatedAt(subject, reference, i, len(references) <= 2)
 	}
 }
 
-// connectorRelatedAt states reference as the related feature at position of a connector: its sourceFeature
-// and source at the first when binary, its targetFeature and target after it.
+// connectorRelatedAt states reference as the related feature at position of a connector: its source at the
+// first and its target after it, with the sourceFeature or targetFeature when binary.
 func (e *encoder) connectorRelatedAt(subject, reference rdf.Term, position int, binary bool) {
 	properties := []string{pRelatedFeature, pRelatedElement}
 	switch {
+	case !binary && position == 0:
+		properties = append(properties, pSource)
 	case !binary:
+		properties = append(properties, pTarget)
 	case position == 0:
 		properties = append(properties, pSourceFeature, pSource)
 	default:

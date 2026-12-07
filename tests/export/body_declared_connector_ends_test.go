@@ -244,9 +244,9 @@ func TestUnresolvedNaryConnectionEndRelatesResolvedEndsByPosition(t *testing.T) 
 		got[names[element["@id"].(string)]] = strings.Join(row, " ")
 	}
 	want := map[string]string{
-		"n3":  "relatedFeature=a relatedFeature=b sourceFeature=a targetFeature=b",
-		"n3m": "relatedFeature=a relatedFeature=c sourceFeature=a targetFeature=c",
-		"n3f": "relatedFeature=b relatedFeature=c targetFeature=b targetFeature=c",
+		"n3":  "source=a target=b relatedFeature=a relatedFeature=b sourceFeature=a targetFeature=b",
+		"n3m": "source=a target=c relatedFeature=a relatedFeature=c sourceFeature=a targetFeature=c",
+		"n3f": "target=b target=c relatedFeature=b relatedFeature=c targetFeature=b targetFeature=c",
 	}
 	for name, stated := range want {
 		if got[name] != stated {
