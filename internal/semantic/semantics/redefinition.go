@@ -338,7 +338,8 @@ func (m *Model) claimedParameters(owner *symbols.Symbol, owned behaviorParameter
 }
 
 // RedefinitionClause is one `:>>` target as written: the name of the feature and, when the
-// target is qualified, the namespace its qualifier resolves to, an alias followed.
+// target is qualified, the namespace its qualifier resolves to as part of that target,
+// an alias followed.
 type RedefinitionClause struct {
 	Name      string
 	Qualified bool
@@ -377,8 +378,11 @@ func (m *Model) RedefinitionClauses(sym *symbols.Symbol, usage *ast.Usage) []Red
 			clause := RedefinitionClause{Name: qn.Parts[n-1].Text, Qualified: n > 1}
 			if clause.Qualified {
 				clause.segment = qn.Parts[n-2].Text
-				prefix := &ast.QualifiedName{NodeBase: qn.NodeBase, Global: qn.Global, Parts: qn.Parts[:n-1]}
-				clause.qualifier, _ = m.resolveExprTarget(sym.OwnerScope, prefix)
+				// The qualifier is the one the clause's own resolution reached, which starts at
+				// the generals and never reads the owner's members (KerML 8.2.3.5.1).
+				if _, ok := m.resolver.ProbeRedefinitionTarget(sym.OwnerScope, sym.Decl, qn); ok {
+					clause.qualifier, _ = m.resolver.PartSymbol(qn, n-2)
+				}
 			}
 			if clause.Name != "" {
 				clauses = append(clauses, clause)

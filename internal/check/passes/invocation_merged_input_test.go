@@ -78,3 +78,16 @@ func TestInvocationInputRedefiningThroughAlias(t *testing.T) {
 		attribute b : Integer = ByAlias(1, "s", true);
 	}`)
 }
+
+// A qualifier is read from the generals outward and never from the calculation's own inputs
+// (KerML 8.2.3.5.1): an input with the name of a general does not hide that general in the
+// input's own clause.
+func TestInvocationInputNamedAsItsQualifier(t *testing.T) {
+	wantLibraryClean(t, `package P {
+		private import ScalarValues::*;
+		calc def First { in a : Integer; in p : String; }
+		calc def Second { in p : Integer; in t : Integer; }
+		calc def Named :> First, Second { in Second : Integer :>> Second::p; Second * 10 + t }
+		attribute a : Integer = Named(1, "s", 3);
+	}`)
+}
