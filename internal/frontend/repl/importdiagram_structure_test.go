@@ -103,3 +103,46 @@ func TestRenderDrawioLinksTheSessionLineOfALaterSubmission(t *testing.T) {
 		t.Errorf("the loop is declared on line 7 of the session, which its cell does not link:\n%s", drawn)
 	}
 }
+
+// A submission typed on one line is rewritten on that line: the shape goes to the plant's, its placement to the views'.
+func TestImportDiagramEditsSubmissionsTypedOnOneLine(t *testing.T) {
+	session := func() (*Session, string) {
+		s := NewSession()
+		for _, src := range []string{
+			"package Plant { part def Pump; part def Tank; part def Loop { part pump : Pump; part tank : Tank; connection supply connect pump to tank; } }",
+			"package PlantViews { private import Views::*; private import StandardViewDefinitions::*; view loopView : InterconnectionView { expose Plant::Loop; } }",
+		} {
+			if errs := errorDiagnostics(s.Submit(src).Diagnostics); len(errs) > 0 {
+				t.Fatalf("model has errors: %v", errs)
+			}
+		}
+		return s, run(t, s, "%render "+diagramView+" drawio")
+	}
+	submissions := func(s *Session, plant string) {
+		t.Helper()
+		if !strings.Contains(s.snippets[0].src, plant) || strings.Contains(s.snippets[0].src, "PlantViews") ||
+			!strings.HasPrefix(s.snippets[1].src, "package PlantViews") || strings.Contains(s.snippets[1].src, "package Plant ") {
+			t.Errorf("the submissions do not each keep their own package, the first with %q:\n%s", plant, s.text())
+		}
+	}
+	t.Run("structure", func(t *testing.T) {
+		s, drawn := session()
+		path := writeData(t, "add.drawio", drawDiagramShape(t, drawn, "Plant::Loop", "u1", "«part» valve"))
+		before := s.text()
+		wants(t, run(t, s, "%import-diagram "+path+" structure dry-run"), "dry run: would import", "add part valve to Plant::Loop")
+		if s.text() != before {
+			t.Fatalf("a dry run changed the session:\n%s", s.text())
+		}
+		wants(t, run(t, s, "%import-diagram "+path+" structure"), "✓ imported", "add part valve to Plant::Loop")
+		submissions(s, "part valve;")
+		if again := run(t, s, "%render "+diagramView+" drawio"); !strings.Contains(again, `fqn="Plant::Loop::valve"`) {
+			t.Errorf("the view draws no valve after the import:\n%s", again)
+		}
+	})
+	t.Run("rename and move", func(t *testing.T) {
+		s, drawn := session()
+		edited := relabelDiagramCell(t, moveDiagramCell(t, drawn, "Plant::Loop::tank"), "Plant::Loop::pump", "pump", "motor")
+		wants(t, run(t, s, "%import-diagram "+writeData(t, "renamed.drawio", edited)), "✓ imported 4 edits into "+diagramView, "Rename Plant::Loop::pump to motor")
+		submissions(s, "part motor : Pump;")
+	})
+}

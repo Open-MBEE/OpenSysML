@@ -3,6 +3,7 @@ package repl
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	sedit "github.com/Open-MBEE/OpenSysML/internal/check/edit"
@@ -233,7 +234,7 @@ func (s *Session) transcriptSnippets(d model.DocumentEdit, out map[int]string) e
 		}
 		return list
 	}
-	hunks := s.snippetHunks(model.DiffLines(intern(oldLines), intern(newLines)))
+	hunks := s.snippetHunks(model.DiffLines(intern(oldLines), intern(newLines)), oldLines, newLines)
 	first, h := 0, 0
 	for i, sn := range s.snippets {
 		end := first + strings.Count(sn.src, "\n") + 1
@@ -257,13 +258,13 @@ func (s *Session) transcriptSnippets(d model.DocumentEdit, out map[int]string) e
 	return nil
 }
 
-// snippetHunks cuts a hunk replacing lines one for one at each snippet's end: a
-// rename rewriting the last line of one snippet and the first of the next is one hunk.
-func (s *Session) snippetHunks(hunks []model.Hunk) []model.Hunk {
+// snippetHunks cuts a hunk at each snippet's end it runs over: a rename rewriting the last line of
+// one snippet and the first of the next is one hunk, as is an edit to each of two one-line snippets.
+func (s *Session) snippetHunks(hunks []model.Hunk, oldLines, newLines []string) []model.Hunk {
 	var out []model.Hunk
 	end, i := 0, 0
 	for _, h := range hunks {
-		for h.OldEnd-h.OldStart == h.NewEnd-h.NewStart {
+		for {
 			for i < len(s.snippets) && end <= h.OldStart {
 				end += strings.Count(s.snippets[i].src, "\n") + 1
 				i++
@@ -271,11 +272,48 @@ func (s *Session) snippetHunks(hunks []model.Hunk) []model.Hunk {
 			if end <= h.OldStart || end >= h.OldEnd {
 				break
 			}
-			cut := h.NewStart + end - h.OldStart
-			out = append(out, model.Hunk{OldStart: h.OldStart, OldEnd: end, NewStart: h.NewStart, NewEnd: cut})
+			cut, ok := h.NewStart+end-h.OldStart, h.OldEnd-h.OldStart == h.NewEnd-h.NewStart
+			if !ok {
+				cut, ok = snippetCut(h, end, oldLines, newLines)
+			}
+			if !ok {
+				break
+			}
+			if head := (model.Hunk{OldStart: h.OldStart, OldEnd: end, NewStart: h.NewStart, NewEnd: cut}); !slices.Equal(
+				oldLines[head.OldStart:head.OldEnd], newLines[head.NewStart:head.NewEnd]) {
+				out = append(out, head)
+			}
 			h.OldStart, h.NewStart = end, cut
 		}
-		out = append(out, h)
+		if !slices.Equal(oldLines[h.OldStart:h.OldEnd], newLines[h.NewStart:h.NewEnd]) {
+			out = append(out, h)
+		}
 	}
 	return out
+}
+
+// snippetCut finds the new line that old line end of a hunk becomes, when the line break before it
+// survives the rewrite: the hunk's text is compared byte by byte, as its lines all differ.
+func snippetCut(h model.Hunk, end int, oldLines, newLines []string) (int, bool) {
+	before := strings.Join(oldLines[h.OldStart:h.OldEnd], "\n")
+	after := strings.Join(newLines[h.NewStart:h.NewEnd], "\n")
+	at := len(strings.Join(oldLines[h.OldStart:end], "\n"))
+	ids := func(text string) []int {
+		list := make([]int, len(text))
+		for i := range len(text) {
+			list[i] = int(text[i])
+		}
+		return list
+	}
+	moved := 0
+	for _, b := range model.DiffLines(ids(before), ids(after)) {
+		if b.OldStart > at {
+			break
+		}
+		if b.OldEnd > at {
+			return 0, false
+		}
+		moved += (b.NewEnd - b.NewStart) - (b.OldEnd - b.OldStart)
+	}
+	return h.NewStart + strings.Count(after[:at+moved], "\n") + 1, true
 }
