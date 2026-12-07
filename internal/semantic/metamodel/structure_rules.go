@@ -6513,7 +6513,14 @@ func (e *Evaluator) containsStructureElement(values []Value, element Element) bo
 }
 
 func (e *Evaluator) mostSpecificFeatureTypes(values []Value) (Value, bool, bool) {
-	values = uniqueStructureValueSequence(values, e.options.Structure).Values
+	// One type reached twice, as the structure's element and as its symbol, is one candidate.
+	unique := make([]Value, 0, len(values))
+	for _, value := range values {
+		if value.Kind != ElementValue || !e.containsStructureElement(unique, value.Element) {
+			unique = append(unique, value)
+		}
+	}
+	values = unique
 	if len(values) < 2 {
 		return sequence(values...), true, true
 	}

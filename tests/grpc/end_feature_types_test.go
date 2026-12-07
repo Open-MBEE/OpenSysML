@@ -171,3 +171,59 @@ func TestGRPCSemanticMetadataBaseFeatureTypes(t *testing.T) {
 		}
 	}
 }
+
+// A usage whose subsettings agree on one library type, one through a feature of the model and one through a
+// library feature, has that type once, and the export and GetElementProperties both answer it.
+func TestGRPCAgreeingSubsettingsKeepTheirType(t *testing.T) {
+	const model = `package P {
+    part a : Parts::Part;
+    part b :> a, Parts::parts;
+    part k :> Parts::parts, a;
+    item c : Items::Item;
+    ref d :> c, Items::items;
+    action a1 : Actions::Action;
+    action a2 :> a1, Actions::actions;
+}`
+	srv, err := grpc.NewService(4, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: model}, Language: "sysml"})
+	if err != nil || parsed.GetError() != "" {
+		t.Fatalf("ParseFile: %v %s", err, parsed.GetError())
+	}
+	exported, err := convert.Convert("subsettings.sysml", []byte(model), convert.FormatSysML, convert.FormatAPIJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var objects []map[string]any
+	if err := json.Unmarshal(exported, &objects); err != nil {
+		t.Fatalf("api-json: %v", err)
+	}
+	byName := map[string]map[string]any{}
+	for _, object := range objects {
+		if name, ok := object["qualifiedName"].(string); ok {
+			byName[name] = object
+		}
+	}
+	for _, tc := range []struct {
+		usage, typed string // typed states the library type the usage has
+		want         string
+	}{
+		{"P::b", "P::a", "Parts::Part"},
+		{"P::k", "P::a", "Parts::Part"},
+		{"P::d", "P::c", "Items::Item"},
+		{"P::a2", "P::a1", "Actions::Action"},
+	} {
+		for _, property := range []string{"type", "definition"} {
+			if got := elementPropertyIDs(t, srv, parsed.ModelHash, tc.usage, property); !slices.Equal(got, []string{tc.want}) {
+				t.Errorf("GetElementProperties %s %s = %v, want [%s]", tc.usage, property, got, tc.want)
+			}
+			// A library type is exported by reference, so it is compared with the one the typed usage states.
+			want := apiJSONReferenceIDs(byName[tc.typed][property])
+			if got := apiJSONReferenceIDs(byName[tc.usage][property]); len(want) != 1 || !slices.Equal(got, want) {
+				t.Errorf("api-json %s %s = %v, want %v as %s states", tc.usage, property, got, want, tc.typed)
+			}
+		}
+	}
+}
