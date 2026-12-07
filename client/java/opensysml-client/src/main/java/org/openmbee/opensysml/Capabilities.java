@@ -156,6 +156,9 @@ public final class Capabilities {
   /** {@code GetElementProperties} reads the model's implied relationships as elements on request. */
   public static final String ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied";
 
+  /** {@code unit_system} on the computing requests: every computed quantity reported in the unit system named. */
+  public static final String UNIT_SYSTEM = "unit_system";
+
   /** The {@code InstancePaths} RPC, and {@code Instance.reached_by} on every instantiated object. */
   public static final String INSTANCE_PATHS = "instance_paths";
 

@@ -9,18 +9,15 @@ package main
 
 import (
 	"bytes"
-	"encoding/xml"
-	"errors"
 	"flag"
 	"fmt"
 	"go/format"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
-	"strconv"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ecore"
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/baseline"
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/repo"
 )
@@ -80,15 +77,6 @@ var classes = []Class{
 `
 )
 
-// datatypeRanges maps an ecore primitive, in the pilot's own spelling and in
-// Ecore's, to the XSD or OWL datatype the RDF mapping writes it as.
-var datatypeRanges = map[string]string{
-	"Boolean": xsdNS + "boolean", "EBoolean": xsdNS + "boolean",
-	"String": xsdNS + "string", "EString": xsdNS + "string",
-	"Integer": xsdNS + "int", "EInt": xsdNS + "int",
-	"Real": owlNS + "real", "EDouble": owlNS + "real",
-}
-
 func main() {
 	dir := flag.String("metamodel", "", "directory holding the pilot's SysML.ecore and its .pilot-pin stamp (default "+metamodelDir+" under the repository root)")
 	out := flag.String("out", "", "generated file to write (default "+tablePath+" under the repository root)")
@@ -131,21 +119,22 @@ func run(dir, out string, check bool, pin baseline.Pin) error {
 		return fmt.Errorf("%s holds the metamodel at %s %s, but %s pins %s %s; rerun ./scripts/download-pilot-metamodel.sh",
 			dir, src.tag, src.commit, baseline.PinPath, pin.Tag, pin.Commit)
 	}
-	pkg, err := parseEcore(filepath.Join(dir, ecorePath))
+	// #nosec G304 -- the metamodel sits in the directory named on the command line.
+	data, err := os.ReadFile(filepath.Join(dir, ecorePath))
 	if err != nil {
 		return err
 	}
-	version, err := metamodelVersion(pkg.NsURI)
+	pkg, err := ecore.Read(data)
 	if err != nil {
-		return err
+		return fmt.Errorf("%s: %w", filepath.Join(dir, ecorePath), err)
 	}
-	properties, classes, err := tables(pkg)
+	model, err := pkg.Model()
 	if err != nil {
 		return fmt.Errorf("%s: %w", ecorePath, err)
 	}
-	enums, err := enumerationTables(pkg)
-	if err != nil {
-		return fmt.Errorf("%s: %w", ecorePath, err)
+	properties, classes, enums, version := model.Properties, model.Classes, model.Enumerations, model.Version
+	if len(version) != len("20250201") {
+		return fmt.Errorf("%s: nsURI %q does not end in a <yyyymmdd> metamodel version", ecorePath, pkg.NsURI)
 	}
 	source := fmt.Sprintf(template, src.repo, src.tag, src.commit, pkg.NsURI, version, src.tag, src.commit,
 		propertyLiterals(properties), enumerationLiterals(enums), classLiterals(classes))
@@ -190,357 +179,61 @@ func readStamp(path string) (source, error) {
 	return source{tag: fields[0], commit: fields[1], repo: fields[2]}, nil
 }
 
-var nsURIVersion = regexp.MustCompile(`^https://www\.omg\.org/spec/SysML/(\d{8})$`)
-
-// metamodelVersion is the date the ecore's nsURI ends in, the version OMG publishes the metamodel under.
-func metamodelVersion(nsURI string) (string, error) {
-	match := nsURIVersion.FindStringSubmatch(nsURI)
-	if match == nil {
-		return "", fmt.Errorf("%s: nsURI %q is not https://www.omg.org/spec/SysML/<yyyymmdd>", ecorePath, nsURI)
-	}
-	return match[1], nil
-}
-
-// ePackage and the types below are the part of the ecore XMI the table reads.
-type ePackage struct {
-	NsURI       string        `xml:"nsURI,attr"`
-	Classifiers []eClassifier `xml:"eClassifiers"`
-	Subpackages []struct{}    `xml:"eSubpackages"`
-}
-
-type eClassifier struct {
-	Type       string     `xml:"http://www.w3.org/2001/XMLSchema-instance type,attr"`
-	Name       string     `xml:"name,attr"`
-	Abstract   bool       `xml:"abstract,attr"`
-	SuperTypes string     `xml:"eSuperTypes,attr"`
-	Features   []eFeature `xml:"eStructuralFeatures"`
-	Literals   []eLiteral `xml:"eLiterals"`
-}
-
-type eLiteral struct {
-	Name string `xml:"name,attr"`
-}
-
-type eFeature struct {
-	Type                string        `xml:"http://www.w3.org/2001/XMLSchema-instance type,attr"`
-	Name                string        `xml:"name,attr"`
-	EType               string        `xml:"eType,attr"`
-	LowerBound          string        `xml:"lowerBound,attr"`
-	UpperBound          string        `xml:"upperBound,attr"`
-	DefaultValueLiteral *string       `xml:"defaultValueLiteral,attr"`
-	Ordered             string        `xml:"ordered,attr"`
-	Unique              string        `xml:"unique,attr"`
-	Derived             bool          `xml:"derived,attr"`
-	Opposite            string        `xml:"eOpposite,attr"`
-	Annotations         []eAnnotation `xml:"eAnnotations"`
-}
-
-type eAnnotation struct {
-	Source     string `xml:"source,attr"`
-	References string `xml:"references,attr"`
-}
-
-func parseEcore(path string) (ePackage, error) {
-	// #nosec G304 -- the metamodel directory is named on the command line.
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return ePackage{}, err
-	}
-	var pkg ePackage
-	if err := xml.Unmarshal(data, &pkg); err != nil {
-		return ePackage{}, fmt.Errorf("%s: %w", path, err)
-	}
-	if len(pkg.Subpackages) > 0 {
-		return ePackage{}, fmt.Errorf("%s: eSubpackages are not supported; the metamodel is one flat package", path)
-	}
-	if len(pkg.Classifiers) == 0 {
-		return ePackage{}, fmt.Errorf("%s: no eClassifiers found", path)
-	}
-	return pkg, nil
-}
-
-// property and class mirror the generated table's types, which cannot be imported:
-// the package they live in does not compile until this has run.
-type property struct {
-	name, definingClass, iri, kind, rangeIRI, opposite string
-	lower, upper                                       int
-	defaultValue                                       string
-	hasDefault, many, ordered, nonunique, derived      bool
-	redefines, subsets                                 []string
-}
-
-type class struct {
-	name     string
-	abstract bool
-	parents  []string
-}
-
-type enumeration struct {
-	name     string
-	literals []string
-}
-
-func enumerationTables(pkg ePackage) ([]enumeration, error) {
-	var enums []enumeration
-	for _, classifier := range pkg.Classifiers {
-		if classifier.Type != ecoreEnum {
-			continue
-		}
-		if len(classifier.Literals) == 0 {
-			return nil, fmt.Errorf("EEnum %s has no literals", classifier.Name)
-		}
-		enum := enumeration{name: classifier.Name, literals: make([]string, 0, len(classifier.Literals))}
-		for _, literal := range classifier.Literals {
-			if literal.Name == "" {
-				return nil, fmt.Errorf("EEnum %s has a literal without a name", classifier.Name)
-			}
-			enum.literals = append(enum.literals, literal.Name)
-		}
-		enums = append(enums, enum)
-	}
-	sort.Slice(enums, func(i, j int) bool { return enums[i].name < enums[j].name })
-	return enums, nil
-}
-
-// tables reads the classes and properties out of the package, checking every
-// cross-reference resolves inside it.
-func tables(pkg ePackage) ([]property, []class, error) {
-	kinds := map[string]string{}
-	features := map[string]bool{}
-	for _, c := range pkg.Classifiers {
-		if c.Name == "" {
-			return nil, nil, errors.New("eClassifiers without a name")
-		}
-		if _, dup := kinds[c.Name]; dup {
-			return nil, nil, fmt.Errorf("eClassifiers %s declared twice", c.Name)
-		}
-		kinds[c.Name] = c.Type
-		for _, f := range c.Features {
-			features[c.Name+"::"+f.Name] = true
-		}
-	}
-	var (
-		properties []property
-		classes    []class
-	)
-	for _, c := range pkg.Classifiers {
-		if c.Type != ecoreClass {
-			if len(c.Features) > 0 {
-				return nil, nil, fmt.Errorf("%s: a %s with eStructuralFeatures", c.Name, c.Type)
-			}
-			continue
-		}
-		var parents []string
-		for _, ref := range strings.Fields(c.SuperTypes) {
-			parent, ok := strings.CutPrefix(ref, "#//")
-			if !ok || kinds[parent] != ecoreClass {
-				return nil, nil, fmt.Errorf("%s: eSuperTypes %s is no EClass of the package", c.Name, ref)
-			}
-			parents = append(parents, parent)
-		}
-		sort.Strings(parents)
-		classes = append(classes, class{name: c.Name, abstract: c.Abstract, parents: parents})
-		for _, f := range c.Features {
-			p, err := newProperty(c.Name, f, kinds, features)
-			if err != nil {
-				return nil, nil, fmt.Errorf("%s::%s: %w", c.Name, f.Name, err)
-			}
-			properties = append(properties, p)
-		}
-	}
-	sort.Slice(properties, func(i, j int) bool { return properties[i].iri < properties[j].iri })
-	sort.Slice(classes, func(i, j int) bool { return classes[i].name < classes[j].name })
-	return properties, classes, nil
-}
-
-func newProperty(defining string, f eFeature, kinds map[string]string, features map[string]bool) (property, error) {
-	if f.Name == "" || strings.Contains(f.Name, "_") {
-		return property{}, fmt.Errorf("feature name %q cannot form a <Metaclass>_<name> IRI", f.Name)
-	}
-	many, err := isMany(f.UpperBound)
-	if err != nil {
-		return property{}, err
-	}
-	upper, err := upperBound(f.UpperBound)
-	if err != nil {
-		return property{}, err
-	}
-	lower, err := lowerBound(f.LowerBound)
-	if err != nil {
-		return property{}, err
-	}
-	p := property{
-		name:          f.Name,
-		definingClass: defining,
-		iri:           sysmlNS + defining + "_" + f.Name,
-		lower:         lower,
-		many:          many,
-		upper:         upper,
-		derived:       f.Derived,
-	}
-	// Like ordered, unique only means something on a multi-valued feature.
-	p.ordered = p.many && f.Ordered != "false"
-	p.nonunique = p.many && f.Unique == "false"
-	local, isLocal := strings.CutPrefix(f.EType, "#//")
-	switch {
-	case f.Type == ecoreReference && isLocal && kinds[local] == ecoreClass:
-		p.kind, p.rangeIRI = "ObjectProperty", sysmlNS+local
-	case f.Type == ecoreAttribute && isLocal && kinds[local] == ecoreEnum:
-		p.kind, p.rangeIRI = "DatatypeProperty", sysmlNS+local
-	case f.Type == ecoreAttribute && !isLocal:
-		_, primitive, _ := strings.Cut(f.EType, "#//")
-		if p.rangeIRI = datatypeRanges[primitive]; p.rangeIRI == "" {
-			return property{}, fmt.Errorf("eType %q is no primitive the table maps", f.EType)
-		}
-		p.kind = "DatatypeProperty"
-	default:
-		return property{}, fmt.Errorf("a %s typed %q, which the table cannot range over", f.Type, f.EType)
-	}
-	if f.Type == ecoreAttribute {
-		p.defaultValue, p.hasDefault = defaultValue(f.DefaultValueLiteral, p.rangeIRI)
-	}
-	if f.Opposite != "" {
-		var opposite []string
-		if opposite, err = featureRefs(f.Opposite, features); err != nil {
-			return property{}, fmt.Errorf("eOpposite: %w", err)
-		}
-		if len(opposite) != 1 {
-			return property{}, fmt.Errorf("eOpposite %q names %d features", f.Opposite, len(opposite))
-		}
-		p.opposite = opposite[0]
-	}
-	for _, a := range f.Annotations {
-		switch a.Source {
-		case "redefines":
-			p.redefines, err = featureRefs(a.References, features)
-		case "subsets":
-			p.subsets, err = featureRefs(a.References, features)
-		}
-		if err != nil {
-			return property{}, fmt.Errorf("%s: %w", a.Source, err)
-		}
-	}
-	return p, nil
-}
-
-// isMany is EMF's ETypedElement.isMany: a bound above 1, or -1 (unbounded). An absent
-// bound is ecore's default 1; -2 (unspecified) is single-valued, and EcoreValidator rejects the rest.
-func isMany(upperBound string) (bool, error) {
-	if upperBound == "" {
-		return false, nil
-	}
-	n, err := strconv.Atoi(upperBound)
-	if err != nil || n == 0 || n < -2 {
-		return false, fmt.Errorf("upperBound %q is not -2, -1 or a positive integer, as ecore requires", upperBound)
-	}
-	return n > 1 || n == -1, nil
-}
-
-// upperBound is the ecore upperBound as stated: -1 unbounded, -2 unspecified, else the
-// bound; an absent one is ecore's default 1.
-func upperBound(bound string) (int, error) {
-	if _, err := isMany(bound); err != nil {
-		return 0, err
-	}
-	if bound == "" {
-		return 1, nil
-	}
-	return strconv.Atoi(bound)
-}
-
-// lowerBound is the ecore lowerBound, whose absence means 0; EcoreValidator rejects a negative one.
-func lowerBound(bound string) (int, error) {
-	if bound == "" {
-		return 0, nil
-	}
-	n, err := strconv.Atoi(bound)
-	if err != nil || n < 0 {
-		return 0, fmt.Errorf("lowerBound %q is not a non-negative integer, as ecore requires", bound)
-	}
-	return n, nil
-}
-
-// defaultValue is EMF's getDefaultValue for an attribute: its defaultValueLiteral, else the
-// datatype's own default, which among the mapped primitives only boolean has (false).
-func defaultValue(literal *string, rangeIRI string) (value string, ok bool) {
-	if literal != nil {
-		return *literal, true
-	}
-	if rangeIRI == xsdNS+"boolean" {
-		return "false", true
-	}
-	return "", false
-}
-
-// featureRefs turns "#//Class/feature ..." references into "Class::feature" names, each a declared feature.
-func featureRefs(refs string, features map[string]bool) ([]string, error) {
-	var out []string
-	for _, ref := range strings.Fields(refs) {
-		path, ok := strings.CutPrefix(ref, "#//")
-		owner, name, qualified := strings.Cut(path, "/")
-		if !ok || !qualified || !features[owner+"::"+name] {
-			return nil, fmt.Errorf("%s is no eStructuralFeature of the package", ref)
-		}
-		out = append(out, owner+"::"+name)
-	}
-	return out, nil
-}
-
-func propertyLiterals(properties []property) string {
+func propertyLiterals(properties []ecore.Property) string {
 	var b strings.Builder
 	for _, p := range properties {
 		fmt.Fprintf(&b, "\t{Name: %q, DefiningClass: %q, IRI: %q, Kind: %s, Range: %q",
-			p.name, p.definingClass, p.iri, p.kind, p.rangeIRI)
-		if p.lower > 0 {
-			fmt.Fprintf(&b, ", Lower: %d", p.lower)
+			p.Name, p.DefiningClass, p.IRI, p.Kind, p.Range)
+		if p.Lower > 0 {
+			fmt.Fprintf(&b, ", Lower: %d", p.Lower)
 		}
-		if p.hasDefault {
-			fmt.Fprintf(&b, ", Default: %q, HasDefault: true", p.defaultValue)
+		if p.HasDefault {
+			fmt.Fprintf(&b, ", Default: %q, HasDefault: true", p.Default)
 		}
 		for _, flag := range []struct {
 			name string
 			set  bool
-		}{{"Many", p.many}, {"Ordered", p.ordered}, {"Nonunique", p.nonunique}, {"Derived", p.derived}} {
+		}{{"Many", p.Many}, {"Ordered", p.Ordered}, {"Nonunique", p.Nonunique}, {"Derived", p.Derived}} {
 			if flag.set {
 				fmt.Fprintf(&b, ", %s: true", flag.name)
 			}
 		}
-		if p.upper != 1 {
-			fmt.Fprintf(&b, ", Upper: %d", p.upper)
+		if p.Upper != 1 {
+			fmt.Fprintf(&b, ", Upper: %d", p.Upper)
 		}
-		if len(p.redefines) > 0 {
-			fmt.Fprintf(&b, ", Redefines: %s", stringSlice(p.redefines))
+		if len(p.Redefines) > 0 {
+			fmt.Fprintf(&b, ", Redefines: %s", stringSlice(p.Redefines))
 		}
-		if len(p.subsets) > 0 {
-			fmt.Fprintf(&b, ", Subsets: %s", stringSlice(p.subsets))
+		if len(p.Subsets) > 0 {
+			fmt.Fprintf(&b, ", Subsets: %s", stringSlice(p.Subsets))
 		}
-		if p.opposite != "" {
-			fmt.Fprintf(&b, ", Opposite: %q", p.opposite)
+		if p.Opposite != "" {
+			fmt.Fprintf(&b, ", Opposite: %q", p.Opposite)
 		}
 		b.WriteString("},\n")
 	}
 	return b.String()
 }
 
-func classLiterals(classes []class) string {
+func classLiterals(classes []ecore.Class) string {
 	var b strings.Builder
 	for _, c := range classes {
-		fmt.Fprintf(&b, "\t{Name: %q", c.name)
-		if c.abstract {
+		fmt.Fprintf(&b, "\t{Name: %q", c.Name)
+		if c.Abstract {
 			b.WriteString(", Abstract: true")
 		}
-		if len(c.parents) > 0 {
-			fmt.Fprintf(&b, ", Parents: %s", stringSlice(c.parents))
+		if len(c.Parents) > 0 {
+			fmt.Fprintf(&b, ", Parents: %s", stringSlice(c.Parents))
 		}
 		b.WriteString("},\n")
 	}
 	return b.String()
 }
 
-func enumerationLiterals(enums []enumeration) string {
+func enumerationLiterals(enums []ecore.Enumeration) string {
 	var b strings.Builder
 	for _, enum := range enums {
-		fmt.Fprintf(&b, "\t{Name: %q, Literals: %s},\n", enum.name, stringSlice(enum.literals))
+		fmt.Fprintf(&b, "\t{Name: %q, Literals: %s},\n", enum.Name, stringSlice(enum.Literals))
 	}
 	return b.String()
 }

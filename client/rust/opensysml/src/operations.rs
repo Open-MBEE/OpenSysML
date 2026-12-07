@@ -19,8 +19,8 @@ use crate::capabilities::{
     CAPABILITY_RENDER_DOCUMENT_HTML, CAPABILITY_RUNS, CAPABILITY_SCHEDULE,
     CAPABILITY_SCHEDULE_EXPLORE, CAPABILITY_SELF_CHECK, CAPABILITY_SET_VALUES,
     CAPABILITY_STATE_TRACE, CAPABILITY_STRICT_CONFORMANCE, CAPABILITY_STRUCTURED_VALUES,
-    CAPABILITY_TENSOR_VALUES, CAPABILITY_VERIFICATION, CAPABILITY_VERIFICATION_ARGUMENTS,
-    CAPABILITY_VERIFICATION_QUESTIONS,
+    CAPABILITY_TENSOR_VALUES, CAPABILITY_UNIT_SYSTEM, CAPABILITY_VERIFICATION,
+    CAPABILITY_VERIFICATION_ARGUMENTS, CAPABILITY_VERIFICATION_QUESTIONS,
 };
 use crate::check::{CheckOptions, CheckResult};
 use crate::conversion::{conversion_of, request_of, Conversion, ConvertOptions, ConvertSource};
@@ -108,6 +108,20 @@ pub struct RunOptions {
     /// Signals to post to an action's performer in order, each once every token of the run
     /// waits, as the REPL's `%send` does; needs a performer. (A state run's events are an argument.)
     pub events: Vec<String>,
+    /// An action run only: a state run answers no quantities and refuses it.
+    /// The unit system computed quantities are reported in (`sysml -unit-system`): `si` or
+    /// `us-customary`; `None` reports them as computed. Needs the `unit_system` capability.
+    pub unit_system: Option<String>,
+}
+
+/// How to invoke a calculation.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CalcRunOptions {
+    /// The engine to ask; `None` or [`ENGINE_AUTO`] lets the service choose.
+    pub engine: Option<String>,
+    /// The unit system computed quantities are reported in (`sysml -unit-system`): `si` or
+    /// `us-customary`; `None` reports them as computed. Needs the `unit_system` capability.
+    pub unit_system: Option<String>,
 }
 
 /// What to ask a verification and of whom.
@@ -141,6 +155,9 @@ pub struct AnalysisOptions {
     /// Run the case only to its first external tool call and answer what the tool would be
     /// given (`sysml -tool-dry-run`), without starting it.
     pub tool_dry_run: bool,
+    /// The unit system computed quantities are reported in (`sysml -unit-system`): `si` or
+    /// `us-customary`; `None` reports them as computed. Needs the `unit_system` capability.
+    pub unit_system: Option<String>,
 }
 
 /// How to sweep an analysis case or calc.
@@ -217,6 +234,16 @@ fn explores(schedule: Option<&str>) -> bool {
 }
 
 /// A state run takes its events as an argument: `RunOptions::events` is an action run's.
+/// A state run reports no computed quantity in a unit system: the option is an action run's.
+fn refuse_option_unit_system(options: &RunOptions, method: &str) -> Result<(), Error> {
+    if options.unit_system.as_deref().is_none_or(str::is_empty) {
+        return Ok(());
+    }
+    Err(Error::InvalidRequest(format!(
+        "{method} reports no quantity in a unit system: RunOptions::unit_system is an action run's"
+    )))
+}
+
 fn refuse_option_events(options: &RunOptions, method: &str) -> Result<(), Error> {
     if options.events.is_empty() {
         return Ok(());
@@ -849,6 +876,20 @@ impl Connection {
         Ok(capabilities)
     }
 
+    /// The capability a unit system needs, required of the service: one ignoring the field
+    /// would answer in the default units, which reads as a result in the system asked for.
+    fn unit_system_capabilities(
+        &self,
+        unit_system: Option<&str>,
+    ) -> Result<Vec<&'static str>, Error> {
+        let capabilities = match unit_system {
+            Some(system) if !system.is_empty() => vec![CAPABILITY_UNIT_SYSTEM],
+            _ => Vec::new(),
+        };
+        self.require_all(&capabilities)?;
+        Ok(capabilities)
+    }
+
     fn run_action(
         &self,
         model_hash: &str,
@@ -858,11 +899,12 @@ impl Connection {
         schedule: Option<&str>,
     ) -> Result<wire::ExecuteActionResponse, Error> {
         let inputs = self.named_to_wire(inputs)?;
-        let capabilities = self.run_capabilities(
+        let mut capabilities = self.run_capabilities(
             schedule,
             options.performer.as_deref(),
             options.trace.then_some(CAPABILITY_ACTION_TRACE),
         )?;
+        capabilities.extend(self.unit_system_capabilities(options.unit_system.as_deref())?);
         self.gated_rpc(
             "ExecuteAction",
             wire::ExecuteActionRequest {
@@ -877,6 +919,7 @@ impl Connection {
                 clock_step: options.clock_step,
                 trace: options.trace,
                 events: options.events.clone(),
+                unit_system: options.unit_system.clone().unwrap_or_default(),
             },
             &capabilities,
         )
@@ -994,6 +1037,7 @@ impl Connection {
     ) -> Result<StateRun, Error> {
         refuse_exploring(options.schedule.as_deref(), "explore_state")?;
         refuse_option_events(options, "execute_state")?;
+        refuse_option_unit_system(options, "execute_state")?;
         let response = self.run_state(
             model_hash,
             machine_id,
@@ -1031,6 +1075,7 @@ impl Connection {
         options: &RunOptions,
     ) -> Result<Exploration, Error> {
         refuse_option_events(options, "explore_state")?;
+        refuse_option_unit_system(options, "explore_state")?;
         let schedule = options.schedule.as_deref().unwrap_or(SCHEDULE_EXPLORE);
         require_exploring(schedule)?;
         if options.trace {
@@ -1214,7 +1259,24 @@ impl Connection {
         arguments: &[Value],
         engine: Option<&str>,
     ) -> Result<CalcResult, Error> {
-        let capabilities = self.verification_capabilities(engine, None)?;
+        let options = CalcRunOptions {
+            engine: engine.map(str::to_owned),
+            unit_system: None,
+        };
+        self.calc_with(model_hash, calc_id, arguments, &options)
+    }
+
+    /// Invoke a calculation as [`Self::calc`] does, under `options`.
+    pub fn calc_with(
+        &self,
+        model_hash: &str,
+        calc_id: &str,
+        arguments: &[Value],
+        options: &CalcRunOptions,
+    ) -> Result<CalcResult, Error> {
+        let engine = options.engine.as_deref();
+        let mut capabilities = self.verification_capabilities(engine, None)?;
+        capabilities.extend(self.unit_system_capabilities(options.unit_system.as_deref())?);
         let arguments = self.values_to_wire(arguments)?;
         let response = self.gated_rpc(
             "EvaluateCalc",
@@ -1223,6 +1285,7 @@ impl Connection {
                 symbol_id: calc_id.to_owned(),
                 arguments,
                 engine: engine_field(engine),
+                unit_system: options.unit_system.clone().unwrap_or_default(),
             },
             &with_values(capabilities),
         )?;
@@ -1240,6 +1303,7 @@ impl Connection {
         let scheduled = schedule_capabilities(schedule);
         self.require_all(&scheduled)?;
         capabilities.extend(scheduled);
+        capabilities.extend(self.unit_system_capabilities(options.unit_system.as_deref())?);
         let request = wire::RunAnalysisRequest {
             model_hash: model_hash.to_owned(),
             symbol_id: case_id.to_owned(),
@@ -1249,6 +1313,7 @@ impl Connection {
             schedule: schedule.unwrap_or_default().to_owned(),
             engine: engine_field(options.engine.as_deref()),
             tool_dry_run: options.tool_dry_run,
+            unit_system: options.unit_system.clone().unwrap_or_default(),
         };
         self.gated_rpc("RunAnalysis", request, &with_values(capabilities))
     }

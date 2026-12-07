@@ -128,6 +128,7 @@ internal static class CompleteExecutionWire
         OrderDependent = { ["result"] = 1 },
         Trace = { Assign, new Wire.DocumentEvent { Kind = "complete", Step = 8, Text = "complete" } },
         TraceDropped = 5,
+        UnitSystem = "us-customary",
     };
 
     /// <summary>A trace: the complete record, then one record per kind of instant.</summary>
