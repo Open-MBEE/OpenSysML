@@ -676,9 +676,8 @@ func bareSubactionKind(node ast.Node) string {
 	return ""
 }
 
-// markPerformed records the action usages among members as performed actions.
-// An accept is its own metaclass there (SysML.xtext StateAcceptActionUsage), and an
-// empty effect is a plain ActionUsage (EmptyActionUsage).
+// markPerformed records the action usages among members as performed actions, but for
+// an accept (StateAcceptActionUsage) and an empty effect (EmptyActionUsage), each its own metaclass.
 func (e *encoder) markPerformed(members []ast.Node) {
 	for _, member := range members {
 		if node, _ := naming.UnwrapMember(member); node != nil {
