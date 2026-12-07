@@ -353,14 +353,18 @@ func namedParameters(p parameter, general behaviorParameters) []parameter {
 			}
 		}
 	}
+	// A clause names a parameter by its name or its short name.
+	answers := func(sym *symbols.Symbol, name string) bool {
+		return sym != nil && (sym.Name == name || sym.HasShortName() && sym.ShortName == name)
+	}
 	var out []parameter
 	for _, name := range names {
 		for _, gp := range general.positional {
-			if gp.sym != nil && gp.sym.Name == name {
+			if answers(gp.sym, name) {
 				out = append(out, gp)
 			}
 		}
-		if general.result.sym != nil && general.result.sym.Name == name {
+		if answers(general.result.sym, name) {
 			out = append(out, general.result)
 		}
 	}

@@ -1804,6 +1804,11 @@ func indexOfRedefined(params []parameter, p parameter) int {
 		if i := indexOfName(params, name); i >= 0 {
 			return i
 		}
+		// A clause may name the parameter by its short name.
+		short := func(q parameter) bool { return q.sym != nil && q.sym.HasShortName() && q.sym.ShortName == name }
+		if i := slices.IndexFunc(params, short); i >= 0 {
+			return i
+		}
 	}
 	return -1
 }
