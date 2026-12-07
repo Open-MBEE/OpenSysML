@@ -82,17 +82,17 @@ func (m *Model) RanksOf(view *symbols.Symbol) []*LayoutSite {
 	}
 	var out []*LayoutSite
 	seen := map[*symbols.Symbol]bool{}
-	view.Scope.WalkDeclarations(func(sym *symbols.Symbol) {
+	for _, sym := range view.Scope.Declarations() {
 		if m.annotationTypeFQN(sym) != RankFQN {
-			return
+			continue
 		}
 		site, elem := m.LayoutSiteDeclaredBy(sym)
 		if site == nil || seen[elem] {
-			return
+			continue
 		}
 		seen[elem] = true
 		out = append(out, site)
-	})
+	}
 	return out
 }
 

@@ -205,3 +205,17 @@ func TestArrangementWithoutDirectionKeepsTheDefault(t *testing.T) {
 		t.Errorf("notices = %v", rendering.Notices)
 	}
 }
+
+// A Rank stated by a view nested in another ranks the nested view's elements only.
+func TestRankOfANestedViewLeavesTheOuterViewUnranked(t *testing.T) {
+	rendering := render(t, "ranked-siblings.sysml", "Ranked::outer")
+	sys := findNode(t, rendering.Roots, "Ranked::sys")
+	for _, child := range sys.Children {
+		if child.Rank != 0 {
+			t.Errorf("%s is ranked %d by a view that states no Rank", child.Name, child.Rank)
+		}
+	}
+	if links := rendering.rankLinks(); len(links) != 0 {
+		t.Errorf("rank links = %v, want none", links)
+	}
+}

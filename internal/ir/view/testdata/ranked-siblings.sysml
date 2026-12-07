@@ -49,4 +49,14 @@ package Ranked {
         render Views::asInterconnectionDiagram;
         @DiagramLayout::Arrangement;
     }
+
+    view outer {
+        expose sys::**;
+        render Views::asInterconnectionDiagram;
+        view inner {
+            expose sys::**;
+            render Views::asInterconnectionDiagram;
+            @DiagramLayout::Rank about Tier::position;
+        }
+    }
 }
