@@ -348,7 +348,8 @@ The module retains the 16 most recently used models; an evicted hash is evicted 
 `render_document_file_name`, `render_view_form`, `symbol_annotating_metadata`,
 `symbol_lookup_kind`, `symbol_member_direction`, `coordinate_frame_values`, `render_node_shape`,
 `symbol_written_facts`. `GetSymbol` there ignores `properties` and `allSupertypes`: the derived reads
-need the full service (`symbol_derived_reads`).
+need the full service (`symbol_derived_reads`), as does a read of an element that has no symbol by
+its id.
 
 The `js` build installs one synchronous host surface, `globalThis.sysmlWasm`, with
 `version` and `call(method, paramsJSON)`. The call returns a JSON-RPC envelope string.

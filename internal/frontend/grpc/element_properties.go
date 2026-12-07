@@ -127,6 +127,28 @@ func (r *elementReader) symbolProperties(sym *symbols.Symbol, id string, names [
 	return out
 }
 
+// libraryElementSymbol answers GetSymbol for the standard-library element id that has no symbol (an unnamed
+// membership, typing or multiplicity of the library) from its document's form; nil when the library holds none.
+func (r *elementReader) libraryElementSymbol(id string, names []string, byID bool) *pb.SymbolInfo {
+	resp := r.answer(nil, false, id, append([]string{"owner"}, names...), false, byID)
+	if resp.Error != "" {
+		return nil
+	}
+	info := &pb.SymbolInfo{Id: resp.Element.Id, Metaclass: resp.Element.Metaclass, Properties: resp.Properties[1:]}
+	if ontology.IsAncestorOrSelf(info.Metaclass, "Relationship") {
+		info.Kind = symbols.SymbolRelationship.String()
+	}
+	for _, value := range resp.Properties[0].Values {
+		if owner := value.GetElement(); owner != nil {
+			// A named owner is addressed as GetSymbol reports it, by its qualified name.
+			if info.OwnerId = owner.QualifiedName; info.OwnerId == "" {
+				info.OwnerId = owner.Id
+			}
+		}
+	}
+	return info
+}
+
 // addModelFeaturingTypes adds to a library feature's featuringType the types the model's own
 // `featuring` declarations give it (KerML 8.3.3.3.4), and reports whether it had any to add.
 func (r *elementReader) addModelFeaturingTypes(sym *symbols.Symbol, resp *pb.GetElementPropertiesResponse) bool {

@@ -1299,16 +1299,30 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 		}
 	}
 	syms := s.lookupSymbol(cached, req)
-	if len(syms) == 0 && reader != nil && reader.idsRefusal == nil && !s.looksUpSymbolByName(req) {
-		// A relationship a property read answered is no member of any scope: the reader holds it by its id.
-		if sym, ok := reader.ids.Symbol(req.SymbolId); ok {
-			syms = []*symbols.Symbol{sym}
+	// An element that is no member of any scope is held by its id alone, which a name does not read.
+	byIDAlone := len(syms) == 0 && derived && !s.looksUpSymbolByName(req)
+	if byIDAlone {
+		if reader == nil {
+			reader = cached.elementReader()
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
+		if reader.idsRefusal == nil {
+			if sym, ok := reader.ids.Symbol(req.SymbolId); ok {
+				syms = []*symbols.Symbol{sym}
+			}
 		}
 	}
 	if len(syms) == 0 {
 		if req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID && s.capabilities.has(CapabilitySymbolLookupKind) {
 			if err := cached.UnrecordedID(req.SymbolId); err != nil {
 				return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)}, nil
+			}
+		}
+		if byIDAlone && reader.idsRefusal == nil {
+			if info := reader.libraryElementSymbol(req.SymbolId, req.Properties, s.looksUpSymbolByID(req)); info != nil {
+				return &pb.SymbolResponse{Symbol: s.filterSymbolInfo(info), ExcludedDocuments: reader.exclusions}, nil
 			}
 		}
 		return &pb.SymbolResponse{
@@ -1339,7 +1353,9 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 			// Found by the reader's id alone, which is the one it reads again under.
 			info.Id = req.SymbolId
 		}
-		info.Properties = reader.symbolProperties(syms[0], info.Id, req.Properties)
+		if len(req.Properties) > 0 {
+			info.Properties = reader.symbolProperties(syms[0], info.Id, req.Properties)
+		}
 		resp.ExcludedDocuments = reader.exclusions
 	}
 	return resp, nil
@@ -2113,6 +2129,11 @@ func resolveEvent(lookup func(string) []*symbols.Symbol, action *symbols.Symbol,
 // answers; one stating no kind reads a name first and then an id, with resolve_name or without.
 func (s *Service) looksUpSymbolByName(req *pb.GetSymbolRequest) bool {
 	return s.capabilities.has(CapabilitySymbolLookupKind) && req.Lookup == pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME
+}
+
+// looksUpSymbolByID reports whether req reads its symbol_id as an element id alone.
+func (s *Service) looksUpSymbolByID(req *pb.GetSymbolRequest) bool {
+	return s.capabilities.has(CapabilitySymbolLookupKind) && req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID
 }
 
 // lookupSymbol finds what a GetSymbol request names, as the kind it states or name first.
