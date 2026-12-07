@@ -96,9 +96,9 @@ func (m *Model) successionEndReference(end *symbols.Symbol) (target *symbols.Sym
 	return target, stated
 }
 
-// SuccessionEndUnresolved reports a succession's minted end whose source or target resolves to nothing:
-// a `first x;` or `then x;` naming no element, as opposed to an end no element stands for yet.
-func (m *Model) SuccessionEndUnresolved(end *symbols.Symbol) bool {
+// SuccessionEndUnrepresented reports a succession's minted end attached to a member no element stands for (a
+// statement, a node written after `then`): it references a feature the model cannot name, not a name resolving to none.
+func (m *Model) SuccessionEndUnrepresented(end *symbols.Symbol) bool {
 	i, ok := symbols.ImpliedSuccessionEndIndex(end)
 	if m == nil || !ok || end.OwnerScope == nil {
 		return false
@@ -112,16 +112,10 @@ func (m *Model) SuccessionEndUnresolved(end *symbols.Symbol) bool {
 		return false
 	}
 	ends := m.successionEndsOf(succession, owner)
-	return i < len(ends) && ends[i].Unresolved
-}
-
-// SuccessionEndUnrepresented reports a succession with an end attached to a member no element stands for (a
-// statement, an entry action): its related features are unanswered. A chained end is not one; it owns its chain Feature.
-func (m *Model) SuccessionEndUnrepresented(succession *symbols.Symbol) bool {
-	if m == nil {
+	if i >= len(ends) || ends[i].Unresolved {
 		return false
 	}
-	_, unrepresented := m.successionEndFeatureTargets(succession)
+	_, unrepresented := m.successionEndTarget(succession, owner, ends[i])
 	return unrepresented
 }
 

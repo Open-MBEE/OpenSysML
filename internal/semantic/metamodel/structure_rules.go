@@ -7819,12 +7819,10 @@ func (e *Evaluator) structureConnectorEndReferences(element Element) ([][]Value,
 			Detail:   "Connector::relatedFeature has no owned end features",
 		})
 	}
-	// An end attached to a member no element stands for is not one naming nothing: the connector is unanswered.
-	if sym, ok := e.structureSymbolOf(element); ok && e.model != nil && e.model.SuccessionEndUnrepresented(sym) {
-		return unsupported(Reason{
-			Category: ReasonUnrepresentedEndpoint,
-			Detail:   "Connector::relatedFeature end references a member no element stands for",
-		})
+	// An end attached to a member no element stands for references a feature, not nothing: the connector is unanswered.
+	unrepresentedEnd := Reason{
+		Category: ReasonUnrepresentedEndpoint,
+		Detail:   "Connector::relatedFeature end references a member no element stands for",
 	}
 	var byEnd [][]Value
 	for _, end := range ends.Values {
@@ -7842,9 +7840,15 @@ func (e *Evaluator) structureConnectorEndReferences(element Element) ([][]Value,
 			})
 		}
 		if len(references.Values) == 0 {
-			if implied, found := e.structureImpliedEndReference(end.Element); found {
+			implied, found := e.structureImpliedEndReference(end.Element)
+			minted, unrepresented := e.structureMintedSuccessionEnd(end.Element)
+			switch {
+			case found:
 				byEnd = append(byEnd, []Value{implied})
-			} else if e.structureEndUnresolved(end.Element) {
+			case unrepresented:
+				return unsupported(unrepresentedEnd)
+			case minted:
+				// A succession's own end referencing nothing holds its position: the end after it stays the target.
 				byEnd = append(byEnd, nil)
 			}
 			continue
@@ -7859,6 +7863,9 @@ func (e *Evaluator) structureConnectorEndReferences(element Element) ([][]Value,
 			}
 			// An end whose reference names nothing relates nothing; the other ends still do.
 			if e.hasUnresolvedRelatedElement(reference.Element, "referencedFeature") {
+				if _, unrepresented := e.structureMintedSuccessionEnd(end.Element); unrepresented {
+					return unsupported(unrepresentedEnd)
+				}
 				continue
 			}
 			targets, ok := e.relationshipEndpoints(reference.Element, "referencedFeature")
@@ -7903,10 +7910,15 @@ func (e *Evaluator) structureImpliedEndReference(end Element) (Value, bool) {
 	return Value{Kind: ElementValue, Element: structure.ElementFor(target), Success: true}, true
 }
 
-// structureEndUnresolved reports a succession's minted end whose name resolves to nothing.
-func (e *Evaluator) structureEndUnresolved(end Element) bool {
+// structureMintedSuccessionEnd reports an end a succession mints for itself, and whether it is attached to a member
+// no element stands for.
+func (e *Evaluator) structureMintedSuccessionEnd(end Element) (minted, unrepresented bool) {
 	sym, ok := e.structureSymbolOf(end)
-	return ok && e.model != nil && e.model.SuccessionEndUnresolved(sym)
+	if !ok || e.model == nil {
+		return false, false
+	}
+	_, minted = symbols.ImpliedSuccessionEndIndex(sym)
+	return minted, minted && e.model.SuccessionEndUnrepresented(sym)
 }
 
 // structureConnectorEndpoint derives sourceFeature as the feature the first end references and targetFeature as those
