@@ -1,6 +1,8 @@
 package view
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -12,7 +14,7 @@ func (r *Renderer) renderMixed(view *symbols.Symbol, exposed []*symbols.Symbol, 
 		nodes: map[*symbols.Symbol]*Node{}, seen: map[*symbols.Symbol]bool{},
 		cases:           &caseWalk{r: r, view: view, ids: nil, drawn: map[*symbols.Symbol]*Node{}, occurrences: map[*symbols.Symbol][]*Node{}, roleCase: map[*Node]*Node{}, out: out, deferIncludes: true},
 		structureOwners: map[*symbols.Symbol]bool{}, deferredMembers: map[*symbols.Symbol][]*symbols.Symbol{},
-		behaviors: map[*Node]bool{}, memberEdged: map[*symbols.Symbol]bool{}}
+		behaviors: map[*Node]bool{}, memberEdged: map[*symbols.Symbol]bool{}, pinned: map[*symbols.Symbol]declaredPin{}}
 	w.cases.ids = w.ids
 	for _, elem := range exposed {
 		w.render(elem, true, nil)
@@ -44,6 +46,29 @@ type mixedWalk struct {
 	behaviors map[*Node]bool
 	// memberEdged marks each member whose membership membershipEdges drew.
 	memberEdged map[*symbols.Symbol]bool
+	// pinned are the ports a structure declares and draws as pins; each has its place in
+	// order, as a member drawn as a node has.
+	pinned map[*symbols.Symbol]declaredPin
+	// last is the edge drawn last, an edge of a pin included: the one the next edge of a
+	// pin follows. edges is how many edges the rendering had when last was read.
+	last  *EdgeData
+	edges int
+}
+
+// lastEdge is the edge drawn last, an edge of a pin included, nil when none is drawn yet.
+func (w *mixedWalk) lastEdge() *EdgeData {
+	if n := len(w.out.Edges); n != w.edges {
+		w.last, w.edges = followed(w.out.Edges[n-1]), n
+	}
+	return w.last
+}
+
+// pinEdge keeps edge, which ends at the pin port, with the pin, in its place after the
+// edge drawn last.
+func (w *mixedWalk) pinEdge(port *Port, edge EdgeData) {
+	kept := &PortEdge{Edge: edge, After: w.lastEdge()}
+	port.Relationships = append(port.Relationships, kept)
+	w.last = &kept.Edge
 }
 
 // mixedStructure records a structure queued for the interconnection builder.
@@ -296,10 +321,17 @@ func (w *mixedWalk) renderStructures() {
 		exposed[i] = entry.sym
 	}
 	temp := &Rendering{drawn: w.out.drawn}
-	members := w.r.renderInterconnectionWithIDs(w.view, exposed, temp, w.ids, true)
+	members, pins := w.r.renderInterconnectionWithIDs(w.view, exposed, temp, w.ids, true)
 	var index func(*symbols.Symbol)
 	index = func(sym *symbols.Symbol) {
 		node := members[sym]
+		if pin, pinned := pins[sym]; pinned && node == nil && w.nodes[sym] == nil {
+			if _, known := w.pinned[sym]; !known {
+				w.pinned[sym] = pin
+				w.order = append(w.order, sym)
+			}
+			return
+		}
 		if node == nil || w.nodes[sym] != nil {
 			return
 		}
@@ -361,6 +393,14 @@ func (w *mixedWalk) renderDeferredStructureMembers(members map[*symbols.Symbol]*
 			node := members[member]
 			if node == nil {
 				node = w.nodes[member]
+			}
+			if pin, pinned := w.pinned[member]; pinned && pin.node == owner {
+				// The children are now in declaration order, the deferred members among
+				// them, so the pin's place is after the last one before it.
+				pin.port().AfterChild = ""
+				if n := len(children); n > 0 {
+					pin.port().AfterChild = children[n-1].ID
+				}
 			}
 			if node != nil && !directMembers[node] {
 				children = append(children, node)
@@ -530,6 +570,19 @@ func (w *mixedWalk) qualifyingReferenceCase(from, to *symbols.Symbol, reference 
 	return nil
 }
 
+// followed is edge as the membership drawn after it names it: by what tells it from the
+// rendering's other edges, its ends, its kind and where it was declared.
+func followed(edge Edge) *EdgeData {
+	return &EdgeData{From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort, Kind: edge.Kind, Origin: edge.Origin}
+}
+
+// Follows reports whether the edge of a pin comes right after edge in the rendering's order.
+func (m *PortEdge) Follows(edge EdgeData) bool {
+	after := m.After
+	return after != nil && edge.From == after.From && edge.To == after.To && edge.FromPort == after.FromPort &&
+		edge.ToPort == after.ToPort && edge.Kind == after.Kind && edge.Origin == after.Origin
+}
+
 // membershipEdges draws one edge, with memberEdge's glyph, from an owner's node to each
 // member nested in it; behavior bodies, case roles and parameters keep their own notation.
 func (w *mixedWalk) membershipEdges() {
@@ -539,13 +592,43 @@ func (w *mixedWalk) membershipEdges() {
 			drawn[node] = sym
 		}
 	}
+	pinned := map[*Port]*symbols.Symbol{}
+	for sym, pin := range w.pinned {
+		pinned[pin.port()] = sym
+	}
 	var walk func(node *Node, inBehavior bool)
 	walk = func(node *Node, inBehavior bool) {
 		owner, inBehavior := drawn[node], inBehavior || w.behaviors[node]
+		draws := owner != nil && !inBehavior && !caseNodeKind(node.Kind)
+		// pins places the memberships of the ports node pins that are declared right after
+		// its child of that ID, or before every child for "", each after the membership
+		// drawn before it; a node that draws no membership of a child draws none of a port.
+		pins := func(afterChild string) {
+			for i := range node.Ports {
+				membership := node.Ports[i].Membership
+				if membership == nil {
+					continue
+				}
+				// A port declared after a child the node no longer has comes before every child.
+				if after := node.Ports[i].AfterChild; after != afterChild && (afterChild != "" ||
+					slices.ContainsFunc(node.Children, func(child *Node) bool { return child.ID == after })) {
+					continue
+				}
+				if !draws {
+					node.Ports[i].Membership = nil
+					continue
+				}
+				membership.After = w.lastEdge()
+				w.last = &membership.Edge
+				if member := pinned[&node.Ports[i]]; member != nil {
+					w.memberEdged[member] = true
+				}
+			}
+		}
+		pins("")
 		for _, child := range node.Children {
 			member := drawn[child]
-			if owner != nil && member != nil && !inBehavior && !caseNodeKind(node.Kind) &&
-				declaredUnder(owner, member) && !parameterSymbol(node, child) {
+			if draws && member != nil && declaredUnder(owner, member) && !parameterSymbol(node, child) {
 				edge := Edge{From: node.ID, To: child.ID, Origin: symbolOrigin(member),
 					Route: w.r.routeOf(w.view, member, w.out), Style: w.r.styleOf(w.view, member, w.out)}
 				w.r.memberEdge(member, &edge)
@@ -553,6 +636,7 @@ func (w *mixedWalk) membershipEdges() {
 				w.memberEdged[member] = true
 			}
 			walk(child, inBehavior)
+			pins(child.ID)
 		}
 	}
 	for _, root := range w.out.Roots {
@@ -561,10 +645,45 @@ func (w *mixedWalk) membershipEdges() {
 }
 
 // referenceEdges adds typing, specialization, perform and exhibit links between drawn nodes.
+// One ending at a port drawn as a pin is kept with the pin.
 func (w *mixedWalk) referenceEdges() {
 	seen := map[string]bool{}
 	add := func(from, to *symbols.Symbol, kind EdgeKind, label string, decl *symbols.Symbol, reference ast.Node, id string) {
 		sources, targets := w.nodesFor(from), w.nodesFor(to)
+		source, sourcePinned := w.pinned[from]
+		target, targetPinned := w.pinned[to]
+		sourcePinned, targetPinned = sourcePinned && len(sources) == 0, targetPinned && len(targets) == 0
+		if sourcePinned || targetPinned {
+			var starts []string
+			end, holder := "", (*Port)(nil)
+			if targetPinned {
+				end, holder = target.port().ID, target.port()
+			} else if node := w.nodes[to]; node != nil {
+				end = node.ID
+			}
+			if sourcePinned {
+				starts, holder = []string{source.port().ID}, source.port()
+			} else {
+				for _, node := range sources {
+					if node != nil && !slices.Contains(starts, node.ID) {
+						starts = append(starts, node.ID)
+					}
+				}
+			}
+			for _, start := range starts {
+				key := start + "\x00" + end + "\x00" + kind.String() + "\x00" + label
+				if end == "" || seen[key] {
+					continue
+				}
+				seen[key] = true
+				w.pinEdge(holder, EdgeData{From: start, To: end, Kind: kind, Label: label, Origin: symbolOrigin(decl), ElementID: id,
+					Route: w.relationshipRoute(kind, decl, to), Style: w.r.edgeDress(w.view, decl, start, end, w.out)})
+				if w.out.drawn != nil {
+					w.out.drawn.note(decl, true)
+				}
+			}
+			return
+		}
 		if len(sources) == 0 || len(targets) == 0 {
 			return
 		}

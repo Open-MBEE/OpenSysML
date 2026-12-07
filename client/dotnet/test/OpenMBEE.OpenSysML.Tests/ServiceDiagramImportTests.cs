@@ -1,0 +1,117 @@
+using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using Xunit;
+
+namespace OpenMBEE.OpenSysML.Tests;
+
+/// <summary>
+/// Importing a draw.io file against a real sysml-grpc over every client wire: a view the service drew imported back
+/// with nothing to change; a retyped label renaming the element and its references into a new model while the old one
+/// stays as it was; a dry run that reports the same edits and makes no model; a rename the model refuses kept as a
+/// notice; and the service's refusals as statuses.
+/// </summary>
+[Trait(Category.Name, Category.Integration)]
+public sealed class ServiceDiagramImportTests(ServiceFixture services) : IClassFixture<ServiceFixture>
+{
+    private const string View = "PlantViews::loopView";
+    private const string PumpLabel = "label=\"«part»&#xA;pump\"";
+
+    public static TheoryData<ClientWire> Wires => ClientWires.All;
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [MemberData(nameof(Wires))]
+    public async Task AViewTheServiceDrewImportsBackWithNothingToChange(ClientWire wire)
+    {
+        await using var connection = await OpenAsync(wire);
+        var model = await PlantAsync(connection);
+        var drawn = await DrawAsync(model);
+
+        var result = await model.ImportDiagramAsync(drawn, cancellationToken: Token);
+
+        Assert.Equal(drawn, await File.ReadAllTextAsync(Fixture("import_diagram.drawio"), Token));
+        Assert.Equal(View, result.View);
+        Assert.Empty(result.Edits);
+        Assert.Empty(result.Notices);
+        Assert.Null(result.Content);
+        Assert.Empty(result.Documents);
+        Assert.Same(model, result.Model);
+    }
+
+    [Theory]
+    [MemberData(nameof(Wires))]
+    public async Task ARetypedLabelRenamesTheElementAndADryRunMakesNoModel(ClientWire wire)
+    {
+        await using var connection = await OpenAsync(wire);
+        var model = await PlantAsync(connection);
+        var drawn = await DrawAsync(model);
+        Assert.Contains(PumpLabel, drawn, StringComparison.Ordinal);
+        var renamed = drawn.Replace(PumpLabel, "label=\"«part»&#xA;feedPump\"", StringComparison.Ordinal);
+
+        var dry = await model.ImportDiagramAsync(renamed, new DiagramImportOptions { View = View, DryRun = true }, Token);
+        var made = await model.ImportDiagramAsync(renamed, cancellationToken: Token);
+
+        var edit = Assert.Single(dry.Edits);
+        Assert.Equal(("Rename", "Plant::Loop::pump", "feedPump", "«part»\nfeedPump"), (edit.Kind, edit.Target, edit.NewName, edit.Label));
+        Assert.NotEmpty(edit.Cell);
+        Assert.True(dry.IsDryRun);
+        Assert.Contains("part feedPump : Pump;", dry.Content, StringComparison.Ordinal);
+        Assert.Equal(dry.Edits, made.Edits);
+        Assert.Equal(dry.Content, made.Content);
+        Assert.Single(made.Documents);
+        Assert.NotEqual(model.Hash, made.Model!.Hash);
+        Assert.Empty((await made.Model.ImportDiagramAsync(await DrawAsync(made.Model), cancellationToken: Token)).Edits);
+        Assert.Contains(PumpLabel, await DrawAsync(model), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(Wires))]
+    public async Task ARenameTheModelRefusesIsANoticeAndRefusalsAreStatuses(ClientWire wire)
+    {
+        await using var connection = await OpenAsync(wire);
+        var model = await PlantAsync(connection);
+        var drawn = await DrawAsync(model);
+
+        var taken = await model.ImportDiagramAsync(drawn.Replace(PumpLabel, "label=\"«part»&#xA;tank\"", StringComparison.Ordinal), new DiagramImportOptions { Inline = true }, Token);
+        var other = await Assert.ThrowsAsync<ServiceException>(() => model.ImportDiagramAsync(drawn, new DiagramImportOptions { View = "PlantViews::other" }, Token));
+        var empty = await Assert.ThrowsAsync<ServiceException>(() => model.ImportDiagramAsync(string.Empty, cancellationToken: Token));
+        var gone = await Assert.ThrowsAsync<ModelNotFoundException>(() => connection.ModelByHash("gone").ImportDiagramAsync(drawn, cancellationToken: Token));
+
+        Assert.Empty(taken.Edits);
+        Assert.Contains("not renamed to \"tank\"", Assert.Single(taken.Notices), StringComparison.Ordinal);
+        Assert.Same(model, taken.Model);
+        Assert.Equal(StatusCode.InvalidArgument, other.StatusCode);
+        Assert.Contains("PlantViews::other", other.ServiceMessage, StringComparison.Ordinal);
+        Assert.Equal(StatusCode.InvalidArgument, empty.StatusCode);
+        Assert.NotNull(gone.ServiceMessage);
+    }
+
+    [Fact]
+    public async Task AServiceWithoutTheCapabilityIsAskedNothing()
+    {
+        var service = await services.ServiceAsync("connect", "import_diagram");
+        await using var connection = await Connection.OpenAsync(ClientWire.Grpc.To(service.Address), Token);
+        var model = await PlantAsync(connection);
+
+        var withheld = await Assert.ThrowsAsync<CapabilityException>(() => model.ImportDiagramAsync("<mxfile/>", cancellationToken: Token));
+
+        Assert.Equal(Capabilities.ImportDiagram, withheld.Capability);
+    }
+
+    private static async Task<Model> PlantAsync(Connection connection) =>
+        (await connection.LoadContentAsync(await File.ReadAllTextAsync(Fixture("import_diagram.sysml"), Token), cancellationToken: Token)).RequireNoErrors();
+
+    private static async Task<string> DrawAsync(Model model) =>
+        (await model.RenderViewAsync(View, new RenderViewOptions { Form = "drawio" }, Token)).Text;
+
+    private static string Fixture(string name) => Repository.PathOf("conformance", "fixtures", name);
+
+    private async Task<Connection> OpenAsync(ClientWire wire)
+    {
+        var service = await services.ServiceAsync("connect");
+        return await Connection.OpenAsync(wire.To(service.Address), Token);
+    }
+}

@@ -42,10 +42,10 @@ note {
 skinparam wrapWidth 300
 hide stereotype
 rectangle "<size:10>//«abstract part»//</size>\n**vehicleFamily**" as n0 <<abstract part>> <<usage>> {
-  rectangle "<size:10>//«abstract port»//</size>\n**fuel**" as n1 <<abstract port>> <<usage>>
-  rectangle "<size:10>//«abstract part»//</size>\n**engine**" as n2 <<abstract part>> <<usage>>
-  rectangle "<size:10>//«part»//</size>\n**chassis**" as n3 <<part>> <<usage>>
-  rectangle "<size:10>//«attribute»//</size>\n**^mass**" as n4 <<attribute>> <<usage>>
+  port "fuel" as n0.0
+  rectangle "<size:10>//«abstract part»//</size>\n**engine**" as n1 <<abstract part>> <<usage>>
+  rectangle "<size:10>//«part»//</size>\n**chassis**" as n2 <<part>> <<usage>>
+  rectangle "<size:10>//«attribute»//</size>\n**^mass**" as n3 <<attribute>> <<usage>>
 }
-n2 -[thickness=3]- n3
+n1 -[thickness=3]- n2
 @enduml

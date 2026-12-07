@@ -163,8 +163,8 @@ declared view's qualified name or the target of a pseudo-view:
 }
 ```
 
-`ports` is optional: empty or `minimal` includes only ports an interconnection edge ends at in
-an interconnection or mixed view, and `full` includes every port. Each node's optional `ports`
+`ports` is optional: empty or `minimal` includes only the ports an interconnection edge ends at and the
+ports a part usage declares itself, in an interconnection or mixed view, and `full` includes every port. Each node's optional `ports`
 array has `id`, `name`, optional `type` and optional `direction`; undirected ports omit the
 direction. An edge's optional
 `fromPort` and `toPort` identify the endpoint ports by those IDs. The response also carries

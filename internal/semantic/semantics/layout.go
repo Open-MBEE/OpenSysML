@@ -3,12 +3,17 @@ package semantics
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
+
+// LayoutCoordinateLimit bounds a coordinate or size a DiagramLayout annotation
+// states, either side of the origin: past it the routers have no room to draw.
+const LayoutCoordinateLimit = 1e7
 
 // Qualified names of the DiagramLayout metadata definitions in the bundled
 // library.
@@ -871,6 +876,11 @@ func (m *Model) readLayout(site *LayoutSite, bindings []MetadataBinding) {
 		return
 	}
 	layout.HasSize = hasWidth && hasHeight
+	// A box of no extent leaves the routers nothing to draw round.
+	if (hasWidth && layout.Width == 0) || (hasHeight && layout.Height == 0) {
+		site.Problems = append(site.Problems, LayoutProblem{Node: site.Node, Message: "width and height of Layout must not be 0"})
+		return
+	}
 	if hasWidth != hasHeight {
 		site.Problems = append(site.Problems, LayoutProblem{Node: site.Node, Message: "Layout binds one of width and height; a size needs both"})
 	}
@@ -1171,7 +1181,13 @@ func (m *Model) readRealValue(site *LayoutSite, scope *symbols.Scope, value ast.
 	switch v.Kind {
 	case symbols.FilterValueReal, symbols.FilterValueRational, symbols.FilterValueInt:
 		n, _ := FilterNumber(v)
-		*into = n.AsReal()
+		number := n.AsReal()
+		if math.IsNaN(number) || math.Abs(number) > LayoutCoordinateLimit {
+			site.Problems = append(site.Problems, LayoutProblem{Node: value,
+				Message: fmt.Sprintf("%s of %s is past the %d a drawing reaches from the origin", feature, symbols.LastSegment(site.TypeFQN), int(LayoutCoordinateLimit))})
+			return false
+		}
+		*into = number
 	default:
 		site.Problems = append(site.Problems, LayoutProblem{Node: value,
 			Message: fmt.Sprintf("%s of %s is not a constant number", feature, symbols.LastSegment(site.TypeFQN))})

@@ -20,7 +20,7 @@ func runImportDiagram(files []string) error {
 	if len(files) == 0 {
 		return errors.New("no model to import into; name the files the view is declared in, as `sysml model.sysml -import-diagram view.drawio`")
 	}
-	data, err := os.ReadFile(importDiagramPath)
+	data, err := view.LoadDrawio(importDiagramPath)
 	if err != nil {
 		return err
 	}

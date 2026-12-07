@@ -51,12 +51,15 @@ func renderConnectionContext(t *testing.T, members string) *Rendering {
 	return renderSource(t, "Model::interfaceV", fmt.Sprintf(connectionContextModel, members))
 }
 
-// drawnNames are the names of every node of a rendering, sorted. A port a
-// part has from its type is a pin of the part's node, not a node.
+// drawnNames are the names of every node of a rendering and, as `part.port`, of every
+// port pinned on one, sorted: a part usage's port is a pin of its node, not a node.
 func drawnNames(rendering *Rendering) []string {
 	var names []string
 	for _, node := range everyNode(rendering.Roots) {
 		names = append(names, node.Name)
+		for _, port := range node.Ports {
+			names = append(names, node.Name+"."+port.Name)
+		}
 	}
 	slices.Sort(names)
 	return names
@@ -92,7 +95,7 @@ func TestConnectionContextIsOptIn(t *testing.T) {
 // interface, and leaves the owner's other members out.
 func TestConnectionContextDrawsAnExposedConnection(t *testing.T) {
 	rendering := renderConnectionContext(t, "@ConnectionContext;\n\t\texpose common::i;")
-	if got, want := drawnNames(rendering), []string{"Model::common", "a", "b", "bb", "p"}; !slices.Equal(got, want) {
+	if got, want := drawnNames(rendering), []string{"Model::common", "a", "a.p", "b", "b.p", "bb"}; !slices.Equal(got, want) {
 		t.Errorf("nodes = %v, want %v", got, want)
 	}
 	if got, want := sortedEdgeLabels(rendering), []string{"i"}; !slices.Equal(got, want) {
@@ -109,7 +112,7 @@ func TestConnectionContextDrawsAnExposedConnection(t *testing.T) {
 // connection with an end at it or in it, and what those connections reach.
 func TestConnectionContextFollowsAnExposedElement(t *testing.T) {
 	rendering := renderConnectionContext(t, "@ConnectionContext;\n\t\texpose common::a;")
-	if got, want := drawnNames(rendering), []string{"Model::common", "a", "b", "bb", "p", "q", "r"}; !slices.Equal(got, want) {
+	if got, want := drawnNames(rendering), []string{"Model::common", "a", "a.p", "a.q", "b", "b.p", "bb", "r", "r.p"}; !slices.Equal(got, want) {
 		t.Errorf("nodes = %v, want %v", got, want)
 	}
 	if got, want := sortedEdgeLabels(rendering), []string{"i", "j"}; !slices.Equal(got, want) {
@@ -121,7 +124,7 @@ func TestConnectionContextFollowsAnExposedElement(t *testing.T) {
 // leaving the exposed owner are drawn with their far ends.
 func TestConnectionContextFollowsNestedElements(t *testing.T) {
 	rendering := renderConnectionContext(t, "@ConnectionContext;\n\t\texpose common::bb;")
-	if got, want := drawnNames(rendering), []string{"Model::common", "a", "b", "bb", "p"}; !slices.Equal(got, want) {
+	if got, want := drawnNames(rendering), []string{"Model::common", "a", "a.p", "b", "b.p", "bb"}; !slices.Equal(got, want) {
 		t.Errorf("nodes = %v, want %v", got, want)
 	}
 	if got, want := sortedEdgeLabels(rendering), []string{"i"}; !slices.Equal(got, want) {
@@ -136,9 +139,9 @@ func TestConnectionContextLimits(t *testing.T) {
 		name, limit  string
 		nodes, edges []string
 	}{
-		{"connection type", "ref :>> connectionType : Data;", []string{"Model::common", "a", "p", "q", "r"}, []string{"j"}},
-		{"end type", "ref :>> endType : Battery;", []string{"Model::common", "a", "b", "bb", "p", "q"}, []string{"i"}},
-		{"both, disagreeing", "ref :>> connectionType : Data; ref :>> endType : Battery;", []string{"Model::common::a", "p", "q"}, nil},
+		{"connection type", "ref :>> connectionType : Data;", []string{"Model::common", "a", "a.p", "a.q", "r", "r.p"}, []string{"j"}},
+		{"end type", "ref :>> endType : Battery;", []string{"Model::common", "a", "a.p", "a.q", "b", "b.p", "bb"}, []string{"i"}},
+		{"both, disagreeing", "ref :>> connectionType : Data; ref :>> endType : Battery;", []string{"Model::common::a", "Model::common::a.p", "Model::common::a.q"}, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -157,7 +160,7 @@ func TestConnectionContextLimits(t *testing.T) {
 // whole, beside the members that hold the connection's ends.
 func TestConnectionContextNestsExposedElementsInHolders(t *testing.T) {
 	rendering := renderConnectionContext(t, "@ConnectionContext;\n\t\texpose common::i;\n\t\texpose common::c;")
-	if got, want := drawnNames(rendering), []string{"Model::common", "a", "b", "bb", "c", "p"}; !slices.Equal(got, want) {
+	if got, want := drawnNames(rendering), []string{"Model::common", "a", "a.p", "b", "b.p", "bb", "c"}; !slices.Equal(got, want) {
 		t.Errorf("nodes = %v, want %v", got, want)
 	}
 	if len(rendering.Roots) != 1 {
@@ -169,7 +172,7 @@ func TestConnectionContextNestsExposedElementsInHolders(t *testing.T) {
 // exclude is reported, not drawn for the connection.
 func TestConnectionContextKeepsFilters(t *testing.T) {
 	rendering := renderConnectionContext(t, "@ConnectionContext;\n\t\texpose common::a;\n\t\tfilter not @SysML::PortUsage;")
-	if slices.Contains(drawnNames(rendering), "p") {
+	if slices.ContainsFunc(drawnNames(rendering), func(name string) bool { return strings.HasSuffix(name, ".p") }) {
 		t.Errorf("nodes = %v, want no port the filter excludes", drawnNames(rendering))
 	}
 	if len(rendering.Edges) != 0 {
@@ -180,7 +183,7 @@ func TestConnectionContextKeepsFilters(t *testing.T) {
 // A limit naming no element follows nothing, and says so.
 func TestConnectionContextUnresolvedLimit(t *testing.T) {
 	rendering := renderConnectionContext(t, "@ConnectionContext { ref :>> endType : Missing; }\n\t\texpose common::a;")
-	if got, want := drawnNames(rendering), []string{"Model::common::a", "p", "q"}; !slices.Equal(got, want) {
+	if got, want := drawnNames(rendering), []string{"Model::common::a", "Model::common::a.p", "Model::common::a.q"}; !slices.Equal(got, want) {
 		t.Errorf("nodes = %v, want %v", got, want)
 	}
 	if !slices.ContainsFunc(rendering.Notices, func(n string) bool {
@@ -212,7 +215,7 @@ func TestConnectionContextFollowsPackageConnectionsAndFlows(t *testing.T) {
 		expose pump;
 	}
 }`)
-	if got, want := drawnNames(rendering), []string{"Model::pump", "Model::tank", "fill", "inlet", "motor", "outlet"}; !slices.Equal(got, want) {
+	if got, want := drawnNames(rendering), []string{"Model::pump", "Model::pump.outlet", "Model::tank", "Model::tank.inlet", "fill", "motor"}; !slices.Equal(got, want) {
 		t.Errorf("nodes = %v, want %v", got, want)
 	}
 	if len(rendering.Edges) == 0 {
@@ -244,7 +247,7 @@ func TestConnectionContextHoldsInheritedEnds(t *testing.T) {
 		expose x::i;
 	}
 }`)
-		if got, want := drawnNames(rendering), []string{"Model::x", "a", "p", "q", "y"}; !slices.Equal(got, want) {
+		if got, want := drawnNames(rendering), []string{"Model::x", "a", "a.p", "y", "y.q"}; !slices.Equal(got, want) {
 			t.Errorf("nodes = %v, want %v", got, want)
 		}
 		if len(rendering.Edges) != 1 || len(rendering.Notices) != 0 {
@@ -272,7 +275,7 @@ func TestConnectionContextHoldsEndsOutsideTheOwner(t *testing.T) {
 		expose sys::x::k;
 	}
 }`)
-	if got, want := drawnNames(rendering), []string{"Model::sys", "outer", "p", "q", "x", "y"}; !slices.Equal(got, want) {
+	if got, want := drawnNames(rendering), []string{"Model::sys", "outer", "outer.p", "x", "y", "y.q"}; !slices.Equal(got, want) {
 		t.Errorf("nodes = %v, want %v", got, want)
 	}
 	if len(rendering.Roots) != 1 || len(rendering.Edges) != 1 {
@@ -291,15 +294,15 @@ func TestConnectionContextFiltersWhatItAdds(t *testing.T) {
 		part a { port p; }
 		part d { port p; }
 		interface i connect a.p to d.p;
-	}`, "expose common::a;\n\t\tfilter not @SysML::InterfaceUsage;", []string{"Model::common::a", "p"}},
+	}`, "expose common::a;\n\t\tfilter not @SysML::InterfaceUsage;", []string{"Model::common::a", "Model::common::a.p"}},
 		{"far end", `part a { port p; }
 	item d { port p; }
-	connection k connect a.p to d.p;`, "expose a;\n\t\tfilter @SysML::PartUsage or @SysML::PortUsage;", []string{"Model::a", "p"}},
+	connection k connect a.p to d.p;`, "expose a;\n\t\tfilter @SysML::PartUsage or @SysML::PortUsage;", []string{"Model::a", "Model::a.p"}},
 		{"holder", `item common {
 		part a { port p; }
 		part d { port p; }
 		connection k connect a.p to d.p;
-	}`, "expose common::a;\n\t\tfilter @SysML::PartUsage or @SysML::PortUsage;", []string{"Model::common::a", "p"}},
+	}`, "expose common::a;\n\t\tfilter @SysML::PartUsage or @SysML::PortUsage;", []string{"Model::common::a", "Model::common::a.p"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rendering := renderSource(t, "Model::v", `package Model {
@@ -339,7 +342,7 @@ func TestConnectionContextDrawsARedefinedConnection(t *testing.T) {
 		expose x::i;
 	}
 }`)
-	if got, want := drawnNames(rendering), []string{"Model::Base", "a", "d", "p", "p"}; !slices.Equal(got, want) {
+	if got, want := drawnNames(rendering), []string{"Model::Base", "a", "a.p", "d", "d.p"}; !slices.Equal(got, want) {
 		t.Errorf("nodes = %v, want %v", got, want)
 	}
 	if len(rendering.Edges) != 1 || len(rendering.Notices) != 0 {
@@ -367,7 +370,7 @@ func TestConnectionContextDoesNotFollowToAFilteredEnd(t *testing.T) {
 		filter not @Hidden;
 	}
 }`)
-	if got, want := drawnNames(rendering), []string{"Model::common", "a", "q", "vis"}; !slices.Equal(got, want) {
+	if got, want := drawnNames(rendering), []string{"Model::common", "a", "a.q", "vis", "vis.p"}; !slices.Equal(got, want) {
 		t.Errorf("nodes = %v, want %v", got, want)
 	}
 	if got, want := sortedEdgeLabels(rendering), []string{"toVis"}; !slices.Equal(got, want) {
@@ -422,7 +425,7 @@ func TestConnectionContextEndTypeIgnoresWhatContainsEveryEnd(t *testing.T) {
 		expose sys::x::y;
 	}
 }`)
-	if got, want := drawnNames(rendering), []string{"Model::sys::x::y", "q"}; !slices.Equal(got, want) {
+	if got, want := drawnNames(rendering), []string{"Model::sys::x::y", "Model::sys::x::y.q"}; !slices.Equal(got, want) {
 		t.Errorf("nodes = %v, want %v", got, want)
 	}
 	if len(rendering.Edges) != 0 {

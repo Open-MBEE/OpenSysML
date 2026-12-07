@@ -29,6 +29,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	sysmlgrpc "github.com/Open-MBEE/OpenSysML/internal/frontend/grpc"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/mcp/toolkit"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/reference"
 )
 
 // group holds what every runtime tool shares: the service and the workspace
@@ -36,6 +37,7 @@ import (
 type group struct {
 	svc  *sysmlgrpc.Service
 	root toolkit.Root
+	refs *reference.Catalog
 }
 
 // Register adds the runtime tools to s over svc; root is the workspace folder a
@@ -45,8 +47,9 @@ func Register(s *mcp.Server, svc *sysmlgrpc.Service, root string) error {
 	if err != nil {
 		return err
 	}
-	g := &group{svc: svc, root: r}
+	g := &group{svc: svc, root: r, refs: reference.CatalogFromEnvironment()}
 	g.registerInfo(s)
+	g.registerReference(s)
 	g.registerExplain(s)
 	g.registerParse(s)
 	g.registerDiagnostics(s)
@@ -59,6 +62,7 @@ func Register(s *mcp.Server, svc *sysmlgrpc.Service, root string) error {
 	g.registerQueries(s)
 	g.registerConversion(s)
 	g.registerImportData(s)
+	g.registerImportDiagram(s)
 	g.registerCompareResults(s)
 	return nil
 }
@@ -283,7 +287,8 @@ func result(resp proto.Message, m model) (Result, error) {
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, err
 	}
-	if m.parsed != nil {
+	// A response naming a model of its own, the edited one or none on a dry run, keeps its answer.
+	if _, own := out["modelHash"]; m.parsed != nil && !own {
 		out["modelHash"] = m.hash
 	}
 	return out, nil
@@ -530,4 +535,10 @@ func coordinateFrameText(frame *pb.CoordinateFrame) string {
 		units = append(units, axis.GetUnit())
 	}
 	return frame.GetName() + " [" + strings.Join(units, ", ") + "]"
+}
+
+// underRoot confines the picture files a call made with the returned context reads to the
+// workspace root, whatever a document given as text is named: each is judged as it is opened.
+func (g *group) underRoot(ctx context.Context) context.Context {
+	return sysmlgrpc.WithPictureGuard(ctx, g.root.Opens)
 }

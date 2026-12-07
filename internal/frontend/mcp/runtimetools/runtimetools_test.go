@@ -136,7 +136,12 @@ func newService(t *testing.T, unavailable ...string) *sysmlgrpc.Service {
 // workspace root as demo.sysml, and returns the connected client.
 func attach(t *testing.T, svc *sysmlgrpc.Service) *harness {
 	t.Helper()
-	root := t.TempDir()
+	return attachAt(t, svc, t.TempDir())
+}
+
+// attachAt is attach over the workspace root given, an existing directory.
+func attachAt(t *testing.T, svc *sysmlgrpc.Service, root string) *harness {
+	t.Helper()
 	if err := os.WriteFile(filepath.Join(root, "demo.sysml"), []byte(demoModel), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -301,7 +306,7 @@ func TestEveryToolTakingAModelTakesPathsAndSources(t *testing.T) {
 		t.Errorf("%d tools take a model, want the model tools: %v", modelTools, names)
 	}
 	slices.Sort(names)
-	want := []string{"apply_edits", "check_behavior", "compare_results", "convert", "diagnostics", "element_properties", "evaluate", "evaluate_calc", "execute_action", "execute_state", "explain_diagnostic", "export_graphs", "get_instance", "import_data", "instance_paths", "instantiate", "list_engines", "migrate", "parse", "query", "record_run", "render_model_document", "render_model_view", "run_analysis", "run_document_query", "run_runs", "run_sweep", "self_check", "server_info", "symbol", "validate_instance", "verify_constraint", "verify_requirement", "verify_satisfaction"}
+	want := []string{"apply_edits", "check_behavior", "compare_results", "convert", "diagnostics", "element_properties", "evaluate", "evaluate_calc", "execute_action", "execute_state", "explain_diagnostic", "export_graphs", "get_instance", "import_data", "import_model_diagram", "instance_paths", "instantiate", "list_engines", "migrate", "parse", "query", "record_run", "reference_lookup", "reference_releases", "reference_search", "render_model_document", "render_model_view", "run_analysis", "run_document_query", "run_runs", "run_sweep", "self_check", "server_info", "symbol", "validate_instance", "verify_constraint", "verify_requirement", "verify_satisfaction"}
 	if !slices.Equal(names, want) {
 		t.Errorf("tools = %v, want %v", names, want)
 	}
@@ -1062,6 +1067,7 @@ func TestAnUnknownModelHashIsNotFound(t *testing.T) {
 		"export_graphs":         {"subject": "Demo::Lamp"},
 		"convert":               {"toFormat": "ttl"},
 		"apply_edits":           {"operations": []any{map[string]any{"setValue": map[string]any{"target": "x", "value": "1"}}}},
+		"import_model_diagram":  {"content": "<mxfile/>"},
 		"import_data":           {"imports": []any{map[string]any{"name": "d.csv", "content": "element,x\n"}}},
 		"compare_results":       {"results": `{"source":"t","configurations":[]}`},
 	} {

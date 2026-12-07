@@ -83,7 +83,7 @@ func (r *Rendering) MermaidWith(options Options) string {
 	r.writeGeometryComments(&b, "%%")
 	if r.Kind != KindState && r.Kind != KindSequence {
 		for i, picture := range r.Pictures {
-			if _, _, ok := mermaidPictureSource(picture); !ok {
+			if _, _, ok := r.mermaidPictureSource(picture); !ok {
 				continue
 			}
 			fmt.Fprintf(&b, "%%%% layout: picture%d x=%s y=%s w=%s h=%s", i,
@@ -291,7 +291,7 @@ func (r *Rendering) mermaidPictureNotices() []string {
 			undrawn[reason] = append(undrawn[reason], picture)
 			continue
 		}
-		if _, reason, ok := mermaidPictureSource(picture); !ok {
+		if _, reason, ok := r.mermaidPictureSource(picture); !ok {
 			if _, seen := undrawn[reason]; !seen {
 				reasons = append(reasons, reason)
 			}
@@ -1580,7 +1580,7 @@ func (r *Rendering) hasNode(id string) bool {
 
 func (r *Rendering) writePictures(b *strings.Builder) {
 	for i, picture := range r.Pictures {
-		src, _, ok := mermaidPictureSource(picture)
+		src, _, ok := r.mermaidPictureSource(picture)
 		if !ok {
 			continue
 		}
@@ -1602,7 +1602,7 @@ func mermaidTrimmed(text string) string {
 	return strings.TrimFunc(text, func(r rune) bool { return r == '\ufeff' || unicode.IsSpace(r) && r != '\u0085' })
 }
 
-func mermaidPictureSource(picture Picture) (string, string, bool) {
+func (r *Rendering) mermaidPictureSource(picture Picture) (string, string, bool) {
 	src := picture.Location
 	if RemotePictureLocation(src) || strings.HasPrefix(strings.ToLower(strings.TrimSpace(src)), "data:") {
 		if err := CheckPicture(src, nil); err != nil {
@@ -1612,6 +1612,9 @@ func mermaidPictureSource(picture Picture) (string, string, bool) {
 			return "", "the source cannot be represented", false
 		}
 		return src, "", true
+	}
+	if r.PictureGuard != nil && r.PictureGuard(picture.Path()) != nil {
+		return "", ErrGuardedPicture.Error(), false
 	}
 	if picture.outside() {
 		return "", ErrOutsidePicture.Error(), false

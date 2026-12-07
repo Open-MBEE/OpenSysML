@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 
 	"go.lsp.dev/jsonrpc2"
 	"go.lsp.dev/protocol"
@@ -90,7 +89,7 @@ func (s *Server) ImportDiagram(params *ImportDiagramParams) (*ImportDiagramResul
 		return nil, fmt.Errorf("%s: path and content are alternatives; give one", jsonrpc2.ErrInvalidParams)
 	case params.Path != "":
 		var err error
-		if data, err = os.ReadFile(params.Path); err != nil {
+		if data, err = view.LoadDrawio(params.Path); err != nil {
 			return nil, err
 		}
 	case params.Content == "":

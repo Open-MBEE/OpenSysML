@@ -1013,9 +1013,32 @@ func (w *dotWriter) placeNode(node *Node, ends map[string][]routeEnd, derived *[
 		w.boxes[node.ID] = w.statedBox(node)
 	case cluster && w.membersBox(node) != nil:
 		w.boxes[node.ID] = *w.membersBox(node)
+	case pinPlaced(node):
+		w.boxes[node.ID] = pinsBox(node)
 	default:
 		w.boxes[node.ID] = w.routedBox(node, reachingEnds(ends[node.ID]))
 	}
+}
+
+// pinsBox is the box of a node no Layout places round the ports pinned on it that one does
+// place: each port's square centred on its Layout, the node a margin out from them.
+func pinsBox(node *Node) nodeBox {
+	var box *nodeBox
+	for _, port := range node.Ports {
+		if !port.Geometry.placed() {
+			continue
+		}
+		at := port.Geometry.centre()
+		pin := pinAround(Point{X: halfPixel(at.X), Y: halfPixel(at.Y)})
+		grown := nodeBox{low: Point{X: pin.low.X - dotClusterMargin, Y: pin.low.Y - dotClusterMargin},
+			high: Point{X: pin.high.X + dotClusterMargin, Y: pin.high.Y + dotClusterMargin}}
+		if box == nil {
+			box = &grown
+			continue
+		}
+		*box = box.union(grown)
+	}
+	return *box
 }
 
 // statedBox is the box a Layout places a plain node in: from its top-left

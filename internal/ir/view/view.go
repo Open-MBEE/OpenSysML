@@ -154,6 +154,8 @@ type Renderer struct {
 	model    *semantics.Model
 	resolver *resolve.Resolver
 	text     SourceText
+	// pictureGuard is the PictureGuard of every rendering made (SetPictureGuard).
+	pictureGuard func(path string) error
 	// treeDepthBound overrides the containment depth bound when set; tests only.
 	treeDepthBound int
 	// depth, when set, overrides the depth every view states (SetDepth).
@@ -483,6 +485,32 @@ type Port struct {
 	// Inherited marks a port the node's owner has from its type rather than declares:
 	// the notation prefixes its name with `^`.
 	Inherited bool `json:",omitempty"`
+	// Kind is the keyword of a port its node declares, `port` or `abstract port`; empty
+	// for a parameter and for a port the node has from its type. A declared port is
+	// drawn whatever the display shows of the other pins, as any declared member is.
+	Kind string `json:",omitempty"`
+	// AfterChild is the child of the node declared last before a port the node declares,
+	// by its ID, "" when the port is declared before every child the node draws. A
+	// consumer drawing the port as a node of its own places it there among the children.
+	AfterChild string `json:"-"`
+	// Membership is the edge a mixed rendering draws from an owner to a member, for a
+	// port its node declares. No form draws it, the pin being on the node's border; a
+	// consumer drawing the port as a node of its own does.
+	Membership *PortEdge `json:"-"`
+	// Relationships are the edges a mixed rendering draws between a port its node declares
+	// and another element, the port's typing by a definition the rendering draws among
+	// them. No form draws them, a pin naming its type beside it; a consumer drawing the
+	// port as a node of its own does.
+	Relationships []*PortEdge `json:"-"`
+}
+
+// PortEdge is an edge of a port drawn as a pin, ending at the port rather than at its
+// node, which the rendering's edges leave out, and its place among them.
+type PortEdge struct {
+	Edge EdgeData
+	// After is the edge this one follows in the rendering's order, by its ends, kind and
+	// origin, an edge of a pin included. Nil when no edge comes before it.
+	After *EdgeData
 }
 
 // PortDirection is which way a port's values flow.
@@ -630,6 +658,8 @@ type Rendering struct {
 	// Pictures are the pictures drawn on the canvas, in the order the view
 	// states them; a later one is drawn over an earlier one it overlaps.
 	Pictures []Picture
+	// PictureGuard refuses a picture's file before anything opens it; nil refuses none.
+	PictureGuard func(path string) error `json:"-"`
 	// Frame is the view frame (§8.2.3.26) drawn round a graph-shaped rendering
 	// of a view; nil for a frameless rendering.
 	Frame *Frame
@@ -744,12 +774,41 @@ func (r *Renderer) Render(view *symbols.Symbol) (*Rendering, error) {
 func (r *Rendering) drawsAs(other *Rendering) bool {
 	drawing := func(r *Rendering) *Rendering {
 		return &Rendering{
-			Kind: r.Kind, Roots: r.Roots, Edges: r.Edges, Lanes: r.Lanes, Header: r.Header,
+			Kind: r.Kind, Roots: r.exposureAside(), Edges: r.Edges, Lanes: r.Lanes, Header: r.Header,
 			Columns: r.Columns, Rows: r.Rows, RowOrigins: r.RowOrigins,
 			Canvas: r.Canvas, Notes: r.Notes, Pictures: r.Pictures, Frame: r.Frame,
 		}
 	}
 	return reflect.DeepEqual(drawing(r), drawing(other))
+}
+
+// exposureAside is the rendering's nodes with the exposure cleared of each pin drawn without
+// it, as portView.of decides under the minimal display: what the pin's exposure adds to a
+// drawing is nothing. Under the full display every pin is drawn, exposed or not.
+func (r *Rendering) exposureAside() []*Node {
+	ports := r.portView(PortsMinimal)
+	out := cloneNodes(r.Roots)
+	var clear func(nodes []*Node)
+	clear = func(nodes []*Node) {
+		for _, node := range nodes {
+			for i := range node.Ports {
+				if !node.Ports[i].Exposed {
+					continue
+				}
+				node.Ports[i].Exposed = false
+				id := node.Ports[i].ID
+				if !slices.ContainsFunc(ports.of(node), func(port Port) bool { return port.ID == id }) {
+					node.Ports[i].Exposed = true
+				}
+			}
+			clear(node.Children)
+			for _, compartment := range node.Compartments {
+				clear(compartment.Rows)
+			}
+		}
+	}
+	clear(out)
+	return out
 }
 
 // Drawn is what the rendering draws, for the edits that apply to it.
