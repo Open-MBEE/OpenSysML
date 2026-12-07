@@ -355,7 +355,12 @@ func (m *Model) derivationDefinitionEnds(sym *symbols.Symbol) []derivationEnd {
 
 func (m *Model) requirementTypes(feature *symbols.Symbol) []*symbols.Symbol {
 	var out []*symbols.Symbol
-	for _, typ := range m.TypedFeatureTypes(feature) {
+	// The types of the end itself: a library feature's kind does not make the end a requirement.
+	types := m.TypedFeatureTypes(feature)
+	if len(types) == 0 {
+		types = m.kindFeatureTypes(feature)
+	}
+	for _, typ := range types {
 		if m.conformsToLibrary(typ, "Requirements::RequirementCheck") {
 			out = append(out, typ)
 		}

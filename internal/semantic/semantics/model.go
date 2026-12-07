@@ -1129,10 +1129,20 @@ func (m *Model) FeatureTypeSet(sym *symbols.Symbol) []*symbols.Symbol {
 	if sym == nil || !sym.IsFeature() {
 		return nil
 	}
-	if types := m.specializedFeatureTypes(sym, true); len(types) > 0 {
-		return m.withUntypedResultGenerals(sym, types)
+	types, stated := m.specializedFeatureTypes(sym, true)
+	if len(types) == 0 {
+		return m.kindFeatureTypes(sym)
 	}
-	return m.kindFeatureTypes(sym)
+	if !stated {
+		// Only library features' kinds reached sym, so its own kind types it beside them.
+		for _, typ := range m.kindFeatureTypes(sym) {
+			if !containsElement(types, typ) {
+				types = append(types, typ)
+			}
+		}
+		types = m.mostSpecificTypes(types)
+	}
+	return m.withUntypedResultGenerals(sym, types)
 }
 
 // kindFeatureTypes is the types sym's kind gives it where no typing reaches it.
@@ -1200,17 +1210,16 @@ func isExpressionResult(sym *symbols.Symbol) bool {
 // TypedFeatureTypes is FeatureTypeSet without any kind's base: the most specific types a
 // typing gives sym or a feature it subsets, redefines or references; nil when none does.
 func (m *Model) TypedFeatureTypes(sym *symbols.Symbol) []*symbols.Symbol {
-	return m.specializedFeatureTypes(sym, false)
+	types, _ := m.specializedFeatureTypes(sym, false)
+	return types
 }
 
-// specializedFeatureTypes is the most specific types sym has from a typing of its own or of a feature it
-// specializes. With kinds, a library feature no typing reaches, which sym specializes by what is written,
-// gives the types of its kind: the library states them, and they are sym's too (KerML §8.3.3.3.4).
-func (m *Model) specializedFeatureTypes(sym *symbols.Symbol, kinds bool) []*symbols.Symbol {
+// specializedFeatureTypes is the most specific types a typing gives sym or a feature it specializes. With kinds, a
+// library feature no typing reaches, which sym specializes as written, gives its kind's types; typing reports a typing.
+func (m *Model) specializedFeatureTypes(sym *symbols.Symbol, kinds bool) (types []*symbols.Symbol, typing bool) {
 	if sym == nil || !sym.IsFeature() {
-		return nil
+		return nil, false
 	}
-	var types []*symbols.Symbol
 	add := func(typ *symbols.Symbol) {
 		if !containsElement(types, typ) {
 			types = append(types, typ)
@@ -1250,13 +1259,12 @@ func (m *Model) specializedFeatureTypes(sym *symbols.Symbol, kinds bool) []*symb
 			return typed
 		}
 		for _, typ := range m.kindFeatureTypes(f) {
-			typed = true
 			add(typ)
 		}
-		return typed
+		return false
 	}
-	visit(sym, true)
-	return m.mostSpecificTypes(types)
+	typing = visit(sym, true)
+	return m.mostSpecificTypes(types), typing
 }
 
 // writtenGenerals lists what the generalizations sym writes name.
