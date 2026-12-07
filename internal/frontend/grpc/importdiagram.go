@@ -147,18 +147,11 @@ func importedDiagram(ctx context.Context, cached *CachedModel, file *view.Drawio
 		}
 		return nil, statusError(connect.CodeInvalidArgument, err.Error())
 	}
-	locate := view.FileLocator(worker.Model.Semantics(), func(doc string) *source.LineIndex {
-		if sf := cached.document(doc); sf != nil {
-			return sf.Lines()
-		}
-		return nil
-	})
 	read := rendering.ImportDrawio
 	if structure {
-		// Authoring deletes a declaration by the name its site gives, so every document must place one.
-		locate, read = documentLocator(cached, worker.Model.Semantics()), rendering.AuthorDrawio
+		read = rendering.AuthorDrawio
 	}
-	sites := renderer.Sites(locate)
+	sites := renderer.Sites(documentLocator(cached, worker.Model.Semantics()))
 	imp, err := read(file, view.Options{Links: view.Links{Sites: sites}})
 	if gone := ctx.Err(); gone != nil {
 		return nil, gone

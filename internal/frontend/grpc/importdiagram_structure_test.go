@@ -114,3 +114,28 @@ func TestImportDiagramStructureRefusedWithoutCapability(t *testing.T) {
 		t.Errorf("layout-only import = %v, want the drawn cell reported", resp)
 	}
 }
+
+const inheritedDiagramModel = `package Plant {
+	part def Pump;
+	part def Base { part pump : Pump; }
+	part def Loop :> Base { part tank; }
+}
+package PlantViews {
+	private import Views::*;
+	private import StandardViewDefinitions::*;
+	view loopView : InterconnectionView { expose Plant::Loop; }
+}
+`
+
+// A model parsed from content has no file, and its export names an inherited member as the import reads it.
+func TestImportDiagramPlacesAnInheritedMemberOfAModelWithoutAFile(t *testing.T) {
+	srv := mustNewService(t, 10)
+	hash := mustParse(t, srv, inheritedDiagramModel)
+	moved := moveDiagramCell(t, exportDiagram(t, srv, hash, diagramView), "Plant::Base::pump")
+	for _, structure := range []bool{false, true} {
+		resp := importDiagram(t, srv, &pb.ImportDiagramRequest{ModelHash: hash, Content: moved, Structure: structure, DryRun: true})
+		if resp.Error != "" || len(resp.Unmatched) != 0 || len(resp.Notices) != 0 || !hasDiagramEdit(resp.Edits, "Layout", "Plant::Loop::pump") {
+			t.Errorf("structure %v: import = %v, want the inherited pump placed in Plant::Loop", structure, resp)
+		}
+	}
+}
