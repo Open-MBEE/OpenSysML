@@ -91,6 +91,14 @@ is refused as `Error::InvalidArgument`.
 Unset geometry, style and canvas are represented as absent optionals. The RPC
 requires the `render_view` capability.
 
+`Model::import_diagram(drawio, &DiagramImportOptions::default())` imports an
+edited draw.io file of one of the model's views, as `sysml -import-diagram` does.
+`DiagramImportOptions` sets `view`, `inline`, `dry_run` and `accept_documents`;
+the `DiagramImportResult` holds the `edits` (each a `DiagramEdit`), the
+`unmatched`, `unknown` and `deleted` cells left alone, the `notices`, the edited
+`content` or `documents`, and the `model_hash` of the imported model, empty on a
+dry run, which imports none. A rename the model refuses is a notice and the other edits are still made; a file of a view the model lacks is refused as a failed precondition, and the call requires the `import_diagram` capability.
+
 A private child is started with `-port 0 -health-port 0 -report-address
 -exit-with-parent` and its address read from its first stdout line, so no port is
 chosen or probed. One child serves the process, so its parse cache is shared, and

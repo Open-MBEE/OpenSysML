@@ -132,6 +132,8 @@ func (c *pkgClient) runtimeCall(method string) (pkgCall, bool) {
 		return c.recordRun, true
 	case "ImportData":
 		return c.importData, true
+	case "ImportDiagram":
+		return c.importDiagram, true
 	}
 	return nil, false
 }
@@ -1343,6 +1345,45 @@ func (c *pkgClient) importData(ctx context.Context, request protoreflect.Message
 			})
 		}
 		response.Files = append(response.Files, converted)
+	}
+	for _, doc := range result.Documents {
+		response.Documents = append(response.Documents, &pb.EditedDocument{Name: doc.Name, Content: doc.Content})
+	}
+	return response, nil
+}
+
+func (c *pkgClient) importDiagram(ctx context.Context, request protoreflect.Message) (proto.Message, error) {
+	req := &pb.ImportDiagramRequest{}
+	if err := retype(request, req); err != nil {
+		return nil, err
+	}
+	var opts []opensysml.ImportDiagramOption
+	if req.View != "" {
+		opts = append(opts, opensysml.ImportDiagramView(req.View))
+	}
+	if req.Inline {
+		opts = append(opts, opensysml.ImportDiagramInline())
+	}
+	if req.DryRun {
+		opts = append(opts, opensysml.ImportDiagramDryRun())
+	}
+	if req.AcceptDocuments {
+		opts = append(opts, opensysml.ImportDiagramAcceptDocuments())
+	}
+	result, err := c.api.ImportDiagram(ctx, c.model(req.ModelHash), req.Content, opts...)
+	var failure *opensysml.FailureError
+	if errors.As(err, &failure) {
+		return &pb.ImportDiagramResponse{Error: failure.Message, Diagnostics: diagnosticsToProto(failure.Diagnostics)}, nil
+	}
+	if err != nil {
+		return nil, apiError(err)
+	}
+	response := &pb.ImportDiagramResponse{
+		View: result.View, Unmatched: result.Unmatched, Unknown: result.Unknown, Deleted: result.Deleted,
+		Notices: result.Notices, Content: result.Content, ModelHash: result.ModelHash,
+	}
+	for _, e := range result.Edits {
+		response.Edits = append(response.Edits, &pb.DiagramEdit{Kind: e.Kind, Target: e.Target, NewName: e.NewName, Label: e.Label, Cell: e.Cell})
 	}
 	for _, doc := range result.Documents {
 		response.Documents = append(response.Documents, &pb.EditedDocument{Name: doc.Name, Content: doc.Content})

@@ -17,6 +17,7 @@ import type {
   VerificationVerdict as PbVerificationVerdict,
   ComparedDistribution as PbComparedDistribution,
   ImportDataResponse as PbImportDataResponse,
+  ImportDiagramResponse as PbImportDiagramResponse,
   CompareResultsResponse as PbCompareResultsResponse,
   Instance as PbInstance,
 } from "../generated/sysml_pb.js";
@@ -1101,6 +1102,34 @@ export class ImportResult {
   ) {}
 }
 
+/** One edit a draw.io import makes: `kind` is Layout, Route, Style, Canvas,
+ * Note, Picture or Rename, and `newName` is set by a Rename alone. */
+export class DiagramEdit {
+  constructor(
+    readonly kind: string,
+    readonly target: string,
+    readonly newName: string,
+    readonly label: string,
+    readonly cell: string,
+  ) {}
+}
+
+/** What `importDiagram` answers: the edits, what the file left alone and the
+ * model they made. `modelHash` is "" on a dry run. */
+export class DiagramImportResult {
+  constructor(
+    readonly view: string,
+    readonly edits: readonly DiagramEdit[],
+    readonly unmatched: readonly string[],
+    readonly unknown: readonly string[],
+    readonly deleted: readonly string[],
+    readonly notices: readonly string[],
+    readonly content: string,
+    readonly documents: readonly { name: string; content: string }[],
+    readonly modelHash: string,
+  ) {}
+}
+
 /** A distribution by its statistics; a pooled one knows its count and mean alone. */
 export class ComparedDistribution {
   constructor(
@@ -1204,6 +1233,21 @@ export class Comparison {
 
 function comparedDistributionOf(d: PbComparedDistribution | undefined): ComparedDistribution | undefined {
   return d ? new ComparedDistribution(d.count, d.min, d.mean, d.p50, d.p90, d.max, d.deviation) : undefined;
+}
+
+/** Decodes an ImportDiagramResponse. */
+export function diagramImportResultOf(response: PbImportDiagramResponse): DiagramImportResult {
+  return new DiagramImportResult(
+    response.view,
+    response.edits.map((e) => new DiagramEdit(e.kind, e.target, e.newName, e.label, e.cell)),
+    [...response.unmatched],
+    [...response.unknown],
+    [...response.deleted],
+    [...response.notices],
+    response.content,
+    response.documents.map((d) => ({ name: d.name, content: d.content })),
+    response.modelHash,
+  );
 }
 
 /** Decodes an ImportDataResponse. */

@@ -39,6 +39,7 @@ const (
 	CapabilitySymbolWrittenFacts             = sysmlgrpc.CapabilitySymbolWrittenFacts
 	CapabilitySymbolDerivedReads             = sysmlgrpc.CapabilitySymbolDerivedReads
 	CapabilityImportData                     = sysmlgrpc.CapabilityImportData
+	CapabilityImportDiagram                  = sysmlgrpc.CapabilityImportDiagram
 	CapabilityCompareResults                 = sysmlgrpc.CapabilityCompareResults
 	CapabilityCheck                          = sysmlgrpc.CapabilityCheck
 	CapabilityEnumValues                     = sysmlgrpc.CapabilityEnumValues

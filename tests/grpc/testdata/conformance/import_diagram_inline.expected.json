@@ -1,0 +1,12 @@
+{
+  "rpc": "ImportDiagram",
+  "view": "PlantViews::loopView",
+  "diagram_move": "Plant::Loop::pump",
+  "diagram_inline": true,
+  "expected_edits": [
+    "Layout Plant::Loop",
+    "Layout Plant::Loop::pump",
+    "Layout Plant::Loop::tank"
+  ],
+  "expected_content": "package Plant {\n\tpart def Pump;\n\tpart def Tank;\n\tpart def Loop {\n\t\tpart pump : Pump {\n\t\t\t@DiagramLayout::Layout { x = 66; y = 212; width = 54; height = 37; }\n\t\t}\n\t\tpart tank : Tank {\n\t\t\t@DiagramLayout::Layout { x = 170; y = 142; width = 54; height = 37; }\n\t\t}\n\t\tconnection supply connect pump to tank;\n\t\t@DiagramLayout::Layout { x = 50; y = 50; width = 190; height = 145; }\n\t}\n}\n\npackage PlantViews {\n\tprivate import Views::*;\n\tprivate import StandardViewDefinitions::*;\n\n\tview loopView : InterconnectionView {\n\t\texpose Plant::Loop;\n\t}\n}\n"
+}

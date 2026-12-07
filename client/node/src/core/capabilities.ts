@@ -97,6 +97,8 @@ export const CAPABILITY_RENDER_NODE_SHAPE = "render_node_shape";
 /** The `ExportGraphs` RPC, exporting a behavior's lowered graph as `graphs:1` JSON. */
 export const CAPABILITY_EXPORT_GRAPHS = "export_graphs";
 export const CAPABILITY_IMPORT_DATA = "import_data";
+/** The service imports an edited draw.io file of a view (`ImportDiagram`). */
+export const CAPABILITY_IMPORT_DIAGRAM = "import_diagram";
 export const CAPABILITY_COMPARE_RESULTS = "compare_results";
 
 /** The `CheckBehavior` RPC, searching every schedule of a behavior for violations and divergent values. */

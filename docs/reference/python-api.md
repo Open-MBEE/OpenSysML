@@ -96,6 +96,8 @@ connecting to models.
 
 ::: opensysml.CAPABILITY_IMPORT_DATA
 
+::: opensysml.CAPABILITY_IMPORT_DIAGRAM
+
 ::: opensysml.CAPABILITY_COMPARE_RESULTS
     options:
       heading_level: 3
@@ -1059,6 +1061,10 @@ Typed query rows, document values, and document and view render results.
 ::: opensysml.ImportedFile
 
 ::: opensysml.ImportedValue
+
+::: opensysml.DiagramImportResult
+
+::: opensysml.DiagramEdit
 
 ::: opensysml.Comparison
 

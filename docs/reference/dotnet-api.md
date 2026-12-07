@@ -104,7 +104,7 @@ borrows it. Each method below is one RPC:
 | Conversion | `ConvertAsync`, `ToNotationAsync`, `ToTurtleAsync`, `ToApiJsonAsync`, `SaveAsync` | `Conversion` |
 | Queries and documents | `QueryAsync`, `QueryOslcAsync`, `RunDocumentQueryAsync`, `RunInlineDocumentQueryAsync`, `RenderDocumentAsync`, `RenderViewAsync` | `QueryResult`, `DocumentQueryResult`, `RenderedDocument`, `RenderedView` |
 | Editing | `Edit()`, `ApplyEditsAsync` | an `Editor`; `EditResult` |
-| Graphs and data | `ExportGraphsAsync`, `ImportDataAsync`, `CompareResultsAsync` | `Graphs`, `ImportResult`, `Comparison` |
+| Graphs and data | `ExportGraphsAsync`, `ImportDataAsync`, `ImportDiagramAsync`, `CompareResultsAsync` | `Graphs`, `ImportResult`, `DiagramImportResult`, `Comparison` |
 
 `UnitSystem` (`"si"` or `"us-customary"`) on `EvalOptions`, `CalcOptions`, `RunOptions` and `AnalysisOptions`
 reports every computed quantity in that system. It is unset by default, changes no value or verdict, and is

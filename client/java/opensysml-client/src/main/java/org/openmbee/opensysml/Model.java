@@ -31,6 +31,8 @@ import org.openmbee.opensysml.proto.CompareResultsRequest;
 import org.openmbee.opensysml.proto.CompareResultsResponse;
 import org.openmbee.opensysml.proto.ImportDataRequest;
 import org.openmbee.opensysml.proto.ImportDataResponse;
+import org.openmbee.opensysml.proto.ImportDiagramRequest;
+import org.openmbee.opensysml.proto.ImportDiagramResponse;
 import org.openmbee.opensysml.proto.ObservablePair;
 import org.openmbee.opensysml.proto.CheckBehaviorRequest;
 import org.openmbee.opensysml.proto.CheckBehaviorResponse;
@@ -2434,6 +2436,47 @@ public final class Model {
       throw new ModelException(response.getError(), Protos.diagnostics(response.getDiagnosticsList()));
     }
     return Protos.importResult(response);
+  }
+
+  /**
+   * Imports an edited draw.io file of the one view it draws, with the service's defaults.
+   *
+   * @param drawio the file's text
+   * @return the edits made and the edited model
+   * @throws ModelException when the model refuses the edits; the model is then unchanged
+   */
+  public DiagramImportResult importDiagram(String drawio) {
+    return importDiagram(drawio, DiagramImportOptions.defaults());
+  }
+
+  /**
+   * Imports an edited draw.io file of a view as layout annotations and renames, as {@code sysml
+   * -import-diagram} does, and parses the edited model.
+   *
+   * @param drawio the file's text, as the service drew the view and a user then edited it
+   * @param options which page to import, where the annotations go and whether to change the model
+   * @return the edits made, what the file left alone and the edited model
+   * @throws ModelException when the model refuses the edits; the model is then unchanged
+   */
+  public DiagramImportResult importDiagram(String drawio, DiagramImportOptions options) {
+    Objects.requireNonNull(drawio, "drawio");
+    Objects.requireNonNull(options, "options");
+    connection.capabilities().require(Capabilities.IMPORT_DIAGRAM);
+    ImportDiagramRequest request =
+        ImportDiagramRequest.newBuilder()
+            .setModelHash(hash)
+            .setContent(drawio)
+            .setView(options.view().orElse(""))
+            .setInline(options.inline())
+            .setDryRun(options.dryRun())
+            .setAcceptDocuments(options.acceptDocuments())
+            .build();
+    ImportDiagramResponse response =
+        connection.call("ImportDiagram", request, ImportDiagramResponse.getDefaultInstance());
+    if (!response.getError().isEmpty()) {
+      throw new ModelException(response.getError(), Protos.diagnostics(response.getDiagnosticsList()));
+    }
+    return Protos.diagramImportResult(response);
   }
 
   /**

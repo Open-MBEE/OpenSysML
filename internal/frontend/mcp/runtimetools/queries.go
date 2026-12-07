@@ -79,7 +79,7 @@ func (g *group) registerQueries(s *mcp.Server) {
 		if req.GetOslcQuery() == "" && req.GetQuery() == nil {
 			req.Query = &pb.Query{}
 		}
-		resp, err := g.svc.Query(ctx, req)
+		resp, err := g.svc.Query(g.underRoot(ctx), req)
 		if err != nil {
 			return nil, nil, toolError(err)
 		}
@@ -102,7 +102,7 @@ func (g *group) registerQueries(s *mcp.Server) {
 		if err := unmarshal(in, m.hash, req); err != nil {
 			return nil, nil, err
 		}
-		resp, err := g.svc.RunDocumentQuery(ctx, req)
+		resp, err := g.svc.RunDocumentQuery(g.underRoot(ctx), req)
 		if err != nil {
 			return nil, nil, toolError(err)
 		}
@@ -120,7 +120,7 @@ func (g *group) registerQueries(s *mcp.Server) {
 		if err != nil {
 			return nil, nil, err
 		}
-		resp, err := g.svc.RenderDocument(ctx, &pb.RenderDocumentRequest{ModelHash: m.hash, DocumentId: in.DocumentID, Form: in.Form})
+		resp, err := g.svc.RenderDocument(g.underRoot(ctx), &pb.RenderDocumentRequest{ModelHash: m.hash, DocumentId: in.DocumentID, Form: in.Form})
 		if err != nil {
 			return nil, nil, toolError(err)
 		}
@@ -147,7 +147,7 @@ func (g *group) registerQueries(s *mcp.Server) {
 		if err != nil {
 			return nil, nil, err
 		}
-		resp, err := g.svc.RenderView(ctx, &pb.RenderViewRequest{
+		resp, err := g.svc.RenderView(g.underRoot(ctx), &pb.RenderViewRequest{
 			ModelHash: m.hash, View: in.View, Ports: in.Ports, Show: in.Show, Depth: in.Depth, Compartments: in.Compartments,
 			Form: in.Form, Palette: in.Palette, Style: in.Style, Lines: in.Lines,
 			Direction: in.Direction, Link: in.Link, Unplaced: in.Unplaced,

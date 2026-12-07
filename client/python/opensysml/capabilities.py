@@ -96,6 +96,8 @@ CAPABILITY_RENDER_NODE_SHAPE = "render_node_shape"
 #: state machine as the canonical ``graphs:1`` JSON an external engine is sent.
 CAPABILITY_EXPORT_GRAPHS = "export_graphs"
 CAPABILITY_IMPORT_DATA = "import_data"
+#: The service imports an edited draw.io file of a view (``ImportDiagram``).
+CAPABILITY_IMPORT_DIAGRAM = "import_diagram"
 CAPABILITY_COMPARE_RESULTS = "compare_results"
 
 #: The ``CheckBehavior`` RPC, which searches every schedule of a behavior for

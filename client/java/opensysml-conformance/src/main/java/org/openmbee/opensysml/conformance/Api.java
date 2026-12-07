@@ -97,10 +97,13 @@ import org.openmbee.opensysml.proto.RenderDocumentRequest;
 import org.openmbee.opensysml.proto.RenderDocumentResponse;
 import org.openmbee.opensysml.CompareOptions;
 import org.openmbee.opensysml.DataImport;
+import org.openmbee.opensysml.DiagramImportOptions;
 import org.openmbee.opensysml.proto.CompareResultsRequest;
 import org.openmbee.opensysml.proto.CompareResultsResponse;
 import org.openmbee.opensysml.proto.ImportDataRequest;
 import org.openmbee.opensysml.proto.ImportDataResponse;
+import org.openmbee.opensysml.proto.ImportDiagramRequest;
+import org.openmbee.opensysml.proto.ImportDiagramResponse;
 import java.util.OptionalDouble;
 import java.util.OptionalLong;
 import org.openmbee.opensysml.proto.CheckBehaviorRequest;
@@ -176,6 +179,7 @@ final class Api {
   private static final String RPC_SELF_CHECK = "SelfCheck";
   private static final String RPC_RECORD_RUN = "RecordRun";
   private static final String RPC_IMPORT_DATA = "ImportData";
+  private static final String RPC_IMPORT_DIAGRAM = "ImportDiagram";
   private static final String RPC_COMPARE_RESULTS = "CompareResults";
   private static final String RPC_CHECK_BEHAVIOR = "CheckBehavior";
   private static final String RPC_RENDER_VIEW = "RenderView";
@@ -218,6 +222,7 @@ final class Api {
           RPC_SELF_CHECK,
           RPC_RECORD_RUN,
           RPC_IMPORT_DATA,
+          RPC_IMPORT_DIAGRAM,
           RPC_COMPARE_RESULTS,
           RPC_CHECK_BEHAVIOR);
 
@@ -285,6 +290,7 @@ final class Api {
       case RPC_RENDER_VIEW -> RenderViewRequest.newBuilder();
       case RPC_EXPORT_GRAPHS -> ExportGraphsRequest.newBuilder();
       case RPC_IMPORT_DATA -> ImportDataRequest.newBuilder();
+      case RPC_IMPORT_DIAGRAM -> ImportDiagramRequest.newBuilder();
       case RPC_COMPARE_RESULTS -> CompareResultsRequest.newBuilder();
       case RPC_CHECK_BEHAVIOR -> CheckBehaviorRequest.newBuilder();
       default -> throw new IllegalArgumentException("no request type for " + method);
@@ -367,6 +373,7 @@ final class Api {
       case RPC_RENDER_VIEW -> renderView((RenderViewRequest) request);
       case RPC_EXPORT_GRAPHS -> exportGraphs((ExportGraphsRequest) request);
       case RPC_IMPORT_DATA -> importData((ImportDataRequest) request);
+      case RPC_IMPORT_DIAGRAM -> importDiagram((ImportDiagramRequest) request);
       case RPC_COMPARE_RESULTS -> compareResults((CompareResultsRequest) request);
       case RPC_CHECK_BEHAVIOR -> checkBehavior((CheckBehaviorRequest) request);
       default -> throw new IllegalStateException(method);
@@ -1373,6 +1380,24 @@ final class Api {
           .wire();
     } catch (ModelException e) {
       return ImportDataResponse.newBuilder()
+          .setError(e.getMessage())
+          .addAllDiagnostics(Rendering.diagnostics(e.diagnostics()))
+          .build();
+    }
+  }
+
+  private ImportDiagramResponse importDiagram(ImportDiagramRequest request) {
+    Model model = connection.model(request.getModelHash());
+    DiagramImportOptions options =
+        new DiagramImportOptions(
+            Optional.of(request.getView()).filter(Predicate.not(String::isEmpty)),
+            request.getInline(),
+            request.getDryRun(),
+            request.getAcceptDocuments());
+    try {
+      return model.importDiagram(request.getContent(), options).wire();
+    } catch (ModelException e) {
+      return ImportDiagramResponse.newBuilder()
           .setError(e.getMessage())
           .addAllDiagnostics(Rendering.diagnostics(e.diagnostics()))
           .build();

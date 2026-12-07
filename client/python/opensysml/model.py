@@ -3,7 +3,7 @@
 import difflib
 
 from opensysml.runs import Recording, RunsResult, SelfCheckResult
-from opensysml.importcompare import Comparison, ImportResult
+from opensysml.importcompare import Comparison, DiagramImportResult, ImportResult
 from opensysml.capabilities import CAPABILITY_QUERY
 from opensysml.symbol import Symbol
 from opensysml.conversion import (
@@ -742,6 +742,19 @@ class Model:
         """
         return self._client.import_data(self._hash, imports, import_as=import_as, dry_run=dry_run,
                                         accept_documents=accept_documents)
+
+    def import_diagram(self, drawio, view="", inline=False, dry_run=False,
+                       accept_documents=False) -> DiagramImportResult:
+        """Import an edited draw.io file of one of this model's views.
+
+        See :meth:`Connection.import_diagram` for the arguments.
+
+        Returns:
+            DiagramImportResult: The edits made, what the file left alone, the
+            edited documents and the hash of the imported model
+        """
+        return self._client.import_diagram(self._hash, drawio, view=view, inline=inline, dry_run=dry_run,
+                                           accept_documents=accept_documents)
 
     def compare_results(self, results, actions=(), runs=0, seed=None, draws=None, clock_step=None,
                         observe=(), engine=None) -> Comparison:

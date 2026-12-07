@@ -1014,6 +1014,107 @@ const PROBE_RESULTS: &str = r#"{"source":"probe.xmi","configurations":[
   "snapshots":[{"id":"_r1","values":{"total":4.0}},{"id":"_r2","values":{"total":6.0}}]},
  {"id":"_cn","name":"Cfg::Nothing","observables":[],"snapshots":[]}]}"#;
 
+fn import_diagram_fixture(name: &str) -> String {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../conformance/fixtures")
+        .join(name);
+    std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+}
+
+const PUMP_LABEL: &str = "label=\"«part»&#xA;pump\"";
+
+#[test]
+fn import_diagram_renames_a_retyped_element_and_a_dry_run_makes_no_model() {
+    let Some(connection) = service_or_skip() else {
+        return;
+    };
+    let model = parsed(&connection, &import_diagram_fixture("import_diagram.sysml"));
+    let export = import_diagram_fixture("import_diagram.drawio");
+    let options = opensysml::DiagramImportOptions::default();
+
+    let untouched = model.import_diagram(&export, &options).expect("untouched");
+    assert_eq!(untouched.view, "PlantViews::loopView");
+    assert!(untouched.edits.is_empty(), "{:?}", untouched.edits);
+    assert_eq!(untouched.content, "");
+    assert_eq!(untouched.model_hash, model.hash());
+
+    assert!(export.contains(PUMP_LABEL), "{export}");
+    let renamed = export.replacen(PUMP_LABEL, "label=\"«part»&#xA;feedPump\"", 1);
+    let dry = model
+        .import_diagram(
+            &renamed,
+            &opensysml::DiagramImportOptions {
+                view: Some("PlantViews::loopView".to_owned()),
+                dry_run: true,
+                ..Default::default()
+            },
+        )
+        .expect("dry run");
+    assert_eq!(dry.edits.len(), 1, "{:?}", dry.edits);
+    assert_eq!(dry.edits[0].kind, "Rename");
+    assert_eq!(dry.edits[0].target, "Plant::Loop::pump");
+    assert_eq!(dry.edits[0].new_name, "feedPump");
+    assert!(!dry.edits[0].cell.is_empty());
+    assert_eq!(dry.model_hash, "");
+    assert!(
+        dry.content.contains("part feedPump : Pump;"),
+        "{}",
+        dry.content
+    );
+
+    let made = model.import_diagram(&renamed, &options).expect("import");
+    assert_eq!(made.content, dry.content);
+    assert_eq!(made.documents.len(), 1);
+    assert!(!made.model_hash.is_empty() && made.model_hash != model.hash());
+    assert_eq!(made.wire().model_hash, made.model_hash);
+}
+
+#[test]
+fn import_diagram_reports_a_refused_rename_and_refuses_a_bad_request() {
+    let Some(connection) = service_or_skip() else {
+        return;
+    };
+    let model = parsed(&connection, &import_diagram_fixture("import_diagram.sysml"));
+    let export = import_diagram_fixture("import_diagram.drawio");
+
+    let clash = export.replacen(PUMP_LABEL, "label=\"«part»&#xA;tank\"", 1);
+    let noticed = model
+        .import_diagram(
+            &clash,
+            &opensysml::DiagramImportOptions {
+                inline: true,
+                ..Default::default()
+            },
+        )
+        .expect("refused rename");
+    assert!(noticed.edits.is_empty(), "{:?}", noticed.edits);
+    assert_eq!(noticed.notices.len(), 1, "{:?}", noticed.notices);
+    assert!(noticed.notices[0].contains("not renamed to \"tank\""));
+
+    let other = model.import_diagram(
+        &export,
+        &opensysml::DiagramImportOptions {
+            view: Some("PlantViews::other".to_owned()),
+            ..Default::default()
+        },
+    );
+    assert!(
+        matches!(&other, Err(Error::Service { status: opensysml::Status::InvalidArgument, message }) if message.contains("PlantViews::other")),
+        "{other:?}"
+    );
+    let empty = model.import_diagram("", &Default::default());
+    assert!(
+        matches!(
+            empty,
+            Err(Error::Service {
+                status: opensysml::Status::InvalidArgument,
+                ..
+            })
+        ),
+        "{empty:?}"
+    );
+}
+
 #[test]
 fn import_data_sets_the_values_and_answers_the_edited_model() {
     let Some(connection) = service_or_skip() else {

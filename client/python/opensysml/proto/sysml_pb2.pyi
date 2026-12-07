@@ -3383,6 +3383,62 @@ class ImportedValue(_message.Message):
     description: str
     def __init__(self, element: _Optional[str] = ..., feature: _Optional[str] = ..., value: _Optional[str] = ..., redefines: _Optional[str] = ..., where: _Optional[str] = ..., description: _Optional[str] = ...) -> None: ...
 
+class ImportDiagramRequest(_message.Message):
+    __slots__ = ("model_hash", "content", "view", "inline", "dry_run", "accept_documents")
+    MODEL_HASH_FIELD_NUMBER: _ClassVar[int]
+    CONTENT_FIELD_NUMBER: _ClassVar[int]
+    VIEW_FIELD_NUMBER: _ClassVar[int]
+    INLINE_FIELD_NUMBER: _ClassVar[int]
+    DRY_RUN_FIELD_NUMBER: _ClassVar[int]
+    ACCEPT_DOCUMENTS_FIELD_NUMBER: _ClassVar[int]
+    model_hash: str
+    content: str
+    view: str
+    inline: bool
+    dry_run: bool
+    accept_documents: bool
+    def __init__(self, model_hash: _Optional[str] = ..., content: _Optional[str] = ..., view: _Optional[str] = ..., inline: _Optional[bool] = ..., dry_run: _Optional[bool] = ..., accept_documents: _Optional[bool] = ...) -> None: ...
+
+class ImportDiagramResponse(_message.Message):
+    __slots__ = ("view", "edits", "unmatched", "unknown", "deleted", "notices", "documents", "content", "model_hash", "error", "diagnostics")
+    VIEW_FIELD_NUMBER: _ClassVar[int]
+    EDITS_FIELD_NUMBER: _ClassVar[int]
+    UNMATCHED_FIELD_NUMBER: _ClassVar[int]
+    UNKNOWN_FIELD_NUMBER: _ClassVar[int]
+    DELETED_FIELD_NUMBER: _ClassVar[int]
+    NOTICES_FIELD_NUMBER: _ClassVar[int]
+    DOCUMENTS_FIELD_NUMBER: _ClassVar[int]
+    CONTENT_FIELD_NUMBER: _ClassVar[int]
+    MODEL_HASH_FIELD_NUMBER: _ClassVar[int]
+    ERROR_FIELD_NUMBER: _ClassVar[int]
+    DIAGNOSTICS_FIELD_NUMBER: _ClassVar[int]
+    view: str
+    edits: _containers.RepeatedCompositeFieldContainer[DiagramEdit]
+    unmatched: _containers.RepeatedScalarFieldContainer[str]
+    unknown: _containers.RepeatedScalarFieldContainer[str]
+    deleted: _containers.RepeatedScalarFieldContainer[str]
+    notices: _containers.RepeatedScalarFieldContainer[str]
+    documents: _containers.RepeatedCompositeFieldContainer[EditedDocument]
+    content: str
+    model_hash: str
+    error: str
+    diagnostics: _containers.RepeatedCompositeFieldContainer[Diagnostic]
+    def __init__(self, view: _Optional[str] = ..., edits: _Optional[_Iterable[_Union[DiagramEdit, _Mapping]]] = ..., unmatched: _Optional[_Iterable[str]] = ..., unknown: _Optional[_Iterable[str]] = ..., deleted: _Optional[_Iterable[str]] = ..., notices: _Optional[_Iterable[str]] = ..., documents: _Optional[_Iterable[_Union[EditedDocument, _Mapping]]] = ..., content: _Optional[str] = ..., model_hash: _Optional[str] = ..., error: _Optional[str] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ...) -> None: ...
+
+class DiagramEdit(_message.Message):
+    __slots__ = ("kind", "target", "new_name", "label", "cell")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    NEW_NAME_FIELD_NUMBER: _ClassVar[int]
+    LABEL_FIELD_NUMBER: _ClassVar[int]
+    CELL_FIELD_NUMBER: _ClassVar[int]
+    kind: str
+    target: str
+    new_name: str
+    label: str
+    cell: str
+    def __init__(self, kind: _Optional[str] = ..., target: _Optional[str] = ..., new_name: _Optional[str] = ..., label: _Optional[str] = ..., cell: _Optional[str] = ...) -> None: ...
+
 class CompareResultsRequest(_message.Message):
     __slots__ = ("model_hash", "results", "actions", "runs", "seed", "draws", "clock_step", "observe", "engine")
     MODEL_HASH_FIELD_NUMBER: _ClassVar[int]

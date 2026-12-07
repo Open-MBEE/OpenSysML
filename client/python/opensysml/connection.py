@@ -96,6 +96,7 @@ from opensysml.capabilities import (
     CAPABILITY_VERIFICATION_QUESTIONS,
     CAPABILITY_VERIFICATION_ARGUMENTS,
     CAPABILITY_IMPORT_DATA,
+    CAPABILITY_IMPORT_DIAGRAM,
     CAPABILITY_COMPARE_RESULTS,
     MissingCapabilityError,
     ServerInfo,
@@ -128,7 +129,7 @@ from opensysml.document import (
     result_of as document_result,
 )
 from opensysml.edit import EditedDocument, error_for_failure, failure_name, referrers_of, result_of
-from opensysml.importcompare import comparison_result, import_result
+from opensysml.importcompare import comparison_result, diagram_import_result, import_result
 from opensysml.enumeration import EnumLiteral
 from opensysml.exploration import Coverage, Exploration, Outcome
 from opensysml.errors import (
@@ -2433,6 +2434,44 @@ class Connection:
             raise ExecutionError(response.error, diagnostics=[Diagnostic(d) for d in response.diagnostics])
         documents = [EditedDocument(name=d.name, content=d.content) for d in response.documents]
         return import_result(response, documents)
+
+    def import_diagram(self, model_hash, drawio, view="", inline=False, dry_run=False, accept_documents=False):
+        """Import an edited draw.io file of a view as layout annotations and
+        renames, as ``sysml -import-diagram`` does.
+
+        Args:
+            model_hash (str): Hash from ParseFile response
+            drawio (str): The draw.io file's text, as ``render_view`` wrote it
+                and a user then edited it
+            view (str): The page to import, by the view's qualified name; the
+                file's only page when empty (``-view``)
+            inline (bool): Write each annotation beside the element it is
+                about rather than in the view's body (``-import-inline``)
+            dry_run (bool): Report the edits and the notation they amount to,
+                changing nothing (``-import-dry-run``)
+            accept_documents (bool): Accept every edited document of a model
+                of several
+
+        Returns:
+            DiagramImportResult: The edits made, what the file left alone, the
+            edited documents and the hash of the imported model
+
+        Raises:
+            ExecutionError: If the model refused the edits; it is then unchanged
+            MissingCapabilityError: If the service predates ``import_diagram``
+            ModelNotFoundError: If the service no longer holds the model
+        """
+        require(self.server_info(), CAPABILITY_IMPORT_DIAGRAM, upgrade_remedy(CAPABILITY_IMPORT_DIAGRAM))
+        request = sysml_pb2.ImportDiagramRequest(
+            model_hash=model_hash, content=drawio, view=view, inline=inline, dry_run=dry_run,
+            accept_documents=accept_documents,
+        )
+        with translate_rpc_errors(unimplemented=self._capability_refusal((CAPABILITY_IMPORT_DIAGRAM,))):
+            response = self._stub.ImportDiagram(request)
+        if response.error:
+            raise ExecutionError(response.error, diagnostics=[Diagnostic(d) for d in response.diagnostics])
+        documents = [EditedDocument(name=d.name, content=d.content) for d in response.documents]
+        return diagram_import_result(response, documents)
 
     def compare_results(self, model_hash, results, actions=(), runs=0, seed=None, draws=None,
                         clock_step=None, observe=(), engine=None):
