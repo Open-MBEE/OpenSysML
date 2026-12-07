@@ -39,6 +39,7 @@ from opensysml.capabilities import (
     CAPABILITY_RUNS,
     CAPABILITY_SELF_CHECK,
     CAPABILITY_IMPORT_DATA,
+    CAPABILITY_IMPORT_DIAGRAM,
     CAPABILITY_COMPARE_RESULTS,
     CAPABILITY_CHECK,
     CAPABILITY_CONSTRAINT_BODY_AUTHORING,
@@ -65,6 +66,7 @@ from opensysml.values import (
 )
 from opensysml.importcompare import (
     CaseStatistic, CaseStatistics, ComparedDistribution, Comparison, ConfigurationComparison,
+    DiagramEdit, DiagramImportResult,
     ImportResult, ImportedFile, ImportedValue, ObservableComparison, StatisticDifference,
 )
 from opensysml.verdict import (
@@ -169,7 +171,8 @@ __all__ = [
     "Graphs",
     "CaseStatistic", "CaseStatistics", "ComparedDistribution", "Comparison", "ConfigurationComparison",
     "ImportResult", "ImportedFile", "ImportedValue", "ObservableComparison", "StatisticDifference",
-    "CAPABILITY_IMPORT_DATA", "CAPABILITY_COMPARE_RESULTS",
+    "DiagramEdit", "DiagramImportResult",
+    "CAPABILITY_IMPORT_DATA", "CAPABILITY_IMPORT_DIAGRAM", "CAPABILITY_COMPARE_RESULTS",
     "OpenSysMLError", "AnalysisRunError", "AuthenticationError", "ChecksumMismatchError", "ConnectionError",
     "ConversionError", "ExecutionError", "FeatureValueError", "MigrationError",
     "EditError", "NoEditsError", "EditTargetError", "InvalidEditError",

@@ -79,7 +79,7 @@ func (m *Model) ImpliedRelationships(sym *symbols.Symbol) []*symbols.Symbol {
 		})
 	}
 	if referred := m.ImpliedEndReference(sym); referred != nil {
-		// checkConnectorEndReferenceSubsetting: the end of an implied connector refers to what it binds.
+		// The end of an implied connector refers to what it binds.
 		add(ast.RelReferences, referred)
 	}
 	for _, general := range m.ImpliedSpecializations(sym) {

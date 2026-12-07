@@ -4978,6 +4978,92 @@ pub struct ImportedValue {
     #[prost(string, tag="6")]
     pub description: ::prost::alloc::string::String,
 }
+/// ImportDiagramRequest is the edited draw.io file and the model whose view it draws.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ImportDiagramRequest {
+    #[prost(string, tag="1")]
+    pub model_hash: ::prost::alloc::string::String,
+    /// The draw.io file's text, as RenderView form "drawio" wrote it and draw.io
+    /// saved it, compressed or not.
+    #[prost(string, tag="2")]
+    pub content: ::prost::alloc::string::String,
+    /// The view to import when the file has several pages; empty for the one page's view.
+    #[prost(string, tag="3")]
+    pub view: ::prost::alloc::string::String,
+    /// Write the annotations beside the elements rather than in the view's body.
+    #[prost(bool, tag="4")]
+    pub inline: bool,
+    /// Report the edits the import would make and the notation they amount to,
+    /// changing nothing: no model is parsed or cached, and the model hash is unset.
+    #[prost(bool, tag="5")]
+    pub dry_run: bool,
+    /// Accept every edited document in documents when the model has several;
+    /// without it, a model of several documents is refused as ApplyEdits refuses it.
+    #[prost(bool, tag="6")]
+    pub accept_documents: bool,
+}
+/// ImportDiagramResponse is what the import made of the file, what it left
+/// alone, and the model the edits made.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ImportDiagramResponse {
+    /// The view the file draws, by qualified name.
+    #[prost(string, tag="1")]
+    pub view: ::prost::alloc::string::String,
+    /// The edits, in file order, one per annotation changed or element renamed;
+    /// those of an import the model refuses too, none of which was made.
+    #[prost(message, repeated, tag="2")]
+    pub edits: ::prost::alloc::vec::Vec<DiagramEdit>,
+    /// Elements the file names that the rendering lacks; their cells are not imported.
+    #[prost(string, repeated, tag="3")]
+    pub unmatched: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Ids of cells naming no element; nothing is created for them.
+    #[prost(string, repeated, tag="4")]
+    pub unknown: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Elements whose cells the file lost; nothing is deleted for them.
+    #[prost(string, repeated, tag="5")]
+    pub deleted: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Changes the file shows that no edit carries, a refused rename among them.
+    #[prost(string, repeated, tag="6")]
+    pub notices: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// The edited documents, as ApplyEdits answers them; none when the file
+    /// differs in nothing.
+    #[prost(message, repeated, tag="7")]
+    pub documents: ::prost::alloc::vec::Vec<EditedDocument>,
+    /// The edited content of a one-document model.
+    #[prost(string, tag="8")]
+    pub content: ::prost::alloc::string::String,
+    /// The hash of the imported model, parsed and cached; the request's when the
+    /// file differs in nothing, unset on a dry run.
+    #[prost(string, tag="9")]
+    pub model_hash: ::prost::alloc::string::String,
+    /// Why the import was refused, "" when it was made; the model is then unchanged.
+    #[prost(string, tag="10")]
+    pub error: ::prost::alloc::string::String,
+    /// The errors behind a refusal, as ApplyEdits answers them.
+    #[prost(message, repeated, tag="11")]
+    pub diagnostics: ::prost::alloc::vec::Vec<Diagnostic>,
+}
+/// DiagramEdit is one edit a diagram import makes, from one cell of the file.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DiagramEdit {
+    /// The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
+    /// "Picture"; or "Rename".
+    #[prost(string, tag="1")]
+    pub kind: ::prost::alloc::string::String,
+    /// What the edit is about: the element's qualified name, an edge's ends, or
+    /// "" for the page.
+    #[prost(string, tag="2")]
+    pub target: ::prost::alloc::string::String,
+    /// The name a rename gives the element.
+    #[prost(string, tag="3")]
+    pub new_name: ::prost::alloc::string::String,
+    /// The cell's label, which names an element no qualified name reaches.
+    #[prost(string, tag="4")]
+    pub label: ::prost::alloc::string::String,
+    /// The id of the file's cell the edit comes from.
+    #[prost(string, tag="5")]
+    pub cell: ::prost::alloc::string::String,
+}
 /// CompareResultsRequest runs the configurations a tool's results sidecar indexes
 /// — the JSON `sysml -migration-results` writes — against the migrated model.
 #[derive(Clone, PartialEq, ::prost::Message)]

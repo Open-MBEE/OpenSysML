@@ -11,7 +11,7 @@ Class::@type	3	symbol-44
 FeatureMembership::@type	1	symbol-49
 FlowUsage::@type	6	symbol-44
 MetadataUsage::@type	10	symbol-44
-OwningMembership::@type	9	symbol-46
+OwningMembership::@type	4	symbol-46
 ReferenceUsage::@type	172	symbol-44
 Specialization::@type	3	export-58
 Subclassification::@type	1	export-28

@@ -127,6 +127,10 @@ const CapabilityExportGraphs = "export_graphs"
 // a CSV, TSV, JSON or JSON Lines file assigns, one row per element.
 const CapabilityImportData = "import_data"
 
+// CapabilityImportDiagram names the ImportDiagram RPC, which imports an edited
+// draw.io file of a view as DiagramLayout annotations and renames.
+const CapabilityImportDiagram = "import_diagram"
+
 // CapabilityGraphCutoffWarnings names the capability of reporting an instance graph
 // cut short as `graph-*` warnings; without it an InstantiateResponse says nothing of it.
 const CapabilityGraphCutoffWarnings = "graph_cutoff_warnings"
@@ -481,6 +485,7 @@ var capabilities = []string{
 	CapabilityRenderView,
 	CapabilityExportGraphs,
 	CapabilityImportData,
+	CapabilityImportDiagram,
 	CapabilityCompareResults,
 	CapabilityInstancePaths,
 	CapabilityInstanceFetch,

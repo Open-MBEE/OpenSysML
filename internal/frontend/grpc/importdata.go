@@ -178,12 +178,7 @@ func importRefused(resp *pb.ImportDataResponse, err error) *pb.ImportDataRespons
 // importEdits applies one file's assignments, document by document, and
 // returns the model's sources with the edited documents' content replaced.
 func (s *Service) importEdits(ctx context.Context, cached *CachedModel, ops []dataimport.Assignment) ([]sourceInput, error) {
-	inputs := make([]sourceInput, 0, len(cached.Documents))
-	byName := make(map[string]int, len(cached.Documents))
-	for i, doc := range cached.Documents {
-		byName[doc.Source.Name()] = i
-		inputs = append(inputs, sourceInput{name: doc.Source.Name(), content: string(doc.Source.Bytes()), kind: doc.Source.Kind()})
-	}
+	inputs, byName := modelInputs(cached)
 	var order []string
 	grouped := make(map[string][]int)
 	for i, op := range ops {
@@ -210,14 +205,31 @@ func (s *Service) importEdits(ctx context.Context, cached *CachedModel, ops []da
 		if err != nil {
 			return nil, s.importFailure(model, ops, group, err)
 		}
-		inputs[byName[name]].content = string(result.Content)
-		for _, other := range result.Others {
-			if i, ok := byName[other.Name]; ok {
-				inputs[i].content = string(other.Content)
-			}
-		}
+		replaceEdited(inputs, byName, name, result)
 	}
 	return inputs, nil
+}
+
+// modelInputs are the model's sources as a parse reads them, and where each is by name.
+func modelInputs(cached *CachedModel) ([]sourceInput, map[string]int) {
+	inputs := make([]sourceInput, 0, len(cached.Documents))
+	byName := make(map[string]int, len(cached.Documents))
+	for i, doc := range cached.Documents {
+		byName[doc.Source.Name()] = i
+		inputs = append(inputs, sourceInput{name: doc.Source.Name(), content: string(doc.Source.Bytes()), kind: doc.Source.Kind()})
+	}
+	return inputs, byName
+}
+
+// replaceEdited gives inputs the content an edit of the document named edited made,
+// of that document and of every other the edit rewrote.
+func replaceEdited(inputs []sourceInput, byName map[string]int, edited string, result *edit.Result) {
+	inputs[byName[edited]].content = string(result.Content)
+	for _, other := range result.Others {
+		if i, ok := byName[other.Name]; ok {
+			inputs[i].content = string(other.Content)
+		}
+	}
 }
 
 // importFailure locates a refused edit at the input value it came from; an edit

@@ -147,6 +147,10 @@ service SysMLService {
   // values without changing the model. Reported as the "import_data" capability.
   rpc ImportData(ImportDataRequest) returns (ImportDataResponse);
 
+  // Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+  // dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
+  rpc ImportDiagram(ImportDiagramRequest) returns (ImportDiagramResponse);
+
   // Run every configuration a SysML v1 tool's results sidecar indexes, as
   // `sysml -compare-results` does, and table the tool's and OpenSysML's min,
   // mean, p50, p90 and max of each observable with their relative difference.
@@ -3882,6 +3886,70 @@ message ImportedValue {
   string redefines = 4;
   string where = 5;
   string description = 6;
+}
+
+// ImportDiagramRequest is the edited draw.io file and the model whose view it draws.
+message ImportDiagramRequest {
+  string model_hash = 1;
+  // The draw.io file's text, as RenderView form "drawio" wrote it and draw.io
+  // saved it, compressed or not.
+  string content = 2;
+  // The view to import when the file has several pages; empty for the one page's view.
+  string view = 3;
+  // Write the annotations beside the elements rather than in the view's body.
+  bool inline = 4;
+  // Report the edits the import would make and the notation they amount to,
+  // changing nothing: no model is parsed or cached, and the model hash is unset.
+  bool dry_run = 5;
+  // Accept every edited document in documents when the model has several;
+  // without it, a model of several documents is refused as ApplyEdits refuses it.
+  bool accept_documents = 6;
+}
+
+// ImportDiagramResponse is what the import made of the file, what it left
+// alone, and the model the edits made.
+message ImportDiagramResponse {
+  // The view the file draws, by qualified name.
+  string view = 1;
+  // The edits, in file order, one per annotation changed or element renamed;
+  // those of an import the model refuses too, none of which was made.
+  repeated DiagramEdit edits = 2;
+  // Elements the file names that the rendering lacks; their cells are not imported.
+  repeated string unmatched = 3;
+  // Ids of cells naming no element; nothing is created for them.
+  repeated string unknown = 4;
+  // Elements whose cells the file lost; nothing is deleted for them.
+  repeated string deleted = 5;
+  // Changes the file shows that no edit carries, a refused rename among them.
+  repeated string notices = 6;
+  // The edited documents, as ApplyEdits answers them; none when the file
+  // differs in nothing.
+  repeated EditedDocument documents = 7;
+  // The edited content of a one-document model.
+  string content = 8;
+  // The hash of the imported model, parsed and cached; the request's when the
+  // file differs in nothing, unset on a dry run.
+  string model_hash = 9;
+  // Why the import was refused, "" when it was made; the model is then unchanged.
+  string error = 10;
+  // The errors behind a refusal, as ApplyEdits answers them.
+  repeated Diagnostic diagnostics = 11;
+}
+
+// DiagramEdit is one edit a diagram import makes, from one cell of the file.
+message DiagramEdit {
+  // The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
+  // "Picture"; or "Rename".
+  string kind = 1;
+  // What the edit is about: the element's qualified name, an edge's ends, or
+  // "" for the page.
+  string target = 2;
+  // The name a rename gives the element.
+  string new_name = 3;
+  // The cell's label, which names an element no qualified name reaches.
+  string label = 4;
+  // The id of the file's cell the edit comes from.
+  string cell = 5;
 }
 
 // CompareResultsRequest runs the configurations a tool's results sidecar indexes

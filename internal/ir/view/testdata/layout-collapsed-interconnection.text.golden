@@ -9,4 +9,4 @@ part vehicle
     port 'out'
 
 connections:
-  'out' -- fuelIn
+  tank.'out' -- engine.fuelIn

@@ -38,6 +38,7 @@ import type {
   RunsResult,
   SelfCheckResult,
   Recording,
+  DiagramImportResult,
   ImportResult,
   Comparison,
 } from "./verdict.js";
@@ -544,6 +545,14 @@ export class Model {
     options: Parameters<Connection["importData"]>[2] = {},
   ): Promise<ImportResult> {
     return this.connection.importData(this.hash, imports, options);
+  }
+
+  /** Imports an edited draw.io file of one of this model's views. */
+  importDiagram(
+    drawio: string,
+    options: Parameters<Connection["importDiagram"]>[2] = {},
+  ): Promise<DiagramImportResult> {
+    return this.connection.importDiagram(this.hash, drawio, options);
   }
 
   /** Runs the configurations a results sidecar indexes against this model and compares the runs with the tool's. */
