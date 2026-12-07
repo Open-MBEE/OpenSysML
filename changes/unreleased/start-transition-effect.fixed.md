@@ -1,0 +1,1 @@
+- An effect on a transition out of the `start` a state inherits (`transition first start do notify then idle;`) no longer stops the state machine from starting: the machine starts in the transition's target and performs the effect once as it starts. Building the machine failed with "transition endpoint start names a state that is not a vertex of this state machine".
