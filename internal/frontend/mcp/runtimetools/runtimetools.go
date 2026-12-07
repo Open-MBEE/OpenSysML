@@ -29,6 +29,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	sysmlgrpc "github.com/Open-MBEE/OpenSysML/internal/frontend/grpc"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/mcp/toolkit"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/reference"
 )
 
 // group holds what every runtime tool shares: the service and the workspace
@@ -36,6 +37,7 @@ import (
 type group struct {
 	svc  *sysmlgrpc.Service
 	root toolkit.Root
+	refs *reference.Catalog
 }
 
 // Register adds the runtime tools to s over svc; root is the workspace folder a
@@ -45,8 +47,9 @@ func Register(s *mcp.Server, svc *sysmlgrpc.Service, root string) error {
 	if err != nil {
 		return err
 	}
-	g := &group{svc: svc, root: r}
+	g := &group{svc: svc, root: r, refs: reference.CatalogFromEnvironment()}
 	g.registerInfo(s)
+	g.registerReference(s)
 	g.registerExplain(s)
 	g.registerParse(s)
 	g.registerDiagnostics(s)
