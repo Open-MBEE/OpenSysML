@@ -1,6 +1,12 @@
 package semantics
 
-import "testing"
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+)
 
 const typesRelatedSource = `
 attribute def I; attribute def Nat :> I; attribute def S; attribute def B; attribute def X; attribute def Y;
@@ -71,5 +77,27 @@ func TestTypesRelatedInEitherOrder(t *testing.T) {
 		if got := m.typesRelated(b, a, nil); got != tc.want {
 			t.Errorf("typesRelated(%s, %s) = %v, want %v", tc.b, tc.a, got, tc.want)
 		}
+	}
+}
+
+// Two disjoint unions nested to a depth are compared pair by pair, each pair once: the walk is
+// bounded by the pairs there are, not by the orders they can be reached in.
+func TestTypesRelatedComparesEachPairOnce(t *testing.T) {
+	const depth = 24
+	var src strings.Builder
+	for _, side := range []string{"L", "R"} {
+		for level := range depth {
+			fmt.Fprintf(&src, "attribute def %[1]s%[2]d unions %[1]sLeaf%[2]d, %[1]s%[3]d;\n", side, level, level+1)
+			fmt.Fprintf(&src, "attribute def %sLeaf%d;\n", side, level)
+		}
+		fmt.Fprintf(&src, "attribute def %s%d;\n", side, depth)
+	}
+	m, root := buildModel(t, src.String())
+	comparing := make(map[[2]*symbols.Symbol]bool)
+	if m.typesRelated(sym(t, root, "L0"), sym(t, root, "R0"), comparing) {
+		t.Error("typesRelated(L0, R0) = true, want false: the unions share no alternative")
+	}
+	if types := 2*depth + 1; len(comparing) > types*types {
+		t.Errorf("compared %d pairs, want at most %d", len(comparing), types*types)
 	}
 }
