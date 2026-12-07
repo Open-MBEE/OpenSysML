@@ -186,9 +186,9 @@ func (idx *Index) replacedByWorkspace(fqn string, syms []*Symbol) ([]*Symbol, bo
 		return nil, false
 	}
 	read := idx.workspaceOwners(lookup, fqn)
-	// What a loaded document registers under fqn itself stays: a private member, a name holding `::`.
+	// What a loaded document declares under fqn itself stays: a private member, a name holding `::`.
 	for _, sym := range syms {
-		if !idx.bundled(sym) && !slices.Contains(read, sym) {
+		if !idx.bundled(sym) && idx.declaredAt.at(sym) == fqn && !slices.Contains(read, sym) {
 			read = append(read, sym)
 		}
 	}
