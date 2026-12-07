@@ -2,25 +2,25 @@
   "root": "spec-examples",
   "file": "sysml/7.18.2/2.sysml",
   "summary": {
-    "pilotLibraryElements": 0,
+    "pilotLibraryElements": 22,
     "elements": {
-      "matched": 7,
+      "matched": 8,
       "oursOnly": 2,
-      "pilotOnly": 32,
-      "pilotOnlyImplied": 0,
+      "pilotOnly": 83,
+      "pilotOnlyImplied": 34,
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 89,
-      "presentDifferent": 27,
-      "oursMissing": 13,
-      "pilotMissing": 6,
-      "absentBoth": 108,
+      "presentEqual": 96,
+      "presentDifferent": 34,
+      "oursMissing": 14,
+      "pilotMissing": 7,
+      "absentBoth": 116,
       "indeterminate": 0,
       "pilotNondeterministic": 0
     },
     "unkeyedReferences": 3,
-    "extensionProperties": 45,
+    "extensionProperties": 48,
     "duplicateElements": {
       "ours": 0,
       "pilot": 0
@@ -30,8 +30,8 @@
       "pilot": 0
     },
     "unkeyableElements": {
-      "ours": 36,
-      "pilot": 4
+      "ours": 144,
+      "pilot": 88
     }
   },
   "rows": {
@@ -40,7 +40,7 @@
     "Namespace.declaredShortName": [0,0,0,0,1,0,0],
     "Namespace.documentation": [0,0,0,0,1,0,0],
     "Namespace.importedMembership": [0,0,0,0,1,0,0],
-    "Namespace.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Namespace.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Namespace.isLibraryElement": [1,0,0,0,0,0,0],
     "Namespace.member": [1,0,0,0,0,0,0],
     "Namespace.membership": [1,0,0,0,0,0,0],
@@ -57,7 +57,7 @@
     "OwningMembership.declaredShortName": [0,0,0,0,2,0,0],
     "OwningMembership.documentation": [0,0,0,0,2,0,0],
     "OwningMembership.isImplied": [2,0,0,0,0,0,0],
-    "OwningMembership.isImpliedIncluded": [2,0,0,0,0,0,0],
+    "OwningMembership.isImpliedIncluded": [0,2,0,0,0,0,0],
     "OwningMembership.isLibraryElement": [2,0,0,0,0,0,0],
     "OwningMembership.memberElement": [2,0,0,0,0,0,0],
     "OwningMembership.memberElementId": [2,0,0,0,0,0,0],
@@ -85,7 +85,7 @@
     "Package.documentation": [0,0,0,0,1,0,0],
     "Package.filterCondition": [0,0,0,0,1,0,0],
     "Package.importedMembership": [0,0,0,0,1,0,0],
-    "Package.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Package.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Package.isLibraryElement": [1,0,0,0,0,0,0],
     "Package.member": [1,0,0,0,0,0,0],
     "Package.membership": [1,0,0,0,0,0,0],
@@ -164,9 +164,9 @@
     "StateDefinition.ownedRelationship": [1,0,0,0,0,0,0],
     "StateDefinition.ownedRendering": [0,0,0,0,1,0,0],
     "StateDefinition.ownedRequirement": [0,0,0,0,1,0,0],
-    "StateDefinition.ownedSpecialization": [0,0,0,0,1,0,0],
+    "StateDefinition.ownedSpecialization": [1,0,0,0,0,0,0],
     "StateDefinition.ownedState": [0,0,0,0,1,0,0],
-    "StateDefinition.ownedSubclassification": [0,0,0,0,1,0,0],
+    "StateDefinition.ownedSubclassification": [1,0,0,0,0,0,0],
     "StateDefinition.ownedTransition": [0,0,0,0,1,0,0],
     "StateDefinition.ownedUnioning": [0,0,0,0,1,0,0],
     "StateDefinition.ownedUsage": [0,1,0,0,0,0,0],
@@ -193,7 +193,7 @@
     "StateSubactionMembership.declaredShortName": [0,0,0,0,2,0,0],
     "StateSubactionMembership.documentation": [0,0,0,0,2,0,0],
     "StateSubactionMembership.isImplied": [2,0,0,0,0,0,0],
-    "StateSubactionMembership.isImpliedIncluded": [2,0,0,0,0,0,0],
+    "StateSubactionMembership.isImpliedIncluded": [0,2,0,0,0,0,0],
     "StateSubactionMembership.isLibraryElement": [2,0,0,0,0,0,0],
     "StateSubactionMembership.kind": [2,0,0,0,0,0,0],
     "StateSubactionMembership.memberElement": [0,2,0,0,0,0,0],
@@ -218,6 +218,30 @@
     "StateSubactionMembership.source": [0,0,2,0,0,0,0],
     "StateSubactionMembership.target": [0,0,2,0,0,0,0],
     "StateSubactionMembership.textualRepresentation": [0,0,0,0,2,0,0],
-    "StateSubactionMembership.visibility": [2,0,0,0,0,0,0]
+    "StateSubactionMembership.visibility": [2,0,0,0,0,0,0],
+    "Subclassification.aliasIds": [0,0,0,0,1,0,0],
+    "Subclassification.declaredName": [0,0,0,0,1,0,0],
+    "Subclassification.declaredShortName": [0,0,0,0,1,0,0],
+    "Subclassification.documentation": [0,0,0,0,1,0,0],
+    "Subclassification.general": [1,0,0,0,0,0,0],
+    "Subclassification.isImplied": [1,0,0,0,0,0,0],
+    "Subclassification.isImpliedIncluded": [0,1,0,0,0,0,0],
+    "Subclassification.isLibraryElement": [1,0,0,0,0,0,0],
+    "Subclassification.ownedAnnotation": [0,0,0,0,1,0,0],
+    "Subclassification.ownedElement": [0,0,0,0,1,0,0],
+    "Subclassification.ownedRelatedElement": [0,0,0,0,1,0,0],
+    "Subclassification.ownedRelationship": [0,0,0,0,1,0,0],
+    "Subclassification.owner": [0,0,0,1,0,0,0],
+    "Subclassification.owningClassifier": [1,0,0,0,0,0,0],
+    "Subclassification.owningRelatedElement": [1,0,0,0,0,0,0],
+    "Subclassification.owningRelationship": [0,0,0,0,1,0,0],
+    "Subclassification.owningType": [1,0,0,0,0,0,0],
+    "Subclassification.relatedElement": [0,0,1,0,0,0,0],
+    "Subclassification.source": [1,0,0,0,0,0,0],
+    "Subclassification.specific": [1,0,0,0,0,0,0],
+    "Subclassification.subclassifier": [1,0,0,0,0,0,0],
+    "Subclassification.superclassifier": [1,0,0,0,0,0,0],
+    "Subclassification.target": [1,0,0,0,0,0,0],
+    "Subclassification.textualRepresentation": [0,0,0,0,1,0,0]
   }
 }

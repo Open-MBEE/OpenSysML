@@ -55,7 +55,7 @@ func exportOurs(dir string, files []string, skip map[string]bool, libraryKeys id
 	if len(documents) == 0 {
 		return result, nil
 	}
-	alone := result.convertAlone(documents)
+	alone := result.declaredAlone(documents)
 	colliding := collidingIDs(alone)
 	var shared []export.ModelDocument
 	for i, document := range documents {
@@ -64,7 +64,9 @@ func exportOurs(dir string, files []string, skip map[string]bool, libraryKeys id
 		case colliding[i]:
 			result.Colliding++
 			result.file(document.File.Name()).OursColliding = true
-			result.key(alone[i], document.File.Name())
+			if err := result.keyAlone(document); err != nil {
+				return nil, err
+			}
 		default:
 			shared = append(shared, document)
 		}
@@ -74,10 +76,10 @@ func exportOurs(dir string, files []string, skip map[string]bool, libraryKeys id
 			result.key(raw, soleFile(shared))
 		} else {
 			result.Separate = true
-			for i, document := range documents {
-				if alone[i] != nil && !colliding[i] {
-					result.file(document.File.Name()).OursSeparate = true
-					result.key(alone[i], document.File.Name())
+			for _, document := range shared {
+				result.file(document.File.Name()).OursSeparate = true
+				if err := result.keyAlone(document); err != nil {
+					return nil, err
 				}
 			}
 		}
@@ -132,10 +134,11 @@ func (r *oursExport) parseDocuments(dir string, files []string, skip map[string]
 	return documents, nil
 }
 
-// convertAlone converts each document by itself, counting the unconvertible
-// ones, whose entry stays nil.
-func (r *oursExport) convertAlone(documents []export.ModelDocument) [][]map[string]any {
-	alone := make([][]map[string]any, len(documents))
+// declaredAlone is the ids each document declares when converted by itself, nil for an
+// unconvertible one, which is counted. Only the ids are held: a root's conversions together
+// do not fit in memory once each states its implied relationships.
+func (r *oursExport) declaredAlone(documents []export.ModelDocument) [][]string {
+	alone := make([][]string, len(documents))
 	for i, document := range documents {
 		raw, err := convertOurs([]export.ModelDocument{document})
 		if err != nil {
@@ -143,20 +146,34 @@ func (r *oursExport) convertAlone(documents []export.ModelDocument) [][]map[stri
 			r.file(document.File.Name()).OursUnconvertible = true
 			continue
 		}
-		alone[i] = raw
+		ids := make([]string, 0, len(raw))
+		for _, el := range raw {
+			if id, ok := el["@id"].(string); ok {
+				ids = append(ids, id)
+			}
+		}
+		alone[i] = ids
 	}
 	return alone
 }
 
+// keyAlone keys a document's conversion by itself, which declaredAlone found convertible.
+func (r *oursExport) keyAlone(document export.ModelDocument) error {
+	raw, err := convertOurs([]export.ModelDocument{document})
+	if err != nil {
+		return fmt.Errorf("convert %s alone: %w", document.File.Name(), err)
+	}
+	r.key(raw, document.File.Name())
+	return nil
+}
+
 // collidingIDs marks the documents whose elements declare an id another
 // document declares too.
-func collidingIDs(alone [][]map[string]any) []bool {
+func collidingIDs(alone [][]string) []bool {
 	declaring := make(map[string][]int)
-	for i, raw := range alone {
-		for _, el := range raw {
-			if id, ok := el["@id"].(string); ok {
-				declaring[id] = append(declaring[id], i)
-			}
+	for i, ids := range alone {
+		for _, id := range ids {
+			declaring[id] = append(declaring[id], i)
 		}
 	}
 	colliding := make([]bool, len(alone))
@@ -190,7 +207,7 @@ func soleFile(documents []export.ModelDocument) string {
 
 // convertOurs writes the documents as one API-JSON array and decodes it.
 func convertOurs(documents []export.ModelDocument) ([]map[string]any, error) {
-	graph, err := export.ModelElementGraphWith(documents, export.IDQualifiedName)
+	graph, _, err := export.ModelElementGraphIncludingImplied(documents, export.IDQualifiedName)
 	if err != nil {
 		return nil, err
 	}

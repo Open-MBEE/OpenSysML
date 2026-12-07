@@ -116,9 +116,10 @@ public final class ExportJSON extends SysMLUtil {
 
     private void exportInputs() throws IOException {
         // Run the pilot's model transformation first, as its validation does before an export,
-        // without adding implied relationships as elements; the traversal otherwise adds them
-        // while it iterates.
-        transformAll(false);
+        // adding the implied relationships as elements, which the differential compares with
+        // this repository's; done up front because the traversal otherwise adds them while it
+        // iterates.
+        transformAll(true);
         for (Input input : inputs) {
             String rel = display(input.file);
             JsonElement elements;

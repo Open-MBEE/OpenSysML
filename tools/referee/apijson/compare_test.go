@@ -427,3 +427,41 @@ func TestDeclaredNondeterminismIsEvidencedAndRecorded(t *testing.T) {
 		}
 	}
 }
+
+// Both sides include their implied relationships as elements, so the ones a
+// declaration implies are matched and compared like the written ones.
+func TestProbeMatchesImpliedRelationshipsAcrossSides(t *testing.T) {
+	ours, document := probeSides(t)
+	pilot := pilotElements(t, document)
+	pilotImplied := make(map[string]bool)
+	for _, e := range pilot {
+		if e.Implied {
+			pilotImplied[e.Key] = true
+		}
+	}
+	matched := make(map[string]bool)
+	for _, e := range ours.Elements {
+		if e.Props["isImplied"] == true && pilotImplied[e.Key] {
+			matched[e.Key] = true
+		}
+	}
+	for _, want := range []string{
+		"Derived Probe::Vehicle/Subclassification[0]",
+		"Derived Probe::Rationale/Subclassification[0]",
+		"Derived Probe::Vehicle::mass/Subsetting[0]",
+		"Derived Probe::Vehicle::mass/TypeFeaturing[0]",
+	} {
+		if !matched[want] {
+			t.Errorf("implied relationship %s is not on both sides; ours and the pilot's share %v", want, matched)
+		}
+	}
+	c := newComparison()
+	elements, _ := c.compareRoot("probe", ours.Elements, pilot)
+	if elements.PilotOnlyImplied >= len(pilotImplied) {
+		t.Fatalf("%d of the pilot's %d implied relationships are unmatched", elements.PilotOnlyImplied, len(pilotImplied))
+	}
+	row, ok := rowFor(c.scorecard(), "Subclassification", "specific")
+	if !ok || row.PresentEqual < 2 {
+		t.Errorf("(Subclassification, specific): want the two implied specializations present-equal, got %+v", row)
+	}
+}
