@@ -37,6 +37,10 @@ type Options struct {
 	// BreakStatements lays each statement of a body out on its own line; a body
 	// without statements, an expression body and an end-of-line note stay put.
 	BreakStatements bool
+	// KeptLines, when set, reports whether the caller takes 0-based source line n
+	// from the result; a comment whose first line it leaves as written re-indents
+	// against that line rather than against its formatted form.
+	KeptLines func(line int) bool
 }
 
 // DefaultOptions matches the indentation used by the models in examples/.
@@ -60,7 +64,11 @@ func Source(name string, src []byte, opts Options) ([]byte, error) {
 		opts.IndentWidth = DefaultOptions.IndentWidth
 	}
 	toks := tokenize(name, src)
-	out := (&formatter{src: src, opts: opts, nl: source.DominantNewline(src)}).run(toks)
+	f := &formatter{src: src, opts: opts, nl: source.DominantNewline(src)}
+	if opts.KeptLines != nil {
+		f.lines = source.NewLineIndex(src)
+	}
+	out := f.run(toks)
 	if !sameTokens(src, toks, out, tokenize(name, out)) {
 		return src, ErrNotIdempotent
 	}
@@ -85,7 +93,8 @@ type formatter struct {
 
 	buf   bytes.Buffer
 	depth int
-	nl    string // line ending to emit
+	nl    string            // line ending to emit
+	lines *source.LineIndex // src's lines, when opts.KeptLines asks for them
 
 	atLineStart bool // nothing written on the current line yet
 	pendingNL   int  // newlines seen since the last emitted token
@@ -221,9 +230,14 @@ func (f *formatter) reindentComment(tok lexer.Token, text string) string {
 	if len(lines) == 1 {
 		return text
 	}
-	out, before := f.buf.Bytes(), f.src[:tok.Span.Offset]
-	line := string(out[bytes.LastIndexByte(out, '\n')+1:])
-	shift := f.column(line) - f.column(string(before[bytes.LastIndexByte(before, '\n')+1:]))
+	before := f.src[:tok.Span.Offset]
+	opener := string(before[bytes.LastIndexByte(before, '\n')+1:])
+	line := opener
+	if f.opts.KeptLines == nil || f.opts.KeptLines(f.lines.PosAt(tok.Span.Offset).Line-1) {
+		out := f.buf.Bytes()
+		line = string(out[bytes.LastIndexByte(out, '\n')+1:])
+	}
+	shift := f.column(line) - f.column(opener)
 	indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
 	star := f.column(indent) + strings.IndexByte(text, '*')
 	for i, l := range lines[1:] {
