@@ -842,6 +842,34 @@ internal static class Rendering
         };
     }
 
+    /// <summary>What a draw.io import made: its edits, what the file left alone, and the notation and model; a dry run answers no model.</summary>
+    internal static Wire.ImportDiagramResponse DiagramImportResult(DiagramImportResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return new Wire.ImportDiagramResponse
+        {
+            View = result.View,
+            Edits =
+            {
+                result.Edits.Select(edit => new Wire.DiagramEdit
+                {
+                    Kind = edit.Kind,
+                    Target = edit.Target,
+                    NewName = edit.NewName ?? string.Empty,
+                    Label = edit.Label ?? string.Empty,
+                    Cell = edit.Cell,
+                }),
+            },
+            Unmatched = { result.Unmatched },
+            Unknown = { result.Unknown },
+            Deleted = { result.Deleted },
+            Notices = { result.Notices },
+            Documents = { result.Documents.Select(document => new Wire.EditedDocument { Name = document.Name, Content = document.Content }) },
+            Content = result.Content ?? string.Empty,
+            ModelHash = result.Model?.Hash ?? string.Empty,
+        };
+    }
+
     /// <summary>An import the model refused, in band: why, and the diagnostics behind it.</summary>
     internal static Wire.ImportDataResponse ImportResult(ModelException refused)
     {

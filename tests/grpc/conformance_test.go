@@ -246,6 +246,12 @@ type conformanceCase struct {
 	// every import; ExpectedContent (shared with ApplyEdits) the edited model.
 	ExpectedAssignments []string `json:"expected_assignments,omitempty"`
 
+	// ImportDiagram: the element whose cell is moved in the view's draw.io export
+	// before it is imported, and the edits answered as "Kind target", in order.
+	DiagramMove   string   `json:"diagram_move,omitempty"`
+	DiagramInline bool     `json:"diagram_inline,omitempty"`
+	ExpectedEdits []string `json:"expected_edits,omitempty"`
+
 	// CompareResults: the results index as JSON, the configurations selected,
 	// and how the runs draw.
 	Results         string            `json:"results,omitempty"`
@@ -505,6 +511,8 @@ func runGRPCConformanceCase(t *testing.T, dir, caseName string) {
 		runRecordRunCase(t, srv, ctx, parseResp.ModelHash, tc)
 	case "ImportData":
 		runImportDataCase(t, srv, ctx, parseResp.ModelHash, tc)
+	case "ImportDiagram":
+		runImportDiagramCase(t, srv, ctx, parseResp.ModelHash, tc)
 	case "CompareResults":
 		runCompareResultsCase(t, srv, ctx, parseResp.ModelHash, tc)
 	case "CheckBehavior":

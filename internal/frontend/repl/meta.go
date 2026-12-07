@@ -141,6 +141,7 @@ const (
 	cmdAnalysis       = "%analysis"
 	cmdRecord         = "%record"
 	cmdImport         = "%import"
+	cmdImportDiagram  = "%import-diagram"
 	cmdInvoke         = "%invoke"
 	cmdSweep          = "%sweep"
 	cmdSamples        = "%samples"
@@ -278,6 +279,7 @@ var metaCommandTable = []metaCommand{
 	{name: cmdAnalysis, effect: Executes, group: groupBehavioral, args: argInvocation, desc: "run an analysis case and report its outputs and the verdict of its objective; arguments bind its inputs and an object is its subject"},
 	{name: cmdRecord, effect: Executes, group: groupBehavioral, args: "<name>[(<args>)] [<object>] [into <package>]", desc: "run an analysis case as %analysis does and record the run into the model as AnalysisRecords elements, into the package named or a Records package beside the case's"},
 	{name: cmdImport, effect: Shapes, group: groupBehavioral, args: "<file> [map <file>] [format csv|tsv|json|jsonl] [dry-run]", desc: "set feature values from a CSV, TSV, JSON or JSON Lines file, one row per element: an element column names it and each other column a feature, `mass [kg]` with its unit; a feature the element inherits is redefined in its body, and a value the model refuses imports nothing"},
+	{name: cmdImportDiagram, effect: Shapes, group: groupBehavioral, args: "<file> [view <name>] [inline] [dry-run]", desc: "write the edits of a draw.io file back into the model: a file `%render <view> drawio` wrote and draw.io edited, whose moved, resized, restyled, rerouted and renamed cells become the view's layout metadata and the elements' names; `view` picks the page of a file with several, `inline` puts each placement on its element, and `dry-run` lists the edits and leaves the model as it was"},
 	{name: cmdSweep, effect: Executes, group: groupBehavioral, args: "<name>[(<args>)] [<object>] <p>=<from>..<to>[:<step>]...", desc: "run an analysis case or calc once per value of each range, one run per row of the cartesian product, and print the table"},
 	{name: cmdSamples, effect: Executes, group: groupBehavioral, args: "<n> <seed> <name>[(<args>)] [<object>] <p>=<from>..<to>...", desc: "run an analysis case or calc over <n> values drawn uniformly from each range with the given seed, and print the table"},
 	{name: cmdRuns, effect: Executes, group: groupBehavioral, args: "<n> [<seed>] <action> [<observable>...]", desc: "run an action <n> times, each run's modeled randomness seeded from the given seed — left out under %draws min, max or average — and print the table of the observables with each one's distribution"},
@@ -825,6 +827,8 @@ func (s *Session) metaModelCommand(fields []string, line string) (metaResult, bo
 		return metaOut(s.doRecord(strings.TrimPrefix(strings.TrimSpace(line), cmdRecord))), true
 	case cmdImport:
 		return metaOut(s.doImport(strings.TrimPrefix(strings.TrimSpace(line), cmdImport))), true
+	case cmdImportDiagram:
+		return metaOut(s.doImportDiagram(strings.TrimPrefix(strings.TrimSpace(line), cmdImportDiagram))), true
 	case cmdSweep:
 		if len(fields) < 2 {
 			return metaOut(s.usage(sweepUsage), false, nil), true

@@ -154,6 +154,8 @@ type Renderer struct {
 	model    *semantics.Model
 	resolver *resolve.Resolver
 	text     SourceText
+	// pictureGuard is the PictureGuard of every rendering made (SetPictureGuard).
+	pictureGuard func(path string) error
 	// treeDepthBound overrides the containment depth bound when set; tests only.
 	treeDepthBound int
 	// depth, when set, overrides the depth every view states (SetDepth).
@@ -624,6 +626,8 @@ type Rendering struct {
 	// Pictures are the pictures drawn on the canvas, in the order the view
 	// states them; a later one is drawn over an earlier one it overlaps.
 	Pictures []Picture
+	// PictureGuard refuses a picture's file before anything opens it; nil refuses none.
+	PictureGuard func(path string) error `json:"-"`
 	// Frame is the view frame (§8.2.3.26) drawn round a graph-shaped rendering
 	// of a view; nil for a frameless rendering.
 	Frame *Frame

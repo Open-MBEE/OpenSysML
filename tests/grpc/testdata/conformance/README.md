@@ -28,7 +28,9 @@ forms from the service's response.
 | `form`, `palette`, `style`, `lines`, `direction`, `link`, `unplaced` | RenderView | the form to write the rendering in and the writer options it is written under; no `form` writes none and the response's `text` must be empty |
 | `expected_text`, `expected_text_contains` | RenderView | the text written, whole or as the parts it must hold; a case stating a `form` states one of them |
 | `expected_error_code` | RenderView | the status code a refusal stated by `expected_error` carries, as Connect names it (`invalid_argument`) |
-| `rpc` | all | `GetSymbol`, `Evaluate`, `Instantiate`, `ExecuteAction`, `ExecuteState`, `ApplyEdits`, `RunDocumentQuery`, `EvaluateCalc`, `ImportData` or `CompareResults` |
+| `rpc` | all | `GetSymbol`, `Evaluate`, `Instantiate`, `ExecuteAction`, `ExecuteState`, `ApplyEdits`, `RunDocumentQuery`, `EvaluateCalc`, `ImportData`, `ImportDiagram` or `CompareResults` |
+| `view`, `diagram_move`, `diagram_inline`, `import_dry_run` | ImportDiagram | the view exported as draw.io, the element whose cell is moved down before the file is imported (none: the export as written), whether the annotations go beside the elements, and whether to report without changing the model |
+| `expected_edits` | ImportDiagram | the edits as `Kind target`, in order; `expected_content` is the edited model, also answered by a dry run |
 | `imports`, `import_dry_run` | ImportData | the imports (`name`, `content`, optional `import_format` and `import_map`), in order, and whether to report without changing the model |
 | `expected_assignments` | ImportData | the assignments' descriptions over every import, in order; `expected_content` is the edited model, `expected_error` a refusal that leaves it unchanged |
 | `results`, `actions`, `runs`, `seed`, `observe` | CompareResults | the results index as JSON, the configurations selected, the runs per configuration, the seed and stored-name → feature pairs |

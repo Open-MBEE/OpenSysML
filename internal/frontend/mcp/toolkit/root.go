@@ -125,6 +125,59 @@ func (r Root) Resolve(path string, opts ...Option) (Resolved, error) {
 	return res, nil
 }
 
+// Opens is nil when the file the operating system opens for path lies under the root as it was
+// when the server started, a relative path taken from the working directory. The path is read as
+// the system reads it: a `..` after a link leaves the link's target, so nothing is cleaned first.
+func (r Root) Opens(path string) error {
+	if !filepath.IsAbs(path) {
+		cwd, err := os.Getwd()
+		if err != nil {
+			return err
+		}
+		path = cwd + string(filepath.Separator) + path
+	}
+	opened, err := openedPath(path)
+	if err != nil {
+		return fmt.Errorf("resolving %s: %w", path, err)
+	}
+	if !Under(r.Real, opened) {
+		return fmt.Errorf("%s is %s, outside the workspace root %s", path, opened, r.Dir)
+	}
+	return nil
+}
+
+// openedPath follows the links of the longest prefix of path that exists, each `..` applied
+// where the links before it lead, and keeps the rest as written. A dangling link is an error:
+// where a file under it would be is not told from its spelling.
+func openedPath(path string) (string, error) {
+	rest := ""
+	for p := path; ; {
+		resolved, err := filepath.EvalSymlinks(p)
+		if err == nil {
+			return filepath.Join(resolved, rest), nil
+		}
+		if !(errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)) {
+			return "", err
+		}
+		if info, lerr := os.Lstat(p); lerr == nil && info.Mode()&fs.ModeSymlink != 0 {
+			return "", fmt.Errorf("%s is a link to no file", p)
+		}
+		end := len(p)
+		for end > 0 && os.IsPathSeparator(p[end-1]) {
+			end--
+		}
+		cut := end
+		for cut > 0 && !os.IsPathSeparator(p[cut-1]) {
+			cut--
+		}
+		if cut <= len(filepath.VolumeName(p)) || cut == end {
+			return "", err
+		}
+		rest = filepath.Join(p[cut:end], rest)
+		p = p[:cut]
+	}
+}
+
 // Under reports whether path lies under root (or is root), both absolute and
 // clean. It judges the spelling only: follow symlinks first where they matter.
 func Under(root, path string) bool {

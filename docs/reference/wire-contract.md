@@ -2956,6 +2956,27 @@ holds; unset on a dry run), `diagnostics` and `error`. A request with no `import
 `content` and `model_hash` unset and the model unchanged. The service advertises this method as
 the `import_data` capability, and one without it refuses the call with `UNIMPLEMENTED`.
 
+## `ImportDiagram`
+
+`ImportDiagram` writes the edits of a draw.io file back into the model: what
+`sysml -import-diagram` does, as data. `ImportDiagramRequest` carries `model_hash`, `content` (the
+text of a file `RenderView` wrote with `form` `drawio` and draw.io edited since), `view` (the page
+to import when the file has several; the one page's view when empty), `inline` (each placement
+written on its element rather than in the view's body), `dry_run` and `accept_documents`.
+`ImportDiagramResponse` carries `view` (the view imported into), `edits` (one `DiagramEdit` per
+edit applied: `kind`, `target` — the element, an edge's ends, or empty for the page — `new_name`
+for a rename, `label`, the cell's label, and `cell`, its id in the file), `unmatched` (elements
+the file names that the rendering lacks), `unknown` (ids of cells naming no element), `deleted`
+(elements removed from the file, which stay in the model), `notices` (what was left alone and
+why, a refused rename among them), `documents` (`EditedDocument`), `content` (a one-document
+model's edited text), `model_hash` (the imported model the service now holds; unset on a dry run
+and when nothing differs), `diagnostics` and `error`. A request without `model_hash` or `content`,
+a file that is not a draw.io export, and a `view` the file has no page of are `INVALID_ARGUMENT`;
+a model the service no longer holds is `NOT_FOUND`. A rename the model refuses is dropped into
+`notices` and the other edits are applied; any other refusal is answered in band through `error`
+with `content` and `model_hash` unset and the model unchanged. The service advertises this method
+as the `import_diagram` capability, and one without it refuses the call with `UNIMPLEMENTED`.
+
 ## `CompareResults`
 
 `CompareResults` runs the configurations a SysML v1 tool's results index names and tables the
