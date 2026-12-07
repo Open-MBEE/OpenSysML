@@ -167,3 +167,65 @@ func TestSymbolOfAPrivateLibraryNameIsNotAnsweredByItsElement(t *testing.T) {
 		}
 	}
 }
+
+// An element held by its id alone answers under the id asked and names the owner it states by the id the
+// reader holds it under, in a model read without one of its documents as in one read whole.
+func TestSymbolOfAMintedIDInAModelReadWithoutADocument(t *testing.T) {
+	const loop = "package Ok { action def A { action w while true { action x; } } }"
+	inline := func(name, content string) *pb.SourceDocument {
+		return &pb.SourceDocument{Source: &pb.SourceDocument_Content{Content: content}, Name: name}
+	}
+	for _, tc := range []struct {
+		name      string
+		documents []*pb.SourceDocument
+		excluded  int
+	}{
+		{"whole", []*pb.SourceDocument{inline("ok.sysml", loop)}, 0},
+		{"a document with a syntax error", []*pb.SourceDocument{inline("ok.sysml", loop), inline("bad.sysml", "package Bad { part def ; ; }}")}, 1},
+		{"a document declaring the same package", []*pb.SourceDocument{inline("ok.sysml", loop), inline("ok2.sysml", "package Ok { part q; }")}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := mustNewService(t, 10)
+			parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: tc.documents})
+			if err != nil {
+				t.Fatalf("ParseSources: %v", err)
+			}
+			r := &elementPropertiesReader{t: t, srv: srv, hash: parsed.ModelHash}
+			for id, owner := range map[string]string{
+				"Ok__A__w___400__x":    "",
+				"Ok__A__w___400__x_om": "Ok__A__w_loopBody",
+				"Ok__A__w_loopBody":    "Ok::A::w",
+			} {
+				for _, lookup := range idLookups {
+					for _, properties := range [][]string{nil, {"owner"}} {
+						got := readSymbol(t, r, id, lookup, properties...)
+						if got.Symbol == nil || got.Symbol.Id != id || got.Symbol.OwnerId != owner || len(got.ExcludedDocuments) != tc.excluded {
+							t.Errorf("GetSymbol(%s, %v, %v) = %+v; want id %s, owner_id %s and %d excluded", id, lookup, properties, got, id, owner, tc.excluded)
+							continue
+						}
+						if owner == "" {
+							// A member of the loop's body states no owner of its own.
+							continue
+						}
+						if read := readSymbol(t, r, got.Symbol.OwnerId, lookup); read.Symbol == nil || read.Symbol.Id != owner {
+							t.Errorf("GetSymbol(%s, %v) = %+v; want the owner of %s", owner, lookup, read, id)
+						}
+					}
+				}
+			}
+		})
+	}
+}
+
+// A multiplicity is held by its minted id alone, which is the id it answers under.
+func TestSymbolOfAMintedMultiplicityAnswersUnderItsID(t *testing.T) {
+	r := parseForElementProperties(t, "package U { part def P { part a[2]; } }\n")
+	const id = "U__P__a_pmultiplicity"
+	for _, lookup := range idLookups {
+		for _, properties := range [][]string{nil, {"owner"}} {
+			if got := readSymbol(t, r, id, lookup, properties...); got.Symbol == nil || got.Symbol.Id != id || got.Symbol.OwnerId != "U::P::a" {
+				t.Errorf("GetSymbol(%s, %v, %v) = %+v; want id %s owned by U::P::a", id, lookup, properties, got, id)
+			}
+		}
+	}
+}

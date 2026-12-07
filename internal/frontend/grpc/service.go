@@ -1301,6 +1301,7 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 	syms := s.lookupSymbol(cached, req)
 	// An element that is no member of any scope is held by its id alone, which a name does not read.
 	byIDAlone := len(syms) == 0 && derived && !s.looksUpSymbolByName(req)
+	heldByID := false
 	if byIDAlone {
 		if reader == nil {
 			reader = cached.elementReader()
@@ -1310,7 +1311,7 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 		}
 		if reader.idsRefusal == nil {
 			if sym, ok := reader.ids.Symbol(req.SymbolId); ok {
-				syms = []*symbols.Symbol{sym}
+				syms, heldByID = []*symbols.Symbol{sym}, true
 			}
 		}
 	}
@@ -1349,9 +1350,12 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 	info := s.symbolToProtoWith(syms[0], cached.SymbolContext(), opts)
 	resp := &pb.SymbolResponse{Symbol: info}
 	if reader != nil {
-		if info.Id == "" {
+		if info.Id == "" || heldByID {
 			// Found by the reader's id alone, which is the one it reads again under.
 			info.Id = req.SymbolId
+		}
+		if heldByID && info.OwnerId == "" {
+			info.OwnerId = reader.ownerID(syms[0])
 		}
 		if len(req.Properties) > 0 {
 			info.Properties = reader.symbolProperties(syms[0], info.Id, req.Properties)
