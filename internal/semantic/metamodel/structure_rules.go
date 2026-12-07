@@ -6442,15 +6442,7 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 					return Value{}, true, false
 				}
 				value := elementValue(ElementOf(target))
-				alreadyOwned := false
-				for _, owned := range values {
-					if owned.Kind == ElementValue &&
-						sameStructureElement(owned.Element, value.Element, e.options.Structure) {
-						alreadyOwned = true
-						break
-					}
-				}
-				if !alreadyOwned {
+				if !e.containsStructureElement(values, value.Element) {
 					values = append(values, value)
 				}
 			}
@@ -6462,6 +6454,33 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 			return Value{}, true, false
 		}
 		values = append(values, implied...)
+	}
+
+	// Semantic metadata makes its feature subset the baseType it names, with no Subsetting stated (KerML 8.3.4.12.3).
+	var metadataTypes []Value
+	metadataBases, ok := e.structureSemanticMetadataBases(element)
+	if !ok {
+		return Value{}, true, false
+	}
+	for _, base := range metadataBases {
+		if isFeature, known := e.isMetaclass(base, "Feature"); !known {
+			return Value{}, true, false
+		} else if !isFeature {
+			continue
+		}
+		types, handled, ok := e.structureFeatureTypesFrom(base, visiting)
+		if !handled || !ok {
+			return Value{}, true, false
+		}
+		metadataTypes = append(metadataTypes, types.Values...)
+	}
+	for _, typ := range metadataTypes {
+		if typ.Kind != ElementValue {
+			return Value{}, true, false
+		}
+		if !e.containsStructureElement(values, typ.Element) {
+			values = append(values, typ)
+		}
 	}
 
 	if len(chaining.Values) > 0 {
@@ -6476,6 +6495,21 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 		values = append(values, types.Values...)
 	}
 	return e.mostSpecificFeatureTypes(values)
+}
+
+// containsStructureElement reports whether values holds element, in the form the structure gave it or as its symbol.
+func (e *Evaluator) containsStructureElement(values []Value, element Element) bool {
+	symbol := e.structureElementSymbol(element)
+	for _, value := range values {
+		if value.Kind != ElementValue {
+			continue
+		}
+		if sameStructureElement(value.Element, element, e.options.Structure) ||
+			symbol != nil && e.structureElementSymbol(value.Element) == symbol {
+			return true
+		}
+	}
+	return false
 }
 
 func (e *Evaluator) mostSpecificFeatureTypes(values []Value) (Value, bool, bool) {

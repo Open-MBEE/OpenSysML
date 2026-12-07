@@ -355,7 +355,7 @@ func (m *Model) derivationDefinitionEnds(sym *symbols.Symbol) []derivationEnd {
 
 func (m *Model) requirementTypes(feature *symbols.Symbol) []*symbols.Symbol {
 	var out []*symbols.Symbol
-	for _, typ := range m.FeatureTypeSet(feature) {
+	for _, typ := range m.TypedFeatureTypes(feature) {
 		if m.conformsToLibrary(typ, "Requirements::RequirementCheck") {
 			out = append(out, typ)
 		}
