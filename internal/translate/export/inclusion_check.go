@@ -51,8 +51,8 @@ func (r *InclusionRecord) Current(exported []byte, format string, reader Inclusi
 	return nil
 }
 
-// Inclusion is what inclusion added to one export: the digest of the statements of each element it
-// added, by the element's IRI, beside the digest of the model as written.
+// Inclusion is what inclusion added to one export: the digest of the statements it added of each
+// element, an added one or a written one that owns one, by IRI, beside the digest of the model as written.
 type Inclusion struct {
 	ModelDigest string
 	Elements    map[string]string
@@ -67,8 +67,8 @@ func ReadInclusion(exported []byte, format string) (*Inclusion, error) {
 	return &Inclusion{ModelDigest: parts.model, Elements: parts.elements}, nil
 }
 
-// InclusionDifferences is how the elements inclusion added to an export differ from those the model
-// implies when it is analyzed again, each list the elements' IRIs in order.
+// InclusionDifferences is how what inclusion added to an export differs from what the model implies
+// when it is analyzed again, each list the IRIs of the elements the statements are of, in order.
 type InclusionDifferences struct {
 	// Missing are implied by the model and absent from the export, Unrequired in the export and not
 	// implied by the model, Changed in both with different statements.
@@ -92,8 +92,8 @@ func (d InclusionDifferences) Lines() []string {
 		how      string
 		elements []string
 	}{
-		{"the model implies it and the input leaves it out", d.Missing},
-		{"the input includes it and the model does not imply it", d.Unrequired},
+		{"the model implies statements of it and the input makes none of them", d.Missing},
+		{"the input includes statements of it and the model implies none", d.Unrequired},
 		{"the input states it differently from what the model implies", d.Changed},
 	} {
 		for _, element := range group.elements {

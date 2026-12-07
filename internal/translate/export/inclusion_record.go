@@ -101,7 +101,7 @@ func SourceDigest(data []byte) string { return sha256Digest(data) }
 type includedParts struct {
 	model, relationships string
 	members              []string
-	// elements is the digest of the statements of each element inclusion added, by its IRI.
+	// elements is the digest of the statements inclusion added, by the IRI of the element they are of.
 	elements map[string]string
 	// subjects is each element of the export by its id (scopedID), as the export's form reads back.
 	subjects map[string]string
@@ -151,17 +151,18 @@ func readIncludingExport(exported []byte, format string) (*includedParts, error)
 			parts.members = append(parts.members, iri)
 		}
 	}
-	parts.elements = elementDigests(graph, metaclasses)
+	parts.elements = addedDigests(graph, kept)
 	slices.Sort(parts.members)
 	return parts, nil
 }
 
-// elementDigests is the digest of the statements graph makes of each subject among added.
-func elementDigests(graph *rdf.Graph, added map[string]string) map[string]string {
+// addedDigests is the digest of the statements of graph that are not among kept (sorted lines), by subject.
+func addedDigests(graph *rdf.Graph, kept []string) map[string]string {
 	lines := map[string][]string{}
 	for _, t := range graph.Triples() {
-		if _, ok := added[t.Subject.Value]; ok {
-			lines[t.Subject.Value] = append(lines[t.Subject.Value], "<"+t.Predicate.Value+"> "+canonicalTerm(t.Object))
+		statement := "<" + t.Predicate.Value + "> " + canonicalTerm(t.Object)
+		if _, ok := slices.BinarySearch(kept, "<"+t.Subject.Value+"> "+statement+" ."); !ok {
+			lines[t.Subject.Value] = append(lines[t.Subject.Value], statement)
 		}
 	}
 	out := make(map[string]string, len(lines))

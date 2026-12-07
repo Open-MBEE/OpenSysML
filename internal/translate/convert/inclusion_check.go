@@ -13,6 +13,8 @@ import (
 type InclusionInput struct {
 	// Record is the inclusion record that came with the input (export.InclusionRecord); nil when none did.
 	Record []byte
+	// Unread is why a record that came with the input could not be read; it makes the input unverified.
+	Unread error
 	// Refuse fails the conversion of an input whose record is missing or stale (*UnverifiedInclusionError)
 	// instead of analyzing the model again.
 	Refuse bool
@@ -65,6 +67,9 @@ func (opts Options) checkInclusion(name string, data []byte, graph *rdf.Graph, f
 
 // unverifiedInclusion is why the record that came with data does not vouch for it, or nil when it does.
 func (opts Options) unverifiedInclusion(data []byte, from Format) error {
+	if opts.Inclusion.Unread != nil {
+		return opts.Inclusion.Unread
+	}
 	if opts.Inclusion.Record == nil {
 		return export.ErrNoInclusionRecord
 	}
