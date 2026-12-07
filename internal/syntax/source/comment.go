@@ -42,9 +42,9 @@ func CommentBodyOffsets(raw string) (body string, offsets []int) {
 		}
 	}
 	lines = append(lines, line)
-	lines[0] = trimLeftMapped(lines[0], commentSpace)
+	lines[0] = trimLeftMapped(lines[0], CommentSpace)
 	for i, line := range lines[1:] {
-		line = trimLeftMapped(line, commentSpace)
+		line = trimLeftMapped(line, CommentSpace)
 		if len(line) > 0 && line[0].b == '*' {
 			line = line[1:]
 			if len(line) > 0 && line[0].b == ' ' {
@@ -111,8 +111,8 @@ func lineBreaks(raw string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(raw, "\r\n", "\n"), "\r", "\n")
 }
 
-// commentSpace is the white space other than line terminators (KerML 1.1 §8.2.2.1).
-const commentSpace = " \t\f"
+// CommentSpace is the white space other than line terminators (KerML 1.1 §8.2.2.1).
+const CommentSpace = " \t\f"
 
 // CommentText writes a REGULAR_COMMENT whose CommentBody is body, its later
 // lines opening with the ` * ` margin under indent. False for a body no comment
@@ -127,7 +127,7 @@ func CommentText(body, indent string) (string, bool) {
 	lines := strings.Split(body, "\n")
 	var b strings.Builder
 	b.WriteString("/*")
-	if lines[0] != "" && strings.TrimLeft(lines[0], commentSpace) == lines[0] {
+	if lines[0] != "" && strings.TrimLeft(lines[0], CommentSpace) == lines[0] {
 		b.WriteString(" " + lines[0])
 		lines = lines[1:]
 	}

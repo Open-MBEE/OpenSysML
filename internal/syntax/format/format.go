@@ -181,6 +181,10 @@ func (f *formatter) emit(tok lexer.Token) {
 	}
 	text := f.text(tok)
 	if !keepsLineEndings(tok.Kind) {
+		text = normalizeNewlines(text, "\n")
+		if isBlockComment(tok.Kind) {
+			text = f.reindentComment(tok, text)
+		}
 		text = normalizeNewlines(text, f.nl)
 	}
 	f.buf.WriteString(text)
@@ -204,10 +208,59 @@ func (f *formatter) emit(tok lexer.Token) {
 	}
 	f.trackAnnotation(tok)
 	if i := strings.LastIndexByte(text, '\n'); i >= 0 {
-		// A multi-line note, block comment or string literal is emitted
-		// verbatim; the tokens after it start from wherever it ended.
+		// A multi-line string literal is emitted verbatim, a note or block
+		// comment re-indented; the tokens after it start from wherever it ended.
 		f.atLineStart = strings.TrimSpace(text[i+1:]) == ""
 	}
+}
+
+// reindentComment puts a comment's `*` lines one column in from its first line's
+// indent and shifts the others with it: white space a body drops (KerML 8.2.3.3.2).
+func (f *formatter) reindentComment(tok lexer.Token, text string) string {
+	lines := strings.Split(text, "\n")
+	if len(lines) == 1 {
+		return text
+	}
+	out, before := f.buf.Bytes(), f.src[:tok.Span.Offset]
+	line := string(out[bytes.LastIndexByte(out, '\n')+1:])
+	shift := f.column(line) - f.column(string(before[bytes.LastIndexByte(before, '\n')+1:]))
+	indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+	star := f.column(indent) + strings.IndexByte(text, '*')
+	for i, l := range lines[1:] {
+		body := strings.TrimLeft(l, source.CommentSpace)
+		col := f.column(l[:len(l)-len(body)]) + shift
+		switch {
+		case body == "":
+			lines[i+1] = ""
+			continue
+		case body[0] == '*':
+			col = star
+		}
+		lines[i+1] = f.padTo(indent, col) + body
+	}
+	return strings.Join(lines, "\n")
+}
+
+// column is the width of s at the start of a line, a tab advancing to the next
+// multiple of IndentWidth as the formatter's own tab indentation does.
+func (f *formatter) column(s string) int {
+	col := 0
+	for i, segment := range strings.Split(s, "\t") {
+		if i > 0 {
+			col += f.opts.IndentWidth - col%f.opts.IndentWidth
+		}
+		col += source.DisplayWidth(segment)
+	}
+	return col
+}
+
+// padTo pads indent, the indentation of a comment's first line, with spaces to
+// col; a line left of that indentation is indented with spaces alone.
+func (f *formatter) padTo(indent string, col int) string {
+	if w := f.column(indent); col >= w {
+		return indent + strings.Repeat(" ", col-w)
+	}
+	return strings.Repeat(" ", max(col, 0))
 }
 
 // trailingNewlines counts the line endings already at the end of the buffer; a
@@ -324,6 +377,12 @@ func (f *formatter) atStatementStart() bool {
 // annotationKeywords open an element whose `/* */` body ends it.
 var annotationKeywords = map[string]bool{"doc": true, "comment": true, "rep": true, "language": true}
 
+// isBlockComment reports whether k can span lines and is not a literal: a
+// `/* */` comment or a `//* */` note.
+func isBlockComment(k lexer.Kind) bool {
+	return k == lexer.RegularComment || k == lexer.MLNote
+}
+
 func isComment(k lexer.Kind) bool {
 	switch k {
 	case lexer.SLNote, lexer.MLNote, lexer.RegularComment:
@@ -425,6 +484,9 @@ func sameText(kind lexer.Kind, a, b []byte) bool {
 	if bytes.Equal(a, b) {
 		return true
 	}
+	if isBlockComment(kind) {
+		return dropLineIndents(a) == dropLineIndents(b)
+	}
 	if !bytes.Contains(a, crlf) && !bytes.Contains(b, crlf) {
 		return false
 	}
@@ -438,4 +500,14 @@ func trimLineEnd(text []byte) []byte {
 		return trimmed
 	}
 	return bytes.TrimSuffix(text, lf)
+}
+
+// dropLineIndents is a comment's text with line endings normalized and the white
+// space opening each line but its first removed: what reindentComment rewrites.
+func dropLineIndents(text []byte) string {
+	lines := strings.Split(normalizeNewlines(string(text), "\n"), "\n")
+	for i := 1; i < len(lines); i++ {
+		lines[i] = strings.TrimLeft(lines[i], source.CommentSpace)
+	}
+	return strings.Join(lines, "\n")
 }
