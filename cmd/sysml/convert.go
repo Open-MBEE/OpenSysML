@@ -420,8 +420,13 @@ func convertOptions(from, to convert.Format) (convert.Options, error) {
 	}
 	opts.IncludeImplied = includeImplied
 	conversionInclusionRecord = nil
+	opts.Tool, opts.ToolVersion = "sysml", build().Version
+	if from == convert.FormatTurtle || from == convert.FormatAPIJSON {
+		opts.Inclusion = inclusionInput()
+	} else if refuseUnverifiedImplied {
+		return opts, errors.New("-refuse-unverified-implied applies to a ttl or api-json input: it is the input whose implied relationships are checked against its record")
+	}
 	if includeImplied && (to == convert.FormatTurtle || to == convert.FormatAPIJSON) {
-		opts.Tool, opts.ToolVersion = "sysml", build().Version
 		opts.InclusionRecord = func(record []byte) error {
 			conversionInclusionRecord = record
 			return nil
@@ -752,6 +757,76 @@ func resolveFormat(flagValue, path string) (convert.Format, error) {
 // model or write its images do not apply to it.
 // maxInclusionRecordBytes caps the file beside an output that is read to see whether it is its record.
 const maxInclusionRecordBytes = 64 << 20
+
+// maxInclusionDifferences caps the differing elements a warning lists; the rest are counted.
+const maxInclusionDifferences = 20
+
+// inclusionInput is how a ttl or api-json input including implied relationships is read: against the
+// record beside the input file, <input>.prov.ttl, and refused or analyzed again where that does not vouch for it.
+func inclusionInput() *convert.InclusionInput {
+	in := &convert.InclusionInput{Refuse: refuseUnverifiedImplied, Report: reportInclusion}
+	if len(conversionInputs) != 1 || project.IsStdin(conversionInputs[0]) {
+		return in
+	}
+	// The record is beside the file a link leads to, where the conversion that wrote it put it.
+	target, info, err := export.Destination(conversionInputs[0])
+	if err != nil || info == nil || !info.Mode().IsRegular() {
+		return in
+	}
+	path := target + export.InclusionRecordSuffix
+	if info, err = os.Stat(path); err != nil || !info.Mode().IsRegular() {
+		return in
+	}
+	// A record that cannot be read vouches for nothing; an input that includes nothing never asks.
+	tooLarge := fmt.Errorf("%s is larger than %d MiB, too large to read as an inclusion record", path, maxInclusionRecordBytes>>20)
+	if info.Size() > maxInclusionRecordBytes {
+		in.Unread = tooLarge
+		return in
+	}
+	file, err := os.Open(path) // #nosec G304 -- the record is beside the input the command line names
+	if err != nil {
+		in.Unread = fmt.Errorf("its inclusion record does not read: %w", err)
+		return in
+	}
+	defer func() { _ = file.Close() }()
+	data, err := io.ReadAll(io.LimitReader(file, maxInclusionRecordBytes+1))
+	switch {
+	case err != nil:
+		in.Unread = fmt.Errorf("its inclusion record does not read: %w", err)
+	case len(data) > maxInclusionRecordBytes:
+		in.Unread = tooLarge
+	default:
+		// An empty file is still a record that came with the input, and one that does not read.
+		in.Record = append([]byte{}, data...)
+	}
+	return in
+}
+
+// reportInclusion warns of an input whose implied relationships its record does not vouch for, and
+// of how they differ from those the model implies when analyzed again.
+func reportInclusion(report convert.InclusionReport) {
+	input := "the input"
+	if len(conversionInputs) == 1 {
+		input = inputLabel(conversionInputs[0])
+	}
+	lead := fmt.Sprintf("warning: %s includes implied relationships that are not verified: %v", input, report.Unverified)
+	switch {
+	case report.Unrecomputed != nil:
+		fmt.Fprintf(os.Stderr, "%s; they could not be compared with those the model implies: %v\n", lead, report.Unrecomputed)
+	case report.Differences.Empty():
+		fmt.Fprintf(os.Stderr, "%s; analyzed again, the model implies the same ones\n", lead)
+	default:
+		lines := report.Differences.Lines()
+		fmt.Fprintf(os.Stderr, "%s; analyzed again, the model implies others, and the output keeps what the input states; elements that differ: %d\n", lead, len(lines))
+		for i, line := range lines {
+			if i == maxInclusionDifferences {
+				fmt.Fprintf(os.Stderr, "  and %d more\n", len(lines)-i)
+				break
+			}
+			fmt.Fprintf(os.Stderr, "  %s\n", line)
+		}
+	}
+}
 
 // replacedInclusionRecord reads the record an earlier conversion wrote beside the -o file; nil where
 // the file there is another's, or the output writes its own record over it. A file too large to read
