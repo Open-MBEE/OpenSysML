@@ -312,8 +312,9 @@ view layers {
   target. Mermaid has neither: a line with no head is written from its other end, which
   draws alike, and an arrow, which a flowchart cannot turn, is reported as not
   represented. D2 keeps the ranks as the edge is.
-- The structured data carries the `direction` of the rendering and the `rank` number of
-  each ranked node.
+- The language server's `opensysml/render` result carries the `direction` the view
+  states and the `rank` number of each ranked node. The gRPC `RenderViewResponse`
+  carries neither.
 
 ## Semantics
 
