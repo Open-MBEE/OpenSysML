@@ -103,7 +103,7 @@ func (idx *Index) pastFilterByNameLookup(fqn string, syms []*Symbol) ([]*Symbol,
 // workspace document declares too: that declaration replaces the library's, so the name is its to read.
 func (idx *Index) replacesLibrary(fqn string, syms []*Symbol) bool {
 	root, _, _ := strings.Cut(fqn, "::")
-	return slices.ContainsFunc(syms, idx.bundled) &&
+	return slices.ContainsFunc(syms, idx.inLibrary) &&
 		slices.ContainsFunc(idx.fqn.at(root), func(sym *Symbol) bool { return !idx.bundled(sym) })
 }
 

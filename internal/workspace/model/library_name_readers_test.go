@@ -180,3 +180,24 @@ func TestLoadedDeclarationsUnderALibraryMemberNameAreRead(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A member a stand-in declares and one another loaded package of its name imports are two:
+// the name is read package by package, as beside a bundled file.
+func TestStandInMemberBesideAnImportedOneStaysAmbiguous(t *testing.T) {
+	ws := NewWorkspace()
+	ws.Open("file:///copy.sysml", ws.LibraryDocument("OpenSysML Libraries/QVTSView.sysml").Content, 1)
+	ws.Open("file:///plain.sysml", []byte("package QVTSView { public import Other::*; }\npackage Other { part def Outcome; }"), 1)
+	err := ws.Read(func(r *Reading) error {
+		idx := r.Index()
+		if got := idx.LookupQualified("QVTSView::Outcome"); len(got) != 2 {
+			t.Errorf("LookupQualified = %d elements, want the stand-in's and the imported one", len(got))
+		}
+		if got := idx.LookupUniqueCandidates("QVTSView::Outcome"); len(got) != 2 {
+			t.Errorf("LookupUniqueCandidates = %d elements, want the stand-in's and the imported one", len(got))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
