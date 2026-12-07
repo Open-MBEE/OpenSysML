@@ -117,3 +117,53 @@ func TestSymbolOfALibraryElementWithoutASymbolNamesItsOwner(t *testing.T) {
 		t.Errorf("GetSymbol(%s) = %+v; want %+v", bound, got, want)
 	}
 }
+
+// The owner of a library relationship is named by an id that reads that owner: where the model declares
+// the owner's qualified name itself, or the root it lies below, the name reads the model's, so the owner's
+// element id is reported.
+func TestSymbolOfALibraryElementWithoutASymbolNamesAnOwnerTheModelShadows(t *testing.T) {
+	const relationship, owner = "9a6312a9-0c61-53e8-8a2e-7e8cdc1fd29c", "6e44fcc3-4ac4-5e93-a695-61791fa23309"
+	for _, tc := range []struct{ source, ownerID string }{
+		{"package Q { part p; }\n", "Actions::Action"},
+		{"package Actions { action def Action; }\n", owner},
+		{"package Actions { action def Other; }\n", owner},
+	} {
+		srv := mustNewService(t, 10)
+		r := &elementPropertiesReader{t: t, srv: srv, hash: mustParse(t, srv, tc.source)}
+		for _, lookup := range idLookups {
+			got := readSymbol(t, r, relationship, lookup)
+			if got.Symbol == nil || got.Symbol.OwnerId != tc.ownerID {
+				t.Errorf("%q: GetSymbol(%s, %v) = %+v; want owner_id %s", tc.source, relationship, lookup, got, tc.ownerID)
+				continue
+			}
+			for _, following := range idLookups {
+				read := readSymbol(t, r, got.Symbol.OwnerId, following)
+				if read.Symbol == nil || read.Symbol.Metadata["abstract"] != "true" || read.Symbol.Metadata["specializes"] != "Performance" {
+					t.Errorf("%q: GetSymbol(%s, %v) = %+v; want the library's Action", tc.source, got.Symbol.OwnerId, following, read)
+				}
+			}
+		}
+	}
+}
+
+// A private member of a library element is no name resolution reaches: the read of its name is not answered
+// instead from the element the library holds, which is read by its id alone.
+func TestSymbolOfAPrivateLibraryNameIsNotAnsweredByItsElement(t *testing.T) {
+	r := parseForElementProperties(t, "package Q { part p; }\n")
+	for _, name := range []string{
+		"SampledFunctions::interpolateLinear::domainValues",
+		"SampledFunctions::interpolateLinear::Linear",
+		"SpatialItems::SpatialItem::cunionNum",
+	} {
+		for _, properties := range [][]string{nil, {"owner"}} {
+			got, err := r.srv.GetSymbol(context.Background(), &pb.GetSymbolRequest{ModelHash: r.hash, SymbolId: name, ResolveName: true, Properties: properties})
+			if err != nil || got.Symbol != nil || got.Error != "symbol not found: "+name {
+				t.Errorf("GetSymbol(%s, resolve_name, %v) = %+v, %v; want symbol not found", name, properties, got, err)
+			}
+		}
+		// Read as the id the service reports it under, the name is its declared symbol.
+		if got := readSymbol(t, r, name, pb.LookupKind_LOOKUP_KIND_ELEMENT_ID); got.Symbol == nil || got.Symbol.Id != name || got.Symbol.Kind == "" {
+			t.Errorf("GetSymbol(%s, element id) = %+v; want its symbol", name, got)
+		}
+	}
+}

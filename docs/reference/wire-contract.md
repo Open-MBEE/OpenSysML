@@ -298,10 +298,13 @@ and a plain read of it answers `symbol not found`. Only a read that found no sym
 up this way, so a read that finds its symbol still derives nothing.
 A standard-library element that has no symbol (an unnamed membership, typing or multiplicity of the
 library) is answered by the id `GetElementProperties` reports for it, under the same two lookups:
-the symbol carries `id`, `metaclass`, `ownerId` (the owner's qualified name, or its id when it has
-none), `kind` `relationship` for a relationship, and the `properties` named, with no `name`,
-location or `childIds`. Under `LOOKUP_KIND_QUALIFIED_NAME` neither kind of id names anything, and
-a service without `symbol_derived_reads` answers `symbol not found` for both.
+the symbol carries `id`, `metaclass`, `ownerId` (the owner's qualified name, or its element id
+when it has none or when the model declares that name, or the root it lies below, itself), `kind`
+`relationship` for a relationship, and the `properties` named, with no `name`, location or
+`childIds`. Only the element's id is answered this way: a name no lookup reaches (a private member
+of a library element, read with `resolveName`) stays `symbol not found`. Under
+`LOOKUP_KIND_QUALIFIED_NAME` neither kind of id names anything, and a service without
+`symbol_derived_reads` answers `symbol not found` for both.
 Beside the other typed fields (`typeInfo`, `multiplicity`, `specializations`, `attributes`),
 `metadata` is a string map of facts about the declaration, each present only when it holds:
 

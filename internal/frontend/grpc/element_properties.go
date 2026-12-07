@@ -127,11 +127,27 @@ func (r *elementReader) symbolProperties(sym *symbols.Symbol, id string, names [
 	return out
 }
 
+// readsLibraryElement reports whether id read as an element id, stated so or not, is an element of the
+// library: a name the model declares too, or one below a root it declares, reads the model's or nothing.
+func (r *elementReader) readsLibraryElement(id string) bool {
+	if id == "" {
+		return false
+	}
+	for _, lookup := range []func(string) []*symbols.Symbol{r.model.LookupSymbol, r.model.LookupElementID} {
+		syms := lookup(id)
+		if len(syms) == 0 || slices.ContainsFunc(syms, func(sym *symbols.Symbol) bool { return !r.model.Index.Library(sym) }) {
+			return false
+		}
+	}
+	return true
+}
+
 // libraryElementSymbol answers GetSymbol for the standard-library element id that has no symbol (an unnamed
 // membership, typing or multiplicity of the library) from its document's form; nil when the library holds none.
 func (r *elementReader) libraryElementSymbol(id string, names []string, byID bool) *pb.SymbolInfo {
 	resp := r.answer(nil, false, id, append([]string{"owner"}, names...), false, byID)
-	if resp.Error != "" {
+	// A name is read by the symbol lookup alone: what that refused is not answered here under the element's id.
+	if resp.Error != "" || resp.Element.Id != id {
 		return nil
 	}
 	info := &pb.SymbolInfo{Id: resp.Element.Id, Metaclass: resp.Element.Metaclass, Properties: resp.Properties[1:]}
@@ -140,8 +156,8 @@ func (r *elementReader) libraryElementSymbol(id string, names []string, byID boo
 	}
 	for _, value := range resp.Properties[0].Values {
 		if owner := value.GetElement(); owner != nil {
-			// A named owner is addressed as GetSymbol reports it, by its qualified name.
-			if info.OwnerId = owner.QualifiedName; info.OwnerId == "" {
+			// A named owner is addressed as GetSymbol reports it, by its qualified name, where that reads it.
+			if info.OwnerId = owner.QualifiedName; !r.readsLibraryElement(info.OwnerId) {
 				info.OwnerId = owner.Id
 			}
 		}
