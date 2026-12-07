@@ -146,3 +146,41 @@ func TestImportDiagramEditsSubmissionsTypedOnOneLine(t *testing.T) {
 		submissions(s, "part motor : Pump;")
 	})
 }
+
+// TestImportDiagramInlineKeepsSubmissionsWhole covers placements written inside two adjacent one-line
+// submissions: each submission keeps its own closing braces, though the first grows by several lines.
+func TestImportDiagramInlineKeepsSubmissionsWhole(t *testing.T) {
+	for _, mode := range []string{"inline", "structure inline"} {
+		t.Run(mode, func(t *testing.T) {
+			s := NewSession()
+			sources := []string{
+				"package A { part def Pump; part def Loop { part pump : Pump; } }",
+				"package B { part def Rig { part tank : A::Pump; } }",
+				"package PlantViews { private import Views::*; private import StandardViewDefinitions::*; view loopView : InterconnectionView { expose A::Loop; expose B::Rig; } }",
+			}
+			for _, src := range sources {
+				if errs := errorDiagnostics(s.Submit(src).Diagnostics); len(errs) > 0 {
+					t.Fatalf("model has errors: %v", errs)
+				}
+			}
+			drawn := run(t, s, "%render "+diagramView+" drawio")
+			path := writeData(t, "moved.drawio", moveDiagramCell(t, moveDiagramCell(t, drawn, "B::Rig::tank"), "A::Loop::pump"))
+			before := s.text()
+			wants(t, run(t, s, "%import-diagram "+path+" "+mode+" dry-run"), "dry run: would import 4 edits")
+			if s.text() != before {
+				t.Fatalf("a dry run changed the session:\n%s", s.text())
+			}
+			wants(t, run(t, s, "%import-diagram "+path+" "+mode), "✓ imported 4 edits into "+diagramView)
+			for i, name := range []string{"package A ", "package B ", "package PlantViews "} {
+				src := s.snippets[i].src
+				if !strings.HasPrefix(src, name) || !strings.HasSuffix(src, "}") || strings.Count(src, "{") != strings.Count(src, "}") {
+					t.Errorf("submission %d is not the whole of %s:\n%s", i+1, name, src)
+				}
+			}
+			if !strings.Contains(s.snippets[0].src, "@DiagramLayout::Layout") || !strings.Contains(s.snippets[1].src, "@DiagramLayout::Layout") ||
+				s.snippets[2].src != sources[2] {
+				t.Errorf("the placements are not each in the submission of the part they place:\n%s", s.text())
+			}
+		})
+	}
+}

@@ -3,6 +3,7 @@ package repl
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -214,106 +215,60 @@ func (s *Session) diagramSnippets(documents []model.DocumentEdit) (map[int]strin
 	return out, nil
 }
 
-// transcriptSnippets splits the transcript's rewrite along the snippets' lines:
-// the snippets are joined by newlines, so each owns a run of the document's lines.
+// transcriptSnippets carries the transcript's rewrite into the snippets: they are joined by newlines,
+// so each owns a span of the document, and every replacement the edit made falls inside one of them.
 func (s *Session) transcriptSnippets(d model.DocumentEdit, out map[int]string) error {
 	if typed, _ := s.transcript(); typed != string(d.Original) {
 		return errors.New("the session changed while the diagram was imported")
 	}
-	oldLines, newLines := strings.Split(string(d.Original), "\n"), strings.Split(string(d.Content), "\n")
-	ids := map[string]int{}
-	intern := func(lines []string) []int {
-		list := make([]int, len(lines))
-		for i, line := range lines {
-			id, ok := ids[line]
-			if !ok {
-				id = len(ids)
-				ids[line] = id
-			}
-			list[i] = id
-		}
-		return list
+	texts, err := s.replaySnippets(d)
+	if err != nil {
+		return err
 	}
-	hunks := s.snippetHunks(model.DiffLines(intern(oldLines), intern(newLines)), oldLines, newLines)
-	first, h := 0, 0
-	for i, sn := range s.snippets {
-		end := first + strings.Count(sn.src, "\n") + 1
-		last := i == len(s.snippets)-1
-		var lines []string
-		at := first
-		for ; h < len(hunks) && (hunks[h].OldStart < end || last); h++ {
-			hunk := hunks[h]
-			if hunk.OldEnd > end || sn.origin != "" || sn.open {
-				return errors.New("the import changed the session outside the declarations it edits")
-			}
-			lines = append(lines, oldLines[at:hunk.OldStart]...)
-			lines = append(lines, newLines[hunk.NewStart:hunk.NewEnd]...)
-			at = hunk.OldEnd
-		}
-		if at != first || lines != nil {
-			out[i] = strings.Join(append(lines, oldLines[at:end]...), "\n")
-		}
-		first = end
-	}
+	maps.Copy(out, texts)
 	return nil
 }
 
-// snippetHunks cuts a hunk at each snippet's end it runs over: a rename rewriting the last line of
-// one snippet and the first of the next is one hunk, as is an edit to each of two one-line snippets.
-func (s *Session) snippetHunks(hunks []model.Hunk, oldLines, newLines []string) []model.Hunk {
-	var out []model.Hunk
-	end, i := 0, 0
-	for _, h := range hunks {
-		for {
-			for i < len(s.snippets) && end <= h.OldStart {
-				end += strings.Count(s.snippets[i].src, "\n") + 1
-				i++
-			}
-			if end <= h.OldStart || end >= h.OldEnd {
-				break
-			}
-			cut, ok := h.NewStart+end-h.OldStart, h.OldEnd-h.OldStart == h.NewEnd-h.NewStart
-			if !ok {
-				cut, ok = snippetCut(h, end, oldLines, newLines)
-			}
-			if !ok {
-				break
-			}
-			if head := (model.Hunk{OldStart: h.OldStart, OldEnd: end, NewStart: h.NewStart, NewEnd: cut}); !slices.Equal(
-				oldLines[head.OldStart:head.OldEnd], newLines[head.NewStart:head.NewEnd]) {
-				out = append(out, head)
-			}
-			h.OldStart, h.NewStart = end, cut
-		}
-		if !slices.Equal(oldLines[h.OldStart:h.OldEnd], newLines[h.NewStart:h.NewEnd]) {
-			out = append(out, h)
-		}
+// replaySnippets applies a document's replacements, each operation's placed in the text that operation
+// saw, and returns the texts of the snippets they change; one reaching outside a typed snippet is an error.
+func (s *Session) replaySnippets(d model.DocumentEdit) (map[int]string, error) {
+	outside := errors.New("the import changed the session outside the declarations it edits")
+	text := string(d.Original)
+	starts := make([]int, len(s.snippets)+1)
+	for i, sn := range s.snippets {
+		starts[i+1] = starts[i] + len(sn.src) + 1
 	}
-	return out
-}
-
-// snippetCut finds the new line that old line end of a hunk becomes, when the line break before it
-// survives the rewrite: the hunk's text is compared byte by byte, as its lines all differ.
-func snippetCut(h model.Hunk, end int, oldLines, newLines []string) (int, bool) {
-	before := strings.Join(oldLines[h.OldStart:h.OldEnd], "\n")
-	after := strings.Join(newLines[h.NewStart:h.NewEnd], "\n")
-	at := len(strings.Join(oldLines[h.OldStart:end], "\n"))
-	ids := func(text string) []int {
-		list := make([]int, len(text))
-		for i := range len(text) {
-			list[i] = int(text[i])
+	edited := map[int]bool{}
+	for from := 0; from < len(d.Applied); {
+		to := from + 1
+		for to < len(d.Applied) && d.Applied[to].OperationIndex == d.Applied[from].OperationIndex {
+			to++
 		}
-		return list
+		group := slices.Clone(d.Applied[from:to])
+		slices.SortStableFunc(group, func(a, b sedit.Applied) int { return a.Span.Offset - b.Span.Offset })
+		for _, r := range slices.Backward(group) {
+			if r.Span.Offset < 0 || r.Span.End() > len(text) || text[r.Span.Offset:r.Span.End()] != r.OldText {
+				return nil, outside
+			}
+			i, _ := slices.BinarySearch(starts, r.Span.Offset+1)
+			i--
+			if sn := s.snippets[i]; r.Span.End() >= starts[i+1] || sn.origin != "" || sn.open {
+				return nil, outside
+			}
+			edited[i] = true
+			text = text[:r.Span.Offset] + r.NewText + text[r.Span.End():]
+			for j := i + 1; j < len(starts); j++ {
+				starts[j] += len(r.NewText) - len(r.OldText)
+			}
+		}
+		from = to
 	}
-	moved := 0
-	for _, b := range model.DiffLines(ids(before), ids(after)) {
-		if b.OldStart > at {
-			break
-		}
-		if b.OldEnd > at {
-			return 0, false
-		}
-		moved += (b.NewEnd - b.NewStart) - (b.OldEnd - b.OldStart)
+	if text != string(d.Content) {
+		return nil, outside
 	}
-	return h.NewStart + strings.Count(after[:at+moved], "\n") + 1, true
+	texts := map[int]string{}
+	for i := range edited {
+		texts[i] = text[starts[i] : starts[i+1]-1]
+	}
+	return texts, nil
 }
