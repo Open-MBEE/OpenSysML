@@ -6032,12 +6032,7 @@ func (e *Evaluator) structureOwnedRedefinedFeatureKeys(owner Element, generalEnd
 		if !ok {
 			return nil, false
 		}
-		// A subject or objective redefines its generals' by role, whatever its clause names.
-		roles, ok := e.structureRoleGenerals(value.Element)
-		if !ok {
-			return nil, false
-		}
-		for _, target := range slices.Concat(targets, masked, roles) {
+		for _, target := range append(targets, masked...) {
 			redefined[e.structureFeatureKey(target)] = true
 		}
 	}

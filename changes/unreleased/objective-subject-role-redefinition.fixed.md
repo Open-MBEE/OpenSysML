@@ -1,1 +1,0 @@
-- A subject written with a redefinition clause (`subject :>> rocket = ...;`) redefines the subject of every type its owner specializes (SysML v2 7.17.2), so an objective typed by a requirement definition no longer keeps `Cases::Case::obj::subj` as a second inherited input in `GetElementProperties` and the `api-json` export.
