@@ -155,7 +155,8 @@ func TestRankedSiblingsPrecedeTheUnrankedInDeclarationOrder(t *testing.T) {
 	id := func(name string) string { return findNode(t, rendering.Roots, name).ID }
 	want := []rankLink{
 		{id("a"), id("c")}, {id("b"), id("c")}, {id("c"), id("m")}, {id("m"), id("l")},
-		{id("y"), id("z")},
+		{id("l"), id("u1")}, {id("l"), id("u2")}, {id("l"), id("t")},
+		{id("y"), id("z")}, {id("z"), id("x")},
 	}
 	if got := rendering.rankLinks(); !slices.Equal(got, want) {
 		t.Errorf("rank links = %v, want %v", got, want)

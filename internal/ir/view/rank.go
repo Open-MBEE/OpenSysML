@@ -129,17 +129,21 @@ type rankLink struct {
 }
 
 // rankLinks are the unseen links keeping ranked siblings in order in a layered
-// drawing: one from each node of a rank to each node of the next, in drawing order.
+// drawing: each node of a rank to each of the next, the last rank to the unranked.
 func (r *Rendering) rankLinks() []rankLink {
 	var links []rankLink
 	var walk func(siblings []*Node)
 	walk = func(siblings []*Node) {
+		last := 0
+		for _, node := range siblings {
+			last = max(last, node.Rank)
+		}
 		for i, from := range siblings {
 			if from.Rank == 0 {
 				continue
 			}
 			for _, to := range siblings[i+1:] {
-				if to.Rank == from.Rank+1 {
+				if to.Rank == from.Rank+1 || to.Rank == 0 && from.Rank == last {
 					links = append(links, rankLink{From: from.ID, To: to.ID})
 				}
 			}

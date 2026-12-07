@@ -299,7 +299,7 @@ view layers {
   naming the element; a rendering of another kind orders nothing and says so.
 - **Order is kept by links no form draws.** Declaration order alone does not bind a
   layered layout, so each writer joins every node of one rank to every node of the
-  next: Mermaid `a ~~~ b`, DOT `a -> b [style=invis]` (clipped to a cluster with
+  next, and every node of the last rank to each unranked sibling: Mermaid `a ~~~ b`, DOT `a -> b [style=invis]` (clipped to a cluster with
   `lhead`/`ltail`), D2 `a -> b: { style.opacity: 0 }`, PlantUML `a -[hidden]-> b`.
   They are no edges of the rendering: the text form, the structured data and the edge
   counts are unchanged, and a DOT drawing whose nodes are positioned writes none, since
