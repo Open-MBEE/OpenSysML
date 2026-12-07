@@ -5125,16 +5125,22 @@ func (e *Evaluator) structureImpliedControlForm(element Element) (semantics.Cont
 	return form, true
 }
 
-// structureStatedControlGenerals is the element's stated generals and its own form's feature,
-// which it specializes directly or through one of them. Reading them in place of its general
-// types keeps the walk from deriving another action's implied bases, so it ends on a cycle.
+// structureStatedControlGenerals is the element's stated generals, the last step of its chain
+// and its own form's feature, which it specializes directly or through one of them. Reading them
+// in place of its general types keeps the walk from deriving another action's implied bases, so
+// it ends on a cycle.
 func (e *Evaluator) structureStatedControlGenerals(element Element) ([]Element, bool) {
 	generals, ok := e.structureSpecializedGeneralTypes(element)
 	if !ok {
 		return nil, false
 	}
+	target, ok := e.structureChainTarget(element)
+	if !ok {
+		return nil, false
+	}
+	generals = append(slices.Clone(generals), target...)
 	if symbol := e.librarySymbol(semantics.ControlBaseFQN(e.structureControlForm(element))); symbol != nil {
-		generals = append(slices.Clone(generals), ElementOf(symbol))
+		generals = append(generals, ElementOf(symbol))
 	}
 	return generals, true
 }

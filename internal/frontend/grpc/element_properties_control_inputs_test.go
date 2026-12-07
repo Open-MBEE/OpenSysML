@@ -120,3 +120,27 @@ func TestElementPropertiesReadInheritedFeaturesOfMutuallySubsettingAssignments(t
 		}
 	}
 }
+
+// An assignment subsetting a chain that ends in an assignment specializes the form's feature
+// through the chain's last step, so it has no implied form base and only its own two inputs.
+func TestElementPropertiesReadInputsOfAssignmentSubsettingAChain(t *testing.T) {
+	r := parseForElementProperties(t, `package P {
+    private import ScalarValues::*;
+    action def A {
+        attribute count : Integer;
+        part p { action base assign count := 1; }
+        action w subsets p.base assign count := 1;
+    }
+}`)
+	want := []string{"P::A::w::replacementValues", "P::A::w::target"}
+	var got []string
+	for _, id := range propertyElementIDs(r.property("P__A__w", "input").Values) {
+		for _, name := range r.property(id, "qualifiedName").Values {
+			got = append(got, name.GetStringValue())
+		}
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("w.input = %v, want %v", got, want)
+	}
+}
