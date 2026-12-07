@@ -201,13 +201,14 @@ func (h *heldObjects) roots() []queryexec.Root {
 
 // queryContext is the context the model's queries execute in: its runtime and
 // the objects it holds, under the labels they are reported by.
-func (h *heldObjects) queryContext() queryexec.Context {
+func (h *heldObjects) queryContext(ctx context.Context) queryexec.Context {
 	return queryexec.Context{
-		Index:    h.idx,
-		Resolver: h.rt.Resolver(),
-		Model:    h.rt.Semantics(),
-		Runtime:  h.rt,
-		Roots:    h.roots(),
+		PictureGuard: pictureGuardOf(ctx),
+		Index:        h.idx,
+		Resolver:     h.rt.Resolver(),
+		Model:        h.rt.Semantics(),
+		Runtime:      h.rt,
+		Roots:        h.roots(),
 		ElementID: func(sym *symbols.Symbol) (string, error) {
 			return queryexec.ElementIDOf(h.model.elementIDReader(), h.idx, sym)
 		},

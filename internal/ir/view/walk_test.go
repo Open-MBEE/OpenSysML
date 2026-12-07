@@ -89,9 +89,15 @@ func TestWalkFilteredConnectorEndIsNoticed(t *testing.T) {
 func TestWalkDepthKeepsPortsAndReroutesCrossingConnectors(t *testing.T) {
 	rendering := render(t, "depth-interconnection.sysml", "DepthLinks::links")
 	names := nodeNames(rendering.Roots)
-	for _, want := range []string{"plant", "status", "controller", "cmd"} {
+	for _, want := range []string{"plant", "controller"} {
 		if !names[want] {
 			t.Errorf("%s is not drawn; nodes: %v", want, names)
+		}
+	}
+	pins := pinnedPorts(rendering.Roots)
+	for _, want := range []string{"status", "cmd"} {
+		if len(pins[want]) != 1 {
+			t.Errorf("%s is not pinned once; pins: %v", want, pins)
 		}
 	}
 	for _, hidden := range []string{"pump", "tank", "out"} {

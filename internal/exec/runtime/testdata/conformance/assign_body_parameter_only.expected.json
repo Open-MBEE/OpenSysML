@@ -1,0 +1,11 @@
+{
+	"type": "action",
+	"libraries": true,
+	"outputs": {
+		"a": {"type": "Integer", "value": 6},
+		"b": {"type": "Integer", "value": 4},
+		"c": {"type": "Integer", "value": 7},
+		"d": {"type": "Integer", "value": 2},
+		"loc": {"type": "Integer", "value": 3}
+	}
+}

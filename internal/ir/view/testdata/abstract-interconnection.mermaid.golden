@@ -26,14 +26,13 @@ title: "«view» AbstractViews::familyLinks : Family"
 flowchart LR
   subgraph n0 ["`*«abstract part»* **vehicleFamily**`"]
     direction LR
-    n1("`*«abstract port»*
-**fuel**`")
-    n2("`*«abstract part»*
+    n0.0["fuel"]
+    n1("`*«abstract part»*
 **engine**`")
-    n3("`*«part»*
+    n2("`*«part»*
 **chassis**`")
-    n4("`*«attribute»*
+    n3("`*«attribute»*
 **^mass**`")
   end
-  n2 === n3
+  n1 === n2
   linkStyle 0 stroke-width:3px
