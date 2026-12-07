@@ -155,3 +155,28 @@ func TestStandInBesideALoadedPackageOfItsNameStaysAmbiguous(t *testing.T) {
 		t.Errorf("library-replaced on %v, want the copy alone", reported)
 	}
 }
+
+// What a loaded document registers under a library member's name itself is still read
+// beside the loaded package's members: a private member, and a root named with `::`.
+func TestLoadedDeclarationsUnderALibraryMemberNameAreRead(t *testing.T) {
+	ws := NewWorkspace()
+	ws.Open("file:///a.sysml", []byte("package ScalarValues { private attribute def Boolean; }\npackage 'ScalarValues::Integer';"), 1)
+	err := ws.Read(func(r *Reading) error {
+		idx := r.Index()
+		private := idx.LookupQualified("ScalarValues::Boolean")
+		if len(private) != 1 || idx.Library(private[0]) {
+			t.Errorf("LookupQualified(ScalarValues::Boolean) = %d elements, want the private one the workspace declares", len(private))
+		}
+		quoted := idx.LookupUniqueCandidates("'ScalarValues::Integer'")
+		if len(quoted) != 1 || idx.Library(quoted[0]) || quoted[0].Name != "ScalarValues::Integer" {
+			t.Errorf("LookupUniqueCandidates('ScalarValues::Integer') = %d elements, want the root of that name", len(quoted))
+		}
+		if got := idx.LookupUniqueCandidates("ScalarValues::Integer"); len(got) != 0 {
+			t.Errorf("LookupUniqueCandidates(ScalarValues::Integer) = %d elements, want none: the loaded package declares no Integer", len(got))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

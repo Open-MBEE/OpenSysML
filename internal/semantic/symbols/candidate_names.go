@@ -185,7 +185,14 @@ func (idx *Index) replacedByWorkspace(fqn string, syms []*Symbol) ([]*Symbol, bo
 	if lookup == nil && strings.Contains(fqn, "::") {
 		return nil, false
 	}
-	return idx.workspaceOwners(lookup, fqn), true
+	read := idx.workspaceOwners(lookup, fqn)
+	// What a loaded document registers under fqn itself stays: a private member, a name holding `::`.
+	for _, sym := range syms {
+		if !idx.bundled(sym) && !slices.Contains(read, sym) {
+			read = append(read, sym)
+		}
+	}
+	return read, true
 }
 
 // pastUnfollowedImportByNameLookup returns what name lookup reads fqn as, when its namespace reaches a recursive
