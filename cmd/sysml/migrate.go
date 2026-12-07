@@ -153,8 +153,9 @@ func withdrawMigrationSidecars(inputs []string) error {
 // migrationKeptPaths lists the files a migration of inputs reads or keeps: each input, the archive
 // holding it, the output, the layout export and the sync state of a push.
 func migrationKeptPaths(inputs []string) []string {
-	kept := []string{outputPath, layoutPath, syncState}
+	kept := []string{outputPath, layoutPath}
 	for _, input := range inputs {
+		kept = append(kept, pushStatePath(input))
 		if project.IsStdin(input) {
 			continue
 		}
@@ -162,7 +163,6 @@ func migrationKeptPaths(inputs []string) []string {
 		if archive, _, ok := project.SplitMemberPath(input); ok {
 			kept = append(kept, archive)
 		}
-		kept = append(kept, pushStatePath(input))
 	}
 	return slices.DeleteFunc(kept, func(path string) bool { return path == "" })
 }

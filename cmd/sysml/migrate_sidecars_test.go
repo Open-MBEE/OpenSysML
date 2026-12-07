@@ -228,6 +228,28 @@ func TestMigrateWithdrawsOnlySidecars(t *testing.T) {
 		}
 	}
 
+	t.Run("the sync state named for a model on standard input", func(t *testing.T) {
+		needs(t, syncFeature)
+		dir := t.TempDir()
+		state := writeModel(t, dir, "state.json", "{}\n")
+		cmd := exec.Command(binary, "-", "-from", "xmi", "-migrate", "ttl", "-o", "flexo://proj-1/main", "-sync-state", state, "-migration-report", state)
+		cmd.Stdin = strings.NewReader(string(source))
+		keeps(t, "the sync state", state, cmd)
+	})
+
+	t.Run("a report where a push with -sync-state keeps no state", func(t *testing.T) {
+		needs(t, syncFeature)
+		dir := t.TempDir()
+		xmi := writeModel(t, dir, "source.xmi", string(source))
+		report := writeModel(t, dir, "source.xmi.sync.json", "{}\n")
+		res := runCommand(t, exec.Command(binary, xmi, filepath.Join(dir, "absent.xmi"), "-migrate", "ttl", "-o", "flexo://proj-1/main",
+			"-sync-state", filepath.Join(dir, "state.json"), "-migration-report", report))
+		if res.status != 2 {
+			t.Fatalf("exit %d:\n%s", res.status, res.stderr)
+		}
+		absent(t, "the failed run", report)
+	})
+
 	t.Run("keeping its permissions", func(t *testing.T) {
 		if runtime.GOOS == "windows" {
 			t.Skip("Windows files carry no permission bits to keep")
