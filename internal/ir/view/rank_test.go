@@ -428,3 +428,27 @@ func TestArrangementAndRankOfADefinitionReachItsUsages(t *testing.T) {
 		})
 	}
 }
+
+// Mermaid counts an unseen rank link against maxEdges, so the edge count a
+// chart is configured with holds them.
+func TestMermaidSizeCountsRankLinks(t *testing.T) {
+	rendering := renderSource(t, "Flat::ranked", `package Flat {
+	private import ScalarValues::*;
+	metadata def Tier { attribute position : Integer; }
+	part a { @Tier { position = 1; } }
+	part b { @Tier { position = 1; } }
+	part u;
+	view ranked {
+		expose a; expose b; expose u;
+		render Views::asInterconnectionDiagram;
+		@DiagramLayout::Rank about Tier::position;
+	}
+}`)
+	links := len(rendering.rankLinks())
+	if links != 2 {
+		t.Fatalf("rank links = %d, want 2", links)
+	}
+	if got, want := mermaidEdges(rendering.Mermaid()), len(rendering.Edges)+links; got != want {
+		t.Errorf("mermaid edges = %d, want %d with the rank links", got, want)
+	}
+}

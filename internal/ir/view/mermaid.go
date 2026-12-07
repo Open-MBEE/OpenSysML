@@ -2207,13 +2207,13 @@ func mermaidEdges(source string) int {
 }
 
 // declaresEdge reports whether a statement without its labels draws an arrow:
-// a flowchart's or state diagram's between spaces or before its label's bar, or
-// a sequence message's.
+// a flowchart's or state diagram's between spaces or before its label's bar, an
+// unseen link, which Mermaid counts too, or a sequence message's.
 func declaresEdge(statement string) bool {
 	if strings.Contains(statement, "->>") || strings.Contains(statement, "-)") {
 		return true
 	}
-	for _, arrow := range []string{"-->", "---", "-.->", "-.-", "==="} {
+	for _, arrow := range []string{"-->", "---", "-.->", "-.-", "===", "~~~"} {
 		if strings.Contains(statement, " "+arrow+" ") || strings.Contains(statement, " "+arrow+"|") {
 			return true
 		}
