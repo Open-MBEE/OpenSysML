@@ -429,26 +429,44 @@ func TestArrangementAndRankOfADefinitionReachItsUsages(t *testing.T) {
 	}
 }
 
-// Mermaid counts an unseen rank link against maxEdges, so the edge count a
-// chart is configured with holds them.
-func TestMermaidSizeCountsRankLinks(t *testing.T) {
-	rendering := renderSource(t, "Flat::ranked", `package Flat {
+// Mermaid counts an unseen rank link against maxEdges, so the edge limit a
+// chart is configured with holds every link the chart writes.
+func TestMermaidLimitsHoldRankLinks(t *testing.T) {
+	const head = `package Flat {
 	private import ScalarValues::*;
 	metadata def Tier { attribute position : Integer; }
-	part a { @Tier { position = 1; } }
-	part b { @Tier { position = 1; } }
-	part u;
+`
+	const tail = `
 	view ranked {
-		expose a; expose b; expose u;
+		%s
 		render Views::asInterconnectionDiagram;
 		@DiagramLayout::Rank about Tier::position;
 	}
-}`)
-	links := len(rendering.rankLinks())
-	if links != 2 {
-		t.Fatalf("rank links = %d, want 2", links)
-	}
-	if got, want := mermaidEdges(rendering.Mermaid()), len(rendering.Edges)+links; got != want {
-		t.Errorf("mermaid edges = %d, want %d with the rank links", got, want)
+}`
+	for _, tc := range []struct {
+		name, parts, exposes string
+		links                int
+	}{
+		{"no rank", `part a; part b; part u;`, `expose a; expose b; expose u;`, 0},
+		{"one ranked node", `part a { @Tier { position = 1; } } part u;`, `expose a; expose u;`, 1},
+		{"two equally ranked nodes and one unranked", `part a { @Tier { position = 1; } } part b { @Tier { position = 1; } } part u;`, `expose a; expose b; expose u;`, 2},
+		{"three ranks and two unranked", `part a { @Tier { position = 1; } } part b { @Tier { position = 2; } } part c { @Tier { position = 3; } } part u; part v;`, `expose a; expose b; expose c; expose u; expose v;`, 4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rendering := renderSource(t, "Flat::ranked", head+tc.parts+fmt.Sprintf(tail, tc.exposes))
+			if got := len(rendering.rankLinks()); got != tc.links {
+				t.Fatalf("rank links = %d, want %d", got, tc.links)
+			}
+			source := rendering.Mermaid()
+			written := len(rendering.Edges) + strings.Count(source, " ~~~ ")
+			_, limit := MermaidLimits(source)
+			t.Logf("edges written = %d, limit = %d", written, limit)
+			if written != len(rendering.Edges)+tc.links {
+				t.Errorf("edges written = %d, want %d", written, len(rendering.Edges)+tc.links)
+			}
+			if written > limit {
+				t.Errorf("chart writes %d edges over its limit of %d", written, limit)
+			}
+		})
 	}
 }
