@@ -87,7 +87,7 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 		return "", err
 	}
 	r = r.showing(options.Show)
-	direction := options.Direction
+	direction := r.flow(options.Direction)
 	if direction == "" && r.Kind == KindCase {
 		direction = DirectionLeftRight
 	}
@@ -139,8 +139,17 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 		w.writeFrameCompartments(r, edges)
 		b.WriteString("  }\n")
 	}
+	order := r.rankOrder()
 	for _, edge := range edges {
-		w.writeEdge(edge, w.dotEdgeAttributes(edge))
+		attrs := w.dotEdgeAttributes(edge)
+		if len(w.rankLinks) > 0 && order.against(edge.From, edge.To) {
+			// An edge against the ranks ranks nothing, or it would undo the rank links.
+			attrs = append(attrs, "constraint=false")
+		}
+		w.writeEdge(edge, attrs)
+	}
+	for _, link := range w.rankLinks {
+		w.writeEdge(Edge{From: link.From, To: link.To}, []string{"style=invis"})
 	}
 	w.writeAnchors(w.notes, edges)
 	b.WriteString("}\n")
@@ -194,6 +203,18 @@ func (w *dotWriter) settleEdges(r *Rendering, unplaced Unplaced) []Edge {
 		if len(edge.Route) == 1 {
 			p := edge.Route[0]
 			w.notices = append(w.notices, fmt.Sprintf("route of %s->%s is one waypoint, (%s, %s); a line needs two", edge.From, edge.To, formatCoord(p.X), formatCoord(p.Y)))
+		}
+	}
+	if !w.placement.positioned() {
+		// A positioned drawing pins every node; only one Graphviz lays out is ranked.
+		for _, link := range r.rankLinks() {
+			if !w.draws(link.From) || !w.draws(link.To) {
+				continue
+			}
+			w.rankLinks = append(w.rankLinks, link)
+			if w.clipped(link.From, link.To) || w.clipped(link.To, link.From) {
+				w.compound = true
+			}
 		}
 	}
 	return edges
@@ -618,6 +639,7 @@ type dotWriter struct {
 	clusters        map[string]bool         // node IDs drawn as clusters
 	enclosing       map[string][]string     // node ID -> the cluster IDs around it
 	compound        bool                    // an edge is clipped at a cluster
+	rankLinks       []rankLink              // the unseen edges ranking siblings
 	lines           Lines                   // the edge routing asked for
 	canvas          *Canvas                 // the surface positions are flipped against
 	placement       *placement              // which nodes have a place, shared with every form

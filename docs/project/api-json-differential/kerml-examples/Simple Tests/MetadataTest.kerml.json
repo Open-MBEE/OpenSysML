@@ -11,10 +11,10 @@
       "typeMismatch": 3
     },
     "properties": {
-      "presentEqual": 1282,
+      "presentEqual": 1283,
       "presentDifferent": 150,
-      "oursMissing": 100,
-      "pilotMissing": 62,
+      "oursMissing": 99,
+      "pilotMissing": 64,
       "absentBoth": 1182,
       "indeterminate": 11,
       "pilotNondeterministic": 0
@@ -84,6 +84,7 @@
     "Feature.chainingFeature": [0,0,0,0,17,0,0],
     "Feature.declaredName": [6,0,0,0,11,0,0],
     "Feature.declaredShortName": [0,0,0,0,17,0,0],
+    "Feature.definition": [0,0,0,2,0,0,0],
     "Feature.differencingType": [0,0,0,0,17,0,0],
     "Feature.directedFeature": [0,0,2,0,15,0,0],
     "Feature.direction": [8,0,0,0,9,0,0],
@@ -148,7 +149,7 @@
     "Feature.qualifiedName": [9,0,0,0,0,0,0],
     "Feature.redefines": [0,0,0,3,0,0,0],
     "Feature.textualRepresentation": [0,0,0,0,17,0,0],
-    "Feature.type": [4,0,13,0,0,0,0],
+    "Feature.type": [5,0,12,0,0,0,0],
     "Feature.unioningType": [0,0,0,0,17,0,0],
     "Feature.value": [0,0,0,1,0,0,0],
     "FeatureMembership.aliasIds": [0,0,0,0,4,0,0],

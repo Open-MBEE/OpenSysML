@@ -181,13 +181,15 @@ type RenderParams struct {
 // edges it is made of, each located in the source it was declared in. Style is
 // the drawing style the artifact was drawn in, the default named.
 type RenderResult struct {
-	View     string   `json:"view"`
-	Kind     string   `json:"kind"`
-	Style    string   `json:"style"`
-	Stated   string   `json:"stated"`
-	Shown    []string `json:"shown"`
-	Form     string   `json:"form"`
-	Artifact string   `json:"artifact"`
+	View   string `json:"view"`
+	Kind   string `json:"kind"`
+	Style  string `json:"style"`
+	Stated string `json:"stated"`
+	// Direction is the flow direction the view's Arrangement states, absent when it states none.
+	Direction string   `json:"direction,omitempty"`
+	Shown     []string `json:"shown"`
+	Form      string   `json:"form"`
+	Artifact  string   `json:"artifact"`
 	// TextTree is the lines of a text artifact's node tree, absent when it writes none.
 	TextTree *RenderLines  `json:"textTree,omitzero"`
 	Nodes    []RenderNode  `json:"nodes"`
@@ -251,6 +253,9 @@ type RenderNode struct {
 	Verdict string `json:"verdict,omitempty"`
 	// Included marks a node the request's `include` drew rather than the view.
 	Included bool `json:"included,omitzero"`
+	// Rank is the node's place among the siblings a Rank annotation of the view
+	// orders, from 1; absent for a node it does not rank.
+	Rank int `json:"rank,omitzero"`
 }
 
 // RenderMember names an inherited node or edge as a member of the owner it is drawn for: Target
@@ -513,19 +518,20 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	options := view.Options{Ports: ports, Compartments: compartments, Show: shown}
 	data := rendering.DataWith(options)
 	out := &RenderResult{
-		View:     data.View,
-		Kind:     string(data.Kind),
-		Style:    string(style),
-		Stated:   data.Stated,
-		Shown:    data.Shown,
-		Form:     string(form),
-		Artifact: artifact,
-		Nodes:    make([]RenderNode, 0, len(data.Nodes)),
-		Edges:    make([]RenderEdge, 0, len(data.Edges)),
-		Columns:  data.Columns,
-		Notices:  slices.Concat(data.Notices, rendering.LaneNotices(options)),
-		Palette:  palette(data.Kind, source.KindOf(name)),
-		Version:  doc.Version,
+		View:      data.View,
+		Kind:      string(data.Kind),
+		Style:     string(style),
+		Stated:    data.Stated,
+		Direction: string(data.Direction),
+		Shown:     data.Shown,
+		Form:      string(form),
+		Artifact:  artifact,
+		Nodes:     make([]RenderNode, 0, len(data.Nodes)),
+		Edges:     make([]RenderEdge, 0, len(data.Edges)),
+		Columns:   data.Columns,
+		Notices:   slices.Concat(data.Notices, rendering.LaneNotices(options)),
+		Palette:   palette(data.Kind, source.KindOf(name)),
+		Version:   doc.Version,
 	}
 	if out.Notices == nil {
 		out.Notices = []string{}
@@ -756,6 +762,7 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 			Style:           wireStyle(node.Style),
 			Verdict:         node.Verdict,
 			Fitted:          node.Fitted,
+			Rank:            node.Rank,
 			Included:        node.Parent == "" && slices.Contains(included, node.Origin) || slices.Contains(pastFilters, node.Origin),
 		}
 		for _, port := range node.Ports {
