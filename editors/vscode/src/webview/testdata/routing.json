@@ -783,6 +783,70 @@
         }
       },
       {
+        "elementId": "FoldedPorts__Vehicle__engine__fuelIn",
+        "from": "n6",
+        "to": "n6.0",
+        "label": "",
+        "kind": "reference",
+        "fqn": "FoldedPorts::Vehicle::engine::fuelIn",
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 8,
+              "character": 3
+            },
+            "end": {
+              "line": 8,
+              "character": 22
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 8,
+              "character": 8
+            },
+            "end": {
+              "line": 8,
+              "character": 14
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "elementId": "FoldedPorts__Vehicle__engine__shaftOut",
+        "from": "n6",
+        "to": "n6.1",
+        "label": "",
+        "kind": "reference",
+        "fqn": "FoldedPorts::Vehicle::engine::shaftOut",
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 3
+            },
+            "end": {
+              "line": 9,
+              "character": 24
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 8
+            },
+            "end": {
+              "line": 9,
+              "character": 16
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
         "elementId": "FoldedPorts__Vehicle__engine__mass",
         "from": "n6",
         "to": "n9",
@@ -847,6 +911,38 @@
         }
       },
       {
+        "elementId": "FoldedPorts__Vehicle__tank__fuelOut",
+        "from": "n7",
+        "to": "n7.0",
+        "label": "",
+        "kind": "reference",
+        "fqn": "FoldedPorts::Vehicle::tank::fuelOut",
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 17,
+              "character": 3
+            },
+            "end": {
+              "line": 17,
+              "character": 23
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 17,
+              "character": 8
+            },
+            "end": {
+              "line": 17,
+              "character": 15
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
         "elementId": "FoldedPorts__Vehicle__wheel",
         "from": "n5",
         "to": "n8",
@@ -873,6 +969,38 @@
             "end": {
               "line": 19,
               "character": 12
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "elementId": "FoldedPorts__Vehicle__wheel__hub",
+        "from": "n8",
+        "to": "n8.0",
+        "label": "",
+        "kind": "reference",
+        "fqn": "FoldedPorts::Vehicle::wheel::hub",
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 20,
+              "character": 3
+            },
+            "end": {
+              "line": 20,
+              "character": 19
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 20,
+              "character": 8
+            },
+            "end": {
+              "line": 20,
+              "character": 11
             }
           },
           "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
@@ -978,134 +1106,6 @@
             "end": {
               "line": 36,
               "character": 12
-            }
-          },
-          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
-        }
-      },
-      {
-        "elementId": "FoldedPorts__Vehicle__engine__fuelIn",
-        "from": "n6",
-        "to": "n6.0",
-        "label": "",
-        "kind": "reference",
-        "fqn": "FoldedPorts::Vehicle::engine::fuelIn",
-        "origin": {
-          "uri": "file:///collapsed-ports.sysml",
-          "range": {
-            "start": {
-              "line": 8,
-              "character": 3
-            },
-            "end": {
-              "line": 8,
-              "character": 22
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 8,
-              "character": 8
-            },
-            "end": {
-              "line": 8,
-              "character": 14
-            }
-          },
-          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
-        }
-      },
-      {
-        "elementId": "FoldedPorts__Vehicle__engine__shaftOut",
-        "from": "n6",
-        "to": "n6.1",
-        "label": "",
-        "kind": "reference",
-        "fqn": "FoldedPorts::Vehicle::engine::shaftOut",
-        "origin": {
-          "uri": "file:///collapsed-ports.sysml",
-          "range": {
-            "start": {
-              "line": 9,
-              "character": 3
-            },
-            "end": {
-              "line": 9,
-              "character": 24
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 9,
-              "character": 8
-            },
-            "end": {
-              "line": 9,
-              "character": 16
-            }
-          },
-          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
-        }
-      },
-      {
-        "elementId": "FoldedPorts__Vehicle__tank__fuelOut",
-        "from": "n7",
-        "to": "n7.0",
-        "label": "",
-        "kind": "reference",
-        "fqn": "FoldedPorts::Vehicle::tank::fuelOut",
-        "origin": {
-          "uri": "file:///collapsed-ports.sysml",
-          "range": {
-            "start": {
-              "line": 17,
-              "character": 3
-            },
-            "end": {
-              "line": 17,
-              "character": 23
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 17,
-              "character": 8
-            },
-            "end": {
-              "line": 17,
-              "character": 15
-            }
-          },
-          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
-        }
-      },
-      {
-        "elementId": "FoldedPorts__Vehicle__wheel__hub",
-        "from": "n8",
-        "to": "n8.0",
-        "label": "",
-        "kind": "reference",
-        "fqn": "FoldedPorts::Vehicle::wheel::hub",
-        "origin": {
-          "uri": "file:///collapsed-ports.sysml",
-          "range": {
-            "start": {
-              "line": 20,
-              "character": 3
-            },
-            "end": {
-              "line": 20,
-              "character": 19
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 20,
-              "character": 8
-            },
-            "end": {
-              "line": 20,
-              "character": 11
             }
           },
           "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
@@ -2003,6 +2003,38 @@
         }
       },
       {
+        "elementId": "DepthLinks__system__plant__status",
+        "from": "n4",
+        "to": "n4.0",
+        "label": "",
+        "kind": "reference",
+        "fqn": "DepthLinks::system::plant::status",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 7,
+              "character": 3
+            },
+            "end": {
+              "line": 7,
+              "character": 24
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 7,
+              "character": 8
+            },
+            "end": {
+              "line": 7,
+              "character": 14
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
         "elementId": "DepthLinks__system__plant__pump",
         "from": "n4",
         "to": "n5",
@@ -2029,6 +2061,38 @@
             "end": {
               "line": 8,
               "character": 12
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "elementId": "DepthLinks__system__plant__pump__out",
+        "from": "n5",
+        "to": "n5.0",
+        "label": "",
+        "kind": "reference",
+        "fqn": "DepthLinks::system::plant::pump::'out'",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 4
+            },
+            "end": {
+              "line": 9,
+              "character": 24
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 9
+            },
+            "end": {
+              "line": 9,
+              "character": 14
             }
           },
           "digest": "df229ba2aef9eb84354471d96e647607"
@@ -2131,166 +2195,6 @@
         }
       },
       {
-        "elementId": "DepthLinks__system__controller",
-        "from": "n3",
-        "to": "n9",
-        "label": "",
-        "kind": "composition",
-        "fqn": "DepthLinks::system::controller",
-        "origin": {
-          "uri": "file:///depth-interconnection.sysml",
-          "range": {
-            "start": {
-              "line": 19,
-              "character": 2
-            },
-            "end": {
-              "line": 22,
-              "character": 3
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 19,
-              "character": 7
-            },
-            "end": {
-              "line": 19,
-              "character": 17
-            }
-          },
-          "digest": "df229ba2aef9eb84354471d96e647607"
-        }
-      },
-      {
-        "elementId": "DepthLinks__links__depth",
-        "from": "n0",
-        "to": "n1",
-        "label": "",
-        "kind": "reference",
-        "fqn": "DepthLinks::links::depth",
-        "origin": {
-          "uri": "file:///depth-interconnection.sysml",
-          "range": {
-            "start": {
-              "line": 31,
-              "character": 2
-            },
-            "end": {
-              "line": 31,
-              "character": 22
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 31,
-              "character": 12
-            },
-            "end": {
-              "line": 31,
-              "character": 17
-            }
-          },
-          "digest": "df229ba2aef9eb84354471d96e647607"
-        }
-      },
-      {
-        "elementId": "DepthLinks__links___400",
-        "from": "n0",
-        "to": "n3",
-        "label": "«expose»",
-        "kind": "expose",
-        "fqn": "DepthLinks::links",
-        "origin": {
-          "uri": "file:///depth-interconnection.sysml",
-          "range": {
-            "start": {
-              "line": 29,
-              "character": 1
-            },
-            "end": {
-              "line": 33,
-              "character": 2
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 29,
-              "character": 6
-            },
-            "end": {
-              "line": 29,
-              "character": 11
-            }
-          },
-          "digest": "df229ba2aef9eb84354471d96e647607"
-        }
-      },
-      {
-        "elementId": "DepthLinks__system__plant__status",
-        "from": "n4",
-        "to": "n4.0",
-        "label": "",
-        "kind": "reference",
-        "fqn": "DepthLinks::system::plant::status",
-        "origin": {
-          "uri": "file:///depth-interconnection.sysml",
-          "range": {
-            "start": {
-              "line": 7,
-              "character": 3
-            },
-            "end": {
-              "line": 7,
-              "character": 24
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 7,
-              "character": 8
-            },
-            "end": {
-              "line": 7,
-              "character": 14
-            }
-          },
-          "digest": "df229ba2aef9eb84354471d96e647607"
-        }
-      },
-      {
-        "elementId": "DepthLinks__system__plant__pump__out",
-        "from": "n5",
-        "to": "n5.0",
-        "label": "",
-        "kind": "reference",
-        "fqn": "DepthLinks::system::plant::pump::'out'",
-        "origin": {
-          "uri": "file:///depth-interconnection.sysml",
-          "range": {
-            "start": {
-              "line": 9,
-              "character": 4
-            },
-            "end": {
-              "line": 9,
-              "character": 24
-            }
-          },
-          "selectionRange": {
-            "start": {
-              "line": 9,
-              "character": 9
-            },
-            "end": {
-              "line": 9,
-              "character": 14
-            }
-          },
-          "digest": "df229ba2aef9eb84354471d96e647607"
-        }
-      },
-      {
         "elementId": "DepthLinks__system__plant__tank__in",
         "from": "n8",
         "to": "n8.0",
@@ -2317,6 +2221,38 @@
             "end": {
               "line": 15,
               "character": 13
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "elementId": "DepthLinks__system__controller",
+        "from": "n3",
+        "to": "n9",
+        "label": "",
+        "kind": "composition",
+        "fqn": "DepthLinks::system::controller",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 19,
+              "character": 2
+            },
+            "end": {
+              "line": 22,
+              "character": 3
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 19,
+              "character": 7
+            },
+            "end": {
+              "line": 19,
+              "character": 17
             }
           },
           "digest": "df229ba2aef9eb84354471d96e647607"
@@ -2381,6 +2317,70 @@
             "end": {
               "line": 21,
               "character": 15
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "elementId": "DepthLinks__links__depth",
+        "from": "n0",
+        "to": "n1",
+        "label": "",
+        "kind": "reference",
+        "fqn": "DepthLinks::links::depth",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 31,
+              "character": 2
+            },
+            "end": {
+              "line": 31,
+              "character": 22
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 31,
+              "character": 12
+            },
+            "end": {
+              "line": 31,
+              "character": 17
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "elementId": "DepthLinks__links___400",
+        "from": "n0",
+        "to": "n3",
+        "label": "«expose»",
+        "kind": "expose",
+        "fqn": "DepthLinks::links",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 29,
+              "character": 1
+            },
+            "end": {
+              "line": 33,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 29,
+              "character": 6
+            },
+            "end": {
+              "line": 29,
+              "character": 11
             }
           },
           "digest": "df229ba2aef9eb84354471d96e647607"

@@ -4,6 +4,7 @@ package lsp
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -151,5 +152,51 @@ func TestRenderMixedKeepsTheMembershipEdgeOfADeclaredPort(t *testing.T) {
 	}
 	if edges := membership("Demo::wiring"); len(edges) != 0 {
 		t.Errorf("interconnection: edges from sn to its port = %+v, want none: nesting shows the membership", edges)
+	}
+}
+
+// The membership edges of a mixed rendering come in the order the members are declared,
+// owner by owner, after the connectors. A port a part declares is a pin in the rendering, so
+// its membership edge is not among the rendering's own; the result places it where the port
+// is declared: before the part's first other member, between two, or after the last, and
+// not after every other edge.
+func TestRenderMixedKeepsMembershipEdgesInDeclarationOrder(t *testing.T) {
+	for _, row := range []struct {
+		name, members string
+		want          []string
+	}{
+		{"ports around a child", `
+        part a { port lead; part inner; port last; }
+        part b { part deep; port tail; }`,
+			[]string{"Demo::rig > a", "a > lead", "a > inner", "a > last", "Demo::rig > b", "b > deep", "b > tail"}},
+		{"a port first, after a connector", `
+        port lead;
+        part a { port out1; }
+        part b { port in1; part deep; }
+        connect a.out1 to b.in1;
+        port trail;`,
+			[]string{"out1 > in1", "Demo::rig > lead", "Demo::rig > a", "a > out1", "Demo::rig > b", "b > in1", "b > deep", "Demo::rig > trail"}},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			s, docURI := renderServer(t, "mixed-membership-order.sysml", `package Demo {
+    private import OpenSysMLRenderings::*;
+    part rig {`+row.members+`
+    }
+    view parts { expose Demo::rig::**; render asMixedDiagram; }
+}
+`)
+			res := render(t, s, docURI, "Demo::parts")
+			names := map[string]string{}
+			for _, node := range res.Nodes {
+				names[node.ID] = node.Name
+			}
+			var got []string
+			for _, edge := range res.Edges {
+				got = append(got, names[edge.From]+" > "+names[edge.To])
+			}
+			if !slices.Equal(got, row.want) {
+				t.Errorf("mixed: edges in order\n got %q\nwant %q", got, row.want)
+			}
+		})
 	}
 }

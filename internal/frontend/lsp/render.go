@@ -593,7 +593,7 @@ type heldNode struct {
 func declaredPortNodes(data *view.Data) {
 	nodes := make([]view.NodeData, 0, len(data.Nodes))
 	declared := map[string]bool{}
-	var members []view.EdgeData
+	var members []*view.PortMembership
 	for _, node := range data.Nodes {
 		pins := node.Ports
 		node.Ports = nil
@@ -605,7 +605,7 @@ func declaredPortNodes(data *view.Data) {
 			}
 			declared[pin.ID] = true
 			if pin.Membership != nil {
-				members = append(members, *pin.Membership)
+				members = append(members, pin.Membership)
 			}
 			port := view.NodeData{ID: pin.ID, ElementID: pin.ElementID, Kind: pin.Kind, Name: pin.Name, NameSynthesized: pin.NameSynthesized,
 				Type: pin.Type, Parent: node.ID, Origin: pin.Origin, Geometry: pin.Geometry}
@@ -615,7 +615,7 @@ func declaredPortNodes(data *view.Data) {
 		nodes = append(append(nodes, node), ports...)
 	}
 	data.Nodes = nodes
-	data.Edges = append(data.Edges, members...)
+	data.Edges = withMemberships(data.Edges, members)
 	for i := range data.Edges {
 		edge := &data.Edges[i]
 		if declared[edge.FromPort] {
@@ -625,6 +625,43 @@ func declaredPortNodes(data *view.Data) {
 			edge.To, edge.ToPort = edge.ToPort, ""
 		}
 	}
+}
+
+// withMemberships is edges with the membership edge of each port a node declares placed
+// where the rendering orders it: after the edge it follows, one of edges or of members, and
+// first when no edge comes before it. One whose edge is not among them comes last.
+func withMemberships(edges []view.EdgeData, members []*view.PortMembership) []view.EdgeData {
+	if len(members) == 0 {
+		return edges
+	}
+	out := make([]view.EdgeData, 0, len(edges)+len(members))
+	placed := make([]bool, len(members))
+	// follow appends the memberships that come after edge, and those after each of them.
+	var follow func(edge view.EdgeData)
+	follow = func(edge view.EdgeData) {
+		out = append(out, edge)
+		for i, member := range members {
+			if !placed[i] && member.Follows(edge) {
+				placed[i] = true
+				follow(member.Edge)
+			}
+		}
+	}
+	for i, member := range members {
+		if member.After == nil {
+			placed[i] = true
+			follow(member.Edge)
+		}
+	}
+	for _, edge := range edges {
+		follow(edge)
+	}
+	for i, member := range members {
+		if !placed[i] {
+			out = append(out, member.Edge)
+		}
+	}
+	return out
 }
 
 // renderNodes converts the rendering's nodes into out, each coloured as fills

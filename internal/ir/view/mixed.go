@@ -529,6 +529,19 @@ func (w *mixedWalk) qualifyingReferenceCase(from, to *symbols.Symbol, reference 
 	return nil
 }
 
+// followed is edge as the membership drawn after it names it: by what tells it from the
+// rendering's other edges, its ends, its kind and where it was declared.
+func followed(edge Edge) *EdgeData {
+	return &EdgeData{From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort, Kind: edge.Kind, Origin: edge.Origin}
+}
+
+// Follows reports whether the membership comes right after edge in the rendering's order.
+func (m *PortMembership) Follows(edge EdgeData) bool {
+	after := m.After
+	return after != nil && edge.From == after.From && edge.To == after.To && edge.FromPort == after.FromPort &&
+		edge.ToPort == after.ToPort && edge.Kind == after.Kind && edge.Origin == after.Origin
+}
+
 // membershipEdges draws one edge, with memberEdge's glyph, from an owner's node to each
 // member nested in it; behavior bodies, case roles and parameters keep their own notation.
 func (w *mixedWalk) membershipEdges() {
@@ -538,21 +551,47 @@ func (w *mixedWalk) membershipEdges() {
 			drawn[node] = sym
 		}
 	}
+	// last is the edge drawn last, a pin's membership included: the one the next pin's
+	// membership follows. The memberships come after the edges drawn before them.
+	var last *EdgeData
+	if n := len(w.out.Edges); n > 0 {
+		last = followed(w.out.Edges[n-1])
+	}
 	var walk func(node *Node, inBehavior bool)
 	walk = func(node *Node, inBehavior bool) {
 		owner, inBehavior := drawn[node], inBehavior || w.behaviors[node]
-		for _, child := range node.Children {
+		draws := owner != nil && !inBehavior && !caseNodeKind(node.Kind)
+		// pins places the memberships of the ports node pins that are declared before its
+		// child at index — after its last child, when it has no such child — each after the
+		// membership drawn before it; a node that draws no membership of a child draws none
+		// of a port.
+		pins := func(index int) {
+			for i := range node.Ports {
+				membership := node.Ports[i].Membership
+				if membership == nil || membership.before != index && (index < len(node.Children) || membership.before < index) {
+					continue
+				}
+				if !draws {
+					node.Ports[i].Membership = nil
+					continue
+				}
+				membership.After, last = last, &membership.Edge
+			}
+		}
+		for i, child := range node.Children {
+			pins(i)
 			member := drawn[child]
-			if owner != nil && member != nil && !inBehavior && !caseNodeKind(node.Kind) &&
-				declaredUnder(owner, member) && !parameterSymbol(node, child) {
+			if draws && member != nil && declaredUnder(owner, member) && !parameterSymbol(node, child) {
 				edge := Edge{From: node.ID, To: child.ID, Origin: symbolOrigin(member),
 					Route: w.r.routeOf(w.view, member, w.out), Style: w.r.styleOf(w.view, member, w.out)}
 				w.r.memberEdge(member, &edge)
 				w.out.Edges = append(w.out.Edges, edge)
 				w.memberEdged[member] = true
+				last = followed(edge)
 			}
 			walk(child, inBehavior)
 		}
+		pins(len(node.Children))
 	}
 	for _, root := range w.out.Roots {
 		walk(root, false)

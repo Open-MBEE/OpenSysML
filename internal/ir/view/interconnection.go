@@ -366,10 +366,11 @@ func (w *featureWalk) pinPorts(node *Node, sym *symbols.Symbol) {
 
 // membership is the edge a mixed rendering draws from node to member, a port node declares
 // and pins as port, as mixedWalk.membershipEdges draws one to a member that is a node.
-func (r *Renderer) membership(view *symbols.Symbol, node *Node, port *Port, member *symbols.Symbol, out *Rendering) *EdgeData {
+func (r *Renderer) membership(view *symbols.Symbol, node *Node, port *Port, member *symbols.Symbol, out *Rendering) *PortMembership {
 	edge := Edge{From: node.ID, To: port.ID, Origin: port.Origin, Route: r.routeOf(view, member, out), Style: r.styleOf(view, member, out)}
 	r.memberEdge(member, &edge)
-	return &EdgeData{From: edge.From, To: edge.To, Label: edge.Label, ToLabel: edge.ToLabel, Kind: edge.Kind, Origin: edge.Origin, Route: edge.Route, Style: edge.Style}
+	return &PortMembership{before: len(node.Children),
+		Edge: EdgeData{From: edge.From, To: edge.To, Label: edge.Label, ToLabel: edge.ToLabel, Kind: edge.Kind, Origin: edge.Origin, Route: edge.Route, Style: edge.Style}}
 }
 
 // borderPort reports whether member is a port the usage sym declares and draws on its
