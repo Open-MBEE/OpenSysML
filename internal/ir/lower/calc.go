@@ -585,10 +585,20 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 				continue
 			}
 			if param.Default == 0 {
-				// A second input redefining an inherited input another already redefined keeps that
-				// input's default, not one the other took from elsewhere.
+				// A second input redefining inherited inputs another already redefined keeps their
+				// default as the first did, by the order of the generals and not of its clause.
+				var shared []program.CalcParam
 				for _, target := range siblingRedeclared(params, param, env) {
-					if inherited, kept := stated[target]; kept && inherited.Default != 0 &&
+					if inherited, kept := stated[target]; kept {
+						shared = append(shared, inherited)
+					}
+				}
+				slots := make([]int, len(shared))
+				for i := range slots {
+					slots[i] = i
+				}
+				for _, slot := range firstGeneralFirst(slots, shared, link, env) {
+					if inherited := shared[slot]; inherited.Default != 0 &&
 						(param.Default == 0 || fixed[inherited.Default] && !fixed[param.Default]) {
 						param.Default, param.Owner = inherited.Default, inherited.Owner
 					}

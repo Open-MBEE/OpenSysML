@@ -31,6 +31,7 @@
     "byShort": {"type": "Integer", "value": 7},
     "siblingOfTwo": {"type": "Integer", "value": 14},
     "siblingStating": {"type": "Integer", "value": 54},
+    "siblingOfBoth": {"type": "Integer", "value": 99},
     "byQualifiedShort": {"type": "Integer", "value": 13},
     "byQualifiedName": {"type": "Integer", "value": 13}
   }

@@ -68,6 +68,8 @@ package test {
 	calc def DefaultedToo { in m : Integer default = 9; }
 	calc def SiblingOfTwo :> DefaultedToo, Defaulted { in x :>> m, n; in y :>> n; x * 10 + y }
 	calc def SiblingStating :> Defaulted { in x :>> n default = 5; in y :>> n; x * 10 + y }
+	// Two inputs redefining the same two inputs take the first general's default, however the clause is ordered.
+	calc def SiblingOfBoth :> DefaultedToo, Defaulted { in x :>> m, n; in y :>> n, m; x * 10 + y }
 	// A clause qualified by a general names that general's input, not another's of the same name or short name.
 	calc def ShortFirst { in a : Integer; in <p> one : String; }
 	calc def ShortSecond { in <p> two : Integer; in t : Integer; }
@@ -105,6 +107,7 @@ package test {
 		attribute byShort : Integer = ByShort("a", 7);
 		attribute siblingOfTwo : Integer = SiblingOfTwo(1);
 		attribute siblingStating : Integer = SiblingStating();
+		attribute siblingOfBoth : Integer = SiblingOfBoth();
 		attribute byQualifiedShort : Integer = ByQualifiedShort(1, "s", 3);
 		attribute byQualifiedName : Integer = ByQualifiedName(1, "s", 3);
 	}
