@@ -179,6 +179,16 @@ func TestRenderMixedKeepsMembershipEdgesInDeclarationOrder(t *testing.T) {
         port trail;`,
 			[]string{"out1 > in1", "Demo::rig > lead", "Demo::rig > a", "a > out1", "Demo::rig > b", "b > in1", "b > deep", "Demo::rig > trail"},
 			[]string{"Demo::rig", "lead", "a", "out1", "b", "in1", "deep", "trail"}},
+		{"ports around attributes", `
+        attribute top;
+        port lead;
+        part a { attribute mass; port p; part inner; attribute size; port last; }
+        port trail;
+        attribute bottom;`,
+			[]string{"Demo::rig > Demo::rig::top", "Demo::rig > lead", "Demo::rig > a", "a > Demo::rig::a::mass", "a > p", "a > inner",
+				"a > Demo::rig::a::size", "a > last", "Demo::rig > trail", "Demo::rig > Demo::rig::bottom"},
+			[]string{"Demo::rig", "Demo::rig::top", "lead", "a", "Demo::rig::a::mass", "p", "inner", "Demo::rig::a::size", "last", "trail",
+				"Demo::rig::bottom"}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			s, docURI := renderServer(t, "mixed-membership-order.sysml", `package Demo {

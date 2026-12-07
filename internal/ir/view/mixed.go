@@ -393,6 +393,14 @@ func (w *mixedWalk) renderDeferredStructureMembers(members map[*symbols.Symbol]*
 			if node == nil {
 				node = w.nodes[member]
 			}
+			if pin, pinned := w.pinned[member]; pinned && pin.node == owner {
+				// The children are now in declaration order, the deferred members among
+				// them, so the pin's place is after the last one before it.
+				pin.port().AfterChild = ""
+				if n := len(children); n > 0 {
+					pin.port().AfterChild = children[n-1].ID
+				}
+			}
 			if node != nil && !directMembers[node] {
 				children = append(children, node)
 				directMembers[node] = true
