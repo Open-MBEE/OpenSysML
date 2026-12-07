@@ -5318,6 +5318,9 @@ func (d *decoder) spelledName(el *element) string {
 		}
 		if cur != nil && naming.PositionalSegment(segment) {
 			effective, ok := d.effectiveName(cur)
+			if !ok {
+				effective, ok = d.nameOf(cur, rdf.SysML+pDeclaredShortName)
+			}
 			if ok && effective != name {
 				segment = naming.Segment(effective)
 			} else if ontology.IsAncestorOrSelf(cur.metaclass, mOwningMembership) {

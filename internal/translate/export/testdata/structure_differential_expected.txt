@@ -276,12 +276,8 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62569, unmatched 81
   ActionUsage::actionDefinition: equal 273, different 645, symbol-missing 0, symbol-extra 84
   AllocationUsage::allocationDefinition: equal 4, different 11, symbol-missing 0, symbol-extra 0
   AnalysisCaseUsage::analysisCaseDefinition: equal 29, different 3, symbol-missing 0, symbol-extra 0
-  AnnotatingElement::annotatedElement: equal 671, different 0, symbol-missing 0, symbol-extra 1
-  AnnotatingElement::annotation: equal 670, different 1, symbol-missing 0, symbol-extra 1
-  AnnotatingElement::ownedAnnotatingRelationship: equal 671, different 0, symbol-missing 0, symbol-extra 1
+  AnnotatingElement::annotation: equal 671, different 1, symbol-missing 0, symbol-extra 0
   AnnotatingElement::owningAnnotatingRelationship: equal 671, different 1, symbol-missing 0, symbol-extra 0
-  Annotation::annotatedElement: equal 15, different 0, symbol-missing 0, symbol-extra 1
-  Annotation::owningAnnotatedElement: equal 15, different 0, symbol-missing 0, symbol-extra 1
   AttributeUsage::attributeDefinition: equal 436, different 126, symbol-missing 0, symbol-extra 322
   Behavior::step: equal 238, different 2, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 145, different 139, symbol-missing 0, symbol-extra 19
@@ -358,9 +354,9 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62569, unmatched 81
   PortUsage::portDefinition: equal 322, different 30, symbol-missing 0, symbol-extra 32
   Relationship::ownedRelatedElement: equal 37479, different 9, symbol-missing 0, symbol-extra 0
   Relationship::owningRelatedElement: equal 37480, different 8, symbol-missing 0, symbol-extra 0
-  Relationship::relatedElement: equal 36919, different 344, symbol-missing 14, symbol-extra 211
+  Relationship::relatedElement: equal 36920, different 344, symbol-missing 14, symbol-extra 210
   Relationship::source: equal 37204, different 271, symbol-missing 6, symbol-extra 7
-  Relationship::target: equal 36926, different 337, symbol-missing 14, symbol-extra 211
+  Relationship::target: equal 36927, different 337, symbol-missing 14, symbol-extra 210
   RenderingUsage::renderingDefinition: equal 4, different 1, symbol-missing 0, symbol-extra 6
   RequirementDefinition::text: equal 20, different 0, symbol-missing 21, symbol-extra 0
   RequirementUsage::actorParameter: equal 184, different 0, symbol-missing 1, symbol-extra 0
