@@ -19,3 +19,6 @@
   outside it (`action t if c action a { perform q; }`) is no longer refused.
 - A succession to an unnamed member inside a branch or loop body (`if c { perform q; action r;
   first r then q; }`) reads back from `-interchange`, where it was refused.
+- A branch or loop body that declares only a short name and refers to a member outside it
+  (`if c action <t> { perform q; }`, and the same for an `else` branch and a `while`, `for` or
+  `loop` body) reads back from `-interchange -id uuid`, where it was refused.

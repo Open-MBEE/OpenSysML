@@ -176,6 +176,31 @@ func TestBehaviorStatementsReadBackFromInterchange(t *testing.T) {
 			laid:  "        action top if x > 3 action a1 {\n            perform q;\n        }\n",
 		},
 		{
+			name:  "if action whose short-named branch performs an outer member",
+			model: "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; if x > 1 action <t1> { perform q; } }\n}\n",
+			want:  "if x > 1 action <t1> {",
+		},
+		{
+			name:  "if action whose short-named else branch performs an outer member",
+			model: "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; if x > 1 { perform q; } else action <t1> { perform q; } }\n}\n",
+			want:  "else action <t1> {",
+		},
+		{
+			name:  "while loop whose short-named body performs an outer member",
+			model: "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; while x > 1 action <t1> { perform q; } }\n}\n",
+			want:  "while x > 1 action <t1> {",
+		},
+		{
+			name:  "for loop whose short-named body performs an outer member",
+			model: "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; for i in (1, 2) action <t1> { perform q; } }\n}\n",
+			want:  "action <t1> {",
+		},
+		{
+			name:  "loop whose short-named body performs an outer member",
+			model: "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; loop action <t1> { perform q; } until x > 5; }\n}\n",
+			want:  "loop action <t1> {",
+		},
+		{
 			name:  "named if action whose named branches and else if perform an outer member",
 			model: "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; action top if x > 3 action a1 { perform q; } else if x > 1 action a2 { perform q; } else action a3 { perform q; } }\n}\n",
 			want:  "else if x > 1 action a2 {",
