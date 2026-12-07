@@ -64,6 +64,13 @@ package test {
 	// A clause naming an input by its short name redefines that input and not the one at its position.
 	calc def Short { in <p1> one : Integer; in <p2> other : String; }
 	calc def ByShort :> Short { in x : String :>> p2; if x == "a" ? one else -1 }
+	// A clause qualified by a general names that general's input, not another's of the same name or short name.
+	calc def ShortFirst { in a : Integer; in <p> one : String; }
+	calc def ShortSecond { in <p> two : Integer; in t : Integer; }
+	calc def ByQualifiedShort :> ShortFirst, ShortSecond { in x : Integer :>> ShortSecond::p; if one == "s" ? x * 10 + t else -1 }
+	calc def NamedFirst { in a : Integer; in q : String; }
+	calc def NamedSecond { in q : Integer; in t : Integer; }
+	calc def ByQualifiedName :> NamedFirst, NamedSecond { in x : Integer :>> NamedSecond::q; if q == "s" ? x * 10 + t else -1 }
 
 	part def Calls {
 		attribute k : Integer = K(1, "a", 2, true);
@@ -92,6 +99,8 @@ package test {
 		attribute twoOfOne : Integer = TwoOfOne(1, 2);
 		attribute twoOfOneDefault : Integer = TwoOfOne(1);
 		attribute byShort : Integer = ByShort("a", 7);
+		attribute byQualifiedShort : Integer = ByQualifiedShort(1, "s", 3);
+		attribute byQualifiedName : Integer = ByQualifiedName(1, "s", 3);
 	}
 	part calls : Calls;
 }

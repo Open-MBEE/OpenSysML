@@ -194,7 +194,7 @@ func (m *Model) parametersOf(sym *symbols.Symbol) behaviorParameters {
 	declared := out
 	m.forBehaviorGenerals(sym, func(sup *symbols.Symbol) {
 		general := m.parametersOf(sup)
-		claimed := claimedParameters(declared, general)
+		claimed := m.claimedParameters(sym, declared, sup, general)
 		for _, p := range general.positional {
 			if claimed[p.sym] || m.listsParameter(out.positional, p.sym) {
 				continue
@@ -224,6 +224,13 @@ func (m *Model) parametersOf(sym *symbols.Symbol) behaviorParameters {
 }
 
 // listsParameter reports whether params already carries general's parameter sym,
+
+// behaviorGenerals returns the generals forBehaviorGenerals visits, in its order.
+func (m *Model) behaviorGenerals(sym *symbols.Symbol) []*symbols.Symbol {
+	var generals []*symbols.Symbol
+	m.forBehaviorGenerals(sym, func(sup *symbols.Symbol) { generals = append(generals, sup) })
+	return generals
+}
 
 // forBehaviorGenerals calls fn for each behavior or step whose parameters sym's
 // redefine by position and inherit: its direct behavior-like generals, less the base
@@ -305,10 +312,10 @@ func (m *Model) ResultParameterOf(sym *symbols.Symbol) *symbols.Symbol {
 // each by the target its declaration names explicitly or, failing that, the one
 // at its own position with the same direction. Only what no owned parameter
 // claims is inherited.
-func claimedParameters(owned, general behaviorParameters) map[*symbols.Symbol]bool {
+func (m *Model) claimedParameters(owner *symbols.Symbol, owned behaviorParameters, sup *symbols.Symbol, general behaviorParameters) map[*symbols.Symbol]bool {
 	claimed := make(map[*symbols.Symbol]bool)
 	for i, p := range owned.positional {
-		if explicit := namedParameters(p, general); len(explicit) > 0 {
+		if explicit := m.namedParameters(owner, p, sup, general); len(explicit) > 0 {
 			for _, target := range explicit {
 				claimed[target.sym] = true
 			}
@@ -321,7 +328,7 @@ func claimedParameters(owned, general behaviorParameters) map[*symbols.Symbol]bo
 		}
 	}
 	if owned.result.sym != nil {
-		for _, target := range namedParameters(owned.result, general) {
+		for _, target := range m.namedParameters(owner, owned.result, sup, general) {
 			claimed[target.sym] = true
 		}
 		claimed[general.result.sym] = true
@@ -330,41 +337,68 @@ func claimedParameters(owned, general behaviorParameters) map[*symbols.Symbol]bo
 	return claimed
 }
 
-// namedParameters returns the parameters of general that a declaration's `:>>`
-// clauses name, matching on the last segment of each qualified name.
-func namedParameters(p parameter, general behaviorParameters) []parameter {
-	var names []string
+// redefinitionClause is one `:>>` target as written: the name of the feature and, when the
+// target is qualified, the last segment of its qualifier.
+type redefinitionClause struct{ qualifier, name string }
+
+// redefinitionClauses returns the `:>>` targets a parameter declares.
+func redefinitionClauses(p parameter) []redefinitionClause {
+	var clauses []redefinitionClause
+	clause := func(segments []string) {
+		if n := len(segments); n > 1 {
+			clauses = append(clauses, redefinitionClause{qualifier: segments[n-2], name: segments[n-1]})
+		} else if n == 1 && segments[0] != "" {
+			clauses = append(clauses, redefinitionClause{name: segments[0]})
+		}
+	}
 	switch {
 	case p.usage != nil:
 		for _, rel := range p.usage.Relationships {
 			if rel == nil || rel.Kind != ast.RelRedefines {
 				continue
 			}
-			qn, ok := rel.Target.(*ast.QualifiedName)
-			if !ok || len(qn.Parts) == 0 {
-				continue
+			if qn, ok := rel.Target.(*ast.QualifiedName); ok {
+				segments := make([]string, len(qn.Parts))
+				for i, part := range qn.Parts {
+					segments[i] = part.Text
+				}
+				clause(segments)
 			}
-			names = append(names, qn.Parts[len(qn.Parts)-1].Text)
 		}
 	case p.sym.Recorded():
 		for _, ref := range p.sym.Facts.Redefines {
-			if name := symbols.LastSegment(ref.FQN); name != "" {
-				names = append(names, name)
-			}
+			clause(symbols.SegmentsOf(ref.FQN))
 		}
 	}
-	// A clause names a parameter by its name or its short name.
-	answers := func(sym *symbols.Symbol, name string) bool {
-		return sym != nil && (sym.Name == name || sym.HasShortName() && sym.ShortName == name)
+	return clauses
+}
+
+// answersTo reports whether sym is named name, by its name or its short name.
+func answersTo(sym *symbols.Symbol, name string) bool {
+	return sym != nil && (sym.Name == name || sym.HasShortName() && sym.ShortName == name)
+}
+
+// namedParameters returns the parameters of sup, a general of owner, that a declaration's
+// `:>>` clauses name. A clause qualified by another general of owner names that general's
+// parameter and none of sup's, unless sup inherits it from there.
+func (m *Model) namedParameters(owner *symbols.Symbol, p parameter, sup *symbols.Symbol, general behaviorParameters) []parameter {
+	names := func(clause redefinitionClause, gp parameter) bool {
+		if !answersTo(gp.sym, clause.name) {
+			return false
+		}
+		if clause.qualifier == "" || answersTo(sup, clause.qualifier) || answersTo(gp.sym.Owner(), clause.qualifier) {
+			return true
+		}
+		return !slices.ContainsFunc(m.behaviorGenerals(owner), func(other *symbols.Symbol) bool { return answersTo(other, clause.qualifier) })
 	}
 	var out []parameter
-	for _, name := range names {
+	for _, clause := range redefinitionClauses(p) {
 		for _, gp := range general.positional {
-			if answers(gp.sym, name) {
+			if names(clause, gp) {
 				out = append(out, gp)
 			}
 		}
-		if answers(general.result.sym, name) {
+		if names(clause, general.result) {
 			out = append(out, general.result)
 		}
 	}
@@ -483,7 +517,7 @@ func (m *Model) implicitParameterTargets(sym *symbols.Symbol, skipStated, matchD
 	var out []*symbols.Symbol
 	m.forBehaviorGenerals(owner, func(sup *symbols.Symbol) {
 		supParams := m.parametersOf(sup)
-		if skipStated && self.sym == sym && len(namedParameters(self, supParams)) > 0 {
+		if skipStated && self.sym == sym && len(m.namedParameters(owner, self, sup, supParams)) > 0 {
 			return
 		}
 		var target parameter

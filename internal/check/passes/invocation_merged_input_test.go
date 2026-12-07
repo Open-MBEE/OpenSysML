@@ -42,3 +42,23 @@ func TestInvocationInputRedefiningByClauseAndPosition(t *testing.T) {
 		attribute v : Integer = D9(1, "s", 3);
 	}`, "invocation-argument", "D9 takes 2 argument(s), found 3")
 }
+
+// A clause qualified by a general names that general's input, by name or short name, and not
+// a like-named input of another general, which stays an input of the call.
+func TestInvocationInputRedefiningByQualifiedClause(t *testing.T) {
+	wantLibraryClean(t, `package P {
+		private import ScalarValues::*;
+		calc def S1 { in a : Integer; in <p> one : String; }
+		calc def S2 { in <p> two : Integer; in t : Integer; }
+		calc def N1 { in a : Integer; in q : String; }
+		calc def N2 { in q : Integer; in t : Integer; }
+		calc def ByShort :> S1, S2 { in x : Integer :>> S2::p; x }
+		calc def ByShortSwapped :> S2, S1 { in x : Integer :>> S2::p; x }
+		calc def ByName :> N1, N2 { in x : Integer :>> N2::q; x }
+		calc def ByNameSwapped :> N2, N1 { in x : Integer :>> N2::q; x }
+		attribute a : Integer = ByShort(1, "s", 3);
+		attribute b : Integer = ByShortSwapped(1, 3, "s");
+		attribute c : Integer = ByName(1, "s", 3);
+		attribute d : Integer = ByNameSwapped(1, 3, "s");
+	}`)
+}

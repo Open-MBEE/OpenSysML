@@ -28,6 +28,8 @@
     "clauseEach": {"type": "Integer", "value": 753},
     "twoOfOne": {"type": "Integer", "value": 12},
     "twoOfOneDefault": {"type": "Integer", "value": 14},
-    "byShort": {"type": "Integer", "value": 7}
+    "byShort": {"type": "Integer", "value": 7},
+    "byQualifiedShort": {"type": "Integer", "value": 13},
+    "byQualifiedName": {"type": "Integer", "value": 13}
   }
 }

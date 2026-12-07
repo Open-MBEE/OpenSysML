@@ -1748,9 +1748,12 @@ func (ec *exprChecker) mergedParameters(sym *symbols.Symbol, visiting map[*symbo
 	var inherited []parameter
 	for _, super := range ec.model.DirectSupertypes(sym) {
 		for _, p := range ec.mergedParameters(super, visiting) {
-			// A parameter reached through more than one supertype (a
-			// diamond) contributes one signature entry.
-			if i := indexOfName(inherited, p.name()); i >= 0 {
+			// A parameter reached through more than one supertype (a diamond) contributes one
+			// signature entry; like-named parameters of unrelated supertypes stay apart.
+			same := func(q parameter) bool {
+				return q.name() == p.name() && ec.sameInherited(q.sym, p.sym)
+			}
+			if i := slices.IndexFunc(inherited, same); i >= 0 {
 				inherited[i] = p
 				continue
 			}
@@ -1758,6 +1761,17 @@ func (ec *exprChecker) mergedParameters(sym *symbols.Symbol, visiting map[*symbo
 		}
 	}
 	return mergeParameters(inherited, sym)
+}
+
+// sameInherited reports whether a and b are one inherited parameter reached twice: the same
+// feature, one redefining the other, or both redefining a common one.
+func (ec *exprChecker) sameInherited(a, b *symbols.Symbol) bool {
+	if a == b {
+		return true
+	}
+	above, below := ec.model.AllRedefinedFeatures(a), ec.model.AllRedefinedFeatures(b)
+	return slices.Contains(above, b) || slices.Contains(below, a) ||
+		slices.ContainsFunc(above, func(shared *symbols.Symbol) bool { return slices.Contains(below, shared) })
 }
 
 // mergeParameters returns a symbol's parameter list: the ones it declares, in
@@ -1800,17 +1814,26 @@ func mergeParameters(inherited []parameter, sym *symbols.Symbol) []parameter {
 // position (KerML 7.4.7.2), which the caller applies, so its own name does not
 // select the inherited parameter.
 func indexOfRedefined(params []parameter, p parameter) int {
-	for _, name := range redefinedNames(p) {
-		if i := indexOfName(params, name); i >= 0 {
+	for _, clause := range redefinedClauses(p) {
+		// A clause names the parameter by its name or its short name, and one qualified by a
+		// general names that general's parameter before a like-named one of another.
+		named := func(q parameter) bool { return answersTo(q.sym, clause.name) }
+		qualified := func(q parameter) bool {
+			return named(q) && (answersTo(q.owner, clause.qualifier) || answersTo(q.sym.Owner(), clause.qualifier))
+		}
+		if i := slices.IndexFunc(params, qualified); clause.qualifier != "" && i >= 0 {
 			return i
 		}
-		// A clause may name the parameter by its short name.
-		short := func(q parameter) bool { return q.sym != nil && q.sym.HasShortName() && q.sym.ShortName == name }
-		if i := slices.IndexFunc(params, short); i >= 0 {
+		if i := slices.IndexFunc(params, named); i >= 0 {
 			return i
 		}
 	}
 	return -1
+}
+
+// answersTo reports whether sym is named name, by its name or its short name.
+func answersTo(sym *symbols.Symbol, name string) bool {
+	return sym != nil && name != "" && (sym.Name == name || sym.HasShortName() && sym.ShortName == name)
 }
 
 // indexOfName finds the parameter with the given name, or -1.
@@ -1826,28 +1849,39 @@ func indexOfName(params []parameter, name string) int {
 	return -1
 }
 
-// redefinedNames returns the unqualified names a parameter redefines (`:>>`).
-func redefinedNames(p parameter) []string {
-	var names []string
+// redefinedClause is one `:>>` target as written: the feature's name and, when the target
+// is qualified, the last segment of its qualifier.
+type redefinedClause struct{ qualifier, name string }
+
+// redefinedClauses returns the `:>>` targets a parameter declares.
+func redefinedClauses(p parameter) []redefinedClause {
+	var clauses []redefinedClause
+	clause := func(segments []string) {
+		if n := len(segments); n > 1 {
+			clauses = append(clauses, redefinedClause{qualifier: segments[n-2], name: segments[n-1]})
+		} else if n == 1 && segments[0] != "" {
+			clauses = append(clauses, redefinedClause{name: segments[0]})
+		}
+	}
 	if p.usage == nil {
 		for _, ref := range p.sym.Facts.Redefines {
-			if name := symbols.LastSegment(ref.FQN); name != "" {
-				names = append(names, name)
-			}
+			clause(symbols.SegmentsOf(ref.FQN))
 		}
-		return names
+		return clauses
 	}
 	for _, rel := range p.usage.Relationships {
 		if rel == nil || rel.Kind != ast.RelRedefines {
 			continue
 		}
-		qn, ok := rel.Target.(*ast.QualifiedName)
-		if !ok || len(qn.Parts) == 0 {
-			continue
+		if qn, ok := rel.Target.(*ast.QualifiedName); ok {
+			segments := make([]string, len(qn.Parts))
+			for i, part := range qn.Parts {
+				segments[i] = part.Text
+			}
+			clause(segments)
 		}
-		names = append(names, qn.Parts[len(qn.Parts)-1].Text)
 	}
-	return names
+	return clauses
 }
 
 // declaredParameters returns the parameters declared directly by a symbol's
