@@ -864,7 +864,7 @@ func (e *goEmitter) seqCall(x SeqCall, v []string) string {
 		if x.Op == SeqExcludingAt {
 			name = "sysmlExcludingAt"
 		}
-		end, has := "0", "false"
+		end, has := "sysmlInt{}", "false"
 		if len(v) == 3 {
 			end, has = v[2], "true"
 		}
