@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -205,5 +206,46 @@ func TestRunWritesTheInputsItMeasured(t *testing.T) {
 	}
 	if len(files) != len(stubInputs) {
 		t.Errorf("want %d measured files, got %d", len(stubInputs), len(files))
+	}
+}
+
+// A -roots run measures the named roots against the libraries, so its inputs file lists those
+// files and no file of a root it skipped.
+func TestRootsRunWritesOnlyTheInputsItMeasured(t *testing.T) {
+	opts := stubRepo(t)
+	if err := os.MkdirAll(filepath.Join(opts.repo, "examples"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeFile(filepath.Join(opts.repo, "examples", "e.sysml"), "package E { part def R; }\n"); err != nil {
+		t.Fatal(err)
+	}
+	opts.launcher = stubBridge(t, "", 0, stubFiles...)
+	for roots, want := range map[string][]string{
+		"examples": {"examples\te.sysml", "opensysml-libraries\tL.sysml"},
+		"testdata": {"testdata\ta.sysml", "testdata\tsub/b.sysml", "opensysml-libraries\tL.sysml"},
+		"":         {"testdata\ta.sysml", "testdata\tsub/b.sysml", "examples\te.sysml", "opensysml-libraries\tL.sysml"},
+	} {
+		opts.roots = nil
+		if roots != "" {
+			opts.roots = []string{roots}
+		}
+		if err := run(opts); err != nil {
+			t.Fatal(err)
+		}
+		written, err := os.ReadFile(filepath.Join(opts.out, toolName+"-inputs.tsv"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		files, err := decodeInputs(written)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, file := range files {
+			got = append(got, file.key())
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("-roots %q wrote %q, want %q", roots, got, want)
+		}
 	}
 }

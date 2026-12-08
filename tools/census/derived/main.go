@@ -138,7 +138,7 @@ func run(opts options) error {
 		report.Roots = append(report.Roots, *entry)
 	}
 	report.finish()
-	if _, err := writeReports(opts.out, report, opts.log); err != nil {
+	if _, err := writeReports(opts.out, report, measuredInputs(report.inputs, opts.roots), opts.log); err != nil {
 		return err
 	}
 	if opts.update || opts.check {
@@ -489,9 +489,24 @@ func newlySilent(recorded, fresh *Report) []string {
 	return out
 }
 
-// writeReports writes the JSON report, the digests of the owned inputs it measured and a text
+// measuredInputs keeps the files a run restricted to the named roots read: those roots' and the
+// libraries'. A run of every root read them all.
+func measuredInputs(inputs []inputFile, roots []string) []inputFile {
+	if len(roots) == 0 {
+		return inputs
+	}
+	var out []inputFile
+	for _, file := range inputs {
+		if file.Input == diff.LibrariesInput || slices.Contains(roots, file.Input) {
+			out = append(out, file)
+		}
+	}
+	return out
+}
+
+// writeReports writes the JSON report, the digests of the owned inputs the run measured and a text
 // summary under out and returns the JSON bytes.
-func writeReports(out string, report *Report, log io.Writer) ([]byte, error) {
+func writeReports(out string, report *Report, measured []inputFile, log io.Writer) ([]byte, error) {
 	if err := os.MkdirAll(out, 0o750); err != nil {
 		return nil, err
 	}
@@ -506,7 +521,7 @@ func writeReports(out string, report *Report, log io.Writer) ([]byte, error) {
 		return nil, err
 	}
 	inputsPath := filepath.Join(out, toolName+"-inputs.tsv")
-	if err := os.WriteFile(inputsPath, encodeInputs(report.inputs), 0o600); err != nil {
+	if err := os.WriteFile(inputsPath, encodeInputs(measured), 0o600); err != nil {
 		return nil, err
 	}
 	text := summarize(report)

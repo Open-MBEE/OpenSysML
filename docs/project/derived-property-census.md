@@ -36,7 +36,8 @@ go run -C tools ./cmd/derived-census -update   # re-records internal/semantic/me
 `-roots examples,testdata` restricts a run to named roots (never with `-update`); `-exporter`,
 `-out` and `-timeout` override the launcher, the output directory and the per-root time allowed to
 the pilot (`-timeout 0` sets no limit). A run writes `derived-census.json` (the baseline's shape),
-`derived-census-inputs.tsv` (the digest of each owned input file it measured) and `derived-census.txt` (the
+`derived-census-inputs.tsv` (the digest of each owned input file it measured: under `-roots` the named roots' and
+the libraries' files only, where the JSON's `provenance.inputs` still names every input) and `derived-census.txt` (the
 roots, the classes and every silent rule with its counts).
 
 **Without the exporter.** Our side needs no Java, and the pilot's column changes only when the
