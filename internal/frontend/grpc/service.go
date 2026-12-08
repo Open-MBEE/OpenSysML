@@ -16,7 +16,6 @@ import (
 	"connectrpc.com/connect"
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
-	checkws "github.com/Open-MBEE/OpenSysML/internal/check/workspace"
 	"github.com/Open-MBEE/OpenSysML/internal/doc/queryexec"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	engineset "github.com/Open-MBEE/OpenSysML/internal/exec/engines"
@@ -1269,7 +1268,7 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 
 	// A parse racing another of the same model keeps the entry already cached,
 	// so the objects held on it stay reachable under the hash.
-	model := &CachedModel{Documents: documents, Index: idx, Library: library, Mode: mode, Findings: checkws.Findings(idx, textDigests(documents))}
+	model := &CachedModel{Documents: documents, Index: idx, Library: library, Mode: mode, Findings: modelFindings(idx, documents)}
 	return modelHash, store(modelHash, model), nil
 }
 

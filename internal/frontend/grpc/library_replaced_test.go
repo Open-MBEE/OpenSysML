@@ -2,6 +2,8 @@ package grpc
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -56,5 +58,92 @@ func TestGetDiagnosticsReportsALibraryPackageReplaced(t *testing.T) {
 				t.Errorf("%s: %s reads %v, want the one copy.kerml declares", tc.name, name, syms)
 			}
 		}
+	}
+}
+
+// A version of a bundled library file is reported as a workspace reports it: the notice on
+// the copy alone, with no second declaration of the bundled file, and none on a plain package
+// of the name, which is ambiguous with the copy rather than a replacement of the library's.
+func TestGetDiagnosticsReportsAVersionOfALibraryFileAsAWorkspaceDoes(t *testing.T) {
+	content, err := os.ReadFile(filepath.Join("..", "..", "workspace", "libs", "stdlib", "OpenSysML Libraries", "QVTSView.sysml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundled := string(content)
+	end := strings.LastIndex(bundled, "}")
+	edited := bundled[:end] + "    part def DevOnly;\n" + bundled[end:]
+	for _, tc := range []struct {
+		name      string
+		documents []string
+		compare   string
+	}{
+		{"one copy", []string{"copy.sysml", bundled}, "is identical to"},
+		{"a development copy", []string{"copy.sysml", edited}, "differs from"},
+		{"a copy beside a plain package", []string{
+			"copy.sysml", bundled,
+			"plain.sysml", "package QVTSView { part def Outcome; }\n",
+			"m.sysml", "package M { private import QVTSView::*; }\n",
+		}, "is identical to"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := mustNewService(t, 10)
+			defer srv.Close()
+			// The second parse of the set is answered through its lineage or its records.
+			for range 2 {
+				parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: inlineDocuments(tc.documents...)})
+				if err != nil {
+					t.Fatalf("ParseSources: %v", err)
+				}
+				resp, err := srv.GetDiagnostics(context.Background(), &pb.DiagnosticsRequest{ModelHash: parsed.ModelHash})
+				if err != nil {
+					t.Fatalf("GetDiagnostics: %v", err)
+				}
+				var found []*pb.Diagnostic
+				for _, d := range resp.Diagnostics {
+					switch d.GetCode() {
+					case checkws.CodeLibraryReplaced:
+						found = append(found, d)
+					case checkws.CodeLibraryDeclaredTwice:
+						t.Errorf("library-declared-twice on %s: %s", d.GetSpan().GetFile(), d.GetMessage())
+					}
+				}
+				if len(found) != 1 || found[0].GetSpan().GetFile() != "copy.sysml" || found[0].GetSpan().GetStartLine() == 0 {
+					t.Fatalf("library-replaced diagnostics = %v, want one notice, positioned on copy.sysml", found)
+				}
+				if !strings.Contains(found[0].GetMessage(), "the text of this file "+tc.compare+" that file's") {
+					t.Errorf("message = %q, want the text %s the library file's", found[0].GetMessage(), tc.compare)
+				}
+			}
+		})
+	}
+}
+
+// Two versions of one bundled library file are still two declarations of its package.
+func TestGetDiagnosticsReportsTwoVersionsOfALibraryFileAsDeclaredTwice(t *testing.T) {
+	content, err := os.ReadFile(filepath.Join("..", "..", "workspace", "libs", "stdlib", "OpenSysML Libraries", "QVTSView.sysml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := mustNewService(t, 10)
+	defer srv.Close()
+	parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: inlineDocuments("a.sysml", string(content), "b.sysml", string(content))})
+	if err != nil {
+		t.Fatalf("ParseSources: %v", err)
+	}
+	resp, err := srv.GetDiagnostics(context.Background(), &pb.DiagnosticsRequest{ModelHash: parsed.ModelHash})
+	if err != nil {
+		t.Fatalf("GetDiagnostics: %v", err)
+	}
+	twice := 0
+	for _, d := range resp.Diagnostics {
+		if d.GetCode() == checkws.CodeLibraryDeclaredTwice {
+			twice++
+			if file := d.GetSpan().GetFile(); file != "a.sysml" && file != "b.sysml" {
+				t.Errorf("library-declared-twice on %s, want one of the loaded copies", file)
+			}
+		}
+	}
+	if twice != 1 {
+		t.Errorf("%d library-declared-twice diagnostics, want one: %v", twice, resp.Diagnostics)
 	}
 }

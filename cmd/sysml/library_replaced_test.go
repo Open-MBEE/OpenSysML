@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -51,5 +52,42 @@ func TestRunQueryNamesALoadedPackageOfABundledLibraryName(t *testing.T) {
 	files["other.sysml"] = text
 	if got := checkFiles(t, binary, files, "-run-query", "M::Shared"); got.status == 0 || !strings.Contains(got.output(), "names 2 elements QVTSView::Outcome") {
 		t.Errorf("two loaded copies: exit status %d, want an ambiguous name:\n%s", got.status, got.output())
+	}
+}
+
+// A project's installed dependency holding a copy of a bundled library file is the copy its
+// usage asks for: -validate reports the project's own package of a library name, not the copy.
+func TestValidateDoesNotReportAnInstalledDependencyAsReplacing(t *testing.T) {
+	binary := buildCLI(t)
+	bundled, err := os.ReadFile(filepath.Join("..", "..", "internal", "workspace", "libs", "stdlib", "OpenSysML Libraries", "QVTSView.sysml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := filepath.Join(t.TempDir(), "app")
+	views := filepath.Join(app, ".sysand", "lib", "views")
+	for path, text := range map[string]string{
+		filepath.Join(app, ".project.json"):    `{"name": "App", "version": "1.0.0", "usage": [{"resource": "pkg:sysand/acme/views"}]}`,
+		filepath.Join(app, "scalars.sysml"):    "package ScalarValues { attribute def Integer; }\n",
+		filepath.Join(views, ".project.json"):  `{"name": "Views", "publisher": "acme", "version": "1.0.0"}`,
+		filepath.Join(views, "QVTSView.sysml"): string(bundled),
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, args := range [][]string{{"-validate", app}, {"-validate", "-json", app}} {
+		cmd := exec.Command(binary, args...)
+		cmd.Env = append(os.Environ(), "XDG_CACHE_HOME="+t.TempDir())
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+		got := string(out)
+		if !strings.Contains(got, "package ScalarValues replaces the library package") || strings.Contains(got, "package QVTSView replaces") {
+			t.Errorf("%v: want the notice on scalars.sysml and none on the dependency's QVTSView.sysml:\n%s", args, got)
+		}
 	}
 }

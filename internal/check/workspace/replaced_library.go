@@ -36,26 +36,50 @@ func CompareDigests(replacing, library string) TextComparison {
 // Findings reports everything this package checks of the index: the library packages declared
 // twice, then the ones a workspace document replaces. digest is a workspace document's text digest.
 func Findings(idx *symbols.Index, digest func(doc string) string) []Finding {
-	return append(DuplicateLibraries(idx), ReplacedLibraries(idx, digest)...)
+	return FindingsStoodIn(idx, digest, nil)
+}
+
+// FindingsStoodIn is Findings of an index that still holds the library documents some of its own
+// stand in for: standsFor names, by such a document, the library document it is a version of.
+// Each is reported as replacing that document, which is read as though the index did not hold it,
+// so what is reported is what an index the stand-ins displaced those documents from reports.
+func FindingsStoodIn(idx *symbols.Index, digest func(doc string) string, standsFor map[string]string) []Finding {
+	displaced := make(map[string]bool, len(standsFor))
+	for _, library := range standsFor {
+		displaced[library] = true
+	}
+	return append(duplicateLibraries(idx, displaced), replacedLibraries(idx, digest, standsFor, displaced)...)
 }
 
 // ReplacedLibraries reports each root package of a workspace document that a library document of
 // the index declares too: names resolve to the workspace's, so the library's is not exercised.
 func ReplacedLibraries(idx *symbols.Index, digest func(doc string) string) []Finding {
+	return replacedLibraries(idx, digest, nil, nil)
+}
+
+// replacedLibraries is ReplacedLibraries with the documents of standsFor read as stand-ins for
+// the displaced library documents they name, which replace nothing else.
+func replacedLibraries(idx *symbols.Index, digest func(doc string) string, standsFor map[string]string, displaced map[string]bool) []Finding {
 	var out []Finding
 	for _, doc := range idx.Documents() {
 		root := idx.DocumentRoot(doc)
 		if root == nil || idx.IsLibraryDocument(doc) {
 			continue
 		}
+		stoodFor := standsFor[doc]
 		root.ForEachMember(func(sym *symbols.Symbol) bool {
 			if !sym.Named() || sym.Kind != symbols.SymbolPackage {
+				return true
+			}
+			if stoodFor != "" {
+				same := CompareDigests(digest(doc), idx.LibraryDocumentOf(stoodFor).Digest)
+				out = append(out, Replacement(sym, stoodFor, same))
 				return true
 			}
 			for _, library := range idx.LookupLibrary(sym.Name) {
 				record := idx.LibraryDocumentOf(library.DocName)
 				// A stand-in is a loaded declaration: a name is ambiguous between it and this one.
-				if library.Kind == symbols.SymbolPackage && idx.IsLibraryDocument(library.DocName) && !record.StandIn {
+				if library.Kind == symbols.SymbolPackage && idx.IsLibraryDocument(library.DocName) && !record.StandIn && !displaced[library.DocName] {
 					same := CompareDigests(digest(doc), record.Digest)
 					out = append(out, Replacement(sym, library.DocName, same))
 					break

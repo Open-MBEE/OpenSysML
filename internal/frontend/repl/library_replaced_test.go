@@ -196,3 +196,52 @@ func TestReplacementByADependencyOfAProjectAPatternMatchesIsNotReported(t *testi
 		})
 	}
 }
+
+// The exemption follows the files a load reads, not the entry point that read them: the files
+// `sysml -validate` loads once expanded, and a dependency's file named with none of its user's.
+func TestReplacementByADependencyIsNotReportedHoweverItIsLoaded(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		load func(s *Session, own, used string) error
+		want int
+	}{
+		{"expanded files", func(s *Session, own, used string) error {
+			paths, err := s.ExpandPaths([]string{filepath.Dir(own)})
+			if err != nil {
+				return err
+			}
+			_, err = s.LoadFilesSummary(paths)
+			return err
+		}, 1},
+		{"one file", func(s *Session, own, used string) error {
+			_, err := s.LoadFile(own)
+			if err == nil {
+				_, err = s.LoadFile(used)
+			}
+			return err
+		}, 1},
+		{"the dependency alone", func(s *Session, own, used string) error {
+			_, err := s.LoadFilesSummary([]string{used})
+			return err
+		}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := NewSession()
+			app := filepath.Join(t.TempDir(), "app")
+			writeFile(t, filepath.Join(app, ".project.json"), `{"name": "App", "version": "1.0.0", "usage": [{"resource": "pkg:sysand/acme/views"}]}`)
+			own := writeFile(t, filepath.Join(app, "scalars.sysml"), "package ScalarValues { attribute def Integer; }\n")
+			writeFile(t, filepath.Join(app, ".sysand", "lib", "views", ".project.json"), `{"name": "Views", "publisher": "acme", "version": "1.0.0"}`)
+			used := writeFile(t, filepath.Join(app, ".sysand", "lib", "views", "QVTSView.sysml"), string(s.ws.LibraryDocument(bundledQVTSView).Content))
+			if err := tc.load(s, own, used); err != nil {
+				t.Fatal(err)
+			}
+			if files := s.Files(); !slices.Contains(files, used) {
+				t.Fatalf("files = %v, want the dependency's", files)
+			}
+			notices := replacedNotices(s)
+			if len(notices) != tc.want || (tc.want == 1 && notices[0].File != own) {
+				t.Errorf("library-replaced notices = %+v, want %d, none on %s", notices, tc.want, used)
+			}
+		})
+	}
+}

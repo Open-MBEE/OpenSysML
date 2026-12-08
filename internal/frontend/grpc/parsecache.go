@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
-	checkws "github.com/Open-MBEE/OpenSysML/internal/check/workspace"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast/astcodec"
@@ -247,7 +246,7 @@ func (s *Service) restoreFromDisk(ctx context.Context, inputs []sourceInput, mod
 
 	model := &CachedModel{
 		Documents: documents, Index: idx, Library: library, Mode: mode,
-		Findings: checkws.Findings(idx, textDigests(documents)), analysis: analysis,
+		Findings: modelFindings(idx, documents), analysis: analysis,
 	}
 	return model, true, nil
 }

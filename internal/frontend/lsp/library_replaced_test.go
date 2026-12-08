@@ -2,6 +2,8 @@ package lsp
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -46,5 +48,42 @@ func TestPublishDiagnosticsReportsALibraryPackageReplaced(t *testing.T) {
 	}
 	if cd := d.CodeDescription; cd.Href == "" || !strings.HasSuffix(string(cd.Href), "#"+checkws.CodeLibraryReplaced) {
 		t.Errorf("codeDescription = %v, want the catalogue section of the code", cd)
+	}
+}
+
+// A file the folder scan indexed carries the notice before it is open; once it is open its
+// diagnostics are its own publication's, which a later sweep of the findings leaves in place.
+func TestPublishFindingsKeepsTheDiagnosticsOfADocumentOpenedSince(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "scalars.sysml")
+	text := []byte("package ScalarValues { attribute def Integer; }\n")
+	if err := os.WriteFile(path, text, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ws := model.NewWorkspace()
+	s := NewServer(ws)
+	fc := &fakeClient{}
+	s.client = fc
+	ctx := context.Background()
+	s.loadFilesFromDisk([]string{path})
+	s.refreshOpenDiagnostics(ctx, "")
+	if last := fc.all()[len(fc.all())-1]; last.URI != uri.File(path) || len(last.Diagnostics) != 1 || diagnosticCode(last.Diagnostics[0]) != checkws.CodeLibraryReplaced {
+		t.Fatalf("published before the file is open = %+v, want the notice on %s", last, path)
+	}
+
+	ws.Open(path, text, 1)
+	s.publishDiagnostics(ctx, path)
+	s.refreshOpenDiagnostics(ctx, "")
+	var last *protocol.PublishDiagnosticsParams
+	for _, p := range fc.all() {
+		if p.URI == uri.File(path) {
+			last = p
+		}
+	}
+	codes := map[string]bool{}
+	for _, d := range last.Diagnostics {
+		codes[diagnosticCode(d)] = true
+	}
+	if !codes[checkws.CodeLibraryReplaced] || !codes["library-root-name"] {
+		t.Errorf("last published for the open file = %v, want library-root-name and the notice", last.Diagnostics)
 	}
 }
