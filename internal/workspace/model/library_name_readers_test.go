@@ -205,3 +205,25 @@ func TestStandInMemberBesideAnImportedOneStaysAmbiguous(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A namespace named with `::` and a nested one of the same spelling keep their members apart,
+// under a package replacing a library's as under any other: a name reads through its own owner.
+func TestMembersOfAQuotedAndANestedNamespaceOfOneSpellingStayApart(t *testing.T) {
+	for _, root := range []string{"ScalarValues", "Model"} {
+		ws := NewWorkspace()
+		ws.Open("file:///a.sysml", []byte("package "+root+" { package 'A::B' { private part def <x> X1; part def y; } package A { package B { part def x; } } }"), 1)
+		err := ws.Read(func(r *Reading) error {
+			idx := r.Index()
+			for name, want := range map[string]string{"::A::B::x": "x", "::'A::B'::x": "X1", "::'A::B'::y": "y", "::A::B::y": ""} {
+				got := idx.LookupUniqueCandidates(root + name)
+				if want == "" && len(got) != 0 || want != "" && (len(got) != 1 || got[0].Name != want) {
+					t.Errorf("%s%s names %d elements, want %q alone", root, name, len(got), want)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
