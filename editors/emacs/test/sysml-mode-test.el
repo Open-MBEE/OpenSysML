@@ -588,6 +588,22 @@ part p;
     /* x = 1; y = 2; z = 3; */
 ")))
 
+(ert-deftest sysml-mode-fills-every-comment-of-a-region-after-one-shrinks ()
+  (skip-unless (fboundp 'fill-region-as-paragraph-default))
+  (should (equal (with-temp-buffer
+                   (insert "/* Alpha\n * beta\n * gamma\n * delta\n * epsilon */\n\n"
+                           "/* a second comment with enough words to wrap */\n")
+                   (sysml-mode)
+                   (setq fill-column 30)
+                   (fill-region (point-min) (point-max))
+                   (buffer-substring-no-properties (point-min) (point-max)))
+                 "/* Alpha beta gamma delta
+ * epsilon */
+
+/* a second comment with
+ * enough words to wrap */
+")))
+
 ;;;; Running elements
 
 (ert-deftest sysml-mode-run-names-the-check ()
