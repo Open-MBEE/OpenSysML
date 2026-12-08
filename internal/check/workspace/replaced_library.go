@@ -46,7 +46,7 @@ func FindingsStoodIn(idx *symbols.Index, digest func(doc string) string, standsF
 	for _, library := range standsFor {
 		displaced[library] = true
 	}
-	return append(duplicateLibraries(idx, displaced), replacedLibraries(idx, digest, standsFor, displaced)...)
+	return append(duplicateLibraries(idx, displaced, standsFor), replacedLibraries(idx, digest, standsFor, displaced)...)
 }
 
 // ReplacedLibraries reports each root package of a workspace document that a library document of
