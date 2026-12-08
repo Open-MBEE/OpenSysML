@@ -916,6 +916,11 @@ package Compiled {
 		}
 		calc def UniqueKind { in a : Integer; return : Integer[0..*] = new Unique(elements = (a, 7, 7, 1)).elements; }
 		calc def OrderedRepeats { in a : Integer; in b : Integer; return : Integer[0..*] = new Ordered(elements = (a, b, 1)).elements; }
+		calc def SetIdentity { in a : Integer; attribute s = new IntSet(elements = (3, a, 1)); attribute t = new IntSet(elements = (1, 3, a));
+			attribute r = new RealSet(elements = (1.0, 3.0, a)); attribute one = new IntSet(elements = (a, a)); attribute xs : Integer[0..*] = (1, a, 3);
+			return : Boolean[0..*] nonunique = (s.elements === t.elements, s.elements === xs, xs === s.elements, s.elements !== xs,
+				s.elements === r.elements, one.elements === a, a === one.elements, one.elements === (a, a)->excluding(0), s.elements == xs);
+		}
 		calc def Looped { in n : Integer; attribute total : Integer = 0; attribute i : Integer = 0; while i < n { assign total := total + CollectionFunctions::size(new IntSet(elements = (i, i % 3, 7, i))); assign i := i + 1; } return : Integer = total; }
 	}
 }

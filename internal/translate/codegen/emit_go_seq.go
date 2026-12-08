@@ -347,10 +347,16 @@ func sysmlSame[T sysmlElem](a, b sysmlSeq[T]) bool {
 }
 
 // sysmlIdent is the '===' of collections: their '==' with each element '===' its
-// counterpart.
+// counterpart. Two sets are identical as they are equal, a set and another value as one member each.
 func sysmlIdent[T sysmlElem](a, b sysmlSeq[T]) bool {
 	if len(a.data) == 0 || len(b.data) == 0 {
 		return len(a.data) == 0 && len(b.data) == 0
+	}
+	if a.shape == sysmlSet && b.shape == sysmlSet {
+		return sysmlEquals(a, b)
+	}
+	if (a.shape == sysmlSet || b.shape == sysmlSet) && (len(a.data) != 1 || len(b.data) != 1) {
+		return false
 	}
 	return sysmlSame(a, b)
 }

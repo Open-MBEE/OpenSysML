@@ -40,6 +40,14 @@ static const char *sysml_describe(int8_t shape, bool bare, const char *one) {
 	return bare ? "sequence" : "a sequence";
 }
 
+/* How '===' reads a set: 1 two sets, which are identical as they are equal, 0 a set
+   and a value that is not its one member, -1 the operands element by element. */
+static inline int sysml_ident_set(int8_t a, sysml_int na, int8_t b, sysml_int nb) {
+	if ((a != SYSML_SET && b != SYSML_SET) || !na || !nb) return -1;
+	if (a == b) return 1;
+	return na == 1 && nb == 1 ? -1 : 0;
+}
+
 /* Trims the blanks around a token in place. */
 static char *sysml_trim(char *tok) {
 	while (*tok == ' ') tok++;
@@ -663,8 +671,12 @@ func (e *cEmitter) seqExpr(x Expr) (string, bool) {
 	case SeqEq:
 		return e.sequenced([]Expr{x.L, x.R}, func(v []string) string {
 			eq := fmt.Sprintf("sysml_eq_%s(%s, %s)", cSeqSuffix(x.L.Type()), v[0], v[1])
-			if x.Ident && x.L.Type().Elem() == TypeNum {
-				eq = fmt.Sprintf("sysml_ident_num(%s, %s)", v[0], v[1])
+			if x.Ident {
+				same := eq
+				if x.L.Type().Elem() == TypeNum {
+					same = fmt.Sprintf("sysml_ident_num(%s, %s)", v[0], v[1])
+				}
+				eq = fmt.Sprintf("({ int sysml_k = sysml_ident_set(%[1]s.shape, %[1]s.len, %[2]s.shape, %[2]s.len); sysml_k < 0 ? %[3]s : sysml_k && %[4]s; })", v[0], v[1], same, eq)
 			}
 			if x.Neq {
 				return "(!" + eq + ")"
