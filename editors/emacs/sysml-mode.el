@@ -451,6 +451,85 @@ clause whose keyword began a line above."
           (indent-line-to column)
         (save-excursion (indent-line-to column))))))
 
+;;;; Filling
+
+(defconst sysml--comment-paragraph-separate "[ \t]*\\*?[ \t]*$"
+  "Regexp matching a blank line, or one holding only the `*' prefix, of a comment.")
+
+(defconst sysml--comment-paragraph-start
+  "[ \t]*\\*?[ \t]*\\(?:$\\|\\(?:[-+]\\|[0-9]+[.)]\\)[ \t]\\)"
+  "Regexp matching a comment line that starts a paragraph: a blank or list item.")
+
+(defun sysml--comment-at-point ()
+  "Return the syntax state inside the comment at point or on its line, or nil."
+  (let ((ppss (syntax-ppss)))
+    (if (nth 4 ppss)
+        ppss
+      (save-excursion
+        (forward-line 0)
+        (when (comment-search-forward (line-end-position) t)
+          (syntax-ppss))))))
+
+(defun sysml--comment-fill-prefix (from to opener)
+  "Return the prefix of the comment lines from FROM to TO after their first.
+The second line gives it; a lone first line gives it from the column of
+OPENER, the `/*' it holds, or from its own prefix with a list mark blanked."
+  (save-excursion
+    (goto-char from)
+    (cond
+     ((< (line-beginning-position 2) to)
+      (forward-line)
+      (looking-at "[ \t]*\\*?[ \t]*")
+      (match-string 0))
+     ((<= from opener)
+      (goto-char opener)
+      (concat (make-string (current-column) ?\s) " * "))
+     (t
+      (looking-at "\\([ \t]*\\*?[ \t]*\\)\\(\\(?:[-+]\\|[0-9]+[.)]\\)[ \t]+\\)?")
+      (concat (match-string 1) (make-string (length (match-string 2)) ?\s))))))
+
+(defun sysml--fill-block-comment (opener justify)
+  "Fill the paragraph at point of the `/* */' comment starting at OPENER.
+JUSTIFY is as for `fill-paragraph'.  Code before the `/*' and a line holding
+only the `/*' or `*/' are left as they are; text keeps its `/*' and `*/'."
+  (let* ((closer (save-excursion
+                   (goto-char opener)
+                   (if (forward-comment 1) (point) (point-max))))
+         (start (save-excursion
+                  (goto-char opener)
+                  (if (looking-at-p "/\\*+[ \t]*$")
+                      (line-beginning-position 2)
+                    (line-beginning-position))))
+         (end (save-excursion
+                (goto-char closer)
+                (if (looking-back "^[ \t]*\\*+/" (line-beginning-position))
+                    (line-beginning-position)
+                  closer)))
+         (paragraph-separate sysml--comment-paragraph-separate)
+         (paragraph-start sysml--comment-paragraph-start)
+         (fill-nobreak-predicate
+          (append (list (lambda () (looking-at-p "[ \t]*\\*+/"))
+                        (lambda () (looking-back "/\\*+[ \t]*" (line-beginning-position))))
+                  fill-nobreak-predicate)))
+    (save-excursion
+      (save-restriction
+        (narrow-to-region start end)
+        (let* ((to (progn (forward-paragraph) (point)))
+               (from (max opener (progn (backward-paragraph) (point))))
+               (fill-prefix (sysml--comment-fill-prefix from to opener)))
+          (fill-region-as-paragraph from to justify))))))
+
+(defun sysml-fill-paragraph (&optional justify)
+  "Fill the paragraph of the comment at point or on its line; leave code alone.
+JUSTIFY is as for `fill-paragraph'.  This is `fill-paragraph-function' in
+`sysml-mode' and `kerml-mode'; it returns t so code is never filled as text."
+  (let ((ppss (sysml--comment-at-point)))
+    (cond
+     ((null ppss))
+     ((nth 7 ppss) (sysml--fill-block-comment (nth 8 ppss) justify))
+     (t (fill-comment-paragraph justify)))
+    t))
+
 ;;;; imenu
 
 (defconst sysml--imenu-generic-expression
@@ -476,6 +555,7 @@ clause whose keyword began a line above."
   (setq-local comment-start-skip "\\(?://+\\*?\\|/\\*+\\)[ \t]*")
   (setq-local comment-end-skip "[ \t]*\\*+/")
   (setq-local comment-multi-line t)
+  (setq-local fill-paragraph-function #'sysml-fill-paragraph)
   (setq-local indent-line-function #'sysml-indent-line)
   (add-hook 'before-change-functions #'sysml--invalidate-scan-cache nil t)
   (setq-local indent-tabs-mode nil)

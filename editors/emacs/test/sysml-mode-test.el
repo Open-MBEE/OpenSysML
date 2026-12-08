@@ -288,6 +288,102 @@
     (indent-region (point-min) (point-max))
     (should (equal (buffer-string) "package P {\n  part p;\n}\n"))))
 
+;;;; Filling
+
+(defun sysml-test--filled (text needle column)
+  "Return TEXT after `fill-paragraph' at NEEDLE with `fill-column' COLUMN."
+  (with-temp-buffer
+    (insert text)
+    (sysml-mode)
+    (setq fill-column column)
+    (goto-char (point-min))
+    (search-forward needle)
+    (goto-char (match-beginning 0))
+    (fill-paragraph)
+    (buffer-substring-no-properties (point-min) (point-max))))
+
+(ert-deftest sysml-mode-fills-a-block-comment-paragraph-alone ()
+  (should (equal (sysml-test--filled
+                  "part def A {
+    doc
+    /* The system shall normally be available to its users extent, except in exceptional
+     * circumstances of a frequency and duration not to exceed maxDowntime each
+     * downtimePeriod.
+     */
+    attribute extent : String;
+}
+" "circumstances" 50)
+                 "part def A {
+    doc
+    /* The system shall normally be available to
+     * its users extent, except in exceptional
+     * circumstances of a frequency and duration
+     * not to exceed maxDowntime each
+     * downtimePeriod.
+     */
+    attribute extent : String;
+}
+")))
+
+(ert-deftest sysml-mode-fills-a-comment-from-the-line-it-opens-on ()
+  (should (equal (sysml-test--filled
+                  "part p {\n    doc /* one two three four five six seven eight nine ten eleven */\n}\n"
+                  "doc" 30)
+                 "part p {
+    doc /* one two three four
+         * five six seven
+         * eight nine ten
+         * eleven */
+}
+"))
+  (should (equal (sysml-test--filled
+                  "part a; //* one two three four five six seven eight nine ten */\n" "part" 30)
+                 "part a; //* one two three four
+          * five six seven
+          * eight nine ten */
+")))
+
+(ert-deftest sysml-mode-fills-a-comment-but-not-the-code-before-it ()
+  (should (equal (sysml-test--filled
+                  "attribute veryLongName : SomeVeryLongType /* note text here */\n" "note" 30)
+                 "attribute veryLongName : SomeVeryLongType /* note
+                                           * text
+                                           * here */
+")))
+
+(ert-deftest sysml-mode-fills-one-list-item-of-a-comment ()
+  (should (equal (sysml-test--filled
+                  "/*
+ * Conventions
+ *   - Short names, e.g. <'S3'>. They can be used in references.
+ *   - A need is traced to its scenario with a dependency annotated
+ *     #IdentifiedIn.
+ *   - Next item.
+ */
+" "traced" 40)
+                 "/*
+ * Conventions
+ *   - Short names, e.g. <'S3'>. They can be used in references.
+ *   - A need is traced to its scenario
+ *     with a dependency annotated
+ *     #IdentifiedIn.
+ *   - Next item.
+ */
+")))
+
+(ert-deftest sysml-mode-fills-a-line-note-as-notes ()
+  (should (equal (sysml-test--filled
+                  "part p; // a line note that is long and should be filled as a line comment\n"
+                  "line note" 40)
+                 "part p; // a line note that is long and
+        // should be filled as a line
+        // comment
+")))
+
+(ert-deftest sysml-mode-does-not-fill-code ()
+  (let ((code "part def A {\n    attribute x : Real;\n    attribute y : Real;\n}\n"))
+    (should (equal (sysml-test--filled code "attribute y" 30) code))))
+
 ;;;; Running elements
 
 (ert-deftest sysml-mode-run-names-the-check ()
