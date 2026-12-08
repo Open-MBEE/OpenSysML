@@ -554,18 +554,63 @@ That `/*' follows `language' and its string, and opens text in that language."
       (sysml--skip-notes-backward)
       (looking-back "\\_<language" (line-beginning-position)))))
 
-(defun sysml-fill-paragraph (&optional justify)
-  "Fill the paragraph of the comment at point or on its line; leave code alone.
-JUSTIFY is as for `fill-paragraph'.  The body of a `rep' is code, so it is
-left alone too.  This is `fill-paragraph-function' in `sysml-mode' and
-`kerml-mode'; it returns t so code is never filled as text."
+(defun sysml--fill-comment-paragraph (justify)
+  "Fill the paragraph of the comment at point or on its line, if there is one.
+JUSTIFY is as for `fill-paragraph'.  The body of a representation is left
+alone."
   (let ((ppss (sysml--comment-at-point)))
     (cond
      ((null ppss))
      ((not (nth 7 ppss)) (fill-comment-paragraph justify))
      ((sysml--representation-body-p (nth 8 ppss)))
-     (t (sysml--fill-block-comment (nth 8 ppss) justify)))
-    t))
+     (t (sysml--fill-block-comment (nth 8 ppss) justify)))))
+
+(defvar fill-region-as-paragraph-function)
+
+(defun sysml--fill-comments (from to justify)
+  "Fill the comment paragraph at FROM or on its line, then each one up to TO.
+Code is left alone.  JUSTIFY is as for `fill-paragraph'.  Leave point past
+TO and the last paragraph filled, and return that paragraph's `fill-prefix'."
+  (let* ((to (copy-marker (max from to)))
+         (filled-to (copy-marker (point-min) t))
+         prefix
+         (fill-region-as-paragraph-function
+          (lambda (beg end &rest args)
+            (set-marker filled-to end)
+            (setq prefix (apply (default-value 'fill-region-as-paragraph-function)
+                                beg end args)))))
+    (goto-char (min from to))
+    (sysml--fill-comment-paragraph justify)
+    (goto-char (max (point) filled-to))
+    (while (< (point) to)
+      (let ((start (point))
+            (ppss (syntax-ppss)))
+        (cond
+         ((nth 4 ppss)
+          (sysml--fill-comment-paragraph justify)
+          (if (> filled-to start)
+              (goto-char filled-to)
+            (goto-char (nth 8 ppss))
+            (unless (forward-comment 1) (goto-char (point-max)))))
+         ((not (comment-search-forward to t)) (goto-char to)))))
+    prefix))
+
+(defun sysml-fill-paragraph (&optional justify)
+  "Fill the paragraph of the comment at point or on its line; leave code alone.
+JUSTIFY is as for `fill-paragraph'.  The body of a `rep' is code, so it is
+left alone too.  This is `fill-paragraph-function' in `sysml-mode' and
+`kerml-mode'; it returns t so code is never filled as text."
+  (save-excursion (sysml--fill-comments (point) (point) justify))
+  t)
+
+(defun sysml-fill-region-as-paragraph (from to &optional justify _nosqueeze
+                                            _squeeze-after)
+  "Fill each comment paragraph from FROM to TO; leave code alone.
+JUSTIFY is as for `fill-region-as-paragraph'; whitespace is made canonical
+in the comment paragraphs filled.  This is `fill-region-as-paragraph-function'
+in `sysml-mode' and `kerml-mode', so `fill-region' and `fill-paragraph' with
+an active region fill comments alone (Emacs 31.1 and later)."
+  (sysml--fill-comments from to justify))
 
 ;;;; imenu
 
@@ -593,6 +638,7 @@ left alone too.  This is `fill-paragraph-function' in `sysml-mode' and
   (setq-local comment-end-skip "[ \t]*\\*+/")
   (setq-local comment-multi-line t)
   (setq-local fill-paragraph-function #'sysml-fill-paragraph)
+  (setq-local fill-region-as-paragraph-function #'sysml-fill-region-as-paragraph)
   (setq-local indent-line-function #'sysml-indent-line)
   (add-hook 'before-change-functions #'sysml--invalidate-scan-cache nil t)
   (setq-local indent-tabs-mode nil)

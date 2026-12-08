@@ -212,6 +212,11 @@ hanging indent of the list item), and a `/*` or `*/` on a line of its own stays
 there. `//` notes are filled as notes, and code is never filled, nor is the body of
 a `rep` (or of any `language "..."`), which is text in that language.
 
+On Emacs 31.1 and later, `M-x fill-paragraph` with an active region and
+`M-x fill-region` fill each comment paragraph in the region the same way and
+leave the code between them unchanged. Earlier versions fill a region as plain
+text.
+
 ## Model views
 
 `M-x sysml-diagram-show` shows the model in a buffer beside it. It draws the same

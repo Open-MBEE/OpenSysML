@@ -465,6 +465,91 @@
       (should (equal (buffer-substring-no-properties (point) (line-end-position))
                      (cadr case))))))
 
+(defun sysml-test--region-filled (text needle column)
+  "Return TEXT after `fill-paragraph' on the region from NEEDLE to its end.
+`fill-column' is COLUMN."
+  (with-temp-buffer
+    (insert text)
+    (sysml-mode)
+    (setq fill-column column)
+    (transient-mark-mode)
+    (goto-char (point-min))
+    (search-forward needle)
+    (push-mark (match-beginning 0) t t)
+    (goto-char (point-max))
+    (fill-paragraph nil t)
+    (buffer-substring-no-properties (point-min) (point-max))))
+
+(ert-deftest sysml-mode-fills-the-comments-of-a-region-alone ()
+  (skip-unless (fboundp 'fill-region-as-paragraph-default))
+  (should (equal (sysml-test--region-filled
+                  "package P {
+    /* The system shall normally be available to its users, except in exceptional
+     * circumstances.
+     *
+     * A second paragraph that is long enough to wrap.
+     */
+    part def A {
+        attribute x : Real; attribute y : Real; attribute z : Real;
+        // a line note that is long and should be filled as a line comment
+    }
+    doc /* one two three four five six seven eight nine ten eleven */
+    rep l language \"alf\" /* x = 1; y = 2; z = x + y; w = z * 2; v = w - 1; */
+}
+" "package" 40)
+                 "package P {
+    /* The system shall normally be
+     * available to its users, except in
+     * exceptional circumstances.
+     *
+     * A second paragraph that is long
+     * enough to wrap.
+     */
+    part def A {
+        attribute x : Real; attribute y : Real; attribute z : Real;
+        // a line note that is long and
+        // should be filled as a line
+        // comment
+    }
+    doc /* one two three four five six
+         * seven eight nine ten
+         * eleven */
+    rep l language \"alf\" /* x = 1; y = 2; z = x + y; w = z * 2; v = w - 1; */
+}
+")))
+
+(ert-deftest sysml-mode-fills-every-comment-on-a-line-of-a-region ()
+  (skip-unless (fboundp 'fill-region-as-paragraph-default))
+  (should (equal (sysml-test--region-filled
+                  "/* one two three four five */ part p; /* six seven eight nine ten */\npart q;\n"
+                  "/*" 30)
+                 "/* one two three four five */ part p; /* six
+                                       * seven
+                                       * eight
+                                       * nine
+                                       * ten */
+part q;
+")))
+
+(ert-deftest sysml-mode-fills-a-region-from-inside-a-comment ()
+  (skip-unless (fboundp 'fill-region-as-paragraph-default))
+  (should (equal (sysml-test--region-filled
+                  "part def A {
+    /* first paragraph one two three four five six seven eight nine
+
+       second paragraph one two three four five six seven eight nine */
+    attribute x : Real; attribute y : Real; attribute z : Real;
+}
+" "second" 40)
+                 "part def A {
+    /* first paragraph one two three four five six seven eight nine
+
+       second paragraph one two three
+       four five six seven eight nine */
+    attribute x : Real; attribute y : Real; attribute z : Real;
+}
+")))
+
 ;;;; Running elements
 
 (ert-deftest sysml-mode-run-names-the-check ()
