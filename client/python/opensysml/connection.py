@@ -35,6 +35,7 @@ from opensysml.capabilities import (
     CAPABILITY_GRAPH_CUTOFF_WARNINGS,
     CAPABILITY_SYMBOL_LOOKUP_KIND,
     CAPABILITY_SYMBOL_MEMBER_DIRECTION,
+    CAPABILITY_SYMBOL_DERIVED_READS,
     CAPABILITY_SYMBOL_NAME_RESOLUTION,
     CAPABILITY_CONSTRAINT_BODY_AUTHORING,
     CAPABILITY_STATE_ACTION_AUTHORING,
@@ -96,6 +97,7 @@ from opensysml.capabilities import (
     CAPABILITY_VERIFICATION_ARGUMENTS,
     CAPABILITY_IMPORT_DATA,
     CAPABILITY_IMPORT_DIAGRAM,
+    CAPABILITY_IMPORT_DIAGRAM_STRUCTURE,
     CAPABILITY_COMPARE_RESULTS,
     MissingCapabilityError,
     ServerInfo,
@@ -149,7 +151,7 @@ from opensysml.errors import (
     from_rpc_error,
     translate_rpc_errors,
 )
-from opensysml.element_properties import element_properties_of
+from opensysml.element_properties import ExcludedDocument, element_properties_of
 from opensysml.query import QueryError, build_query, elements_of
 from opensysml.sources import source_documents
 from opensysml.values import (
@@ -2434,7 +2436,8 @@ class Connection:
         documents = [EditedDocument(name=d.name, content=d.content) for d in response.documents]
         return import_result(response, documents)
 
-    def import_diagram(self, model_hash, drawio, view="", inline=False, dry_run=False, accept_documents=False):
+    def import_diagram(self, model_hash, drawio, view="", inline=False, dry_run=False, accept_documents=False,
+                       structure=False):
         """Import an edited draw.io file of a view as layout annotations and
         renames, as ``sysml -import-diagram`` does.
 
@@ -2450,6 +2453,10 @@ class Connection:
                 changing nothing (``-import-dry-run``)
             accept_documents (bool): Accept every edited document of a model
                 of several
+            structure (bool): Let the file author the model as well
+                (``-import-structure``): a shape or line drawn in draw.io is
+                declared and an element whose cells were deleted is deleted,
+                where the default reports them and leaves the model alone
 
         Returns:
             DiagramImportResult: The edits made, what the file left alone, the
@@ -2457,15 +2464,20 @@ class Connection:
 
         Raises:
             ExecutionError: If the model refused the edits; it is then unchanged
-            MissingCapabilityError: If the service predates ``import_diagram``
+            MissingCapabilityError: If the service predates ``import_diagram``,
+                or ``import_diagram_structure`` when ``structure`` is set
             ModelNotFoundError: If the service no longer holds the model
         """
-        require(self.server_info(), CAPABILITY_IMPORT_DIAGRAM, upgrade_remedy(CAPABILITY_IMPORT_DIAGRAM))
+        needed = (CAPABILITY_IMPORT_DIAGRAM,)
+        if structure:
+            needed += (CAPABILITY_IMPORT_DIAGRAM_STRUCTURE,)
+        for capability in needed:
+            require(self.server_info(), capability, upgrade_remedy(capability))
         request = sysml_pb2.ImportDiagramRequest(
             model_hash=model_hash, content=drawio, view=view, inline=inline, dry_run=dry_run,
-            accept_documents=accept_documents,
+            accept_documents=accept_documents, structure=structure,
         )
-        with translate_rpc_errors(unimplemented=self._capability_refusal((CAPABILITY_IMPORT_DIAGRAM,))):
+        with translate_rpc_errors(unimplemented=self._capability_refusal(needed)):
             response = self._stub.ImportDiagram(request)
         if response.error:
             raise ExecutionError(response.error, diagnostics=[Diagnostic(d) for d in response.diagnostics])
@@ -2530,6 +2542,7 @@ class Connection:
     def get_symbol(
         self, model_hash, symbol_id=None, include_library_members=False, resolve_name=False, *, name=None, id=None,
         member_of="",
+        properties=(), include_implied=False, all_supertypes=False, excluded_documents=None,
     ):
         """Fetch a symbol of a cached model by qualified name or by element id.
 
@@ -2567,11 +2580,39 @@ class Connection:
         Returns:
             sysml_pb2.SymbolInfo or None: Symbol protobuf, or None if not found
 
+            properties (iterable of str): Metamodel properties to derive for
+                the symbol by specification name (``"sourceFeature"``), answered
+                in ``SymbolInfo.properties`` as ``get_element_properties``
+                answers them. None is derived unless named.
+            include_implied (bool): Derive ``properties`` over the model with
+                its implied relationships included.
+            all_supertypes (bool): Fill ``SymbolInfo.all_supertypes`` with every
+                direct and indirect supertype.
+            excluded_documents: A list the documents ``properties`` were derived
+                without are appended to, as
+                :class:`~opensysml.element_properties.ExcludedDocument`
+
         Raises:
             ValueError: Unless exactly one of ``symbol_id``, ``name`` and ``id`` is given
             MissingCapabilityError: ``member_of`` is given and the service
-                does not report ``symbol_member_direction``
+                does not report ``symbol_member_direction``; ``properties`` or
+                ``all_supertypes`` is given and it does not report
+                ``symbol_derived_reads``; ``include_implied`` is given with
+                ``properties`` and it does not report ``element_properties_implied``
         """
+        properties = list(properties)
+        if properties or all_supertypes:
+            require(
+                self.server_info(),
+                CAPABILITY_SYMBOL_DERIVED_READS,
+                upgrade_remedy(CAPABILITY_SYMBOL_DERIVED_READS),
+            )
+        if properties and include_implied:
+            require(
+                self.server_info(),
+                CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
+                upgrade_remedy(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED),
+            )
         asked = _one_lookup("symbol_id", symbol_id, name, id)
         if member_of:
             require(
@@ -2581,7 +2622,8 @@ class Connection:
             )
         request = sysml_pb2.GetSymbolRequest(
             model_hash=model_hash, symbol_id=asked, include_library_members=include_library_members,
-            member_of=member_of,
+            member_of=member_of, properties=properties, include_implied=include_implied,
+            all_supertypes=all_supertypes,
         )
         if symbol_id is None and self.server_info().has(CAPABILITY_SYMBOL_LOOKUP_KIND):
             request.lookup = _lookup_kind(name)
@@ -2590,7 +2632,11 @@ class Connection:
             request.resolve_name = self.server_info().has(CAPABILITY_SYMBOL_NAME_RESOLUTION)
         with translate_rpc_errors():
             response = self._stub.GetSymbol(request)
-        
+        if excluded_documents is not None:
+            excluded_documents.extend(
+                ExcludedDocument(document=d.document, error=d.error) for d in response.excluded_documents
+            )
+
         if response.error:
             # Symbol not found or other error
             return None

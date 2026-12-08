@@ -12,7 +12,7 @@ import org.openmbee.opensysml.proto.ImportDiagramResponse;
  * @param edits the edits, in the order they are written
  * @param unmatched elements the view draws that the file's cells no longer name
  * @param unknown ids of cells that name nothing the view draws
- * @param deleted elements whose cells the file no longer holds; the model keeps them
+ * @param deleted elements whose cells the file no longer holds and the model keeps
  * @param notices what the import declined, such as a refused rename
  * @param documents every edited document
  * @param content the edited content of a one-document model; {@code ""} when nothing changed

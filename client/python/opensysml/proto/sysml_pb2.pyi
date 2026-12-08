@@ -869,28 +869,36 @@ class ParseFileResponse(_message.Message):
     def __init__(self, model_hash: _Optional[str] = ..., root: _Optional[_Union[SymbolInfo, _Mapping]] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ..., error: _Optional[str] = ...) -> None: ...
 
 class GetSymbolRequest(_message.Message):
-    __slots__ = ("model_hash", "symbol_id", "include_library_members", "resolve_name", "lookup", "member_of")
+    __slots__ = ("model_hash", "symbol_id", "include_library_members", "resolve_name", "lookup", "member_of", "properties", "include_implied", "all_supertypes")
     MODEL_HASH_FIELD_NUMBER: _ClassVar[int]
     SYMBOL_ID_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_LIBRARY_MEMBERS_FIELD_NUMBER: _ClassVar[int]
     RESOLVE_NAME_FIELD_NUMBER: _ClassVar[int]
     LOOKUP_FIELD_NUMBER: _ClassVar[int]
     MEMBER_OF_FIELD_NUMBER: _ClassVar[int]
+    PROPERTIES_FIELD_NUMBER: _ClassVar[int]
+    INCLUDE_IMPLIED_FIELD_NUMBER: _ClassVar[int]
+    ALL_SUPERTYPES_FIELD_NUMBER: _ClassVar[int]
     model_hash: str
     symbol_id: str
     include_library_members: bool
     resolve_name: bool
     lookup: LookupKind
     member_of: str
-    def __init__(self, model_hash: _Optional[str] = ..., symbol_id: _Optional[str] = ..., include_library_members: _Optional[bool] = ..., resolve_name: _Optional[bool] = ..., lookup: _Optional[_Union[LookupKind, str]] = ..., member_of: _Optional[str] = ...) -> None: ...
+    properties: _containers.RepeatedScalarFieldContainer[str]
+    include_implied: bool
+    all_supertypes: bool
+    def __init__(self, model_hash: _Optional[str] = ..., symbol_id: _Optional[str] = ..., include_library_members: _Optional[bool] = ..., resolve_name: _Optional[bool] = ..., lookup: _Optional[_Union[LookupKind, str]] = ..., member_of: _Optional[str] = ..., properties: _Optional[_Iterable[str]] = ..., include_implied: _Optional[bool] = ..., all_supertypes: _Optional[bool] = ...) -> None: ...
 
 class SymbolResponse(_message.Message):
-    __slots__ = ("symbol", "error")
+    __slots__ = ("symbol", "error", "excluded_documents")
     SYMBOL_FIELD_NUMBER: _ClassVar[int]
     ERROR_FIELD_NUMBER: _ClassVar[int]
+    EXCLUDED_DOCUMENTS_FIELD_NUMBER: _ClassVar[int]
     symbol: SymbolInfo
     error: str
-    def __init__(self, symbol: _Optional[_Union[SymbolInfo, _Mapping]] = ..., error: _Optional[str] = ...) -> None: ...
+    excluded_documents: _containers.RepeatedCompositeFieldContainer[ExcludedDocument]
+    def __init__(self, symbol: _Optional[_Union[SymbolInfo, _Mapping]] = ..., error: _Optional[str] = ..., excluded_documents: _Optional[_Iterable[_Union[ExcludedDocument, _Mapping]]] = ...) -> None: ...
 
 class GetElementPropertiesRequest(_message.Message):
     __slots__ = ("model_hash", "element_id", "properties", "lookup", "include_implied")
@@ -1822,7 +1830,7 @@ class AppliedEdit(_message.Message):
     def __init__(self, operation_index: _Optional[int] = ..., target: _Optional[str] = ..., offset: _Optional[int] = ..., length: _Optional[int] = ..., old_text: _Optional[str] = ..., new_text: _Optional[str] = ..., document: _Optional[str] = ...) -> None: ...
 
 class SymbolInfo(_message.Message):
-    __slots__ = ("id", "name", "kind", "metadata", "child_ids", "attributes", "type_info", "multiplicity", "specializations", "withheld_library_attributes", "members", "withheld_library_members", "annotating_metadata_ids")
+    __slots__ = ("id", "name", "kind", "metadata", "child_ids", "attributes", "type_info", "multiplicity", "specializations", "withheld_library_attributes", "members", "withheld_library_members", "annotating_metadata_ids", "short_name", "owner_id", "metaclass", "is_individual", "is_composite", "is_reference", "is_end", "value", "documentation", "comments", "textual_representations", "annotated_element_ids", "annotating", "properties", "all_supertypes")
     class MetadataEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -1843,6 +1851,21 @@ class SymbolInfo(_message.Message):
     MEMBERS_FIELD_NUMBER: _ClassVar[int]
     WITHHELD_LIBRARY_MEMBERS_FIELD_NUMBER: _ClassVar[int]
     ANNOTATING_METADATA_IDS_FIELD_NUMBER: _ClassVar[int]
+    SHORT_NAME_FIELD_NUMBER: _ClassVar[int]
+    OWNER_ID_FIELD_NUMBER: _ClassVar[int]
+    METACLASS_FIELD_NUMBER: _ClassVar[int]
+    IS_INDIVIDUAL_FIELD_NUMBER: _ClassVar[int]
+    IS_COMPOSITE_FIELD_NUMBER: _ClassVar[int]
+    IS_REFERENCE_FIELD_NUMBER: _ClassVar[int]
+    IS_END_FIELD_NUMBER: _ClassVar[int]
+    VALUE_FIELD_NUMBER: _ClassVar[int]
+    DOCUMENTATION_FIELD_NUMBER: _ClassVar[int]
+    COMMENTS_FIELD_NUMBER: _ClassVar[int]
+    TEXTUAL_REPRESENTATIONS_FIELD_NUMBER: _ClassVar[int]
+    ANNOTATED_ELEMENT_IDS_FIELD_NUMBER: _ClassVar[int]
+    ANNOTATING_FIELD_NUMBER: _ClassVar[int]
+    PROPERTIES_FIELD_NUMBER: _ClassVar[int]
+    ALL_SUPERTYPES_FIELD_NUMBER: _ClassVar[int]
     id: str
     name: str
     kind: str
@@ -1856,7 +1879,44 @@ class SymbolInfo(_message.Message):
     members: _containers.RepeatedCompositeFieldContainer[MemberInfo]
     withheld_library_members: int
     annotating_metadata_ids: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., kind: _Optional[str] = ..., metadata: _Optional[_Mapping[str, str]] = ..., child_ids: _Optional[_Iterable[str]] = ..., attributes: _Optional[_Iterable[_Union[AttributeInfo, _Mapping]]] = ..., type_info: _Optional[_Union[TypeInfo, _Mapping]] = ..., multiplicity: _Optional[_Union[MultiplicityInfo, _Mapping]] = ..., specializations: _Optional[_Iterable[_Union[Specialization, _Mapping]]] = ..., withheld_library_attributes: _Optional[int] = ..., members: _Optional[_Iterable[_Union[MemberInfo, _Mapping]]] = ..., withheld_library_members: _Optional[int] = ..., annotating_metadata_ids: _Optional[_Iterable[str]] = ...) -> None: ...
+    short_name: str
+    owner_id: str
+    metaclass: str
+    is_individual: bool
+    is_composite: bool
+    is_reference: bool
+    is_end: bool
+    value: FeatureValueInfo
+    documentation: _containers.RepeatedCompositeFieldContainer[AnnotationInfo]
+    comments: _containers.RepeatedCompositeFieldContainer[AnnotationInfo]
+    textual_representations: _containers.RepeatedCompositeFieldContainer[AnnotationInfo]
+    annotated_element_ids: _containers.RepeatedScalarFieldContainer[str]
+    annotating: bool
+    properties: _containers.RepeatedCompositeFieldContainer[ElementProperty]
+    all_supertypes: _containers.RepeatedCompositeFieldContainer[TypeRef]
+    def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., kind: _Optional[str] = ..., metadata: _Optional[_Mapping[str, str]] = ..., child_ids: _Optional[_Iterable[str]] = ..., attributes: _Optional[_Iterable[_Union[AttributeInfo, _Mapping]]] = ..., type_info: _Optional[_Union[TypeInfo, _Mapping]] = ..., multiplicity: _Optional[_Union[MultiplicityInfo, _Mapping]] = ..., specializations: _Optional[_Iterable[_Union[Specialization, _Mapping]]] = ..., withheld_library_attributes: _Optional[int] = ..., members: _Optional[_Iterable[_Union[MemberInfo, _Mapping]]] = ..., withheld_library_members: _Optional[int] = ..., annotating_metadata_ids: _Optional[_Iterable[str]] = ..., short_name: _Optional[str] = ..., owner_id: _Optional[str] = ..., metaclass: _Optional[str] = ..., is_individual: _Optional[bool] = ..., is_composite: _Optional[bool] = ..., is_reference: _Optional[bool] = ..., is_end: _Optional[bool] = ..., value: _Optional[_Union[FeatureValueInfo, _Mapping]] = ..., documentation: _Optional[_Iterable[_Union[AnnotationInfo, _Mapping]]] = ..., comments: _Optional[_Iterable[_Union[AnnotationInfo, _Mapping]]] = ..., textual_representations: _Optional[_Iterable[_Union[AnnotationInfo, _Mapping]]] = ..., annotated_element_ids: _Optional[_Iterable[str]] = ..., annotating: _Optional[bool] = ..., properties: _Optional[_Iterable[_Union[ElementProperty, _Mapping]]] = ..., all_supertypes: _Optional[_Iterable[_Union[TypeRef, _Mapping]]] = ...) -> None: ...
+
+class FeatureValueInfo(_message.Message):
+    __slots__ = ("is_default", "is_initial", "expression_id")
+    IS_DEFAULT_FIELD_NUMBER: _ClassVar[int]
+    IS_INITIAL_FIELD_NUMBER: _ClassVar[int]
+    EXPRESSION_ID_FIELD_NUMBER: _ClassVar[int]
+    is_default: bool
+    is_initial: bool
+    expression_id: str
+    def __init__(self, is_default: _Optional[bool] = ..., is_initial: _Optional[bool] = ..., expression_id: _Optional[str] = ...) -> None: ...
+
+class AnnotationInfo(_message.Message):
+    __slots__ = ("id", "body", "locale", "language")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    BODY_FIELD_NUMBER: _ClassVar[int]
+    LOCALE_FIELD_NUMBER: _ClassVar[int]
+    LANGUAGE_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    body: str
+    locale: str
+    language: str
+    def __init__(self, id: _Optional[str] = ..., body: _Optional[str] = ..., locale: _Optional[str] = ..., language: _Optional[str] = ...) -> None: ...
 
 class MemberInfo(_message.Message):
     __slots__ = ("id", "name", "kind", "inherited", "inherited_from", "library")
@@ -3148,7 +3208,7 @@ class RenderEdge(_message.Message):
     def __init__(self, to: _Optional[str] = ..., from_port: _Optional[str] = ..., to_port: _Optional[str] = ..., label: _Optional[str] = ..., name: _Optional[str] = ..., kind: _Optional[str] = ..., origin: _Optional[_Union[Span, _Mapping]] = ..., route: _Optional[_Iterable[_Union[RenderPoint, _Mapping]]] = ..., style: _Optional[_Union[RenderStyle, _Mapping]] = ..., element_id: _Optional[str] = ..., **kwargs) -> None: ...
 
 class RenderGeometry(_message.Message):
-    __slots__ = ("x", "y", "width", "height", "has_size", "collapsed", "unplaced")
+    __slots__ = ("x", "y", "width", "height", "has_size", "collapsed", "unplaced", "keyword_hidden")
     X_FIELD_NUMBER: _ClassVar[int]
     Y_FIELD_NUMBER: _ClassVar[int]
     WIDTH_FIELD_NUMBER: _ClassVar[int]
@@ -3156,6 +3216,7 @@ class RenderGeometry(_message.Message):
     HAS_SIZE_FIELD_NUMBER: _ClassVar[int]
     COLLAPSED_FIELD_NUMBER: _ClassVar[int]
     UNPLACED_FIELD_NUMBER: _ClassVar[int]
+    KEYWORD_HIDDEN_FIELD_NUMBER: _ClassVar[int]
     x: float
     y: float
     width: float
@@ -3163,7 +3224,8 @@ class RenderGeometry(_message.Message):
     has_size: bool
     collapsed: bool
     unplaced: bool
-    def __init__(self, x: _Optional[float] = ..., y: _Optional[float] = ..., width: _Optional[float] = ..., height: _Optional[float] = ..., has_size: _Optional[bool] = ..., collapsed: _Optional[bool] = ..., unplaced: _Optional[bool] = ...) -> None: ...
+    keyword_hidden: bool
+    def __init__(self, x: _Optional[float] = ..., y: _Optional[float] = ..., width: _Optional[float] = ..., height: _Optional[float] = ..., has_size: _Optional[bool] = ..., collapsed: _Optional[bool] = ..., unplaced: _Optional[bool] = ..., keyword_hidden: _Optional[bool] = ...) -> None: ...
 
 class RenderCanvas(_message.Message):
     __slots__ = ("unit", "width", "height", "has_size")
@@ -3178,7 +3240,7 @@ class RenderCanvas(_message.Message):
     def __init__(self, unit: _Optional[str] = ..., width: _Optional[float] = ..., height: _Optional[float] = ..., has_size: _Optional[bool] = ...) -> None: ...
 
 class RenderStyle(_message.Message):
-    __slots__ = ("fill", "line", "text", "font", "font_size", "bold", "italic")
+    __slots__ = ("fill", "line", "text", "font", "font_size", "bold", "italic", "line_width")
     FILL_FIELD_NUMBER: _ClassVar[int]
     LINE_FIELD_NUMBER: _ClassVar[int]
     TEXT_FIELD_NUMBER: _ClassVar[int]
@@ -3186,6 +3248,7 @@ class RenderStyle(_message.Message):
     FONT_SIZE_FIELD_NUMBER: _ClassVar[int]
     BOLD_FIELD_NUMBER: _ClassVar[int]
     ITALIC_FIELD_NUMBER: _ClassVar[int]
+    LINE_WIDTH_FIELD_NUMBER: _ClassVar[int]
     fill: str
     line: str
     text: str
@@ -3193,7 +3256,8 @@ class RenderStyle(_message.Message):
     font_size: float
     bold: bool
     italic: bool
-    def __init__(self, fill: _Optional[str] = ..., line: _Optional[str] = ..., text: _Optional[str] = ..., font: _Optional[str] = ..., font_size: _Optional[float] = ..., bold: _Optional[bool] = ..., italic: _Optional[bool] = ...) -> None: ...
+    line_width: float
+    def __init__(self, fill: _Optional[str] = ..., line: _Optional[str] = ..., text: _Optional[str] = ..., font: _Optional[str] = ..., font_size: _Optional[float] = ..., bold: _Optional[bool] = ..., italic: _Optional[bool] = ..., line_width: _Optional[float] = ...) -> None: ...
 
 class RenderPoint(_message.Message):
     __slots__ = ("x", "y")
@@ -3324,20 +3388,22 @@ class ImportedValue(_message.Message):
     def __init__(self, element: _Optional[str] = ..., feature: _Optional[str] = ..., value: _Optional[str] = ..., redefines: _Optional[str] = ..., where: _Optional[str] = ..., description: _Optional[str] = ...) -> None: ...
 
 class ImportDiagramRequest(_message.Message):
-    __slots__ = ("model_hash", "content", "view", "inline", "dry_run", "accept_documents")
+    __slots__ = ("model_hash", "content", "view", "inline", "dry_run", "accept_documents", "structure")
     MODEL_HASH_FIELD_NUMBER: _ClassVar[int]
     CONTENT_FIELD_NUMBER: _ClassVar[int]
     VIEW_FIELD_NUMBER: _ClassVar[int]
     INLINE_FIELD_NUMBER: _ClassVar[int]
     DRY_RUN_FIELD_NUMBER: _ClassVar[int]
     ACCEPT_DOCUMENTS_FIELD_NUMBER: _ClassVar[int]
+    STRUCTURE_FIELD_NUMBER: _ClassVar[int]
     model_hash: str
     content: str
     view: str
     inline: bool
     dry_run: bool
     accept_documents: bool
-    def __init__(self, model_hash: _Optional[str] = ..., content: _Optional[str] = ..., view: _Optional[str] = ..., inline: _Optional[bool] = ..., dry_run: _Optional[bool] = ..., accept_documents: _Optional[bool] = ...) -> None: ...
+    structure: bool
+    def __init__(self, model_hash: _Optional[str] = ..., content: _Optional[str] = ..., view: _Optional[str] = ..., inline: _Optional[bool] = ..., dry_run: _Optional[bool] = ..., accept_documents: _Optional[bool] = ..., structure: _Optional[bool] = ...) -> None: ...
 
 class ImportDiagramResponse(_message.Message):
     __slots__ = ("view", "edits", "unmatched", "unknown", "deleted", "notices", "documents", "content", "model_hash", "error", "diagnostics")

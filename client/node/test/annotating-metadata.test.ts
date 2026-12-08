@@ -59,10 +59,13 @@ test("a symbol from a service without symbol_annotating_metadata refuses to list
         attributes: [],
         specializations: [],
         withheldLibraryAttributes: 0,
+        properties: [],
+        allSupertypes: [],
         members: [],
         withheldLibraryMembers: 0,
         annotatingMetadataIds: [],
       },
+      excludedDocuments: [],
     };
   });
   const pump = await older.model("hash").symbolById("D10::PumpA");

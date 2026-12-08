@@ -54,7 +54,7 @@ internal static class ViewWire
                 node.Ports.Select(port => new ViewPort(port.Id, port.Name, port.Type, port.Direction, port.Inherited, port.ElementId)),
                 Span(node.Origin),
                 node.Geometry is { } geometry
-                    ? new ViewGeometry(geometry.X, geometry.Y, geometry.Width, geometry.Height, geometry.HasSize, geometry.Collapsed, geometry.Unplaced)
+                    ? new ViewGeometry(geometry.X, geometry.Y, geometry.Width, geometry.Height, geometry.HasSize, geometry.Collapsed, geometry.Unplaced, geometry.KeywordHidden)
                     : null,
                 Style(node.Style),
                 node.Compartment,
@@ -96,7 +96,7 @@ internal static class ViewWire
         span is null ? null : new SourceSpan(span.File, span.StartLine, span.StartCol, span.EndLine, span.EndCol);
 
     private static ViewStyle? Style(Wire.RenderStyle? style) =>
-        style is null ? null : new ViewStyle(style.Fill, style.Line, style.Text, style.Font, style.FontSize, style.Bold, style.Italic);
+        style is null ? null : new ViewStyle(style.Fill, style.Line, style.Text, style.Font, style.FontSize, style.Bold, style.Italic, style.LineWidth);
 
     private static TransportException Malformed(string method, string reason) =>
         TransportException.Malformed(method, $"a malformed rendering: {reason}");

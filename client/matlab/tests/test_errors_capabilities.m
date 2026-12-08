@@ -67,6 +67,13 @@ function test_errors_capabilities()
         assert_equal(err.details.capability, 'unit_system', sprintf('unit system capability gate %d', i));
     end
     expect_error(@() asComputed.calc('U::Total', 'unitSystem', 1), 'opensysml:argument');
+    assert_equal(caps.importDiagramStructure, 'import_diagram_structure', 'diagram structure capability');
+    layoutOnly = opensysml.external('127.0.0.1:1');
+    layoutOnly.primeServerInfo(struct('version', 'v1', 'capabilities', {{'import_diagram'}}));
+    drawnOn = opensysml.Model(layoutOnly, 'offline-hash', {}, {}, {}, '', {});
+    expect_error(@() drawnOn.importDiagram('<mxfile/>', 'structure', true), 'opensysml:missingCapability');
+    err = opensysml.lastError();
+    assert_equal(err.details.capability, 'import_diagram_structure', 'diagram structure capability gate');
     assert_equal(caps.symbolLookupKind, 'symbol_lookup_kind', 'lookup kind capability');
     asked = struct('symbolId', 'P::@2');
     assert_equal(isfield(opensysml.internal.lookupKind(conn, asked, 'element_id'), 'lookup'), false, ...

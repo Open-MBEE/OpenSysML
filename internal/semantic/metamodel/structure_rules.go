@@ -469,6 +469,10 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		case "receiverArgument":
 			return e.structureActionArgument(element, "receiverArgument", 2)
 		}
+	case "AssignmentActionUsage":
+		if name == "referent" {
+			return e.structureAssignmentReferent(element)
+		}
 	case "SendActionUsage":
 		switch name {
 		case "payloadArgument":
@@ -5072,6 +5076,15 @@ func (e *Evaluator) structureImpliedBaseFQNs(element Element) ([]string, bool) {
 	if kind == source.KindKerML {
 		return impliedBases, true
 	}
+	// A control action subsets the feature of its form in place of Actions::actions (SysML v2
+	// 8.3.17 check*ActionUsageSpecialization): a while without `until` inherits untilTest.
+	form, ok := e.structureImpliedControlForm(element)
+	if !ok {
+		return nil, false
+	}
+	if base := semantics.ControlBaseFQN(form); base != "" {
+		impliedBases = []string{base}
+	}
 	nested, ok := e.structureNestedSubsettingFQN(element)
 	if !ok {
 		return nil, false
@@ -5080,6 +5093,80 @@ func (e *Evaluator) structureImpliedBaseFQNs(element Element) ([]string, bool) {
 		impliedBases = append(impliedBases, nested)
 	}
 	return impliedBases, true
+}
+
+// structureImpliedControlForm is the element's control form, none when a stated general already
+// specializes the form's feature: the specialization is then indirect and nothing is implied.
+func (e *Evaluator) structureImpliedControlForm(element Element) (semantics.ControlForm, bool) {
+	form := e.structureControlForm(element)
+	base := semantics.ControlBaseFQN(form)
+	if base == "" || e.resolver == nil {
+		return form, true
+	}
+	symbols := e.resolver.Index().LookupQualified(base)
+	if len(symbols) == 0 {
+		return form, true
+	}
+	generals, ok := e.structureSpecializedGeneralTypes(element)
+	if !ok {
+		return form, false
+	}
+	target := e.structureFeatureKey(ElementOf(symbols[0]))
+	visited := map[ElementKey]bool{e.structureFeatureKey(element): true}
+	for _, general := range generals {
+		conforms, ok := e.structureConformsThrough(general, target, visited, e.structureStatedControlGenerals)
+		if !ok {
+			return form, false
+		}
+		if conforms {
+			return semantics.ControlNone, true
+		}
+	}
+	return form, true
+}
+
+// structureStatedControlGenerals is the element's stated generals, the last step of its chain
+// and its own form's feature, which it specializes directly or through one of them. Reading them
+// in place of its general types keeps the walk from deriving another action's implied bases, so
+// it ends on a cycle.
+func (e *Evaluator) structureStatedControlGenerals(element Element) ([]Element, bool) {
+	generals, ok := e.structureSpecializedGeneralTypes(element)
+	if !ok {
+		return nil, false
+	}
+	target, ok := e.structureChainTarget(element)
+	if !ok {
+		return nil, false
+	}
+	generals = append(slices.Clone(generals), target...)
+	if symbol := e.librarySymbol(semantics.ControlBaseFQN(e.structureControlForm(element))); symbol != nil {
+		generals = append(generals, ElementOf(symbol))
+	}
+	return generals, true
+}
+
+// structureControlForm is the control form the element's metaclass states; a conditional has an
+// else when it owns a third parameter (SysML v2 8.3.17.10 deriveIfActionUsageElseAction).
+func (e *Evaluator) structureControlForm(element Element) semantics.ControlForm {
+	metaclass, known := e.options.Structure.Metaclass(element)
+	if !known {
+		return semantics.ControlNone
+	}
+	switch metaclass {
+	case "AssignmentActionUsage":
+		return semantics.ControlAssignment
+	case "WhileLoopActionUsage":
+		return semantics.ControlWhileLoop
+	case "ForLoopActionUsage":
+		return semantics.ControlForLoop
+	case "IfActionUsage":
+		parameters, handled, ok := e.structureOwnedFilter(element, "ParameterMembership", true)
+		if handled && ok && len(parameters.Values) > 2 {
+			return semantics.ControlIfThenElse
+		}
+		return semantics.ControlIfThen
+	}
+	return semantics.ControlNone
 }
 
 // structureIsTriggerAccept reports an accept a transition owns as its trigger, which subsets
@@ -5186,10 +5273,15 @@ func (e *Evaluator) structureNestedSubsettingFQN(element Element) (string, bool)
 			portion = ast.PortionTimeslice
 		}
 	}
+	form, ok := e.structureImpliedControlForm(element)
+	if !ok {
+		return "", false
+	}
 	nested := semantics.NestedMetaclasses{
 		Metaclass: metaclass, OwnerMetaclass: ownerMetaclass,
 		MembershipMetaclass: membershipMetaclass, MembershipKind: membershipKind,
 		Composite: composite.Boolean, Portion: portion,
+		Control: form,
 	}
 	if value, known := e.options.Structure.Attribute(owningType.Element, "isParallel"); known && value.Kind == BooleanValue {
 		nested.OwnerParallel = value.Boolean
@@ -6251,6 +6343,12 @@ func (e *Evaluator) structureUnavailableTyping(element Element) (Reason, bool) {
 }
 
 func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[ElementKey]bool) (Value, bool, bool) {
+	if element.Symbol == nil {
+		// A library feature the structure only names is typed by the semantic model, through its symbol.
+		if base, library := e.structureLibraryBase(element); library {
+			element = base
+		}
+	}
 	key := structureElementKey(element, e.options.Structure)
 	if visiting[key] {
 		return sequence(), true, true
@@ -6436,15 +6534,7 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 					return Value{}, true, false
 				}
 				value := elementValue(ElementOf(target))
-				alreadyOwned := false
-				for _, owned := range values {
-					if owned.Kind == ElementValue &&
-						sameStructureElement(owned.Element, value.Element, e.options.Structure) {
-						alreadyOwned = true
-						break
-					}
-				}
-				if !alreadyOwned {
+				if !e.containsStructureElement(values, value.Element) {
 					values = append(values, value)
 				}
 			}
@@ -6456,6 +6546,33 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 			return Value{}, true, false
 		}
 		values = append(values, implied...)
+	}
+
+	// Semantic metadata makes its feature subset the baseType it names, with no Subsetting stated (KerML 8.3.4.12.3).
+	var metadataTypes []Value
+	metadataBases, ok := e.structureSemanticMetadataBases(element)
+	if !ok {
+		return Value{}, true, false
+	}
+	for _, base := range metadataBases {
+		if isFeature, known := e.isMetaclass(base, "Feature"); !known {
+			return Value{}, true, false
+		} else if !isFeature {
+			continue
+		}
+		types, handled, ok := e.structureFeatureTypesFrom(base, visiting)
+		if !handled || !ok {
+			return Value{}, true, false
+		}
+		metadataTypes = append(metadataTypes, types.Values...)
+	}
+	for _, typ := range metadataTypes {
+		if typ.Kind != ElementValue {
+			return Value{}, true, false
+		}
+		if !e.containsStructureElement(values, typ.Element) {
+			values = append(values, typ)
+		}
 	}
 
 	if len(chaining.Values) > 0 {
@@ -6472,8 +6589,30 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 	return e.mostSpecificFeatureTypes(values)
 }
 
+// containsStructureElement reports whether values holds element, in the form the structure gave it or as its symbol.
+func (e *Evaluator) containsStructureElement(values []Value, element Element) bool {
+	symbol := e.structureElementSymbol(element)
+	for _, value := range values {
+		if value.Kind != ElementValue {
+			continue
+		}
+		if sameStructureElement(value.Element, element, e.options.Structure) ||
+			symbol != nil && e.structureElementSymbol(value.Element) == symbol {
+			return true
+		}
+	}
+	return false
+}
+
 func (e *Evaluator) mostSpecificFeatureTypes(values []Value) (Value, bool, bool) {
-	values = uniqueStructureValueSequence(values, e.options.Structure).Values
+	// One type reached twice, as the structure's element and as its symbol, is one candidate.
+	unique := make([]Value, 0, len(values))
+	for _, value := range values {
+		if value.Kind != ElementValue || !e.containsStructureElement(unique, value.Element) {
+			unique = append(unique, value)
+		}
+	}
+	values = unique
 	if len(values) < 2 {
 		return sequence(values...), true, true
 	}
@@ -6547,6 +6686,21 @@ func (e *Evaluator) featureTypeConforms(specific, general Element) (bool, bool) 
 		supertypes, ok := e.structureOwnedSupertypes(candidate)
 		if !ok {
 			return false, false
+		}
+		if e.model != nil && e.resolver != nil && e.resolver.Index() != nil {
+			// A type conforms to the library types it specializes by implication and by its kind.
+			implied, ok := e.structureImpliedBaseFQNs(candidate)
+			if !ok {
+				return false, false
+			}
+			if metaclass, known := e.options.Structure.Metaclass(candidate); known {
+				implied = append(implied, e.model.KerMLClassifierConformanceBaseFQNs(metaclass)...)
+			}
+			for _, fqn := range implied {
+				for _, base := range e.resolver.Index().LookupQualified(fqn) {
+					queue = append(queue, ElementOf(base))
+				}
+			}
 		}
 		queue = append(queue, supertypes...)
 	}
@@ -7421,6 +7575,21 @@ func (e *Evaluator) structureLoopVariable(element Element) (Value, bool, bool) {
 		return nullValue(), true, true
 	}
 	return first, true, true
+}
+
+// structureAssignmentReferent derives AssignmentActionUsage::referent: the feature the assignment
+// names after its target, else null (SysML 8.3.17.5 deriveAssignmentActionUsageReferent).
+func (e *Evaluator) structureAssignmentReferent(element Element) (Value, bool, bool) {
+	sym, ok := e.structureSymbolOf(element)
+	structure, backed := e.options.Structure.(symbolBackedStructure)
+	if !ok || !backed || e.model == nil {
+		return Value{}, true, false
+	}
+	referent := e.model.AssignmentReferent(sym)
+	if referent == nil {
+		return nullValue(), true, true
+	}
+	return elementValue(structure.ElementFor(referent)), true, true
 }
 
 func (e *Evaluator) structurePerformedAction(element Element) (Value, bool, bool) {

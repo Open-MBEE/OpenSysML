@@ -2458,6 +2458,15 @@ runs none of the tag's code.
 A pre-release tag publishes a NuGet pre-release (`0.9.0-rc.1`), which nuget.org lists apart
 from stable versions; there is no separate test index.
 
+The [nightly snapshot](nightly.md) dispatches the same workflow with its night's tag,
+`nightly-<yyyymmdd>-<commit>`, so a snapshot and a release name one publisher and the
+trusted-publishing policy above covers both. For such a tag `pack` takes the core version from
+the wheel on the night's release and packs `<core>-nightly.<yyyymmdd>.g<commit>`
+(`pack-nuget.py --core`), skips the unshipped-API check, since `develop` holds API a release
+has yet to ship, and verifies the manifest under the nightly workflow's GitHub identity instead
+of CircleCI's. `nuget` publishes nothing, and passes, when nuget.org already has all nine, so
+re-running a night's failed jobs succeeds.
+
 ### Rehearsing and retrying
 
 *Actions → Release to NuGet → Run workflow* with an existing tag and **dry run** ticked runs

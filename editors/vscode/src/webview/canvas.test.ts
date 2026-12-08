@@ -363,6 +363,48 @@ test("drawCanvas classes each box as the PlantUML form stereotypes it, squaring 
   );
 });
 
+test("drawCanvas draws a Style's line width as the outline's own stroke width", () => {
+  const styled: RenderResult = {
+    ...result,
+    nodes: [node("thick", "Tank", { kind: "part def", style: { lineWidth: 2.5 } }), node("plain", "pump", { style: { bold: true } })],
+  };
+  const svg = drawCanvas(layoutCanvas(styled));
+  const shape = (id: string) => svg.querySelector<SVGElement>(`g[data-opensysml-id="${id}"] > .shape`)!;
+  assert.equal(shape("thick").style.getPropertyValue("stroke-width"), "2.5px");
+  assert.equal(shape("plain").getAttribute("style"), null);
+});
+
+test("drawCanvas draws a Style's line width on each stroke of a symbol drawn as a group", () => {
+  const styled: RenderResult = {
+    ...result,
+    nodes: [
+      node("end", "done", { kind: "final", shape: "ring", style: { lineWidth: 3 } }),
+      node("stop", "halt", { kind: "terminate", shape: "cross", style: { lineWidth: 3 } }),
+    ],
+  };
+  const svg = drawCanvas(layoutCanvas(styled));
+  for (const id of ["end", "stop"]) {
+    const parts = [...svg.querySelectorAll<SVGElement>(`g[data-opensysml-id="${id}"] > g.shape > .shape`)];
+    assert.equal(parts.length, id === "end" ? 2 : 3);
+    assert.deepEqual(parts.map((part) => part.style.getPropertyValue("stroke-width")), parts.map(() => "3px"));
+  }
+});
+
+test("drawCanvas draws a Style's line width as an edge's own stroke width", () => {
+  const styled: RenderResult = {
+    ...result,
+    nodes: [node("a", "tank"), node("b", "pump")],
+    edges: [
+      { from: "a", to: "b", label: "", kind: "connection", style: { lineWidth: 4 } },
+      { from: "b", to: "a", label: "", kind: "flow" },
+    ],
+  };
+  const svg = drawCanvas(layoutCanvas(styled));
+  const line = (index: number) => svg.querySelector<SVGElement>(`g[data-edge="${index}"] > .line`)!;
+  assert.equal(line(0).style.getPropertyValue("stroke-width"), "4px");
+  assert.equal(line(1).getAttribute("style"), null);
+});
+
 test("drawCanvas carries each palette colour on the shape as its own custom property, and nothing on a node given none", () => {
   const coloured: RenderResult = {
     ...result,

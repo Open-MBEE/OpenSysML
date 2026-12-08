@@ -18,4 +18,4 @@ notes:
   "free" at (0, 700)
 
 not represented:
-  - 1 styled node(s) and 1 styled edge(s); colours and fonts are not written; the dot form draws every Style
+  - 1 styled node(s) and 1 styled edge(s); colours, line widths and fonts are not written; the dot form draws every Style

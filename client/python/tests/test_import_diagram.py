@@ -5,7 +5,11 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from opensysml.capabilities import CAPABILITY_IMPORT_DIAGRAM, MissingCapabilityError
+from opensysml.capabilities import (
+    CAPABILITY_IMPORT_DIAGRAM,
+    CAPABILITY_IMPORT_DIAGRAM_STRUCTURE,
+    MissingCapabilityError,
+)
 from opensysml.connection import Connection
 from opensysml.errors import ExecutionError
 from opensysml.importcompare import DiagramImportResult
@@ -46,6 +50,7 @@ def test_import_diagram_sends_the_file_and_builds_the_result():
     request = stub.ImportDiagram.call_args[0][0]
     assert (request.model_hash, request.content, request.view) == ("h", "<mxfile/>", "")
     assert not request.inline and not request.dry_run and not request.accept_documents
+    assert not request.structure
     assert isinstance(result, DiagramImportResult)
     assert result.view == "PlantViews::loopView"
     assert [(e.kind, e.target, e.new_name, e.cell) for e in result.edits] == [
@@ -65,11 +70,12 @@ def test_import_diagram_sends_the_file_and_builds_the_result():
 def test_import_diagram_sends_every_option():
     stub = Mock()
     stub.ImportDiagram.return_value = sysml_pb2.ImportDiagramResponse(view="V::v")
-    conn = make_connection(stub)
-    result = conn.import_diagram("h", "<mxfile/>", view="V::v", inline=True, dry_run=True, accept_documents=True)
+    conn = make_connection(stub, (CAPABILITY_IMPORT_DIAGRAM, CAPABILITY_IMPORT_DIAGRAM_STRUCTURE))
+    result = conn.import_diagram("h", "<mxfile/>", view="V::v", inline=True, dry_run=True, accept_documents=True,
+                                 structure=True)
     request = stub.ImportDiagram.call_args[0][0]
     assert request.view == "V::v"
-    assert request.inline and request.dry_run and request.accept_documents
+    assert request.inline and request.dry_run and request.accept_documents and request.structure
     assert result.edits == [] and result.model_hash == ""
 
 
@@ -93,6 +99,29 @@ def test_import_diagram_requires_the_capability():
     stub.ImportDiagram.assert_not_called()
 
 
+def test_import_diagram_structure_requires_its_own_capability():
+    stub = Mock()
+    conn = make_connection(stub)
+    with pytest.raises(MissingCapabilityError, match=CAPABILITY_IMPORT_DIAGRAM_STRUCTURE):
+        conn.import_diagram("h", "<mxfile/>", structure=True)
+    stub.ImportDiagram.assert_not_called()
+
+
+def test_import_diagram_builds_the_authoring_edits():
+    stub = Mock()
+    stub.ImportDiagram.return_value = sysml_pb2.ImportDiagramResponse(
+        view="PlantViews::loopView", model_hash="h2",
+        edits=[sysml_pb2.DiagramEdit(kind="add", target="add part valve to Plant::Loop", cell="u1"),
+               sysml_pb2.DiagramEdit(kind="delete", target="delete Plant::Loop::supply", cell="e0")],
+    )
+    conn = make_connection(stub, (CAPABILITY_IMPORT_DIAGRAM, CAPABILITY_IMPORT_DIAGRAM_STRUCTURE))
+    result = conn.import_diagram("h", "<mxfile/>", structure=True)
+    assert [(e.kind, e.target, e.cell) for e in result.edits] == [
+        ("add", "add part valve to Plant::Loop", "u1"),
+        ("delete", "delete Plant::Loop::supply", "e0"),
+    ]
+
+
 def test_model_import_diagram_passes_its_hash_and_options():
     client = Mock()
     model = Model.__new__(Model)
@@ -100,4 +129,4 @@ def test_model_import_diagram_passes_its_hash_and_options():
     model._hash = "h"
     model.import_diagram("<mxfile/>", view="V::v", dry_run=True)
     client.import_diagram.assert_called_once_with("h", "<mxfile/>", view="V::v", inline=False, dry_run=True,
-                                                  accept_documents=False)
+                                                  accept_documents=False, structure=False)

@@ -172,6 +172,12 @@ func relationshipLike(metaclass string) bool {
 	return ontology.IsAncestorOrSelf(metaclass, "Relationship")
 }
 
+// relationshipEndHolder reports a Relationship whose collapsed properties are the ends it states; a
+// connector or association is a Type too, and its `type` is derived (KerML 8.3.3.3.4 deriveFeatureType).
+func relationshipEndHolder(metaclass string) bool {
+	return relationshipLike(metaclass) && !ontology.IsAncestorOrSelf(metaclass, "Type")
+}
+
 // chainOwnerIndex indexes each FeatureChaining element by the chain feature
 // its owningRelatedElement (or, unstated, its owner) names.
 func chainOwnerIndex(graph *rdf.Graph, meta func(rdf.Term) string) map[string][]rdf.Term {
@@ -2016,7 +2022,7 @@ func (d *defaultDropper) dropsDerivedEdge(subject rdf.Term, local string, object
 		return d.meta(subject) != mTypeFeaturing && !d.featured[subject.Value][object.Value] &&
 			d.impliedIncluded(subject) && d.derivesFeaturingType(subject, object)
 	case "type", "specializes", "subsets", "redefines", "references":
-		return !relationshipLike(d.meta(subject)) && !d.backed[subject.Value][object.Value] && d.impliedIncluded(subject)
+		return !relationshipEndHolder(d.meta(subject)) && !d.backed[subject.Value][object.Value] && d.impliedIncluded(subject)
 	case pArgument:
 		// The argument list is derived from the parameters the expression
 		// owns; the owned structure is what is stated.
@@ -2032,7 +2038,7 @@ func (d *defaultDropper) literalObject(triple rdf.Triple, object rdf.Term) (rdf.
 	json := strings.HasPrefix(triple.Predicate.Value, rdf.AnnotationJSON)
 	if json && (memberCollections[local] || membershipEnds[local] ||
 		derivedCollections(local) && d.impliedIncluded(triple.Subject) ||
-		collapsedProps[local] && !relationshipLike(d.meta(triple.Subject)) && d.impliedIncluded(triple.Subject)) {
+		collapsedProps[local] && !relationshipEndHolder(d.meta(triple.Subject)) && d.impliedIncluded(triple.Subject)) {
 		// A collection restated under json: agrees with the typed triples
 		// only while none is dropped; the derived list is dropped whole instead.
 		return object, false

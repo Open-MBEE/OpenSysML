@@ -1678,7 +1678,11 @@ metadata, a retyped label a rename, a note or picture its text or location.
 `view` picks the page of a file with several, `inline` writes each placement
 on its element so it holds in every view, `dry_run` plans without changing the
 model, and `accept_documents` accepts a multi-document model's edited
-documents as `ApplyEdits` does. The answer names the `view`, lists every
+documents as `ApplyEdits` does. `structure` lets the file author the model as
+`sysml -import-structure` does (`view.ReadDrawioAuthoring`,
+`Rendering.AuthorDrawio`): a shape or line drawn in draw.io is declared and an
+element whose cells were deleted is deleted, each answered first among the
+edits with `kind` `add`, `connect` or `delete`. The answer names the `view`, lists every
 `DiagramEdit` applied (`kind`, `target`, `new_name`, `label`, `cell`), the
 `unmatched`, `unknown` and `deleted` cells it left alone, its `notices`, the
 edited `content` or `documents`, the `model_hash` of the imported model the
@@ -1687,7 +1691,8 @@ service now holds (unset on a dry run and when nothing differs) and
 would be captured — is reported in `notices` and holds none of the other
 edits back; any other refusal is answered in band through `error` with
 nothing changed. The service advertises this method as the `import_diagram`
-capability.
+capability and `structure` as `import_diagram_structure`; without the latter a
+request that sets the field is refused with `UNIMPLEMENTED`.
 
 `CompareResults` runs the configurations a SysML v1 tool's results index
 names and tables the tool's distributions beside the runs', as

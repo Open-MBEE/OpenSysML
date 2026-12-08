@@ -229,3 +229,31 @@ func TestRenderModelViewReadsNoPictureWhereARootLinkWasRetargeted(t *testing.T) 
 	}
 	refusedPicture(t, h, filepath.Join(link, "plant.sysml"), "site.png")
 }
+
+// With structure a shape drawn in the file is declared, where the default reports its cell and leaves the model alone.
+func TestImportModelDiagramAuthorsTheModelOnlyWithStructure(t *testing.T) {
+	h := attach(t, newService(t))
+	sources := []map[string]any{{"path": "plant.sysml", "text": plantModel}}
+	var view pb.RenderViewResponse
+	h.ok("render_model_view", map[string]any{"sources": sources, "view": "PlantViews::loopView", "form": "drawio"}, &view)
+	owner := regexp.MustCompile(`<object id="([^"]*)" [^>]*fqn="Plant::Loop"`).FindStringSubmatch(view.GetText())
+	if owner == nil {
+		t.Fatalf("no cell of Plant::Loop in the export:\n%s", view.GetText())
+	}
+	drawn := strings.Replace(view.GetText(), "</root>", `<mxCell id="u1" value="«part» valve" style="rounded=1;html=1;" vertex="1" parent="`+owner[1]+
+		`"><mxGeometry x="300" y="90" width="80" height="40" as="geometry"/></mxCell></root>`, 1)
+
+	var plain pb.ImportDiagramResponse
+	h.ok("import_model_diagram", map[string]any{"sources": sources, "content": drawn}, &plain)
+	if len(plain.GetEdits()) != 0 || len(plain.GetUnknown()) != 1 {
+		t.Fatalf("layout-only import: edits %v, unknown %v", plain.GetEdits(), plain.GetUnknown())
+	}
+	var made pb.ImportDiagramResponse
+	_, out := h.ok("import_model_diagram", map[string]any{"sources": sources, "content": drawn, "structure": true}, &made)
+	if len(made.GetEdits()) == 0 || made.GetEdits()[0].GetKind() != "add" || !strings.Contains(made.GetContent(), "part valve;") || made.GetModelHash() == "" {
+		t.Fatalf("import with structure: edits %v, hash %q, content:\n%s", made.GetEdits(), made.GetModelHash(), made.GetContent())
+	}
+	if !strings.Contains(out, "  add part valve to Plant::Loop\n") || strings.Contains(out, "add about") {
+		t.Errorf("text:\n%s", out)
+	}
+}

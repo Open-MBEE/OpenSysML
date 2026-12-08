@@ -905,6 +905,25 @@ func TestRangeFormattingSplitsSelectedLineOnly(t *testing.T) {
 	}
 }
 
+// A selected comment line re-indents against its first line as the selection
+// leaves it, so formatting the same selection again changes nothing.
+func TestRangeFormattingCommentLineAgainstUnselectedOpener(t *testing.T) {
+	for _, tc := range []struct{ name, src, want string }{
+		{"text line", "package P {\ndoc /* body\n       more */\n}\n", "package P {\ndoc /* body\n       more */\n}\n"},
+		{"starred line", "package P {\ndoc /* body\n        * more */\n}\n", "package P {\ndoc /* body\n * more */\n}\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := applyOrderedEdits(t, tc.src, rangeEditsFor(t, tc.src, lines(2, 3)))
+			if got != tc.want {
+				t.Fatalf("applied = %q, want %q", got, tc.want)
+			}
+			if edits := rangeEditsFor(t, got, lines(2, 3)); len(edits) != 0 {
+				t.Fatalf("second pass edits = %+v, want none", edits)
+			}
+		})
+	}
+}
+
 // regroupLines joins the formatted lines of one original line and passes
 // blank lines through; lines it cannot account for are left ungrouped.
 func TestRegroupLines(t *testing.T) {

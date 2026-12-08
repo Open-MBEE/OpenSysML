@@ -53,6 +53,12 @@ type duplicate struct {
 // are grouped by the pair of trees the copies lie in, so two copies of the whole
 // standard library are one warning, not one per file.
 func DuplicateLibraries(idx *symbols.Index) []Finding {
+	return duplicateLibraries(idx, nil, nil)
+}
+
+// duplicateLibraries is DuplicateLibraries with the displaced library documents left out and
+// each document of standsFor read as a library document, which is what it stands in for.
+func duplicateLibraries(idx *symbols.Index, displaced map[string]bool, standsFor map[string]string) []Finding {
 	// Nearly every library package is declared once, so only the first
 	// declaration of a name is kept until a second is met.
 	first := map[string]*symbols.Symbol{}
@@ -60,10 +66,10 @@ func DuplicateLibraries(idx *symbols.Index) []Finding {
 	var order []string
 	for _, doc := range idx.Documents() {
 		root := idx.DocumentRoot(doc)
-		if root == nil {
+		if root == nil || displaced[doc] {
 			continue
 		}
-		library := idx.IsLibraryDocument(doc)
+		library := idx.IsLibraryDocument(doc) || standsFor[doc] != ""
 		root.ForEachMember(func(sym *symbols.Symbol) bool {
 			if !sym.Named() || sym.Kind != symbols.SymbolPackage || !(library || symbols.IsLibraryPackage(sym)) {
 				return true

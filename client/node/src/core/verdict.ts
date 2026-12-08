@@ -1103,7 +1103,8 @@ export class ImportResult {
 }
 
 /** One edit a draw.io import makes: `kind` is Layout, Route, Style, Canvas,
- * Note, Picture or Rename, and `newName` is set by a Rename alone. */
+ * Note, Picture or Rename, and `newName` is set by a Rename alone. With
+ * `structure` it is also add, connect or delete, and `target` says what is authored. */
 export class DiagramEdit {
   constructor(
     readonly kind: string,

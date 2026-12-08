@@ -43,7 +43,9 @@ type controlParts struct {
 	// startingAt and accessedFeature are the features an assignment's target owns, the
 	// second nested in the first; referent is the name of the feature assigned.
 	startingAt, accessedFeature *symbols.Symbol
-	referent                    *ast.QualifiedName
+	// chain is the feature chain an assignment's target is written as, nil for a plain name.
+	chain    *ast.FeatureChainExpr
+	referent *ast.QualifiedName
 }
 
 // controlPartsOf are the parts of the control action sym, synthesized once per model so every
@@ -121,7 +123,7 @@ func (m *Model) controlPartsOf(sym *symbols.Symbol) *controlParts {
 		stated := span
 		if chain, ok := d.Target.(*ast.FeatureChainExpr); ok {
 			// The target a chain states is written where its operand is, as a terminate's occurrence.
-			base, parts.referent, stated = chain.Operand, chain.Member, chain.Operand.Span()
+			base, parts.referent, stated, parts.chain = chain.Operand, chain.Member, chain.Operand.Span(), chain
 		} else {
 			_, parts.referent, _ = expressionReference(d.Target)
 		}
@@ -312,8 +314,47 @@ func (m *Model) accessRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
 		return out
 	}
 	add(m.libraryElementByFQN(assignmentAccessedFeatureFQN))
-	add(m.referencedSymbol(parts.startingAt.Expr.Owner, parts.referent))
+	add(m.assignedFeature(parts))
 	return out
+}
+
+// assignedFeature is the feature the assignment with parts names after its target, read where the
+// target is written; nil for another control action or while the name is unresolved.
+func (m *Model) assignedFeature(parts *controlParts) *symbols.Symbol {
+	if parts == nil || parts.startingAt == nil {
+		return nil
+	}
+	owner := parts.startingAt.Expr.Owner
+	if parts.chain == nil {
+		return m.referencedSymbol(owner, parts.referent)
+	}
+	// A chain's member is read from its operand, never as a name in scope.
+	if sym, ok := m.resolver.PartSymbol(parts.referent, len(parts.referent.Parts)-1); ok {
+		return sym
+	}
+	ref, ok := m.expressionNameReference(owner, parts.referent)
+	if !ok {
+		return nil
+	}
+	ref.Chain = parts.chain
+	sym, _ := m.resolver.ProbeReference(ref)
+	return sym
+}
+
+// AssignmentReferent is the feature the assignment action sym names after its target (SysML v2
+// 8.3.17.5 deriveAssignmentActionUsageReferent); nil when sym or that name is no such thing.
+func (m *Model) AssignmentReferent(sym *symbols.Symbol) *symbols.Symbol {
+	if m == nil || sym == nil {
+		return nil
+	}
+	if _, ok := statementOf(sym).(*ast.AssignmentActionNode); !ok {
+		return nil
+	}
+	referent := m.assignedFeature(m.controlPartsOf(sym))
+	if referent == nil || !referent.IsFeature() {
+		return nil
+	}
+	return referent
 }
 
 // loopBody is the action usage a loop's body is (SysML.xtext ActionBodyParameter), a parameter

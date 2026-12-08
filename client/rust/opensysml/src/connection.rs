@@ -11,7 +11,8 @@ use prost::Message;
 
 use crate::binary;
 use crate::capabilities::{
-    upgrade_remedy, CAPABILITY_EDIT_DOCUMENTS, CAPABILITY_FEATURE_VALUES, CAPABILITY_SYMBOL_MEMBERS,
+    upgrade_remedy, CAPABILITY_EDIT_DOCUMENTS, CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
+    CAPABILITY_FEATURE_VALUES, CAPABILITY_SYMBOL_DERIVED_READS, CAPABILITY_SYMBOL_MEMBERS,
 };
 use crate::domain::{
     Capabilities, EvalOptions, Evaluation, Instantiation, Language, Lookup, Model, ParseOptions,
@@ -309,6 +310,18 @@ impl Connection {
                 upgrade_remedy(CAPABILITY_SYMBOL_MEMBERS),
             )?;
         }
+        if !options.properties.is_empty() || options.include_implied || options.all_supertypes {
+            self.capabilities().require(
+                CAPABILITY_SYMBOL_DERIVED_READS,
+                upgrade_remedy(CAPABILITY_SYMBOL_DERIVED_READS),
+            )?;
+        }
+        if !options.properties.is_empty() && options.include_implied {
+            self.capabilities().require(
+                CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
+                upgrade_remedy(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED),
+            )?;
+        }
         let response: wire::SymbolResponse = self.rpc(
             "GetSymbol",
             wire::GetSymbolRequest {
@@ -325,6 +338,9 @@ impl Connection {
                     .has(crate::capabilities::CAPABILITY_SYMBOL_NAME_RESOLUTION),
                 lookup: self.lookup_kind(options.lookup),
                 member_of: String::new(),
+                properties: options.properties.clone(),
+                include_implied: options.include_implied,
+                all_supertypes: options.all_supertypes,
             },
         )?;
         if !response.error.is_empty() {
@@ -333,11 +349,10 @@ impl Connection {
         let symbol = response
             .symbol
             .ok_or_else(|| Error::Decode("symbol response has no symbol".to_owned()))?;
-        Ok(Symbol::new(
-            symbol,
-            self.inner.clone(),
-            model_hash.to_owned(),
-        ))
+        Ok(
+            Symbol::new(symbol, self.inner.clone(), model_hash.to_owned())
+                .with_excluded_documents(response.excluded_documents),
+        )
     }
 
     pub(crate) fn evaluate(
@@ -935,6 +950,70 @@ mod tests {
             };
             assert_eq!(capability, CAPABILITY_PARSE_SOURCES_KEEP);
             assert!(remedy.contains(CAPABILITY_PARSE_SOURCES_KEEP), "{remedy}");
+        }
+    }
+
+    /// A connection to an address nothing listens on, advertising `capabilities`.
+    fn advertising(capabilities: &[&str]) -> Connection {
+        let info = ServerInfo::from_wire(wire::ServerInfoResponse {
+            capabilities: capabilities.iter().map(|&name| name.to_owned()).collect(),
+            ..Default::default()
+        });
+        Connection {
+            inner: Arc::new(ConnectionInner {
+                base_url: "127.0.0.1:1".to_owned(),
+                info,
+                private: None,
+                token: None,
+            }),
+        }
+    }
+
+    #[test]
+    fn implied_properties_on_a_symbol_are_refused_without_the_implied_capability() {
+        let connection = advertising(&[CAPABILITY_SYMBOL_DERIVED_READS]);
+        let error = connection
+            .get_symbol(
+                "hash",
+                "P::A",
+                &SymbolOptions {
+                    properties: vec!["owner".to_owned()],
+                    include_implied: true,
+                    ..SymbolOptions::default()
+                },
+            )
+            .expect_err("implied properties need element_properties_implied");
+        let Error::MissingCapability { capability, remedy } = error else {
+            panic!("{error:?}");
+        };
+        assert_eq!(capability, CAPABILITY_ELEMENT_PROPERTIES_IMPLIED);
+        assert!(
+            remedy.contains(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED),
+            "{remedy}"
+        );
+    }
+
+    #[test]
+    fn a_symbol_read_without_implied_properties_does_not_need_the_implied_capability() {
+        let connection = advertising(&[CAPABILITY_SYMBOL_DERIVED_READS]);
+        for options in [
+            SymbolOptions {
+                properties: vec!["owner".to_owned()],
+                ..SymbolOptions::default()
+            },
+            SymbolOptions {
+                include_implied: true,
+                all_supertypes: true,
+                ..SymbolOptions::default()
+            },
+        ] {
+            let error = connection
+                .get_symbol("hash", "P::A", &options)
+                .expect_err("nothing listens at the fixture address");
+            assert!(
+                !matches!(error, Error::MissingCapability { .. }),
+                "only implied properties need the capability: {error:?}"
+            );
         }
     }
 

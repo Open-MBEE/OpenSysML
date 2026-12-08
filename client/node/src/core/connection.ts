@@ -46,6 +46,7 @@ import {
   CAPABILITY_EXPORT_GRAPHS,
   CAPABILITY_IMPORT_DATA,
   CAPABILITY_IMPORT_DIAGRAM,
+  CAPABILITY_IMPORT_DIAGRAM_STRUCTURE,
   CAPABILITY_COMPARE_RESULTS,
   CAPABILITY_INSTANCE_PATHS,
   CAPABILITY_SCHEDULE,
@@ -1971,13 +1972,26 @@ export class Connection {
   }
 
   /** Imports an edited draw.io file of a view as layout annotations and
-   * renames, as `sysml -import-diagram` does. */
+   * renames, as `sysml -import-diagram` does; with `structure` the file authors
+   * the model too (`-import-structure`), which needs `import_diagram_structure`. */
   async importDiagram(
     modelHash: string,
     drawio: string,
-    options: { view?: string; inline?: boolean; dryRun?: boolean; acceptDocuments?: boolean } = {},
+    options: {
+      view?: string;
+      inline?: boolean;
+      dryRun?: boolean;
+      acceptDocuments?: boolean;
+      structure?: boolean;
+    } = {},
   ): Promise<DiagramImportResult> {
-    requireCapability(this.info, CAPABILITY_IMPORT_DIAGRAM, upgradeRemedy(CAPABILITY_IMPORT_DIAGRAM));
+    const capabilities = [CAPABILITY_IMPORT_DIAGRAM];
+    if (options.structure) {
+      capabilities.push(CAPABILITY_IMPORT_DIAGRAM_STRUCTURE);
+    }
+    for (const capability of capabilities) {
+      requireCapability(this.info, capability, upgradeRemedy(capability));
+    }
     const request = create(ImportDiagramRequestSchema, {
       modelHash,
       content: drawio,
@@ -1985,11 +1999,12 @@ export class Connection {
       inline: options.inline ?? false,
       dryRun: options.dryRun ?? false,
       acceptDocuments: options.acceptDocuments ?? false,
+      structure: options.structure ?? false,
     });
     const response = await callRpc(
       this.rpc.importDiagram(request, this.callOptions()),
       "model",
-      capabilityRefusal(this.info, [CAPABILITY_IMPORT_DIAGRAM]),
+      capabilityRefusal(this.info, capabilities),
     );
     if (response.error !== "") {
       raiseFailure(response.error, FailureReason.UNSPECIFIED, response.diagnostics.map(decodeDiagnostic));

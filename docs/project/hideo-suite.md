@@ -149,7 +149,7 @@ named when there is one. The matrices themselves are described in the suite's
 | B20 | 90 | 87 / 0 / 3 | 87 / 0 / 3 | 27 / 3 / 60 | 27 / 3 / 60 |
 | C01 | 114 | 114 / 0 / 0 | 114 / 0 / 0 | 76 / 0 / 38 | 76 / 0 / 38 |
 | C10 | 116 | 96 / 0 / 20 | 96 / 0 / 20 | 36 / 0 / 80 | 36 / 0 / 80 |
-| C20 | 168 | 162 / 3 / 3 | 162 / 3 / 3 | 24 / 0 / 144 | 24 / 0 / 144 |
+| C20 | 168 | 168 / 0 / 0 | 168 / 0 / 0 | 24 / 0 / 144 | 24 / 0 / 144 |
 | C21 | 252 | 252 / 0 / 0 | 252 / 0 / 0 | 0 / 0 / 252 | 0 / 0 / 252 |
 | C30 | 108 | 108 / 0 / 0 | 108 / 0 / 0 | 6 / 0 / 102 | 6 / 0 / 102 |
 | C31 | 42 | 42 / 0 / 0 | 42 / 0 / 0 | 30 / 0 / 12 | 30 / 0 / 12 |
@@ -157,9 +157,49 @@ named when there is one. The matrices themselves are described in the suite's
 | D20 | 48 | 48 / 0 / 0 | 48 / 0 / 0 | 0 / 0 / 48 | 0 / 0 / 48 |
 | E10 | 48 | 48 / 0 / 0 | 48 / 0 / 0 | 48 / 0 / 0 | 48 / 0 / 0 |
 | F10 | 30 | 30 / 0 / 0 | 30 / 0 / 0 | 30 / 0 / 0 | 30 / 0 / 0 |
-| **All** | 2128 | 2074 / 18 / 36 | 2074 / 18 / 36 | 941 / 41 / 1146 | 941 / 41 / 1146 |
+| **All** | 2128 | 2080 / 15 / 33 | 2080 / 15 / 33 | 941 / 41 / 1146 | 941 / 41 / 1146 |
 <!-- hideo-suite:end counts -->
 
 The two element-properties readers agree on every case, and so do the two Symbol readers. The
 Symbol API covers fewer of the suite's reads than the element-properties API does, which is what
 its `unsupported` column counts.
+
+## What the Symbol readers would need to read
+
+The suite's readers live in its repository, so an answer the Symbol API gains moves no count here
+until a reader reads it. `GetSymbol` now carries what a declaration writes of itself
+(`symbol_written_facts`) and derives more when the request names it (`symbol_derived_reads`:
+`GetSymbolRequest.properties`, answered in `SymbolInfo.properties` as `GetElementProperties` answers
+them, and `all_supertypes`). An unnamed element is read by the id a derived read or `child_ids`
+reports for it, with `LOOKUP_KIND_ELEMENT_ID`. The 1,146 `unsupported` cases of the Symbol readers
+at this pin, by the read that answers each:
+
+| Reader note | Cases | Read |
+|---|---:|---|
+| Short name, `isIndividual`, `isComposite`, `isReference`, owner | 96 | `short_name`, `is_individual`, `is_composite`, `is_reference`, `owner_id` |
+| A default told from a bound value | 20 | `value.is_default` |
+| The end features of a definition | 8 | `is_end` |
+| Comments, documentation, textual representation | 48 | `comments`, `documentation`, `textual_representations` |
+| What a metadata usage annotates | 15 | `annotated_element_ids` |
+| An exhibited state told from a state usage | 12 | `metaclass` (`ExhibitStateUsage`) |
+| `relatedFeature`, `sourceFeature`, `targetFeature`, unnamed elements included | 276 | `properties` of those names |
+| `entryAction`, `doAction`, `exitAction`, `source`, `target`, `triggerAction`, `guardExpression`, `effectAction`, `isParallel` | 102 | `properties` of those names |
+| `Type::input`, `loopVariable` and the loop's owned features in order, the result and subject parameters | 86 | `properties`: `input`, `loopVariable`, `ownedFeature`, `result`, `subjectParameter` |
+| A flow's `payloadType`, `sourceOutputFeature`, `targetInputFeature` | 45 | `properties` of those names |
+| The closure of supertypes | 10 | `all_supertypes` |
+| Action arguments and expression structure | 408 | `value.expression_id` names the value expression; `properties` on it and on each operand (`operator`, `argument`, `referent`, `instantiatedType`, `function`, `result`, `value`), as the element-properties readers walk it |
+| An expression's source text | 20 | none: no property holds it, and the element-properties readers report these `unsupported` too |
+
+A named read answers what `GetElementProperties` answers, so it carries that API's outcomes with
+it: of these cases the element-properties readers fail 3 in `C20` and report 3 in `B20` and 3 in
+`C20` `unsupported`, and a Symbol reader reading the same properties would too.
+
+The 41 `fail` cases of the Symbol readers are reads of answers the service gives correctly, and
+stay as they are until the readers change:
+
+| Cases | Count | The reader | The answer |
+|---|---:|---|---|
+| `B13-106` to `B13-129` | 24 | counts only children of kind `connectorEnd` | an end declared in a connection or interface body keeps its written kind (`referenceUsage`, `portUsage`); `is_end` marks it whatever the kind |
+| `B13-017`, `018`, `020`, `021`, `038`, `039`, `041`, `042` | 8 | keeps only ids under the usage's qualified name | the transition's succession is an unnamed element with an id of its own, whose ends are right |
+| `B13-031` to `B13-036` | 6 | writes any unnamed element as null | the unnamed accept node has an addressable id |
+| `B20-067` to `B20-069` | 3 | builds a list per end, so cannot answer `[null, null]` | the message's two ends, referencing what it relates |
