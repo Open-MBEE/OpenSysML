@@ -556,3 +556,35 @@ func TestSymbolOfAQualifiedNamePastAMaskedStartMarkerReadsTheOtherGeneralsMember
 		}
 	}
 }
+
+// The qualified name of a start marker whose started member the type redefined away reads the
+// member another general of the type contributes under that name, as with no marker there.
+func TestSymbolOfAMaskedStartMarkerNameReadsTheOtherGeneralsMember(t *testing.T) {
+	r := parseWithoutErrors(t, `
+    action def Base { action a; }
+    action def Mid :> Base { first a; }
+    action def Other { action a; }
+    action def Plain :> Base, Other { action b :>> Base::a; }
+    action def D1 :> Mid, Other { action b :>> Base::a; }
+    action def D2 :> Other, Mid { action b :>> Base::a; }
+    action def D3 :> Base, Other { first a; action b :>> Base::a; }
+    action def D4 :> Mid { action b :>> Base::a; }
+    action def MidS { first start; }
+    action def OtherS { action start; }
+    action def PlainS :> OtherS { action s :>> Actions::Action::start; }
+    action def DS :> MidS, OtherS { action s :>> Actions::Action::start; }
+`)
+	for _, c := range [][2]string{
+		{"P::Plain::a", "P::Other::a"},
+		{"P::D1::a", "P::Other::a"},
+		{"P::D2::a", "P::Other::a"},
+		{"P::D3::a", "P::Other::a"},
+		{"P::D4::a", ""},
+		{"P::PlainS::start", "P::OtherS::start"},
+		{"P::DS::start", "P::OtherS::start"},
+	} {
+		if got := r.qualifiedSymbol(c[0]); got != c[1] {
+			t.Errorf("%s = %q, want %q", c[0], got, c[1])
+		}
+	}
+}

@@ -138,3 +138,34 @@ func wantMetadataElements(t *testing.T, s *Session, cases [][2]string) {
 		}
 	}
 }
+
+// The name of a start marker whose started member the type redefined away reads the member
+// another general of the type contributes under that name, as with no marker there.
+func TestMetadataOfAMaskedStartMarkerNameReadsTheOtherGeneralsMember(t *testing.T) {
+	s := NewSession()
+	submitModel(t, s, `
+package P {
+    action def Base { action a; }
+    action def Mid :> Base { first a; }
+    action def Other { action a; }
+    action def Plain :> Base, Other { action b :>> Base::a; }
+    action def D1 :> Mid, Other { action b :>> Base::a; }
+    action def D2 :> Other, Mid { action b :>> Base::a; }
+    action def D3 :> Base, Other { first a; action b :>> Base::a; }
+    action def D4 :> Mid { action b :>> Base::a; }
+    action def MidS { first start; }
+    action def OtherS { action start; }
+    action def PlainS :> OtherS { action s :>> Actions::Action::start; }
+    action def DS :> MidS, OtherS { action s :>> Actions::Action::start; }
+}
+`)
+	wantMetadataElements(t, s, [][2]string{
+		{"P::Plain::a", "Element: P::Other::a (actionUsage)"},
+		{"P::D1::a", "Element: P::Other::a (actionUsage)"},
+		{"P::D2::a", "Element: P::Other::a (actionUsage)"},
+		{"P::D3::a", "Element: P::Other::a (actionUsage)"},
+		{"P::D4::a", "error: unresolved reference: P::D4::a"},
+		{"P::PlainS::start", "Element: P::OtherS::start (actionUsage)"},
+		{"P::DS::start", "Element: P::OtherS::start (actionUsage)"},
+	})
+}

@@ -290,7 +290,7 @@ func (m *Model) LookupNamedMember(sym *symbols.Symbol, name string) (*symbols.Sy
 	if !ok {
 		return nil, false
 	}
-	return m.resolver.StartedMember(m.resolver.AliasedElement(sym), member)
+	return m.resolver.NamedMember(m.resolver.AliasedElement(sym), member, name)
 }
 
 // LookupContributedMember is LookupMember without sym's own declarations: only

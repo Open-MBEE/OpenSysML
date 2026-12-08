@@ -51,7 +51,7 @@ func (r *Resolver) globalMembers(segments []string) []*symbols.Symbol {
 		if r.AliasNamesNothing(cur) {
 			return nil
 		}
-		all = r.startMarkerMembers(cur, r.membersNamed(nil, cur, name, false, nil), nil)
+		all = r.membersReadingMarkers(cur, r.membersNamed(nil, cur, name, false, nil), name, nil)
 	}
 	return all
 }
@@ -71,25 +71,12 @@ func (r *Resolver) membersReadingMarkers(cur *symbols.Symbol, found []*symbols.S
 	return members
 }
 
-// startMarkerMembers is found, the members of cur a name reaches, with each `first x;` start marker
-// replaced by the member it starts at as cur has it (startedMember).
-func (r *Resolver) startMarkerMembers(cur *symbols.Symbol, found []*symbols.Symbol, hide *refFilter) []*symbols.Symbol {
-	if !slices.ContainsFunc(found, symbols.IsFirstMarker) {
-		return found
-	}
-	var members []*symbols.Symbol
-	for _, sym := range found {
-		if sym, ok := r.startedMember(cur, sym, hide); ok && !slices.Contains(members, sym) {
-			members = append(members, sym)
-		}
-	}
-	return members
-}
-
-// StartedMember is sym, or for a `first x;` start marker the member it starts at as cur has it:
-// the marker is a Membership of that member (SysML.xtext InitialNodeMember), no member of its name.
-func (r *Resolver) StartedMember(cur, sym *symbols.Symbol) (*symbols.Symbol, bool) {
-	return r.startedMember(cur, sym, nil)
+// NamedMember is sym, which cur answered for name, as a name read through cur names it: for a
+// `first x;` start marker the member it starts at as cur has it, else the one another source of
+// cur contributes (memberReadingMarker). The marker is a Membership of that member
+// (SysML.xtext InitialNodeMember), no member of its name.
+func (r *Resolver) NamedMember(cur, sym *symbols.Symbol, name string) (*symbols.Symbol, bool) {
+	return r.memberReadingMarker(cur, sym, name, nil, true)
 }
 
 func (r *Resolver) startedMember(cur, sym *symbols.Symbol, hide *refFilter) (*symbols.Symbol, bool) {
