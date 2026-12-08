@@ -35,6 +35,7 @@ from opensysml.capabilities import (
     CAPABILITY_GRAPH_CUTOFF_WARNINGS,
     CAPABILITY_SYMBOL_LOOKUP_KIND,
     CAPABILITY_SYMBOL_MEMBER_DIRECTION,
+    CAPABILITY_SYMBOL_DERIVED_READS,
     CAPABILITY_SYMBOL_NAME_RESOLUTION,
     CAPABILITY_CONSTRAINT_BODY_AUTHORING,
     CAPABILITY_STATE_ACTION_AUTHORING,
@@ -60,6 +61,7 @@ from opensysml.capabilities import (
     CAPABILITY_DOCUMENT_QUERY,
     CAPABILITY_ENGINES,
     CAPABILITY_EVALUATE_SUBJECT,
+    CAPABILITY_UNIT_SYSTEM,
     CAPABILITY_FEATURE_VALUES,
     CAPABILITY_INSTANCE_FETCH,
     CAPABILITY_INSTANCE_PATHS,
@@ -94,6 +96,8 @@ from opensysml.capabilities import (
     CAPABILITY_VERIFICATION_QUESTIONS,
     CAPABILITY_VERIFICATION_ARGUMENTS,
     CAPABILITY_IMPORT_DATA,
+    CAPABILITY_IMPORT_DIAGRAM,
+    CAPABILITY_IMPORT_DIAGRAM_STRUCTURE,
     CAPABILITY_COMPARE_RESULTS,
     MissingCapabilityError,
     ServerInfo,
@@ -126,7 +130,7 @@ from opensysml.document import (
     result_of as document_result,
 )
 from opensysml.edit import EditedDocument, error_for_failure, failure_name, referrers_of, result_of
-from opensysml.importcompare import comparison_result, import_result
+from opensysml.importcompare import comparison_result, diagram_import_result, import_result
 from opensysml.enumeration import EnumLiteral
 from opensysml.exploration import Coverage, Exploration, Outcome
 from opensysml.errors import (
@@ -147,7 +151,7 @@ from opensysml.errors import (
     from_rpc_error,
     translate_rpc_errors,
 )
-from opensysml.element_properties import element_properties_of
+from opensysml.element_properties import ExcludedDocument, element_properties_of
 from opensysml.query import QueryError, build_query, elements_of
 from opensysml.sources import source_documents
 from opensysml.values import (
@@ -2432,6 +2436,54 @@ class Connection:
         documents = [EditedDocument(name=d.name, content=d.content) for d in response.documents]
         return import_result(response, documents)
 
+    def import_diagram(self, model_hash, drawio, view="", inline=False, dry_run=False, accept_documents=False,
+                       structure=False):
+        """Import an edited draw.io file of a view as layout annotations and
+        renames, as ``sysml -import-diagram`` does.
+
+        Args:
+            model_hash (str): Hash from ParseFile response
+            drawio (str): The draw.io file's text, as ``render_view`` wrote it
+                and a user then edited it
+            view (str): The page to import, by the view's qualified name; the
+                file's only page when empty (``-view``)
+            inline (bool): Write each annotation beside the element it is
+                about rather than in the view's body (``-import-inline``)
+            dry_run (bool): Report the edits and the notation they amount to,
+                changing nothing (``-import-dry-run``)
+            accept_documents (bool): Accept every edited document of a model
+                of several
+            structure (bool): Let the file author the model as well
+                (``-import-structure``): a shape or line drawn in draw.io is
+                declared and an element whose cells were deleted is deleted,
+                where the default reports them and leaves the model alone
+
+        Returns:
+            DiagramImportResult: The edits made, what the file left alone, the
+            edited documents and the hash of the imported model
+
+        Raises:
+            ExecutionError: If the model refused the edits; it is then unchanged
+            MissingCapabilityError: If the service predates ``import_diagram``,
+                or ``import_diagram_structure`` when ``structure`` is set
+            ModelNotFoundError: If the service no longer holds the model
+        """
+        needed = (CAPABILITY_IMPORT_DIAGRAM,)
+        if structure:
+            needed += (CAPABILITY_IMPORT_DIAGRAM_STRUCTURE,)
+        for capability in needed:
+            require(self.server_info(), capability, upgrade_remedy(capability))
+        request = sysml_pb2.ImportDiagramRequest(
+            model_hash=model_hash, content=drawio, view=view, inline=inline, dry_run=dry_run,
+            accept_documents=accept_documents, structure=structure,
+        )
+        with translate_rpc_errors(unimplemented=self._capability_refusal(needed)):
+            response = self._stub.ImportDiagram(request)
+        if response.error:
+            raise ExecutionError(response.error, diagnostics=[Diagnostic(d) for d in response.diagnostics])
+        documents = [EditedDocument(name=d.name, content=d.content) for d in response.documents]
+        return diagram_import_result(response, documents)
+
     def compare_results(self, model_hash, results, actions=(), runs=0, seed=None, draws=None,
                         clock_step=None, observe=(), engine=None):
         """Run the configurations a SysML v1 tool's results sidecar indexes
@@ -2490,6 +2542,7 @@ class Connection:
     def get_symbol(
         self, model_hash, symbol_id=None, include_library_members=False, resolve_name=False, *, name=None, id=None,
         member_of="",
+        properties=(), include_implied=False, all_supertypes=False, excluded_documents=None,
     ):
         """Fetch a symbol of a cached model by qualified name or by element id.
 
@@ -2527,11 +2580,39 @@ class Connection:
         Returns:
             sysml_pb2.SymbolInfo or None: Symbol protobuf, or None if not found
 
+            properties (iterable of str): Metamodel properties to derive for
+                the symbol by specification name (``"sourceFeature"``), answered
+                in ``SymbolInfo.properties`` as ``get_element_properties``
+                answers them. None is derived unless named.
+            include_implied (bool): Derive ``properties`` over the model with
+                its implied relationships included.
+            all_supertypes (bool): Fill ``SymbolInfo.all_supertypes`` with every
+                direct and indirect supertype.
+            excluded_documents: A list the documents ``properties`` were derived
+                without are appended to, as
+                :class:`~opensysml.element_properties.ExcludedDocument`
+
         Raises:
             ValueError: Unless exactly one of ``symbol_id``, ``name`` and ``id`` is given
             MissingCapabilityError: ``member_of`` is given and the service
-                does not report ``symbol_member_direction``
+                does not report ``symbol_member_direction``; ``properties`` or
+                ``all_supertypes`` is given and it does not report
+                ``symbol_derived_reads``; ``include_implied`` is given with
+                ``properties`` and it does not report ``element_properties_implied``
         """
+        properties = list(properties)
+        if properties or all_supertypes:
+            require(
+                self.server_info(),
+                CAPABILITY_SYMBOL_DERIVED_READS,
+                upgrade_remedy(CAPABILITY_SYMBOL_DERIVED_READS),
+            )
+        if properties and include_implied:
+            require(
+                self.server_info(),
+                CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
+                upgrade_remedy(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED),
+            )
         asked = _one_lookup("symbol_id", symbol_id, name, id)
         if member_of:
             require(
@@ -2541,7 +2622,8 @@ class Connection:
             )
         request = sysml_pb2.GetSymbolRequest(
             model_hash=model_hash, symbol_id=asked, include_library_members=include_library_members,
-            member_of=member_of,
+            member_of=member_of, properties=properties, include_implied=include_implied,
+            all_supertypes=all_supertypes,
         )
         if symbol_id is None and self.server_info().has(CAPABILITY_SYMBOL_LOOKUP_KIND):
             request.lookup = _lookup_kind(name)
@@ -2550,7 +2632,11 @@ class Connection:
             request.resolve_name = self.server_info().has(CAPABILITY_SYMBOL_NAME_RESOLUTION)
         with translate_rpc_errors():
             response = self._stub.GetSymbol(request)
-        
+        if excluded_documents is not None:
+            excluded_documents.extend(
+                ExcludedDocument(document=d.document, error=d.error) for d in response.excluded_documents
+            )
+
         if response.error:
             # Symbol not found or other error
             return None
@@ -2563,6 +2649,7 @@ class Connection:
         model_hash,
         context_symbol_id=None,
         subject_symbol_id=None,
+        unit_system=None,
     ):
         """Evaluate a SysML expression.
         
@@ -2573,6 +2660,9 @@ class Connection:
             subject_symbol_id (str, optional): FQN of a part/usage to
                 instantiate and evaluate against, so a feature reads that
                 object's value rather than the declared default
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in; unset leaves
+                each result in the unit its operation gives
             
         Returns:
             Value from expression (int, float, bool, str, Instance, etc.)
@@ -2591,16 +2681,19 @@ class Connection:
                 upgrade_remedy(CAPABILITY_EVALUATE_SUBJECT),
             )
 
+        self._require_unit_system(unit_system)
+
         req = sysml_pb2.EvaluateRequest(
             model_hash=model_hash,
             expression=expression,
             context_symbol_id=context_symbol_id or "",
             subject_symbol_id=subject_symbol_id or "",
+            unit_system=unit_system or "",
         )
         
         capabilities = (
             (CAPABILITY_EVALUATE_SUBJECT,) if subject_symbol_id else ()
-        )
+        ) + self._unit_system_capabilities(unit_system)
         with translate_rpc_errors(
             unimplemented=self._capability_refusal(capabilities)
         ):
@@ -2737,13 +2830,18 @@ class Connection:
     
     def execute_action(self, action_symbol_id, model_hash, inputs=None,
                        schedule=None, performer=None, advance=None, seed=None,
-                       draws=None, clock_step=0.0, trace=False, events=None):
+                       draws=None, clock_step=0.0, trace=False, events=None,
+                       unit_system=None):
         """Execute an action definition.
         
         Args:
             action_symbol_id (str): FQN of action def
             model_hash (str): Hash from ParseFile response
             inputs (dict, optional): Input parameter name → value
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in, as for
+                :meth:`eval`; unset leaves each result in the unit its
+                operation gives. No value or verdict depends on it
             trace (bool): Whether to return the run's typed execution trace
                 (token steps, waits, accepts, decisions, assignments, completion)
                 as :attr:`~opensysml.ActionOutputs.trace`; requires the
@@ -2813,7 +2911,7 @@ class Connection:
             raise ValueError("events are posted to the object performing the action: name one with performer")
         response = self._execute_action(action_symbol_id, model_hash, inputs, schedule, performer,
                                         advance=advance, seed=seed, draws=draws, clock_step=clock_step,
-                                        trace=trace, events=events)
+                                        trace=trace, events=events, unit_system=unit_system)
         trace_events = tuple(document_event_of(event) for event in response.trace)
         if response.error:
             wrapped_diags = [Diagnostic(d) for d in response.diagnostics]
@@ -2829,7 +2927,7 @@ class Connection:
         )
 
     def explore_action(self, action_symbol_id, model_hash, inputs=None,
-                       schedule="explore", performer=None):
+                       schedule="explore", performer=None, unit_system=None):
         """Run an action once per valid order of its choice points, within a budget.
 
         The service replays the action from the start, taking a different
@@ -2846,6 +2944,10 @@ class Connection:
                 ``"explore:runs=<n>,depth=<d>"``, bounding the runs made and the
                 choice points one run resolves; the service documents the
                 defaults
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in, as for
+                :meth:`eval`; unset leaves each result in the unit its
+                operation gives. No value or verdict depends on it
             performer (str, optional): The object the action runs on, as for
                 :meth:`execute_action`; every explored run makes it anew
 
@@ -2864,14 +2966,18 @@ class Connection:
             InvalidRequestError: If the schedule's options are malformed
         """
         _require_exploring(schedule)
-        response = self._execute_action(action_symbol_id, model_hash, inputs, schedule, performer)
+        response = self._execute_action(action_symbol_id, model_hash, inputs, schedule, performer,
+                                        unit_system=unit_system)
         return self._exploration_of(response)
 
     def _execute_action(self, action_symbol_id, model_hash, inputs, schedule, performer,
-                        advance=None, seed=None, draws=None, clock_step=0.0, trace=False, events=None):
-        """Send an ExecuteAction request, the schedule's and performer's capabilities checked first."""
+                        advance=None, seed=None, draws=None, clock_step=0.0, trace=False, events=None,
+                        unit_system=None):
+        """Send an ExecuteAction request, the schedule's, performer's and unit system's capabilities checked first."""
         pb_inputs = {name: self._python_to_value(val) for name, val in (inputs or {}).items()}
         capabilities = self._run_capabilities(schedule, performer, trace, CAPABILITY_ACTION_TRACE)
+        self._require_unit_system(unit_system)
+        capabilities = [*capabilities, *self._unit_system_capabilities(unit_system)]
         req = sysml_pb2.ExecuteActionRequest(
             model_hash=model_hash,
             action_symbol_id=action_symbol_id,
@@ -2882,6 +2988,7 @@ class Connection:
             clock_step=clock_step,
             trace=trace,
             events=events or [],
+            unit_system=unit_system or "",
         )
         _set_run_options(req, advance, seed)
         with translate_rpc_errors(unimplemented=self._capability_refusal(capabilities)):
@@ -3330,7 +3437,7 @@ class Connection:
             bounded=response.bounded,
         )
 
-    def calc(self, symbol_id, model_hash, arguments=None, engine=None):
+    def calc(self, symbol_id, model_hash, arguments=None, engine=None, unit_system=None):
         """Invoke a calculation, as the REPL's ``%calc`` does.
 
         Arguments are bound positionally. A calc usage named with no arguments
@@ -3341,6 +3448,10 @@ class Connection:
             symbol_id (str): FQN of the calc definition or usage
             model_hash (str): Hash from ParseFile response
             arguments (list, optional): Positional arguments, as Python values
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in, as for
+                :meth:`eval`; unset leaves each result in the unit its
+                operation gives. No value or verdict depends on it
             engine (str, optional): The engine to ask, as for
                 :meth:`verify_constraint`
 
@@ -3366,11 +3477,13 @@ class Connection:
         """
         self._require_verification()
         self._require_engine(engine)
+        self._require_unit_system(unit_system)
         request = sysml_pb2.EvaluateCalcRequest(
             model_hash=model_hash,
             symbol_id=symbol_id,
             arguments=[self._python_to_value(arg) for arg in (arguments or [])],
             engine=_engine_field(engine),
+            unit_system=unit_system or "",
         )
         with translate_rpc_errors(
             unimplemented=self._capability_refusal((
@@ -3382,7 +3495,7 @@ class Connection:
                 CAPABILITY_SET_VALUES,
                 CAPABILITY_TENSOR_VALUES,
                 CAPABILITY_METAOBJECT_VALUES,
-            ) + self._engine_capabilities(engine))
+            ) + self._engine_capabilities(engine) + self._unit_system_capabilities(unit_system))
         ):
             response = self._stub.EvaluateCalc(request)
 
@@ -3404,7 +3517,8 @@ class Connection:
         return CalcResult(value, outputs, diagnostics=diagnostics, standing=Standing.of(response))
 
     def run_analysis(self, symbol_id, model_hash, subject=None, arguments=None,
-                     named_arguments=None, schedule=None, engine=None, tool_dry_run=False):
+                     named_arguments=None, schedule=None, engine=None, tool_dry_run=False,
+                     unit_system=None):
         """Run an analysis case, as the REPL's ``%analysis`` does.
 
         The subject named is instantiated and bound as the case's subject; a
@@ -3421,6 +3535,10 @@ class Connection:
                 the case on
             arguments (list, optional): Positional arguments, as Python values
             named_arguments (dict, optional): Arguments by parameter name
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in, as for
+                :meth:`eval`; unset leaves each result in the unit its
+                operation gives. No value or verdict depends on it
             schedule (str, optional): Scheduling policy the actions the case
                 performs resolve their choice points under, as for
                 :meth:`execute_action`; ``"explore"`` belongs to
@@ -3465,7 +3583,7 @@ class Connection:
             )
         response = self._run_analysis(
             symbol_id, model_hash, subject, arguments, named_arguments, schedule, engine,
-            tool_dry_run=tool_dry_run,
+            tool_dry_run=tool_dry_run, unit_system=unit_system,
         )
 
         diagnostics = [Diagnostic(d) for d in response.diagnostics]
@@ -3511,7 +3629,7 @@ class Connection:
         return result
 
     def explore_analysis(self, symbol_id, model_hash, subject=None, arguments=None,
-                         named_arguments=None, schedule="explore"):
+                         named_arguments=None, schedule="explore", unit_system=None):
         """Run an analysis case once per valid order of the choice points its actions meet.
 
         Runs agreeing on the case's outputs and on its objective and assertion
@@ -3527,6 +3645,10 @@ class Connection:
                 the case on
             arguments (list, optional): Positional arguments, as Python values
             named_arguments (dict, optional): Arguments by parameter name
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in, as for
+                :meth:`eval`; unset leaves each result in the unit its
+                operation gives. No value or verdict depends on it
             schedule (str, optional): ``"explore"`` or
                 ``"explore:runs=<n>,depth=<d>"``
 
@@ -3548,16 +3670,18 @@ class Connection:
         """
         _require_exploring(schedule)
         response = self._run_analysis(
-            symbol_id, model_hash, subject, arguments, named_arguments, schedule, None
+            symbol_id, model_hash, subject, arguments, named_arguments, schedule, None,
+            unit_system=unit_system,
         )
         return self._exploration_of(response, response.failure_reason)
 
     def _run_analysis(self, symbol_id, model_hash, subject, arguments,
-                      named_arguments, schedule, engine, tool_dry_run=False):
+                      named_arguments, schedule, engine, tool_dry_run=False, unit_system=None):
         """Send a RunAnalysis request, its capabilities checked first."""
         self._require_verification()
         self._require_schedule(schedule)
         self._require_engine(engine)
+        self._require_unit_system(unit_system)
         request = sysml_pb2.RunAnalysisRequest(
             model_hash=model_hash,
             symbol_id=symbol_id,
@@ -3566,6 +3690,7 @@ class Connection:
             schedule=schedule or "",
             engine=_engine_field(engine),
             tool_dry_run=tool_dry_run,
+            unit_system=unit_system or "",
         )
         for name, arg in (named_arguments or {}).items():
             request.named_arguments[name].CopyFrom(self._python_to_value(arg))
@@ -3580,6 +3705,7 @@ class Connection:
                 CAPABILITY_METAOBJECT_VALUES,
                 *self._schedule_capabilities(schedule),
                 *self._engine_capabilities(engine),
+                *self._unit_system_capabilities(unit_system),
             ])
         ):
             return self._stub.RunAnalysis(request)
@@ -4066,6 +4192,24 @@ class Connection:
         """Refuse to send a schedule a service without ``schedule`` would run under the default."""
         for capability in self._schedule_capabilities(schedule):
             require(self.server_info(), capability, upgrade_remedy(capability))
+
+    def _require_unit_system(self, unit_system):
+        """Require ``unit_system`` of the service when a unit system is named.
+
+        A service that ignores the field would answer in the default units,
+        which reads as a result in the system asked for.
+        """
+        if unit_system:
+            require(
+                self.server_info(),
+                CAPABILITY_UNIT_SYSTEM,
+                upgrade_remedy(CAPABILITY_UNIT_SYSTEM),
+            )
+
+    @staticmethod
+    def _unit_system_capabilities(unit_system):
+        """The capability a unit system needs of the service: none when unset."""
+        return (CAPABILITY_UNIT_SYSTEM,) if unit_system else ()
 
     def _run_capabilities(self, schedule, performer, trace=False, trace_capability=CAPABILITY_STATE_TRACE):
         """The capabilities a run's schedule, performer and trace need, each required of the service."""

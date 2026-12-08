@@ -77,7 +77,10 @@ public sealed class ConformanceVerificationRenderingTests
                 sample.Result is { } result ? ValueWire.FromWire(result, Model.EvaluateCalcMethod, "result") : null,
                 VerificationWire.Outputs(sample.Outputs, Model.EvaluateCalcMethod, "outputs"),
                 ModelWire.Diagnostics(sample.Diagnostics),
-                ExecutionWire.StandingOf(sample.Engine, sample.Strength, sample.Bounds));
+                ExecutionWire.StandingOf(sample.Engine, sample.Strength, sample.Bounds))
+            {
+                UnitSystem = ExecutionWire.UnitSystemOf(sample.UnitSystem),
+            };
             Assert.Equal(sample, Rendering.Calculation(read));
         }
 

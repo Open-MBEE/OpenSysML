@@ -138,7 +138,10 @@ to that directory, or an absolute path into it. A file outside it — by an abso
 a symbolic link — is not read: every diagram form leaves the picture out and states it in a
 notice, which `-render-document -doc-form pdf` writes to stderr, a PDF holding no diagram
 source. A model read from no file (standard input) has no such directory, and its pictures are
-read as located. Every diagram form refuses an SVG picture with active content rather
+read as located. The MCP server's `render_model_view`, `render_model_document`, `import_model_diagram`
+and query tools read a picture under the workspace root alone: a model given as text and named
+outside it has its pictures left out with the notice `the file is one this rendering may not
+read`, and none is looked for. Every diagram form refuses an SVG picture with active content rather
 than cleaning it: a `script`, `foreignObject`, `iframe`, `embed`, `object`, `handler` or `listener`
 element; an event-handler attribute; an `href` or `xlink:href` other than a same-document `#`
 fragment or `data:image/` URL; `xml:base`; an `xml-stylesheet` instruction; an entity declaration;
@@ -251,6 +254,73 @@ Decisions, each with its reason:
   constant of the right kind (a feature reference, `null`, a tuple where a scalar is
   expected, a non-Boolean `collapsed`) is an error naming the attribute, never a silent
   drop.
+
+### Arrangement and Rank: how a view is laid out where nothing is positioned
+
+Two further definitions say how a view is drawn by the forms that lay nodes out
+themselves, where the six above state geometry
+([issue 2233](https://github.com/Open-MBEE/OpenSysML/issues/2233)):
+
+```sysml
+    enum def Direction { enum TB; enum LR; enum RL; enum BT; }
+
+    metadata def Arrangement {
+        attribute direction : Direction[0..1];
+    }
+
+    metadata def Rank;
+```
+
+```sysml
+metadata def Tier { attribute position : ScalarValues::Integer; }
+
+part platform {
+    part records    { @Tier { position = 4; } }
+    part foundation { @Tier { position = 1; } }
+    part domain     { @Tier { position = 2; } }
+}
+
+view layers {
+    expose platform::**;
+    render Views::asInterconnectionDiagram;
+    @DiagramLayout::Arrangement { direction = DiagramLayout::Direction::TB; }
+    @DiagramLayout::Rank about Tier::position;
+}
+```
+
+- **`Arrangement`** is stated in the body of the view it arranges. Its `direction` is
+  the direction the view's graph forms flow in, with the meaning `-render-direction`
+  gives the four names; a direction asked for when the view is drawn (the flag, a
+  request's `direction`) takes its place, and a view stating none keeps its kind's
+  default. The first `Arrangement` of a view applies.
+- **`Rank`** is stated in the body of a view and names, with `about`, an attribute of a
+  metadata definition. In the view's interconnection (or mixed) rendering, the sibling
+  elements, among the roots and under every node, are drawn in ascending order of the
+  number each one's annotation of that definition binds to the attribute, the
+  definition's own value where the annotation binds none. Siblings bound alike keep
+  their declaration order; siblings binding nothing follow the ranked ones in
+  declaration order. A view may state several: an element is ranked by the first whose
+  attribute it binds, and every element the first ranks precedes those a later one
+  ranks. A value that is no constant number ranks nothing and is reported as a notice
+  naming the element; a rendering of another kind orders nothing and says so.
+- **Order is kept by links no form draws.** Declaration order alone does not bind a
+  layered layout, so each writer joins every node of one rank to every node of the
+  next, and every node of the last rank to each unranked sibling: Mermaid `a ~~~ b`,
+  DOT `a -> b [style=invis]` (clipped to a cluster with `lhead`/`ltail`), D2
+  `a -> b: { style.opacity: 0 }`, PlantUML `a -[hidden]-> b`. They are no edges of the
+  rendering: the text form, the structured data and the edge counts are unchanged, and
+  a DOT drawing whose nodes are positioned writes none, since a `Layout` already says
+  where each node is; an orthogonal DOT drawing of an unpositioned view lays its nodes
+  out with them before it pins each one.
+- **An edge against the ranks ranks nothing.** An edge of the rendering that runs from
+  a later rank to an earlier one would pull the two back, so DOT writes it
+  `constraint=false` and PlantUML `norank`, each drawn from its own source to its
+  target. Mermaid has neither: a line with no head is written from its other end, which
+  draws alike, and an arrow, which a flowchart cannot turn, is reported as not
+  represented. D2 keeps the ranks as the edge is.
+- The language server's `opensysml/render` result carries the `direction` the view
+  states and the `rank` number of each ranked node. The gRPC `RenderViewResponse`
+  carries neither.
 
 ## Semantics
 
@@ -493,9 +563,9 @@ count.
 | Code | Severity | When |
 |---|---|---|
 | `diagram-layout-unplaced` | warning | A `Layout` on an element the rendering draws no node for, a `Route` on one it draws no edge for, or a `Style` or `Note` on one it draws as neither (a note anchors to a node or to an edge). In a view's body the judge is what that view's rendering actually draws (`Route about Loop::pump` in an interconnection view: a part is a node, not an edge; `Layout about Spare::valve` in a view exposing `Loop` only: nothing is drawn for it); for an element-level annotation, every kind this build produces (`Route` on a `part def`, `Layout` on a dependency). A package is a node of the containment tree, so a `Layout` on one is placed. |
-| `diagram-layout-value` | error | `Route.points` of odd length (waypoints are x, y pairs), a `Canvas` binding one of `width` and `height` without the other (an extent is a pair, and `0` is an extent), a `Picture` without its `location`, `x` and `y`, or `width` and `height`, with an empty `location`, a `location` that is a URL (`scheme://…` or `data:…`) or a `width` or `height` that is not positive, or a binding that is not a constant of the attribute's kind (`null`, a pair where one number is due). A value of another type than the attribute's (`collapsed = 1`, a String among the points) is the type checker's `cannot bind` error, as for any bound value, and one the model cannot evaluate is `metadata-value-not-evaluable`. |
+| `diagram-layout-value` | error | a `Layout` whose `width` or `height` is `0`, a coordinate or size past 10000000 either side of the origin (the routers have no room to draw round either), `Route.points` of odd length (waypoints are x, y pairs), a `Canvas` binding one of `width` and `height` without the other (an extent is a pair, and `0` is an extent), a `Picture` without its `location`, `x` and `y`, or `width` and `height`, with an empty `location`, a `location` that is a URL (`scheme://…` or `data:…`) or a `width` or `height` that is not positive, an `Arrangement` stated anywhere but the body of the view it arranges, a `Rank` stated outside a view's body or about anything but an attribute of a metadata definition, or a binding that is not a constant of the attribute's kind (`null`, a pair where one number is due). A value of another type than the attribute's (`collapsed = 1`, a String among the points) is the type checker's `cannot bind` error, as for any bound value, and one the model cannot evaluate is `metadata-value-not-evaluable`. |
 | `diagram-layout-canvas` | error | A `Canvas` annotating anything that is not a view, or one about a view stated outside that view's body (`metadata Canvas about V { … }` beside `V`, or in another view): it sizes nothing. A `Picture` annotating anything that is not a view: it is drawn on no surface. |
-| `diagram-layout-duplicate` | warning | Two `about` annotations of one kind for one element in one view's body; the first stated applies. A `Note` or a `Picture` is never a duplicate: every one is drawn. |
+| `diagram-layout-duplicate` | warning | Two `about` annotations of one kind for one element in one view's body, a `Rank` about one attribute stated twice in a view included, or two `Arrangement`s of one view; the first stated applies. A `Note` or a `Picture` is never a duplicate: every one is drawn. |
 
 Which elements a rendering draws is asked of the renderer itself: for a view-local
 annotation the pass renders the view once and reads what was drawn (`Renderer.DrawnIn`),
@@ -585,7 +655,9 @@ exactly the bytes it produced before; the existing rendering goldens pin that.
 
 The round trip above is layout-only: a shape or line drawn in draw.io and a deleted cell are
 reported, and the model keeps its structure. `sysml -import-diagram <file> -import-structure`
-(`structure` on `opensysml/importDiagram` and on the MCP `import_diagram` tool) opts in to
+(`structure` on `opensysml/importDiagram`, on the MCP `import_diagram` and `import_model_diagram`
+tools, on the gRPC `ImportDiagram` call and each client library's method over it, and on the REPL
+and Jupyter `%import-diagram`) opts in to
 authoring, through the same model editor every other edit goes through:
 
 | Drawn in draw.io | Model edit |

@@ -67,6 +67,8 @@ func ValueToProtoWith(rt *runtime.Context, val runtime.Value, idx *symbols.Index
 	if val.EnumerationLiteral() != nil {
 		return enumLiteralValueToProto(val, idx)
 	}
+	// A computed quantity crosses in the unit system the context reports in.
+	val = rt.Reported(val)
 	switch val.Kind {
 	case runtime.ValConst:
 		// Map semantics.Value to protobuf based on type

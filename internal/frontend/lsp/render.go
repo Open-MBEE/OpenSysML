@@ -181,13 +181,15 @@ type RenderParams struct {
 // edges it is made of, each located in the source it was declared in. Style is
 // the drawing style the artifact was drawn in, the default named.
 type RenderResult struct {
-	View     string   `json:"view"`
-	Kind     string   `json:"kind"`
-	Style    string   `json:"style"`
-	Stated   string   `json:"stated"`
-	Shown    []string `json:"shown"`
-	Form     string   `json:"form"`
-	Artifact string   `json:"artifact"`
+	View   string `json:"view"`
+	Kind   string `json:"kind"`
+	Style  string `json:"style"`
+	Stated string `json:"stated"`
+	// Direction is the flow direction the view's Arrangement states, absent when it states none.
+	Direction string   `json:"direction,omitempty"`
+	Shown     []string `json:"shown"`
+	Form      string   `json:"form"`
+	Artifact  string   `json:"artifact"`
 	// TextTree is the lines of a text artifact's node tree, absent when it writes none.
 	TextTree *RenderLines  `json:"textTree,omitzero"`
 	Nodes    []RenderNode  `json:"nodes"`
@@ -253,6 +255,9 @@ type RenderNode struct {
 	Verdict string `json:"verdict,omitempty"`
 	// Included marks a node the request's `include` drew rather than the view.
 	Included bool `json:"included,omitzero"`
+	// Rank is the node's place among the siblings a Rank annotation of the view
+	// orders, from 1; absent for a node it does not rank.
+	Rank int `json:"rank,omitzero"`
 }
 
 // RenderMember names an inherited node or edge as a member of the owner it is drawn for: Target
@@ -516,19 +521,20 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	options := view.Options{Ports: ports, Compartments: compartments, Show: shown}
 	data := rendering.DataWith(options)
 	out := &RenderResult{
-		View:     data.View,
-		Kind:     string(data.Kind),
-		Style:    string(style),
-		Stated:   data.Stated,
-		Shown:    data.Shown,
-		Form:     string(form),
-		Artifact: artifact,
-		Nodes:    make([]RenderNode, 0, len(data.Nodes)),
-		Edges:    make([]RenderEdge, 0, len(data.Edges)),
-		Columns:  data.Columns,
-		Notices:  slices.Concat(data.Notices, rendering.LaneNotices(options)),
-		Palette:  palette(data.Kind, source.KindOf(name)),
-		Version:  doc.Version,
+		View:      data.View,
+		Kind:      string(data.Kind),
+		Style:     string(style),
+		Stated:    data.Stated,
+		Direction: string(data.Direction),
+		Shown:     data.Shown,
+		Form:      string(form),
+		Artifact:  artifact,
+		Nodes:     make([]RenderNode, 0, len(data.Nodes)),
+		Edges:     make([]RenderEdge, 0, len(data.Edges)),
+		Columns:   data.Columns,
+		Notices:   slices.Concat(data.Notices, rendering.LaneNotices(options)),
+		Palette:   palette(data.Kind, source.KindOf(name)),
+		Version:   doc.Version,
 	}
 	if out.Notices == nil {
 		out.Notices = []string{}
@@ -546,6 +552,7 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if f := data.Frame; f != nil {
 		out.Frame = &RenderFrame{Name: f.Name, Type: f.Type, Exposes: f.Exposes, Filters: f.Filters, Annotations: f.Annotations}
 	}
+	declaredPortNodes(&data)
 	s.renderNodes(out, snapshot, data.Nodes, fills, rendering.Included, rendering.IncludedPastFilters)
 	s.renderEdges(out, snapshot, data.Edges)
 	for _, row := range data.Rows {
@@ -587,6 +594,149 @@ type heldNode struct {
 	through bool
 }
 
+// declaredPortNodes gives each port a node declares a node of its own under it, in place of
+// the pin the rendering draws it as, with the edges ending at the pin ending at that node. The
+// panel draws a port node on its owner's border as it draws a pin, and reaches the port's
+// declaration by the node: it is renamed, moved, deleted and placed as any other node is.
+// A mixed rendering's membership edge to the port, which no pin has, is drawn to the node.
+func declaredPortNodes(data *view.Data) {
+	declared := map[string]bool{}
+	var members []*view.PortEdge
+	// ports are the nodes of the ports each node declares, in the order it pins them.
+	ports := map[string][]portNode{}
+	for i := range data.Nodes {
+		node := &data.Nodes[i]
+		pins := node.Ports
+		node.Ports = nil
+		for _, pin := range pins {
+			if pin.Kind == "" {
+				node.Ports = append(node.Ports, pin)
+				continue
+			}
+			declared[pin.ID] = true
+			if pin.Membership != nil {
+				members = append(members, pin.Membership)
+			}
+			members = append(members, pin.Relationships...)
+			port := view.NodeData{ID: pin.ID, ElementID: pin.ElementID, Kind: pin.Kind, Name: pin.Name, NameSynthesized: pin.NameSynthesized,
+				Type: pin.Type, Parent: node.ID, Origin: pin.Origin, Geometry: pin.Geometry}
+			port.Shape = view.NodeShape(data.Kind, port)
+			ports[node.ID] = append(ports[node.ID], portNode{node: port, after: pin.AfterChild})
+		}
+	}
+	if len(declared) > 0 {
+		data.Nodes = withPortNodes(data.Nodes, ports)
+	}
+	data.Edges = withPortEdges(data.Edges, members)
+	for i := range data.Edges {
+		edge := &data.Edges[i]
+		if declared[edge.FromPort] {
+			edge.From, edge.FromPort = edge.FromPort, ""
+		}
+		if declared[edge.ToPort] {
+			edge.To, edge.ToPort = edge.ToPort, ""
+		}
+	}
+}
+
+// portNode is the node of a port its owner declares, and the child of the owner the port
+// is declared after, "" for one declared before every child.
+type portNode struct {
+	node  view.NodeData
+	after string
+}
+
+// withPortNodes is nodes, each followed by its subtree, with the nodes of the ports a node
+// declares placed among its children where each port is declared: after the child it names,
+// and before every child when it names none or one the node does not have. The rows of a
+// node's compartments stay before its children.
+func withPortNodes(nodes []view.NodeData, ports map[string][]portNode) []view.NodeData {
+	ids := map[string]bool{}
+	for _, node := range nodes {
+		ids[node.ID] = true
+	}
+	children := map[string][]int{}
+	var roots []int
+	for i, node := range nodes {
+		if node.Parent != "" && ids[node.Parent] {
+			children[node.Parent] = append(children[node.Parent], i)
+		} else {
+			roots = append(roots, i)
+		}
+	}
+	out := make([]view.NodeData, 0, len(nodes)+len(ports))
+	var emit func(i int)
+	emit = func(i int) {
+		node := nodes[i]
+		out = append(out, node)
+		own, drawn := ports[node.ID], map[string]bool{}
+		for _, child := range children[node.ID] {
+			if nodes[child].Compartment != "" {
+				out = append(out, nodes[child])
+			} else {
+				drawn[nodes[child].ID] = true
+			}
+		}
+		for _, port := range own {
+			if !drawn[port.after] {
+				out = append(out, port.node)
+			}
+		}
+		for _, child := range children[node.ID] {
+			if nodes[child].Compartment != "" {
+				continue
+			}
+			emit(child)
+			for _, port := range own {
+				if port.after == nodes[child].ID {
+					out = append(out, port.node)
+				}
+			}
+		}
+	}
+	for _, root := range roots {
+		emit(root)
+	}
+	return out
+}
+
+// withPortEdges is edges with the edges of the ports nodes declare, members, each placed
+// where the rendering orders it: after the edge it follows, one of edges or of members, and
+// first when no edge comes before it. One whose edge is not among them comes last.
+func withPortEdges(edges []view.EdgeData, members []*view.PortEdge) []view.EdgeData {
+	if len(members) == 0 {
+		return edges
+	}
+	out := make([]view.EdgeData, 0, len(edges)+len(members))
+	placed := make([]bool, len(members))
+	// follow appends the memberships that come after edge, and those after each of them.
+	var follow func(edge view.EdgeData)
+	follow = func(edge view.EdgeData) {
+		out = append(out, edge)
+		for i, member := range members {
+			if !placed[i] && member.Follows(edge) {
+				placed[i] = true
+				follow(member.Edge)
+			}
+		}
+	}
+	for i, member := range members {
+		if member.After == nil {
+			placed[i] = true
+			follow(member.Edge)
+		}
+	}
+	for _, edge := range edges {
+		follow(edge)
+	}
+	for i, member := range members {
+		if !placed[i] {
+			out = append(out, member.Edge)
+		}
+	}
+	return out
+}
+
 // renderNodes converts the rendering's nodes into out, each coloured as fills
 // says; a node the document declares confines the palette to its notation and
 // is admitted once all are known.
@@ -615,6 +765,7 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 			Style:           wireStyle(node.Style),
 			Verdict:         node.Verdict,
 			Fitted:          node.Fitted,
+			Rank:            node.Rank,
 			Included:        node.Parent == "" && slices.Contains(included, node.Origin) || slices.Contains(pastFilters, node.Origin),
 		}
 		for _, port := range node.Ports {

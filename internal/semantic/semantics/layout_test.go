@@ -768,3 +768,24 @@ func TestLayoutShowKeywordHidesTheKeywordLine(t *testing.T) {
 		t.Errorf("LayoutOf(malformed, engine) = %+v, %v, want the boolean problem", site, ok)
 	}
 }
+
+// A Layout of no extent, or stated past what a drawing reaches, is a problem and places nothing:
+// the routers have no room to draw round such a box.
+func TestLayoutOfReportsABoxNoRouterCanDrawRound(t *testing.T) {
+	for body, want := range map[string]string{
+		"x = 1; y = 2; width = 0; height = 37;": "width and height of Layout must not be 0",
+		"x = 1; y = 2; width = 54; height = 0;": "width and height of Layout must not be 0",
+		"x = 1e300; y = 2;":                     "x of Layout is past the 10000000 a drawing reaches from the origin",
+		"x = 1; y = -20000000;":                 "y of Layout is past the 10000000 a drawing reaches from the origin",
+	} {
+		m, p := layoutModel(t, `
+			private import DiagramLayout::*;
+			part engine { @Layout { `+body+` } }
+		`)
+		engine := sym(t, p, "engine")
+		site, _ := m.LayoutOf(nil, engine)
+		if site == nil || site.Layout != nil || len(site.Problems) != 1 || site.Problems[0].Message != want {
+			t.Errorf("%s: site %+v, want the one problem %q and no Layout", body, site, want)
+		}
+	}
+}

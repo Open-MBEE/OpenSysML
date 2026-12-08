@@ -415,7 +415,7 @@ func (c *featureReferenceChecker) checkActionEnd(site refSite, scope *symbols.Sc
 	if c.cc.resolver.IsBaseThat(target) || semantics.DeclaresVariant(target) {
 		return
 	}
-	ctxs := c.cc.featuringContexts(target)
+	ctxs := c.cc.featuringRestrictions(target)
 	if len(ctxs) == 0 {
 		return
 	}
@@ -806,7 +806,7 @@ func (c *featureReferenceChecker) checkReferent(site refSite, scope *symbols.Sco
 	}
 	// A feature with no featuring type is accessible everywhere, so only a
 	// featured one is checked.
-	ctxs := c.cc.featuringContexts(target)
+	ctxs := c.cc.featuringRestrictions(target)
 	if len(ctxs) == 0 {
 		return
 	}
@@ -931,7 +931,7 @@ func (c *featureReferenceChecker) chainMemberFeaturedWithin(scope *symbols.Scope
 	if tu, ok := target.Decl.(*ast.Usage); ok && tu.IsVariant {
 		return true
 	}
-	ctxs := c.cc.featuringContexts(target)
+	ctxs := c.cc.featuringRestrictions(target)
 	if len(ctxs) == 0 {
 		return true
 	}

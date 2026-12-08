@@ -305,7 +305,9 @@ body of the definition inheriting a member for one drawn there. An element the v
 already places, routes or colours keeps being drawn by that statement, so its edit rewrites the
 statement in the view. The same import is
 `sysml model.sysml -import-diagram view.drawio -dry-run` on the command line, which prints the
-planned edits and a diff first.
+planned edits and a diff first; `%import-diagram view.drawio dry-run` at the REPL prompt and in a
+Jupyter cell, and the `ImportDiagram` call of `sysml-grpc` that every client library wraps. Each
+takes `structure` (`-import-structure` on the command line) to let the file author the model too.
 
 ## Emacs
 

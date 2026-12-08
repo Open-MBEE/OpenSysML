@@ -128,6 +128,7 @@ func (r *Renderer) undrawnPicturesOf(view *symbols.Symbol, out *Rendering) {
 // the file stating it; one that does not read is noticed on out.
 func (r *Renderer) statedPictures(view *symbols.Symbol, out *Rendering) []Picture {
 	var pictures []Picture
+	out.PictureGuard = r.pictureGuard
 	for _, site := range r.model.PicturesOf(view) {
 		r.noteLayoutProblems(site, view, out)
 		if site.Picture == nil {

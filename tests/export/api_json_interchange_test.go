@@ -458,8 +458,8 @@ func TestAPIJSONInterchangeCyclicReferentsAreWalkedOnceAcrossPaths(t *testing.T)
 	}
 }
 
-// An answer a cycle cut short is not kept: f's body stops at x while x is being read, so a
-// later read of f on its own still meets the call the structure does not settle.
+// An answer a cycle cut short is not kept: under x, f is a referent with no value, which is evaluable
+// (KerML 8.3.4.8.5); on its own, f's body reaches fn, which no model-level evaluation calls (8.3.4.7.4).
 func TestAPIJSONInterchangeCycleAnswersAreNotKept(t *testing.T) {
 	t.Parallel()
 	const source = `package P {
@@ -475,9 +475,10 @@ func TestAPIJSONInterchangeCycleAnswersAreNotKept(t *testing.T) {
 	if len(operators) != 3 {
 		t.Fatalf("%d OperatorExpression elements, want 3", len(operators))
 	}
-	for _, operator := range operators {
-		if got, stated := operator["isModelLevelEvaluable"]; stated {
-			t.Errorf("OperatorExpression.isModelLevelEvaluable = %s, want it absent over an unsettled call", got)
+	// In document order: f's `x + fn(1)`, m's `x + f`, n's `f + x`.
+	for i, want := range []string{"false", "true", "true"} {
+		if got := string(operators[i]["isModelLevelEvaluable"]); got != want {
+			t.Errorf("OperatorExpression %d isModelLevelEvaluable = %q, want %s", i, got, want)
 		}
 	}
 }
@@ -497,7 +498,7 @@ func TestAPIJSONInterchangeCycleAnswersFollowThePath(t *testing.T) {
 				"feature p = e + q;\n" +
 				"expr w { p + fn(1) }\n" +
 				"expr e { s }\n",
-			want: "ftttttttttt--t-tt",
+			want: "fttttttttttfftftt",
 		},
 		{
 			name: "three cycles",
@@ -510,7 +511,7 @@ func TestAPIJSONInterchangeCycleAnswersFollowThePath(t *testing.T) {
 				"expr w { p + fn(1) }\n" +
 				"expr e { s }\n" +
 				"expr g { s + q }\n",
-			want: "fttttttttttttttt--t-tttttt",
+			want: "ftttttttttttttttfftftttttt",
 		},
 		{
 			name: "read before and after the cut",
@@ -524,7 +525,7 @@ func TestAPIJSONInterchangeCycleAnswersFollowThePath(t *testing.T) {
 				"expr e { s }\n" +
 				"feature after = s + q;\n" +
 				"feature last = p + s;\n",
-			want: "ftttttttttttt--t-tttttttt",
+			want: "fttttttttttttfftftttttttt",
 		},
 		{
 			name: "declarations reversed",
@@ -535,7 +536,7 @@ func TestAPIJSONInterchangeCycleAnswersFollowThePath(t *testing.T) {
 				"feature q = w + 1;\n" +
 				"feature s = p + q;\n" +
 				"feature top = s + 1;\n",
-			want: "ftt--t-tttttttttt",
+			want: "fttfftftttttttttt",
 		},
 		{
 			name: "three cycles reversed",
@@ -549,7 +550,7 @@ func TestAPIJSONInterchangeCycleAnswersFollowThePath(t *testing.T) {
 				"feature s = p + q + r;\n" +
 				"feature top = s + 1;\n" +
 				"feature after = q + s;\n",
-			want: "ftttttt--t-tttttttttttttttttt",
+			want: "fttttttfftftttttttttttttttttt",
 		},
 		{
 			name: "deeper referent first",
@@ -560,7 +561,7 @@ func TestAPIJSONInterchangeCycleAnswersFollowThePath(t *testing.T) {
 				"feature p = q + e;\n" +
 				"expr w { p + fn(1) }\n" +
 				"expr e { s }\n",
-			want: "ftttttttttt--t-tt",
+			want: "fttttttttttfftftt",
 		},
 		{
 			name: "expressions only",
@@ -571,7 +572,7 @@ func TestAPIJSONInterchangeCycleAnswersFollowThePath(t *testing.T) {
 				"expr p { e + q }\n" +
 				"expr w { p + fn(1) }\n" +
 				"expr e { s }\n",
-			want: "f----t----------t---",
+			want: "ftttttttttttttfftftt",
 		},
 		{
 			name: "mixed",
@@ -589,7 +590,7 @@ func TestAPIJSONInterchangeCycleAnswersFollowThePath(t *testing.T) {
 				"expr e5 { fn(1) + e4 }\n" +
 				"feature f5 = fn(1) + f3;\n" +
 				"expr e1 { f1 + e3 }\n",
-			want: "f--t-ttttttttt----t--ttttttttttt---t---tttt",
+			want: "ffftftttttttttttffttttttttttttttffftffftttt",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

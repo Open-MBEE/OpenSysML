@@ -47,6 +47,7 @@ export const COVERED_RPCS = [
   "GetServerInfo",
   "GetSymbol",
   "ImportData",
+  "ImportDiagram",
   "InstancePaths",
   "Instantiate",
   "ListEngines",
@@ -485,6 +486,14 @@ export class Runner {
       this.model(call).importData(dataImports(call.request["imports"]), {
         ...flagOption(call.request, "import_dry_run", "dryRun"),
         ...flagOption(call.request, "accept_documents", "acceptDocuments"),
+      }),
+    ImportDiagram: (call) =>
+      this.model(call).importDiagram(stringOf(call.request["content"]), {
+        ...stringOption(call.request, "view", "view"),
+        ...flagOption(call.request, "inline", "inline"),
+        ...flagOption(call.request, "dry_run", "dryRun"),
+        ...flagOption(call.request, "accept_documents", "acceptDocuments"),
+        ...flagOption(call.request, "structure", "structure"),
       }),
     CompareResults: (call) =>
       this.model(call).compareResults(stringOf(call.request["results"]), {

@@ -21,6 +21,8 @@ export const CAPABILITY_SYMBOL_LOOKUP_KIND = "symbol_lookup_kind";
 export const CAPABILITY_ELEMENT_PROPERTIES = "element_properties";
 /** The `include_implied` of `GetElementPropertiesRequest` honoured: implied relationships read as elements. */
 export const CAPABILITY_ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied";
+/** `unit_system` honoured on EvaluateCalc, ExecuteAction and RunAnalysis: every computed quantity reported in the unit system named. */
+export const CAPABILITY_UNIT_SYSTEM = "unit_system";
 /** `RunDocumentQueryRequest.inline_query`: a query expression run in place of a named query. */
 export const CAPABILITY_INLINE_DOCUMENT_QUERY = "inline_document_query";
 /** The `InstancePaths` RPC, and `Instance.reached_by` on every instantiated object. */
@@ -95,6 +97,10 @@ export const CAPABILITY_RENDER_NODE_SHAPE = "render_node_shape";
 /** The `ExportGraphs` RPC, exporting a behavior's lowered graph as `graphs:1` JSON. */
 export const CAPABILITY_EXPORT_GRAPHS = "export_graphs";
 export const CAPABILITY_IMPORT_DATA = "import_data";
+/** The service imports an edited draw.io file of a view (`ImportDiagram`). */
+export const CAPABILITY_IMPORT_DIAGRAM = "import_diagram";
+/** `ImportDiagram` honours `structure`: the file authors the model, its drawn shapes and lines declared and its deleted cells' elements deleted. */
+export const CAPABILITY_IMPORT_DIAGRAM_STRUCTURE = "import_diagram_structure";
 export const CAPABILITY_COMPARE_RESULTS = "compare_results";
 
 /** The `CheckBehavior` RPC, searching every schedule of a behavior for violations and divergent values. */

@@ -11,6 +11,10 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
+// LayoutCoordinateLimit bounds a coordinate or size a DiagramLayout annotation
+// states, either side of the origin: past it the routers have no room to draw.
+const LayoutCoordinateLimit = 1e7
+
 // Qualified names of the DiagramLayout metadata definitions in the bundled
 // library.
 const (
@@ -20,15 +24,20 @@ const (
 	StyleFQN   = "DiagramLayout::Style"
 	NoteFQN    = "DiagramLayout::Note"
 	PictureFQN = "DiagramLayout::Picture"
+	// ArrangementFQN and RankFQN say how a view is laid out where nothing is
+	// positioned; DirectionFQN is the enumeration Arrangement's direction takes.
+	ArrangementFQN = "DiagramLayout::Arrangement"
+	RankFQN        = "DiagramLayout::Rank"
+	DirectionFQN   = "DiagramLayout::Direction"
 )
 
 // LayoutFQNs lists every DiagramLayout metadata definition.
-var LayoutFQNs = []string{LayoutFQN, RouteFQN, CanvasFQN, StyleFQN, NoteFQN, PictureFQN}
+var LayoutFQNs = []string{LayoutFQN, RouteFQN, CanvasFQN, StyleFQN, NoteFQN, PictureFQN, ArrangementFQN, RankFQN}
 
 // IsLayoutFQN reports whether fqn names a DiagramLayout metadata definition.
 func IsLayoutFQN(fqn string) bool {
 	switch fqn {
-	case LayoutFQN, RouteFQN, CanvasFQN, StyleFQN, NoteFQN, PictureFQN:
+	case LayoutFQN, RouteFQN, CanvasFQN, StyleFQN, NoteFQN, PictureFQN, ArrangementFQN, RankFQN:
 		return true
 	}
 	return false
@@ -157,7 +166,8 @@ type LayoutProblem struct {
 // LayoutSite is one DiagramLayout annotation of an element: where it was
 // stated, the geometry it binds, and the bindings that could not be read.
 type LayoutSite struct {
-	// TypeFQN is LayoutFQN, RouteFQN, CanvasFQN, StyleFQN, NoteFQN or PictureFQN.
+	// TypeFQN is LayoutFQN, RouteFQN, CanvasFQN, StyleFQN, NoteFQN, PictureFQN,
+	// ArrangementFQN or RankFQN.
 	TypeFQN string
 	// Node states the annotation; Scope is where it is declared.
 	Node  ast.Node
@@ -179,14 +189,16 @@ type LayoutSite struct {
 	// Route steers the edge drawn from the annotated element to G for its
 	// specialization, not an edge the element declares itself. Nil otherwise.
 	General *symbols.Symbol
-	// Exactly one of Layout, Route, Canvas, Style, Note and Picture is set when
-	// the annotation reads; all are nil when a binding it needs has a Problem.
-	Layout  *Layout
-	Route   *Route
-	Canvas  *Canvas
-	Style   *Style
-	Note    *Note
-	Picture *Picture
+	// Exactly one of the eight is set when the annotation reads; all are nil when a
+	// binding it needs has a Problem.
+	Layout      *Layout
+	Route       *Route
+	Canvas      *Canvas
+	Style       *Style
+	Note        *Note
+	Picture     *Picture
+	Arrangement *Arrangement
+	Rank        *Rank
 	// PointCount is the number of values a Route binds to points, whether or
 	// not they read as waypoints.
 	PointCount int
@@ -199,7 +211,8 @@ type LayoutSite struct {
 
 // Applies reports whether the site carries geometry a rendering can use.
 func (s *LayoutSite) Applies() bool {
-	return s != nil && (s.Layout != nil || s.Route != nil || s.Canvas != nil || s.Style != nil || s.Note != nil || s.Picture != nil)
+	return s != nil && (s.Layout != nil || s.Route != nil || s.Canvas != nil || s.Style != nil || s.Note != nil || s.Picture != nil ||
+		s.Arrangement != nil || s.Rank != nil)
 }
 
 // Origin is where the annotation is stated: the document its scope belongs to
@@ -266,6 +279,10 @@ func (m *Model) LayoutSitesOf(sym *symbols.Symbol) []*LayoutSite {
 			m.readNote(site, bindings)
 		case PictureFQN:
 			m.readPicture(site, bindings)
+		case ArrangementFQN:
+			m.readArrangement(site, sym, bindings)
+		case RankFQN:
+			m.readRank(site, sym)
 		}
 		out = append(out, site)
 	}
@@ -861,6 +878,11 @@ func (m *Model) readLayout(site *LayoutSite, bindings []MetadataBinding) {
 		return
 	}
 	layout.HasSize = hasWidth && hasHeight
+	// A box of no extent leaves the routers nothing to draw round.
+	if (hasWidth && layout.Width == 0) || (hasHeight && layout.Height == 0) {
+		site.Problems = append(site.Problems, LayoutProblem{Node: site.Node, Message: "width and height of Layout must not be 0"})
+		return
+	}
 	if hasWidth != hasHeight {
 		site.Problems = append(site.Problems, LayoutProblem{Node: site.Node, Message: "Layout binds one of width and height; a size needs both"})
 	}
@@ -1170,7 +1192,13 @@ func (m *Model) readRealValue(site *LayoutSite, scope *symbols.Scope, value ast.
 	switch v.Kind {
 	case symbols.FilterValueReal, symbols.FilterValueRational, symbols.FilterValueInt:
 		n, _ := FilterNumber(v)
-		*into = n.AsReal()
+		number := n.AsReal()
+		if math.IsNaN(number) || math.Abs(number) > LayoutCoordinateLimit {
+			site.Problems = append(site.Problems, LayoutProblem{Node: value,
+				Message: fmt.Sprintf("%s of %s is past the %d a drawing reaches from the origin", feature, symbols.LastSegment(site.TypeFQN), int(LayoutCoordinateLimit))})
+			return false
+		}
+		*into = number
 	default:
 		site.Problems = append(site.Problems, LayoutProblem{Node: value,
 			Message: fmt.Sprintf("%s of %s is not a constant number", feature, symbols.LastSegment(site.TypeFQN))})

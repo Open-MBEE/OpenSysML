@@ -711,7 +711,7 @@ digraph "VehicleViews::vehicleView" {
   drawn, and how they are named, is the `Options.Ports` display (`ports.go`: `PortsMinimal`,
   `PortsFull`, `portView`), the interconnection and mixed renderings (`Kind.SupportsPorts`); the node keeps
   every port, the form filtering what it draws. Under `minimal`, the default, a part draws the
-  pins an edge of the rendering ends at (`Edge.FromPort`/`Edge.ToPort`) and no other, each named
+  pins an edge of the rendering ends at (`Edge.FromPort`/`Edge.ToPort`) and the pins of the ports it declares itself (`Port.Kind`), and no other, each named
   alone: in DOT a plain node becomes a `shape=plain, style=solid` HTML table whose body cell is
   the part's box — a bordered inner table, rounded as the skin rounds, penned in the node's own
   colour, which an HTML table takes from its node, and filled by its own `bgcolor` (`boxFill`:
@@ -1660,7 +1660,9 @@ one model write byte-identical files. No draw.io is run to write it, and none is
 
 Every semantic cell — a node, a port, an edge — is wrapped in an `<object>` carrying the
 element's handle beside draw.io's own `label`: `kind`, the node's keyword (`part def`, `state`,
-`initial`, …) or the edge's kind; `view`, the view rendered; `render`, the options that decided
+`initial`, …) or the edge's kind; `view`, the view rendered; `palette`, the palette the cells were
+filled from when one was asked for, so an import diffs the file against that palette's rendering
+and takes none of its fills for a `Style`; `render`, the options that decided
 which elements the export draws (`depth=0`, and `include`, `ports`, `compartments`, `unplaced` and `show`
 when set), which an authoring import needs before it reads a missing cell as a deletion; `link`, the declaration's
 `file:line` when the element has one; and `fqn`, the declaration's qualified name, on a node, a
@@ -1800,7 +1802,8 @@ elements has is refused with the names there are.
 
 A draw.io file the form wrote can be edited in draw.io and read back: `sysml model.sysml
 -import-diagram view.drawio [-view <name>] [-dry-run]`, the LSP request `opensysml/importDiagram`,
-the MCP tool `import_diagram` and the VS Code command *Import layout from draw.io…* each render
+the MCP tool `import_diagram`, the gRPC call `ImportDiagram` (and each client library's method
+over it), the REPL and Jupyter command `%import-diagram` and the VS Code command *Import layout from draw.io…* each render
 the view the file names, export it again as the writer would, and compare the file with that
 export cell by cell. Only what differs becomes an edit, applied through the model editor as a
 drag in the diagram panel is: a moved, resized or collapsed node is a `Layout` (absolute

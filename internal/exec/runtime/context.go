@@ -243,6 +243,8 @@ type Context struct {
 
 	// maxIntegerBits bounds the magnitude, in bits, of one Integer a run computes.
 	maxIntegerBits int64
+	// unitSystem is the unit system computed quantities are reported in, none by default.
+	unitSystem semantics.UnitSystem
 
 	// freeInvocationFrames are the frames of returned calc invocations, kept so a
 	// recursion reuses storage rather than allocating per call.

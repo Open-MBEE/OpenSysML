@@ -316,7 +316,7 @@ func (ec *exprChecker) checkCondition(scope *symbols.Scope, n ast.Node, code, fo
 func (ec *exprChecker) checkNonScalarCondition(scope *symbols.Scope, n ast.Node, code, format string, mustType bool) {
 	typeSym := ec.valueTypeSymbol(scope, n)
 	// A collection value is judged element by element by the model below.
-	if _, collection := ec.model.CollectionResultTypes(scope, n); typeSym == nil && !collection {
+	if _, collection := ec.model.CollectionResultTypes(scope, n); typeSym == nil && !collection && !ec.model.IsCollectionOperation(scope, n) {
 		typeSym = ec.invocationResultTypeSymbol(scope, n)
 	}
 	if typeSym == nil {
@@ -1678,7 +1678,7 @@ func (ec *exprChecker) effectiveInParameters(sym, node *symbols.Symbol) ([]param
 	// is restricted to the inputs.
 	all := ec.loweredInputs(sym, ec.mergedParameters(sym, map[*symbols.Symbol]bool{}))
 	if node != nil {
-		all = mergeParameters(all, node)
+		all = ec.mergeParameters(all, node)
 	}
 	var params []parameter
 	for _, p := range all {
@@ -1695,8 +1695,9 @@ func (ec *exprChecker) effectiveInParameters(sym, node *symbols.Symbol) ([]param
 	return nil, len(ec.model.DirectSupertypes(sym)) == 0 && (sym.Decl != nil || sym.Recorded())
 }
 
-// loweredInputs drops from a calc's parameters the inputs lowering merges into one
-// redefining several of them, so the call is checked against the list the runtime binds.
+// loweredInputs returns a calc's parameters as lowering binds them, so the call is checked
+// against the list the runtime takes: the inputs lowering merges into one are dropped, and
+// the rest stand in the order lowering gives them.
 func (ec *exprChecker) loweredInputs(sym *symbols.Symbol, params []parameter) []parameter {
 	if !lower.IsCalcDecl(sym.Decl) {
 		return params
@@ -1707,10 +1708,12 @@ func (ec *exprChecker) loweredInputs(sym *symbols.Symbol, params []parameter) []
 	}
 	absorbed := make(map[*symbols.Symbol]bool)
 	valued := make(map[*symbols.Symbol]bool)
-	for _, input := range lower.CalcInputs(sym, lower.CalcEnv{Semantics: ec.model, Resolver: ec.resolver}) {
+	bound := make(map[*symbols.Symbol]int)
+	for at, input := range lower.CalcInputs(sym, lower.CalcEnv{Semantics: ec.model, Resolver: ec.resolver}) {
 		if input.Sym == nil || !declared[input.Sym] {
 			continue
 		}
+		bound[input.Sym] = at
 		for _, declaration := range input.Declarations {
 			if declaration.Feature != input.Sym && declared[declaration.Feature] {
 				absorbed[declaration.Feature] = true
@@ -1722,12 +1725,22 @@ func (ec *exprChecker) loweredInputs(sym *symbols.Symbol, params []parameter) []
 		return params
 	}
 	kept := make([]parameter, 0, len(params))
+	var slots []int
+	var inputs []parameter
 	for _, p := range params {
 		if absorbed[p.sym] {
 			continue
 		}
 		p.merged = valued[p.sym]
+		if _, lowered := bound[p.sym]; lowered {
+			slots = append(slots, len(kept))
+			inputs = append(inputs, p)
+		}
 		kept = append(kept, p)
+	}
+	slices.SortStableFunc(inputs, func(a, b parameter) int { return bound[a.sym] - bound[b.sym] })
+	for i, slot := range slots {
+		kept[slot] = inputs[i]
 	}
 	return kept
 }
@@ -1748,16 +1761,30 @@ func (ec *exprChecker) mergedParameters(sym *symbols.Symbol, visiting map[*symbo
 	var inherited []parameter
 	for _, super := range ec.model.DirectSupertypes(sym) {
 		for _, p := range ec.mergedParameters(super, visiting) {
-			// A parameter reached through more than one supertype (a
-			// diamond) contributes one signature entry.
-			if i := indexOfName(inherited, p.name()); i >= 0 {
+			// A parameter reached through more than one supertype (a diamond) contributes one
+			// signature entry; like-named parameters of unrelated supertypes stay apart.
+			same := func(q parameter) bool {
+				return q.name() == p.name() && ec.sameInherited(q.sym, p.sym)
+			}
+			if i := slices.IndexFunc(inherited, same); i >= 0 {
 				inherited[i] = p
 				continue
 			}
 			inherited = append(inherited, p)
 		}
 	}
-	return mergeParameters(inherited, sym)
+	return ec.mergeParameters(inherited, sym)
+}
+
+// sameInherited reports whether a and b are one inherited parameter reached twice: the same
+// feature, one redefining the other, or both redefining a common one.
+func (ec *exprChecker) sameInherited(a, b *symbols.Symbol) bool {
+	if a == b {
+		return true
+	}
+	above, below := ec.model.AllRedefinedFeatures(a), ec.model.AllRedefinedFeatures(b)
+	return slices.Contains(above, b) || slices.Contains(below, a) ||
+		slices.ContainsFunc(above, func(shared *symbols.Symbol) bool { return slices.Contains(below, shared) })
 }
 
 // mergeParameters returns a symbol's parameter list: the ones it declares, in
@@ -1767,7 +1794,7 @@ func (ec *exprChecker) mergedParameters(sym *symbols.Symbol, visiting map[*symbo
 // up does a declaration purely add to the list. This is the order and the
 // matching semantics.Model.parametersOf derives (KerML 7.4.7.2), so both tiers
 // see one parameter list.
-func mergeParameters(inherited []parameter, sym *symbols.Symbol) []parameter {
+func (ec *exprChecker) mergeParameters(inherited []parameter, sym *symbols.Symbol) []parameter {
 	declared := declaredParameters(sym)
 	if len(declared) == 0 {
 		return inherited
@@ -1775,7 +1802,7 @@ func mergeParameters(inherited []parameter, sym *symbols.Symbol) []parameter {
 	merged := make([]parameter, 0, len(declared)+len(inherited))
 	claimed := make([]bool, len(inherited))
 	for position, p := range declared {
-		i := indexOfRedefined(inherited, p)
+		i := ec.indexOfRedefined(inherited, p)
 		if i < 0 {
 			i = position
 		}
@@ -1799,13 +1826,27 @@ func mergeParameters(inherited []parameter, sym *symbols.Symbol) []parameter {
 // by its `:>>` target. A declaration with no explicit target redefines by
 // position (KerML 7.4.7.2), which the caller applies, so its own name does not
 // select the inherited parameter.
-func indexOfRedefined(params []parameter, p parameter) int {
-	for _, name := range redefinedNames(p) {
-		if i := indexOfName(params, name); i >= 0 {
+func (ec *exprChecker) indexOfRedefined(params []parameter, p parameter) int {
+	for _, clause := range ec.model.RedefinitionClauses(p.sym, p.usage) {
+		// A clause names the parameter by its name or its short name, and one qualified by a
+		// general names that general's parameter before a like-named one of another.
+		named := func(q parameter) bool { return answersTo(q.sym, clause.Name) }
+		qualified := func(q parameter) bool {
+			return named(q) && (clause.Qualifies(q.owner) || clause.Qualifies(q.sym.Owner()))
+		}
+		if i := slices.IndexFunc(params, qualified); clause.Qualified && i >= 0 {
+			return i
+		}
+		if i := slices.IndexFunc(params, named); i >= 0 {
 			return i
 		}
 	}
 	return -1
+}
+
+// answersTo reports whether sym is named name, by its name or its short name.
+func answersTo(sym *symbols.Symbol, name string) bool {
+	return sym != nil && name != "" && (sym.Name == name || sym.HasShortName() && sym.ShortName == name)
 }
 
 // indexOfName finds the parameter with the given name, or -1.
@@ -1819,30 +1860,6 @@ func indexOfName(params []parameter, name string) int {
 		}
 	}
 	return -1
-}
-
-// redefinedNames returns the unqualified names a parameter redefines (`:>>`).
-func redefinedNames(p parameter) []string {
-	var names []string
-	if p.usage == nil {
-		for _, ref := range p.sym.Facts.Redefines {
-			if name := symbols.LastSegment(ref.FQN); name != "" {
-				names = append(names, name)
-			}
-		}
-		return names
-	}
-	for _, rel := range p.usage.Relationships {
-		if rel == nil || rel.Kind != ast.RelRedefines {
-			continue
-		}
-		qn, ok := rel.Target.(*ast.QualifiedName)
-		if !ok || len(qn.Parts) == 0 {
-			continue
-		}
-		names = append(names, qn.Parts[len(qn.Parts)-1].Text)
-	}
-	return names
 }
 
 // declaredParameters returns the parameters declared directly by a symbol's

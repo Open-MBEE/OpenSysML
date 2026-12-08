@@ -116,6 +116,8 @@ export interface RenderNode {
   declaredHere?: boolean;
   /** True when the request's `include` drew the node rather than the view; a node the view's own content draws is never marked. */
   included?: boolean;
+  /** The node's place among the siblings a Rank annotation of the view orders, from 1; absent for a node it does not rank. */
+  rank?: number;
   /** The keyword the declaration was written with (`part def`, `port`); with `fqn`. A move asks its new owner to admit it. */
   notation?: string;
   /** The namespaces declaring the node, nearest first, drawn or not; absent with `fqn`, and for a top-level declaration. */
@@ -253,6 +255,8 @@ export interface RenderResult {
   /** The drawing style the artifact was drawn in; absent from a server predating drawing styles. */
   style?: string;
   stated: string;
+  /** The flow direction the view's Arrangement states (`TB`, `BT`, `LR`, `RL`); absent when it states none. */
+  direction?: string;
   /** The optional notation elements the artifact draws; absent from a server predating them. */
   shown?: string[];
   form: string;

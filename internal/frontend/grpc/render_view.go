@@ -45,6 +45,7 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 	defer release()
 	renderer := view.NewRenderer(worker.Model.Semantics(), worker.Model.Resolver(), cachedSourceText(cached))
 	renderer.SetDepth(int(req.Depth))
+	renderer.SetPictureGuard(pictureGuardOf(ctx))
 	if ids := cached.renderElementIDs(); ids != nil {
 		renderer.SetElementIDs(ids)
 	}
@@ -98,12 +99,17 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 		return response, nil
 	}
 	if options.NeedsSites(form) {
-		options.Links.Sites = renderer.Sites(view.FileLocator(worker.Model.Semantics(), func(doc string) *source.LineIndex {
+		locate := view.FileLocator(worker.Model.Semantics(), func(doc string) *source.LineIndex {
 			if sf := cached.document(doc); sf != nil {
 				return sf.Lines()
 			}
 			return nil
-		}))
+		})
+		if form == view.FormDrawio {
+			// ImportDiagram reads the file against this export, so both name a declaration the same way.
+			locate = documentLocator(cached, worker.Model.Semantics())
+		}
+		options.Links.Sites = renderer.Sites(locate)
 	}
 	written, err := rendering.WriteViewWith(form, options)
 	if gone := ctx.Err(); gone != nil {

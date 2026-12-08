@@ -36,7 +36,11 @@ const (
 	CapabilitySymbolAnnotatingMetadata       = sysmlgrpc.CapabilitySymbolAnnotatingMetadata
 	CapabilitySymbolLookupKind               = sysmlgrpc.CapabilitySymbolLookupKind
 	CapabilitySymbolMemberDirection          = sysmlgrpc.CapabilitySymbolMemberDirection
+	CapabilitySymbolWrittenFacts             = sysmlgrpc.CapabilitySymbolWrittenFacts
+	CapabilitySymbolDerivedReads             = sysmlgrpc.CapabilitySymbolDerivedReads
 	CapabilityImportData                     = sysmlgrpc.CapabilityImportData
+	CapabilityImportDiagram                  = sysmlgrpc.CapabilityImportDiagram
+	CapabilityImportDiagramStructure         = sysmlgrpc.CapabilityImportDiagramStructure
 	CapabilityCompareResults                 = sysmlgrpc.CapabilityCompareResults
 	CapabilityCheck                          = sysmlgrpc.CapabilityCheck
 	CapabilityEnumValues                     = sysmlgrpc.CapabilityEnumValues
@@ -87,6 +91,7 @@ const (
 	CapabilityActionTrace                    = sysmlgrpc.CapabilityActionTrace
 	CapabilityElementProperties              = sysmlgrpc.CapabilityElementProperties
 	CapabilityElementPropertiesImplied       = sysmlgrpc.CapabilityElementPropertiesImplied
+	CapabilityUnitSystem                     = sysmlgrpc.CapabilityUnitSystem
 	CapabilityGraphCutoffWarnings            = sysmlgrpc.CapabilityGraphCutoffWarnings
 	CapabilityEngines                        = sysmlgrpc.CapabilityEngines
 	CapabilityUndeterminedValue              = sysmlgrpc.CapabilityUndeterminedValue
@@ -206,6 +211,66 @@ type Symbol struct {
 	// AnnotatingMetadataIDs name the metadata usages annotating the element: its
 	// own prefix and body ones, then those naming it with `about` elsewhere.
 	AnnotatingMetadataIDs []string
+	// ShortName, OwnerID and Metaclass are the element's short name, the id of its owner (empty for a
+	// document's top-level element) and its metaclass. These and the fields down to Annotating are what
+	// the declaration writes, absent without the symbol_written_facts capability.
+	ShortName string
+	OwnerID   string
+	Metaclass string
+	// IsIndividual, IsComposite, IsReference and IsEnd are nil for an element whose metaclass has no such feature.
+	IsIndividual *bool
+	IsComposite  *bool
+	IsReference  *bool
+	IsEnd        *bool
+	// Value is the value the feature's declaration writes, nil when it writes none.
+	Value *DeclaredValue
+	// Documentation, Comments and TextualRepresentations are the annotating elements the element owns
+	// about itself, in declaration order.
+	Documentation          []Annotation
+	Comments               []Annotation
+	TextualRepresentations []Annotation
+	// AnnotatedElementIDs is what a comment, documentation, textual representation or metadata usage
+	// annotates; Annotating tells an annotating element that annotates nothing from any other element.
+	AnnotatedElementIDs []string
+	Annotating          bool
+	// Properties are the metamodel properties WithProperties asked for, in that order.
+	Properties []ElementProperty
+	// ExcludedDocuments are the model's documents Properties leave out, each with why.
+	ExcludedDocuments []ExcludedDocument
+	// AllSupertypes is every direct and indirect supertype, asked for with WithAllSupertypes.
+	AllSupertypes []TypeRef
+}
+
+// Property returns the derived property with the given name, nil when WithProperties did not ask for it.
+func (s *Symbol) Property(name string) *ElementProperty {
+	if s == nil {
+		return nil
+	}
+	for i := range s.Properties {
+		if s.Properties[i].Name == name {
+			return &s.Properties[i]
+		}
+	}
+	return nil
+}
+
+// DeclaredValue is the value part of a feature's declaration (KerML FeatureValue).
+type DeclaredValue struct {
+	// IsDefault is set for a value written with `default`; unset, the value is bound.
+	IsDefault bool
+	// IsInitial is set for a value written with `:=`.
+	IsInitial bool
+	// ExpressionID is the value expression's element id, which LookupSymbol reads with ByElementID.
+	ExpressionID string
+}
+
+// Annotation is one comment, documentation or textual representation an element owns.
+type Annotation struct {
+	ID   string
+	Body string
+	// Locale is the comment's or documentation's locale, Language the textual representation's.
+	Locale   string
+	Language string
 }
 
 // SymbolMember is one member of a symbol, own or inherited.

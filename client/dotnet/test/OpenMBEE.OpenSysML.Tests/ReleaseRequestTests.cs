@@ -111,6 +111,21 @@ public sealed class ReleaseRequestTests
         Assert.Equal(version, ReleaseRequest.ClientVersion);
     }
 
+    [Theory]
+    [InlineData("0.13.0", "v0.13.0")]
+    [InlineData("0.13.0-rc.1", "v0.13.0-rc.1")]
+    [InlineData("0.13.1-nightly.20261006.gabc1234", "nightly-20261006-abc1234")]
+    [InlineData("0.13.1-nightly.20261006.g0123456789", "nightly-20261006-0123456789")]
+    [InlineData("0.13.1-nightly.20261006", "v0.13.1-nightly.20261006")]
+    [InlineData("0.13.1-nightly.2026100.gabc1234", "v0.13.1-nightly.2026100.gabc1234")]
+    [InlineData("0.13.1-nightly.20261006.gABC1234", "v0.13.1-nightly.20261006.gABC1234")]
+    [InlineData("0.13.1-nightly.20261006.gabc1234.1", "v0.13.1-nightly.20261006.gabc1234.1")]
+    public void ANightlySnapshotIsBuiltAgainstItsOwnNightsRelease(string version, string release)
+    {
+        Assert.Equal(release, ReleaseRequest.ReleaseOf(version));
+        Assert.True(ReleaseRequest.IsTag(release));
+    }
+
     [Fact]
     public void TheOptionComesBeforeTheVariableBeforeTheReleaseBuiltAgainst()
     {

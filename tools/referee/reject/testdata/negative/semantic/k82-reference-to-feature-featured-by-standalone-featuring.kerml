@@ -1,0 +1,7 @@
+// Invalid: the result of a feature reference subsets its referent, so the referent must be accessible from the featuring types of the referring context, a featuring type stated by a `featuring` declaration of its own included (KerML 8.3.3.3.10 validateSubsettingFeaturingTypes over the implied Subsetting of 8.3.4.8.5 checkFeatureReferenceExpressionResultSpecialization and 8.3.3.3.4 deriveFeatureFeaturingType; pilot validateSubsettingFeaturingTypes, which accepts the declaration of its own at the pin, so this case lands in ours-only-rejects).
+package K82ReferenceToFeatureFeaturedByStandaloneFeaturing {
+    classifier T;
+    feature g;
+    featuring g by T;
+    classifier B { feature v = g; }
+}

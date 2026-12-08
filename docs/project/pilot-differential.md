@@ -255,7 +255,7 @@ nor double-counted as two independent disagreements.
 
 ---
 
-## Results (pilot `2026-09.1`, 945 files)
+## Results (pilot `2026-09.1`, 946 files)
 
 | Root | Files | Fully agreeing | Ours | Pilot | Agreed | Severity-only | Only ours | Only pilot |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -265,9 +265,9 @@ nor double-counted as two independent disagreements.
 | `examples/pilot-corpora/kerml-examples` | 58 | 55 | 12 | 0 | 0 | 0 | 12 | 0 |
 | `examples/spec-examples` | 511 | 152 | 1091 | 3391 | 1042 | 4 | 45 | 2345 |
 | `tests/testdata` | 44 | 30 | 88 | 113 | 73 | 4 | 11 | 36 |
-| `examples` | 73 | 62 | 38 | 92 | 4 | 0 | 34 | 88 |
+| `examples` | 74 | 62 | 38 | 93 | 4 | 0 | 34 | 89 |
 | `tools/referee/diff/testdata` (probes) | 4 | 1 | 6 | 0 | 0 | 0 | 6 | 0 |
-| **Total** | **945** | **546** | **1273** | **3596** | **1119** | **8** | **146** | **2469** |
+| **Total** | **946** | **546** | **1273** | **3597** | **1119** | **8** | **146** | **2470** |
 
 **Read the `only ours` total by root, never as one number.** Step 2 removes nine resolver false
 positives from the reference's **own** corpora: `pilot-examples` 16 → **7** and
@@ -313,16 +313,47 @@ errors — the pair sits in severity-only rather than either side changing what 
 
 Per category, the only-ours totals are: `training` 1 `multiplicity`; `pilot-examples` 4
 `unmapped`, 26 `unresolved-reference`, 2 `units`, 1 `kind-mismatch`, 1 `multiplicity`; `pilot-validation`
-3 `unresolved-reference`; `kerml-examples` 9 `unmapped`, 3 `unresolved-reference`; `testdata` 8 `unmapped`,
+3 `unresolved-reference`; `kerml-examples` 7 `unmapped`, 2 `kind-mismatch`, 3 `unresolved-reference`; `testdata` 8 `unmapped`,
 1 `unresolved-reference`, 2 `multiplicity`; `examples` 29
 `unmapped`, 2 `kind-mismatch`, 2 `multiplicity`, 1 `unresolved-reference`; `probes` 6 `unmapped`; `spec-examples` 5 `syntax`,
 39 `unresolved-reference`, 1 `unmapped`. Only-pilot: `testdata` 14 `kind-mismatch`, 17 `unmapped`,
-3 `syntax`, 2 `unresolved-reference`; `examples` 24 `unmapped`, 64 `kind-mismatch`; `spec-examples` 1359 `unmapped`,
+3 `syntax`, 2 `unresolved-reference`; `examples` 24 `unmapped`, 65 `kind-mismatch`; `spec-examples` 1359 `unmapped`,
 584 `kind-mismatch`, 196 `syntax`, 152 `unresolved-reference`, 50 `multiplicity`, 4 `units`.
 
 The `spec-examples` figures are dominated by fragments: the specification's examples leave
 cross-example names undeclared, and the pilot's typing and EMF cascade follows each one; every
 file is adjudicated in [spec-examples.md](spec-examples.md).
+
+### Collection specification-typing round
+
+A finding that rests only on a type OpenSysML infers for a collection operation, where the
+specification's own typing violates nothing, is a warning rather than an error. The rule reaches
+one file of the reference corpora, `kerml-examples/Simple Tests/Expressions.kerml`, lines 15 and
+16: `c = x->collect {in xx; xx + 1};` and `c1 = x.{in xx; xx + 1};`. `xx` is declared without a
+type, so by the specification it is typed `Anything` and `xx + 1` is well formed; that `xx` is the
+`String` of `x` is the inference of the
+[collection-body element typing round](#collection-body-element-typing-round). Both reports stay,
+at the same lines, as warnings that name the inferred type. The pilot's `validate-kerml` reports
+nothing on either line, as before, so the two rows remain only ours and one-sided by design; they
+no longer contradict the pilot's acceptance of the file. Line 12's `-x` is unchanged: `x` is typed
+by declaration, so it stays an error.
+
+The two rows move category as well as severity, `unmapped` to `kind-mismatch`, because the warning
+names the inferred type and the category is read from the message. The message table loses its
+`operator '+' is not defined for String and Natural` entry (count 2) for the same reason: it lists
+`unmapped` messages only. No count of files, agreements or one-sided diagnostics moves, and no
+other file's entry changes.
+
+| Count | Before | Now |
+|---|---:|---:|
+| `kerml-examples` only-ours `unmapped` | 9 | **7** |
+| `kerml-examples` only-ours `kind-mismatch` | 0 | **2** |
+| `Expressions.kerml` lines 15, 16 severity | error | **warning** |
+| unmapped, our side | 90 | **88** |
+| distinct `unmapped` messages | 1377 | **1376** |
+
+The Xpect harness moves three rows with it, recorded in
+[pilot-xpect.md](pilot-xpect.md#noerrors--273-of-277-agree).
 
 ### Accept node usage declaration round
 
@@ -405,6 +436,24 @@ entry moves.
 | pilot diagnostics | 3584 | **3591** |
 | `examples`: only ours | 19 | **27** |
 | `examples`: only pilot | 76 | **83** |
+
+### NPR7120 demo round
+
+`examples/npr7120-demo/npr7120-demo.sysml` is one file added to the `examples` root; the `NPR7120`
+library it uses was already among the supplied `OpenSysML Libraries`. The demo draws no diagnostic
+of ours. The pilot adds one `Bound features should have conforming types` warning, on the demo's
+line 202, where `in :>> root = complianceEntries;` binds a part to a query parameter typed by the
+metaclass `KerML::Root::Element` — the same one-sided warning the same binding of
+`npr7123-demo.sysml` draws, a reflective binding the document queries are built on.
+`fully agreeing`, `agreed` and our diagnostics do not move, and no other file's entry moves.
+
+| Count | Before | Now |
+|---|---:|---:|
+| files | 945 | **946** |
+| overall: fully agreeing | 546 | **546** |
+| only pilot | 2469 | **2470** |
+| pilot diagnostics | 3596 | **3597** |
+| `examples`: only pilot | 88 | **89** |
 
 ### Keyword named by a SysML usage round
 
@@ -1078,7 +1127,7 @@ so the expression has no value. It is **ours, one-sided by design**: the operand
 unchanged, and the round only lets it see a parameter it could not type before. Recorded in the
 pilot-corpora ratchet (`Expressions.kerml` 0 → 2) and here; the Xpect harness moves one row, the
 file's `noErrors` (1268 agree / 57 disagree → 1267 / 58), recorded in
-[pilot-xpect.md](pilot-xpect.md#noerrors--271-of-277-agree).
+[pilot-xpect.md](pilot-xpect.md#noerrors--273-of-277-agree).
 
 | Count | Before | Now |
 |---|---:|---:|
@@ -1198,8 +1247,8 @@ cascades through the rest of the file. The movement is entirely one file,
 
 | Count | Before the initializer rewrite | Now |
 |---|---:|---:|
-| only pilot | 82 | **2469** |
-| pilot diagnostics | 123 | **3596** |
+| only pilot | 82 | **2470** |
+| pilot diagnostics | 123 | **3597** |
 | severity-only | 9 | **8** |
 
 The rewrite itself took only-pilot to 61 and pilot diagnostics to 101; the `Now` column states
@@ -1445,13 +1494,13 @@ overall count 2451 → **2458**, with no movement in any other root or column.
 | Count | Now |
 |---|---:|
 | overall: fully agreeing / only ours / our diagnostics | **546 / 146 / 1273** |
-| only pilot | **2469** |
-| pilot diagnostics | **3596** |
+| only pilot | **2470** |
+| pilot diagnostics | **3597** |
 | severity-only | **8** |
-| unmapped, our side | **90** |
+| unmapped, our side | **88** |
 | kerml-examples: only ours | **12** |
 | pilot-examples: only ours | **34** |
-| examples: only pilot | **88** |
+| examples: only pilot | **89** |
 
 The KerML root is now the *cleanest* of the three OMG roots in proportion: **9** only-ours against 6
 only-pilot, with 56 of 58 files fully agreeing (439 / 6 and 10 / 58 when the root was added, and

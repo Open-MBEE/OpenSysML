@@ -674,6 +674,19 @@ func subjectOf(result runtime.CheckResult, fallback *runtime.Instance) *runtime.
 // output feature it computes (SysML 7.17); anything else is invoked with the
 // arguments given, bound positionally.
 func (s *Service) EvaluateCalc(ctx context.Context, req *pb.EvaluateCalcRequest) (*pb.EvaluateCalcResponse, error) {
+	unitSystem, err := s.unitSystemOf(req.UnitSystem)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := s.evaluateCalc(ctx, req, unitSystem)
+	if resp != nil {
+		resp.UnitSystem = string(unitSystem)
+	}
+	return resp, err
+}
+
+// evaluateCalc answers EvaluateCalc, reporting computed quantities in unitSystem.
+func (s *Service) evaluateCalc(ctx context.Context, req *pb.EvaluateCalcRequest, unitSystem semantics.UnitSystem) (*pb.EvaluateCalcResponse, error) {
 	if err := s.requireCapability(CapabilityVerification); err != nil {
 		return nil, err
 	}
@@ -682,6 +695,7 @@ func (s *Service) EvaluateCalc(ctx context.Context, req *pb.EvaluateCalcRequest)
 		return nil, err
 	}
 	defer v.release()
+	defer reportIn(v.runtime, unitSystem)()
 	sym, err := v.lookup(req.SymbolId)
 	if err != nil {
 		return &pb.EvaluateCalcResponse{Error: err.Error()}, nil

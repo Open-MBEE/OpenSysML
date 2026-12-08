@@ -221,7 +221,14 @@ func BuildOver(catalog func() *Catalog, model *semantics.Model, res *resolve.Res
 // Of computes the identity of one symbol without building a whole table; ok
 // is false for a symbol that has no qualified name to derive an id from.
 func Of(model *semantics.Model, res *resolve.Resolver, sym *symbols.Symbol) (*Info, bool) {
+	return OfOver(SharedLibraryCatalog(res.Index()), model, res, sym)
+}
+
+// OfOver is Of reading the library catalog from catalog, which the reads of one analysis
+// share (SharedLibraryCatalog): an index still writable derives a catalog on every call otherwise.
+func OfOver(catalog func() *Catalog, model *semantics.Model, res *resolve.Resolver, sym *symbols.Symbol) (*Info, bool) {
 	b := newBuilder(model, res)
+	b.catalog = catalog
 	info := b.infoOf(sym)
 	return info, info != nil
 }

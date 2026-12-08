@@ -267,6 +267,35 @@ conjugation on the way reverses, so a feature declared `out` reads `in` through 
 `~P` (SysML 8.3.12.3). Without it `direction` is the feature's own. An id that names nothing is
 an error. The `symbol_member_direction` capability advertises the field; a service without it
 ignores it.
+The symbol also carries what its declaration writes of itself, under the `symbol_written_facts`
+capability: `shortName`; `ownerId`, the id of `Element::owner`, empty for a document's top-level
+element; `metaclass`, which tells apart what `kind` does not (an `ExhibitStateUsage` is kinded
+`stateUsage`); `isIndividual`, `isComposite`, `isReference` and `isEnd`, each absent where the
+metaclass has no such feature, so `isEnd` marks an end feature whatever its kind; `value`, present
+when the declaration writes a value, with `isDefault` (`default`, else bound), `isInitial` (`:=`) and
+`expressionId`, the value expression's element id; `documentation`, `comments` and
+`textualRepresentations`, the annotating elements the element owns about itself in declaration
+order, each with `id`, `body`, `locale` and `language`; and, on a comment, documentation, textual
+representation or metadata usage, `annotatedElementIds` with `annotating` set, so one that
+annotates nothing is told from an element that is not annotating. A service without the capability
+sends none of them.
+Nothing is derived for a symbol unless the request names it, so a plain read costs what it did.
+`properties` names metamodel properties by specification name (`sourceFeature`, `ownedMember`,
+`entryAction`, `payloadType`, `loopVariable`, `result`); each is answered in the symbol's
+`properties`, in request order, exactly as `GetElementProperties` answers it, including the
+`unsupported` reason of one that cannot be read, and `includeImplied` reads them over the model
+with its implied relationships. `SymbolResponse.excludedDocuments` lists the documents those
+answers leave out. `allSupertypes` asks for `Type::allSupertypes()` in the symbol's
+`allSupertypes`: every direct and indirect supertype, implied ones included, breadth-first. The
+`symbol_derived_reads` capability advertises both; a service without it answers the symbol with
+nothing derived. An element with no qualified name, such as an unnamed succession, is read by the
+id a derived read or `childIds` reports for it, under `LOOKUP_KIND_ELEMENT_ID`.
+A relationship a derived read answers (a `ReferenceSubsetting`, an implied `Redefinition`) is in
+no scope, so its id reads as a symbol only in a request that names `properties`, with
+`includeImplied` for an implied one; a plain read of it answers `symbol not found`.
+A standard-library element that has no symbol (an unnamed membership, typing or multiplicity of the
+library) is not answered by `GetSymbol`, named `properties` or not; its id reopens through
+`GetElementProperties`.
 Beside the other typed fields (`typeInfo`, `multiplicity`, `specializations`, `attributes`),
 `metadata` is a string map of facts about the declaration, each present only when it holds:
 
@@ -718,6 +747,20 @@ $ … /Evaluate -d '{"modelHash":"07bfcf7c99b9bc7176279e47f22e7c6deabae0e012fdae
 `unset` is written `true` whenever the arm is present; it is never `false`. Reading it as a
 boolean and testing it for truth is therefore a bug waiting for the arm to be absent: the
 question is "is the `unset` key present", never "is `unset` true".
+
+**`unitSystem`.** `unitSystem` on `EvaluateRequest`, `EvaluateCalcRequest`, `ExecuteActionRequest`
+and `RunAnalysisRequest` names the unit system every computed quantity of the answer is reported
+in, `si` or `us-customary`, as `sysml -unit-system` does (see
+[Choosing a unit system](../guide/05-checking.md#choosing-a-unit-system)); absent or empty, each
+result is in the unit its operation gives, as before the field existed. It is a reporting
+setting: the run evaluates as it does without it and the conversion is made as each value is
+written to the response, so no bare magnitude, verdict or outcome depends on it. The response
+repeats the name in its own `unitSystem`, on a result and on an in-band `error` alike, so a stored
+answer states the system it is reported in; it is absent when none was asked for. The other RPCs
+have no such field and answer in the units their operations give. Any other name is
+`INVALID_ARGUMENT`. The field needs the `unit_system` capability: a service without it
+refuses a request that names a system with `UNIMPLEMENTED` rather than answer in units that
+would read as the system's, and a request that names none is unaffected.
 
 `undetermined` is the engine declining to invent an answer the model does not give: with a
 `subjectSymbolId` the feature is read on the object standing for the subject, and a required
@@ -2699,8 +2742,8 @@ never an id of another library's element. A WebAssembly build of a command that 
 converter (the browser REPL) carries no index, to stay inside the size its page downloads, and
 answers the same way.
 Pictures are not included; a refused picture contributes its reason to `notices`. An omitted or
-`minimal` `ports` value includes only ports used by rendered connections; `full` includes every
-declared port. The service advertises this method as
+`minimal` `ports` value includes only the ports used by rendered connections and the ports a part
+usage declares itself; `full` adds the ports a part has from its definition. The service advertises this method as
 the `render_view` capability.
 
 A request naming a `form` (`text`, `mermaid`, `markdown`, `dot`, `plantuml`, `d2`, `drawio`, `csv`
@@ -2941,6 +2984,34 @@ holds; unset on a dry run), `diagnostics` and `error`. A request with no `import
 `INVALID_ARGUMENT`; an import the model refuses is answered in band through `error` with `files`,
 `content` and `model_hash` unset and the model unchanged. The service advertises this method as
 the `import_data` capability, and one without it refuses the call with `UNIMPLEMENTED`.
+
+## `ImportDiagram`
+
+`ImportDiagram` writes the edits of a draw.io file back into the model: what
+`sysml -import-diagram` does, as data. `ImportDiagramRequest` carries `model_hash`, `content` (the
+text of a file `RenderView` wrote with `form` `drawio` and draw.io edited since), `view` (the page
+to import when the file has several; the one page's view when empty), `inline` (each placement
+written on its element rather than in the view's body), `dry_run`, `accept_documents` and
+`structure` (the file authors the model as well, as `sysml -import-structure` does: a shape or
+line drawn in it is declared and an element whose cells were deleted is deleted, never cascading).
+`ImportDiagramResponse` carries `view` (the view imported into), `edits` (one `DiagramEdit` per
+edit applied: `kind`, `target` — the element, an edge's ends, or empty for the page — `new_name`
+for a rename, `label`, the cell's label, and `cell`, its id in the file; with `structure` what the
+file authors comes first, `kind` `add`, `connect` or `delete` and `target` what it does, such as
+`add part valve to Plant::Loop`), `unmatched` (elements
+the file names that the rendering lacks), `unknown` (ids of cells naming no element), `deleted`
+(elements removed from the file, which stay in the model), `notices` (what was left alone and
+why, a refused rename among them), `documents` (`EditedDocument`), `content` (a one-document
+model's edited text), `model_hash` (the imported model the service now holds; unset on a dry run
+and when nothing differs), `diagnostics` and `error`. A request without `model_hash` or `content`,
+a file that is not a draw.io export, and a `view` the file has no page of are `INVALID_ARGUMENT`;
+a model the service no longer holds is `NOT_FOUND`. A rename the model refuses is dropped into
+`notices` and the other edits are applied; any other refusal is answered in band through `error`
+with `content` and `model_hash` unset and the model unchanged. The service advertises this method
+as the `import_diagram` capability, and one without it refuses the call with `UNIMPLEMENTED`.
+`structure` is advertised apart, as `import_diagram_structure`: a service without it refuses a
+request that sets the field with `UNIMPLEMENTED` rather than importing the layout alone, and a
+client checks the capability before it sends one.
 
 ## `CompareResults`
 

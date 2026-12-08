@@ -661,6 +661,23 @@ const GRPC_BINARY = get(ENV, "OPENSYSML_GRPC_BINARY",
             referenced = element_properties(smodel, implied[1].id, "referencedFeature"; lookup=:element_id, include_implied=true)
             @test [e.qualified_name for e in property_elements(referenced["referencedFeature"])] == ["P::Shorthand::a1"]
 
+            @test has_capability(conn, CAPABILITY_UNIT_SYSTEM)
+            umodel = parse_source(conn, """package U {
+                private import SI::*;
+                private import ISQ::*;
+                calc def Total { return : LengthValue = 1 [m] + 1 [m]; }
+                action def Sum { out total : LengthValue = 1 [m] + 1 [m]; }
+                analysis def Reach { out reach : LengthValue = 1 [m] + 1 [m]; }
+            }""")
+            unit_of(value) = value isa AbstractVector ? unit_of(only(value)) : last(split(value.unit, "::"))
+            for (system, unit) in ((nothing, "m"), ("", "m"), ("si", "m"), ("us-customary", "ft"))
+                @test unit_of(evaluate(umodel, "1 [m] + 1 [m]"; context="U::Total", unit_system=system)) == unit
+                @test unit_of(calc(umodel, "U::Total"; unit_system=system).value) == unit
+                @test unit_of(execute_action(umodel, "U::Sum"; unit_system=system).outputs["total"]) == unit
+                @test unit_of(run_analysis(umodel, "U::Reach"; unit_system=system).outputs["reach"]) == unit
+            end
+            @test_throws InvalidRequestError calc(umodel, "U::Total"; unit_system="imperial")
+
             @test_throws DiagnosticError evaluate(model, "1 +")
             @test_throws ConnectError symbol(Model(conn, "0"^64, Diagnostic[]), "X")
             @test_throws TransportError call(conn, "NoSuchMethod", Dict{String,Any}())

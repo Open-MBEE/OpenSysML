@@ -174,6 +174,8 @@ export {
   verdictEvaluated,
   verdictHolds,
   ImportResult,
+  DiagramEdit,
+  DiagramImportResult,
   ImportedFile,
   ImportedValue,
   Comparison,
@@ -245,6 +247,7 @@ export {
   CAPABILITY_SYMBOL_ANNOTATING_METADATA,
   CAPABILITY_ELEMENT_PROPERTIES,
   CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
+  CAPABILITY_UNIT_SYSTEM,
   CAPABILITY_INLINE_DOCUMENT_QUERY,
   CAPABILITY_INSTANCE_PATHS,
   CAPABILITY_TENSOR_VALUES,
@@ -283,6 +286,8 @@ export {
   requireCapability,
   upgradeRemedy,
   CAPABILITY_IMPORT_DATA,
+  CAPABILITY_IMPORT_DIAGRAM,
+  CAPABILITY_IMPORT_DIAGRAM_STRUCTURE,
   CAPABILITY_COMPARE_RESULTS,
 } from "./capabilities.js";
 export {

@@ -21,6 +21,7 @@ import (
 	_ "github.com/Open-MBEE/OpenSysML/internal/frontend/repl/replext/positional" // registers the positional REPL commands
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/usage"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
@@ -124,70 +125,75 @@ var (
 	inheritedMembers            bool
 	interchangeForm             bool
 	includeImplied              bool
+	refuseUnverifiedImplied     bool
 	keepLineBreaks              bool
 	conversionLibraryReferences []export.APIJSONLibraryReference
-	stdlibModel                 bool
-	migrateFormat               string
-	bundleDir                   string
-	unbundleFile                string
-	queryText                   string
-	asViewPath                  string
-	outputPath                  string
-	fromFormat                  string
-	idForm                      string
-	migrationReport             string
-	migrationResults            string
-	layoutPath                  string
-	imageBaseURL                string
-	renderView                  string
-	importDiagramPath           string
-	importView                  string
-	dryRun                      bool
-	importStructure             bool
-	graphsSubject               string
-	renderAllDir                string
-	renderForm                  string
-	renderPalette               string
-	renderLink                  string
-	renderLimit                 int
-	renderUnplaced              string
-	renderCompartments          string
-	renderStyle                 string
-	renderPorts                 string
-	renderLines                 string
-	renderDirection             string
-	renderShow                  string
-	renderDepth                 int
-	renderOverlay               string
-	renderDoc                   string
-	listWhat                    string
-	listKinds                   string
-	listForm                    string
-	renderDocsDir               string
-	docForm                     string
-	diagramForm                 string
-	pdfEngine                   string
-	pdfTitlePage                bool
-	pdfTOC                      bool
-	pdfNumbering                bool
-	docNumberFigures            bool
-	htmlCSS                     stringSlice
-	htmlNoCSS                   bool
-	htmlShowCSS                 bool
-	htmlFragment                bool
-	htmlMermaid                 string
-	htmlMath                    string
-	htmlTheme                   string
-	strictMode                  bool
-	portableMode                bool
-	disabledLints               lintList
-	enabledLints                lintList
-	libraryRoots                pathList
-	noRecordCache               bool
-	modelChecks                 checks
-	compileCalc                 string
-	compileTarget               string
-	compileSource               bool
+	conversionInclusionRecord   []byte
+	// conversionInputs are the files a conversion reads, and libraryReferencesWritten whether its table was written with its output.
+	conversionInputs         []string
+	libraryReferencesWritten bool
+	stdlibModel              bool
+	migrateFormat            string
+	bundleDir                string
+	unbundleFile             string
+	queryText                string
+	asViewPath               string
+	outputPath               string
+	fromFormat               string
+	idForm                   string
+	migrationReport          string
+	migrationResults         string
+	layoutPath               string
+	imageBaseURL             string
+	renderView               string
+	importDiagramPath        string
+	importView               string
+	dryRun                   bool
+	importStructure          bool
+	graphsSubject            string
+	renderAllDir             string
+	renderForm               string
+	renderPalette            string
+	renderLink               string
+	renderLimit              int
+	renderUnplaced           string
+	renderCompartments       string
+	renderStyle              string
+	renderPorts              string
+	renderLines              string
+	renderDirection          string
+	renderShow               string
+	renderDepth              int
+	renderOverlay            string
+	renderDoc                string
+	listWhat                 string
+	listKinds                string
+	listForm                 string
+	renderDocsDir            string
+	docForm                  string
+	diagramForm              string
+	pdfEngine                string
+	pdfTitlePage             bool
+	pdfTOC                   bool
+	pdfNumbering             bool
+	docNumberFigures         bool
+	htmlCSS                  stringSlice
+	htmlNoCSS                bool
+	htmlShowCSS              bool
+	htmlFragment             bool
+	htmlMermaid              string
+	htmlMath                 string
+	htmlTheme                string
+	strictMode               bool
+	portableMode             bool
+	disabledLints            lintList
+	enabledLints             lintList
+	libraryRoots             pathList
+	noRecordCache            bool
+	modelChecks              checks
+	compileCalc              string
+	compileTarget            string
+	compileSource            bool
 
 	syncDiffWith       string
 	syncApplyTo        string
@@ -204,6 +210,9 @@ var budgets = runtime.DefaultBudgets()
 // engines holds the registry the environment resolves to: the build's engines, one
 // `tool:<name>` per entry of OPENSYSML_TOOLS and one engine per entry of OPENSYSML_ENGINES.
 var engines = engineset.Default()
+
+// unitSystem is -unit-system: none unless the flag names a system.
+var unitSystem unitSystemSelection
 
 // resolveEngines reads the manifests into engines; a manifest that cannot be read, or
 // that lies under the working directory the models are read from, is reported at startup
@@ -259,6 +268,26 @@ func (s *schedulePolicy) Set(value string) error {
 		return err
 	}
 	s.value, s.text = policy, value
+	return nil
+}
+
+// unitSystemSelection is -unit-system as written: the unit system computed quantities are
+// reported in, rejected where it is parsed so an unknown name is reported at startup.
+type unitSystemSelection struct {
+	system semantics.UnitSystem
+}
+
+func (u *unitSystemSelection) String() string { return string(u.system) }
+
+func (u *unitSystemSelection) Set(value string) error {
+	system, err := semantics.ParseUnitSystem(value)
+	if err != nil {
+		return err
+	}
+	if system == semantics.UnitSystemNone {
+		return fmt.Errorf("name a unit system: %s or %s", semantics.UnitSystemSI, semantics.UnitSystemUSCustomary)
+	}
+	u.system = system
 	return nil
 }
 
@@ -695,6 +724,10 @@ func runCLI() int {
 		fmt.Fprintln(os.Stderr, "sysml: -include-implied requires -convert")
 		return 2
 	}
+	if refuseUnverifiedImplied && convertFormat == "" {
+		fmt.Fprintln(os.Stderr, "sysml: -refuse-unverified-implied requires -convert")
+		return 2
+	}
 	if keepLineBreaks && convertFormat == "" {
 		fmt.Fprintln(os.Stderr, "sysml: -keep-line-breaks requires -convert sysml or kerml")
 		return 2
@@ -913,6 +946,9 @@ func runCLI() int {
 	}
 
 	if migrateFormat != "" {
+		if err := withdrawMigrationSidecars(args); err != nil {
+			return fail(err)
+		}
 		if queryText != "" {
 			fmt.Fprintln(os.Stderr, "sysml: -migrate and -query are mutually exclusive")
 			return 2
@@ -1084,6 +1120,11 @@ func newSession() *repl.Session {
 	sess.SetToolVersion("sysml " + build().Version)
 	if err := sess.SetBudgets(budgets); err != nil {
 		// Unreachable: budgets are validated in main before any session exists.
+		fmt.Fprintln(os.Stderr, errPrefix, err)
+		os.Exit(2)
+	}
+	if err := sess.SetUnitSystem(unitSystem.system); err != nil {
+		// Unreachable: -unit-system accepts only a known name.
 		fmt.Fprintln(os.Stderr, errPrefix, err)
 		os.Exit(2)
 	}

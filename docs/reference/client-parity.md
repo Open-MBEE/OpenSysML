@@ -134,6 +134,8 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `symbol_lookup_kind` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `export_graphs` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `import_data` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `import_diagram` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `import_diagram_structure` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `compare_results` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `instance_paths` | bound | bound | bound | bound | not bound | not bound | not bound | bound |
 | `instance_fetch` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
@@ -153,8 +155,15 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `element_properties` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties_implied` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `graph_cutoff_warnings` | bound | not bound | not bound | not bound | not bound | not bound | not bound | not bound |
+| `unit_system` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_annotating_metadata` | bound | bound | bound | bound | bound | not bound | not bound | bound |
 | `symbol_member_direction` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
+| `symbol_written_facts` | bound | bound | not bound | bound | bound | not bound | not bound | bound |
+| `symbol_derived_reads` | bound | bound | not bound | bound | bound | not bound | not bound | bound |
+
+All eight clients bind the `unit_system` request option with the same name and default. Only the .NET client
+also reports the system an answer names (`UnitSystem` on its result types), because its conformance tests
+require every response field to be reachable through the API.
 
 
 ## Request options

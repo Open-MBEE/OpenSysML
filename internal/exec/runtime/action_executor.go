@@ -3793,7 +3793,29 @@ func (e *ActionExecutor) ResultsWithError() (map[string]Value, error) {
 		}
 	}
 	e.collectPartsHeld(results)
+	e.reportAsDeclared(results)
 	return results, err
+}
+
+// reportAsDeclared marks the quantities the action's own features hold as reported under
+// the types those features declare, which a default or a binding does not hold them as.
+func (e *ActionExecutor) reportAsDeclared(results map[string]Value) {
+	if e.ctx.unitSystem == semantics.UnitSystemNone {
+		return
+	}
+	for _, attr := range e.features {
+		value, held := results[attr.Name]
+		if !held {
+			continue
+		}
+		scope := attr.Scope
+		if scope == nil {
+			scope = e.graph.Scope
+		}
+		if sym, ok := resolve.FeatureSymbolInScope(scope, []string{attr.Name}); ok {
+			results[attr.Name] = e.ctx.reportAsDeclared(value, e.ctx.extractType(sym))
+		}
+	}
 }
 
 // collectPartsHeld adds the attributes held by the object each part or item usage the
