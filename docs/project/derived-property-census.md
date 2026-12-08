@@ -94,7 +94,10 @@ a re-export (an edit, a bad merge) no longer reproduces; the provenance still na
 hold. The nightly oracle-reproduction workflow runs `-check -require-exporter`, which re-exports
 the pilot's column and holds the committed records to it.
 
-The records and the baseline merge cell by cell rather than line by line (`.gitattributes`,
+The records are written root by root, each root's under a line naming it, so two branches that
+each edit a model under a different root rewrite no neighbouring lines and merge as plain text, which
+is how GitHub's merge queue merges them; two that move the same root's counts on neighbouring lines
+need the driver. The records and the baseline merge cell by cell rather than line by line (`.gitattributes`,
 `tools/oracle/cellmerge`; run `./scripts/install-baseline-merge-driver.sh` once per clone): a count
 one branch moved takes that branch's value and one both moved takes the sum of the two movements.
 A merged file is the measurement only once `-check -recorded-pilot` reproduces it; when it does
@@ -169,8 +172,9 @@ the [API-JSON differential](api-json-differential.md)'s measurement.
 The baseline recorded on the pinned pilot over 935 files, every root present (38 of the
 `spec-examples` files are rejected). The figures below are that recording, not the current baseline —
 `internal/semantic/metamodel/derived_census_baseline.json` (the provenance and each root's figures)
-with `derived_census_records.tsv` beside it (one line per rule and root, so two branches moving
-different rules merge without a conflict; the totals are derived on read) and
+with `derived_census_records.tsv` beside it (one line per rule and root, root by root and by rule
+within a root, so two branches moving different rules or different roots merge without a conflict;
+the totals are derived on read) and
 `derived_census_inputs.tsv` (one line per file of our own inputs) is, and
 `build/derived-census/derived-census.txt` renders a run.
 

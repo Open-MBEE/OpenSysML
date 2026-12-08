@@ -6,16 +6,18 @@ import (
 	"encoding/hex"
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/baseline"
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 )
 
-// CommittedRecords holds every root's rule counts, one sorted line per rule and
-// root, beside the header CommittedBaseline keeps; the totals are derived.
+// CommittedRecords holds every root's rule counts, one line per rule and root, by
+// root then rule, beside the header CommittedBaseline keeps; the totals are derived.
 const CommittedRecords = "internal/semantic/metamodel/derived_census_records.tsv"
 
-const recordsHeader = "# One line per served rule and corpus root; re-record with " + refreshCommand + "\n" +
+const recordsHeader = "# One line per served rule and corpus root, root by root; re-record with " + refreshCommand + "\n" +
 	"# rule\troot\tours.carriers\tours.value\tours.empty\tours.notDerived\tpilot.carriers\tpilot.value\tpilot.empty\tpilot.notDerived\tpilot.nondeterministic\n"
 
 // recordFields is a record's width: the rule, the root, our four counts and the pilot's five.
@@ -24,27 +26,18 @@ const recordFields = 11
 // pilotField is the index of a record's first pilot count.
 const pilotField = 6
 
-// encodeRecords writes the roots' rules, by rule then root order.
+// encodeRecords writes each root's rules in rule order, root after root under a line naming it, so
+// two branches that move different roots' counts rewrite no neighbouring lines.
 func encodeRecords(r *Report) []byte {
 	var b bytes.Buffer
 	b.WriteString(recordsHeader)
-	names := map[string]bool{}
 	for _, root := range r.Roots {
-		for name := range root.Rules {
-			names[name] = true
+		if len(root.Rules) == 0 {
+			continue
 		}
-	}
-	sorted := make([]string, 0, len(names))
-	for name := range names {
-		sorted = append(sorted, name)
-	}
-	sort.Strings(sorted)
-	for _, name := range sorted {
-		for _, root := range r.Roots {
-			counts, ok := root.Rules[name]
-			if !ok {
-				continue
-			}
+		fmt.Fprintf(&b, "# %s\n", root.Name)
+		for _, name := range slices.Sorted(maps.Keys(root.Rules)) {
+			counts := root.Rules[name]
 			fmt.Fprintf(&b, "%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n", name, root.Name,
 				counts.Ours.Carriers, counts.Ours.Value, counts.Ours.Empty, counts.Ours.NotDerived,
 				counts.Pilot.Carriers, counts.Pilot.Value, counts.Pilot.Empty, counts.Pilot.NotDerived, counts.Pilot.Nondeterministic)

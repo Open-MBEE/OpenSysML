@@ -161,8 +161,9 @@ func TestRecordedPilotRefusesARuleThePilotColumnDoesNotRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(string(content), "\n")
-	gone := strings.SplitN(lines[2], "\t", 2)[0]
-	if err := writeFile(path, strings.Join(append(lines[:2:2], lines[3:]...), "\n")); err != nil {
+	// The first record follows the header's two lines and the line naming its root.
+	gone := strings.SplitN(lines[3], "\t", 2)[0]
+	if err := writeFile(path, strings.Join(append(lines[:3:3], lines[4:]...), "\n")); err != nil {
 		t.Fatal(err)
 	}
 	// The column is as its export left it but for the rule, so the baseline states its digest.

@@ -444,6 +444,9 @@ func recordsReproduce(path string, fresh []byte) error {
 			moved = append(moved, "  gone: "+line)
 		}
 	}
+	if len(moved) == 0 {
+		return fmt.Errorf("%s holds the run's records in another order or layout; re-record with %s", path, refreshCommand)
+	}
 	sort.Strings(moved)
 	return fmt.Errorf("%s does not reproduce; records moved:\n%s\nadjudicate the movement, then re-record with %s", path, strings.Join(moved, "\n"), refreshCommand)
 }
