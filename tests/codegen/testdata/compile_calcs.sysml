@@ -916,6 +916,18 @@ package Compiled {
 		}
 		calc def UniqueKind { in a : Integer; return : Integer[0..*] = new Unique(elements = (a, 7, 7, 1)).elements; }
 		calc def OrderedRepeats { in a : Integer; in b : Integer; return : Integer[0..*] = new Ordered(elements = (a, b, 1)).elements; }
+		attribute def Headed :> List { :>> elements : Integer[0..*]; calc head { in k : Integer; return : Integer = elements#(1) + k; } }
+		attribute def Wider :> Headed { attribute low : Integer; attribute high : Integer; }
+		calc def ApplyTo { in calc f { in v : Integer; return : Integer; } in a : Integer; return : Integer = f(a); }
+		calc def InheritedCalc { in a : Integer; attribute b : Headed = new Headed(elements = (5, 6)); attribute w : Wider = new Wider(elements = (7, 8), low = 1, high = 2);
+			return : Integer[0..*] nonunique = (b.head(a), w.head(a), ApplyTo(b.head, a), ApplyTo(w.head, a), ApplyTo(if a > 2 ? b.head else w.head, a));
+		}
+		calc def InheritedCalcSubtypeFirst { in a : Integer; attribute b : Headed = new Headed(elements = (5, 6)); attribute w : Wider = new Wider(elements = (7, 8), low = 1, high = 2);
+			return : Integer[0..*] nonunique = (ApplyTo(w.head, a), ApplyTo(b.head, a));
+		}
+		calc def InheritedCalcSame { in a : Integer; attribute b : Headed = new Headed(elements = (a, 6)); attribute w : Wider = new Wider(elements = (a, 6), low = 1, high = 2);
+			return : Boolean[0..*] nonunique = (b.head == w.head, b.head == b.head, w.head === w.head);
+		}
 		calc def SetIdentity { in a : Integer; attribute s = new IntSet(elements = (3, a, 1)); attribute t = new IntSet(elements = (1, 3, a));
 			attribute r = new RealSet(elements = (1.0, 3.0, a)); attribute one = new IntSet(elements = (a, a)); attribute xs : Integer[0..*] = (1, a, 3);
 			return : Boolean[0..*] nonunique = (s.elements === t.elements, s.elements === xs, xs === s.elements, s.elements !== xs,

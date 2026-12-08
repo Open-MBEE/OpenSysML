@@ -454,7 +454,8 @@ func (c *Compiler) fieldRead(x Expr, r *Record, i int) Expr {
 
 // selfCase is the case of the calc sym of record r, read off a record.
 func (c *Compiler) selfCase(sym *symbols.Symbol, r *Record) *FnCase {
-	key := "self " + identOf(sym)
+	// A calc a Collection inherits reads the layout of the record it is read off.
+	key := "self " + identOf(sym) + " " + identOf(r.sym)
 	k, ok := c.fns.cases[key]
 	if !ok {
 		k = &FnCase{Name: c.name(sym), ID: len(c.fns.order), Self: r, val: funcValue{sym: sym}}
@@ -539,7 +540,7 @@ func (fc *funcCompiler) callRecordCalc(sym *symbols.Symbol, r *Record, self Expr
 // record it is applied over as its last parameter.
 func (c *Compiler) compileSelfCalc(sym *symbols.Symbol, r *Record, fargs []funcValue) (*Func, error) {
 	key := specKeyOf(sym, fargs)
-	key.fargs += "\x00self"
+	key.fargs += "\x00self " + identOf(r.sym)
 	if fn, ok := c.funcs[key]; ok {
 		return fn, nil
 	}
@@ -551,6 +552,9 @@ func (c *Compiler) compileSelfCalc(sym *symbols.Symbol, r *Record, fargs []funcV
 		return nil, &UnsupportedError{Calc: c.name(sym), What: "a calc of a record that specializes another calc"}
 	}
 	fn := &Func{Name: c.name(sym), Ident: specIdent(sym, fargs) + "_self", self: r}
+	if sym.Owner() != r.sym {
+		fn.Ident += "_of_" + identOf(r.sym)
+	}
 	c.funcs[key] = fn
 	c.keys[fn] = key
 	c.order = append(c.order, fn)

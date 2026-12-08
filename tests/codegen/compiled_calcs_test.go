@@ -459,6 +459,7 @@ var compiledCases = []compiledCase{
 	{"Coll::UniqueKind", []string{"2"}}, {"Coll::UniqueKind", []string{"7"}},
 	{"Coll::OrderedRepeats", []string{"2", "3"}}, {"Coll::OrderedRepeats", []string{"2", "2"}},
 	{"Coll::Looped", []string{"50"}},
+	{"Coll::InheritedCalc", []string{"2"}}, {"Coll::InheritedCalc", []string{"3"}}, {"Coll::InheritedCalcSubtypeFirst", []string{"2"}}, {"Coll::InheritedCalcSame", []string{"2"}},
 	{"Coll::SetIdentity", []string{"2"}}, {"Coll::SetIdentity", []string{"7"}},
 	{"Coll::ListIndexed", []string{"2", "1"}}, {"Coll::ListIndexed", []string{"2", "2"}}, {"Coll::ListIndexed", []string{"2", "3"}}, {"Coll::ListIndexedEmpty", []string{"1"}},
 	{"Coll::BagIndexed", []string{"2", "1"}},
