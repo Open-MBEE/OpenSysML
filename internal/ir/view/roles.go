@@ -238,16 +238,14 @@ func sharedRoleKey(node *Node) (roleKey, bool) {
 		len(node.Children) > 0 || len(node.Ports) > 0 || len(node.Compartments) > 0 {
 		return roleKey{}, false
 	}
-	// The derived types hold the declared ones, so a role declaring a type and one that has
-	// it from what it subsets agree; a written type nothing resolves stays part of the key.
+	// A role is told by the types it declares, and one declaring none by those it has from what
+	// it subsets or redefines, so a declared and a derived type that are one agree.
 	typ := "written\x00" + node.Type
 	switch {
-	case len(node.roleTypes) > 0 && (node.Type == "" || len(node.Typings) > 0):
-		typ = "types\x00" + strings.Join(node.roleTypes, "\x00")
-	case len(node.roleTypes) > 0:
-		typ += "\x00types\x00" + strings.Join(node.roleTypes, "\x00")
 	case len(node.Typings) > 0:
-		typ = "resolved\x00" + strings.Join(node.Typings, "\x00")
+		typ = "types\x00" + strings.Join(slices.Sorted(slices.Values(node.Typings)), "\x00")
+	case node.Type == "" && len(node.roleTypes) > 0:
+		typ = "types\x00" + strings.Join(node.roleTypes, "\x00")
 	}
 	return roleKey{kind: node.Kind, name: node.Name, typ: typ}, true
 }

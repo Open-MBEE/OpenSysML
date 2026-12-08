@@ -309,13 +309,14 @@ func TestSharedRolesTellSubsettedTypesApart(t *testing.T) {
 }
 
 // A role declaring its type and one having the same type only from what it subsets or redefines
-// have one type, so they are one node; a declared type that differs still keeps them apart.
+// have one type, so they are one node; declared types that differ keep them apart, whatever they subset.
 func TestSharedRolesJoinDeclaredAndDerivedTypes(t *testing.T) {
 	const model = `package P {
 	part def User; part def Admin;
 	part alice : User;
-	use case def A { subject s; actor w : User; actor x : Admin; actor y : User; }
-	use case def B { subject s; actor w :> alice; actor x :> alice; actor y : User :> alice; }
+	part def Employee :> User; part erin : Employee;
+	use case def A { subject s; actor w : User; actor x : Admin; actor y : User; actor z : User :> erin; }
+	use case def B { subject s; actor w :> alice; actor x :> alice; actor y : User :> alice; actor z : Employee; }
 	use case def C :> A { subject :>> s; actor :>> w; }
 }`
 	r, idx := loadSources(t, []string{"roles.sysml"}, [][]byte{[]byte(model)})
@@ -331,13 +332,13 @@ func TestSharedRolesJoinDeclaredAndDerivedTypes(t *testing.T) {
 		return drawn
 	}
 	shared := count(Options{Roles: RolesShared})
-	for name, want := range map[string]int{"actor w": 1, "actor x": 2, "actor y": 1, "subject s": 1} {
+	for name, want := range map[string]int{"actor w": 1, "actor x": 2, "actor y": 1, "actor z": 2, "subject s": 1} {
 		if shared[name] != want {
 			t.Errorf("shared draws %d %s nodes, want %d", shared[name], name, want)
 		}
 	}
 	separate := count(Options{})
-	for name, want := range map[string]int{"actor w": 3, "actor x": 3, "actor y": 3, "subject s": 3} {
+	for name, want := range map[string]int{"actor w": 3, "actor x": 3, "actor y": 3, "actor z": 3, "subject s": 3} {
 		if separate[name] != want {
 			t.Errorf("the default draws %d %s nodes, want %d", separate[name], name, want)
 		}
