@@ -293,3 +293,115 @@ func TestSymbolOfAnAliasForARedefinedStartMarkerNameIsUnresolved(t *testing.T) {
 		}
 	}
 }
+
+// maskedStartMarkerModels are bodies of D in which the name of a start marker reaches no member:
+// D redefined the started member under another name. ordinary is the same body with no marker.
+var maskedStartMarkerModels = []struct{ name, outer, ordinary, marked, want string }{
+	{
+		"a", `action a; action def Base { action a; } action def Mid :> Base { first a; } `,
+		`action def D :> Base { action b :>> Base::a; `, `action def D :> Mid { action b :>> Base::a; `, "P::a",
+	},
+	{
+		"a", `action a; action def Base { action a; } `,
+		`action def D :> Base { action b :>> Base::a; `, `action def D :> Base { first a; action b :>> Base::a; `, "P::a",
+	},
+	{
+		"start", `action start; action def Mid { first start; } `,
+		`action def D { action s :>> Actions::Action::start; `, `action def D :> Mid { action s :>> Actions::Action::start; `, "P::start",
+	},
+	{
+		"start", `action start; `,
+		`action def D { action s :>> Actions::Action::start; `, `action def D { first start; action s :>> Actions::Action::start; `, "P::start",
+	},
+}
+
+// parseWithoutErrors parses package P holding body and fails on any error diagnostic.
+func parseWithoutErrors(t *testing.T, body string) *elementPropertiesReader {
+	t.Helper()
+	srv := mustNewService(t, 10)
+	parsed, err := srv.ParseFile(t.Context(), &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: "package P { " + body + " }"}})
+	if err != nil {
+		t.Fatalf("ParseFile: %v", err)
+	}
+	for _, d := range parsed.Diagnostics {
+		if d.Severity == "error" {
+			t.Errorf("%s\n\terror %q, want none", body, d.Message)
+		}
+	}
+	return &elementPropertiesReader{t: t, srv: srv, hash: parsed.ModelHash}
+}
+
+// A start marker whose started member the type redefined away binds no name there, so an alias
+// target written in that type goes on to the enclosing namespace, as past any masked member.
+func TestSymbolOfAnAliasPastAMaskedStartMarkerNameReadsTheOuterMember(t *testing.T) {
+	for _, c := range maskedStartMarkerModels {
+		for _, body := range []string{c.ordinary, c.marked} {
+			model := c.outer + body + `alias e for ` + c.name + `; }`
+			r := parseWithoutErrors(t, model)
+			resp, err := r.srv.GetSymbol(t.Context(), &pb.GetSymbolRequest{ModelHash: r.hash, SymbolId: "P::D::e", Lookup: pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME})
+			if err != nil {
+				t.Fatalf("GetSymbol: %v", err)
+			}
+			if got := resp.GetSymbol().GetId(); got != c.want {
+				t.Errorf("%s\n\tP::D::e = %q, error %q, want %q", model, got, resp.GetError(), c.want)
+			}
+		}
+	}
+}
+
+// The same holds for a subsetting target written in that type.
+func TestSymbolOfASubsettingPastAMaskedStartMarkerNameReadsTheOuterMember(t *testing.T) {
+	for _, c := range maskedStartMarkerModels {
+		for _, body := range []string{c.ordinary, c.marked} {
+			model := c.outer + body + `action c :> ` + c.name + `; }`
+			r := parseWithoutErrors(t, model)
+			var got []string
+			for _, subsetting := range r.property("P::D::c", "ownedSubsetting").GetValues() {
+				for _, subsetted := range r.property(subsetting.GetElement().GetId(), "subsettedFeature").GetValues() {
+					got = append(got, subsetted.GetElement().GetQualifiedName())
+				}
+			}
+			if !slices.Equal(got, []string{c.want}) {
+				t.Errorf("%s\n\tP::D::c subsets %q, want %q", model, got, c.want)
+			}
+		}
+	}
+}
+
+// A subsetting or redefinition target naming a start marker by a qualified name reads the member
+// it starts at as the type named has it, as an alias target does.
+func TestSymbolOfAQualifiedSubsettingOfAStartMarkerNameReadsTheMember(t *testing.T) {
+	const inherited = `action def Base { action a; } action def Mid :> Base { first a; } `
+	for _, c := range []struct{ body, element, relationship, end, want string }{
+		{inherited + `action def D :> Mid { action c :> Mid::a; }`, "P::D::c", "ownedSubsetting", "subsettedFeature", "P::Base::a"},
+		{inherited + `action def D :> Mid { action c :>> Mid::a; }`, "P::D::c", "ownedRedefinition", "redefinedFeature", "P::Base::a"},
+		{`action a; ` + inherited + `action def D :> Mid { action b :>> Base::a; action n { action c :> a; } }`, "P::D::n::c", "ownedSubsetting", "subsettedFeature", "P::a"},
+	} {
+		r := parseWithoutErrors(t, c.body)
+		var got []string
+		for _, relationship := range r.property(c.element, c.relationship).GetValues() {
+			for _, end := range r.property(relationship.GetElement().GetId(), c.end).GetValues() {
+				got = append(got, end.GetElement().GetQualifiedName())
+			}
+		}
+		if !slices.Equal(got, []string{c.want}) {
+			t.Errorf("%s\n\t%s %s %q, want %q", c.body, c.element, c.end, got, c.want)
+		}
+	}
+
+	srv := mustNewService(t, 10)
+	masked := `package P { ` + inherited + `action def D :> Mid { action b :>> Base::a; action c :> D::a; } }`
+	parsed, err := srv.ParseFile(t.Context(), &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: masked}})
+	if err != nil {
+		t.Fatalf("ParseFile: %v", err)
+	}
+	var errors []string
+	for _, d := range parsed.Diagnostics {
+		if d.Severity == "error" {
+			errors = append(errors, d.Message)
+		}
+	}
+	if !slices.Equal(errors, []string{"unresolved reference: D::a"}) {
+		t.Errorf("%s\n\terrors = %q, want only the unresolved D::a", masked, errors)
+	}
+}

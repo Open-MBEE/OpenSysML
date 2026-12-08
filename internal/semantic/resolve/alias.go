@@ -128,25 +128,15 @@ func (r *Resolver) AliasTarget(sym *symbols.Symbol) (*symbols.Symbol, bool) {
 // target naming one reads that member as the namespace named has it, and names nothing where
 // that namespace has none.
 func (r *Resolver) resolveAliasFor(scope *symbols.Scope, qn *ast.QualifiedName) (*symbols.Symbol, bool) {
-	defer func(outer *ast.QualifiedName) { r.aliasFor = outer }(r.aliasFor)
-	r.aliasFor = qn
-	return r.ResolveQualified(scope, qn)
+	return r.resolveStarted(scope, qn, nil)
 }
 
-// namespaceReached is the namespace qn, resolved from scope, reached found as a member of:
-// what its segment before the last names, or for a single name the enclosing owner holding found.
-func (r *Resolver) namespaceReached(scope *symbols.Scope, qn *ast.QualifiedName, found *symbols.Symbol) *symbols.Symbol {
-	if last := len(qn.Parts) - 1; last > 0 {
-		ns, _ := r.PartSymbol(qn, last-1)
-		return ns
-	}
-	for s := scope; s != nil; s = s.Parent() {
-		owner := r.scopeOwner(s)
-		if member, ok := r.lookupMember(owner, qn.Parts[0].Text, nil); ok && member == found {
-			return owner
-		}
-	}
-	return nil
+// resolveStarted is resolveQualified reading a start marker as the member it starts at, as the
+// namespace the name was found in has it; where that namespace has none the search goes on.
+func (r *Resolver) resolveStarted(scope *symbols.Scope, qn *ast.QualifiedName, hide *refFilter) (*symbols.Symbol, bool) {
+	defer func(outer *ast.QualifiedName) { r.startedFor = outer }(r.startedFor)
+	r.startedFor = qn
+	return r.resolveQualified(scope, qn, hide)
 }
 
 // aliasScope returns the scope in which an alias's target should be resolved:

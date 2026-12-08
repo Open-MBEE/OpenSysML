@@ -31,11 +31,25 @@ func (r *Resolver) LookupName(scope *symbols.Scope, name string) (*symbols.Symbo
 // imports are still consulted, so a perform statement's borrowed name does not
 // hide the action its owner inherits from its type.
 func (r *Resolver) walkUnqualifiedHiding(scope *symbols.Scope, name string, hide *refFilter) resolution {
+	return r.walkUnqualifiedReading(scope, name, hide, false)
+}
+
+// walkUnqualifiedReading is walkUnqualifiedHiding which, with started, reads a start marker as the
+// member it starts at as the namespace bearing it has it; one that has none does not bind the name.
+func (r *Resolver) walkUnqualifiedReading(scope *symbols.Scope, name string, hide *refFilter, started bool) resolution {
+	read := func(ns, sym *symbols.Symbol) (*symbols.Symbol, bool) {
+		if !started {
+			return sym, true
+		}
+		return r.startedMember(ns, sym, nil)
+	}
 	// Each namespace answers with all its memberships, inherited and imported ones
 	// too, before the one around it is asked (KerML 8.2.3.5.4).
 	for s := scope; s != nil; s = s.Parent() {
 		if sym, ok := r.localBinding(s, name, hide); ok {
-			return resolution{sym: sym, ok: true}
+			if sym, ok = read(r.scopeOwner(s), sym); ok {
+				return resolution{sym: sym, ok: true}
+			}
 		}
 
 		if sym, ok := r.acceptPayload(s, name); ok && !hide.hides(sym) {
@@ -49,13 +63,17 @@ func (r *Resolver) walkUnqualifiedHiding(scope *symbols.Scope, name string, hide
 		owner := r.scopeOwner(s)
 		sym, ok, missed := r.visibleMemberReading(owner, name, hide)
 		if ok {
-			return resolution{sym: sym, ok: true}
+			if sym, ok = read(owner, sym); ok {
+				return resolution{sym: sym, ok: true}
+			}
 		}
 		// Only the imports of s itself were read: an owner may hold another namespace.
 		missed = missed && owner != nil && owner.Scope == s
 
 		if sym, ok := r.importedName(s, name, hide, missed); ok {
-			return resolution{sym: sym, ok: true}
+			if sym, ok = read(nil, sym); ok {
+				return resolution{sym: sym, ok: true}
+			}
 		}
 	}
 	if root := rootOf(scope); root != nil {

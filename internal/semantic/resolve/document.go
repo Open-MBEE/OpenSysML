@@ -1284,11 +1284,11 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 		return
 	case *ast.Package:
 		r.Leave()
-		r.resolveQualified(scope, qn, hide)
+		r.resolveStarted(scope, qn, hide)
 		return
 	default:
 		r.Leave()
-		r.resolveQualified(scope, qn, hide)
+		r.resolveStarted(scope, qn, hide)
 		return
 	}
 
@@ -1384,10 +1384,10 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 	if redefines {
 		// A redefinition target the generals lack is looked up from the enclosing
 		// namespace outward; the owning type's own scope is never consulted.
-		r.resolveQualified(scope.Parent(), qn, hide)
+		r.resolveStarted(scope.Parent(), qn, hide)
 		return
 	}
-	r.resolveQualified(scope, qn, hide)
+	r.resolveStarted(scope, qn, hide)
 }
 
 // resolveRedefinedChain resolves a redefinition target written as a feature

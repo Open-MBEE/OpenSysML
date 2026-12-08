@@ -25,15 +25,9 @@ func (r *Resolver) walkQualified(scope *symbols.Scope, qn *ast.QualifiedName, hi
 	// unqualified lookup (including imports), not just outward scope lookup.
 	// Fall back to normal qualified lookup if scope is nil.
 	if len(qn.Parts) == 1 && !qn.Global && scope != nil {
-		res := r.walkUnqualifiedHiding(scope, qn.Parts[0].Text, hide)
+		res := r.walkUnqualifiedReading(scope, qn.Parts[0].Text, hide, r.startedFor == qn)
 		if res.ok {
 			res.sym = r.resolvedPart(qn, 0, res.sym)
-		}
-		if res.ok && r.aliasFor == qn && symbols.IsFirstMarker(res.sym) {
-			res.sym, res.ok = r.startedMember(r.namespaceReached(scope, qn, res.sym), res.sym, nil)
-			if res.ok {
-				res.sym = r.resolvedPart(qn, 0, res.sym)
-			}
 		}
 		if !res.ok || r.AliasNamesNothing(res.sym) {
 			r.unresolved(scope, qn)
@@ -102,7 +96,7 @@ func (r *Resolver) walkQualifiedTail(scope *symbols.Scope, qn *ast.QualifiedName
 		if !ok {
 			return resolution{nil, false}
 		}
-		if i == last && r.aliasFor == qn {
+		if i == last && r.startedFor == qn {
 			if all = r.startMarkerMembers(cur, all, hide); len(all) == 0 {
 				r.unresolvedMember(scope, qn, cur, i)
 				return resolution{nil, false}
