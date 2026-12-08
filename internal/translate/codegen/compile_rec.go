@@ -157,6 +157,13 @@ func (c *Compiler) collectionKind(sym *symbols.Symbol) (bool, string) {
 	return true, ""
 }
 
+// orderedCollection reports a Collection whose positions are its elements'.
+func (c *Compiler) orderedCollection(sym *symbols.Symbol) bool {
+	return slices.ContainsFunc(c.model.AllSupertypes(sym), func(s *symbols.Symbol) bool {
+		return c.name(s) == "Collections::OrderedCollection"
+	})
+}
+
 // untypedElements refuses a Collection that leaves `elements` as the library declares it.
 func untypedElements(r *Record) string {
 	return fmt.Sprintf("type %s does not type its elements; redefine `elements` with the type they have", r.Name)

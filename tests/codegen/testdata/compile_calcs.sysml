@@ -921,6 +921,12 @@ package Compiled {
 			return : Boolean[0..*] nonunique = (s.elements === t.elements, s.elements === xs, xs === s.elements, s.elements !== xs,
 				s.elements === r.elements, one.elements === a, a === one.elements, one.elements === (a, a)->excluding(0), s.elements == xs);
 		}
+		calc def ListIndexed { in a : Integer; in i : Integer; attribute l : IntList = new IntList(elements = (a, a, 6));
+			return : Integer[0..*] nonunique = (l#(i), new Ordered(elements = (9, a))#(i), new Holder2(list = l).list#(i) + 1);
+		}
+		attribute def Holder2 { attribute list : IntList; }
+		calc def ListIndexedEmpty { in i : Integer; attribute l : IntList = new IntList(elements = null); return : Integer = l#(i); }
+		calc def BagIndexed { in a : Integer; in i : Integer; attribute g : IntBag = new IntBag(elements = (a, 6)); attribute x = g#(i); return : Integer = x.elements#(2); }
 		calc def Looped { in n : Integer; attribute total : Integer = 0; attribute i : Integer = 0; while i < n { assign total := total + CollectionFunctions::size(new IntSet(elements = (i, i % 3, 7, i))); assign i := i + 1; } return : Integer = total; }
 	}
 }

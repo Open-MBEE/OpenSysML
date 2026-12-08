@@ -460,6 +460,8 @@ var compiledCases = []compiledCase{
 	{"Coll::OrderedRepeats", []string{"2", "3"}}, {"Coll::OrderedRepeats", []string{"2", "2"}},
 	{"Coll::Looped", []string{"50"}},
 	{"Coll::SetIdentity", []string{"2"}}, {"Coll::SetIdentity", []string{"7"}},
+	{"Coll::ListIndexed", []string{"2", "1"}}, {"Coll::ListIndexed", []string{"2", "2"}}, {"Coll::ListIndexed", []string{"2", "3"}}, {"Coll::ListIndexedEmpty", []string{"1"}},
+	{"Coll::BagIndexed", []string{"2", "1"}},
 }
 
 // transcendental calcs call libm functions whose last bit is the library's, so the

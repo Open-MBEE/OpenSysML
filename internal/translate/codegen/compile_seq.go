@@ -236,6 +236,10 @@ func (fc *funcCompiler) compileIndex(n *ast.IndexExpr) (Expr, error) {
 	if err != nil {
 		return nil, err
 	}
+	if t := x.Type(); t.Scalar() && t.IsRec() && t.Rec.elements >= 0 && fc.c.orderedCollection(t.Rec.sym) {
+		// `col#(i)` over an OrderedCollection addresses its elements (CollectionFunctions::'#').
+		x = fc.collectionElementsOf(x)
+	}
 	seq, err := fc.toMany(x, x.Type().Seq(), "the operand of '#'")
 	if err != nil {
 		return nil, err
