@@ -77,6 +77,11 @@ jobs:
       # The record is complete once every root was exported, whether or not the figures still match the baseline.
       - name: Derived-property differential records the pilot's export
         id: record
+        # The same bound the pull-request job runs under: unbounded, the examples root with its
+        # implied relationships included peaks near 14 GB beside the pilot's JVM.
+        env:
+          GOMEMLIMIT: 9GiB
+          GOGC: '50'
         run: go run -C tools ./cmd/pilot-apijson-diff -check -pilot-record build/pilot-apijson-record
 
       - name: Save the recorded pilot export
