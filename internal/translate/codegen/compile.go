@@ -63,6 +63,9 @@ type Compiler struct {
 	// stable; fnSlots are the cases each function-typed slot is widened to.
 	fns     fnTables
 	fnSlots map[slot]*FnSet
+	// sets is set once a set is read: a sequence-holding feature then holds one
+	// written to it as the sequence of its members.
+	sets bool
 	// pass counts the passes, so a closure case met in an earlier one is known.
 	pass int
 }
@@ -177,6 +180,8 @@ type binding struct {
 	r      Range
 	m      Mult
 	unique bool
+	// local is a body-local variable, which keeps a set bound to it a set.
+	local bool
 	// shaped holds a parameter or result in the shape its multiplicity gives it (Held).
 	shaped  bool
 	inline  Expr
@@ -746,6 +751,12 @@ func (fc *funcCompiler) valueType(typ *symbols.Symbol) (Type, Range, string) {
 		return RecType(r), RangeAny, ""
 	}
 	t, r, ok := scalarType(fc.c.name(typ))
+	if !ok && collectionKinds[fc.c.name(typ)] {
+		return TypeInvalid, RangeAny, fmt.Sprintf("type %s holds elements of any type; a compiled collection is a definition specializing it that redefines `elements` with the type they have", fc.c.name(typ))
+	}
+	if !ok && fc.c.name(typ) == "Quantities::TensorQuantityValue" {
+		return TypeInvalid, RangeAny, fmt.Sprintf("type %s holds quantities, and a quantity with a unit has no native layout", fc.c.name(typ))
+	}
 	if !ok {
 		return TypeInvalid, RangeAny, fmt.Sprintf("type %s is not Integer, Real, Boolean, String or an enumeration", fc.c.name(typ))
 	}
@@ -968,6 +979,7 @@ func (fc *funcCompiler) compileDeclare(s lower.Declare) ([]Stmt, error) {
 			return nil, fc.unsupported(fmt.Sprintf("attribute %s has neither a type nor a value", s.Name))
 		}
 		declared.t = declared.t.Seq()
+		declared.local = true
 		fc.c.collections = true
 		fc.env.bind(s.Name, declared)
 		return []Stmt{Declare{Name: s.Name, T: declared.t}}, nil
@@ -992,7 +1004,8 @@ func (fc *funcCompiler) compileDeclare(s lower.Declare) ([]Stmt, error) {
 		declared.t = declared.t.Seq()
 		fc.c.collections = true
 	}
-	checked := binding{t: declared.t, r: declared.r, m: MultAny, unique: declared.unique, slot: declared.slot}
+	declared.local = true
+	checked := binding{t: declared.t, r: declared.r, m: MultAny, unique: declared.unique, slot: declared.slot, local: true}
 	if multStated {
 		checked.m = declared.m
 	}
@@ -1828,7 +1841,7 @@ func (fc *funcCompiler) finishCalcCall(callee *Func, args []Arg) (Expr, error) {
 // chosen from the operand types, as the interpreter's kind-preserving functions are.
 func (fc *funcCompiler) compileLibCall(n *ast.InvocationExpr, fqn string) (Expr, error) {
 	if op, realAgg, ok := seqOpByName(fqn); ok {
-		return fc.compileSeqCall(n, op, realAgg)
+		return fc.compileSeqCall(n, op, realAgg, fqn)
 	}
 	switch fqn {
 	case sampleCalc:
