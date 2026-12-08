@@ -230,6 +230,9 @@ type Resolver struct {
 	// importTargets are; leadOf is the import whose target is being resolved.
 	importLeads map[*ast.Import]*symbols.Symbol
 	leadOf      *ast.Import
+	// startedFor is the reference being resolved that reads a `first x;` start marker as the
+	// member it starts at: an alias target or a redefinition target (resolveStarted).
+	startedFor *ast.QualifiedName
 	// leadPassed holds once the leading segment of leadOf's target was looked
 	// up past another import that is resolving and may yet bind it.
 	leadPassed bool

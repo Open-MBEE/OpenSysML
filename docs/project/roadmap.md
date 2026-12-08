@@ -594,10 +594,11 @@ constraints and requirements, documents, actions, state machines, embedding. Pha
    computes Integers exactly at any size, as the interpreter and the Go target do (#2312), and
    keeps a String, a sequence or a function value in a closure or a record (#2296). What the
    compiler still refuses, by the same record: a record as the compiled calc's own parameter or
-   result, a `Collections::Set` or any other collection object, a `TensorQuantityValue`, library
+   result, a `TensorQuantityValue`, library
    functions over quantities and units, an enumeration that specializes another type, and the
    interpreter's `Array`/`NumericalVector`/`VectorQuantity` kinds (#883) until they have a native
-   layout (X7). Quantities with units are what stands between "a calc compiles" and "an analysis
+   layout. A collection object compiles once its definition types its `elements`, a `Set`'s as a
+   native set (X7). Quantities with units are what stands between "a calc compiles" and "an analysis
    case compiles" (A1).
 2. **The step budget (landed).** A compiled program carries the interpreter's counter: the typed
    IR's `Steps` node spends, on each compiled node, the steps the interpreter spends on its source
@@ -1815,8 +1816,8 @@ evaluator refused outright — the unary `~` — was adjudicated abstract-only r
 value, KerML 1.0 §8.2.5.8.1 marking it undefined and the checker now warning on its use
 ([bitwise-complement.md](bitwise-complement.md)). What follows is
 measured against `runtime/eval.go` and `bin/sysml` at this baseline: each landed item is stated
-with what it leaves, and what is still open in the track is X7's native layout, and X8's
-round trip over every RDF expression-tree form.
+with what it leaves, and what is still open in the track is X7's native tensor layout, which
+waits on N2.1's quantities, and X8's round trip over every RDF expression-tree form.
 
 ## X1 — constructors: `new Pt(1, 2)` as a value (landed)
 
@@ -1918,7 +1919,7 @@ compilation refuses a calc that binds or applies a function value with a typed e
 against `bin/sysml -compile` at this baseline). It is not an arbitrary closure over statements,
 and was not meant to be.
 
-## X7 — tensors and set-producing expressions (values and RDF landed; native layout open)
+## X7 — tensors and set-producing expressions (values, RDF and the native set landed; the native tensor waits on quantities)
 
 The representation decisions are all taken. Since #883 a `Collections::Array` is a `ValArray`
 with its dimensions and row-major elements, a `NumericalVectorValue` a `ValVector`, and a
@@ -1946,9 +1947,17 @@ with `sysx:sourceText` stripped, the structural predicates carry the round trip 
 model read back evaluates to
 sets equal regardless of the order their members were written in and to tensors of the same shape
 and components, and no `sysx:` term beyond what every other expression already uses appears
-(`set_tensor_rdf_test.go`). **What remains open** is the native half only: neither value compiles
-natively — `sysml -compile` refuses a calc that uses one with a typed error naming the type
-(confirmed at this baseline). Still last in the track, and now only that half.
+(`set_tensor_rdf_test.go`). **The native set landed**: a definition specializing `Collection`, `OrderedCollection`,
+`UniqueCollection`, `Bag`, `Set`, `OrderedSet` or `List` that types its `elements` compiles, a
+`Set`'s and a `UniqueCollection`'s `elements` as a third shape of the compiled collection value
+that holds each member once in the interpreter's canonical order, with membership, size, equality
+by members and the set-to-sequence conversions at bindings agreeing with the interpreter on both
+backends ([native-compilation.md](native-compilation.md), *Collections*). **What remains open** is
+the native tensor: its components are quantities, and no quantity with a unit has a native layout
+yet, so `sysml -compile` refuses a `TensorQuantityValue` with a typed error saying so. That is not
+separable work — it follows N2.1's quantities and units, and is recorded there. Also still
+refused, each by name: a library collection type used directly or a specialization that leaves
+`elements` untyped, a set of records, and `Map`/`Array` specializations.
 
 ## X8 — static element types through collection bodies (landed), and the two harnesses (the pilot differential's in place; the RDF round trip partial)
 
@@ -3774,7 +3783,8 @@ W and P are closed (P7 withdrawn); every pull request the previous refresh liste
   makes (I9, #2852); and the cells [client-parity.md](../reference/client-parity.md) states *not
   bound*, worked per client as a program needs them. Client parity itself is closed.
 - **Track X** — X8's round trip over every RDF expression-tree form (partial; the pilot
-  differential's half is in place) and X7's native layout for sets and tensors.
+  differential's half is in place) and X7's native tensor layout, which follows N2.1's
+  quantities and units. X7's native set and collection layout landed.
 - **Track N** — N2.1's remainder (a record as a compiled calc's parameter or result, quantities
   and units, the collection and tensor kinds), N2.3 (the rest of the library), N2.4 (the C ABI),
   N2.5 (packaging) and the whole-model phases.
@@ -3808,8 +3818,8 @@ in the six steps has started, so the order stands with that step shortened.
    as Julia and MATLAB do; then the C client over `libcurl`. The C *ABI* half of I4 is not
    here — it is step 6.
 2. **X8's RDF round trip, then X7's native layout** — a round trip over every RDF
-   expression-tree form, so every later expression item is measured; the set and tensor native
-   layouts when something needs them.
+   expression-tree form, so every later expression item is measured; the tensor's native
+   layout with N2.1's quantities (the set's landed).
 3. **D13's items 1, 3 and 4, then D8's instance profile** — the migration's units (L5's symbol
    table is in place), stable re-migration identity over the element identity annotations, then
    the TMT re-measurement that lifts its notice; the instance-graph profile over the metaclass
@@ -3860,7 +3870,7 @@ which segment it bumps is the release checklist's decision, recorded there (`CON
   are recorded; E3 and E5 are closed by record and no work follows them.
 - **Track X.** X2–X6, X7's values, X8's typing and X8's pilot differential landed. What is
   left, in order: X8's round trip over every RDF expression-tree form so every later X item is
-  measured, then X7's native layout — step 2 above.
+  measured, then X7's native tensor layout once quantities have one — step 2 above.
 - **Track A, Q.** Closed: A7, A4 and A8 and Q2's query side, Q3 and Q5 all landed, Q5 whole in
   `v0.12.0`.
 - **Track V.** Work the 136 specification-stated constraints that are not implemented, a clause
