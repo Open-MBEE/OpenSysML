@@ -464,7 +464,9 @@ definition, in a mixed rendering) is drawn once; a `Route` of an edge that moves
 the role it ended at was placed elsewhere than the node kept, where its waypoints would lead to
 the place left. The node kept stays a node when a tree folds
 members into compartment rows (`compartments=most`), since a row of one case could not carry the
-associations of the others. The merge is made on the rendering before any
+associations of the others. A draw.io export records the drawing among
+its render options, and its import is read against the view rendered with that drawing, so a
+shared export edited in draw.io imports the edits made and nothing else. The merge is made on the rendering before any
 form is written, so every form, the diagram data and a document's diagrams agree. A run's drawing
 is unchanged.
 

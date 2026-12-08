@@ -375,3 +375,29 @@ func TestSharedRolesDropRoutesToAnotherPlace(t *testing.T) {
 		t.Error("sharing roles changed the rendering it was asked of")
 	}
 }
+
+// A draw.io file records the role drawing it was exported with, and its import is read against
+// that drawing whatever the import asks for: a shared export reimported unedited imports nothing.
+func TestSharedRolesExportImportsAgainstItsOwnDrawing(t *testing.T) {
+	const view = "UseCasePkg::caseView"
+	rendering := render(t, "shared-roles.sysml", view)
+	for _, exported := range []Roles{RolesShared, RolesSeparate} {
+		out, err := rendering.WriteWith(FormDrawio, Options{Roles: exported})
+		if err != nil {
+			t.Fatal(err)
+		}
+		file, err := ReadDrawio([]byte(out), view)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, asked := range []Roles{"", RolesSeparate, RolesShared} {
+			imp, err := rendering.ImportDrawio(file, Options{Roles: asked})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(imp.Edits)+len(imp.Unmatched)+len(imp.Deleted) != 0 {
+				t.Errorf("%s export imported with roles %q: edits %+v unmatched %v deleted %v", exported, asked, imp.Edits, imp.Unmatched, imp.Deleted)
+			}
+		}
+	}
+}
