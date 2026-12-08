@@ -3,6 +3,7 @@ package export_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -395,5 +396,58 @@ func TestAPIJSONWrittenFeatureChainEndingAtAnUntypedFeatureStatesItsType(t *test
 		if !bytes.Equal(chain, last) {
 			t.Errorf("include implied %v: the chain states type %s, its last chaining feature %s", implied, chain, last)
 		}
+	}
+}
+
+// A graph read from a document can end one written chain at another that ends back at it; neither
+// then has a last chaining feature to take its types from, and the document is still written.
+func TestAPIJSONWrittenFeatureChainsEndingAtEachOtherAreWritten(t *testing.T) {
+	const src = `package P {
+	part def C {
+		attribute n;
+	}
+	part def D {
+		part c : C;
+	}
+	part d : D;
+	attribute v = d.c.n;
+	attribute w = d.c.n;
+}
+`
+	graph, err := convert.ModelGraph([]convert.Input{{Name: "p.sysml", Data: []byte(src)}}, convert.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := export.WriteAPIJSONWithOptions(graph, export.APIJSONOptions{Interchange: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var elements []map[string]any
+	if err := json.Unmarshal(document, &elements); err != nil {
+		t.Fatal(err)
+	}
+	ends := map[string]string{
+		"P__v_pvalue_ptargetFeature_pfc1": "P__w_pvalue_ptargetFeature",
+		"P__w_pvalue_ptargetFeature_pfc1": "P__v_pvalue_ptargetFeature",
+	}
+	crossed := 0
+	for _, element := range elements {
+		if end, ok := ends[fmt.Sprint(element["@id"])]; ok {
+			element["chainingFeature"] = map[string]any{"@id": end}
+			crossed++
+		}
+	}
+	if crossed != len(ends) {
+		t.Fatalf("crossed %d chainings, want %d", crossed, len(ends))
+	}
+	if document, err = json.Marshal(elements); err != nil {
+		t.Fatal(err)
+	}
+	read, err := export.ReadAPIJSON(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := export.WriteAPIJSONWithOptions(read, export.APIJSONOptions{Interchange: true}); err != nil {
+		t.Fatal(err)
 	}
 }
