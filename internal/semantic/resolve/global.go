@@ -51,37 +51,40 @@ func (r *Resolver) globalMembers(segments []string) []*symbols.Symbol {
 		if r.AliasNamesNothing(cur) {
 			return nil
 		}
-		all = r.startMarkerMembers(cur, r.membersNamed(nil, cur, name, false, nil))
+		all = r.startMarkerMembers(cur, r.membersNamed(nil, cur, name, false, nil), nil)
 	}
 	return all
 }
 
 // startMarkerMembers is found, the members of cur a name reaches, with each `first x;` start marker
-// replaced by the member its name reaches, which the marker is a Membership of (SysML.xtext
-// InitialNodeMember): that member as cur has it, so one cur redefines is its redefiner or nothing.
-func (r *Resolver) startMarkerMembers(cur *symbols.Symbol, found []*symbols.Symbol) []*symbols.Symbol {
+// replaced by the member it starts at as cur has it (startedMember).
+func (r *Resolver) startMarkerMembers(cur *symbols.Symbol, found []*symbols.Symbol, hide *refFilter) []*symbols.Symbol {
 	if !slices.ContainsFunc(found, symbols.IsFirstMarker) {
 		return found
 	}
 	var members []*symbols.Symbol
 	for _, sym := range found {
-		if symbols.IsFirstMarker(sym) {
-			var ok bool
-			if node, isNode := sym.Decl.(*ast.InitialNode); isNode {
-				sym, ok = r.ResolveInitial(sym.OwnerScope, node)
-			} else {
-				sym, ok = r.ResolveInitialMember(sym.OwnerScope, sym.Name)
-			}
-			if ok && sym != nil && sym.OwnerScope != cur.Scope {
-				sym, ok = r.inheritedAsFrom(cur, sym, nil)
-			}
-			if !ok || sym == nil {
-				continue
-			}
-		}
-		if !slices.Contains(members, sym) {
+		if sym, ok := r.startedMember(cur, sym, hide); ok && !slices.Contains(members, sym) {
 			members = append(members, sym)
 		}
 	}
 	return members
+}
+
+// startedMember is sym, or for a `first x;` start marker the member it starts at as cur has it:
+// the marker is a Membership of that member (SysML.xtext InitialNodeMember), no member of its name.
+func (r *Resolver) startedMember(cur, sym *symbols.Symbol, hide *refFilter) (*symbols.Symbol, bool) {
+	if !symbols.IsFirstMarker(sym) {
+		return sym, sym != nil
+	}
+	var ok bool
+	if node, isNode := sym.Decl.(*ast.InitialNode); isNode {
+		sym, ok = r.ResolveInitial(sym.OwnerScope, node)
+	} else {
+		sym, ok = r.ResolveInitialMember(sym.OwnerScope, sym.Name)
+	}
+	if ok && sym != nil && cur != nil && sym.OwnerScope != cur.Scope {
+		sym, ok = r.inheritedAsFrom(cur, sym, hide)
+	}
+	return sym, ok && sym != nil
 }

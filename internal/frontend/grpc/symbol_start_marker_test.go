@@ -117,6 +117,36 @@ func TestSymbolOfAnInheritedStartMarkerNameReadsWhatTheTypeInherits(t *testing.T
 	}
 }
 
+// An unqualified redefinition or subsetting of the name an inherited start marker bears targets
+// the member the marker starts at, so the model is valid and reads as without the marker.
+func TestSymbolOfARedefinitionOfAnInheritedStartMarkerName(t *testing.T) {
+	const inherited = `action def Base { action a; } action def Mid :> Base { first a; } `
+	wantQualifiedSymbols(t, []namedSymbol{
+		{inherited + `action def D :> Mid { action b :>> a; }`, "P::D::a", ""},
+		{inherited + `action def D :> Mid { action b :>> a; }`, "P::D::b", "P::D::b"},
+		{inherited + `action def D :> Mid { action a :>> a; }`, "P::D::a", "P::D::a"},
+		{inherited + `action def D :> Mid { action b :> a; }`, "P::D::a", "P::Base::a"},
+	})
+}
+
+type namedSymbol struct{ model, id, want string }
+
+// wantQualifiedSymbols reads each id by qualified name in its model, wrapped in package P and
+// free of diagnostics; an empty want is a symbol not found.
+func wantQualifiedSymbols(t *testing.T, cases []namedSymbol) {
+	t.Helper()
+	for _, c := range cases {
+		r := parseForElementProperties(t, "package P { "+c.model+" }")
+		resp, err := r.srv.GetSymbol(t.Context(), &pb.GetSymbolRequest{ModelHash: r.hash, SymbolId: c.id, Lookup: pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME})
+		if err != nil {
+			t.Fatalf("GetSymbol(%s): %v", c.id, err)
+		}
+		if got := resp.GetSymbol().GetId(); got != c.want || (c.want == "") != (resp.Error == "symbol not found: "+c.id) {
+			t.Errorf("%s\n\t%s = %q, error %q, want %q", c.model, c.id, got, resp.Error, c.want)
+		}
+	}
+}
+
 func (r *elementPropertiesReader) readAs(element string, lookup pb.LookupKind, properties ...string) *pb.GetElementPropertiesResponse {
 	r.t.Helper()
 	resp, err := r.srv.GetElementProperties(r.t.Context(), &pb.GetElementPropertiesRequest{

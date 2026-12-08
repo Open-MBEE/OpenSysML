@@ -1305,6 +1305,10 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 		var candidates []*symbols.Symbol
 		for _, parentSym := range parents {
 			sym, ok := r.featureOf(parentSym, featureName, walk)
+			// A start marker bears the name of the member it starts at, as the parent has it.
+			if ok {
+				sym, ok = r.startedMember(parentSym, sym, hide)
+			}
 			if !ok {
 				continue
 			}
@@ -1321,7 +1325,9 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 		if sym, ok := r.lookupContributedMember(owner, featureName, hide); ok &&
 			visibleAsInheritedMember(owner, sym) {
 			if sym, ok = r.inheritedAsFrom(owner, sym, hide); ok {
-				candidates = append(candidates, sym)
+				if sym, ok = r.startedMember(owner, sym, hide); ok {
+					candidates = append(candidates, sym)
+				}
 			}
 		}
 		if sym := r.preferRedefining(candidates); sym != nil {
