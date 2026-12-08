@@ -1475,10 +1475,14 @@ func (idx *Index) wildcardTargetAt(key string) (string, bool) {
 	// the root key names, by a short name too, or the one the namespace is declared under.
 	replaced := idx.rootReplaced(key)
 	for _, sym := range idx.fqn.at(key) {
-		if declared, ok := idx.declaredAt.get(sym); idx.bundled(sym) && (replaced || (ok && idx.rootReplaced(declared))) {
+		if declared, ok := idx.declaredAt.get(sym); idx.bundled(sym) && ((replaced && !imported.has(sym)) || (ok && idx.rootReplaced(declared))) {
 			continue
 		}
 		if imported.has(sym) {
+			// One a loaded document brought under the replaced root is that root's to pass on.
+			if replaced && idx.bundled(sym) && !idx.loadedClaim(key, sym) {
+				continue
+			}
 			reexports++
 			soleImported = sym
 			continue

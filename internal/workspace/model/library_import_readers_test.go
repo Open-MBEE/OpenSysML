@@ -86,3 +86,13 @@ func TestImportOfALoadedRootOfALibraryShortNameIsRead(t *testing.T) {
 	ws.Open("file:///a.sysml", []byte("package USCU { part def Own; } package M { public import USCU::*; }"), 1)
 	namedCounts(t, ws, "short name", map[string]int{"M::Own": 1, "USCU::Own": 1, "M::'ft'": 0})
 }
+
+// A namespace of another library that a loaded root of a library name re-exports is one an
+// import reads through that root.
+func TestImportThroughALoadedRootOfALibraryNameReexportingAnotherLibraryIsRead(t *testing.T) {
+	ws := NewWorkspace()
+	ws.Open("file:///a.sysml", []byte("package ScalarValues { public import NPR7120::*; }"+
+		" package M { public import ScalarValues::KeyDecisionPoints::UncoupledAndLooselyCoupledProgram::*; }"+
+		" package N { public import ScalarValues::KeyDecisionPoints::*; }"), 1)
+	namedCounts(t, ws, "another library's namespace", map[string]int{"M::ProgramKDP0": 1, "N::UncoupledAndLooselyCoupledProgram": 1, "M::Real": 0})
+}

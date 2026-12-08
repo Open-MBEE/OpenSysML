@@ -612,6 +612,16 @@ func (idx *Index) loadedDocument(doc string) bool {
 	return !idx.IsLibraryDocument(doc) || idx.LibraryDocumentOf(doc).StandIn
 }
 
+// loadedClaim reports whether a loaded document's import brought sym to fqn.
+func (idx *Index) loadedClaim(fqn string, sym *Symbol) bool {
+	for doc := range idx.reexportDocs.at(reexportKey{fqn: fqn, sym: sym}) {
+		if idx.loadedDocument(doc) {
+			return true
+		}
+	}
+	return false
+}
+
 // withoutReplaced drops from the members of prefix those only a library declares or brings
 // there, when a loaded declaration replaces the library's of prefix's root namespace.
 func (idx *Index) withoutReplaced(prefix string, children []*Symbol, all bool) []*Symbol {
