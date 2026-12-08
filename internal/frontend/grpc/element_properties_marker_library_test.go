@@ -20,14 +20,14 @@ func TestElementPropertiesReadAStartMarkerUnderALibraryWithoutMembership(t *test
 	action def Base { action step; }
 	action def Derived :> Base { first step; }
 }`)
-	resp := r.read("P::Derived::step", "memberElement")
+	resp := r.read("P::Derived::@0", "memberElement")
 	if resp.Error != "" {
-		t.Fatalf("GetElementProperties(P::Derived::step): %s", resp.Error)
+		t.Fatalf("GetElementProperties(P::Derived::@0): %s", resp.Error)
 	}
 	if resp.Element.GetMetaclass() != "Membership" {
-		t.Errorf("P::Derived::step metaclass = %q, want Membership", resp.Element.GetMetaclass())
+		t.Errorf("P::Derived::@0 metaclass = %q, want Membership", resp.Element.GetMetaclass())
 	}
 	if values := resp.Properties[0].Values; len(values) != 1 || values[0].GetElement().GetQualifiedName() != "P::Base::step" {
-		t.Errorf("P::Derived::step memberElement = %v, want P::Base::step", values)
+		t.Errorf("P::Derived::@0 memberElement = %v, want P::Base::step", values)
 	}
 }
