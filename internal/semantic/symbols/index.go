@@ -229,6 +229,8 @@ type gateRoute struct {
 type nsChange struct {
 	gained bool
 	lost   bool
+	// replaced marks a root namespace a loaded declaration began or ceased to replace a library's under.
+	replaced bool
 }
 
 type directChildrenKey struct {
@@ -645,7 +647,8 @@ func (idx *Index) importersToRefresh(changed map[string]nsChange, deriveOnly boo
 		// It is stale when an import names another namespace than it did, or when a
 		// namespace it read members from — then or now — lost some.
 		stale := !sameImports(last, named) ||
-			lostMembers(changed, last) || lostMembers(changed, named)
+			lostMembers(changed, last) || lostMembers(changed, named) ||
+			replacedRoot(changed, last) || replacedRoot(changed, named)
 		if stale {
 			if !deriveOnly {
 				purge = append(purge, pkgFQN)
@@ -738,6 +741,17 @@ func (idx *Index) resolveImports(pkgFQN string) []resolvedImport {
 // lostMembers reports whether any namespace these imports name lost a member,
 // or had one hidden again, since the last expansion. An unresolved import names
 // none: "" is the document root, which no import reads from.
+// replacedRoot reports whether an import reads a namespace at or below a root namespace
+// whose replacement of a library's changed, so what the import brings did too.
+func replacedRoot(changed map[string]nsChange, imports []resolvedImport) bool {
+	for _, imp := range imports {
+		if root, _, _ := strings.Cut(imp.fqn, fqnSeparator); imp.fqn != "" && changed[root].replaced {
+			return true
+		}
+	}
+	return false
+}
+
 func lostMembers(changed map[string]nsChange, imports []resolvedImport) bool {
 	for _, imp := range imports {
 		if imp.fqn != "" && changed[imp.fqn].lost {
@@ -1457,7 +1471,13 @@ func (idx *Index) wildcardTargetAt(key string) (string, bool) {
 	imported := idx.reexported.at(key)
 	owned, reexports := 0, 0
 	var soleOwned, soleImported *Symbol
-	for _, sym := range idx.fqn.at(key) {
+	syms := idx.fqn.at(key)
+	// A root namespace the workspace declares replaces the library's of its name, as for a reference.
+	replaced := idx.replacesLibrary(key, syms)
+	for _, sym := range syms {
+		if replaced && idx.bundled(sym) {
+			continue
+		}
 		if imported.has(sym) {
 			reexports++
 			soleImported = sym
@@ -1486,6 +1506,7 @@ func (idx *Index) register(fqn string, sym *Symbol) {
 	idx.link(fqn, sym)
 	parent, _ := splitFQN(fqn)
 	idx.markGained(parent)
+	idx.markReplaced(fqn, sym)
 }
 
 // link is register without noting the change to the parent namespace, for a
@@ -1594,6 +1615,7 @@ func (idx *Index) deregister(fqn string, sym *Symbol) {
 	}
 	parent, _ := splitFQN(fqn)
 	idx.markLost(parent)
+	idx.markReplaced(fqn, sym)
 }
 
 // markGained and markLost record how a namespace's direct members changed, which
@@ -3123,6 +3145,7 @@ func (idx *Index) importedChildren(prefix string, all bool) []*Symbol {
 	} else {
 		children = idx.LookupDirectChildrenFrom(prefix, "")
 	}
+	children = idx.withoutReplaced(prefix, children)
 	// Which children prefix declares, asked once each: the rest an import brought.
 	declared := make([]bool, len(children))
 	owns := 0

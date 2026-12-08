@@ -37,3 +37,21 @@ func TestImportedShortNameUnderAQuotedNamespaceIsRead(t *testing.T) {
 	ws.Open("file:///a.sysml", []byte("package P { part def <s> 'N::x'; } package 'P::N' { public import P::*; }"), 1)
 	namedCounts(t, ws, "quoted importer", map[string]int{"'P::N'::s": 1, "'P::N'::'N::x'": 1, "P::s": 1})
 }
+
+// An import naming a root namespace the workspace declares under a library's name reads
+// the loaded one, inside it and from another package; the library's members are not brought.
+func TestImportNamingALoadedRootOfALibraryNameIsRead(t *testing.T) {
+	ws := NewWorkspace()
+	ws.Open("file:///m.sysml", []byte("package M { public import ScalarValues::*; }"), 1)
+	namedCounts(t, ws, "library alone", map[string]int{"M::Real": 1, "M::Q": 0})
+
+	ws.Open("file:///a.sysml", []byte("package ScalarValues { package K { public import ScalarValues::W::*; } package W { part def Q; } part def Q; }"), 1)
+	namedCounts(t, ws, "loaded root", map[string]int{"ScalarValues::K::Q": 1, "ScalarValues::W::Q": 1, "M::Q": 1, "M::K": 1, "M::Real": 0})
+
+	ws.Open("file:///b.sysml", []byte("package ScalarValues { part def Q; }"), 1)
+	namedCounts(t, ws, "two loaded roots", map[string]int{"ScalarValues": 2, "M::Real": 0})
+
+	ws.Close("file:///b.sysml")
+	ws.Close("file:///a.sysml")
+	namedCounts(t, ws, "library again", map[string]int{"M::Real": 1, "M::Q": 0, "ScalarValues::K::Q": 0})
+}

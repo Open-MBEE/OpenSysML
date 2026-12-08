@@ -597,3 +597,36 @@ func (idx *Index) importedInto(namespace *Symbol, name string, sym *Symbol) bool
 	lookup := idx.nameLookup()
 	return lookup != nil && slices.Contains(lookup.read(namespace, name), sym)
 }
+
+// withoutReplaced drops from the members of prefix those only a library brings there,
+// when the workspace declares prefix's root namespace: its declaration replaces the library's.
+func (idx *Index) withoutReplaced(prefix string, children []*Symbol) []*Symbol {
+	if !idx.replacesLibrary(prefix, children) {
+		return children
+	}
+	loaded := func(doc string) bool { return !idx.IsLibraryDocument(doc) || idx.LibraryDocumentOf(doc).StandIn }
+	return slices.DeleteFunc(slices.Clone(children), func(child *Symbol) bool {
+		if idx.DeclaredIn(prefix, child) {
+			return !loaded(child.DocName)
+		}
+		for _, name := range []string{MemberName(child), child.ShortName} {
+			for doc := range idx.reexportDocs.at(reexportKey{fqn: joinFQN(prefix, name), sym: child}) {
+				if name != "" && loaded(doc) {
+					return false
+				}
+			}
+		}
+		return true
+	})
+}
+
+// markReplaced notes that a loaded declaration of a root namespace a library declares too
+// came or went under fqn: what an import reads at or below that root changed with it.
+func (idx *Index) markReplaced(fqn string, sym *Symbol) {
+	if strings.Contains(fqn, fqnSeparator) || idx.bundled(sym) || !slices.ContainsFunc(idx.fqn.at(fqn), idx.inLibrary) {
+		return
+	}
+	change := idx.dirtyNS[fqn]
+	change.replaced = true
+	idx.dirtyNS[fqn] = change
+}
