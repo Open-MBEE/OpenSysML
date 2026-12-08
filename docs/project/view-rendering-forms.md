@@ -460,7 +460,10 @@ of a requirement stay that requirement's. The node kept is the first in drawing 
 that role's source origin, takes the first `Layout` position and style any of the merged roles has,
 and is marked inherited only when every one of them is. An edge or a note at a merged role moves
 to the node kept, and an edge the merged roles each had alike (the typing of each by the one
-definition, in a mixed rendering) is drawn once; a `Route` of an edge that moves is kept unless
+definition, in a mixed rendering) is drawn once. A role that redefines the role of the case its
+own case specializes (`use case def C :> A { subject :>> m; }`) has that role's name and type, so
+the two are one node; the redefinition a tree draws between them would join that node to itself
+and is not drawn, and a note on it becomes a note on the node. A `Route` of an edge that moves is kept unless
 the role it ended at was placed elsewhere than the node kept, where its waypoints would lead to
 the place left. The node kept stays a node when a tree folds
 members into compartment rows (`compartments=most`), since a row of one case could not carry the

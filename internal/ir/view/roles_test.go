@@ -401,3 +401,70 @@ func TestSharedRolesExportImportsAgainstItsOwnDrawing(t *testing.T) {
 		}
 	}
 }
+
+// A role redefining the role of the case its own specializes agrees with it on kind, name and type, so the two are
+// one node; the redefinition a tree draws between them would join that node to itself, and is not drawn.
+func TestSharedRolesDropTheRedefinitionBetweenThem(t *testing.T) {
+	const model = `package S {
+	part def Machine; part def User;
+	use case def A { subject m : Machine; actor u : User; }
+	use case def C :> A { subject :>> m; actor :>> u; }
+}`
+	r, idx := loadSources(t, []string{"roles.sysml"}, [][]byte{[]byte(model)})
+	for _, kind := range []Kind{KindTree, KindCase, KindMixed} {
+		rendering, err := r.RenderExposed([]*symbols.Symbol{lookup(t, idx, "S")}, kind, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		plain, shared := rendering.DataWith(Options{}), rendering.DataWith(Options{Roles: RolesShared})
+		loops := 0
+		for _, edge := range plain.Edges {
+			if edge.From == edge.To {
+				loops++
+			}
+		}
+		if loops != 0 {
+			t.Fatalf("%s: the default draws %d edges from a node to itself", kind, loops)
+		}
+		names := map[string]string{}
+		drawn := map[string]int{}
+		for _, node := range shared.Nodes {
+			names[node.ID] = node.Name
+			drawn[node.Kind]++
+		}
+		if drawn["subject"] != 1 || drawn["actor"] != 1 {
+			t.Errorf("%s: shared draws %d subjects and %d actors, want 1 of each", kind, drawn["subject"], drawn["actor"])
+		}
+		cases := map[string]int{}
+		for _, edge := range shared.Edges {
+			if edge.From == edge.To {
+				t.Errorf("%s: shared draws a %s edge from %s to itself", kind, edge.Kind, names[edge.From])
+			}
+			for _, pair := range [][2]string{{edge.From, edge.To}, {edge.To, edge.From}} {
+				if role, of := names[pair[0]], names[pair[1]]; (role == "m" || role == "u") && (of == "A" || of == "C") {
+					cases[role+" of "+of]++
+				}
+			}
+		}
+		for _, want := range []string{"m of A", "m of C", "u of A", "u of C"} {
+			if cases[want] != 1 {
+				t.Errorf("%s: shared draws %d associations of %s, want 1", kind, cases[want], want)
+			}
+		}
+		if dropped := len(plain.Edges) - len(shared.Edges); kind == KindTree && dropped != 2 {
+			t.Errorf("tree: shared draws %d edges fewer than the default, want only the 2 redefinitions gone", dropped)
+		}
+		for _, form := range []Form{FormText, FormDot, FormMermaid, FormPlantUML, FormD2} {
+			if kind != KindTree && form == FormD2 {
+				continue
+			}
+			out, err := rendering.WriteWith(form, Options{Roles: RolesShared})
+			if err != nil {
+				t.Fatalf("%s: write %s: %v", kind, form, err)
+			}
+			if strings.Contains(out, "m --||> m") || strings.Contains(out, "u --||> u") {
+				t.Errorf("%s: %s draws a role redefining itself:\n%s", kind, form, out)
+			}
+		}
+	}
+}

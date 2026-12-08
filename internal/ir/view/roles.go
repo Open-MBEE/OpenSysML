@@ -172,8 +172,14 @@ func (r *Rendering) sharingRoles(roles Roles) *Rendering {
 		if elsewhere(edge.From) || elsewhere(edge.To) {
 			edge.Route = nil
 		}
+		apart := edge.From != edge.To
 		end(&edge.From)
 		end(&edge.To)
+		// An edge between two roles drawn as one, as the redefinition of a role by the role of a
+		// specializing case, would join the node to itself; the one node already says what it said.
+		if apart && edge.From == edge.To {
+			continue
+		}
 		key := edgeKey{edge.From, edge.To, edge.FromPort, edge.ToPort, edge.Label, edge.FromLabel, edge.ToLabel, edge.Name, edge.Kind}
 		if (fromMerged || toMerged) && drawn[key] {
 			continue
@@ -184,8 +190,14 @@ func (r *Rendering) sharingRoles(roles Roles) *Rendering {
 	out.Edges = slices.Clip(edges)
 	for i := range out.Notes {
 		end(&out.Notes[i].Anchor)
-		end(&out.Notes[i].EdgeFrom)
-		end(&out.Notes[i].EdgeTo)
+		note := &out.Notes[i]
+		apart := note.EdgeFrom != note.EdgeTo
+		end(&note.EdgeFrom)
+		end(&note.EdgeTo)
+		// A note on an edge between two roles drawn as one is a note on that node.
+		if apart && note.EdgeFrom == note.EdgeTo {
+			note.Anchor, note.EdgeFrom, note.EdgeTo = note.EdgeFrom, "", ""
+		}
 	}
 	return out
 }
