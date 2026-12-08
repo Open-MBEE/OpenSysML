@@ -227,3 +227,21 @@ func TestMembersOfAQuotedAndANestedNamespaceOfOneSpellingStayApart(t *testing.T)
 		}
 	}
 }
+
+// A name holding `::` does not make its member one of the namespace its first part spells:
+// the member is still read by its short name where that namespace imports it.
+func TestImportedShortNameOfAMemberNamedWithSeparatorsIsRead(t *testing.T) {
+	ws := NewWorkspace()
+	ws.Open("file:///a.sysml", []byte("package N { package M { public import N::*; } part def <s> 'M::Long'; }"), 1)
+	err := ws.Read(func(r *Reading) error {
+		for _, name := range []string{"N::M::s", "N::s", "N::'M::Long'", "N::M::'M::Long'"} {
+			if got := r.Index().LookupUniqueCandidates(name); len(got) != 1 || got[0].ShortName != "s" {
+				t.Errorf("%s names %d elements, want the one of short name s", name, len(got))
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

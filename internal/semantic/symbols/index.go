@@ -2982,10 +2982,10 @@ func (idx *Index) keyReadsAs(fqn string, sym *Symbol, segments []string) bool {
 		return false
 	}
 	// A symbol declared under a namespace of this spelling is read through its own owner alone.
-	declared := idx.declaredAt.at(sym)
-	owned := sym.Owner() != nil && declared[:max(lastSeparator(declared), 0)] == prefix
+	owner := sym.Owner()
+	owned := owner != nil && idx.declaredAt.at(owner) == prefix
 	return slices.ContainsFunc(idx.LookupQualifiedFrom(prefix, ""), func(namespace *Symbol) bool {
-		return (!owned || namespace == sym.Owner()) && idx.keyReadsAs(prefix, namespace, segments[:len(segments)-1])
+		return (!owned || namespace == owner) && idx.keyReadsAs(prefix, namespace, segments[:len(segments)-1])
 	})
 }
 
