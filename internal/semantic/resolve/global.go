@@ -78,17 +78,40 @@ func (r *Resolver) StartedMember(cur, sym *symbols.Symbol) (*symbols.Symbol, boo
 }
 
 func (r *Resolver) startedMember(cur, sym *symbols.Symbol, hide *refFilter) (*symbols.Symbol, bool) {
+	return r.startedMemberPast(cur, sym, hide, nil)
+}
+
+// startedMemberPast is startedMember with the markers already followed: a marker repeating the
+// one its owner inherits starts where that one does, as its owner has that member.
+func (r *Resolver) startedMemberPast(cur, sym *symbols.Symbol, hide *refFilter, past []*symbols.Symbol) (*symbols.Symbol, bool) {
 	if !symbols.IsFirstMarker(sym) {
 		return sym, sym != nil
 	}
-	var ok bool
-	if node, isNode := sym.Decl.(*ast.InitialNode); isNode {
-		sym, ok = r.ResolveInitial(sym.OwnerScope, node)
-	} else {
-		sym, ok = r.ResolveInitialMember(sym.OwnerScope, sym.Name)
+	if slices.Contains(past, sym) {
+		return nil, false
+	}
+	marker := sym
+	sym, ok := r.markerTarget(marker)
+	if ok && symbols.IsFirstMarker(sym) {
+		sym, ok = r.startedMemberPast(marker.OwnerScope.Owner(), sym, hide, append(past, marker))
 	}
 	if ok && sym != nil && cur != nil && sym.OwnerScope != cur.Scope {
 		sym, ok = r.inheritedAsFrom(cur, sym, hide)
 	}
 	return sym, ok && sym != nil
+}
+
+// markerTarget is what the name of a `first x;` start marker reaches in the body owning it: a
+// member of the body, else what the owner inherits, which is a general's marker where one bears it.
+func (r *Resolver) markerTarget(marker *symbols.Symbol) (*symbols.Symbol, bool) {
+	if node, isNode := marker.Decl.(*ast.InitialNode); isNode {
+		return r.ResolveInitial(marker.OwnerScope, node)
+	}
+	if marker.OwnerScope == nil || marker.Name == "" {
+		return nil, false
+	}
+	if sym, ok := memberPastLabels(marker.OwnerScope, marker.Name); ok {
+		return sym, true
+	}
+	return r.inheritedMember(marker.OwnerScope.Owner(), marker.Name)
 }

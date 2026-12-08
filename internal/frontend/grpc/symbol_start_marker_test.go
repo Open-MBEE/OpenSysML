@@ -174,3 +174,40 @@ func (r *elementPropertiesReader) readAs(element string, lookup pb.LookupKind, p
 	}
 	return resp
 }
+
+// A subtype repeating the start marker its general has starts at the same member: the name
+// reads that member through every marker, as the type asked has it.
+func TestSymbolOfARepeatedStartMarkerNameReadsTheMember(t *testing.T) {
+	const (
+		inherited = `action def Base { action a; } action def Mid :> Base { first a; } `
+		starts    = `action def Mid { first start; } action def D :> Mid { first start; } `
+	)
+	wantQualifiedSymbols(t, []namedSymbol{
+		{starts, "P::D::start", "Actions::Action::start"},
+		{starts, "P::Mid::start", "Actions::Action::start"},
+		{starts + `action def E :> D { first start; }`, "P::E::start", "Actions::Action::start"},
+		{starts + `action def E :> D { action c; }`, "P::E::start", "Actions::Action::start"},
+		{inherited + `action def Mid2 :> Mid { first a; }`, "P::Mid2::a", "P::Base::a"},
+		{inherited + `action def Mid2 :> Mid { first a; } action def E :> Mid2 { first a; }`, "P::E::a", "P::Base::a"},
+		{inherited + `action def Mid2 :> Mid { first a; } action def E :> Mid2 { action c; }`, "P::E::a", "P::Base::a"},
+		{starts + `alias e for D::start;`, "P::e", "Actions::Action::start"},
+		{inherited + `action def Mid2 :> Mid { first a; } alias e for Mid2::a;`, "P::e", "P::Base::a"},
+		{inherited + `action def Mid2 :> Mid { first a; } package Q { public import Mid2::a; }`, "P::Q::a", "P::Base::a"},
+		{inherited + `action def Mid2 :> Mid { first a; } action def E :> Mid2 { action b :>> a; }`, "P::E::a", ""},
+		{inherited + `action def Mid2 :> Mid { first a; } action def E :> Mid2 { action b :>> a; }`, "P::E::b", "P::E::b"},
+		{inherited + `action def Mid2 :> Mid { first a; action b :>> a; }`, "P::Mid2::a", ""},
+		{inherited + `action def Mid2 :> Mid { first a; action b :>> a; }`, "P::Mid2::b", "P::Mid2::b"},
+		{inherited + `action def Mid2 :> Mid { first a; } action def E :> Mid2 { action a :>> a; }`, "P::E::a", "P::E::a"},
+	})
+	for _, c := range []namedSymbol{
+		{starts, "P::D::start", "Actions::Action::start"},
+		{inherited + `action def Mid2 :> Mid { first a; }`, "P::Mid2::a", "P::Base::a"},
+	} {
+		r := parseForElementProperties(t, "package P { "+c.model+" }")
+		for _, lookup := range []pb.LookupKind{pb.LookupKind_LOOKUP_KIND_UNSPECIFIED, pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME} {
+			if got := r.readAs(c.id, lookup, "owner").GetElement().GetQualifiedName(); got != c.want {
+				t.Errorf("element %s (%v) = %q, want %q", c.id, lookup, got, c.want)
+			}
+		}
+	}
+}

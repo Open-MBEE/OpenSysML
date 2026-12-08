@@ -37,3 +37,41 @@ package R {
 		t.Errorf("%%metadata R::D::a:\n%s\nwant an unresolved reference", strings.Join(got, "\n"))
 	}
 }
+
+// A subtype repeating the start marker its general has starts at the same member, so the name
+// reads that member through every marker.
+func TestMetadataOfARepeatedStartMarkerNameReadsTheMember(t *testing.T) {
+	s := NewSession()
+	submitModel(t, s, `
+package P {
+    action def Mid { first start; }
+    action def D :> Mid { first start; }
+    action def E :> D { first start; }
+}
+package R {
+    action def Base { action a; }
+    action def Mid :> Base { first a; }
+    action def Mid2 :> Mid { first a; }
+    action def E :> Mid2 { action c; }
+    action def F :> Mid2 { action b :>> a; }
+}
+`)
+	wantMetadataElements(t, s, [][2]string{
+		{"P::Mid::start", "Element: Actions::Action::start (actionUsage)"},
+		{"P::D::start", "Element: Actions::Action::start (actionUsage)"},
+		{"P::E::start", "Element: Actions::Action::start (actionUsage)"},
+		{"R::Mid2::a", "Element: R::Base::a (actionUsage)"},
+		{"R::E::a", "Element: R::Base::a (actionUsage)"},
+		{"R::F::b", "Element: R::F::b (actionUsage)"},
+		{"R::F::a", "error: unresolved reference: R::F::a"},
+	})
+}
+
+func wantMetadataElements(t *testing.T, s *Session, cases [][2]string) {
+	t.Helper()
+	for _, c := range cases {
+		if got := metadataLines(t, s, c[0]); len(got) == 0 || got[0] != c[1] {
+			t.Errorf("%%metadata %s:\n%s\nwant first line %q", c[0], strings.Join(got, "\n"), c[1])
+		}
+	}
+}
