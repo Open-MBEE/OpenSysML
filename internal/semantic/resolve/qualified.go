@@ -97,7 +97,7 @@ func (r *Resolver) walkQualifiedTail(scope *symbols.Scope, qn *ast.QualifiedName
 			return resolution{nil, false}
 		}
 		if i == last && r.startedFor == qn {
-			if all = r.startMarkerMembers(cur, all, hide); len(all) == 0 {
+			if all = r.membersReadingMarkers(cur, all, qn.Parts[i].Text, hide); len(all) == 0 {
 				r.unresolvedMember(scope, qn, cur, i)
 				return resolution{nil, false}
 			}

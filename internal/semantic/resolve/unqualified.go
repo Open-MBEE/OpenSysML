@@ -93,10 +93,8 @@ func (r *Resolver) walkUnqualifiedReading(scope *symbols.Scope, name string, hid
 			}
 		}
 	}
-	if sym, in, ok := r.nestedInRedefinedOf(scope, name, hide); ok {
-		if sym, ok = read(in, sym); ok {
-			return resolution{sym: sym, ok: true}
-		}
+	if sym, ok := r.nestedInRedefinedReading(scope, name, hide, started); ok {
+		return resolution{sym: sym, ok: true}
 	}
 	// Final fallback: check global index (cross-document top-level names)
 	if sym := r.lookupGlobalTop(scope, name); sym != nil && !hide.hides(sym) {
@@ -107,8 +105,26 @@ func (r *Resolver) walkUnqualifiedReading(scope *symbols.Scope, name string, hid
 	return resolution{}
 }
 
+// memberReadingMarker is sym, which ns answered for name, as an alias or a subsetting target reads
+// it: a start marker is the member it starts at as ns has it, and one that starts at nothing ns has
+// binds no name there, so the member another source of ns contributes under name answers instead.
+// With outside, the name was read through ns from outside it, which names only a visible member.
+func (r *Resolver) memberReadingMarker(ns, sym *symbols.Symbol, name string, hide *refFilter, outside bool) (*symbols.Symbol, bool) {
+	if !symbols.IsFirstMarker(sym) {
+		return sym, sym != nil
+	}
+	if started, ok := r.startedMember(ns, sym, hide); ok {
+		return started, true
+	}
+	beside, ok := r.memberBesideMarker(ns, name, hide)
+	if !ok || (outside && !r.namedThroughNamespace(beside)) {
+		return nil, false
+	}
+	return beside, true
+}
+
 // memberBesideMarker is the member owner inherits under name from another source than the start
-// marker that answered for it: the marker starts at nothing owner has, so it binds no name there.
+// marker that answered for it.
 func (r *Resolver) memberBesideMarker(owner *symbols.Symbol, name string, hide *refFilter) (*symbols.Symbol, bool) {
 	all, ok := r.model.(contributedMembersLookuper)
 	if !ok || owner == nil {

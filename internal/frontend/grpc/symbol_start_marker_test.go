@@ -479,3 +479,80 @@ func (r *elementPropertiesReader) subsetted(element string) []string {
 	}
 	return out
 }
+
+// parseReadingUnresolved parses package P holding body and returns its unresolved-reference diagnostics.
+func parseReadingUnresolved(t *testing.T, body string) (*elementPropertiesReader, []string) {
+	t.Helper()
+	srv := mustNewService(t, 10)
+	parsed, err := srv.ParseFile(t.Context(), &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: "package P { " + body + " }"}})
+	if err != nil {
+		t.Fatalf("ParseFile: %v", err)
+	}
+	var unresolved []string
+	for _, d := range parsed.Diagnostics {
+		if strings.HasPrefix(d.Message, "unresolved reference") {
+			unresolved = append(unresolved, d.Message)
+		}
+	}
+	return &elementPropertiesReader{t: t, srv: srv, hash: parsed.ModelHash}, unresolved
+}
+
+// qualifiedSymbol is the id qualified-name GetSymbol answers for name, "" where it answers none.
+func (r *elementPropertiesReader) qualifiedSymbol(name string) string {
+	r.t.Helper()
+	resp, err := r.srv.GetSymbol(r.t.Context(), &pb.GetSymbolRequest{
+		ModelHash: r.hash, SymbolId: name, Lookup: pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME,
+	})
+	if err != nil {
+		r.t.Fatalf("GetSymbol: %v", err)
+	}
+	return resp.GetSymbol().GetId()
+}
+
+// A nested feature whose start marker starts at nothing it has holds no member of that name, so
+// the search under a redefined feature goes on to the next feature that has one.
+func TestSymbolOfAnAliasPastAMaskedStartMarkerNestedInARedefinedFeature(t *testing.T) {
+	const base = `action def Base { action a; } `
+	const masked = `action z : Base { first a; action b :>> Base::a; } `
+	for _, c := range []struct{ body, alias, want string }{
+		{`action def T { action y { action z : Base { action b :>> Base::a; } action w { action a; } } } action def D :> T { action x :>> y { alias e for a; } }`, "P::D::x::e", "P::T::y::w::a"},
+		{`action def T { action y { ` + masked + `action w { action a; } } } action def D :> T { action x :>> y { alias e for a; } }`, "P::D::x::e", "P::T::y::w::a"},
+		{`action def T { action y { action w { action a; } ` + masked + `} } action def D :> T { action x :>> y { alias e for a; } }`, "P::D::x::e", "P::T::y::w::a"},
+		{`action def T { action y { action z : Base { first a; } action w { action a; } } } action def D :> T { action x :>> y { alias e for a; } }`, "P::D::x::e", "P::Base::a"},
+		{`action def T { action y { ` + masked + `} action y2 { action w { action a; } } } action def D :> T { action x :>> y, y2 { alias e for a; } }`, "P::D::x::e", "P::T::y2::w::a"},
+		{`action def T { action y { action k { ` + masked + `} action w { action a; } } } action def D :> T { action x :>> y { action x2 :>> k { alias e for a; } } }`, "P::D::x::x2::e", "P::T::y::w::a"},
+	} {
+		r, unresolved := parseReadingUnresolved(t, base+c.body)
+		if got := r.qualifiedSymbol(c.alias); got != c.want || len(unresolved) > 0 {
+			t.Errorf("%s\n\t%s = %q, unresolved %q, want %q and none", c.body, c.alias, got, unresolved, c.want)
+		}
+	}
+}
+
+// A qualified alias or subsetting target naming a start marker whose started member the type
+// redefined away reads the member another general of the type contributes under that name.
+func TestSymbolOfAQualifiedNamePastAMaskedStartMarkerReadsTheOtherGeneralsMember(t *testing.T) {
+	const other = `action def Base { action a; } action def Mid :> Base { first a; } action def Other { action a; } `
+	const otherStart = `action def MidS { first start; } action def OtherS { action start; } `
+	for _, c := range []struct{ body, want string }{
+		{other + `action def D :> Base, Other { action b :>> Base::a; }`, "P::Other::a"},
+		{other + `action def D :> Mid, Other { action b :>> Base::a; }`, "P::Other::a"},
+		{other + `action def D :> Other, Mid { action b :>> Base::a; }`, "P::Other::a"},
+		{other + `action def D :> Base, Other { first a; action b :>> Base::a; }`, "P::Other::a"},
+		{other + `action def D :> Mid, Other { }`, "P::Base::a"},
+		{otherStart + `action def D :> OtherS { action s :>> Actions::Action::start; }`, "P::OtherS::start"},
+		{otherStart + `action def D :> MidS, OtherS { action s :>> Actions::Action::start; }`, "P::OtherS::start"},
+	} {
+		name := `D::` + c.want[strings.LastIndex(c.want, "::")+2:]
+		model := c.body + ` alias e for ` + name + `; action c :> ` + name + `; action r :>> ` + name + `; ref action q :> ` + name + `;`
+		r, unresolved := parseReadingUnresolved(t, model)
+		if got := r.qualifiedSymbol("P::e"); got != c.want || len(unresolved) > 0 {
+			t.Errorf("%s\n\tP::e = %q, unresolved %q, want %q and none", model, got, unresolved, c.want)
+		}
+		for _, feature := range []string{"P::c", "P::r", "P::q"} {
+			if got := r.subsetted(feature); !slices.Equal(got, []string{c.want}) {
+				t.Errorf("%s\n\t%s subsets %q, want %q", model, feature, got, c.want)
+			}
+		}
+	}
+}

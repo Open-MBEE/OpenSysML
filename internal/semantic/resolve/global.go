@@ -56,6 +56,21 @@ func (r *Resolver) globalMembers(segments []string) []*symbols.Symbol {
 	return all
 }
 
+// membersReadingMarkers is found, the members of cur that name reaches, with each `first x;` start
+// marker read as an alias or a subsetting target reads it (memberReadingMarker).
+func (r *Resolver) membersReadingMarkers(cur *symbols.Symbol, found []*symbols.Symbol, name string, hide *refFilter) []*symbols.Symbol {
+	if !slices.ContainsFunc(found, symbols.IsFirstMarker) {
+		return found
+	}
+	var members []*symbols.Symbol
+	for _, sym := range found {
+		if sym, ok := r.memberReadingMarker(cur, sym, name, hide, true); ok && !slices.Contains(members, sym) {
+			members = append(members, sym)
+		}
+	}
+	return members
+}
+
 // startMarkerMembers is found, the members of cur a name reaches, with each `first x;` start marker
 // replaced by the member it starts at as cur has it (startedMember).
 func (r *Resolver) startMarkerMembers(cur *symbols.Symbol, found []*symbols.Symbol, hide *refFilter) []*symbols.Symbol {
