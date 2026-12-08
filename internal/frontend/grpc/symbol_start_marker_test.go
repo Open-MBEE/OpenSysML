@@ -88,6 +88,35 @@ func TestSymbolOfAStartMarkerNamingAnInheritedActionReadsThatAction(t *testing.T
 	}
 }
 
+// The name of an inherited `first a;` marker reads the member as the type asked has it: a type that
+// redefines that member under another name has no member of the name, as without a marker.
+func TestSymbolOfAnInheritedStartMarkerNameReadsWhatTheTypeInherits(t *testing.T) {
+	for _, c := range []struct{ model, id, want string }{
+		{`action def Base { action a; } action def Mid :> Base { first a; } action def D :> Mid { action b :>> Base::a; }`, "P::D::a", ""},
+		{`action def Base { action a; } action def Mid :> Base { first a; } action def D :> Mid { action b :>> Base::a; }`, "P::Mid::a", "P::Base::a"},
+		{`action def Base { action a; } action def Mid :> Base { first a; } action def D :> Mid { action a :>> Base::a; }`, "P::D::a", "P::D::a"},
+		{`action def Base { action a; } action def Mid :> Base { first a; } action def D :> Mid { action c; }`, "P::D::a", "P::Base::a"},
+		{`action def Base { action a; first a; } action def D :> Base { action b :>> a; }`, "P::D::a", ""},
+		{`action def Mid { first start; } action def D :> Mid { action s :>> Actions::Action::start; }`, "P::D::start", ""},
+		{`action def Mid { first start; } action def D :> Mid { action s :>> Actions::Action::start; }`, "P::Mid::start", "Actions::Action::start"},
+	} {
+		r := parseForElementProperties(t, "package P { "+c.model+" }")
+		for _, lookup := range []pb.LookupKind{pb.LookupKind_LOOKUP_KIND_UNSPECIFIED, pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME} {
+			resp, err := r.srv.GetSymbol(t.Context(), &pb.GetSymbolRequest{ModelHash: r.hash, SymbolId: c.id, Lookup: lookup})
+			if err != nil {
+				t.Fatalf("GetSymbol(%s): %v", c.id, err)
+			}
+			if got := resp.GetSymbol().GetId(); got != c.want || (c.want == "") != (resp.Error == "symbol not found: "+c.id) {
+				t.Errorf("%s\n\t%s (%v) = %q, error %q, want %q", c.model, c.id, lookup, got, resp.Error, c.want)
+			}
+			element := r.readAs(c.id, lookup, "owner")
+			if got := element.GetElement().GetQualifiedName(); got != c.want || (c.want == "") != (element.Error == "element not found: "+c.id) {
+				t.Errorf("%s\n\telement %s (%v) = %q, error %q, want %q", c.model, c.id, lookup, got, element.Error, c.want)
+			}
+		}
+	}
+}
+
 func (r *elementPropertiesReader) readAs(element string, lookup pb.LookupKind, properties ...string) *pb.GetElementPropertiesResponse {
 	r.t.Helper()
 	resp, err := r.srv.GetElementProperties(r.t.Context(), &pb.GetElementPropertiesRequest{

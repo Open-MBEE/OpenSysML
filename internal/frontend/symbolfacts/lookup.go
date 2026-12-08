@@ -105,7 +105,8 @@ func MemberChainSegments(idx *symbols.Index, model *semantics.Model, segments []
 		walked := true
 		for _, seg := range segments[i:] {
 			member, ok := model.LookupMember(sym, seg)
-			if !ok || member == nil {
+			// A start marker bears the name of the member it starts at and is no member of that name.
+			if !ok || member == nil || symbols.IsFirstMarker(member) {
 				walked = false
 				break
 			}

@@ -14,8 +14,7 @@ func (r *Resolver) ResolveGlobal(segments []string) []*symbols.Symbol {
 	r.Query("", func() {
 		r.aside(func() {
 			for _, sym := range r.globalMembers(segments) {
-				if element := r.startMarkerMember(r.AliasedElement(sym)); element != nil && !r.AliasNamesNothing(element) &&
-					!slices.Contains(elements, element) {
+				if element := r.AliasedElement(sym); !r.AliasNamesNothing(element) && !slices.Contains(elements, element) {
 					elements = append(elements, element)
 				}
 			}
@@ -24,32 +23,13 @@ func (r *Resolver) ResolveGlobal(segments []string) []*symbols.Symbol {
 	return elements
 }
 
-// startMarkerMember is the member the name of a `first x;` start marker reaches, which the marker is a
-// Membership of (SysML.xtext InitialNodeMember), nil when it reaches none; any other symbol is itself.
-func (r *Resolver) startMarkerMember(sym *symbols.Symbol) *symbols.Symbol {
-	if !symbols.IsFirstMarker(sym) {
-		return sym
-	}
-	var member *symbols.Symbol
-	if node, ok := sym.Decl.(*ast.InitialNode); ok {
-		member, _ = r.ResolveInitial(sym.OwnerScope, node)
-	} else {
-		member, _ = r.ResolveInitialMember(sym.OwnerScope, sym.Name)
-	}
-	return member
-}
-
 // ResolveGlobalMembers is ResolveGlobal with an alias in the last segment
 // answered as the alias membership rather than the element it names.
 func (r *Resolver) ResolveGlobalMembers(segments []string) []*symbols.Symbol {
 	var found []*symbols.Symbol
 	r.Query("", func() {
 		r.aside(func() {
-			for _, sym := range r.globalMembers(segments) {
-				if member := r.startMarkerMember(sym); member != nil && !slices.Contains(found, member) {
-					found = append(found, member)
-				}
-			}
+			found = r.globalMembers(segments)
 		})
 	})
 	return found
@@ -71,7 +51,37 @@ func (r *Resolver) globalMembers(segments []string) []*symbols.Symbol {
 		if r.AliasNamesNothing(cur) {
 			return nil
 		}
-		all = r.membersNamed(nil, cur, name, false, nil)
+		all = r.startMarkerMembers(cur, r.membersNamed(nil, cur, name, false, nil))
 	}
 	return all
+}
+
+// startMarkerMembers is found, the members of cur a name reaches, with each `first x;` start marker
+// replaced by the member its name reaches, which the marker is a Membership of (SysML.xtext
+// InitialNodeMember): that member as cur has it, so one cur redefines is its redefiner or nothing.
+func (r *Resolver) startMarkerMembers(cur *symbols.Symbol, found []*symbols.Symbol) []*symbols.Symbol {
+	if !slices.ContainsFunc(found, symbols.IsFirstMarker) {
+		return found
+	}
+	var members []*symbols.Symbol
+	for _, sym := range found {
+		if symbols.IsFirstMarker(sym) {
+			var ok bool
+			if node, isNode := sym.Decl.(*ast.InitialNode); isNode {
+				sym, ok = r.ResolveInitial(sym.OwnerScope, node)
+			} else {
+				sym, ok = r.ResolveInitialMember(sym.OwnerScope, sym.Name)
+			}
+			if ok && sym != nil && sym.OwnerScope != cur.Scope {
+				sym, ok = r.inheritedAsFrom(cur, sym, nil)
+			}
+			if !ok || sym == nil {
+				continue
+			}
+		}
+		if !slices.Contains(members, sym) {
+			members = append(members, sym)
+		}
+	}
+	return members
 }
