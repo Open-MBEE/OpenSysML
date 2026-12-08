@@ -91,3 +91,16 @@ func TestNestedViewSubsetsSubparts(t *testing.T) {
 		t.Errorf("the nested view's implied subsettings are %v, want Views::View::subviews and Items::Item::subparts", views)
 	}
 }
+
+// A view's `render r;` is composite (SysML 8.2.2.6.2 note 1), so it subsets Items::Item::subparts
+// (8.3.11 checkPartUsageSubpartSpecialization).
+func TestViewRenderShortFormSubsetsSubparts(t *testing.T) {
+	const model = "package P {\n    view def V {\n        render Views::asTreeDiagram;\n    }\n}\n"
+	graph := impliedGraph(t, model, Options{IncludeImplied: true})
+	renderings := impliedSubsettedOf(graph, func(subject rdf.Term) bool {
+		return rdf.LocalName(graph.Type(subject)) == "RenderingUsage" && !graph.BoolValue(subject, rdf.SysML+"isLibraryElement")
+	})
+	if len(renderings) != 1 || !slices.Equal(renderings[0], []string{"Items::Item::subparts"}) {
+		t.Errorf("the render member's implied subsettings are %v, want one to Items::Item::subparts", renderings)
+	}
+}
