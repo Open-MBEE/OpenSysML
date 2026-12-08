@@ -581,6 +581,19 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		case "operator":
 			return stringValue("."), true, true
 		}
+	case "Association":
+		switch name {
+		case "relatedType", "sourceType", "targetType":
+			return e.structureAssociationTypes(element, name)
+		}
+	case "ConstructorExpression":
+		if name == "argument" {
+			return e.structureConstructorArguments(element)
+		}
+	case "LiteralExpression":
+		if name == "isModelLevelEvaluable" {
+			return e.structureLiteralModelLevelEvaluable(element)
+		}
 	case "Expression":
 		switch name {
 		case "function":

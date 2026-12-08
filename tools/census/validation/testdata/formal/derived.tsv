@@ -1,10 +1,15 @@
 # constraint	rule	probe	carrier	value
 deriveActionDefinitionAction	ActionDefinition::action	triggers.sysml	ActionDefinition	[AssignmentActionUsage, SendActionUsage, ForLoopActionUsage, WhileLoopActionUsage, ActionUsage, TerminateActionUsage, AcceptActionUsage, AcceptActionUsage, AcceptActionUsage,  Actions::Action::self,  Actions::Action::incomingTransfers,  Actions::Action::start,  Actions::Action::done,  Actions::Action::subactions,  Actions::Action::sendSubactions,  Actions::Action::acceptSubactions,  Actions::Action::terminateSubactions,  Actions::Action::controls,  Actions::Action::merges,  Actions::Action::decisions,  Actions::Action::joins,  Actions::Action::forks,  Actions::Action::transitions,  Actions::Action::decisionTransitions,  Actions::Action::assignments,  Actions::Action::ifSubactions,  Actions::Action::loops,  Actions::Action::whileLoops,  Actions::Action::forLoops]
 deriveAssertConstraintUsageAssertedConstraint	AssertConstraintUsage::assertedConstraint	vehicle.sysml	AssertConstraintUsage	AssertConstraintUsage
+deriveAssociationRelatedType	Association::relatedType	associations.kerml	Association	[Class, Structure, Structure]
+deriveAssociationSourceType	Association::sourceType	associations.kerml	Association	Class
+deriveAssociationTargetType	Association::targetType	associations.kerml	Association	[Structure]
 deriveCalculationUsageCalculation	CalculationDefinition::calculation	derived.sysml	CalculationDefinition	[CalculationUsage,  Calculations::Calculation::self,  Calculations::Calculation::subcalculations]
+deriveConstructorExpressionArgument	ConstructorExpression::argument	vehicle.sysml	ConstructorExpression	[LiteralInteger]
 deriveEventOccurrenceUsageEventOccurrence	EventOccurrenceUsage::eventOccurrence	vehicle.sysml	EventOccurrenceUsage	EventOccurrenceUsage
 deriveExpressionIsModelLevelEvaluable	Expression::isModelLevelEvaluable	vehicle.sysml	LiteralInteger	true
 deriveForLoopActionUsageLoopVariable	ForLoopActionUsage::loopVariable	vehicle.sysml	ForLoopActionUsage	ReferenceUsage
+deriveLiteralExpressionIsModelLevelEvaluable	LiteralExpression::isModelLevelEvaluable	vehicle.sysml	LiteralInteger	true
 deriveMembershipImportImportedElement	Import::importedElement	derived.sysml	MembershipImport	PartDefinition Lib::Thing
 deriveMembershipMemberElementId	Membership::memberElementId	vehicle.sysml	OwningMembership	"M__Sig"
 deriveMetadataFeatureMetaclass	MetadataFeature::metaclass	vehicle.sysml	MetadataUsage	MetadataDefinition

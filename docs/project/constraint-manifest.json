@@ -9029,13 +9029,13 @@
       },
       "checks": "The relatedTypes of an Association are the types of its associationEnds.",
       "ocl": "relatedType = associationEnd.type",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `Association::relatedType`; API-JSON differential scorecard `*.relatedType`: 0 equal, 0 different, 151 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/associations.kerml`: the metamodel evaluator serves `Association::relatedType` on a `Association` as `[Class, Structure, Structure]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`Association::relatedType` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property and a unit test holds it to the document's OCL (internal/semantic/metamodel/structure_association_test.go); the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveAssociationSourceType",
@@ -9049,13 +9049,13 @@
       },
       "checks": "The sourceType of an Association is its first relatedType (if any).",
       "ocl": "sourceType =\n    if relatedType->isEmpty() then null\n    else relatedType->first() endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `Association::sourceType`; API-JSON differential scorecard `*.sourceType`: 0 equal, 0 different, 151 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/associations.kerml`: the metamodel evaluator serves `Association::sourceType` on a `Association` as `Class` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`Association::sourceType` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property and a unit test holds it to the document's OCL (internal/semantic/metamodel/structure_association_test.go); the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveAssociationTargetType",
@@ -9069,13 +9069,13 @@
       },
       "checks": "targetType = if relatedType->size() < 2 then OrderedSet{} else relatedType-> subSequence(2, relatedType->size())-> asOrderedSet() endif",
       "ocl": "targetType =\n    if relatedType->size() < 2 then OrderedSet{}\n    else\n         relatedType->\n             subSequence(2, relatedType->size())->\n             asOrderedSet()\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `Association::targetType`; API-JSON differential scorecard `*.targetType`: 0 equal, 0 different, 150 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/associations.kerml`: the metamodel evaluator serves `Association::targetType` on a `Association` as `[Structure]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`Association::targetType` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property and a unit test holds it to the document's OCL (internal/semantic/metamodel/structure_association_test.go); the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveBehaviorStep",
@@ -9363,13 +9363,13 @@
       },
       "checks": "The arguments of a ConstructorExpression are the value Expressions of the FeatureValues of the ownedFeatures of its result parameter, in an order corresponding to the order of the features of the instantiatedType that the result ownedFeatures redefine.",
       "ocl": "instantiatedType.feature->collect(f |\n    result.ownedFeatures->select(redefines(f)).valuation->\n    select(v | v <> null).value\n)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ConstructorExpression::?`; no scorecard row",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/vehicle.sysml`: the metamodel evaluator serves `ConstructorExpression::argument` on a `ConstructorExpression` as `[LiteralInteger]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no semantic side table or exporter derives `ConstructorExpression::?`"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property and a unit test holds it to the document's OCL (internal/semantic/metamodel/structure_association_test.go); the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveDefinitionDirectedUsage",
@@ -10820,13 +10820,13 @@
       },
       "checks": "A LiteralExpression is always model-level evaluable.",
       "ocl": "isModelLevelEvaluable = true",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `LiteralExpression::isModelLevelEvaluable`; API-JSON differential scorecard `*.isModelLevelEvaluable`: 0 equal, 0 different, 10392 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/vehicle.sysml`: the metamodel evaluator serves `LiteralExpression::isModelLevelEvaluable` on a `LiteralInteger` as `true` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no semantic side table or exporter derives `LiteralExpression::isModelLevelEvaluable`"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property and a unit test holds it to the document's OCL (internal/semantic/metamodel/structure_association_test.go); the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveLoopActionUsageBodyAction",

@@ -10,6 +10,9 @@ root examples: models 74, skipped 0, matched 62670, unmatched 30
   AnnotatingElement::annotation: equal 894, different 10, symbol-missing 0, symbol-extra 0
   AnnotatingElement::owningAnnotatingRelationship: equal 894, different 10, symbol-missing 0, symbol-extra 0
   AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 115
+  Association::relatedType: equal 18, different 3, symbol-missing 0, symbol-extra 0
+  Association::sourceType: equal 18, different 3, symbol-missing 0, symbol-extra 0
+  Association::targetType: equal 18, different 3, symbol-missing 0, symbol-extra 0
   AttributeUsage::attributeDefinition: equal 1782, different 102, symbol-missing 0, symbol-extra 0
   Behavior::step: equal 226, different 2, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 398, different 159, symbol-missing 0, symbol-extra 2
@@ -283,6 +286,9 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62571, unmatched 81
   Annotation::annotatedElement: equal 15, different 0, symbol-missing 0, symbol-extra 1
   Annotation::owningAnnotatedElement: equal 15, different 0, symbol-missing 0, symbol-extra 1
   AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 22
+  Association::relatedType: equal 84, different 5, symbol-missing 0, symbol-extra 8
+  Association::sourceType: equal 84, different 5, symbol-missing 0, symbol-extra 8
+  Association::targetType: equal 84, different 5, symbol-missing 0, symbol-extra 8
   AttributeUsage::attributeDefinition: equal 734, different 126, symbol-missing 0, symbol-extra 24
   Behavior::step: equal 239, different 1, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 150, different 134, symbol-missing 0, symbol-extra 19
