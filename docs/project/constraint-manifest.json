@@ -8964,13 +8964,13 @@
       },
       "checks": "The referent of an AssignmentActionUsage is the first Feature that is not a MetadataFeature and is the memberElement of a ownedMembership that is not a FeatureMembership.",
       "ocl": "referent =\n    let unownedFeatures : Sequence(Feature) = ownedMembership->\n        reject(oclIsKindOf(FeatureMembership)).memberElement->\n        select(oclIsKindOf(Feature) and\n               not oclIsKindOf(MetadataFeature)) in\n\n      if unownedFeatures->isEmpty() then null\n      else unownedFeatures->first().oclAsType(Feature)\n      endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `AssignmentActionUsage::referent`; API-JSON differential scorecard `*.referent`: 1670 equal, 28 different, 120 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "computed by the metamodel evaluator (`AssignmentActionUsage::referent`), not yet written by the api-json exporter; API-JSON differential scorecard `*.referent`: 1670 equal, 28 different, 120 ours-missing",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`AssignmentActionUsage::referent` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator derives the property but the api-json exporter does not write it yet"
     },
     {
       "name": "deriveAssignmentActionUsageValueExpression",

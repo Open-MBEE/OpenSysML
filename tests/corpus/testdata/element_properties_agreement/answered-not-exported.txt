@@ -71,6 +71,7 @@ AssignmentActionUsage::behavior	136	symbol-26
 AssignmentActionUsage::definition	136	symbol-37
 AssignmentActionUsage::occurrenceDefinition	136	symbol-41
 AssignmentActionUsage::parameter	136	symbol-27
+AssignmentActionUsage::referent	122	symbol-88
 AssignmentActionUsage::type	136	symbol-19
 Association::relatedElement	8	symbol-10
 Association::source	8	symbol-11
