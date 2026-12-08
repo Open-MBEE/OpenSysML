@@ -7,6 +7,7 @@ package workspace
 import (
 	"fmt"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 
@@ -87,7 +88,10 @@ func duplicateLibraries(idx *symbols.Index, displaced map[string]bool, standsFor
 	}
 	var dups []duplicate
 	for _, name := range order {
-		syms := byName[name]
+		syms := withoutReplaced(idx, name, byName[name], standsFor)
+		if len(syms) < 2 {
+			continue
+		}
 		used := usedDeclaration(idx, name, syms)
 		d := duplicate{name: name, used: used}
 		seen := map[string]bool{used.DocName: true}
@@ -102,6 +106,18 @@ func duplicateLibraries(idx *symbols.Index, displaced map[string]bool, standsFor
 		}
 	}
 	return group(idx, dups)
+}
+
+// withoutReplaced drops the library's declarations of name where a loaded document declares the
+// root too: the loaded one replaces them, which is the replacement notice's to report.
+func withoutReplaced(idx *symbols.Index, name string, syms []*symbols.Symbol, standsFor map[string]string) []*symbols.Symbol {
+	bundled := func(sym *symbols.Symbol) bool {
+		return idx.IsLibraryDocument(sym.DocName) && !idx.LibraryDocumentOf(sym.DocName).StandIn && standsFor[sym.DocName] == ""
+	}
+	if !slices.ContainsFunc(idx.LookupQualified(name), func(sym *symbols.Symbol) bool { return !bundled(sym) }) {
+		return syms
+	}
+	return slices.DeleteFunc(slices.Clone(syms), bundled)
 }
 
 // usedDeclaration is the declaration of name a qualified reference resolves to:
