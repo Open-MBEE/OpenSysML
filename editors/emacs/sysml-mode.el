@@ -522,10 +522,11 @@ only the `/*' or `*/' are left as they are; text keeps its `/*' and `*/'."
     (save-excursion
       (save-restriction
         (narrow-to-region start end)
-        (let* ((to (progn (forward-paragraph) (point)))
-               (from (max opener (progn (backward-paragraph) (point))))
-               (fill-prefix (sysml--comment-fill-prefix from to opener)))
-          (fill-region-as-paragraph from to justify))))))
+        (when (zerop (forward-paragraph))
+          (let* ((to (point))
+                 (from (max opener (progn (backward-paragraph) (point))))
+                 (fill-prefix (sysml--comment-fill-prefix from to opener)))
+            (fill-region-as-paragraph from to justify)))))))
 
 (defun sysml-fill-paragraph (&optional justify)
   "Fill the paragraph of the comment at point or on its line; leave code alone.

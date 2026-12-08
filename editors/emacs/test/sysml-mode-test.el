@@ -362,6 +362,10 @@
       (search-forward "tmp")
       (should (nth 4 (syntax-ppss))))))
 
+(ert-deftest sysml-mode-fills-nothing-after-the-last-paragraph-of-a-comment ()
+  (let ((comment "/*\n * One two three four five.\n *\n */\n"))
+    (should (equal (sysml-test--filled comment " *\n */" 20) comment))))
+
 (ert-deftest sysml-mode-fills-one-list-item-of-a-comment ()
   (should (equal (sysml-test--filled
                   "/*
