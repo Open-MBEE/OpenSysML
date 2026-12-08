@@ -400,6 +400,38 @@ func TestSymbolOfAQualifiedSubsettingOfAStartMarkerNameReadsTheMember(t *testing
 	}
 }
 
+// A type that redefined away the action its start marker starts still has the member of that
+// name another general contributes: the name reads that member, as it does with no marker.
+func TestSymbolOfANamePastAMaskedStartMarkerReadsTheOtherGeneralsMember(t *testing.T) {
+	const other = `action def Base { action a; } action def Mid :> Base { first a; } action def Other { action a; } `
+	const otherStart = `action def MidS { first start; } action def OtherS { action start; } `
+	for _, c := range []struct{ body, want string }{
+		{`action a; ` + other + `action def D :> Base, Other { action b :>> Base::a; `, "P::Other::a"},
+		{`action a; ` + other + `action def D :> Mid, Other { action b :>> Base::a; `, "P::Other::a"},
+		{`action a; ` + other + `action def D :> Other, Mid { action b :>> Base::a; `, "P::Other::a"},
+		{`action a; ` + other + `action def D :> Base, Other { first a; action b :>> Base::a; `, "P::Other::a"},
+		{other + `action def D :> Mid, Other { action b :>> Base::a; `, "P::Other::a"},
+		{`action a; ` + other + `action def D :> Mid, Other { action b :>> Base::a; action b2 :>> Other::a; `, "P::a"},
+		{`action start; ` + otherStart + `action def D :> OtherS { action s :>> Actions::Action::start; `, "P::OtherS::start"},
+		{`action start; ` + otherStart + `action def D :> MidS, OtherS { action s :>> Actions::Action::start; `, "P::OtherS::start"},
+	} {
+		model := c.body + `alias e for ` + c.want[strings.LastIndex(c.want, "::")+2:] + `; action c :> ` + c.want[strings.LastIndex(c.want, "::")+2:] + `; }`
+		r := parseWithoutErrors(t, model)
+		resp, err := r.srv.GetSymbol(t.Context(), &pb.GetSymbolRequest{
+			ModelHash: r.hash, SymbolId: "P::D::e", Lookup: pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME,
+		})
+		if err != nil {
+			t.Fatalf("GetSymbol: %v", err)
+		}
+		if got := resp.GetSymbol().GetId(); got != c.want {
+			t.Errorf("%s\n\tP::D::e = %q, error %q, want %q", model, got, resp.GetError(), c.want)
+		}
+		if got := r.subsetted("P::D::c"); !slices.Equal(got, []string{c.want}) {
+			t.Errorf("%s\n\tP::D::c subsets %q, want %q", model, got, c.want)
+		}
+	}
+}
+
 // A name found only among the features nested in a redefined feature reads a start marker there
 // as the member it starts at, as that feature has it.
 func TestSymbolOfAnAliasForAStartMarkerNameNestedInARedefinedFeature(t *testing.T) {

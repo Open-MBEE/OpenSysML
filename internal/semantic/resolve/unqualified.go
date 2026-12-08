@@ -46,10 +46,13 @@ func (r *Resolver) walkUnqualifiedReading(scope *symbols.Scope, name string, hid
 	// Each namespace answers with all its memberships, inherited and imported ones
 	// too, before the one around it is asked (KerML 8.2.3.5.4).
 	for s := scope; s != nil; s = s.Parent() {
+		// marked: a start marker answered for name where s has no member it starts at.
+		marked := false
 		if sym, ok := r.localBinding(s, name, hide); ok {
 			if sym, ok = read(r.scopeOwner(s), sym); ok {
 				return resolution{sym: sym, ok: true}
 			}
+			marked = true
 		}
 
 		// An accept's payload and an implicitly named parameter are features, never a marker.
@@ -65,6 +68,12 @@ func (r *Resolver) walkUnqualifiedReading(scope *symbols.Scope, name string, hid
 		sym, ok, missed := r.visibleMemberReading(owner, name, hide)
 		if ok {
 			if sym, ok = read(owner, sym); ok {
+				return resolution{sym: sym, ok: true}
+			}
+			marked = true
+		}
+		if marked {
+			if sym, ok := r.memberBesideMarker(owner, name, hide); ok {
 				return resolution{sym: sym, ok: true}
 			}
 		}
@@ -96,6 +105,29 @@ func (r *Resolver) walkUnqualifiedReading(scope *symbols.Scope, name string, hid
 		}
 	}
 	return resolution{}
+}
+
+// memberBesideMarker is the member owner inherits under name from another source than the start
+// marker that answered for it: the marker starts at nothing owner has, so it binds no name there.
+func (r *Resolver) memberBesideMarker(owner *symbols.Symbol, name string, hide *refFilter) (*symbols.Symbol, bool) {
+	all, ok := r.model.(contributedMembersLookuper)
+	if !ok || owner == nil {
+		return nil, false
+	}
+	for _, found := range hide.without(all.LookupContributedMembers(owner, name)) {
+		if !visibleAsInheritedMember(owner, found) {
+			continue
+		}
+		if symbols.IsFirstMarker(found) {
+			found, ok = r.startedMember(owner, found, nil)
+		} else {
+			found, ok = r.inheritedAsFrom(owner, found, hide)
+		}
+		if ok {
+			return found, true
+		}
+	}
+	return nil, false
 }
 
 // importedName finds name among the imports scope inherits, then its own.
