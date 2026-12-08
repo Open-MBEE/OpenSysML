@@ -155,6 +155,9 @@ func (w *impliedWriter) document(sym *symbols.Symbol) *symbols.Symbol {
 // inside it: the output states the annotation as an id or a scope, so it has no owner to complete.
 func (w *impliedWriter) ofIdentityAnnotation(sym *symbols.Symbol) bool {
 	for owner := writtenOwner(sym); owner != nil; {
+		if w.e.names.Skip(owner.Decl) {
+			return true
+		}
 		if owner.OwnerScope != nil {
 			for scope := owner.OwnerScope; scope != nil; scope = scope.Parent() {
 				if w.e.names.Skip(scope.Node()) {
