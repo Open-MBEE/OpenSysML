@@ -118,3 +118,13 @@ func TestImportThroughAPrivateImportOfALoadedRootOfALibraryNameIsNotRead(t *test
 		namedCounts(t, ws, visibility+" import", map[string]int{"M::x": count, "ISQ::N": count, "ISQBase::N::x": 1})
 	}
 }
+
+// A namespace a loaded root of a library name re-exports is read through it, though the library's
+// package of the name re-exports another namespace of that name.
+func TestImportThroughALoadedRootReexportingANamesakeOfALibraryReexportIsRead(t *testing.T) {
+	ws := NewWorkspace()
+	ws.Open("file:///a.sysml", []byte("package Mine { package LengthValue { part def x; } }"+
+		" package ISQ { public import Mine::*; }"+
+		" package M { public import ISQ::LengthValue::*; }"), 1)
+	namedCounts(t, ws, "namesake of a library re-export", map[string]int{"M::x": 1, "ISQ::LengthValue": 1, "M::num": 0})
+}

@@ -1179,8 +1179,11 @@ func (idx *Index) declaresUnder(key string) bool {
 func (idx *Index) namedFromOutside(key string) bool {
 	imported, hidden := idx.reexported.at(key), idx.hiddenAt(key)
 	kept, owned := false, false
+	replaced := idx.rootReplaced(key)
 	for _, sym := range idx.fqn.at(key) {
 		switch {
+		case replaced && imported.has(sym) && idx.bundled(sym) && !idx.loadedClaim(key, sym):
+			// What the replaced library alone brought there is not read, as for a wildcard target.
 		case hidden.has(sym):
 			kept = true
 		case imported.has(sym):
