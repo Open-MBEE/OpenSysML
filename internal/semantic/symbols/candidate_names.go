@@ -587,3 +587,13 @@ func (idx *Index) declaredFQNs(syms []*Symbol) []string {
 	}
 	return out
 }
+
+// importedInto reports whether name lookup reads name below namespace as sym,
+// which an import of namespace brings there when sym is not its own member.
+func (idx *Index) importedInto(namespace *Symbol, name string, sym *Symbol) bool {
+	if idx.registeredOnly {
+		return false
+	}
+	lookup := idx.nameLookup()
+	return lookup != nil && slices.Contains(lookup.read(namespace, name), sym)
+}

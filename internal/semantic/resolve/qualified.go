@@ -159,7 +159,7 @@ func (r *Resolver) membersNamed(scope *symbols.Scope, cur *symbols.Symbol, name 
 		origin := r.memberLookupOrigin(cur, from)
 		found := spelled(r.idx.LookupQualifiedFrom(memberFQN, origin), name)
 		if !global {
-			found = notConflatedWith(cur, found)
+			found = r.notConflatedWith(cur, found)
 		}
 		candidates := r.withoutHiddenImports(cur.Scope, name, r.namedUnder(r.registeredFQN(cur),
 			r.admittedUnder(r.documentOf(scope), origin, memberFQN, found)))
@@ -227,17 +227,18 @@ func spelled(cands []*symbols.Symbol, name string) []*symbols.Symbol {
 	return slices.DeleteFunc(slices.Clone(cands), misread)
 }
 
-// notConflatedWith drops candidates owned by another namespace that merely
-// shares cur's name: the walk resolved the qualification to one namespace, and
+// notConflatedWith drops candidates owned by another namespace that merely shares
+// cur's name or the spelling of its qualified name: the walk resolved the qualification to one namespace, and
 // only its members continue it (KerML 8.2.3.5). A `$::`-rooted name is exempt.
-func notConflatedWith(cur *symbols.Symbol, cands []*symbols.Symbol) []*symbols.Symbol {
+func (r *Resolver) notConflatedWith(cur *symbols.Symbol, cands []*symbols.Symbol) []*symbols.Symbol {
 	if cur == nil || cur.Scope == nil {
 		return cands
 	}
 	kept := make([]*symbols.Symbol, 0, len(cands))
 	for _, sym := range cands {
 		if sym != nil && sym.OwnerScope != nil {
-			if owner := sym.OwnerScope.Owner(); owner != nil && owner != cur && owner.Name == cur.Name {
+			if owner := sym.OwnerScope.Owner(); owner != nil && owner != cur &&
+				(owner.Name == cur.Name || r.registeredFQN(owner) == r.registeredFQN(cur)) {
 				continue
 			}
 		}

@@ -2981,11 +2981,13 @@ func (idx *Index) keyReadsAs(fqn string, sym *Symbol, segments []string) bool {
 	if !ok {
 		return false
 	}
-	// A symbol declared under a namespace of this spelling is read through its own owner alone.
+	// A symbol declared under a namespace of this spelling is read through its own owner,
+	// or through another namespace of the spelling that name lookup finds it in by an import.
 	owner := sym.Owner()
 	owned := owner != nil && idx.declaredAt.at(owner) == prefix
 	return slices.ContainsFunc(idx.LookupQualifiedFrom(prefix, ""), func(namespace *Symbol) bool {
-		return (!owned || namespace == owner) && idx.keyReadsAs(prefix, namespace, segments[:len(segments)-1])
+		return (!owned || namespace == owner || idx.importedInto(namespace, last, sym)) &&
+			idx.keyReadsAs(prefix, namespace, segments[:len(segments)-1])
 	})
 }
 
