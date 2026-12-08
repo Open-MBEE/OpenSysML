@@ -140,6 +140,18 @@ func (t *Table) EffectiveName(node ast.Node) Name {
 	return Name{}
 }
 
+// statedName is the name a graph stating no effective names addresses node by:
+// the one it declares, else its short name.
+func statedName(node ast.Node, declared Name) Name {
+	if declared.Named {
+		return declared
+	}
+	if id, ok := symbols.DeclIdent(node); ok && id.HasShortName() {
+		return Name{Text: id.ShortName, Named: true}
+	}
+	return declared
+}
+
 func (t *Table) collect(members []ast.Node, owner, position string) error {
 	return t.collectFrom(members, 0, owner, position)
 }
@@ -176,8 +188,8 @@ func (t *Table) collectFrom(members []ast.Node, offset int, owner, position stri
 			fqn = Positional(owner, i)
 		}
 		t.FQN[node] = fqn
-		positional := Qualify(position, declared, i)
-		if declared.Named && t.positionalTaken[positional] {
+		positional := Qualify(position, statedName(node, declared), i)
+		if statedName(node, declared).Named && t.positionalTaken[positional] {
 			positional = Positional(position, i)
 		}
 		t.positionalTaken[positional] = true

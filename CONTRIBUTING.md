@@ -688,7 +688,9 @@ When a change needs documenting:
   label to the pull request. [.github/workflows/rebaseline.yml](.github/workflows/rebaseline.yml)
   merges `origin/develop` into the branch — the count baselines cell by cell
   (`tools/oracle/cellmerge`, the merge driver `./scripts/install-baseline-merge-driver.sh` configures
-  in a clone), taking `develop`'s side of the remaining conflicts confined to the
+  in a clone; the element-property agreement ratchets under
+  `tests/corpus/testdata/element_properties_agreement/` merge that way too, but are not a generated
+  path: a conflict in them fails the run, and `-update-agreement-ratchet` re-records them by hand), taking `develop`'s side of the remaining conflicts confined to the
   generated paths it lists (a conflict anywhere else fails the run) — keeps a merged api-json
   differential or derived census that its check reproduces against the recorded pilot side and
   re-records one that does not, re-runs every other recorder on the merged tree, refuses a movement the merge does not explain
