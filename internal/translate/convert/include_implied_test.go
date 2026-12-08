@@ -459,3 +459,34 @@ func TestInterchangeRefusesAnIncludedGraphSpelledWithOne(t *testing.T) {
 		t.Errorf("read-back differs from the \"true\" spelling: %v", err)
 	}
 }
+
+// Relationship::relatedElement is its source then its target (KerML 8.3.2.1.3), stated on an
+// included relationship as on a written one.
+func TestIncludedRelationshipStatesItsRelatedElements(t *testing.T) {
+	graph := impliedGraph(t, impliedModel, Options{IncludeImplied: true})
+	checked := 0
+	for _, subject := range graph.Subjects() {
+		if !graph.BoolValue(subject, rdf.SysML+"isImplied") {
+			continue
+		}
+		ends := append(graph.Objects(subject, rdf.SysML+"source"), graph.Objects(subject, rdf.SysML+"target")...)
+		if len(ends) == 0 {
+			continue
+		}
+		checked++
+		related := graph.Objects(subject, rdf.SysML+"relatedElement")
+		for _, end := range ends {
+			if !slices.Contains(related, end) {
+				t.Errorf("<%s> relates %v, which lacks its end <%s>", subject.Value, related, end.Value)
+			}
+		}
+		for _, element := range related {
+			if !slices.Contains(ends, element) {
+				t.Errorf("<%s> relates <%s>, which is neither its source nor its target", subject.Value, element.Value)
+			}
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no included relationship states a source or a target")
+	}
+}

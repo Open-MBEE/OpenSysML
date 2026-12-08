@@ -341,7 +341,7 @@ var statedDerivedProperty = map[string]bool{
 	"referencedFeature": true, "referencingFeature": true, "crossingFeature": true, "crossedFeature": true,
 	"featureOfType": true, "featuringType": true, "owningFeatureOfType": true,
 	"featureChained": true, pChainingFeature: true, pOwnedMemberElement: true, "ownedMemberFeature": true,
-	pMembershipOwningNamespace: true,
+	pMembershipOwningNamespace: true, pRelatedElement: true,
 }
 
 // owned states relationship among the owned relationships of the element owning it, under each
