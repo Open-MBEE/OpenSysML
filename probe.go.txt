@@ -1,0 +1,329 @@
+// probe drives sysml-mcp and sysml-grpc built from one tree against an in-process OpenID provider.
+package main
+
+import (
+	"bytes"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/elliptic"
+	"crypto/mldsa"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	jose "github.com/go-jose/go-jose/v4"
+)
+
+var (
+	iss, aud string
+	down     atomic.Bool
+	keys     = map[string]any{}
+	pubs     []jose.JSONWebKey
+)
+
+func addKey(kid string, alg jose.SignatureAlgorithm, priv, pub any) {
+	keys[kid] = priv
+	pubs = append(pubs, jose.JSONWebKey{Key: pub, KeyID: kid, Algorithm: string(alg), Use: "sig"})
+}
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
+
+func sign(kid string, alg jose.SignatureAlgorithm, key any, claims map[string]any) *jose.JSONWebSignature {
+	s := must(jose.NewSigner(jose.SigningKey{Algorithm: alg, Key: key}, (&jose.SignerOptions{}).WithType("at+jwt").WithHeader("kid", kid)))
+	return must(s.Sign(must(json.Marshal(claims))))
+}
+
+func compact(kid string, alg jose.SignatureAlgorithm, claims map[string]any) string {
+	return must(sign(kid, alg, keys[kid], claims).CompactSerialize())
+}
+
+func base(mut func(map[string]any)) map[string]any {
+	now := time.Now()
+	c := map[string]any{"iss": iss, "aud": aud, "sub": "user-1", "preferred_username": "alice", "scope": "sysml:read sysml:write",
+		"iat": now.Unix(), "exp": now.Add(time.Hour).Unix()}
+	if mut != nil {
+		mut(c)
+	}
+	return c
+}
+
+func b64(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
+
+func freePort() int {
+	l := must(net.Listen("tcp", "127.0.0.1:0"))
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port
+}
+
+func main() {
+	mcpBin, grpcBin := os.Args[1], os.Args[2]
+	rsaKey := must(rsa.GenerateKey(rand.Reader, 2048))
+	ecKey := must(ecdsa.GenerateKey(elliptic.P256(), rand.Reader))
+	ec384 := must(ecdsa.GenerateKey(elliptic.P384(), rand.Reader))
+	edPub, edKey := func() (ed25519.PublicKey, ed25519.PrivateKey) { p, k, _ := ed25519.GenerateKey(rand.Reader); return p, k }()
+	ml := must(mldsa.GenerateKey(mldsa.MLDSA44()))
+	ml65 := must(mldsa.GenerateKey(mldsa.MLDSA65()))
+	addKey("rsa", jose.RS256, rsaKey, &rsaKey.PublicKey)
+	addKey("ec", jose.ES256, ecKey, &ecKey.PublicKey)
+	addKey("ec384", jose.ES384, ec384, &ec384.PublicKey)
+	addKey("ed", jose.EdDSA, edKey, edPub)
+	addKey("ml44", jose.MLDSA44, ml, ml.PublicKey())
+	addKey("ml65", jose.MLDSA65, ml65, ml65.PublicKey())
+	stranger := must(rsa.GenerateKey(rand.Reader, 2048))
+	// PS/RS384 share the RSA key under their own kids without a pinned alg.
+	pubs = append(pubs, jose.JSONWebKey{Key: &rsaKey.PublicKey, KeyID: "rsa-any", Use: "sig"})
+	keys["rsa-any"] = rsaKey
+
+	ln := must(net.Listen("tcp", "127.0.0.1:0"))
+	iss = "http://" + ln.Addr().String()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"issuer": iss, "authorization_endpoint": iss + "/authorize", "token_endpoint": iss + "/token",
+			"jwks_uri": iss + "/keys", "introspection_endpoint": iss + "/introspect"})
+	})
+	mux.HandleFunc("/keys", func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: pubs})
+	})
+	mux.HandleFunc("/introspect", func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		switch r.Form.Get("token") {
+		case "opaque-active":
+			json.NewEncoder(w).Encode(map[string]any{"active": true, "sub": "svc-1", "username": "svc", "scope": "sysml:read", "aud": aud, "iss": iss, "exp": time.Now().Add(time.Hour).Unix()})
+		case "opaque-wrong-aud":
+			json.NewEncoder(w).Encode(map[string]any{"active": true, "sub": "svc-1", "scope": "sysml:read", "aud": "https://other.example", "iss": iss, "exp": time.Now().Add(time.Hour).Unix()})
+		default:
+			json.NewEncoder(w).Encode(map[string]any{"active": false})
+		}
+	})
+	go http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if down.Load() {
+			http.Error(w, "restarting", 503)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	}))
+
+	tmp := must(os.MkdirTemp("", "probe"))
+	defer os.RemoveAll(tmp)
+	os.WriteFile(filepath.Join(tmp, "m.sysml"), []byte("package P { part def A; }\n"), 0o644)
+	client := filepath.Join(tmp, "client.json")
+	os.WriteFile(client, []byte(`{"client_id":"sysml","client_secret":"s3cret"}`), 0o600)
+	mp, gp := freePort(), freePort()
+	aud = fmt.Sprintf("http://localhost:%d/mcp", mp)
+	mcpURL := fmt.Sprintf("http://127.0.0.1:%d/mcp", mp)
+	grpcURL := fmt.Sprintf("http://127.0.0.1:%d/sysml.SysMLService/GetServerInfo", gp)
+	start := func(bin string, args ...string) *exec.Cmd {
+		c := exec.Command(bin, args...)
+		c.Stderr = io.Discard
+		if os.Getenv("PROBE_STDERR") != "" {
+			c.Stderr = os.Stderr
+		}
+		c.Env = append(os.Environ(), "OPENSYSML_GRPC_TOKEN=", "OPENSYSML_MCP_TOKEN=")
+		if err := c.Start(); err != nil {
+			panic(err)
+		}
+		return c
+	}
+	oidc := []string{"-oidc-issuer", iss, "-oidc-introspect", iss + "/introspect", "-oidc-client-file", client}
+	m := start(mcpBin, append([]string{"-root", tmp, "-http", fmt.Sprintf("127.0.0.1:%d", mp), "-public-url", aud}, oidc...)...)
+	g := start(grpcBin, append([]string{"-port", fmt.Sprint(gp), "-health-port", "0", "-oidc-audience", aud}, oidc...)...)
+	defer m.Process.Kill()
+	defer g.Process.Kill()
+	for _, p := range []int{mp, gp} {
+		for i := 0; ; i++ {
+			if c, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", p)); err == nil {
+				c.Close()
+				break
+			}
+			if i > 300 {
+				panic("service did not start")
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+	for i := 0; ; i++ {
+		r, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/ready", mp))
+		if err == nil {
+			r.Body.Close()
+			if r.StatusCode == 200 {
+				break
+			}
+		}
+		if i > 600 {
+			panic("sysml-mcp never ready")
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	scrub := strings.NewReplacer(fmt.Sprint(mp), "MCP", fmt.Sprint(gp), "GRPC", iss, "ISSUER")
+	call := func(url, body, token string, mcp bool) string {
+		req := must(http.NewRequest("POST", url, strings.NewReader(body)))
+		req.Header.Set("Content-Type", "application/json")
+		if mcp {
+			req.Header.Set("Accept", "application/json, text/event-stream")
+		}
+		if token != "" {
+			req.Header.Set("Authorization", token)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return "ERR " + scrub.Replace(err.Error())
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		out := fmt.Sprint(resp.StatusCode)
+		if h := resp.Header.Get("WWW-Authenticate"); h != "" {
+			out += " [" + scrub.Replace(h) + "]"
+		}
+		if resp.StatusCode != 200 {
+			txt := strings.TrimSpace(string(raw))
+			if len(txt) > 110 {
+				txt = txt[:110]
+			}
+			out += " " + scrub.Replace(txt)
+		}
+		return out
+	}
+	const initBody = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"0"}}}`
+	n := 0
+	row := func(name, authorization string) {
+		n++
+		fmt.Printf("%02d %-46s mcp=%s\n   %-46s grpc=%s\n", n, name, call(mcpURL, initBody, authorization, true), "", call(grpcURL, "{}", authorization, false))
+	}
+	bearer := func(t string) string { return "Bearer " + t }
+
+	fmt.Println("# metadata")
+	resp := must(http.Get(fmt.Sprintf("http://127.0.0.1:%d/.well-known/oauth-protected-resource/mcp", mp)))
+	meta, _ := io.ReadAll(resp.Body)
+	fmt.Println(resp.StatusCode, scrub.Replace(string(bytes.TrimSpace(meta))))
+
+	fmt.Println("# accepted tokens")
+	row("RS256 valid", bearer(compact("rsa", jose.RS256, base(nil))))
+	row("RS384 valid", bearer(compact("rsa-any", jose.RS384, base(nil))))
+	row("RS512 valid", bearer(compact("rsa-any", jose.RS512, base(nil))))
+	row("PS256 valid", bearer(compact("rsa-any", jose.PS256, base(nil))))
+	row("PS384 valid", bearer(compact("rsa-any", jose.PS384, base(nil))))
+	row("PS512 valid", bearer(compact("rsa-any", jose.PS512, base(nil))))
+	row("ES256 valid", bearer(compact("ec", jose.ES256, base(nil))))
+	row("ES384 valid", bearer(compact("ec384", jose.ES384, base(nil))))
+	row("EdDSA valid", bearer(compact("ed", jose.EdDSA, base(nil))))
+	row("aud as array holding the resource", bearer(compact("rsa", jose.RS256, base(func(c map[string]any) { c["aud"] = []string{"account", aud} }))))
+	row("expired 10s ago (inside the 30s clock skew)", bearer(compact("rsa", jose.RS256, base(func(c map[string]any) { c["exp"] = time.Now().Add(-10 * time.Second).Unix() }))))
+	row("nbf 10s ahead (inside the clock skew)", bearer(compact("rsa", jose.RS256, base(func(c map[string]any) { c["nbf"] = time.Now().Add(10 * time.Second).Unix() }))))
+	row("scp array instead of scope", bearer(compact("rsa", jose.RS256, base(func(c map[string]any) { delete(c, "scope"); c["scp"] = []string{"sysml:read"} }))))
+	row("lowercase 'bearer' scheme", "bearer "+compact("rsa", jose.RS256, base(nil)))
+	row("opaque token, introspection active", bearer("opaque-active"))
+
+	fmt.Println("# refused tokens")
+	row("no Authorization header", "")
+	row("Basic scheme", "Basic dXNlcjpwYXNz")
+	row("expired 60s ago (outside the clock skew)", bearer(compact("rsa", jose.RS256, base(func(c map[string]any) { c["exp"] = time.Now().Add(-60 * time.Second).Unix() }))))
+	row("expired an hour ago", bearer(compact("rsa", jose.RS256, base(func(c map[string]any) { c["exp"] = time.Now().Add(-time.Hour).Unix() }))))
+	row("no exp", bearer(compact("rsa", jose.RS256, base(func(c map[string]any) { delete(c, "exp") }))))
+	row("nbf an hour ahead", bearer(compact("rsa", jose.RS256, base(func(c map[string]any) { c["nbf"] = time.Now().Add(time.Hour).Unix() }))))
+	row("wrong audience", bearer(compact("rsa", jose.RS256, base(func(c map[string]any) { c["aud"] = "https://other.example/mcp" }))))
+	row("no audience", bearer(compact("rsa", jose.RS256, base(func(c map[string]any) { delete(c, "aud") }))))
+	row("wrong issuer", bearer(compact("rsa", jose.RS256, base(func(c map[string]any) { c["iss"] = "https://evil.example" }))))
+	row("no sub", bearer(compact("rsa", jose.RS256, base(func(c map[string]any) { delete(c, "sub") }))))
+	row("signed by a key the provider does not publish", bearer(must(sign("rsa", jose.RS256, stranger, base(nil)).CompactSerialize())))
+	row("unknown kid", bearer(must(sign("nope", jose.RS256, stranger, base(nil)).CompactSerialize())))
+	good := compact("rsa", jose.RS256, base(nil))
+	parts := strings.Split(good, ".")
+	admin := b64(must(json.Marshal(base(func(c map[string]any) { c["sub"] = "admin"; c["scope"] = "sysml:admin" }))))
+	row("payload swapped under a valid signature", bearer(parts[0]+"."+admin+"."+parts[2]))
+	row("signature truncated", bearer(parts[0]+"."+parts[1]+"."+parts[2][:len(parts[2])-8]))
+	row("empty signature", bearer(parts[0]+"."+parts[1]+"."))
+	none := b64([]byte(`{"alg":"none","typ":"JWT"}`)) + "." + parts[1] + "."
+	row("alg none", bearer(none))
+	hsKey := must(x509.MarshalPKIXPublicKey(&rsaKey.PublicKey))
+	row("HS256 keyed with the RSA public key (confusion)", bearer(must(sign("rsa", jose.HS256, hsKey, base(nil)).CompactSerialize())))
+	row("ML-DSA-44 signed, key published in the JWKS", bearer(compact("ml44", jose.MLDSA44, base(nil))))
+	row("ML-DSA-65 signed, key published in the JWKS", bearer(compact("ml65", jose.MLDSA65, base(nil))))
+	row("ES256 header over an RSA key id", bearer(must(sign("rsa", jose.ES256, ecKey, base(nil)).CompactSerialize())))
+	obj := sign("rsa", jose.RS256, rsaKey, base(nil))
+	row("JWS JSON serialization (flattened)", bearer(obj.FullSerialize()))
+	gen := fmt.Sprintf(`{"payload":"%s","signatures":[{"protected":"%s","signature":"%s"}]}`, parts[1], parts[0], parts[2])
+	row("JWS JSON serialization (general)", bearer(gen))
+	row("compact with a 4th segment", bearer(good+".x"))
+	row("compact with padding '=' on the signature", bearer(good+"=="))
+	row("compact, leading whitespace in token", "Bearer  "+good)
+	row("compact, trailing newline-escaped junk", bearer(good+"%0a"))
+	row("detached payload (header..signature)", bearer(parts[0]+".."+parts[2]))
+	row("header not JSON", bearer(b64([]byte("not json"))+"."+parts[1]+"."+parts[2]))
+	row("header with crit extension", bearer(b64([]byte(`{"alg":"RS256","kid":"rsa","crit":["x"],"x":1}`))+"."+parts[1]+"."+parts[2]))
+	row("header with embedded jwk of the stranger", func() string {
+		s := must(jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: stranger}, (&jose.SignerOptions{EmbedJWK: true})))
+		return bearer(must(must(s.Sign(must(json.Marshal(base(nil))))).CompactSerialize()))
+	}())
+	row("opaque token, introspection inactive", bearer("opaque-revoked"))
+	row("opaque token, introspection wrong aud", bearer("opaque-wrong-aud"))
+
+	fmt.Println("# scopes over MCP tools/call")
+	sess := func(token string) string {
+		req := must(http.NewRequest("POST", mcpURL, strings.NewReader(initBody)))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("Authorization", bearer(token))
+		resp := must(http.DefaultClient.Do(req))
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		return resp.Header.Get("Mcp-Session-Id")
+	}
+	tool := func(label, token, name, args string) {
+		sid := sess(token)
+		req := must(http.NewRequest("POST", mcpURL, strings.NewReader(fmt.Sprintf(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":%q,"arguments":%s}}`, name, args))))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("Authorization", bearer(token))
+		req.Header.Set("Mcp-Session-Id", sid)
+		req.Header.Set("Mcp-Protocol-Version", "2025-06-18")
+		resp := must(http.DefaultClient.Do(req))
+		raw, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		txt := scrub.Replace(strings.Join(strings.Fields(string(raw)), " "))
+		txt = strings.ReplaceAll(txt, tmp, "ROOT")
+		if len(txt) > 230 {
+			txt = txt[:230]
+		}
+		fmt.Printf("%-44s %d [%s] %s\n", label, resp.StatusCode, scrub.Replace(resp.Header.Get("WWW-Authenticate")), txt)
+	}
+	rw := compact("rsa", jose.RS256, base(nil))
+	ro := compact("rsa", jose.RS256, base(func(c map[string]any) { c["scope"] = "sysml:read" }))
+	nos := compact("rsa", jose.RS256, base(func(c map[string]any) { delete(c, "scope") }))
+	empty := compact("rsa", jose.RS256, base(func(c map[string]any) { c["scope"] = ""; c["scp"] = []string{"sysml:write"} }))
+	edit := `{"path":"m.sysml","text":"package P { part def B; }\n"}`
+	tool("read+write token: workspace_info", rw, "workspace_info", `{}`)
+	tool("read-only token: workspace_info", ro, "workspace_info", `{}`)
+	tool("read-only token: open_document (write)", ro, "open_document", edit)
+	tool("read+write token: open_document (write)", rw, "open_document", edit)
+	tool("no scope claim: workspace_info", nos, "workspace_info", `{}`)
+	tool("empty scope + scp write: open_document", empty, "open_document", edit)
+	tool("opaque read token: workspace_info", "opaque-active", "workspace_info", `{}`)
+	tool("opaque read token: open_document (write)", "opaque-active", "open_document", edit)
+
+	fmt.Println("# provider outage")
+	down.Store(true)
+	row("cached keys, provider down, RS256 valid", bearer(good))
+	row("provider down, unknown kid (key refetch)", bearer(must(sign("rotated", jose.RS256, stranger, base(nil)).CompactSerialize())))
+	row("provider down, opaque token not yet seen", bearer("opaque-new"))
+	down.Store(false)
+	rot := must(rsa.GenerateKey(rand.Reader, 2048))
+	addKey("rotated", jose.RS256, rot, &rot.PublicKey)
+	row("provider back, key rotated in, new kid", bearer(compact("rotated", jose.RS256, base(nil))))
+}
