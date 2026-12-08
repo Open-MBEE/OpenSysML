@@ -245,7 +245,7 @@ func sharedRoleKey(node *Node) (roleKey, bool) {
 	case len(node.roleTypes) > 0 && (node.Type == "" || len(node.Typings) > 0):
 		typ = "types\x00" + strings.Join(node.roleTypes, "\x00")
 	case len(node.Typings) > 0:
-		typ = "types\x00" + strings.Join(slices.Sorted(slices.Values(node.Typings)), "\x00")
+		typ = "types\x00" + strings.Join(slices.Compact(slices.Sorted(slices.Values(node.Typings))), "\x00")
 	}
 	return roleKey{kind: node.Kind, name: node.Name, typ: typ}, true
 }
@@ -263,5 +263,7 @@ func (r *Renderer) typeRole(node *Node, sym *symbols.Symbol) {
 	for _, typ := range types {
 		node.roleTypes = append(node.roleTypes, r.notationName(typ))
 	}
+	// A definition named twice is one type.
 	slices.Sort(node.roleTypes)
+	node.roleTypes = slices.Compact(node.roleTypes)
 }

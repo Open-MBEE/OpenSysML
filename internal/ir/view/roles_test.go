@@ -622,6 +622,8 @@ func TestSharedRolesFollowTheTypeRule(t *testing.T) {
 		{"declared general with a narrower subset and declared special", "actor r : User :> erin;", "actor r : Employee;", 2},
 		{"several alike in another order", "actor r : User, Admin;", "actor r : Admin, User;", 1},
 		{"several and one of them", "actor r : User, Admin;", "actor r : User;", 2},
+		{"one definition named twice and once", "actor r : User, P::User;", "actor r : User;", 1},
+		{"one type subset twice and once", "actor r :> alice, ann;", "actor r :> alice;", 1},
 		{"several declared and several subset", "actor r : User, Admin;", "actor r :> alice, bob;", 1},
 		{"several subset and one of them", "actor r :> alice, bob;", "actor r :> alice;", 2},
 		{"port and port", "subject r : Plug;", "subject r : Plug;", 1},
