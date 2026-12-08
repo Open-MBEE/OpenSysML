@@ -15,10 +15,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
-// The parser spells a dotted expression name as a receiver chain or nested chain
-// expressions, never as one chained qualified name. A receiver-reached call (`q.p.f(1)`)
-// owns a chain Feature at `function` and a chain of several names (`q.p.a`) one at
-// `targetFeature`, natively as the conversion writes it.
+// A receiver-reached call (`q.p.f(1)`) owns a chain Feature at `function`, and a chain of
+// several names (`q.p.a`) one at `targetFeature`, natively as the conversion writes it.
 func TestDottedExpressionNamesOwnAChainFeature(t *testing.T) {
 	text := `package P {
 	calc def F { in x : ScalarValues::Real; return y : ScalarValues::Real = x; }

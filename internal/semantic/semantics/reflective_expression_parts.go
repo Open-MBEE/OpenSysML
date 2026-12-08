@@ -1052,9 +1052,8 @@ func (m *Model) ExpressionChainFeature(expr *symbols.Symbol) *symbols.Symbol {
 	return nil
 }
 
-// chainFeatureMemberships are the FeatureChainings a chain Feature owns, one per
-// segment of the dotted name, each to the feature the segment resolves to
-// (qualifiedChainReferences); a segment resolving to nothing chains nothing.
+// chainFeatureMemberships are the FeatureChainings a chain Feature owns, one per segment of the
+// dotted name (qualifiedChainReferences); a segment resolving to nothing chains nothing.
 func (m *Model) chainFeatureMemberships(chain *symbols.Symbol) []*symbols.Symbol {
 	owner := chain.Expr.Owner
 	_, links, _ := m.expressionChainOf(owner)

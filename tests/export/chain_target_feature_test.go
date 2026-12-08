@@ -31,11 +31,8 @@ const chainTargetFixture = `package ParameterValues {
 }
 `
 
-// The API element form states FeatureChainExpression::targetFeature (KerML 1.1
-// Beta 2 §8.3.4.8.4) as a reference to the chain's member for every shape a
-// chain is written in: a parameter binding, an operator's operand, an
-// invocation's argument, a chain from a parameter, and for a chain of several
-// names the chain Feature the expression owns (§8.2.5.8.2).
+// The element form states FeatureChainExpression::targetFeature (KerML 8.3.4.8.4) for every shape
+// a chain is written in; a chain of several names targets the Feature it owns (8.2.5.8.2).
 func TestAPIJSONFeatureChainExpressionTargetFeature(t *testing.T) {
 	document, err := convert.Convert("chains.sysml", []byte(chainTargetFixture), convert.FormatSysML, convert.FormatAPIJSON)
 	if err != nil {

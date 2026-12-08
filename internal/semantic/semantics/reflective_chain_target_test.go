@@ -54,11 +54,8 @@ const chainTargetSrc = `
 `
 
 // KerML 1.1 Beta 2 §8.3.4.8.4 deriveFeatureChainExpressionTargetFeature: the
-// targetFeature of a FeatureChainExpression is the memberElement of its first
-// ownedMembership that is not a ParameterMembership. The Membership names the
-// chain's member as a member of its operand, read on demand when the document
-// walk has not recorded it — for a parameter binding, an operator's operand, an
-// invocation's argument and a chain from a parameter alike.
+// A FeatureChainExpression targets the member its Membership names for one name, and the chain
+// Feature it owns for several, in a binding, an operand, an argument and a chain from a parameter.
 func TestFeatureChainExpressionTargetFeatureIsReadOnDemand(t *testing.T) {
 	for _, build := range []struct {
 		name  string
