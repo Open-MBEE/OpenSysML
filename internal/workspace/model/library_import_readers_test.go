@@ -28,6 +28,10 @@ func TestPublicImportOfANamespaceOfTheSameSpellingIsRead(t *testing.T) {
 			namedCounts(t, ws, root+" "+imported, map[string]int{root + "::A::B::y": count, root + "::'A::B'::y": 1})
 		}
 	}
+	// A membership import of one member named with separators brings it alone.
+	ws := NewWorkspace()
+	ws.Open("file:///a.sysml", []byte("package A { package B { part def 'C::D'; part def E; } } package 'A::B' { public import A::B::'C::D'; }"), 1)
+	namedCounts(t, ws, "membership import", map[string]int{"'A::B'::'C::D'": 1, "A::B::'C::D'": 1, "A::B::E": 1, "'A::B'::E": 0})
 }
 
 // An imported short name is read under a quoted namespace whose name spells the
