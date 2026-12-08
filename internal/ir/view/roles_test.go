@@ -308,6 +308,42 @@ func TestSharedRolesTellSubsettedTypesApart(t *testing.T) {
 	}
 }
 
+// A role declaring its type and one having the same type only from what it subsets or redefines
+// have one type, so they are one node; a declared type that differs still keeps them apart.
+func TestSharedRolesJoinDeclaredAndDerivedTypes(t *testing.T) {
+	const model = `package P {
+	part def User; part def Admin;
+	part alice : User;
+	use case def A { subject s; actor w : User; actor x : Admin; actor y : User; }
+	use case def B { subject s; actor w :> alice; actor x :> alice; actor y : User :> alice; }
+	use case def C :> A { subject :>> s; actor :>> w; }
+}`
+	r, idx := loadSources(t, []string{"roles.sysml"}, [][]byte{[]byte(model)})
+	rendering, err := r.RenderExposed([]*symbols.Symbol{lookup(t, idx, "P")}, KindCase, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := func(opts Options) map[string]int {
+		drawn := map[string]int{}
+		for _, node := range rendering.DataWith(opts).Nodes {
+			drawn[node.Kind+" "+node.Name]++
+		}
+		return drawn
+	}
+	shared := count(Options{Roles: RolesShared})
+	for name, want := range map[string]int{"actor w": 1, "actor x": 2, "actor y": 1, "subject s": 1} {
+		if shared[name] != want {
+			t.Errorf("shared draws %d %s nodes, want %d", shared[name], name, want)
+		}
+	}
+	separate := count(Options{})
+	for name, want := range map[string]int{"actor w": 3, "actor x": 3, "actor y": 3, "subject s": 3} {
+		if separate[name] != want {
+			t.Errorf("the default draws %d %s nodes, want %d", separate[name], name, want)
+		}
+	}
+}
+
 // A shared role stays a node when a tree folds members into compartment rows: folded into the
 // first case's rows it would leave the other cases associated with that case in its place.
 func TestSharedRolesStayNodesUnderFolding(t *testing.T) {

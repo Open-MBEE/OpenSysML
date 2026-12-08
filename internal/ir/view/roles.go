@@ -238,11 +238,18 @@ func sharedRoleKey(node *Node) (roleKey, bool) {
 		len(node.Children) > 0 || len(node.Ports) > 0 || len(node.Compartments) > 0 {
 		return roleKey{}, false
 	}
+	// The derived types hold the declared ones, so a role declaring a type and one that has
+	// it from what it subsets agree; a written type nothing resolves stays part of the key.
 	typ := "written\x00" + node.Type
-	if len(node.Typings) > 0 {
+	switch {
+	case len(node.roleTypes) > 0 && (node.Type == "" || len(node.Typings) > 0):
+		typ = "types\x00" + strings.Join(node.roleTypes, "\x00")
+	case len(node.roleTypes) > 0:
+		typ += "\x00types\x00" + strings.Join(node.roleTypes, "\x00")
+	case len(node.Typings) > 0:
 		typ = "resolved\x00" + strings.Join(node.Typings, "\x00")
 	}
-	return roleKey{kind: node.Kind, name: node.Name, typ: typ + "\x00derived\x00" + strings.Join(node.roleTypes, "\x00")}, true
+	return roleKey{kind: node.Kind, name: node.Name, typ: typ}, true
 }
 
 // typeRole records on an actor or subject node the types of sym as KerML 1.0 §8.3.3.3 derives Feature::type, so two
