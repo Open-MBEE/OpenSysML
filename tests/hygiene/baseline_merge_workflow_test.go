@@ -209,6 +209,9 @@ func TestCellMergedPathsAreGeneratedPaths(t *testing.T) {
 		if fields[0] == "docs/project/pilot-differential-baseline.json" {
 			continue // recorded by pilot-diff -update, which needs the validators the workflow does not provision
 		}
+		if strings.HasPrefix(fields[0], "tests/corpus/testdata/element_properties_agreement/") {
+			continue // recorded by -update-agreement-ratchet, whose new rows a person keys to a clause
+		}
 		claimed := false
 		for _, path := range generated {
 			claimed = claimed || fields[0] == path || strings.HasPrefix(fields[0], path+"/")

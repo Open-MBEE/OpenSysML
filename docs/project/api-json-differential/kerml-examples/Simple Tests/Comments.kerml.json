@@ -12,16 +12,16 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 464,
+      "presentEqual": 465,
       "presentDifferent": 54,
-      "oursMissing": 1,
+      "oursMissing": 0,
       "pilotMissing": 25,
       "absentBoth": 438,
       "indeterminate": 5,
       "pilotNondeterministic": 0
     },
     "unkeyedReferences": 6,
-    "extensionProperties": 175,
+    "extensionProperties": 173,
     "duplicateElements": {
       "ours": 0,
       "pilot": 0
@@ -104,7 +104,7 @@
     "Class.unioningType": [0,0,0,0,2,0,0],
     "Comment.aliasIds": [0,0,0,0,13,0,0],
     "Comment.annotatedElement": [12,1,0,0,0,0,0],
-    "Comment.annotation": [2,0,1,0,10,0,0],
+    "Comment.annotation": [3,0,0,0,10,0,0],
     "Comment.body": [13,0,0,0,0,0,0],
     "Comment.declaredName": [2,0,0,0,11,0,0],
     "Comment.declaredShortName": [0,0,0,0,13,0,0],

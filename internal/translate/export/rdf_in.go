@@ -1471,6 +1471,10 @@ func (d *decoder) checkReferences() error {
 			// artifact the writer spelled, not a name to write back.
 			continue
 		}
+		if ownershipPredicates[triple.Predicate.Value] && d.ownedConnectorEnd(triple) {
+			// A connector owns its ends whatever identifiers the graph mints: the head writes them.
+			continue
+		}
 		// Only a Membership written as a member — an alias, a `first` — names
 		// its member; a materialized one is an ownership edge, checked as such.
 		if triple.Predicate.Value == rdf.SysML+pMemberElement &&
@@ -1498,6 +1502,11 @@ func (d *decoder) checkReferences() error {
 		if d.metaclass(triple.Subject) == mReferenceSubsetting &&
 			(triple.Predicate.Value == rdf.SysML+pSource ||
 				triple.Predicate.Value == rdf.SysML+pTarget) {
+			continue
+		}
+		if d.metaclass(triple.Subject) == mReferenceSubsetting && d.graph.BoolValue(triple.Object, rdf.SysML+pIsEnd) &&
+			slices.Contains(d.graph.Objects(triple.Object, rdf.SysML+pOwnedRelationship), triple.Subject) {
+			// An end's ReferenceSubsetting restates the end that owns it, which the connector's head writes.
 			continue
 		}
 		// An import's ends restate its owner and what it imports, which may be a library namespace.
@@ -1596,12 +1605,27 @@ func (d *decoder) referencedElement(iri string) (*element, error) {
 			// A flow's end and an assignment's parameter name nothing: the statement writes them.
 			return target, nil
 		}
+		if d.transitionHeadPart(target) {
+			// What a transition's head implies names nothing: the transition writes it.
+			return target, nil
+		}
 		return nil, &UnsupportedError{
 			What: fmt.Sprintf("the element <%s>", target.iri),
 			Note: "it is referenced but carries no sysml:qualifiedName, which is where a reference's name is read from",
 		}
 	}
 	return target, nil
+}
+
+// transitionHeadPart reports an element a transition's head implies, or one nested in such an
+// element: its link, its succession and that succession's ends.
+func (d *decoder) transitionHeadPart(el *element) bool {
+	for ; el != nil && el.owner != nil; el = el.owner {
+		if el.implied && el.owner.metaclass == mTransition {
+			return true
+		}
+	}
+	return false
 }
 
 // libraryStubs finds references into the bundled library, not declarations.
@@ -2415,8 +2439,19 @@ func (d *decoder) modeDerivedUUID(id, qname, root string) bool {
 // subactionMembershipID reports a StateSubactionMembership whose id derives from the one action it owns —
 // the writer's shape for a bare `entry;` — so its position implies it and no annotation states it.
 func (d *decoder) subactionMembershipID(el *element) bool {
-	return el.metaclass == mSubaction && len(el.children) == 1 &&
-		el.elementID == el.children[0].elementID+rdf.OwningMembershipSuffix
+	if el.metaclass != mSubaction || len(el.children) != 1 {
+		return false
+	}
+	action := el.children[0]
+	if el.elementID == action.elementID+rdf.OwningMembershipSuffix {
+		return true
+	}
+	root := d.rootQNameOf(action)
+	if action.qname == "" || root == "" {
+		return false
+	}
+	pkg := identity.NamespaceOf(rdf.Element + rdf.EncodeElementID(root))
+	return el.elementID == identity.DerivedID(pkg, rdf.EncodeElementID(action.qname)+rdf.OwningMembershipSuffix)
 }
 
 // rootQNameOf is the qualified name of the document root el sits under — the
@@ -4299,6 +4334,12 @@ func (d *decoder) writtenQName(el *element) string {
 	if el.owner != nil && el.owner.metaclass == mSend && slices.Contains(d.parameterChildren(el.owner), el) {
 		return d.writtenQName(el.owner)
 	}
+	// A `for` loop's collection parameter is the sequence its head writes after `in`, so a name
+	// its value spells is written from the loop.
+	if el.owner != nil && el.owner.metaclass == mForLoop && el.metaclass == mReferenceUsage &&
+		!slices.Contains(d.graph.Objects(rdf.IRI(el.owner.iri), rdf.SysML+pLoopVariable), rdf.IRI(el.iri)) {
+		return d.writtenQName(el.owner)
+	}
 	if el.owner != nil && el.owner.owner != nil && d.isNodeMembership(rdf.IRI(el.owner.iri)) {
 		if name, ok := d.nameOf(el, rdf.SysML+pDeclaredName); ok {
 			return d.writtenQName(el.owner.owner) + "::" + naming.Segment(name)
@@ -5271,11 +5312,11 @@ func (d *decoder) namedMember(term rdf.Term) (*element, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	name, ok := d.effectiveName(target)
+	name, ok := d.referableName(target)
 	if !ok {
 		return nil, "", &UnsupportedError{
 			What: fmt.Sprintf("the element <%s>", target.iri),
-			Note: "a feature chain or `first` names it, but it declares no name and takes none from a feature it references or redefines",
+			Note: "a feature chain or `first` names it, but it declares no name or short name and takes none from a feature it references or redefines",
 		}
 	}
 	return target, name, nil
@@ -5297,7 +5338,7 @@ func (d *decoder) spelledName(el *element) string {
 			continue
 		}
 		if cur != nil && naming.PositionalSegment(segment) {
-			effective, ok := d.effectiveName(cur)
+			effective, ok := d.referableName(cur)
 			if ok && effective != name {
 				segment = naming.Segment(effective)
 			} else if ontology.IsAncestorOrSelf(cur.metaclass, mOwningMembership) {
@@ -5314,6 +5355,14 @@ func (d *decoder) spelledName(el *element) string {
 	}
 	slices.Reverse(spelled)
 	return strings.Join(spelled, "::")
+}
+
+// referableName is a name a reference finds el by: the one it answers to, else its short name.
+func (d *decoder) referableName(el *element) (string, bool) {
+	if name, ok := d.effectiveName(el); ok {
+		return name, true
+	}
+	return d.nameOf(el, rdf.SysML+pDeclaredShortName)
 }
 
 // effectiveName is the name el answers to: its declared name, else the one its

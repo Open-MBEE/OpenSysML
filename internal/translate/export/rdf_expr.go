@@ -1267,18 +1267,24 @@ func (d *decoder) derivedConnectorFeature(triple rdf.Triple) bool {
 }
 
 // statementPart reports whether a node is structure a statement's head writes: a flow's end, a
-// parameter an assignment owns, or a feature nested in either.
+// parameter an assignment owns, the variable or collection parameter of a `for` loop, or a
+// feature nested in one of them.
 func (d *decoder) statementPart(node rdf.Term) bool {
 	// An assignment's target parameter nests its feature and the feature accessed: three levels at most.
 	for range 3 {
 		if d.metaclass(node) == mFlowEnd {
 			return true
 		}
+		if d.metaclass(node) == mEventOccurrenceUsage {
+			membership, owner := d.ownership(node)
+			return messageParameterEnd(d.metaclass(owner), d.metaclass(membership), mEventOccurrenceUsage)
+		}
 		if d.metaclass(node) != mReferenceUsage {
 			return false
 		}
 		_, owner := d.ownership(node)
-		if d.metaclass(owner) == mAssignment {
+		if m := d.metaclass(owner); m == mAssignment || m == mForLoop || m == mWhileLoop {
+			// A `for` loop's variable and collection parameter and a `loop`'s empty one are its head, as an assignment's are.
 			return true
 		}
 		node = owner
@@ -1327,6 +1333,10 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 		return nil
 	}
 	if !d.isExpressionNode(triple.Object) {
+		return nil
+	}
+	if ontology.IsAncestorOrSelf(d.metaclass(triple.Object), mMembership) {
+		// A membership is an ownership edge under every derived list restating it, never a value.
 		return nil
 	}
 	if d.statementPart(triple.Object) {

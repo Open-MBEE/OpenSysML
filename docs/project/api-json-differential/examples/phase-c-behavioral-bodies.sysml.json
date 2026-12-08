@@ -12,11 +12,11 @@
     },
     "properties": {
       "presentEqual": 34759,
-      "presentDifferent": 5214,
+      "presentDifferent": 5213,
       "oursMissing": 488,
       "pilotMissing": 1930,
       "absentBoth": 33772,
-      "indeterminate": 1479,
+      "indeterminate": 1480,
       "pilotNondeterministic": 15
     },
     "unkeyedReferences": 3099,
@@ -58,7 +58,7 @@
     "ActionDefinition.isLibraryElement": [1,0,0,0,0,0,0],
     "ActionDefinition.isSufficient": [1,0,0,0,0,0,0],
     "ActionDefinition.isVariation": [1,0,0,0,0,0,0],
-    "ActionDefinition.member": [0,1,0,0,0,0,0],
+    "ActionDefinition.member": [0,0,0,0,0,1,0],
     "ActionDefinition.membership": [1,0,0,0,0,0,0],
     "ActionDefinition.name": [1,0,0,0,0,0,0],
     "ActionDefinition.output": [0,0,0,0,1,0,0],
