@@ -59,3 +59,13 @@ func TestImportNamingALoadedRootOfALibraryNameIsRead(t *testing.T) {
 	ws.Close("file:///a.sysml")
 	namedCounts(t, ws, "library again", map[string]int{"M::Real": 1, "M::Q": 0, "ScalarValues::K::Q": 0})
 }
+
+// A library namespace a loaded package re-exports under a name no library declares stays
+// one an import reads through that package.
+func TestImportThroughALoadedPackageReexportingALibraryNamespaceIsRead(t *testing.T) {
+	ws := NewWorkspace()
+	ws.Open("file:///a.sysml", []byte("package W { public import NPR7120::*; }"+
+		" package M { public import W::KeyDecisionPoints::UncoupledAndLooselyCoupledProgram::*; }"+
+		" package N { public import W::KeyDecisionPoints::*; }"), 1)
+	namedCounts(t, ws, "re-exported library namespace", map[string]int{"M::ProgramKDP0": 1, "N::UncoupledAndLooselyCoupledProgram": 1})
+}

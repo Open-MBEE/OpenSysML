@@ -1471,11 +1471,9 @@ func (idx *Index) wildcardTargetAt(key string) (string, bool) {
 	imported := idx.reexported.at(key)
 	owned, reexports := 0, 0
 	var soleOwned, soleImported *Symbol
-	syms := idx.fqn.at(key)
-	// A root namespace the workspace declares replaces the library's of its name, as for a reference.
-	replaced := idx.replacesLibrary(key, syms)
-	for _, sym := range syms {
-		if replaced && idx.bundled(sym) {
+	for _, sym := range idx.fqn.at(key) {
+		// A library's namespace under a root a loaded declaration replaces is not read, as for a reference.
+		if declared, ok := idx.declaredAt.get(sym); ok && idx.bundled(sym) && idx.rootReplaced(declared) {
 			continue
 		}
 		if imported.has(sym) {

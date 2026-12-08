@@ -598,20 +598,33 @@ func (idx *Index) importedInto(namespace *Symbol, name string, sym *Symbol) bool
 	return lookup != nil && slices.Contains(lookup.read(namespace, name), sym)
 }
 
-// withoutReplaced drops from the members of prefix those only a library brings there,
-// when the workspace declares prefix's root namespace: its declaration replaces the library's.
+// rootReplaced reports whether the root namespace of fqn is one a library declares and a
+// loaded document declares too, whose declaration then replaces the library's.
+func (idx *Index) rootReplaced(fqn string) bool {
+	root, _, _ := strings.Cut(fqn, fqnSeparator)
+	syms := idx.fqn.at(root)
+	return slices.ContainsFunc(syms, idx.bundled) &&
+		slices.ContainsFunc(syms, func(sym *Symbol) bool { return !idx.bundled(sym) })
+}
+
+// loadedDocument reports whether doc is a loaded document, a library's stand-in included.
+func (idx *Index) loadedDocument(doc string) bool {
+	return !idx.IsLibraryDocument(doc) || idx.LibraryDocumentOf(doc).StandIn
+}
+
+// withoutReplaced drops from the members of prefix those only a library declares or brings
+// there, when a loaded declaration replaces the library's of prefix's root namespace.
 func (idx *Index) withoutReplaced(prefix string, children []*Symbol) []*Symbol {
-	if !idx.replacesLibrary(prefix, children) {
+	if !idx.rootReplaced(prefix) {
 		return children
 	}
-	loaded := func(doc string) bool { return !idx.IsLibraryDocument(doc) || idx.LibraryDocumentOf(doc).StandIn }
 	return slices.DeleteFunc(slices.Clone(children), func(child *Symbol) bool {
 		if idx.DeclaredIn(prefix, child) {
-			return !loaded(child.DocName)
+			return !idx.loadedDocument(child.DocName)
 		}
 		for _, name := range []string{MemberName(child), child.ShortName} {
 			for doc := range idx.reexportDocs.at(reexportKey{fqn: joinFQN(prefix, name), sym: child}) {
-				if name != "" && loaded(doc) {
+				if name != "" && idx.loadedDocument(doc) {
 					return false
 				}
 			}
