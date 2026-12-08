@@ -274,7 +274,7 @@ func (m *Model) withAssignmentTarget(sym *symbols.Symbol, memberships []*symbols
 	}
 	membership := parts.targetMembership
 	if membership.Implicit.Member == nil {
-		membership.Implicit.Member = m.referencedSymbol(parts.startingAt.Expr.Owner, parts.targetMember)
+		membership.Implicit.Member = m.assignedFeature(parts)
 	}
 	target := parts.startingAt.Expr.Owner
 	out := make([]*symbols.Symbol, 0, len(memberships)+1)

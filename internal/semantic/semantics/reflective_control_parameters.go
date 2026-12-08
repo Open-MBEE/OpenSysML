@@ -47,9 +47,8 @@ type controlParts struct {
 	chain    *ast.FeatureChainExpr
 	referent *ast.QualifiedName
 	// targetMembership is the Membership through which an assignment names the one feature its
-	// target writes, nil for a chain of several; targetMember is that feature's name.
+	// target writes, nil for a chain of several.
 	targetMembership *symbols.Symbol
-	targetMember     *ast.QualifiedName
 }
 
 // controlPartsOf are the parts of the control action sym, synthesized once per model so every
@@ -142,8 +141,7 @@ func (m *Model) controlPartsOf(sym *symbols.Symbol) *controlParts {
 			}
 			return part
 		}
-		if _, links := ast.WrittenTarget(d.Target); namesAssignmentTarget(d.Target) {
-			parts.targetMember = links[0]
+		if namesAssignmentTarget(d.Target) {
 			parts.targetMembership = &symbols.Symbol{
 				Kind:       symbols.SymbolRelationship,
 				DocName:    sym.DocName,
