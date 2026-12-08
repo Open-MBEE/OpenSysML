@@ -927,6 +927,14 @@ package Compiled {
 		attribute def Holder2 { attribute list : IntList; }
 		calc def ListIndexedEmpty { in i : Integer; attribute l : IntList = new IntList(elements = null); return : Integer = l#(i); }
 		calc def BagIndexed { in a : Integer; in i : Integer; attribute g : IntBag = new IntBag(elements = (a, 6)); attribute x = g#(i); return : Integer = x.elements#(2); }
+		calc def UninitializedKeeps { in a : Integer; attribute s = new IntSet(elements = (3, a, 1)); attribute held : Integer[0..*]; assign held := s.elements;
+			attribute also = s.elements; attribute xs : Integer[0..*] = (1, a, 3);
+			return : Boolean[0..*] nonunique = (held === xs, held === also, held == xs);
+		}
+		calc def UninitializedBranches { in a : Integer; attribute s = new IntSet(elements = (3, 2, 1)); attribute held : Integer[0..*];
+			if a > 1 { assign held := s.elements; } else { assign held := (1, 2, 3); }
+			attribute xs : Integer[0..*] = (1, 2, 3); return : Boolean = held === xs;
+		}
 		calc def Looped { in n : Integer; attribute total : Integer = 0; attribute i : Integer = 0; while i < n { assign total := total + CollectionFunctions::size(new IntSet(elements = (i, i % 3, 7, i))); assign i := i + 1; } return : Integer = total; }
 	}
 }

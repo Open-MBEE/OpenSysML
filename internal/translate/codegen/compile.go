@@ -979,6 +979,7 @@ func (fc *funcCompiler) compileDeclare(s lower.Declare) ([]Stmt, error) {
 			return nil, fc.unsupported(fmt.Sprintf("attribute %s has neither a type nor a value", s.Name))
 		}
 		declared.t = declared.t.Seq()
+		declared.local = true
 		fc.c.collections = true
 		fc.env.bind(s.Name, declared)
 		return []Stmt{Declare{Name: s.Name, T: declared.t}}, nil
