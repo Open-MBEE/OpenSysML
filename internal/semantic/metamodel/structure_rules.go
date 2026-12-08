@@ -566,9 +566,25 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		if name == "referent" {
 			return e.structureFeatureReferenceReferent(element)
 		}
-	case "UseCaseDefinition":
+	case "UseCaseDefinition", "UseCaseUsage":
 		if name == "includedUseCase" {
 			return e.structureIncludedUseCases(element, class)
+		}
+	case "AnalysisCaseDefinition", "AnalysisCaseUsage":
+		if name == "resultExpression" {
+			return e.structureResultExpression(element, class)
+		}
+	case "VerificationCaseDefinition", "VerificationCaseUsage":
+		if name == "verifiedRequirement" {
+			return e.structureVerifiedRequirements(element, class)
+		}
+	case "ViewpointDefinition", "ViewpointUsage":
+		if name == "viewpointStakeholder" {
+			return e.structureViewpointStakeholders(element, class)
+		}
+	case "SatisfyRequirementUsage":
+		if name == "satisfyingFeature" {
+			return e.structureSatisfyingFeature(element)
 		}
 	case "MetadataAccessExpression":
 		if name == "referencedElement" {
@@ -7625,7 +7641,8 @@ func (e *Evaluator) structureReferencedFeature(element Element) (Element, bool, 
 	return targets[0].Element, true, true
 }
 
-// structureIncludedUseCases derives UseCaseDefinition::includedUseCase (SysML 8.3.25.3): the
+// structureIncludedUseCases derives UseCaseDefinition::includedUseCase and
+// UseCaseUsage::includedUseCase (SysML 8.3.25.3, 8.3.25.4): the
 // useCaseIncluded of each owned IncludeUseCaseUsage — the use case it references, else itself.
 func (e *Evaluator) structureIncludedUseCases(element Element, class string) (Value, bool, bool) {
 	unsupported := func(category ReasonCategory, detail string) (Value, bool, bool) {

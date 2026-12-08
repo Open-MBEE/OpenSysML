@@ -564,6 +564,7 @@ SatisfyRequirementUsage::occurrenceDefinition	2	symbol-41
 SatisfyRequirementUsage::parameter	58	symbol-27
 SatisfyRequirementUsage::predicate	39	symbol-45
 SatisfyRequirementUsage::requirementDefinition	2	symbol-45
+SatisfyRequirementUsage::satisfyingFeature	38	symbol-89
 SatisfyRequirementUsage::type	2	symbol-19
 SelectExpression::instantiatedType	1	symbol-29
 SelectExpression::isModelLevelEvaluable	1	symbol-45
@@ -671,6 +672,7 @@ UseCaseUsage::calculationDefinition	5	symbol-45
 UseCaseUsage::caseDefinition	12	symbol-45
 UseCaseUsage::definition	5	symbol-37
 UseCaseUsage::function	5	symbol-25
+UseCaseUsage::includedUseCase	4	symbol-91
 UseCaseUsage::isModelLevelEvaluable	14	symbol-45
 UseCaseUsage::nestedCase	7	symbol-45
 UseCaseUsage::nestedUseCase	7	symbol-45
@@ -686,6 +688,7 @@ VerificationCaseDefinition::ownedRequirement	21	symbol-45
 VerificationCaseDefinition::parameter	22	symbol-73
 VerificationCaseDefinition::result	22	symbol-45
 VerificationCaseDefinition::step	22	symbol-24
+VerificationCaseDefinition::verifiedRequirement	20	symbol-90
 VerificationCaseUsage::actionDefinition	2	symbol-35
 VerificationCaseUsage::behavior	2	symbol-26
 VerificationCaseUsage::calculationDefinition	2	symbol-45
@@ -699,6 +702,7 @@ VerificationCaseUsage::occurrenceDefinition	2	symbol-41
 VerificationCaseUsage::parameter	22	symbol-27
 VerificationCaseUsage::type	2	symbol-19
 VerificationCaseUsage::verificationCaseDefinition	26	symbol-45
+VerificationCaseUsage::verifiedRequirement	24	symbol-90
 ViewDefinition::ownedRendering	1	symbol-45
 ViewDefinition::ownedRequirement	2	symbol-45
 ViewDefinition::ownedView	1	symbol-45
@@ -731,6 +735,7 @@ ViewpointUsage::predicate	4	symbol-45
 ViewpointUsage::requirementDefinition	1	symbol-45
 ViewpointUsage::type	1	symbol-19
 ViewpointUsage::viewpointDefinition	4	symbol-45
+ViewpointUsage::viewpointStakeholder	1	symbol-92
 WhileLoopActionUsage::actionDefinition	7	symbol-35
 WhileLoopActionUsage::behavior	7	symbol-26
 WhileLoopActionUsage::definition	7	symbol-37
