@@ -120,7 +120,28 @@ func (r *Resolver) AliasTarget(sym *symbols.Symbol) (*symbols.Symbol, bool) {
 	if !ok || al.For == nil {
 		return nil, false
 	}
-	return r.ResolveQualified(aliasScope(sym), al.For)
+	scope := aliasScope(sym)
+	target, ok := r.ResolveQualified(scope, al.For)
+	if ok && symbols.IsFirstMarker(target) {
+		return r.startedMember(r.namespaceReached(scope, al.For, target), target, nil)
+	}
+	return target, ok
+}
+
+// namespaceReached is the namespace qn, resolved from scope, reached found as a member of:
+// what its segment before the last names, or for a single name the enclosing owner holding found.
+func (r *Resolver) namespaceReached(scope *symbols.Scope, qn *ast.QualifiedName, found *symbols.Symbol) *symbols.Symbol {
+	if last := len(qn.Parts) - 1; last > 0 {
+		ns, _ := r.PartSymbol(qn, last-1)
+		return ns
+	}
+	for s := scope; s != nil; s = s.Parent() {
+		owner := r.scopeOwner(s)
+		if member, ok := r.lookupMember(owner, qn.Parts[0].Text, nil); ok && member == found {
+			return owner
+		}
+	}
+	return nil
 }
 
 // aliasScope returns the scope in which an alias's target should be resolved:

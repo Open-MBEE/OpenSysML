@@ -117,6 +117,23 @@ func TestSymbolOfAnInheritedStartMarkerNameReadsWhatTheTypeInherits(t *testing.T
 	}
 }
 
+// An alias for the name a start marker bears, or an import of it, names the member the marker
+// starts at as the namespace named has it, not the marker Membership.
+func TestSymbolOfAnAliasForAStartMarkerNameReadsTheMember(t *testing.T) {
+	const inherited = `action def Base { action a; } action def Mid :> Base { first a; } `
+	wantQualifiedSymbols(t, []namedSymbol{
+		{`action def A { first start; } alias ent for A::start;`, "P::ent", "Actions::Action::start"},
+		{`action def A { first start; alias inner for start; }`, "P::A::inner", "Actions::Action::start"},
+		{`action def A { action a; first a; } alias e for A::a;`, "P::e", "P::A::a"},
+		{inherited + `alias e for Mid::a;`, "P::e", "P::Base::a"},
+		{inherited + `action def D :> Mid { action c; } alias e for D::a;`, "P::e", "P::Base::a"},
+		{inherited + `action def D :> Mid { action a :>> Base::a; } alias e for D::a;`, "P::e", "P::D::a"},
+		{`action def Mid { first start; } action def D :> Mid { action c; } alias e for D::start;`, "P::e", "Actions::Action::start"},
+		{inherited + `package Q { public import Mid::a; }`, "P::Q::a", "P::Base::a"},
+		{`action def Mid { first start; } package Q { public import Mid::start; }`, "P::Q::start", "Actions::Action::start"},
+	})
+}
+
 // An unqualified redefinition or subsetting of the name an inherited start marker bears targets
 // the member the marker starts at, so the model is valid and reads as without the marker.
 func TestSymbolOfARedefinitionOfAnInheritedStartMarkerName(t *testing.T) {
