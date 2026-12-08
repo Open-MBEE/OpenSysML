@@ -574,20 +574,26 @@ alone on its line, on the lines before it.  JUSTIFY is as for
     (sysml--fill-comment-lines (save-excursion (goto-char start) (line-beginning-position))
                                end start "//" justify)))
 
+(defun sysml--note-opener-p (opener)
+  "Return non-nil if the `/*' at OPENER opens a `//*' note.
+The first slash of a `//*' is punctuation, not part of the comment."
+  (equal (syntax-after (1- opener)) (string-to-syntax ".")))
+
 (defun sysml--skip-notes-backward ()
-  "Move point back over the whitespace and notes before it.
-A `/* */' comment stops it: the parser reads that as a body, not a note."
-  (while (let ((after (point)))
-           (and (forward-comment -1)
+  "Move point back over whitespace and notes, which the parser skips.
+A `/* */' comment is a token to the parser, so point stops after it."
+  (let ((end (point)))
+    (while (and (forward-comment -1)
                 (cond ((looking-at-p "//"))
-                      ;; The first slash of `//*' is punctuation before the comment.
-                      ((eq (char-before) ?/) (backward-char) t)
-                      (t (goto-char after) nil)))))
-  (skip-chars-backward " \t\n"))
+                      ((sysml--note-opener-p (point)) (backward-char) t)))
+      (setq end (point)))
+    (goto-char end)
+    (skip-chars-backward " \t\n")))
 
 (defun sysml--representation-body-p (opener)
   "Return non-nil if the `/*' at OPENER opens the body of a representation.
-That `/*' follows `language' and its string, and opens text in that language."
+That `/*' follows `language' and its string, with only notes between them,
+and opens text in that language."
   (save-excursion
     (goto-char opener)
     (sysml--skip-notes-backward)
@@ -606,7 +612,7 @@ alone."
     (cond
      ((null ppss))
      ((not (nth 7 ppss)) (sysml--fill-line-notes opener justify))
-     ((sysml--representation-body-p opener))
+     ((and (not (sysml--note-opener-p opener)) (sysml--representation-body-p opener)))
      (t (sysml--fill-block-comment opener justify)))))
 
 (defvar fill-region-as-paragraph-function)

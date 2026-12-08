@@ -566,6 +566,28 @@ part q;
 part p;
 ")))
 
+(ert-deftest sysml-mode-does-not-fill-a-representation-body-after-notes ()
+  (skip-unless (fboundp 'fill-region-as-paragraph-default))
+  (let ((code "part p {
+    rep language // a note
+        //* a note */ \"python\"
+    // Embedded Python
+    /* x = 1
+       y = 2 */
+}
+"))
+    (should (equal (sysml-test--region-filled code "part" 40) code)))
+  (should (equal (sysml-test--region-filled
+                  "rep language \"alf\" //* one two three four five six */\n    /* x = 1; y = 2; z = 3; */\n"
+                  "rep" 30)
+                 "rep language \"alf\" //* one two
+                     * three
+                     * four
+                     * five
+                     * six */
+    /* x = 1; y = 2; z = 3; */
+")))
+
 ;;;; Running elements
 
 (ert-deftest sysml-mode-run-names-the-check ()
