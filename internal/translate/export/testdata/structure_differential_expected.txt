@@ -278,6 +278,7 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62569, unmatched 81
   AnalysisCaseUsage::analysisCaseDefinition: equal 29, different 3, symbol-missing 0, symbol-extra 0
   AnnotatingElement::annotation: equal 671, different 1, symbol-missing 0, symbol-extra 0
   AnnotatingElement::owningAnnotatingRelationship: equal 671, different 1, symbol-missing 0, symbol-extra 0
+  AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 22
   AttributeUsage::attributeDefinition: equal 734, different 126, symbol-missing 0, symbol-extra 24
   Behavior::step: equal 239, different 1, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 150, different 134, symbol-missing 0, symbol-extra 19
@@ -509,4 +510,3 @@ root examples/spec-examples: models 474, skipped 37, matched 12852, unmatched 23
   Usage::usage: equal 1667, different 30, symbol-missing 1, symbol-extra 18
   UseCaseUsage::useCaseDefinition: equal 11, different 2, symbol-missing 0, symbol-extra 1
   VerificationCaseUsage::verificationCaseDefinition: equal 1, different 0, symbol-missing 0, symbol-extra 2
-  AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 22
