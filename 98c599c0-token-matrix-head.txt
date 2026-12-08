@@ -1,0 +1,116 @@
+# metadata
+200 {"resource":"http://localhost:MCP/mcp","authorization_servers":["ISSUER"],"scopes_supported":["sysml:read","sysml:write","sysml:execute","sysml:session","sysml:admin"],"bearer_methods_supported":["header"],"resource_name":"sysml-mcp","resource_documentation":"https://github.com/Open-MBEE/OpenSysML/blob/main/docs/reference/sysml-mcp.md"}
+# accepted tokens
+01 RS256 valid                                    mcp=200
+                                                  grpc=200
+02 RS384 valid                                    mcp=200
+                                                  grpc=200
+03 RS512 valid                                    mcp=200
+                                                  grpc=200
+04 PS256 valid                                    mcp=200
+                                                  grpc=200
+05 PS384 valid                                    mcp=200
+                                                  grpc=200
+06 PS512 valid                                    mcp=200
+                                                  grpc=200
+07 ES256 valid                                    mcp=200
+                                                  grpc=200
+08 ES384 valid                                    mcp=200
+                                                  grpc=200
+09 EdDSA valid                                    mcp=200
+                                                  grpc=200
+10 aud as array holding the resource              mcp=200
+                                                  grpc=200
+11 expired 10s ago (inside the 30s clock skew)    mcp=200
+                                                  grpc=200
+12 nbf 10s ahead (inside the clock skew)          mcp=200
+                                                  grpc=200
+13 scp array instead of scope                     mcp=200
+                                                  grpc=200
+14 lowercase 'bearer' scheme                      mcp=200
+                                                  grpc=200
+15 opaque token, introspection active             mcp=200
+                                                  grpc=200
+# refused tokens
+16 no Authorization header                        mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp"] Unauthorized: this server requires a bearer token; send Authorization: Bearer TOKEN
+                                                  grpc=401 [Bearer realm="sysml-grpc"] {"code":"unauthenticated","message":"Unauthorized: this server requires a bearer token; send Authorization: Be
+17 Basic scheme                                   mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_request", error_description="the Authorization scheme must be Bearer"] Unauthorized: the Authorization scheme must be Bearer
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_request", error_description="the Authorization scheme must be Bearer"] {"code":"unauthenticated","message":"Unauthorized: the Authorization scheme must be Bearer"}
+18 expired 60s ago (outside the clock skew)       mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token has expired"] Unauthorized: the bearer token has expired
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token has expired"] {"code":"unauthenticated","message":"Unauthorized: the bearer token has expired"}
+19 expired an hour ago                            mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token has expired"] Unauthorized: the bearer token has expired
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token has expired"] {"code":"unauthenticated","message":"Unauthorized: the bearer token has expired"}
+20 no exp                                         mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+21 nbf an hour ahead                              mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+22 wrong audience                                 mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+23 no audience                                    mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+24 wrong issuer                                   mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+25 no sub                                         mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+26 signed by a key the provider does not publish  mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+27 unknown kid                                    mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+28 payload swapped under a valid signature        mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+29 signature truncated                            mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+30 empty signature                                mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+31 alg none                                       mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+32 HS256 keyed with the RSA public key (confusion) mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+33 ML-DSA-44 signed, key published in the JWKS    mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+34 ML-DSA-65 signed, key published in the JWKS    mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+35 ES256 header over an RSA key id                mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+36 JWS JSON serialization (flattened)             mcp=400 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_request", error_description="the bearer token is malformed"] Bad Request: the bearer token is malformed
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_request", error_description="the bearer token is malformed"] {"code":"unauthenticated","message":"Bad Request: the bearer token is malformed"}
+37 JWS JSON serialization (general)               mcp=400 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_request", error_description="the bearer token is malformed"] Bad Request: the bearer token is malformed
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_request", error_description="the bearer token is malformed"] {"code":"unauthenticated","message":"Bad Request: the bearer token is malformed"}
+38 compact with a 4th segment                     mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+39 compact with padding '=' on the signature      mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+40 compact, leading whitespace in token           mcp=200
+                                                  grpc=200
+41 compact, trailing newline-escaped junk         mcp=400 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_request", error_description="the bearer token is malformed"] Bad Request: the bearer token is malformed
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_request", error_description="the bearer token is malformed"] {"code":"unauthenticated","message":"Bad Request: the bearer token is malformed"}
+42 detached payload (header..signature)           mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+43 header not JSON                                mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+44 header with crit extension                     mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+45 header with embedded jwk of the stranger       mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+46 opaque token, introspection inactive           mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+47 opaque token, introspection wrong aud          mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+# scopes over MCP tools/call
+read+write token: workspace_info             200 [] event: message data: {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"documents\":[\"ROOT/m.sysml\"],\"root\":\"ROOT\"}"}],"structuredContent":{"documents":["ROOT/m.sysml"],"root":"ROOT"}}}
+read-only token: workspace_info              200 [] event: message data: {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"documents\":[\"ROOT/m.sysml\"],\"root\":\"ROOT\"}"}],"structuredContent":{"documents":["ROOT/m.sysml"],"root":"ROOT"}}}
+read-only token: open_document (write)       200 [] event: message data: {"jsonrpc":"2.0","id":2,"error":{"code":-32030,"message":"insufficient_scope: open_document requires the scope sysml:write, which this credential does not grant","data":{"tool":"open_document","scope":"sysml:w
+read+write token: open_document (write)      200 [] event: message data: {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"m.sysml (version 1): no diagnostics"}],"structuredContent":{"diagnostics":[],"open":true,"path":"m.sysml","version":1}}}
+no scope claim: workspace_info               200 [] event: message data: {"jsonrpc":"2.0","id":2,"error":{"code":-32030,"message":"insufficient_scope: workspace_info requires the scope sysml:read, which this credential does not grant","data":{"tool":"workspace_info","scope":"sysml:
+empty scope + scp write: open_document       200 [] event: message data: {"jsonrpc":"2.0","id":2,"error":{"code":-32030,"message":"insufficient_scope: open_document requires the scope sysml:write, which this credential does not grant","data":{"tool":"open_document","scope":"sysml:w
+opaque read token: workspace_info            200 [] event: message data: {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"documents\":[\"ROOT/m.sysml\"],\"root\":\"ROOT\"}"}],"structuredContent":{"documents":["ROOT/m.sysml"],"root":"ROOT"}}}
+opaque read token: open_document (write)     200 [] event: message data: {"jsonrpc":"2.0","id":2,"error":{"code":-32030,"message":"insufficient_scope: open_document requires the scope sysml:write, which this credential does not grant","data":{"tool":"open_document","scope":"sysml:w
+# provider outage
+48 cached keys, provider down, RS256 valid        mcp=200
+                                                  grpc=200
+49 provider down, unknown kid (key refetch)       mcp=401 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp", error="invalid_token", error_description="the bearer token is not this server's"] Unauthorized: the bearer token is not this server's
+                                                  grpc=401 [Bearer realm="sysml-grpc", error="invalid_token", error_description="the bearer token is not this server's"] {"code":"unauthenticated","message":"Unauthorized: the bearer token is not this server's"}
+50 provider down, opaque token not yet seen       mcp=503 [Bearer realm="sysml-mcp", resource_metadata="http://localhost:MCP/.well-known/oauth-protected-resource/mcp"] Service Unavailable: the bearer token cannot be verified for now
+                                                  grpc=503 [Bearer realm="sysml-grpc"] {"code":"unavailable","message":"Service Unavailable: the bearer token cannot be verified for now"}
+51 provider back, key rotated in, new kid         mcp=200
+                                                  grpc=200
