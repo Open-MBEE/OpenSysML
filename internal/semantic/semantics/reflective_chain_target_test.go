@@ -53,9 +53,8 @@ const chainTargetSrc = `
 	}
 `
 
-// KerML 1.1 Beta 2 §8.3.4.8.4 deriveFeatureChainExpressionTargetFeature: the
-// A FeatureChainExpression targets the member its Membership names for one name, and the chain
-// Feature it owns for several, in a binding, an operand, an argument and a chain from a parameter.
+// deriveFeatureChainExpressionTargetFeature (KerML 8.3.4.8.4): the member its Membership names for
+// one name, the chain Feature it owns for several, read on demand in every shape a chain is written.
 func TestFeatureChainExpressionTargetFeatureIsReadOnDemand(t *testing.T) {
 	for _, build := range []struct {
 		name  string
