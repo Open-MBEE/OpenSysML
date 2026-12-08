@@ -233,21 +233,25 @@ func TestCompiledBodyLocals(t *testing.T) {
 	wantOutcomeInt(t, "ReadsEarly(1)", f.same(t, "ReadsEarly", intArg(1)), 2)
 }
 
-// Parameters redeclared along a chain bind in the slots of the parameters they
-// redefine, with the defaults and the types the redeclaration states.
+// Parameters redeclared along a chain bind in signature order (KerML 7.4.7.2: the
+// owned ones as declared, then the inherited ones no owned one redefines), with the
+// defaults and the types the redeclaration states.
 func TestCompiledSpecializationChain(t *testing.T) {
 	f := loadCompiledFixture(t, "specialization.sysml")
 	wantOutcomeReal(t, "Base(2)", f.same(t, "Base", realArg(2)), 2)
-	wantOutcomeReal(t, "Mid(2)", f.same(t, "Mid", realArg(2)), 4)
+	wantOutcomeReal(t, "Mid(x = 2)", f.sameNamed(t, "Mid", map[string]Value{"x": realArg(2)}), 4)
+	wantOutcomeReal(t, "Mid(3, 2)", f.same(t, "Mid", realArg(3), realArg(2)), 6)
 	wantOutcomeReal(t, "Top()", f.same(t, "Top"), 6)
 	wantOutcomeReal(t, "Top(5)", f.same(t, "Top", realArg(5)), 10)
 	wantOutcomeReal(t, "Top(5, 5)", f.same(t, "Top", realArg(5), realArg(5)), 25)
 	wantOutcomeReal(t, "Qualified()", f.same(t, "Qualified"), 10)
 	wantOutcomeReal(t, "Own(5, 2)", f.same(t, "Own", realArg(5), realArg(2)), 3)
-	wantOutcomeReal(t, "Extended(2, 3)", f.same(t, "Extended", realArg(2), realArg(3)), 6.5)
-	wantOutcomeReal(t, "Statements(1)", f.same(t, "Statements", realArg(1)), 9)
+	wantOutcomeReal(t, "Extended(2, 3)", f.same(t, "Extended", realArg(2), realArg(3)), 8)
+	wantOutcomeReal(t, "Extended(y = 3)", f.sameNamed(t, "Extended", map[string]Value{"y": realArg(3)}), 2)
+	wantOutcomeReal(t, "Statements(x = 1)", f.sameNamed(t, "Statements", map[string]Value{"x": realArg(1)}), 9)
 	wantOutcomeReal(t, "CallsTop(1)", f.same(t, "CallsTop", realArg(1)), 2+6+2)
-	wantOutcomeReal(t, "ComputedDefault(2)", f.same(t, "ComputedDefault", realArg(2)), 6)
+	wantOutcomeReal(t, "ComputedDefault(x = 2)", f.sameNamed(t, "ComputedDefault", map[string]Value{"x": realArg(2)}), 6)
+	wantOutcomeReal(t, "ComputedDefault(4, 2)", f.same(t, "ComputedDefault", realArg(4), realArg(2)), 8)
 
 	// Narrowing Real to Integer: an Integer computes, a Real is refused.
 	wantOutcomeReal(t, "Narrow(3)", f.same(t, "Narrow", intArg(3)), 3)

@@ -53,8 +53,8 @@ func identityCalc(t *testing.T, src, name string) (*program.Calc, *CalcTrees) {
 	return ToCalc(sym, CalcEnv{Semantics: semantics.NewModel(resolver), Resolver: resolver})
 }
 
-// TestToCalcResolvesTheChain pins what ToCalc records for an inherited interface:
-// parameters most general first, redeclared outputs, the result and the body owner.
+// TestToCalcResolvesTheChain pins what ToCalc records for an inherited interface: parameters
+// in signature order (KerML 7.4.7.2), redeclared outputs, the result and the body owner.
 func TestToCalcResolvesTheChain(t *testing.T) {
 	calc, trees := identityCalc(t, calcIdentitySrc, "Derived")
 	if calc.Name != "P::Derived" || calc.Kind != "calc" || calc.Label != "calc P::Derived" {
@@ -63,20 +63,23 @@ func TestToCalcResolvesTheChain(t *testing.T) {
 	if calc.Origin.Path != "P::Derived" || calc.Origin.Doc != "calc.sysml" {
 		t.Fatalf("origin = %+v", calc.Origin)
 	}
-	if got := calc.ParamNames; !reflect.DeepEqual(got, []string{"a", "b", "c"}) {
+	if got := calc.ParamNames; !reflect.DeepEqual(got, []string{"c", "b"}) {
 		t.Fatalf("ParamNames = %v", got)
 	}
 	if len(calc.Chain) != 2 || calc.Chain[1] != calc.Sym {
 		t.Fatalf("Chain = %v", calc.Chain)
 	}
-	if calc.Params[0].Default == 0 || calc.Params[1].Default != 0 || calc.Params[2].Default == 0 {
-		t.Fatalf("defaults = %v %v %v", calc.Params[0].Default, calc.Params[1].Default, calc.Params[2].Default)
+	if calc.Params[0].Default == 0 || calc.Params[1].Default != 0 {
+		t.Fatalf("defaults = %v %v", calc.Params[0].Default, calc.Params[1].Default)
+	}
+	if calc.Params[0].Owner != calc.Sym || calc.Aliases["a"] != "c" {
+		t.Fatalf("c stands for a: owner %v, aliases %v", calc.Params[0].Owner, calc.Aliases)
 	}
 	if trees.Expr(calc.Params[0].Default) == nil || trees.Expr(calc.Params[1].Default) != nil {
 		t.Fatal("Expr does not answer the defaults' ids")
 	}
-	if len(calc.Params[0].Declarations) != 1 || calc.Params[0].Declarations[0].Owner != calc.Chain[0] {
-		t.Fatalf("Declarations of a = %+v", calc.Params[0].Declarations)
+	if len(calc.Params[0].Declarations) != 2 || calc.Params[0].Declarations[0].Owner != calc.Chain[0] {
+		t.Fatalf("Declarations of c = %+v", calc.Params[0].Declarations)
 	}
 	if at := calc.ResultOutputIndex(); at < 0 || calc.Outputs[at].Value == 0 || calc.Outputs[at].Owner != calc.Chain[0] {
 		t.Fatalf("result output = %d %+v", at, calc.Outputs)

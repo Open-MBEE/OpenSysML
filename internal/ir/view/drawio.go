@@ -321,8 +321,8 @@ func (w *drawioWriter) notices(r *Rendering, options Options) []string {
 	if options.Lines.routed() {
 		notices = append(notices, linesNotice(options.Lines, FormDrawio))
 	}
-	if options.Direction != "" {
-		notices = append(notices, fmt.Sprintf("direction %s not applied; draw.io keeps the stated positions and the grid", options.Direction))
+	if direction := r.flow(options.Direction); direction != "" {
+		notices = append(notices, fmt.Sprintf("direction %s not applied; draw.io keeps the stated positions and the grid", direction))
 	}
 	if r.Kind == KindAction {
 		if pins := r.undrawnPins(func(node *Node, port Port) bool { return w.used[node.ID][port.ID] || w.labels.lists(node, port) }); len(pins) > 0 {

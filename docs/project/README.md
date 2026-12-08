@@ -129,6 +129,10 @@ within these records and means nothing outside this repository.
   the software classes, the SWE requirements, the Requirements Mapping Matrix with per-class
   applicability, the NASA-STD-8739.8B software assurance tasks, the generated mapping matrix and
   the warning-only checks
+- **[NPR7120 library](npr7120-library.md)** — NASA NPR 7120.5F as a bundled OpenSysML library:
+  program types and project categories, the four life cycles with their phases, key decision
+  points and life-cycle reviews, oversight roles, authority documents, the Table C-1 requirements
+  and the generated compliance matrix
 - **[StateMachines library](statemachines-library.md)** — pseudostates as bundled
   `SemanticMetadata`, so a state machine's `choice`, `junction` and history pseudostates
   spell standard, conforming SysML v2

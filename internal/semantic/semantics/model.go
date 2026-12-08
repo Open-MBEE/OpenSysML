@@ -27,6 +27,9 @@ type Model struct {
 	kermlDocs map[string]bool
 	resolver  *resolve.Resolver
 
+	// flagsRead is the feature-flag derivation a ReflectiveFeatureBooleans call in progress shares.
+	flagsRead *featureFlagsRead
+
 	directSupers map[*symbols.Symbol][]*symbols.Symbol
 	allSupers    map[*symbols.Symbol][]*symbols.Symbol
 	// provisionalSupers holds the symbols whose last DirectSupertypes answer was
@@ -1393,17 +1396,7 @@ func (m *Model) featureTypes(sym *symbols.Symbol, visiting map[*symbols.Symbol]b
 		return nil
 	}
 	visiting[sym] = true
-	bases := m.generalsOutsideTyping(sym)
-	var types, features []*symbols.Symbol
-	for _, super := range m.DirectSupertypes(sym) {
-		switch {
-		case slices.Contains(bases, super):
-		case super.IsFeature():
-			features = append(features, super)
-		default:
-			types = append(types, super)
-		}
-	}
+	types, features := m.writtenFeatureTypes(sym)
 	if len(types) > 0 {
 		return types
 	}
@@ -1417,6 +1410,22 @@ func (m *Model) featureTypes(sym *symbols.Symbol, visiting map[*symbols.Symbol]b
 		}
 	}
 	return types
+}
+
+// writtenFeatureTypes splits what sym specializes besides its kind's base into the types it is
+// written with and the features it subsets, redefines or references.
+func (m *Model) writtenFeatureTypes(sym *symbols.Symbol) (types, features []*symbols.Symbol) {
+	bases := m.generalsOutsideTyping(sym)
+	for _, super := range m.DirectSupertypes(sym) {
+		switch {
+		case slices.Contains(bases, super):
+		case super.IsFeature():
+			features = append(features, super)
+		default:
+			types = append(types, super)
+		}
+	}
+	return types, features
 }
 
 // composedKey names one kind of type composition of one type, the key its

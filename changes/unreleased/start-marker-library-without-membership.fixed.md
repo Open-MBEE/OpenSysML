@@ -1,0 +1,1 @@
+- `GetElementProperties` reads a `first x;` start marker under a replacement library (`OPENSYSML_LIBRARY_PATH`) that declares no `Membership` metaclass; it answered `element not found`. A marker naming a member is classified as its Membership from that member, not from what the library declares.

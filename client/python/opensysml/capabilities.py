@@ -146,6 +146,17 @@ CAPABILITY_SYMBOL_LOOKUP_KIND = "symbol_lookup_kind"
 #: to the type the symbol is read through, reversed through a conjugated port.
 CAPABILITY_SYMBOL_MEMBER_DIRECTION = "symbol_member_direction"
 
+#: Populated written facts on ``SymbolInfo``: short name, owner, metaclass, the
+#: individual, composite, reference and end flags, the declared value part, the
+#: owned comments, documentation and textual representations, and what an
+#: annotating element annotates. Without it they read empty.
+CAPABILITY_SYMBOL_WRITTEN_FACTS = "symbol_written_facts"
+
+#: ``GetSymbolRequest.properties`` and ``all_supertypes`` honoured: the named
+#: metamodel properties and the supertype closure are derived for the symbol.
+#: Without it the service answers the symbol with nothing derived.
+CAPABILITY_SYMBOL_DERIVED_READS = "symbol_derived_reads"
+
 #: The ``GetElementProperties`` RPC: the metamodel properties of one element by
 #: their specification names, as the model's API element form spells them.
 #: Without it the service refuses the call with ``UNIMPLEMENTED``.

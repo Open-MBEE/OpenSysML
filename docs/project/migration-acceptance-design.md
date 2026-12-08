@@ -1,0 +1,162 @@
+# Migration acceptance: how it works and what comes next
+
+**Status:** an experiment on the feature branch. The checker is separate from the migrator; it is not built into the shipped CLI or clients.
+
+## The idea
+
+Migration answers: **“What v2 model can we produce from this v1 model?”**
+
+Acceptance answers: **“Is that result good enough for this team?”**
+
+Keep these decisions separate. Teams can have different acceptance rules while seeing the same migration results.
+
+## One example
+
+Imagine migrating a vehicle model:
+
+| Source content | What happened | Report verdict |
+|---|---|---|
+| Vehicle block | Translated faithfully | Mapped |
+| Property with no type | Translated using an assumption | Approximated |
+| Unsupported custom script | Not translated | Unmapped |
+| Bundled UML profile | Intentionally left out | Skipped |
+
+A team exploring the model might accept approximations but reject unmapped content. A team preparing a reviewed baseline might reject both.
+
+The findings stay visible in either case. Accepting an approximation never makes it a faithful mapping.
+
+## What works today
+
+There are two separate commands. Chain them so the checker only runs after migration exits successfully:
+
+```bash
+sysml Model.xmi -migrate sysml -o Model.sysml \
+  -migration-report Model.report.json &&
+python3 scripts/migration-acceptance.py Model.report.json \
+  --reject unmapped --reject approximated
+```
+
+The migration command produces the files. The checker only reads the report: it does not change the model or how migration works.
+
+The checker prints the verdict counts and the entries that break the chosen rule. Its exit status lets a script or CI job act on the result:
+
+| Exit status | Meaning |
+|---|---|
+| 0 | No selected verdict occurred and the report records mapped or approximated content |
+| 1 | At least one selected verdict occurred |
+| 2 | The report or command arguments were invalid |
+
+Without `--reject`, only unmapped entries cause rejection. Explicit selections replace that default: `--reject approximated` alone allows unmapped entries. To reject both, name both as in the example above.
+
+There is no configuration file. A team can share its command in a script or CI job. Existing migration options such as `-strict` and `-portable` still control the generated output separately.
+
+Use fresh output paths and retain the `&&` between commands. A report can be written before the model fails to write, even in a fresh directory. A failed rerun can also leave an older report. The standalone checker may accept either report because it cannot see the migration's exit status. The chained workflow stops on a nonzero migration exit; checking a report separately still needs stronger verification.
+
+## The few concepts we need
+
+| Term | Plain meaning |
+|---|---|
+| Transformation options | Choices that affect the model produced, such as strict output |
+| Artifact | A file produced by migration: the model, report or an image |
+| Finding | A fact about what happened to source content |
+| Verdict | The broad outcome: mapped, approximated, unmapped or skipped |
+| Reason | The explanation for that outcome |
+| Report | The findings collected together |
+| Acceptance policy | The team's rule, such as “reject unmapped content” |
+| Decision | Whether the report meets that rule, and which entries break it |
+
+## How the code should be organized
+
+The intended split is small:
+
+```text
+Source + transformation options
+              |
+           Migrate
+              |
+       Model files + report
+                        |
+                Report + team rule
+                        |
+                     Evaluate
+                        |
+              Decision + explanations
+```
+
+The Go migrator already produces the model and report. The experimental Python checker already applies a verdict rule.
+
+The checker now separates evaluation from file reading and printing:
+
+```text
+evaluate(report, policy) -> decision
+```
+
+That function returns the decision and rejected entries. Command-line code handles files, messages and exit statuses. This makes the same rules easier to test and reuse.
+
+## What “accepted” does not yet tell us
+
+Today, acceptance means **“the report records some mapped or approximated content, and none of the selected verdicts appeared.”** This does not independently prove successful migration or useful output. Gaps remain before using it as a dependable gate:
+
+| Problem | Example | What we need |
+|---|---|---|
+| Nothing useful was produced | Every entry was skipped | The checker now refuses this report; migration completion and actual output are still unverified |
+| Migration failed after writing its report | The model's output directory does not exist, but the report was written elsewhere | Stop on the migration's nonzero exit; a report alone cannot establish success |
+| The report belongs to another run | Yesterday's report is checked against today's model | A way to connect the report to the exact files reviewed |
+| A verdict is too broad | Inventing a name and changing behavior can both be approximations | More specific reasons, when a team needs to distinguish them |
+
+A file fingerprint, also called a **digest**, can detect that a file changed or was swapped. It does not prove the file is authentic or the migration is correct.
+
+The checker also does not independently assess layout-summary losses or prove that another tool can load the output. Passing it is not proof of preserved behavior.
+
+## What to do next
+
+1. **Exercise the evaluator.** A separate function now applies the policy; verify it against real reports.
+2. **Verify detached reports.** The chained workflow checks the migration's exit status. A report checked later needs evidence of completion and its connection to the output files.
+3. **Try real models.** Use a fully mapped Block model and a model with known losses, under default, strict and portable migration modes.
+4. **Add detail only when needed.** Introduce more specific reasons or file fingerprints when a real workflow requires them. Version the report format before promising a stable shared format.
+
+Keep configuration small. We do not yet need team profiles, per-element exceptions, custom mapping plugins or a policy language. Loading external model dependencies would be a separate migration feature.
+
+## How we will test it
+
+- A faithful model passes; a model containing a rejected verdict fails and identifies the affected element.
+- Changing the acceptance rule changes only the decision, never the generated files.
+- Malformed reports, unknown verdicts and missing required entry fields cannot silently pass. Ledger completeness remains a separate unverified property.
+- The chained workflow stops on a failed migration, including output-write failures and failed reruns that leave reports the standalone checker accepts.
+- All-skipped reports cannot pass checking.
+- Rejected results keep their report and model available for review.
+- Future file matching detects an old, missing or modified artifact.
+
+The focused tests exercise report validation, policy evaluation and command handling. The real-model suite runs a minimal Block and the vehicle fixture under default, strict, portable and combined modes, checks three policies per report, and verifies file fingerprints remain unchanged. It also tests the chained workflow's acceptance and rejection results and its behavior when migration fails.
+
+The failure cases have different outcomes:
+
+- An unparseable source in a fresh directory leaves no report.
+- An output-write failure can leave a report that passes standalone checking.
+- A failed rerun can leave a stale report that passes standalone checking.
+
+The `&&` workflow does not start the checker after either kind of migration failure. These tests document the standalone checker's limitations; they do not implement report-to-output verification.
+
+```bash
+make build-sysml
+python3 scripts/migration-acceptance-test.py
+python3 scripts/migration-acceptance-integration-test.py --sysml bin/sysml
+```
+
+The integration command requires an existing binary and a POSIX shell (`sh`) and fails rather than skipping when either is absent. The migration shard in `.github/workflows/pr.yml` runs both suites against a freshly built binary. The focused suite is also included in `make scripts-coverage`.
+
+These checks do not establish report completeness, associate a detached report with output bytes, or prove equivalent behavior. Current validation results and review status are recorded on [pull request #2899](https://github.com/Open-MBEE/OpenSysML/pull/2899).
+
+## Tracking
+
+- [Goal and scope: issue #2897](https://github.com/Open-MBEE/OpenSysML/issues/2897)
+- [Real-model validation: issue #2898](https://github.com/Open-MBEE/OpenSysML/issues/2898)
+
+## Where to look
+
+- [Experimental checker](../../scripts/migration-acceptance.py), [focused tests](../../scripts/migration-acceptance-test.py) and [real-model tests](../../scripts/migration-acceptance-integration-test.py)
+- [Go migration entry point](../../internal/translate/convert/migrate.go) and [report definitions](../../internal/translate/migrate/report.go)
+- [OMG research and configuration plan](sysml-v1-migration-configuration-plan.md)
+- [Research on similar tools](migration-policy-patterns-research.md)
+
+The research informs this proposal. Actual team needs still need to be tested with representative models.
