@@ -52,6 +52,9 @@ func (m *Model) ImpliedSpecializations(sym *symbols.Symbol) []*symbols.Symbol {
 	})
 	add(m.ImplicitSubsettings(sym))
 	out := m.withoutRedundant(sym, candidates, declared)
+	if len(out) == 0 && len(declared) == 0 && m.isUnresolvedInvocationArgument(sym) {
+		out = append(out, m.libSymbol(baseThingsFQN))
+	}
 	if m.resolver.Leave() {
 		journal(m, m.impliedSpecializations, sym, sym.Decl)
 		m.impliedSpecializations[sym] = out
@@ -155,4 +158,14 @@ func (m *Model) impliedFeatureGenerals(sym *symbols.Symbol) []*symbols.Symbol {
 	out = append(out, m.implicitCrossFeatureGenerals(sym)...)
 	out = append(out, m.FeatureValueGeneral(sym), m.VariationPointOwning(sym))
 	return append(out, m.expressionElementGenerals(sym)...)
+}
+
+// isUnresolvedInvocationArgument reports the argument parameter of an invocation whose function does not
+// resolve: it redefines no parameter, so it is a Feature of no other kind (KerML checkFeatureSpecialization).
+func (m *Model) isUnresolvedInvocationArgument(sym *symbols.Symbol) bool {
+	if sym.Expr == nil || sym.Expr.Role != symbols.ExpressionParameter || sym.Expr.Owner == nil ||
+		expressionElementMetaclassName(sym.Expr.Owner) != "InvocationExpression" {
+		return false
+	}
+	return m.libSymbol(baseThingsFQN) != nil && len(m.ImpliedRedefinitions(sym)) == 0
 }

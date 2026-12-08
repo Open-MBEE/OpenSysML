@@ -62,3 +62,18 @@ func TestIdentityAnnotationStatesNoMetadataItemsSubsetting(t *testing.T) {
 		t.Errorf("the identity annotation is written as a metadata usage subsetting %v", usages)
 	}
 }
+
+// The argument parameter of an invocation whose function does not resolve redefines no parameter, so it
+// is a Feature of no other kind and subsets Base::things (KerML 8.3.3.3 checkFeatureSpecialization).
+func TestUnresolvedInvocationArgumentSubsetsThings(t *testing.T) {
+	const model = "package P {\n    attribute z : ScalarValues::Integer;\n    attribute w = nope(z);\n}\n"
+	graph := impliedGraph(t, model, Options{IncludeImplied: true})
+	arguments := impliedSubsettedOf(graph, func(subject rdf.Term) bool {
+		owner, _ := graph.Object(subject, rdf.SysML+"owner")
+		direction, _ := graph.Object(subject, rdf.SysML+"direction")
+		return rdf.LocalName(graph.Type(owner)) == "InvocationExpression" && direction.Value == "in"
+	})
+	if len(arguments) != 1 || !slices.Equal(arguments[0], []string{"Base::things"}) {
+		t.Errorf("the argument's implied subsettings are %v, want one to Base::things", arguments)
+	}
+}
