@@ -33,7 +33,8 @@ func LookupNamed(idx *symbols.Index, id string) []*symbols.Symbol {
 func SpelledBy(matches []*symbols.Symbol, segments []string) []*symbols.Symbol {
 	kept := matches[:0:0]
 	for _, sym := range matches {
-		if spells(sym, segments) {
+		// A start marker bears the name of the member it starts at, which names that member.
+		if spells(sym, segments) && !symbols.IsFirstMarker(sym) {
 			kept = append(kept, sym)
 		}
 	}

@@ -221,7 +221,9 @@ element the id was generated for (`symbolId: "Col__V__c_pend0"` answers the pack
 `symbolId: "Owner::@3"` the member declared `'@3'`). An id is a fully qualified name, or the
 positional id an unnamed declaration has in the query API and the export (`Owner::@3` for
 the fourth member of `Owner`, `Owner::@3::wheel` for a named member of it), or an element-form
-`@id`. The owners of a positional id may be written as the notation quotes them
+`@id`. A `first x;` start marker is such an unnamed declaration: it is the Membership of the
+member it starts at, so it answers under its position (`A::@1`) and `A::x` names that member, the
+inherited one for `first start;` (`Actions::Action::start`), which is a name and no element id. The owners of a positional id may be written as the notation quotes them
 (`'HL Requirements'::@2` for `HL Requirements::@2`), except where the lookup kind states an
 element id, which is read exactly as reported: there, and in a document-query element binding,
 the quoted spelling is refused with an error naming the reported id. `childIds` are the

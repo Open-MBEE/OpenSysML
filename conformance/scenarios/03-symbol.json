@@ -694,6 +694,102 @@
             }
           }
         }
+      },
+    {
+      "id": "symbol/a_start_marker_answers_under_its_position",
+      "description": "A `first a;` start marker is the Membership of the action it starts at and has no name of its own, so its id is positional.",
+      "rpc": "GetSymbol",
+      "requires_capabilities": [
+        "symbol_written_facts"
+      ],
+      "model": {
+        "fixture": "start_marker.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "symbol_id": "Demo::Run::@1"
+      },
+      "expect": {
+        "response": {
+          "symbol": {
+            "id": "Demo::Run::@1",
+            "kind": "relationship",
+            "metaclass": "Membership",
+            "owner_id": "Demo::Run"
+          }
+        }
       }
+    },
+    {
+      "id": "symbol/a_start_marker_does_not_take_the_id_of_its_action",
+      "description": "The action and the start marker naming it are two children under two ids, and the name reads the action.",
+      "rpc": "GetSymbol",
+      "requires_capabilities": [
+        "symbol_written_facts"
+      ],
+      "model": {
+        "fixture": "start_marker.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "symbol_id": "Demo::Run"
+      },
+      "expect": {
+        "response": {
+          "symbol": {
+            "child_ids": [
+              "Demo::Run::a",
+              "Demo::Run::@1",
+              "Demo::Run::b"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "symbol/the_name_a_start_marker_names_reads_the_inherited_action",
+      "description": "`first start;` names the action its body inherits, so the name under the body reads that action.",
+      "rpc": "GetSymbol",
+      "requires_capabilities": [
+        "symbol_written_facts"
+      ],
+      "model": {
+        "fixture": "start_marker.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "symbol_id": "Demo::Launch::start",
+        "lookup": "LOOKUP_KIND_QUALIFIED_NAME"
+      },
+      "expect": {
+        "response": {
+          "symbol": {
+            "id": "Actions::Action::start",
+            "kind": "actionUsage"
+          }
+        }
+      }
+    },
+    {
+      "id": "symbol/the_name_a_start_marker_names_is_no_element_id",
+      "description": "The start marker's id is its position, so the name it states is not found as an element id.",
+      "rpc": "GetSymbol",
+      "requires_capabilities": [
+        "symbol_written_facts"
+      ],
+      "model": {
+        "fixture": "start_marker.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "symbol_id": "Demo::Launch::start",
+        "lookup": "LOOKUP_KIND_ELEMENT_ID"
+      },
+      "expect": {
+        "contains": {
+          "error": "symbol not found"
+        }
+      }
+    }
   ]
 }

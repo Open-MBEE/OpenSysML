@@ -17,7 +17,84 @@ func TestSymbolListsTheInheritedActionAStartMarkerNames(t *testing.T) {
 	for _, member := range symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: "P::Derived"}).Members {
 		kinds[member.Id] = member.Kind
 	}
-	if kinds["P::Derived::step"] != "relationship" || kinds["P::Base::step"] != "actionUsage" {
-		t.Errorf("Derived members = %v, want the marker P::Derived::step and the inherited action P::Base::step", kinds)
+	if kinds["P::Derived::@0"] != "relationship" || kinds["P::Base::step"] != "actionUsage" {
+		t.Errorf("Derived members = %v, want the marker P::Derived::@0 and the inherited action P::Base::step", kinds)
 	}
+}
+
+// A `first a;` marker beside the action `a` it starts at is its own element: the action answers under
+// `P::A::a`, the marker under its position, and neither id reads the other.
+func TestSymbolOfAStartMarkerIsNotTheActionItNames(t *testing.T) {
+	r := parseForElementProperties(t, `package P {
+	action def A { action a; first a; action b; first a then b; }
+}`)
+	kinds := map[string]string{}
+	for _, member := range symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: "P::A"}).Members {
+		if _, twice := kinds[member.Id]; twice {
+			t.Errorf("A lists the id %s twice", member.Id)
+		}
+		kinds[member.Id] = member.Kind
+	}
+	if kinds["P::A::a"] != "actionUsage" || kinds["P::A::@1"] != "relationship" {
+		t.Errorf("A members = %v, want the action P::A::a and the marker P::A::@1", kinds)
+	}
+	for _, lookup := range []pb.LookupKind{pb.LookupKind_LOOKUP_KIND_UNSPECIFIED, pb.LookupKind_LOOKUP_KIND_ELEMENT_ID, pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME} {
+		action := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: "P::A::a", Lookup: lookup})
+		if action.Id != "P::A::a" || action.Metaclass != "ActionUsage" {
+			t.Errorf("P::A::a (%v) = %s, a %s, want the ActionUsage P::A::a", lookup, action.Id, action.Metaclass)
+		}
+		if resp := r.readAs("P::A::a", lookup, "owner"); resp.Error != "" || resp.Element.GetMetaclass() != "ActionUsage" {
+			t.Errorf("element P::A::a (%v) = %v, want the ActionUsage", lookup, resp)
+		}
+	}
+	for _, lookup := range []pb.LookupKind{pb.LookupKind_LOOKUP_KIND_UNSPECIFIED, pb.LookupKind_LOOKUP_KIND_ELEMENT_ID} {
+		marker := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: "P::A::@1", Lookup: lookup, Properties: []string{"memberElement"}})
+		if marker.Id != "P::A::@1" || marker.Metaclass != "Membership" || marker.OwnerId != "P::A" {
+			t.Errorf("P::A::@1 (%v) = %s, a %s owned by %s, want the Membership P::A::@1 owned by P::A", lookup, marker.Id, marker.Metaclass, marker.OwnerId)
+		}
+		if member := marker.Properties[0].Values; len(member) != 1 || member[0].GetElement().GetQualifiedName() != "P::A::a" {
+			t.Errorf("P::A::@1 (%v) memberElement = %v, want P::A::a", lookup, member)
+		}
+		resp := r.readAs("P::A::@1", lookup, "memberElement")
+		if resp.Error != "" || resp.Element.GetMetaclass() != "Membership" {
+			t.Errorf("element P::A::@1 (%v) = %v, want the Membership", lookup, resp)
+		}
+	}
+}
+
+// A `first start;` marker names the inherited Actions::Action::start, so `P::A::start` reads that action
+// by name and is no element id; the marker answers under its position.
+func TestSymbolOfAStartMarkerNamingAnInheritedActionReadsThatAction(t *testing.T) {
+	r := parseForElementProperties(t, `package P {
+	action def A { first start; action b; }
+}`)
+	for _, lookup := range []pb.LookupKind{pb.LookupKind_LOOKUP_KIND_UNSPECIFIED, pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME} {
+		if s := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: "P::A::start", Lookup: lookup}); s.Id != "Actions::Action::start" || s.Kind != "actionUsage" {
+			t.Errorf("P::A::start (%v) = %s, a %s, want the action Actions::Action::start", lookup, s.Id, s.Kind)
+		}
+		if resp := r.readAs("P::A::start", lookup, "owner"); resp.Error != "" || resp.Element.GetQualifiedName() != "Actions::Action::start" {
+			t.Errorf("element P::A::start (%v) = %v, want Actions::Action::start", lookup, resp)
+		}
+	}
+	resp, err := r.srv.GetSymbol(t.Context(), &pb.GetSymbolRequest{ModelHash: r.hash, SymbolId: "P::A::start", Lookup: pb.LookupKind_LOOKUP_KIND_ELEMENT_ID})
+	if err != nil || resp.Error != "symbol not found: P::A::start" {
+		t.Errorf("P::A::start by element id = %v, %v, want symbol not found", resp, err)
+	}
+	if resp := r.readAs("P::A::start", pb.LookupKind_LOOKUP_KIND_ELEMENT_ID, "owner"); resp.Error != "element not found: P::A::start" {
+		t.Errorf("element P::A::start by element id = %v, want element not found", resp)
+	}
+	if s := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: "P::A::@0"}); s.Metaclass != "Membership" || s.OwnerId != "P::A" {
+		t.Errorf("P::A::@0 = a %s owned by %s, want the Membership owned by P::A", s.Metaclass, s.OwnerId)
+	}
+}
+
+func (r *elementPropertiesReader) readAs(element string, lookup pb.LookupKind, properties ...string) *pb.GetElementPropertiesResponse {
+	r.t.Helper()
+	resp, err := r.srv.GetElementProperties(r.t.Context(), &pb.GetElementPropertiesRequest{
+		ModelHash: r.hash, ElementId: element, Lookup: lookup, Properties: properties,
+	})
+	if err != nil {
+		r.t.Fatalf("GetElementProperties(%s, %v): %v", element, lookup, err)
+	}
+	return resp
 }
