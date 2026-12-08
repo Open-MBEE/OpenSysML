@@ -160,3 +160,21 @@ func TestMermaidStrokeWidthIsWrittenWithoutAnExponent(t *testing.T) {
 		t.Errorf("mermaidStrokeWidth = %q, want %q", got, want)
 	}
 }
+
+// A palette colours a D2 node and its Style still sets the outline's width, as
+// the DOT form does.
+func TestD2KeepsALineWidthOverAPaletteFill(t *testing.T) {
+	bare := renderSource(t, "Plant::bare", styledBoxes)
+	d2, err := bare.D2With(Options{Palette: PaletteOkabeIto})
+	if err != nil {
+		t.Fatalf("D2: %v", err)
+	}
+	if got := strings.Count(d2, "stroke-width: 3"); got != 1 {
+		t.Errorf("the palette-filled D2 states the Pump's line width %d times, want once:\n%s", got, d2)
+	}
+	fills := familyFills{palette: PaletteOkabeIto}
+	fills.collect(bare.Roots[0])
+	if want := "fill: " + d2Color(fills.fill(bare.Roots[0])); !strings.Contains(d2, want) {
+		t.Errorf("the D2 lacks the palette fill %q:\n%s", want, d2)
+	}
+}

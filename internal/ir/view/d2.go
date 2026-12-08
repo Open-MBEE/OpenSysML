@@ -468,15 +468,20 @@ func (w *d2Writer) label(node *Node, class string) string {
 }
 
 // nodeStyle is a node's own style: its palette fill with the border in the
-// family colour, else the colours its Style states, then the Style's size and
-// weight. A font family is not drawn, D2 naming none.
+// family colour and its Style's line width, else the colours its Style states,
+// then the Style's size and weight. A font family is not drawn, D2 naming none.
 func (w *d2Writer) nodeStyle(node *Node, proxy bool) string {
 	var attrs []string
 	switch {
 	case !proxy && w.fills.filled(node):
 		attrs = append(attrs, "fill: "+d2Color(w.fills.fill(node)), "stroke: "+d2Color(w.fills.color(node)))
-		if node.Style != nil && node.Style.Text != "" {
-			attrs = append(attrs, "font-color: "+d2Color(node.Style.Text))
+		if node.Style != nil {
+			if width := d2StrokeWidth(node.Style); width != "" {
+				attrs = append(attrs, width)
+			}
+			if node.Style.Text != "" {
+				attrs = append(attrs, "font-color: "+d2Color(node.Style.Text))
+			}
 		}
 	case node.Style != nil:
 		attrs = append(attrs, d2Colors(node.Style, true)...)
