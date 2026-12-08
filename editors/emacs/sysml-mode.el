@@ -466,7 +466,7 @@ That is the comment the line starts in, else the first one opening on it."
   (let ((ppss (syntax-ppss)))
     (cond
      ((nth 4 ppss) ppss)
-     ((nth 4 (setq ppss (syntax-ppss (line-beginning-position)))) ppss)
+     ((nth 4 (setq ppss (save-excursion (syntax-ppss (line-beginning-position))))) ppss)
      (t (save-excursion
           (forward-line 0)
           (when (comment-search-forward (line-end-position) t)

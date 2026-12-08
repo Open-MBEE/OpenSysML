@@ -405,6 +405,20 @@
   (let ((code "part def A {\n    attribute x : Real;\n    attribute y : Real;\n}\n"))
     (should (equal (sysml-test--filled code "attribute y" 30) code))))
 
+(ert-deftest sysml-mode-fills-without-moving-point-off-its-text ()
+  (dolist (case '(("part def A {\n    attribute x : Real;\n}\n" "x : Real;")
+                  ("/* one\n * two three four five six */ part p;\n" "p;")))
+    (with-temp-buffer
+      (insert (car case))
+      (sysml-mode)
+      (setq fill-column 20)
+      (goto-char (point-min))
+      (search-forward (cadr case))
+      (goto-char (match-beginning 0))
+      (fill-paragraph)
+      (should (equal (buffer-substring-no-properties (point) (line-end-position))
+                     (cadr case))))))
+
 ;;;; Running elements
 
 (ert-deftest sysml-mode-run-names-the-check ()
