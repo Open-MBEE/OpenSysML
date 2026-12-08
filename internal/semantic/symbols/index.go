@@ -738,9 +738,6 @@ func (idx *Index) resolveImports(pkgFQN string) []resolvedImport {
 	return out
 }
 
-// lostMembers reports whether any namespace these imports name lost a member,
-// or had one hidden again, since the last expansion. An unresolved import names
-// none: "" is the document root, which no import reads from.
 // replacedRoot reports whether an import reads a namespace at or below a root namespace
 // whose replacement of a library's changed, so what the import brings did too.
 func replacedRoot(changed map[string]nsChange, imports []resolvedImport) bool {
@@ -752,6 +749,9 @@ func replacedRoot(changed map[string]nsChange, imports []resolvedImport) bool {
 	return false
 }
 
+// lostMembers reports whether any namespace these imports name lost a member,
+// or had one hidden again, since the last expansion. An unresolved import names
+// none: "" is the document root, which no import reads from.
 func lostMembers(changed map[string]nsChange, imports []resolvedImport) bool {
 	for _, imp := range imports {
 		if imp.fqn != "" && changed[imp.fqn].lost {

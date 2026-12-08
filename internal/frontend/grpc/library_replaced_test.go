@@ -117,7 +117,7 @@ func TestGetDiagnosticsReportsAVersionOfALibraryFileAsAWorkspaceDoes(t *testing.
 			documents := append(slices.Clone(tc.documents), "note.sysml", "package Note { }\n")
 			before := append(slices.Clone(tc.documents), "note.sysml", "package Note { }\n// before the edit\n")
 
-			// A first parse, then the set again with one document edited: its lineage answers.
+			// A first parse, then the set again with one document edited: its lineage declines, and a fresh parse answers.
 			srv := mustNewService(t, 10)
 			defer srv.Close()
 			check("a first parse", srv, before)
@@ -128,8 +128,8 @@ func TestGetDiagnosticsReportsAVersionOfALibraryFileAsAWorkspaceDoes(t *testing.
 			}
 			if el, ok := srv.lineages.byKey[lineageKey(names, 0)]; !ok {
 				t.Error("the set parsed again holds no lineage")
-			} else if l := el.Value.(*lineageEntry).l; l.ws == nil && !l.fresh {
-				t.Errorf("the set parsed again was not answered through its lineage: %+v", l)
+			} else if l := el.Value.(*lineageEntry).l; !l.fresh {
+				t.Errorf("the set parsed again was not answered fresh, as a set holding a library version is: %+v", l)
 			}
 
 			// Another process's records answer the set without a parse.

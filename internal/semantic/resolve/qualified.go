@@ -229,9 +229,8 @@ func spelled(cands []*symbols.Symbol, name string) []*symbols.Symbol {
 	return slices.DeleteFunc(slices.Clone(cands), misread)
 }
 
-// notConflatedWith drops candidates owned by another namespace that merely shares
-// cur's name or the spelling of its qualified name: the walk resolved the qualification to one namespace, and
-// only its members continue it (KerML 8.2.3.5). A `$::`-rooted name is exempt.
+// notConflatedWith drops candidates another namespace of cur's name, or of its qualified name's spelling, owns:
+// only the members of the one the walk resolved continue it (KerML 8.2.3.5). A `$::`-rooted name is exempt.
 func (r *Resolver) notConflatedWith(cur *symbols.Symbol, cands []*symbols.Symbol) []*symbols.Symbol {
 	if cur == nil || cur.Scope == nil {
 		return cands
