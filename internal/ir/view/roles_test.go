@@ -588,3 +588,99 @@ func TestSharedRolesTellNarrowedAndConjugatedTypesApart(t *testing.T) {
 		}
 	}
 }
+
+// The rule of docs/project/view-rendering-forms.md over every way a role states its type: two
+// roles of one kind and name are one node exactly when their types are the same definitions.
+func TestSharedRolesFollowTheTypeRule(t *testing.T) {
+	const prelude = `
+	part def User; part def Admin; part def Employee :> User;
+	part alice : User; part ann : User; part bob : Admin; part erin : Employee;
+	port def Plug; port def Socket;
+	package Q { part def User; }
+`
+	for _, row := range []struct {
+		name, a, b string
+		want       int
+	}{
+		{"declared alike", "actor r : User;", "actor r : User;", 1},
+		{"declared apart", "actor r : User;", "actor r : Admin;", 2},
+		{"declared a general and its special", "actor r : User;", "actor r : Employee;", 2},
+		{"declared one name in two packages", "actor r : User;", "actor r : Q::User;", 2},
+		{"declared by two names of one definition", "actor r : User;", "actor r : P::User;", 1},
+		{"an actor and a subject", "actor r : User;", "subject r : User;", 2},
+		{"none and none", "actor r;", "actor r;", 1},
+		{"none and declared", "actor r;", "actor r : User;", 2},
+		{"subset alike", "actor r :> alice;", "actor r :> alice;", 1},
+		{"subset two features of one type", "actor r :> alice;", "actor r :> ann;", 1},
+		{"subset features of two types", "actor r :> alice;", "actor r :> bob;", 2},
+		{"subset a general's and a special's", "actor r :> alice;", "actor r :> erin;", 2},
+		{"declared and subset of that type", "actor r : User;", "actor r :> alice;", 1},
+		{"declared and subset of another", "actor r : Admin;", "actor r :> alice;", 2},
+		{"declared special and subset of it", "actor r : Employee;", "actor r :> erin;", 1},
+		{"declared and declared with a subset alike", "actor r : User;", "actor r : User :> alice;", 1},
+		{"declared and declared with a narrower subset", "actor r : User;", "actor r : User :> erin;", 1},
+		{"declared general with a narrower subset and declared special", "actor r : User :> erin;", "actor r : Employee;", 2},
+		{"several alike in another order", "actor r : User, Admin;", "actor r : Admin, User;", 1},
+		{"several and one of them", "actor r : User, Admin;", "actor r : User;", 2},
+		{"several declared and several subset", "actor r : User, Admin;", "actor r :> alice, bob;", 1},
+		{"several subset and one of them", "actor r :> alice, bob;", "actor r :> alice;", 2},
+		{"port and port", "subject r : Plug;", "subject r : Plug;", 1},
+		{"conjugate and conjugate", "subject r : ~Plug;", "subject r : ~Plug;", 1},
+		{"port and its conjugate", "subject r : Plug;", "subject r : ~Plug;", 2},
+		{"conjugates of two ports", "subject r : ~Plug;", "subject r : ~Socket;", 2},
+		{"unresolved alike", "actor r : Missing;", "actor r : Missing;", 1},
+		{"unresolved apart", "actor r : Missing;", "actor r : Absent;", 2},
+		{"unresolved and declared", "actor r : Missing;", "actor r : User;", 2},
+		{"unresolved and none", "actor r : Missing;", "actor r;", 2},
+		{"unresolved and subset", "actor r : Missing;", "actor r :> alice;", 2},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			model := "package P {" + prelude + "\tuse case def A { " + row.a + " }\n\tuse case def B { " + row.b + " }\n}"
+			sharedRoleCount(t, model, row.want, 2)
+		})
+	}
+	// A role redefining the role of the case its own case specializes has that role's types
+	// unless it narrows them, by a typing or by what it subsets.
+	for _, row := range []struct {
+		name, base, redefining string
+		want                   int
+	}{
+		{"redefined", "actor r : User;", "actor :>> r;", 1},
+		{"redefined, the redefined typed by a subset", "actor r :> alice;", "actor :>> r;", 1},
+		{"redefined, the redefined untyped", "actor r;", "actor :>> r;", 1},
+		{"redefined with the same typing", "actor r : User;", "actor :>> r : User;", 1},
+		{"redefined with a subset of the same type", "actor r : User;", "actor :>> r :> alice;", 1},
+		{"redefined and narrowed by a typing", "actor r : User;", "actor :>> r : Employee;", 2},
+		{"redefined and narrowed by a subset", "actor r : User;", "actor :>> r :> erin;", 2},
+		{"redefined conjugate", "subject r : ~Plug;", "subject :>> r;", 1},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			model := "package P {" + prelude + "\tuse case def A { " + row.base + " }\n\tuse case def B :> A { " + row.redefining + " }\n}"
+			sharedRoleCount(t, model, row.want, 2)
+		})
+	}
+}
+
+// sharedRoleCount checks how many nodes named r the model's case diagram draws shared, and by default.
+func sharedRoleCount(t *testing.T, model string, shared, separate int) {
+	t.Helper()
+	r, idx := loadSources(t, []string{"roles.sysml"}, [][]byte{[]byte(model)})
+	rendering, err := r.RenderExposed([]*symbols.Symbol{lookup(t, idx, "P")}, KindCase, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := func(opts Options) (n int) {
+		for _, node := range rendering.DataWith(opts).Nodes {
+			if node.Name == "r" {
+				n++
+			}
+		}
+		return n
+	}
+	if got := count(Options{Roles: RolesShared}); got != shared {
+		t.Errorf("shared draws %d r nodes, want %d", got, shared)
+	}
+	if got := count(Options{}); got != separate {
+		t.Errorf("the default draws %d r nodes, want %d", got, separate)
+	}
+}
