@@ -678,9 +678,20 @@ func (d *decoder) appendEnd(el *element, terms []rdf.Term, term rdf.Term) []rdf.
 	return append(terms, term)
 }
 
-// connectorEndTerms is the ends the connector states as sysml:connectorEnd.
+// connectorEndTerms is the ends the connector states as sysml:connectorEnd. An end the graph
+// does not define and the bundled library does is one the connector inherits (a `message` owns no
+// end of its own, so its effective ends are its type's): the head writes no such end.
 func (d *decoder) connectorEndTerms(el *element) ([]rdf.Term, error) {
-	return d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+pConnectorEnd), nil
+	var ends []rdf.Term
+	for _, end := range d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+pConnectorEnd) {
+		if _, defined := d.byIRI[end.Value]; !defined && end.IsIRI() {
+			if _, inherited := d.libraryElement(end.Value, rdf.LocalName(end.Value)); inherited {
+				continue
+			}
+		}
+		ends = append(ends, end)
+	}
+	return ends, nil
 }
 
 // endMembershipMembers is the members of the connector's EndFeatureMemberships.

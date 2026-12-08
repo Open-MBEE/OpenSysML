@@ -1589,7 +1589,7 @@ func (p *Parser) parseIfAction(tok lexer.Token) ast.Node {
 		case p.atKeyword("if"):
 			// `else if …` is an if node in the else parameter (SysML.xtext
 			// IfNodeParameterMember), so the nested node is the branch's body.
-			elseBranch = &ast.IfBranchNode{Kind: ast.IfBranchElse, Body: []ast.Node{p.parseIfAction(p.advance())}}
+			elseBranch = &ast.IfBranchNode{Kind: ast.IfBranchElse, IsElseIf: true, Body: []ast.Node{p.parseIfAction(p.advance())}}
 			elseBranch.NodeSpan = p.spanFrom(elseStart)
 		case p.at(lexer.LBrace):
 			p.advance() // consume '{'

@@ -787,7 +787,7 @@ func (m *Model) membershipMetaclassName(owner, member *symbols.Symbol) string {
 		// OwningMembership (SysML.xtext PrefixMetadataMember, AnnotatingMember).
 		return "OwningMembership"
 	}
-	if _, ok := member.Decl.(*ast.IfBranchNode); ok || isWrittenLoopBody(member) {
+	if _, ok := member.Decl.(*ast.IfBranchNode); ok || isWrittenLoopBody(member) || isWrittenBranch(member) {
 		// A branch of `if` or a loop's written body is an ActionUsage parameter its node owns
 		// (SysML.xtext ActionBodyParameterMember).
 		return "ParameterMembership"
