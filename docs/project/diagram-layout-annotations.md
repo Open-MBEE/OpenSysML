@@ -646,7 +646,9 @@ exactly the bytes it produced before; the existing rendering goldens pin that.
 
 The round trip above is layout-only: a shape or line drawn in draw.io and a deleted cell are
 reported, and the model keeps its structure. `sysml -import-diagram <file> -import-structure`
-(`structure` on `opensysml/importDiagram` and on the MCP `import_diagram` tool) opts in to
+(`structure` on `opensysml/importDiagram`, on the MCP `import_diagram` and `import_model_diagram`
+tools, on the gRPC `ImportDiagram` call and each client library's method over it, and on the REPL
+and Jupyter `%import-diagram`) opts in to
 authoring, through the same model editor every other edit goes through:
 
 | Drawn in draw.io | Model edit |

@@ -91,6 +91,7 @@ var CapabilityTools = map[string]string{
 	sysmlgrpc.CapabilityExportGraphs:                   "export_graphs",
 	sysmlgrpc.CapabilityImportData:                     "import_data",
 	sysmlgrpc.CapabilityImportDiagram:                  "import_model_diagram",
+	sysmlgrpc.CapabilityImportDiagramStructure:         "import_model_diagram",
 	sysmlgrpc.CapabilityInstancePaths:                  "instance_paths",
 	sysmlgrpc.CapabilityInstanceFetch:                  "get_instance",
 	sysmlgrpc.CapabilityCompareResults:                 "compare_results",

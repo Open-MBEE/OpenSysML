@@ -276,6 +276,7 @@
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.ImportAuthoring = "import_authoring" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.ImportData = "import_data" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.ImportDiagram = "import_diagram" -> string!
+[OSML0001]const OpenMBEE.OpenSysML.Capabilities.ImportDiagramStructure = "import_diagram_structure" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.InfinityValue = "infinity_value" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.InlineDocumentQuery = "inline_document_query" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.InlineLanguage = "inline_language" -> string!
@@ -3168,6 +3169,8 @@
 [OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.DryRun.init -> void
 [OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.Inline.get -> bool
 [OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.Inline.init -> void
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.Structure.get -> bool
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.Structure.init -> void
 [OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.View.get -> string?
 [OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.View.init -> void
 [OSML0001]OpenMBEE.OpenSysML.DiagramImportResult

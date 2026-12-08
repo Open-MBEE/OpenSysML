@@ -135,6 +135,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `export_graphs` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `import_data` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `import_diagram` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `import_diagram_structure` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `compare_results` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `instance_paths` | bound | bound | bound | bound | not bound | not bound | not bound | bound |
 | `instance_fetch` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |

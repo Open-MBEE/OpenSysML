@@ -3384,20 +3384,22 @@ class ImportedValue(_message.Message):
     def __init__(self, element: _Optional[str] = ..., feature: _Optional[str] = ..., value: _Optional[str] = ..., redefines: _Optional[str] = ..., where: _Optional[str] = ..., description: _Optional[str] = ...) -> None: ...
 
 class ImportDiagramRequest(_message.Message):
-    __slots__ = ("model_hash", "content", "view", "inline", "dry_run", "accept_documents")
+    __slots__ = ("model_hash", "content", "view", "inline", "dry_run", "accept_documents", "structure")
     MODEL_HASH_FIELD_NUMBER: _ClassVar[int]
     CONTENT_FIELD_NUMBER: _ClassVar[int]
     VIEW_FIELD_NUMBER: _ClassVar[int]
     INLINE_FIELD_NUMBER: _ClassVar[int]
     DRY_RUN_FIELD_NUMBER: _ClassVar[int]
     ACCEPT_DOCUMENTS_FIELD_NUMBER: _ClassVar[int]
+    STRUCTURE_FIELD_NUMBER: _ClassVar[int]
     model_hash: str
     content: str
     view: str
     inline: bool
     dry_run: bool
     accept_documents: bool
-    def __init__(self, model_hash: _Optional[str] = ..., content: _Optional[str] = ..., view: _Optional[str] = ..., inline: _Optional[bool] = ..., dry_run: _Optional[bool] = ..., accept_documents: _Optional[bool] = ...) -> None: ...
+    structure: bool
+    def __init__(self, model_hash: _Optional[str] = ..., content: _Optional[str] = ..., view: _Optional[str] = ..., inline: _Optional[bool] = ..., dry_run: _Optional[bool] = ..., accept_documents: _Optional[bool] = ..., structure: _Optional[bool] = ...) -> None: ...
 
 class ImportDiagramResponse(_message.Message):
     __slots__ = ("view", "edits", "unmatched", "unknown", "deleted", "notices", "documents", "content", "model_hash", "error", "diagnostics")

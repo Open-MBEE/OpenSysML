@@ -131,6 +131,10 @@ const CapabilityImportData = "import_data"
 // draw.io file of a view as DiagramLayout annotations and renames.
 const CapabilityImportDiagram = "import_diagram"
 
+// CapabilityImportDiagramStructure names the capability of honouring ImportDiagramRequest.structure:
+// the file authoring the model, its drawn shapes and lines declared and its deleted cells' elements deleted.
+const CapabilityImportDiagramStructure = "import_diagram_structure"
+
 // CapabilityGraphCutoffWarnings names the capability of reporting an instance graph
 // cut short as `graph-*` warnings; without it an InstantiateResponse says nothing of it.
 const CapabilityGraphCutoffWarnings = "graph_cutoff_warnings"
@@ -525,6 +529,7 @@ var capabilities = []string{
 	CapabilityUnitSystem,
 	CapabilitySymbolWrittenFacts,
 	CapabilitySymbolDerivedReads,
+	CapabilityImportDiagramStructure,
 }
 
 type capabilityAvailability struct {

@@ -1393,7 +1393,8 @@ final class Api {
             Optional.of(request.getView()).filter(Predicate.not(String::isEmpty)),
             request.getInline(),
             request.getDryRun(),
-            request.getAcceptDocuments());
+            request.getAcceptDocuments(),
+            request.getStructure());
     try {
       return model.importDiagram(request.getContent(), options).wire();
     } catch (ModelException e) {

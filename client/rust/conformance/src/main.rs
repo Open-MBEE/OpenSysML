@@ -1004,6 +1004,7 @@ impl Runner {
             inline: request.inline,
             dry_run: request.dry_run,
             accept_documents: request.accept_documents,
+            structure: request.structure,
         };
         match self
             .connection

@@ -19915,8 +19915,11 @@ type ImportDiagramRequest struct {
 	// Accept every edited document in documents when the model has several;
 	// without it, a model of several documents is refused as ApplyEdits refuses it.
 	AcceptDocuments bool `protobuf:"varint,6,opt,name=accept_documents,json=acceptDocuments,proto3" json:"accept_documents,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Let the file author the model, as `sysml -import-structure` does: a shape or line drawn is declared and an element
+	// whose cells were deleted is deleted, never cascading. UNIMPLEMENTED without the import_diagram_structure capability.
+	Structure     bool `protobuf:"varint,7,opt,name=structure,proto3" json:"structure,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ImportDiagramRequest) Reset() {
@@ -19991,20 +19994,31 @@ func (x *ImportDiagramRequest) GetAcceptDocuments() bool {
 	return false
 }
 
+func (x *ImportDiagramRequest) GetStructure() bool {
+	if x != nil {
+		return x.Structure
+	}
+	return false
+}
+
 // ImportDiagramResponse is what the import made of the file, what it left
 // alone, and the model the edits made.
 type ImportDiagramResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The view the file draws, by qualified name.
 	View string `protobuf:"bytes,1,opt,name=view,proto3" json:"view,omitempty"`
-	// The edits, in file order, one per annotation changed or element renamed;
-	// those of an import the model refuses too, none of which was made.
+	// The edits: the structural ones of an import with structure in the order they apply,
+	// then one per annotation changed or element renamed in file order; those of an
+	// import the model refuses too, none of which was made.
 	Edits []*DiagramEdit `protobuf:"bytes,2,rep,name=edits,proto3" json:"edits,omitempty"`
 	// Elements the file names that the rendering lacks; their cells are not imported.
 	Unmatched []string `protobuf:"bytes,3,rep,name=unmatched,proto3" json:"unmatched,omitempty"`
-	// Ids of cells naming no element; nothing is created for them.
+	// Ids of cells naming no element; nothing is created for them. With structure,
+	// the ones no shape or line was read from; one read and then refused is in notices.
 	Unknown []string `protobuf:"bytes,4,rep,name=unknown,proto3" json:"unknown,omitempty"`
-	// Elements whose cells the file lost; nothing is deleted for them.
+	// Elements whose cells the file lost; nothing is deleted for them. With structure,
+	// each is deleted or a notice says why it is kept, so none is listed unless the file's
+	// missing cells cannot be told from elements its export left out.
 	Deleted []string `protobuf:"bytes,5,rep,name=deleted,proto3" json:"deleted,omitempty"`
 	// Changes the file shows that no edit carries, a refused rename among them.
 	Notices []string `protobuf:"bytes,6,rep,name=notices,proto3" json:"notices,omitempty"`
@@ -20135,10 +20149,10 @@ func (x *ImportDiagramResponse) GetDiagnostics() []*Diagnostic {
 type DiagramEdit struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
-	// "Picture"; or "Rename".
+	// "Picture"; or "Rename"; or a structural edit: "add", "connect" or "delete".
 	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	// What the edit is about: the element's qualified name, an edge's ends, or
-	// "" for the page.
+	// "" for the page; a structural edit in words, as `sysml -import-structure` lists it.
 	Target string `protobuf:"bytes,2,opt,name=target,proto3" json:"target,omitempty"`
 	// The name a rename gives the element.
 	NewName string `protobuf:"bytes,3,opt,name=new_name,json=newName,proto3" json:"new_name,omitempty"`
@@ -22850,7 +22864,7 @@ const file_sysml_proto_rawDesc = "" +
 	"\x05value\x18\x03 \x01(\tR\x05value\x12\x1c\n" +
 	"\tredefines\x18\x04 \x01(\tR\tredefines\x12\x14\n" +
 	"\x05where\x18\x05 \x01(\tR\x05where\x12 \n" +
-	"\vdescription\x18\x06 \x01(\tR\vdescription\"\xbf\x01\n" +
+	"\vdescription\x18\x06 \x01(\tR\vdescription\"\xdd\x01\n" +
 	"\x14ImportDiagramRequest\x12\x1d\n" +
 	"\n" +
 	"model_hash\x18\x01 \x01(\tR\tmodelHash\x12\x18\n" +
@@ -22858,7 +22872,8 @@ const file_sysml_proto_rawDesc = "" +
 	"\x04view\x18\x03 \x01(\tR\x04view\x12\x16\n" +
 	"\x06inline\x18\x04 \x01(\bR\x06inline\x12\x17\n" +
 	"\adry_run\x18\x05 \x01(\bR\x06dryRun\x12)\n" +
-	"\x10accept_documents\x18\x06 \x01(\bR\x0facceptDocuments\"\xfa\x02\n" +
+	"\x10accept_documents\x18\x06 \x01(\bR\x0facceptDocuments\x12\x1c\n" +
+	"\tstructure\x18\a \x01(\bR\tstructure\"\xfa\x02\n" +
 	"\x15ImportDiagramResponse\x12\x12\n" +
 	"\x04view\x18\x01 \x01(\tR\x04view\x12(\n" +
 	"\x05edits\x18\x02 \x03(\v2\x12.sysml.DiagramEditR\x05edits\x12\x1c\n" +
