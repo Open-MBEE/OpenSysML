@@ -1339,8 +1339,9 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 	if !d.isExpressionNode(triple.Object) {
 		return nil
 	}
-	if ontology.IsAncestorOrSelf(d.metaclass(triple.Object), mMembership) {
-		// A membership is an ownership edge under every derived list restating it, never a value.
+	if ontology.IsAncestorOrSelf(d.metaclass(triple.Object), mMembership) && triple.Predicate.Value != rdf.OpenSysML+xTarget {
+		// A membership is an ownership edge under every derived list restating it, never a value:
+		// only the one an assignment states as its written target is text (assignmentTargetMember).
 		return nil
 	}
 	if d.statementPart(triple.Object) {
