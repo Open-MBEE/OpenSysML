@@ -920,6 +920,16 @@ jobs:
     permissions:
       contents: read
     timeout-minutes: 45
+    # The pilot's export of the examples root is half of an unrecorded run, so that root is one
+    # shard and the others together the second: each holds its roots' fragments and the index.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: examples
+            roots: -roots examples
+          - shard: others
+            roots: -except-roots examples
     # The examples root with its implied relationships included peaks near 14 GB unbounded;
     # bounded the referee holds 9.4 GB beside the pilot's JVM on the 16 GB runner.
     env:
@@ -976,14 +986,14 @@ jobs:
       # A failure names whether the provenance moved (an input changed underneath the baseline) or
       # only the figures did: adjudicate, then re-record with pilot-apijson-diff -update.
       - name: Derived-property differential reproduces its baseline
-        run: go run -C tools ./cmd/pilot-apijson-diff -check -pilot-record build/pilot-apijson-record
+        run: go run -C tools ./cmd/pilot-apijson-diff -check ${{ matrix.roots }} -pilot-record build/pilot-apijson-record
 
       # The fresh report, so a failing run can be read without reproducing the environment.
       - name: Upload the fresh report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pilot-apijson-diff
+          name: pilot-apijson-diff-${{ matrix.shard }}
           path: build/pilot-apijson-diff/
           if-no-files-found: warn
 

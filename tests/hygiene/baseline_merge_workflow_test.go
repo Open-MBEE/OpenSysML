@@ -110,7 +110,7 @@ func TestNightlyReexportsThePilotSideAndRecordsIt(t *testing.T) {
 	}
 	fresh, saved, census := false, false, false
 	for _, step := range workflow.Jobs["reproduce"].Steps {
-		fresh = fresh || strings.Contains(step.Run, "rm -rf "+pilotRecordPath) && strings.Contains(step.Run, apijsonCheck)
+		fresh = fresh || strings.Contains(step.Run, "rm -rf "+pilotRecordPath) && strings.Contains(step.Run, apijsonWholeCheck)
 		saved = saved || strings.HasPrefix(step.Uses, "actions/cache/save@") && step.With["path"] == pilotRecordPath
 		census = census || strings.TrimSpace(step.Run) == censusWithPilot
 	}
@@ -142,7 +142,7 @@ func TestDevelopPushesRecordThePilotExportTheirInputsMoved(t *testing.T) {
 		switch {
 		case strings.HasPrefix(step.Uses, "actions/cache/restore@") && step.With["path"] == pilotRecordPath:
 			restored, restoreKeys = i, strings.TrimSpace(step.With["restore-keys"])
-		case strings.TrimSpace(step.Run) == apijsonCheck:
+		case strings.TrimSpace(step.Run) == apijsonWholeCheck:
 			recorded = i
 		case strings.HasPrefix(step.Uses, "actions/cache/save@") && step.With["path"] == pilotRecordPath:
 			saved, saveKey = i, step.With["key"]
@@ -181,7 +181,7 @@ func TestRebaselineMergesCellWiseAndAcceptsOnlyWhatReproduces(t *testing.T) {
 	runs := rebaselineRuns(t, job)
 	for _, want := range []string{
 		censusOursOnly + " ||",
-		apijsonCheck + " ||",
+		apijsonWholeCheck + " ||",
 		"grep 'merge=opensysml-cells'",
 		"git merge --no-ff --no-commit origin/develop",
 	} {
