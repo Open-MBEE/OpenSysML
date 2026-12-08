@@ -531,16 +531,27 @@ only the `/*' or `*/' are left as they are; text keeps its `/*' and `*/'."
                  (fill-prefix (sysml--comment-fill-prefix from to opener)))
             (fill-region-as-paragraph from to justify)))))))
 
+(defun sysml--skip-notes-backward ()
+  "Move point back over the whitespace and notes before it.
+A `/* */' comment stops it: the parser reads that as a body, not a note."
+  (while (let ((after (point)))
+           (and (forward-comment -1)
+                (cond ((looking-at-p "//"))
+                      ;; The first slash of `//*' is punctuation before the comment.
+                      ((eq (char-before) ?/) (backward-char) t)
+                      (t (goto-char after) nil)))))
+  (skip-chars-backward " \t\n"))
+
 (defun sysml--representation-body-p (opener)
   "Return non-nil if the `/*' at OPENER opens the body of a representation.
 That `/*' follows `language' and its string, and opens text in that language."
   (save-excursion
     (goto-char opener)
-    (skip-chars-backward " \t\n")
+    (sysml--skip-notes-backward)
     (when-let* (((eq (char-before) ?\"))
                 (string-start (nth 8 (syntax-ppss (1- (point))))))
       (goto-char string-start)
-      (skip-chars-backward " \t\n")
+      (sysml--skip-notes-backward)
       (looking-back "\\_<language" (line-beginning-position)))))
 
 (defun sysml-fill-paragraph (&optional justify)

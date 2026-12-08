@@ -403,8 +403,15 @@
 
 (ert-deftest sysml-mode-does-not-fill-a-representation-body ()
   (dolist (code '("part p {\n    rep l language \"alf\" /* x = 1; y = 2; z = x + y; w = z * 2; */\n}\n"
-                  "part p {\n    language \"alf\"\n        /* x = 1; y = 2; z = x + y; w = z * 2; */\n}\n"))
+                  "part p {\n    language \"alf\"\n        /* x = 1; y = 2; z = x + y; w = z * 2; */\n}\n"
+                  "part p {\n    language \"alf\" // note\n        /* x = 1; y = 2; z = x + y; w = z * 2; */\n}\n"
+                  "part p {\n    language //* note */ \"alf\"\n        /* x = 1; y = 2; z = x + y; w = z * 2; */\n}\n"))
     (should (equal (sysml-test--filled code "y = 2" 30) code))))
+
+(ert-deftest sysml-mode-fills-a-comment-after-a-representation-body ()
+  (should (equal (sysml-test--filled
+                  "rep language \"alf\" /* x = 1; */\n/* one two three four five */\n" "three" 20)
+                 "rep language \"alf\" /* x = 1; */\n/* one two three\n * four five */\n")))
 
 (ert-deftest sysml-mode-does-not-fill-code ()
   (let ((code "part def A {\n    attribute x : Real;\n    attribute y : Real;\n}\n"))
