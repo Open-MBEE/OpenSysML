@@ -688,3 +688,23 @@ func TestImplicitSubsettingCandidatesRequirementRoles(t *testing.T) {
 		}
 	}
 }
+
+// A step encloses the steps it owns whatever types it: the constraint reads the owner's metaclass,
+// and a step typed by a class conforms to no performance (KerML 8.3.4.6.3
+// checkStepEnclosedPerformanceSpecialization).
+func TestImplicitSubsettingsStepOwnedStepUnderClassTypedOwner(t *testing.T) {
+	m, root := buildModelWithStdlibNamedKind(t, "steps.kerml", source.KindKerML, `package K {
+		behavior Bh;
+		class C { step viaC : C { step in1 : Bh; } }
+		behavior B2 { step viaC : C { step in1 : Bh; } }
+	}`)
+	for _, name := range []string{"K::C::viaC::in1", "K::B2::viaC::in1"} {
+		got := m.ImplicitSubsettings(nestedSym(t, root, name))
+		if len(got) != 1 || symbols.FQNOf(got[0]) != "Performances::Performance::enclosedPerformances" {
+			t.Errorf("ImplicitSubsettings(%s) = %v, want [Performances::Performance::enclosedPerformances]", name, fqns(got))
+		}
+	}
+	if got := m.ImplicitSubsettings(nestedSym(t, root, "K::C::viaC")); len(got) != 0 {
+		t.Errorf("ImplicitSubsettings(K::C::viaC) = %v, want none for a step a class owns", fqns(got))
+	}
+}

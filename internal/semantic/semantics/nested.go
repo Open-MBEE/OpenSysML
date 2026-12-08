@@ -567,6 +567,10 @@ func (m *Model) stepNestedFQN(owner *symbols.Symbol, composite bool) string {
 			return stepFallbackFQNs[1]
 		}
 		return ""
+	case m.metaclassConforms(owner, "KerML::Kernel::Step"):
+		// A step encloses the steps it owns whatever types it; one typed by a class conforms to
+		// no performance (KerML 8.3.4.6.3 checkStepEnclosedPerformanceSpecialization).
+		return stepFallbackFQNs[2]
 	}
 	return ""
 }
