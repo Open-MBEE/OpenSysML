@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 )
 
 const writtenChains = `package P {
@@ -339,5 +340,60 @@ func TestWrittenFeatureChainGroupedInAComputedReceiver(t *testing.T) {
 	}
 	if !bytes.Equal(withoutSourceText(t, again), withoutSourceText(t, turtle)) {
 		t.Error("the turtle of the notation read back differs from the first")
+	}
+}
+
+// KerML 8.3.3.3.4 deriveFeatureType: the chain a written expression owns has the types of its last
+// chaining feature, so the interchange form states its `type` as it states that feature's.
+func TestAPIJSONWrittenFeatureChainEndingAtAnUntypedFeatureStatesItsType(t *testing.T) {
+	const src = `package P {
+    part def C {
+        attribute n;
+    }
+    part def D {
+        part c : C;
+    }
+    part d : D;
+    attribute v = d.c.n;
+}
+`
+	for _, implied := range []bool{false, true} {
+		graph, err := convert.ModelGraph([]convert.Input{{Name: "p.sysml", Data: []byte(src)}},
+			convert.Options{IncludeImplied: implied})
+		if err != nil {
+			t.Fatalf("include implied %v: %v", implied, err)
+		}
+		document, err := export.WriteAPIJSONWithOptions(graph, export.APIJSONOptions{Interchange: true})
+		if err != nil {
+			t.Fatalf("include implied %v: %v", implied, err)
+		}
+		var elements []map[string]json.RawMessage
+		if err := json.Unmarshal(document, &elements); err != nil {
+			t.Fatal(err)
+		}
+		var last, lastID, chain json.RawMessage
+		for _, element := range elements {
+			if string(element["qualifiedName"]) == `"P::C::n"` {
+				last, lastID = element["type"], element["@id"]
+			}
+		}
+		chains := 0
+		for _, element := range elements {
+			var links []map[string]json.RawMessage
+			if string(element["@type"]) != `"Feature"` || json.Unmarshal(element["chainingFeature"], &links) != nil {
+				continue
+			}
+			// The written chain is the one of two links ending at `n`; an implied Subsetting's chains end elsewhere.
+			if len(links) == 2 && bytes.Equal(links[1]["@id"], lastID) {
+				chains++
+				chain = element["type"]
+			}
+		}
+		if chains != 1 || last == nil {
+			t.Fatalf("include implied %v: %d chains ending at `n`, typed %s, want one and a stated type", implied, chains, last)
+		}
+		if !bytes.Equal(chain, last) {
+			t.Errorf("include implied %v: the chain states type %s, its last chaining feature %s", implied, chain, last)
+		}
 	}
 }

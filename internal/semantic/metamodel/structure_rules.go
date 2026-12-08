@@ -6284,7 +6284,21 @@ func (e *Evaluator) structureFeatureTypes(element Element) (Value, bool, bool) {
 		return unsupported(Reason{Category: ReasonUnrepresentedEndpoint, Detail: "Feature::type FeatureChaining endpoints are unavailable"})
 	}
 	if len(chaining.Values) != 0 {
-		return unsupported(Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::chainingFeature"})
+		declined := Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::chainingFeature"}
+		// The chain a feature chain expression owns is its links alone, so it answers as its last one does.
+		owner, present, known := e.structureOwnerElement(element)
+		if !known || !present {
+			return unsupported(declined)
+		}
+		last := chaining.Values[len(chaining.Values)-1]
+		if written, known := e.isMetaclass(owner, "FeatureChainExpression"); !known || !written || last.Kind != ElementValue {
+			return unsupported(declined)
+		}
+		types, handled, ok := e.structureFeatureTypes(last.Element)
+		if !handled || !ok {
+			return unsupported(declined)
+		}
+		return types, true, true
 	}
 	return value, true, true
 }
