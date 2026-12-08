@@ -394,6 +394,8 @@ type Node struct {
 	// roleTypes are the qualified names of an actor's or subject's types as KerML derives
 	// them, those of what it subsets or redefines included, sorted; RolesShared tells roles apart by them.
 	roleTypes []string
+	// shared marks the node RolesShared keeps for the roles of several cases; it stays a node under every folding.
+	shared bool
 	// Inherited marks a usage the node's owner does not declare — one it has through
 	// typing, subclassification or subsetting — drawn under the owner as the type's own:
 	// the notation prefixes its name with `^`, and a folding that hides it hides nothing

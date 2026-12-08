@@ -306,3 +306,36 @@ func TestSharedRolesTellSubsettedTypesApart(t *testing.T) {
 		}
 	}
 }
+
+// A shared role stays a node when a tree folds members into compartment rows: folded into the
+// first case's rows it would leave the other cases associated with that case in its place.
+func TestSharedRolesStayNodesUnderFolding(t *testing.T) {
+	rendering := render(t, "shared-roles.sysml", "UseCasePkg::caseView")
+	data := rendering.DataWith(Options{Roles: RolesShared, Compartments: CompartmentsMost})
+	kinds := map[string]string{}
+	for _, node := range data.Nodes {
+		kinds[node.ID] = node.Kind
+	}
+	cases := 0
+	for _, edge := range data.Edges {
+		from, to := kinds[edge.From], kinds[edge.To]
+		if caseNodeKind(from) && caseNodeKind(to) {
+			t.Errorf("edge %s -> %s joins two cases", edge.From, edge.To)
+		}
+		if caseNodeKind(from) && to == "subject" {
+			cases++
+		}
+	}
+	if cases != 3 {
+		t.Errorf("%d cases are associated with the shared subject, want 3", cases)
+	}
+	for _, form := range []Form{FormText, FormDot, FormPlantUML, FormMermaid, FormD2, FormDrawio} {
+		out, err := rendering.WriteWith(form, Options{Roles: RolesShared, Compartments: CompartmentsMost})
+		if err != nil {
+			t.Fatalf("write %s: %v", form, err)
+		}
+		if strings.Contains(out, "moved to their owner") {
+			t.Errorf("%s: an association of a shared role moved to a case", form)
+		}
+	}
+}

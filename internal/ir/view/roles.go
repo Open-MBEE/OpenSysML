@@ -125,6 +125,7 @@ func (r *Rendering) sharingRoles(roles Roles) *Rendering {
 				continue
 			}
 			redirect[node.ID] = first.ID
+			first.shared = true
 			first.Inherited = first.Inherited && node.Inherited
 			if first.InheritedBy != node.InheritedBy {
 				first.InheritedBy = Origin{}
