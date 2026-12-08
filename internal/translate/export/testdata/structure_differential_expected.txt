@@ -44,7 +44,7 @@ root examples: models 74, skipped 0, matched 62294, unmatched 30
   Feature::ownedSubsetting: equal 24473, different 352, symbol-missing 0, symbol-extra 0
   Feature::owningFeatureMembership: equal 24822, different 3, symbol-missing 0, symbol-extra 0
   Feature::owningType: equal 24822, different 3, symbol-missing 0, symbol-extra 0
-  Feature::type: equal 12631, different 11344, symbol-missing 0, symbol-extra 850
+  Feature::type: equal 12631, different 11345, symbol-missing 0, symbol-extra 849
   FeatureReferenceExpression::referent: equal 1617, different 0, symbol-missing 0, symbol-extra 19
   Flow::interaction: equal 2, different 66, symbol-missing 0, symbol-extra 0
   FlowUsage::flowDefinition: equal 2, different 66, symbol-missing 0, symbol-extra 0
@@ -214,7 +214,7 @@ root examples/sysml-v2-training: models 100, skipped 0, matched 11451, unmatched
   Feature::ownedRedefinition: equal 4233, different 2, symbol-missing 0, symbol-extra 0
   Feature::ownedReferenceSubsetting: equal 4233, different 2, symbol-missing 0, symbol-extra 0
   Feature::ownedSubsetting: equal 4231, different 4, symbol-missing 0, symbol-extra 0
-  Feature::type: equal 1914, different 2152, symbol-missing 0, symbol-extra 169
+  Feature::type: equal 1914, different 2153, symbol-missing 0, symbol-extra 168
   FeatureReferenceExpression::referent: equal 311, different 0, symbol-missing 0, symbol-extra 9
   Flow::interaction: equal 7, different 32, symbol-missing 0, symbol-extra 0
   FlowUsage::flowDefinition: equal 7, different 32, symbol-missing 0, symbol-extra 0
@@ -322,7 +322,7 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62167, unmatched 79
   Feature::ownedTyping: equal 23056, different 3, symbol-missing 0, symbol-extra 0
   Feature::owningFeatureMembership: equal 23055, different 4, symbol-missing 0, symbol-extra 0
   Feature::owningType: equal 23055, different 4, symbol-missing 0, symbol-extra 0
-  Feature::type: equal 11202, different 11047, symbol-missing 0, symbol-extra 810
+  Feature::type: equal 11202, different 11051, symbol-missing 0, symbol-extra 806
   FeatureReferenceExpression::referent: equal 1651, different 0, symbol-missing 0, symbol-extra 41
   Flow::interaction: equal 13, different 103, symbol-missing 0, symbol-extra 0
   Flow::payloadFeature: equal 114, different 2, symbol-missing 0, symbol-extra 0
