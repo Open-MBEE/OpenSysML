@@ -489,8 +489,8 @@ func newlySilent(recorded, fresh *Report) []string {
 	return out
 }
 
-// writeReports writes the JSON report and a text summary under out and
-// returns the JSON bytes.
+// writeReports writes the JSON report, the digests of the owned inputs it measured and a text
+// summary under out and returns the JSON bytes.
 func writeReports(out string, report *Report, log io.Writer) ([]byte, error) {
 	if err := os.MkdirAll(out, 0o750); err != nil {
 		return nil, err
@@ -505,13 +505,17 @@ func writeReports(out string, report *Report, log io.Writer) ([]byte, error) {
 	if err := os.WriteFile(jsonPath, buffer.Bytes(), 0o600); err != nil {
 		return nil, err
 	}
+	inputsPath := filepath.Join(out, toolName+"-inputs.tsv")
+	if err := os.WriteFile(inputsPath, encodeInputs(report.inputs), 0o600); err != nil {
+		return nil, err
+	}
 	text := summarize(report)
 	textPath := filepath.Join(out, toolName+".txt")
 	if err := os.WriteFile(textPath, []byte(text), 0o600); err != nil {
 		return nil, err
 	}
 	fmt.Fprint(log, text)
-	fmt.Fprintf(log, "wrote %s and %s\n", jsonPath, textPath)
+	fmt.Fprintf(log, "wrote %s, %s and %s\n", jsonPath, inputsPath, textPath)
 	return buffer.Bytes(), nil
 }
 

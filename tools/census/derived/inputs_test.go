@@ -183,3 +183,27 @@ func TestPilotRecordsAreStatedPerRoot(t *testing.T) {
 		t.Error("a moved pilot total of testdata left its digest unmoved")
 	}
 }
+
+// A run's reports identify the owned files it measured: the digests the JSON no longer carries are
+// written beside it, and they are the ones an update records.
+func TestRunWritesTheInputsItMeasured(t *testing.T) {
+	opts := recordStub(t)
+	written, err := os.ReadFile(filepath.Join(opts.out, toolName+"-inputs.tsv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorded, err := os.ReadFile(inputsPath(committedPath(opts)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(written) != string(recorded) {
+		t.Errorf("the run's inputs differ from the recorded ones:\n%s\nwant:\n%s", written, recorded)
+	}
+	files, err := decodeInputs(written)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != len(stubInputs) {
+		t.Errorf("want %d measured files, got %d", len(stubInputs), len(files))
+	}
+}
