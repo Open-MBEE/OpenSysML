@@ -253,6 +253,13 @@ func (e *encoder) encodeBehavior(node ast.Node, head func(rdf.Term), subject rdf
 		}
 		branches := make([]ast.Node, 0, 2)
 		for _, branch := range n.Branches() {
+			if written := branch.Parameter(); written != nil {
+				// A branch written as `action a { … }`, or as the `if` after `else`, is that
+				// element, which the conditional owns as it stands (SysML v2 § 8.2.2.17.7).
+				e.ifBranches[written] = branch
+				branches = append(branches, branch.Body[0])
+				continue
+			}
 			branches = append(branches, branch)
 		}
 		return true, e.encode(branches, fqn, subject)
@@ -2031,8 +2038,48 @@ func (d *decoder) ifBranch(el *element) bool {
 	if el.metaclass == mIfBranch {
 		return true
 	}
-	return el.metaclass == usageMetaclass[ast.UsageAction] &&
+	return (el.metaclass == usageMetaclass[ast.UsageAction] || el.metaclass == mIfAction) &&
 		d.graph.HasProperty(rdf.IRI(el.iri), rdf.OpenSysML+xBranchKind)
+}
+
+// writtenBranch reports a branch of `if` written as an element of its own rather than a braced
+// block: the `if` after `else`, or `action a { … }` (SysML v2 § 8.2.2.17.7).
+func writtenBranch(graph *rdf.Graph, branch rdf.Term, metaclass string) bool {
+	return metaclass == mIfAction || declaresBodyParameter(graph, branch)
+}
+
+// declaresBodyParameter reports whether the action a loop or branch owns as its body states a
+// declaration, so that it is written `action <a> : A { … }` rather than as bare braces
+// (SysML v2 § 8.2.2.17.7 ActionBodyParameter: `( 'action' UsageDeclaration? )?`).
+func declaresBodyParameter(graph *rdf.Graph, body rdf.Term) bool {
+	if graph.HasProperty(body, rdf.SysML+pDeclaredName) || graph.HasProperty(body, rdf.SysML+pDeclaredShortName) {
+		return true
+	}
+	for _, relationship := range graph.Objects(body, rdf.SysML+pOwnedRelationship) {
+		if graph.BoolValue(relationship, rdf.SysML+pIsImplied) {
+			continue
+		}
+		metaclass := rdf.LocalName(graph.Type(relationship))
+		if ontology.IsAncestorOrSelf(metaclass, mSpecialization) {
+			return true
+		}
+		if member, ok := graph.Object(relationship, rdf.SysML+pMemberElement); ok && rdf.LocalName(graph.Type(member)) == mMultiplicityRange {
+			return true
+		}
+	}
+	return false
+}
+
+// branchText writes one branch of `if`: the element it was written as, or its braced block.
+func (d *decoder) branchText(branch *element, depth int) (string, error) {
+	if !writtenBranch(d.graph, rdf.IRI(branch.iri), branch.metaclass) {
+		return d.bodyText(branch, depth)
+	}
+	var b strings.Builder
+	if err := d.print(&b, branch, depth); err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(b.String()), nil
 }
 
 // isSuccessionSource is ast.IsSuccessionSource read off a metaclass: a feature that
@@ -2321,6 +2368,14 @@ func (d *decoder) loopText(el *element, depth int) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if block == el {
+		// A body written as `action a { … }` leaves the loop owning its head's parts beside it.
+		headPart := d.loopHeadPart
+		if el.metaclass == mForLoop {
+			headPart = d.forLoopHeadPart
+		}
+		children = slices.DeleteFunc(children, func(child *element) bool { return headPart(el, child) })
+	}
 	body, err := d.membersText(children, d.boolOf(el, rdf.OpenSysML+xHasBody), depth)
 	if err != nil {
 		return "", err
@@ -2339,6 +2394,36 @@ func (d *decoder) loopText(el *element, depth int) (string, error) {
 		return text + ";", nil
 	}
 	return text, nil
+}
+
+// loopHeadPart reports the empty parameter a `loop` owns where a `while` has its condition
+// (SysML v2 § 8.2.2.17.7, EmptyParameterMember), which the keyword alone writes.
+func (d *decoder) loopHeadPart(loop, member *element) bool {
+	if d.graph.HasProperty(rdf.IRI(loop.iri), rdf.OpenSysML+xWhileCondition) || member.metaclass != mReferenceUsage {
+		return false
+	}
+	m, ok := d.owningMembership[member.iri]
+	return ok && d.metaclass(rdf.IRI(m.iri)) == mParameterMembership &&
+		!d.graph.HasProperty(rdf.IRI(member.iri), rdf.SysML+pDeclaredName)
+}
+
+// forLoopHeadPart reports a member the head of a `for` loop writes: the variable it declares, or
+// the parameter whose value is the collection after `in` (SysML v2 § 8.2.2.17.7, ForLoopNode).
+func (d *decoder) forLoopHeadPart(loop, member *element) bool {
+	subject := rdf.IRI(member.iri)
+	if slices.Contains(d.graph.Objects(rdf.IRI(loop.iri), rdf.SysML+pLoopVariable), subject) {
+		return true
+	}
+	collection, ok := d.graph.Object(rdf.IRI(loop.iri), rdf.OpenSysML+xCollection)
+	if !ok || member.metaclass != mReferenceUsage {
+		return false
+	}
+	for _, owned := range d.graph.Objects(subject, rdf.SysML+pOwnedRelationship) {
+		if firstIRI(d.graph, owned, pValue, pOwnedRelatedElement) == collection {
+			return true
+		}
+	}
+	return false
 }
 
 // conditionalText writes an if action: its condition, the branch taken when the
@@ -2366,7 +2451,7 @@ func (d *decoder) conditionalText(el *element, depth int) (string, error) {
 	if then == nil {
 		return "", d.missing(el, "sysx:"+xBranchKind, "an if action states the branch taken when its condition holds")
 	}
-	thenText, err := d.bodyText(then, depth)
+	thenText, err := d.branchText(then, depth)
 	if err != nil {
 		return "", err
 	}
@@ -2378,7 +2463,7 @@ func (d *decoder) conditionalText(el *element, depth int) (string, error) {
 	if otherwise == nil {
 		return text, nil
 	}
-	elseText, err := d.bodyText(otherwise, depth)
+	elseText, err := d.branchText(otherwise, depth)
 	if err != nil {
 		return "", err
 	}

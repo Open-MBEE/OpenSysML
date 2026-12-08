@@ -51,7 +51,8 @@ func positionalIdentities(docs []Document, res *resolve.Resolver, model *semanti
 	for _, candidate := range acceptedPositional(candidates) {
 		sym := candidate.sym
 		owner := sym.Owner()
-		if sym.Named() && !sym.EffectiveName() {
+		// A start marker's name is that of the member it starts at, so its position alone names it.
+		if sym.Named() && !sym.EffectiveName() && !symbols.IsFirstMarker(sym) {
 			if owner == nil || positional[owner] == "" {
 				continue
 			}

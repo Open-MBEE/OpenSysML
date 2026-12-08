@@ -92,14 +92,15 @@ func (m *Model) usageMayTimeVary(sym *symbols.Symbol, performs func() bool) bool
 }
 
 // synthesizedUsageMayTimeVary derives Usage::mayTimeVary for a referential part the model synthesizes: a flow
-// end's ReferenceUsage, a transition's link or a trigger's parameters, an assignment's or loop's node parameter.
+// end's ReferenceUsage, a transition's link or a trigger's parameters, an assignment's or loop's node parameter,
+// and for the action a loop body or an `if` branch is written as, a parameter of that action.
 func (m *Model) synthesizedUsageMayTimeVary(sym *symbols.Symbol) (varies, ok bool) {
 	if _, ok := symbols.ImpliedFlowEndFeatureIndex(sym); ok {
 		// A flow end's ReferenceUsage is owned by the FlowEnd, which redefines Flows::Flow::source
 		// or target, an Occurrence-typed feature (SysML v2.1 §8.3.16.6), as the pilot exports it.
 		return !m.isKerMLDoc(sym) && m.UsageMayTimeVaryUnderLibraryFeature("Flows::Flow::source"), true
 	}
-	if isWrittenLoopBody(sym) {
+	if isWrittenLoopBody(sym) || isWrittenBranch(sym) {
 		return m.UsageMayTimeVaryUnderKind(ast.UsageAction), true
 	}
 	if sym.OwnerScope != nil || sym.Expr == nil {
