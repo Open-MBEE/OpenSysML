@@ -245,3 +245,27 @@ func TestReplacementByADependencyIsNotReportedHoweverItIsLoaded(t *testing.T) {
 		})
 	}
 }
+
+// A member of a loaded copy of a bundled library file is read by the name a public import
+// of the package gives it in another package, by a query and by %print alike.
+func TestNameImportedFromTheLoadedPackageOfABundledLibraryNameIsRead(t *testing.T) {
+	s := NewSession()
+	dir := t.TempDir()
+	for name, text := range map[string]string{
+		"QVTSView.sysml": developmentCopy(t, s, bundledQVTSView),
+		"u.sysml":        "package U { public import QVTSView::*; part d : DevOnly; }",
+		"ctl.sysml":      "package Ctl { part def Thing; } package V { public import Ctl::*; part t : Thing; }",
+	} {
+		if _, err := s.LoadFile(writeFile(t, filepath.Join(dir, name), text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s.HasErrors() {
+		t.Fatalf("the model does not validate:\n%s", strings.Join(s.DiagnosticLines(), "\n"))
+	}
+	for name, declared := range map[string]string{"U::DevOnly": "QVTSView::DevOnly", "U::Outcome": "QVTSView::Outcome", "V::Thing": "Ctl::Thing"} {
+		wants(t, run(t, s, `%run-query inline Named(qualifiedName = "`+name+`")`), "returned 1 row", "Row 1: "+declared)
+	}
+	wants(t, run(t, s, "%print U::DevOnly"), "part def DevOnly")
+	wants(t, run(t, s, "%print V::Thing"), "part def Thing")
+}
