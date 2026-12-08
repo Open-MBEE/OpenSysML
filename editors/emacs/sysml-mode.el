@@ -453,12 +453,16 @@ clause whose keyword began a line above."
 
 ;;;; Filling
 
-(defconst sysml--comment-paragraph-separate "[ \t]*\\*?[ \t]*$"
-  "Regexp matching a blank line, or one holding only the `*' prefix, of a comment.")
+(defun sysml--comment-paragraph-separate (decoration)
+  "Return a regexp matching a blank comment line, or one holding only DECORATION.
+DECORATION is the text each line of the comment starts with: `*' or `//'."
+  (concat "[ \t]*\\(?:" (regexp-quote decoration) "\\)?[ \t]*$"))
 
-(defconst sysml--comment-paragraph-start
-  "[ \t]*\\*?[ \t]*\\(?:$\\|\\(?:[-+]\\|[0-9]+[.)]\\)[ \t]\\)"
-  "Regexp matching a comment line that starts a paragraph: a blank or list item.")
+(defun sysml--comment-paragraph-start (decoration)
+  "Return a regexp matching a comment line that starts a paragraph.
+That is a blank line or a list item, after the comment's DECORATION."
+  (concat "[ \t]*\\(?:" (regexp-quote decoration) "\\)?[ \t]*"
+          "\\(?:$\\|\\(?:[-+]\\|[0-9]+[.)]\\)[ \t]\\)"))
 
 (defun sysml--comment-at-point ()
   "Return the syntax state inside the comment at point or on its line, or nil.
@@ -472,31 +476,53 @@ That is the comment the line starts in, else the first one opening on it."
           (when (comment-search-forward (line-end-position) t)
             (syntax-ppss)))))))
 
-(defun sysml--comment-line-prefix ()
+(defun sysml--comment-line-prefix (decoration)
   "Return the prefix of the comment line at point, with a list mark blanked.
-A leading `*' is the comment's decoration, so a space always follows it:
-a wrapped word starting with `/' must not close the comment."
-  (looking-at "\\([ \t]*\\)\\(\\*?\\)\\([ \t]*\\)\\(\\(?:[-+]\\|[0-9]+[.)]\\)[ \t]+\\)?")
+A leading DECORATION is always followed by a space: after `*', a wrapped
+word starting with `/' must not close the comment."
+  (looking-at (concat "\\([ \t]*\\)\\(\\(?:" (regexp-quote decoration) "\\)?\\)"
+                      "\\([ \t]*\\)\\(\\(?:[-+]\\|[0-9]+[.)]\\)[ \t]+\\)?"))
   (concat (match-string 1) (match-string 2)
-          (if (and (equal (match-string 2) "*") (string-empty-p (match-string 3)))
+          (if (and (not (string-empty-p (match-string 2))) (string-empty-p (match-string 3)))
               " "
             (match-string 3))
           (make-string (length (match-string 4)) ?\s)))
 
-(defun sysml--comment-fill-prefix (from to opener)
+(defun sysml--comment-fill-prefix (from to opener decoration)
   "Return the prefix of the comment lines from FROM to TO after their first.
-The second line gives it; a lone first line gives it from OPENER, the `/*'
-it holds, and the list item after it, or from its own prefix."
+The second line gives it; a lone first line gives it from OPENER, the
+`/*' or `//' it holds, and the list item after it, with DECORATION aligned
+under the opener's, or from its own prefix."
   (save-excursion
     (goto-char from)
     (cond
      ((< (line-beginning-position 2) to)
       (forward-line)
-      (sysml--comment-line-prefix))
+      (sysml--comment-line-prefix decoration))
      ((<= from opener)
-      (goto-char (1+ opener))
-      (concat (make-string (current-column) ?\s) (sysml--comment-line-prefix)))
-     (t (sysml--comment-line-prefix)))))
+      (goto-char (- (+ opener 2) (length decoration)))
+      (concat (make-string (current-column) ?\s) (sysml--comment-line-prefix decoration)))
+     (t (sysml--comment-line-prefix decoration)))))
+
+(defun sysml--fill-comment-lines (start end opener decoration justify)
+  "Fill the paragraph at point of the comment lines from START to END.
+OPENER is where the comment text starts, at or after START; text before
+it is code and is left as it is.  DECORATION is what each line of the
+comment starts with, `*' or `//'.  JUSTIFY is as for `fill-paragraph'."
+  (let ((paragraph-separate (sysml--comment-paragraph-separate decoration))
+        (paragraph-start (sysml--comment-paragraph-start decoration))
+        (fill-nobreak-predicate
+         (cons (lambda () (looking-back "/[/*]+[ \t]*" (line-beginning-position)))
+               fill-nobreak-predicate)))
+    (save-excursion
+      (save-restriction
+        (narrow-to-region start end)
+        (forward-line (if (and (eobp) (bolp)) -1 0))
+        (when (zerop (forward-paragraph))
+          (let* ((to (point))
+                 (from (max opener (progn (backward-paragraph) (point))))
+                 (fill-prefix (sysml--comment-fill-prefix from to opener decoration)))
+            (fill-region-as-paragraph from to justify)))))))
 
 (defun sysml--fill-block-comment (opener justify)
   "Fill the paragraph at point of the `/* */' comment starting at OPENER.
@@ -515,21 +541,38 @@ only the `/*' or `*/' are left as they are; text keeps its `/*' and `*/'."
                 (if (looking-back "^[ \t]*\\*+/" (line-beginning-position))
                     (line-beginning-position)
                   closer)))
-         (paragraph-separate sysml--comment-paragraph-separate)
-         (paragraph-start sysml--comment-paragraph-start)
          (fill-nobreak-predicate
-          (append (list (lambda () (looking-at-p "[ \t]*\\*+/"))
-                        (lambda () (looking-back "/\\*+[ \t]*" (line-beginning-position))))
-                  fill-nobreak-predicate)))
-    (save-excursion
-      (save-restriction
-        (narrow-to-region start end)
-        (forward-line (if (and (eobp) (bolp)) -1 0))
-        (when (zerop (forward-paragraph))
-          (let* ((to (point))
-                 (from (max opener (progn (backward-paragraph) (point))))
-                 (fill-prefix (sysml--comment-fill-prefix from to opener)))
-            (fill-region-as-paragraph from to justify)))))))
+          (cons (lambda () (looking-at-p "[ \t]*\\*+/")) fill-nobreak-predicate)))
+    (sysml--fill-comment-lines start end opener "*" justify)))
+
+(defun sysml--line-note-line-p ()
+  "Return non-nil if the line at point holds nothing but a `//' note."
+  (save-excursion
+    (back-to-indentation)
+    (and (looking-at-p "//")
+         (let ((ppss (syntax-ppss (+ (point) 2))))
+           (and (nth 4 ppss) (not (nth 7 ppss)) (eql (nth 8 ppss) (point)))))))
+
+(defun sysml--fill-line-notes (opener justify)
+  "Fill the paragraph at point of the `//' notes around the one at OPENER.
+Those are the notes alone on the lines after OPENER's and, if OPENER is
+alone on its line, on the lines before it.  JUSTIFY is as for
+`fill-paragraph'.  A `//*' note on a neighbouring line is not one of them."
+  (let ((start (save-excursion
+                 (goto-char opener)
+                 (when (sysml--line-note-line-p)
+                   (while (and (zerop (forward-line -1)) (sysml--line-note-line-p)))
+                   (unless (sysml--line-note-line-p) (forward-line))
+                   (back-to-indentation))
+                 (point)))
+        (end (save-excursion
+               (goto-char opener)
+               (let ((end (line-end-position)))
+                 (while (and (zerop (forward-line)) (sysml--line-note-line-p))
+                   (setq end (line-end-position)))
+                 end))))
+    (sysml--fill-comment-lines (save-excursion (goto-char start) (line-beginning-position))
+                               end start "//" justify)))
 
 (defun sysml--skip-notes-backward ()
   "Move point back over the whitespace and notes before it.
@@ -558,12 +601,13 @@ That `/*' follows `language' and its string, and opens text in that language."
   "Fill the paragraph of the comment at point or on its line, if there is one.
 JUSTIFY is as for `fill-paragraph'.  The body of a representation is left
 alone."
-  (let ((ppss (sysml--comment-at-point)))
+  (let* ((ppss (sysml--comment-at-point))
+         (opener (nth 8 ppss)))
     (cond
      ((null ppss))
-     ((not (nth 7 ppss)) (fill-comment-paragraph justify))
-     ((sysml--representation-body-p (nth 8 ppss)))
-     (t (sysml--fill-block-comment (nth 8 ppss) justify)))))
+     ((not (nth 7 ppss)) (sysml--fill-line-notes opener justify))
+     ((sysml--representation-body-p opener))
+     (t (sysml--fill-block-comment opener justify)))))
 
 (defvar fill-region-as-paragraph-function)
 

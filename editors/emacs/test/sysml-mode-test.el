@@ -550,6 +550,22 @@ part q;
 }
 ")))
 
+(ert-deftest sysml-mode-fills-a-line-note-alone-among-other-comments ()
+  (skip-unless (fboundp 'fill-region-as-paragraph-default))
+  (should (equal (sysml-test--region-filled
+                  "/* intro */ part LongComponentName; // a long note to wrap\n" "/*" 50)
+                 "/* intro */ part LongComponentName; // a long note
+                                    // to wrap
+"))
+  (should (equal (sysml-test--region-filled
+                  "// Intro one two three four five six seven eight\n//* alpha beta\n   gamma */\npart p;\n"
+                  "//" 30)
+                 "// Intro one two three four
+// five six seven eight
+//* alpha beta gamma */
+part p;
+")))
+
 ;;;; Running elements
 
 (ert-deftest sysml-mode-run-names-the-check ()
