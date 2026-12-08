@@ -8014,7 +8014,7 @@
       "checks": "AStep whose owningType is a Behavior or another Step must directly or indirectly specialize the Step Performances::Performance::enclosedPerformance.",
       "ocl": "owningType <> null and\n    (owningType.oclIsKindOf(Behavior) or\n     owningType.oclIsKindOf(Step)) implies\n    specializesFromLibrary('Performances::Performance::enclosedPerformance')",
       "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
-      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__C__st_impliedsubsetting0` of `K__C__st` targets `Performances::Performance::enclosedPerformances` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__Bh__enc_impliedsubsetting0` of `K__Bh__enc` targets `Performances::Performance::enclosedPerformances` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
