@@ -851,6 +851,73 @@ package Compiled {
 		calc def UnsetResultNat { in a : Real; return : Natural = new Ranged().p; }
 		calc def Steps { in a : Real; attribute s : Scaled = new Scaled(a); attribute total : Real = 0.0; attribute i : Real = 0.0; while i < 50.0 { assign total := total + s.scale(1.0) + new Point(a, total).x; assign i := i + 1.0; } return : Real = total; }
 	}
+
+	// Collections: a definition specializing a library Collection holds its `elements` as that
+	// kind does. A Set's are a set: each member once, enumerated in one canonical order.
+	package Coll {
+		private import Collections::*;
+		private import SequenceFunctions::*;
+		private import ControlFunctions::*;
+		enum def Hue { enum red; enum green; enum blue; }
+		attribute def IntSet :> Set { :>> elements : Integer[0..*]; }
+		attribute def RealSet :> Set { :>> elements : Real[0..*]; }
+		attribute def TextSet :> Set { :>> elements : String[0..*]; }
+		attribute def FlagSet :> Set { :>> elements : Boolean[0..*]; }
+		attribute def HueSet :> Set { :>> elements : Hue[0..*]; }
+		attribute def Pair :> Set { :>> elements : Integer[0..2]; }
+		attribute def Tagged :> IntSet { attribute tag : Integer; }
+		attribute def Unique :> UniqueCollection { :>> elements : Integer[0..*]; }
+		attribute def Ordered :> OrderedSet { :>> elements : Integer[0..*]; }
+		attribute def IntBag :> Bag { :>> elements : Integer[0..*]; }
+		attribute def IntList :> List { :>> elements : Integer[0..*]; }
+		attribute def Holder { attribute kept : Integer[0..*] nonunique; }
+
+		calc def Members { in a : Integer; in b : Integer; return : Integer[0..*] = new IntSet(elements = (a, b, 5, a, 1)).elements; }
+		calc def Reals { in a : Real; in b : Integer; return : Real[0..*] = new RealSet(elements = (a, b, 2.5, 2, a)).elements; }
+		calc def Texts { in a : String; return : String[0..*] = new TextSet(elements = ("b", a, "B", "", a)).elements; }
+		calc def Flags { in a : Boolean; return : Boolean[0..*] = new FlagSet(elements = (true, a, true)).elements; }
+		calc def Hues { in a : Hue; return : Hue[0..*] = new HueSet(elements = (Hue::red, a, Hue::green, a)).elements; }
+		calc def Empty { in a : Integer; attribute s = new IntSet(); return : Boolean = CollectionFunctions::isEmpty(s) and s == new IntSet() and s.elements == null and CollectionFunctions::size(s) == a; }
+		calc def Nulls { in a : Integer; return : Boolean[0..*] nonunique = (new IntSet() == new IntSet(elements = null), CollectionFunctions::isEmpty(new IntList(elements = null)), new Holder(kept = null).kept == null, a == size(new IntBag(elements = (null, null)).elements)); }
+		calc def Single { in a : Integer; return : Integer = new IntSet(elements = (a, a)).elements + 1; }
+		calc def Bounded { in a : Integer; in b : Integer; return : Integer[0..*] = new Pair(elements = (a, b, a)).elements; }
+		calc def Equal { in a : Integer; in b : Integer; return : Boolean[0..*] nonunique = (
+			new IntSet(elements = (a, b)) == new IntSet(elements = (b, a, a)),
+			new IntSet(elements = (a, b)).elements == new IntSet(elements = (b, a)).elements,
+			new IntSet(elements = (a, b)).elements == (a, b),
+			new IntSet(elements = (a, b)).elements === new IntSet(elements = (b, a)).elements,
+			new IntSet(elements = (a, b)) === new IntSet(elements = (a, b)),
+			new IntSet(elements = (a, b)) != new IntSet(elements = (a, b, 7)),
+			new IntSet(elements = (a, b)) == new Ordered(elements = (b, a)),
+			new IntList(elements = (a, b)) == new IntList(elements = (b, a)),
+			new RealSet(elements = (a, 2.5)) == new RealSet(elements = (2.5, a + 0.0)));
+		}
+		calc def Membership { in a : Integer; in b : Integer; attribute s = new IntSet(elements = (a, 5, 1)); return : Boolean[0..*] nonunique = (
+			CollectionFunctions::contains(s, b), CollectionFunctions::containsAll(s, (b, 1)), s.elements->includes(b), CollectionFunctions::notEmpty(s));
+		}
+		calc def Sizes { in a : Integer; attribute s = new IntSet(elements = (a, a, 5, 1)); return : Integer[0..*] nonunique = (CollectionFunctions::size(s), size(s.elements), size(s)); }
+		calc def Indexed { in a : Integer; in i : Integer; return : Integer = new IntSet(elements = (a, 9, 5, a, 1)).elements#(i); }
+		calc def Operations { in a : Integer; attribute s = new IntSet(elements = (a, a, 5, 1)); return : Integer[0..*] nonunique = (
+			s.elements->including(5), s.elements->excluding(5), s.elements->union((9, a)), s.elements->select { in x; x > 1 },
+			s.elements->collect { in x; x - x }, s.elements->reduce { in x; in y; x * 10 + y }, (s.elements, s.elements));
+		}
+		calc def Rebuilt { in a : Integer; attribute s = new IntSet(elements = (a, 5, 1)); return : Integer[0..*] = new IntSet(elements = s.elements->including(0)->including(a)).elements; }
+		calc def Iterated { in a : Integer; attribute s = new IntSet(elements = (a, 7, 5, a, 1)); attribute total : Integer = 0; for x in s.elements { assign total := total * 10 + x; } return : Integer = total; }
+		calc def LocalKeeps { in a : Integer; attribute s = new IntSet(elements = (a, 5, 1)); attribute xs : Integer[0..*] = s.elements; return : Integer = xs + 1; }
+		calc def Listed { in xs : Integer[0..*] nonunique; return : Boolean = xs == (1, 2, 5); }
+		calc def ParameterHoldsSequence { in a : Integer; return : Boolean = Listed(new IntSet(elements = (a, 5, 1)).elements); }
+		calc def FieldHoldsSequence { in a : Integer; return : Integer = new Holder(kept = new IntSet(elements = (a, 5, 1)).elements).kept + 1; }
+		calc def Chosen { in a : Integer; return : Integer = (if a > 0 ? new IntSet(elements = (a, 5)).elements else (3, 1)) + 1; }
+		calc def SizeOf { in s : IntSet; return : Integer = CollectionFunctions::size(s); }
+		calc def Passed { in a : Integer; return : Integer = SizeOf(new IntSet(elements = (a, a, 2, 1))); }
+		calc def Subtyped { in a : Integer; attribute s = new Tagged(elements = (a, 5, a, 1), tag = a); return : Integer[0..*] nonunique = (s.elements, s.tag); }
+		calc def Kinds { in a : Integer; in b : Integer; return : Integer[0..*] nonunique = (
+			new Ordered(elements = (a, 9, b, 1)).elements, new IntBag(elements = (a, a, b, 1)).elements, new IntList(elements = (a, a, b, 1)).elements);
+		}
+		calc def UniqueKind { in a : Integer; return : Integer[0..*] = new Unique(elements = (a, 7, 7, 1)).elements; }
+		calc def OrderedRepeats { in a : Integer; in b : Integer; return : Integer[0..*] = new Ordered(elements = (a, b, 1)).elements; }
+		calc def Looped { in n : Integer; attribute total : Integer = 0; attribute i : Integer = 0; while i < n { assign total := total + CollectionFunctions::size(new IntSet(elements = (i, i % 3, 7, i))); assign i := i + 1; } return : Integer = total; }
+	}
 }
 
 // Calculations outside the subset, each refused for the reason its name states.
@@ -863,7 +930,24 @@ package Refused {
 	private import MeasurementReferences::*;
 	private import SI::*;
 
-	// Sets and tensors have no native layout: a calc taking, holding or building one is refused.
+	// A collection compiles as a definition that types its `elements`; the library's own, one over
+	// records it would enumerate by object number, a Map and an Array are refused, as is a tensor.
+	attribute def AnySet :> Set;
+	attribute def IntSet :> Set { :>> elements : Integer[0..*]; }
+	attribute def PointSet :> Set { :>> elements : Point[0..*]; }
+	attribute def PointList :> OrderedSet { :>> elements : Point[0..*]; }
+	attribute def IntMap :> Map;
+	attribute def Grid :> Array { :>> elements : Integer[0..*]; }
+	attribute def Mixed :> Set, Point { :>> elements : Integer[0..*]; }
+	calc def SetUntyped { in n : Integer; return : Integer = CollectionFunctions::size(new AnySet()); }
+	calc def SetOfRecords { in n : Integer; return : Integer = CollectionFunctions::size(new PointSet()); }
+	calc def UniqueRecords { in n : Integer; return : Integer = CollectionFunctions::size(new PointList()); }
+	calc def MapKind { in n : Integer; return : Integer = CollectionFunctions::size(new IntMap()); }
+	calc def ArrayKind { in n : Integer; return : Integer = CollectionFunctions::size(new Grid()); }
+	calc def SetAndRecord { in n : Integer; return : Integer = CollectionFunctions::size(new Mixed()); }
+	calc def SetArgument { in s : IntSet; return : Integer = CollectionFunctions::size(s); }
+	calc def SetResult { in n : Integer; return : IntSet = new IntSet(elements = (n, n)); }
+	calc def CollectionIndex { in n : Integer; return : Integer = CollectionFunctions::'#'(new IntSet(elements = (n, 1)), 1); }
 	calc def SetParam { in s : Set; return : Integer = CollectionFunctions::size(s); }
 	calc def SetElements { in s : Set; return : Integer[0..*] = s.elements; }
 	calc def SetLocal { in n : Integer; attribute s : Set { :>> elements = (n, n); } return : Integer = CollectionFunctions::size(s); }

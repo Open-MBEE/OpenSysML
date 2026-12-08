@@ -29,7 +29,7 @@ func (fc *funcCompiler) recordOf(typ *symbols.Symbol) (*Record, string) {
 		r = &Record{Name: c.name(typ), Short: typ.Name, sym: typ}
 		c.records[typ] = r
 	}
-	r.pass, r.why, r.Fields, r.ID = c.pass, "", nil, len(c.recOrder)
+	r.pass, r.why, r.Fields, r.ID, r.elements = c.pass, "", nil, len(c.recOrder), -1
 	c.recOrder = append(c.recOrder, r)
 	r.why = fc.recordFields(r)
 	return r, r.why
@@ -42,12 +42,25 @@ func (fc *funcCompiler) recordFields(r *Record) string {
 	if !ok {
 		return fmt.Sprintf("type %s is not a definition", r.Name)
 	}
+	collection, why := c.collectionKind(r.sym)
+	if why != "" {
+		return why
+	}
 	for _, rel := range def.Relationships {
-		if rel != nil && rel.Kind == ast.RelSpecializes {
+		if rel != nil && rel.Kind == ast.RelSpecializes && !collection {
 			return fmt.Sprintf("type %s specializes another definition, whose features a compiled record does not inherit", r.Name)
 		}
 	}
 	for _, sf := range c.model.ShapeFeatures(r.sym) {
+		if collection && sf.Name == collectionElements {
+			f, why := fc.elementsField(r, sf)
+			if why != "" {
+				return why
+			}
+			r.elements = len(r.Fields)
+			r.Fields = append(r.Fields, f)
+			continue
+		}
 		u, ok := sf.Symbol.Decl.(*ast.Usage)
 		if !ok {
 			return fmt.Sprintf("%s.%s is not a usage", r.Short, sf.Name)
@@ -97,12 +110,103 @@ func (fc *funcCompiler) recordFields(r *Record) string {
 		}
 		r.Fields = append(r.Fields, f)
 	}
+	if collection && r.elements < 0 {
+		return untypedElements(r)
+	}
 	for _, s := range c.model.ConstructibleFeatures(r.sym) {
 		if r.Field(s.Name) < 0 {
 			return fmt.Sprintf("%s binds %s, which is not one of its attributes", r.Short, s.Name)
 		}
 	}
 	return ""
+}
+
+// collectionElements is the feature a library Collection holds its elements in.
+const collectionElements = "elements"
+
+// collectionKinds are the library Collections whose `elements` compile as a
+// sequence or a set; an Array is a value of its own kind and a Map holds pairs.
+var collectionKinds = map[string]bool{
+	"Collections::Collection":        true,
+	"Collections::OrderedCollection": true,
+	"Collections::UniqueCollection":  true,
+	"Collections::Bag":               true,
+	"Collections::Set":               true,
+	"Collections::OrderedSet":        true,
+	"Collections::List":              true,
+}
+
+// collectionKind reports whether the definition sym is a Collection of a compiled
+// kind, or says why a Collection it specializes is not compiled.
+func (c *Compiler) collectionKind(sym *symbols.Symbol) (bool, string) {
+	supers := c.model.AllSupertypes(sym)
+	root := slices.IndexFunc(supers, func(s *symbols.Symbol) bool { return c.name(s) == "Collections::Collection" })
+	if root < 0 {
+		return false, ""
+	}
+	for _, super := range supers {
+		switch library := c.resolver.Index().Library(super); {
+		case !c.model.Conforms(super, supers[root]):
+			if !library {
+				return false, fmt.Sprintf("type %s specializes %s, whose features a compiled record does not inherit", c.name(sym), c.name(super))
+			}
+		case library && !collectionKinds[c.name(super)]:
+			return false, fmt.Sprintf("type %s specializes %s, a collection that has no native layout", c.name(sym), c.name(super))
+		}
+	}
+	return true, ""
+}
+
+// untypedElements refuses a Collection that leaves `elements` as the library declares it.
+func untypedElements(r *Record) string {
+	return fmt.Sprintf("type %s does not type its elements; redefine `elements` with the type they have", r.Name)
+}
+
+// elementsField is the field the Collection r holds its `elements` in: a set where
+// the interpreter holds one (semantics.Model.HoldsSet), else a sequence.
+func (fc *funcCompiler) elementsField(r *Record, sf semantics.ShapeFeature) (Field, string) {
+	c := fc.c
+	decl := sf.Declared
+	u, ok := decl.Decl.(*ast.Usage)
+	owner := decl.Owner()
+	if !ok || owner == nil || c.resolver.Index().Library(decl) || !hasTyping(u) {
+		return Field{}, untypedElements(r)
+	}
+	if u.Value != nil {
+		return Field{}, fmt.Sprintf("%s.%s is given a value where it is declared", r.Short, sf.Name)
+	}
+	t, rng, err := fc.declaredType(owner.Scope, u, sf.Name)
+	if err != nil {
+		return Field{}, whyOf(err)
+	}
+	m, err := fc.multFromRange(c.model.EffectiveMultiplicityOf(decl), sf.Name)
+	if err != nil {
+		return Field{}, whyOf(err)
+	}
+	if !m.MultiValued() {
+		return Field{}, fmt.Sprintf("%s.%s holds at most one value, which is no collection", r.Short, sf.Name)
+	}
+	set, unique := c.model.HoldsSet(decl, r.sym), c.model.IsUnique(decl)
+	switch {
+	case t.IsFn():
+		return Field{}, fmt.Sprintf("%s.%s holds a function value", r.Short, sf.Name)
+	case set && t.IsRec():
+		return Field{}, fmt.Sprintf("%s.%s, a set of records, which enumerates its objects by their numbers", r.Short, sf.Name)
+	case unique && t.IsRec():
+		return Field{}, fmt.Sprintf("%s.%s, a unique collection of records, whose uniqueness violation names an object by its number", r.Short, sf.Name)
+	}
+	c.collections = true
+	// A set drops a repeated element where a unique sequence refuses it.
+	b := c.slotted(binding{t: t.Seq(), r: rng, m: m, unique: unique && !set}, slot{key: specKey{sym: r.sym}, name: sf.Name, decl: u})
+	return Field{Name: sf.Name, T: b.t, b: b, set: set}, ""
+}
+
+// asHeld is v, bound to the feature f, as the collection f holds it as.
+func asHeld(v Expr, f Field) Expr {
+	if f.set {
+		return Held{X: v, As: HeldSet}
+	}
+	return v
 }
 
 // whyOf is what a refusal says, without the calc it names.
@@ -151,6 +255,10 @@ func (fc *funcCompiler) compileConstructor(n *ast.ConstructorExpr) (Expr, error)
 		v, err := fc.compileExpr(node)
 		if err != nil {
 			return err
+		}
+		// A null has no type of its own to hold in a temporary: it takes the feature's.
+		if i := r.Field(name); v.Type() == TypeNull && i >= 0 && r.Fields[i].T.Many() {
+			v = fc.retype(v, r.Fields[i].T)
 		}
 		tmp := fc.temp(v.Type())
 		lets = append(lets, Let{Name: tmp.Name, Value: v})
@@ -201,6 +309,7 @@ func (fc *funcCompiler) compileConstructor(n *ast.ConstructorExpr) (Expr, error)
 		if lift {
 			v = Lift{X: v, T: f.b.t}
 		}
+		v = asHeld(v, f)
 		if pure(v) {
 			written[name] = v
 			continue
@@ -223,7 +332,7 @@ func (fc *funcCompiler) compileConstructor(n *ast.ConstructorExpr) (Expr, error)
 			}
 			fields[i] = v
 		case f.T.Many():
-			fields[i] = NullLit{T: f.T}
+			fields[i] = asHeld(NullLit{T: f.T}, f)
 		default:
 			// A required feature nothing is written to holds an unset value.
 			if !f.T.MayUnset() {
@@ -310,7 +419,7 @@ func (fc *funcCompiler) member(x Expr, name, written string) (Expr, error) {
 	}
 	r := t.Rec
 	if i := r.Field(name); i >= 0 {
-		return RecGet{X: x, Field: i, T: r.Fields[i].T}, nil
+		return fc.c.fieldRead(x, r, i), nil
 	}
 	sym, ok := fc.c.model.LookupMember(r.sym, name)
 	if !ok || !isCalcUsage(sym) {
@@ -325,6 +434,15 @@ func (fc *funcCompiler) member(x Expr, name, written string) (Expr, error) {
 	}
 	k := fc.c.selfCase(sym, r)
 	return FnLit{Case: k, Self: x, T: FnType(fc.c.fnSet([]*FnCase{k}))}, nil
+}
+
+// fieldRead is the feature i of the record x; the first read of a set recompiles
+// the program so that every feature a set may be written to holds it as its own kind.
+func (c *Compiler) fieldRead(x Expr, r *Record, i int) Expr {
+	if r.Fields[i].set && !c.sets {
+		c.sets, c.widened = true, true
+	}
+	return RecGet{X: x, Field: i, T: r.Fields[i].T}
 }
 
 // selfCase is the case of the calc sym of record r, read off a record.
@@ -459,7 +577,7 @@ func (fc *funcCompiler) selfFeature(qn *ast.QualifiedName) (Expr, bool) {
 		if err != nil {
 			return nil, false
 		}
-		return RecGet{X: v, Field: i, T: r.Fields[i].T}, true
+		return fc.c.fieldRead(v, r, i), true
 	}
 	return nil, false
 }

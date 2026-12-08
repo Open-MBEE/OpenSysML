@@ -8,8 +8,8 @@ import (
 // cSeqPrelude is the collection runtime of a generated C program: an arena the
 // run owns, the interpreter's element budget, and the shape-carrying sequence.
 const cSeqPrelude = `
-/* A collection value is null, one bare scalar, or a sequence (shape). */
-enum { SYSML_NULL = 0, SYSML_ONE = 1, SYSML_MANY = 2 };
+/* A collection value is null, one bare scalar, a sequence, or a set (shape). */
+enum { SYSML_NULL = 0, SYSML_ONE = 1, SYSML_MANY = 2, SYSML_SET = 3 };
 
 static sysml_int sysml_elements;
 static sysml_int sysml_max_elements = SYSML_DEFAULT_MAX_ELEMENTS;
@@ -31,11 +31,12 @@ static void sysml_mult_fail(const char *where, sysml_int n, sysml_int lo, sysml_
 	sysml_failf("%s: multiplicity violation: %lld value(s) bound to a feature with multiplicity upper bound %lld", where, (long long)n, (long long)hi);
 }
 
-/* The interpreter's description of a collection by shape: "null" or "a sequence",
-   "sequence" when bare; one holding one element is described as one. */
+/* The interpreter's description of a collection by shape: "null", "a sequence" or
+   "a set", bare without the article; one holding one element is described as one. */
 static const char *sysml_describe(int8_t shape, bool bare, const char *one) {
 	if (shape == SYSML_NULL) return "null";
 	if (shape == SYSML_ONE) return one;
+	if (shape == SYSML_SET) return bare ? "set" : "a set";
 	return bare ? "sequence" : "a sequence";
 }
 
@@ -64,7 +65,7 @@ static void sysml_seq_sep(sysml_int i) { if (i) fputs(", ", stdout); }
 `
 
 // cSeqTemplate is the runtime over one element type: ELEM its C type, SFX its suffix, and
-// PRINT, SHOW, KINDOF, KEY, EQ and SKIP (elements equal to nothing, a NaN) its operations.
+// PRINT, SHOW, KINDOF, KEY, EQ, CANON (a set's order) and SKIP (a NaN) its operations.
 const cSeqTemplate = `
 typedef struct { int8_t shape; sysml_int len; ELEM *data; } sysml_seq_SFX;
 
@@ -89,6 +90,44 @@ static inline sysml_seq_SFX sysml_held_SFX(sysml_seq_SFX s, int many) {
 static sysml_seq_SFX sysml_many_SFX(sysml_int n) {
 	sysml_charge(n);
 	return (sysml_seq_SFX){SYSML_MANY, n, n ? sysml_alloc((size_t)n * sizeof(ELEM)) : NULL};
+}
+
+/* s as the set a feature holds: each member once, the first written, in the canonical
+   order (a stable merge sort, then the first of every run of equal members). */
+static sysml_seq_SFX sysml_as_set_SFX(sysml_seq_SFX s) {
+	sysml_seq_SFX r = sysml_many_SFX(s.len);
+	r.shape = SYSML_SET;
+	if (!s.len) return r;
+	ELEM *from = r.data;
+	ELEM *to = sysml_alloc((size_t)s.len * sizeof(ELEM));
+	memcpy(from, s.data, (size_t)s.len * sizeof(ELEM));
+	for (sysml_int w = 1; w < s.len; w *= 2) {
+		for (sysml_int lo = 0; lo < s.len; lo += 2 * w) {
+			sysml_int mid = lo + w < s.len ? lo + w : s.len, hi = lo + 2 * w < s.len ? lo + 2 * w : s.len;
+			sysml_int i = lo, j = mid, k = lo;
+			while (i < mid && j < hi) {
+				if (CANON(from[j], from[i]) < 0) to[k++] = from[j++];
+				else to[k++] = from[i++];
+			}
+			while (i < mid) to[k++] = from[i++];
+			while (j < hi) to[k++] = from[j++];
+		}
+		ELEM *t = from;
+		from = to;
+		to = t;
+	}
+	sysml_int n = 0;
+	for (sysml_int i = 0; i < s.len; i++)
+		if (!n || CANON(from[n - 1], from[i]) != 0) from[n++] = from[i];
+	r.data = from;
+	r.len = n;
+	return r;
+}
+
+/* s as a sequence-holding feature holds it: a set as the sequence of its members. */
+static inline sysml_seq_SFX sysml_as_seq_SFX(sysml_seq_SFX s) {
+	if (s.shape == SYSML_SET) s.shape = SYSML_MANY;
+	return s;
 }
 
 /* Copies s out of the arena when a release to m would reclaim it; NULL when it would not. */
@@ -547,10 +586,11 @@ func cSeqRuntime() string {
 	b.WriteString("\nstatic void sysml_print_bool(sysml_bool v);\nstatic void sysml_print_real_value(sysml_real r);\n")
 	b.WriteString("static void sysml_save_nums(sysml_num *t, sysml_int n);\nstatic void sysml_restore_nums(sysml_num *d, sysml_int n);\nstatic void sysml_keep_nums(sysml_num *d, sysml_int n);\nstatic const char *sysml_show_real(sysml_real r);\nstatic const char *sysml_show_bool(sysml_bool v);\nstatic inline uint64_t sysml_real_key(sysml_real r);\n")
 	b.WriteString("static inline uint64_t sysml_num_key(sysml_num n);\n")
-	b.WriteString("#define SYSML_SCALAR_EQ(a, b) ((a) == (b))\n#define SYSML_NEVER(v) false\n#define SYSML_KIND_INT(v) \"an Integer\"\n#define SYSML_KIND_REAL(v) \"a Real\"\n#define SYSML_KIND_BOOL(v) \"a Boolean\"\n#define SYSML_KIND_STR(v) \"string\"\n#define SYSML_NO_ELEMS(t, n) ((void)0)\n")
+	b.WriteString("#define SYSML_SCALAR_EQ(a, b) ((a) == (b))\n#define SYSML_NEVER(v) false\n#define SYSML_SCALAR_CMP(a, b) (((a) > (b)) - ((a) < (b)))\n#define SYSML_NO_ORDER(a, b) 0\n#define SYSML_KIND_INT(v) \"an Integer\"\n#define SYSML_KIND_REAL(v) \"a Real\"\n#define SYSML_KIND_BOOL(v) \"a Boolean\"\n#define SYSML_KIND_STR(v) \"string\"\n#define SYSML_NO_ELEMS(t, n) ((void)0)\n")
 	for _, t := range []Type{TypeInt, TypeReal, TypeBool, TypeNum, TypeString} {
 		printer := "sysml_print_" + cSeqSuffix(t)
 		kind, key, skip, eq := "SYSML_KIND_INT", "(uint64_t)", "SYSML_NEVER", "SYSML_SCALAR_EQ"
+		canon := map[Type]string{TypeInt: "sysml_icmp", TypeReal: "SYSML_SCALAR_CMP", TypeBool: "SYSML_SCALAR_CMP", TypeNum: "sysml_ncmp", TypeString: "sysml_str_cmp"}[t]
 		show, save, restore, keep := "sysml_show_"+cSeqSuffix(t), "SYSML_NO_ELEMS", "SYSML_NO_ELEMS", "SYSML_NO_ELEMS"
 		switch t {
 		case TypeInt:
@@ -568,7 +608,7 @@ func cSeqRuntime() string {
 			show, save, restore, keep = "sysml_show_num", "sysml_save_nums", "sysml_restore_nums", "sysml_keep_nums"
 		}
 		r := strings.NewReplacer("ELEMNAME", cSeqSuffix(t), "ELEM", cType(t), "SFX", cSeqSuffix(t), "PRINT", printer,
-			"KINDOF", kind, "KEY", key, "SKIP", skip, "EQ", eq,
+			"KINDOF", kind, "KEY", key, "SKIP", skip, "EQ", eq, "CANON", canon,
 			"SHOW", show, "SAVEELEMS", save, "RESTOREELEMS", restore, "KEEPELEMS", keep, "KOPEN", `" ("`, "KCLOSE", `")"`)
 		b.WriteString(r.Replace(cSeqTemplate))
 	}
@@ -591,6 +631,12 @@ func (e *cEmitter) seqExpr(x Expr) (string, bool) {
 	case ToMany:
 		return fmt.Sprintf("sysml_one_%s(%s)", cSeqSuffix(x.X.Type()), e.expr(x.X)), true
 	case Held:
+		switch x.As {
+		case HeldSet:
+			return fmt.Sprintf("sysml_as_set_%s(%s)", cSeqSuffix(x.X.Type()), e.expr(x.X)), true
+		case HeldSeq:
+			return fmt.Sprintf("sysml_as_seq_%s(%s)", cSeqSuffix(x.X.Type()), e.expr(x.X)), true
+		}
 		many := 0
 		if x.Many {
 			many = 1

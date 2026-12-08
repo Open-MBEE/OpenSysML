@@ -15,13 +15,14 @@ const (
 	sysmlNull sysmlShape = iota
 	sysmlOne
 	sysmlMany
+	sysmlSet
 )
 
 type sysmlElem interface {
 	sysmlInt | float64 | bool | sysmlNum | string | sysmlEnum | sysmlFn | *sysmlRec
 }
 
-// sysmlSeq is a collection value: null, one bare value, or a sequence.
+// sysmlSeq is a collection value: null, one bare value, a sequence, or a set.
 type sysmlSeq[T sysmlElem] struct {
 	shape sysmlShape
 	data  []T
@@ -73,6 +74,83 @@ func sysmlHeld[T sysmlElem](s sysmlSeq[T], many bool) sysmlSeq[T] {
 	return s
 }
 
+// sysmlCanon is the canonical order a set enumerates its members in.
+func sysmlCanon[T sysmlElem](a, b T) int {
+	switch x := any(a).(type) {
+	case sysmlInt:
+		return sysmlICmp(x, any(b).(sysmlInt))
+	case sysmlNum:
+		return sysmlNCmp(x, any(b).(sysmlNum))
+	case float64:
+		return sysmlOrder(x, any(b).(float64))
+	case bool:
+		return sysmlOrder(sysmlBit(x), sysmlBit(any(b).(bool)))
+	case string:
+		return strings.Compare(x, any(b).(string))
+	case sysmlEnum:
+		return sysmlOrder(sysmlLiteralRank[x], sysmlLiteralRank[any(b).(sysmlEnum)])
+	}
+	return 0
+}
+
+func sysmlOrder[T int32 | float64](a, b T) int {
+	switch {
+	case a < b:
+		return -1
+	case a > b:
+		return 1
+	}
+	return 0
+}
+
+func sysmlBit(b bool) int32 {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// sysmlAsSet is s as the set a feature holds: each member once, the first written, in
+// the canonical order (a stable merge sort, then the first of every run of equal members).
+func sysmlAsSet[T sysmlElem](s sysmlSeq[T]) sysmlSeq[T] {
+	r := sysmlManySeq[T](int64(len(s.data)))
+	r.shape = sysmlSet
+	n := len(s.data)
+	from, to := r.data, make([]T, n)
+	copy(from, s.data)
+	for w := 1; w < n; w *= 2 {
+		for lo := 0; lo < n; lo += 2 * w {
+			mid, hi := min(lo+w, n), min(lo+2*w, n)
+			i, j, k := lo, mid, lo
+			for ; i < mid && j < hi; k++ {
+				if sysmlCanon(from[j], from[i]) < 0 {
+					to[k], j = from[j], j+1
+				} else {
+					to[k], i = from[i], i+1
+				}
+			}
+			k += copy(to[k:], from[i:mid])
+			copy(to[k:], from[j:hi])
+		}
+		from, to = to, from
+	}
+	r.data = from[:0]
+	for _, v := range from {
+		if len(r.data) == 0 || sysmlCanon(r.data[len(r.data)-1], v) != 0 {
+			r.data = append(r.data, v)
+		}
+	}
+	return r
+}
+
+// sysmlAsSeq is s as a sequence-holding feature holds it: a set as the sequence of its members.
+func sysmlAsSeq[T sysmlElem](s sysmlSeq[T]) sysmlSeq[T] {
+	if s.shape == sysmlSet {
+		s.shape = sysmlMany
+	}
+	return s
+}
+
 func sysmlConcat[T sysmlElem](parts ...sysmlSeq[T]) sysmlSeq[T] {
 	var total int64
 	for _, p := range parts {
@@ -102,6 +180,10 @@ func sysmlDescribe(shape sysmlShape, bare bool, one string) string {
 		return "null"
 	case shape == sysmlOne:
 		return one
+	case shape == sysmlSet && bare:
+		return "set"
+	case shape == sysmlSet:
+		return "a set"
 	case bare:
 		return "sequence"
 	}
@@ -647,6 +729,12 @@ func (e *goEmitter) seqExpr(x Expr) (string, bool) {
 	case ToMany:
 		return fmt.Sprintf("sysmlOneSeq[%s](%s)", goElem(x.X.Type()), e.expr(x.X)), true
 	case Held:
+		switch x.As {
+		case HeldSet:
+			return fmt.Sprintf("sysmlAsSet(%s)", e.expr(x.X)), true
+		case HeldSeq:
+			return fmt.Sprintf("sysmlAsSeq(%s)", e.expr(x.X)), true
+		}
 		return fmt.Sprintf("sysmlHeld(%s, %t)", e.expr(x.X), x.Many), true
 	case ToOne:
 		if x.Where != "" {
