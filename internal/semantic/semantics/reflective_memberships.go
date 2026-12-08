@@ -725,7 +725,51 @@ func (m *Model) MembershipMetaclassOf(owner, member *symbols.Symbol) string {
 	return m.membershipMetaclassName(owner, member)
 }
 
+// MembershipMetaclassesOf is MembershipMetaclassOf for the members of one owner,
+// which reads what only the owner fixes once however many members are asked about.
+func (m *Model) MembershipMetaclassesOf(owner *symbols.Symbol) func(member *symbols.Symbol) string {
+	of := &membershipOwner{model: m, owner: owner}
+	return func(member *symbols.Symbol) string { return m.membershipMetaclassNameOf(of, member) }
+}
+
 func (m *Model) membershipMetaclassName(owner, member *symbols.Symbol) string {
+	return m.membershipMetaclassNameOf(&membershipOwner{model: m, owner: owner}, member)
+}
+
+// membershipOwner is what an owner alone fixes about its memberships, each read on first use.
+type membershipOwner struct {
+	model *Model
+	owner *symbols.Symbol
+
+	typed, isType bool
+	resulted      bool
+	results       []*symbols.Symbol
+}
+
+// conformsToType reports whether the owner is a Type.
+func (o *membershipOwner) conformsToType() bool {
+	if !o.typed {
+		o.typed, o.isType = true, o.model.reflectiveMetaclassConforms(o.owner, "Type")
+	}
+	return o.isType
+}
+
+// returns reports whether member is a result parameter of the owner.
+func (o *membershipOwner) returns(member *symbols.Symbol) bool {
+	if !o.resulted {
+		o.resulted = true
+		for _, parameter := range o.model.BehaviorParametersOf(o.owner) {
+			if parameter.IsResult {
+				o.results = append(o.results, parameter.Symbol)
+			}
+		}
+	}
+	return slices.Contains(o.results, member)
+}
+
+// membershipMetaclassNameOf is membershipMetaclassName for the owner of describes.
+func (m *Model) membershipMetaclassNameOf(of *membershipOwner, member *symbols.Symbol) string {
+	owner := of.owner
 	if isValueExpressionSymbol(member) {
 		return "FeatureValue"
 	}
@@ -784,7 +828,7 @@ func (m *Model) membershipMetaclassName(owner, member *symbols.Symbol) string {
 	if name := m.sysmlMembershipMetaclassName(owner, member); name != "" {
 		return name
 	}
-	if !member.IsFeature() || !m.reflectiveMetaclassConforms(owner, "Type") {
+	if !member.IsFeature() || !of.conformsToType() {
 		return "OwningMembership"
 	}
 	if IsMessageEnd(member) {
@@ -804,10 +848,8 @@ func (m *Model) membershipMetaclassName(owner, member *symbols.Symbol) string {
 	// A body's directed feature is a FeatureMembership carrying a direction
 	// (SysML.xtext UsageMember, as the pilot exports it); only `return` is a
 	// ReturnParameterMembership.
-	for _, parameter := range m.BehaviorParametersOf(owner) {
-		if parameter.Symbol == member && parameter.IsResult {
-			return "ReturnParameterMembership"
-		}
+	if of.returns(member) {
+		return "ReturnParameterMembership"
 	}
 	return "FeatureMembership"
 }
