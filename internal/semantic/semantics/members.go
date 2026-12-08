@@ -283,6 +283,16 @@ func (m *Model) LookupMember(sym *symbols.Symbol, name string) (*symbols.Symbol,
 	return found, found != nil
 }
 
+// LookupNamedMember is LookupMember for a name read as a reference: a `first x;` start marker bears
+// the name of the member it starts at and is no member of it, so that member as sym has it answers.
+func (m *Model) LookupNamedMember(sym *symbols.Symbol, name string) (*symbols.Symbol, bool) {
+	member, ok := m.LookupMember(sym, name)
+	if !ok {
+		return nil, false
+	}
+	return m.resolver.StartedMember(m.resolver.AliasedElement(sym), member)
+}
+
 // LookupContributedMember is LookupMember without sym's own declarations: only
 // the members contributed by what sym specializes, is typed by or
 // reference-subsets. Callers that must not see a local binding — resolving a

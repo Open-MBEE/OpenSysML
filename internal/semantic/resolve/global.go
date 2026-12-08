@@ -71,8 +71,12 @@ func (r *Resolver) startMarkerMembers(cur *symbols.Symbol, found []*symbols.Symb
 	return members
 }
 
-// startedMember is sym, or for a `first x;` start marker the member it starts at as cur has it:
+// StartedMember is sym, or for a `first x;` start marker the member it starts at as cur has it:
 // the marker is a Membership of that member (SysML.xtext InitialNodeMember), no member of its name.
+func (r *Resolver) StartedMember(cur, sym *symbols.Symbol) (*symbols.Symbol, bool) {
+	return r.startedMember(cur, sym, nil)
+}
+
 func (r *Resolver) startedMember(cur, sym *symbols.Symbol, hide *refFilter) (*symbols.Symbol, bool) {
 	if !symbols.IsFirstMarker(sym) {
 		return sym, sym != nil
