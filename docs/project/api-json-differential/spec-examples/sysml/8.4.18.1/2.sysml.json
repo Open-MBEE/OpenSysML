@@ -11,9 +11,9 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 552,
-      "presentDifferent": 77,
-      "oursMissing": 32,
+      "presentEqual": 561,
+      "presentDifferent": 78,
+      "oursMissing": 22,
       "pilotMissing": 35,
       "absentBoth": 595,
       "indeterminate": 9,
@@ -465,7 +465,7 @@
     "Redefinition.owningType": [6,0,0,0,0,0,0],
     "Redefinition.redefinedFeature": [6,0,0,0,0,0,0],
     "Redefinition.redefiningFeature": [6,0,0,0,0,0,0],
-    "Redefinition.relatedElement": [3,0,3,0,0,0,0],
+    "Redefinition.relatedElement": [6,0,0,0,0,0,0],
     "Redefinition.source": [6,0,0,0,0,0,0],
     "Redefinition.specific": [6,0,0,0,0,0,0],
     "Redefinition.subsettedFeature": [6,0,0,0,0,0,0],
@@ -822,7 +822,7 @@
     "TypeFeaturing.owningFeatureOfType": [7,0,0,0,0,0,0],
     "TypeFeaturing.owningRelatedElement": [7,0,0,0,0,0,0],
     "TypeFeaturing.owningRelationship": [0,0,0,0,7,0,0],
-    "TypeFeaturing.relatedElement": [0,0,7,0,0,0,0],
+    "TypeFeaturing.relatedElement": [6,1,0,0,0,0,0],
     "TypeFeaturing.source": [7,0,0,0,0,0,0],
     "TypeFeaturing.target": [6,1,0,0,0,0,0],
     "TypeFeaturing.textualRepresentation": [0,0,0,0,7,0,0]

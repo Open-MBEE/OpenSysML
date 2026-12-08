@@ -11,9 +11,9 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 458,
+      "presentEqual": 462,
       "presentDifferent": 55,
-      "oursMissing": 6,
+      "oursMissing": 2,
       "pilotMissing": 23,
       "absentBoth": 531,
       "indeterminate": 0,
@@ -390,7 +390,7 @@
     "TypeFeaturing.owningFeatureOfType": [4,0,0,0,0,0,0],
     "TypeFeaturing.owningRelatedElement": [4,0,0,0,0,0,0],
     "TypeFeaturing.owningRelationship": [0,0,0,0,4,0,0],
-    "TypeFeaturing.relatedElement": [0,0,4,0,0,0,0],
+    "TypeFeaturing.relatedElement": [4,0,0,0,0,0,0],
     "TypeFeaturing.source": [4,0,0,0,0,0,0],
     "TypeFeaturing.target": [4,0,0,0,0,0,0],
     "TypeFeaturing.textualRepresentation": [0,0,0,0,4,0,0]

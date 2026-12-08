@@ -11,12 +11,12 @@
       "typeMismatch": 4
     },
     "properties": {
-      "presentEqual": 1486,
+      "presentEqual": 1509,
       "presentDifferent": 131,
-      "oursMissing": 38,
+      "oursMissing": 12,
       "pilotMissing": 108,
       "absentBoth": 1239,
-      "indeterminate": 49,
+      "indeterminate": 52,
       "pilotNondeterministic": 0
     },
     "unkeyedReferences": 103,
@@ -393,7 +393,7 @@
     "OwningMembership.owner": [0,0,0,8,0,0,0],
     "OwningMembership.owningRelatedElement": [8,0,0,0,0,0,0],
     "OwningMembership.owningRelationship": [0,0,0,0,8,0,0],
-    "OwningMembership.relatedElement": [5,0,3,0,0,0,0],
+    "OwningMembership.relatedElement": [5,0,0,0,0,3,0],
     "OwningMembership.source": [8,0,0,0,0,0,0],
     "OwningMembership.target": [5,0,0,0,0,3,0],
     "OwningMembership.textualRepresentation": [0,0,0,0,8,0,0],
@@ -488,7 +488,7 @@
     "Subsetting.owningRelatedElement": [9,0,0,0,0,0,0],
     "Subsetting.owningRelationship": [0,0,0,0,9,0,0],
     "Subsetting.owningType": [9,0,0,0,0,0,0],
-    "Subsetting.relatedElement": [2,0,7,0,0,0,0],
+    "Subsetting.relatedElement": [9,0,0,0,0,0,0],
     "Subsetting.source": [9,0,0,0,0,0,0],
     "Subsetting.specific": [9,0,0,0,0,0,0],
     "Subsetting.subsettedFeature": [9,0,0,0,0,0,0],
@@ -512,7 +512,7 @@
     "TypeFeaturing.owningFeatureOfType": [16,0,0,0,0,0,0],
     "TypeFeaturing.owningRelatedElement": [16,0,0,0,0,0,0],
     "TypeFeaturing.owningRelationship": [0,0,0,0,16,0,0],
-    "TypeFeaturing.relatedElement": [0,0,16,0,0,0,0],
+    "TypeFeaturing.relatedElement": [16,0,0,0,0,0,0],
     "TypeFeaturing.source": [16,0,0,0,0,0,0],
     "TypeFeaturing.target": [16,0,0,0,0,0,0],
     "TypeFeaturing.textualRepresentation": [0,0,0,0,16,0,0]

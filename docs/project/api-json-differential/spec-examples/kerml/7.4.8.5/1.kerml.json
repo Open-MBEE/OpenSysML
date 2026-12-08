@@ -11,9 +11,9 @@
       "typeMismatch": 1
     },
     "properties": {
-      "presentEqual": 185,
+      "presentEqual": 187,
       "presentDifferent": 17,
-      "oursMissing": 29,
+      "oursMissing": 27,
       "pilotMissing": 8,
       "absentBoth": 177,
       "indeterminate": 2,
@@ -343,7 +343,7 @@
     "Subsetting.owningRelatedElement": [2,0,0,0,0,0,0],
     "Subsetting.owningRelationship": [0,0,0,0,2,0,0],
     "Subsetting.owningType": [2,0,0,0,0,0,0],
-    "Subsetting.relatedElement": [0,0,2,0,0,0,0],
+    "Subsetting.relatedElement": [2,0,0,0,0,0,0],
     "Subsetting.source": [2,0,0,0,0,0,0],
     "Subsetting.specific": [2,0,0,0,0,0,0],
     "Subsetting.subsettedFeature": [2,0,0,0,0,0,0],

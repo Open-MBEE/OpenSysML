@@ -5,21 +5,21 @@
     "pilotLibraryElements": 16,
     "elements": {
       "matched": 7,
-      "oursOnly": 113,
+      "oursOnly": 115,
       "pilotOnly": 85,
       "pilotOnlyImplied": 33,
       "typeMismatch": 1
     },
     "properties": {
       "presentEqual": 92,
-      "presentDifferent": 26,
-      "oursMissing": 3,
+      "presentDifferent": 25,
+      "oursMissing": 2,
       "pilotMissing": 18,
       "absentBoth": 107,
-      "indeterminate": 2,
+      "indeterminate": 4,
       "pilotNondeterministic": 0
     },
-    "unkeyedReferences": 8,
+    "unkeyedReferences": 9,
     "extensionProperties": 41,
     "duplicateElements": {
       "ours": 0,
@@ -249,7 +249,7 @@
     "Subsetting.owningRelatedElement": [1,0,0,0,0,0,0],
     "Subsetting.owningRelationship": [0,0,0,0,1,0,0],
     "Subsetting.owningType": [1,0,0,0,0,0,0],
-    "Subsetting.relatedElement": [0,0,1,0,0,0,0],
+    "Subsetting.relatedElement": [0,0,0,0,0,1,0],
     "Subsetting.source": [1,0,0,0,0,0,0],
     "Subsetting.specific": [1,0,0,0,0,0,0],
     "Subsetting.subsettedFeature": [0,0,0,0,0,1,0],

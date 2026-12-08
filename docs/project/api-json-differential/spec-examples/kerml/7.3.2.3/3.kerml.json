@@ -11,9 +11,9 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 126,
+      "presentEqual": 127,
       "presentDifferent": 9,
-      "oursMissing": 13,
+      "oursMissing": 12,
       "pilotMissing": 9,
       "absentBoth": 135,
       "indeterminate": 3,
@@ -118,7 +118,7 @@
     "Specialization.owningRelatedElement": [4,0,0,0,0,0,0],
     "Specialization.owningRelationship": [0,0,0,0,4,0,0],
     "Specialization.owningType": [4,0,0,0,0,0,0],
-    "Specialization.relatedElement": [1,0,3,0,0,0,0],
+    "Specialization.relatedElement": [2,0,2,0,0,0,0],
     "Specialization.source": [4,0,0,0,0,0,0],
     "Specialization.specific": [4,0,0,0,0,0,0],
     "Specialization.target": [2,0,2,0,0,0,0],

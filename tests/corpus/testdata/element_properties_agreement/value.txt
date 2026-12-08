@@ -338,14 +338,6 @@ ReferenceUsage::owningUsage	2	export-57
 ReferenceUsage::type	15	export-01
 ReferenceUsage::usage	31	symbol-51
 RenderingUsage::declaredName	28	symbol-01
-RenderingUsage::feature	26	symbol-51
-RenderingUsage::featureMembership	26	symbol-51
-RenderingUsage::inheritedFeature	26	symbol-51
-RenderingUsage::inheritedMembership	26	symbol-51
-RenderingUsage::isComposite	28	symbol-67
-RenderingUsage::isReference	28	symbol-67
-RenderingUsage::member	26	symbol-51
-RenderingUsage::membership	26	symbol-51
 RequirementConstraintMembership::memberName	2	export-69
 RequirementUsage::declaredName	27	symbol-01
 RequirementUsage::shortName	5	export-57

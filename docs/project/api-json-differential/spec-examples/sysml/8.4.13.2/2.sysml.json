@@ -11,9 +11,9 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 374,
+      "presentEqual": 383,
       "presentDifferent": 43,
-      "oursMissing": 72,
+      "oursMissing": 63,
       "pilotMissing": 26,
       "absentBoth": 430,
       "indeterminate": 0,
@@ -341,7 +341,7 @@
     "Redefinition.owningType": [6,0,0,0,0,0,0],
     "Redefinition.redefinedFeature": [2,0,4,0,0,0,0],
     "Redefinition.redefiningFeature": [6,0,0,0,0,0,0],
-    "Redefinition.relatedElement": [0,0,6,0,0,0,0],
+    "Redefinition.relatedElement": [2,0,4,0,0,0,0],
     "Redefinition.source": [6,0,0,0,0,0,0],
     "Redefinition.specific": [6,0,0,0,0,0,0],
     "Redefinition.subsettedFeature": [2,0,4,0,0,0,0],
@@ -467,7 +467,7 @@
     "Subsetting.owningRelatedElement": [4,0,0,0,0,0,0],
     "Subsetting.owningRelationship": [0,0,0,0,4,0,0],
     "Subsetting.owningType": [4,0,0,0,0,0,0],
-    "Subsetting.relatedElement": [0,0,4,0,0,0,0],
+    "Subsetting.relatedElement": [3,0,1,0,0,0,0],
     "Subsetting.source": [4,0,0,0,0,0,0],
     "Subsetting.specific": [4,0,0,0,0,0,0],
     "Subsetting.subsettedFeature": [3,0,1,0,0,0,0],
@@ -491,7 +491,7 @@
     "TypeFeaturing.owningFeatureOfType": [4,0,0,0,0,0,0],
     "TypeFeaturing.owningRelatedElement": [4,0,0,0,0,0,0],
     "TypeFeaturing.owningRelationship": [0,0,0,0,4,0,0],
-    "TypeFeaturing.relatedElement": [0,0,4,0,0,0,0],
+    "TypeFeaturing.relatedElement": [4,0,0,0,0,0,0],
     "TypeFeaturing.source": [4,0,0,0,0,0,0],
     "TypeFeaturing.target": [4,0,0,0,0,0,0],
     "TypeFeaturing.textualRepresentation": [0,0,0,0,4,0,0]

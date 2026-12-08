@@ -5,15 +5,15 @@
     "pilotLibraryElements": 2,
     "elements": {
       "matched": 6,
-      "oursOnly": 300,
+      "oursOnly": 302,
       "pilotOnly": 13,
       "pilotOnlyImplied": 4,
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 66,
+      "presentEqual": 67,
       "presentDifferent": 31,
-      "oursMissing": 5,
+      "oursMissing": 4,
       "pilotMissing": 16,
       "absentBoth": 89,
       "indeterminate": 0,
@@ -119,7 +119,7 @@
     "Subclassification.owningRelatedElement": [1,0,0,0,0,0,0],
     "Subclassification.owningRelationship": [0,0,0,0,1,0,0],
     "Subclassification.owningType": [1,0,0,0,0,0,0],
-    "Subclassification.relatedElement": [0,0,1,0,0,0,0],
+    "Subclassification.relatedElement": [1,0,0,0,0,0,0],
     "Subclassification.source": [1,0,0,0,0,0,0],
     "Subclassification.specific": [1,0,0,0,0,0,0],
     "Subclassification.subclassifier": [1,0,0,0,0,0,0],

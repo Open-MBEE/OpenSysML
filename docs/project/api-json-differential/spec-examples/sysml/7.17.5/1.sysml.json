@@ -13,13 +13,13 @@
     "properties": {
       "presentEqual": 79,
       "presentDifferent": 26,
-      "oursMissing": 9,
+      "oursMissing": 8,
       "pilotMissing": 11,
       "absentBoth": 103,
-      "indeterminate": 5,
+      "indeterminate": 6,
       "pilotNondeterministic": 0
     },
-    "unkeyedReferences": 15,
+    "unkeyedReferences": 16,
     "extensionProperties": 32,
     "duplicateElements": {
       "ours": 0,
@@ -119,7 +119,7 @@
     "Subsetting.owningRelatedElement": [1,0,0,0,0,0,0],
     "Subsetting.owningRelationship": [0,0,0,0,1,0,0],
     "Subsetting.owningType": [1,0,0,0,0,0,0],
-    "Subsetting.relatedElement": [0,0,1,0,0,0,0],
+    "Subsetting.relatedElement": [0,0,0,0,0,1,0],
     "Subsetting.source": [1,0,0,0,0,0,0],
     "Subsetting.specific": [1,0,0,0,0,0,0],
     "Subsetting.subsettedFeature": [0,0,0,0,0,1,0],

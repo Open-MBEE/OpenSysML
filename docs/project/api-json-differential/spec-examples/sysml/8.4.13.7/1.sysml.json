@@ -13,7 +13,7 @@
     "properties": {
       "presentEqual": 80,
       "presentDifferent": 28,
-      "oursMissing": 1,
+      "oursMissing": 0,
       "pilotMissing": 13,
       "absentBoth": 101,
       "indeterminate": 0,
@@ -223,7 +223,7 @@
     "Subsetting.owningRelatedElement": [1,0,0,0,0,0,0],
     "Subsetting.owningRelationship": [0,0,0,0,1,0,0],
     "Subsetting.owningType": [1,0,0,0,0,0,0],
-    "Subsetting.relatedElement": [0,0,1,0,0,0,0],
+    "Subsetting.relatedElement": [0,1,0,0,0,0,0],
     "Subsetting.source": [1,0,0,0,0,0,0],
     "Subsetting.specific": [1,0,0,0,0,0,0],
     "Subsetting.subsettedFeature": [0,1,0,0,0,0,0],
