@@ -19,6 +19,8 @@ export const CAPABILITY_SYMBOL_ANNOTATING_METADATA = "symbol_annotating_metadata
 export const CAPABILITY_SYMBOL_LOOKUP_KIND = "symbol_lookup_kind";
 /** The `GetElementProperties` RPC: an element's metamodel properties by their specification names. */
 export const CAPABILITY_ELEMENT_PROPERTIES = "element_properties";
+/** `properties` and `all_supertypes` of `GetSymbolRequest` honoured: derived reads answered with the symbol. */
+export const CAPABILITY_SYMBOL_DERIVED_READS = "symbol_derived_reads";
 /** The `include_implied` of `GetElementPropertiesRequest` honoured: implied relationships read as elements. */
 export const CAPABILITY_ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied";
 /** `unit_system` honoured on EvaluateCalc, ExecuteAction and RunAnalysis: every computed quantity reported in the unit system named. */

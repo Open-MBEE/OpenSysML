@@ -169,6 +169,8 @@ test("a qualified miss searches for near names exactly once", async () => {
     attributes: [],
     specializations: [],
     withheldLibraryAttributes: 0,
+    properties: [],
+    allSupertypes: [],
     members: [],
     withheldLibraryMembers: 0,
     annotatingMetadataIds: [],

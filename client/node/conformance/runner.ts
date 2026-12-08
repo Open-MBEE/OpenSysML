@@ -389,7 +389,12 @@ export class Runner {
     ParseFile: ({ request }) => this.parseFile(request),
     GetSymbol: (call) => {
       const id = String(call.request["symbol_id"]);
-      const options = flagOption(call.request, "include_library_members", "includeLibraryMembers");
+      const options = {
+        ...flagOption(call.request, "include_library_members", "includeLibraryMembers"),
+        ...stringListOption(call.request, "properties", "properties"),
+        ...flagOption(call.request, "include_implied", "includeImplied"),
+        ...flagOption(call.request, "all_supertypes", "allSupertypes"),
+      };
       switch (call.request["lookup"]) {
         case "LOOKUP_KIND_QUALIFIED_NAME":
           return this.model(call).symbolByName(id, options);

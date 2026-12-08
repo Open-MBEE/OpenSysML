@@ -98,6 +98,8 @@ function recordingParseSources(): {
           specializations: [],
           members: [],
           annotatingMetadataIds: [],
+          properties: [],
+          allSupertypes: [],
         })),
         diagnostics: [],
         error: "",

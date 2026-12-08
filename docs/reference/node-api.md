@@ -81,6 +81,9 @@ car.withheldLibraryMembers;                  // standard-library members counted
 await car.withLibraryMembers();              // ... the symbol is fetched again with them
 await model.symbolByName("Demo::Car", { includeLibraryMembers: true }); // a qualified name, never an id
 await model.symbolByElementId(car.childIds[0]);                     // a reported id, never a name
+const derived = await model.symbolByName("Demo::Car", { properties: ["owner"], allSupertypes: true });
+derived.property("owner")?.elements;         // ElementProperty, as elementProperties answers it
+derived.allSupertypes;                       // every direct and indirect supertype (TypeRef)
 await model.elementProperties({ name: "Demo::Car" }, "inheritedFeature"); // metamodel properties by spec name
 await model.elementProperties({ id: car.id });                            // ... of the element an id names
 for await (const symbol of model.walk()) {}  // breadth-first from the root
@@ -98,7 +101,9 @@ await model.instancePaths("Demo::Car.wheels[2]"); // by path, or by id
 ```
 
 Members need the `symbol_members` capability (a symbol from an older service enumerates none,
-and `includeLibraryMembers` is refused before asking), `elementProperties` needs
+and `includeLibraryMembers` is refused before asking), a lookup's `properties` and `allSupertypes`
+need `symbol_derived_reads` (and `includeImplied: true` beside `properties` needs
+`element_properties_implied`), `elementProperties` needs
 `element_properties` (and `element_properties_implied` for `includeImplied: true` beside
 `{ name }`, `{ id }` or `{ element }`, which reads the implied relationships as elements) and
 `instancePaths` needs `instance_paths`; each refusal is a

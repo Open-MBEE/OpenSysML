@@ -59,6 +59,8 @@ test("the lookup kind is sent only to a service that reports symbol_lookup_kind"
     attributes: [],
     specializations: [],
     withheldLibraryAttributes: 0,
+    properties: [],
+    allSupertypes: [],
     members: [],
     withheldLibraryMembers: 0,
     annotatingMetadataIds: [],
