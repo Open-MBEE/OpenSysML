@@ -140,20 +140,29 @@ is recorded under (`PILOT_JAVA`, the one the workflows install) and the baseline
 whose `pilotJava` is not the declared one, and a run that only compares under another JVM says so
 before it exports, so an undeclared JVM dependence is named where it appears.
 
-**Implied relationships — a deliberate difference, not a failure.** The pilot materializes the
-relationships it implies (the implicit specializations, typings and subsettings
-`isImpliedIncluded` controls) as elements only when asked to; the bridge runs its transformation
-without adding them, so the pilot's column holds no implied relationship (`isImplied` is false on
-every element it writes). The semantic model synthesizes the relationships it implies and our walk
-visits them like the stated ones, because the rules apply to them too and a reader of
-`GetElementProperties` is handed them. Our carriers therefore include implied relationships and
-their memberships that the pilot's do not: each root's `implied` count records how many, no detector
+**Implied relationships — carriers on both sides.** The pilot materializes the relationships it
+implies (the implicit specializations, typings and subsettings `isImpliedIncluded` controls) as
+elements only when asked to, and the bridge asks: it runs the transformation adding them, as the
+[API-JSON differential](api-json-differential.md) needs to compare them, so the pilot's column
+holds them and the features and memberships the pilot keeps for them. The semantic model
+synthesizes the relationships it implies and our walk visits them like the stated ones, because the
+rules apply to them too and a reader of `GetElementProperties` is handed them. Each root's `implied`
+and `pilotImplied` counts record how many each side flags `isImplied`; the pilot leaves some of the
+relationships its transformation generates unflagged, so its count is a lower bound. No detector
 compares the two populations, and the gate reads only whether a rule answers anywhere, which a
 population difference cannot turn into a failure. The census the gate grew out of excluded implied
-relationships from its walk; this one keeps and counts them.
+relationships from its walk, and the bridge left the pilot's out until the differential compared
+them; this one keeps and counts them on both sides.
+
+Re-recording with the bridge adding them moved the pilot's column alone: none of our figures
+changed, no rule began or stopped answering on either side, the pilot's elements roughly tripled
+or quadrupled in every root, and 23 rule-and-root lines appeared for metaclasses only the pilot's
+implied relationships carry there (`TypeFeaturing::owningFeatureOfType`, `CrossSubsetting`'s two
+rules and, in `probes`, the `Connector`, `FeatureTyping`, `ReferenceSubsetting` and
+`FeatureChaining` rules).
 
 **What the counts are not.** Carriers are not matched element to element across the two sides —
-the two populations differ by the implied relationships and by what each side represents — so a
+the two populations differ by which relationships each side implies and by what each side represents — so a
 rule's `ours` and `pilot` rows are two scorecards over two populations of the same files, and the
 gate compares only *answers somewhere* against *answers nowhere*. Property-by-property agreement is
 the [API-JSON differential](api-json-differential.md)'s measurement.

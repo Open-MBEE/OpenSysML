@@ -9,7 +9,7 @@
       {
         "name": "pilot-json-exporter",
         "source": "scripts/pilot-json-exporter/ExportJSON.java",
-        "sourceDigest": "sha256:366acec8fd58c0df0f6d61cc123b31ef5477dce327e32f1144b52eea199b6178",
+        "sourceDigest": "sha256:e55bbdb0cd21b79791657358ba073dcbba2890486baa561fda153f52a2208b7d",
         "release": "2026-09.1 (jupyter-sysml-kernel 0.63.1)"
       }
     ],
@@ -85,11 +85,11 @@
         "digest": "sha256:adb2308be5f95a071f0f84f7fe9ecf0373a70c2f68d68729dd8ac81f39d58b69"
       }
     ],
-    "recorded": "2026-12-07"
+    "recorded": "2026-12-08"
   },
   "structure": "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)",
   "policy": [
-    "Implied relationships are a deliberate difference: the bridge exports without materializing the relationships the pilot implies (isImplied is false on every element it writes), while the semantic model synthesizes the ones it implies and the walk counts them as carriers; each root's implied count records how many, and no detector compares the two populations.",
+    "Implied relationships are carriers on both sides: the bridge materializes the relationships the pilot implies, with the features and memberships it holds for them, and the semantic model synthesizes the ones it implies; each root's implied counts record how many each side flags isImplied, and no detector compares the two populations.",
     "Library elements the pilot writes beside a file's own are not counted; our walk starts at each document root and never reaches them.",
     "The pilot writes an element in every file whose traversal reaches it; a root's elements are counted once by id.",
     "A property the pilot's payload leaves out is counted as not derived on its side; one it writes null or empty is counted as empty.",
@@ -103,9 +103,9 @@
       "rejected": 0,
       "elements": 11319,
       "implied": 6558,
-      "pilotElements": 11906,
-      "pilotImplied": 0,
-      "pilotDuplicates": 5797,
+      "pilotElements": 42710,
+      "pilotImplied": 18035,
+      "pilotDuplicates": 24454,
       "pilotFailed": 0
     },
     {
@@ -115,9 +115,9 @@
       "rejected": 0,
       "elements": 39883,
       "implied": 23269,
-      "pilotElements": 40861,
-      "pilotImplied": 0,
-      "pilotDuplicates": 10940,
+      "pilotElements": 154317,
+      "pilotImplied": 65647,
+      "pilotDuplicates": 38837,
       "pilotFailed": 0
     },
     {
@@ -127,9 +127,9 @@
       "rejected": 0,
       "elements": 13915,
       "implied": 8097,
-      "pilotElements": 14222,
-      "pilotImplied": 0,
-      "pilotDuplicates": 3066,
+      "pilotElements": 51431,
+      "pilotImplied": 21581,
+      "pilotDuplicates": 8553,
       "pilotFailed": 0
     },
     {
@@ -139,9 +139,9 @@
       "rejected": 0,
       "elements": 8359,
       "implied": 5081,
-      "pilotElements": 8762,
-      "pilotImplied": 0,
-      "pilotDuplicates": 1105,
+      "pilotElements": 23092,
+      "pilotImplied": 9385,
+      "pilotDuplicates": 2593,
       "pilotFailed": 0
     },
     {
@@ -151,9 +151,9 @@
       "rejected": 37,
       "elements": 11963,
       "implied": 6810,
-      "pilotElements": 15900,
-      "pilotImplied": 0,
-      "pilotDuplicates": 40,
+      "pilotElements": 43417,
+      "pilotImplied": 16904,
+      "pilotDuplicates": 68,
       "pilotFailed": 0
     },
     {
@@ -163,9 +163,9 @@
       "rejected": 0,
       "elements": 2713,
       "implied": 1513,
-      "pilotElements": 2981,
-      "pilotImplied": 0,
-      "pilotDuplicates": 169,
+      "pilotElements": 9755,
+      "pilotImplied": 3961,
+      "pilotDuplicates": 731,
       "pilotFailed": 0
     },
     {
@@ -175,9 +175,9 @@
       "rejected": 0,
       "elements": 62824,
       "implied": 36606,
-      "pilotElements": 64928,
-      "pilotImplied": 0,
-      "pilotDuplicates": 102707,
+      "pilotElements": 262174,
+      "pilotImplied": 110457,
+      "pilotDuplicates": 385846,
       "pilotFailed": 0
     },
     {
@@ -187,8 +187,8 @@
       "rejected": 0,
       "elements": 45,
       "implied": 26,
-      "pilotElements": 53,
-      "pilotImplied": 0,
+      "pilotElements": 144,
+      "pilotImplied": 51,
       "pilotDuplicates": 0,
       "pilotFailed": 0
     },
@@ -199,11 +199,11 @@
       "rejected": 0,
       "elements": 9169,
       "implied": 5454,
-      "pilotElements": 9379,
-      "pilotImplied": 0,
+      "pilotElements": 40556,
+      "pilotImplied": 17261,
       "pilotDuplicates": 0,
       "pilotFailed": 0
     }
   ],
-  "pilotRecords": "sha256:50836c9dd326e53a1555367cc83c39829b4ce6864605f5f897ffa6c0b35bb9f9"
+  "pilotRecords": "sha256:dda5f45f510adb72e2fd9f60daba4a070b20435fed4772fee6338fb056fd5311"
 }

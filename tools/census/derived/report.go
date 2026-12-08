@@ -91,7 +91,7 @@ type Summary struct {
 const structureRead = "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)"
 
 var policy = []string{
-	"Implied relationships are a deliberate difference: the bridge exports without materializing the relationships the pilot implies (isImplied is false on every element it writes), while the semantic model synthesizes the ones it implies and the walk counts them as carriers; each root's implied count records how many, and no detector compares the two populations.",
+	"Implied relationships are carriers on both sides: the bridge materializes the relationships the pilot implies, with the features and memberships it holds for them, and the semantic model synthesizes the ones it implies; each root's implied counts record how many each side flags isImplied, and no detector compares the two populations.",
 	"Library elements the pilot writes beside a file's own are not counted; our walk starts at each document root and never reaches them.",
 	"The pilot writes an element in every file whose traversal reaches it; a root's elements are counted once by id.",
 	"A property the pilot's payload leaves out is counted as not derived on its side; one it writes null or empty is counted as empty.",
