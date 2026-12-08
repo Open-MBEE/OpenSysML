@@ -136,8 +136,9 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 		{"P::O::viaSibling", nil},
 		{"P::O::viaChain", nil},
 		{"P::Act::y", nil},
-		{"P::TI", []string{"Occurrences::Life"}},
-		{"P::TN", nil},
+		// checkMetadataFeatureSemanticSpecialization: the baseType of the keyword is an implied general.
+		{"P::TI", []string{"Occurrences::Life", "P::A"}},
+		{"P::TN", []string{"P::A"}},
 		{"P::I", []string{"Parts::Part", "Occurrences::Life"}},
 		{"P::J", []string{"Occurrences::Life"}},
 	} {

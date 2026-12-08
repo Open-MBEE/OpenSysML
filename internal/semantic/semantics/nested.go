@@ -728,7 +728,7 @@ func (m *Model) kermlFeatureNestedFQN(sym, owner *symbols.Symbol, usage *ast.Usa
 	if !ok {
 		return ""
 	}
-	object := typed == "Objects::objects" || typed == "Objects::linkObjects"
+	object := typed == "Objects::objects" || typed == linkObjectsFQN
 	if !object && typed != "Occurrences::occurrences" {
 		return ""
 	}

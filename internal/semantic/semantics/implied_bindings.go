@@ -141,6 +141,13 @@ func (m *Model) impliedBindingsOf(owner *symbols.Symbol) []*impliedBinding {
 		binding.owned = true
 		binding.related[1] = m.heldChain(binding.ends[1], []*symbols.Symbol{invocation, parameter})
 	}
+	if subject := m.unboundSatisfactionSubject(owner); subject != nil {
+		// checkSatisfyRequirementUsageBindingConnector: a satisfaction naming no satisfying feature binds
+		// its subject to Base::things::that, the featuring instance (SysML 8.4.17.3).
+		if that, _ := m.LookupMember(m.libSymbol(baseThingsFQN), "that"); that != nil {
+			bind(ImpliedConstraint{Specification: SysML, Name: "checkSatisfyRequirementUsageBindingConnector"}, subject, that).owned = true
+		}
+	}
 	if !m.resolver.Leave() {
 		return out
 	}
@@ -210,6 +217,24 @@ func (m *Model) inheritedReceiver(action *symbols.Symbol) *symbols.Symbol {
 		}
 	}
 	return nil
+}
+
+// unboundSatisfactionSubject returns the subject parameter of a satisfy usage when no value binds it, as
+// a `by` or a valued subject member would under checkFeatureValueBindingConnector; nil otherwise.
+func (m *Model) unboundSatisfactionSubject(owner *symbols.Symbol) *symbols.Symbol {
+	if _, ok := SatisfyEndsOf(owner); !ok {
+		return nil
+	}
+	subject := m.SubjectParameterOf(owner)
+	if subject == nil {
+		return nil
+	}
+	if owned, _ := m.SubjectsOf(owner); slices.Contains(owned, subject) {
+		if value, _ := m.boundValue(subject); value != nil {
+			return nil
+		}
+	}
+	return subject
 }
 
 // boundValue returns the value expression a feature is bound to and that value's result parameter;

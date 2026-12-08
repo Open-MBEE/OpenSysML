@@ -30,6 +30,10 @@ func (m *Model) ImpliedSpecializations(sym *symbols.Symbol) []*symbols.Symbol {
 		}
 	}
 	add(m.impliedFeatureGenerals(sym))
+	// checkMetadataFeatureSemanticSpecialization: what the semantic metadata annotating sym makes it specialize.
+	if sym.Decl != nil {
+		add(m.semanticMetadataBases(sym))
+	}
 	// The chain a value or a chain expression's result is reached through stands for the feature it ends at.
 	if chain := m.impliedSubsettedChain(sym); chain != nil {
 		ends := m.DirectSupertypes(chain)

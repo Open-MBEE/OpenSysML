@@ -196,6 +196,8 @@ var impliedDifferenceReasons = map[string]string{
 		"checkInvocationExpressionBehaviorResultSpecialization asks that the result specialize the behavior, which types nothing",
 	"satisfy-subject": "the pilot has the subject of a satisfied requirement redefine Requirements::RequirementCheck::subj beside the subject of the " +
 		"requirement satisfied; the latter redefines the former already, and the model derives it alone",
+	"satisfy-that-binding": "checkSatisfyRequirementUsageBindingConnector (SysML 8.4.17.3) has a satisfaction written without a satisfying feature own a " +
+		"BindingConnector between its subject and Base::things::that; the pilot adds a binding only for the value a `by` gives the subject",
 	"trigger-receiver": "checkAcceptActionUsageReceiverBindingConnector (SysML Table 33) has an accept action own a BindingConnector between its " +
 		"receiver parameter and the receiver parameter of its TriggerInvocationExpression; the pilot adds one only to a trigger " +
 		"that owns a second parameter, which a trigger written `when`, `at` or `after` inherits instead, so its export states none",

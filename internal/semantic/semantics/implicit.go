@@ -17,6 +17,7 @@ const (
 	renderingFQN     = "Views::Rendering"
 	concernCheckFQN  = "Requirements::ConcernCheck"
 	linksFQN         = "Links::links"
+	linkObjectsFQN   = "Objects::linkObjects"
 	linkFQN          = "Links::Link"
 	partsFQN         = "Parts::parts"
 	dataValuesFQN    = "Base::dataValues"
@@ -228,7 +229,7 @@ var implicitKerMLFeatureBases = map[string]string{
 	"datatype":    dataValuesFQN,
 	"assoc":       linksFQN,
 	"association": linksFQN,
-	assocStructKw: "Objects::linkObjects",
+	assocStructKw: linkObjectsFQN,
 	"connector":   linksFQN,
 	"binding":     "Links::selfLinks",
 	"bind":        "Links::selfLinks",
@@ -1116,6 +1117,10 @@ func (m *Model) computeImplicitKerMLFeatureBase(sym *symbols.Symbol, usage *ast.
 		fqn, ok = typed, true
 	}
 	if binary, bok := implicitKerMLBinaryFeatureBases[usage.Keyword]; bok && m.declaredEndCount(sym) == 2 {
+		if fqn == linkObjectsFQN || m.typedByAssociationStructure(sym) {
+			// A binary connector for an association structure is a binary link object (KerML 1.1 §8.4.4.6).
+			binary = "Objects::binaryLinkObjects"
+		}
 		fqn, ok = binary, true
 	}
 	switch {
@@ -1206,6 +1211,19 @@ func (m *Model) declaredTypeFeatureBase(sym *symbols.Symbol) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// typedByAssociationStructure reports whether one of the types sym declares is an association structure.
+func (m *Model) typedByAssociationStructure(sym *symbols.Symbol) bool {
+	for _, rel := range RelationshipsOf(sym) {
+		if rel == nil || rel.Kind != ast.RelTyping {
+			continue
+		}
+		if target := m.relationshipTarget(sym, rel); target != nil && keywordOf(target) == assocStructKw {
+			return true
+		}
+	}
+	return false
 }
 
 // keywordOf returns the declaration keyword sym was written with.
