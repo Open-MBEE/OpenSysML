@@ -77,9 +77,8 @@ func (s *Session) loadPathsReport(paths []string, opts loadOptions) (LoadReport,
 	return LoadReport{Loaded: loaded, Found: found, Declared: declared, Errors: s.hasAnalysisErrors()}, nil
 }
 
-// noteDependencies records the files of the installed projects used by each project around the
-// files a load reads, however the load came by them: a path, a pattern or a search. A dependency
-// read with no file of its user's is still that user's, so every project above a file is asked.
+// noteDependencies records the files of the installed projects used by every project around the
+// files a load reads: a dependency read with no file of its user's is still that user's.
 func (s *Session) noteDependencies(files []string) {
 	d := s.discovery()
 	asked := map[string]bool{}

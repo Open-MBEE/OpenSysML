@@ -462,16 +462,14 @@ func (c *Cache) insert(hash string, model *CachedModel) {
 	c.items[hash] = elem
 }
 
-// modelFindings reports what is wrong with the documents taken together, as a workspace
-// holding them reports it: a document that is a version of a bundled library file stands in
-// for that file, which the index here still holds beside it.
+// modelFindings reports the documents taken together as a workspace holding them does: a version
+// of a bundled library file stands in for that file, which the index here holds beside it.
 func modelFindings(idx *symbols.Index, documents []*CachedDocument) []checkws.Finding {
 	return checkws.FindingsStoodIn(idx, textDigests(documents), libraryVersions(idx, documents))
 }
 
-// libraryVersions names, by each of the documents that is a version of a bundled library file
-// indexed under another name, that file. Only a document whose every root is a package of a
-// library package's name is judged, which a model's own rarely is.
+// libraryVersions names, by each document that is a version of a bundled library file, that file.
+// Only a document whose every root has a library package's name is judged, as a model's rarely has.
 func libraryVersions(idx *symbols.Index, documents []*CachedDocument) map[string]string {
 	var versions map[string]string
 	var resolver *resolve.Resolver

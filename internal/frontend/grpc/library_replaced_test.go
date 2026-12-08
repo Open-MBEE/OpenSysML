@@ -61,9 +61,8 @@ func TestGetDiagnosticsReportsALibraryPackageReplaced(t *testing.T) {
 	}
 }
 
-// A version of a bundled library file is reported as a workspace reports it: the notice on
-// the copy alone, with no second declaration of the bundled file, and none on a plain package
-// of the name, which is ambiguous with the copy rather than a replacement of the library's.
+// A version of a bundled library file is reported as a workspace reports it: the notice on the
+// copy alone, the bundled file not declared twice, and none on a plain package of the name.
 func TestGetDiagnosticsReportsAVersionOfALibraryFileAsAWorkspaceDoes(t *testing.T) {
 	content, err := os.ReadFile(filepath.Join("..", "..", "workspace", "libs", "stdlib", "OpenSysML Libraries", "QVTSView.sysml"))
 	if err != nil {

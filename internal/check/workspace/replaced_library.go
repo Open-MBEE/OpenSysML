@@ -39,10 +39,8 @@ func Findings(idx *symbols.Index, digest func(doc string) string) []Finding {
 	return FindingsStoodIn(idx, digest, nil)
 }
 
-// FindingsStoodIn is Findings of an index that still holds the library documents some of its own
-// stand in for: standsFor names, by such a document, the library document it is a version of.
-// Each is reported as replacing that document, which is read as though the index did not hold it,
-// so what is reported is what an index the stand-ins displaced those documents from reports.
+// FindingsStoodIn is Findings of an index still holding the library documents that standsFor names
+// by the document standing in for each: they are read as displaced, as a workspace leaves them.
 func FindingsStoodIn(idx *symbols.Index, digest func(doc string) string, standsFor map[string]string) []Finding {
 	displaced := make(map[string]bool, len(standsFor))
 	for _, library := range standsFor {
