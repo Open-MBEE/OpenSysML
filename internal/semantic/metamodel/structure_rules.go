@@ -556,6 +556,12 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		return e.structureCaseProperty(element, name)
 	case "RequirementDefinition", "RequirementUsage":
 		return e.structureRequirementProperty(element, name)
+	case "ViewDefinition", "ViewUsage":
+		return e.structureViewProperty(element, class, name)
+	case "ViewpointDefinition", "ViewpointUsage":
+		if name == "viewpointStakeholder" {
+			return e.structureViewpointStakeholders(element)
+		}
 	case "StateDefinition", "StateUsage":
 		return e.structureStateProperty(element, name)
 	case "TransitionUsage":

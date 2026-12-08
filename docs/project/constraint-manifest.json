@@ -13110,13 +13110,13 @@
       },
       "checks": "The satisfiedViewpoints of a ViewDefinition are its ownedRequirements that are composite ViewpointUsages",
       "ocl": "satisfiedViewpoint = ownedRequirement->\n    selectByKind(ViewpointUsage)->\n    select(isComposite)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewDefinition::satisfiedViewpoint`; API-JSON differential scorecard `*.satisfiedViewpoint`: 0 equal, 0 different, 2 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/views.sysml`: the metamodel evaluator serves `ViewDefinition::satisfiedViewpoint` on a `ViewDefinition` as `[ViewpointUsage]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewDefinition::satisfiedViewpoint` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `ViewDefinition::satisfiedViewpoint`, the property this row's document entry derives; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveViewDefinitionView",
@@ -13130,13 +13130,13 @@
       },
       "checks": "The views of a ViewDefinition are all its usages that are ViewUsages.",
       "ocl": "view = usage->selectByKind(ViewUsage)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewDefinition::view`; API-JSON differential scorecard `*.view`: 0 equal, 0 different, 16 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/views.sysml`: the metamodel evaluator serves `ViewDefinition::view` on a `ViewDefinition` as `[ViewUsage,  Views::View::self,  Views::View::subviews]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewDefinition::view` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `ViewDefinition::view`, the property this row's document entry derives; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveViewDefinitionViewCondition",
@@ -13150,13 +13150,13 @@
       },
       "checks": "The viewConditions of a ViewDefinition are the conditions of its owned ElementFilterMemberships.",
       "ocl": "viewCondition = ownedMembership->\n    selectByKind(ElementFilterMembership).\n    condition",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewDefinition::viewCondition`; API-JSON differential scorecard `*.viewCondition`: 0 equal, 0 different, 13 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/views.sysml`: the metamodel evaluator serves `ViewDefinition::viewCondition` on a `ViewDefinition` as `[OperatorExpression]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewDefinition::viewCondition` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `ViewDefinition::viewCondition`, the property this row's document entry derives; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveViewDefinitionViewRendering",
@@ -13170,13 +13170,13 @@
       },
       "checks": "The viewRendering of a ViewDefinition is the referencedRendering of its owned ViewRenderingMembership, if any.",
       "ocl": "viewRendering =\n    let renderings: OrderedSet(ViewRenderingMembership) =\n        featureMembership->selectByKind(ViewRenderingMembership) in\n    if renderings->isEmpty() then null\n    else renderings->first().referencedRendering\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewDefinition::viewRendering`; API-JSON differential scorecard `*.viewRendering`: 0 equal, 0 different, 35 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/views.sysml`: the metamodel evaluator serves `ViewDefinition::viewRendering` on a `ViewDefinition` as `RenderingUsage` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewDefinition::viewRendering` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `ViewDefinition::viewRendering`, the property this row's document entry derives; the api-json export of the probe does not write the property; the rule reads the `featureMembership` the OCL names, so a view inheriting a ViewRenderingMembership answers the inherited rendering where the pinned pilot answers none"
     },
     {
       "name": "deriveViewUsageExposedElement",
@@ -13190,13 +13190,13 @@
       },
       "checks": "The exposedElements of a ViewUsage are those memberElements of the imported Memberships from all the Expose Relationships for which the includeAsExposed operation returns true.",
       "ocl": "exposedElement = ownedImport->selectByKind(Expose).\n    importedMemberships(Set{}).memberElement->\n    select(elm | includeAsExposed(elm))->\n    asOrderedSet()",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewUsage::exposedElement`; API-JSON differential scorecard `*.exposedElement`: 0 equal, 0 different, 87 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/views.sysml`: the metamodel evaluator serves `ViewUsage::exposedElement` on a `ViewUsage` as `[PartDefinition]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewUsage::exposedElement` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `ViewUsage::exposedElement`, the property this row's document entry derives; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveViewUsageSatisfiedViewpoint",
@@ -13210,13 +13210,13 @@
       },
       "checks": "The satisfiedViewpoints of a ViewUsage are its ownedRequirements that are composite ViewpointUsages",
       "ocl": "satisfiedViewpoint = ownedRequirement->\n    selectByKind(ViewpointUsage)->\n    select(isComposite)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewUsage::satisfiedViewpoint`; API-JSON differential scorecard `*.satisfiedViewpoint`: 0 equal, 0 different, 2 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/views.sysml`: the metamodel evaluator serves `ViewUsage::satisfiedViewpoint` on a `ViewUsage` as `[ViewpointUsage]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewUsage::satisfiedViewpoint` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `ViewUsage::satisfiedViewpoint`, the property this row's document entry derives; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveViewUsageViewCondition",
@@ -13230,13 +13230,13 @@
       },
       "checks": "The viewConditions of a ViewUsage are the conditions of its owned ElementFilterMemberships.",
       "ocl": "viewCondition = ownedMembership->\n    selectByKind(ElementFilterMembership).\n    condition",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewUsage::viewCondition`; API-JSON differential scorecard `*.viewCondition`: 0 equal, 0 different, 13 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/views.sysml`: the metamodel evaluator serves `ViewUsage::viewCondition` on a `ViewUsage` as `[OperatorExpression]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewUsage::viewCondition` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `ViewUsage::viewCondition`, the property this row's document entry derives; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveViewUsageViewRendering",
@@ -13250,13 +13250,13 @@
       },
       "checks": "The viewRendering of a ViewUsage is the referencedRendering of its owned ViewRenderingMembership, if any.",
       "ocl": "viewRendering =\n    let renderings: OrderedSet(ViewRenderingMembership) =\n        featureMembership->selectByKind(ViewRenderingMembership) in\n    if renderings->isEmpty() then null\n    else renderings->first().referencedRendering\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewUsage::viewRendering`; API-JSON differential scorecard `*.viewRendering`: 0 equal, 0 different, 35 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/views.sysml`: the metamodel evaluator serves `ViewUsage::viewRendering` on a `ViewUsage` as `RenderingUsage` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewUsage::viewRendering` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `ViewUsage::viewRendering`, the property this row's document entry derives; the api-json export of the probe does not write the property; the rule reads the `featureMembership` the OCL names, so a view inheriting a ViewRenderingMembership answers the inherited rendering where the pinned pilot answers none"
     },
     {
       "name": "deriveViewpointDefinitionViewpointStakeholder",
@@ -13270,13 +13270,13 @@
       },
       "checks": "The viewpointStakeholders of a ViewpointDefinition are the ownedStakeholderParameters of all featureMemberships that are StakeholderMemberships.",
       "ocl": "viewpointStakeholder = framedConcern.featureMemberhsip->\n    selectByKind(StakeholderMembership).\n    ownedStakeholderParameter",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewpointDefinition::viewpointStakeholder`; API-JSON differential scorecard `*.viewpointStakeholder`: 0 equal, 0 different, 5 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/views.sysml`: the metamodel evaluator serves `ViewpointDefinition::viewpointStakeholder` on a `ViewpointDefinition` as `[PartUsage]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewpointDefinition::viewpointStakeholder` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `ViewpointDefinition::viewpointStakeholder`, the property this row's document entry derives; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveViewpointUsageViewpointStakeholder",
@@ -13290,13 +13290,13 @@
       },
       "checks": "The viewpointStakeholders of a ViewpointUsage are the ownedStakeholderParameters of all featureMemberships that are StakeholderMemberships.",
       "ocl": "viewpointStakeholder = framedConcern.featureMemberhsip->\n    selectByKind(StakeholderMembership).\n    ownedStakeholderParameter",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewpointUsage::viewpointStakeholder`; API-JSON differential scorecard `*.viewpointStakeholder`: 0 equal, 0 different, 5 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/views.sysml`: the metamodel evaluator serves `ViewpointUsage::viewpointStakeholder` on a `ViewpointUsage` as `[PartUsage]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewpointUsage::viewpointStakeholder` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `ViewpointUsage::viewpointStakeholder`, the property this row's document entry derives; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveWhileLoopActionUsageUntilArgument",
