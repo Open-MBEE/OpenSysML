@@ -137,6 +137,15 @@ func (e *encoder) doneReference(succession ast.Node) rdf.Term {
 	return e.libraryReference(libraryDone)
 }
 
+// controlNodeBody writes the body a control node declares (SysML.xtext ControlNode ends in an
+// ActionBody), which is where its parameters are written: `fork f { in a; }`.
+func (e *encoder) controlNodeBody(subject rdf.Term, fqn string, members []ast.Node, braced bool) error {
+	if braced {
+		e.graph.Add(subject, e.sysx(xHasBody), rdf.Bool(true))
+	}
+	return e.encode(members, fqn, subject)
+}
+
 // encodeBehavior emits the triples of a behavioral node, reporting whether the
 // node was one. head writes the properties every member carries.
 func (e *encoder) encodeBehavior(node ast.Node, head func(rdf.Term), subject rdf.Term, fqn, owner string, index int) (bool, error) {
@@ -158,22 +167,22 @@ func (e *encoder) encodeBehavior(node ast.Node, head func(rdf.Term), subject rdf
 	case *ast.ForkNode:
 		head(rdf.SysMLTerm(mFork))
 		e.name(subject, n.Name, n.NameSpan)
-		return true, nil
+		return true, e.controlNodeBody(subject, fqn, n.Members, n.HasBody)
 
 	case *ast.JoinNode:
 		head(rdf.SysMLTerm(mJoin))
 		e.name(subject, n.Name, n.NameSpan)
-		return true, nil
+		return true, e.controlNodeBody(subject, fqn, n.Members, n.HasBody)
 
 	case *ast.MergeNode:
 		head(rdf.SysMLTerm(mMerge))
 		e.name(subject, n.Name, n.NameSpan)
-		return true, nil
+		return true, e.controlNodeBody(subject, fqn, n.Members, n.HasBody)
 
 	case *ast.DecisionNode:
 		head(rdf.SysMLTerm(mDecision))
 		e.name(subject, n.Name, n.NameSpan)
-		return true, nil
+		return true, e.controlNodeBody(subject, fqn, n.Members, n.HasBody)
 
 	case *ast.ActionExecutionNode:
 		return true, e.encodeActionExecution(n, head, subject, owner)
