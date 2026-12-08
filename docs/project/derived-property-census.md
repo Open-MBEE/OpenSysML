@@ -52,9 +52,17 @@ not run (status 78, or status 1 with an `Error:` line or no document written), a
 `./scripts/download-pilot-json-exporter.sh`.
 
 **Re-recording.** The baseline moves whenever a rule, a fixture under a root, the standard library,
-the pin or the bridge does. Its `provenance` block records the inputs the pilot's column depends on
-by digest — the pin, the bridge, each root, the libraries — and `-check` names the one that moved
-before holding the counts to it; this repository's own rules are not digested (a branch would move
+the pin or the bridge does. It records the inputs the pilot's column depends on by digest, and
+`-check` digests the checkout's and names the one that moved before holding the counts to it. The
+`provenance` block states the pin, the bridge and one digest for each pinned root, which move only
+with the pin. The inputs this repository owns (`tests/testdata`, `examples/`, the probes, the
+handbook's examples and the libraries) are recorded file by file in `derived_census_inputs.tsv`
+beside the baseline, and the baseline carries no recording date: two branches that each edit a
+model of ours and re-record move different lines, where one digest per input and the date were
+lines both rewrote, so the second to land had to merge and re-record. `pilotRecords` is stated per
+root for the same reason: two branches whose edits move the pilot's column in different roots
+rewrite different lines. Two branches that edit the same file or files on neighbouring lines, or
+that move the pilot's column of one root, still meet there. This repository's own rules are not digested (a branch would move
 the baseline without moving a count), so a rule change is caught where it moves a count or the
 `silent` list, and nowhere else. To re-record:
 
@@ -80,7 +88,7 @@ go run -C tools ./cmd/derived-census -update -recorded-pilot   # re-records our 
 ```
 
 Every cell stays pinned. Our four columns are compared record by record; the pilot's five are held
-with each root's pilot totals by the baseline's `pilotRecords` digest, so one moved by anything but
+with each root's pilot totals by that root's `pilotRecords` digest in the baseline, so one moved by anything but
 a re-export (an edit, a bad merge) no longer reproduces; the provenance still names a moved pin, bridge, root or library, which
 `-recorded-pilot` cannot answer and refuses, as it refuses a rule the recorded column does not
 hold. The nightly oracle-reproduction workflow runs `-check -require-exporter`, which re-exports
@@ -90,11 +98,9 @@ The records and the baseline merge cell by cell rather than line by line (`.gita
 `tools/oracle/cellmerge`; run `./scripts/install-baseline-merge-driver.sh` once per clone): a count
 one branch moved takes that branch's value and one both moved takes the sum of the two movements.
 A merged file is the measurement only once `-check -recorded-pilot` reproduces it; when it does
-not, `-update -recorded-pilot` re-records it without the pilot. Such a re-record keeps the
-baseline's `recorded` date, which is the date of the pilot's export, so two branches that each
-re-record our side do not meet on it; a date or digest two branches did rewrite differently is a
-conflict, not a merge. It re-records our columns only: where the pilot's column no longer matches
-`pilotRecords`, because a merge summed a pilot cell or took one side's digest, it refuses, and the
+not, `-update -recorded-pilot` re-records it without the pilot; a digest two branches did rewrite
+differently is a conflict, not a merge. It re-records our columns only: where a root's pilot column no longer matches
+its `pilotRecords`, because a merge summed a pilot cell or took one side's digest, it refuses, and the
 column is re-recorded by `-update` with the exporter.
 
 `TestDerivedCensusBaselineKeysServedRules` (`internal/semantic/metamodel`) holds the committed
@@ -164,7 +170,8 @@ The baseline recorded on the pinned pilot over 935 files, every root present (38
 `spec-examples` files are rejected). The figures below are that recording, not the current baseline —
 `internal/semantic/metamodel/derived_census_baseline.json` (the provenance and each root's figures)
 with `derived_census_records.tsv` beside it (one line per rule and root, so two branches moving
-different rules merge without a conflict; the totals are derived on read) is, and
+different rules merge without a conflict; the totals are derived on read) and
+`derived_census_inputs.tsv` (one line per file of our own inputs) is, and
 `build/derived-census/derived-census.txt` renders a run.
 
 | Root | Files | Elements (implied) | Pilot elements (copies dropped, files failed) |

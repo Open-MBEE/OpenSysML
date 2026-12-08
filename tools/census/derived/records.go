@@ -93,9 +93,6 @@ type headerView struct {
 	Structure  string          `json:"structure"`
 	Policy     []string        `json:"policy"`
 	Roots      []rootHeader    `json:"roots"`
-	// PilotRecords digests the records' pilot columns, which a run that reuses them cannot
-	// re-measure: a pilot cell moved by anything but a re-export no longer reproduces.
-	PilotRecords string `json:"pilotRecords"`
 }
 
 // rootHeader is a RootReport without its rules.
@@ -110,34 +107,38 @@ type rootHeader struct {
 	PilotImplied    int    `json:"pilotImplied"`
 	PilotDuplicates int    `json:"pilotDuplicates"`
 	PilotFailed     int    `json:"pilotFailed"`
+	// PilotRecords digests the root's pilot totals and its records' pilot columns, which a run reusing
+	// them cannot re-measure; per root, so re-exports of different roots rewrite different lines.
+	PilotRecords string `json:"pilotRecords"`
 }
 
 func header(r *Report) headerView {
-	h := headerView{Provenance: r.Provenance, Structure: r.Structure, Policy: r.Policy, PilotRecords: pilotRecordsDigest(r)}
+	h := headerView{Provenance: r.Provenance, Structure: r.Structure, Policy: r.Policy}
 	for _, root := range r.Roots {
 		h.Roots = append(h.Roots, rootHeader{
 			Name: root.Name, Dir: root.Dir, Files: root.Files, Rejected: root.Rejected,
 			Elements: root.Elements, Implied: root.Implied,
 			PilotElements: root.PilotElements, PilotImplied: root.PilotImplied,
 			PilotDuplicates: root.PilotDuplicates, PilotFailed: root.PilotFailed,
+			PilotRecords: pilotRecordsDigest(root),
 		})
 	}
 	return h
 }
 
-// pilotRecordsDigest digests each root's pilot totals and each record's rule, root and pilot
-// counts, in the report's order.
-func pilotRecordsDigest(r *Report) string {
+// pilotRecordsDigest digests a root's pilot totals and each of its records' rule and pilot counts,
+// in rule order.
+func pilotRecordsDigest(root RootReport) string {
 	hash := sha256.New()
-	for _, root := range r.Roots {
-		fmt.Fprintf(hash, "%s\t%d\t%d\t%d\t%d\n", root.Name, root.PilotElements, root.PilotImplied, root.PilotDuplicates, root.PilotFailed)
+	fmt.Fprintf(hash, "%s\t%d\t%d\t%d\t%d\n", root.Name, root.PilotElements, root.PilotImplied, root.PilotDuplicates, root.PilotFailed)
+	names := make([]string, 0, len(root.Rules))
+	for name := range root.Rules {
+		names = append(names, name)
 	}
-	for _, line := range strings.Split(string(encodeRecords(r)), "\n") {
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		fields := strings.Split(line, "\t")
-		fmt.Fprintln(hash, strings.Join(append(fields[:2:2], fields[pilotField:]...), "\t"))
+	sort.Strings(names)
+	for _, name := range names {
+		pilot := root.Rules[name].Pilot
+		fmt.Fprintf(hash, "%s\t%d\t%d\t%d\t%d\t%d\n", name, pilot.Carriers, pilot.Value, pilot.Empty, pilot.NotDerived, pilot.Nondeterministic)
 	}
 	return "sha256:" + hex.EncodeToString(hash.Sum(nil))
 }

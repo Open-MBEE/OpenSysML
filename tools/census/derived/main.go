@@ -102,11 +102,10 @@ func Main(args []string, stdout, stderr io.Writer) int {
 }
 
 func run(opts options) error {
-	record, err := provenance(opts.repo, opts.libraries)
+	record, inputs, err := provenance(opts.repo, opts.libraries)
 	if err != nil {
 		return err
 	}
-	record.Recorded = baseline.Today()
 	committed := filepath.Join(opts.repo, filepath.FromSlash(CommittedBaseline))
 	present, err := exporterPresent(opts)
 	if err != nil {
@@ -119,12 +118,12 @@ func run(opts options) error {
 		}
 	}
 	if !present {
-		if recorded, err = recordedColumn(opts, committed, &record); err != nil {
+		if recorded, err = recordedColumn(opts, committed, record, inputs); err != nil {
 			return err
 		}
 	}
 	classes := newMetaclasses()
-	report := &Report{Provenance: record}
+	report := &Report{Provenance: record, inputs: inputs}
 	for _, root := range roots() {
 		if len(opts.roots) > 0 && !slices.Contains(opts.roots, root.Name) {
 			continue
@@ -157,18 +156,15 @@ func run(opts options) error {
 }
 
 // recordedColumn reads the pilot column the committed baseline records, for a run without the pilot
-// exporter, holding an update to the provenance that column was recorded under.
-func recordedColumn(opts options, committed string, record *baseline.Record) (*Report, error) {
+// exporter, holding an update to the provenance and the inputs that column was recorded under.
+func recordedColumn(opts options, committed string, record baseline.Record, inputs []inputFile) (*Report, error) {
 	recorded, err := readCommitted(committed)
 	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
 	if opts.update {
-		if err := reusable(recorded, *record); err != nil {
+		if err := reusable(recorded, record, inputs); err != nil {
 			return nil, err
-		}
-		if recorded != nil {
-			record.Recorded = recorded.Provenance.Recorded
 		}
 	}
 	if opts.recordedPilot {
@@ -241,6 +237,10 @@ func recordBaseline(opts options, committed string, report *Report) error {
 		return err
 	}
 	fmt.Fprintf(opts.log, "recorded %s\n", recordsPath(committed))
+	if err := os.WriteFile(inputsPath(committed), encodeInputs(report.inputs), 0o600); err != nil {
+		return err
+	}
+	fmt.Fprintf(opts.log, "recorded %s\n", inputsPath(committed))
 	return nil
 }
 
@@ -250,8 +250,14 @@ func checkBaseline(committed string, record baseline.Record, recorded, report *R
 	if err := baseline.CheckCommitted(committed, refreshCommand, record); err != nil {
 		return err
 	}
+	inputs, err := readInputs(committed)
+	if err != nil {
+		return err
+	}
+	if err := inputsCurrent(inputs, report.inputs); err != nil {
+		return err
+	}
 	if recorded == nil {
-		var err error
 		if recorded, err = readCommitted(committed); err != nil {
 			return err
 		}
@@ -290,8 +296,8 @@ func underDeclaredJVM(opts options, declared string) error {
 }
 
 // reusable refuses to re-record around a pilot column recorded under an undeclared JVM, over a pin,
-// bridge or input other than the checkout's, or moved since its export; a reused column keeps its date.
-func reusable(recorded *Report, current baseline.Record) error {
+// bridge or input other than the checkout's, or moved since its export.
+func reusable(recorded *Report, current baseline.Record, inputs []inputFile) error {
 	if recorded == nil {
 		return nil
 	}
@@ -303,9 +309,15 @@ func reusable(recorded *Report, current baseline.Record) error {
 		return fmt.Errorf("the recorded pilot column was not exported from this checkout's inputs, so it cannot be reused:\n%s",
 			baseline.Explain(CommittedBaseline, refreshCommand, mismatches))
 	}
-	if digest := pilotRecordsDigest(recorded); digest != recorded.pilotRecords {
-		return fmt.Errorf("the recorded pilot column digests to %s and %s states pilotRecords %q: a merge or an edit moved the column, which only a re-export re-records (%s with the exporter provisioned)",
-			digest, CommittedBaseline, recorded.pilotRecords, refreshCommand)
+	if mismatches := inputMismatches(recorded.inputs, inputs); len(mismatches) > 0 {
+		return fmt.Errorf("the recorded pilot column was not exported from this checkout's inputs, so it cannot be reused:\n%s",
+			baseline.Explain(CommittedInputs, refreshCommand, mismatches))
+	}
+	for _, root := range recorded.Roots {
+		if digest := pilotRecordsDigest(root); digest != root.pilotRecords {
+			return fmt.Errorf("the recorded pilot column of %s digests to %s and %s states pilotRecords %q: a merge or an edit moved the column, which only a re-export re-records (%s with the exporter provisioned)",
+				root.Name, digest, CommittedBaseline, root.pilotRecords, refreshCommand)
+		}
 	}
 	return nil
 }
@@ -374,12 +386,21 @@ func readCommitted(path string) (*Report, error) {
 	if err := json.Unmarshal(content, &head); err != nil {
 		return nil, fmt.Errorf("parse %s: %w", path, err)
 	}
-	report.pilotRecords = head.PilotRecords
+	stated := make(map[string]string, len(head.Roots))
+	for _, root := range head.Roots {
+		stated[root.Name] = root.PilotRecords
+	}
 	records, err := os.ReadFile(recordsPath(path)) // #nosec G304 -- the committed records beside the baseline
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", recordsPath(path), err)
 	}
 	if err := decodeRecords(records, &report); err != nil {
+		return nil, err
+	}
+	for i := range report.Roots {
+		report.Roots[i].pilotRecords = stated[report.Roots[i].Name]
+	}
+	if report.inputs, err = readInputs(path); err != nil {
 		return nil, err
 	}
 	report.finish()

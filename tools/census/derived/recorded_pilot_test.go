@@ -131,8 +131,7 @@ func TestRecordedPilotUpdateRefusesAMovedPilotColumn(t *testing.T) {
 	}
 }
 
-// A column exported at another pin is not this checkout's pilot: re-recording around it is refused,
-// and one that is reused keeps the date of its export.
+// A column exported at another pin is not this checkout's pilot: re-recording around it is refused.
 func TestRecordedPilotUpdateRefusesAColumnFromOtherInputs(t *testing.T) {
 	opts := recordStub(t)
 	path := committedPath(opts)
@@ -140,18 +139,11 @@ func TestRecordedPilotUpdateRefusesAColumnFromOtherInputs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dated := regexp.MustCompile(`"recorded": "[^"]*"`).ReplaceAllString(string(content), `"recorded": "2001-02-03"`)
-	if err := writeFile(path, dated); err != nil {
-		t.Fatal(err)
-	}
 	opts.update, opts.recordedPilot = true, true
 	if err := run(opts); err != nil {
 		t.Fatalf("a column from this checkout's inputs is refused: %v", err)
 	}
-	if kept, err := os.ReadFile(path); err != nil || !strings.Contains(string(kept), `"recorded": "2001-02-03"`) { // #nosec G304 -- the stub checkout's baseline
-		t.Errorf("the reused column lost the date of its export (%v)", err)
-	}
-	stale := regexp.MustCompile(`"pilotArtifact": "[^"]*"`).ReplaceAllString(dated, `"pilotArtifact": "0.0.0"`)
+	stale := regexp.MustCompile(`"pilotArtifact": "[^"]*"`).ReplaceAllString(string(content), `"pilotArtifact": "0.0.0"`)
 	if err := writeFile(path, stale); err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +174,7 @@ func TestRecordedPilotRefusesARuleThePilotColumnDoesNotRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stated := regexp.MustCompile(`"pilotRecords": "[^"]*"`).ReplaceAllString(string(head), `"pilotRecords": "`+pilotRecordsDigest(column)+`"`)
+	stated := regexp.MustCompile(`"pilotRecords": "[^"]*"`).ReplaceAllString(string(head), `"pilotRecords": "`+pilotRecordsDigest(column.Roots[0])+`"`)
 	if err := writeFile(committedPath(opts), stated); err != nil {
 		t.Fatal(err)
 	}
