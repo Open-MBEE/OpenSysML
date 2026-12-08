@@ -74,7 +74,7 @@ func TestDuplicateLibrariesReportsALibraryPathHoldingTwoCopies(t *testing.T) {
 }
 
 // Two library-path copies of a library package stay declared twice when a loaded package
-// replaces them: the replacement is the notice's, the two copies are still one too many.
+// replaces them, in words that hold: the loaded package is read, and neither copy is.
 func TestDuplicateLibrariesKeepsLibraryPathCopiesUnderAReplacement(t *testing.T) {
 	bundled := model.NewWorkspace()
 	dir := t.TempDir()
@@ -100,11 +100,22 @@ func TestDuplicateLibrariesKeepsLibraryPathCopiesUnderAReplacement(t *testing.T)
 		ws.Open("/ws/foo.sysml", []byte(loaded), 1)
 		got := ws.WorkspaceFindings()
 		twice := declaredTwice(got)
-		if len(twice) != 1 || twice[0].Document != "copy/Foo.sysml" || twice[0].Used != "Foo.sysml" || !twice[0].Library {
-			t.Errorf("%s: declared-twice findings = %+v, want one on copy/Foo.sysml with Foo.sysml used", loaded, twice)
+		if len(twice) != 1 || twice[0].Document != "copy/Foo.sysml" || twice[0].Used != "Foo.sysml" || !twice[0].Library || !twice[0].Replaced {
+			t.Fatalf("%s: declared-twice findings = %+v, want one on copy/Foo.sysml beside Foo.sysml, both replaced", loaded, twice)
+		}
+		const want = "library package Foo is declared both here and in Foo.sysml; a loaded package Foo replaces both, and neither is read; the paths are relative to "
+		if msg := twice[0].Diagnostic.Message; !strings.HasPrefix(msg, want) {
+			t.Errorf("%s: message = %q, want it to start %q", loaded, msg, want)
 		}
 		if len(got) != 2 || got[1].Diagnostic.Code != checkws.CodeLibraryReplaced || got[1].Document != "/ws/foo.sysml" {
 			t.Errorf("%s: findings = %+v, want the two copies and the notice on the loaded package", loaded, got)
 		}
+	}
+
+	// With no loaded package of the name, the first copy is the one read, as the message says.
+	twice := declaredTwice(model.NewWorkspace().WorkspaceFindings())
+	const want = "library package Foo is declared both here and in Foo.sysml; references resolve to the declaration in Foo.sysml, and this one is unused; "
+	if len(twice) != 1 || twice[0].Replaced || !strings.HasPrefix(twice[0].Diagnostic.Message, want) {
+		t.Errorf("unreplaced copies: findings = %+v, want one starting %q", twice, want)
 	}
 }
