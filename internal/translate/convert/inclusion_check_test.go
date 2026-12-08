@@ -3,6 +3,7 @@ package convert
 import (
 	"bytes"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -169,6 +170,13 @@ func TestInclusionCheckReportsWhatDiffers(t *testing.T) {
 		t.Fatal(err)
 	}
 	const added = "urn:sysmlv2:element:P__Vehicle_impliedaddition"
+	// The written element that owns the dropped relationship still names it, of an element that is no longer implied.
+	owner := ""
+	for _, triple := range graph.Triples() {
+		if triple.Object.IsIRI() && triple.Object.Value == dropped {
+			owner = triple.Subject.Value
+		}
+	}
 	for _, triple := range graph.Triples() {
 		if triple.Subject.Value == restated {
 			graph.Add(rdf.IRI(added), triple.Predicate, triple.Object)
@@ -190,7 +198,8 @@ func TestInclusionCheckReportsWhatDiffers(t *testing.T) {
 		t.Fatalf("reports %+v, want one that compared", reports)
 	}
 	got := reports[0].Differences
-	want := export.InclusionDifferences{Missing: []string{dropped}, Unrequired: []string{added}, Changed: []string{restated}}
+	want := export.InclusionDifferences{Missing: []string{dropped}, Unrequired: []string{added}, Changed: []string{owner, restated}}
+	slices.Sort(want.Changed)
 	for _, list := range []struct {
 		name      string
 		got, want []string
@@ -199,8 +208,8 @@ func TestInclusionCheckReportsWhatDiffers(t *testing.T) {
 			t.Errorf("%s: %v, want %v", list.name, list.got, list.want)
 		}
 	}
-	if lines := got.Lines(); len(lines) != 3 || got.Count() != 3 {
-		t.Errorf("lines %q for %d differences, want three", lines, got.Count())
+	if lines := got.Lines(); len(lines) != 4 || got.Count() != 4 {
+		t.Errorf("lines %q for %d differences, want four", lines, got.Count())
 	}
 }
 
@@ -274,6 +283,106 @@ func TestInclusionCheckReadsAnotherWritersExport(t *testing.T) {
 		var refused *UnverifiedInclusionError
 		if _, err := readChecked(t, foreign, FormatTurtle, FormatTurtle, InclusionInput{Record: with, Refuse: true}); !errors.As(err, &refused) {
 			t.Errorf("refusing reports %v, want the input refused", err)
+		}
+	}
+}
+
+// A document that spells its property names with JSON escapes is the same document, and is checked.
+func TestInclusionCheckReadsEscapedPropertyNames(t *testing.T) {
+	exported, _ := includedWithRecord(t, recordedModel, FormatAPIJSON, Options{})
+	escaped := bytes.ReplaceAll(exported, []byte(`"isImplied`), []byte(`"\u0069sImplied`))
+	if bytes.Contains(escaped, []byte("isImplied")) || bytes.Equal(escaped, exported) {
+		t.Fatal("the fixture still spells the property names out")
+	}
+	for _, to := range []Format{FormatSysML, FormatTurtle, FormatAPIJSON} {
+		reports, err := readChecked(t, escaped, FormatAPIJSON, to, InclusionInput{})
+		if err != nil || len(reports) != 1 {
+			t.Errorf("to %s: reports %v, error %v; want one report", to, reports, err)
+		}
+		var refused *UnverifiedInclusionError
+		if _, err := readChecked(t, escaped, FormatAPIJSON, to, InclusionInput{Refuse: true}); !errors.As(err, &refused) {
+			t.Errorf("to %s: refusing reports %v, want the input refused", to, err)
+		}
+	}
+}
+
+// An owner that no longer states it owns an implied relationship differs, though the relationship is as implied.
+func TestInclusionCheckReportsAChangedOwner(t *testing.T) {
+	exported, record := includedWithRecord(t, recordedModel, FormatTurtle, Options{})
+	graph, err := rdf.ParseTurtle(exported)
+	if err != nil {
+		t.Fatal(err)
+	}
+	implied := map[string]bool{}
+	for _, entry := range parsedRecord(t, record).Relationships {
+		implied[entry.Element] = true
+	}
+	owner := ""
+	graph.RewriteTriples(func(triple *rdf.Triple) bool {
+		if owner == "" && !implied[triple.Subject.Value] && triple.Object.IsIRI() && implied[triple.Object.Value] {
+			owner = triple.Subject.Value
+			return false
+		}
+		return true
+	})
+	if owner == "" {
+		t.Fatal("no written element of the export names an implied relationship")
+	}
+	reports, err := readChecked(t, rdf.WriteTurtle(graph), FormatTurtle, FormatTurtle, InclusionInput{Record: record})
+	if err != nil || len(reports) != 1 || reports[0].Unrecomputed != nil {
+		t.Fatalf("reports %+v, error %v; want one report that compared", reports, err)
+	}
+	if got := reports[0].Differences; strings.Join(got.Changed, " ") != owner || got.Count() != 1 {
+		t.Errorf("differences %+v, want %s alone, changed", got, owner)
+	}
+}
+
+// A record that could not be read leaves an including input unverified for that reason, and a plain one alone.
+func TestInclusionCheckOfARecordThatDoesNotRead(t *testing.T) {
+	unread := errors.New("its inclusion record does not read: permission denied")
+	exported, _ := includedWithRecord(t, recordedModel, FormatTurtle, Options{})
+	reports, err := readChecked(t, exported, FormatTurtle, FormatTurtle, InclusionInput{Unread: unread})
+	if err != nil || len(reports) != 1 || !errors.Is(reports[0].Unverified, unread) {
+		t.Fatalf("reports %+v, error %v; want one report of the unread record", reports, err)
+	}
+	if _, err := readChecked(t, exported, FormatTurtle, FormatTurtle, InclusionInput{Unread: unread, Refuse: true}); !errors.Is(err, unread) {
+		t.Errorf("refusing reports %v, want the unread record", err)
+	}
+	plain, err := ConvertWith("m.sysml", []byte(recordedModel), FormatSysML, FormatTurtle, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reports, err := readChecked(t, plain, FormatTurtle, FormatSysML, InclusionInput{Unread: unread, Refuse: true}); err != nil || len(reports) != 0 {
+		t.Errorf("a plain input beside an unreadable record: reports %v, error %v", reports, err)
+	}
+}
+
+// A KerML model's own export, read back with no record, implies what it includes: the model is
+// analyzed again in the grammar it is written in, and KerML does not imply what SysML does.
+func TestInclusionCheckAnalyzesKerMLAgainAsKerML(t *testing.T) {
+	const model = `package P {
+    behavior processRequest {
+        in feature request : Base::Anything;
+        feature timeout = 5;
+    }
+    class HttpClient {
+        feature config {
+            feature headers;
+        }
+    }
+}
+`
+	for _, to := range []Format{FormatTurtle, FormatAPIJSON} {
+		exported, err := ConvertWith("m.kerml", []byte(model), FormatSysML, to, Options{IncludeImplied: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		reports, err := readChecked(t, exported, to, to, InclusionInput{})
+		if err != nil || len(reports) != 1 {
+			t.Fatalf("%s: reports %+v, error %v; want one report", to, reports, err)
+		}
+		if got := reports[0]; got.Unrecomputed != nil || !got.Differences.Empty() {
+			t.Errorf("%s: analyzed again, the model differs: %v %q", to, got.Unrecomputed, got.Differences.Lines())
 		}
 	}
 }

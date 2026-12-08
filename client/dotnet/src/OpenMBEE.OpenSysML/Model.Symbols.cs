@@ -132,6 +132,22 @@ public sealed partial class Model
             Connection.Capabilities.Require(Capabilities.SymbolMembers);
         }
 
+        ArgumentNullException.ThrowIfNull(options.Properties, nameof(options));
+        if (options.Properties.Any(property => property is null))
+        {
+            throw new ArgumentException("SymbolOptions.Properties holds a null.", nameof(options));
+        }
+
+        if (options.Properties.Count > 0 || options.IncludeImplied || options.AllSupertypes)
+        {
+            Connection.Capabilities.Require(Capabilities.SymbolDerivedReads);
+        }
+
+        if (options.Properties.Count > 0 && options.IncludeImplied)
+        {
+            Connection.Capabilities.Require(Capabilities.ElementPropertiesImplied);
+        }
+
         var request = new Wire.GetSymbolRequest
         {
             ModelHash = Hash,
@@ -139,6 +155,9 @@ public sealed partial class Model
             IncludeLibraryMembers = options.IncludeLibraryMembers,
             ResolveName = ResolvesName(options) && Connection.Capabilities.Has(Capabilities.SymbolNameResolution),
             Lookup = StatedKind(options.Lookup),
+            Properties = { options.Properties },
+            IncludeImplied = options.IncludeImplied,
+            AllSupertypes = options.AllSupertypes,
         };
         var response = await Connection.ModelCallAsync<Wire.GetSymbolRequest, Wire.SymbolResponse>(GetSymbolMethod, request, cancellationToken).ConfigureAwait(false);
         if (response.Error.Length > 0)
@@ -147,7 +166,7 @@ public sealed partial class Model
         }
 
         return response.Symbol is { } symbol
-            ? (ModelWire.Symbol(symbol, GetSymbolMethod, "symbol"), string.Empty)
+            ? (ModelWire.Symbol(symbol, GetSymbolMethod, "symbol", response.ExcludedDocuments), string.Empty)
             : throw TransportException.Malformed(GetSymbolMethod, $"neither a symbol nor a failure for {symbolId}");
     }
 

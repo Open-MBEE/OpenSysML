@@ -185,7 +185,13 @@ func (c *client) elementProperties(ctx context.Context, model *Model, lookup pb.
 	for _, excluded := range resp.ExcludedDocuments {
 		out.ExcludedDocuments = append(out.ExcludedDocuments, ExcludedDocument{Document: excluded.Document, Error: excluded.Error})
 	}
-	for _, property := range resp.Properties {
+	out.Properties = elementPropertiesFromProto(resp.Properties)
+	return out, nil
+}
+
+func elementPropertiesFromProto(properties []*pb.ElementProperty) []ElementProperty {
+	var out []ElementProperty
+	for _, property := range properties {
 		converted := ElementProperty{
 			Name:          property.Name,
 			DefiningClass: property.DefiningClass,
@@ -196,9 +202,9 @@ func (c *client) elementProperties(ctx context.Context, model *Model, lookup pb.
 		for _, value := range property.Values {
 			converted.Values = append(converted.Values, propertyValueFromProto(value))
 		}
-		out.Properties = append(out.Properties, converted)
+		out = append(out, converted)
 	}
-	return out, nil
+	return out
 }
 
 func elementRefFromProto(ref *pb.ElementRef) ElementRef {

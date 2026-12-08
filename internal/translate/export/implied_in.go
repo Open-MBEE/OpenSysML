@@ -13,9 +13,6 @@ import (
 const ImpliedOmittedNotice = "implied relationships are left out of the textual notation, which has no form " +
 	"for a relationship that is implied: one written as a specialization would read back as authored"
 
-// ImpliedKey is in the name of both properties a form states of included implied relationships.
-const ImpliedKey = "isImplied"
-
 // IncludesImplied reports whether graph was written by this mapping with implied relationships included.
 func IncludesImplied(graph *rdf.Graph) bool { return includesImplied(graph) }
 

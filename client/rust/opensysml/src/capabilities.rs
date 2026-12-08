@@ -64,10 +64,16 @@ pub const CAPABILITY_SYMBOL_ANNOTATING_METADATA: &str = "symbol_annotating_metad
 /// The `lookup` of `GetSymbolRequest` and `GetElementPropertiesRequest` honoured: a name read
 /// only as a name, an id only as an id.
 pub const CAPABILITY_SYMBOL_LOOKUP_KIND: &str = "symbol_lookup_kind";
+/// Populated written facts of `SymbolInfo`: short name, owner, metaclass, the written flags,
+/// value and owned annotations.
+pub const CAPABILITY_SYMBOL_WRITTEN_FACTS: &str = "symbol_written_facts";
+/// `GetSymbolRequest.properties`, `include_implied` and `all_supertypes` honoured: the properties
+/// a lookup names are derived on the symbol.
+pub const CAPABILITY_SYMBOL_DERIVED_READS: &str = "symbol_derived_reads";
 /// The `GetElementProperties` RPC: an element's metamodel properties by their specification names.
 pub const CAPABILITY_ELEMENT_PROPERTIES: &str = "element_properties";
-/// The `include_implied` of `GetElementPropertiesRequest` honoured: implied
-/// relationships read as elements.
+/// The `include_implied` of `GetElementPropertiesRequest`, and of a `GetSymbolRequest` naming
+/// properties, honoured: implied relationships read as elements.
 pub const CAPABILITY_ELEMENT_PROPERTIES_IMPLIED: &str = "element_properties_implied";
 /// The `unit_system` of the computing requests honoured: every computed quantity reported
 /// in the unit system named.

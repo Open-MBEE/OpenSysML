@@ -420,7 +420,7 @@ public final class Model {
     if (!response.getError().isEmpty()) {
       throw new ModelException(response.getError(), List.of());
     }
-    return Protos.symbol(response.getSymbol());
+    return Protos.symbol(response);
   }
 
   /**
@@ -442,13 +442,13 @@ public final class Model {
    * @param options what to ask for, as {@link #symbol(String, SymbolOptions)} takes them
    * @return the symbol, or empty
    * @throws CapabilityException if library members are asked of a service without {@code
-   *     symbol_members}
+   *     symbol_members}, or derived reads of one without {@code symbol_derived_reads}
    * @throws ServiceException if the service does not hold this model
    */
   public Optional<Symbol> findSymbol(String symbolId, SymbolOptions options) {
     SymbolResponse response = symbolResponse(symbolId, options);
     return response.getError().isEmpty()
-        ? Optional.of(Protos.symbol(response.getSymbol()))
+        ? Optional.of(Protos.symbol(response))
         : Optional.empty();
   }
 
@@ -2583,6 +2583,12 @@ public final class Model {
     if (options.includeLibraryMembers()) {
       connection.capabilities().require(Capabilities.SYMBOL_MEMBERS);
     }
+    if (options.derives()) {
+      connection.capabilities().require(Capabilities.SYMBOL_DERIVED_READS);
+    }
+    if (!options.properties().isEmpty() && options.includeImplied()) {
+      connection.capabilities().require(Capabilities.ELEMENT_PROPERTIES_IMPLIED);
+    }
     return connection.call(
         "GetSymbol",
         GetSymbolRequest.newBuilder()
@@ -2593,6 +2599,9 @@ public final class Model {
                 resolvesName(options)
                     && connection.capabilities().has(Capabilities.SYMBOL_NAME_RESOLUTION))
             .setLookup(lookupKind(options.lookup()))
+            .addAllProperties(options.properties())
+            .setIncludeImplied(options.includeImplied())
+            .setAllSupertypes(options.allSupertypes())
             .build(),
         SymbolResponse.getDefaultInstance());
   }

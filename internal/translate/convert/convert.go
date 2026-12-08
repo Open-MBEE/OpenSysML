@@ -502,7 +502,8 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 
 	case from == FormatAPIJSON:
 		if to == FormatSysML {
-			if opts.Inclusion != nil && bytes.Contains(data, []byte(export.ImpliedKey)) {
+			if opts.Inclusion != nil {
+				// A document that does not read is reported by the conversion below.
 				if graph, err := export.ReadAPIJSON(data); err == nil {
 					if err := opts.checkInclusion(name, data, graph, from); err != nil {
 						return nil, err

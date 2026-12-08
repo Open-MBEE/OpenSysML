@@ -231,7 +231,8 @@ func (m *Model) eachMember(sym *symbols.Symbol, view memberView, declaring *symb
 		}
 		for _, key := range scope.MemberNames() {
 			for _, s := range scope.LookupLocalAll(key) {
-				if seenSym[s] {
+				// A `first x;` marker is a Membership of x and hides no x.
+				if seenSym[s] && !isStartMarker(s) {
 					seenName[key] = true
 					break
 				}

@@ -242,6 +242,13 @@ jobs:
         if: contains(matrix.shard, 'rest')
         run: make build-sysml
 
+      - name: Test migration report acceptance against real models
+        if: contains(matrix.shard, 'migrate')
+        run: |
+          python3 scripts/migration-acceptance-test.py
+          make build-sysml
+          python3 scripts/migration-acceptance-integration-test.py --sysml bin/sysml
+
       # Under -race the whole runtime package ran 31-57 minutes on these runners, hence its three shards.
       # The queue tier's make test-queue drops -race and takes the construct-cover subset on the sweep shards only.
       - name: Run Go tests

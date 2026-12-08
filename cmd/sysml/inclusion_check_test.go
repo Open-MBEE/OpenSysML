@@ -125,11 +125,65 @@ func TestConvertChecksAnIncludedInputAgainstItsRecord(t *testing.T) {
 			t.Fatalf("a changed input is not converted as it states: %v\n%s", err, stderr)
 		}
 		for _, want := range []string{
-			"the output keeps what the input states; elements that differ: 1\n",
-			"  <urn:sysmlv2:element:P__a_impliedsubsetting0>: the model implies it and the input leaves it out\n",
+			"the output keeps what the input states; elements that differ: 2\n",
+			"  <urn:sysmlv2:element:P__a>: the input states it differently from what the model implies\n",
+			"  <urn:sysmlv2:element:P__a_impliedsubsetting0>: the model implies statements of it and the input makes none of them\n",
 		} {
 			if !strings.Contains(stderr, want) {
 				t.Errorf("the warning lacks %q:\n%s", want, stderr)
+			}
+		}
+	})
+
+	t.Run("through a link", func(t *testing.T) {
+		target := filepath.Join(dir, "target.ttl")
+		link := filepath.Join(dir, "link.ttl")
+		if err := os.Symlink(target, link); err != nil {
+			t.Skipf("no symbolic links here: %v", err)
+		}
+		if _, stderr, err := run(nil, model, "-convert", "ttl", "-include-implied", "-o", link); err != nil {
+			t.Fatalf("%v\n%s", err, stderr)
+		}
+		if _, err := os.Stat(target + export.InclusionRecordSuffix); err != nil {
+			t.Fatalf("the record is not beside the file the link leads to: %v", err)
+		}
+		for _, input := range []string{link, target} {
+			stdout, stderr, err := run(nil, input, "-convert", "sysml", "-refuse-unverified-implied")
+			if err != nil || stdout != text {
+				t.Errorf("%s, read where its record was written: %v\n%s", input, err, stderr)
+			}
+		}
+	})
+
+	t.Run("a record that does not read", func(t *testing.T) {
+		if os.Geteuid() == 0 {
+			t.Skip("every file reads for root")
+		}
+		for name, include := range map[string]bool{"plain": false, "included": true} {
+			file := filepath.Join(dir, "unread-"+name+".ttl")
+			args := []string{model, "-convert", "ttl", "-o", file}
+			if include {
+				args = append(args, "-include-implied")
+			}
+			if _, stderr, err := run(nil, args...); err != nil {
+				t.Fatalf("%v\n%s", err, stderr)
+			}
+			if err := os.WriteFile(file+export.InclusionRecordSuffix, []byte("unreadable"), 0o000); err != nil && !include {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(file+export.InclusionRecordSuffix, 0o000); err != nil {
+				t.Fatal(err)
+			}
+			stdout, stderr, err := run(nil, file, "-convert", "sysml")
+			if err != nil || stdout != text || strings.Contains(stderr, unverified) != include {
+				t.Errorf("%s input beside a record that does not read: %v\n%s", name, err, stderr)
+			}
+			if include && !strings.Contains(stderr, "its inclusion record does not read") {
+				t.Errorf("the warning does not say the record does not read:\n%s", stderr)
+			}
+			_, stderr, err = run(nil, file, "-convert", "sysml", "-refuse-unverified-implied")
+			if (err != nil) != include {
+				t.Errorf("%s input beside a record that does not read, refusing: %v\n%s", name, err, stderr)
 			}
 		}
 	})

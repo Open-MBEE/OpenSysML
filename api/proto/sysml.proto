@@ -1064,6 +1064,14 @@ message GetSymbolRequest {
   // Id of the type the symbol is read as a feature of: metadata["direction"] is then relative to
   // it (KerML Type::directionOf), reversed by a conjugation; capability "symbol_member_direction".
   string member_of = 6;
+  // Metamodel properties to derive for the symbol, by specification name ("sourceFeature"), answered in
+  // SymbolInfo.properties as GetElementProperties answers them. None named derives none; capability "symbol_derived_reads".
+  repeated string properties = 7;
+  // Derive `properties` over the model with its implied relationships included, as
+  // GetElementPropertiesRequest.include_implied does; capability "element_properties_implied".
+  bool include_implied = 8;
+  // Report SymbolInfo.all_supertypes, the closure of the symbol's supertypes; capability "symbol_derived_reads".
+  bool all_supertypes = 9;
 }
 
 // LookupKind states what the one string naming an element is, as the SysML v2 API keeps
@@ -1083,6 +1091,9 @@ enum LookupKind {
 message SymbolResponse {
   SymbolInfo symbol = 1;
   string error = 2;
+  // The model's documents the derived `properties` leave out, each with why, as
+  // GetElementPropertiesResponse.excluded_documents; empty when no property was asked for.
+  repeated ExcludedDocument excluded_documents = 3;
 }
 
 // GetElementPropertiesRequest names one element of a parsed model and the
@@ -2232,6 +2243,66 @@ message SymbolInfo {
   // Ids of the metadata usages annotating the element: its own prefix and body
   // ones, then the `about` ones written elsewhere, which child_ids leaves out.
   repeated string annotating_metadata_ids = 13;
+  // Fields 14 to 26 are what the declaration writes, reported with the "symbol_written_facts" capability.
+  // Element::shortName; empty when the element has none.
+  string short_name = 14;
+  // Id of Element::owner, as SymbolInfo.id spells it; empty for a document's top-level element,
+  // whose owner is the document's root namespace, which GetSymbol does not read.
+  string owner_id = 15;
+  // The element's metaclass ("ExhibitStateUsage"), which `kind` does not always tell apart; empty when unknown.
+  string metaclass = 16;
+  // OccurrenceDefinition::isIndividual or OccurrenceUsage::isIndividual; unset for any other element.
+  optional bool is_individual = 17;
+  // Feature::isComposite; unset for an element that is not a feature.
+  optional bool is_composite = 18;
+  // Usage::isReference; unset for an element that is not a usage.
+  optional bool is_reference = 19;
+  // Feature::isEnd, whatever the feature's kind; unset for an element that is not a feature.
+  optional bool is_end = 20;
+  // The value the feature's declaration writes (KerML FeatureValue); unset when it writes none.
+  FeatureValueInfo value = 21;
+  // Element::documentation: the `doc` elements the element owns, in declaration order.
+  repeated AnnotationInfo documentation = 22;
+  // The comments the element owns that annotate it, in declaration order. A `comment about` written
+  // elsewhere is not listed: it names what it annotates in its own annotated_element_ids.
+  repeated AnnotationInfo comments = 23;
+  // Element::textualRepresentation: the `rep` elements the element owns, in declaration order.
+  repeated AnnotationInfo textual_representations = 24;
+  // AnnotatingElement::annotatedElement of a comment, documentation, textual representation or
+  // metadata usage: the ids its `about` clause names, else its owner's. Empty for any other element.
+  repeated string annotated_element_ids = 25;
+  // Whether the element is an annotating element, so an empty annotated_element_ids is an answer.
+  bool annotating = 26;
+  // One entry per GetSymbolRequest.properties name, in request order, derived as GetElementProperties
+  // derives it; a property that cannot be read for this symbol says why in `unsupported`.
+  repeated ElementProperty properties = 27;
+  // Type::allSupertypes(): every direct and indirect supertype, implied ones included, breadth-first
+  // and without the element itself. Filled only when GetSymbolRequest.all_supertypes asks.
+  repeated TypeRef all_supertypes = 28;
+}
+
+// FeatureValueInfo is the value part of a feature's declaration (KerML 8.3.3.3.5 FeatureValue).
+message FeatureValueInfo {
+  // FeatureValue::isDefault: written with `default`, so a redefinition may replace it; unset, the value is bound.
+  bool is_default = 1;
+  // FeatureValue::isInitial: written with `:=`, so the value holds only at the start.
+  bool is_initial = 2;
+  // Id of the value expression (FeatureValue::value), which GetSymbol reads under
+  // LOOKUP_KIND_ELEMENT_ID; empty when the expression has no addressable element.
+  string expression_id = 3;
+}
+
+// AnnotationInfo is one comment, documentation or textual representation an element owns.
+message AnnotationInfo {
+  // The annotating element's id, as SymbolInfo.id spells it; empty when no id reaches it.
+  string id = 1;
+  // Comment::body or TextualRepresentation::body, exact as GetElementProperties' `body` reads it;
+  // empty when the notation cannot be read.
+  string body = 2;
+  // Comment::locale; empty when none is written.
+  string locale = 3;
+  // TextualRepresentation::language; empty for a comment or documentation.
+  string language = 4;
 }
 
 // MemberInfo is one member of an element, own or inherited.

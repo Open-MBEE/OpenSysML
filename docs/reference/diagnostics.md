@@ -1022,6 +1022,7 @@ Specification: SysML v2 validatePortUsageIsReference
 | [`only-one-subject`](#only-one-subject) | error | a requirement or case with more than one subject |
 | [`only-one-view-rendering`](#only-one-view-rendering) | error | a view with more than one rendering |
 | [`parallel-state-transition`](#parallel-state-transition) | error | a transition or succession between the direct substates of a parallel state |
+| [`parameter-redefinition-type-conflict`](#parameter-redefinition-type-conflict) | error | a calculation parameter typed apart from the parameter it redefines |
 | [`port-conjugation`](#port-conjugation) | warning | an interface joining two ports whose directed features are not conjugate |
 | [`portion-owner`](#portion-owner) | error | a portion (snapshot or timeslice) owned by a non-occurrence |
 | [`redefinition-direction-conformance`](#redefinition-direction-conformance) | error | a redefining feature whose direction does not fit the redefined one |
@@ -1649,6 +1650,12 @@ Specification: SysML v2 validateViewDefinitionOnlyOneViewRendering and validateV
 The direct substates of a `parallel` state run concurrently, so no transition or succession orders them. Drop the transition, or nest the ordered states in one region (a non-parallel substate).
 
 Specification: SysML v2 validateStateDefinitionParallelSubactions and validateStateUsageParallelSubactions
+
+#### `parameter-redefinition-type-conflict`
+
+**error** · Constraints · a calculation parameter typed apart from the parameter it redefines
+
+A parameter of a calculation redefines the parameter it names with `:>>` and the parameter at its own position in every general. When its type and the redefined parameter's are unrelated, neither a specialization of the other nor a union the other is an alternative of, no argument fits both and a call fails when it runs. Give the parameter a type related to the redefined one's, or leave it untyped to take that one.
 
 #### `port-conjugation`
 

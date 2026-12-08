@@ -521,6 +521,9 @@ impl Runner {
             include_library_members: bool_field(request, "include_library_members"),
             by_reported_id: !bool_field(request, "resolve_name"),
             lookup: lookup_of(enum_field(request, "lookup")),
+            properties: string_list_field(request, "properties"),
+            include_implied: bool_field(request, "include_implied"),
+            all_supertypes: bool_field(request, "all_supertypes"),
         };
         match self
             .model_for(&hash, model)
@@ -530,6 +533,14 @@ impl Runner {
                 let response = opensysml::wire::SymbolResponse {
                     symbol: Some(symbol.wire().clone()),
                     error: String::new(),
+                    excluded_documents: symbol
+                        .excluded_documents()
+                        .iter()
+                        .map(|d| opensysml::wire::ExcludedDocument {
+                            document: d.document.clone(),
+                            error: d.error.clone(),
+                        })
+                        .collect(),
                 };
                 Answer::Response(self.wire_json("sysml.SymbolResponse", &response))
             }

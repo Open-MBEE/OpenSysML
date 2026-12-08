@@ -46,6 +46,11 @@ func symbolFromProto(sym *pb.SymbolInfo) *Symbol {
 	if len(sym.AnnotatingMetadataIds) > 0 {
 		out.AnnotatingMetadataIDs = append([]string(nil), sym.AnnotatingMetadataIds...)
 	}
+	writtenFactsFromProto(sym, out)
+	out.Properties = elementPropertiesFromProto(sym.Properties)
+	for _, super := range sym.AllSupertypes {
+		out.AllSupertypes = append(out.AllSupertypes, TypeRef{ID: super.Id, Kind: super.Kind})
+	}
 	for _, attr := range sym.Attributes {
 		out.Attributes = append(out.Attributes, Attribute{
 			Name:  attr.Name,
@@ -649,4 +654,35 @@ func rationalFromProto(pr *pb.Rational) (Rational, bool) {
 		return Rational{}, false
 	}
 	return Rational{r: v.Rat()}, true
+}
+
+// writtenFactsFromProto copies the facts the declaration writes of itself.
+func writtenFactsFromProto(sym *pb.SymbolInfo, out *Symbol) {
+	out.ShortName, out.OwnerID, out.Metaclass = sym.ShortName, sym.OwnerId, sym.Metaclass
+	out.IsIndividual, out.IsComposite = copyBool(sym.IsIndividual), copyBool(sym.IsComposite)
+	out.IsReference, out.IsEnd = copyBool(sym.IsReference), copyBool(sym.IsEnd)
+	if v := sym.Value; v != nil {
+		out.Value = &DeclaredValue{IsDefault: v.IsDefault, IsInitial: v.IsInitial, ExpressionID: v.ExpressionId}
+	}
+	out.Documentation = annotationsFromProto(sym.Documentation)
+	out.Comments = annotationsFromProto(sym.Comments)
+	out.TextualRepresentations = annotationsFromProto(sym.TextualRepresentations)
+	out.AnnotatedElementIDs = append([]string(nil), sym.AnnotatedElementIds...)
+	out.Annotating = sym.Annotating
+}
+
+func copyBool(b *bool) *bool {
+	if b == nil {
+		return nil
+	}
+	v := *b
+	return &v
+}
+
+func annotationsFromProto(annotations []*pb.AnnotationInfo) []Annotation {
+	var out []Annotation
+	for _, a := range annotations {
+		out = append(out, Annotation{ID: a.Id, Body: a.Body, Locale: a.Locale, Language: a.Language})
+	}
+	return out
 }
