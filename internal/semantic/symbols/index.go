@@ -1177,7 +1177,7 @@ func (idx *Index) declaresUnder(key string) bool {
 // namedFromOutside reports whether key is named from outside its namespace: no
 // private declaration bears it, nor only what a private import brought.
 func (idx *Index) namedFromOutside(key string) bool {
-	imported, hidden := idx.reexported.at(key), idx.hidden.at(key)
+	imported, hidden := idx.reexported.at(key), idx.hiddenAt(key)
 	kept, owned := false, false
 	for _, sym := range idx.fqn.at(key) {
 		switch {
@@ -2782,7 +2782,7 @@ func (idx *Index) LookupQualifiedFrom(fqn, fromFQN string) []*Symbol {
 	if len(imported) == 0 {
 		return syms
 	}
-	hidden := idx.hidden.at(fqn)
+	hidden := idx.hiddenAt(fqn)
 	// A root-level name belongs to the importing document's own root namespace, so
 	// a private import of it is answered per document by ReexportVisible, not here.
 	if len(hidden) > 0 && namespaceOf(fqn) != "" && !withinNamespace(fromFQN, namespaceOf(fqn)) {
@@ -2826,7 +2826,7 @@ func (idx *Index) Declaring(fqn string) *Symbol {
 // and stops, rather than resurfacing a name KerML 8.2.3.3 hides.
 func (idx *Index) HiddenFrom(fqn, fromFQN string) bool {
 	idx.readName(fqn)
-	hidden := idx.hidden.at(fqn)
+	hidden := idx.hiddenAt(fqn)
 	if len(hidden) == 0 || withinNamespace(fromFQN, namespaceOf(fqn)) {
 		return false
 	}
@@ -3257,7 +3257,7 @@ func (idx *Index) lookupDirectChildren(key directChildrenKey) []*Symbol {
 	keys := idx.childKeys(key.prefix)
 	seen := make(map[*Symbol]bool, len(keys))
 	for _, fqn := range keys {
-		hidden := idx.hidden.at(fqn)
+		hidden := idx.hiddenAt(fqn)
 		for _, sym := range idx.fqn.at(fqn) {
 			if seen[sym] || (!key.allowsPrivate && hidden.has(sym)) {
 				continue

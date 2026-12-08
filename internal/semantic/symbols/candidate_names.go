@@ -673,3 +673,28 @@ func (idx *Index) markReplaced(fqn string, sym *Symbol) {
 	change.replaced = true
 	idx.dirtyNS[fqn] = change
 }
+
+// hiddenAt is the members under fqn that only private imports brought there. Below a root namespace a
+// loaded declaration replaces the library's of, the loaded documents' imports alone decide it.
+func (idx *Index) hiddenAt(fqn string) symbolSet {
+	hidden := idx.hidden.at(fqn)
+	if !strings.Contains(fqn, fqnSeparator) || !idx.rootReplaced(fqn) {
+		return hidden
+	}
+	for _, sym := range idx.reexported.at(fqn) {
+		if !hidden.has(sym) && !idx.loadedClaimPublic(fqn, sym) {
+			hidden = append(slices.Clip(hidden), sym)
+		}
+	}
+	return hidden
+}
+
+// loadedClaimPublic reports whether a loaded document's public import brought sym to fqn.
+func (idx *Index) loadedClaimPublic(fqn string, sym *Symbol) bool {
+	for doc, claim := range idx.reexportDocs.at(reexportKey{fqn: fqn, sym: sym}) {
+		if claim.public && idx.loadedDocument(doc) {
+			return true
+		}
+	}
+	return false
+}

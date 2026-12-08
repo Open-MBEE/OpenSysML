@@ -106,3 +106,15 @@ func TestLibraryImportIntoALoadedRootOfItsNameIsNotRead(t *testing.T) {
 		" package M { public import SI::*; }"), 1)
 	namedCounts(t, ws, "library import", map[string]int{"SI::MassValue": 0, "M::MassValue": 0, "ISQ::MassValue": 1, "SI::kg": 1, "M::kg": 1})
 }
+
+// A namespace a loaded root of a library name imports privately is not one an import reads through
+// that root, though the library's package of the name imports it publicly.
+func TestImportThroughAPrivateImportOfALoadedRootOfALibraryNameIsNotRead(t *testing.T) {
+	for visibility, count := range map[string]int{"private": 0, "public": 1} {
+		ws := NewWorkspace()
+		ws.Open("file:///a.sysml", []byte("package ISQBase { package N { part def x; } }"+
+			" package ISQ { "+visibility+" import ISQBase::*; }"+
+			" package M { public import ISQ::N::*; }"), 1)
+		namedCounts(t, ws, visibility+" import", map[string]int{"M::x": count, "ISQ::N": count, "ISQBase::N::x": 1})
+	}
+}
