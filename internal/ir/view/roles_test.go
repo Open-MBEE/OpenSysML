@@ -339,3 +339,39 @@ func TestSharedRolesStayNodesUnderFolding(t *testing.T) {
 		}
 	}
 }
+
+// A route stated for an association of a role placed elsewhere than the node kept is not the
+// redirected edge's: its waypoints lead to where the merged role was. Other routes are kept.
+func TestSharedRolesDropRoutesToAnotherPlace(t *testing.T) {
+	route := []Point{{X: 5, Y: 5}}
+	r := &Rendering{Kind: KindCase,
+		Roots: []*Node{
+			{ID: "n0", Kind: "use case def", Name: "A"},
+			{ID: "n1", Kind: "actor", Name: "u", Type: "User", Geometry: &Geometry{X: 10, Y: 20}},
+			{ID: "n2", Kind: "use case def", Name: "B"},
+			{ID: "n3", Kind: "actor", Name: "u", Type: "User", Geometry: &Geometry{X: 300, Y: 20}},
+			{ID: "n4", Kind: "use case def", Name: "C"},
+			{ID: "n5", Kind: "actor", Name: "u", Type: "User"},
+			{ID: "n6", Kind: "use case def", Name: "D"},
+			{ID: "n7", Kind: "actor", Name: "u", Type: "User", Geometry: &Geometry{X: 10, Y: 20}},
+		},
+		Edges: []Edge{
+			{From: "n1", To: "n0", Kind: EdgeAssociation, Route: route},
+			{From: "n3", To: "n2", Kind: EdgeAssociation, Route: route},
+			{From: "n5", To: "n4", Kind: EdgeAssociation, Route: route},
+			{From: "n7", To: "n6", Kind: EdgeAssociation, Route: route},
+		},
+	}
+	out := r.sharingRoles(RolesShared)
+	if len(out.Edges) != 4 {
+		t.Fatalf("shared draws %d edges, want 4", len(out.Edges))
+	}
+	for i, want := range []int{1, 0, 1, 1} {
+		if got := len(out.Edges[i].Route); got != want || out.Edges[i].From != "n1" {
+			t.Errorf("edge %d leaves %s with %d waypoints, want n1 with %d", i, out.Edges[i].From, got, want)
+		}
+	}
+	if len(r.Edges[1].Route) != 1 {
+		t.Error("sharing roles changed the rendering it was asked of")
+	}
+}

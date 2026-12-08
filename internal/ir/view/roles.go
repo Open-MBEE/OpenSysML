@@ -108,6 +108,8 @@ func (r *Rendering) sharingRoles(roles Roles) *Rendering {
 	out := r.Clone()
 	kept := map[roleKey]*Node{}
 	redirect := map[string]string{}
+	placed := map[string]*Geometry{}
+	roleKeyOf := map[string]roleKey{}
 	var merge func(nodes []*Node) []*Node
 	merge = func(nodes []*Node) []*Node {
 		left := nodes[:0]
@@ -125,6 +127,7 @@ func (r *Rendering) sharingRoles(roles Roles) *Rendering {
 				continue
 			}
 			redirect[node.ID] = first.ID
+			placed[node.ID], roleKeyOf[node.ID] = node.Geometry, key
 			first.shared = true
 			first.Inherited = first.Inherited && node.Inherited
 			if first.InheritedBy != node.InheritedBy {
@@ -146,6 +149,15 @@ func (r *Rendering) sharingRoles(roles Roles) *Rendering {
 			*id = to
 		}
 	}
+	// A route was stated for the place of the role it ended at, so it is the edge's still only where the node kept is there.
+	elsewhere := func(id string) bool {
+		was := placed[id]
+		if was == nil || was.Unplaced {
+			return false
+		}
+		now := kept[roleKeyOf[id]].Geometry
+		return now.Unplaced || now.X != was.X || now.Y != was.Y
+	}
 	// An edge the roles each had, such as the typing of each by the one
 	// definition, is drawn once from the node that stands for them.
 	type edgeKey struct {
@@ -157,6 +169,9 @@ func (r *Rendering) sharingRoles(roles Roles) *Rendering {
 	for _, edge := range out.Edges {
 		_, fromMerged := redirect[edge.From]
 		_, toMerged := redirect[edge.To]
+		if elsewhere(edge.From) || elsewhere(edge.To) {
+			edge.Route = nil
+		}
 		end(&edge.From)
 		end(&edge.To)
 		key := edgeKey{edge.From, edge.To, edge.FromPort, edge.ToPort, edge.Label, edge.FromLabel, edge.ToLabel, edge.Name, edge.Kind}
