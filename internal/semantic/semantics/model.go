@@ -1268,7 +1268,13 @@ func (m *Model) specializedFeatureTypes(sym *symbols.Symbol, kinds bool) (types 
 		if f.Expr != nil && f.Expr.Role == symbols.ExpressionChainFeature {
 			// The chain an expression owns has its last chaining feature's types (KerML 8.3.3.3.4).
 			if last, chained, ok := m.chainedTypeSource(f); ok && chained {
-				typed = visit(last, written) || typed
+				if !visit(last, written) {
+					// An untyped last feature is typed by its kind, as it is where it is declared.
+					for _, typ := range m.kindFeatureTypes(last) {
+						add(typ)
+					}
+				}
+				typed = true
 			}
 		}
 		if typed || !kinds || !written || f == sym || !m.isLibraryElement(f) {
