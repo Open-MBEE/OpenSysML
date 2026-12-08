@@ -77,3 +77,48 @@ func TestRefusedInclusionIsComparedWithoutImplied(t *testing.T) {
 		})
 	}
 }
+
+// A document refused by itself only because it names a declaration of another document of its
+// root is not refused with them: it is compared with its implied relationships included.
+func TestInclusionRefusedAloneIsRetriedWithItsRoot(t *testing.T) {
+	dir := t.TempDir()
+	for file, content := range map[string]string{
+		"lib.sysml": "package Lib {\n\tmetadata def Safety;\n\tpart def A { @Safety; }\n}\n",
+		"p.sysml":   "package P {\n\tpackage R { import Lib::**[@Lib::Safety]; }\n\tpart p : Lib::A;\n}\n",
+		"n.sysml":   "package N {\n\tpackage R { import Lib::**[@Nope]; }\n}\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ours, err := exportOurs(dir, []string{"lib.sysml", "n.sysml", "p.sysml"}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ours.Unconvertible != 0 || ours.WithoutImplied != 1 || ours.Separate {
+		t.Fatalf("unconvertible %d, without implied %d, separate %v", ours.Unconvertible, ours.WithoutImplied, ours.Separate)
+	}
+	if s := ours.Files["p.sysml"]; s != nil && s.OursWithoutImplied {
+		t.Error("the document that converts with its root is compared without its implied relationships")
+	}
+	if s := ours.Files["n.sysml"]; s == nil || !s.OursWithoutImplied {
+		t.Errorf("the document refused with its root too has the summary %+v", s)
+	}
+	implied := map[string]int{}
+	seen := map[string]bool{}
+	for _, e := range ours.Elements {
+		if seen[e.Key] {
+			t.Errorf("%s is kept twice", e.Key)
+		}
+		seen[e.Key] = true
+		if e.Props["isImplied"] == true {
+			implied[e.File]++
+		}
+		if e.Key == "P::p" && e.Props["isImpliedIncluded"] != true {
+			t.Error("P::p does not state isImpliedIncluded true")
+		}
+	}
+	if implied["p.sysml"] == 0 || implied["n.sysml"] != 0 {
+		t.Errorf("implied relationships per file: %v", implied)
+	}
+}

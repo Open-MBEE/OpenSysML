@@ -63,6 +63,7 @@ func exportOurs(dir string, files []string, skip map[string]bool, libraryKeys id
 	}
 	alone, asWritten := result.declaredAlone(documents)
 	colliding := collidingIDs(alone)
+	withRoot := result.includedWithRoot(documents, alone, colliding, asWritten)
 	// together is every document converted with the others, shared the ones of them that
 	// include their implied relationships, and written the files of the rest.
 	var together, shared []export.ModelDocument
@@ -88,7 +89,8 @@ func exportOurs(dir string, files []string, skip map[string]bool, libraryKeys id
 		result.Separate = true
 		for _, document := range documents {
 			result.file(document.File.Name()).OursSeparate = true
-			if err := result.keyAlone(document, implied); err != nil {
+			// A document refused by itself is not converted alone with its implied relationships.
+			if err := result.keyAlone(document, implied && !withRoot[document.File.Name()]); err != nil {
 				return err
 			}
 		}
@@ -215,6 +217,34 @@ func (r *oursExport) declaredAlone(documents []export.ModelDocument) (alone [][]
 		alone[i] = ids
 	}
 	return alone, asWritten
+}
+
+// includedWithRoot retries each document refused by itself with the root's other documents
+// analyzed beside it, which resolves what it names in them: one the writer then converts with
+// its implied relationships is no longer marked or counted as written, and is returned by name.
+// A document whose ids collide is converted alone either way and is not retried.
+func (r *oursExport) includedWithRoot(documents []export.ModelDocument, alone [][]string, colliding, asWritten []bool) map[string]bool {
+	withRoot := make(map[string]bool)
+	for i, document := range documents {
+		if !asWritten[i] || colliding[i] {
+			continue
+		}
+		analyzed := []export.ModelDocument{document}
+		for j, other := range documents {
+			if j != i && alone[j] != nil && !colliding[j] {
+				other.Referenced = true
+				analyzed = append(analyzed, other)
+			}
+		}
+		if _, err := convertOurs(analyzed, true); err != nil {
+			continue
+		}
+		asWritten[i] = false
+		withRoot[document.File.Name()] = true
+		r.WithoutImplied--
+		r.file(document.File.Name()).OursWithoutImplied = false
+	}
+	return withRoot
 }
 
 // keyAlone keys a document's conversion by itself, which declaredAlone found convertible
