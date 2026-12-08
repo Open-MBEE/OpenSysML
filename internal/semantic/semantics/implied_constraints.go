@@ -336,6 +336,28 @@ func (m *Model) ImpliedConstraint(rel *symbols.Symbol) (ImpliedConstraint, *symb
 	return ImpliedConstraint{Specification: specificationOf(name), Name: name}, owner, true
 }
 
+// EntailedConstraints returns the constraints rel satisfies beside the one requiring it: a control node's
+// subsetting of the feature of its kind reaches Actions::Action::controls, which checkControlNodeSpecialization
+// asks of it, and a trigger action's subsetting of the accepter is the one
+// checkTransitionUsageTransitionFeatureSpecialization asks of its transition.
+func (m *Model) EntailedConstraints(rel *symbols.Symbol) []ImpliedConstraint {
+	if m == nil || rel == nil || !rel.ImpliedRelationship() || rel.Implicit.Form != symbols.ImplicitImplied || rel.Implicit.Kind != ast.RelSubsets {
+		return nil
+	}
+	owner, target := rel.Implicit.Owner, rel.Implicit.Member
+	if owner == nil || target == nil {
+		return nil
+	}
+	if controls := m.libSymbol(controlsFQN); controls != nil && target != controls &&
+		m.reflectiveMetaclassConforms(owner, "ControlNode") && m.Conforms(target, controls) {
+		return []ImpliedConstraint{{Specification: SysML, Name: "checkControlNodeSpecialization"}}
+	}
+	if owner.Expr != nil && owner.Expr.Role == symbols.ExpressionTriggerAction && target == m.libSymbol(TransitionAccepterFQN) {
+		return []ImpliedConstraint{{Specification: SysML, Name: "checkTransitionUsageTransitionFeatureSpecialization"}}
+	}
+	return nil
+}
+
 // successionSourceConstraint is what requires end, a succession's source end written without a reference,
 // to refer to its source: the transition's rule, stated of the transition, or the `then` shorthand's clause.
 func (m *Model) successionSourceConstraint(end *symbols.Symbol) (ImpliedConstraint, *symbols.Symbol, bool) {
@@ -475,6 +497,13 @@ func (m *Model) heldConstraint(held *symbols.Symbol) (ImpliedConstraint, *symbol
 			return ImpliedConstraint{Specification: KerML, Name: "checkFeatureChainExpressionResultSpecialization"}, owner, true
 		case held == features.valuation:
 			return ImpliedConstraint{Specification: KerML, Name: "checkFeatureValuationSpecialization"}, owner, true
+		}
+		if features != nil {
+			for _, positional := range features.positional {
+				if held == positional.chain {
+					return ImpliedConstraint{Specification: SysML, Name: positional.constraint}, positional.constrained, true
+				}
+			}
 		}
 	}
 	return ImpliedConstraint{}, nil, false

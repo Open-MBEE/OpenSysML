@@ -65,6 +65,10 @@ func (m *Model) nestedSubsettingFQN(sym *symbols.Symbol) string {
 	default:
 		return ""
 	}
+	if m.transitionEffect(owner) == sym {
+		// checkTransitionUsageTransitionFeatureSpecialization (SysML 8.3.18.9).
+		return transitionEffectFQN
+	}
 	u := NestedUsage{Composite: true}
 	var usage *ast.Usage
 	switch d := sym.Decl.(type) {
@@ -846,6 +850,9 @@ func expressionNestedFQN(sym *symbols.Symbol) string {
 		return ""
 	}
 	switch sym.Expr.Role {
+	case symbols.ExpressionGuard:
+		// checkTransitionUsageTransitionFeatureSpecialization: TransitionAction inherits its guard.
+		return transitionGuardFQN
 	case symbols.ExpressionBody, symbols.ExpressionBodyResult, symbols.ExpressionChangeCondition:
 		return "Performances::Performance::enclosedPerformances"
 	case symbols.ExpressionOperand:

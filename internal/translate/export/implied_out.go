@@ -30,6 +30,8 @@ type ImpliedRecord struct {
 	// Element is the IRI the relationship is written as, and Metaclass its metaclass.
 	Element, Metaclass string
 	Constraint         semantics.ImpliedConstraint
+	// Entailed are the constraints the relationship satisfies beside the one requiring it.
+	Entailed []semantics.ImpliedConstraint
 	// Constrained is the IRI of the written element the constraint is stated of.
 	Constrained string
 }
@@ -328,6 +330,7 @@ func (w *impliedWriter) record(sym *symbols.Symbol, subject rdf.Term, metaclass 
 	}
 	e.impliedRecords = append(e.impliedRecords, ImpliedRecord{
 		Element: subject.Value, Metaclass: metaclass, Constraint: constraint, Constrained: target.Value,
+		Entailed: e.reflection.model.EntailedConstraints(sym),
 	})
 	return true
 }
