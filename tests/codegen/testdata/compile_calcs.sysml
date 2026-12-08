@@ -377,6 +377,10 @@ package Compiled {
 		calc def ExAt { in x : Integer[0..*]; in i : Integer; in j : Integer; return : Integer[0..*] = excludingAt(x, i, j); }
 		calc def Sub2 { in x : Integer[0..*]; in i : Integer; return : Integer[0..*] = subsequence(x, i); }
 		calc def ExAt1 { in x : Integer[0..*]; in i : Integer; return : Integer[0..*] = (x->excludingAt(i), excludingAt((i, 9, 5), 1)); }
+		calc def NullElems { in a : Integer; return : Integer[0..*] nonunique = (a, null, 7, (), (null, null), (a, null), size((null, a, ())), size((null, ()))); }
+		calc def NullElemsReal { in a : Integer; return : Real[0..*] nonunique = (null, a, 2.5, ()); }
+		calc def NullElemsText { in a : String; return : String[0..*] nonunique = ((), a, null); }
+		calc def NullElemsSame { in a : Integer; attribute xs = (null, a); return : Boolean[0..*] nonunique = (xs == a, (a, null) == (null, a), (null, true)); }
 		calc def ForR { in x : Integer[0..*]; attribute s : Real = 0.0; for v in x { assign s := s + v; } return : Real = s; }
 		calc def Churn { in n : Integer; attribute i : Integer = 0; attribute total : Integer = 0; attribute keep : Integer[0..*] = (); while i < n { attribute s : Integer[0..*] = 1..100; assign total := total + size(s); assign keep := including(keep, i); assign i := i + 1; } return : Integer = total + size(keep); }
 		calc def ChurnFor { in n : Integer; attribute keep : Real[0..*] nonunique = (); for i in 1..n { attribute s : Real[0..*] = (1..100)->collect {in v : Integer; v / 2}; if i % 2 == 0 { assign keep := including(keep, s#(i % 100 + 1)); } } return : Real[0..*] nonunique = keep; }
@@ -949,6 +953,7 @@ package Compiled {
 			if a > 1 { assign held := s.elements; } else { assign held := (1, 2, 3); }
 			attribute xs : Integer[0..*] = (1, 2, 3); return : Boolean = held === xs;
 		}
+		calc def NullMembers { in a : Integer; attribute s = new IntSet(elements = (null, a, 9)); return : Integer[0..*] nonunique = (s.elements, s.elements->excludingAt(1), new Holder(kept = (a, null)).kept); }
 		calc def Looped { in n : Integer; attribute total : Integer = 0; attribute i : Integer = 0; while i < n { assign total := total + CollectionFunctions::size(new IntSet(elements = (i, i % 3, 7, i))); assign i := i + 1; } return : Integer = total; }
 	}
 }

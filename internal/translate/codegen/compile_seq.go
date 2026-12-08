@@ -215,7 +215,10 @@ func (fc *funcCompiler) compileSequence(n *ast.SequenceExpr) (Expr, error) {
 	}
 	for i, v := range elems {
 		switch vt := v.Type(); {
-		case vt == TypeNull || vt.Elem() == elem:
+		case vt == TypeNull:
+			// A null element holds nothing; it takes the type of the sequence it is written in.
+			elems[i] = fc.retype(v, elem.Seq())
+		case vt.Elem() == elem:
 		case elem.IsFn() && vt.Many():
 			elems[i] = FnWiden{X: v, T: elem.Seq()}
 		case elem.IsFn():
