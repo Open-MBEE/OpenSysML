@@ -507,7 +507,8 @@ func (e *Evaluator) modelProperty(element Element, class, name string) (Value, b
 				}
 			}
 			owner := sym.Owner()
-			if owner != nil {
+			// A `member` feature has no FeatureMembership for its holder to feature it through.
+			if owner != nil && !semantics.IsDeclaredTypeFeatureMember(sym) {
 				isType, known := e.isMetaclass(ElementOf(owner), "Type")
 				if !known {
 					return unsupported(Reason{
@@ -851,7 +852,7 @@ func (e *Evaluator) completeSupertypes(sym *symbols.Symbol) bool {
 		}
 		for _, base := range e.model.KindBaseFQNs(super, source.KindOf(symbols.DocNameOf(super.Scope)) == source.KindKerML) {
 			if e.resolver == nil || e.resolver.Index() == nil ||
-				len(e.resolver.Index().LookupQualified(base)) == 0 {
+				len(e.resolver.Index().LookupLibrary(base)) == 0 {
 				return false
 			}
 		}

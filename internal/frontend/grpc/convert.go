@@ -90,6 +90,31 @@ func infoToProto(info *symbolfacts.Info, idx *symbols.Index) *pb.SymbolInfo {
 		}
 		out.Attributes = append(out.Attributes, a)
 	}
+	writtenFactsToProto(info, out)
+	for _, ref := range info.AllSupertypes {
+		out.AllSupertypes = append(out.AllSupertypes, &pb.TypeRef{Id: ref.Id, Kind: ref.Kind})
+	}
+	return out
+}
+
+// writtenFactsToProto copies the facts the declaration writes of itself.
+func writtenFactsToProto(info *symbolfacts.Info, out *pb.SymbolInfo) {
+	out.ShortName, out.OwnerId, out.Metaclass = info.ShortName, info.OwnerId, info.Metaclass
+	out.IsIndividual, out.IsComposite, out.IsReference, out.IsEnd = info.IsIndividual, info.IsComposite, info.IsReference, info.IsEnd
+	if v := info.Value; v != nil {
+		out.Value = &pb.FeatureValueInfo{IsDefault: v.IsDefault, IsInitial: v.IsInitial, ExpressionId: v.ExpressionId}
+	}
+	out.Documentation = annotationsToProto(info.Documentation)
+	out.Comments = annotationsToProto(info.Comments)
+	out.TextualRepresentations = annotationsToProto(info.TextualRepresentations)
+	out.AnnotatedElementIds, out.Annotating = info.AnnotatedElementIds, info.Annotating
+}
+
+func annotationsToProto(annotations []*symbolfacts.Annotation) []*pb.AnnotationInfo {
+	var out []*pb.AnnotationInfo
+	for _, a := range annotations {
+		out = append(out, &pb.AnnotationInfo{Id: a.Id, Body: a.Body, Locale: a.Locale, Language: a.Language})
+	}
 	return out
 }
 

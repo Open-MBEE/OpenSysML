@@ -65,7 +65,7 @@ func (m *Model) flowFeatureRedefinitions(sym *symbols.Symbol) []*symbols.Symbol 
 	if fqn == "" {
 		return nil
 	}
-	if feature := m.typeByFQN(fqn); feature != nil {
+	if feature := m.libraryTypeByFQN(fqn); feature != nil {
 		return []*symbols.Symbol{feature}
 	}
 	return nil

@@ -13,7 +13,13 @@ from opensysml.connection import (
     Connection,
     _private_services,
 )
-from opensysml.errors import ConnectionError, OpenSysMLError, ServiceError
+from opensysml.errors import (
+    ConnectionError,
+    ModelNotFoundError,
+    OpenSysMLError,
+    ServiceError,
+    SymbolNotFoundError,
+)
 from opensysml.capabilities import MissingCapabilityError
 from opensysml.proto import sysml_pb2
 
@@ -613,6 +619,135 @@ def test_channel_options_bound_no_message_size():
     assert options['grpc.max_send_message_length'] == -1
 
 
+def test_get_instance_names_the_object_by_id_reference_or_path():
+    from opensysml.values import InstanceRef
+
+    with patch('grpc.insecure_channel'):
+        mock_stub = Mock()
+        leaf = sysml_pb2.Instance(id=7, type_symbol_id="Leaf")
+        leaf.feature_values["core"].value.instance_id = 8
+        mock_stub.GetInstance.return_value = sysml_pb2.GetInstanceResponse(
+            instance=leaf, instances=[leaf, sysml_pb2.Instance(id=8, type_symbol_id="Core")],
+        )
+        mock_stub.GetServerInfo.return_value = sysml_pb2.ServerInfoResponse(version="0.14.0", capabilities=[])
+        with patch('opensysml.proto.sysml_pb2_grpc.SysMLServiceStub', return_value=mock_stub):
+            conn = Connection(port=50051, auto_start=False)
+            with patch.object(conn, '_require_instance_fetch'), patch.object(conn, '_require_feature_values'):
+                by_id = conn.get_instance(7, "abc")
+                assert mock_stub.GetInstance.call_args[0][0].object.instance_id == 7
+                conn.get_instance(InstanceRef(7), "abc")
+                assert mock_stub.GetInstance.call_args[0][0].object.instance_id == 7
+                conn.get_instance(by_id, "abc")
+                assert mock_stub.GetInstance.call_args[0][0].object.instance_id == 7
+                conn.get_instance("graphRoot.leaves[7]", "abc")
+                request = mock_stub.GetInstance.call_args[0][0]
+            assert request.model_hash == "abc"
+            assert request.object.path == "graphRoot.leaves[7]" and request.object.instance_id == 0
+            assert by_id.id == 7 and by_id["core"].id == 8 and by_id["core"].type_symbol_id == "Core"
+            with patch.object(conn, '_require_instance_fetch'), pytest.raises(TypeError):
+                conn.get_instance(True, "abc")
+
+
+def test_get_instance_refuses_an_instance_of_another_population():
+    """A verification numbers its objects apart from the ones the model holds,
+    so an Instance of one is not sent as the id of the other."""
+    with patch('grpc.insecure_channel'):
+        mock_stub = Mock()
+        held = sysml_pb2.Instance(id=7, type_symbol_id="Leaf")
+        mock_stub.GetInstance.return_value = sysml_pb2.GetInstanceResponse(instance=held, instances=[held])
+        mock_stub.GetServerInfo.return_value = sysml_pb2.ServerInfoResponse(capabilities=[])
+        with patch('opensysml.proto.sysml_pb2_grpc.SysMLServiceStub', return_value=mock_stub):
+            conn = Connection(port=50051, auto_start=False)
+            other = Connection(port=50052, auto_start=False)
+            with patch.object(conn, '_require_instance_fetch'), patch.object(conn, '_require_feature_values'), \
+                    patch.object(conn, '_require_instance_paths'), \
+                    patch.object(other, '_require_instance_fetch'), patch.object(other, '_require_feature_values'):
+                instantiated = conn.get_instance(7, "abc")
+                validated = conn._instances_of(sysml_pb2.ValidateInstanceResponse(
+                    instances=[sysml_pb2.Instance(id=7, type_symbol_id="Probe")],
+                ))[0]
+                assert validated.id == instantiated.id
+                sent = mock_stub.GetInstance.call_count
+                for stray, hash_, via in (
+                    (validated, "abc", conn),
+                    (instantiated, "other-model", conn),
+                    (instantiated, "abc", other),
+                ):
+                    with pytest.raises(ValueError, match="not an object"):
+                        via.get_instance(stray, hash_)
+                    with pytest.raises(ValueError, match="not an object"):
+                        via.instance_paths(stray, hash_)
+                assert mock_stub.GetInstance.call_count == sent
+                assert not mock_stub.InstancePaths.called
+                assert conn.get_instance(instantiated, "abc").id == 7
+
+
+def test_an_unknown_object_is_the_same_error_fetched_or_listed():
+    """GetInstance and InstancePaths refuse an id no object has alike, and the
+    client raises the one typed error for both, in the service's own words."""
+    import grpc
+
+    class _NotFound(grpc.RpcError, grpc.Call):
+        def code(self):
+            return grpc.StatusCode.NOT_FOUND
+
+        def details(self):
+            return "binding object: no object #99 for this model: nothing materialized has that identity"
+
+        def trailing_metadata(self):
+            return ()
+
+    with patch('grpc.insecure_channel'):
+        mock_stub = Mock()
+        mock_stub.GetInstance.side_effect = _NotFound()
+        mock_stub.InstancePaths.side_effect = _NotFound()
+        with patch('opensysml.proto.sysml_pb2_grpc.SysMLServiceStub', return_value=mock_stub):
+            conn = Connection(port=50051, auto_start=False)
+            with patch.object(conn, '_require_instance_fetch'), patch.object(conn, '_require_feature_values'), \
+                    patch.object(conn, '_require_instance_paths'):
+                with pytest.raises(SymbolNotFoundError) as fetched:
+                    conn.get_instance(99, "abc")
+                with pytest.raises(SymbolNotFoundError) as listed:
+                    conn.instance_paths(99, "abc")
+                with pytest.raises(SymbolNotFoundError) as by_path:
+                    conn.get_instance("spare.hood", "abc")
+    for raised in (fetched, listed):
+        assert raised.value.name == "#99"
+        assert str(raised.value) == _NotFound().details()
+    assert by_path.value.name == "spare.hood" and str(by_path.value) == _NotFound().details()
+
+
+def test_get_instance_keeps_the_cutoff_warnings_of_its_graph():
+    with patch('grpc.insecure_channel'):
+        mock_stub = Mock()
+        leaf = sysml_pb2.Instance(id=7, type_symbol_id="Leaf")
+        leaf.feature_values["core"].value.instance_id = 8
+        warning = sysml_pb2.Diagnostic(severity="warning", code="graph-depth-bound", message="graph cut at depth 8")
+        mock_stub.GetInstance.return_value = sysml_pb2.GetInstanceResponse(instance=leaf, instances=[leaf], diagnostics=[warning])
+        capabilities = ["feature_values", "instance_fetch", "graph_cutoff_warnings"]
+        mock_stub.GetServerInfo.return_value = sysml_pb2.ServerInfoResponse(version="0.14.0", capabilities=capabilities)
+        with patch('opensysml.proto.sysml_pb2_grpc.SysMLServiceStub', return_value=mock_stub):
+            conn = Connection(port=50051, auto_start=False)
+            cut = conn.get_instance(7, "abc")
+            assert cut.complete is False and [d.code for d in cut.cutoffs] == ["graph-depth-bound"]
+            mock_stub.GetInstance.return_value = sysml_pb2.GetInstanceResponse(instance=leaf, instances=[leaf])
+            assert conn.get_instance(7, "abc").complete is True
+            mock_stub.GetServerInfo.return_value = sysml_pb2.ServerInfoResponse(version="0.13.0", capabilities=capabilities[:2])
+            conn = Connection(port=50051, auto_start=False)
+            assert conn.get_instance(7, "abc").complete is None
+
+
+def test_get_instance_is_refused_without_the_capability():
+    with patch('grpc.insecure_channel'):
+        mock_stub = Mock()
+        mock_stub.GetServerInfo.return_value = sysml_pb2.ServerInfoResponse(version="0.13.0", capabilities=["feature_values"])
+        with patch('opensysml.proto.sysml_pb2_grpc.SysMLServiceStub', return_value=mock_stub):
+            conn = Connection(port=50051, auto_start=False)
+            with pytest.raises(MissingCapabilityError):
+                conn.get_instance(7, "abc")
+            mock_stub.GetInstance.assert_not_called()
+
+
 def test_instance_paths_keep_the_truncation_flag():
     with patch('grpc.insecure_channel'):
         mock_stub = Mock()
@@ -629,3 +764,40 @@ def test_instance_paths_keep_the_truncation_flag():
             request = mock_stub.InstancePaths.call_args[0][0]
             assert request.model_hash == "abc"
             assert request.object.instance_id == 4
+
+
+@pytest.mark.parametrize("path, details, wanted", [
+    ("ghost.hood", "binding object: symbol not found: ghost", SymbolNotFoundError),
+    ("'no such file'.hood", "binding object: symbol not found: 'no such file'", SymbolNotFoundError),
+    ("'model not found'.hood", "binding object: symbol not found: 'model not found'", SymbolNotFoundError),
+    ("spare.hood", "model not found: abc", ModelNotFoundError),
+])
+def test_an_unknown_path_root_keeps_the_path_and_the_services_words(path, details, wanted):
+    """A path whose root names nothing is the object's error under the path asked
+    for, whatever its names spell; only the model's own NOT_FOUND is the model's."""
+    import grpc
+
+    class _NotFound(grpc.RpcError, grpc.Call):
+        def code(self):
+            return grpc.StatusCode.NOT_FOUND
+
+        def details(self):
+            return details
+
+        def trailing_metadata(self):
+            return ()
+
+    with patch('grpc.insecure_channel'):
+        mock_stub = Mock()
+        mock_stub.GetInstance.side_effect = _NotFound()
+        mock_stub.InstancePaths.side_effect = _NotFound()
+        with patch('opensysml.proto.sysml_pb2_grpc.SysMLServiceStub', return_value=mock_stub):
+            conn = Connection(port=50051, auto_start=False)
+            with patch.object(conn, '_require_instance_fetch'), patch.object(conn, '_require_feature_values'), \
+                    patch.object(conn, '_require_instance_paths'):
+                for call in (conn.get_instance, conn.instance_paths):
+                    with pytest.raises(wanted) as raised:
+                        call(path, "abc")
+                    assert type(raised.value) is wanted and str(raised.value) == details
+                    if wanted is SymbolNotFoundError:
+                        assert raised.value.name == path

@@ -1,6 +1,7 @@
 package view
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -312,6 +313,9 @@ func nodeHeadLine(node *Node, name string, shown Shown) string {
 	if collapsed(node) {
 		line += " collapsed"
 	}
+	if keywordHidden(node) {
+		line += " keyword hidden"
+	}
 	return line
 }
 
@@ -365,7 +369,7 @@ func hiddenEdges(r *Rendering) []Edge {
 func pinLine(port Port, ports portView) string {
 	switch {
 	case ports.interconnectionPort(port):
-		return "port " + ports.pinLabel(port)
+		return cmp.Or(port.Kind, "port") + " " + ports.pinLabel(port)
 	case ports.sequence:
 		return "port " + port.displayName()
 	case ports.tree:

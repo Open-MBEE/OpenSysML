@@ -93,7 +93,7 @@ DOTNET ?= dotnet
 DOTNET_DIR := client/dotnet
 DOTNET_SLN := $(DOTNET_DIR)/OpenSysML.slnx
 DOTNET_REPORTS := $(BIN_DIR)/dotnet
-DOTNET_MIN_TESTS := 3205
+DOTNET_MIN_TESTS := 3219
 # The typed-code generator, run from its Release build with the arguments a user gives it.
 DOTNET_GENERATE = $(DOTNET) run --project $(DOTNET_DIR)/src/OpenMBEE.OpenSysML.Generate -c Release --no-build --
 # The committed generated code, the buf output and the metamodel types, excluded from coverage by path and refused by its check.
@@ -817,6 +817,7 @@ scripts-coverage: ## Run the repository scripts and their tests under coverage a
 	@echo "Running the repository scripts with coverage..."
 	$(PYTHON) -m coverage erase --rcfile=scripts/coverage-scripts.ini
 	$(SCRIPTS_COVERAGE) scripts/changelog-test.py
+	$(SCRIPTS_COVERAGE) scripts/migration-acceptance-test.py
 	$(SCRIPTS_COVERAGE) scripts/changelog.py check
 	$(SCRIPTS_COVERAGE) scripts/spec_compliance-test.py
 	$(SCRIPTS_COVERAGE) scripts/spec_compliance.py check

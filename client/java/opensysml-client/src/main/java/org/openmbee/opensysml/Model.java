@@ -31,6 +31,8 @@ import org.openmbee.opensysml.proto.CompareResultsRequest;
 import org.openmbee.opensysml.proto.CompareResultsResponse;
 import org.openmbee.opensysml.proto.ImportDataRequest;
 import org.openmbee.opensysml.proto.ImportDataResponse;
+import org.openmbee.opensysml.proto.ImportDiagramRequest;
+import org.openmbee.opensysml.proto.ImportDiagramResponse;
 import org.openmbee.opensysml.proto.ObservablePair;
 import org.openmbee.opensysml.proto.CheckBehaviorRequest;
 import org.openmbee.opensysml.proto.CheckBehaviorResponse;
@@ -125,9 +127,10 @@ public final class Model {
   private final List<String> documents;
   private final List<String> affected;
   private final Optional<String> engine;
+  private final Optional<String> unitSystem;
 
   Model(Connection connection, String hash, List<Symbol> roots, List<Diagnostic> parseDiagnostics) {
-    this(connection, hash, roots, parseDiagnostics, List.of(), List.of(), Optional.empty());
+    this(connection, hash, roots, parseDiagnostics, List.of(), List.of(), Optional.empty(), Optional.empty());
   }
 
   Model(
@@ -136,7 +139,7 @@ public final class Model {
       List<Symbol> roots,
       List<Diagnostic> parseDiagnostics,
       List<String> documents) {
-    this(connection, hash, roots, parseDiagnostics, documents, List.of(), Optional.empty());
+    this(connection, hash, roots, parseDiagnostics, documents, List.of(), Optional.empty(), Optional.empty());
   }
 
   Model(
@@ -146,7 +149,7 @@ public final class Model {
       List<Diagnostic> parseDiagnostics,
       List<String> documents,
       List<String> affected) {
-    this(connection, hash, roots, parseDiagnostics, documents, affected, Optional.empty());
+    this(connection, hash, roots, parseDiagnostics, documents, affected, Optional.empty(), Optional.empty());
   }
 
   private Model(
@@ -156,7 +159,8 @@ public final class Model {
       List<Diagnostic> parseDiagnostics,
       List<String> documents,
       List<String> affected,
-      Optional<String> engine) {
+      Optional<String> engine,
+      Optional<String> unitSystem) {
     this.connection = connection;
     this.hash = hash;
     this.roots = List.copyOf(roots);
@@ -164,6 +168,7 @@ public final class Model {
     this.documents = List.copyOf(documents);
     this.affected = List.copyOf(affected);
     this.engine = engine;
+    this.unitSystem = unitSystem;
   }
 
   /**
@@ -313,7 +318,33 @@ public final class Model {
       connection.capabilities().require(Capabilities.SCHEDULE_EXPLORE);
     }
     return new Model(
-        connection, hash, roots, parseDiagnostics, documents, affected, Optional.of(engine));
+        connection, hash, roots, parseDiagnostics, documents, affected, Optional.of(engine), unitSystem);
+  }
+
+  /**
+   * The unit system this model's computed quantities are reported in.
+   *
+   * @return the unit system, absent when quantities are reported as computed
+   */
+  public Optional<String> unitSystem() {
+    return unitSystem;
+  }
+
+  /**
+   * The same model, every quantity its evaluations, calculations, action runs and analyses compute
+   * reported in one unit system ({@code sysml -unit-system}): {@code "si"} or {@code
+   * "us-customary"}. Any other name fails the call with {@link StatusCode#INVALID_ARGUMENT}.
+   *
+   * @param unitSystem the unit system
+   * @return a model bound to it
+   * @throws CapabilityException if the service does not advertise {@code unit_system}, which it
+   *     would otherwise ignore, answering in the default units
+   */
+  public Model withUnitSystem(String unitSystem) {
+    Objects.requireNonNull(unitSystem, "unitSystem");
+    connection.capabilities().require(Capabilities.UNIT_SYSTEM);
+    return new Model(
+        connection, hash, roots, parseDiagnostics, documents, affected, engine, Optional.of(unitSystem));
   }
 
   /**
@@ -389,7 +420,7 @@ public final class Model {
     if (!response.getError().isEmpty()) {
       throw new ModelException(response.getError(), List.of());
     }
-    return Protos.symbol(response.getSymbol());
+    return Protos.symbol(response);
   }
 
   /**
@@ -411,13 +442,13 @@ public final class Model {
    * @param options what to ask for, as {@link #symbol(String, SymbolOptions)} takes them
    * @return the symbol, or empty
    * @throws CapabilityException if library members are asked of a service without {@code
-   *     symbol_members}
+   *     symbol_members}, or derived reads of one without {@code symbol_derived_reads}
    * @throws ServiceException if the service does not hold this model
    */
   public Optional<Symbol> findSymbol(String symbolId, SymbolOptions options) {
     SymbolResponse response = symbolResponse(symbolId, options);
     return response.getError().isEmpty()
-        ? Optional.of(Protos.symbol(response.getSymbol()))
+        ? Optional.of(Protos.symbol(response))
         : Optional.empty();
   }
 
@@ -456,9 +487,37 @@ public final class Model {
    * @throws ServiceException if the service does not hold this model
    */
   public ElementProperties elementProperties(Lookup lookup, String element, String... properties) {
+    return readElementProperties(lookup, false, element, properties);
+  }
+
+  /**
+   * Reads the metamodel properties of one element over the model with its implied relationships
+   * (KerML 8.3.2.1) included as elements: an end written by position then owns the {@code
+   * ReferenceSubsetting} the notation leaves implied.
+   *
+   * @param lookup a qualified name, an element form id or symbol id, or either (the legacy form)
+   * @param element the name or id
+   * @param properties the specification names, none for every property
+   * @return the element and one entry per property, answered or saying why not
+   * @throws SymbolNotFoundException if the model has no such element
+   * @throws ModelException if the service refused the read
+   * @throws CapabilityException if the service does not advertise {@code element_properties} and
+   *     {@code element_properties_implied}
+   * @throws ServiceException if the service does not hold this model
+   */
+  public ElementProperties elementPropertiesWithImplied(
+      Lookup lookup, String element, String... properties) {
+    return readElementProperties(lookup, true, element, properties);
+  }
+
+  private ElementProperties readElementProperties(
+      Lookup lookup, boolean includeImplied, String element, String... properties) {
     Objects.requireNonNull(lookup, "lookup");
     Objects.requireNonNull(element, "element");
     connection.capabilities().require(Capabilities.ELEMENT_PROPERTIES);
+    if (includeImplied) {
+      connection.capabilities().require(Capabilities.ELEMENT_PROPERTIES_IMPLIED);
+    }
     GetElementPropertiesResponse response =
         connection.call(
             "GetElementProperties",
@@ -466,6 +525,7 @@ public final class Model {
                 .setModelHash(hash)
                 .setElementId(element)
                 .setLookup(lookupKind(lookup))
+                .setIncludeImplied(includeImplied)
                 .addAllProperties(List.of(properties))
                 .build(),
             GetElementPropertiesResponse.getDefaultInstance());
@@ -912,6 +972,7 @@ public final class Model {
     options.seed().ifPresent(request::setSeed);
     options.draws().ifPresent(request::setDraws);
     request.setClockStep(options.clockStep());
+    unitSystem.ifPresent(request::setUnitSystem);
     ExecuteActionResponse response =
         connection.call("ExecuteAction", request.build(), ExecuteActionResponse.getDefaultInstance());
     if (!response.getError().isEmpty()) {
@@ -1334,6 +1395,7 @@ public final class Model {
             .setSymbolId(symbolId)
             .addAllArguments(Protos.protos(arguments, connection.capabilities()));
     engine.ifPresent(request::setEngine);
+    unitSystem.ifPresent(request::setUnitSystem);
     EvaluateCalcResponse response =
         connection.call("EvaluateCalc", request.build(), EvaluateCalcResponse.getDefaultInstance());
     failed(response.getError(), response.getFailureReason(), response.getDiagnosticsList());
@@ -1435,6 +1497,7 @@ public final class Model {
             .setToolDryRun(options.toolDryRun());
     options.subject().ifPresent(request::setSubjectSymbolId);
     engine.ifPresent(request::setEngine);
+    unitSystem.ifPresent(request::setUnitSystem);
     return connection.call("RunAnalysis", request.build(), RunAnalysisResponse.getDefaultInstance());
   }
 
@@ -2376,6 +2439,54 @@ public final class Model {
   }
 
   /**
+   * Imports an edited draw.io file of the one view it draws, with the service's defaults.
+   *
+   * @param drawio the file's text
+   * @return the edits made and the edited model
+   * @throws ModelException when the model refuses the edits; the model is then unchanged
+   */
+  public DiagramImportResult importDiagram(String drawio) {
+    return importDiagram(drawio, DiagramImportOptions.defaults());
+  }
+
+  /**
+   * Imports an edited draw.io file of a view as layout annotations and renames, as {@code sysml
+   * -import-diagram} does, and parses the edited model. With {@link
+   * DiagramImportOptions#withStructure} the file authors the model as well.
+   *
+   * @param drawio the file's text, as the service drew the view and a user then edited it
+   * @param options which page to import, where the annotations go and whether to change the model
+   * @return the edits made, what the file left alone and the edited model
+   * @throws ModelException when the model refuses the edits; the model is then unchanged
+   * @throws CapabilityException when the service cannot import, or cannot let the file author the
+   *     model when {@code options} asks for it
+   */
+  public DiagramImportResult importDiagram(String drawio, DiagramImportOptions options) {
+    Objects.requireNonNull(drawio, "drawio");
+    Objects.requireNonNull(options, "options");
+    connection.capabilities().require(Capabilities.IMPORT_DIAGRAM);
+    if (options.structure()) {
+      connection.capabilities().require(Capabilities.IMPORT_DIAGRAM_STRUCTURE);
+    }
+    ImportDiagramRequest request =
+        ImportDiagramRequest.newBuilder()
+            .setModelHash(hash)
+            .setContent(drawio)
+            .setView(options.view().orElse(""))
+            .setInline(options.inline())
+            .setDryRun(options.dryRun())
+            .setAcceptDocuments(options.acceptDocuments())
+            .setStructure(options.structure())
+            .build();
+    ImportDiagramResponse response =
+        connection.call("ImportDiagram", request, ImportDiagramResponse.getDefaultInstance());
+    if (!response.getError().isEmpty()) {
+      throw new ModelException(response.getError(), Protos.diagnostics(response.getDiagnosticsList()));
+    }
+    return Protos.diagramImportResult(response);
+  }
+
+  /**
    * Runs the configurations a SysML v1 tool's results index names and tables the tool's
    * distributions beside the runs'.
    *
@@ -2479,6 +2590,12 @@ public final class Model {
     if (options.includeLibraryMembers()) {
       connection.capabilities().require(Capabilities.SYMBOL_MEMBERS);
     }
+    if (options.derives()) {
+      connection.capabilities().require(Capabilities.SYMBOL_DERIVED_READS);
+    }
+    if (!options.properties().isEmpty() && options.includeImplied()) {
+      connection.capabilities().require(Capabilities.ELEMENT_PROPERTIES_IMPLIED);
+    }
     return connection.call(
         "GetSymbol",
         GetSymbolRequest.newBuilder()
@@ -2489,6 +2606,9 @@ public final class Model {
                 resolvesName(options)
                     && connection.capabilities().has(Capabilities.SYMBOL_NAME_RESOLUTION))
             .setLookup(lookupKind(options.lookup()))
+            .addAllProperties(options.properties())
+            .setIncludeImplied(options.includeImplied())
+            .setAllSupertypes(options.allSupertypes())
             .build(),
         SymbolResponse.getDefaultInstance());
   }
@@ -2511,7 +2631,10 @@ public final class Model {
 
   private EvaluateRequest.Builder request(String expression) {
     Objects.requireNonNull(expression, NAME_EXPRESSION);
-    return EvaluateRequest.newBuilder().setModelHash(hash).setExpression(expression);
+    EvaluateRequest.Builder request =
+        EvaluateRequest.newBuilder().setModelHash(hash).setExpression(expression);
+    unitSystem.ifPresent(request::setUnitSystem);
+    return request;
   }
 
   private Value evaluated(EvaluateRequest request) {

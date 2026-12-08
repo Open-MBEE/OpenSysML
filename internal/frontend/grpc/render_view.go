@@ -45,6 +45,7 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 	defer release()
 	renderer := view.NewRenderer(worker.Model.Semantics(), worker.Model.Resolver(), cachedSourceText(cached))
 	renderer.SetDepth(int(req.Depth))
+	renderer.SetPictureGuard(pictureGuardOf(ctx))
 	if ids := cached.renderElementIDs(); ids != nil {
 		renderer.SetElementIDs(ids)
 	}
@@ -98,12 +99,17 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 		return response, nil
 	}
 	if options.NeedsSites(form) {
-		options.Links.Sites = renderer.Sites(view.FileLocator(worker.Model.Semantics(), func(doc string) *source.LineIndex {
+		locate := view.FileLocator(worker.Model.Semantics(), func(doc string) *source.LineIndex {
 			if sf := cached.document(doc); sf != nil {
 				return sf.Lines()
 			}
 			return nil
-		}))
+		})
+		if form == view.FormDrawio {
+			// ImportDiagram reads the file against this export, so both name a declaration the same way.
+			locate = documentLocator(cached, worker.Model.Semantics())
+		}
+		options.Links.Sites = renderer.Sites(locate)
 	}
 	written, err := rendering.WriteViewWith(form, options)
 	if gone := ctx.Err(); gone != nil {
@@ -195,6 +201,7 @@ func renderViewData(model *CachedModel, data view.Data) *pb.RenderViewResponse {
 			item.Geometry = &pb.RenderGeometry{
 				X: node.Geometry.X, Y: node.Geometry.Y, Width: node.Geometry.Width, Height: node.Geometry.Height,
 				HasSize: node.Geometry.HasSize, Collapsed: node.Geometry.Collapsed, Unplaced: node.Geometry.Unplaced,
+				KeywordHidden: node.Geometry.Hidden.Keyword,
 			}
 		}
 		if node.Style != nil {
@@ -240,7 +247,7 @@ func renderStyleData(style *view.Style) *pb.RenderStyle {
 		return nil
 	}
 	return &pb.RenderStyle{
-		Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font, FontSize: style.FontSize,
+		Fill: style.Fill, Line: style.Line, LineWidth: style.LineWidth, Text: style.Text, Font: style.Font, FontSize: style.FontSize,
 		Bold: style.Bold, Italic: style.Italic,
 	}
 }

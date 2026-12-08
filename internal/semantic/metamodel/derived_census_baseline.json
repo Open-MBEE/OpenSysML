@@ -60,8 +60,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 73,
-        "digest": "sha256:b22a6e94e97b73ed24b670ed8b50aa12e286a4096d198777b0b18cd47353d2e1"
+        "files": 74,
+        "digest": "sha256:795a8e06ba50d4369d1af0e04afe5061eb7c2bbc0c5a3a3984f6d756d6e978fb"
       },
       {
         "name": "probes",
@@ -82,10 +82,10 @@
         "dir": "internal/workspace/libs/stdlib/OpenSysML Libraries",
         "origin": "ours",
         "files": 22,
-        "digest": "sha256:d0a7ff29d50afb30ccc94978bbcaa7beabd36e8417c5441269e04a659ed39b60"
+        "digest": "sha256:adb2308be5f95a071f0f84f7fe9ecf0373a70c2f68d68729dd8ac81f39d58b69"
       }
     ],
-    "recorded": "2026-12-04"
+    "recorded": "2026-12-08"
   },
   "structure": "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)",
   "policy": [
@@ -113,8 +113,8 @@
       "dir": "examples/pilot-corpora/sysml-examples",
       "files": 99,
       "rejected": 0,
-      "elements": 39883,
-      "implied": 23269,
+      "elements": 39881,
+      "implied": 23268,
       "pilotElements": 40861,
       "pilotImplied": 0,
       "pilotDuplicates": 10940,
@@ -149,8 +149,8 @@
       "dir": "examples/spec-examples",
       "files": 511,
       "rejected": 37,
-      "elements": 11963,
-      "implied": 6810,
+      "elements": 11957,
+      "implied": 6807,
       "pilotElements": 15900,
       "pilotImplied": 0,
       "pilotDuplicates": 40,
@@ -171,11 +171,11 @@
     {
       "name": "examples",
       "dir": "examples",
-      "files": 73,
+      "files": 74,
       "rejected": 0,
-      "elements": 61979,
-      "implied": 36069,
-      "pilotElements": 64051,
+      "elements": 62824,
+      "implied": 36606,
+      "pilotElements": 64928,
       "pilotImplied": 0,
       "pilotDuplicates": 102707,
       "pilotFailed": 0
@@ -205,5 +205,5 @@
       "pilotFailed": 0
     }
   ],
-  "pilotRecords": "sha256:0bf0847668fc046b0d984e1af8bb640147582e006256f1b54aa46a23776ab1ea"
+  "pilotRecords": "sha256:4f722da20b9f5e924053668e32852b7635ff6db13e7a867f61e16e0d68a2bd8d"
 }

@@ -36,11 +36,11 @@ pub use check::{
 };
 pub use connection::{Connection, TOKEN_ENV};
 pub use domain::{
-    Array, BigInteger, Capabilities, Complex, Diagnostic, EnumLiteral, EvalOptions, Evaluation,
-    FeatureValue, Function, Instance, Instantiation, Language, Lookup, Magnitude, MeasurementRef,
-    Member, Metaobject, Model, ModelResponse, ParseOptions, Quantity, ServerInfo, Set, Span,
-    Symbol, SymbolOptions, TensorQuantity, Undetermined, UnitFactor, UnitTerm, Value, Vector,
-    VectorQuantity,
+    Annotation, Array, BigInteger, Capabilities, Complex, DeclaredValue, Diagnostic, ElementRead,
+    EnumLiteral, EvalOptions, Evaluation, FeatureValue, Function, Instance, Instantiation,
+    Language, Lookup, Magnitude, MeasurementRef, Member, Metaobject, Model, ModelResponse,
+    ParseOptions, Quantity, ServerInfo, Set, Span, Symbol, SymbolOptions, TensorQuantity,
+    Undetermined, UnitFactor, UnitTerm, Value, Vector, VectorQuantity,
 };
 pub use error::{Error, Status};
 pub use frame::{
@@ -78,8 +78,9 @@ pub use migration::{
     VERDICT_MAPPED, VERDICT_SKIPPED, VERDICT_UNMAPPED,
 };
 pub use operations::{
-    AnalysisOptions, CompareOptions, DataImport, DataImportOptions, RecordOptions, RunOptions,
-    RunsOptions, SourcesOptions, SweepOptions, VerifyOptions, SCHEDULE_EXPLORE,
+    AnalysisOptions, CalcRunOptions, CompareOptions, DataImport, DataImportOptions,
+    DiagramImportOptions, RecordOptions, RunOptions, RunsOptions, SourcesOptions, SweepOptions,
+    VerifyOptions, SCHEDULE_EXPLORE,
 };
 pub use query::{
     CompositeOperator, Constraint, PrimitiveOperator, Query, QueryElement,
@@ -87,7 +88,9 @@ pub use query::{
 };
 pub use results::*;
 pub use sources::SourceDocument;
-pub use typefacts::{AttributeFacts, Multiplicity, Specialization, SymbolFacts, TypeFacts};
+pub use typefacts::{
+    AttributeFacts, Multiplicity, Specialization, SymbolFacts, TypeFacts, TypeRef,
+};
 
 /// Parse a SysML file using a private or externally selected service.
 pub fn load(path: impl AsRef<std::path::Path>) -> Result<Model, Error> {

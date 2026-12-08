@@ -130,6 +130,8 @@ type Session struct {
 	// loadScan is what the library roots hold, for the load in progress: its
 	// discoveries share one walk of each root. Nil between loads.
 	loadScan *project.Scan
+	// dependencies are the files loaded from the installed projects the loaded ones use.
+	dependencies map[string]bool
 	// workspaceRoot is the directory the root namespaces a typed submission
 	// leaves unresolved are looked for under, empty to look nowhere; workspace
 	// indexes its model files, built on first use.
@@ -188,6 +190,8 @@ type Session struct {
 
 	// budgets bounds every runtime context this session creates.
 	budgets runtime.Budgets
+	// unitSystem is the unit system those contexts report computed quantities in.
+	unitSystem semantics.UnitSystem
 
 	// repoURL is the base URL %repo set, empty until it does; repoState is the
 	// branch the model was last loaded from or published to.
@@ -1587,11 +1591,29 @@ func (s *Session) runtimeModel() (*runtime.Model, error) {
 	return model, nil
 }
 
+// SetUnitSystem selects the unit system computed quantities are reported in from here
+// on, none leaving each result in the unit its operation gives it. It is a reporting
+// setting, so the session keeps what it holds; an unknown name is an error.
+func (s *Session) SetUnitSystem(system semantics.UnitSystem) error {
+	if _, err := semantics.ParseUnitSystem(string(system)); err != nil {
+		return err
+	}
+	defer s.enter()()
+	s.unitSystem = system
+	if s.rtCtx != nil {
+		return s.rtCtx.SetUnitSystem(system)
+	}
+	return nil
+}
+
 // newRuntimeOver builds a context over model under the session's budgets and the
 // policy its own runs are driven by. Nothing the session holds is in it.
 func (s *Session) newRuntimeOver(model *runtime.Model) (*runtime.Context, error) {
 	ctx := runtime.NewContext(model, s.budgets.MaxSteps)
 	if err := ctx.SetBudgets(s.budgets); err != nil {
+		return nil, err
+	}
+	if err := ctx.SetUnitSystem(s.unitSystem); err != nil {
 		return nil, err
 	}
 	if err := ctx.SetSchedule(s.drivenSchedule()); err != nil {

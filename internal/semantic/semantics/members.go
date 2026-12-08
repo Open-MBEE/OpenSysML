@@ -231,7 +231,8 @@ func (m *Model) eachMember(sym *symbols.Symbol, view memberView, declaring *symb
 		}
 		for _, key := range scope.MemberNames() {
 			for _, s := range scope.LookupLocalAll(key) {
-				if seenSym[s] {
+				// A `first x;` marker is a Membership of x and hides no x.
+				if seenSym[s] && !isStartMarker(s) {
 					seenName[key] = true
 					break
 				}
@@ -280,6 +281,16 @@ func (m *Model) LookupMember(sym *symbols.Symbol, name string) (*symbols.Symbol,
 		return found == nil
 	})
 	return found, found != nil
+}
+
+// LookupNamedMember is LookupMember for a name read as a reference: a `first x;` start marker bears
+// the name of the member it starts at and is no member of it, so that member as sym has it answers.
+func (m *Model) LookupNamedMember(sym *symbols.Symbol, name string) (*symbols.Symbol, bool) {
+	member, ok := m.LookupMember(sym, name)
+	if !ok {
+		return nil, false
+	}
+	return m.resolver.NamedMember(m.resolver.AliasedElement(sym), member, name)
 }
 
 // LookupContributedMember is LookupMember without sym's own declarations: only

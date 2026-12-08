@@ -711,7 +711,7 @@ digraph "VehicleViews::vehicleView" {
   drawn, and how they are named, is the `Options.Ports` display (`ports.go`: `PortsMinimal`,
   `PortsFull`, `portView`), the interconnection and mixed renderings (`Kind.SupportsPorts`); the node keeps
   every port, the form filtering what it draws. Under `minimal`, the default, a part draws the
-  pins an edge of the rendering ends at (`Edge.FromPort`/`Edge.ToPort`) and no other, each named
+  pins an edge of the rendering ends at (`Edge.FromPort`/`Edge.ToPort`) and the pins of the ports it declares itself (`Port.Kind`), and no other, each named
   alone: in DOT a plain node becomes a `shape=plain, style=solid` HTML table whose body cell is
   the part's box — a bordered inner table, rounded as the skin rounds, penned in the node's own
   colour, which an HTML table takes from its node, and filled by its own `bgcolor` (`boxFill`:
@@ -1646,9 +1646,11 @@ one model write byte-identical files. No draw.io is run to write it, and none is
   <diagram name="VehicleViews::vehicleView">
     <mxGraphModel grid="1" page="1" pageWidth="827" pageHeight="1169">
       <root>
-        <mxCell id="0"/>
+        <object label="" view="VehicleViews::vehicleView" render="depth=0" id="0">
+          <mxCell/>
+        </object>
         <mxCell id="1" parent="0"/>
-        <object id="n0" label="«part def»&#xA;Vehicle" fqn="Vehicles::Vehicle" kind="part def" view="VehicleViews::vehicleView" link="vehicle.sysml:3">
+        <object id="n0" label="«part def»&#xA;Vehicle" fqn="Vehicles::Vehicle" kind="part def" view="VehicleViews::vehicleView" render="depth=0" link="vehicle.sysml:3">
           <mxCell style="swimlane;childLayout=stackLayout;…" vertex="1" parent="1">
             <mxGeometry x="40" y="40" width="160" height="78" as="geometry"/>
           </mxCell>
@@ -1658,7 +1660,11 @@ one model write byte-identical files. No draw.io is run to write it, and none is
 
 Every semantic cell — a node, a port, an edge — is wrapped in an `<object>` carrying the
 element's handle beside draw.io's own `label`: `kind`, the node's keyword (`part def`, `state`,
-`initial`, …) or the edge's kind; `view`, the view rendered; `link`, the declaration's
+`initial`, …) or the edge's kind; `view`, the view rendered; `palette`, the palette the cells were
+filled from when one was asked for, so an import diffs the file against that palette's rendering
+and takes none of its fills for a `Style`; `render`, the options that decided
+which elements the export draws (`depth=0`, and `include`, `ports`, `compartments`, `unplaced` and `show`
+when set), which an authoring import needs before it reads a missing cell as a deletion; `link`, the declaration's
 `file:line` when the element has one; and `fqn`, the declaration's qualified name, on a node, a
 port (for a `start` or `done` the model did not declare, the owner's member a Layout names it as,
 `Machines::VehicleStates::start`), and an edge that is a declaration of its own (a connection, flow, succession, transition,
@@ -1676,7 +1682,7 @@ it.
 | Ports and pins | Small child cells on the owner's border, in-ports left, out-ports right, the rest spread along the top; an edge naming `FromPort`/`ToPort` attaches to the port cell |
 | Pseudostates | The UML template's shapes: `ellipse` filled for initial and junction, a ringed filled ellipse for final, a bar for fork and join, a rhombus for decision, choice and merge, a circle labelled `H` for history, `umlDestroy` (an ×) for terminate |
 | Edges | `edgeStyle=none` through the edge's waypoints, stated or routed (below), `edgeStyle=orthogonalEdgeStyle` for draw.io to route when it has none, with the §8.2.3 glyph per `EdgeKind` ([notation table](#notation-table), draw.io column): generalization (and subsetting, redefinition, typing) `endArrow=block;endFill=0`, composition `startArrow=diamondThin;startFill=1` and reference `startArrow=diamondThin;startFill=0` (the diamond at the owner), containment `startArrow=circlePlus`, a connection `endArrow=none;strokeWidth=3`, a binding a plain line, a flow `endArrow=block;endFill=1`, a succession `dashed=1;endArrow=open`, a transition `endArrow=open`, import, dependency, derive, refine, satisfy, verify, allocate and the rest `dashed=1;endArrow=open` with the stereotype as the label; `Label` is the edge's value, `FromLabel` and `ToLabel` child `edgeLabel` cells at each end |
-| Geometry | `mxGeometry x y width height` from `DiagramLayout::Layout`; a `Route` as `<Array as="points">` of `mxPoint`s; a `Style` as `fillColor`, `strokeColor`, `fontColor`, `fontFamily`, `fontSize` and `fontStyle` (1 bold, 2 italic, 3 both); a `Canvas` as the model's `pageWidth`/`pageHeight` in its unit |
+| Geometry | `mxGeometry x y width height` from `DiagramLayout::Layout`; a `Route` as `<Array as="points">` of `mxPoint`s; a `Style` as `fillColor`, `strokeColor`, `strokeWidth`, `fontColor`, `fontFamily`, `fontSize` and `fontStyle` (1 bold, 2 italic, 3 both); a `Canvas` as the model's `pageWidth`/`pageHeight` in its unit |
 | Notes | A `shape=note` cell holding the text and a dashed anchor edge to every subject the annotation is about (one box per annotation) |
 | Pictures | A `shape=image` cell with the image embedded the way draw.io stores one in a style, `image=data:<type>,<base64>`, for a local file or a declared data URL under the [trust rules](#optional-notation-elements) the SVG and document writers apply; a refused or remote picture is a notice |
 | Notices | Leading `<!-- not represented: … -->` comments, as the other forms list theirs in their comment syntax |
@@ -1796,7 +1802,8 @@ elements has is refused with the names there are.
 
 A draw.io file the form wrote can be edited in draw.io and read back: `sysml model.sysml
 -import-diagram view.drawio [-view <name>] [-dry-run]`, the LSP request `opensysml/importDiagram`,
-the MCP tool `import_diagram` and the VS Code command *Import layout from draw.io…* each render
+the MCP tool `import_diagram`, the gRPC call `ImportDiagram` (and each client library's method
+over it), the REPL and Jupyter command `%import-diagram` and the VS Code command *Import layout from draw.io…* each render
 the view the file names, export it again as the writer would, and compare the file with that
 export cell by cell. Only what differs becomes an edit, applied through the model editor as a
 drag in the diagram panel is: a moved, resized or collapsed node is a `Layout` (absolute
@@ -1945,6 +1952,75 @@ does, and nothing synthesizes the ancestors between them; `filter @Shown` on `ex
 rejects an unmarked root and renders empty, naming the filter. The specification's filter
 conditions exclude, they never add (SysML v2 §7.26), so a picture of a few deep elements with
 their context is stated by exposing the context and bounding its `depth`, not by a whitelist.
+
+### Drawing what the exposed elements connect to
+
+An interface-control or architecture picture wants an element, its connections and whatever is at
+their other ends, and no `expose` or `filter` reaches an element through a connection. An
+interconnection view opts into that with the `ConnectionContext` metadata of the
+`OpenSysMLRenderings` library, stated in its body; a view without it draws exactly what it exposes,
+as before.
+
+```sysml
+private import OpenSysMLRenderings::*;
+
+part common {
+    part a { port p; }
+    part bb { part b { port p; } }
+    part c;
+    interface i connect a.p to bb.b.p;
+}
+view interfaceV : StandardViewDefinitions::InterconnectionView {
+    @ConnectionContext;
+    expose common::i;
+}
+```
+
+draws `common` with `a`, `a.p`, `bb`, `bb.b`, `bb.b.p` and the interface between the two ports, and
+not `c`. The view then draws, besides what it exposes:
+
+- each connection it exposes, and each connection or flow of the model with an end at an exposed
+  element or at one nested in it (a binding is not followed);
+- for each end, the features the end names and the features containing them, up to the feature the
+  connection is declared in. These are drawn only to hold the end: none of their other members is
+  drawn, though a port one has from its type stays pinned on its border. A connection declared in
+  a definition is held by that definition, also for an exposed feature a usage inherits from it.
+  An end naming a feature the connection's owner inherits is held by the owner like one it
+  declares. A connection declared in a package has no drawn owner, so each end's outermost feature
+  is a root; so is that of a connection with an end outside the feature declaring it, which is
+  then drawn in what contains both.
+
+An exposed connection that redefines another without writing ends is drawn as the one whose ends
+it inherits.
+
+An exposed element is still drawn whole, inside the element holding it when one is drawn. The
+view's filter conditions and `depth` apply to what the context adds as they do to the rest: a
+connection a filter excludes is not followed, nor is one with an end the context would add that a
+filter excludes, or an element holding that end: the part an end names decides, not the definition
+declaring its port. An end they exclude inside an exposed element is reported as before.
+
+Two optional limits narrow what is followed, each stated by typing a feature of the annotation, the
+way `DiagramLayout::Route` names its `general`:
+
+```sysml
+@ConnectionContext {
+    ref :>> connectionType : PowerInterface;
+    ref :>> endType : Battery;
+}
+```
+
+`connectionType` keeps the connections that are, specialize or are typed by that element.
+`endType` keeps the connections whose other ends are of that type: every end away from the exposed
+elements, or one end of an exposed connection none of whose ends is at an exposed element, must be
+typed by it or be nested in a feature typed by it; an element containing the connection is not
+counted.
+
+The annotation is non-normative and tool-defined, like `depth`: the specification leaves what a
+rendering draws to the tool (SysML v2 §7.26.4), a model stating it stays valid SysML v2, and
+another tool ignores it. One that follows nothing is reported (`view-connection-context`): stated
+outside the body of a view, or in a view rendered as another kind. Large expansions are not folded
+under a context, whose holders are drawn in part (`semantics.Model.ConnectionContextOf`,
+`view/connection_context.go`).
 
 ## Surfaces
 

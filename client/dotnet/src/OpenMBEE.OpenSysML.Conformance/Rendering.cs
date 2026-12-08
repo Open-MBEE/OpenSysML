@@ -63,7 +63,42 @@ internal static class Rendering
             WithheldLibraryAttributes = symbol.WithheldLibraryAttributes,
             WithheldLibraryMembers = symbol.WithheldLibraryMembers,
             AnnotatingMetadataIds = { symbol.AnnotatingMetadataIds },
+            ShortName = symbol.WrittenFacts.ShortName,
+            OwnerId = symbol.WrittenFacts.OwnerId,
+            Metaclass = symbol.WrittenFacts.Metaclass,
+            Documentation = { symbol.WrittenFacts.Documentation.Select(Annotation) },
+            Comments = { symbol.WrittenFacts.Comments.Select(Annotation) },
+            TextualRepresentations = { symbol.WrittenFacts.TextualRepresentations.Select(Annotation) },
+            AnnotatedElementIds = { symbol.WrittenFacts.AnnotatedElementIds },
+            Annotating = symbol.WrittenFacts.IsAnnotating,
+            Properties = { symbol.Properties.Select(Property) },
+            AllSupertypes = { symbol.AllSupertypes.Select(supertype => new Wire.TypeRef { Id = supertype.Id, Kind = supertype.Kind }) },
         };
+        if (symbol.WrittenFacts.IsIndividual is { } individual)
+        {
+            rendered.IsIndividual = individual;
+        }
+
+        if (symbol.WrittenFacts.IsComposite is { } composite)
+        {
+            rendered.IsComposite = composite;
+        }
+
+        if (symbol.WrittenFacts.IsReference is { } reference)
+        {
+            rendered.IsReference = reference;
+        }
+
+        if (symbol.WrittenFacts.IsEnd is { } end)
+        {
+            rendered.IsEnd = end;
+        }
+
+        if (symbol.WrittenFacts.Value is { } declared)
+        {
+            rendered.Value = new Wire.FeatureValueInfo { IsDefault = declared.IsDefault, IsInitial = declared.IsInitial, ExpressionId = declared.ExpressionId };
+        }
+
         foreach (var (name, fact) in symbol.Metadata)
         {
             rendered.Metadata.Add(name, fact);
@@ -180,21 +215,22 @@ internal static class Rendering
             Element = ElementRef(read.Element),
             ExcludedDocuments = { read.ExcludedDocuments.Select(excluded => new Wire.ExcludedDocument { Document = excluded.Document, Error = excluded.Error }) },
         };
-        foreach (var property in read.Properties)
-        {
-            rendered.Properties.Add(new Wire.ElementProperty
-            {
-                Name = property.Name,
-                DefiningClass = property.DefiningClass,
-                Many = property.IsMany,
-                Derived = property.IsDerived,
-                Values = { property.Values.Select(PropertyValue) },
-                Unsupported = property.Unsupported,
-            });
-        }
-
+        rendered.Properties.Add(read.Properties.Select(Property));
         return rendered;
     }
+
+    private static Wire.ElementProperty Property(ElementProperty property) => new()
+    {
+        Name = property.Name,
+        DefiningClass = property.DefiningClass,
+        Many = property.IsMany,
+        Derived = property.IsDerived,
+        Values = { property.Values.Select(PropertyValue) },
+        Unsupported = property.Unsupported,
+    };
+
+    private static Wire.AnnotationInfo Annotation(Annotation annotation) =>
+        new() { Id = annotation.Id, Body = annotation.Body, Locale = annotation.Locale, Language = annotation.Language };
 
     /// <summary>Every path to an object, each from its root.</summary>
     internal static Wire.InstancePathsResponse InstancePaths(InstancePaths paths)
@@ -241,7 +277,7 @@ internal static class Rendering
     internal static Wire.ExecuteActionResponse ActionRun(ActionRun run)
     {
         ArgumentNullException.ThrowIfNull(run);
-        var rendered = new Wire.ExecuteActionResponse { FinalTime = run.FinalTime, TraceDropped = run.TraceDropped };
+        var rendered = new Wire.ExecuteActionResponse { FinalTime = run.FinalTime, TraceDropped = run.TraceDropped, UnitSystem = run.UnitSystem ?? string.Empty };
         Values(rendered.Outputs, run.Outputs);
         rendered.Diagnostics.AddRange(Diagnostics(run.Diagnostics));
         Values(rendered.PerformerAttributes, run.PerformerAttributes);
@@ -469,6 +505,7 @@ internal static class Rendering
             Engine = calculation.Standing.Engine,
             Strength = calculation.Standing.Strength,
             Bounds = { Bounds(calculation.Standing) },
+            UnitSystem = calculation.UnitSystem ?? string.Empty,
         };
         if (calculation.Result is { } result)
         {
@@ -493,6 +530,7 @@ internal static class Rendering
             Engine = analysis.Standing.Engine,
             Strength = analysis.Standing.Strength,
             Bounds = { Bounds(analysis.Standing) },
+            UnitSystem = analysis.UnitSystem ?? string.Empty,
         };
         if (analysis.ToolDryRun is { } preview)
         {
@@ -840,6 +878,34 @@ internal static class Rendering
         };
     }
 
+    /// <summary>What a draw.io import made: its edits, what the file left alone, and the notation and model; a dry run answers no model.</summary>
+    internal static Wire.ImportDiagramResponse DiagramImportResult(DiagramImportResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return new Wire.ImportDiagramResponse
+        {
+            View = result.View,
+            Edits =
+            {
+                result.Edits.Select(edit => new Wire.DiagramEdit
+                {
+                    Kind = edit.Kind,
+                    Target = edit.Target,
+                    NewName = edit.NewName ?? string.Empty,
+                    Label = edit.Label ?? string.Empty,
+                    Cell = edit.Cell,
+                }),
+            },
+            Unmatched = { result.Unmatched },
+            Unknown = { result.Unknown },
+            Deleted = { result.Deleted },
+            Notices = { result.Notices },
+            Documents = { result.Documents.Select(document => new Wire.EditedDocument { Name = document.Name, Content = document.Content }) },
+            Content = result.Content ?? string.Empty,
+            ModelHash = result.Model?.Hash ?? string.Empty,
+        };
+    }
+
     /// <summary>An import the model refused, in band: why, and the diagnostics behind it.</summary>
     internal static Wire.ImportDataResponse ImportResult(ModelException refused)
     {
@@ -1043,6 +1109,7 @@ internal static class Rendering
                             HasSize = geometry.HasSize,
                             Collapsed = geometry.Collapsed,
                             Unplaced = geometry.Unplaced,
+                            KeywordHidden = geometry.KeywordHidden,
                         }
                         : null,
                     Style = Style(node.Style),
@@ -1377,7 +1444,7 @@ internal static class Rendering
 
     private static Wire.RenderStyle? Style(ViewStyle? style) => style is null
         ? null
-        : new Wire.RenderStyle { Fill = style.Fill, Line = style.Line, Text = style.Text, Font = style.Font, FontSize = style.FontSize, Bold = style.Bold, Italic = style.Italic };
+        : new Wire.RenderStyle { Fill = style.Fill, Line = style.Line, Text = style.Text, Font = style.Font, FontSize = style.FontSize, Bold = style.Bold, Italic = style.Italic, LineWidth = style.LineWidth };
 
     private static Wire.DocumentValue? OptionalElement(DocumentValue.ElementValue? element) => element is null ? null : Element(element);
 

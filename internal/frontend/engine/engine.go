@@ -155,7 +155,7 @@ func (e *engineIdentities) ElementIdentity(sym *symbols.Symbol) string {
 }
 
 func (e *engineIdentities) ResolveElement(id string, _ *semantics.Model) []*symbols.Symbol {
-	return e.index.LookupQualified(id)
+	return e.index.LookupReported(id)
 }
 
 // typedModel builds the checker-typed model and resolver the runtime and renderer
@@ -492,6 +492,7 @@ func marshalRenderView(model *cachedModel, data view.Data, text string) ([]byte,
 			item.Geometry = &JRenderGeometry{
 				X: node.Geometry.X, Y: node.Geometry.Y, Width: node.Geometry.Width, Height: node.Geometry.Height,
 				HasSize: node.Geometry.HasSize, Collapsed: node.Geometry.Collapsed, Unplaced: node.Geometry.Unplaced,
+				KeywordHidden: node.Geometry.Hidden.Keyword,
 			}
 		}
 		out.Nodes = append(out.Nodes, item)
@@ -525,7 +526,7 @@ func jRenderStyle(style *view.Style) *JRenderStyle {
 		return nil
 	}
 	return &JRenderStyle{
-		Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font,
+		Fill: style.Fill, Line: style.Line, LineWidth: style.LineWidth, Text: style.Text, Font: style.Font,
 		FontSize: style.FontSize, Bold: style.Bold, Italic: style.Italic,
 	}
 }
@@ -1223,7 +1224,7 @@ func documentValueToJSON(idx *symbols.Index, value queryexec.Value) *JDocumentVa
 		return &JDocumentValue{Infinity: &yes}
 	case queryexec.ValueQuantity:
 		quantity, _ := value.Quantity()
-		wire := quantityToProto(&quantity)
+		wire := quantityToProto(&quantity, idx)
 		if wire != nil {
 			wire.ValueType = quantityValueTypeName(value.QuantityKind(), idx)
 		}

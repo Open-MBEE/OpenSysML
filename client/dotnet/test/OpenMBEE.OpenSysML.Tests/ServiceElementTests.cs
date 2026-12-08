@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -98,6 +99,27 @@ public sealed class ServiceElementTests(ServiceFixture services) : IClassFixture
         Assert.Equal([new TypeRef("Typed::T", "partDef")], referencing.TypeFacts.Types);
         Assert.Contains(new Specialization("references", "q", "Typed::Holder::q", "partUsage", "Typed::Holder::q"), referencing.Specializations);
         Assert.Empty(definition.TypeFacts?.Types ?? []);
+    }
+
+    [Theory]
+    [MemberData(nameof(Wires))]
+    public async Task ImpliedRelationshipsAreReadAsElementsOnlyWhenAskedFor(ClientWire wire)
+    {
+        await using var connection = await OpenAsync(wire);
+        var model = await LoadAsync(connection, "package P { action def Shorthand { action a1; action a2; first a1; then a2; } }");
+
+        async Task<IReadOnlyList<ElementRef>> ElementsAsync(string element, string property, bool includeImplied = false) =>
+            (await model.ElementPropertiesAsync(element, [property], includeImplied: includeImplied, cancellationToken: Token)).Find(property)!.Elements;
+
+        var succession = (await ElementsAsync("P::Shorthand", "ownedMember")).Single(member => member.Metaclass == "SuccessionAsUsage");
+        var ends = await ElementsAsync(succession.Id, "connectorEnd");
+        var written = await ElementsAsync(ends[0].Id, "ownedReferenceSubsetting");
+        var implied = await ElementsAsync(ends[0].Id, "ownedReferenceSubsetting", includeImplied: true);
+        var referenced = await ElementsAsync(Assert.Single(implied).Id, "referencedFeature", includeImplied: true);
+
+        Assert.Equal(2, ends.Count);
+        Assert.Empty(written);
+        Assert.Equal(["P::Shorthand::a1"], referenced.Select(feature => feature.QualifiedName));
     }
 
     [Theory]

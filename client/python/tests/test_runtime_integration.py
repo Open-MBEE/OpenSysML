@@ -5,7 +5,7 @@ $OPENSYSML_REQUIRE_SERVICE set, as CI sets it, an absent service fails instead.
 """
 import pytest
 from opensysml import Connection
-from opensysml.errors import ExecutionError
+from opensysml.errors import ExecutionError, SymbolNotFoundError
 from tests.service_gate import skip_or_fail_without_service
 
 @pytest.mark.integration
@@ -76,6 +76,57 @@ class TestRuntimeIntegration:
         assert instance.type_symbol_id == "Test::SimplePart"
         assert instance.id > 0
     
+    def test_get_instance_fetches_what_a_cut_graph_omits(self):
+        """An object the Instantiate graph names but does not hold is fetched
+        by reference, id or path, with the graph below it."""
+        from opensysml.values import InstanceRef
+
+        src = """
+        part def Core { attribute mass : ScalarValues::Integer = 7; }
+        part def Leaf { part core : Core; }
+        part graphRoot { part leaves : Leaf [600]; }
+        """
+        model = self.conn.load_from_content(src)
+        root = model.instantiate("graphRoot")
+        leaves = root["leaves"]
+        omitted = [(i + 1, leaf) for i, leaf in enumerate(leaves) if isinstance(leaf, InstanceRef)]
+        assert omitted, "the graph omits no leaf"
+        position, ref = omitted[-1]
+
+        by_ref = model.get_instance(ref)
+        assert by_ref.id == ref.id and by_ref.type_symbol_id == "Leaf"
+        assert by_ref.core.mass == 7
+        assert by_ref.complete is True and by_ref.cutoffs == []
+        again = model.get_instance(root)
+        assert again.complete is False and [d.code for d in again.cutoffs] == ["graph-object-bound"]
+        assert again.cutoffs[0].message == root.cutoffs[0].message
+        assert model.get_instance(ref.id).core.id == by_ref.core.id
+        by_path = model.get_instance(f"graphRoot.leaves[{position}]")
+        assert by_path.id == ref.id and by_path.core.id == by_ref.core.id
+        assert [str(path) for path in model.instance_paths(ref)] == [f"graphRoot.leaves[{position}]"]
+        with pytest.raises(SymbolNotFoundError):
+            model.get_instance(10 ** 9)
+
+    def test_get_instance_refuses_a_verification_instance(self):
+        """A verification numbers its objects from 1 as the held population
+        does, so its Instance is refused, not read as the held object."""
+        src = """
+        part def Probe { attribute v = 1; assert constraint positive { v > 0 } }
+        part def Held { attribute mass = 7; }
+        part held : Held;
+        """
+        model = self.conn.load_from_content(src)
+        held = model.instantiate("held")
+        validated = self.conn.validate_instance("Probe", model.hash).instances[0]
+        # The population holds another object under the verification's id.
+        assert model.get_instance(validated.id).type_symbol_id != validated.type_symbol_id
+
+        with pytest.raises(ValueError, match="not an object this model holds"):
+            model.get_instance(validated)
+        with pytest.raises(ValueError, match="not an object this model holds"):
+            model.instance_paths(validated)
+        assert model.get_instance(held).mass == 7
+
     def test_instantiate_reports_a_graph_cut_short(self):
         """A recursive type stops the graph, and the instance says where."""
         from opensysml.values import InstanceRef

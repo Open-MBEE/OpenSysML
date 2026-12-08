@@ -96,6 +96,25 @@ func (m *Model) successionEndReference(end *symbols.Symbol) (target *symbols.Sym
 	return target, stated
 }
 
+// SuccessionEndUnresolved reports a succession's minted end whose source or target resolves to nothing:
+// a `first x;` or `then x;` naming no element, as opposed to an end no element stands for yet.
+func (m *Model) SuccessionEndUnresolved(end *symbols.Symbol) bool {
+	i, ok := symbols.ImpliedSuccessionEndIndex(end)
+	if m == nil || !ok || end.OwnerScope == nil {
+		return false
+	}
+	succession := end.OwnerScope.Owner()
+	if succession == nil {
+		return false
+	}
+	owner := m.ownerOf(succession)
+	if owner == nil {
+		return false
+	}
+	ends := m.successionEndsOf(succession, owner)
+	return i < len(ends) && ends[i].Unresolved
+}
+
 // successionEndMultiplicity is the range a `then` succession writes for the generated end sym, as the
 // conversion gives it: the source multiplicity to the source end, the crossing one to the target end.
 func successionEndMultiplicity(sym *symbols.Symbol) *ast.Multiplicity {

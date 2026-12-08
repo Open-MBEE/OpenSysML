@@ -53,6 +53,8 @@ type element struct {
 	// declaredID marks an id that came from an explicit ElementId annotation,
 	// which the notation must state again: it may equal the derived id.
 	declaredID bool
+	// declaredAbout marks that annotation as an `about`-form one, written beside the element and not in its body.
+	declaredAbout bool
 	// local marks a declaration inside an expression body: no member of a
 	// namespace, so it has no qualified name and its id is its position.
 	local bool
@@ -110,39 +112,59 @@ func APIJSONToSysML(data []byte, warn func(string)) ([]byte, error) {
 	return toSysML(graph, warn, true)
 }
 
+// ToNotation converts a graph to notation as ToSysMLWarn does, and names the grammar the notation
+// is written in, "sysml" or "kerml": the one the graph records, else the one it reads as.
+func ToNotation(graph *rdf.Graph, warn func(string)) (notation []byte, language string, err error) {
+	return toNotation(graph, warn, false)
+}
+
 func toSysML(graph *rdf.Graph, warn func(string), owned bool) ([]byte, error) {
+	notation, _, err := toNotation(graph, warn, owned)
+	return notation, err
+}
+
+func toNotation(graph *rdf.Graph, warn func(string), owned bool) ([]byte, string, error) {
+	text, language, err := spellChecked(graph, warn, owned)
+	if language == "" {
+		language = "sysml"
+	}
+	return text, language, err
+}
+
+// spellChecked is the notation of graph and the grammar it records or reads as; "" is a buffer read as SysML.
+func spellChecked(graph *rdf.Graph, warn func(string), owned bool) ([]byte, string, error) {
 	if graph == nil || graph.Len() == 0 {
-		return nil, &UnsupportedError{What: "an empty graph", Note: "nothing to convert"}
+		return nil, "", &UnsupportedError{What: "an empty graph", Note: "nothing to convert"}
 	}
 	if !owned {
 		graph = rdf.NewGraphOf(slices.Clone(graph.Triples()), graph.Prefixes)
 	}
 	if err := checkExtensionNamespace(graph); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if err := checkSupersededPredicates(graph); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if err := checkRemovedNotation(graph); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	metaclasses, err := checkTypes(graph)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if err := checkImpliedIncluded(graph); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if includesImplied(graph) {
 		// The notation has no form for an implied relationship: the model is read as written without them.
 		if err := dropIncludedImplied(graph); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		if warn != nil {
 			warn(ImpliedOmittedNotice)
 		}
 		if metaclasses, err = checkTypes(graph); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 	}
 	// A graph in the normative element form — the toolkit's interchange JSON —
@@ -150,7 +172,7 @@ func toSysML(graph *rdf.Graph, warn func(string), owned bool) ([]byte, error) {
 	// properties and qualified names the decoder reads before anything else.
 	graph, statedNames, err := deriveNormativeGraph(graph, metaclasses)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	graph.Compact()
 	graph, err = rdf.ReconcileCollectionsWithPolicy(graph, func(subject rdf.Term, key string) bool {
@@ -161,18 +183,18 @@ func toSysML(graph *rdf.Graph, warn func(string), owned bool) ([]byte, error) {
 	if err != nil {
 		var malformed *rdf.AnnotationError
 		if errors.As(err, &malformed) {
-			return nil, &UnsupportedError{What: fmt.Sprintf("the annotation json:%s of <%s>", malformed.Key, malformed.Subject), Note: malformed.Note}
+			return nil, "", &UnsupportedError{What: fmt.Sprintf("the annotation json:%s of <%s>", malformed.Key, malformed.Subject), Note: malformed.Note}
 		}
-		return nil, err
+		return nil, "", err
 	}
 	if err := checkLiterals(graph, metaclasses); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if err := checkCardinality(graph); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if err := checkValueFlags(graph); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	graph.Compact()
 	warned := map[string]bool{}
@@ -182,49 +204,50 @@ func toSysML(graph *rdf.Graph, warn func(string), owned bool) ([]byte, error) {
 			warn(message)
 		}
 	}
-	text, unrecorded, err := spellNotation(graph, metaclasses, statedNames, report, "")
+	text, language, unrecorded, err := spellNotation(graph, metaclasses, statedNames, report, "")
 	var unparsed *UnsupportedError
 	if unrecorded && errors.As(err, &unparsed) && unparsed.unparsed {
 		// Notation no grammar is recorded for, which does not read as SysML, is KerML if it reads as that.
-		if kerml, _, kermlErr := spellNotation(graph, metaclasses, statedNames, report, "kerml"); kermlErr == nil {
-			return kerml, nil
+		if kerml, _, _, kermlErr := spellNotation(graph, metaclasses, statedNames, report, "kerml"); kermlErr == nil {
+			return kerml, "kerml", nil
 		}
 	}
-	return text, err
+	return text, language, err
 }
 
 // spellNotation renders graph in the grammar it records, else in the one named, and reports
-// whether it records none. Each fully qualified reference is then shortened while it still resolves.
+// that grammar ("" for a buffer read with no extension) and whether the graph records none. Each fully qualified reference is then shortened while it still resolves.
 func spellNotation(
 	graph *rdf.Graph, metaclasses map[rdf.Term]string, statedNames map[string]bool, report func(string), language string,
-) (notation []byte, unrecorded bool, err error) {
+) (notation []byte, written string, unrecorded bool, err error) {
 	first := newDecoder(graph, metaclasses, statedNames, nil, report)
 	first.unrecordedLanguage = language
 	text, roots, err := first.notation()
 	if err != nil {
-		return nil, false, err
+		return nil, "", false, err
 	}
 	name, ok := first.candidateName(roots)
 	if !ok {
 		name = "<converted>"
 	}
 	unrecorded = name == "<converted>" && language == ""
+	written = strings.TrimPrefix(strings.TrimPrefix(name, "<converted>"), ".")
 	names, _, err := chooseNames(name, first.library, text, first.wanted, nil)
 	if err != nil {
-		return nil, unrecorded, err
+		return nil, "", unrecorded, err
 	}
 	for {
 		d := newDecoder(graph, metaclasses, statedNames, names, report)
 		d.unrecordedLanguage = language
 		if text, _, err = d.notation(); err != nil {
-			return nil, unrecorded, err
+			return nil, "", unrecorded, err
 		}
 		revised, changed, err := chooseNames(name, d.library, text, d.wanted, names)
 		if err != nil {
-			return nil, unrecorded, err
+			return nil, "", unrecorded, err
 		}
 		if !changed {
-			return text, unrecorded, nil
+			return text, written, unrecorded, nil
 		}
 		names = revised
 	}
@@ -646,7 +669,7 @@ func literalDatatypes(metaclass, predicate string) []string {
 	switch {
 	case isIndexProperty(predicate), IsSourceRangeProperty(predicate):
 		return integerLiterals
-	case strings.HasPrefix(name, "is"), name == xHasBody, name == xStatedDefaults, name == xDeclaredID, name == xHasEffect, name == xBracedEffect, name == xConjugatedTyping, name == xSourceMultiplicityBeforeThen,
+	case strings.HasPrefix(name, "is"), name == xHasBody, name == xStatedDefaults, name == xDeclaredID, name == xDeclaredIDAbout, name == xHasEffect, name == xBracedEffect, name == xConjugatedTyping, name == xSourceMultiplicityBeforeThen,
 		name == xNoteOwnLine, name == xNoteTail, name == xNoteTrailing:
 		return booleanLiterals
 	case strings.HasPrefix(predicate, rdf.SysML) && (name == pLowerBound || name == pUpperBound):
@@ -955,6 +978,7 @@ func (d *decoder) readElement(subject rdf.Term) (*element, error) {
 		el.elementID = rdf.EncodeElementID(el.qname)
 	}
 	el.declaredID = d.boolOf(el, rdf.OpenSysML+xDeclaredID)
+	el.declaredAbout = d.boolOf(el, rdf.OpenSysML+xDeclaredIDAbout)
 	el.projectID, _ = d.stringOf(el, rdf.OpenSysML+xProjectID)
 	el.branch, _ = d.stringOf(el, rdf.OpenSysML+xBranch)
 	el.org, _ = d.stringOf(el, rdf.OpenSysML+xOrg)
@@ -1447,6 +1471,10 @@ func (d *decoder) checkReferences() error {
 			// artifact the writer spelled, not a name to write back.
 			continue
 		}
+		if ownershipPredicates[triple.Predicate.Value] && d.ownedConnectorEnd(triple) {
+			// A connector owns its ends whatever identifiers the graph mints: the head writes them.
+			continue
+		}
 		// Only a Membership written as a member — an alias, a `first` — names
 		// its member; a materialized one is an ownership edge, checked as such.
 		if triple.Predicate.Value == rdf.SysML+pMemberElement &&
@@ -1474,6 +1502,11 @@ func (d *decoder) checkReferences() error {
 		if d.metaclass(triple.Subject) == mReferenceSubsetting &&
 			(triple.Predicate.Value == rdf.SysML+pSource ||
 				triple.Predicate.Value == rdf.SysML+pTarget) {
+			continue
+		}
+		if d.metaclass(triple.Subject) == mReferenceSubsetting && d.graph.BoolValue(triple.Object, rdf.SysML+pIsEnd) &&
+			slices.Contains(d.graph.Objects(triple.Object, rdf.SysML+pOwnedRelationship), triple.Subject) {
+			// An end's ReferenceSubsetting restates the end that owns it, which the connector's head writes.
 			continue
 		}
 		// An import's ends restate its owner and what it imports, which may be a library namespace.
@@ -1572,12 +1605,27 @@ func (d *decoder) referencedElement(iri string) (*element, error) {
 			// A flow's end and an assignment's parameter name nothing: the statement writes them.
 			return target, nil
 		}
+		if d.transitionHeadPart(target) {
+			// What a transition's head implies names nothing: the transition writes it.
+			return target, nil
+		}
 		return nil, &UnsupportedError{
 			What: fmt.Sprintf("the element <%s>", target.iri),
 			Note: "it is referenced but carries no sysml:qualifiedName, which is where a reference's name is read from",
 		}
 	}
 	return target, nil
+}
+
+// transitionHeadPart reports an element a transition's head implies, or one nested in such an
+// element: its link, its succession and that succession's ends.
+func (d *decoder) transitionHeadPart(el *element) bool {
+	for ; el != nil && el.owner != nil; el = el.owner {
+		if el.implied && el.owner.metaclass == mTransition {
+			return true
+		}
+	}
+	return false
 }
 
 // libraryStubs finds references into the bundled library, not declarations.
@@ -2010,7 +2058,7 @@ func (d *decoder) printElement(b *strings.Builder, el *element, depth int) error
 					rebuilt = append(rebuilt, child)
 				}
 			}
-			about, err := d.memberNodeAnnotations(rebuilt)
+			about, err := d.memberNodeAnnotations(rebuilt, children)
 			if err != nil {
 				return err
 			}
@@ -2063,12 +2111,7 @@ func (d *decoder) printElement(b *strings.Builder, el *element, depth int) error
 	// follow it, so a parallel state with none has no notation.
 	parallel := d.boolOf(el, rdf.SysML+"isParallel")
 	annotations := d.identityAnnotations(el)
-	if d.aboutWritten[el] {
-		// The body the node is a member of states its identity: a send's own
-		// body would hold the annotation at the position its payload has.
-		annotations = nil
-	}
-	about, err := d.memberNodeAnnotations(children)
+	about, err := d.memberNodeAnnotations(children, children)
 	if err != nil {
 		return err
 	}
@@ -2152,8 +2195,12 @@ func (a identityAnnotation) about(name string) string {
 }
 
 // identityAnnotations re-materializes the identity the graph states as the
-// annotations the notation declares it with, written in the element's body.
+// annotations the notation declares it with, written in the element's body:
+// none where the body the element is a member of states its identity `about` it.
 func (d *decoder) identityAnnotations(el *element) []string {
+	if d.aboutWritten[el] {
+		return nil
+	}
 	var out []string
 	for _, a := range d.identityOf(el) {
 		out = append(out, a.inline())
@@ -2179,13 +2226,25 @@ func (d *decoder) headFeatureAnnotations(feature *element, what string) ([]strin
 // bodilessNodes names the action nodes whose notation takes no body of their own, as a refusal says them.
 var bodilessNodes = map[string]string{mIfAction: "if action", mWhileLoop: "loop", mForLoop: "loop"}
 
-// memberNodeAnnotations writes the identity of each member node taking no body of its own, and of a named assignment or
-// send, `about` it, for the head of the body the members are in: between two members it would end their `then` chain.
-func (d *decoder) memberNodeAnnotations(members []*element) ([]string, error) {
+// memberNodeAnnotations writes `about` it the identity of each member node taking no body of its own, named assignment or
+// send, and named member whose id the graph says was declared so, for the head of the body the siblings are the members of.
+func (d *decoder) memberNodeAnnotations(members, siblings []*element) ([]string, error) {
 	var out []string
 	for _, member := range members {
+		if member.metaclass == mTransition {
+			about, err := d.effectAnnotations(member, siblings)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, about...)
+		}
+		member = d.performedBy(member)
 		form, bodiless := bodilessNodes[member.metaclass]
-		if !bodiless && member.metaclass != mSend && member.metaclass != mAssignment {
+		if !bodiless && member.metaclass != mSend && member.metaclass != mAssignment && !member.declaredAbout {
+			continue
+		}
+		// A name an earlier sibling says is that sibling's: the member states its identity itself, or has no notation.
+		if d.nameSaidEarlier(member, siblings) {
 			continue
 		}
 		about, named := d.aboutAnnotations(member)
@@ -2198,6 +2257,62 @@ func (d *decoder) memberNodeAnnotations(members []*element) ([]string, error) {
 		if len(about) > 0 {
 			d.aboutWritten[member] = true
 			out = append(out, about...)
+		}
+	}
+	return out, nil
+}
+
+// performedBy is the one action a state's subaction membership owns, which its keyword is written ahead of, and
+// any other member itself.
+func (d *decoder) performedBy(member *element) *element {
+	if member.metaclass == mSubaction && len(member.children) == 1 {
+		return member.children[0]
+	}
+	return member
+}
+
+// nameSaidEarlier reports whether a sibling ahead of member declares the name an `about` annotation
+// would say for it, as its name or short name: the annotation would then be about that sibling.
+func (d *decoder) nameSaidEarlier(member *element, siblings []*element) bool {
+	name, ok := d.aboutName(member)
+	if !ok {
+		return false
+	}
+	for _, other := range siblings {
+		other = d.performedBy(other)
+		if other == member {
+			return false
+		}
+		for _, property := range []string{rdf.SysML + pDeclaredName, rdf.SysML + pDeclaredShortName} {
+			if said, named := d.nameOf(other, property); named && nameText(said) == name {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// effectAnnotations writes `about` it the identity of each effect of a named transition whose id the
+// graph says was declared so, by the name the transition gives it; a name an earlier sibling says is that
+// sibling's, and the effects of such a transition state their identity themselves.
+func (d *decoder) effectAnnotations(transition *element, siblings []*element) ([]string, error) {
+	owner, ok := d.aboutName(transition)
+	if !ok || d.nameSaidEarlier(transition, siblings) {
+		return nil, nil
+	}
+	effect, _, _, _, err := d.transitionMembers(transition)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, member := range effect {
+		name, named := d.aboutName(member)
+		if !named || !member.declaredAbout || d.nameSaidEarlier(member, effect) {
+			continue
+		}
+		for _, a := range d.identityOf(member) {
+			d.aboutWritten[member] = true
+			out = append(out, a.about(owner+"::"+name))
 		}
 	}
 	return out, nil
@@ -2218,17 +2333,27 @@ func (d *decoder) aboutAnnotations(el *element) (out []string, named bool) {
 	if len(identity) == 0 {
 		return nil, true
 	}
-	name, ok := d.nameOf(el, rdf.SysML+pDeclaredName)
-	if !ok {
-		name, ok = d.nameOf(el, rdf.SysML+pDeclaredShortName)
-	}
+	name, ok := d.aboutName(el)
 	if !ok {
 		return nil, false
 	}
 	for _, a := range identity {
-		out = append(out, a.about(nameText(name)))
+		out = append(out, a.about(name))
 	}
 	return out, true
+}
+
+// aboutName is the name an `about` annotation says an element by: its name or, failing that, its short name, or
+// the name it inherits where its id was declared `about` it, which then named it so.
+func (d *decoder) aboutName(el *element) (string, bool) {
+	name, ok := d.nameOf(el, rdf.SysML+pDeclaredName)
+	if !ok {
+		name, ok = d.nameOf(el, rdf.SysML+pDeclaredShortName)
+	}
+	if !ok && el.declaredAbout {
+		name, ok = d.nameOf(el, rdf.SysML+pName)
+	}
+	return nameText(name), ok
 }
 
 // identityOf is the identity the notation must declare: a ProjectRef on a scope root,
@@ -2314,8 +2439,19 @@ func (d *decoder) modeDerivedUUID(id, qname, root string) bool {
 // subactionMembershipID reports a StateSubactionMembership whose id derives from the one action it owns —
 // the writer's shape for a bare `entry;` — so its position implies it and no annotation states it.
 func (d *decoder) subactionMembershipID(el *element) bool {
-	return el.metaclass == mSubaction && len(el.children) == 1 &&
-		el.elementID == el.children[0].elementID+rdf.OwningMembershipSuffix
+	if el.metaclass != mSubaction || len(el.children) != 1 {
+		return false
+	}
+	action := el.children[0]
+	if el.elementID == action.elementID+rdf.OwningMembershipSuffix {
+		return true
+	}
+	root := d.rootQNameOf(action)
+	if action.qname == "" || root == "" {
+		return false
+	}
+	pkg := identity.NamespaceOf(rdf.Element + rdf.EncodeElementID(root))
+	return el.elementID == identity.DerivedID(pkg, rdf.EncodeElementID(action.qname)+rdf.OwningMembershipSuffix)
 }
 
 // rootQNameOf is the qualified name of the document root el sits under — the
@@ -4198,6 +4334,12 @@ func (d *decoder) writtenQName(el *element) string {
 	if el.owner != nil && el.owner.metaclass == mSend && slices.Contains(d.parameterChildren(el.owner), el) {
 		return d.writtenQName(el.owner)
 	}
+	// A `for` loop's collection parameter is the sequence its head writes after `in`, so a name
+	// its value spells is written from the loop.
+	if el.owner != nil && el.owner.metaclass == mForLoop && el.metaclass == mReferenceUsage &&
+		!slices.Contains(d.graph.Objects(rdf.IRI(el.owner.iri), rdf.SysML+pLoopVariable), rdf.IRI(el.iri)) {
+		return d.writtenQName(el.owner)
+	}
 	if el.owner != nil && el.owner.owner != nil && d.isNodeMembership(rdf.IRI(el.owner.iri)) {
 		if name, ok := d.nameOf(el, rdf.SysML+pDeclaredName); ok {
 			return d.writtenQName(el.owner.owner) + "::" + naming.Segment(name)
@@ -5170,11 +5312,11 @@ func (d *decoder) namedMember(term rdf.Term) (*element, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	name, ok := d.effectiveName(target)
+	name, ok := d.referableName(target)
 	if !ok {
 		return nil, "", &UnsupportedError{
 			What: fmt.Sprintf("the element <%s>", target.iri),
-			Note: "a feature chain or `first` names it, but it declares no name and takes none from a feature it references or redefines",
+			Note: "a feature chain or `first` names it, but it declares no name or short name and takes none from a feature it references or redefines",
 		}
 	}
 	return target, name, nil
@@ -5196,7 +5338,7 @@ func (d *decoder) spelledName(el *element) string {
 			continue
 		}
 		if cur != nil && naming.PositionalSegment(segment) {
-			effective, ok := d.effectiveName(cur)
+			effective, ok := d.referableName(cur)
 			if ok && effective != name {
 				segment = naming.Segment(effective)
 			} else if ontology.IsAncestorOrSelf(cur.metaclass, mOwningMembership) {
@@ -5213,6 +5355,14 @@ func (d *decoder) spelledName(el *element) string {
 	}
 	slices.Reverse(spelled)
 	return strings.Join(spelled, "::")
+}
+
+// referableName is a name a reference finds el by: the one it answers to, else its short name.
+func (d *decoder) referableName(el *element) (string, bool) {
+	if name, ok := d.effectiveName(el); ok {
+		return name, true
+	}
+	return d.nameOf(el, rdf.SysML+pDeclaredShortName)
 }
 
 // effectiveName is the name el answers to: its declared name, else the one its

@@ -691,3 +691,101 @@ func TestLayoutFoldOnlyNeedsNoPlace(t *testing.T) {
 		}
 	}
 }
+
+func TestStyleOfReadsTheLineWidth(t *testing.T) {
+	m, p := layoutModel(t, `
+		private import DiagramLayout::*;
+		part engine { @Style { line = "#336699"; lineWidth = 2.5; } }
+		part pump { @Style { lineWidth = 4; } }
+	`)
+	site, ok := m.StyleOf(nil, sym(t, p, "engine"))
+	if !ok || site.Style == nil || len(site.Problems) != 0 {
+		t.Fatalf("StyleOf(nil, engine) = %+v, %v", site, ok)
+	}
+	if want := (Style{Line: "#336699", LineWidth: 2.5}); *site.Style != want {
+		t.Errorf("engine style = %+v, want %+v", *site.Style, want)
+	}
+	site, ok = m.StyleOf(nil, sym(t, p, "pump"))
+	if !ok || site.Style == nil || *site.Style != (Style{LineWidth: 4}) {
+		t.Errorf("StyleOf(nil, pump) = %+v, %v, want a line width of 4 alone", site, ok)
+	}
+}
+
+// A line width is a thickness in points: zero and negative widths draw nothing
+// a form can honour, so the style is withheld with the problem.
+func TestStyleOfReportsALineWidthThatIsNotPositive(t *testing.T) {
+	m, p := layoutModel(t, `
+		private import DiagramLayout::*;
+		part engine { @Style { fill = "#FF0000"; lineWidth = 0; } }
+		part pump { @Style { lineWidth = -1.5; } }
+		part valve { @Style { lineWidth = "thick"; } }
+	`)
+	for name, want := range map[string]string{
+		"engine": "lineWidth of Style is not a positive finite number",
+		"pump":   "lineWidth of Style is not a positive finite number",
+		"valve":  "lineWidth of Style is not a constant number",
+	} {
+		site, ok := m.StyleOf(nil, sym(t, p, name))
+		if !ok || site.Style != nil {
+			t.Errorf("StyleOf(nil, %s) = %+v, %v; want the style withheld", name, site, ok)
+			continue
+		}
+		if len(site.Problems) != 1 || !strings.HasSuffix(site.Problems[0].Message, want) {
+			t.Errorf("%s problems = %+v, want %q", name, site.Problems, want)
+		}
+	}
+}
+
+// showKeyword = false hides the «kind» line of the element's box, and like the
+// compartment switches it needs no place.
+func TestLayoutShowKeywordHidesTheKeywordLine(t *testing.T) {
+	m, p := layoutModel(t, `
+		private import DiagramLayout::*;
+		part engine;
+		view bare { expose engine; metadata Layout about engine { showKeyword = false; } }
+		view placed { expose engine; metadata Layout about engine { x = 10; y = 20; showKeyword = false; showParts = false; } }
+		view shown { expose engine; metadata Layout about engine { x = 10; y = 20; showKeyword = true; } }
+		view malformed { expose engine; metadata Layout about engine { x = 10; y = 20; showKeyword = 1; } }
+	`)
+	engine := sym(t, p, "engine")
+	site, ok := m.LayoutOf(sym(t, p, "bare"), engine)
+	if !ok || site.Layout == nil || len(site.Problems) != 0 {
+		t.Fatalf("LayoutOf(bare, engine) = %+v, %v", site, ok)
+	}
+	if want := (HiddenParts{Keyword: true}); !site.Layout.Unplaced || site.Layout.Hidden != want {
+		t.Errorf("bare layout = %+v, want unplaced with the keyword alone hidden", site.Layout)
+	}
+	site, ok = m.LayoutOf(sym(t, p, "placed"), engine)
+	if want := (HiddenParts{Keyword: true, Parts: true}); !ok || site.Layout == nil || site.Layout.Unplaced || site.Layout.Hidden != want {
+		t.Errorf("LayoutOf(placed, engine) = %+v, %v, want placed with the keyword and parts hidden", site, ok)
+	}
+	site, ok = m.LayoutOf(sym(t, p, "shown"), engine)
+	if !ok || site.Layout == nil || site.Layout.Hidden.Any() {
+		t.Errorf("LayoutOf(shown, engine) = %+v, %v, want nothing hidden", site, ok)
+	}
+	site, ok = m.LayoutOf(sym(t, p, "malformed"), engine)
+	if !ok || len(site.Problems) != 1 || !strings.HasSuffix(site.Problems[0].Message, "showKeyword of Layout is not a constant boolean") {
+		t.Errorf("LayoutOf(malformed, engine) = %+v, %v, want the boolean problem", site, ok)
+	}
+}
+
+// A Layout of no extent, or stated past what a drawing reaches, is a problem and places nothing:
+// the routers have no room to draw round such a box.
+func TestLayoutOfReportsABoxNoRouterCanDrawRound(t *testing.T) {
+	for body, want := range map[string]string{
+		"x = 1; y = 2; width = 0; height = 37;": "width and height of Layout must not be 0",
+		"x = 1; y = 2; width = 54; height = 0;": "width and height of Layout must not be 0",
+		"x = 1e300; y = 2;":                     "x of Layout is past the 10000000 a drawing reaches from the origin",
+		"x = 1; y = -20000000;":                 "y of Layout is past the 10000000 a drawing reaches from the origin",
+	} {
+		m, p := layoutModel(t, `
+			private import DiagramLayout::*;
+			part engine { @Layout { `+body+` } }
+		`)
+		engine := sym(t, p, "engine")
+		site, _ := m.LayoutOf(nil, engine)
+		if site == nil || site.Layout != nil || len(site.Problems) != 1 || site.Problems[0].Message != want {
+			t.Errorf("%s: site %+v, want the one problem %q and no Layout", body, site, want)
+		}
+	}
+}

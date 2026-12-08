@@ -1211,6 +1211,10 @@ func (m *Model) metaclassOf(sym *symbols.Symbol) *symbols.Symbol {
 	if sym.Implicit != nil {
 		return m.implicitRelationshipMetaclass(sym)
 	}
+	// `first x;` is the Membership of the member the body starts at (SysML.xtext InitialNodeMember), no feature.
+	if symbols.IsFirstMarker(sym) {
+		return m.kermlMetaclass("Membership")
+	}
 	// A relationship written keyword-first is classified by its own kind in
 	// either language, since no symbol kind distinguishes its forms.
 	if rel, ok := sym.RelationshipDecl(); ok {
@@ -1593,10 +1597,10 @@ func (m *Model) sysmlMetaclass(name string) *symbols.Symbol {
 	if name == "" {
 		return nil
 	}
-	if meta := m.typeByFQN(m.metaclassFQN(sysmlMetaclassPrefix, name)); meta != nil {
+	if meta := m.libraryTypeByFQN(m.metaclassFQN(sysmlMetaclassPrefix, name)); meta != nil {
 		return meta
 	}
-	return m.typeByFQN(name)
+	return m.libraryTypeByFQN(name)
 }
 
 // metaclassFQN is prefix+name, kept per model so that classifying an element builds no name.
@@ -1617,7 +1621,7 @@ func (m *Model) kermlMetaclass(name string) *symbols.Symbol {
 		return nil
 	}
 	for _, prefix := range kermlMetaclassPrefixes {
-		if meta := m.typeByFQN(m.metaclassFQN(prefix, name)); meta != nil {
+		if meta := m.libraryTypeByFQN(m.metaclassFQN(prefix, name)); meta != nil {
 			return meta
 		}
 	}
@@ -1774,7 +1778,7 @@ func (m *Model) Metaclass(name string) *symbols.Symbol {
 	if m == nil || name == "" {
 		return nil
 	}
-	if meta := m.typeByFQN(m.metaclassFQN(sysmlMetaclassPrefix, name)); meta != nil {
+	if meta := m.libraryTypeByFQN(m.metaclassFQN(sysmlMetaclassPrefix, name)); meta != nil {
 		return meta
 	}
 	return m.kermlMetaclass(name)
@@ -1907,23 +1911,17 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 				return out, true
 			}
 		}
-		if owner := m.ownerOf(sym); owner != nil && m.reflectiveMetaclassConforms(owner, "Type") {
-			out = append(out, m.variantFeaturingTypes(sym, owner)...)
-		}
-		if sym.Recorded() {
-			for _, target := range m.RecordedRelationshipTargets(sym, ast.RelFeaturedBy) {
-				if m.reflectiveMetaclassConforms(target, "Type") && !containsElement(out, target) {
-					out = append(out, target)
-				}
+		// The declared types come first and the owning type after, as DerivedFeaturingTypes orders them.
+		for _, target := range m.FeaturingTypes(sym) {
+			if m.reflectiveMetaclassConforms(target, "Type") && !containsElement(out, target) {
+				out = append(out, target)
 			}
-		} else {
-			for _, rel := range RelationshipsOf(sym) {
-				if rel == nil || rel.Kind != ast.RelFeaturedBy {
-					continue
-				}
-				target := m.RelationshipTarget(sym, rel)
-				if target != nil && m.reflectiveMetaclassConforms(target, "Type") && !containsElement(out, target) {
-					out = append(out, target)
+		}
+		// A `member` feature has no FeatureMembership, so its holder does not feature it (KerML 8.3.3.3.4).
+		if owner := m.ownerOf(sym); owner != nil && m.reflectiveMetaclassConforms(owner, "Type") && !m.IsTypeFeatureMember(sym) {
+			for _, implied := range m.variantFeaturingTypes(sym, owner) {
+				if !containsElement(out, implied) {
+					out = append(out, implied)
 				}
 			}
 		}
@@ -2904,7 +2902,7 @@ func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
 		}
 		return ast.DirNone, true
 	}
-	if isWrittenLoopBody(sym) {
+	if isWrittenLoopBody(sym) || isWrittenBranch(sym) {
 		// A loop's body is its parameter (SysML.xtext ActionBodyParameterMember).
 		return ast.DirIn, true
 	}
@@ -3244,11 +3242,58 @@ type reflectiveFeatureFlags struct {
 	isReference bool
 }
 
+// featureFlagsRead holds one symbol's feature flags for the span of a ReflectiveFeatureBooleans
+// call, so the features it reads share one derivation.
+type featureFlagsRead struct {
+	sym       *symbols.Symbol
+	derived   bool
+	isFeature bool
+	isUsage   bool
+	flags     reflectiveFeatureFlags
+}
+
+// ReflectiveFeatureBooleans is ReflectiveFeatureValue for several Boolean features of one
+// symbol, deriving its feature flags once; an entry is nil where the feature is not derived.
+func (m *Model) ReflectiveFeatureBooleans(sym *symbols.Symbol, features ...string) []*bool {
+	out := make([]*bool, len(features))
+	if m == nil || sym == nil {
+		return out
+	}
+	outer := m.flagsRead
+	m.flagsRead = &featureFlagsRead{sym: sym}
+	defer func() { m.flagsRead = outer }()
+	for i, feature := range features {
+		if value, ok := m.reflectiveFeatureValue(sym, feature); ok && value.Kind == symbols.FilterValueBool {
+			out[i] = &value.Bool
+		}
+	}
+	return out
+}
+
+// featureFlagsOf is sym's feature flags, whether it is a feature and whether it is a usage.
+func (m *Model) featureFlagsOf(sym *symbols.Symbol) (flags reflectiveFeatureFlags, isFeature, isUsage bool) {
+	read := m.flagsRead
+	if read == nil || read.sym != sym {
+		if !m.isReflectiveFeature(sym) {
+			return flags, false, false
+		}
+		flags, isUsage = m.reflectiveFeatureFlags(sym)
+		return flags, true, isUsage
+	}
+	if !read.derived {
+		read.derived = true
+		if read.isFeature = m.isReflectiveFeature(sym); read.isFeature {
+			read.flags, read.isUsage = m.reflectiveFeatureFlags(sym)
+		}
+	}
+	return read.flags, read.isFeature, read.isUsage
+}
+
 func (m *Model) reflectiveFeatureBoolean(sym *symbols.Symbol, feature string) (symbols.FilterValue, bool) {
-	if !m.isReflectiveFeature(sym) {
+	flags, isFeature, isUsage := m.featureFlagsOf(sym)
+	if !isFeature {
 		return symbols.FilterValue{}, false
 	}
-	flags, isUsage := m.reflectiveFeatureFlags(sym)
 	switch feature {
 	case "isEnd":
 		_, impliedEnd := symbols.ImpliedConnectorEndIndex(sym)
@@ -3279,6 +3324,10 @@ func (m *Model) reflectiveFeatureBoolean(sym *symbols.Symbol, feature string) (s
 }
 
 func (m *Model) isReflectiveFeature(sym *symbols.Symbol) bool {
+	// A `first x;` marker is registered under a usage kind but is a Membership, no feature.
+	if symbols.IsFirstMarker(sym) {
+		return false
+	}
 	return sym.IsFeature() || m.metaclassConforms(sym, "KerML::Core::Feature")
 }
 

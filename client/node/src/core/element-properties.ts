@@ -11,6 +11,7 @@
  */
 
 import type {
+  ElementProperty as ElementPropertyMessage,
   ElementPropertyValue as ElementPropertyValueMessage,
   ElementRef,
   GetElementPropertiesResponse,
@@ -96,7 +97,7 @@ export class ElementProperty {
   }
 }
 
-/** A document the read left out of the model: one the parser could not read whole, or one declaring a top-level name another document already declares. */
+/** A document the read left out of the model: one the parser could not read whole, one the element form cannot write, or one declaring an element an earlier document declares. */
 export class ExcludedDocument {
   readonly document: string;
   readonly error: string;
@@ -167,24 +168,32 @@ export function propertyValueOf(message: ElementPropertyValueMessage): PropertyV
   }
 }
 
-/** The element a read names, by kind: its qualified name, or an element form id or symbol id. */
-export type ElementLookup = { name: string } | { id: string };
+/** Decodes one property as `GetElementProperties` and a `GetSymbol` naming properties answer it. */
+export function elementPropertyOf(property: ElementPropertyMessage): ElementProperty {
+  return new ElementProperty({
+    name: property.name,
+    definingClass: property.definingClass,
+    many: property.many,
+    derived: property.derived,
+    values: property.values.map(propertyValueOf),
+    unsupported: property.unsupported,
+  });
+}
+
+/**
+ * The element a read names, by kind: its qualified name, or an element form id or symbol id.
+ * `{ element }` states no kind, read as the legacy string is.
+ * `includeImplied` reads the model with its implied relationships included as elements.
+ */
+export type ElementLookup = ({ name: string } | { id: string } | { element: string }) & {
+  includeImplied?: boolean;
+};
 
 /** Decodes a `GetElementPropertiesResponse` the service answered without error. */
 export function elementPropertiesOf(response: GetElementPropertiesResponse): ElementProperties {
   return new ElementProperties(
     elementIdentityOf(response.element),
-    response.properties.map(
-      (property) =>
-        new ElementProperty({
-          name: property.name,
-          definingClass: property.definingClass,
-          many: property.many,
-          derived: property.derived,
-          values: property.values.map(propertyValueOf),
-          unsupported: property.unsupported,
-        }),
-    ),
+    response.properties.map(elementPropertyOf),
     response.excludedDocuments.map(
       (excluded) => new ExcludedDocument({ document: excluded.document, error: excluded.error }),
     ),

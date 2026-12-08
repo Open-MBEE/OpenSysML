@@ -4,9 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"sync"
-	"unicode"
-
-	"golang.org/x/text/width"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -210,7 +207,7 @@ func renderDiagnostics(diags []diag.Diagnostic, src string, locate func(offset i
 		}
 		col := p.Col
 		if p.Col-1 <= len(srcLine) {
-			col = displayWidth(srcLine[:p.Col-1]) + 1
+			col = source.DisplayWidth(srcLine[:p.Col-1]) + 1
 		}
 		head := fmt.Sprintf("%s%d:%d: %s: %s", where, p.Line-baseLine+1, col, severityWithCode(d), d.Message)
 		if origin {
@@ -256,7 +253,7 @@ func exprError(expr, msg string, span source.Span, base int) error {
 	if start > len(expr) {
 		start = len(expr)
 	}
-	return fmt.Errorf("1:%d: %s\n%s\n%s", displayWidth(expr[:start])+1, msg, expr, caretLine(expr, start, span.Len))
+	return fmt.Errorf("1:%d: %s\n%s\n%s", source.DisplayWidth(expr[:start])+1, msg, expr, caretLine(expr, start, span.Len))
 }
 
 // caretLine builds "   ^~~~" under the span starting at byte offset start of
@@ -275,7 +272,7 @@ func caretLine(line string, start, spanLen int) string {
 	}
 	width := 0
 	if end > start {
-		width = displayWidth(line[start:end])
+		width = source.DisplayWidth(line[start:end])
 	}
 	if width < 1 {
 		width = 1
@@ -284,7 +281,7 @@ func caretLine(line string, start, spanLen int) string {
 	lead := line[:start]
 	for {
 		text, rest, tabbed := strings.Cut(lead, "\t")
-		b.WriteString(strings.Repeat(" ", displayWidth(text)))
+		b.WriteString(strings.Repeat(" ", source.DisplayWidth(text)))
 		if !tabbed {
 			break
 		}
@@ -296,24 +293,6 @@ func caretLine(line string, start, spanLen int) string {
 		b.WriteString(strings.Repeat("~", width-1))
 	}
 	return b.String()
-}
-
-// displayWidth is the number of terminal cells s occupies: two for the East
-// Asian wide and fullwidth runes, one for everything else, and none for the
-// combining marks that render on the rune before them.
-func displayWidth(s string) int {
-	cells := 0
-	for _, r := range s {
-		switch {
-		case unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Me, r):
-		case width.LookupRune(r).Kind() == width.EastAsianWide,
-			width.LookupRune(r).Kind() == width.EastAsianFullwidth:
-			cells += 2
-		default:
-			cells++
-		}
-	}
-	return cells
 }
 
 // renderResult produces the printable lines for a submission at the given

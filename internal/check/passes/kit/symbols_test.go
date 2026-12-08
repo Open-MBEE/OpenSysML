@@ -19,7 +19,7 @@ func TestW8DSymbolWalkCachePreservesOrder(t *testing.T) {
 	child.Define("child", childSymbol)
 	root.AddChild(child)
 
-	want := collectSymbols(root)
+	want := symbols.CollectSymbols(root)
 	ctx := NewContext("test.sysml", source.KindSysML, symbols.NewIndex(), nil, Options{}, semantics.NewModel)
 	var got []*symbols.Symbol
 	WalkSymbols(ctx, root, func(sym *symbols.Symbol) {

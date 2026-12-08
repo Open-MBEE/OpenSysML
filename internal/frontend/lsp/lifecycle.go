@@ -22,6 +22,7 @@ func (s *Server) Initialize(ctx context.Context, params *protocol.InitializePara
 		s.applyFormatSettings(options)
 		s.applyHoverSettings(options)
 		s.setHoverMarkdown(clientRendersMarkdownHover(params.Capabilities))
+		s.setFolding(clientFolding(params.Capabilities))
 		s.setCompletionMarkdown(clientRendersMarkdownCompletion(params.Capabilities))
 		s.setCrossDocument(clientAdvertises(params.Capabilities, CrossDocumentCapability))
 		s.mu.Lock()
@@ -65,7 +66,8 @@ func (s *Server) Initialize(ctx context.Context, params *protocol.InitializePara
 				Full:   protocol.Boolean(true),
 				Range:  protocol.Boolean(true),
 			},
-			InlayHintProvider: &protocol.InlayHintOptions{ResolveProvider: new(false)},
+			InlayHintProvider:    &protocol.InlayHintOptions{ResolveProvider: new(false)},
+			FoldingRangeProvider: protocol.Boolean(true),
 			CodeActionProvider: &protocol.CodeActionOptions{
 				CodeActionKinds: []protocol.CodeActionKind{protocol.CodeActionKindQuickFix, identityActionKind},
 			},

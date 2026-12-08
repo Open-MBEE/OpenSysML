@@ -52,6 +52,8 @@ internal static class FakeModels
         Capabilities.EditDocuments,
         Capabilities.ExportGraphs,
         Capabilities.ImportData,
+        Capabilities.ImportDiagram,
+        Capabilities.ImportDiagramStructure,
         Capabilities.CompareResults,
         Capabilities.SymbolMembers,
         Capabilities.SymbolAnnotatingMetadata,

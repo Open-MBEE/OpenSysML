@@ -212,7 +212,7 @@ func (sc *Context) formElements(id string) []*symbols.Symbol {
 		if name, ok := sc.LibraryName(id); ok {
 			// A model declaration named like the library element is not what its normative id names.
 			var library []*symbols.Symbol
-			for _, sym := range LookupNamed(sc.Index, name) {
+			for _, sym := range SpelledBy(sc.Index.LookupLibrary(name), NameSegments(name)) {
 				if sc.Index.Library(sym) {
 					library = append(library, sym)
 				}

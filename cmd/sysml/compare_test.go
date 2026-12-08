@@ -172,7 +172,7 @@ func TestMigrationResultsThroughCLI(t *testing.T) {
 		"with record-run":         {[]string{model, "-compare-results", sidecar, "-record-run", "Group 0"}, "the other checks are made in a run of their own"},
 		"results with convert":    {[]string{model, "-convert", "ttl", "-migration-results", sidecar}, "-migration-results accompanies -migrate"},
 		"results without migrate": {[]string{model, "-migration-results", sidecar}, "-migration-results accompanies -migrate"},
-		"results of a v2 model":   {[]string{model, "-migrate", "sysml", "-migration-results", sidecar}, "is sysml input, which is converted, not migrated"},
+		"results of a v2 model":   {[]string{model, "-migrate", "sysml", "-migration-results", filepath.Join(dir, "unwritten.json")}, "is sysml input, which is converted, not migrated"},
 		"results over the model":  {[]string{simconfigXMI, "-migrate", "sysml", "-o", sidecar, "-migration-results", sidecar}, "-migration-results and -o both name"},
 		"results over the report": {[]string{simconfigXMI, "-migrate", "sysml", "-migration-report", sidecar, "-migration-results", sidecar}, "-migration-results and -migration-report both name"},
 		"results over the input":  {[]string{simconfigXMI, "-migrate", "sysml", "-migration-results", simconfigXMI}, "names the model being migrated"},

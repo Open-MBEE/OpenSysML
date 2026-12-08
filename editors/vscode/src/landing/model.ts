@@ -272,6 +272,7 @@ export function renderResult(view: RenderedView): RenderResult {
           ...(node.geometry.unplaced ? {} : { x: node.geometry.x, y: node.geometry.y }),
           ...(node.geometry.hasSize ? { width: node.geometry.width, height: node.geometry.height } : {}),
           ...(node.geometry.collapsed ? { collapsed: true } : {}),
+          ...(node.geometry.keywordHidden ? { keywordHidden: true } : {}),
         }),
     ...(node.style === undefined ? {} : { style: node.style }),
     ...(node.style?.fill ? { fill: node.style.fill } : {}),

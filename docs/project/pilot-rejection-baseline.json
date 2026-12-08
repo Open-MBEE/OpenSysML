@@ -27,17 +27,17 @@
         "name": "negative-corpus",
         "dir": "tools/referee/reject/testdata/negative",
         "origin": "ours",
-        "files": 356,
-        "digest": "sha256:4a4a17344756c5384562a1afe2626fd7a331e23a2a188b0d43ca5b6c2ff50b71"
+        "files": 366,
+        "digest": "sha256:12e582ef29879434b3fbe32fa706dc42290c921841a49847dde58222a58e4cea"
       }
     ],
     "recorded": "2026-12-03"
   },
   "totals": {
-    "cases": 356,
-    "bothReject": 346,
+    "cases": 366,
+    "bothReject": 350,
     "pilotOnlyRejects": 0,
-    "oursOnlyRejects": 10,
+    "oursOnlyRejects": 16,
     "bothAccept": 0
   },
   "strictOnlyAgreements": [
@@ -63,10 +63,10 @@
     },
     {
       "source": "semantic",
-      "cases": 194,
-      "bothReject": 184,
+      "cases": 204,
+      "bothReject": 188,
       "pilotOnlyRejects": 0,
-      "oursOnlyRejects": 10,
+      "oursOnlyRejects": 16,
       "bothAccept": 0
     },
     {
@@ -2135,6 +2135,115 @@
       "pilotErrors": 1
     },
     {
+      "path": "semantic/k80-subsets-feature-featured-by-standalone-featuring.kerml",
+      "source": "semantic",
+      "rule": "a subsetted feature must be accessible from the subsetting feature's featuring types, a featuring type stated by a `featuring` declaration of its own included (KerML 8.3.3.3.10 validateSubsettingFeaturingTypes over 8.3.3.3.4 deriveFeatureFeaturingType; pilot validateSubsettingFeaturingTypes, which accepts the declaration of its own at the pin, so this case lands in ours-only-rejects).",
+      "mode": "default",
+      "bucket": "ours-only-rejects",
+      "oursErrors": 1,
+      "pilotErrors": 0,
+      "ours": [
+        "line 6: Must be an accessible feature (use dot notation for nesting)"
+      ]
+    },
+    {
+      "path": "semantic/k81-redefines-feature-featured-by-standalone-featuring.kerml",
+      "source": "semantic",
+      "rule": "a redefined feature must be accessible from the redefining feature's featuring types, a featuring type stated by a `featuring` declaration of its own included (KerML 8.3.3.3.10 validateSubsettingFeaturingTypes over 8.3.3.3.4 deriveFeatureFeaturingType; pilot validateSubsettingFeaturingTypes, which accepts the declaration of its own at the pin, so this case lands in ours-only-rejects).",
+      "mode": "default",
+      "bucket": "ours-only-rejects",
+      "oursErrors": 1,
+      "pilotErrors": 0,
+      "ours": [
+        "line 6: v redefines g, but g is not an inherited member of B"
+      ]
+    },
+    {
+      "path": "semantic/k82-reference-to-feature-featured-by-standalone-featuring.kerml",
+      "source": "semantic",
+      "rule": "the result of a feature reference subsets its referent, so the referent must be accessible from the featuring types of the referring context, a featuring type stated by a `featuring` declaration of its own included (KerML 8.3.3.3.10 validateSubsettingFeaturingTypes over the implied Subsetting of 8.3.4.8.5 checkFeatureReferenceExpressionResultSpecialization and 8.3.3.3.4 deriveFeatureFeaturingType; pilot validateSubsettingFeaturingTypes, which accepts the declaration of its own at the pin, so this case lands in ours-only-rejects).",
+      "mode": "default",
+      "bucket": "ours-only-rejects",
+      "oursErrors": 1,
+      "pilotErrors": 0,
+      "ours": [
+        "line 6: Must be an accessible feature (use dot notation for nesting)"
+      ]
+    },
+    {
+      "path": "semantic/k83-connector-end-featured-by-standalone-featuring.kerml",
+      "source": "semantic",
+      "rule": "a connector end reference-subsets its related feature, so the related feature must be accessible from the connector's featuring types, a featuring type stated by a `featuring` declaration of its own included (KerML 8.3.3.3.10 validateSubsettingFeaturingTypes over the ReferenceSubsetting of 8.3.3.3.9 and 8.3.3.3.4 deriveFeatureFeaturingType, and 8.3.4.5.3 checkConnectorTypeFeaturing; pilot validateConnectorTypeFeaturing, which accepts the declaration of its own at the pin, so this case lands in ours-only-rejects).",
+      "mode": "default",
+      "bucket": "ours-only-rejects",
+      "oursErrors": 2,
+      "pilotErrors": 0,
+      "ours": [
+        "line 8: Must be an accessible feature (use dot notation for nesting)",
+        "line 8: Must be an accessible feature (use dot notation for nesting)"
+      ]
+    },
+    {
+      "path": "semantic/k84-reference-to-member-feature-featured-by-standalone-featuring.kerml",
+      "source": "semantic",
+      "rule": "a feature a type holds as a `member` is not featured by that type, so a `featuring` declaration of its own states its only featuring type, and a reference from a type that does not conform to it is not accessible (KerML 8.3.3.3.10 validateSubsettingFeaturingTypes over the implied Subsetting of 8.3.4.8.5 checkFeatureReferenceExpressionResultSpecialization and 8.3.3.3.4 deriveFeatureFeaturingType; pilot validateSubsettingFeaturingTypes, which accepts the declaration of its own at the pin, so this case lands in ours-only-rejects).",
+      "mode": "default",
+      "bucket": "ours-only-rejects",
+      "oursErrors": 1,
+      "pilotErrors": 0,
+      "ours": [
+        "line 6: Must be an accessible feature (use dot notation for nesting)"
+      ]
+    },
+    {
+      "path": "semantic/k85-reference-from-owning-type-to-feature-featured-by-standalone-featuring.kerml",
+      "source": "semantic",
+      "rule": "a feature its owning type features is also featured by the type a `featuring` declaration of its own names, and Feature::isFeaturedWithin asks for all of its featuring types, so a reference from the owning type, which does not conform to the declared one, is not accessible (KerML 8.3.3.3.10 validateSubsettingFeaturingTypes over the implied Subsetting of 8.3.4.8.5 checkFeatureReferenceExpressionResultSpecialization, with 8.3.3.3.4 isFeaturedWithin and deriveFeatureFeaturingType; pilot validateSubsettingFeaturingTypes, which accepts the declaration of its own at the pin, so this case lands in ours-only-rejects).",
+      "mode": "default",
+      "bucket": "ours-only-rejects",
+      "oursErrors": 1,
+      "pilotErrors": 0,
+      "ours": [
+        "line 4: Must be an accessible feature (use dot notation for nesting)"
+      ]
+    },
+    {
+      "path": "semantic/k86-reference-by-feature-gaining-featuring-type-to-feature-also-featured-by-owner.kerml",
+      "source": "semantic",
+      "rule": "a feature that gains a featuring type by a `featuring` declaration of its own can access what that type features only when the type is compatible with every featuring type of the feature it names, and here the named feature is also featured by its owning type (KerML 8.3.3.3.10 validateSubsettingFeaturingTypes over the implied Subsetting of 8.3.4.8.5 checkFeatureReferenceExpressionResultSpecialization, with 8.3.3.3.4 canAccess, isFeaturedWithin and checkFeatureFeatureMembershipTypeFeaturing; pilot validateSubsettingFeaturingTypes).",
+      "mode": "default",
+      "bucket": "both-reject",
+      "oursErrors": 1,
+      "pilotErrors": 1
+    },
+    {
+      "path": "semantic/k87-reference-from-declared-featuring-type-outside-owning-type.kerml",
+      "source": "semantic",
+      "rule": "the owning type of a feature stays one of its featuring types beside the ones it declares, and Feature::isFeaturedWithin asks for all of them, so a reference from a type that conforms to the declared featuring type but not to the owning type is not accessible (KerML 8.3.3.3.10 validateSubsettingFeaturingTypes over the implied Subsetting of 8.3.4.8.5 checkFeatureReferenceExpressionResultSpecialization, with 8.3.3.3.4 isFeaturedWithin and checkFeatureFeatureMembershipTypeFeaturing; pilot validateSubsettingFeaturingTypes).",
+      "mode": "default",
+      "bucket": "both-reject",
+      "oursErrors": 1,
+      "pilotErrors": 1
+    },
+    {
+      "path": "semantic/k88-connector-end-from-declared-featuring-type-outside-owning-type.kerml",
+      "source": "semantic",
+      "rule": "a connector end reference-subsets its related feature, whose owning type stays one of its featuring types beside the ones it declares, so an end in a type that conforms to the declared featuring type but not to the owning type is not accessible (KerML 8.3.3.3.10 validateSubsettingFeaturingTypes over the ReferenceSubsetting of 8.3.3.3.9, with 8.3.3.3.4 isFeaturedWithin and checkFeatureFeatureMembershipTypeFeaturing, and 8.3.4.5.3 checkConnectorTypeFeaturing; pilot validateConnectorTypeFeaturing).",
+      "mode": "default",
+      "bucket": "both-reject",
+      "oursErrors": 1,
+      "pilotErrors": 1
+    },
+    {
+      "path": "semantic/k89-reference-to-chain-featured-by-standalone-featuring-outside-chained-features-type.kerml",
+      "source": "semantic",
+      "rule": "a feature no type owns keeps the featuring types of the first feature it chains beside the one a `featuring` declaration of its own names, and Feature::isFeaturedWithin asks for all of them, so a reference from a type that conforms to the declared type but not to the chained feature's owner is not accessible (KerML 8.3.3.3.4 deriveFeatureFeaturingType and isFeaturedWithin, 8.3.3.3.10 validateSubsettingFeaturingTypes over the implied Subsetting of 8.3.4.8.5 checkFeatureReferenceExpressionResultSpecialization; pilot validateSubsettingFeaturingTypes).",
+      "mode": "default",
+      "bucket": "both-reject",
+      "oursErrors": 1,
+      "pilotErrors": 1
+    },
+    {
       "path": "semantic/s01-action-typed-by-part-def.sysml",
       "source": "semantic",
       "rule": "An action must be typed by action definitions (SysML 7.16 Actions; pilot validateActionUsageType).",
@@ -3450,10 +3559,10 @@
       }
     ],
     "totals": {
-      "cases": 356,
-      "bothReject": 346,
+      "cases": 366,
+      "bothReject": 350,
       "pilotOnlyRejects": 0,
-      "oursOnlyRejects": 10,
+      "oursOnlyRejects": 16,
       "bothAccept": 0
     },
     "note": "no declared correction lies under tools/referee/reject/testdata/negative, so the errata-applied corpus is byte-identical to the published one and both figures coincide"

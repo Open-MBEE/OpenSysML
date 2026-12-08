@@ -206,7 +206,10 @@ func (c *client) ExploreAction(
 	if err := c.requirePerformer(ctx, options.performer); err != nil {
 		return nil, err
 	}
-	req := &pb.ExecuteActionRequest{ModelHash: hash, ActionSymbolId: actionSymbolID, Schedule: policy, PerformerSymbolId: options.performer}
+	if err := c.requireUnitSystem(ctx, options.unitSystem); err != nil {
+		return nil, err
+	}
+	req := &pb.ExecuteActionRequest{ModelHash: hash, ActionSymbolId: actionSymbolID, Schedule: policy, PerformerSymbolId: options.performer, UnitSystem: options.unitSystem}
 	if len(inputs) > 0 {
 		if err := c.requireValueCapabilities(ctx, slices.Collect(maps.Values(inputs))...); err != nil {
 			return nil, err
@@ -245,6 +248,9 @@ func (c *client) ExploreState(
 		opt(&options)
 	}
 	if err := refuseTrace(options.trace, "a trace describes one run, not an exploration"); err != nil {
+		return nil, err
+	}
+	if err := refuseUnitSystem("ExploreState", options.unitSystem); err != nil {
 		return nil, err
 	}
 	policy, err := explorePolicy("ExploreState", options.schedule)

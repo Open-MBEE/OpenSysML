@@ -875,7 +875,7 @@
       "annotations"
     ],
     "form": "mermaid",
-    "artifact": "---\nconfig:\n  fontFamily: \"Helvetica, Arial, sans-serif\"\n  theme: base\n  themeCSS: \".edgeLabel rect { opacity: 1 !important; } .cluster-label .nodeLabel { text-align: center; }\"\n  themeVariables:\n    fontFamily: \"Helvetica, Arial, sans-serif\"\n    fontSize: \"14px\"\n    primaryColor: \"#FFFFFF\"\n    secondaryColor: \"#FFFFFF\"\n    tertiaryColor: \"#FFFFFF\"\n    background: \"#FFFFFF\"\n    primaryBorderColor: \"#181818\"\n    primaryTextColor: \"#000000\"\n    lineColor: \"#181818\"\n    textColor: \"#000000\"\n    noteBkgColor: \"#FEFFDD\"\n    noteBorderColor: \"#181818\"\n    noteTextColor: \"#000000\"\n    clusterBkg: \"#FFFFFF\"\n    clusterBorder: \"#181818\"\n    edgeLabelBackground: \"#FFFFFF\"\ntitle: \"«view» FoldedPorts::wiring\"\n---\n%% FoldedPorts::wiring — interconnection rendering (render asInterconnectionDiagram)\n%% layout: n1 collapsed\nflowchart LR\n  subgraph n0 [\"`*«part def»* **Vehicle**`\"]\n    direction LR\n    subgraph n1 [\"`*«part»* **engine**`\"]\n      direction LR\n      n1_anchor[\" \"]\n      n2(\"`*«port»*\n**fuelIn**`\")\n      n3(\"`*«port»*\n**shaftOut**`\")\n    end\n    subgraph n4 [\"`*«part»* **tank**`\"]\n      direction LR\n      n5(\"`*«port»*\n**fuelOut**`\")\n    end\n    subgraph n6 [\"`*«part»* **wheel**`\"]\n      direction LR\n      n7(\"`*«port»*\n**hub**`\")\n    end\n  end\n  n5 === n2\n  n3 === n7\n  n1_anchor === n5\n  classDef anchor fill:none,stroke:none\n  class n1_anchor anchor\n  linkStyle 0 stroke-width:3px\n  linkStyle 1 stroke-width:3px\n  linkStyle 2 stroke-width:3px\n",
+    "artifact": "---\nconfig:\n  fontFamily: \"Helvetica, Arial, sans-serif\"\n  theme: base\n  themeCSS: \".edgeLabel rect { opacity: 1 !important; } .cluster-label .nodeLabel { text-align: center; }\"\n  themeVariables:\n    fontFamily: \"Helvetica, Arial, sans-serif\"\n    fontSize: \"14px\"\n    primaryColor: \"#FFFFFF\"\n    secondaryColor: \"#FFFFFF\"\n    tertiaryColor: \"#FFFFFF\"\n    background: \"#FFFFFF\"\n    primaryBorderColor: \"#181818\"\n    primaryTextColor: \"#000000\"\n    lineColor: \"#181818\"\n    textColor: \"#000000\"\n    noteBkgColor: \"#FEFFDD\"\n    noteBorderColor: \"#181818\"\n    noteTextColor: \"#000000\"\n    clusterBkg: \"#FFFFFF\"\n    clusterBorder: \"#181818\"\n    edgeLabelBackground: \"#FFFFFF\"\ntitle: \"«view» FoldedPorts::wiring\"\n---\n%% FoldedPorts::wiring — interconnection rendering (render asInterconnectionDiagram)\n%% layout: n1 collapsed\nflowchart LR\n  subgraph n0 [\"`*«part def»* **Vehicle**`\"]\n    direction LR\n    subgraph n1 [\"`*«part»* **engine**`\"]\n      direction LR\n      n1_anchor[\" \"]\n      n1.0[\"fuelIn\"]\n      n1.1[\"shaftOut\"]\n    end\n    subgraph n2 [\"`*«part»* **tank**`\"]\n      direction LR\n      n2.0[\"fuelOut\"]\n    end\n    subgraph n3 [\"`*«part»* **wheel**`\"]\n      direction LR\n      n3.0[\"hub\"]\n    end\n  end\n  n2.0 === n1.0\n  n1.1 === n3.0\n  n1_anchor === n2.0\n  classDef anchor fill:none,stroke:none\n  class n1_anchor anchor\n  linkStyle 0 stroke-width:3px\n  linkStyle 1 stroke-width:3px\n  linkStyle 2 stroke-width:3px\n",
     "nodes": [
       {
         "id": "n0",
@@ -968,7 +968,7 @@
         "collapsed": true
       },
       {
-        "id": "n2",
+        "id": "n1.0",
         "elementId": "FoldedPorts__Vehicle__engine__fuelIn",
         "kind": "port",
         "name": "fuelIn",
@@ -1019,7 +1019,7 @@
         }
       },
       {
-        "id": "n3",
+        "id": "n1.1",
         "elementId": "FoldedPorts__Vehicle__engine__shaftOut",
         "kind": "port",
         "name": "shaftOut",
@@ -1070,7 +1070,7 @@
         }
       },
       {
-        "id": "n4",
+        "id": "n2",
         "elementId": "FoldedPorts__Vehicle__tank",
         "kind": "part",
         "name": "tank",
@@ -1117,13 +1117,13 @@
         }
       },
       {
-        "id": "n5",
+        "id": "n2.0",
         "elementId": "FoldedPorts__Vehicle__tank__fuelOut",
         "kind": "port",
         "name": "fuelOut",
         "type": "",
         "detail": "",
-        "parent": "n4",
+        "parent": "n2",
         "shape": "rounded",
         "fqn": "FoldedPorts::Vehicle::tank::fuelOut",
         "declaredHere": true,
@@ -1168,7 +1168,7 @@
         }
       },
       {
-        "id": "n6",
+        "id": "n3",
         "elementId": "FoldedPorts__Vehicle__wheel",
         "kind": "part",
         "name": "wheel",
@@ -1215,13 +1215,13 @@
         }
       },
       {
-        "id": "n7",
+        "id": "n3.0",
         "elementId": "FoldedPorts__Vehicle__wheel__hub",
         "kind": "port",
         "name": "hub",
         "type": "",
         "detail": "",
-        "parent": "n6",
+        "parent": "n3",
         "shape": "rounded",
         "fqn": "FoldedPorts::Vehicle::wheel::hub",
         "declaredHere": true,
@@ -1269,8 +1269,8 @@
     "edges": [
       {
         "elementId": "FoldedPorts__Vehicle___403",
-        "from": "n5",
-        "to": "n2",
+        "from": "n2.0",
+        "to": "n1.0",
         "label": "",
         "kind": "connection",
         "declaration": {
@@ -1300,8 +1300,8 @@
       },
       {
         "elementId": "FoldedPorts__Vehicle___404",
-        "from": "n3",
-        "to": "n7",
+        "from": "n1.1",
+        "to": "n3.0",
         "label": "",
         "kind": "connection",
         "declaration": {
@@ -1332,7 +1332,7 @@
       {
         "elementId": "FoldedPorts__Vehicle___405",
         "from": "n1",
-        "to": "n5",
+        "to": "n2.0",
         "label": "",
         "kind": "connection",
         "declaration": {

@@ -10,6 +10,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/mcp"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/mcp/catalog"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/usage"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/reference"
 )
 
 const mcpCommand = "sysml-mcp"
@@ -300,7 +301,10 @@ func doc() usage.Doc {
 					"line leaves it unset, as the Running as a service section says. " +
 					"The run bounds every binary reads are:",
 			},
-			Items:      usage.BudgetEnvironment(),
+			Items: append(usage.BudgetEnvironment(), usage.Item{
+				Label: reference.RemoteEnvVar,
+				Text:  "Set to 1 or true to let the reference_lookup and reference_search tools answer about a SysML v2 / KerML release other than the bundled one, downloading it by its tag from the pilot implementation repository on GitHub and caching it under the user cache directory. Unset, the tools use no network.",
+			}),
 			Paragraphs: []string{usage.LegacyPrefixNote, usage.BudgetScopeNote},
 		}, {
 			Title:   "Reporting bugs",

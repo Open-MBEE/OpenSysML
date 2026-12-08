@@ -4,6 +4,7 @@ import (
 	"container/list"
 	"fmt"
 	goruntime "runtime"
+	"slices"
 	"sync"
 
 	checkws "github.com/Open-MBEE/OpenSysML/internal/check/workspace"
@@ -18,7 +19,9 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts/elementform"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -457,4 +460,79 @@ func (c *Cache) insert(hash string, model *CachedModel) {
 	entry := &cacheEntry{key: hash, value: model}
 	elem := c.lruList.PushFront(entry)
 	c.items[hash] = elem
+}
+
+// modelFindings reports the documents taken together as a workspace holding them does: a version
+// of a bundled library file stands in for that file, which the index here holds beside it.
+func modelFindings(idx *symbols.Index, documents []*CachedDocument) []checkws.Finding {
+	return checkws.FindingsStoodIn(idx, textDigests(documents), libraryVersions(idx, documents))
+}
+
+// libraryVersions names, by each document that is a version of a bundled library file, that file.
+// Only a document whose every root has a library package's name is judged, as a model's rarely has.
+func libraryVersions(idx *symbols.Index, documents []*CachedDocument) map[string]string {
+	var versions map[string]string
+	var resolver *resolve.Resolver
+	var sem *semantics.Model
+	for _, d := range documents {
+		if d.Source == nil || !namesLibraryPackages(idx, d.Root) {
+			continue
+		}
+		if resolver == nil {
+			resolver = resolve.New(idx)
+			sem = semantics.NewModel(resolver)
+			resolver.SetModel(sem)
+		}
+		name := d.Source.Name()
+		if library := identity.LibraryVersion(sem, resolver, name); library != "" && library != name {
+			if versions == nil {
+				versions = map[string]string{}
+			}
+			versions[name] = library
+		}
+	}
+	return versions
+}
+
+// namesLibraryPackages reports whether every root of the parsed document is a package a
+// library document of the index declares a package of the name of.
+func namesLibraryPackages(idx *symbols.Index, root *ast.RootNamespace) bool {
+	names, ok := identity.RootPackageNames(root)
+	if !ok || len(names) == 0 {
+		return false
+	}
+	for _, name := range names {
+		if !slices.ContainsFunc(idx.LookupLibrary(name), func(sym *symbols.Symbol) bool {
+			return sym.Kind == symbols.SymbolPackage && idx.IsLibraryDocument(sym.DocName)
+		}) {
+			return false
+		}
+	}
+	return true
+}
+
+// textDigests answers the text digest of each of the documents by name, "" for another:
+// the first of a name, digested once however often it is asked for.
+func textDigests(documents []*CachedDocument) func(doc string) string {
+	var byName map[string]*CachedDocument
+	digests := map[string]string{}
+	return func(doc string) string {
+		if byName == nil {
+			byName = make(map[string]*CachedDocument, len(documents))
+			for _, d := range documents {
+				if d.Source == nil {
+					continue
+				}
+				if _, held := byName[d.Source.Name()]; !held {
+					byName[d.Source.Name()] = d
+				}
+			}
+		}
+		digest, known := digests[doc]
+		if d := byName[doc]; !known && d != nil {
+			digest = symbols.TextDigest(d.Source.Bytes())
+			digests[doc] = digest
+		}
+		return digest
+	}
 }

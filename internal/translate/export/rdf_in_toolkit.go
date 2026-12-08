@@ -172,6 +172,12 @@ func relationshipLike(metaclass string) bool {
 	return ontology.IsAncestorOrSelf(metaclass, "Relationship")
 }
 
+// relationshipEndHolder reports a Relationship whose collapsed properties are the ends it states; a
+// connector or association is a Type too, and its `type` is derived (KerML 8.3.3.3.4 deriveFeatureType).
+func relationshipEndHolder(metaclass string) bool {
+	return relationshipLike(metaclass) && !ontology.IsAncestorOrSelf(metaclass, "Type")
+}
+
 // chainOwnerIndex indexes each FeatureChaining element by the chain feature
 // its owningRelatedElement (or, unstated, its owner) names.
 func chainOwnerIndex(graph *rdf.Graph, meta func(rdf.Term) string) map[string][]rdf.Term {
@@ -333,6 +339,10 @@ func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*r
 	n.orderMembers()
 	n.collapseRelationships()
 	n.collapseLiteralRelationships()
+	deriveControlNodeParts(graph, meta)
+	if err := n.placeUnderControlNodes(); err != nil {
+		return nil, nil, err
+	}
 	if err := n.deriveChainingFeatures(); err != nil {
 		return nil, nil, err
 	}
@@ -789,6 +799,11 @@ func (n *normalizer) deriveSuccessionEnds() {
 		}
 		source, sourceImplied, target, targetWritten := n.successionEnds(subject)
 		previous, next := n.sequencedNeighbours(owner, subject)
+		if target.Value != "" && target == previous {
+			// `then action b;` is listed after the member it introduces, so it sequences from the
+			// member before that one (SysML v2 1.0 § 7.17.4).
+			previous, _ = n.sequencedNeighbours(owner, previous)
+		}
 		if sourceImplied && n.sequencesFrom(source, previous) {
 			source = rdf.Term{}
 		}
@@ -917,7 +932,13 @@ func (n *normalizer) stateMemberIndices() {
 			continue
 		}
 		for i, m := range merged {
-			if !children[m.Value] || n.meta(n.memberMembership[m.Value]) == mResultExpressionMembership {
+			if !children[m.Value] {
+				// A member owned elsewhere (`first start;` names the library's) is here as the plain
+				// Membership naming it, which takes the place.
+				n.indexNamingMemberships(owner, m, i)
+				continue
+			}
+			if n.meta(n.memberMembership[m.Value]) == mResultExpressionMembership || n.transitionLink(m) {
 				continue
 			}
 			n.indexMember(owner, m, i)
@@ -960,6 +981,12 @@ func (n *normalizer) indexMember(owner string, m rdf.Term, i int) {
 	if ms, ok := n.memberMembership[m.Value]; ok {
 		graph.Add(ms, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(i))
 	}
+	n.indexNamingMemberships(owner, m, i)
+}
+
+// indexNamingMemberships states the place of every plain Membership of the owner naming m.
+func (n *normalizer) indexNamingMemberships(owner string, m rdf.Term, i int) {
+	graph := n.graph
 	for _, ms := range graph.Objects(rdf.IRI(owner), rdf.SysML+pOwnedRelationship) {
 		if n.meta(ms) == mMembership && firstIRI(graph, ms, pMemberElement) == m {
 			graph.Add(ms, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(i))
@@ -1021,6 +1048,10 @@ func (n *normalizer) bodiedOwners() map[string]bool {
 		}
 		if flowMetaclasses[meta(owner)] && meta(rdf.IRI(member)) == mPayloadFeature &&
 			meta(memberMembership[member]) == mFeatureMembership {
+			continue
+		}
+		// A message's `from a to b` are the events its head names (SysML v2 1.0 § 8.2.2.16), not a body.
+		if messageParameterEnd(meta(owner), meta(memberMembership[member]), meta(rdf.IRI(member))) {
 			continue
 		}
 		// A transition's `then` succession is its head's target; the chain of `first a.b`, its
@@ -1166,11 +1197,29 @@ func (n *normalizer) nameOf(subject rdf.Term) string {
 	base := ""
 	if owned {
 		base = n.nameOf(owner)
+		node := owner
+		if graph.BoolValue(owner, rdf.OpenSysML+xIsLoopBody) {
+			// A loop's body is the loop's own braces: its members are named under the loop.
+			base = n.nameOf(memberOwner[owner.Value])
+			node = memberOwner[owner.Value]
+		}
+		if m := n.meta(node); m == mIfAction || m == mWhileLoop || m == mForLoop {
+			if _, declared := statedName(graph, node); declared {
+				// `action a while … { … }` is the usage `a` stating the loop: naming.Table places
+				// the loop's members under the statement, the usage's one member.
+				base = naming.Positional(base, 0)
+			}
+		}
 	}
 	name, named := statedName(graph, subject)
 	siblings := roots
 	if owned {
 		siblings = ownerMembers[owner.Value]
+	}
+	if owned && graph.HasProperty(subject, rdf.OpenSysML+xBranchKind) && writtenBranch(graph, subject, n.meta(subject)) {
+		// A branch written as an element is the one member of the branch naming.Table places it in.
+		base = naming.Positional(base, n.bodyPosition(siblings, slices.Index(siblings, subject)))
+		siblings = []rdf.Term{subject}
 	}
 	if !named {
 		if !owned {
@@ -1181,7 +1230,8 @@ func (n *normalizer) nameOf(subject rdf.Term) string {
 		}
 		index := 0
 		for i, sibling := range siblings {
-			if sibling == subject {
+			if sibling == subject && !n.declaredLoopBody(owner, subject) {
+				// A loop's declared body is the one member naming.Table gives the loop.
 				index = n.bodyPosition(siblings, i)
 				break
 			}
@@ -1220,6 +1270,17 @@ func (n *normalizer) headMember(member rdf.Term) bool {
 		flowMetaclasses[n.meta(n.memberOwner[member.Value])]
 }
 
+// declaredLoopBody reports the action a `while` or `for` loop owns as the body it declares
+// (`while c action : A { … }`), which is no braces of the loop's own (xIsLoopBody).
+func (n *normalizer) declaredLoopBody(loop, body rdf.Term) bool {
+	if m := n.meta(loop); m != mWhileLoop && m != mForLoop {
+		return false
+	}
+	return n.meta(n.memberMembership[body.Value]) == mParameterMembership &&
+		n.meta(body) == usageMetaclass[ast.UsageAction] &&
+		!n.graph.BoolValue(body, rdf.OpenSysML+xIsLoopBody)
+}
+
 // bodyPosition is the place naming.Table gives siblings[i]: a body member's among the body members,
 // a flow's payload after them all, and an unnamed end's the place it is listed at.
 func (n *normalizer) bodyPosition(siblings []rdf.Term, i int) int {
@@ -1232,7 +1293,183 @@ func (n *normalizer) bodyPosition(siblings []rdf.Term, i int) int {
 			position++
 		}
 	}
-	return position
+	return position + n.restatementsBefore(siblings[i])
+}
+
+// restatementsBefore counts the Memberships listed ahead of member that restate a member its owner
+// declares — `first a;`, an alias — each taking a place though it adds no member of its own.
+func (n *normalizer) restatementsBefore(member rdf.Term) int {
+	owner, owned := n.memberOwner[member.Value]
+	if !owned {
+		return 0
+	}
+	own := n.memberMembership[member.Value]
+	if n.meta(own) == mSubaction && n.memberOwner[own.Value] == owner {
+		own = n.memberMembership[own.Value]
+	}
+	count := 0
+	for _, membership := range n.graph.Objects(owner, rdf.SysML+pOwnedRelationship) {
+		if membership == own {
+			return count
+		}
+		if n.meta(membership) != mMembership {
+			continue
+		}
+		if restated := firstIRI(n.graph, membership, pMemberElement); n.memberOwner[restated.Value] == owner {
+			count++
+		}
+	}
+	return 0
+}
+
+// placeUnderControlNodes restates the qualified name of every member of a named `if`, `while` or
+// `for` action as the address naming.Table gives it: under the statement, the usage's one member.
+func (n *normalizer) placeUnderControlNodes() error {
+	graph := n.graph
+	nodes := map[string]string{}
+	for _, subject := range graph.Subjects() {
+		if m := n.meta(subject); m != mIfAction && m != mWhileLoop && m != mForLoop {
+			continue
+		}
+		if _, declared := statedName(graph, subject); !declared {
+			continue
+		}
+		if address, ok := statedAddress(graph, subject); ok {
+			nodes[subject.Value] = address
+		}
+	}
+	if err := n.dropNamesThroughUnnamedControlNodes(); err != nil {
+		return err
+	}
+	if len(nodes) == 0 {
+		return nil
+	}
+	placed := map[rdf.Term]string{}
+	for _, subject := range graph.Subjects() {
+		address, ok := statedAddress(graph, subject)
+		if !ok || graph.HasProperty(subject, rdf.OpenSysML+xPositionalName) {
+			continue
+		}
+		moved := false
+		// Ancestors run innermost first, so each insertion leaves the shorter prefixes in place.
+		walked := map[string]bool{subject.Value: true}
+		member := subject
+		for owner, owned := n.memberOwner[subject.Value]; owned; owner, owned = n.memberOwner[owner.Value] {
+			if walked[owner.Value] {
+				return n.ownershipCycle(owner)
+			}
+			walked[owner.Value] = true
+			if prefix, ok := nodes[owner.Value]; ok && strings.HasPrefix(address, prefix+"::") {
+				statement := naming.Positional(prefix, 0)
+				if branch, ok := n.branchIndex(owner, member); ok {
+					// A declared branch of an `if` is the one member of its `then` or `else` place.
+					statement = naming.Positional(statement, branch)
+				}
+				address = statement + address[len(prefix):]
+				moved = true
+			}
+			member = owner
+		}
+		if moved {
+			placed[subject] = address
+		}
+	}
+	if len(placed) == 0 {
+		return nil
+	}
+	graph.RewriteTriples(func(triple *rdf.Triple) bool {
+		address, ok := placed[triple.Subject]
+		if !ok || !isAddressPredicate(triple.Predicate.Value) {
+			return true
+		}
+		if triple.Predicate.Value != rdf.SysML+pQualifiedName {
+			return false
+		}
+		triple.Predicate, triple.Object = rdf.OpenSysMLTerm(xPositionalName), rdf.String(address)
+		return true
+	})
+	return nil
+}
+
+// dropNamesThroughUnnamedControlNodes leaves the qualified name stated through an undeclared `if`,
+// `while` or `for` action to be derived: its effective name (`elseClause`) is no naming.Table address.
+func (n *normalizer) dropNamesThroughUnnamedControlNodes() error {
+	graph := n.graph
+	unnamed := func(subject rdf.Term) bool {
+		if m := n.meta(subject); m != mIfAction && m != mWhileLoop && m != mForLoop {
+			return false
+		}
+		_, declared := statedName(graph, subject)
+		return !declared
+	}
+	derived := map[rdf.Term]bool{}
+	for _, subject := range graph.Subjects() {
+		if !graph.HasProperty(subject, rdf.SysML+pQualifiedName) {
+			continue
+		}
+		walked := map[string]bool{}
+		for member, owned := subject, true; owned; member, owned = n.memberOwner[member.Value] {
+			if walked[member.Value] {
+				return n.ownershipCycle(member)
+			}
+			walked[member.Value] = true
+			if unnamed(member) {
+				derived[subject] = true
+				break
+			}
+		}
+	}
+	if len(derived) == 0 {
+		return nil
+	}
+	graph.RewriteTriples(func(triple *rdf.Triple) bool {
+		return !derived[triple.Subject] || triple.Predicate.Value != rdf.SysML+pQualifiedName
+	})
+	return nil
+}
+
+// branchIndex is the place of member among the branches of the `if` owning it: 0 for the one after
+// the condition, 1 for the `else`; a member that is no branch has none.
+func (n *normalizer) branchIndex(conditional, member rdf.Term) (int, bool) {
+	if n.meta(conditional) != mIfAction {
+		return 0, false
+	}
+	parameters := controlParameters(n.graph, n.meta, conditional)
+	if len(parameters) < 2 {
+		return 0, false
+	}
+	i := slices.Index(parameters[1:], member)
+	return i, i >= 0
+}
+
+// ownershipCycle refuses a document whose memberships make an element its own owner, naming the
+// elements of the cycle from member in owner order.
+func (n *normalizer) ownershipCycle(member rdf.Term) error {
+	cycle := []string{"<" + member.Value + ">"}
+	for owner := n.memberOwner[member.Value]; owner != member; owner = n.memberOwner[owner.Value] {
+		cycle = append(cycle, "<"+owner.Value+">")
+	}
+	return &UnsupportedError{
+		What: fmt.Sprintf("the ownership of %s", cycle[0]),
+		Note: fmt.Sprintf("its owners form a cycle (%s), where no element is among its own owners", strings.Join(append(cycle, cycle[0]), " owned by ")),
+	}
+}
+
+// transitionLink reports the nameless ReferenceUsage a transition owns last through a plain
+// FeatureMembership (transitionLinkMember): no member its body writes, so it takes no place or address.
+func (n *normalizer) transitionLink(member rdf.Term) bool {
+	owner, owned := n.memberOwner[member.Value]
+	if !owned || n.meta(owner) != mTransition || n.meta(member) != mReferenceUsage ||
+		n.meta(n.memberMembership[member.Value]) != mFeatureMembership {
+		return false
+	}
+	for _, stated := range []string{pDeclaredName, pDeclaredShortName, pOwnedRelationship, pDirection} {
+		if n.graph.HasProperty(member, rdf.SysML+stated) {
+			return false
+		}
+	}
+	members := n.ownerMembers[owner.Value]
+	return members[len(members)-1] == member
 }
 
 // stateQualifiedNames writes nameOf onto every element it names.
@@ -1243,7 +1480,10 @@ func (n *normalizer) stateQualifiedNames() {
 		if membershipSubject[subject.Value] || nodeMember[subject.Value] && expressionMetaclasses[m] {
 			continue
 		}
-		if statesAddress(graph, subject) {
+		if statesAddress(graph, subject) || graph.BoolValue(subject, rdf.OpenSysML+xIsLoopBody) {
+			continue
+		}
+		if n.transitionLink(subject) {
 			continue
 		}
 		_, owned := memberOwner[subject.Value]
@@ -1782,7 +2022,7 @@ func (d *defaultDropper) dropsDerivedEdge(subject rdf.Term, local string, object
 		return d.meta(subject) != mTypeFeaturing && !d.featured[subject.Value][object.Value] &&
 			d.impliedIncluded(subject) && d.derivesFeaturingType(subject, object)
 	case "type", "specializes", "subsets", "redefines", "references":
-		return !relationshipLike(d.meta(subject)) && !d.backed[subject.Value][object.Value] && d.impliedIncluded(subject)
+		return !relationshipEndHolder(d.meta(subject)) && !d.backed[subject.Value][object.Value] && d.impliedIncluded(subject)
 	case pArgument:
 		// The argument list is derived from the parameters the expression
 		// owns; the owned structure is what is stated.
@@ -1798,7 +2038,7 @@ func (d *defaultDropper) literalObject(triple rdf.Triple, object rdf.Term) (rdf.
 	json := strings.HasPrefix(triple.Predicate.Value, rdf.AnnotationJSON)
 	if json && (memberCollections[local] || membershipEnds[local] ||
 		derivedCollections(local) && d.impliedIncluded(triple.Subject) ||
-		collapsedProps[local] && !relationshipLike(d.meta(triple.Subject)) && d.impliedIncluded(triple.Subject)) {
+		collapsedProps[local] && !relationshipEndHolder(d.meta(triple.Subject)) && d.impliedIncluded(triple.Subject)) {
 		// A collection restated under json: agrees with the typed triples
 		// only while none is dropped; the derived list is dropped whole instead.
 		return object, false

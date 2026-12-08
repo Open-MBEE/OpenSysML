@@ -199,6 +199,9 @@ func (a *arranger) settleChildren(node *Node, box drawioBox) {
 		gap = drawioNestedPad
 	}
 	origin := drawioBox{X: box.X + drawioNestedPad, Y: box.Y + a.headroom(node) + gap}
+	for _, child := range unplaced {
+		origin.X = math.Max(origin.X, box.X+drawioNestedPad+a.pinReach(child, route.West))
+	}
 	for _, child := range node.Children {
 		if a.settledFirst(child) {
 			origin.Y = math.Max(origin.Y, a.boxes[child.ID].bottom()+gap)
@@ -661,8 +664,8 @@ func (a *arranger) fitted(node *Node) drawioBox {
 	probe.settleChildren(node, corner)
 	right, bottom := 0.0, 0.0
 	for _, child := range node.Children {
-		right = math.Max(right, probe.boxes[child.ID].right()-corner.X)
-		bottom = math.Max(bottom, probe.boxes[child.ID].bottom()-corner.Y)
+		right = math.Max(right, probe.boxes[child.ID].right()+a.pinReach(child, route.East)-corner.X)
+		bottom = math.Max(bottom, probe.boxes[child.ID].bottom()+a.pinReach(child, route.South)-corner.Y)
 	}
 	return drawioBox{Width: math.Max(width, right+drawioNestedPad), Height: math.Max(height, bottom+drawioNestedPad)}
 }
@@ -971,6 +974,20 @@ func (a *arranger) portsRoom(node *Node, sides ...route.Side) float64 {
 		longest = math.Max(longest, room[side])
 	}
 	return longest
+}
+
+// pinReach is how far the port squares on one side of a node reach past its border in a form
+// drawing them outside it, as DOT does: room a container keeps there for a route to leave by.
+func (a *arranger) pinReach(node *Node, side route.Side) float64 {
+	if !a.pixelPins {
+		return 0
+	}
+	for _, port := range a.ports.of(node) {
+		if !port.Geometry.placed() && a.portSide(port) == side {
+			return dotPinSize
+		}
+	}
+	return 0
 }
 
 // portSide is the border a drawn port sits on: the form's choice, else the

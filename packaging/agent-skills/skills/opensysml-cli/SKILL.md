@@ -102,7 +102,8 @@ Add `-json` to any check mode to get one JSON document on stdout: `status` (wors
 ```bash
 sysml model.sysml -convert sysml -o formatted.sysml     # canonical notation
 sysml model.sysml -convert ttl -o model.ttl             # RDF (experimental; a notice goes to stderr)
-sysml model.sysml -convert ttl -include-implied -o m.ttl # with the implied relationships as elements (also api-json, not -interchange)
+sysml model.sysml -convert ttl -include-implied -o m.ttl # with the implied relationships as elements (also api-json, not -interchange); m.ttl.prov.ttl says which constraint requires each
+sysml m.ttl -convert sysml -refuse-unverified-implied   # refuse included implied relationships m.ttl.prov.ttl does not vouch for (default: analyze again and warn of differences)
 sysml model.sysml -render MyModel::structureView -render-form mermaid
 sysml -query 'oslc.where=sysml:name="wheel"' model.sysml
 ```

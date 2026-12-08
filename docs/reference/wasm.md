@@ -163,8 +163,8 @@ declared view's qualified name or the target of a pseudo-view:
 }
 ```
 
-`ports` is optional: empty or `minimal` includes only ports an interconnection edge ends at in
-an interconnection or mixed view, and `full` includes every port. Each node's optional `ports`
+`ports` is optional: empty or `minimal` includes only the ports an interconnection edge ends at and the
+ports a part usage declares itself, in an interconnection or mixed view, and `full` includes every port. Each node's optional `ports`
 array has `id`, `name`, optional `type` and optional `direction`; undirected ports omit the
 direction. An edge's optional
 `fromPort` and `toPort` identify the endpoint ports by those IDs. The response also carries
@@ -346,7 +346,10 @@ The module retains the 16 most recently used models; an evicted hash is evicted 
 `undetermined_value`, `performer`, `big_int_values`, `render_view`, `state_trace`,
 `action_trace`, `render_document`, `render_document_html`, `render_document_asciidoc`,
 `render_document_file_name`, `render_view_form`, `symbol_annotating_metadata`,
-`symbol_lookup_kind`, `symbol_member_direction`, `coordinate_frame_values`, `render_node_shape`.
+`symbol_lookup_kind`, `symbol_member_direction`, `coordinate_frame_values`, `render_node_shape`,
+`symbol_written_facts`. `GetSymbol` there ignores `properties` and `allSupertypes`: the derived reads
+need the full service (`symbol_derived_reads`), as does a read of an element that has no symbol by
+its id.
 
 The `js` build installs one synchronous host surface, `globalThis.sysmlWasm`, with
 `version` and `call(method, paramsJSON)`. The call returns a JSON-RPC envelope string.

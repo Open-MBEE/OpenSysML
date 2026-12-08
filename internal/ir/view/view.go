@@ -14,6 +14,7 @@ package view
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -153,6 +154,8 @@ type Renderer struct {
 	model    *semantics.Model
 	resolver *resolve.Resolver
 	text     SourceText
+	// pictureGuard is the PictureGuard of every rendering made (SetPictureGuard).
+	pictureGuard func(path string) error
 	// treeDepthBound overrides the containment depth bound when set; tests only.
 	treeDepthBound int
 	// depth, when set, overrides the depth every view states (SetDepth).
@@ -431,6 +434,9 @@ type Node struct {
 	// Geometry is where the element is drawn, from the Layout annotation that
 	// positions it in this view; nil leaves the placement to the writer.
 	Geometry *Geometry
+	// Rank is the node's place among the siblings a Rank of the view orders, from 1;
+	// siblings sharing a value share a rank, and 0 is an unranked node, drawn last.
+	Rank int `json:",omitempty"`
 	// Style is how the element is drawn, from the Style annotation colouring it
 	// in this view, or from its verdict; nil leaves the look to the drawing style.
 	Style *Style
@@ -479,6 +485,32 @@ type Port struct {
 	// Inherited marks a port the node's owner has from its type rather than declares:
 	// the notation prefixes its name with `^`.
 	Inherited bool `json:",omitempty"`
+	// Kind is the keyword of a port its node declares, `port` or `abstract port`; empty
+	// for a parameter and for a port the node has from its type. A declared port is
+	// drawn whatever the display shows of the other pins, as any declared member is.
+	Kind string `json:",omitempty"`
+	// AfterChild is the child of the node declared last before a port the node declares,
+	// by its ID, "" when the port is declared before every child the node draws. A
+	// consumer drawing the port as a node of its own places it there among the children.
+	AfterChild string `json:"-"`
+	// Membership is the edge a mixed rendering draws from an owner to a member, for a
+	// port its node declares. No form draws it, the pin being on the node's border; a
+	// consumer drawing the port as a node of its own does.
+	Membership *PortEdge `json:"-"`
+	// Relationships are the edges a mixed rendering draws between a port its node declares
+	// and another element, the port's typing by a definition the rendering draws among
+	// them. No form draws them, a pin naming its type beside it; a consumer drawing the
+	// port as a node of its own does.
+	Relationships []*PortEdge `json:"-"`
+}
+
+// PortEdge is an edge of a port drawn as a pin, ending at the port rather than at its
+// node, which the rendering's edges leave out, and its place among them.
+type PortEdge struct {
+	Edge EdgeData
+	// After is the edge this one follows in the rendering's order, by its ends, kind and
+	// origin, an edge of a pin included. Nil when no edge comes before it.
+	After *EdgeData
 }
 
 // PortDirection is which way a port's values flow.
@@ -612,15 +644,22 @@ type Rendering struct {
 	// Shown is the optional notation elements the view's rendering shows, read
 	// from the rendering the view states; nil is DefaultShown.
 	Shown Shown
+	// Depth is the depth the caller rendered with in place of the view's own, 0 for the view's.
+	Depth int
 	// Canvas is the drawing surface the view states, nil for a view stating
 	// none.
 	Canvas *Canvas
+	// Direction is the flow direction the view's Arrangement states, empty for none;
+	// a direction a rendering is written with takes its place.
+	Direction Direction
 	// Notes are the note boxes drawn on the canvas, anchored to a node or free,
 	// in the order the nodes they annotate are drawn, free ones last.
 	Notes []Note
 	// Pictures are the pictures drawn on the canvas, in the order the view
 	// states them; a later one is drawn over an earlier one it overlaps.
 	Pictures []Picture
+	// PictureGuard refuses a picture's file before anything opens it; nil refuses none.
+	PictureGuard func(path string) error `json:"-"`
 	// Frame is the view frame (§8.2.3.26) drawn round a graph-shaped rendering
 	// of a view; nil for a frameless rendering.
 	Frame *Frame
@@ -637,6 +676,9 @@ type Rendering struct {
 	// IncludedPastFilters is where each included element the view's filter conditions
 	// reject was declared: the walk draws it where it reaches it, by SetIncluded alone.
 	IncludedPastFilters []Origin
+	// includeDrew is set when the included elements changed what the rendering draws:
+	// one the view draws anyway, as a node or as a line, changes nothing.
+	includeDrew bool
 	// depthCut counts the elements a depth bound kept the walk from drawing.
 	depthCut int
 
@@ -711,7 +753,62 @@ func (r *Rendering) Positioned() bool {
 // recognized kind this package does not produce is an *UnsupportedKindError —
 // never another kind's rendering.
 func (r *Renderer) Render(view *symbols.Symbol) (*Rendering, error) {
-	return r.render(view, newDrawn(), false)
+	out, err := r.render(view, newDrawn(), false)
+	if err != nil || len(r.included) == 0 {
+		return out, err
+	}
+	// What the included elements drew is what the view's own rendering lacks.
+	included := r.included
+	r.included = nil
+	own, err := r.render(view, newDrawn(), false)
+	r.included = included
+	if err != nil {
+		return nil, err
+	}
+	out.includeDrew = !out.drawsAs(own)
+	return out, nil
+}
+
+// drawsAs reports whether r draws what other does: the same nodes, edges, cells and annotations,
+// whatever each was asked to include and whatever it reports of what it left out.
+func (r *Rendering) drawsAs(other *Rendering) bool {
+	drawing := func(r *Rendering) *Rendering {
+		return &Rendering{
+			Kind: r.Kind, Roots: r.exposureAside(), Edges: r.Edges, Lanes: r.Lanes, Header: r.Header,
+			Columns: r.Columns, Rows: r.Rows, RowOrigins: r.RowOrigins,
+			Canvas: r.Canvas, Notes: r.Notes, Pictures: r.Pictures, Frame: r.Frame,
+		}
+	}
+	return reflect.DeepEqual(drawing(r), drawing(other))
+}
+
+// exposureAside is the rendering's nodes with the exposure cleared of each pin drawn without
+// it, as portView.of decides under the minimal display: what the pin's exposure adds to a
+// drawing is nothing. Under the full display every pin is drawn, exposed or not.
+func (r *Rendering) exposureAside() []*Node {
+	ports := r.portView(PortsMinimal)
+	out := cloneNodes(r.Roots)
+	var clear func(nodes []*Node)
+	clear = func(nodes []*Node) {
+		for _, node := range nodes {
+			for i := range node.Ports {
+				if !node.Ports[i].Exposed {
+					continue
+				}
+				node.Ports[i].Exposed = false
+				id := node.Ports[i].ID
+				if !slices.ContainsFunc(ports.of(node), func(port Port) bool { return port.ID == id }) {
+					node.Ports[i].Exposed = true
+				}
+			}
+			clear(node.Children)
+			for _, compartment := range node.Compartments {
+				clear(compartment.Rows)
+			}
+		}
+	}
+	clear(out)
+	return out
 }
 
 // Drawn is what the rendering draws, for the edits that apply to it.
@@ -732,7 +829,7 @@ func (r *Renderer) render(view *symbols.Symbol, drawn *Drawn, query bool) (*Rend
 	if err != nil {
 		return nil, err
 	}
-	out := &Rendering{View: r.notationName(view), Kind: kind, Stated: stated, Shown: r.shownOf(view), drawn: drawn, query: query}
+	out := &Rendering{View: r.notationName(view), Kind: kind, Stated: stated, Shown: r.shownOf(view), Depth: r.depth, drawn: drawn, query: query}
 	exposed = r.withIncluded(exposed, out)
 	if filters := r.walkFilters(view); !filters.none() {
 		for _, sym := range r.included {
@@ -781,6 +878,8 @@ func (r *Renderer) render(view *symbols.Symbol, drawn *Drawn, query bool) (*Rend
 	case KindTree, KindInterconnection, KindState, KindAction, KindCase, KindMixed, KindRequirement, KindDefinition, KindPackage:
 		// The graph-shaped kinds are drawn on a canvas; a table or sequence is not.
 		out.Canvas = r.canvasOf(view, out)
+		out.Direction = r.directionOf(view, out)
+		r.noteUnrankedKind(view, kind, out)
 		out.Frame = r.frameOf(view)
 		r.notesOf(view, view, "", out)
 		r.picturesOf(view, out)

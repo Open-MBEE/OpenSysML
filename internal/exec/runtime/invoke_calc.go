@@ -768,81 +768,124 @@ func (ctx *Context) bindCalcParameters(
 	bindings frame,
 	site calcBindingSite,
 ) error {
-	nested, occurrence, open := site.nested, site.occurrence, site.open
+	// The arguments bind before any default is evaluated, so a default reads an
+	// argument whichever of the two parameters is declared first.
+	positions := make([]int, len(shape.Params))
 	positional := 0
 	for i := range shape.Params {
-		param := &shape.Params[i]
 		// An actor binds by name only, so it takes no positional slot: the positional
 		// arguments fall on the other parameters in declaration order.
-		position := -1
-		if !param.IsActor {
-			position = positional
+		positions[i] = -1
+		if !shape.Params[i].IsActor {
+			positions[i] = positional
 			positional++
 		}
-		if param.IsActor && param.Default == 0 {
-			// An actor nothing binds is a feature without a value, not a missing argument.
-			if _, supplied := args.named[param.Name]; !supplied {
-				continue
-			}
+	}
+	for i := range shape.Params {
+		if !args.supplies(shape.Params[i].Name, positions[i]) {
+			continue
 		}
-		defaultScope := ctx.calcScope(param.Owner, shape.Sym, callerScope)
-		binder := ec
-		if nested != nil && param.Owner == shape.Sym {
-			binder = nested
-		} else if site.reads != nil {
-			binder = site.reads(param.Owner, defaultScope)
+		if err := ctx.bindCalcParameterAt(shape, ec, args, callerScope, bindings, site, i, positions[i]); err != nil {
+			return err
 		}
-		var value Value
-		var source string
-		if open[param.Name] && shape.opensRun(i, ctx.model.semantics) {
-			// A feature read passes no arguments: an input whose absence stops the run binds
-			// undetermined (a default reading it is open with it); an optional one binds empty.
-			var count semantics.Range
-			if param.Sym != nil {
-				count = ctx.effectiveFeature(param.Name, param.Sym, shape.Sym).Multiplicity
-			}
-			value, source = undeterminedFeatureValue(fmt.Sprintf("%s binds no value to %s", shape.Label, param.Name), count, param.Sym), "unsupplied"
-		} else {
-			var err error
-			value, source, err = binder.evalIn(defaultScope).bindCalcParameter(shape, param, args, position, nested)
-			if err != nil {
-				return err
-			}
-			// The parameter holds the value bound to it, so that value answers to the
-			// parameter's effective multiplicity as a written one does to its declared one.
-			what := func() string {
-				return fmt.Sprintf("%s: %s for parameter %q", shape.Label, source, param.Name)
-			}
-			decl := shape.paramDecls[i]
-			// An actor states no direction, so the parameter chain does not reach what it
-			// redefines; its range is the one the shape folded along the redeclarations.
-			if decl.Target != nil && param.Sym != nil && !param.IsActor {
-				target := *decl.Target
-				target.mult = ctx.model.semantics.EffectiveParameterRange(param.Sym)
-				decl.Target = &target
-			}
-			if err := decl.check(ctx, &value, what); err != nil {
-				return err
-			}
-			if err := checkFunction(param, &value, what); err != nil {
-				return err
-			}
+	}
+	// A default binds after the defaults it reads, wherever the signature puts the two.
+	for _, i := range shape.DefaultOrder {
+		if args.supplies(shape.Params[i].Name, positions[i]) {
+			continue
 		}
-		bindings.bindParam(i, param.Name, value)
-		if site.bound != nil {
-			site.bound[program.Canonical(bindings.aliases, param.Name)] = true
+		if err := ctx.bindCalcParameterAt(shape, ec, args, callerScope, bindings, site, i, positions[i]); err != nil {
+			return err
 		}
-		if occurrence != nil && occurrence.inst != nil {
-			// A parameter default read `this` earlier, so the occurrence exists
-			// and needs this binding like a run's later defaults do.
-			if err := occurrence.inst.BindFeatureValue(ctx, param.Name, value); err != nil {
-				return fmt.Errorf("%w: bind %s of object #%d: %w",
-					errActionPerformanceOccurrence, param.Name, occurrence.inst.ID, err)
-			}
+	}
+	return nil
+}
+
+// supplies reports whether the arguments bind the parameter named name at position.
+func (args calcArgs) supplies(name string, position int) bool {
+	if position >= 0 && position < len(args.positional) {
+		return true
+	}
+	_, named := args.named[name]
+	return named
+}
+
+// bindCalcParameterAt binds parameter i of shape, which takes positional argument
+// position (-1 for none): to its argument, else to its default.
+func (ctx *Context) bindCalcParameterAt(
+	shape *loadedCalc,
+	ec *EvalContext,
+	args calcArgs,
+	callerScope *symbols.Scope,
+	bindings frame,
+	site calcBindingSite,
+	i, position int,
+) error {
+	nested, occurrence, open := site.nested, site.occurrence, site.open
+	param := &shape.Params[i]
+	if param.IsActor && param.Default == 0 {
+		// An actor nothing binds is a feature without a value, not a missing argument.
+		if _, supplied := args.named[param.Name]; !supplied {
+			return nil
 		}
-		if ec.trace != nil {
-			ec.trace.recordCalcBind(param.Name, value, source)
+	}
+	defaultScope := ctx.calcScope(param.Owner, shape.Sym, callerScope)
+	binder := ec
+	if nested != nil && param.Owner == shape.Sym {
+		binder = nested
+	} else if site.reads != nil {
+		binder = site.reads(param.Owner, defaultScope)
+	}
+	var value Value
+	var source string
+	if open[param.Name] && shape.opensRun(i, ctx.model.semantics) {
+		// A feature read passes no arguments: an input whose absence stops the run binds
+		// undetermined (a default reading it is open with it); an optional one binds empty.
+		var count semantics.Range
+		if param.Sym != nil {
+			count = ctx.effectiveFeature(param.Name, param.Sym, shape.Sym).Multiplicity
 		}
+		value, source = undeterminedFeatureValue(fmt.Sprintf("%s binds no value to %s", shape.Label, param.Name), count, param.Sym), "unsupplied"
+	} else {
+		var err error
+		value, source, err = binder.evalIn(defaultScope).bindCalcParameter(shape, param, args, position, nested)
+		if err != nil {
+			return err
+		}
+		// The parameter holds the value bound to it, so that value answers to the
+		// parameter's effective multiplicity as a written one does to its declared one.
+		what := func() string {
+			return fmt.Sprintf("%s: %s for parameter %q", shape.Label, source, param.Name)
+		}
+		decl := shape.paramDecls[i]
+		// An actor states no direction, so the parameter chain does not reach what it
+		// redefines; its range is the one the shape folded along the redeclarations.
+		if decl.Target != nil && param.Sym != nil && !param.IsActor {
+			target := *decl.Target
+			target.mult = ctx.model.semantics.EffectiveParameterRange(param.Sym)
+			decl.Target = &target
+		}
+		if err := decl.check(ctx, &value, what); err != nil {
+			return err
+		}
+		if err := checkFunction(param, &value, what); err != nil {
+			return err
+		}
+	}
+	bindings.bindParam(i, param.Name, value)
+	if site.bound != nil {
+		site.bound[program.Canonical(bindings.aliases, param.Name)] = true
+	}
+	if occurrence != nil && occurrence.inst != nil {
+		// A parameter default read `this` earlier, so the occurrence exists
+		// and needs this binding like a run's later defaults do.
+		if err := occurrence.inst.BindFeatureValue(ctx, param.Name, value); err != nil {
+			return fmt.Errorf("%w: bind %s of object #%d: %w",
+				errActionPerformanceOccurrence, param.Name, occurrence.inst.ID, err)
+		}
+	}
+	if ec.trace != nil {
+		ec.trace.recordCalcBind(param.Name, value, source)
 	}
 	return nil
 }

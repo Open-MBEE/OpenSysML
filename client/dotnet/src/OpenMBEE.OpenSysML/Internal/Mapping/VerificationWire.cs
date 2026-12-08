@@ -81,7 +81,10 @@ internal static class VerificationWire
             Instances(response.Instances, method, At(path, "instances")),
             ModelWire.Diagnostics(response.Diagnostics),
             ExecutionWire.StandingOf(response.Engine, response.Strength, response.Bounds),
-            response.ToolDryRun is { } preview ? ToolDryRun(preview) : null);
+            response.ToolDryRun is { } preview ? ToolDryRun(preview) : null)
+        {
+            UnitSystem = ExecutionWire.UnitSystemOf(response.UnitSystem),
+        };
 
     /// <summary>Reads a sweep's table.</summary>
     /// <param name="response">The answer.</param>

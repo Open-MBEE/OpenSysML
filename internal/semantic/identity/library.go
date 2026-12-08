@@ -381,7 +381,7 @@ func buildCatalogWithLanguage(
 			c.kinds[name] = idx.DocumentKind(name)
 		}
 	}
-	for _, sym := range collectSymbols(roots) {
+	for _, sym := range symbols.CollectSymbols(roots...) {
 		lang, ok := language(sym)
 		if !ok {
 			continue

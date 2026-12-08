@@ -2,6 +2,7 @@ package passes
 
 import (
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -46,8 +47,10 @@ func (MultiplicityDomainPass) Run(ctx *Context, name string, root *ast.RootNames
 		if !ok || target == nil {
 			return
 		}
+		// A multiplicity has its feature's featuring types (KerML checkMultiplicityTypeFeaturing), so
+		// Base::Anything is matched by itself only, not by every type that conforms to it.
 		for _, context := range cc.featuringContexts(feature) {
-			if cc.featuringContextConforms(target, context) {
+			if context == target || !semantics.IsAnything(context) && cc.featuringContextConforms(target, context) {
 				return
 			}
 		}

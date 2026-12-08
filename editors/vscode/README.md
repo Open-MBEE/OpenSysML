@@ -2,7 +2,7 @@
 
 Syntax highlighting and language support for `.sysml` and `.kerml` files, backed by
 OpenSysML's `sysml-lsp` server: diagnostics, hover, go-to-definition, document
-symbols, typed completion, signature help, inlay hints, code lenses that run a
+symbols, typed completion, signature help, inlay hints, folding, code lenses that run a
 behavior or evaluate a calculation, a live diagram panel, and Markdown rendering
 of native document definitions.
 

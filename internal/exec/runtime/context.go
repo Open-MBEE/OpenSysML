@@ -243,6 +243,8 @@ type Context struct {
 
 	// maxIntegerBits bounds the magnitude, in bits, of one Integer a run computes.
 	maxIntegerBits int64
+	// unitSystem is the unit system computed quantities are reported in, none by default.
+	unitSystem semantics.UnitSystem
 
 	// freeInvocationFrames are the frames of returned calc invocations, kept so a
 	// recursion reuses storage rather than allocating per call.
@@ -1340,15 +1342,20 @@ func (ctx *Context) instanceRoom() error {
 
 // getInstance retrieves an instance by ID.
 func (ctx *Context) getInstance(id int64) (*Instance, bool) {
+	inst, err := ctx.Reach(id)
+	return inst, err == nil && inst != nil
+}
+
+// Reach is Instance saying why an object its id is reserved for could not be
+// made; neither an object nor an error means no object has the id.
+func (ctx *Context) Reach(id int64) (*Instance, error) {
 	if inst, ok := ctx.instances[id]; ok {
-		return inst, true
+		return inst, nil
 	}
 	if r, ok := ctx.requiredOf(id); ok {
-		if inst, err := ctx.requiredMember(r, id); err == nil {
-			return inst, true
-		}
+		return ctx.requiredMember(r, id)
 	}
-	return nil, false
+	return nil, nil
 }
 
 // registerInstance stores an instance in the registry.

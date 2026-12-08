@@ -116,6 +116,8 @@ export interface RenderNode {
   declaredHere?: boolean;
   /** True when the request's `include` drew the node rather than the view; a node the view's own content draws is never marked. */
   included?: boolean;
+  /** The node's place among the siblings a Rank annotation of the view orders, from 1; absent for a node it does not rank. */
+  rank?: number;
   /** The keyword the declaration was written with (`part def`, `port`); with `fqn`. A move asks its new owner to admit it. */
   notation?: string;
   /** The namespaces declaring the node, nearest first, drawn or not; absent with `fqn`, and for a top-level declaration. */
@@ -136,6 +138,8 @@ export interface RenderNode {
   fitted?: boolean;
   /** The model folds the node: the server sends only its boundary ports and pins beneath it, and the panel draws it closed with a `+` mark. */
   collapsed?: boolean;
+  /** The node's `Layout` hides its keyword line (`showKeyword = false`): its name heads its box. */
+  keywordHidden?: boolean;
   /** The colours the requested palette gives the node, `#RRGGBB`, the same its DOT and PlantUML forms take; each absent where the palette leaves it black and white (a sequence participant's border), both under no palette. */
   fill?: string;
   border?: string;
@@ -155,7 +159,7 @@ export interface RenderPort {
   inherited?: boolean;
 }
 
-/** How a Style annotation draws a node or edge: `#RRGGBB` colours and the face, size in points and weight of its text, each absent when unstated. */
+/** How a Style annotation draws a node or edge: `#RRGGBB` colours, the thickness of its outline or line in points and the face, size in points and weight of its text, each absent when unstated. */
 export interface RenderStyle {
   fill?: string;
   line?: string;
@@ -164,6 +168,7 @@ export interface RenderStyle {
   fontSize?: number;
   bold?: boolean;
   italic?: boolean;
+  lineWidth?: number;
 }
 
 /** One waypoint or corner, in the canvas's pixels, y down. */
@@ -250,6 +255,8 @@ export interface RenderResult {
   /** The drawing style the artifact was drawn in; absent from a server predating drawing styles. */
   style?: string;
   stated: string;
+  /** The flow direction the view's Arrangement states (`TB`, `BT`, `LR`, `RL`); absent when it states none. */
+  direction?: string;
   /** The optional notation elements the artifact draws; absent from a server predating them. */
   shown?: string[];
   form: string;

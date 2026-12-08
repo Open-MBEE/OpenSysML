@@ -38,3 +38,4 @@ internal/semantic/metamodel/derived_census_baseline.json                merge=op
 internal/translate/export/testdata/structure_differential_expected.txt  merge=opensysml-cells
 docs/project/api-json-differential/**/*.json                            merge=opensysml-cells
 docs/project/pilot-differential-baseline.json                           merge=opensysml-cells
+tests/corpus/testdata/element_properties_agreement/*.txt                merge=opensysml-cells

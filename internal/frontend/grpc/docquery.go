@@ -56,7 +56,7 @@ func (s *Service) RunDocumentQuery(ctx context.Context, req *pb.RunDocumentQuery
 	// %run-query runs over the session's; Objects answers no rows while none are held.
 	held := s.objects(cached)
 	defer held.lock(ctx)()
-	qctx := held.queryContext()
+	qctx := held.queryContext(ctx)
 	var (
 		program *queryplan.Program
 		inline  *queryplan.Inline
@@ -220,7 +220,7 @@ func (s *Service) RenderDocument(ctx context.Context, req *pb.RenderDocumentRequ
 	// the ones -instantiate created beside it.
 	held := s.objects(cached)
 	defer held.lock(ctx)()
-	qctx := held.queryContext()
+	qctx := held.queryContext(ctx)
 	sym, err := documentSymbol(cached, req.DocumentId)
 	if err != nil {
 		return nil, err
@@ -436,7 +436,7 @@ func documentValue(idx *symbols.Index, value queryexec.Value) *pb.DocumentValue 
 		return &pb.DocumentValue{Kind: &pb.DocumentValue_Infinity{Infinity: true}}
 	case queryexec.ValueQuantity:
 		quantity, _ := value.Quantity()
-		wire := protoconv.QuantityToProto(&quantity)
+		wire := protoconv.QuantityToProto(&quantity, idx)
 		if wire != nil {
 			wire.ValueType = protoconv.QuantityValueTypeName(value.QuantityKind(), idx)
 		}

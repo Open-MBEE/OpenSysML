@@ -75,11 +75,11 @@ func TestRationalValueRoundTripsOverTheWire(t *testing.T) {
 // A quantity's Rational magnitude crosses in rational_magnitude unless a double
 // holds it exactly.
 func TestRationalQuantityMagnitudeCrossesExactly(t *testing.T) {
-	sent := protoconv.QuantityToProto(&runtime.Quantity{Num: ratConst(t, "1/3").Const})
+	sent := protoconv.QuantityToProto(&runtime.Quantity{Num: ratConst(t, "1/3").Const}, nil)
 	if r := sent.GetRationalMagnitude(); r.GetNumerator() != "1" || r.GetDenominator() != "3" {
 		t.Fatalf("rational_magnitude = %v (magnitude %T)", r, sent.GetMagnitude())
 	}
-	exact := protoconv.QuantityToProto(&runtime.Quantity{Num: ratConst(t, "0.25").Const})
+	exact := protoconv.QuantityToProto(&runtime.Quantity{Num: ratConst(t, "0.25").Const}, nil)
 	if m, ok := exact.GetMagnitude().(*pb.Quantity_RealMagnitude); !ok || m.RealMagnitude != 0.25 {
 		t.Errorf("a binary64 magnitude crossed as %v, want real_magnitude 0.25", exact.GetMagnitude())
 	}

@@ -35,7 +35,8 @@ func (m *Model) computeImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbo
 	if fqn == "" {
 		return nil
 	}
-	if target := m.symbolByFQN(fqn); target != nil && target != sym {
+	// The rule names the library's feature, whatever a model namespace of its package's name declares.
+	if target := m.libraryElementByFQN(fqn); target != nil && target != sym {
 		return []*symbols.Symbol{target}
 	}
 	return nil
@@ -749,6 +750,9 @@ type NestedMetaclasses struct {
 	OwnerMembershipMetaclass                                       string
 	OwnerParallel, Composite                                       bool
 	Portion                                                        ast.PortionKind
+	// Control is the control form the usage is written as, which its metaclass alone does not
+	// tell apart for a conditional with and without an else.
+	Control ControlForm
 }
 
 // ImpliedSubsettingFQNForMetaclass is nestedSubsettingFQN for a graph element known by
@@ -760,6 +764,7 @@ func (m *Model) ImpliedSubsettingFQNForMetaclass(n NestedMetaclasses, owner *sym
 	}
 	u.Composite = n.Composite
 	u.Portion = n.Portion
+	u.Control = n.Control
 	switch n.MembershipMetaclass {
 	case "VariantMembership":
 		return ""

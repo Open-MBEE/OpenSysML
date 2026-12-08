@@ -96,6 +96,11 @@ CAPABILITY_RENDER_NODE_SHAPE = "render_node_shape"
 #: state machine as the canonical ``graphs:1`` JSON an external engine is sent.
 CAPABILITY_EXPORT_GRAPHS = "export_graphs"
 CAPABILITY_IMPORT_DATA = "import_data"
+#: The service imports an edited draw.io file of a view (``ImportDiagram``).
+CAPABILITY_IMPORT_DIAGRAM = "import_diagram"
+#: ``ImportDiagram`` honours ``structure``: the file authors the model, its drawn
+#: shapes and lines declared and the elements of its deleted cells deleted.
+CAPABILITY_IMPORT_DIAGRAM_STRUCTURE = "import_diagram_structure"
 CAPABILITY_COMPARE_RESULTS = "compare_results"
 
 #: The ``CheckBehavior`` RPC, which searches every schedule of a behavior for
@@ -144,6 +149,17 @@ CAPABILITY_SYMBOL_LOOKUP_KIND = "symbol_lookup_kind"
 #: to the type the symbol is read through, reversed through a conjugated port.
 CAPABILITY_SYMBOL_MEMBER_DIRECTION = "symbol_member_direction"
 
+#: Populated written facts on ``SymbolInfo``: short name, owner, metaclass, the
+#: individual, composite, reference and end flags, the declared value part, the
+#: owned comments, documentation and textual representations, and what an
+#: annotating element annotates. Without it they read empty.
+CAPABILITY_SYMBOL_WRITTEN_FACTS = "symbol_written_facts"
+
+#: ``GetSymbolRequest.properties`` and ``all_supertypes`` honoured: the named
+#: metamodel properties and the supertype closure are derived for the symbol.
+#: Without it the service answers the symbol with nothing derived.
+CAPABILITY_SYMBOL_DERIVED_READS = "symbol_derived_reads"
+
 #: The ``GetElementProperties`` RPC: the metamodel properties of one element by
 #: their specification names, as the model's API element form spells them.
 #: Without it the service refuses the call with ``UNIMPLEMENTED``.
@@ -157,6 +173,10 @@ CAPABILITY_ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied"
 #: service says nothing of a cut, so ``Instance.complete`` is ``None``.
 CAPABILITY_GRAPH_CUTOFF_WARNINGS = "graph_cutoff_warnings"
 
+#: ``unit_system`` honoured on Evaluate, EvaluateCalc, ExecuteAction and
+#: RunAnalysis: every computed quantity reported in the unit system named.
+CAPABILITY_UNIT_SYSTEM = "unit_system"
+
 #: A valueless feature of a value type as ``Value.unset``, read as
 #: :data:`opensysml.UNSET`. Without it the empty object such a feature materializes
 #: crosses as an instance id, which is indistinguishable from an object of a
@@ -169,6 +189,9 @@ CAPABILITY_UNSET_VALUE = "unset_value"
 CAPABILITY_FEATURE_VALUES = "feature_values"
 # InstancePaths, and the reached_by of an instantiated Instance.
 CAPABILITY_INSTANCE_PATHS = "instance_paths"
+#: The ``GetInstance`` RPC, which answers the graph of an object the service
+#: already holds, by id or by path: how to read on from an ``InstanceRef``.
+CAPABILITY_INSTANCE_FETCH = "instance_fetch"
 
 #: The ``ApplyEdits`` RPC, which edits a loaded model's own source and hands back
 #: the edited notation. Without it the service refuses edits with

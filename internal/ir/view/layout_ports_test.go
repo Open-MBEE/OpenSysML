@@ -56,25 +56,27 @@ func TestLayoutSizedTypedPortsAreThePartsPins(t *testing.T) {
 	}
 }
 
-// Ports a part declares, drawn as its members, whose Layouts are the source tool's rectangles:
+// Ports a part declares, pins of it as those it has from a definition are, whose Layouts are the source tool's rectangles:
 // each is the square on the side of its part nearest the rectangle's centre — the right border
 // it straddles, the left border, and the bottom border nearest a centre inside the nested part
 // — and the connector's route is led on to the squares.
 func TestLayoutSizedDeclaredPortsArePinsOnTheirOwnersBorder(t *testing.T) {
 	rendering := render(t, "layout-ports.sysml", "LayoutPorts::declared")
-	dot, err := rendering.DOT()
+	// The sensor's port ends no connector: the full display draws it.
+	dot, err := rendering.DOTWith(Options{Ports: PortsFull})
 	if err != nil {
 		t.Fatal(err)
 	}
 	boxes, ends := pinnedBoxes(t, dot), routeEndsAt(t, dot)
-	out := child(t, rendering, "LayoutPorts::Bench::supply", "outlet").ID
-	in := child(t, rendering, "LayoutPorts::Bench::instrument", "inlet").ID
-	probe := findNode(t, rendering.Roots, "probe").ID
+	out := pinOf(t, rendering, "LayoutPorts::Bench::supply", "outlet")
+	in := pinOf(t, rendering, "LayoutPorts::Bench::instrument", "inlet")
+	probe := pinOf(t, rendering, "sensor", "probe")
 	portSquare(t, boxes, out, Point{X: 240 + dotPinSize/2, Y: 78})
 	portSquare(t, boxes, in, Point{X: 400 - dotPinSize/2, Y: 60})
 	portSquare(t, boxes, probe, Point{X: 565, Y: 180 + dotPinSize/2})
 	clusters := clusterBoxes(t, dot)
-	supply, instrument := clusters[findNode(t, rendering.Roots, "LayoutPorts::Bench::supply").ID], clusters[findNode(t, rendering.Roots, "LayoutPorts::Bench::instrument").ID]
+	// The supply, its port a pin, has no member left: a plain node, not a cluster.
+	supply, instrument := boxes[findNode(t, rendering.Roots, "LayoutPorts::Bench::supply").ID], clusters[findNode(t, rendering.Roots, "LayoutPorts::Bench::instrument").ID]
 	if supply.low.X != 40 || supply.high.X != 240 || instrument.low.X != 400 || instrument.high.X != 700 {
 		t.Errorf("owners moved: supply %v, instrument %v", supply, instrument)
 	}
@@ -183,4 +185,17 @@ func TestANestedSizedPortAttachesToItsParentsSquare(t *testing.T) {
 	if outer, inner := boxes[bus.ID], boxes[lane.ID]; math.Abs(inner.high.X-outer.low.X) > 0.5 {
 		t.Errorf("the nested square %v does not touch the outer square %v", inner, outer)
 	}
+}
+
+// Layouts that place declared ports and nothing else still place the drawing: each port's
+// square is centred where its Layout puts it, its part boxed round it.
+func TestLayoutsOfDeclaredPortsAlonePlaceTheDrawing(t *testing.T) {
+	rendering := render(t, "layout-ports.sysml", "LayoutPorts::portsAlone")
+	dot, err := rendering.DOT()
+	if err != nil {
+		t.Fatal(err)
+	}
+	boxes := pinnedBoxes(t, dot)
+	portSquare(t, boxes, pinOf(t, rendering, "LayoutPorts::Bench::supply", "outlet"), Point{X: 240, Y: 78})
+	portSquare(t, boxes, pinOf(t, rendering, "LayoutPorts::Bench::instrument", "inlet"), Point{X: 400, Y: 60})
 }

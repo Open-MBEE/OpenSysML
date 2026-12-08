@@ -27,6 +27,7 @@ const (
 	SysMLService_Evaluate_FullMethodName             = "/sysml.SysMLService/Evaluate"
 	SysMLService_Instantiate_FullMethodName          = "/sysml.SysMLService/Instantiate"
 	SysMLService_InstancePaths_FullMethodName        = "/sysml.SysMLService/InstancePaths"
+	SysMLService_GetInstance_FullMethodName          = "/sysml.SysMLService/GetInstance"
 	SysMLService_ExecuteAction_FullMethodName        = "/sysml.SysMLService/ExecuteAction"
 	SysMLService_ExecuteState_FullMethodName         = "/sysml.SysMLService/ExecuteState"
 	SysMLService_Convert_FullMethodName              = "/sysml.SysMLService/Convert"
@@ -51,6 +52,7 @@ const (
 	SysMLService_RenderView_FullMethodName           = "/sysml.SysMLService/RenderView"
 	SysMLService_ExportGraphs_FullMethodName         = "/sysml.SysMLService/ExportGraphs"
 	SysMLService_ImportData_FullMethodName           = "/sysml.SysMLService/ImportData"
+	SysMLService_ImportDiagram_FullMethodName        = "/sysml.SysMLService/ImportDiagram"
 	SysMLService_CompareResults_FullMethodName       = "/sysml.SysMLService/CompareResults"
 )
 
@@ -81,6 +83,9 @@ type SysMLServiceClient interface {
 	// population holds, aliases through connector ends and references included.
 	// Reported as the "instance_paths" capability.
 	InstancePaths(ctx context.Context, in *InstancePathsRequest, opts ...grpc.CallOption) (*InstancePathsResponse, error)
+	// The graph of an object the service already holds, by id or by path; it
+	// creates no root. Reported as the "instance_fetch" capability.
+	GetInstance(ctx context.Context, in *GetInstanceRequest, opts ...grpc.CallOption) (*GetInstanceResponse, error)
 	ExecuteAction(ctx context.Context, in *ExecuteActionRequest, opts ...grpc.CallOption) (*ExecuteActionResponse, error)
 	ExecuteState(ctx context.Context, in *ExecuteStateRequest, opts ...grpc.CallOption) (*ExecuteStateResponse, error)
 	// Convert a model between the representations OpenSysML writes — SysML
@@ -178,6 +183,9 @@ type SysMLServiceClient interface {
 	// value set, one it inherits is redefined with the value; a dry run reports the
 	// values without changing the model. Reported as the "import_data" capability.
 	ImportData(ctx context.Context, in *ImportDataRequest, opts ...grpc.CallOption) (*ImportDataResponse, error)
+	// Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+	// dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
+	ImportDiagram(ctx context.Context, in *ImportDiagramRequest, opts ...grpc.CallOption) (*ImportDiagramResponse, error)
 	// Run every configuration a SysML v1 tool's results sidecar indexes, as
 	// `sysml -compare-results` does, and table the tool's and OpenSysML's min,
 	// mean, p50, p90 and max of each observable with their relative difference.
@@ -267,6 +275,16 @@ func (c *sysMLServiceClient) InstancePaths(ctx context.Context, in *InstancePath
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(InstancePathsResponse)
 	err := c.cc.Invoke(ctx, SysMLService_InstancePaths_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sysMLServiceClient) GetInstance(ctx context.Context, in *GetInstanceRequest, opts ...grpc.CallOption) (*GetInstanceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetInstanceResponse)
+	err := c.cc.Invoke(ctx, SysMLService_GetInstance_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -513,6 +531,16 @@ func (c *sysMLServiceClient) ImportData(ctx context.Context, in *ImportDataReque
 	return out, nil
 }
 
+func (c *sysMLServiceClient) ImportDiagram(ctx context.Context, in *ImportDiagramRequest, opts ...grpc.CallOption) (*ImportDiagramResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ImportDiagramResponse)
+	err := c.cc.Invoke(ctx, SysMLService_ImportDiagram_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *sysMLServiceClient) CompareResults(ctx context.Context, in *CompareResultsRequest, opts ...grpc.CallOption) (*CompareResultsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CompareResultsResponse)
@@ -550,6 +578,9 @@ type SysMLServiceServer interface {
 	// population holds, aliases through connector ends and references included.
 	// Reported as the "instance_paths" capability.
 	InstancePaths(context.Context, *InstancePathsRequest) (*InstancePathsResponse, error)
+	// The graph of an object the service already holds, by id or by path; it
+	// creates no root. Reported as the "instance_fetch" capability.
+	GetInstance(context.Context, *GetInstanceRequest) (*GetInstanceResponse, error)
 	ExecuteAction(context.Context, *ExecuteActionRequest) (*ExecuteActionResponse, error)
 	ExecuteState(context.Context, *ExecuteStateRequest) (*ExecuteStateResponse, error)
 	// Convert a model between the representations OpenSysML writes — SysML
@@ -647,6 +678,9 @@ type SysMLServiceServer interface {
 	// value set, one it inherits is redefined with the value; a dry run reports the
 	// values without changing the model. Reported as the "import_data" capability.
 	ImportData(context.Context, *ImportDataRequest) (*ImportDataResponse, error)
+	// Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+	// dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
+	ImportDiagram(context.Context, *ImportDiagramRequest) (*ImportDiagramResponse, error)
 	// Run every configuration a SysML v1 tool's results sidecar indexes, as
 	// `sysml -compare-results` does, and table the tool's and OpenSysML's min,
 	// mean, p50, p90 and max of each observable with their relative difference.
@@ -685,6 +719,9 @@ func (UnimplementedSysMLServiceServer) Instantiate(context.Context, *Instantiate
 }
 func (UnimplementedSysMLServiceServer) InstancePaths(context.Context, *InstancePathsRequest) (*InstancePathsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method InstancePaths not implemented")
+}
+func (UnimplementedSysMLServiceServer) GetInstance(context.Context, *GetInstanceRequest) (*GetInstanceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetInstance not implemented")
 }
 func (UnimplementedSysMLServiceServer) ExecuteAction(context.Context, *ExecuteActionRequest) (*ExecuteActionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ExecuteAction not implemented")
@@ -757,6 +794,9 @@ func (UnimplementedSysMLServiceServer) ExportGraphs(context.Context, *ExportGrap
 }
 func (UnimplementedSysMLServiceServer) ImportData(context.Context, *ImportDataRequest) (*ImportDataResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ImportData not implemented")
+}
+func (UnimplementedSysMLServiceServer) ImportDiagram(context.Context, *ImportDiagramRequest) (*ImportDiagramResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImportDiagram not implemented")
 }
 func (UnimplementedSysMLServiceServer) CompareResults(context.Context, *CompareResultsRequest) (*CompareResultsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CompareResults not implemented")
@@ -922,6 +962,24 @@ func _SysMLService_InstancePaths_Handler(srv interface{}, ctx context.Context, d
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(SysMLServiceServer).InstancePaths(ctx, req.(*InstancePathsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SysMLService_GetInstance_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetInstanceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SysMLServiceServer).GetInstance(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SysMLService_GetInstance_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SysMLServiceServer).GetInstance(ctx, req.(*GetInstanceRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1358,6 +1416,24 @@ func _SysMLService_ImportData_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SysMLService_ImportDiagram_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImportDiagramRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SysMLServiceServer).ImportDiagram(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SysMLService_ImportDiagram_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SysMLServiceServer).ImportDiagram(ctx, req.(*ImportDiagramRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _SysMLService_CompareResults_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CompareResultsRequest)
 	if err := dec(in); err != nil {
@@ -1414,6 +1490,10 @@ var SysMLService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "InstancePaths",
 			Handler:    _SysMLService_InstancePaths_Handler,
+		},
+		{
+			MethodName: "GetInstance",
+			Handler:    _SysMLService_GetInstance_Handler,
 		},
 		{
 			MethodName: "ExecuteAction",
@@ -1510,6 +1590,10 @@ var SysMLService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ImportData",
 			Handler:    _SysMLService_ImportData_Handler,
+		},
+		{
+			MethodName: "ImportDiagram",
+			Handler:    _SysMLService_ImportDiagram_Handler,
 		},
 		{
 			MethodName: "CompareResults",

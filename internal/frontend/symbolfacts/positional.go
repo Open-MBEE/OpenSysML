@@ -215,6 +215,15 @@ func (sc *Context) LookupID(id string) []*symbols.Symbol {
 	if len(found) > 0 {
 		return found
 	}
+	// A library element is reported under its name, which a model namespace of its package's name may not read.
+	for _, sym := range slices.Concat(sc.Index.LookupLibrary(naming.Recorded(id)), sc.Index.LookupLibrary(id)) {
+		if !slices.Contains(found, sym) && sc.Index.Library(sym) && sc.ElementIdentity(sym) == id {
+			found = append(found, sym)
+		}
+	}
+	if len(found) > 0 {
+		return found
+	}
 	if syms := sc.formElements(id); len(syms) > 0 {
 		return syms
 	}
