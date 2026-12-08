@@ -9,7 +9,7 @@ import (
 // starting with it reads the loaded declaration, in every form a root takes, and not the library's.
 func TestValidateWarnsThatARootOfALibraryNameIsTheOneRead(t *testing.T) {
 	binary := buildCLI(t)
-	const warning = "` has the name of a standard library package: names starting with it resolve to this declaration here, and another tool may resolve them to the library's"
+	const warning = "` has the name of a standard library package: a name starting with it that no nearer declaration or import answers resolves to this declaration here, and another tool may resolve it to the library's"
 	for _, tc := range []struct {
 		name, root, decl, own, library string
 	}{
@@ -30,4 +30,15 @@ func TestValidateWarnsThatARootOfALibraryNameIsTheOneRead(t *testing.T) {
 			wantReport(t, got, 2, "warning[library-root-name]", "unresolved reference: "+tc.library)
 		})
 	}
+}
+
+// The warning speaks of names no nearer declaration or import answers: one that does is read first.
+func TestValidateReadsANearerNameBeforeARootOfALibraryName(t *testing.T) {
+	binary := buildCLI(t)
+	const model = "package ScalarValues { part def Mine; }\npackage Other { package ScalarValues { part def Theirs; } }\n" +
+		"package Use { private import Other::*; part x : ScalarValues::"
+	got := checkFiles(t, binary, map[string]string{"m.sysml": model + "Theirs; }\n"}, "-validate")
+	wantReport(t, got, 0, "that no nearer declaration or import answers resolves to this declaration here", "no errors")
+	got = checkFiles(t, binary, map[string]string{"m.sysml": model + "Mine; }\n"}, "-validate")
+	wantReport(t, got, 2, "warning[library-root-name]", "unresolved reference: ScalarValues::Mine")
 }

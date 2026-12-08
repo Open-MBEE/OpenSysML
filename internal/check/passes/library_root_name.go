@@ -39,7 +39,7 @@ func (LibraryRootNamePass) Run(ctx *Context, name string, root *ast.RootNamespac
 					diags = append(diags, diag.Diagnostic{
 						Severity: diag.SeverityWarning,
 						Span:     key.span,
-						Message:  "Root namespace `" + key.name + "` has the name of a standard library package: names starting with it resolve to this declaration here, and another tool may resolve them to the library's",
+						Message:  "Root namespace `" + key.name + "` has the name of a standard library package: a name starting with it that no nearer declaration or import answers resolves to this declaration here, and another tool may resolve it to the library's",
 						Code:     "library-root-name",
 						Source:   "name-resolution",
 					})
