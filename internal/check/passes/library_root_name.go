@@ -9,15 +9,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// LibraryRootNamePass reports a top-level member, alias included, named like
-// a standard library package: a qualified name starting with it can resolve
-// to the library package instead, as the OMG pilot's index does where the
-// library is indexed first, so the name is a portability hazard. The warning
-// is not an error: the specification allows same-named roots. The bundled
-// OpenSysML extension libraries are `library package`s, not standard ones
-// (KerML 1.0 §7.2.5.3 reserves the standard library's names alone), and a
-// model inlining one — the migrator's -portable output — declares what another
-// tool lacks, so a root named like one is not reported.
+// LibraryRootNamePass warns of a top-level member, alias included, named like a standard library
+// package: it is read here, but KerML 1.0 §8.2.3.5.4 lets a tool choose either. OpenSysML's own libraries are exempt.
 type LibraryRootNamePass struct{}
 
 func (LibraryRootNamePass) Level() PassLevel { return LevelNameResolution }
@@ -46,7 +39,7 @@ func (LibraryRootNamePass) Run(ctx *Context, name string, root *ast.RootNamespac
 					diags = append(diags, diag.Diagnostic{
 						Severity: diag.SeverityWarning,
 						Span:     key.span,
-						Message:  "Root namespace `" + key.name + "` has the name of a standard library package, so qualified names starting with it may resolve to the library",
+						Message:  "Root namespace `" + key.name + "` has the name of a standard library package: names starting with it resolve to this declaration here, and another tool may resolve them to the library's",
 						Code:     "library-root-name",
 						Source:   "name-resolution",
 					})

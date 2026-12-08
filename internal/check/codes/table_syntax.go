@@ -200,9 +200,10 @@ var nameResolutionCodes = []Entry{
 	{
 		Code: "library-root-name", Tier: TierNameRes, Severity: "warning",
 		Summary: "a root namespace named like a standard library package",
-		Meaning: "A top-level package of the model has the name of a standard library package (`Base`, `ScalarValues` …), so qualified names starting with it may resolve to the library rather than to the model, depending on which is imported. " +
-			"Rename the package, or qualify the references that are meant for the model's package.",
-		Spec: "",
+		Meaning: "A top-level package of the model has the name of a standard library package (`Base`, `ScalarValues` …), which the global namespace always holds too. Here the loaded declaration is the one every name starting with it resolves to, the library's members included, so a reference meant for the library's package no longer reaches it. " +
+			"The specification allows the two declarations but does not recommend them, and leaves which one a name resolves to undetermined, so another tool may read the library's. " +
+			"Rename the package unless it is meant to take the library's place; for a package, the `library-replaced` notice names the library file it replaces.",
+		Spec: "KerML 1.0 §8.2.3.5.4 (more than one global membership of a name), §10.3 (same-named top-level elements are allowed, not recommended) and SysML v2 §7.5.5 (the global namespace always holds the model libraries)",
 	},
 	{
 		Code: "library-package", Tier: TierNameRes, Severity: "warning",
