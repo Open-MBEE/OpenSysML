@@ -95,7 +95,7 @@ test("the lookup kind is sent only to a service that reports symbol_lookup_kind"
       const request = input as { lookup: LookupKind; symbolId: string; resolveName: boolean; elementId: string };
       if (method === "GetSymbol") {
         asked.push({ symbolId: request.symbolId, lookup: request.lookup, resolveName: request.resolveName });
-        return { symbol };
+        return { symbol, excludedDocuments: [] };
       }
       if (method === "GetElementProperties") {
         asked.push({ elementId: request.elementId, lookup: request.lookup });

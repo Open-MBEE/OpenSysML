@@ -96,3 +96,29 @@ test("derived symbol reads are refused by a service that does not report them", 
     { properties: ["owner"], includeImplied: true, allSupertypes: false },
   ]);
 });
+
+test("a lookup that names no property keeps the documents the service read the model without", async () => {
+  const connection = await fakeConnection([], () => ({
+    symbol: {
+      id: "e1",
+      name: "",
+      kind: "Subclassification",
+      metadata: {},
+      childIds: [],
+      attributes: [],
+      specializations: [],
+      withheldLibraryAttributes: 0,
+      members: [],
+      withheldLibraryMembers: 0,
+      annotatingMetadataIds: [],
+      properties: [],
+      allSupertypes: [],
+    },
+    excludedDocuments: [{ document: "broken.sysml", error: "the parser could not read it whole" }],
+  }));
+  const symbol = await connection.model("hash").symbolByElementId("e1");
+  assert.deepEqual(
+    symbol.excludedDocuments.map((excluded) => [excluded.document, excluded.error]),
+    [["broken.sysml", "the parser could not read it whole"]],
+  );
+});

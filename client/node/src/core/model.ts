@@ -862,12 +862,9 @@ export class Model {
       this.connection,
       this.hash,
       response.symbol,
-      // The service reports excluded documents only for a lookup that named a property.
-      properties.length === 0
-        ? []
-        : response.excludedDocuments.map(
-            (excluded) => new ExcludedDocument({ document: excluded.document, error: excluded.error }),
-          ),
+      response.excludedDocuments.map(
+        (excluded) => new ExcludedDocument({ document: excluded.document, error: excluded.error }),
+      ),
     );
   }
 
@@ -1049,7 +1046,7 @@ export class ModelSymbol {
   readonly properties: readonly ElementProperty[];
   /** Every direct and indirect supertype, when the lookup asked for `allSupertypes`; empty otherwise. */
   readonly allSupertypes: readonly TypeRef[];
-  /** The documents `properties` were derived without; empty when the whole model was read or none was named. */
+  /** The documents the lookup read the model without, when it derived `properties` or read an element that has no symbol; empty otherwise. */
   readonly excludedDocuments: readonly ExcludedDocument[];
 
   private readonly connection: Connection;

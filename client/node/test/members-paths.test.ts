@@ -182,6 +182,7 @@ test("a symbol from a service without symbol_members enumerates no members", asy
         withheldLibraryMembers: 0,
         annotatingMetadataIds: [],
       },
+      excludedDocuments: [],
     };
   });
   const base = await older.model("hash").symbolById("Demo::Base");
@@ -218,6 +219,7 @@ test("a name is resolved only by a service that reports symbol_name_resolution",
           withheldLibraryMembers: 0,
           annotatingMetadataIds: [],
         },
+        excludedDocuments: [],
       };
     });
     await connection.model("hash").symbolById("Lib::PumpAlias");
