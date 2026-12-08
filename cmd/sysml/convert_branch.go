@@ -34,6 +34,8 @@ func convertBranch(input string, to convert.Format) (status int, handled bool, e
 	switch {
 	case includeImplied && (inputIsURL || outputIsURL):
 		return 0, true, errors.New("-include-implied does not apply to a repository branch: it writes ttl or api-json from a model in the textual notation")
+	case refuseUnverifiedImplied && inputIsURL:
+		return 0, true, errors.New("-refuse-unverified-implied does not apply to a repository branch: the record it reads is the file beside a ttl or api-json input")
 	case inputIsURL && outputIsURL:
 		return 0, true, errors.New("a repository branch can be read or pushed in one run, not both; write the branch to a file, or convert a file to the branch")
 	case outputIsURL:
@@ -70,6 +72,18 @@ func migrateBranch(input string, to convert.Format, produce producer) (status in
 	}
 	status, err = pushBranch(input, to, outputRef, "-migrate", produce)
 	return status, true, err
+}
+
+// pushStatePath names the sync state a push of input records: -sync-state, else the file
+// beside the model file; "" where -o names no branch or the model on stdin has none named.
+func pushStatePath(input string) string {
+	if _, pushes, _ := flexo.ParseBranchURL(outputPath); !pushes {
+		return ""
+	}
+	if syncState != "" || project.IsStdin(input) {
+		return syncState
+	}
+	return reposync.StatePath(input)
 }
 
 // branchURL reports whether path names a repository branch, and the branch as
@@ -226,13 +240,24 @@ func pushBranch(input string, to convert.Format, ref flexo.BranchRef, verb strin
 	if len(made.files) > 0 {
 		return 0, fmt.Errorf("the migration wrote %d image file(s); a repository branch cannot hold them: -o a local file path is required", len(made.files))
 	}
-	if err := made.writeSidecars(); err != nil {
+	// The report of a migration that wrote nothing says why; any other lands once the branch has the model.
+	var beside besideOutput
+	if err := made.stageSidecars(&beside); err != nil {
+		beside.discard()
 		return 0, err
 	}
 	if made.empty != "" {
+		if err := beside.commit(); err != nil {
+			return 0, err
+		}
 		return 0, fmt.Errorf("%s; the branch is left as it was", made.empty)
 	}
-	return pushGraph(repo, ref, scope, made.out, fmt.Sprintf("sysml %s %s", verb, to), state, statePath)
+	status, err := pushGraph(repo, ref, scope, made.out, fmt.Sprintf("sysml %s %s", verb, to), state, statePath)
+	if err != nil || status != exitHolds {
+		beside.discard()
+		return status, err
+	}
+	return status, beside.commit()
 }
 
 // pushLibrary publishes the standard library's graph to the repository branch

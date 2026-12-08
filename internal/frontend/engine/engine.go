@@ -492,6 +492,7 @@ func marshalRenderView(model *cachedModel, data view.Data, text string) ([]byte,
 			item.Geometry = &JRenderGeometry{
 				X: node.Geometry.X, Y: node.Geometry.Y, Width: node.Geometry.Width, Height: node.Geometry.Height,
 				HasSize: node.Geometry.HasSize, Collapsed: node.Geometry.Collapsed, Unplaced: node.Geometry.Unplaced,
+				KeywordHidden: node.Geometry.Hidden.Keyword,
 			}
 		}
 		out.Nodes = append(out.Nodes, item)
@@ -525,7 +526,7 @@ func jRenderStyle(style *view.Style) *JRenderStyle {
 		return nil
 	}
 	return &JRenderStyle{
-		Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font,
+		Fill: style.Fill, Line: style.Line, LineWidth: style.LineWidth, Text: style.Text, Font: style.Font,
 		FontSize: style.FontSize, Bold: style.Bold, Italic: style.Italic,
 	}
 }

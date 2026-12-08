@@ -6,7 +6,7 @@
 
 use std::env;
 
-use opensysml::{Connection, EvalOptions, Magnitude, Model, SymbolOptions, Value};
+use opensysml::{Annotation, Connection, EvalOptions, Magnitude, Model, SymbolOptions, Value};
 
 /// The same model the `capable_model` example tours.
 const MODEL: &str = r#"
@@ -373,5 +373,99 @@ fn a_symbol_names_the_metadata_usages_annotating_it() {
     assert_eq!(
         severity.value.as_ref().and_then(|value| value.kind.clone()),
         Some(opensysml::wire::value::Kind::IntValue(2))
+    );
+}
+
+const WRITTEN: &str = r#"
+package W {
+    part def Base;
+    part def <V> Vehicle :> Base {
+        doc locale "en_US" /* A vehicle. */
+        rep source language "ocl" /* self.mass > 0 */
+        attribute mass default = 1500;
+    }
+    individual part def Car :> Vehicle;
+    comment remark about Vehicle /* Elsewhere. */
+}
+"#;
+
+#[test]
+fn a_symbol_reads_written_facts_and_derives_only_what_is_named() {
+    let Some(vehicles) = model_or_skip() else {
+        return;
+    };
+    let model = vehicles
+        .connection()
+        .parse_content(WRITTEN, &Default::default())
+        .unwrap_or_else(|error| panic!("parse failed: {error}"));
+    let symbol = |id: &str| {
+        model
+            .symbol(id)
+            .unwrap_or_else(|error| panic!("symbol lookup failed: {error}"))
+    };
+
+    let vehicle = symbol("W::Vehicle");
+    assert_eq!(
+        (
+            vehicle.short_name(),
+            vehicle.owner_id(),
+            vehicle.metaclass()
+        ),
+        ("V", "W", "PartDefinition")
+    );
+    assert_eq!(vehicle.is_individual(), Some(false));
+    assert_eq!(vehicle.is_end(), None);
+    assert_eq!(
+        vehicle.documentation(),
+        [Annotation {
+            id: "W::Vehicle::@0".to_owned(),
+            body: "A vehicle. ".to_owned(),
+            locale: "en_US".to_owned(),
+            language: String::new(),
+        }]
+    );
+    assert_eq!(vehicle.textual_representations()[0].language, "ocl");
+    assert!(vehicle.comments().is_empty());
+    assert!(!vehicle.annotating());
+    assert!(vehicle.properties().is_empty());
+    assert!(vehicle.all_supertypes().is_empty());
+    assert!(vehicle.excluded_documents().is_empty());
+
+    let mass = symbol("W::Vehicle::mass");
+    let value = mass.declared_value().expect("mass writes a value");
+    assert!(value.is_default && !value.is_initial && !value.expression_id.is_empty());
+    assert_eq!(mass.is_end(), Some(false));
+    assert_eq!(symbol("W::Car").is_individual(), Some(true));
+
+    let remark = symbol("W::remark");
+    assert!(remark.annotating());
+    assert_eq!(remark.annotated_element_ids(), ["W::Vehicle"]);
+
+    let car = model
+        .symbol_with(
+            "W::Car",
+            &SymbolOptions {
+                properties: vec!["owner".to_owned(), "nonesuch".to_owned()],
+                all_supertypes: true,
+                ..SymbolOptions::default()
+            },
+        )
+        .unwrap_or_else(|error| panic!("symbol lookup failed: {error}"));
+    let names: Vec<_> = car.properties().into_iter().map(|p| p.name).collect();
+    assert_eq!(names, ["owner", "nonesuch"]);
+    let owner = car.property("owner").expect("owner was asked for");
+    assert_eq!(
+        owner
+            .elements()
+            .iter()
+            .map(|e| e.id.as_str())
+            .collect::<Vec<_>>(),
+        ["W"]
+    );
+    assert!(!car.property("nonesuch").expect("asked for").supported());
+    assert!(car.property("ownedElement").is_none());
+    let supertypes: Vec<_> = car.all_supertypes().into_iter().map(|t| t.id).collect();
+    assert!(
+        supertypes.contains(&"W::Vehicle".to_owned()) && supertypes.contains(&"W::Base".to_owned())
     );
 }

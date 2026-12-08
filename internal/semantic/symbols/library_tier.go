@@ -86,6 +86,8 @@ func (t LibraryTier) Semantic() bool {
 type LibraryDocument struct {
 	Tier   LibraryTier
 	Digest string
+	// StandIn is set for a loaded document that stands in for a bundled library file.
+	StandIn bool
 }
 
 // TextDigest is the digest of a library document's text that LibraryDocument

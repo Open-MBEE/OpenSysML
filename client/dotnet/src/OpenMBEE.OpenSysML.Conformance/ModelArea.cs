@@ -19,7 +19,7 @@ internal static class ModelArea
     [
         RpcAdapter.Of<Wire.ParseFileRequest>("ParseFile", ["file_path", "content", "language", "strict_conformance"], ParseFileAsync),
         RpcAdapter.Of<Wire.ParseSourcesRequest>("ParseSources", ["documents", "strict_conformance", "base_model_hash"], ParseSourcesAsync),
-        RpcAdapter.Of<Wire.GetSymbolRequest>("GetSymbol", ["model_hash", "symbol_id", "include_library_members", "resolve_name", "lookup"], GetSymbolAsync),
+        RpcAdapter.Of<Wire.GetSymbolRequest>("GetSymbol", ["model_hash", "symbol_id", "include_library_members", "resolve_name", "lookup", "properties", "include_implied", "all_supertypes"], GetSymbolAsync),
         RpcAdapter.Of<Wire.GetElementPropertiesRequest>("GetElementProperties", ["model_hash", "element_id", "properties", "lookup", "include_implied"], GetElementPropertiesAsync),
         RpcAdapter.Of<Wire.DiagnosticsRequest>("GetDiagnostics", ["model_hash", "disable_lint", "enable_lint"], GetDiagnosticsAsync),
         RpcAdapter.Of<Wire.EvaluateRequest>("Evaluate", ["model_hash", "expression", "context_symbol_id", "subject_symbol_id", "unit_system"], EvaluateAsync),
@@ -137,11 +137,16 @@ internal static class ModelArea
             IncludeLibraryMembers = request.IncludeLibraryMembers,
             ResolveName = request.ResolveName,
             Lookup = Lookup(request.Lookup),
+            Properties = [.. request.Properties],
+            IncludeImplied = request.IncludeImplied,
+            AllSupertypes = request.AllSupertypes,
         };
         var response = new Wire.SymbolResponse();
         try
         {
-            response.Symbol = Rendering.Symbol(await model.SymbolAsync(request.SymbolId, options, cancellationToken).ConfigureAwait(false));
+            var symbol = await model.SymbolAsync(request.SymbolId, options, cancellationToken).ConfigureAwait(false);
+            response.Symbol = Rendering.Symbol(symbol);
+            response.ExcludedDocuments.Add(symbol.ExcludedDocuments.Select(excluded => new Wire.ExcludedDocument { Document = excluded.Document, Error = excluded.Error }));
         }
         catch (ModelException failure)
         {

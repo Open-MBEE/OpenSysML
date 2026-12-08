@@ -16,7 +16,6 @@ import (
 	"connectrpc.com/connect"
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
-	checkws "github.com/Open-MBEE/OpenSysML/internal/check/workspace"
 	"github.com/Open-MBEE/OpenSysML/internal/doc/queryexec"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	engineset "github.com/Open-MBEE/OpenSysML/internal/exec/engines"
@@ -131,6 +130,10 @@ const CapabilityImportData = "import_data"
 // draw.io file of a view as DiagramLayout annotations and renames.
 const CapabilityImportDiagram = "import_diagram"
 
+// CapabilityImportDiagramStructure names the capability of honouring ImportDiagramRequest.structure:
+// the file authoring the model, its drawn shapes and lines declared and its deleted cells' elements deleted.
+const CapabilityImportDiagramStructure = "import_diagram_structure"
+
 // CapabilityGraphCutoffWarnings names the capability of reporting an instance graph
 // cut short as `graph-*` warnings; without it an InstantiateResponse says nothing of it.
 const CapabilityGraphCutoffWarnings = "graph_cutoff_warnings"
@@ -188,6 +191,14 @@ const CapabilitySymbolLookupKind = "symbol_lookup_kind"
 // CapabilitySymbolMemberDirection names the capability of honouring
 // GetSymbolRequest.member_of, reporting a feature's direction relative to that type.
 const CapabilitySymbolMemberDirection = "symbol_member_direction"
+
+// CapabilitySymbolWrittenFacts names the capability of reporting what a declaration writes of itself on
+// SymbolInfo: short name, owner, metaclass, the feature flags, the value part and the owned annotations.
+const CapabilitySymbolWrittenFacts = "symbol_written_facts"
+
+// CapabilitySymbolDerivedReads names the capability of honouring GetSymbolRequest.properties and
+// all_supertypes: derived reads answered on SymbolInfo only when the request names them.
+const CapabilitySymbolDerivedReads = "symbol_derived_reads"
 
 // CapabilityUnsetValue names the capability of reporting a valueless feature of
 // a value type as Value.unset, rather than as the empty object it materializes.
@@ -515,6 +526,9 @@ var capabilities = []string{
 	CapabilityElementPropertiesImplied,
 	CapabilityGraphCutoffWarnings,
 	CapabilityUnitSystem,
+	CapabilitySymbolWrittenFacts,
+	CapabilitySymbolDerivedReads,
+	CapabilityImportDiagramStructure,
 }
 
 type capabilityAvailability struct {
@@ -1259,7 +1273,7 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 
 	// A parse racing another of the same model keeps the entry already cached,
 	// so the objects held on it stay reachable under the hash.
-	model := &CachedModel{Documents: documents, Index: idx, Library: library, Mode: mode, Findings: checkws.DuplicateLibraries(idx)}
+	model := &CachedModel{Documents: documents, Index: idx, Library: library, Mode: mode, Findings: modelFindings(idx, documents)}
 	return modelHash, store(modelHash, model), nil
 }
 
@@ -1272,11 +1286,48 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 		return nil, statusErrorf(connect.CodeNotFound, msgModelNotFound, req.ModelHash)
 	}
 
+	for _, name := range req.Properties {
+		if strings.TrimSpace(name) == "" {
+			return nil, statusError(connect.CodeInvalidArgument, "a property name is empty")
+		}
+	}
+	derived := s.capabilities.has(CapabilitySymbolDerivedReads)
+	var reader *elementReader
+	if derived && len(req.Properties) > 0 {
+		reader = cached.elementReader()
+		if req.IncludeImplied && s.capabilities.has(CapabilityElementPropertiesImplied) {
+			reader = cached.impliedElementReader()
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
 	syms := s.lookupSymbol(cached, req)
+	// An element that is no member of any scope is held by its id alone, which a name does not read.
+	byIDAlone := len(syms) == 0 && derived && !s.looksUpSymbolByName(req)
+	heldByID := false
+	if byIDAlone {
+		if reader == nil {
+			reader = cached.elementReader()
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
+		if reader.idsRefusal == nil {
+			if sym, ok := reader.ids.Symbol(req.SymbolId); ok {
+				syms, heldByID = []*symbols.Symbol{sym}, true
+			}
+		}
+	}
 	if len(syms) == 0 {
 		if req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID && s.capabilities.has(CapabilitySymbolLookupKind) {
 			if err := cached.UnrecordedID(req.SymbolId); err != nil {
 				return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)}, nil
+			}
+		}
+		if byIDAlone && reader.idsRefusal == nil {
+			if info := reader.libraryElementSymbol(req.SymbolId, req.Properties, s.looksUpSymbolByID(req)); info != nil {
+				return &pb.SymbolResponse{Symbol: s.filterSymbolInfo(info), ExcludedDocuments: reader.exclusions}, nil
 			}
 		}
 		return &pb.SymbolResponse{
@@ -1297,11 +1348,25 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 		}
 		opts.MemberOf = owners[0]
 	}
+	opts.AllSupertypes = derived && req.AllSupertypes
 
 	// Convert first match to proto
-	return &pb.SymbolResponse{
-		Symbol: s.symbolToProtoWith(syms[0], cached.SymbolContext(), opts),
-	}, nil
+	info := s.symbolToProtoWith(syms[0], cached.SymbolContext(), opts)
+	resp := &pb.SymbolResponse{Symbol: info}
+	if reader != nil {
+		if info.Id == "" || heldByID && !slices.Contains(cached.LookupSymbol(info.Id), syms[0]) {
+			// Found by the reader's id alone and under no id of its own that reads it: the id asked reads it again.
+			info.Id = req.SymbolId
+		}
+		if heldByID && info.OwnerId == "" {
+			info.OwnerId = reader.ownerID(syms[0])
+		}
+		if len(req.Properties) > 0 {
+			info.Properties = reader.symbolProperties(syms[0], info.Id, req.Properties)
+		}
+		resp.ExcludedDocuments = reader.exclusions
+	}
+	return resp, nil
 }
 
 // GetDiagnostics retrieves all diagnostics for a parsed model (parser + semantic passes)
@@ -2066,6 +2131,17 @@ func resolveEvent(lookup func(string) []*symbols.Symbol, action *symbols.Symbol,
 		}
 	}
 	return nil
+}
+
+// looksUpSymbolByName reports whether the request reads its symbol as a qualified name alone, which no element id
+// answers; one stating no kind reads a name first and then an id, with resolve_name or without.
+func (s *Service) looksUpSymbolByName(req *pb.GetSymbolRequest) bool {
+	return s.capabilities.has(CapabilitySymbolLookupKind) && req.Lookup == pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME
+}
+
+// looksUpSymbolByID reports whether req reads its symbol_id as an element id alone.
+func (s *Service) looksUpSymbolByID(req *pb.GetSymbolRequest) bool {
+	return s.capabilities.has(CapabilitySymbolLookupKind) && req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID
 }
 
 // lookupSymbol finds what a GetSymbol request names, as the kind it states or name first.

@@ -40,7 +40,7 @@ func (LibraryRootNamePass) Run(ctx *Context, name string, root *ast.RootNamespac
 			if seen[key.span] {
 				continue
 			}
-			for _, lib := range ctx.Index.LookupQualified(key.name) {
+			for _, lib := range ctx.Index.LookupLibrary(key.name) {
 				if standardLibraryTier(ctx.Index.LibraryTier(lib)) {
 					seen[key.span] = true
 					diags = append(diags, diag.Diagnostic{

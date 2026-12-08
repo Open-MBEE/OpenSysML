@@ -150,10 +150,16 @@ public final class Capabilities {
   /** {@code GetSymbol} and {@code GetElementProperties} read a name only as a name, an id only as an id. */
   public static final String SYMBOL_LOOKUP_KIND = "symbol_lookup_kind";
 
+  /** {@code SymbolInfo}'s written facts: short name, owner, metaclass, flags, value, annotations. */
+  public static final String SYMBOL_WRITTEN_FACTS = "symbol_written_facts";
+
+  /** {@code GetSymbol} derives the named properties and the supertype closure on request. */
+  public static final String SYMBOL_DERIVED_READS = "symbol_derived_reads";
+
   /** The {@code GetElementProperties} RPC: an element's metamodel properties by their specification names. */
   public static final String ELEMENT_PROPERTIES = "element_properties";
 
-  /** {@code GetElementProperties} reads the model's implied relationships as elements on request. */
+  /** {@code GetElementProperties}, and a {@code GetSymbol} naming properties, read the implied relationships as elements on request. */
   public static final String ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied";
 
   /** {@code unit_system} on the computing requests: every computed quantity reported in the unit system named. */
@@ -261,6 +267,12 @@ public final class Capabilities {
 
   /** The {@code ImportDiagram} RPC imports an edited draw.io file of a view. */
   public static final String IMPORT_DIAGRAM = "import_diagram";
+
+  /**
+   * {@code structure} on {@code ImportDiagram}: the file authors the model, its drawn shapes and
+   * lines declared and the elements of its deleted cells deleted.
+   */
+  public static final String IMPORT_DIAGRAM_STRUCTURE = "import_diagram_structure";
 
   /** The {@code CompareResults} RPC runs a SysML v1 tool's results index and compares. */
   public static final String COMPARE_RESULTS = "compare_results";

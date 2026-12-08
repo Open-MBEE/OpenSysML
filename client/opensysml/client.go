@@ -242,7 +242,8 @@ type Client interface {
 	// model per file (import_data capability).
 	ImportData(ctx context.Context, model *Model, imports []DataImport, opts ...ImportOption) (*ImportResult, error)
 	// ImportDiagram imports an edited draw.io file of one of the model's views
-	// as layout annotations and renames (import_diagram capability).
+	// as layout annotations and renames (import_diagram capability), and with
+	// ImportDiagramStructure as declarations and deletions too (import_diagram_structure).
 	ImportDiagram(ctx context.Context, model *Model, drawio string, opts ...ImportDiagramOption) (*DiagramImportResult, error)
 	// CompareResults runs the configurations a tool's results sidecar indexes
 	// and tables the tool's distributions beside the runs' (compare_results capability).
@@ -747,6 +748,24 @@ func AsMemberOf(typeID string) SymbolOption {
 	return func(req *pb.GetSymbolRequest) { req.MemberOf = typeID }
 }
 
+// WithProperties derives the named metamodel properties ("sourceFeature", "ownedMember") for the
+// symbol into Symbol.Properties, as ElementProperties answers them; it needs "symbol_derived_reads".
+func WithProperties(names ...string) SymbolOption {
+	return func(req *pb.GetSymbolRequest) { req.Properties = append(req.Properties, names...) }
+}
+
+// WithImpliedProperties derives WithProperties' answers over the model with its implied
+// relationships included; it needs the "element_properties_implied" capability.
+func WithImpliedProperties() SymbolOption {
+	return func(req *pb.GetSymbolRequest) { req.IncludeImplied = true }
+}
+
+// WithAllSupertypes lists every direct and indirect supertype in Symbol.AllSupertypes; it needs
+// the "symbol_derived_reads" capability.
+func WithAllSupertypes() SymbolOption {
+	return func(req *pb.GetSymbolRequest) { req.AllSupertypes = true }
+}
+
 func (c *client) LookupSymbol(ctx context.Context, model *Model, symbolID string, opts ...SymbolOption) (*Symbol, error) {
 	done, err := c.begin()
 	if err != nil {
@@ -784,6 +803,15 @@ func (c *client) LookupSymbol(ctx context.Context, model *Model, symbolID string
 			return nil, err
 		}
 	}
+	if len(req.Properties) > 0 || req.AllSupertypes {
+		needed := []string{CapabilitySymbolDerivedReads}
+		if req.IncludeImplied && len(req.Properties) > 0 {
+			needed = append(needed, CapabilityElementPropertiesImplied)
+		}
+		if err := c.requireCapabilities(ctx, needed...); err != nil {
+			return nil, err
+		}
+	}
 	resp, err := c.caller.getSymbol(ctx, req)
 	if err != nil {
 		return nil, err
@@ -791,7 +819,11 @@ func (c *client) LookupSymbol(ctx context.Context, model *Model, symbolID string
 	if resp.Error != "" {
 		return nil, &FailureError{Op: "LookupSymbol", Message: resp.Error}
 	}
-	return symbolFromProto(resp.Symbol), nil
+	symbol := symbolFromProto(resp.Symbol)
+	for _, excluded := range resp.ExcludedDocuments {
+		symbol.ExcludedDocuments = append(symbol.ExcludedDocuments, ExcludedDocument{Document: excluded.Document, Error: excluded.Error})
+	}
+	return symbol, nil
 }
 
 // requireUnitSystem refuses to send a unit system to a service without the unit_system

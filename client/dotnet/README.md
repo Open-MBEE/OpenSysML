@@ -53,7 +53,9 @@ supported: the assembly makes no `IsAotCompatible` or `IsTrimmable` claim.
 
 ## Installing from NuGet
 
-Each core release publishes the client to nuget.org at the core's version:
+Each core release publishes the client to nuget.org at the core's version, and each
+[nightly snapshot](../../docs/project/nightly.md#the-client-packages) publishes it as the
+pre-release `X.Y.Z-nightly.<yyyymmdd>.g<commit>`:
 
 | Package | What it is |
 |---|---|

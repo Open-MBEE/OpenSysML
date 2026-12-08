@@ -45,6 +45,10 @@ func (ctx *Context) kernelMemberRead(inst *Instance, name string, open *openPopu
 		}
 		return nil, true, fmt.Errorf("%w: %s has no member %s", ErrNoSuchFeature, SymbolText(inst.Type), name)
 	}
+	// A `first x;` marker is a Membership: the name reads the member it is a Membership of.
+	if target, marker := ctx.model.semantics.InitialNodeTarget(sym); marker {
+		sym = target
+	}
 	if !sym.IsFeature() {
 		return nil, true, fmt.Errorf("%w: %s has no feature %s (%s is not a feature)", ErrNoSuchFeature, SymbolText(inst.Type), name, name)
 	}

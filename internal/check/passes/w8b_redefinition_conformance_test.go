@@ -1,6 +1,7 @@
 package passes
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -515,5 +516,83 @@ func TestW8BDirectionConformancePositionalCounterpartSubsetted(t *testing.T) {
 	}`
 	if diags := directionDiags(t, src); len(diags) != 1 {
 		t.Fatalf("got %d direction diagnostics, want one: %v", len(diags), diags)
+	}
+}
+
+// parameterTypeDiags returns the parameter type findings of a SysML source read over the library.
+func parameterTypeDiags(t *testing.T, src string) []diag.Diagnostic {
+	t.Helper()
+	var out []diag.Diagnostic
+	for _, d := range w8cLibraryDiagnostics(t, "<t>.sysml", src) {
+		if d.Code == "parameter-redefinition-type-conflict" {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+const parameterTypeGenerals = `
+	private import ScalarValues::*;
+	calc def R1 { in a2 : Boolean; in a3 : String; }
+	calc def R4 { in a5 : Integer; }
+	calc def Counted { in n : Natural; }
+`
+
+// A calculation's input redefines the input at its position in every general, a stated
+// redefinition or not, so one typed apart from that input is reported where it is declared
+// rather than when a call binds it.
+func TestW8BParameterTypeConflict(t *testing.T) {
+	cases := []struct {
+		name, body string
+		want       []string
+	}{
+		{"position beside a clause", `calc def G1 :> R4, R1 { in x10 : Integer :>> a5; x10 }
+			part def Calls { attribute g1 : Integer = G1(5, "s"); }`,
+			[]string{"x10 is typed by Integer, P::R1::a2 by Boolean"}},
+		{"position beside two clauses", `calc def G2 :> R4, R1 { in x10 : Integer :>> a5; in x11 : String :>> a3; x10 }`,
+			[]string{"x10 is typed by Integer, P::R1::a2 by Boolean"}},
+		{"position alone", `calc def G :> R1 { in i : Integer; i }`,
+			[]string{"i is typed by Integer, P::R1::a2 by Boolean"}},
+		{"clause", `calc def G :> R1 { in a : Boolean; in i : Integer :>> a3; i }`,
+			[]string{"i is typed by Integer, P::R1::a3 by String"}},
+		{"usage", `calc g : R1 { in i : Integer; i }`,
+			[]string{"i is typed by Integer, P::R1::a2 by Boolean"}},
+		{"each general", `calc def OK :> R4, R1 { in x11 : String :>> a3; in x10 : Integer :>> a5; x10 }`,
+			[]string{"x11 is typed by String, P::R4::a5 by Integer", "x10 is typed by Integer, P::R1::a3 by String"}},
+		{"wider than the redefined input", `calc def G :> Counted { in i : Integer; i }`, nil},
+		{"narrower than the redefined input", `calc def G :> R4 { in k : Natural; k }`, nil},
+		{"same type", `calc def G :> R4 { in k : Integer; k }`, nil},
+		{"untyped", `calc def G :> R4, R1 { in x10 :>> a5; x10 }`, nil},
+		{"untyped general", `calc def U { in u; } calc def G :> U { in k : Integer; k }`, nil},
+		{"alternative of a union", `attribute def IorS unions Integer, String; calc def U { in v : IorS; }
+			calc def G :> U { in w : Integer :>> v; w }`, nil},
+		{"no alternative of a union", `attribute def IorS unions Integer, String; calc def U { in v : IorS; }
+			calc def G :> U { in w : Boolean :>> v; w }`,
+			[]string{"w is typed by Boolean, P::U::v by IorS"}},
+		{"unions sharing a later alternative", `attribute def IorS unions Integer, String; attribute def BorS unions Boolean, String;
+			calc def U { in v : IorS; } calc def G :> U { in w : BorS :>> v; 1 }
+			calc def V { in v : BorS; } calc def H :> V { in w : IorS :>> v; 1 }`, nil},
+		{"unions sharing no alternative", `attribute def IorS unions Integer, String; attribute def Tag; attribute def BorT unions Boolean, Tag;
+			calc def U { in v : IorS; } calc def G :> U { in w : BorT :>> v; 1 }`,
+			[]string{"w is typed by BorT, P::U::v by IorS"}},
+		{"clause qualified by short name", `calc def S1 { in a : Integer; in <p> one : String; } calc def S2 { in <p> two : Integer; in t : Integer; }
+			calc def G :> S1, S2 { in x : Integer :>> S2::p; x }`, nil},
+		{"clause by short name", `calc def S { in <p1> one : Integer; in <p2> other : String; }
+			calc def G :> S { in x : String :>> p2; x }`, nil},
+		{"action parameter", `action def A { in a : Boolean; } action def B :> A { in b : Integer; }`, nil},
+		{"feature redefinition", `part def C { attribute x : Integer; } part def D :> C { attribute y : Boolean :>> x; }`, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			diags := parameterTypeDiags(t, "package P {"+parameterTypeGenerals+tc.body+"}")
+			if len(diags) != len(tc.want) {
+				t.Fatalf("got %d parameter type diagnostics, want %d: %v", len(diags), len(tc.want), diags)
+			}
+			for i, want := range tc.want {
+				if !strings.HasSuffix(diags[i].Message, want) {
+					t.Errorf("diagnostic %d is %q, want it to end %q", i, diags[i].Message, want)
+				}
+			}
+		})
 	}
 }

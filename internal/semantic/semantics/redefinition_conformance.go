@@ -1,6 +1,8 @@
 package semantics
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -20,6 +22,9 @@ const (
 	ViolationUniqueness
 	// ViolationConstancy: a variable feature subsets or redefines a constant one.
 	ViolationConstancy
+	// ViolationParameterType: a calculation's parameter is typed apart from a type of the
+	// parameter it redefines, by clause or by position: neither type specializes the other.
+	ViolationParameterType
 )
 
 // ConformanceViolation is one broken conformance rule: the relationship that
@@ -33,6 +38,10 @@ type ConformanceViolation struct {
 	// Ref is the node the diagnostic is reported at: the target reference of an
 	// explicit clause, or the declaration itself for an implicit redefinition.
 	Ref ast.Node
+	// FeatureTypes and TargetType are, for a ViolationParameterType, the types Feature is
+	// written with and the type of Target none of them is related to.
+	FeatureTypes []*symbols.Symbol
+	TargetType   *symbols.Symbol
 }
 
 // ConformanceViolations returns the feature-conformance rules the declaration of
@@ -62,6 +71,7 @@ func (m *Model) ConformanceViolations(sym *symbols.Symbol) []ConformanceViolatio
 		if rel.Kind == ast.RelRedefines {
 			redefined[target] = true
 			out = append(out, m.directionViolations(sym, traits, target, ref)...)
+			out = append(out, m.parameterTypeViolations(sym, target, ref)...)
 		}
 		out = append(out, m.restrictionViolations(sym, traits, target, ref)...)
 	}
@@ -87,7 +97,73 @@ func (m *Model) ConformanceViolations(sym *symbols.Symbol) []ConformanceViolatio
 			out = append(out, m.restrictionViolations(sym, traits, target, sym.Decl)...)
 		}
 	}
+	// The positions whose direction agrees are the redefinitions held to the parameter's type.
+	for _, target := range m.ImplicitParameterRedefinitions(sym) {
+		if !redefined[target] {
+			out = append(out, m.parameterTypeViolations(sym, target, sym.Decl)...)
+		}
+	}
 	return out
+}
+
+// parameterTypeViolations reports a calculation's parameter typed apart from the parameter it
+// redefines: neither type specializes the other, so no argument fits both and a call fails as it runs.
+func (m *Model) parameterTypeViolations(sym, target *symbols.Symbol, ref ast.Node) []ConformanceViolation {
+	if !isCalcParameter(sym) {
+		return nil
+	}
+	written, _ := m.writtenFeatureTypes(sym)
+	if len(written) == 0 {
+		return nil
+	}
+	for _, want := range m.DeclaredFeatureTypes(target) {
+		related := func(t *symbols.Symbol) bool { return m.typesRelated(t, want, nil) }
+		if !slices.ContainsFunc(written, related) {
+			return []ConformanceViolation{{
+				Kind: ViolationParameterType, Feature: sym, Target: target, Ref: ref,
+				FeatureTypes: written, TargetType: want,
+			}}
+		}
+	}
+	return nil
+}
+
+// typesRelated reports whether a and b are related: one specializes the other, or one is a
+// union with an alternative related to the other, whose values it admits. comparing holds the
+// pairs already compared, so each is walked once and a union among its own alternatives ends it.
+func (m *Model) typesRelated(a, b *symbols.Symbol, comparing map[[2]*symbols.Symbol]bool) bool {
+	if m.Conforms(a, b) || m.Conforms(b, a) {
+		return true
+	}
+	if comparing[[2]*symbols.Symbol{a, b}] || comparing[[2]*symbols.Symbol{b, a}] {
+		return false
+	}
+	if comparing == nil {
+		comparing = make(map[[2]*symbols.Symbol]bool)
+	}
+	comparing[[2]*symbols.Symbol{a, b}] = true
+	for _, pair := range [][2]*symbols.Symbol{{a, b}, {b, a}} {
+		union, other := pair[0], pair[1]
+		for _, alternative := range m.UnioningTypes(union) {
+			if m.typesRelated(alternative, other, comparing) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// isCalcParameter reports whether sym is a directed feature a calculation definition or usage owns.
+func isCalcParameter(sym *symbols.Symbol) bool {
+	if sym == nil {
+		return false
+	}
+	owner := owningTypeOf(sym)
+	if owner == nil || !calcLike(owner) {
+		return false
+	}
+	_, _, ok := parameterDirectionOf(sym)
+	return ok
 }
 
 // conformanceTarget resolves the feature a subsetting or redefinition names. A

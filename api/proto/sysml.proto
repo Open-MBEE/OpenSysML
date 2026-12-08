@@ -1064,6 +1064,14 @@ message GetSymbolRequest {
   // Id of the type the symbol is read as a feature of: metadata["direction"] is then relative to
   // it (KerML Type::directionOf), reversed by a conjugation; capability "symbol_member_direction".
   string member_of = 6;
+  // Metamodel properties to derive for the symbol, by specification name ("sourceFeature"), answered in
+  // SymbolInfo.properties as GetElementProperties answers them. None named derives none; capability "symbol_derived_reads".
+  repeated string properties = 7;
+  // Derive `properties` over the model with its implied relationships included, as
+  // GetElementPropertiesRequest.include_implied does; capability "element_properties_implied".
+  bool include_implied = 8;
+  // Report SymbolInfo.all_supertypes, the closure of the symbol's supertypes; capability "symbol_derived_reads".
+  bool all_supertypes = 9;
 }
 
 // LookupKind states what the one string naming an element is, as the SysML v2 API keeps
@@ -1083,6 +1091,9 @@ enum LookupKind {
 message SymbolResponse {
   SymbolInfo symbol = 1;
   string error = 2;
+  // The model's documents the derived `properties` leave out, each with why, as
+  // GetElementPropertiesResponse.excluded_documents; empty when no property was asked for.
+  repeated ExcludedDocument excluded_documents = 3;
 }
 
 // GetElementPropertiesRequest names one element of a parsed model and the
@@ -2231,6 +2242,66 @@ message SymbolInfo {
   // Ids of the metadata usages annotating the element: its own prefix and body
   // ones, then the `about` ones written elsewhere, which child_ids leaves out.
   repeated string annotating_metadata_ids = 13;
+  // Fields 14 to 26 are what the declaration writes, reported with the "symbol_written_facts" capability.
+  // Element::shortName; empty when the element has none.
+  string short_name = 14;
+  // Id of Element::owner, as SymbolInfo.id spells it; empty for a document's top-level element,
+  // whose owner is the document's root namespace, which GetSymbol does not read.
+  string owner_id = 15;
+  // The element's metaclass ("ExhibitStateUsage"), which `kind` does not always tell apart; empty when unknown.
+  string metaclass = 16;
+  // OccurrenceDefinition::isIndividual or OccurrenceUsage::isIndividual; unset for any other element.
+  optional bool is_individual = 17;
+  // Feature::isComposite; unset for an element that is not a feature.
+  optional bool is_composite = 18;
+  // Usage::isReference; unset for an element that is not a usage.
+  optional bool is_reference = 19;
+  // Feature::isEnd, whatever the feature's kind; unset for an element that is not a feature.
+  optional bool is_end = 20;
+  // The value the feature's declaration writes (KerML FeatureValue); unset when it writes none.
+  FeatureValueInfo value = 21;
+  // Element::documentation: the `doc` elements the element owns, in declaration order.
+  repeated AnnotationInfo documentation = 22;
+  // The comments the element owns that annotate it, in declaration order. A `comment about` written
+  // elsewhere is not listed: it names what it annotates in its own annotated_element_ids.
+  repeated AnnotationInfo comments = 23;
+  // Element::textualRepresentation: the `rep` elements the element owns, in declaration order.
+  repeated AnnotationInfo textual_representations = 24;
+  // AnnotatingElement::annotatedElement of a comment, documentation, textual representation or
+  // metadata usage: the ids its `about` clause names, else its owner's. Empty for any other element.
+  repeated string annotated_element_ids = 25;
+  // Whether the element is an annotating element, so an empty annotated_element_ids is an answer.
+  bool annotating = 26;
+  // One entry per GetSymbolRequest.properties name, in request order, derived as GetElementProperties
+  // derives it; a property that cannot be read for this symbol says why in `unsupported`.
+  repeated ElementProperty properties = 27;
+  // Type::allSupertypes(): every direct and indirect supertype, implied ones included, breadth-first
+  // and without the element itself. Filled only when GetSymbolRequest.all_supertypes asks.
+  repeated TypeRef all_supertypes = 28;
+}
+
+// FeatureValueInfo is the value part of a feature's declaration (KerML 8.3.3.3.5 FeatureValue).
+message FeatureValueInfo {
+  // FeatureValue::isDefault: written with `default`, so a redefinition may replace it; unset, the value is bound.
+  bool is_default = 1;
+  // FeatureValue::isInitial: written with `:=`, so the value holds only at the start.
+  bool is_initial = 2;
+  // Id of the value expression (FeatureValue::value), which GetSymbol reads under
+  // LOOKUP_KIND_ELEMENT_ID; empty when the expression has no addressable element.
+  string expression_id = 3;
+}
+
+// AnnotationInfo is one comment, documentation or textual representation an element owns.
+message AnnotationInfo {
+  // The annotating element's id, as SymbolInfo.id spells it; empty when no id reaches it.
+  string id = 1;
+  // Comment::body or TextualRepresentation::body, exact as GetElementProperties' `body` reads it;
+  // empty when the notation cannot be read.
+  string body = 2;
+  // Comment::locale; empty when none is written.
+  string locale = 3;
+  // TextualRepresentation::language; empty for a comment or documentation.
+  string language = 4;
 }
 
 // MemberInfo is one member of an element, own or inherited.
@@ -3752,6 +3823,8 @@ message RenderGeometry {
   bool collapsed = 6;
   // The layout places nothing (it only folds or hides): x and y carry no position.
   bool unplaced = 7;
+  // The node's Layout hides its keyword line (showKeyword = false): its name heads its box.
+  bool keyword_hidden = 8;
 }
 
 // RenderCanvas is the rendering's drawing surface.
@@ -3771,6 +3844,8 @@ message RenderStyle {
   double font_size = 5;
   bool bold = 6;
   bool italic = 7;
+  // The thickness of the outline, or of an edge's line, in points; 0 when unstated.
+  double line_width = 8;
 }
 
 // RenderPoint is a route waypoint on the rendering's canvas.
@@ -3904,6 +3979,9 @@ message ImportDiagramRequest {
   // Accept every edited document in documents when the model has several;
   // without it, a model of several documents is refused as ApplyEdits refuses it.
   bool accept_documents = 6;
+  // Let the file author the model, as `sysml -import-structure` does: a shape or line drawn is declared and an element
+  // whose cells were deleted is deleted, never cascading. UNIMPLEMENTED without the import_diagram_structure capability.
+  bool structure = 7;
 }
 
 // ImportDiagramResponse is what the import made of the file, what it left
@@ -3911,14 +3989,18 @@ message ImportDiagramRequest {
 message ImportDiagramResponse {
   // The view the file draws, by qualified name.
   string view = 1;
-  // The edits, in file order, one per annotation changed or element renamed;
-  // those of an import the model refuses too, none of which was made.
+  // The edits: the structural ones of an import with structure in the order they apply,
+  // then one per annotation changed or element renamed in file order; those of an
+  // import the model refuses too, none of which was made.
   repeated DiagramEdit edits = 2;
   // Elements the file names that the rendering lacks; their cells are not imported.
   repeated string unmatched = 3;
-  // Ids of cells naming no element; nothing is created for them.
+  // Ids of cells naming no element; nothing is created for them. With structure,
+  // the ones no shape or line was read from; one read and then refused is in notices.
   repeated string unknown = 4;
-  // Elements whose cells the file lost; nothing is deleted for them.
+  // Elements whose cells the file lost; nothing is deleted for them. With structure,
+  // each is deleted or a notice says why it is kept, so none is listed unless the file's
+  // missing cells cannot be told from elements its export left out.
   repeated string deleted = 5;
   // Changes the file shows that no edit carries, a refused rename among them.
   repeated string notices = 6;
@@ -3939,10 +4021,10 @@ message ImportDiagramResponse {
 // DiagramEdit is one edit a diagram import makes, from one cell of the file.
 message DiagramEdit {
   // The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
-  // "Picture"; or "Rename".
+  // "Picture"; or "Rename"; or a structural edit: "add", "connect" or "delete".
   string kind = 1;
   // What the edit is about: the element's qualified name, an edge's ends, or
-  // "" for the page.
+  // "" for the page; a structural edit in words, as `sysml -import-structure` lists it.
   string target = 2;
   // The name a rename gives the element.
   string new_name = 3;

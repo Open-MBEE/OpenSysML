@@ -285,12 +285,14 @@ elements below each exposed element (`0`, the default, draws every level the
 view allows). The call requires `render_view`. `'compartments', 'most'` (or `'positioned'`, the default, or `'ports'`) says how a tree
 rendering folds owned members into compartment rows; a folded node names its `compartment`.
 
-`model.importDiagram(drawio, 'view', name, 'inline', true, 'dryRun', true, 'acceptDocuments', true)`
+`model.importDiagram(drawio, 'view', name, 'inline', true, 'dryRun', true, 'acceptDocuments', true, 'structure', true)`
 imports an edited draw.io file of one of the model's views, as `sysml -import-diagram`
 does, and returns a struct: `view`, `edits` (`kind`, `target`, `newName`, `label`
 and `cell`), the `unmatched`, `unknown` and `deleted` cells left alone, `notices`,
 the edited `content` or `documents`, and the `modelHash` of the imported model
-(`''` on a dry run, which imports none). A rename the model refuses is a notice and the other edits are still made; a file of a view the model lacks is refused as a failed precondition, and the call requires the `import_diagram` capability.
+(`''` on a dry run, which imports none). `'structure'` lets the file author the model as
+`sysml -import-structure` does, its `add`, `connect` and `delete` edits leading `edits`, and
+requires the `import_diagram_structure` capability. A rename the model refuses is a notice and the other edits are still made; a file of a view the model lacks is refused as a failed precondition, and the call requires the `import_diagram` capability.
 
 ## Element properties by specification name
 

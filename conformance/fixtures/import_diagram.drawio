@@ -15,22 +15,22 @@
         <mxCell id="frame_tr" value="expose Plant::Loop" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="1">
             <mxGeometry x="659" width="168" height="36" as="geometry"/>
         </mxCell>
-        <object id="n0" label="«part def»&#xA;Loop" fqn="Plant::Loop" kind="part def" view="PlantViews::loopView" render="depth=0">
+        <object id="n0" label="«part def»&#xA;Loop" fqn="Plant::Loop" kind="part def" view="PlantViews::loopView" render="depth=0" link="&lt;content&gt;:4">
           <mxCell style="swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;" vertex="1" parent="1">
             <mxGeometry x="50" y="50" width="190" height="145" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n1" label="«part»&#xA;pump" fqn="Plant::Loop::pump" kind="part" view="PlantViews::loopView" render="depth=0">
+        <object id="n1" label="«part»&#xA;pump" fqn="Plant::Loop::pump" kind="part" view="PlantViews::loopView" render="depth=0" link="&lt;content&gt;:5">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n0">
             <mxGeometry x="16" y="92" width="54" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n2" label="«part»&#xA;tank" fqn="Plant::Loop::tank" kind="part" view="PlantViews::loopView" render="depth=0">
+        <object id="n2" label="«part»&#xA;tank" fqn="Plant::Loop::tank" kind="part" view="PlantViews::loopView" render="depth=0" link="&lt;content&gt;:6">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n0">
             <mxGeometry x="120" y="92" width="54" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="e0" label="" kind="connection" view="PlantViews::loopView" render="depth=0">
+        <object id="e0" label="" fqn="Plant::Loop::supply" kind="connection" view="PlantViews::loopView" render="depth=0" link="&lt;content&gt;:7">
           <mxCell style="edgeStyle=none;exitX=1;exitY=0.5135;exitPerimeter=0;entryX=0;entryY=0.5135;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="1" source="n1" target="n2">
             <mxGeometry relative="1" as="geometry"/>
           </mxCell>

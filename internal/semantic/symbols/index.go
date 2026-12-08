@@ -229,6 +229,8 @@ type gateRoute struct {
 type nsChange struct {
 	gained bool
 	lost   bool
+	// replaced marks a root namespace a loaded declaration began or ceased to replace a library's under.
+	replaced bool
 }
 
 type directChildrenKey struct {
@@ -645,7 +647,8 @@ func (idx *Index) importersToRefresh(changed map[string]nsChange, deriveOnly boo
 		// It is stale when an import names another namespace than it did, or when a
 		// namespace it read members from — then or now — lost some.
 		stale := !sameImports(last, named) ||
-			lostMembers(changed, last) || lostMembers(changed, named)
+			lostMembers(changed, last) || lostMembers(changed, named) ||
+			replacedRoot(changed, last) || replacedRoot(changed, named)
 		if stale {
 			if !deriveOnly {
 				purge = append(purge, pkgFQN)
@@ -733,6 +736,17 @@ func (idx *Index) resolveImports(pkgFQN string) []resolvedImport {
 		}
 	}
 	return out
+}
+
+// replacedRoot reports whether an import reads a namespace at or below a root namespace
+// whose replacement of a library's changed, so what the import brings did too.
+func replacedRoot(changed map[string]nsChange, imports []resolvedImport) bool {
+	for _, imp := range imports {
+		if root, _, _ := strings.Cut(imp.fqn, fqnSeparator); imp.fqn != "" && changed[root].replaced {
+			return true
+		}
+	}
+	return false
 }
 
 // lostMembers reports whether any namespace these imports name lost a member,
@@ -1163,10 +1177,13 @@ func (idx *Index) declaresUnder(key string) bool {
 // namedFromOutside reports whether key is named from outside its namespace: no
 // private declaration bears it, nor only what a private import brought.
 func (idx *Index) namedFromOutside(key string) bool {
-	imported, hidden := idx.reexported.at(key), idx.hidden.at(key)
+	imported, hidden := idx.reexported.at(key), idx.hiddenAt(key)
 	kept, owned := false, false
+	replaced := idx.rootReplaced(key)
 	for _, sym := range idx.fqn.at(key) {
 		switch {
+		case replaced && imported.has(sym) && idx.bundled(sym) && !idx.loadedClaim(key, sym):
+			// What the replaced library alone brought there is not read, as for a wildcard target.
 		case hidden.has(sym):
 			kept = true
 		case imported.has(sym):
@@ -1457,8 +1474,18 @@ func (idx *Index) wildcardTargetAt(key string) (string, bool) {
 	imported := idx.reexported.at(key)
 	owned, reexports := 0, 0
 	var soleOwned, soleImported *Symbol
+	// A library's namespace under a root a loaded declaration replaces is not read, as for a reference:
+	// the root key names, by a short name too, or the one the namespace is declared under.
+	replaced := idx.rootReplaced(key)
 	for _, sym := range idx.fqn.at(key) {
+		if declared, ok := idx.declaredAt.get(sym); idx.bundled(sym) && ((replaced && !imported.has(sym)) || (ok && idx.rootReplaced(declared))) {
+			continue
+		}
 		if imported.has(sym) {
+			// One a loaded document brought under the replaced root is that root's to pass on.
+			if replaced && idx.bundled(sym) && !idx.loadedClaim(key, sym) {
+				continue
+			}
 			reexports++
 			soleImported = sym
 			continue
@@ -1486,6 +1513,7 @@ func (idx *Index) register(fqn string, sym *Symbol) {
 	idx.link(fqn, sym)
 	parent, _ := splitFQN(fqn)
 	idx.markGained(parent)
+	idx.markReplaced(fqn, sym)
 }
 
 // link is register without noting the change to the parent namespace, for a
@@ -1594,6 +1622,7 @@ func (idx *Index) deregister(fqn string, sym *Symbol) {
 	}
 	parent, _ := splitFQN(fqn)
 	idx.markLost(parent)
+	idx.markReplaced(fqn, sym)
 }
 
 // markGained and markLost record how a namespace's direct members changed, which
@@ -1917,6 +1946,11 @@ func (idx *Index) routesOnward(importer string, cycle []string, direct []gateRou
 	claims := idx.reexportDocs.at(reexportKey{fqn: joinFQN(sourceFQN, name), sym: sym})
 	if len(claims) == 0 {
 		return direct
+	}
+	// A library's imports into a root namespace a loaded declaration replaces are not followed.
+	if idx.rootReplaced(sourceFQN) {
+		claims = maps.Clone(claims)
+		maps.DeleteFunc(claims, func(doc string, _ *reexportClaim) bool { return !idx.loadedDocument(doc) })
 	}
 	// The importing namespace is outside the one it imports from, so only that
 	// one's public routes reach it, unless it is an `import all`.
@@ -2701,8 +2735,8 @@ func (idx *Index) LookupQualified(fqn string) []*Symbol {
 		return syms
 	}
 	// The namespace's own member shadows whatever an import brings under the name,
-	// unless a workspace namespace of the same name shadows the library's.
-	if imported := idx.reexported.at(fqn); !idx.shadowedByWorkspace(fqn, syms) &&
+	// unless a workspace namespace of the same name replaces the library's.
+	if imported := idx.reexported.at(fqn); !idx.replacesLibrary(fqn, syms) &&
 		slices.ContainsFunc(syms, func(sym *Symbol) bool { return !imported.has(sym) }) {
 		return syms
 	}
@@ -2721,7 +2755,7 @@ func (idx *Index) LookupQualified(fqn string) []*Symbol {
 // readPastIndex returns what a name reads as past the index: what name lookup reads
 // where the index does not decide the name, which asked reports, else syms.
 func (idx *Index) readPastIndex(fqn string, syms []*Symbol) (read []*Symbol, asked bool) {
-	if read, ok := idx.belowShadowingNamespaceByNameLookup(fqn, syms); ok {
+	if read, ok := idx.replacedByWorkspace(fqn, syms); ok {
 		return read, true
 	}
 	if read, ok := idx.leftToNameLookup(fqn); ok {
@@ -2751,7 +2785,7 @@ func (idx *Index) LookupQualifiedFrom(fqn, fromFQN string) []*Symbol {
 	if len(imported) == 0 {
 		return syms
 	}
-	hidden := idx.hidden.at(fqn)
+	hidden := idx.hiddenAt(fqn)
 	// A root-level name belongs to the importing document's own root namespace, so
 	// a private import of it is answered per document by ReexportVisible, not here.
 	if len(hidden) > 0 && namespaceOf(fqn) != "" && !withinNamespace(fromFQN, namespaceOf(fqn)) {
@@ -2795,7 +2829,7 @@ func (idx *Index) Declaring(fqn string) *Symbol {
 // and stops, rather than resurfacing a name KerML 8.2.3.3 hides.
 func (idx *Index) HiddenFrom(fqn, fromFQN string) bool {
 	idx.readName(fqn)
-	hidden := idx.hidden.at(fqn)
+	hidden := idx.hiddenAt(fqn)
 	if len(hidden) == 0 || withinNamespace(fromFQN, namespaceOf(fqn)) {
 		return false
 	}
@@ -2953,7 +2987,12 @@ func (idx *Index) LookupUniqueCandidates(name string) []*Symbol {
 // readingAs is LookupQualified(fqn) less the symbols segments do not name: once a
 // name holding `::` is involved, fqn's boundaries are checked against them name by name.
 func (idx *Index) readingAs(fqn string, segments []string) []*Symbol {
-	return slices.DeleteFunc(slices.Clone(idx.LookupQualifiedFrom(fqn, "")), func(sym *Symbol) bool {
+	syms := idx.LookupQualifiedFrom(fqn, "")
+	// A root namespace the workspace declares replaces the library's of its name, as for an import.
+	if read, ok := idx.replacedByWorkspace(fqn, syms); ok {
+		syms = read
+	}
+	return slices.DeleteFunc(slices.Clone(syms), func(sym *Symbol) bool {
 		return (holdsSeparator(segments) || holdsSeparator(NameChain(sym))) && !idx.keyReadsAs(fqn, sym, segments)
 	})
 }
@@ -2976,8 +3015,13 @@ func (idx *Index) keyReadsAs(fqn string, sym *Symbol, segments []string) bool {
 	if !ok {
 		return false
 	}
+	// A symbol declared under a namespace of this spelling is read through its own owner,
+	// or through another namespace of the spelling that name lookup finds it in by an import.
+	owner := sym.Owner()
+	owned := owner != nil && idx.declaredAt.at(owner) == prefix
 	return slices.ContainsFunc(idx.LookupQualifiedFrom(prefix, ""), func(namespace *Symbol) bool {
-		return idx.keyReadsAs(prefix, namespace, segments[:len(segments)-1])
+		return (!owned || namespace == owner || idx.importedInto(namespace, last, sym)) &&
+			idx.keyReadsAs(prefix, namespace, segments[:len(segments)-1])
 	})
 }
 
@@ -3113,6 +3157,7 @@ func (idx *Index) importedChildren(prefix string, all bool) []*Symbol {
 	} else {
 		children = idx.LookupDirectChildrenFrom(prefix, "")
 	}
+	children = idx.withoutReplaced(prefix, children, all)
 	// Which children prefix declares, asked once each: the rest an import brought.
 	declared := make([]bool, len(children))
 	owns := 0
@@ -3215,7 +3260,7 @@ func (idx *Index) lookupDirectChildren(key directChildrenKey) []*Symbol {
 	keys := idx.childKeys(key.prefix)
 	seen := make(map[*Symbol]bool, len(keys))
 	for _, fqn := range keys {
-		hidden := idx.hidden.at(fqn)
+		hidden := idx.hiddenAt(fqn)
 		for _, sym := range idx.fqn.at(fqn) {
 			if seen[sym] || (!key.allowsPrivate && hidden.has(sym)) {
 				continue

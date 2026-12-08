@@ -265,7 +265,11 @@ bundled one, or an `OPENSYSML_LIBRARY_PATH` tree with two copies — gets the
 the first file of the copy references do not resolve to, naming both locations and the one in
 use. A copy of one library file beside the bundled library stands in for the bundled file and is
 not a duplication; two such copies are, as is a user `library package` declared by two files. The
-same warning reaches `sysml -validate`, the prompt, gRPC/Connect validation and the MCP server.
+copy that stands in, like any loaded root package under a library package's name, is the one every
+name and query resolves to, and gets the
+[`library-replaced`](../reference/diagnostics.md#library-replaced) notice, which says whether its
+text is identical to the library file's. The
+same warning and notice reach `sysml -validate`, the prompt, gRPC/Connect validation and the MCP server.
 
 Other clients get the locations too, but need to know how to show the file behind the URI: the
 server serves its text through the `opensysml/stdlibContent` request, and a client registers a
@@ -318,7 +322,8 @@ already places, routes or colours keeps being drawn by that statement, so its ed
 statement in the view. The same import is
 `sysml model.sysml -import-diagram view.drawio -dry-run` on the command line, which prints the
 planned edits and a diff first; `%import-diagram view.drawio dry-run` at the REPL prompt and in a
-Jupyter cell, and the `ImportDiagram` call of `sysml-grpc` that every client library wraps.
+Jupyter cell, and the `ImportDiagram` call of `sysml-grpc` that every client library wraps. Each
+takes `structure` (`-import-structure` on the command line) to let the file author the model too.
 
 ## Emacs
 

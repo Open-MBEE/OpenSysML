@@ -2,6 +2,7 @@ package edit
 
 import (
 	"errors"
+	"math"
 	"strings"
 	"testing"
 
@@ -508,14 +509,14 @@ func TestSetCanvas(t *testing.T) {
 }
 
 func TestSetStyle(t *testing.T) {
-	style := &semantics.Style{Fill: "#ffe8bd", Line: "#336699", Font: "Arial", FontSize: 11, Bold: true}
+	style := &semantics.Style{Fill: "#ffe8bd", Line: "#336699", LineWidth: 2.5, Font: "Arial", FontSize: 11, Bold: true}
 	got := applyLayout(t, plantModel, SetStyle("Plant::Loop::pump", "", style))
 	requireReplaced(t, plantModel, "        part pump : Pump;\n",
-		"        part pump : Pump {\n            @DiagramLayout::Style { fill = \"#FFE8BD\"; line = \"#336699\"; font = \"Arial\"; fontSize = 11; bold = true; }\n        }\n", got)
+		"        part pump : Pump {\n            @DiagramLayout::Style { fill = \"#FFE8BD\"; line = \"#336699\"; lineWidth = 2.5; font = \"Arial\"; fontSize = 11; bold = true; }\n        }\n", got)
 	styled := got
 	got = applyLayout(t, styled, SetStyle("Plant::Loop::pump", "", &semantics.Style{Fill: "#FFFFFF", Italic: true}))
 	requireReplaced(t, styled,
-		`{ fill = "#FFE8BD"; line = "#336699"; font = "Arial"; fontSize = 11; bold = true; }`,
+		`{ fill = "#FFE8BD"; line = "#336699"; lineWidth = 2.5; font = "Arial"; fontSize = 11; bold = true; }`,
 		`{ fill = "#FFFFFF"; italic = true; }`, got)
 	got = applyLayout(t, styled, SetStyle("Plant::Loop::pump", "", nil))
 	if got != plantModel {
@@ -537,6 +538,9 @@ func TestSetStyleRefusals(t *testing.T) {
 	}{
 		{"malformed colour", SetStyle("Plant::Loop::pump", "", &semantics.Style{Fill: "orange"}), FailureInvalidValue, "not a colour written #RRGGBB"},
 		{"negative size", SetStyle("Plant::Loop::pump", "", &semantics.Style{FontSize: -1}), FailureInvalidValue, "negative"},
+		{"negative line width", SetStyle("Plant::Loop::pump", "", &semantics.Style{LineWidth: -1}), FailureInvalidValue, "lineWidth"},
+		{"infinite line width", SetStyle("Plant::Loop::pump", "", &semantics.Style{LineWidth: math.Inf(1)}), FailureInvalidValue, "not a finite number"},
+		{"line width that is no number", SetStyle("Plant::Loop::pump", "", &semantics.Style{LineWidth: math.NaN()}), FailureInvalidValue, "not a finite number"},
 		{"empty style", SetStyle("Plant::Loop::pump", "", &semantics.Style{}), FailureInvalidValue, "states nothing"},
 	}
 	for _, tc := range cases {

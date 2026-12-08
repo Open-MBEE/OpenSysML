@@ -20,7 +20,8 @@ public sealed partial class Model
     /// The file is one the service drew of the view (<see cref="RenderViewOptions"/>, the draw.io form) and a user
     /// then edited: its cells name the elements they draw. A rename the model refuses is a notice in
     /// <see cref="DiagramImportResult.Notices"/>, and the other edits are still made. A lost answer does not prove the
-    /// import was not made.
+    /// import was not made. With <see cref="DiagramImportOptions.Structure"/> the file authors the model as well, and
+    /// what it declares, connects and deletes leads <see cref="DiagramImportResult.Edits"/>.
     /// </remarks>
     /// <param name="drawio">The draw.io file's text.</param>
     /// <param name="options">The page, where the annotations go, whether the model is changed and whether its documents are accepted; null for <see cref="DiagramImportOptions.Default"/>.</param>
@@ -28,7 +29,7 @@ public sealed partial class Model
     /// <returns>The edits, what the file left alone, the edited notation and the imported model; on a dry run, no model.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="drawio"/> is null.</exception>
     /// <exception cref="ArgumentException">The view named is empty text; nothing was sent.</exception>
-    /// <exception cref="CapabilityException">The service lacks <see cref="Capabilities.ImportDiagram"/>; nothing was sent.</exception>
+    /// <exception cref="CapabilityException">The service lacks <see cref="Capabilities.ImportDiagram"/>, or <see cref="Capabilities.ImportDiagramStructure"/> when <see cref="DiagramImportOptions.Structure"/> is set; nothing was sent.</exception>
     /// <exception cref="ModelException">The model refused the edits, with the diagnostics they raised. Nothing was changed.</exception>
     /// <exception cref="ModelNotFoundException">The service no longer holds the model.</exception>
     /// <exception cref="ServiceException">
@@ -48,6 +49,11 @@ public sealed partial class Model
         }
 
         Connection.Capabilities.Require(Capabilities.ImportDiagram);
+        if (options.Structure)
+        {
+            Connection.Capabilities.Require(Capabilities.ImportDiagramStructure);
+        }
+
         var request = new Wire.ImportDiagramRequest
         {
             ModelHash = Hash,
@@ -56,6 +62,7 @@ public sealed partial class Model
             Inline = options.Inline,
             DryRun = options.DryRun,
             AcceptDocuments = options.AcceptDocuments,
+            Structure = options.Structure,
         };
         var response = await Connection.ModelCallAsync<Wire.ImportDiagramRequest, Wire.ImportDiagramResponse>(ImportDiagramMethod, request, cancellationToken).ConfigureAwait(false);
         return DiagramWire.Import(

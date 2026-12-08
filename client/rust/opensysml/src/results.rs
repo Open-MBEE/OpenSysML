@@ -2058,9 +2058,10 @@ impl ImportResult {
 /// One edit a draw.io import makes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DiagramEdit {
-    /// What the edit sets: Layout, Route, Style, Canvas, Note, Picture or Rename.
+    /// What the edit sets: Layout, Route, Style, Canvas, Note, Picture or Rename; with
+    /// `structure` also what the file authors: add, connect or delete.
     pub kind: String,
-    /// The element or the connection the edit is about; "" for the page.
+    /// The element or the connection the edit is about; "" for the page; what an authoring edit does.
     pub target: String,
     /// The name a Rename gives; "" otherwise.
     pub new_name: String,

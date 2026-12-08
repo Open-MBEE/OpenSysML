@@ -695,7 +695,7 @@ func (e *DrawioEdit) styleSoFar() *Style {
 	if s == nil {
 		return nil
 	}
-	return &Style{Fill: s.Fill, Line: s.Line, Text: s.Text, Font: s.Font, FontSize: s.FontSize, Bold: s.Bold, Italic: s.Italic}
+	return styleFromSemantics(s)
 }
 
 // diffLabel imports an edited label as a rename when the only change is the
@@ -1537,17 +1537,17 @@ func (m *drawioMatcher) deleted() {
 
 // The draw.io style keys a Style annotation states, for a node and for an edge.
 var (
-	drawioVertexStyleKeys = []string{"fillColor", "strokeColor", "fontColor", "fontFamily", "fontSize", "fontStyle"}
-	drawioEdgeStyleKeys   = []string{"strokeColor", "fontColor", "fontFamily", "fontSize", "fontStyle"}
+	drawioVertexStyleKeys = []string{"fillColor", "strokeColor", "strokeWidth", "fontColor", "fontFamily", "fontSize", "fontStyle"}
+	drawioEdgeStyleKeys   = []string{"strokeColor", "strokeWidth", "fontColor", "fontFamily", "fontSize", "fontStyle"}
 )
 
-// styleDiff is the Style the element needs for the file's colours and font:
+// styleDiff is the Style the element needs for the file's colours, line width and font:
 // the current one, each key the file changed overriding it. The second result
 // is false when nothing changed; a nil Style with true clears the current one.
 func styleDiff(file, base map[string]string, current *Style, keys []string) (*semantics.Style, bool) {
 	out := semantics.Style{}
 	if current != nil {
-		out = semantics.Style{Fill: current.Fill, Line: current.Line, Text: current.Text, Font: current.Font, FontSize: current.FontSize, Bold: current.Bold, Italic: current.Italic}
+		out = semantics.Style{Fill: current.Fill, Line: current.Line, LineWidth: current.LineWidth, Text: current.Text, Font: current.Font, FontSize: current.FontSize, Bold: current.Bold, Italic: current.Italic}
 	}
 	changed := false
 	for _, key := range keys {
@@ -1561,6 +1561,8 @@ func styleDiff(file, base map[string]string, current *Style, keys []string) (*se
 			out.Fill = drawioColour(fv)
 		case "strokeColor":
 			out.Line = drawioColour(fv)
+		case "strokeWidth":
+			out.LineWidth = drawioLineWidth(fv)
 		case "fontColor":
 			out.Text = drawioColour(fv)
 		case "fontFamily":
@@ -1645,4 +1647,14 @@ func sameWaypoints(a, b []Point) bool {
 		}
 	}
 	return true
+}
+
+// drawioLineWidth is a strokeWidth value as a line width; one that is no
+// positive finite number states none, as a cleared key does.
+func drawioLineWidth(value string) float64 {
+	width, err := strconv.ParseFloat(value, 64)
+	if err != nil || width <= 0 || math.IsInf(width, 0) || math.IsNaN(width) {
+		return 0
+	}
+	return width
 }

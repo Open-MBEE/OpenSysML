@@ -37,6 +37,13 @@ import java.util.Optional;
  *     {@code @M} usages, then the ones naming it in an {@code about} clause elsewhere, which
  *     {@code childIds} and {@code members} leave out; empty from a service that does not advertise
  *     {@code symbol_annotating_metadata}
+ * @param writtenFacts what the element's declaration writes, empty from a service that does not
+ *     advertise {@code symbol_written_facts}
+ * @param properties the metamodel properties {@link SymbolOptions#withProperties} named, in that
+ *     order; empty unless asked for
+ * @param allSupertypes every direct and indirect supertype, asked for with {@link
+ *     SymbolOptions#withAllSupertypes}; empty unless asked for
+ * @param excludedDocuments the documents {@code properties} were derived without
  */
 public record Symbol(
     String id,
@@ -51,7 +58,11 @@ public record Symbol(
     int withheldLibraryAttributes,
     List<Symbol.Member> members,
     int withheldLibraryMembers,
-    List<String> annotatingMetadataIds) {
+    List<String> annotatingMetadataIds,
+    Symbol.WrittenFacts writtenFacts,
+    List<ElementProperties.Property> properties,
+    List<Symbol.TypeRef> allSupertypes,
+    List<ElementProperties.ExcludedDocument> excludedDocuments) {
 
   /**
    * Creates a symbol, copying every collection.
@@ -69,6 +80,10 @@ public record Symbol(
    * @param members every member enumerated, own then inherited
    * @param withheldLibraryMembers count of omitted library members
    * @param annotatingMetadataIds FQNs of the metadata usages annotating the element
+   * @param writtenFacts what the declaration writes
+   * @param properties the derived properties asked for
+   * @param allSupertypes the supertype closure asked for
+   * @param excludedDocuments the documents the properties were derived without
    */
   public Symbol {
     Objects.requireNonNull(id, "id");
@@ -82,6 +97,173 @@ public record Symbol(
     Objects.requireNonNull(multiplicity, "multiplicity");
     members = List.copyOf(members);
     annotatingMetadataIds = List.copyOf(annotatingMetadataIds);
+    Objects.requireNonNull(writtenFacts, "writtenFacts");
+    properties = List.copyOf(properties);
+    allSupertypes = List.copyOf(allSupertypes);
+    excludedDocuments = List.copyOf(excludedDocuments);
+  }
+
+  /**
+   * Creates a symbol of a service that reports no written facts and derives nothing.
+   *
+   * @param id fully qualified name
+   * @param name declared name
+   * @param kind element kind
+   * @param metadata further facts by name
+   * @param childIds FQNs of the children
+   * @param attributes own attributes
+   * @param typeFacts static type facts, when reported
+   * @param multiplicity declared multiplicity, when declared
+   * @param specializations generalization edges
+   * @param withheldLibraryAttributes count of omitted library attributes
+   * @param members every member enumerated, own then inherited
+   * @param withheldLibraryMembers count of omitted library members
+   * @param annotatingMetadataIds FQNs of the metadata usages annotating the element
+   */
+  public Symbol(
+      String id,
+      String name,
+      String kind,
+      Map<String, String> metadata,
+      List<String> childIds,
+      List<Symbol.Attribute> attributes,
+      Optional<Symbol.TypeFacts> typeFacts,
+      Optional<Symbol.Multiplicity> multiplicity,
+      List<Symbol.Specialization> specializations,
+      int withheldLibraryAttributes,
+      List<Symbol.Member> members,
+      int withheldLibraryMembers,
+      List<String> annotatingMetadataIds) {
+    this(
+        id,
+        name,
+        kind,
+        metadata,
+        childIds,
+        attributes,
+        typeFacts,
+        multiplicity,
+        specializations,
+        withheldLibraryAttributes,
+        members,
+        withheldLibraryMembers,
+        annotatingMetadataIds,
+        WrittenFacts.none(),
+        List.of(),
+        List.of(),
+        List.of());
+  }
+
+  /**
+   * The derived property with the given name.
+   *
+   * @param name the property's specification name
+   * @return the property, empty when {@link SymbolOptions#withProperties} did not name it
+   */
+  public Optional<ElementProperties.Property> property(String name) {
+    return properties.stream().filter(property -> property.name().equals(name)).findFirst();
+  }
+
+  /**
+   * What an element's declaration writes, read without deriving anything.
+   *
+   * @param shortName the short name, empty when none is written
+   * @param ownerId id of the owner, empty for a document's top-level element
+   * @param metaclass the element's metaclass
+   * @param individual whether it is an individual, empty when its metaclass has no such feature
+   * @param composite whether it is composite, empty when its metaclass has no such feature
+   * @param reference whether it is referential, empty when its metaclass has no such feature
+   * @param end whether it is an end feature, empty when its metaclass has no such feature
+   * @param value the value the feature's declaration writes, empty when it writes none
+   * @param documentation the documentation the element owns, in declaration order
+   * @param comments the comments the element owns about itself, in declaration order
+   * @param textualRepresentations the textual representations the element owns
+   * @param annotatedElementIds what an annotating element annotates
+   * @param annotating whether this is an annotating element
+   */
+  public record WrittenFacts(
+      String shortName,
+      String ownerId,
+      String metaclass,
+      Optional<Boolean> individual,
+      Optional<Boolean> composite,
+      Optional<Boolean> reference,
+      Optional<Boolean> end,
+      Optional<Symbol.DeclaredValue> value,
+      List<Symbol.Annotation> documentation,
+      List<Symbol.Annotation> comments,
+      List<Symbol.Annotation> textualRepresentations,
+      List<String> annotatedElementIds,
+      boolean annotating) {
+    /** Creates the written facts, copying every collection. */
+    public WrittenFacts {
+      Objects.requireNonNull(shortName, "shortName");
+      Objects.requireNonNull(ownerId, "ownerId");
+      Objects.requireNonNull(metaclass, "metaclass");
+      Objects.requireNonNull(individual, "individual");
+      Objects.requireNonNull(composite, "composite");
+      Objects.requireNonNull(reference, "reference");
+      Objects.requireNonNull(end, "end");
+      Objects.requireNonNull(value, "value");
+      documentation = List.copyOf(documentation);
+      comments = List.copyOf(comments);
+      textualRepresentations = List.copyOf(textualRepresentations);
+      annotatedElementIds = List.copyOf(annotatedElementIds);
+    }
+
+    /**
+     * The facts of a service that reports none.
+     *
+     * @return empty written facts
+     */
+    public static WrittenFacts none() {
+      return new WrittenFacts(
+          "",
+          "",
+          "",
+          Optional.empty(),
+          Optional.empty(),
+          Optional.empty(),
+          Optional.empty(),
+          Optional.empty(),
+          List.of(),
+          List.of(),
+          List.of(),
+          List.of(),
+          false);
+    }
+  }
+
+  /**
+   * The value part of a feature's declaration (KerML FeatureValue).
+   *
+   * @param isDefault whether the value is written with {@code default}; otherwise it is bound
+   * @param isInitial whether the value is written with {@code :=}
+   * @param expressionId the value expression's element id, read with {@link Lookup#ELEMENT_ID}
+   */
+  public record DeclaredValue(boolean isDefault, boolean isInitial, String expressionId) {
+    /** Creates a declared value. */
+    public DeclaredValue {
+      Objects.requireNonNull(expressionId, "expressionId");
+    }
+  }
+
+  /**
+   * One comment, documentation or textual representation an element owns.
+   *
+   * @param id the annotating element's id
+   * @param body its body text
+   * @param locale the locale of a comment or documentation, empty when none is written
+   * @param language the language of a textual representation, empty otherwise
+   */
+  public record Annotation(String id, String body, String locale, String language) {
+    /** Creates an annotation. */
+    public Annotation {
+      Objects.requireNonNull(id, "id");
+      Objects.requireNonNull(body, "body");
+      Objects.requireNonNull(locale, "locale");
+      Objects.requireNonNull(language, "language");
+    }
   }
 
   /**
