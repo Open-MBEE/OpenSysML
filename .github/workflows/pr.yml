@@ -920,6 +920,11 @@ jobs:
     permissions:
       contents: read
     timeout-minutes: 45
+    # The examples root with its implied relationships included peaks near 14 GB unbounded;
+    # bounded the referee holds 9.4 GB beside the pilot's JVM on the 16 GB runner.
+    env:
+      GOMEMLIMIT: 9GiB
+      GOGC: '50'
     steps:
       - name: Check out repository
         id: checkout
