@@ -281,3 +281,28 @@ func TestSharedRolesAreThoseOfCases(t *testing.T) {
 		}
 	}
 }
+
+// A role typed only by what it subsets has that feature's types, so same-named actors
+// subsetting parts of different types stay two nodes and those subsetting one part are shared.
+func TestSharedRolesTellSubsettedTypesApart(t *testing.T) {
+	const model = `package P {
+	part def Person; part def Robot;
+	part alice : Person; part bob : Robot;
+	use case def A { subject s; actor user :> alice; actor same :> alice; }
+	use case def B { subject s; actor user :> bob; actor same :> alice; }
+}`
+	r, idx := loadSources(t, []string{"roles.sysml"}, [][]byte{[]byte(model)})
+	rendering, err := r.RenderExposed([]*symbols.Symbol{lookup(t, idx, "P")}, KindCase, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	drawn := map[string]int{}
+	for _, node := range rendering.DataWith(Options{Roles: RolesShared}).Nodes {
+		drawn[node.Kind+" "+node.Name]++
+	}
+	for name, want := range map[string]int{"actor user": 2, "actor same": 1, "subject s": 1} {
+		if drawn[name] != want {
+			t.Errorf("shared draws %d %s nodes, want %d", drawn[name], name, want)
+		}
+	}
+}

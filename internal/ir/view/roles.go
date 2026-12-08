@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
 // Roles is how a rendering draws a case's actors and subjects: one node for
@@ -69,7 +71,7 @@ func (r Roles) check() error {
 }
 
 // roleKey tells one shared role from another: what the role is, its name as drawn and its type — the elements it
-// resolves to, or as written where none resolves.
+// resolves to, or as written where none resolves, and the types it has from what it specializes.
 type roleKey struct {
 	kind, name, typ string
 }
@@ -212,5 +214,17 @@ func sharedRoleKey(node *Node) (roleKey, bool) {
 	if len(node.Typings) > 0 {
 		typ = "resolved\x00" + strings.Join(node.Typings, "\x00")
 	}
-	return roleKey{kind: node.Kind, name: node.Name, typ: typ}, true
+	return roleKey{kind: node.Kind, name: node.Name, typ: typ + "\x00derived\x00" + strings.Join(node.roleTypes, "\x00")}, true
+}
+
+// typeRole records on an actor or subject node the types of sym as KerML 1.0 §8.3.3.3 derives Feature::type, so two
+// roles typed only by what they subset are told apart as the two declaring their types are.
+func (r *Renderer) typeRole(node *Node, sym *symbols.Symbol) {
+	if !sharedRoleKind(node.Kind) {
+		return
+	}
+	for _, typ := range r.model.FeatureTypeSet(sym) {
+		node.roleTypes = append(node.roleTypes, r.notationName(typ))
+	}
+	slices.Sort(node.roleTypes)
 }

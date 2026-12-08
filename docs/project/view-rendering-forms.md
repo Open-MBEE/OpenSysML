@@ -449,7 +449,9 @@ drawn as one node, and so are the subjects that do, every case keeping its own a
 that node.
 
 Two roles are drawn as one only when they agree on all three of kind, name and type (the
-definitions the typing resolves to, so `User` in two packages is two types). An actor and a
+definitions the typing resolves to, so `User` in two packages is two types, and for a role that
+declares none the types it has from what it subsets or redefines, KerML 1.0 §8.3.3.3, so `actor
+user :> alice` and `actor user :> bob` are two nodes when `alice` and `bob` differ in type). An actor and a
 subject of one name stay two nodes, as do roles whose names or types differ. An objective is
 never shared, nor an unnamed role, nor one drawn with ports, members or compartment rows of its
 own. Only the roles of cases are shared, in whichever kind draws them — a case diagram, a mixed
