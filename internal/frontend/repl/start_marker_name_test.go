@@ -67,6 +67,31 @@ package R {
 	})
 }
 
+// A namespace importing or aliasing the name a start marker bears has the member the marker
+// starts at under that name.
+func TestMetadataOfAnImportedStartMarkerNameReadsTheMember(t *testing.T) {
+	s := NewSession()
+	submitModel(t, s, `
+package R {
+    action def Base { action a; }
+    action def Mid :> Base { first a; }
+    action def MidS { first start; }
+    package Q { public import Mid::a; }
+    package QS { public import MidS::start; }
+    package QA { public import MidS::*; }
+    alias e for Mid::a;
+    alias ent for MidS::start;
+}
+`)
+	wantMetadataElements(t, s, [][2]string{
+		{"R::Q::a", "Element: R::Base::a (actionUsage)"},
+		{"R::QS::start", "Element: Actions::Action::start (actionUsage)"},
+		{"R::QA::start", "Element: Actions::Action::start (actionUsage)"},
+		{"R::e", "Element: R::Base::a (actionUsage), which R::e is an alias for"},
+		{"R::ent", "Element: Actions::Action::start (actionUsage), which R::ent is an alias for"},
+	})
+}
+
 func wantMetadataElements(t *testing.T, s *Session, cases [][2]string) {
 	t.Helper()
 	for _, c := range cases {

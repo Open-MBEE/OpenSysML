@@ -90,6 +90,12 @@ func (s *Session) resolveNamed(name string, want ...symbols.SymbolKind) (*symbol
 				}
 				return sym, fqn, nil
 			}
+			if sym := s.startedBySegments(idx.LookupQualified(name), segments); sym != nil {
+				if local := scopeSymbolForAny(docScopes, sym.Decl); local != nil {
+					sym = local
+				}
+				return sym, idx.GetFQN(sym), nil
+			}
 			return nil, "", s.notFoundError(name, read, want...)
 		case 1:
 			// The index owns its own scope tree; map the hit back onto the
@@ -208,6 +214,24 @@ func (s *Session) memberBySegments(segments []string) *symbols.Symbol {
 		return nil
 	}
 	return found[0]
+}
+
+// startedBySegments resolves segments from the root as name lookup does, where found, what the
+// index answers for them, is a `first x;` start marker reached through an import: the marker
+// bears the name of the member it starts at, which is what the name reads.
+func (s *Session) startedBySegments(found []*symbols.Symbol, segments []string) *symbols.Symbol {
+	if !slices.ContainsFunc(found, symbols.IsFirstMarker) {
+		return nil
+	}
+	ctx, err := s.getOrCreateRuntime()
+	if err != nil {
+		return nil
+	}
+	started := ctx.Resolver().ResolveGlobal(segments)
+	if len(started) != 1 {
+		return nil
+	}
+	return started[0]
 }
 
 // carrierLimit bounds the object graph a subject is searched through, so a
