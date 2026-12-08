@@ -96,3 +96,13 @@ func TestImportThroughALoadedRootOfALibraryNameReexportingAnotherLibraryIsRead(t
 		" package N { public import ScalarValues::KeyDecisionPoints::*; }"), 1)
 	namedCounts(t, ws, "another library's namespace", map[string]int{"M::ProgramKDP0": 1, "N::UncoupledAndLooselyCoupledProgram": 1, "M::Real": 0})
 }
+
+// What the library's package imports is not a member of the loaded root of its name: a loaded
+// SI that imports nothing has no member of the loaded ISQ the library's SI imports.
+func TestLibraryImportIntoALoadedRootOfItsNameIsNotRead(t *testing.T) {
+	ws := NewWorkspace()
+	ws.Open("file:///a.sysml", []byte("package ISQ { attribute def MassValue :> ScalarValues::Real; }"+
+		" package SI { attribute kg : ISQ::MassValue; }"+
+		" package M { public import SI::*; }"), 1)
+	namedCounts(t, ws, "library import", map[string]int{"SI::MassValue": 0, "M::MassValue": 0, "ISQ::MassValue": 1, "SI::kg": 1, "M::kg": 1})
+}

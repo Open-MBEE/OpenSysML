@@ -161,6 +161,8 @@ func (r *Resolver) membersNamed(scope *symbols.Scope, cur *symbols.Symbol, name 
 		if !global {
 			found = r.notConflatedWith(cur, found)
 		}
+		// A loaded namespace replacing a library's does not read what the library imported.
+		found = r.idx.WithoutLibraryImports(cur, memberFQN, found)
 		candidates := r.withoutHiddenImports(cur.Scope, name, r.namedUnder(r.registeredFQN(cur),
 			r.admittedUnder(r.documentOf(scope), origin, memberFQN, found)))
 		switch visible := hide.without(candidates); {

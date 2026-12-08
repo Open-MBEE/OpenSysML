@@ -99,12 +99,32 @@ func (idx *Index) pastFilterByNameLookup(fqn string, syms []*Symbol) ([]*Symbol,
 	return idx.readByNameLookup(fqn[:sep], fqn[sep+len("::"):])
 }
 
-// replacesLibrary reports whether syms holds a library's element at or under a root namespace a
-// workspace document declares too: that declaration replaces the library's, so the name is its to read.
+// replacesLibrary reports whether syms holds what a library declares or alone imports at or under a root
+// namespace a workspace document declares too: that declaration replaces the library's, so the name is its to read.
 func (idx *Index) replacesLibrary(fqn string, syms []*Symbol) bool {
 	root, _, _ := strings.Cut(fqn, "::")
-	return slices.ContainsFunc(syms, idx.inLibrary) &&
-		slices.ContainsFunc(idx.fqn.at(root), func(sym *Symbol) bool { return !idx.bundled(sym) })
+	if !slices.ContainsFunc(idx.fqn.at(root), func(sym *Symbol) bool { return !idx.bundled(sym) }) {
+		return false
+	}
+	if slices.ContainsFunc(syms, idx.inLibrary) {
+		return true
+	}
+	return slices.ContainsFunc(syms, func(sym *Symbol) bool { return idx.libraryImportOnly(fqn, sym) })
+}
+
+// libraryImportOnly reports whether sym is under fqn only by an import of the library a loaded
+// declaration of fqn's root namespace replaces: no loaded document brought it there.
+func (idx *Index) libraryImportOnly(fqn string, sym *Symbol) bool {
+	return idx.rootReplaced(fqn) && idx.reexported.at(fqn).has(sym) && !idx.loadedClaim(fqn, sym)
+}
+
+// WithoutLibraryImports drops from what the loaded namespace ns reads fqn as the elements only an import
+// of the library it replaces brought there.
+func (idx *Index) WithoutLibraryImports(ns *Symbol, fqn string, cands []*Symbol) []*Symbol {
+	if ns == nil || idx.bundled(ns) || !slices.ContainsFunc(cands, func(sym *Symbol) bool { return idx.libraryImportOnly(fqn, sym) }) {
+		return cands
+	}
+	return slices.DeleteFunc(slices.Clone(cands), func(sym *Symbol) bool { return idx.libraryImportOnly(fqn, sym) })
 }
 
 // bundled reports whether a library document that no loaded document stands in for declares sym:
