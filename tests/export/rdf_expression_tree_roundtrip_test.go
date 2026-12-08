@@ -62,6 +62,7 @@ const expressionTreePrelude = `package P {
 
 var expressionTreeForms = []expressionTreeForm{
 	{Name: "literal boolean", Member: "attribute r : Boolean = true;", Expr: "true"},
+	{Name: "literal boolean false", Member: "attribute r : Boolean = false;", Expr: "false"},
 	{Name: "literal integer", Member: "attribute r : Integer = 42;", Expr: "42"},
 	{Name: "literal rational", Member: "attribute r : Real = 1.5;", Expr: "1.5"},
 	{Name: "literal string", Member: `attribute r : String = "a \"b\"";`, Expr: `"a \"b\""`},
@@ -104,6 +105,8 @@ var expressionTreeForms = []expressionTreeForm{
 	{Name: "not", Member: "attribute r : Boolean = not p;", Expr: "not p"},
 	{Name: "extent", Member: "part r : Wheel[*] = all Wheel;", Expr: "all Wheel"},
 	{Name: "precedence", Member: "attribute r : Integer = (a + b) * -(a - b) ** 2;", Expr: "(a + b) * -(a - b) ** 2", Canonical: "(a + b) * - (a - b) ** 2"},
+	{Name: "right operand at equal binding", Member: "attribute r : Integer = a - (b - a);", Expr: "a - (b - a)"},
+	{Name: "power grouped to the left", Member: "attribute r : Integer = (a ** b) ** a;", Expr: "(a ** b) ** a"},
 	{Name: "cast", Member: "filter @Tag and (as Tag).on;", Expr: "(as Tag).on"},
 	{Name: "feature chain", Member: "attribute r : Integer = w.mass;", Expr: "w.mass"},
 	{Name: "feature chain on a result", Member: "attribute r : Integer = Origin().x;", Expr: "Origin().x"},
