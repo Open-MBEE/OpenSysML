@@ -112,39 +112,59 @@ func APIJSONToSysML(data []byte, warn func(string)) ([]byte, error) {
 	return toSysML(graph, warn, true)
 }
 
+// ToNotation converts a graph to notation as ToSysMLWarn does, and names the grammar the notation
+// is written in, "sysml" or "kerml": the one the graph records, else the one it reads as.
+func ToNotation(graph *rdf.Graph, warn func(string)) (notation []byte, language string, err error) {
+	return toNotation(graph, warn, false)
+}
+
 func toSysML(graph *rdf.Graph, warn func(string), owned bool) ([]byte, error) {
+	notation, _, err := toNotation(graph, warn, owned)
+	return notation, err
+}
+
+func toNotation(graph *rdf.Graph, warn func(string), owned bool) ([]byte, string, error) {
+	text, language, err := spellChecked(graph, warn, owned)
+	if language == "" {
+		language = "sysml"
+	}
+	return text, language, err
+}
+
+// spellChecked is the notation of graph and the grammar it records or reads as; "" is a buffer read as SysML.
+func spellChecked(graph *rdf.Graph, warn func(string), owned bool) ([]byte, string, error) {
 	if graph == nil || graph.Len() == 0 {
-		return nil, &UnsupportedError{What: "an empty graph", Note: "nothing to convert"}
+		return nil, "", &UnsupportedError{What: "an empty graph", Note: "nothing to convert"}
 	}
 	if !owned {
 		graph = rdf.NewGraphOf(slices.Clone(graph.Triples()), graph.Prefixes)
 	}
 	if err := checkExtensionNamespace(graph); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if err := checkSupersededPredicates(graph); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if err := checkRemovedNotation(graph); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	metaclasses, err := checkTypes(graph)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if err := checkImpliedIncluded(graph); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if includesImplied(graph) {
 		// The notation has no form for an implied relationship: the model is read as written without them.
 		if err := dropIncludedImplied(graph); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		if warn != nil {
 			warn(ImpliedOmittedNotice)
 		}
 		if metaclasses, err = checkTypes(graph); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 	}
 	// A graph in the normative element form — the toolkit's interchange JSON —
@@ -152,7 +172,7 @@ func toSysML(graph *rdf.Graph, warn func(string), owned bool) ([]byte, error) {
 	// properties and qualified names the decoder reads before anything else.
 	graph, statedNames, err := deriveNormativeGraph(graph, metaclasses)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	graph.Compact()
 	graph, err = rdf.ReconcileCollectionsWithPolicy(graph, func(subject rdf.Term, key string) bool {
@@ -163,18 +183,18 @@ func toSysML(graph *rdf.Graph, warn func(string), owned bool) ([]byte, error) {
 	if err != nil {
 		var malformed *rdf.AnnotationError
 		if errors.As(err, &malformed) {
-			return nil, &UnsupportedError{What: fmt.Sprintf("the annotation json:%s of <%s>", malformed.Key, malformed.Subject), Note: malformed.Note}
+			return nil, "", &UnsupportedError{What: fmt.Sprintf("the annotation json:%s of <%s>", malformed.Key, malformed.Subject), Note: malformed.Note}
 		}
-		return nil, err
+		return nil, "", err
 	}
 	if err := checkLiterals(graph, metaclasses); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if err := checkCardinality(graph); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if err := checkValueFlags(graph); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	graph.Compact()
 	warned := map[string]bool{}
@@ -184,49 +204,50 @@ func toSysML(graph *rdf.Graph, warn func(string), owned bool) ([]byte, error) {
 			warn(message)
 		}
 	}
-	text, unrecorded, err := spellNotation(graph, metaclasses, statedNames, report, "")
+	text, language, unrecorded, err := spellNotation(graph, metaclasses, statedNames, report, "")
 	var unparsed *UnsupportedError
 	if unrecorded && errors.As(err, &unparsed) && unparsed.unparsed {
 		// Notation no grammar is recorded for, which does not read as SysML, is KerML if it reads as that.
-		if kerml, _, kermlErr := spellNotation(graph, metaclasses, statedNames, report, "kerml"); kermlErr == nil {
-			return kerml, nil
+		if kerml, _, _, kermlErr := spellNotation(graph, metaclasses, statedNames, report, "kerml"); kermlErr == nil {
+			return kerml, "kerml", nil
 		}
 	}
-	return text, err
+	return text, language, err
 }
 
 // spellNotation renders graph in the grammar it records, else in the one named, and reports
-// whether it records none. Each fully qualified reference is then shortened while it still resolves.
+// that grammar ("" for a buffer read with no extension) and whether the graph records none. Each fully qualified reference is then shortened while it still resolves.
 func spellNotation(
 	graph *rdf.Graph, metaclasses map[rdf.Term]string, statedNames map[string]bool, report func(string), language string,
-) (notation []byte, unrecorded bool, err error) {
+) (notation []byte, written string, unrecorded bool, err error) {
 	first := newDecoder(graph, metaclasses, statedNames, nil, report)
 	first.unrecordedLanguage = language
 	text, roots, err := first.notation()
 	if err != nil {
-		return nil, false, err
+		return nil, "", false, err
 	}
 	name, ok := first.candidateName(roots)
 	if !ok {
 		name = "<converted>"
 	}
 	unrecorded = name == "<converted>" && language == ""
+	written = strings.TrimPrefix(strings.TrimPrefix(name, "<converted>"), ".")
 	names, _, err := chooseNames(name, first.library, text, first.wanted, nil)
 	if err != nil {
-		return nil, unrecorded, err
+		return nil, "", unrecorded, err
 	}
 	for {
 		d := newDecoder(graph, metaclasses, statedNames, names, report)
 		d.unrecordedLanguage = language
 		if text, _, err = d.notation(); err != nil {
-			return nil, unrecorded, err
+			return nil, "", unrecorded, err
 		}
 		revised, changed, err := chooseNames(name, d.library, text, d.wanted, names)
 		if err != nil {
-			return nil, unrecorded, err
+			return nil, "", unrecorded, err
 		}
 		if !changed {
-			return text, unrecorded, nil
+			return text, written, unrecorded, nil
 		}
 		names = revised
 	}

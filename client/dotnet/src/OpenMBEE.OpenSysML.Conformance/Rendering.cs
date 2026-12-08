@@ -63,7 +63,42 @@ internal static class Rendering
             WithheldLibraryAttributes = symbol.WithheldLibraryAttributes,
             WithheldLibraryMembers = symbol.WithheldLibraryMembers,
             AnnotatingMetadataIds = { symbol.AnnotatingMetadataIds },
+            ShortName = symbol.WrittenFacts.ShortName,
+            OwnerId = symbol.WrittenFacts.OwnerId,
+            Metaclass = symbol.WrittenFacts.Metaclass,
+            Documentation = { symbol.WrittenFacts.Documentation.Select(Annotation) },
+            Comments = { symbol.WrittenFacts.Comments.Select(Annotation) },
+            TextualRepresentations = { symbol.WrittenFacts.TextualRepresentations.Select(Annotation) },
+            AnnotatedElementIds = { symbol.WrittenFacts.AnnotatedElementIds },
+            Annotating = symbol.WrittenFacts.IsAnnotating,
+            Properties = { symbol.Properties.Select(Property) },
+            AllSupertypes = { symbol.AllSupertypes.Select(supertype => new Wire.TypeRef { Id = supertype.Id, Kind = supertype.Kind }) },
         };
+        if (symbol.WrittenFacts.IsIndividual is { } individual)
+        {
+            rendered.IsIndividual = individual;
+        }
+
+        if (symbol.WrittenFacts.IsComposite is { } composite)
+        {
+            rendered.IsComposite = composite;
+        }
+
+        if (symbol.WrittenFacts.IsReference is { } reference)
+        {
+            rendered.IsReference = reference;
+        }
+
+        if (symbol.WrittenFacts.IsEnd is { } end)
+        {
+            rendered.IsEnd = end;
+        }
+
+        if (symbol.WrittenFacts.Value is { } declared)
+        {
+            rendered.Value = new Wire.FeatureValueInfo { IsDefault = declared.IsDefault, IsInitial = declared.IsInitial, ExpressionId = declared.ExpressionId };
+        }
+
         foreach (var (name, fact) in symbol.Metadata)
         {
             rendered.Metadata.Add(name, fact);
@@ -180,21 +215,22 @@ internal static class Rendering
             Element = ElementRef(read.Element),
             ExcludedDocuments = { read.ExcludedDocuments.Select(excluded => new Wire.ExcludedDocument { Document = excluded.Document, Error = excluded.Error }) },
         };
-        foreach (var property in read.Properties)
-        {
-            rendered.Properties.Add(new Wire.ElementProperty
-            {
-                Name = property.Name,
-                DefiningClass = property.DefiningClass,
-                Many = property.IsMany,
-                Derived = property.IsDerived,
-                Values = { property.Values.Select(PropertyValue) },
-                Unsupported = property.Unsupported,
-            });
-        }
-
+        rendered.Properties.Add(read.Properties.Select(Property));
         return rendered;
     }
+
+    private static Wire.ElementProperty Property(ElementProperty property) => new()
+    {
+        Name = property.Name,
+        DefiningClass = property.DefiningClass,
+        Many = property.IsMany,
+        Derived = property.IsDerived,
+        Values = { property.Values.Select(PropertyValue) },
+        Unsupported = property.Unsupported,
+    };
+
+    private static Wire.AnnotationInfo Annotation(Annotation annotation) =>
+        new() { Id = annotation.Id, Body = annotation.Body, Locale = annotation.Locale, Language = annotation.Language };
 
     /// <summary>Every path to an object, each from its root.</summary>
     internal static Wire.InstancePathsResponse InstancePaths(InstancePaths paths)
@@ -1073,6 +1109,7 @@ internal static class Rendering
                             HasSize = geometry.HasSize,
                             Collapsed = geometry.Collapsed,
                             Unplaced = geometry.Unplaced,
+                            KeywordHidden = geometry.KeywordHidden,
                         }
                         : null,
                     Style = Style(node.Style),
@@ -1407,7 +1444,7 @@ internal static class Rendering
 
     private static Wire.RenderStyle? Style(ViewStyle? style) => style is null
         ? null
-        : new Wire.RenderStyle { Fill = style.Fill, Line = style.Line, Text = style.Text, Font = style.Font, FontSize = style.FontSize, Bold = style.Bold, Italic = style.Italic };
+        : new Wire.RenderStyle { Fill = style.Fill, Line = style.Line, Text = style.Text, Font = style.Font, FontSize = style.FontSize, Bold = style.Bold, Italic = style.Italic, LineWidth = style.LineWidth };
 
     private static Wire.DocumentValue? OptionalElement(DocumentValue.ElementValue? element) => element is null ? null : Element(element);
 

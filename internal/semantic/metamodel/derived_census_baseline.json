@@ -60,8 +60,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 73,
-        "digest": "sha256:418fc87d2594428b8bdb36c1a398401d47417deaeb9892b98cf1f321eec32cee"
+        "files": 74,
+        "digest": "sha256:795a8e06ba50d4369d1af0e04afe5061eb7c2bbc0c5a3a3984f6d756d6e978fb"
       },
       {
         "name": "probes",
@@ -85,7 +85,7 @@
         "digest": "sha256:adb2308be5f95a071f0f84f7fe9ecf0373a70c2f68d68729dd8ac81f39d58b69"
       }
     ],
-    "recorded": "2026-12-06"
+    "recorded": "2026-12-08"
   },
   "structure": "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)",
   "policy": [
@@ -171,11 +171,11 @@
     {
       "name": "examples",
       "dir": "examples",
-      "files": 73,
+      "files": 74,
       "rejected": 0,
-      "elements": 61513,
-      "implied": 35836,
-      "pilotElements": 64051,
+      "elements": 62358,
+      "implied": 36373,
+      "pilotElements": 64928,
       "pilotImplied": 0,
       "pilotDuplicates": 102707,
       "pilotFailed": 0
@@ -205,5 +205,5 @@
       "pilotFailed": 0
     }
   ],
-  "pilotRecords": "sha256:0bf0847668fc046b0d984e1af8bb640147582e006256f1b54aa46a23776ab1ea"
+  "pilotRecords": "sha256:4f722da20b9f5e924053668e32852b7635ff6db13e7a867f61e16e0d68a2bd8d"
 }

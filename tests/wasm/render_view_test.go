@@ -196,6 +196,7 @@ func assertRenderDataParity(t *testing.T, got engine.JRenderViewResponse, want v
 			item.Geometry = &engine.JRenderGeometry{
 				X: node.Geometry.X, Y: node.Geometry.Y, Width: node.Geometry.Width, Height: node.Geometry.Height,
 				HasSize: node.Geometry.HasSize, Collapsed: node.Geometry.Collapsed,
+				KeywordHidden: node.Geometry.Hidden.Keyword,
 			}
 		}
 		for _, port := range node.Ports {
@@ -236,7 +237,7 @@ func renderStyleJSON(style *view.Style) *engine.JRenderStyle {
 	}
 	return &engine.JRenderStyle{
 		Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font,
-		FontSize: style.FontSize, Bold: style.Bold, Italic: style.Italic,
+		FontSize: style.FontSize, Bold: style.Bold, Italic: style.Italic, LineWidth: style.LineWidth,
 	}
 }
 

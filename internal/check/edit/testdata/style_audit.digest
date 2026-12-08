@@ -232,6 +232,123 @@ line | valve::seat::ring; other document; other states different; 1 usage(s) | 1
 line | valve::seat::ring; other document; other states different; 2 usage(s) | 10 | e584636ce84de1a6
 line | valve::seat::ring; other document; other states none; 1 usage(s) | 10 | 05745c308e13c82b
 line | valve::seat::ring; other document; other states none; 2 usage(s) | 10 | 68a9677320b97418
+lineWidth | valve; package; other states same; 1 usage(s) | 10 | 107b9cc05b52831f
+lineWidth | valve; package; other states same; 2 usage(s) | 10 | ba8dbff329460b49
+lineWidth | valve; package; other states different; 1 usage(s) | 10 | 5ad963be57647c85
+lineWidth | valve; package; other states different; 2 usage(s) | 10 | ffb84f786fee1964
+lineWidth | valve; package; other states none; 1 usage(s) | 10 | d706706c388f1a81
+lineWidth | valve; package; other states none; 2 usage(s) | 10 | 837625697807093b
+lineWidth | valve; through a re-export; other states same; 1 usage(s) | 10 | de8f31bc9a58ce95
+lineWidth | valve; through a re-export; other states same; 2 usage(s) | 10 | 59fb4f6ff0c02552
+lineWidth | valve; through a re-export; other states different; 1 usage(s) | 10 | 5ad963be57647c85
+lineWidth | valve; through a re-export; other states different; 2 usage(s) | 10 | ffb84f786fee1964
+lineWidth | valve; in the body; other states same; 1 usage(s) | 10 | 3a77e8beab2f10c9
+lineWidth | valve; in the body; other states same; 2 usage(s) | 10 | afb4dc59b334db77
+lineWidth | valve; in the body; other states different; 1 usage(s) | 10 | 0df09548f00aa226
+lineWidth | valve; in the body; other states different; 2 usage(s) | 10 | ffb84f786fee1964
+lineWidth | valve; shared with a part; other states same; 1 usage(s) | 10 | 58cf15f47318229b
+lineWidth | valve; shared with a part; other states same; 2 usage(s) | 10 | 9c66ddaacfcbe0ab
+lineWidth | valve; shared with a part; other states different; 1 usage(s) | 10 | 5ad963be57647c85
+lineWidth | valve; shared with a part; other states different; 2 usage(s) | 10 | ffb84f786fee1964
+lineWidth | valve; shared with a usage; other states same; 2 usage(s) | 10 | d571d5bfd82d10ee
+lineWidth | valve; shared with a usage; other states different; 2 usage(s) | 10 | ffb84f786fee1964
+lineWidth | valve; one statement; other states same; 2 usage(s) | 10 | 7c4038abacda5e42
+lineWidth | valve; one statement through a re-export; other states same; 2 usage(s) | 10 | 918cd197d98b81f4
+lineWidth | valve; one statement in the view; other states same; 2 usage(s) | 10 | db143eaa78431376
+lineWidth | valve; in the view; other states same; 1 usage(s) | 10 | c76a263e575d723d
+lineWidth | valve; in the view; other states same; 2 usage(s) | 10 | cb001f6a4e037c5f
+lineWidth | valve; in the view; other states different; 1 usage(s) | 10 | 793d89c0ff326386
+lineWidth | valve; in the view; other states different; 2 usage(s) | 10 | 21b0d9ecf16a6b1f
+lineWidth | valve; in the view; other states none; 1 usage(s) | 10 | 4c293aac531cfffa
+lineWidth | valve; in the view; other states none; 2 usage(s) | 10 | 9ac0e2fd228a9cf4
+lineWidth | valve; in the view over the package's; other states same; 1 usage(s) | 10 | 72f9bfbaaf527bf5
+lineWidth | valve; in the view over the package's; other states same; 2 usage(s) | 10 | b2dcdb0f7c911f45
+lineWidth | valve; in the view over the package's; other states different; 1 usage(s) | 10 | 793d89c0ff326386
+lineWidth | valve; in the view over the package's; other states different; 2 usage(s) | 10 | 21b0d9ecf16a6b1f
+lineWidth | valve; other document; other states same; 1 usage(s) | 10 | 63a693a94d3d32c6
+lineWidth | valve; other document; other states same; 2 usage(s) | 10 | a0cc6b712340aabf
+lineWidth | valve; other document; other states different; 1 usage(s) | 10 | 842a2232c9f19b43
+lineWidth | valve; other document; other states different; 2 usage(s) | 10 | 202e6a37f7b3ca7a
+lineWidth | valve; other document; other states none; 1 usage(s) | 10 | 9e066f25f7dcee6d
+lineWidth | valve; other document; other states none; 2 usage(s) | 10 | e40af98a74bc9656
+lineWidth | valve::seat; package; other states same; 1 usage(s) | 10 | ab90782eb61ca815
+lineWidth | valve::seat; package; other states same; 2 usage(s) | 10 | 4dd8fd94ec03c0cf
+lineWidth | valve::seat; package; other states different; 1 usage(s) | 10 | f5efcd641c34c9e8
+lineWidth | valve::seat; package; other states different; 2 usage(s) | 10 | 6ed3b9a2aefee3a3
+lineWidth | valve::seat; package; other states none; 1 usage(s) | 10 | 8b62eeffed481d4c
+lineWidth | valve::seat; package; other states none; 2 usage(s) | 10 | 36031abd7387b9c5
+lineWidth | valve::seat; through a re-export; other states same; 1 usage(s) | 10 | a06821dbee6705e4
+lineWidth | valve::seat; through a re-export; other states same; 2 usage(s) | 10 | 8dd57852010551d3
+lineWidth | valve::seat; through a re-export; other states different; 1 usage(s) | 10 | f5efcd641c34c9e8
+lineWidth | valve::seat; through a re-export; other states different; 2 usage(s) | 10 | 6ed3b9a2aefee3a3
+lineWidth | valve::seat; in the body; other states same; 1 usage(s) | 10 | d3e651fa3545fe19
+lineWidth | valve::seat; in the body; other states same; 2 usage(s) | 10 | b9049745965d523c
+lineWidth | valve::seat; in the body; other states different; 1 usage(s) | 10 | f5efcd641c34c9e8
+lineWidth | valve::seat; in the body; other states different; 2 usage(s) | 10 | 6ed3b9a2aefee3a3
+lineWidth | valve::seat; shared with a part; other states same; 1 usage(s) | 10 | d21487504c3015a5
+lineWidth | valve::seat; shared with a part; other states same; 2 usage(s) | 10 | 5226be77bc6bf8df
+lineWidth | valve::seat; shared with a part; other states different; 1 usage(s) | 10 | f5efcd641c34c9e8
+lineWidth | valve::seat; shared with a part; other states different; 2 usage(s) | 10 | 6ed3b9a2aefee3a3
+lineWidth | valve::seat; shared with a usage; other states same; 2 usage(s) | 10 | e3d057f1eeeea5d2
+lineWidth | valve::seat; shared with a usage; other states different; 2 usage(s) | 10 | 6ed3b9a2aefee3a3
+lineWidth | valve::seat; one statement; other states same; 2 usage(s) | 10 | 0c68324ea657f33c
+lineWidth | valve::seat; one statement through a re-export; other states same; 2 usage(s) | 10 | cf25cc3f16819bdc
+lineWidth | valve::seat; one statement in the view; other states same; 2 usage(s) | 10 | 1519f87d9624fa9a
+lineWidth | valve::seat; in the view; other states same; 1 usage(s) | 10 | 0ff2e6c04438b4a2
+lineWidth | valve::seat; in the view; other states same; 2 usage(s) | 10 | ed98645774d1f2e4
+lineWidth | valve::seat; in the view; other states different; 1 usage(s) | 10 | e0310721af766613
+lineWidth | valve::seat; in the view; other states different; 2 usage(s) | 10 | 172fac97f221a23b
+lineWidth | valve::seat; in the view; other states none; 1 usage(s) | 10 | 0ba85837215b205f
+lineWidth | valve::seat; in the view; other states none; 2 usage(s) | 10 | bc80e6e350dda6a7
+lineWidth | valve::seat; in the view over the package's; other states same; 1 usage(s) | 10 | 1e2a7cc3ad4f71b9
+lineWidth | valve::seat; in the view over the package's; other states same; 2 usage(s) | 10 | 3c1b3319cc833dfe
+lineWidth | valve::seat; in the view over the package's; other states different; 1 usage(s) | 10 | e0310721af766613
+lineWidth | valve::seat; in the view over the package's; other states different; 2 usage(s) | 10 | 172fac97f221a23b
+lineWidth | valve::seat; other document; other states same; 1 usage(s) | 10 | 5d332075d455b56c
+lineWidth | valve::seat; other document; other states same; 2 usage(s) | 10 | 9229c5df5bc4a474
+lineWidth | valve::seat; other document; other states different; 1 usage(s) | 10 | 9c7f92acb9f70157
+lineWidth | valve::seat; other document; other states different; 2 usage(s) | 10 | fe86920c6fc8701e
+lineWidth | valve::seat; other document; other states none; 1 usage(s) | 10 | 259df6d67685e871
+lineWidth | valve::seat; other document; other states none; 2 usage(s) | 10 | 397dd62d77905a0a
+lineWidth | valve::seat::ring; package; other states same; 1 usage(s) | 10 | 09ca0d6f3f2a664e
+lineWidth | valve::seat::ring; package; other states same; 2 usage(s) | 10 | 45891446c10c56d9
+lineWidth | valve::seat::ring; package; other states different; 1 usage(s) | 10 | c203ac858340c5c8
+lineWidth | valve::seat::ring; package; other states different; 2 usage(s) | 10 | 97d08b940ae20457
+lineWidth | valve::seat::ring; package; other states none; 1 usage(s) | 10 | 868ede61b552c23f
+lineWidth | valve::seat::ring; package; other states none; 2 usage(s) | 10 | 5d1a72390cd2cf50
+lineWidth | valve::seat::ring; through a re-export; other states same; 1 usage(s) | 10 | 6c6811ddabf0c86d
+lineWidth | valve::seat::ring; through a re-export; other states same; 2 usage(s) | 10 | a7cb45709332bd3e
+lineWidth | valve::seat::ring; through a re-export; other states different; 1 usage(s) | 10 | c203ac858340c5c8
+lineWidth | valve::seat::ring; through a re-export; other states different; 2 usage(s) | 10 | 97d08b940ae20457
+lineWidth | valve::seat::ring; in the body; other states same; 1 usage(s) | 10 | d0f6a0237ac586b8
+lineWidth | valve::seat::ring; in the body; other states same; 2 usage(s) | 10 | dd6b8118b5dbcafc
+lineWidth | valve::seat::ring; in the body; other states different; 1 usage(s) | 10 | c203ac858340c5c8
+lineWidth | valve::seat::ring; in the body; other states different; 2 usage(s) | 10 | 97d08b940ae20457
+lineWidth | valve::seat::ring; shared with a part; other states same; 1 usage(s) | 10 | 90fc7315a40ff4b1
+lineWidth | valve::seat::ring; shared with a part; other states same; 2 usage(s) | 10 | c8e8411138f5ce06
+lineWidth | valve::seat::ring; shared with a part; other states different; 1 usage(s) | 10 | c203ac858340c5c8
+lineWidth | valve::seat::ring; shared with a part; other states different; 2 usage(s) | 10 | 97d08b940ae20457
+lineWidth | valve::seat::ring; shared with a usage; other states same; 2 usage(s) | 10 | 59f407b0965c485a
+lineWidth | valve::seat::ring; shared with a usage; other states different; 2 usage(s) | 10 | 97d08b940ae20457
+lineWidth | valve::seat::ring; one statement; other states same; 2 usage(s) | 10 | e0b5780df2d5e58d
+lineWidth | valve::seat::ring; one statement through a re-export; other states same; 2 usage(s) | 10 | 59ff026d00c7de26
+lineWidth | valve::seat::ring; one statement in the view; other states same; 2 usage(s) | 10 | fbaa1844ee28fd97
+lineWidth | valve::seat::ring; in the view; other states same; 1 usage(s) | 10 | a26359c3d679ed08
+lineWidth | valve::seat::ring; in the view; other states same; 2 usage(s) | 10 | d78db237b734d0db
+lineWidth | valve::seat::ring; in the view; other states different; 1 usage(s) | 10 | ada936be868a3bc7
+lineWidth | valve::seat::ring; in the view; other states different; 2 usage(s) | 10 | fdaacfe9778c3b9a
+lineWidth | valve::seat::ring; in the view; other states none; 1 usage(s) | 10 | 5c8aaaf6b32914ef
+lineWidth | valve::seat::ring; in the view; other states none; 2 usage(s) | 10 | 15a691a4aad1047f
+lineWidth | valve::seat::ring; in the view over the package's; other states same; 1 usage(s) | 10 | 67c1ea91e51f6ca9
+lineWidth | valve::seat::ring; in the view over the package's; other states same; 2 usage(s) | 10 | 391b643ade816a89
+lineWidth | valve::seat::ring; in the view over the package's; other states different; 1 usage(s) | 10 | ada936be868a3bc7
+lineWidth | valve::seat::ring; in the view over the package's; other states different; 2 usage(s) | 10 | fdaacfe9778c3b9a
+lineWidth | valve::seat::ring; other document; other states same; 1 usage(s) | 10 | 0fab1b63a6d7e4cd
+lineWidth | valve::seat::ring; other document; other states same; 2 usage(s) | 10 | 305025cacf3ae477
+lineWidth | valve::seat::ring; other document; other states different; 1 usage(s) | 10 | e481b9282ee6eee2
+lineWidth | valve::seat::ring; other document; other states different; 2 usage(s) | 10 | ce0a307308ef8184
+lineWidth | valve::seat::ring; other document; other states none; 1 usage(s) | 10 | 9ebad38d2ab04479
+lineWidth | valve::seat::ring; other document; other states none; 2 usage(s) | 10 | 9376bddfd3bc4e77
 text | valve; package; other states same; 1 usage(s) | 10 | fc1e94752b61c4da
 text | valve; package; other states same; 2 usage(s) | 10 | 7db95157e89dc7d4
 text | valve; package; other states different; 1 usage(s) | 10 | f6881b60c57aa3ff

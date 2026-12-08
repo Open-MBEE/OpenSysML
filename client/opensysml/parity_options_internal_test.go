@@ -212,6 +212,23 @@ func TestImpliedElementPropertiesAreNotAskedWithoutTheCapability(t *testing.T) {
 	wantMissingCapability(t, "ElementProperties", err, CapabilityElementPropertiesImplied)
 }
 
+// A derived read is refused the same way without symbol_derived_reads, since a
+// service without it would answer the symbol with nothing derived.
+func TestADerivedReadIsNotAskedWithoutTheCapability(t *testing.T) {
+	ctx := context.Background()
+	for name, opt := range map[string]SymbolOption{
+		"properties":     WithProperties("sourceFeature"),
+		"all supertypes": WithAllSupertypes(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			old := &oldCaller{t: t, capabilities: []string{CapabilitySymbolMembers, CapabilityElementProperties}}
+			c := &client{caller: old}
+			_, err := c.LookupSymbol(ctx, &Model{Hash: "h"}, "P::A", opt)
+			wantMissingCapability(t, "LookupSymbol", err, CapabilitySymbolDerivedReads)
+		})
+	}
+}
+
 // A unit system is refused the same way without unit_system, since a service
 // without it would answer in the default units as if they were the system asked for.
 func TestUnitSystemIsNotAskedWithoutTheCapability(t *testing.T) {
@@ -240,4 +257,12 @@ func TestExecuteStateTakesNoUnitSystem(t *testing.T) {
 	if !errors.As(err, &status) || status.Code != CodeInvalidArgument {
 		t.Errorf("ExploreState with a unit system = %v, want CodeInvalidArgument", err)
 	}
+}
+
+// Structure is refused without import_diagram_structure, since a service
+// without it would import the layout alone as if the file had authored the model.
+func TestImportDiagramStructureIsNotAskedWithoutTheCapability(t *testing.T) {
+	c := &client{caller: &oldCaller{t: t, capabilities: []string{CapabilityImportDiagram}}}
+	_, err := c.ImportDiagram(context.Background(), &Model{Hash: "h"}, "<mxfile/>", ImportDiagramStructure())
+	wantMissingCapability(t, "ImportDiagram", err, CapabilityImportDiagramStructure)
 }

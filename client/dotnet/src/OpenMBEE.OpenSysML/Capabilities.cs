@@ -144,8 +144,8 @@ public sealed class Capabilities : IEquatable<Capabilities>
     public const string ElementProperties = "element_properties";
 
     /// <summary>
-    /// Names the capability of honouring the <c>include_implied</c> of GetElementPropertiesRequest, which
-    /// reads the model with its implied relationships included as elements. Without it the field is ignored.
+    /// Names the capability of honouring the <c>include_implied</c> of GetElementPropertiesRequest, and of a GetSymbolRequest
+    /// naming properties, which reads the model with its implied relationships included as elements. Without it the field is ignored.
     /// </summary>
     public const string ElementPropertiesImplied = "element_properties_implied";
 
@@ -213,6 +213,12 @@ public sealed class Capabilities : IEquatable<Capabilities>
     /// Names the ImportDiagram RPC, which imports an edited draw.io file of a view as layout annotations and renames.
     /// </summary>
     public const string ImportDiagram = "import_diagram";
+
+    /// <summary>
+    /// Names the capability of honouring <c>structure</c> on ImportDiagram: the file authors the model, its drawn
+    /// shapes and lines declared and the elements of its deleted cells deleted. Without it the request is refused.
+    /// </summary>
+    public const string ImportDiagramStructure = "import_diagram_structure";
 
     /// <summary>
     /// Names the ImportData RPC, which sets the feature values a CSV, TSV, JSON or JSON Lines file assigns,
@@ -430,6 +436,12 @@ public sealed class Capabilities : IEquatable<Capabilities>
     public const string SymbolAttributes = "symbol_attributes";
 
     /// <summary>
+    /// Names the capability of honouring GetSymbolRequest.properties, include_implied and all_supertypes: the metamodel
+    /// properties a call names are derived on the symbol, as GetElementProperties derives them. Without it they are ignored.
+    /// </summary>
+    public const string SymbolDerivedReads = "symbol_derived_reads";
+
+    /// <summary>
     /// Names the capability of honouring the <c>lookup</c> of GetSymbolRequest and GetElementPropertiesRequest, which states
     /// whether the string is a qualified name or an element id. Without it the field is ignored and the string is read as either.
     /// </summary>
@@ -447,6 +459,12 @@ public sealed class Capabilities : IEquatable<Capabilities>
     /// the root namespace through visible memberships. Without it the field is ignored and the id is read as one the service reported.
     /// </summary>
     public const string SymbolNameResolution = "symbol_name_resolution";
+
+    /// <summary>
+    /// Names the capability of populating what a declaration writes on SymbolInfo: short_name, owner_id, metaclass, the
+    /// written flags, value, the owned annotations and what an annotating element annotates.
+    /// </summary>
+    public const string SymbolWrittenFacts = "symbol_written_facts";
 
     /// <summary>
     /// Names the capability of carrying a tensor quantity of any rank as Value.tensor_quantity, rather than

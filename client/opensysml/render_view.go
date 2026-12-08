@@ -233,6 +233,8 @@ type RenderGeometry struct {
 	HasSize   bool
 	Collapsed bool
 	Unplaced  bool
+
+	KeywordHidden bool
 }
 
 // RenderCanvas is the optional canvas bounds for a view.
@@ -243,7 +245,8 @@ type RenderCanvas struct {
 	HasSize bool
 }
 
-// RenderStyle is a rendered node or edge's optional style.
+// RenderStyle is a rendered node or edge's optional style; LineWidth is the
+// thickness of its outline or line in points, 0 when unstated.
 type RenderStyle struct {
 	Fill     string
 	Line     string
@@ -252,6 +255,8 @@ type RenderStyle struct {
 	FontSize float64
 	Bold     bool
 	Italic   bool
+
+	LineWidth float64
 }
 
 // RenderPoint is a point on an edge route.
@@ -354,6 +359,7 @@ func renderedViewFromProto(response *pb.RenderViewResponse) *RenderedView {
 			converted.Geometry = &RenderGeometry{
 				X: node.Geometry.X, Y: node.Geometry.Y, Width: node.Geometry.Width, Height: node.Geometry.Height,
 				HasSize: node.Geometry.HasSize, Collapsed: node.Geometry.Collapsed, Unplaced: node.Geometry.Unplaced,
+				KeywordHidden: node.Geometry.KeywordHidden,
 			}
 		}
 		converted.Style = renderStyleFromProto(node.Style)
@@ -401,7 +407,7 @@ func renderStyleFromProto(style *pb.RenderStyle) *RenderStyle {
 	}
 	return &RenderStyle{
 		Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font, FontSize: style.FontSize,
-		Bold: style.Bold, Italic: style.Italic,
+		Bold: style.Bold, Italic: style.Italic, LineWidth: style.LineWidth,
 	}
 }
 

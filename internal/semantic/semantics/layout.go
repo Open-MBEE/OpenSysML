@@ -24,15 +24,20 @@ const (
 	StyleFQN   = "DiagramLayout::Style"
 	NoteFQN    = "DiagramLayout::Note"
 	PictureFQN = "DiagramLayout::Picture"
+	// ArrangementFQN and RankFQN say how a view is laid out where nothing is
+	// positioned; DirectionFQN is the enumeration Arrangement's direction takes.
+	ArrangementFQN = "DiagramLayout::Arrangement"
+	RankFQN        = "DiagramLayout::Rank"
+	DirectionFQN   = "DiagramLayout::Direction"
 )
 
 // LayoutFQNs lists every DiagramLayout metadata definition.
-var LayoutFQNs = []string{LayoutFQN, RouteFQN, CanvasFQN, StyleFQN, NoteFQN, PictureFQN}
+var LayoutFQNs = []string{LayoutFQN, RouteFQN, CanvasFQN, StyleFQN, NoteFQN, PictureFQN, ArrangementFQN, RankFQN}
 
 // IsLayoutFQN reports whether fqn names a DiagramLayout metadata definition.
 func IsLayoutFQN(fqn string) bool {
 	switch fqn {
-	case LayoutFQN, RouteFQN, CanvasFQN, StyleFQN, NoteFQN, PictureFQN:
+	case LayoutFQN, RouteFQN, CanvasFQN, StyleFQN, NoteFQN, PictureFQN, ArrangementFQN, RankFQN:
 		return true
 	}
 	return false
@@ -48,27 +53,27 @@ type Layout struct {
 	Unplaced  bool
 	HasSize   bool
 	Collapsed bool
-	// Hidden are the compartments the annotation's show… switches turn off
-	// for the element's symbol.
-	Hidden HiddenCompartments
+	// Hidden are the compartments and the keyword line the annotation's show…
+	// switches turn off for the element's symbol.
+	Hidden HiddenParts
 }
 
-// HiddenCompartments are the compartments of one symbol a Layout's show…
-// switches turn off, one per switch bound false: showAttributes, showParts,
-// showReferences, showPorts, showConstraints, showItems, showActions.
-type HiddenCompartments struct {
+// HiddenParts are the parts of a symbol's box a Layout's show… switches bound
+// false turn off: a compartment each, and the «kind» line of showKeyword.
+type HiddenParts struct {
 	Attributes, Parts, References, Ports, Constraints, Items, Actions bool
+	Keyword                                                           bool
 }
 
-// Any reports whether any compartment is hidden.
-func (h HiddenCompartments) Any() bool {
-	return h != HiddenCompartments{}
+// Any reports whether any part is hidden.
+func (h HiddenParts) Any() bool {
+	return h != HiddenParts{}
 }
 
 // Hides reports whether the compartment named as the graphical notation
 // heads it ("attributes", "parts", "ports", …) is hidden; "references" is the
 // `ref` rows, whichever compartment lists them.
-func (h HiddenCompartments) Hides(compartment string) bool {
+func (h HiddenParts) Hides(compartment string) bool {
 	switch compartment {
 	case "attributes":
 		return h.Attributes
@@ -88,16 +93,17 @@ func (h HiddenCompartments) Hides(compartment string) bool {
 	return false
 }
 
-// layoutSwitches are Layout's per-compartment show… attributes and the
-// compartment each hides when bound false.
-var layoutSwitches = map[string]func(*HiddenCompartments) *bool{
-	"showAttributes":  func(h *HiddenCompartments) *bool { return &h.Attributes },
-	"showParts":       func(h *HiddenCompartments) *bool { return &h.Parts },
-	"showReferences":  func(h *HiddenCompartments) *bool { return &h.References },
-	"showPorts":       func(h *HiddenCompartments) *bool { return &h.Ports },
-	"showConstraints": func(h *HiddenCompartments) *bool { return &h.Constraints },
-	"showItems":       func(h *HiddenCompartments) *bool { return &h.Items },
-	"showActions":     func(h *HiddenCompartments) *bool { return &h.Actions },
+// layoutSwitches are Layout's show… attributes and the part of the box each
+// hides when bound false.
+var layoutSwitches = map[string]func(*HiddenParts) *bool{
+	"showAttributes":  func(h *HiddenParts) *bool { return &h.Attributes },
+	"showParts":       func(h *HiddenParts) *bool { return &h.Parts },
+	"showReferences":  func(h *HiddenParts) *bool { return &h.References },
+	"showPorts":       func(h *HiddenParts) *bool { return &h.Ports },
+	"showConstraints": func(h *HiddenParts) *bool { return &h.Constraints },
+	"showItems":       func(h *HiddenParts) *bool { return &h.Items },
+	"showActions":     func(h *HiddenParts) *bool { return &h.Actions },
+	"showKeyword":     func(h *HiddenParts) *bool { return &h.Keyword },
 }
 
 // Waypoint is one point of a Route, in the units of Layout.
@@ -118,10 +124,11 @@ type Canvas struct {
 	HasSize       bool
 }
 
-// Style is how one Style annotation says its element is drawn: colours as
-// "#RRGGBB", each "" when unstated; Font "" and FontSize 0 likewise.
+// Style is how a Style annotation draws its element: "#RRGGBB" colours and a
+// line width and font size in points, each the zero value when unstated.
 type Style struct {
 	Fill, Line, Text string
+	LineWidth        float64
 	Font             string
 	FontSize         float64
 	Bold, Italic     bool
@@ -159,7 +166,8 @@ type LayoutProblem struct {
 // LayoutSite is one DiagramLayout annotation of an element: where it was
 // stated, the geometry it binds, and the bindings that could not be read.
 type LayoutSite struct {
-	// TypeFQN is LayoutFQN, RouteFQN, CanvasFQN, StyleFQN, NoteFQN or PictureFQN.
+	// TypeFQN is LayoutFQN, RouteFQN, CanvasFQN, StyleFQN, NoteFQN, PictureFQN,
+	// ArrangementFQN or RankFQN.
 	TypeFQN string
 	// Node states the annotation; Scope is where it is declared.
 	Node  ast.Node
@@ -181,14 +189,16 @@ type LayoutSite struct {
 	// Route steers the edge drawn from the annotated element to G for its
 	// specialization, not an edge the element declares itself. Nil otherwise.
 	General *symbols.Symbol
-	// Exactly one of Layout, Route, Canvas, Style, Note and Picture is set when
-	// the annotation reads; all are nil when a binding it needs has a Problem.
-	Layout  *Layout
-	Route   *Route
-	Canvas  *Canvas
-	Style   *Style
-	Note    *Note
-	Picture *Picture
+	// Exactly one of the eight is set when the annotation reads; all are nil when a
+	// binding it needs has a Problem.
+	Layout      *Layout
+	Route       *Route
+	Canvas      *Canvas
+	Style       *Style
+	Note        *Note
+	Picture     *Picture
+	Arrangement *Arrangement
+	Rank        *Rank
 	// PointCount is the number of values a Route binds to points, whether or
 	// not they read as waypoints.
 	PointCount int
@@ -201,7 +211,8 @@ type LayoutSite struct {
 
 // Applies reports whether the site carries geometry a rendering can use.
 func (s *LayoutSite) Applies() bool {
-	return s != nil && (s.Layout != nil || s.Route != nil || s.Canvas != nil || s.Style != nil || s.Note != nil || s.Picture != nil)
+	return s != nil && (s.Layout != nil || s.Route != nil || s.Canvas != nil || s.Style != nil || s.Note != nil || s.Picture != nil ||
+		s.Arrangement != nil || s.Rank != nil)
 }
 
 // Origin is where the annotation is stated: the document its scope belongs to
@@ -268,6 +279,10 @@ func (m *Model) LayoutSitesOf(sym *symbols.Symbol) []*LayoutSite {
 			m.readNote(site, bindings)
 		case PictureFQN:
 			m.readPicture(site, bindings)
+		case ArrangementFQN:
+			m.readArrangement(site, sym, bindings)
+		case RankFQN:
+			m.readRank(site, sym)
 		}
 		out = append(out, site)
 	}
@@ -976,8 +991,8 @@ func (m *Model) readCanvas(site *LayoutSite, bindings []MetadataBinding) {
 	}
 }
 
-// readStyle reads a Style body: colours are "#RRGGBB" strings, font a
-// string, fontSize a real, bold and italic booleans, every one optional.
+// readStyle reads a Style body, every feature optional: "#RRGGBB" colours, a
+// positive lineWidth, a font, a fontSize, and the bold and italic booleans.
 func (m *Model) readStyle(site *LayoutSite, bindings []MetadataBinding) {
 	style := &Style{}
 	ok := true
@@ -987,6 +1002,15 @@ func (m *Model) readStyle(site *LayoutSite, bindings []MetadataBinding) {
 			ok = m.readColor(site, b, &style.Fill) && ok
 		case "line":
 			ok = m.readColor(site, b, &style.Line) && ok
+		case "lineWidth":
+			if b.Value != nil {
+				stated := m.readReal(site, b, &style.LineWidth)
+				positive := stated && style.LineWidth > 0 && !math.IsInf(style.LineWidth, 1)
+				if stated && !positive {
+					site.Problems = append(site.Problems, LayoutProblem{Node: b.Value, Message: "lineWidth of Style is not a positive finite number"})
+				}
+				ok = positive && ok
+			}
 		case "text":
 			ok = m.readColor(site, b, &style.Text) && ok
 		case "font":

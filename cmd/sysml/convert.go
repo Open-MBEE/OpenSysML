@@ -166,33 +166,33 @@ func inputLabel(input string) string {
 	return input
 }
 
-// writeConverted writes the converted model to stdout or -o, the images a
-// migration wrote beside the file, none allowed to replace an input. The
-// migration's sidecars are written once the destination is known to take the
-// model, so a refused run leaves no report or results behind.
+// writeConverted writes the model to stdout or -o with a migration's images beside it, none replacing an input.
+// The sidecars are staged first and land once the model has, so a failed run leaves none and the model as it was.
 func writeConverted(input string, to convert.Format, made produced) error {
 	if outputPath == "" {
 		if len(made.files) > 0 {
 			return fmt.Errorf("the migration wrote %d image file(s); -o a local file path is required to write them", len(made.files))
 		}
-		if err := made.writeSidecars(); err != nil {
+		var beside besideOutput
+		if err := made.stageSidecars(&beside); err != nil {
+			beside.discard()
 			return err
 		}
-		_, err := os.Stdout.Write(made.out)
-		return err
+		if _, err := os.Stdout.Write(made.out); err != nil {
+			beside.discard()
+			return err
+		}
+		return beside.commit()
 	}
 	target, info, err := export.Destination(outputPath)
 	if err != nil {
 		return err
 	}
 	if len(made.files) == 0 {
-		if err := made.writeSidecars(); err != nil {
-			return err
-		}
-		return writeProduced(to, func(out io.Writer) error {
+		return writeProducedBeside(to, func(out io.Writer) error {
 			_, err := out.Write(made.out)
 			return err
-		})
+		}, made.stageSidecars)
 	}
 	if info != nil && !info.Mode().IsRegular() {
 		return fmt.Errorf("-o names %s, which is not a file; the migration writes a model file and the images beside it", outputPath)
@@ -205,32 +205,34 @@ func writeConverted(input string, to convert.Format, made produced) error {
 			}
 		}
 	}
-	if err := made.writeSidecars(); err != nil {
+	var beside besideOutput
+	if err := made.stageSidecars(&beside); err != nil {
+		beside.discard()
 		return err
 	}
-	return writeMigrationFiles(outputPath, made.out, to, info != nil, filepath.Dir(target), made.files)
+	if err := writeMigrationFiles(outputPath, made.out, to, info != nil, filepath.Dir(target), made.files); err != nil {
+		beside.discard()
+		return err
+	}
+	return beside.commit()
 }
 
-// produced is what a producer made of its input: the model in the to format,
-// the attached image files a migration wrote for its document Image blocks
-// (nil for a conversion), and sidecars, which writes the migration's report
-// and results where -migration-report and -migration-results name (nil for a
-// conversion). The caller runs sidecars only once the destination has
-// accepted the model and its files.
+// produced is what a producer made of its input: the model in the to format, a migration's image files,
+// and sidecars, which stages its report and results for the caller to commit after the model (both nil for a conversion).
 type produced struct {
 	out      []byte
 	files    map[string][]byte
-	sidecars func() error
+	sidecars func(*besideOutput) error
 	// empty is a migration's statement that the model holds nothing of its input, "" when it holds some.
 	empty string
 }
 
-// writeSidecars writes the migration's report and results, nothing for a conversion.
-func (p produced) writeSidecars() error {
+// stageSidecars stages the migration's report and results, nothing for a conversion.
+func (p produced) stageSidecars(beside *besideOutput) error {
 	if p.sidecars == nil {
 		return nil
 	}
-	return p.sidecars()
+	return p.sidecars(beside)
 }
 
 // producer writes the input read as from in the to format: convertInput for
@@ -420,8 +422,13 @@ func convertOptions(from, to convert.Format) (convert.Options, error) {
 	}
 	opts.IncludeImplied = includeImplied
 	conversionInclusionRecord = nil
+	opts.Tool, opts.ToolVersion = "sysml", build().Version
+	if from == convert.FormatTurtle || from == convert.FormatAPIJSON {
+		opts.Inclusion = inclusionInput()
+	} else if refuseUnverifiedImplied {
+		return opts, errors.New("-refuse-unverified-implied applies to a ttl or api-json input: it is the input whose implied relationships are checked against its record")
+	}
 	if includeImplied && (to == convert.FormatTurtle || to == convert.FormatAPIJSON) {
-		opts.Tool, opts.ToolVersion = "sysml", build().Version
 		opts.InclusionRecord = func(record []byte) error {
 			conversionInclusionRecord = record
 			return nil
@@ -456,6 +463,12 @@ func convertOptions(from, to convert.Format) (convert.Options, error) {
 // writeProduced writes what write produces to stdout or the -o file and reports the
 // file. The file is staged from the stream, so a large output is never held whole.
 func writeProduced(to convert.Format, write func(io.Writer) error) error {
+	return writeProducedBeside(to, write, func(*besideOutput) error { return nil })
+}
+
+// writeProducedBeside is writeProduced for an output with more to write beside
+// it, which stage stages: it lands with the rest once the output has.
+func writeProducedBeside(to convert.Format, write func(io.Writer) error, stage func(*besideOutput) error) error {
 	replacedRecord, err := replacedInclusionRecord(to)
 	if err != nil {
 		return err
@@ -465,6 +478,10 @@ func writeProduced(to convert.Format, write func(io.Writer) error) error {
 	var beside besideOutput
 	complete := func(out io.Writer) error {
 		beside.discard()
+		// Staged ahead of the output, so an output written in place is not written when this cannot be.
+		if err := stage(&beside); err != nil {
+			return err
+		}
 		var produced bytes.Buffer
 		if replacedRecord != nil {
 			out = io.MultiWriter(out, &produced)
@@ -752,6 +769,76 @@ func resolveFormat(flagValue, path string) (convert.Format, error) {
 // model or write its images do not apply to it.
 // maxInclusionRecordBytes caps the file beside an output that is read to see whether it is its record.
 const maxInclusionRecordBytes = 64 << 20
+
+// maxInclusionDifferences caps the differing elements a warning lists; the rest are counted.
+const maxInclusionDifferences = 20
+
+// inclusionInput is how a ttl or api-json input including implied relationships is read: against the
+// record beside the input file, <input>.prov.ttl, and refused or analyzed again where that does not vouch for it.
+func inclusionInput() *convert.InclusionInput {
+	in := &convert.InclusionInput{Refuse: refuseUnverifiedImplied, Report: reportInclusion}
+	if len(conversionInputs) != 1 || project.IsStdin(conversionInputs[0]) {
+		return in
+	}
+	// The record is beside the file a link leads to, where the conversion that wrote it put it.
+	target, info, err := export.Destination(conversionInputs[0])
+	if err != nil || info == nil || !info.Mode().IsRegular() {
+		return in
+	}
+	path := target + export.InclusionRecordSuffix
+	if info, err = os.Stat(path); err != nil || !info.Mode().IsRegular() {
+		return in
+	}
+	// A record that cannot be read vouches for nothing; an input that includes nothing never asks.
+	tooLarge := fmt.Errorf("%s is larger than %d MiB, too large to read as an inclusion record", path, maxInclusionRecordBytes>>20)
+	if info.Size() > maxInclusionRecordBytes {
+		in.Unread = tooLarge
+		return in
+	}
+	file, err := os.Open(path) // #nosec G304 -- the record is beside the input the command line names
+	if err != nil {
+		in.Unread = fmt.Errorf("its inclusion record does not read: %w", err)
+		return in
+	}
+	defer func() { _ = file.Close() }()
+	data, err := io.ReadAll(io.LimitReader(file, maxInclusionRecordBytes+1))
+	switch {
+	case err != nil:
+		in.Unread = fmt.Errorf("its inclusion record does not read: %w", err)
+	case len(data) > maxInclusionRecordBytes:
+		in.Unread = tooLarge
+	default:
+		// An empty file is still a record that came with the input, and one that does not read.
+		in.Record = append([]byte{}, data...)
+	}
+	return in
+}
+
+// reportInclusion warns of an input whose implied relationships its record does not vouch for, and
+// of how they differ from those the model implies when analyzed again.
+func reportInclusion(report convert.InclusionReport) {
+	input := "the input"
+	if len(conversionInputs) == 1 {
+		input = inputLabel(conversionInputs[0])
+	}
+	lead := fmt.Sprintf("warning: %s includes implied relationships that are not verified: %v", input, report.Unverified)
+	switch {
+	case report.Unrecomputed != nil:
+		fmt.Fprintf(os.Stderr, "%s; they could not be compared with those the model implies: %v\n", lead, report.Unrecomputed)
+	case report.Differences.Empty():
+		fmt.Fprintf(os.Stderr, "%s; analyzed again, the model implies the same ones\n", lead)
+	default:
+		lines := report.Differences.Lines()
+		fmt.Fprintf(os.Stderr, "%s; analyzed again, the model implies others, and the output keeps what the input states; elements that differ: %d\n", lead, len(lines))
+		for i, line := range lines {
+			if i == maxInclusionDifferences {
+				fmt.Fprintf(os.Stderr, "  and %d more\n", len(lines)-i)
+				break
+			}
+			fmt.Fprintf(os.Stderr, "  %s\n", line)
+		}
+	}
+}
 
 // replacedInclusionRecord reads the record an earlier conversion wrote beside the -o file; nil where
 // the file there is another's, or the output writes its own record over it. A file too large to read

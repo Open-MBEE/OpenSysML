@@ -1069,6 +1069,52 @@ fn import_diagram_renames_a_retyped_element_and_a_dry_run_makes_no_model() {
     assert_eq!(made.wire().model_hash, made.model_hash);
 }
 
+/// The export with a part drawn inside Plant::Loop, as a user adds one in draw.io.
+fn import_diagram_with_a_drawn_valve() -> String {
+    let export = import_diagram_fixture("import_diagram.drawio");
+    assert!(
+        export.contains("<object id=\"n0\" label=\"«part def»&#xA;Loop\" fqn=\"Plant::Loop\""),
+        "{export}"
+    );
+    export.replacen(
+        "</root>",
+        "<mxCell id=\"u1\" value=\"«part» valve\" style=\"rounded=1;html=1;\" vertex=\"1\" parent=\"n0\">\
+         <mxGeometry x=\"300\" y=\"90\" width=\"80\" height=\"40\" as=\"geometry\"/></mxCell></root>",
+        1,
+    )
+}
+
+#[test]
+fn import_diagram_declares_a_drawn_shape_only_with_structure() {
+    let Some(connection) = service_or_skip() else {
+        return;
+    };
+    let model = parsed(&connection, &import_diagram_fixture("import_diagram.sysml"));
+    let drawn = import_diagram_with_a_drawn_valve();
+
+    let plain = model
+        .import_diagram(&drawn, &Default::default())
+        .expect("layout-only import");
+    assert!(plain.edits.is_empty(), "{:?}", plain.edits);
+    assert_eq!(plain.unknown, ["u1"]);
+
+    let made = model
+        .import_diagram(
+            &drawn,
+            &opensysml::DiagramImportOptions {
+                structure: true,
+                ..Default::default()
+            },
+        )
+        .expect("import with structure");
+    assert_eq!(made.edits[0].kind, "add");
+    assert_eq!(made.edits[0].target, "add part valve to Plant::Loop");
+    assert_eq!(made.edits[0].cell, "u1");
+    assert!(made.unknown.is_empty(), "{:?}", made.unknown);
+    assert!(made.content.contains("part valve;"), "{}", made.content);
+    assert_ne!(made.model_hash, model.hash());
+}
+
 #[test]
 fn import_diagram_reports_a_refused_rename_and_refuses_a_bad_request() {
     let Some(connection) = service_or_skip() else {

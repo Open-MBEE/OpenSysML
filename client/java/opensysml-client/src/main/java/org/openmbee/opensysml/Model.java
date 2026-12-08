@@ -420,7 +420,7 @@ public final class Model {
     if (!response.getError().isEmpty()) {
       throw new ModelException(response.getError(), List.of());
     }
-    return Protos.symbol(response.getSymbol());
+    return Protos.symbol(response);
   }
 
   /**
@@ -442,13 +442,13 @@ public final class Model {
    * @param options what to ask for, as {@link #symbol(String, SymbolOptions)} takes them
    * @return the symbol, or empty
    * @throws CapabilityException if library members are asked of a service without {@code
-   *     symbol_members}
+   *     symbol_members}, or derived reads of one without {@code symbol_derived_reads}
    * @throws ServiceException if the service does not hold this model
    */
   public Optional<Symbol> findSymbol(String symbolId, SymbolOptions options) {
     SymbolResponse response = symbolResponse(symbolId, options);
     return response.getError().isEmpty()
-        ? Optional.of(Protos.symbol(response.getSymbol()))
+        ? Optional.of(Protos.symbol(response))
         : Optional.empty();
   }
 
@@ -2451,17 +2451,23 @@ public final class Model {
 
   /**
    * Imports an edited draw.io file of a view as layout annotations and renames, as {@code sysml
-   * -import-diagram} does, and parses the edited model.
+   * -import-diagram} does, and parses the edited model. With {@link
+   * DiagramImportOptions#withStructure} the file authors the model as well.
    *
    * @param drawio the file's text, as the service drew the view and a user then edited it
    * @param options which page to import, where the annotations go and whether to change the model
    * @return the edits made, what the file left alone and the edited model
    * @throws ModelException when the model refuses the edits; the model is then unchanged
+   * @throws CapabilityException when the service cannot import, or cannot let the file author the
+   *     model when {@code options} asks for it
    */
   public DiagramImportResult importDiagram(String drawio, DiagramImportOptions options) {
     Objects.requireNonNull(drawio, "drawio");
     Objects.requireNonNull(options, "options");
     connection.capabilities().require(Capabilities.IMPORT_DIAGRAM);
+    if (options.structure()) {
+      connection.capabilities().require(Capabilities.IMPORT_DIAGRAM_STRUCTURE);
+    }
     ImportDiagramRequest request =
         ImportDiagramRequest.newBuilder()
             .setModelHash(hash)
@@ -2470,6 +2476,7 @@ public final class Model {
             .setInline(options.inline())
             .setDryRun(options.dryRun())
             .setAcceptDocuments(options.acceptDocuments())
+            .setStructure(options.structure())
             .build();
     ImportDiagramResponse response =
         connection.call("ImportDiagram", request, ImportDiagramResponse.getDefaultInstance());
@@ -2583,6 +2590,12 @@ public final class Model {
     if (options.includeLibraryMembers()) {
       connection.capabilities().require(Capabilities.SYMBOL_MEMBERS);
     }
+    if (options.derives()) {
+      connection.capabilities().require(Capabilities.SYMBOL_DERIVED_READS);
+    }
+    if (!options.properties().isEmpty() && options.includeImplied()) {
+      connection.capabilities().require(Capabilities.ELEMENT_PROPERTIES_IMPLIED);
+    }
     return connection.call(
         "GetSymbol",
         GetSymbolRequest.newBuilder()
@@ -2593,6 +2606,9 @@ public final class Model {
                 resolvesName(options)
                     && connection.capabilities().has(Capabilities.SYMBOL_NAME_RESOLUTION))
             .setLookup(lookupKind(options.lookup()))
+            .addAllProperties(options.properties())
+            .setIncludeImplied(options.includeImplied())
+            .setAllSupertypes(options.allSupertypes())
             .build(),
         SymbolResponse.getDefaultInstance());
   }

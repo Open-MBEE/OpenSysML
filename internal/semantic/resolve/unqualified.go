@@ -945,7 +945,7 @@ func (r *Resolver) eachIndexedMatchOfImport(target *symbols.Symbol, imp *ast.Imp
 	children := r.idx.LookupDirectChildrenNamedFrom(targetFQN, from, name)
 	// The import names one namespace, so a same-named other namespace's
 	// members registered under the same path are not what it surfaces.
-	children = notConflatedWith(target, children)
+	children = r.notConflatedWith(target, children)
 	// An entry re-exported under the target through a namespace that hides
 	// it is no member of the target, so the import does not bring it on.
 	children = r.withoutHiddenReexports(target.Scope, targetFQN, name, children)

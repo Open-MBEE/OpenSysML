@@ -125,6 +125,7 @@ var (
 	inheritedMembers            bool
 	interchangeForm             bool
 	includeImplied              bool
+	refuseUnverifiedImplied     bool
 	keepLineBreaks              bool
 	conversionLibraryReferences []export.APIJSONLibraryReference
 	conversionInclusionRecord   []byte
@@ -723,6 +724,10 @@ func runCLI() int {
 		fmt.Fprintln(os.Stderr, "sysml: -include-implied requires -convert")
 		return 2
 	}
+	if refuseUnverifiedImplied && convertFormat == "" {
+		fmt.Fprintln(os.Stderr, "sysml: -refuse-unverified-implied requires -convert")
+		return 2
+	}
 	if keepLineBreaks && convertFormat == "" {
 		fmt.Fprintln(os.Stderr, "sysml: -keep-line-breaks requires -convert sysml or kerml")
 		return 2
@@ -941,6 +946,9 @@ func runCLI() int {
 	}
 
 	if migrateFormat != "" {
+		if err := withdrawMigrationSidecars(args); err != nil {
+			return fail(err)
+		}
 		if queryText != "" {
 			fmt.Fprintln(os.Stderr, "sysml: -migrate and -query are mutually exclusive")
 			return 2

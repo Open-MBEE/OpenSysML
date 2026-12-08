@@ -97,8 +97,9 @@ end
 
 """
 One edit a draw.io import makes: `kind` is `Layout`, `Route`, `Style`, `Canvas`, `Note`,
-`Picture` or `Rename`; `target` the element or connection it is about (empty for the page);
-`new_name` the name a rename gives; `label` and `cell` the label and id of the file's cell.
+`Picture` or `Rename`, and with `structure` what the file authors, `add`, `connect` or
+`delete`; `target` the element or connection it is about (empty for the page), or what an
+authoring edit does; `new_name` the name a rename gives; `label` and `cell` the label and id of the file's cell.
 """
 struct DiagramEdit
     kind::String
@@ -111,8 +112,7 @@ end
 """
 What `import_diagram` answers: the view imported, its edits in the order they are written,
 the elements the file no longer names (`unmatched`), the cells that name nothing the view
-draws (`unknown`), the elements whose cells are gone (`deleted`, never deleted from the
-model), what the import declined (`notices`), and the edited model, whose hash the service
+draws (`unknown`), the elements whose cells are gone and the model keeps (`deleted`), what the import declined (`notices`), and the edited model, whose hash the service
 holds as a new model (empty on a dry run).
 """
 struct DiagramImportResult
@@ -141,17 +141,23 @@ and a retyped label renames the element with every reference to it. `view` names
 the view it was drawn from (the file's only page when empty); `inline` writes each annotation
 beside its element rather than in the view's body; `dry_run` reports the edits and the
 notation they amount to without making a model; `accept_documents` accepts a multi-document
-model's edited documents. A rename the model refuses is a notice, and the other edits are
+model's edited documents; `structure` lets the file author the model as well, as
+`sysml -import-structure` does, declaring the shapes and lines drawn in it and deleting the
+elements whose cells were deleted, and needs `CAPABILITY_IMPORT_DIAGRAM_STRUCTURE`. A rename the model refuses is a notice, and the other edits are
 still made; edits that make the model invalid raise an `ExecutionError` and change nothing.
 """
 function import_diagram(model::Model, drawio::AbstractString; view::AbstractString="",
-                        inline::Bool=false, dry_run::Bool=false, accept_documents::Bool=false)
+                        inline::Bool=false, dry_run::Bool=false, accept_documents::Bool=false,
+                        structure::Bool=false)
     conn = model.connection
-    require_capability(conn, CAPABILITY_IMPORT_DIAGRAM)
+    capabilities = structure ? (CAPABILITY_IMPORT_DIAGRAM, CAPABILITY_IMPORT_DIAGRAM_STRUCTURE) :
+                   (CAPABILITY_IMPORT_DIAGRAM,)
+    foreach(capability -> require_capability(conn, capability), capabilities)
     request = Dict{String,Any}("modelHash" => model.hash, "content" => String(drawio),
         "view" => String(view), "inline" => inline, "dryRun" => dry_run,
         "acceptDocuments" => accept_documents)
-    answer = _translate(; capabilities=(CAPABILITY_IMPORT_DIAGRAM,), connection=conn) do
+    structure && (request["structure"] = true)
+    answer = _translate(; capabilities=capabilities, connection=conn) do
         call(conn, "ImportDiagram", request)
     end
     _raise_answer_error(answer; diagnostics=_diagnostics(answer))

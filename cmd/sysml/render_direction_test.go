@@ -68,3 +68,62 @@ func TestRenderAllDirection(t *testing.T) {
 		}
 	}
 }
+
+// rankedLayersModel is the layered platform of issue 2233: the layers are
+// declared out of order and the view states its direction and what ranks them.
+const rankedLayersModel = `package LayeredPlatform {
+    private import ScalarValues::*;
+    metadata def Tier { attribute position : Integer; }
+    part platform {
+        part records { @Tier { position = 4; } }
+        part foundation { @Tier { position = 1; } }
+        part reaction { @Tier { position = 5; } }
+        part domain { @Tier { position = 2; } }
+        part metamodel { @Tier { position = 3; } }
+    }
+    view layers {
+        expose platform::**;
+        render Views::asInterconnectionDiagram;
+        @DiagramLayout::Arrangement { direction = DiagramLayout::Direction::TB; }
+        @DiagramLayout::Rank about Tier::position;
+    }
+}
+`
+
+// A view's Arrangement is its direction where -render-direction names none, and its
+// Rank orders the layers, kept in that order by links the form does not draw.
+func TestRenderViewArrangementAndRank(t *testing.T) {
+	binary := buildCLI(t)
+
+	for _, c := range []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"-render-form", "mermaid"}, []string{"flowchart TB\n", " ~~~ "}},
+		{[]string{"-render-form", "mermaid", "-render-direction", "LR"}, []string{"flowchart LR\n", " ~~~ "}},
+		{[]string{"-render-form", "dot"}, []string{"rankdir=TB", "[style=invis]"}},
+		{[]string{"-render-form", "d2"}, []string{"direction: down\n", ": { style.opacity: 0 }\n"}},
+		{[]string{"-render-form", "plantuml"}, []string{"top to bottom direction\n", " -[hidden]-> "}},
+	} {
+		got := runStreams(t, binary, rankedLayersModel, append([]string{"-render", "LayeredPlatform::layers"}, c.args...)...)
+		if got.status != exitHolds {
+			t.Errorf("-render LayeredPlatform::layers %v = %d\n%s", c.args, got.status, got.output())
+			continue
+		}
+		for _, want := range c.want {
+			if !strings.Contains(got.stdout, want) {
+				t.Errorf("-render LayeredPlatform::layers %v is missing %q:\n%s", c.args, want, got.stdout)
+			}
+		}
+	}
+
+	text := runStreams(t, binary, rankedLayersModel, "-render", "LayeredPlatform::layers", "-render-form", "mermaid")
+	at := -1
+	for _, layer := range []string{"foundation", "domain", "metamodel", "records", "reaction"} {
+		next := strings.Index(text.stdout, "**"+layer+"**")
+		if next <= at {
+			t.Fatalf("layer %s is not drawn in Tier::position order:\n%s", layer, text.stdout)
+		}
+		at = next
+	}
+}

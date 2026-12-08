@@ -151,6 +151,13 @@ var constraintCodes = []Entry{
 		Spec: "KerML 1.0 validateSubsettingConstantConformance",
 	},
 	{
+		Code: "parameter-redefinition-type-conflict", Tier: TierConstraint, Severity: "error",
+		Summary: "a calculation parameter typed apart from the parameter it redefines",
+		Meaning: "A parameter of a calculation redefines the parameter it names with `:>>` and the parameter at its own position in every general. " +
+			"When its type and the redefined parameter's are unrelated, neither a specialization of the other nor a union the other is an alternative of, no argument fits both and a call fails when it runs. " +
+			"Give the parameter a type related to the redefined one's, or leave it untyped to take that one.",
+	},
+	{
 		Code: "redefinition-direction-conformance", Tier: TierConstraint, Severity: "error",
 		Summary: "a redefining feature whose direction does not fit the redefined one",
 		Meaning: "A redefining feature keeps a direction compatible with the redefined feature's: `in` redefines `in` or `inout`, `out` redefines `out` or `inout`, an undirected feature redefines an undirected one. " +

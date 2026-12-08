@@ -143,7 +143,6 @@ FeatureTyping::target	47	export-14
 FeatureTyping::type	47	export-01
 FeatureValue::visibility	40	export-05
 FlowDefinition::relatedElement	3	export-64
-FlowEnd::type	120	export-65
 FlowUsage::connectorEnd	2	export-57
 FlowUsage::directedFeature	6	symbol-53
 FlowUsage::feature	6	symbol-51
@@ -176,7 +175,7 @@ Membership::owningNamespace	55	symbol-69
 MembershipExpose::owningNamespace	86	symbol-69
 MembershipImport::importedMembership	6	export-56
 MembershipImport::ownedRelatedElement	1	export-60
-MembershipImport::owningNamespace	181	symbol-69
+MembershipImport::owningNamespace	182	symbol-69
 MembershipImport::target	6	export-14
 MembershipImport::visibility	1	export-05
 MetadataUsage::annotation	10	export-57
@@ -197,7 +196,7 @@ Namespace::ownedRelationship	1	symbol-82
 NamespaceExpose::owningNamespace	24	symbol-69
 NamespaceImport::ownedRelatedElement	1	export-06
 NamespaceImport::owningMembership	2	export-02
-NamespaceImport::owningNamespace	324	symbol-69
+NamespaceImport::owningNamespace	334	symbol-69
 NamespaceImport::owningRelatedElement	2	export-56
 NamespaceImport::owningRelationship	2	export-04
 NamespaceImport::visibility	2	export-05
@@ -305,7 +304,7 @@ ReferenceSubsetting::relatedElement	10	export-13
 ReferenceSubsetting::subsettedFeature	10	export-08
 ReferenceSubsetting::target	10	export-14
 ReferenceUsage::declaredName	6	symbol-01
-ReferenceUsage::definition	23	symbol-54
+ReferenceUsage::definition	2	symbol-54
 ReferenceUsage::directedFeature	1	export-70
 ReferenceUsage::directedUsage	1	export-70
 ReferenceUsage::direction	18	export-57
@@ -335,7 +334,7 @@ ReferenceUsage::owningNamespace	4	export-03
 ReferenceUsage::owningRelationship	4	export-04
 ReferenceUsage::owningType	4	export-57
 ReferenceUsage::owningUsage	2	export-57
-ReferenceUsage::type	36	export-01
+ReferenceUsage::type	15	export-01
 ReferenceUsage::usage	31	symbol-51
 RenderingUsage::declaredName	28	symbol-01
 RenderingUsage::feature	26	symbol-51
