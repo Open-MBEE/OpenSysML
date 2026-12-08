@@ -2299,8 +2299,22 @@ func indexText(index operand) string {
 	return index.text
 }
 
-// featureChainText writes a feature chain expression: its operand, then what it targets. A chain applied
-// to a chain is parenthesized (`(d.c).n`) unless callee, the nested receiver of an older graph.
+// chainStartsAtName reports whether the feature chain expressions nested from node end at a
+// feature reference, so that the whole spells one chain of names.
+func (d *decoder) chainStartsAtName(node rdf.Term) bool {
+	for seen := map[rdf.Term]bool{}; d.metaclass(node) == mFeatureChain && !seen[node]; {
+		seen[node] = true
+		arguments := d.graph.Objects(node, rdf.SysML+pArgument)
+		if len(arguments) != 1 {
+			return false
+		}
+		node = arguments[0]
+	}
+	return d.metaclass(node) == mFeatureReference
+}
+
+// featureChainText writes a feature chain expression: its operand, then what it targets. A chain
+// applied to a chain is parenthesized (`(d.c).n`), but for a callee whose nesting starts at a name.
 func (d *decoder) featureChainText(node rdf.Term, in *element, callee bool) (string, error) {
 	unsupported := func(note string) error {
 		return &UnsupportedError{What: fmt.Sprintf("the expression <%s>", node.Value), Note: note}
@@ -2308,7 +2322,8 @@ func (d *decoder) featureChainText(node rdf.Term, in *element, callee bool) (str
 	arguments := d.graph.Objects(node, rdf.SysML+pArgument)
 	nested := len(arguments) == 1 && d.metaclass(arguments[0]) == mFeatureChain
 	var operand string
-	if nested && callee {
+	if nested && callee && d.chainStartsAtName(arguments[0]) {
+		// `q.p.f(1)` of an older graph: a call reached through names is one chain however it nests.
 		text, err := d.featureChainText(arguments[0], in, true)
 		if err != nil {
 			return "", err

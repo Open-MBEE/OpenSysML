@@ -298,3 +298,46 @@ func TestWrittenFeatureChainBesideInvocationChain(t *testing.T) {
 		}
 	}
 }
+
+// A call reached through a computed receiver keeps the chain its receiver groups: `(F().a).b.g(1)`
+// is a chain applied to a chain, which read back bare would be the one chain `F().a.b.g`.
+func TestWrittenFeatureChainGroupedInAComputedReceiver(t *testing.T) {
+	const src = `package P {
+    part def G {
+        calc g {
+            in x : ScalarValues::Integer;
+            return : ScalarValues::Integer = x;
+        }
+    }
+    part def B {
+        part b : G;
+    }
+    part def A {
+        part a : B;
+    }
+    calc def F {
+        return : A;
+    }
+    attribute flat = F().a.b.g(1);
+    attribute grouped = (F().a).b.g(1);
+}
+`
+	turtle, err := convert.Convert("p.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	back, err := convert.Convert("p.ttl", withoutSourceText(t, turtle), convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("turtle to notation: %v", err)
+	}
+	if string(back) != src {
+		t.Fatalf("the turtle did not round-trip:\n--- want ---\n%s\n--- got ---\n%s", src, back)
+	}
+	again, err := convert.Convert("p.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("back to turtle: %v", err)
+	}
+	if !bytes.Equal(withoutSourceText(t, again), withoutSourceText(t, turtle)) {
+		t.Error("the turtle of the notation read back differs from the first")
+	}
+}
