@@ -452,7 +452,14 @@ Two roles are drawn as one only when they agree on all three of kind, name and t
 definitions the typing resolves to, so `User` in two packages is two types, and for a role that
 declares none the types it has from what it subsets or redefines, KerML 1.0 §8.3.3.3, so `actor
 user :> alice` and `actor user :> bob` are two nodes when `alice` and `bob` differ in type, and `actor w :
-User` and `actor w :> alice` are one when `alice` is a `User`). An actor and a
+User` and `actor w :> alice` are one when `alice` is a `User`). A role that declares a type is
+told by what it declares even when it also subsets something narrower, so `actor r : User` and
+`actor r : User :> erin` are one node though `erin` is an `Employee`, and neither is one with
+`actor r : Employee`; a role that declares none and redefines a role while subsetting something
+narrower has the narrower type. A port definition and its conjugate are two types, though both
+are headed with the one name. Two roles whose written type resolves to nothing are one node when
+the type is written alike, and such a role is never one with a role whose type resolves or that
+has none. An actor and a
 subject of one name stay two nodes, as do roles whose names or types differ. An objective is
 never shared, nor an unnamed role, nor one drawn with ports, members or compartment rows of its
 own. Only the roles of cases are shared, in whichever kind draws them — a case diagram, a mixed
