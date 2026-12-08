@@ -328,14 +328,17 @@ func mermaidFontStyle(style *Style) bool {
 	return style.Font != "" || style.FontSize > 0 || style.Bold || style.Italic
 }
 
-// mermaidUnsupportedColors counts the colours a style sets that the state and
-// sequence diagrams cannot carry.
+// mermaidUnsupportedColors counts the colours and the line width a style sets
+// that the state and sequence diagrams cannot carry.
 func mermaidUnsupportedColors(style *Style) int {
 	count := 0
 	for _, value := range []string{style.Fill, style.Line, style.Text} {
 		if value != "" {
 			count++
 		}
+	}
+	if style.LineWidth > 0 {
+		count++
 	}
 	return count
 }
@@ -679,7 +682,10 @@ func (w *mermaidFlowWriter) edge(from, arrow, label, to string, style *Style, ki
 			props = append(props, "font-style:italic")
 		}
 	}
-	if kind == EdgeConnection && !w.cameo {
+	switch {
+	case style != nil && style.LineWidth > 0:
+		props = append(props, mermaidStrokeWidth(style.LineWidth))
+	case kind == EdgeConnection && !w.cameo:
 		props = append(props, "stroke-width:3px")
 	}
 	if len(props) > 0 {
@@ -1181,6 +1187,9 @@ func mermaidStyleCSS(style *Style) string {
 	if style.Line != "" {
 		props = append(props, "stroke:"+style.Line)
 	}
+	if style.LineWidth > 0 {
+		props = append(props, mermaidStrokeWidth(style.LineWidth))
+	}
 	if style.Text != "" {
 		props = append(props, "color:"+style.Text)
 	}
@@ -1198,6 +1207,9 @@ func mermaidStyleCSS(style *Style) string {
 	}
 	return strings.Join(props, ",")
 }
+
+// mermaidStrokeWidth is a line width as Mermaid's CSS.
+func mermaidStrokeWidth(width float64) string { return "stroke-width:" + formatCoord(width) + "px" }
 
 func mermaidFontFamily(font string) bool {
 	if strings.TrimSpace(font) == "" {

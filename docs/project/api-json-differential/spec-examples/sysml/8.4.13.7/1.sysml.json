@@ -12,7 +12,7 @@
     },
     "properties": {
       "presentEqual": 80,
-      "presentDifferent": 27,
+      "presentDifferent": 28,
       "oursMissing": 1,
       "pilotMissing": 13,
       "absentBoth": 101,

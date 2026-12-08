@@ -169,6 +169,7 @@ What a request asks for is fixed per capability:
 | `strict_conformance` | Refuse `ParseFile` only when `strict_conformance` is true. |
 | `evaluate_subject` | Refuse `Evaluate` only when `subject_symbol_id` is set. |
 | `unit_system` | Refuse `Evaluate`, `EvaluateCalc`, `ExecuteAction` and `RunAnalysis` only when `unit_system` is set. |
+| `import_diagram_structure` | Refuse `ImportDiagram` only when `structure` is set. |
 | `schedule` | Refuse `ExecuteAction`, `ExecuteState` and `RunAnalysis` only when `schedule` is set; an empty field runs under the default policy. |
 | `import_data` | Refuse `ImportData`. |
 | `compare_results` | Refuse `CompareResults`. |

@@ -744,7 +744,7 @@ class Model:
                                         accept_documents=accept_documents)
 
     def import_diagram(self, drawio, view="", inline=False, dry_run=False,
-                       accept_documents=False) -> DiagramImportResult:
+                       accept_documents=False, structure=False) -> DiagramImportResult:
         """Import an edited draw.io file of one of this model's views.
 
         See :meth:`Connection.import_diagram` for the arguments.
@@ -754,7 +754,7 @@ class Model:
             edited documents and the hash of the imported model
         """
         return self._client.import_diagram(self._hash, drawio, view=view, inline=inline, dry_run=dry_run,
-                                           accept_documents=accept_documents)
+                                           accept_documents=accept_documents, structure=structure)
 
     def compare_results(self, results, actions=(), runs=0, seed=None, draws=None, clock_step=None,
                         observe=(), engine=None) -> Comparison:

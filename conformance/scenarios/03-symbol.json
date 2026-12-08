@@ -694,6 +694,307 @@
             }
           }
         }
+      },
+    {
+      "id": "symbol/a_library_relationship_without_a_symbol_is_read_by_its_id",
+      "description": "A relationship a standard-library element owns has no symbol; its id answers with its metaclass and owner, and with no location or members.",
+      "rpc": "GetSymbol",
+      "requires_capabilities": [
+        "symbol_derived_reads"
+      ],
+      "model": {
+        "fixture": "simple_part.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "symbol_id": "9a6312a9-0c61-53e8-8a2e-7e8cdc1fd29c"
+      },
+      "expect": {
+        "response": {
+          "symbol": {
+            "id": "9a6312a9-0c61-53e8-8a2e-7e8cdc1fd29c",
+            "kind": "relationship",
+            "metaclass": "Subclassification",
+            "owner_id": "Actions::Action"
+          }
+        },
+        "absent": [
+          "error",
+          "symbol.name",
+          "symbol.location",
+          "symbol.child_ids",
+          "symbol.properties"
+        ]
       }
+    },
+    {
+      "id": "symbol/a_library_relationship_without_a_symbol_answers_named_properties",
+      "description": "The same id stated an element id answers the properties named, as GetElementProperties does.",
+      "rpc": "GetSymbol",
+      "requires_capabilities": [
+        "symbol_derived_reads",
+        "symbol_lookup_kind"
+      ],
+      "model": {
+        "fixture": "simple_part.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "symbol_id": "9a6312a9-0c61-53e8-8a2e-7e8cdc1fd29c",
+        "lookup": "LOOKUP_KIND_ELEMENT_ID",
+        "properties": [
+          "owner"
+        ]
+      },
+      "expect": {
+        "response": {
+          "symbol": {
+            "id": "9a6312a9-0c61-53e8-8a2e-7e8cdc1fd29c",
+            "kind": "relationship",
+            "metaclass": "Subclassification",
+            "owner_id": "Actions::Action",
+            "properties": [
+              {
+                "name": "owner",
+                "values": [
+                  {
+                    "element": {
+                      "qualified_name": "Actions::Action",
+                      "metaclass": "ActionDefinition"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "absent": [
+          "error"
+        ]
+      }
+    },
+    {
+      "id": "symbol/an_element_id_without_a_symbol_is_no_qualified_name",
+      "description": "Stated a qualified name, the id of an element that has no symbol names nothing.",
+      "rpc": "GetSymbol",
+      "requires_capabilities": [
+        "symbol_derived_reads",
+        "symbol_lookup_kind"
+      ],
+      "model": {
+        "fixture": "simple_part.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "symbol_id": "9a6312a9-0c61-53e8-8a2e-7e8cdc1fd29c",
+        "lookup": "LOOKUP_KIND_QUALIFIED_NAME"
+      },
+      "expect": {
+        "contains": {
+          "error": "symbol not found"
+        },
+        "absent": [
+          "symbol"
+        ]
+      }
+    },
+    {
+      "id": "symbol/a_minted_id_is_read_without_naming_a_property",
+      "description": "An id the element form mints for a model element names its symbol with no property named, below a model package named as a library's is.",
+      "rpc": "GetSymbol",
+      "requires_capabilities": [
+        "symbol_derived_reads"
+      ],
+      "model": {
+        "fixture": "minted_id.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "symbol_id": "Actions__A__w_loopBody"
+      },
+      "expect": {
+        "response": {
+          "symbol": {
+            "id": "Actions__A__w_loopBody",
+            "kind": "actionUsage",
+            "metaclass": "ActionUsage",
+            "owner_id": "Actions::A::w"
+          }
+        },
+        "absent": [
+          "error",
+          "symbol.properties"
+        ]
+      }
+    },
+    {
+      "id": "symbol/a_minted_id_is_no_qualified_name",
+      "description": "Stated a qualified name, the minted id names nothing.",
+      "rpc": "GetSymbol",
+      "requires_capabilities": [
+        "symbol_derived_reads",
+        "symbol_lookup_kind"
+      ],
+      "model": {
+        "fixture": "minted_id.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "symbol_id": "Actions__A__w_loopBody",
+        "lookup": "LOOKUP_KIND_QUALIFIED_NAME"
+      },
+      "expect": {
+        "contains": {
+          "error": "symbol not found"
+        },
+        "absent": [
+          "symbol"
+        ]
+      }
+    },
+    {
+      "id": "symbol/a_minted_id_names_nothing_in_a_model_without_its_element",
+      "description": "The minted id of another model's element is not found, the library's package of that name notwithstanding.",
+      "rpc": "GetSymbol",
+      "requires_capabilities": [
+        "symbol_derived_reads"
+      ],
+      "model": {
+        "fixture": "simple_part.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "symbol_id": "Actions__A__w_loopBody"
+      },
+      "expect": {
+        "contains": {
+          "error": "symbol not found"
+        },
+        "absent": [
+          "symbol"
+        ]
+      }
+    },
+    {
+      "id": "symbol/a_private_library_name_is_not_answered_by_its_element",
+      "description": "A private member of a library element is no name resolution reaches, and its name is not answered instead from the element the library holds under an id.",
+      "rpc": "GetSymbol",
+      "requires_capabilities": [
+        "symbol_derived_reads",
+        "symbol_name_resolution"
+      ],
+      "model": {
+        "fixture": "simple_part.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "symbol_id": "SpatialItems::SpatialItem::cunionNum",
+        "resolve_name": true
+      },
+      "expect": {
+        "contains": {
+          "error": "symbol not found"
+        },
+        "absent": [
+          "symbol"
+        ]
+      }
+    },
+    {
+      "id": "symbol/a_start_marker_answers_under_its_position",
+      "description": "A `first a;` start marker is the Membership of the action it starts at and has no name of its own, so its id is positional.",
+      "rpc": "GetSymbol",
+      "requires_capabilities": [
+        "symbol_written_facts"
+      ],
+      "model": {
+        "fixture": "start_marker.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "symbol_id": "Demo::Run::@1"
+      },
+      "expect": {
+        "response": {
+          "symbol": {
+            "id": "Demo::Run::@1",
+            "kind": "relationship",
+            "metaclass": "Membership",
+            "owner_id": "Demo::Run"
+          }
+        }
+      }
+    },
+    {
+      "id": "symbol/a_start_marker_does_not_take_the_id_of_its_action",
+      "description": "The action and the start marker naming it are two children under two ids, and the name reads the action.",
+      "rpc": "GetSymbol",
+      "requires_capabilities": [
+        "symbol_written_facts"
+      ],
+      "model": {
+        "fixture": "start_marker.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "symbol_id": "Demo::Run"
+      },
+      "expect": {
+        "response": {
+          "symbol": {
+            "child_ids": [
+              "Demo::Run::a",
+              "Demo::Run::@1",
+              "Demo::Run::b"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "symbol/the_name_a_start_marker_names_reads_the_inherited_action",
+      "description": "`first start;` names the action its body inherits, so the name under the body reads that action.",
+      "rpc": "GetSymbol",
+      "requires_capabilities": [
+        "symbol_written_facts"
+      ],
+      "model": {
+        "fixture": "start_marker.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "symbol_id": "Demo::Launch::start",
+        "lookup": "LOOKUP_KIND_QUALIFIED_NAME"
+      },
+      "expect": {
+        "response": {
+          "symbol": {
+            "id": "Actions::Action::start",
+            "kind": "actionUsage"
+          }
+        }
+      }
+    },
+    {
+      "id": "symbol/the_name_a_start_marker_names_is_no_element_id",
+      "description": "The start marker's id is its position, so the name it states is not found as an element id.",
+      "rpc": "GetSymbol",
+      "requires_capabilities": [
+        "symbol_written_facts"
+      ],
+      "model": {
+        "fixture": "start_marker.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "symbol_id": "Demo::Launch::start",
+        "lookup": "LOOKUP_KIND_ELEMENT_ID"
+      },
+      "expect": {
+        "contains": {
+          "error": "symbol not found"
+        }
+      }
+    }
   ]
 }

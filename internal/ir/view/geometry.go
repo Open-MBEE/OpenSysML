@@ -18,10 +18,8 @@ type Point struct {
 	X, Y float64
 }
 
-// Geometry is where a node is drawn, from the DiagramLayout::Layout positioning
-// it in the rendered view; HasSize says whether Width and Height were given.
-// Hidden are the compartments the Layout's show… switches turn off for this
-// symbol, which its box neither lists nor counts as clipped.
+// Geometry is where a DiagramLayout::Layout draws a node; HasSize says Width and
+// Height were given, Hidden what its show… switches leave out, unclipped.
 type Geometry struct {
 	X, Y          float64
 	Width, Height float64
@@ -30,7 +28,7 @@ type Geometry struct {
 	Unplaced  bool
 	HasSize   bool
 	Collapsed bool
-	Hidden    semantics.HiddenCompartments
+	Hidden    semantics.HiddenParts
 }
 
 // geometryFromLayout is the Geometry a resolved Layout gives.
@@ -59,14 +57,19 @@ type Canvas struct {
 	HasSize       bool
 }
 
-// Style is how a node or edge is drawn, from the DiagramLayout::Style annotating
-// it: colours as "#RRGGBB" and a font face, size in points and weight. Each
-// field is optional; the empty value leaves it to the drawing style.
+// Style is how a DiagramLayout::Style draws a node or edge: "#RRGGBB" colours,
+// a line width and font size in points; an empty field is the drawing style's.
 type Style struct {
 	Fill, Line, Text string
+	LineWidth        float64
 	Font             string
 	FontSize         float64
 	Bold, Italic     bool
+}
+
+// styleFromSemantics is the Style a resolved Style annotation gives.
+func styleFromSemantics(s *semantics.Style) *Style {
+	return &Style{Fill: s.Fill, Line: s.Line, LineWidth: s.LineWidth, Text: s.Text, Font: s.Font, FontSize: s.FontSize, Bold: s.Bold, Italic: s.Italic}
 }
 
 // Note is a note box drawn on the canvas, from a DiagramLayout::Note: its text,
@@ -150,7 +153,7 @@ func (r *Renderer) styleOf(view, elem *symbols.Symbol, out *Rendering) *Style {
 		return nil
 	}
 	s := site.Style
-	return &Style{Fill: s.Fill, Line: s.Line, Text: s.Text, Font: s.Font, FontSize: s.FontSize, Bold: s.Bold, Italic: s.Italic}
+	return styleFromSemantics(s)
 }
 
 // notesOf adds to out the Notes annotating elem in view, anchored to the node
@@ -303,7 +306,7 @@ func (r *Renderer) memberStyleOf(view, owner *symbols.Symbol, name string, asEdg
 	if s == nil {
 		return nil
 	}
-	return &Style{Fill: s.Fill, Line: s.Line, Text: s.Text, Font: s.Font, FontSize: s.FontSize, Bold: s.Bold, Italic: s.Italic}
+	return styleFromSemantics(s)
 }
 
 // memberNotesOf adds to out the Notes about the member owner has under name in
@@ -524,7 +527,7 @@ func (r *Renderer) inheritedStyleOf(view, owner, member *symbols.Symbol, out *Re
 		return nil
 	}
 	s := site.Style
-	return &Style{Fill: s.Fill, Line: s.Line, Text: s.Text, Font: s.Font, FontSize: s.FontSize, Bold: s.Bold, Italic: s.Italic}
+	return styleFromSemantics(s)
 }
 
 // nodeGeometryOf is declaredGeometryOf for a graph node drawn as a member of

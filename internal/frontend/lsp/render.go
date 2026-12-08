@@ -248,6 +248,8 @@ type RenderNode struct {
 	Width           *float64        `json:"width,omitzero"`
 	Height          *float64        `json:"height,omitzero"`
 	Collapsed       bool            `json:"collapsed,omitzero"`
+	// KeywordHidden marks a node whose Layout hides its keyword line (showKeyword = false).
+	KeywordHidden bool `json:"keywordHidden,omitzero"`
 	// Fitted marks a swimlane the Layout about its performer does not place, being another lane's.
 	Fitted  bool   `json:"fitted,omitzero"`
 	Verdict string `json:"verdict,omitempty"`
@@ -329,8 +331,7 @@ type RenderCanvas struct {
 }
 
 // RenderStyle is how a node or edge is drawn where a Style annotation says so:
-// `#RRGGBB` colours of fill, line and text, and the face, size in points and
-// weight of its text; each empty or zero when unstated.
+// `#RRGGBB` colours, a line width and the text's face, size and weight.
 type RenderStyle struct {
 	Fill     string  `json:"fill,omitempty"`
 	Line     string  `json:"line,omitempty"`
@@ -339,6 +340,8 @@ type RenderStyle struct {
 	FontSize float64 `json:"fontSize,omitzero"`
 	Bold     bool    `json:"bold,omitzero"`
 	Italic   bool    `json:"italic,omitzero"`
+	// LineWidth is the thickness of the outline, or of an edge's line, in points.
+	LineWidth float64 `json:"lineWidth,omitzero"`
 }
 
 // RenderRow is one row of a table rendering, located at the element it reports.
@@ -807,6 +810,7 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 		}
 		if g := node.Geometry; g != nil {
 			n.Collapsed = g.Collapsed
+			n.KeywordHidden = g.Hidden.Keyword
 		}
 		if g := node.Geometry; g != nil && !g.Unplaced {
 			x, y := g.X, g.Y
@@ -931,7 +935,7 @@ func wireStyle(style *view.Style) *RenderStyle {
 	if style == nil {
 		return nil
 	}
-	return &RenderStyle{Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font, FontSize: style.FontSize, Bold: style.Bold, Italic: style.Italic}
+	return &RenderStyle{Fill: style.Fill, Line: style.Line, LineWidth: style.LineWidth, Text: style.Text, Font: style.Font, FontSize: style.FontSize, Bold: style.Bold, Italic: style.Italic}
 }
 
 // placedAs names a node or edge drawn for the owner at inheritedBy as that owner's member

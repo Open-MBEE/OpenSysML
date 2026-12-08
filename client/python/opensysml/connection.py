@@ -97,6 +97,7 @@ from opensysml.capabilities import (
     CAPABILITY_VERIFICATION_ARGUMENTS,
     CAPABILITY_IMPORT_DATA,
     CAPABILITY_IMPORT_DIAGRAM,
+    CAPABILITY_IMPORT_DIAGRAM_STRUCTURE,
     CAPABILITY_COMPARE_RESULTS,
     MissingCapabilityError,
     ServerInfo,
@@ -2435,7 +2436,8 @@ class Connection:
         documents = [EditedDocument(name=d.name, content=d.content) for d in response.documents]
         return import_result(response, documents)
 
-    def import_diagram(self, model_hash, drawio, view="", inline=False, dry_run=False, accept_documents=False):
+    def import_diagram(self, model_hash, drawio, view="", inline=False, dry_run=False, accept_documents=False,
+                       structure=False):
         """Import an edited draw.io file of a view as layout annotations and
         renames, as ``sysml -import-diagram`` does.
 
@@ -2451,6 +2453,10 @@ class Connection:
                 changing nothing (``-import-dry-run``)
             accept_documents (bool): Accept every edited document of a model
                 of several
+            structure (bool): Let the file author the model as well
+                (``-import-structure``): a shape or line drawn in draw.io is
+                declared and an element whose cells were deleted is deleted,
+                where the default reports them and leaves the model alone
 
         Returns:
             DiagramImportResult: The edits made, what the file left alone, the
@@ -2458,15 +2464,20 @@ class Connection:
 
         Raises:
             ExecutionError: If the model refused the edits; it is then unchanged
-            MissingCapabilityError: If the service predates ``import_diagram``
+            MissingCapabilityError: If the service predates ``import_diagram``,
+                or ``import_diagram_structure`` when ``structure`` is set
             ModelNotFoundError: If the service no longer holds the model
         """
-        require(self.server_info(), CAPABILITY_IMPORT_DIAGRAM, upgrade_remedy(CAPABILITY_IMPORT_DIAGRAM))
+        needed = (CAPABILITY_IMPORT_DIAGRAM,)
+        if structure:
+            needed += (CAPABILITY_IMPORT_DIAGRAM_STRUCTURE,)
+        for capability in needed:
+            require(self.server_info(), capability, upgrade_remedy(capability))
         request = sysml_pb2.ImportDiagramRequest(
             model_hash=model_hash, content=drawio, view=view, inline=inline, dry_run=dry_run,
-            accept_documents=accept_documents,
+            accept_documents=accept_documents, structure=structure,
         )
-        with translate_rpc_errors(unimplemented=self._capability_refusal((CAPABILITY_IMPORT_DIAGRAM,))):
+        with translate_rpc_errors(unimplemented=self._capability_refusal(needed)):
             response = self._stub.ImportDiagram(request)
         if response.error:
             raise ExecutionError(response.error, diagnostics=[Diagnostic(d) for d in response.diagnostics])

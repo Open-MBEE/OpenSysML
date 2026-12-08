@@ -221,7 +221,9 @@ element the id was generated for (`symbolId: "Col__V__c_pend0"` answers the pack
 `symbolId: "Owner::@3"` the member declared `'@3'`). An id is a fully qualified name, or the
 positional id an unnamed declaration has in the query API and the export (`Owner::@3` for
 the fourth member of `Owner`, `Owner::@3::wheel` for a named member of it), or an element-form
-`@id`. The owners of a positional id may be written as the notation quotes them
+`@id`. A `first x;` start marker is such an unnamed declaration: it is the Membership of the
+member it starts at, so it answers under its position (`A::@1`) and `A::x` names that member, the
+inherited one for `first start;` (`Actions::Action::start`), which is a name and no element id. The owners of a positional id may be written as the notation quotes them
 (`'HL Requirements'::@2` for `HL Requirements::@2`), except where the lookup kind states an
 element id, which is read exactly as reported: there, and in a document-query element binding,
 the quoted spelling is refused with an error naming the reported id. `childIds` are the
@@ -290,12 +292,24 @@ answers leave out. `allSupertypes` asks for `Type::allSupertypes()` in the symbo
 `symbol_derived_reads` capability advertises both; a service without it answers the symbol with
 nothing derived. An element with no qualified name, such as an unnamed succession, is read by the
 id a derived read or `childIds` reports for it, under `LOOKUP_KIND_ELEMENT_ID`.
-A relationship a derived read answers (a `ReferenceSubsetting`, an implied `Redefinition`) is in
-no scope, so its id reads as a symbol only in a request that names `properties`, with
-`includeImplied` for an implied one; a plain read of it answers `symbol not found`.
+A relationship a derived read answers (a `ReferenceSubsetting`, an implied `Redefinition`) and an
+element the element form mints an id for (a loop's body, `Actions__A__w_loopBody`) are in no scope.
+Such an id reads as a symbol under the unspecified lookup or `LOOKUP_KIND_ELEMENT_ID`, with
+`properties` named or not; an implied relationship's id needs `properties` and `includeImplied`,
+and a plain read of it answers `symbol not found`. Only a read that found no symbol looks the id
+up this way, so a read that finds its symbol still derives nothing. An element that has a symbol
+id reading it (`Ok::A`, asked for as `Ok__A`) answers under that id, as its owner's `childIds` list
+it; one that has none answers under the id asked, which reads it again. Its `ownerId` is an id its
+owner reads under. All of this holds also in a model read without one of its documents.
 A standard-library element that has no symbol (an unnamed membership, typing or multiplicity of the
-library) is not answered by `GetSymbol`, named `properties` or not; its id reopens through
-`GetElementProperties`.
+library) is answered by the id `GetElementProperties` reports for it, under the same two lookups:
+the symbol carries `id`, `metaclass`, `ownerId` (the owner's qualified name, or its element id
+when it has none or when the model declares that name, or the root it lies below, itself), `kind`
+`relationship` for a relationship, and the `properties` named, with no `name`, location or
+`childIds`. Only the element's id is answered this way: a name no lookup reaches (a private member
+of a library element, read with `resolveName`) stays `symbol not found`. Under
+`LOOKUP_KIND_QUALIFIED_NAME` neither kind of id names anything, and a service without
+`symbol_derived_reads` answers `symbol not found` for both.
 Beside the other typed fields (`typeInfo`, `multiplicity`, `specializations`, `attributes`),
 `metadata` is a string map of facts about the declaration, each present only when it holds:
 
@@ -2991,10 +3005,14 @@ the `import_data` capability, and one without it refuses the call with `UNIMPLEM
 `sysml -import-diagram` does, as data. `ImportDiagramRequest` carries `model_hash`, `content` (the
 text of a file `RenderView` wrote with `form` `drawio` and draw.io edited since), `view` (the page
 to import when the file has several; the one page's view when empty), `inline` (each placement
-written on its element rather than in the view's body), `dry_run` and `accept_documents`.
+written on its element rather than in the view's body), `dry_run`, `accept_documents` and
+`structure` (the file authors the model as well, as `sysml -import-structure` does: a shape or
+line drawn in it is declared and an element whose cells were deleted is deleted, never cascading).
 `ImportDiagramResponse` carries `view` (the view imported into), `edits` (one `DiagramEdit` per
 edit applied: `kind`, `target` — the element, an edge's ends, or empty for the page — `new_name`
-for a rename, `label`, the cell's label, and `cell`, its id in the file), `unmatched` (elements
+for a rename, `label`, the cell's label, and `cell`, its id in the file; with `structure` what the
+file authors comes first, `kind` `add`, `connect` or `delete` and `target` what it does, such as
+`add part valve to Plant::Loop`), `unmatched` (elements
 the file names that the rendering lacks), `unknown` (ids of cells naming no element), `deleted`
 (elements removed from the file, which stay in the model), `notices` (what was left alone and
 why, a refused rename among them), `documents` (`EditedDocument`), `content` (a one-document
@@ -3005,6 +3023,9 @@ a model the service no longer holds is `NOT_FOUND`. A rename the model refuses i
 `notices` and the other edits are applied; any other refusal is answered in band through `error`
 with `content` and `model_hash` unset and the model unchanged. The service advertises this method
 as the `import_diagram` capability, and one without it refuses the call with `UNIMPLEMENTED`.
+`structure` is advertised apart, as `import_diagram_structure`: a service without it refuses a
+request that sets the field with `UNIMPLEMENTED` rather than importing the layout alone, and a
+client checks the capability before it sends one.
 
 ## `CompareResults`
 

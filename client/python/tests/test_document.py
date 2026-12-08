@@ -443,6 +443,7 @@ def test_render_view_decodes_all_fields_and_optional_messages():
     node.geometry.has_size = True
     node.geometry.collapsed = True
     node.geometry.unplaced = True
+    node.geometry.keyword_hidden = True
     node.style.fill = "#fff"
     node.style.line = "#000"
     node.style.text = "#111"
@@ -450,6 +451,7 @@ def test_render_view_decodes_all_fields_and_optional_messages():
     node.style.font_size = 12
     node.style.bold = True
     node.style.italic = True
+    node.style.line_width = 2.5
     edge = response.edges.add(
         to="n0", from_port="n0.0", to_port="n1.0", label="wire",
         name="wire", kind="connection", element_id="Demo__link",
@@ -483,6 +485,8 @@ def test_render_view_decodes_all_fields_and_optional_messages():
     assert rendered.nodes[0].geometry.collapsed
     assert rendered.nodes[0].geometry.unplaced
     assert rendered.nodes[0].style.font_size == 12
+    assert rendered.nodes[0].geometry.keyword_hidden
+    assert rendered.nodes[0].style.line_width == 2.5
     assert (rendered.edges[0].from_id, rendered.edges[0].to_id) == ("n1", "n0")
     assert rendered.edges[0].route[0].x == 1
     assert rendered.rows[0].cells == ("x",)

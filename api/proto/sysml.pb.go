@@ -18899,7 +18899,9 @@ type RenderGeometry struct {
 	HasSize   bool                   `protobuf:"varint,5,opt,name=has_size,json=hasSize,proto3" json:"has_size,omitempty"`
 	Collapsed bool                   `protobuf:"varint,6,opt,name=collapsed,proto3" json:"collapsed,omitempty"`
 	// The layout places nothing (it only folds or hides): x and y carry no position.
-	Unplaced      bool `protobuf:"varint,7,opt,name=unplaced,proto3" json:"unplaced,omitempty"`
+	Unplaced bool `protobuf:"varint,7,opt,name=unplaced,proto3" json:"unplaced,omitempty"`
+	// The node's Layout hides its keyword line (showKeyword = false): its name heads its box.
+	KeywordHidden bool `protobuf:"varint,8,opt,name=keyword_hidden,json=keywordHidden,proto3" json:"keyword_hidden,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -18983,6 +18985,13 @@ func (x *RenderGeometry) GetUnplaced() bool {
 	return false
 }
 
+func (x *RenderGeometry) GetKeywordHidden() bool {
+	if x != nil {
+		return x.KeywordHidden
+	}
+	return false
+}
+
 // RenderCanvas is the rendering's drawing surface.
 type RenderCanvas struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -19054,14 +19063,16 @@ func (x *RenderCanvas) GetHasSize() bool {
 
 // RenderStyle is the optional styling of a node or edge.
 type RenderStyle struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Fill          string                 `protobuf:"bytes,1,opt,name=fill,proto3" json:"fill,omitempty"`
-	Line          string                 `protobuf:"bytes,2,opt,name=line,proto3" json:"line,omitempty"`
-	Text          string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
-	Font          string                 `protobuf:"bytes,4,opt,name=font,proto3" json:"font,omitempty"`
-	FontSize      float64                `protobuf:"fixed64,5,opt,name=font_size,json=fontSize,proto3" json:"font_size,omitempty"`
-	Bold          bool                   `protobuf:"varint,6,opt,name=bold,proto3" json:"bold,omitempty"`
-	Italic        bool                   `protobuf:"varint,7,opt,name=italic,proto3" json:"italic,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Fill     string                 `protobuf:"bytes,1,opt,name=fill,proto3" json:"fill,omitempty"`
+	Line     string                 `protobuf:"bytes,2,opt,name=line,proto3" json:"line,omitempty"`
+	Text     string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	Font     string                 `protobuf:"bytes,4,opt,name=font,proto3" json:"font,omitempty"`
+	FontSize float64                `protobuf:"fixed64,5,opt,name=font_size,json=fontSize,proto3" json:"font_size,omitempty"`
+	Bold     bool                   `protobuf:"varint,6,opt,name=bold,proto3" json:"bold,omitempty"`
+	Italic   bool                   `protobuf:"varint,7,opt,name=italic,proto3" json:"italic,omitempty"`
+	// The thickness of the outline, or of an edge's line, in points; 0 when unstated.
+	LineWidth     float64 `protobuf:"fixed64,8,opt,name=line_width,json=lineWidth,proto3" json:"line_width,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -19143,6 +19154,13 @@ func (x *RenderStyle) GetItalic() bool {
 		return x.Italic
 	}
 	return false
+}
+
+func (x *RenderStyle) GetLineWidth() float64 {
+	if x != nil {
+		return x.LineWidth
+	}
+	return 0
 }
 
 // RenderPoint is a route waypoint on the rendering's canvas.
@@ -19915,8 +19933,11 @@ type ImportDiagramRequest struct {
 	// Accept every edited document in documents when the model has several;
 	// without it, a model of several documents is refused as ApplyEdits refuses it.
 	AcceptDocuments bool `protobuf:"varint,6,opt,name=accept_documents,json=acceptDocuments,proto3" json:"accept_documents,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Let the file author the model, as `sysml -import-structure` does: a shape or line drawn is declared and an element
+	// whose cells were deleted is deleted, never cascading. UNIMPLEMENTED without the import_diagram_structure capability.
+	Structure     bool `protobuf:"varint,7,opt,name=structure,proto3" json:"structure,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ImportDiagramRequest) Reset() {
@@ -19991,20 +20012,31 @@ func (x *ImportDiagramRequest) GetAcceptDocuments() bool {
 	return false
 }
 
+func (x *ImportDiagramRequest) GetStructure() bool {
+	if x != nil {
+		return x.Structure
+	}
+	return false
+}
+
 // ImportDiagramResponse is what the import made of the file, what it left
 // alone, and the model the edits made.
 type ImportDiagramResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The view the file draws, by qualified name.
 	View string `protobuf:"bytes,1,opt,name=view,proto3" json:"view,omitempty"`
-	// The edits, in file order, one per annotation changed or element renamed;
-	// those of an import the model refuses too, none of which was made.
+	// The edits: the structural ones of an import with structure in the order they apply,
+	// then one per annotation changed or element renamed in file order; those of an
+	// import the model refuses too, none of which was made.
 	Edits []*DiagramEdit `protobuf:"bytes,2,rep,name=edits,proto3" json:"edits,omitempty"`
 	// Elements the file names that the rendering lacks; their cells are not imported.
 	Unmatched []string `protobuf:"bytes,3,rep,name=unmatched,proto3" json:"unmatched,omitempty"`
-	// Ids of cells naming no element; nothing is created for them.
+	// Ids of cells naming no element; nothing is created for them. With structure,
+	// the ones no shape or line was read from; one read and then refused is in notices.
 	Unknown []string `protobuf:"bytes,4,rep,name=unknown,proto3" json:"unknown,omitempty"`
-	// Elements whose cells the file lost; nothing is deleted for them.
+	// Elements whose cells the file lost; nothing is deleted for them. With structure,
+	// each is deleted or a notice says why it is kept, so none is listed unless the file's
+	// missing cells cannot be told from elements its export left out.
 	Deleted []string `protobuf:"bytes,5,rep,name=deleted,proto3" json:"deleted,omitempty"`
 	// Changes the file shows that no edit carries, a refused rename among them.
 	Notices []string `protobuf:"bytes,6,rep,name=notices,proto3" json:"notices,omitempty"`
@@ -20135,10 +20167,10 @@ func (x *ImportDiagramResponse) GetDiagnostics() []*Diagnostic {
 type DiagramEdit struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
-	// "Picture"; or "Rename".
+	// "Picture"; or "Rename"; or a structural edit: "add", "connect" or "delete".
 	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	// What the edit is about: the element's qualified name, an edge's ends, or
-	// "" for the page.
+	// "" for the page; a structural edit in words, as `sysml -import-structure` lists it.
 	Target string `protobuf:"bytes,2,opt,name=target,proto3" json:"target,omitempty"`
 	// The name a rename gives the element.
 	NewName string `protobuf:"bytes,3,opt,name=new_name,json=newName,proto3" json:"new_name,omitempty"`
@@ -22768,7 +22800,7 @@ const file_sysml_proto_rawDesc = "" +
 	"\x05style\x18\n" +
 	" \x01(\v2\x12.sysml.RenderStyleR\x05style\x12\x1d\n" +
 	"\n" +
-	"element_id\x18\v \x01(\tR\telementId\"\xaf\x01\n" +
+	"element_id\x18\v \x01(\tR\telementId\"\xd6\x01\n" +
 	"\x0eRenderGeometry\x12\f\n" +
 	"\x01x\x18\x01 \x01(\x01R\x01x\x12\f\n" +
 	"\x01y\x18\x02 \x01(\x01R\x01y\x12\x14\n" +
@@ -22776,12 +22808,13 @@ const file_sysml_proto_rawDesc = "" +
 	"\x06height\x18\x04 \x01(\x01R\x06height\x12\x19\n" +
 	"\bhas_size\x18\x05 \x01(\bR\ahasSize\x12\x1c\n" +
 	"\tcollapsed\x18\x06 \x01(\bR\tcollapsed\x12\x1a\n" +
-	"\bunplaced\x18\a \x01(\bR\bunplaced\"k\n" +
+	"\bunplaced\x18\a \x01(\bR\bunplaced\x12%\n" +
+	"\x0ekeyword_hidden\x18\b \x01(\bR\rkeywordHidden\"k\n" +
 	"\fRenderCanvas\x12\x12\n" +
 	"\x04unit\x18\x01 \x01(\tR\x04unit\x12\x14\n" +
 	"\x05width\x18\x02 \x01(\x01R\x05width\x12\x16\n" +
 	"\x06height\x18\x03 \x01(\x01R\x06height\x12\x19\n" +
-	"\bhas_size\x18\x04 \x01(\bR\ahasSize\"\xa6\x01\n" +
+	"\bhas_size\x18\x04 \x01(\bR\ahasSize\"\xc5\x01\n" +
 	"\vRenderStyle\x12\x12\n" +
 	"\x04fill\x18\x01 \x01(\tR\x04fill\x12\x12\n" +
 	"\x04line\x18\x02 \x01(\tR\x04line\x12\x12\n" +
@@ -22789,7 +22822,9 @@ const file_sysml_proto_rawDesc = "" +
 	"\x04font\x18\x04 \x01(\tR\x04font\x12\x1b\n" +
 	"\tfont_size\x18\x05 \x01(\x01R\bfontSize\x12\x12\n" +
 	"\x04bold\x18\x06 \x01(\bR\x04bold\x12\x16\n" +
-	"\x06italic\x18\a \x01(\bR\x06italic\")\n" +
+	"\x06italic\x18\a \x01(\bR\x06italic\x12\x1d\n" +
+	"\n" +
+	"line_width\x18\b \x01(\x01R\tlineWidth\")\n" +
 	"\vRenderPoint\x12\f\n" +
 	"\x01x\x18\x01 \x01(\x01R\x01x\x12\f\n" +
 	"\x01y\x18\x02 \x01(\x01R\x01y\"F\n" +
@@ -22850,7 +22885,7 @@ const file_sysml_proto_rawDesc = "" +
 	"\x05value\x18\x03 \x01(\tR\x05value\x12\x1c\n" +
 	"\tredefines\x18\x04 \x01(\tR\tredefines\x12\x14\n" +
 	"\x05where\x18\x05 \x01(\tR\x05where\x12 \n" +
-	"\vdescription\x18\x06 \x01(\tR\vdescription\"\xbf\x01\n" +
+	"\vdescription\x18\x06 \x01(\tR\vdescription\"\xdd\x01\n" +
 	"\x14ImportDiagramRequest\x12\x1d\n" +
 	"\n" +
 	"model_hash\x18\x01 \x01(\tR\tmodelHash\x12\x18\n" +
@@ -22858,7 +22893,8 @@ const file_sysml_proto_rawDesc = "" +
 	"\x04view\x18\x03 \x01(\tR\x04view\x12\x16\n" +
 	"\x06inline\x18\x04 \x01(\bR\x06inline\x12\x17\n" +
 	"\adry_run\x18\x05 \x01(\bR\x06dryRun\x12)\n" +
-	"\x10accept_documents\x18\x06 \x01(\bR\x0facceptDocuments\"\xfa\x02\n" +
+	"\x10accept_documents\x18\x06 \x01(\bR\x0facceptDocuments\x12\x1c\n" +
+	"\tstructure\x18\a \x01(\bR\tstructure\"\xfa\x02\n" +
 	"\x15ImportDiagramResponse\x12\x12\n" +
 	"\x04view\x18\x01 \x01(\tR\x04view\x12(\n" +
 	"\x05edits\x18\x02 \x03(\v2\x12.sysml.DiagramEditR\x05edits\x12\x1c\n" +

@@ -1070,7 +1070,9 @@ export function labelLines(
   const statement = STATEMENT_KINDS.has(node.kind);
   const annotation = ANNOTATION_KINDS.has(node.kind);
   const keyword =
-    (node.name !== "" || node.arrow !== undefined || statement || annotationKeyworded(node)) && draws("keywords");
+    (node.name !== "" || node.arrow !== undefined || statement || annotationKeyworded(node)) &&
+    draws("keywords") &&
+    node.keywordHidden !== true;
   if (keyword) {
     // A swimlane is headed by what it stands for, its performer (§8.2.3.17).
     lines.push(`«${node.kind === SWIMLANE_KIND ? "performer" : kindKeyword(node.kind, membership)}»`);

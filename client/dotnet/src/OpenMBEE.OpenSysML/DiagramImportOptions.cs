@@ -32,4 +32,11 @@ public sealed class DiagramImportOptions
     /// false asks the service to refuse a model of several documents with <see cref="StatusCode.FailedPrecondition"/>.
     /// </summary>
     public bool AcceptDocuments { get; init; } = true;
+
+    /// <summary>
+    /// Whether the file authors the model as well (<c>sysml -import-structure</c>): a shape or line drawn in draw.io is
+    /// declared and an element whose cells were deleted is deleted, where the default reports them and leaves the model
+    /// alone. Needs <see cref="Capabilities.ImportDiagramStructure"/>.
+    /// </summary>
+    public bool Structure { get; init; }
 }

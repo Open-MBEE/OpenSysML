@@ -765,6 +765,9 @@ type NestedMetaclasses struct {
 	OwnerMembershipMetaclass                                       string
 	OwnerParallel, Composite                                       bool
 	Portion                                                        ast.PortionKind
+	// Control is the control form the usage is written as, which its metaclass alone does not
+	// tell apart for a conditional with and without an else.
+	Control ControlForm
 }
 
 // ImpliedSubsettingFQNForMetaclass is nestedSubsettingFQN for a graph element known by
@@ -776,6 +779,7 @@ func (m *Model) ImpliedSubsettingFQNForMetaclass(n NestedMetaclasses, owner *sym
 	}
 	u.Composite = n.Composite
 	u.Portion = n.Portion
+	u.Control = n.Control
 	switch n.MembershipMetaclass {
 	case "VariantMembership":
 		return ""

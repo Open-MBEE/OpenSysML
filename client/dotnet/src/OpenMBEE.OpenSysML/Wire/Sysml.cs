@@ -1001,205 +1001,207 @@ namespace OpenMBEE.OpenSysML.Wire {
             "aW5kGAcgASgJUgRraW5kEiMKBm9yaWdpbhgIIAEoCzILLnN5c21sLlNwYW5S",
             "Bm9yaWdpbhIoCgVyb3V0ZRgJIAMoCzISLnN5c21sLlJlbmRlclBvaW50UgVy",
             "b3V0ZRIoCgVzdHlsZRgKIAEoCzISLnN5c21sLlJlbmRlclN0eWxlUgVzdHls",
-            "ZRIdCgplbGVtZW50X2lkGAsgASgJUgllbGVtZW50SWQirwEKDlJlbmRlckdl",
+            "ZRIdCgplbGVtZW50X2lkGAsgASgJUgllbGVtZW50SWQi1gEKDlJlbmRlckdl",
             "b21ldHJ5EgwKAXgYASABKAFSAXgSDAoBeRgCIAEoAVIBeRIUCgV3aWR0aBgD",
             "IAEoAVIFd2lkdGgSFgoGaGVpZ2h0GAQgASgBUgZoZWlnaHQSGQoIaGFzX3Np",
             "emUYBSABKAhSB2hhc1NpemUSHAoJY29sbGFwc2VkGAYgASgIUgljb2xsYXBz",
-            "ZWQSGgoIdW5wbGFjZWQYByABKAhSCHVucGxhY2VkImsKDFJlbmRlckNhbnZh",
-            "cxISCgR1bml0GAEgASgJUgR1bml0EhQKBXdpZHRoGAIgASgBUgV3aWR0aBIW",
-            "CgZoZWlnaHQYAyABKAFSBmhlaWdodBIZCghoYXNfc2l6ZRgEIAEoCFIHaGFz",
-            "U2l6ZSKmAQoLUmVuZGVyU3R5bGUSEgoEZmlsbBgBIAEoCVIEZmlsbBISCgRs",
-            "aW5lGAIgASgJUgRsaW5lEhIKBHRleHQYAyABKAlSBHRleHQSEgoEZm9udBgE",
-            "IAEoCVIEZm9udBIbCglmb250X3NpemUYBSABKAFSCGZvbnRTaXplEhIKBGJv",
-            "bGQYBiABKAhSBGJvbGQSFgoGaXRhbGljGAcgASgIUgZpdGFsaWMiKQoLUmVu",
-            "ZGVyUG9pbnQSDAoBeBgBIAEoAVIBeBIMCgF5GAIgASgBUgF5IkYKCVJlbmRl",
-            "clJvdxIUCgVjZWxscxgBIAMoCVIFY2VsbHMSIwoGb3JpZ2luGAIgASgLMgsu",
-            "c3lzbWwuU3BhblIGb3JpZ2luIvgBCgpSZW5kZXJOb3RlEhIKBHRleHQYASAB",
-            "KAlSBHRleHQSFgoGYW5jaG9yGAIgASgJUgZhbmNob3ISGwoJZWRnZV9mcm9t",
-            "GAMgASgJUghlZGdlRnJvbRIXCgdlZGdlX3RvGAQgASgJUgZlZGdlVG8SDAoB",
-            "eBgFIAEoAVIBeBIMCgF5GAYgASgBUgF5EhQKBXdpZHRoGAcgASgBUgV3aWR0",
-            "aBIWCgZoZWlnaHQYCCABKAFSBmhlaWdodBIZCghoYXNfc2l6ZRgJIAEoCFIH",
-            "aGFzU2l6ZRIjCgZvcmlnaW4YCiABKAsyCy5zeXNtbC5TcGFuUgZvcmlnaW4i",
-            "TgoTRXhwb3J0R3JhcGhzUmVxdWVzdBIdCgptb2RlbF9oYXNoGAEgASgJUglt",
-            "b2RlbEhhc2gSGAoHc3ViamVjdBgCIAEoCVIHc3ViamVjdCJkChRFeHBvcnRH",
-            "cmFwaHNSZXNwb25zZRIYCgdjb250ZW50GAEgASgJUgdjb250ZW50EhgKB3Zl",
-            "cnNpb24YAiABKAVSB3ZlcnNpb24SGAoHc3ViamVjdBgDIAEoCVIHc3ViamVj",
-            "dCLNAQoRSW1wb3J0RGF0YVJlcXVlc3QSHQoKbW9kZWxfaGFzaBgBIAEoCVIJ",
-            "bW9kZWxIYXNoEisKB2ltcG9ydHMYAiADKAsyES5zeXNtbC5EYXRhSW1wb3J0",
-            "UgdpbXBvcnRzEhsKCWltcG9ydF9hcxgDIAEoCVIIaW1wb3J0QXMSJAoOaW1w",
-            "b3J0X2RyeV9ydW4YBCABKAhSDGltcG9ydERyeVJ1bhIpChBhY2NlcHRfZG9j",
-            "dW1lbnRzGAUgASgIUg9hY2NlcHREb2N1bWVudHMifgoKRGF0YUltcG9ydBIS",
-            "CgRuYW1lGAEgASgJUgRuYW1lEhgKB2NvbnRlbnQYAiABKAlSB2NvbnRlbnQS",
-            "IwoNaW1wb3J0X2Zvcm1hdBgDIAEoCVIMaW1wb3J0Rm9ybWF0Eh0KCmltcG9y",
-            "dF9tYXAYBCABKAlSCWltcG9ydE1hcCL4AQoSSW1wb3J0RGF0YVJlc3BvbnNl",
-            "EikKBWZpbGVzGAEgAygLMhMuc3lzbWwuSW1wb3J0ZWRGaWxlUgVmaWxlcxIz",
-            "Cglkb2N1bWVudHMYAiADKAsyFS5zeXNtbC5FZGl0ZWREb2N1bWVudFIJZG9j",
-            "dW1lbnRzEhgKB2NvbnRlbnQYAyABKAlSB2NvbnRlbnQSHQoKbW9kZWxfaGFz",
-            "aBgEIAEoCVIJbW9kZWxIYXNoEhQKBWVycm9yGAUgASgJUgVlcnJvchIzCgtk",
-            "aWFnbm9zdGljcxgGIAMoCzIRLnN5c21sLkRpYWdub3N0aWNSC2RpYWdub3N0",
-            "aWNzIo4BCgxJbXBvcnRlZEZpbGUSEgoEbmFtZRgBIAEoCVIEbmFtZRIWCgZ2",
-            "YWx1ZXMYAiABKANSBnZhbHVlcxIaCghlbGVtZW50cxgDIAEoA1IIZWxlbWVu",
-            "dHMSNgoLYXNzaWdubWVudHMYBCADKAsyFC5zeXNtbC5JbXBvcnRlZFZhbHVl",
-            "Ugthc3NpZ25tZW50cyKvAQoNSW1wb3J0ZWRWYWx1ZRIYCgdlbGVtZW50GAEg",
-            "ASgJUgdlbGVtZW50EhgKB2ZlYXR1cmUYAiABKAlSB2ZlYXR1cmUSFAoFdmFs",
-            "dWUYAyABKAlSBXZhbHVlEhwKCXJlZGVmaW5lcxgEIAEoCVIJcmVkZWZpbmVz",
-            "EhQKBXdoZXJlGAUgASgJUgV3aGVyZRIgCgtkZXNjcmlwdGlvbhgGIAEoCVIL",
-            "ZGVzY3JpcHRpb24ivwEKFEltcG9ydERpYWdyYW1SZXF1ZXN0Eh0KCm1vZGVs",
-            "X2hhc2gYASABKAlSCW1vZGVsSGFzaBIYCgdjb250ZW50GAIgASgJUgdjb250",
-            "ZW50EhIKBHZpZXcYAyABKAlSBHZpZXcSFgoGaW5saW5lGAQgASgIUgZpbmxp",
-            "bmUSFwoHZHJ5X3J1bhgFIAEoCFIGZHJ5UnVuEikKEGFjY2VwdF9kb2N1bWVu",
-            "dHMYBiABKAhSD2FjY2VwdERvY3VtZW50cyL6AgoVSW1wb3J0RGlhZ3JhbVJl",
-            "c3BvbnNlEhIKBHZpZXcYASABKAlSBHZpZXcSKAoFZWRpdHMYAiADKAsyEi5z",
-            "eXNtbC5EaWFncmFtRWRpdFIFZWRpdHMSHAoJdW5tYXRjaGVkGAMgAygJUgl1",
-            "bm1hdGNoZWQSGAoHdW5rbm93bhgEIAMoCVIHdW5rbm93bhIYCgdkZWxldGVk",
-            "GAUgAygJUgdkZWxldGVkEhgKB25vdGljZXMYBiADKAlSB25vdGljZXMSMwoJ",
-            "ZG9jdW1lbnRzGAcgAygLMhUuc3lzbWwuRWRpdGVkRG9jdW1lbnRSCWRvY3Vt",
-            "ZW50cxIYCgdjb250ZW50GAggASgJUgdjb250ZW50Eh0KCm1vZGVsX2hhc2gY",
-            "CSABKAlSCW1vZGVsSGFzaBIUCgVlcnJvchgKIAEoCVIFZXJyb3ISMwoLZGlh",
-            "Z25vc3RpY3MYCyADKAsyES5zeXNtbC5EaWFnbm9zdGljUgtkaWFnbm9zdGlj",
-            "cyJ+CgtEaWFncmFtRWRpdBISCgRraW5kGAEgASgJUgRraW5kEhYKBnRhcmdl",
-            "dBgCIAEoCVIGdGFyZ2V0EhkKCG5ld19uYW1lGAMgASgJUgduZXdOYW1lEhQK",
-            "BWxhYmVsGAQgASgJUgVsYWJlbBISCgRjZWxsGAUgASgJUgRjZWxsIrICChVD",
-            "b21wYXJlUmVzdWx0c1JlcXVlc3QSHQoKbW9kZWxfaGFzaBgBIAEoCVIJbW9k",
-            "ZWxIYXNoEhgKB3Jlc3VsdHMYAiABKAlSB3Jlc3VsdHMSGAoHYWN0aW9ucxgD",
-            "IAMoCVIHYWN0aW9ucxISCgRydW5zGAQgASgDUgRydW5zEhcKBHNlZWQYBSAB",
-            "KARIAFIEc2VlZIgBARIUCgVkcmF3cxgGIAEoCVIFZHJhd3MSIgoKY2xvY2tf",
-            "c3RlcBgHIAEoAUgBUgljbG9ja1N0ZXCIAQESLwoHb2JzZXJ2ZRgIIAMoCzIV",
-            "LnN5c21sLk9ic2VydmFibGVQYWlyUgdvYnNlcnZlEhYKBmVuZ2luZRgJIAEo",
-            "CVIGZW5naW5lQgcKBV9zZWVkQg0KC19jbG9ja19zdGVwIkIKDk9ic2VydmFi",
-            "bGVQYWlyEhYKBnN0b3JlZBgBIAEoCVIGc3RvcmVkEhgKB2ZlYXR1cmUYAiAB",
-            "KAlSB2ZlYXR1cmUi2gIKFkNvbXBhcmVSZXN1bHRzUmVzcG9uc2USRgoOY29u",
-            "ZmlndXJhdGlvbnMYASADKAsyHi5zeXNtbC5Db25maWd1cmF0aW9uQ29tcGFy",
-            "aXNvblIOY29uZmlndXJhdGlvbnMSFgoGc291cmNlGAIgASgJUgZzb3VyY2US",
-            "FAoFZXJyb3IYAyABKAlSBWVycm9yEjMKC2RpYWdub3N0aWNzGAQgAygLMhEu",
-            "c3lzbWwuRGlhZ25vc3RpY1ILZGlhZ25vc3RpY3MSOwoOZmFpbHVyZV9yZWFz",
-            "b24YBSABKA4yFC5zeXNtbC5GYWlsdXJlUmVhc29uUg1mYWlsdXJlUmVhc29u",
-            "EhYKBmVuZ2luZRgGIAEoCVIGZW5naW5lEhoKCHN0cmVuZ3RoGAcgASgJUghz",
-            "dHJlbmd0aBIkCgZib3VuZHMYCCADKAsyDC5zeXNtbC5Cb3VuZFIGYm91bmRz",
-            "Iv4EChdDb25maWd1cmF0aW9uQ29tcGFyaXNvbhIOCgJpZBgBIAEoCVICaWQS",
-            "EgoEbmFtZRgCIAEoCVIEbmFtZRIaCghiZWhhdmlvchgDIAEoCVIIYmVoYXZp",
-            "b3ISFgoGdGFyZ2V0GAQgASgJUgZ0YXJnZXQSJwoPcmVzdWx0X2xvY2F0aW9u",
-            "GAUgASgJUg5yZXN1bHRMb2NhdGlvbhIWCgZzdGF0dXMYBiABKAlSBnN0YXR1",
-            "cxIeCgp1bnJlc29sdmVkGAcgASgJUgp1bnJlc29sdmVkEh8KC3N0b3JlZF9y",
-            "dW5zGAggASgDUgpzdG9yZWRSdW5zEikKEHN0b3JlZF9zbmFwc2hvdHMYCSAB",
-            "KANSD3N0b3JlZFNuYXBzaG90cxISCgRydW5zGAogASgDUgRydW5zEhwKCWNv",
-            "bXBsZXRlZBgLIAEoA1IJY29tcGxldGVkEhQKBWRyYXdzGAwgASgJUgVkcmF3",
-            "cxIXCgRzZWVkGA0gASgESABSBHNlZWSIAQESHQoKY2xvY2tfc3RlcBgOIAEo",
-            "AVIJY2xvY2tTdGVwEiMKBHJvd3MYDyADKAsyDy5zeXNtbC5Td2VlcFJvd1IE",
-            "cm93cxItCglpbnN0YW5jZXMYECADKAsyDy5zeXNtbC5JbnN0YW5jZVIJaW5z",
-            "dGFuY2VzEj0KC29ic2VydmFibGVzGBEgAygLMhsuc3lzbWwuT2JzZXJ2YWJs",
-            "ZUNvbXBhcmlzb25SC29ic2VydmFibGVzEhYKBmVycm9ycxgSIAMoCVIGZXJy",
-            "b3JzEhQKBW5vdGVzGBMgAygJUgVub3RlcxIUCgVsaW5lcxgUIAMoCVIFbGlu",
-            "ZXNCBwoFX3NlZWQirQMKFE9ic2VydmFibGVDb21wYXJpc29uEhYKBnN0b3Jl",
-            "ZBgBIAEoCVIGc3RvcmVkEhgKB2ZlYXR1cmUYAiABKAlSB2ZlYXR1cmUSEgoE",
-            "dW5pdBgDIAEoCVIEdW5pdBIvCgR0b29sGAQgASgLMhsuc3lzbWwuQ29tcGFy",
-            "ZWREaXN0cmlidXRpb25SBHRvb2wSFgoGcG9vbGVkGAUgASgIUgZwb29sZWQS",
-            "GgoIdW5zdG9yZWQYBiABKAhSCHVuc3RvcmVkEi0KA3J1bhgHIAEoCzIbLnN5",
-            "c21sLkNvbXBhcmVkRGlzdHJpYnV0aW9uUgNydW4SGgoIcHJvZHVjZWQYCCAB",
-            "KANSCHByb2R1Y2VkEhoKCGNvbXBhcmVkGAkgASgIUghjb21wYXJlZBI6Cgpk",
-            "aWZmZXJlbmNlGAogASgLMhouc3lzbWwuU3RhdGlzdGljRGlmZmVyZW5jZVIK",
-            "ZGlmZmVyZW5jZRIxCghkZWNsYXJlZBgLIAEoCzIVLnN5c21sLkNhc2VTdGF0",
-            "aXN0aWNzUghkZWNsYXJlZBIUCgVub3RlcxgMIAMoCVIFbm90ZXMipgEKFENv",
-            "bXBhcmVkRGlzdHJpYnV0aW9uEhQKBWNvdW50GAEgASgDUgVjb3VudBIQCgNt",
-            "aW4YAiABKAFSA21pbhISCgRtZWFuGAMgASgBUgRtZWFuEhAKA3A1MBgEIAEo",
-            "AVIDcDUwEhAKA3A5MBgFIAEoAVIDcDkwEhAKA21heBgGIAEoAVIDbWF4EhwK",
-            "CWRldmlhdGlvbhgHIAEoAVIJZGV2aWF0aW9uInEKE1N0YXRpc3RpY0RpZmZl",
-            "cmVuY2USEAoDbWluGAEgASgJUgNtaW4SEgoEbWVhbhgCIAEoCVIEbWVhbhIQ",
-            "CgNwNTAYAyABKAlSA3A1MBIQCgNwOTAYBCABKAlSA3A5MBIQCgNtYXgYBSAB",
-            "KAlSA21heCJsCg5DYXNlU3RhdGlzdGljcxIaCghhbmFseXNpcxgBIAEoCVII",
-            "YW5hbHlzaXMSKAoEcm93cxgCIAMoCzIULnN5c21sLkNhc2VTdGF0aXN0aWNS",
-            "BHJvd3MSFAoFbm90ZXMYAyADKAlSBW5vdGVzIoMBCg1DYXNlU3RhdGlzdGlj",
-            "EhwKCXN0YXRpc3RpYxgBIAEoCVIJc3RhdGlzdGljEg4KAm9mGAIgASgJUgJv",
-            "ZhISCgR0b29sGAMgASgJUgR0b29sEhAKA3J1bhgEIAEoCVIDcnVuEh4KCmRp",
-            "ZmZlcmVuY2UYBSABKAlSCmRpZmZlcmVuY2UqsQEKDUZhaWx1cmVSZWFzb24S",
-            "HgoaRkFJTFVSRV9SRUFTT05fVU5TUEVDSUZJRUQQABIdChlGQUlMVVJFX1JF",
-            "QVNPTl9FVkFMVUFUSU9OEAESHQoZRkFJTFVSRV9SRUFTT05fV1JPTkdfS0lO",
-            "RBACEiQKIEZBSUxVUkVfUkVBU09OX0FNQklHVU9VU19TVUJKRUNUEAMSHAoY",
-            "RkFJTFVSRV9SRUFTT05fVU5ERUNJREVEEAQqZQoKTG9va3VwS2luZBIbChdM",
-            "T09LVVBfS0lORF9VTlNQRUNJRklFRBAAEh4KGkxPT0tVUF9LSU5EX1FVQUxJ",
-            "RklFRF9OQU1FEAESGgoWTE9PS1VQX0tJTkRfRUxFTUVOVF9JRBACKowFCgtF",
-            "ZGl0RmFpbHVyZRIcChhFRElUX0ZBSUxVUkVfVU5TUEVDSUZJRUQQABIeChpF",
-            "RElUX0ZBSUxVUkVfTk9fT1BFUkFUSU9OUxABEh8KG0VESVRfRkFJTFVSRV9V",
-            "TktOT1dOX1RBUkdFVBACEiEKHUVESVRfRkFJTFVSRV9BTUJJR1VPVVNfVEFS",
-            "R0VUEAMSGwoXRURJVF9GQUlMVVJFX05PVF9WQUxVRUQQBBIeChpFRElUX0ZB",
-            "SUxVUkVfSU5WQUxJRF9WQUxVRRAFEh0KGUVESVRfRkFJTFVSRV9JTlZBTElE",
-            "X05BTUUQBhIaChZFRElUX0ZBSUxVUkVfTk9UX05BTUVEEAcSIgoeRURJVF9G",
-            "QUlMVVJFX1JFTkFNRV9SRUZFUkVOQ0VEEAgSIgoeRURJVF9GQUlMVVJFX09W",
-            "RVJMQVBQSU5HX0VESVRTEAkSHwobRURJVF9GQUlMVVJFX1JFU1VMVF9JTlZB",
-            "TElEEAoSHgoaRURJVF9GQUlMVVJFX09XTkVSX1VOS05PV04QCxIkCiBFRElU",
-            "X0ZBSUxVUkVfT1dORVJfTk9UX05BTUVTUEFDRRAMEh0KGUVESVRfRkFJTFVS",
-            "RV9JTExFR0FMX0tJTkQQDRIiCh5FRElUX0ZBSUxVUkVfTUVNQkVSX05BTUVf",
-            "VEFLRU4QDhIiCh5FRElUX0ZBSUxVUkVfREVMRVRFX1JFRkVSRU5DRUQQDxIk",
-            "CiBFRElUX0ZBSUxVUkVfT1dORVJfSU5TSURFX1RBUkdFVBAQEiAKHEVESVRf",
-            "RkFJTFVSRV9NT1ZFX1JFRkVSRU5DRUQQERIlCiFFRElUX0ZBSUxVUkVfUkVG",
-            "RVJFTkNFRF9FTFNFV0hFUkUQEiqaAgoRUHJpbWl0aXZlT3BlcmF0b3ISIgoe",
-            "UFJJTUlUSVZFX09QRVJBVE9SX1VOU1BFQ0lGSUVEEAASHAoYUFJJTUlUSVZF",
-            "X09QRVJBVE9SX0VRVUFMEAESHgoaUFJJTUlUSVZFX09QRVJBVE9SX0dSRUFU",
-            "RVIQAhIbChdQUklNSVRJVkVfT1BFUkFUT1JfTEVTUxADEiEKHVBSSU1JVElW",
-            "RV9PUEVSQVRPUl9MRVNTX0VRVUFMEAQSJAogUFJJTUlUSVZFX09QRVJBVE9S",
-            "X0dSRUFURVJfRVFVQUwQBRIZChVQUklNSVRJVkVfT1BFUkFUT1JfSU4QBhIi",
-            "Ch5QUklNSVRJVkVfT1BFUkFUT1JfSU5TVEFOQ0VfT0YQBypuChFDb21wb3Np",
-            "dGVPcGVyYXRvchIiCh5DT01QT1NJVEVfT1BFUkFUT1JfVU5TUEVDSUZJRUQQ",
-            "ABIaChZDT01QT1NJVEVfT1BFUkFUT1JfQU5EEAESGQoVQ09NUE9TSVRFX09Q",
-            "RVJBVE9SX09SEAIy3BMKDFN5c01MU2VydmljZRJECg1HZXRTZXJ2ZXJJbmZv",
-            "Ehguc3lzbWwuU2VydmVySW5mb1JlcXVlc3QaGS5zeXNtbC5TZXJ2ZXJJbmZv",
-            "UmVzcG9uc2USPgoJUGFyc2VGaWxlEhcuc3lzbWwuUGFyc2VGaWxlUmVxdWVz",
-            "dBoYLnN5c21sLlBhcnNlRmlsZVJlc3BvbnNlEkcKDFBhcnNlU291cmNlcxIa",
-            "LnN5c21sLlBhcnNlU291cmNlc1JlcXVlc3QaGy5zeXNtbC5QYXJzZVNvdXJj",
-            "ZXNSZXNwb25zZRI7CglHZXRTeW1ib2wSFy5zeXNtbC5HZXRTeW1ib2xSZXF1",
-            "ZXN0GhUuc3lzbWwuU3ltYm9sUmVzcG9uc2USRwoOR2V0RGlhZ25vc3RpY3MS",
-            "GS5zeXNtbC5EaWFnbm9zdGljc1JlcXVlc3QaGi5zeXNtbC5EaWFnbm9zdGlj",
-            "c1Jlc3BvbnNlEjsKCEV2YWx1YXRlEhYuc3lzbWwuRXZhbHVhdGVSZXF1ZXN0",
-            "Ghcuc3lzbWwuRXZhbHVhdGVSZXNwb25zZRJECgtJbnN0YW50aWF0ZRIZLnN5",
-            "c21sLkluc3RhbnRpYXRlUmVxdWVzdBoaLnN5c21sLkluc3RhbnRpYXRlUmVz",
-            "cG9uc2USSgoNSW5zdGFuY2VQYXRocxIbLnN5c21sLkluc3RhbmNlUGF0aHNS",
-            "ZXF1ZXN0Ghwuc3lzbWwuSW5zdGFuY2VQYXRoc1Jlc3BvbnNlEkQKC0dldElu",
-            "c3RhbmNlEhkuc3lzbWwuR2V0SW5zdGFuY2VSZXF1ZXN0Ghouc3lzbWwuR2V0",
-            "SW5zdGFuY2VSZXNwb25zZRJKCg1FeGVjdXRlQWN0aW9uEhsuc3lzbWwuRXhl",
-            "Y3V0ZUFjdGlvblJlcXVlc3QaHC5zeXNtbC5FeGVjdXRlQWN0aW9uUmVzcG9u",
-            "c2USRwoMRXhlY3V0ZVN0YXRlEhouc3lzbWwuRXhlY3V0ZVN0YXRlUmVxdWVz",
-            "dBobLnN5c21sLkV4ZWN1dGVTdGF0ZVJlc3BvbnNlEjgKB0NvbnZlcnQSFS5z",
-            "eXNtbC5Db252ZXJ0UmVxdWVzdBoWLnN5c21sLkNvbnZlcnRSZXNwb25zZRI4",
-            "CgdNaWdyYXRlEhUuc3lzbWwuTWlncmF0ZVJlcXVlc3QaFi5zeXNtbC5NaWdy",
-            "YXRlUmVzcG9uc2USQQoKQXBwbHlFZGl0cxIYLnN5c21sLkFwcGx5RWRpdHNS",
-            "ZXF1ZXN0Ghkuc3lzbWwuQXBwbHlFZGl0c1Jlc3BvbnNlElMKEFZlcmlmeUNv",
-            "bnN0cmFpbnQSHi5zeXNtbC5WZXJpZnlDb25zdHJhaW50UmVxdWVzdBofLnN5",
-            "c21sLlZlcmlmeUNvbnN0cmFpbnRSZXNwb25zZRJWChFWZXJpZnlSZXF1aXJl",
-            "bWVudBIfLnN5c21sLlZlcmlmeVJlcXVpcmVtZW50UmVxdWVzdBogLnN5c21s",
-            "LlZlcmlmeVJlcXVpcmVtZW50UmVzcG9uc2USWQoSVmVyaWZ5U2F0aXNmYWN0",
-            "aW9uEiAuc3lzbWwuVmVyaWZ5U2F0aXNmYWN0aW9uUmVxdWVzdBohLnN5c21s",
-            "LlZlcmlmeVNhdGlzZmFjdGlvblJlc3BvbnNlElMKEFZhbGlkYXRlSW5zdGFu",
-            "Y2USHi5zeXNtbC5WYWxpZGF0ZUluc3RhbmNlUmVxdWVzdBofLnN5c21sLlZh",
-            "bGlkYXRlSW5zdGFuY2VSZXNwb25zZRJHCgxFdmFsdWF0ZUNhbGMSGi5zeXNt",
-            "bC5FdmFsdWF0ZUNhbGNSZXF1ZXN0Ghsuc3lzbWwuRXZhbHVhdGVDYWxjUmVz",
-            "cG9uc2USRAoLUnVuQW5hbHlzaXMSGS5zeXNtbC5SdW5BbmFseXNpc1JlcXVl",
-            "c3QaGi5zeXNtbC5SdW5BbmFseXNpc1Jlc3BvbnNlEkoKDUNoZWNrQmVoYXZp",
-            "b3ISGy5zeXNtbC5DaGVja0JlaGF2aW9yUmVxdWVzdBocLnN5c21sLkNoZWNr",
-            "QmVoYXZpb3JSZXNwb25zZRI7CghSdW5Td2VlcBIWLnN5c21sLlJ1blN3ZWVw",
-            "UmVxdWVzdBoXLnN5c21sLlJ1blN3ZWVwUmVzcG9uc2USOAoHUnVuUnVucxIV",
-            "LnN5c21sLlJ1blJ1bnNSZXF1ZXN0GhYuc3lzbWwuUnVuUnVuc1Jlc3BvbnNl",
-            "Ej4KCVNlbGZDaGVjaxIXLnN5c21sLlNlbGZDaGVja1JlcXVlc3QaGC5zeXNt",
-            "bC5TZWxmQ2hlY2tSZXNwb25zZRI+CglSZWNvcmRSdW4SFy5zeXNtbC5SZWNv",
-            "cmRSdW5SZXF1ZXN0Ghguc3lzbWwuUmVjb3JkUnVuUmVzcG9uc2USRAoLTGlz",
-            "dEVuZ2luZXMSGS5zeXNtbC5MaXN0RW5naW5lc1JlcXVlc3QaGi5zeXNtbC5M",
-            "aXN0RW5naW5lc1Jlc3BvbnNlEjIKBVF1ZXJ5EhMuc3lzbWwuUXVlcnlSZXF1",
-            "ZXN0GhQuc3lzbWwuUXVlcnlSZXNwb25zZRJfChRHZXRFbGVtZW50UHJvcGVy",
-            "dGllcxIiLnN5c21sLkdldEVsZW1lbnRQcm9wZXJ0aWVzUmVxdWVzdBojLnN5",
-            "c21sLkdldEVsZW1lbnRQcm9wZXJ0aWVzUmVzcG9uc2USUwoQUnVuRG9jdW1l",
-            "bnRRdWVyeRIeLnN5c21sLlJ1bkRvY3VtZW50UXVlcnlSZXF1ZXN0Gh8uc3lz",
-            "bWwuUnVuRG9jdW1lbnRRdWVyeVJlc3BvbnNlEk0KDlJlbmRlckRvY3VtZW50",
-            "Ehwuc3lzbWwuUmVuZGVyRG9jdW1lbnRSZXF1ZXN0Gh0uc3lzbWwuUmVuZGVy",
-            "RG9jdW1lbnRSZXNwb25zZRJBCgpSZW5kZXJWaWV3Ehguc3lzbWwuUmVuZGVy",
-            "Vmlld1JlcXVlc3QaGS5zeXNtbC5SZW5kZXJWaWV3UmVzcG9uc2USRwoMRXhw",
-            "b3J0R3JhcGhzEhouc3lzbWwuRXhwb3J0R3JhcGhzUmVxdWVzdBobLnN5c21s",
-            "LkV4cG9ydEdyYXBoc1Jlc3BvbnNlEkEKCkltcG9ydERhdGESGC5zeXNtbC5J",
-            "bXBvcnREYXRhUmVxdWVzdBoZLnN5c21sLkltcG9ydERhdGFSZXNwb25zZRJK",
-            "Cg1JbXBvcnREaWFncmFtEhsuc3lzbWwuSW1wb3J0RGlhZ3JhbVJlcXVlc3Qa",
-            "HC5zeXNtbC5JbXBvcnREaWFncmFtUmVzcG9uc2USTQoOQ29tcGFyZVJlc3Vs",
-            "dHMSHC5zeXNtbC5Db21wYXJlUmVzdWx0c1JlcXVlc3QaHS5zeXNtbC5Db21w",
-            "YXJlUmVzdWx0c1Jlc3BvbnNlQkRaKGdpdGh1Yi5jb20vT3Blbi1NQkVFL09w",
-            "ZW5TeXNNTC9hcGkvcHJvdG+qAhdPcGVuTUJFRS5PcGVuU3lzTUwuV2lyZWIG",
-            "cHJvdG8z"));
+            "ZWQSGgoIdW5wbGFjZWQYByABKAhSCHVucGxhY2VkEiUKDmtleXdvcmRfaGlk",
+            "ZGVuGAggASgIUg1rZXl3b3JkSGlkZGVuImsKDFJlbmRlckNhbnZhcxISCgR1",
+            "bml0GAEgASgJUgR1bml0EhQKBXdpZHRoGAIgASgBUgV3aWR0aBIWCgZoZWln",
+            "aHQYAyABKAFSBmhlaWdodBIZCghoYXNfc2l6ZRgEIAEoCFIHaGFzU2l6ZSLF",
+            "AQoLUmVuZGVyU3R5bGUSEgoEZmlsbBgBIAEoCVIEZmlsbBISCgRsaW5lGAIg",
+            "ASgJUgRsaW5lEhIKBHRleHQYAyABKAlSBHRleHQSEgoEZm9udBgEIAEoCVIE",
+            "Zm9udBIbCglmb250X3NpemUYBSABKAFSCGZvbnRTaXplEhIKBGJvbGQYBiAB",
+            "KAhSBGJvbGQSFgoGaXRhbGljGAcgASgIUgZpdGFsaWMSHQoKbGluZV93aWR0",
+            "aBgIIAEoAVIJbGluZVdpZHRoIikKC1JlbmRlclBvaW50EgwKAXgYASABKAFS",
+            "AXgSDAoBeRgCIAEoAVIBeSJGCglSZW5kZXJSb3cSFAoFY2VsbHMYASADKAlS",
+            "BWNlbGxzEiMKBm9yaWdpbhgCIAEoCzILLnN5c21sLlNwYW5SBm9yaWdpbiL4",
+            "AQoKUmVuZGVyTm90ZRISCgR0ZXh0GAEgASgJUgR0ZXh0EhYKBmFuY2hvchgC",
+            "IAEoCVIGYW5jaG9yEhsKCWVkZ2VfZnJvbRgDIAEoCVIIZWRnZUZyb20SFwoH",
+            "ZWRnZV90bxgEIAEoCVIGZWRnZVRvEgwKAXgYBSABKAFSAXgSDAoBeRgGIAEo",
+            "AVIBeRIUCgV3aWR0aBgHIAEoAVIFd2lkdGgSFgoGaGVpZ2h0GAggASgBUgZo",
+            "ZWlnaHQSGQoIaGFzX3NpemUYCSABKAhSB2hhc1NpemUSIwoGb3JpZ2luGAog",
+            "ASgLMgsuc3lzbWwuU3BhblIGb3JpZ2luIk4KE0V4cG9ydEdyYXBoc1JlcXVl",
+            "c3QSHQoKbW9kZWxfaGFzaBgBIAEoCVIJbW9kZWxIYXNoEhgKB3N1YmplY3QY",
+            "AiABKAlSB3N1YmplY3QiZAoURXhwb3J0R3JhcGhzUmVzcG9uc2USGAoHY29u",
+            "dGVudBgBIAEoCVIHY29udGVudBIYCgd2ZXJzaW9uGAIgASgFUgd2ZXJzaW9u",
+            "EhgKB3N1YmplY3QYAyABKAlSB3N1YmplY3QizQEKEUltcG9ydERhdGFSZXF1",
+            "ZXN0Eh0KCm1vZGVsX2hhc2gYASABKAlSCW1vZGVsSGFzaBIrCgdpbXBvcnRz",
+            "GAIgAygLMhEuc3lzbWwuRGF0YUltcG9ydFIHaW1wb3J0cxIbCglpbXBvcnRf",
+            "YXMYAyABKAlSCGltcG9ydEFzEiQKDmltcG9ydF9kcnlfcnVuGAQgASgIUgxp",
+            "bXBvcnREcnlSdW4SKQoQYWNjZXB0X2RvY3VtZW50cxgFIAEoCFIPYWNjZXB0",
+            "RG9jdW1lbnRzIn4KCkRhdGFJbXBvcnQSEgoEbmFtZRgBIAEoCVIEbmFtZRIY",
+            "Cgdjb250ZW50GAIgASgJUgdjb250ZW50EiMKDWltcG9ydF9mb3JtYXQYAyAB",
+            "KAlSDGltcG9ydEZvcm1hdBIdCgppbXBvcnRfbWFwGAQgASgJUglpbXBvcnRN",
+            "YXAi+AEKEkltcG9ydERhdGFSZXNwb25zZRIpCgVmaWxlcxgBIAMoCzITLnN5",
+            "c21sLkltcG9ydGVkRmlsZVIFZmlsZXMSMwoJZG9jdW1lbnRzGAIgAygLMhUu",
+            "c3lzbWwuRWRpdGVkRG9jdW1lbnRSCWRvY3VtZW50cxIYCgdjb250ZW50GAMg",
+            "ASgJUgdjb250ZW50Eh0KCm1vZGVsX2hhc2gYBCABKAlSCW1vZGVsSGFzaBIU",
+            "CgVlcnJvchgFIAEoCVIFZXJyb3ISMwoLZGlhZ25vc3RpY3MYBiADKAsyES5z",
+            "eXNtbC5EaWFnbm9zdGljUgtkaWFnbm9zdGljcyKOAQoMSW1wb3J0ZWRGaWxl",
+            "EhIKBG5hbWUYASABKAlSBG5hbWUSFgoGdmFsdWVzGAIgASgDUgZ2YWx1ZXMS",
+            "GgoIZWxlbWVudHMYAyABKANSCGVsZW1lbnRzEjYKC2Fzc2lnbm1lbnRzGAQg",
+            "AygLMhQuc3lzbWwuSW1wb3J0ZWRWYWx1ZVILYXNzaWdubWVudHMirwEKDUlt",
+            "cG9ydGVkVmFsdWUSGAoHZWxlbWVudBgBIAEoCVIHZWxlbWVudBIYCgdmZWF0",
+            "dXJlGAIgASgJUgdmZWF0dXJlEhQKBXZhbHVlGAMgASgJUgV2YWx1ZRIcCgly",
+            "ZWRlZmluZXMYBCABKAlSCXJlZGVmaW5lcxIUCgV3aGVyZRgFIAEoCVIFd2hl",
+            "cmUSIAoLZGVzY3JpcHRpb24YBiABKAlSC2Rlc2NyaXB0aW9uIt0BChRJbXBv",
+            "cnREaWFncmFtUmVxdWVzdBIdCgptb2RlbF9oYXNoGAEgASgJUgltb2RlbEhh",
+            "c2gSGAoHY29udGVudBgCIAEoCVIHY29udGVudBISCgR2aWV3GAMgASgJUgR2",
+            "aWV3EhYKBmlubGluZRgEIAEoCFIGaW5saW5lEhcKB2RyeV9ydW4YBSABKAhS",
+            "BmRyeVJ1bhIpChBhY2NlcHRfZG9jdW1lbnRzGAYgASgIUg9hY2NlcHREb2N1",
+            "bWVudHMSHAoJc3RydWN0dXJlGAcgASgIUglzdHJ1Y3R1cmUi+gIKFUltcG9y",
+            "dERpYWdyYW1SZXNwb25zZRISCgR2aWV3GAEgASgJUgR2aWV3EigKBWVkaXRz",
+            "GAIgAygLMhIuc3lzbWwuRGlhZ3JhbUVkaXRSBWVkaXRzEhwKCXVubWF0Y2hl",
+            "ZBgDIAMoCVIJdW5tYXRjaGVkEhgKB3Vua25vd24YBCADKAlSB3Vua25vd24S",
+            "GAoHZGVsZXRlZBgFIAMoCVIHZGVsZXRlZBIYCgdub3RpY2VzGAYgAygJUgdu",
+            "b3RpY2VzEjMKCWRvY3VtZW50cxgHIAMoCzIVLnN5c21sLkVkaXRlZERvY3Vt",
+            "ZW50Uglkb2N1bWVudHMSGAoHY29udGVudBgIIAEoCVIHY29udGVudBIdCgpt",
+            "b2RlbF9oYXNoGAkgASgJUgltb2RlbEhhc2gSFAoFZXJyb3IYCiABKAlSBWVy",
+            "cm9yEjMKC2RpYWdub3N0aWNzGAsgAygLMhEuc3lzbWwuRGlhZ25vc3RpY1IL",
+            "ZGlhZ25vc3RpY3MifgoLRGlhZ3JhbUVkaXQSEgoEa2luZBgBIAEoCVIEa2lu",
+            "ZBIWCgZ0YXJnZXQYAiABKAlSBnRhcmdldBIZCghuZXdfbmFtZRgDIAEoCVIH",
+            "bmV3TmFtZRIUCgVsYWJlbBgEIAEoCVIFbGFiZWwSEgoEY2VsbBgFIAEoCVIE",
+            "Y2VsbCKyAgoVQ29tcGFyZVJlc3VsdHNSZXF1ZXN0Eh0KCm1vZGVsX2hhc2gY",
+            "ASABKAlSCW1vZGVsSGFzaBIYCgdyZXN1bHRzGAIgASgJUgdyZXN1bHRzEhgK",
+            "B2FjdGlvbnMYAyADKAlSB2FjdGlvbnMSEgoEcnVucxgEIAEoA1IEcnVucxIX",
+            "CgRzZWVkGAUgASgESABSBHNlZWSIAQESFAoFZHJhd3MYBiABKAlSBWRyYXdz",
+            "EiIKCmNsb2NrX3N0ZXAYByABKAFIAVIJY2xvY2tTdGVwiAEBEi8KB29ic2Vy",
+            "dmUYCCADKAsyFS5zeXNtbC5PYnNlcnZhYmxlUGFpclIHb2JzZXJ2ZRIWCgZl",
+            "bmdpbmUYCSABKAlSBmVuZ2luZUIHCgVfc2VlZEINCgtfY2xvY2tfc3RlcCJC",
+            "Cg5PYnNlcnZhYmxlUGFpchIWCgZzdG9yZWQYASABKAlSBnN0b3JlZBIYCgdm",
+            "ZWF0dXJlGAIgASgJUgdmZWF0dXJlItoCChZDb21wYXJlUmVzdWx0c1Jlc3Bv",
+            "bnNlEkYKDmNvbmZpZ3VyYXRpb25zGAEgAygLMh4uc3lzbWwuQ29uZmlndXJh",
+            "dGlvbkNvbXBhcmlzb25SDmNvbmZpZ3VyYXRpb25zEhYKBnNvdXJjZRgCIAEo",
+            "CVIGc291cmNlEhQKBWVycm9yGAMgASgJUgVlcnJvchIzCgtkaWFnbm9zdGlj",
+            "cxgEIAMoCzIRLnN5c21sLkRpYWdub3N0aWNSC2RpYWdub3N0aWNzEjsKDmZh",
+            "aWx1cmVfcmVhc29uGAUgASgOMhQuc3lzbWwuRmFpbHVyZVJlYXNvblINZmFp",
+            "bHVyZVJlYXNvbhIWCgZlbmdpbmUYBiABKAlSBmVuZ2luZRIaCghzdHJlbmd0",
+            "aBgHIAEoCVIIc3RyZW5ndGgSJAoGYm91bmRzGAggAygLMgwuc3lzbWwuQm91",
+            "bmRSBmJvdW5kcyL+BAoXQ29uZmlndXJhdGlvbkNvbXBhcmlzb24SDgoCaWQY",
+            "ASABKAlSAmlkEhIKBG5hbWUYAiABKAlSBG5hbWUSGgoIYmVoYXZpb3IYAyAB",
+            "KAlSCGJlaGF2aW9yEhYKBnRhcmdldBgEIAEoCVIGdGFyZ2V0EicKD3Jlc3Vs",
+            "dF9sb2NhdGlvbhgFIAEoCVIOcmVzdWx0TG9jYXRpb24SFgoGc3RhdHVzGAYg",
+            "ASgJUgZzdGF0dXMSHgoKdW5yZXNvbHZlZBgHIAEoCVIKdW5yZXNvbHZlZBIf",
+            "CgtzdG9yZWRfcnVucxgIIAEoA1IKc3RvcmVkUnVucxIpChBzdG9yZWRfc25h",
+            "cHNob3RzGAkgASgDUg9zdG9yZWRTbmFwc2hvdHMSEgoEcnVucxgKIAEoA1IE",
+            "cnVucxIcCgljb21wbGV0ZWQYCyABKANSCWNvbXBsZXRlZBIUCgVkcmF3cxgM",
+            "IAEoCVIFZHJhd3MSFwoEc2VlZBgNIAEoBEgAUgRzZWVkiAEBEh0KCmNsb2Nr",
+            "X3N0ZXAYDiABKAFSCWNsb2NrU3RlcBIjCgRyb3dzGA8gAygLMg8uc3lzbWwu",
+            "U3dlZXBSb3dSBHJvd3MSLQoJaW5zdGFuY2VzGBAgAygLMg8uc3lzbWwuSW5z",
+            "dGFuY2VSCWluc3RhbmNlcxI9CgtvYnNlcnZhYmxlcxgRIAMoCzIbLnN5c21s",
+            "Lk9ic2VydmFibGVDb21wYXJpc29uUgtvYnNlcnZhYmxlcxIWCgZlcnJvcnMY",
+            "EiADKAlSBmVycm9ycxIUCgVub3RlcxgTIAMoCVIFbm90ZXMSFAoFbGluZXMY",
+            "FCADKAlSBWxpbmVzQgcKBV9zZWVkIq0DChRPYnNlcnZhYmxlQ29tcGFyaXNv",
+            "bhIWCgZzdG9yZWQYASABKAlSBnN0b3JlZBIYCgdmZWF0dXJlGAIgASgJUgdm",
+            "ZWF0dXJlEhIKBHVuaXQYAyABKAlSBHVuaXQSLwoEdG9vbBgEIAEoCzIbLnN5",
+            "c21sLkNvbXBhcmVkRGlzdHJpYnV0aW9uUgR0b29sEhYKBnBvb2xlZBgFIAEo",
+            "CFIGcG9vbGVkEhoKCHVuc3RvcmVkGAYgASgIUgh1bnN0b3JlZBItCgNydW4Y",
+            "ByABKAsyGy5zeXNtbC5Db21wYXJlZERpc3RyaWJ1dGlvblIDcnVuEhoKCHBy",
+            "b2R1Y2VkGAggASgDUghwcm9kdWNlZBIaCghjb21wYXJlZBgJIAEoCFIIY29t",
+            "cGFyZWQSOgoKZGlmZmVyZW5jZRgKIAEoCzIaLnN5c21sLlN0YXRpc3RpY0Rp",
+            "ZmZlcmVuY2VSCmRpZmZlcmVuY2USMQoIZGVjbGFyZWQYCyABKAsyFS5zeXNt",
+            "bC5DYXNlU3RhdGlzdGljc1IIZGVjbGFyZWQSFAoFbm90ZXMYDCADKAlSBW5v",
+            "dGVzIqYBChRDb21wYXJlZERpc3RyaWJ1dGlvbhIUCgVjb3VudBgBIAEoA1IF",
+            "Y291bnQSEAoDbWluGAIgASgBUgNtaW4SEgoEbWVhbhgDIAEoAVIEbWVhbhIQ",
+            "CgNwNTAYBCABKAFSA3A1MBIQCgNwOTAYBSABKAFSA3A5MBIQCgNtYXgYBiAB",
+            "KAFSA21heBIcCglkZXZpYXRpb24YByABKAFSCWRldmlhdGlvbiJxChNTdGF0",
+            "aXN0aWNEaWZmZXJlbmNlEhAKA21pbhgBIAEoCVIDbWluEhIKBG1lYW4YAiAB",
+            "KAlSBG1lYW4SEAoDcDUwGAMgASgJUgNwNTASEAoDcDkwGAQgASgJUgNwOTAS",
+            "EAoDbWF4GAUgASgJUgNtYXgibAoOQ2FzZVN0YXRpc3RpY3MSGgoIYW5hbHlz",
+            "aXMYASABKAlSCGFuYWx5c2lzEigKBHJvd3MYAiADKAsyFC5zeXNtbC5DYXNl",
+            "U3RhdGlzdGljUgRyb3dzEhQKBW5vdGVzGAMgAygJUgVub3RlcyKDAQoNQ2Fz",
+            "ZVN0YXRpc3RpYxIcCglzdGF0aXN0aWMYASABKAlSCXN0YXRpc3RpYxIOCgJv",
+            "ZhgCIAEoCVICb2YSEgoEdG9vbBgDIAEoCVIEdG9vbBIQCgNydW4YBCABKAlS",
+            "A3J1bhIeCgpkaWZmZXJlbmNlGAUgASgJUgpkaWZmZXJlbmNlKrEBCg1GYWls",
+            "dXJlUmVhc29uEh4KGkZBSUxVUkVfUkVBU09OX1VOU1BFQ0lGSUVEEAASHQoZ",
+            "RkFJTFVSRV9SRUFTT05fRVZBTFVBVElPThABEh0KGUZBSUxVUkVfUkVBU09O",
+            "X1dST05HX0tJTkQQAhIkCiBGQUlMVVJFX1JFQVNPTl9BTUJJR1VPVVNfU1VC",
+            "SkVDVBADEhwKGEZBSUxVUkVfUkVBU09OX1VOREVDSURFRBAEKmUKCkxvb2t1",
+            "cEtpbmQSGwoXTE9PS1VQX0tJTkRfVU5TUEVDSUZJRUQQABIeChpMT09LVVBf",
+            "S0lORF9RVUFMSUZJRURfTkFNRRABEhoKFkxPT0tVUF9LSU5EX0VMRU1FTlRf",
+            "SUQQAiqMBQoLRWRpdEZhaWx1cmUSHAoYRURJVF9GQUlMVVJFX1VOU1BFQ0lG",
+            "SUVEEAASHgoaRURJVF9GQUlMVVJFX05PX09QRVJBVElPTlMQARIfChtFRElU",
+            "X0ZBSUxVUkVfVU5LTk9XTl9UQVJHRVQQAhIhCh1FRElUX0ZBSUxVUkVfQU1C",
+            "SUdVT1VTX1RBUkdFVBADEhsKF0VESVRfRkFJTFVSRV9OT1RfVkFMVUVEEAQS",
+            "HgoaRURJVF9GQUlMVVJFX0lOVkFMSURfVkFMVUUQBRIdChlFRElUX0ZBSUxV",
+            "UkVfSU5WQUxJRF9OQU1FEAYSGgoWRURJVF9GQUlMVVJFX05PVF9OQU1FRBAH",
+            "EiIKHkVESVRfRkFJTFVSRV9SRU5BTUVfUkVGRVJFTkNFRBAIEiIKHkVESVRf",
+            "RkFJTFVSRV9PVkVSTEFQUElOR19FRElUUxAJEh8KG0VESVRfRkFJTFVSRV9S",
+            "RVNVTFRfSU5WQUxJRBAKEh4KGkVESVRfRkFJTFVSRV9PV05FUl9VTktOT1dO",
+            "EAsSJAogRURJVF9GQUlMVVJFX09XTkVSX05PVF9OQU1FU1BBQ0UQDBIdChlF",
+            "RElUX0ZBSUxVUkVfSUxMRUdBTF9LSU5EEA0SIgoeRURJVF9GQUlMVVJFX01F",
+            "TUJFUl9OQU1FX1RBS0VOEA4SIgoeRURJVF9GQUlMVVJFX0RFTEVURV9SRUZF",
+            "UkVOQ0VEEA8SJAogRURJVF9GQUlMVVJFX09XTkVSX0lOU0lERV9UQVJHRVQQ",
+            "EBIgChxFRElUX0ZBSUxVUkVfTU9WRV9SRUZFUkVOQ0VEEBESJQohRURJVF9G",
+            "QUlMVVJFX1JFRkVSRU5DRURfRUxTRVdIRVJFEBIqmgIKEVByaW1pdGl2ZU9w",
+            "ZXJhdG9yEiIKHlBSSU1JVElWRV9PUEVSQVRPUl9VTlNQRUNJRklFRBAAEhwK",
+            "GFBSSU1JVElWRV9PUEVSQVRPUl9FUVVBTBABEh4KGlBSSU1JVElWRV9PUEVS",
+            "QVRPUl9HUkVBVEVSEAISGwoXUFJJTUlUSVZFX09QRVJBVE9SX0xFU1MQAxIh",
+            "Ch1QUklNSVRJVkVfT1BFUkFUT1JfTEVTU19FUVVBTBAEEiQKIFBSSU1JVElW",
+            "RV9PUEVSQVRPUl9HUkVBVEVSX0VRVUFMEAUSGQoVUFJJTUlUSVZFX09QRVJB",
+            "VE9SX0lOEAYSIgoeUFJJTUlUSVZFX09QRVJBVE9SX0lOU1RBTkNFX09GEAcq",
+            "bgoRQ29tcG9zaXRlT3BlcmF0b3ISIgoeQ09NUE9TSVRFX09QRVJBVE9SX1VO",
+            "U1BFQ0lGSUVEEAASGgoWQ09NUE9TSVRFX09QRVJBVE9SX0FORBABEhkKFUNP",
+            "TVBPU0lURV9PUEVSQVRPUl9PUhACMtwTCgxTeXNNTFNlcnZpY2USRAoNR2V0",
+            "U2VydmVySW5mbxIYLnN5c21sLlNlcnZlckluZm9SZXF1ZXN0Ghkuc3lzbWwu",
+            "U2VydmVySW5mb1Jlc3BvbnNlEj4KCVBhcnNlRmlsZRIXLnN5c21sLlBhcnNl",
+            "RmlsZVJlcXVlc3QaGC5zeXNtbC5QYXJzZUZpbGVSZXNwb25zZRJHCgxQYXJz",
+            "ZVNvdXJjZXMSGi5zeXNtbC5QYXJzZVNvdXJjZXNSZXF1ZXN0Ghsuc3lzbWwu",
+            "UGFyc2VTb3VyY2VzUmVzcG9uc2USOwoJR2V0U3ltYm9sEhcuc3lzbWwuR2V0",
+            "U3ltYm9sUmVxdWVzdBoVLnN5c21sLlN5bWJvbFJlc3BvbnNlEkcKDkdldERp",
+            "YWdub3N0aWNzEhkuc3lzbWwuRGlhZ25vc3RpY3NSZXF1ZXN0Ghouc3lzbWwu",
+            "RGlhZ25vc3RpY3NSZXNwb25zZRI7CghFdmFsdWF0ZRIWLnN5c21sLkV2YWx1",
+            "YXRlUmVxdWVzdBoXLnN5c21sLkV2YWx1YXRlUmVzcG9uc2USRAoLSW5zdGFu",
+            "dGlhdGUSGS5zeXNtbC5JbnN0YW50aWF0ZVJlcXVlc3QaGi5zeXNtbC5JbnN0",
+            "YW50aWF0ZVJlc3BvbnNlEkoKDUluc3RhbmNlUGF0aHMSGy5zeXNtbC5JbnN0",
+            "YW5jZVBhdGhzUmVxdWVzdBocLnN5c21sLkluc3RhbmNlUGF0aHNSZXNwb25z",
+            "ZRJECgtHZXRJbnN0YW5jZRIZLnN5c21sLkdldEluc3RhbmNlUmVxdWVzdBoa",
+            "LnN5c21sLkdldEluc3RhbmNlUmVzcG9uc2USSgoNRXhlY3V0ZUFjdGlvbhIb",
+            "LnN5c21sLkV4ZWN1dGVBY3Rpb25SZXF1ZXN0Ghwuc3lzbWwuRXhlY3V0ZUFj",
+            "dGlvblJlc3BvbnNlEkcKDEV4ZWN1dGVTdGF0ZRIaLnN5c21sLkV4ZWN1dGVT",
+            "dGF0ZVJlcXVlc3QaGy5zeXNtbC5FeGVjdXRlU3RhdGVSZXNwb25zZRI4CgdD",
+            "b252ZXJ0EhUuc3lzbWwuQ29udmVydFJlcXVlc3QaFi5zeXNtbC5Db252ZXJ0",
+            "UmVzcG9uc2USOAoHTWlncmF0ZRIVLnN5c21sLk1pZ3JhdGVSZXF1ZXN0GhYu",
+            "c3lzbWwuTWlncmF0ZVJlc3BvbnNlEkEKCkFwcGx5RWRpdHMSGC5zeXNtbC5B",
+            "cHBseUVkaXRzUmVxdWVzdBoZLnN5c21sLkFwcGx5RWRpdHNSZXNwb25zZRJT",
+            "ChBWZXJpZnlDb25zdHJhaW50Eh4uc3lzbWwuVmVyaWZ5Q29uc3RyYWludFJl",
+            "cXVlc3QaHy5zeXNtbC5WZXJpZnlDb25zdHJhaW50UmVzcG9uc2USVgoRVmVy",
+            "aWZ5UmVxdWlyZW1lbnQSHy5zeXNtbC5WZXJpZnlSZXF1aXJlbWVudFJlcXVl",
+            "c3QaIC5zeXNtbC5WZXJpZnlSZXF1aXJlbWVudFJlc3BvbnNlElkKElZlcmlm",
+            "eVNhdGlzZmFjdGlvbhIgLnN5c21sLlZlcmlmeVNhdGlzZmFjdGlvblJlcXVl",
+            "c3QaIS5zeXNtbC5WZXJpZnlTYXRpc2ZhY3Rpb25SZXNwb25zZRJTChBWYWxp",
+            "ZGF0ZUluc3RhbmNlEh4uc3lzbWwuVmFsaWRhdGVJbnN0YW5jZVJlcXVlc3Qa",
+            "Hy5zeXNtbC5WYWxpZGF0ZUluc3RhbmNlUmVzcG9uc2USRwoMRXZhbHVhdGVD",
+            "YWxjEhouc3lzbWwuRXZhbHVhdGVDYWxjUmVxdWVzdBobLnN5c21sLkV2YWx1",
+            "YXRlQ2FsY1Jlc3BvbnNlEkQKC1J1bkFuYWx5c2lzEhkuc3lzbWwuUnVuQW5h",
+            "bHlzaXNSZXF1ZXN0Ghouc3lzbWwuUnVuQW5hbHlzaXNSZXNwb25zZRJKCg1D",
+            "aGVja0JlaGF2aW9yEhsuc3lzbWwuQ2hlY2tCZWhhdmlvclJlcXVlc3QaHC5z",
+            "eXNtbC5DaGVja0JlaGF2aW9yUmVzcG9uc2USOwoIUnVuU3dlZXASFi5zeXNt",
+            "bC5SdW5Td2VlcFJlcXVlc3QaFy5zeXNtbC5SdW5Td2VlcFJlc3BvbnNlEjgK",
+            "B1J1blJ1bnMSFS5zeXNtbC5SdW5SdW5zUmVxdWVzdBoWLnN5c21sLlJ1blJ1",
+            "bnNSZXNwb25zZRI+CglTZWxmQ2hlY2sSFy5zeXNtbC5TZWxmQ2hlY2tSZXF1",
+            "ZXN0Ghguc3lzbWwuU2VsZkNoZWNrUmVzcG9uc2USPgoJUmVjb3JkUnVuEhcu",
+            "c3lzbWwuUmVjb3JkUnVuUmVxdWVzdBoYLnN5c21sLlJlY29yZFJ1blJlc3Bv",
+            "bnNlEkQKC0xpc3RFbmdpbmVzEhkuc3lzbWwuTGlzdEVuZ2luZXNSZXF1ZXN0",
+            "Ghouc3lzbWwuTGlzdEVuZ2luZXNSZXNwb25zZRIyCgVRdWVyeRITLnN5c21s",
+            "LlF1ZXJ5UmVxdWVzdBoULnN5c21sLlF1ZXJ5UmVzcG9uc2USXwoUR2V0RWxl",
+            "bWVudFByb3BlcnRpZXMSIi5zeXNtbC5HZXRFbGVtZW50UHJvcGVydGllc1Jl",
+            "cXVlc3QaIy5zeXNtbC5HZXRFbGVtZW50UHJvcGVydGllc1Jlc3BvbnNlElMK",
+            "EFJ1bkRvY3VtZW50UXVlcnkSHi5zeXNtbC5SdW5Eb2N1bWVudFF1ZXJ5UmVx",
+            "dWVzdBofLnN5c21sLlJ1bkRvY3VtZW50UXVlcnlSZXNwb25zZRJNCg5SZW5k",
+            "ZXJEb2N1bWVudBIcLnN5c21sLlJlbmRlckRvY3VtZW50UmVxdWVzdBodLnN5",
+            "c21sLlJlbmRlckRvY3VtZW50UmVzcG9uc2USQQoKUmVuZGVyVmlldxIYLnN5",
+            "c21sLlJlbmRlclZpZXdSZXF1ZXN0Ghkuc3lzbWwuUmVuZGVyVmlld1Jlc3Bv",
+            "bnNlEkcKDEV4cG9ydEdyYXBocxIaLnN5c21sLkV4cG9ydEdyYXBoc1JlcXVl",
+            "c3QaGy5zeXNtbC5FeHBvcnRHcmFwaHNSZXNwb25zZRJBCgpJbXBvcnREYXRh",
+            "Ehguc3lzbWwuSW1wb3J0RGF0YVJlcXVlc3QaGS5zeXNtbC5JbXBvcnREYXRh",
+            "UmVzcG9uc2USSgoNSW1wb3J0RGlhZ3JhbRIbLnN5c21sLkltcG9ydERpYWdy",
+            "YW1SZXF1ZXN0Ghwuc3lzbWwuSW1wb3J0RGlhZ3JhbVJlc3BvbnNlEk0KDkNv",
+            "bXBhcmVSZXN1bHRzEhwuc3lzbWwuQ29tcGFyZVJlc3VsdHNSZXF1ZXN0Gh0u",
+            "c3lzbWwuQ29tcGFyZVJlc3VsdHNSZXNwb25zZUJEWihnaXRodWIuY29tL09w",
+            "ZW4tTUJFRS9PcGVuU3lzTUwvYXBpL3Byb3RvqgIXT3Blbk1CRUUuT3BlblN5",
+            "c01MLldpcmViBnByb3RvMw=="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::OpenMBEE.OpenSysML.Wire.FailureReason), typeof(global::OpenMBEE.OpenSysML.Wire.LookupKind), typeof(global::OpenMBEE.OpenSysML.Wire.EditFailure), typeof(global::OpenMBEE.OpenSysML.Wire.PrimitiveOperator), typeof(global::OpenMBEE.OpenSysML.Wire.CompositeOperator), }, null, new pbr::GeneratedClrTypeInfo[] {
@@ -1398,9 +1400,9 @@ namespace OpenMBEE.OpenSysML.Wire {
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.RenderNode), global::OpenMBEE.OpenSysML.Wire.RenderNode.Parser, new[]{ "Id", "Kind", "Name", "NameSynthesized", "Type", "Detail", "Text", "StandIn", "Parent", "Ports", "Origin", "Geometry", "Style", "Compartment", "Inherited", "Arrow", "Parallel", "ElementId", "Shape" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.RenderPort), global::OpenMBEE.OpenSysML.Wire.RenderPort.Parser, new[]{ "Id", "Name", "Type", "Direction", "Inherited", "ElementId" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.RenderEdge), global::OpenMBEE.OpenSysML.Wire.RenderEdge.Parser, new[]{ "From", "To", "FromPort", "ToPort", "Label", "Name", "Kind", "Origin", "Route", "Style", "ElementId" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.RenderGeometry), global::OpenMBEE.OpenSysML.Wire.RenderGeometry.Parser, new[]{ "X", "Y", "Width", "Height", "HasSize", "Collapsed", "Unplaced" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.RenderGeometry), global::OpenMBEE.OpenSysML.Wire.RenderGeometry.Parser, new[]{ "X", "Y", "Width", "Height", "HasSize", "Collapsed", "Unplaced", "KeywordHidden" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.RenderCanvas), global::OpenMBEE.OpenSysML.Wire.RenderCanvas.Parser, new[]{ "Unit", "Width", "Height", "HasSize" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.RenderStyle), global::OpenMBEE.OpenSysML.Wire.RenderStyle.Parser, new[]{ "Fill", "Line", "Text", "Font", "FontSize", "Bold", "Italic" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.RenderStyle), global::OpenMBEE.OpenSysML.Wire.RenderStyle.Parser, new[]{ "Fill", "Line", "Text", "Font", "FontSize", "Bold", "Italic", "LineWidth" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.RenderPoint), global::OpenMBEE.OpenSysML.Wire.RenderPoint.Parser, new[]{ "X", "Y" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.RenderRow), global::OpenMBEE.OpenSysML.Wire.RenderRow.Parser, new[]{ "Cells", "Origin" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.RenderNote), global::OpenMBEE.OpenSysML.Wire.RenderNote.Parser, new[]{ "Text", "Anchor", "EdgeFrom", "EdgeTo", "X", "Y", "Width", "Height", "HasSize", "Origin" }, null, null, null, null),
@@ -1411,7 +1413,7 @@ namespace OpenMBEE.OpenSysML.Wire {
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.ImportDataResponse), global::OpenMBEE.OpenSysML.Wire.ImportDataResponse.Parser, new[]{ "Files", "Documents", "Content", "ModelHash", "Error", "Diagnostics" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.ImportedFile), global::OpenMBEE.OpenSysML.Wire.ImportedFile.Parser, new[]{ "Name", "Values", "Elements", "Assignments" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.ImportedValue), global::OpenMBEE.OpenSysML.Wire.ImportedValue.Parser, new[]{ "Element", "Feature", "Value", "Redefines", "Where", "Description" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.ImportDiagramRequest), global::OpenMBEE.OpenSysML.Wire.ImportDiagramRequest.Parser, new[]{ "ModelHash", "Content", "View", "Inline", "DryRun", "AcceptDocuments" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.ImportDiagramRequest), global::OpenMBEE.OpenSysML.Wire.ImportDiagramRequest.Parser, new[]{ "ModelHash", "Content", "View", "Inline", "DryRun", "AcceptDocuments", "Structure" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.ImportDiagramResponse), global::OpenMBEE.OpenSysML.Wire.ImportDiagramResponse.Parser, new[]{ "View", "Edits", "Unmatched", "Unknown", "Deleted", "Notices", "Documents", "Content", "ModelHash", "Error", "Diagnostics" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.DiagramEdit), global::OpenMBEE.OpenSysML.Wire.DiagramEdit.Parser, new[]{ "Kind", "Target", "NewName", "Label", "Cell" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.CompareResultsRequest), global::OpenMBEE.OpenSysML.Wire.CompareResultsRequest.Parser, new[]{ "ModelHash", "Results", "Actions", "Runs", "Seed", "Draws", "ClockStep", "Observe", "Engine" }, new[]{ "Seed", "ClockStep" }, null, null, null),
@@ -77664,6 +77666,7 @@ namespace OpenMBEE.OpenSysML.Wire {
       hasSize_ = other.hasSize_;
       collapsed_ = other.collapsed_;
       unplaced_ = other.unplaced_;
+      keywordHidden_ = other.keywordHidden_;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -77760,6 +77763,21 @@ namespace OpenMBEE.OpenSysML.Wire {
       }
     }
 
+    /// <summary>Field number for the "keyword_hidden" field.</summary>
+    public const int KeywordHiddenFieldNumber = 8;
+    private bool keywordHidden_;
+    /// <summary>
+    /// The node's Layout hides its keyword line (showKeyword = false): its name heads its box.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool KeywordHidden {
+      get { return keywordHidden_; }
+      set {
+        keywordHidden_ = value;
+      }
+    }
+
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override bool Equals(object other) {
@@ -77782,6 +77800,7 @@ namespace OpenMBEE.OpenSysML.Wire {
       if (HasSize != other.HasSize) return false;
       if (Collapsed != other.Collapsed) return false;
       if (Unplaced != other.Unplaced) return false;
+      if (KeywordHidden != other.KeywordHidden) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -77796,6 +77815,7 @@ namespace OpenMBEE.OpenSysML.Wire {
       if (HasSize != false) hash ^= HasSize.GetHashCode();
       if (Collapsed != false) hash ^= Collapsed.GetHashCode();
       if (Unplaced != false) hash ^= Unplaced.GetHashCode();
+      if (KeywordHidden != false) hash ^= KeywordHidden.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -77842,6 +77862,10 @@ namespace OpenMBEE.OpenSysML.Wire {
         output.WriteRawTag(56);
         output.WriteBool(Unplaced);
       }
+      if (KeywordHidden != false) {
+        output.WriteRawTag(64);
+        output.WriteBool(KeywordHidden);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -77880,6 +77904,10 @@ namespace OpenMBEE.OpenSysML.Wire {
         output.WriteRawTag(56);
         output.WriteBool(Unplaced);
       }
+      if (KeywordHidden != false) {
+        output.WriteRawTag(64);
+        output.WriteBool(KeywordHidden);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -77909,6 +77937,9 @@ namespace OpenMBEE.OpenSysML.Wire {
         size += 1 + 1;
       }
       if (Unplaced != false) {
+        size += 1 + 1;
+      }
+      if (KeywordHidden != false) {
         size += 1 + 1;
       }
       if (_unknownFields != null) {
@@ -77943,6 +77974,9 @@ namespace OpenMBEE.OpenSysML.Wire {
       }
       if (other.Unplaced != false) {
         Unplaced = other.Unplaced;
+      }
+      if (other.KeywordHidden != false) {
+        KeywordHidden = other.KeywordHidden;
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
@@ -77991,6 +78025,10 @@ namespace OpenMBEE.OpenSysML.Wire {
             Unplaced = input.ReadBool();
             break;
           }
+          case 64: {
+            KeywordHidden = input.ReadBool();
+            break;
+          }
         }
       }
     #endif
@@ -78036,6 +78074,10 @@ namespace OpenMBEE.OpenSysML.Wire {
           }
           case 56: {
             Unplaced = input.ReadBool();
+            break;
+          }
+          case 64: {
+            KeywordHidden = input.ReadBool();
             break;
           }
         }
@@ -78402,6 +78444,7 @@ namespace OpenMBEE.OpenSysML.Wire {
       fontSize_ = other.fontSize_;
       bold_ = other.bold_;
       italic_ = other.italic_;
+      lineWidth_ = other.lineWidth_;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -78495,6 +78538,21 @@ namespace OpenMBEE.OpenSysML.Wire {
       }
     }
 
+    /// <summary>Field number for the "line_width" field.</summary>
+    public const int LineWidthFieldNumber = 8;
+    private double lineWidth_;
+    /// <summary>
+    /// The thickness of the outline, or of an edge's line, in points; 0 when unstated.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public double LineWidth {
+      get { return lineWidth_; }
+      set {
+        lineWidth_ = value;
+      }
+    }
+
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override bool Equals(object other) {
@@ -78517,6 +78575,7 @@ namespace OpenMBEE.OpenSysML.Wire {
       if (!pbc::ProtobufEqualityComparers.BitwiseDoubleEqualityComparer.Equals(FontSize, other.FontSize)) return false;
       if (Bold != other.Bold) return false;
       if (Italic != other.Italic) return false;
+      if (!pbc::ProtobufEqualityComparers.BitwiseDoubleEqualityComparer.Equals(LineWidth, other.LineWidth)) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -78531,6 +78590,7 @@ namespace OpenMBEE.OpenSysML.Wire {
       if (FontSize != 0D) hash ^= pbc::ProtobufEqualityComparers.BitwiseDoubleEqualityComparer.GetHashCode(FontSize);
       if (Bold != false) hash ^= Bold.GetHashCode();
       if (Italic != false) hash ^= Italic.GetHashCode();
+      if (LineWidth != 0D) hash ^= pbc::ProtobufEqualityComparers.BitwiseDoubleEqualityComparer.GetHashCode(LineWidth);
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -78577,6 +78637,10 @@ namespace OpenMBEE.OpenSysML.Wire {
         output.WriteRawTag(56);
         output.WriteBool(Italic);
       }
+      if (LineWidth != 0D) {
+        output.WriteRawTag(65);
+        output.WriteDouble(LineWidth);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -78615,6 +78679,10 @@ namespace OpenMBEE.OpenSysML.Wire {
         output.WriteRawTag(56);
         output.WriteBool(Italic);
       }
+      if (LineWidth != 0D) {
+        output.WriteRawTag(65);
+        output.WriteDouble(LineWidth);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -78645,6 +78713,9 @@ namespace OpenMBEE.OpenSysML.Wire {
       }
       if (Italic != false) {
         size += 1 + 1;
+      }
+      if (LineWidth != 0D) {
+        size += 1 + 8;
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -78678,6 +78749,9 @@ namespace OpenMBEE.OpenSysML.Wire {
       }
       if (other.Italic != false) {
         Italic = other.Italic;
+      }
+      if (other.LineWidth != 0D) {
+        LineWidth = other.LineWidth;
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
@@ -78726,6 +78800,10 @@ namespace OpenMBEE.OpenSysML.Wire {
             Italic = input.ReadBool();
             break;
           }
+          case 65: {
+            LineWidth = input.ReadDouble();
+            break;
+          }
         }
       }
     #endif
@@ -78771,6 +78849,10 @@ namespace OpenMBEE.OpenSysML.Wire {
           }
           case 56: {
             Italic = input.ReadBool();
+            break;
+          }
+          case 65: {
+            LineWidth = input.ReadDouble();
             break;
           }
         }
@@ -82105,6 +82187,7 @@ namespace OpenMBEE.OpenSysML.Wire {
       inline_ = other.inline_;
       dryRun_ = other.dryRun_;
       acceptDocuments_ = other.acceptDocuments_;
+      structure_ = other.structure_;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -82204,6 +82287,22 @@ namespace OpenMBEE.OpenSysML.Wire {
       }
     }
 
+    /// <summary>Field number for the "structure" field.</summary>
+    public const int StructureFieldNumber = 7;
+    private bool structure_;
+    /// <summary>
+    /// Let the file author the model, as `sysml -import-structure` does: a shape or line drawn is declared and an element
+    /// whose cells were deleted is deleted, never cascading. UNIMPLEMENTED without the import_diagram_structure capability.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Structure {
+      get { return structure_; }
+      set {
+        structure_ = value;
+      }
+    }
+
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override bool Equals(object other) {
@@ -82225,6 +82324,7 @@ namespace OpenMBEE.OpenSysML.Wire {
       if (Inline != other.Inline) return false;
       if (DryRun != other.DryRun) return false;
       if (AcceptDocuments != other.AcceptDocuments) return false;
+      if (Structure != other.Structure) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -82238,6 +82338,7 @@ namespace OpenMBEE.OpenSysML.Wire {
       if (Inline != false) hash ^= Inline.GetHashCode();
       if (DryRun != false) hash ^= DryRun.GetHashCode();
       if (AcceptDocuments != false) hash ^= AcceptDocuments.GetHashCode();
+      if (Structure != false) hash ^= Structure.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -82280,6 +82381,10 @@ namespace OpenMBEE.OpenSysML.Wire {
         output.WriteRawTag(48);
         output.WriteBool(AcceptDocuments);
       }
+      if (Structure != false) {
+        output.WriteRawTag(56);
+        output.WriteBool(Structure);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -82314,6 +82419,10 @@ namespace OpenMBEE.OpenSysML.Wire {
         output.WriteRawTag(48);
         output.WriteBool(AcceptDocuments);
       }
+      if (Structure != false) {
+        output.WriteRawTag(56);
+        output.WriteBool(Structure);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -82340,6 +82449,9 @@ namespace OpenMBEE.OpenSysML.Wire {
         size += 1 + 1;
       }
       if (AcceptDocuments != false) {
+        size += 1 + 1;
+      }
+      if (Structure != false) {
         size += 1 + 1;
       }
       if (_unknownFields != null) {
@@ -82371,6 +82483,9 @@ namespace OpenMBEE.OpenSysML.Wire {
       }
       if (other.AcceptDocuments != false) {
         AcceptDocuments = other.AcceptDocuments;
+      }
+      if (other.Structure != false) {
+        Structure = other.Structure;
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
@@ -82415,6 +82530,10 @@ namespace OpenMBEE.OpenSysML.Wire {
             AcceptDocuments = input.ReadBool();
             break;
           }
+          case 56: {
+            Structure = input.ReadBool();
+            break;
+          }
         }
       }
     #endif
@@ -82456,6 +82575,10 @@ namespace OpenMBEE.OpenSysML.Wire {
           }
           case 48: {
             AcceptDocuments = input.ReadBool();
+            break;
+          }
+          case 56: {
+            Structure = input.ReadBool();
             break;
           }
         }
@@ -82545,8 +82668,9 @@ namespace OpenMBEE.OpenSysML.Wire {
         = pb::FieldCodec.ForMessage(18, global::OpenMBEE.OpenSysML.Wire.DiagramEdit.Parser);
     private readonly pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.DiagramEdit> edits_ = new pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.DiagramEdit>();
     /// <summary>
-    /// The edits, in file order, one per annotation changed or element renamed;
-    /// those of an import the model refuses too, none of which was made.
+    /// The edits: the structural ones of an import with structure in the order they apply,
+    /// then one per annotation changed or element renamed in file order; those of an
+    /// import the model refuses too, none of which was made.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
@@ -82574,7 +82698,8 @@ namespace OpenMBEE.OpenSysML.Wire {
         = pb::FieldCodec.ForString(34);
     private readonly pbc::RepeatedField<string> unknown_ = new pbc::RepeatedField<string>();
     /// <summary>
-    /// Ids of cells naming no element; nothing is created for them.
+    /// Ids of cells naming no element; nothing is created for them. With structure,
+    /// the ones no shape or line was read from; one read and then refused is in notices.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
@@ -82588,7 +82713,9 @@ namespace OpenMBEE.OpenSysML.Wire {
         = pb::FieldCodec.ForString(42);
     private readonly pbc::RepeatedField<string> deleted_ = new pbc::RepeatedField<string>();
     /// <summary>
-    /// Elements whose cells the file lost; nothing is deleted for them.
+    /// Elements whose cells the file lost; nothing is deleted for them. With structure,
+    /// each is deleted or a notice says why it is kept, so none is listed unless the file's
+    /// missing cells cannot be told from elements its export left out.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
@@ -83053,7 +83180,7 @@ namespace OpenMBEE.OpenSysML.Wire {
     private string kind_ = "";
     /// <summary>
     /// The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
-    /// "Picture"; or "Rename".
+    /// "Picture"; or "Rename"; or a structural edit: "add", "connect" or "delete".
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
@@ -83069,7 +83196,7 @@ namespace OpenMBEE.OpenSysML.Wire {
     private string target_ = "";
     /// <summary>
     /// What the edit is about: the element's qualified name, an edge's ends, or
-    /// "" for the page.
+    /// "" for the page; a structural edit in words, as `sysml -import-structure` lists it.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]

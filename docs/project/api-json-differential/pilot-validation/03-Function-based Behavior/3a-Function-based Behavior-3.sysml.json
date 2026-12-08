@@ -11,8 +11,8 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 5054,
-      "presentDifferent": 796,
+      "presentEqual": 5058,
+      "presentDifferent": 792,
       "oursMissing": 196,
       "pilotMissing": 297,
       "absentBoth": 5591,
@@ -1099,7 +1099,7 @@
     "WhileLoopActionUsage.textualRepresentation": [0,0,0,0,1,0,0],
     "WhileLoopActionUsage.type": [1,0,0,0,0,0,0],
     "WhileLoopActionUsage.unioningType": [0,0,0,0,1,0,0],
-    "WhileLoopActionUsage.usage": [0,1,0,0,0,0,0],
+    "WhileLoopActionUsage.usage": [1,0,0,0,0,0,0],
     "WhileLoopActionUsage.variant": [0,0,0,0,1,0,0],
     "WhileLoopActionUsage.variantMembership": [0,0,0,0,1,0,0]
   }

@@ -70,6 +70,17 @@ func TestDuplicateLibrariesReportsAUserLibraryDeclaredTwice(t *testing.T) {
 	}
 }
 
+// declaredTwice keeps the duplicate-library warnings of the findings.
+func declaredTwice(findings []checkws.Finding) []checkws.Finding {
+	var out []checkws.Finding
+	for _, f := range findings {
+		if f.Diagnostic.Code == checkws.CodeLibraryDeclaredTwice {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 // Two copies of a standard library file under the workspace both stand in for
 // the bundled one; that is one warning too, and one copy alone is none.
 func TestDuplicateLibrariesReportsTwoCopiesOfAStandardLibraryFile(t *testing.T) {
@@ -79,11 +90,11 @@ func TestDuplicateLibrariesReportsTwoCopiesOfAStandardLibraryFile(t *testing.T) 
 		t.Fatalf("%s not bundled", scalarValues)
 	}
 	ws.Open("/ws/one/"+scalarValues, lib.Content, 1)
-	if got := ws.WorkspaceFindings(); len(got) != 0 {
-		t.Fatalf("one copy standing in for the bundled file: %d findings, want none: %+v", len(got), got)
+	if got := declaredTwice(ws.WorkspaceFindings()); len(got) != 0 {
+		t.Fatalf("one copy standing in for the bundled file: %d warnings, want none: %+v", len(got), got)
 	}
 	ws.Open("/ws/two/"+scalarValues, lib.Content, 1)
-	got := ws.WorkspaceFindings()
+	got := declaredTwice(ws.WorkspaceFindings())
 	if len(got) != 1 {
 		t.Fatalf("%d findings, want 1: %+v", len(got), got)
 	}

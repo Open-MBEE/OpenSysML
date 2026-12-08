@@ -25,7 +25,7 @@ func (r *Resolver) walkQualified(scope *symbols.Scope, qn *ast.QualifiedName, hi
 	// unqualified lookup (including imports), not just outward scope lookup.
 	// Fall back to normal qualified lookup if scope is nil.
 	if len(qn.Parts) == 1 && !qn.Global && scope != nil {
-		res := r.walkUnqualifiedHiding(scope, qn.Parts[0].Text, hide)
+		res := r.walkUnqualifiedReading(scope, qn.Parts[0].Text, hide, r.startedFor == qn)
 		if res.ok {
 			res.sym = r.resolvedPart(qn, 0, res.sym)
 		}
@@ -96,6 +96,12 @@ func (r *Resolver) walkQualifiedTail(scope *symbols.Scope, qn *ast.QualifiedName
 		if !ok {
 			return resolution{nil, false}
 		}
+		if i == last && r.startedFor == qn {
+			if all = r.membersReadingMarkers(cur, all, qn.Parts[i].Text, hide); len(all) == 0 {
+				r.unresolvedMember(scope, qn, cur, i)
+				return resolution{nil, false}
+			}
+		}
 		if len(all) > 1 && !(i == last && r.invocationNames[qn]) {
 			r.ambiguous(qn, len(all))
 			return resolution{nil, false}
@@ -159,8 +165,10 @@ func (r *Resolver) membersNamed(scope *symbols.Scope, cur *symbols.Symbol, name 
 		origin := r.memberLookupOrigin(cur, from)
 		found := spelled(r.idx.LookupQualifiedFrom(memberFQN, origin), name)
 		if !global {
-			found = notConflatedWith(cur, found)
+			found = r.notConflatedWith(cur, found)
 		}
+		// A loaded namespace replacing a library's does not read what the library imported.
+		found = r.idx.WithoutLibraryImports(cur, memberFQN, found)
 		candidates := r.withoutHiddenImports(cur.Scope, name, r.namedUnder(r.registeredFQN(cur),
 			r.admittedUnder(r.documentOf(scope), origin, memberFQN, found)))
 		switch visible := hide.without(candidates); {
@@ -227,17 +235,17 @@ func spelled(cands []*symbols.Symbol, name string) []*symbols.Symbol {
 	return slices.DeleteFunc(slices.Clone(cands), misread)
 }
 
-// notConflatedWith drops candidates owned by another namespace that merely
-// shares cur's name: the walk resolved the qualification to one namespace, and
-// only its members continue it (KerML 8.2.3.5). A `$::`-rooted name is exempt.
-func notConflatedWith(cur *symbols.Symbol, cands []*symbols.Symbol) []*symbols.Symbol {
+// notConflatedWith drops candidates another namespace of cur's name, or of its qualified name's spelling, owns:
+// only the members of the one the walk resolved continue it (KerML 8.2.3.5). A `$::`-rooted name is exempt.
+func (r *Resolver) notConflatedWith(cur *symbols.Symbol, cands []*symbols.Symbol) []*symbols.Symbol {
 	if cur == nil || cur.Scope == nil {
 		return cands
 	}
 	kept := make([]*symbols.Symbol, 0, len(cands))
 	for _, sym := range cands {
 		if sym != nil && sym.OwnerScope != nil {
-			if owner := sym.OwnerScope.Owner(); owner != nil && owner != cur && owner.Name == cur.Name {
+			if owner := sym.OwnerScope.Owner(); owner != nil && owner != cur &&
+				(owner.Name == cur.Name || r.registeredFQN(owner) == r.registeredFQN(cur)) {
 				continue
 			}
 		}

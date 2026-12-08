@@ -83,7 +83,7 @@ func (s *Session) metaRenderRun(args []string) ([]string, bool, error) {
 		if err != nil {
 			return []string{errorPrefix + err.Error()}, false, nil
 		}
-		options.Links.Sites = renderer.Sites(s.sessionLocator())
+		options.Links.Sites = renderer.Sites(s.sessionLocator(false))
 	}
 	lines, err := artifactLines(rendering, form, options)
 	if err != nil {

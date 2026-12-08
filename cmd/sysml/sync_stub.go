@@ -28,6 +28,9 @@ func convertBranch(input string, _ convert.Format) (int, bool, error) {
 	return 0, false, nil
 }
 
+// pushStatePath names no sync state: this build pushes to no branch.
+func pushStatePath(string) string { return "" }
+
 // migrateBranch refuses a migration either side of which names a repository.
 func migrateBranch(input string, _ convert.Format, _ producer) (int, bool, error) {
 	if namesRepository(input) || namesRepository(outputPath) {

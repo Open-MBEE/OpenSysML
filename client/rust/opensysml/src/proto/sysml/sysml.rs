@@ -4886,6 +4886,9 @@ pub struct RenderGeometry {
     /// The layout places nothing (it only folds or hides): x and y carry no position.
     #[prost(bool, tag="7")]
     pub unplaced: bool,
+    /// The node's Layout hides its keyword line (showKeyword = false): its name heads its box.
+    #[prost(bool, tag="8")]
+    pub keyword_hidden: bool,
 }
 /// RenderCanvas is the rendering's drawing surface.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -4916,6 +4919,9 @@ pub struct RenderStyle {
     pub bold: bool,
     #[prost(bool, tag="7")]
     pub italic: bool,
+    /// The thickness of the outline, or of an edge's line, in points; 0 when unstated.
+    #[prost(double, tag="8")]
+    pub line_width: f64,
 }
 /// RenderPoint is a route waypoint on the rendering's canvas.
 #[derive(Clone, Copy, PartialEq, ::prost::Message)]
@@ -5099,6 +5105,10 @@ pub struct ImportDiagramRequest {
     /// without it, a model of several documents is refused as ApplyEdits refuses it.
     #[prost(bool, tag="6")]
     pub accept_documents: bool,
+    /// Let the file author the model, as `sysml -import-structure` does: a shape or line drawn is declared and an element
+    /// whose cells were deleted is deleted, never cascading. UNIMPLEMENTED without the import_diagram_structure capability.
+    #[prost(bool, tag="7")]
+    pub structure: bool,
 }
 /// ImportDiagramResponse is what the import made of the file, what it left
 /// alone, and the model the edits made.
@@ -5107,17 +5117,21 @@ pub struct ImportDiagramResponse {
     /// The view the file draws, by qualified name.
     #[prost(string, tag="1")]
     pub view: ::prost::alloc::string::String,
-    /// The edits, in file order, one per annotation changed or element renamed;
-    /// those of an import the model refuses too, none of which was made.
+    /// The edits: the structural ones of an import with structure in the order they apply,
+    /// then one per annotation changed or element renamed in file order; those of an
+    /// import the model refuses too, none of which was made.
     #[prost(message, repeated, tag="2")]
     pub edits: ::prost::alloc::vec::Vec<DiagramEdit>,
     /// Elements the file names that the rendering lacks; their cells are not imported.
     #[prost(string, repeated, tag="3")]
     pub unmatched: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
-    /// Ids of cells naming no element; nothing is created for them.
+    /// Ids of cells naming no element; nothing is created for them. With structure,
+    /// the ones no shape or line was read from; one read and then refused is in notices.
     #[prost(string, repeated, tag="4")]
     pub unknown: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
-    /// Elements whose cells the file lost; nothing is deleted for them.
+    /// Elements whose cells the file lost; nothing is deleted for them. With structure,
+    /// each is deleted or a notice says why it is kept, so none is listed unless the file's
+    /// missing cells cannot be told from elements its export left out.
     #[prost(string, repeated, tag="5")]
     pub deleted: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     /// Changes the file shows that no edit carries, a refused rename among them.
@@ -5145,11 +5159,11 @@ pub struct ImportDiagramResponse {
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct DiagramEdit {
     /// The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
-    /// "Picture"; or "Rename".
+    /// "Picture"; or "Rename"; or a structural edit: "add", "connect" or "delete".
     #[prost(string, tag="1")]
     pub kind: ::prost::alloc::string::String,
     /// What the edit is about: the element's qualified name, an edge's ends, or
-    /// "" for the page.
+    /// "" for the page; a structural edit in words, as `sysml -import-structure` lists it.
     #[prost(string, tag="2")]
     pub target: ::prost::alloc::string::String,
     /// The name a rename gives the element.

@@ -35,7 +35,7 @@ public sealed record DiagramEdit
         Cell = cell;
     }
 
-    /// <summary>What the edit sets: <c>Layout</c>, <c>Route</c>, <c>Style</c>, <c>Canvas</c>, <c>Note</c>, <c>Picture</c> or <c>Rename</c>.</summary>
+    /// <summary>What the edit sets: <c>Layout</c>, <c>Route</c>, <c>Style</c>, <c>Canvas</c>, <c>Note</c>, <c>Picture</c> or <c>Rename</c>; with <see cref="DiagramImportOptions.Structure"/> also what the file authors: <c>add</c>, <c>connect</c> or <c>delete</c>.</summary>
     public string Kind { get; }
 
     /// <summary>The element the edit is about, by qualified name, or the connection, by its ends; empty for the page.</summary>

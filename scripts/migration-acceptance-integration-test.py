@@ -106,7 +106,7 @@ class IntegrationTest(unittest.TestCase):
                 decision = "accepted" if expected == 0 else "rejected"
                 self.assertIn(f"migration acceptance: {decision}", result.stdout)
 
-    def test_output_write_failure_can_leave_an_acceptable_report(self):
+    def test_output_write_failure_leaves_no_report(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             source = directory / "source.xmi"
@@ -117,11 +117,11 @@ class IntegrationTest(unittest.TestCase):
             self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
             self.assertIn("cannot write", result.stderr)
             self.assertFalse(output.exists())
-            self.assertTrue(report.exists())
+            self.assertFalse(report.exists())
             self.assertNotIn("migration acceptance:", result.stdout + result.stderr)
-            self.assertEqual(self.check_report(report).returncode, 0)
+            self.assertEqual(self.check_report(report).returncode, 2)
 
-    def test_failed_reuse_can_leave_an_acceptable_stale_report(self):
+    def test_failed_reuse_withdraws_the_earlier_report(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             source = directory / "source.xmi"
@@ -129,15 +129,14 @@ class IntegrationTest(unittest.TestCase):
             output, report = directory / "model.sysml", directory / "report.json"
             first = self.migrate_and_check(source, output, report)
             self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
-            original_model, original_report = output.read_bytes(), report.read_bytes()
+            original_model = output.read_bytes()
             source.write_text("")
             second = self.migrate_and_check(source, output, report)
             self.assertEqual(second.returncode, 2, second.stdout + second.stderr)
             self.assertNotIn("migration acceptance:", second.stdout + second.stderr)
             self.assertEqual(output.read_bytes(), original_model)
-            self.assertEqual(report.read_bytes(), original_report)
-            self.assertEqual(self.check_report(report).returncode, 0)
-
+            self.assertFalse(report.exists())
+            self.assertEqual(self.check_report(report).returncode, 2)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

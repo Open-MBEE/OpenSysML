@@ -130,6 +130,8 @@ type Session struct {
 	// loadScan is what the library roots hold, for the load in progress: its
 	// discoveries share one walk of each root. Nil between loads.
 	loadScan *project.Scan
+	// dependencies are the files loaded from the installed projects the loaded ones use.
+	dependencies map[string]bool
 	// workspaceRoot is the directory the root namespaces a typed submission
 	// leaves unresolved are looked for under, empty to look nowhere; workspace
 	// indexes its model files, built on first use.

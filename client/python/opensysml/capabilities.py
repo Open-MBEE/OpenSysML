@@ -98,6 +98,9 @@ CAPABILITY_EXPORT_GRAPHS = "export_graphs"
 CAPABILITY_IMPORT_DATA = "import_data"
 #: The service imports an edited draw.io file of a view (``ImportDiagram``).
 CAPABILITY_IMPORT_DIAGRAM = "import_diagram"
+#: ``ImportDiagram`` honours ``structure``: the file authors the model, its drawn
+#: shapes and lines declared and the elements of its deleted cells deleted.
+CAPABILITY_IMPORT_DIAGRAM_STRUCTURE = "import_diagram_structure"
 CAPABILITY_COMPARE_RESULTS = "compare_results"
 
 #: The ``CheckBehavior`` RPC, which searches every schedule of a behavior for

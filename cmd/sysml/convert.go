@@ -166,33 +166,33 @@ func inputLabel(input string) string {
 	return input
 }
 
-// writeConverted writes the converted model to stdout or -o, the images a
-// migration wrote beside the file, none allowed to replace an input. The
-// migration's sidecars are written once the destination is known to take the
-// model, so a refused run leaves no report or results behind.
+// writeConverted writes the model to stdout or -o with a migration's images beside it, none replacing an input.
+// The sidecars are staged first and land once the model has, so a failed run leaves none and the model as it was.
 func writeConverted(input string, to convert.Format, made produced) error {
 	if outputPath == "" {
 		if len(made.files) > 0 {
 			return fmt.Errorf("the migration wrote %d image file(s); -o a local file path is required to write them", len(made.files))
 		}
-		if err := made.writeSidecars(); err != nil {
+		var beside besideOutput
+		if err := made.stageSidecars(&beside); err != nil {
+			beside.discard()
 			return err
 		}
-		_, err := os.Stdout.Write(made.out)
-		return err
+		if _, err := os.Stdout.Write(made.out); err != nil {
+			beside.discard()
+			return err
+		}
+		return beside.commit()
 	}
 	target, info, err := export.Destination(outputPath)
 	if err != nil {
 		return err
 	}
 	if len(made.files) == 0 {
-		if err := made.writeSidecars(); err != nil {
-			return err
-		}
-		return writeProduced(to, func(out io.Writer) error {
+		return writeProducedBeside(to, func(out io.Writer) error {
 			_, err := out.Write(made.out)
 			return err
-		})
+		}, made.stageSidecars)
 	}
 	if info != nil && !info.Mode().IsRegular() {
 		return fmt.Errorf("-o names %s, which is not a file; the migration writes a model file and the images beside it", outputPath)
@@ -205,32 +205,34 @@ func writeConverted(input string, to convert.Format, made produced) error {
 			}
 		}
 	}
-	if err := made.writeSidecars(); err != nil {
+	var beside besideOutput
+	if err := made.stageSidecars(&beside); err != nil {
+		beside.discard()
 		return err
 	}
-	return writeMigrationFiles(outputPath, made.out, to, info != nil, filepath.Dir(target), made.files)
+	if err := writeMigrationFiles(outputPath, made.out, to, info != nil, filepath.Dir(target), made.files); err != nil {
+		beside.discard()
+		return err
+	}
+	return beside.commit()
 }
 
-// produced is what a producer made of its input: the model in the to format,
-// the attached image files a migration wrote for its document Image blocks
-// (nil for a conversion), and sidecars, which writes the migration's report
-// and results where -migration-report and -migration-results name (nil for a
-// conversion). The caller runs sidecars only once the destination has
-// accepted the model and its files.
+// produced is what a producer made of its input: the model in the to format, a migration's image files,
+// and sidecars, which stages its report and results for the caller to commit after the model (both nil for a conversion).
 type produced struct {
 	out      []byte
 	files    map[string][]byte
-	sidecars func() error
+	sidecars func(*besideOutput) error
 	// empty is a migration's statement that the model holds nothing of its input, "" when it holds some.
 	empty string
 }
 
-// writeSidecars writes the migration's report and results, nothing for a conversion.
-func (p produced) writeSidecars() error {
+// stageSidecars stages the migration's report and results, nothing for a conversion.
+func (p produced) stageSidecars(beside *besideOutput) error {
 	if p.sidecars == nil {
 		return nil
 	}
-	return p.sidecars()
+	return p.sidecars(beside)
 }
 
 // producer writes the input read as from in the to format: convertInput for
@@ -461,6 +463,12 @@ func convertOptions(from, to convert.Format) (convert.Options, error) {
 // writeProduced writes what write produces to stdout or the -o file and reports the
 // file. The file is staged from the stream, so a large output is never held whole.
 func writeProduced(to convert.Format, write func(io.Writer) error) error {
+	return writeProducedBeside(to, write, func(*besideOutput) error { return nil })
+}
+
+// writeProducedBeside is writeProduced for an output with more to write beside
+// it, which stage stages: it lands with the rest once the output has.
+func writeProducedBeside(to convert.Format, write func(io.Writer) error, stage func(*besideOutput) error) error {
 	replacedRecord, err := replacedInclusionRecord(to)
 	if err != nil {
 		return err
@@ -470,6 +478,10 @@ func writeProduced(to convert.Format, write func(io.Writer) error) error {
 	var beside besideOutput
 	complete := func(out io.Writer) error {
 		beside.discard()
+		// Staged ahead of the output, so an output written in place is not written when this cannot be.
+		if err := stage(&beside); err != nil {
+			return err
+		}
 		var produced bytes.Buffer
 		if replacedRecord != nil {
 			out = io.MultiWriter(out, &produced)
