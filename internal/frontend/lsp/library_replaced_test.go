@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -85,5 +86,26 @@ func TestPublishFindingsKeepsTheDiagnosticsOfADocumentOpenedSince(t *testing.T) 
 	}
 	if !codes[checkws.CodeLibraryReplaced] || !codes["library-root-name"] {
 		t.Errorf("last published for the open file = %v, want library-root-name and the notice", last.Diagnostics)
+	}
+}
+
+// Completion after a loaded root of a library name offers what the loaded package holds, not
+// what the library's package of the name imports: as a plain package of another name does.
+func TestCompletionAfterALoadedRootOfALibraryNameOffersItsOwnMembers(t *testing.T) {
+	for _, names := range [][2]string{{"ISQ", "SI"}, {"PA", "PB"}} {
+		base, root := names[0], names[1]
+		src := "package " + base + " { attribute def MassValue :> ScalarValues::Real; attribute mass : MassValue; }\n" +
+			"package " + root + " { attribute kg : " + base + "::MassValue; attribute g = " + root + "::kg; }\n" +
+			"package Use { attribute d = " + root + "::kg; }\n"
+		for _, marker := range []string{"d = " + root + "::", "g = " + root + "::"} {
+			var labels []string
+			for label := range completionAt(t, src, marker) {
+				labels = append(labels, label)
+			}
+			slices.Sort(labels)
+			if want := []string{"g", "kg"}; !slices.Equal(labels, want) {
+				t.Errorf("after %q completion offers %v, want %v", marker, labels, want)
+			}
+		}
 	}
 }

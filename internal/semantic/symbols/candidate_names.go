@@ -127,6 +127,28 @@ func (idx *Index) WithoutLibraryImports(ns *Symbol, fqn string, cands []*Symbol)
 	return slices.DeleteFunc(slices.Clone(cands), func(sym *Symbol) bool { return idx.libraryImportOnly(fqn, sym) })
 }
 
+// WithoutLibraryImportedChildren drops from the members of the loaded namespace ns, under prefix, those
+// only an import of the library it replaces brought there.
+func (idx *Index) WithoutLibraryImportedChildren(ns *Symbol, prefix string, children []*Symbol) []*Symbol {
+	if ns == nil || idx.bundled(ns) || !idx.rootReplaced(prefix) {
+		return children
+	}
+	return slices.DeleteFunc(slices.Clone(children), func(child *Symbol) bool {
+		only := false
+		for _, name := range []string{MemberName(child), child.ShortName} {
+			key := joinFQN(prefix, name)
+			if name == "" || !idx.reexported.at(key).has(child) {
+				continue
+			}
+			if idx.loadedClaim(key, child) {
+				return false
+			}
+			only = true
+		}
+		return only
+	})
+}
+
 // bundled reports whether a library document that no loaded document stands in for declares sym:
 // a stand-in is a loaded declaration, which another loaded one does not replace.
 func (idx *Index) bundled(sym *Symbol) bool {

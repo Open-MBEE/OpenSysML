@@ -1092,7 +1092,8 @@ func (w *Workspace) withIndexedMembersLocked(resolver *resolve.Resolver, scope *
 	// filters reject is no member of it, so it is not offered either.
 	if fqn := w.index.GetFQN(sym); fqn != "" {
 		from := resolver.ReferringNamespaceFQN(scope)
-		children := w.index.LookupDirectChildrenFrom(fqn, from)
+		// What only the library's package of a loaded root's name imports is no member of that root.
+		children := w.index.WithoutLibraryImportedChildren(sym, fqn, w.index.LookupDirectChildrenFrom(fqn, from))
 		for _, child := range resolver.AdmittedChildrenOf(scope, fqn, children) {
 			for _, read := range w.readBelow(resolver, scope, sym, child) {
 				if !slices.Contains(members, read) {
