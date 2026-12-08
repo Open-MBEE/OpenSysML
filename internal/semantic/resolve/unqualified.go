@@ -52,6 +52,7 @@ func (r *Resolver) walkUnqualifiedReading(scope *symbols.Scope, name string, hid
 			}
 		}
 
+		// An accept's payload and an implicitly named parameter are features, never a marker.
 		if sym, ok := r.acceptPayload(s, name); ok && !hide.hides(sym) {
 			return resolution{sym: sym, ok: true}
 		}
@@ -78,15 +79,21 @@ func (r *Resolver) walkUnqualifiedReading(scope *symbols.Scope, name string, hid
 	}
 	if root := rootOf(scope); root != nil {
 		if sym, ok := r.localBinding(root, name, hide); ok {
+			if sym, ok = read(nil, sym); ok {
+				return resolution{sym: sym, ok: true}
+			}
+		}
+	}
+	if sym, in, ok := r.nestedInRedefinedOf(scope, name, hide); ok {
+		if sym, ok = read(in, sym); ok {
 			return resolution{sym: sym, ok: true}
 		}
 	}
-	if sym, ok := r.nestedInRedefined(scope, name, hide); ok {
-		return resolution{sym: sym, ok: true}
-	}
 	// Final fallback: check global index (cross-document top-level names)
 	if sym := r.lookupGlobalTop(scope, name); sym != nil && !hide.hides(sym) {
-		return resolution{sym: sym, ok: true}
+		if sym, ok := read(nil, sym); ok {
+			return resolution{sym: sym, ok: true}
+		}
 	}
 	return resolution{}
 }

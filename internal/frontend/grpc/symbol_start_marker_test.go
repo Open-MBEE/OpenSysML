@@ -355,13 +355,7 @@ func TestSymbolOfASubsettingPastAMaskedStartMarkerNameReadsTheOuterMember(t *tes
 		for _, body := range []string{c.ordinary, c.marked} {
 			model := c.outer + body + `action c :> ` + c.name + `; }`
 			r := parseWithoutErrors(t, model)
-			var got []string
-			for _, subsetting := range r.property("P::D::c", "ownedSubsetting").GetValues() {
-				for _, subsetted := range r.property(subsetting.GetElement().GetId(), "subsettedFeature").GetValues() {
-					got = append(got, subsetted.GetElement().GetQualifiedName())
-				}
-			}
-			if !slices.Equal(got, []string{c.want}) {
+			if got := r.subsetted("P::D::c"); !slices.Equal(got, []string{c.want}) {
 				t.Errorf("%s\n\tP::D::c subsets %q, want %q", model, got, c.want)
 			}
 		}
@@ -404,4 +398,52 @@ func TestSymbolOfAQualifiedSubsettingOfAStartMarkerNameReadsTheMember(t *testing
 	if !slices.Equal(errors, []string{"unresolved reference: D::a"}) {
 		t.Errorf("%s\n\terrors = %q, want only the unresolved D::a", masked, errors)
 	}
+}
+
+// A name found only among the features nested in a redefined feature reads a start marker there
+// as the member it starts at, as that feature has it.
+func TestSymbolOfAnAliasForAStartMarkerNameNestedInARedefinedFeature(t *testing.T) {
+	const redefining = `action def D :> T { action x :>> y { alias e for a; } }`
+	for _, c := range []struct{ nested, want string }{
+		{`action z : Base;`, "P::Base::a"},
+		{`action z : Base { first a; }`, "P::Base::a"},
+		{`action z : Base { action b :>> Base::a; }`, ""},
+		{`action z : Base { first a; action b :>> Base::a; }`, ""},
+	} {
+		model := `package P { action def Base { action a; } action def T { action y { ` + c.nested + ` } } ` + redefining + ` }`
+		srv := mustNewService(t, 10)
+		parsed, err := srv.ParseFile(t.Context(), &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: model}})
+		if err != nil {
+			t.Fatalf("ParseFile: %v", err)
+		}
+		unresolved := false
+		for _, d := range parsed.Diagnostics {
+			unresolved = unresolved || strings.HasPrefix(d.Message, "unresolved reference: a")
+		}
+		// Asked first, as a plain dangling alias is: it answers with its own Membership.
+		resp, err := srv.GetSymbol(t.Context(), &pb.GetSymbolRequest{
+			ModelHash: parsed.ModelHash, SymbolId: "P::D::x::e", Lookup: pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME,
+		})
+		if err != nil {
+			t.Fatalf("GetSymbol: %v", err)
+		}
+		want := c.want
+		if want == "" {
+			want = "P::D::x::e"
+		}
+		if got := resp.GetSymbol().GetId(); got != want || unresolved != (c.want == "") {
+			t.Errorf("%s\n\tP::D::x::e = %q, unresolved %v, want %q", model, got, unresolved, want)
+		}
+	}
+}
+
+// subsetted is the qualified names of the features the element's owned subsettings subset.
+func (r *elementPropertiesReader) subsetted(element string) []string {
+	var out []string
+	for _, subsetting := range r.property(element, "ownedSubsetting").GetValues() {
+		for _, subsetted := range r.property(subsetting.GetElement().GetId(), "subsettedFeature").GetValues() {
+			out = append(out, subsetted.GetElement().GetQualifiedName())
+		}
+	}
+	return out
 }

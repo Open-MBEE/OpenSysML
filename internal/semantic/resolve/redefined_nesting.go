@@ -17,8 +17,14 @@ type endRedefinitionLookup interface {
 // a feature that an enclosing feature redefines (KerML 8.3.4.4). Reached only
 // once ordinary lookup fails, so it shadows nothing.
 func (r *Resolver) nestedInRedefined(scope *symbols.Scope, name string, hide *refFilter) (*symbols.Symbol, bool) {
+	sym, _, ok := r.nestedInRedefinedOf(scope, name, hide)
+	return sym, ok
+}
+
+// nestedInRedefinedOf is nestedInRedefined, with the feature the name was found a member of.
+func (r *Resolver) nestedInRedefinedOf(scope *symbols.Scope, name string, hide *refFilter) (*symbols.Symbol, *symbols.Symbol, bool) {
 	if name == "" {
-		return nil, false
+		return nil, nil, false
 	}
 	for s := scope; s != nil; s = s.Parent() {
 		owner := s.Owner()
@@ -26,12 +32,12 @@ func (r *Resolver) nestedInRedefined(scope *symbols.Scope, name string, hide *re
 			continue
 		}
 		for _, redefined := range r.redefinedFeatures(owner) {
-			if sym, ok := r.nestedMember(redefined, name, hide); ok {
-				return sym, true
+			if sym, in, ok := r.nestedMember(redefined, name, hide); ok {
+				return sym, in, true
 			}
 		}
 	}
-	return nil, false
+	return nil, nil, false
 }
 
 // redefinedFeatures returns the features sym redefines, explicitly, implicitly
@@ -95,7 +101,7 @@ func (r *Resolver) explicitRedefinitions(sym *symbols.Symbol) []*symbols.Symbol 
 
 // nestedMember resolves name among the features nested under sym, at any depth,
 // skipping what hide covers.
-func (r *Resolver) nestedMember(sym *symbols.Symbol, name string, hide *refFilter) (*symbols.Symbol, bool) {
+func (r *Resolver) nestedMember(sym *symbols.Symbol, name string, hide *refFilter) (*symbols.Symbol, *symbols.Symbol, bool) {
 	seen := map[*symbols.Symbol]bool{}
 	queue := []*symbols.Symbol{sym}
 	for len(queue) > 0 {
@@ -106,7 +112,7 @@ func (r *Resolver) nestedMember(sym *symbols.Symbol, name string, hide *refFilte
 		}
 		seen[cur] = true
 		if member, ok := r.lookupMember(cur, name, hide); ok && !hide.hides(member) {
-			return member, true
+			return member, cur, true
 		}
 		var members []*symbols.Symbol
 		if cur.Scope != nil {
@@ -117,12 +123,12 @@ func (r *Resolver) nestedMember(sym *symbols.Symbol, name string, hide *refFilte
 		}
 		for _, member := range members {
 			if member.Name == name && !hide.hides(member) {
-				return member, true
+				return member, cur, true
 			}
 			queue = append(queue, member)
 		}
 	}
-	return nil, false
+	return nil, nil, false
 }
 
 // redefinesRelationships returns decl's explicit redefinitions.
