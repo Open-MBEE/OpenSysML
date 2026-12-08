@@ -131,6 +131,10 @@ const CapabilityImportData = "import_data"
 // draw.io file of a view as DiagramLayout annotations and renames.
 const CapabilityImportDiagram = "import_diagram"
 
+// CapabilityImportDiagramStructure names the capability of honouring ImportDiagramRequest.structure:
+// the file authoring the model, its drawn shapes and lines declared and its deleted cells' elements deleted.
+const CapabilityImportDiagramStructure = "import_diagram_structure"
+
 // CapabilityGraphCutoffWarnings names the capability of reporting an instance graph
 // cut short as `graph-*` warnings; without it an InstantiateResponse says nothing of it.
 const CapabilityGraphCutoffWarnings = "graph_cutoff_warnings"
@@ -525,6 +529,7 @@ var capabilities = []string{
 	CapabilityUnitSystem,
 	CapabilitySymbolWrittenFacts,
 	CapabilitySymbolDerivedReads,
+	CapabilityImportDiagramStructure,
 }
 
 type capabilityAvailability struct {
@@ -1299,16 +1304,31 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 		}
 	}
 	syms := s.lookupSymbol(cached, req)
-	if len(syms) == 0 && reader != nil && reader.idsRefusal == nil && !s.looksUpSymbolByName(req) {
-		// A relationship a property read answered is no member of any scope: the reader holds it by its id.
-		if sym, ok := reader.ids.Symbol(req.SymbolId); ok {
-			syms = []*symbols.Symbol{sym}
+	// An element that is no member of any scope is held by its id alone, which a name does not read.
+	byIDAlone := len(syms) == 0 && derived && !s.looksUpSymbolByName(req)
+	heldByID := false
+	if byIDAlone {
+		if reader == nil {
+			reader = cached.elementReader()
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
+		if reader.idsRefusal == nil {
+			if sym, ok := reader.ids.Symbol(req.SymbolId); ok {
+				syms, heldByID = []*symbols.Symbol{sym}, true
+			}
 		}
 	}
 	if len(syms) == 0 {
 		if req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID && s.capabilities.has(CapabilitySymbolLookupKind) {
 			if err := cached.UnrecordedID(req.SymbolId); err != nil {
 				return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)}, nil
+			}
+		}
+		if byIDAlone && reader.idsRefusal == nil {
+			if info := reader.libraryElementSymbol(req.SymbolId, req.Properties, s.looksUpSymbolByID(req)); info != nil {
+				return &pb.SymbolResponse{Symbol: s.filterSymbolInfo(info), ExcludedDocuments: reader.exclusions}, nil
 			}
 		}
 		return &pb.SymbolResponse{
@@ -1335,11 +1355,16 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 	info := s.symbolToProtoWith(syms[0], cached.SymbolContext(), opts)
 	resp := &pb.SymbolResponse{Symbol: info}
 	if reader != nil {
-		if info.Id == "" {
-			// Found by the reader's id alone, which is the one it reads again under.
+		if info.Id == "" || heldByID && !slices.Contains(cached.LookupSymbol(info.Id), syms[0]) {
+			// Found by the reader's id alone and under no id of its own that reads it: the id asked reads it again.
 			info.Id = req.SymbolId
 		}
-		info.Properties = reader.symbolProperties(syms[0], info.Id, req.Properties)
+		if heldByID && info.OwnerId == "" {
+			info.OwnerId = reader.ownerID(syms[0])
+		}
+		if len(req.Properties) > 0 {
+			info.Properties = reader.symbolProperties(syms[0], info.Id, req.Properties)
+		}
 		resp.ExcludedDocuments = reader.exclusions
 	}
 	return resp, nil
@@ -2113,6 +2138,11 @@ func resolveEvent(lookup func(string) []*symbols.Symbol, action *symbols.Symbol,
 // answers; one stating no kind reads a name first and then an id, with resolve_name or without.
 func (s *Service) looksUpSymbolByName(req *pb.GetSymbolRequest) bool {
 	return s.capabilities.has(CapabilitySymbolLookupKind) && req.Lookup == pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME
+}
+
+// looksUpSymbolByID reports whether req reads its symbol_id as an element id alone.
+func (s *Service) looksUpSymbolByID(req *pb.GetSymbolRequest) bool {
+	return s.capabilities.has(CapabilitySymbolLookupKind) && req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID
 }
 
 // lookupSymbol finds what a GetSymbol request names, as the kind it states or name first.

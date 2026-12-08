@@ -99,6 +99,8 @@ export const CAPABILITY_EXPORT_GRAPHS = "export_graphs";
 export const CAPABILITY_IMPORT_DATA = "import_data";
 /** The service imports an edited draw.io file of a view (`ImportDiagram`). */
 export const CAPABILITY_IMPORT_DIAGRAM = "import_diagram";
+/** `ImportDiagram` honours `structure`: the file authors the model, its drawn shapes and lines declared and its deleted cells' elements deleted. */
+export const CAPABILITY_IMPORT_DIAGRAM_STRUCTURE = "import_diagram_structure";
 export const CAPABILITY_COMPARE_RESULTS = "compare_results";
 
 /** The `CheckBehavior` RPC, searching every schedule of a behavior for violations and divergent values. */

@@ -8,7 +8,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// .github/workflows/release-nuget.yml publishes a `v*` tag's .NET packages to nuget.org;
+// .github/workflows/release-nuget.yml publishes a `v*` tag's .NET packages, or a night's, to nuget.org;
 // these tests hold it to docs/project/releasing.md § Releasing the .NET client to NuGet.
 
 const releaseNuGetWorkflow = ".github/workflows/release-nuget.yml"
@@ -65,8 +65,8 @@ func TestReleaseNuGetPacksTheBytesCircleCISigned(t *testing.T) {
 			"gh release download", "SHA256SUMS.txt.bundle",
 			"sysml-grpc-linux-amd64", "sysml-grpc-linux-arm64", "sysml-grpc-darwin-amd64", "sysml-grpc-darwin-arm64", "sysml-grpc-windows-amd64.exe",
 		}},
-		{"verify the manifest's signature", []string{"cosign verify-blob SHA256SUMS.txt", "$MANIFEST_OIDC_ISSUER", "$MANIFEST_IDENTITY_REGEXP"}},
-		{"pack against the verified manifest", []string{"--locked-mode", "pack-nuget.py pack", "--manifest release/SHA256SUMS.txt"}},
+		{"verify the manifest's signature", []string{"cosign verify-blob SHA256SUMS.txt", `--certificate-oidc-issuer "$OIDC_ISSUER"`, `--certificate-identity-regexp "$IDENTITY_REGEXP"`}},
+		{"pack against the verified manifest", []string{"--locked-mode", "pack-nuget.py pack", `${CORE:+--core "$CORE"}`, "--manifest release/SHA256SUMS.txt"}},
 		{"run the packed client against the packaged service", []string{"pack-nuget.py smoke"}},
 	}
 	last := -1
@@ -82,9 +82,41 @@ func TestReleaseNuGetPacksTheBytesCircleCISigned(t *testing.T) {
 		last = index
 	}
 	pypi, _ := loadReleasePyPIWorkflow(t)
-	for _, name := range []string{"MANIFEST_OIDC_ISSUER", "MANIFEST_IDENTITY_REGEXP"} {
+	for _, name := range []string{"MANIFEST_OIDC_ISSUER", "MANIFEST_IDENTITY_REGEXP", "SNAPSHOT_OIDC_ISSUER", "SNAPSHOT_IDENTITY_REGEXP"} {
 		if workflow.Env[name] == "" || workflow.Env[name] != pypi.Env[name] {
 			t.Errorf("%s is %q, not the %q release-pypi.yml verifies the same manifest under", name, workflow.Env[name], pypi.Env[name])
+		}
+	}
+}
+
+// A night's packages are the snapshot of the core its wheel was built at, packed from the
+// night's binaries under the nightly's signing identity; a release keeps CircleCI's.
+func TestReleaseNuGetPacksANightAsTheSnapshotItsReleaseCarries(t *testing.T) {
+	workflow, _ := loadReleaseNuGetWorkflow(t)
+	pack := workflow.Jobs["pack"]
+	version := stepIndex(pack.runSteps(), "nightly-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9a-f]*)",
+		`"$(git rev-parse --verify --quiet "${commit}^{commit}")" != "$(git rev-parse HEAD)"`,
+		`gh release view "$TAG" --json assets`, `opensysml-\(.*\)-py3-none-any\.whl`, `*.dev"$date") CORE="${WHEEL%".dev$date"}"`,
+		`pack-nuget.py version --tag "$TAG" --core "$CORE"`,
+		`OIDC_ISSUER="$SNAPSHOT_OIDC_ISSUER"`, `IDENTITY_REGEXP="$SNAPSHOT_IDENTITY_REGEXP"`,
+		`OIDC_ISSUER="$MANIFEST_OIDC_ISSUER"`, `IDENTITY_REGEXP="$MANIFEST_IDENTITY_REGEXP"`)
+	if version < 0 {
+		t.Error("the pack job does not take a night's core version from the wheel its release carries, at the commit its tag names, under the nightly's signing identity")
+	}
+	for _, step := range pack.Steps {
+		if strings.Contains(step.Run, "cosign verify-blob") && (step.Env["OIDC_ISSUER"] != "${{ steps.version.outputs.oidc-issuer }}" || step.Env["IDENTITY_REGEXP"] != "${{ steps.version.outputs.identity-regexp }}") {
+			t.Errorf("the manifest is verified under %q and %q, not the identity the tag's kind selected", step.Env["OIDC_ISSUER"], step.Env["IDENTITY_REGEXP"])
+		}
+	}
+	if pack.Outputs["kind"] != "${{ steps.version.outputs.kind }}" {
+		t.Errorf("the pack job's kind output is %q; the nuget job tells a night from a release by it", pack.Outputs["kind"])
+	}
+	for _, step := range workflow.Jobs["nuget"].Steps {
+		if step.ID != "index" {
+			continue
+		}
+		if step.Env["KIND"] != "${{ needs.pack.outputs.kind }}" || !containsAll(step.Run, `[ -z "$missing" ] && [ "$KIND" = "snapshot" ]`, "the night is published") {
+			t.Error("the index step fails a night whose packages are all published, so re-running a night's failed jobs could never succeed")
 		}
 	}
 }

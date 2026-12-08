@@ -327,6 +327,17 @@ form for an implied relationship. Not with \-interchange, whose document
 carries no marker to read them back by; \-interchange likewise refuses a graph
 written with this option (default off)
 .TP
+.B \-refuse\-unverified\-implied
+With \-convert of a ttl or api\-json input that includes implied
+relationships, refuse the input unless the provenance record beside it,
+<input>.prov.ttl, vouches for it: the record describes this written model and
+these implied relationships by digest, and was written against this standard
+library, these specification versions and by this version of the tool. Without
+the option such an input whose record is missing or stale is analyzed again,
+and a warning says why it is not verified and which included elements differ
+from those the model implies; the output keeps what the input states (default
+off)
+.TP
 .B \-stdlib
 With \-convert ttl or api\-json, convert the bundled standard library \(em
 every KerML and SysML file of it, as one model whose elements carry their

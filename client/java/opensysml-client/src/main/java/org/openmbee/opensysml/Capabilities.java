@@ -268,6 +268,12 @@ public final class Capabilities {
   /** The {@code ImportDiagram} RPC imports an edited draw.io file of a view. */
   public static final String IMPORT_DIAGRAM = "import_diagram";
 
+  /**
+   * {@code structure} on {@code ImportDiagram}: the file authors the model, its drawn shapes and
+   * lines declared and the elements of its deleted cells deleted.
+   */
+  public static final String IMPORT_DIAGRAM_STRUCTURE = "import_diagram_structure";
+
   /** The {@code CompareResults} RPC runs a SysML v1 tool's results index and compares. */
   public static final String COMPARE_RESULTS = "compare_results";
 

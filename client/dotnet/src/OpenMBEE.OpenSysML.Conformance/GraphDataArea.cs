@@ -18,7 +18,7 @@ internal static class GraphDataArea
     [
         RpcAdapter.Of<Wire.ExportGraphsRequest>("ExportGraphs", ["model_hash", "subject"], ExportGraphsAsync),
         RpcAdapter.Of<Wire.ImportDataRequest>("ImportData", ["model_hash", "imports", "import_as", "import_dry_run", "accept_documents"], ImportDataAsync),
-        RpcAdapter.Of<Wire.ImportDiagramRequest>("ImportDiagram", ["model_hash", "content", "view", "inline", "dry_run", "accept_documents"], ImportDiagramAsync),
+        RpcAdapter.Of<Wire.ImportDiagramRequest>("ImportDiagram", ["model_hash", "content", "view", "inline", "dry_run", "accept_documents", "structure"], ImportDiagramAsync),
         RpcAdapter.Of<Wire.CompareResultsRequest>(
             "CompareResults",
             ["model_hash", "results", "actions", "runs", "seed", "draws", "clock_step", "observe", "engine"],
@@ -39,7 +39,7 @@ internal static class GraphDataArea
     private static async Task<ScenarioAnswer> ImportDiagramAsync(Connection connection, Wire.ImportDiagramRequest request, CancellationToken cancellationToken)
     {
         var model = ApiAdapters.ModelOf(connection, request.ModelHash);
-        var options = new DiagramImportOptions { View = Named(request.View), Inline = request.Inline, DryRun = request.DryRun, AcceptDocuments = request.AcceptDocuments };
+        var options = new DiagramImportOptions { View = Named(request.View), Inline = request.Inline, DryRun = request.DryRun, AcceptDocuments = request.AcceptDocuments, Structure = request.Structure };
         try
         {
             return new ScenarioAnswer.Answered(Rendering.DiagramImportResult(await model.ImportDiagramAsync(request.Content, options, cancellationToken).ConfigureAwait(false)));

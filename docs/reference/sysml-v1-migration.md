@@ -2274,7 +2274,11 @@ The text form (default) groups by verdict, unmapped first, one line per element:
 stereotypes, qualified v1 name, `xmi:id`, the v2 name it became, and a note. The JSON form
 (`-migration-report x.json`) is the same content as `{source, exporter, entries: [{id, kind,
 name, target, verdict, note}]}` for tooling. Without `-migration-report`, the one-line summary
-goes to stderr. A migration that wrote nothing of a document holding elements — none mapped or
+goes to stderr. The report and the results are written once the model is, and a run that fails
+leaves neither: what an earlier run wrote at those paths is removed when the run starts, so a
+report found there is the report of the last run and of a model that was written. The one exception is an
+earlier file the run can neither remove nor empty (a read-only file in a read-only directory): the run stops
+with exit `2` naming that file, which is still there. A migration that wrote nothing of a document holding elements — none mapped or
 approximated — opens its summary with `nothing of the model was written` and the counts, and
 `sysml` exits `3` after writing the output and the report, which gives the reason for each
 element; pushed to a repository branch (`-o flexo://…`), such a migration is refused instead

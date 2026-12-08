@@ -428,6 +428,18 @@ function test_surface_live()
         'opensysml:connect:invalidRequest', 'ImportDiagram unknown page');
     expect_identifier(@() opensysml.importDiagram(plant, ''), ...
         'opensysml:connect:invalidRequest', 'ImportDiagram empty file');
+    assert_equal(isempty(strfind(drawn, '<object id="n0" label=')), false, 'ImportDiagram fixture owner cell');
+    valve = strrep(drawn, '</root>', ['<mxCell id="u1" value="', char([194 171]), 'part', char([194 187]), ...
+        ' valve" style="rounded=1;html=1;" vertex="1" parent="n0">', ...
+        '<mxGeometry x="300" y="90" width="80" height="40" as="geometry"/></mxCell></root>']);
+    reported = opensysml.importDiagram(plant, valve);
+    assert_equal(numel(reported.edits), 0, 'ImportDiagram drawn shape left alone');
+    assert_equal(reported.unknown, {'u1'}, 'ImportDiagram drawn shape reported');
+    authored = plant.importDiagram(valve, 'structure', true);
+    assert_equal(authored.edits{1}.kind, 'add', 'ImportDiagram structure edit kind');
+    assert_equal(authored.edits{1}.target, 'add part valve to Plant::Loop', 'ImportDiagram structure edit target');
+    assert_equal(authored.edits{1}.cell, 'u1', 'ImportDiagram structure edit cell');
+    assert_equal(isempty(strfind(authored.content, 'part valve;')), false, 'ImportDiagram structure content');
 
     probeModel = opensysml.parseSource(conn, fileread(fullfile(fixtures, 'probe.sysml')), ...
         'name', 'probe.sysml');

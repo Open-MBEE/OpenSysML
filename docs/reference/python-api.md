@@ -98,6 +98,8 @@ connecting to models.
 
 ::: opensysml.CAPABILITY_IMPORT_DIAGRAM
 
+::: opensysml.CAPABILITY_IMPORT_DIAGRAM_STRUCTURE
+
 ::: opensysml.CAPABILITY_COMPARE_RESULTS
     options:
       heading_level: 3

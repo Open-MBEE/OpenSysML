@@ -239,12 +239,14 @@ Julia declares the `render_node_shape` capability, but its typed `RenderNode` do
 decode the `shape` field a server reports; see
 [the shape design record](../project/structured-render-node-shape.md#known-limitations-and-follow-ups).
 
-`import_diagram(model, drawio; view="", inline=false, dry_run=false, accept_documents=false)`
+`import_diagram(model, drawio; view="", inline=false, dry_run=false, accept_documents=false, structure=false)`
 imports an edited draw.io file of one of the model's views, as `sysml -import-diagram`
 does, and returns a `DiagramImportResult`: its `edits` (each a `DiagramEdit`), the
 `unmatched`, `unknown` and `deleted` cells left alone, the `notices`, the edited
 `content` or `documents`, and the `model_hash` of the imported model. A dry run
-reports the edits and imports no model. A rename the model refuses is a notice and the other edits are still made; a file of a view the model lacks is refused as a failed precondition, and the call requires the `import_diagram` capability.
+reports the edits and imports no model. `structure=true` lets the file author the model as
+`sysml -import-structure` does, its `add`, `connect` and `delete` edits leading `edits`, and
+requires the `import_diagram_structure` capability. A rename the model refuses is a notice and the other edits are still made; a file of a view the model lacks is refused as a failed precondition, and the call requires the `import_diagram` capability.
 
 Conversion is available through `convert_file(conn, path, to_format; ...)`,
 `convert_source(conn, content, to_format; from_format, ...)`,

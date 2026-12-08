@@ -22,7 +22,7 @@
         <graphql-java.version>26.2</graphql-java.version>
         <mockito.version>5.25.0</mockito.version>
         <assertj.version>3.27.7</assertj.version>
-        <build-helper.version>3.8.0</build-helper.version>
+        <build-helper.version>3.9.0</build-helper.version>
         <maven.compiler.plugin.version>3.16.0</maven.compiler.plugin.version>
         <maven.surefire.plugin.version>3.6.1</maven.surefire.plugin.version>
         <jacoco.plugin.version>0.8.16</jacoco.plugin.version>
