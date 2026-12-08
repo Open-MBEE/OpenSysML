@@ -400,7 +400,10 @@ function shape(entry: PlacedNode): SVGElement {
   }
   const lineWidth = entry.node.style?.lineWidth;
   if (lineWidth !== undefined && lineWidth > 0) {
-    outline.style.setProperty("stroke-width", `${lineWidth}px`);
+    // A symbol drawn as a group has its strokes on its parts, which the stylesheet sets one by one.
+    for (const stroked of outline.tagName === "g" ? outline.querySelectorAll<SVGElement>(".shape") : [outline]) {
+      stroked.style.setProperty("stroke-width", `${lineWidth}px`);
+    }
   }
   return outline;
 }

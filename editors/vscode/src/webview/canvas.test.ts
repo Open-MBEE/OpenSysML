@@ -374,6 +374,22 @@ test("drawCanvas draws a Style's line width as the outline's own stroke width", 
   assert.equal(shape("plain").getAttribute("style"), null);
 });
 
+test("drawCanvas draws a Style's line width on each stroke of a symbol drawn as a group", () => {
+  const styled: RenderResult = {
+    ...result,
+    nodes: [
+      node("end", "done", { kind: "final", shape: "ring", style: { lineWidth: 3 } }),
+      node("stop", "halt", { kind: "terminate", shape: "cross", style: { lineWidth: 3 } }),
+    ],
+  };
+  const svg = drawCanvas(layoutCanvas(styled));
+  for (const id of ["end", "stop"]) {
+    const parts = [...svg.querySelectorAll<SVGElement>(`g[data-opensysml-id="${id}"] > g.shape > .shape`)];
+    assert.equal(parts.length, id === "end" ? 2 : 3);
+    assert.deepEqual(parts.map((part) => part.style.getPropertyValue("stroke-width")), parts.map(() => "3px"));
+  }
+});
+
 test("drawCanvas draws a Style's line width as an edge's own stroke width", () => {
   const styled: RenderResult = {
     ...result,
