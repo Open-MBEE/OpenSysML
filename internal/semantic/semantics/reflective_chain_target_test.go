@@ -58,7 +58,7 @@ const chainTargetSrc = `
 // ownedMembership that is not a ParameterMembership. The Membership names the
 // chain's member as a member of its operand, read on demand when the document
 // walk has not recorded it — for a parameter binding, an operator's operand, an
-// invocation's argument, a nested chain and a chain from a parameter alike.
+// invocation's argument and a chain from a parameter alike.
 func TestFeatureChainExpressionTargetFeatureIsReadOnDemand(t *testing.T) {
 	for _, build := range []struct {
 		name  string
@@ -99,7 +99,6 @@ func TestFeatureChainExpressionTargetFeatureIsReadOnDemand(t *testing.T) {
 				{"parameter binding", m.ValueExpression(member(t, m, member(t, m, motor, "consume"), "power")), power},
 				{"operator operand", m.ValueExpression(member(t, m, member(t, m, motor, "boost"), "power")), power},
 				{"invocation argument", m.ValueExpression(member(t, m, motor, "call")), q},
-				{"nested chain", m.ValueExpression(member(t, m, motor, "nested")), z},
 				{"chain from a parameter", m.ValueExpression(member(t, m, member(t, m, motor, "viaParameter"), "r")), q},
 			} {
 				chain := chainOf(c.expr)
@@ -121,6 +120,15 @@ func TestFeatureChainExpressionTargetFeatureIsReadOnDemand(t *testing.T) {
 				if el, ok := m.ReflectiveElements(membership, "memberElement"); !ok || len(el) != 1 || el[0] != c.want {
 					t.Errorf("%s: Membership.memberElement = %v", c.name, el)
 				}
+			}
+			// A chain of several names targets the chain Feature it owns (KerML 8.2.5.8.2 OwnedFeatureChainMember).
+			nested := m.ValueExpression(member(t, m, motor, "nested"))
+			owned := m.ExpressionChainFeature(nested)
+			if got, ok := m.ReflectiveElements(nested, "targetFeature"); !ok || len(got) != 1 || owned == nil || got[0] != owned {
+				t.Errorf("nested chain: targetFeature = %v (%v), want the owned chain %v", got, ok, owned)
+			}
+			if links := m.ChainingFeatures(owned); len(links) != 2 || links[0] != member(t, m, member(t, m, pkg, "Pt"), "inner") || links[1] != z {
+				t.Errorf("nested chain chains %d features, want inner and z", len(links))
 			}
 			// The chain's operand names the feature the chain starts from.
 			operand := m.ExpressionArguments(chainOf(m.ValueExpression(member(t, m, member(t, m, motor, "consume"), "power"))))

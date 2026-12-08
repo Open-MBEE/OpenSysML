@@ -167,6 +167,13 @@ func (m *Model) expressionElementGenerals(sym *symbols.Symbol) []*symbols.Symbol
 	if function := m.ExpressionFunction(sym); function != nil {
 		return []*symbols.Symbol{function}
 	}
+	if sym.Expr.Role == symbols.ExpressionChainFeature && sym.Expr.Slot == "targetFeature" {
+		// checkFeatureSpecialization: the chain a feature chain expression targets is a Feature of no other kind.
+		if things := m.libSymbol(baseThingsFQN); things != nil {
+			return []*symbols.Symbol{things}
+		}
+		return nil
+	}
 	if sym.Expr.Role != symbols.ExpressionResult || sym.Expr.Owner == nil {
 		return nil
 	}
