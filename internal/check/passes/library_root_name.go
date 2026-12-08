@@ -39,7 +39,7 @@ func (LibraryRootNamePass) Run(ctx *Context, name string, root *ast.RootNamespac
 					diags = append(diags, diag.Diagnostic{
 						Severity: diag.SeverityWarning,
 						Span:     key.span,
-						Message:  "Root namespace `" + key.name + "` has the name of a standard library package: a name starting with it that no nearer declaration or import answers resolves to this declaration here, and another tool may resolve it to the library's",
+						Message:  "Root namespace `" + key.name + "` has the name of a standard library package: a name starting with it that no nearer declaration or import answers resolves to " + readDeclaration(ctx, name, key.name, sym) + ", and another tool may resolve it to the library's",
 						Code:     "library-root-name",
 						Source:   "name-resolution",
 					})
@@ -51,6 +51,20 @@ func (LibraryRootNamePass) Run(ctx *Context, name string, root *ast.RootNamespac
 	})
 	sort.SliceStable(diags, func(i, j int) bool { return diags[i].Span.Offset < diags[j].Span.Offset })
 	return diags
+}
+
+// readDeclaration names the loaded declaration a root-level name reads: sym, or the one another
+// document registered first, which leaves sym unread.
+func readDeclaration(ctx *Context, doc, name string, sym *symbols.Symbol) string {
+	for _, read := range ctx.Index.LookupQualified(name) {
+		if read == sym || read.DocName == doc {
+			break
+		}
+		if !ctx.Index.IsLibraryDocument(read.DocName) {
+			return "the declaration in " + read.DocName + ", not to this one"
+		}
+	}
+	return "this declaration here"
 }
 
 // standardLibraryTier reports a tier of the standard library — the Kernel,

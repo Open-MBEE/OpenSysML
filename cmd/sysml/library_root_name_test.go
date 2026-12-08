@@ -42,3 +42,28 @@ func TestValidateReadsANearerNameBeforeARootOfALibraryName(t *testing.T) {
 	got = checkFiles(t, binary, map[string]string{"m.sysml": model + "Mine; }\n"}, "-validate")
 	wantReport(t, got, 2, "warning[library-root-name]", "unresolved reference: ScalarValues::Mine")
 }
+
+// Of two loaded roots of a library name only the first is read, and the warning on the other says
+// so rather than claim the names for it.
+func TestValidateWarnsThatASecondRootOfALibraryNameIsNotRead(t *testing.T) {
+	binary := buildCLI(t)
+	for _, keyword := range []string{"package", "library package"} {
+		t.Run(keyword, func(t *testing.T) {
+			got := checkFiles(t, binary, map[string]string{
+				"one.sysml": keyword + " ScalarValues { attribute def A; }\n",
+				"two.sysml": keyword + " ScalarValues { attribute def B; }\n",
+				"use.sysml": "package Use { attribute x : ScalarValues::A; attribute y : ScalarValues::B; }\n",
+			}, "-validate")
+			out := got.output()
+			read, unread := "one.sysml", "ScalarValues::B"
+			if strings.Contains(out, "unresolved reference: ScalarValues::A") {
+				read, unread = "two.sysml", "ScalarValues::A"
+			}
+			wantReport(t, got, 2, "answers resolves to this declaration here, and another tool",
+				read+", not to this one, and another tool", "unresolved reference: "+unread)
+			if here, unresolved := strings.Count(out, "resolves to this declaration here"), strings.Count(out, "unresolved reference"); here != 1 || unresolved != 1 {
+				t.Errorf("%d roots claim the names and %d names are unresolved, want one of each:\n%s", here, unresolved, out)
+			}
+		})
+	}
+}
