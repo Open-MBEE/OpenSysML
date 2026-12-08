@@ -3,6 +3,7 @@ package view
 import (
 	"errors"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -465,6 +466,52 @@ func TestSharedRolesDropTheRedefinitionBetweenThem(t *testing.T) {
 			if strings.Contains(out, "m --||> m") || strings.Contains(out, "u --||> u") {
 				t.Errorf("%s: %s draws a role redefining itself:\n%s", kind, form, out)
 			}
+		}
+	}
+}
+
+// A note on an edge between two roles drawn as one has no edge left to sit on, and is a note on the node kept;
+// one on an edge that moves stays on that edge, and the rendering asked is not changed.
+func TestSharedRolesMoveANoteOnADroppedEdgeToTheNode(t *testing.T) {
+	r := &Rendering{Kind: KindTree,
+		Roots: []*Node{
+			{ID: "n0", Kind: "use case def", Name: "A", Children: []*Node{{ID: "n1", Kind: "subject", Name: "m", Type: "Machine"}}},
+			{ID: "n2", Kind: "use case def", Name: "C", Children: []*Node{{ID: "n3", Kind: "subject", Name: "m", Type: "Machine"}}},
+		},
+		Edges: []Edge{
+			{From: "n0", To: "n1", Kind: EdgeComposition},
+			{From: "n2", To: "n3", Kind: EdgeComposition},
+			{From: "n3", To: "n1", Kind: EdgeRedefinition},
+		},
+		Notes: []Note{
+			{Text: "narrowed", EdgeFrom: "n3", EdgeTo: "n1"},
+			{Text: "owned", EdgeFrom: "n2", EdgeTo: "n3"},
+			{Text: "the role", Anchor: "n3"},
+		},
+	}
+	out := r.sharingRoles(RolesShared)
+	if len(out.Edges) != 2 {
+		t.Fatalf("shared draws %d edges, want the 2 of the cases", len(out.Edges))
+	}
+	want := []Note{
+		{Text: "narrowed", Anchor: "n1"},
+		{Text: "owned", EdgeFrom: "n2", EdgeTo: "n1"},
+		{Text: "the role", Anchor: "n1"},
+	}
+	if !reflect.DeepEqual(out.Notes, want) {
+		t.Errorf("shared notes are %+v, want %+v", out.Notes, want)
+	}
+	if r.Notes[0].Anchor != "" || r.Notes[0].EdgeFrom != "n3" {
+		t.Error("sharing roles changed the notes of the rendering it was asked of")
+	}
+	// The forms that draw a tree's notes.
+	for _, form := range []Form{FormDot, FormDrawio} {
+		written, err := r.WriteWith(form, Options{Roles: RolesShared})
+		if err != nil {
+			t.Fatalf("write %s: %v", form, err)
+		}
+		if !strings.Contains(written, "narrowed") {
+			t.Errorf("%s leaves out the note of the dropped edge:\n%s", form, written)
 		}
 	}
 }
