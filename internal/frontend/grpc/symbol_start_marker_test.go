@@ -214,6 +214,39 @@ func TestSymbolOfARepeatedStartMarkerNameReadsTheMember(t *testing.T) {
 	}
 }
 
+// A marker repeated down a chain of subtypes or in a usage's body, and a name re-exported by
+// further imports, read the member the first marker starts at.
+func TestSymbolOfAStartMarkerNameRepeatedOrReexportedReadsTheMember(t *testing.T) {
+	const model = `action def Base { action a; } action def Mid :> Base { first a; } action def Mid2 :> Mid { first a; }
+		action def Mid3 :> Mid2 { first a; } action def Mid4 :> Mid3 { action c; }
+		action def MS { first start; } action def MS2 :> MS { first start; } action def MS3 :> MS2 { first start; }
+		action u : Mid { first a; } action us : MS { first start; } action u2 : Mid2 { first a; }
+		package Q { public import Mid::a; public import MS::start; }
+		package Q2 { public import Q::a; public import Q::start; }
+		package Q3 { public import Q2::*; }
+		package QU { public import u::a; public import us::start; }
+		package QM { public import Mid3::a; public import MS3::start; }`
+	wantQualifiedSymbols(t, []namedSymbol{
+		{model, "P::Mid3::a", "P::Base::a"},
+		{model, "P::Mid4::a", "P::Base::a"},
+		{model, "P::u::a", "P::Base::a"},
+		{model, "P::u2::a", "P::Base::a"},
+		{model, "P::Q::a", "P::Base::a"},
+		{model, "P::Q2::a", "P::Base::a"},
+		{model, "P::Q3::a", "P::Base::a"},
+		{model, "P::QU::a", "P::Base::a"},
+		{model, "P::QM::a", "P::Base::a"},
+		{model, "P::MS2::start", "Actions::Action::start"},
+		{model, "P::MS3::start", "Actions::Action::start"},
+		{model, "P::us::start", "Actions::Action::start"},
+		{model, "P::Q::start", "Actions::Action::start"},
+		{model, "P::Q2::start", "Actions::Action::start"},
+		{model, "P::Q3::start", "Actions::Action::start"},
+		{model, "P::QU::start", "Actions::Action::start"},
+		{model, "P::QM::start", "Actions::Action::start"},
+	})
+}
+
 // An alias for a start marker's name in a type that redefined the started member under another
 // name targets nothing, and reads as any alias whose target is unresolved.
 func TestSymbolOfAnAliasForARedefinedStartMarkerNameIsUnresolved(t *testing.T) {

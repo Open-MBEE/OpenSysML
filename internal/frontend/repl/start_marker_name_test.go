@@ -92,6 +92,44 @@ package R {
 	})
 }
 
+// A marker repeated down a chain of subtypes or in a usage's body, and a name re-exported by
+// further imports, read the member the first marker starts at.
+func TestMetadataOfAStartMarkerNameRepeatedOrReexportedReadsTheMember(t *testing.T) {
+	s := NewSession()
+	submitModel(t, s, `
+package R {
+    action def Base { action a; } action def Mid :> Base { first a; } action def Mid2 :> Mid { first a; }
+    action def Mid3 :> Mid2 { first a; } action def Mid4 :> Mid3 { action c; }
+    action def MS { first start; } action def MS2 :> MS { first start; } action def MS3 :> MS2 { first start; }
+    action u : Mid { first a; } action us : MS { first start; } action u2 : Mid2 { first a; }
+    package Q { public import Mid::a; public import MS::start; }
+    package Q2 { public import Q::a; public import Q::start; }
+    package Q3 { public import Q2::*; }
+    package QU { public import u::a; public import us::start; }
+    package QM { public import Mid3::a; public import MS3::start; }
+}
+`)
+	wantMetadataElements(t, s, [][2]string{
+		{"R::Mid3::a", "Element: R::Base::a (actionUsage)"},
+		{"R::Mid4::a", "Element: R::Base::a (actionUsage)"},
+		{"R::u::a", "Element: R::Base::a (actionUsage)"},
+		{"R::u2::a", "Element: R::Base::a (actionUsage)"},
+		{"R::Q::a", "Element: R::Base::a (actionUsage)"},
+		{"R::Q2::a", "Element: R::Base::a (actionUsage)"},
+		{"R::Q3::a", "Element: R::Base::a (actionUsage)"},
+		{"R::QU::a", "Element: R::Base::a (actionUsage)"},
+		{"R::QM::a", "Element: R::Base::a (actionUsage)"},
+		{"R::MS2::start", "Element: Actions::Action::start (actionUsage)"},
+		{"R::MS3::start", "Element: Actions::Action::start (actionUsage)"},
+		{"R::us::start", "Element: Actions::Action::start (actionUsage)"},
+		{"R::Q::start", "Element: Actions::Action::start (actionUsage)"},
+		{"R::Q2::start", "Element: Actions::Action::start (actionUsage)"},
+		{"R::Q3::start", "Element: Actions::Action::start (actionUsage)"},
+		{"R::QU::start", "Element: Actions::Action::start (actionUsage)"},
+		{"R::QM::start", "Element: Actions::Action::start (actionUsage)"},
+	})
+}
+
 func wantMetadataElements(t *testing.T, s *Session, cases [][2]string) {
 	t.Helper()
 	for _, c := range cases {
