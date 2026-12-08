@@ -32,7 +32,7 @@ ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
 rustix = { version = "=1.1.6", default-features = false, features = ["fs", "std"] }
 
 [target.'cfg(windows)'.dependencies]
-fs4 = { version = "=1.1.0", default-features = false, features = ["sync"] }
+fs4 = { version = "=1.1.1", default-features = false, features = ["sync"] }
 
 [dev-dependencies]
 tokio = { version = "=1.54.1", features = ["rt", "macros"] }

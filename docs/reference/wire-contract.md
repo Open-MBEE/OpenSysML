@@ -290,12 +290,24 @@ answers leave out. `allSupertypes` asks for `Type::allSupertypes()` in the symbo
 `symbol_derived_reads` capability advertises both; a service without it answers the symbol with
 nothing derived. An element with no qualified name, such as an unnamed succession, is read by the
 id a derived read or `childIds` reports for it, under `LOOKUP_KIND_ELEMENT_ID`.
-A relationship a derived read answers (a `ReferenceSubsetting`, an implied `Redefinition`) is in
-no scope, so its id reads as a symbol only in a request that names `properties`, with
-`includeImplied` for an implied one; a plain read of it answers `symbol not found`.
+A relationship a derived read answers (a `ReferenceSubsetting`, an implied `Redefinition`) and an
+element the element form mints an id for (a loop's body, `Actions__A__w_loopBody`) are in no scope.
+Such an id reads as a symbol under the unspecified lookup or `LOOKUP_KIND_ELEMENT_ID`, with
+`properties` named or not; an implied relationship's id needs `properties` and `includeImplied`,
+and a plain read of it answers `symbol not found`. Only a read that found no symbol looks the id
+up this way, so a read that finds its symbol still derives nothing. An element that has a symbol
+id reading it (`Ok::A`, asked for as `Ok__A`) answers under that id, as its owner's `childIds` list
+it; one that has none answers under the id asked, which reads it again. Its `ownerId` is an id its
+owner reads under. All of this holds also in a model read without one of its documents.
 A standard-library element that has no symbol (an unnamed membership, typing or multiplicity of the
-library) is not answered by `GetSymbol`, named `properties` or not; its id reopens through
-`GetElementProperties`.
+library) is answered by the id `GetElementProperties` reports for it, under the same two lookups:
+the symbol carries `id`, `metaclass`, `ownerId` (the owner's qualified name, or its element id
+when it has none or when the model declares that name, or the root it lies below, itself), `kind`
+`relationship` for a relationship, and the `properties` named, with no `name`, location or
+`childIds`. Only the element's id is answered this way: a name no lookup reaches (a private member
+of a library element, read with `resolveName`) stays `symbol not found`. Under
+`LOOKUP_KIND_QUALIFIED_NAME` neither kind of id names anything, and a service without
+`symbol_derived_reads` answers `symbol not found` for both.
 Beside the other typed fields (`typeInfo`, `multiplicity`, `specializations`, `attributes`),
 `metadata` is a string map of facts about the declaration, each present only when it holds:
 

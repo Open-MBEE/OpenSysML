@@ -127,6 +127,64 @@ func (r *elementReader) symbolProperties(sym *symbols.Symbol, id string, names [
 	return out
 }
 
+// ownerID is the id the reader holds the owner sym's declaration states under, "" when it states none: what
+// names the owner of an element held by its id alone in a model whose own identities do not reach that owner.
+// The owner is read from the model's symbol context under its lock, the id from the reader's under r.mu.
+func (r *elementReader) ownerID(sym *symbols.Symbol) string {
+	owners, ok := r.statedOwners(sym)
+	if !ok || len(owners) == 0 {
+		return ""
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	id, _ := r.ids.Of(owners[0])
+	return id
+}
+
+func (r *elementReader) statedOwners(sym *symbols.Symbol) ([]*symbols.Symbol, bool) {
+	sc := r.model.SymbolContext()
+	defer sc.Lock()()
+	return sc.Semantics.StatedReflectiveElements(sym, "owner")
+}
+
+// readsLibraryElement reports whether id read as an element id, stated so or not, is an element of the
+// library: a name the model declares too, or one below a root it declares, reads the model's or nothing.
+func (r *elementReader) readsLibraryElement(id string) bool {
+	if id == "" {
+		return false
+	}
+	for _, lookup := range []func(string) []*symbols.Symbol{r.model.LookupSymbol, r.model.LookupElementID} {
+		syms := lookup(id)
+		if len(syms) == 0 || slices.ContainsFunc(syms, func(sym *symbols.Symbol) bool { return !r.model.Index.Library(sym) }) {
+			return false
+		}
+	}
+	return true
+}
+
+// libraryElementSymbol answers GetSymbol for the standard-library element id that has no symbol (an unnamed
+// membership, typing or multiplicity of the library) from its document's form; nil when the library holds none.
+func (r *elementReader) libraryElementSymbol(id string, names []string, byID bool) *pb.SymbolInfo {
+	resp := r.answer(nil, false, id, append([]string{"owner"}, names...), false, byID)
+	// A name is read by the symbol lookup alone: what that refused is not answered here under the element's id.
+	if resp.Error != "" || resp.Element.Id != id {
+		return nil
+	}
+	info := &pb.SymbolInfo{Id: resp.Element.Id, Metaclass: resp.Element.Metaclass, Properties: resp.Properties[1:]}
+	if ontology.IsAncestorOrSelf(info.Metaclass, "Relationship") {
+		info.Kind = symbols.SymbolRelationship.String()
+	}
+	for _, value := range resp.Properties[0].Values {
+		if owner := value.GetElement(); owner != nil {
+			// A named owner is addressed as GetSymbol reports it, by its qualified name, where that reads it.
+			if info.OwnerId = owner.QualifiedName; !r.readsLibraryElement(info.OwnerId) {
+				info.OwnerId = owner.Id
+			}
+		}
+	}
+	return info
+}
+
 // addModelFeaturingTypes adds to a library feature's featuringType the types the model's own
 // `featuring` declarations give it (KerML 8.3.3.3.4), and reports whether it had any to add.
 func (r *elementReader) addModelFeaturingTypes(sym *symbols.Symbol, resp *pb.GetElementPropertiesResponse) bool {
