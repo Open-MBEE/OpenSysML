@@ -60,8 +60,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 73,
-        "digest": "sha256:08438742f793d5f4cd55d120f27b85d55adb5afcf2ee65b051c45ac26be16600"
+        "files": 74,
+        "digest": "sha256:01f7345c6c42b1fd1dbc6ffd460af807613187e6c92835c0782de71e4a6f14ca"
       },
       {
         "name": "probes",
@@ -85,7 +85,7 @@
         "digest": "sha256:adb2308be5f95a071f0f84f7fe9ecf0373a70c2f68d68729dd8ac81f39d58b69"
       }
     ],
-    "recorded": "2026-12-07"
+    "recorded": "2026-12-08"
   },
   "structure": "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)",
   "policy": [
@@ -113,8 +113,8 @@
       "dir": "examples/pilot-corpora/sysml-examples",
       "files": 99,
       "rejected": 0,
-      "elements": 39883,
-      "implied": 23269,
+      "elements": 39881,
+      "implied": 23268,
       "pilotElements": 40861,
       "pilotImplied": 0,
       "pilotDuplicates": 10940,
@@ -149,8 +149,8 @@
       "dir": "examples/spec-examples",
       "files": 511,
       "rejected": 37,
-      "elements": 11963,
-      "implied": 6810,
+      "elements": 11957,
+      "implied": 6807,
       "pilotElements": 15900,
       "pilotImplied": 0,
       "pilotDuplicates": 40,
@@ -171,11 +171,11 @@
     {
       "name": "examples",
       "dir": "examples",
-      "files": 73,
+      "files": 74,
       "rejected": 0,
-      "elements": 62009,
-      "implied": 36087,
-      "pilotElements": 64081,
+      "elements": 62854,
+      "implied": 36624,
+      "pilotElements": 64958,
       "pilotImplied": 0,
       "pilotDuplicates": 102917,
       "pilotFailed": 0
@@ -205,5 +205,5 @@
       "pilotFailed": 0
     }
   ],
-  "pilotRecords": "sha256:ffd969d38272b1cd187f85329093c301cce31e04858e8dba8a2500fe47f6031d"
+  "pilotRecords": "sha256:d0c481bb4db41277576b234bcdceac9dab0d3b84585b236fe5778ef398154569"
 }

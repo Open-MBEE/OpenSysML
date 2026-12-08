@@ -31,13 +31,31 @@ func (r *Resolver) LookupName(scope *symbols.Scope, name string) (*symbols.Symbo
 // imports are still consulted, so a perform statement's borrowed name does not
 // hide the action its owner inherits from its type.
 func (r *Resolver) walkUnqualifiedHiding(scope *symbols.Scope, name string, hide *refFilter) resolution {
+	return r.walkUnqualifiedReading(scope, name, hide, false)
+}
+
+// walkUnqualifiedReading is walkUnqualifiedHiding which, with started, reads a start marker as the
+// member it starts at as the namespace bearing it has it; one that has none does not bind the name.
+func (r *Resolver) walkUnqualifiedReading(scope *symbols.Scope, name string, hide *refFilter, started bool) resolution {
+	read := func(ns, sym *symbols.Symbol) (*symbols.Symbol, bool) {
+		if !started {
+			return sym, true
+		}
+		return r.startedMember(ns, sym, nil)
+	}
 	// Each namespace answers with all its memberships, inherited and imported ones
 	// too, before the one around it is asked (KerML 8.2.3.5.4).
 	for s := scope; s != nil; s = s.Parent() {
+		// marked: a start marker answered for name where s has no member it starts at.
+		marked := false
 		if sym, ok := r.localBinding(s, name, hide); ok {
-			return resolution{sym: sym, ok: true}
+			if sym, ok = read(r.scopeOwner(s), sym); ok {
+				return resolution{sym: sym, ok: true}
+			}
+			marked = true
 		}
 
+		// An accept's payload and an implicitly named parameter are features, never a marker.
 		if sym, ok := r.acceptPayload(s, name); ok && !hide.hides(sym) {
 			return resolution{sym: sym, ok: true}
 		}
@@ -49,28 +67,83 @@ func (r *Resolver) walkUnqualifiedHiding(scope *symbols.Scope, name string, hide
 		owner := r.scopeOwner(s)
 		sym, ok, missed := r.visibleMemberReading(owner, name, hide)
 		if ok {
-			return resolution{sym: sym, ok: true}
+			if sym, ok = read(owner, sym); ok {
+				return resolution{sym: sym, ok: true}
+			}
+			marked = true
+		}
+		if marked {
+			if sym, ok := r.memberBesideMarker(owner, name, hide); ok {
+				return resolution{sym: sym, ok: true}
+			}
 		}
 		// Only the imports of s itself were read: an owner may hold another namespace.
 		missed = missed && owner != nil && owner.Scope == s
 
 		if sym, ok := r.importedName(s, name, hide, missed); ok {
-			return resolution{sym: sym, ok: true}
+			if sym, ok = read(nil, sym); ok {
+				return resolution{sym: sym, ok: true}
+			}
 		}
 	}
 	if root := rootOf(scope); root != nil {
 		if sym, ok := r.localBinding(root, name, hide); ok {
-			return resolution{sym: sym, ok: true}
+			if sym, ok = read(nil, sym); ok {
+				return resolution{sym: sym, ok: true}
+			}
 		}
 	}
-	if sym, ok := r.nestedInRedefined(scope, name, hide); ok {
+	if sym, ok := r.nestedInRedefinedReading(scope, name, hide, started); ok {
 		return resolution{sym: sym, ok: true}
 	}
 	// Final fallback: check global index (cross-document top-level names)
 	if sym := r.lookupGlobalTop(scope, name); sym != nil && !hide.hides(sym) {
-		return resolution{sym: sym, ok: true}
+		if sym, ok := read(nil, sym); ok {
+			return resolution{sym: sym, ok: true}
+		}
 	}
 	return resolution{}
+}
+
+// memberReadingMarker is sym, which ns answered for name, as an alias or a subsetting target reads
+// it: a start marker is the member it starts at as ns has it, and one that starts at nothing ns has
+// binds no name there, so the member another source of ns contributes under name answers instead.
+// With outside, the name was read through ns from outside it, which names only a visible member.
+func (r *Resolver) memberReadingMarker(ns, sym *symbols.Symbol, name string, hide *refFilter, outside bool) (*symbols.Symbol, bool) {
+	if !symbols.IsFirstMarker(sym) {
+		return sym, sym != nil
+	}
+	if started, ok := r.startedMember(ns, sym, hide); ok {
+		return started, true
+	}
+	beside, ok := r.memberBesideMarker(ns, name, hide)
+	if !ok || (outside && !r.namedThroughNamespace(beside)) {
+		return nil, false
+	}
+	return beside, true
+}
+
+// memberBesideMarker is the member owner inherits under name from another source than the start
+// marker that answered for it.
+func (r *Resolver) memberBesideMarker(owner *symbols.Symbol, name string, hide *refFilter) (*symbols.Symbol, bool) {
+	all, ok := r.model.(contributedMembersLookuper)
+	if !ok || owner == nil {
+		return nil, false
+	}
+	for _, found := range hide.without(all.LookupContributedMembers(owner, name)) {
+		if !visibleAsInheritedMember(owner, found) {
+			continue
+		}
+		if symbols.IsFirstMarker(found) {
+			found, ok = r.startedMember(owner, found, nil)
+		} else {
+			found, ok = r.inheritedAsFrom(owner, found, hide)
+		}
+		if ok {
+			return found, true
+		}
+	}
+	return nil, false
 }
 
 // importedName finds name among the imports scope inherits, then its own.
