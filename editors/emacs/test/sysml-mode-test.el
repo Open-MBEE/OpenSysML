@@ -366,6 +366,12 @@
   (let ((comment "/*\n * One two three four five.\n *\n */\n"))
     (should (equal (sysml-test--filled comment " *\n */" 20) comment))))
 
+(ert-deftest sysml-mode-fills-a-comment-from-after-its-end ()
+  (should (equal (sysml-test--filled "doc /* one two three four five */\n" "\n" 20)
+                 "doc /* one two three\n     * four five */\n"))
+  (should (equal (sysml-test--filled "/* one\n * two three four five six */ part p;\n" "part" 20)
+                 "/* one two three\n * four five six */ part p;\n")))
+
 (ert-deftest sysml-mode-fills-one-list-item-of-a-comment ()
   (should (equal (sysml-test--filled
                   "/*

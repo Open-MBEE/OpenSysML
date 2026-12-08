@@ -461,14 +461,16 @@ clause whose keyword began a line above."
   "Regexp matching a comment line that starts a paragraph: a blank or list item.")
 
 (defun sysml--comment-at-point ()
-  "Return the syntax state inside the comment at point or on its line, or nil."
+  "Return the syntax state inside the comment at point or on its line, or nil.
+That is the comment the line starts in, else the first one opening on it."
   (let ((ppss (syntax-ppss)))
-    (if (nth 4 ppss)
-        ppss
-      (save-excursion
-        (forward-line 0)
-        (when (comment-search-forward (line-end-position) t)
-          (syntax-ppss))))))
+    (cond
+     ((nth 4 ppss) ppss)
+     ((nth 4 (setq ppss (syntax-ppss (line-beginning-position)))) ppss)
+     (t (save-excursion
+          (forward-line 0)
+          (when (comment-search-forward (line-end-position) t)
+            (syntax-ppss)))))))
 
 (defun sysml--comment-line-prefix ()
   "Return the prefix of the comment line at point, with a list mark blanked.
@@ -522,6 +524,7 @@ only the `/*' or `*/' are left as they are; text keeps its `/*' and `*/'."
     (save-excursion
       (save-restriction
         (narrow-to-region start end)
+        (forward-line 0)
         (when (zerop (forward-paragraph))
           (let* ((to (point))
                  (from (max opener (progn (backward-paragraph) (point))))
