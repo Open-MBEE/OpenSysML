@@ -67,6 +67,7 @@ type Totals struct {
 	Files                int           `json:"files"`
 	OursRefused          int           `json:"oursRefused"`
 	OursUnconvertible    int           `json:"oursUnconvertible"`
+	OursWithoutImplied   int           `json:"oursWithoutImplied"`
 	OursColliding        int           `json:"oursColliding"`
 	PilotFailed          int           `json:"pilotFailed"`
 	PilotLibraryElements int           `json:"pilotLibraryElements"`
@@ -97,6 +98,7 @@ type RootReport struct {
 	// document was converted alone and cross-file references stay unresolved.
 	OursSeparate         bool          `json:"oursSeparate,omitempty"`
 	OursUnconvertible    int           `json:"oursUnconvertible,omitempty"`
+	OursWithoutImplied   int           `json:"oursWithoutImplied,omitempty"`
 	OursColliding        int           `json:"oursColliding,omitempty"`
 	PilotLibraryElements int           `json:"pilotLibraryElements"`
 	Elements             ElementTotals `json:"elements"`
@@ -157,8 +159,8 @@ func renderText(report *Report, examples Examples, logs map[string]string) strin
 	fmt.Fprintf(&b, "exporter: %s\n\n", report.Exporter)
 	fmt.Fprintf(&b, "%s\n", headline(report))
 	t := report.Totals
-	fmt.Fprintf(&b, "ours refused %d files, could not convert %d alone and converted %d alone for declaring an element another file declares; pilot failed %d (those files left out of ours) and wrote %d library elements; type mismatches %d; unkeyed references %d; extension properties %d; duplicate copies ours %d pilot %d; ambiguous keys ours %d pilot %d; unkeyable elements ours %d pilot %d\n\n",
-		t.OursRefused, t.OursUnconvertible, t.OursColliding, t.PilotFailed, t.PilotLibraryElements, t.Elements.TypeMismatch,
+	fmt.Fprintf(&b, "ours refused %d files, could not convert %d alone, compared %d without their implied relationships and converted %d alone for declaring an element another file declares; pilot failed %d (those files left out of ours) and wrote %d library elements; type mismatches %d; unkeyed references %d; extension properties %d; duplicate copies ours %d pilot %d; ambiguous keys ours %d pilot %d; unkeyable elements ours %d pilot %d\n\n",
+		t.OursRefused, t.OursUnconvertible, t.OursWithoutImplied, t.OursColliding, t.PilotFailed, t.PilotLibraryElements, t.Elements.TypeMismatch,
 		t.UnkeyedReferences, t.ExtensionProperties, t.DuplicateElements.Ours, t.DuplicateElements.Pilot,
 		t.AmbiguousKeys.Ours, t.AmbiguousKeys.Pilot, t.UnkeyableElements.Ours, t.UnkeyableElements.Pilot)
 	b.WriteString("roots:\n")
@@ -172,6 +174,9 @@ func renderText(report *Report, examples Examples, logs map[string]string) strin
 		}
 		if root.OursUnconvertible > 0 {
 			notes = append(notes, fmt.Sprintf("%d unconvertible", root.OursUnconvertible))
+		}
+		if root.OursWithoutImplied > 0 {
+			notes = append(notes, fmt.Sprintf("%d without implied relationships", root.OursWithoutImplied))
 		}
 		note := ""
 		if len(notes) > 0 {

@@ -224,7 +224,7 @@ func TestKeyOursAddressesUnnamedElementsStructurally(t *testing.T) {
 		{"@id": "P_om2", "@type": "OwningMembership", "owner": map[string]any{"@id": "P"}, "owningRelatedElement": map[string]any{"@id": "P"}, "ownedRelatedElement": []any{map[string]any{"@id": "P_x"}}},
 		{"@id": "P_x", "@type": "LiteralInteger", "owner": map[string]any{"@id": "P"}, "value": 1.0},
 	}
-	elements, unkeyable := keyOurs(raw, "probe.sysml", map[string]int{}, nil)
+	elements, unkeyable := keyOurs(raw, "probe.sysml", nil, map[string]int{}, nil)
 	if len(unkeyable) != 0 {
 		t.Fatalf("unkeyable elements %v", unkeyable)
 	}
@@ -269,7 +269,7 @@ func TestKeyOursFilesOwnerlessTreesWithTheirReferrer(t *testing.T) {
 		{"@id": "Q", "@type": "Package", "qualifiedName": "Q", "sysx:sourceDocument": "b/q.sysml"},
 		{"@id": "Lost", "@type": "LiteralInteger", "value": 1.0},
 	}
-	elements, _ := keyOurs(raw, "", map[string]int{}, nil)
+	elements, _ := keyOurs(raw, "", nil, map[string]int{}, nil)
 	files := make(map[string]string, len(elements))
 	for _, e := range elements {
 		files[e.Key] = e.File
