@@ -324,6 +324,25 @@ func TestImplicitSubsettingsRefStep(t *testing.T) {
 	}
 }
 
+// A step a class owns is neither enclosed by a performance nor owned by an object: the owner is
+// no behavior, step or structure, so only checkStepSpecialization holds of it (KerML 8.3.4.6.3
+// checkStepEnclosedPerformanceSpecialization, checkStepOwnedPerformanceSpecialization).
+func TestImplicitSubsettingsClassOwnedStep(t *testing.T) {
+	m, root := buildModelWithStdlibNamedKind(t, "steps.kerml", source.KindKerML, `package K {
+		behavior Bh { step enc : Bh; }
+		class C { composite step st : Bh; step loose : Bh; }
+	}`)
+	for _, name := range []string{"K::C::st", "K::C::loose"} {
+		if got := m.ImplicitSubsettings(nestedSym(t, root, name)); len(got) != 0 {
+			t.Errorf("ImplicitSubsettings(%s) = %v, want none for a step a class owns", name, fqns(got))
+		}
+	}
+	got := m.ImplicitSubsettings(nestedSym(t, root, "K::Bh::enc"))
+	if len(got) != 1 || symbols.FQNOf(got[0]) != "Performances::Performance::enclosedPerformances" {
+		t.Errorf("ImplicitSubsettings(K::Bh::enc) = %v, want [Performances::Performance::enclosedPerformances]", fqns(got))
+	}
+}
+
 // A state's `entry`, `do` and `exit` actions are perform action usages, so referential: the state
 // encloses them, and none is its subaction or subperformance, the library's own included.
 func TestImplicitSubsettingsStateActions(t *testing.T) {

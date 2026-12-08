@@ -247,12 +247,13 @@ func ImplicitSubsettingCandidates(u NestedUsage, owner NestedOwner) []string {
 		if u.Composite {
 			return slices.Clone(stepFallbackFQNs)
 		}
-		// An Object (item, part, port) encloses no non-composite step; a
-		// performance or occurrence encloses it.
-		if ownerInItemFamily(owner) || ownerInPortFamily(owner) {
-			return nil
+		// Only a performance encloses a non-composite step: an object (item, part, port) or an
+		// occurrence that is neither owns it without enclosing it (KerML 8.3.4.6.3
+		// checkStepEnclosedPerformanceSpecialization).
+		if ownerInActionFamily(owner) || ownerKindIn(owner, nestedConstraintFamilyUsages, nestedConstraintFamilyDefs) {
+			return []string{stepFallbackFQNs[2]}
 		}
-		return []string{stepFallbackFQNs[2]}
+		return nil
 	}
 	return nil
 }
@@ -566,8 +567,6 @@ func (m *Model) stepNestedFQN(owner *symbols.Symbol, composite bool) string {
 			return stepFallbackFQNs[1]
 		}
 		return ""
-	case m.conformsByName(owner, occurrenceFQN):
-		return stepFallbackFQNs[2]
 	}
 	return ""
 }
