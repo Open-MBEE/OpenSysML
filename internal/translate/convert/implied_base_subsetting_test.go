@@ -77,3 +77,17 @@ func TestUnresolvedInvocationArgumentSubsetsThings(t *testing.T) {
 		t.Errorf("the argument's implied subsettings are %v, want one to Base::things", arguments)
 	}
 }
+
+// A view a view owns is a composite part of an item, so it subsets Items::Item::subparts beside
+// the view's own referential `subviews` (SysML 8.3.11 checkPartUsageSubpartSpecialization).
+func TestNestedViewSubsetsSubparts(t *testing.T) {
+	const model = "package P {\n    view def V {\n        view sub;\n    }\n}\n"
+	graph := impliedGraph(t, model, Options{IncludeImplied: true})
+	views := impliedSubsettedOf(graph, func(subject rdf.Term) bool {
+		name, _ := graph.Object(subject, rdf.SysML+"qualifiedName")
+		return name.Value == "P::V::sub"
+	})
+	if len(views) != 1 || !slices.Equal(views[0], []string{"Views::View::subviews", "Items::Item::subparts"}) {
+		t.Errorf("the nested view's implied subsettings are %v, want Views::View::subviews and Items::Item::subparts", views)
+	}
+}

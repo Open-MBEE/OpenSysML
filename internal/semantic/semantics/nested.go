@@ -27,19 +27,34 @@ func (m *Model) ImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
-// computeImplicitSubsettings derives ImplicitSubsettings' answer: at most one
-// library feature, the first whose rule the usage kind and its owner's kind
-// match, resolved to a symbol when the library declares it.
+// computeImplicitSubsettings derives ImplicitSubsettings' answer: the library feature of the first
+// rule the usage kind and its owner's kind match, and `subparts` beside it for a view's view.
 func (m *Model) computeImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbol {
-	fqn := m.nestedSubsettingFQN(sym)
-	if fqn == "" {
-		return nil
-	}
+	var out []*symbols.Symbol
 	// The rule names the library's feature, whatever a model namespace of its package's name declares.
-	if target := m.libraryElementByFQN(fqn); target != nil && target != sym {
-		return []*symbols.Symbol{target}
+	for _, fqn := range []string{m.nestedSubsettingFQN(sym), m.viewSubpartFQN(sym)} {
+		if fqn == "" {
+			continue
+		}
+		if target := m.libraryElementByFQN(fqn); target != nil && target != sym && !slices.Contains(out, target) {
+			out = append(out, target)
+		}
 	}
-	return nil
+	return out
+}
+
+// viewSubpartFQN is `Items::Item::subparts` for a composite view a view owns: a part of
+// an item, which the view's own referential feature does not state (SysML 8.3.11 checkPartUsageSubpartSpecialization).
+func (m *Model) viewSubpartFQN(sym *symbols.Symbol) string {
+	usage, ok := sym.Decl.(*ast.Usage)
+	if !ok || usage.Kind != ast.UsageView || usage.IsVariant || sym.OwnerScope == nil || sym.OwnerScope.Owner() == nil {
+		return ""
+	}
+	owner, ok := nestedOwnerOf(sym.OwnerScope.Owner())
+	if !ok || !ownerInViewFamily(owner) || !m.EffectiveIsComposite(sym) {
+		return ""
+	}
+	return "Items::Item::subparts"
 }
 
 // nestedSubsettingFQN is the qualified name of the library feature the rules say sym implicitly
