@@ -79,3 +79,10 @@ func TestImportOfALoadedRootOfALibraryNamePassesOnItsOwnImportsAlone(t *testing.
 		namedCounts(t, ws, visibility+" import", map[string]int{"M::LengthValue": count, "M::Own": 1, "M::SpeedValue": 0})
 	}
 }
+
+// A loaded root named as a library package's short name is the one an import of that name reads.
+func TestImportOfALoadedRootOfALibraryShortNameIsRead(t *testing.T) {
+	ws := NewWorkspace()
+	ws.Open("file:///a.sysml", []byte("package USCU { part def Own; } package M { public import USCU::*; }"), 1)
+	namedCounts(t, ws, "short name", map[string]int{"M::Own": 1, "USCU::Own": 1, "M::'ft'": 0})
+}
