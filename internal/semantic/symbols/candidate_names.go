@@ -614,7 +614,7 @@ func (idx *Index) loadedDocument(doc string) bool {
 
 // withoutReplaced drops from the members of prefix those only a library declares or brings
 // there, when a loaded declaration replaces the library's of prefix's root namespace.
-func (idx *Index) withoutReplaced(prefix string, children []*Symbol) []*Symbol {
+func (idx *Index) withoutReplaced(prefix string, children []*Symbol, all bool) []*Symbol {
 	if !idx.rootReplaced(prefix) {
 		return children
 	}
@@ -623,8 +623,8 @@ func (idx *Index) withoutReplaced(prefix string, children []*Symbol) []*Symbol {
 			return !idx.loadedDocument(child.DocName)
 		}
 		for _, name := range []string{MemberName(child), child.ShortName} {
-			for doc := range idx.reexportDocs.at(reexportKey{fqn: joinFQN(prefix, name), sym: child}) {
-				if name != "" && idx.loadedDocument(doc) {
+			for doc, claim := range idx.reexportDocs.at(reexportKey{fqn: joinFQN(prefix, name), sym: child}) {
+				if name != "" && idx.loadedDocument(doc) && (all || claim.public) {
 					return false
 				}
 			}

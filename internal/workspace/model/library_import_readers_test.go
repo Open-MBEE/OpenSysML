@@ -69,3 +69,13 @@ func TestImportThroughALoadedPackageReexportingALibraryNamespaceIsRead(t *testin
 		" package N { public import W::KeyDecisionPoints::*; }"), 1)
 	namedCounts(t, ws, "re-exported library namespace", map[string]int{"M::ProgramKDP0": 1, "N::UncoupledAndLooselyCoupledProgram": 1})
 }
+
+// What a loaded root of a library name imports is passed on as the loaded package imports it:
+// privately it stays inside, though the library's package of the name imports it publicly.
+func TestImportOfALoadedRootOfALibraryNamePassesOnItsOwnImportsAlone(t *testing.T) {
+	for visibility, count := range map[string]int{"private": 0, "public": 1} {
+		ws := NewWorkspace()
+		ws.Open("file:///a.sysml", []byte("package ISQ { "+visibility+" import ISQBase::*; part def Own; } package M { public import ISQ::*; }"), 1)
+		namedCounts(t, ws, visibility+" import", map[string]int{"M::LengthValue": count, "M::Own": 1, "M::SpeedValue": 0})
+	}
+}

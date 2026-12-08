@@ -1938,6 +1938,11 @@ func (idx *Index) routesOnward(importer string, cycle []string, direct []gateRou
 	if len(claims) == 0 {
 		return direct
 	}
+	// A library's imports into a root namespace a loaded declaration replaces are not followed.
+	if idx.rootReplaced(sourceFQN) {
+		claims = maps.Clone(claims)
+		maps.DeleteFunc(claims, func(doc string, _ *reexportClaim) bool { return !idx.loadedDocument(doc) })
+	}
 	// The importing namespace is outside the one it imports from, so only that
 	// one's public routes reach it, unless it is an `import all`.
 	var out []gateRoute
@@ -3143,7 +3148,7 @@ func (idx *Index) importedChildren(prefix string, all bool) []*Symbol {
 	} else {
 		children = idx.LookupDirectChildrenFrom(prefix, "")
 	}
-	children = idx.withoutReplaced(prefix, children)
+	children = idx.withoutReplaced(prefix, children, all)
 	// Which children prefix declares, asked once each: the rest an import brought.
 	declared := make([]bool, len(children))
 	owns := 0
