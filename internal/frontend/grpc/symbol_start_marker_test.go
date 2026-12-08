@@ -588,3 +588,32 @@ func TestSymbolOfAMaskedStartMarkerNameReadsTheOtherGeneralsMember(t *testing.T)
 		}
 	}
 }
+
+// A masked start marker a type inherits through one general leaves the member another general
+// contributes under that name, whichever general is written first.
+func TestSymbolOfAMaskedStartMarkerNameInheritedOneLevelDownReadsTheOtherGeneralsMember(t *testing.T) {
+	const base = `action def Base { action a; } action def Mid :> Base { first a; } action def Other { action a; } `
+	for _, d := range []string{
+		`action def D :> Base { action b :>> Base::a; }`,
+		`action def D :> Mid { action b :>> Base::a; }`,
+		`action def D :> Base { first a; action b :>> Base::a; }`,
+	} {
+		model := base + d + ` action def I1 :> D, Other { } action def I2 :> Other, D { }
+			alias e1 for I1::a; alias e2 for I2::a;
+			action c1 :> I1::a; action c2 :> I2::a; ref action q1 :> I1::a; action r1 :>> I1::a;`
+		r, unresolved := parseReadingUnresolved(t, model)
+		if len(unresolved) > 0 {
+			t.Errorf("%s\n\tunresolved %q, want none", d, unresolved)
+		}
+		for _, name := range []string{"P::I1::a", "P::I2::a", "P::e1", "P::e2"} {
+			if got := r.qualifiedSymbol(name); got != "P::Other::a" {
+				t.Errorf("%s\n\t%s = %q, want P::Other::a", d, name, got)
+			}
+		}
+		for _, feature := range []string{"P::c1", "P::c2", "P::q1", "P::r1"} {
+			if got := r.subsetted(feature); !slices.Equal(got, []string{"P::Other::a"}) {
+				t.Errorf("%s\n\t%s subsets %q, want P::Other::a", d, feature, got)
+			}
+		}
+	}
+}

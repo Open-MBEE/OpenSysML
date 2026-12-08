@@ -153,6 +153,8 @@ package P {
     action def D2 :> Other, Mid { action b :>> Base::a; }
     action def D3 :> Base, Other { first a; action b :>> Base::a; }
     action def D4 :> Mid { action b :>> Base::a; }
+    action def I1 :> D4, Other { }
+    action def I2 :> Other, D4 { }
     action def MidS { first start; }
     action def OtherS { action start; }
     action def PlainS :> OtherS { action s :>> Actions::Action::start; }
@@ -165,6 +167,8 @@ package P {
 		{"P::D2::a", "Element: P::Other::a (actionUsage)"},
 		{"P::D3::a", "Element: P::Other::a (actionUsage)"},
 		{"P::D4::a", "error: unresolved reference: P::D4::a"},
+		{"P::I1::a", "Element: P::Other::a (actionUsage)"},
+		{"P::I2::a", "Element: P::Other::a (actionUsage)"},
 		{"P::PlainS::start", "Element: P::OtherS::start (actionUsage)"},
 		{"P::DS::start", "Element: P::OtherS::start (actionUsage)"},
 	})
