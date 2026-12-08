@@ -88,36 +88,38 @@ func duplicateLibraries(idx *symbols.Index, displaced map[string]bool, standsFor
 	}
 	var dups []duplicate
 	for _, name := range order {
-		syms := withoutReplaced(idx, name, byName[name], standsFor)
-		if len(syms) < 2 {
-			continue
-		}
-		used := usedDeclaration(idx, name, syms)
-		d := duplicate{name: name, used: used}
-		seen := map[string]bool{used.DocName: true}
-		for _, sym := range syms {
-			if !seen[sym.DocName] {
-				seen[sym.DocName] = true
-				d.shadowed = append(d.shadowed, sym)
+		for _, syms := range apartFromReplaced(idx, name, byName[name], standsFor) {
+			if len(syms) < 2 {
+				continue
 			}
-		}
-		if len(d.shadowed) > 0 {
-			dups = append(dups, d)
+			used := usedDeclaration(idx, name, syms)
+			d := duplicate{name: name, used: used}
+			seen := map[string]bool{used.DocName: true}
+			for _, sym := range syms {
+				if !seen[sym.DocName] {
+					seen[sym.DocName] = true
+					d.shadowed = append(d.shadowed, sym)
+				}
+			}
+			if len(d.shadowed) > 0 {
+				dups = append(dups, d)
+			}
 		}
 	}
 	return group(idx, dups)
 }
 
-// withoutReplaced drops the library's declarations of name where a loaded document declares the
-// root too: the loaded one replaces them, which is the replacement notice's to report.
-func withoutReplaced(idx *symbols.Index, name string, syms []*symbols.Symbol, standsFor map[string]string) []*symbols.Symbol {
+// apartFromReplaced splits the library's declarations of name from the loaded ones where a loaded
+// document declares the root too: the replacement is the notice's to report, each side's copies are not.
+func apartFromReplaced(idx *symbols.Index, name string, syms []*symbols.Symbol, standsFor map[string]string) [][]*symbols.Symbol {
 	bundled := func(sym *symbols.Symbol) bool {
 		return idx.IsLibraryDocument(sym.DocName) && !idx.LibraryDocumentOf(sym.DocName).StandIn && standsFor[sym.DocName] == ""
 	}
-	if !slices.ContainsFunc(idx.LookupQualified(name), func(sym *symbols.Symbol) bool { return !bundled(sym) }) {
-		return syms
+	loaded := func(sym *symbols.Symbol) bool { return !bundled(sym) }
+	if !slices.ContainsFunc(idx.LookupQualified(name), loaded) {
+		return [][]*symbols.Symbol{syms}
 	}
-	return slices.DeleteFunc(slices.Clone(syms), bundled)
+	return [][]*symbols.Symbol{slices.DeleteFunc(slices.Clone(syms), loaded), slices.DeleteFunc(slices.Clone(syms), bundled)}
 }
 
 // usedDeclaration is the declaration of name a qualified reference resolves to:

@@ -72,3 +72,39 @@ func TestDuplicateLibrariesReportsALibraryPathHoldingTwoCopies(t *testing.T) {
 		t.Error("the finding is on the library file, not on the model")
 	}
 }
+
+// Two library-path copies of a library package stay declared twice when a loaded package
+// replaces them: the replacement is the notice's, the two copies are still one too many.
+func TestDuplicateLibrariesKeepsLibraryPathCopiesUnderAReplacement(t *testing.T) {
+	bundled := model.NewWorkspace()
+	dir := t.TempDir()
+	write := func(name string, content []byte) {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, content, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range bundled.LibraryNames() {
+		write(name, bundled.LibraryDocument(name).Content)
+	}
+	write("Foo.sysml", []byte("library package Foo { part def A; }"))
+	write("copy/Foo.sysml", []byte("library package Foo { part def B; }"))
+	t.Setenv(libs.LibraryPathEnvVar, dir)
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+
+	for _, loaded := range []string{"package Foo { part def C; }", "library package Foo { part def C; }"} {
+		ws := model.NewWorkspace()
+		ws.Open("/ws/foo.sysml", []byte(loaded), 1)
+		got := ws.WorkspaceFindings()
+		twice := declaredTwice(got)
+		if len(twice) != 1 || twice[0].Document != "copy/Foo.sysml" || twice[0].Used != "Foo.sysml" || !twice[0].Library {
+			t.Errorf("%s: declared-twice findings = %+v, want one on copy/Foo.sysml with Foo.sysml used", loaded, twice)
+		}
+		if len(got) != 2 || got[1].Diagnostic.Code != checkws.CodeLibraryReplaced || got[1].Document != "/ws/foo.sysml" {
+			t.Errorf("%s: findings = %+v, want the two copies and the notice on the loaded package", loaded, got)
+		}
+	}
+}
