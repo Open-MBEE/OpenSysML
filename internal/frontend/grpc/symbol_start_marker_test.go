@@ -1,6 +1,8 @@
 package grpc
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
@@ -208,6 +210,53 @@ func TestSymbolOfARepeatedStartMarkerNameReadsTheMember(t *testing.T) {
 			if got := r.readAs(c.id, lookup, "owner").GetElement().GetQualifiedName(); got != c.want {
 				t.Errorf("element %s (%v) = %q, want %q", c.id, lookup, got, c.want)
 			}
+		}
+	}
+}
+
+// An alias for a start marker's name in a type that redefined the started member under another
+// name targets nothing, and reads as any alias whose target is unresolved.
+func TestSymbolOfAnAliasForARedefinedStartMarkerNameIsUnresolved(t *testing.T) {
+	const inherited = `action def Base { action a; } action def Mid :> Base { first a; } `
+	for _, c := range []struct{ model, target string }{
+		{inherited + `action def D :> Mid { action c; } alias e for D::nothing;`, "D::nothing"},
+		{inherited + `action def D :> Mid { action b :>> Base::a; } alias e for D::a;`, "D::a"},
+		{inherited + `action def D :> Mid { action b :>> a; } alias e for D::a;`, "D::a"},
+		{`action def Mid { first start; } action def D :> Mid { action s :>> Actions::Action::start; } alias e for D::start;`, "D::start"},
+		{inherited + `action def D :> Mid { action b :>> a; } package Q { alias e for D::a; }`, "D::a"},
+	} {
+		srv := mustNewService(t, 10)
+		parsed, err := srv.ParseFile(t.Context(), &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: "package P { " + c.model + " }"}})
+		if err != nil {
+			t.Fatalf("ParseFile: %v", err)
+		}
+		var errors []string
+		for _, d := range parsed.Diagnostics {
+			if d.Severity == "error" {
+				errors = append(errors, d.Message)
+			}
+		}
+		if want := "unresolved reference: " + c.target; !slices.Equal(errors, []string{want}) {
+			t.Errorf("%s\n\terrors = %q, want only %q", c.model, errors, want)
+		}
+		id := "P::e"
+		if strings.Contains(c.model, "package Q") {
+			id = "P::Q::e"
+		}
+		r := &elementPropertiesReader{t: t, srv: srv, hash: parsed.ModelHash}
+		// Read by no lookup kind, an alias is its own Membership whatever it names.
+		if own, err := srv.GetSymbol(t.Context(), &pb.GetSymbolRequest{ModelHash: parsed.ModelHash, SymbolId: id}); err != nil || own.GetSymbol().GetId() != id {
+			t.Errorf("%s\n\tsymbol %s = %q, error %q %v, want the alias Membership", c.model, id, own.GetSymbol().GetId(), own.GetError(), err)
+		}
+		resp, err := srv.GetSymbol(t.Context(), &pb.GetSymbolRequest{ModelHash: parsed.ModelHash, SymbolId: id, Lookup: pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME})
+		if err != nil {
+			t.Fatalf("GetSymbol(%s): %v", id, err)
+		}
+		if resp.GetSymbol() != nil || resp.Error != "symbol not found: "+id {
+			t.Errorf("%s\n\t%s = %q, error %q, want symbol not found", c.model, id, resp.GetSymbol().GetId(), resp.Error)
+		}
+		if got := r.readAs(id, pb.LookupKind_LOOKUP_KIND_UNSPECIFIED, "owner").GetElement(); got.GetQualifiedName() != id || got.GetMetaclass() != "Membership" {
+			t.Errorf("%s\n\telement %s = %q (%s), want the alias Membership", c.model, id, got.GetQualifiedName(), got.GetMetaclass())
 		}
 	}
 }

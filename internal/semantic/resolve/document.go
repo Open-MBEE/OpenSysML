@@ -92,7 +92,7 @@ func (r *Resolver) resolveNamespaceDecl(scope *symbols.Scope, decl ast.Node) boo
 		}
 		return true
 	case *ast.Alias:
-		r.ResolveQualified(scope, d.For)
+		r.resolveAliasFor(scope, d.For)
 		return true
 	case *ast.RelationshipMember:
 		// Both ends of a keyword-first relationship name elements, in the scope

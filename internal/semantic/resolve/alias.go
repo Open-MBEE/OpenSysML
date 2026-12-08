@@ -120,12 +120,17 @@ func (r *Resolver) AliasTarget(sym *symbols.Symbol) (*symbols.Symbol, bool) {
 	if !ok || al.For == nil {
 		return nil, false
 	}
-	scope := aliasScope(sym)
-	target, ok := r.ResolveQualified(scope, al.For)
-	if ok && symbols.IsFirstMarker(target) {
-		return r.startedMember(r.namespaceReached(scope, al.For, target), target, nil)
-	}
-	return target, ok
+	return r.resolveAliasFor(aliasScope(sym), al.For)
+}
+
+// resolveAliasFor resolves the target reference an alias declares, read from scope. A `first x;`
+// start marker bears the name of the member it starts at and is no member of that name, so a
+// target naming one reads that member as the namespace named has it, and names nothing where
+// that namespace has none.
+func (r *Resolver) resolveAliasFor(scope *symbols.Scope, qn *ast.QualifiedName) (*symbols.Symbol, bool) {
+	defer func(outer *ast.QualifiedName) { r.aliasFor = outer }(r.aliasFor)
+	r.aliasFor = qn
+	return r.ResolveQualified(scope, qn)
 }
 
 // namespaceReached is the namespace qn, resolved from scope, reached found as a member of:

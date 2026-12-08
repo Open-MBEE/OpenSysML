@@ -29,6 +29,12 @@ func (r *Resolver) walkQualified(scope *symbols.Scope, qn *ast.QualifiedName, hi
 		if res.ok {
 			res.sym = r.resolvedPart(qn, 0, res.sym)
 		}
+		if res.ok && r.aliasFor == qn && symbols.IsFirstMarker(res.sym) {
+			res.sym, res.ok = r.startedMember(r.namespaceReached(scope, qn, res.sym), res.sym, nil)
+			if res.ok {
+				res.sym = r.resolvedPart(qn, 0, res.sym)
+			}
+		}
 		if !res.ok || r.AliasNamesNothing(res.sym) {
 			r.unresolved(scope, qn)
 			return resolution{nil, false}
@@ -95,6 +101,12 @@ func (r *Resolver) walkQualifiedTail(scope *symbols.Scope, qn *ast.QualifiedName
 		all, ok = r.qualifiedSegment(scope, qn, cur, i, hide)
 		if !ok {
 			return resolution{nil, false}
+		}
+		if i == last && r.aliasFor == qn {
+			if all = r.startMarkerMembers(cur, all, hide); len(all) == 0 {
+				r.unresolvedMember(scope, qn, cur, i)
+				return resolution{nil, false}
+			}
 		}
 		if len(all) > 1 && !(i == last && r.invocationNames[qn]) {
 			r.ambiguous(qn, len(all))
