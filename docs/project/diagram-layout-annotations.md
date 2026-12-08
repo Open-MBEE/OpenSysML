@@ -65,6 +65,7 @@ library package DiagramLayout {
         attribute showConstraints : ScalarValues::Boolean[0..1];
         attribute showItems : ScalarValues::Boolean[0..1];
         attribute showActions : ScalarValues::Boolean[0..1];
+        attribute showKeyword : ScalarValues::Boolean[0..1];
     }
 
     metadata def Route {
@@ -82,6 +83,7 @@ library package DiagramLayout {
         attribute fill : ScalarValues::String[0..1];
         attribute line : ScalarValues::String[0..1];
         attribute text : ScalarValues::String[0..1];
+        attribute lineWidth : ScalarValues::Real[0..1];
         attribute font : ScalarValues::String[0..1];
         attribute fontSize : ScalarValues::Real[0..1];
         attribute bold : ScalarValues::Boolean[0..1];
@@ -111,7 +113,8 @@ library package DiagramLayout {
 `Layout`, `Route` and `Canvas` say where things are; `Style`, `Note` and `Picture` say how things
 look and what is drawn beside them, the other things a tool's own drawing of a diagram carries that
 the model does not. A `Style` applies to whatever a rendering draws as a node or an edge — the colours
-as `"#RRGGBB"`, the font by family name, its size in points — each attribute optional, so a
+as `"#RRGGBB"`, the thickness of its outline or line (`lineWidth`, a positive number of points), the
+font by family name, its size in points — each attribute optional, so a
 symbol coloured by hand states its fill and nothing else, and the drawing style supplies the
 rest. A `Note` is a comment box: its text, the top-left corner of its box and an optional size,
 in the units of `Layout`; `metadata Note about X { … }` in a view anchors it to `X` with a dashed
@@ -346,7 +349,13 @@ the compartments of those kinds. A hidden compartment's members are neither list
 box nor counted among the rows its stated size clips; the folding notice counts them apart
 (`9 node(s) without a position: 7 drawn as compartment rows of the node above them, 2 in
 compartments its Layout hides left undrawn`). The SysML v1 migrator writes them from a
-Cameo symbol's `SUPPRESS_*` properties (see [migrating from SysML v1](../guide/11-migrating-from-sysml-v1.md#publishing-a-migrated-document-with-cameo-style-diagrams)). Where a view's body states two `about` annotations of one
+Cameo symbol's `SUPPRESS_*` properties (see [migrating from SysML v1](../guide/11-migrating-from-sysml-v1.md#publishing-a-migrated-document-with-cameo-style-diagrams)).
+`showKeyword = false` hides the keyword line of the box instead, the kind in guillemets
+(`«part def»`), so the element's name heads it; it is scoped and combined as the compartment
+switches are, and like them needs no position (`metadata Layout about engine { showKeyword = false; }`).
+Every graph form and the VS Code panel draw the box without the line, the text form marks the
+node `keyword hidden`, and the structured results carry the flag (`keywordHidden` on an
+`opensysml/render` node, `keyword_hidden` on a gRPC `RenderGeometry`). Where a view's body states two `about` annotations of one
 kind for one element, the first in declaration order applies and the second is a warning.
 
 With no view — a `#tree`, `#interconnection:X`, `#case` or `#mixed` pseudo-view, and the
@@ -575,7 +584,7 @@ reads a feature rather than a literal is already an error of the type tier
 | `plantuml` | Not representable | A node's colours as `#fill;line:line;text:text`; drawable pictures are counted in the `' not represented:` notice, and refused pictures receive a separate reasoned notice | The node set and edge set the `dot` form draws, as above |
 | `d2` | Not representable | A node's colours as `style: { fill; stroke; font-color }`, a stated font size as `font-size`, bold and italic as `bold`/`italic`; a font family, notes and drawable pictures are counted in the `# not represented:` notice, and refused pictures receive a separate reasoned notice | The node set and edge set the `dot` form draws, as above; geometry survives as `# canvas:`, `# layout:` and `# route:` comments |
 | `markdown` (table) | n/a | n/a | — |
-| LSP `opensysml/render` | Structured | Optional `style` (`fill`, `line`, `text`, `font`, `fontSize`, `bold`, `italic`) on a node or an edge; notes reach the client only through the DOT it asks for; refused pictures contribute reasoned entries to `notices` | Optional `x`, `y`, `width`, `height`, `collapsed` on a node, `route` on an edge, `canvas` on the result — see [the LSP reference](../reference/lsp.md). |
+| LSP `opensysml/render` | Structured | Optional `style` (`fill`, `line`, `text`, `lineWidth`, `font`, `fontSize`, `bold`, `italic`) on a node or an edge; notes reach the client only through the DOT it asks for; refused pictures contribute reasoned entries to `notices` | Optional `x`, `y`, `width`, `height`, `collapsed` on a node, `route` on an edge, `canvas` on the result — see [the LSP reference](../reference/lsp.md). |
 
 Numbers print in their shortest exact form (`strconv.FormatFloat(v, 'f', -1, 64)`), so
 `120` stays `120` and `12.5` stays `12.5`. A model without layout annotations produces

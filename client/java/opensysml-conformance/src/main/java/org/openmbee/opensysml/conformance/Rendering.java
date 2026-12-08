@@ -1078,7 +1078,8 @@ final class Rendering {
                           .setHeight(geometry.height())
                           .setHasSize(geometry.hasSize())
                           .setCollapsed(geometry.collapsed())
-                          .setUnplaced(geometry.unplaced())));
+                          .setUnplaced(geometry.unplaced())
+                          .setKeywordHidden(geometry.keywordHidden())));
       node.style().ifPresent(style -> rendered.setStyle(style(style)));
       response.addNodes(rendered);
     }
@@ -1151,6 +1152,7 @@ final class Rendering {
         .setFontSize(style.fontSize())
         .setBold(style.bold())
         .setItalic(style.italic())
+        .setLineWidth(style.lineWidth())
         .build();
   }
 

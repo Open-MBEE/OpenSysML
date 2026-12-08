@@ -18899,7 +18899,9 @@ type RenderGeometry struct {
 	HasSize   bool                   `protobuf:"varint,5,opt,name=has_size,json=hasSize,proto3" json:"has_size,omitempty"`
 	Collapsed bool                   `protobuf:"varint,6,opt,name=collapsed,proto3" json:"collapsed,omitempty"`
 	// The layout places nothing (it only folds or hides): x and y carry no position.
-	Unplaced      bool `protobuf:"varint,7,opt,name=unplaced,proto3" json:"unplaced,omitempty"`
+	Unplaced bool `protobuf:"varint,7,opt,name=unplaced,proto3" json:"unplaced,omitempty"`
+	// The node's Layout hides its keyword line (showKeyword = false): its name heads its box.
+	KeywordHidden bool `protobuf:"varint,8,opt,name=keyword_hidden,json=keywordHidden,proto3" json:"keyword_hidden,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -18983,6 +18985,13 @@ func (x *RenderGeometry) GetUnplaced() bool {
 	return false
 }
 
+func (x *RenderGeometry) GetKeywordHidden() bool {
+	if x != nil {
+		return x.KeywordHidden
+	}
+	return false
+}
+
 // RenderCanvas is the rendering's drawing surface.
 type RenderCanvas struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -19054,14 +19063,16 @@ func (x *RenderCanvas) GetHasSize() bool {
 
 // RenderStyle is the optional styling of a node or edge.
 type RenderStyle struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Fill          string                 `protobuf:"bytes,1,opt,name=fill,proto3" json:"fill,omitempty"`
-	Line          string                 `protobuf:"bytes,2,opt,name=line,proto3" json:"line,omitempty"`
-	Text          string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
-	Font          string                 `protobuf:"bytes,4,opt,name=font,proto3" json:"font,omitempty"`
-	FontSize      float64                `protobuf:"fixed64,5,opt,name=font_size,json=fontSize,proto3" json:"font_size,omitempty"`
-	Bold          bool                   `protobuf:"varint,6,opt,name=bold,proto3" json:"bold,omitempty"`
-	Italic        bool                   `protobuf:"varint,7,opt,name=italic,proto3" json:"italic,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Fill     string                 `protobuf:"bytes,1,opt,name=fill,proto3" json:"fill,omitempty"`
+	Line     string                 `protobuf:"bytes,2,opt,name=line,proto3" json:"line,omitempty"`
+	Text     string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	Font     string                 `protobuf:"bytes,4,opt,name=font,proto3" json:"font,omitempty"`
+	FontSize float64                `protobuf:"fixed64,5,opt,name=font_size,json=fontSize,proto3" json:"font_size,omitempty"`
+	Bold     bool                   `protobuf:"varint,6,opt,name=bold,proto3" json:"bold,omitempty"`
+	Italic   bool                   `protobuf:"varint,7,opt,name=italic,proto3" json:"italic,omitempty"`
+	// The thickness of the outline, or of an edge's line, in points; 0 when unstated.
+	LineWidth     float64 `protobuf:"fixed64,8,opt,name=line_width,json=lineWidth,proto3" json:"line_width,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -19143,6 +19154,13 @@ func (x *RenderStyle) GetItalic() bool {
 		return x.Italic
 	}
 	return false
+}
+
+func (x *RenderStyle) GetLineWidth() float64 {
+	if x != nil {
+		return x.LineWidth
+	}
+	return 0
 }
 
 // RenderPoint is a route waypoint on the rendering's canvas.
@@ -22782,7 +22800,7 @@ const file_sysml_proto_rawDesc = "" +
 	"\x05style\x18\n" +
 	" \x01(\v2\x12.sysml.RenderStyleR\x05style\x12\x1d\n" +
 	"\n" +
-	"element_id\x18\v \x01(\tR\telementId\"\xaf\x01\n" +
+	"element_id\x18\v \x01(\tR\telementId\"\xd6\x01\n" +
 	"\x0eRenderGeometry\x12\f\n" +
 	"\x01x\x18\x01 \x01(\x01R\x01x\x12\f\n" +
 	"\x01y\x18\x02 \x01(\x01R\x01y\x12\x14\n" +
@@ -22790,12 +22808,13 @@ const file_sysml_proto_rawDesc = "" +
 	"\x06height\x18\x04 \x01(\x01R\x06height\x12\x19\n" +
 	"\bhas_size\x18\x05 \x01(\bR\ahasSize\x12\x1c\n" +
 	"\tcollapsed\x18\x06 \x01(\bR\tcollapsed\x12\x1a\n" +
-	"\bunplaced\x18\a \x01(\bR\bunplaced\"k\n" +
+	"\bunplaced\x18\a \x01(\bR\bunplaced\x12%\n" +
+	"\x0ekeyword_hidden\x18\b \x01(\bR\rkeywordHidden\"k\n" +
 	"\fRenderCanvas\x12\x12\n" +
 	"\x04unit\x18\x01 \x01(\tR\x04unit\x12\x14\n" +
 	"\x05width\x18\x02 \x01(\x01R\x05width\x12\x16\n" +
 	"\x06height\x18\x03 \x01(\x01R\x06height\x12\x19\n" +
-	"\bhas_size\x18\x04 \x01(\bR\ahasSize\"\xa6\x01\n" +
+	"\bhas_size\x18\x04 \x01(\bR\ahasSize\"\xc5\x01\n" +
 	"\vRenderStyle\x12\x12\n" +
 	"\x04fill\x18\x01 \x01(\tR\x04fill\x12\x12\n" +
 	"\x04line\x18\x02 \x01(\tR\x04line\x12\x12\n" +
@@ -22803,7 +22822,9 @@ const file_sysml_proto_rawDesc = "" +
 	"\x04font\x18\x04 \x01(\tR\x04font\x12\x1b\n" +
 	"\tfont_size\x18\x05 \x01(\x01R\bfontSize\x12\x12\n" +
 	"\x04bold\x18\x06 \x01(\bR\x04bold\x12\x16\n" +
-	"\x06italic\x18\a \x01(\bR\x06italic\")\n" +
+	"\x06italic\x18\a \x01(\bR\x06italic\x12\x1d\n" +
+	"\n" +
+	"line_width\x18\b \x01(\x01R\tlineWidth\")\n" +
 	"\vRenderPoint\x12\f\n" +
 	"\x01x\x18\x01 \x01(\x01R\x01x\x12\f\n" +
 	"\x01y\x18\x02 \x01(\x01R\x01y\"F\n" +

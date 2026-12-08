@@ -2379,6 +2379,7 @@
 [OSML0001]OpenMBEE.OpenSysML.ViewGeometry.Equals(OpenMBEE.OpenSysML.ViewGeometry? other) -> bool
 [OSML0001]OpenMBEE.OpenSysML.ViewGeometry.HasSize.get -> bool
 [OSML0001]OpenMBEE.OpenSysML.ViewGeometry.Height.get -> double
+[OSML0001]OpenMBEE.OpenSysML.ViewGeometry.KeywordHidden.get -> bool
 [OSML0001]OpenMBEE.OpenSysML.ViewGeometry.Unplaced.get -> bool
 [OSML0001]OpenMBEE.OpenSysML.ViewGeometry.Width.get -> double
 [OSML0001]OpenMBEE.OpenSysML.ViewGeometry.X.get -> double
@@ -2439,6 +2440,7 @@
 [OSML0001]OpenMBEE.OpenSysML.ViewStyle.FontSize.get -> double
 [OSML0001]OpenMBEE.OpenSysML.ViewStyle.Italic.get -> bool
 [OSML0001]OpenMBEE.OpenSysML.ViewStyle.Line.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.ViewStyle.LineWidth.get -> double
 [OSML0001]OpenMBEE.OpenSysML.ViewStyle.Text.get -> string!
 [OSML0001]abstract OpenMBEE.OpenSysML.QueryConstraint.Equals(OpenMBEE.OpenSysML.QueryConstraint? other) -> bool
 [OSML0001]const OpenMBEE.OpenSysML.ViewNotation.All = "all" -> string!

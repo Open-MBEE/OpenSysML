@@ -1539,6 +1539,7 @@ func (c *pkgClient) renderView(ctx context.Context, request protoreflect.Message
 			converted.Geometry = &pb.RenderGeometry{
 				X: node.Geometry.X, Y: node.Geometry.Y, Width: node.Geometry.Width, Height: node.Geometry.Height,
 				HasSize: node.Geometry.HasSize, Collapsed: node.Geometry.Collapsed,
+				KeywordHidden: node.Geometry.KeywordHidden,
 			}
 		}
 		converted.Style = renderStyleToProto(node.Style)
@@ -1603,7 +1604,7 @@ func renderStyleToProto(style *opensysml.RenderStyle) *pb.RenderStyle {
 	}
 	return &pb.RenderStyle{
 		Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font, FontSize: style.FontSize,
-		Bold: style.Bold, Italic: style.Italic,
+		Bold: style.Bold, Italic: style.Italic, LineWidth: style.LineWidth,
 	}
 }
 

@@ -4886,6 +4886,9 @@ pub struct RenderGeometry {
     /// The layout places nothing (it only folds or hides): x and y carry no position.
     #[prost(bool, tag="7")]
     pub unplaced: bool,
+    /// The node's Layout hides its keyword line (showKeyword = false): its name heads its box.
+    #[prost(bool, tag="8")]
+    pub keyword_hidden: bool,
 }
 /// RenderCanvas is the rendering's drawing surface.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -4916,6 +4919,9 @@ pub struct RenderStyle {
     pub bold: bool,
     #[prost(bool, tag="7")]
     pub italic: bool,
+    /// The thickness of the outline, or of an edge's line, in points; 0 when unstated.
+    #[prost(double, tag="8")]
+    pub line_width: f64,
 }
 /// RenderPoint is a route waypoint on the rendering's canvas.
 #[derive(Clone, Copy, PartialEq, ::prost::Message)]

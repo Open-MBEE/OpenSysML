@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"slices"
 	"sort"
@@ -25,7 +26,7 @@ var layoutFeatures = map[string][]string{
 	semantics.LayoutFQN:  {"x", "y", "width", "height", "collapsed"},
 	semantics.RouteFQN:   {"points"},
 	semantics.CanvasFQN:  {"unit", "width", "height"},
-	semantics.StyleFQN:   {"fill", "line", "text", "font", "fontSize", "bold", "italic"},
+	semantics.StyleFQN:   {"fill", "line", "text", "lineWidth", "font", "fontSize", "bold", "italic"},
 	semantics.NoteFQN:    {"text", "x", "y", "width", "height"},
 	semantics.PictureFQN: {"location", "x", "y", "width", "height", "alt", "above"},
 }
@@ -658,6 +659,7 @@ func restates(other, removed *semantics.Style) bool {
 		return false
 	}
 	return other.Fill != "" && removed.Fill != "" || other.Line != "" && removed.Line != "" || other.Text != "" && removed.Text != "" ||
+		other.LineWidth != 0 && removed.LineWidth != 0 ||
 		other.Font != "" && removed.Font != "" || other.FontSize != 0 && removed.FontSize != 0 ||
 		other.Bold && removed.Bold || other.Italic && removed.Italic
 }
@@ -1238,6 +1240,17 @@ func (m Model) styleValues(i int, op Operation) ([]MetadataValue, error) {
 				Message: fmt.Sprintf("the %s of a Style of %s is %q, not a colour written #RRGGBB", c.feature, m.label(op), c.color)}
 		}
 		out = append(out, MetadataValue{c.feature, stringLiteral(strings.ToUpper(c.color))})
+	}
+	if op.Style.LineWidth < 0 {
+		return nil, &Error{Failure: FailureInvalidValue, OperationIndex: i,
+			Message: fmt.Sprintf("the lineWidth of a Style of %s is negative", m.label(op))}
+	}
+	if math.IsInf(op.Style.LineWidth, 0) || math.IsNaN(op.Style.LineWidth) {
+		return nil, &Error{Failure: FailureInvalidValue, OperationIndex: i,
+			Message: fmt.Sprintf("the lineWidth of a Style of %s is not a finite number", m.label(op))}
+	}
+	if op.Style.LineWidth > 0 {
+		out = append(out, MetadataValue{"lineWidth", realLiteral(op.Style.LineWidth)})
 	}
 	if op.Style.Font != "" {
 		out = append(out, MetadataValue{"font", stringLiteral(op.Style.Font)})

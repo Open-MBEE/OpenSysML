@@ -11,6 +11,7 @@
  */
 
 import type {
+  ElementProperty as ElementPropertyMessage,
   ElementPropertyValue as ElementPropertyValueMessage,
   ElementRef,
   GetElementPropertiesResponse,
@@ -167,6 +168,18 @@ export function propertyValueOf(message: ElementPropertyValueMessage): PropertyV
   }
 }
 
+/** Decodes one property as `GetElementProperties` and a `GetSymbol` naming properties answer it. */
+export function elementPropertyOf(property: ElementPropertyMessage): ElementProperty {
+  return new ElementProperty({
+    name: property.name,
+    definingClass: property.definingClass,
+    many: property.many,
+    derived: property.derived,
+    values: property.values.map(propertyValueOf),
+    unsupported: property.unsupported,
+  });
+}
+
 /**
  * The element a read names, by kind: its qualified name, or an element form id or symbol id.
  * `{ element }` states no kind, read as the legacy string is.
@@ -180,17 +193,7 @@ export type ElementLookup = ({ name: string } | { id: string } | { element: stri
 export function elementPropertiesOf(response: GetElementPropertiesResponse): ElementProperties {
   return new ElementProperties(
     elementIdentityOf(response.element),
-    response.properties.map(
-      (property) =>
-        new ElementProperty({
-          name: property.name,
-          definingClass: property.definingClass,
-          many: property.many,
-          derived: property.derived,
-          values: property.values.map(propertyValueOf),
-          unsupported: property.unsupported,
-        }),
-    ),
+    response.properties.map(elementPropertyOf),
     response.excludedDocuments.map(
       (excluded) => new ExcludedDocument({ document: excluded.document, error: excluded.error }),
     ),

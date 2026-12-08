@@ -201,6 +201,7 @@ func renderViewData(model *CachedModel, data view.Data) *pb.RenderViewResponse {
 			item.Geometry = &pb.RenderGeometry{
 				X: node.Geometry.X, Y: node.Geometry.Y, Width: node.Geometry.Width, Height: node.Geometry.Height,
 				HasSize: node.Geometry.HasSize, Collapsed: node.Geometry.Collapsed, Unplaced: node.Geometry.Unplaced,
+				KeywordHidden: node.Geometry.Hidden.Keyword,
 			}
 		}
 		if node.Style != nil {
@@ -246,7 +247,7 @@ func renderStyleData(style *view.Style) *pb.RenderStyle {
 		return nil
 	}
 	return &pb.RenderStyle{
-		Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font, FontSize: style.FontSize,
+		Fill: style.Fill, Line: style.Line, LineWidth: style.LineWidth, Text: style.Text, Font: style.Font, FontSize: style.FontSize,
 		Bold: style.Bold, Italic: style.Italic,
 	}
 }

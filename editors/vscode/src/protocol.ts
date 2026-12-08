@@ -138,6 +138,8 @@ export interface RenderNode {
   fitted?: boolean;
   /** The model folds the node: the server sends only its boundary ports and pins beneath it, and the panel draws it closed with a `+` mark. */
   collapsed?: boolean;
+  /** The node's `Layout` hides its keyword line (`showKeyword = false`): its name heads its box. */
+  keywordHidden?: boolean;
   /** The colours the requested palette gives the node, `#RRGGBB`, the same its DOT and PlantUML forms take; each absent where the palette leaves it black and white (a sequence participant's border), both under no palette. */
   fill?: string;
   border?: string;
@@ -157,7 +159,7 @@ export interface RenderPort {
   inherited?: boolean;
 }
 
-/** How a Style annotation draws a node or edge: `#RRGGBB` colours and the face, size in points and weight of its text, each absent when unstated. */
+/** How a Style annotation draws a node or edge: `#RRGGBB` colours, the thickness of its outline or line in points and the face, size in points and weight of its text, each absent when unstated. */
 export interface RenderStyle {
   fill?: string;
   line?: string;
@@ -166,6 +168,7 @@ export interface RenderStyle {
   fontSize?: number;
   bold?: boolean;
   italic?: boolean;
+  lineWidth?: number;
 }
 
 /** One waypoint or corner, in the canvas's pixels, y down. */
