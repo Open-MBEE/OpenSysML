@@ -470,23 +470,31 @@ clause whose keyword began a line above."
         (when (comment-search-forward (line-end-position) t)
           (syntax-ppss))))))
 
+(defun sysml--comment-line-prefix ()
+  "Return the prefix of the comment line at point, with a list mark blanked.
+A leading `*' is the comment's decoration, so a space always follows it:
+a wrapped word starting with `/' must not close the comment."
+  (looking-at "\\([ \t]*\\)\\(\\*?\\)\\([ \t]*\\)\\(\\(?:[-+]\\|[0-9]+[.)]\\)[ \t]+\\)?")
+  (concat (match-string 1) (match-string 2)
+          (if (and (equal (match-string 2) "*") (string-empty-p (match-string 3)))
+              " "
+            (match-string 3))
+          (make-string (length (match-string 4)) ?\s)))
+
 (defun sysml--comment-fill-prefix (from to opener)
   "Return the prefix of the comment lines from FROM to TO after their first.
 The second line gives it; a lone first line gives it from the column of
-OPENER, the `/*' it holds, or from its own prefix with a list mark blanked."
+OPENER, the `/*' it holds, or from its own prefix."
   (save-excursion
     (goto-char from)
     (cond
      ((< (line-beginning-position 2) to)
       (forward-line)
-      (looking-at "[ \t]*\\*?[ \t]*")
-      (match-string 0))
+      (sysml--comment-line-prefix))
      ((<= from opener)
       (goto-char opener)
       (concat (make-string (current-column) ?\s) " * "))
-     (t
-      (looking-at "\\([ \t]*\\*?[ \t]*\\)\\(\\(?:[-+]\\|[0-9]+[.)]\\)[ \t]+\\)?")
-      (concat (match-string 1) (make-string (length (match-string 2)) ?\s))))))
+     (t (sysml--comment-line-prefix)))))
 
 (defun sysml--fill-block-comment (opener justify)
   "Fill the paragraph at point of the `/* */' comment starting at OPENER.

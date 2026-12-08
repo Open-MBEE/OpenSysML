@@ -351,6 +351,17 @@
                                            * here */
 ")))
 
+(ert-deftest sysml-mode-fills-a-comment-without-closing-it-early ()
+  (let ((filled (sysml-test--filled
+                 "/* A long note about /tmp paths\n *without padding\n */\npart p;\n" "about" 21)))
+    (should (equal filled "/* A long note about\n * /tmp paths without\n * padding\n */\npart p;\n"))
+    (with-temp-buffer
+      (insert filled)
+      (sysml-mode)
+      (goto-char (point-min))
+      (search-forward "tmp")
+      (should (nth 4 (syntax-ppss))))))
+
 (ert-deftest sysml-mode-fills-one-list-item-of-a-comment ()
   (should (equal (sysml-test--filled
                   "/*
