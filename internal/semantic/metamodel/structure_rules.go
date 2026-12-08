@@ -470,8 +470,37 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 			return e.structureActionArgument(element, "receiverArgument", 2)
 		}
 	case "AssignmentActionUsage":
-		if name == "referent" {
+		switch name {
+		case "referent":
 			return e.structureAssignmentReferent(element)
+		case "targetArgument":
+			return e.structureControlArgument(element, "target")
+		case "valueExpression":
+			return e.structureActionArgument(element, "valueExpression", 2)
+		}
+	case "TerminateActionUsage":
+		if name == "terminatedOccurrenceArgument" {
+			return e.structureControlArgument(element, "terminatedOccurrence")
+		}
+	case "IfActionUsage":
+		switch name {
+		case "ifArgument":
+			return e.structureInputParameterOfKind(element, 1, "Expression")
+		case "thenAction":
+			return e.structureInputParameterOfKind(element, 2, "ActionUsage")
+		case "elseAction":
+			return e.structureInputParameterOfKind(element, 3, "ActionUsage")
+		}
+	case "LoopActionUsage":
+		if name == "bodyAction" {
+			return e.structureInputParameterOfKind(element, 2, "ActionUsage")
+		}
+	case "WhileLoopActionUsage":
+		switch name {
+		case "whileArgument":
+			return e.structureInputParameterOfKind(element, 1, "Expression")
+		case "untilArgument":
+			return e.structureInputParameterOfKind(element, 3, "Expression")
 		}
 	case "SendActionUsage":
 		switch name {
@@ -483,8 +512,11 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 			return e.structureActionArgument(element, "receiverArgument", 3)
 		}
 	case "ForLoopActionUsage":
-		if name == "loopVariable" {
+		switch name {
+		case "loopVariable":
 			return e.structureLoopVariable(element)
+		case "seqArgument":
+			return e.structureActionArgument(element, "seqArgument", 1)
 		}
 	case "EventOccurrenceUsage":
 		if name == "eventOccurrence" {
@@ -7592,6 +7624,23 @@ func (e *Evaluator) structureAssignmentReferent(element Element) (Value, bool, b
 	return elementValue(structure.ElementFor(referent)), true, true
 }
 
+// structureControlArgument derives TerminateActionUsage::terminatedOccurrenceArgument and
+// AssignmentActionUsage::targetArgument: the expression the action states for its parameter of
+// that name, else null (SysML 8.3.17.16 deriveTerminateActionUsageTerminatedOccurrenceArgument,
+// 8.3.17.5 deriveAssignmentUsageTargetArgument).
+func (e *Evaluator) structureControlArgument(element Element, parameter string) (Value, bool, bool) {
+	sym, ok := e.structureSymbolOf(element)
+	structure, backed := e.options.Structure.(symbolBackedStructure)
+	if !ok || !backed || e.model == nil {
+		return Value{}, true, false
+	}
+	argument := e.model.ControlArgument(sym, parameter)
+	if argument == nil {
+		return nullValue(), true, true
+	}
+	return elementValue(structure.ElementFor(argument)), true, true
+}
+
 func (e *Evaluator) structurePerformedAction(element Element) (Value, bool, bool) {
 	target, handled, ok := e.structureReferencedFeature(element)
 	if !handled || !ok {
@@ -7665,31 +7714,9 @@ func (e *Evaluator) structureIncludedUseCases(element Element, class string) (Va
 }
 
 func (e *Evaluator) structureActionArgument(element Element, property string, oneBasedIndex int) (Value, bool, bool) {
-	parameters, handled, ok := e.structureOwnedFilter(element, "ParameterMembership", true)
-	if !handled || !ok {
+	arguments, ok := e.structureInputParameters(element)
+	if !ok {
 		return Value{}, true, false
-	}
-	var arguments []Element
-	for _, parameter := range parameters.Values {
-		if parameter.Kind != MembershipValue {
-			return Value{}, true, false
-		}
-		members, ok := e.structureMembershipMembers(MembershipElement(parameter.Membership))
-		if !ok {
-			return Value{}, true, false
-		}
-		for _, member := range members {
-			if member.IsMembership {
-				continue
-			}
-			isFeature, known := e.isMetaclass(member, "Feature")
-			if !known {
-				return Value{}, true, false
-			}
-			if isFeature {
-				arguments = append(arguments, member)
-			}
-		}
 	}
 	if oneBasedIndex > len(arguments) {
 		return nullValue(), true, true
@@ -7719,6 +7746,60 @@ func (e *Evaluator) structureActionArgument(element Element, property string, on
 		return Value{}, true, false
 	}
 	return structurePropertyCardinality(expressions, true)
+}
+
+// structureInputParameters are the features the element's owned ParameterMemberships state, in
+// order (SysML 8.3.17.4 ActionUsage::inputParameters).
+func (e *Evaluator) structureInputParameters(element Element) ([]Element, bool) {
+	parameters, handled, ok := e.structureOwnedFilter(element, "ParameterMembership", true)
+	if !handled || !ok {
+		return nil, false
+	}
+	var features []Element
+	for _, parameter := range parameters.Values {
+		if parameter.Kind != MembershipValue {
+			return nil, false
+		}
+		members, ok := e.structureMembershipMembers(MembershipElement(parameter.Membership))
+		if !ok {
+			return nil, false
+		}
+		for _, member := range members {
+			if member.IsMembership {
+				continue
+			}
+			isFeature, known := e.isMetaclass(member, "Feature")
+			if !known {
+				return nil, false
+			}
+			if isFeature {
+				features = append(features, member)
+			}
+		}
+	}
+	return features, true
+}
+
+// structureInputParameterOfKind derives the properties the document states as the i-th input
+// parameter when it is of the metaclass, else null (SysML 8.3.17.10 deriveIfActionUsageThenAction,
+// 8.3.17.12 deriveLoopActionUsageBodyAction, 8.3.17.19 deriveWhileLoopActionUsageWhileArgument).
+func (e *Evaluator) structureInputParameterOfKind(element Element, oneBasedIndex int, metaclass string) (Value, bool, bool) {
+	parameters, ok := e.structureInputParameters(element)
+	if !ok {
+		return Value{}, true, false
+	}
+	if oneBasedIndex > len(parameters) {
+		return nullValue(), true, true
+	}
+	parameter := parameters[oneBasedIndex-1]
+	matches, known := e.isMetaclass(parameter, metaclass)
+	if !known {
+		return Value{}, true, false
+	}
+	if !matches {
+		return nullValue(), true, true
+	}
+	return elementValue(parameter), true, true
 }
 
 func (e *Evaluator) structureBehaviorParameters(element Element) (Value, bool, bool) {
