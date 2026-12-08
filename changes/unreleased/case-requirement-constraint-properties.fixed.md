@@ -1,0 +1,1 @@
+- **A member that references a requirement by a dotted name has its chain.** The `ReferenceSubsetting` of `verify spec.sub;` now answers `referencedFeature` with the chain Feature the name denotes, whose `chainingFeature` are `spec` and `sub` and whose `featureTarget` is `sub`; the property was not derived, so nothing that reads through the reference resolved.

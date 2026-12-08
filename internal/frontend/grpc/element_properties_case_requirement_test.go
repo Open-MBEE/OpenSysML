@@ -84,3 +84,19 @@ func TestElementPropertiesReadCaseAndRequirementProperties(t *testing.T) {
 		t.Errorf("C__massAnalysis: resultExpression = %v, want the inherited %v", got, result)
 	}
 }
+
+// A requirement a member references by a dotted name (`verify spec.sub;`) reference-subsets the
+// chain Feature the name denotes (KerML 8.3.3.3.9), whose chainingFeatures are its segments.
+func TestElementPropertiesReadDottedMemberReferenceChain(t *testing.T) {
+	r := parseForElementProperties(t, caseRequirementModel)
+	chain := propertyElementIDs(r.property("C__chainedTest__obj__sub_rs", "referencedFeature").Values)
+	if len(chain) != 1 {
+		t.Fatalf("C__chainedTest__obj__sub_rs: referencedFeature = %v, want its one chain Feature", chain)
+	}
+	if got, want := propertyElementIDs(r.property(chain[0], "chainingFeature").Values), []string{"C__spec", "C__spec__sub"}; !slices.Equal(got, want) {
+		t.Errorf("%s: chainingFeature = %v, want %v", chain[0], got, want)
+	}
+	if got, want := propertyElementIDs(r.property(chain[0], "featureTarget").Values), []string{"C__spec__sub"}; !slices.Equal(got, want) {
+		t.Errorf("%s: featureTarget = %v, want %v", chain[0], got, want)
+	}
+}
