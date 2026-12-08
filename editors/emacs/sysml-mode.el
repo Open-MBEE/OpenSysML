@@ -550,8 +550,9 @@ only the `/*' or `*/' are left as they are; text keeps its `/*' and `*/'."
   (save-excursion
     (back-to-indentation)
     (and (looking-at-p "//")
-         (let ((ppss (syntax-ppss (+ (point) 2))))
-           (and (nth 4 ppss) (not (nth 7 ppss)) (eql (nth 8 ppss) (point)))))))
+         (let* ((opener (point))
+                (ppss (syntax-ppss (+ opener 2))))
+           (and (nth 4 ppss) (not (nth 7 ppss)) (eql (nth 8 ppss) opener))))))
 
 (defun sysml--fill-line-notes (opener justify)
   "Fill the paragraph at point of the `//' notes around the one at OPENER.

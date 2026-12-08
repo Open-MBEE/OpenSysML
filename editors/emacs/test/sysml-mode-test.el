@@ -435,6 +435,10 @@
         // comment
 ")))
 
+(ert-deftest sysml-mode-joins-adjacent-line-notes ()
+  (should (equal (sysml-test--filled "// one two\n// three four\npart p;\n" "one" 70)
+                 "// one two three four\npart p;\n")))
+
 (ert-deftest sysml-mode-does-not-fill-a-representation-body ()
   (dolist (code '("part p {\n    rep l language \"alf\" /* x = 1; y = 2; z = x + y; w = z * 2; */\n}\n"
                   "part p {\n    language \"alf\"\n        /* x = 1; y = 2; z = x + y; w = z * 2; */\n}\n"
