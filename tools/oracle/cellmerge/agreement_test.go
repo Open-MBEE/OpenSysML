@@ -1,6 +1,7 @@
 package cellmerge
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -14,6 +15,26 @@ const agreement = "# value disagreements, counted per metamodel property.\n" +
 	"ItemUsage::definition\t47\tsymbol-37\n" +
 	"ItemUsage::type\t47\tsymbol-19\n" +
 	"PartUsage::type\t155\t?\n"
+
+func mergeAgreement(t *testing.T, base, ours, theirs string, ofClauses bool) *Result {
+	t.Helper()
+	result, err := MergeAgreement([]byte(base), []byte(ours), []byte(theirs), ofClauses)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result
+}
+
+func requireAgreementConflict(t *testing.T, base, ours, theirs string, ofClauses bool, reason string) {
+	t.Helper()
+	for _, sides := range [][2]string{{ours, theirs}, {theirs, ours}} {
+		_, err := MergeAgreement([]byte(base), []byte(sides[0]), []byte(sides[1]), ofClauses)
+		var conflict *Conflict
+		if !errors.As(err, &conflict) || !strings.Contains(conflict.Reason, reason) {
+			t.Fatalf("got %v, want a conflict naming %q", err, reason)
+		}
+	}
+}
 
 func agreementWith(replacements ...string) string {
 	return strings.NewReplacer(replacements...).Replace(agreement)
@@ -155,4 +176,43 @@ func TestAnAgreementClauseBothSidesRewordedConflicts(t *testing.T) {
 	ours := strings.Replace(clauses, "chained endpoint", "chained end", 1)
 	theirs := strings.Replace(clauses, "chained endpoint", "conjugated endpoint", 1)
 	requireConflict(t, clauses, ours, theirs, "each with its own text")
+}
+
+// What merges cell by cell into a file no recording writes is a conflict of the agreement, as
+// its reader fails on it: a row twice, a row with no disagreement left, a number neither side wrote.
+func TestAgreementMergesNoRecordingWritesConflict(t *testing.T) {
+	t.Run("a class each side added under another clause", func(t *testing.T) {
+		ours := agreementWith("ItemUsage::definition\t", "Flow::type\t3\tsymbol-19\nItemUsage::definition\t")
+		theirs := agreementWith("ItemUsage::definition\t", "Flow::type\t3\texport-71\nItemUsage::definition\t")
+		requireAgreementConflict(t, agreement, ours, theirs, false, "a row of Flow::type")
+	})
+	t.Run("a clause each side added under one key", func(t *testing.T) {
+		ours := clauses + "symbol-88\tsymbol\tSysML 8.3.6.4 Usage::definition\n"
+		theirs := clauses + "symbol-88\tsymbol\tKerML 8.3.2.1 Element::owner\n"
+		requireAgreementConflict(t, clauses, ours, theirs, true, "a row of symbol-88")
+	})
+	t.Run("a count the fixes of both sides bring to nothing", func(t *testing.T) {
+		ours := agreementWith("ItemUsage::type\t47", "ItemUsage::type\t20")
+		theirs := agreementWith("ItemUsage::type\t47", "ItemUsage::type\t27")
+		requireAgreementConflict(t, agreement, ours, theirs, false, "leave ItemUsage::type no disagreement")
+	})
+	t.Run("a number of a clause each side rewrote", func(t *testing.T) {
+		ours := strings.Replace(clauses, "2 of them", "3 of them", 1)
+		theirs := strings.Replace(clauses, "2 of them", "5 of them", 1)
+		requireAgreementConflict(t, clauses, ours, theirs, true, "rewrote a number")
+	})
+}
+
+// The rows of the agreement merge as any count baseline's where the result is one a recording writes.
+func TestAgreementMergesARecordingWritesStand(t *testing.T) {
+	ours := agreementWith("ItemUsage::type\t47", "ItemUsage::type\t56")
+	theirs := agreementWith("ItemUsage::type\t47", "ItemUsage::type\t40")
+	if result := mergeAgreement(t, agreement, ours, theirs, false); string(result.Content) != agreementWith("ItemUsage::type\t47", "ItemUsage::type\t49") {
+		t.Fatalf("got %q, want the sum of 49", result.Content)
+	}
+	reworded := strings.Replace(clauses, "2 of them", "3 of them", 1)
+	added := clauses + "symbol-88\tsymbol\tSysML 8.3.6.4 Usage::definition\n"
+	if result := mergeAgreement(t, clauses, reworded, added, true); string(result.Content) != reworded+"symbol-88\tsymbol\tSysML 8.3.6.4 Usage::definition\n" {
+		t.Fatalf("got %q, want the rewording and the added clause", result.Content)
+	}
 }

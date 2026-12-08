@@ -92,6 +92,36 @@ func TestGitReportsAnAgreementRowBothBranchesChanged(t *testing.T) {
 	}
 }
 
+// A merge that leaves an agreement fixture as no recording writes it is a conflict by the path
+// git names, which is what tells the driver the rows are the agreement's.
+func TestAnAgreementPathMergesByItsRows(t *testing.T) {
+	versions := func() []string {
+		dir := t.TempDir()
+		var paths []string
+		for name, content := range map[string]string{
+			"base":   agreementBase,
+			"ours":   strings.Replace(agreementBase, "ItemUsage::type\t47", "ItemUsage::type\t20", 1),
+			"theirs": strings.Replace(agreementBase, "ItemUsage::type\t47", "ItemUsage::type\t27", 1),
+		} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, name := range []string{"base", "ours", "theirs"} {
+			paths = append(paths, filepath.Join(dir, name))
+		}
+		return paths
+	}
+	var stderr bytes.Buffer
+	if code := run(append(versions(), agreementDir+"/value.txt"), &stderr); code != 1 || !strings.Contains(stderr.String(), "no disagreement") {
+		t.Fatalf("an agreement ratchet: code %d, %q; want the row with no count left to conflict", code, stderr.String())
+	}
+	stderr.Reset()
+	if code := run(append(versions(), "tests/export/testdata/counts.txt"), &stderr); code != 0 {
+		t.Fatalf("another baseline: code %d, %q; want its count of 0 to stand", code, stderr.String())
+	}
+}
+
 func TestUsageAndUnreadableVersions(t *testing.T) {
 	var stderr bytes.Buffer
 	if code := run([]string{"base", "ours"}, &stderr); code != 2 || !strings.Contains(stderr.String(), "usage") {
