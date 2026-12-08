@@ -353,6 +353,9 @@ type JRenderViewRequest struct {
 	// Compartments is the folding of a tree's owned members into compartment rows:
 	// "" or "positioned" (the default), "most" or "ports".
 	Compartments string `json:"compartments,omitempty"`
+	// Roles is how the actors and subjects of cases are drawn: "" or "separate"
+	// (the default, a node for each role of each case) or "shared".
+	Roles string `json:"roles,omitempty"`
 	// Form is the form to write into the reply's text beside its data, one of
 	// view.ViewForms; the rest are the options that form is written with.
 	Form      string `json:"form,omitempty"`

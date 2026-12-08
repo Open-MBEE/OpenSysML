@@ -58,6 +58,7 @@ var capabilities = []string{
 	"coordinate_frame_values",
 	"render_node_shape",
 	"symbol_written_facts",
+	"render_view_roles",
 }
 
 // Server combines the parsing/validation and execution JSON surfaces.

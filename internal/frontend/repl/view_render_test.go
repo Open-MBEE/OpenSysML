@@ -97,7 +97,7 @@ func TestRenderWritesDotWhenAskedFor(t *testing.T) {
 	wants(t, run(t, s, "%render"), renderUsage)
 	wants(t, run(t, s, "%render Demo::summary png"), `unknown form "png"`, renderUsage)
 	wants(t, run(t, s, "%render Demo::summary svg"), "a tree rendering is not written as svg", "text, mermaid, dot, plantuml, d2 or drawio")
-	wants(t, run(t, s, "%help"), "%render <name> [form [palette] [style] [ports] [lines] [verdicts]", "[compartments=<folding>] [show=<elements>] [depth=<levels>]", "[link=<template>]]", "Graphviz DOT", "PlantUML")
+	wants(t, run(t, s, "%help"), "%render <name> [form [palette] [style] [ports] [lines] [verdicts]", "[compartments=<folding>] [roles=<drawing>] [show=<elements>]", "[depth=<levels>] [link=<template>]]", "Graphviz DOT", "PlantUML")
 }
 
 // The PlantUML form is asked for by name, is the same rendering in PlantUML
@@ -887,4 +887,34 @@ func TestRenderTakesACompartmentFolding(t *testing.T) {
 	}
 	wants(t, run(t, s, "%render Folded::overview dot compartments=rows"), "compartments= names the folding of a tree's owned members into compartment rows, positioned, most, ports")
 	wants(t, run(t, s, "%render Folded::overview dot compartments=most compartments=ports"), renderUsage)
+}
+
+// %render takes roles=<drawing> for the actors and subjects of cases: shared
+// draws those the cases have alike once, separate, the default, each case's own.
+func TestRenderTakesARoleDrawing(t *testing.T) {
+	dir := t.TempDir()
+	path := writeFile(t, filepath.Join(dir, "cases.sysml"), `package Cases {
+    part def Machine; part def User;
+    use case def Start { subject machine : Machine; actor user : User; }
+    use case def Stop { subject machine : Machine; actor user : User; }
+}
+`)
+	s := NewSession()
+	if _, err := s.LoadFilesSummary([]string{path}); err != nil {
+		t.Fatal(err)
+	}
+	plain := run(t, s, "%render #case:Cases text")
+	if strings.Count(plain, "actor user") != 2 {
+		t.Errorf("without a drawing each case draws its own actor:\n%s", plain)
+	}
+	if got := run(t, s, "%render #case:Cases text roles=separate"); got != plain {
+		t.Errorf("roles=separate differs from the default:\n%s", got)
+	}
+	shared := run(t, s, "%render #case:Cases text roles=shared")
+	wants(t, shared, "user -- Start", "user -- Stop", "Start -- machine: «subject»", "Stop -- machine: «subject»")
+	if strings.Count(shared, "actor user") != 1 || strings.Count(shared, "subject machine") != 1 {
+		t.Errorf("roles=shared draws the shared roles more than once:\n%s", shared)
+	}
+	wants(t, run(t, s, "%render #case:Cases roles=merged"), "roles= names how the actors and subjects of cases are drawn, separate, shared")
+	wants(t, run(t, s, "%render #case:Cases roles=shared roles=separate"), renderUsage)
 }

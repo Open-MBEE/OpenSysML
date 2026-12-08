@@ -28,6 +28,7 @@ const (
 	CapabilityRenderView                     = sysmlgrpc.CapabilityRenderView
 	CapabilityRenderViewForm                 = sysmlgrpc.CapabilityRenderViewForm
 	CapabilityRenderNodeShape                = sysmlgrpc.CapabilityRenderNodeShape
+	CapabilityRenderViewRoles                = sysmlgrpc.CapabilityRenderViewRoles
 	CapabilityExportGraphs                   = sysmlgrpc.CapabilityExportGraphs
 	CapabilityInstancePaths                  = sysmlgrpc.CapabilityInstancePaths
 	CapabilityInstanceFetch                  = sysmlgrpc.CapabilityInstanceFetch

@@ -1,0 +1,283 @@
+package view
+
+import (
+	"errors"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+)
+
+// TestGoldenSharedRoles locks the forms of the use cases of the shared-roles fixture under RolesShared: myMachine,
+// the subject of all three cases, and actor4, an actor of two, are each one node associated with each case.
+func TestGoldenSharedRoles(t *testing.T) {
+	rendering := render(t, "shared-roles.sysml", "UseCasePkg::caseView")
+	for _, form := range []Form{FormDot, FormMermaid, FormPlantUML, FormD2, FormDrawio, FormText} {
+		out, err := rendering.WriteWith(form, Options{Roles: RolesShared})
+		if err != nil {
+			t.Fatalf("write %s: %v", form, err)
+		}
+		checkGolden(t, filepath.Join("testdata", "shared-roles."+string(form)+".golden"), out)
+		plain, err := rendering.WriteWith(form, Options{})
+		if err != nil {
+			t.Fatalf("write %s: %v", form, err)
+		}
+		if plain == out {
+			t.Errorf("%s: the shared drawing is the default's", form)
+		}
+		if separate, _ := rendering.WriteWith(form, Options{Roles: RolesSeparate}); separate != plain {
+			t.Errorf("%s: separate differs from the default", form)
+		}
+	}
+}
+
+// roleCounts is how many nodes of the data are named name, by kind.
+func roleCounts(data Data, name string) map[string]int {
+	counts := map[string]int{}
+	for _, node := range data.Nodes {
+		if node.Name == name {
+			counts[node.Kind]++
+		}
+	}
+	return counts
+}
+
+// The default keeps one node for each role of each case; RolesShared leaves one node for the roles agreeing on
+// kind, name and type, and every association that ended at a merged node ends at the one kept.
+func TestSharedRolesMergeTheIssueModel(t *testing.T) {
+	rendering := render(t, "shared-roles.sysml", "UseCasePkg::caseView")
+	plain := rendering.DataWith(Options{})
+	if got := roleCounts(plain, "myMachine")["subject"]; got != 3 {
+		t.Errorf("default draws %d myMachine subjects, want one for each of the 3 cases", got)
+	}
+	if got := roleCounts(plain, "actor4")["actor"]; got != 2 {
+		t.Errorf("default draws %d actor4 actors, want one for each of the 2 cases", got)
+	}
+	shared := rendering.DataWith(Options{Roles: RolesShared})
+	for name, kind := range map[string]string{"myMachine": "subject", "actor4": "actor", "actor1": "actor", "actor3": "actor"} {
+		if got := roleCounts(shared, name)[kind]; got != 1 {
+			t.Errorf("shared draws %d %s %s nodes, want 1", got, kind, name)
+		}
+	}
+	if len(shared.Nodes) != len(plain.Nodes)-3 {
+		t.Errorf("shared draws %d nodes of the default's %d, want 3 fewer", len(shared.Nodes), len(plain.Nodes))
+	}
+	if len(shared.Edges) != len(plain.Edges) {
+		t.Errorf("shared draws %d edges, want the default's %d: a shared role keeps an association with each case", len(shared.Edges), len(plain.Edges))
+	}
+	ids := map[string]string{}
+	for _, node := range shared.Nodes {
+		ids[node.ID] = node.Name[strings.LastIndex(node.Name, "::")+1:]
+	}
+	ends := map[string][]string{}
+	for _, edge := range shared.Edges {
+		from, to := ids[edge.From], ids[edge.To]
+		if from == "" || to == "" {
+			t.Errorf("edge %s -> %s ends at a node the shared drawing left out", edge.From, edge.To)
+		}
+		ends[to] = append(ends[to], from)
+	}
+	if got := strings.Join(ends["myMachine"], ","); got != ":UseCase1,:UseCase2,:UseCase3" {
+		t.Errorf("myMachine is associated with %s, want all three cases", got)
+	}
+	if got := strings.Join(ends["actor4"], ","); got != ":UseCase1,:UseCase3" {
+		t.Errorf("actor4 is associated with %s, want UseCase1 and UseCase3", got)
+	}
+	if len(rendering.Data().Nodes) != len(plain.Nodes) {
+		t.Error("sharing roles changed the rendering it was asked of")
+	}
+}
+
+// Roles are shared by kind, name and type together: an actor is not a subject of the same name, another type or
+// name stays its own node, an inherited role is shared with its origin, and an objective is never shared.
+func TestSharedRolesKeepWhatDiffers(t *testing.T) {
+	const model = `package P {
+	part def Machine; part def User; part def Admin;
+	use case def A { subject m : Machine; actor u : User; objective { doc /* a */ } }
+	use case def B { subject m : Machine; actor u : Admin; actor v : User; objective { doc /* a */ } }
+	use case def C :> A { subject :>> m; actor w : User; }
+	use case def D { subject u : User; actor m : Machine; }
+	use case def E :> A;
+}`
+	r, idx := loadSources(t, []string{"roles.sysml"}, [][]byte{[]byte(model)})
+	rendering, err := r.RenderExposed([]*symbols.Symbol{lookup(t, idx, "P")}, KindCase, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	typed := Shown{ElementTypings: true}
+	plain, shared := rendering.DataWith(Options{Show: typed}), rendering.DataWith(Options{Show: typed, Roles: RolesShared})
+	if untyped := rendering.DataWith(Options{Roles: RolesShared}); len(untyped.Nodes) != len(shared.Nodes) {
+		t.Errorf("shared draws %d nodes with types left out, %d with them drawn", len(untyped.Nodes), len(shared.Nodes))
+	}
+	count := func(data Data, kind, name, typ string) int {
+		n := 0
+		for _, node := range data.Nodes {
+			if node.Kind == kind && node.Name == name && node.Type == typ {
+				n++
+			}
+		}
+		return n
+	}
+	for _, tc := range []struct {
+		kind, name, typ string
+		plain, shared   int
+	}{
+		{"subject", "m", "Machine", 4, 1},
+		{"actor", "u", "User", 2, 1},
+		{"actor", "u", "Admin", 1, 1},
+		{"actor", "v", "User", 1, 1},
+		{"actor", "w", "User", 1, 1},
+		{"subject", "u", "User", 1, 1},
+		{"actor", "m", "Machine", 1, 1},
+	} {
+		if got := count(plain, tc.kind, tc.name, tc.typ); got != tc.plain {
+			t.Errorf("default draws %d %s %s : %s, want %d", got, tc.kind, tc.name, tc.typ, tc.plain)
+		}
+		if got := count(shared, tc.kind, tc.name, tc.typ); got != tc.shared {
+			t.Errorf("shared draws %d %s %s : %s, want %d", got, tc.kind, tc.name, tc.typ, tc.shared)
+		}
+	}
+	objectives := func(data Data) int {
+		n := 0
+		for _, node := range data.Nodes {
+			if node.Kind == "objective" {
+				n++
+			}
+		}
+		return n
+	}
+	if objectives(shared) != objectives(plain) || objectives(plain) < 2 {
+		t.Errorf("shared draws %d objectives of the default's %d, want each case's own", objectives(shared), objectives(plain))
+	}
+	for _, node := range shared.Nodes {
+		if node.Kind == "actor" && node.Name == "u" && node.Type == "User" && node.Inherited {
+			t.Error("the actor A declares and C inherits is drawn inherited")
+		}
+	}
+	if len(shared.Edges) != len(plain.Edges) {
+		t.Errorf("shared draws %d edges, want the default's %d", len(shared.Edges), len(plain.Edges))
+	}
+}
+
+// A note or an edge at a merged role moves to the node kept, which takes the first position and style and is inherited
+// only when all are; a role with something drawn in it, an unnamed one, a run and a rendering sharing nothing are left.
+func TestSharingRolesOnTheRendering(t *testing.T) {
+	placed, coloured := &Geometry{X: 10, Y: 20}, &Style{}
+	r := &Rendering{Kind: KindCase,
+		Roots: []*Node{
+			{ID: "n0", Kind: "use case def", Name: "A"},
+			{ID: "n1", Kind: "actor", Name: "u", Type: "User", Inherited: true, InheritedBy: Origin{Doc: "a.sysml"}},
+			{ID: "n2", Kind: "use case def", Name: "B", Children: []*Node{
+				{ID: "n3", Kind: "actor", Name: "u", Type: "User", Geometry: placed, Style: coloured, InheritedBy: Origin{Doc: "b.sysml"}},
+			}},
+			{ID: "n4", Kind: "actor", Name: "u", Type: "User", Ports: []Port{{ID: "p0"}}},
+			{ID: "n5", Kind: "actor", Type: "User"},
+			{ID: "n6", Kind: "actor", Type: "User"},
+			{ID: "n7", Kind: "part", Name: "u", Type: "User"},
+			{ID: "n8", Kind: "part", Name: "u", Type: "User"},
+		},
+		Edges: []Edge{{From: "n1", To: "n0", Kind: EdgeAssociation}, {From: "n3", To: "n2", Kind: EdgeAssociation}},
+		Notes: []Note{{Anchor: "n3", Text: "why"}, {EdgeFrom: "n3", EdgeTo: "n2", Text: "how"}},
+	}
+	if got := r.sharingRoles(RolesSeparate); got != r {
+		t.Error("separate copied the rendering")
+	}
+	out := r.sharingRoles(RolesShared)
+	if out == r || len(r.Roots[2].Children) != 1 || r.Edges[1].From != "n3" || r.Roots[1].Geometry != nil {
+		t.Fatal("sharing roles changed the rendering it was asked of")
+	}
+	var ids []string
+	for _, node := range out.Roots {
+		ids = append(ids, node.ID)
+	}
+	if got := strings.Join(ids, ","); got != "n0,n1,n2,n4,n5,n6,n7,n8" || len(out.Roots[2].Children) != 0 {
+		t.Errorf("kept %s with %d nodes in B, want only B's actor merged into n1", got, len(out.Roots[2].Children))
+	}
+	kept := out.Roots[1]
+	if kept.Inherited || kept.InheritedBy != (Origin{}) || kept.Geometry == nil || *kept.Geometry != *placed || kept.Style == nil {
+		t.Errorf("the node kept is %+v, want it declared, placed and coloured as the merged one was", *kept)
+	}
+	if out.Edges[1].From != "n1" || out.Edges[1].To != "n2" || out.Notes[0].Anchor != "n1" || out.Notes[1].EdgeFrom != "n1" {
+		t.Errorf("edges %+v and notes %+v still end at the merged node", out.Edges, out.Notes)
+	}
+	run := *r
+	run.Run = true
+	if got := run.sharingRoles(RolesShared); got != &run {
+		t.Error("a run's drawing was merged")
+	}
+	single := &Rendering{Kind: KindCase, Roots: r.Roots[:1]}
+	if got := single.sharingRoles(RolesShared); got != single {
+		t.Error("a rendering sharing no role was copied")
+	}
+}
+
+// A role drawing is read by name, the empty name the default, and one there is
+// not is refused naming the ones there are, by every form and by a request.
+func TestRolesOption(t *testing.T) {
+	if got, ok := ParseRoles(""); !ok || got != RolesSeparate {
+		t.Errorf(`ParseRoles("") = %q, %v`, got, ok)
+	}
+	if got, ok := ParseRoles("shared"); !ok || got != RolesShared {
+		t.Errorf(`ParseRoles("shared") = %q, %v`, got, ok)
+	}
+	const want = `unknown role drawing "merged"; the role drawings are separate, shared`
+	rendering := render(t, "shared-roles.sysml", "UseCasePkg::caseView")
+	for _, form := range []Form{FormDot, FormMermaid, FormPlantUML, FormD2, FormDrawio, FormText} {
+		_, err := rendering.WriteWith(form, Options{Roles: "merged"})
+		if !errors.Is(err, ErrUnknownRoles) || err.Error() != want {
+			t.Errorf("%s: err = %v, want %s", form, err, want)
+		}
+	}
+	if _, _, err := (Request{Roles: "merged"}).Options(); !errors.Is(err, ErrUnknownRoles) {
+		t.Errorf("request err = %v", err)
+	}
+	_, options, err := (Request{Roles: "shared"}).Options()
+	if err != nil || options.Roles != RolesShared {
+		t.Errorf("request options = %+v, %v", options, err)
+	}
+	if (Request{Roles: "shared"}).Written() {
+		t.Error("a role drawing alone asks for a written form")
+	}
+}
+
+// The roles shared are those of cases in whatever kind draws them, nested in a tree or joined by an edge, the
+// typing the merged roles each had drawn once; a requirement's subject and actors are its own in every kind.
+func TestSharedRolesAreThoseOfCases(t *testing.T) {
+	const model = `package R {
+	part def Machine; part def User;
+	requirement def R1 { subject machine : Machine; actor user : User; }
+	requirement def R2 { subject machine : Machine; actor user : User; }
+	use case def Start { subject machine : Machine; actor user : User; }
+	use case def Stop { subject machine : Machine; actor user : User; }
+}`
+	r, idx := loadSources(t, []string{"kinds.sysml"}, [][]byte{[]byte(model)})
+	exposed := []*symbols.Symbol{lookup(t, idx, "R")}
+	for kind, requirementRoles := range map[Kind]int{KindTree: 2, KindMixed: 0, KindCase: 0} {
+		rendering, err := r.RenderExposed(exposed, kind, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		plain, shared := rendering.DataWith(Options{}), rendering.DataWith(Options{Roles: RolesShared})
+		for name, role := range map[string]string{"machine": "subject", "user": "actor"} {
+			if got, want := roleCounts(plain, name)[role], requirementRoles+2; got != want {
+				t.Fatalf("%s: the default draws %d %s nodes, want %d", kind, got, name, want)
+			}
+			if got, want := roleCounts(shared, name)[role], requirementRoles+1; got != want {
+				t.Errorf("%s: shared draws %d %s nodes, want %d: one for the two cases and each requirement's own", kind, got, name, want)
+			}
+		}
+		type ends struct {
+			from, to, label string
+			kind            EdgeKind
+		}
+		seen := map[ends]bool{}
+		for _, edge := range rendering.sharingRoles(RolesShared).Edges {
+			key := ends{edge.From, edge.To, edge.Label, edge.Kind}
+			if seen[key] {
+				t.Errorf("%s: shared draws the edge of kind %v from %s to %s twice", kind, edge.Kind, edge.From, edge.To)
+			}
+			seen[key] = true
+		}
+	}
+}

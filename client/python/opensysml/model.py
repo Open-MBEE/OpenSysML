@@ -589,7 +589,8 @@ class Model:
 
     def render_view(self, view_name, ports="minimal", show=None, depth=0,
                     compartments="positioned", form=None, palette=None, style=None,
-                    lines=None, direction=None, link=None, unplaced=None) -> RenderedView:
+                    lines=None, direction=None, link=None, unplaced=None,
+                    roles="separate") -> RenderedView:
         """Render one named view as typed diagram data, and in ``form`` as text.
 
         Args:
@@ -636,6 +637,12 @@ class Model:
             unplaced (str | None): Where a graph form of a view some Layout
                 positions puts the nodes none does, as ``-render-unplaced``
                 names it: ``"omit"`` (the default) or ``"strip"``
+            roles (str): How the actors and subjects of cases are drawn, as
+                ``-render-roles`` names it: ``"separate"`` (the default) draws
+                each role of each case as a node of its own, as the notation
+                does, ``"shared"`` the actors, and the subjects, that have the
+                same name and type in several cases as one node associated with
+                each of them; a service older than the option draws them separate
 
         Returns:
             RenderedView: Ordered nodes, edges, table data and optional layout,
@@ -643,7 +650,8 @@ class Model:
 
         Raises:
             ValueError: If ``ports`` is neither ``"minimal"`` nor ``"full"``, or
-                ``compartments`` none of its three foldings
+                ``compartments`` none of its three foldings, or ``roles``
+                neither ``"separate"`` nor ``"shared"``
             MissingCapabilityError: If the service cannot render views, or
                 cannot write a form when one or a writer option is asked for
             InvalidRequestError: If the view is malformed or does not render,
@@ -656,7 +664,7 @@ class Model:
         return self.connection.render_view(self._hash, view_name, ports=ports, show=show, depth=depth,
                                            compartments=compartments, form=form, palette=palette,
                                            style=style, lines=lines, direction=direction, link=link,
-                                           unplaced=unplaced)
+                                           unplaced=unplaced, roles=roles)
 
 
     def check_action(self, action_symbol_id, inputs=None, performer=None, properties=(), diverge=(),

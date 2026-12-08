@@ -85,6 +85,7 @@ from opensysml.capabilities import (
     CAPABILITY_RENDER_DOCUMENT_ASCIIDOC,
     CAPABILITY_RENDER_VIEW,
     CAPABILITY_RENDER_VIEW_FORM,
+    CAPABILITY_RENDER_VIEW_ROLES,
     CAPABILITY_CHECK,
     CAPABILITY_EXPORT_GRAPHS,
     CAPABILITY_SCHEDULE,
@@ -2306,12 +2307,14 @@ class Connection:
 
     def render_view(self, model_hash, view_name, ports="minimal", show=None, depth=0,
                     compartments="positioned", form=None, palette=None, style=None,
-                    lines=None, direction=None, link=None, unplaced=None):
-        """Render a named view with minimal or full ports, the optional notation elements named, above 0 a depth bound and the compartment folding named; ``form`` also writes it as text with the writer options named."""
+                    lines=None, direction=None, link=None, unplaced=None, roles="separate"):
+        """Render a named view with minimal or full ports, the optional notation elements named, above 0 a depth bound the compartment folding named and case roles separate or shared; ``form`` also writes it as text with the writer options named."""
         if ports not in ("minimal", "full"):
             raise ValueError("ports must be 'minimal' or 'full'")
         if compartments not in ("positioned", "most", "ports"):
             raise ValueError("compartments must be 'positioned', 'most' or 'ports'")
+        if roles not in ("separate", "shared"):
+            raise ValueError("roles must be 'separate' or 'shared'")
         if not isinstance(depth, int) or isinstance(depth, bool) or depth < 0:
             raise ValueError("depth must be a non-negative integer")
         written = {
@@ -2322,6 +2325,8 @@ class Connection:
         capabilities = [CAPABILITY_RENDER_VIEW]
         if written:
             capabilities.append(CAPABILITY_RENDER_VIEW_FORM)
+        if roles != "separate":
+            capabilities.append(CAPABILITY_RENDER_VIEW_ROLES)
         if form in ("html", "asciidoc"):
             capabilities.append(CAPABILITY_QUERY_RESULT_VIEW)
         for capability in capabilities:
@@ -2333,6 +2338,7 @@ class Connection:
             show=list(show or ()),
             depth=depth,
             compartments="" if compartments == "positioned" else compartments,
+            roles="" if roles == "separate" else roles,
             **written,
         )
         with translate_rpc_errors(
