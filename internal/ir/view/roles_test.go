@@ -552,3 +552,39 @@ func TestSharedRolesMoveANoteOnADroppedEdgeToTheNode(t *testing.T) {
 		}
 	}
 }
+
+// A role declaring no type has the types it derives, not the ones its heading inherits, and a
+// port definition and its conjugate are two types though both are drawn as the one.
+func TestSharedRolesTellNarrowedAndConjugatedTypesApart(t *testing.T) {
+	const model = `package P {
+	part def User; part def Employee :> User; part erin : Employee;
+	port def Plug;
+	use case def A { subject s : Plug; actor w : User; }
+	use case def B { subject s : ~Plug; actor w : User; }
+	use case def C :> A { subject :>> s; actor :>> w :> erin; }
+}`
+	r, idx := loadSources(t, []string{"roles.sysml"}, [][]byte{[]byte(model)})
+	rendering, err := r.RenderExposed([]*symbols.Symbol{lookup(t, idx, "P")}, KindCase, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := func(opts Options) map[string]int {
+		drawn := map[string]int{}
+		for _, node := range rendering.DataWith(opts).Nodes {
+			drawn[node.Kind+" "+node.Name]++
+		}
+		return drawn
+	}
+	shared := count(Options{Roles: RolesShared})
+	for name, want := range map[string]int{"actor w": 2, "subject s": 2} {
+		if shared[name] != want {
+			t.Errorf("shared draws %d %s nodes, want %d", shared[name], name, want)
+		}
+	}
+	separate := count(Options{})
+	for name, want := range map[string]int{"actor w": 3, "subject s": 3} {
+		if separate[name] != want {
+			t.Errorf("the default draws %d %s nodes, want %d", separate[name], name, want)
+		}
+	}
+}

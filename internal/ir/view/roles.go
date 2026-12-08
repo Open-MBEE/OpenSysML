@@ -238,25 +238,29 @@ func sharedRoleKey(node *Node) (roleKey, bool) {
 		len(node.Children) > 0 || len(node.Ports) > 0 || len(node.Compartments) > 0 {
 		return roleKey{}, false
 	}
-	// A role is told by the types it declares, and one declaring none by those it has from what
-	// it subsets or redefines, so a declared and a derived type that are one agree.
+	// The model's own types tell a role, since a heading inherits its typing and draws a conjugate
+	// as its port definition; a written type nothing resolves, or a node built without a model, keeps what is drawn.
 	typ := "written\x00" + node.Type
 	switch {
+	case len(node.roleTypes) > 0 && (node.Type == "" || len(node.Typings) > 0):
+		typ = "types\x00" + strings.Join(node.roleTypes, "\x00")
 	case len(node.Typings) > 0:
 		typ = "types\x00" + strings.Join(slices.Sorted(slices.Values(node.Typings)), "\x00")
-	case node.Type == "" && len(node.roleTypes) > 0:
-		typ = "types\x00" + strings.Join(node.roleTypes, "\x00")
 	}
 	return roleKey{kind: node.Kind, name: node.Name, typ: typ}, true
 }
 
-// typeRole records on an actor or subject node the types of sym as KerML 1.0 §8.3.3.3 derives Feature::type, so two
-// roles typed only by what they subset are told apart as the two declaring their types are.
+// typeRole records on an actor or subject node the types sym declares, or for one declaring none those KerML 1.0
+// §8.3.3.3 derives as Feature::type, so roles are told apart by their types whatever their headings draw.
 func (r *Renderer) typeRole(node *Node, sym *symbols.Symbol) {
 	if !sharedRoleKind(node.Kind) {
 		return
 	}
-	for _, typ := range r.model.FeatureTypeSet(sym) {
+	types := r.model.DeclaredTypes(sym)
+	if len(types) == 0 {
+		types = r.model.FeatureTypeSet(sym)
+	}
+	for _, typ := range types {
 		node.roleTypes = append(node.roleTypes, r.notationName(typ))
 	}
 	slices.Sort(node.roleTypes)
