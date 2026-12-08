@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -87,17 +88,15 @@ func TestGetDiagnosticsReportsAVersionOfALibraryFileAsAWorkspaceDoes(t *testing.
 		}, "is identical to"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			srv := mustNewService(t, 10)
-			defer srv.Close()
-			// The second parse of the set is answered through its lineage or its records.
-			for range 2 {
-				parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: inlineDocuments(tc.documents...)})
+			check := func(path string, srv *Service, documents []string) {
+				t.Helper()
+				parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: inlineDocuments(documents...)})
 				if err != nil {
-					t.Fatalf("ParseSources: %v", err)
+					t.Fatalf("%s: ParseSources: %v", path, err)
 				}
 				resp, err := srv.GetDiagnostics(context.Background(), &pb.DiagnosticsRequest{ModelHash: parsed.ModelHash})
 				if err != nil {
-					t.Fatalf("GetDiagnostics: %v", err)
+					t.Fatalf("%s: GetDiagnostics: %v", path, err)
 				}
 				var found []*pb.Diagnostic
 				for _, d := range resp.Diagnostics {
@@ -105,15 +104,41 @@ func TestGetDiagnosticsReportsAVersionOfALibraryFileAsAWorkspaceDoes(t *testing.
 					case checkws.CodeLibraryReplaced:
 						found = append(found, d)
 					case checkws.CodeLibraryDeclaredTwice:
-						t.Errorf("library-declared-twice on %s: %s", d.GetSpan().GetFile(), d.GetMessage())
+						t.Errorf("%s: library-declared-twice on %s: %s", path, d.GetSpan().GetFile(), d.GetMessage())
 					}
 				}
 				if len(found) != 1 || found[0].GetSpan().GetFile() != "copy.sysml" || found[0].GetSpan().GetStartLine() == 0 {
-					t.Fatalf("library-replaced diagnostics = %v, want one notice, positioned on copy.sysml", found)
+					t.Fatalf("%s: library-replaced diagnostics = %v, want one notice, positioned on copy.sysml", path, found)
 				}
 				if !strings.Contains(found[0].GetMessage(), "the text of this file "+tc.compare+" that file's") {
-					t.Errorf("message = %q, want the text %s the library file's", found[0].GetMessage(), tc.compare)
+					t.Errorf("%s: message = %q, want the text %s the library file's", path, found[0].GetMessage(), tc.compare)
 				}
+			}
+			documents := append(slices.Clone(tc.documents), "note.sysml", "package Note { }\n")
+			before := append(slices.Clone(tc.documents), "note.sysml", "package Note { }\n// before the edit\n")
+
+			// A first parse, then the set again with one document edited: its lineage answers.
+			srv := mustNewService(t, 10)
+			defer srv.Close()
+			check("a first parse", srv, before)
+			check("the set parsed again", srv, documents)
+			var names []sourceInput
+			for i := 0; i < len(documents); i += 2 {
+				names = append(names, sourceInput{name: documents[i]})
+			}
+			if el, ok := srv.lineages.byKey[lineageKey(names, 0)]; !ok {
+				t.Error("the set parsed again holds no lineage")
+			} else if l := el.Value.(*lineageEntry).l; l.ws == nil && !l.fresh {
+				t.Errorf("the set parsed again was not answered through its lineage: %+v", l)
+			}
+
+			// Another process's records answer the set without a parse.
+			cache, _ := recordCacheIn(t)
+			check("the process writing records", recordingService(t, cache), documents)
+			reader, counter := countingService(t, cache)
+			check("the process reading records", reader, documents)
+			if calls := counter.calls(); len(calls) != 0 {
+				t.Errorf("the records did not answer the set: parsed %v", calls)
 			}
 		})
 	}
