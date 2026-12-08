@@ -531,15 +531,29 @@ only the `/*' or `*/' are left as they are; text keeps its `/*' and `*/'."
                  (fill-prefix (sysml--comment-fill-prefix from to opener)))
             (fill-region-as-paragraph from to justify)))))))
 
+(defun sysml--representation-body-p (opener)
+  "Return non-nil if the `/*' at OPENER opens the body of a representation.
+That `/*' follows `language' and its string, and opens text in that language."
+  (save-excursion
+    (goto-char opener)
+    (skip-chars-backward " \t\n")
+    (when-let* (((eq (char-before) ?\"))
+                (string-start (nth 8 (syntax-ppss (1- (point))))))
+      (goto-char string-start)
+      (skip-chars-backward " \t\n")
+      (looking-back "\\_<language" (line-beginning-position)))))
+
 (defun sysml-fill-paragraph (&optional justify)
   "Fill the paragraph of the comment at point or on its line; leave code alone.
-JUSTIFY is as for `fill-paragraph'.  This is `fill-paragraph-function' in
-`sysml-mode' and `kerml-mode'; it returns t so code is never filled as text."
+JUSTIFY is as for `fill-paragraph'.  The body of a `rep' is code, so it is
+left alone too.  This is `fill-paragraph-function' in `sysml-mode' and
+`kerml-mode'; it returns t so code is never filled as text."
   (let ((ppss (sysml--comment-at-point)))
     (cond
      ((null ppss))
-     ((nth 7 ppss) (sysml--fill-block-comment (nth 8 ppss) justify))
-     (t (fill-comment-paragraph justify)))
+     ((not (nth 7 ppss)) (fill-comment-paragraph justify))
+     ((sysml--representation-body-p (nth 8 ppss)))
+     (t (sysml--fill-block-comment (nth 8 ppss) justify)))
     t))
 
 ;;;; imenu
