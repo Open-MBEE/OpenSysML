@@ -17,12 +17,12 @@ ActionDefinition::parameter	68	symbol-73
 ActionDefinition::step	133	symbol-24
 ActionUsage::actionDefinition	262	symbol-35
 ActionUsage::behavior	262	symbol-26
-ActionUsage::definition	281	symbol-37
+ActionUsage::definition	278	symbol-37
 ActionUsage::nestedFlow	8	symbol-45
 ActionUsage::nestedTransition	5	symbol-45
-ActionUsage::occurrenceDefinition	281	symbol-41
+ActionUsage::occurrenceDefinition	278	symbol-41
 ActionUsage::parameter	84	symbol-27
-ActionUsage::type	278	symbol-19
+ActionUsage::type	275	symbol-19
 AllocationDefinition::ownedAllocation	1	symbol-45
 AllocationUsage::allocationDefinition	77	symbol-45
 AllocationUsage::association	77	symbol-20
@@ -369,8 +369,8 @@ Function::isModelLevelEvaluable	10	symbol-45
 Function::parameter	10	symbol-27
 Function::result	10	symbol-45
 Function::step	2	symbol-24
-IfActionUsage::actionDefinition	7	symbol-35
-IfActionUsage::behavior	7	symbol-26
+IfActionUsage::actionDefinition	6	symbol-35
+IfActionUsage::behavior	6	symbol-26
 IfActionUsage::definition	7	symbol-37
 IfActionUsage::occurrenceDefinition	7	symbol-41
 IfActionUsage::parameter	7	symbol-27
