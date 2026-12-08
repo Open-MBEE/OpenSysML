@@ -11,8 +11,8 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 2957,
-      "presentDifferent": 247,
+      "presentEqual": 2961,
+      "presentDifferent": 243,
       "oursMissing": 62,
       "pilotMissing": 97,
       "absentBoth": 3555,
@@ -910,8 +910,8 @@
     "WhileLoopActionUsage.declaredShortName": [0,0,0,0,1,0,0],
     "WhileLoopActionUsage.definition": [0,0,1,0,0,0,0],
     "WhileLoopActionUsage.differencingType": [0,0,0,0,1,0,0],
-    "WhileLoopActionUsage.directedFeature": [0,1,0,0,0,0,0],
-    "WhileLoopActionUsage.directedUsage": [0,1,0,0,0,0,0],
+    "WhileLoopActionUsage.directedFeature": [1,0,0,0,0,0,0],
+    "WhileLoopActionUsage.directedUsage": [1,0,0,0,0,0,0],
     "WhileLoopActionUsage.direction": [0,0,0,0,1,0,0],
     "WhileLoopActionUsage.documentation": [0,0,0,0,1,0,0],
     "WhileLoopActionUsage.endFeature": [0,0,0,0,1,0,0],
@@ -922,7 +922,7 @@
     "WhileLoopActionUsage.importedMembership": [0,0,0,0,1,0,0],
     "WhileLoopActionUsage.inheritedFeature": [0,1,0,0,0,0,0],
     "WhileLoopActionUsage.inheritedMembership": [0,1,0,0,0,0,0],
-    "WhileLoopActionUsage.input": [0,1,0,0,0,0,0],
+    "WhileLoopActionUsage.input": [1,0,0,0,0,0,0],
     "WhileLoopActionUsage.intersectingType": [0,0,0,0,1,0,0],
     "WhileLoopActionUsage.isAbstract": [1,0,0,0,0,0,0],
     "WhileLoopActionUsage.isComposite": [1,0,0,0,0,0,0],
@@ -1004,7 +1004,7 @@
     "WhileLoopActionUsage.textualRepresentation": [0,0,0,0,1,0,0],
     "WhileLoopActionUsage.type": [0,0,1,0,0,0,0],
     "WhileLoopActionUsage.unioningType": [0,0,0,0,1,0,0],
-    "WhileLoopActionUsage.usage": [0,1,0,0,0,0,0],
+    "WhileLoopActionUsage.usage": [1,0,0,0,0,0,0],
     "WhileLoopActionUsage.variant": [0,0,0,0,1,0,0],
     "WhileLoopActionUsage.variantMembership": [0,0,0,0,1,0,0]
   }

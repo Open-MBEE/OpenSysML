@@ -9,6 +9,7 @@ root examples: models 74, skipped 0, matched 62294, unmatched 30
   AnalysisCaseUsage::analysisCaseDefinition: equal 10, different 1, symbol-missing 0, symbol-extra 0
   AnnotatingElement::annotation: equal 894, different 10, symbol-missing 0, symbol-extra 0
   AnnotatingElement::owningAnnotatingRelationship: equal 894, different 10, symbol-missing 0, symbol-extra 0
+  AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 115
   AttributeUsage::attributeDefinition: equal 1782, different 102, symbol-missing 0, symbol-extra 0
   Behavior::step: equal 226, different 2, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 398, different 159, symbol-missing 0, symbol-extra 2
@@ -105,6 +106,7 @@ root examples: models 74, skipped 0, matched 62294, unmatched 30
   ViewUsage::viewDefinition: equal 57, different 32, symbol-missing 0, symbol-extra 3
 root tests/testdata: models 44, skipped 0, matched 2823, unmatched 0
   ActionUsage::actionDefinition: equal 11, different 39, symbol-missing 0, symbol-extra 1
+  AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 4
   AttributeUsage::attributeDefinition: equal 50, different 5, symbol-missing 0, symbol-extra 1
   BooleanExpression::predicate: equal 2, different 8, symbol-missing 0, symbol-extra 0
   Classifier::ownedSubclassification: equal 145, different 1, symbol-missing 0, symbol-extra 0
@@ -176,6 +178,7 @@ root examples/sysml-v2-training: models 100, skipped 0, matched 11451, unmatched
   ActionDefinition::action: equal 72, different 3, symbol-missing 0, symbol-extra 0
   ActionUsage::actionDefinition: equal 89, different 177, symbol-missing 0, symbol-extra 10
   AllocationUsage::allocationDefinition: equal 1, different 2, symbol-missing 0, symbol-extra 0
+  AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 5
   AttributeUsage::attributeDefinition: equal 103, different 17, symbol-missing 0, symbol-extra 0
   Behavior::step: equal 82, different 3, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 14, different 25, symbol-missing 0, symbol-extra 6
@@ -279,6 +282,7 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62169, unmatched 79
   AnnotatingElement::owningAnnotatingRelationship: equal 671, different 1, symbol-missing 0, symbol-extra 0
   Annotation::annotatedElement: equal 15, different 0, symbol-missing 0, symbol-extra 1
   Annotation::owningAnnotatedElement: equal 15, different 0, symbol-missing 0, symbol-extra 1
+  AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 22
   AttributeUsage::attributeDefinition: equal 734, different 126, symbol-missing 0, symbol-extra 24
   Behavior::step: equal 239, different 1, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 150, different 134, symbol-missing 0, symbol-extra 19
@@ -407,6 +411,7 @@ root examples/spec-examples: models 474, skipped 37, matched 12846, unmatched 23
   AnnotatingElement::owningAnnotatingRelationship: equal 50, different 12, symbol-missing 0, symbol-extra 0
   Annotation::annotatedElement: equal 6, different 0, symbol-missing 0, symbol-extra 9
   Annotation::owningAnnotatedElement: equal 6, different 0, symbol-missing 0, symbol-extra 9
+  AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 16
   AttributeUsage::attributeDefinition: equal 55, different 8, symbol-missing 0, symbol-extra 0
   Behavior::step: equal 136, different 7, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 50, different 21, symbol-missing 0, symbol-extra 4

@@ -130,6 +130,13 @@ AssertConstraintUsage::assertedConstraint	pilot-validation	22	22	0	0	22	22	0	0	0
 AssertConstraintUsage::assertedConstraint	spec-examples	16	12	0	4	17	17	0	0	0
 AssertConstraintUsage::assertedConstraint	examples	75	75	0	0	75	75	0	0	0
 AssertConstraintUsage::assertedConstraint	manual-examples	25	8	0	17	25	25	0	0	0
+AssignmentActionUsage::referent	training	5	5	0	0	5	5	0	0	0
+AssignmentActionUsage::referent	pilot-examples	15	15	0	0	15	15	0	0	0
+AssignmentActionUsage::referent	pilot-validation	7	7	0	0	7	7	0	0	0
+AssignmentActionUsage::referent	spec-examples	16	2	14	0	14	14	0	0	0
+AssignmentActionUsage::referent	testdata	4	4	0	0	4	4	0	0	0
+AssignmentActionUsage::referent	examples	115	115	0	0	115	115	0	0	0
+AssignmentActionUsage::referent	manual-examples	1	1	0	0	1	1	0	0	0
 AttributeUsage::attributeDefinition	training	120	120	0	0	118	118	0	0	0
 AttributeUsage::attributeDefinition	pilot-examples	662	654	2	6	650	650	0	0	0
 AttributeUsage::attributeDefinition	pilot-validation	222	222	0	0	212	212	0	0	0
@@ -1880,7 +1887,7 @@ Type::directedFeature	pilot-validation	5478	1465	4013	0	5619	1523	4096	0	0
 Type::directedFeature	kerml-examples	3072	871	2198	3	3204	959	2245	0	0
 Type::directedFeature	spec-examples	4571	1151	2657	763	6446	1441	5005	0	0
 Type::directedFeature	testdata	1077	304	763	10	1163	319	844	0	0
-Type::directedFeature	examples	25798	8034	17761	3	26802	8488	18314	0	0
+Type::directedFeature	examples	25798	8035	17760	3	26802	8488	18314	0	0
 Type::directedFeature	probes	15	3	12	0	15	3	12	0	0
 Type::directedFeature	manual-examples	3642	1445	2151	46	3710	1511	2199	0	0
 Type::endFeature	training	4612	178	4431	3	4842	229	4613	0	0
@@ -1934,7 +1941,7 @@ Type::input	pilot-validation	5478	719	4759	0	5619	738	4881	0	0
 Type::input	kerml-examples	3072	188	2881	3	3204	224	2980	0	0
 Type::input	spec-examples	4571	470	3338	763	6446	571	5875	0	0
 Type::input	testdata	1077	154	913	10	1163	150	1013	0	0
-Type::input	examples	25798	3193	22602	3	26802	3353	23449	0	0
+Type::input	examples	25798	3194	22601	3	26802	3353	23449	0	0
 Type::input	probes	15	1	14	0	15	1	14	0	0
 Type::input	manual-examples	3642	666	2930	46	3710	731	2979	0	0
 Type::intersectingType	training	4612	0	4612	0	4842	0	4842	0	0
@@ -2083,7 +2090,7 @@ Usage::directedUsage	pilot-validation	2064	306	1758	0	2012	315	1697	0	0
 Usage::directedUsage	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::directedUsage	spec-examples	1574	187	945	442	2002	257	1745	0	0
 Usage::directedUsage	testdata	358	43	306	9	377	43	334	0	0
-Usage::directedUsage	examples	9830	1419	8408	3	9833	1468	8365	0	0
+Usage::directedUsage	examples	9830	1420	8407	3	9833	1468	8365	0	0
 Usage::directedUsage	probes	1	0	1	0	1	0	1	0	0
 Usage::directedUsage	manual-examples	789	177	566	46	789	206	583	0	0
 Usage::isReference	training	1835	1835	0	0	1821	1821	0	0	0
