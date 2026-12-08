@@ -50,7 +50,7 @@ Without `--reject`, only unmapped entries cause rejection. Explicit selections r
 
 There is no configuration file. A team can share its command in a script or CI job. Existing migration options such as `-strict` and `-portable` still control the generated output separately.
 
-Use fresh output paths and retain the `&&` between commands. A report can be written before the model fails to write, even in a fresh directory. A failed rerun can also leave an older report. The standalone checker may accept either report because it cannot see the migration's exit status. The chained workflow stops on a nonzero migration exit; checking a report separately still needs stronger verification.
+Retain the `&&` between commands. A migration that fails leaves no report at the `-migration-report` path: the report is written only once the model is, and a failed rerun removes the report an earlier run left there. The standalone checker then exits 2 for the missing file. An earlier report the run can neither remove nor empty (a read-only file in a read-only directory) is the exception: the migration stops with exit 2 naming that file, the file is still there, and the standalone checker reads it as before. The checker still cannot see the migration's exit status or tie a report to the model beside it, so a report moved or copied elsewhere needs stronger verification.
 
 ## The few concepts we need
 
@@ -122,7 +122,7 @@ Keep configuration small. We do not yet need team profiles, per-element exceptio
 - A faithful model passes; a model containing a rejected verdict fails and identifies the affected element.
 - Changing the acceptance rule changes only the decision, never the generated files.
 - Malformed reports, unknown verdicts and missing required entry fields cannot silently pass. Ledger completeness remains a separate unverified property.
-- The chained workflow stops on a failed migration, including output-write failures and failed reruns that leave reports the standalone checker accepts.
+- The chained workflow stops on a failed migration, and output-write failures and failed reruns leave no report for the standalone checker to accept.
 - All-skipped reports cannot pass checking.
 - Rejected results keep their report and model available for review.
 - Future file matching detects an old, missing or modified artifact.
@@ -132,10 +132,10 @@ The focused tests exercise report validation, policy evaluation and command hand
 The failure cases have different outcomes:
 
 - An unparseable source in a fresh directory leaves no report.
-- An output-write failure can leave a report that passes standalone checking.
-- A failed rerun can leave a stale report that passes standalone checking.
+- An output-write failure leaves no report.
+- A failed rerun removes the earlier run's report and keeps its model; an earlier report it can neither remove nor empty stays, and the run exits 2 naming it.
 
-The `&&` workflow does not start the checker after either kind of migration failure. These tests document the standalone checker's limitations; they do not implement report-to-output verification.
+The `&&` workflow does not start the checker after a migration failure, and the standalone checker exits 2 for the missing report. These tests do not implement report-to-output verification.
 
 ```bash
 make build-sysml
