@@ -1,19 +1,17 @@
 {
   "fixtures": 63,
   "elements": 6708,
-  "invalidElements": 346,
+  "invalidElements": 335,
   "missingRequired": {
     "actionDefinition": 7,
     "associationEnd": 5,
     "attributeDefinition": 13,
     "behavior": 9,
-    "bodyAction": 10,
     "connectionEnd": 4,
     "constraintDefinition": 2,
     "definition": 119,
     "directedFeature": 37,
     "directedUsage": 34,
-    "elseAction": 5,
     "endFeature": 37,
     "entryAction": 1,
     "enumeratedValue": 4,
@@ -26,7 +24,6 @@
     "featuringType": 3,
     "function": 2,
     "general": 5,
-    "ifArgument": 5,
     "importedElement": 23,
     "importedMembership": 1,
     "includedUseCase": 3,
@@ -61,7 +58,6 @@
     "satisfiedRequirement": 4,
     "satisfiedViewpoint": 6,
     "satisfyingFeature": 4,
-    "seqArgument": 3,
     "shortName": 2,
     "source": 41,
     "sourceFeature": 3,
@@ -73,17 +69,13 @@
     "targetFeature": 4,
     "targetType": 5,
     "terminatedOccurrenceArgument": 2,
-    "thenAction": 5,
     "type": 121,
-    "untilArgument": 7,
     "usage": 34,
     "useCaseIncluded": 2,
-    "valueExpression": 7,
     "verifiedRequirement": 1,
     "view": 5,
     "viewCondition": 6,
-    "viewRendering": 6,
-    "whileArgument": 7
+    "viewRendering": 6
   },
   "nonSchemaKeys": {},
   "invalidValues": {
@@ -92,7 +84,8 @@
     "relatedElement type": 1,
     "subjectParameter type": 19,
     "target type": 1,
-    "type type": 2
+    "type type": 2,
+    "whileArgument type": 4
   },
   "unknownMetaclasses": {
     "sysx:Pseudostate": 6

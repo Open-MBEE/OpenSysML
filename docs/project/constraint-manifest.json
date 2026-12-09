@@ -8995,7 +8995,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveAssignmentUsageTargetArgument",
@@ -9015,7 +9015,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the expression an assignment through a feature chain states for its target, read from the semantic side table, and null for an assignment that names a feature of its own action; the document's OCL reads `argument(1)`, the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot on the probe (the derived census counts as many valued carriers as the pilot over its corpora)"
+      "rationale": "the metamodel evaluator serves the expression an assignment through a feature chain states for its target, read from the semantic side table, and null for an assignment that names a feature of its own action; the document's OCL reads `argument(1)`, the api-json export of the probe does not write the property in either form, and the served value was not compared with the pinned pilot on the probe (the derived census counts as many valued carriers as the pilot over its corpora)"
     },
     {
       "name": "deriveAssociationRelatedType",
@@ -10667,7 +10667,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveFunctionResult",
@@ -10707,7 +10707,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveIfActionUsageIfArgument",
@@ -10727,7 +10727,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveIfActionUsageThenAction",
@@ -10747,7 +10747,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveInstantiationExpressionInstantiatedType",
@@ -10846,7 +10846,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads (the document reads an `Action` there; the property is typed `ActionUsage`, which is what is tested); the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads (the document reads an `Action` there; the property is typed `ActionUsage`, which is what is tested); the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveMembershipImportImportedElement",
@@ -11814,7 +11814,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the expression the terminate action states, read from the semantic side table; the action owns that expression directly, not through the FeatureValue of a first input parameter as the document's OCL reads it, the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
+      "rationale": "the metamodel evaluator serves the expression the terminate action states, read from the semantic side table; the action owns that expression directly, not through the FeatureValue of a first input parameter as the document's OCL reads it, the api-json export of the probe does not write the property in either form, and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveTransitionUsageEffectAction",
@@ -13316,7 +13316,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveWhileLoopActionUsageWhileArgument",
@@ -13336,7 +13336,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "validateConjugatedPortDefinitionOriginalPortDefinition",
