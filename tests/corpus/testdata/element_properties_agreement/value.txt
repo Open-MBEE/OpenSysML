@@ -5,7 +5,7 @@
 # TestExamplesSweep fails on a row not here, on a count above the one here, on a row
 # here the run no longer produces, and on a ? key; a count that fell is re-recorded
 # with -update-agreement-ratchet.
-AcceptActionUsage::input	108	symbol-53
+AcceptActionUsage::input	109	symbol-53
 ActionDefinition::feature	12	symbol-51
 ActionDefinition::featureMembership	12	symbol-51
 ActionDefinition::member	12	symbol-51
@@ -400,18 +400,18 @@ SuccessionAsUsage::inheritedMembership	12	symbol-51
 SuccessionAsUsage::member	12	symbol-51
 SuccessionAsUsage::membership	12	symbol-51
 SuccessionAsUsage::ownedRelationship	4	symbol-03
-SuccessionAsUsage::relatedElement	34	export-57
-SuccessionAsUsage::relatedFeature	34	export-57
-SuccessionAsUsage::source	28	export-57
-SuccessionAsUsage::sourceFeature	30	export-09
-SuccessionAsUsage::target	31	export-57
-SuccessionAsUsage::targetFeature	34	export-10
-TransitionUsage::member	15	symbol-51
-TransitionUsage::membership	16	symbol-51
-TransitionUsage::ownedElement	2	symbol-02
-TransitionUsage::ownedMember	2	symbol-08
-TransitionUsage::ownedMembership	16	symbol-09
-TransitionUsage::ownedRelationship	16	symbol-03
+SuccessionAsUsage::relatedElement	35	export-57
+SuccessionAsUsage::relatedFeature	35	export-57
+SuccessionAsUsage::source	29	export-57
+SuccessionAsUsage::sourceFeature	31	export-09
+SuccessionAsUsage::target	32	export-57
+SuccessionAsUsage::targetFeature	35	export-10
+TransitionUsage::member	16	symbol-51
+TransitionUsage::membership	17	symbol-51
+TransitionUsage::ownedElement	3	symbol-02
+TransitionUsage::ownedMember	3	symbol-08
+TransitionUsage::ownedMembership	17	symbol-09
+TransitionUsage::ownedRelationship	17	symbol-03
 TransitionUsage::source	13	export-57
 Type::isConjugated	3	export-56
 Type::ownedRelationship	1	export-56
