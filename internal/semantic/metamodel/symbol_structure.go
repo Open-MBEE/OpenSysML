@@ -617,9 +617,12 @@ func (s *SymbolStructure) SetIdentities(identities func(*symbols.Symbol) (string
 func (s *SymbolStructure) elementIdentityLocked(element Element) (string, bool) {
 	row, ok := s.row(element)
 	if !ok {
-		return "", false
-	}
-	if s.identities != nil {
+		// A library element reached by inheritance has no row; its normative id is the one a row naming it carries.
+		if element.IsMembership || element.Symbol == nil || element.Aspect != "" || !s.res.Index().Library(element.Symbol) {
+			return "", false
+		}
+		row = symbolElement{sym: element.Symbol}
+	} else if s.identities != nil {
 		if id, ok := s.identities(row.sym); ok {
 			return id, true
 		}

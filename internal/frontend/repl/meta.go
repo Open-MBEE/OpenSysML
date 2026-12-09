@@ -34,12 +34,13 @@ const (
 	requirementCommand = "%requirement"
 	depthOption        = "depth="
 	compartmentsOption = "compartments="
+	rolesOption        = "roles="
 )
 
 // renderUsage is how %render is written: a view, the form to write it in, text
 // when none is named, then a palette, style and port display the form draws.
 const (
-	renderUsage    = "usage: %render <name> [text|mermaid|markdown|dot|plantuml|d2|drawio|csv|tsv] [palette] [pilot|cameo] [minimal|full] [splines|ortho|polyline] [verdicts] [compartments=<folding>] [show=<elements>] [depth=<levels>] [link=<template>]"
+	renderUsage    = "usage: %render <name> [text|mermaid|markdown|dot|plantuml|d2|drawio|csv|tsv] [palette] [pilot|cameo] [minimal|full] [splines|ortho|polyline] [verdicts] [compartments=<folding>] [roles=<drawing>] [show=<elements>] [depth=<levels>] [link=<template>]"
 	renderRunUsage = "usage: %render-run <timeline|sequence> [text|mermaid|plantuml|svg|svg-animated|dot] [link=<template>] [limit=<count>]"
 )
 
@@ -264,7 +265,7 @@ var metaCommandTable = []metaCommand{
 	{name: "%builtins", effect: Reads, group: groupLibrary, desc: "list the library functions this build implements directly"},
 	{name: "%view", effect: Reads, group: groupLibrary, args: argName, desc: "show what a view exposes, and the views nested in it"},
 	{name: "%graphs", effect: Reads, group: groupLibrary, args: argName, desc: "export the lowered graph of an action or state machine, and of every behavior it performs, as the canonical graphs:1 JSON an external engine is sent"},
-	{name: "%render", effect: Reads, group: groupLibrary, args: "<name> [form [palette] [style] [ports] [lines] [verdicts] [compartments=<folding>] [show=<elements>] [depth=<levels>] [link=<template>]]", desc: "render a view as the rendering it states — as text, as a Mermaid diagram, a Markdown table or relationship matrix, or as Graphviz DOT, PlantUML or D2, filled from a named palette, drawn in a style (pilot or cameo) with its lines routed as splines, ortho or polyline, overlaid with verdicts, a tree's owned members folded into compartment rows as compartments= says (positioned, most or ports), limited to the elements show= names and the depth= levels, and optionally linking elements to their source with a link template"},
+	{name: "%render", effect: Reads, group: groupLibrary, args: "<name> [form [palette] [style] [ports] [lines] [verdicts] [compartments=<folding>] [roles=<drawing>] [show=<elements>] [depth=<levels>] [link=<template>]]", desc: "render a view as the rendering it states — as text, as a Mermaid diagram, a Markdown table or relationship matrix, or as Graphviz DOT, PlantUML or D2, filled from a named palette, drawn in a style (pilot or cameo) with its lines routed as splines, ortho or polyline, overlaid with verdicts, a tree's owned members folded into compartment rows as compartments= says (positioned, most or ports), limited to the elements show= names and the depth= levels, and optionally linking elements to their source with a link template"},
 	{name: "%viz", effect: Reads, group: groupLibrary, args: "[--view=<VIEW>] [--style=<STYLE>...] [form] <name> [<name>...]", desc: "draw the named elements on demand, with no view declared, as the pilot kernel's %viz does: VIEW is DEFAULT, TREE, INTERCONNECTION, STATE, ACTION, SEQUENCE, MIXED or CASE in any letter case, DEFAULT (the view when none is named) choosing the kind from what the names resolve to; each --style is a direction (TB, LR, RL, BT), a drawing style (pilot or cameo), a palette, a port display, or a pilot style that is accepted and noted as not drawn; the form is any %render form, text when none is named"},
 
 	{name: "%instantiate", effect: Executes, group: groupRuntime, args: argName, desc: "create an instance of a part def"},
@@ -620,7 +621,7 @@ func (s *Session) metaRender(args []string) ([]string, bool, error) {
 // renderOptionWord reports whether word is a rendering option rather than a
 // form, so the text form is understood before it.
 func renderOptionWord(word string) bool {
-	if strings.HasPrefix(word, "show=") || strings.HasPrefix(word, "link=") || strings.HasPrefix(word, depthOption) || strings.HasPrefix(word, compartmentsOption) {
+	if strings.HasPrefix(word, "show=") || strings.HasPrefix(word, "link=") || strings.HasPrefix(word, depthOption) || strings.HasPrefix(word, compartmentsOption) || strings.HasPrefix(word, rolesOption) {
 		return true
 	}
 	if o, ok := view.ParseOverlay(word); ok && o != "" {
@@ -695,6 +696,9 @@ func (r *renderArgs) read(word string) string {
 	if strings.HasPrefix(word, compartmentsOption) {
 		return r.readCompartments(strings.TrimPrefix(word, compartmentsOption))
 	}
+	if strings.HasPrefix(word, rolesOption) {
+		return r.readRoles(strings.TrimPrefix(word, rolesOption))
+	}
 	if style, ok := view.ParseDrawingStyle(word); ok {
 		return setOnce(&r.opts.Style, style)
 	}
@@ -737,6 +741,18 @@ func (r *renderArgs) readCompartments(name string) string {
 		return fmt.Sprintf("compartments= names the folding of a tree's owned members into compartment rows, %s; %s", view.CompartmentsNames(), renderUsage)
 	}
 	r.opts.Compartments = compartments
+	return ""
+}
+
+func (r *renderArgs) readRoles(name string) string {
+	if r.opts.Roles != "" {
+		return renderUsage
+	}
+	roles, ok := view.ParseRoles(name)
+	if !ok {
+		return fmt.Sprintf("roles= names how the actors and subjects of cases are drawn, %s; %s", view.RolesNames(), renderUsage)
+	}
+	r.opts.Roles = roles
 	return ""
 }
 

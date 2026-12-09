@@ -36,6 +36,12 @@ type Context struct {
 	// LibraryName is the qualified name of the standard-library element whose normative id is
 	// id, which no name can be decoded from; nil when the host links no library catalog.
 	LibraryName func(id string) (name string, ok bool)
+
+	// identifiedSyms keeps identified's answers, which the model fixes; the caller holds the lock.
+	identifiedSyms map[*symbols.Symbol]bool
+	// formFound keeps the elements formElements found for an id, read by lookups that hold no lock.
+	formMu    sync.Mutex
+	formFound map[string][]*symbols.Symbol
 }
 
 // NewContext builds a conversion context over a symbol index.

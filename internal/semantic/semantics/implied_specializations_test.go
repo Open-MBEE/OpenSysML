@@ -37,8 +37,6 @@ var impliedRowDifferences = map[string]struct {
 		"an interaction is a behavior too (checkBehaviorSpecialization) and a Link is not a Performance; the pilot implies Links::Link alone"},
 	"K::Owner::os": {[]string{"Objects::objects", "Occurrences::Occurrence::suboccurrences"},
 		"checkFeatureSuboccurrenceSpecialization holds of a composite feature typed by a structure in a class; the pilot implies nothing for it"},
-	"K::Owner::ost": {[]string{"Performances::Performance::enclosedPerformances"},
-		"a step of a class is derived as an enclosed performance, where checkStepEnclosedPerformanceSpecialization asks for a behavior or step as owner"},
 	"K::BOwner::bex": {[]string{"Performances::evaluations"},
 		"one feature of the owner is derived per usage: checkStepEnclosedPerformanceSpecialization is not added beside the expression's base"},
 }

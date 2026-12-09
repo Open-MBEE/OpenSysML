@@ -8,8 +8,9 @@ use std::env;
 use opensysml::{
     AnalysisOptions, Connection, Constraint, ConvertOptions, ConvertSource, DocumentForm,
     DocumentValue, ElementRef, Error, FailureReason, IdForm, MemberOptions, MigrateOptions,
-    MigrateSource, Model, Query, RenderViewCompartments, RenderViewPorts, RunOptions,
-    SourceDocument, SourcesOptions, Status, SweepOptions, SweepRange, Value, VerifyOptions,
+    MigrateSource, Model, Query, RenderViewCompartments, RenderViewPorts, RenderViewRoles,
+    RunOptions, SourceDocument, SourcesOptions, Status, SweepOptions, SweepRange, Value,
+    VerifyOptions,
 };
 
 const DEMO: &str = r#"
@@ -629,6 +630,43 @@ fn rendered_views_fold_members_into_compartment_rows_on_request() {
     assert_eq!(sender.compartment, "parts");
     assert!(folded.nodes.len() < boxes.nodes.len());
 }
+
+#[test]
+fn rendered_views_share_case_roles_on_request() {
+    let Some(connection) = service_or_skip() else {
+        return;
+    };
+    let model = parsed(&connection, SHARED_ROLES_MODEL);
+    let users = |rendered: &opensysml::RenderedView| {
+        rendered
+            .nodes
+            .iter()
+            .filter(|node| node.kind == "actor" && node.name == "user")
+            .count()
+    };
+    let separate = model.render_view("#case:Shared").unwrap();
+    assert_eq!(users(&separate), 2);
+    let shared = model
+        .render_view_with_roles(
+            "#case:Shared",
+            RenderViewPorts::Minimal,
+            &[],
+            0,
+            RenderViewCompartments::Positioned,
+            RenderViewRoles::Shared,
+        )
+        .unwrap();
+    assert_eq!(users(&shared), 1);
+    assert_eq!(shared.edges.len(), separate.edges.len());
+}
+
+const SHARED_ROLES_MODEL: &str = "package Shared {
+    part def Machine;
+    part def User;
+    use case def Start { subject machine : Machine; actor user : User; }
+    use case def Stop { subject machine : Machine; actor user : User; }
+}
+";
 
 #[test]
 fn exported_graphs_are_the_canonical_form_of_a_behavior() {

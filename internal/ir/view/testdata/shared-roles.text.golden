@@ -1,0 +1,20 @@
+UseCasePkg::caseView - tree rendering (view def GeneralView)
+
+use case def UseCase1
+  subject myMachine
+  actor actor1
+  actor actor4
+use case def UseCase2
+  actor actor3
+use case def UseCase3
+subject Requirement3::myMachine
+actor Requirement3::actor1
+
+relationships:
+  UseCase1 o-- myMachine
+  UseCase1 o-- actor1
+  UseCase1 o-- actor4
+  UseCase2 o-- myMachine
+  UseCase2 o-- actor3
+  UseCase3 o-- myMachine
+  UseCase3 o-- actor4

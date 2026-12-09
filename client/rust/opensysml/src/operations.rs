@@ -27,7 +27,7 @@ use crate::conversion::{conversion_of, request_of, Conversion, ConvertOptions, C
 use crate::document::{
     binding_holds_big_int, binding_holds_rational, binding_rationals_as_reals, bindings_to_wire,
     document_event_from_wire, rendered_view_of, result_of, DocumentForm, DocumentQueryResult,
-    DocumentValue, RenderViewCompartments, RenderViewPorts, RenderedView,
+    DocumentValue, RenderViewCompartments, RenderViewPorts, RenderViewRoles, RenderedView,
 };
 use crate::domain::{ElementRead, Lookup, Model, Value};
 use crate::element_properties::{element_properties_of, ElementProperties};
@@ -842,7 +842,35 @@ impl Connection {
         depth: u32,
         compartments: RenderViewCompartments,
     ) -> Result<RenderedView, Error> {
-        self.require_all(&[crate::capabilities::CAPABILITY_RENDER_VIEW])?;
+        self.render_view_with_roles(
+            model_hash,
+            view_name,
+            ports,
+            show,
+            depth,
+            compartments,
+            RenderViewRoles::Separate,
+        )
+    }
+
+    /// Render a named view as `render_view_folded` does, drawing case actors and subjects as `roles`
+    /// says; shared roles need `render_view_roles`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn render_view_with_roles(
+        &self,
+        model_hash: &str,
+        view_name: &str,
+        ports: RenderViewPorts,
+        show: &[&str],
+        depth: u32,
+        compartments: RenderViewCompartments,
+        roles: RenderViewRoles,
+    ) -> Result<RenderedView, Error> {
+        let mut capabilities = vec![crate::capabilities::CAPABILITY_RENDER_VIEW];
+        if roles != RenderViewRoles::Separate {
+            capabilities.push(crate::capabilities::CAPABILITY_RENDER_VIEW_ROLES);
+        }
+        self.require_all(&capabilities)?;
         let response = self.gated_rpc(
             "RenderView",
             wire::RenderViewRequest {
@@ -855,9 +883,10 @@ impl Connection {
                 show: show.iter().map(|s| (*s).to_owned()).collect(),
                 depth: i32::try_from(depth).unwrap_or(i32::MAX),
                 compartments: compartments.as_wire().to_owned(),
+                roles: roles.as_wire().to_owned(),
                 ..Default::default()
             },
-            &[crate::capabilities::CAPABILITY_RENDER_VIEW],
+            &capabilities,
         )?;
         Ok(rendered_view_of(response))
     }

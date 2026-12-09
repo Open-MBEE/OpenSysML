@@ -1,0 +1,62 @@
+@startuml
+' UseCasePkg::caseView — tree rendering (view def GeneralView)
+mainframe <size:10>//«view»//</size> **UseCasePkg::caseView** : CaseView\n<size:10>expose DataPkg<U+002A><U+002A></size>\n<size:10>filter not @SysML::Package</size>\n<size:10>filter not @SysML::AttributeUsage</size>\n<size:10>filter not @SysML::AttributeDefinition</size>\n<size:10>filter not @SysML::PartDefinition</size>\n<size:10>filter not @SysML::VerificationCaseDefinition</size>\n<size:10>filter not @SysML::RequirementDefinition</size>
+<style>
+root {
+  BackGroundColor white
+  FontName SansSerif
+  FontSize 14
+  FontColor black
+  LineColor #181818
+  HorizontalAlignment left
+}
+element {
+  BackGroundColor white
+  LineColor #181818
+  LineThickness 0.5
+  RoundCorner 0
+  Shadowing 0.0
+}
+start, end, activityBar {
+  BackGroundColor black
+}
+arrow {
+  LineColor #181818
+  LineThickness 1
+  FontSize 13
+}
+note {
+  BackGroundColor #FEFFDD
+  FontSize 13
+}
+.usage {
+  RoundCorner 20
+}
+.package {
+  LineThickness 1.5
+}
+.region {
+  LineStyle 4
+}
+</style>
+skinparam wrapWidth 300
+hide stereotype
+hide circle
+hide empty members
+class "<size:10>//«use case def»//</size>\n**UseCase1**" as n0 <<use case def>>
+class "<size:10>//«subject»//</size>\n**myMachine**" as n1 <<subject>> <<usage>>
+class "<size:10>//«actor»//</size>\n**actor1**" as n2 <<actor>> <<usage>>
+class "<size:10>//«actor»//</size>\n**actor4**" as n3 <<actor>> <<usage>>
+class "<size:10>//«use case def»//</size>\n**UseCase2**" as n4 <<use case def>>
+class "<size:10>//«actor»//</size>\n**actor3**" as n6 <<actor>> <<usage>>
+class "<size:10>//«use case def»//</size>\n**UseCase3**" as n7 <<use case def>>
+class "<size:10>//«subject»//</size>\n**Requirement3::myMachine**" as n10 <<subject>> <<usage>>
+class "<size:10>//«actor»//</size>\n**Requirement3::actor1**" as n11 <<actor>> <<usage>>
+n0 o-- n1
+n0 o-- n2
+n0 o-- n3
+n4 o-- n1
+n4 o-- n6
+n7 o-- n1
+n7 o-- n3
+@enduml
