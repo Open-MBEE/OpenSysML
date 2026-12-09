@@ -97,3 +97,17 @@ func TestEscapedSegmentsHash(t *testing.T) {
 		t.Errorf("ElementID(BaseFunctions::==) = %s, want %s", quoted, want)
 	}
 }
+
+func TestIsCanonicalID(t *testing.T) {
+	for _, id := range []string{scalarValuesID, realID, realMembershipID, ElementID(SysML, "Parts::Part"), OwningMembershipID(KerML, "Base")} {
+		if !IsCanonicalID(id) {
+			t.Errorf("IsCanonicalID(%q) = false, want true", id)
+		}
+	}
+	for _, id := range []string{"", "Parts::Part", "Demo::Controller::@1", "40BB440C-5036-58E1-8675-5AFCCB8B8F1D",
+		"40bb440c503658e186755afccb8b8f1d", "40bb440c-5036-58e1-8675-5afccb8b8f1", "40bb440c-5036-58e1-8675_5afccb8b8f1d", "40bb440g-5036-58e1-8675-5afccb8b8f1d"} {
+		if IsCanonicalID(id) {
+			t.Errorf("IsCanonicalID(%q) = true, want false", id)
+		}
+	}
+}
