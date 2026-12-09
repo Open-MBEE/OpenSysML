@@ -40,3 +40,88 @@ func TestEveryFlagIsInOneOptionGroup(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// Every block of the help is under a topic, so -help=<topic> reaches all of it.
+func TestEveryHelpBlockIsUnderATopic(t *testing.T) {
+	if err := doc().CheckTopics(); err != nil {
+		t.Error(err)
+	}
+}
+
+// The short help fits one screen, and each of its lines one row.
+func TestShortHelpFitsAScreen(t *testing.T) {
+	var help bytes.Buffer
+	if status := printHelp(&help, docFlags(), ""); status != exitHolds {
+		t.Fatalf("status %d", status)
+	}
+	lines := strings.Split(strings.TrimRight(help.String(), "\n"), "\n")
+	if len(lines) > 50 {
+		t.Errorf("the short help is %d lines:\n%s", len(lines), help.String())
+	}
+	for _, line := range lines {
+		if len(line) > 80 {
+			t.Errorf("short help line is %d characters wide:\n%s", len(line), line)
+		}
+	}
+	for _, topic := range doc().Topics {
+		if !strings.Contains(help.String(), "\n  "+topic.Name+" ") {
+			t.Errorf("the short help does not list the topic %s", topic.Name)
+		}
+	}
+}
+
+// The topics together print every option group and section of the whole help.
+func TestHelpTopicsCoverTheWholeHelp(t *testing.T) {
+	var whole, topics bytes.Buffer
+	printUsage(&whole, docFlags())
+	for _, topic := range doc().Topics {
+		if status := printHelp(&topics, docFlags(), topic.Name); status != exitHolds {
+			t.Fatalf("-help=%s: status %d", topic.Name, status)
+		}
+	}
+	have := map[string]bool{}
+	for _, line := range strings.Split(topics.String(), "\n") {
+		have[line] = true
+	}
+	d := doc()
+	for _, g := range d.Options {
+		if !have[g.Title+":"] {
+			t.Errorf("no topic prints the option group %q", g.Title)
+		}
+	}
+	for _, sec := range d.Sections {
+		if !sec.ManOnly && !sec.BeforeOptions && !have[sec.Title+":"] {
+			t.Errorf("no topic prints the section %q", sec.Title)
+		}
+	}
+	var all bytes.Buffer
+	if printHelp(&all, docFlags(), "all"); all.String() != whole.String() {
+		t.Error("-help=all is not the whole help")
+	}
+}
+
+func TestHelpFlagTakesAnOptionalTopic(t *testing.T) {
+	for _, tc := range []struct {
+		args  []string
+		given bool
+		topic string
+	}{
+		{[]string{"-help"}, true, ""},
+		{[]string{"-h"}, true, ""},
+		{[]string{"-help=render"}, true, "render"},
+		{[]string{"-h=all"}, true, "all"},
+		{[]string{"-help=false"}, false, ""},
+		{nil, false, ""},
+	} {
+		var h helpFlag
+		fs := flag.NewFlagSet("sysml", flag.ContinueOnError)
+		fs.Var(&h, "help", "")
+		fs.Var(&h, "h", "")
+		if err := fs.Parse(tc.args); err != nil {
+			t.Fatalf("%v: %v", tc.args, err)
+		}
+		if h.given != tc.given || h.topic != tc.topic {
+			t.Errorf("%v: given %v topic %q, want %v %q", tc.args, h.given, h.topic, tc.given, tc.topic)
+		}
+	}
+}

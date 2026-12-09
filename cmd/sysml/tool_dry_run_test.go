@@ -105,7 +105,7 @@ func TestToolDryRunRefusesAnUnsentInput(t *testing.T) {
 // -help documents -tool-dry-run beside -analysis.
 func TestToolDryRunIsInTheHelp(t *testing.T) {
 	binary := buildCLI(t)
-	out := run(t, binary, "-h")
+	out := run(t, binary, "-help=check")
 	if !strings.Contains(out, "-tool-dry-run") {
 		t.Fatalf("-help does not name -tool-dry-run:\n%s", out)
 	}

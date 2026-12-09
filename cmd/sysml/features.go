@@ -193,6 +193,8 @@ func withoutOmitted(d usage.Doc) usage.Doc {
 	}
 	d.Options = omitted.pruneOptions(d.Options)
 	d.Sections = omitted.pruneSections(d.Sections)
+	d.Topics = d.PrintedTopics()
+	d.Common = slices.DeleteFunc(slices.Clone(d.Common), func(b usage.Brief) bool { return omitted.ownsFlag(b.Name) })
 	return d
 }
 

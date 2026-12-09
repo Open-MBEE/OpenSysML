@@ -8,7 +8,7 @@ description: Check, evaluate, execute and convert SysML v2 models with the OpenS
 `sysml` loads every file named on the command line as one model, runs what the flags ask, and exits.
 With no mode flag it opens the interactive REPL, so in a script always pass a flag. Flags may come
 before or after the files. Full reference: `docs/reference/cli.md` in the OpenSysML repository, or
-`sysml -help`.
+`sysml -help` (the short help; `sysml -help=all` for every flag).
 
 ## Always validate first
 
