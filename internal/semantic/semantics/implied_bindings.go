@@ -242,17 +242,8 @@ func (m *Model) unboundSatisfactionSubject(owner *symbols.Symbol) *symbols.Symbo
 
 // bindsInBody reports whether a binding connector written in owner's body binds feature to another feature.
 func (m *Model) bindsInBody(owner, feature *symbols.Symbol) bool {
-	names := func(path []*symbols.Symbol) bool {
-		return len(path) == 1 && symbols.SameElement(path[0], feature)
-	}
-	for _, member := range m.ownedElementsOf(owner) {
-		if usage, ok := member.Decl.(*ast.Usage); !ok || usage.Kind != ast.UsageBinding {
-			continue
-		}
-		ends := m.ConnectorEndFeaturePaths(member)
-		if slices.ContainsFunc(ends, names) && slices.ContainsFunc(ends, func(path []*symbols.Symbol) bool {
-			return len(path) > 0 && !names(path)
-		}) {
+	for _, related := range m.bodyBindingsOf(owner, feature) {
+		if slices.ContainsFunc(related, func(end *symbols.Symbol) bool { return !symbols.SameElement(end, feature) }) {
 			return true
 		}
 	}
@@ -260,27 +251,38 @@ func (m *Model) bindsInBody(owner, feature *symbols.Symbol) bool {
 }
 
 // firstBodyBindingOf finds the first binding connector of owner's body with feature at an end and returns the
-// feature its other end names, nil when it names none; bound is false when no such connector is written.
+// feature its other end refers to, the one a chain ends at as a `by` reports it, nil when it refers to none;
+// bound is false when no such connector is written.
 func (m *Model) firstBodyBindingOf(owner, feature *symbols.Symbol) (other *symbols.Symbol, bound bool) {
-	names := func(path []*symbols.Symbol) bool {
-		return len(path) == 1 && symbols.SameElement(path[0], feature)
-	}
-	for _, member := range m.ownedElementsOf(owner) {
-		if usage, ok := member.Decl.(*ast.Usage); !ok || usage.Kind != ast.UsageBinding {
-			continue
-		}
-		ends := m.ConnectorEndFeaturePaths(member)
-		if !slices.ContainsFunc(ends, names) {
-			continue
-		}
-		for _, path := range ends {
-			if len(path) > 0 && !names(path) {
-				return path[len(path)-1], true
+	for _, related := range m.bodyBindingsOf(owner, feature) {
+		for _, end := range related {
+			if symbols.SameElement(end, feature) {
+				continue
 			}
+			if chained := m.chainingFeaturesOf(end); len(chained) > 0 {
+				return chained[len(chained)-1], true
+			}
+			return end, true
 		}
 		return nil, true
 	}
 	return nil, false
+}
+
+// bodyBindingsOf returns the features each binding connector written in owner's body relates, for those
+// with feature at an end, in body order; an end written as `a.b` is its chain, so it never is feature.
+func (m *Model) bodyBindingsOf(owner, feature *symbols.Symbol) [][]*symbols.Symbol {
+	var out [][]*symbols.Symbol
+	for _, member := range m.ownedElementsOf(owner) {
+		if usage, ok := member.Decl.(*ast.Usage); !ok || usage.Kind != ast.UsageBinding {
+			continue
+		}
+		related := slices.DeleteFunc(m.ConnectorRelatedFeaturesByEnd(member), func(end *symbols.Symbol) bool { return end == nil })
+		if slices.ContainsFunc(related, func(end *symbols.Symbol) bool { return symbols.SameElement(end, feature) }) {
+			out = append(out, related)
+		}
+	}
+	return out
 }
 
 // thingsThat is Base::things::that, the instance featuring a thing.
