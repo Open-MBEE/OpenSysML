@@ -626,6 +626,17 @@ part p;
  * enough words to wrap */
 ")))
 
+(ert-deftest sysml-mode-fills-touching-comments-once ()
+  (skip-unless (fboundp 'fill-region-as-paragraph-default))
+  (with-temp-buffer
+    (insert "/* one two three four five six *//* seven eight nine ten eleven */\n")
+    (sysml-mode)
+    (setq fill-column 30)
+    (fill-region (point-min) (point-max))
+    (let ((filled (buffer-string)))
+      (fill-region (point-min) (point-max))
+      (should (equal (buffer-string) filled)))))
+
 ;;;; Running elements
 
 (ert-deftest sysml-mode-run-names-the-check ()

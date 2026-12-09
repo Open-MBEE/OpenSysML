@@ -162,7 +162,8 @@ introduce syntax.")
    ;; `//* ... */' is a multi-line note, which reads as a block comment once
    ;; its first slash is plain punctuation.  The lexer looks for `//*' before
    ;; `//', so this must win over the line-comment reading.
-   ("\\(/\\)/\\*" (1 (unless (nth 8 (save-excursion (syntax-ppss (match-beginning 0))))
+   ("\\(/\\)/\\*" (1 (unless (nth 8 (save-excursion
+                                       (save-restriction (widen) (syntax-ppss (match-beginning 0)))))
                        (string-to-syntax ".")))))
   "Function to apply syntax properties to the multi-line note opener.")
 
