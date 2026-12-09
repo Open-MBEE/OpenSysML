@@ -1,0 +1,1 @@
+- **`-convert api-json` and `-convert ttl` state the chain feature a succession's chained target end owns as its `targetFeature` and `target`** (KerML 1.1 §8.3.4.5.3): an unnamed `first a then b.c;` and a `then b.c;` stated the chain's last step and no `target`, and both now come back from the graph alone.
