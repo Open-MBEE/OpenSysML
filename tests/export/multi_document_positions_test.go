@@ -11,6 +11,7 @@ import (
 const (
 	commentedA = "/* A */\npackage A {}\n"
 	commentedB = "/* B */\npart { attribute y; }\npackage B {}\n"
+	commentedC = "/* C */\npart { attribute y; }\npackage C {}\n"
 )
 
 // Unnamed root members of two documents are apart: each is addressed by its position among the
@@ -55,18 +56,27 @@ func TestModelKeepsUnnamedRootMembersOfSeveralDocumentsApart(t *testing.T) {
 	}
 }
 
-// A document written beside referenced ones keeps the positions it has on its own,
-// whichever documents come before it.
-func TestWrittenDocumentKeepsItsRootPositionsBesideReferencedOnes(t *testing.T) {
-	docs := modelDocuments(t, "a.sysml", commentedA, "b.sysml", commentedB)
-	alone := apiElements(t, modelDocuments(t, "b.sysml", commentedB))
-	beside := apiElements(t, referencing(docs, "b.sysml"))
-	if len(alone) != len(beside) {
-		t.Fatalf("b.sysml writes %d elements alone and %d beside a referenced a.sysml", len(alone), len(beside))
-	}
-	for id := range alone {
-		if _, ok := beside[id]; !ok {
-			t.Errorf("b.sysml alone writes %s, which it does not write beside a referenced a.sysml", id)
+// A document written beside referenced ones writes the ids it has in the whole model, so a
+// selection of documents names the elements the model does, and no referenced one's.
+func TestWrittenDocumentKeepsItsModelPositionsBesideReferencedOnes(t *testing.T) {
+	docs := modelDocuments(t, "a.sysml", commentedC, "b.sysml", commentedB, "c.sysml", commentedA)
+	whole := apiElements(t, docs)
+	for _, name := range []string{"a.sysml", "b.sysml", "c.sysml"} {
+		selected := apiElements(t, referencing(docs, name))
+		if len(selected) == 0 {
+			t.Errorf("%s writes no element beside the referenced documents", name)
 		}
+		for id, element := range selected {
+			if whole[id] != element {
+				t.Errorf("%s writes %s as %s, which the whole model writes as %s", name, id, element, whole[id])
+			}
+		}
+	}
+	ids, err := export.NewElementIDs(referencing(docs, "b.sysml"))
+	if err != nil {
+		t.Fatalf("element ids beside referenced documents: %v", err)
+	}
+	if ids == nil {
+		t.Fatal("no element ids")
 	}
 }

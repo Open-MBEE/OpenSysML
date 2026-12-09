@@ -506,21 +506,15 @@ func modelEncodersOver(documents []ModelDocument, form IDForm, res *resolve.Reso
 	scopes := map[string]bool{}
 	// One library catalog for the model: each document's identity reads the same index.
 	catalog := identity.SharedLibraryCatalog(res.Index())
-	// A written document's root members take their positions after those of the written
-	// documents before it; a Referenced one keeps the positions it has on its own.
+	// The root members of the model's documents take their positions in one sequence, a Referenced
+	// document's too: an element's id is then the same whichever documents are written.
 	position := 0
 	for i, doc := range documents {
-		offset := position
-		if doc.Referenced {
-			offset = 0
-		}
-		e, err := newEncoderOver(doc.File, doc.Root, offset, form, res, model, catalog)
+		e, err := newEncoderOver(doc.File, doc.Root, position, form, res, model, catalog)
 		if err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", doc.File.Name(), err)
 		}
-		if !doc.Referenced {
-			position += len(e.names.Kept(doc.Root.Members))
-		}
+		position += len(e.names.Kept(doc.Root.Members))
 		e.model = shared
 		for node := range e.names.FQN {
 			shared.declaring[node] = e
