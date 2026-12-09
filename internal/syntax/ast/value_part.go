@@ -86,7 +86,8 @@ func ExpressionOperands(node Node) (operands []ExpressionOperand, typeArgument i
 		}
 		return operands, -1
 	case *FeatureChainExpr:
-		positional([]Node{n.Operand}, 0, false)
+		source, _ := FeatureChainLinks(n)
+		positional([]Node{source}, 0, false)
 	case *IndexExpr:
 		positional([]Node{n.Operand, n.Index}, 0, false)
 	case *CollectExpr:
@@ -133,6 +134,24 @@ func ExpressionTypeResult(node Node) *QualifiedName {
 		}
 	}
 	return nil
+}
+
+// FeatureChainLinks is the expression a written chain is applied to and the names chained after it
+// (`d.c.n`: d, then c and n; KerML 8.2.5.8.2). A parenthesized source (`(d.c).n`) is not flattened.
+func FeatureChainLinks(n *FeatureChainExpr) (source Node, links []*QualifiedName) {
+	source, links = n.Operand, []*QualifiedName{n.Member}
+	for n.Member != nil {
+		inner, ok := source.(*FeatureChainExpr)
+		if !ok || inner.Member == nil || inner.Span().Offset != n.Span().Offset {
+			break
+		}
+		source, links = inner.Operand, append(links, inner.Member)
+		n = inner
+	}
+	for i, j := 0, len(links)-1; i < j; i, j = i+1, j-1 {
+		links[i], links[j] = links[j], links[i]
+	}
+	return source, links
 }
 
 // ReceiverChain is the feature chain a call reached through its receiver names

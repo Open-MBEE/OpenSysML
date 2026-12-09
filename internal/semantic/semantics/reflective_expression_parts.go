@@ -665,7 +665,7 @@ func expressionReference(node ast.Node) (slot string, name *ast.QualifiedName, l
 			return "function", n.Type, true
 		}
 	case *ast.FeatureChainExpr:
-		if n.Member != nil && !ast.QualifiedNameHasChain(n.Member) {
+		if _, links := ast.FeatureChainLinks(n); len(links) == 1 && n.Member != nil && !ast.QualifiedNameHasChain(n.Member) {
 			return "targetFeature", n.Member, false
 		}
 	case *ast.MetadataAccessExpr:
@@ -799,7 +799,7 @@ func dottedChainName(node ast.Node) *ast.QualifiedName {
 			return n.Type
 		}
 	case *ast.FeatureChainExpr:
-		if n.Member != nil && ast.QualifiedNameHasChain(n.Member) {
+		if _, links := ast.FeatureChainLinks(n); len(links) == 1 && n.Member != nil && ast.QualifiedNameHasChain(n.Member) {
 			return n.Member
 		}
 	}
@@ -816,7 +816,8 @@ func (m *Model) expressionReferencedElements(expr *symbols.Symbol, feature strin
 		if feature == "referent" && parts.body != nil {
 			return []*symbols.Symbol{parts.body}
 		}
-		if feature == "referent" && parts.chain != nil && parts.chain.Expr.Slot == "referent" {
+		if (feature == "referent" || feature == "targetFeature") && parts.chain != nil && parts.chain.Expr.Slot == feature {
+			// The chain Feature the expression owns is what it refers to or targets (KerML 8.3.4.8.4).
 			return []*symbols.Symbol{parts.chain}
 		}
 		// Expression::function (KerML 8.3.4.7.3, 8.3.4.8.8): for a receiver-reached call, the
@@ -1055,7 +1056,10 @@ func expressionChain(node ast.Node) (slot string, links []*ast.QualifiedName, le
 			return "function", dotted(n.Type), true
 		}
 	case *ast.FeatureChainExpr:
-		if n.Member != nil && ast.QualifiedNameHasChain(n.Member) {
+		// `d.c.n` owns the chain of c and n (KerML 8.2.5.8.2 OwnedFeatureChainMember).
+		if _, links := ast.FeatureChainLinks(n); len(links) > 1 {
+			return "targetFeature", links, false
+		} else if n.Member != nil && ast.QualifiedNameHasChain(n.Member) {
 			return "targetFeature", dotted(n.Member), false
 		}
 	}
@@ -1071,9 +1075,8 @@ func (m *Model) ExpressionChainFeature(expr *symbols.Symbol) *symbols.Symbol {
 	return nil
 }
 
-// chainFeatureMemberships are the FeatureChainings a chain Feature owns, one per
-// segment of the dotted name, each to the feature the segment resolves to
-// (qualifiedChainReferences); a segment resolving to nothing owns none.
+// chainFeatureMemberships are the FeatureChainings a chain Feature owns, one per segment of the
+// dotted name (qualifiedChainReferences); a segment resolving to nothing chains nothing.
 func (m *Model) chainFeatureMemberships(chain *symbols.Symbol) []*symbols.Symbol {
 	owner := chain.Expr.Owner
 	_, links, _ := m.expressionChainOf(owner)
@@ -1097,18 +1100,14 @@ func (m *Model) chainFeatureMemberships(chain *symbols.Symbol) []*symbols.Symbol
 		if target == nil && path != nil {
 			target = path[i]
 		}
-		if target == nil && !isSatisfySubjectChainValue(owner) && !written {
-			continue
-		}
-		// A chain at `referent` or written as a target owns one chaining per link whether or not it resolves.
 		out = append(out, &symbols.Symbol{
 			Kind:       symbols.SymbolRelationship,
 			DocName:    chain.DocName,
 			DeclSpan:   chain.DeclSpan,
 			Visibility: chain.Visibility,
 			Implicit: &symbols.ImplicitRelationship{
-				Owner: chain, Ordinal: len(out), Form: symbols.ImplicitFeatureChaining,
-				Member: target, Slot: fmt.Sprintf("fc%d", len(out)),
+				Owner: chain, Ordinal: i, Form: symbols.ImplicitFeatureChaining,
+				Member: target, Slot: fmt.Sprintf("fc%d", i),
 			},
 		})
 	}
