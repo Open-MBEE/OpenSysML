@@ -981,14 +981,13 @@ func (d *decoder) standardChainText(chain rdf.Term, in *element) ([]string, erro
 	if err != nil {
 		return nil, err
 	}
-	return d.segmentsText(segments, in)
+	return d.segmentsText(segments, d.chainOperand(chain), in)
 }
 
-// segmentsText spells the segments of a chain as written in in, each resolved
-// from the one before it.
-func (d *decoder) segmentsText(segments []rdf.Term, in *element) ([]string, error) {
+// segmentsText spells the segments of a chain as written in in after operand ("" at a
+// chain's own root), each resolved from the one before it.
+func (d *decoder) segmentsText(segments []rdf.Term, operand string, in *element) ([]string, error) {
 	parts := make([]string, 0, len(segments))
-	operand := ""
 	for _, segment := range segments {
 		if segment.IsLiteral() {
 			parts = append(parts, qualifiedNameText(segment.Value))
@@ -1025,7 +1024,7 @@ func (d *decoder) flowEndText(end rdf.Term, in *element) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	parts, err := d.segmentsText(segments, in)
+	parts, err := d.segmentsText(segments, "", in)
 	if err != nil {
 		return "", err
 	}

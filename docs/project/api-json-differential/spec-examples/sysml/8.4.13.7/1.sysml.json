@@ -5,7 +5,7 @@
     "pilotLibraryElements": 0,
     "elements": {
       "matched": 5,
-      "oursOnly": 27,
+      "oursOnly": 21,
       "pilotOnly": 9,
       "pilotOnlyImplied": 0,
       "typeMismatch": 1
@@ -20,7 +20,7 @@
       "pilotNondeterministic": 0
     },
     "unkeyedReferences": 5,
-    "extensionProperties": 28,
+    "extensionProperties": 29,
     "duplicateElements": {
       "ours": 0,
       "pilot": 0
