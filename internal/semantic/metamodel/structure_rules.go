@@ -6292,6 +6292,12 @@ func (e *Evaluator) structurePrivateOwnedFeatureKeys(element Element) (map[Eleme
 }
 
 func (e *Evaluator) structureFeatureTypes(element Element) (Value, bool, bool) {
+	return e.structureFeatureTypesAfter(element, make(map[ElementKey]bool))
+}
+
+// structureFeatureTypesAfter is structureFeatureTypes reached through the written chains in
+// followed, so that chains ending at each other are declined rather than followed forever.
+func (e *Evaluator) structureFeatureTypesAfter(element Element, followed map[ElementKey]bool) (Value, bool, bool) {
 	unsupported := func(reason Reason) (Value, bool, bool) {
 		e.recordUnsupportedReason(element, "Feature", "type", reason)
 		return Value{}, true, false
@@ -6316,7 +6322,26 @@ func (e *Evaluator) structureFeatureTypes(element Element) (Value, bool, bool) {
 		return unsupported(Reason{Category: ReasonUnrepresentedEndpoint, Detail: "Feature::type FeatureChaining endpoints are unavailable"})
 	}
 	if len(chaining.Values) != 0 {
-		return unsupported(Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::chainingFeature"})
+		declined := Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::chainingFeature"}
+		// The chain a feature chain expression owns is its links alone, so it answers as its last one does.
+		owner, present, known := e.structureOwnerElement(element)
+		if !known || !present {
+			return unsupported(declined)
+		}
+		last := chaining.Values[len(chaining.Values)-1]
+		if written, known := e.isMetaclass(owner, "FeatureChainExpression"); !known || !written || last.Kind != ElementValue {
+			return unsupported(declined)
+		}
+		key := structureElementKey(element, e.options.Structure)
+		if followed[key] {
+			return unsupported(declined)
+		}
+		followed[key] = true
+		types, handled, ok := e.structureFeatureTypesAfter(last.Element, followed)
+		if !handled || !ok {
+			return unsupported(declined)
+		}
+		return types, true, true
 	}
 	return value, true, true
 }
