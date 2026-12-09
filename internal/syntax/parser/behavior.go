@@ -721,7 +721,29 @@ func (p *Parser) parseInitialNode(tok lexer.Token) ast.Node {
 		en.NodeSpan = node.NodeSpan
 		return en
 	}
+	if successor == nil {
+		p.checkInitialNodeBody(members)
+	}
 	return node
+}
+
+// checkInitialNodeBody reports each member of a one-ended `first` body that is
+// no annotation: InitialNodeMember ends in a RelationshipBody (SysML v2
+// 8.2.2.17.1), which owns annotations alone (8.2.2.2), so a statement or a
+// declaration written there belongs to nothing.
+func (p *Parser) checkInitialNodeBody(members []ast.Node) {
+	for _, member := range members {
+		switch n := memberNode(member).(type) {
+		case *ast.Comment, *ast.Documentation, *ast.TextualRepresentation, *ast.PrefixMetadata,
+			*ast.ErrorNode: // already reported where it was read
+			continue
+		case *ast.Usage:
+			if n.Kind == ast.UsageMetadata {
+				continue
+			}
+		}
+		p.error(member.Span(), "the body of a one-ended `first <node>` holds only annotations (comments, documentation, textual representations, metadata); write this member in the action body instead")
+	}
 }
 
 func (p *Parser) parseFinalNode(tok lexer.Token) ast.Node {
