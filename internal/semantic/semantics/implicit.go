@@ -607,7 +607,7 @@ func (m *Model) kindBaseFQN(sym *symbols.Symbol, isKerML bool) (string, bool) {
 	case *ast.SendStatement:
 		return sendActionsFQN, true
 	}
-	if sym.Expr != nil && sym.Kind == symbols.SymbolExpression {
+	if sym.Expr != nil && sym.Kind == symbols.SymbolExpression && assignmentTargetLinks(sym) == nil {
 		fqn, ok := impliedExpressionBases[expressionMetaclassName(sym.Decl)]
 		return fqn, ok
 	}
@@ -1330,7 +1330,8 @@ func (m *Model) implicitBaseFeatures(sym *symbols.Symbol, declared []*symbols.Sy
 // implicitExpressionBase returns the evaluations feature an expression element subsets
 // (KerML checkExpressionSpecialization and the rows of its subclasses), or nil.
 func (m *Model) implicitExpressionBase(sym *symbols.Symbol) *symbols.Symbol {
-	if !isExpressionSymbol(sym) || sym.Kind != symbols.SymbolExpression {
+	if !isExpressionSymbol(sym) || sym.Kind != symbols.SymbolExpression || assignmentTargetLinks(sym) != nil {
+		// The chain Feature an assignment owns as its written target is no expression.
 		return nil
 	}
 	fqn, ok := impliedExpressionBases[expressionMetaclassName(sym.Decl)]

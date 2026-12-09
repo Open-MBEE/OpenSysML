@@ -17,6 +17,10 @@ func (m *Model) ExpressionFunction(expr *symbols.Symbol) *symbols.Symbol {
 		// A satisfy subject's `by a.b` is a FeatureReferenceExpression, which invokes nothing.
 		return nil
 	}
+	if assignmentTargetLinks(expr) != nil {
+		// An assignment's written target is the chain Feature itself, which invokes nothing.
+		return nil
+	}
 	if function := m.ExpressionNodeFunction(expr.Decl); function != nil {
 		return function
 	}
@@ -166,6 +170,13 @@ func (m *Model) expressionElementGenerals(sym *symbols.Symbol) []*symbols.Symbol
 	}
 	if function := m.ExpressionFunction(sym); function != nil {
 		return []*symbols.Symbol{function}
+	}
+	if sym.Expr.Role == symbols.ExpressionChainFeature && sym.Expr.Slot == "targetFeature" || assignmentTargetLinks(sym) != nil && !namesAssignmentTarget(sym.Decl) {
+		// checkFeatureSpecialization: a written chain, a chain expression's or an assignment's, is a Feature of no other kind.
+		if things := m.libSymbol(baseThingsFQN); things != nil {
+			return []*symbols.Symbol{things}
+		}
+		return nil
 	}
 	if sym.Expr.Role != symbols.ExpressionResult || sym.Expr.Owner == nil {
 		return nil
