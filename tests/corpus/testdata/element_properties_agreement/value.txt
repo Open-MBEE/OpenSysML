@@ -5,7 +5,7 @@
 # TestExamplesSweep fails on a row not here, on a count above the one here, on a row
 # here the run no longer produces, and on a ? key; a count that fell is re-recorded
 # with -update-agreement-ratchet.
-AcceptActionUsage::input	111	symbol-53
+AcceptActionUsage::input	108	symbol-53
 ActionDefinition::feature	12	symbol-51
 ActionDefinition::featureMembership	12	symbol-51
 ActionDefinition::member	12	symbol-51
