@@ -204,14 +204,17 @@ func (u *usedDefinitionUnion) Regather(ctx *Context, g *Gathers, doc string, cha
 	}
 }
 
-// Contributors implements kit.ContributorNamer: the documents naming any definition.
+// Contributors implements kit.ContributorNamer: the documents naming the definition name stands for.
 func (u *usedDefinitionUnion) Contributors(name string) ([]string, bool) {
-	if !strings.HasPrefix(name, usedDefinitionPrefix) {
+	rest, ok := strings.CutPrefix(name, usedDefinitionPrefix)
+	if !ok {
 		return nil, false
 	}
+	doc, fqn, _ := strings.Cut(rest, "\x00")
+	ref := definitionName{doc: doc, fqn: fqn}
 	var out []string
 	for doc, used := range u.perDoc {
-		if len(used) > 0 {
+		if used[ref] {
 			out = append(out, doc)
 		}
 	}

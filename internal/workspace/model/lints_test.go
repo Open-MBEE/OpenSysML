@@ -1,6 +1,7 @@
 package model
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -179,5 +180,41 @@ func TestWorkspaceUnusedDefinitionReadsRecordedUsers(t *testing.T) {
 	}
 	if !ws.Recorded("b.sysml") {
 		t.Fatal("b.sysml was hydrated: the fixture does not exercise a recorded user")
+	}
+}
+
+// A record of a document's unused-definition judgments depends on the documents
+// naming its definitions, not on every document that names some definition.
+func TestWorkspaceUnusedDefinitionRecordDependsOnItsUsersAlone(t *testing.T) {
+	library := []byte(`package A { part def Wheel; part def Spare; }`)
+	user := []byte(`package B { part w : A::Wheel; }`)
+	unrelated := []byte(`package C { part def Other; part o : Other; }`)
+	ws := NewWorkspace()
+	ws.OpenAll([]Input{
+		{Name: "a.sysml", Content: library, Version: 1},
+		{Name: "b.sysml", Content: user, Version: 1},
+		{Name: "c.sysml", Content: unrelated, Version: 1},
+	})
+	ws.DiagnosticsAll([]string{"a.sysml", "b.sysml", "c.sysml"})
+	rec, err := ws.InterfaceRecord("a.sysml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wheel, spare bool
+	for key, docs := range rec.Provenance.Answerers {
+		if !strings.Contains(key, "used-definitions/") {
+			continue
+		}
+		if slices.Contains(docs, "c.sysml") {
+			t.Errorf("read %q is answered by %v: c.sysml names no definition of a.sysml", key, docs)
+		}
+		wheel = wheel || strings.HasSuffix(key, "A::Wheel") && slices.Equal(docs, []string{"b.sysml"})
+		spare = spare || strings.HasSuffix(key, "A::Spare")
+	}
+	if !wheel {
+		t.Errorf("answerers = %v, want A::Wheel answered by b.sysml alone", rec.Provenance.Answerers)
+	}
+	if spare {
+		t.Errorf("answerers = %v, want no document answering for the unused A::Spare", rec.Provenance.Answerers)
 	}
 }
