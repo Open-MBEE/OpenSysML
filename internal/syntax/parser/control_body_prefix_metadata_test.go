@@ -21,9 +21,11 @@ func TestControlBodyDeclarationKeepsPrefixMetadata(t *testing.T) {
 		"while n < 3 { #M action leaf for i in (1, 2) { } }",
 		"if n > 0 { #M attribute leaf = 1; }",
 		"loop { #M #M action leaf; } until n > 5;",
+		"loop { #M action leaf accept s : S; } until n > 5;",
+		"if n > 0 { #M action leaf accept s : S; }",
 	} {
 		t.Run(body, func(t *testing.T) {
-			p := New(source.New("control.sysml", []byte("metadata def M; action def A { attribute n = 0; "+body+" }")))
+			p := New(source.New("control.sysml", []byte("metadata def M; attribute def S; action def A { attribute n = 0; "+body+" }")))
 			root := p.ParseFile()
 			if len(p.Diagnostics) > 0 {
 				t.Fatalf("unexpected diagnostics: %v", p.Diagnostics)
