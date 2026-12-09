@@ -842,3 +842,22 @@ func TestActionStepMultiplicityPassAcceptsExecutedRepetition(t *testing.T) {
 		})
 	}
 }
+
+func TestActionStepMultiplicityPassChecksBodyOfNamedFirst(t *testing.T) {
+	// `first a { … }` naming a declared node starts the flow there and is no node itself,
+	// so its body is reached through no node of the flow.
+	for name, body := range map[string]string{
+		"conditional": `if true { action q[0..*]; }`,
+		"loop":        `while true { action q[0..*]; first start then q; }`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			diags := actionStepMultiplicityDiags(t, `action def A {
+				action a { }
+				first a { `+body+` }
+			}`)
+			if len(diags) != 1 || diags[0].Code != "action-step-multiplicity-not-fixed" || !strings.Contains(diags[0].Message, "q[0..*]") {
+				t.Fatalf("diagnostics = %+v; want the one refusal of q[0..*]", diags)
+			}
+		})
+	}
+}
