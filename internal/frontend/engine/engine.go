@@ -244,10 +244,10 @@ type Engine struct {
 	maxModels int
 }
 
-// New builds an engine over the frozen standard library snapshot, under the
-// runtime budgets a default sysml-grpc NewService runs with.
+// New builds an engine over the standard library index the process shares (libs.SharedLibrary),
+// under the runtime budgets a default sysml-grpc NewService runs with.
 func New() (*Engine, error) {
-	index, src := libs.FrozenLibrary()
+	index, src := libs.SharedLibrary()
 	return NewWithLibrary(index, src, maxCachedModels)
 }
 
