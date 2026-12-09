@@ -89,9 +89,8 @@ type LibraryFacts struct {
 	// an end with no symbol of its own (`connect a to b`).
 	Ends []ElementRef
 
-	// RelatedFeatures are the features a connector's ends reference, by end position,
-	// zero for an end referencing none; a chained end names the feature its chain
-	// reaches, and RelatedChains the chain Feature it references.
+	// RelatedFeatures are the features a connector's ends reference, by end position, zero for an end
+	// referencing none; a chained end names the feature its chain reaches, its chain Feature in RelatedChains.
 	RelatedFeatures []ElementRef
 
 	// RelatedChains are the features each chained end's chain is written as, by end

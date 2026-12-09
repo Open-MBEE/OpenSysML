@@ -2752,9 +2752,8 @@ func (e *encoder) typeTerm(typ *symbols.Symbol) rdf.Term {
 	return term
 }
 
-// connectorRelated states Connector::relatedFeature as the features the ends' ReferenceSubsettings reference, one per end in order, the
-// first end's as the sourceFeature and a later end's as the targetFeature (KerML 8.3.4.5.3), with the relatedElement, source and target
-// they redefine. An end that names nothing states none and leaves the others at their position.
+// connectorRelated states the features the ends reference as relatedFeature, the first end's as the sourceFeature and a later end's
+// as the targetFeature (KerML 8.3.4.5.3), with what they redefine; an end naming nothing leaves the others at their position.
 func (e *encoder) connectorRelated(subject rdf.Term, references []rdf.Term) {
 	for i, reference := range references {
 		if reference.Value == "" || !reference.IsIRI() {

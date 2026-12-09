@@ -116,8 +116,7 @@ func TestElementPropertiesAnswerAConnectorsResolvedEnds(t *testing.T) {
 }
 
 // A succession or connection with an end that names nothing answers the ends that did resolve, each at its own
-// position: relatedFeature and relatedElement list them, sourceFeature and source are the first end's alone, and
-// targetFeature and target the second's, so `connect missing to b;` has the target b and no source.
+// position: `connect missing to b;` relates b alone, as the target, and has no source.
 func TestElementPropertiesUnresolvedConnectorEndAnswersResolvedEndsByPosition(t *testing.T) {
 	r := parseForElementPropertiesWithErrors(t, `package P {
 	action def A { action b; action c; first missing; then b; first b then c; first c then gone; succession s first absent then c; }

@@ -11,10 +11,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// A recorded connector answers relatedFeature, sourceFeature and targetFeature by end
-// position: the chain Feature of an end with a symbol of its own, from its recorded
-// reference subsetting, and for an end without one (`connect a.b to c`) what the
-// record names — a plain name, or the chain Feature of the chain it is written as.
+// A recorded connector answers its related features by end position: an end's recorded reference subsetting, and for
+// an end with no symbol (`connect a.b to c`) what the record names, a plain name or the chain Feature it is written as.
 func TestRecordedConnectorRelatedFeaturesKeepEveryEnd(t *testing.T) {
 	const name = "connectors.sysml"
 	const text = `package P {
