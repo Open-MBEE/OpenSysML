@@ -668,7 +668,7 @@ bindings, the order analysis and the calc compiler, which still take trees), the
 record keeps for identity and diagnostics (93: `Node`, `Decl`), and tree value types (23:
 `ast.FeatureDirection`, `ast.LoopKind`). The step is split into four parts, each behavior-neutral:
 
-- **8a** (open). The action half of `exec/runtime` reads a flow's structure by id. A token's
+- **8a** (merged, #2995). The action half of `exec/runtime` reads a flow's structure by id. A token's
   path and the future footprints are keyed by `NodeID`; a decision's common reach is walked by
   id and still keyed by declaration, so two performances of one definition end each other's
   decisions as before; the executor
@@ -680,7 +680,13 @@ record keeps for identity and diagnostics (93: `Node`, `Decl`), and tree value t
   Not in 8a: the 162 expression and 93 declaration sites above, which need the subsystems they
   feed moved to `ExprID` and a diagnostic's site moved to `Origin`.
 - **8b** (open). The state half of `exec/runtime` reads a machine's structure by `StateID`,
-  `VertexRef` and `RegionID` the same way.
+  `VertexRef`, `RegionID` and `PseudoID` the same way: parents, regions and their owners,
+  graph-only owners, transitions, entry transitions, behaviors, attributes, scopes and the fork
+  and join plans come through the 7a accessors and six added beside them (`TransitionList`,
+  `ForkPlanOf`, `JoinPlanOf`, `TerminatePerforms`, `Terminating`, `EveryStateID`). Reads of a
+  table of `StateGraph` by declaration in the runtime's production files go from 234 to 34: 24
+  name the machine state itself and the rest are the conversions between a declaration and its
+  id in `state_ids.go`, which stay until the executor's own state is kept by id.
 - **8c** (open). The remaining readers (`ir/view`, `check/passes`, `translate/codegen`,
   `exec/analysis/modelform`) and the tests that build or inspect a graph by field.
 - **8d** (open). The tree fields and the step-1 parallel maps are deleted, the private
