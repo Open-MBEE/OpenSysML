@@ -80,49 +80,55 @@ package FlareBehavior {
     item def PilotFlameProven;
     item def ShutdownRequested;
     item def TurnaroundComplete;
-    state def FlareOperatingMode parallel {
-        doc /* Operating modes of the flare system, as two concurrent regions: where the
-               relief gas goes, and whether a pilot flame is proven. Losing the pilot flame
-               does not change where the gas goes, so a relight returns to the same relief mode.
+    state def FlareOperatingMode {
+        doc /* Operating modes of the flare system: in service, or isolated for a turnaround.
+               In service there are two concurrent regions: where the relief gas goes, and
+               whether a pilot flame is proven. Losing the pilot flame does not change where
+               the gas goes, and a relight changes only the pilot status. A turnaround leaves
+               both regions, so no pilot is proven on gas-freed equipment.
                Transitions name their trigger; no guard is evaluated and no live plant state
                is represented. */
-        state reliefMode {
-            doc /* Where the relief gas goes. */
-            entry; then standby;
-            state standby {
-                doc /* Header purged, no gas to the tip. */
+        entry; then inService;
+        state inService parallel {
+            doc /* The flare is lined up to receive relief gas. */
+            state reliefMode {
+                doc /* Where the relief gas goes. */
+                entry; then standby;
+                state standby {
+                    doc /* Header purged, no gas to the tip. */
+                }
+                state recovering {
+                    doc /* Routine gas is compressed back to fuel gas; the liquid seal is intact. */
+                }
+                state smokelessFlaring {
+                    doc /* The seal is broken; assist steam keeps the flame smokeless. */
+                }
+                state emergencyFlaring {
+                    doc /* Relief beyond smokeless capacity; smoke is accepted for the duration. */
+                }
+                transition startRecovery first standby accept RecoveryStarted then recovering;
+                transition sealBreak first recovering accept RecoveryOverloaded then smokelessFlaring;
+                transition sealRestore first smokelessFlaring accept FlowSubsided then recovering;
+                transition majorRelief first smokelessFlaring accept SmokelessLimitExceeded then emergencyFlaring;
+                transition reliefOver first emergencyFlaring accept ReliefEnded then smokelessFlaring;
             }
-            state recovering {
-                doc /* Routine gas is compressed back to fuel gas; the liquid seal is intact. */
+            state pilotStatus {
+                doc /* Whether a pilot flame is proven, in every relief mode. */
+                entry; then pilotOut;
+                state pilotOut {
+                    doc /* No proven pilot flame; lighting or relight in progress. */
+                }
+                state pilotProven {
+                    doc /* The flame detector proves a pilot flame. */
+                }
+                transition lit first pilotOut accept PilotFlameProven then pilotProven;
+                transition flameOut first pilotProven accept PilotFlameLost then pilotOut;
             }
-            state smokelessFlaring {
-                doc /* The seal is broken; assist steam keeps the flame smokeless. */
-            }
-            state emergencyFlaring {
-                doc /* Relief beyond smokeless capacity; smoke is accepted for the duration. */
-            }
-            state turnaround {
-                doc /* System isolated and gas-freed for inspection. */
-            }
-            transition startRecovery first standby accept RecoveryStarted then recovering;
-            transition sealBreak first recovering accept RecoveryOverloaded then smokelessFlaring;
-            transition sealRestore first smokelessFlaring accept FlowSubsided then recovering;
-            transition majorRelief first smokelessFlaring accept SmokelessLimitExceeded then emergencyFlaring;
-            transition reliefOver first emergencyFlaring accept ReliefEnded then smokelessFlaring;
-            transition shutDown first standby accept ShutdownRequested then turnaround;
-            transition restart first turnaround accept TurnaroundComplete then standby;
         }
-        state pilotStatus {
-            doc /* Whether a pilot flame is proven, in every relief mode. */
-            entry; then pilotProven;
-            state pilotProven {
-                doc /* The flame detector proves a pilot flame. */
-            }
-            state pilotOut {
-                doc /* No proven pilot flame; relight in progress. */
-            }
-            transition flameOut first pilotProven accept PilotFlameLost then pilotOut;
-            transition relit first pilotOut accept PilotFlameProven then pilotProven;
+        state turnaround {
+            doc /* System isolated and gas-freed for inspection; pilots extinguished. */
         }
+        transition shutDown first inService.reliefMode.standby accept ShutdownRequested then turnaround;
+        transition restart first turnaround accept TurnaroundComplete then inService;
     }
 }

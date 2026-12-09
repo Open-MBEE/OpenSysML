@@ -23,7 +23,7 @@ Load the directory as one model: the eight `.sysml` files import each other. The
 - **definitions**: component definitions and relief device specialization.
 - **requirements**: the applied requirements and the parts that satisfy them.
 - **reliefEvent**, **pilotRelight**: declared action order and item flows.
-- **operatingModes**: two concurrent regions. The relief mode is standby, recovering, smokeless flaring, emergency flaring or turnaround; the pilot status is proven or out, so a relight returns to the relief mode it left.
+- **operatingModes**: in service or turnaround. In service there are two concurrent regions: the relief mode is standby, recovering, smokeless flaring or emergency flaring; the pilot status is out or proven, so a relight changes only the pilot status. A turnaround leaves both, so no pilot is proven on gas-freed equipment.
 - **useCases**, **powerFailureSequence**, **pilotFlameOutSequence**.
 
 ## Checking the requirements
