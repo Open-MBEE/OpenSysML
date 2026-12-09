@@ -1980,9 +1980,9 @@ subset, and the pilot differential (`tools/referee/exec`, run as `tools/cmd/pilo
 compares the two tools' answers as values rather than as spellings — `normalize.go` reads each
 side into a kind and a value, holds two reals equal when they round alike and an Integer beside a
 Real of the same value in a bucket of its own — and reads its adjudications from the case files:
-a `by-design:` line names the clause the cases after it differ under (`cases.go`), so the harness
-itself says why a disagreement is ours or the pilot's, with the prose in
-`pilot-execution-referee.md` beside it.
+a `by-design:` line names the clause the cases after it differ under (`cases.go`), and a
+disagreement on a case so marked is reported as by design under that clause; an unmarked one
+stays `disagree`. The prose is in `pilot-execution-referee.md` beside it.
 
 The RDF half **landed** in #2967: the expression trees have a round trip of their own in
 `tests/export/rdf_expression_tree_roundtrip_test.go`. `TestEveryExpressionTreeFormRoundTrips`
