@@ -11566,13 +11566,13 @@
       },
       "checks": "The satisfyingFeature of a SatisfyRequirementUsage is the Feature to which the subjectParameter is bound.",
       "ocl": "satisfyingFeature =\n    let bindings: BindingConnector = ownedMember->\n        selectByKind(BindingConnector)->\n        select(b | b.relatedElement->includes(subjectParameter)) in\n    if bindings->isEmpty() or\n       not bindings->first().relatedElement->exits(r | r <> subjectParameter)\n    then null\n    else bindings->first().relatedElement->any(r | r <> subjectParameter)\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `SatisfyRequirementUsage::satisfyingFeature`; API-JSON differential scorecard `*.satisfyingFeature`: 0 equal, 0 different, 68 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "computed by the metamodel evaluator (`SatisfyRequirementUsage::satisfyingFeature`), not yet written by the api-json exporter; API-JSON differential scorecard `*.satisfyingFeature`: 0 equal, 0 different, 68 ours-missing",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`SatisfyRequirementUsage::satisfyingFeature` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator derives the property but the api-json exporter does not write it yet"
     },
     {
       "name": "deriveSendActionUsagePayloadArgument",

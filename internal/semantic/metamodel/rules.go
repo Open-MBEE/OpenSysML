@@ -136,6 +136,7 @@ var servedRules = []Rule{
 	{DefiningClass: "RequirementUsage", Property: "stakeholderParameter", Constraint: "deriveRequirementUsageStakeholderParameter"},
 	{DefiningClass: "RequirementUsage", Property: "subjectParameter", Constraint: "deriveRequirementUsageSubjectParameter"},
 	{DefiningClass: "RequirementUsage", Property: "text", Constraint: "deriveRequirementUsageText"},
+	{DefiningClass: "SatisfyRequirementUsage", Property: "satisfyingFeature", Constraint: "deriveSatisfyRequirementUsageSatisfyingFeature"},
 	{DefiningClass: "StateDefinition", Property: "doAction", Constraint: "deriveStateDefinitionDoAction"},
 	{DefiningClass: "StateDefinition", Property: "entryAction", Constraint: "deriveStateDefinitionEntryAction"},
 	{DefiningClass: "StateDefinition", Property: "exitAction", Constraint: "deriveStateDefinitionExitAction"},
@@ -482,7 +483,6 @@ RequirementVerificationMembership::ownedRequirement
 RequirementVerificationMembership::verifiedRequirement
 ResultExpressionMembership::ownedResultExpression
 SatisfyRequirementUsage::satisfiedRequirement
-SatisfyRequirementUsage::satisfyingFeature
 SendActionUsage::payloadArgument
 SendActionUsage::receiverArgument
 SendActionUsage::senderArgument

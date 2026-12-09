@@ -490,6 +490,10 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		if name == "eventOccurrence" {
 			return e.structureReferencedTarget(element, class, name, "OccurrenceUsage")
 		}
+	case "SatisfyRequirementUsage":
+		if name == "satisfyingFeature" {
+			return e.structureSatisfyingFeature(element)
+		}
 	case "PerformActionUsage":
 		if name == "performedAction" {
 			return e.structureReferencedTarget(element, class, name, "ActionUsage")
@@ -7615,6 +7619,21 @@ func (e *Evaluator) structureAssignmentReferent(element Element) (Value, bool, b
 		return nullValue(), true, true
 	}
 	return elementValue(structure.ElementFor(referent)), true, true
+}
+
+// structureSatisfyingFeature derives SatisfyRequirementUsage::satisfyingFeature: the feature the subject
+// is bound to, else null (SysML 8.3.21.10 deriveSatisfyRequirementUsageSatisfyingFeature).
+func (e *Evaluator) structureSatisfyingFeature(element Element) (Value, bool, bool) {
+	sym, ok := e.structureSymbolOf(element)
+	structure, backed := e.options.Structure.(symbolBackedStructure)
+	if !ok || !backed || e.model == nil {
+		return Value{}, true, false
+	}
+	satisfying := e.model.SatisfyingFeature(sym)
+	if satisfying == nil {
+		return nullValue(), true, true
+	}
+	return elementValue(structure.ElementFor(satisfying)), true, true
 }
 
 func (e *Evaluator) structurePerformedAction(element Element) (Value, bool, bool) {
