@@ -33,10 +33,14 @@ over the first-parent line `v0.12.1..b8f14f1c4`.
 A source regression or improvement is column 2 against column 3. What a
 user upgrading feels is column 1 against 3. Column 1 against 2 is the
 toolchain alone, and here it is nothing: `go1.27.4` is a patch release,
-and no row's bytes or allocations per operation move between columns 1
-and 2 except on the handful of rows that are not deterministic to begin
-with (`BatchConstraints`, `ExecuteAction`, `CompiledCalc/Fib(25)`,
-`FleetInstantiate`, all inside their own run-to-run spread). The only
+and no row's bytes or allocations per operation differ between columns
+1 and 2 by more than the row's own run-to-run spread. The largest
+differences, 1.6–7.3 %, are on rows that are not deterministic to begin
+with (`ExecuteAction`, `BatchConstraints`, `CompiledCalc/Fib(25)`,
+`FleetInstantiate`, at spreads of 4–38 %); the next are 1.2 % and under
+on rows with a spread of 1–7 % (`StateLoop/count50`,
+`ActionChain/chain10`, `GRPCEvaluate`, `InstantiateWarmModel`), and
+every other row agrees to within 0.5 %. The only
 timing rows whose six samples do not overlap between columns 1 and 2
 are the three 2 ns `StartFailures/plain=*` rows. Every percentage below
 is column 2 → 3 unless it says otherwise.
@@ -318,7 +322,7 @@ other times are shown for scale and are undecided.
 | `EditBeside/satellites=512` | 17.6 ms · 41.79 k allocs | 17.6 ms · 44.41 k | time undecided · +6.3 % |
 | `HydratePlane/satellites=512/files=6` | 923 ms · 232.7 Mi | 1.02 s · 248.3 Mi | time undecided · +6.7 % |
 | `FleetInstantiate/satellites=128/elements=1715` | 17.0 ms · 59.47 k allocs | 14.4 ms · 34.64 k | −15.4 % · −41.7 % |
-| `FleetInstantiate/satellites=512/elements=3947` | 74.2 ms · 234.9 k allocs | 63.9 ms · 135.5 k | −13.8 % (p=0.004, one sample overlaps) · −42.3 % |
+| `FleetInstantiate/satellites=512/elements=3947` | 74.2 ms · 234.9 k allocs | 63.9 ms · 135.5 k | time undecided (−13.8 %, p=0.004, one sample overlaps; not re-run) · −42.3 % |
 | `FleetSatisfy/satellites=512/assertions=108` | 7.57 ms · 50.71 k allocs | 7.30 ms · 45.42 k | time undecided · −10.4 % |
 | `Satisfy/satellites=512/assertions=1536` | 155.8 ms · 628.7 k allocs | 149.9 ms · 568.3 k | time undecided · −9.6 % |
 | `ConvertAPIJSON/satellites=128/elements=24167` | 60.8 s · 161.6 M allocs | 117 s · 248.1 M | +92.0 % · +53.5 % |
