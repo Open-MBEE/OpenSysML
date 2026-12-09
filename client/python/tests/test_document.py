@@ -24,6 +24,7 @@ from opensysml.capabilities import (
     CAPABILITY_RENDER_DOCUMENT_HTML,
     CAPABILITY_RENDER_VIEW,
     CAPABILITY_RENDER_VIEW_FORM,
+    CAPABILITY_RENDER_VIEW_ROLES,
     CAPABILITY_EXPORT_GRAPHS,
     MissingCapabilityError,
 )
@@ -551,6 +552,21 @@ def test_render_view_sends_the_compartment_folding(fake_service):
     assert [request.compartments for request in service.requests] == ["", "", "most", "ports"]
 
 
+def test_render_view_sends_shared_roles_and_leaves_separate_ones_unsaid(fake_service):
+    response = sysml_pb2.RenderViewResponse(view="Demo::View")
+    port, service = fake_service(
+        capabilities=(CAPABILITY_RENDER_VIEW, CAPABILITY_RENDER_VIEW_ROLES), response=response,
+    )
+    with Connection(port=port, auto_start=False) as conn:
+        model = conn.load_from_content("package Demo;")
+        model.render_view("Demo::View")
+        model.render_view("Demo::View", roles="separate")
+        model.render_view("Demo::View", roles="shared")
+        with pytest.raises(ValueError, match="roles"):
+            model.render_view("Demo::View", roles="merged")
+    assert [request.roles for request in service.requests] == ["", "", "shared"]
+
+
 def test_render_view_sends_the_form_and_decodes_its_text(fake_service):
     response = sysml_pb2.RenderViewResponse(view="Demo::View", text="digraph {}\n")
     port, service = fake_service(
@@ -593,6 +609,20 @@ def test_render_view_form_requires_its_own_capability(fake_service, option):
         assert service.requests == []
         assert model.render_view("Demo::View").text == ""
     assert len(service.requests) == 1
+
+
+def test_render_view_shared_roles_require_their_own_capability(fake_service):
+    """A service that would draw every role separate is not asked for shared ones."""
+    response = sysml_pb2.RenderViewResponse(view="Demo::View")
+    port, service = fake_service(capabilities=(CAPABILITY_RENDER_VIEW,), response=response)
+    with Connection(port=port, auto_start=False) as conn:
+        model = conn.load_from_content("package Demo;")
+        with pytest.raises(MissingCapabilityError) as excinfo:
+            model.render_view("Demo::View", roles="shared")
+        assert excinfo.value.capability == CAPABILITY_RENDER_VIEW_ROLES
+        assert service.requests == []
+        model.render_view("Demo::View", roles="separate")
+    assert [request.roles for request in service.requests] == [""]
 
 
 VIEW_FORM_SOURCE = """package FormDemo {

@@ -364,6 +364,17 @@ function test_surface_live()
     assert_equal(numel(foldedNodes) < numel(boxNodes), true, 'folding draws fewer nodes');
     expect_identifier(@() opensysml.renderView(viewModel, '#tree:RenderViewDemo::Assembly', ...
         'compartments', 'rows'), 'opensysml:connect:invalidRequest', 'unknown compartments');
+    expect_identifier(@() opensysml.renderView(viewModel, '#tree:RenderViewDemo::Assembly', ...
+        'roles', 'merged'), 'opensysml:argument', 'unknown roles');
+    roleModel = opensysml.parseSource(conn, ['package Shared { part def Machine; part def User; ' ...
+        'use case def Start { subject machine : Machine; actor user : User; } ' ...
+        'use case def Stop { subject machine : Machine; actor user : User; } }'], ...
+        'name', 'roles.sysml');
+    separateRoles = opensysml.renderView(roleModel, '#case:Shared');
+    sharedRoles = opensysml.renderView(roleModel, '#case:Shared', 'roles', 'shared');
+    assert_equal(sum(strcmp({separateRoles.nodes.name}, 'user')), 2, 'each case draws its own actor');
+    assert_equal(sum(strcmp({sharedRoles.nodes.name}, 'user')), 1, 'shared roles draw the actor once');
+    assert_equal(numel(sharedRoles.edges), numel(separateRoles.edges), 'every case keeps its associations');
     fullView = opensysml.renderView(viewModel, 'RenderViewDemo::connections', 'ports', 'full');
     allPortNames = {};
     for n = 1:numel(fullView.nodes)

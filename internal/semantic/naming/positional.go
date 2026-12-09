@@ -79,7 +79,7 @@ func positionalCandidatesOf(doc Document, res *resolve.Resolver, model *semantic
 	if resolveDocs {
 		res.ResolveDocument(doc.File.Name(), doc.Root)
 	}
-	names, err := Build(doc.File, doc.Root, model, identity.Build(model, res, doc.Scope))
+	names, err := Build(doc.File, doc.Root, model, identity.BuildDeclared(model, res, doc.Scope))
 	if err != nil {
 		return
 	}

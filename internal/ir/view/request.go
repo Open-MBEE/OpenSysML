@@ -12,6 +12,7 @@ type Request struct {
 	Unplaced     string
 	Ports        string
 	Compartments string
+	Roles        string
 	Show         []string
 }
 
@@ -36,6 +37,9 @@ func (q Request) Options() (Form, Options, error) {
 	}
 	if options.Compartments, ok = ParseCompartments(q.Compartments); !ok {
 		return "", Options{}, &UnknownCompartmentsError{Name: q.Compartments}
+	}
+	if options.Roles, ok = ParseRoles(q.Roles); !ok {
+		return "", Options{}, &UnknownRolesError{Name: q.Roles}
 	}
 	var form Form
 	if q.Form != "" {

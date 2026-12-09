@@ -45,7 +45,7 @@ func (r *Rendering) drawioPrepare(options Options) (*Rendering, *drawioWriter, e
 	if err := options.Ports.check(); err != nil {
 		return nil, nil, err
 	}
-	r = r.showing(options.Show)
+	r = r.sharingRoles(options.Roles).showing(options.Show)
 	if options.Unplaced != UnplacedStrip || options.Compartments.automatic() {
 		r = foldCompartments(withoutStandIns(r), options.Compartments)
 	}
@@ -269,6 +269,7 @@ func drawioRenderOptions(r *Rendering, options Options) string {
 	for _, option := range []struct{ name, value, byDefault string }{
 		{"ports", string(options.Ports), string(PortsMinimal)},
 		{"compartments", string(options.Compartments), string(CompartmentsPositioned)},
+		{"roles", string(options.Roles), string(RolesSeparate)},
 		{"unplaced", string(options.Unplaced), string(UnplacedOmit)},
 	} {
 		if option.value != "" && option.value != option.byDefault {

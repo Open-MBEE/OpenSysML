@@ -381,6 +381,27 @@ impl RenderViewCompartments {
     }
 }
 
+/// How the actors and subjects of cases are drawn.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum RenderViewRoles {
+    /// Each role of each case as a node of its own, as the notation draws them.
+    #[default]
+    Separate,
+    /// The actors, and the subjects, that have the same name and type in
+    /// several cases as one node associated with each of them.
+    Shared,
+}
+
+impl RenderViewRoles {
+    /// The name the service reads the drawing by; empty for the default.
+    pub fn as_wire(self) -> &'static str {
+        match self {
+            RenderViewRoles::Separate => "",
+            RenderViewRoles::Shared => "shared",
+        }
+    }
+}
+
 /// A source location carried by a rendered node, edge, or row.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RenderSpan {

@@ -42,6 +42,7 @@ import {
   CAPABILITY_RENDER_DOCUMENT_HTML,
   CAPABILITY_RENDER_DOCUMENT_ASCIIDOC,
   CAPABILITY_RENDER_VIEW,
+  CAPABILITY_RENDER_VIEW_ROLES,
   CAPABILITY_CHECK,
   CAPABILITY_EXPORT_GRAPHS,
   CAPABILITY_IMPORT_DATA,
@@ -937,6 +938,9 @@ export class Connection {
    * shows (`"edge-labels"`, `"all"`, ...); the service refuses a name it does
    * not know. `depth`, above 0, bounds how many levels of nested elements are
    * drawn below each exposed element, overriding the view's own depth.
+   * `roles` says how the actors and subjects of cases are drawn: `"separate"`
+   * (the default) each role of each case a node of its own, `"shared"` those
+   * with the same name and type in several cases one node.
    */
   async renderView(
     modelHash: string,
@@ -946,11 +950,16 @@ export class Connection {
       show?: readonly string[];
       depth?: number;
       compartments?: "positioned" | "most" | "ports";
+      roles?: "separate" | "shared";
     } = {},
   ): Promise<RenderedView> {
     const compartments: string = options.compartments ?? "positioned";
     if (compartments !== "positioned" && compartments !== "most" && compartments !== "ports") {
       throw new RangeError("compartments must be 'positioned', 'most' or 'ports'");
+    }
+    const roles: string = options.roles ?? "separate";
+    if (roles !== "separate" && roles !== "shared") {
+      throw new RangeError("roles must be 'separate' or 'shared'");
     }
     const ports: string = options.ports ?? "minimal";
     if (ports !== "minimal" && ports !== "full") {
@@ -962,6 +971,9 @@ export class Connection {
     }
     const show = [...(options.show ?? [])];
     const capabilities = [CAPABILITY_RENDER_VIEW];
+    if (roles !== "separate") {
+      capabilities.push(CAPABILITY_RENDER_VIEW_ROLES);
+    }
     for (const capability of capabilities) {
       requireCapability(this.info, capability, upgradeRemedy(capability));
     }
@@ -974,6 +986,7 @@ export class Connection {
           show,
           depth,
           compartments: compartments === "positioned" ? "" : compartments,
+          roles: roles === "separate" ? "" : roles,
         }),
         this.callOptions(),
       ),
