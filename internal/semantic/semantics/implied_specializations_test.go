@@ -114,7 +114,7 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 		action def Act { action x; action y :> x; }
 		individual part def I; individual occurrence def J;
 		metadata def tagged :> Metaobjects::SemanticMetadata { :>> baseType = A meta SysML::PartDefinition; }
-		#tagged individual part def TI; #tagged part def TN;
+		#tagged individual part def TI; #tagged part def TN; #tagged part def TW :> A; #tagged part def TB :> B;
 	}`)
 	idx := m.resolver.Index()
 	for _, tc := range []struct {
@@ -137,6 +137,9 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 		// checkMetadataFeatureSemanticSpecialization: the baseType of the keyword is an implied general.
 		{"P::TI", []string{"Occurrences::Life", "P::A"}},
 		{"P::TN", []string{"P::A"}},
+		// A base the declaration writes, or a subtype of it, is not implied a second time.
+		{"P::TW", nil},
+		{"P::TB", nil},
 		{"P::I", []string{"Parts::Part", "Occurrences::Life"}},
 		{"P::J", []string{"Occurrences::Life"}},
 	} {
