@@ -475,6 +475,11 @@ func (e *executor) reflectiveFeatureValues(
 	}
 	values, ok := e.context.Model.ReflectiveFeatureValues(sym, property)
 	if !ok {
+		if _, declared := e.metaclassPropertyOf(sym, property); declared {
+			if read, ok := e.readProperty(sym, property); ok {
+				return read, nil
+			}
+		}
 		return nil, e.featureError(expression, property, ElementValue(sym))
 	}
 	result := make([]Value, 0, len(values))

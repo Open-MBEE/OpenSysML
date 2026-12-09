@@ -95,3 +95,31 @@ func TestRunQueryComputedColumnReadsEvaluatorServedProperties(t *testing.T) {
 		})
 	}
 }
+
+// A cell naming the property by its qualified name reads it through the same reader. An argument
+// is an unnamed expression, so its cell is empty; a required property stated as null has no value.
+func TestRunQueryComputedColumnReadsEvaluatorServedPropertiesByQualifiedName(t *testing.T) {
+	s := controlActionSession(t)
+	for _, c := range []struct {
+		name, element, metaclass, read string
+		want                           []string
+	}{
+		{"argument", "both", "IfActionUsage", "SysML::IfActionUsage::ifArgument", []string{"Row 1: P::A::both", "c = \n"}},
+		{"referent", "set", "AssignmentActionUsage", "SysML::AssignmentActionUsage::referent", []string{"c = P::A::v"}},
+		{"action", "both", "IfActionUsage", "SysML::IfActionUsage::thenAction", []string{"c = P::A::both::''"}},
+		{"inherited declaration", "during", "WhileLoopActionUsage", "SysML::LoopActionUsage::bodyAction",
+			[]string{"Row 1: P::A::during", "c = \n"}},
+		{"if without else", "only", "IfActionUsage", "SysML::IfActionUsage::elseAction", []string{"c = (none)"}},
+		{"loop without while", "forever", "WhileLoopActionUsage", "SysML::WhileLoopActionUsage::whileArgument",
+			[]string{"column c has no value for P::A::forever; use ?? to supply a default"}},
+		{"loop without while, defaulted", "forever", "WhileLoopActionUsage", `SysML::WhileLoopActionUsage::whileArgument ?? "none"`,
+			[]string{`c = "none"`}},
+		{"a property the model serves", "both", "IfActionUsage", "SysML::IfActionUsage::isAbstract", []string{"c = false"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got := run(t, s, `%run-query inline Project(Named("P::A::`+c.element+`"), ("name",), (Column(name = "c", cell = { in row : SysML::`+
+				c.metaclass+`; `+c.read+` }),))`)
+			wants(t, got+"\n", c.want...)
+		})
+	}
+}
