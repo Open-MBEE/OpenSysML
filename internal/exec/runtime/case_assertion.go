@@ -144,7 +144,7 @@ func (shape *loadedCalc) ordersAssertion(node ast.Node) bool {
 		if !ok || block.Graph == nil {
 			continue
 		}
-		for _, stmt := range block.Graph.Bodies[node] {
+		for _, stmt := range block.Graph.BodyOf(nodeID(block.Graph, node)) {
 			if _, asserts := stmt.(lower.Assert); asserts {
 				return true
 			}

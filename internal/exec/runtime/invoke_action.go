@@ -95,7 +95,7 @@ func nestedInvocation(usage *ast.Usage) (actionInvocation, bool) {
 
 func nestedInvocationInGraph(graph *lower.ActionGraph, usage *ast.Usage) (actionInvocation, bool) {
 	if graph != nil {
-		if _, merged := graph.MergedTypedSubflows[usage]; merged {
+		if _, merged := graph.MergedTypeOf(nodeID(graph, usage)); merged {
 			return actionInvocation{}, false
 		}
 	}
@@ -105,7 +105,7 @@ func nestedInvocationInGraph(graph *lower.ActionGraph, usage *ast.Usage) (action
 	if graph == nil {
 		return actionInvocation{}, false
 	}
-	performed, ok := graph.Performs[usage]
+	performed, ok := graph.PerformedOf(nodeID(graph, usage))
 	if ok && performed.Target != nil {
 		return actionInvocation{target: performed.Target, scope: performed.Scope}, true
 	}
@@ -121,7 +121,7 @@ func mergedTypedSubflowInvocation(graph *lower.ActionGraph, usage *ast.Usage) (a
 	if graph == nil {
 		return actionInvocation{}, false
 	}
-	typed, ok := graph.MergedTypedSubflows[usage]
+	typed, ok := graph.MergedTypeOf(nodeID(graph, usage))
 	if !ok || typed.Target == nil {
 		return actionInvocation{}, false
 	}
