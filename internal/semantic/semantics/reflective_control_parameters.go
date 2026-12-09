@@ -371,9 +371,7 @@ func (m *Model) AssignmentReferent(sym *symbols.Symbol) *symbols.Symbol {
 }
 
 // ControlArgument is the expression the control action sym states for its parameter of the given
-// name (SysML v2 8.3.17.16 deriveTerminateActionUsageTerminatedOccurrenceArgument, 8.3.17.5
-// deriveAssignmentUsageTargetArgument); nil when sym
-// states none.
+// name (SysML v2 8.3.17.16, 8.3.17.5); nil when sym states none.
 func (m *Model) ControlArgument(sym *symbols.Symbol, name string) *symbols.Symbol {
 	parts := m.controlPartsOf(sym)
 	if parts == nil {

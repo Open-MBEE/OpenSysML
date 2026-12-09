@@ -7649,10 +7649,8 @@ func (e *Evaluator) structureAssignmentReferent(element Element) (Value, bool, b
 	return elementValue(structure.ElementFor(referent)), true, true
 }
 
-// structureControlArgument derives TerminateActionUsage::terminatedOccurrenceArgument and
-// AssignmentActionUsage::targetArgument: the expression the action states for its parameter of
-// that name, else null (SysML 8.3.17.16 deriveTerminateActionUsageTerminatedOccurrenceArgument,
-// 8.3.17.5 deriveAssignmentUsageTargetArgument).
+// structureControlArgument derives terminatedOccurrenceArgument and targetArgument: the expression
+// the action states for its parameter of that name, else null (SysML 8.3.17.16, 8.3.17.5).
 func (e *Evaluator) structureControlArgument(element Element, parameter string) (Value, bool, bool) {
 	sym, ok := e.structureSymbolOf(element)
 	structure, backed := e.options.Structure.(symbolBackedStructure)
@@ -7806,8 +7804,7 @@ func (e *Evaluator) structureInputParameters(element Element) ([]Element, bool) 
 }
 
 // structureInputParameterOfKind derives the properties the document states as the i-th input
-// parameter when it is of the metaclass, else null (SysML 8.3.17.10 deriveIfActionUsageThenAction,
-// 8.3.17.12 deriveLoopActionUsageBodyAction, 8.3.17.19 deriveWhileLoopActionUsageWhileArgument).
+// parameter when it is of the metaclass, else null (SysML 8.3.17.10, 8.3.17.12, 8.3.17.19).
 func (e *Evaluator) structureInputParameterOfKind(element Element, oneBasedIndex int, metaclass string) (Value, bool, bool) {
 	parameters, ok := e.structureInputParameters(element)
 	if !ok {

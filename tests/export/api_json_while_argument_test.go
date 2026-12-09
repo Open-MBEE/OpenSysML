@@ -11,10 +11,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 )
 
-// A `loop` owns an empty ReferenceUsage as its first parameter (SysML v2 § 8.2.2.17.7, WhileLoopNode
-// and EmptyParameterMember), so deriveWhileLoopActionUsageWhileArgument (§ 8.3.17.19) gives null, and
-// a `while` gives the Expression written. The normative SysML.json refuses the null (§ 8.3.17.19
-// declares the property with multiplicity 1), which the schema baseline records.
+// A `loop` owns an empty ReferenceUsage first (SysML v2 § 8.2.2.17.7), so its whileArgument derives
+// null (§ 8.3.17.19), which the normative SysML.json refuses; a `while` gives the Expression written.
 func TestWhileArgumentOfLoopAndWhileForms(t *testing.T) {
 	t.Parallel()
 	for fixture, want := range map[string][]string{
@@ -49,28 +47,37 @@ func TestWhileArgumentOfLoopAndWhileForms(t *testing.T) {
 				}
 				metaclassByID[id] = metaclass
 			}
-			argument := func(element map[string]json.RawMessage, property string) string {
+			type reference struct {
+				ID string `json:"@id"`
+			}
+			// argument names the metaclass a property refers to, held to the loop's own input parameter.
+			argument := func(element map[string]json.RawMessage, property string, parameter int) string {
 				value, stated := element[property]
 				if !stated {
 					return "absent"
 				}
-				var reference *struct {
-					ID string `json:"@id"`
-				}
-				if err := json.Unmarshal(value, &reference); err != nil {
+				var stating *reference
+				if err := json.Unmarshal(value, &stating); err != nil {
 					t.Fatalf("%s: %v", property, err)
 				}
-				if reference == nil {
+				if stating == nil {
 					return "null"
 				}
-				return metaclassByID[reference.ID]
+				var parameters []reference
+				if err := json.Unmarshal(element["parameter"], &parameters); err != nil {
+					t.Fatalf("parameter: %v", err)
+				}
+				if parameter >= len(parameters) || parameters[parameter].ID != stating.ID {
+					t.Errorf("%s = %s, want input parameter %d of the loop among %v", property, stating.ID, parameter+1, parameters)
+				}
+				return metaclassByID[stating.ID]
 			}
 			var got []string
 			for _, element := range elements {
 				if string(element["@type"]) != `"WhileLoopActionUsage"` {
 					continue
 				}
-				got = append(got, "while "+argument(element, "whileArgument")+" until "+argument(element, "untilArgument"))
+				got = append(got, "while "+argument(element, "whileArgument", 0)+" until "+argument(element, "untilArgument", 2))
 			}
 			if strings.Join(got, "\n") != strings.Join(want, "\n") {
 				t.Errorf("the loops in source order state\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

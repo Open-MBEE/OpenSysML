@@ -46,6 +46,13 @@ func TestElementPropertiesReadControlActionArgumentsAndBodies(t *testing.T) {
 			t.Errorf("%s: ownedFeature = %v, want %s among them", element, got, value)
 		}
 	}
+	// inOrder holds the values to the input parameters of the action, in the order it declares them.
+	inOrder := func(element string, values ...string) {
+		t.Helper()
+		if got := propertyElementIDs(r.property(element, "parameter").Values); !slices.Equal(got, values) {
+			t.Errorf("%s: parameter = %v, want %v", element, got, values)
+		}
+	}
 	// valued holds an argument to the value of the i-th input parameter of the action.
 	valued := func(element, property string, parameter int) {
 		t.Helper()
@@ -66,6 +73,7 @@ func TestElementPropertiesReadControlActionArgumentsAndBodies(t *testing.T) {
 	for _, value := range []string{condition, then, otherwise} {
 		owned(both, value)
 	}
+	inOrder(both, condition, then, otherwise)
 	one("P__A__only", "ifArgument")
 	one("P__A__only", "thenAction")
 	none("P__A__only", "elseAction")
@@ -78,6 +86,7 @@ func TestElementPropertiesReadControlActionArgumentsAndBodies(t *testing.T) {
 	for _, value := range []string{while, body, until} {
 		owned(during, value)
 	}
+	inOrder(during, while, body, until)
 	one("P__A__plain", "whileArgument")
 	one("P__A__plain", "bodyAction")
 	none("P__A__plain", "untilArgument")
