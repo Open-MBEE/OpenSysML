@@ -136,8 +136,8 @@ func TestWrittenFeatureChainIsOneExpressionOwningOneChain(t *testing.T) {
 			}
 			check("parenthesized inner", nested[1], c)
 
-			// `assign d.c.n.m := v` binds its target parameter to `d.c.n` and assigns m of it (SysML.xtext
-			// TargetParameter): that expression and the value are chains of the same shape.
+			// `assign d.c.n.m := v` binds its target parameter to `d` and owns the chain of c, n and m
+			// (SysML 8.2.2.17.5), a Feature like the one its value's expression owns.
 			a := member(t, m, pkg, "a")
 			plain := chains(member(t, m, a, "plain"))
 			if len(plain) != 1 {
@@ -145,11 +145,28 @@ func TestWrittenFeatureChainIsOneExpressionOwningOneChain(t *testing.T) {
 			}
 			check("assignment value d.c", plain[0], c)
 			chained := chains(member(t, m, a, "chained"))
-			if len(chained) != 2 {
-				t.Fatalf("chained assignment: %d FeatureChainExpressions, want 2", len(chained))
+			if len(chained) != 1 {
+				t.Fatalf("chained assignment: %d FeatureChainExpressions, want the value alone", len(chained))
 			}
-			check("assignment target d.c.n", chained[0], c, n)
-			check("assignment value d.c.n.m", chained[1], c, n, mm)
+			check("assignment value d.c.n.m", chained[0], c, n, mm)
+			var targets []*symbols.Symbol
+			for _, ms := range m.OwnedMemberships(member(t, m, a, "chained")) {
+				owned, _ := m.ReflectiveElements(ms, "ownedRelatedElement")
+				for _, el := range owned {
+					if m.MetaclassOf(el).Name == "Feature" {
+						targets = append(targets, el)
+					}
+				}
+			}
+			if len(targets) != 1 {
+				t.Fatalf("chained assignment: owns %d Features, want its target chain alone", len(targets))
+			}
+			if got := m.ChainingFeatures(targets[0]); !slices.Equal(got, []*symbols.Symbol{c, n, mm}) {
+				t.Errorf("assignment target: the chain has chainings %v, want c, n, m", got)
+			}
+			if got := m.ImpliedSpecializations(targets[0]); !slices.Equal(got, []*symbols.Symbol{things}) {
+				t.Errorf("assignment target: the chain's implied generals are %v, want Base::things alone", got)
+			}
 		})
 	}
 }
