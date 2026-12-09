@@ -17,9 +17,9 @@ root examples: models 82, skipped 0, matched 66572, unmatched 30
   CaseUsage::caseDefinition: equal 45, different 3, symbol-missing 0, symbol-extra 0
   ConnectionUsage::connectionDefinition: equal 82, different 138, symbol-missing 0, symbol-extra 0
   Connector::association: equal 248, different 654, symbol-missing 0, symbol-extra 0
-  Connector::relatedFeature: equal 524, different 367, symbol-missing 11, symbol-extra 0
-  Connector::sourceFeature: equal 526, different 365, symbol-missing 11, symbol-extra 0
-  Connector::targetFeature: equal 524, different 367, symbol-missing 11, symbol-extra 0
+  Connector::relatedFeature: equal 523, different 367, symbol-missing 12, symbol-extra 0
+  Connector::sourceFeature: equal 525, different 365, symbol-missing 12, symbol-extra 0
+  Connector::targetFeature: equal 523, different 367, symbol-missing 12, symbol-extra 0
   ConstraintUsage::constraintDefinition: equal 437, different 181, symbol-missing 0, symbol-extra 2
   Definition::ownedUsage: equal 891, different 5, symbol-missing 0, symbol-extra 0
   Definition::usage: equal 889, different 7, symbol-missing 0, symbol-extra 0
@@ -69,9 +69,9 @@ root examples: models 82, skipped 0, matched 66572, unmatched 30
   PartUsage::partDefinition: equal 916, different 229, symbol-missing 0, symbol-extra 3
   PortUsage::portDefinition: equal 184, different 8, symbol-missing 0, symbol-extra 0
   Relationship::owningRelatedElement: equal 39740, different 2, symbol-missing 0, symbol-extra 0
-  Relationship::relatedElement: equal 38846, different 389, symbol-missing 14, symbol-extra 493
-  Relationship::source: equal 39363, different 368, symbol-missing 11, symbol-extra 0
-  Relationship::target: equal 38848, different 387, symbol-missing 14, symbol-extra 493
+  Relationship::relatedElement: equal 38845, different 389, symbol-missing 15, symbol-extra 493
+  Relationship::source: equal 39362, different 368, symbol-missing 12, symbol-extra 0
+  Relationship::target: equal 38847, different 387, symbol-missing 15, symbol-extra 493
   RequirementDefinition::text: equal 25, different 0, symbol-missing 50, symbol-extra 0
   RequirementUsage::requirementDefinition: equal 435, different 51, symbol-missing 0, symbol-extra 2
   RequirementUsage::text: equal 452, different 0, symbol-missing 36, symbol-extra 0

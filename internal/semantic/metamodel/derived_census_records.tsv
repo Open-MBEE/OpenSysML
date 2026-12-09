@@ -1746,9 +1746,9 @@ ConnectionUsage::connectionDefinition	examples	220	219	1	0	220	220	0	0	0
 Connector::association	examples	902	738	164	0	902	902	0	0	0
 Connector::connectorEnd	examples	902	902	0	0	902	902	0	0	0
 Connector::defaultFeaturingType	examples	902	583	319	0	902	780	0	122	0
-Connector::relatedFeature	examples	902	859	0	43	902	870	32	0	0
-Connector::sourceFeature	examples	902	859	0	43	902	870	0	32	0
-Connector::targetFeature	examples	902	858	1	43	902	870	32	0	0
+Connector::relatedFeature	examples	902	858	0	44	902	870	32	0	0
+Connector::sourceFeature	examples	902	858	0	44	902	870	0	32	0
+Connector::targetFeature	examples	902	858	0	44	902	870	32	0	0
 ConstraintUsage::constraintDefinition	examples	620	620	0	0	620	620	0	0	0
 Definition::directedUsage	examples	896	372	524	0	896	350	546	0	0
 Definition::ownedAction	examples	896	72	824	0	896	72	824	0	0
@@ -1892,9 +1892,9 @@ ReferenceSubsetting::referencingFeature	examples	1534	1534	0	0	1434	1434	0	0	0
 Relationship::isImplied	examples	39973	39973	0	0	41519	41519	0	0	0
 Relationship::ownedRelatedElement	examples	39973	27558	12415	0	41519	29193	12326	0	0
 Relationship::owningRelatedElement	examples	39973	39031	942	0	41519	40577	0	942	0
-Relationship::relatedElement	examples	39973	39925	2	46	41519	41486	33	0	0
-Relationship::source	examples	39973	39928	2	43	41519	41486	33	0	0
-Relationship::target	examples	39973	39921	6	46	41519	41486	33	0	0
+Relationship::relatedElement	examples	39973	39924	2	47	41519	41486	33	0	0
+Relationship::source	examples	39973	39927	2	44	41519	41486	33	0	0
+Relationship::target	examples	39973	39921	5	47	41519	41486	33	0	0
 RenderingUsage::renderingDefinition	examples	22	22	0	0	22	22	0	0	0
 RequirementConstraintMembership::ownedConstraint	examples	137	137	0	0	137	137	0	0	0
 RequirementConstraintMembership::referencedConstraint	examples	137	137	0	0	137	137	0	0	0
