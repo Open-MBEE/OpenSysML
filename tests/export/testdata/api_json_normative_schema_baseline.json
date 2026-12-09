@@ -1,7 +1,7 @@
 {
   "fixtures": 63,
   "elements": 6708,
-  "invalidElements": 335,
+  "invalidElements": 334,
   "missingRequired": {
     "actionDefinition": 7,
     "associationEnd": 5,
