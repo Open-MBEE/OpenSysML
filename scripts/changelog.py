@@ -378,7 +378,9 @@ def _plain_title(title: str) -> str:
     """A title as text: outside its code spans, the characters that open a link, an image or a tag are escaped.
 
     A code span closes on the next run of as many backticks as opened it; a run with none is text.
+    A start that would open a block inside the list item (a heading, a list, a rule, a fence) is escaped too.
     """
+    title = title.lstrip()
 
     def text(part: str) -> str:
         return re.sub(r"([\\\[\]<>])", r"\\\1", part)
@@ -392,7 +394,9 @@ def _plain_title(title: str) -> str:
         out.append(text(title[at : opener.start()]))
         out.append(title[opener.start() : end].replace("`", "\\`") if closer is None else title[opener.start() : end])
         at, i = end, i + 1 if closer is None else closer + 1
-    return "".join(out) + text(title[at:])
+    plain = "".join(out) + text(title[at:])
+    plain = re.sub(r"^([#+\-*_~=])", r"\\\1", plain)
+    return re.sub(r"^([0-9]+)([.)])(?=\s|$)", r"\1\\\2", plain)
 
 
 def pull_request_list(found: list[tuple[int, str]], repo: str, compare: str) -> str:

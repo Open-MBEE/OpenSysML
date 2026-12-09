@@ -428,6 +428,30 @@ class PullRequestsTest(unittest.TestCase):
                 out = changelog.pull_request_list([(5, title)], self.REPO, "a...b")
                 self.assertEqual(out, f"- {want} ([#5]({self.REPO}/pull/5))\n")
 
+    def test_a_title_cannot_open_a_block(self):
+        for title, want in (
+            ("~~~ tilde", "\\~~~ tilde"),
+            ("# heading", "\\# heading"),
+            ("> quote", "\\> quote"),
+            ("- item", "\\- item"),
+            ("+ item", "\\+ item"),
+            ("* item", "\\* item"),
+            ("1. item", "1\\. item"),
+            ("12) item", "12\\) item"),
+            ("---", "\\---"),
+            ("***", "\\***"),
+            ("___", "\\___"),
+            ("===", "\\==="),
+            ("    indented", "indented"),
+            ("\t- item", "\\- item"),
+            ("1.5x faster parse", "1.5x faster parse"),
+            ("fix: a - b # c 1. d", "fix: a - b # c 1. d"),
+            ("`- x` done", "`- x` done"),
+        ):
+            with self.subTest(title=title):
+                out = changelog.pull_request_list([(5, title)], self.REPO, "a...b")
+                self.assertEqual(out, f"- {want} ([#5]({self.REPO}/pull/5))\n")
+
     def test_no_pull_request_says_so(self):
         self.assertEqual(changelog.pull_request_list([], self.REPO, "a...b"), "None.\n")
 
