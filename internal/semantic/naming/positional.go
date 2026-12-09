@@ -1,6 +1,7 @@
 package naming
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -39,6 +40,51 @@ func PositionalIdentitiesResolved(index *symbols.Index, docs []Document, res *re
 		return map[*symbols.Symbol]string{}, map[string]*symbols.Symbol{}
 	}
 	return positionalIdentities(docs, res, model, false, identifies)
+}
+
+// LibraryPositional names the unnamed declarations of every library document of the frozen index,
+// each document's text from read, over one resolution of them all.
+func LibraryPositional(index *symbols.Index, read func(name string) ([]byte, error)) (map[*symbols.Symbol]string, error) {
+	res := resolve.New(index)
+	res.Unhinted = true
+	model := semantics.NewModel(res)
+	res.SetModel(model)
+	identifies := func(sym *symbols.Symbol) bool { return index.QualifiedIdentity(sym) != "" }
+	out := make(map[*symbols.Symbol]string)
+	for _, name := range index.Documents() {
+		if !index.IsLibraryDocument(name) {
+			continue
+		}
+		doc, ok, err := LibraryDocument(index, name, read)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			continue
+		}
+		res.ResolveDocument(name, doc.Root)
+		named, _ := PositionalIdentitiesResolved(index, []Document{doc}, res, model, identifies)
+		maps.Copy(out, named)
+	}
+	return out, nil
+}
+
+// LibraryDocument is the library document name as PositionalIdentities reads it; false for one
+// restored from its interface record, which has no tree to take positions from.
+func LibraryDocument(index *symbols.Index, name string, read func(name string) ([]byte, error)) (Document, bool, error) {
+	scope := index.DocumentRoot(name)
+	if scope == nil {
+		return Document{}, false, nil
+	}
+	root, ok := scope.Node().(*ast.RootNamespace)
+	if !ok || root == nil {
+		return Document{}, false, nil
+	}
+	content, err := read(name)
+	if err != nil {
+		return Document{}, false, err
+	}
+	return Document{File: source.New(name, content), Root: root, Scope: scope}, true, nil
 }
 
 func positionalIdentities(docs []Document, res *resolve.Resolver, model *semantics.Model, resolveDocs bool, identifies func(*symbols.Symbol) bool) (map[*symbols.Symbol]string, map[string]*symbols.Symbol) {

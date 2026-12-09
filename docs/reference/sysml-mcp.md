@@ -442,7 +442,7 @@ agent can discover the surface without this page.
 | `verify_requirement` | Ask whether a requirement is satisfied (the VerifyRequirement RPC, the REPL's %requirement): its require constraints evaluated against declared values or against an object of subjectSymbolId. | no |
 | `verify_satisfaction` | Evaluate the satisfy assertions a model states (the VerifySatisfaction RPC, the REPL's %satisfy): each against an object of its subject built for the call, answering one Verdict per assertion in declaration order. | no |
 
-The three `reference_*` tools take no model. They answer about a SysML v2 / KerML release as the
+The three `reference_*` tools take no model. The `sysml` command answers the same three questions without a server, as `-reference-releases`, `-reference-lookup` and `-reference-search` ([the language reference](cli.md#the-language-reference)). They answer about a SysML v2 / KerML release as the
 OMG submission team publishes it in the
 [pilot implementation repository](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation):
 `reference_releases` names the release this build carries (its tag, commit and metamodel version),

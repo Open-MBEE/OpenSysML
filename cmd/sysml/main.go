@@ -388,6 +388,12 @@ func runCLI() int {
 		return fail(err)
 	}
 
+	// A reference question is asked alone, so it is refused here, before the help,
+	// the manual or a trace check is given in its place.
+	if status, refused := refuseBesideReference(); refused {
+		return status
+	}
+
 	// Help that was asked for is the result of the run: it belongs on stdout, where
 	// it can be piped, and the run did what was asked.
 	if showHelp {
@@ -418,6 +424,13 @@ func runCLI() int {
 		return 2
 	}
 	defer stopProfiling()
+
+	// The reference is carried by the build too, or fetched by a release's tag: it
+	// is answered without a model, and the run ends there. It goes first of the
+	// model-free answers so that none of them is given in its place.
+	if status, asked := answerReference(flag.Args()); asked {
+		return status
+	}
 
 	// Handle version flag
 	if showVersion {
