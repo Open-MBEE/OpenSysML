@@ -108,3 +108,56 @@ func TestDeclaredStep(t *testing.T) {
 		})
 	}
 }
+
+func TestStepQuestionsTolerateNil(t *testing.T) {
+	var graph *ActionGraph
+	if graph.StatesMultiplicity(1) || graph.Waits() || graph.PassesValues() || graph.HasStepMultiplicityOf(1, nil) {
+		t.Error("a nil flow answered a step question true")
+	}
+	if count, err := graph.StepCountOf(1, nil); count != 1 || err != nil {
+		t.Errorf("StepCountOf on a nil flow = %d, %v; want 1, nil", count, err)
+	}
+	if err := graph.CheckStepOf(1, nil); err != nil {
+		t.Errorf("CheckStepOf on a nil flow = %v", err)
+	}
+	if err := graph.StepErrorOf(1, nil, StepOrderOpenCode, "reason", nil); err == nil || err.Code != StepOrderOpenCode {
+		t.Errorf("StepErrorOf on a nil flow = %v; want an error of the code given", err)
+	}
+	if site := graph.StepErrorSite(nil, nil); site != nil {
+		t.Errorf("StepErrorSite of no error = %v; want nil", site)
+	}
+	if bodies := graph.DetachedBodies(); bodies != nil {
+		t.Errorf("DetachedBodies of a nil flow = %v; want nil", bodies)
+	}
+	if flow, step := DeclaredStep(nil, nil); flow != nil || step != 0 {
+		t.Errorf("DeclaredStep(nil) = %v, %d; want no flow", flow, step)
+	}
+	var zero ActionGraph
+	if zero.StatesMultiplicity(1) || zero.Waits() || zero.PassesValues() || zero.DetachedBodies() != nil {
+		t.Error("the zero flow answered a step question true or holds a body")
+	}
+}
+
+func TestDetachedBodies(t *testing.T) {
+	graph := identityActionGraph(t, `
+action brew {
+	action grind;
+	first grind { if true { action pour; } }
+}
+`)
+	bodies := graph.DetachedBodies()
+	if len(bodies) != 1 || len(bodies[0]) != 1 {
+		t.Fatalf("DetachedBodies = %v; want the one statement of the `first grind` body", bodies)
+	}
+	if _, conditional := bodies[0][0].(If); !conditional {
+		t.Errorf("detached statement is %T; want the conditional", bodies[0][0])
+	}
+	for _, id := range graph.NodeIDs() {
+		if len(graph.BodyOf(id)) != 0 {
+			t.Errorf("node %d carries a body; the marker's body belongs to no node", id)
+		}
+	}
+	if plain := identityActionGraph(t, stepQuestionsSource); len(plain.DetachedBodies()) != 0 {
+		t.Errorf("DetachedBodies = %v for a flow whose bodies all belong to nodes", plain.DetachedBodies())
+	}
+}

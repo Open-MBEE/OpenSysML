@@ -269,6 +269,11 @@ func (c *actionStepMultiplicityChecker) checkGraph(graph *lower.ActionGraph) {
 			c.checkStatementGraphs(statement)
 		}
 	}
+	for _, body := range graph.DetachedBodies() {
+		for _, statement := range body {
+			c.checkStatementGraphs(statement)
+		}
+	}
 }
 
 func (c *actionStepMultiplicityChecker) report(graph *lower.ActionGraph, err error) {

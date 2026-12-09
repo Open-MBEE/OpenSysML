@@ -1,7 +1,9 @@
 package lower
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
@@ -149,24 +151,60 @@ func labelOr(name, kind string) string {
 	return kind
 }
 
+// declared is the declaration behind id, nil for a nil graph and for an id it does not index.
+func (g *ActionGraph) declared(id program.NodeID) ast.Node {
+	if g == nil {
+		return nil
+	}
+	return g.Provenance.Node(id)
+}
+
+// DetachedBodies are the bodies of the declarations the flow keeps no node for, in source
+// order: a `first a { … }` whose name is a node the flow declares starts the flow at that
+// node, and its body stays recorded under the marker.
+func (g *ActionGraph) DetachedBodies() [][]Statement {
+	if g == nil {
+		return nil
+	}
+	var owners []ast.Node
+	for owner := range g.Bodies {
+		if _, indexed := g.ID[owner]; !indexed {
+			owners = append(owners, owner)
+		}
+	}
+	slices.SortFunc(owners, func(a, b ast.Node) int { return cmp.Compare(a.Span().Offset, b.Span().Offset) })
+	if len(owners) == 0 {
+		return nil
+	}
+	bodies := make([][]Statement, len(owners))
+	for i, owner := range owners {
+		bodies[i] = g.Bodies[owner]
+	}
+	return bodies
+}
+
 // HasStepMultiplicityOf is HasStepMultiplicity of the node behind id.
 func (g *ActionGraph) HasStepMultiplicityOf(id program.NodeID, model *semantics.Model) bool {
-	return g.HasStepMultiplicity(g.Provenance.Node(id), model)
+	return g.HasStepMultiplicity(g.declared(id), model)
 }
 
 // StepCountOf is StepCount of the node behind id.
 func (g *ActionGraph) StepCountOf(id program.NodeID, model *semantics.Model) (int64, error) {
-	return g.StepCount(g.Provenance.Node(id), model)
+	return g.StepCount(g.declared(id), model)
 }
 
 // CheckStepOf is CheckStep of the node behind id.
 func (g *ActionGraph) CheckStepOf(id program.NodeID, model *semantics.Model) error {
-	return g.CheckStep(g.Provenance.Node(id), model)
+	return g.CheckStep(g.declared(id), model)
 }
 
 // DeclaredStep is a flow of the one step and the step's id in it, for asking the step
 // questions of a performance no flow orders: a state's entry, do or exit, a classifier behavior.
+// A nil step has no flow, which answers every question as a flow of no nodes does.
 func DeclaredStep(step *ast.Usage, scope *symbols.Scope) (*ActionGraph, program.NodeID) {
+	if step == nil {
+		return nil, 0
+	}
 	graph := &ActionGraph{
 		Scope:  scope,
 		Nodes:  []ast.Node{step},
@@ -181,20 +219,20 @@ func DeclaredStep(step *ast.Usage, scope *symbols.Scope) (*ActionGraph, program.
 
 // StepErrorOf is StepError for the node behind id.
 func (g *ActionGraph) StepErrorOf(id program.NodeID, model *semantics.Model, code, reason string, declaration ast.Node) *StepMultiplicityError {
-	return g.StepError(g.Provenance.Node(id), model, code, reason, declaration)
+	return g.StepError(g.declared(id), model, code, reason, declaration)
 }
 
 // StatesMultiplicity reports whether the node states how many times it is performed.
 func (g *ActionGraph) StatesMultiplicity(id program.NodeID) bool {
-	return g.Multiplicities[g.Provenance.Node(id)] != nil
+	return g != nil && g.Multiplicities[g.Provenance.Node(id)] != nil
 }
 
 // Waits reports whether a node of the flow accepts a message.
-func (g *ActionGraph) Waits() bool { return len(g.Accepts) > 0 }
+func (g *ActionGraph) Waits() bool { return g != nil && len(g.Accepts) > 0 }
 
 // PassesValues reports whether the flow binds or carries a value between the pins of its nodes.
 func (g *ActionGraph) PassesValues() bool {
-	return len(g.Bindings) > 0 || len(g.ValueBindings) > 0 || len(g.DataFlows) > 0
+	return g != nil && (len(g.Bindings) > 0 || len(g.ValueBindings) > 0 || len(g.DataFlows) > 0)
 }
 
 // MultiplicityTextOf is MultiplicityText of the node behind id.

@@ -796,6 +796,9 @@ func (g *ActionGraph) StepError(node ast.Node, model *semantics.Model, code, rea
 // StepErrorSite is the declaration a step error is reported at: the one it names, else
 // the multiplicity governing its step in g, else the step itself.
 func (g *ActionGraph) StepErrorSite(err *StepMultiplicityError, model *semantics.Model) ast.Node {
+	if err == nil {
+		return nil
+	}
 	if err.Declaration != nil {
 		return err.Declaration
 	}
