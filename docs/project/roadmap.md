@@ -1817,7 +1817,7 @@ value, KerML 1.0 §8.2.5.8.1 marking it undefined and the checker now warning on
 ([bitwise-complement.md](bitwise-complement.md)). What follows is
 measured against `runtime/eval.go` and `bin/sysml` at this baseline: each landed item is stated
 with what it leaves, and what is still open in the track is X7's native tensor layout, which
-waits on N2.1's quantities, and X8's round trip over every RDF expression-tree form.
+waits on N2.1's quantities.
 
 ## X1 — constructors: `new Pt(1, 2)` as a value (landed)
 
@@ -1959,7 +1959,7 @@ separable work — it follows N2.1's quantities and units, and is recorded there
 refused, each by name: a library collection type used directly or a specialization that leaves
 `elements` untyped, a set of records, and `Map`/`Array` specializations.
 
-## X8 — static element types through collection bodies (landed), and the two harnesses (the pilot differential's in place; the RDF round trip partial)
+## X8 — static element types through collection bodies, and the two harnesses (landed)
 
 The typing half **landed** in #112: a collection operation's static type follows what its
 declaration hands through, not the element type of the collection — `xs->collect { in x : C;
@@ -1974,8 +1974,8 @@ accepted where it was refused; `xs.?{…}` types as `xs->select {…}` does, and
 types share their nearest common supertype. (#903 had made the typer terminate on the Apollo 11
 mass rollup without changing what it answered; this changes the answer.)
 
-Of the two harness halves, the pilot differential's is **in place** and is no longer an open
-item. Interpreted and compiled evaluation are held equal by one differential over the compiled
+Both harness halves are **in place**, so the item is closed. The pilot differential's first.
+Interpreted and compiled evaluation are held equal by one differential over the compiled
 subset, and the pilot differential (`tools/referee/exec`, run as `tools/cmd/pilot-exec-diff`)
 compares the two tools' answers as values rather than as spellings — `normalize.go` reads each
 side into a kind and a value, holds two reals equal when they round alike and an Integer beside a
@@ -1984,13 +1984,15 @@ a `by-design:` line names the clause the cases after it differ under (`cases.go`
 itself says why a disagreement is ours or the pilot's, with the prose in
 `pilot-execution-referee.md` beside it.
 
-The RDF half is **partial**: `TestExpressionTreesKeepTheRoundTripExact` (`tests/export`) round
-trips operators, invocations, collection bodies, and bounds and guards, and
-`set_tensor_rdf_test.go` the set and rank-n tensor trees of #504's contract (X7), with
-`internal/translate/export` having gained #121's set and tensor values, the canonical predicate
-order (#166) and the library copies' normative identity (#276). What remains is the same round
-trip over every expression-tree form, which is what makes every X change measurable; do it first
-when the track is next picked up.
+The RDF half **landed** in #2967: the expression trees have a round trip of their own in
+`tests/export/rdf_expression_tree_roundtrip_test.go`. `TestEveryExpressionTreeFormRoundTrips`
+takes a table of 70 forms, one model each, and holds each exact with the source text and carried
+by the structure alone without it; `TestExpressionTreeFormsCoverTheMapping` holds the table to
+the mapping, failing when a syntax node `expressionMetaclass` types (`rdf_expr.go`), a metaclass
+it answers or an operator the syntax has is written by no form, so a new tree form cannot land
+without its round trip. Beside it, `TestExpressionTreesKeepTheRoundTripExact` round trips
+operators, invocations, collection bodies, and bounds and guards over whole models, and
+`set_tensor_rdf_test.go` the set and rank-n tensor trees of #504's contract (X7).
 
 ---
 
@@ -2424,13 +2426,21 @@ faithful one at a time as their wording is aligned.
 
 **What remains is the second denominator**, and it is the whole of the track:
 [validation-constraints.md](validation-constraints.md) counts the 449 constraints the pinned
-documents state that no pilot validator names — 307 implemented, 6 deliberate and **136 not
-implemented**, 55 of them KerML's and 81 SysML's. Each of the 136 is a rule the specification
-states and nothing here reports, so each is a model accepted that should not be, or a derived
-property not computed. **Not started** as an ordered item. Work them a clause at a time, the
-89 `check*` constraints first, then the 47 `derive*` ones (none of the 136 is a `validate*`);
-write the negative case first, implement the rule in the tier its subject belongs to, and let
-each change move exactly its row, `make docs-counts` regenerating the summary. A row whose
+documents state that no pilot validator names — 401 implemented, 6 deliberate and **42 not
+implemented**, 8 of them KerML's and 34 SysML's (the manifest as #2965 corrected it, each row
+read against the code: it had recorded 136, most of them implied relationships and derived
+properties the tree already computes). Each of the 42 is a rule the specification states and
+nothing here computes: 9 are `check*` constraints, an implied specialization or binding the
+side tables do not give — `checkConnectorBinaryObjectSpecialization`,
+`checkControlNodeSpecialization`, `checkDecisionNodeOutgoingSuccessionSpecialization`,
+`checkLiteralExpressionSpecialization`, `checkMergeNodeIncomingSuccessionSpecialization`,
+`checkMetadataFeatureSemanticSpecialization`, `checkSatisfyRequirementUsageBindingConnector`,
+`checkTransitionUsagePayloadSpecialization` and
+`checkTransitionUsageTransitionFeatureSpecialization` — and 33 are `derive*` constraints, a
+derived property not computed; none is a `validate*`. **Not started** as an ordered item. Work
+them a clause at a time, the 9 `check*` constraints first, then the 33 `derive*` ones; write
+the negative case first, implement the rule in the tier its subject belongs to, and let each
+change move exactly its row, `make docs-counts` regenerating the summary. A row whose
 constraint the notation cannot violate is recorded *deliberate* with its reason rather than
 implemented.
 
@@ -3007,7 +3017,8 @@ it, and the `0.10.0` against `0.9.2` record (#1015) is under [`docs/project/arch
 with the older ones (#1221). The method is the previous record's, so the series is comparable, and
 each record names every movement with its cause. Neither `v0.13.0` nor `develop` carries a
 `0.13.0` against `0.12.1` record, so the series has a gap at the current baseline; the next
-record either measures across it or the missing one is committed first.
+record either measures across it or the missing one is committed first. The missing one is
+measured and open for review as #2974.
 
 ## T2 — the declared errata overlay (landed, #304)
 
@@ -3782,18 +3793,20 @@ W and P are closed (P7 withdrawn); every pull request the previous refresh liste
   client's first NuGet publication, which the next tag
   makes (I9, #2852); and the cells [client-parity.md](../reference/client-parity.md) states *not
   bound*, worked per client as a program needs them. Client parity itself is closed.
-- **Track X** — X8's round trip over every RDF expression-tree form (partial; the pilot
-  differential's half is in place) and X7's native tensor layout, which follows N2.1's
-  quantities and units. X7's native set and collection layout landed.
+- **Track X** — X7's native tensor layout, which follows N2.1's quantities and units. X7's
+  native set and collection layout landed, and X8 is closed: both harness halves are in place,
+  the RDF expression-tree round trip in #2967.
 - **Track N** — N2.1's remainder (a record as a compiled calc's parameter or result, quantities
   and units, the collection and tensor kinds), N2.3 (the rest of the library), N2.4 (the C ABI),
   N2.5 (packaging) and the whole-model phases.
 - **Track D** — D8's instance-graph profile and ontology modules, D10's write-through, D13's
   items 1, 3 and 4 (units, re-migration identity, the measurement that lifts the notice).
   Nothing moved in the three since the previous refresh.
-- **Track V** — the 136 constraints the specifications state, no pilot validator names and
-  nothing here reports (not started). The census's 46 *unknown* rows are closed by record.
-- **Track T** — T1's `0.13.0` performance record, which the tree does not hold.
+- **Track V** — the 42 constraints the specifications state, no pilot validator names and
+  nothing here computes, 9 `check*` and 33 `derive*` (not started). The census's 46 *unknown*
+  rows are closed by record.
+- **Track T** — T1's `0.13.0` performance record, which the tree does not hold; it is measured
+  and open for review as #2974.
 - **Tracks M, B** — as the tracks state them; no code has landed in either.
 - **Release follow-through** — R2's first NuGet publication and the Julia, MATLAB and R
   registries; R3 (a real Mac), R4 (the SignPath application), R5 (a marketplace publisher), each
@@ -3817,9 +3830,9 @@ in the six steps has started, so the order stands with that step shortened.
 1. **Track I: I3's R package, then I4's client** — the R package first, replaying `conformance/`
    as Julia and MATLAB do; then the C client over `libcurl`. The C *ABI* half of I4 is not
    here — it is step 6.
-2. **X8's RDF round trip, then X7's native layout** — a round trip over every RDF
-   expression-tree form, so every later expression item is measured; the tensor's native
-   layout with N2.1's quantities (the set's landed).
+2. **X7's native layout** — the tensor's native layout with N2.1's quantities (the set's
+   landed). X8's round trip over every RDF expression-tree form landed (#2967), so every later
+   expression item is measured.
 3. **D13's items 1, 3 and 4, then D8's instance profile** — the migration's units (L5's symbol
    table is in place), stable re-migration identity over the element identity annotations, then
    the TMT re-measurement that lifts its notice; the instance-graph profile over the metaclass
@@ -3839,9 +3852,10 @@ in the six steps has started, so the order stands with that step shortened.
    point looks like (N2.2, the budget, has landed and no longer gates it), so a stable
    native/embedded calling contract exists to design against rather than three.
 
-Beside the order, whenever a session has room: Track V's 136 unimplemented constraints, T1's
-missing `0.13.0` record, N2.1's remainder, the large-model design's fourth step, behavioral
-editing's in-place rewriting, and the open pull requests above to review. The next release cuts from
+Beside the order, whenever a session has room: Track V's 42 unimplemented constraints, T1's
+missing `0.13.0` record (open as #2974), N2.1's remainder, the large-model design's fourth
+step, behavioral editing's in-place rewriting, and the open pull requests above to review. The
+next release cuts from
 `develop`, which carries 309 fragments under `changes/unreleased/` past `v0.13.0` (62 added, 34
 changed, 205 fixed, 2 performance, 6 security) and will be the first to publish the .NET client;
 which segment it bumps is the release checklist's decision, recorded there (`CONTRIBUTING.md`
@@ -3868,14 +3882,14 @@ which segment it bumps is the release checklist's decision, recorded there (`CON
   **D10** and **D13**'s items 1, 3 and 4 remain, in the order they list — step 3 above.
 - **Track F, S, E.** Closed. `known_failures.txt` has no line; the region-order choice points
   are recorded; E3 and E5 are closed by record and no work follows them.
-- **Track X.** X2–X6, X7's values, X8's typing and X8's pilot differential landed. What is
-  left, in order: X8's round trip over every RDF expression-tree form so every later X item is
-  measured, then X7's native tensor layout once quantities have one — step 2 above.
+- **Track X.** X2–X6, X7's values and X8 whole landed: its typing, the pilot differential and
+  the round trip over every RDF expression-tree form (#2967). What is left is X7's native
+  tensor layout once quantities have one — step 2 above.
 - **Track A, Q.** Closed: A7, A4 and A8 and Q2's query side, Q3 and Q5 all landed, Q5 whole in
   `v0.12.0`.
-- **Track V.** Work the 136 specification-stated constraints that are not implemented, a clause
-  at a time, negative case first, each change moving its row. The census's 46 *unknown* rows are
-  closed by record.
+- **Track V.** Work the 42 specification-stated constraints that are not implemented, a clause
+  at a time, the 9 `check*` first, negative case first, each change moving its row. The
+  census's 46 *unknown* rows are closed by record.
 - **Track I.** The R package, then the C client — step 1 above. Client parity
   and I6–I8 are closed, I2's Python remainder and I5 are withdrawn, and I9 waits only on the
   next tag's NuGet publication.
@@ -3883,8 +3897,8 @@ which segment it bumps is the release checklist's decision, recorded there (`CON
   Flexo provider unblocked since D9.2 landed; B5 with Q1.
 - **Track W.** W1–W6 are released; the one open pull request is #2910, model authoring on a
   draw.io import (W6).
-- **Track T.** T1's `0.13.0` record; every other record is regenerated by its tool when its
-  subject moves.
+- **Track T.** T1's `0.13.0` record (open as #2974); every other record is regenerated by its
+  tool when its subject moves.
 - **Track P.** Closed. P1–P6 landed; P7's implementation is withdrawn and its design record is
   #451.
 - **Track M.** Entirely given by the cross-cutting order above; M1L is the one item whose
