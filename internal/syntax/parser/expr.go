@@ -642,8 +642,11 @@ func (p *Parser) atBodyExprMember() bool {
 		return p.atKindlessBodyExprMember(true)
 	}
 	switch p.peek().KeywordID {
-	case "public", "private", "protected":
+	case "public", "private", "protected", "ref", "out", "inout":
+		// No expression starts with a visibility, `ref` or an output direction.
 		return true
+	case "in":
+		return p.atKindedInBodyExprMember()
 	}
 	if !p.isKindKeyword(p.peek()) {
 		return false
@@ -651,6 +654,31 @@ func (p *Parser) atBodyExprMember() bool {
 	// A kind keyword is the kind only when the name of a declaration follows;
 	// otherwise the result expression reads it as a name (`objective(a)`).
 	switch p.peekN(1).Kind {
+	case lexer.Identifier, lexer.UnrestrictedName, lexer.Lt:
+		return true
+	}
+	return false
+}
+
+// atKindedInBodyExprMember reports an input written with its kind (`in attribute a = y;`,
+// `in ref part p;`): a usage of that kind, where `in a;` alone is the body's parameter.
+func (p *Parser) atKindedInBodyExprMember() bool {
+	if !p.atKeyword("in") {
+		return false
+	}
+	next := 1
+	if t := p.peekN(next); t.Kind == lexer.Keyword && t.KeywordID == "ref" {
+		next++
+	}
+	kind := p.peekN(next)
+	if !p.isKindKeyword(kind) {
+		return false
+	}
+	if p.reservedWord(kind.KeywordID) {
+		return true
+	}
+	// A word the file's language does not reserve is the kind only before the name it declares.
+	switch p.peekN(next + 1).Kind {
 	case lexer.Identifier, lexer.UnrestrictedName, lexer.Lt:
 		return true
 	}
@@ -680,6 +708,10 @@ func (p *Parser) atKindlessBodyExprMember(typedAlone bool) bool {
 		switch p.peekN(next).KeywordID {
 		case "subsets", "redefines", "references", "specializes", "default", "ordered", "nonunique":
 			return true
+		case "defined":
+			// `a defined by T;` is the typing `a : T;` spelled out, and no shorthand parameter.
+			by := p.peekN(next + 1)
+			return by.Kind == lexer.Keyword && by.KeywordID == "by"
 		}
 	case lexer.Colon:
 		// `a : T;` opening the body is the shorthand parameter (typedAlone false), elsewhere a feature.
@@ -750,7 +782,7 @@ func (p *Parser) parseBodyExpr(start int) ast.Node {
 		// A body expression is a calculation body, so it may declare features of
 		// its own between its parameters and its result.
 		b.Members = append(b.Members, p.memberStart()...)
-		if !p.atKeyword("in") {
+		if !p.atKeyword("in") || p.atKindedInBodyExprMember() {
 			before := p.peek().Span.Offset
 			member := p.parseBodyMember()
 			b.Members = append(b.Members, p.takeRecovered()...)
