@@ -708,3 +708,60 @@ func TestImplicitSubsettingsStepOwnedStepUnderClassTypedOwner(t *testing.T) {
 		t.Errorf("ImplicitSubsettings(K::C::viaC) = %v, want none for a step a class owns", fqns(got))
 	}
 }
+
+// A step is a performance whatever types it (KerML 8.3.4.6.3 checkStepSpecialization); its type's
+// kind adds a base only where the step's own does not reach it (8.3.3.3.4).
+func TestImpliedBaseFeaturesStepTypedByNonBehavior(t *testing.T) {
+	m, root := buildModelWithStdlibNamedKind(t, "steps.kerml", source.KindKerML, `package K {
+		behavior Bh;
+		struct S;
+		class C {
+			step st : Bh;
+			step viaC : C;
+			step two : C, Bh;
+			composite step cs : S;
+			feature f : C;
+		}
+		step top : C;
+	}`)
+	for name, want := range map[string][]string{
+		"K::C::st":   {"Performances::performances"},
+		"K::C::viaC": {"Performances::performances"},
+		"K::C::two":  {"Performances::performances"},
+		"K::top":     {"Performances::performances"},
+		"K::C::cs":   {"Objects::objects", "Performances::performances"},
+		"K::C::f":    {"Occurrences::occurrences"},
+	} {
+		got := fqns(m.ImpliedBaseFeatures(nestedSym(t, root, name)))
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("ImpliedBaseFeatures(%s) = %v, want %v", name, got, want)
+		}
+	}
+}
+
+// A step typed by a structure encloses the steps it owns as any step does (KerML 8.3.4.6.3
+// checkStepEnclosedPerformanceSpecialization); a structure that is no step does not.
+func TestImplicitSubsettingsStepOwnedStepUnderStructTypedOwner(t *testing.T) {
+	m, root := buildModelWithStdlibNamedKind(t, "steps.kerml", source.KindKerML, `package K {
+		behavior Bh;
+		struct S;
+		behavior B { step vs : S { step x : Bh; composite step y : Bh; } }
+		struct T { step ts : S { step x : Bh; } step loose : Bh; }
+	}`)
+	for _, name := range []string{"K::B::vs::x", "K::T::ts::x"} {
+		got := m.ImplicitSubsettings(nestedSym(t, root, name))
+		if len(got) != 1 || symbols.FQNOf(got[0]) != "Performances::Performance::enclosedPerformances" {
+			t.Errorf("ImplicitSubsettings(%s) = %v, want [Performances::Performance::enclosedPerformances]", name, fqns(got))
+		}
+	}
+	want := []string{"Objects::Object::ownedPerformances", "Performances::Performance::subperformances"}
+	got := fqns(m.ImplicitSubsettings(nestedSym(t, root, "K::B::vs::y")))
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("ImplicitSubsettings(K::B::vs::y) = %v, want %v", got, want)
+	}
+	if got := m.ImplicitSubsettings(nestedSym(t, root, "K::T::loose")); len(got) != 0 {
+		t.Errorf("ImplicitSubsettings(K::T::loose) = %v, want none for a referential step a structure owns", fqns(got))
+	}
+}

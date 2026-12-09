@@ -27,19 +27,31 @@ func (m *Model) ImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
-// computeImplicitSubsettings derives ImplicitSubsettings' answer: at most one
-// library feature, the first whose rule the usage kind and its owner's kind
-// match, resolved to a symbol when the library declares it.
+// computeImplicitSubsettings derives ImplicitSubsettings' answer: the library feature of the
+// first rule the usage kind and its owner's kind match, resolved to a symbol when the library
+// declares it, and beside it the one ownedPerformanceFQN names.
 func (m *Model) computeImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbol {
 	fqn := m.nestedSubsettingFQN(sym)
 	if fqn == "" {
 		return nil
 	}
 	// The rule names the library's feature, whatever a model namespace of its package's name declares.
-	if target := m.libraryElementByFQN(fqn); target != nil && target != sym {
-		return []*symbols.Symbol{target}
+	var out []*symbols.Symbol
+	for _, name := range []string{fqn, m.ownedPerformanceFQN(sym, fqn)} {
+		if target := m.libraryElementByFQN(name); target != nil && target != sym {
+			out = append(out, target)
+		}
 	}
-	return nil
+	return out
+}
+
+// ownedPerformanceFQN names Objects::Object::ownedPerformances for a subperformance of a step a
+// structure types, an owned performance too (KerML 8.3.4.6.3 checkStepOwnedPerformanceSpecialization).
+func (m *Model) ownedPerformanceFQN(sym *symbols.Symbol, fqn string) string {
+	if fqn != stepFallbackFQNs[0] || sym.OwnerScope == nil || !m.conformsByName(sym.OwnerScope.Owner(), "Objects::Object") {
+		return ""
+	}
+	return stepFallbackFQNs[1]
 }
 
 // nestedSubsettingFQN is the qualified name of the library feature the rules say sym implicitly
@@ -562,14 +574,11 @@ func (m *Model) stepNestedFQN(owner *symbols.Symbol, composite bool) string {
 			return stepFallbackFQNs[0]
 		}
 		return stepFallbackFQNs[2]
-	case m.conformsByName(owner, "Objects::Object"):
-		if composite {
-			return stepFallbackFQNs[1]
-		}
-		return ""
+	case composite && m.conformsByName(owner, "Objects::Object"):
+		return stepFallbackFQNs[1]
 	case m.metaclassConforms(owner, "KerML::Kernel::Step"):
-		// A step encloses the steps it owns whatever types it; one typed by a class conforms to
-		// no performance (KerML 8.3.4.6.3 checkStepEnclosedPerformanceSpecialization).
+		// A step encloses the steps it owns whatever types it; one typed by a class or a structure
+		// conforms to no performance (KerML 8.3.4.6.3 checkStepEnclosedPerformanceSpecialization).
 		return stepFallbackFQNs[2]
 	}
 	return ""
