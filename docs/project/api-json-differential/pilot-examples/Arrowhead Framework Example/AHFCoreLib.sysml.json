@@ -2,7 +2,7 @@
   "root": "pilot-examples",
   "file": "Arrowhead Framework Example/AHFCoreLib.sysml",
   "summary": {
-    "pilotLibraryElements": 1064,
+    "pilotLibraryElements": 1066,
     "elements": {
       "matched": 2,
       "oursOnly": 231,

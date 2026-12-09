@@ -12,15 +12,15 @@
       "typeMismatch": 2
     },
     "properties": {
-      "presentEqual": 579,
+      "presentEqual": 583,
       "presentDifferent": 79,
       "oursMissing": 6,
       "pilotMissing": 46,
       "absentBoth": 511,
-      "indeterminate": 11,
+      "indeterminate": 7,
       "pilotNondeterministic": 0
     },
-    "unkeyedReferences": 23,
+    "unkeyedReferences": 19,
     "extensionProperties": 113,
     "duplicateElements": {
       "ours": 0,
@@ -28,11 +28,11 @@
     },
     "ambiguousKeys": {
       "ours": 19,
-      "pilot": 40
+      "pilot": 39
     },
     "unkeyableElements": {
       "ours": 299,
-      "pilot": 246
+      "pilot": 245
     }
   },
   "rows": {
@@ -437,7 +437,7 @@
     "Subclassification.declaredName": [0,0,0,0,3,0,0],
     "Subclassification.declaredShortName": [0,0,0,0,3,0,0],
     "Subclassification.documentation": [0,0,0,0,3,0,0],
-    "Subclassification.general": [2,0,0,0,0,1,0],
+    "Subclassification.general": [3,0,0,0,0,0,0],
     "Subclassification.isImplied": [3,0,0,0,0,0,0],
     "Subclassification.isImpliedIncluded": [0,3,0,0,0,0,0],
     "Subclassification.isLibraryElement": [3,0,0,0,0,0,0],
@@ -450,12 +450,12 @@
     "Subclassification.owningRelatedElement": [3,0,0,0,0,0,0],
     "Subclassification.owningRelationship": [0,0,0,0,3,0,0],
     "Subclassification.owningType": [3,0,0,0,0,0,0],
-    "Subclassification.relatedElement": [2,0,0,0,0,1,0],
+    "Subclassification.relatedElement": [3,0,0,0,0,0,0],
     "Subclassification.source": [3,0,0,0,0,0,0],
     "Subclassification.specific": [3,0,0,0,0,0,0],
     "Subclassification.subclassifier": [3,0,0,0,0,0,0],
-    "Subclassification.superclassifier": [2,0,0,0,0,1,0],
-    "Subclassification.target": [2,0,0,0,0,1,0],
+    "Subclassification.superclassifier": [3,0,0,0,0,0,0],
+    "Subclassification.target": [3,0,0,0,0,0,0],
     "Subclassification.textualRepresentation": [0,0,0,0,3,0,0],
     "Subsetting.aliasIds": [0,0,0,0,5,0,0],
     "Subsetting.declaredName": [0,0,0,0,5,0,0],

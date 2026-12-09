@@ -24,7 +24,7 @@
     "extensionProperties": 3,
     "duplicateElements": {
       "ours": 52,
-      "pilot": 38
+      "pilot": 54
     },
     "ambiguousKeys": {
       "ours": 9,
@@ -32,7 +32,7 @@
     },
     "unkeyableElements": {
       "ours": 81,
-      "pilot": 92
+      "pilot": 80
     }
   },
   "rows": {

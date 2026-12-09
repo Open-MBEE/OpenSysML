@@ -23,11 +23,11 @@
     "extensionProperties": 331,
     "duplicateElements": {
       "ours": 0,
-      "pilot": 480
+      "pilot": 479
     },
     "ambiguousKeys": {
       "ours": 0,
-      "pilot": 0
+      "pilot": 1
     },
     "unkeyableElements": {
       "ours": 30,

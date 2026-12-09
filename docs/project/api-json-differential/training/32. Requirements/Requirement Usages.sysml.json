@@ -4,26 +4,26 @@
   "summary": {
     "pilotLibraryElements": 50,
     "elements": {
-      "matched": 299,
-      "oursOnly": 16,
+      "matched": 301,
+      "oursOnly": 14,
       "pilotOnly": 0,
       "pilotOnlyImplied": 0,
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 4771,
-      "presentDifferent": 679,
-      "oursMissing": 62,
-      "pilotMissing": 261,
-      "absentBoth": 4258,
-      "indeterminate": 229,
+      "presentEqual": 4783,
+      "presentDifferent": 697,
+      "oursMissing": 64,
+      "pilotMissing": 259,
+      "absentBoth": 4276,
+      "indeterminate": 223,
       "pilotNondeterministic": 3
     },
-    "unkeyedReferences": 445,
-    "extensionProperties": 445,
+    "unkeyedReferences": 437,
+    "extensionProperties": 447,
     "duplicateElements": {
       "ours": 0,
-      "pilot": 663
+      "pilot": 672
     },
     "ambiguousKeys": {
       "ours": 0,
@@ -31,7 +31,7 @@
     },
     "unkeyableElements": {
       "ours": 354,
-      "pilot": 684
+      "pilot": 678
     }
   },
   "rows": {
@@ -700,7 +700,7 @@
     "OperatorExpression.feature": [0,0,0,0,0,5,0],
     "OperatorExpression.featureMembership": [5,0,0,0,0,0,0],
     "OperatorExpression.featureTarget": [5,0,0,0,0,0,0],
-    "OperatorExpression.featuringType": [3,0,0,2,0,0,0],
+    "OperatorExpression.featuringType": [3,2,0,0,0,0,0],
     "OperatorExpression.function": [5,0,0,0,0,0,0],
     "OperatorExpression.importedMembership": [0,0,0,0,5,0,0],
     "OperatorExpression.inheritedFeature": [0,0,0,0,0,5,0],
@@ -729,7 +729,7 @@
     "OperatorExpression.ownedAnnotation": [0,0,0,0,5,0,0],
     "OperatorExpression.ownedDifferencing": [0,0,0,0,5,0,0],
     "OperatorExpression.ownedDisjoining": [0,0,0,0,5,0,0],
-    "OperatorExpression.ownedElement": [5,0,0,0,0,0,0],
+    "OperatorExpression.ownedElement": [3,2,0,0,0,0,0],
     "OperatorExpression.ownedEndFeature": [0,0,0,0,5,0,0],
     "OperatorExpression.ownedFeature": [5,0,0,0,0,0,0],
     "OperatorExpression.ownedFeatureChaining": [0,0,0,0,5,0,0],
@@ -743,7 +743,7 @@
     "OperatorExpression.ownedRelationship": [0,5,0,0,0,0,0],
     "OperatorExpression.ownedSpecialization": [0,5,0,0,0,0,0],
     "OperatorExpression.ownedSubsetting": [5,0,0,0,0,0,0],
-    "OperatorExpression.ownedTypeFeaturing": [3,0,0,2,0,0,0],
+    "OperatorExpression.ownedTypeFeaturing": [5,0,0,0,0,0,0],
     "OperatorExpression.ownedTyping": [5,0,0,0,0,0,0],
     "OperatorExpression.ownedUnioning": [0,0,0,0,5,0,0],
     "OperatorExpression.owner": [5,0,0,0,0,0,0],
@@ -1228,26 +1228,26 @@
     "Subsetting.subsettingFeature": [32,0,0,0,0,0,0],
     "Subsetting.target": [32,0,0,0,0,0,0],
     "Subsetting.textualRepresentation": [0,0,0,0,32,0,0],
-    "TypeFeaturing.aliasIds": [0,0,0,0,53,0,0],
-    "TypeFeaturing.declaredName": [0,0,0,0,53,0,0],
-    "TypeFeaturing.declaredShortName": [0,0,0,0,53,0,0],
-    "TypeFeaturing.documentation": [0,0,0,0,53,0,0],
-    "TypeFeaturing.featureOfType": [53,0,0,0,0,0,0],
-    "TypeFeaturing.featuringType": [49,0,0,0,0,4,0],
-    "TypeFeaturing.isImplied": [51,2,0,0,0,0,0],
-    "TypeFeaturing.isImpliedIncluded": [0,53,0,0,0,0,0],
-    "TypeFeaturing.isLibraryElement": [53,0,0,0,0,0,0],
-    "TypeFeaturing.ownedAnnotation": [0,0,0,0,53,0,0],
-    "TypeFeaturing.ownedElement": [0,0,0,0,53,0,0],
-    "TypeFeaturing.ownedRelatedElement": [2,0,0,4,47,0,0],
-    "TypeFeaturing.ownedRelationship": [0,0,0,0,53,0,0],
-    "TypeFeaturing.owner": [0,0,0,53,0,0,0],
-    "TypeFeaturing.owningFeatureOfType": [53,0,0,0,0,0,0],
-    "TypeFeaturing.owningRelatedElement": [53,0,0,0,0,0,0],
-    "TypeFeaturing.owningRelationship": [0,0,0,0,53,0,0],
-    "TypeFeaturing.relatedElement": [49,0,0,0,0,4,0],
-    "TypeFeaturing.source": [53,0,0,0,0,0,0],
-    "TypeFeaturing.target": [49,0,0,0,0,4,0],
-    "TypeFeaturing.textualRepresentation": [0,0,0,0,53,0,0]
+    "TypeFeaturing.aliasIds": [0,0,0,0,55,0,0],
+    "TypeFeaturing.declaredName": [0,0,0,0,55,0,0],
+    "TypeFeaturing.declaredShortName": [0,0,0,0,55,0,0],
+    "TypeFeaturing.documentation": [0,0,0,0,55,0,0],
+    "TypeFeaturing.featureOfType": [55,0,0,0,0,0,0],
+    "TypeFeaturing.featuringType": [49,4,0,0,0,2,0],
+    "TypeFeaturing.isImplied": [53,2,0,0,0,0,0],
+    "TypeFeaturing.isImpliedIncluded": [0,55,0,0,0,0,0],
+    "TypeFeaturing.isLibraryElement": [55,0,0,0,0,0,0],
+    "TypeFeaturing.ownedAnnotation": [0,0,0,0,55,0,0],
+    "TypeFeaturing.ownedElement": [0,0,0,0,55,0,0],
+    "TypeFeaturing.ownedRelatedElement": [2,0,2,4,47,0,0],
+    "TypeFeaturing.ownedRelationship": [0,0,0,0,55,0,0],
+    "TypeFeaturing.owner": [0,0,0,55,0,0,0],
+    "TypeFeaturing.owningFeatureOfType": [55,0,0,0,0,0,0],
+    "TypeFeaturing.owningRelatedElement": [55,0,0,0,0,0,0],
+    "TypeFeaturing.owningRelationship": [0,0,0,0,55,0,0],
+    "TypeFeaturing.relatedElement": [49,4,0,0,0,2,0],
+    "TypeFeaturing.source": [55,0,0,0,0,0,0],
+    "TypeFeaturing.target": [49,4,0,0,0,2,0],
+    "TypeFeaturing.textualRepresentation": [0,0,0,0,55,0,0]
   }
 }

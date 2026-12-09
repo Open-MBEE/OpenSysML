@@ -9,7 +9,7 @@
       {
         "name": "pilot-json-exporter",
         "source": "scripts/pilot-json-exporter/ExportJSON.java",
-        "sourceDigest": "sha256:e55bbdb0cd21b79791657358ba073dcbba2890486baa561fda153f52a2208b7d",
+        "sourceDigest": "sha256:01b77d8e7c4e6afa30440c316d47c3b24b713580db182722f667fbaf8518f688",
         "release": "2026-09.1 (jupyter-sysml-kernel 0.63.1)"
       }
     ],
@@ -85,7 +85,7 @@
         "digest": "sha256:adb2308be5f95a071f0f84f7fe9ecf0373a70c2f68d68729dd8ac81f39d58b69"
       }
     ],
-    "recorded": "2026-12-08"
+    "recorded": "2026-12-09"
   },
   "structure": "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)",
   "policy": [
@@ -103,9 +103,9 @@
       "rejected": 0,
       "elements": 11295,
       "implied": 6546,
-      "pilotElements": 42710,
-      "pilotImplied": 18035,
-      "pilotDuplicates": 24454,
+      "pilotElements": 42880,
+      "pilotImplied": 18205,
+      "pilotDuplicates": 24532,
       "pilotFailed": 0
     },
     {
@@ -115,9 +115,9 @@
       "rejected": 0,
       "elements": 39803,
       "implied": 23229,
-      "pilotElements": 154317,
-      "pilotImplied": 65647,
-      "pilotDuplicates": 38837,
+      "pilotElements": 154950,
+      "pilotImplied": 66280,
+      "pilotDuplicates": 39018,
       "pilotFailed": 0
     },
     {
@@ -127,9 +127,9 @@
       "rejected": 0,
       "elements": 13859,
       "implied": 8069,
-      "pilotElements": 51431,
-      "pilotImplied": 21581,
-      "pilotDuplicates": 8553,
+      "pilotElements": 51635,
+      "pilotImplied": 21785,
+      "pilotDuplicates": 8576,
       "pilotFailed": 0
     },
     {
@@ -139,7 +139,7 @@
       "rejected": 0,
       "elements": 8359,
       "implied": 5081,
-      "pilotElements": 23092,
+      "pilotElements": 23090,
       "pilotImplied": 9385,
       "pilotDuplicates": 2593,
       "pilotFailed": 0
@@ -151,8 +151,8 @@
       "rejected": 37,
       "elements": 11881,
       "implied": 6769,
-      "pilotElements": 43417,
-      "pilotImplied": 16904,
+      "pilotElements": 43554,
+      "pilotImplied": 17041,
       "pilotDuplicates": 68,
       "pilotFailed": 0
     },
@@ -163,8 +163,8 @@
       "rejected": 0,
       "elements": 2697,
       "implied": 1505,
-      "pilotElements": 9755,
-      "pilotImplied": 3961,
+      "pilotElements": 9761,
+      "pilotImplied": 3975,
       "pilotDuplicates": 731,
       "pilotFailed": 0
     },
@@ -175,9 +175,9 @@
       "rejected": 0,
       "elements": 62358,
       "implied": 36373,
-      "pilotElements": 262174,
-      "pilotImplied": 110457,
-      "pilotDuplicates": 385846,
+      "pilotElements": 264567,
+      "pilotImplied": 112850,
+      "pilotDuplicates": 392269,
       "pilotFailed": 0
     },
     {
@@ -187,8 +187,8 @@
       "rejected": 0,
       "elements": 45,
       "implied": 26,
-      "pilotElements": 144,
-      "pilotImplied": 51,
+      "pilotElements": 145,
+      "pilotImplied": 52,
       "pilotDuplicates": 0,
       "pilotFailed": 0
     },
@@ -199,11 +199,11 @@
       "rejected": 0,
       "elements": 9165,
       "implied": 5452,
-      "pilotElements": 40556,
-      "pilotImplied": 17261,
+      "pilotElements": 40766,
+      "pilotImplied": 17471,
       "pilotDuplicates": 0,
       "pilotFailed": 0
     }
   ],
-  "pilotRecords": "sha256:903db2ade7c5c3d5b625b02a065b4dc13ef9e8048cb8f5ab393f38adc0984810"
+  "pilotRecords": "sha256:c00b1e51b5018264ec40de367b795a9032f888442d04da2ccecd44ddd6ee951c"
 }

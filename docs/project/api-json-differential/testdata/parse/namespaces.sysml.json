@@ -24,11 +24,11 @@
     "extensionProperties": 54,
     "duplicateElements": {
       "ours": 1,
-      "pilot": 240
+      "pilot": 239
     },
     "ambiguousKeys": {
       "ours": 6,
-      "pilot": 7
+      "pilot": 8
     },
     "unkeyableElements": {
       "ours": 1,

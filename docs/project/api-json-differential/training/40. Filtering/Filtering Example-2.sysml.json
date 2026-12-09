@@ -6,7 +6,7 @@
     "elements": {
       "matched": 242,
       "oursOnly": 105,
-      "pilotOnly": 145,
+      "pilotOnly": 144,
       "pilotOnlyImplied": 46,
       "typeMismatch": 0
     },
@@ -27,7 +27,7 @@
     },
     "ambiguousKeys": {
       "ours": 0,
-      "pilot": 0
+      "pilot": 1
     },
     "unkeyableElements": {
       "ours": 119,

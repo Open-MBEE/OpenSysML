@@ -2,7 +2,7 @@
   "root": "pilot-examples",
   "file": "Arrowhead Framework Example/AHFProfileLib.sysml",
   "summary": {
-    "pilotLibraryElements": 811,
+    "pilotLibraryElements": 812,
     "elements": {
       "matched": 3,
       "oursOnly": 623,

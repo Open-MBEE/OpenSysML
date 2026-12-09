@@ -6,8 +6,8 @@
     "elements": {
       "matched": 69,
       "oursOnly": 110,
-      "pilotOnly": 115,
-      "pilotOnlyImplied": 49,
+      "pilotOnly": 119,
+      "pilotOnlyImplied": 50,
       "typeMismatch": 0
     },
     "properties": {
@@ -31,7 +31,7 @@
     },
     "unkeyableElements": {
       "ours": 200,
-      "pilot": 229
+      "pilot": 226
     }
   },
   "rows": {

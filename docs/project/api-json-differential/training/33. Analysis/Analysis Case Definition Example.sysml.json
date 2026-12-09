@@ -4,26 +4,26 @@
   "summary": {
     "pilotLibraryElements": 107,
     "elements": {
-      "matched": 1351,
-      "oursOnly": 40,
+      "matched": 1352,
+      "oursOnly": 39,
       "pilotOnly": 33,
       "pilotOnlyImplied": 0,
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 21235,
-      "presentDifferent": 2984,
+      "presentEqual": 21242,
+      "presentDifferent": 2988,
       "oursMissing": 275,
       "pilotMissing": 1141,
-      "absentBoth": 18969,
+      "absentBoth": 18979,
       "indeterminate": 1015,
       "pilotNondeterministic": 11
     },
     "unkeyedReferences": 1909,
-    "extensionProperties": 1844,
+    "extensionProperties": 1845,
     "duplicateElements": {
       "ours": 0,
-      "pilot": 1252
+      "pilot": 1291
     },
     "ambiguousKeys": {
       "ours": 0,
@@ -31,7 +31,7 @@
     },
     "unkeyableElements": {
       "ours": 1545,
-      "pilot": 3197
+      "pilot": 3173
     }
   },
   "rows": {
@@ -841,7 +841,7 @@
     "FeatureChainExpression.ownedRelationship": [0,11,0,0,0,0,0],
     "FeatureChainExpression.ownedSpecialization": [0,11,0,0,0,0,0],
     "FeatureChainExpression.ownedSubsetting": [11,0,0,0,0,0,0],
-    "FeatureChainExpression.ownedTypeFeaturing": [10,0,0,1,0,0,0],
+    "FeatureChainExpression.ownedTypeFeaturing": [11,0,0,0,0,0,0],
     "FeatureChainExpression.ownedTyping": [11,0,0,0,0,0,0],
     "FeatureChainExpression.ownedUnioning": [0,0,0,0,11,0,0],
     "FeatureChainExpression.owner": [11,0,0,0,0,0,0],
@@ -2260,26 +2260,26 @@
     "Subsetting.subsettingFeature": [153,0,0,0,0,0,0],
     "Subsetting.target": [144,9,0,0,0,0,0],
     "Subsetting.textualRepresentation": [0,0,0,0,153,0,0],
-    "TypeFeaturing.aliasIds": [0,0,0,0,254,0,0],
-    "TypeFeaturing.declaredName": [0,0,0,0,254,0,0],
-    "TypeFeaturing.declaredShortName": [0,0,0,0,254,0,0],
-    "TypeFeaturing.documentation": [0,0,0,0,254,0,0],
-    "TypeFeaturing.featureOfType": [254,0,0,0,0,0,0],
-    "TypeFeaturing.featuringType": [226,26,0,0,0,2,0],
-    "TypeFeaturing.isImplied": [249,5,0,0,0,0,0],
-    "TypeFeaturing.isImpliedIncluded": [0,254,0,0,0,0,0],
-    "TypeFeaturing.isLibraryElement": [254,0,0,0,0,0,0],
-    "TypeFeaturing.ownedAnnotation": [0,0,0,0,254,0,0],
-    "TypeFeaturing.ownedElement": [0,0,0,0,254,0,0],
-    "TypeFeaturing.ownedRelatedElement": [5,0,11,13,225,0,0],
-    "TypeFeaturing.ownedRelationship": [0,0,0,0,254,0,0],
-    "TypeFeaturing.owner": [0,0,0,254,0,0,0],
-    "TypeFeaturing.owningFeatureOfType": [254,0,0,0,0,0,0],
-    "TypeFeaturing.owningRelatedElement": [254,0,0,0,0,0,0],
-    "TypeFeaturing.owningRelationship": [0,0,0,0,254,0,0],
-    "TypeFeaturing.relatedElement": [226,26,0,0,0,2,0],
-    "TypeFeaturing.source": [254,0,0,0,0,0,0],
-    "TypeFeaturing.target": [226,26,0,0,0,2,0],
-    "TypeFeaturing.textualRepresentation": [0,0,0,0,254,0,0]
+    "TypeFeaturing.aliasIds": [0,0,0,0,255,0,0],
+    "TypeFeaturing.declaredName": [0,0,0,0,255,0,0],
+    "TypeFeaturing.declaredShortName": [0,0,0,0,255,0,0],
+    "TypeFeaturing.documentation": [0,0,0,0,255,0,0],
+    "TypeFeaturing.featureOfType": [255,0,0,0,0,0,0],
+    "TypeFeaturing.featuringType": [226,27,0,0,0,2,0],
+    "TypeFeaturing.isImplied": [250,5,0,0,0,0,0],
+    "TypeFeaturing.isImpliedIncluded": [0,255,0,0,0,0,0],
+    "TypeFeaturing.isLibraryElement": [255,0,0,0,0,0,0],
+    "TypeFeaturing.ownedAnnotation": [0,0,0,0,255,0,0],
+    "TypeFeaturing.ownedElement": [0,0,0,0,255,0,0],
+    "TypeFeaturing.ownedRelatedElement": [5,0,11,13,226,0,0],
+    "TypeFeaturing.ownedRelationship": [0,0,0,0,255,0,0],
+    "TypeFeaturing.owner": [0,0,0,255,0,0,0],
+    "TypeFeaturing.owningFeatureOfType": [255,0,0,0,0,0,0],
+    "TypeFeaturing.owningRelatedElement": [255,0,0,0,0,0,0],
+    "TypeFeaturing.owningRelationship": [0,0,0,0,255,0,0],
+    "TypeFeaturing.relatedElement": [226,27,0,0,0,2,0],
+    "TypeFeaturing.source": [255,0,0,0,0,0,0],
+    "TypeFeaturing.target": [226,27,0,0,0,2,0],
+    "TypeFeaturing.textualRepresentation": [0,0,0,0,255,0,0]
   }
 }
