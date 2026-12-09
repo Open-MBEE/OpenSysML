@@ -439,6 +439,27 @@
   (should (equal (sysml-test--filled "// one two\n// three four\npart p;\n" "one" 70)
                  "// one two three four\npart p;\n")))
 
+(ert-deftest sysml-mode-fills-line-notes-with-their-own-marker ()
+  (should (equal (sysml-test--filled
+                  "/// one two three four five six seven\n/// eight nine\npart p;\n" "one" 30)
+                 "/// one two three four five\n/// six seven eight nine\npart p;\n"))
+  (let ((code "// one two\n/// three four\n//five six\npart p;\n"))
+    (should (equal (sysml-test--filled code "one" 70) code))))
+
+(ert-deftest sysml-mode-fills-line-notes-under-the-first ()
+  (should (equal (sysml-test--filled
+                  "part a; // one two three four five six\n// seven\npart b;\n" "one" 30)
+                 "part a; // one two three four
+        // five six seven
+part b;
+"))
+  (should (equal (sysml-test--filled
+                  "        // one two three four five six\n    // seven\npart b;\n" "one" 30)
+                 "        // one two three four
+        // five six seven
+part b;
+")))
+
 (ert-deftest sysml-mode-does-not-fill-a-representation-body ()
   (dolist (code '("part p {\n    rep l language \"alf\" /* x = 1; y = 2; z = x + y; w = z * 2; */\n}\n"
                   "part p {\n    language \"alf\"\n        /* x = 1; y = 2; z = x + y; w = z * 2; */\n}\n"
@@ -556,11 +577,8 @@ part q;
 
 (ert-deftest sysml-mode-fills-a-line-note-alone-among-other-comments ()
   (skip-unless (fboundp 'fill-region-as-paragraph-default))
-  (should (equal (sysml-test--region-filled
-                  "/* intro */ part LongComponentName; // a long note to wrap\n" "/*" 50)
-                 "/* intro */ part LongComponentName; // a long note
-                                    // to wrap
-"))
+  (let ((code "/* intro */ part LongComponentName; // a long note to wrap\n"))
+    (should (equal (sysml-test--region-filled code "/*" 50) code)))
   (should (equal (sysml-test--region-filled
                   "// Intro one two three four five six seven eight\n//* alpha beta\n   gamma */\npart p;\n"
                   "//" 30)
