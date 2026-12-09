@@ -8777,7 +8777,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveAllocationDefinitionAllocation",
@@ -8955,7 +8955,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveAssignmentActionUsageReferent",
@@ -9115,7 +9115,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; served as `CalculationDefinition::calculation`, the property this row's document entry derives; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; served as `CalculationDefinition::calculation`, the property this row's document entry derives; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveCaseDefinitionActorParameter",
@@ -10197,7 +10197,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveExpressionIsModelLevelEvaluable",
@@ -10217,7 +10217,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveExpressionResult",
@@ -10866,7 +10866,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property in either form, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveMembershipMemberElementId",
@@ -10925,7 +10925,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveMultiplicityRangeBound",
@@ -11003,7 +11003,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property in either form, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveNamespaceImportedMembership",
@@ -11179,7 +11179,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "derivePartUsagePartDefinition",
@@ -13096,7 +13096,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveViewDefinitionSatisfiedViewpoint",
