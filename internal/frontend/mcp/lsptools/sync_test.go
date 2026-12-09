@@ -108,3 +108,24 @@ func TestCheckTextRefusesWhatItCannotCheck(t *testing.T) {
 	}
 	f.unchanged(before)
 }
+
+// A proposal ending in a bare carriage return has no last line for a range to
+// end on: the buffer put back must not keep that byte.
+func TestCheckTextRestoresAnOpenBufferByteForByte(t *testing.T) {
+	f := newFixture(t)
+	held := fleet + "package Extra;\r"
+	var state DocumentState
+	f.ok("open_document", map[string]any{"path": "b.sysml", "text": held}, &state)
+	name := f.host.Workspace.OpenNames()[0]
+	for _, proposed := range []string{fleet + "\r", fleet, "", "\r\n\r"} {
+		var res CheckTextResult
+		f.ok("check_text", map[string]any{"path": "b.sysml", "text": proposed}, &res)
+		if got := string(f.host.Workspace.Document(name).Content); got != held {
+			t.Fatalf("after checking %q the buffer is %q, not %q", proposed, got, held)
+		}
+	}
+	f.ok("update_document", map[string]any{"path": "b.sysml", "text": fleet}, &state)
+	if got := string(f.host.Workspace.Document(name).Content); got != fleet {
+		t.Errorf("update_document over a buffer ending in a carriage return left %q", got)
+	}
+}
