@@ -485,8 +485,8 @@ a wrapped word starting with `/' must not close the comment."
 
 (defun sysml--comment-fill-prefix (from to opener)
   "Return the prefix of the comment lines from FROM to TO after their first.
-The second line gives it; a lone first line gives it from the column of
-OPENER, the `/*' it holds, or from its own prefix."
+The second line gives it; a lone first line gives it from OPENER, the `/*'
+it holds, and the list item after it, or from its own prefix."
   (save-excursion
     (goto-char from)
     (cond
@@ -494,8 +494,8 @@ OPENER, the `/*' it holds, or from its own prefix."
       (forward-line)
       (sysml--comment-line-prefix))
      ((<= from opener)
-      (goto-char opener)
-      (concat (make-string (current-column) ?\s) " * "))
+      (goto-char (1+ opener))
+      (concat (make-string (current-column) ?\s) (sysml--comment-line-prefix)))
      (t (sysml--comment-line-prefix)))))
 
 (defun sysml--fill-block-comment (opener justify)

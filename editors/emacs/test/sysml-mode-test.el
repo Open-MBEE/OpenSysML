@@ -399,6 +399,12 @@
  */
 ")))
 
+(ert-deftest sysml-mode-fills-a-list-item-on-the-opening-line-with-a-hanging-indent ()
+  (should (equal (sysml-test--filled
+                  "/* - Short names can be used in references.\n * - Next item.\n */\n"
+                  "names" 30)
+                 "/* - Short names can be used\n *   in references.\n * - Next item.\n */\n")))
+
 (ert-deftest sysml-mode-fills-a-line-note-as-notes ()
   (should (equal (sysml-test--filled
                   "part p; // a line note that is long and should be filled as a line comment\n"
