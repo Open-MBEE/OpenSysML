@@ -66,12 +66,19 @@ func (e *executor) ownedRows(expression queryplan.Expression, row Value) ([]Valu
 	sym, _ := row.Element()
 	nodes := e.context.Model.StatementNodes(sym)
 	owned := make([]*symbols.Symbol, 0, len(nodes))
-	for _, member := range semantics.BodyScope(sym).AllMembers() {
-		// A loop shares its scope with its body: the loop owns the variable declared there, the body the rest.
-		if owner := e.context.Model.StatementOwner(member); owner != nil && owner != sym {
-			continue
+	scopes := []*symbols.Scope{sym.Scope}
+	if body := semantics.BodyScope(sym); body != sym.Scope {
+		// A node written as its statement keeps its `#` prefixes in its own scope, ahead of its statement's.
+		scopes = append(scopes, body)
+	}
+	for _, scope := range scopes {
+		for _, member := range scope.AllMembers() {
+			// A loop shares its scope with its body: the loop owns the variable declared there, the body the rest.
+			if owner := e.context.Model.StatementOwner(member); owner != nil && owner != sym {
+				continue
+			}
+			owned = append(owned, member)
 		}
-		owned = append(owned, member)
 	}
 	if len(nodes) > 0 {
 		// A statement node stands where its statement is written among the body's declared members.
