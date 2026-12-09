@@ -100,3 +100,34 @@ func TestElementPropertiesReadDottedMemberReferenceChain(t *testing.T) {
 		t.Errorf("%s: featureTarget = %v, want %v", chain[0], got, want)
 	}
 }
+
+// The chain Feature of a dotted reference has its last chaining feature's types (KerML 8.3.3.3.4),
+// also when that feature declares none and is typed by its kind.
+func TestElementPropertiesReadDottedMemberReferenceChainType(t *testing.T) {
+	r := parseForElementProperties(t, `package R {
+	part def Battery;
+	part specification {
+		requirement range { doc /* The rover shall travel 20 km. */ }
+	}
+	part rover {
+		part battery : Battery;
+		satisfy specification.range by battery;
+	}
+}`)
+	var chains []string
+	for _, member := range propertyElementIDs(r.property("R__rover", "ownedMember").Values) {
+		for _, subsetting := range propertyElementIDs(r.property(member, "ownedReferenceSubsetting").Values) {
+			chains = append(chains, propertyElementIDs(r.property(subsetting, "referencedFeature").Values)...)
+		}
+	}
+	if len(chains) != 1 {
+		t.Fatalf("R::rover: dotted references = %v, want the one chain Feature of the satisfy", chains)
+	}
+	want := elementNames(r.property("R__specification__range", "type").Values)
+	if !slices.Equal(want, []string{"Requirements::RequirementCheck"}) {
+		t.Fatalf("R::specification::range: type = %v, want Requirements::RequirementCheck", want)
+	}
+	if got := elementNames(r.property(chains[0], "type").Values); !slices.Equal(got, want) {
+		t.Errorf("%s: type = %v, want %v", chains[0], got, want)
+	}
+}

@@ -6596,9 +6596,14 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 		if last.Kind != ElementValue {
 			return Value{}, true, false
 		}
-		types, handled, ok := e.structureFeatureTypesFrom(last.Element, visiting)
-		if !handled || !ok {
-			return Value{}, true, false
+		// A chain has the types its last chaining feature answers (KerML 8.3.3.3.4), its kind's when it declares none.
+		types, ok := e.symbolFeatureTypes(last.Element)
+		if !ok {
+			var handled bool
+			types, handled, ok = e.structureFeatureTypesFrom(last.Element, visiting)
+			if !handled || !ok {
+				return Value{}, true, false
+			}
 		}
 		values = append(values, types.Values...)
 	}
