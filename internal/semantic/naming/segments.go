@@ -132,15 +132,12 @@ func Positional(owner string, index int) string {
 	return join(owner, fmt.Sprintf("@%d", index))
 }
 
-// documentMarker opens the segment that stands for a document. A declared name
-// opening with `@` is quoted (Segment) and a position is a decimal, so no other
-// segment opens with it.
+// documentMarker opens a document's segment. No other segment opens with it: a declared
+// name opening with `@` is quoted (Segment) and a position is a decimal.
 const documentMarker = "@@"
 
-// DocumentSegment is the segment standing for the document name as the owner of
-// its unnamed root members in a model of several documents, whose roots would
-// otherwise share the positions `@0`, `@1`, ... A `:` of the name is escaped,
-// with the escape character itself, so the segment holds no `::`.
+// DocumentSegment is the segment owning a document's unnamed root members in a model of
+// several, whose roots otherwise share `@0`, `@1`, ...; `:` and `%` are escaped, so it holds no `::`.
 func DocumentSegment(name string) string {
 	var segment strings.Builder
 	segment.Grow(len(documentMarker) + len(name))

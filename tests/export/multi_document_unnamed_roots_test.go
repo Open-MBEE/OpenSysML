@@ -9,9 +9,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 )
 
-// unnamedRootModels are models whose documents each open with unnamed roots, with
-// the positional names the roots take and the notation the model reads back as:
-// each document's roots together, the documents in order.
+// unnamedRootModels are models whose documents each open with unnamed roots, the positional names
+// the roots take, and the notation read back: each document's roots together, documents in order.
 var unnamedRootModels = []struct {
 	name      string
 	documents []string
@@ -72,10 +71,8 @@ func positionalNames(graph *rdf.Graph) map[string]bool {
 	return names
 }
 
-// Each document of a model counts the positions of its unnamed roots from zero, so
-// a root with no name is named under its document; two documents opening with a
-// comment, an import or an unnamed package are then different elements, in either
-// id form, and the model reads back as notation through Turtle and API JSON (#2990).
+// Two documents opening with a comment, an import or an unnamed package name them under their
+// documents, in either id form, and the model reads back through Turtle and API JSON (#2990).
 func TestModelOfSeveralDocumentsNamesUnnamedRootsByDocument(t *testing.T) {
 	for _, tc := range unnamedRootModels {
 		for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
@@ -130,9 +127,8 @@ func TestModelOfSeveralDocumentsNamesUnnamedRootsByDocument(t *testing.T) {
 	}
 }
 
-// Written alone, with the model's other documents only referenced, a document's
-// unnamed roots keep the names and ids they have in the whole model, and the
-// document reads back as its own notation.
+// Written alone, the model's other documents only referenced, a document's unnamed roots keep
+// their names and ids in the whole model, and the document reads back as its own notation.
 func TestModelDocumentWrittenAloneKeepsItsUnnamedRootNames(t *testing.T) {
 	docs := modelDocuments(t,
 		"a.sysml", "/* A */\nprivate import A::*;\npackage A {}\n",

@@ -8,11 +8,8 @@ import (
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 )
 
-// Each document of a model parsed from several counts the positions of its unnamed
-// roots from zero, so Convert names them under their documents and answers one
-// element per root; GetElementProperties reads each by the id Convert wrote, and a
-// root the symbol table holds (a comment) by its positional name, as GetSymbol
-// does (#2990). The element form GetElementProperties reads is the qualified one.
+// Convert names the unnamed roots of a model of several documents under their documents (#2990);
+// GetElementProperties reads each by the id written, and GetSymbol a comment by its positional name.
 func TestConvertModelOfSeveralDocumentsWithUnnamedRoots(t *testing.T) {
 	for _, tc := range []struct {
 		name, metaclass, a, b string

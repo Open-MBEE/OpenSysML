@@ -65,9 +65,8 @@ func Build(file *source.SourceFile, root *ast.RootNamespace, model *semantics.Mo
 	return build(file, root, model, ids, "")
 }
 
-// BuildInModel is Build for a document of a model of several: a root member named
-// by its position is named under its document (DocumentSegment), since the
-// position alone is one every document of the model has.
+// BuildInModel is Build for a document of a model of several: a root member named by its
+// position is named under its document (DocumentSegment), every document having that position.
 func BuildInModel(file *source.SourceFile, root *ast.RootNamespace, model *semantics.Model, ids *identity.Table) (*Table, error) {
 	return build(file, root, model, ids, DocumentSegment(file.Name()))
 }

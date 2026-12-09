@@ -1942,10 +1942,8 @@ func (d *decoder) checkReachable(roots, all []*element) error {
 	return nil
 }
 
-// groupByDocument keeps the roots of each document of a model of several together
-// (sysx:sourceDocument), the documents in the order their first roots come and
-// each one's roots in the order they hold: a document's positions are its own, so
-// the roots of two are not interleaved by them.
+// groupByDocument keeps each document's roots together (sysx:sourceDocument), documents in the order
+// of their first roots: positions are per document, so sorting by them alone interleaves the roots.
 func (d *decoder) groupByDocument(roots []*element) {
 	rank := map[string]int{}
 	for _, root := range roots {
@@ -1964,10 +1962,8 @@ func (d *decoder) groupByDocument(roots []*element) {
 	})
 }
 
-// seatDocumentRoots names each root a model of several documents addressed under
-// its document (naming.DocumentSegment), and the elements under it, by the
-// position it takes among the roots written: the notation is one document, which
-// reads the root back by that position. Its address stays what its id derives from.
+// seatDocumentRoots renames each root addressed under its document (naming.DocumentSegment), and the
+// elements under it, by its position among the roots written, as one document reads it back.
 func seatDocumentRoots(roots []*element) {
 	for i, root := range roots {
 		if document, _, under := naming.CutSegment(root.qname); under && naming.IsDocumentSegment(document) {
@@ -2508,10 +2504,8 @@ func (d *decoder) subactionMembershipID(el *element) bool {
 	return el.elementID == identity.DerivedID(pkg, rdf.EncodeElementID(action.address)+rdf.OwningMembershipSuffix)
 }
 
-// rootOf is the document root el sits under — the outermost element of its
-// ownership chain, dropping a transparent toolkit Namespace wrapper when one
-// wraps it. The qualified-name text cannot split the root out itself: a quoted
-// name may carry :: inside it.
+// rootOf is the document root el sits under: the outermost element of its ownership chain, less a
+// transparent toolkit Namespace wrapper. A quoted name may carry ::, so the name cannot split it out.
 func (d *decoder) rootOf(el *element) *element {
 	root := el
 	for root.owner != nil {
