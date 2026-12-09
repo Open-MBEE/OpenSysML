@@ -144,7 +144,7 @@ func (m *Model) impliedBindingsOf(owner *symbols.Symbol) []*impliedBinding {
 	if subject := m.unboundSatisfactionSubject(owner); subject != nil {
 		// checkSatisfyRequirementUsageBindingConnector: a satisfaction naming no satisfying feature binds
 		// its subject to Base::things::that, the featuring instance (SysML 8.4.17.3).
-		if that, _ := m.LookupMember(m.libSymbol(baseThingsFQN), "that"); that != nil {
+		if that := m.thingsThat(); that != nil {
 			bind(ImpliedConstraint{Specification: SysML, Name: "checkSatisfyRequirementUsageBindingConnector"}, subject, that).owned = true
 		}
 	}
@@ -257,6 +257,36 @@ func (m *Model) bindsInBody(owner, feature *symbols.Symbol) bool {
 		}
 	}
 	return false
+}
+
+// firstBodyBindingOf finds the first binding connector of owner's body with feature at an end and returns the
+// feature its other end names, nil when it names none; bound is false when no such connector is written.
+func (m *Model) firstBodyBindingOf(owner, feature *symbols.Symbol) (other *symbols.Symbol, bound bool) {
+	names := func(path []*symbols.Symbol) bool {
+		return len(path) == 1 && symbols.SameElement(path[0], feature)
+	}
+	for _, member := range m.ownedElementsOf(owner) {
+		if usage, ok := member.Decl.(*ast.Usage); !ok || usage.Kind != ast.UsageBinding {
+			continue
+		}
+		ends := m.ConnectorEndFeaturePaths(member)
+		if !slices.ContainsFunc(ends, names) {
+			continue
+		}
+		for _, path := range ends {
+			if len(path) > 0 && !names(path) {
+				return path[len(path)-1], true
+			}
+		}
+		return nil, true
+	}
+	return nil, false
+}
+
+// thingsThat is Base::things::that, the instance featuring a thing.
+func (m *Model) thingsThat() *symbols.Symbol {
+	that, _ := m.LookupMember(m.libSymbol(baseThingsFQN), "that")
+	return that
 }
 
 // boundValue returns the value expression a feature is bound to and that value's result parameter;

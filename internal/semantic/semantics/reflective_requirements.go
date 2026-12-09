@@ -129,9 +129,8 @@ func (m *Model) verifiedRequirements(sym *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
-// satisfyingFeatureOf is the feature a satisfy usage's `by` clause binds its
-// subject to (SysML 8.3.19 deriveSatisfyRequirementUsageSatisfyingFeature); a
-// satisfaction stating no `by` binds its subject to nothing.
+// satisfyingFeatureOf is the feature a satisfy usage's subject is bound to: the one its `by` clause or the first
+// `bind` of the subject in its body names, else Base::things::that (SysML 8.3.19 deriveSatisfyRequirementUsageSatisfyingFeature).
 func (m *Model) satisfyingFeatureOf(sym *symbols.Symbol) []*symbols.Symbol {
 	out := []*symbols.Symbol{}
 	if sym.Recorded() {
@@ -147,7 +146,22 @@ func (m *Model) satisfyingFeatureOf(sym *symbols.Symbol) []*symbols.Symbol {
 		if target := m.RelationshipTarget(sym, rel); target != nil {
 			out = append(out, target)
 		}
-		break
+		return out
+	}
+	subject := m.SubjectParameterOf(sym)
+	if subject == nil {
+		return out
+	}
+	if other, bound := m.firstBodyBindingOf(sym, subject); bound {
+		if other != nil {
+			out = append(out, other)
+		}
+		return out
+	}
+	if m.unboundSatisfactionSubject(sym) != nil {
+		if that := m.thingsThat(); that != nil {
+			out = append(out, that)
+		}
 	}
 	return out
 }

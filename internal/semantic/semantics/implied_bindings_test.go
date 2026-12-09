@@ -317,3 +317,33 @@ func TestSatisfyBindingToThatYieldsToAWrittenBinding(t *testing.T) {
 		}
 	}
 }
+
+func TestSatisfyingFeatureIsWhatTheSubjectIsBoundTo(t *testing.T) {
+	m, _ := buildModelWithLibraryNamedKind(t, "s.sysml", source.KindSysML, `package P {
+		part def T; requirement def R { subject s : T; }
+		part def C { part t : T;
+			satisfy requirement bare : R;
+			satisfy requirement bound : R { bind s = t; }
+			satisfy requirement reversed : R { bind t = s; }
+			satisfy requirement elsewhere : R { part u : T; part v : T; bind u = v; }
+			satisfy requirement self : R { bind s = s; }
+		}
+	}`)
+	// The first binding of the subject decides, so one that binds it to itself leaves none (SysML 8.3.19).
+	for name, want := range map[string]string{
+		"P::C::bare": "Base::things::that", "P::C::bound": "P::C::t", "P::C::reversed": "P::C::t",
+		"P::C::elsewhere": "Base::things::that", "P::C::self": "",
+	} {
+		got, ok := m.ReflectiveElements(lookupOne(t, m, name), "satisfyingFeature")
+		if !ok {
+			t.Fatalf("satisfyingFeature on %s is unsupported", name)
+		}
+		fqn := ""
+		if len(got) == 1 {
+			fqn = m.fqnOf(got[0])
+		}
+		if len(got) > 1 || fqn != want {
+			t.Errorf("satisfyingFeature of %s = %q (%d elements), want %q", name, fqn, len(got), want)
+		}
+	}
+}
