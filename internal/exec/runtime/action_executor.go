@@ -3685,8 +3685,10 @@ func (e *ActionExecutor) Tokens() []Token {
 // Traversal is one succession a token took: which token, the edge, and the
 // nested action nodes whose own flows it was running in (see Token.Within).
 type Traversal struct {
-	Token  int64
-	Edge   lower.ActionEdge
+	Token int64
+	Edge  lower.ActionEdge
+	// Flow is the graph Edge is a succession of, which its ids are read in.
+	Flow   *lower.ActionGraph
 	Within []NodeRef
 }
 
@@ -3697,7 +3699,7 @@ func cloneTraversals(ts []Traversal) []Traversal {
 	}
 	out := make([]Traversal, len(ts))
 	for i, t := range ts {
-		out[i] = Traversal{Token: t.Token, Edge: t.Edge, Within: slices.Clone(t.Within)}
+		out[i] = Traversal{Token: t.Token, Edge: t.Edge, Flow: t.Flow, Within: slices.Clone(t.Within)}
 	}
 	return out
 }
@@ -3748,7 +3750,7 @@ func (e *ActionExecutor) noteTraversal(token *Token, edge lower.ActionEdge) {
 		e.traversalBase++
 		return
 	}
-	e.traversals = append(e.traversals, Traversal{Token: token.ID, Edge: edge, Within: token.Within()})
+	e.traversals = append(e.traversals, Traversal{Token: token.ID, Edge: edge, Flow: token.Location.Graph, Within: token.Within()})
 }
 
 // move travels token along edge, recording the traversal.

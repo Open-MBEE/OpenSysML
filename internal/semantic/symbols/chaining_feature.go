@@ -14,4 +14,7 @@ type ChainingFeature struct {
 	// end (`flow a.b.x to c.d.y`), whose FlowEnd and its ReferenceSubsetting have no symbol.
 	Flow *Symbol
 	End  int
+	// Connector stands in for Relationship where the chain is the End-th end's of a recorded
+	// connector, whose end has no symbol of its own (`connect a.b to c`, `then b.c;`).
+	Connector *Symbol
 }

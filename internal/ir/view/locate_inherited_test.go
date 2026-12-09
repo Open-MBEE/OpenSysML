@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
@@ -99,7 +100,7 @@ func TestLocateStatesInheritedFromAnotherDocument(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LocateStates: %v", err)
 	}
-	id, ok := loc.Node(stateNamed(t, graph, "idle"))
+	id, ok := loc.Vertex(program.StateVertex(stateNamed(t, graph, "idle")))
 	if !ok {
 		t.Fatal("Node(idle) not located before the edit")
 	}
@@ -116,7 +117,7 @@ func TestLocateStatesInheritedFromAnotherDocument(t *testing.T) {
 		t.Fatalf("LocateStates after the edit: %v", err)
 	}
 	for _, name := range []string{"idle", "halted", "extra"} {
-		id, ok := loc.Node(stateNamed(t, graph, name))
+		id, ok := loc.Vertex(program.StateVertex(stateNamed(t, graph, name)))
 		if !ok {
 			t.Errorf("Node(%s) not located after the edit", name)
 			continue
@@ -127,7 +128,7 @@ func TestLocateStatesInheritedFromAnotherDocument(t *testing.T) {
 	}
 	for _, ends := range [][2]string{{"idle", "halted"}, {"halted", "extra"}} {
 		transition := transitionFrom(t, graph, ends[0], ends[1])
-		index, ok := loc.Transition(transition.Decl, transition.Source, transition.Target)
+		index, ok := loc.TransitionEdge(transition)
 		if !ok {
 			t.Errorf("Transition(%s -> %s) not located after the edit", ends[0], ends[1])
 			continue
@@ -136,15 +137,15 @@ func TestLocateStatesInheritedFromAnotherDocument(t *testing.T) {
 			t.Errorf("Transition(%s -> %s) draws %v after the edit", ends[0], ends[1], got)
 		}
 	}
-	entries := graph.EntryTransitions[nil]
+	entries := graph.EntryTransitionsOf(0)
 	if len(entries) != 1 {
 		t.Fatalf("machine entry transitions = %v, want the inherited one", entries)
 	}
-	index, ok := loc.EntryTransition(entries[0].Decl, nil, entries[0].Target)
+	index, ok := entryEdge(loc, entries[0], 0)
 	if !ok {
 		t.Fatal("EntryTransition(-> idle) not located after the edit")
 	}
-	if start, _ := loc.Start(nil); after.Data().Edges[index].From != start || edgeEnds(t, after, index)[1] != "idle" {
+	if start, _ := loc.StateStart(0); after.Data().Edges[index].From != start || edgeEnds(t, after, index)[1] != "idle" {
 		t.Errorf("EntryTransition(-> idle) draws %v after the edit", edgeEnds(t, after, index))
 	}
 }
@@ -176,7 +177,7 @@ func TestLocateActionsInheritedAcrossAnEdit(t *testing.T) {
 		t.Fatalf("LocateActions after the edit: %v", err)
 	}
 	for _, name := range []string{"start", "a", "b", "done"} {
-		id, ok := loc.Node(nil, actionNamed(t, graph, name))
+		id, ok := loc.NodeAt(nil, actionNamed(t, graph, name))
 		if !ok {
 			t.Errorf("Node(%s) not located after the edit", name)
 			continue
@@ -187,7 +188,7 @@ func TestLocateActionsInheritedAcrossAnEdit(t *testing.T) {
 	}
 	for _, ends := range [][2]string{{"start", "a"}, {"a", "b"}, {"b", "done"}} {
 		edge := successionFrom(t, graph, ends[0], ends[1])
-		index, ok := loc.Edge(nil, edge)
+		index, ok := loc.EdgeAt(nil, graph, edge)
 		if !ok {
 			t.Errorf("Edge(%s -> %s) not located after the edit", ends[0], ends[1])
 			continue
