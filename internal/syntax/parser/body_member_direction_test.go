@@ -43,6 +43,7 @@ func TestBodyMemberWithReferenceOrDirection(t *testing.T) {
 		{"F({ in a defined by T; 1 })", 1, 0, ast.DirNone, false, noKind},
 		{"F({ a defined by T; a })", 0, 1, ast.DirNone, false, noKind},
 		{"F({ a [1] defined by T; a })", 0, 1, ast.DirNone, false, noKind},
+		{"F({ a typed by T; a })", 0, 1, ast.DirNone, false, noKind},
 		{"F({ a defined T; a })", -1, -1, ast.DirNone, false, noKind},
 		{"F({ in; 1 })", -1, -1, ast.DirNone, false, noKind},
 		{"F({ out; 1 })", -1, -1, ast.DirNone, false, noKind},

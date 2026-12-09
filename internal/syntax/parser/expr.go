@@ -708,8 +708,8 @@ func (p *Parser) atKindlessBodyExprMember(typedAlone bool) bool {
 		switch p.peekN(next).KeywordID {
 		case "subsets", "redefines", "references", "specializes", "default", "ordered", "nonunique":
 			return true
-		case "defined":
-			// `a defined by T;` is the typing `a : T;` spelled out, and no shorthand parameter.
+		case "defined", "typed":
+			// `a defined by T;` (KerML `typed by`) is the typing `a : T;` spelled out, and no shorthand parameter.
 			by := p.peekN(next + 1)
 			return by.Kind == lexer.Keyword && by.KeywordID == "by"
 		}

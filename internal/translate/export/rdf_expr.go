@@ -20,6 +20,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
@@ -2214,6 +2215,7 @@ func (d *decoder) bodyDeclarationsText(node rdf.Term, in *element) ([]string, er
 		return nil, err
 	}
 	var out []string
+	opening := true
 	for _, decl := range declarations {
 		var (
 			text string
@@ -2223,13 +2225,27 @@ func (d *decoder) bodyDeclarationsText(node rdf.Term, in *element) ([]string, er
 			text, err = d.bodyParameterText(decl.term, in)
 		} else {
 			text, err = d.bodyMemberText(decl.term, in)
+			// `a : T;` opening a body reads back as its shorthand parameter, so the member spells its typing out.
+			if err == nil && opening && readsAsShorthandParameter(text) {
+				d.spelledOutTyping = decl.term.Value
+				text, err = d.bodyMemberText(decl.term, in)
+				d.spelledOutTyping = ""
+			}
 		}
 		if err != nil {
 			return nil, err
 		}
+		opening = opening && !decl.param && annotationMetaclasses[d.metaclass(decl.term)]
 		out = append(out, text)
 	}
 	return out, nil
+}
+
+// readsAsShorthandParameter reports whether member, opening an expression body, parses as
+// the body's shorthand parameter (`{ p : T; … }`) rather than as a member of it.
+func readsAsShorthandParameter(member string) bool {
+	body, ok := parser.New(source.New("<member>", []byte("{ "+member+" 0 }"))).ParseExpression().(*ast.BodyExpr)
+	return ok && len(body.Params) != 0
 }
 
 // bodyMemberText writes one declaration of an expression body from its structure,
