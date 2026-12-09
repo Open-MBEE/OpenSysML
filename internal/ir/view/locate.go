@@ -380,7 +380,6 @@ type ActionLocator struct {
 	root  string
 	at    anchors
 	doc   string
-	graph *lower.ActionGraph
 	nodes map[locatorKey]string
 	edges map[edgeKey][]int
 }
@@ -402,7 +401,6 @@ func LocateActions(rendering *Rendering, drawn, action *symbols.Symbol, graph *l
 		root:  root.ID,
 		at:    graphAnchors(action, graph.Inherited()),
 		doc:   action.DocName,
-		graph: graph,
 		nodes: renderedKeys(root, false),
 		edges: renderedEdges(rendering, root),
 	}, nil
