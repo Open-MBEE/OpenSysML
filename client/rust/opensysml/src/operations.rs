@@ -10,12 +10,12 @@ use crate::capabilities::{
     CAPABILITY_CONVERT_PROJECTION, CAPABILITY_DOCUMENT_QUERY, CAPABILITY_ELEMENT_PROPERTIES,
     CAPABILITY_ELEMENT_PROPERTIES_IMPLIED, CAPABILITY_ENGINES, CAPABILITY_ENUM_VALUES,
     CAPABILITY_EXPORT_GRAPHS, CAPABILITY_FUNCTION_VALUES, CAPABILITY_IMPORT_DATA,
-    CAPABILITY_IMPORT_DIAGRAM, CAPABILITY_INFINITY_VALUE, CAPABILITY_INLINE_DOCUMENT_QUERY,
-    CAPABILITY_INLINE_LANGUAGE, CAPABILITY_MEASUREMENT_REFS, CAPABILITY_METAOBJECT_VALUES,
-    CAPABILITY_MIGRATE, CAPABILITY_OSLC_QUERY, CAPABILITY_PARSE_SOURCES,
-    CAPABILITY_PARSE_SOURCES_AFFECTED, CAPABILITY_PARSE_SOURCES_KEEP, CAPABILITY_PERFORMER,
-    CAPABILITY_QUERY, CAPABILITY_QUERY_ORDER_BY, CAPABILITY_RATIONAL_VALUES, CAPABILITY_RECORD_RUN,
-    CAPABILITY_RENDER_DOCUMENT, CAPABILITY_RENDER_DOCUMENT_ASCIIDOC,
+    CAPABILITY_IMPORT_DIAGRAM, CAPABILITY_IMPORT_DIAGRAM_STRUCTURE, CAPABILITY_INFINITY_VALUE,
+    CAPABILITY_INLINE_DOCUMENT_QUERY, CAPABILITY_INLINE_LANGUAGE, CAPABILITY_MEASUREMENT_REFS,
+    CAPABILITY_METAOBJECT_VALUES, CAPABILITY_MIGRATE, CAPABILITY_OSLC_QUERY,
+    CAPABILITY_PARSE_SOURCES, CAPABILITY_PARSE_SOURCES_AFFECTED, CAPABILITY_PARSE_SOURCES_KEEP,
+    CAPABILITY_PERFORMER, CAPABILITY_QUERY, CAPABILITY_QUERY_ORDER_BY, CAPABILITY_RATIONAL_VALUES,
+    CAPABILITY_RECORD_RUN, CAPABILITY_RENDER_DOCUMENT, CAPABILITY_RENDER_DOCUMENT_ASCIIDOC,
     CAPABILITY_RENDER_DOCUMENT_HTML, CAPABILITY_RUNS, CAPABILITY_SCHEDULE,
     CAPABILITY_SCHEDULE_EXPLORE, CAPABILITY_SELF_CHECK, CAPABILITY_SET_VALUES,
     CAPABILITY_STATE_TRACE, CAPABILITY_STRICT_CONFORMANCE, CAPABILITY_STRUCTURED_VALUES,
@@ -27,7 +27,7 @@ use crate::conversion::{conversion_of, request_of, Conversion, ConvertOptions, C
 use crate::document::{
     binding_holds_big_int, binding_holds_rational, binding_rationals_as_reals, bindings_to_wire,
     document_event_from_wire, rendered_view_of, result_of, DocumentForm, DocumentQueryResult,
-    DocumentValue, RenderViewCompartments, RenderViewPorts, RenderedView,
+    DocumentValue, RenderViewCompartments, RenderViewPorts, RenderViewRoles, RenderedView,
 };
 use crate::domain::{ElementRead, Lookup, Model, Value};
 use crate::element_properties::{element_properties_of, ElementProperties};
@@ -842,7 +842,35 @@ impl Connection {
         depth: u32,
         compartments: RenderViewCompartments,
     ) -> Result<RenderedView, Error> {
-        self.require_all(&[crate::capabilities::CAPABILITY_RENDER_VIEW])?;
+        self.render_view_with_roles(
+            model_hash,
+            view_name,
+            ports,
+            show,
+            depth,
+            compartments,
+            RenderViewRoles::Separate,
+        )
+    }
+
+    /// Render a named view as `render_view_folded` does, drawing case actors and subjects as `roles`
+    /// says; shared roles need `render_view_roles`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn render_view_with_roles(
+        &self,
+        model_hash: &str,
+        view_name: &str,
+        ports: RenderViewPorts,
+        show: &[&str],
+        depth: u32,
+        compartments: RenderViewCompartments,
+        roles: RenderViewRoles,
+    ) -> Result<RenderedView, Error> {
+        let mut capabilities = vec![crate::capabilities::CAPABILITY_RENDER_VIEW];
+        if roles != RenderViewRoles::Separate {
+            capabilities.push(crate::capabilities::CAPABILITY_RENDER_VIEW_ROLES);
+        }
+        self.require_all(&capabilities)?;
         let response = self.gated_rpc(
             "RenderView",
             wire::RenderViewRequest {
@@ -855,9 +883,10 @@ impl Connection {
                 show: show.iter().map(|s| (*s).to_owned()).collect(),
                 depth: i32::try_from(depth).unwrap_or(i32::MAX),
                 compartments: compartments.as_wire().to_owned(),
+                roles: roles.as_wire().to_owned(),
                 ..Default::default()
             },
-            &[crate::capabilities::CAPABILITY_RENDER_VIEW],
+            &capabilities,
         )?;
         Ok(rendered_view_of(response))
     }
@@ -1527,6 +1556,9 @@ pub struct DiagramImportOptions {
     pub dry_run: bool,
     /// Accept every edited document of a model of several.
     pub accept_documents: bool,
+    /// Let the file author the model as well, as `sysml -import-structure` does: a shape or line drawn
+    /// is declared and an element whose cells were deleted is deleted. Needs `import_diagram_structure`.
+    pub structure: bool,
 }
 
 /// Options of [`Connection::compare_results`]: which configurations, how many
@@ -1580,14 +1612,17 @@ impl Connection {
     }
 
     /// Imports an edited draw.io file of a view as layout annotations and
-    /// renames, as `sysml -import-diagram` does.
+    /// renames, as `sysml -import-diagram` does; with `structure` the file authors the model too.
     pub fn import_diagram(
         &self,
         model_hash: &str,
         drawio: &str,
         options: &DiagramImportOptions,
     ) -> Result<DiagramImportResult, Error> {
-        let capabilities = vec![CAPABILITY_IMPORT_DIAGRAM];
+        let mut capabilities = vec![CAPABILITY_IMPORT_DIAGRAM];
+        if options.structure {
+            capabilities.push(CAPABILITY_IMPORT_DIAGRAM_STRUCTURE);
+        }
         self.require_all(&capabilities)?;
         let request = wire::ImportDiagramRequest {
             model_hash: model_hash.to_owned(),
@@ -1596,6 +1631,7 @@ impl Connection {
             inline: options.inline,
             dry_run: options.dry_run,
             accept_documents: options.accept_documents,
+            structure: options.structure,
         };
         let response = self.gated_rpc("ImportDiagram", request, &capabilities)?;
         diagram_import_result_of(response)

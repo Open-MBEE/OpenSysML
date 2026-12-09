@@ -88,6 +88,10 @@ CAPABILITY_RENDER_VIEW = "render_view"
 #: ``RenderViewResponse.text``. Without it the service drops them unanswered.
 CAPABILITY_RENDER_VIEW_FORM = "render_view_form"
 
+#: ``RenderViewRequest.roles``: the actors and subjects cases have alike drawn
+#: as one node. Without it the service draws every role as its own node.
+CAPABILITY_RENDER_VIEW_ROLES = "render_view_roles"
+
 #: ``RenderNode.shape`` carries the notation outline of a rendered node, so a
 #: canvas draws case, requirement and actor glyphs without parsing a form.
 CAPABILITY_RENDER_NODE_SHAPE = "render_node_shape"
@@ -98,6 +102,9 @@ CAPABILITY_EXPORT_GRAPHS = "export_graphs"
 CAPABILITY_IMPORT_DATA = "import_data"
 #: The service imports an edited draw.io file of a view (``ImportDiagram``).
 CAPABILITY_IMPORT_DIAGRAM = "import_diagram"
+#: ``ImportDiagram`` honours ``structure``: the file authors the model, its drawn
+#: shapes and lines declared and the elements of its deleted cells deleted.
+CAPABILITY_IMPORT_DIAGRAM_STRUCTURE = "import_diagram_structure"
 CAPABILITY_COMPARE_RESULTS = "compare_results"
 
 #: The ``CheckBehavior`` RPC, which searches every schedule of a behavior for
@@ -145,6 +152,17 @@ CAPABILITY_SYMBOL_LOOKUP_KIND = "symbol_lookup_kind"
 #: ``GetSymbolRequest.member_of`` honoured: ``metadata["direction"]`` is relative
 #: to the type the symbol is read through, reversed through a conjugated port.
 CAPABILITY_SYMBOL_MEMBER_DIRECTION = "symbol_member_direction"
+
+#: Populated written facts on ``SymbolInfo``: short name, owner, metaclass, the
+#: individual, composite, reference and end flags, the declared value part, the
+#: owned comments, documentation and textual representations, and what an
+#: annotating element annotates. Without it they read empty.
+CAPABILITY_SYMBOL_WRITTEN_FACTS = "symbol_written_facts"
+
+#: ``GetSymbolRequest.properties`` and ``all_supertypes`` honoured: the named
+#: metamodel properties and the supertype closure are derived for the symbol.
+#: Without it the service answers the symbol with nothing derived.
+CAPABILITY_SYMBOL_DERIVED_READS = "symbol_derived_reads"
 
 #: The ``GetElementProperties`` RPC: the metamodel properties of one element by
 #: their specification names, as the model's API element form spells them.

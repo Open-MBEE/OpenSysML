@@ -296,6 +296,40 @@ func TestMigratePushRefusesAMigrationThatWroteNothing(t *testing.T) {
 	}
 }
 
+// A migration the branch refuses leaves no report: the report lands once the
+// push has, and an earlier run's is withdrawn.
+func TestMigratePushRefusedLeavesNoReport(t *testing.T) {
+	needs(t, syncFeature, v1Feature)
+	binary := buildCLI(t)
+	stack := newFakeStack(t, liveGraph(t, syncedModel))
+	dir := t.TempDir()
+	source, err := os.ReadFile(vehicleXMI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	xmi := writeModel(t, dir, "v1.xmi", string(source))
+	report := filepath.Join(dir, "report.json")
+	args := []string{xmi, "-migrate", "ttl", "-o", "flexo://proj-1/main", "-migration-report", report}
+
+	if out, code := exitCode(t, branchCommand(stack, binary, args...)); code != 0 || len(stack.puts) != 1 {
+		t.Fatalf("pushing the migration: exit %d, %d write(s):\n%s", code, len(stack.puts), out)
+	}
+	if body, err := os.ReadFile(report); err != nil || !strings.Contains(string(body), `"entries"`) {
+		t.Fatalf("the pushed migration wrote no report: %v\n%s", err, body)
+	}
+
+	for _, earlier := range []bool{true, false} {
+		stack.set(func(s *fakeStack) { s.refuse = true })
+		out, code := exitCode(t, branchCommand(stack, binary, args...))
+		if code != 1 || !strings.Contains(out, "refused to push") || strings.Contains(out, "wrote "+report) {
+			t.Fatalf("a refused push (earlier report %t): exit %d:\n%s", earlier, code, out)
+		}
+		if _, err := os.Stat(report); err == nil {
+			t.Errorf("the refused push (earlier report %t) left a report", earlier)
+		}
+	}
+}
+
 func TestConvertReadRefusesOutputOverTheSyncState(t *testing.T) {
 	needs(t, syncFeature)
 	binary := buildCLI(t)

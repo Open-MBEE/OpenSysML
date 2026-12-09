@@ -108,6 +108,7 @@ spaceSlices: [loopy]  [static-only pilot=decl]
 spaceTimeCoincidentOccurrences: [loopy]  [static-only pilot=decl]
 spaceTimeEnclosedOccurrences: undetermined <undetermined>  [undetermined pilot=decl]
 spaceTimeEnclosedPoints: undetermined <undetermined>  [undetermined pilot=decl]
+start: object of Running::loop::Root::loopy  [static-only pilot=decl]
 suboccurrences: [object of Actions::WhileLoopAction]  [populated pilot=decl]
 subperformances: [object of Actions::WhileLoopAction]  [populated pilot=decl]
 successors: undetermined <undetermined>  [undetermined pilot=decl]
@@ -250,6 +251,7 @@ spaceSlices: [loopy]  [static-only pilot=decl]
 spaceTimeCoincidentOccurrences: [loopy]  [static-only pilot=decl]
 spaceTimeEnclosedOccurrences: undetermined <undetermined>  [undetermined pilot=decl]
 spaceTimeEnclosedPoints: undetermined <undetermined>  [undetermined pilot=decl]
+start: object of Running::loop::Root::loopy  [static-only pilot=decl]
 suboccurrences: [object of Actions::WhileLoopAction]  [populated pilot=decl]
 subperformances: [object of Actions::WhileLoopAction]  [populated pilot=decl]
 successors: undetermined <undetermined>  [undetermined pilot=decl]
@@ -392,6 +394,7 @@ spaceSlices: [loopy]  [static-only pilot=decl]
 spaceTimeCoincidentOccurrences: [loopy]  [static-only pilot=decl]
 spaceTimeEnclosedOccurrences: [loopy, object of Running::loop::Root::loopy, object of Running::loop::Root::loopy]  [populated pilot=decl]
 spaceTimeEnclosedPoints: undetermined <undetermined>  [undetermined pilot=decl]
+start: object of Running::loop::Root::loopy  [static-only pilot=decl]
 suboccurrences: [object of Actions::WhileLoopAction]  [populated pilot=decl]
 subperformances: [object of Actions::WhileLoopAction]  [populated pilot=decl]
 successors: empty  [populated pilot=decl]
@@ -430,5 +433,5 @@ loopy.timeEnclosedOccurrences->SequenceFunctions::includes(self): constant false
 ## buckets
 populated: 55
 refused: 21
-static-only: 234
+static-only: 237
 undetermined: 101

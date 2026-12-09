@@ -52,7 +52,7 @@ func TestElementPropertiesReadActionNodeParameters(t *testing.T) {
 			assign,
 			[]string{
 				assign + "_ptargetParameter_om ParameterMembership",
-				assign + "_ptarget_om OwningMembership",
+				assign + "_ptarget Membership",
 				assign + "_pvalueParameter_om ParameterMembership",
 			},
 			[]string{assign + "_ptargetParameter ReferenceUsage", assign + "_pvalueParameter ReferenceUsage"},
@@ -177,7 +177,10 @@ func TestElementPropertiesReadLoopBodyParameter(t *testing.T) {
 	expect(charge, "ownedRelationship",
 		charge+"_pwhileCondition_om ParameterMembership", charging+"_om ParameterMembership")
 	expect(charge, "parameter", charge+"_pwhileCondition OperatorExpression", charging+" ActionUsage")
-	expect(charge, "input", charge+"_pwhileCondition OperatorExpression", charging+" ActionUsage")
+	// The loop states no `until`, so that input is the one it inherits from WhileLoopAction.
+	if got := described(charge, "input"); len(got) != 3 || !slices.Equal(got[:2], described(charge, "parameter")) || !strings.HasSuffix(got[2], " ReferenceUsage") {
+		t.Errorf("%s: input = %v, want its two parameters and the inherited untilTest", charge, got)
+	}
 	expect(charging, "owner", charge+" WhileLoopActionUsage")
 	expect(charging, "ownedMember", charging+"__step ActionUsage")
 	if got := r.property(charging, "name").GetValues(); len(got) != 1 || got[0].GetStringValue() != "charging" {

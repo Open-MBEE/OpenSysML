@@ -54,9 +54,9 @@ Environment) build leaves the optional and developer-only groups out. Both build
 `sysml`; the RE's goes in a `re/` directory (`bin/re/sysml`, `bin/wasm/{js,wasip1}/re/sysml.wasm`),
 and it is the package that carries the RE or DK name. `make build-wasm-re` builds the smaller RE
 `re/sysml.wasm` for each target with `-tags sysml_re` (`make build-re` is the native counterpart). It leaves out SysML v1 migration, repository sync, `-compile`, the HTML and PDF
-document forms, FMU import, profiling and the REPL's `%features … json`. A flag of a left-out
+document forms, FMU import, profiling, the language reference flags (`-reference-lookup` and its companions) and the REPL's `%features … json`. A flag of a left-out
 group is hidden from `-help` and refused with status 2. Each group also has a tag of its own (`sysml_nov1`, `sysml_nosync`, `sysml_nocodegen`, `sysml_nodocpdf`,
-`sysml_nofmi`, `sysml_noprofile`, `sysml_noreplext`).
+`sysml_nofmi`, `sysml_noprofile`, `sysml_noreplext`, `sysml_noreference`).
 
 ## Running a WASI build
 
@@ -346,7 +346,10 @@ The module retains the 16 most recently used models; an evicted hash is evicted 
 `undetermined_value`, `performer`, `big_int_values`, `render_view`, `state_trace`,
 `action_trace`, `render_document`, `render_document_html`, `render_document_asciidoc`,
 `render_document_file_name`, `render_view_form`, `symbol_annotating_metadata`,
-`symbol_lookup_kind`, `symbol_member_direction`, `coordinate_frame_values`, `render_node_shape`.
+`symbol_lookup_kind`, `symbol_member_direction`, `coordinate_frame_values`, `render_node_shape`,
+`symbol_written_facts`, `render_view_roles`. `GetSymbol` there ignores `properties` and `allSupertypes`: the derived reads
+need the full service (`symbol_derived_reads`), as does a read of an element that has no symbol by
+its id.
 
 The `js` build installs one synchronous host surface, `globalThis.sysmlWasm`, with
 `version` and `call(method, paramsJSON)`. The call returns a JSON-RPC envelope string.

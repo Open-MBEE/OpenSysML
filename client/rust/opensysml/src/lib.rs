@@ -36,11 +36,11 @@ pub use check::{
 };
 pub use connection::{Connection, TOKEN_ENV};
 pub use domain::{
-    Array, BigInteger, Capabilities, Complex, Diagnostic, ElementRead, EnumLiteral, EvalOptions,
-    Evaluation, FeatureValue, Function, Instance, Instantiation, Language, Lookup, Magnitude,
-    MeasurementRef, Member, Metaobject, Model, ModelResponse, ParseOptions, Quantity, ServerInfo,
-    Set, Span, Symbol, SymbolOptions, TensorQuantity, Undetermined, UnitFactor, UnitTerm, Value,
-    Vector, VectorQuantity,
+    Annotation, Array, BigInteger, Capabilities, Complex, DeclaredValue, Diagnostic, ElementRead,
+    EnumLiteral, EvalOptions, Evaluation, FeatureValue, Function, Instance, Instantiation,
+    Language, Lookup, Magnitude, MeasurementRef, Member, Metaobject, Model, ModelResponse,
+    ParseOptions, Quantity, ServerInfo, Set, Span, Symbol, SymbolOptions, TensorQuantity,
+    Undetermined, UnitFactor, UnitTerm, Value, Vector, VectorQuantity,
 };
 pub use error::{Error, Status};
 pub use frame::{
@@ -61,7 +61,8 @@ pub use document::{
     document_event_to_wire, DocumentEvent, DocumentForm, DocumentQueryResult, DocumentRow,
     DocumentState, DocumentValue, DocumentVerdict, ElementRef, ObjectRef, RenderCanvas, RenderEdge,
     RenderFrame, RenderGeometry, RenderNode, RenderNote, RenderPoint, RenderPort, RenderRow,
-    RenderSpan, RenderStyle, RenderViewCompartments, RenderViewPorts, RenderedView,
+    RenderSpan, RenderStyle, RenderViewCompartments, RenderViewPorts, RenderViewRoles,
+    RenderedView,
 };
 pub use edit::{
     ActionOptions, AppliedEdit, Body, CalcOptions, CommentOptions, ConnectionOptions,
@@ -88,7 +89,9 @@ pub use query::{
 };
 pub use results::*;
 pub use sources::SourceDocument;
-pub use typefacts::{AttributeFacts, Multiplicity, Specialization, SymbolFacts, TypeFacts};
+pub use typefacts::{
+    AttributeFacts, Multiplicity, Specialization, SymbolFacts, TypeFacts, TypeRef,
+};
 
 /// Parse a SysML file using a private or externally selected service.
 pub fn load(path: impl AsRef<std::path::Path>) -> Result<Model, Error> {

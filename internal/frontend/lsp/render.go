@@ -103,6 +103,19 @@ func renderOverlayNames() []string {
 	return names
 }
 
+// RenderRolesCapability is the experimental capability listing the drawings a render request's `roles` takes,
+// the default first; a server without it draws a node for each role of each case.
+const RenderRolesCapability = "openSysmlRenderRoles"
+
+// renderRolesNames lists the role drawings in the order the writer defines them.
+func renderRolesNames() []string {
+	names := make([]string, 0, len(view.RolesChoices()))
+	for _, roles := range view.RolesChoices() {
+		names = append(names, string(roles))
+	}
+	return names
+}
+
 // renderCompartmentsNames lists the compartment foldings in the order the writer defines them.
 func renderCompartmentsNames() []string {
 	names := make([]string, 0, len(view.CompartmentsChoices()))
@@ -168,6 +181,7 @@ type RenderParams struct {
 	Ports        string                          `json:"ports,omitempty"`
 	Lines        string                          `json:"lines,omitempty"`
 	Compartments string                          `json:"compartments,omitempty"`
+	Roles        string                          `json:"roles,omitempty"`
 	Show         []string                        `json:"show,omitempty"`
 	Depth        int                             `json:"depth,omitzero"`
 	// Include names elements drawn besides what the view exposes, each by
@@ -181,13 +195,15 @@ type RenderParams struct {
 // edges it is made of, each located in the source it was declared in. Style is
 // the drawing style the artifact was drawn in, the default named.
 type RenderResult struct {
-	View     string   `json:"view"`
-	Kind     string   `json:"kind"`
-	Style    string   `json:"style"`
-	Stated   string   `json:"stated"`
-	Shown    []string `json:"shown"`
-	Form     string   `json:"form"`
-	Artifact string   `json:"artifact"`
+	View   string `json:"view"`
+	Kind   string `json:"kind"`
+	Style  string `json:"style"`
+	Stated string `json:"stated"`
+	// Direction is the flow direction the view's Arrangement states, absent when it states none.
+	Direction string   `json:"direction,omitempty"`
+	Shown     []string `json:"shown"`
+	Form      string   `json:"form"`
+	Artifact  string   `json:"artifact"`
 	// TextTree is the lines of a text artifact's node tree, absent when it writes none.
 	TextTree *RenderLines  `json:"textTree,omitzero"`
 	Nodes    []RenderNode  `json:"nodes"`
@@ -246,11 +262,16 @@ type RenderNode struct {
 	Width           *float64        `json:"width,omitzero"`
 	Height          *float64        `json:"height,omitzero"`
 	Collapsed       bool            `json:"collapsed,omitzero"`
+	// KeywordHidden marks a node whose Layout hides its keyword line (showKeyword = false).
+	KeywordHidden bool `json:"keywordHidden,omitzero"`
 	// Fitted marks a swimlane the Layout about its performer does not place, being another lane's.
 	Fitted  bool   `json:"fitted,omitzero"`
 	Verdict string `json:"verdict,omitempty"`
 	// Included marks a node the request's `include` drew rather than the view.
 	Included bool `json:"included,omitzero"`
+	// Rank is the node's place among the siblings a Rank annotation of the view
+	// orders, from 1; absent for a node it does not rank.
+	Rank int `json:"rank,omitzero"`
 }
 
 // RenderMember names an inherited node or edge as a member of the owner it is drawn for: Target
@@ -324,8 +345,7 @@ type RenderCanvas struct {
 }
 
 // RenderStyle is how a node or edge is drawn where a Style annotation says so:
-// `#RRGGBB` colours of fill, line and text, and the face, size in points and
-// weight of its text; each empty or zero when unstated.
+// `#RRGGBB` colours, a line width and the text's face, size and weight.
 type RenderStyle struct {
 	Fill     string  `json:"fill,omitempty"`
 	Line     string  `json:"line,omitempty"`
@@ -334,6 +354,8 @@ type RenderStyle struct {
 	FontSize float64 `json:"fontSize,omitzero"`
 	Bold     bool    `json:"bold,omitzero"`
 	Italic   bool    `json:"italic,omitzero"`
+	// LineWidth is the thickness of the outline, or of an edge's line, in points.
+	LineWidth float64 `json:"lineWidth,omitzero"`
 }
 
 // RenderRow is one row of a table rendering, located at the element it reports.
@@ -485,6 +507,10 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	roles, err := renderRoles(params.Roles)
+	if err != nil {
+		return nil, err
+	}
 	shown, err := renderShown(params.Show)
 	if err != nil {
 		return nil, err
@@ -493,7 +519,7 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 		return nil, &view.DepthError{Value: fmt.Sprint(params.Depth)}
 	}
 	written := view.Options{
-		Palette: colors, Style: style, Ports: ports, Lines: lines, Compartments: compartments, Show: shown,
+		Palette: colors, Style: style, Ports: ports, Lines: lines, Compartments: compartments, Roles: roles, Show: shown,
 		Links: view.Links{Template: params.LinkTemplate, Sites: snapshot.Sites()},
 	}
 	var artifact string
@@ -510,22 +536,23 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	options := view.Options{Ports: ports, Compartments: compartments, Show: shown}
+	options := view.Options{Ports: ports, Compartments: compartments, Roles: roles, Show: shown}
 	data := rendering.DataWith(options)
 	out := &RenderResult{
-		View:     data.View,
-		Kind:     string(data.Kind),
-		Style:    string(style),
-		Stated:   data.Stated,
-		Shown:    data.Shown,
-		Form:     string(form),
-		Artifact: artifact,
-		Nodes:    make([]RenderNode, 0, len(data.Nodes)),
-		Edges:    make([]RenderEdge, 0, len(data.Edges)),
-		Columns:  data.Columns,
-		Notices:  slices.Concat(data.Notices, rendering.LaneNotices(options)),
-		Palette:  palette(data.Kind, source.KindOf(name)),
-		Version:  doc.Version,
+		View:      data.View,
+		Kind:      string(data.Kind),
+		Style:     string(style),
+		Stated:    data.Stated,
+		Direction: string(data.Direction),
+		Shown:     data.Shown,
+		Form:      string(form),
+		Artifact:  artifact,
+		Nodes:     make([]RenderNode, 0, len(data.Nodes)),
+		Edges:     make([]RenderEdge, 0, len(data.Edges)),
+		Columns:   data.Columns,
+		Notices:   slices.Concat(data.Notices, rendering.LaneNotices(options)),
+		Palette:   palette(data.Kind, source.KindOf(name)),
+		Version:   doc.Version,
 	}
 	if out.Notices == nil {
 		out.Notices = []string{}
@@ -756,6 +783,7 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 			Style:           wireStyle(node.Style),
 			Verdict:         node.Verdict,
 			Fitted:          node.Fitted,
+			Rank:            node.Rank,
 			Included:        node.Parent == "" && slices.Contains(included, node.Origin) || slices.Contains(pastFilters, node.Origin),
 		}
 		for _, port := range node.Ports {
@@ -800,6 +828,7 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 		}
 		if g := node.Geometry; g != nil {
 			n.Collapsed = g.Collapsed
+			n.KeywordHidden = g.Hidden.Keyword
 		}
 		if g := node.Geometry; g != nil && !g.Unplaced {
 			x, y := g.X, g.Y
@@ -893,6 +922,16 @@ func renderPorts(asked string) (view.Ports, error) {
 	return ports, nil
 }
 
+// renderRoles is the role drawing a request names, the default when it names
+// none, and an error listing the drawings when it names something else.
+func renderRoles(asked string) (view.Roles, error) {
+	roles, ok := view.ParseRoles(asked)
+	if !ok {
+		return "", &view.UnknownRolesError{Name: asked}
+	}
+	return roles, nil
+}
+
 // renderCompartments is the compartment folding a request names, the default
 // when it names none, and an error listing the foldings when it names something else.
 func renderCompartments(asked string) (view.Compartments, error) {
@@ -924,7 +963,7 @@ func wireStyle(style *view.Style) *RenderStyle {
 	if style == nil {
 		return nil
 	}
-	return &RenderStyle{Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font, FontSize: style.FontSize, Bold: style.Bold, Italic: style.Italic}
+	return &RenderStyle{Fill: style.Fill, Line: style.Line, LineWidth: style.LineWidth, Text: style.Text, Font: style.Font, FontSize: style.FontSize, Bold: style.Bold, Italic: style.Italic}
 }
 
 // placedAs names a node or edge drawn for the owner at inheritedBy as that owner's member

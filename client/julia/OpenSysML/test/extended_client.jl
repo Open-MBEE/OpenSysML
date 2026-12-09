@@ -352,7 +352,16 @@ end
 end
 
 @testset "render_view and import_data send their folding and row forms" begin
-    server, requests, address = recording_service(["render_view", "import_data"];
+    server, requests, address = recording_service(["render_view"])
+    conn = external(address)
+    try
+        @test_throws MissingCapabilityError render_view(Model(conn, "hash", Diagnostic[]), "V"; roles="shared")
+        @test all(request -> request.method != "RenderView", requests)
+    finally
+        close(conn)
+        close(server)
+    end
+    server, requests, address = recording_service(["render_view", "render_view_roles", "import_data"];
         handler=(method, body) -> method == "RenderView" ?
             Dict{String,Any}("view" => "V", "kind" => "tree", "stated" => "rendered",
                 "nodes" => [Dict("id" => "n0", "name" => "sender", "compartment" => "parts")]) :
@@ -365,6 +374,10 @@ end
         @test folded.nodes[1].compartment == "parts"
         render_view(model, "V")
         @test requests[end].body["compartments"] == ""
+        @test requests[end].body["roles"] == ""
+        render_view(model, "V"; roles="shared")
+        @test requests[end].body["roles"] == "shared"
+        @test_throws ArgumentError render_view(model, "V"; roles="merged")
         import_data(model, ["fleet.csv" => "element,count\n"]; import_as="values", dry_run=true)
         @test requests[end].body["importAs"] == "values"
         import_data(model, ["fleet.csv" => "element,count\n"])
@@ -402,6 +415,21 @@ end
         @test requests[end].body["dryRun"] == true && requests[end].body["view"] == ""
         @test !applied(dry) && isempty(dry.model_hash) && dry.content == "package V;"
         @test_throws ExecutionError import_diagram(model, "refused")
+        sent = length(requests)
+        @test_throws MissingCapabilityError import_diagram(model, "<mxfile/>"; structure=true)
+        @test length(requests) == sent
+    finally
+        close(conn)
+        close(server)
+    end
+    server, requests, address = recording_service(["import_diagram", "import_diagram_structure"];
+        handler=(method, body) -> Dict{String,Any}("view" => "V::loop", "modelHash" => "made",
+            "edits" => [Dict("kind" => "add", "target" => "add part valve to V::Loop", "cell" => "u1")]))
+    conn = external(address)
+    try
+        authored = import_diagram(Model(conn, "hash", Diagnostic[]), "<mxfile/>"; structure=true)
+        @test requests[end].body["structure"] == true
+        @test authored.edits == [DiagramEdit("add", "add part valve to V::Loop", "", "", "u1")]
     finally
         close(conn)
         close(server)
@@ -1198,6 +1226,15 @@ end
                 @test isempty(taken.edits) && occursin("not renamed to \"tank\"", only(taken.notices))
                 @test_throws InvalidRequestError import_diagram(plant, drawn; view="PlantViews::other")
                 @test_throws InvalidRequestError import_diagram(plant, "")
+                @test occursin("<object id=\"n0\" label=\"«part def»&#xA;Loop\"", drawn)
+                valve = replace(drawn, "</root>" => "<mxCell id=\"u1\" value=\"«part» valve\" style=\"rounded=1;html=1;\" vertex=\"1\" parent=\"n0\">" *
+                    "<mxGeometry x=\"300\" y=\"90\" width=\"80\" height=\"40\" as=\"geometry\"/></mxCell></root>")
+                reported = import_diagram(plant, valve)
+                @test isempty(reported.edits) && reported.unknown == ["u1"]
+                authored = import_diagram(plant, valve; structure=true)
+                @test (authored.edits[1].kind, authored.edits[1].target, authored.edits[1].cell) ==
+                      ("add", "add part valve to Plant::Loop", "u1")
+                @test applied(authored) && occursin("part valve;", authored.content)
                 probe_model = parse_source(conn, """
                     package Cfg {
                         private import ScalarValues::*;

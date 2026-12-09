@@ -151,6 +151,7 @@ func documentOptions(outputDir string) docrender.HTMLOptions {
 		DiagramForm:         view.Form(diagramForm),
 		Unplaced:            view.Unplaced(renderUnplaced),
 		Compartments:        view.Compartments(renderCompartments),
+		Roles:               view.Roles(renderRoles),
 		Style:               view.DrawingStyle(renderStyle),
 		Show:                shownOrNone(),
 		LinkTemplate:        renderLink,
@@ -164,7 +165,7 @@ func documentOptions(outputDir string) docrender.HTMLOptions {
 // outputDir, "" for standard output.
 func markdownOptions(outputDir string) docrender.MarkdownOptions {
 	return docrender.MarkdownOptions{
-		DiagramForm: view.Form(diagramForm), Unplaced: view.Unplaced(renderUnplaced), Compartments: view.Compartments(renderCompartments), Style: view.DrawingStyle(renderStyle), Show: shownOrNone(), LinkTemplate: renderLink,
+		DiagramForm: view.Form(diagramForm), Unplaced: view.Unplaced(renderUnplaced), Compartments: view.Compartments(renderCompartments), Roles: view.Roles(renderRoles), Style: view.DrawingStyle(renderStyle), Show: shownOrNone(), LinkTemplate: renderLink,
 		Drawer: replext.Drawer(), WithoutGraphviz: replext.Drawer() == nil,
 		OutputDir: outputDir, NumberFigures: docNumberFigures,
 	}
@@ -186,10 +187,8 @@ func shownOrNone() view.Shown {
 	return shown
 }
 
-// checkDiagramForm rejects a -diagram-form value naming no diagram form, a
-// -render-unplaced value naming no placement, a -render-compartments value
-// naming no folding, a -render-style value naming
-// no drawing style and a -render-show value naming no notation element.
+// checkDiagramForm rejects a -diagram-form value naming no diagram form and a -render-unplaced, -render-compartments,
+// -render-roles, -render-style or -render-show value naming no placement, folding, role drawing, style or notation element.
 func checkDiagramForm() error {
 	if renderLink != "" {
 		if err := view.ParseLinkTemplate(renderLink); err != nil {
@@ -200,6 +199,9 @@ func checkDiagramForm() error {
 		return err
 	}
 	if _, err := compartmentsOption(); err != nil {
+		return err
+	}
+	if _, err := rolesOption(); err != nil {
 		return err
 	}
 	if _, err := styleOption(); err != nil {

@@ -277,7 +277,7 @@ func TestImportDiagramReportsWhatItLeavesAlone(t *testing.T) {
 	if got, want := strings.Join(resp.Unmatched, "; "), "Plant::Loop::valve; connection Plant::Loop::valve → Plant::Loop::tank"; got != want {
 		t.Errorf("unmatched %q, want %q", got, want)
 	}
-	if got, want := strings.Join(resp.Deleted, "; "), "Plant::Loop::pump; connection Plant::Loop::pump → Plant::Loop::tank"; got != want {
+	if got, want := strings.Join(resp.Deleted, "; "), "Plant::Loop::pump; Plant::Loop::supply"; got != want {
 		t.Errorf("deleted %q, want %q", got, want)
 	}
 }

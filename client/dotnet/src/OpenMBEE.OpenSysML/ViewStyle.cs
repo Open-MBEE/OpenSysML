@@ -16,8 +16,9 @@ public sealed record ViewStyle
     /// <param name="fontSize">The font size, in points.</param>
     /// <param name="bold">Whether text is bold.</param>
     /// <param name="italic">Whether text is italic.</param>
+    /// <param name="lineWidth">The thickness of the outline or line, in points.</param>
     /// <exception cref="ArgumentNullException">A text argument is null.</exception>
-    internal ViewStyle(string fill, string line, string text, string font, double fontSize, bool bold, bool italic)
+    internal ViewStyle(string fill, string line, string text, string font, double fontSize, bool bold, bool italic, double lineWidth)
     {
         ArgumentNullException.ThrowIfNull(fill);
         ArgumentNullException.ThrowIfNull(line);
@@ -30,6 +31,7 @@ public sealed record ViewStyle
         FontSize = fontSize;
         Bold = bold;
         Italic = italic;
+        LineWidth = lineWidth;
     }
 
     /// <summary>The fill colour, as <c>#RRGGBB</c>; empty for the drawing style's.</summary>
@@ -52,4 +54,7 @@ public sealed record ViewStyle
 
     /// <summary>Whether text is italic.</summary>
     public bool Italic { get; }
+
+    /// <summary>The thickness of the outline, or of an edge's line, in points; 0 for the drawing style's.</summary>
+    public double LineWidth { get; }
 }

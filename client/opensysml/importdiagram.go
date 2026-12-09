@@ -25,6 +25,12 @@ func ImportDiagramDryRun() ImportDiagramOption {
 	return func(r *pb.ImportDiagramRequest) { r.DryRun = true }
 }
 
+// ImportDiagramStructure lets the file author the model, as `sysml -import-structure` does: a shape or line
+// drawn in draw.io is declared and an element whose cells were deleted is deleted. Needs CapabilityImportDiagramStructure.
+func ImportDiagramStructure() ImportDiagramOption {
+	return func(r *pb.ImportDiagramRequest) { r.Structure = true }
+}
+
 // ImportDiagramAcceptDocuments accepts every edited document of a model of several.
 func ImportDiagramAcceptDocuments() ImportDiagramOption {
 	return func(r *pb.ImportDiagramRequest) { r.AcceptDocuments = true }
@@ -51,10 +57,10 @@ type DiagramImportResult struct {
 
 // DiagramEdit is one edit a diagram import makes, from one cell of the file.
 type DiagramEdit struct {
-	// Kind is the annotation written (Layout, Route, Style, Canvas, Note or
-	// Picture) or Rename.
+	// Kind is the annotation written (Layout, Route, Style, Canvas, Note or Picture), Rename,
+	// or with ImportDiagramStructure what the file authors: add, connect or delete.
 	Kind string
-	// Target is the element's qualified name, an edge's ends, or "" for the page.
+	// Target is the element's qualified name, an edge's ends, "" for the page, or what an authoring edit does.
 	Target string
 	// NewName is the name a rename gives the element.
 	NewName string
@@ -78,6 +84,12 @@ func (c *client) ImportDiagram(ctx context.Context, model *Model, drawio string,
 		opt(req)
 	}
 	req.ModelHash, req.Content = hash, drawio
+	if req.Structure {
+		// A service without the capability would import the layout alone, so the option is refused here.
+		if err := c.requireCapabilities(ctx, CapabilityImportDiagramStructure); err != nil {
+			return nil, err
+		}
+	}
 	resp, err := c.caller.importDiagram(ctx, req)
 	if err != nil {
 		return nil, err

@@ -420,7 +420,7 @@ public final class Model {
     if (!response.getError().isEmpty()) {
       throw new ModelException(response.getError(), List.of());
     }
-    return Protos.symbol(response.getSymbol());
+    return Protos.symbol(response);
   }
 
   /**
@@ -442,13 +442,13 @@ public final class Model {
    * @param options what to ask for, as {@link #symbol(String, SymbolOptions)} takes them
    * @return the symbol, or empty
    * @throws CapabilityException if library members are asked of a service without {@code
-   *     symbol_members}
+   *     symbol_members}, or derived reads of one without {@code symbol_derived_reads}
    * @throws ServiceException if the service does not hold this model
    */
   public Optional<Symbol> findSymbol(String symbolId, SymbolOptions options) {
     SymbolResponse response = symbolResponse(symbolId, options);
     return response.getError().isEmpty()
-        ? Optional.of(Protos.symbol(response.getSymbol()))
+        ? Optional.of(Protos.symbol(response))
         : Optional.empty();
   }
 
@@ -2250,7 +2250,26 @@ public final class Model {
    */
   public RenderedView renderView(
       String viewName, RenderViewPorts ports, List<String> show, int depth, String compartments) {
-    return renderView(viewName, ports, show, depth, compartments, "");
+    return renderView(viewName, ports, show, depth, compartments, RenderViewRoles.SEPARATE);
+  }
+
+  /**
+   * Renders a view as {@link #renderView(String, RenderViewPorts, List, int, String)} does, drawing
+   * the actors and subjects of cases as {@code roles} says: {@link RenderViewRoles#SEPARATE} (the
+   * default) each role of each case as a node of its own, {@link RenderViewRoles#SHARED} those
+   * with the same name and type in several cases as one node associated with each of them,
+   * which needs {@link Capabilities#RENDER_VIEW_ROLES}.
+   *
+   * @throws ServiceException if {@code compartments} is none the service knows
+   */
+  public RenderedView renderView(
+      String viewName,
+      RenderViewPorts ports,
+      List<String> show,
+      int depth,
+      String compartments,
+      RenderViewRoles roles) {
+    return renderView(viewName, ports, show, depth, compartments, roles, "");
   }
 
   /**
@@ -2269,7 +2288,8 @@ public final class Model {
     Objects.requireNonNull(form, "form");
     connection.capabilities().require(Capabilities.RENDER_VIEW_FORM);
     connection.capabilities().require(Capabilities.QUERY_RESULT_VIEW);
-    return renderView(viewName, RenderViewPorts.MINIMAL, List.of(), 0, "", form.wireName());
+    return renderView(
+        viewName, RenderViewPorts.MINIMAL, List.of(), 0, "", RenderViewRoles.SEPARATE, form.wireName());
   }
 
   private RenderedView renderView(
@@ -2278,15 +2298,20 @@ public final class Model {
       List<String> show,
       int depth,
       String compartments,
+      RenderViewRoles roles,
       String form) {
     Objects.requireNonNull(viewName, "viewName");
     Objects.requireNonNull(compartments, "compartments");
+    Objects.requireNonNull(roles, "roles");
     Objects.requireNonNull(ports, "ports");
     Objects.requireNonNull(show, "show");
     if (depth < 0) {
       throw new IllegalArgumentException("depth must be a non-negative integer");
     }
     connection.capabilities().require(Capabilities.RENDER_VIEW);
+    if (roles != RenderViewRoles.SEPARATE) {
+      connection.capabilities().require(Capabilities.RENDER_VIEW_ROLES);
+    }
     RenderViewResponse response =
         connection.call(
             "RenderView",
@@ -2297,6 +2322,7 @@ public final class Model {
                 .addAllShow(show)
                 .setDepth(depth)
                 .setCompartments(compartments)
+                .setRoles(roles.wireName())
                 .setForm(form)
                 .build(),
             RenderViewResponse.getDefaultInstance());
@@ -2451,17 +2477,23 @@ public final class Model {
 
   /**
    * Imports an edited draw.io file of a view as layout annotations and renames, as {@code sysml
-   * -import-diagram} does, and parses the edited model.
+   * -import-diagram} does, and parses the edited model. With {@link
+   * DiagramImportOptions#withStructure} the file authors the model as well.
    *
    * @param drawio the file's text, as the service drew the view and a user then edited it
    * @param options which page to import, where the annotations go and whether to change the model
    * @return the edits made, what the file left alone and the edited model
    * @throws ModelException when the model refuses the edits; the model is then unchanged
+   * @throws CapabilityException when the service cannot import, or cannot let the file author the
+   *     model when {@code options} asks for it
    */
   public DiagramImportResult importDiagram(String drawio, DiagramImportOptions options) {
     Objects.requireNonNull(drawio, "drawio");
     Objects.requireNonNull(options, "options");
     connection.capabilities().require(Capabilities.IMPORT_DIAGRAM);
+    if (options.structure()) {
+      connection.capabilities().require(Capabilities.IMPORT_DIAGRAM_STRUCTURE);
+    }
     ImportDiagramRequest request =
         ImportDiagramRequest.newBuilder()
             .setModelHash(hash)
@@ -2470,6 +2502,7 @@ public final class Model {
             .setInline(options.inline())
             .setDryRun(options.dryRun())
             .setAcceptDocuments(options.acceptDocuments())
+            .setStructure(options.structure())
             .build();
     ImportDiagramResponse response =
         connection.call("ImportDiagram", request, ImportDiagramResponse.getDefaultInstance());
@@ -2583,6 +2616,12 @@ public final class Model {
     if (options.includeLibraryMembers()) {
       connection.capabilities().require(Capabilities.SYMBOL_MEMBERS);
     }
+    if (options.derives()) {
+      connection.capabilities().require(Capabilities.SYMBOL_DERIVED_READS);
+    }
+    if (!options.properties().isEmpty() && options.includeImplied()) {
+      connection.capabilities().require(Capabilities.ELEMENT_PROPERTIES_IMPLIED);
+    }
     return connection.call(
         "GetSymbol",
         GetSymbolRequest.newBuilder()
@@ -2593,6 +2632,9 @@ public final class Model {
                 resolvesName(options)
                     && connection.capabilities().has(Capabilities.SYMBOL_NAME_RESOLUTION))
             .setLookup(lookupKind(options.lookup()))
+            .addAllProperties(options.properties())
+            .setIncludeImplied(options.includeImplied())
+            .setAllSupertypes(options.allSupertypes())
             .build(),
         SymbolResponse.getDefaultInstance());
   }

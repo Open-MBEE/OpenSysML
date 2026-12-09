@@ -74,9 +74,9 @@ type Core struct {
 	maxModels    int
 }
 
-// New builds a core server over the frozen standard-library snapshot.
+// New builds a core server over the standard library index the process shares (libs.SharedLibrary).
 func New() (*Core, error) {
-	index, library := libs.FrozenLibrary()
+	index, library := libs.SharedLibrary()
 	return NewWithLibrary(index, library, maxCachedModels)
 }
 
@@ -464,6 +464,14 @@ func modelDiagnostics(model *cachedModel) []*JDiagnostic {
 	return diagnostics
 }
 
+func annotationInfos(annotations []*symbolfacts.Annotation) []*JAnnotationInfo {
+	var out []*JAnnotationInfo
+	for _, a := range annotations {
+		out = append(out, &JAnnotationInfo{Id: a.Id, Body: a.Body, Locale: a.Locale, Language: a.Language})
+	}
+	return out
+}
+
 func symbolInfo(info *symbolfacts.Info) *JSymbolInfo {
 	if info == nil {
 		return nil
@@ -477,6 +485,21 @@ func symbolInfo(info *symbolfacts.Info) *JSymbolInfo {
 		WithheldLibraryAttributes: info.WithheldLibraryAttributes,
 		WithheldLibraryMembers:    info.WithheldLibraryMembers,
 		AnnotatingMetadataIds:     info.AnnotatingMetadataIds,
+		ShortName:                 info.ShortName,
+		OwnerId:                   info.OwnerId,
+		Metaclass:                 info.Metaclass,
+		IsIndividual:              info.IsIndividual,
+		IsComposite:               info.IsComposite,
+		IsReference:               info.IsReference,
+		IsEnd:                     info.IsEnd,
+		Documentation:             annotationInfos(info.Documentation),
+		Comments:                  annotationInfos(info.Comments),
+		TextualRepresentations:    annotationInfos(info.TextualRepresentations),
+		AnnotatedElementIds:       info.AnnotatedElementIds,
+		Annotating:                info.Annotating,
+	}
+	if v := info.Value; v != nil {
+		out.Value = &JFeatureValueInfo{IsDefault: v.IsDefault, IsInitial: v.IsInitial, ExpressionId: v.ExpressionId}
 	}
 	for _, member := range info.Members {
 		out.Members = append(out.Members, &JMemberInfo{

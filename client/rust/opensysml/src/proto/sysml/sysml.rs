@@ -1195,6 +1195,17 @@ pub struct GetSymbolRequest {
     /// it (KerML Type::directionOf), reversed by a conjugation; capability "symbol_member_direction".
     #[prost(string, tag="6")]
     pub member_of: ::prost::alloc::string::String,
+    /// Metamodel properties to derive for the symbol, by specification name ("sourceFeature"), answered in
+    /// SymbolInfo.properties as GetElementProperties answers them. None named derives none; capability "symbol_derived_reads".
+    #[prost(string, repeated, tag="7")]
+    pub properties: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Derive `properties` over the model with its implied relationships included, as
+    /// GetElementPropertiesRequest.include_implied does; capability "element_properties_implied".
+    #[prost(bool, tag="8")]
+    pub include_implied: bool,
+    /// Report SymbolInfo.all_supertypes, the closure of the symbol's supertypes; capability "symbol_derived_reads".
+    #[prost(bool, tag="9")]
+    pub all_supertypes: bool,
 }
 /// SymbolResponse contains symbol information
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1203,6 +1214,10 @@ pub struct SymbolResponse {
     pub symbol: ::core::option::Option<SymbolInfo>,
     #[prost(string, tag="2")]
     pub error: ::prost::alloc::string::String,
+    /// The model's documents the derived `properties` leave out, each with why, as
+    /// GetElementPropertiesResponse.excluded_documents; empty when no property was asked for.
+    #[prost(message, repeated, tag="3")]
+    pub excluded_documents: ::prost::alloc::vec::Vec<ExcludedDocument>,
 }
 /// GetElementPropertiesRequest names one element of a parsed model and the
 /// metamodel properties to read of it.
@@ -2721,6 +2736,88 @@ pub struct SymbolInfo {
     /// ones, then the `about` ones written elsewhere, which child_ids leaves out.
     #[prost(string, repeated, tag="13")]
     pub annotating_metadata_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Fields 14 to 26 are what the declaration writes, reported with the "symbol_written_facts" capability.
+    /// Element::shortName; empty when the element has none.
+    #[prost(string, tag="14")]
+    pub short_name: ::prost::alloc::string::String,
+    /// Id of Element::owner, as SymbolInfo.id spells it; empty for a document's top-level element,
+    /// whose owner is the document's root namespace, which GetSymbol does not read.
+    #[prost(string, tag="15")]
+    pub owner_id: ::prost::alloc::string::String,
+    /// The element's metaclass ("ExhibitStateUsage"), which `kind` does not always tell apart; empty when unknown.
+    #[prost(string, tag="16")]
+    pub metaclass: ::prost::alloc::string::String,
+    /// OccurrenceDefinition::isIndividual or OccurrenceUsage::isIndividual; unset for any other element.
+    #[prost(bool, optional, tag="17")]
+    pub is_individual: ::core::option::Option<bool>,
+    /// Feature::isComposite; unset for an element that is not a feature.
+    #[prost(bool, optional, tag="18")]
+    pub is_composite: ::core::option::Option<bool>,
+    /// Usage::isReference; unset for an element that is not a usage.
+    #[prost(bool, optional, tag="19")]
+    pub is_reference: ::core::option::Option<bool>,
+    /// Feature::isEnd, whatever the feature's kind; unset for an element that is not a feature.
+    #[prost(bool, optional, tag="20")]
+    pub is_end: ::core::option::Option<bool>,
+    /// The value the feature's declaration writes (KerML FeatureValue); unset when it writes none.
+    #[prost(message, optional, tag="21")]
+    pub value: ::core::option::Option<FeatureValueInfo>,
+    /// Element::documentation: the `doc` elements the element owns, in declaration order.
+    #[prost(message, repeated, tag="22")]
+    pub documentation: ::prost::alloc::vec::Vec<AnnotationInfo>,
+    /// The comments the element owns that annotate it, in declaration order. A `comment about` written
+    /// elsewhere is not listed: it names what it annotates in its own annotated_element_ids.
+    #[prost(message, repeated, tag="23")]
+    pub comments: ::prost::alloc::vec::Vec<AnnotationInfo>,
+    /// Element::textualRepresentation: the `rep` elements the element owns, in declaration order.
+    #[prost(message, repeated, tag="24")]
+    pub textual_representations: ::prost::alloc::vec::Vec<AnnotationInfo>,
+    /// AnnotatingElement::annotatedElement of a comment, documentation, textual representation or
+    /// metadata usage: the ids its `about` clause names, else its owner's. Empty for any other element.
+    #[prost(string, repeated, tag="25")]
+    pub annotated_element_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Whether the element is an annotating element, so an empty annotated_element_ids is an answer.
+    #[prost(bool, tag="26")]
+    pub annotating: bool,
+    /// One entry per GetSymbolRequest.properties name, in request order, derived as GetElementProperties
+    /// derives it; a property that cannot be read for this symbol says why in `unsupported`.
+    #[prost(message, repeated, tag="27")]
+    pub properties: ::prost::alloc::vec::Vec<ElementProperty>,
+    /// Type::allSupertypes(): every direct and indirect supertype, implied ones included, breadth-first
+    /// and without the element itself. Filled only when GetSymbolRequest.all_supertypes asks.
+    #[prost(message, repeated, tag="28")]
+    pub all_supertypes: ::prost::alloc::vec::Vec<TypeRef>,
+}
+/// FeatureValueInfo is the value part of a feature's declaration (KerML 8.3.3.3.5 FeatureValue).
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FeatureValueInfo {
+    /// FeatureValue::isDefault: written with `default`, so a redefinition may replace it; unset, the value is bound.
+    #[prost(bool, tag="1")]
+    pub is_default: bool,
+    /// FeatureValue::isInitial: written with `:=`, so the value holds only at the start.
+    #[prost(bool, tag="2")]
+    pub is_initial: bool,
+    /// Id of the value expression (FeatureValue::value), which GetSymbol reads under
+    /// LOOKUP_KIND_ELEMENT_ID; empty when the expression has no addressable element.
+    #[prost(string, tag="3")]
+    pub expression_id: ::prost::alloc::string::String,
+}
+/// AnnotationInfo is one comment, documentation or textual representation an element owns.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AnnotationInfo {
+    /// The annotating element's id, as SymbolInfo.id spells it; empty when no id reaches it.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Comment::body or TextualRepresentation::body, exact as GetElementProperties' `body` reads it;
+    /// empty when the notation cannot be read.
+    #[prost(string, tag="2")]
+    pub body: ::prost::alloc::string::String,
+    /// Comment::locale; empty when none is written.
+    #[prost(string, tag="3")]
+    pub locale: ::prost::alloc::string::String,
+    /// TextualRepresentation::language; empty for a comment or documentation.
+    #[prost(string, tag="4")]
+    pub language: ::prost::alloc::string::String,
 }
 /// MemberInfo is one member of an element, own or inherited.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -4602,6 +4699,10 @@ pub struct RenderViewRequest {
     /// as -render-unplaced names them: "" or "omit" (the default), or "strip".
     #[prost(string, tag="13")]
     pub unplaced: ::prost::alloc::string::String,
+    /// How the actors and subjects of cases are drawn, as -render-roles names them: "" or "separate" (the default, a node for each role of each case) or
+    /// "shared" (those with the same name and type in several cases as one node associated with each); another is INVALID_ARGUMENT. Needs render_view_roles.
+    #[prost(string, tag="14")]
+    pub roles: ::prost::alloc::string::String,
 }
 /// RenderViewResponse carries all machine-readable fields of the rendering.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -4789,6 +4890,9 @@ pub struct RenderGeometry {
     /// The layout places nothing (it only folds or hides): x and y carry no position.
     #[prost(bool, tag="7")]
     pub unplaced: bool,
+    /// The node's Layout hides its keyword line (showKeyword = false): its name heads its box.
+    #[prost(bool, tag="8")]
+    pub keyword_hidden: bool,
 }
 /// RenderCanvas is the rendering's drawing surface.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -4819,6 +4923,9 @@ pub struct RenderStyle {
     pub bold: bool,
     #[prost(bool, tag="7")]
     pub italic: bool,
+    /// The thickness of the outline, or of an edge's line, in points; 0 when unstated.
+    #[prost(double, tag="8")]
+    pub line_width: f64,
 }
 /// RenderPoint is a route waypoint on the rendering's canvas.
 #[derive(Clone, Copy, PartialEq, ::prost::Message)]
@@ -5002,6 +5109,10 @@ pub struct ImportDiagramRequest {
     /// without it, a model of several documents is refused as ApplyEdits refuses it.
     #[prost(bool, tag="6")]
     pub accept_documents: bool,
+    /// Let the file author the model, as `sysml -import-structure` does: a shape or line drawn is declared and an element
+    /// whose cells were deleted is deleted, never cascading. UNIMPLEMENTED without the import_diagram_structure capability.
+    #[prost(bool, tag="7")]
+    pub structure: bool,
 }
 /// ImportDiagramResponse is what the import made of the file, what it left
 /// alone, and the model the edits made.
@@ -5010,17 +5121,21 @@ pub struct ImportDiagramResponse {
     /// The view the file draws, by qualified name.
     #[prost(string, tag="1")]
     pub view: ::prost::alloc::string::String,
-    /// The edits, in file order, one per annotation changed or element renamed;
-    /// those of an import the model refuses too, none of which was made.
+    /// The edits: the structural ones of an import with structure in the order they apply,
+    /// then one per annotation changed or element renamed in file order; those of an
+    /// import the model refuses too, none of which was made.
     #[prost(message, repeated, tag="2")]
     pub edits: ::prost::alloc::vec::Vec<DiagramEdit>,
     /// Elements the file names that the rendering lacks; their cells are not imported.
     #[prost(string, repeated, tag="3")]
     pub unmatched: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
-    /// Ids of cells naming no element; nothing is created for them.
+    /// Ids of cells naming no element; nothing is created for them. With structure,
+    /// the ones no shape or line was read from; one read and then refused is in notices.
     #[prost(string, repeated, tag="4")]
     pub unknown: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
-    /// Elements whose cells the file lost; nothing is deleted for them.
+    /// Elements whose cells the file lost; nothing is deleted for them. With structure,
+    /// each is deleted or a notice says why it is kept, so none is listed unless the file's
+    /// missing cells cannot be told from elements its export left out.
     #[prost(string, repeated, tag="5")]
     pub deleted: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     /// Changes the file shows that no edit carries, a refused rename among them.
@@ -5048,11 +5163,11 @@ pub struct ImportDiagramResponse {
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct DiagramEdit {
     /// The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
-    /// "Picture"; or "Rename".
+    /// "Picture"; or "Rename"; or a structural edit: "add", "connect" or "delete".
     #[prost(string, tag="1")]
     pub kind: ::prost::alloc::string::String,
     /// What the edit is about: the element's qualified name, an edge's ends, or
-    /// "" for the page.
+    /// "" for the page; a structural edit in words, as `sysml -import-structure` lists it.
     #[prost(string, tag="2")]
     pub target: ::prost::alloc::string::String,
     /// The name a rename gives the element.

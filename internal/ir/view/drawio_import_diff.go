@@ -235,7 +235,7 @@ func (i *DrawioImporter) Import(file *DrawioFile) (*DrawioImport, error) {
 	if file.View != "" && file.View != i.norm.View {
 		return nil, &DrawioViewError{View: i.norm.View, Pages: []string{file.View}}
 	}
-	if filled, err := i.ofPalette(file); filled != nil || err != nil {
+	if filled, err := i.asExported(file); filled != nil || err != nil {
 		if err != nil {
 			return nil, err
 		}
@@ -250,7 +250,7 @@ func (i *DrawioImporter) Author(file *DrawioFile) (*DrawioImport, error) {
 	if file.View != "" && file.View != i.norm.View {
 		return nil, &DrawioViewError{View: i.norm.View, Pages: []string{file.View}}
 	}
-	if filled, err := i.ofPalette(file); filled != nil || err != nil {
+	if filled, err := i.asExported(file); filled != nil || err != nil {
 		if err != nil {
 			return nil, err
 		}
@@ -259,14 +259,19 @@ func (i *DrawioImporter) Author(file *DrawioFile) (*DrawioImport, error) {
 	return i.importing(file, true), nil
 }
 
-// ofPalette is the importer whose baseline has the palette the file was written with, so its fills
-// are no edits; nil when this importer already has it.
-func (i *DrawioImporter) ofPalette(file *DrawioFile) (*DrawioImporter, error) {
-	if file.Palette == "" || file.Palette == i.options.Palette {
+// asExported is the importer whose baseline has the palette and the role drawing the file was written with, so its
+// fills are no edits and the roles it drew as one node are that node's cells; nil when this importer already has both.
+func (i *DrawioImporter) asExported(file *DrawioFile) (*DrawioImporter, error) {
+	options := i.options
+	if file.Palette != "" {
+		options.Palette = file.Palette
+	}
+	if roles := file.roles(); roles != "" {
+		options.Roles = roles
+	}
+	if options.Palette == i.options.Palette && (options.Roles == RolesShared) == (i.options.Roles == RolesShared) {
 		return nil, nil
 	}
-	options := i.options
-	options.Palette = file.Palette
 	return i.source.DrawioImporter(options)
 }
 
@@ -695,7 +700,7 @@ func (e *DrawioEdit) styleSoFar() *Style {
 	if s == nil {
 		return nil
 	}
-	return &Style{Fill: s.Fill, Line: s.Line, Text: s.Text, Font: s.Font, FontSize: s.FontSize, Bold: s.Bold, Italic: s.Italic}
+	return styleFromSemantics(s)
 }
 
 // diffLabel imports an edited label as a rename when the only change is the
@@ -1537,17 +1542,17 @@ func (m *drawioMatcher) deleted() {
 
 // The draw.io style keys a Style annotation states, for a node and for an edge.
 var (
-	drawioVertexStyleKeys = []string{"fillColor", "strokeColor", "fontColor", "fontFamily", "fontSize", "fontStyle"}
-	drawioEdgeStyleKeys   = []string{"strokeColor", "fontColor", "fontFamily", "fontSize", "fontStyle"}
+	drawioVertexStyleKeys = []string{"fillColor", "strokeColor", "strokeWidth", "fontColor", "fontFamily", "fontSize", "fontStyle"}
+	drawioEdgeStyleKeys   = []string{"strokeColor", "strokeWidth", "fontColor", "fontFamily", "fontSize", "fontStyle"}
 )
 
-// styleDiff is the Style the element needs for the file's colours and font:
+// styleDiff is the Style the element needs for the file's colours, line width and font:
 // the current one, each key the file changed overriding it. The second result
 // is false when nothing changed; a nil Style with true clears the current one.
 func styleDiff(file, base map[string]string, current *Style, keys []string) (*semantics.Style, bool) {
 	out := semantics.Style{}
 	if current != nil {
-		out = semantics.Style{Fill: current.Fill, Line: current.Line, Text: current.Text, Font: current.Font, FontSize: current.FontSize, Bold: current.Bold, Italic: current.Italic}
+		out = semantics.Style{Fill: current.Fill, Line: current.Line, LineWidth: current.LineWidth, Text: current.Text, Font: current.Font, FontSize: current.FontSize, Bold: current.Bold, Italic: current.Italic}
 	}
 	changed := false
 	for _, key := range keys {
@@ -1561,6 +1566,8 @@ func styleDiff(file, base map[string]string, current *Style, keys []string) (*se
 			out.Fill = drawioColour(fv)
 		case "strokeColor":
 			out.Line = drawioColour(fv)
+		case "strokeWidth":
+			out.LineWidth = drawioLineWidth(fv)
 		case "fontColor":
 			out.Text = drawioColour(fv)
 		case "fontFamily":
@@ -1645,4 +1652,14 @@ func sameWaypoints(a, b []Point) bool {
 		}
 	}
 	return true
+}
+
+// drawioLineWidth is a strokeWidth value as a line width; one that is no
+// positive finite number states none, as a cleared key does.
+func drawioLineWidth(value string) float64 {
+	width, err := strconv.ParseFloat(value, 64)
+	if err != nil || width <= 0 || math.IsInf(width, 0) || math.IsNaN(width) {
+		return 0
+	}
+	return width
 }

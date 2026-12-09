@@ -27,6 +27,9 @@ type Model struct {
 	kermlDocs map[string]bool
 	resolver  *resolve.Resolver
 
+	// flagsRead is the feature-flag derivation a ReflectiveFeatureBooleans call in progress shares.
+	flagsRead *featureFlagsRead
+
 	directSupers map[*symbols.Symbol][]*symbols.Symbol
 	allSupers    map[*symbols.Symbol][]*symbols.Symbol
 	// provisionalSupers holds the symbols whose last DirectSupertypes answer was
@@ -111,9 +114,11 @@ type Model struct {
 	// subsets (see nested.go).
 	implicitSubsettings map[*symbols.Symbol][]*symbols.Symbol
 	// usageBase, kermlBase and thingsBase memoize the base feature a declaration's
-	// kind implies; chainReachesBase whether a declared chain already reaches it.
+	// kind implies, kermlStepBase the one a KerML step has beside its type's;
+	// chainReachesBase whether a declared chain already reaches it.
 	usageBase        map[*symbols.Symbol]*symbols.Symbol
 	kermlBase        map[*symbols.Symbol]*symbols.Symbol
+	kermlStepBase    map[*symbols.Symbol]*symbols.Symbol
 	thingsBase       map[*symbols.Symbol]*symbols.Symbol
 	multiplicityBase map[*symbols.Symbol]*symbols.Symbol
 	chainReachesBase map[*symbols.Symbol]bool
@@ -324,6 +329,7 @@ func NewModel(resolver *resolve.Resolver) *Model {
 		implicitSubsettings:    make(map[*symbols.Symbol][]*symbols.Symbol),
 		usageBase:              make(map[*symbols.Symbol]*symbols.Symbol),
 		kermlBase:              make(map[*symbols.Symbol]*symbols.Symbol),
+		kermlStepBase:          make(map[*symbols.Symbol]*symbols.Symbol),
 		thingsBase:             make(map[*symbols.Symbol]*symbols.Symbol),
 		chainReachesBase:       make(map[*symbols.Symbol]bool),
 		computingUsageBase:     make(map[*symbols.Symbol]bool),
@@ -1136,9 +1142,24 @@ func (m *Model) FeatureTypeSet(sym *symbols.Symbol) []*symbols.Symbol {
 	if sym == nil || !sym.IsFeature() {
 		return nil
 	}
-	if types := m.TypedFeatureTypes(sym); len(types) > 0 {
-		return m.withUntypedResultGenerals(sym, types)
+	types, stated := m.specializedFeatureTypes(sym, true)
+	if len(types) == 0 {
+		return m.kindFeatureTypes(sym)
 	}
+	if !stated {
+		// Only library features' kinds reached sym, so its own kind types it beside them.
+		for _, typ := range m.kindFeatureTypes(sym) {
+			if !containsElement(types, typ) {
+				types = append(types, typ)
+			}
+		}
+		types = m.mostSpecificTypes(types)
+	}
+	return m.withUntypedResultGenerals(sym, types)
+}
+
+// kindFeatureTypes is the types sym's kind gives it where no typing reaches it.
+func (m *Model) kindFeatureTypes(sym *symbols.Symbol) []*symbols.Symbol {
 	var types []*symbols.Symbol
 	// The definition its kind implies types the usage before the base feature's
 	// types stand in: an individual occurrence is a Life (SysML v2 §8.3.9.4).
@@ -1199,34 +1220,93 @@ func isExpressionResult(sym *symbols.Symbol) bool {
 	return sym.Expr != nil && sym.Expr.Role == symbols.ExpressionResult
 }
 
-// TypedFeatureTypes is FeatureTypeSet without the kind's base: the most specific types a
+// TypedFeatureTypes is FeatureTypeSet without any kind's base: the most specific types a
 // typing gives sym or a feature it subsets, redefines or references; nil when none does.
 func (m *Model) TypedFeatureTypes(sym *symbols.Symbol) []*symbols.Symbol {
+	types, _ := m.specializedFeatureTypes(sym, false)
+	return types
+}
+
+// specializedFeatureTypes is the most specific types a typing gives sym or a feature it specializes. With kinds, a
+// library feature no typing reaches, which sym specializes as written, gives its kind's types; typing reports a typing.
+func (m *Model) specializedFeatureTypes(sym *symbols.Symbol, kinds bool) (types []*symbols.Symbol, typing bool) {
 	if sym == nil || !sym.IsFeature() {
-		return nil
+		return nil, false
 	}
-	var types []*symbols.Symbol
-	seen := make(map[*symbols.Symbol]bool)
-	var visit func(f *symbols.Symbol)
-	visit = func(f *symbols.Symbol) {
-		if f == nil || seen[f] {
-			return
+	add := func(typ *symbols.Symbol) {
+		if !containsElement(types, typ) {
+			types = append(types, typ)
 		}
-		seen[f] = true
+	}
+	reached := make(map[*symbols.Symbol]bool)
+	// visit reports whether a typing reaches f, which sym specializes by written relationships alone when written.
+	var visit func(f *symbols.Symbol, written bool) bool
+	visit = func(f *symbols.Symbol, written bool) (typed bool) {
+		if f == nil {
+			return false
+		}
+		if answer, seen := reached[f]; seen {
+			return answer
+		}
+		reached[f] = false
+		defer func() { reached[f] = typed }()
 		bases := m.generalsOutsideTyping(f)
+		stated := m.writtenGenerals(f)
 		for _, super := range m.DirectSupertypes(f) {
 			switch {
 			case containsElement(bases, super):
 			case super.IsFeature():
-				visit(super)
-			case !containsElement(types, super):
-				types = append(types, super)
+				typed = visit(super, written && containsElement(stated, super)) || typed
+			default:
+				typed = true
+				add(super)
 			}
 		}
-		visit(m.ReferencedFeature(f))
+		// An end a flow or a succession mints references the feature it relates, which no declaration states.
+		if chain, _ := m.ReferencedFeatureChain(f); len(chain) > 0 {
+			related := chain[len(chain)-1]
+			// A `first x;` marker is a Membership of the member it names, which is the feature related.
+			if named, ok := m.InitialNodeTarget(related); ok {
+				related = named
+			}
+			typed = visit(related, written) || typed
+		}
+		if f.Expr != nil && f.Expr.Role == symbols.ExpressionChainFeature {
+			// The chain an expression owns has its last chaining feature's types (KerML 8.3.3.3.4).
+			if last, chained, ok := m.chainedTypeSource(f); ok && chained {
+				if !visit(last, written) {
+					// An untyped last feature is typed by its kind, as it is where it is declared.
+					for _, typ := range m.kindFeatureTypes(last) {
+						add(typ)
+					}
+				}
+				typed = true
+			}
+		}
+		if typed || !kinds || !written || f == sym || !m.isLibraryElement(f) {
+			return typed
+		}
+		for _, typ := range m.kindFeatureTypes(f) {
+			add(typ)
+		}
+		return false
 	}
-	visit(sym)
-	return m.mostSpecificTypes(types)
+	typing = visit(sym, true)
+	return m.mostSpecificTypes(types), typing
+}
+
+// writtenGenerals lists what the generalizations sym writes name.
+func (m *Model) writtenGenerals(sym *symbols.Symbol) []*symbols.Symbol {
+	var out []*symbols.Symbol
+	for _, rel := range RelationshipsOf(sym) {
+		if rel == nil || rel.Target == nil || !GeneralizationKind(rel.Kind) {
+			continue
+		}
+		if target := m.RelationshipTarget(sym, rel); target != nil {
+			out = append(out, target)
+		}
+	}
+	return out
 }
 
 // FeatureTypeSetWithImplied is FeatureTypeSet plus the types the implied specializations of
@@ -1334,17 +1414,7 @@ func (m *Model) featureTypes(sym *symbols.Symbol, visiting map[*symbols.Symbol]b
 		return nil
 	}
 	visiting[sym] = true
-	bases := m.generalsOutsideTyping(sym)
-	var types, features []*symbols.Symbol
-	for _, super := range m.DirectSupertypes(sym) {
-		switch {
-		case slices.Contains(bases, super):
-		case super.IsFeature():
-			features = append(features, super)
-		default:
-			types = append(types, super)
-		}
-	}
+	types, features := m.writtenFeatureTypes(sym)
 	if len(types) > 0 {
 		return types
 	}
@@ -1358,6 +1428,22 @@ func (m *Model) featureTypes(sym *symbols.Symbol, visiting map[*symbols.Symbol]b
 		}
 	}
 	return types
+}
+
+// writtenFeatureTypes splits what sym specializes besides its kind's base into the types it is
+// written with and the features it subsets, redefines or references.
+func (m *Model) writtenFeatureTypes(sym *symbols.Symbol) (types, features []*symbols.Symbol) {
+	bases := m.generalsOutsideTyping(sym)
+	for _, super := range m.DirectSupertypes(sym) {
+		switch {
+		case slices.Contains(bases, super):
+		case super.IsFeature():
+			features = append(features, super)
+		default:
+			types = append(types, super)
+		}
+	}
+	return types, features
 }
 
 // composedKey names one kind of type composition of one type, the key its

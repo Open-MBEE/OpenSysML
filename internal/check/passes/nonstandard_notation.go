@@ -236,6 +236,7 @@ func (w *notationWalker) walk(members []ast.Node) {
 			w.walkActionBody(n.Members)
 		case *ast.TransitionMember:
 			w.transition(n)
+			w.transitionEffect(n)
 			w.walkActionBody(n.Effect)
 			w.walkActionBody(n.Members)
 		case *ast.SuccessionEdge:
@@ -506,6 +507,28 @@ func (w *notationWalker) transition(n *ast.TransitionMember) {
 	}
 	w.extension(keywordSpan(n, "transition"), "`transition` in an action body",
 		"only a state body admits TransitionUsageMember; an action body writes a guarded `succession … if … then …`")
+}
+
+// transitionEffect reports a transition effect that is no EffectBehaviorUsage
+// (SysML v2 8.2.2.18.3): a bare `do { … }` or a written `perform`.
+func (w *notationWalker) transitionEffect(n *ast.TransitionMember) {
+	if len(n.Effect) != 1 {
+		return
+	}
+	effect, ok := kit.UnwrapMembership(n.Effect[0]).(*ast.Usage)
+	if !ok || effect.Kind != ast.UsageAction {
+		return
+	}
+	switch {
+	case effect.Keyword == "" && effect.PrefixKeyword == "" && effect.HasBody && !effect.Ident.Declared():
+		span := effect.Span()
+		span.Len = min(span.Len, 1)
+		w.extension(span, "a braced transition effect `do { … }`",
+			"EffectBehaviorUsage is empty or a declared perform, accept, send or assignment action; write `do action { … }`")
+	case effect.IsPerformedAction() && !effect.PerformKeywordImplied():
+		w.extension(keywordSpan(effect, "perform"), "`perform` in a transition effect",
+			"the `do` of a transition performs the action PerformActionUsageDeclaration names; write `do a` or `do action a`")
+	}
 }
 
 // stateNode descends into the members of a state.

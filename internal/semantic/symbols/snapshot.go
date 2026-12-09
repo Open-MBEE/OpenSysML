@@ -173,6 +173,9 @@ func (idx *Index) collectFromTables(e *snapshotEncoder) {
 			e.collectSymbol(s)
 		}
 	}
+	for s := range idx.positional {
+		e.collectSymbol(s)
+	}
 	for s := range idx.docOfRoot.own {
 		e.collectScope(s)
 	}
@@ -599,6 +602,17 @@ func (e *snapshotEncoder) writeTables(idx *Index, docs []string) {
 	for _, k := range keys {
 		e.w.String(k)
 		e.symbols(idx.aboutUsages[k])
+	}
+
+	// positional
+	e.w.Bool(idx.positional != nil)
+	if idx.positional != nil {
+		named := sortedSymbols(e, idx.positional)
+		e.w.Len(len(named))
+		for _, sym := range named {
+			e.sym(sym)
+			e.w.String(idx.positional[sym])
+		}
 	}
 }
 
@@ -1073,6 +1087,14 @@ func (d *sectionReader) readTables() *Index {
 	for i := 0; i < n; i++ {
 		doc := d.r.String()
 		idx.aboutUsages[doc] = d.symbols()
+	}
+	if d.r.Bool() {
+		n := d.r.Len()
+		idx.positional = make(map[*Symbol]string, n)
+		for i := 0; i < n; i++ {
+			sym := d.sym()
+			idx.positional[sym] = d.r.String()
+		}
 	}
 	idx.cyclic = newLayer[string, []string](gen)
 	graph.addLastTargets(idx)

@@ -64,3 +64,29 @@ func TestACellImportsAnEditedDrawioFile(t *testing.T) {
 		t.Errorf("a missing file: %q", failure.Value)
 	}
 }
+
+// A cell asks the import to author the model: a shape drawn in the file is declared.
+func TestACellImportsADrawnShapeWithStructure(t *testing.T) {
+	e := newEngine(t)
+	mustRun(t, e, plantNotebook)
+	drawn, _ := mustRun(t, e, "%render PlantViews::loopView drawio").displays[0][mimeText].(string)
+	owner := regexp.MustCompile(`<object id="([^"]*)" [^>]*fqn="Plant::Loop"`).FindStringSubmatch(drawn)
+	if owner == nil {
+		t.Fatalf("no cell of Plant::Loop in the export:\n%s", drawn)
+	}
+	path := filepath.Join(t.TempDir(), "loop.drawio")
+	edited := strings.Replace(drawn, "</root>", `<mxCell id="u1" value="«part» valve" style="rounded=1;html=1;" vertex="1" parent="`+owner[1]+
+		`"><mxGeometry x="300" y="90" width="80" height="40" as="geometry"/></mxCell></root>`, 1)
+	if err := os.WriteFile(path, []byte(edited), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out := mustRun(t, e, "%import-diagram "+path).text(); !strings.Contains(out, "cell u1 names no element") {
+		t.Errorf("layout-only import:\n%s", out)
+	}
+	if out := mustRun(t, e, "%import-diagram "+path+" structure").text(); !strings.Contains(out, "✓ imported") || !strings.Contains(out, "add part valve to Plant::Loop") {
+		t.Errorf("import with structure:\n%s", out)
+	}
+	if again, _ := mustRun(t, e, "%render PlantViews::loopView drawio").displays[0][mimeText].(string); !strings.Contains(again, `fqn="Plant::Loop::valve"`) {
+		t.Errorf("the view draws no valve after the import:\n%s", again)
+	}
+}

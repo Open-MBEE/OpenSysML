@@ -45,7 +45,7 @@ func (r *Rendering) drawioPrepare(options Options) (*Rendering, *drawioWriter, e
 	if err := options.Ports.check(); err != nil {
 		return nil, nil, err
 	}
-	r = r.showing(options.Show)
+	r = r.sharingRoles(options.Roles).showing(options.Show)
 	if options.Unplaced != UnplacedStrip || options.Compartments.automatic() {
 		r = foldCompartments(withoutStandIns(r), options.Compartments)
 	}
@@ -269,6 +269,7 @@ func drawioRenderOptions(r *Rendering, options Options) string {
 	for _, option := range []struct{ name, value, byDefault string }{
 		{"ports", string(options.Ports), string(PortsMinimal)},
 		{"compartments", string(options.Compartments), string(CompartmentsPositioned)},
+		{"roles", string(options.Roles), string(RolesSeparate)},
 		{"unplaced", string(options.Unplaced), string(UnplacedOmit)},
 	} {
 		if option.value != "" && option.value != option.byDefault {
@@ -321,8 +322,8 @@ func (w *drawioWriter) notices(r *Rendering, options Options) []string {
 	if options.Lines.routed() {
 		notices = append(notices, linesNotice(options.Lines, FormDrawio))
 	}
-	if options.Direction != "" {
-		notices = append(notices, fmt.Sprintf("direction %s not applied; draw.io keeps the stated positions and the grid", options.Direction))
+	if direction := r.flow(options.Direction); direction != "" {
+		notices = append(notices, fmt.Sprintf("direction %s not applied; draw.io keeps the stated positions and the grid", direction))
 	}
 	if r.Kind == KindAction {
 		if pins := r.undrawnPins(func(node *Node, port Port) bool { return w.used[node.ID][port.ID] || w.labels.lists(node, port) }); len(pins) > 0 {
@@ -916,6 +917,9 @@ func drawioStyleOf(style *Style, fill string) string {
 		if style.Line != "" {
 			parts = append(parts, "strokeColor="+style.Line)
 		}
+		if style.LineWidth > 0 {
+			parts = append(parts, drawioStrokeWidth+formatCoord(style.LineWidth))
+		}
 		if style.Text != "" {
 			parts = append(parts, "fontColor="+style.Text)
 		}
@@ -927,6 +931,15 @@ func drawioStyleOf(style *Style, fill string) string {
 		return ""
 	}
 	return strings.Join(parts, ";") + ";"
+}
+
+// drawioStrokeWidth opens the draw.io key of a line's width.
+const drawioStrokeWidth = "strokeWidth="
+
+// drawioWithoutKey is a `;`-separated style without the entries key opens.
+func drawioWithoutKey(style, key string) string {
+	parts := strings.Split(style, ";")
+	return strings.Join(slices.DeleteFunc(parts, func(part string) bool { return strings.HasPrefix(part, key) }), ";")
 }
 
 // drawioFontStyle maps a Style's font to draw.io keys: family, size, and
@@ -1145,7 +1158,12 @@ func drawioEdgeFullStyle(edge Edge, anchors string) string {
 	if len(edge.Route) > 0 {
 		routing = "edgeStyle=none;"
 	}
-	style := routing + anchors + "rounded=0;html=0;" + drawioEdgeStyle(edge.Kind) + ";"
+	kind := drawioEdgeStyle(edge.Kind)
+	if edge.Style != nil && edge.Style.LineWidth > 0 {
+		// The stated width stands in place of the one the notation gives the kind.
+		kind = drawioWithoutKey(kind, drawioStrokeWidth) + ";" + drawioStrokeWidth + formatCoord(edge.Style.LineWidth)
+	}
+	style := routing + anchors + "rounded=0;html=0;" + kind + ";"
 	if edge.Style != nil {
 		if edge.Style.Line != "" {
 			style += "strokeColor=" + edge.Style.Line + ";"

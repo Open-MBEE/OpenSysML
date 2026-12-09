@@ -53,7 +53,7 @@ public sealed record DiagramImportResult
     /// <summary>The ids of the cells that name nothing the view draws; the import leaves them out.</summary>
     public ValueList<string> Unknown { get; }
 
-    /// <summary>The elements whose cells the file no longer holds. The import never deletes them from the model.</summary>
+    /// <summary>The elements whose cells the file no longer holds and the import left in the model.</summary>
     public ValueList<string> Deleted { get; }
 
     /// <summary>What the import declined and why, such as a rename the model refused; the other edits are still made.</summary>

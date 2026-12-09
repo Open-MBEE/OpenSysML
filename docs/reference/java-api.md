@@ -118,6 +118,16 @@ m.withheldLibraryMembers();      // standard-library members counted rather than
 Symbol full = model.symbol("Demo::m", SymbolOptions.defaults().withLibraryMembers(true));
 full.members().stream().filter(Symbol.Member::library).toList();
 
+Symbol.WrittenFacts facts = m.writtenFacts();   // what the declaration writes (symbol_written_facts):
+facts.shortName(); facts.ownerId(); facts.metaclass();   // read without deriving anything
+facts.composite(); facts.reference(); facts.end(); facts.individual();   // empty when the metaclass has none
+facts.value();                   // Optional<DeclaredValue>: isDefault, isInitial, expressionId
+facts.documentation(); facts.comments(); facts.textualRepresentations();   // Symbol.Annotation records
+Symbol derived = model.symbol("Demo::m",         // derived only when named (symbol_derived_reads);
+                                                 // withImplied with properties: element_properties_implied
+    SymbolOptions.defaults().withProperties(List.of("ownedMember")).withImplied(true).withAllSupertypes(true));
+derived.property("ownedMember"); derived.allSupertypes(); derived.excludedDocuments();
+
 ElementProperties read = model.elementProperties("Demo::Pair", "inheritedFeature", "isAbstract");
 read.element();                  // ElementRef: id, qualifiedName, metaclass
 read.get("inheritedFeature").orElseThrow().elements();   // ElementRefs, whose ids the call accepts back
@@ -497,15 +507,19 @@ besides the ones the view's rendering shows (`"all"` for every one); the
 `RenderedView`'s `shown()` lists the elements drawn. The five-argument form adds
 `compartments`, how a tree rendering folds owned members into compartment rows
 (`"positioned"`, the default, `"most"` or `"ports"`), each folded node naming
-its `compartment`. This call requires the `render_view` capability.
+its `compartment`, and the six-argument form `roles`, how the actors and subjects of
+cases are drawn: `RenderViewRoles.SEPARATE` (the default) each a node of its own,
+`RenderViewRoles.SHARED` those with the same name and type in several cases one node. This call requires the `render_view` capability, and `SHARED` the `render_view_roles` capability too.
 
 `model.importDiagram(drawio)` imports an edited draw.io file of one of the model's
 views, as `sysml -import-diagram` does, and returns a `DiagramImportResult`: its
 `edits()` (each a `DiagramEdit`), the `unmatched()`, `unknown()` and `deleted()`
 cells left alone, the `notices()`, the edited `content()` or `documents()`, and the
 `modelHash()` of the imported model. `DiagramImportOptions.defaults()` with
-`withView`, `withInline`, `withDryRun` and `withAcceptDocuments` is the second
-argument; a dry run reports the edits and imports no model. A rename the model refuses is a notice and the other edits are still made; a file of a view the model lacks is refused as a failed precondition, and the call requires the `import_diagram` capability.
+`withView`, `withInline`, `withDryRun`, `withAcceptDocuments` and `withStructure` is the
+second argument; `withStructure(true)` lets the file author the model as `sysml -import-structure`
+does, its `add`, `connect` and `delete` edits leading `edits()`, and requires the
+`import_diagram_structure` capability; a dry run reports the edits and imports no model. A rename the model refuses is a notice and the other edits are still made; a file of a view the model lacks is refused as a failed precondition, and the call requires the `import_diagram` capability.
 
 #### The answer as a view
 

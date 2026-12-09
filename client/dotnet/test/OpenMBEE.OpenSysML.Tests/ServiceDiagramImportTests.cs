@@ -89,6 +89,45 @@ public sealed class ServiceDiagramImportTests(ServiceFixture services) : IClassF
         Assert.NotNull(gone.ServiceMessage);
     }
 
+    [Theory]
+    [MemberData(nameof(Wires))]
+    public async Task ADrawnShapeIsDeclaredOnlyWithStructure(ClientWire wire)
+    {
+        await using var connection = await OpenAsync(wire);
+        var model = await PlantAsync(connection);
+        var export = await DrawAsync(model);
+        Assert.Contains("<object id=\"n0\" label=\"«part def»&#xA;Loop\"", export, StringComparison.Ordinal);
+        var drawn = export.Replace(
+            "</root>",
+            "<mxCell id=\"u1\" value=\"«part» valve\" style=\"rounded=1;html=1;\" vertex=\"1\" parent=\"n0\"><mxGeometry x=\"300\" y=\"90\" width=\"80\" height=\"40\" as=\"geometry\"/></mxCell></root>",
+            StringComparison.Ordinal);
+
+        var plain = await model.ImportDiagramAsync(drawn, cancellationToken: Token);
+        var made = await model.ImportDiagramAsync(drawn, new DiagramImportOptions { Structure = true }, Token);
+
+        Assert.Empty(plain.Edits);
+        Assert.Equal(["u1"], plain.Unknown);
+        Assert.Equal(("add", "add part valve to Plant::Loop", "u1"), (made.Edits[0].Kind, made.Edits[0].Target, made.Edits[0].Cell));
+        Assert.Empty(made.Unknown);
+        Assert.Contains("part valve;", made.Content!, StringComparison.Ordinal);
+        Assert.NotSame(model, made.Model);
+    }
+
+    [Fact]
+    public async Task AServiceWithoutTheStructureCapabilityStillImportsTheLayout()
+    {
+        var service = await services.ServiceAsync("connect", "import_diagram_structure");
+        await using var connection = await Connection.OpenAsync(ClientWire.Grpc.To(service.Address), Token);
+        var model = await PlantAsync(connection);
+        var drawn = await DrawAsync(model);
+
+        var withheld = await Assert.ThrowsAsync<CapabilityException>(() => model.ImportDiagramAsync(drawn, new DiagramImportOptions { Structure = true }, Token));
+        var plain = await model.ImportDiagramAsync(drawn, cancellationToken: Token);
+
+        Assert.Equal(Capabilities.ImportDiagramStructure, withheld.Capability);
+        Assert.Same(model, plain.Model);
+    }
+
     [Fact]
     public async Task AServiceWithoutTheCapabilityIsAskedNothing()
     {

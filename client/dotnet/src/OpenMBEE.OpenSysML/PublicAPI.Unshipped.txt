@@ -195,6 +195,11 @@
 [OSML0001]OpenMBEE.OpenSysML.RenderViewCompartments.Ports = 2 -> OpenMBEE.OpenSysML.RenderViewCompartments
 [OSML0001]OpenMBEE.OpenSysML.RenderViewCompartments.Positioned = 0 -> OpenMBEE.OpenSysML.RenderViewCompartments
 [OSML0001]OpenMBEE.OpenSysML.RenderViewOptions.Compartments.get -> OpenMBEE.OpenSysML.RenderViewCompartments
+[OSML0001]OpenMBEE.OpenSysML.RenderViewOptions.Roles.get -> OpenMBEE.OpenSysML.RenderViewRoles
+[OSML0001]OpenMBEE.OpenSysML.RenderViewOptions.Roles.init -> void
+[OSML0001]OpenMBEE.OpenSysML.RenderViewRoles
+[OSML0001]OpenMBEE.OpenSysML.RenderViewRoles.Separate = 0 -> OpenMBEE.OpenSysML.RenderViewRoles
+[OSML0001]OpenMBEE.OpenSysML.RenderViewRoles.Shared = 1 -> OpenMBEE.OpenSysML.RenderViewRoles
 [OSML0001]OpenMBEE.OpenSysML.RenderViewOptions.Compartments.init -> void
 [OSML0001]OpenMBEE.OpenSysML.Symbol.InheritedMembers.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.SymbolMember!>
 [OSML0001]OpenMBEE.OpenSysML.Symbol.Members.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.SymbolMember!>
@@ -276,6 +281,7 @@
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.ImportAuthoring = "import_authoring" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.ImportData = "import_data" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.ImportDiagram = "import_diagram" -> string!
+[OSML0001]const OpenMBEE.OpenSysML.Capabilities.ImportDiagramStructure = "import_diagram_structure" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.InfinityValue = "infinity_value" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.InlineDocumentQuery = "inline_document_query" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.InlineLanguage = "inline_language" -> string!
@@ -2378,6 +2384,7 @@
 [OSML0001]OpenMBEE.OpenSysML.ViewGeometry.Equals(OpenMBEE.OpenSysML.ViewGeometry? other) -> bool
 [OSML0001]OpenMBEE.OpenSysML.ViewGeometry.HasSize.get -> bool
 [OSML0001]OpenMBEE.OpenSysML.ViewGeometry.Height.get -> double
+[OSML0001]OpenMBEE.OpenSysML.ViewGeometry.KeywordHidden.get -> bool
 [OSML0001]OpenMBEE.OpenSysML.ViewGeometry.Unplaced.get -> bool
 [OSML0001]OpenMBEE.OpenSysML.ViewGeometry.Width.get -> double
 [OSML0001]OpenMBEE.OpenSysML.ViewGeometry.X.get -> double
@@ -2438,6 +2445,7 @@
 [OSML0001]OpenMBEE.OpenSysML.ViewStyle.FontSize.get -> double
 [OSML0001]OpenMBEE.OpenSysML.ViewStyle.Italic.get -> bool
 [OSML0001]OpenMBEE.OpenSysML.ViewStyle.Line.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.ViewStyle.LineWidth.get -> double
 [OSML0001]OpenMBEE.OpenSysML.ViewStyle.Text.get -> string!
 [OSML0001]abstract OpenMBEE.OpenSysML.QueryConstraint.Equals(OpenMBEE.OpenSysML.QueryConstraint? other) -> bool
 [OSML0001]const OpenMBEE.OpenSysML.ViewNotation.All = "all" -> string!
@@ -3168,6 +3176,8 @@
 [OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.DryRun.init -> void
 [OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.Inline.get -> bool
 [OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.Inline.init -> void
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.Structure.get -> bool
+[OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.Structure.init -> void
 [OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.View.get -> string?
 [OSML0001]OpenMBEE.OpenSysML.DiagramImportOptions.View.init -> void
 [OSML0001]OpenMBEE.OpenSysML.DiagramImportResult
@@ -3551,10 +3561,67 @@
 [OSML0001]static OpenMBEE.OpenSysML.ExcludedDocument.operator !=(OpenMBEE.OpenSysML.ExcludedDocument? left, OpenMBEE.OpenSysML.ExcludedDocument? right) -> bool
 [OSML0001]static OpenMBEE.OpenSysML.ExcludedDocument.operator ==(OpenMBEE.OpenSysML.ExcludedDocument? left, OpenMBEE.OpenSysML.ExcludedDocument? right) -> bool
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.RenderNodeShape = "render_node_shape" -> string!
+[OSML0001]const OpenMBEE.OpenSysML.Capabilities.RenderViewRoles = "render_view_roles" -> string!
 [OSML0001]OpenMBEE.OpenSysML.ViewEdge.ElementId.get -> string!
 [OSML0001]OpenMBEE.OpenSysML.ViewNode.ElementId.get -> string!
 [OSML0001]OpenMBEE.OpenSysML.ViewNode.Shape.get -> string!
 [OSML0001]OpenMBEE.OpenSysML.ViewPort.ElementId.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.Annotation
+[OSML0001]OpenMBEE.OpenSysML.Annotation.<Clone>$() -> OpenMBEE.OpenSysML.Annotation!
+[OSML0001]OpenMBEE.OpenSysML.Annotation.Body.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.Annotation.Equals(OpenMBEE.OpenSysML.Annotation? other) -> bool
+[OSML0001]OpenMBEE.OpenSysML.Annotation.Id.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.Annotation.Language.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.Annotation.Locale.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.DeclaredValue
+[OSML0001]OpenMBEE.OpenSysML.DeclaredValue.<Clone>$() -> OpenMBEE.OpenSysML.DeclaredValue!
+[OSML0001]OpenMBEE.OpenSysML.DeclaredValue.Equals(OpenMBEE.OpenSysML.DeclaredValue? other) -> bool
+[OSML0001]OpenMBEE.OpenSysML.DeclaredValue.ExpressionId.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.DeclaredValue.IsDefault.get -> bool
+[OSML0001]OpenMBEE.OpenSysML.DeclaredValue.IsInitial.get -> bool
+[OSML0001]OpenMBEE.OpenSysML.Symbol.AllSupertypes.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.TypeRef!>
+[OSML0001]OpenMBEE.OpenSysML.Symbol.ExcludedDocuments.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.ExcludedDocument!>
+[OSML0001]OpenMBEE.OpenSysML.Symbol.Properties.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.ElementProperty!>
+[OSML0001]OpenMBEE.OpenSysML.Symbol.WrittenFacts.get -> OpenMBEE.OpenSysML.SymbolWrittenFacts!
+[OSML0001]OpenMBEE.OpenSysML.SymbolOptions.AllSupertypes.get -> bool
+[OSML0001]OpenMBEE.OpenSysML.SymbolOptions.AllSupertypes.init -> void
+[OSML0001]OpenMBEE.OpenSysML.SymbolOptions.IncludeImplied.get -> bool
+[OSML0001]OpenMBEE.OpenSysML.SymbolOptions.IncludeImplied.init -> void
+[OSML0001]OpenMBEE.OpenSysML.SymbolOptions.Properties.get -> System.Collections.Generic.IReadOnlyList<string!>!
+[OSML0001]OpenMBEE.OpenSysML.SymbolOptions.Properties.init -> void
+[OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts
+[OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts.<Clone>$() -> OpenMBEE.OpenSysML.SymbolWrittenFacts!
+[OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts.AnnotatedElementIds.get -> OpenMBEE.OpenSysML.ValueList<string!>
+[OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts.Comments.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.Annotation!>
+[OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts.Documentation.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.Annotation!>
+[OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts.Equals(OpenMBEE.OpenSysML.SymbolWrittenFacts? other) -> bool
+[OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts.IsAnnotating.get -> bool
+[OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts.IsComposite.get -> bool?
+[OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts.IsEnd.get -> bool?
+[OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts.IsIndividual.get -> bool?
+[OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts.IsReference.get -> bool?
+[OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts.Metaclass.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts.OwnerId.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts.ShortName.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts.TextualRepresentations.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.Annotation!>
+[OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts.Value.get -> OpenMBEE.OpenSysML.DeclaredValue?
+[OSML0001]const OpenMBEE.OpenSysML.Capabilities.SymbolDerivedReads = "symbol_derived_reads" -> string!
+[OSML0001]const OpenMBEE.OpenSysML.Capabilities.SymbolWrittenFacts = "symbol_written_facts" -> string!
+[OSML0001]override OpenMBEE.OpenSysML.Annotation.Equals(object? obj) -> bool
+[OSML0001]override OpenMBEE.OpenSysML.Annotation.GetHashCode() -> int
+[OSML0001]override OpenMBEE.OpenSysML.Annotation.ToString() -> string!
+[OSML0001]override OpenMBEE.OpenSysML.DeclaredValue.Equals(object? obj) -> bool
+[OSML0001]override OpenMBEE.OpenSysML.DeclaredValue.GetHashCode() -> int
+[OSML0001]override OpenMBEE.OpenSysML.DeclaredValue.ToString() -> string!
+[OSML0001]override OpenMBEE.OpenSysML.SymbolWrittenFacts.Equals(object? obj) -> bool
+[OSML0001]override OpenMBEE.OpenSysML.SymbolWrittenFacts.GetHashCode() -> int
+[OSML0001]override OpenMBEE.OpenSysML.SymbolWrittenFacts.ToString() -> string!
+[OSML0001]static OpenMBEE.OpenSysML.Annotation.operator !=(OpenMBEE.OpenSysML.Annotation? left, OpenMBEE.OpenSysML.Annotation? right) -> bool
+[OSML0001]static OpenMBEE.OpenSysML.Annotation.operator ==(OpenMBEE.OpenSysML.Annotation? left, OpenMBEE.OpenSysML.Annotation? right) -> bool
+[OSML0001]static OpenMBEE.OpenSysML.DeclaredValue.operator !=(OpenMBEE.OpenSysML.DeclaredValue? left, OpenMBEE.OpenSysML.DeclaredValue? right) -> bool
+[OSML0001]static OpenMBEE.OpenSysML.DeclaredValue.operator ==(OpenMBEE.OpenSysML.DeclaredValue? left, OpenMBEE.OpenSysML.DeclaredValue? right) -> bool
+[OSML0001]static OpenMBEE.OpenSysML.SymbolWrittenFacts.operator !=(OpenMBEE.OpenSysML.SymbolWrittenFacts? left, OpenMBEE.OpenSysML.SymbolWrittenFacts? right) -> bool
+[OSML0001]static OpenMBEE.OpenSysML.SymbolWrittenFacts.operator ==(OpenMBEE.OpenSysML.SymbolWrittenFacts? left, OpenMBEE.OpenSysML.SymbolWrittenFacts? right) -> bool
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.UnitSystem = "unit_system" -> string!
 [OSML0001]OpenMBEE.OpenSysML.EvalOptions.UnitSystem.get -> string?
 [OSML0001]OpenMBEE.OpenSysML.EvalOptions.UnitSystem.init -> void

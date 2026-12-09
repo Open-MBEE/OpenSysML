@@ -1,0 +1,1 @@
+- The WebAssembly gate's raw `sysml-lsp.wasm` budget is reset to give raw growth the room its gzip budget has: the 37,906,737 raw bytes the merge queue measured at develop 852e3117a4 plus 2,332,960, the gzip budget's 500,000 bytes scaled by the module's raw-to-gzip ratio at that commit (37,906,737 / 8,124,154, about 4.666), so `lspRawBudget` = 40,239,697 (was 38,000,000).

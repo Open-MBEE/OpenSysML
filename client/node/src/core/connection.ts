@@ -42,10 +42,12 @@ import {
   CAPABILITY_RENDER_DOCUMENT_HTML,
   CAPABILITY_RENDER_DOCUMENT_ASCIIDOC,
   CAPABILITY_RENDER_VIEW,
+  CAPABILITY_RENDER_VIEW_ROLES,
   CAPABILITY_CHECK,
   CAPABILITY_EXPORT_GRAPHS,
   CAPABILITY_IMPORT_DATA,
   CAPABILITY_IMPORT_DIAGRAM,
+  CAPABILITY_IMPORT_DIAGRAM_STRUCTURE,
   CAPABILITY_COMPARE_RESULTS,
   CAPABILITY_INSTANCE_PATHS,
   CAPABILITY_SCHEDULE,
@@ -936,6 +938,9 @@ export class Connection {
    * shows (`"edge-labels"`, `"all"`, ...); the service refuses a name it does
    * not know. `depth`, above 0, bounds how many levels of nested elements are
    * drawn below each exposed element, overriding the view's own depth.
+   * `roles` says how the actors and subjects of cases are drawn: `"separate"`
+   * (the default) each role of each case a node of its own, `"shared"` those
+   * with the same name and type in several cases one node.
    */
   async renderView(
     modelHash: string,
@@ -945,11 +950,16 @@ export class Connection {
       show?: readonly string[];
       depth?: number;
       compartments?: "positioned" | "most" | "ports";
+      roles?: "separate" | "shared";
     } = {},
   ): Promise<RenderedView> {
     const compartments: string = options.compartments ?? "positioned";
     if (compartments !== "positioned" && compartments !== "most" && compartments !== "ports") {
       throw new RangeError("compartments must be 'positioned', 'most' or 'ports'");
+    }
+    const roles: string = options.roles ?? "separate";
+    if (roles !== "separate" && roles !== "shared") {
+      throw new RangeError("roles must be 'separate' or 'shared'");
     }
     const ports: string = options.ports ?? "minimal";
     if (ports !== "minimal" && ports !== "full") {
@@ -961,6 +971,9 @@ export class Connection {
     }
     const show = [...(options.show ?? [])];
     const capabilities = [CAPABILITY_RENDER_VIEW];
+    if (roles !== "separate") {
+      capabilities.push(CAPABILITY_RENDER_VIEW_ROLES);
+    }
     for (const capability of capabilities) {
       requireCapability(this.info, capability, upgradeRemedy(capability));
     }
@@ -973,6 +986,7 @@ export class Connection {
           show,
           depth,
           compartments: compartments === "positioned" ? "" : compartments,
+          roles: roles === "separate" ? "" : roles,
         }),
         this.callOptions(),
       ),
@@ -1971,13 +1985,26 @@ export class Connection {
   }
 
   /** Imports an edited draw.io file of a view as layout annotations and
-   * renames, as `sysml -import-diagram` does. */
+   * renames, as `sysml -import-diagram` does; with `structure` the file authors
+   * the model too (`-import-structure`), which needs `import_diagram_structure`. */
   async importDiagram(
     modelHash: string,
     drawio: string,
-    options: { view?: string; inline?: boolean; dryRun?: boolean; acceptDocuments?: boolean } = {},
+    options: {
+      view?: string;
+      inline?: boolean;
+      dryRun?: boolean;
+      acceptDocuments?: boolean;
+      structure?: boolean;
+    } = {},
   ): Promise<DiagramImportResult> {
-    requireCapability(this.info, CAPABILITY_IMPORT_DIAGRAM, upgradeRemedy(CAPABILITY_IMPORT_DIAGRAM));
+    const capabilities = [CAPABILITY_IMPORT_DIAGRAM];
+    if (options.structure) {
+      capabilities.push(CAPABILITY_IMPORT_DIAGRAM_STRUCTURE);
+    }
+    for (const capability of capabilities) {
+      requireCapability(this.info, capability, upgradeRemedy(capability));
+    }
     const request = create(ImportDiagramRequestSchema, {
       modelHash,
       content: drawio,
@@ -1985,11 +2012,12 @@ export class Connection {
       inline: options.inline ?? false,
       dryRun: options.dryRun ?? false,
       acceptDocuments: options.acceptDocuments ?? false,
+      structure: options.structure ?? false,
     });
     const response = await callRpc(
       this.rpc.importDiagram(request, this.callOptions()),
       "model",
-      capabilityRefusal(this.info, [CAPABILITY_IMPORT_DIAGRAM]),
+      capabilityRefusal(this.info, capabilities),
     );
     if (response.error !== "") {
       raiseFailure(response.error, FailureReason.UNSPECIFIED, response.diagnostics.map(decodeDiagnostic));

@@ -166,6 +166,13 @@ func (ctx *Context) calcMemberNames(shape *loadedCalc) map[*symbols.Symbol]strin
 			members[feature] = name
 		}
 	}
+	// An input answers to the name of the parameter its declaration lowered into, which for
+	// one redeclared under another name beside a like-named input of an unrelated general is not its own.
+	for _, param := range shape.Params {
+		for _, declared := range param.Declarations {
+			members[declared.Feature] = param.Name
+		}
+	}
 	return members
 }
 

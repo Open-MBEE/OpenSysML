@@ -1443,6 +1443,20 @@ returning a typed `RenderedView` whose `shown` lists the elements drawn; Rust as
 opensysml.WithCompartments("most"))`
 with the result's `Shown`; Node as `model.renderView(name, { compartments: "most" })`.
 
+Its `roles` field says how the actors and subjects of cases are drawn, as `sysml -render-roles`
+does: `""` or `"separate"` (the default) each role of each case as a node of its own, as the
+notation draws them; `"shared"` the actors, and the subjects, that have the same name and type in
+several cases as one node, every case keeping its own edge to it; another name is refused as
+`INVALID_ARGUMENT` naming the two. The nodes, the edges and the `text` of a written form are drawn
+alike. `shared` is advertised by `render_view_roles`: a service without it refuses it with
+`UNIMPLEMENTED`, and one older than the field would draw the roles separate, so the clients check
+the capability before sending. Python exposes it as `model.render_view(name, roles="shared")`,
+Go as `opensysml.WithRoles("shared")`, Node as `model.renderView(name, { roles: "shared" })`, Rust as
+`Model::render_view_with_roles(name, ports, &[], 0, compartments, RenderViewRoles::Shared)`, Java as
+`model.renderView(name, ports, show, depth, compartments, RenderViewRoles.SHARED)`, .NET as
+`RenderViewOptions.Roles`, Julia as `render_view(model, name; roles="shared")` and MATLAB as
+`renderView(model, name, 'roles', 'shared')`.
+
 Its `form` field also writes the rendering as diagram or table source, answered in the
 response's `text` beside the data: `text`, `mermaid`, `dot`, `plantuml`, `d2` and `drawio` for a
 graph-shaped view, `text`, `markdown`, `csv` and `tsv` for a table or matrix. The text is byte for
@@ -1678,7 +1692,11 @@ metadata, a retyped label a rename, a note or picture its text or location.
 `view` picks the page of a file with several, `inline` writes each placement
 on its element so it holds in every view, `dry_run` plans without changing the
 model, and `accept_documents` accepts a multi-document model's edited
-documents as `ApplyEdits` does. The answer names the `view`, lists every
+documents as `ApplyEdits` does. `structure` lets the file author the model as
+`sysml -import-structure` does (`view.ReadDrawioAuthoring`,
+`Rendering.AuthorDrawio`): a shape or line drawn in draw.io is declared and an
+element whose cells were deleted is deleted, each answered first among the
+edits with `kind` `add`, `connect` or `delete`. The answer names the `view`, lists every
 `DiagramEdit` applied (`kind`, `target`, `new_name`, `label`, `cell`), the
 `unmatched`, `unknown` and `deleted` cells it left alone, its `notices`, the
 edited `content` or `documents`, the `model_hash` of the imported model the
@@ -1687,7 +1705,8 @@ service now holds (unset on a dry run and when nothing differs) and
 would be captured — is reported in `notices` and holds none of the other
 edits back; any other refusal is answered in band through `error` with
 nothing changed. The service advertises this method as the `import_diagram`
-capability.
+capability and `structure` as `import_diagram_structure`; without the latter a
+request that sets the field is refused with `UNIMPLEMENTED`.
 
 `CompareResults` runs the configurations a SysML v1 tool's results index
 names and tables the tool's distributions beside the runs', as

@@ -7,7 +7,8 @@ use std::process::{Child, Command, Stdio};
 
 use opensysml::{
     AnalysisOptions, CalcRunOptions, Connection, ElementRead, Error, EvalOptions, Language,
-    ParseOptions, RunOptions, Status, Value,
+    ParseOptions, RenderViewCompartments, RenderViewPorts, RenderViewRoles, RunOptions, Status,
+    Value,
 };
 use std::collections::BTreeMap;
 
@@ -157,6 +158,35 @@ fn instantiation_is_refused_by_a_service_without_feature_values() {
         matches!(&error, Error::MissingCapability { capability, .. } if capability == "feature_values"),
         "{error}"
     );
+}
+
+#[test]
+fn shared_roles_are_refused_by_a_service_without_the_capability() {
+    let Some(service) = start_external_service("render_view_roles") else {
+        return;
+    };
+    let connection = Connection::external(service.host.clone(), service.port)
+        .unwrap_or_else(|error| panic!("external connection failed: {error}"));
+    let model = connection
+        .parse_content("package P { part def A; }", &ParseOptions::default())
+        .unwrap_or_else(|error| panic!("parse failed: {error}"));
+    let render = |roles| {
+        model.render_view_with_roles(
+            "#tree:P::A",
+            RenderViewPorts::Minimal,
+            &[],
+            0,
+            RenderViewCompartments::Positioned,
+            roles,
+        )
+    };
+    let error = render(RenderViewRoles::Shared).expect_err("shared roles need render_view_roles");
+    assert!(
+        matches!(&error, Error::MissingCapability { capability, .. } if capability == "render_view_roles"),
+        "{error}"
+    );
+    render(RenderViewRoles::Separate)
+        .unwrap_or_else(|error| panic!("separate roles were refused: {error}"));
 }
 
 #[test]
@@ -354,4 +384,39 @@ fn a_guarded_service_admits_the_right_token_and_refuses_the_rest() {
         Err(Error::Service { status, .. }) => assert_eq!(status, Status::Unauthenticated),
         other => panic!("the wrong token was answered with {other:?}"),
     }
+}
+
+#[test]
+fn structure_is_refused_by_a_service_that_would_import_the_layout_alone() {
+    let Some(service) = start_external_service("import_diagram_structure") else {
+        return;
+    };
+    let connection = Connection::external(service.host.clone(), service.port)
+        .unwrap_or_else(|error| panic!("external connection failed: {error}"));
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../conformance/fixtures");
+    let read = |name: &str| {
+        std::fs::read_to_string(fixtures.join(name))
+            .unwrap_or_else(|error| panic!("{name}: {error}"))
+    };
+    let model = connection
+        .parse_content(&read("import_diagram.sysml"), &ParseOptions::default())
+        .unwrap_or_else(|error| panic!("parse failed: {error}"));
+    let export = read("import_diagram.drawio");
+    let refusal = model
+        .import_diagram(
+            &export,
+            &opensysml::DiagramImportOptions {
+                structure: true,
+                ..Default::default()
+            },
+        )
+        .err();
+    assert!(
+        matches!(&refusal, Some(Error::MissingCapability { capability, .. }) if capability == "import_diagram_structure"),
+        "{refusal:?}"
+    );
+    let plain = model
+        .import_diagram(&export, &Default::default())
+        .unwrap_or_else(|error| panic!("a layout-only import was refused: {error}"));
+    assert!(plain.edits.is_empty(), "{:?}", plain.edits);
 }

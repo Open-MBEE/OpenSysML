@@ -86,8 +86,8 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	if err := options.Compartments.check(); err != nil {
 		return "", err
 	}
-	r = r.showing(options.Show)
-	direction := options.Direction
+	r = r.sharingRoles(options.Roles).showing(options.Show)
+	direction := r.flow(options.Direction)
 	if direction == "" && r.Kind == KindCase {
 		direction = DirectionLeftRight
 	}
@@ -139,8 +139,17 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 		w.writeFrameCompartments(r, edges)
 		b.WriteString("  }\n")
 	}
+	order := r.rankOrder()
 	for _, edge := range edges {
-		w.writeEdge(edge, w.dotEdgeAttributes(edge))
+		attrs := w.dotEdgeAttributes(edge)
+		if len(w.rankLinks) > 0 && order.against(edge.From, edge.To) {
+			// An edge against the ranks ranks nothing, or it would undo the rank links.
+			attrs = append(attrs, "constraint=false")
+		}
+		w.writeEdge(edge, attrs)
+	}
+	for _, link := range w.rankLinks {
+		w.writeEdge(Edge{From: link.From, To: link.To}, []string{"style=invis"})
 	}
 	w.writeAnchors(w.notes, edges)
 	b.WriteString("}\n")
@@ -194,6 +203,18 @@ func (w *dotWriter) settleEdges(r *Rendering, unplaced Unplaced) []Edge {
 		if len(edge.Route) == 1 {
 			p := edge.Route[0]
 			w.notices = append(w.notices, fmt.Sprintf("route of %s->%s is one waypoint, (%s, %s); a line needs two", edge.From, edge.To, formatCoord(p.X), formatCoord(p.Y)))
+		}
+	}
+	if !w.placement.positioned() {
+		// A positioned drawing pins every node; only one Graphviz lays out is ranked.
+		for _, link := range r.rankLinks() {
+			if !w.draws(link.From) || !w.draws(link.To) {
+				continue
+			}
+			w.rankLinks = append(w.rankLinks, link)
+			if w.clipped(link.From, link.To) || w.clipped(link.To, link.From) {
+				w.compound = true
+			}
 		}
 	}
 	return edges
@@ -618,6 +639,7 @@ type dotWriter struct {
 	clusters        map[string]bool         // node IDs drawn as clusters
 	enclosing       map[string][]string     // node ID -> the cluster IDs around it
 	compound        bool                    // an edge is clipped at a cluster
+	rankLinks       []rankLink              // the unseen edges ranking siblings
 	lines           Lines                   // the edge routing asked for
 	canvas          *Canvas                 // the surface positions are flipped against
 	placement       *placement              // which nodes have a place, shared with every form
@@ -732,9 +754,8 @@ func (s dotSkin) rounded(kind string) bool {
 	return !isDefinitionKind(kind)
 }
 
-// dotStyleAttributes is what a Style annotation sets on a node or edge, after
-// the skin: a solid fill, the pen, the text colour, the font and its size. The
-// fill and pen are left out when the palette branch has written them already.
+// dotStyleAttributes is what a Style sets on a node or edge after the skin;
+// coloured leaves out the fill and pen colour the palette branch wrote.
 func dotStyleAttributes(style *Style, coloured bool) []string {
 	if style == nil {
 		return nil
@@ -745,6 +766,9 @@ func dotStyleAttributes(style *Style, coloured bool) []string {
 	}
 	if style.Line != "" && !coloured {
 		attrs = append(attrs, dotColorAttr(style.Line))
+	}
+	if style.LineWidth > 0 {
+		attrs = append(attrs, dotPenWidthAttr(style.LineWidth))
 	}
 	if style.Text != "" {
 		attrs = append(attrs, dotFontColorAttr(style.Text))
@@ -800,6 +824,20 @@ func dotOverridden(attrs []string) []string {
 	}
 	return kept
 }
+
+// dotStyled is attrs with what a Style sets after them, the Style's pen width
+// replacing the one the notation gave.
+func dotStyled(attrs []string, style *Style) []string {
+	if style != nil && style.LineWidth > 0 {
+		attrs = slices.DeleteFunc(attrs, func(attr string) bool { return strings.HasPrefix(attr, dotPenWidthName+"=") })
+	}
+	return append(attrs, dotStyleAttributes(style, false)...)
+}
+
+// dotPenWidthAttr is the `penwidth` attribute of a line width in points.
+func dotPenWidthAttr(width float64) string { return dotPenWidthName + "=" + formatCoord(width) }
+
+const dotPenWidthName = "penwidth"
 
 // dotColorAttr and dotFontAttr are the quoted `color` and `fontname` attributes.
 func dotColorAttr(color string) string     { return "color=" + dotQuote(color) }
@@ -2285,8 +2323,7 @@ func (w *dotWriter) dotClusterAttributes(node *Node) []string {
 		label, _ = w.labels.dotFittedLabel(node, g.Width, math.Max(height, dotLineHeight(dotFitFloor)))
 	}
 	attrs := []string{dotStyledLabel(label, node.Style)}
-	attrs = append(attrs, w.clusterStyle(node)...)
-	attrs = append(attrs, dotStyleAttributes(node.Style, false)...)
+	attrs = dotStyled(append(attrs, w.clusterStyle(node)...), node.Style)
 	if box, ok := w.boxes[node.ID]; ok && box.low != box.high {
 		attrs = append(attrs, "bb="+dotQuote(w.dotBB(box)))
 	}
@@ -2462,7 +2499,7 @@ func (w *dotWriter) dotEdgeAttributes(edge Edge) []string {
 	case EdgeDependencyClient:
 		attrs = append(attrs, dirNone, dotStyleDashed)
 	}
-	attrs = append(attrs, dotStyleAttributes(edge.Style, false)...)
+	attrs = dotStyled(attrs, edge.Style)
 	if len(edge.Route) > 1 {
 		route := w.pinnedRoute(edge)
 		attrs = append(attrs, "pos="+dotQuote(w.dotSpline(route, dotArrowtailed(attrs), dotArrowheaded(attrs))))

@@ -2514,6 +2514,13 @@ elmt:b9de2d54-eb04-56e5-b91d-132ed541134e
     sysml:memberElement elmt:b9de2d54-eb04-56e5-b91d-132ed541134e ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+<urn:sysmlv2:element:6e44fcc3-4ac4-5e93-a695-61791fa23309>
+    a sysml:ActionDefinition ;
+    sysml:elementId "6e44fcc3-4ac4-5e93-a695-61791fa23309" ;
+    sysml:qualifiedName "Actions::Action" ;
+    sysml:declaredName "Action" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 <urn:sysmlv2:element:6e9340b6-9a3a-56f9-bbfb-c42bacd192b7>
     a sysml:FeatureMembership ;
     sysml:elementId "6e9340b6-9a3a-56f9-bbfb-c42bacd192b7" ;

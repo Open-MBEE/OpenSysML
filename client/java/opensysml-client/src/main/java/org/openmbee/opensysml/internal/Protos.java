@@ -578,12 +578,27 @@ public final class Protos {
   }
 
   /**
+   * The symbol a lookup answered, with the documents its derived properties were read without.
+   *
+   * @param response the generated answer
+   * @return the immutable symbol
+   */
+  public static Symbol symbol(org.openmbee.opensysml.proto.SymbolResponse response) {
+    return symbol(response.getSymbol(), excludedDocuments(response.getExcludedDocumentsList()));
+  }
+
+  /**
    * A symbol.
    *
    * @param symbol the generated symbol
    * @return the immutable symbol
    */
   public static Symbol symbol(SymbolInfo symbol) {
+    return symbol(symbol, List.of());
+  }
+
+  private static Symbol symbol(
+      SymbolInfo symbol, List<ElementProperties.ExcludedDocument> excluded) {
     List<Symbol.Attribute> attributes = new ArrayList<>(symbol.getAttributesCount());
     for (AttributeInfo attribute : symbol.getAttributesList()) {
       attributes.add(
@@ -631,7 +646,72 @@ public final class Protos {
         symbol.getWithheldLibraryAttributes(),
         members,
         symbol.getWithheldLibraryMembers(),
-        symbol.getAnnotatingMetadataIdsList());
+        symbol.getAnnotatingMetadataIdsList(),
+        writtenFacts(symbol),
+        symbol.getPropertiesList().stream().map(Protos::property).toList(),
+        symbol.getAllSupertypesList().stream()
+            .map(ref -> new Symbol.TypeRef(ref.getId(), present(ref.getKind())))
+            .toList(),
+        excluded);
+  }
+
+  private static Symbol.WrittenFacts writtenFacts(SymbolInfo symbol) {
+    return new Symbol.WrittenFacts(
+        symbol.getShortName(),
+        symbol.getOwnerId(),
+        symbol.getMetaclass(),
+        symbol.hasIsIndividual() ? Optional.of(symbol.getIsIndividual()) : Optional.empty(),
+        symbol.hasIsComposite() ? Optional.of(symbol.getIsComposite()) : Optional.empty(),
+        symbol.hasIsReference() ? Optional.of(symbol.getIsReference()) : Optional.empty(),
+        symbol.hasIsEnd() ? Optional.of(symbol.getIsEnd()) : Optional.empty(),
+        symbol.hasValue()
+            ? Optional.of(
+                new Symbol.DeclaredValue(
+                    symbol.getValue().getIsDefault(),
+                    symbol.getValue().getIsInitial(),
+                    symbol.getValue().getExpressionId()))
+            : Optional.empty(),
+        annotations(symbol.getDocumentationList()),
+        annotations(symbol.getCommentsList()),
+        annotations(symbol.getTextualRepresentationsList()),
+        symbol.getAnnotatedElementIdsList(),
+        symbol.getAnnotating());
+  }
+
+  private static List<Symbol.Annotation> annotations(
+      List<org.openmbee.opensysml.proto.AnnotationInfo> annotations) {
+    return annotations.stream()
+        .map(
+            annotation ->
+                new Symbol.Annotation(
+                    annotation.getId(),
+                    annotation.getBody(),
+                    annotation.getLocale(),
+                    annotation.getLanguage()))
+        .toList();
+  }
+
+  private static ElementProperties.Property property(ElementProperty property) {
+    List<ElementProperties.PropertyValue> values = new ArrayList<>(property.getValuesCount());
+    for (ElementPropertyValue value : property.getValuesList()) {
+      values.add(propertyValue(value));
+    }
+    return new ElementProperties.Property(
+        property.getName(),
+        property.getDefiningClass(),
+        property.getMany(),
+        property.getDerived(),
+        values,
+        present(property.getUnsupported()));
+  }
+
+  private static List<ElementProperties.ExcludedDocument> excludedDocuments(
+      List<org.openmbee.opensysml.proto.ExcludedDocument> documents) {
+    return documents.stream()
+        .map(
+            document ->
+                new ElementProperties.ExcludedDocument(document.getDocument(), document.getError()))
+        .toList();
   }
 
   /**
@@ -641,29 +721,10 @@ public final class Protos {
    * @return the immutable read
    */
   public static ElementProperties elementProperties(GetElementPropertiesResponse response) {
-    List<ElementProperties.Property> properties = new ArrayList<>(response.getPropertiesCount());
-    for (ElementProperty property : response.getPropertiesList()) {
-      List<ElementProperties.PropertyValue> values = new ArrayList<>(property.getValuesCount());
-      for (ElementPropertyValue value : property.getValuesList()) {
-        values.add(propertyValue(value));
-      }
-      properties.add(
-          new ElementProperties.Property(
-              property.getName(),
-              property.getDefiningClass(),
-              property.getMany(),
-              property.getDerived(),
-              values,
-              present(property.getUnsupported())));
-    }
-    List<ElementProperties.ExcludedDocument> excluded =
-        new ArrayList<>(response.getExcludedDocumentsCount());
-    for (org.openmbee.opensysml.proto.ExcludedDocument document :
-        response.getExcludedDocumentsList()) {
-      excluded.add(
-          new ElementProperties.ExcludedDocument(document.getDocument(), document.getError()));
-    }
-    return new ElementProperties(elementRef(response.getElement()), properties, excluded);
+    return new ElementProperties(
+        elementRef(response.getElement()),
+        response.getPropertiesList().stream().map(Protos::property).toList(),
+        excludedDocuments(response.getExcludedDocumentsList()));
   }
 
   private static ElementRef elementRef(org.openmbee.opensysml.proto.ElementRef reference) {

@@ -2,10 +2,12 @@
 // instantiates. Everything here is built on Connection.rpc.
 
 import {
+  CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
   CAPABILITY_EVALUATE_SUBJECT,
   CAPABILITY_INLINE_LANGUAGE,
   CAPABILITY_STRICT_CONFORMANCE,
   CAPABILITY_SYMBOL_ANNOTATING_METADATA,
+  CAPABILITY_SYMBOL_DERIVED_READS,
   CAPABILITY_SYMBOL_LOOKUP_KIND,
   CAPABILITY_SYMBOL_MEMBERS,
   CAPABILITY_SYMBOL_NAME_RESOLUTION,
@@ -20,7 +22,8 @@ import { EvaluationError, OpenSysMLError, ParseError, SymbolNotFoundError } from
 import { requireLanguage } from "./sources.js";
 import type { ModelDiagnostic } from "./errors.js";
 import type { Conversion, ConvertOptions } from "./conversion.js";
-import type { ElementLookup, ElementProperties } from "./element-properties.js";
+import { ExcludedDocument, elementPropertyOf } from "./element-properties.js";
+import type { ElementLookup, ElementProperties, ElementProperty } from "./element-properties.js";
 import type { InstancePaths } from "./instance-paths.js";
 import type { QueryForm, QueryElement, QueryPayload } from "./query.js";
 import type { BindingValues, DocumentQueryResult } from "./document.js";
@@ -96,6 +99,19 @@ export interface SymbolLookupOptions {
    * Requires `symbol_members`.
    */
   includeLibraryMembers?: boolean;
+  /**
+   * Metamodel properties to derive for the symbol, by specification name (`owner`), answered in
+   * `ModelSymbol.properties` as `elementProperties` answers them. None is derived unless named.
+   * Requires `symbol_derived_reads`.
+   */
+  properties?: readonly string[];
+  /**
+   * Derive `properties` over the model with its implied relationships included. Requires
+   * `element_properties_implied` when a property is named.
+   */
+  includeImplied?: boolean;
+  /** Report every direct and indirect supertype in `ModelSymbol.allSupertypes`. Requires `symbol_derived_reads`. */
+  allSupertypes?: boolean;
 }
 
 /** What the legacy one-string lookup, `symbolById`, takes. */
@@ -516,6 +532,7 @@ export class Model {
       ports?: "minimal" | "full";
       show?: readonly string[];
       compartments?: "positioned" | "most" | "ports";
+      roles?: "separate" | "shared";
     } = {},
   ): Promise<RenderedView> {
     return this.connection.renderView(this.hash, viewName, options);
@@ -805,9 +822,36 @@ export class Model {
     if (options.includeLibraryMembers === true) {
       requireCapability(this.connection.info, CAPABILITY_SYMBOL_MEMBERS, upgradeRemedy(CAPABILITY_SYMBOL_MEMBERS));
     }
+    const properties = [...(options.properties ?? [])];
+    if (properties.length > 0 || options.allSupertypes === true) {
+      requireCapability(
+        this.connection.info,
+        CAPABILITY_SYMBOL_DERIVED_READS,
+        upgradeRemedy(CAPABILITY_SYMBOL_DERIVED_READS),
+      );
+    }
+    if (properties.length > 0 && options.includeImplied === true) {
+      requireCapability(
+        this.connection.info,
+        CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
+        upgradeRemedy(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED),
+      );
+    }
     const response = await callRpc(
       this.connection.rpc.getSymbol(
-        symbolRequest(this.connection.info, this.hash, asked, lookup, resolveName, options.includeLibraryMembers === true),
+        {
+          ...symbolRequest(
+            this.connection.info,
+            this.hash,
+            asked,
+            lookup,
+            resolveName,
+            options.includeLibraryMembers === true,
+          ),
+          properties,
+          includeImplied: options.includeImplied === true,
+          allSupertypes: options.allSupertypes === true,
+        },
         this.connection.callOptions(),
       ),
     );
@@ -815,7 +859,14 @@ export class Model {
       // A single call: near names are symbol()'s to compute.
       throw new SymbolNotFoundError(asked);
     }
-    return new ModelSymbol(this.connection, this.hash, response.symbol);
+    return new ModelSymbol(
+      this.connection,
+      this.hash,
+      response.symbol,
+      response.excludedDocuments.map(
+        (excluded) => new ExcludedDocument({ document: excluded.document, error: excluded.error }),
+      ),
+    );
   }
 
   /** Looks a symbol up by short name, FQN or id, breadth-first from the root. */
@@ -992,11 +1043,22 @@ export class ModelSymbol {
   readonly specializations: readonly SpecializationFacts[];
   /** Library attributes the service did not send, when it withheld any. */
   readonly withheldLibraryAttributes: number;
+  /** The metamodel properties the lookup named, in the order asked for; empty when it named none. */
+  readonly properties: readonly ElementProperty[];
+  /** Every direct and indirect supertype, when the lookup asked for `allSupertypes`; empty otherwise. */
+  readonly allSupertypes: readonly TypeRef[];
+  /** The documents the lookup read the model without, when it derived `properties` or read an element that has no symbol; empty otherwise. */
+  readonly excludedDocuments: readonly ExcludedDocument[];
 
   private readonly connection: Connection;
   private readonly modelHash: string;
 
-  constructor(connection: Connection, modelHash: string, info: SymbolInfo) {
+  constructor(
+    connection: Connection,
+    modelHash: string,
+    info: SymbolInfo,
+    excludedDocuments: readonly ExcludedDocument[] = [],
+  ) {
     this.connection = connection;
     this.modelHash = modelHash;
     this.id = info.id;
@@ -1046,6 +1108,14 @@ export class ModelSymbol {
       targetKind: specialization.targetKind,
     }));
     this.withheldLibraryAttributes = info.withheldLibraryAttributes;
+    this.properties = info.properties.map(elementPropertyOf);
+    this.allSupertypes = info.allSupertypes.map((ref) => ({ id: ref.id, kind: ref.kind }));
+    this.excludedDocuments = excludedDocuments;
+  }
+
+  /** The entry for a property the lookup named, `undefined` when it did not ask for it. */
+  property(name: string): ElementProperty | undefined {
+    return this.properties.find((property) => property.name === name);
   }
 
   /** The symbols this one owns, fetched one call each. */

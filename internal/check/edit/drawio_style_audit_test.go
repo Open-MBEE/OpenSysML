@@ -32,6 +32,7 @@ func styleProps() []styleProp {
 	return []styleProp{
 		{"fill", `fill = "#00FF00"`, `fill = "#0000FF"`, "fillColor", gone, to("#FFCC00")},
 		{"line", `line = "#00FF00"`, `line = "#0000FF"`, "strokeColor", gone, to("#FFCC00")},
+		{"lineWidth", `lineWidth = 3`, `lineWidth = 5`, "strokeWidth", gone, to("7")},
 		{"text", `text = "#00FF00"`, `text = "#0000FF"`, "fontColor", gone, to("#FFCC00")},
 		{"font", `font = "Courier"`, `font = "Times"`, "fontFamily", gone, to("Verdana")},
 		{"fontSize", `fontSize = 18`, `fontSize = 20`, "fontSize", gone, to("24")},
@@ -99,7 +100,7 @@ func stylePlaces() []stylePlace {
 	}
 }
 
-var styleKeys = []string{"fillColor", "strokeColor", "fontColor", "fontFamily", "fontSize", "fontStyle"}
+var styleKeys = []string{"fillColor", "strokeColor", "strokeWidth", "fontColor", "fontFamily", "fontSize", "fontStyle"}
 
 // styleDrawn exports P::v and reads, for each cell of the node, the keys a Style states that tell it
 // from an unstyled cell's.

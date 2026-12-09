@@ -589,7 +589,8 @@ class Model:
 
     def render_view(self, view_name, ports="minimal", show=None, depth=0,
                     compartments="positioned", form=None, palette=None, style=None,
-                    lines=None, direction=None, link=None, unplaced=None) -> RenderedView:
+                    lines=None, direction=None, link=None, unplaced=None,
+                    roles="separate") -> RenderedView:
         """Render one named view as typed diagram data, and in ``form`` as text.
 
         Args:
@@ -636,6 +637,12 @@ class Model:
             unplaced (str | None): Where a graph form of a view some Layout
                 positions puts the nodes none does, as ``-render-unplaced``
                 names it: ``"omit"`` (the default) or ``"strip"``
+            roles (str): How the actors and subjects of cases are drawn, as
+                ``-render-roles`` names it: ``"separate"`` (the default) draws
+                each role of each case as a node of its own, as the notation
+                does, ``"shared"`` the actors, and the subjects, that have the
+                same name and type in several cases as one node associated with
+                each of them; a service older than the option draws them separate
 
         Returns:
             RenderedView: Ordered nodes, edges, table data and optional layout,
@@ -643,7 +650,8 @@ class Model:
 
         Raises:
             ValueError: If ``ports`` is neither ``"minimal"`` nor ``"full"``, or
-                ``compartments`` none of its three foldings
+                ``compartments`` none of its three foldings, or ``roles``
+                neither ``"separate"`` nor ``"shared"``
             MissingCapabilityError: If the service cannot render views, or
                 cannot write a form when one or a writer option is asked for
             InvalidRequestError: If the view is malformed or does not render,
@@ -656,7 +664,7 @@ class Model:
         return self.connection.render_view(self._hash, view_name, ports=ports, show=show, depth=depth,
                                            compartments=compartments, form=form, palette=palette,
                                            style=style, lines=lines, direction=direction, link=link,
-                                           unplaced=unplaced)
+                                           unplaced=unplaced, roles=roles)
 
 
     def check_action(self, action_symbol_id, inputs=None, performer=None, properties=(), diverge=(),
@@ -744,7 +752,7 @@ class Model:
                                         accept_documents=accept_documents)
 
     def import_diagram(self, drawio, view="", inline=False, dry_run=False,
-                       accept_documents=False) -> DiagramImportResult:
+                       accept_documents=False, structure=False) -> DiagramImportResult:
         """Import an edited draw.io file of one of this model's views.
 
         See :meth:`Connection.import_diagram` for the arguments.
@@ -754,7 +762,7 @@ class Model:
             edited documents and the hash of the imported model
         """
         return self._client.import_diagram(self._hash, drawio, view=view, inline=inline, dry_run=dry_run,
-                                           accept_documents=accept_documents)
+                                           accept_documents=accept_documents, structure=structure)
 
     def compare_results(self, results, actions=(), runs=0, seed=None, draws=None, clock_step=None,
                         observe=(), engine=None) -> Comparison:
@@ -794,7 +802,7 @@ class Model:
             return self._symbol_by_id(name) or self._symbol_named(name)
         return self._symbol_named(name) or self._symbol_by_id(name)
 
-    def get(self, fqn=None, *, name=None, id=None):
+    def get(self, fqn=None, *, name=None, id=None, properties=(), include_implied=False, all_supertypes=False):
         """Get a symbol by qualified name or by id: ``get(name=...)`` or ``get(id=...)``.
 
         A qualified name and an id can be spelled alike — a package may be
@@ -817,22 +825,37 @@ class Model:
             name (str, optional): Qualified name to resolve, never read as an id
             id (str, optional): Reported id to fetch, never read as a name
 
+            properties (iterable of str): Metamodel properties to derive for
+                the symbol, read back from ``Symbol.derived_properties``
+            include_implied (bool): Derive ``properties`` with the model's
+                implied relationships included
+            all_supertypes (bool): Fill ``Symbol.all_supertypes``
+
         Returns:
             Symbol or None: Matching symbol, or None if not found
 
         Raises:
             ValueError: Unless exactly one of ``fqn``, ``name`` and ``id`` is given
+            MissingCapabilityError: A derived read is asked of a service
+                without ``symbol_derived_reads``
         """
+        derived = {}
+        excluded = []
+        if properties or all_supertypes:
+            derived = {
+                "properties": properties, "include_implied": include_implied, "all_supertypes": all_supertypes,
+                "excluded_documents": excluded,
+            }
         if fqn is not None and name is None and id is None:
             for root in self.roots:
-                if root.id == fqn:
+                if root.id == fqn and not derived:
                     return root
-            info = self._client.get_symbol(self._hash, fqn, resolve_name=True)
+            info = self._client.get_symbol(self._hash, fqn, resolve_name=True, **derived)
         else:
-            info = self._client.get_symbol(self._hash, fqn, name=name, id=id)
+            info = self._client.get_symbol(self._hash, fqn, name=name, id=id, **derived)
         if info is None:
             return None
-        return Symbol(info, self._client, self._hash)
+        return Symbol(info, self._client, self._hash, excluded_documents=excluded)
 
     def _symbol_by_id(self, fqn):
         """The symbol whose id is ``fqn``, fetched in one call, or None.

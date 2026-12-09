@@ -169,6 +169,8 @@ test("a qualified miss searches for near names exactly once", async () => {
     attributes: [],
     specializations: [],
     withheldLibraryAttributes: 0,
+    properties: [],
+    allSupertypes: [],
     members: [],
     withheldLibraryMembers: 0,
     annotatingMetadataIds: [],
@@ -185,7 +187,7 @@ test("a qualified miss searches for near names exactly once", async () => {
     if (method === "GetSymbol") {
       getSymbolCalls += 1;
       const id = (input as { symbolId: string }).symbolId;
-      return id === "Demo::a" || id === "Demo::b" ? { symbol: bare(id, id.split("::")[1] ?? id) } : {};
+      return id === "Demo::a" || id === "Demo::b" ? { symbol: bare(id, id.split("::")[1] ?? id), excludedDocuments: [] } : {};
     }
     throw new Error(`the fake service answers nothing for ${method}`);
   });
