@@ -48,6 +48,8 @@ Connector::relatedFeature	training	165	138	0	27	1209	1193	16	0	0
 Connector::sourceFeature	training	165	138	0	27	1209	1193	0	16	0
 Connector::targetFeature	training	165	138	0	27	1209	1193	16	0	0
 ConstraintUsage::constraintDefinition	training	45	45	0	0	45	45	0	0	0
+CrossSubsetting::crossingFeature	training	0	0	0	0	8	8	0	0	0
+CrossSubsetting::owningFeature	training	0	0	0	0	8	8	0	0	0
 Definition::directedUsage	training	346	69	277	0	336	67	269	0	0
 Definition::ownedAction	training	346	22	324	0	336	22	314	0	0
 Definition::ownedAllocation	training	346	0	346	0	336	0	336	0	0
@@ -260,6 +262,7 @@ Type::ownedIntersecting	training	4571	0	4571	0	9795	0	9795	0	0
 Type::ownedSpecialization	training	4571	1140	3431	0	9795	9634	161	0	0
 Type::ownedUnioning	training	4571	0	4571	0	9795	0	9795	0	0
 Type::unioningType	training	4571	0	4571	0	9795	0	9795	0	0
+TypeFeaturing::owningFeatureOfType	training	0	0	0	0	8361	8361	0	0	0
 Usage::definition	training	1835	1744	77	14	1821	1821	0	0	0
 Usage::directedUsage	training	1835	313	1519	3	1821	346	1475	0	0
 Usage::isReference	training	1835	1835	0	0	1821	1821	0	0	0
@@ -567,6 +570,7 @@ Type::ownedIntersecting	pilot-examples	15958	0	15958	0	35321	0	35321	0	0
 Type::ownedSpecialization	pilot-examples	15958	3820	12138	0	35321	34831	490	0	0
 Type::ownedUnioning	pilot-examples	15958	0	15958	0	35321	0	35321	0	0
 Type::unioningType	pilot-examples	15958	0	15958	0	35321	0	35321	0	0
+TypeFeaturing::owningFeatureOfType	pilot-examples	0	0	0	0	29787	29787	0	0	0
 Usage::definition	pilot-examples	5336	5109	159	68	5273	5273	0	0	0
 Usage::directedUsage	pilot-examples	5336	865	4444	27	5273	898	4375	0	0
 Usage::isReference	pilot-examples	5336	5336	0	0	5273	5273	0	0	0
@@ -659,6 +663,8 @@ Connector::relatedFeature	pilot-validation	146	136	0	10	1481	1475	6	0	0
 Connector::sourceFeature	pilot-validation	146	136	0	10	1481	1475	0	6	0
 Connector::targetFeature	pilot-validation	146	136	0	10	1481	1475	6	0	0
 ConstraintUsage::constraintDefinition	pilot-validation	78	78	0	0	77	77	0	0	0
+CrossSubsetting::crossingFeature	pilot-validation	0	0	0	0	2	2	0	0	0
+CrossSubsetting::owningFeature	pilot-validation	0	0	0	0	2	2	0	0	0
 Definition::directedUsage	pilot-validation	386	43	343	0	360	40	320	0	0
 Definition::ownedAction	pilot-validation	386	14	372	0	360	14	346	0	0
 Definition::ownedAllocation	pilot-validation	386	0	386	0	360	0	360	0	0
@@ -871,6 +877,7 @@ Type::ownedIntersecting	pilot-validation	5416	0	5416	0	11721	0	11721	0	0
 Type::ownedSpecialization	pilot-validation	5416	1421	3995	0	11721	11556	165	0	0
 Type::ownedUnioning	pilot-validation	5416	0	5416	0	11721	0	11721	0	0
 Type::unioningType	pilot-validation	5416	0	5416	0	11721	0	11721	0	0
+TypeFeaturing::owningFeatureOfType	pilot-validation	0	0	0	0	9844	9844	0	0	0
 Usage::definition	pilot-validation	2064	1996	62	6	2012	2012	0	0	0
 Usage::directedUsage	pilot-validation	2064	306	1758	0	2012	315	1697	0	0
 Usage::isReference	pilot-validation	2064	2064	0	0	2012	2012	0	0	0
@@ -1143,26 +1150,14 @@ ConjugatedPortTyping::portDefinition	spec-examples	4	1	0	3	4	1	0	3	0
 Conjugation::owningType	spec-examples	12	8	4	0	12	8	0	4	0
 ConnectionUsage::connectionDefinition	spec-examples	18	9	0	9	20	20	0	0	0
 Connector::association	spec-examples	166	90	54	22	1082	1082	0	0	0
-Connector::association	probes	0	0	0	0	4	4	0	0	0
 Connector::connectorEnd	spec-examples	166	143	0	23	1082	1077	5	0	0
-Connector::connectorEnd	probes	0	0	0	0	4	4	0	0	0
 Connector::defaultFeaturingType	spec-examples	166	110	56	0	1082	840	0	242	0
-Connector::defaultFeaturingType	probes	0	0	0	0	4	3	0	1	0
 Connector::relatedFeature	spec-examples	166	115	28	23	1082	1067	15	0	0
-Connector::relatedFeature	probes	0	0	0	0	4	4	0	0	0
 Connector::sourceFeature	spec-examples	166	107	36	23	1082	1067	0	15	0
-Connector::sourceFeature	probes	0	0	0	0	4	4	0	0	0
 Connector::targetFeature	spec-examples	166	103	40	23	1082	1046	36	0	0
-Connector::targetFeature	probes	0	0	0	0	4	4	0	0	0
 ConstraintUsage::constraintDefinition	spec-examples	73	41	0	32	67	67	0	0	0
-CrossSubsetting::crossingFeature	training	0	0	0	0	8	8	0	0	0
-CrossSubsetting::crossingFeature	pilot-validation	0	0	0	0	2	2	0	0	0
 CrossSubsetting::crossingFeature	spec-examples	11	11	0	0	72	72	0	0	0
-CrossSubsetting::crossingFeature	examples	0	0	0	0	35	35	0	0	0
-CrossSubsetting::owningFeature	training	0	0	0	0	8	8	0	0	0
-CrossSubsetting::owningFeature	pilot-validation	0	0	0	0	2	2	0	0	0
 CrossSubsetting::owningFeature	spec-examples	11	11	0	0	72	72	0	0	0
-CrossSubsetting::owningFeature	examples	0	0	0	0	35	35	0	0	0
 Definition::directedUsage	spec-examples	227	52	161	14	264	61	203	0	0
 Definition::ownedAction	spec-examples	227	73	154	0	264	86	178	0	0
 Definition::ownedAllocation	spec-examples	227	1	226	0	264	1	263	0	0
@@ -1242,13 +1237,11 @@ Feature::type	spec-examples	4147	3434	104	609	9644	9099	545	0	0
 FeatureChainExpression::operator	spec-examples	36	36	0	0	35	35	0	0	0
 FeatureChainExpression::targetFeature	spec-examples	36	17	0	19	35	35	0	0	0
 FeatureChaining::featureChained	spec-examples	148	148	0	0	1418	1418	0	0	0
-FeatureChaining::featureChained	probes	0	0	0	0	6	6	0	0	0
 FeatureInverting::owningFeature	spec-examples	5	3	2	0	5	3	0	2	0
 FeatureMembership::ownedMemberFeature	spec-examples	2552	2552	0	0	4514	4511	0	3	0
 FeatureMembership::owningType	spec-examples	2552	2552	0	0	4514	4514	0	0	0
 FeatureReferenceExpression::referent	spec-examples	277	157	0	120	298	298	0	0	0
 FeatureTyping::owningFeature	spec-examples	609	605	4	0	899	895	0	4	0
-FeatureTyping::owningFeature	probes	0	0	0	0	1	1	0	0	0
 FeatureValue::featureWithValue	spec-examples	484	484	0	0	494	494	0	0	0
 FeatureValue::value	spec-examples	484	484	0	0	494	494	0	0	0
 Flow::flowEnd	spec-examples	26	15	11	0	26	15	11	0	0
@@ -1306,9 +1299,7 @@ PortDefinition::conjugatedPortDefinition	spec-examples	6	3	3	0	9	3	0	6	0
 PortUsage::portDefinition	spec-examples	39	21	3	15	40	40	0	0	0
 Redefinition::owningFeature	spec-examples	259	255	4	0	4684	4680	0	4	0
 ReferenceSubsetting::owningFeature	spec-examples	309	309	0	0	2181	2181	0	0	0
-ReferenceSubsetting::owningFeature	probes	0	0	0	0	8	8	0	0	0
 ReferenceSubsetting::referencingFeature	spec-examples	309	309	0	0	2181	2181	0	0	0
-ReferenceSubsetting::referencingFeature	probes	0	0	0	0	8	8	0	0	0
 Relationship::isImplied	spec-examples	7008	7008	0	0	32980	32980	0	0	0
 Relationship::ownedRelatedElement	spec-examples	7008	4629	2379	0	32980	10158	22822	0	0
 Relationship::owningRelatedElement	spec-examples	7008	6770	238	0	32980	31808	0	1172	0
@@ -1384,14 +1375,7 @@ Type::ownedIntersecting	spec-examples	4526	1	4525	0	10580	1	10579	0	0
 Type::ownedSpecialization	spec-examples	4526	1321	3205	0	10580	9359	1221	0	0
 Type::ownedUnioning	spec-examples	4526	3	4523	0	10580	3	10577	0	0
 Type::unioningType	spec-examples	4526	0	4523	3	10580	3	10577	0	0
-TypeFeaturing::owningFeatureOfType	training	0	0	0	0	8361	8361	0	0	0
-TypeFeaturing::owningFeatureOfType	pilot-examples	0	0	0	0	29787	29787	0	0	0
-TypeFeaturing::owningFeatureOfType	pilot-validation	0	0	0	0	9844	9844	0	0	0
 TypeFeaturing::owningFeatureOfType	spec-examples	9	9	0	0	7621	7619	0	2	0
-TypeFeaturing::owningFeatureOfType	testdata	0	0	0	0	1664	1664	0	0	0
-TypeFeaturing::owningFeatureOfType	examples	0	0	0	0	51559	51559	0	0	0
-TypeFeaturing::owningFeatureOfType	probes	0	0	0	0	20	20	0	0	0
-TypeFeaturing::owningFeatureOfType	manual-examples	0	0	0	0	7776	7776	0	0	0
 Unioning::typeUnioned	spec-examples	5	5	0	0	5	5	0	0	0
 Usage::definition	spec-examples	1571	1116	74	381	2002	1806	196	0	0
 Usage::directedUsage	spec-examples	1571	187	942	442	2002	257	1745	0	0
@@ -1684,6 +1668,7 @@ Type::ownedIntersecting	testdata	1067	0	1067	0	2258	0	2258	0	0
 Type::ownedSpecialization	testdata	1067	276	791	0	2258	2217	41	0	0
 Type::ownedUnioning	testdata	1067	0	1067	0	2258	0	2258	0	0
 Type::unioningType	testdata	1067	0	1067	0	2258	0	2258	0	0
+TypeFeaturing::owningFeatureOfType	testdata	0	0	0	0	1664	1664	0	0	0
 Usage::definition	testdata	358	331	18	9	377	361	16	0	0
 Usage::directedUsage	testdata	358	43	306	9	377	43	334	0	0
 Usage::isReference	testdata	358	358	0	0	377	377	0	0	0
@@ -1773,6 +1758,8 @@ Connector::relatedFeature	examples	777	747	0	30	8270	8251	19	0	0
 Connector::sourceFeature	examples	777	747	0	30	8270	8251	0	19	0
 Connector::targetFeature	examples	777	747	0	30	8270	8251	19	0	0
 ConstraintUsage::constraintDefinition	examples	557	557	0	0	557	557	0	0	0
+CrossSubsetting::crossingFeature	examples	0	0	0	0	35	35	0	0	0
+CrossSubsetting::owningFeature	examples	0	0	0	0	35	35	0	0	0
 Definition::directedUsage	examples	747	279	468	0	747	273	474	0	0
 Definition::ownedAction	examples	747	66	681	0	747	66	681	0	0
 Definition::ownedAllocation	examples	747	0	747	0	747	0	747	0	0
@@ -1987,6 +1974,7 @@ Type::ownedIntersecting	examples	25377	0	25377	0	60693	0	60693	0	0
 Type::ownedSpecialization	examples	25377	7110	18267	0	60693	60123	570	0	0
 Type::ownedUnioning	examples	25377	1	25376	0	60693	1	60692	0	0
 Type::unioningType	examples	25377	1	25376	0	60693	1	60692	0	0
+TypeFeaturing::owningFeatureOfType	examples	0	0	0	0	51559	51559	0	0	0
 Unioning::typeUnioned	examples	3	3	0	0	3	3	0	0	0
 Usage::definition	examples	9830	9515	281	34	9833	9833	0	0	0
 Usage::directedUsage	examples	9830	1420	8407	3	9833	1468	8365	0	0
@@ -2034,6 +2022,12 @@ ViewUsage::viewDefinition	examples	92	92	0	0	92	92	0	0	0
 ViewpointUsage::viewpointDefinition	examples	3	3	0	0	3	3	0	0	0
 # probes
 Classifier::ownedSubclassification	probes	7	7	0	0	7	7	0	0	0
+Connector::association	probes	0	0	0	0	4	4	0	0	0
+Connector::connectorEnd	probes	0	0	0	0	4	4	0	0	0
+Connector::defaultFeaturingType	probes	0	0	0	0	4	3	0	1	0
+Connector::relatedFeature	probes	0	0	0	0	4	4	0	0	0
+Connector::sourceFeature	probes	0	0	0	0	4	4	0	0	0
+Connector::targetFeature	probes	0	0	0	0	4	4	0	0	0
 Definition::directedUsage	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedAction	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedAllocation	probes	7	0	7	0	7	0	7	0	0
@@ -2103,9 +2097,11 @@ Feature::ownedTyping	probes	8	0	8	0	24	1	23	0	0
 Feature::owningFeatureMembership	probes	8	5	3	0	24	13	0	11	0
 Feature::owningType	probes	8	5	3	0	24	13	0	11	0
 Feature::type	probes	8	8	0	0	24	24	0	0	0
+FeatureChaining::featureChained	probes	0	0	0	0	6	6	0	0	0
 FeatureMembership::ownedMemberFeature	probes	5	5	0	0	13	13	0	0	0
 FeatureMembership::owningType	probes	5	5	0	0	13	13	0	0	0
 FeatureReferenceExpression::referent	probes	1	1	0	0	1	1	0	0	0
+FeatureTyping::owningFeature	probes	0	0	0	0	1	1	0	0	0
 FeatureValue::featureWithValue	probes	3	3	0	0	3	3	0	0	0
 FeatureValue::value	probes	3	3	0	0	3	3	0	0	0
 Import::importOwningNamespace	probes	2	2	0	0	2	2	0	0	0
@@ -2131,6 +2127,8 @@ OwningMembership::ownedMemberShortName	probes	15	0	14	1	31	0	0	31	0
 Package::filterCondition	probes	4	0	4	0	4	0	4	0	0
 ParameterMembership::ownedMemberParameter	probes	4	4	0	0	4	4	0	0	0
 Redefinition::owningFeature	probes	1	1	0	0	15	15	0	0	0
+ReferenceSubsetting::owningFeature	probes	0	0	0	0	8	8	0	0	0
+ReferenceSubsetting::referencingFeature	probes	0	0	0	0	8	8	0	0	0
 Relationship::isImplied	probes	26	26	0	0	110	110	0	0	0
 Relationship::ownedRelatedElement	probes	26	15	11	0	110	35	75	0	0
 Relationship::owningRelatedElement	probes	26	26	0	0	110	106	0	4	0
@@ -2164,6 +2162,7 @@ Type::ownedIntersecting	probes	15	0	15	0	31	0	31	0	0
 Type::ownedSpecialization	probes	15	8	7	0	31	31	0	0	0
 Type::ownedUnioning	probes	15	0	15	0	31	0	31	0	0
 Type::unioningType	probes	15	0	15	0	31	0	31	0	0
+TypeFeaturing::owningFeatureOfType	probes	0	0	0	0	20	20	0	0	0
 Usage::definition	probes	1	1	0	0	1	1	0	0	0
 Usage::directedUsage	probes	1	0	1	0	1	0	1	0	0
 Usage::isReference	probes	1	1	0	0	1	1	0	0	0
@@ -2439,6 +2438,7 @@ Type::ownedIntersecting	manual-examples	3628	0	3628	0	9204	0	9204	0	0
 Type::ownedSpecialization	manual-examples	3628	1182	2446	0	9204	9160	44	0	0
 Type::ownedUnioning	manual-examples	3628	0	3628	0	9204	0	9204	0	0
 Type::unioningType	manual-examples	3628	0	3628	0	9204	0	9204	0	0
+TypeFeaturing::owningFeatureOfType	manual-examples	0	0	0	0	7776	7776	0	0	0
 Usage::definition	manual-examples	789	782	7	0	789	789	0	0	0
 Usage::directedUsage	manual-examples	789	177	566	46	789	206	583	0	0
 Usage::isReference	manual-examples	789	789	0	0	789	789	0	0	0
