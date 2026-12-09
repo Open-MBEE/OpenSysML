@@ -204,6 +204,14 @@ level deeper again, under that keyword. The text of a multi-line comment is left
 as written. `M-x lsp-format-buffer` (`M-x eglot-format-buffer`) asks the server to
 reformat the whole file with the same rule.
 
+`M-x fill-paragraph` fills the paragraph of the comment at point, or of the comment
+on its line, to `fill-column`. In a `/* */` comment or `//* */` note, a paragraph
+ends at a blank line, a line holding only its `*` prefix, or a list item (`-`, `+`
+or `1.`). Wrapped lines take the `*` prefix of the comment's next line (or the
+hanging indent of the list item), and a `/*` or `*/` on a line of its own stays
+there. `//` notes are filled as notes, and code is never filled, nor is the body of
+a `rep` (or of any `language "..."`), which is text in that language.
+
 ## Model views
 
 `M-x sysml-diagram-show` shows the model in a buffer beside it. It draws the same
