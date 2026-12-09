@@ -3,7 +3,6 @@ package runtimetools
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -15,12 +14,6 @@ import (
 
 // ReferenceReleasesInput takes no arguments.
 type ReferenceReleasesInput struct{}
-
-// ReferenceReleases names the releases the reference tools answer about.
-type ReferenceReleases struct {
-	Bundled reference.Release `json:"bundled" jsonschema:"the release this build carries: the one models are analyzed against and the one a lookup uses when it names none"`
-	Remote  bool              `json:"remote" jsonschema:"whether a lookup may name another release, which is then fetched from the repository by its tag and cached; off unless the operator set OPENSYSML_REFERENCE_REMOTE"`
-}
 
 // ReferenceLookupInput names what to look up and in which release.
 type ReferenceLookupInput struct {
@@ -53,13 +46,9 @@ func (g *group) registerReference(s *mcp.Server) {
 			"repository, the commit, and the metamodel version. It is the release this build was generated from and analyzes models against. " +
 			"Also says whether a lookup may name another release, fetched from that repository by its tag.",
 		Annotations: toolkit.ReadOnly("Reference releases"),
-	}, func(_ context.Context, _ *mcp.CallToolRequest, _ ReferenceReleasesInput) (*mcp.CallToolResult, ReferenceReleases, error) {
-		out := ReferenceReleases{Bundled: g.refs.Bundled(), Remote: g.refs.Remote()}
-		other := "other releases: off; set " + reference.RemoteEnvVar + "=1 where the server starts to fetch one by its tag\n"
-		if out.Remote {
-			other = "other releases: fetched by tag (2025-12, 2025-09.1, ...) from the repository on first use, then cached\n"
-		}
-		return referenceText(releaseText(out.Bundled) + other), out, nil
+	}, func(_ context.Context, _ *mcp.CallToolRequest, _ ReferenceReleasesInput) (*mcp.CallToolResult, reference.Releases, error) {
+		out := g.refs.Releases()
+		return referenceText(out.Text()), out, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -79,7 +68,7 @@ func (g *group) registerReference(s *mcp.Server) {
 		if err != nil {
 			return nil, reference.Answer{}, argumentError("%v", err)
 		}
-		return referenceText(answerText(a)), a, nil
+		return referenceText(a.Text()), a, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -97,7 +86,7 @@ func (g *group) registerReference(s *mcp.Server) {
 		if err != nil {
 			return nil, reference.Results{}, argumentError("%v", err)
 		}
-		return referenceText(resultsText(res)), res, nil
+		return referenceText(res.Text()), res, nil
 	})
 }
 
@@ -113,96 +102,4 @@ func releaseError(err error) error {
 		return toolError(connect.NewError(connect.CodeUnavailable, err))
 	}
 	return argumentError("%v", err)
-}
-
-func releaseText(r reference.Release) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "release %s (metamodel %s", r.ID, r.Metamodel)
-	if r.Commit != "" {
-		fmt.Fprintf(&b, ", commit %s", r.Commit)
-	}
-	if r.Bundled {
-		b.WriteString(", bundled")
-	}
-	fmt.Fprintf(&b, ") of %s\n", r.Repository)
-	return b.String()
-}
-
-func answerText(a reference.Answer) string {
-	var b strings.Builder
-	b.WriteString(releaseText(a.Release))
-	if m := a.Metaclass; m != nil {
-		kind := "metaclass"
-		if m.Abstract {
-			kind = "abstract metaclass"
-		}
-		fmt.Fprintf(&b, "%s %s", kind, m.Name)
-		if len(m.Parents) > 0 {
-			fmt.Fprintf(&b, " specializes %s", strings.Join(m.Parents, ", "))
-		}
-		fmt.Fprintf(&b, " — %s\n", m.Source.URL)
-		for _, p := range m.Properties {
-			fmt.Fprintf(&b, "  %s\n", propertyText(p))
-		}
-	}
-	if e := a.Enumeration; e != nil {
-		fmt.Fprintf(&b, "enumeration %s: %s — %s\n", e.Name, strings.Join(e.Literals, ", "), e.Source.URL)
-	}
-	if p := a.Property; p != nil {
-		fmt.Fprintf(&b, "property %s — %s\n", propertyText(*p), p.Source.URL)
-		if len(p.Subsets) > 0 {
-			fmt.Fprintf(&b, "  subsets %s\n", strings.Join(p.Subsets, ", "))
-		}
-		if len(p.Redefines) > 0 {
-			fmt.Fprintf(&b, "  redefines %s\n", strings.Join(p.Redefines, ", "))
-		}
-		if p.Opposite != "" {
-			fmt.Fprintf(&b, "  opposite %s\n", p.Opposite)
-		}
-	}
-	for _, d := range a.Declarations {
-		origin := "normative"
-		if !d.Normative {
-			origin = "OpenSysML extension"
-		}
-		fmt.Fprintf(&b, "%s %s at %s:%d:%d (%s, %s) — %s\n  %s\n", d.Kind, d.QualifiedName, d.File, d.Line, d.Column, d.Library, origin, d.Source.URL, d.Text)
-	}
-	b.WriteString(unreadText(a.Unread))
-	return b.String()
-}
-
-func propertyText(p reference.Property) string {
-	text := fmt.Sprintf("%s::%s : %s [%s]", p.DefiningClass, p.Name, p.Type, p.Multiplicity)
-	if p.Derived {
-		text += " derived"
-	}
-	return text
-}
-
-func resultsText(res reference.Results) string {
-	var b strings.Builder
-	b.WriteString(releaseText(res.Release))
-	for _, h := range res.Hits {
-		kind := h.Kind
-		if h.DeclarationKind != "" {
-			kind = h.DeclarationKind
-		}
-		fmt.Fprintf(&b, "%s %s — %s\n", kind, h.QualifiedName, h.Source.URL)
-	}
-	if res.Total > len(res.Hits) {
-		fmt.Fprintf(&b, "%d of %d matches shown\n", len(res.Hits), res.Total)
-	}
-	if res.Total == 0 {
-		b.WriteString("no matches\n")
-	}
-	b.WriteString(unreadText(res.Unread))
-	return b.String()
-}
-
-func unreadText(unread []string) string {
-	var b strings.Builder
-	for _, u := range unread {
-		fmt.Fprintf(&b, "not read: %s\n", u)
-	}
-	return b.String()
 }

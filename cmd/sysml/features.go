@@ -89,10 +89,15 @@ var (
 	replextFeature = &feature{
 		name: "replext",
 	}
+	referenceFeature = &feature{
+		name: "reference",
+		flags: append(boolFlags("reference-releases"),
+			flags("reference-lookup", "reference-search", "reference-release", "reference-limit", "reference-form")...),
+	}
 )
 
 // features lists every group, in the order their flags are declared.
-var features = []*feature{v1Feature, syncFeature, codegenFeature, docpdfFeature, fmiFeature, profileFeature, replextFeature}
+var features = []*feature{v1Feature, syncFeature, codegenFeature, docpdfFeature, fmiFeature, profileFeature, replextFeature, referenceFeature}
 
 // link records the feature's files are in the build; declare is nil for a group owning no flag.
 func (f *feature) link(declare func(*flag.FlagSet)) {
