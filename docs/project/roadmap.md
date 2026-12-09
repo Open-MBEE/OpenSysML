@@ -3668,9 +3668,12 @@ Five steps remain, in the design record's order (`docs/internals/execution-ir-de
 - **9** — the canonical form and `GraphID`, whose encoder is not written (`program/program.go`).
 - **10** — the workspace graph cache and breakpoint re-anchoring by `Origin.Path`.
 
-It ranks last in the track and behind every other open item because the remainder is a
+It ranks last in the track and behind every other open item because steps 7e, 7f and 8 are a
 restructuring of the executor's internals: no model evaluates, executes or reports differently
-once it is done, so it adds no capability a user is missing.
+once they are done. Only the last two reach a user, and both wait on them: step 9 makes
+restoring a snapshot against a graph it was not taken from a typed error, and step 10 lets a
+debug session continue across an edit with its breakpoints re-anchored, where an edit to what
+the session reads ends it today (`frontend/lsp/debug.go`).
 
 # Suggested sequencing
 
