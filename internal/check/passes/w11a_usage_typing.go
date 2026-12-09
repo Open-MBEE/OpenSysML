@@ -151,9 +151,8 @@ func (c *w11aUsageChecker) boundValueTypes(sym *symbols.Symbol, u *ast.Usage, se
 	return c.featureValueTypes(bound, seen)
 }
 
-// featureValueTypes is the types of feature as a value: the ones it states or inherits, the
-// ones its binding gives it when it has none, and the ones a binding gives a feature it
-// specializes (`ref r = rig; ref s :> r;` gives s what rig is typed by).
+// featureValueTypes is the types of feature as a value: its own or inherited ones, else those of
+// its binding or of a specialized feature's (`ref r = rig; ref s :> r;` types s as rig is typed).
 func (c *w11aUsageChecker) featureValueTypes(feature *symbols.Symbol, seen map[*symbols.Symbol]bool) []*symbols.Symbol {
 	if !isUsageKind(feature.Kind) || seen[feature] {
 		return nil

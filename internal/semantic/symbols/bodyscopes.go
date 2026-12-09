@@ -49,9 +49,8 @@ func BodyExprScope(parent *Scope, body *ast.BodyExpr) *Scope {
 	return parent
 }
 
-// BodyParamScope returns the scope the body of parameter p declares into, given the scope of
-// the body expression that declares p; a parameter written without members declares nothing,
-// so what it names resolves in body.
+// BodyParamScope returns the scope parameter p's own body declares into, given the scope of the
+// body expression declaring p: body itself when p is written without members.
 func BodyParamScope(body *Scope, p *ast.BodyParam) *Scope {
 	if body == nil || len(p.Members) == 0 {
 		return body

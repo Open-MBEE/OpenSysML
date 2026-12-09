@@ -9,9 +9,8 @@ import (
 // noKind marks a row whose member is written with no kind keyword.
 const noKind = ast.UsageKind(-1)
 
-// A body declares a referential or directed feature as any calculation body does, and one
-// typed with `defined by` as with `:`; `in` alone before a name stays the body's parameter.
-// The pilot parses each row so.
+// A body declares a referential, directed or `defined by` feature as any calculation body does;
+// `in` alone before a name stays the body's parameter. The pilot parses each row so.
 func TestBodyMemberWithReferenceOrDirection(t *testing.T) {
 	for _, tc := range []struct {
 		value string
