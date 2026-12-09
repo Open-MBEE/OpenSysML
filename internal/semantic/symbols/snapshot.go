@@ -341,6 +341,10 @@ func (e *snapshotEncoder) writeFacts(f *LibraryFacts) {
 	e.w.Bool(f.LibraryPackage)
 	e.w.Bool(f.RelatedFeatures != nil)
 	e.refs(f.RelatedFeatures)
+	e.w.Len(len(f.RelatedChains))
+	for _, chain := range f.RelatedChains {
+		e.refs(chain)
+	}
 	e.w.Bool(f.EndPaths != nil)
 	e.w.Len(len(f.EndPaths))
 	for _, path := range f.EndPaths {
@@ -912,6 +916,12 @@ func (d *sectionReader) readFacts(f *LibraryFacts) {
 	f.RelatedFeatures = d.refs()
 	if hasRelatedFeatures && f.RelatedFeatures == nil {
 		f.RelatedFeatures = []ElementRef{}
+	}
+	if n := d.r.Len(); n > 0 {
+		f.RelatedChains = make([][]ElementRef, n)
+		for i := range f.RelatedChains {
+			f.RelatedChains[i] = d.refs()
+		}
 	}
 	hasEndPaths := d.r.Bool()
 	if n := d.r.Len(); n > 0 || hasEndPaths {

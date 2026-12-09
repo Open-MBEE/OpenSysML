@@ -8308,10 +8308,22 @@ func (e *Evaluator) structureMetadataAccessReferencedElement(element Element) (V
 	return nullValue(), true, true
 }
 
+// structureConnectorRelatedFeatures derives Connector::relatedFeature: the features the ends reference, in end order,
+// short of an end whose reference names nothing (KerML 8.3.4.5.3).
 func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, bool, bool) {
-	unsupported := func(reason Reason) (Value, bool, bool) {
+	byEnd, handled, ok := e.structureConnectorEndReferences(element)
+	if !handled || !ok {
+		return Value{}, handled, ok
+	}
+	return sequence(slices.Concat(byEnd...)...), true, true
+}
+
+// structureConnectorEndReferences is the features each end of the connector references, in end order: none for an end
+// whose reference names nothing, so the ends after it keep their position. An end written with no reference has no entry.
+func (e *Evaluator) structureConnectorEndReferences(element Element) ([][]Value, bool, bool) {
+	unsupported := func(reason Reason) ([][]Value, bool, bool) {
 		e.recordUnsupportedReason(element, "Connector", "relatedFeature", reason)
-		return Value{}, true, false
+		return nil, true, false
 	}
 	ends, handled, ok := e.structureOwnedEndFeatures(element)
 	if !handled || !ok {
@@ -8326,16 +8338,12 @@ func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, b
 			Detail:   "Connector::relatedFeature has no owned end features",
 		})
 	}
-	// An end stated by a name that does not resolve leaves the list unanswered, not short of that end.
-	for _, endpoint := range []string{"sourceFeature", "targetFeature"} {
-		if e.hasUnresolvedRelatedElement(element, endpoint) {
-			return unsupported(Reason{
-				Category: ReasonUnresolvedReference,
-				Detail:   "Connector::relatedFeature " + endpoint + " is unresolved",
-			})
-		}
+	// An end attached to a member no element stands for references a feature, not nothing: the connector is unanswered.
+	unrepresentedEnd := Reason{
+		Category: ReasonUnrepresentedEndpoint,
+		Detail:   "Connector::relatedFeature end references a member no element stands for",
 	}
-	var features []Value
+	var byEnd [][]Value
 	for _, end := range ends.Values {
 		if end.Kind != ElementValue {
 			return unsupported(Reason{
@@ -8351,18 +8359,20 @@ func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, b
 			})
 		}
 		if len(references.Values) == 0 {
-			implied, unresolved, found := e.structureImpliedEndReference(end.Element)
-			if found {
-				features = append(features, implied)
-			} else if unresolved {
-				// An end written to reference what does not resolve leaves the list unanswered, not short.
-				return unsupported(Reason{
-					Category: ReasonUnresolvedReference,
-					Detail:   "Connector::relatedFeature implied end reference is unresolved",
-				})
+			implied, found := e.structureImpliedEndReference(end.Element)
+			minted, unresolved, _ := e.structureMintedSuccessionEnd(end.Element)
+			switch {
+			case found:
+				byEnd = append(byEnd, []Value{implied})
+			case unresolved:
+				// A name resolving to nothing holds its position: the end after it stays the target.
+				byEnd = append(byEnd, nil)
+			case minted:
+				return unsupported(unrepresentedEnd)
 			}
 			continue
 		}
+		var referenced []Value
 		for _, reference := range references.Values {
 			if reference.Kind != ElementValue {
 				return unsupported(Reason{
@@ -8370,14 +8380,15 @@ func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, b
 					Detail:   "Connector::relatedFeature ReferenceSubsetting is not represented as an Element",
 				})
 			}
+			// An end whose reference names nothing relates nothing; the other ends still do.
+			if e.hasUnresolvedRelatedElement(reference.Element, "referencedFeature") {
+				if _, _, unrepresented := e.structureMintedSuccessionEnd(end.Element); unrepresented {
+					return unsupported(unrepresentedEnd)
+				}
+				continue
+			}
 			targets, ok := e.relationshipEndpoints(reference.Element, "referencedFeature")
 			if !ok {
-				if e.hasUnresolvedRelatedElement(reference.Element, "referencedFeature") {
-					return unsupported(Reason{
-						Category: ReasonUnresolvedReference,
-						Detail:   "Connector::relatedFeature ReferenceSubsetting target is unresolved",
-					})
-				}
 				return unsupported(Reason{
 					Category: ReasonUnrepresentedEndpoint,
 					Detail:   "Connector::relatedFeature ReferenceSubsetting target is unavailable",
@@ -8390,39 +8401,55 @@ func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, b
 					Detail:   "Connector::relatedFeature target metaclass is unavailable",
 				})
 			}
-			features = append(features, filtered...)
+			referenced = append(referenced, filtered...)
 		}
+		byEnd = append(byEnd, referenced)
 	}
-	return sequence(features...), true, true
+	return byEnd, true, true
 }
 
 // structureImpliedEndReference is the feature a succession's minted end references without owning the subsetting
-// (EndReferencedFeature); unresolved reports an end written to reference a name that resolves to nothing.
-func (e *Evaluator) structureImpliedEndReference(end Element) (value Value, unresolved, found bool) {
+// (EndReferencedFeature).
+func (e *Evaluator) structureImpliedEndReference(end Element) (Value, bool) {
 	sym, ok := e.structureSymbolOf(end)
 	if !ok || e.model == nil {
-		return Value{}, false, false
+		return Value{}, false
 	}
 	if _, minted := symbols.ImpliedConnectorEndIndex(sym); !minted {
-		return Value{}, false, false
+		return Value{}, false
 	}
 	structure, ok := e.options.Structure.(symbolBackedStructure)
 	if !ok {
-		return Value{}, false, false
+		return Value{}, false
 	}
 	target := e.model.EndReferencedFeature(sym)
 	if target == nil {
-		return Value{}, e.model.SuccessionEndUnresolved(sym), false
+		return Value{}, false
 	}
-	return Value{Kind: ElementValue, Element: structure.ElementFor(target), Success: true}, false, true
+	return Value{Kind: ElementValue, Element: structure.ElementFor(target), Success: true}, true
 }
 
+// structureMintedSuccessionEnd reports an end a succession mints for itself: whether it is written as a name that
+// resolves to nothing, or attached to a member no element stands for.
+func (e *Evaluator) structureMintedSuccessionEnd(end Element) (minted, unresolved, unrepresented bool) {
+	sym, ok := e.structureSymbolOf(end)
+	if !ok || e.model == nil {
+		return false, false, false
+	}
+	if _, minted = symbols.ImpliedSuccessionEndIndex(sym); !minted {
+		return false, false, false
+	}
+	return true, e.model.SuccessionEndUnresolved(sym), e.model.SuccessionEndUnrepresented(sym)
+}
+
+// structureConnectorEndpoint derives sourceFeature as the feature the first end references and targetFeature as those
+// the later ends do: an end referencing nothing leaves its own position unanswered and the others where they are.
 func (e *Evaluator) structureConnectorEndpoint(element Element, endpoint string) (Value, bool, bool) {
 	property := "targetFeature"
 	if endpoint == "source" {
 		property = "sourceFeature"
 	}
-	features, handled, ok := e.structureConnectorRelatedFeatures(element)
+	byEnd, handled, ok := e.structureConnectorEndReferences(element)
 	if !handled || !ok {
 		e.recordUnsupportedReason(element, "Connector", property, Reason{
 			Category: ReasonUnresolvedReference,
@@ -8431,19 +8458,19 @@ func (e *Evaluator) structureConnectorEndpoint(element Element, endpoint string)
 		return Value{}, true, false
 	}
 	if endpoint == "source" {
-		if len(features.Values) == 0 {
+		if len(byEnd) == 0 || len(byEnd[0]) == 0 {
 			return nullValue(), true, true
 		}
-		return features.Values[0], true, true
+		return byEnd[0][0], true, true
 	}
-	if len(features.Values) < 2 {
+	if len(byEnd) < 2 {
 		return sequence(), true, true
 	}
 	// A connector's target is a unique list where relatedFeature keeps repeats (KerML 8.3.2.1):
 	// `connect (a, b, b)` targets b once, as the semantic model and the pilot answer.
-	seen := make(map[Element]bool, len(features.Values)-1)
-	targets := make([]Value, 0, len(features.Values)-1)
-	for _, value := range features.Values[1:] {
+	seen := make(map[Element]bool)
+	targets := []Value{}
+	for _, value := range slices.Concat(byEnd[1:]...) {
 		if seen[value.Element] {
 			continue
 		}

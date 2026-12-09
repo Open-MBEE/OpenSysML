@@ -738,24 +738,9 @@ func (m *Model) declaredRelationshipEnds(sym *symbols.Symbol, feature string) ([
 		return append(m.dependencyEnds(sym, dep.Clients), m.dependencyEnds(sym, dep.Suppliers)...), true
 	}
 	if m.reflectiveMetaclassConforms(sym, "Connector") {
-		// A connector's first end resolving to nothing leaves the ends unanswered; a flow's bare end references
-		// nothing by construction and drops out (`flow from a to b.y` relates b alone, its source), as the pilot derives.
-		if ends := m.ConnectorRelatedFeaturesByEnd(sym); len(ends) > 0 && ends[0] == nil && !isFlowUsage(sym) && anyReferenced(ends[1:]) {
-			return nil, false
-		}
 		return m.ReflectiveElements(sym, connectorEndRedefinition[feature])
 	}
 	return nil, false
-}
-
-// anyReferenced reports whether any end references a feature.
-func anyReferenced(ends []*symbols.Symbol) bool {
-	for _, end := range ends {
-		if end != nil {
-			return true
-		}
-	}
-	return false
 }
 
 // isFlowUsage reports a `flow` (not a message), whose ends may reference nothing.
@@ -913,6 +898,9 @@ func (m *Model) chainTargetChainings(chain *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
+// WrittenChainLength is the number of segments the chain Feature chain is written as, resolved or not.
+func (m *Model) WrittenChainLength(chain *symbols.Symbol) int { return writtenChainLength(chain) }
+
 // featureChainingSymbol reflects the i-th FeatureChaining of chain, to target (nil when unresolved).
 func featureChainingSymbol(chain *symbols.Symbol, i int, target *symbols.Symbol) *symbols.Symbol {
 	return &symbols.Symbol{
@@ -931,6 +919,9 @@ func featureChainingSymbol(chain *symbols.Symbol, i int, target *symbols.Symbol)
 func writtenChainLength(chain *symbols.Symbol) int {
 	if chain.Chain == nil {
 		return 0
+	}
+	if connector := chain.Chain.Connector; connector != nil {
+		return len(connector.Facts.RelatedChains[chain.Chain.End])
 	}
 	if chain.Chain.Node == nil {
 		facts, ok := recordedRelationship(chain.Chain.Relationship)

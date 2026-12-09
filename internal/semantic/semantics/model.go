@@ -73,6 +73,8 @@ type Model struct {
 	chainTargets map[*symbols.Symbol]*symbols.Symbol
 	// flowEndChains memoizes the chain Feature each chained flow end references.
 	flowEndChains map[flowEndKey]*symbols.Symbol
+	// recordedEndChains memoizes the chain Feature each chained end of a recorded connector references.
+	recordedEndChains map[flowEndKey]*symbols.Symbol
 	// defaultMultiplicities memoizes the Multiplicity stating each usage's
 	// implicit [1..1] (DefaultMultiplicityMember).
 	defaultMultiplicities map[*symbols.Symbol]*symbols.Symbol
@@ -306,6 +308,7 @@ func NewModel(resolver *resolve.Resolver) *Model {
 		ends:                   make(map[*symbols.Symbol][]connectorEnd),
 		chainTargets:           make(map[*symbols.Symbol]*symbols.Symbol),
 		flowEndChains:          make(map[flowEndKey]*symbols.Symbol),
+		recordedEndChains:      make(map[flowEndKey]*symbols.Symbol),
 		defaultMultiplicities:  make(map[*symbols.Symbol]*symbols.Symbol),
 		successionEnds:         make(map[*symbols.Symbol][]*symbols.Symbol),
 		flowEnds:               make(map[*symbols.Symbol][]*symbols.Symbol),
