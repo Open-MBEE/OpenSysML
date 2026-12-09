@@ -248,6 +248,7 @@ func (ids *ElementIDs) recordSendArguments(e *encoder, node ast.Node) {
 // recordStatementOperands records the expressions an action-body statement writes at its own slots
 // (encodeBehavior, encodeLoop), on the node written as the statement too (naming.NodeStatement), with their parts.
 func (ids *ElementIDs) recordStatementOperands(e *encoder, node ast.Node, subject rdf.Term) {
+	written := node
 	if usage, ok := node.(*ast.Usage); ok {
 		node = naming.NodeStatement(usage)
 		if usage.Terminates != nil {
@@ -269,6 +270,14 @@ func (ids *ElementIDs) recordStatementOperands(e *encoder, node ast.Node, subjec
 			target := ids.recordNodeParameter(e, n, subject, xTargetParameter, xTargetParameter)
 			feature := ids.recordNodeParameter(e, n, target, xTargetParameter+"."+xTargetFeature, xTargetFeature)
 			ids.recordNodeParameter(e, n, feature, xTargetParameter+"."+xTargetFeature+"."+xAccessedFeature, xAccessedFeature)
+			if base, links := ast.WrittenTarget(n.Target); len(links) > 0 {
+				if base != nil {
+					ids.recordOwnedExpression(e, base, target, pValue)
+				}
+				ids.recordAssignmentTarget(e, []ast.Node{written, n}, n.Target, links, subject)
+				ids.recordNodeParameterValue(e, n, n.Value, subject, xValueParameter)
+				return
+			}
 		}
 		record(xTarget, n.Target)
 		ids.recordNodeParameterValue(e, n, n.Value, subject, xValueParameter)
@@ -309,6 +318,33 @@ func (ids *ElementIDs) recordNodeParameter(e *encoder, statement ast.Node, owner
 func (ids *ElementIDs) recordNodeParameterValue(e *encoder, statement, value ast.Node, subject rdf.Term, slot string) {
 	if value != nil {
 		ids.recordOwnedExpression(e, value, ids.recordNodeParameter(e, statement, subject, slot, slot), pValue)
+	}
+}
+
+// recordAssignmentTarget records the written target of an assignment (assignmentTargetMember): the
+// Membership naming its feature at "ptarget", or the chain Feature it owns with its chainings.
+func (ids *ElementIDs) recordAssignmentTarget(e *encoder, statements []ast.Node, target ast.Node, links []*ast.QualifiedName, subject rdf.Term) {
+	written := e.ids.mintedNode(rdf.ExpressionIRI(subject, xTarget), subject, xTarget)
+	if len(links) == 1 && !ast.QualifiedNameHasChain(links[0]) {
+		for _, statement := range statements {
+			ids.recordPart(e, statement, "p"+xTarget, partIDs{membership: rdf.LocalName(written.Value)})
+		}
+		return
+	}
+	ids.byNode[target] = rdf.LocalName(written.Value)
+	ids.bySpan[spanKey{e.file.Name(), target.Span()}] = ids.byNode[target]
+	membership := rdf.LocalName(e.ids.minted(rdf.OwningMembershipIRIOf(written), written, rdf.OwningMembershipSuffix).Value)
+	ids.membershipByNode[target] = membership
+	ids.membershipBySpan[spanKey{e.file.Name(), target.Span()}] = membership
+	count := 0
+	for _, link := range links {
+		_, dotted, _ := expressionChainSlot(&ast.FeatureChainExpr{Member: link})
+		count += max(dotted, 1)
+	}
+	for i := 0; i < count; i++ {
+		position := fmt.Sprintf("fc%d", i)
+		chaining := e.ids.mintedNode(rdf.ExpressionIRI(written, position), written, position)
+		ids.recordPart(e, target, position, partIDs{element: rdf.LocalName(chaining.Value)})
 	}
 }
 

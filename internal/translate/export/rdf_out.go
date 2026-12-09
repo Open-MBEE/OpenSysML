@@ -1788,7 +1788,7 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 			// The `action` of an accept node is optional and the parser records it
 			// either way, so what the author wrote is read from the source.
 			e.graph.Add(subject, e.sysx(xDeclaredKeyword), rdf.String("accept"))
-		case n.Keyword == "" && !e.wroteKindKeyword(n):
+		case n.PerformKeywordImplied(), n.Keyword == "" && !e.wroteKindKeyword(n):
 			// A feature written with no kind keyword (`in x : Real;`) takes its kind
 			// from its owner; writing that kind's keyword back would declare more.
 			e.graph.Add(subject, e.sysx(xImplicitKind), rdf.Bool(true))

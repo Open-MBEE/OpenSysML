@@ -755,23 +755,11 @@ func (e *encoder) subjectFeatureChainValue(usage rdf.Term, target ast.Node, chai
 	e.graph.Add(expression, e.sysml(pElementID), rdf.String(rdf.LocalName(expression.Value)))
 	e.typed(expression, mFeatureReference)
 
-	chain := e.ids.mintedNode(rdf.ExpressionIRI(expression, "referent"), expression, "referent")
-	e.typed(chain, mFeature)
-	e.graph.Add(chain, e.sysml(pElementID), rdf.String(rdf.LocalName(chain.Value)))
 	var links []rdf.Term
 	for _, segment := range featureChainSegments(chainExpr) {
-		if qualifiedNameHasChain(segment) {
-			links = append(links, e.qualifiedChainReferences(segment)...)
-		} else {
-			links = append(links, e.reference(segment))
-		}
+		links = append(links, e.chainLinkReferences(segment)...)
 	}
-	e.featureChainings(chain, links)
-	membership := e.ids.minted(rdf.OwningMembershipIRIOf(chain), chain, rdf.OwningMembershipSuffix)
-	e.emitMembershipCore(membership, chain, expression, mOwningMembership, true)
-	e.graph.Add(expression, e.sysml(pOwnedRelationship), membership)
-	e.graph.Add(expression, e.sysml(pOwnedMembership), membership)
-	e.graph.Add(expression, e.sysml(pReferent), chain)
+	e.referentChain(expression, links)
 	e.resultParameter(expression)
 	return e.expressionOwnership(expression, usage, mFeatureValue)
 }
@@ -813,4 +801,26 @@ func (e *encoder) subjectParameters(subject rdf.Term, owner string, ownerSym *sy
 		}
 	}
 	return nil
+}
+
+// chainLinkReferences are the features one link of a feature chain names: one per dotted segment.
+func (e *encoder) chainLinkReferences(link *ast.QualifiedName) []rdf.Term {
+	if qualifiedNameHasChain(link) {
+		return e.qualifiedChainReferences(link)
+	}
+	return []rdf.Term{e.reference(link)}
+}
+
+// referentChain emits the chain Feature a FeatureReferenceExpression owns at `referent`,
+// chaining links in order.
+func (e *encoder) referentChain(expression rdf.Term, links []rdf.Term) {
+	chain := e.ids.mintedNode(rdf.ExpressionIRI(expression, "referent"), expression, "referent")
+	e.typed(chain, mFeature)
+	e.graph.Add(chain, e.sysml(pElementID), rdf.String(rdf.LocalName(chain.Value)))
+	e.featureChainings(chain, links)
+	membership := e.ids.minted(rdf.OwningMembershipIRIOf(chain), chain, rdf.OwningMembershipSuffix)
+	e.emitMembershipCore(membership, chain, expression, mOwningMembership, true)
+	e.graph.Add(expression, e.sysml(pOwnedRelationship), membership)
+	e.graph.Add(expression, e.sysml(pOwnedMembership), membership)
+	e.graph.Add(expression, e.sysml(pReferent), chain)
 }

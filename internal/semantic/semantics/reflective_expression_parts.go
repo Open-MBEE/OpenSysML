@@ -77,7 +77,27 @@ func expressionElementMetaclassName(sym *symbols.Symbol) string {
 	if isSatisfySubjectChainValue(sym) {
 		return "FeatureReferenceExpression"
 	}
+	if assignmentTargetLinks(sym) != nil {
+		return "Feature"
+	}
 	return expressionMetaclassName(sym.Decl)
+}
+
+// assignmentTargetLinks are the features the chain Feature an assignment owns as its written
+// target chains after its base, which the target parameter owns. Nil for any other element.
+func assignmentTargetLinks(sym *symbols.Symbol) []*ast.QualifiedName {
+	if sym == nil || sym.Expr == nil || sym.Expr.Role != symbols.ExpressionOperand || sym.Expr.Slot != "target" {
+		return nil
+	}
+	_, links := ast.WrittenTarget(sym.Decl)
+	return links
+}
+
+// namesAssignmentTarget reports an assignment target naming one feature, after its base where it
+// has one: the assignment owns a Membership to it, not a chain (SysML.xtext FeatureChainMember).
+func namesAssignmentTarget(target ast.Node) bool {
+	_, links := ast.WrittenTarget(target)
+	return len(links) == 1 && !ast.QualifiedNameHasChain(links[0])
 }
 
 // isSatisfySubjectChainValue reports a satisfy subject's `by a.b` value: a FeatureReferenceExpression
@@ -224,6 +244,10 @@ func (m *Model) specialFormParts(expr *symbols.Symbol, parts *expressionParts) b
 		parts.chain = m.expressionParameter(expr, symbols.ExpressionChainFeature, 0)
 		parts.chain.Expr.Slot = "referent"
 		parts.result = m.expressionParameter(expr, symbols.ExpressionResult, 0)
+		return true
+	}
+	if assignmentTargetLinks(expr) != nil {
+		// A written target is the chain Feature itself: it owns its chainings alone.
 		return true
 	}
 	return false
@@ -472,7 +496,7 @@ func (m *Model) expressionMemberships(sym *symbols.Symbol) []*symbols.Symbol {
 		return cached
 	}
 	journal(m, m.memberships, sym, sym.Decl)
-	if sym.Expr != nil && sym.Expr.Role == symbols.ExpressionChainFeature {
+	if sym.Expr != nil && sym.Expr.Role == symbols.ExpressionChainFeature || assignmentTargetLinks(sym) != nil {
 		out := m.chainFeatureMemberships(sym)
 		m.memberships[sym] = out
 		return out
@@ -548,8 +572,7 @@ func (m *Model) ownedExpressionMemberships(sym *symbols.Symbol) []*symbols.Symbo
 		out = appendOwningMembership(out, sym, value)
 	} else {
 		// A control action's parameter owns its value, then the feature an assignment's target nests.
-		if value := m.controlParameterValue(sym); value != nil && value.Expr.Slot != "target" {
-			// A chained target's base is owned by the chain the assignment writes whole.
+		if value := m.controlParameterValue(sym); value != nil {
 			out = appendOwningMembership(out, sym, value)
 		}
 		for _, feature := range m.accessFeatures(sym) {
@@ -1057,6 +1080,11 @@ func (m *Model) ExpressionChainFeature(expr *symbols.Symbol) *symbols.Symbol {
 func (m *Model) chainFeatureMemberships(chain *symbols.Symbol) []*symbols.Symbol {
 	owner := chain.Expr.Owner
 	_, links, _ := m.expressionChainOf(owner)
+	written := assignmentTargetLinks(chain) != nil
+	if written {
+		// An assignment's written target is its own chain, read where it is written.
+		owner, links = chain, assignmentTargetLinks(chain)
+	}
 	full := dottedChainName(owner.Decl)
 	path := m.subjectValuePath(owner, len(links))
 	var out []*symbols.Symbol

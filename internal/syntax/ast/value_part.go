@@ -186,6 +186,41 @@ func ReceiverChain(receiver Node) []*QualifiedName {
 	return links
 }
 
+// TargetChain splits a feature chain written as an assignment's target (`a.b.c`) into the
+// expression it starts from and the features chained onto it; links is nil for any other node.
+func TargetChain(target Node) (base Node, links []*QualifiedName) {
+	base = target
+	for {
+		chain, ok := base.(*FeatureChainExpr)
+		if !ok || chain.Member == nil {
+			break
+		}
+		links = append(links, chain.Member)
+		base = chain.Operand
+	}
+	for i, j := 0, len(links)-1; i < j; i, j = i+1, j-1 {
+		links[i], links[j] = links[j], links[i]
+	}
+	return base, links
+}
+
+// WrittenTarget splits an assignment's target into the expression its chain starts from, nil
+// for a name alone, and the features written after it; links is nil for any other target.
+func WrittenTarget(target Node) (base Node, links []*QualifiedName) {
+	if base, links = TargetChain(target); len(links) > 0 {
+		return base, links
+	}
+	switch t := target.(type) {
+	case *QualifiedName:
+		return nil, []*QualifiedName{t}
+	case *FeatureReference:
+		if t.Name != nil {
+			return nil, []*QualifiedName{t.Name}
+		}
+	}
+	return nil, nil
+}
+
 // QualifiedNameHasChain reports whether name reaches its element through a
 // dotted feature chain (`a.b`), which the metamodel owns as a chain feature.
 func QualifiedNameHasChain(name *QualifiedName) bool {

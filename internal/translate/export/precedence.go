@@ -9,6 +9,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 )
 
 // The forms of an expression, loosest binding first.
@@ -43,12 +44,15 @@ var infixBinding = map[string]int{
 // prefixOperators are the operator spellings written ahead of one operand.
 var prefixOperators = map[string]bool{"+": true, "-": true, "~": true, "not": true, "all": true}
 
-// A multiplicity bound is read above range precedence, so `..` stays the
-// separator of the bounds; every other position reads a whole expression.
+// A multiplicity bound is read above range precedence, so `..` stays the separator of the bounds, and
+// an assignment target's base is a primary; every other position reads a whole expression.
 func positionBinding(property string) int {
 	switch property {
 	case pLowerBound, pUpperBound:
 		return bindAdditive
+	case rdf.OpenSysML + xTargetBase:
+		// The chain an assignment's target references is written onto its base.
+		return bindPrimary
 	}
 	return bindConditional
 }
