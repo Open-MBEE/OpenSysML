@@ -105,6 +105,33 @@ func (m *Model) statementNodes(sym *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
+// StatementNodes are the anonymous action nodes sym owns that no scope registers (statementNodes):
+// the bare `if`, loop and succession statements its body writes, a conditional's branches, a loop's body.
+func (m *Model) StatementNodes(sym *symbols.Symbol) []*symbols.Symbol {
+	if m == nil || sym == nil {
+		return nil
+	}
+	return m.statementNodes(sym)
+}
+
+// StatementOwner is the owner of sym the scope table cannot name: the statement node owning a
+// synthesized node or what its body scope declares, the loop owning a loop body; nil for any other symbol.
+func (m *Model) StatementOwner(sym *symbols.Symbol) *symbols.Symbol {
+	if isLoopBody(sym) {
+		return sym.Expr.Owner
+	}
+	return m.statementOwner(sym)
+}
+
+// StatementNodeMetaclassName is the metaclass a statement node's statement fixes (`IfActionUsage`
+// for an `if`), which its symbol kind does not tell; "" for any other symbol.
+func StatementNodeMetaclassName(sym *symbols.Symbol) string {
+	if sym == nil || sym.Expr != nil || sym.Implicit != nil || !IsStatementNode(sym.Decl) {
+		return ""
+	}
+	return declaredMetaclassName(sym)
+}
+
 // writtenBranch is the element a branch of the conditional owner is written as, scoped in the
 // branch's namespace and owned by the conditional: the action declared there, or the `if` synthesized.
 func (m *Model) writtenBranch(owner *symbols.Symbol, scope *symbols.Scope, written ast.Node) *symbols.Symbol {

@@ -87,6 +87,9 @@ func MetamodelTypeNameOf(sym *symbols.Symbol) string {
 	if sym.DeclaresTransition() {
 		return "TransitionUsage"
 	}
+	if name := semantics.StatementNodeMetaclassName(sym); name != "" {
+		return name
+	}
 	if sym.Kind == symbols.SymbolPackage && symbols.IsLibraryPackage(sym) {
 		return "LibraryPackage"
 	}
