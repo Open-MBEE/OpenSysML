@@ -6,7 +6,9 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 const lintModel = `package P {
@@ -216,5 +218,25 @@ func TestWorkspaceUnusedDefinitionRecordDependsOnItsUsersAlone(t *testing.T) {
 	}
 	if spare {
 		t.Errorf("answerers = %v, want no document answering for the unused A::Spare", rec.Provenance.Answerers)
+	}
+	// The unanswered read is still a read: a later user of A::Spare must stale the record.
+	const spareRead = "\x00used-definitions/a.sysml\x00A::Spare"
+	if !slices.Contains(rec.Provenance.Reads.Names, spareRead) {
+		t.Fatalf("reads = %q, want the read about A::Spare", rec.Provenance.Reads.Names)
+	}
+	// The identity union reads every document, so judge the lint's read alone.
+	read := &libs.Provenance{Reads: resolve.Reads{Names: []string{spareRead}}}
+	valid := func() bool {
+		ws.mu.Lock()
+		defer ws.mu.Unlock()
+		return read.Valid(ws.sourcesLocked())
+	}
+	if !valid() {
+		t.Fatal("the read about A::Spare does not hold in the workspace it was taken from")
+	}
+	ws.Open("d.sysml", []byte(`package D { part s : A::Spare; }`), 1)
+	ws.DiagnosticsAll([]string{"a.sysml", "b.sysml", "c.sysml", "d.sysml"})
+	if valid() {
+		t.Error("the read about A::Spare held after d.sysml named it")
 	}
 }
