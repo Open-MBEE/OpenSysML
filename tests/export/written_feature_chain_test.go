@@ -121,7 +121,7 @@ func (s writtenChainShape) String() string {
 }
 
 // KerML 8.2.5.8.2: `d.c.n` is one FeatureChainExpression on `d` owning one Feature chaining c and n;
-// only `(d.c).n` applies a chain to a chain. An assignment's target expression has the same shape.
+// only `(d.c).n` applies a chain to a chain. An assignment's value has the same shape.
 func TestAPIJSONWrittenFeatureChainIsOneExpression(t *testing.T) {
 	document, err := convert.Convert("chains.sysml", []byte(writtenChains), convert.FormatSysML, convert.FormatAPIJSON)
 	if err != nil {
@@ -136,10 +136,7 @@ func TestAPIJSONWrittenFeatureChainIsOneExpression(t *testing.T) {
 			"<FeatureChainExpression> . P::N::n, P::M::m through OwningMembership",
 			"P::d . P::C::c through Membership",
 		},
-		"P::a": {
-			"P::d . P::C::c, P::N::n, P::M::m through OwningMembership",
-			"P::d . P::C::c, P::N::n, P::M::m through OwningMembership",
-		},
+		"P::a": {"P::d . P::C::c, P::N::n, P::M::m through OwningMembership"},
 	}
 	for owner, shapes := range want {
 		var texts []string
@@ -155,7 +152,49 @@ func TestAPIJSONWrittenFeatureChainIsOneExpression(t *testing.T) {
 	}
 }
 
-// The chain a written expression owns specializes Base::things (KerML 8.3.3.3
+// SysML 8.2.2.17.5: the assignment owns the chain of its written target as one Feature, beside
+// the one chain expression of its value, and its target parameter is bound to `d`.
+func TestAPIJSONAssignmentTargetChainBesideWrittenChain(t *testing.T) {
+	document, err := convert.Convert("chains.sysml", []byte(writtenChains), convert.FormatSysML, convert.FormatAPIJSON)
+	if err != nil {
+		t.Fatalf("to api-json: %v", err)
+	}
+	var elements []map[string]any
+	if err := json.Unmarshal(document, &elements); err != nil {
+		t.Fatalf("the api-json document does not parse: %v", err)
+	}
+	byID := elementsByID(elements)
+	var targets int
+	for _, chain := range chainFeatures(elements) {
+		assignment := byID[refID(chain["owner"])]
+		if assignment["@type"] != "AssignmentActionUsage" {
+			continue
+		}
+		targets++
+		var links []string
+		for _, id := range refIDs(chain["chainingFeature"]) {
+			links = append(links, byID[id]["qualifiedName"].(string))
+		}
+		if got := strings.Join(links, ", "); chain["@type"] != "Feature" || got != "P::C::c, P::N::n, P::M::m" {
+			t.Errorf("the assignment owns a %v chaining %s, want a Feature chaining c, n, m", chain["@type"], got)
+		}
+		var bound []string
+		for _, el := range elements {
+			if el["@type"] == "FeatureReferenceExpression" && refID(byID[refID(el["owner"])]["owner"]) == assignment["@id"] {
+				name, _ := byID[refID(el["referent"])]["qualifiedName"].(string)
+				bound = append(bound, name)
+			}
+		}
+		if got := strings.Join(bound, ", "); got != "P::d" {
+			t.Errorf("the assignment's parameters are bound to %q, want its target parameter to P::d alone", got)
+		}
+	}
+	if targets != 1 {
+		t.Errorf("%d chains owned by an assignment, want 1", targets)
+	}
+}
+
+// The chain a written expression or an assignment owns specializes Base::things (KerML 8.3.3.3
 // checkFeatureSpecialization); no chain held for an implied Subsetting does.
 func TestAPIJSONWrittenFeatureChainSpecializesThings(t *testing.T) {
 	opts := convert.Options{IncludeImplied: true}
@@ -175,10 +214,10 @@ func TestAPIJSONWrittenFeatureChainSpecializesThings(t *testing.T) {
 		for _, id := range refIDs(chain["ownedSpecialization"]) {
 			generals = append(generals, refID(byID[id]["general"]))
 		}
-		if byID[refID(chain["owner"])]["@type"] == "FeatureChainExpression" {
+		if owner := byID[refID(chain["owner"])]["@type"]; owner == "FeatureChainExpression" || owner == "AssignmentActionUsage" {
 			written++
 			if len(generals) != 1 || generals[0] != things {
-				t.Errorf("the chain %v a FeatureChainExpression owns specializes %v, want Base::things (%s) alone", chain["@id"], generals, things)
+				t.Errorf("the written chain %v specializes %v, want Base::things (%s) alone", chain["@id"], generals, things)
 			}
 			continue
 		}
@@ -212,8 +251,8 @@ func TestWrittenFeatureChainTurtleRoundTrip(t *testing.T) {
 			t.Errorf("the turtle does not state %q", want)
 		}
 	}
-	if got := strings.Count(string(turtle), "a sysml:FeatureChainExpression ;"); got != 7 {
-		t.Errorf("%d FeatureChainExpressions, want 7", got)
+	if got := strings.Count(string(turtle), "a sysml:FeatureChainExpression ;"); got != 6 {
+		t.Errorf("%d FeatureChainExpressions, want 6", got)
 	}
 	back, err := convert.Convert("m.ttl", withoutSourceText(t, turtle), convert.FormatTurtle, convert.FormatSysML)
 	if err != nil {
