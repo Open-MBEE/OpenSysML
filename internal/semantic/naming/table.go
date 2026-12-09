@@ -43,6 +43,9 @@ type Table struct {
 	declSym         map[ast.Node]*symbols.Symbol
 	model           *semantics.Model
 	file            *source.SourceFile
+	// document owns the root members named by position: the document's segment
+	// in a model of several documents (BuildInModel), and nothing otherwise.
+	document string
 }
 
 // PayloadCollision is the error of a flow payload identified as a body member
@@ -59,7 +62,19 @@ func (e *PayloadCollision) Error() string {
 // Build names every member of root. The identity table says which annotations
 // were consumed into element ids, which then take no position among members.
 func Build(file *source.SourceFile, root *ast.RootNamespace, model *semantics.Model, ids *identity.Table) (*Table, error) {
+	return build(file, root, model, ids, "")
+}
+
+// BuildInModel is Build for a document of a model of several: a root member named
+// by its position is named under its document (DocumentSegment), since the
+// position alone is one every document of the model has.
+func BuildInModel(file *source.SourceFile, root *ast.RootNamespace, model *semantics.Model, ids *identity.Table) (*Table, error) {
+	return build(file, root, model, ids, DocumentSegment(file.Name()))
+}
+
+func build(file *source.SourceFile, root *ast.RootNamespace, model *semantics.Model, ids *identity.Table, document string) (*Table, error) {
 	t := &Table{
+		document:          document,
 		FQN:               map[ast.Node]string{},
 		Positional:        map[ast.Node]string{},
 		Declared:          map[string]bool{},
@@ -179,18 +194,18 @@ func (t *Table) collectFrom(members []ast.Node, offset int, owner, position stri
 		declared, children := DeclaredNameAndMembers(node)
 		t.markTargetTransitions(node, children)
 		name := t.EffectiveName(node)
-		fqn := Qualify(owner, name, i)
+		fqn := t.qualify(owner, name, i)
 		if fqn == "" {
 			continue
 		}
 		// A member whose own name is taken is identified by its position.
 		if name.Named && t.Declared[fqn] {
-			fqn = Positional(owner, i)
+			fqn = t.positionalIn(owner, i)
 		}
 		t.FQN[node] = fqn
-		positional := Qualify(position, statedName(node, declared), i)
+		positional := t.qualify(position, statedName(node, declared), i)
 		if statedName(node, declared).Named && t.positionalTaken[positional] {
-			positional = Positional(position, i)
+			positional = t.positionalIn(position, i)
 		}
 		t.positionalTaken[positional] = true
 		if positional != fqn {
@@ -210,6 +225,22 @@ func (t *Table) collectFrom(members []ast.Node, offset int, owner, position stri
 		}
 	}
 	return nil
+}
+
+// qualify is Qualify, an unnamed root member named as positionalIn names it.
+func (t *Table) qualify(owner string, name Name, index int) string {
+	if !name.Named {
+		return t.positionalIn(owner, index)
+	}
+	return Qualify(owner, name, index)
+}
+
+// positionalIn is Positional, a root member's position taken under its document.
+func (t *Table) positionalIn(owner string, index int) string {
+	if owner == "" {
+		owner = t.document
+	}
+	return Positional(owner, index)
 }
 
 // absorbFinal records a final node the member after it, a succession targeting it, absorbs.

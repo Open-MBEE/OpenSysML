@@ -2515,7 +2515,9 @@ element, as a reference within one document does, and each document's root eleme
 `sysml`/`kerml` target for such a model is `failed_precondition`. A document with syntax errors is
 reported in `error` and `diagnostics`, as a single document is, and so is an element two documents
 both declare (`package P` in each), which one graph would merge into one. Ids are scope-qualified
-when the documents together declare more than one identity scope. The command line does the same
+when the documents together declare more than one identity scope, and an unnamed root element is
+addressed under its document (`@@a.sysml::@0`, the positional id `GetSymbol` and
+`GetElementProperties` read it by), since every document has a root at `@0`. The command line does the same
 for several files, to a file or standard output: `sysml a.sysml b.sysml -convert api-json`.
 
 `documents`, under the `convert_documents` capability, writes only some documents of such a model:

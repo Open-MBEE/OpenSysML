@@ -132,6 +132,48 @@ func Positional(owner string, index int) string {
 	return join(owner, fmt.Sprintf("@%d", index))
 }
 
+// documentMarker opens the segment that stands for a document. A declared name
+// opening with `@` is quoted (Segment) and a position is a decimal, so no other
+// segment opens with it.
+const documentMarker = "@@"
+
+// DocumentSegment is the segment standing for the document name as the owner of
+// its unnamed root members in a model of several documents, whose roots would
+// otherwise share the positions `@0`, `@1`, ... A `:` of the name is escaped,
+// with the escape character itself, so the segment holds no `::`.
+func DocumentSegment(name string) string {
+	var segment strings.Builder
+	segment.Grow(len(documentMarker) + len(name))
+	segment.WriteString(documentMarker)
+	for i := 0; i < len(name); i++ {
+		switch name[i] {
+		case '%':
+			segment.WriteString("%25")
+		case ':':
+			segment.WriteString("%3A")
+		default:
+			segment.WriteByte(name[i])
+		}
+	}
+	return segment.String()
+}
+
+// IsDocumentSegment reports a segment DocumentSegment spells.
+func IsDocumentSegment(segment string) bool {
+	return strings.HasPrefix(segment, documentMarker)
+}
+
+// Root is the root element a qualified identity sits under: its first segment,
+// or the first two where a document's segment owns an unnamed root member.
+func Root(qname string) string {
+	segment, rest, more := CutSegment(qname)
+	if !more || !IsDocumentSegment(segment) {
+		return segment
+	}
+	member, _, _ := CutSegment(rest)
+	return segment + "::" + member
+}
+
 func join(owner, segment string) string {
 	if owner == "" {
 		return segment

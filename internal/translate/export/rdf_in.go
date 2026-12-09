@@ -43,6 +43,9 @@ type element struct {
 	// trailing marks a result expression the graph gives no index: it follows
 	// every indexed member, as the grammar has it.
 	trailing bool
+	// address is the name the graph states for the element, which its id derives
+	// from; qname differs from it under a root seatDocumentRoots names.
+	address string
 	// qname is the element's sysml:qualifiedName: the mutable label a
 	// reference is written back as. Identity is the element id, not the name.
 	// An element stating none is named by its position, as the encoder names it.
@@ -932,6 +935,8 @@ func (d *decoder) build() ([]*element, error) {
 		}
 	}
 	sortByIndex(roots)
+	d.groupByDocument(roots)
+	seatDocumentRoots(roots)
 	for _, el := range order {
 		sortByIndex(el.children)
 	}
@@ -965,6 +970,7 @@ func (d *decoder) readElement(subject rdf.Term) (*element, error) {
 	el.indexStated = d.graph.HasProperty(subject, rdf.OpenSysML+xMemberIndex)
 	el.trailing = !el.indexStated && d.isResultExpression(el)
 	el.qname, _ = addressOf(d.graph, subject)
+	el.address = el.qname
 	if !el.indexStated && !el.trailing && d.statedNames[subject.Value] {
 		if n, ok := positionalIndex(d.graph, subject); ok {
 			el.memberIndex, el.positional = n, true
@@ -1936,6 +1942,50 @@ func (d *decoder) checkReachable(roots, all []*element) error {
 	return nil
 }
 
+// groupByDocument keeps the roots of each document of a model of several together
+// (sysx:sourceDocument), the documents in the order their first roots come and
+// each one's roots in the order they hold: a document's positions are its own, so
+// the roots of two are not interleaved by them.
+func (d *decoder) groupByDocument(roots []*element) {
+	rank := map[string]int{}
+	for _, root := range roots {
+		document, _ := d.graph.Lexical(rdf.IRI(root.iri), rdf.OpenSysML+xSourceDocument)
+		if _, seen := rank[document]; !seen {
+			rank[document] = len(rank)
+		}
+	}
+	if len(rank) < 2 {
+		return
+	}
+	sort.SliceStable(roots, func(i, j int) bool {
+		a, _ := d.graph.Lexical(rdf.IRI(roots[i].iri), rdf.OpenSysML+xSourceDocument)
+		b, _ := d.graph.Lexical(rdf.IRI(roots[j].iri), rdf.OpenSysML+xSourceDocument)
+		return rank[a] < rank[b]
+	})
+}
+
+// seatDocumentRoots names each root a model of several documents addressed under
+// its document (naming.DocumentSegment), and the elements under it, by the
+// position it takes among the roots written: the notation is one document, which
+// reads the root back by that position. Its address stays what its id derives from.
+func seatDocumentRoots(roots []*element) {
+	for i, root := range roots {
+		if document, _, under := naming.CutSegment(root.qname); under && naming.IsDocumentSegment(document) {
+			reseat(root, len(root.qname), naming.Positional("", i))
+		}
+	}
+}
+
+// reseat replaces the first prefix bytes of the name of el, and of every element under it, with seat.
+func reseat(el *element, prefix int, seat string) {
+	if len(el.qname) >= prefix {
+		el.qname = seat + el.qname[prefix:]
+	}
+	for _, child := range el.children {
+		reseat(child, prefix, seat)
+	}
+}
+
 // nameMembers scopes each member in its owner and names one the graph leaves
 // unnamed by its position, as the encoder names it when the notation is read
 // back, so that a reference it writes is keyed as it reads.
@@ -2375,8 +2425,8 @@ func (d *decoder) identityOf(el *element) []identityAnnotation {
 		}
 		out = append(out, identityAnnotation{d.identityMetaclass(identity.ProjectRefFQN), strings.Join(fields, " ")})
 	}
-	if el.declaredID || (!el.local && el.elementID != "" && el.elementID != rdf.EncodeElementID(el.qname) &&
-		!d.modeDerivedUUID(el.elementID, el.qname, d.rootQNameOf(el)) && !d.subactionMembershipID(el)) {
+	if el.declaredID || (!el.local && el.elementID != "" && el.elementID != rdf.EncodeElementID(el.address) &&
+		!d.modeDerivedUUID(el.elementID, el.address, d.rootOf(el).address) && !d.subactionMembershipID(el)) {
 		if !d.explicit && NormativeSubject(el.elementID, el.qname) {
 			d.implied++
 			return out
@@ -2450,30 +2500,30 @@ func (d *decoder) subactionMembershipID(el *element) bool {
 	if el.elementID == action.elementID+rdf.OwningMembershipSuffix {
 		return true
 	}
-	root := d.rootQNameOf(action)
+	root := d.rootOf(action).address
 	if action.qname == "" || root == "" {
 		return false
 	}
 	pkg := identity.NamespaceOf(rdf.Element + rdf.EncodeElementID(root))
-	return el.elementID == identity.DerivedID(pkg, rdf.EncodeElementID(action.qname)+rdf.OwningMembershipSuffix)
+	return el.elementID == identity.DerivedID(pkg, rdf.EncodeElementID(action.address)+rdf.OwningMembershipSuffix)
 }
 
-// rootQNameOf is the qualified name of the document root el sits under — the
-// outermost element of its ownership chain, dropping a transparent toolkit
-// Namespace wrapper when one wraps it. The qualified-name text cannot split
-// the root out itself: a quoted name may carry :: inside it.
-func (d *decoder) rootQNameOf(el *element) string {
+// rootOf is the document root el sits under — the outermost element of its
+// ownership chain, dropping a transparent toolkit Namespace wrapper when one
+// wraps it. The qualified-name text cannot split the root out itself: a quoted
+// name may carry :: inside it.
+func (d *decoder) rootOf(el *element) *element {
 	root := el
 	for root.owner != nil {
 		root = root.owner
 	}
 	if !d.transparentRoot(root) || el == root {
-		return root.qname
+		return root
 	}
 	for el.owner != root {
 		el = el.owner
 	}
-	return el.qname
+	return el
 }
 
 // head builds the declaration text up to the body or terminator, with the
