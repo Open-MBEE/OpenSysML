@@ -16,10 +16,10 @@ func (m *Model) statementNodes(sym *symbols.Symbol) []*symbols.Symbol {
 	if cached, ok := m.statementSymbols[sym]; ok {
 		return cached
 	}
-	// A conditional owns no scope of its own: its branches' bodies are scoped
-	// in the namespace the statement is written in.
+	// A conditional's branches' bodies are scoped in the namespace the statement is written in:
+	// the scope a bare `#M if …` has holds only its user keywords.
 	lookup := sym.Scope
-	if lookup == nil {
+	if _, conditional := sym.Decl.(*ast.IfActionNode); conditional || lookup == nil {
 		lookup = sym.OwnerScope
 	}
 	var out []*symbols.Symbol
