@@ -3008,8 +3008,8 @@ reader knows the record exists and what regenerates it.
 
 Every release is measured against the previous tag before it is cut: every benchmark on both
 revisions under `benchstat`, the startup and the memory of the stress profiles, with the candidate's
-head named. The `0.13.0` against `0.12.1` record (`performance-release-0.13.0-vs-0.12.1.md`,
-#2974) is the newest,
+head named. The `0.13.0` against `0.12.1` record
+(`performance-release-0.13.0-vs-0.12.1.md`, landed in #2974) is the newest,
 [performance-release-0.12.0-vs-0.11.0.md](performance-release-0.12.0-vs-0.11.0.md) the one
 before it,
 [performance-release-0.11.0-vs-0.10.1.md](performance-release-0.11.0-vs-0.10.1.md)
