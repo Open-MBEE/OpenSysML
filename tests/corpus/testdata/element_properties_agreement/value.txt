@@ -115,7 +115,7 @@ Feature::ownedSubsetting	3	export-57
 Feature::owningFeatureMembership	1	export-57
 Feature::owningType	1	export-56
 Feature::type	6	export-01
-FeatureChainExpression::targetFeature	28	export-10
+FeatureChainExpression::targetFeature	27	export-10
 FeatureChaining::chainingFeature	2	symbol-59
 FeatureChaining::relatedElement	2	symbol-59
 FeatureChaining::target	2	symbol-59
@@ -134,7 +134,7 @@ FeatureReferenceExpression::ownedFeatureMembership	13	symbol-53
 FeatureReferenceExpression::ownedMember	13	symbol-08
 FeatureReferenceExpression::ownedMembership	13	symbol-09
 FeatureReferenceExpression::ownedRelationship	13	symbol-03
-FeatureReferenceExpression::referent	10	export-56
+FeatureReferenceExpression::referent	8	export-56
 FeatureTyping::general	47	export-15
 FeatureTyping::ownedRelatedElement	1	export-06
 FeatureTyping::ownedRelationship	4	symbol-03
@@ -169,7 +169,7 @@ InvocationExpression::operand	15	symbol-52
 InvocationExpression::parameter	109	symbol-54
 ItemUsage::ownedRelationship	6	symbol-03
 ItemUsage::type	5	export-01
-Membership::memberElement	38	export-56
+Membership::memberElement	37	export-56
 Membership::ownedRelatedElement	4	export-06
 Membership::owningNamespace	55	symbol-69
 MembershipExpose::owningNamespace	86	symbol-69
@@ -239,7 +239,6 @@ OperatorExpression::ownedMembership	16	symbol-09
 OperatorExpression::ownedRelationship	16	symbol-03
 OperatorExpression::owner	11	export-57
 OperatorExpression::parameter	16	symbol-54
-OwningMembership::visibility	1	export-05
 Package::documentation	2	export-57
 Package::ownedElement	3	symbol-02
 ParameterMembership::memberName	16	symbol-85
@@ -342,7 +341,7 @@ RequirementConstraintMembership::memberName	2	export-69
 RequirementUsage::declaredName	27	symbol-01
 RequirementUsage::shortName	5	export-57
 RequirementVerificationMembership::memberShortName	5	export-57
-ReturnParameterMembership::visibility	57	export-05
+ReturnParameterMembership::visibility	56	export-05
 SatisfyRequirementUsage::ownedFeature	1	symbol-53
 SatisfyRequirementUsage::ownedFeatureMembership	1	symbol-53
 SendActionUsage::owner	3	export-56

@@ -7,6 +7,8 @@ import (
 	"sync"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
@@ -29,8 +31,11 @@ type Positional struct {
 	docs    func() []PositionalDocument
 	read    func(name string) ([]byte, error)
 	library map[string]bool
-	bySym   map[*symbols.Symbol]string
-	byName  map[string]*symbols.Symbol
+	// libraryResolver and libraryModel resolve the library documents deriveLibrary names.
+	libraryResolver *resolve.Resolver
+	libraryModel    *semantics.Model
+	bySym           map[*symbols.Symbol]string
+	byName          map[string]*symbols.Symbol
 }
 
 // NewPositional prepares the positional identities of the documents docs
@@ -65,9 +70,14 @@ func (p *Positional) derive() {
 }
 
 func (p *Positional) name(docs []naming.Document) {
-	bySym, _ := naming.PositionalIdentities(p.index, docs, func(sym *symbols.Symbol) bool {
-		return p.index.QualifiedIdentity(sym) != ""
-	})
+	p.keep(naming.PositionalIdentities(p.index, docs, p.identifies))
+}
+
+func (p *Positional) identifies(sym *symbols.Symbol) bool {
+	return p.index.QualifiedIdentity(sym) != ""
+}
+
+func (p *Positional) keep(bySym map[*symbols.Symbol]string, _ map[string]*symbols.Symbol) {
 	for sym, name := range bySym {
 		// A name the model's own documents already gave stays theirs.
 		if _, taken := p.byName[name]; taken {
@@ -100,7 +110,16 @@ func (p *Positional) deriveLibrary(doc string) {
 	if err != nil {
 		return
 	}
-	p.name([]naming.Document{{File: source.New(doc, content), Root: root, Scope: scope}})
+	// The library documents are named over one resolution, which every one of them reads the
+	// same, rather than each resolving what it refers to in the others again.
+	if p.libraryModel == nil {
+		p.libraryResolver = resolve.New(p.index)
+		p.libraryModel = semantics.NewModel(p.libraryResolver)
+		p.libraryResolver.SetModel(p.libraryModel)
+	}
+	p.libraryResolver.ResolveDocument(doc, root)
+	docs := []naming.Document{{File: source.New(doc, content), Root: root, Scope: scope}}
+	p.keep(naming.PositionalIdentitiesResolved(p.index, docs, p.libraryResolver, p.libraryModel, p.identifies))
 }
 
 // Of is the positional identity of sym, empty when it has none.
@@ -178,6 +197,19 @@ func (sc *Context) OwnIdentity(sym *symbols.Symbol) string {
 		}
 	}
 	return sc.Positional.Of(sym)
+}
+
+// identified reports whether Identity names sym, without spelling the name again once known.
+func (sc *Context) identified(sym *symbols.Symbol) bool {
+	if known, ok := sc.identifiedSyms[sym]; ok {
+		return known
+	}
+	known := sc.OwnIdentity(sym) != ""
+	if sc.identifiedSyms == nil {
+		sc.identifiedSyms = map[*symbols.Symbol]bool{}
+	}
+	sc.identifiedSyms[sym] = known
+	return known
 }
 
 // Lookup reads id the way a request without a lookup kind states it: a qualified name
