@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // Roles is how a rendering draws a case's actors and subjects: one node for
@@ -70,11 +71,24 @@ func (r Roles) check() error {
 	return nil
 }
 
-// roleKey tells one shared role from another: what the role is, its name as drawn and its type — the elements it
-// resolves to, or as written where none resolves, and the types it has from what it specializes.
+// roleTyping is the type of an actor or subject as RolesShared compares it: the declarations themselves, never
+// a name, since a qualified name, a heading and a spelling each stand for more than one declaration.
+type roleTyping struct {
+	// types are the declarations the role's typings resolve to, each once, or for a role with no typing
+	// those KerML 1.0 §8.3.3.3 derives as Feature::type from what it subsets or redefines.
+	types []*symbols.Symbol
+	// written are the role's typings no declaration answers, as written and sorted: one that does
+	// not resolve, and a `~` of a type that has no conjugate.
+	written []string
+}
+
+// roleKey tells one shared role from another: what the role is, its name as drawn and its type.
 type roleKey struct {
 	kind, name, typ string
 }
+
+// roleKeys numbers the declarations it meets, so a key holds a declaration's identity and no name of it.
+type roleKeys map[*symbols.Symbol]int
 
 // sharedRoleKind reports a node kind RolesShared draws once: an actor or a
 // subject. An objective is its own case's, and stays that case's node.
@@ -89,12 +103,13 @@ func (r *Rendering) sharingRoles(roles Roles) *Rendering {
 		return r
 	}
 	ofCase := r.caseRoles()
+	keys := roleKeys{}
 	seen := map[roleKey]bool{}
 	shared := false
 	var scan func(nodes []*Node)
 	scan = func(nodes []*Node) {
 		for _, node := range nodes {
-			if key, ok := sharedRoleKey(node); ok && ofCase[node.ID] {
+			if key, ok := keys.of(node); ok && ofCase[node.ID] {
 				shared = shared || seen[key]
 				seen[key] = true
 			}
@@ -114,7 +129,7 @@ func (r *Rendering) sharingRoles(roles Roles) *Rendering {
 	merge = func(nodes []*Node) []*Node {
 		left := nodes[:0]
 		for _, node := range nodes {
-			key, ok := sharedRoleKey(node)
+			key, ok := keys.of(node)
 			if !ok || !ofCase[node.ID] {
 				node.Children = merge(node.Children)
 				left = append(left, node)
@@ -231,40 +246,91 @@ func (r *Rendering) caseRoles() map[string]bool {
 	return ofCase
 }
 
-// sharedRoleKey is the key node is shared by, and whether it is a role
+// of is the key node is shared by, and whether it is a role
 // RolesShared may draw once: a named actor or subject with nothing drawn in it.
-func sharedRoleKey(node *Node) (roleKey, bool) {
+func (k roleKeys) of(node *Node) (roleKey, bool) {
 	if !sharedRoleKind(node.Kind) || node.Name == "" || node.NameSynthesized || node.StandIn ||
 		len(node.Children) > 0 || len(node.Ports) > 0 || len(node.Compartments) > 0 {
 		return roleKey{}, false
 	}
-	// The model's own types tell a role, since a heading inherits its typing and draws a conjugate
-	// as its port definition; a written type nothing resolves, or a node built without a model, keeps what is drawn.
-	typ := "written\x00" + node.Type
-	switch {
-	case len(node.roleTypes) > 0 && (node.Type == "" || len(node.Typings) > 0):
-		typ = "types\x00" + strings.Join(node.roleTypes, "\x00")
-	case len(node.Typings) > 0:
-		typ = "types\x00" + strings.Join(slices.Compact(slices.Sorted(slices.Values(node.Typings))), "\x00")
+	key := roleKey{kind: node.Kind, name: node.Name}
+	if node.role == nil {
+		// A node built without a model has only what is drawn.
+		key.typ = "drawn\x00" + node.Type + "\x00" + strings.Join(node.Typings, "\x00")
+		return key, true
 	}
-	return roleKey{kind: node.Kind, name: node.Name, typ: typ}, true
+	ids := make([]int, 0, len(node.role.types))
+	for _, typ := range node.role.types {
+		id, ok := k[typ]
+		if !ok {
+			id = len(k)
+			k[typ] = id
+		}
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	key.typ = fmt.Sprint("types", ids, "\x00", strings.Join(node.role.written, "\x00"))
+	return key, true
 }
 
-// typeRole records on an actor or subject node the types sym declares, or for one declaring none those KerML 1.0
-// §8.3.3.3 derives as Feature::type, so roles are told apart by their types whatever their headings draw.
+// typeRole records on an actor or subject node the type RolesShared compares.
 func (r *Renderer) typeRole(node *Node, sym *symbols.Symbol) {
-	if !sharedRoleKind(node.Kind) {
-		return
+	if sharedRoleKind(node.Kind) {
+		node.role = r.roleTyping(sym, map[*symbols.Symbol]bool{})
 	}
-	types := r.model.DeclaredTypes(sym)
-	if len(types) == 0 {
-		types = r.model.FeatureTypeSet(sym)
+}
+
+// roleTyping is the type of sym as RolesShared compares it: what its typings state; for a feature that only
+// redefines, what the features it redefines have; and else the types KerML 1.0 §8.3.3.3 derives.
+func (r *Renderer) roleTyping(sym *symbols.Symbol, seen map[*symbols.Symbol]bool) *roleTyping {
+	role := &roleTyping{}
+	seen[sym] = true
+	narrows := false
+	for _, rel := range viewRelationshipsOf(sym) {
+		narrows = narrows || rel != nil && rel.Kind != ast.RelRedefines
 	}
-	for _, typ := range types {
-		// Where it is declared tells a type from a namesake in an unnamed package, which has its qualified name.
-		node.roleTypes = append(node.roleTypes, fmt.Sprintf("%s\x01%s\x01%d", r.notationName(typ), typ.DocName, typ.DeclSpan.Offset))
+	redefined := r.model.DirectRedefinedFeatures(sym)
+	switch {
+	case r.statedTypes(role, sym):
+	case narrows || len(redefined) == 0:
+		role.types = r.model.FeatureTypeSet(sym)
+	default:
+		for _, feature := range redefined {
+			if seen[feature] {
+				continue
+			}
+			from := r.roleTyping(feature, seen)
+			for _, typ := range from.types {
+				if !slices.Contains(role.types, typ) {
+					role.types = append(role.types, typ)
+				}
+			}
+			role.written = append(role.written, from.written...)
+		}
 	}
-	// A definition named twice is one type.
-	slices.Sort(node.roleTypes)
-	node.roleTypes = slices.Compact(node.roleTypes)
+	slices.Sort(role.written)
+	role.written = slices.Compact(role.written)
+	return role
+}
+
+// statedTypes adds to role what sym's own typings state, and reports whether it has any.
+func (r *Renderer) statedTypes(role *roleTyping, sym *symbols.Symbol) (declares bool) {
+	for _, rel := range viewRelationshipsOf(sym) {
+		if rel == nil || rel.Kind != ast.RelTyping || rel.Target == nil {
+			continue
+		}
+		declares = true
+		target := r.model.TypingTarget(sym, rel)
+		if target != nil && !slices.Contains(role.types, target) {
+			role.types = append(role.types, target)
+		}
+		text := referenceText(rel.Target)
+		if rel.Conjugated {
+			text = "~" + text
+		}
+		if target == nil || rel.Conjugated && !target.IsConjugatedPortDefinition() {
+			role.written = append(role.written, text)
+		}
+	}
+	return declares
 }

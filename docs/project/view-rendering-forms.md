@@ -448,18 +448,31 @@ for a cleaner diagram: the actors that have the same name and the same type in s
 drawn as one node, and so are the subjects that do, every case keeping its own association to
 that node.
 
-Two roles are drawn as one only when they agree on all three of kind, name and type (the
-definitions the typing resolves to, so `User` in two packages is two types, and for a role that
-declares none the types it has from what it subsets or redefines, KerML 1.0 §8.3.3.3, so `actor
-user :> alice` and `actor user :> bob` are two nodes when `alice` and `bob` differ in type, and `actor w :
-User` and `actor w :> alice` are one when `alice` is a `User`). A role that declares a type is
-told by what it declares even when it also subsets something narrower, so `actor r : User` and
-`actor r : User :> erin` are one node though `erin` is an `Employee`, and neither is one with
-`actor r : Employee`; a role that declares none and redefines a role while subsetting something
-narrower has the narrower type. A port definition and its conjugate are two types, though both
-are headed with the one name. Two roles whose written type resolves to nothing are one node when
-the type is written alike, and such a role is never one with a role whose type resolves or that
-has none. An actor and a
+Two roles are drawn as one only when they agree on all three of kind, name and type. The type
+of a role is the set of declarations its typings resolve to, and two types are the same only when
+they are the same declaration: no name stands for a type, neither the one written, nor a qualified
+name, nor the name a heading draws. So `User` and an alias of it are one type, as are `Robot`
+imported, re-exported and qualified, and a type written twice is one; `User` in two packages is
+two types, as are a definition and a namesake that shadows it or that sits in an unnamed package
+beside or inside its own, a user definition and its library namesake, and a port definition and
+its conjugate, though both are headed with the one name. A role with several types is one with a
+role that has the same set, in any order.
+
+A role that declares a type is told by what it declares even when it also subsets something
+narrower, so `actor r : User` and `actor r : User :> erin` are one node though `erin` is an
+`Employee`, and neither is one with `actor r : Employee`. A role that declares none and only
+redefines has the type of the role it redefines, exactly as that role is told. Any other role
+that declares none has the types KerML 1.0 §8.3.3.3 derives for it: those of what it subsets, so
+`actor user :> alice` and `actor user :> bob` are two nodes when `alice` and `bob` differ in type,
+`actor w : User` and `actor w :> alice` are one when `alice` is a `User`, and a role that redefines
+a role while subsetting something narrower has the narrower type; or, reaching none, the library
+type its kind gives it, so `actor r` and `actor r : Parts::Part` are one.
+
+A typing that resolves to no declaration is told by how it is written, and only on the role that
+writes it or that only redefines that role: two roles whose unresolved typings are written alike,
+beside the same resolved ones, are one node, and such a role is never one with a role whose
+typings all resolve or that has none. A `~` on a type that has no conjugate is told the same way,
+so `subject r : ~User` is not one with `subject r : User`. An actor and a
 subject of one name stay two nodes, as do roles whose names or types differ. An objective is
 never shared, nor an unnamed role, nor one drawn with ports, members or compartment rows of its
 own. Only the roles of cases are shared, in whichever kind draws them — a case diagram, a mixed

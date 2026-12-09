@@ -391,9 +391,8 @@ type Node struct {
 	// Typings are the qualified names of the elements Type resolves to, in its
 	// order; a member of one is drawn as the type's own. Empty when none resolves.
 	Typings []string
-	// roleTypes are the qualified names and places of declaration of the types an actor or subject declares, or of those KerML
-	// derives from what it subsets or redefines when it declares none, sorted; RolesShared tells roles apart by them.
-	roleTypes []string
+	// role is what RolesShared tells an actor or subject by; nil on any other node and on one built without a model.
+	role *roleTyping
 	// shared marks the node RolesShared keeps for the roles of several cases; it stays a node under every folding.
 	shared bool
 	// Inherited marks a usage the node's owner does not declare — one it has through

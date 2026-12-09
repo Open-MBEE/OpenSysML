@@ -597,7 +597,12 @@ func TestSharedRolesFollowTheTypeRule(t *testing.T) {
 	part def User; part def Admin; part def Employee :> User;
 	part alice : User; part ann : User; part bob : Admin; part erin : Employee;
 	port def Plug; port def Socket;
-	package Q { part def User; }
+	package Q { part def User; part alice : User; package N { part def User; } }
+	alias Person for User; alias Jack for Plug;
+	package R { part def Robot; }
+	package S { public import R::*; }
+	import R::*;
+	part def Part; part zed : Missing;
 `
 	for _, row := range []struct {
 		name, a, b string
@@ -636,6 +641,29 @@ func TestSharedRolesFollowTheTypeRule(t *testing.T) {
 		{"unresolved and declared", "actor r : Missing;", "actor r : User;", 2},
 		{"unresolved and none", "actor r : Missing;", "actor r;", 2},
 		{"unresolved and subset", "actor r : Missing;", "actor r :> alice;", 2},
+		{"unresolved beside a declared type, and that type", "actor r : User, Missing;", "actor r : User;", 2},
+		{"unresolved beside a declared type, and the unresolved one", "actor r : User, Missing;", "actor r : Missing;", 2},
+		{"unresolved beside a declared type, in either order", "actor r : User, Missing;", "actor r : Missing, User;", 1},
+		{"unresolved and its conjugate", "subject r : Missing;", "subject r : ~Missing;", 2},
+		{"unresolved subset and none", "actor r :> nobody;", "actor r;", 1},
+		{"subset of an unresolved type, and that type written", "actor r :> zed;", "actor r : Missing;", 2},
+		{"subset of an unresolved type, and none", "actor r :> zed;", "actor r;", 1},
+		{"alias and its definition", "actor r : Person;", "actor r : User;", 1},
+		{"alias and a namesake of its definition", "actor r : Person;", "actor r : Q::User;", 2},
+		{"alias beside its definition, and the definition", "actor r : User, Person;", "actor r : User;", 1},
+		{"conjugates by an alias and by the definition", "subject r : ~Jack;", "subject r : ~Plug;", 1},
+		{"alias of a port and the port's conjugate", "subject r : Jack;", "subject r : ~Plug;", 2},
+		{"imported and qualified", "actor r : Robot;", "actor r : R::Robot;", 1},
+		{"re-exported and qualified", "actor r : S::Robot;", "actor r : R::Robot;", 1},
+		{"nested package by two paths", "actor r : Q::User;", "actor r : P::Q::User;", 1},
+		{"namesakes one package apart", "actor r : Q::User;", "actor r : Q::N::User;", 2},
+		{"shadowed by a definition of the case", "actor r : User;", "part def User; actor r : User;", 2},
+		{"subset namesake features of namesake types", "actor r :> alice;", "actor r :> Q::alice;", 2},
+		{"a user definition and its library namesake", "actor r : Part;", "actor r : Parts::Part;", 2},
+		{"library type by two paths", "actor r : Parts::Part;", "actor r : Parts::Part;", 1},
+		{"none and the library type its kind gives it", "actor r;", "actor r : Parts::Part;", 1},
+		{"conjugate of a definition that has none, and the definition", "subject r : ~User;", "subject r : User;", 2},
+		{"declared twice by a typing and its conjugate", "subject r : Plug, ~Plug;", "subject r : Plug;", 2},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			model := "package P {" + prelude + "\tuse case def A { " + row.a + " }\n\tuse case def B { " + row.b + " }\n}"
@@ -656,6 +684,14 @@ func TestSharedRolesFollowTheTypeRule(t *testing.T) {
 		{"redefined and narrowed by a typing", "actor r : User;", "actor :>> r : Employee;", 2},
 		{"redefined and narrowed by a subset", "actor r : User;", "actor :>> r :> erin;", 2},
 		{"redefined conjugate", "subject r : ~Plug;", "subject :>> r;", 1},
+		{"redefined, the redefined unresolved", "actor r : Missing;", "actor :>> r;", 1},
+		{"redefined with the unresolved typing again", "actor r : Missing;", "actor :>> r : Missing;", 1},
+		{"redefined by an alias of the same type", "actor r : User;", "actor :>> r : Person;", 1},
+		{"redefined, the redefined typed twice", "actor r : User, Admin;", "actor :>> r;", 1},
+		{"redefined and one of two types kept", "actor r : User, Admin;", "actor :>> r : User;", 2},
+		{"redefined, the redefined typed by a general and its special", "actor r : User, Employee;", "actor :>> r;", 1},
+		{"redefined, the redefined a conjugate of a definition that has none", "subject r : ~User;", "subject :>> r;", 1},
+		{"redefined and subsetting a feature of the same type", "actor r : User, Employee;", "actor :>> r :> erin;", 2},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			model := "package P {" + prelude + "\tuse case def A { " + row.base + " }\n\tuse case def B :> A { " + row.redefining + " }\n}"
@@ -704,4 +740,8 @@ func TestSharedRolesTellNamesakesOfUnnamedPackagesApart(t *testing.T) {
 			sharedRoleCount(t, fmt.Sprintf(prelude, row.b, row.a), row.want, 2)
 		})
 	}
+	t.Run("namesakes of two unnamed packages", func(t *testing.T) {
+		sharedRoleCount(t, "package P {\n\tpackage { part def User; use case def A { actor r : User; } }\n"+
+			"\tpackage { part def User; use case def B { actor r : User; } }\n}", 2, 2)
+	})
 }
