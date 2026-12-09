@@ -636,7 +636,7 @@ func (r *elementReader) refOf(element metamodel.Element) *pb.ElementRef {
 	if ref, ok := r.libraryMembershipRef(element); ok {
 		return ref
 	}
-	sym, element, ok := r.core.SymbolOf(element)
+	sym, element, ok := r.core.SymbolOfLocked(element)
 	if !ok {
 		ref := &pb.ElementRef{}
 		ref.Metaclass, _ = r.structure.Metaclass(element)

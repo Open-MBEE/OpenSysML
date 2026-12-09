@@ -86,9 +86,16 @@ func (r *Reader) Read(sym *symbols.Symbol, name string) (metamodel.Value, bool) 
 	return r.Property(element, class, definition)
 }
 
-// SymbolOf is the symbol standing for an element the evaluator answered with, and that element:
-// one of this structure's, or a symbol the evaluator named directly (a library feature's handle).
+// SymbolOf is SymbolOfLocked for a caller not holding Mu: filing a library symbol reads the model.
 func (r *Reader) SymbolOf(element metamodel.Element) (*symbols.Symbol, metamodel.Element, bool) {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	return r.SymbolOfLocked(element)
+}
+
+// SymbolOfLocked is, under Mu, the symbol standing for an element the evaluator answered with, and that
+// element: one of this structure's, or a symbol the evaluator named directly (a library feature's handle).
+func (r *Reader) SymbolOfLocked(element metamodel.Element) (*symbols.Symbol, metamodel.Element, bool) {
 	if sym, ok := r.Structure.SymbolOf(element); ok {
 		return sym, element, true
 	}
