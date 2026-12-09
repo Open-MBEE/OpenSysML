@@ -55,6 +55,23 @@ func TestReferenceReleasesNamesTheBundledRelease(t *testing.T) {
 	}
 }
 
+// TestReferenceAnswersBesideRunMeasurement checks that the flags that measure a run
+// may accompany a reference question: the answer is written, and so is the measurement.
+func TestReferenceAnswersBesideRunMeasurement(t *testing.T) {
+	binary := buildCLI(t)
+	got := referenceRunOf(t, binary, "", "-reference-lookup", "PartUsage", "-memstats")
+	wantReport(t, got, 0, "PartUsage")
+	if !strings.Contains(got.stderr, " wall, ") {
+		t.Errorf("stderr = %q, want the run's cost", got.stderr)
+	}
+	heap := filepath.Join(t.TempDir(), "heap.out")
+	got = referenceRunOf(t, binary, "", "-reference-releases", "-memprofile", heap)
+	// A build without profiling refuses the flag itself, which is not this refusal.
+	if strings.Contains(got.stderr, "asked alone") {
+		t.Errorf("-memprofile beside a reference question was refused:\n%s", got.output())
+	}
+}
+
 // TestReferenceLookupReadsTheBundledRelease checks that -reference-lookup answers a
 // metaclass, a property, an enumeration and a library declaration with their sources.
 func TestReferenceLookupReadsTheBundledRelease(t *testing.T) {

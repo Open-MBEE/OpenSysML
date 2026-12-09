@@ -2180,6 +2180,8 @@ malformed question (two of the three flags at once, `-reference-limit` without
 reference question (`-version`, `-metamodel-table`, `-o`: a reference question is asked alone)
 are all exit 2 with the reason on stderr and nothing on stdout. An answer that could not be
 written to stdout is exit 2 as well.
+The flags that measure a run (`-memstats`, `-cpuprofile`, `-memprofile`) ask for no other
+work, so they may accompany a reference question.
 
 ## Analysis engines
 

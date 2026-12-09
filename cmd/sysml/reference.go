@@ -63,12 +63,15 @@ func (r referenceRun) validate(args []string) error {
 	return nil
 }
 
+// measuresRun holds the flags that measure a run rather than ask it for work.
+var measuresRun = map[string]bool{"cpuprofile": true, "memprofile": true, "memstats": true}
+
 // unrelated names the first flag of the run that is no part of a reference question,
 // so that work asked for beside one is refused rather than left undone.
 func (r referenceRun) unrelated() string {
 	other := ""
 	flag.Visit(func(f *flag.Flag) {
-		if other == "" && !strings.HasPrefix(f.Name, "reference-") && f.Name != "cpuprofile" && f.Name != "memprofile" {
+		if other == "" && !strings.HasPrefix(f.Name, "reference-") && !measuresRun[f.Name] {
 			other = f.Name
 		}
 	})
