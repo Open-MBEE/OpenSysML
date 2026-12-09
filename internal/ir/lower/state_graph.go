@@ -512,8 +512,20 @@ func (g *StateGraph) noInitialState(region *ast.StateRegion, described string) e
 
 // ownTransitionEffects records, on every transition effect, the state whose
 // attributes it reads and writes: the state the transition leaves, or the one
-// declaring the pseudostate it leaves.
+// declaring the pseudostate it leaves, and for an entry transition the state
+// whose body it starts.
 func (g *StateGraph) ownTransitionEffects() {
+	for owner, entries := range g.EntryTransitions {
+		state := g.entryState(owner)
+		if state == nil {
+			continue
+		}
+		for _, entry := range entries {
+			for i := range entry.Effect {
+				entry.Effect[i].Owner = state
+			}
+		}
+	}
 	for source, transitions := range g.Transitions {
 		var state *ast.StateNode
 		switch s := source.(type) {
@@ -1893,8 +1905,10 @@ func isEntrySubaction(member ast.Node) bool {
 // startsAt records the state a bare completion transition out of the body's entry
 // action, or out of the `start` shot its state inherits (`first start then off;`),
 // starts the machine in, as `entry; then off;` does, and reports whether it did.
-// guard is the condition a `transition initial if c then off;` chooses it under.
-func (g *StateGraph) startsAt(decl, guard ast.Node, body transitionBody, source, target ast.Node) (bool, error) {
+// guard is the condition a `transition initial if c then off;` chooses it under,
+// and effect the transition whose `do` and body are performed as the machine starts,
+// nil for none.
+func (g *StateGraph) startsAt(decl, guard ast.Node, body transitionBody, source, target ast.Node, effect *ast.TransitionMember) (bool, error) {
 	if isNilEndpoint(source) || isNilEndpoint(target) {
 		return false, nil
 	}
@@ -1912,6 +1926,12 @@ func (g *StateGraph) startsAt(decl, guard ast.Node, body transitionBody, source,
 		return false, err
 	}
 	entryTransition := &EntryTransition{Decl: decl, Guard: guard, Scope: body.scope}
+	if effect != nil {
+		scope := symbols.TriggerScope(body.scope, effect)
+		if effects := transitionEffects(effect, scope, g.resolver, g.Exprs); len(effects) > 0 {
+			entryTransition.Scope, entryTransition.Effect = scope, effects
+		}
+	}
 	if err := addEntryTransitionTarget(g, entryTransition, vertex, body.entryOwner, body.scope); err != nil {
 		return false, err
 	}
@@ -2224,7 +2244,7 @@ func collectUsageTransitions(graph *StateGraph, n *ast.Usage, body transitionBod
 		// `succession first begin then off;` out of a named entry action names the
 		// state the machine starts in, not an edge (SysML 7.19.3).
 		if sourceVertex == nil {
-			starts, err := graph.startsAt(n, nil, body, source, target)
+			starts, err := graph.startsAt(n, nil, body, source, target, nil)
 			if err != nil || starts {
 				return err
 			}
@@ -2262,7 +2282,7 @@ func collectSuccessionEdge(graph *StateGraph, n *ast.SuccessionEdge, body transi
 	}
 
 	if sourceVertex == nil {
-		starts, err := graph.startsAt(n, nil, body, n.Source, n.Target)
+		starts, err := graph.startsAt(n, nil, body, n.Source, n.Target, nil)
 		if err != nil || starts {
 			return err
 		}
@@ -2295,8 +2315,8 @@ func collectTransitionMember(graph *StateGraph, n *ast.TransitionMember, body tr
 	}
 	// `transition initial then off;` out of the entry action names the
 	// state the machine starts in, not an edge between two vertices.
-	if n.Trigger == nil && len(n.Effect) == 0 {
-		starts, err := graph.startsAt(n, n.Guard, body, n.Source, n.Target)
+	if n.Trigger == nil {
+		starts, err := graph.startsAt(n, n.Guard, body, n.Source, n.Target, n)
 		if err != nil || starts {
 			return err
 		}

@@ -1072,6 +1072,10 @@ func (d *decoder) isNodeMembership(subject rdf.Term) bool {
 	}
 	member, _, _ := d.agreedObject(subject, "the node membership", "member",
 		pMemberElement, pOwnedMemberElement, pOwnedMemberFeature, pOwnedMemberParameter, pOwnedRelatedElement, pOwnedResultExpression)
+	// The chain an assignment owns as its written target is part of its head (assignmentTargetMember).
+	if metaclass == mOwningMembership && d.metaclass(owner) == mAssignment && d.graph.Has(rdf.Triple{Subject: owner, Predicate: rdf.OpenSysMLTerm(xTarget), Object: member}) {
+		return true
+	}
 	if MappingMembershipMemberIsElement(d.graph, subject, member) {
 		return false
 	}
@@ -3155,7 +3159,8 @@ func (d *decoder) usageHeadAs(el *element, kind ast.UsageKind, keyword string) (
 	// A `perform` or a state's `entry`/`do`/`exit` names the action it performs,
 	// declaring no name of its own (SysML.xtext PerformActionUsageDeclaration),
 	// as `event m.start` and `assert c` name an occurrence or a constraint.
-	referencing := referenceMemberKeyword(keyword) || keyword == "event" || asserted || variantReference
+	effectReference := keyword == "" && el.metaclass == mPerform && len(references) > 0 && d.effectMembership(el)
+	referencing := referenceMemberKeyword(keyword) || keyword == "event" || asserted || variantReference || effectReference
 	if referencing && len(identWords) > 0 && !asserted {
 		// `event e;` names the `e` it refers to; a declared `e` spells its kind
 		// keyword out (`event occurrence e;`), which the graph does not state.
@@ -4774,7 +4779,7 @@ func (d *decoder) chainsNames(el *element) ([]string, error) {
 	}) {
 		return d.referenceList(el, rdf.SysML+relationshipProperty[ast.RelChains])
 	}
-	parts, err := d.segmentsText(links, el)
+	parts, err := d.segmentsText(links, "", el)
 	if err != nil {
 		return nil, err
 	}

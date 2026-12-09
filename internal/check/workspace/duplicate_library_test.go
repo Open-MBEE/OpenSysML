@@ -180,3 +180,21 @@ func TestDuplicateLibrariesOrdersFindingsOnOneDocumentByUsedCopy(t *testing.T) {
 		}
 	}
 }
+
+// A loaded `library package` of a bundled library package's name replaces it, which the notice
+// reports: the two are not declared twice, and two loaded copies name the loaded one as used.
+func TestDuplicateLibrariesLeavesAReplacedLibraryPackageToTheNotice(t *testing.T) {
+	ws := model.NewWorkspace()
+	ws.Open("/ws/one.sysml", []byte("library package ScalarValues { attribute def Mine; }"), 1)
+	if got := ws.WorkspaceFindings(); len(got) != 1 || got[0].Diagnostic.Code != checkws.CodeLibraryReplaced {
+		t.Fatalf("one loaded library package of a bundled name: findings = %+v, want the notice alone", got)
+	}
+	ws.Open("/ws/two.sysml", []byte("library package ScalarValues { attribute def Mine; }"), 1)
+	got := declaredTwice(ws.WorkspaceFindings())
+	if len(got) != 1 {
+		t.Fatalf("two loaded copies: %d declared-twice findings, want 1: %+v", len(got), got)
+	}
+	if f := got[0]; f.Document != "/ws/two.sysml" || f.Used != "/ws/one.sysml" || f.Library {
+		t.Errorf("finding on %q (used %q), want the second loaded copy with the first used", f.Document, f.Used)
+	}
+}

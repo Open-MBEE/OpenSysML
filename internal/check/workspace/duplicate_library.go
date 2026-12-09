@@ -7,6 +7,7 @@ package workspace
 import (
 	"fmt"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 
@@ -31,8 +32,10 @@ type Finding struct {
 	// loaded from the library path) rather than one of the workspace's own,
 	// whose text the workspace does not hold.
 	Library bool
-	// Used is the document whose declarations references resolve to.
+	// Used is the document whose declarations references resolve to, or would but for Replaced.
 	Used string
+	// Replaced reports that a loaded package of each name replaces both copies, so neither is read.
+	Replaced bool
 	// Packages are the duplicated library packages, sorted.
 	Packages   []string
 	Diagnostic diag.Diagnostic
@@ -43,6 +46,7 @@ type duplicate struct {
 	name     string
 	used     *symbols.Symbol
 	shadowed []*symbols.Symbol // the declarations references do not reach, by document
+	replaced bool              // a loaded package of the name replaces these copies: none is read
 }
 
 // DuplicateLibraries reports the library packages the index holds more than one
@@ -87,21 +91,39 @@ func duplicateLibraries(idx *symbols.Index, displaced map[string]bool, standsFor
 	}
 	var dups []duplicate
 	for _, name := range order {
-		syms := byName[name]
-		used := usedDeclaration(idx, name, syms)
-		d := duplicate{name: name, used: used}
-		seen := map[string]bool{used.DocName: true}
-		for _, sym := range syms {
-			if !seen[sym.DocName] {
-				seen[sym.DocName] = true
-				d.shadowed = append(d.shadowed, sym)
+		library, loaded := apartFromReplaced(idx, name, byName[name], standsFor)
+		for i, syms := range [][]*symbols.Symbol{library, loaded} {
+			if len(syms) < 2 {
+				continue
 			}
-		}
-		if len(d.shadowed) > 0 {
-			dups = append(dups, d)
+			used := usedDeclaration(idx, name, syms)
+			d := duplicate{name: name, used: used, replaced: i == 0 && loaded != nil}
+			seen := map[string]bool{used.DocName: true}
+			for _, sym := range syms {
+				if !seen[sym.DocName] {
+					seen[sym.DocName] = true
+					d.shadowed = append(d.shadowed, sym)
+				}
+			}
+			if len(d.shadowed) > 0 {
+				dups = append(dups, d)
+			}
 		}
 	}
 	return group(idx, dups)
+}
+
+// apartFromReplaced splits the library's declarations of name from the loaded ones where a loaded
+// document declares the root too: the replacement is the notice's to report, each side's copies are not.
+func apartFromReplaced(idx *symbols.Index, name string, syms []*symbols.Symbol, standsFor map[string]string) (library, loadedOnes []*symbols.Symbol) {
+	bundled := func(sym *symbols.Symbol) bool {
+		return idx.IsLibraryDocument(sym.DocName) && !idx.LibraryDocumentOf(sym.DocName).StandIn && standsFor[sym.DocName] == ""
+	}
+	loaded := func(sym *symbols.Symbol) bool { return !bundled(sym) }
+	if !slices.ContainsFunc(idx.LookupQualified(name), loaded) {
+		return syms, nil
+	}
+	return slices.DeleteFunc(slices.Clone(syms), loaded), slices.DeleteFunc(slices.Clone(syms), bundled)
 }
 
 // usedDeclaration is the declaration of name a qualified reference resolves to:
@@ -120,7 +142,10 @@ func usedDeclaration(idx *symbols.Index, name string, syms []*symbols.Symbol) *s
 
 // treePair names the two trees a duplication lies in: what is left of each
 // document's path once the path the copies share is stripped.
-type treePair struct{ used, shadowed string }
+type treePair struct {
+	used, shadowed string
+	replaced       bool // the copies a loaded package replaces are a finding of their own
+}
 
 // grouped is one finding in the making: the duplicated packages of one tree pair.
 type grouped struct {
@@ -137,6 +162,7 @@ func group(idx *symbols.Index, dups []duplicate) []Finding {
 	for _, d := range dups {
 		for _, sh := range d.shadowed {
 			pair := treesOf(d.used.DocName, sh.DocName)
+			pair.replaced = d.replaced
 			g := groups[pair]
 			if g == nil {
 				g = &grouped{pair: pair, used: d.used.DocName, shadowed: sh}
@@ -168,6 +194,7 @@ func group(idx *symbols.Index, dups []duplicate) []Finding {
 			Document: g.shadowed.DocName,
 			Library:  idx.IsLibraryDocument(g.shadowed.DocName),
 			Used:     g.used,
+			Replaced: pair.replaced,
 			Packages: g.names,
 			Diagnostic: diag.Diagnostic{
 				Severity: diag.SeverityWarning,
@@ -198,8 +225,16 @@ func treesOf(used, shadowed string) treePair {
 }
 
 // message words the finding: what is declared twice, where both copies lie and
-// which one references resolve to.
+// which one references resolve to, or that a loaded package replaces both.
 func message(g *grouped) string {
+	if g.pair.replaced {
+		if len(g.names) == 1 {
+			return fmt.Sprintf("library package %s is declared both here and in %s; a loaded package %s replaces both, and neither is read",
+				g.names[0], g.used, g.names[0])
+		}
+		return fmt.Sprintf("%s declared both under %s and under %s; loaded packages of those names replace them, and neither copy is read",
+			packagesPhrase(g.names), treeName(g.pair.shadowed), treeName(g.pair.used))
+	}
 	if len(g.names) == 1 {
 		return fmt.Sprintf("library package %s is declared both here and in %s; references resolve to the declaration in %s, and this one is unused",
 			g.names[0], g.used, g.used)
