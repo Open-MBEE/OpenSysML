@@ -226,6 +226,8 @@ type Trigger struct {
 	Span source.Span
 	// SignalType, Subsets and Payload are an accept trigger's.
 	SignalType, Subsets, Payload string
+	// Event is the feature path of what an accept trigger subsets, "" for none.
+	Event string
 	// Operation and Parameters are a call trigger's.
 	Operation  string
 	Parameters []string
@@ -268,6 +270,7 @@ func triggerOf(node ast.Node) (Trigger, bool) {
 		} else {
 			form.Subsets = FeaturePath(t.Subsets)
 		}
+		form.Event = FeaturePath(t.Subsets)
 		if t.Payload != nil {
 			form.Payload, _ = ast.EffectiveName(t.Payload)
 			form.PayloadName = t.Payload.Ident.Name
