@@ -18,6 +18,7 @@ import java.util.TreeMap;
 import org.eclipse.emf.common.util.TreeIterator;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.emf.ecore.resource.Resource;
+import org.eclipse.emf.ecore.util.EcoreUtil;
 import org.omg.kerml.xtext.KerMLStandaloneSetup;
 import org.omg.sysml.io.SysMLUtil;
 import org.omg.sysml.lang.sysml.Element;
@@ -118,7 +119,11 @@ public final class ExportJSON extends SysMLUtil {
         // Run the pilot's model transformation first, as its validation does before an export,
         // adding the implied relationships as elements, which the differential compares with
         // this repository's; done up front because the traversal otherwise adds them while it
-        // iterates.
+        // iterates. Every reference is resolved before it: the added relationships stop a
+        // filtered import selecting, and a reference reached only through one would stay a proxy.
+        for (Input input : inputs) {
+            EcoreUtil.resolveAll(input.resource);
+        }
         transformAll(true);
         for (Input input : inputs) {
             String rel = display(input.file);
