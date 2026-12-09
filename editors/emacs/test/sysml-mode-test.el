@@ -986,8 +986,10 @@ It is skipped where `ssh' cannot say how it would log in."
            (ran (expand-file-name "ran" root))
            (exec-path nil)
            (compilation-buffer nil))
-      ;; Stands for `sysml': records where it ran and what it was given.
-      (sysml-test--executable tool "#!/bin/sh\n{ pwd; printf '%s\\n' \"$@\"; } > ran\n")
+      ;; Stands for `sysml': records where it ran and what it was given, under
+      ;; a name the test waits for only once the record is whole.
+      (sysml-test--executable
+       tool "#!/bin/sh\n{ pwd; printf '%s\\n' \"$@\"; } > ran.part && mv ran.part ran\n")
       (write-region "package Demo { action def Fly; }\n" nil model)
       (unwind-protect
           (progn
@@ -995,12 +997,15 @@ It is skipped where `ssh' cannot say how it would log in."
                   (sysml-run-element "action" "Demo::Fly" (list root)
                                      (let ((default-directory root))
                                        (sysml-find-tool nil root t))))
-            (sysml-test--wait (lambda () (file-exists-p ran)))
-            (should (equal (with-temp-buffer
-                             (insert-file-contents ran)
-                             (split-string (buffer-string) "\n" t))
-                           (list (directory-file-name (file-local-name root))
-                                 "-action" "Demo::Fly" (file-local-name root)))))
+            ;; The stub writes `ran' behind TRAMP's back, whose cache would
+            ;; keep an early poll's "no such file" for ten seconds.
+            (let ((remote-file-name-inhibit-cache t))
+              (sysml-test--wait (lambda () (file-exists-p ran)))
+              (should (equal (with-temp-buffer
+                               (insert-file-contents ran)
+                               (split-string (buffer-string) "\n" t))
+                             (list (directory-file-name (file-local-name root))
+                                   "-action" "Demo::Fly" (file-local-name root))))))
         (when (buffer-live-p compilation-buffer)
           (when-let* ((process (get-buffer-process compilation-buffer)))
             (delete-process process))
