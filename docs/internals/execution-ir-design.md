@@ -671,7 +671,9 @@ record keeps for identity and diagnostics (93: `Node`, `Decl`), and tree value t
 `ast.FeatureDirection`, `ast.LoopKind`). The step is split into four parts, each behavior-neutral:
 
 - **8a** (open). The action half of `exec/runtime` reads a flow's structure by id. A token's
-  path, the future footprints and a decision's common reach are keyed by `NodeID`; the executor
+  path and the future footprints are keyed by `NodeID`; a decision's common reach is walked by
+  id and still keyed by declaration, so two performances of one definition end each other's
+  decisions as before; the executor
   reads successions, bodies, flows, features, scopes, accepts, subflows and footprints through
   the 7a accessors and six added beside them (`NodeIDOf`, `DeclOf`, `StatementOrderOf`,
   `PerformedOf`, `MergedTypeOf`, `BindingFootprintOf`). Reads of a table of `ActionGraph` by
