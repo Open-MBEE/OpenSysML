@@ -74,9 +74,9 @@ type Core struct {
 	maxModels    int
 }
 
-// New builds a core server over the frozen standard-library snapshot.
+// New builds a core server over the standard library index the process shares (libs.SharedLibrary).
 func New() (*Core, error) {
-	index, library := libs.FrozenLibrary()
+	index, library := libs.SharedLibrary()
 	return NewWithLibrary(index, library, maxCachedModels)
 }
 

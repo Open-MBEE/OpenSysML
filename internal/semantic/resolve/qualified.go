@@ -332,7 +332,7 @@ func (r *Resolver) unresolved(scope *symbols.Scope, qn *ast.QualifiedName) {
 	}
 	msg := unresolvedReferencePrefix + qnText(qn)
 	var fixes []diag.Fix
-	if len(qn.Parts) == 1 && !qn.Global {
+	if len(qn.Parts) == 1 && !qn.Global && !r.Unhinted {
 		name := qn.Parts[0].Text
 		msg = r.unresolvedMessage(scope, name, qn)
 		fixes = r.unresolvedFixes(scope, name, qn)

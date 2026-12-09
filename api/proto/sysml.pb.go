@@ -18054,7 +18054,10 @@ type RenderViewRequest struct {
 	Link string `protobuf:"bytes,12,opt,name=link,proto3" json:"link,omitempty"`
 	// Where a graph form of a positioned view puts the nodes no layout places,
 	// as -render-unplaced names them: "" or "omit" (the default), or "strip".
-	Unplaced      string `protobuf:"bytes,13,opt,name=unplaced,proto3" json:"unplaced,omitempty"`
+	Unplaced string `protobuf:"bytes,13,opt,name=unplaced,proto3" json:"unplaced,omitempty"`
+	// How the actors and subjects of cases are drawn, as -render-roles names them: "" or "separate" (the default, a node for each role of each case) or
+	// "shared" (those with the same name and type in several cases as one node associated with each); another is INVALID_ARGUMENT. Needs render_view_roles.
+	Roles         string `protobuf:"bytes,14,opt,name=roles,proto3" json:"roles,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -18176,6 +18179,13 @@ func (x *RenderViewRequest) GetLink() string {
 func (x *RenderViewRequest) GetUnplaced() string {
 	if x != nil {
 		return x.Unplaced
+	}
+	return ""
+}
+
+func (x *RenderViewRequest) GetRoles() string {
+	if x != nil {
+		return x.Roles
 	}
 	return ""
 }
@@ -22711,7 +22721,7 @@ const file_sysml_proto_rawDesc = "" +
 	"\bmarkdown\x18\x01 \x01(\tR\bmarkdown\x12\x12\n" +
 	"\x04html\x18\x02 \x01(\tR\x04html\x12\x1a\n" +
 	"\basciidoc\x18\x04 \x01(\tR\basciidoc\x12\x1b\n" +
-	"\tfile_name\x18\x03 \x01(\tR\bfileName\"\xd2\x02\n" +
+	"\tfile_name\x18\x03 \x01(\tR\bfileName\"\xe8\x02\n" +
 	"\x11RenderViewRequest\x12\x1d\n" +
 	"\n" +
 	"model_hash\x18\x01 \x01(\tR\tmodelHash\x12\x12\n" +
@@ -22727,7 +22737,8 @@ const file_sysml_proto_rawDesc = "" +
 	" \x01(\tR\x05lines\x12\x1c\n" +
 	"\tdirection\x18\v \x01(\tR\tdirection\x12\x12\n" +
 	"\x04link\x18\f \x01(\tR\x04link\x12\x1a\n" +
-	"\bunplaced\x18\r \x01(\tR\bunplaced\"\xdc\x03\n" +
+	"\bunplaced\x18\r \x01(\tR\bunplaced\x12\x14\n" +
+	"\x05roles\x18\x0e \x01(\tR\x05roles\"\xdc\x03\n" +
 	"\x12RenderViewResponse\x12\x12\n" +
 	"\x04view\x18\x01 \x01(\tR\x04view\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x16\n" +

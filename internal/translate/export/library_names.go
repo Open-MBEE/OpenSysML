@@ -69,7 +69,7 @@ func libraryDocument(roots []*element) string {
 // read over the library alone in the language it was parsed as (see identity.LibraryVersion).
 func documentLibrary(file *source.SourceFile, root *ast.RootNamespace) string {
 	idx := libs.NewModelIndex()
-	if !identity.LibraryCatalog(idx).NamesEveryRoot(root) {
+	if !identity.LibraryNamesEveryRoot(idx, root) {
 		return ""
 	}
 	name := file.Name()

@@ -3700,6 +3700,9 @@ message RenderViewRequest {
   // Where a graph form of a positioned view puts the nodes no layout places,
   // as -render-unplaced names them: "" or "omit" (the default), or "strip".
   string unplaced = 13;
+  // How the actors and subjects of cases are drawn, as -render-roles names them: "" or "separate" (the default, a node for each role of each case) or
+  // "shared" (those with the same name and type in several cases as one node associated with each); another is INVALID_ARGUMENT. Needs render_view_roles.
+  string roles = 14;
 }
 
 // RenderViewResponse carries all machine-readable fields of the rendering.

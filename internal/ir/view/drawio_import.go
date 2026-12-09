@@ -692,6 +692,22 @@ func (f *DrawioFile) namesViews() bool {
 	return slices.ContainsFunc(f.Cells, func(cell DrawioCell) bool { return cell.View != "" })
 }
 
+// roles is the role drawing the file records it was exported with, the default's when its record
+// names none; empty when the file records no render options.
+func (f *DrawioFile) roles() Roles {
+	if f.Render == "" {
+		return ""
+	}
+	for _, option := range strings.Fields(f.Render) {
+		if name, ok := strings.CutPrefix(option, "roles="); ok {
+			if roles, ok := ParseRoles(name); ok {
+				return roles
+			}
+		}
+	}
+	return RolesSeparate
+}
+
 // renderOptions is the one record of render options the page's semantic cells agree on,
 // the page's own when it has none left.
 func (f *DrawioFile) renderOptions() string {

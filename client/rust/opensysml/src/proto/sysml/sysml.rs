@@ -4698,6 +4698,10 @@ pub struct RenderViewRequest {
     /// as -render-unplaced names them: "" or "omit" (the default), or "strip".
     #[prost(string, tag="13")]
     pub unplaced: ::prost::alloc::string::String,
+    /// How the actors and subjects of cases are drawn, as -render-roles names them: "" or "separate" (the default, a node for each role of each case) or
+    /// "shared" (those with the same name and type in several cases as one node associated with each); another is INVALID_ARGUMENT. Needs render_view_roles.
+    #[prost(string, tag="14")]
+    pub roles: ::prost::alloc::string::String,
 }
 /// RenderViewResponse carries all machine-readable fields of the rendering.
 #[derive(Clone, PartialEq, ::prost::Message)]

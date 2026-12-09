@@ -391,6 +391,10 @@ type Node struct {
 	// Typings are the qualified names of the elements Type resolves to, in its
 	// order; a member of one is drawn as the type's own. Empty when none resolves.
 	Typings []string
+	// role is what RolesShared tells an actor or subject by; nil on any other node and on one built without a model.
+	role *roleTyping
+	// shared marks the node RolesShared keeps for the roles of several cases; it stays a node under every folding.
+	shared bool
 	// Inherited marks a usage the node's owner does not declare — one it has through
 	// typing, subclassification or subsetting — drawn under the owner as the type's own:
 	// the notation prefixes its name with `^`, and a folding that hides it hides nothing

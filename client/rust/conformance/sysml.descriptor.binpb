@@ -1,5 +1,5 @@
 
-¿ÿ
+Â‚
 sysml.protosysml"à
 Verdict
 kind (	Rkind
@@ -1511,7 +1511,7 @@ documentId
 markdown (	Rmarkdown
 html (	Rhtml
 asciidoc (	Rasciidoc
-	file_name (	RfileName"Ò
+	file_name (	RfileName"è
 RenderViewRequest
 
 model_hash (	R	modelHash
@@ -1527,7 +1527,8 @@ model_hash (	R	modelHash
  (	Rlines
 	direction (	R	direction
 link (	Rlink
-unplaced (	Runplaced"Ü
+unplaced (	Runplaced
+roles (	Rroles"Ü
 RenderViewResponse
 view (	Rview
 kind (	Rkind
@@ -1892,8 +1893,8 @@ RenderView.sysml.RenderViewRequest.sysml.RenderViewResponseG
 
 ImportData.sysml.ImportDataRequest.sysml.ImportDataResponseJ
 ImportDiagram.sysml.ImportDiagramRequest.sysml.ImportDiagramResponseM
-CompareResults.sysml.CompareResultsRequest.sysml.CompareResultsResponseB*Z(github.com/Open-MBEE/OpenSysML/api/protoJØá
-  Ş 
+CompareResults.sysml.CompareResultsRequest.sysml.CompareResultsResponseB*Z(github.com/Open-MBEE/OpenSysML/api/protoJÅä
+  á 
 
   
 
@@ -14570,7 +14571,7 @@ K
 
 »É
 [
-¼Í öL RenderViewRequest names a declared view or targeted pseudo-view to render.
+¼Í ùL RenderViewRequest names a declared view or targeted pseudo-view to render.
 
 
 ¼Í
@@ -14712,2188 +14713,2198 @@ W
 ¼õ	
 
 ¼õ
+º
+¼øª How the actors and subjects of cases are drawn, as -render-roles names them: "" or "separate" (the default, a node for each role of each case) or
+ "shared" (those with the same name and type in several cases as one node associated with each); another is INVALID_ARGUMENT. Needs render_view_roles.
+
+
+¼ø
+
+¼ø	
+
+¼ø
 Y
-½ù ‘J RenderViewResponse carries all machine-readable fields of the rendering.
+½ü ”J RenderViewResponse carries all machine-readable fields of the rendering.
 
 
-½ù
+½ü
 
-½ ú
+½ ı
 
-½ ú
+½ ı
 
-½ ú	
+½ ı	
 
-½ ú
+½ ı
 
-½û
+½ş
 
-½û
+½ş
 
-½û	
+½ş	
 
-½û
+½ş
 
-½ü
+½ÿ
 
-½ü
+½ÿ
 
-½ü	
+½ÿ	
 
-½ü
+½ÿ
 „
-½ÿ u Nodes are flattened with parents before children; each node is listed once,
+½‚ u Nodes are flattened with parents before children; each node is listed once,
  and ids are unique within a rendering.
 
 
-½ÿ
+½‚
 
 
-½ÿ
+½‚
 
-½ÿ
+½‚
 
-½ÿ
+½‚
 
-½€ 
+½ƒ 
 
-½€
-
-
-½€
-
-½€
-
-½€
-
-½
-
-½
+½ƒ
 
 
-½
+½ƒ
 
-½
+½ƒ
 
-½
+½ƒ
 
-½‚
+½„
 
-½‚
+½„
 
 
-½‚
+½„
 
-½‚
+½„
 
-½‚
+½„
+
+½…
+
+½…
+
+
+½…
+
+½…
+
+½…
 6
-½„' Unset when the view states no canvas.
+½‡' Unset when the view states no canvas.
 
 
-½„
+½‡
 
-½„
+½‡
 
-½„
+½‡
 
-½… 
+½ˆ 
 
-½…
-
-
-½…
-
-½…
-
-½…
-
-½	†
-
-½	†
+½ˆ
 
 
-½	†
+½ˆ
 
-½	†
+½ˆ
 
-½	†
+½ˆ
+
+½	‰
+
+½	‰
+
+
+½	‰
+
+½	‰
+
+½	‰
 I
 ½
-ˆ: The optional notation elements drawn, in registry order.
+‹: The optional notation elements drawn, in registry order.
 
 
 ½
-ˆ
+‹
 
 
 ½
-ˆ
+‹
 
 ½
-ˆ
+‹
 
 ½
-ˆ
+‹
 Z
-½ŠK The view frame round a graph-shaped rendering; unset for a frameless one.
+½K The view frame round a graph-shaped rendering; unset for a frameless one.
 
 
-½Š
+½
 
-½Š
+½
 
-½Š
+½
 ­
-½ The rendering written in RenderViewRequest.form, byte for byte what the CLI's
+½ The rendering written in RenderViewRequest.form, byte for byte what the CLI's
  -render writes at no particular width; empty when the request names no form.
 
 
-½
+½
 
-½	
+½	
 
-½
+½
 ‘
-½) A QVTSView::QueryResult view's query, source, outcome and provenance, in that
+½“) A QVTSView::QueryResult view's query, source, outcome and provenance, in that
  order, above its rows; empty for any other view.
 
 
-½
+½“
 
 
-½
+½“
 
-½#
+½“#
 
-½&(
+½“&(
 [
-¾” —L RenderHeaderField is one stated attribute of a QVTSView::QueryResult view.
+¾— šL RenderHeaderField is one stated attribute of a QVTSView::QueryResult view.
 
 
-¾”
+¾—
 
-¾ •
+¾ ˜
 
-¾ •
+¾ ˜
 
-¾ •	
+¾ ˜	
 
-¾ •
+¾ ˜
 
-¾–
+¾™
 
-¾–
+¾™
 
-¾–	
+¾™	
 
-¾–
+¾™
 ò
-¿œ ¢â RenderFrame is the view frame of SysML v2 Â§8.2.3.26: the name compartment's
+¿Ÿ ¥â RenderFrame is the view frame of SysML v2 Â§8.2.3.26: the name compartment's
  name and view definition, and the lines of the three information
  compartments (exposes top right, filters bottom left, annotations bottom right).
 
 
-¿œ
+¿Ÿ
 
-¿ 
+¿  
 
-¿ 
+¿  
 
-¿ 	
+¿  	
 
-¿ 
+¿  
 
-¿
+¿¡
 
-¿
+¿¡
 
-¿	
+¿¡	
 
-¿
+¿¡
 
-¿Ÿ
+¿¢
 
-¿Ÿ
-
-
-¿Ÿ
-
-¿Ÿ
-
-¿Ÿ
-
-¿ 
-
-¿ 
+¿¢
 
 
-¿ 
+¿¢
 
-¿ 
+¿¢
 
-¿ 
+¿¢
 
-¿¡"
+¿£
 
-¿¡
+¿£
 
 
-¿¡
+¿£
 
-¿¡
+¿£
 
-¿¡ !
+¿£
+
+¿¤"
+
+¿¤
+
+
+¿¤
+
+¿¤
+
+¿¤ !
 C
-À¥ Ç4 RenderNode is one flattened node of the rendering.
+À¨ Ê4 RenderNode is one flattened node of the rendering.
 
 
-À¥
+À¨
 
-À ¦
+À ©
 
-À ¦
+À ©
 
-À ¦	
+À ©	
 
-À ¦
+À ©
 
-À§
+Àª
 
-À§
+Àª
 
-À§	
+Àª	
 
-À§
+Àª
 
-À¨
+À«
 
-À¨
+À«
 
-À¨	
+À«	
 
-À¨
+À«
 
-À©
+À¬
 
-À©
+À¬
 
-À©
+À¬
 
-À©
+À¬
 
-Àª
+À­
 
-Àª
+À­
 
-Àª	
+À­	
 
-Àª
+À­
 
-À«
+À®
 
-À«
+À®
 
-À«	
+À®	
 
-À«
+À®
 
-À¬
+À¯
 
-À¬
+À¯
 
-À¬	
+À¯	
 
-À¬
+À¯
 
-À­
+À°
 
-À­
+À°
 
-À­
+À°
 
-À­
+À°
 
-À®
+À±
 
-À®
+À±
 
-À®	
+À±	
 
-À®
+À±
 
-À	¯!
+À	²!
 
-À	¯
+À	²
 
 
-À	¯
+À	²
 
-À	¯
+À	²
 
-À	¯ 
+À	² 
 
 À
-°
+³
 
 À
-°
+³
 
 À
-°
+³
 
 À
-°
+³
 j
-À²[ Unset when no layout annotates the node; unplaced when the layout only folds or hides it.
+Àµ[ Unset when no layout annotates the node; unplaced when the layout only folds or hides it.
 
 
-À²
+Àµ
 
-À²
+Àµ
 
-À²
+Àµ
 
-À³
+À¶
 
-À³
+À¶
 
-À³
+À¶
 
-À³
+À¶
 œ
-À¶Œ The compartment of the parent node this node is drawn as a row of
+À¹Œ The compartment of the parent node this node is drawn as a row of
  ("attributes", "parts", "ports", ...); unset for a node drawn as a box.
 
 
-À¶
+À¹
 
-À¶	
+À¹	
 
-À¶
+À¹
 Û
-ÀºË The owner the node is drawn or listed under has the usage through typing,
+À½Ë The owner the node is drawn or listed under has the usage through typing,
  subclassification or subsetting rather than declares it; the notation
  prefixes its name with `^`. `name` stays the bare name.
 
 
-Àº
+À½
 
-Àº
+À½
 
-Àº
+À½
 õ
-À¾å Set on an item box drawn on a connection line (a flow, succession flow or
+ÀÁå Set on an item box drawn on a connection line (a flow, succession flow or
  message whose ends are the connection's): "right" when the item goes toward
  the line's second end, "left" toward its first. Empty for every other node.
 
 
-À¾
+ÀÁ
 
-À¾	
+ÀÁ	
 
-À¾
+ÀÁ
 c
-ÀÀT The state's substates run in parallel; a label writes Â«parallelÂ» under the name.
+ÀÃT The state's substates run in parallel; a label writes Â«parallelÂ» under the name.
 
 
-ÀÀ
+ÀÃ
 
-ÀÀ
+ÀÃ
 
-ÀÀ
+ÀÃ
 
-ÀÃ The element's EffectiveID, the id a written form's {id} anchor carries.
+ÀÆ The element's EffectiveID, the id a written form's {id} anchor carries.
  Empty when no element declares it; `id` is local to this rendering.
 
 
-ÀÃ
+ÀÆ
 
-ÀÃ	
+ÀÆ	
 
-ÀÃ
+ÀÆ
 ¾
-ÀÆ® The notation outline derived from the node's metaclass: "rectangle", "rounded",
+ÀÉ® The notation outline derived from the node's metaclass: "rectangle", "rounded",
  "stadium", "actor", "note", "diamond", "circle", "ring", "cross", "bar", "history", "item".
 
 
-ÀÆ
+ÀÉ
 
-ÀÆ	
+ÀÉ	
 
-ÀÆ
+ÀÉ
 B
-ÁÊ Ô3 RenderPort is a feature drawn on a node's border.
+ÁÍ ×3 RenderPort is a feature drawn on a node's border.
 
 
-ÁÊ
+ÁÍ
 
-Á Ë
+Á Î
 
-Á Ë
+Á Î
 
-Á Ë	
+Á Î	
 
-Á Ë
+Á Î
 
-ÁÌ
+ÁÏ
 
-ÁÌ
+ÁÏ
 
-ÁÌ	
+ÁÏ	
 
-ÁÌ
+ÁÏ
 
-ÁÍ
+ÁĞ
 
-ÁÍ
+ÁĞ
 
-ÁÍ	
+ÁĞ	
 
-ÁÍ
+ÁĞ
 
-ÁÎ
+ÁÑ
 
-ÁÎ
+ÁÑ
 
-ÁÎ	
+ÁÑ	
 
-ÁÎ
+ÁÑ
 u
-ÁĞf The node's owner has the port from its type rather than declares it; drawn with a `^` before `name`.
+ÁÓf The node's owner has the port from its type rather than declares it; drawn with a `^` before `name`.
 
 
-ÁĞ
+ÁÓ
 
-ÁĞ
+ÁÓ
 
-ÁĞ
+ÁÓ
 y
-ÁÓj The feature's EffectiveID, as in a written form's {id} anchor.
+ÁÖj The feature's EffectiveID, as in a written form's {id} anchor.
  Empty when no element declares the port.
 
 
-ÁÓ
+ÁÖ
 
-ÁÓ	
+ÁÖ	
 
-ÁÓ
+ÁÖ
 Q
-Â× åB RenderEdge joins two rendered nodes and may connect their ports.
+ÂÚ èB RenderEdge joins two rendered nodes and may connect their ports.
 
 
-Â×
+ÂÚ
 
-Â Ø
+Â Û
 
-Â Ø
+Â Û
 
-Â Ø	
+Â Û	
 
-Â Ø
+Â Û
 
-ÂÙ
+ÂÜ
 
-ÂÙ
+ÂÜ
 
-ÂÙ	
+ÂÜ	
 
-ÂÙ
+ÂÜ
 
-ÂÚ
+Âİ
 
-ÂÚ
+Âİ
 
-ÂÚ	
+Âİ	
 
-ÂÚ
+Âİ
 
-ÂÛ
+ÂŞ
 
-ÂÛ
+ÂŞ
 
-ÂÛ	
+ÂŞ	
 
-ÂÛ
+ÂŞ
 
-ÂÜ
+Âß
 
-ÂÜ
+Âß
 
-ÂÜ	
+Âß	
 
-ÂÜ
+Âß
 
-Âİ
+Âà
 
-Âİ
+Âà
 
-Âİ	
+Âà	
 
-Âİ
+Âà
 
-ÂŞ
+Âá
 
-ÂŞ
+Âá
 
-ÂŞ	
+Âá	
 
-ÂŞ
+Âá
 
-Âß
+Ââ
 
-Âß
+Ââ
 
-Âß
+Ââ
 
-Âß
+Ââ
 
-Âà!
+Âã!
 
-Âà
+Âã
 
 
-Âà
+Âã
 
-Âà
+Âã
 
-Âà 
+Âã 
 
-Â	á
+Â	ä
 
-Â	á
+Â	ä
 
-Â	á
+Â	ä
 
-Â	á
+Â	ä
 |
 Â
-äm The connection's EffectiveID, as in a written form's {id} anchor.
+çm The connection's EffectiveID, as in a written form's {id} anchor.
  Empty when no element declares the edge.
 
 
 Â
-ä
+ç
 
 Â
-ä	
+ç	
 
 Â
-ä
+ç
 I
-Ãè ó: RenderGeometry locates a node on the rendering's canvas.
+Ãë ö: RenderGeometry locates a node on the rendering's canvas.
 
 
-Ãè
+Ãë
 
-Ã é
+Ã ì
 
-Ã é
+Ã ì
 
-Ã é	
-
-
-Ã é
-
-Ãê
-
-Ãê
-
-Ãê	
+Ã ì	
 
 
-Ãê
+Ã ì
 
-Ãë
+Ãí
 
-Ãë
+Ãí
 
-Ãë	
-
-Ãë
+Ãí	
 
-Ãì
 
-Ãì
-
-Ãì	
-
-Ãì
+Ãí
 
-Ãí
+Ãî
 
-Ãí
+Ãî
 
-Ãí
+Ãî	
 
-Ãí
+Ãî
 
-Ãî
+Ãï
 
-Ãî
+Ãï
 
-Ãî
+Ãï	
 
-Ãî
+Ãï
+
+Ãğ
+
+Ãğ
+
+Ãğ
+
+Ãğ
+
+Ãñ
+
+Ãñ
+
+Ãñ
+
+Ãñ
 _
-ÃğP The layout places nothing (it only folds or hides): x and y carry no position.
+ÃóP The layout places nothing (it only folds or hides): x and y carry no position.
 
 
-Ãğ
+Ãó
 
-Ãğ
+Ãó
 
-Ãğ
+Ãó
 h
-ÃòY The node's Layout hides its keyword line (showKeyword = false): its name heads its box.
+ÃõY The node's Layout hides its keyword line (showKeyword = false): its name heads its box.
 
 
-Ãò
+Ãõ
 
-Ãò
+Ãõ
 
-Ãò
+Ãõ
 A
-Äö û2 RenderCanvas is the rendering's drawing surface.
+Äù ş2 RenderCanvas is the rendering's drawing surface.
 
 
-Äö
+Äù
 
-Ä ÷
+Ä ú
 
-Ä ÷
+Ä ú
 
-Ä ÷	
+Ä ú	
 
-Ä ÷
+Ä ú
 
-Äø
+Äû
 
-Äø
+Äû
 
-Äø	
+Äû	
 
-Äø
+Äû
 
-Äù
+Äü
 
-Äù
+Äü
 
-Äù	
+Äü	
 
-Äù
+Äü
 
-Äú
+Äı
 
-Äú
+Äı
 
-Äú
+Äı
 
-Äú
+Äı
 G
-Åş ˆ8 RenderStyle is the optional styling of a node or edge.
+Å ‹8 RenderStyle is the optional styling of a node or edge.
 
 
-Åş
+Å
 
-Å ÿ
+Å ‚
 
-Å ÿ
+Å ‚
 
-Å ÿ	
+Å ‚	
 
-Å ÿ
+Å ‚
 
-Å€
+Åƒ
 
-Å€
+Åƒ
 
-Å€	
+Åƒ	
 
-Å€
+Åƒ
 
-Å
+Å„
 
-Å
+Å„
 
-Å	
+Å„	
 
-Å
+Å„
 
-Å‚
+Å…
 
-Å‚
+Å…
 
-Å‚	
+Å…	
 
-Å‚
+Å…
 
-Åƒ
+Å†
 
-Åƒ
+Å†
 
-Åƒ	
+Å†	
 
-Åƒ
+Å†
 
-Å„
+Å‡
 
-Å„
+Å‡
 
-Å„
+Å‡
 
-Å„
+Å‡
 
-Å…
+Åˆ
 
-Å…
+Åˆ
 
-Å…
+Åˆ
 
-Å…
+Åˆ
 `
-Å‡Q The thickness of the outline, or of an edge's line, in points; 0 when unstated.
+ÅŠQ The thickness of the outline, or of an edge's line, in points; 0 when unstated.
 
 
-Å‡
+ÅŠ
 
-Å‡	
+ÅŠ	
 
-Å‡
+ÅŠ
 K
-Æ‹ < RenderPoint is a route waypoint on the rendering's canvas.
+Æ ‘< RenderPoint is a route waypoint on the rendering's canvas.
 
 
-Æ‹
+Æ
 
-Æ Œ
+Æ 
 
-Æ Œ
+Æ 
 
-Æ Œ	
-
-
-Æ Œ
-
-Æ
-
-Æ
-
-Æ	
+Æ 	
 
 
-Æ
+Æ 
+
+Æ
+
+Æ
+
+Æ	
+
+
+Æ
 =
-Ç‘ ”. RenderRow is one row of a tabular rendering.
+Ç” —. RenderRow is one row of a tabular rendering.
 
 
-Ç‘
+Ç”
 
-Ç ’
+Ç •
 
-Ç ’
+Ç •
 
 
-Ç ’
+Ç •
 
-Ç ’
+Ç •
 
-Ç ’
+Ç •
 
-Ç“
+Ç–
 
-Ç“
+Ç–
 
-Ç“
+Ç–
 
-Ç“
+Ç–
 J
-È— ¢; RenderNote is a note box drawn on the rendering's canvas.
+Èš ¥; RenderNote is a note box drawn on the rendering's canvas.
 
 
-È—
+Èš
 
-È ˜
+È ›
 
-È ˜
+È ›
 
-È ˜	
+È ›	
 
-È ˜
+È ›
 
-È™
+Èœ
 
-È™
+Èœ
 
-È™	
+Èœ	
 
-È™
+Èœ
 
-Èš
+È
 
-Èš
+È
 
-Èš	
+È	
 
-Èš
+È
 
-È›
+È
 
-È›
+È
 
-È›	
+È	
 
-È›
+È
 
-Èœ
+ÈŸ
 
-Èœ
+ÈŸ
 
-Èœ	
-
-
-Èœ
-
-È
-
-È
-
-È	
+ÈŸ	
 
 
-È
+ÈŸ
 
-È
+È 
 
-È
+È 
 
-È	
-
-È
+È 	
 
-ÈŸ
 
-ÈŸ
-
-ÈŸ	
-
-ÈŸ
+È 
 
-È 
+È¡
 
-È 
+È¡
 
-È 
+È¡	
 
-È 
+È¡
 
-È	¡
+È¢
 
-È	¡
+È¢
 
-È	¡
+È¢	
 
-È	¡
+È¢
+
+È£
+
+È£
+
+È£
+
+È£
+
+È	¤
+
+È	¤
+
+È	¤
+
+È	¤
 X
-É¥ ©I ExportGraphsRequest names the behavior whose lowered graph is exported.
+É¨ ¬I ExportGraphsRequest names the behavior whose lowered graph is exported.
 
 
-É¥
+É¨
 
-É ¦
+É ©
 
-É ¦
+É ©
 
-É ¦	
+É ©	
 
-É ¦
+É ©
 S
-É¨D Qualified name of an action or state machine, definition or usage.
+É«D Qualified name of an action or state machine, definition or usage.
 
 
-É¨
+É«
 
-É¨	
+É«	
 
-É¨
+É«
 æ
-Ê® µÖ ExportGraphsResponse carries the `graphs:<version>` form: the lowered
+Ê± ¸Ö ExportGraphsResponse carries the `graphs:<version>` form: the lowered
  ActionGraph/StateGraph IR of the subject and of every behavior it performs,
  as canonical JSON â€” the same bytes an external engine is sent.
 
 
-Ê®
+Ê±
 G
-Ê °8 The form, as canonical JSON with one trailing newline.
+Ê ³8 The form, as canonical JSON with one trailing newline.
 
 
-Ê °
+Ê ³
 
-Ê °	
+Ê ³	
 
-Ê °
+Ê ³
 J
-Ê²; The version of the form, the `version` field of the JSON.
+Êµ; The version of the form, the `version` field of the JSON.
 
 
-Ê²
+Êµ
 
-Ê²
+Êµ
 
-Ê²
+Êµ
 :
-Ê´+ The subject's qualified name as resolved.
+Ê·+ The subject's qualified name as resolved.
 
 
-Ê´
+Ê·
 
-Ê´	
+Ê·	
 
-Ê´
+Ê·
 •
-Ë¹ Ç… ImportDataRequest is the data `sysml -import` sets the feature values of, one
+Ë¼ Ê… ImportDataRequest is the data `sysml -import` sets the feature values of, one
  file per -import, applied in order as one edit each.
 
 
-Ë¹
+Ë¼
 
-Ë º
+Ë ½
 
-Ë º
+Ë ½
 
-Ë º	
+Ë ½	
 
-Ë º
+Ë ½
 k
-Ë½"\ The files, in the order they are applied; each is read as its own format
+ËÀ"\ The files, in the order they are applied; each is read as its own format
  and mapping say.
 
 
-Ë½
+ËÀ
 
 
-Ë½
+ËÀ
 
-Ë½
+ËÀ
 
-Ë½ !
+ËÀ !
 Ÿ
-ËÀ What each row is made into, as -import-as: "values", the default, sets the
+ËÃ What each row is made into, as -import-as: "values", the default, sets the
  features of the element the row names; nothing else is supported.
 
 
-ËÀ
+ËÃ
 
-ËÀ	
+ËÃ	
 
-ËÀ
+ËÃ
 y
-ËÃj Report the values the imports would set, changing nothing; the documents
+ËÆj Report the values the imports would set, changing nothing; the documents
  and model hash are then unset.
 
 
-ËÃ
+ËÆ
 
-ËÃ
+ËÆ
 
-ËÃ
+ËÆ
 ¦
-ËÆ– Accept every edited document in documents when the model has several;
+ËÉ– Accept every edited document in documents when the model has several;
  without it, a model of several documents is refused as ApplyEdits refuses it.
 
 
-ËÆ
+ËÉ
 
-ËÆ
+ËÉ
 
-ËÆ
+ËÉ
 
-ÌË Ô DataImport is one data file: its name, which names the format by extension
+ÌÎ × DataImport is one data file: its name, which names the format by extension
  and the file in what goes wrong, and its content.
 
 
-ÌË
+ÌÎ
 
-Ì Ì
+Ì Ï
 
-Ì Ì
+Ì Ï
 
-Ì Ì	
+Ì Ï	
 
-Ì Ì
+Ì Ï
 
-ÌÍ
+ÌĞ
 
-ÌÍ
+ÌĞ
 
-ÌÍ	
+ÌĞ	
 
-ÌÍ
+ÌĞ
 z
-ÌĞk Read the content as csv, tsv, json or jsonl rather than as the name's
+ÌÓk Read the content as csv, tsv, json or jsonl rather than as the name's
  extension says, as -import-format.
 
 
-ÌĞ
+ÌÓ
 
-ÌĞ	
+ÌÓ	
 
-ÌĞ
+ÌÓ
 ™
-ÌÓ‰ The JSON mapping onto elements and features the content is read by, as the
+ÌÖ‰ The JSON mapping onto elements and features the content is read by, as the
  file -import-map names; empty for the content's own header.
 
 
-ÌÓ
+ÌÖ
 
-ÌÓ	
+ÌÖ	
 
-ÌÓ
+ÌÖ
 U
-Í× äF ImportDataResponse is what the imports set, and the model they made.
+ÍÚ çF ImportDataResponse is what the imports set, and the model they made.
 
 
-Í×
+ÍÚ
 w
-Í Ú"h One per import, in order; unset when the model refuses an import, with
+Í İ"h One per import, in order; unset when the model refuses an import, with
  error set and nothing changed.
 
 
-Í Ú
+Í İ
 
 
-Í Ú
+Í İ
 
-Í Ú
+Í İ
 
-Í Ú !
+Í İ !
 V
-ÍÜ(G The edited documents, as ApplyEdits answers them; unset on a dry run.
+Íß(G The edited documents, as ApplyEdits answers them; unset on a dry run.
 
 
-ÍÜ
+Íß
 
 
-ÍÜ
+Íß
 
-ÍÜ#
+Íß#
 
-ÍÜ&'
+Íß&'
 P
-ÍŞA The edited content of a one-document model; unset on a dry run.
+ÍáA The edited content of a one-document model; unset on a dry run.
 
 
-ÍŞ
+Íá
 
-ÍŞ	
+Íá	
 
-ÍŞ
+Íá
 W
-ÍàH The hash of the imported model, parsed and cached; unset on a dry run.
+ÍãH The hash of the imported model, parsed and cached; unset on a dry run.
 
 
-Íà
+Íã
 
-Íà	
+Íã	
 
-Íà
+Íã
 ^
-ÍâO Why the import was refused, "" when it was made; the model is then unchanged.
+ÍåO Why the import was refused, "" when it was made; the model is then unchanged.
 
 
-Íâ
+Íå
 
-Íâ	
+Íå	
 
-Íâ
+Íå
 
-Íã&
+Íæ&
 
-Íã
+Íæ
 
 
-Íã
+Íæ
 
-Íã!
+Íæ!
 
-Íã$%
+Íæ$%
 –
-Îè í† ImportedFile is what one data file set: the values, the elements they were
+Îë ğ† ImportedFile is what one data file set: the values, the elements they were
  set on, and each assignment as `sysml -import` lists it.
 
 
-Îè
+Îë
 
-Î é
+Î ì
 
-Î é
+Î ì
 
-Î é	
+Î ì	
 
-Î é
+Î ì
 
-Îê
+Îí
 
-Îê
+Îí
 
-Îê
+Îí
 
-Îê
+Îí
 
-Îë
+Îî
 
-Îë
+Îî
 
-Îë
+Îî
 
-Îë
+Îî
 
-Îì)
+Îï)
 
-Îì
+Îï
 
 
-Îì
+Îï
 
-Îì$
+Îï$
 
-Îì'(
+Îï'(
 ˆ
-Ïô ûø ImportedValue is one assignment: the qualified name of the element, the
+Ï÷ şø ImportedValue is one assignment: the qualified name of the element, the
  feature set, the literal it is set to, the qualified name of the inherited
  feature redefined to set it ("" when the element declares the feature), where
  in the data it came from, and the line `sysml -import` reports it as. A
  redefinition made only to reach a nested inherited feature sets no value.
 
 
-Ïô
+Ï÷
 
-Ï õ
+Ï ø
 
-Ï õ
+Ï ø
 
-Ï õ	
+Ï ø	
 
-Ï õ
+Ï ø
 
-Ïö
+Ïù
 
-Ïö
+Ïù
 
-Ïö	
+Ïù	
 
-Ïö
+Ïù
 
-Ï÷
+Ïú
 
-Ï÷
+Ïú
 
-Ï÷	
+Ïú	
 
-Ï÷
+Ïú
 
-Ïø
+Ïû
 
-Ïø
+Ïû
 
-Ïø	
+Ïû	
 
-Ïø
+Ïû
 
-Ïù
+Ïü
 
-Ïù
+Ïü
 
-Ïù	
+Ïü	
 
-Ïù
+Ïü
 
-Ïú
+Ïı
 
-Ïú
+Ïı
 
-Ïú	
+Ïı	
 
-Ïú
+Ïı
 c
-Ğş T ImportDiagramRequest is the edited draw.io file and the model whose view it draws.
+Ğ “T ImportDiagramRequest is the edited draw.io file and the model whose view it draws.
 
 
-Ğş
+Ğ
 
-Ğ ÿ
+Ğ ‚
 
-Ğ ÿ
+Ğ ‚
 
-Ğ ÿ	
+Ğ ‚	
 
-Ğ ÿ
+Ğ ‚
 x
-Ğ‚i The draw.io file's text, as RenderView form "drawio" wrote it and draw.io
+Ğ…i The draw.io file's text, as RenderView form "drawio" wrote it and draw.io
  saved it, compressed or not.
 
 
-Ğ‚
+Ğ…
 
-Ğ‚	
+Ğ…	
 
-Ğ‚
+Ğ…
 c
-Ğ„T The view to import when the file has several pages; empty for the one page's view.
+Ğ‡T The view to import when the file has several pages; empty for the one page's view.
 
 
-Ğ„
+Ğ‡
 
-Ğ„	
+Ğ‡	
 
-Ğ„
+Ğ‡
 Z
-Ğ†K Write the annotations beside the elements rather than in the view's body.
+Ğ‰K Write the annotations beside the elements rather than in the view's body.
 
 
-Ğ†
+Ğ‰
 
-Ğ†
+Ğ‰
 
-Ğ†
+Ğ‰
 §
-Ğ‰— Report the edits the import would make and the notation they amount to,
+ĞŒ— Report the edits the import would make and the notation they amount to,
  changing nothing: no model is parsed or cached, and the model hash is unset.
 
 
-Ğ‰
+ĞŒ
 
-Ğ‰
+ĞŒ
 
-Ğ‰
+ĞŒ
 ¦
-ĞŒ– Accept every edited document in documents when the model has several;
+Ğ– Accept every edited document in documents when the model has several;
  without it, a model of several documents is refused as ApplyEdits refuses it.
 
 
-ĞŒ
+Ğ
 
-ĞŒ
+Ğ
 
-ĞŒ
+Ğ
 ú
-Ğê Let the file author the model, as `sysml -import-structure` does: a shape or line drawn is declared and an element
+Ğ’ê Let the file author the model, as `sysml -import-structure` does: a shape or line drawn is declared and an element
  whose cells were deleted is deleted, never cascading. UNIMPLEMENTED without the import_diagram_structure capability.
 
 
-Ğ
+Ğ’
 
-Ğ
+Ğ’
 
-Ğ
+Ğ’
 ~
-Ñ” ²o ImportDiagramResponse is what the import made of the file, what it left
+Ñ— µo ImportDiagramResponse is what the import made of the file, what it left
  alone, and the model the edits made.
 
 
-Ñ”
+Ñ—
 <
-Ñ –- The view the file draws, by qualified name.
+Ñ ™- The view the file draws, by qualified name.
 
 
-Ñ –
+Ñ ™
 
-Ñ –	
+Ñ ™	
 
-Ñ –
+Ñ ™
 ë
-Ñš!Û The edits: the structural ones of an import with structure in the order they apply,
+Ñ!Û The edits: the structural ones of an import with structure in the order they apply,
  then one per annotation changed or element renamed in file order; those of an
  import the model refuses too, none of which was made.
 
 
-Ñš
+Ñ
 
 
-Ñš
+Ñ
 
-Ñš
+Ñ
 
-Ñš 
+Ñ 
 `
-Ñœ Q Elements the file names that the rendering lacks; their cells are not imported.
+ÑŸ Q Elements the file names that the rendering lacks; their cells are not imported.
 
 
-Ñœ
+ÑŸ
 
 
-Ñœ
+ÑŸ
 
-Ñœ
+ÑŸ
 
-Ñœ
+ÑŸ
 ±
-ÑŸ¡ Ids of cells naming no element; nothing is created for them. With structure,
+Ñ¢¡ Ids of cells naming no element; nothing is created for them. With structure,
  the ones no shape or line was read from; one read and then refused is in notices.
 
 
-ÑŸ
+Ñ¢
 
 
-ÑŸ
+Ñ¢
 
-ÑŸ
+Ñ¢
 
-ÑŸ
+Ñ¢
 ù
-Ñ£é Elements whose cells the file lost; nothing is deleted for them. With structure,
+Ñ¦é Elements whose cells the file lost; nothing is deleted for them. With structure,
  each is deleted or a notice says why it is kept, so none is listed unless the file's
  missing cells cannot be told from elements its export left out.
 
 
-Ñ£
+Ñ¦
 
 
-Ñ£
+Ñ¦
 
-Ñ£
+Ñ¦
 
-Ñ£
+Ñ¦
 Z
-Ñ¥K Changes the file shows that no edit carries, a refused rename among them.
+Ñ¨K Changes the file shows that no edit carries, a refused rename among them.
 
 
-Ñ¥
+Ñ¨
 
 
-Ñ¥
+Ñ¨
 
-Ñ¥
+Ñ¨
 
-Ñ¥
+Ñ¨
 j
-Ñ¨([ The edited documents, as ApplyEdits answers them; none when the file
+Ñ«([ The edited documents, as ApplyEdits answers them; none when the file
  differs in nothing.
 
 
-Ñ¨
+Ñ«
 
 
-Ñ¨
+Ñ«
 
-Ñ¨#
+Ñ«#
 
-Ñ¨&'
+Ñ«&'
 <
-Ñª- The edited content of a one-document model.
+Ñ­- The edited content of a one-document model.
 
 
-Ñª
+Ñ­
 
-Ñª	
+Ñ­	
 
-Ñª
+Ñ­
 ˆ
-Ñ­y The hash of the imported model, parsed and cached; the request's when the
+Ñ°y The hash of the imported model, parsed and cached; the request's when the
  file differs in nothing, unset on a dry run.
 
 
-Ñ­
+Ñ°
 
-Ñ­	
+Ñ°	
 
-Ñ­
+Ñ°
 ^
-Ñ	¯O Why the import was refused, "" when it was made; the model is then unchanged.
+Ñ	²O Why the import was refused, "" when it was made; the model is then unchanged.
 
 
-Ñ	¯
+Ñ	²
 
-Ñ	¯	
+Ñ	²	
 
-Ñ	¯
+Ñ	²
 I
 Ñ
-±': The errors behind a refusal, as ApplyEdits answers them.
+´': The errors behind a refusal, as ApplyEdits answers them.
 
 
 Ñ
-±
+´
 
 
 Ñ
-±
+´
 
 Ñ
-±!
+´!
 
 Ñ
-±$&
+´$&
 [
-Òµ ÂL DiagramEdit is one edit a diagram import makes, from one cell of the file.
+Ò¸ ÅL DiagramEdit is one edit a diagram import makes, from one cell of the file.
 
 
-Òµ
+Ò¸
 ¦
-Ò ¸– The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
+Ò »– The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
  "Picture"; or "Rename"; or a structural edit: "add", "connect" or "delete".
 
 
-Ò ¸
+Ò »
 
-Ò ¸	
+Ò »	
 
-Ò ¸
+Ò »
 ¯
-Ò»Ÿ What the edit is about: the element's qualified name, an edge's ends, or
+Ò¾Ÿ What the edit is about: the element's qualified name, an edge's ends, or
  "" for the page; a structural edit in words, as `sysml -import-structure` lists it.
 
 
-Ò»
+Ò¾
 
-Ò»	
+Ò¾	
 
-Ò»
+Ò¾
 5
-Ò½& The name a rename gives the element.
+ÒÀ& The name a rename gives the element.
 
 
-Ò½
+ÒÀ
 
-Ò½	
+ÒÀ	
 
-Ò½
+ÒÀ
 T
-Ò¿E The cell's label, which names an element no qualified name reaches.
+ÒÂE The cell's label, which names an element no qualified name reaches.
 
 
-Ò¿
+ÒÂ
 
-Ò¿	
+ÒÂ	
 
-Ò¿
+ÒÂ
 ?
-ÒÁ0 The id of the file's cell the edit comes from.
+ÒÄ0 The id of the file's cell the edit comes from.
 
 
-ÒÁ
+ÒÄ
 
-ÒÁ	
+ÒÄ	
 
-ÒÁ
+ÒÄ
 °
-ÓÆ Ş  CompareResultsRequest runs the configurations a tool's results sidecar indexes
+ÓÉ á  CompareResultsRequest runs the configurations a tool's results sidecar indexes
  â€” the JSON `sysml -migration-results` writes â€” against the migrated model.
 
 
-ÓÆ
+ÓÉ
 
-Ó Ç
+Ó Ê
 
-Ó Ç
+Ó Ê
 
-Ó Ç	
+Ó Ê	
 
-Ó Ç
+Ó Ê
 .
-ÓÉ The results sidecar, as JSON.
+ÓÌ The results sidecar, as JSON.
 
 
-ÓÉ
+ÓÌ
 
-ÓÉ	
+ÓÌ	
 
-ÓÉ
+ÓÌ
 Š
-ÓÌ{ The configurations compared, by qualified or simple name, as -action names
+ÓÏ{ The configurations compared, by qualified or simple name, as -action names
  them; every indexed configuration when empty.
 
 
-ÓÌ
+ÓÏ
 
 
-ÓÌ
+ÓÏ
 
-ÓÌ
+ÓÏ
 
-ÓÌ
+ÓÏ
 ƒ
-ÓÏt The runs made of every configuration when positive, as -runs; else each
+ÓÒt The runs made of every configuration when positive, as -runs; else each
  configuration's own numberOfRuns, or one.
 
 
-ÓÏ
+ÓÒ
 
-ÓÏ
+ÓÒ
 
-ÓÏ
+ÓÒ
 Œ
-ÓÒ} The seed the runs derive theirs from, as -seed; without one, runs that draw
+ÓÕ} The seed the runs derive theirs from, as -seed; without one, runs that draw
  at random are refused unless draws fixes them.
 
 
-ÓÒ
+ÓÕ
 
 
-ÓÒ
+ÓÕ
 
-ÓÒ
+ÓÕ
 
-ÓÒ
+ÓÕ
 Š
-ÓÕ{ The draw policy replacing every configuration's durationSimulationMode when
+ÓØ{ The draw policy replacing every configuration's durationSimulationMode when
  set, as -draws: random, min, max or average.
 
 
-ÓÕ
+ÓØ
 
-ÓÕ	
+ÓØ	
 
-ÓÕ
+ÓØ
 s
-ÓØ!d The clock step replacing every configuration's when set, as -clock-step;
+ÓÛ!d The clock step replacing every configuration's when set, as -clock-step;
  0 is a continuous clock.
 
 
-ÓØ
+ÓÛ
 
 
-ÓØ
+ÓÛ
 
-ÓØ
+ÓÛ
 
-ÓØ 
+ÓÛ 
 Ë
-ÓÜ&» The stored observables compared, each with the feature of the run that
+Óß&» The stored observables compared, each with the feature of the run that
  answers it, as -observe; without any, every stored observable is read from
  the target's feature of its own name.
 
 
-ÓÜ
+Óß
 
 
-ÓÜ
+Óß
 
-ÓÜ!
+Óß!
 
-ÓÜ$%
+Óß$%
 
-Óİ
+Óà
 
-Óİ
+Óà
 
-Óİ	
+Óà	
 
-Óİ
+Óà
 «
-Ôâ å› ObservablePair is a stored observable and the feature of the run that answers
+Ôå è› ObservablePair is a stored observable and the feature of the run that answers
  it; an empty feature is the target's feature of the observable's own name.
 
 
-Ôâ
+Ôå
 
-Ô ã
+Ô æ
 
-Ô ã
+Ô æ
 
-Ô ã	
+Ô æ	
 
-Ô ã
+Ô æ
 
-Ôä
+Ôç
 
-Ôä
+Ôç
 
-Ôä	
+Ôç	
 
-Ôä
+Ôç
 t
-Õé ôe CompareResultsResponse is one comparison per configuration, in the order the
+Õì ÷e CompareResultsResponse is one comparison per configuration, in the order the
  sidecar indexes them.
 
 
-Õé
+Õì
 
-Õ ê6
+Õ í6
 
-Õ ê
+Õ í
 
 
-Õ ê"
+Õ í"
 
-Õ ê#1
+Õ í#1
 
-Õ ê45
+Õ í45
 K
-Õì< The tool the sidecar records as the source of the results.
+Õï< The tool the sidecar records as the source of the results.
 
 
-Õì
+Õï
 
-Õì	
+Õï	
 
-Õì
+Õï
 O
-Õî@ Why nothing was compared, "" when the configurations were run.
+Õñ@ Why nothing was compared, "" when the configurations were run.
 
 
-Õî
+Õñ
 
-Õî	
+Õñ	
 
-Õî
+Õñ
 
-Õï&
+Õò&
 
-Õï
-
-
-Õï
-
-Õï!
-
-Õï$%
-
-Õğ#
-
-Õğ
-
-Õğ
-
-Õğ!"
-
-Õñ
-
-Õñ
-
-Õñ	
-
-Õñ
-
-Õò
-
-Õò
-
-Õò	
-
-Õò
-
-Õó
-
-Õó
+Õò
 
 
-Õó
+Õò
 
-Õó
+Õò!
 
-Õó
+Õò$%
+
+Õó#
+
+Õó
+
+Õó
+
+Õó!"
+
+Õô
+
+Õô
+
+Õô	
+
+Õô
+
+Õõ
+
+Õõ
+
+Õõ	
+
+Õõ
+
+Õö
+
+Õö
+
+
+Õö
+
+Õö
+
+Õö
 _
-Ö÷ ˜ P ConfigurationComparison is one configuration's runs beside the tool's results.
+Öú › P ConfigurationComparison is one configuration's runs beside the tool's results.
 
 
-Ö÷
+Öú
 
-Ö ø
+Ö û
 
-Ö ø
+Ö û
 
-Ö ø	
+Ö û	
 
-Ö ø
+Ö û
 
-Öù
+Öü
 
-Öù
+Öü
 
-Öù	
+Öü	
 
-Öù
+Öü
 \
-ÖûM The migrated behavior the configuration performs, "" when it performs none.
+ÖşM The migrated behavior the configuration performs, "" when it performs none.
 
 
-Öû
+Öş
 
-Öû	
+Öş	
 
-Öû
+Öş
 P
-ÖıA The feature of the configuration the observables are read from.
+Ö€ A The feature of the configuration the observables are read from.
 
 
-Öı
+Ö€ 
 
-Öı	
+Ö€ 	
 
-Öı
+Ö€ 
 
-Öş
+Ö 
 
-Öş
+Ö 
 
-Öş	
+Ö 	
 
-Öş
+Ö 
 ¦
-Ö – holds when runs complete and observables compare; undecided when some do not;
+Ö„ – holds when runs complete and observables compare; undecided when some do not;
  fails when a run fails; unresolved when the configuration cannot run.
 
 
-Ö 
+Ö„ 
 
-Ö 	
+Ö„ 	
 
-Ö 
+Ö„ 
 S
-Öƒ D Why the configuration could not be run, when status is unresolved.
+Ö† D Why the configuration could not be run, when status is unresolved.
 
 
-Öƒ 
+Ö† 
 
-Öƒ 	
+Ö† 	
 
-Öƒ 
+Ö† 
 G
-Ö… 8 The runs the tool stored, and over how many snapshots.
+Öˆ 8 The runs the tool stored, and over how many snapshots.
 
 
-Ö… 
+Öˆ 
 
-Ö… 
+Öˆ 
 
-Ö… 
+Öˆ 
 
-Ö† 
+Ö‰ 
 
-Ö† 
+Ö‰ 
 
-Ö† 
+Ö‰ 
 
-Ö† 
+Ö‰ 
 @
-Ö	ˆ 1 The runs OpenSysML made and how many completed.
+Ö	‹ 1 The runs OpenSysML made and how many completed.
 
 
-Ö	ˆ 
+Ö	‹ 
 
-Ö	ˆ 
+Ö	‹ 
 
-Ö	ˆ 
+Ö	‹ 
 
 Ö
-‰ 
+Œ 
 
 Ö
-‰ 
+Œ 
 
 Ö
-‰ 
+Œ 
 
 Ö
-‰ 
+Œ 
 
-ÖŠ 
+Ö 
 
-ÖŠ 
+Ö 
 
-ÖŠ 	
+Ö 	
 
-ÖŠ 
+Ö 
 Y
-ÖŒ J The seed the runs derived theirs from; unset when the runs drew nothing.
+Ö J The seed the runs derived theirs from; unset when the runs drew nothing.
 
 
-ÖŒ 
+Ö 
 
 
-ÖŒ 
+Ö 
 
-ÖŒ 
+Ö 
 
-ÖŒ 
+Ö 
 
-Ö 
+Ö 
 
-Ö 
+Ö 
 
-Ö 	
+Ö 	
 
-Ö 
+Ö 
 :
-Ö + One row per run, as RunSweep tables them.
+Ö’ + One row per run, as RunSweep tables them.
 
 
-Ö 
+Ö’ 
 
 
-Ö 
+Ö’ 
 
-Ö 
+Ö’ 
 
-Ö 
+Ö’ 
 
-Ö #
+Ö“ #
 
-Ö 
-
-
-Ö 
-
-Ö 
-
-Ö  "
-
-Ö‘ 1
-
-Ö‘ 
+Ö“ 
 
 
-Ö‘ 
+Ö“ 
 
-Ö‘  +
+Ö“ 
 
-Ö‘ .0
+Ö“  "
+
+Ö” 1
+
+Ö” 
+
+
+Ö” 
+
+Ö”  +
+
+Ö” .0
 q
-Ö” b The errors failed runs ended in, deduplicated, and the notes on the
+Ö— b The errors failed runs ended in, deduplicated, and the notes on the
  configuration and its runs.
 
 
-Ö” 
+Ö— 
 
 
-Ö” 
+Ö— 
 
-Ö” 
+Ö— 
 
-Ö” 
+Ö— 
 
-Ö• 
+Ö˜ 
 
-Ö• 
+Ö˜ 
 
 
-Ö• 
+Ö˜ 
 
-Ö• 
+Ö˜ 
 
-Ö• 
+Ö˜ 
 F
-Ö— 7 The comparison as `sysml -compare-results` prints it.
+Öš 7 The comparison as `sysml -compare-results` prints it.
 
 
-Ö— 
+Öš 
 
 
-Ö— 
+Öš 
 
-Ö— 
+Öš 
 
-Ö— 
+Öš 
 ²
-×  ¶ ¢ ObservableComparison is one observable: the tool's distribution beside the
+×   ¹ ¢ ObservableComparison is one observable: the tool's distribution beside the
  runs' with the relative difference of each statistic, or why they are not
  compared.
 
 
-× 
+×  
 
-×  
+× ¡ 
 
-×  
+× ¡ 
 
-×  	
+× ¡ 	
 
-×  
+× ¡ 
 
-×Ÿ 
+×¢ 
 
-×Ÿ 
+×¢ 
 
-×Ÿ 	
+×¢ 	
 
-×Ÿ 
+×¢ 
 A
-×¡ 2 The unit the runs' numbers came in, "" for none.
+×¤ 2 The unit the runs' numbers came in, "" for none.
 
 
-×¡ 
+×¤ 
 
-×¡ 	
+×¤ 	
 
-×¡ 
+×¤ 
 Û
-×¥  Ë The tool's distribution, unset when it stored no number; pooled when it
+×¨  Ë The tool's distribution, unset when it stored no number; pooled when it
  was pooled from summaries, so only count and mean are known; unstored
  when the tool stored no result at all to compare against.
 
 
-×¥ 
+×¨ 
 
-×¥ 
+×¨ 
 
-×¥ 
+×¨ 
 
-×¦ 
+×© 
 
-×¦ 
+×© 
 
-×¦ 
+×© 
 
-×¦ 
+×© 
 
-×§ 
+×ª 
 
-×§ 
+×ª 
 
-×§ 
+×ª 
 
-×§ 
+×ª 
 ™
-×ª ‰ The distribution of the completed runs, unset when they are not compared;
+×­ ‰ The distribution of the completed runs, unset when they are not compared;
  produced is how many runs produced a number for the feature.
 
 
-×ª 
+×­ 
 
-×ª 
+×­ 
 
-×ª 
+×­ 
 
-×« 
+×® 
 
-×« 
+×® 
 
-×« 
+×® 
 
-×« 
+×® 
 ˆ
-×® y Whether the runs were made and are reported, false when the tool stored no
+×± y Whether the runs were made and are reported, false when the tool stored no
  observable of the name or no number for it.
 
 
-×® 
+×± 
 
-×® 
+×± 
 
-×® 
+×± 
 “
-×	± &ƒ The relative difference of each statistic, unset without both
+×	´ &ƒ The relative difference of each statistic, unset without both
  distributions; a pooled tool distribution compares the mean alone.
 
 
-×	± 
+×	´ 
 
-×	±  
+×	´  
 
-×	± #%
+×	´ #%
 „
 ×
-´ u The per-statistic comparison of the Simulation::MonteCarlo case the
+· u The per-statistic comparison of the Simulation::MonteCarlo case the
  observable is analysed by, unset when none is.
 
 
 ×
-´ 
+· 
 
 ×
-´ 
+· 
 
 ×
-´ 
+· 
 
-×µ 
+×¸ 
 
-×µ 
+×¸ 
 
 
-×µ 
+×¸ 
 
-×µ 
+×¸ 
 
-×µ 
+×¸ 
 ~
-Øº  Â o ComparedDistribution is a distribution of numbers by its statistics; a pooled
+Ø½  Å o ComparedDistribution is a distribution of numbers by its statistics; a pooled
  one sets count and mean alone.
 
 
-Øº 
+Ø½ 
 
-Ø » 
+Ø ¾ 
 
-Ø » 
+Ø ¾ 
 
-Ø » 
+Ø ¾ 
 
-Ø » 
+Ø ¾ 
 
-Ø¼ 
+Ø¿ 
 
-Ø¼ 
+Ø¿ 
 
-Ø¼ 	
+Ø¿ 	
 
-Ø¼ 
+Ø¿ 
 
-Ø½ 
+ØÀ 
 
-Ø½ 
+ØÀ 
 
-Ø½ 	
+ØÀ 	
 
-Ø½ 
+ØÀ 
 
-Ø¾ 
+ØÁ 
 
-Ø¾ 
+ØÁ 
 
-Ø¾ 	
+ØÁ 	
 
-Ø¾ 
+ØÁ 
 
-Ø¿ 
+ØÂ 
 
-Ø¿ 
+ØÂ 
 
-Ø¿ 	
+ØÂ 	
 
-Ø¿ 
+ØÂ 
 
-ØÀ 
+ØÃ 
 
-ØÀ 
+ØÃ 
 
-ØÀ 	
+ØÃ 	
 
-ØÀ 
+ØÃ 
 
-ØÁ 
+ØÄ 
 
-ØÁ 
+ØÄ 
 
-ØÁ 	
+ØÄ 	
 
-ØÁ 
+ØÄ 
 ‡
-ÙÆ  Ì x StatisticDifference is the relative difference of each statistic as a signed
+ÙÉ  Ï x StatisticDifference is the relative difference of each statistic as a signed
  percentage, "" where it is not compared.
 
 
-ÙÆ 
+ÙÉ 
 
-Ù Ç 
+Ù Ê 
 
-Ù Ç 
+Ù Ê 
 
-Ù Ç 	
+Ù Ê 	
 
-Ù Ç 
+Ù Ê 
 
-ÙÈ 
+ÙË 
 
-ÙÈ 
+ÙË 
 
-ÙÈ 	
+ÙË 	
 
-ÙÈ 
+ÙË 
 
-ÙÉ 
+ÙÌ 
 
-ÙÉ 
+ÙÌ 
 
-ÙÉ 	
+ÙÌ 	
 
-ÙÉ 
+ÙÌ 
 
-ÙÊ 
+ÙÍ 
 
-ÙÊ 
+ÙÍ 
 
-ÙÊ 	
+ÙÍ 	
 
-ÙÊ 
+ÙÍ 
 
-ÙË 
+ÙÎ 
 
-ÙË 
+ÙÎ 
 
-ÙË 	
+ÙÎ 	
 
-ÙË 
+ÙÎ 
 §
-ÚĞ  Ô — CaseStatistics compares the statistics a Simulation::MonteCarlo case declares
+ÚÓ  × — CaseStatistics compares the statistics a Simulation::MonteCarlo case declares
  of an observable with the tool's pooled values, one row per statistic.
 
 
-ÚĞ 
+ÚÓ 
 
-Ú Ñ 
+Ú Ô 
 
-Ú Ñ 
+Ú Ô 
 
-Ú Ñ 	
+Ú Ô 	
 
-Ú Ñ 
+Ú Ô 
 
-ÚÒ "
+ÚÕ "
 
-ÚÒ 
-
-
-ÚÒ 
-
-ÚÒ 
-
-ÚÒ  !
-
-ÚÓ 
-
-ÚÓ 
+ÚÕ 
 
 
-ÚÓ 
+ÚÕ 
 
-ÚÓ 
+ÚÕ 
 
-ÚÓ 
+ÚÕ  !
+
+ÚÖ 
+
+ÚÖ 
+
+
+ÚÖ 
+
+ÚÖ 
+
+ÚÖ 
 ¢
-ÛØ  Ş ’ CaseStatistic is one statistic of the case: which, where the case declares
+ÛÛ  á ’ CaseStatistic is one statistic of the case: which, where the case declares
  it, the tool's value, the runs' value and their relative difference.
 
 
-ÛØ 
+ÛÛ 
 
-Û Ù 
+Û Ü 
 
-Û Ù 
+Û Ü 
 
-Û Ù 	
+Û Ü 	
 
-Û Ù 
+Û Ü 
 
-ÛÚ 
+Ûİ 
 
-ÛÚ 
+Ûİ 
 
-ÛÚ 	
+Ûİ 	
 
-ÛÚ 
+Ûİ 
 
-ÛÛ 
+ÛŞ 
 
-ÛÛ 
+ÛŞ 
 
-ÛÛ 	
+ÛŞ 	
 
-ÛÛ 
+ÛŞ 
 
-ÛÜ 
+Ûß 
 
-ÛÜ 
+Ûß 
 
-ÛÜ 	
+Ûß 	
 
-ÛÜ 
+Ûß 
 
-Ûİ 
+Ûà 
 
-Ûİ 
+Ûà 
 
-Ûİ 	
+Ûà 	
 
-Ûİ bproto3Òö  
+Ûà bproto3Òö  
