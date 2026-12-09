@@ -49,6 +49,21 @@ func BodyExprScope(parent *Scope, body *ast.BodyExpr) *Scope {
 	return parent
 }
 
+// BodyParamScope returns the scope the body of parameter p declares into, given the scope of
+// the body expression that declares p; a parameter written without members declares nothing,
+// so what it names resolves in body.
+func BodyParamScope(body *Scope, p *ast.BodyParam) *Scope {
+	if body == nil || len(p.Members) == 0 {
+		return body
+	}
+	for _, sym := range body.LookupLocalAll(p.Name) {
+		if sym.DeclSpan == p.Span && sym.Scope != nil {
+			return sym.Scope
+		}
+	}
+	return body
+}
+
 // newBodyExprScope creates and links the scope body's parameters declare into.
 func newBodyExprScope(parent *Scope, body *ast.BodyExpr) *Scope {
 	if len(body.Params) == 0 && len(body.Members) == 0 {
@@ -63,14 +78,25 @@ func newBodyExprScope(parent *Scope, body *ast.BodyExpr) *Scope {
 		}
 		// The parameter's own span, not the whole body's: the editor renames
 		// through NameSpan and jumps to DeclSpan.
-		scope.Define(p.Name, &Symbol{
+		sym := &Symbol{
 			Name:       p.Name,
 			Kind:       SymbolReferenceUsage,
 			Decl:       body,
 			DeclSpan:   p.Span,
 			NameSpan:   p.Span,
 			OwnerScope: scope,
-		})
+		}
+		scope.Define(p.Name, sym)
+		if len(p.Members) != 0 {
+			// The parameter's own body declares into a scope of its own, so a feature it
+			// declares hides an outer declaration of the same name (`in k { attribute a; … }`).
+			inner := NewScope(scope, nil)
+			inner.markBodyLocal()
+			inner.SetOwner(sym)
+			sym.Scope = inner
+			buildMembers(inner, p.Members)
+			scope.AddChild(inner)
+		}
 	}
 	buildMembers(scope, body.Members)
 	parent.AddChild(scope)
@@ -376,6 +402,9 @@ func (w ExprWalker) Expr(scope *Scope, e ast.Node) {
 			w.Expr(scope, v.Params[i].Value)
 		}
 		body := w.Body(scope, v)
+		for i := range v.Params {
+			w.Members(BodyParamScope(body, &v.Params[i]), v.Params[i].Members)
+		}
 		w.Members(body, v.Members)
 		w.Expr(body, v.Result)
 	case *ast.SequenceExpr:
