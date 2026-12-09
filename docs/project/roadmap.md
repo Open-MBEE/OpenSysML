@@ -3644,14 +3644,16 @@ evaluators, and move `calcShape` lowering from `runtime` into `lower`. This is t
 creates a layer between the syntax tree and the instances; it is feature-sized work under
 `AGENTS.md` §8 and goes last, when the graph the layering test guards is otherwise clean.
 
-**Withdrawn part-way, by the owner's decision.** Part of it is on `develop` and in use:
+**Withdrawn part-way, by the owner's decision.** Steps 1–5 and 6a of the design record's
+migration stack and the first two of step 6b's four pull requests are merged into `develop`, and
+so are the first consumers of step 7; the remaining steps are dropped. What is merged is in use:
 `internal/ir/program` holds the graph-local ids, `Origin` and the lowered calc and expression
 records, and the layering test forbids it the syntax tree; `lower.ToCalc` builds the
 `program.Calc` the runtime holds (`calc_usage.go`), so calc lowering is in `lower`; the
 evaluator and the calc compiler read lowered expressions
 (`tests/hygiene/runtime_evaluator_test.go` keeps `eval.go` and `compile.go` off
 `internal/syntax/ast`); and `exec/smt`, `exec/solve`, `exec/analysis/modelform` and `exec/sweep`
-no longer import the tree (`tests/hygiene/layering_test.go`). What is left is dropped: the
+no longer import the tree (`tests/hygiene/layering_test.go`). What the dropped steps leave: the
 graphs still carry their tree nodes beside the ids (`lower/action_graph.go`), the rest of
 `exec/runtime` still imports the tree, and `GraphID`'s encoder is not written
 (`program/program.go`). That remainder is a restructuring of the executor's internals: no model

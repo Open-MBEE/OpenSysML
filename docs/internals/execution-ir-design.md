@@ -2,9 +2,9 @@
 
 A design for giving the lowered execution graphs their own identity, so that the runtime no
 longer depends on the lifetime or the shape of the syntax tree. Status: **landed in part, the
-rest withdrawn** by the [roadmap](../project/roadmap.md); the
-[migration stack](#migration-as-a-stack-of-pull-requests) says step by step what merged into
-`develop` and what was planned and is not done. The change it
+rest withdrawn**; steps 1–5, 6a and the first two of step 6b's four pull requests are merged into
+`develop`, and the [migration stack](#migration-as-a-stack-of-pull-requests) lists the steps
+that were planned after them and are dropped. The change it
 describes is the
 [roadmap](../project/roadmap.md)'s "an execution-owned IR" item under package layering; the
 layering it completes is in [the architecture](architecture.md#architecture-layers), and the
