@@ -687,6 +687,9 @@ record keeps for identity and diagnostics (93: `Node`, `Decl`), and tree value t
   table of `StateGraph` by declaration in the runtime's production files go from 234 to 34: 24
   name the machine state itself and the rest are the conversions between a declaration and its
   id in `state_ids.go`, which stay until the executor's own state is kept by id.
+  One behavior change rides 8b: the nodes that end a decision are keyed by flow and `NodeID`,
+  no longer by declaration, so a node of a second performance of one definition does not end
+  a decision made in the first, and a value written after both keeps its order-dependence mark.
 - **8c** (open). The remaining readers (`ir/view`, `check/passes`, `translate/codegen`,
   `exec/analysis/modelform`) and the tests that build or inspect a graph by field.
 - **8d** (open). The tree fields and the step-1 parallel maps are deleted, the private
