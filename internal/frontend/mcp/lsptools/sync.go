@@ -169,8 +169,12 @@ func (h *Host) checkText(ctx context.Context, _ *mcp.CallToolRequest, in CheckTe
 		return nil, CheckTextResult{}, orLibrary(err, "a standard library document cannot be checked with other text")
 	}
 	h.Refresh(ctx)
+	elsewhere, err := h.diagnosticsElsewhere(ctx, ref)
+	if err != nil {
+		return nil, CheckTextResult{}, err
+	}
 	before := map[Diagnostic]int{}
-	for _, d := range h.diagnosticsElsewhere(ref) {
+	for _, d := range elsewhere {
 		before[d]++
 	}
 	path := h.display(ref.uri())
@@ -184,8 +188,11 @@ func (h *Host) checkText(ctx context.Context, _ *mcp.CallToolRequest, in CheckTe
 			err = fmt.Errorf("restoring %s after the check: %w", path, failed)
 		}
 	}()
+	if elsewhere, err = h.diagnosticsElsewhere(ctx, ref); err != nil {
+		return nil, CheckTextResult{}, err
+	}
 	res = CheckTextResult{Path: path, Diagnostics: h.diagnosticsOf(ref), Elsewhere: []Diagnostic{}}
-	for _, d := range h.diagnosticsElsewhere(ref) {
+	for _, d := range elsewhere {
 		if before[d] > 0 {
 			before[d]--
 			continue
@@ -220,15 +227,19 @@ func (h *Host) holdText(ctx context.Context, ref docRef, proposed string) (func(
 	}, nil
 }
 
-// diagnosticsElsewhere lists the diagnostics of every workspace document but ref.
-func (h *Host) diagnosticsElsewhere(ref docRef) []Diagnostic {
+// diagnosticsElsewhere lists the diagnostics of every workspace document but
+// ref, giving up between documents once the caller has gone away.
+func (h *Host) diagnosticsElsewhere(ctx context.Context, ref docRef) ([]Diagnostic, error) {
 	names := h.Workspace.DocumentNames()
 	sort.Strings(names)
 	var out []Diagnostic
 	for _, name := range names {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		if name != ref.name && !h.Workspace.IsLibraryDocument(name) {
 			out = append(out, h.diagnosticsOf(docRef{name: name})...)
 		}
 	}
-	return out
+	return out, nil
 }

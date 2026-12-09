@@ -1,6 +1,9 @@
 package lsptools
 
 import (
+	"context"
+	"errors"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -128,4 +131,43 @@ func TestCheckTextRestoresAnOpenBufferByteForByte(t *testing.T) {
 	if got := string(f.host.Workspace.Document(name).Content); got != fleet {
 		t.Errorf("update_document over a buffer ending in a carriage return left %q", got)
 	}
+}
+
+// goneOnceHeld is a caller that goes away as soon as a document is held open.
+type goneOnceHeld struct {
+	context.Context
+	h *Host
+}
+
+func (c goneOnceHeld) Err() error {
+	if len(c.h.Workspace.OpenNames()) > 0 {
+		return context.Canceled
+	}
+	return nil
+}
+
+func TestCheckTextStopsForACallerThatHasGoneAndPutsTheWorkspaceBack(t *testing.T) {
+	f := newFixture(t)
+	before := f.snapshot()
+	var was DiagnosticsResult
+	f.ok("workspace_diagnostics", map[string]any{}, &was)
+	in := CheckTextInput{Path: "b.sysml", Text: "package Fleet;\n"}
+
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, _, err := f.host.checkText(gone, nil, in); !errors.Is(err, context.Canceled) {
+		t.Errorf("check for a caller already gone = %v", err)
+	}
+	if _, _, err := f.host.checkText(goneOnceHeld{context.Background(), f.host}, nil, in); !errors.Is(err, context.Canceled) {
+		t.Errorf("check for a caller gone mid-way = %v", err)
+	}
+	if open := f.host.Workspace.OpenNames(); len(open) != 0 {
+		t.Errorf("left open: %v", open)
+	}
+	var all DiagnosticsResult
+	f.ok("workspace_diagnostics", map[string]any{}, &all)
+	if !reflect.DeepEqual(all, was) {
+		t.Errorf("workspace after the abandoned checks = %+v, was %+v", all, was)
+	}
+	f.unchanged(before)
 }
