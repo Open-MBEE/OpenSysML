@@ -250,9 +250,8 @@ func (m *Model) bindsInBody(owner, feature *symbols.Symbol) bool {
 	return false
 }
 
-// firstBodyBindingOf finds the first binding connector of owner's body with feature at an end and returns the
-// feature its other end refers to, the one a chain ends at as a `by` reports it, nil when it refers to none;
-// bound is false when no such connector is written.
+// firstBodyBindingOf returns the feature the other end of the first binding of feature in owner's body refers to
+// (the one a chain ends at, as `by` reports it), nil when it refers to none; bound is false when none is written.
 func (m *Model) firstBodyBindingOf(owner, feature *symbols.Symbol) (other *symbols.Symbol, bound bool) {
 	for _, related := range m.bodyBindingsOf(owner, feature) {
 		for _, end := range related {
