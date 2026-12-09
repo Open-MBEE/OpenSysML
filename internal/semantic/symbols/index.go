@@ -3693,7 +3693,8 @@ func (idx *Index) QualifiedIdentity(sym *Symbol) string {
 	if idx == nil || sym == nil {
 		return ""
 	}
-	if !sym.Named() {
+	// A start marker is registered under the name of the member it starts at, which is that member's identity.
+	if !sym.Named() || IsFirstMarker(sym) {
 		return ""
 	}
 	for scope := sym.OwnerScope; scope != nil && scope.Owner() != nil; scope = scope.Owner().OwnerScope {

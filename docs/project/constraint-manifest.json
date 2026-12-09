@@ -4994,7 +4994,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the relationship targets `FeatureReferencingPerformances::FeatureAccessPerformance::onOccurrence::startingAt::accessedFeature`, which is not the element the document's OCL names (`AssigmentAction::target::startingAt::accessedFeature`); the two were not reconciled; not compared with the pinned pilot"
+      "rationale": "the relationship targets `FeatureReferencingPerformances::FeatureAccessPerformance::onOccurrence::startingAt::accessedFeature`, which the constraint's prose does not name either; the document's OCL names `AssigmentAction::target::startingAt::accessedFeature`, which the library does not declare. A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkAssignmentActionUsageReferentRedefinition",
@@ -5053,7 +5053,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the relationship targets `FeatureReferencingPerformances::FeatureAccessPerformance::onOccurrence::startingAt`, which is not the element the document's OCL names (`AssignmentAction::target::startingAt`); the two were not reconciled; not compared with the pinned pilot"
+      "rationale": "the relationship targets `FeatureReferencingPerformances::FeatureAccessPerformance::onOccurrence::startingAt`, which the constraint's prose does not name either; the document's OCL names `AssignmentAction::target::startingAt`, which the library does not declare. A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkAssignmentActionUsageSubactionSpecialization",
@@ -5972,7 +5972,7 @@
       "checks": "The first ownedFeature of the first owned input parameter of a FeatureChainExpression must redefine the Feature ControlFunctions::'.'::source::target from the Kernel Functions Library.",
       "ocl": "let sourceTargetFeature : Feature = sourceTargetFeature() in\nsourceTargetFeature <> null and\nsourceTargetFeature.redefinesFromLibrary('ControlFunctions::\\'.\\'::source::target')",
       "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
-      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Redefinition` `urn:opensysml:expr:M__vehicle__act__snd___401_pvalue_pin0_heldtarget0_impliedredefinition0` of `urn:opensysml:expr:M__vehicle__act__snd___401_pvalue_pin0` targets `ControlFunctions::'.'::source::target` and is attributed to this constraint (the OCL spells it , which the library does not declare) (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Redefinition` `urn:opensysml:expr:M__vehicle__act__snd___401_pvalue_pin0_heldtarget0_impliedredefinition0` of `urn:opensysml:expr:M__vehicle__act__snd___401_pvalue_pin0` targets `ControlFunctions::'.'::source::target` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
@@ -6224,11 +6224,12 @@
       "checks": "If a Feature has isPortion = true, an ownedTyping relationship to a Class, and an owningType that is a Class or another Feature typed by a Class, then it must directly or indirectly specialize Occurrences::Occurrence::portions from the Kernel Semantic Library.",
       "ocl": "isPortion and\nownedTyping.type->includes(oclIsKindOf(Class)) and\nowningType <> null and\n(owningType.oclIsKindOf(Class) or\n owningType.oclIsKindOf(Feature) and\n    owningType.oclAsType(Feature).type->\n        exists(oclIsKindOf(Class))) implies\n    specializesFromLibrary('Occurrence::Occurrence::portions')",
       "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
-      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__C__por_impliedsubsetting0` of `K__C__por` targets `Occurrences::Occurrence::portions` and is attributed to this constraint (the OCL spells it `Occurrence::Occurrence::portions`, which the library does not declare) (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__C__por_impliedsubsetting0` of `K__C__por` targets `Occurrences::Occurrence::portions` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "faithful"
+      "status": "approximate",
+      "rationale": "the relationship targets `Occurrences::Occurrence::portions`, the element the constraint's prose names; the document's OCL names `Occurrence::Occurrence::portions`, which the library does not declare. A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkFeatureReferenceExpressionBindingConnector",
@@ -6321,11 +6322,12 @@
       "checks": "A composite Feature typed by a Structure, and whose ownedType is a Structure or another Feature typed by a Structure must directly or indirectly specialize Objects::Object::subobjects",
       "ocl": "isComposite and\nownedTyping.type->includes(oclIsKindOf(Structure)) and\nowningType <> null and\n(owningType.oclIsKindOf(Structure) or\n\n owningType.type->includes(oclIsKindOf(Structure))) implies\n    specializesFromLibrary('Occurrence::Occurrence::suboccurrences')",
       "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
-      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__S__so_impliedsubsetting0` of `K__S__so` targets `Objects::Object::subobjects` and is attributed to this constraint (the OCL spells it `Occurrence::Occurrence::suboccurrences`, which the library does not declare) (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__S__so_impliedsubsetting0` of `K__S__so` targets `Objects::Object::subobjects` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "faithful"
+      "status": "approximate",
+      "rationale": "the relationship targets `Objects::Object::subobjects`, the element the constraint's prose names; the document's OCL names `Occurrence::Occurrence::suboccurrences`, which the library does not declare and which is a different feature (`suboccurrences`, not `subobjects`). A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkFeatureSuboccurrenceSpecialization",
@@ -6340,11 +6342,12 @@
       "checks": "A composite Feature that has an ownedTyping relationship to a Class, and whose ownedType is a Class or another Feature typed by a Class, must directly or indirectly specialize Occurrences::Occurrence::suboccurrences",
       "ocl": "isComposite and\nownedTyping.type->includes(oclIsKindOf(Class)) and\nowningType <> null and\n(owningType.oclIsKindOf(Class) or\n owningType.oclIsKindOf(Feature) and\n    owningType.oclAsType(Feature).type->\n        exists(oclIsKindOf(Class))) implies\n    specializesFromLibrary('Occurrence::Occurrence::suboccurrences')",
       "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
-      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__C__sub_impliedsubsetting0` of `K__C__sub` targets `Occurrences::Occurrence::suboccurrences` and is attributed to this constraint (the OCL spells it `Occurrence::Occurrence::suboccurrences`, which the library does not declare) (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__C__sub_impliedsubsetting0` of `K__C__sub` targets `Occurrences::Occurrence::suboccurrences` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "faithful"
+      "status": "approximate",
+      "rationale": "the relationship targets `Occurrences::Occurrence::suboccurrences`, the element the constraint's prose names; the document's OCL names `Occurrence::Occurrence::suboccurrences`, which the library does not declare. A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkFeatureValuationSpecialization",
@@ -6919,11 +6922,12 @@
       "checks": "A composite ItemUsage whose owningType is an ItemDefinition or ItemUsage must directly or indirectly specialize the Systems Model Library ItemUsage Items::Item::subitems.",
       "ocl": "isComposite and owningType <> null and\n(owningType.oclIsKindOf(ItemDefinition) or\n owningType.oclIsKindOf(ItemUsage)) implies\n    specializesFromLibrary('Items::Item::subitem')",
       "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
-      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Subsetting` `M__Tank__fuel_impliedsubsetting0` of `M__Tank__fuel` targets `Items::Item::subitems` and is attributed to this constraint (the OCL spells it `Items::Item::subitem`, which the library does not declare) (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Subsetting` `M__Tank__fuel_impliedsubsetting0` of `M__Tank__fuel` targets `Items::Item::subitems` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "faithful"
+      "status": "approximate",
+      "rationale": "the relationship targets `Items::Item::subitems`, the element the constraint's prose names; the document's OCL names `Items::Item::subitem`, which the library does not declare. A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkJoinNodeSpecialization",
@@ -6938,11 +6942,12 @@
       "checks": "A JoinNode must directly or indirectly specialize the ActionUsage Actions::Action::joins from the Systems Model Library.",
       "ocl": "specializesFromLibrary('Actions::Action::join')",
       "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
-      "message": "observed in the export of `tools/census/validation/testdata/formal/nodes.sysml` with implied relationships included: the implied `Subsetting` `B__host__ctl__jn_impliedsubsetting0` of `B__host__ctl__jn` targets `Actions::Action::joins` and is attributed to this constraint (the OCL spells it `Actions::Action::join`, which the library does not declare) (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/nodes.sysml` with implied relationships included: the implied `Subsetting` `B__host__ctl__jn_impliedsubsetting0` of `B__host__ctl__jn` targets `Actions::Action::joins` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "faithful"
+      "status": "approximate",
+      "rationale": "the relationship targets `Actions::Action::joins`, the element the constraint's prose names; the document's OCL names `Actions::Action::join`, which the library does not declare. A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkLiteralBooleanSpecialization",
@@ -8009,12 +8014,12 @@
       "checks": "AStep whose owningType is a Behavior or another Step must directly or indirectly specialize the Step Performances::Performance::enclosedPerformance.",
       "ocl": "owningType <> null and\n    (owningType.oclIsKindOf(Behavior) or\n     owningType.oclIsKindOf(Step)) implies\n    specializesFromLibrary('Performances::Performance::enclosedPerformance')",
       "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
-      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__C__st_impliedsubsetting0` of `K__C__st` targets `Performances::Performance::enclosedPerformances` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__Bh__enc_impliedsubsetting0` of `K__Bh__enc` targets `Performances::Performance::enclosedPerformances` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the relationship targets `Performances::Performance::enclosedPerformances`, which is not the element the document's OCL names (`Performances::Performance::enclosedPerformance`); the two were not reconciled; not compared with the pinned pilot"
+      "rationale": "the relationship targets `Performances::Performance::enclosedPerformances`, which the constraint's prose does not name either; the document's OCL names `Performances::Performance::enclosedPerformance`, which the library does not declare. A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkStepOwnedPerformanceSpecialization",
@@ -8034,7 +8039,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the relationship targets `Objects::Object::ownedPerformances`, which is not the element the document's OCL names (`Objects::Object::ownedPerformance`); the two were not reconciled; not compared with the pinned pilot"
+      "rationale": "the relationship targets `Objects::Object::ownedPerformances`, which the constraint's prose does not name either; the document's OCL names `Objects::Object::ownedPerformance`, which the library does not declare. A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkStepSpecialization",
@@ -8073,7 +8078,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the relationship targets `Performances::Performance::subperformances`, which is not the element the document's OCL names (`Performances::Performance::subperformance`); the two were not reconciled; not compared with the pinned pilot"
+      "rationale": "the relationship targets `Performances::Performance::subperformances`, which the constraint's prose does not name either; the document's OCL names `Performances::Performance::subperformance`, which the library does not declare. A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkStructureSpecialization",

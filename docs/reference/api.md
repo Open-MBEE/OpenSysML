@@ -1443,6 +1443,20 @@ returning a typed `RenderedView` whose `shown` lists the elements drawn; Rust as
 opensysml.WithCompartments("most"))`
 with the result's `Shown`; Node as `model.renderView(name, { compartments: "most" })`.
 
+Its `roles` field says how the actors and subjects of cases are drawn, as `sysml -render-roles`
+does: `""` or `"separate"` (the default) each role of each case as a node of its own, as the
+notation draws them; `"shared"` the actors, and the subjects, that have the same name and type in
+several cases as one node, every case keeping its own edge to it; another name is refused as
+`INVALID_ARGUMENT` naming the two. The nodes, the edges and the `text` of a written form are drawn
+alike. `shared` is advertised by `render_view_roles`: a service without it refuses it with
+`UNIMPLEMENTED`, and one older than the field would draw the roles separate, so the clients check
+the capability before sending. Python exposes it as `model.render_view(name, roles="shared")`,
+Go as `opensysml.WithRoles("shared")`, Node as `model.renderView(name, { roles: "shared" })`, Rust as
+`Model::render_view_with_roles(name, ports, &[], 0, compartments, RenderViewRoles::Shared)`, Java as
+`model.renderView(name, ports, show, depth, compartments, RenderViewRoles.SHARED)`, .NET as
+`RenderViewOptions.Roles`, Julia as `render_view(model, name; roles="shared")` and MATLAB as
+`renderView(model, name, 'roles', 'shared')`.
+
 Its `form` field also writes the rendering as diagram or table source, answered in the
 response's `text` beside the data: `text`, `mermaid`, `dot`, `plantuml`, `d2` and `drawio` for a
 graph-shaped view, `text`, `markdown`, `csv` and `tsv` for a table or matrix. The text is byte for
