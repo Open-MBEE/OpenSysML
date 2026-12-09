@@ -213,6 +213,7 @@ func (w *mixedWalk) packageNode(sym *symbols.Symbol, exposed bool) *Node {
 		NameSynthesized: w.r.model.NameSynthesized(sym), Type: w.r.headType(sym),
 		Typings: w.r.headTypings(sym), Origin: symbolOrigin(sym),
 		Geometry: w.r.geometryOf(w.view, sym, w.out)}
+	w.r.typeRole(node, sym)
 	w.r.dress(w.view, sym, node, w.out)
 	return node
 }

@@ -1499,6 +1499,7 @@ func (c *pkgClient) renderView(ctx context.Context, request protoreflect.Message
 	}
 	options := []opensysml.RenderViewOption{
 		opensysml.WithShow(req.Show...), opensysml.WithDepth(int(req.Depth)), opensysml.WithCompartments(req.Compartments),
+		opensysml.WithRoles(req.Roles),
 		opensysml.WithForm(req.Form), opensysml.WithPalette(req.Palette), opensysml.WithStyle(req.Style),
 		opensysml.WithLines(req.Lines), opensysml.WithDirection(req.Direction), opensysml.WithLink(req.Link),
 		opensysml.WithUnplaced(req.Unplaced),

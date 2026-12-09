@@ -22,6 +22,11 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 			return nil, err
 		}
 	}
+	if req.Roles != "" && req.Roles != string(view.RolesSeparate) {
+		if err := s.requireCapability(CapabilityRenderViewRoles); err != nil {
+			return nil, err
+		}
+	}
 	cached, ok := s.cache.Get(req.ModelHash)
 	if !ok {
 		return nil, statusErrorf(connect.CodeNotFound, msgModelNotFound, req.ModelHash)
@@ -127,7 +132,7 @@ func renderViewRequest(req *pb.RenderViewRequest) view.Request {
 	return view.Request{
 		Form: req.Form, Palette: req.Palette, Style: req.Style, Lines: req.Lines,
 		Direction: req.Direction, Link: req.Link, Unplaced: req.Unplaced,
-		Ports: req.Ports, Compartments: req.Compartments, Show: req.Show,
+		Ports: req.Ports, Compartments: req.Compartments, Roles: req.Roles, Show: req.Show,
 	}
 }
 

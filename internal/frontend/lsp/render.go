@@ -103,6 +103,19 @@ func renderOverlayNames() []string {
 	return names
 }
 
+// RenderRolesCapability is the experimental capability listing the drawings a render request's `roles` takes,
+// the default first; a server without it draws a node for each role of each case.
+const RenderRolesCapability = "openSysmlRenderRoles"
+
+// renderRolesNames lists the role drawings in the order the writer defines them.
+func renderRolesNames() []string {
+	names := make([]string, 0, len(view.RolesChoices()))
+	for _, roles := range view.RolesChoices() {
+		names = append(names, string(roles))
+	}
+	return names
+}
+
 // renderCompartmentsNames lists the compartment foldings in the order the writer defines them.
 func renderCompartmentsNames() []string {
 	names := make([]string, 0, len(view.CompartmentsChoices()))
@@ -168,6 +181,7 @@ type RenderParams struct {
 	Ports        string                          `json:"ports,omitempty"`
 	Lines        string                          `json:"lines,omitempty"`
 	Compartments string                          `json:"compartments,omitempty"`
+	Roles        string                          `json:"roles,omitempty"`
 	Show         []string                        `json:"show,omitempty"`
 	Depth        int                             `json:"depth,omitzero"`
 	// Include names elements drawn besides what the view exposes, each by
@@ -493,6 +507,10 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	roles, err := renderRoles(params.Roles)
+	if err != nil {
+		return nil, err
+	}
 	shown, err := renderShown(params.Show)
 	if err != nil {
 		return nil, err
@@ -501,7 +519,7 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 		return nil, &view.DepthError{Value: fmt.Sprint(params.Depth)}
 	}
 	written := view.Options{
-		Palette: colors, Style: style, Ports: ports, Lines: lines, Compartments: compartments, Show: shown,
+		Palette: colors, Style: style, Ports: ports, Lines: lines, Compartments: compartments, Roles: roles, Show: shown,
 		Links: view.Links{Template: params.LinkTemplate, Sites: snapshot.Sites()},
 	}
 	var artifact string
@@ -518,7 +536,7 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	options := view.Options{Ports: ports, Compartments: compartments, Show: shown}
+	options := view.Options{Ports: ports, Compartments: compartments, Roles: roles, Show: shown}
 	data := rendering.DataWith(options)
 	out := &RenderResult{
 		View:      data.View,
@@ -902,6 +920,16 @@ func renderPorts(asked string) (view.Ports, error) {
 		return "", &view.UnknownPortsError{Name: asked}
 	}
 	return ports, nil
+}
+
+// renderRoles is the role drawing a request names, the default when it names
+// none, and an error listing the drawings when it names something else.
+func renderRoles(asked string) (view.Roles, error) {
+	roles, ok := view.ParseRoles(asked)
+	if !ok {
+		return "", &view.UnknownRolesError{Name: asked}
+	}
+	return roles, nil
 }
 
 // renderCompartments is the compartment folding a request names, the default

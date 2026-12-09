@@ -507,7 +507,9 @@ besides the ones the view's rendering shows (`"all"` for every one); the
 `RenderedView`'s `shown()` lists the elements drawn. The five-argument form adds
 `compartments`, how a tree rendering folds owned members into compartment rows
 (`"positioned"`, the default, `"most"` or `"ports"`), each folded node naming
-its `compartment`. This call requires the `render_view` capability.
+its `compartment`, and the six-argument form `roles`, how the actors and subjects of
+cases are drawn: `RenderViewRoles.SEPARATE` (the default) each a node of its own,
+`RenderViewRoles.SHARED` those with the same name and type in several cases one node. This call requires the `render_view` capability, and `SHARED` the `render_view_roles` capability too.
 
 `model.importDiagram(drawio)` imports an edited draw.io file of one of the model's
 views, as `sysml -import-diagram` does, and returns a `DiagramImportResult`: its
