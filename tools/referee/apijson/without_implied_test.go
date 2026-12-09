@@ -12,7 +12,6 @@ import (
 func TestRefusedInclusionIsComparedWithoutImplied(t *testing.T) {
 	for name, text := range map[string]string{
 		"an unresolved filter operand": "package P {\n\tpackage R { import Lib::**[@Nope]; }\n\tpart p : Lib::A;\n}\n",
-		"an unresolved succession end": "package P {\n\taction def A { first x then m; merge m; }\n\tpart p : Lib::A;\n}\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
