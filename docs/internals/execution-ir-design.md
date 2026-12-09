@@ -2,8 +2,8 @@
 
 A design for giving the lowered execution graphs their own identity, so that the runtime no
 longer depends on the lifetime or the shape of the syntax tree. Status: **in progress**; steps
-1–6 and 7a–7e are merged into `develop`, and the
-[migration stack](#migration-as-a-stack-of-pull-requests) lists what remains: 7f, 8, 9 and 10.
+1–6 and 7a–7f are merged into `develop`, and the
+[migration stack](#migration-as-a-stack-of-pull-requests) lists what remains: 8, 9 and 10.
 The change it describes is the
 [roadmap](../project/roadmap.md)'s "an execution-owned IR" item under package layering; the
 layering it completes is in [the architecture](architecture.md#architecture-layers), and the
@@ -640,8 +640,23 @@ step 8 deletes. The step is split into stacked pull requests:
   `Eval`, `ExpressionReader` is the parser seam, and the fUML referee lowers a declaration.
   `frontend/engine`, `workspace/modelrt` and the two referees read no graph field and do not
   change.
-- **7f** (open). `translate/codegen` and `check/passes`, which the row does not list but which read the
-  same fields, so that step 8 is deletion and the forbidden edge only.
+- **7f** (merged, #2983). `translate/codegen` and `check/passes`, which the row does not list but which read the
+  same fields, so that step 8 is deletion and the forbidden edge only. Neither takes an edge: the
+  code generator compiles expression syntax as `queryplan` does, and a check reports at
+  declarations. The code generator's refusal of a block's token flow (`compileSteps`) walks
+  `NodeIDs`, `BodyOf` and `EdgesOf` and asks `Waits`, `PassesValues`, `StatesMultiplicity` and
+  `Guarded`; it reads a statement's expression and declaration through the record (`Syntax`,
+  `ConditionSyntax`, `UntilSyntax`, `CollectionSyntax`, `Declared`). The step-multiplicity check
+  (`check/passes/behavior/action_step_multiplicity.go`) walks a flow, its nested flows and its
+  bodies by id (`HasStepMultiplicityOf`, `CheckStepOf`, `StepCountOf`, `IncomingOf`,
+  `GuardedFalse`, `StepErrorOf`), reads the body of a `first a { … }` that names a declared node,
+  which belongs to no node, through `DetachedBodies`, asks a performance no flow orders
+  through `lower.DeclaredStep`
+  and no longer builds a graph by hand, and takes the declaration to report at from
+  `StepErrorSite`. A `StepMultiplicityError` still names its step by declaration, which is what
+  a diagnostic is reported at. The other passes read no graph: they call `lower`'s
+  declaration-signature helpers (`SendPayload`, `PseudostateMetadata`, `FeaturePath`, …), which
+  [open decision 9](#risks-and-open-decisions) leaves until after step 8.
 
 `docs/project/spec-compliance.md` does not move: no semantic rule changes. The documentation
 census (`make docs-counts`) is unaffected until step 8 renames the graph types, when
