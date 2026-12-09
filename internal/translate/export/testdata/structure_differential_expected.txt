@@ -75,7 +75,7 @@ root examples: models 82, skipped 0, matched 66572, unmatched 30
   RequirementDefinition::text: equal 25, different 0, symbol-missing 50, symbol-extra 0
   RequirementUsage::requirementDefinition: equal 435, different 51, symbol-missing 0, symbol-extra 2
   RequirementUsage::text: equal 452, different 0, symbol-missing 36, symbol-extra 0
-  SatisfyRequirementUsage::satisfyingFeature: equal 0, different 0, symbol-missing 0, symbol-extra 54
+  SatisfyRequirementUsage::satisfyingFeature: equal 0, different 0, symbol-missing 0, symbol-extra 72
   StateUsage::stateDefinition: equal 6, different 163, symbol-missing 0, symbol-extra 0
   Step::behavior: equal 6751, different 1089, symbol-missing 0, symbol-extra 6
   Step::parameter: equal 7826, different 20, symbol-missing 0, symbol-extra 0
