@@ -111,6 +111,10 @@ func TestHelpFlagTakesAnOptionalTopic(t *testing.T) {
 		{[]string{"-help=render"}, true, "render"},
 		{[]string{"-h=all"}, true, "all"},
 		{[]string{"-help=false"}, false, ""},
+		{[]string{"-help=0"}, false, ""},
+		{[]string{"-h=1"}, true, ""},
+		{[]string{"-help=T"}, true, ""},
+		{[]string{"-help=render", "-help=F"}, false, ""},
 		{nil, false, ""},
 	} {
 		var h helpFlag

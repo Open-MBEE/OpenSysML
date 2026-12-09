@@ -2,6 +2,7 @@ package main
 
 import (
 	"flag"
+	"strconv"
 
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/usage"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
@@ -881,15 +882,14 @@ func (h *helpFlag) String() string { return h.topic }
 // IsBoolFlag makes the topic optional, so the flag alone is accepted.
 func (h *helpFlag) IsBoolFlag() bool { return true }
 
+// Set reads every spelling of a boolean as the bare flag did before it took a
+// topic (-help=1, -help=0); any other value names a topic.
 func (h *helpFlag) Set(value string) error {
-	switch value {
-	case "true":
-		h.given = true
-	case "false":
-		h.given, h.topic = false, ""
-	default:
-		h.given, h.topic = true, value
+	if on, err := strconv.ParseBool(value); err == nil {
+		h.given, h.topic = on, ""
+		return nil
 	}
+	h.given, h.topic = true, value
 	return nil
 }
 
