@@ -64,18 +64,23 @@ func (e *executor) ownedRows(expression queryplan.Expression, row Value) ([]Valu
 		return e.heldObjects(expression, row)
 	}
 	sym, _ := row.Element()
-	var out []Value
-	if sym.Scope != nil {
-		for _, member := range sym.Scope.AllMembers() {
-			// A loop shares its scope with its body: the loop owns the variable declared there, the body the rest.
-			if owner := e.context.Model.StatementOwner(member); owner != nil && owner != sym {
-				continue
-			}
-			out = append(out, ElementValue(member))
+	nodes := e.context.Model.StatementNodes(sym)
+	owned := make([]*symbols.Symbol, 0, len(nodes))
+	for _, member := range semantics.BodyScope(sym).AllMembers() {
+		// A loop shares its scope with its body: the loop owns the variable declared there, the body the rest.
+		if owner := e.context.Model.StatementOwner(member); owner != nil && owner != sym {
+			continue
 		}
+		owned = append(owned, member)
 	}
-	for _, node := range e.context.Model.StatementNodes(sym) {
-		out = append(out, ElementValue(node))
+	if len(nodes) > 0 {
+		// A statement node stands where its statement is written among the body's declared members.
+		owned = append(owned, nodes...)
+		sort.SliceStable(owned, func(i, j int) bool { return owned[i].DeclSpan.Offset < owned[j].DeclSpan.Offset })
+	}
+	out := make([]Value, 0, len(owned))
+	for _, member := range owned {
+		out = append(out, ElementValue(member))
 	}
 	return out, nil
 }
