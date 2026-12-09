@@ -296,6 +296,12 @@ the same member-path parser as `Project` and `OrderBy`.
 | `-list <what>` | | List what the loaded model declares by the qualified names `-render-document` and `-render` read, to stdout: `documents`, its document definitions; `views`, its views with the rendering kind each states, a view whose kind this build does not produce marked unsupported with the reason; `diagrams`, the graph-shaped views (`tree`, `interconnection`, `state`, `action`, `case`, `mixed`, `sequence`, `requirement`, `definition` and `package`); `pseudo-views`, the pseudo-views a document declaring no view is rendered through, which needs no model; or `all`, the documents followed by the views. Cannot be combined with another mode, `-import`, `-o` or a check flag (see [Listing documents and views](#listing-documents-and-views)) |
 | `-list-kind <kinds>` | | Comma-separated view kinds `-list views`, `diagrams` or `all` keeps, as `state,action`; an unknown kind is refused with the kinds there are, and `-list documents` or `pseudo-views` with the flag is refused |
 | `-list-form <form>` | | Form `-list` writes: `text` (the default), one aligned line per item; `tsv`, a header record `category`, `kind`, `supported`, `file`, `line`, `name`, `reason` then a record per item; or `json`, an array of objects with those fields, each omitted when empty |
+| `-reference-releases` | | Name the SysML v2 / KerML release this build carries (its tag, commit and metamodel version) and whether another may be fetched, and exit. Reads no model; see [The language reference](#the-language-reference) |
+| `-reference-lookup <name>` | | Look up one name in a release and exit: a metaclass with its own and inherited properties, an enumeration, a property as `Class::property`, or a standard library declaration by qualified name with its file, line and declaration text. Reads no model |
+| `-reference-search <text>` | | Find a release's metamodel and standard library names by a part of them, or by a part of the qualified name when the text holds `::`, and exit. Reads no model |
+| `-reference-release <tag>` | | Release `-reference-lookup` or `-reference-search` answers about, by its tag (`2025-12`); default the bundled one. Another is fetched only with `OPENSYSML_REFERENCE_REMOTE=1` |
+| `-reference-limit <n>` | | Most hits `-reference-search` writes: default 50, at most 500 |
+| `-reference-form text\|json` | | Form a reference answer is written in: `text` (the default), lines; `json`, one document with the fields the `sysml-mcp` tool of the same name answers |
 | `-render-documents <dir>` | | Render every document definition the model declares as a linked set into the directory, one file per document, so cross-document references resolve on disk; a document that cannot be rendered gets a page stating why and the run exits 3. `-doc-form html` writes the set as HTML pages linking shared stylesheet files written beside them |
 | `-doc-title-page` | | Put the document title on a page of its own (`-doc-form html` or `pdf`) |
 | `-doc-toc` | | Write a table of contents ahead of the content (`-doc-form html` or `pdf`) |
@@ -2132,6 +2138,46 @@ generated from the registry.
 $ sysml -explain unresolved
 $ sysml -explain
 ```
+
+## The language reference
+
+Three flags answer about the SysML v2 / KerML release itself rather than about a model, so a
+run that gives one loads no file and a file argument is a usage error. They are the
+`reference_releases`, `reference_lookup` and `reference_search` tools of
+[`sysml-mcp`](sysml-mcp.md#runtime), for an environment that cannot run an MCP server, and read
+the same release data.
+
+```bash
+$ sysml -reference-releases
+release 2026-09.1 (metamodel 20250201, commit d81b2ad5016f2e2d3d4364b3d06d01d8bb12a896, bundled) of https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation
+other releases: off; set OPENSYSML_REFERENCE_REMOTE=1 in the environment to fetch one by its tag
+
+$ sysml -reference-lookup PartUsage              # a metaclass, its own and inherited properties
+$ sysml -reference-lookup Feature::direction     # one property
+$ sysml -reference-lookup FeatureDirectionKind   # an enumeration and its literals
+$ sysml -reference-lookup ScalarValues::Real     # a library declaration: file, line, text
+$ sysml -reference-search Parts::Part -reference-limit 2
+```
+
+A metaclass may be qualified by the reflective package that holds it (`SysML::PartUsage`,
+`KerML::Feature`) and a library declaration by its short name. Every answer opens with the
+release it was read from and links each source at that release's tag in the
+[pilot implementation repository](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation).
+`-reference-search` writes at most `-reference-limit` hits (50 by default, 500 at most) and says
+how many matched when it wrote fewer. `-reference-form json` writes the answer as one JSON
+document instead, with the fields of the MCP tool's structured answer.
+
+The bundled release is read from the binary with no network. `-reference-release <tag>` names
+another (`2025-12`), which is answered only where `OPENSYSML_REFERENCE_REMOTE=1` is set: the
+tag's archive is then downloaded once from GitHub (`codeload.github.com`) and cached under the
+user cache directory (`sysml-ls/reference/<tag>`), as [the MCP tools](sysml-mcp.md#runtime)
+describe. Unset, a release other than the bundled one is refused, and the message names the
+variable. Models are analyzed against the bundled release whatever is fetched.
+
+A name the release does not hold, a release that is unavailable or could not be fetched, a
+malformed question (two of the three flags at once, `-reference-limit` without
+`-reference-search`, an unknown form) and a file argument are all exit 2 with the reason on
+stderr and nothing on stdout.
 
 ## Analysis engines
 

@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	_ "github.com/Open-MBEE/OpenSysML/internal/doc/queryexec/elementids" // queries report the elementId the conversion writes
@@ -26,6 +27,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/reference"
 )
 
 // errPrefix names the tool in the messages it writes to stderr.
@@ -116,6 +118,7 @@ var (
 	metaclassGraph              bool
 	metamodelTable              bool
 	explainCodes                codeNames
+	referenceAsk                referenceRun
 	probeEngines                bool
 	engine                      engineSelection
 	jobsFlag                    jobsSetting
@@ -429,6 +432,12 @@ func runCLI() int {
 	if explainCodes.given {
 		// An -explain run reads no model, so every positional word is a code too.
 		return explainDiagnostics(os.Stdout, os.Stderr, append(explainCodes.codes, flag.Args()...))
+	}
+
+	// The reference is carried by the build too, or fetched by a release's tag: it
+	// is answered without a model, and the run ends there.
+	if referenceAsk.requested() || referenceAsk.modified() {
+		return referenceCLI(context.Background(), os.Stdout, os.Stderr, reference.CatalogFromEnvironment(), referenceAsk, flag.Args())
 	}
 
 	// The engines a build knows are a property of the build, like its version, so
