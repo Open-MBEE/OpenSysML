@@ -107,3 +107,45 @@ func TestAncestorsClimbThroughUnnamedControlNodes(t *testing.T) {
 		})
 	}
 }
+
+func controlOwnershipFixture(t *testing.T, body string) executionFixture {
+	t.Helper()
+	return loadExecutionFixture(t, fmt.Sprintf(`
+action def Control {
+	attribute n : ScalarValues::Integer = 0;
+	%s
+}
+calc def OwnedTypes :> Query {
+	in root : Element;
+	Project(source = OwnedElements(source = root), properties = ("@type"))
+}
+calc def Names :> Query {
+	in root : Element;
+	Project(source = WhereType(source = Descendants(source = root), type = "Feature"), properties = ("name"))
+}
+`, body))
+}
+
+// An unnamed control node is a row where its statement is written among its owner's members.
+func TestOwnedElementsKeepUnnamedControlNodesInDeclarationOrder(t *testing.T) {
+	for _, tc := range unnamedControlNodes {
+		t.Run(tc.form, func(t *testing.T) {
+			fixture := controlOwnershipFixture(t, "action before;\n"+tc.statement+"\naction after;")
+			want := []string{"AttributeUsage", "ActionUsage", tc.metaclass, "ActionUsage"}
+			if got := unnamedControlRows(t, fixture, "OwnedTypes"); !slices.Equal(got, want) {
+				t.Errorf("OwnedElements = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// A loop written as a named action under an unnamed branch owns its variable, and its body what the body writes.
+func TestDescendantsReachNamedLoopUnderUnnamedBranch(t *testing.T) {
+	fixture := controlOwnershipFixture(t, "if n > 0 { action each for item in (1, 2) { action inner; } }")
+	got := unnamedControlRows(t, fixture, "Names")
+	for _, name := range []string{"each", "item", "inner"} {
+		if !slices.Contains(got, name) {
+			t.Errorf("Descendants names = %v, want %s among them", got, name)
+		}
+	}
+}
