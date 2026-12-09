@@ -212,6 +212,7 @@ RequirementUsage::text	training	22	0	16	6	22	6	16	0	0
 RequirementVerificationMembership::ownedRequirement	training	1	1	0	0	1	1	0	0	0
 RequirementVerificationMembership::verifiedRequirement	training	1	1	0	0	1	1	0	0	0
 ResultExpressionMembership::ownedResultExpression	training	22	22	0	0	22	22	0	0	0
+SatisfyRequirementUsage::satisfyingFeature	training	4	4	0	0	4	3	0	1	0
 SendActionUsage::payloadArgument	training	7	7	0	0	7	7	0	0	0
 SendActionUsage::receiverArgument	training	7	6	1	0	7	6	0	1	0
 SendActionUsage::senderArgument	training	7	1	6	0	7	1	0	6	0
@@ -519,6 +520,7 @@ RequirementUsage::text	pilot-examples	138	0	106	32	139	32	107	0	0
 RequirementVerificationMembership::ownedRequirement	pilot-examples	4	4	0	0	4	4	0	0	0
 RequirementVerificationMembership::verifiedRequirement	pilot-examples	4	4	0	0	4	4	0	0	0
 ResultExpressionMembership::ownedResultExpression	pilot-examples	68	68	0	0	68	68	0	0	0
+SatisfyRequirementUsage::satisfyingFeature	pilot-examples	12	12	0	0	12	10	0	2	0
 SendActionUsage::payloadArgument	pilot-examples	29	27	2	0	29	28	0	1	0
 SendActionUsage::receiverArgument	pilot-examples	29	14	15	0	29	14	0	15	0
 SendActionUsage::senderArgument	pilot-examples	29	15	14	0	29	15	0	14	0
@@ -823,6 +825,7 @@ RequirementUsage::text	pilot-validation	47	0	33	14	46	14	32	0	0
 RequirementVerificationMembership::ownedRequirement	pilot-validation	2	2	0	0	2	2	0	0	0
 RequirementVerificationMembership::verifiedRequirement	pilot-validation	2	2	0	0	2	2	0	0	0
 ResultExpressionMembership::ownedResultExpression	pilot-validation	27	27	0	0	27	27	0	0	0
+SatisfyRequirementUsage::satisfyingFeature	pilot-validation	7	7	0	0	7	6	0	1	0
 SendActionUsage::payloadArgument	pilot-validation	6	6	0	0	6	6	0	0	0
 SendActionUsage::receiverArgument	pilot-validation	6	6	0	0	6	6	0	0	0
 SendActionUsage::senderArgument	pilot-validation	6	0	6	0	6	0	0	6	0
@@ -1320,6 +1323,7 @@ RequirementUsage::text	spec-examples	43	0	39	4	36	4	32	0	0
 RequirementVerificationMembership::ownedRequirement	spec-examples	3	3	0	0	0	0	0	0	0
 RequirementVerificationMembership::verifiedRequirement	spec-examples	3	3	0	0	0	0	0	0	0
 ResultExpressionMembership::ownedResultExpression	spec-examples	24	24	0	0	26	26	0	0	0
+SatisfyRequirementUsage::satisfyingFeature	spec-examples	9	7	2	0	9	5	0	4	0
 SendActionUsage::payloadArgument	spec-examples	13	12	1	0	12	11	0	1	0
 SendActionUsage::receiverArgument	spec-examples	13	7	6	0	12	8	0	4	0
 SendActionUsage::senderArgument	spec-examples	13	7	6	0	12	8	0	4	0
@@ -1916,6 +1920,7 @@ RequirementUsage::text	examples	438	0	411	27	438	27	411	0	0
 RequirementVerificationMembership::ownedRequirement	examples	25	25	0	0	25	25	0	0	0
 RequirementVerificationMembership::verifiedRequirement	examples	25	25	0	0	25	25	0	0	0
 ResultExpressionMembership::ownedResultExpression	examples	199	199	0	0	199	199	0	0	0
+SatisfyRequirementUsage::satisfyingFeature	examples	54	54	0	0	54	49	0	5	0
 SendActionUsage::payloadArgument	examples	21	21	0	0	21	21	0	0	0
 SendActionUsage::receiverArgument	examples	21	11	10	0	21	11	0	10	0
 SendActionUsage::senderArgument	examples	21	7	14	0	21	7	0	14	0
@@ -2372,6 +2377,7 @@ RequirementUsage::text	manual-examples	109	0	67	42	109	42	67	0	0
 RequirementVerificationMembership::ownedRequirement	manual-examples	18	18	0	0	18	18	0	0	0
 RequirementVerificationMembership::verifiedRequirement	manual-examples	18	18	0	0	18	18	0	0	0
 ResultExpressionMembership::ownedResultExpression	manual-examples	104	104	0	0	104	104	0	0	0
+SatisfyRequirementUsage::satisfyingFeature	manual-examples	23	23	0	0	23	23	0	0	0
 Specialization::owningType	manual-examples	1182	1182	0	0	1182	1182	0	0	0
 StateDefinition::doAction	manual-examples	1	0	1	0	1	0	0	1	0
 StateDefinition::entryAction	manual-examples	1	1	0	0	1	1	0	0	0

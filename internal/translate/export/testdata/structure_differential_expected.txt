@@ -75,6 +75,7 @@ root examples: models 74, skipped 0, matched 61828, unmatched 30
   RequirementDefinition::text: equal 25, different 0, symbol-missing 38, symbol-extra 0
   RequirementUsage::requirementDefinition: equal 394, different 42, symbol-missing 0, symbol-extra 2
   RequirementUsage::text: equal 411, different 0, symbol-missing 27, symbol-extra 0
+  SatisfyRequirementUsage::satisfyingFeature: equal 0, different 0, symbol-missing 0, symbol-extra 54
   StateUsage::stateDefinition: equal 5, different 153, symbol-missing 0, symbol-extra 0
   Step::behavior: equal 6535, different 1011, symbol-missing 0, symbol-extra 6
   Step::parameter: equal 7532, different 20, symbol-missing 0, symbol-extra 0
@@ -244,6 +245,7 @@ root examples/sysml-v2-training: models 100, skipped 0, matched 11427, unmatched
   RequirementDefinition::text: equal 0, different 0, symbol-missing 4, symbol-extra 0
   RequirementUsage::requirementDefinition: equal 8, different 10, symbol-missing 0, symbol-extra 4
   RequirementUsage::text: equal 16, different 0, symbol-missing 6, symbol-extra 0
+  SatisfyRequirementUsage::satisfyingFeature: equal 0, different 0, symbol-missing 0, symbol-extra 4
   StateUsage::stateDefinition: equal 5, different 31, symbol-missing 0, symbol-extra 0
   Step::behavior: equal 877, different 202, symbol-missing 0, symbol-extra 16
   Step::parameter: equal 1091, different 4, symbol-missing 0, symbol-extra 0
@@ -363,6 +365,7 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62061, unmatched 79
   RequirementUsage::stakeholderParameter: equal 184, different 0, symbol-missing 1, symbol-extra 0
   RequirementUsage::subjectParameter: equal 184, different 0, symbol-missing 1, symbol-extra 0
   RequirementUsage::text: equal 139, different 0, symbol-missing 46, symbol-extra 0
+  SatisfyRequirementUsage::satisfyingFeature: equal 0, different 0, symbol-missing 0, symbol-extra 19
   StateUsage::stateDefinition: equal 19, different 109, symbol-missing 0, symbol-extra 7
   Step::behavior: equal 5612, different 783, symbol-missing 0, symbol-extra 94
   Step::parameter: equal 6472, different 17, symbol-missing 0, symbol-extra 0
@@ -480,6 +483,7 @@ root examples/spec-examples: models 474, skipped 37, matched 12768, unmatched 23
   RequirementDefinition::text: equal 15, different 0, symbol-missing 1, symbol-extra 0
   RequirementUsage::requirementDefinition: equal 37, different 6, symbol-missing 0, symbol-extra 0
   RequirementUsage::text: equal 39, different 0, symbol-missing 4, symbol-extra 0
+  SatisfyRequirementUsage::satisfyingFeature: equal 0, different 0, symbol-missing 0, symbol-extra 9
   StateUsage::stateDefinition: equal 12, different 20, symbol-missing 0, symbol-extra 2
   Step::behavior: equal 1036, different 220, symbol-missing 0, symbol-extra 14
   Step::parameter: equal 1261, different 9, symbol-missing 0, symbol-extra 0

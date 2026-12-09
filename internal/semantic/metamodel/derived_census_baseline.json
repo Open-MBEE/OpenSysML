@@ -96,7 +96,7 @@
       "pilotImplied": 0,
       "pilotDuplicates": 5797,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:508920850f526b9e2f9d5a4e8aca3cc5af10d387627677d022330e15c0211a6f"
+      "pilotRecords": "sha256:e5d808945538f0a6a24accb9c68189b6d90776bb3f5474516b9376e9fa8cb08e"
     },
     {
       "name": "pilot-examples",
@@ -109,7 +109,7 @@
       "pilotImplied": 0,
       "pilotDuplicates": 10940,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:effbebec0f19ca0347ae8a66eb5c6b197b6d78866a34829f91de476808f65eec"
+      "pilotRecords": "sha256:7b1c50d65cd944753a0317402ff161ce4210d83fba1f9df83eae48c38ff8711f"
     },
     {
       "name": "pilot-validation",
@@ -122,7 +122,7 @@
       "pilotImplied": 0,
       "pilotDuplicates": 3066,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:97938b8545553611c16bf9ebc1bb6ecdcd28be76a27b6e5eaab3b6622851dcd6"
+      "pilotRecords": "sha256:b3dbdb9eb77515c7fd0105952a5a87ec0a97f75e43bd7832c66ae13d8e080e61"
     },
     {
       "name": "kerml-examples",
@@ -148,7 +148,7 @@
       "pilotImplied": 0,
       "pilotDuplicates": 40,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:1d826a1f2ed6e56834f200a6f399ba269933d24e9bd76b1bf9b32407d425cc20"
+      "pilotRecords": "sha256:8e8c6383f66d00f1ea972420686d81af32ee1fbe44fa6fdb7baa7b7d4b2cebf7"
     },
     {
       "name": "testdata",
@@ -174,7 +174,7 @@
       "pilotImplied": 0,
       "pilotDuplicates": 102707,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:d6d52351993c3ed5202dbfa716cb2c674557ac1064e8b3c39bfa56bbe15c7778"
+      "pilotRecords": "sha256:46d04f8a146ac7af340134d35920356decfac63b6f2f72e164f99f7950b81b04"
     },
     {
       "name": "probes",
@@ -200,7 +200,7 @@
       "pilotImplied": 0,
       "pilotDuplicates": 0,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:b2ce9ffe9f5b6dd74fddeec6d4b53b09db21b8d3845971a9b5d1abc7eb3c68c2"
+      "pilotRecords": "sha256:5fd5bbfe24ae03e462bc2fa4faa5d040779248a6dcf6a8f247eb9c23c58a23a5"
     }
   ]
 }
