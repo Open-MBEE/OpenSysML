@@ -451,6 +451,122 @@ clause whose keyword began a line above."
           (indent-line-to column)
         (save-excursion (indent-line-to column))))))
 
+;;;; Filling
+
+(defconst sysml--comment-paragraph-separate "[ \t]*\\*?[ \t]*$"
+  "Regexp matching a blank line, or one holding only the `*' prefix, of a comment.")
+
+(defconst sysml--comment-paragraph-start
+  "[ \t]*\\*?[ \t]*\\(?:$\\|\\(?:[-+]\\|[0-9]+[.)]\\)[ \t]\\)"
+  "Regexp matching a comment line that starts a paragraph: a blank or list item.")
+
+(defun sysml--comment-at-point ()
+  "Return the syntax state inside the comment at point or on its line, or nil.
+That is the comment the line starts in, else the first one opening on it."
+  (let ((ppss (syntax-ppss)))
+    (cond
+     ((nth 4 ppss) ppss)
+     ((nth 4 (setq ppss (save-excursion (syntax-ppss (line-beginning-position))))) ppss)
+     (t (save-excursion
+          (forward-line 0)
+          (when (comment-search-forward (line-end-position) t)
+            (syntax-ppss)))))))
+
+(defun sysml--comment-line-prefix ()
+  "Return the prefix of the comment line at point, with a list mark blanked.
+A leading `*' is the comment's decoration, so a space always follows it:
+a wrapped word starting with `/' must not close the comment."
+  (looking-at "\\([ \t]*\\)\\(\\*?\\)\\([ \t]*\\)\\(\\(?:[-+]\\|[0-9]+[.)]\\)[ \t]+\\)?")
+  (concat (match-string 1) (match-string 2)
+          (if (and (equal (match-string 2) "*") (string-empty-p (match-string 3)))
+              " "
+            (match-string 3))
+          (make-string (length (match-string 4)) ?\s)))
+
+(defun sysml--comment-fill-prefix (from to opener)
+  "Return the prefix of the comment lines from FROM to TO after their first.
+The second line gives it; a lone first line gives it from OPENER, the `/*'
+it holds, and the list item after it, or from its own prefix."
+  (save-excursion
+    (goto-char from)
+    (cond
+     ((< (line-beginning-position 2) to)
+      (forward-line)
+      (sysml--comment-line-prefix))
+     ((<= from opener)
+      (goto-char (1+ opener))
+      (concat (make-string (current-column) ?\s) (sysml--comment-line-prefix)))
+     (t (sysml--comment-line-prefix)))))
+
+(defun sysml--fill-block-comment (opener justify)
+  "Fill the paragraph at point of the `/* */' comment starting at OPENER.
+JUSTIFY is as for `fill-paragraph'.  Code before the `/*' and a line holding
+only the `/*' or `*/' are left as they are; text keeps its `/*' and `*/'."
+  (let* ((closer (save-excursion
+                   (goto-char opener)
+                   (if (forward-comment 1) (point) (point-max))))
+         (start (save-excursion
+                  (goto-char opener)
+                  (if (looking-at-p "/\\*+[ \t]*$")
+                      (line-beginning-position 2)
+                    (line-beginning-position))))
+         (end (save-excursion
+                (goto-char closer)
+                (if (looking-back "^[ \t]*\\*+/" (line-beginning-position))
+                    (line-beginning-position)
+                  closer)))
+         (paragraph-separate sysml--comment-paragraph-separate)
+         (paragraph-start sysml--comment-paragraph-start)
+         (fill-nobreak-predicate
+          (append (list (lambda () (looking-at-p "[ \t]*\\*+/"))
+                        (lambda () (looking-back "/\\*+[ \t]*" (line-beginning-position))))
+                  fill-nobreak-predicate)))
+    (save-excursion
+      (save-restriction
+        (narrow-to-region start end)
+        (forward-line (if (and (eobp) (bolp)) -1 0))
+        (when (zerop (forward-paragraph))
+          (let* ((to (point))
+                 (from (max opener (progn (backward-paragraph) (point))))
+                 (fill-prefix (sysml--comment-fill-prefix from to opener)))
+            (fill-region-as-paragraph from to justify)))))))
+
+(defun sysml--skip-notes-backward ()
+  "Move point back over the whitespace and notes before it.
+A `/* */' comment stops it: the parser reads that as a body, not a note."
+  (while (let ((after (point)))
+           (and (forward-comment -1)
+                (cond ((looking-at-p "//"))
+                      ;; The first slash of `//*' is punctuation before the comment.
+                      ((eq (char-before) ?/) (backward-char) t)
+                      (t (goto-char after) nil)))))
+  (skip-chars-backward " \t\n"))
+
+(defun sysml--representation-body-p (opener)
+  "Return non-nil if the `/*' at OPENER opens the body of a representation.
+That `/*' follows `language' and its string, and opens text in that language."
+  (save-excursion
+    (goto-char opener)
+    (sysml--skip-notes-backward)
+    (when-let* (((eq (char-before) ?\"))
+                (string-start (nth 8 (syntax-ppss (1- (point))))))
+      (goto-char string-start)
+      (sysml--skip-notes-backward)
+      (looking-back "\\_<language" (line-beginning-position)))))
+
+(defun sysml-fill-paragraph (&optional justify)
+  "Fill the paragraph of the comment at point or on its line; leave code alone.
+JUSTIFY is as for `fill-paragraph'.  The body of a `rep' is code, so it is
+left alone too.  This is `fill-paragraph-function' in `sysml-mode' and
+`kerml-mode'; it returns t so code is never filled as text."
+  (let ((ppss (sysml--comment-at-point)))
+    (cond
+     ((null ppss))
+     ((not (nth 7 ppss)) (fill-comment-paragraph justify))
+     ((sysml--representation-body-p (nth 8 ppss)))
+     (t (sysml--fill-block-comment (nth 8 ppss) justify)))
+    t))
+
 ;;;; imenu
 
 (defconst sysml--imenu-generic-expression
@@ -476,6 +592,7 @@ clause whose keyword began a line above."
   (setq-local comment-start-skip "\\(?://+\\*?\\|/\\*+\\)[ \t]*")
   (setq-local comment-end-skip "[ \t]*\\*+/")
   (setq-local comment-multi-line t)
+  (setq-local fill-paragraph-function #'sysml-fill-paragraph)
   (setq-local indent-line-function #'sysml-indent-line)
   (add-hook 'before-change-functions #'sysml--invalidate-scan-cache nil t)
   (setq-local indent-tabs-mode nil)
