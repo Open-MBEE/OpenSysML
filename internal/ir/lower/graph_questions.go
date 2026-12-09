@@ -159,9 +159,8 @@ func (g *ActionGraph) declared(id program.NodeID) ast.Node {
 	return g.Provenance.Node(id)
 }
 
-// DetachedBodies are the bodies of the declarations the flow keeps no node for, in source
-// order: a `first a { … }` whose name is a node the flow declares starts the flow at that
-// node, and its body stays recorded under the marker.
+// DetachedBodies are the bodies no node of the flow owns, in source order: the body of a
+// `first a { … }` naming a declared node, which starts the flow there and is no node itself.
 func (g *ActionGraph) DetachedBodies() [][]Statement {
 	if g == nil {
 		return nil
@@ -198,9 +197,8 @@ func (g *ActionGraph) CheckStepOf(id program.NodeID, model *semantics.Model) err
 	return g.CheckStep(g.declared(id), model)
 }
 
-// DeclaredStep is a flow of the one step and the step's id in it, for asking the step
-// questions of a performance no flow orders: a state's entry, do or exit, a classifier behavior.
-// A nil step has no flow, which answers every question as a flow of no nodes does.
+// DeclaredStep is a flow of the one step and the step's id in it, for asking the step questions
+// of a performance no flow orders (a state's entry, do or exit); no flow for a nil step.
 func DeclaredStep(step *ast.Usage, scope *symbols.Scope) (*ActionGraph, program.NodeID) {
 	if step == nil {
 		return nil, 0
