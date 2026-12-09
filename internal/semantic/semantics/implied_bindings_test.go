@@ -298,3 +298,21 @@ func TestImpliedInvocationOfAnUnresolvedReceiverCallBindsNothing(t *testing.T) {
 		}
 	}
 }
+
+// checkSatisfyRequirementUsageBindingConnector asks for one binding of the subject: a satisfaction
+// whose body binds it has that one, and only one binding nothing gets the binding to `that`.
+func TestSatisfyBindingToThatYieldsToAWrittenBinding(t *testing.T) {
+	m, _ := buildModelWithLibraryNamedKind(t, "s.sysml", source.KindSysML, `package P {
+		part def T; requirement def R { subject s : T; }
+		part def C { part t : T;
+			satisfy requirement bare : R;
+			satisfy requirement bound : R { bind s = t; }
+			satisfy requirement elsewhere : R { part u : T; part v : T; bind u = v; }
+		}
+	}`)
+	for name, want := range map[string]int{"P::C::bare": 1, "P::C::bound": 0, "P::C::elsewhere": 1} {
+		if got := m.ImpliedBindingConnectors(lookupOne(t, m, name)); len(got) != want {
+			t.Errorf("%s owns %d implied binding connectors, want %d", name, len(got), want)
+		}
+	}
+}

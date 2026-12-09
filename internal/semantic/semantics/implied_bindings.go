@@ -219,8 +219,8 @@ func (m *Model) inheritedReceiver(action *symbols.Symbol) *symbols.Symbol {
 	return nil
 }
 
-// unboundSatisfactionSubject returns the subject parameter of a satisfy usage when no value binds it, as
-// a `by` or a valued subject member would under checkFeatureValueBindingConnector; nil otherwise.
+// unboundSatisfactionSubject returns the subject parameter of a satisfy usage when nothing binds it, as a
+// `by` or a valued subject member would under checkFeatureValueBindingConnector or a `bind` of its body; nil otherwise.
 func (m *Model) unboundSatisfactionSubject(owner *symbols.Symbol) *symbols.Symbol {
 	if _, ok := SatisfyEndsOf(owner); !ok {
 		return nil
@@ -234,7 +234,25 @@ func (m *Model) unboundSatisfactionSubject(owner *symbols.Symbol) *symbols.Symbo
 			return nil
 		}
 	}
+	if m.bindsInBody(owner, subject) {
+		return nil
+	}
 	return subject
+}
+
+// bindsInBody reports whether a binding connector written in owner's body has feature at an end.
+func (m *Model) bindsInBody(owner, feature *symbols.Symbol) bool {
+	for _, member := range m.ownedElementsOf(owner) {
+		if usage, ok := member.Decl.(*ast.Usage); !ok || usage.Kind != ast.UsageBinding {
+			continue
+		}
+		for _, path := range m.ConnectorEndFeaturePaths(member) {
+			if len(path) == 1 && symbols.SameElement(path[0], feature) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // boundValue returns the value expression a feature is bound to and that value's result parameter;
