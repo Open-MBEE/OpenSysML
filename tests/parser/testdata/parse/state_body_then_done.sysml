@@ -15,4 +15,8 @@ package ThenDone {
         do action work;
         then done;
     }
+    state def AfterExit {
+        exit action leave;
+        then done;
+    }
 }

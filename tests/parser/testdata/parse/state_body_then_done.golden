@@ -20,4 +20,12 @@
               (Usage kind="action" name="work" ref=false direction="none" composite=false derived=false ordered=false nonunique=false prefix="do")))
           (Membership visibility="default"
             (Usage kind="attribute" name="done" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))
-          (SuccessionEdge source="@do" target="done"))))))
+          (SuccessionEdge source="@do" target="done")))
+      (Membership visibility="default"
+        (Definition kind="state" abstract=false variation=false name="AfterExit"
+          (ExitMember
+            (Membership visibility="default"
+              (Usage kind="action" name="leave" ref=false direction="none" composite=false derived=false ordered=false nonunique=false prefix="exit")))
+          (Membership visibility="default"
+            (Usage kind="attribute" name="done" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))
+          (SuccessionEdge source="@exit" target="done"))))))
