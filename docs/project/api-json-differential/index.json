@@ -59,8 +59,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 74,
-        "digest": "sha256:795a8e06ba50d4369d1af0e04afe5061eb7c2bbc0c5a3a3984f6d756d6e978fb"
+        "files": 82,
+        "digest": "sha256:a07995d8652ab2315fa2bec051d6d9e242ce873fc92c00c3b092967af146a69e"
       },
       {
         "name": "probes",
@@ -136,6 +136,14 @@
       "qvts/observatory/result.sysml",
       "qvts/queries.sysml",
       "rdf-interop-demo.sysml",
+      "refinery-flare-relief/behavior.sysml",
+      "refinery-flare-relief/components.sysml",
+      "refinery-flare-relief/requirements.sysml",
+      "refinery-flare-relief/sequence.sysml",
+      "refinery-flare-relief/system.sysml",
+      "refinery-flare-relief/types.sysml",
+      "refinery-flare-relief/use-cases.sysml",
+      "refinery-flare-relief/views.sysml",
       "relay-probe-demo/mission.sysml",
       "repl-behavioral-demo.sysml",
       "run-timeline/run-timeline.sysml",
@@ -1085,42 +1093,42 @@
       }
     ],
     "totals": {
-      "files": 957,
+      "files": 965,
       "oursRefused": 37,
       "oursUnconvertible": 0,
       "oursColliding": 57,
       "pilotFailed": 0,
-      "pilotLibraryElements": 105691,
+      "pilotLibraryElements": 105737,
       "elements": {
-        "matched": 128357,
-        "oursOnly": 12313,
-        "pilotOnly": 20065,
+        "matched": 132085,
+        "oursOnly": 12635,
+        "pilotOnly": 20426,
         "pilotOnlyImplied": 0,
         "typeMismatch": 471
       },
       "properties": {
-        "presentEqual": 2670394,
-        "presentDifferent": 177340,
-        "oursMissing": 171325,
-        "pilotMissing": 93724,
-        "absentBoth": 2829546,
-        "indeterminate": 86488,
-        "pilotNondeterministic": 657
+        "presentEqual": 2747601,
+        "presentDifferent": 183550,
+        "oursMissing": 174854,
+        "pilotMissing": 96355,
+        "absentBoth": 2916071,
+        "indeterminate": 88857,
+        "pilotNondeterministic": 681
       },
-      "rows": 11885,
-      "unkeyedReferences": 220410,
-      "extensionProperties": 326916,
+      "rows": 11889,
+      "unkeyedReferences": 227216,
+      "extensionProperties": 336207,
       "duplicateElements": {
         "ours": 623,
-        "pilot": 108407
+        "pilot": 119567
       },
       "ambiguousKeys": {
         "ours": 361,
         "pilot": 410
       },
       "unkeyableElements": {
-        "ours": 22171,
-        "pilot": 35577
+        "ours": 22623,
+        "pilot": 38094
       }
     },
     "roots": [
@@ -1346,38 +1354,38 @@
       {
         "name": "examples",
         "dir": "examples",
-        "files": 74,
+        "files": 82,
         "oursRefused": 0,
         "pilotFailed": 0,
         "oursColliding": 27,
-        "pilotLibraryElements": 82974,
+        "pilotLibraryElements": 83020,
         "elements": {
-          "matched": 47869,
-          "oursOnly": 3794,
-          "pilotOnly": 8322,
+          "matched": 51597,
+          "oursOnly": 4116,
+          "pilotOnly": 8683,
           "pilotOnlyImplied": 0,
           "typeMismatch": 43
         },
         "properties": {
-          "presentEqual": 1011471,
-          "presentDifferent": 67408,
-          "oursMissing": 57278,
-          "pilotMissing": 34570,
-          "absentBoth": 1100343,
-          "indeterminate": 45346,
-          "pilotNondeterministic": 206
+          "presentEqual": 1088678,
+          "presentDifferent": 73618,
+          "oursMissing": 60807,
+          "pilotMissing": 37201,
+          "absentBoth": 1186868,
+          "indeterminate": 47715,
+          "pilotNondeterministic": 230
         },
         "duplicateElements": {
           "ours": 494,
-          "pilot": 89864
+          "pilot": 101024
         },
         "ambiguousKeys": {
           "ours": 219,
           "pilot": 128
         },
         "unkeyableElements": {
-          "ours": 10999,
-          "pilot": 21452
+          "ours": 11451,
+          "pilot": 23969
         }
       },
       {
