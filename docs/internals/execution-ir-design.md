@@ -2,9 +2,9 @@
 
 A design for giving the lowered execution graphs their own identity, so that the runtime no
 longer depends on the lifetime or the shape of the syntax tree. Status: **in progress**; steps
-1–5, 6a and the first two of step 6b's four pull requests are merged into `develop`, and the
-[migration stack](#migration-as-a-stack-of-pull-requests) lists what remains. The change it
-describes is the
+1–6 and 7a–7d are merged into `develop`, and the
+[migration stack](#migration-as-a-stack-of-pull-requests) lists what remains: 7e, 7f, 8, 9 and
+10. The change it describes is the
 [roadmap](../project/roadmap.md)'s "an execution-owned IR" item under package layering; the
 layering it completes is in [the architecture](architecture.md#architecture-layers), and the
 executor it changes underneath is described in [the action executor](design/action-executor.md).
@@ -568,7 +568,7 @@ split into four stacked pull requests:
   `ExprID` of [the seam row](#what-the-runtime-needs-from-each-reference), read in the scope
   passed to it; every installer calls
   `lower.ExpressionReader(parser.ParseOneExpression, resolver)`.
-- **6b-3** (planned). Every expression payload field gains an `ExprID` field *beside* its tree
+- **6b-3** (merged, #2249). Every expression payload field gains an `ExprID` field *beside* its tree
   field, additively, the way step 1 added id maps beside the AST fields; step 8 removes the tree
   fields once step 7 has moved their other readers. Replacing them here would couple 6b to 7,
   because the same fields are read outside the runtime by `exec/smt`, `exec/analysis`,
@@ -578,7 +578,7 @@ split into four stacked pull requests:
   what feeds `actionInvocation`, `valueSource`, `passedReference` and deferred body values.
   `Accept.SubsetsEvent`, `Channel.Message` and `SubjectDecl.Value` get no id: the runtime never
   evaluates them as expressions.
-- **6b-4** (planned). The places where the runtime still hands a tree to `internal/semantic`:
+- **6b-4** (merged, #2252). The places where the runtime still hands a tree to `internal/semantic`:
   `EvalWithin`, `DimensionOfExpr`, `ValuesHeldBy`, `EvalClassification` and `Context.UnitOf`
   with `semantics.UnitOfExpr`. They stay tree-backed until then because computing them at
   lowering can change *when* an error surfaces, which `AGENTS.md` §4 makes part of the contract.
@@ -591,13 +591,13 @@ those uses being reads of a graph or record field in 23 files; and the graphs na
 states and vertices by declaration only, so a consumer could reach an id only through the field
 step 8 deletes. The step is split into stacked pull requests:
 
-- **7a**. The graphs name by id what they name by declaration, additively, the way 6b-3 added
+- **7a** (merged, #2253). The graphs name by id what they name by declaration, additively, the way 6b-3 added
   `ExprID` fields: `SourceID`/`TargetID` on `ActionEdge` and `ObjectFlow`, `NodeID`/`OtherNodeID`
   on `PinBinding`, `SourceRef`/`TargetRef`/`OwnerID` on `Transition`, `TargetID`/`ViaID` on
   `EntryTransition`, `OwnerID` on `StateBehavior`, and id-indexed accessors over the tables
   (`internal/ir/lower/graph_ids.go`). Every id is the one the step-1 tables assigned; step 8
   removes the tree side. No consumer changes.
-- **7b**. `exec/smt` and `exec/solve`, with their forbidden `→ syntax/ast` edge. `solve`
+- **7b** (merged, #2257). `exec/smt` and `exec/solve`, with their forbidden `→ syntax/ast` edge. `solve`
   translates `lower.ExprEntry` records by `program.ExprKind` and `program.Operator`; `smt` names
   a node by its graph and `NodeID` and reads the 7a accessors. What neither can yet read from a
   record, `lower` answers by id from the tree it still holds (`graph_questions.go`,
@@ -607,7 +607,7 @@ step 8 deletes. The step is split into stacked pull requests:
   model's table, not the graph's, and is read through `runtime.Context.ExprEntry`. Two flows
   typed by one definition have nodes of their own, so `smt` refuses the first as a nested flow
   where keying by declaration reported the definition's initial node as outside the flow.
-- **7c**. `exec/analysis/modelform`, `exec/analysis` and `exec/sweep`, with theirs. Only
+- **7c** (merged, #2264). `exec/analysis/modelform`, `exec/analysis` and `exec/sweep`, with theirs. Only
   `modelform` read the tree: `exec/analysis` and `exec/sweep` gain the edge alone. The graphs
   export numbers an action vertex by `lower.FlowNode`, a state vertex by `program.VertexRef` and
   a region by `RegionID`, and its bytes are unchanged. What a record does not yet say, `lower`
@@ -615,7 +615,7 @@ step 8 deletes. The step is split into stacked pull requests:
   a node performs). A node a body's block declares is a node of the block's flow, written by its
   identity alone; a footprint converging on a node outside the graph's own is still refused.
   `exec/analysis/record` reads symbol declarations, not lowered graphs, and keeps its import.
-- **7d**. `ir/view` and `ir/queryplan`, without an edge: neither can hold package-wide. The
+- **7d** (merged, #2335). `ir/view` and `ir/queryplan`, without an edge: neither can hold package-wide. The
   behavior views (`behavior.go`, `behavior_forms.go`, `locate.go`, `origin.go`) walk a flow by
   `NodeID` and a machine by `program.VertexRef` and `RegionID`, and ask the records where an
   expression was written (`graph_declared.go`) instead of reading its syntax; every rendering is
@@ -626,7 +626,7 @@ step 8 deletes. The step is split into stacked pull requests:
   (`frontend/lsp/debug.go`). In `queryplan`, `declaredResult` reads a calc's result through
   `Return.Syntax` and `BindingEnd.Syntax`; the query compiler (`columns.go`, `navigation.go`)
   compiles expression syntax into a plan, so the tree is its input as it is `lower`'s.
-- **7e**. `doc/queryexec`, `frontend/lsp/debug.go`, `frontend/grpc`, `frontend/repl`,
+- **7e** (open). `doc/queryexec`, `frontend/lsp/debug.go`, `frontend/grpc`, `frontend/repl`,
   `frontend/engine`, `workspace/modelrt`, `tools/referee/{fuml,pssm}`, `examples/runtime-demo`,
   without an edge: each still parses and resolves source. They read a run by id: the executors
   answer the active configuration, the state stack, a pause, a breakpoint and a fired transition
@@ -640,7 +640,7 @@ step 8 deletes. The step is split into stacked pull requests:
   `Eval`, `ExpressionReader` is the parser seam, and the fUML referee lowers a declaration.
   `frontend/engine`, `workspace/modelrt` and the two referees read no graph field and do not
   change.
-- **7f**. `translate/codegen` and `check/passes`, which the row does not list but which read the
+- **7f** (open). `translate/codegen` and `check/passes`, which the row does not list but which read the
   same fields, so that step 8 is deletion and the forbidden edge only.
 
 `docs/project/spec-compliance.md` does not move: no semantic rule changes. The documentation

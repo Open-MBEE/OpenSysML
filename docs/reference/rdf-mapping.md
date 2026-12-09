@@ -607,10 +607,11 @@ triples come); a set of classes with no such member is refused, naming the subje
   usage implies — omitted only when that link does not resolve; the arguments
   alone as `in` parameters, no `operand` — and the reflective read owns the same
   Feature,
-  chainings and ids. `p.a.b` stays nested chain expressions with one-segment
-  members, one `FeatureChainExpression` per link, so no `targetFeature` chain
-  Feature arises from the notation
-  (`TestDottedExpressionNamesOwnAChainFeatureOnlyForAReceiverCallee`). A
+  chainings and ids. `p.a.b` is one `FeatureChainExpression` applied to `p`,
+  whose `targetFeature` is a chain Feature of `a` and `b` it owns the same way
+  (KerML 8.2.5.8.2); `p.a` targets `a` through a plain `Membership`, and
+  `(p.a).b` is a chain expression applied to a chain expression
+  (`TestDottedExpressionNamesOwnAChainFeature`). A
   receiver that is not a pure chain of names (`(a + b).f(1)`, `x[1].f()`) keeps
   its `operand` form. A literal carries the name itself,
   without the quotes an unrestricted name is written with; a target that is an
@@ -2051,9 +2052,10 @@ clause makes that feature the chain: beside its `sysml:chains` it owns one
 `FeatureChaining` element per link (`<feature>_pfc0`, …), and where the element
 form states the clause by those alone (`-interchange`) the clause is read from
 them. A chain reached in an expression
-(`attribute x = a.b.c;`) is the nested `sysml:FeatureChainExpression` tree, and
-the chain a `a.b()` invocation reaches is a chain feature an `sysml:OwningMembership`
-owns (KerML `OwnedFeatureChainMember`), the same element an end's carries.
+(`attribute x = a.b.c;`) is one `sysml:FeatureChainExpression` applied to `a`,
+and its `b.c`, like the chain a `a.b()` invocation reaches, is a chain feature
+an `sysml:OwningMembership` owns (KerML `OwnedFeatureChainMember`), the same
+element an end's carries.
 
 For a binary connector, `sysml:sourceFeature` and `sysml:targetFeature`
 identify the two related features; `sysml:relatedFeature` remains the
@@ -2670,9 +2672,7 @@ conjugate of an unnamed one is addressed as `<owner>::@conjugated`. The
 per-`@type` element
 counts of the two still differ where the toolkit's own JSON is sparser than
 the metamodel: it writes no `ReturnParameterMembership` for an expression
-whose result is unused, spells a chained target (`p.a.b`) as `FeatureChaining`s
-on one feature where this mapping owns a `FeatureChainExpression` per link (a
-chained callee, `q.p.f(1)`, both spell as one chain feature), and
+whose result is unused, and
 writes a `sysml:CaseDefinition` where an `analysis def` is an
 `AnalysisCaseDefinition`. What the toolkit does not
 read are the `sysx:` extension metaclasses listed above, and one place where

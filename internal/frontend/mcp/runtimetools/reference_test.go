@@ -15,7 +15,7 @@ func TestReferenceToolsNameTheReleaseAndTheSource(t *testing.T) {
 	bundled := reference.BundledRelease()
 
 	res := h.call("reference_releases", map[string]any{})
-	var releases ReferenceReleases
+	var releases reference.Releases
 	decode(t, res.StructuredContent, &releases)
 	if res.IsError || releases.Bundled != bundled || releases.Remote || !strings.Contains(text(res), "release "+bundled.ID) ||
 		!strings.Contains(text(res), "other releases: off; set "+reference.RemoteEnvVar+"=1") {
