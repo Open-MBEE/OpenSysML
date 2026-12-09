@@ -37,6 +37,14 @@ printf '%%instantiate FlareSystem::refinery\n%%validate refinery\n' | ./bin/sysm
 
 The second command evaluates the 18 satisfaction assertions and the flare capacity budget against the declared values and reports each verdict. Change a value, for example the crude unit valve's `builtUpBackPressurePercent` from 8 to 14, to see the back pressure requirement fail.
 
+## Running the operating modes
+
+```bash
+printf '%%state FlareBehavior::FlareOperatingMode\n%%current\n%%send FlareBehavior::PilotFlameProven\n%%step\n%%send FlareBehavior::ShutdownRequested\n%%step\n%%current\n%%send FlareBehavior::TurnaroundComplete\n%%step\n%%current\n' | ./bin/sysml examples/refinery-flare-relief
+```
+
+The three `%current` lines read `standby | pilotOut`, `turnaround` and `standby | pilotOut`: the system starts, and restarts after a turnaround, with the header purged and the pilots still to be lit and proven. `ShutdownRequested` is accepted only in standby.
+
 ## Scope
 
 Limits follow common refinery practice for pressure-relieving and flare systems (for example API Standards 520, 521 and 537). All numbers are illustrative and are not a design basis. Attributes are scalar values with the unit in the name; this is not a dimensional-analysis, hydraulic or radiation model. Verification cases are declarations, not test evidence.

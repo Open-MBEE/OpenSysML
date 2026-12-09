@@ -72,6 +72,7 @@ package FlareBehavior {
         flow from ignite.flameFront to light.flameFront;
     }
     item def RecoveryStarted;
+    item def RecoveryStopped;
     item def RecoveryOverloaded;
     item def FlowSubsided;
     item def SmokelessLimitExceeded;
@@ -107,6 +108,7 @@ package FlareBehavior {
                     doc /* Relief beyond smokeless capacity; smoke is accepted for the duration. */
                 }
                 transition startRecovery first standby accept RecoveryStarted then recovering;
+                transition stopRecovery first recovering accept RecoveryStopped then standby;
                 transition sealBreak first recovering accept RecoveryOverloaded then smokelessFlaring;
                 transition sealRestore first smokelessFlaring accept FlowSubsided then recovering;
                 transition majorRelief first smokelessFlaring accept SmokelessLimitExceeded then emergencyFlaring;
