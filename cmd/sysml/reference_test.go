@@ -32,6 +32,7 @@ func referenceRunOf(t *testing.T, binary, remote string, args ...string) runOutc
 // TestReferenceReleasesNamesTheBundledRelease checks that -reference-releases names
 // the release the build carries and whether another may be fetched, in both forms.
 func TestReferenceReleasesNamesTheBundledRelease(t *testing.T) {
+	needs(t, referenceFeature)
 	binary := buildCLI(t)
 	bundled := reference.BundledRelease()
 
@@ -58,6 +59,7 @@ func TestReferenceReleasesNamesTheBundledRelease(t *testing.T) {
 // TestReferenceAnswersBesideRunMeasurement checks that the flags that measure a run
 // may accompany a reference question: the answer is written, and so is the measurement.
 func TestReferenceAnswersBesideRunMeasurement(t *testing.T) {
+	needs(t, referenceFeature)
 	binary := buildCLI(t)
 	got := referenceRunOf(t, binary, "", "-reference-lookup", "PartUsage", "-memstats")
 	wantReport(t, got, 0, "PartUsage")
@@ -75,6 +77,7 @@ func TestReferenceAnswersBesideRunMeasurement(t *testing.T) {
 // TestReferenceLookupReadsTheBundledRelease checks that -reference-lookup answers a
 // metaclass, a property, an enumeration and a library declaration with their sources.
 func TestReferenceLookupReadsTheBundledRelease(t *testing.T) {
+	needs(t, referenceFeature)
 	binary := buildCLI(t)
 	bundled := reference.BundledRelease()
 	for _, tc := range []struct {
@@ -105,6 +108,7 @@ func TestReferenceLookupReadsTheBundledRelease(t *testing.T) {
 // TestReferenceSearchFindsNames checks that -reference-search finds metamodel and
 // library names and that -reference-limit bounds the hits while the total stands.
 func TestReferenceSearchFindsNames(t *testing.T) {
+	needs(t, referenceFeature)
 	binary := buildCLI(t)
 
 	got := referenceRunOf(t, binary, "", "-reference-search", "PartUsage")
@@ -125,6 +129,7 @@ func TestReferenceSearchFindsNames(t *testing.T) {
 // TestReferenceRefusesWhatItCannotAnswer checks that an unknown name, a release
 // that would need the network and a malformed question are usage errors.
 func TestReferenceRefusesWhatItCannotAnswer(t *testing.T) {
+	needs(t, referenceFeature)
 	binary := buildCLI(t)
 	model := filepath.Join(t.TempDir(), "model.sysml")
 	if err := os.WriteFile(model, []byte("package P;"), 0o644); err != nil {
@@ -151,6 +156,10 @@ func TestReferenceRefusesWhatItCannotAnswer(t *testing.T) {
 		{"", []string{"-reference-lookup", "PartUsage", "-version"}, "asked alone: -version"},
 		{"", []string{"-reference-lookup", "PartUsage", "-explain", "E0001"}, "asked alone: -explain"},
 		{"", []string{"-reference-form", "json", "-engines"}, "asked alone: -engines"},
+		{"", []string{"-reference-lookup", "PartUsage", "-man"}, "asked alone: -man"},
+		{"", []string{"-reference-lookup", "PartUsage", "-help"}, "asked alone: -help"},
+		{"", []string{"-reference-lookup", "PartUsage", "-check-trace", filepath.Join(t.TempDir(), "trace.jsonl")}, "asked alone: -check-trace"},
+		{"", []string{"-reference-releases", "-debug", "-quiet"}, "asked alone: -debug"},
 	} {
 		got := referenceRunOf(t, binary, tc.remote, tc.args...)
 		if got.status != 2 || got.stdout != "" || !strings.Contains(got.stderr, tc.want) || !strings.HasPrefix(got.stderr, "sysml: ") {
@@ -162,6 +171,7 @@ func TestReferenceRefusesWhatItCannotAnswer(t *testing.T) {
 // TestReferenceAnswerThatCannotBeWrittenFails checks that an answer stdout refused
 // ends the run as a failure in both forms, rather than as an answered question.
 func TestReferenceAnswerThatCannotBeWrittenFails(t *testing.T) {
+	needs(t, referenceFeature)
 	if _, err := os.Stat("/dev/full"); err != nil {
 		t.Skip("no /dev/full to fail the answer's write on")
 	}

@@ -658,8 +658,11 @@ func doc() usage.Doc {
 	})
 }
 
-// referenceEnvironment describes the variable the reference flags read.
+// referenceEnvironment describes the variable the reference flags read, in a build that has them.
 func referenceEnvironment() []usage.Item {
+	if !referenceFeature.linked {
+		return nil
+	}
 	return []usage.Item{
 		usage.Entry("OPENSYSML_REFERENCE_REMOTE", "Set to 1 or true to let -reference-release name a SysML v2 / KerML release other than the bundled one: it is downloaded by its tag from the pilot implementation repository on GitHub and cached under the user cache directory. Unset, only the bundled release is answered and no network is used."),
 	}
@@ -690,12 +693,6 @@ func registerFlags(fs *flag.FlagSet) {
 	fs.StringVar(&queryText, "query", "", "Evaluate this OSLC Query text against the model and exit")
 
 	fs.Var(&explainCodes, "explain", "Explain a diagnostic code: what it means, how to resolve it and the clause or constraint behind it; bare, list every code with a one-line summary; a code may also follow the flag (repeatable)")
-	fs.BoolVar(&referenceAsk.releases, "reference-releases", false, "Name the SysML v2 / KerML release this build carries and whether another can be fetched, and exit; reads no model")
-	fs.StringVar(&referenceAsk.lookup, "reference-lookup", "", "Look up a metaclass, an enumeration, a metamodel property as Class::property or a standard library declaration by qualified name in a release, with its source, and exit; reads no model")
-	fs.StringVar(&referenceAsk.search, "reference-search", "", "Search a release's metamodel and standard library names for this text and exit; reads no model")
-	fs.StringVar(&referenceAsk.release, "reference-release", "", "Release -reference-lookup or -reference-search answers about, by its tag (2025-12); default the bundled one. Another is fetched and cached only with OPENSYSML_REFERENCE_REMOTE=1")
-	fs.IntVar(&referenceAsk.limit, "reference-limit", 0, "Most hits -reference-search writes; default 50, at most 500")
-	fs.StringVar(&referenceAsk.form, "reference-form", "", "Form a reference answer is written in: text (default) or json")
 	fs.Var(&modelChecks.validate, "validate", "Report the model's diagnostics and exit, nonzero on an error; -validate=<object> checks instead every assertion about that object (repeatable)")
 	fs.Var(&disabledLints, "disable-lint", "Leave this lint out of the model's diagnostics: undeclared-signal, deferred-keeper-unmarked or rounded-real-literal, comma-separated or repeated")
 	fs.Var(&enabledLints, "enable-lint", "Report this opt-in lint, off by default, in the model's diagnostics: rounded-real-literal, comma-separated or repeated; -disable-lint wins")

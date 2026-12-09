@@ -2,7 +2,6 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"fmt"
 	_ "github.com/Open-MBEE/OpenSysML/internal/doc/queryexec/elementids" // queries report the elementId the conversion writes
@@ -27,7 +26,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
-	"github.com/Open-MBEE/OpenSysML/internal/workspace/reference"
 )
 
 // errPrefix names the tool in the messages it writes to stderr.
@@ -118,7 +116,6 @@ var (
 	metaclassGraph              bool
 	metamodelTable              bool
 	explainCodes                codeNames
-	referenceAsk                referenceRun
 	probeEngines                bool
 	engine                      engineSelection
 	jobsFlag                    jobsSetting
@@ -390,6 +387,12 @@ func runCLI() int {
 		return fail(err)
 	}
 
+	// A reference question is asked alone, so it is refused here, before the help,
+	// the manual or a trace check is given in its place.
+	if status, refused := refuseBesideReference(); refused {
+		return status
+	}
+
 	// Help that was asked for is the result of the run: it belongs on stdout, where
 	// it can be piped, and the run did what was asked.
 	if showHelp {
@@ -424,8 +427,8 @@ func runCLI() int {
 	// The reference is carried by the build too, or fetched by a release's tag: it
 	// is answered without a model, and the run ends there. It goes first of the
 	// model-free answers so that none of them is given in its place.
-	if referenceAsk.requested() || referenceAsk.modified() {
-		return referenceCLI(context.Background(), os.Stdout, os.Stderr, reference.CatalogFromEnvironment(), referenceAsk, flag.Args())
+	if status, asked := answerReference(flag.Args()); asked {
+		return status
 	}
 
 	// Handle version flag

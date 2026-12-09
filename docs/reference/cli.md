@@ -2174,6 +2174,14 @@ user cache directory (`sysml-ls/reference/<tag>`), as [the MCP tools](sysml-mcp.
 describe. Unset, a release other than the bundled one is refused, and the message names the
 variable. Models are analyzed against the bundled release whatever is fetched.
 
+A reference question is refused beside `-help`, `-man` and `-check-trace` as beside any other
+work: nothing is written to stdout, and the run exits 2.
+
+The reference flags are a feature group of the default build. The RE build
+([`sysml_re`](wasm.md#building)), the browser REPL included, leaves them and the bundled
+reference out to stay within its download budget, and refuses them with exit 2;
+`-tags sysml_noreference` leaves out this group alone.
+
 A name the release does not hold, a release that is unavailable or could not be fetched, a
 malformed question (two of the three flags at once, `-reference-limit` without
 `-reference-search`, an unknown form), a file argument and any flag that is no part of a
