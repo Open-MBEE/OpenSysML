@@ -532,6 +532,7 @@ export class Model {
       ports?: "minimal" | "full";
       show?: readonly string[];
       compartments?: "positioned" | "most" | "ports";
+      roles?: "separate" | "shared";
     } = {},
   ): Promise<RenderedView> {
     return this.connection.renderView(this.hash, viewName, options);

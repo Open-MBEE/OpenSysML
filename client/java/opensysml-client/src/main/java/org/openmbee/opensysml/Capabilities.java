@@ -256,6 +256,9 @@ public final class Capabilities {
   /** The {@code RenderView} RPC also writes the view in a named form, with writer options. */
   public static final String RENDER_VIEW_FORM = "render_view_form";
 
+  /** {@code roles} on a {@code RenderView} request draws the roles cases have alike as one node. */
+  public static final String RENDER_VIEW_ROLES = "render_view_roles";
+
   /** {@code shape} on a rendered node carries its notation outline without parsing a written form. */
   public static final String RENDER_NODE_SHAPE = "render_node_shape";
 

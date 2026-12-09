@@ -86,7 +86,7 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	if err := options.Compartments.check(); err != nil {
 		return "", err
 	}
-	r = r.showing(options.Show)
+	r = r.sharingRoles(options.Roles).showing(options.Show)
 	direction := r.flow(options.Direction)
 	if direction == "" && r.Kind == KindCase {
 		direction = DirectionLeftRight

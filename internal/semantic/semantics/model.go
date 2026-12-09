@@ -112,9 +112,11 @@ type Model struct {
 	// subsets (see nested.go).
 	implicitSubsettings map[*symbols.Symbol][]*symbols.Symbol
 	// usageBase, kermlBase and thingsBase memoize the base feature a declaration's
-	// kind implies; chainReachesBase whether a declared chain already reaches it.
+	// kind implies, kermlStepBase the one a KerML step has beside its type's;
+	// chainReachesBase whether a declared chain already reaches it.
 	usageBase        map[*symbols.Symbol]*symbols.Symbol
 	kermlBase        map[*symbols.Symbol]*symbols.Symbol
+	kermlStepBase    map[*symbols.Symbol]*symbols.Symbol
 	thingsBase       map[*symbols.Symbol]*symbols.Symbol
 	multiplicityBase map[*symbols.Symbol]*symbols.Symbol
 	chainReachesBase map[*symbols.Symbol]bool
@@ -324,6 +326,7 @@ func NewModel(resolver *resolve.Resolver) *Model {
 		implicitSubsettings:    make(map[*symbols.Symbol][]*symbols.Symbol),
 		usageBase:              make(map[*symbols.Symbol]*symbols.Symbol),
 		kermlBase:              make(map[*symbols.Symbol]*symbols.Symbol),
+		kermlStepBase:          make(map[*symbols.Symbol]*symbols.Symbol),
 		thingsBase:             make(map[*symbols.Symbol]*symbols.Symbol),
 		chainReachesBase:       make(map[*symbols.Symbol]bool),
 		computingUsageBase:     make(map[*symbols.Symbol]bool),

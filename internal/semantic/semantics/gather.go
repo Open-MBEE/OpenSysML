@@ -115,9 +115,7 @@ func (m *Model) gathers() map[string]*docGather {
 		idx := m.resolver.Index()
 		for _, doc := range idx.Documents() {
 			if usages, cached := idx.FrozenAboutUsages(doc); cached {
-				g := &docGather{about: usages, library: true}
-				collectFeaturing(idx.DocumentRoot(doc), g, make(map[*symbols.Symbol]bool))
-				m.docGathers[doc] = g
+				m.docGathers[doc] = &docGather{about: usages, featuring: frozenFeaturing(idx, doc), library: true}
 				continue
 			}
 			if g := m.gatherOf(doc); g != nil {
@@ -126,6 +124,26 @@ func (m *Model) gathers() map[string]*docGather {
 		}
 	})
 	return m.docGathers
+}
+
+type frozenFeaturingKey string
+
+// frozenFeaturing is the standalone `featuring`s of a frozen document, walked once for
+// every model over the frozen index holding it.
+func frozenFeaturing(idx *symbols.Index, doc string) []*symbols.Symbol {
+	collect := func() any {
+		g := &docGather{}
+		collectFeaturing(idx.DocumentRoot(doc), g, make(map[*symbols.Symbol]bool))
+		return g.featuring
+	}
+	holder := idx
+	if !holder.Frozen() {
+		holder = idx.Base()
+	}
+	if holder == nil {
+		return collect().([]*symbols.Symbol)
+	}
+	return holder.Derived(frozenFeaturingKey(doc), collect).([]*symbols.Symbol)
 }
 
 // gatheredDocs lists the gathered documents in index order.

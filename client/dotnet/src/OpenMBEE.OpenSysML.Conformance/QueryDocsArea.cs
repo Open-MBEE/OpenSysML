@@ -22,7 +22,7 @@ internal static class QueryDocsArea
         RpcAdapter.Of<Wire.RenderDocumentRequest>("RenderDocument", ["model_hash", "document_id", "form"], RenderDocumentAsync),
         RpcAdapter.Of<Wire.RenderViewRequest>(
             "RenderView",
-            ["model_hash", "view", "ports", "show", "depth", "compartments", "form", "palette", "style", "lines", "direction", "link", "unplaced"],
+            ["model_hash", "view", "ports", "show", "depth", "compartments", "form", "palette", "style", "lines", "direction", "link", "unplaced", "roles"],
             RenderViewAsync),
     ];
 
@@ -126,6 +126,13 @@ internal static class QueryDocsArea
             Direction = Optional(request.Direction),
             Link = Optional(request.Link),
             Unplaced = Optional(request.Unplaced),
+            Roles = request.Roles switch
+            {
+                "" => RenderViewRoles.Separate,
+                "shared" => RenderViewRoles.Shared,
+                "separate" => throw new UnexpressibleRequestException("the public API sends separate roles as the empty selection they default to"),
+                var other => throw new UnexpressibleRequestException($"the public API names roles as a RenderViewRoles, which has none spelled \"{other}\""),
+            },
         };
         return new ScenarioAnswer.Answered(Rendering.RenderedView(await model.RenderViewAsync(request.View, options, cancellationToken).ConfigureAwait(false)));
     }

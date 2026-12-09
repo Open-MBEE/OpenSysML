@@ -7,7 +7,8 @@ use std::process::{Child, Command, Stdio};
 
 use opensysml::{
     AnalysisOptions, CalcRunOptions, Connection, ElementRead, Error, EvalOptions, Language,
-    ParseOptions, RunOptions, Status, Value,
+    ParseOptions, RenderViewCompartments, RenderViewPorts, RenderViewRoles, RunOptions, Status,
+    Value,
 };
 use std::collections::BTreeMap;
 
@@ -157,6 +158,35 @@ fn instantiation_is_refused_by_a_service_without_feature_values() {
         matches!(&error, Error::MissingCapability { capability, .. } if capability == "feature_values"),
         "{error}"
     );
+}
+
+#[test]
+fn shared_roles_are_refused_by_a_service_without_the_capability() {
+    let Some(service) = start_external_service("render_view_roles") else {
+        return;
+    };
+    let connection = Connection::external(service.host.clone(), service.port)
+        .unwrap_or_else(|error| panic!("external connection failed: {error}"));
+    let model = connection
+        .parse_content("package P { part def A; }", &ParseOptions::default())
+        .unwrap_or_else(|error| panic!("parse failed: {error}"));
+    let render = |roles| {
+        model.render_view_with_roles(
+            "#tree:P::A",
+            RenderViewPorts::Minimal,
+            &[],
+            0,
+            RenderViewCompartments::Positioned,
+            roles,
+        )
+    };
+    let error = render(RenderViewRoles::Shared).expect_err("shared roles need render_view_roles");
+    assert!(
+        matches!(&error, Error::MissingCapability { capability, .. } if capability == "render_view_roles"),
+        "{error}"
+    );
+    render(RenderViewRoles::Separate)
+        .unwrap_or_else(|error| panic!("separate roles were refused: {error}"));
 }
 
 #[test]
