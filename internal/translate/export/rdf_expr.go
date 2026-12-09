@@ -2103,7 +2103,7 @@ func sameBodyDeclarations(collapsed, owned []bodyDeclaration) bool {
 // expressionBodyText rebuilds an expression body: its declarations and its
 // result, in the order the graph records.
 func (d *decoder) expressionBodyText(node rdf.Term, in *element) (string, error) {
-	parts, err := d.bodyDeclarationsText(node, in)
+	parts, err := d.bodyDeclarationsText(node, in, true)
 	if err != nil {
 		return "", err
 	}
@@ -2180,7 +2180,7 @@ func (d *decoder) bodyParameterText(param rdf.Term, in *element) (string, error)
 	if value, ok := d.stringOf(el, rdf.SysML+pValue); ok {
 		head += " = " + value
 	}
-	members, err := d.bodyDeclarationsText(param, in)
+	members, err := d.bodyDeclarationsText(param, in, false)
 	if err != nil {
 		return "", err
 	}
@@ -2207,15 +2207,15 @@ func typeDescription(metaclass string) string {
 	return "a " + curie(rdf.SysML+metaclass)
 }
 
-// bodyDeclarationsText writes what an expression body declares, parameters and
-// members merged by the one sysx:memberIndex they were written in.
-func (d *decoder) bodyDeclarationsText(node rdf.Term, in *element) ([]string, error) {
+// bodyDeclarationsText writes a body's parameters and members in sysx:memberIndex order;
+// expressionBody is false for a declaration's body, which takes no shorthand parameter.
+func (d *decoder) bodyDeclarationsText(node rdf.Term, in *element, expressionBody bool) ([]string, error) {
 	declarations, _, _, err := d.bodyParts(node)
 	if err != nil {
 		return nil, err
 	}
 	var out []string
-	opening := true
+	opening := expressionBody
 	for _, decl := range declarations {
 		var (
 			text string
@@ -2244,8 +2244,10 @@ func (d *decoder) bodyDeclarationsText(node rdf.Term, in *element) ([]string, er
 // readsAsShorthandParameter reports whether member, opening an expression body, parses as
 // the body's shorthand parameter (`{ p : T; … }`) rather than as a member of it.
 func readsAsShorthandParameter(member string) bool {
-	body, ok := parser.New(source.New("<member>", []byte("{ "+member+" 0 }"))).ParseExpression().(*ast.BodyExpr)
-	return ok && len(body.Params) != 0
+	const open = "{ "
+	body, ok := parser.New(source.New("<member>", []byte(open+member+" 0 }"))).ParseExpression().(*ast.BodyExpr)
+	// The shorthand parameter is the one whose name opens the body; `in p;` is a parameter spelled as one.
+	return ok && len(body.Params) != 0 && body.Params[0].Span.Offset == len(open)
 }
 
 // bodyMemberText writes one declaration of an expression body from its structure,
@@ -2280,7 +2282,7 @@ func (d *decoder) bodyMemberText(member rdf.Term, in *element) (string, error) {
 	if annotationMetaclasses[el.metaclass] {
 		return head, nil
 	}
-	members, err := d.bodyDeclarationsText(member, in)
+	members, err := d.bodyDeclarationsText(member, in, false)
 	if err != nil {
 		return "", err
 	}

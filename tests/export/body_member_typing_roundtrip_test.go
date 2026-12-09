@@ -20,6 +20,8 @@ func TestBodyMemberTypingRoundTripsWithoutSourceText(t *testing.T) {
         assign x := F({ attribute q = 1; e defined by T; e });
         assign x := F({ g defined by T = y; g });
         assign x := F({ p : T; p });
+        assign x := F({ attribute r { in z : T; } 1 });
+        assign x := F({ in n = y { in w : T; } n });
     }
 }
 `
@@ -32,6 +34,9 @@ func TestBodyMemberTypingRoundTripsWithoutSourceText(t *testing.T) {
 		"F({ attribute q = 1; e : T; e })",
 		"F({ g : T = y; g })",
 		"F({ in p : T; p })",
+		// A declaration's body takes no shorthand parameter, so its `in` member keeps `:`.
+		"F({ attribute r { in z : T; } 1 })",
+		"F({ in n = y { in w : T; } n })",
 	)
 }
 
