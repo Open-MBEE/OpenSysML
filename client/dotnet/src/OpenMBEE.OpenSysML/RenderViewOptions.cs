@@ -38,6 +38,12 @@ public sealed class RenderViewOptions
     public RenderViewCompartments Compartments { get; init; }
 
     /// <summary>
+    /// How the actors and subjects of cases are drawn; <see cref="RenderViewRoles.Separate"/> by default.
+    /// <see cref="RenderViewRoles.Shared"/> needs <see cref="Capabilities.RenderViewRoles"/>.
+    /// </summary>
+    public RenderViewRoles Roles { get; init; }
+
+    /// <summary>
     /// The form to also write the rendering in, into <see cref="RenderedView.Text"/>, as <c>-render-form</c> names it:
     /// <c>text</c>, <c>mermaid</c>, <c>markdown</c>, <c>dot</c>, <c>plantuml</c>, <c>d2</c>, <c>drawio</c>, <c>csv</c> or
     /// <c>tsv</c>; null writes none. The service refuses a form there is none of, or one the view's kind is not written in

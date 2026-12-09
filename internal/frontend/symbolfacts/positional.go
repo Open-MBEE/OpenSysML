@@ -114,6 +114,7 @@ func (p *Positional) deriveLibrary(doc string) {
 	// same, rather than each resolving what it refers to in the others again.
 	if p.libraryModel == nil {
 		p.libraryResolver = resolve.New(p.index)
+		p.libraryResolver.Unhinted = true
 		p.libraryModel = semantics.NewModel(p.libraryResolver)
 		p.libraryResolver.SetModel(p.libraryModel)
 	}

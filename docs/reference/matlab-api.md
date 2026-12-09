@@ -282,7 +282,7 @@ those [optional notation elements](../project/view-rendering-forms.md#optional-n
 besides the ones the view's rendering shows (`'all'` for every one; `shown`
 lists the elements drawn), and `'depth', n` to draw only `n` levels of nested
 elements below each exposed element (`0`, the default, draws every level the
-view allows). The call requires `render_view`. `'compartments', 'most'` (or `'positioned'`, the default, or `'ports'`) says how a tree
+view allows). The call requires `render_view`. `'roles', 'shared'` draws the actors, and the subjects, that have the same name and type in several cases as one node (`'separate'`, the default, draws each role of each case as a node of its own). `'compartments', 'most'` (or `'positioned'`, the default, or `'ports'`) says how a tree
 rendering folds owned members into compartment rows; a folded node names its `compartment`.
 
 `model.importDiagram(drawio, 'view', name, 'inline', true, 'dryRun', true, 'acceptDocuments', true, 'structure', true)`

@@ -42,7 +42,7 @@ func (r *Rendering) MermaidWith(options Options) string {
 	if r.Run && r.Kind == KindTimeline {
 		return r.runTimelineMermaid(options)
 	}
-	r = r.showing(options.Show).settleUnplaced(options.Unplaced, options.Compartments, FormMermaid)
+	r = r.sharingRoles(options.Roles).showing(options.Show).settleUnplaced(options.Unplaced, options.Compartments, FormMermaid)
 	direction := r.flow(options.Direction)
 	var b strings.Builder
 	labels := labelsOf(r.Roots, false, nil, r.Shown)

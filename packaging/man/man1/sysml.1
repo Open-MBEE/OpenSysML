@@ -528,6 +528,13 @@ folds every owned usage that no Layout, nested definition or package keeps a
 node (the pilot's COMPMOST), ports folds the port usages with the ports nested
 under them (COMPTREE)
 .TP
+.BR \-render\-roles " \fIdrawing\fP"
+How \-render, \-render\-all or a document diagram draws the actors and
+subjects of cases: separate (default) draws each role of each case as a node
+of its own, as the notation does; shared draws the actors, and the subjects,
+that have the same name and type in several cases as one node associated with
+each of them
+.TP
 .BR \-render\-style " \fIstyle\fP"
 Drawing style of the dot or mermaid form: pilot (default), the Pilot
 visualizer's black and white, or cameo, the look of Cameo Systems Modeler;

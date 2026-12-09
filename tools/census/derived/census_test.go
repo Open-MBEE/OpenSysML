@@ -164,7 +164,7 @@ func TestProvenanceNamesTheBridgeAndTheRoots(t *testing.T) {
 		t.Fatal(err)
 	}
 	libraries := filepath.Join(root, "internal", "workspace", "libs", "stdlib", "OpenSysML Libraries")
-	record, err := provenance(root, libraries)
+	record, files, err := provenance(root, libraries)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,9 +179,16 @@ func TestProvenanceNamesTheBridgeAndTheRoots(t *testing.T) {
 	for _, input := range record.Inputs {
 		inputs = append(inputs, input.Name)
 	}
+	var digested []string
+	for _, file := range files {
+		digested = append(digested, file.Input)
+	}
 	for _, want := range []string{"examples", "testdata", "manual-examples"} {
 		if !contains(inputs, want) {
 			t.Errorf("inputs %v lack %s", inputs, want)
+		}
+		if !contains(digested, want) {
+			t.Errorf("no file of %s is digested", want)
 		}
 	}
 }

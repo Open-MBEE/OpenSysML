@@ -58,6 +58,7 @@ var capabilities = []string{
 	"coordinate_frame_values",
 	"render_node_shape",
 	"symbol_written_facts",
+	"render_view_roles",
 }
 
 // Server combines the parsing/validation and execution JSON surfaces.
@@ -69,9 +70,10 @@ type Server struct {
 	byHash  map[string]*list.Element
 }
 
-// New builds both frontends over one frozen standard-library snapshot.
+// New builds both frontends over the standard library index the process shares
+// (libs.SharedLibrary), the one the element ids of a model are derived over.
 func New(version string) (*Server, error) {
-	index, src := libs.FrozenLibrary()
+	index, src := libs.SharedLibrary()
 	execution, err := engine.NewWithLibrary(index, src, 0)
 	if err != nil {
 		return nil, err
