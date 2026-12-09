@@ -135,6 +135,36 @@ func TestStandardTransitionStaysSilent(t *testing.T) {
 	wantSilent(t, "a.sysml", "state def S { state a; state b; transition first a then b; }")
 }
 
+// A transition's effect (SysML v2 8.2.2.18.3) is no bare braces and writes no
+// `perform`. The pilot refuses both spellings.
+func TestNonstandardTransitionEffectsAreReported(t *testing.T) {
+	for _, tc := range []struct{ src, want string }{
+		{"state def S { state a; state b; transition first a do { } then b; }", "write `do action { … }`"},
+		{"state def S { attribute x; state a; state b; transition first a do { assign x := 1; } then b; }", "write `do action { … }`"},
+		{"state def S { action n; state a; state b; transition first a do perform n then b; }", "write `do a` or `do action a`"},
+		{"state def S { state a; state b; transition first a do perform action n then b; }", "write `do a` or `do action a`"},
+	} {
+		wantNotation(t, "a.sysml", tc.src, CodeNonstandardNotation, tc.want)
+	}
+}
+
+// The effects the grammar states stay silent, the transition's own body included.
+func TestStandardTransitionEffectsStaySilent(t *testing.T) {
+	for _, src := range []string{
+		"state def S { state a; state b; transition first a do then b; }",
+		"state def S { action n; state a; state b; transition first a do n then b; }",
+		"state def S { action n; state a; state b; transition first a do n { } then b; }",
+		"state def S { state a; state b; transition first a do action { } then b; }",
+		"state def S { state a; state b; transition first a do action n then b; }",
+		"state def S { attribute x; state a; state b; transition first a do assign x := 1 then b; }",
+		"package P { attribute def Sig; state def S { state a; state b; transition first a do accept Sig then b; } }",
+		"state def S { state a; state b; transition first a then b { } }",
+		"state def S { state a; state b; transition first a do then b { } }",
+	} {
+		wantSilent(t, "a.sysml", src)
+	}
+}
+
 // A `return` declares a result parameter, which is standard, and a computed
 // result is the body's trailing expression, which is standard too.
 func TestResultParametersAndTrailingExpressionsStaySilent(t *testing.T) {

@@ -176,6 +176,17 @@ func (g *StateGraph) entryOwner(state *ast.StateNode) ast.Node {
 	return state
 }
 
+// entryState is the state whose body owner is, the inverse of entryOwner: the
+// state standing for a parallel state's region, nil for the machine's own body.
+func (g *StateGraph) entryState(owner ast.Node) *ast.StateNode {
+	if region, ok := owner.(*ast.StateRegion); ok {
+		if state := g.RegionState[region]; state != nil {
+			return state
+		}
+	}
+	return g.declaringState(owner)
+}
+
 // lowerEntryTransition lowers a sourceless transition whose preceding member is
 // the entry action into an entry transition of entryOwner's body.
 func lowerEntryTransition(graph *StateGraph, member *ast.TransitionMember, owner, entryOwner ast.Node, scope *symbols.Scope) error {

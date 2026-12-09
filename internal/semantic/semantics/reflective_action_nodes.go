@@ -370,7 +370,10 @@ func (m *Model) statementOperands(sym *symbols.Symbol) []*symbols.Symbol {
 		}
 	case *ast.AssignmentActionNode:
 		// The value is that of the assignment's `replacementValues` parameter (controlPartsOf).
-		add("target", d.Target)
+		if !namesAssignmentTarget(d.Target) {
+			// A target naming one feature is a Membership the assignment owns (assignmentTargetMembership).
+			add("target", d.Target)
+		}
 	case *ast.TerminateStatement:
 		add("expression", d.Target)
 	case *ast.PerformActionNode:

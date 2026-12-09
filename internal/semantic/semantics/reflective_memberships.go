@@ -64,7 +64,7 @@ func (m *Model) OwnedMemberships(sym *symbols.Symbol) []*symbols.Symbol {
 	}
 	// A statement's membership stands where the statement is written among the
 	// body's declared members (mergeMemberships), as the conversion orders them.
-	statementMemberships := statementMembershipsOf(sym, statements)
+	statementMemberships := m.withAssignmentTarget(sym, statementMembershipsOf(sym, statements))
 	if sym.Scope == nil {
 		out = mergeMemberships(out, statementMemberships)
 		if len(parts) > 0 {
@@ -263,6 +263,28 @@ func statementMembershipsOf(sym *symbols.Symbol, statements []*symbols.Symbol) [
 		})
 	}
 	return statementMemberships
+}
+
+// withAssignmentTarget places the Membership through which the assignment sym names the feature
+// its target writes after its target parameter's, as the conversion writes it (assignmentTargetMember).
+func (m *Model) withAssignmentTarget(sym *symbols.Symbol, memberships []*symbols.Symbol) []*symbols.Symbol {
+	parts := m.controlPartsOf(sym)
+	if parts == nil || parts.targetMembership == nil {
+		return memberships
+	}
+	membership := parts.targetMembership
+	if membership.Implicit.Member == nil {
+		membership.Implicit.Member = m.assignedFeature(parts)
+	}
+	target := parts.startingAt.Expr.Owner
+	out := make([]*symbols.Symbol, 0, len(memberships)+1)
+	for _, existing := range memberships {
+		out = append(out, existing)
+		if existing.Implicit.Member == target {
+			out = append(out, membership)
+		}
+	}
+	return out
 }
 
 // withBodyPrefixMemberships appends the OwningMemberships of the `#M` prefixes of a namespace not
