@@ -75,3 +75,23 @@ func TestRunQueryReadsLibraryFeaturesAndRefusesValuesWithoutASymbol(t *testing.T
 		t.Errorf("importedMembership answered:\n%s", got)
 	}
 }
+
+// A typed computed column reads the same properties through the same reader as a projection does.
+func TestRunQueryComputedColumnReadsEvaluatorServedProperties(t *testing.T) {
+	s := controlActionSession(t)
+	for _, c := range []struct {
+		name, element, metaclass, read, want string
+	}{
+		{"argument", "both", "IfActionUsage", "row.ifArgument.owner", "c = P::A::both"},
+		{"action", "both", "IfActionUsage", "row.thenAction", "c = P::A::both::''"},
+		{"action through a member", "during", "WhileLoopActionUsage", "row.bodyAction.ownedMember", "c = w"},
+		{"if without else", "only", "IfActionUsage", "row.elseAction", "c = (none)"},
+		{"loop without while", "forever", "WhileLoopActionUsage", "row.whileArgument", "c = (none)"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got := run(t, s, `%run-query inline Project(Named("P::A::`+c.element+`"), ("name",), (Column(name = "c", cell = { in row : SysML::`+
+				c.metaclass+`; `+c.read+` }),))`)
+			wants(t, got, "✓ Inline query returned 1 row", "Row 1: P::A::"+c.element, c.want)
+		})
+	}
+}
