@@ -22,6 +22,7 @@ Run from the repository root:
     python3 scripts/changelog.py release 0.5.0 --date 2026-09-10
     python3 scripts/changelog.py release-notes 0.5.0  # a GitHub release body: that section, then the support statement
     python3 scripts/changelog.py release-notes        # the support statement and verification link alone (nightly notes)
+    python3 scripts/changelog.py pull-requests <rev>  # one line per pull request merged after <rev> (nightly notes)
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ import argparse
 import datetime as _dt
 import pathlib
 import re
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -44,6 +46,13 @@ VERIFY_PAGE = "guide/security/#verifying-a-release"
 # GitHub refuses a release body over 125,000 characters; the changelog part stays under this so
 # the footer and whatever GitHub appends fit.
 SECTION_BUDGET = 100_000
+
+# A snapshot's notes spend their other 100,000 characters on the changelog summary.
+PULL_REQUEST_BUDGET = 12_000
+# The two subjects GitHub writes: a merge commit, whose body opens with the title, and a squash.
+MERGE_SUBJECT = re.compile(r"^Merge pull request #(?P<number>[0-9]+) from \S+$")
+SQUASH_SUBJECT = re.compile(r"^(?P<title>.+) \(#(?P<number>[0-9]+)\)$")
+LOG_FIELD, LOG_RECORD = "\x1f", "\x1e"
 
 SECTIONS = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security", "Performance"]
 SECTION_BY_KEY = {s.lower(): s for s in SECTIONS}
@@ -350,6 +359,51 @@ def release_notes(version: str | None) -> str:
     return "\n\n".join(parts) + "\n"
 
 
+def pull_requests(log: str) -> list[tuple[int, str]]:
+    """The pull requests a `git log --format=%s%x1f%b%x1e` names, in its order: (number, title)."""
+    found = []
+    for record in log.split(LOG_RECORD):
+        subject, _, body = record.strip("\n").partition(LOG_FIELD)
+        if m := MERGE_SUBJECT.match(subject):
+            title = next((line.strip() for line in body.splitlines() if line.strip()), "")
+        elif m := SQUASH_SUBJECT.match(subject):
+            title = m.group("title")
+        else:
+            continue
+        found.append((int(m.group("number")), title))
+    return found
+
+
+def pull_request_list(found: list[tuple[int, str]], repo: str, compare: str) -> str:
+    """One linked line per pull request, cut at an entry when a release body has no room for all."""
+    if not found:
+        return "None.\n"
+    lines = [f"- {title} ([#{n}]({repo}/pull/{n}))" if title else f"- [#{n}]({repo}/pull/{n})" for n, title in found]
+    kept, size = 0, 0
+    for line in lines:
+        if size + len(line) + 1 > PULL_REQUEST_BUDGET:
+            break
+        kept, size = kept + 1, size + len(line) + 1
+    out = "\n".join(lines[:kept]) + "\n"
+    if kept < len(lines):
+        out += f"\n… and {len(lines) - kept} more, in the [comparison]({repo}/compare/{compare}).\n"
+    return out
+
+
+def merged_pull_requests(since: str, head: str) -> str:
+    """The pull requests merged into `head`'s own line after `since`, newest first."""
+
+    def git(*args: str) -> str:
+        done = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
+        if done.returncode != 0:
+            raise SystemExit(f"git {' '.join(args)}: {done.stderr.strip()}")
+        return done.stdout
+
+    first, last = (git("rev-parse", "--verify", f"{rev}^{{commit}}").strip() for rev in (since, head))
+    log = git("log", "--first-parent", f"--format=%s{LOG_FIELD}%b{LOG_RECORD}", f"{first}..{last}")
+    return pull_request_list(pull_requests(log), _mkdocs_url("repo_url"), f"{first}...{last}")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -362,6 +416,9 @@ def main(argv: list[str] | None = None) -> int:
     rel.add_argument("--date", help="YYYY-MM-DD (default: today)")
     notes = sub.add_parser("release-notes", help="print a GitHub release body; without a version, only its support footer")
     notes.add_argument("version", nargs="?")
+    prs = sub.add_parser("pull-requests", help="print one line per pull request merged after a revision")
+    prs.add_argument("since", help="the revision the list starts after")
+    prs.add_argument("--head", default="HEAD", help="the revision the list ends at (default: HEAD)")
     a = ap.parse_args(argv)
     if a.cmd == "check":
         return check()
@@ -373,6 +430,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.cmd == "release-notes":
         sys.stdout.write(release_notes(a.version))
+        return 0
+    if a.cmd == "pull-requests":
+        sys.stdout.write(merged_pull_requests(a.since, a.head))
         return 0
     return release(a.version, a.date)
 

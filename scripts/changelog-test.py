@@ -8,6 +8,7 @@ import importlib.util
 import io
 import re
 import pathlib
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -374,6 +375,85 @@ class ReleaseNotesTest(unittest.TestCase):
         for version in re.findall(r"^## (\d+\.\d+\.\d+)", text, re.MULTILINE):
             with self.subTest(version=version):
                 self.assertLessEqual(len(changelog.release_notes(version)), 125_000)
+
+
+class PullRequestsTest(unittest.TestCase):
+    REPO = "https://github.com/Acme/Tool"
+
+    @staticmethod
+    def _log(*commits: tuple[str, str]) -> str:
+        return "".join(f"{subject}\x1f{body}\x1e\n" for subject, body in commits)
+
+    def test_a_merge_commit_is_titled_by_its_body_and_a_squash_by_its_subject(self):
+        log = self._log(
+            ("Merge pull request #12 from Acme/fix/a", "fix(a): mend it\n\nDetails."),
+            ("feat(b): add it (#11)", "* one\n* two"),
+        )
+        self.assertEqual(changelog.pull_requests(log), [(12, "fix(a): mend it"), (11, "feat(b): add it")])
+
+    def test_a_commit_that_is_no_pull_request_is_left_out(self):
+        log = self._log(("chore: push straight to the branch", ""), ("Merge branch 'develop' into x", "#3"))
+        self.assertEqual(changelog.pull_requests(log), [])
+        self.assertEqual(changelog.pull_requests(""), [])
+
+    def test_a_merge_commit_without_a_body_keeps_its_number(self):
+        found = changelog.pull_requests(self._log(("Merge pull request #7 from Acme/x", "")))
+        self.assertEqual(found, [(7, "")])
+        self.assertEqual(changelog.pull_request_list(found, self.REPO, "a...b"), f"- [#7]({self.REPO}/pull/7)\n")
+
+    def test_the_list_links_each_pull_request(self):
+        out = changelog.pull_request_list([(12, "fix(a): mend it"), (11, "feat(b): add it")], self.REPO, "a...b")
+        self.assertEqual(
+            out,
+            f"- fix(a): mend it ([#12]({self.REPO}/pull/12))\n- feat(b): add it ([#11]({self.REPO}/pull/11))\n",
+        )
+
+    def test_no_pull_request_says_so(self):
+        self.assertEqual(changelog.pull_request_list([], self.REPO, "a...b"), "None.\n")
+
+    def test_a_list_over_budget_is_cut_at_an_entry(self):
+        found = [(n, f"fix: entry {n} " + "x" * 80) for n in range(1000, 0, -1)]
+        out = changelog.pull_request_list(found, self.REPO, "a...b")
+        self.assertLessEqual(len(out), changelog.PULL_REQUEST_BUDGET + 200)
+        kept = sum(1 for line in out.splitlines() if line.startswith("- "))
+        self.assertTrue(out.startswith("- fix: entry 1000 "))
+        self.assertTrue(out.endswith(f"\n\n… and {1000 - kept} more, in the [comparison]({self.REPO}/compare/a...b).\n"))
+
+    def test_main_lists_the_pull_requests_of_a_range(self):
+        def git(*args: str) -> str:
+            return subprocess.run(
+                ["git", "-C", self.root, "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+                check=True, capture_output=True, text=True,
+            ).stdout.strip()
+
+        with tempfile.TemporaryDirectory() as self.root:
+            root = pathlib.Path(self.root)
+            (root / "mkdocs.yml").write_text(f"repo_url: {self.REPO}\n", encoding="utf-8")
+            git("init", "-q", "-b", "develop")
+            git("commit", "-q", "--allow-empty", "-m", "feat: before the range (#1)")
+            since = git("rev-parse", "HEAD")
+            git("checkout", "-q", "-b", "topic")
+            git("commit", "-q", "--allow-empty", "-m", "fix: a branch commit (#99)")
+            git("checkout", "-q", "develop")
+            git("merge", "-q", "--no-ff", "topic", "-m", "Merge pull request #2 from Acme/topic", "-m", "fix: merged")
+            git("commit", "-q", "--allow-empty", "-m", "docs: squashed (#3)")
+            saved = changelog.ROOT, changelog.MKDOCS
+            changelog.ROOT, changelog.MKDOCS = root, root / "mkdocs.yml"
+            try:
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertEqual(changelog.main(["pull-requests", since]), 0)
+                self.assertEqual(
+                    out.getvalue(),
+                    f"- docs: squashed ([#3]({self.REPO}/pull/3))\n- fix: merged ([#2]({self.REPO}/pull/2))\n",
+                )
+                with contextlib.redirect_stdout(io.StringIO()) as none:
+                    changelog.main(["pull-requests", "HEAD"])
+                self.assertEqual(none.getvalue(), "None.\n")
+                with self.assertRaises(SystemExit):
+                    changelog.main(["pull-requests", "no-such-revision"])
+            finally:
+                changelog.ROOT, changelog.MKDOCS = saved
 
 
 if __name__ == "__main__":
