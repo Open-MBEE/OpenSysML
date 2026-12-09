@@ -136,12 +136,10 @@ func (r *Rendering) Data() Data {
 	return r.showing(nil).data(nil)
 }
 
-// DataWith is the rendering in machine-consumable form with each node's ports
-// filtered for the display options ask, the optional notation elements they
-// add shown, and the compartments folded as they ask — a positioned tree's
-// unplaced members into rows of the placed node above them.
+// DataWith is the rendering in machine-consumable form as the display options ask: each node's ports filtered, the
+// optional notation elements shown, the roles cases share drawn, and a positioned tree's unplaced members folded into rows.
 func (r *Rendering) DataWith(options Options) Data {
-	r = foldCompartments(r.showing(options.Show), options.Compartments)
+	r = foldCompartments(r.sharingRoles(options.Roles).showing(options.Show), options.Compartments)
 	ports := r.portView(options.Ports)
 	return r.data(&ports)
 }

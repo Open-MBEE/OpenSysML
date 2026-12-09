@@ -290,12 +290,19 @@ the same member-path parser as `Project` and `OrderBy`.
 | `-render-overlay <overlay>` | | What `-render` or `-render-all` draws over a requirement rendering: `verdicts` runs the verification cases verifying each requirement and labels and colours it by their verdicts. Refused on another kind, by name when unknown, and without something to render (see [Rendering a view](#rendering-a-view)) |
 | `-render-unplaced <placement>` | | Where a graph form of a view some `DiagramLayout::Layout` positions puts the nodes none does: `omit` (the default) leaves them, and the edges at them, undrawn in every form, so the `mermaid`, `dot`, `plantuml` and `d2` forms draw one node set; `strip` draws them too, in rows below the `dot` drawing, clear of the canvas and every positioned box, and among the placed nodes in the forms that lay nodes out themselves. Applies to `-render`, `-render-all` and the diagrams of `-render-document` and `-render-documents`; a view with no positioned node is laid out as before whichever is named. An unknown placement is refused with the placements there are (see [Rendering a view](#rendering-a-view)) |
 | `-render-compartments <folding>` | | How a graph or text form of a tree view folds a node's owned members into compartment rows of its box instead of boxes of their own: `positioned` (the default) folds only the layout-less members of a tree some `DiagramLayout::Layout` positions, as `-render-unplaced` describes; `most` folds every owned usage that has no `Layout` of its own and no definition or package nested under it (the pilot's `COMPMOST`), so `part sensor : Sensor` reads `sensor : Sensor` in its owner's `parts` compartment; `ports` folds the port usages alone, the ports nested under them listed as `hub.bearing` rows (the pilot's `COMPTREE`). An edge at a folded member moves to its owner, the owner's containment of it is dropped as the nesting the row stands for, and the `not represented` notice counts the members drawn as compartment rows of their owner. Applies to `-render`, `-render-all`, `-render-document` and `-render-documents`; needs one of them. |
+| `-render-roles <drawing>` | | How a use case, analysis case or verification case rendering draws the actors and subjects of its cases: `separate` (the default) draws each role of each case as a node of its own, as the notation does (SysML v2 §8.2.3.25), since each is a parameter of its own case; `shared` draws the actors that have the same name and type in several cases, and the subjects that do, as one node associated with each of those cases, so a view of three cases about one `machine : Machine` draws it once. An actor and a subject are never drawn as one, nor are roles whose names or types differ, an unnamed role or an objective; every case keeps its own associations. Applies to every form and to the data of `-render`, `-render-all`, `-render-document` and `-render-documents`; needs one of them. |
 | `-render-document <name>` | | Compile a document definition (a `part def` specializing `DocumentQueries::Document`), run its queries against the model, render its diagram blocks through the view engine and write the result as CommonMark Markdown, as `%render-document` does. Paragraphs may hold inline runs (`Span` with a `plain`/`emphasis`/`strong`/`code` style, `Link` to a URL, `Ref` linking to another content block's anchor); a query-backed paragraph or list styles its projected values through nested `SpanColumn`/`LinkColumn` column runs; a table with a `groupBy` column writes one subtable per group value, with the query's projected properties and computed `Column` names as its columns. A `Diagram` block embeds a declared view, or an element with a stated rendering kind, in a form chosen per diagram: a view some `DiagramLayout::Layout` or `Route` positions is drawn by Graphviz where it states — inline SVG when `dot` is installed, a fenced ` ```dot ` block otherwise — and every other graph-shaped view is a fenced ` ```mermaid ` block; when Graphviz is absent a positioned view is written as Mermaid under a visible notice saying so (`-diagram-form mermaid|dot|plantuml|d2` writes every graph-shaped block in that one form; a table or matrix view is a pipe table whichever form), with an optional caption and `TB`/`LR`/`RL`/`BT` flow direction. An `Image` block (`location` a path relative to the document's file or an http(s)/file URL, optional `caption` and `alt`) renders as a CommonMark image under its caption, a relative `location` resolved beside the document's source file and written relative to the `-o` output's directory; `-doc-form pdf` draws the file — a missing local `location` is a `missing-image` error — and an `http(s)` location is fetched by the engine. Markdown is the default form; `-doc-form html` renders the same document tree as semantic HTML (see [Rendering a document as HTML](#rendering-a-document-as-html)) and `-doc-form pdf` converts the Markdown (see [Rendering a document as PDF](#rendering-a-document-as-pdf)). Combined with `-instantiate`, the document's queries run over the objects created (see [Rendering a document over objects](#rendering-a-document-over-objects)). `-json` does not apply. See the [document generation manual](../manual/README.md) |
 | `-doc-form <form>` | | Form `-render-document` writes: `markdown` (default), `asciidoc`, rendered from the document tree as AsciiDoc (see [AsciiDoc](../manual/outputs.md#asciidoc) in the document generation manual), `html`, rendered from the document tree itself (see [Rendering a document as HTML](#rendering-a-document-as-html)), or `pdf`, which drives an external converter |
 | `-diagram-form <form>` | | Form the graph-shaped diagram blocks of `-render-document` and `-render-documents` are written in: `mermaid`, `dot`, Graphviz DOT for a toolchain that lays diagrams out with Graphviz, produced without Graphviz installed, `plantuml`, PlantUML in the Pilot visualizer's B&W style, produced without a PlantUML jar, or `d2`, a [D2](https://d2lang.com) diagram in the same look, produced without `d2`. D2 writes `tree`, `interconnection`, `state`, `action`, `sequence`, `requirement`, `definition` and `package` renderings; case and mixed views are refused with a typed error. Unset, the form is chosen per diagram: `dot` for a view some `DiagramLayout::Layout` or `Route` positions, drawn by Graphviz where it states (inline SVG in Markdown and HTML when `dot`, or `OPENSYSML_DOT`, is installed; Mermaid under a visible notice naming the missing tool when it is not), `mermaid` for every other graph-shaped view. Stated, it applies to every diagram of the document in every `-doc-form`; a table or matrix view remains a table whichever form, and a `sequence` diagram, which has no DOT form, is refused under `dot` |
 | `-list <what>` | | List what the loaded model declares by the qualified names `-render-document` and `-render` read, to stdout: `documents`, its document definitions; `views`, its views with the rendering kind each states, a view whose kind this build does not produce marked unsupported with the reason; `diagrams`, the graph-shaped views (`tree`, `interconnection`, `state`, `action`, `case`, `mixed`, `sequence`, `requirement`, `definition` and `package`); `pseudo-views`, the pseudo-views a document declaring no view is rendered through, which needs no model; or `all`, the documents followed by the views. Cannot be combined with another mode, `-import`, `-o` or a check flag (see [Listing documents and views](#listing-documents-and-views)) |
 | `-list-kind <kinds>` | | Comma-separated view kinds `-list views`, `diagrams` or `all` keeps, as `state,action`; an unknown kind is refused with the kinds there are, and `-list documents` or `pseudo-views` with the flag is refused |
 | `-list-form <form>` | | Form `-list` writes: `text` (the default), one aligned line per item; `tsv`, a header record `category`, `kind`, `supported`, `file`, `line`, `name`, `reason` then a record per item; or `json`, an array of objects with those fields, each omitted when empty |
+| `-reference-releases` | | Name the SysML v2 / KerML release this build carries (its tag, commit and metamodel version) and whether another may be fetched, and exit. Reads no model; see [The language reference](#the-language-reference) |
+| `-reference-lookup <name>` | | Look up one name in a release and exit: a metaclass with its own and inherited properties, an enumeration, a property as `Class::property`, or a standard library declaration by qualified name with its file, line and declaration text. Reads no model |
+| `-reference-search <text>` | | Find a release's metamodel and standard library names by a part of them, or by a part of the qualified name when the text holds `::`, and exit. Reads no model |
+| `-reference-release <tag>` | | Release `-reference-lookup` or `-reference-search` answers about, by its tag (`2025-12`); default the bundled one. Another is fetched only with `OPENSYSML_REFERENCE_REMOTE=1` |
+| `-reference-limit <n>` | | Most hits `-reference-search` writes: default 50, at most 500 |
+| `-reference-form text\|json` | | Form a reference answer is written in: `text` (the default), lines; `json`, one document with the fields the `sysml-mcp` tool of the same name answers |
 | `-render-documents <dir>` | | Render every document definition the model declares as a linked set into the directory, one file per document, so cross-document references resolve on disk; a document that cannot be rendered gets a page stating why and the run exits 3. `-doc-form html` writes the set as HTML pages linking shared stylesheet files written beside them |
 | `-doc-title-page` | | Put the document title on a page of its own (`-doc-form html` or `pdf`) |
 | `-doc-toc` | | Write a table of contents ahead of the content (`-doc-form html` or `pdf`) |
@@ -2132,6 +2139,58 @@ generated from the registry.
 $ sysml -explain unresolved
 $ sysml -explain
 ```
+
+## The language reference
+
+Three flags answer about the SysML v2 / KerML release itself rather than about a model, so a
+run that gives one loads no file and a file argument is a usage error. They are the
+`reference_releases`, `reference_lookup` and `reference_search` tools of
+[`sysml-mcp`](sysml-mcp.md#runtime), for an environment that cannot run an MCP server, and read
+the same release data.
+
+```bash
+$ sysml -reference-releases
+release 2026-09.1 (metamodel 20250201, commit d81b2ad5016f2e2d3d4364b3d06d01d8bb12a896, bundled) of https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation
+other releases: off; set OPENSYSML_REFERENCE_REMOTE=1 in the environment to fetch one by its tag
+
+$ sysml -reference-lookup PartUsage              # a metaclass, its own and inherited properties
+$ sysml -reference-lookup Feature::direction     # one property
+$ sysml -reference-lookup FeatureDirectionKind   # an enumeration and its literals
+$ sysml -reference-lookup ScalarValues::Real     # a library declaration: file, line, text
+$ sysml -reference-search Parts::Part -reference-limit 2
+```
+
+A metaclass may be qualified by the reflective package that holds it (`SysML::PartUsage`,
+`KerML::Feature`) and a library declaration by its short name. Every answer opens with the
+release it was read from and links each source at that release's tag in the
+[pilot implementation repository](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation).
+`-reference-search` writes at most `-reference-limit` hits (50 by default, 500 at most) and says
+how many matched when it wrote fewer. `-reference-form json` writes the answer as one JSON
+document instead, with the fields of the MCP tool's structured answer.
+
+The bundled release is read from the binary with no network. `-reference-release <tag>` names
+another (`2025-12`), which is answered only where `OPENSYSML_REFERENCE_REMOTE=1` is set: the
+tag's archive is then downloaded once from GitHub (`codeload.github.com`) and cached under the
+user cache directory (`sysml-ls/reference/<tag>`), as [the MCP tools](sysml-mcp.md#runtime)
+describe. Unset, a release other than the bundled one is refused, and the message names the
+variable. Models are analyzed against the bundled release whatever is fetched.
+
+A reference question is refused beside `-help`, `-man` and `-check-trace` as beside any other
+work: nothing is written to stdout, and the run exits 2.
+
+The reference flags are a feature group of the default build. The RE build
+([`sysml_re`](wasm.md#building)), the browser REPL included, leaves them and the bundled
+reference out to stay within its download budget, and refuses them with exit 2;
+`-tags sysml_noreference` leaves out this group alone.
+
+A name the release does not hold, a release that is unavailable or could not be fetched, a
+malformed question (two of the three flags at once, `-reference-limit` without
+`-reference-search`, an unknown form), a file argument and any flag that is no part of a
+reference question (`-version`, `-metamodel-table`, `-o`: a reference question is asked alone)
+are all exit 2 with the reason on stderr and nothing on stdout. An answer that could not be
+written to stdout is exit 2 as well.
+The flags that measure a run (`-memstats`, `-cpuprofile`, `-memprofile`) ask for no other
+work, so they may accompany a reference question.
 
 ## Analysis engines
 

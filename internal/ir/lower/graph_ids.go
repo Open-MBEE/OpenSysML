@@ -394,6 +394,16 @@ func (g *StateGraph) PseudoIDs() []program.PseudoID {
 // CompositeIDs are the ids of the states owning regions, in declaration order.
 func (g *StateGraph) CompositeIDs() []program.StateID { return g.stateIDs(g.CompositeStateOrder) }
 
+// StateSymbolOf is the symbol declaring the state, nil for one lowering
+// synthesized without a declaration.
+func (g *StateGraph) StateSymbolOf(id program.StateID) *symbols.Symbol {
+	state := g.Provenance.State(id)
+	if state == nil {
+		return nil
+	}
+	return g.StateSymbol(state)
+}
+
 // StateScope is the namespace the state owns, nil for none.
 func (g *StateGraph) StateScope(id program.StateID) *symbols.Scope {
 	return g.StateScopes[g.stateOf(id)]

@@ -88,6 +88,7 @@ var CapabilityTools = map[string]string{
 	sysmlgrpc.CapabilityRenderView:                     "render_model_view",
 	sysmlgrpc.CapabilityRenderViewForm:                 "render_model_view",
 	sysmlgrpc.CapabilityRenderNodeShape:                "render_model_view",
+	sysmlgrpc.CapabilityRenderViewRoles:                "render_model_view",
 	sysmlgrpc.CapabilityExportGraphs:                   "export_graphs",
 	sysmlgrpc.CapabilityImportData:                     "import_data",
 	sysmlgrpc.CapabilityImportDiagram:                  "import_model_diagram",

@@ -235,7 +235,7 @@ func (i *DrawioImporter) Import(file *DrawioFile) (*DrawioImport, error) {
 	if file.View != "" && file.View != i.norm.View {
 		return nil, &DrawioViewError{View: i.norm.View, Pages: []string{file.View}}
 	}
-	if filled, err := i.ofPalette(file); filled != nil || err != nil {
+	if filled, err := i.asExported(file); filled != nil || err != nil {
 		if err != nil {
 			return nil, err
 		}
@@ -250,7 +250,7 @@ func (i *DrawioImporter) Author(file *DrawioFile) (*DrawioImport, error) {
 	if file.View != "" && file.View != i.norm.View {
 		return nil, &DrawioViewError{View: i.norm.View, Pages: []string{file.View}}
 	}
-	if filled, err := i.ofPalette(file); filled != nil || err != nil {
+	if filled, err := i.asExported(file); filled != nil || err != nil {
 		if err != nil {
 			return nil, err
 		}
@@ -259,14 +259,19 @@ func (i *DrawioImporter) Author(file *DrawioFile) (*DrawioImport, error) {
 	return i.importing(file, true), nil
 }
 
-// ofPalette is the importer whose baseline has the palette the file was written with, so its fills
-// are no edits; nil when this importer already has it.
-func (i *DrawioImporter) ofPalette(file *DrawioFile) (*DrawioImporter, error) {
-	if file.Palette == "" || file.Palette == i.options.Palette {
+// asExported is the importer whose baseline has the palette and the role drawing the file was written with, so its
+// fills are no edits and the roles it drew as one node are that node's cells; nil when this importer already has both.
+func (i *DrawioImporter) asExported(file *DrawioFile) (*DrawioImporter, error) {
+	options := i.options
+	if file.Palette != "" {
+		options.Palette = file.Palette
+	}
+	if roles := file.roles(); roles != "" {
+		options.Roles = roles
+	}
+	if options.Palette == i.options.Palette && (options.Roles == RolesShared) == (i.options.Roles == RolesShared) {
 		return nil, nil
 	}
-	options := i.options
-	options.Palette = file.Palette
 	return i.source.DrawioImporter(options)
 }
 

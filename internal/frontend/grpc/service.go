@@ -434,6 +434,10 @@ const CapabilityCoordinateFrameValues = "coordinate_frame_values"
 // shape on RenderNode, so a canvas draws notation without parsing a written form.
 const CapabilityRenderNodeShape = "render_node_shape"
 
+// CapabilityRenderViewRoles names the capability of RenderViewRequest's roles:
+// the actors and subjects cases have alike drawn as one node on request.
+const CapabilityRenderViewRoles = "render_view_roles"
+
 // CapabilityElementProperties names the GetElementProperties RPC, which reads
 // the metamodel properties of one element by their specification names.
 const CapabilityElementProperties = "element_properties"
@@ -529,6 +533,7 @@ var capabilities = []string{
 	CapabilitySymbolWrittenFacts,
 	CapabilitySymbolDerivedReads,
 	CapabilityImportDiagramStructure,
+	CapabilityRenderViewRoles,
 }
 
 type capabilityAvailability struct {

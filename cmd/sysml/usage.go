@@ -638,7 +638,7 @@ func doc() usage.Doc {
 		}, {
 			Title:      "Environment",
 			ManOnly:    true,
-			Items:      append(append(append(usage.BudgetEnvironment(), usage.LoadJobsEnvironment()...), usage.ToolEnvironment()...), solverEnvironment()...),
+			Items:      append(append(append(usage.BudgetEnvironment(), usage.LoadJobsEnvironment()...), usage.ToolEnvironment()...), append(referenceEnvironment(), solverEnvironment()...)...),
 			Paragraphs: []string{usage.LegacyPrefixNote, usage.BudgetScopeNote},
 		}, {
 			Title:   "Files",
@@ -656,6 +656,16 @@ func doc() usage.Doc {
 		}},
 		SeeAlso: []string{"sysml-lsp(1)", "sysml-grpc(1)", "https://github.com/Open-MBEE/OpenSysML"},
 	})
+}
+
+// referenceEnvironment describes the variable the reference flags read, in a build that has them.
+func referenceEnvironment() []usage.Item {
+	if !referenceFeature.linked {
+		return nil
+	}
+	return []usage.Item{
+		usage.Entry("OPENSYSML_REFERENCE_REMOTE", "Set to 1 or true to let -reference-release name a SysML v2 / KerML release other than the bundled one: it is downloaded by its tag from the pilot implementation repository on GitHub and cached under the user cache directory. Unset, only the bundled release is answered and no network is used."),
+	}
 }
 
 // solverEnvironment describes the variables of the experimental solving
@@ -781,6 +791,7 @@ func registerFlags(fs *flag.FlagSet) {
 	fs.StringVar(&renderOverlay, "render-overlay", "", "What -render or -render-all draws over a requirement rendering's structure: verdicts runs the verification cases verifying each requirement and colours and labels it by their verdicts; default none, a purely structural drawing")
 	fs.StringVar(&renderUnplaced, "render-unplaced", "", "Where a graph form of a view some Layout positions puts the nodes none does: omit (default) leaves them undrawn in every form, strip draws them, in rows below the dot drawing; applies to -render, -render-all and document diagrams")
 	fs.StringVar(&renderCompartments, "render-compartments", "", "How a tree rendering of -render, -render-all or a document diagram folds a node's owned members into compartment rows of its box: positioned (default) folds only the members without a Layout of a tree some Layout positions, most folds every owned usage that no Layout, nested definition or package keeps a node (the pilot's COMPMOST), ports folds the port usages with the ports nested under them (COMPTREE)")
+	fs.StringVar(&renderRoles, "render-roles", "", "How -render, -render-all or a document diagram draws the actors and subjects of cases: separate (default) draws each role of each case as a node of its own, as the notation does; shared draws the actors, and the subjects, that have the same name and type in several cases as one node associated with each of them")
 
 	fs.StringVar(&renderDoc, "render-document", "", "Compile this document definition, run its queries and write the rendered document")
 	fs.StringVar(&listWhat, "list", "", "List the model's documents, views, diagrams (the graph-shaped views), pseudo-views or all of them, by the qualified names -render-document and -render read: documents, views, diagrams, pseudo-views or all")
@@ -816,6 +827,16 @@ func optionGroups() []usage.OptionGroup {
 		Options: []usage.Option{
 			usage.Opt("eval", "<expr>", "e"),
 			usage.Opt("query", "<text>"),
+		},
+	}, {
+		Title: "Reading the language reference",
+		Options: []usage.Option{
+			usage.Opt("reference-releases", ""),
+			usage.Opt("reference-lookup", nameArg),
+			usage.Opt("reference-search", "<text>"),
+			usage.Opt("reference-release", "<tag>"),
+			usage.Opt("reference-limit", "<n>"),
+			usage.Opt("reference-form", "text|json"),
 		},
 	}, {
 		Title: "Checking a model",
@@ -938,6 +959,7 @@ func optionGroups() []usage.OptionGroup {
 			usage.Opt("render-link", "<template>"),
 			usage.Opt("render-unplaced", "<placement>"),
 			usage.Opt("render-compartments", "<folding>"),
+			usage.Opt("render-roles", "<drawing>"),
 			usage.Opt("render-style", "<style>"),
 			usage.Opt("render-ports", "<display>"),
 			usage.Opt("render-lines", "<routing>"),

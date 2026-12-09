@@ -28,15 +28,17 @@ func (m *Model) ImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbol {
 }
 
 // computeImplicitSubsettings derives ImplicitSubsettings' answer: the library feature of the first
-// rule the usage kind and its owner's kind match, and `subparts` beside it for a view's view.
+// rule the usage kind and its owner's kind match, the one ownedPerformanceFQN names beside it,
+// and `subparts` for a view's view.
 func (m *Model) computeImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbol {
 	var out []*symbols.Symbol
+	fqn := m.nestedSubsettingFQN(sym)
 	// The rule names the library's feature, whatever a model namespace of its package's name declares.
-	for _, fqn := range []string{m.nestedSubsettingFQN(sym), m.viewSubpartFQN(sym)} {
-		if fqn == "" {
+	for _, name := range []string{fqn, m.ownedPerformanceFQN(sym, fqn), m.viewSubpartFQN(sym)} {
+		if name == "" {
 			continue
 		}
-		if target := m.libraryElementByFQN(fqn); target != nil && target != sym && !slices.Contains(out, target) {
+		if target := m.libraryElementByFQN(name); target != nil && target != sym && !slices.Contains(out, target) {
 			out = append(out, target)
 		}
 	}
@@ -55,6 +57,15 @@ func (m *Model) viewSubpartFQN(sym *symbols.Symbol) string {
 		return ""
 	}
 	return "Items::Item::subparts"
+}
+
+// ownedPerformanceFQN names Objects::Object::ownedPerformances for a subperformance of a step a
+// structure types, an owned performance too (KerML 8.3.4.6.3 checkStepOwnedPerformanceSpecialization).
+func (m *Model) ownedPerformanceFQN(sym *symbols.Symbol, fqn string) string {
+	if fqn != stepFallbackFQNs[0] || sym.OwnerScope == nil || !m.conformsByName(sym.OwnerScope.Owner(), "Objects::Object") {
+		return ""
+	}
+	return stepFallbackFQNs[1]
 }
 
 // nestedSubsettingFQN is the qualified name of the library feature the rules say sym implicitly
@@ -262,12 +273,13 @@ func ImplicitSubsettingCandidates(u NestedUsage, owner NestedOwner) []string {
 		if u.Composite {
 			return slices.Clone(stepFallbackFQNs)
 		}
-		// An Object (item, part, port) encloses no non-composite step; a
-		// performance or occurrence encloses it.
-		if ownerInItemFamily(owner) || ownerInPortFamily(owner) {
-			return nil
+		// Only a performance encloses a non-composite step: an object (item, part, port) or an
+		// occurrence that is neither owns it without enclosing it (KerML 8.3.4.6.3
+		// checkStepEnclosedPerformanceSpecialization).
+		if ownerInActionFamily(owner) || ownerKindIn(owner, nestedConstraintFamilyUsages, nestedConstraintFamilyDefs) {
+			return []string{stepFallbackFQNs[2]}
 		}
-		return []string{stepFallbackFQNs[2]}
+		return nil
 	}
 	return nil
 }
@@ -576,12 +588,11 @@ func (m *Model) stepNestedFQN(owner *symbols.Symbol, composite bool) string {
 			return stepFallbackFQNs[0]
 		}
 		return stepFallbackFQNs[2]
-	case m.conformsByName(owner, "Objects::Object"):
-		if composite {
-			return stepFallbackFQNs[1]
-		}
-		return ""
-	case m.conformsByName(owner, occurrenceFQN):
+	case composite && m.conformsByName(owner, "Objects::Object"):
+		return stepFallbackFQNs[1]
+	case m.metaclassConforms(owner, "KerML::Kernel::Step"):
+		// A step encloses the steps it owns whatever types it; one typed by a class or a structure
+		// conforms to no performance (KerML 8.3.4.6.3 checkStepEnclosedPerformanceSpecialization).
 		return stepFallbackFQNs[2]
 	}
 	return ""

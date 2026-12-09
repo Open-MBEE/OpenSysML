@@ -158,6 +158,7 @@ exclude_docs: |
   project/performance-release-0.10.1-vs-0.10.0.md
   project/performance-release-0.11.0-vs-0.10.1.md
   project/performance-release-0.12.0-vs-0.11.0.md
+  project/performance-release-0.13.0-vs-0.12.1.md
   project/archive/**
   project/spec-compliance/**
   project/satellite-network-stress-test.md

@@ -633,12 +633,16 @@ public sealed class ModelQueryDocsTests
             token);
         await model.RenderViewAsync("#interconnection:Plant::Loop", cancellationToken: token);
         await model.RenderViewAsync("#interconnection:Plant::Loop", new RenderViewOptions { Compartments = RenderViewCompartments.Ports }, token);
+        await model.RenderViewAsync("#case:Plant", new RenderViewOptions { Roles = RenderViewRoles.Shared }, token);
+        await model.RenderViewAsync("#case:Plant", new RenderViewOptions { Roles = RenderViewRoles.Separate }, token);
 
         Assert.Equal(
             [
                 new Wire.RenderViewRequest { ModelHash = Hash, View = "PlantViews::placedView", Ports = "full", Show = { "port-symbols", "edge-labels" }, Depth = 2, Compartments = "most" },
                 new Wire.RenderViewRequest { ModelHash = Hash, View = "#interconnection:Plant::Loop" },
                 new Wire.RenderViewRequest { ModelHash = Hash, View = "#interconnection:Plant::Loop", Compartments = "ports" },
+                new Wire.RenderViewRequest { ModelHash = Hash, View = "#case:Plant", Roles = "shared" },
+                new Wire.RenderViewRequest { ModelHash = Hash, View = "#case:Plant" },
             ],
             handler.RequestsFor("RenderView").Select(sent => sent.Message(Wire.RenderViewRequest.Parser)));
         Assert.Equal(("PlantViews::placedView", "interconnection", "asInterconnectionDiagram"), (view.View, view.Kind, view.Stated));
@@ -681,6 +685,23 @@ public sealed class ModelQueryDocsTests
         Assert.Equal(["a picture was refused", "nothing more"], view.Notices);
         Assert.Equal(["port-symbols", "edge-labels"], view.Shown);
         Assert.Equal(new ViewFrame("placedView", "PlantViews::PlacedView", ["expose Plant::**;"], ["@SysML::PartUsage"], ["placed by hand", "reviewed"]), view.Frame);
+    }
+
+    [Theory]
+    [MemberData(nameof(Wires))]
+    public async Task RenderViewAsksSharedRolesOnlyOfAServiceThatDrawsThem(ClientWire wire)
+    {
+        using var older = new FakeServiceHandler(wire) { Capabilities = [.. FakeModels.ModelCapabilities.Except([Capabilities.RenderViewRoles])] };
+        older.On("RenderView", Wire.RenderViewRequest.Parser, _ => CompleteQueryDocsWire.View);
+        await using var connection = await FakeConnection.OpenAsync(older);
+        var model = connection.ModelByHash(Hash);
+        var token = TestContext.Current.CancellationToken;
+
+        var refused = await Assert.ThrowsAsync<CapabilityException>(() => model.RenderViewAsync("V", new RenderViewOptions { Roles = RenderViewRoles.Shared }, token));
+        Assert.Equal(Capabilities.RenderViewRoles, refused.Capability);
+        Assert.Empty(older.RequestsFor("RenderView"));
+        await model.RenderViewAsync("V", new RenderViewOptions { Roles = RenderViewRoles.Separate }, token);
+        Assert.Equal([new Wire.RenderViewRequest { ModelHash = Hash, View = "V" }], older.RequestsFor("RenderView").Select(sent => sent.Message(Wire.RenderViewRequest.Parser)));
     }
 
     [Theory]
@@ -773,6 +794,7 @@ public sealed class ModelQueryDocsTests
         await Assert.ThrowsAsync<ArgumentException>(() => model.RenderViewAsync("V", new RenderViewOptions { Depth = -1 }, token));
         await Assert.ThrowsAsync<ArgumentException>(() => model.RenderViewAsync("V", new RenderViewOptions { Ports = (RenderViewPorts)2 }, token));
         await Assert.ThrowsAsync<ArgumentException>(() => model.RenderViewAsync("V", new RenderViewOptions { Compartments = (RenderViewCompartments)3 }, token));
+        await Assert.ThrowsAsync<ArgumentException>(() => model.RenderViewAsync("V", new RenderViewOptions { Roles = (RenderViewRoles)2 }, token));
         await Assert.ThrowsAsync<ArgumentException>(() => model.RenderViewAsync(string.Empty, cancellationToken: token));
         Assert.Throws<ArgumentException>(() => new RenderViewOptions { Show = [null!] });
         Assert.Throws<ArgumentNullException>(() => new ViewFrame(null!, string.Empty, [], [], []));
