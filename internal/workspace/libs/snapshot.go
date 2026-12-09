@@ -11,6 +11,7 @@ import (
 	"runtime/debug"
 	"sync"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/pack"
 )
@@ -45,11 +46,10 @@ var ErrNoSnapshot = errors.New("libs: no library snapshot embedded")
 // result is a function of the files alone: the same files give the same bytes.
 func BuildSnapshot(src Source) ([]byte, error) {
 	loader := NewLoader(src, nil)
-	idx := symbols.NewIndex()
-	if err := loader.LoadAll(idx); err != nil {
+	idx, err := frozenNamed(loader, src)
+	if err != nil {
 		return nil, err
 	}
-	idx.Freeze()
 
 	w := pack.NewWriter()
 	if err := idx.WriteSnapshot(w); err != nil {
@@ -62,6 +62,22 @@ func BuildSnapshot(src Source) ([]byte, error) {
 	out = append(out, digest...)
 	out = binary.AppendUvarint(out, uint64(crc32.Checksum(stream, snapshotCRC)))
 	return append(out, stream...), nil
+}
+
+// frozenNamed loads src into a fresh index, freezes it and records the positional names of its
+// unnamed declarations, which a snapshot carries so that no process derives them again.
+func frozenNamed(loader *Loader, src Source) (*symbols.Index, error) {
+	idx := symbols.NewIndex()
+	if err := loader.LoadAll(idx); err != nil {
+		return nil, err
+	}
+	idx.Freeze()
+	positional, err := naming.LibraryPositional(idx, src.Read)
+	if err != nil {
+		return nil, err
+	}
+	idx.RecordPositional(positional)
+	return idx, nil
 }
 
 // DecodeSnapshot rebuilds the frozen index a snapshot holds, provided it was

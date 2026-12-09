@@ -9,7 +9,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
@@ -45,8 +44,7 @@ func demo1_ExpressionEval() {
 
 	// Evaluate sum
 	sumSym, _ := root.LookupLocal("sum")
-	sumUsage := sumSym.Decl.(*ast.Usage)
-	sumVal, err := ctx.Eval(sumUsage.Value)
+	sumVal, err := ctx.EvalDeclaredValue(sumSym)
 	if err != nil {
 		fmt.Printf("❌ sum evaluation failed: %v\n\n", err)
 		return
@@ -55,8 +53,7 @@ func demo1_ExpressionEval() {
 
 	// Evaluate area
 	areaSym, _ := root.LookupLocal("area")
-	areaUsage := areaSym.Decl.(*ast.Usage)
-	areaVal, err := ctx.Eval(areaUsage.Value)
+	areaVal, err := ctx.EvalDeclaredValue(areaSym)
 	if err != nil {
 		fmt.Printf("❌ area evaluation failed: %v\n\n", err)
 		return
@@ -65,8 +62,7 @@ func demo1_ExpressionEval() {
 
 	// Evaluate comparison
 	compSym, _ := root.LookupLocal("comparison")
-	compUsage := compSym.Decl.(*ast.Usage)
-	compVal, err := ctx.Eval(compUsage.Value)
+	compVal, err := ctx.EvalDeclaredValue(compSym)
 	if err != nil {
 		fmt.Printf("❌ comparison evaluation failed: %v\n\n", err)
 		return

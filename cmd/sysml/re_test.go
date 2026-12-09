@@ -27,6 +27,7 @@ func TestREBuild(t *testing.T) {
 			{[]string{"-compile", "P::A"}, "sysml: -compile is not available in this build (built without codegen)"},
 			{[]string{"-sync-diff", "repo.ttl"}, "sysml: -sync-diff is not available in this build (built without sync)"},
 			{[]string{"-cpuprofile", "cpu.out"}, "sysml: -cpuprofile is not available in this build (built without profile)"},
+			{[]string{"-reference-lookup", "PartUsage"}, "sysml: -reference-lookup is not available in this build (built without reference)"},
 		} {
 			got := runFiles(t, binary, []string{model}, tc.args...)
 			if got.status != 2 || strings.TrimSpace(got.stderr) != tc.want {
@@ -52,7 +53,7 @@ func TestREBuild(t *testing.T) {
 		if got.status != 0 {
 			t.Fatalf("-help: status %d, stderr %q", got.status, got.stderr)
 		}
-		for _, flag := range []string{"-migrate", "-compile", "-sync-diff", "-cpuprofile"} {
+		for _, flag := range []string{"-migrate", "-compile", "-sync-diff", "-cpuprofile", "-reference-lookup"} {
 			if strings.Contains(got.stdout, "\n  "+flag+" ") {
 				t.Errorf("-help lists %s, which the build leaves out", flag)
 			}

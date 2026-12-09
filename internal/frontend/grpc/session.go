@@ -19,7 +19,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast/astcodec"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
@@ -488,8 +487,8 @@ func (ss *Session) ActiveStates(object int64) ([]string, error) {
 	}
 	var names []string
 	for _, machine := range machines {
-		for _, state := range machine.ActiveLeaves() {
-			names = append(names, state.Name)
+		for _, state := range machine.ActiveLeafIDs() {
+			names = append(names, machine.StateName(state))
 		}
 	}
 	return names, nil
@@ -511,34 +510,35 @@ func (ss *Session) Transitions(object int64) ([]SessionTransition, error) {
 	var out []SessionTransition
 	for _, machine := range machines {
 		for _, trans := range machine.OutgoingTransitions() {
-			out = append(out, transitionFact(trans))
+			out = append(out, transitionFact(machine, trans))
 		}
 	}
 	return out, nil
 }
 
 // transitionFact copies what a transition is, by name, from its lowered form.
-func transitionFact(trans *lower.Transition) SessionTransition {
+func transitionFact(machine *runtime.StateExecutor, trans *lower.Transition) SessionTransition {
 	fact := SessionTransition{
 		Name:    trans.Name,
-		Source:  runtime.StateVertexName(trans.Source),
-		Target:  runtime.StateVertexName(trans.Target),
+		Source:  machine.VertexName(trans.SourceRef),
+		Target:  machine.VertexName(trans.TargetRef),
 		Trigger: TriggerCompletion,
-		Guarded: trans.Guard != nil,
+		Guarded: trans.Guarded(),
 	}
-	switch trigger := trans.Trigger.(type) {
-	case *ast.AcceptEvent:
+	trigger, _ := trans.TriggerWritten()
+	switch trigger.Kind {
+	case "accept":
 		fact.Trigger = TriggerSignal
-		if trigger.SignalType != nil && len(trigger.SignalType.Parts) > 0 {
-			fact.Signal = trigger.SignalType.Parts[len(trigger.SignalType.Parts)-1].Text
+		if trigger.Typed && trigger.Signal != "" {
+			fact.Signal = trigger.Signal
 		} else {
-			fact.Event = lower.FeaturePath(trigger.Subsets)
+			fact.Event = trigger.Event
 		}
-	case *ast.TimeEvent:
+	case "time":
 		fact.Trigger = TriggerTime
-	case *ast.ChangeEvent:
+	case "change":
 		fact.Trigger = TriggerChange
-	case *ast.CallEvent:
+	case "call":
 		fact.Trigger = TriggerCall
 	}
 	return fact
@@ -581,7 +581,7 @@ func (ss *Session) decide(machines []*runtime.StateExecutor, msg runtime.Message
 			return nil, ss.runFailure(err, decideFailed)
 		}
 		for _, trans := range transitions {
-			out.Fires = append(out.Fires, transitionFact(trans))
+			out.Fires = append(out.Fires, transitionFact(machine, trans))
 		}
 		out.Resumes = append(out.Resumes, decision.Resumes...)
 	}
@@ -723,13 +723,13 @@ func branchesOf(exec *runtime.ActionExecutor) []SessionBranch {
 		if len(t.Within) > 0 {
 			continue
 		}
-		source := graph.ID[t.Edge.Source]
+		source := t.Edge.SourceID
 		if graph.Kinds[source] != program.NodeDecision {
 			continue
 		}
 		out = append(out, SessionBranch{
 			Decision: graph.Origins[source].Name,
-			Target:   graph.OriginOf(t.Edge.Target).Name,
+			Target:   graph.Origins[t.Edge.TargetID].Name,
 			Opening:  source == gate,
 			Else:     t.Edge.Else,
 		})
@@ -740,24 +740,24 @@ func branchesOf(exec *runtime.ActionExecutor) []SessionBranch {
 // gateOf is the first decision the action's start leads to without a choice on
 // the way, following each node's single succession; 0 when there is none.
 func gateOf(graph *lower.ActionGraph) program.NodeID {
-	var at ast.Node
-	for _, node := range graph.Nodes {
-		if graph.Kinds[graph.ID[node]] == program.NodeInitial {
-			at = node
+	var at program.NodeID
+	for _, id := range graph.NodeIDs() {
+		if graph.Kinds[id] == program.NodeInitial {
+			at = id
 			break
 		}
 	}
-	seen := map[ast.Node]bool{}
-	for at != nil && !seen[at] {
+	seen := map[program.NodeID]bool{}
+	for at != 0 && !seen[at] {
 		seen[at] = true
-		if id := graph.ID[at]; graph.Kinds[id] == program.NodeDecision {
-			return id
+		if graph.Kinds[at] == program.NodeDecision {
+			return at
 		}
-		edges := graph.Edges[at]
+		edges := graph.EdgesOf(at)
 		if len(edges) != 1 {
 			return 0
 		}
-		at = edges[0].Target
+		at = edges[0].TargetID
 	}
 	return 0
 }

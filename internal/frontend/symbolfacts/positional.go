@@ -34,8 +34,11 @@ type Positional struct {
 	// libraryResolver and libraryModel resolve the library documents deriveLibrary names.
 	libraryResolver *resolve.Resolver
 	libraryModel    *semantics.Model
-	bySym           map[*symbols.Symbol]string
-	byName          map[string]*symbols.Symbol
+	// recorded is the library index's recorded names by document, and shadows whether they are set aside.
+	recorded map[string]map[*symbols.Symbol]string
+	shadows  *bool
+	bySym    map[*symbols.Symbol]string
+	byName   map[string]*symbols.Symbol
 }
 
 // NewPositional prepares the positional identities of the documents docs
@@ -97,17 +100,11 @@ func (p *Positional) deriveLibrary(doc string) {
 		p.library = map[string]bool{}
 	}
 	p.library[doc] = true
-	scope := p.index.DocumentRoot(doc)
-	if scope == nil {
+	if p.keepRecorded(doc) {
 		return
 	}
-	// A document restored from its interface record has no tree to take positions from.
-	root, ok := scope.Node().(*ast.RootNamespace)
-	if !ok || root == nil {
-		return
-	}
-	content, err := p.read(doc)
-	if err != nil {
+	named, ok, err := naming.LibraryDocument(p.index, doc, p.read)
+	if err != nil || !ok {
 		return
 	}
 	// The library documents are named over one resolution, which every one of them reads the
@@ -118,9 +115,57 @@ func (p *Positional) deriveLibrary(doc string) {
 		p.libraryModel = semantics.NewModel(p.libraryResolver)
 		p.libraryResolver.SetModel(p.libraryModel)
 	}
-	p.libraryResolver.ResolveDocument(doc, root)
-	docs := []naming.Document{{File: source.New(doc, content), Root: root, Scope: scope}}
-	p.keep(naming.PositionalIdentitiesResolved(p.index, docs, p.libraryResolver, p.libraryModel, p.identifies))
+	p.libraryResolver.ResolveDocument(doc, named.Root)
+	p.keep(naming.PositionalIdentitiesResolved(p.index, []naming.Document{named}, p.libraryResolver, p.libraryModel, p.identifies))
+}
+
+// keepRecorded takes the names the library's index recorded for its document doc, which are the ones
+// deriveLibrary gives while no document of the model declares a name at a library package's.
+func (p *Positional) keepRecorded(doc string) bool {
+	recorded, ok := p.index.RecordedPositional()
+	if !ok {
+		return false
+	}
+	if p.shadows == nil {
+		shadows := p.shadowsLibrary()
+		p.shadows = &shadows
+	}
+	if *p.shadows {
+		return false
+	}
+	if p.recorded == nil {
+		p.recorded = make(map[string]map[*symbols.Symbol]string)
+		for sym, name := range recorded {
+			if p.recorded[sym.DocName] == nil {
+				p.recorded[sym.DocName] = make(map[*symbols.Symbol]string)
+			}
+			p.recorded[sym.DocName][sym] = name
+		}
+	}
+	p.keep(p.recorded[doc], nil)
+	return true
+}
+
+// shadowsLibrary reports a top-level name of the model's documents that the library declares too,
+// under which a library document may resolve, and so be named, differently.
+func (p *Positional) shadowsLibrary() bool {
+	library := p.index.Base()
+	if library == nil {
+		return false
+	}
+	for _, doc := range p.index.WorkspaceDocuments() {
+		root := p.index.DocumentRoot(doc)
+		if root == nil {
+			continue
+		}
+		for _, sym := range root.AllMembers() {
+			if sym.Name != "" && len(library.LookupQualified(sym.Name)) != 0 ||
+				sym.ShortName != "" && len(library.LookupQualified(sym.ShortName)) != 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // Of is the positional identity of sym, empty when it has none.

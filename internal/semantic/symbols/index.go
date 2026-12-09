@@ -167,6 +167,9 @@ type Index struct {
 	// usages with an `about` clause the document declares, so a model over a
 	// shared frozen index reads them instead of walking its scope trees.
 	aboutUsages map[string][]*Symbol
+	// positional holds, for a frozen library, the positional name of each declaration no qualified
+	// identity names; nil when none were recorded, and whoever asks derives them.
+	positional map[*Symbol]string
 
 	// changes accumulates what writes changed since TakeChanges, once tracked,
 	// and reads is told what each read is about (see changes.go).
@@ -388,6 +391,24 @@ func (idx *Index) Derived(key any, build func() any) any {
 	cached := value.(*derivedValue)
 	cached.once.Do(func() { cached.value = build() })
 	return cached.value
+}
+
+// RecordPositional keeps names as the positional names of a frozen index's declarations, for its snapshot.
+func (idx *Index) RecordPositional(names map[*Symbol]string) {
+	if idx.frozen && idx.base == nil {
+		idx.positional = names
+	}
+}
+
+// RecordedPositional is the positional names recorded on the frozen index idx is or reads through to.
+func (idx *Index) RecordedPositional() (map[*Symbol]string, bool) {
+	if idx != nil && !idx.frozen {
+		idx = idx.base
+	}
+	if idx == nil || idx.positional == nil {
+		return nil, false
+	}
+	return idx.positional, true
 }
 
 // Generation counts the writes the index has taken; a value read from it is
