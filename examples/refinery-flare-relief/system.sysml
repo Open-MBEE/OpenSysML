@@ -73,9 +73,9 @@ package FlareSystem {
         part control {
             part controller : FlareController;
         }
-        in port fuelGas : FuelGasPort;
-        in port steam : SteamPort;
-        in port sealWater : SealWaterPort;
+        in port fuelGas : ~FuelGasPort;
+        in port steam : ~SteamPort;
+        in port sealWater : ~SealWaterPort;
         out port recoveredGas : RecoveredGasPort;
         out port slop : SlopPort;
         out port alarm : AlarmPort;

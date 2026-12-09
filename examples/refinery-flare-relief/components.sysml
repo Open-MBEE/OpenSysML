@@ -9,7 +9,7 @@ package FlareComponents {
     abstract part def ReliefDevice {
         doc /* A device that opens to the flare header to limit pressure in protected equipment. */
         attribute ratedCapacityKgPerH : Real;
-        in port inlet : ReliefPort;
+        in port inlet : ~ReliefPort;
         out port discharge : ReliefPort;
     }
     part def PressureReliefValve :> ReliefDevice {
@@ -44,17 +44,17 @@ package FlareComponents {
         doc /* Main collection header from the unit sub-headers to the knockout drum. */
         attribute diameterMm : Real default = 1200.0;
         attribute designMachNumber : Real default = 0.45;
-        in port crude : ReliefPort;
-        in port cracker : ReliefPort;
-        in port hydrocracker : ReliefPort;
-        in port blowdown : ReliefPort;
+        in port crude : ~ReliefPort;
+        in port cracker : ~ReliefPort;
+        in port hydrocracker : ~ReliefPort;
+        in port blowdown : ~ReliefPort;
         out port outlet : ReliefPort;
     }
     part def KnockoutDrum {
         doc /* Horizontal drum that separates entrained liquid before the gas reaches the flare. */
         attribute liquidHoldupMin : Real default = 30.0;
         attribute dropletCutoffMicron : Real default = 300.0;
-        in port inlet : ReliefPort;
+        in port inlet : ~ReliefPort;
         out port vapour : FlareGasPort;
         out port liquid : SlopPort;
     }
@@ -67,7 +67,7 @@ package FlareComponents {
     }
     part def FlareGasFlowMeter :> Instrument {
         doc /* Ultrasonic meter on the flare line; the basis of flaring event reports. */
-        in port inlet : FlareGasPort;
+        in port inlet : ~FlareGasPort;
         out port outlet : FlareGasPort;
         out port reading : FlowSignalPort;
     }
@@ -78,30 +78,30 @@ package FlareComponents {
     part def PumpOutPump {
         doc /* Returns knockout drum liquid to the refinery slop system. */
         attribute ratedFlowM3PerH : Real default = 60.0;
-        in port suction : SlopPort;
+        in port suction : ~SlopPort;
         out port delivery : SlopPort;
-        in port command : PumpCommandPort;
+        in port command : ~PumpCommandPort;
     }
     part def LiquidSealDrum {
         doc /* Water seal that sets flare header back pressure, diverts normal flow to
                recovery and stops air or a flame front from travelling back into the header. */
         attribute sealDepthMm : Real default = 600.0;
-        in port inlet : FlareGasPort;
+        in port inlet : ~FlareGasPort;
         out port toFlare : FlareGasPort;
-        in port makeUp : SealWaterPort;
+        in port makeUp : ~SealWaterPort;
     }
     part def FlareGasRecoveryUnit {
         doc /* Liquid ring compressor that returns routine flare gas to the fuel gas system. */
         attribute capacityKgPerH : Real default = 4000.0;
-        in port suction : FlareGasPort;
+        in port suction : ~FlareGasPort;
         out port delivery : RecoveredGasPort;
-        in port command : RecoveryCommandPort;
+        in port command : ~RecoveryCommandPort;
     }
     part def FlareStack {
         doc /* Elevated self-supporting riser. Height is set by thermal radiation at grade. */
         attribute heightM : Real default = 110.0;
         attribute designRadiationAtGradeKWPerM2 : Real default = 4.5;
-        in port base : FlareGasPort;
+        in port base : ~FlareGasPort;
         out port riser : FlareGasPort;
     }
     part def FlareTip {
@@ -109,37 +109,37 @@ package FlareComponents {
         attribute designCapacityKgPerH : Real default = 450000.0;
         attribute smokelessCapacityKgPerH : Real default = 90000.0;
         attribute designMachNumber : Real default = 0.5;
-        in port gas : FlareGasPort;
-        in port steam : SteamPort;
-        in port pilotFlame : IgnitionPort;
+        in port gas : ~FlareGasPort;
+        in port steam : ~SteamPort;
+        in port pilotFlame : ~IgnitionPort;
     }
     part def PilotBurner {
         doc /* Continuously burning pilots that ignite any gas reaching the tip. */
         attribute pilotCount : Integer default = 3;
-        in port fuel : FuelGasPort;
-        in port ignition : IgnitionPort;
+        in port fuel : ~FuelGasPort;
+        in port ignition : ~IgnitionPort;
         out port flame : IgnitionPort;
     }
     part def FlameFrontGenerator {
         doc /* Grade-mounted igniter that sends a flame front up the ignition line to relight a pilot. */
         attribute relightTimeS : Real default = 30.0;
-        in port fuel : FuelGasPort;
-        in port command : IgnitionCommandPort;
+        in port fuel : ~FuelGasPort;
+        in port command : ~IgnitionCommandPort;
         out port flameFront : IgnitionPort;
     }
     part def SteamControlValve {
         doc /* Meters assist steam to the tip in ratio to the measured flare gas flow. */
-        in port supply : SteamPort;
+        in port supply : ~SteamPort;
         out port outlet : SteamPort;
-        in port demand : SteamDemandPort;
+        in port demand : ~SteamDemandPort;
     }
     part def FlareController {
         doc /* Control system functions for the flare: drum level, steam ratio,
                recovery compressor loading, pilot monitoring and flaring alarms. */
         attribute alarmDelayS : Real default = 10.0;
-        in port level : LevelSignalPort;
-        in port flareFlow : FlowSignalPort;
-        in port pilotStatus : FlameSignalPort;
+        in port level : ~LevelSignalPort;
+        in port flareFlow : ~FlowSignalPort;
+        in port pilotStatus : ~FlameSignalPort;
         out port pumpCommand : PumpCommandPort;
         out port steamDemand : SteamDemandPort;
         out port recoveryCommand : RecoveryCommandPort;
@@ -149,14 +149,14 @@ package FlareComponents {
     part def FuelGasSystem {
         doc /* Refinery fuel gas header: supplies pilots and igniter, receives recovered gas. */
         out port supply : FuelGasPort;
-        in port recoveredGas : RecoveredGasPort;
+        in port recoveredGas : ~RecoveredGasPort;
     }
     part def SteamSystem { out port supply : SteamPort; }
     part def UtilityWaterSystem { out port supply : SealWaterPort; }
-    part def SlopSystem { in port inlet : SlopPort; }
+    part def SlopSystem { in port inlet : ~SlopPort; }
     part def ControlRoom {
         doc /* Operator console where flaring and pilot alarms are annunciated. */
-        in port alarm : AlarmPort;
+        in port alarm : ~AlarmPort;
     }
     part def BoardOperator;
     part def FieldOperator;
