@@ -4199,9 +4199,8 @@ func (e *Evaluator) structureEffectiveDirection(owner, feature Element) (ast.Fea
 // features, in their order, up to the first that is not an element or has none (held as null).
 func (e *Evaluator) structureFeatureDirections(element Element, features []Value) []Value {
 	directions, _, _ := e.memoizedStructureValue(memoFeatureDirections, element, func(Element) (Value, bool, bool) {
-		// The directions are spelled one byte each, the unknown one last: types with the
-		// same spelling share one list.
-		spelling := make([]byte, 0, len(features))
+		found := make([]ast.FeatureDirection, 0, len(features))
+		unknownLast := false
 		visited := map[ElementKey]bool{}
 		for _, feature := range features {
 			if feature.Kind != ElementValue {
@@ -4210,39 +4209,44 @@ func (e *Evaluator) structureFeatureDirections(element Element, features []Value
 			clear(visited)
 			direction, known := e.structureDirectionThrough(element, feature.Element, visited)
 			if !known {
-				spelling = append(spelling, unknownDirectionSpelling)
+				unknownLast = true
 				break
 			}
-			spelling = append(spelling, byte(direction))
+			found = append(found, direction)
 		}
-		return sequence(e.structureSpelledDirections(spelling)...), true, true
+		return sequence(e.structureSharedDirections(found, unknownLast)...), true, true
 	})
 	return directions.Values
 }
 
-// unknownDirectionSpelling spells a direction that is not known; no ast.FeatureDirection is it.
-const unknownDirectionSpelling = 0xff
+// directionSpellings spells each direction, and unknownDirectionSpelling one that is not known.
+var directionSpellings = [...]byte{ast.DirNone: 'n', ast.DirIn: 'i', ast.DirOut: 'o', ast.DirInOut: 'b'}
 
-// structureSpelledDirections is the list of direction values a spelling stands for, the
-// same list for every type spelling it; readers only read it.
-func (e *Evaluator) structureSpelledDirections(spelling []byte) []Value {
-	e.mu.RLock()
-	directions, found := e.structureDirectionLists[string(spelling)]
-	e.mu.RUnlock()
-	if found {
-		return directions
-	}
-	directions = make([]Value, len(spelling))
-	for i, spelled := range spelling {
-		if spelled == unknownDirectionSpelling {
-			directions[i] = nullValue()
-		} else {
-			directions[i] = Value{Kind: IntegerValue, Integer: int64(spelled), Success: true}
+const unknownDirectionSpelling = '?'
+
+// structureSharedDirections is the list of direction values, a null last when unknownLast:
+// types whose directions spell the same share one list, which readers only read.
+func (e *Evaluator) structureSharedDirections(found []ast.FeatureDirection, unknownLast bool) []Value {
+	spelling := make([]byte, 0, len(found)+1)
+	for _, direction := range found {
+		if direction < 0 || int(direction) >= len(directionSpellings) {
+			return directionValues(found, unknownLast)
 		}
+		spelling = append(spelling, directionSpellings[direction])
 	}
+	if unknownLast {
+		spelling = append(spelling, unknownDirectionSpelling)
+	}
+	e.mu.RLock()
+	shared, known := e.structureDirectionLists[string(spelling)]
+	e.mu.RUnlock()
+	if known {
+		return shared
+	}
+	directions := directionValues(found, unknownLast)
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if shared, found := e.structureDirectionLists[string(spelling)]; found {
+	if shared, known := e.structureDirectionLists[string(spelling)]; known {
 		return shared
 	}
 	if e.structureDirectionLists == nil {
@@ -4250,6 +4254,17 @@ func (e *Evaluator) structureSpelledDirections(spelling []byte) []Value {
 	}
 	e.structureDirectionLists[string(spelling)] = directions
 	return directions
+}
+
+func directionValues(found []ast.FeatureDirection, unknownLast bool) []Value {
+	directions := make([]Value, 0, len(found)+1)
+	for _, direction := range found {
+		directions = append(directions, Value{Kind: IntegerValue, Integer: int64(direction), Success: true})
+	}
+	if unknownLast {
+		directions = append(directions, nullValue())
+	}
+	return slices.Clip(directions)
 }
 
 // structureDirectionThrough reads feature's direction from owner; visited holds the types
@@ -5099,13 +5114,13 @@ func (e *Evaluator) inheritedSupertypesKey(bases []Element) (inheritedSupertypes
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.structureSupertypeOrdinals == nil {
-		e.structureSupertypeOrdinals = make(map[ElementKey]uint32)
+		e.structureSupertypeOrdinals = make(map[ElementKey]int)
 	}
 	for i := met; i < len(bases); i++ {
 		baseKey := bases[i].Key()
 		ordinal, known := e.structureSupertypeOrdinals[baseKey]
 		if !known {
-			ordinal = uint32(len(e.structureSupertypeOrdinals) + 1)
+			ordinal = len(e.structureSupertypeOrdinals) + 1
 			e.structureSupertypeOrdinals[baseKey] = ordinal
 		}
 		key.supertypes[i] = ordinal
@@ -5937,7 +5952,7 @@ func (e *Evaluator) structureMembershipVisibility(
 
 // inheritedSupertypesKey is a list of supertypes, each by its ordinal, zero past the last.
 type inheritedSupertypesKey struct {
-	supertypes [8]uint32
+	supertypes [8]int
 }
 
 // redefinitionCandidate is the feature a membership brings and the features that one redefines.

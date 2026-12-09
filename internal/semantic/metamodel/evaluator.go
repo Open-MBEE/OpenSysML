@@ -41,7 +41,7 @@ type Evaluator struct {
 	structureRedefined                   map[ElementKey]structureElementsCacheEntry
 	structureSemanticBases               map[ElementKey]structureElementsCacheEntry
 	qualifiedNameNamespaceCaches         map[ElementKey]structureQualifiedNameNamespaceCache
-	structureSupertypeOrdinals           map[ElementKey]uint32
+	structureSupertypeOrdinals           map[ElementKey]int
 	structureInheritedCandidates         map[inheritedSupertypesKey]*redefinitionCandidates
 	structureMembershipProjections       map[membershipProjectionKey][]Value
 	structureOwnedFeatureSets            map[ElementKey]*ownedFeatureSet
