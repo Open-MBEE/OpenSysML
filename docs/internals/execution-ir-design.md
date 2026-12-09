@@ -2,8 +2,8 @@
 
 A design for giving the lowered execution graphs their own identity, so that the runtime no
 longer depends on the lifetime or the shape of the syntax tree. Status: **in progress**; steps
-1–6 and 7a–7e are merged into `develop`, and the
-[migration stack](#migration-as-a-stack-of-pull-requests) lists what remains: 7f, 8, 9 and 10.
+1–6 and 7a–7f are merged into `develop`, and the
+[migration stack](#migration-as-a-stack-of-pull-requests) lists what remains: 8, 9 and 10.
 The change it describes is the
 [roadmap](../project/roadmap.md)'s "an execution-owned IR" item under package layering; the
 layering it completes is in [the architecture](architecture.md#architecture-layers), and the
@@ -640,7 +640,7 @@ step 8 deletes. The step is split into stacked pull requests:
   `Eval`, `ExpressionReader` is the parser seam, and the fUML referee lowers a declaration.
   `frontend/engine`, `workspace/modelrt` and the two referees read no graph field and do not
   change.
-- **7f** (open). `translate/codegen` and `check/passes`, which the row does not list but which read the
+- **7f** (merged, #2983). `translate/codegen` and `check/passes`, which the row does not list but which read the
   same fields, so that step 8 is deletion and the forbidden edge only. Neither takes an edge: the
   code generator compiles expression syntax as `queryplan` does, and a check reports at
   declarations. The code generator's refusal of a block's token flow (`compileSteps`) walks
