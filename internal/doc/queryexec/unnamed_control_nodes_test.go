@@ -149,3 +149,31 @@ func TestDescendantsReachNamedLoopUnderUnnamedBranch(t *testing.T) {
 		}
 	}
 }
+
+// A loop written as a named action owns its `#` prefix, its variable and its body, in that order.
+func TestOwnedElementsOfNamedLoopKeepPrefixMetadata(t *testing.T) {
+	fixture := loadExecutionFixture(t, `
+metadata def Tag;
+action def Control {
+	#Tag action each for item in (1, 2) { action inner; }
+}
+calc def OwnedTypes :> Query {
+	in root : Element;
+	Project(source = OwnedElements(source = root), properties = ("@type"))
+}
+`)
+	result, err := fixture.execute(t, "OwnedTypes", Bindings{
+		"root": {ElementValue(fixture.symbol(t, "Control::each"))},
+	}, Options{})
+	if err != nil {
+		t.Fatalf("execute OwnedTypes: %v", err)
+	}
+	var got []string
+	for _, row := range result.Rows() {
+		text, _ := row.Cells()[0].Values()[0].String()
+		got = append(got, text)
+	}
+	if want := []string{"MetadataUsage", "ReferenceUsage", "ActionUsage"}; !slices.Equal(got, want) {
+		t.Errorf("OwnedElements of the loop = %v, want %v", got, want)
+	}
+}
