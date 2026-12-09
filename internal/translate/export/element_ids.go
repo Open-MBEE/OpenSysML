@@ -659,7 +659,7 @@ func (ids *ElementIDs) recordSuccessionEnds(e *encoder, node ast.Node, subject r
 		}
 		stated[1] = e.successionTargetStated(n)
 	case *ast.InitialNode:
-		if _, _, linked := e.linked(e.res.InitialSymbol(n)); !linked || !n.Named() || qualifiedText(n.Successor) == "" {
+		if !n.Named() || qualifiedText(n.Successor) == "" {
 			return
 		}
 		stated = [2]bool{true, true}
