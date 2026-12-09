@@ -841,10 +841,12 @@ func helpTopics() []usage.Topic {
 		{Name: "check", Summary: "Validation, constraints, requirements, calcs, analyses, queries"},
 		{Name: "run", Summary: "Actions and state machines, schedules, sweeps, repeated runs"},
 		{Name: "engines", Summary: "Analysis engines; checking every schedule of a behavior"},
-		{Name: "convert", Summary: "Conversion between formats, SysML v1 migration, bundles"},
+		{Name: "convert", Summary: "Conversion between formats, bundles",
+			Also: []usage.Aspect{{Flag: "migrate", Text: "SysML v1 migration"}}},
 		{Name: "compile", Summary: "Compiling a calc to a native executable"},
 		{Name: "render", Summary: "Rendering views as diagrams and tables"},
-		{Name: "documents", Summary: "Listing views and documents, rendering documents, HTML styling"},
+		{Name: "documents", Summary: "Listing views and documents, rendering documents",
+			Also: []usage.Aspect{{Flag: "html-theme", Text: "HTML styling"}}},
 		{Name: "sync", Summary: "Syncing a model against a repository"},
 		{Name: "reference", Summary: "Looking up the SysML v2 and KerML language reference"},
 	}
@@ -874,6 +876,8 @@ func commonOptions() []usage.Brief {
 // topic's options and notes.
 type helpFlag struct {
 	given bool
+	// named is whether a topic was written, which an empty one is too.
+	named bool
 	topic string
 }
 
@@ -886,10 +890,10 @@ func (h *helpFlag) IsBoolFlag() bool { return true }
 // topic (-help=1, -help=0); any other value names a topic.
 func (h *helpFlag) Set(value string) error {
 	if on, err := strconv.ParseBool(value); err == nil {
-		h.given, h.topic = on, ""
+		*h = helpFlag{given: on}
 		return nil
 	}
-	h.given, h.topic = true, value
+	*h = helpFlag{given: true, named: true, topic: value}
 	return nil
 }
 

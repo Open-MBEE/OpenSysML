@@ -81,7 +81,7 @@ func (d Doc) WriteSummary(w io.Writer, fs *flag.FlagSet) {
 	fmt.Fprintf(w, "\nHelp topics:\n")
 	var topics []Item
 	for _, t := range d.PrintedTopics() {
-		topics = append(topics, Entry(t.Name, t.Summary))
+		topics = append(topics, Entry(t.Name, d.summaryOf(t)))
 	}
 	writeColumns(w, topics)
 	fmt.Fprintf(w, "\nMore help:\n")
@@ -106,9 +106,9 @@ func (d Doc) WriteTopic(w io.Writer, fs *flag.FlagSet, name string) error {
 		}
 		return fmt.Errorf("no help topic %q: the topics are %s and %s", name, strings.Join(names, ", "), AllTopics)
 	}
-	for i, t := range d.Topics {
+	for _, t := range d.Topics {
 		if t.Name == name {
-			fmt.Fprintf(w, "%s\n", Wrap(fmt.Sprintf("%s -help=%s: %s", d.Command, name, d.Topics[i].Summary), textWidth))
+			fmt.Fprintf(w, "%s\n", Wrap(fmt.Sprintf("%s -help=%s: %s", d.Command, name, d.summaryOf(t)), textWidth))
 		}
 	}
 	for _, g := range d.Options {

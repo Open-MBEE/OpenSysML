@@ -363,14 +363,14 @@ func printUsage(w io.Writer, fs *flag.FlagSet) {
 
 // printHelp writes the short help, or for a topic its options and notes, and
 // returns the exit status: a name that is no topic is a misuse.
-func printHelp(w io.Writer, fs *flag.FlagSet, topic string) int {
-	if topic == "" {
+func printHelp(w io.Writer, fs *flag.FlagSet, asked helpFlag) int {
+	if !asked.named {
 		doc().WriteSummary(w, fs)
 		return exitHolds
 	}
 	// The topic is written whole or not at all, so a misuse leaves stdout empty.
 	var out bytes.Buffer
-	if err := doc().WriteTopic(&out, fs, topic); err != nil {
+	if err := doc().WriteTopic(&out, fs, asked.topic); err != nil {
 		fmt.Fprintln(os.Stderr, errPrefix, err)
 		return 2
 	}
@@ -414,7 +414,7 @@ func runCLI() int {
 	// Help that was asked for is the result of the run: it belongs on stdout, where
 	// it can be piped, and the run did what was asked.
 	if helpAsked.given {
-		return printHelp(os.Stdout, flag.CommandLine, helpAsked.topic)
+		return printHelp(os.Stdout, flag.CommandLine, helpAsked)
 	}
 
 	// The page asked for is the result of the run, like the help.

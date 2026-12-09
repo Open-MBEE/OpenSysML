@@ -318,7 +318,7 @@ the same member-path parser as `Project` and `OrderBy`.
 | `-pdf-engine <engine>` | | Converter `-doc-form pdf` drives: `weasyprint` (default), `pandoc` or `prince` |
 | `-output <file>` | `-o` | Write the conversion, the rendering, the rendered document or a `-validate` report in a `-format` other than text to a file instead of stdout, or name what `-bundle` and `-unbundle` write; with `-convert ttl` a branch URL (the same two forms) replaces the branch's model graph with the converted Turtle — see [Reading and pushing a repository branch](#reading-and-pushing-a-repository-branch) |
 | `-version` | `-v` | Show version information |
-| `-help[=<topic>]` | `-h` | Show the short help: the common flags and the help topics. `-help=<topic>` shows the options and notes of one topic (`general`, `check`, `run`, `engines`, `convert`, `compile`, `render`, `documents`, `sync`, `reference`), `-help=all` every one. A name that is no topic is refused (exit status 2) |
+| `-help[=<topic>]` | `-h` | Show the short help: the common flags and the help topics. `-help=<topic>` shows the options and notes of one topic (`general`, `check`, `run`, `engines`, `convert`, `compile`, `render`, `documents`, `sync`, `reference`), `-help=all` every one. A name that is no topic, an empty one (`-help=`) included, is refused (exit status 2) |
 | `-man` | | Write this command's manual page, in roff, to stdout (see [Installing](../guide/01-install.md)) |
 
 Check flags may be combined. `-instantiate` runs first whatever order the flags are

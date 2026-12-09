@@ -44,6 +44,14 @@ type Topic struct {
 	Name string
 	// Summary says in one line what the topic covers.
 	Summary string
+	// Also are the parts of the summary that stand on one flag each.
+	Also []Aspect
+}
+
+// Aspect is a part of a topic's summary, said only while its flag is documented.
+type Aspect struct {
+	Flag string
+	Text string
 }
 
 // Brief is a flag as the short help lists it.
@@ -171,8 +179,8 @@ func (d Doc) CheckTopics() error {
 	}
 	seen := map[string]bool{}
 	for _, t := range d.Topics {
-		if t.Name == AllTopics || seen[t.Name] {
-			return fmt.Errorf("topic %q is reserved or declared twice", t.Name)
+		if t.Name == "" || t.Name == AllTopics || seen[t.Name] {
+			return fmt.Errorf("topic %q is unnamed, reserved or declared twice", t.Name)
 		}
 		seen[t.Name] = true
 		if !d.hasTopic(t.Name) {
@@ -210,6 +218,23 @@ func (d Doc) hasTopic(name string) bool {
 		}
 	}
 	return false
+}
+
+// Documents reports whether an option group lists the flag name.
+func (d Doc) Documents(name string) bool {
+	_, ok := d.option(name)
+	return ok
+}
+
+// summaryOf is the topic's summary with the parts whose flag d documents.
+func (d Doc) summaryOf(t Topic) string {
+	parts := []string{t.Summary}
+	for _, a := range t.Also {
+		if d.Documents(a.Flag) {
+			parts = append(parts, a.Text)
+		}
+	}
+	return strings.Join(parts, ", ")
 }
 
 // option finds the option list entry of the flag name.

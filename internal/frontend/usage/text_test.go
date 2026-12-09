@@ -107,6 +107,23 @@ func TestSummaryListsCommonOptionsAndTopicsOnly(t *testing.T) {
 	}
 }
 
+// A part of a topic's summary is said only while its flag is documented.
+func TestTopicSummaryFollowsTheDocumentedFlags(t *testing.T) {
+	d, fs := topicDoc()
+	d.Topics[0].Also = []Aspect{{Flag: "target", Text: "languages"}, {Flag: "gone", Text: "ghosts"}}
+	var short, topic bytes.Buffer
+	d.WriteSummary(&short, fs)
+	if err := d.WriteTopic(&topic, fs, "general"); err != nil {
+		t.Fatal(err)
+	}
+	if text := short.String(); !strings.Contains(text, "  general  Help and targets, languages\n") {
+		t.Errorf("short help:\n%s", text)
+	}
+	if text := topic.String(); !strings.HasPrefix(text, "t -help=general: Help and targets, languages\n") {
+		t.Errorf("general topic:\n%s", text)
+	}
+}
+
 func TestSummaryWithoutTopicsIsTheWholeHelp(t *testing.T) {
 	d, fs := groupedDoc()
 	var short, whole bytes.Buffer

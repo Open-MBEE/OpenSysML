@@ -55,6 +55,15 @@ func TestREBuild(t *testing.T) {
 				t.Errorf("-help: status %d, lists %q, which the build leaves out:\n%s", short.status, word, short.stdout)
 			}
 		}
+		for _, topic := range []string{"convert", "documents"} {
+			long := runBinary(t, binary, "", []string{"-help=" + topic})
+			for _, part := range []string{"SysML v1 migration", "HTML styling"} {
+				if long.status != 0 || strings.Contains(strings.Join(strings.Fields(short.stdout+long.stdout), " "), part) {
+					t.Errorf("-help and -help=%s: status %d, a summary names %q, which the build leaves out:\n%s%s",
+						topic, long.status, part, short.stdout, long.stdout)
+				}
+			}
+		}
 		if left := runBinary(t, binary, "", []string{"-help=sync"}); left.status != 2 || left.stdout != "" {
 			t.Errorf("-help=sync: status %d, stdout %q; want the topic refused", left.status, left.stdout)
 		}

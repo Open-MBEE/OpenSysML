@@ -173,6 +173,13 @@ func TestStreamsAndStatus(t *testing.T) {
 		stderr:   []string{`sysml: no help topic "nosuchtopic": the topics are general, check, `},
 		emptyOut: true,
 	}, {
+		name:     "an empty help topic is refused like any name that is no topic",
+		model:    checkModel,
+		args:     []string{"-help="},
+		status:   exitUnevaluable,
+		stderr:   []string{`sysml: no help topic "": the topics are general, check, `},
+		emptyOut: true,
+	}, {
 		name:     "a flag that is not defined is reported with a pointer to the help on stderr",
 		model:    checkModel,
 		args:     []string{"--nosuchflag"},
