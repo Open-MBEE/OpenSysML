@@ -532,13 +532,13 @@ func (p *Parser) parseDirectionParameter() ast.Node {
 // parseActionMember parses one action member: node, edge, or nested declaration.
 func (p *Parser) parseActionMember() ast.Node {
 	start := p.peek().Span.Offset
+	var prefixes []*ast.PrefixMetadata
+	var beforePrefixes parseCheckpoint
 	if p.at(lexer.Hash) {
-		// A declaration reads its own `#` prefixes (`#M action a;`); an action node's are read here.
-		if node := p.tryParseDeclaration(); node != nil {
-			return node
-		}
+		beforePrefixes = p.checkpoint()
+		defer p.release()
+		prefixes = p.parsePrefixMetadata()
 	}
-	prefixes := p.parsePrefixMetadata()
 
 	// A `return` reached in a statement position of a calculation body declares
 	// the result parameter, as one among its members does.
@@ -580,8 +580,15 @@ func (p *Parser) parseActionMember() ast.Node {
 	}
 
 	// Try general declaration first (nested actions, features, etc.)
+	if len(prefixes) > 0 {
+		// A declaration reads its own `#` prefixes (`#M action a;`); an action node's are read above.
+		p.restore(beforePrefixes)
+	}
 	if node := p.tryParseDeclaration(); node != nil {
 		return node
+	}
+	if len(prefixes) > 0 {
+		prefixes = p.parsePrefixMetadata()
 	}
 
 	// A visibility prefix, an Import and an AliasMember open a NonBehaviorBodyItem (SysML.xtext),
