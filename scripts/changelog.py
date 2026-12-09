@@ -374,11 +374,20 @@ def pull_requests(log: str) -> list[tuple[int, str]]:
     return found
 
 
+def _plain_title(title: str) -> str:
+    """A title as text: outside its code spans, the characters that open a link, an image or a tag are escaped."""
+    parts = re.split(r"(`[^`]*`)", title)
+    return "".join(part if i % 2 else re.sub(r"([\\\[\]<>])", r"\\\1", part) for i, part in enumerate(parts))
+
+
 def pull_request_list(found: list[tuple[int, str]], repo: str, compare: str) -> str:
     """One linked line per pull request, cut at an entry when a release body has no room for all."""
     if not found:
         return "None.\n"
-    lines = [f"- {title} ([#{n}]({repo}/pull/{n}))" if title else f"- [#{n}]({repo}/pull/{n})" for n, title in found]
+    lines = [
+        f"- {_plain_title(title)} ([#{n}]({repo}/pull/{n}))" if title else f"- [#{n}]({repo}/pull/{n})"
+        for n, title in found
+    ]
     kept, size = 0, 0
     for line in lines:
         if size + len(line) + 1 > PULL_REQUEST_BUDGET:

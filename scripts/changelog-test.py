@@ -408,6 +408,14 @@ class PullRequestsTest(unittest.TestCase):
             f"- fix(a): mend it ([#12]({self.REPO}/pull/12))\n- feat(b): add it ([#11]({self.REPO}/pull/11))\n",
         )
 
+    def test_a_title_cannot_add_a_link_or_a_tag(self):
+        found = [(5, "fix: [free](https://example.com) <img src=x> a\\b `list[int]` done")]
+        self.assertEqual(
+            changelog.pull_request_list(found, self.REPO, "a...b"),
+            "- fix: \\[free\\](https://example.com) \\<img src=x\\> a\\\\b `list[int]` done"
+            f" ([#5]({self.REPO}/pull/5))\n",
+        )
+
     def test_no_pull_request_says_so(self):
         self.assertEqual(changelog.pull_request_list([], self.REPO, "a...b"), "None.\n")
 
