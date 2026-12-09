@@ -75,6 +75,9 @@ func TestUsageSubsetsTheBaseUsageOfItsKind(t *testing.T) {
 		assoc struct Ls { end a : Cl; end b : Cl; } assoc struct TriS { end a : Cl; end b : Cl; end c : Cl; }
 		connector lo : Ls from fc to fc; connector threeS : TriS (fc, fc, fc);
 		assoc struct AsS :> As { end a2 redefines a; end b2 redefines b; } connector both : As, AsS from fc to fc;
+		connector bothLast : AsS, As from fc to fc;
+		assoc struct TriT :> Tri { end a2 redefines a; end b2 redefines b; end c2 redefines c; }
+		connector nFirst : Tri, TriT (fc, fc, fc); connector nLast : TriT, Tri (fc, fc, fc);
 		feature f;
 	}`
 	for _, tc := range []struct {
@@ -108,6 +111,9 @@ func TestUsageSubsetsTheBaseUsageOfItsKind(t *testing.T) {
 		{"file:///base.kerml", kerml, "K", "threeS", "Objects::linkObjects", "K::TriS"},
 		// The association structure decides it wherever it stands among the connector's types.
 		{"file:///base.kerml", kerml, "K", "both", "Objects::binaryLinkObjects", "K::AsS"},
+		{"file:///base.kerml", kerml, "K", "bothLast", "Objects::binaryLinkObjects", "K::AsS"},
+		{"file:///base.kerml", kerml, "K", "nFirst", "Objects::linkObjects", "K::TriT"},
+		{"file:///base.kerml", kerml, "K", "nLast", "Objects::linkObjects", "K::TriT"},
 		{"file:///base.kerml", kerml, "K", "fc", "Occurrences::occurrences", "K::Cl"},
 		{"file:///base.kerml", kerml, "K", "f", "Base::things", "Base::Anything"},
 	} {
