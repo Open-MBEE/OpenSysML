@@ -106,8 +106,9 @@ func (m *Model) expressionParameterRedefinitions(sym *symbols.Symbol) []*symbols
 	}
 	for _, general := range generals {
 		target := m.argumentParameter(general, expressionParameterPosition(sym), isResult)
-		if target == nil && isResult && slices.Contains(roles, general) {
-			// A control action's test redefines the parameter of its role, whose result the library inherits.
+		if target == nil && isResult && (slices.Contains(roles, general) || general == m.libSymbol(transitionGuardFQN)) {
+			// A control action's test redefines the parameter of its role, a guard that of the
+			// transition's guard: the library feature inherits its result.
 			target, _ = m.LookupMember(general, "result")
 		}
 		if target != nil && target != sym && !slices.Contains(out, target) {

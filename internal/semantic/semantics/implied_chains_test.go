@@ -90,8 +90,9 @@ func TestTransitionFeaturesSubsetTheTransitionActionFeatures(t *testing.T) {
 	m, root := buildModelWithLibraryNamedKind(t, "c.sysml", source.KindSysML, `package P {
 	attribute def Sig;
 	state def SD {
+		attribute ok : ScalarValues::Boolean;
 		state a; state b;
-		transition t first a accept s : Sig if true do action eff then b;
+		transition t first a accept s : Sig if ok do action eff then b;
 	}
 }`)
 	m.IncludeImpliedRelationships()
@@ -117,6 +118,12 @@ func TestTransitionFeaturesSubsetTheTransitionActionFeatures(t *testing.T) {
 		if !found {
 			t.Errorf("%s: no implied relationship targets %s", name, c.target)
 		}
+	}
+	// The guard's result redefines the result its library guard inherits, and so keeps that name.
+	guardResult, _ := m.LookupMember(m.libSymbol(transitionGuardFQN), "result")
+	if redefined := m.expressionParameterRedefinitions(m.ExpressionResult(parts.guard)); guardResult == nil ||
+		!slices.Contains(redefined, guardResult) {
+		t.Errorf("the guard's result redefines %v, not the result of %s", redefined, transitionGuardFQN)
 	}
 	entailed := false
 	for _, rel := range m.ImpliedRelationships(parts.accepter) {
