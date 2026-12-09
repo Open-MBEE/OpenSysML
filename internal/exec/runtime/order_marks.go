@@ -470,15 +470,15 @@ func (ctx *Context) liveChoices() map[int64]bool {
 
 // commonReach is the nodes every one of the successions reaches: where a token
 // stands past them, which succession it took no longer decides its path.
-func commonReach(graph *lower.ActionGraph, successors []lower.ActionEdge) map[NodeRef]bool {
-	var common map[NodeRef]bool
+func commonReach(graph *lower.ActionGraph, successors []lower.ActionEdge) map[ast.Node]bool {
+	var common map[ast.Node]bool
 	for _, edge := range successors {
-		reached := make(map[NodeRef]bool)
+		reached := make(map[ast.Node]bool)
 		work := []program.NodeID{edge.TargetID}
 		for len(work) > 0 {
 			n := work[len(work)-1]
 			work = work[:len(work)-1]
-			at := NodeRef{Graph: graph, ID: n}
+			at := graph.DeclOf(n)
 			if reached[at] {
 				continue
 			}
