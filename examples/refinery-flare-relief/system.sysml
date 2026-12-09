@@ -90,6 +90,13 @@ package FlareSystem {
         connection steamControl connect control.controller.steamDemand to combustion.steamValve.demand;
         connection recoveryControl connect control.controller.recoveryCommand to recovery.compressor.command;
         connection relightControl connect control.controller.ignitionCommand to combustion.igniter.command;
+        connection pilotFuel connect fuelGas to combustion.pilots.fuel;
+        connection igniterFuel connect fuelGas to combustion.igniter.fuel;
+        connection steamHeader connect steam to combustion.steamValve.supply;
+        connection sealMakeUp connect sealWater to recovery.sealDrum.makeUp;
+        connection recoveredGasLine connect recovery.compressor.delivery to recoveredGas;
+        connection slopLine connect liquidHandling.pumpOut.delivery to slop;
+        connection alarmLine connect control.controller.alarm to alarm;
         attribute governingReliefLoadKgPerH : Real = collection.crudeUnit.designReliefLoadKgPerH
             + collection.catalyticCracker.designReliefLoadKgPerH
             + collection.hydrocracker.designReliefLoadKgPerH;
