@@ -137,6 +137,8 @@ package FlareBehavior {
         transition reliefOver first emergencyFlaring accept ReliefEnded then smokelessFlaring;
         transition flameOutIdle first standby accept PilotFlameLost then pilotOut;
         transition flameOutRecovering first recovering accept PilotFlameLost then pilotOut;
+        transition flameOutSmokeless first smokelessFlaring accept PilotFlameLost then pilotOut;
+        transition flameOutEmergency first emergencyFlaring accept PilotFlameLost then pilotOut;
         transition relit first pilotOut accept PilotFlameProven then standby;
         transition shutDown first standby accept ShutdownRequested then turnaround;
         transition restart first turnaround accept TurnaroundComplete then standby;
