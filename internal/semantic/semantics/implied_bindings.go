@@ -220,7 +220,7 @@ func (m *Model) inheritedReceiver(action *symbols.Symbol) *symbols.Symbol {
 }
 
 // unboundSatisfactionSubject returns the subject parameter of a satisfy usage when nothing binds it, as a
-// `by` or a valued subject member would under checkFeatureValueBindingConnector or a `bind` of its body; nil otherwise.
+// `by` or a valued subject member would under checkFeatureValueBindingConnector or a `bind` of its body to another feature; nil otherwise.
 func (m *Model) unboundSatisfactionSubject(owner *symbols.Symbol) *symbols.Symbol {
 	if _, ok := SatisfyEndsOf(owner); !ok {
 		return nil
@@ -240,16 +240,20 @@ func (m *Model) unboundSatisfactionSubject(owner *symbols.Symbol) *symbols.Symbo
 	return subject
 }
 
-// bindsInBody reports whether a binding connector written in owner's body has feature at an end.
+// bindsInBody reports whether a binding connector written in owner's body binds feature to another feature.
 func (m *Model) bindsInBody(owner, feature *symbols.Symbol) bool {
+	names := func(path []*symbols.Symbol) bool {
+		return len(path) == 1 && symbols.SameElement(path[0], feature)
+	}
 	for _, member := range m.ownedElementsOf(owner) {
 		if usage, ok := member.Decl.(*ast.Usage); !ok || usage.Kind != ast.UsageBinding {
 			continue
 		}
-		for _, path := range m.ConnectorEndFeaturePaths(member) {
-			if len(path) == 1 && symbols.SameElement(path[0], feature) {
-				return true
-			}
+		ends := m.ConnectorEndFeaturePaths(member)
+		if slices.ContainsFunc(ends, names) && slices.ContainsFunc(ends, func(path []*symbols.Symbol) bool {
+			return len(path) > 0 && !names(path)
+		}) {
+			return true
 		}
 	}
 	return false
