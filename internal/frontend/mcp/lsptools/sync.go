@@ -3,6 +3,7 @@ package lsptools
 import (
 	"context"
 	"fmt"
+	"sort"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.lsp.dev/protocol"
@@ -27,6 +28,25 @@ type CloseDocumentInput struct {
 	Path string `json:"path" jsonschema:"an open document, absolute or relative to the workspace root"`
 }
 
+// CheckTextInput names a document and the text proposed for it.
+type CheckTextInput struct {
+	Path string `json:"path" jsonschema:"the document the text is proposed for, absolute or relative to the workspace root; it need not exist on disk yet"`
+	Text string `json:"text" jsonschema:"the full proposed text of the document, at most 1 MiB"`
+}
+
+// CheckTextResult is what the workspace would report with the proposed text
+// in place of the document.
+type CheckTextResult struct {
+	Path        string       `json:"path"`
+	Diagnostics []Diagnostic `json:"diagnostics" jsonschema:"the diagnostics of the proposed text"`
+	Elsewhere   []Diagnostic `json:"elsewhere" jsonschema:"diagnostics the proposed text would add to the other documents of the workspace"`
+	Errors      int          `json:"errors" jsonschema:"errors among diagnostics and elsewhere"`
+	Warnings    int          `json:"warnings" jsonschema:"warnings among diagnostics and elsewhere"`
+}
+
+// MaxCheckTextBytes bounds the text check_text analyzes in one call.
+const MaxCheckTextBytes = 1 << 20
+
 // DocumentState reports an open document's version and diagnostics after a
 // change.
 type DocumentState struct {
@@ -37,6 +57,13 @@ type DocumentState struct {
 }
 
 func registerSync(s *mcp.Server, h *Host) {
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "check_text",
+		Description: "Check proposed text for a document in one call, before writing it: the text is analyzed in place of the document against the rest of the workspace, " +
+			"and the workspace is left as it was: a buffer held open gets its text back, at a later version. Nothing is written to disk and nothing stays open. " +
+			"Returns the diagnostics of the text and those it would add to other documents. The text is at most 1 MiB.",
+		Annotations: toolkit.ReadOnly("Check text"),
+	}, writing(h, h.checkText))
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "open_document",
 		Description: "Hold a document open with the given text, as an editor buffer the server analyzes instead of the file on disk, " +
@@ -129,4 +156,79 @@ func (h *Host) state(ref docRef) (*mcp.CallToolResult, DocumentState, error) {
 	}
 	state := DocumentState{Path: h.display(ref.uri()), Version: doc.Version, Open: true, Diagnostics: h.diagnosticsOf(ref)}
 	return text(renderDiagnostics(state.Diagnostics, state.Path+" (version "+fmt.Sprint(doc.Version)+")")), state, nil
+}
+
+// checkText serves check_text: it holds the proposed text as the document's
+// buffer for the length of the call and puts back what was there.
+func (h *Host) checkText(ctx context.Context, _ *mcp.CallToolRequest, in CheckTextInput) (_ *mcp.CallToolResult, res CheckTextResult, err error) {
+	if len(in.Text) > MaxCheckTextBytes {
+		return nil, CheckTextResult{}, fmt.Errorf("the text is %d bytes; check_text takes at most %d", len(in.Text), MaxCheckTextBytes)
+	}
+	ref, err := h.resolve(in.Path)
+	if err != nil || ref.library {
+		return nil, CheckTextResult{}, orLibrary(err, "a standard library document cannot be checked with other text")
+	}
+	h.Refresh(ctx)
+	before := map[Diagnostic]int{}
+	for _, d := range h.diagnosticsElsewhere(ref) {
+		before[d]++
+	}
+	path := h.display(ref.uri())
+	// The workspace is put back even when the caller has gone away.
+	restore, err := h.holdText(ctx, ref, in.Text)
+	if err != nil {
+		return nil, CheckTextResult{}, err
+	}
+	defer func() {
+		if failed := restore(context.WithoutCancel(ctx)); failed != nil && err == nil {
+			err = fmt.Errorf("restoring %s after the check: %w", path, failed)
+		}
+	}()
+	res = CheckTextResult{Path: path, Diagnostics: h.diagnosticsOf(ref), Elsewhere: []Diagnostic{}}
+	for _, d := range h.diagnosticsElsewhere(ref) {
+		if before[d] > 0 {
+			before[d]--
+			continue
+		}
+		res.Elsewhere = append(res.Elsewhere, d)
+	}
+	all := append(append([]Diagnostic{}, res.Diagnostics...), res.Elsewhere...)
+	res.Errors, res.Warnings = countSeverities(all)
+	return text(renderDiagnostics(all, path+" with the proposed text")), res, nil
+}
+
+// holdText makes text the buffer of ref and returns what undoes it: an open
+// buffer gets its text back, a document that was not open is closed again.
+func (h *Host) holdText(ctx context.Context, ref docRef, proposed string) (func(context.Context) error, error) {
+	if slices(h.Workspace.OpenNames(), ref.name) {
+		buffer := string(h.Workspace.Document(ref.name).Content)
+		if err := h.replace(ctx, ref.name, proposed); err != nil {
+			return nil, err
+		}
+		return func(ctx context.Context) error { return h.replace(ctx, ref.name, buffer) }, nil
+	}
+	err := h.Server.DidOpen(ctx, &protocol.DidOpenTextDocumentParams{TextDocument: protocol.TextDocumentItem{
+		URI: ref.uri(), LanguageID: "sysml", Version: 1, Text: proposed,
+	}})
+	if err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context) error {
+		err := h.Server.DidClose(ctx, &protocol.DidCloseTextDocumentParams{TextDocument: protocol.TextDocumentIdentifier{URI: ref.uri()}})
+		h.Refresh(ctx)
+		return err
+	}, nil
+}
+
+// diagnosticsElsewhere lists the diagnostics of every workspace document but ref.
+func (h *Host) diagnosticsElsewhere(ref docRef) []Diagnostic {
+	names := h.Workspace.DocumentNames()
+	sort.Strings(names)
+	var out []Diagnostic
+	for _, name := range names {
+		if name != ref.name && !h.Workspace.IsLibraryDocument(name) {
+			out = append(out, h.diagnosticsOf(docRef{name: name})...)
+		}
+	}
+	return out
 }
