@@ -26,21 +26,27 @@ type cachedValue struct {
 
 // Evaluator derives metamodel properties from a resolved semantic model.
 type Evaluator struct {
-	resolver                     *resolve.Resolver
-	model                        *semantics.Model
-	options                      Options
-	mu                           sync.RWMutex
-	cache                        map[propertyKey]cachedValue
-	reasons                      map[propertyKey]Reason
-	internedStrings              map[string]string
-	memos                        map[ElementKey][]memoEntry
-	structureImported            map[ElementKey]structureImportedEntry
-	modelLevelSettled            map[ElementKey]bool
-	modelLevelRooted             map[ElementKey]modelLevelRoot
-	modelLevelUnkept             map[ElementKey]bool
-	structureRedefined           map[ElementKey]structureElementsCacheEntry
-	structureSemanticBases       map[ElementKey]structureElementsCacheEntry
-	qualifiedNameNamespaceCaches map[ElementKey]structureQualifiedNameNamespaceCache
+	resolver                             *resolve.Resolver
+	model                                *semantics.Model
+	options                              Options
+	mu                                   sync.RWMutex
+	cache                                map[propertyKey]cachedValue
+	reasons                              map[propertyKey]Reason
+	internedStrings                      map[string]string
+	memos                                map[ElementKey][]memoEntry
+	structureImported                    map[ElementKey]structureImportedEntry
+	modelLevelSettled                    map[ElementKey]bool
+	modelLevelRooted                     map[ElementKey]modelLevelRoot
+	modelLevelUnkept                     map[ElementKey]bool
+	structureRedefined                   map[ElementKey]structureElementsCacheEntry
+	structureSemanticBases               map[ElementKey]structureElementsCacheEntry
+	qualifiedNameNamespaceCaches         map[ElementKey]structureQualifiedNameNamespaceCache
+	structureSupertypeOrdinals           map[ElementKey]uint32
+	structureInheritedCandidates         map[inheritedSupertypesKey]*redefinitionCandidates
+	structureMembershipProjections       map[membershipProjectionKey][]Value
+	structureOwnedFeatureSets            map[ElementKey]*ownedFeatureSet
+	structureDirectionLists              map[string][]Value
+	structureOwningMembershipMetaclasses map[*symbols.Symbol]string
 }
 
 // New creates an evaluator over the resolver and semantic model for one model.
