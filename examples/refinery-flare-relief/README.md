@@ -8,9 +8,9 @@ Load the directory as one model: the eight `.sysml` files import each other. The
 | -------------------- | ------------------------------------------------------------------------------------------------- |
 | `types.sysml`        | Relief, flare gas, slop, utility and signal items with their port definitions                     |
 | `components.sysml`   | Relief devices and their specializations, header, drums, stack, tip, pilots, instruments, control |
-| `system.sysml`       | The flare system in five assemblies, 27 connections, the capacity budget and the refinery context |
+| `system.sysml`       | Five assemblies, 34 connections, the capacity budget, behaviors allocated to equipment, context   |
 | `requirements.sysml` | 12 requirement definitions, 18 applied requirements, satisfaction and verification declarations   |
-| `behavior.sysml`     | Relief event and pilot relight actions with allocations; operating modes and transitions          |
+| `behavior.sysml`     | Relief event and pilot relight actions; operating modes and transitions                           |
 | `use-cases.sysml`    | Board operator, field operator and environmental engineer objectives                              |
 | `sequence.sysml`     | Power failure relief and pilot flame-out interactions                                             |
 | `views.sysml`        | Structure, definition, requirement, action, state, use case and sequence views                    |

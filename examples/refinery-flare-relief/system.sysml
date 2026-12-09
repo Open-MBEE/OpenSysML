@@ -104,8 +104,30 @@ package FlareSystem {
             doc /* Governing case is a site-wide power failure: all three units relieve together. */
             governingReliefLoadKgPerH <= combustion.tip.designCapacityKgPerH
         }
-        action relieve : HandleReliefEvent;
-        action relight : RelightPilot;
+        part operations {
+            doc /* The behaviors the system carries out, allocated below to the equipment that performs each step. */
+            action relieve : HandleReliefEvent;
+            action relight : RelightPilot;
+        }
+        allocation crudeOpening allocate operations.relieve.open to collection.crudeUnit.reliefValve;
+        allocation crackerOpening allocate operations.relieve.open to collection.catalyticCracker.reliefValve;
+        allocation hydrocrackerOpening allocate operations.relieve.open to collection.hydrocracker.reliefValve;
+        allocation collecting allocate operations.relieve.collect to collection.header;
+        allocation separating allocate operations.relieve.separate to liquidHandling.knockoutDrum;
+        allocation sealBreaking allocate operations.relieve.breakSeal to recovery.sealDrum;
+        allocation measuring allocate operations.relieve.measure to combustion.flowMeter;
+        allocation alarming allocate operations.relieve.alarm to control.controller;
+        allocation steamRatio allocate operations.relieve.ratioSteam to combustion.steamValve;
+        allocation burning allocate operations.relieve.burn to combustion.tip;
+        allocation draining allocate operations.relieve.pumpOut to liquidHandling.pumpOut;
+        allocation crudeReseating allocate operations.relieve.reseat to collection.crudeUnit.reliefValve;
+        allocation crackerReseating allocate operations.relieve.reseat to collection.catalyticCracker.reliefValve;
+        allocation hydrocrackerReseating allocate operations.relieve.reseat to collection.hydrocracker.reliefValve;
+        allocation detection allocate operations.relight.detect to combustion.flameDetector;
+        allocation commanding allocate operations.relight.command to control.controller;
+        allocation ignition allocate operations.relight.ignite to combustion.igniter;
+        allocation lighting allocate operations.relight.light to combustion.pilots;
+        allocation confirmation allocate operations.relight.confirm to combustion.flameDetector;
         state operatingMode : FlareOperatingMode;
     }
     part def Refinery {

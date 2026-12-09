@@ -18,15 +18,6 @@ package FlareBehavior {
     action def HandleReliefEvent {
         doc /* Emergency relief from overpressure to safe combustion. Successions state
                order and item flows state transfers; nothing here is executed or timed. */
-        ref part valve : PressureReliefValve;
-        ref part header : FlareHeader;
-        ref part drum : KnockoutDrum;
-        ref part sealDrum : LiquidSealDrum;
-        ref part meter : FlareGasFlowMeter;
-        ref part controller : FlareController;
-        ref part steamValve : SteamControlValve;
-        ref part tip : FlareTip;
-        ref part pump : PumpOutPump;
         action open : OpenReliefValve;
         action collect : CollectRelief;
         action separate : SeparateLiquid;
@@ -37,16 +28,6 @@ package FlareBehavior {
         action burn : BurnGas;
         action pumpOut : PumpOutLiquid;
         action reseat : ReseatValve;
-        allocation opening allocate open to valve;
-        allocation collecting allocate collect to header;
-        allocation separating allocate separate to drum;
-        allocation sealBreaking allocate breakSeal to sealDrum;
-        allocation measuring allocate measure to meter;
-        allocation alarming allocate alarm to controller;
-        allocation steamRatio allocate ratioSteam to steamValve;
-        allocation burning allocate burn to tip;
-        allocation draining allocate pumpOut to pump;
-        allocation reseating allocate reseat to valve;
         first start then open;
         first open then collect;
         first collect then separate;
@@ -75,20 +56,11 @@ package FlareBehavior {
     action def ConfirmFlame;
     action def RelightPilot {
         doc /* Automatic pilot relight after a flame-out. */
-        ref part detector : PilotFlameDetector;
-        ref part controller : FlareController;
-        ref part igniter : FlameFrontGenerator;
-        ref part pilots : PilotBurner;
         action detect : DetectFlameLoss;
         action command : CommandIgnition;
         action ignite : SendFlameFront;
         action light : LightPilot;
         action confirm : ConfirmFlame;
-        allocation detection allocate detect to detector;
-        allocation commanding allocate command to controller;
-        allocation ignition allocate ignite to igniter;
-        allocation lighting allocate light to pilots;
-        allocation confirmation allocate confirm to detector;
         first start then detect;
         first detect then command;
         first command then ignite;
