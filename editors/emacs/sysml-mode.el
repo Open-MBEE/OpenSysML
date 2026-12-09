@@ -524,7 +524,7 @@ only the `/*' or `*/' are left as they are; text keeps its `/*' and `*/'."
     (save-excursion
       (save-restriction
         (narrow-to-region start end)
-        (forward-line (if (and (eobp) (< end closer)) -1 0))
+        (forward-line (if (and (eobp) (bolp)) -1 0))
         (when (zerop (forward-paragraph))
           (let* ((to (point))
                  (from (max opener (progn (backward-paragraph) (point))))

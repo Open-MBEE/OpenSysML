@@ -373,6 +373,21 @@
   (let ((comment "/*\n * One two three four five.\n *\n */\n"))
     (should (equal (sysml-test--filled comment "*/" 20) comment))))
 
+(ert-deftest sysml-mode-fills-the-last-paragraph-of-an-unfinished-comment ()
+  (with-temp-buffer
+    (insert "/*\n * One two three four five six.\n")
+    (sysml-mode)
+    (setq fill-column 20)
+    (fill-paragraph)
+    (should (equal (buffer-string) "/*\n * One two three\n * four five six.\n")))
+  (let ((comment "/*\n * One two three four five six.\n *\n"))
+    (with-temp-buffer
+      (insert comment)
+      (sysml-mode)
+      (setq fill-column 20)
+      (fill-paragraph)
+      (should (equal (buffer-string) comment)))))
+
 (ert-deftest sysml-mode-fills-the-last-list-item-from-after-its-closer ()
   (should (equal (sysml-test--filled
                   "/*\n * - One two three.\n * - Four five six seven eight. */\npart p;\n"
