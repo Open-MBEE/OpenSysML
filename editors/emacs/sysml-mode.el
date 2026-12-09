@@ -459,7 +459,7 @@ DECORATION is the text each line of the comment starts with: `*' or `//'."
   (concat "[ \t]*\\(?:" (regexp-quote decoration) "\\)?[ \t]*$"))
 
 (defun sysml--comment-paragraph-start (decoration)
-  "Return a regexp matching a comment line that starts a paragraph.
+  "Return a regexp matching a comment line that begins a paragraph.
 That is a blank line or a list item, after the comment's DECORATION."
   (concat "[ \t]*\\(?:" (regexp-quote decoration) "\\)?[ \t]*"
           "\\(?:$\\|\\(?:[-+]\\|[0-9]+[.)]\\)[ \t]\\)"))
@@ -546,7 +546,7 @@ only the `/*' or `*/' are left as they are; text keeps its `/*' and `*/'."
     (sysml--fill-comment-lines start end opener "*" justify)))
 
 (defun sysml--line-note-line-p ()
-  "Return non-nil if the line at point holds nothing but a `//' note."
+  "Return non-nil if the line at point has nothing but a `//' note."
   (save-excursion
     (back-to-indentation)
     (and (looking-at-p "//")
