@@ -200,8 +200,9 @@ to element array:
 | `satellites=32/elements=6227` | 14.7 s · 8.388 Gi · 41.28 M allocs | 15.4 s · 8.386 Gi · 41.28 M | 28.4 s · 15.16 Gi · 63.82 M | +84.8 % · +80.7 % · +54.6 % |
 | `satellites=128/elements=24167` | 58.3 s · 32.68 Gi · 161.6 M allocs | 60.8 s · 32.68 Gi · 161.6 M | 117 s · 59.72 Gi · 248.1 M | +92.0 % · +82.8 % · +53.5 % |
 
-The whole binary, `sysml -convert api-json` of the generated
-constellation written to a file, three interleaved runs each, medians of
+The whole binary, `sysml -convert api-json -o <file> <model>` with no
+other flag, on the generated models of [Whole binary](#whole-binary)
+(`-planes 2` and `-planes 8`), three interleaved runs each, medians of
 wall time and peak resident set:
 
 | Model | 0.12.1 | 0.12.1 rebuilt | 0.13.0 | Output |
@@ -333,9 +334,10 @@ other times are shown for scale and are undecided.
 `bin/sysml` from each configuration, nine interleaved runs each, medians
 of wall time and peak resident set (`/usr/bin/time`), one process at a
 time. The workloads other than the floor are `-validate`. The generated
-models come from `tools/cmd/stress-model` (`-planes 32 -satellites 50
--ground-stations 160` for the largest, and the two smaller sizes of the
-previous records); Apollo 11 is `airbus/apollo-11-sysml-v2` at
+models come from `tools/cmd/stress-model` with `-satellites 8
+-ground-stations 3` and `-planes 2`, `4` and `8`, which declare 3 254,
+6 198 and 12 086 elements, the sizes of the previous records; the
+generator of both releases writes the same bytes for them. Apollo 11 is `airbus/apollo-11-sysml-v2` at
 `6e9c93f`, 28 files, read where it was cloned and not copied into this
 repository. All 189 runs exit 0, and the output of every workload is
 byte-identical across the three binaries.
@@ -345,7 +347,7 @@ byte-identical across the three binaries.
 | binary size, `sysml` · `sysml-lsp` | 60.2 · 37.0 MB | 60.2 · 36.9 MB | 64.1 · 40.0 MB |
 | process floor, `-e 1` | 0.03 s · 75 MiB | 0.03 s · 75 MiB | 0.04 s · 84 MiB |
 | `examples/action-executor-demo.sysml` | 0.03 s · 76 MiB | 0.03 s · 76 MiB | 0.04 s · 86 MiB |
-| `examples/disposal-robot-demo` | 0.10 s · 83 MiB | 0.09 s · 83 MiB | 0.11 s · 92 MiB |
+| `examples/disposal-robot-demo/robot.sysml` | 0.10 s · 83 MiB | 0.09 s · 83 MiB | 0.11 s · 92 MiB |
 | generated, 3 254 elements | 0.10 s · 106 MiB | 0.10 s · 106 MiB | 0.11 s · 123 MiB |
 | generated, 6 198 elements | 0.16 s · 128 MiB | 0.16 s · 128 MiB | 0.17 s · 144 MiB |
 | generated, 12 086 elements | 0.26 s · 160 MiB | 0.27 s · 159 MiB | 0.30 s · 198 MiB |
