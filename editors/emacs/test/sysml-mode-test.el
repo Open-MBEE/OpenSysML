@@ -448,6 +448,13 @@
                   "// - Install the package now\n// - Restart Emacs\npart p;\n" "Install" 20)
                  "// - Install the\n//   package now\n// - Restart Emacs\npart p;\n")))
 
+(ert-deftest sysml-mode-hangs-a-line-note-list-item-filled-from-its-continuation ()
+  (dolist (needle '("Install" "using"))
+    (should (equal (sysml-test--filled
+                    "// - Install the package\n// using the package manager\npart p;\n"
+                    needle 20)
+                   "// - Install the\n//   package using\n//   the package\n//   manager\npart p;\n"))))
+
 (ert-deftest sysml-mode-fills-line-notes-with-their-own-marker ()
   (should (equal (sysml-test--filled
                   "/// one two three four five six seven\n/// eight nine\npart p;\n" "one" 30)
