@@ -59,8 +59,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 74,
-        "digest": "sha256:795a8e06ba50d4369d1af0e04afe5061eb7c2bbc0c5a3a3984f6d756d6e978fb"
+        "files": 82,
+        "digest": "sha256:e9e0fd4c8bbc7c5d5b7642b9b08275540e75c377edd8803fd8c8da9b3346e842"
       },
       {
         "name": "probes",
@@ -136,6 +136,14 @@
       "qvts/observatory/result.sysml",
       "qvts/queries.sysml",
       "rdf-interop-demo.sysml",
+      "refinery-flare-relief/behavior.sysml",
+      "refinery-flare-relief/components.sysml",
+      "refinery-flare-relief/requirements.sysml",
+      "refinery-flare-relief/sequence.sysml",
+      "refinery-flare-relief/system.sysml",
+      "refinery-flare-relief/types.sysml",
+      "refinery-flare-relief/use-cases.sysml",
+      "refinery-flare-relief/views.sysml",
       "relay-probe-demo/mission.sysml",
       "repl-behavioral-demo.sysml",
       "run-timeline/run-timeline.sysml",
@@ -1085,43 +1093,43 @@
       }
     ],
     "totals": {
-      "files": 957,
+      "files": 965,
       "oursRefused": 37,
       "oursUnconvertible": 0,
       "oursWithoutImplied": 7,
       "oursColliding": 57,
       "pilotFailed": 0,
-      "pilotLibraryElements": 126543,
+      "pilotLibraryElements": 126589,
       "elements": {
-        "matched": 258559,
-        "oursOnly": 44567,
-        "pilotOnly": 65581,
+        "matched": 262639,
+        "oursOnly": 44750,
+        "pilotOnly": 65861,
         "pilotOnlyImplied": 19464,
         "typeMismatch": 471
       },
       "properties": {
-        "presentEqual": 4092460,
-        "presentDifferent": 611912,
-        "oursMissing": 82988,
-        "pilotMissing": 234350,
-        "absentBoth": 4062120,
-        "indeterminate": 199881,
-        "pilotNondeterministic": 657
+        "presentEqual": 4175512,
+        "presentDifferent": 618539,
+        "oursMissing": 86763,
+        "pilotMissing": 237443,
+        "absentBoth": 4155197,
+        "indeterminate": 202327,
+        "pilotNondeterministic": 681
       },
-      "rows": 11900,
-      "unkeyedReferences": 397401,
-      "extensionProperties": 480956,
+      "rows": 11904,
+      "unkeyedReferences": 404849,
+      "extensionProperties": 490754,
       "duplicateElements": {
         "ours": 1641,
-        "pilot": 247714
+        "pilot": 259464
       },
       "ambiguousKeys": {
         "ours": 423,
         "pilot": 750
       },
       "unkeyableElements": {
-        "ours": 302518,
-        "pilot": 526531
+        "ours": 302999,
+        "pilot": 529182
       }
     },
     "roots": [
@@ -1348,38 +1356,38 @@
       {
         "name": "examples",
         "dir": "examples",
-        "files": 74,
+        "files": 82,
         "oursRefused": 0,
         "pilotFailed": 0,
         "oursColliding": 27,
-        "pilotLibraryElements": 86723,
+        "pilotLibraryElements": 86769,
         "elements": {
-          "matched": 98150,
-          "oursOnly": 18496,
-          "pilotOnly": 29625,
+          "matched": 102230,
+          "oursOnly": 18679,
+          "pilotOnly": 29905,
           "pilotOnlyImplied": 8182,
           "typeMismatch": 43
         },
         "properties": {
-          "presentEqual": 1541008,
-          "presentDifferent": 241736,
-          "oursMissing": 29392,
-          "pilotMissing": 89504,
-          "absentBoth": 1569676,
-          "indeterminate": 93495,
-          "pilotNondeterministic": 206
+          "presentEqual": 1624060,
+          "presentDifferent": 248363,
+          "oursMissing": 33167,
+          "pilotMissing": 92597,
+          "absentBoth": 1662753,
+          "indeterminate": 95941,
+          "pilotNondeterministic": 230
         },
         "duplicateElements": {
           "ours": 1369,
-          "pilot": 206914
+          "pilot": 218664
         },
         "ambiguousKeys": {
           "ours": 245,
           "pilot": 304
         },
         "unkeyableElements": {
-          "ours": 139106,
-          "pilot": 321843
+          "ours": 139587,
+          "pilot": 324494
         }
       },
       {
