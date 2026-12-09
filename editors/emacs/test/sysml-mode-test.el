@@ -986,8 +986,10 @@ It is skipped where `ssh' cannot say how it would log in."
            (ran (expand-file-name "ran" root))
            (exec-path nil)
            (compilation-buffer nil))
-      ;; Stands for `sysml': records where it ran and what it was given.
-      (sysml-test--executable tool "#!/bin/sh\n{ pwd; printf '%s\\n' \"$@\"; } > ran\n")
+      ;; Stands for `sysml': records where it ran and what it was given, under
+      ;; a name the test waits for only once the record is whole.
+      (sysml-test--executable
+       tool "#!/bin/sh\n{ pwd; printf '%s\\n' \"$@\"; } > ran.part && mv ran.part ran\n")
       (write-region "package Demo { action def Fly; }\n" nil model)
       (unwind-protect
           (progn
