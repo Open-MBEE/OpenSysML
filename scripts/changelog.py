@@ -375,9 +375,24 @@ def pull_requests(log: str) -> list[tuple[int, str]]:
 
 
 def _plain_title(title: str) -> str:
-    """A title as text: outside its code spans, the characters that open a link, an image or a tag are escaped."""
-    parts = re.split(r"(`[^`]*`)", title)
-    return "".join(part if i % 2 else re.sub(r"([\\\[\]<>])", r"\\\1", part) for i, part in enumerate(parts))
+    """A title as text: outside its code spans, the characters that open a link, an image or a tag are escaped.
+
+    A code span closes on the next run of as many backticks as opened it; a run with none is text.
+    """
+
+    def text(part: str) -> str:
+        return re.sub(r"([\\\[\]<>])", r"\\\1", part)
+
+    runs = list(re.finditer(r"`+", title))
+    out, at, i = [], 0, 0
+    while i < len(runs):
+        opener = runs[i]
+        closer = next((j for j in range(i + 1, len(runs)) if len(runs[j].group()) == len(opener.group())), None)
+        end = opener.end() if closer is None else runs[closer].end()
+        out.append(text(title[at : opener.start()]))
+        out.append(title[opener.start() : end].replace("`", "\\`") if closer is None else title[opener.start() : end])
+        at, i = end, i + 1 if closer is None else closer + 1
+    return "".join(out) + text(title[at:])
 
 
 def pull_request_list(found: list[tuple[int, str]], repo: str, compare: str) -> str:

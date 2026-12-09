@@ -416,6 +416,18 @@ class PullRequestsTest(unittest.TestCase):
             f" ([#5]({self.REPO}/pull/5))\n",
         )
 
+    def test_a_code_span_closes_on_a_run_of_its_own_length(self):
+        for title, want in (
+            ("fix: ``` [x](http://e.example) `", "fix: \\`\\`\\` \\[x\\](http://e.example) \\`"),
+            ("fix: `` <img src=x> ` [y](z)", "fix: \\`\\` \\<img src=x\\> \\` \\[y\\](z)"),
+            ("fix: ``a [x] ` b`` [c]", "fix: ``a [x] ` b`` \\[c\\]"),
+            ("fix: ` [x] `` [y] ` [z]", "fix: ` [x] `` [y] ` \\[z\\]"),
+            ("fix: ``` a ` `[x]`", "fix: \\`\\`\\` a ` `\\[x\\]\\`"),
+        ):
+            with self.subTest(title=title):
+                out = changelog.pull_request_list([(5, title)], self.REPO, "a...b")
+                self.assertEqual(out, f"- {want} ([#5]({self.REPO}/pull/5))\n")
+
     def test_no_pull_request_says_so(self):
         self.assertEqual(changelog.pull_request_list([], self.REPO, "a...b"), "None.\n")
 
