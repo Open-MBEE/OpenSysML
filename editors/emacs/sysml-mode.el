@@ -476,13 +476,15 @@ That is the comment the line starts in, else the first one opening on it."
           (when (comment-search-forward (line-end-position) t)
             (syntax-ppss)))))))
 
-(defun sysml--comment-line-prefix ()
+(defun sysml--comment-line-prefix (&optional marker)
   "Return the prefix of the comment line at point, with a list mark blanked.
-A leading `*' is the comment's decoration, so a space always follows it:
-a wrapped word starting with `/' must not close the comment."
-  (looking-at (concat "\\([ \t]*\\)\\(\\*?\\)\\([ \t]*\\)\\(" sysml--list-mark "[ \t]*\\)?"))
+MARKER is a regexp matching the comment's decoration, a leading `*' when
+nil.  A space always follows the decoration: a wrapped word starting with
+`/' must not close a comment, nor one starting with `*' open a `//*' note."
+  (looking-at (concat "\\([ \t]*\\)\\(" (or marker "\\*?") "\\)\\([ \t]*\\)\\("
+                      sysml--list-mark "[ \t]*\\)?"))
   (concat (match-string 1) (match-string 2)
-          (if (and (equal (match-string 2) "*") (string-empty-p (match-string 3)))
+          (if (and (not (string-empty-p (match-string 2))) (string-empty-p (match-string 3)))
               " "
             (match-string 3))
           (make-string (length (match-string 4)) ?\s)))
@@ -549,11 +551,15 @@ only the `/*' or `*/' are left as they are; text keeps its `/*' and `*/'."
 Those are the notes alone on the lines around it; `fill-comment-paragraph'
 joins the ones with the same `//' or `///'.  A `//*' note on a neighbouring
 line is not one of them, and a note after another comment on its line is
-left as it is.  A list item begins a paragraph.  JUSTIFY is as for
-`fill-paragraph'."
+left as it is.  A list item begins a paragraph, and the wrapped lines take
+the note's prefix with a space after its marker and its list mark blanked.
+JUSTIFY is as for `fill-paragraph'."
   (save-excursion
     (goto-char opener)
-    (let ((paragraph-start (concat paragraph-start "\\|[ \t]*//+[ \t]*" sysml--list-mark)))
+    (let ((fill-prefix (concat (make-string (current-column) ?\s)
+                               (sysml--comment-line-prefix "//+")))
+          (paragraph-ignore-fill-prefix t)
+          (paragraph-start (concat paragraph-start "\\|[ \t]*//+[ \t]*" sysml--list-mark)))
       (forward-line 0)
       (when (eql (save-excursion (comment-search-forward (line-end-position) t)) opener)
         (save-restriction
