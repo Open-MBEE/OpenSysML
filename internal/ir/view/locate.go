@@ -408,9 +408,8 @@ func LocateActions(rendering *Rendering, drawn, action *symbols.Symbol, graph *l
 	}, nil
 }
 
-// NodeAt is the ID drawing node in the flow of the nested actions within (outermost
-// first, each a node of the flow holding it); an undrawn node, the zero FlowNode
-// included, is placed at the innermost drawn node around it, with false.
+// NodeAt is the ID drawing node within the nested actions within, outermost first; an
+// undrawn node, the zero FlowNode included, is placed at the innermost drawn one, with false.
 func (l *ActionLocator) NodeAt(within []lower.FlowNode, node lower.FlowNode) (string, bool) {
 	key := locatorKey("")
 	for _, outer := range within {
