@@ -193,6 +193,8 @@ type WhileLoopActionNode struct {
 	Kind      LoopKind
 	Condition Node   // boolean expression; nil for `for` and for `loop` without `until`
 	Body      []Node // statements in loop body
+	// Block is the span of the braces the body is written in; zero for a body written without them.
+	Block source.Span
 	// Until is the condition an `until` clause of a `while` loop tests after each
 	// iteration (`while c { … } until d;`), nil otherwise. A `loop` form records
 	// its own `until` condition in Condition.

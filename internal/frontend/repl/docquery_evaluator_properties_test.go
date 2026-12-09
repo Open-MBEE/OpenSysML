@@ -123,3 +123,22 @@ func TestRunQueryComputedColumnReadsEvaluatorServedPropertiesByQualifiedName(t *
 		})
 	}
 }
+
+// A loop's body reads as the braces it is written in, without the loop keyword before them or the
+// `until` after them.
+func TestQueryBodyActionTextIsTheWrittenBody(t *testing.T) {
+	s := controlActionSession(t)
+	for element, want := range map[string]string{
+		"during":  "{ action w; }",
+		"forever": "{ action l; }",
+		"each":    "{ action f; }",
+	} {
+		lines, err := s.Query(`oslc.where=sysml:name="` + element + `"&oslc.select=sysml:bodyAction`)
+		if err != nil {
+			t.Fatalf("%s: %v", element, err)
+		}
+		if got := strings.Join(lines, "\n"); !strings.HasSuffix(got, "sysml:bodyAction="+want) {
+			t.Errorf("%s: %s, want bodyAction=%s", element, got, want)
+		}
+	}
+}
