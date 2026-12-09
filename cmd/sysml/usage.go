@@ -638,7 +638,7 @@ func doc() usage.Doc {
 		}, {
 			Title:      "Environment",
 			ManOnly:    true,
-			Items:      append(append(append(usage.BudgetEnvironment(), usage.LoadJobsEnvironment()...), usage.ToolEnvironment()...), solverEnvironment()...),
+			Items:      append(append(append(usage.BudgetEnvironment(), usage.LoadJobsEnvironment()...), usage.ToolEnvironment()...), append(referenceEnvironment(), solverEnvironment()...)...),
 			Paragraphs: []string{usage.LegacyPrefixNote, usage.BudgetScopeNote},
 		}, {
 			Title:   "Files",
@@ -656,6 +656,16 @@ func doc() usage.Doc {
 		}},
 		SeeAlso: []string{"sysml-lsp(1)", "sysml-grpc(1)", "https://github.com/Open-MBEE/OpenSysML"},
 	})
+}
+
+// referenceEnvironment describes the variable the reference flags read, in a build that has them.
+func referenceEnvironment() []usage.Item {
+	if !referenceFeature.linked {
+		return nil
+	}
+	return []usage.Item{
+		usage.Entry("OPENSYSML_REFERENCE_REMOTE", "Set to 1 or true to let -reference-release name a SysML v2 / KerML release other than the bundled one: it is downloaded by its tag from the pilot implementation repository on GitHub and cached under the user cache directory. Unset, only the bundled release is answered and no network is used."),
+	}
 }
 
 // solverEnvironment describes the variables of the experimental solving
@@ -817,6 +827,16 @@ func optionGroups() []usage.OptionGroup {
 		Options: []usage.Option{
 			usage.Opt("eval", "<expr>", "e"),
 			usage.Opt("query", "<text>"),
+		},
+	}, {
+		Title: "Reading the language reference",
+		Options: []usage.Option{
+			usage.Opt("reference-releases", ""),
+			usage.Opt("reference-lookup", nameArg),
+			usage.Opt("reference-search", "<text>"),
+			usage.Opt("reference-release", "<tag>"),
+			usage.Opt("reference-limit", "<n>"),
+			usage.Opt("reference-form", "text|json"),
 		},
 	}, {
 		Title: "Checking a model",
