@@ -2,6 +2,7 @@ package view
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -684,5 +685,23 @@ func sharedRoleCount(t *testing.T, model string, shared, separate int) {
 	}
 	if got := count(Options{}); got != separate {
 		t.Errorf("the default draws %d r nodes, want %d", got, separate)
+	}
+}
+
+// A definition in an unnamed package has the qualified name of its namesake in the package around
+// it, and is still another type.
+func TestSharedRolesTellNamesakesOfUnnamedPackagesApart(t *testing.T) {
+	const prelude = "package P {\n\tpart def User;\n\tpackage { part def User; part def Inner; use case def B { %s } }\n\tuse case def A { %s }\n}"
+	for _, row := range []struct {
+		name, a, b string
+		want       int
+	}{
+		{"an outer and an inner namesake", "actor r : User;", "actor r : User;", 2},
+		{"both namesakes and the outer one", "actor r : User;", "actor r : User, P::User;", 2},
+		{"the outer one from both", "actor r : User;", "actor r : P::User;", 1},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			sharedRoleCount(t, fmt.Sprintf(prelude, row.b, row.a), row.want, 2)
+		})
 	}
 }

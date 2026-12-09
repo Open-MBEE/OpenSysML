@@ -261,7 +261,8 @@ func (r *Renderer) typeRole(node *Node, sym *symbols.Symbol) {
 		types = r.model.FeatureTypeSet(sym)
 	}
 	for _, typ := range types {
-		node.roleTypes = append(node.roleTypes, r.notationName(typ))
+		// Where it is declared tells a type from a namesake in an unnamed package, which has its qualified name.
+		node.roleTypes = append(node.roleTypes, fmt.Sprintf("%s\x01%s\x01%d", r.notationName(typ), typ.DocName, typ.DeclSpan.Offset))
 	}
 	// A definition named twice is one type.
 	slices.Sort(node.roleTypes)
