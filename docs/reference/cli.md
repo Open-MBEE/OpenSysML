@@ -318,7 +318,7 @@ the same member-path parser as `Project` and `OrderBy`.
 | `-pdf-engine <engine>` | | Converter `-doc-form pdf` drives: `weasyprint` (default), `pandoc` or `prince` |
 | `-output <file>` | `-o` | Write the conversion, the rendering, the rendered document or a `-validate` report in a `-format` other than text to a file instead of stdout, or name what `-bundle` and `-unbundle` write; with `-convert ttl` a branch URL (the same two forms) replaces the branch's model graph with the converted Turtle — see [Reading and pushing a repository branch](#reading-and-pushing-a-repository-branch) |
 | `-version` | `-v` | Show version information |
-| `-help` | `-h` | Show usage information |
+| `-help[=<topic>]` | `-h` | Show the short help: the common flags and the help topics. `-help=<topic>` shows the options and notes of one topic (`general`, `check`, `run`, `engines`, `convert`, `compile`, `render`, `documents`, `sync`, `reference`), `-help=all` every one. A name that is no topic, an empty one (`-help=`) included, is refused (exit status 2) |
 | `-man` | | Write this command's manual page, in roff, to stdout (see [Installing](../guide/01-install.md)) |
 
 Check flags may be combined. `-instantiate` runs first whatever order the flags are
@@ -381,7 +381,7 @@ written in, so the verdicts are about that object:
 | `-baseline <file>` | The findings already known: a JSON report `-validate -json -o <file>` wrote. A finding with the same code, file (relative to the working directory) and message as one in it is suppressed — left out of the report and of the exit status — whatever line it has moved to; the summary says how many were (`N known finding(s) suppressed by <file>`, the `suppressed` field of a JSON or SARIF document). A finding the baseline does not know is reported and judged as without it. A known error that stopped analysis is still one: the tiers after it did not run, so the run is undecided (exit status 2, `did not analyse cleanly: an error the baseline knows stopped analysis`) rather than clean; what a baseline can accept is a finding analysis ran through — a warning, or an error of the last tier. A file that is not such a report — other JSON, or an object with no `diagnostics` — is refused (exit status 2, `not a JSON report`) |
 | `-warnings-as-errors` | A warning ends the run as an error does (exit status 2). A warning a check reports, as a bounded materialization does, counts as one of the model does. Only the exit status changes: the report keeps each finding's own severity, so a SARIF `level` stays `warning` |
 
-Other modes, each described in full by `sysml -help` and the manual page:
+Other modes, each described in full by `sysml -help=all` and the manual page:
 
 | Flag | Does |
 |------|------|
