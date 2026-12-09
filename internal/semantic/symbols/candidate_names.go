@@ -109,19 +109,19 @@ func (idx *Index) replacesLibrary(fqn string, syms []*Symbol) bool {
 	if slices.ContainsFunc(syms, idx.inLibrary) {
 		return true
 	}
-	return slices.ContainsFunc(syms, func(sym *Symbol) bool { return idx.libraryImportOnly(fqn, sym) })
+	return idx.rootReplaced(fqn) && slices.ContainsFunc(syms, func(sym *Symbol) bool { return idx.libraryImportOnly(fqn, sym) })
 }
 
-// libraryImportOnly reports whether sym is under fqn only by an import of the library a loaded
-// declaration of fqn's root namespace replaces: no loaded document brought it there.
+// libraryImportOnly reports whether sym is under fqn only by an import of the library a loaded declaration of
+// fqn's root namespace replaces: no loaded document brought it there. The caller has asked rootReplaced(fqn) once.
 func (idx *Index) libraryImportOnly(fqn string, sym *Symbol) bool {
-	return idx.rootReplaced(fqn) && idx.reexported.at(fqn).has(sym) && !idx.loadedClaim(fqn, sym)
+	return idx.reexported.at(fqn).has(sym) && !idx.loadedClaim(fqn, sym)
 }
 
 // WithoutLibraryImports drops from what the loaded namespace ns reads fqn as the elements only an import
 // of the library it replaces brought there.
 func (idx *Index) WithoutLibraryImports(ns *Symbol, fqn string, cands []*Symbol) []*Symbol {
-	if ns == nil || idx.bundled(ns) || !slices.ContainsFunc(cands, func(sym *Symbol) bool { return idx.libraryImportOnly(fqn, sym) }) {
+	if ns == nil || idx.bundled(ns) || !idx.rootReplaced(fqn) || !slices.ContainsFunc(cands, func(sym *Symbol) bool { return idx.libraryImportOnly(fqn, sym) }) {
 		return cands
 	}
 	return slices.DeleteFunc(slices.Clone(cands), func(sym *Symbol) bool { return idx.libraryImportOnly(fqn, sym) })
