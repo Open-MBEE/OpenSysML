@@ -421,6 +421,13 @@ func runCLI() int {
 	}
 	defer stopProfiling()
 
+	// The reference is carried by the build too, or fetched by a release's tag: it
+	// is answered without a model, and the run ends there. It goes first of the
+	// model-free answers so that none of them is given in its place.
+	if referenceAsk.requested() || referenceAsk.modified() {
+		return referenceCLI(context.Background(), os.Stdout, os.Stderr, reference.CatalogFromEnvironment(), referenceAsk, flag.Args())
+	}
+
 	// Handle version flag
 	if showVersion {
 		fmt.Print(build().Report("sysml"))
@@ -432,12 +439,6 @@ func runCLI() int {
 	if explainCodes.given {
 		// An -explain run reads no model, so every positional word is a code too.
 		return explainDiagnostics(os.Stdout, os.Stderr, append(explainCodes.codes, flag.Args()...))
-	}
-
-	// The reference is carried by the build too, or fetched by a release's tag: it
-	// is answered without a model, and the run ends there.
-	if referenceAsk.requested() || referenceAsk.modified() {
-		return referenceCLI(context.Background(), os.Stdout, os.Stderr, reference.CatalogFromEnvironment(), referenceAsk, flag.Args())
 	}
 
 	// The engines a build knows are a property of the build, like its version, so

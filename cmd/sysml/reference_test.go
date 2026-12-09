@@ -130,10 +130,42 @@ func TestReferenceRefusesWhatItCannotAnswer(t *testing.T) {
 		{"", []string{"-reference-release", "2025-02"}, "give -reference-releases"},
 		{"", []string{"-reference-lookup", "PartUsage", "-reference-form", "tsv"}, `unknown -reference-form "tsv"`},
 		{"", []string{"-reference-lookup", "PartUsage", model}, "reads no model"},
+		{"", []string{"-reference-releases", "-metamodel-table", "-o", filepath.Join(t.TempDir(), "table.md")}, "asked alone: -metamodel-table"},
+		{"", []string{"-reference-lookup", "PartUsage", "-version"}, "asked alone: -version"},
+		{"", []string{"-reference-lookup", "PartUsage", "-explain", "E0001"}, "asked alone: -explain"},
+		{"", []string{"-reference-form", "json", "-engines"}, "asked alone: -engines"},
 	} {
 		got := referenceRunOf(t, binary, tc.remote, tc.args...)
 		if got.status != 2 || got.stdout != "" || !strings.Contains(got.stderr, tc.want) || !strings.HasPrefix(got.stderr, "sysml: ") {
 			t.Errorf("%v: status %d, stdout %q, stderr %q; want status 2 and a sysml: error naming %q", tc.args, got.status, got.stdout, got.stderr, tc.want)
+		}
+	}
+}
+
+// TestReferenceAnswerThatCannotBeWrittenFails checks that an answer stdout refused
+// ends the run as a failure in both forms, rather than as an answered question.
+func TestReferenceAnswerThatCannotBeWrittenFails(t *testing.T) {
+	if _, err := os.Stat("/dev/full"); err != nil {
+		t.Skip("no /dev/full to fail the answer's write on")
+	}
+	binary := buildCLI(t)
+	for _, args := range [][]string{
+		{"-reference-releases"},
+		{"-reference-lookup", "PartUsage", "-reference-form", "json"},
+	} {
+		full, err := os.OpenFile("/dev/full", os.O_WRONLY, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(binary, args...)
+		cmd.Env = append(os.Environ(), reference.RemoteEnvVar+"=", "XDG_CACHE_HOME="+t.TempDir())
+		var stderr strings.Builder
+		cmd.Stdout, cmd.Stderr = full, &stderr
+		err = cmd.Run()
+		full.Close()
+		exit, ok := err.(*exec.ExitError)
+		if !ok || exit.ExitCode() != 2 || !strings.Contains(stderr.String(), "sysml: write reference answer") {
+			t.Errorf("%v: err %v, stderr %q; want exit 2 and a write error", args, err, stderr.String())
 		}
 	}
 }

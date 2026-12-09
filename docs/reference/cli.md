@@ -2176,8 +2176,10 @@ variable. Models are analyzed against the bundled release whatever is fetched.
 
 A name the release does not hold, a release that is unavailable or could not be fetched, a
 malformed question (two of the three flags at once, `-reference-limit` without
-`-reference-search`, an unknown form) and a file argument are all exit 2 with the reason on
-stderr and nothing on stdout.
+`-reference-search`, an unknown form), a file argument and any flag that is no part of a
+reference question (`-version`, `-metamodel-table`, `-o`: a reference question is asked alone)
+are all exit 2 with the reason on stderr and nothing on stdout. An answer that could not be
+written to stdout is exit 2 as well.
 
 ## Analysis engines
 

@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/reference"
 )
@@ -39,6 +41,9 @@ func (r referenceRun) validate(args []string) error {
 			asked++
 		}
 	}
+	if other := r.unrelated(); other != "" {
+		return fmt.Errorf("a reference question is asked alone: -%s is not part of one", other)
+	}
 	switch {
 	case asked == 0:
 		return errors.New("-reference-release, -reference-limit and -reference-form shape a reference question: give -reference-releases, -reference-lookup or -reference-search")
@@ -58,6 +63,18 @@ func (r referenceRun) validate(args []string) error {
 	return nil
 }
 
+// unrelated names the first flag of the run that is no part of a reference question,
+// so that work asked for beside one is refused rather than left undone.
+func (r referenceRun) unrelated() string {
+	other := ""
+	flag.Visit(func(f *flag.Flag) {
+		if other == "" && !strings.HasPrefix(f.Name, "reference-") && f.Name != "cpuprofile" && f.Name != "memprofile" {
+			other = f.Name
+		}
+	})
+	return other
+}
+
 // referenceCLI answers the reference question of the run from refs on out; a question
 // that cannot be asked or answered is said on errw and exits 2.
 func referenceCLI(ctx context.Context, out, errw io.Writer, refs *reference.Catalog, r referenceRun, args []string) int {
@@ -71,7 +88,9 @@ func referenceCLI(ctx context.Context, out, errw io.Writer, refs *reference.Cata
 		return 2
 	}
 	if r.form != "json" {
-		fmt.Fprint(out, answer.Text())
+		if _, err := io.WriteString(out, answer.Text()); err != nil {
+			return fail(fmt.Errorf("write reference answer: %w", err))
+		}
 		return 0
 	}
 	data, err := json.MarshalIndent(answer, "", "  ")
@@ -79,7 +98,7 @@ func referenceCLI(ctx context.Context, out, errw io.Writer, refs *reference.Cata
 		return fail(fmt.Errorf("write reference answer: %w", err))
 	}
 	if _, err := out.Write(append(data, '\n')); err != nil {
-		return fail(err)
+		return fail(fmt.Errorf("write reference answer: %w", err))
 	}
 	return 0
 }
