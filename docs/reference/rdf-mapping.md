@@ -163,6 +163,15 @@ or from `sysx:positionalName`, in that order. For example, `P::'@2'` encodes as
 `P___27_402_27`. Inside the quotes of an address, `\` and `'` are
 backslash-escaped.
 
+A position at the root counts the root members of the whole model. A document
+is a root namespace with no name, so nothing but the position addresses its
+unnamed members, and a model converted from several documents numbers the
+root members of the documents it writes as one sequence, in the order they are
+given: after a first document of two root members, a comment opening the
+second is `@2`, and its `sysx:memberIndex` stays `0`, the place it has in its
+own document. A document that is analyzed with the model but not written
+keeps the positions it has when converted alone.
+
 The encoding (`rdf.EncodeElementID`) works over the UTF-8 bytes of the
 address, with `_` as the escape character:
 

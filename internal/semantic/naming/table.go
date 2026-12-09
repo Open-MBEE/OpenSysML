@@ -59,6 +59,12 @@ func (e *PayloadCollision) Error() string {
 // Build names every member of root. The identity table says which annotations
 // were consumed into element ids, which then take no position among members.
 func Build(file *source.SourceFile, root *ast.RootNamespace, model *semantics.Model, ids *identity.Table) (*Table, error) {
+	return BuildFrom(file, root, 0, model, ids)
+}
+
+// BuildFrom is Build with root's members taking their positions from offset: a model's documents
+// are one sequence of root members, so an unnamed one's address is its own in every document.
+func BuildFrom(file *source.SourceFile, root *ast.RootNamespace, offset int, model *semantics.Model, ids *identity.Table) (*Table, error) {
 	t := &Table{
 		FQN:               map[ast.Node]string{},
 		Positional:        map[ast.Node]string{},
@@ -96,7 +102,7 @@ func Build(file *source.SourceFile, root *ast.RootNamespace, model *semantics.Mo
 			}
 		}
 	}
-	if err := t.collect(root.Members, "", ""); err != nil {
+	if err := t.collectFrom(root.Members, offset, "", ""); err != nil {
 		return nil, err
 	}
 	return t, nil
