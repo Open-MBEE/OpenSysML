@@ -68,12 +68,14 @@ package FlareSequence {
             then event occurrence pulseSent;
         }
         part pilot {
+            doc /* The detector proves the flame only after the pilot has taken the ignition pulse. */
             event occurrence pulseReceived;
         }
         part boardOperator {
             event occurrence alarmReceived;
             then event occurrence clearReceived;
         }
+        first pilot.pulseReceived then flameDetector.provenSent;
         message loss of FlameLostSignal from flameDetector.lossSent to controller.lossReceived;
         message relight of RelightCommand from controller.relightSent to igniter.relightReceived;
         message pulse of IgnitionPulse from igniter.pulseSent to pilot.pulseReceived;
