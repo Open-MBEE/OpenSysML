@@ -10,7 +10,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/queryplan"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/query"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // State rows report where an object's state machines stand: one row per active
@@ -57,7 +56,7 @@ func (e *executor) evaluateStates(expression queryplan.Expression) (sequence, er
 			}
 		}
 		for _, machine := range machines {
-			for _, leaf := range machine.State.ActiveStates() {
+			for _, leaf := range machine.State.ActiveStateIDs() {
 				if err := e.spend(expression); err != nil {
 					return sequence{}, err
 				}
@@ -92,7 +91,7 @@ func (e *executor) evaluateInState(expression queryplan.Expression) (sequence, e
 		matched := false
 		for _, machine := range stateMachinesOf(inst) {
 			declared = declared || machineDeclaresState(machine.State, name)
-			for _, leaf := range machine.State.ActiveStates() {
+			for _, leaf := range machine.State.ActiveStateIDs() {
 				if stateNamed(machine.State, leaf, name) {
 					matched = true
 				}
@@ -274,10 +273,10 @@ func stateMachinesOf(inst *runtime.Instance) []*runtime.ObjectBehavior {
 
 // activeState describes one active leaf of a machine as a row, by the origins
 // the graph lowered for the leaf and the states enclosing it.
-func activeState(inst *runtime.Instance, label string, machine *runtime.ObjectBehavior, leaf *ast.StateNode) State {
+func activeState(inst *runtime.Instance, label string, machine *runtime.ObjectBehavior, leaf program.StateID) State {
 	exec := machine.State
 	graph := exec.Graph()
-	enclosing := exec.EnclosingStates(leaf)
+	enclosing := exec.EnclosingStateIDs(leaf)
 	names := make([]string, 0, len(enclosing))
 	for _, s := range enclosing {
 		names = append(names, stateName(graph, s))
@@ -286,26 +285,29 @@ func activeState(inst *runtime.Instance, label string, machine *runtime.ObjectBe
 		object:    inst,
 		label:     label,
 		machine:   machineName(machine),
-		symbol:    stateSymbol(graph, graph.ID[leaf]),
+		symbol:    graph.StateSymbolOf(leaf),
 		name:      stateName(graph, leaf),
-		path:      exec.StatePath(leaf),
+		path:      exec.StatePathOf(leaf),
 		region:    regionName(exec, leaf),
 		enclosing: names,
 		behavior:  machine.Symbol,
 	}
 }
 
-// stateName is a state's name as its origin records it.
-func stateName(graph *lower.StateGraph, state *ast.StateNode) string {
-	return graph.Origins[graph.ID[state]].Name
+// stateName is a state's name as its origin records it, "" for the machine
+// state, which the origin table leaves out.
+func stateName(graph *lower.StateGraph, state program.StateID) string {
+	if int(state) >= len(graph.Origins) {
+		return ""
+	}
+	return graph.Origins[state].Name
 }
 
 // regionName names the innermost orthogonal region state stands in, its own or an
 // ancestor's, "" for a state outside every region.
-func regionName(exec *runtime.StateExecutor, state *ast.StateNode) string {
-	if region := exec.RegionOf(state); region != nil {
-		graph := exec.Graph()
-		return graph.RegionOrigins[graph.RegionID[region]].Name
+func regionName(exec *runtime.StateExecutor, state program.StateID) string {
+	if region := exec.RegionIDOf(state); region != 0 {
+		return exec.Graph().RegionOrigins[region].Name
 	}
 	return ""
 }
@@ -322,21 +324,11 @@ func machineName(machine *runtime.ObjectBehavior) string {
 	return ""
 }
 
-// stateSymbol is the symbol declaring the state with id in the graph, found
-// through the graph's provenance; nil for one lowering synthesized without a declaration.
-func stateSymbol(graph *lower.StateGraph, id program.StateID) *symbols.Symbol {
-	state := graph.Provenance.State(id)
-	if state == nil {
-		return nil
-	}
-	return graph.StateSymbol(state)
-}
-
 // stateNamed reports whether name denotes leaf or a state enclosing it, by
 // the state's own name or by its path (`on.run`).
-func stateNamed(exec *runtime.StateExecutor, leaf *ast.StateNode, name string) bool {
+func stateNamed(exec *runtime.StateExecutor, leaf program.StateID, name string) bool {
 	graph := exec.Graph()
-	chain := append(exec.EnclosingStates(leaf), leaf)
+	chain := append(exec.EnclosingStateIDs(leaf), leaf)
 	parts := make([]string, 0, len(chain))
 	for _, state := range chain {
 		own := stateName(graph, state)
@@ -352,8 +344,8 @@ func stateNamed(exec *runtime.StateExecutor, leaf *ast.StateNode, name string) b
 // answers to name.
 func machineDeclaresState(exec *runtime.StateExecutor, name string) bool {
 	graph := exec.Graph()
-	for _, state := range graph.States {
-		if graph.HiddenStates[state] {
+	for _, state := range graph.StateIDs() {
+		if graph.Hidden(state) {
 			continue
 		}
 		if stateNamed(exec, state, name) {
