@@ -16,7 +16,9 @@ func TestGetElementPropertiesTypesAFeatureChainExpression(t *testing.T) {
 			attribute nested = line.station.n;
 			part special : S;
 			attribute inherited = special.id;
-			part plain { part inner; attribute text; }
+			part plain { part inner; attribute text; part sub { part deep; attribute note; } }
+			ref nestedUntypedPart = plain.sub.deep;
+			attribute nestedUntypedAttribute = plain.sub.note;
 			ref untypedPart = plain.inner;
 			attribute untypedAttribute = plain.text;
 		}
@@ -37,6 +39,8 @@ func TestGetElementPropertiesTypesAFeatureChainExpression(t *testing.T) {
 		{"Example__W__untypedPart_pvalue", "instantiatedType", "ControlFunctions::."},
 		{"Example__W__untypedPart_pvalue_pout", "type", "Parts::Part"},
 		{"Example__W__untypedAttribute_pvalue_pout", "type", "Base::DataValue"},
+		{"Example__W__nestedUntypedPart_pvalue_pout", "type", "Parts::Part"},
+		{"Example__W__nestedUntypedAttribute_pvalue_pout", "type", "Base::DataValue"},
 	} {
 		t.Run(tc.element+"/"+tc.property, func(t *testing.T) {
 			resp := r.read(tc.element, tc.property)
