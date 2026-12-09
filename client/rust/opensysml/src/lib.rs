@@ -61,7 +61,8 @@ pub use document::{
     document_event_to_wire, DocumentEvent, DocumentForm, DocumentQueryResult, DocumentRow,
     DocumentState, DocumentValue, DocumentVerdict, ElementRef, ObjectRef, RenderCanvas, RenderEdge,
     RenderFrame, RenderGeometry, RenderNode, RenderNote, RenderPoint, RenderPort, RenderRow,
-    RenderSpan, RenderStyle, RenderViewCompartments, RenderViewPorts, RenderedView,
+    RenderSpan, RenderStyle, RenderViewCompartments, RenderViewPorts, RenderViewRoles,
+    RenderedView,
 };
 pub use edit::{
     ActionOptions, AppliedEdit, Body, CalcOptions, CommentOptions, ConnectionOptions,

@@ -56,7 +56,7 @@ func (r *Rendering) textWith(options Options) string {
 // textAndTree is textWith with the lines its node tree takes, which a
 // statement row's multi-line literal spans more than one of.
 func (r *Rendering) textAndTree(options Options) (string, TextLines) {
-	r = r.showing(options.Show)
+	r = r.sharingRoles(options.Roles).showing(options.Show)
 	if options.Compartments.automatic() {
 		r = foldCompartments(r, options.Compartments)
 	}

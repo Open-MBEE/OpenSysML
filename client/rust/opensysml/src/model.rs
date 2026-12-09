@@ -225,6 +225,27 @@ impl Model {
         self.connection
             .render_view_folded(self.hash(), view_name, ports, show, depth, compartments)
     }
+    /// Render a named view as `render_view_folded` does, drawing the actors and
+    /// subjects of cases as `roles` says.
+    pub fn render_view_with_roles(
+        &self,
+        view_name: &str,
+        ports: crate::document::RenderViewPorts,
+        show: &[&str],
+        depth: u32,
+        compartments: crate::document::RenderViewCompartments,
+        roles: crate::document::RenderViewRoles,
+    ) -> Result<crate::document::RenderedView, Error> {
+        self.connection.render_view_with_roles(
+            self.hash(),
+            view_name,
+            ports,
+            show,
+            depth,
+            compartments,
+            roles,
+        )
+    }
 
     /// Search every schedule of an action for a violated property, a deadlock, a
     /// failure or a divergent value, as `sysml -check-property` does.

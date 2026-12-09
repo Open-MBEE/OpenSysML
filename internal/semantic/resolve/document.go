@@ -92,7 +92,7 @@ func (r *Resolver) resolveNamespaceDecl(scope *symbols.Scope, decl ast.Node) boo
 		}
 		return true
 	case *ast.Alias:
-		r.ResolveQualified(scope, d.For)
+		r.resolveAliasFor(scope, d.For)
 		return true
 	case *ast.RelationshipMember:
 		// Both ends of a keyword-first relationship name elements, in the scope
@@ -1284,11 +1284,11 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 		return
 	case *ast.Package:
 		r.Leave()
-		r.resolveQualified(scope, qn, hide)
+		r.resolveStarted(scope, qn, hide)
 		return
 	default:
 		r.Leave()
-		r.resolveQualified(scope, qn, hide)
+		r.resolveStarted(scope, qn, hide)
 		return
 	}
 
@@ -1305,6 +1305,10 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 		var candidates []*symbols.Symbol
 		for _, parentSym := range parents {
 			sym, ok := r.featureOf(parentSym, featureName, walk)
+			// A start marker bears the name of the member it starts at, as the parent has it.
+			if ok {
+				sym, ok = r.startedMember(parentSym, sym, hide)
+			}
 			if !ok {
 				continue
 			}
@@ -1321,7 +1325,9 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 		if sym, ok := r.lookupContributedMember(owner, featureName, hide); ok &&
 			visibleAsInheritedMember(owner, sym) {
 			if sym, ok = r.inheritedAsFrom(owner, sym, hide); ok {
-				candidates = append(candidates, sym)
+				if sym, ok = r.startedMember(owner, sym, hide); ok {
+					candidates = append(candidates, sym)
+				}
 			}
 		}
 		if sym := r.preferRedefining(candidates); sym != nil {
@@ -1378,10 +1384,10 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 	if redefines {
 		// A redefinition target the generals lack is looked up from the enclosing
 		// namespace outward; the owning type's own scope is never consulted.
-		r.resolveQualified(scope.Parent(), qn, hide)
+		r.resolveStarted(scope.Parent(), qn, hide)
 		return
 	}
-	r.resolveQualified(scope, qn, hide)
+	r.resolveStarted(scope, qn, hide)
 }
 
 // resolveRedefinedChain resolves a redefinition target written as a feature

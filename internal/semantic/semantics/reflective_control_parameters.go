@@ -46,6 +46,9 @@ type controlParts struct {
 	// chain is the feature chain an assignment's target is written as, nil for a plain name.
 	chain    *ast.FeatureChainExpr
 	referent *ast.QualifiedName
+	// targetMembership is the Membership through which an assignment names the one feature its
+	// target writes, nil for a chain of several.
+	targetMembership *symbols.Symbol
 }
 
 // controlPartsOf are the parts of the control action sym, synthesized once per model so every
@@ -121,9 +124,10 @@ func (m *Model) controlPartsOf(sym *symbols.Symbol) *controlParts {
 			span = source.Span{Offset: d.Target.Span().Offset}
 		}
 		stated := span
-		if chain, ok := d.Target.(*ast.FeatureChainExpr); ok {
-			// The target a chain states is written where its operand is, as a terminate's occurrence.
-			base, parts.referent, stated, parts.chain = chain.Operand, chain.Member, chain.Operand.Span(), chain
+		if start, links := ast.TargetChain(d.Target); len(links) > 0 {
+			// The target a chain states is the expression it starts from, written where that is.
+			base, parts.referent, stated = start, links[len(links)-1], start.Span()
+			parts.chain, _ = d.Target.(*ast.FeatureChainExpr)
 		} else {
 			_, parts.referent, _ = expressionReference(d.Target)
 		}
@@ -136,6 +140,15 @@ func (m *Model) controlPartsOf(sym *symbols.Symbol) *controlParts {
 				part.Expr.Slot = slot
 			}
 			return part
+		}
+		if namesAssignmentTarget(d.Target) {
+			parts.targetMembership = &symbols.Symbol{
+				Kind:       symbols.SymbolRelationship,
+				DocName:    sym.DocName,
+				DeclSpan:   d.Target.Span(),
+				Visibility: sym.Visibility,
+				Implicit:   &symbols.ImplicitRelationship{Owner: sym, Form: symbols.ImplicitReferenceMembership, Slot: "ptarget"},
+			}
 		}
 		parts.startingAt = nested(target, "targetFeature")
 		parts.accessedFeature = nested(parts.startingAt, "accessedFeature")

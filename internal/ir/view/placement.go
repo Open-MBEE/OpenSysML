@@ -405,12 +405,12 @@ func (f *folder) rowsOf(node *Node) (kept, rows []*Node) {
 	return kept, rows
 }
 
-// row is the fold predicate: a stand-in or a member with a place of its own
-// or under it stays a node under every folding; the positioned folding folds
+// row is the fold predicate: a stand-in, a role several cases share or a member with a place of its
+// own or under it stays a node under every folding; the positioned folding folds
 // every other member, the automatic ones a usage (COMPMOST) or a port
 // (COMPTREE) with no definition or package under it.
 func (f *folder) row(child *Node) bool {
-	if child.StandIn || f.anyPlaced(child) {
+	if child.StandIn || child.shared || f.anyPlaced(child) {
 		return false
 	}
 	switch f.mode {

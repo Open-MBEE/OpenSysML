@@ -58,6 +58,14 @@ func (m *Model) statementNodes(sym *symbols.Symbol) []*symbols.Symbol {
 		if wrapper, ok := member.(*ast.Membership); ok {
 			member = wrapper.Member
 		}
+		if branch, ok := member.(*ast.IfBranchNode); ok && branch.Parameter() != nil && lookup != nil {
+			// A branch written as `action a { … }`, or as the `if` after `else`, is that element,
+			// which the conditional owns as it stands (SysML v2 § 8.2.2.17.7).
+			if written := m.writtenBranch(sym, lookup.ChildFor(branch), branch.Parameter()); written != nil {
+				out = append(out, written)
+				continue
+			}
+		}
 		if !IsStatementNode(member) || lookup != nil && lookup.MemberDeclaring(member) != nil {
 			// A bare assign, terminate or perform is the action usage the builder declares (statementNodeKind).
 			continue
@@ -95,6 +103,45 @@ func (m *Model) statementNodes(sym *symbols.Symbol) []*symbols.Symbol {
 	journal(m, m.statementSymbols, sym, sym.Decl)
 	m.statementSymbols[sym] = out
 	return out
+}
+
+// writtenBranch is the element a branch of the conditional owner is written as, scoped in the
+// branch's namespace and owned by the conditional: the action declared there, or the `if` synthesized.
+func (m *Model) writtenBranch(owner *symbols.Symbol, scope *symbols.Scope, written ast.Node) *symbols.Symbol {
+	if scope == nil {
+		return nil
+	}
+	if m.statementOwners == nil {
+		m.statementOwners = make(map[*symbols.Symbol]*symbols.Symbol)
+		m.statementScopes = make(map[*symbols.Scope]*symbols.Symbol)
+	}
+	node := scope.MemberDeclaring(written)
+	if node == nil {
+		if _, conditional := written.(*ast.IfActionNode); !conditional {
+			return nil
+		}
+		node = &symbols.Symbol{
+			Kind:       symbols.SymbolActionUsage,
+			Decl:       written,
+			DeclSpan:   written.Span(),
+			DocName:    owner.DocName,
+			Visibility: owner.Visibility,
+			OwnerScope: scope,
+			Scope:      scope.ChildFor(written),
+		}
+	}
+	journal(m, m.statementOwners, node, written)
+	m.statementOwners[node] = owner
+	return node
+}
+
+// isWrittenBranch reports whether sym is the element a branch of `if` is written as (ast.IfBranchNode.Parameter).
+func isWrittenBranch(sym *symbols.Symbol) bool {
+	if sym == nil || sym.Expr != nil || sym.Implicit != nil || sym.OwnerScope == nil {
+		return false
+	}
+	branch, ok := sym.OwnerScope.Node().(*ast.IfBranchNode)
+	return ok && branch.Parameter() == sym.Decl
 }
 
 // statementOwner is the owner the scope table cannot name: a synthesized node's
@@ -215,6 +262,10 @@ func (m *Model) statementScopeOwner(scope *symbols.Scope) *symbols.Symbol {
 				if branch.Scope == scope {
 					return branch
 				}
+				if branch.OwnerScope == scope && isWrittenBranch(branch) {
+					// The namespace of a branch written as an element is the conditional's.
+					return node
+				}
 			}
 		}
 	}
@@ -319,7 +370,10 @@ func (m *Model) statementOperands(sym *symbols.Symbol) []*symbols.Symbol {
 		}
 	case *ast.AssignmentActionNode:
 		// The value is that of the assignment's `replacementValues` parameter (controlPartsOf).
-		add("target", d.Target)
+		if !namesAssignmentTarget(d.Target) {
+			// A target naming one feature is a Membership the assignment owns (assignmentTargetMembership).
+			add("target", d.Target)
+		}
 	case *ast.TerminateStatement:
 		add("expression", d.Target)
 	case *ast.PerformActionNode:

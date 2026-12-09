@@ -48,8 +48,8 @@ func runRenderModeMisuse() string {
 		return "-render-run cannot be combined with -query"
 	case outputPath != "":
 		return "-render-run names each output path; do not combine it with -output"
-	case renderPalette != "" || renderStyle != "" || renderPorts != "" || renderLines != "" || renderDirection != "" || renderUnplaced != "" || renderCompartments != "":
-		return "-render-palette, -render-style, -render-ports, -render-lines, -render-direction, -render-unplaced and -render-compartments apply to model renderings, not -render-run"
+	case renderPalette != "" || renderStyle != "" || renderPorts != "" || renderLines != "" || renderDirection != "" || renderUnplaced != "" || renderCompartments != "" || renderRoles != "":
+		return "-render-palette, -render-style, -render-ports, -render-lines, -render-direction, -render-unplaced, -render-compartments and -render-roles apply to model renderings, not -render-run"
 	}
 	return ""
 }
