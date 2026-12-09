@@ -439,6 +439,11 @@
   (should (equal (sysml-test--filled "// one two\n// three four\npart p;\n" "one" 70)
                  "// one two three four\npart p;\n")))
 
+(ert-deftest sysml-mode-fills-one-list-item-of-line-notes ()
+  (should (equal (sysml-test--filled
+                  "// - Install the package now\n// - Restart Emacs\npart p;\n" "Install" 20)
+                 "// - Install the\n// package now\n// - Restart Emacs\npart p;\n")))
+
 (ert-deftest sysml-mode-fills-line-notes-with-their-own-marker ()
   (should (equal (sysml-test--filled
                   "/// one two three four five six seven\n/// eight nine\npart p;\n" "one" 30)

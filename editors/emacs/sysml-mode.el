@@ -457,8 +457,11 @@ clause whose keyword began a line above."
 (defconst sysml--comment-paragraph-separate "[ \t]*\\*?[ \t]*$"
   "Regexp matching a blank line, or one holding only the `*' prefix, of a comment.")
 
+(defconst sysml--list-mark "\\(?:[-+]\\|[0-9]+[.)]\\)[ \t]"
+  "Regexp matching the mark of a list item in a comment and the blank after it.")
+
 (defconst sysml--comment-paragraph-start
-  "[ \t]*\\*?[ \t]*\\(?:$\\|\\(?:[-+]\\|[0-9]+[.)]\\)[ \t]\\)"
+  (concat "[ \t]*\\*?[ \t]*\\(?:$\\|" sysml--list-mark "\\)")
   "Regexp matching a comment line that begins a paragraph: a blank or list item.")
 
 (defun sysml--comment-at-point ()
@@ -477,7 +480,7 @@ That is the comment the line starts in, else the first one opening on it."
   "Return the prefix of the comment line at point, with a list mark blanked.
 A leading `*' is the comment's decoration, so a space always follows it:
 a wrapped word starting with `/' must not close the comment."
-  (looking-at "\\([ \t]*\\)\\(\\*?\\)\\([ \t]*\\)\\(\\(?:[-+]\\|[0-9]+[.)]\\)[ \t]+\\)?")
+  (looking-at (concat "\\([ \t]*\\)\\(\\*?\\)\\([ \t]*\\)\\(" sysml--list-mark "[ \t]*\\)?"))
   (concat (match-string 1) (match-string 2)
           (if (and (equal (match-string 2) "*") (string-empty-p (match-string 3)))
               " "
@@ -546,22 +549,24 @@ only the `/*' or `*/' are left as they are; text keeps its `/*' and `*/'."
 Those are the notes alone on the lines around it; `fill-comment-paragraph'
 joins the ones with the same `//' or `///'.  A `//*' note on a neighbouring
 line is not one of them, and a note after another comment on its line is
-left as it is.  JUSTIFY is as for `fill-paragraph'."
+left as it is.  A list item begins a paragraph.  JUSTIFY is as for
+`fill-paragraph'."
   (save-excursion
     (goto-char opener)
-    (forward-line 0)
-    (when (eql (save-excursion (comment-search-forward (line-end-position) t)) opener)
-      (save-restriction
-        (narrow-to-region
-         (save-excursion
-           (when (sysml--line-note-line-p)
-             (while (and (zerop (forward-line -1)) (sysml--line-note-line-p)))
-             (unless (sysml--line-note-line-p) (forward-line)))
-           (point))
-         (save-excursion
-           (while (and (zerop (forward-line)) (sysml--line-note-line-p)))
-           (point)))
-        (fill-comment-paragraph justify)))))
+    (let ((paragraph-start (concat paragraph-start "\\|[ \t]*//+[ \t]*" sysml--list-mark)))
+      (forward-line 0)
+      (when (eql (save-excursion (comment-search-forward (line-end-position) t)) opener)
+        (save-restriction
+          (narrow-to-region
+           (save-excursion
+             (when (sysml--line-note-line-p)
+               (while (and (zerop (forward-line -1)) (sysml--line-note-line-p)))
+               (unless (sysml--line-note-line-p) (forward-line)))
+             (point))
+           (save-excursion
+             (while (and (zerop (forward-line)) (sysml--line-note-line-p)))
+             (point)))
+          (fill-comment-paragraph justify))))))
 
 (defun sysml--note-opener-p (opener)
   "Return non-nil if the `/*' at OPENER opens a `//*' note.

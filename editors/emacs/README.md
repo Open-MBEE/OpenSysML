@@ -209,8 +209,9 @@ on its line, to `fill-column`. In a `/* */` comment or `//* */` note, a paragrap
 ends at a blank line, a line holding only its `*` prefix, or a list item (`-`, `+`
 or `1.`). Wrapped lines take the `*` prefix of the comment's next line (or the
 hanging indent of the list item), and a `/*` or `*/` on a line of its own stays
-there. `//` notes are filled as notes, and code is never filled, nor is the body of
-a `rep` (or of any `language "..."`), which is text in that language.
+there. `//` notes are filled as notes, where a list item begins a paragraph too.
+Code is never filled, nor is the body of a `rep` (or of any `language "..."`),
+which is text in that language.
 
 On Emacs 31.1 and later, `M-x fill-paragraph` with an active region and
 `M-x fill-region` fill each comment paragraph in the region the same way and
