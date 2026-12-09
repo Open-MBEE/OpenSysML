@@ -726,7 +726,7 @@ func (fc *funcCompiler) compileForEach(s lower.Loop) (Stmt, error) {
 		return nil, fc.unsupported("a `for` loop declaring no iteration variable")
 	}
 	fc.c.collections = true
-	c, err := fc.compileExpr(s.Collection)
+	c, err := fc.compileExpr(s.CollectionSyntax())
 	if err != nil {
 		return nil, err
 	}

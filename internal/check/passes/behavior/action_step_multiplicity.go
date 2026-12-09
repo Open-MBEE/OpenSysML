@@ -204,16 +204,12 @@ func (c *actionStepMultiplicityChecker) checkDeclaredMultiplicity(node ast.Node,
 	if !ok || usage.Multiplicity == nil {
 		return
 	}
-	graph := &lower.ActionGraph{
-		Scope:          scope,
-		Multiplicities: map[ast.Node]*ast.Multiplicity{node: usage.Multiplicity},
-		Scopes:         map[ast.Node]*symbols.Scope{node: scope},
-	}
-	count, err := graph.StepCount(node, c.model)
+	graph, step := lower.DeclaredStep(usage, scope)
+	count, err := graph.StepCountOf(step, c.model)
 	if err != nil {
 		c.report(graph, err)
 	} else if count != 1 && !lower.IsPerformedActionUsage(usage) {
-		c.report(graph, graph.StepError(node, c.model, lower.StepMultiplicityUnsupportedCode,
+		c.report(graph, graph.StepErrorOf(step, c.model, lower.StepMultiplicityUnsupportedCode,
 			"the state entry, do, and exit performances have multiplicity [1]", nil))
 	}
 }
@@ -242,36 +238,34 @@ func (c *actionStepMultiplicityChecker) checkGraph(graph *lower.ActionGraph) {
 		return
 	}
 	c.visited[graph] = true
-	for _, node := range graph.Nodes {
-		if c.ctx.DownstreamOfFailure(node) {
+	ids := graph.NodeIDs()
+	for _, id := range ids {
+		if c.ctx.DownstreamOfFailure(graph.Provenance.Node(id)) {
 			continue
 		}
-		if !graph.HasStepMultiplicity(node, c.model) {
+		if !graph.HasStepMultiplicityOf(id, c.model) {
 			continue
 		}
-		if err := graph.CheckStep(node, c.model); err != nil {
+		if err := graph.CheckStepOf(id, c.model); err != nil {
 			c.report(graph, err)
 		}
-		for _, edge := range graph.Incoming(node) {
-			literal, guarded := edge.Guard.(*ast.LiteralBool)
-			if !guarded || literal.Value || edge.TargetMultiplicity == nil {
+		for _, edge := range graph.IncomingOf(id) {
+			if !edge.GuardedFalse() || !edge.CountsTarget() {
 				continue
 			}
-			count, err := graph.StepCount(node, c.model)
+			count, err := graph.StepCountOf(id, c.model)
 			if err != nil || count <= 1 {
 				continue
 			}
-			c.report(graph, graph.StepError(node, c.model, lower.StepOrderOpenCode,
-				"a false guard leaves the performances of the repeated step unordered with respect to its source", edge.Decl))
+			c.report(graph, graph.StepErrorOf(id, c.model, lower.StepOrderOpenCode,
+				"a false guard leaves the performances of the repeated step unordered with respect to its source", edge.Succession()))
 		}
 	}
-	for _, subflow := range graph.Subflows {
-		if subflow != nil {
+	for _, id := range ids {
+		if subflow := graph.SubflowOf(id); subflow != nil {
 			c.checkGraph(subflow.Graph)
 		}
-	}
-	for _, statements := range graph.Bodies {
-		for _, statement := range statements {
+		for _, statement := range graph.BodyOf(id) {
 			c.checkStatementGraphs(statement)
 		}
 	}
@@ -289,20 +283,7 @@ func (c *actionStepMultiplicityChecker) report(graph *lower.ActionGraph, err err
 		return
 	}
 	c.reported[stepErr.Node][stepErr.Code] = true
-	declaration := stepErr.Declaration
-	if declaration == nil && graph != nil {
-		multiplicity := graph.Multiplicities[stepErr.Node]
-		if multiplicity == nil {
-			multiplicity, _ = graph.StepMultiplicity(stepErr.Node, c.model)
-		}
-		if multiplicity != nil {
-			declaration = multiplicity
-		}
-	}
-	span := stepErr.Node.Span()
-	if declaration != nil {
-		span = declaration.Span()
-	}
+	span := graph.StepErrorSite(stepErr, c.model).Span()
 	c.diags = append(c.diags, diag.Diagnostic{
 		Severity: diag.SeverityWarning,
 		Span:     span,

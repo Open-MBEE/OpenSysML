@@ -641,7 +641,20 @@ step 8 deletes. The step is split into stacked pull requests:
   `frontend/engine`, `workspace/modelrt` and the two referees read no graph field and do not
   change.
 - **7f** (open). `translate/codegen` and `check/passes`, which the row does not list but which read the
-  same fields, so that step 8 is deletion and the forbidden edge only.
+  same fields, so that step 8 is deletion and the forbidden edge only. Neither takes an edge: the
+  code generator compiles expression syntax as `queryplan` does, and a check reports at
+  declarations. The code generator's refusal of a block's token flow (`compileSteps`) walks
+  `NodeIDs`, `BodyOf` and `EdgesOf` and asks `Waits`, `PassesValues`, `StatesMultiplicity` and
+  `Guarded`; it reads a statement's expression and declaration through the record (`Syntax`,
+  `ConditionSyntax`, `UntilSyntax`, `CollectionSyntax`, `Declared`). The step-multiplicity check
+  (`check/passes/behavior/action_step_multiplicity.go`) walks a flow, its nested flows and its
+  bodies by id (`HasStepMultiplicityOf`, `CheckStepOf`, `StepCountOf`, `IncomingOf`,
+  `GuardedFalse`, `StepErrorOf`), asks a performance no flow orders through `lower.DeclaredStep`
+  and no longer builds a graph by hand, and takes the declaration to report at from
+  `StepErrorSite`. A `StepMultiplicityError` still names its step by declaration, which is what
+  a diagnostic is reported at. The other passes read no graph: they call `lower`'s
+  declaration-signature helpers (`SendPayload`, `PseudostateMetadata`, `FeaturePath`, …), which
+  [open decision 9](#risks-and-open-decisions) leaves until after step 8.
 
 `docs/project/spec-compliance.md` does not move: no semantic rule changes. The documentation
 census (`make docs-counts`) is unaffected until step 8 renames the graph types, when

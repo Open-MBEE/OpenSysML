@@ -164,6 +164,39 @@ func (g *ActionGraph) CheckStepOf(id program.NodeID, model *semantics.Model) err
 	return g.CheckStep(g.Provenance.Node(id), model)
 }
 
+// DeclaredStep is a flow of the one step and the step's id in it, for asking the step
+// questions of a performance no flow orders: a state's entry, do or exit, a classifier behavior.
+func DeclaredStep(step *ast.Usage, scope *symbols.Scope) (*ActionGraph, program.NodeID) {
+	graph := &ActionGraph{
+		Scope:  scope,
+		Nodes:  []ast.Node{step},
+		Scopes: map[ast.Node]*symbols.Scope{step: scope},
+	}
+	if step.Multiplicity != nil {
+		graph.Multiplicities = map[ast.Node]*ast.Multiplicity{step: step.Multiplicity}
+	}
+	graph.assignIDs()
+	return graph, graph.ID[step]
+}
+
+// StepErrorOf is StepError for the node behind id.
+func (g *ActionGraph) StepErrorOf(id program.NodeID, model *semantics.Model, code, reason string, declaration ast.Node) *StepMultiplicityError {
+	return g.StepError(g.Provenance.Node(id), model, code, reason, declaration)
+}
+
+// StatesMultiplicity reports whether the node states how many times it is performed.
+func (g *ActionGraph) StatesMultiplicity(id program.NodeID) bool {
+	return g.Multiplicities[g.Provenance.Node(id)] != nil
+}
+
+// Waits reports whether a node of the flow accepts a message.
+func (g *ActionGraph) Waits() bool { return len(g.Accepts) > 0 }
+
+// PassesValues reports whether the flow binds or carries a value between the pins of its nodes.
+func (g *ActionGraph) PassesValues() bool {
+	return len(g.Bindings) > 0 || len(g.ValueBindings) > 0 || len(g.DataFlows) > 0
+}
+
 // MultiplicityTextOf is MultiplicityText of the node behind id.
 func (g *ActionGraph) MultiplicityTextOf(id program.NodeID, model *semantics.Model) string {
 	return g.MultiplicityText(g.Provenance.Node(id), model)
