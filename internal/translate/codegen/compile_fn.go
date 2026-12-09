@@ -557,14 +557,14 @@ func (fc *funcCompiler) projection(seq Var) Expr {
 // compileSampledDeclare declares an attribute holding a SampledFunction, which
 // must be taken by Sample right there: its domain and range become two locals.
 func (fc *funcCompiler) compileSampledDeclare(s lower.Declare) ([]Stmt, error) {
-	if s.Value == nil {
+	if s.Syntax() == nil {
 		return nil, fc.unsupported(fmt.Sprintf("attribute %s, a SampledFunction bound to no Sample", s.Name))
 	}
-	n, ok := fc.sampleCall(s.Value)
+	n, ok := fc.sampleCall(s.Syntax())
 	if !ok {
 		return nil, fc.unsupported(fmt.Sprintf("attribute %s, a SampledFunction bound to something other than `Sample(…)`", s.Name))
 	}
-	if u, isUsage := s.Node.(*ast.Usage); isUsage {
+	if u, isUsage := s.Declared().(*ast.Usage); isUsage {
 		if m, err := fc.multOf(u, s.Name); err != nil {
 			return nil, err
 		} else if m != MultOne {
