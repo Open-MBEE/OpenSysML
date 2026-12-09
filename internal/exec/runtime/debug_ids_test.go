@@ -214,3 +214,42 @@ func TestActionDebugByReference(t *testing.T) {
 		}
 	}
 }
+
+// A traversal inside a nested action names that action's flow, not the outer one.
+func TestNestedTraversalNamesTheNestedFlow(t *testing.T) {
+	ctx, sym := loadAction(t, `package test {
+		action Drive {
+			first start;
+			action prep { first begin; action warm; succession first begin then warm; }
+			done;
+			succession first start then prep;
+			succession first prep then done;
+		}
+	}`, "Drive")
+	exec, err := ctx.CreateActionExecutor(sym)
+	if err != nil {
+		t.Fatalf("CreateActionExecutor: %v", err)
+	}
+	exec.KeepTraversals(true)
+	if err := exec.RunToCompletion(); err != nil {
+		t.Fatalf("RunToCompletion: %v", err)
+	}
+	prep := NodeRef{Graph: exec.Graph(), ID: exec.Graph().ID[actionNodeNamed(t, exec, "prep")]}
+	nested := 0
+	for _, tr := range exec.Traversals() {
+		want := exec.Graph()
+		if len(tr.Within) > 0 {
+			nested++
+			if !slices.Equal(tr.Within, []NodeRef{prep}) {
+				t.Fatalf("traversal %+v ran within %+v, want prep", tr.Edge, tr.Within)
+			}
+			want = exec.Graph().SubflowOf(prep.ID).Graph
+		}
+		if tr.Flow != want || tr.Flow.Provenance.Node(tr.Edge.SourceID) != tr.Edge.Source || tr.Flow.Provenance.Node(tr.Edge.TargetID) != tr.Edge.Target {
+			t.Errorf("traversal %+v within %d action(s) names a flow that is not its own", tr.Edge, len(tr.Within))
+		}
+	}
+	if nested != 1 {
+		t.Errorf("%d traversals ran in prep's flow, want begin->warm alone", nested)
+	}
+}
