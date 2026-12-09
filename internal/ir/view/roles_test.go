@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -604,7 +605,6 @@ func TestSharedRolesFollowTheTypeRule(t *testing.T) {
 	import R::*;
 	part def Part; part zed : Missing;
 	metadata def staff :> Metaobjects::SemanticMetadata { :>> baseType = erin meta SysML::Usage; }
-	metadata def asUser :> Metaobjects::SemanticMetadata { :>> baseType = User meta SysML::Definition; }
 	metadata def member :> Metaobjects::SemanticMetadata { :>> baseType = alice meta SysML::Usage; }
 `
 	for _, row := range []struct {
@@ -666,7 +666,6 @@ func TestSharedRolesFollowTheTypeRule(t *testing.T) {
 		{"library type by two paths", "actor r : Parts::Part;", "actor r : Parts::Part;", 1},
 		{"none and the library type its kind gives it", "actor r;", "actor r : Parts::Part;", 1},
 		{"conjugate of a definition that has none, and the definition", "subject r : ~User;", "subject r : User;", 2},
-		{"semantic metadata with a definition for a base, which types no usage", "actor #asUser r;", "actor r;", 1},
 		{"subsetting by semantic metadata, and written", "actor #staff r;", "actor r :> erin;", 1},
 		{"subsetting by semantic metadata, and untyped", "actor #staff r;", "actor r;", 2},
 		{"valued and untyped", "actor r = erin;", "actor r;", 1},
@@ -754,4 +753,39 @@ func TestSharedRolesTellNamesakesOfUnnamedPackagesApart(t *testing.T) {
 		sharedRoleCount(t, "package P {\n\tpackage { part def User; use case def A { actor r : User; } }\n"+
 			"\tpackage { part def User; use case def B { actor r : User; } }\n}", 2, 2)
 	})
+}
+
+// What semantic metadata makes of a role's type is the model's to say: roles that write no typing are
+// one node exactly when the model gives them the same types.
+func TestSharedRolesAgreeWithTheModelOnSemanticMetadata(t *testing.T) {
+	const prelude = `package P {
+	part def User; part def Employee :> User; part alice : User; part erin : Employee;
+	metadata def asUser :> Metaobjects::SemanticMetadata { :>> baseType = User meta SysML::Definition; }
+	metadata def staff :> Metaobjects::SemanticMetadata { :>> baseType = erin meta SysML::Usage; }
+	metadata def member :> Metaobjects::SemanticMetadata { :>> baseType = alice meta SysML::Usage; }
+`
+	for _, row := range []struct{ name, a, b string }{
+		{"a definition for a base, and untyped", "actor #asUser r;", "actor r;"},
+		{"a definition for a base, and a subset of that definition's feature", "actor #asUser r;", "actor r :> alice;"},
+		{"a usage for a base, and that usage subset", "actor #staff r;", "actor r :> erin;"},
+		{"a usage for a base, and untyped", "actor #staff r;", "actor r;"},
+		{"usages of two types for bases", "actor #staff r;", "actor #member r;"},
+		{"a usage for a base, and a subset of its general's feature", "actor #staff r;", "actor r :> alice;"},
+		{"two usages for bases, and the narrower one", "actor #staff #member r;", "actor #staff r;"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			model := prelude + "\tuse case def A { " + row.a + " }\n\tuse case def B { " + row.b + " }\n}"
+			r, idx := loadSources(t, []string{"roles.sysml"}, [][]byte{[]byte(model)})
+			a, b := r.model.FeatureTypeSet(lookup(t, idx, "P::A::r")), r.model.FeatureTypeSet(lookup(t, idx, "P::B::r"))
+			alike := len(a) == len(b)
+			for _, typ := range a {
+				alike = alike && slices.Contains(b, typ)
+			}
+			want := 2
+			if alike {
+				want = 1
+			}
+			sharedRoleCount(t, model, want, 2)
+		})
+	}
 }
