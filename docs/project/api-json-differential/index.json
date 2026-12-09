@@ -1093,7 +1093,7 @@
       "pilotLibraryElements": 105691,
       "elements": {
         "matched": 129288,
-        "oursOnly": 10520,
+        "oursOnly": 10552,
         "pilotOnly": 19134,
         "pilotOnlyImplied": 0,
         "typeMismatch": 471
@@ -1170,7 +1170,7 @@
         "pilotLibraryElements": 2447,
         "elements": {
           "matched": 32947,
-          "oursOnly": 2323,
+          "oursOnly": 2331,
           "pilotOnly": 3375,
           "pilotOnlyImplied": 0,
           "typeMismatch": 1
@@ -1206,7 +1206,7 @@
         "pilotLibraryElements": 751,
         "elements": {
           "matched": 11090,
-          "oursOnly": 1126,
+          "oursOnly": 1146,
           "pilotOnly": 1509,
           "pilotOnlyImplied": 0,
           "typeMismatch": 0
@@ -1279,7 +1279,7 @@
         "pilotLibraryElements": 534,
         "elements": {
           "matched": 10041,
-          "oursOnly": 2359,
+          "oursOnly": 2363,
           "pilotOnly": 2877,
           "pilotOnlyImplied": 0,
           "typeMismatch": 110
