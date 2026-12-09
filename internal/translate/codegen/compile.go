@@ -793,22 +793,23 @@ func (fc *funcCompiler) compileSteps(block lower.Block) ([]Stmt, error) {
 	if graph == nil {
 		return fc.compileBlock(block.Statements)
 	}
-	if len(graph.Accepts) > 0 {
+	if graph.Waits() {
 		return nil, fc.unsupported("an accept, which waits for a message")
 	}
-	if len(graph.Bindings) > 0 || len(graph.ValueBindings) > 0 || len(graph.DataFlows) > 0 {
+	if graph.PassesValues() {
 		return nil, fc.unsupported("a flow between the pins of action nodes")
 	}
-	for i, node := range graph.Nodes {
-		if len(graph.Bodies[node]) == 0 {
+	ids := graph.NodeIDs()
+	for i, id := range ids {
+		if len(graph.BodyOf(id)) == 0 {
 			return nil, fc.unsupported("a node of a token flow that is no statement: a performed action or a control node")
 		}
-		if graph.Multiplicities[node] != nil {
+		if graph.StatesMultiplicity(id) {
 			return nil, fc.unsupported("an action node stating how many times it is performed")
 		}
-		for _, edge := range graph.Edges[node] {
-			next := i+1 < len(graph.Nodes) && edge.Target == graph.Nodes[i+1]
-			if !next || edge.Guard != nil || edge.Probability != nil || edge.Else || edge.Carries {
+		for _, edge := range graph.EdgesOf(id) {
+			next := i+1 < len(ids) && edge.TargetID == ids[i+1]
+			if !next || edge.Guarded() || edge.Probability != nil || edge.Else || edge.Carries {
 				return nil, fc.unsupported("a token flow ordering its steps other than as they are declared")
 			}
 		}
@@ -857,7 +858,7 @@ func (fc *funcCompiler) compileStmt(s lower.Statement) (Stmt, error) {
 		if b.sampled != nil {
 			return nil, fc.unsupported(fmt.Sprintf("assignment to %s, an attribute holding a SampledFunction", s.Target))
 		}
-		v, err := fc.compileExpr(s.Value)
+		v, err := fc.compileExpr(s.Syntax())
 		if err != nil {
 			return nil, err
 		}
@@ -870,7 +871,7 @@ func (fc *funcCompiler) compileStmt(s lower.Statement) (Stmt, error) {
 		}
 		return Assign{Name: s.Target, Range: b.r, Value: v}, nil
 	case lower.If:
-		cond, err := fc.compileBool(s.Condition, "condition of if", failStmtCondition("if"))
+		cond, err := fc.compileBool(s.ConditionSyntax(), "condition of if", failStmtCondition("if"))
 		if err != nil {
 			return nil, err
 		}
@@ -893,7 +894,7 @@ func (fc *funcCompiler) compileStmt(s lower.Statement) (Stmt, error) {
 	case lower.Loop:
 		return fc.compileLoop(s)
 	case lower.Return:
-		v, err := fc.compileExpr(s.Value)
+		v, err := fc.compileExpr(s.Syntax())
 		if err != nil {
 			return nil, err
 		}
@@ -924,7 +925,7 @@ func (fc *funcCompiler) compileStmt(s lower.Statement) (Stmt, error) {
 	case lower.Unsupported:
 		return nil, fc.unsupported(s.Description)
 	case lower.DeclareUsage:
-		if s.Node != nil && s.Node.Kind == ast.UsageCalc {
+		if u := s.Declared(); u != nil && u.Kind == ast.UsageCalc {
 			// A body-local calc is compiled where it is read or invoked.
 			return nil, nil
 		}
@@ -942,7 +943,7 @@ func (fc *funcCompiler) compileStmt(s lower.Statement) (Stmt, error) {
 // when it is declared `[1]` and initialized with a scalar: an unbound attribute
 // is null, and an initializer's shape is kept whatever the declaration says.
 func (fc *funcCompiler) compileDeclare(s lower.Declare) ([]Stmt, error) {
-	u, _ := s.Node.(*ast.Usage)
+	u, _ := s.Declared().(*ast.Usage)
 	var declared binding
 	if u != nil && inheritsShape(u) {
 		return nil, fc.unsupported(fmt.Sprintf("attribute %s redefines or subsets a feature, inheriting a shape it does not state", s.Name))
@@ -961,7 +962,7 @@ func (fc *funcCompiler) compileDeclare(s lower.Declare) ([]Stmt, error) {
 		case sampledFunctionType:
 			return fc.compileSampledDeclare(s)
 		case anythingType:
-			if s.Value == nil {
+			if s.Syntax() == nil {
 				return nil, fc.unsupported(fmt.Sprintf("attribute %s is typed by %s and has no value", s.Name, anythingType))
 			}
 		default:
@@ -971,10 +972,10 @@ func (fc *funcCompiler) compileDeclare(s lower.Declare) ([]Stmt, error) {
 			}
 			declared = fc.c.slotted(b, slot{key: fc.key, decl: u})
 		}
-	} else if _, ok := fc.sampleCall(s.Value); ok {
+	} else if _, ok := fc.sampleCall(s.Syntax()); ok {
 		return fc.compileSampledDeclare(s)
 	}
-	if s.Value == nil {
+	if s.Syntax() == nil {
 		if declared.t == TypeInvalid {
 			return nil, fc.unsupported(fmt.Sprintf("attribute %s has neither a type nor a value", s.Name))
 		}
@@ -984,7 +985,7 @@ func (fc *funcCompiler) compileDeclare(s lower.Declare) ([]Stmt, error) {
 		fc.env.bind(s.Name, declared)
 		return []Stmt{Declare{Name: s.Name, T: declared.t}}, nil
 	}
-	v, err := fc.compileExpr(s.Value)
+	v, err := fc.compileExpr(s.Syntax())
 	if err != nil {
 		return nil, err
 	}
@@ -1067,9 +1068,9 @@ func (fc *funcCompiler) compileLoop(s lower.Loop) (Stmt, error) {
 	}
 	// `loop { … } until c` keeps its post-condition in Condition; a `while`
 	// loop's optional `until` clause is in Until (see lower.Loop).
-	cond, until := s.Condition, s.Until
+	cond, until := s.ConditionSyntax(), s.UntilSyntax()
 	if s.Kind == ast.LoopUntil {
-		cond, until = nil, s.Condition
+		cond, until = nil, s.ConditionSyntax()
 	}
 	if cond == nil && until == nil {
 		return nil, fc.unsupported("a loop with neither a while nor an until condition")

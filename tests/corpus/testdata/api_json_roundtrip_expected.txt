@@ -271,6 +271,14 @@ stable	qvts/observatory/observatory.sysml
 stable	qvts/observatory/result.sysml
 stable	qvts/queries.sysml
 stable	rdf-interop-demo.sysml
+stable	refinery-flare-relief/behavior.sysml
+stable	refinery-flare-relief/components.sysml
+stable	refinery-flare-relief/requirements.sysml
+stable	refinery-flare-relief/sequence.sysml
+stable	refinery-flare-relief/system.sysml
+stable	refinery-flare-relief/types.sysml
+stable	refinery-flare-relief/use-cases.sysml
+stable	refinery-flare-relief/views.sysml
 stable	relay-probe-demo/mission.sysml
 stable	repl-behavioral-demo.sysml
 stable	run-timeline/run-timeline.sysml

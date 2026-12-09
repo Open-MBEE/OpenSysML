@@ -275,5 +275,38 @@ func (r Return) Syntax() ast.Node { return r.Value }
 // Syntax is the end's expression as written.
 func (e BindingEnd) Syntax() ast.Node { return e.Expr }
 
+// Syntax is the assigned expression as written.
+func (a Assign) Syntax() ast.Node { return a.Value }
+
+// Syntax is the declaration's value as written, nil for a declaration stating none.
+func (d Declare) Syntax() ast.Node { return d.Value }
+
+// Declared is the declaration the body-local feature was lowered from.
+func (d Declare) Declared() ast.Node { return d.Node }
+
+// Declared is the calc usage the block declares.
+func (d DeclareUsage) Declared() *ast.Usage { return d.Node }
+
+// ConditionSyntax is the conditional's condition as written.
+func (i If) ConditionSyntax() ast.Node { return i.Condition }
+
+// ConditionSyntax is the loop's condition as written, nil for none.
+func (l Loop) ConditionSyntax() ast.Node { return l.Condition }
+
+// UntilSyntax is a `while` loop's `until` condition as written, nil for none.
+func (l Loop) UntilSyntax() ast.Node { return l.Until }
+
+// CollectionSyntax is the collection a `for` loop iterates, as written.
+func (l Loop) CollectionSyntax() ast.Node { return l.Collection }
+
+// Guarded reports whether the succession states a guard.
+func (e ActionEdge) Guarded() bool { return e.Guard != nil }
+
+// GuardedFalse reports whether the succession's guard is written as the literal `false`.
+func (e ActionEdge) GuardedFalse() bool {
+	literal, ok := e.Guard.(*ast.LiteralBool)
+	return ok && !literal.Value
+}
+
 // Declared is the connector the binding was lowered from.
 func (b Binding) Declared() ast.Node { return b.Decl }
