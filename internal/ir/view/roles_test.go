@@ -603,6 +603,9 @@ func TestSharedRolesFollowTheTypeRule(t *testing.T) {
 	package S { public import R::*; }
 	import R::*;
 	part def Part; part zed : Missing;
+	metadata def staff :> Metaobjects::SemanticMetadata { :>> baseType = erin meta SysML::Usage; }
+	metadata def asUser :> Metaobjects::SemanticMetadata { :>> baseType = User meta SysML::Definition; }
+	metadata def member :> Metaobjects::SemanticMetadata { :>> baseType = alice meta SysML::Usage; }
 `
 	for _, row := range []struct {
 		name, a, b string
@@ -663,6 +666,10 @@ func TestSharedRolesFollowTheTypeRule(t *testing.T) {
 		{"library type by two paths", "actor r : Parts::Part;", "actor r : Parts::Part;", 1},
 		{"none and the library type its kind gives it", "actor r;", "actor r : Parts::Part;", 1},
 		{"conjugate of a definition that has none, and the definition", "subject r : ~User;", "subject r : User;", 2},
+		{"semantic metadata with a definition for a base, which types no usage", "actor #asUser r;", "actor r;", 1},
+		{"subsetting by semantic metadata, and written", "actor #staff r;", "actor r :> erin;", 1},
+		{"subsetting by semantic metadata, and untyped", "actor #staff r;", "actor r;", 2},
+		{"valued and untyped", "actor r = erin;", "actor r;", 1},
 		{"declared twice by a typing and its conjugate", "subject r : Plug, ~Plug;", "subject r : Plug;", 2},
 	} {
 		t.Run(row.name, func(t *testing.T) {
@@ -692,6 +699,9 @@ func TestSharedRolesFollowTheTypeRule(t *testing.T) {
 		{"redefined, the redefined typed by a general and its special", "actor r : User, Employee;", "actor :>> r;", 1},
 		{"redefined, the redefined a conjugate of a definition that has none", "subject r : ~User;", "subject :>> r;", 1},
 		{"redefined and subsetting a feature of the same type", "actor r : User, Employee;", "actor :>> r :> erin;", 2},
+		{"redefined with a value of a narrower type", "actor r : User, Employee;", "actor :>> r = erin;", 1},
+		{"redefined and narrowed by semantic metadata", "actor r : User;", "actor #staff :>> r;", 2},
+		{"redefined with semantic metadata of the same type", "actor r : User;", "actor #member :>> r;", 1},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			model := "package P {" + prelude + "\tuse case def A { " + row.base + " }\n\tuse case def B :> A { " + row.redefining + " }\n}"

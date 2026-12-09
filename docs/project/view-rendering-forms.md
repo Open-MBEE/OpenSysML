@@ -461,7 +461,9 @@ role that has the same set, in any order.
 A role that declares a type is told by what it declares even when it also subsets something
 narrower, so `actor r : User` and `actor r : User :> erin` are one node though `erin` is an
 `Employee`, and neither is one with `actor r : Employee`. A role that declares none and only
-redefines has the type of the role it redefines, exactly as that role is told. Any other role
+redefines has the type of the role it redefines, exactly as that role is told; it only redefines
+when the model gives it no other general, so one subsetting a feature by a clause or by the
+semantic metadata of a `#keyword` is not such a role. Any other role
 that declares none has the types KerML 1.0 §8.3.3.3 derives for it: those of what it subsets, so
 `actor user :> alice` and `actor user :> bob` are two nodes when `alice` and `bob` differ in type,
 `actor w : User` and `actor w :> alice` are one when `alice` is a `User`, and a role that redefines

@@ -285,11 +285,14 @@ func (r *Renderer) typeRole(node *Node, sym *symbols.Symbol) {
 func (r *Renderer) roleTyping(sym *symbols.Symbol, seen map[*symbols.Symbol]bool) *roleTyping {
 	role := &roleTyping{}
 	seen[sym] = true
-	narrows := false
-	for _, rel := range viewRelationshipsOf(sym) {
-		narrows = narrows || rel != nil && rel.Kind != ast.RelRedefines
-	}
 	redefined := r.model.DirectRedefinedFeatures(sym)
+	// Any general narrows it, written or implied by semantic metadata, but a redefined feature, its kind's and its value's.
+	narrows := false
+	kind := r.model.ImplicitGenerals(sym)
+	for _, general := range r.model.DirectSupertypes(sym) {
+		narrows = narrows || !slices.Contains(redefined, general) && !slices.Contains(kind, general) &&
+			general != r.model.FeatureValueGeneral(sym)
+	}
 	switch {
 	case r.statedTypes(role, sym):
 	case narrows || len(redefined) == 0:
