@@ -2,9 +2,9 @@
 
 A design for giving the lowered execution graphs their own identity, so that the runtime no
 longer depends on the lifetime or the shape of the syntax tree. Status: **in progress**; steps
-1–6 and 7a–7d are merged into `develop`, and the
-[migration stack](#migration-as-a-stack-of-pull-requests) lists what remains: 7e, 7f, 8, 9 and
-10. The change it describes is the
+1–6 and 7a–7e are merged into `develop`, and the
+[migration stack](#migration-as-a-stack-of-pull-requests) lists what remains: 7f, 8, 9 and 10.
+The change it describes is the
 [roadmap](../project/roadmap.md)'s "an execution-owned IR" item under package layering; the
 layering it completes is in [the architecture](architecture.md#architecture-layers), and the
 executor it changes underneath is described in [the action executor](design/action-executor.md).
@@ -626,7 +626,7 @@ step 8 deletes. The step is split into stacked pull requests:
   (`frontend/lsp/debug.go`). In `queryplan`, `declaredResult` reads a calc's result through
   `Return.Syntax` and `BindingEnd.Syntax`; the query compiler (`columns.go`, `navigation.go`)
   compiles expression syntax into a plan, so the tree is its input as it is `lower`'s.
-- **7e** (open). `doc/queryexec`, `frontend/lsp/debug.go`, `frontend/grpc`, `frontend/repl`,
+- **7e** (merged, #2982). `doc/queryexec`, `frontend/lsp/debug.go`, `frontend/grpc`, `frontend/repl`,
   `frontend/engine`, `workspace/modelrt`, `tools/referee/{fuml,pssm}`, `examples/runtime-demo`,
   without an edge: each still parses and resolves source. They read a run by id: the executors
   answer the active configuration, the state stack, a pause, a breakpoint and a fired transition
