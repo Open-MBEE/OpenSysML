@@ -2,9 +2,9 @@
 
 A design for giving the lowered execution graphs their own identity, so that the runtime no
 longer depends on the lifetime or the shape of the syntax tree. Status: **in progress**; steps
-1–6 and 7a–7d are merged into `develop`, and the
-[migration stack](#migration-as-a-stack-of-pull-requests) lists what remains: 7e, 7f, 8, 9 and
-10. The change it describes is the
+1–6 and 7a–7e are merged into `develop`, and the
+[migration stack](#migration-as-a-stack-of-pull-requests) lists what remains: 7f, 8, 9 and 10.
+The change it describes is the
 [roadmap](../project/roadmap.md)'s "an execution-owned IR" item under package layering; the
 layering it completes is in [the architecture](architecture.md#architecture-layers), and the
 executor it changes underneath is described in [the action executor](design/action-executor.md).
@@ -626,8 +626,20 @@ step 8 deletes. The step is split into stacked pull requests:
   (`frontend/lsp/debug.go`). In `queryplan`, `declaredResult` reads a calc's result through
   `Return.Syntax` and `BindingEnd.Syntax`; the query compiler (`columns.go`, `navigation.go`)
   compiles expression syntax into a plan, so the tree is its input as it is `lower`'s.
-- **7e** (open). `doc/queryexec`, `frontend/lsp/debug.go`, `frontend/grpc`, `frontend/repl`,
-  `frontend/engine`, `workspace/modelrt`, `tools/referee/{fuml,pssm}`, `examples/runtime-demo`.
+- **7e** (merged, #2982). `doc/queryexec`, `frontend/lsp/debug.go`, `frontend/grpc`, `frontend/repl`,
+  `frontend/engine`, `workspace/modelrt`, `tools/referee/{fuml,pssm}`, `examples/runtime-demo`,
+  without an edge: each still parses and resolves source. They read a run by id: the executors
+  answer the active configuration, the state stack, a pause, a breakpoint and a fired transition
+  by `StateID`, `VertexRef` and `lower.FlowNode` beside the declaration-typed accessors
+  (`exec/runtime/debug_ids.go`), a `Traversal` names the flow of its succession, and a
+  transition's trigger and guard are read from the record (`Trigger.Event`, `Guarded`). The
+  debugger keys its breakpoints by id and locates through the id-typed locator methods alone, so
+  the declaration-typed ones are deleted. The declaration-typed executor accessors stay until
+  step 8: the runtime's own tests still call them. What remains in these packages by syntax is
+  input, not a graph read: an expression a prompt or request states is parsed and handed to
+  `Eval`, `ExpressionReader` is the parser seam, and the fUML referee lowers a declaration.
+  `frontend/engine`, `workspace/modelrt` and the two referees read no graph field and do not
+  change.
 - **7f** (open). `translate/codegen` and `check/passes`, which the row does not list but which read the
   same fields, so that step 8 is deletion and the forbidden edge only.
 

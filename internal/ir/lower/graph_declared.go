@@ -101,6 +101,9 @@ func (t *EntryTransition) TargetVertex() (program.VertexRef, string) {
 	return program.StateVertex(t.TargetID), siteName(t.Target)
 }
 
+// Guarded reports whether the transition states a guard.
+func (t *Transition) Guarded() bool { return t.Guard != nil }
+
 // GuardAt is where the transition's guard was written, the zero Extent for none.
 func (t *Transition) GuardAt() Extent { return extentOf(t.Guard) }
 
