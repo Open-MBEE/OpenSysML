@@ -188,6 +188,8 @@ type Resolver struct {
 	enumResults map[enumResult]keptMembers
 	enumCut     int
 	Diagnostics []Diagnostic
+	// Unhinted leaves the suggestions out of unresolved-reference diagnostics, for a caller that reads none.
+	Unhinted bool
 	// quiet is nonzero while a lookup is made on behalf of a semantic query
 	// rather than a reference in the document being resolved.
 	quiet int
