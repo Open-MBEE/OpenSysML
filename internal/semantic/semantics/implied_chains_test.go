@@ -65,6 +65,24 @@ func TestControlNodeSuccessionsSubsetTheNodeLinkChain(t *testing.T) {
 	}
 }
 
+func TestWrittenNodeLinkChainIsNotImpliedAgain(t *testing.T) {
+	m, root := buildModelWithLibraryNamedKind(t, "c.sysml", source.KindSysML, `package P {
+	action ctl {
+		action a; action b;
+		decide d;
+		succession s :> d.outgoingHBLink first d then a;
+		succession r first d then b;
+	}
+}`)
+	m.IncludeImpliedRelationships()
+	if chains := m.impliedPositionalChains(nestedSym(t, root, "P::ctl::s")); len(chains) != 0 {
+		t.Errorf("a succession that writes the chain d.outgoingHBLink is implied %d more", len(chains))
+	}
+	if chains := m.impliedPositionalChains(nestedSym(t, root, "P::ctl::r")); len(chains) != 1 {
+		t.Errorf("a succession that writes no chain is implied %d, want 1", len(chains))
+	}
+}
+
 func TestTransitionPayloadSubsetsTheTriggerPayloadChain(t *testing.T) {
 	m, root := buildModelWithLibraryNamedKind(t, "c.sysml", source.KindSysML, `package P {
 	attribute def Sig;

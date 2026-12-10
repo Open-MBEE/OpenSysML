@@ -1,6 +1,11 @@
 package semantics
 
-import "github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+import (
+	"slices"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+)
 
 const (
 	controlsFQN         = "Actions::Action::controls"
@@ -37,7 +42,7 @@ type positionalLinks struct {
 func (m *Model) positionalChainLinks(sym *symbols.Symbol) []positionalLinks {
 	var out []positionalLinks
 	add := func(constraint string, constrained, first, last *symbols.Symbol) {
-		if first != nil && last != nil {
+		if first != nil && last != nil && !m.writesChain(sym, first, last) {
 			out = append(out, positionalLinks{
 				positionalChain: positionalChain{constraint: constraint, constrained: constrained},
 				links:           []*symbols.Symbol{first, last},
@@ -61,4 +66,12 @@ func (m *Model) positionalChainLinks(sym *symbols.Symbol) []positionalLinks {
 		}
 	}
 	return out
+}
+
+// writesChain reports whether sym's declaration specializes the chain of links itself: the constraint is then met as written.
+func (m *Model) writesChain(sym *symbols.Symbol, links ...*symbols.Symbol) bool {
+	return slices.ContainsFunc(RelationshipsOf(sym), func(rel *ast.Relationship) bool {
+		return rel != nil && GeneralizationKind(rel.Kind) &&
+			slices.EqualFunc(m.ChainTargetPath(sym, rel.Kind, rel.Target), links, symbols.SameElement)
+	})
 }
