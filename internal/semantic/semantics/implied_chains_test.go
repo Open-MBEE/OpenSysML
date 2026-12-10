@@ -183,3 +183,30 @@ func TestControlNodeSubsettingEntailsControls(t *testing.T) {
 		}
 	}
 }
+
+func TestUnnamedControlNodeSuccessionsSubsetTheNodeLinkChain(t *testing.T) {
+	m, root := buildModelWithLibraryNamedKind(t, "c.sysml", source.KindSysML, `package P {
+	action top {
+		action x; action y; action z;
+		first start;
+		then merge;
+		then x;
+		then decide;
+			if true then y;
+			else z;
+		then fork;
+			then y;
+			then z;
+	}
+}`)
+	m.IncludeImpliedRelationships()
+	got := positionalChainLinks(m, nestedSym(t, root, "P::top"))
+	// An unnamed node has no qualified name: the chain is known by its library link.
+	if chains := got["checkDecisionNodeOutgoingSuccessionSpecialization"]; len(chains) != 3 ||
+		slices.ContainsFunc(chains, func(links []string) bool { return len(links) != 2 || links[1] != outgoingHBLinkFQN }) {
+		t.Errorf("successions leaving the unnamed decision node subset %v, want three chains ending at %s", chains, outgoingHBLinkFQN)
+	}
+	if chains := got["checkMergeNodeIncomingSuccessionSpecialization"]; len(chains) != 1 || len(chains[0]) != 2 || chains[0][1] != incomingHBLinkFQN {
+		t.Errorf("successions entering the unnamed merge node subset %v, want one chain ending at %s", chains, incomingHBLinkFQN)
+	}
+}
