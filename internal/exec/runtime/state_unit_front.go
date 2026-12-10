@@ -50,7 +50,7 @@ func (e *StateExecutor) entryTransitionEffectHead(owner ast.Node, entry *lower.E
 
 // stateName is the state's name, qualified by its region where another region's state shares it.
 func (e *StateExecutor) stateName(state *ast.StateNode) string {
-	if region := e.graph.RegionOf[state]; region != nil && region.Name != "" && e.nameShared(state) {
+	if region := e.regionOf(state); region != nil && region.Name != "" && e.nameShared(state) {
 		return region.Name + "." + state.Name
 	}
 	return state.Name
@@ -66,12 +66,12 @@ func (e *StateExecutor) vertexName(node ast.Node) string {
 
 // entryIsUnit: every visible state's entry is a unit; a hidden owner's only when it performs.
 func (e *StateExecutor) entryIsUnit(state *ast.StateNode) bool {
-	return !e.graph.HiddenStates[state] || len(e.behaviorsOf(state).Entry) > 0
+	return !e.hidden(state) || len(e.behaviorsOf(state).Entry) > 0
 }
 
 // exitIsUnit is entryIsUnit for leaving state.
 func (e *StateExecutor) exitIsUnit(state *ast.StateNode) bool {
-	return !e.graph.HiddenStates[state] || len(e.behaviorsOf(state).Exit) > 0
+	return !e.hidden(state) || len(e.behaviorsOf(state).Exit) > 0
 }
 
 // silentEntry reports whether entering state performs no behavior: nothing a
@@ -85,7 +85,7 @@ func (e *StateExecutor) silentEntry(state *ast.StateNode) bool {
 // the pool's order, so it is drawn even when the state performs nothing.
 func (e *StateExecutor) entryHead(state *ast.StateNode, leaf bool) unitHead {
 	var body ast.Node
-	if parent := e.graph.ParentState[state]; parent != nil {
+	if parent := e.parentOf(state); parent != nil {
 		body = parent
 	}
 	return unitHead{label: e.entryLabel(state), at: state, site: e.bodySite(body), silent: !leaf && e.silentEntry(state)}
@@ -98,7 +98,7 @@ func (e *StateExecutor) bodySite(body ast.Node) string {
 	case *ast.StateNode:
 		return enteringWherePrefix + body.Name
 	case *ast.StateRegion:
-		if owner := e.graph.RegionOwner[body]; owner != nil {
+		if owner := e.regionOwner(body); owner != nil {
 			return enteringWherePrefix + owner.Name
 		}
 	}
@@ -755,8 +755,10 @@ func (f *unitFront) labels(ready []*unitQueue) []string {
 
 // nameShared reports whether a state of another region bears this state's name.
 func (e *StateExecutor) nameShared(state *ast.StateNode) bool {
-	for other, region := range e.graph.RegionOf {
-		if other != state && other.Name == state.Name && region != e.graph.RegionOf[state] {
+	own := e.graph.StateRegion(e.stateID(state))
+	for _, id := range e.graph.StateIDs() {
+		other := e.stateDecl(id)
+		if region := e.graph.StateRegion(id); region != 0 && other != state && other.Name == state.Name && region != own {
 			return true
 		}
 	}
