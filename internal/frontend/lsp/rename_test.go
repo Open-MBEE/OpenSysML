@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strings"
 	"testing"
@@ -407,27 +408,31 @@ package P {
 }
 
 // A bundled library file is not the workspace's to rename in: a position in
-// one is refused, whatever the name there resolves to.
+// one is refused as a document the workspace does not hold.
 func TestPrepareRenameRefusesABundledLibraryFile(t *testing.T) {
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
-	u := libraryURI(scalarValuesName)
-	lib := ws.LibraryDocument(scalarValuesName)
+	got, err := s.PrepareRename(context.Background(), &protocol.PrepareRenameParams{
+		TextDocumentPositionParams: libraryPosition(t, ws, scalarValuesName, "ScalarValue specializes"),
+	})
+	if want := fmt.Sprintf("no document %q", scalarValuesName); err == nil || err.Error() != want {
+		t.Fatalf("PrepareRename in a bundled library file answers %+v, %v; want the error %s", got, err, want)
+	}
+}
+
+// libraryPosition is the position of anchor in the named bundled library file.
+func libraryPosition(t *testing.T, ws *model.Workspace, name, anchor string) protocol.TextDocumentPositionParams {
+	t.Helper()
+	lib := ws.LibraryDocument(name)
 	if lib == nil {
-		t.Fatalf("no bundled %s", scalarValuesName)
+		t.Fatalf("no bundled %s", name)
 	}
-	src := lib.Content
-	offset := strings.Index(string(src), "ScalarValue")
+	offset := strings.Index(string(lib.Content), anchor)
 	if offset < 0 {
-		t.Fatal("no ScalarValue in the bundled file")
+		t.Fatalf("no %q in %s", anchor, name)
 	}
-	pos := positionsFor(src).position(offset)
-	if got, err := s.PrepareRename(context.Background(), &protocol.PrepareRenameParams{
-		TextDocumentPositionParams: protocol.TextDocumentPositionParams{
-			TextDocument: protocol.TextDocumentIdentifier{URI: u},
-			Position:     pos,
-		},
-	}); err == nil {
-		t.Fatalf("PrepareRename in a bundled library file answers %+v, want an error", got)
+	return protocol.TextDocumentPositionParams{
+		TextDocument: protocol.TextDocumentIdentifier{URI: libraryURI(name)},
+		Position:     positionsFor(lib.Content).position(offset),
 	}
 }
