@@ -897,15 +897,14 @@ func (s *session) failed() error {
 	return s.failure
 }
 
-// kill closes the engine's standard input, gives it grace to end, then ends it and its
-// children and waits for it.
+// kill closes the engine's standard input, gives it grace to end, then ends it and the
+// children it left, and waits for it.
 func (s *session) kill(grace time.Duration) {
 	defer s.tree.release()
 	_ = s.stdin.Close()
 	if grace > 0 {
 		select {
 		case <-s.waited:
-			return
 		case <-time.After(grace):
 		}
 	}

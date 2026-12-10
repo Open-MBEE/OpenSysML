@@ -16,10 +16,30 @@ import (
 // Ending a session ends the engine's children with it: a child that outlived the engine
 // would keep the engine's standard output open, so the output ending shows that none did.
 func TestSessionEndEndsTheEnginesChildren(t *testing.T) {
-	name, args, childLines := "sh", []string{"-c", "sleep 300 & echo started; wait"}, 0
+	unix, windows := []string{"-c", "sleep 300 & echo started; wait"}, []string{"/c", "echo started & ping -n 300 127.0.0.1"}
+	endsTheEnginesChildren(t, unix, windows, func(s *session) { s.end(errors.New("the test ends the session")) })
+}
+
+// An engine that ends by itself when its plan closes its input leaves no child behind.
+func TestSessionCloseEndsTheChildrenOfAnEngineThatExited(t *testing.T) {
+	unix := []string{"-c", "sleep 300 & echo started; read line; exit 0"}
+	windows := []string{"/c", "echo started & start /b ping -n 300 127.0.0.1 & set /p line= & exit /b 0"}
+	endsTheEnginesChildren(t, unix, windows, func(s *session) {
+		s.close()
+		if s.exit != nil {
+			t.Errorf("the engine did not end by itself: %v", s.exit)
+		}
+	})
+}
+
+// endsTheEnginesChildren runs a shell as an engine with a child, ends its session and
+// requires the engine's standard output to end.
+func endsTheEnginesChildren(t *testing.T, unix, windows []string, end func(*session)) {
+	t.Helper()
+	name, args, childLines := "sh", unix, 0
 	if runtime.GOOS == "windows" {
 		// ping writes as it starts, so its first line shows the child is running.
-		name, args, childLines = "cmd", []string{"/c", "echo started & ping -n 300 127.0.0.1"}, 1
+		name, args, childLines = "cmd", windows, 1
 	}
 	path, err := exec.LookPath(name)
 	if err != nil {
@@ -62,7 +82,7 @@ func TestSessionEndEndsTheEnginesChildren(t *testing.T) {
 		s.end(errors.New("the test gave up"))
 		t.Fatal("the engine's child did not start")
 	}
-	s.end(errors.New("the test ends the session"))
+	end(s)
 	select {
 	case err := <-over:
 		if err != nil {
