@@ -1215,6 +1215,12 @@ func (ec *exprChecker) checkFeatureBinding(scope *symbols.Scope, arg ast.Node, f
 		}
 	} else {
 		for _, value := range written {
+			if got := ec.elementPrim(scope, value); want != semantics.PrimUnknown && got != semantics.PrimUnknown {
+				if !bindable(value, got, want) {
+					ec.errorCode(codeConstructorArgument, value.Span(), "%s of %s expects %s, found %s", feature.Name, typ.Name, want, got)
+				}
+				continue
+			}
 			ec.checkObjectBinding(value, value.Span(), ec.argumentTypeSymbols(scope, value), wants, feature, typ)
 		}
 	}
@@ -1317,6 +1323,21 @@ func (ec *exprChecker) checkObjectBinding(value ast.Node, at source.Span, gots, 
 		}
 		ec.errorCode(codeConstructorArgument, at, "%s of %s is typed by %s; cannot bind a value of type %s", feature.Name, typ.Name, want.Name, typeNames(gots))
 	}
+}
+
+// elementPrim is the scalar type of one bound value: the one inferred for it, else that of a
+// cast's target. A `new T(…)` is exactly a T and is left to the check by type.
+func (ec *exprChecker) elementPrim(scope *symbols.Scope, value ast.Node) semantics.PrimType {
+	if ec.constructedTypeSymbol(scope, value) != nil {
+		return semantics.PrimUnknown
+	}
+	if got := ec.silent().commonElementType(scope, []ast.Node{value}); got != semantics.PrimUnknown {
+		return got
+	}
+	if cast, ok := value.(*ast.OperatorExpr); ok && cast.Operator == ast.OpAs {
+		return ec.model.PrimTypeOf(ec.argumentTypeSymbol(scope, value))
+	}
+	return semantics.PrimUnknown
 }
 
 // argumentTypeSymbols is argumentTypeSymbol as a list, empty for none.

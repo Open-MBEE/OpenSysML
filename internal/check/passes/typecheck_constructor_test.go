@@ -564,11 +564,15 @@ func TestConstructorOfLibraryTypeIsChecked(t *testing.T) {
 func TestConstructorCastAndConditionalArgumentsAreChecked(t *testing.T) {
 	const decls = `calc def SpecialCalc { return : Integer; } item def Holder { calc c : SpecialCalc[*]; } calc special : SpecialCalc;
 		item def Special :> Telemetry; item def Report { item src : Telemetry[*]; attribute code : Integer; }
+		attribute def Size :> Integer; attribute def Other :> String; item def Sized { attribute z : Size; }
 		item tm : Telemetry; item sp : Special; item base : Base; attribute text : String; attribute ratio : Real; attribute flag : Boolean; `
 	for _, send := range []string{
 		`new Report(base as Telemetry)`, `new Report((tm, sp as Telemetry))`, `new Report(code = ratio as Integer)`,
 		`new Report(if flag ? tm else sp)`, `new Report(if flag ? tm else null)`, `new Report(code = if flag ? 1 else 2)`,
 		`new Holder(if flag ? special else special)`,
+		// A scalar among them binds by its scalar type, as one bound alone does.
+		`new Size(if flag ? 4 else new Size(5))`, `new Size((4, new Size(5)))`, `new Size(4 as Natural)`,
+		`new Sized(4 as Natural)`, `new Sized(frames)`, `new Sized(if flag ? frames else new Size(5))`,
 	} {
 		if got := constructorDiags(t, constructorModel(decls+`send `+send+` to ground;`)); len(got) != 0 {
 			t.Errorf("%s: unexpected diagnostics: %+v", send, got)
@@ -588,7 +592,9 @@ func TestConstructorCastAndConditionalArgumentsAreChecked(t *testing.T) {
 		{`new Report(if flag ? (tm, ground) else tm)`, "ground", object + "Station"},
 		{`new Report(if flag ? tm else if flag ? tm else ground)`, "ground", object + "Station"},
 		{`new Report(if flag ? tm else text as String)`, "text as String", object + "String"},
-		{`new Report(code = if flag ? 1 else "a")`, `"a"`, "code of Report is typed by Integer; cannot bind a value of type String"},
+		{`new Report(code = if flag ? 1 else "a")`, `"a"`, "code of Report expects Integer, found String"},
+		{`new Report(code = if flag ? 1 else new Other("b"))`, `new Other("b")`, "code of Report is typed by Integer; cannot bind a value of type Other"},
+		{`new Sized(new Other("b"))`, `new Other("b")`, "z of Sized is typed by Size; cannot bind a value of type Other"},
 		{`new Holder(if flag ? special else 5)`, "5", expression + "Natural"},
 		{`new Holder(c = if flag ? 5 else special)`, "5", expression + "Natural"},
 	} {
