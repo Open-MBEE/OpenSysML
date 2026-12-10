@@ -822,6 +822,35 @@ func TestConstructorArgumentOfMutuallyComposedTypesTerminates(t *testing.T) {
 
 // A literal is exactly of its type, so an intersection one of whose types refuses it does too,
 // by constructor and by feature value; a value only declared a MyReal is left to evaluation.
+// A union or difference naming the intersection refuses the literal too; one with a type holding it does not.
+func TestLiteralIsRefusedByAUnionOrDifferenceOfAnIntersectionRefusingIt(t *testing.T) {
+	const src = `package P { private import ScalarValues::*;
+		datatype MyInt :> Integer; datatype MyReal :> Real; datatype MyStr :> String;
+		datatype IR :> MyInt, MyReal;
+		datatype Inter intersects MyInt, MyReal; datatype SubInter :> Inter;
+		datatype UI unions Inter, String; datatype DN differences Inter, MyStr;
+		datatype USub unions SubInter, Boolean;
+		datatype UR unions Inter, Real; datatype DR differences Real, MyStr;
+		feature ir : IR = 3;
+		feature a : UI = 2.5; feature b : DN = 2.5; feature c : USub = 2.5;
+		feature d : UR = 2.5; feature e : DR = 2.5; feature f : UI = "s";
+		feature g : UI = ir; feature h : USub = true; }`
+	var got []string
+	for _, d := range analyzeAll(t, "literal.kerml", src) {
+		if d.Severity == diag.SeverityError {
+			got = append(got, d.Message)
+		}
+	}
+	want := []string{
+		"cannot bind Rational value to a feature typed by UI",
+		"cannot bind Rational value to a feature typed by DN",
+		"cannot bind Rational value to a feature typed by USub",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 func TestLiteralIsRefusedByAnIntersectionOneTypeRefuses(t *testing.T) {
 	const src = `package P { private import ScalarValues::*;
 		datatype MyInt :> Integer; datatype MyReal :> Real;

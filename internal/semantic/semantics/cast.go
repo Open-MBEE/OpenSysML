@@ -28,8 +28,8 @@ func (m *Model) ClassifiesTypes(types []*symbols.Symbol, target *symbols.Symbol)
 	return m.classifiesTypes(types, target, nil)
 }
 
-// ClassifiesExact reports how target classifies a value exactly a typ, as a literal is: a
-// narrower target holds it only where every type it or a supertype intersects may (KerML 1.1 §8.4.3).
+// ClassifiesExact reports how target classifies a value exactly a typ, as a literal is: a narrower
+// target holds it only where what it or a supertype is composed of may (KerML 1.1 §8.4.3).
 func (m *Model) ClassifiesExact(typ, target *symbols.Symbol) TypeClassification {
 	return m.classifiesExact(typ, target, map[*symbols.Symbol]bool{})
 }
@@ -45,6 +45,17 @@ func (m *Model) classifiesExact(typ, target *symbols.Symbol, reading map[*symbol
 			if m.classifiesExact(typ, operand, reading) == ClassifiesNone {
 				return ClassifiesNone
 			}
+		}
+		// A difference holds only values of its first type, a union only those of a type it unions.
+		refuses := func(operand *symbols.Symbol) bool {
+			return m.classifiesExact(typ, operand, reading) == ClassifiesNone
+		}
+		differences, unions := m.DifferencingTypes(general), m.UnioningTypes(general)
+		allRefuse := len(unions) > 0 && !slices.ContainsFunc(unions, func(operand *symbols.Symbol) bool {
+			return !refuses(operand)
+		})
+		if allRefuse || (len(differences) > 0 && refuses(differences[0])) {
+			return ClassifiesNone
 		}
 	}
 	return verdict
