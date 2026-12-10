@@ -2,6 +2,7 @@ package grpc
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -128,4 +129,67 @@ func impliedRedefinedFeatures(r *elementPropertiesReader, id string) []string {
 		redefined = append(redefined, elementNames(r.property(redefinition.GetElement().GetId(), "redefinedFeature").Values)...)
 	}
 	return redefined
+}
+
+// The parameters a message's events redefine are the library's, whatever a workspace package named Flows declares.
+func TestElementPropertiesAMessageEventRedefinesTheLibraryParameterBesideAWorkspaceFlows(t *testing.T) {
+	r := parseForElementProperties(t, messageLibraryEndsModel+`
+package Flows {
+    part def Message { part sourceEvent; part targetEvent; }
+}`)
+	r.implied = true
+	for id, want := range map[string]string{
+		"P__Vehicle__msg_pend0": "Flows::Message::sourceEvent",
+		"P__Vehicle__msg_pend1": "Flows::Message::targetEvent",
+	} {
+		var names, metaclasses []string
+		for _, redefinition := range r.property(id, "ownedRedefinition").Values {
+			for _, feature := range r.property(redefinition.GetElement().GetId(), "redefinedFeature").Values {
+				names = append(names, feature.GetElement().GetQualifiedName())
+				metaclasses = append(metaclasses, feature.GetElement().GetMetaclass())
+			}
+		}
+		// The library's parameter is an event occurrence usage; the workspace's namesake is a part.
+		if !slices.Equal(names, []string{want}) || !slices.Equal(metaclasses, []string{"EventOccurrenceUsage"}) {
+			t.Errorf("%s redefines %v (%v), want the library's %s alone", id, names, metaclasses, want)
+		}
+	}
+}
+
+// A message specializing another has that message for its general, so its events redefine the general's
+// events rather than the parameters of Flows::Message past it (KerML checkFeatureParameterRedefinition).
+func TestElementPropertiesASpecializingMessageEventRedefinesTheGeneralsEvent(t *testing.T) {
+	r := parseForElementProperties(t, `package I {
+    item def Sig;
+    part def Sys {
+        part a; part b; part c;
+        message base of Sig from a to b;
+        message sub :> base from b to c;
+    }
+    part def Sys2 :> Sys { message redef :>> base from b to a; }
+}`)
+	r.implied = true
+	for id, want := range map[string]string{
+		"I__Sys__base_pend0":   "Flows::Message::sourceEvent",
+		"I__Sys__base_pend1":   "Flows::Message::targetEvent",
+		"I__Sys__sub_pend0":    "I::Sys::base::sourceEvent",
+		"I__Sys__sub_pend1":    "I::Sys::base::targetEvent",
+		"I__Sys2__redef_pend0": "I::Sys::base::sourceEvent",
+		"I__Sys2__redef_pend1": "I::Sys::base::targetEvent",
+	} {
+		if got := impliedRedefinedFeatures(r, id); !slices.Equal(got, []string{want}) {
+			t.Errorf("%s redefines %v, want %s", id, got, want)
+		}
+	}
+	for _, message := range []string{"I__Sys__sub", "I__Sys2__redef"} {
+		var events []string
+		for _, name := range elementNames(r.property(message, "feature").Values) {
+			if strings.HasSuffix(name, "::sourceEvent") || strings.HasSuffix(name, "::targetEvent") {
+				events = append(events, name)
+			}
+		}
+		if len(events) != 2 {
+			t.Errorf("%s has the events %v among its features, want its own two alone", message, events)
+		}
+	}
 }

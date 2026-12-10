@@ -55,8 +55,8 @@ func (m *Model) writtenRedefinedFeatures(sym *symbols.Symbol) []*symbols.Symbol 
 	return append(out, m.namedArgumentRedefinitions(sym)...)
 }
 
-// messageEventFQNs are the parameters of Flows::Message a message's `from` and `to` events redefine.
-var messageEventFQNs = [2]string{"Flows::Message::sourceEvent", "Flows::Message::targetEvent"}
+// messageEventNames are the parameters of Flows::Message a message's `from` and `to` events redefine, by position.
+var messageEventNames = [2]string{"sourceEvent", "targetEvent"}
 
 // messageEventIndex is 0 for the `from` event of a message and 1 for its `to` event; ok is
 // false for any other symbol.
@@ -74,14 +74,49 @@ func messageEventIndex(sym *symbols.Symbol) (i int, ok bool) {
 	return 0, false
 }
 
-// messageEventRedefinitions returns the Flows::Message parameter a message's `from` or `to`
-// event redefines, sourceEvent or targetEvent (SysML 8.4.12.2; KerML checkFeatureParameterRedefinition).
+// messageEventRedefinitions returns what a message's `from` or `to` event redefines: the event at its position
+// in each general of the message, Flows::Message's sourceEvent or targetEvent where the message specializes no
+// other (SysML 8.4.12.2; KerML checkFeatureParameterRedefinition).
 func (m *Model) messageEventRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
 	i, ok := messageEventIndex(sym)
-	if !ok || m.resolver == nil || m.resolver.Index() == nil {
+	if !ok {
 		return nil
 	}
-	return m.resolver.Index().LookupQualified(messageEventFQNs[i])
+	owner := sym.OwnerScope.Owner()
+	if owner == nil {
+		return nil
+	}
+	generals := slices.Clone(m.DirectSupertypes(owner))
+	for _, implied := range m.ImplicitSubsettings(owner) {
+		if implied != nil && !slices.Contains(generals, implied) {
+			generals = append(generals, implied)
+		}
+	}
+	var out []*symbols.Symbol
+	for _, general := range generals {
+		// A general another one specializes is redundant (KerML §8.4.2): the event of the more specific is the one redefined.
+		if slices.ContainsFunc(generals, func(other *symbols.Symbol) bool { return other != general && m.Conforms(other, general) }) {
+			continue
+		}
+		if found := m.messageEventAt(general, i); found != nil && found != sym && !slices.Contains(out, found) {
+			out = append(out, found)
+		}
+	}
+	return out
+}
+
+// messageEventAt is the event at position i of a general of a message: the one the general states itself,
+// else the one it has as a member under the parameter's name.
+func (m *Model) messageEventAt(general *symbols.Symbol, i int) *symbols.Symbol {
+	if general.Scope != nil {
+		for _, member := range general.Scope.AllMembers() {
+			if at, ok := messageEventIndex(member); ok && at == i {
+				return member
+			}
+		}
+	}
+	found, _ := m.LookupMember(general, messageEventNames[i])
+	return found
 }
 
 // flowFeatureRedefinitions returns the library features a flow's payload and the features its
