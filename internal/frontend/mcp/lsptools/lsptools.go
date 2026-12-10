@@ -339,7 +339,7 @@ func (h *Host) replace(ctx context.Context, name, text string) error {
 	version := int32(doc.Version + 1) // #nosec G115 -- document versions are small counters
 	return h.Server.DidChange(ctx, &protocol.DidChangeTextDocumentParams{
 		TextDocument:   protocol.VersionedTextDocumentIdentifier{TextDocumentIdentifier: protocol.TextDocumentIdentifier{URI: uri.File(name)}, Version: version},
-		ContentChanges: []protocol.TextDocumentContentChangeEvent{&protocol.TextDocumentContentChangePartial{Range: fullRange(doc.Content), Text: text}},
+		ContentChanges: []protocol.TextDocumentContentChangeEvent{&protocol.TextDocumentContentChangeWholeDocument{Text: text}},
 	})
 }
 
