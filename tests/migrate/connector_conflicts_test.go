@@ -57,3 +57,41 @@ func TestConnectorEndpointConflicts(t *testing.T) {
 		})
 	}
 }
+
+func TestIDLessConnectorConflictAttribution(t *testing.T) {
+	data, err := os.ReadFile("testdata/connector-conflicts/connector.xmi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := strings.NewReplacer("PART", "_b", "PATH", "_a", ` xmi:id="_connector"`, "").Replace(string(data))
+	start := strings.Index(input, "   <ownedConnector")
+	end := strings.Index(input[start:], "</ownedConnector>") + start + len("</ownedConnector>")
+	first := strings.NewReplacer(`name="wire"`, `name="consistent"`, `_source`, `_first_source`, `_target`, `_first_target`, `partWithPort="_b"`, `partWithPort="_a"`).Replace(input[start:end])
+	input = input[:start] + first + "\n" + input[start:]
+	result, err := migrate.Migrate("connectors.xmi", []byte(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := 0
+	for _, entry := range result.Report.Entries {
+		if entry.ID != "" {
+			continue
+		}
+		if strings.HasSuffix(entry.Name, "consistent") || strings.HasSuffix(entry.Name, "wire") {
+			found++
+			conflict := strings.HasSuffix(entry.Name, "wire")
+			if strings.Contains(entry.Note, "conflicting connector end") != conflict {
+				t.Errorf("wrong attribution: %+v", entry)
+			}
+			if !conflict && entry.Verdict != migrate.Mapped {
+				t.Errorf("consistent connector verdict: %+v", entry)
+			}
+			if conflict && entry.Verdict != migrate.Approximated {
+				t.Errorf("verdict: %+v", entry)
+			}
+		}
+	}
+	if found != 2 {
+		t.Fatalf("found %d connector entries", found)
+	}
+}

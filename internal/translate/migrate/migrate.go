@@ -559,6 +559,8 @@ type migration struct {
 	// indexed locates each element's report entry by id, so an element that
 	// several writers account for is reported once.
 	indexed map[string]int
+	// reportEntries locates ID-less elements by source identity.
+	reportEntries map[*sysmlv1.Element]int
 	// verdicts is each reported element's verdict, kept per element: indexed
 	// cannot hold two elements sharing an id, an empty one included.
 	verdicts map[*sysmlv1.Element]Verdict
@@ -737,6 +739,10 @@ func (m *migration) add(e *sysmlv1.Element, v Verdict, target, note string) {
 		m.verdicts[e] = en.Verdict
 		return
 	}
+	if m.reportEntries == nil {
+		m.reportEntries = map[*sysmlv1.Element]int{}
+	}
+	m.reportEntries[e] = len(m.report.Entries)
 	m.indexed[e.ID] = len(m.report.Entries)
 	m.report.Entries = append(m.report.Entries, Entry{
 		ID: e.ID, Kind: kindOf(e), Name: qualifiedName(e), Target: target, Verdict: v, Note: joinNotes(note, renamed),
@@ -1665,6 +1671,9 @@ func (m *migration) note(e *sysmlv1.Element, note string) {
 // when approximate says so; an element not yet reported keeps the note until add reports it.
 func (m *migration) annotate(e *sysmlv1.Element, note string, approximate bool) {
 	i, ok := m.indexed[e.ID]
+	if e.ID == "" {
+		i, ok = m.reportEntries[e]
+	}
 	if !ok {
 		p := m.pending[e]
 		if p == nil {
