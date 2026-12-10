@@ -30,6 +30,7 @@ import {
   seedModel,
   seedName,
   seededView,
+  spliced,
   type ImportInto,
   type ImportReport,
 } from "./importdiagram";
@@ -115,6 +116,9 @@ async function listViews(client: LanguageClient, uri: string, output: vscode.Out
   return { declared: declaredViewEntries(listing), pseudo: pseudoViewEntries(listing.pseudoViews) };
 }
 
+/** The scheme of the documents an import preview shows as what the import would write. */
+const IMPORT_PREVIEW_SCHEME = "opensysml-import-preview";
+
 /**
  * DiagramPanels owns the diagram webviews: one per document and view, drawn from
  * the server's rendering of it and redrawn when the server says it went stale.
@@ -124,6 +128,9 @@ export class DiagramPanels implements vscode.Disposable {
   private readonly panels = new Map<string, DiagramPanel>();
   private readonly moves = new Map<DiagramPanel, Promise<void>>();
   private readonly disposables: vscode.Disposable[] = [];
+  /** What each open import preview proposes, by the URI of its side of the diff. */
+  private readonly proposals = new Map<string, string>();
+  private previews = 0;
   private readonly dismissals: Dismissals;
   private readonly chosenViews: ChosenViews;
   private notification: vscode.Disposable | undefined;
@@ -142,6 +149,7 @@ export class DiagramPanels implements vscode.Disposable {
     this.disposables.push(
       vscode.commands.registerCommand("opensysml.openDiagram", (target?: unknown) => this.open(target)),
       vscode.commands.registerCommand("opensysml.exportDiagram", (target?: unknown) => this.export(target)),
+      vscode.workspace.registerTextDocumentContentProvider(IMPORT_PREVIEW_SCHEME, { provideTextDocumentContent: (uri) => this.proposals.get(uri.toString()) ?? "" }),
       vscode.commands.registerCommand("opensysml.importDiagram", (target?: unknown) => this.importDiagram(target)),
       vscode.commands.registerCommand("opensysml.diagram.popOut", (target?: unknown) => this.popOut(target)),
       vscode.window.onDidChangeTextEditorSelection((event) => {
@@ -622,56 +630,101 @@ export class DiagramPanels implements vscode.Disposable {
     return report;
   }
 
-  // importModel also declares the shapes and lines drawn in the file, shown in the Refactor Preview first
-  // and written only when the user applies it there. Undefined when the failure was already shown.
+  // importModel also declares the shapes and lines drawn in the file, shown as a diff first and written
+  // whole only when the user applies it. Undefined when the failure was already shown.
   private async importModel(client: LanguageClient, document: vscode.Uri, file: vscode.Uri, into: ImportInto): Promise<ImportReport | undefined> {
     const plan = (view?: string) => client.sendRequest<ImportDiagramResult>(IMPORT_DIAGRAM_METHOD, authoringParams(document.toString(), file.fsPath, into, view));
-    let result: ImportDiagramResult;
+    let seed: string | undefined;
+    let applied = false;
     try {
       // An exported file says which view it draws; one drawn from scratch is asked about only once that fails.
-      result = await plan().catch(async (unnamed: unknown) => {
-        const view = await this.drawnView(client, document, basename(file));
-        if (view === undefined) {
+      const result = await plan().catch(async (unnamed: unknown) => {
+        const drawn = await this.drawnView(client, document, basename(file));
+        if (drawn === undefined) {
           throw unnamed;
         }
-        return plan(view);
+        seed = drawn.seed;
+        return plan(drawn.view);
       });
+      if (importReport(basename(file), result).applies) {
+        const planned = await client.protocol2CodeConverter.asWorkspaceEdit(result.edit as ProtocolWorkspaceEdit);
+        applied = await this.previewed(planned, basename(file), `${authoredSummary(result)} into ${result.view}`);
+      }
+      return authoringReport(basename(file), result, applied);
     } catch (error) {
       void vscode.window.showErrorMessage(`Cannot import ${basename(file)}: ${errorMessage(error)}`);
       return undefined;
-    }
-    let applied = false;
-    if (importReport(basename(file), result).applies) {
-      const planned = await client.protocol2CodeConverter.asWorkspaceEdit(result.edit as ProtocolWorkspaceEdit);
-      const metadata: vscode.WorkspaceEditEntryMetadata = {
-        needsConfirmation: true,
-        label: `Import ${basename(file)}`,
-        description: `${authoredSummary(result)} into ${result.view}`,
-      };
-      const previewed = new vscode.WorkspaceEdit();
-      for (const [changed, edits] of planned.entries()) {
-        previewed.set(changed, edits.map((edit): [vscode.TextEdit, vscode.WorkspaceEditEntryMetadata] => [edit, metadata]));
+    } finally {
+      if (seed !== undefined && !applied) {
+        await this.unseed(document, seed);
       }
-      applied = await vscode.workspace.applyEdit(previewed);
     }
-    return authoringReport(basename(file), result, applied);
+  }
+
+  // previewed shows each file the planned edit changes beside what the edit makes of it, and applies the
+  // edit whole once the user says so. It throws when a file changed while the preview was open.
+  private async previewed(planned: vscode.WorkspaceEdit, file: string, summary: string): Promise<boolean> {
+    const shown: { document: vscode.TextDocument; version: number; proposed: vscode.Uri }[] = [];
+    try {
+      for (const [changed, edits] of planned.entries()) {
+        const document = await vscode.workspace.openTextDocument(changed);
+        const splices = edits.map((edit) => ({ start: document.offsetAt(edit.range.start), end: document.offsetAt(edit.range.end), text: edit.newText }));
+        const proposed = vscode.Uri.from({ scheme: IMPORT_PREVIEW_SCHEME, path: changed.path, query: String(++this.previews) });
+        this.proposals.set(proposed.toString(), spliced(document.getText(), splices));
+        shown.push({ document, version: document.version, proposed });
+        await vscode.commands.executeCommand("vscode.diff", changed, proposed, `${basename(changed)} ← ${file}`, { preview: false });
+      }
+      const answer = await vscode.window.showQuickPick(
+        [
+          { label: "Apply", detail: `Write ${summary}`, apply: true },
+          { label: "Discard", detail: "Write nothing", apply: false },
+        ],
+        { title: `Import ${file}?`, placeHolder: "The diff shows what the import writes", ignoreFocusOut: true },
+      );
+      if (!answer?.apply) {
+        return false;
+      }
+      const stale = shown.find((entry) => entry.document.version !== entry.version);
+      if (stale) {
+        throw new Error(`${basename(stale.document.uri)} changed while the import was previewed; import it again`);
+      }
+      return await vscode.workspace.applyEdit(planned);
+    } finally {
+      const previews = new Set(shown.map((entry) => entry.proposed.toString()));
+      const tabs = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => tab.input instanceof vscode.TabInputTextDiff && previews.has(tab.input.modified.toString()));
+      await vscode.window.tabGroups.close(tabs);
+      for (const preview of previews) {
+        this.proposals.delete(preview);
+      }
+    }
+  }
+
+  // unseed empties a document again when the package it was seeded with is still all it holds.
+  private async unseed(document: vscode.Uri, seed: string): Promise<void> {
+    const text = await vscode.workspace.openTextDocument(document);
+    if (text.getText() !== seed) {
+      return;
+    }
+    const emptied = new vscode.WorkspaceEdit();
+    emptied.delete(document, new vscode.Range(new vscode.Position(0, 0), text.positionAt(seed.length)));
+    await vscode.workspace.applyEdit(emptied);
   }
 
   // drawnView is the view a page that records none is drawn into: the document's one drawable view, the user's
-  // pick among several, or the view of the package an empty document is offered. Undefined when there is none.
-  private async drawnView(client: LanguageClient, document: vscode.Uri, file: string): Promise<string | undefined> {
+  // pick among several, or the view of the package an empty document is seeded with. Undefined when there is none.
+  private async drawnView(client: LanguageClient, document: vscode.Uri, file: string): Promise<{ view: string; seed?: string } | undefined> {
     const { declared, failed } = await listViews(client, document.toString(), this.output);
     if (failed) {
       return undefined;
     }
     const drawable = declared.filter((entry) => entry.supported);
     if (drawable.length === 1) {
-      return drawable[0].value;
+      return { view: drawable[0].value };
     }
     if (drawable.length > 1) {
       const items = drawable.map((entry) => ({ label: entry.label, entry }));
       const picked = await vscode.window.showQuickPick(items, { title: `${file} names no view. Import it into which view of ${basename(document)}?`, matchOnDetail: true });
-      return picked?.entry.value;
+      return picked && { view: picked.entry.value };
     }
     const text = await vscode.workspace.openTextDocument(document);
     if (text.getText().trim() !== "") {
@@ -685,9 +738,10 @@ export class DiagramPanels implements vscode.Disposable {
     if (name === undefined) {
       return undefined;
     }
-    const seed = new vscode.WorkspaceEdit();
-    seed.insert(document, new vscode.Position(0, 0), seedModel(name.trim()));
-    return (await vscode.workspace.applyEdit(seed)) ? seededView(name.trim()) : undefined;
+    const seed = seedModel(name.trim());
+    const seeding = new vscode.WorkspaceEdit();
+    seeding.replace(document, new vscode.Range(new vscode.Position(0, 0), text.positionAt(text.getText().length)), seed);
+    return (await vscode.workspace.applyEdit(seeding)) ? { view: seededView(name.trim()), seed } : undefined;
   }
 
   // exportedView is the view to export when no panel shows one: the document's sole drawable view, the

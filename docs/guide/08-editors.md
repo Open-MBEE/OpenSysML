@@ -318,12 +318,12 @@ takes `structure` (`-import-structure` on the command line) to let the file auth
 Asked for *Model and layout* instead, `SysML: Import from draw.io…` is that authoring import: a shape labelled `«part» engine` or `part def Engine` becomes a declaration,
 owned by the shape it is drawn inside, a line between two shapes a `connection` (or the kind its
 label states, as `«interface» fuel`), and an element whose cells you deleted from an exported file
-is deleted. Nothing is written straight away: the planned edit opens in the Refactor Preview as a
-diff of each file, and is applied or discarded there. The file can be one *Export Diagram* wrote,
+is deleted. Nothing is written straight away: each file the import would change opens as a diff
+against what it would become, and one prompt applies the whole import or discards it. The file can be one *Export Diagram* wrote,
 or one drawn in draw.io from scratch. A drawing from scratch records no view, so it is drawn into
 the document's one drawable view, or the one you pick among several, and deletes nothing; into an
 empty document the command first writes a package you name and a `structure` view exposing
-everything in it, so a new `.sysml` file and a sketch are enough to start. On the command line the
+everything in it (taken back if you discard the import), so a new `.sysml` file and a sketch are enough to start. On the command line the
 same is `sysml model.sysml -import-diagram sketch.drawio -import-structure -view Rover::structure -dry-run`.
 
 ## Emacs

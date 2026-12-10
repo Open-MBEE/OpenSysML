@@ -661,7 +661,7 @@ and Jupyter `%import-diagram`) opts in to
 authoring, through the same model editor every other edit goes through. The file need not be an
 export: a one-page file drawn in draw.io from scratch records no view, so the import is told the
 view it draws (`-view`, `view`), declares what the page draws and deletes nothing. In VS Code,
-*Import from draw.io…* offers this import as *Model and layout*, shown in the Refactor Preview before anything is written:
+*Import from draw.io…* offers this import as *Model and layout*, shown as a diff to apply or discard whole before anything is written:
 
 | Drawn in draw.io | Model edit |
 |---|---|

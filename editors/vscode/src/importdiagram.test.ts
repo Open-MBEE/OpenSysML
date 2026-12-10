@@ -14,6 +14,7 @@ import {
   seedModel,
   seedName,
   seededView,
+  spliced,
 } from "./importdiagram";
 import type { ImportDiagramResult } from "./protocol";
 
@@ -163,4 +164,15 @@ test("the seeded package is suggested from the file's name only when that is a n
 test("the command offers the layout first, then the model with it", () => {
   assert.deepEqual(IMPORT_SCOPES.map((scope) => scope.value), ["layout", "model"]);
   assert.match(IMPORT_SCOPES[1].detail, /previewed/);
+});
+
+test("a preview is the text with every planned range replaced, whatever order they come in", () => {
+  const text = "package P {\n}\n";
+  assert.equal(spliced(text, []), text);
+  const edits = [
+    { start: 12, end: 12, text: "\tpart b;\n" },
+    { start: 0, end: 9, text: "package Q" },
+    { start: 12, end: 12, text: "\tpart c;\n" },
+  ];
+  assert.equal(spliced(text, edits), "package Q {\n\tpart b;\n\tpart c;\n}\n");
 });

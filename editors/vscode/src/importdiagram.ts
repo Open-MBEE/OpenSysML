@@ -83,6 +83,19 @@ export function authoredSummary(result: ImportDiagramResult): string {
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : (parts[0] ?? "");
 }
 
+/** spliced is `text` with each range of offsets replaced, as one edit of non-overlapping ranges makes of it. */
+export function spliced(text: string, edits: readonly { start: number; end: number; text: string }[]): string {
+  // Equal starts keep their order, so two insertions at one place read in the order given.
+  const ordered = edits.map((edit, index) => ({ edit, index })).sort((a, b) => a.edit.start - b.edit.start || a.index - b.index);
+  let out = "";
+  let at = 0;
+  for (const { edit } of ordered) {
+    out += text.slice(at, edit.start) + edit.text;
+    at = Math.max(at, edit.end);
+  }
+  return out + text.slice(at);
+}
+
 /**
  * authoringReport describes an authoring import of `file` once its preview is settled: refused, nothing to
  * apply, discarded by the user (`applied` false) or written, with what was left alone.
