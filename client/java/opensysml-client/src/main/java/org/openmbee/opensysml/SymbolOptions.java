@@ -1,5 +1,6 @@
 package org.openmbee.opensysml;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -11,8 +12,44 @@ import java.util.Objects;
  *     reported (a symbol's id, a child's, a member's) rather than resolving it from the root
  *     namespace; a declared name still comes first
  * @param lookup what the string names; {@link Lookup#EITHER} is the legacy form
+ * @param properties the metamodel properties to derive on the symbol, by their specification
+ *     names ({@code ownedMember}, {@code sourceFeature}); nothing is derived when empty
+ * @param includeImplied derive {@code properties} over the model with its implied relationships
+ * @param allSupertypes list every direct and indirect supertype in {@link Symbol#allSupertypes()}
  */
-public record SymbolOptions(boolean includeLibraryMembers, boolean byReportedId, Lookup lookup) {
+public record SymbolOptions(
+    boolean includeLibraryMembers,
+    boolean byReportedId,
+    Lookup lookup,
+    List<String> properties,
+    boolean includeImplied,
+    boolean allSupertypes) {
+  /**
+   * Creates the options, copying the property names.
+   *
+   * @param includeLibraryMembers whether to list the inherited standard-library members
+   * @param byReportedId whether the string is one the service reported
+   * @param lookup what the string names
+   * @param properties the metamodel properties to derive
+   * @param includeImplied whether to derive over the implied relationships too
+   * @param allSupertypes whether to list the supertype closure
+   */
+  public SymbolOptions {
+    Objects.requireNonNull(lookup, "lookup");
+    properties = List.copyOf(properties);
+  }
+
+  /**
+   * Options deriving nothing.
+   *
+   * @param includeLibraryMembers whether to list the inherited standard-library members
+   * @param byReportedId whether the string is one the service reported
+   * @param lookup what the string names
+   */
+  public SymbolOptions(boolean includeLibraryMembers, boolean byReportedId, Lookup lookup) {
+    this(includeLibraryMembers, byReportedId, lookup, List.of(), false, false);
+  }
+
   /**
    * Options of the legacy form, one string for either kind.
    *
@@ -49,7 +86,8 @@ public record SymbolOptions(boolean includeLibraryMembers, boolean byReportedId,
    * @return options with the choice
    */
   public SymbolOptions withLibraryMembers(boolean include) {
-    return new SymbolOptions(include, byReportedId, lookup);
+    return new SymbolOptions(
+        include, byReportedId, lookup, properties, includeImplied, allSupertypes);
   }
 
   /**
@@ -59,7 +97,8 @@ public record SymbolOptions(boolean includeLibraryMembers, boolean byReportedId,
    * @return options with the choice
    */
   public SymbolOptions byReportedId(boolean reported) {
-    return new SymbolOptions(includeLibraryMembers, reported, lookup);
+    return new SymbolOptions(
+        includeLibraryMembers, reported, lookup, properties, includeImplied, allSupertypes);
   }
 
   /**
@@ -70,6 +109,54 @@ public record SymbolOptions(boolean includeLibraryMembers, boolean byReportedId,
    */
   public SymbolOptions lookup(Lookup kind) {
     return new SymbolOptions(
-        includeLibraryMembers, byReportedId, Objects.requireNonNull(kind, "kind"));
+        includeLibraryMembers,
+        byReportedId,
+        Objects.requireNonNull(kind, "kind"),
+        properties,
+        includeImplied,
+        allSupertypes);
+  }
+
+  /**
+   * The same lookup, deriving the named metamodel properties on the symbol.
+   *
+   * @param names the properties' specification names
+   * @return the options
+   */
+  public SymbolOptions withProperties(List<String> names) {
+    return new SymbolOptions(
+        includeLibraryMembers, byReportedId, lookup, names, includeImplied, allSupertypes);
+  }
+
+  /**
+   * The same lookup, deriving its properties with or without the implied relationships. With
+   * properties named, including them needs {@link Capabilities#ELEMENT_PROPERTIES_IMPLIED}.
+   *
+   * @param implied whether to include the implied relationships
+   * @return the options
+   */
+  public SymbolOptions withImplied(boolean implied) {
+    return new SymbolOptions(
+        includeLibraryMembers, byReportedId, lookup, properties, implied, allSupertypes);
+  }
+
+  /**
+   * The same lookup, listing or leaving out every direct and indirect supertype.
+   *
+   * @param all whether to list the supertype closure
+   * @return the options
+   */
+  public SymbolOptions withAllSupertypes(boolean all) {
+    return new SymbolOptions(
+        includeLibraryMembers, byReportedId, lookup, properties, includeImplied, all);
+  }
+
+  /**
+   * Whether the lookup asks the service to derive anything.
+   *
+   * @return true when properties, implied relationships or the supertype closure are asked for
+   */
+  public boolean derives() {
+    return !properties.isEmpty() || includeImplied || allSupertypes;
   }
 }

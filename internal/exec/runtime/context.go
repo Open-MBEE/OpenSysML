@@ -243,6 +243,8 @@ type Context struct {
 
 	// maxIntegerBits bounds the magnitude, in bits, of one Integer a run computes.
 	maxIntegerBits int64
+	// unitSystem is the unit system computed quantities are reported in, none by default.
+	unitSystem semantics.UnitSystem
 
 	// freeInvocationFrames are the frames of returned calc invocations, kept so a
 	// recursion reuses storage rather than allocating per call.
@@ -268,6 +270,9 @@ type Context struct {
 
 	// probes is the number of probes under way; see beginProbe.
 	probes int
+	// identityScans counts the walks over every held identity made to release
+	// the ones a probe took (see holdsIdentityFrom); a probe that took none makes no walk.
+	identityScans int
 	// statementOrderSweep resolves statement-order choices locally while a probe
 	// enumerates the orders it can observe.
 	statementOrderSweep       *statementOrderSweep
@@ -795,6 +800,7 @@ func (s *idSequence) release(ctx *Context, id int64) {
 // holdsIdentityFrom reports whether an object, or a connector one set aside,
 // holds an identity at or past id.
 func (ctx *Context) holdsIdentityFrom(id int64) bool {
+	ctx.identityScans++
 	for _, r := range ctx.required {
 		if r.first+r.count > id {
 			if _, live := ctx.requiredOf(r.first); live {
@@ -1336,15 +1342,20 @@ func (ctx *Context) instanceRoom() error {
 
 // getInstance retrieves an instance by ID.
 func (ctx *Context) getInstance(id int64) (*Instance, bool) {
+	inst, err := ctx.Reach(id)
+	return inst, err == nil && inst != nil
+}
+
+// Reach is Instance saying why an object its id is reserved for could not be
+// made; neither an object nor an error means no object has the id.
+func (ctx *Context) Reach(id int64) (*Instance, error) {
 	if inst, ok := ctx.instances[id]; ok {
-		return inst, true
+		return inst, nil
 	}
 	if r, ok := ctx.requiredOf(id); ok {
-		if inst, err := ctx.requiredMember(r, id); err == nil {
-			return inst, true
-		}
+		return ctx.requiredMember(r, id)
 	}
-	return nil, false
+	return nil, nil
 }
 
 // registerInstance stores an instance in the registry.
@@ -1448,11 +1459,12 @@ func (ctx *Context) checkConstraintOn(sym *symbols.Symbol, scope *symbols.Scope,
 	// Evaluate every condition the constraint states, inherited ones included.
 	conds := ctx.conditionsOf(sym, members)
 	verdict, err := ctx.judgeVerdict(conditionCheck{
-		sym:      sym,
-		kind:     "constraint",
-		what:     "assertion",
-		self:     subject.instance,
-		bindings: mapFrame(bindings),
+		sym:  sym,
+		kind: "constraint",
+		what: "assertion",
+		self: subject.instance,
+		// The check is the constraint's evaluation, which a predicate declared in its body reads.
+		bindings: ownedFrame(ctx.predicateShapeOf(sym), bindings),
 		negated:  NegatedDecl(sym),
 	}, conds)
 	return ctx.checkResultOf(verdict.holds, subject), err

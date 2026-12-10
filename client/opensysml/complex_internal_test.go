@@ -41,6 +41,19 @@ func (o *oldCaller) instancePaths(context.Context, *pb.InstancePathsRequest) (*p
 
 func (o *oldCaller) close() error { return nil }
 
+func (o *oldCaller) getInstance(context.Context, *pb.GetInstanceRequest) (*pb.GetInstanceResponse, error) {
+	o.t.Fatal("GetInstance was sent to a service without instance_fetch")
+	return nil, nil
+}
+
+// GetInstance is refused before it leaves the client when the service lacks
+// the capability.
+func TestGetInstanceIsNotSentWithoutTheCapability(t *testing.T) {
+	c := &client{caller: &oldCaller{t: t}}
+	_, err := c.GetInstance(context.Background(), &Model{Hash: "h"}, ObjectRef{InstanceID: 1})
+	wantUnimplemented(t, "GetInstance", err)
+}
+
 // InstancePaths is refused before it leaves the client when the service lacks
 // instance_paths, as the other optional calls are.
 func TestInstancePathsIsNotSentWithoutTheCapability(t *testing.T) {

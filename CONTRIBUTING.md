@@ -458,6 +458,13 @@ and for the same reason provisions the corpora with `save: 'false'`, which resto
 and the apt archives of `poppler-utils` without saving one, and sets up Go with `cache: false` and Node with `package-manager-cache: false`. `tests/hygiene`
 walks every local action that job reaches and fails on a step that can save a cache.
 
+The derived-property differential's recorded pilot export (`build/pilot-apijson-record`, restored by
+the `pilot-apijson-record-` prefix) is saved on `develop` the same way: by the nightly oracle
+reproduction, which exports every root afresh, and by `.github/workflows/pilot-export-record.yml` on
+each push to `develop` that changes an input of a root's record key (the libraries, a corpus root or
+the script that provisions it, the errata, the pin or the bridge), which exports only the roots that push moved. Without the second
+a pull request exported every such root itself until the next night.
+
 Python packages are held to the same policy. No workflow or action runs `pip install` against PyPI:
 each names its pins to `.github/actions/pip-install` (`packages`, a pinned `requirements` file, or
 `projects`, whose build requirements and dependencies join the set without being installed), which
@@ -681,7 +688,9 @@ When a change needs documenting:
   label to the pull request. [.github/workflows/rebaseline.yml](.github/workflows/rebaseline.yml)
   merges `origin/develop` into the branch — the count baselines cell by cell
   (`tools/oracle/cellmerge`, the merge driver `./scripts/install-baseline-merge-driver.sh` configures
-  in a clone), taking `develop`'s side of the remaining conflicts confined to the
+  in a clone; the element-property agreement ratchets under
+  `tests/corpus/testdata/element_properties_agreement/` merge that way too, but are not a generated
+  path: a conflict in them fails the run, and `-update-agreement-ratchet` re-records them by hand), taking `develop`'s side of the remaining conflicts confined to the
   generated paths it lists (a conflict anywhere else fails the run) — keeps a merged api-json
   differential or derived census that its check reproduces against the recorded pilot side and
   re-records one that does not, re-runs every other recorder on the merged tree, refuses a movement the merge does not explain

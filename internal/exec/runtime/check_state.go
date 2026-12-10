@@ -714,7 +714,7 @@ func (s *stateSpeller) tokenCore(t Token) string {
 func (s *stateSpeller) edge(graph *lower.ActionGraph, edge lower.ActionEdge) string {
 	source := s.node(graph, edge.Source)
 	if graph != nil {
-		if i := slices.Index(graph.Edges[edge.Source], edge); i >= 0 {
+		if i := slices.Index(graph.EdgesOf(nodeID(graph, edge.Source)), edge); i >= 0 {
 			return fmt.Sprintf("%s/%d", source, i)
 		}
 	}

@@ -182,14 +182,12 @@ var impliedDifferenceReasons = map[string]string{
 		"the pilot states none for the value of a variable feature",
 	"lazy-operand": "the pilot owns the then and else operands of a conditional through a FeatureReferenceExpression referring to " +
 		"the written expression; the model holds the written expression as the operand, so the rows under it differ",
-	"sequence-nesting": "KerML 8.2.5.8.1: a sequence expression of more than two items nests, each ',' taking the rest as its second argument; " +
-		"the model holds one ',' expression over all the items, so the rows under the nested ones differ",
 	"loop-variable-subsetting": "the pilot has the variable of a for loop subset the loop's own seq parameter; no constraint states it: " +
 		"checkForLoopActionUsageVarRedefinition names Actions::ForLoopAction::var alone, which the library has subset ForLoopAction::seq",
 	"loop-variable-data-value": "checkFeatureDataValueSpecialization holds of a feature typed by a data type, the typed variable of a for loop included; " +
 		"the pilot states none of a loop variable",
 	"branch-action": "SysML.xtext ActionBodyParameter: an action written as the branch of a conditional is its thenClause or elseClause parameter; " +
-		"the model holds the branch as an action of its own owning the written one, as its default export writes it",
+		"the model has it subset Actions::actions beside redefining that parameter, and the pilot's export states the redefinition alone",
 	"binding-featuring": "the pilot states a featuring type for the binding connector of a feature reference, a result, a behavior invocation or a transition; " +
 		"checkConnectorTypeFeaturing implies only the defaultFeaturingType, which is null where no featuring type has every related feature featured within it",
 	"endless-connector": "the pilot has a binding connector or a succession written without ends specialize Links::links alone; " +
@@ -201,8 +199,6 @@ var impliedDifferenceReasons = map[string]string{
 	"trigger-receiver": "checkAcceptActionUsageReceiverBindingConnector (SysML Table 33) has an accept action own a BindingConnector between its " +
 		"receiver parameter and the receiver parameter of its TriggerInvocationExpression; the pilot adds one only to a trigger " +
 		"that owns a second parameter, which a trigger written `when`, `at` or `after` inherits instead, so its export states none",
-	"class-owned-step": "the model has a step a class owns subset Performances::Performance::enclosedPerformances; " +
-		"checkStepEnclosedPerformanceSpecialization holds of a step a behavior or a step owns, and the pilot states Performances::performances",
 	"receiver-invocation": "the pilot has an invocation reached through a receiver subset the chain it owns, a Feature subsetting Base::things; " +
 		"the model has such an invocation of a behavior bound to its result, and its result subset the chain, but not the invocation itself yet",
 	"typed-feature-base": "the test of a conditional or a loop redefines the library's ifTest, whileTest or untilTest, a feature typed by " +

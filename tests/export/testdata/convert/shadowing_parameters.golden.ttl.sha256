@@ -1,4 +1,4 @@
-sha256 e55ef92bc4cfeab6d1b644f307045cd98b81b10936be6775359e03784061340b bytes 240492 lines 4664
+sha256 361f745ed03bacf984661034f8837ccb894bceb0ced4e1a9a2619c32ed6bd320 bytes 246813 lines 4817
 @prefix elmt: <urn:sysmlv2:element:> .
 @prefix expr: <urn:opensysml:expr:> .
 @prefix json: <urn:sysmlv2:annotation:json:> .

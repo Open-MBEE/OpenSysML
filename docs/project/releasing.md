@@ -1295,7 +1295,7 @@ supplies `SONAR_TOKEN` (the same context `Open-MBEE/flexo-mms-layer1-service`
 uses, so no new credential is provisioned). It reads
 `sonar-project.properties` at the repository root and four coverage reports
 persisted to the workspace — `coverage.txt` from `go-coverage-merge`, which joins
-`go-coverage`'s eleven shards,
+`go-coverage`'s shards,
 `coverage-python.xml` from `python-test`, `coverage-node.lcov` from
 `node-test`, and JaCoCo's `jacoco.xml` per Java module — and it un-shallows the
 clone because SonarCloud needs full history for blame and new-code detection.
@@ -2457,6 +2457,15 @@ runs none of the tag's code.
 
 A pre-release tag publishes a NuGet pre-release (`0.9.0-rc.1`), which nuget.org lists apart
 from stable versions; there is no separate test index.
+
+The [nightly snapshot](nightly.md) dispatches the same workflow with its night's tag,
+`nightly-<yyyymmdd>-<commit>`, so a snapshot and a release name one publisher and the
+trusted-publishing policy above covers both. For such a tag `pack` takes the core version from
+the wheel on the night's release and packs `<core>-nightly.<yyyymmdd>.g<commit>`
+(`pack-nuget.py --core`), skips the unshipped-API check, since `develop` holds API a release
+has yet to ship, and verifies the manifest under the nightly workflow's GitHub identity instead
+of CircleCI's. `nuget` publishes nothing, and passes, when nuget.org already has all nine, so
+re-running a night's failed jobs succeeds.
 
 ### Rehearsing and retrying
 

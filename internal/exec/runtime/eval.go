@@ -176,9 +176,30 @@ func (ec *EvalContext) inEnv(env *conditionEnv) *EvalContext {
 // environment, for a declaration nested in the body being evaluated: its
 // bindings stay in force under whatever frame the nested declaration pushes.
 func (ec *EvalContext) nestedEnv(scope *symbols.Scope) *EvalContext {
-	frames := make([]frame, len(ec.frames))
-	copy(frames, ec.frames)
-	return ec.over(scope, frames)
+	return ec.over(scope, slices.Clone(wholeFrames(ec.frames)))
+}
+
+// writtenEnv is nestedEnv for what stating, a usage declared in the body being evaluated,
+// binds in scope: it reads what its names denote around the usage (`in n = n` the outer n).
+func (ec *EvalContext) writtenEnv(scope *symbols.Scope, stating *symbols.Symbol) *EvalContext {
+	out := ec.nestedEnv(scope)
+	around := stating.OwnerScope
+	if around == nil || lexicalRuns(out.frames, around) {
+		return out
+	}
+	for i := range out.frames {
+		out.frames[i] = viewOf(out.frames[i], ec.ctx.namedWhereWritten(out.frames[i], around, stating, nil))
+	}
+	if len(out.features) > 0 {
+		features := make(map[string]scopedExpr, len(out.features))
+		for name, feature := range out.features {
+			if ec.ctx.statedAround(around, name, stating) != nil {
+				features[name] = feature
+			}
+		}
+		out.features = features
+	}
+	return out
 }
 
 // closure snapshots the environment for an expression evaluated later; bindings
@@ -2538,13 +2559,32 @@ func (ec *EvalContext) applyInvocation(target *invocationTarget, callArgs calcAr
 	if target.shape == nil {
 		return ec.ctx.invokeCalcWithSelf(target.calc, callArgs, ec.scope, ec.self)
 	}
-	return ec.ctx.invokeCalcShapeIn(target.shape, callArgs, ec.scope, ec.self, ec.enclosingRun(target.shape))
+	return ec.ctx.invokeCalcShapeIn(target.shape, ec.atSite(target.shape, callArgs), ec.scope, ec.self, ec.enclosingRun(target.shape))
+}
+
+// atSite is args with the site of the invocation, for a calc whose body holds a
+// restated declaration, whose value reads what is held where the calc is invoked,
+// and for a usage declared in a constraint's body, whose own bindings do.
+func (ec *EvalContext) atSite(shape *loadedCalc, args calcArgs) calcArgs {
+	if shape.restated {
+		args.site = ec.statingSite()
+	}
+	if shape.hosted {
+		args.written = ec.writtenEnv(ec.ctx.calcScope(shape.Sym, shape.Sym, ec.scope), shape.Sym)
+		args.hosting = ec.hostFeatures(enclosingBehavior(shape.Sym))
+	}
+	return args
 }
 
 // enclosingRun is the environment a nested calc closes over here: the frames through
 // the innermost run of the behavior it is declared in, none when no such run is active.
 func (ec *EvalContext) enclosingRun(shape *loadedCalc) []frame {
-	return runOf(ec.ctx, ec.frames, enclosingBehavior(shape.Sym))
+	if shape.hosted {
+		// A constraint's check is no run, but a usage declared in its body is evaluated
+		// within that check, whose bindings an expression written there reads.
+		return checkOf(ec.ctx, wholeFrames(ec.frames), enclosingBehavior(shape.Sym))
+	}
+	return runOf(ec.ctx, wholeFrames(ec.frames), enclosingBehavior(shape.Sym))
 }
 
 // evalChainInvocation applies the function value a feature chain denotes to the
@@ -2915,7 +2955,7 @@ func (ec *EvalContext) invokeCalcShapeStacked(shape *loadedCalc, exprs operands,
 	}
 	top := len(ctx.argStack)
 	args := ctx.argStack[base:top:top]
-	result, err := ctx.invokeCalcShapeIn(shape, calcArgs{positional: args}, ec.scope, ec.self, enclosing)
+	result, err := ctx.invokeCalcShapeIn(shape, ec.atSite(shape, calcArgs{positional: args}), ec.scope, ec.self, enclosing)
 	ctx.popArgs(base)
 	return result, err
 }

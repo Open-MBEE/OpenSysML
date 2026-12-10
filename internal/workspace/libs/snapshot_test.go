@@ -137,12 +137,14 @@ func TestSnapshotIndexTellsAnAbsentSnapshotFromABrokenOne(t *testing.T) {
 // load of the same files builds, on the same surface the concurrent load is
 // held to, and checks that re-encoding it gives the snapshot back.
 func TestSnapshotIndexMatchesFreshLoad(t *testing.T) {
-	fresh := symbols.NewIndex()
 	loader := NewLoader(BundledSource(), nil)
-	if err := loader.LoadAll(fresh); err != nil {
-		t.Fatalf("LoadAll: %v", err)
+	fresh, err := frozenNamed(loader, BundledSource())
+	if err != nil {
+		t.Fatalf("frozenNamed: %v", err)
 	}
-	fresh.Freeze()
+	if names, ok := fresh.RecordedPositional(); !ok || len(names) == 0 {
+		t.Fatal("the fresh load records no positional names")
+	}
 
 	decoded, err := DecodeSnapshot(testSnapshot(t), loader.setDigest())
 	if err != nil {
@@ -181,7 +183,7 @@ func TestSnapshotIndexMatchesFreshLoad(t *testing.T) {
 
 // snapshotKindDigest pins the SymbolKind and PseudostateKind numbering the snapshot
 // stream persists under snapshotFormatVersion; a kind added or moved renumbers the ones after it.
-const snapshotKindDigest = "a35f48d69bb97e04"
+const snapshotKindDigest = "7f2fb71176fb16de"
 
 func TestSnapshotFormatVersionPinsSymbolKinds(t *testing.T) {
 	var b strings.Builder

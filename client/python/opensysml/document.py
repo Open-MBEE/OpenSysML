@@ -243,6 +243,8 @@ class RenderGeometry:
     collapsed: bool
     # The layout only folds or hides the node: x and y carry no position.
     unplaced: bool = False
+    # The node's Layout hides its keyword line: its name heads its box.
+    keyword_hidden: bool = False
 
 
 @dataclass(frozen=True)
@@ -254,6 +256,8 @@ class RenderStyle:
     font_size: float
     bold: bool
     italic: bool
+    # The thickness of the outline, or of an edge's line, in points; 0 when unstated.
+    line_width: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -393,14 +397,14 @@ class RenderedView:
     frame: Optional[RenderFrame] = None
     #: The rendering written in the form asked for; empty when none was.
     text: str = ""
-    #: A ``QVTS::QueryResult`` view's query, source, outcome and provenance, in
+    #: A ``QVTSView::QueryResult`` view's query, source, outcome and provenance, in
     #: that order; empty for any other view.
     header: tuple = ()
 
 
 @dataclass(frozen=True)
 class RenderHeaderField:
-    """One attribute a ``QVTS::QueryResult`` view binds."""
+    """One attribute a ``QVTSView::QueryResult`` view binds."""
 
     name: str
     value: str
@@ -416,7 +420,8 @@ def _render_style(style):
     if style is None:
         return None
     return RenderStyle(
-        style.fill, style.line, style.text, style.font, style.font_size, style.bold, style.italic
+        style.fill, style.line, style.text, style.font, style.font_size, style.bold, style.italic,
+        style.line_width,
     )
 
 
@@ -431,6 +436,7 @@ def render_view_result(response):
             None if not node.HasField("geometry") else RenderGeometry(
                 node.geometry.x, node.geometry.y, node.geometry.width, node.geometry.height,
                 node.geometry.has_size, node.geometry.collapsed, node.geometry.unplaced,
+                node.geometry.keyword_hidden,
             ),
             _render_style(node.style if node.HasField("style") else None),
             inherited=node.inherited,
@@ -532,7 +538,7 @@ class DocumentQueryResult:
 
     columns: tuple
     rows: tuple
-    #: The answer as a ``QVTS::QueryResult`` view, SysML text exposing the
+    #: The answer as a ``QVTSView::QueryResult`` view, SysML text exposing the
     #: selected elements; ``""`` unless the call asked ``as_view``.
     result_view: str = ""
 

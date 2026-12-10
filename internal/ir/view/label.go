@@ -428,15 +428,20 @@ func marked(mark, keyword string) string {
 }
 
 // keyword is a node's keyword line, the kind in guillemets, or "" when the
-// skin writes none for it.
+// skin writes none for it or the node's Layout hides it.
 func (l labeller) keyword(node *Node) string {
-	if !l.shown.Has(ElementKeywords) || !l.keyworded(node) {
+	if !l.shown.Has(ElementKeywords) || !l.keyworded(node) || keywordHidden(node) {
 		return ""
 	}
 	if node.Kind == swimlaneKind {
 		return "«" + performerKeyword + "»"
 	}
 	return "«" + l.kindKeyword(node) + "»"
+}
+
+// keywordHidden reports whether node's Layout switches its keyword line off.
+func keywordHidden(node *Node) bool {
+	return node.Geometry != nil && node.Geometry.Hidden.Keyword
 }
 
 // details are the lines of a node's label after its title: its notes, one

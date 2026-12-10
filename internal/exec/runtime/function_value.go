@@ -106,7 +106,7 @@ func (ec *EvalContext) functionValueOf(sym *symbols.Symbol) (Value, error) {
 	}
 	fn := &functionValue{shape: shape, scope: ec.scope, self: ec.self}
 	fn.library, _ = ec.ctx.libraryFunctionFor(sym)
-	if shape.closesOverBody() {
+	if ec.ctx.closesOverBody(shape) {
 		fn.enclosing = snapshotFrames(ec.enclosingRun(shape))
 	}
 	return Value{Kind: ValFunction, ref: fn}, nil

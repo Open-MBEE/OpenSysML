@@ -5,11 +5,13 @@ function answer = executeAction(model, actionId, varargin)
 %   to the performer in order, each once every token waits), and the run
 %   options of the sysml command: advance (simulated seconds to run for,
 %   reported back in finalTime), seed (the model's own draws), draws
-%   ('random', 'min', 'max' or 'average') and clockStep.
+%   ('random', 'min', 'max' or 'average') and clockStep; unitSystem ('si' or
+%   'us-customary') reports computed quantities in that unit system.
 
     options = opensysml.internal.nameValueOptions(struct( ...
         'inputs', struct(), 'schedule', '', 'performer', '', 'trace', false, 'events', {{}}, ...
-        'advance', [], 'seed', [], 'draws', '', 'clockStep', 0), varargin, 'executeAction');
+        'advance', [], 'seed', [], 'draws', '', 'clockStep', 0, 'unitSystem', ''), varargin, ...
+        'executeAction');
     schedule = char(options.schedule);
     rejectExplore(schedule, 'opensysml.exploreAction');
     events = toTextCells(options.events);
@@ -26,6 +28,8 @@ function answer = executeAction(model, actionId, varargin)
     if options.trace, request.trace = true; end
     if ~isempty(events), request.events = events; end
     request = opensysml.internal.runOptions(request, options, 'executeAction');
+    [request, capabilities] = opensysml.internal.unitSystem(model.connection, request, ...
+        capabilities, options.unitSystem);
     raw = opensysml.call(model.connection, 'ExecuteAction', request, capabilities);
     traceRaw = fieldOr(raw, 'trace', {});
     if iscell(traceRaw)

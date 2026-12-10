@@ -385,6 +385,10 @@ pub struct EvaluateCalcRequest {
     /// The engine the calculation is put to; see VerifyConstraintRequest.engine.
     #[prost(string, tag="4")]
     pub engine: ::prost::alloc::string::String,
+    /// optional: "si" or "us-customary", the unit system computed quantities are reported
+    /// in, as EvaluateRequest.unit_system; any other name is INVALID_ARGUMENT. Capability "unit_system".
+    #[prost(string, tag="5")]
+    pub unit_system: ::prost::alloc::string::String,
 }
 /// EvaluateCalcResponse carries what the calculation computed.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -412,6 +416,10 @@ pub struct EvaluateCalcResponse {
     pub strength: ::prost::alloc::string::String,
     #[prost(message, repeated, tag="8")]
     pub bounds: ::prost::alloc::vec::Vec<Bound>,
+    /// The unit system the run reported its computed quantities in, as the request named
+    /// it; empty when it named none.
+    #[prost(string, tag="9")]
+    pub unit_system: ::prost::alloc::string::String,
 }
 /// CalcOutput is one output feature a calc usage computed.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -493,6 +501,10 @@ pub struct RunAnalysisRequest {
     /// explore schedule or engine (INVALID_ARGUMENT).
     #[prost(bool, tag="8")]
     pub tool_dry_run: bool,
+    /// optional: "si" or "us-customary", the unit system computed quantities are reported
+    /// in, as EvaluateRequest.unit_system; any other name is INVALID_ARGUMENT. Capability "unit_system".
+    #[prost(string, tag="9")]
+    pub unit_system: ::prost::alloc::string::String,
 }
 /// ToolDryRun is what one external tool call would be given, composed without
 /// starting the process: the preview `sysml -tool-dry-run` prints.
@@ -642,6 +654,10 @@ pub struct RunAnalysisResponse {
     /// instances are then empty, nothing of it having been kept.
     #[prost(message, optional, tag="14")]
     pub tool_dry_run: ::core::option::Option<ToolDryRun>,
+    /// The unit system the run reported its computed quantities in, as the request named
+    /// it; empty when it named none.
+    #[prost(string, tag="15")]
+    pub unit_system: ::prost::alloc::string::String,
 }
 /// ProbabilityRange is the model-draw probability of an outcome, bounded by the
 /// least and greatest probabilities over schedulers resolving scheduling choices.
@@ -1179,6 +1195,17 @@ pub struct GetSymbolRequest {
     /// it (KerML Type::directionOf), reversed by a conjugation; capability "symbol_member_direction".
     #[prost(string, tag="6")]
     pub member_of: ::prost::alloc::string::String,
+    /// Metamodel properties to derive for the symbol, by specification name ("sourceFeature"), answered in
+    /// SymbolInfo.properties as GetElementProperties answers them. None named derives none; capability "symbol_derived_reads".
+    #[prost(string, repeated, tag="7")]
+    pub properties: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Derive `properties` over the model with its implied relationships included, as
+    /// GetElementPropertiesRequest.include_implied does; capability "element_properties_implied".
+    #[prost(bool, tag="8")]
+    pub include_implied: bool,
+    /// Report SymbolInfo.all_supertypes, the closure of the symbol's supertypes; capability "symbol_derived_reads".
+    #[prost(bool, tag="9")]
+    pub all_supertypes: bool,
 }
 /// SymbolResponse contains symbol information
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1187,6 +1214,10 @@ pub struct SymbolResponse {
     pub symbol: ::core::option::Option<SymbolInfo>,
     #[prost(string, tag="2")]
     pub error: ::prost::alloc::string::String,
+    /// The model's documents the derived `properties` leave out, each with why, as
+    /// GetElementPropertiesResponse.excluded_documents; empty when no property was asked for.
+    #[prost(message, repeated, tag="3")]
+    pub excluded_documents: ::prost::alloc::vec::Vec<ExcludedDocument>,
 }
 /// GetElementPropertiesRequest names one element of a parsed model and the
 /// metamodel properties to read of it.
@@ -1349,6 +1380,10 @@ pub struct EvaluateRequest {
     /// object's value rather than the declared default (as %eval after %instantiate)
     #[prost(string, tag="4")]
     pub subject_symbol_id: ::prost::alloc::string::String,
+    /// optional: "si" or "us-customary", the unit system computed quantities are reported
+    /// in; any other name is INVALID_ARGUMENT. Capability "unit_system".
+    #[prost(string, tag="5")]
+    pub unit_system: ::prost::alloc::string::String,
 }
 /// EvaluateResponse contains evaluation result
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1360,6 +1395,10 @@ pub struct EvaluateResponse {
     pub error: ::prost::alloc::string::String,
     #[prost(message, repeated, tag="3")]
     pub diagnostics: ::prost::alloc::vec::Vec<Diagnostic>,
+    /// The unit system the result was computed under, as the request named it;
+    /// empty when it named none.
+    #[prost(string, tag="4")]
+    pub unit_system: ::prost::alloc::string::String,
 }
 /// Instance represents a runtime instance of a part/usage
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1456,6 +1495,31 @@ pub struct InstantiateResponse {
     /// client can resolve an `instance_id` feature value without a follow-up RPC.
     #[prost(message, repeated, tag="4")]
     pub instances: ::prost::alloc::vec::Vec<Instance>,
+}
+/// GetInstanceRequest names one object of the model's population.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetInstanceRequest {
+    #[prost(string, tag="1")]
+    pub model_hash: ::prost::alloc::string::String,
+    /// The object, by id or by path: NOT_FOUND when the population has no such
+    /// id or name, INVALID_ARGUMENT when neither is given or the path ends nowhere.
+    #[prost(message, optional, tag="2")]
+    pub object: ::core::option::Option<DocumentObject>,
+}
+/// GetInstanceResponse is the object's graph as Instantiate shapes and bounds
+/// it; `reached_by` is unset for `instance` and relative to it for the others.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetInstanceResponse {
+    #[prost(message, optional, tag="1")]
+    pub instance: ::core::option::Option<Instance>,
+    /// Every instance reachable from `instance`, including `instance` itself.
+    #[prost(message, repeated, tag="2")]
+    pub instances: ::prost::alloc::vec::Vec<Instance>,
+    #[prost(string, tag="3")]
+    pub error: ::prost::alloc::string::String,
+    /// The `graph-*` warnings of InstantiateResponse, for this graph.
+    #[prost(message, repeated, tag="4")]
+    pub diagnostics: ::prost::alloc::vec::Vec<Diagnostic>,
 }
 /// InstancePathsRequest asks for every root-relative usage path that reaches
 /// one object: the paths by which a client can address it, and so the parts
@@ -1603,6 +1667,10 @@ pub struct ExecuteActionRequest {
     /// one: INVALID_ARGUMENT without it.
     #[prost(string, repeated, tag="11")]
     pub events: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// optional: "si" or "us-customary", the unit system computed quantities are reported
+    /// in, as EvaluateRequest.unit_system; any other name is INVALID_ARGUMENT. Capability "unit_system".
+    #[prost(string, tag="12")]
+    pub unit_system: ::prost::alloc::string::String,
 }
 /// ExecuteActionResponse contains action execution results
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1647,6 +1715,10 @@ pub struct ExecuteActionResponse {
     /// How many of the oldest records the service's held-events bound discarded.
     #[prost(int32, tag="10")]
     pub trace_dropped: i32,
+    /// The unit system the run reported its computed quantities in, as the request named
+    /// it; empty when it named none.
+    #[prost(string, tag="11")]
+    pub unit_system: ::prost::alloc::string::String,
 }
 /// ExecuteStateRequest requests state machine execution
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -2664,6 +2736,88 @@ pub struct SymbolInfo {
     /// ones, then the `about` ones written elsewhere, which child_ids leaves out.
     #[prost(string, repeated, tag="13")]
     pub annotating_metadata_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Fields 14 to 26 are what the declaration writes, reported with the "symbol_written_facts" capability.
+    /// Element::shortName; empty when the element has none.
+    #[prost(string, tag="14")]
+    pub short_name: ::prost::alloc::string::String,
+    /// Id of Element::owner, as SymbolInfo.id spells it; empty for a document's top-level element,
+    /// whose owner is the document's root namespace, which GetSymbol does not read.
+    #[prost(string, tag="15")]
+    pub owner_id: ::prost::alloc::string::String,
+    /// The element's metaclass ("ExhibitStateUsage"), which `kind` does not always tell apart; empty when unknown.
+    #[prost(string, tag="16")]
+    pub metaclass: ::prost::alloc::string::String,
+    /// OccurrenceDefinition::isIndividual or OccurrenceUsage::isIndividual; unset for any other element.
+    #[prost(bool, optional, tag="17")]
+    pub is_individual: ::core::option::Option<bool>,
+    /// Feature::isComposite; unset for an element that is not a feature.
+    #[prost(bool, optional, tag="18")]
+    pub is_composite: ::core::option::Option<bool>,
+    /// Usage::isReference; unset for an element that is not a usage.
+    #[prost(bool, optional, tag="19")]
+    pub is_reference: ::core::option::Option<bool>,
+    /// Feature::isEnd, whatever the feature's kind; unset for an element that is not a feature.
+    #[prost(bool, optional, tag="20")]
+    pub is_end: ::core::option::Option<bool>,
+    /// The value the feature's declaration writes (KerML FeatureValue); unset when it writes none.
+    #[prost(message, optional, tag="21")]
+    pub value: ::core::option::Option<FeatureValueInfo>,
+    /// Element::documentation: the `doc` elements the element owns, in declaration order.
+    #[prost(message, repeated, tag="22")]
+    pub documentation: ::prost::alloc::vec::Vec<AnnotationInfo>,
+    /// The comments the element owns that annotate it, in declaration order. A `comment about` written
+    /// elsewhere is not listed: it names what it annotates in its own annotated_element_ids.
+    #[prost(message, repeated, tag="23")]
+    pub comments: ::prost::alloc::vec::Vec<AnnotationInfo>,
+    /// Element::textualRepresentation: the `rep` elements the element owns, in declaration order.
+    #[prost(message, repeated, tag="24")]
+    pub textual_representations: ::prost::alloc::vec::Vec<AnnotationInfo>,
+    /// AnnotatingElement::annotatedElement of a comment, documentation, textual representation or
+    /// metadata usage: the ids its `about` clause names, else its owner's. Empty for any other element.
+    #[prost(string, repeated, tag="25")]
+    pub annotated_element_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Whether the element is an annotating element, so an empty annotated_element_ids is an answer.
+    #[prost(bool, tag="26")]
+    pub annotating: bool,
+    /// One entry per GetSymbolRequest.properties name, in request order, derived as GetElementProperties
+    /// derives it; a property that cannot be read for this symbol says why in `unsupported`.
+    #[prost(message, repeated, tag="27")]
+    pub properties: ::prost::alloc::vec::Vec<ElementProperty>,
+    /// Type::allSupertypes(): every direct and indirect supertype, implied ones included, breadth-first
+    /// and without the element itself. Filled only when GetSymbolRequest.all_supertypes asks.
+    #[prost(message, repeated, tag="28")]
+    pub all_supertypes: ::prost::alloc::vec::Vec<TypeRef>,
+}
+/// FeatureValueInfo is the value part of a feature's declaration (KerML 8.3.3.3.5 FeatureValue).
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FeatureValueInfo {
+    /// FeatureValue::isDefault: written with `default`, so a redefinition may replace it; unset, the value is bound.
+    #[prost(bool, tag="1")]
+    pub is_default: bool,
+    /// FeatureValue::isInitial: written with `:=`, so the value holds only at the start.
+    #[prost(bool, tag="2")]
+    pub is_initial: bool,
+    /// Id of the value expression (FeatureValue::value), which GetSymbol reads under
+    /// LOOKUP_KIND_ELEMENT_ID; empty when the expression has no addressable element.
+    #[prost(string, tag="3")]
+    pub expression_id: ::prost::alloc::string::String,
+}
+/// AnnotationInfo is one comment, documentation or textual representation an element owns.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AnnotationInfo {
+    /// The annotating element's id, as SymbolInfo.id spells it; empty when no id reaches it.
+    #[prost(string, tag="1")]
+    pub id: ::prost::alloc::string::String,
+    /// Comment::body or TextualRepresentation::body, exact as GetElementProperties' `body` reads it;
+    /// empty when the notation cannot be read.
+    #[prost(string, tag="2")]
+    pub body: ::prost::alloc::string::String,
+    /// Comment::locale; empty when none is written.
+    #[prost(string, tag="3")]
+    pub locale: ::prost::alloc::string::String,
+    /// TextualRepresentation::language; empty for a comment or documentation.
+    #[prost(string, tag="4")]
+    pub language: ::prost::alloc::string::String,
 }
 /// MemberInfo is one member of an element, own or inherited.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -3269,6 +3423,8 @@ pub struct MeasurementRef {
     /// which case `unit` is read as a Quantity's is; sent, it must name a
     /// measurement unit of the model that reduces to unit_term and that `unit`
     /// spells, or the value is rejected.
+    ///
+    /// An identity as UnitFactor.unit_id is: not an FQN beside a model unit of a library unit's FQN.
     #[prost(string, tag="3")]
     pub unit_id: ::prost::alloc::string::String,
 }
@@ -3288,7 +3444,8 @@ pub struct UnitTerm {
 /// UnitFactor is one base unit raised to an exponent.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct UnitFactor {
-    /// FQN of the base unit ("SI::m"), naming it across processes.
+    /// Identity of the base unit across processes: its FQN ("SI::metre"), or a library
+    /// unit's normative element id where a unit of the model is declared under that FQN.
     #[prost(string, tag="1")]
     pub unit_id: ::prost::alloc::string::String,
     #[prost(double, tag="2")]
@@ -3433,7 +3590,7 @@ pub struct ServerInfoResponse {
     ///                   and the response carries the document in `asciidoc`.
     ///    "render_view" - the RenderView RPC renders a declared view or targeted
     ///                   pseudo-view as machine-readable diagram data.
-    ///    "query_result_view" - as_view writes a query's answer as a QVTS::QueryResult view: result_view on success, a
+    ///    "query_result_view" - as_view writes a query's answer as a QVTSView::QueryResult view: result_view on success, a
     ///                   QueryResultView detail on failure; RenderView answers such a view's header and, for form, a document.
     ///    "export_graphs" - the ExportGraphs RPC exports the lowered graph of an
     ///                   action or state machine as canonical graphs:1 JSON.
@@ -3486,7 +3643,7 @@ pub struct QueryRequest {
     /// OSLC Query 3.0 parameter text, mutually exclusive with query.
     #[prost(string, tag="3")]
     pub oslc_query: ::prost::alloc::string::String,
-    /// Also write the answer as a QVTS::QueryResult view, in result_view or a failure's
+    /// Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
     /// QueryResultView detail. Under the "query_result_view" capability.
     #[prost(bool, tag="4")]
     pub as_view: bool,
@@ -4083,7 +4240,7 @@ pub struct RunDocumentQueryRequest {
     /// named query's does. Reported as the "inline_document_query" capability.
     #[prost(string, tag="4")]
     pub inline_query: ::prost::alloc::string::String,
-    /// Also write the answer as a QVTS::QueryResult view, in result_view or a failure's
+    /// Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
     /// QueryResultView detail. Under the "query_result_view" capability.
     #[prost(bool, tag="5")]
     pub as_view: bool,
@@ -4340,12 +4497,12 @@ pub struct RunDocumentQueryResponse {
     pub columns: ::prost::alloc::vec::Vec<DocumentQueryColumn>,
     #[prost(message, repeated, tag="2")]
     pub rows: ::prost::alloc::vec::Vec<DocumentQueryRow>,
-    /// The answer as SysML text when the request set as_view: a package holding one `view : QVTS::QueryResult`
+    /// The answer as SysML text when the request set as_view: a package holding one `view : QVTSView::QueryResult`
     /// that exposes each selected element and states the query, its bindings, the source, the outcome and the provenance.
     #[prost(string, tag="3")]
     pub result_view: ::prost::alloc::string::String,
 }
-/// QueryResultView is a failed query written as a QVTS::QueryResult view, an error
+/// QueryResultView is a failed query written as a QVTSView::QueryResult view, an error
 /// detail beside QueryOutcome when the request set as_view: it exposes the frontier and finding elements.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct QueryResultView {
@@ -4515,7 +4672,7 @@ pub struct RenderViewRequest {
     #[prost(string, tag="6")]
     pub compartments: ::prost::alloc::string::String,
     /// Form to also write into RenderViewResponse.text: "text", "mermaid", "markdown", "dot", "plantuml", "d2", "drawio", "csv" or "tsv", and for a
-    /// QVTS::QueryResult view "markdown", "html" or "asciidoc", a document of its header and rows; a wrong-kind form is INVALID_ARGUMENT. Needs render_view_form.
+    /// QVTSView::QueryResult view "markdown", "html" or "asciidoc", a document of its header and rows; a wrong-kind form is INVALID_ARGUMENT. Needs render_view_form.
     #[prost(string, tag="7")]
     pub form: ::prost::alloc::string::String,
     /// Palette the dot, mermaid, plantuml, d2 or drawio form fills nodes from,
@@ -4542,6 +4699,10 @@ pub struct RenderViewRequest {
     /// as -render-unplaced names them: "" or "omit" (the default), or "strip".
     #[prost(string, tag="13")]
     pub unplaced: ::prost::alloc::string::String,
+    /// How the actors and subjects of cases are drawn, as -render-roles names them: "" or "separate" (the default, a node for each role of each case) or
+    /// "shared" (those with the same name and type in several cases as one node associated with each); another is INVALID_ARGUMENT. Needs render_view_roles.
+    #[prost(string, tag="14")]
+    pub roles: ::prost::alloc::string::String,
 }
 /// RenderViewResponse carries all machine-readable fields of the rendering.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -4579,12 +4740,12 @@ pub struct RenderViewResponse {
     /// -render writes at no particular width; empty when the request names no form.
     #[prost(string, tag="13")]
     pub text: ::prost::alloc::string::String,
-    /// A QVTS::QueryResult view's query, source, outcome and provenance, in that
+    /// A QVTSView::QueryResult view's query, source, outcome and provenance, in that
     /// order, above its rows; empty for any other view.
     #[prost(message, repeated, tag="14")]
     pub header: ::prost::alloc::vec::Vec<RenderHeaderField>,
 }
-/// RenderHeaderField is one stated attribute of a QVTS::QueryResult view.
+/// RenderHeaderField is one stated attribute of a QVTSView::QueryResult view.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RenderHeaderField {
     #[prost(string, tag="1")]
@@ -4729,6 +4890,9 @@ pub struct RenderGeometry {
     /// The layout places nothing (it only folds or hides): x and y carry no position.
     #[prost(bool, tag="7")]
     pub unplaced: bool,
+    /// The node's Layout hides its keyword line (showKeyword = false): its name heads its box.
+    #[prost(bool, tag="8")]
+    pub keyword_hidden: bool,
 }
 /// RenderCanvas is the rendering's drawing surface.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -4759,6 +4923,9 @@ pub struct RenderStyle {
     pub bold: bool,
     #[prost(bool, tag="7")]
     pub italic: bool,
+    /// The thickness of the outline, or of an edge's line, in points; 0 when unstated.
+    #[prost(double, tag="8")]
+    pub line_width: f64,
 }
 /// RenderPoint is a route waypoint on the rendering's canvas.
 #[derive(Clone, Copy, PartialEq, ::prost::Message)]
@@ -4918,6 +5085,100 @@ pub struct ImportedValue {
     pub r#where: ::prost::alloc::string::String,
     #[prost(string, tag="6")]
     pub description: ::prost::alloc::string::String,
+}
+/// ImportDiagramRequest is the edited draw.io file and the model whose view it draws.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ImportDiagramRequest {
+    #[prost(string, tag="1")]
+    pub model_hash: ::prost::alloc::string::String,
+    /// The draw.io file's text, as RenderView form "drawio" wrote it and draw.io
+    /// saved it, compressed or not.
+    #[prost(string, tag="2")]
+    pub content: ::prost::alloc::string::String,
+    /// The view to import when the file has several pages; empty for the one page's view.
+    #[prost(string, tag="3")]
+    pub view: ::prost::alloc::string::String,
+    /// Write the annotations beside the elements rather than in the view's body.
+    #[prost(bool, tag="4")]
+    pub inline: bool,
+    /// Report the edits the import would make and the notation they amount to,
+    /// changing nothing: no model is parsed or cached, and the model hash is unset.
+    #[prost(bool, tag="5")]
+    pub dry_run: bool,
+    /// Accept every edited document in documents when the model has several;
+    /// without it, a model of several documents is refused as ApplyEdits refuses it.
+    #[prost(bool, tag="6")]
+    pub accept_documents: bool,
+    /// Let the file author the model, as `sysml -import-structure` does: a shape or line drawn is declared and an element
+    /// whose cells were deleted is deleted, never cascading. UNIMPLEMENTED without the import_diagram_structure capability.
+    #[prost(bool, tag="7")]
+    pub structure: bool,
+}
+/// ImportDiagramResponse is what the import made of the file, what it left
+/// alone, and the model the edits made.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ImportDiagramResponse {
+    /// The view the file draws, by qualified name.
+    #[prost(string, tag="1")]
+    pub view: ::prost::alloc::string::String,
+    /// The edits: the structural ones of an import with structure in the order they apply,
+    /// then one per annotation changed or element renamed in file order; those of an
+    /// import the model refuses too, none of which was made.
+    #[prost(message, repeated, tag="2")]
+    pub edits: ::prost::alloc::vec::Vec<DiagramEdit>,
+    /// Elements the file names that the rendering lacks; their cells are not imported.
+    #[prost(string, repeated, tag="3")]
+    pub unmatched: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Ids of cells naming no element; nothing is created for them. With structure,
+    /// the ones no shape or line was read from; one read and then refused is in notices.
+    #[prost(string, repeated, tag="4")]
+    pub unknown: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Elements whose cells the file lost; nothing is deleted for them. With structure,
+    /// each is deleted or a notice says why it is kept, so none is listed unless the file's
+    /// missing cells cannot be told from elements its export left out.
+    #[prost(string, repeated, tag="5")]
+    pub deleted: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Changes the file shows that no edit carries, a refused rename among them.
+    #[prost(string, repeated, tag="6")]
+    pub notices: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// The edited documents, as ApplyEdits answers them; none when the file
+    /// differs in nothing.
+    #[prost(message, repeated, tag="7")]
+    pub documents: ::prost::alloc::vec::Vec<EditedDocument>,
+    /// The edited content of a one-document model.
+    #[prost(string, tag="8")]
+    pub content: ::prost::alloc::string::String,
+    /// The hash of the imported model, parsed and cached; the request's when the
+    /// file differs in nothing, unset on a dry run.
+    #[prost(string, tag="9")]
+    pub model_hash: ::prost::alloc::string::String,
+    /// Why the import was refused, "" when it was made; the model is then unchanged.
+    #[prost(string, tag="10")]
+    pub error: ::prost::alloc::string::String,
+    /// The errors behind a refusal, as ApplyEdits answers them.
+    #[prost(message, repeated, tag="11")]
+    pub diagnostics: ::prost::alloc::vec::Vec<Diagnostic>,
+}
+/// DiagramEdit is one edit a diagram import makes, from one cell of the file.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DiagramEdit {
+    /// The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
+    /// "Picture"; or "Rename"; or a structural edit: "add", "connect" or "delete".
+    #[prost(string, tag="1")]
+    pub kind: ::prost::alloc::string::String,
+    /// What the edit is about: the element's qualified name, an edge's ends, or
+    /// "" for the page; a structural edit in words, as `sysml -import-structure` lists it.
+    #[prost(string, tag="2")]
+    pub target: ::prost::alloc::string::String,
+    /// The name a rename gives the element.
+    #[prost(string, tag="3")]
+    pub new_name: ::prost::alloc::string::String,
+    /// The cell's label, which names an element no qualified name reaches.
+    #[prost(string, tag="4")]
+    pub label: ::prost::alloc::string::String,
+    /// The id of the file's cell the edit comes from.
+    #[prost(string, tag="5")]
+    pub cell: ::prost::alloc::string::String,
 }
 /// CompareResultsRequest runs the configurations a tool's results sidecar indexes
 /// — the JSON `sysml -migration-results` writes — against the migrated model.

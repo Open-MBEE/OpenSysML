@@ -289,6 +289,11 @@ class PublicTypesTest {
     Value km = new Value.QuantityValue(reduced(1L, "km", 1000.0, 1.0, metre));
     long huge = (1L << 53) + 1;
 
+    // A library unit named by element id is not the model's unit of its name.
+    Quantity.UnitFactor libraryMetre =
+        new Quantity.UnitFactor("9b6ca5f3-2a51-5f0c-9d0e-6f4a6d2e8a11", 1.0);
+    assertFalse(m.sameValue(new Value.QuantityValue(reduced(1L, "m", 1.0, 1.0, libraryMetre))));
+
     // 1 m is 100 cm however the scale is written, exactly for integers over whole scales.
     assertTrue(m.sameValue(cm));
     assertTrue(cm.sameValue(m));

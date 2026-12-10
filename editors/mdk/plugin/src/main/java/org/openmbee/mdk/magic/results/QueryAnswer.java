@@ -24,7 +24,7 @@ public record QueryAnswer(String query, Optional<DocumentQueryResult> result, Op
     return new QueryAnswer(query, Optional.empty(), Optional.of(failure));
   }
 
-  /** The answer as a {@code QVTS::QueryResult} view: of the rows, or of the outcome a failed query reported; empty when the service wrote none. */
+  /** The answer as a {@code QVTSView::QueryResult} view: of the rows, or of the outcome a failed query reported; empty when the service wrote none. */
   public Optional<RunResult.View> view() {
     String text = result.map(DocumentQueryResult::resultView)
         .orElseGet(() -> failure.get() instanceof QueryOutcomeException reported ? reported.resultView() : "");

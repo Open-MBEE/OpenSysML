@@ -120,8 +120,8 @@ it refers to: `sysml:senderArgument{rdf:type}` is `FeatureReferenceExpression`,
 A property the metamodel declares for some metaclass is never unknown: selected
 of rows none of which carry it (`oslc.select=sysml:body` over a model without
 comments), it is absent on every row; compared, it keeps no row; ordered by, it
-leaves the order. So is a metamodel property OpenSysML does not derive yet,
-such as an accept's `sysml:payloadArgument`. A `sysml:` spelling of a property
+leaves the order. So is a metamodel property whose value no element of the model
+stands for, such as the `sysml:importedMembership` of a package that imports a library. A `sysml:` spelling of a property
 the metamodel does not declare is refused before any element is read, as a QVTS
 path failure whose diagnostic lists the nearest spellings under the query's own
 `oslc.prefix` bindings, so they are always writable as they read:
@@ -237,7 +237,7 @@ as a `QueryOutcome` status detail on every transport, as `RunDocumentQuery`
 does, so a client reads the failing step, the frontier and the nearest spelling
 rather than parsing prose.
 
-The answer can be written as a `QVTS::QueryResult` view instead
+The answer can be written as a `QVTSView::QueryResult` view instead
 ([Write the answer as a view](../guide/qvts.md#write-the-answer-as-a-view)): `-query … -as-view
 <file|->`, `%query -as-view …`, and `as_view` on the `Query` RPC, which fills
 `QueryResponse.result_view` under the `query_result_view` capability. The view's `query`

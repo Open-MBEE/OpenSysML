@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/imagefile"
 	"html"
+	"maps"
 	"math"
 	"net/url"
 	"os"
@@ -86,6 +87,9 @@ type DrawioEdit struct {
 	// Kept marks a Layout of a node the file left where a view placing nothing drew it, stated
 	// for the view to keep it drawn once the file's change places another.
 	Kept bool
+	// For are the cells whose placing alone made the import state the Layout, of a node kept or pinned where
+	// it was drawn: it is stated for as long as one of them is placed.
+	For []string
 	// Specialized marks a Layout of a member FQN names through a definition inheriting it, whose
 	// body states a Layout of its own for it.
 	Specialized bool
@@ -143,6 +147,25 @@ type DrawioImport struct {
 	Deleted []string
 	// Notices say what else the file changed that has no annotation to land in.
 	Notices []string
+	// Structure are the structural edits of an authoring import, in the order they apply; empty until Author opts in.
+	Structure []DrawioStructure
+	// Authored marks an import the file authors the model in (DrawioImporter.Author).
+	Authored bool
+
+	// What Author makes of the file's structure.
+	// omitted marks a file whose missing cells cannot be told from elements its export left out: they stay reported.
+	omitted bool
+	// unplaced are the cells whose placing was dropped, by one refusal or several.
+	unplaced map[string]bool
+}
+
+// AuthorDrawio is ImportDrawio with the file authoring the model, as DrawioImporter.Author reads it.
+func (r *Rendering) AuthorDrawio(file *DrawioFile, options Options) (*DrawioImport, error) {
+	importer, err := r.DrawioImporter(options)
+	if err != nil {
+		return nil, err
+	}
+	return importer.Author(file)
 }
 
 // ImportDrawio reads an edited draw.io file of this rendering back as edits:
@@ -170,6 +193,9 @@ type DrawioImporter struct {
 	ports   map[string]Port
 	// positioned is whether the rendering states a place for anything it draws.
 	positioned bool
+	// source and options are what the baseline was prepared from, for a file of another palette.
+	source  *Rendering
+	options Options
 }
 
 // DrawioImporter prepares the baseline that Import diffs edited files of this
@@ -187,7 +213,7 @@ func (r *Rendering) DrawioImporter(options Options) (*DrawioImporter, error) {
 	if err != nil {
 		return nil, err
 	}
-	importer := &DrawioImporter{norm: norm, drawn: r.drawn, w: w, base: base, positioned: placeRendering(r).positioned(), nodes: map[string]*Node{}, holders: map[string]*Node{}, ports: map[string]Port{}}
+	importer := &DrawioImporter{source: r, options: options, norm: norm, drawn: r.drawn, w: w, base: base, positioned: placeRendering(r).positioned(), nodes: map[string]*Node{}, holders: map[string]*Node{}, ports: map[string]Port{}}
 	for _, node := range drawioNodes(norm.Roots) {
 		importer.nodes[node.ID] = node
 		for _, port := range node.Ports {
@@ -209,13 +235,59 @@ func (i *DrawioImporter) Import(file *DrawioFile) (*DrawioImport, error) {
 	if file.View != "" && file.View != i.norm.View {
 		return nil, &DrawioViewError{View: i.norm.View, Pages: []string{file.View}}
 	}
-	out := &DrawioImport{View: i.norm.View}
-	m := &drawioMatcher{norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, holders: i.holders, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]map[bool]bool{}, paired: map[string]*DrawioCell{}}
+	if filled, err := i.asExported(file); filled != nil || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		return filled.Import(file)
+	}
+	return i.importing(file, false), nil
+}
+
+// Author is Import with the file authoring the model: the shapes and lines it drew and the cells it deleted
+// become Structure edits and leave Unknown, Unmatched and Deleted; what declares nothing is a notice.
+func (i *DrawioImporter) Author(file *DrawioFile) (*DrawioImport, error) {
+	if file.View != "" && file.View != i.norm.View {
+		return nil, &DrawioViewError{View: i.norm.View, Pages: []string{file.View}}
+	}
+	if filled, err := i.asExported(file); filled != nil || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		return filled.Author(file)
+	}
+	return i.importing(file, true), nil
+}
+
+// asExported is the importer whose baseline has the palette and the role drawing the file was written with, so its
+// fills are no edits and the roles it drew as one node are that node's cells; nil when this importer already has both.
+func (i *DrawioImporter) asExported(file *DrawioFile) (*DrawioImporter, error) {
+	options := i.options
+	if file.Palette != "" {
+		options.Palette = file.Palette
+	}
+	if roles := file.roles(); roles != "" {
+		options.Roles = roles
+	}
+	if options.Palette == i.options.Palette && (options.Roles == RolesShared) == (i.options.Roles == RolesShared) {
+		return nil, nil
+	}
+	return i.source.DrawioImporter(options)
+}
+
+// importing matches the file against the baseline; authoring also reads what the file drew and deleted as
+// structural edits, which place what they add.
+func (i *DrawioImporter) importing(file *DrawioFile, authoring bool) *DrawioImport {
+	out := &DrawioImport{View: i.norm.View, Authored: authoring}
+	m := &drawioMatcher{authoring: authoring, guard: i.norm.PictureGuard, norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, holders: i.holders, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]map[bool]bool{}, paired: map[string]*DrawioCell{}}
 	m.match()
 	out.Notices = append(out.Notices, m.crowdedStill()...)
 	m.canvas()
 	m.resolveRenames()
-	return out, nil
+	if authoring {
+		out.coverStructure()
+	}
+	return out
 }
 
 // nestedView names the view nested in the imported one that drew a baseline cell's node, what is
@@ -269,7 +341,9 @@ func drawioNodes(roots []*Node) []*Node {
 // turns each difference into an edit.
 type drawioMatcher struct {
 	renames []drawioRename
-	norm    *Rendering
+	// guard refuses a replaced picture's file before it is read; nil refuses none.
+	guard func(path string) error
+	norm  *Rendering
 	// drawn is the rendering's own record of what it drew; its normalization
 	// for the writer, a clone, carries none.
 	drawn      *Drawn
@@ -289,6 +363,8 @@ type drawioMatcher struct {
 	paired  map[string]*DrawioCell
 	// positioned is whether the rendering states a place for anything it draws.
 	positioned bool
+	// authoring marks an import that reads structural edits off the file.
+	authoring bool
 	// restPlaced is set once the import places the roots the file left alone.
 	restPlaced bool
 }
@@ -352,6 +428,9 @@ func (m *drawioMatcher) match() {
 		} else if base := baseOf[cell]; base != nil {
 			m.diff(cell, base, baseKeys)
 		}
+	}
+	if m.authoring {
+		m.readStructure()
 	}
 	m.placeRoots()
 	m.deleted()
@@ -466,6 +545,16 @@ func (m *drawioMatcher) linePoints(line []int, edited bool) []Point {
 		points = append(points, cell.Points...)
 	}
 	return points
+}
+
+// routed reports whether a Route of the model steers a segment of the line.
+func (m *drawioMatcher) routed(line []int) bool {
+	for _, j := range line {
+		if e := m.norm.Edges[j]; m.w.steered[drawioSteered{e.Origin, e.InheritedBy, e.Kind}] {
+			return true
+		}
+	}
+	return false
 }
 
 // reroutedSegment is the first segment of a line whose waypoints the file moved,
@@ -611,7 +700,7 @@ func (e *DrawioEdit) styleSoFar() *Style {
 	if s == nil {
 		return nil
 	}
-	return &Style{Fill: s.Fill, Line: s.Line, Text: s.Text, Font: s.Font, FontSize: s.FontSize, Bold: s.Bold, Italic: s.Italic}
+	return styleFromSemantics(s)
 }
 
 // diffLabel imports an edited label as a rename when the only change is the
@@ -938,7 +1027,7 @@ func (m *drawioMatcher) placeRoots() {
 	if len(placed) == 0 {
 		return
 	}
-	moved := len(m.out.Edits)
+	moved, causes := len(m.out.Edits), slices.Sorted(maps.Keys(placed))
 	m.restPlaced = true
 	// A node drawn twice has one Layout, the file's own change first, then its declaring owner's;
 	// a member has one for each owner inheriting it that it is drawn for.
@@ -948,7 +1037,7 @@ func (m *drawioMatcher) placeRoots() {
 		kept := m.out.Edits[:moved:moved]
 		for _, e := range rest {
 			if e.Kind == DrawioEditLayout {
-				e.Kept = true
+				e.Kept, e.For = true, causes
 				if stated[layoutTargetOf(e)] {
 					continue
 				}
@@ -1230,6 +1319,8 @@ func (m *drawioMatcher) diffEdge(cell, base *DrawioCell, key DrawioEdgeKey) {
 		if i == line[0] {
 			m.out.Notices = append(m.out.Notices, fmt.Sprintf("edge %s re-routed: no Route steers a %s edge yet, so its waypoints are not imported", key.String(), edge.Kind))
 		}
+	} else if len(points) == 0 && !m.routed(line) {
+		// The baseline's bends are the router's own: a file without them states no Route to clear.
 	} else if !sameWaypoints(points, basePoints) && i == m.reroutedSegment(line) {
 		out.Kind = DrawioEditRoute
 		if len(points) > 0 {
@@ -1320,7 +1411,7 @@ func (m *drawioMatcher) diffPicture(cell, base *DrawioCell) {
 	picture, box := m.norm.Pictures[i], boxOf(cell)
 	location, changed := picture.Location, cell.Style["image"] != base.Style["image"]
 	if changed {
-		if replaced, problem := drawioPictureLocation(cell.Style["image"], picture.Dir); problem != "" {
+		if replaced, problem := drawioPictureLocation(cell.Style["image"], picture.Dir, m.guard); problem != "" {
 			m.out.Notices = append(m.out.Notices, fmt.Sprintf("picture %s (%s): its image was changed to %s, so the picture keeps its file", cell.ID, picture.Location, problem))
 			changed = false
 		} else {
@@ -1371,7 +1462,7 @@ func drawioOutside(rel string) bool {
 
 // drawioPictureLocation is the Picture location (a path relative to the view's directory dir) a draw.io
 // image source names; embedded data, a URL, a file outside dir or a non-image is a problem, worded for a notice.
-func drawioPictureLocation(src, dir string) (location, problem string) {
+func drawioPictureLocation(src, dir string, guard func(path string) error) (location, problem string) {
 	src = strings.TrimSpace(src)
 	switch {
 	case src == "":
@@ -1388,6 +1479,10 @@ func drawioPictureLocation(src, dir string) (location, problem string) {
 		return "", fmt.Sprintf("%s, a URL no drawing tool reads", src)
 	default:
 		location = src
+	}
+	// The guard is asked before the file system is: a refused file is not so much as looked for.
+	if guard != nil && guard(Picture{Location: location, Dir: dir}.Path()) != nil {
+		return "", fmt.Sprintf("%s, a file the import may not read", src)
 	}
 	within, ok := drawioPictureWithin(location, dir)
 	if !ok {
@@ -1447,17 +1542,17 @@ func (m *drawioMatcher) deleted() {
 
 // The draw.io style keys a Style annotation states, for a node and for an edge.
 var (
-	drawioVertexStyleKeys = []string{"fillColor", "strokeColor", "fontColor", "fontFamily", "fontSize", "fontStyle"}
-	drawioEdgeStyleKeys   = []string{"strokeColor", "fontColor", "fontFamily", "fontSize", "fontStyle"}
+	drawioVertexStyleKeys = []string{"fillColor", "strokeColor", "strokeWidth", "fontColor", "fontFamily", "fontSize", "fontStyle"}
+	drawioEdgeStyleKeys   = []string{"strokeColor", "strokeWidth", "fontColor", "fontFamily", "fontSize", "fontStyle"}
 )
 
-// styleDiff is the Style the element needs for the file's colours and font:
+// styleDiff is the Style the element needs for the file's colours, line width and font:
 // the current one, each key the file changed overriding it. The second result
 // is false when nothing changed; a nil Style with true clears the current one.
 func styleDiff(file, base map[string]string, current *Style, keys []string) (*semantics.Style, bool) {
 	out := semantics.Style{}
 	if current != nil {
-		out = semantics.Style{Fill: current.Fill, Line: current.Line, Text: current.Text, Font: current.Font, FontSize: current.FontSize, Bold: current.Bold, Italic: current.Italic}
+		out = semantics.Style{Fill: current.Fill, Line: current.Line, LineWidth: current.LineWidth, Text: current.Text, Font: current.Font, FontSize: current.FontSize, Bold: current.Bold, Italic: current.Italic}
 	}
 	changed := false
 	for _, key := range keys {
@@ -1471,6 +1566,8 @@ func styleDiff(file, base map[string]string, current *Style, keys []string) (*se
 			out.Fill = drawioColour(fv)
 		case "strokeColor":
 			out.Line = drawioColour(fv)
+		case "strokeWidth":
+			out.LineWidth = drawioLineWidth(fv)
 		case "fontColor":
 			out.Text = drawioColour(fv)
 		case "fontFamily":
@@ -1555,4 +1652,14 @@ func sameWaypoints(a, b []Point) bool {
 		}
 	}
 	return true
+}
+
+// drawioLineWidth is a strokeWidth value as a line width; one that is no
+// positive finite number states none, as a cleared key does.
+func drawioLineWidth(value string) float64 {
+	width, err := strconv.ParseFloat(value, 64)
+	if err != nil || width <= 0 || math.IsInf(width, 0) || math.IsNaN(width) {
+		return 0
+	}
+	return width
 }

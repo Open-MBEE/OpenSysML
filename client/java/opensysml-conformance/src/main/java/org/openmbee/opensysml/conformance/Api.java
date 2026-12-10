@@ -97,10 +97,13 @@ import org.openmbee.opensysml.proto.RenderDocumentRequest;
 import org.openmbee.opensysml.proto.RenderDocumentResponse;
 import org.openmbee.opensysml.CompareOptions;
 import org.openmbee.opensysml.DataImport;
+import org.openmbee.opensysml.DiagramImportOptions;
 import org.openmbee.opensysml.proto.CompareResultsRequest;
 import org.openmbee.opensysml.proto.CompareResultsResponse;
 import org.openmbee.opensysml.proto.ImportDataRequest;
 import org.openmbee.opensysml.proto.ImportDataResponse;
+import org.openmbee.opensysml.proto.ImportDiagramRequest;
+import org.openmbee.opensysml.proto.ImportDiagramResponse;
 import java.util.OptionalDouble;
 import java.util.OptionalLong;
 import org.openmbee.opensysml.proto.CheckBehaviorRequest;
@@ -176,6 +179,7 @@ final class Api {
   private static final String RPC_SELF_CHECK = "SelfCheck";
   private static final String RPC_RECORD_RUN = "RecordRun";
   private static final String RPC_IMPORT_DATA = "ImportData";
+  private static final String RPC_IMPORT_DIAGRAM = "ImportDiagram";
   private static final String RPC_COMPARE_RESULTS = "CompareResults";
   private static final String RPC_CHECK_BEHAVIOR = "CheckBehavior";
   private static final String RPC_RENDER_VIEW = "RenderView";
@@ -218,6 +222,7 @@ final class Api {
           RPC_SELF_CHECK,
           RPC_RECORD_RUN,
           RPC_IMPORT_DATA,
+          RPC_IMPORT_DIAGRAM,
           RPC_COMPARE_RESULTS,
           RPC_CHECK_BEHAVIOR);
 
@@ -285,6 +290,7 @@ final class Api {
       case RPC_RENDER_VIEW -> RenderViewRequest.newBuilder();
       case RPC_EXPORT_GRAPHS -> ExportGraphsRequest.newBuilder();
       case RPC_IMPORT_DATA -> ImportDataRequest.newBuilder();
+      case RPC_IMPORT_DIAGRAM -> ImportDiagramRequest.newBuilder();
       case RPC_COMPARE_RESULTS -> CompareResultsRequest.newBuilder();
       case RPC_CHECK_BEHAVIOR -> CheckBehaviorRequest.newBuilder();
       default -> throw new IllegalArgumentException("no request type for " + method);
@@ -367,6 +373,7 @@ final class Api {
       case RPC_RENDER_VIEW -> renderView((RenderViewRequest) request);
       case RPC_EXPORT_GRAPHS -> exportGraphs((ExportGraphsRequest) request);
       case RPC_IMPORT_DATA -> importData((ImportDataRequest) request);
+      case RPC_IMPORT_DIAGRAM -> importDiagram((ImportDiagramRequest) request);
       case RPC_COMPARE_RESULTS -> compareResults((CompareResultsRequest) request);
       case RPC_CHECK_BEHAVIOR -> checkBehavior((CheckBehaviorRequest) request);
       default -> throw new IllegalStateException(method);
@@ -421,10 +428,21 @@ final class Api {
         SymbolOptions.defaults()
             .withLibraryMembers(request.getIncludeLibraryMembers())
             .byReportedId(!request.getResolveName())
-            .lookup(Lookup.of(request.getLookup()));
+            .lookup(Lookup.of(request.getLookup()))
+            .withProperties(request.getPropertiesList())
+            .withImplied(request.getIncludeImplied())
+            .withAllSupertypes(request.getAllSupertypes());
     try {
       Symbol symbol = model.symbol(request.getSymbolId(), options);
-      return SymbolResponse.newBuilder().setSymbol(Rendering.symbol(symbol)).build();
+      SymbolResponse.Builder response =
+          SymbolResponse.newBuilder().setSymbol(Rendering.symbol(symbol));
+      for (ElementProperties.ExcludedDocument excluded : symbol.excludedDocuments()) {
+        response.addExcludedDocuments(
+            org.openmbee.opensysml.proto.ExcludedDocument.newBuilder()
+                .setDocument(excluded.document())
+                .setError(excluded.error()));
+      }
+      return response.build();
     } catch (ModelException e) {
       return SymbolResponse.newBuilder().setError(e.getMessage()).build();
     }
@@ -433,11 +451,12 @@ final class Api {
   private GetElementPropertiesResponse elementProperties(GetElementPropertiesRequest request) {
     Model model = connection.model(request.getModelHash());
     try {
+      Lookup lookup = Lookup.of(request.getLookup());
+      String[] properties = request.getPropertiesList().toArray(String[]::new);
       ElementProperties read =
-          model.elementProperties(
-              Lookup.of(request.getLookup()),
-              request.getElementId(),
-              request.getPropertiesList().toArray(String[]::new));
+          request.getIncludeImplied()
+              ? model.elementPropertiesWithImplied(lookup, request.getElementId(), properties)
+              : model.elementProperties(lookup, request.getElementId(), properties);
       return Rendering.elementProperties(read);
     } catch (SymbolNotFoundException e) {
       // The service reports an unknown element in band; the client raises it, in its own words.
@@ -483,7 +502,7 @@ final class Api {
   }
 
   private EvaluateResponse evaluate(EvaluateRequest request) {
-    Model model = connection.model(request.getModelHash());
+    Model model = unitSystem(connection.model(request.getModelHash()), request.getUnitSystem());
     boolean hasContext = !request.getContextSymbolId().isEmpty();
     boolean hasSubject = !request.getSubjectSymbolId().isEmpty();
     if (hasContext && hasSubject) {
@@ -527,7 +546,7 @@ final class Api {
   }
 
   private ExecuteActionResponse executeAction(ExecuteActionRequest request) {
-    Model model = connection.model(request.getModelHash());
+    Model model = unitSystem(connection.model(request.getModelHash()), request.getUnitSystem());
     ExecutionOptions options = execution(request);
     Map<String, Value> inputs = values(request.getInputsMap());
     try {
@@ -691,7 +710,10 @@ final class Api {
   }
 
   private EvaluateCalcResponse evaluateCalc(EvaluateCalcRequest request) {
-    Model model = engine(connection.model(request.getModelHash()), request.getEngine());
+    Model model =
+        unitSystem(
+            engine(connection.model(request.getModelHash()), request.getEngine()),
+            request.getUnitSystem());
     try {
       Calculation calculation =
           model.evaluateCalc(request.getSymbolId(), values(request.getArgumentsList()));
@@ -714,7 +736,10 @@ final class Api {
   }
 
   private RunAnalysisResponse runAnalysis(RunAnalysisRequest request) {
-    Model model = engine(connection.model(request.getModelHash()), request.getEngine());
+    Model model =
+        unitSystem(
+            engine(connection.model(request.getModelHash()), request.getEngine()),
+            request.getUnitSystem());
     AnalysisOptions options =
         AnalysisOptions.defaults()
             .withArguments(values(request.getArgumentsList()))
@@ -1361,6 +1386,25 @@ final class Api {
     }
   }
 
+  private ImportDiagramResponse importDiagram(ImportDiagramRequest request) {
+    Model model = connection.model(request.getModelHash());
+    DiagramImportOptions options =
+        new DiagramImportOptions(
+            Optional.of(request.getView()).filter(Predicate.not(String::isEmpty)),
+            request.getInline(),
+            request.getDryRun(),
+            request.getAcceptDocuments(),
+            request.getStructure());
+    try {
+      return model.importDiagram(request.getContent(), options).wire();
+    } catch (ModelException e) {
+      return ImportDiagramResponse.newBuilder()
+          .setError(e.getMessage())
+          .addAllDiagnostics(Rendering.diagnostics(e.diagnostics()))
+          .build();
+    }
+  }
+
   private CompareResultsResponse compareResults(CompareResultsRequest request) {
     Model model = connection.model(request.getModelHash());
     List<CompareOptions.ObservablePair> observe =
@@ -1496,6 +1540,10 @@ final class Api {
 
   private static Model engine(Model model, String engine) {
     return engine.isEmpty() ? model : model.withEngine(engine);
+  }
+
+  private static Model unitSystem(Model model, String unitSystem) {
+    return unitSystem.isEmpty() ? model : model.withUnitSystem(unitSystem);
   }
 
   private static List<Value> values(List<org.openmbee.opensysml.proto.Value> values) {

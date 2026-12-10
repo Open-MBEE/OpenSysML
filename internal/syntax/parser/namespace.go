@@ -757,6 +757,10 @@ func (p *Parser) parseImportTail(imp *ast.Import) {
 			imp.FilterExpr = expr
 			continue
 		}
+		if imp.Filters == nil {
+			imp.Filters = []ast.Node{imp.FilterExpr}
+		}
+		imp.Filters = append(imp.Filters, expr)
 		and := &ast.OperatorExpr{
 			Operator: ast.OpConditionalAnd,
 			Operands: []ast.Node{imp.FilterExpr, expr},

@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"maps"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
@@ -51,6 +52,12 @@ type frame struct {
 	// merged are the behaviors whose runs' bindings the frame flattened into its
 	// own (flattenFrames), which it still answers for.
 	merged []*symbols.Symbol
+	// flattened are the frames the frame flattened into its own, where a binding
+	// another of the same name shadowed in it is still read.
+	flattened []frame
+	// whole is the frame this one shows only the names an expression reads of (viewOf);
+	// what that expression invokes, written elsewhere, closes over whole. nil for none.
+	whole *frame
 	// firing is the state machine firing the frame's values are read within, so
 	// `T.d` answers what the taken transition's trigger bound; nil outside a machine.
 	firing *firing
@@ -74,6 +81,34 @@ func mapFrame(vars map[string]Value) frame {
 // ownedFrame is a frame holding the values a run of owner bound, by name.
 func ownedFrame(owner *loadedCalc, vars map[string]Value) frame {
 	return frame{vars: vars, owner: owner}
+}
+
+// viewOf is f showing only visible, for an expression that reads no other name of it.
+func viewOf(f frame, visible map[string]bool) frame {
+	view := f
+	view.visible = visible
+	if f.whole == nil {
+		view.whole = &f
+	}
+	return view
+}
+
+// wholeFrames is frames with each view replaced by the frame it is a view of: the
+// environment handed to what is written elsewhere than the expression viewing it.
+func wholeFrames(frames []frame) []frame {
+	for i := range frames {
+		if frames[i].whole == nil {
+			continue
+		}
+		whole := slices.Clone(frames)
+		for j := i; j < len(whole); j++ {
+			if whole[j].whole != nil {
+				whole[j] = *whole[j].whole
+			}
+		}
+		return whole
+	}
+	return frames
 }
 
 // runs reports whether the frame holds a run of behavior: an invocation or usage of

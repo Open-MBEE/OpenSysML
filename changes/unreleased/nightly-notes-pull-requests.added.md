@@ -1,0 +1,1 @@
+- **A nightly snapshot's release notes list the pull requests it includes.** Under "Pull requests in this snapshot" the notes carry one linked line per pull request merged into `develop` since the previous snapshot, newest first, with the comparison between the two commits; a snapshot with none before it counts from the last release.

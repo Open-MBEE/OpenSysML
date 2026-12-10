@@ -6,18 +6,26 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/grpc"
 )
 
-// checkReachPaths checks the graph Instantiate answers says how each object
-// was reached: the paths in graph order, and each holder the object before the
-// last step of its path, holding it under the feature the path ends with.
-func checkReachPaths(t *testing.T, resp *pb.InstantiateResponse, want []string) {
+// instanceGraph is the graph Instantiate and GetInstance answer.
+type instanceGraph interface {
+	GetInstance() *pb.Instance
+	GetInstances() []*pb.Instance
+}
+
+// checkReachPaths checks an instance graph says how each object was reached: the paths
+// in graph order, each holder one step short of its path under the path's last feature.
+func checkReachPaths(t *testing.T, resp instanceGraph, want []string) {
 	t.Helper()
-	byID := make(map[int64]*pb.Instance, len(resp.Instances))
+	root, instances := resp.GetInstance(), resp.GetInstances()
+	byID := make(map[int64]*pb.Instance, len(instances))
 	var got []string
-	for _, inst := range resp.Instances {
+	for _, inst := range instances {
 		byID[inst.Id] = inst
 		if inst.ReachedBy == nil {
 			got = append(got, "")
@@ -28,10 +36,10 @@ func checkReachPaths(t *testing.T, resp *pb.InstantiateResponse, want []string) 
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("reach paths = %q, want %q", got, want)
 	}
-	if resp.Instance.ReachedBy != nil {
-		t.Errorf("the root says it was reached by %v, want nothing", resp.Instance.ReachedBy)
+	if root.GetReachedBy() != nil {
+		t.Errorf("the root says it was reached by %v, want nothing", root.GetReachedBy())
 	}
-	for _, inst := range resp.Instances {
+	for _, inst := range instances {
 		reach := inst.ReachedBy
 		if reach == nil {
 			continue
@@ -71,6 +79,43 @@ func checkReachPaths(t *testing.T, resp *pb.InstantiateResponse, want []string) 
 		if held.GetInstanceId() != inst.Id {
 			t.Errorf("%s: holder's %q holds %v, not #%d", reach.Path, step, held, inst.Id)
 		}
+	}
+}
+
+// runGetInstanceCase instantiates the case's roots, fetches the object object_path names
+// and checks its reach paths in graph order and that its id fetches the same graph.
+func runGetInstanceCase(t *testing.T, srv *grpc.Service, ctx context.Context, modelHash string, tc conformanceCase) {
+	t.Helper()
+	instantiateAll(t, srv, ctx, modelHash, tc.Instantiate)
+	resp, err := srv.GetInstance(ctx, &pb.GetInstanceRequest{
+		ModelHash: modelHash,
+		Object:    &pb.DocumentObject{Path: tc.ObjectPath},
+	})
+	if tc.ExpectedError != "" {
+		if err == nil {
+			t.Fatalf("GetInstance answered #%d, want an error containing %q", resp.GetInstance().GetId(), tc.ExpectedError)
+		}
+		if !strings.Contains(err.Error(), tc.ExpectedError) {
+			t.Fatalf("error = %q, want it to contain %q", err.Error(), tc.ExpectedError)
+		}
+		return
+	}
+	if err != nil {
+		t.Fatalf("GetInstance: %v", err)
+	}
+	if resp.Error != "" {
+		t.Fatalf("GetInstance error: %s", resp.Error)
+	}
+	checkReachPaths(t, resp, tc.ExpectedReachPaths)
+	byID, err := srv.GetInstance(ctx, &pb.GetInstanceRequest{
+		ModelHash: modelHash,
+		Object:    &pb.DocumentObject{InstanceId: resp.Instance.Id},
+	})
+	if err != nil {
+		t.Fatalf("GetInstance by id #%d: %v", resp.Instance.Id, err)
+	}
+	if !proto.Equal(byID, resp) {
+		t.Errorf("by id #%d the graph is\n%v\nby path %q it is\n%v", resp.Instance.Id, byID, tc.ObjectPath, resp)
 	}
 }
 

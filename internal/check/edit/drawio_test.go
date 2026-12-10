@@ -487,6 +487,7 @@ func drawioImport(t *testing.T, importer *view.DrawioImporter, viewName, documen
 // applies through the model-edit path, and the re-export of the edited model
 // draws the mutated cell as the file had it, after which the file imports clean.
 func TestDrawioRoundTrip(t *testing.T) {
+	t.Parallel()
 	cases := drawioCases(t)
 	if len(cases) < 30 {
 		t.Fatalf("%d golden cases found, want the draw.io goldens", len(cases))

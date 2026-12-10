@@ -22,6 +22,11 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 			return nil, err
 		}
 	}
+	if req.Roles != "" && req.Roles != string(view.RolesSeparate) {
+		if err := s.requireCapability(CapabilityRenderViewRoles); err != nil {
+			return nil, err
+		}
+	}
 	cached, ok := s.cache.Get(req.ModelHash)
 	if !ok {
 		return nil, statusErrorf(connect.CodeNotFound, msgModelNotFound, req.ModelHash)
@@ -45,6 +50,7 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 	defer release()
 	renderer := view.NewRenderer(worker.Model.Semantics(), worker.Model.Resolver(), cachedSourceText(cached))
 	renderer.SetDepth(int(req.Depth))
+	renderer.SetPictureGuard(pictureGuardOf(ctx))
 	if ids := cached.renderElementIDs(); ids != nil {
 		renderer.SetElementIDs(ids)
 	}
@@ -98,12 +104,17 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 		return response, nil
 	}
 	if options.NeedsSites(form) {
-		options.Links.Sites = renderer.Sites(view.FileLocator(worker.Model.Semantics(), func(doc string) *source.LineIndex {
+		locate := view.FileLocator(worker.Model.Semantics(), func(doc string) *source.LineIndex {
 			if sf := cached.document(doc); sf != nil {
 				return sf.Lines()
 			}
 			return nil
-		}))
+		})
+		if form == view.FormDrawio {
+			// ImportDiagram reads the file against this export, so both name a declaration the same way.
+			locate = documentLocator(cached, worker.Model.Semantics())
+		}
+		options.Links.Sites = renderer.Sites(locate)
 	}
 	written, err := rendering.WriteViewWith(form, options)
 	if gone := ctx.Err(); gone != nil {
@@ -121,7 +132,7 @@ func renderViewRequest(req *pb.RenderViewRequest) view.Request {
 	return view.Request{
 		Form: req.Form, Palette: req.Palette, Style: req.Style, Lines: req.Lines,
 		Direction: req.Direction, Link: req.Link, Unplaced: req.Unplaced,
-		Ports: req.Ports, Compartments: req.Compartments, Show: req.Show,
+		Ports: req.Ports, Compartments: req.Compartments, Roles: req.Roles, Show: req.Show,
 	}
 }
 
@@ -195,6 +206,7 @@ func renderViewData(model *CachedModel, data view.Data) *pb.RenderViewResponse {
 			item.Geometry = &pb.RenderGeometry{
 				X: node.Geometry.X, Y: node.Geometry.Y, Width: node.Geometry.Width, Height: node.Geometry.Height,
 				HasSize: node.Geometry.HasSize, Collapsed: node.Geometry.Collapsed, Unplaced: node.Geometry.Unplaced,
+				KeywordHidden: node.Geometry.Hidden.Keyword,
 			}
 		}
 		if node.Style != nil {
@@ -240,7 +252,7 @@ func renderStyleData(style *view.Style) *pb.RenderStyle {
 		return nil
 	}
 	return &pb.RenderStyle{
-		Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font, FontSize: style.FontSize,
+		Fill: style.Fill, Line: style.Line, LineWidth: style.LineWidth, Text: style.Text, Font: style.Font, FontSize: style.FontSize,
 		Bold: style.Bold, Italic: style.Italic,
 	}
 }

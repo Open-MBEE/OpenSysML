@@ -100,6 +100,9 @@ func (c *calcCompiler) compileStatement(stmt lower.Statement, layout *frameLayou
 		if s.Value == nil {
 			return nil, false, ineligible(fmt.Sprintf("local %q declares no value", s.Name))
 		}
+		if s.Restated {
+			return nil, false, ineligible(fmt.Sprintf("local %q is restated by a more specific calc", s.Name))
+		}
 		if err := plainScope(s.Scope); err != nil {
 			return nil, false, err
 		}

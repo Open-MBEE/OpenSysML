@@ -1211,6 +1211,10 @@ func (m *Model) metaclassOf(sym *symbols.Symbol) *symbols.Symbol {
 	if sym.Implicit != nil {
 		return m.implicitRelationshipMetaclass(sym)
 	}
+	// `first x;` is the Membership of the member the body starts at (SysML.xtext InitialNodeMember), no feature.
+	if symbols.IsFirstMarker(sym) {
+		return m.kermlMetaclass("Membership")
+	}
 	// A relationship written keyword-first is classified by its own kind in
 	// either language, since no symbol kind distinguishes its forms.
 	if rel, ok := sym.RelationshipDecl(); ok {
@@ -1593,10 +1597,10 @@ func (m *Model) sysmlMetaclass(name string) *symbols.Symbol {
 	if name == "" {
 		return nil
 	}
-	if meta := m.typeByFQN(m.metaclassFQN(sysmlMetaclassPrefix, name)); meta != nil {
+	if meta := m.libraryTypeByFQN(m.metaclassFQN(sysmlMetaclassPrefix, name)); meta != nil {
 		return meta
 	}
-	return m.typeByFQN(name)
+	return m.libraryTypeByFQN(name)
 }
 
 // metaclassFQN is prefix+name, kept per model so that classifying an element builds no name.
@@ -1617,7 +1621,7 @@ func (m *Model) kermlMetaclass(name string) *symbols.Symbol {
 		return nil
 	}
 	for _, prefix := range kermlMetaclassPrefixes {
-		if meta := m.typeByFQN(m.metaclassFQN(prefix, name)); meta != nil {
+		if meta := m.libraryTypeByFQN(m.metaclassFQN(prefix, name)); meta != nil {
 			return meta
 		}
 	}
@@ -1774,7 +1778,7 @@ func (m *Model) Metaclass(name string) *symbols.Symbol {
 	if m == nil || name == "" {
 		return nil
 	}
-	if meta := m.typeByFQN(m.metaclassFQN(sysmlMetaclassPrefix, name)); meta != nil {
+	if meta := m.libraryTypeByFQN(m.metaclassFQN(sysmlMetaclassPrefix, name)); meta != nil {
 		return meta
 	}
 	return m.kermlMetaclass(name)
@@ -1907,23 +1911,17 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 				return out, true
 			}
 		}
-		if owner := m.ownerOf(sym); owner != nil && m.reflectiveMetaclassConforms(owner, "Type") {
-			out = append(out, m.variantFeaturingTypes(sym, owner)...)
-		}
-		if sym.Recorded() {
-			for _, target := range m.RecordedRelationshipTargets(sym, ast.RelFeaturedBy) {
-				if m.reflectiveMetaclassConforms(target, "Type") && !containsElement(out, target) {
-					out = append(out, target)
-				}
+		// The declared types come first and the owning type after, as DerivedFeaturingTypes orders them.
+		for _, target := range m.FeaturingTypes(sym) {
+			if m.reflectiveMetaclassConforms(target, "Type") && !containsElement(out, target) {
+				out = append(out, target)
 			}
-		} else {
-			for _, rel := range RelationshipsOf(sym) {
-				if rel == nil || rel.Kind != ast.RelFeaturedBy {
-					continue
-				}
-				target := m.RelationshipTarget(sym, rel)
-				if target != nil && m.reflectiveMetaclassConforms(target, "Type") && !containsElement(out, target) {
-					out = append(out, target)
+		}
+		// A `member` feature has no FeatureMembership, so its holder does not feature it (KerML 8.3.3.3.4).
+		if owner := m.ownerOf(sym); owner != nil && m.reflectiveMetaclassConforms(owner, "Type") && !m.IsTypeFeatureMember(sym) {
+			for _, implied := range m.variantFeaturingTypes(sym, owner) {
+				if !containsElement(out, implied) {
+					out = append(out, implied)
 				}
 			}
 		}
@@ -2523,24 +2521,66 @@ var connectorEndRedefinition = map[string]string{"relatedElement": "relatedFeatu
 // connectorRelatedFeatures derives Connector::relatedFeature per KerML 8.3.4.5.3: each
 // end's ownedReferenceSubsetting.subsettedFeature (the chain Feature for a chained end).
 func (m *Model) connectorRelatedFeatures(sym *symbols.Symbol, feature string) []*symbols.Symbol {
+	byEnd := m.ConnectorRelatedFeaturesByEnd(sym)
+	ends := m.EndFeatures(sym)
+	var paths []ConnectorEndPath
+	if !sym.Recorded() {
+		paths = m.reflectiveConnectorEndPaths(sym)
+	}
+	// An end written with no reference has no entry (KerML 8.3.4.5.3): the first end referencing one is the source.
+	kept := make([]*symbols.Symbol, 0, len(byEnd))
+	for i, target := range byEnd {
+		if target != nil || !m.endWritesNoReference(sym, ends, paths, i) {
+			kept = append(kept, target)
+		}
+	}
+	byEnd = kept
+	// An end whose reference names nothing leaves its own position unanswered: the ends after it stay targets.
+	switch feature {
+	case "sourceFeature":
+		byEnd = byEnd[:min(len(byEnd), 1)]
+	case "targetFeature":
+		byEnd = byEnd[min(len(byEnd), 1):]
+	}
 	var related []*symbols.Symbol
-	for _, target := range m.ConnectorRelatedFeaturesByEnd(sym) {
+	for _, target := range byEnd {
 		if target != nil {
 			related = append(related, target)
 		}
 	}
-	switch feature {
-	case "sourceFeature":
-		if len(related) > 1 {
-			return related[:1]
-		}
-	case "targetFeature":
-		if len(related) > 1 {
-			return distinctSymbols(related[1:])
-		}
-		return nil
+	if feature == "targetFeature" && len(related) > 0 {
+		return distinctSymbols(related)
 	}
 	return related
+}
+
+// endWritesNoReference reports the end at position as written with no reference, not one naming nothing: a flow's
+// bare end, or a declared `end e1;`, own or inherited. A record keeps no unresolved reference and reads the same.
+func (m *Model) endWritesNoReference(connector *symbols.Symbol, ends []*symbols.Symbol, paths []ConnectorEndPath, position int) bool {
+	if isFlowUsage(connector) {
+		usage, written := connector.Decl.(*ast.Usage)
+		if connector.Recorded() || !written || usage.FlowEnds == nil || position > 1 || usage.Keyword == "message" {
+			return position >= len(paths) || len(paths[position].Features) > 0
+		}
+		end := usage.FlowEnds.From
+		if position == 1 {
+			end = usage.FlowEnds.To
+		}
+		// The bare end's name is the flow feature its own redefines, resolved or not (SysML.xtext FlowEnd).
+		prefix, _ := ast.FlowEndSegments(end)
+		return prefix == nil
+	}
+	if position >= len(ends) || position < len(paths) {
+		return false
+	}
+	end := ends[position]
+	if end == nil || end.Kind == symbols.SymbolConnectorEnd {
+		return false
+	}
+	if _, minted := symbols.ImpliedConnectorEndIndex(end); minted {
+		return false
+	}
+	return end.Recorded() || referenceSubsettingTarget(end) == nil
 }
 
 // ConnectorRelatedFeaturesByEnd is the feature each end of the connector sym
@@ -2560,6 +2600,11 @@ func (m *Model) ConnectorRelatedFeaturesByEnd(sym *symbols.Symbol) []*symbols.Sy
 		// A recorded end with no symbol of its own (`connect a to b`) answers the
 		// feature its record names at its position; so do ends all inherited (a flow's).
 		recorded = m.recordedPositions(sym.Facts.RelatedFeatures)
+		for i := range recorded {
+			if chain := m.recordedEndChainFeature(sym, i); chain != nil {
+				recorded[i] = chain
+			}
+		}
 	} else {
 		paths = m.reflectiveConnectorEndPaths(sym)
 		if len(ends) == 0 {
@@ -2710,6 +2755,12 @@ func (m *Model) successionEndTarget(sym, owner *symbols.Symbol, end ActionSucces
 	if target = memberSymbol(sym.OwnerScope, end.Node); target != nil {
 		return target, false
 	}
+	// A state's `entry action e;` declares the action it performs, which a `then` after it leaves.
+	if entry, ok := end.Node.(*ast.EntryMember); ok && len(entry.Actions) == 1 {
+		if target = memberSymbol(sym.OwnerScope, memberDecl(entry.Actions[0])); target != nil {
+			return target, false
+		}
+	}
 	// `then assign x := 1;` sequences the statement itself, which the structure
 	// reflects as a node of the owner's body (statementNodes).
 	for _, statement := range m.statementNodes(owner) {
@@ -2761,8 +2812,16 @@ func (m *Model) successionEndUnrepresented(sym *symbols.Symbol) bool {
 		}
 		return slices.ContainsFunc(sym.Facts.RelatedFeatures, symbols.ElementRef.IsZero)
 	}
-	_, unrepresented := m.connectorSuccessionRelatedFeatures(sym)
-	return unrepresented
+	if _, unrepresented := m.connectorSuccessionRelatedFeatures(sym); unrepresented {
+		return true
+	}
+	// So is an end the succession mints that references nothing though the name written for it, if any, resolves.
+	for _, end := range m.EndFeatures(sym) {
+		if written, ok := m.mintedSuccessionEnd(end); ok && !written.Unresolved && m.EndReferencedFeature(end) == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // ownedMembersOf is every element sym's own body declares, in declaration order:
@@ -2904,7 +2963,7 @@ func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
 		}
 		return ast.DirNone, true
 	}
-	if isWrittenLoopBody(sym) {
+	if isWrittenLoopBody(sym) || isWrittenBranch(sym) {
 		// A loop's body is its parameter (SysML.xtext ActionBodyParameterMember).
 		return ast.DirIn, true
 	}
@@ -3244,11 +3303,58 @@ type reflectiveFeatureFlags struct {
 	isReference bool
 }
 
+// featureFlagsRead holds one symbol's feature flags for the span of a ReflectiveFeatureBooleans
+// call, so the features it reads share one derivation.
+type featureFlagsRead struct {
+	sym       *symbols.Symbol
+	derived   bool
+	isFeature bool
+	isUsage   bool
+	flags     reflectiveFeatureFlags
+}
+
+// ReflectiveFeatureBooleans is ReflectiveFeatureValue for several Boolean features of one
+// symbol, deriving its feature flags once; an entry is nil where the feature is not derived.
+func (m *Model) ReflectiveFeatureBooleans(sym *symbols.Symbol, features ...string) []*bool {
+	out := make([]*bool, len(features))
+	if m == nil || sym == nil {
+		return out
+	}
+	outer := m.flagsRead
+	m.flagsRead = &featureFlagsRead{sym: sym}
+	defer func() { m.flagsRead = outer }()
+	for i, feature := range features {
+		if value, ok := m.reflectiveFeatureValue(sym, feature); ok && value.Kind == symbols.FilterValueBool {
+			out[i] = &value.Bool
+		}
+	}
+	return out
+}
+
+// featureFlagsOf is sym's feature flags, whether it is a feature and whether it is a usage.
+func (m *Model) featureFlagsOf(sym *symbols.Symbol) (flags reflectiveFeatureFlags, isFeature, isUsage bool) {
+	read := m.flagsRead
+	if read == nil || read.sym != sym {
+		if !m.isReflectiveFeature(sym) {
+			return flags, false, false
+		}
+		flags, isUsage = m.reflectiveFeatureFlags(sym)
+		return flags, true, isUsage
+	}
+	if !read.derived {
+		read.derived = true
+		if read.isFeature = m.isReflectiveFeature(sym); read.isFeature {
+			read.flags, read.isUsage = m.reflectiveFeatureFlags(sym)
+		}
+	}
+	return read.flags, read.isFeature, read.isUsage
+}
+
 func (m *Model) reflectiveFeatureBoolean(sym *symbols.Symbol, feature string) (symbols.FilterValue, bool) {
-	if !m.isReflectiveFeature(sym) {
+	flags, isFeature, isUsage := m.featureFlagsOf(sym)
+	if !isFeature {
 		return symbols.FilterValue{}, false
 	}
-	flags, isUsage := m.reflectiveFeatureFlags(sym)
 	switch feature {
 	case "isEnd":
 		_, impliedEnd := symbols.ImpliedConnectorEndIndex(sym)
@@ -3279,6 +3385,10 @@ func (m *Model) reflectiveFeatureBoolean(sym *symbols.Symbol, feature string) (s
 }
 
 func (m *Model) isReflectiveFeature(sym *symbols.Symbol) bool {
+	// A `first x;` marker is registered under a usage kind but is a Membership, no feature.
+	if symbols.IsFirstMarker(sym) {
+		return false
+	}
 	return sym.IsFeature() || m.metaclassConforms(sym, "KerML::Core::Feature")
 }
 

@@ -26,7 +26,7 @@ func NewLibraryStateTypes(resolver *resolve.Resolver) EndpointResolver {
 	}
 	types := &LibraryStateTypes{Resolver: resolver}
 	if idx := resolver.Index(); idx != nil {
-		for _, sym := range idx.LookupQualified(StateActionFQN) {
+		for _, sym := range idx.LookupLibrary(StateActionFQN) {
 			if idx.Library(sym) {
 				types.frame = sym
 				if sym.Scope != nil {

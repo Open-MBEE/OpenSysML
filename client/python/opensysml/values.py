@@ -235,7 +235,8 @@ class UnitFactor:
     """One base unit of a unit's reduction, raised to an exponent.
 
     Attributes:
-        unit_id (str): FQN of the base unit, e.g. ``SI::m``
+        unit_id (str): Identity of the base unit: its FQN (``SI::metre``), or a library
+            unit's element id where the model declares a unit under that FQN
         exponent (float): Power it is raised to
     """
 

@@ -18,8 +18,8 @@ type ElementProperties struct {
 	ExcludedDocuments []ExcludedDocument
 }
 
-// ExcludedDocument is a document ElementProperties left out of the model: one the
-// parser could not read whole, or one declaring a top-level name again.
+// ExcludedDocument is a document ElementProperties left out of the model: one the parser could not
+// read whole, one the element form cannot write, or one declaring an element an earlier document declares.
 type ExcludedDocument struct {
 	Document string
 	Error    string
@@ -138,6 +138,14 @@ func (c *client) ElementPropertiesIncludingImplied(ctx context.Context, model *M
 	return c.elementProperties(ctx, model, pb.LookupKind_LOOKUP_KIND_UNSPECIFIED, element, properties, true)
 }
 
+func (c *client) ElementPropertiesByNameIncludingImplied(ctx context.Context, model *Model, name string, properties ...string) (*ElementProperties, error) {
+	return c.elementProperties(ctx, model, pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME, name, properties, true)
+}
+
+func (c *client) ElementPropertiesByIDIncludingImplied(ctx context.Context, model *Model, id string, properties ...string) (*ElementProperties, error) {
+	return c.elementProperties(ctx, model, pb.LookupKind_LOOKUP_KIND_ELEMENT_ID, id, properties, true)
+}
+
 // elementProperties reads element as the kind lookup states, which a service without the
 // capability is not sent: it reads the string as either kind. includeImplied reads the model with its
 // implied relationships included, which a service without that capability refuses rather than answers without them.
@@ -177,7 +185,13 @@ func (c *client) elementProperties(ctx context.Context, model *Model, lookup pb.
 	for _, excluded := range resp.ExcludedDocuments {
 		out.ExcludedDocuments = append(out.ExcludedDocuments, ExcludedDocument{Document: excluded.Document, Error: excluded.Error})
 	}
-	for _, property := range resp.Properties {
+	out.Properties = elementPropertiesFromProto(resp.Properties)
+	return out, nil
+}
+
+func elementPropertiesFromProto(properties []*pb.ElementProperty) []ElementProperty {
+	var out []ElementProperty
+	for _, property := range properties {
 		converted := ElementProperty{
 			Name:          property.Name,
 			DefiningClass: property.DefiningClass,
@@ -188,9 +202,9 @@ func (c *client) elementProperties(ctx context.Context, model *Model, lookup pb.
 		for _, value := range property.Values {
 			converted.Values = append(converted.Values, propertyValueFromProto(value))
 		}
-		out.Properties = append(out.Properties, converted)
+		out = append(out, converted)
 	}
-	return out, nil
+	return out
 }
 
 func elementRefFromProto(ref *pb.ElementRef) ElementRef {

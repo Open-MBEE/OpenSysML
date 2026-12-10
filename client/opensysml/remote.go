@@ -267,6 +267,14 @@ func (r *remote) instantiate(ctx context.Context, req *pb.InstantiateRequest) (*
 	return resp.Msg, nil
 }
 
+func (r *remote) getInstance(ctx context.Context, req *pb.GetInstanceRequest) (*pb.GetInstanceResponse, error) {
+	resp, err := r.rpc.GetInstance(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, connectToError(err)
+	}
+	return resp.Msg, nil
+}
+
 func (r *remote) instancePaths(ctx context.Context, req *pb.InstancePathsRequest) (*pb.InstancePathsResponse, error) {
 	resp, err := r.rpc.InstancePaths(ctx, connect.NewRequest(req))
 	if err != nil {
@@ -483,6 +491,14 @@ func connectToError(err error) error {
 
 func (r *remote) importData(ctx context.Context, req *pb.ImportDataRequest) (*pb.ImportDataResponse, error) {
 	resp, err := r.rpc.ImportData(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, connectToError(err)
+	}
+	return resp.Msg, nil
+}
+
+func (r *remote) importDiagram(ctx context.Context, req *pb.ImportDiagramRequest) (*pb.ImportDiagramResponse, error) {
+	resp, err := r.rpc.ImportDiagram(ctx, connect.NewRequest(req))
 	if err != nil {
 		return nil, connectToError(err)
 	}

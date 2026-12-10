@@ -208,7 +208,7 @@ type Rows struct {
 	Columns []string
 	// Rows are the selected elements and their cells.
 	Rows []Row
-	// ResultView is the answer as a QVTS::QueryResult view, SysML text exposing
+	// ResultView is the answer as a QVTSView::QueryResult view, SysML text exposing
 	// the selected elements; empty unless the call asked for it.
 	ResultView string
 }

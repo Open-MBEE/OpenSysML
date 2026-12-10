@@ -36,6 +36,12 @@ type Context struct {
 	// LibraryName is the qualified name of the standard-library element whose normative id is
 	// id, which no name can be decoded from; nil when the host links no library catalog.
 	LibraryName func(id string) (name string, ok bool)
+
+	// identifiedSyms keeps identified's answers, which the model fixes; the caller holds the lock.
+	identifiedSyms map[*symbols.Symbol]bool
+	// formFound keeps the elements formElements found for an id, read by lookups that hold no lock.
+	formMu    sync.Mutex
+	formFound map[string][]*symbols.Symbol
 }
 
 // NewContext builds a conversion context over a symbol index.
@@ -82,6 +88,26 @@ type Info struct {
 	// AnnotatingMetadataIds are the metadata usages annotating the element,
 	// its own prefix and body ones and those naming it with `about` elsewhere.
 	AnnotatingMetadataIds []string
+	// ShortName, OwnerId and Metaclass are Element::shortName, the id of Element::owner and the metaclass's name.
+	ShortName string
+	OwnerId   string
+	Metaclass string
+	// IsIndividual, IsComposite, IsReference and IsEnd are nil where the metaclass declares no such feature.
+	IsIndividual *bool
+	IsComposite  *bool
+	IsReference  *bool
+	IsEnd        *bool
+	// Value is the value part the declaration writes, nil when it writes none.
+	Value *FeatureValue
+	// Documentation, Comments and TextualRepresentations are the annotating elements the element owns about itself.
+	Documentation          []*Annotation
+	Comments               []*Annotation
+	TextualRepresentations []*Annotation
+	// AnnotatedElementIds is what an annotating element annotates; Annotating tells an empty answer from none.
+	AnnotatedElementIds []string
+	Annotating          bool
+	// AllSupertypes is the closure of supertypes, filled only when Options.AllSupertypes asks.
+	AllSupertypes []*TypeRef
 }
 
 // Options select what Of reports beyond the facts every caller gets.
@@ -92,6 +118,8 @@ type Options struct {
 	// MemberOf is the type the symbol is read as a feature of; the direction
 	// reported is then the one relative to it (Type::directionOf).
 	MemberOf *symbols.Symbol
+	// AllSupertypes fills Info.AllSupertypes, which no caller gets unasked.
+	AllSupertypes bool
 }
 
 // TypeInfo describes a symbol's written, derived and primitive type. Declared,
@@ -179,6 +207,10 @@ func OfWith(sym *symbols.Symbol, sc *Context, opts Options) *Info {
 	// stays the owned members only.
 	info.Members, info.WithheldLibraryMembers = sc.membersOf(sym, opts.IncludeLibraryMembers)
 	info.AnnotatingMetadataIds = sc.annotatingMetadataIDs(sym)
+	sc.writtenFacts(sym, info)
+	if opts.AllSupertypes {
+		info.AllSupertypes = sc.allSupertypes(sym)
+	}
 	return info
 }
 
@@ -648,7 +680,7 @@ func (sc *Context) markQuantity(sym *symbols.Symbol, info *TypeInfo, value ast.N
 // libSymbol looks up a library element by qualified name, uniquely or not at
 // all: an ambiguous name is no evidence of the library's element.
 func (sc *Context) libSymbol(fqn string) *symbols.Symbol {
-	matches := sc.Index.LookupQualified(fqn)
+	matches := sc.Index.LookupLibrary(fqn)
 	if len(matches) != 1 {
 		return nil
 	}

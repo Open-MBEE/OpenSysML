@@ -207,12 +207,32 @@ func (sc *Context) composedEnds(id string) []*symbols.Symbol {
 // formElements is the elements the element form writes or references under the `@id` id: a
 // library element by name, else found below the nearest owner the id's decoded name states.
 func (sc *Context) formElements(id string) []*symbols.Symbol {
+	sc.formMu.Lock()
+	found, ok := sc.formFound[id]
+	sc.formMu.Unlock()
+	if ok {
+		return slices.Clone(found)
+	}
+	found = sc.findFormElements(id)
+	// Only an id that names elements is kept, so the ids asked for cannot grow the table past the model.
+	if len(found) > 0 {
+		sc.formMu.Lock()
+		if sc.formFound == nil {
+			sc.formFound = map[string][]*symbols.Symbol{}
+		}
+		sc.formFound[id] = slices.Clone(found)
+		sc.formMu.Unlock()
+	}
+	return found
+}
+
+func (sc *Context) findFormElements(id string) []*symbols.Symbol {
 	// A library id is read whether or not the model has a form: the library's catalog states it.
 	if sc.LibraryName != nil {
 		if name, ok := sc.LibraryName(id); ok {
 			// A model declaration named like the library element is not what its normative id names.
 			var library []*symbols.Symbol
-			for _, sym := range LookupNamed(sc.Index, name) {
+			for _, sym := range SpelledBy(sc.Index.LookupLibrary(name), NameSegments(name)) {
 				if sc.Index.Library(sym) {
 					library = append(library, sym)
 				}

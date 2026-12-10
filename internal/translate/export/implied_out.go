@@ -13,9 +13,9 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
 )
 
-// impliedInclusion is the state of a conversion that includes implied relationships (KerML 8.3.2.1):
-// the model's own elements for them, spelled by the ids the conversion mints.
-type impliedInclusion struct {
+// modelReflection is the conversion's view of the model's own elements, spelled by the ids the
+// conversion mints: what it reads the names (effectiveNames) and the implied relationships (writeImplied) from.
+type modelReflection struct {
 	res      *resolve.Resolver
 	model    *semantics.Model
 	encoders []*encoder
@@ -25,17 +25,33 @@ type impliedInclusion struct {
 	structure *metamodel.SymbolStructure
 }
 
+// ImpliedRecord attributes one included relationship to the semantic constraint that requires it.
+type ImpliedRecord struct {
+	// Element is the IRI the relationship is written as, and Metaclass its metaclass.
+	Element, Metaclass string
+	Constraint         semantics.ImpliedConstraint
+	// Constrained is the IRI of the written element the constraint is stated of.
+	Constrained string
+}
+
 // includeImplied makes the model of the encoders include its implied relationships, each encoder writing its document's.
-func includeImplied(res *resolve.Resolver, model *semantics.Model, encoders []*encoder) {
+func includeImplied(model *semantics.Model, encoders []*encoder) {
 	model.IncludeImpliedRelationships()
-	inclusion := &impliedInclusion{res: res, model: model, encoders: encoders}
 	for _, e := range encoders {
-		e.implied = inclusion
+		e.implied = true
 	}
 }
 
-// tables are the ids and the reflective structure of the including model, built on first need.
-func (i *impliedInclusion) tables() (*SymbolIDs, *metamodel.SymbolStructure) {
+// reflectModel gives the encoders of one model its reflection, shared among them.
+func reflectModel(res *resolve.Resolver, model *semantics.Model, encoders []*encoder) {
+	reflection := &modelReflection{res: res, model: model, encoders: encoders}
+	for _, e := range encoders {
+		e.reflection = reflection
+	}
+}
+
+// tables are the ids and the reflective structure of the model, built on first need.
+func (i *modelReflection) tables() (*SymbolIDs, *metamodel.SymbolStructure) {
 	i.once.Do(func() {
 		i.ids = NewSymbolIDs(recordedElementIDs(i.res, i.encoders), i.res, i.model)
 		i.structure = metamodel.NewSymbolStructure(i.res, i.model)
@@ -59,20 +75,27 @@ type impliedWriter struct {
 	terms    map[*symbols.Symbol]rdf.Term
 }
 
-// writeImplied states the document's implied relationships and the elements held for them as the
-// model reflects them, and Element::isImpliedIncluded on every element of the document.
-func (e *encoder) writeImplied() {
-	if e.implied == nil {
-		return
-	}
-	ids, structure := e.implied.tables()
+// reflectedSubjects reads the subjects the graph states so far by the model's symbols.
+func (e *encoder) reflectedSubjects() *impliedWriter {
+	ids, structure := e.reflection.tables()
 	w := &impliedWriter{e: e, ids: ids, structure: structure, subjects: map[string]rdf.Term{}, terms: map[*symbols.Symbol]rdf.Term{}}
 	for _, subject := range e.graph.Subjects() {
 		if id, ok := rdf.SubjectID(subject); ok && e.graph.HasProperty(subject, rdf.RDFType) {
 			w.subjects[id] = subject
 		}
 	}
-	root := e.implied.model.RootNamespace(e.file.Name())
+	return w
+}
+
+// writeImplied states the document's implied relationships and the elements held for them as the
+// model reflects them, and Element::isImpliedIncluded on every element of the document.
+func (e *encoder) writeImplied() {
+	if !e.implied {
+		return
+	}
+	w := e.reflectedSubjects()
+	ids := w.ids
+	root := e.reflection.model.RootNamespace(e.file.Name())
 	var included []*symbols.Symbol
 	for _, sym := range ids.Reachable() {
 		if !includedElement(sym) || w.document(sym) != root || w.ofIdentityAnnotation(sym) {
@@ -125,7 +148,7 @@ func (w *impliedWriter) document(sym *symbols.Symbol) *symbols.Symbol {
 	if sym == nil {
 		return nil
 	}
-	return w.e.implied.model.RootNamespace(sym.DocName)
+	return w.e.reflection.model.RootNamespace(sym.DocName)
 }
 
 // ofIdentityAnnotation reports an element included for an ElementId or ProjectRef annotation or one
@@ -198,6 +221,12 @@ func (w *impliedWriter) computeTerm(sym *symbols.Symbol) rdf.Term {
 	if subject, ok := w.subjects[id]; ok && w.e.ids.form == IDUUID {
 		return subject
 	}
+	// Without the implied relationships the table spells a minted id as written, not as the uuid form does.
+	if canonical, minted := w.e.ids.canonicalID(id); minted {
+		if subject, ok := w.subjects[canonical]; ok {
+			return subject
+		}
+	}
 	if !includedElement(sym) {
 		return w.written(sym)
 	}
@@ -233,6 +262,9 @@ func (w *impliedWriter) element(sym *symbols.Symbol) {
 			What: "the implied " + metaclass + " <" + subject.Value + ">",
 			Note: "its id lands on the same IRI as " + prior + ", and merging two elements into one subject would be a different model",
 		}
+		return
+	}
+	if ontology.IsAncestorOrSelf(metaclass, "Relationship") && !w.record(sym, subject, metaclass) {
 		return
 	}
 	e.typed(subject, metaclass)
@@ -275,6 +307,29 @@ func (w *impliedWriter) element(sym *symbols.Symbol) {
 			}
 		}
 	}
+}
+
+// record keeps the constraint requiring an included relationship; one no constraint requires is refused.
+func (w *impliedWriter) record(sym *symbols.Symbol, subject rdf.Term, metaclass string) bool {
+	e := w.e
+	constraint, constrained, ok := e.reflection.model.ImpliedConstraint(sym)
+	var target rdf.Term
+	if ok {
+		target, ok = w.term(writtenOwner(constrained))
+	}
+	if !ok {
+		if e.idErr == nil {
+			e.idErr = &UnsupportedError{
+				What: "the implied " + metaclass + " <" + subject.Value + ">",
+				Note: "no semantic constraint or clause of the specifications is known to require it, and its provenance could not say why it is there",
+			}
+		}
+		return false
+	}
+	e.impliedRecords = append(e.impliedRecords, ImpliedRecord{
+		Element: subject.Value, Metaclass: metaclass, Constraint: constraint, Constrained: target.Value,
+	})
+	return true
 }
 
 // statedDerivedProperty are the derived element-valued properties this mapping states on the elements
@@ -343,4 +398,45 @@ func attributeTerm(value metamodel.Value) (rdf.Term, bool) {
 		return rdf.String(value.Enum), true
 	}
 	return rdf.Term{}, false
+}
+
+// effectiveNames states the name a feature that declares none takes from its naming feature (KerML 8.3.3.3.4
+// Feature::namingFeature) and the memberName of the membership owning it, on the elements written without them.
+func (e *encoder) effectiveNames() {
+	w := e.reflectedSubjects()
+	model := e.reflection.model
+	root := model.RootNamespace(e.file.Name())
+	for _, sym := range w.ids.Reachable() {
+		if sym.Named() || !sym.IsFeature() || includedElement(sym) || w.document(sym) != root {
+			continue
+		}
+		name, named := model.EffectiveNamed(sym)
+		if !named {
+			continue
+		}
+		feature, ok := w.subjects[w.idOf(sym)]
+		if !ok || e.graph.HasProperty(feature, rdf.SysML+pDeclaredName) {
+			continue
+		}
+		if !e.graph.HasProperty(feature, rdf.SysML+pName) {
+			e.graph.Add(feature, e.sysml(pName), rdf.String(name))
+		}
+		membership, ok := w.subjects[w.idOf(model.OwningMembership(sym))]
+		if ok && !e.graph.HasProperty(membership, rdf.SysML+pMemberName) {
+			e.graph.Add(membership, e.sysml(pMemberName), rdf.String(name))
+		}
+	}
+}
+
+// idOf is the id of the subject the graph states sym as, "" where it states none.
+func (w *impliedWriter) idOf(sym *symbols.Symbol) string {
+	if sym == nil {
+		return ""
+	}
+	term, ok := w.term(sym)
+	if !ok {
+		return ""
+	}
+	id, _ := rdf.SubjectID(term)
+	return id
 }

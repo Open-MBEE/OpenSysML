@@ -42,6 +42,16 @@ func (m *Model) CollectionResultTypes(scope *symbols.Scope, node ast.Node) ([]*s
 	return m.sourcesTypes(srcs), true
 }
 
+// IsCollectionOperation reports `xs.{…}`, `xs.?{…}` or a call of a ControlFunctions collection
+// function, whether or not the model types its result by its arguments.
+func (m *Model) IsCollectionOperation(scope *symbols.Scope, node ast.Node) bool {
+	if m == nil || m.resolver == nil || node == nil {
+		return false
+	}
+	_, ok := m.collectionOf(scope, node)
+	return ok
+}
+
 // CollectionValues is how many values a collection value — `xs.{…}`, `xs.?{…}`, a call of a
 // ControlFunctions collection function or an extent `all T` — holds, where the value is one
 // and its size is known.
@@ -196,9 +206,17 @@ func (m *Model) isCollectionFunction(fn *symbols.Symbol) bool {
 // invocationSources type a collection function call: collect by what it applies, select/reject/
 // selectOne by the collection, reduce by the reducer and the one element it may return unreduced.
 func (m *Model) invocationSources(scope *symbols.Scope, e *ast.InvocationExpr, fn *symbols.Symbol) ([]collectionSource, bool) {
-	if fn == nil || e == nil {
+	// The specification types a call by its declared result alone (KerML 9.4.17).
+	if fn == nil || e == nil || m.bySpecification {
 		return nil, false
 	}
+	srcs, ok := m.inferredInvocationSources(scope, e, fn)
+	m.inferredTyping = m.inferredTyping || ok
+	return srcs, ok
+}
+
+// inferredInvocationSources is invocationSources under the typing OpenSysML infers.
+func (m *Model) inferredInvocationSources(scope *symbols.Scope, e *ast.InvocationExpr, fn *symbols.Symbol) ([]collectionSource, bool) {
 	switch fn {
 	case m.libSymbol(fqnCollect):
 		return m.appliedSources(scope, m.argumentTo(scope, e, fn, 1))
@@ -524,9 +542,11 @@ func mulBounds(a, b Bound) Bound {
 // collectSources is the source of `xs.{ in x; … }`: its body's result.
 func (m *Model) collectSources(scope *symbols.Scope, e *ast.CollectExpr) ([]collectionSource, bool) {
 	body, ok := e.Body.(*ast.BodyExpr)
-	if !ok {
+	// The specification gives a collect expression no result typing (KerML 8.3.4.8.2).
+	if !ok || m.bySpecification {
 		return nil, false
 	}
+	m.inferredTyping = true
 	return m.bodySources(scope, body)
 }
 

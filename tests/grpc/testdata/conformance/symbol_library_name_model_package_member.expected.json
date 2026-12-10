@@ -1,0 +1,7 @@
+{
+	"rpc": "GetSymbol",
+	"model": "symbol_library_name_model_package.sysml",
+	"symbol_id": "ScalarValues::Real",
+	"lookup": "qualified_name",
+	"expected_kind": "partDef"
+}

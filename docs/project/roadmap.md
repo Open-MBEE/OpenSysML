@@ -1,31 +1,36 @@
 # OpenSysML — Roadmap
 
-Baseline: `v0.11.0` (`ddf4df000`, `Merge pull request #1435 from Open-MBEE/release/0.11.0`,
-2026-10-23), verified locally with Go 1.25.11. Before it `v0.10.1` (`1c45b6e17`, `Merge pull
-request #1185 from Open-MBEE/hotfix/0.10.1-wasm-budget`, 2026-10-15 — the hotfix pull request
-#1143, whose `CHANGELOG.md` section is dated 2026-10-14, and the WebAssembly size-budget hotfix
-that followed it to `main`), `v0.10.0` (`08ef39784`, `Merge pull request #1083 from
-Open-MBEE/hotfix/0.10.0-tag-build-version`, 2026-10-11 — the release pull request #1007 of
-2026-10-08 and the six hotfixes merged to `main` after it, #1013, #1024, #1031, #1064, #1065 and
-#1080, the last stamping the tag build's version), `v0.9.2` (`4226ad9a3`, `Merge pull request
-#931 from Open-MBEE/hotfix/circleci-crates-heredoc`, 2026-10-05 — the release pull request #924,
-assembled on `main` from 29 commits of which 8 are cherry-picks of `develop`'s fixes, and the
-hotfixes #930 and #931), then `v0.9.1` (`b9de3b070`, 2026-09-30), `v0.9.0` (`ee54ea03e`, 2026-09-24), `v0.8.1` (`e0ea34616`,
-2026-09-16), `v0.8.0` (`238aed650`, 2026-09-13) and `v0.7.0` (`e0fbfea5b`, 2026-09-09). Counting
-the `Merge pull request` commits each tag reaches and its predecessor does not, `v0.9.2` reaches 5
-merged after `v0.9.1` (its cherry-picked content is `CHANGELOG.md`'s 27 entries, not merges),
-`v0.10.0` 270 more, `v0.10.1` 20 more and `v0.11.0` 342 more, so every item the previous refresh
-called *landed, unreleased* is now in a tag. The
-integration branch `develop` (`76c98694c`, #1483, 2026-10-24) carries forty pull requests past
-`v0.11.0` (`git log --merges --first-parent v0.11.0..develop`) and nothing else is counted ahead
-of it: the tag's pin and fold-back (#1447, #1448), Markdown and AsciiDoc prose bodies in
-documents (#1451, #1453, #1454), workspace imports (#1441), running occurrences as members
-(#1464) and loop-body performances (#1481), the diagram panel's webview fixes (#1458, #1480) and
-its skill's expectations (#1483), the release announcement to Slack (#1463, #1482), the Maven
-Central publish wait (#1449), the `opensysml-mcp` npm alias (#1450), the race-suite shard split
-(#1440) and the fixes, records and tests the tracks name below. Every status below is what
-`v0.11.0` carries unless the text names one of those; the pull requests open against `develop`
-are named where they touch a roadmap item.
+Baseline: `v0.13.0` (`df402e904b`, `Merge pull request #2654 from
+Open-MBEE/hotfix/syson-frontend-node-webstorage`, 2026-11-25 — the release pull request #2641 and
+the two hotfixes merged to `main` after it the same day, #2653 and #2654; `CHANGELOG.md` dates
+its section 2026-11-24), counted with Go 1.27.4, the toolchain `go.mod` pins. Before it `v0.12.1`
+(`b2f0e9b802`, `Merge pull request #1949 from Open-MBEE/hotfix/0.12.1`, 2026-11-05 — the pin of
+`v0.12.0`, #1897, and the hotfix release), `v0.12.0` (`760c4d1fc8`, `Merge pull request #1894
+from Open-MBEE/hotfix/release-version-check-sigpipe`, 2026-11-03 — the release pull request #1856
+and the hotfixes #1891 and #1894), `v0.11.0` (`ddf4df000`, `Merge pull request #1435 from
+Open-MBEE/release/0.11.0`, 2026-10-23), `v0.10.1` (`1c45b6e17`, 2026-10-15), `v0.10.0`
+(`08ef39784`, 2026-10-11), `v0.9.2` (`4226ad9a3`, 2026-10-05), then `v0.9.1` (`b9de3b070`,
+2026-09-30), `v0.9.0` (`ee54ea03e`, 2026-09-24), `v0.8.1` (`e0ea34616`, 2026-09-16), `v0.8.0`
+(`238aed650`, 2026-09-13) and `v0.7.0` (`e0fbfea5b`, 2026-09-09); how each of the tags up to
+`v0.11.0` was assembled is in *What `v0.9.2`, `v0.10.0`, `v0.10.1` and `v0.11.0` released* below.
+Counting the `Merge pull request` commits each tag reaches and its predecessor does not, `v0.12.0`
+reaches 371 past `v0.11.0`, `v0.12.1` 2 more and `v0.13.0` 564 more, so every item the previous
+refresh called *landed, unreleased* or *open against `develop`* is now in a tag but one pull
+request that was closed unmerged (#1477, whose content landed as #1502). The
+integration branch `develop` (`5636257e8b`, #2889, 2026-12-04) carries 187 pull requests past
+`v0.13.0` (`git log --merges --first-parent v0.13.0..develop`, the back-merge of `main` #2692
+among them) and nothing else is counted ahead of it: the .NET client and its NuGet publication
+(#2728, #2852; I9), implied relationships as elements of the semantic model and of both export
+forms (#2738, #2800, #2848), the NASA-STD-7009B library and its pass (#2542) with the NPR 7150.2D
+and NASA-HDBK-1009A libraries beside it (`changes/unreleased/`), durable element ids, notation shapes and a projection
+of the element form in structured renders and `Convert` (#2828), reusable FMI evaluation sessions,
+a persistent parse cache for the service and a stricter redefinition rule (#2814), a WebAssembly
+core without the language server's weight (#2833), and the fixes, records and tests the tracks
+name below. Every status below is what `v0.13.0` carries unless the text names one of those; the
+pull requests open against `develop` are named where they touch a roadmap item. A probe a track
+quotes as run *at this baseline* or *against `bin/sysml`* was recorded when its item was last
+walked and was not re-run by this refresh; what this refresh read or counted itself carries the
+date 2026-12-04 or is in the gate table.
 Read `AGENTS.md` first; it governs everything below.
 
 > **Labels.** This is an engineering record. The RDF items keep the `D` numbers (`D1`, `D2`,
@@ -51,21 +56,25 @@ Read `AGENTS.md` first; it governs everything below.
 > pull request yet. *Not started* means exactly that. A status is taken from the pull request
 > itself, never from a branch name or a commit message.
 
-`v0.11.0`'s release carries `sysml`, `sysml-lsp`, `sysml-grpc`, `sysml-mcp` and
+`v0.13.0`'s release carries `sysml`, `sysml-lsp`, `sysml-grpc`, `sysml-mcp` and
 `sysml-jupyter-kernel` for five platforms (Linux and macOS on amd64 and arm64, Windows on amd64),
-the `opensysml-<platform>` bundles, the WebAssembly modules (`sysml-wasm.wasm` and its gzip, the
-production `sysml-prod.wasm.gz`, `wasm_exec.js`), the Python client's wheel and source
+the `opensysml-<platform>` bundles, the WebAssembly modules (`sysml-wasm.wasm`, the production
+`sysml-prod.wasm.gz`, `wasm_exec.js`), the Python client's wheel and source
 distribution, the Jupyter kernel's wheels for the same five platforms and its source
-distribution, the cosign-signed manifest, the SLSA provenance attestation over the manifest's
-artifacts (`provenance.intoto.json` and its bundle, #606) and the Windows installer
-`opensysml-0.11.0-windows-amd64.msi` (R4) — the GitHub release's asset list, read on
-2026-10-25. The same tag publishes the clients (R2): PyPI serves `opensysml` and
-`jupyter-opensysml-kernel` 0.11.0, npm `@openmbee/opensysml` 0.11.0 and crates.io `opensysml`
-0.11.0 (each registry's index, read 2026-10-25); Maven Central's `org.openmbee:opensysml` is the
-one registry this refresh could not read (its search API answered nothing and its repository
-rate-limited the query), so R2 carries that check forward. `CHANGELOG.md`'s **0.11.0**,
-**0.10.1**, **0.10.0** and **0.9.2** sections are the tags' content, and `changes/unreleased/` on
-`develop` holds the fragments of the forty pull requests merged after `v0.11.0` alone.
+distribution, the npm tarballs of the Node client and the MCP runner under both its names, the
+VS Code extension `opensysml.vsix` (R5), the Cameo plugin `Magic_MDK.zip`, the SysON plugin's
+backend jar and frontend tarball, the cosign-signed manifest, the SLSA provenance attestation
+over the manifest's artifacts (`provenance.intoto.json` and its bundle, #606), the Windows
+installer `opensysml-0.13.0-windows-amd64.msi` (R4) and, since `v0.12.0`, an SPDX software bill
+of materials beside each asset (`<asset>.spdx.json`, #1592, #1596) — the GitHub release's 111
+assets, read on 2026-12-04; none is a `*-signed*` file. The same tag publishes the clients (R2):
+PyPI serves `opensysml` and `jupyter-opensysml-kernel` 0.13.0, npm `@openmbee/opensysml` 0.13.0,
+crates.io `opensysml` 0.13.0 and Maven Central `org.openmbee:opensysml` 0.13.0 (each registry's
+index, read 2026-12-04 — Maven Central's `maven-metadata.xml` answered this time, which closes
+the check R2 carried forward); nuget.org lists no `OpenMBEE.OpenSysML` yet, since the .NET client
+merged after the tag. `CHANGELOG.md`'s **0.13.0**, **0.12.1** and **0.12.0** sections are the
+tags' content, and `changes/unreleased/` on `develop` holds 309 fragments merged after `v0.13.0`
+(62 added, 34 changed, 205 fixed, 2 performance, 6 security).
 Between releases `.github/workflows/nightly.yml` publishes the newest green `develop` as the
 prerelease `nightly` (#284), with the VS Code extension as a `.vsix` beside it (#371, versioned as
 a development build of the release it leads to since #1290), so an item
@@ -154,34 +163,38 @@ enumeration rules (#907, #909) — stay retired and are not repeated.
 
 ## Where the repository stands
 
-Full gate green: `gofmt -l .` empty, `go build ./...`, `go vet ./...`, `go test ./...`, and the
-corpus gates run locally clean at the baseline, with the pilot material re-fetched at its pin
+The full gate — `gofmt -l .` empty, `go build ./...`, `go vet ./...`, `go test ./...` and the
+corpus gates — is what CI ran: every status the `v0.13.0` commit reports is green, and the
+`develop` head named below reports every status green but CircleCI's `Go coverage shards` job
+(read 2026-12-04; #2896, open, splits those shards). This refresh re-ran the counts in the table
+and the standard-library conformance gate at both revisions, not the whole suite. Run locally,
+the corpus gates need the pilot material re-fetched at its pin
 (`./scripts/download-pilot-corpora.sh`, `./scripts/download-pilot-xpect.sh`). A stale local copy
 of the pilot corpora fails `tools/cmd/pilot-diff`, `tools/cmd/pilot-xpect` and the
 `TestPilotCorpora` gate with a provenance message naming the drift; that is the gate working, not
 a regression — re-fetch before re-recording anything.
 
-| Gate | Count at `develop` `76c98694c` (2026-10-24, Go 1.25.11), one day past `v0.11.0` (`ddf4df000`, 2026-10-23); the previous table's figure — `develop` `687d6f501`, 2026-10-12, one day past `v0.10.0` — in brackets where it moved |
+| Gate | Count at `develop` `5636257e8b` (2026-12-04, Go 1.27.4), nine days past `v0.13.0` (`df402e904b`, 2026-11-25); the previous table's figure — `develop` `76c98694c`, 2026-10-24, one day past `v0.11.0` — in brackets where it moved |
 |---|---|
 | OMG training corpus | **100/100 clean** — asserted, not ratcheted: no file reports a semantic error |
-| OMG pilot corpora (ratchet) | 213 files; 16 report a diagnostic — 3 of 58 KerML examples, 11 of 99 SysML examples, 2 of 56 validation files — each adjudicated in [pilot-corpora.md](pilot-corpora.md) and [omg-issues.md](omg-issues.md) |
+| OMG pilot corpora (ratchet) | 213 files; 11 report a diagnostic — 3 of 58 KerML examples, 7 of 99 SysML examples, 1 of 56 validation files — each adjudicated in [pilot-corpora.md](pilot-corpora.md) and [omg-issues.md](omg-issues.md) [16: 3, 11 and 2] |
 | Stdlib parser conformance | 116/116 clean — 94 vendored OMG files and 22 non-normative OpenSysML extensions |
-| Execution conformance cases | 1790, all run and pass, none skipped [1569] |
+| Execution conformance cases | 2047, all run and pass, none skipped [1790] |
 | Known execution-conformance failures | **0** — `known_failures.txt` holds no case |
-| Cases admitting several outcomes | 164 `.expected.json` files list `outcomes`, each citing its derivation in the behavior semantic oracle; the harness explores every one of them under `explore` [146] |
-| Trace partial orders | 15 `.trace.order` files, each a set of `a < b` lines the recorded trace must satisfy [16: the order over `action_invoked_node_body_writes_output` left with the `0.10.1` back-merge, #1186] |
-| Golden execution traces | 897 `.trace.golden` files: 627 under the default schedule and 270 per-policy goldens (`<case>.declared`, `<case>.seed-<n>`) [810: 574 and 236] |
-| Runtime robustness cases | 1440 first-level subtests across the `TestRuntimeRobustness*` functions [1208] |
-| gRPC conformance fixtures / robustness cases | 79 / 66 (`TestGRPCConformance`, first-level subtests across the `TestGRPCRobustness*` functions) [38 / 13] |
-| Golden AST fixtures | 286 (`TestGolden`: 252 SysML, 34 KerML) [259: 231 and 28] |
-| Negative parser subtests | 352 first-level subtests of `TestNegative` (515 across the `TestNegative*` functions, 580 across every `*Negative*` parser test) [307: 463 and 521] |
-| Rejection oracle | 348 self-authored invalid models: 331 both reject by default and 336 when we are asked strictly, none the pilot alone, 12 ours alone [313: 300 and 304, 4 and 9] (the control-node rules the pilot leaves unimplemented, a non-Boolean succession guard and the extensions strict mode refuses) |
-| Validation census | 164 of 217 named constraints reported (157 faithful, 7 approximate), 0 not implemented, 4 deliberate, 0 known failure, 49 unknown [155 faithful and 9 approximate, 1 deliberate, 52 unknown] |
+| Cases admitting several outcomes | 178 `.expected.json` files list `outcomes`, each citing its derivation in the behavior semantic oracle; the harness explores every one of them under `explore` [164] |
+| Trace partial orders | 15 `.trace.order` files, each a set of `a < b` lines the recorded trace must satisfy |
+| Golden execution traces | 954 `.trace.golden` files: 658 under the default schedule and 296 per-policy goldens (`<case>.declared`, `<case>.seed-<n>`) [897: 627 and 270] |
+| Runtime robustness cases | 2385 first-level subtests across the `TestRuntimeRobustness*` functions [1440] |
+| gRPC conformance fixtures / robustness cases | 241 / 79 (`TestGRPCConformance`, first-level subtests across the `TestGRPCRobustness*` functions) [79 / 66] |
+| Golden AST fixtures | 324 (`TestGolden`: 287 SysML, 37 KerML) [286: 252 and 34] |
+| Negative parser subtests | 381 first-level subtests of `TestNegative` (566 across the `TestNegative*` functions, 631 across every `*Negative*` parser test) [352: 515 and 580] |
+| Rejection oracle | 356 self-authored invalid models: 344 both reject by default and 346 when we are asked strictly, none the pilot alone, 10 ours alone [348: 331 and 336, 12 ours alone] |
+| Validation census | 165 of 219 named constraints reported (160 faithful, 5 approximate), 0 not implemented, 8 deliberate, 0 known failure, 46 unknown [164 of 217: 157 faithful and 7 approximate, 4 deliberate, 49 unknown] |
 | PSSM referee (advisory) | 103 tests: 56 `pass`, 6 `fail`, 34 `not-expressible`, 7 `differs-by-design` |
-| Top-level `Test` functions | 13,595 across the module, 2,013 of them in `internal/exec/runtime` and `internal/exec/sweep` and 497 in `internal/frontend/lsp` [12,131; 1,840 in the runtime package alone and 455] |
+| Top-level `Test` functions | 17,598 across the module, 2,346 of them in `internal/exec/runtime` and `internal/exec/sweep` and 679 in `internal/frontend/lsp` [13,595; 2,013 and 497] |
 | fUML referee (advisory) | 55 activities: 23 `pass`, 0 `fail`, 28 `not-expressible`, 4 `differs-by-design` |
-| RDF corpus round trip | 876 models: 830 stable, 7 whitespace-only, 1 unwritable, 38 refused at the parser, none graph-diff [365: 358 stable, 7 whitespace-only, none refused] — the 511 specification examples joined the roots in #1302, and the refusals and the unwritable file are all theirs (`examples/spec-examples/`, 9 KerML and 30 SysML) |
-| API element form corpus round trip | 876 models: 830 stable, 7 whitespace-only, 1 unwritable, 38 refused, none graph-diff [365: 356 stable, 7 whitespace-only, 2 graph-diff] — the two graph-diff cases (a `.1` real respelled `0.1`) closed with the layered derived properties of #1232 |
+| RDF corpus round trip | 897 models: 853 stable, 7 whitespace-only, 37 refused at the parser, none unwritable or graph-diff [876: 830 stable, 1 unwritable, 38 refused] |
+| API element form corpus round trip | 897 models: 853 stable, 7 whitespace-only, 37 refused, none unwritable or graph-diff [876: 830 stable, 1 unwritable, 38 refused] |
 
 The pilot differential, the Xpect oracle, the scope oracle and the rejection oracle are the
 external conformance statement, and their figures are generated into `README.md` by `make
@@ -194,15 +207,16 @@ since #291 and #345 the site build counts them into the compliance map's test in
 (`scripts/mkdocs_suite_figures.py`), the committed pages name what is counted without a figure,
 and a branch adding a test rewrites no shared line.
 
-The forty pull requests between the `v0.11.0` tag and the `develop` head named above move eight
-rows, and only upward: at the tag (`go run -C tools ./cmd/doc-counts -site-blocks` in a checkout of
-`ddf4df000`) the execution conformance cases are 1758, the golden AST fixtures 285 (251 SysML),
-the gRPC conformance fixtures 77, the runtime robustness cases 1397, the `Test` functions 13,440
-(2,000 runtime, 493 LSP) and the rejection oracle 344 cases with 332 both-reject strictly; every
-other row — the corpora, the census, the referees, the traces, the outcomes, both round trips —
-reads the same at the tag. The PSSM figures have not moved since the previous table; the
-movement before it (three `fail` rows now `pass`, two re-adjudicated `differs-by-design`) is
-recorded in [pssm-referee.md](pssm-referee.md).
+The 187 pull requests between the `v0.13.0` tag and the `develop` head named above move ten
+rows: at the tag (`go run -C tools ./cmd/doc-counts -site-blocks` in a checkout of `df402e904b`,
+and the committed baselines there) the execution conformance cases are 2010, the golden AST
+fixtures 314 (278 SysML, 36 KerML), the gRPC robustness cases 74, the negative parser subtests
+362 (535 and 600), the runtime robustness cases 1719, the `Test` functions 16,175 (2,228 runtime,
+564 LSP), the census 7 deliberate and 47 unknown, both round trips 893 models with 848 stable and
+38 refused, and the standard library 112 files; every other row — the corpora, the referees, the
+traces, the outcomes, the rejection oracle, the gRPC conformance fixtures — reads the same at the
+tag. The PSSM and fUML figures have not moved since the previous table; the last PSSM movement
+is recorded in [pssm-referee.md](pssm-referee.md).
 
 Statement coverage is no longer tabulated here. The previous baseline's table counted only each
 package's own tests, and since P2 moved the parser, corpus and gRPC suites under `tests/` that
@@ -273,20 +287,23 @@ proof.
 
 All three ship from the core `v*` tag's `release` workflow (`publish-npm`, `publish-maven` and
 `publish-crates`, each in its own restricted context), and `v0.9.1` was the first tag to run
-them (#735, #738, #739), and every tag since has: npm serves `@openmbee/opensysml` 0.11.0 and
-crates.io `opensysml` 0.11.0 (each registry's index, read 2026-10-25), and PyPI `opensysml` and
-`jupyter-opensysml-kernel` 0.11.0 beside them. The Java client's Maven Central coordinates are
-`org.openmbee:opensysml` (`releasing.md`), its protobuf classes are generated at build time
-rather than committed since `v0.11.0` (`CHANGELOG.md` **0.11.0**), and the publish job now waits
-for Central to list the artifact before the release goes on (#1449, on `develop`); the registry's
-search answered this refresh with nothing and its repository with a rate-limit refusal, as it did
-the previous one, so the 0.11.0 artifact is the one post-tag check of the item still to re-read.
-The Node client installs from its lockfile between the version bump and the tag, when its five
-platform packages are pinned at a version npm has not published yet (#1442), and
-`sysml-mcp` is reachable as the npm alias `opensysml-mcp` (#1450, on `develop`). The editor
-packages are locked to the core version (#745). What remains beside the Maven check is
-publishing the Julia, MATLAB and (once it exists) R packages — the Julia General registry, File
-Exchange, CRAN — which is account-gated in the same way and goes with I3.
+them (#735, #738, #739), and every tag since has: npm serves `@openmbee/opensysml` 0.13.0,
+crates.io `opensysml` 0.13.0 and Maven Central `org.openmbee:opensysml` 0.13.0 (each registry's
+index, read 2026-12-04), and PyPI `opensysml` and `jupyter-opensysml-kernel` 0.13.0 beside them.
+The Maven Central check the two previous refreshes carried forward is closed: the repository's
+`maven-metadata.xml` lists 0.13.0 as the latest release. The Java client's protobuf classes are
+generated at build time rather than committed since `v0.11.0` (`CHANGELOG.md` **0.11.0**), and
+the publish job waits for Central to list the artifact before the release goes on (#1449,
+`v0.12.0`). The Node client installs from its lockfile between the version bump and the tag, when
+its five platform packages are pinned at a version npm has not published yet (#1442), and
+`sysml-mcp`'s npm runner is published as `@openmbee/sysml-mcp` and `@openmbee/opensysml-mcp`
+(#1450, `v0.12.0`). The editor packages are locked to the core version (#745). The .NET client
+joins the tag's publications on `develop`: `.github/workflows/release-nuget.yml` publishes
+`OpenMBEE.OpenSysML` and its companion packages to nuget.org through trusted publishing (#2852),
+so the first tag to run it is the next one, and nuget.org lists nothing until then. What remains
+is that first NuGet publication to confirm and publishing the Julia, MATLAB and (once it exists)
+R packages — the Julia General registry, File Exchange, CRAN — which is account-gated in the same
+way and goes with I3.
 
 ## R3 — Homebrew: install it on a real Mac
 
@@ -319,7 +336,7 @@ submits them for signing, and publishes the signed files as `*-signed*` release 
 the unsigned ones that the cosign-signed manifest keeps covering. What remains is a
 maintainer's application at <https://signpath.org/apply>, the SignPath project and policy
 setup, the `SIGNPATH_*` secret and variables in GitHub, and one manual approval per release;
-until then the workflow builds and stops — `v0.11.0`'s asset list (read 2026-10-25) carries no
+until then the workflow builds and stops — `v0.13.0`'s asset list (read 2026-12-04) carries no
 `*-signed*` file. The consumers are ready for the day it does: the installers prefer a release's
 signed build when it carries one and check its Authenticode signature (`CHANGELOG.md` **0.10.0**).
 Procedure: `docs/project/releasing.md`, "Windows Authenticode signing".
@@ -341,24 +358,24 @@ under `packaging/` with render scripts; what remains there is a maintainer submi
 its external repository (and, for winget, confirming the `OpenMBEE.OpenSysML` identifier and a
 Z3 package to depend on). Procedure: `docs/project/releasing.md`, "The Windows installer".
 
-## R5 — the VS Code extension is not released
+## R5 — the VS Code extension is on the release, not on a marketplace
 
-`editors/vscode` builds as a PR CI artifact and, since #371, as a `.vsix` on the `nightly`
-prerelease, which the downloads page links (#822) and which is versioned as a development build of
-the release it leads to (#1290, `v0.11.0`); no `.vsix` is attached to a tagged release (`v0.11.0`'s
-asset list, read 2026-10-25) and there is no marketplace or Open VSX listing, so a user installs it
-from the nightly or by building it. Its version is locked to the core version since #745. The client
+`editors/vscode` builds as a PR CI artifact, as a `.vsix` on the `nightly` prerelease since #371
+(versioned as a development build of the release it leads to, #1290), and as `opensysml.vsix` on
+the tagged release: `v0.13.0`'s asset list carries it (read 2026-12-04), which the previous
+refresh's `v0.11.0` list did not. There is still no marketplace or Open VSX listing (neither
+answers for `open-mbee.opensysml`, read 2026-12-04), so a user installs the `.vsix` from the
+release or the nightly. Its version is locked to the core version since #745. The client
 works against the shipped `sysml-lsp` (`--stdio` is accepted and `shutdown`/`exit` are honoured).
-What remains is packaging and publishing: `vsce package` in the release workflow, a `.vsix` on the
-release, and (for the marketplace) a publisher account and a PAT in CI — the same class of account
-gate as R4.
+What remains is the listing alone: a publisher account and a PAT in CI — the same class of
+account gate as R4.
 
 ## R6 — the release and nightly pipeline (landed)
 
 A tag is cut by the procedure in [releasing.md](releasing.md) (#54 and every release since) and
 built by CircleCI's tag workflow: the binaries, bundles and installers of every platform, the
-WebAssembly modules (#875, `v0.10.0`), the Python, npm, Maven Central and crates.io packages (#735,
-#738, #739), the Jupyter kernel wheels (#978), the container image (#1258, `v0.11.0`), the
+WebAssembly modules (#875, `v0.10.0`), the Python, npm, Maven Central and crates.io packages
+(#735, #738, #739), the Jupyter kernel wheels (#978), the container image (#1258, `v0.11.0`), the
 cosign-signed `SHA256SUMS.txt` and the SLSA provenance attestation over it (#606, `v0.9.1`), with
 the release's `sysml-grpc` and `sysml-jupyter-kernel` digests stamped into the clients so an
 installed client downloads the service it was released with (#951, `v0.10.0`; `CHANGELOG.md`
@@ -370,9 +387,12 @@ matrix when the action or the install scripts change (#1234, `v0.11.0`). Between
 [nightly.md](nightly.md) describes the `nightly` prerelease (#284, `v0.9.0`): the newest green
 `develop`, with the `.vsix` (#371), the Python and Node client snapshots (#949, `v0.10.0`) and the
 JupyterLab wheel (#1016) beside the binaries, each versioned as a development build of the release
-it leads to (#1290). On `develop` past the tag: the release announces itself to Slack from the
-changelog section it shipped (#1463, #1482). Nothing in the pipeline is open; what the maintainer
-still does by hand is listed under R2–R5.
+it leads to (#1290). Since `v0.12.0` the release announces itself to Slack from the
+changelog section it shipped (#1463, #1482) and publishes an SPDX bill of materials per asset
+(#1592, #1596); since `v0.13.0` it carries the `.vsix`, the Cameo plugin and the SysON plugin and
+publishes the TextMate grammars to their own repository (#1906). On `develop` past the tag: the
+NuGet publication of the .NET client (#2852). Nothing in the pipeline is open; what the
+maintainer still does by hand is listed under R2–R5.
 
 ## Upstream follow-through
 
@@ -567,12 +587,19 @@ or a library with a small C API that runs a whole model, in seven phases: values
 constraints and requirements, documents, actions, state machines, embedding. Phase 1 is half done
 (the collection half above). In the order they matter:
 
-1. **Records, enums and record field access** — the remainder of phase 1. `type X is not
-   Integer, Real or Boolean` is the refusal today, as is a sequence mixing `Integer` and `Real`
-   elements, and the interpreter's new `Array`/`NumericalVector`/`VectorQuantity` kinds (#883)
-   are refused by the compiler by the same rule until they have a native layout. Quantities with
-   units and structured parameters follow from the record type. This is what stands between "a
-   calc compiles" and "an analysis case compiles" (A1).
+1. **Records, enums and Strings — landed in part; quantities and the collection kinds remain.**
+   `String` and `enum def` parameters, record types laid out from an `attribute def`'s features
+   and record field access compile ([native-compilation.md](native-compilation.md), *Strings and
+   enumerations* and *Records*), and `v0.13.0` closed two gaps between the backends: the C target
+   computes Integers exactly at any size, as the interpreter and the Go target do (#2312), and
+   keeps a String, a sequence or a function value in a closure or a record (#2296). What the
+   compiler still refuses, by the same record: a record as the compiled calc's own parameter or
+   result, a `TensorQuantityValue`, library
+   functions over quantities and units, an enumeration that specializes another type, and the
+   interpreter's `Array`/`NumericalVector`/`VectorQuantity` kinds (#883) until they have a native
+   layout. A collection object compiles once its definition types its `elements`, a `Set`'s as a
+   native set (X7). Quantities with units are what stands between "a calc compiles" and "an analysis
+   case compiles" (A1).
 2. **The step budget (landed).** A compiled program carries the interpreter's counter: the typed
    IR's `Steps` node spends, on each compiled node, the steps the interpreter spends on its source
    node, at the point the interpreter spends them relative to anything that can fail; the C and Go
@@ -626,8 +653,8 @@ with `sysml:isNegated`, the named occurrence or constraint as `sysml:references`
 `sysx:declaredKeyword`, so the decoder spells the head from the typed facts, and a graph whose
 keyword contradicts its typing is refused naming the element. Before that, the 13
 result-expression refusals went with #815 and #835 (a body's trailing `a - b` is a
-`ResultExpressionMembership` owning the expression itself), the 19 prefix-metadata refusals with
-#824 (metadata bodies and prefix metadata are owned `MetadataUsage`s), and the
+`ResultExpressionMembership` owning the expression itself), the 19 prefix-metadata refusals
+with #824 (metadata bodies and prefix metadata are owned `MetadataUsage`s), and the
 duplicate-declaration refusals once the parser read the anonymous `connector a to b;` as ends
 rather than as a connector named `a`. #827 spells a reference back so it re-resolves to the
 element the graph named and #855 links a reference reached through an import or alias. Nothing is
@@ -678,23 +705,25 @@ asserting the fix, so every item below shows up as movement in
 -convert ttl|api-json` writes the bundled standard library as one model to stdout, a file or the
 Flexo MMS branch `-o` names (#1265).
 
-What the current recording measures, for the reference fixture: **76 of 76 elements
-listed and 702 of 863 properties delivered** on the graph-load side, against 33 of 33 and 158 of
-158 for the same model posted through the service's own commit path, and 78 of 78 and 717 of 878
-for the API element form (its root `Namespace` and `OwningMembership` included); 1 of 76 reads as a
-root, and 1 has no owner in the model (expression nodes and connector ends are owned elements now);
+What the current recording measures, for the reference fixture (re-recorded 2026-11-04 with the
+named library members, #1915, `v0.13.0`; not re-run by this refresh): **318 of 318 elements
+listed and 1620 of 1821 properties delivered** on the graph-load side, against 33 of 33 and 158 of
+158 for the same model posted through the service's own commit path, and 78 of 78 and 2196 of 2361
+for the API element form (its root `Namespace` and `OwningMembership` included); the 243 roots the
+service reports are the 243 the graph states, the library elements the model names among them;
 every element is readable directly by id; no subject of the graph is outside the element namespace.
-**Every standard property is delivered, the 49 multi-valued ones included** — `connectorEnd`,
-`ownedEndFeature`, `chainingFeature` (2/2), `ownedFeatureChaining` (2/2), `relatedElement` (17/17),
-`ownedRelationship` (9/9), `ownedMembership` (4/4), `ownedMember` (4/4), `ownedFeature`,
-`ownedFeatureMembership` (3/3 each), `specializes`, `ownedSpecialization`, `ownedSubclassification`
-(1/1 each) — since D3.4 landed; a connector end's feature chain reaches the service as one
-`FeatureChaining` per link, owned through the end's `ReferenceSubsetting`. The 161 lost properties
+**Every standard property is delivered, the 77 multi-valued ones included** — `connectorEnd`,
+`ownedEndFeature`, `chainingFeature`, `ownedFeatureChaining`, `relatedElement`,
+`ownedRelationship`, `ownedMembership`, `ownedMember`, `ownedFeature`,
+`ownedFeatureMembership`, `specializes`, `ownedSpecialization`, `ownedSubclassification`
+— since D3.4 landed; a connector end's feature chain reaches the service as one
+`FeatureChaining` per link, owned through the end's `ReferenceSubsetting`. The 201 lost properties
 are one thing:
 
-- **The remaining loss is annotation vocabulary in `sysx:`** — eleven predicates: source text,
+- **The remaining loss is annotation vocabulary in `sysx:`** — thirteen predicates: source text,
   tail and position (`sourceLine`, `sourceColumn`, `sourceEndLine`, `sourceEndColumn`), notation
-  spelling (`declaredKeyword`, `endForm`, `sourceLanguage`), body presence and member order.
+  spelling (`declaredKeyword`, `endForm`, `sourceLanguage`), body presence, member order, a
+  positional name and a library member's path.
   `sysx:argumentIndex`, `sysx:endIndex` and `sysx:relatedFeature` no longer appear, because
   operand order and end targets are standard `sysml:` structure; the remaining `sysx:`
   annotations are intentionally documented in D1 and D2 below.
@@ -812,10 +841,13 @@ still delivers every `type`, `referent` and `targetFeature` of its fixture.
 ## D8 — an optional second output profile: the Open-MBEE SysML v2 OWL ontology (the metaclass graph landed, #1259)
 
 [`Open-MBEE/sysmlv2-rdf-ontology`](https://github.com/Open-MBEE/sysmlv2-rdf-ontology) renders the
-OMG metamodel (version 202407, from `SysML.ecore`) as OML and OWL: `SysML.owl`, 172 classes, 348
-object properties, 63 datatype properties, with `rdfs:domain`/`rdfs:range` on each, and has not
-been regenerated since. The current metamodel, version 20250201 as the pinned pilot's `SysML.ecore`
-declares it, has 175 classes, 351 object properties and 64 datatype properties. It uses the
+OMG metamodel (from `SysML.ecore`) as OML and OWL, with `rdfs:domain`/`rdfs:range` on each
+property. It was regenerated from version 20250201 on 2026-10-04
+([its pull request 1](https://github.com/Open-MBEE/sysmlv2-rdf-ontology/pull/1), from the pilot's
+`SysML.ecore` at tag `2026-08`): `SysML.owl` now holds 175 classes, 351 object properties and 64
+datatype properties, where it held 172, 348 and 63 before. Those are the figures of the current
+metamodel as the pinned pilot's `SysML.ecore` declares it, so the ontology and this tree's
+metamodel table describe the same version. It uses the
 *same* namespace we do and its class IRIs are the plain metaclass names we already emit; the
 difference is the properties, each qualified by the metaclass that defines it
 (`sysml:Element_declaredName`, `sysml:Element_owner` with range `OwningMembership`), and a
@@ -875,8 +907,8 @@ was graph-isomorphic to upstream — and a CI check kept the committed output eq
 sources. None of that is in this tree: there is no modules generator, no download script for the
 ontology sources and no such `make` target; what exists under `internal/translate/rdf/ontology` is
 the metamodel term table and its validation (`table.go`, `validate.go`, `make ontology-table` and
-`ontology-table-check`) and the metaclass hierarchy graph `sysml-metaclasses.ttl` (`hierarchy.go`,
-#1259). The modules remain a proposal to re-make from that pull request's content. They would be
+`ontology-table-check`) and the metaclass hierarchy graph `sysml-metaclasses.ttl`
+(`hierarchy.go`, #1259). The modules remain a proposal to re-make from that pull request's content. They would be
 additive to the term table and the Flexo export;
 once merged, the profile can import the module a metaclass lives in rather than the monolith, and
 a consumer wanting only, say, the requirements vocabulary has a file to import.
@@ -1134,8 +1166,8 @@ the notation carries no identity, and the notice stands. What the migration gain
 to `v0.11.0` — every diagram as a view, the `-layout` augment, Cameo tables and documents,
 conforming SysML v2 under `-strict`, standard deferred signals, the collapsed compartments of a
 Cameo symbol, owned rules as `constraint def`s asserted by a usage, operations in generic tables
-(`CHANGELOG.md` **0.10.0**–**0.11.0**) — widened the mapping rather than closing one of them.
-#763 (an initial written into an orthogonal region as that region's entry) and #761 (`first a
+(`CHANGELOG.md` **0.10.0**–**0.11.0**) — widened the mapping rather than closing one of
+them. #763 (an initial written into an orthogonal region as that region's entry) and #761 (`first a
 then b` owning its connector ends, against the export) both landed on 2026-10-01 and shipped in
 `v0.9.2` (its `CHANGELOG.md` section names both; their `develop` merges are first reached by the
 `v0.10.0` tag, since `release/0.9.2` was assembled by cherry-pick).
@@ -1159,8 +1191,8 @@ below record what each fix did and what it deliberately left as it was.
 
 ## F1 — a node reached over two successions is performed once, after both (landed)
 
-Fixture `action_node_with_two_incoming_successions_runs_once` (`hits = 1`). **Landed** with F2 in
-#116: a plain action node two or more successions reach fires when every incoming succession has
+Fixture `action_node_with_two_incoming_successions_runs_once` (`hits = 1`). **Landed** with F2
+in #116: a plain action node two or more successions reach fires when every incoming succession has
 delivered one token, the arrivals collapsing into the one token that performs it. A plain node in
 a loop or behind a decision still re-performs once per pass — it awaits a succession only while
 some token can still reach its source — so nothing that ran once per token by design now waits.
@@ -1433,8 +1465,8 @@ every action or state executor running on it (`Context.endOccurrence`, `endBehav
 executor whose performer ended between two of its runs ends as terminated at its next,
 `performerEnded`). *States* (`runtime/state_statements.go`, `state_route.go` `terminateAt`,
 `state_executor.go` `terminateMachine`): a `terminate;` in an `entry`, `do` or `exit` body ends
-that behavior at the statement, the state stays active and dispatch goes on — and since #466 and
-#479 a braced `entry { … }`, `do { … }`, `exit { … }` or transition `do { … }` block is the one
+that behavior at the statement, the state stays active and dispatch goes on — and since #466
+and #479 a braced `entry { … }`, `do { … }`, `exit { … }` or transition `do { … }` block is the one
 anonymous action usage SysML.xtext reads it as (the same tree as `entry action { … }`), so the
 `terminate;` ends the whole block rather than the one statement it was written in, a declaration
 inside the block is local to it, a `do` block still runs one statement a round, and the RDF
@@ -1774,18 +1806,18 @@ review after `v0.4.3` found two defects, both landed (#794: `x @ T` on a value i
 lookahead does not establish the `chain` modifier — `step chain …` still does not parse and is a
 separate parser item). Since then the 0.6.0 release closed the first two items of this track:
 constructors evaluate in a value position (X1, #981) and a singleton sequence takes part in
-arithmetic as the scalar (X2, for a feature's own value), 0.7.0 closed five more — casts (X3,
-#115), `*` and `.metadata` (X4, #113), function values (X6, #122), the set kind and rank-n tensor
-quantities (X7's value half, #121) and the static type of a collection body (X8's typing half,
-#112) — and 0.8.0 closed X2's chain-read half (#164), evaluated the `meta` cast (#212) and typed
+arithmetic as the scalar (X2, for a feature's own value), 0.7.0 closed five more — casts
+(X3, #115), `*` and `.metadata` (X4, #113), function values (X6, #122), the set kind and rank-n tensor
+quantities (X7's value half, #121) and the static type of a collection body (X8's typing
+half, #112) — and 0.8.0 closed X2's chain-read half (#164), evaluated the `meta` cast (#212) and typed
 a bare feature reference, an untyped collection body and an argument of unknown type statically
 (#174, #213, #241), and the last operator the
 evaluator refused outright — the unary `~` — was adjudicated abstract-only rather than given a
 value, KerML 1.0 §8.2.5.8.1 marking it undefined and the checker now warning on its use
 ([bitwise-complement.md](bitwise-complement.md)). What follows is
 measured against `runtime/eval.go` and `bin/sysml` at this baseline: each landed item is stated
-with what it leaves, and what is still open in the track is X7's native layout, and X8's
-two harness halves.
+with what it leaves, and what is still open in the track is X7's native tensor layout, which
+waits on N2.1's quantities.
 
 ## X1 — constructors: `new Pt(1, 2)` as a value (landed)
 
@@ -1887,7 +1919,7 @@ compilation refuses a calc that binds or applies a function value with a typed e
 against `bin/sysml -compile` at this baseline). It is not an arbitrary closure over statements,
 and was not meant to be.
 
-## X7 — tensors and set-producing expressions (values and RDF landed; native layout open)
+## X7 — tensors and set-producing expressions (values, RDF and the native set landed; the native tensor waits on quantities)
 
 The representation decisions are all taken. Since #883 a `Collections::Array` is a `ValArray`
 with its dimensions and row-major elements, a `NumericalVectorValue` a `ValVector`, and a
@@ -1915,11 +1947,19 @@ with `sysx:sourceText` stripped, the structural predicates carry the round trip 
 model read back evaluates to
 sets equal regardless of the order their members were written in and to tensors of the same shape
 and components, and no `sysx:` term beyond what every other expression already uses appears
-(`set_tensor_rdf_test.go`). **What remains open** is the native half only: neither value compiles
-natively — `sysml -compile` refuses a calc that uses one with a typed error naming the type
-(confirmed at this baseline). Still last in the track, and now only that half.
+(`set_tensor_rdf_test.go`). **The native set landed**: a definition specializing `Collection`, `OrderedCollection`,
+`UniqueCollection`, `Bag`, `Set`, `OrderedSet` or `List` that types its `elements` compiles, a
+`Set`'s and a `UniqueCollection`'s `elements` as a third shape of the compiled collection value
+that holds each member once in the interpreter's canonical order, with membership, size, equality
+by members and the set-to-sequence conversions at bindings agreeing with the interpreter on both
+backends ([native-compilation.md](native-compilation.md), *Collections*). **What remains open** is
+the native tensor: its components are quantities, and no quantity with a unit has a native layout
+yet, so `sysml -compile` refuses a `TensorQuantityValue` with a typed error saying so. That is not
+separable work — it follows N2.1's quantities and units, and is recorded there. Also still
+refused, each by name: a library collection type used directly or a specialization that leaves
+`elements` untyped, a set of records, and `Map`/`Array` specializations.
 
-## X8 — static element types through collection bodies (landed), and the two harnesses (not started)
+## X8 — static element types through collection bodies, and the two harnesses (landed)
 
 The typing half **landed** in #112: a collection operation's static type follows what its
 declaration hands through, not the element type of the collection — `xs->collect { in x : C;
@@ -1934,18 +1974,25 @@ accepted where it was refused; `xs.?{…}` types as `xs->select {…}` does, and
 types share their nearest common supertype. (#903 had made the typer terminate on the Apollo 11
 mass rollup without changing what it answered; this changes the answer.)
 
-The two harness halves are **not started**: nothing has moved them since `v0.6.0`. Interpreted and compiled
-evaluation are held equal by one differential over the compiled subset; the pilot differential
-(`tools/cmd/pilot-exec-diff`) still needs its normalization of numeric spellings and an adjudication
-file the harness reads to say why each remaining disagreement is ours or the pilot's — the
-adjudications live in prose in `pilot-execution-referee.md`, and what `tools/cmd/pilot-exec-diff`
-gained since `v0.6.0` is cases (#115's five casts, #235's stdin-fed engines), not the
-normalization; and the RDF expression trees have no round trip of their own — a tree is written,
-read and rewritten only as part of a whole model, `internal/translate/export` having gained #121's set
-and tensor values, the canonical predicate order (#166), the library copies' normative identity
-(#276) and #504's contract for set and rank-n tensor trees (X7) but no harness over every tree
-form. Two hygiene items that make every X change measurable; do them
-first when the track is next picked up.
+Both harness halves are **in place**, so the item is closed. The pilot differential's first.
+Interpreted and compiled evaluation are held equal by one differential over the compiled
+subset, and the pilot differential (`tools/referee/exec`, run as `tools/cmd/pilot-exec-diff`)
+compares the two tools' answers as values rather than as spellings — `normalize.go` reads each
+side into a kind and a value, holds two reals equal when they round alike and an Integer beside a
+Real of the same value in a bucket of its own — and reads its adjudications from the case files:
+a `by-design:` line names the clause the cases after it differ under (`cases.go`), and a
+disagreement on a case so marked is reported as by design under that clause; an unmarked one
+stays `disagree`. The prose is in `pilot-execution-referee.md` beside it.
+
+The RDF half **landed** in #2967: the expression trees have a round trip of their own in
+`tests/export/rdf_expression_tree_roundtrip_test.go`. `TestEveryExpressionTreeFormRoundTrips`
+takes a table of 70 forms, one model each, and holds each exact with the source text and carried
+by the structure alone without it; `TestExpressionTreeFormsCoverTheMapping` holds the table to
+the mapping, failing when a syntax node `expressionMetaclass` types (`rdf_expr.go`), a metaclass
+it answers or an operator the syntax has is written by no form, so a new tree form cannot land
+without its round trip. Beside it, `TestExpressionTreesKeepTheRoundTripExact` round trips
+operators, invocations, collection bodies, and bounds and guards over whole models, and
+`set_tensor_rdf_test.go` the set and rank-n tensor trees of #504's contract (X7).
 
 ---
 
@@ -2068,7 +2115,7 @@ this baseline over `docrender/testdata/defaulted_queries.sysml` through `-run-qu
 types the bare `1` as an integer and is refused against a `String` parameter — quote it
 (`threshold="1"`).
 
-## Q5 — Markdown and AsciiDoc prose in documents (landed on `develop`, #1453, #1454)
+## Q5 — Markdown and AsciiDoc prose in documents (landed, `v0.12.0`)
 
 A document's prose was written as `Paragraph` parts with `Text` runs, one element per sentence
 the renderer should see. KerML's textual representation gives the notation a place for prose in
@@ -2082,10 +2129,11 @@ Asciidoctor's structure — paragraphs, admonitions, bullet and numbered lists, 
 cells under a header row, `[stem]` blocks and block images — parsed by the pinned Asciidoctor.js
 that `./scripts/download-doc-pdf-toolchain.sh` installs (`scripts/asciidoc/asciidoctor-json.js`),
 with the planner's tests running against recorded converter answers. The output side landed
-first: `-doc-form asciidoc` renders a compiled document as AsciiDoc (#1451). Open against
-`develop`: #1476 (inline `{expr}` values in a prose body) and #1477 (a whole document body —
-headings and sections — written as one representation). All three landed PRs are past
-`v0.11.0`, so the first tag to carry them is the next one.
+first: `-doc-form asciidoc` renders a compiled document as AsciiDoc (#1451). The two halves the
+previous refresh named as open landed beside them: a prose body reads model values through
+`[label](sysml:value:<target>)` and `sysml:value[<target>, label]` runs (#1476), and a whole
+document body may carry headings, which open `Section`s nested by level (#1502, in place
+of #1477, closed unmerged). All of it shipped in `v0.12.0`; nothing is open in the item.
 
 ---
 
@@ -2296,8 +2344,9 @@ inherits and the `satisfy` assertions whose subject it is, evaluate each on that
 report one verdict per (assertion, carrier) — `holds`, `violated` with the condition, or
 `undecided` with the reason, each with the object's path (`car.wheels[2]`) — beside one overall
 verdict, `valid` only when every line holds. Surfaces: `-validate <object>` (the flag already
-exists; given an object reference it does this and keeps its present meaning bare), `%validate
-<object>`, a `ValidateInstance` RPC under its own capability, `-json` under `validation`, and the
+exists; given an object reference it does this and keeps its present meaning bare),
+`%validate <object>`, a `ValidateInstance` RPC under its own capability, `-json` under
+`validation`, and the
 Go and Python clients. Unasserted constraints (`constraint c { … }` with no `assert`) are declared,
 not asserted, and are left out — they are what `%constraint` is for — and the verification-case
 verdicts A6 reports beside a requirement are reported beside it here too. The pilot cannot referee
@@ -2326,7 +2375,7 @@ client rather than ports by default.
 
 ---
 
-# Track V — validation against the pilot's named constraints
+# Track V — validation against the constraints the specifications state
 
 The denominator is the pilot's 217 named `validate*` constraints, read from the pinned jar by the
 census [validation-constraints.md](validation-constraints.md) (#822) and re-audited row by row
@@ -2364,16 +2413,36 @@ has landed:
 - **Adjudicated as not a defect**: the inherited-name warning beside a typing error stays (#837);
   the pilot reports both.
 
-**What remains is the census's own tail**, and it is the whole of the track: the 49 rows marked
-*unknown* (52 at the previous refresh; the triage record of #1303, `v0.11.0`, moved three) — a row
-is unknown when neither a pass nor a negative case can be pointed at for the pilot's name, which is
-a gap in evidence before it is a gap in checking. No row is marked *not implemented* any more. #748
-(landed 2026-10-01, shipped in `v0.9.2`) makes an implicit subsetting's conformance a checked rule.
-The order is the same as before: work the 49 down by writing the pilot-refereed negative case first
-and implementing the rule only where the case shows we accept what the pilot rejects; each change
-moves exactly its census row and `make docs-counts` regenerates the summary. The 6 *approximate*
-rows (a check under our own wording that covers the pilot's constraint without matching it) are
-honest as they stand and become faithful one at a time as their wording is aligned.
+**The census's own tail is closed by record, and no work follows it**: the 46 rows marked
+*unknown* (49 at the previous refresh, 47 at `v0.13.0`; the denominator is now the 219 constraints
+the 2026-09.1 pin names) stay *unknown*. A row is unknown when no textual model was found that
+makes the pilot report the constraint — most are structural constraints on the abstract syntax
+that the notation cannot violate, or ones whose violation is a syntax error in both tools before
+either validator runs — so working a row down adds evidence and no check a modeller can meet. No
+row is marked *not implemented*. #748 (landed 2026-10-01, shipped in `v0.9.2`) makes an implicit
+subsetting's conformance a checked rule. The 5 *approximate* rows (a check under our own wording
+that covers the pilot's constraint without matching it) are honest as they stand and become
+faithful one at a time as their wording is aligned.
+
+**What remains is the second denominator**, and it is the whole of the track:
+[validation-constraints.md](validation-constraints.md) counts the 449 constraints the pinned
+documents state that no pilot validator names — 401 implemented, 6 deliberate and **42 not
+implemented**, 8 of them KerML's and 34 SysML's (the manifest as #2965 corrected it, each row
+read against the code: it had recorded 136, most of them implied relationships and derived
+properties the tree already computes). Each of the 42 is a rule the specification states and
+nothing here computes: 9 are `check*` constraints, an implied specialization or binding the
+side tables do not give — `checkConnectorBinaryObjectSpecialization`,
+`checkControlNodeSpecialization`, `checkDecisionNodeOutgoingSuccessionSpecialization`,
+`checkLiteralExpressionSpecialization`, `checkMergeNodeIncomingSuccessionSpecialization`,
+`checkMetadataFeatureSemanticSpecialization`, `checkSatisfyRequirementUsageBindingConnector`,
+`checkTransitionUsagePayloadSpecialization` and
+`checkTransitionUsageTransitionFeatureSpecialization` — and 33 are `derive*` constraints, a
+derived property not computed; none is a `validate*`. **Not started** as an ordered item. Work
+them a clause at a time, the 9 `check*` constraints first, then the 33 `derive*` ones; write
+the negative case first, implement the rule in the tier its subject belongs to, and let each
+change move exactly its row, `make docs-counts` regenerating the summary. A row whose
+constraint the notation cannot violate is recorded *deliberate* with its reason rather than
+implemented.
 
 ---
 
@@ -2382,21 +2451,28 @@ honest as they stand and become faithful one at a time as their wording is align
 `sysml-grpc` speaks gRPC, Connect and Connect-JSON over one port, with optional TLS, exact-origin
 CORS, a health port and stdio; there are clients in Go (the public API), Python (`opensysml` on
 PyPI), Node (`@openmbee/opensysml` on npm), Java (`org.openmbee:opensysml`), Rust (`opensysml` on
-crates.io), .NET (`OpenMBEE.OpenSysML`, from a checkout), Julia and MATLAB/Octave, each with a worked
-tour. Plain HTTP/1.1 + JSON reaches every
+crates.io), .NET (`OpenMBEE.OpenSysML`, on `develop`; on NuGet from the next tag), Julia and
+MATLAB/Octave, each with a worked tour. Plain HTTP/1.1 + JSON reaches every
 method (`ParseSources` takes `documents`, not `sources`; `Evaluate` on `2 * 1500` answers
 `{"result":{"realValue":3000}}`), which is how the Julia and MATLAB packages integrate with no
-generated code, and how R and C can. What is missing is the R package and the C client, and a
-statement of how much of the Python client's surface each of the others carries.
+generated code, and how R and C can. What is missing is the R package and the C client.
 
-**Client parity (in progress).** The Python client grew past the others in `v0.9.0` and `v0.9.1`
-— the model-edit operations, the verification and coverage calls, the conversion and identity
-options — and bringing each other client to the same service surface is being worked one client
-at a time. Java's **landed** (#762, `v0.10.0`); Node's, Rust's, Julia's and MATLAB's remain **in
-progress** with no pull request. The Python-only conveniences built on the Go client (typed class
-generation, the FMI runner, the release-digest check) are judged per client rather than ported by
-default, and the Go API is the parity's reference rather than a target, since the Python service
-calls are built on it.
+**Client parity (landed, `v0.12.0`).** The Python client grew past the others in `v0.9.0` and
+`v0.9.1` — the model-edit operations, the verification and coverage calls, the conversion and
+identity options — and each other client was brought to the same service surface: Java's
+in #762 (`v0.10.0`), Node's (#1753), Rust's (#1756, #1768), Julia's (#1758) and MATLAB's
+(#1757, #1772) in `v0.12.0`, with symbol members, element properties, instance paths and exploration
+coverage following in `v0.13.0` (#2041, #2073, #2087). The statement of how much each client
+carries is [client-parity.md](../reference/client-parity.md) (#1759): every RPC typed in every
+client, and one row per capability the service announces against the eight clients, held to the
+clients' capability modules in both directions by `TestClientCapabilityChecklist` in
+`tests/hygiene`, so a gap is a stated cell rather than a silent one. On `develop` the table
+states 53 *not bound* cells across 18 capabilities (`query_result_view` in five clients, `symbol_members` in Julia and
+MATLAB, `engines_external` in all but Rust and .NET, among them) and one open gap, an in-process
+engine without a service, which only Node's `connectWasm` has. The Python-only conveniences
+built on the Go client (typed class generation, the FMI runner, the release-digest check) are
+judged per client rather than ported by default, and the Go API is the parity's reference rather
+than a target, since the Python service calls are built on it.
 
 ## I1 — the wire contract, written down (landed, #848)
 
@@ -2413,15 +2489,16 @@ are on the page), the Connect code table, the
 illustrations marked untested, linked from the transports, clients and API pages. Everything else
 in the track reads from it.
 
-## I2 — shared conformance fixtures for handwritten clients (landed; the Python runner open)
+## I2 — shared conformance fixtures for handwritten clients (landed)
 
 One directory of request/response pairs — every `Value` arm, a diagnostic, a Connect error, a
 behavior call, a document query — that the existing clients and any new one replay, so "the
 client decodes the contract" is a test and not a claim. **Landed:** `conformance/` is that
-directory (15 scenario files over its `fixtures/`), and the Go API (`make conformance-pkg`), Node,
-Java, Rust, Julia and MATLAB runners replay it and write the shared report format, each in CI.
-The Python client is the one that does not replay it; its tests are its own. Bringing it under
-the same runner is the item's remainder, and an R package starts from it.
+directory (23 scenario files over its `fixtures/`), and the Go API (`make conformance-pkg`), Node,
+Java, Rust, Julia, MATLAB and .NET runners replay it and write the shared report format, each in CI.
+The Python client is the one that does not replay it; its tests are its own, and they stay its
+own: bringing it under the same runner would move no capability of the client, so that remainder
+is withdrawn and the item is closed. An R package starts from the fixtures.
 
 ## I3 — thin R, Julia and MATLAB packages (Julia and MATLAB landed, #591; R open)
 
@@ -2450,7 +2527,7 @@ with no service. The client depends only on I1/I2; the ABI depends on N2.4's des
 artifact as M4's host interface, so design it once and let the three consumers (host tools, the C
 client's optional in-process mode, the embedded target) restrict it. The client comes first.
 
-## I5 — the conformance suite as a kernel contract
+## I5 — the conformance suite as a kernel contract (withdrawn)
 
 `conformance/` is written as the contract between `sysml-grpc` and its clients, and that is the
 only direction its runner exercises: `tools/cmd/conformance` builds `./cmd/sysml-grpc` (or takes
@@ -2461,7 +2538,7 @@ conformant it is. Two changes make the suite that statement. First, an `-address
 speaks to a service already listening rather than spawning one, reporting the capabilities it
 advertised and skipping by `requires_capabilities` exactly as the client runs do (`-allow-skips`
 already decides whether a skip is a pass) — not started: the MATLAB runner's own `--address`
-mode is the client side of the same idea. Second, a wider corpus: the fifteen scenario files
+mode is the client side of the same idea. Second, a wider corpus: the twenty-three scenario files
 cover one or two calls per RPC, which is enough to prove a client decodes the answer and far too
 little to prove a kernel computes it. The execution conformance cases under
 `internal/exec/runtime/testdata/conformance/` — a model, a call, an expected result — are the same
@@ -2471,6 +2548,11 @@ without writing a second corpus, and any implementation's report then reads as a
 same cases the interpreter passes. Depends on I1 and I2; the generator is a session, and it is
 refereed by running the generated scenarios against `sysml-grpc` itself, which must pass them all.
 
+**Withdrawn; nothing was started.** Both changes serve a second implementation of `sysml.proto`,
+and there is none: every client speaks to this repository's `sysml-grpc`, which the runner
+already spawns and drives. The item is kept as the statement of what such a kernel would need,
+to be reopened when one exists.
+
 ## I6 — `sysml-mcp`, a Model Context Protocol server for coding agents (landed, #1097)
 
 `cmd/sysml-mcp` (#1097, `v0.11.0`) gives an MCP host — OpenCode, Claude Code, Cursor, Codex,
@@ -2479,16 +2561,18 @@ tool groups are the language server's workspace over the documents under the roo
 one-shot service as one tool per RPC with the RPC's contract — `parse`, `symbol`, `evaluate`,
 `instantiate`, `execute_action`, `execute_state`, `evaluate_calc`, `verify_constraint` and the
 rest (#1098) — a persistent REPL session as typed tools with structured results, confined to the
-workspace root on every path (#1099, #1260, #1295), and the documentation catalog (#1103,
-#1263). One catalog names every tool, its group, the `sysml-grpc` RPC and `sysml` flag it stands
+workspace root on every path (#1099, #1260, #1295), and the documentation catalog
+(#1103, #1263). One catalog names every tool, its group, the `sysml-grpc` RPC and `sysml` flag it stands
 for, and the `tool_catalog` tool answers it (#1140); the conformance suite drives the server as
 it drives the clients (#1269). It ships as a release binary for the five platforms, as the npm
 package `@openmbee/sysml-mcp` with its platform packages (#1273) and in the MCP registry
 (#1274); `-print-config <host>` writes the host's configuration block (`CHANGELOG.md`
 **0.11.0**). `-http ADDR` serves the Streamable HTTP transport for remote agents or several
 agents over one workspace (#1275), refused on a non-loopback address unless a bearer token is
-configured (`-token-file`, `-token`, `OPENSYSML_MCP_TOKEN`; #1373). On `develop`: the npm alias
-`opensysml-mcp` (#1450). Nothing is open in the item; the LLM benchmark (T5) measures what the
+configured (`-token-file`, `-token`, `OPENSYSML_MCP_TOKEN`; #1373). Since `v0.12.0` the npm
+runner is also published as `@openmbee/opensysml-mcp` (#1450); since `v0.13.0` the HTTP transport
+authorizes every tool call by scope, takes minted API keys and an OpenID provider's access tokens
+(#2107) and keeps a workspace per principal (#2461). Nothing is open in the item; the LLM benchmark (T5) measures what the
 tools buy an agent.
 
 ## I7 — a Jupyter kernel (landed, #978)
@@ -2526,7 +2610,7 @@ large models* under *Proposed*: the module's size against a browser's patience.
 
 ---
 
-## I9 — a .NET client (implemented; checkout distribution)
+## I9 — a .NET client (landed on `develop`, #2728; NuGet from the next tag, #2852)
 
 `client/dotnet` is an asynchronous C# client for .NET 10, `OpenMBEE.OpenSysML`, published to
 NuGet by the core `v*` tag with its metamodel, its generator as a .NET tool and the release's
@@ -2714,8 +2798,8 @@ writer has a stable URL for an `Origin`.
 `dot`, `plantuml` and `d2` join `text`, `markdown` and `mermaid` everywhere a form is chosen:
 `-render-form`, `%render`, the `opensysml/render` request (the VS Code panel keeps Mermaid, which
 it can draw in-process, and offers the others as *save as*), and the document renderer. **Landed**
-— for `dot` with W1, for `plantuml` with W2, and the PDF rasterization and the panel's export in
-#356 (`v0.9.0`): `-render-form dot|plantuml`
+— for `dot` with W1, for `plantuml` with W2, and the PDF rasterization and the panel's export
+in #356 (`v0.9.0`): `-render-form dot|plantuml`
 (`-render-all` writes `.dot` and `.puml` files), `%render <name> dot|plantuml [palette]`,
 `"form"` on `opensysml/render`, and `-diagram-form dot|plantuml` on `-render-document`
 (`%render-document <name> dot|plantuml`, `diagramForm` on `opensysml/renderDocument`), which
@@ -2774,7 +2858,7 @@ W1 landed first, being the smaller grammar and the one Graphviz-based pipelines 
 over the same node kinds and the sequence; W4 over the same again; W3 landed with each.
 Independent of every other track: nothing here touched the rendering model, only writers over it.
 
-## W5 — the VS Code diagram panel (landed; #1458, #1480 on `develop`)
+## W5 — the VS Code diagram panel (landed)
 
 The panel (`editors/vscode/src/webview`, since #59) draws a view's rendering in the editor
 with its own layout and has grown by release: libavoid 0.4.5 bundled as WebAssembly routes the edges
@@ -2783,7 +2867,7 @@ part that owns it (#890, both `v0.10.0`); navigation between views and to the el
 (#1318), *show related elements* for a selection (#1320), the neighbourhood's relations drawn
 when a related element is added (#1336), a routing pop-out (#1317), the add menu on drop (#1316),
 routing that follows a drag in flight (#1330) and automatic compartment folding with its notice
-(#1421; #1439 on `develop`), all `v0.11.0` unless marked. On `develop` past the tag: collapsed
+(#1421; #1439, `v0.12.0`), all `v0.11.0` unless marked. In `v0.12.0`: collapsed
 ports (#1458) and sized owner children (#1480), with the expectations the testing skill checks
 (#1483). The panel keeps Mermaid for what it can draw in-process and offers W1–W4's forms as
 *save as* (W3). The behavioural editing it does — moving, adding and connecting — is the
@@ -2920,16 +3004,22 @@ Measurements, overlays and corpora that are neither features nor gates, kept as 
 `docs/project/` and regenerated by the tools under `tools/`. None is open; each is listed so a
 reader knows the record exists and what regenerates it.
 
-## T1 — release-gate performance records (landed, #1337)
+## T1 — release-gate performance records (landed, #1337; the `0.13.0` record in #2974)
 
 Every release is measured against the previous tag before it is cut: every benchmark on both
 revisions under `benchstat`, the startup and the memory of the stress profiles, with the candidate's
-head named. [performance-release-0.11.0-vs-0.10.1.md](performance-release-0.11.0-vs-0.10.1.md)
-(#1337, re-measured at the final cut in #1371, #1400 and #1445) is the current record,
-[performance-release-0.10.1-vs-0.10.0.md](performance-release-0.10.1-vs-0.10.0.md) the one before
-it, and the `0.10.0` against `0.9.2` record (#1015) is under [`docs/project/archive/`](archive/)
+head named. The `0.13.0` against `0.12.1` record
+(`performance-release-0.13.0-vs-0.12.1.md`, landed in #2974) is the newest,
+[performance-release-0.12.0-vs-0.11.0.md](performance-release-0.12.0-vs-0.11.0.md) the one
+before it,
+[performance-release-0.11.0-vs-0.10.1.md](performance-release-0.11.0-vs-0.10.1.md)
+(#1337, re-measured at the final cut in #1371, #1400 and #1445) and
+[performance-release-0.10.1-vs-0.10.0.md](performance-release-0.10.1-vs-0.10.0.md) the ones before
+that, and the `0.10.0` against `0.9.2` record (#1015) is under [`docs/project/archive/`](archive/)
 with the older ones (#1221). The method is the previous record's, so the series is comparable, and
-each record names every movement with its cause.
+each record names every movement with its cause. The `0.13.0` record was
+measured after its tag was cut, so `v0.13.0` itself does not carry it; it landed in #2974 and
+the series has no gap at the current baseline.
 
 ## T2 — the declared errata overlay (landed, #304)
 
@@ -3047,10 +3137,10 @@ document held as the record of what it declares, hydrated to a tree when opened 
 demoted when closed, written from every analysis by #637). #308 generates the satellite network
 as a fleet of occurrences, the workload the fourth step is measured on; the fourth itself — one
 definition with many occurrences in the runtime, with sparse per-occurrence values — is **not
-started**. Beside the design and in progress with no pull request yet: measuring what the
-WebAssembly build (#583) carries, about 78 MB raw and 17.7 MB gzipped, and what a
-production/development split of its build tags would leave out. Independent of every track
-above; the design's own sequence orders it.
+started**. Beside the design, the WebAssembly build's size (#583): the production build under
+`-tags sysml_re` is the split's first half (`v0.10.0`), the gate bounds every module's gzipped
+size (I8), and on `develop` #2833 builds a WebAssembly core without the language server's weight.
+Independent of every track above; the design's own sequence orders it.
 
 **An MTIP export as an optional layout augment to a SysML v1 migration (landed).** A
 Cameo/MagicDraw export migrates through `sysml <model>.mdzip -migrate sysml`
@@ -3101,7 +3191,7 @@ trigger, guard or effect, retyping or removing a parameter — which today is a 
 re-add. That remainder is **not started**; it is one `kind` per clause on the same request and
 independent of every track.
 
-# Track P — package layering (landed in 0.9.0 but P7)
+# Track P — package layering (landed in 0.9.0; P7 in part)
 
 At the `v0.9.0` baseline this track measured, the module was one Go module of 72 packages under
 `internal/`, 49 of them under `internal/core/` (a directory P1 removed; the layers of the repository
@@ -3115,8 +3205,9 @@ be built, tested and reasoned about without the layers above them, whether or no
 separately. It was deliberately **not started** before the 0.9.0 cycle: the moves touch files
 every open pull request touches, so the track waited for the pull requests open against
 `develop` at this baseline to land, with the small items first and the two large ones last; the
-track then landed whole in `v0.9.0` — P1 through P6 — and P7's design record with it (#451),
-leaving P7's implementation. The figures below are the baseline the track started from.
+track then landed whole in `v0.9.0` — P1 through P6 — and P7's design record with it (#451).
+P7 has landed in part since, and its remaining steps are the track's one open item. The figures
+below are the baseline the track started from.
 Measured at `develop` `530c04667` (#354), non-test lines and `go list` import edges; the
 binary, test and directory figures below at `develop` `206760826` (#384), where the module has
 70 packages under `internal/`.
@@ -3496,8 +3587,8 @@ Measured at `develop` `b270ebbc9` before and with the eleven pull requests appli
 and under `core/` 44 → 40. The remaining distance to the target's 45 is the three packages
 above and `passes` split by domain, which P3 records as still to do.
 
-The pull requests land in this order, each cut from the one before it except where said:
-#411 → #415 → #418 → #419 → #430 → #431 → #420 → #426 → #427 → #422, and then this
+The pull requests land in this order, each cut from the one before it except where
+said: #411 → #415 → #418 → #419 → #430 → #431 → #420 → #426 → #427 → #422, and then this
 document's update; #417 is cut from `develop` and merges anywhere in the sequence.
 
 ## P5 — a runtime-free translation module (landed)
@@ -3525,8 +3616,8 @@ Every package under `internal/` sits in one of the nine layer directories of the
 `syntax`, `semantic`, `ir`, `check`, `exec`, `translate`, `doc`, `workspace`, `frontend` — and
 the layering test names every layer with the layers it may import; `internal/core/` is gone.
 The item was written above as one pull request; it landed as a stack of nine, one directory per
-pull request in the table's order (#440 syntax, #441 semantic, #442 ir, #443 check, #444 exec,
-#445 translate, #446 doc, #447 workspace, #448 frontend), each based on the one before it and
+pull request in the table's order (#440 syntax, #441 semantic, #442 ir, #443 check, #444
+exec, #445 translate, #446 doc, #447 workspace, #448 frontend), each based on the one before it and
 rewriting only the import paths its own move forces, root module and `tools/` module alike,
 followed by this documentation pull request. Every package keeps its last path element; nothing
 was renamed, merged or split, and no behavior changed. Three packages the target table did not
@@ -3546,13 +3637,41 @@ functions and <OK> packages reporting `ok` before and after; no shipped binary l
 registry digest of the pilot baselines moved because the self-model's `goPackage` strings and
 `libs/errata`'s `LibraryRoot` embed package paths; no count moved.
 
-## P7 — an execution-owned IR (not started)
+## P7 — an execution-owned IR (in part landed)
 
 Give `lower`'s graphs their own node identities (an opaque id with the originating `ast.Node`
 kept for diagnostics), lower expressions once rather than interpreting the tree in two
 evaluators, and move `calcShape` lowering from `runtime` into `lower`. This is the item that
 creates a layer between the syntax tree and the instances; it is feature-sized work under
 `AGENTS.md` §8 and goes last, when the graph the layering test guards is otherwise clean.
+
+**In part landed; the rest is open, last in the track.** Steps 1–6 of the design record's
+migration stack (#2137, #2144, #2145, #2146, #2156, #2212, #2218, #2225, #2249, #2252) and 7a–7f
+of step 7 (#2253, #2257, #2264, #2335, #2982, #2983) are merged into `develop` and in use:
+`internal/ir/program` holds the graph-local ids, `Origin` and the lowered calc and expression
+records, and the layering test forbids it the syntax tree; `lower.ToCalc` builds the
+`program.Calc` the runtime holds (`calc_usage.go`), so calc lowering is in `lower`; the
+evaluator and the calc compiler read lowered expressions
+(`tests/hygiene/runtime_evaluator_test.go` keeps `eval.go` and `compile.go` off
+`internal/syntax/ast`); `exec/smt`, `exec/solve`, `exec/analysis/modelform` and `exec/sweep`
+no longer import the tree (`tests/hygiene/layering_test.go`); the debugger, the gRPC
+session, the REPL and the document query read a run and its graphs by id; and the code
+generator and the step-multiplicity check read a flow by id.
+
+Three steps remain, in the design record's order (`docs/internals/execution-ir-design.md`, #451):
+
+- **8** — the tree fields leave the graphs (`lower/action_graph.go` still carries its nodes
+  beside the ids) and the layering test forbids `exec/runtime` the syntax tree, which the rest
+  of that package still imports.
+- **9** — the canonical form and `GraphID`, whose encoder is not written (`program/program.go`).
+- **10** — the workspace graph cache and breakpoint re-anchoring by `Origin.Path`.
+
+It ranks last in the track and behind every other open item because step 8 is a
+restructuring of the executor's internals: no model evaluates, executes or reports differently
+once it is done. Only the last two reach a user, and both wait on it: step 9 makes
+restoring a snapshot against a graph it was not taken from a typed error, and step 10 lets a
+debug session continue across an edit with its breakpoints re-anchored, where an edit to what
+the session reads ends it today (`frontend/lsp/debug.go`).
 
 # Suggested sequencing
 
@@ -3563,16 +3682,9 @@ X8's harnesses, Track B and the embedded target after them; D2 and D1 landed (#5
 Julia and MATLAB packages landed (#591), and `v0.9.0` and `v0.9.1` shipped both, so both orders
 below are rewritten around what remains.
 
-Pull requests open against `develop` and touching an item, as the tracks name them: #762 (the
-Java client's parity, Track I); #763 (draft, the migration's orthogonal initial, D13); #761 (the
-export's succession ends, Track D); #757 (typed ports on the interconnection view, Track W);
-#748 (an implicit subsetting's conformance, Track V); #747 (a query reporting the `elementId`
-that `Convert` writes); #759 (the Cameo plugin renamed
-OpenSysML MDK and bridged into MDK's DocGen, beside the MTIP augment); and #483 (the SysON
-plugin aligned with its real 2026.9.2 artifacts, R5's editor packaging). In progress with no
-pull request yet: the Node, Rust, Julia and MATLAB clients' parity (Track I), the SysML v1
-reading's own `-migrate` verb (D13), and the WebAssembly build's size (the large-model design's
-neighbour).
+The pull requests the earlier refreshes listed here as open or in progress have all merged or
+been superseded; what is open against `develop` now is listed under *What remains open*, and
+only #2910 there touches a roadmap item.
 
 ## What `v0.9.0` and `v0.9.1` released
 
@@ -3649,54 +3761,103 @@ entry counts are `CHANGELOG.md`'s sections, which are the tags' content.
   tracks: the project is named OpenSysML MDK, and the SonarCloud findings were worked off package
   by package (#1339–#1346, #1428–#1434).
 
+## What `v0.12.0`, `v0.12.1` and `v0.13.0` released
+
+The same pattern for the three tags since, by track with the pull requests the tracks cite; the
+entry counts are `CHANGELOG.md`'s sections, which are the tags' content.
+
+- **`v0.12.0`** (2026-11-03; 338 entries: 75 added, 70 changed, 185 fixed, 4 removed, 4
+  security) — **Track I**: client parity for Node, Rust, Julia and MATLAB (#1753, #1756, #1757,
+  #1758, #1768, #1772) and the parity page that states it (#1759); the MCP toolkit's UTF-16
+  columns (#1488) and the runner's second npm name (#1450). **Track Q**: Q5 whole — Markdown and
+  AsciiDoc prose bodies (#1453, #1454), the AsciiDoc output form (#1451), values read into prose
+  (#1476) and headings opening sections (#1502). **Track W**: the `drawio` form with in-process
+  routing, and an edited draw.io file read back as `DiagramLayout` edits (#1679, #1695; W6); the
+  panel's collapsed ports and sized children (#1458, #1480; W5). **Track D**: a conjugated port's
+  subsetting in the RDF form (#1485), `sysml -metamodel-table` (#1609). **Track E** (closed, but
+  the runtime moved): running occurrences as members (#1464), loop-body performances (#1481),
+  `satisfy … by` an expression (#1466), implicit specializations' runtime objects (#1492).
+  **Track T**: the `0.12.0` against `0.11.0` performance record. **Release follow-through**: an
+  SPDX bill of materials per asset (#1592, #1596), a dependency audit that fails CI on a finding
+  (#1593), the security policy (#1469, #1591), bearer-token authentication on `sysml-grpc` and in
+  every client, the Maven Central publish wait (#1449), the Slack announcement (#1463, #1482).
+  Beside the tracks: the QVTS outcome record and examples (#1574, #1822), workspace imports
+  (#1441), and the SonarCloud refactors and security findings (#1486, #1487, #1489–#1491,
+  #1494–#1500).
+- **`v0.12.1`** (2026-11-05; 14 entries: 3 changed, 11 fixed) — the hotfix release #1949 on
+  `main`, with the pin of `v0.12.0` (#1897).
+- **`v0.13.0`** (2026-11-24 by the changelog, tagged 2026-11-25; 533 entries: 69 added, 75
+  changed, 328 fixed, 52 performance, 9 security) — **Track I**: `GetElementProperties`, an
+  element's metamodel properties by their specification names (#2042), bound in the clients with
+  symbol members, instance paths and exploration coverage (#2041, #2073, #2087); `sysml-mcp`'s
+  API keys and tool scopes (`CHANGELOG.md` **0.13.0**), OpenID sign-on (#2107) and a workspace
+  per principal (#2461); an Emacs package (#2015). **Track N**: exact Integers of any size and Strings, collections and functions
+  kept in closures and records in the C target (#2312, #2296; N2.1). **Track D**: the Flexo
+  statement re-recorded with the named library members (#1915; D3), and the API element form's
+  derived properties of the kernel, imports and inherited members (`CHANGELOG.md` **0.13.0**).
+  **Track Q**: a document query written in place of a name on every surface (#2026), every query
+  surface writing its answer as a `QVTS::QueryResult` view (#2116). **Track W**: perform-action
+  swimlanes (#2301), the §8.2.3 annotation nodes and view frame, and the graphical-notation
+  census (`CHANGELOG.md` **0.13.0**). **Track A**: state-space dynamics connected by a flow and
+  zero crossings located inside the step (#2285, #2295); coordinate frames as `Value` arms
+  (#2396). **Track T**: the NPR 7123.1D library and its pass (#1928), the cross-MDK conformance
+  suite as a daily advisory ratchet ([hideo-suite.md](hideo-suite.md)). **Release
+  follow-through**: the `.vsix`, the Cameo plugin and the SysON plugin as release assets, the
+  TextMate grammars published to their own repository (#1906), both plugins publishing a project
+  to a SysML v2 API server (#2382, #2405). Beside the tracks: 52 performance entries, and
+  `tests/hygiene` holding the CI images, the toolchain and the tool pins together.
+
 ## What remains open
 
-The open items, by track, with the item that gates each where one does. Tracks F, S, E, L, Q
-(but Q5's two pull requests), A, T and P (but P7) are closed.
+The open items, by track, with the item that gates each where one does. Tracks F, S, E, L, Q, A, W
+and P (but P7's remaining steps) are closed; every pull request the previous refresh listed as open
+against `develop` has merged and shipped, but #1477, closed for #1502.
 
-- **Track I** — the R package (I3, not started); the C client (I4, not started); the Python
-  client under the shared conformance runner (I2's remainder); I5's `-address` mode and generated
-  kernel scenarios (not started); and client parity for Node, Rust, Julia and MATLAB (Java's
-  landed, #762; the four have no pull request). Open against `develop` on I6: #1488 (the MCP
-  toolkit's UTF-16 column counting).
-- **Track X** — X8's two harness halves (not started) and X7's native layout for sets and
-  tensors.
-- **Track D** — D8's instance-graph profile (its metaclass graph landed, #1259), D10's
-  write-through, D13's items 1, 3 and 4 (units, re-migration identity, the measurement that
-  lifts the notice; the verb and the report landed, #768). Open against `develop`: #1485 (a
-  conjugated port's subsetting in the RDF form).
-- **Track V** — the census's 49 *unknown* rows (52 at the previous refresh; #1303).
-- **Track Q** — Q5's inline values (#1476) and whole-body headings and sections (#1477), open
-  against `develop`.
-- **Track W** — nothing open; W5's collapsed-port and sized-children fixes (#1458, #1480) are on
-  `develop` past the tag.
-- **Tracks N, M, B** — as the tracks state them; nothing in them moved since `v0.8.0` but the
-  codegen package's placement (`CHANGELOG.md` **0.11.0**).
-- **Release follow-through** — R2's Maven Central check and the Julia, MATLAB and R registries;
-  R3 (a real Mac), R4 (the SignPath application), R5 (a marketplace publisher), each account- or
-  hardware-gated.
+- **Track I** — the R package (I3, not started); the C client (I4, not started); the .NET
+  client's first NuGet publication, which the next tag
+  makes (I9, #2852); and the cells [client-parity.md](../reference/client-parity.md) states *not
+  bound*, worked per client as a program needs them. Client parity itself is closed.
+- **Track X** — X7's native tensor layout, which follows N2.1's quantities and units. X7's
+  native set and collection layout landed, and X8 is closed: both harness halves are in place,
+  the RDF expression-tree round trip in #2967.
+- **Track N** — N2.1's remainder (a record as a compiled calc's parameter or result, quantities
+  and units, the collection and tensor kinds), N2.3 (the rest of the library), N2.4 (the C ABI),
+  N2.5 (packaging) and the whole-model phases.
+- **Track D** — D8's instance-graph profile and ontology modules, D10's write-through, D13's
+  items 1, 3 and 4 (units, re-migration identity, the measurement that lifts the notice).
+  Nothing moved in the three since the previous refresh.
+- **Track V** — the 42 constraints the specifications state, no pilot validator names and
+  nothing here computes, 9 `check*` and 33 `derive*` (not started). The census's 46 *unknown*
+  rows are closed by record.
+- **Track T** — nothing open: T1's `0.13.0` performance record landed in #2974.
+- **Track P** — P7's remaining steps, 8 through 10 of its design record (#451); the earlier
+  steps are merged. Last in its track and behind every other open item.
+- **Tracks M, B** — as the tracks state them; no code has landed in either.
+- **Release follow-through** — R2's first NuGet publication and the Julia, MATLAB and R
+  registries; R3 (a real Mac), R4 (the SignPath application), R5 (a marketplace publisher), each
+  account- or hardware-gated. R2's Maven Central check and R5's `.vsix` on the release are done.
 - **Proposed** — the large-model design's fourth step (one definition with many occurrences, not
   started); behavioral editing's in-place rewriting (not started); naming activity and state
   nodes so a migrated view can expose them (the MTIP augment's follow-up).
-- **Open against `develop` outside the items** — the runtime's `satisfy … by` an expression
-  (#1466), bound-feature read marks (#1471), part usages read through part definitions (#1484),
-  implicit specializations' runtime objects (#1492), the REPL's member-name alias (#1493), and
-  the SonarCloud refactors and security findings (#1486, #1487, #1489, #1490, #1491, #1494–#1500).
+- **Open against `develop`** — model authoring on a draw.io import (#2910), which extends W6's
+  import; and, touching no roadmap item, the element form and the semantic model (#2780, #2804,
+  #2849, #2851, #2864, #2872, #2878, #2902), the runtime and its tests (#2869, #2906, #2907),
+  the service's instance graph, symbol facts and positional ids (#2895, #2913, #2914), view
+  naming (#2904), migration-report acceptance checks (#2899, a draft), the WebAssembly budgets
+  (#2912) and CI (#2896, #2905, #2909, #2911) — twenty-two, seven of which no longer merge
+  cleanly onto `develop` (#2780, #2804, #2851, #2864, #2872, #2878, #2895).
 
 ## Cross-cutting order
 
-The previous order's step 1 moved — Java's parity landed and the Jupyter, WebAssembly and MCP
-surfaces (I6–I8) were added and closed beside it — and its step 3 lost D13's verb and report
-(#768) and D8's metaclass graph (#1259), so the order opens with what Track I has left.
+The previous order's step 1 opened with client parity, which landed in `v0.12.0`; nothing else
+in the six steps has started, so the order stands with that step shortened.
 
-1. **Track I: client parity, then I3's R package, then I4's client** — parity first because the
-   four clients behind Java have no pull request and an R package written now would start behind
-   them; then the R package, replaying `conformance/` as Julia and MATLAB do (the Python client
-   joining the shared runner on the way, I2's remainder); then the C client over `libcurl`. The
-   C *ABI* half of I4 is not here — it is step 6.
-2. **X8's harness halves, then X7's native layout** — normalization and adjudication in the
-   pilot differential and a round trip over every RDF expression-tree form, so every later
-   expression item is measured; the set and tensor native layouts when something needs them.
+1. **Track I: I3's R package, then I4's client** — the R package first, replaying `conformance/`
+   as Julia and MATLAB do; then the C client over `libcurl`. The C *ABI* half of I4 is not
+   here — it is step 6.
+2. **X7's native layout** — the tensor's native layout with N2.1's quantities (the set's
+   landed). X8's round trip over every RDF expression-tree form landed (#2967), so every later
+   expression item is measured.
 3. **D13's items 1, 3 and 4, then D8's instance profile** — the migration's units (L5's symbol
    table is in place), stable re-migration identity over the element identity annotations, then
    the TMT re-measurement that lifts its notice; the instance-graph profile over the metaclass
@@ -3704,9 +3865,8 @@ surfaces (I6–I8) were added and closed beside it — and its step 3 lost D13's
 4. **B1, then B2** — the binding vocabulary, then the provider contract in the runtime and Go
    API. Neither depends on anything outstanding and both touch only the metadata library (now
    maintained upstream, T3), one pass and the runtime's dispatch, so they can run beside steps
-   1–3; B1 needs its design record before code. **B3** follows the transport decision, **I5**
-   goes with step 1 since it is built from the same scenarios, and **B4**/**B5** come whenever a
-   model needs them.
+   1–3; B1 needs its design record before code. **B3** follows the transport decision, and
+   **B4**/**B5** come whenever a model needs them.
 5. **M1, then M1L, then M2 (with N2.6)** — the closed behavior IR and its schemas, then the Lean
    model of the IR and its replay checker in the new repository, then the state and action C
    backend over static tables. Embedded behavior compilation depends on the closed IR; the native
@@ -3717,46 +3877,54 @@ surfaces (I6–I8) were added and closed beside it — and its step 3 lost D13's
    point looks like (N2.2, the budget, has landed and no longer gates it), so a stable
    native/embedded calling contract exists to design against rather than three.
 
-Beside the order, whenever a session has room: Track V's 49 *unknown* rows, Q5's two open pull
-requests, the large-model design's fourth step, behavioral editing's in-place rewriting, and the
-open pull requests above to review. The next release cuts from `develop`, which carries
-thirty-five fragments under `changes/unreleased/` past `v0.11.0` (13 added, 7 changed, 15
-fixed, none removed); which segment it bumps is the release checklist's decision, recorded there
-(`CONTRIBUTING.md` § Versioning).
+Beside the order, whenever a session has room: Track V's 42 unimplemented constraints (T1's
+`0.13.0` record landed in #2974), N2.1's remainder, the large-model design's fourth
+step, behavioral editing's in-place rewriting, and the open pull requests above to review. The
+next release cuts from
+`develop`, which carries 309 fragments under `changes/unreleased/` past `v0.13.0` (62 added, 34
+changed, 205 fixed, 2 performance, 6 security) and will be the first to publish the .NET client;
+which segment it bumps is the release checklist's decision, recorded there (`CONTRIBUTING.md`
+§ Versioning).
 
 ## Track-local orders
 
 - **Release follow-through.** **R1** is done and **R6** landed; **R2**'s four registries are
-  live from the core tag, with Maven Central's 0.11.0 artifact to confirm and the Julia, MATLAB
-  and R registries to come with I3; **R3** and **R5** as a real Mac and a marketplace publisher
-  appear; **R4**'s Windows path builds on every tag and waits on the SignPath application, its
+  live from the core tag and confirmed at 0.13.0, with NuGet's first publication to confirm on
+  the next tag and the Julia, MATLAB and R registries to come with I3; **R3** as a real Mac
+  appears; **R5**'s `.vsix` is on the release and its marketplace listing waits on a publisher
+  account; **R4**'s Windows path builds on every tag and waits on the SignPath application, its
   macOS half on an Apple Developer account. None gates the others or anything below.
 - **Track L.** L3–L8 landed and #1244 gates them. Nothing remains in the track; its census moves
   with the runtime, adjudicated per change.
-- **Track N.** N2.1 (records and enums) first, since compiling an analysis case and the
-  differential's record and constructor coverage both need it; N2.2 (the budget) landed, so N2.4
-  waits only on M1; N2.3 tracks L4 package by package; N2.6's actions and states are Track M's
-  M1/M2.
-- **Track D.** Both ratchets read 830 of 876 stable with 7 whitespace-only, 1 unwritable and 38
-  refused at the parser, every refusal a specification example, no graph-diff case. **D1**,
+- **Track N.** N2.1's remainder first — quantities and units, then a record across the compiled
+  calc's boundary — since compiling an analysis case and the differential's record and
+  constructor coverage both need it; N2.2 (the budget) landed, so N2.4 waits only on M1; N2.3
+  tracks L4 package by package; N2.6's actions and states are Track M's M1/M2.
+- **Track D.** Both ratchets read 853 of 897 stable with 7 whitespace-only and 37 refused at the
+  parser, every refusal a specification example, no unwritable and no graph-diff case. **D1**,
   **D2**, **D7**, **D9.1**, **D9.2**, **D11** and **D12** are done, **D3** is measured and
   **D13**'s verb and report and **D8**'s metaclass graph landed; **D8**'s instance profile,
   **D10** and **D13**'s items 1, 3 and 4 remain, in the order they list — step 3 above.
 - **Track F, S, E.** Closed. `known_failures.txt` has no line; the region-order choice points
   are recorded; E3 and E5 are closed by record and no work follows them.
-- **Track X.** X2–X6, X7's values and X8's typing landed. What is left, in order: X8's harness
-  halves so every later X item is measured, then X7's native layout — step 2 above.
-- **Track A, Q.** Closed: A7, A4 and A8 and Q2's query side, Q3 and Q5 all landed; Q5's #1476
-  and #1477 are the track's open pull requests.
-- **Track V.** Work the census's 49 *unknown* rows, negative case first, each change moving its
-  row.
-- **Track I.** Client parity (Node, Rust, Julia and MATLAB, no pull request), then the R
-  package, then the C client — step 1 above; I5 beside them. I6–I8 are closed.
+- **Track X.** X2–X6, X7's values and X8 whole landed: its typing, the pilot differential and
+  the round trip over every RDF expression-tree form (#2967). What is left is X7's native
+  tensor layout once quantities have one — step 2 above.
+- **Track A, Q.** Closed: A7, A4 and A8 and Q2's query side, Q3 and Q5 all landed, Q5 whole in
+  `v0.12.0`.
+- **Track V.** Work the 42 specification-stated constraints that are not implemented, a clause
+  at a time, the 9 `check*` first, negative case first, each change moving its row. The
+  census's 46 *unknown* rows are closed by record.
+- **Track I.** The R package, then the C client — step 1 above. Client parity
+  and I6–I8 are closed, I2's Python remainder and I5 are withdrawn, and I9 waits only on the
+  next tag's NuGet publication.
 - **Track B.** B1, B2, then B3 — step 4 above; B4's file and HTTP providers whenever asked, its
   Flexo provider unblocked since D9.2 landed; B5 with Q1.
-- **Track W.** Nothing open; W5's fixes on `develop` ride the next tag.
-- **Track T.** Nothing open; each record is regenerated by its tool when its subject moves.
-- **Track P.** P7's implementation, last, when the graph the layering test guards is otherwise
-  clean; its design record is #451.
+- **Track W.** W1–W6 are released; the one open pull request is #2910, model authoring on a
+  draw.io import (W6).
+- **Track T.** T1's `0.13.0` record landed in #2974; every other record is regenerated by its
+  tool when its subject moves.
+- **Track P.** P1–P6 landed. P7's remaining steps (8, 9, 10), last, in the order its
+  design record (#451) gives them.
 - **Track M.** Entirely given by the cross-cutting order above; M1L is the one item whose
   deliverable is mostly in another repository, and it gates M2's differential.

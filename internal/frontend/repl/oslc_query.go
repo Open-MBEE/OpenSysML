@@ -23,7 +23,7 @@ func (s *Session) Query(text string) ([]string, error) {
 	return lines, err
 }
 
-// QueryAsView is Query with the answer also written as a QVTS::QueryResult
+// QueryAsView is Query with the answer also written as a QVTSView::QueryResult
 // view, which a path or model error has too; empty when the run has no outcome.
 func (s *Session) QueryAsView(text string) (lines []string, view string, err error) {
 	defer s.enter()()

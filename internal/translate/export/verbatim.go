@@ -35,6 +35,16 @@ func (d *decoder) render(roots []*element) (string, error) {
 		}
 		var b strings.Builder
 		for _, root := range roots {
+			// A root declared without a body has no body to state its identity in, and no owner's body either.
+			if _, ok := d.verbatim(root); !ok && root.declaredAbout {
+				about, err := d.memberNodeAnnotations([]*element{root}, roots)
+				if err != nil {
+					return "", err
+				}
+				for _, line := range about {
+					b.WriteString(line + d.nl)
+				}
+			}
 			if err := d.print(&b, root, 0); err != nil {
 				return "", err
 			}
@@ -355,20 +365,20 @@ func disagreeingTriples(graph, check *rdf.Graph) []rdf.Triple {
 		if structural(t) && !graph.Has(t) && !derivedNameOmitted(graph, t) && !derivedVariabilityOmitted(graph, check, t) &&
 			!derivedMembershipOmitted(graph, check, t) && !derivedMultiplicityOmitted(graph, check, t) &&
 			!derivedAnnotatingRelationshipOmitted(graph, check, t) && !derivedConnectorFeatureOmitted(graph, check, t) &&
-			!payloadFlagOmitted(graph, t) {
+			!laterFlagOmitted(graph, t) {
 			out = append(out, t)
 		}
 	}
 	return out
 }
 
-// payloadFlagOmitted reports whether t flags a payload declared where the graph read states no
-// such flag for it, as one written before the flag does: its source text still stands.
-func payloadFlagOmitted(graph *rdf.Graph, t rdf.Triple) bool {
-	if t.Predicate.Value != rdf.OpenSysML+xDeclaredPayload {
+// laterFlagOmitted reports whether t flags a payload declared, or an id declared `about` its element, where the
+// graph read states no such flag for it, as one written before the flag does: its source text still stands.
+func laterFlagOmitted(graph *rdf.Graph, t rdf.Triple) bool {
+	if t.Predicate.Value != rdf.OpenSysML+xDeclaredPayload && t.Predicate.Value != rdf.OpenSysML+xDeclaredIDAbout {
 		return false
 	}
-	_, stated := graph.Object(t.Subject, rdf.OpenSysML+xDeclaredPayload)
+	_, stated := graph.Object(t.Subject, t.Predicate.Value)
 	return !stated
 }
 

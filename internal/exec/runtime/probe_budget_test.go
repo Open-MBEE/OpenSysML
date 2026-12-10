@@ -7,7 +7,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 )
@@ -422,16 +421,22 @@ func TestProbeWithoutAnAllocationDoesNotScanHeldIdentities(t *testing.T) {
 		instantiateNamed(t, ctx, idx, fmt.Sprintf("P::p%d", i))
 	}
 	const probes = 3000
-	start := time.Now()
 	for i := 0; i < probes; i++ {
 		if err := ctx.Probe(func() error { return nil }); err != nil {
 			t.Fatalf("probe %d: %v", i, err)
 		}
 	}
-	elapsed := time.Since(start)
 	// Each rollback used to walk all 3000 held identities: nine million visits
-	// here. The fast path does none, leaving a wide margin for slower machines.
-	if elapsed > 20*time.Millisecond {
-		t.Fatalf("%d probes over 3000 held objects took %s, want well under 20ms", probes, elapsed)
+	// here. The fast path walks none.
+	if ctx.identityScans != 0 {
+		t.Fatalf("%d probes that took no identity scanned the held identities %d times, want 0", probes, ctx.identityScans)
+	}
+	// A probe that does take an identity releases it through one scan, so the
+	// count above is of scans the rollback skipped, not of a path that never runs.
+	if err := ctx.Probe(func() error { instantiateNamed(t, ctx, idx, "P::p0"); return nil }); err != nil {
+		t.Fatalf("probe taking an identity: %v", err)
+	}
+	if ctx.identityScans != 1 {
+		t.Fatalf("a probe that took an identity scanned the held identities %d times, want 1", ctx.identityScans)
 	}
 }

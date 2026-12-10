@@ -184,7 +184,7 @@ func TestShadowEvidenceOnAStateRowDoesNotBuildTheActivityIndex(t *testing.T) {
 	if len(machines) == 0 || len(machines[0].State.ActiveStates()) == 0 {
 		t.Fatal("controller has no active state to read")
 	}
-	row := StateValue(activeState(controller, "controller", machines[0], machines[0].State.ActiveStates()[0]))
+	row := StateValue(activeState(controller, "controller", machines[0], machines[0].State.ActiveStateIDs()[0]))
 	e := &executor{
 		context: Context{
 			Index: fixture.index, Resolver: fixture.resolver, Model: fixture.model, Runtime: ctx,

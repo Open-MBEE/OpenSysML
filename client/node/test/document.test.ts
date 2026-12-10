@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { before, test } from "node:test";
 import {
   CAPABILITY_INLINE_DOCUMENT_QUERY,
+  CAPABILITY_RENDER_VIEW_ROLES,
   DocumentEvent,
   DocumentState,
   DocumentVerdict,
@@ -17,7 +18,7 @@ import {
   SymbolNotFoundError,
   connect,
 } from "../src/node/index.js";
-import { fakeConnection } from "./support/fake.js";
+import { capabilitiesWithout, fakeConnection } from "./support/fake.js";
 import { repoRoot, useServiceBinary } from "./support/service.js";
 import { RenderViewResponseSchema } from "../src/generated/sysml_pb.js";
 import { renderedViewOf } from "../src/core/render-view.js";
@@ -69,8 +70,8 @@ test("rendered view decoder preserves wire fields and message presence", () => {
       parent: "",
       ports: [{ id: "n0.0", elementId: "Demo__API__api", name: "api", type: "Demo::API", direction: "inout", inherited: true }],
       origin: { file: "views.sysml", startLine: 4 },
-      geometry: { x: 1, y: 2, width: 3, height: 4, hasSize: true, collapsed: true, unplaced: true },
-      style: { fill: "#fff", line: "#000", text: "#111", font: "sans", fontSize: 12, bold: true, italic: true },
+      geometry: { x: 1, y: 2, width: 3, height: 4, hasSize: true, collapsed: true, unplaced: true, keywordHidden: true },
+      style: { fill: "#fff", line: "#000", text: "#111", font: "sans", fontSize: 12, bold: true, italic: true, lineWidth: 2.5 },
     }],
     edges: [{
       from: "n0",
@@ -107,6 +108,8 @@ test("rendered view decoder preserves wire fields and message presence", () => {
   assert.equal(rendered.nodes[0]?.geometry?.collapsed, true);
   assert.equal(rendered.nodes[0]?.geometry?.unplaced, true);
   assert.equal(rendered.nodes[0]?.style?.fontSize, 12);
+  assert.equal(rendered.nodes[0]?.geometry?.keywordHidden, true);
+  assert.equal(rendered.nodes[0]?.style?.lineWidth, 2.5);
   assert.equal(rendered.edges[0]?.fromPort, "n0.0");
   assert.deepEqual(rendered.edges[0]?.route, [{ x: 2, y: 3 }]);
   assert.equal(rendered.rows[0]?.cells[0], "x");
@@ -289,6 +292,45 @@ test("renderView folds members into compartment rows on request", async () => {
     model.renderView("#tree:RenderViewDemo::Assembly", { compartments: "rows" as "most" }),
     RangeError,
   );
+});
+
+const SHARED_ROLES = `package Shared {
+  part def Machine; part def User;
+  use case def Start { subject machine : Machine; actor user : User; }
+  use case def Stop { subject machine : Machine; actor user : User; }
+}
+`;
+
+test("renderView shares case roles on request", async () => {
+  await using connection = await connect();
+  const model = await connection.loads(SHARED_ROLES);
+  const users = (view: { nodes: readonly { kind: string; name: string }[] }) =>
+    view.nodes.filter((node) => node.kind === "actor" && node.name === "user").length;
+  const separate = await model.renderView("#case:Shared");
+  const shared = await model.renderView("#case:Shared", { roles: "shared" });
+  assert.equal(users(separate), 2);
+  assert.equal(users(shared), 1);
+  assert.equal(shared.nodes.length, separate.nodes.length - 2);
+  assert.equal(shared.edges.length, separate.edges.length);
+  await assert.rejects(
+    model.renderView("#case:Shared", { roles: "merged" as "shared" }),
+    RangeError,
+  );
+});
+
+test("shared roles are refused before the call when render_view_roles is absent", async () => {
+  const asked: string[] = [];
+  await using connection = await fakeConnection(capabilitiesWithout(CAPABILITY_RENDER_VIEW_ROLES), (method) => {
+    asked.push(method);
+    return create(RenderViewResponseSchema, { view: "V" });
+  });
+  await assert.rejects(
+    connection.model("hash").renderView("V", { roles: "shared" }),
+    (error: unknown) => error instanceof MissingCapabilityError && error.capability === CAPABILITY_RENDER_VIEW_ROLES,
+  );
+  assert.deepEqual(asked, []);
+  await connection.model("hash").renderView("V", { roles: "separate" });
+  assert.deepEqual(asked, ["RenderView"]);
 });
 
 test("exportGraphs returns the canonical graphs form of a behavior", async () => {

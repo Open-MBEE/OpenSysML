@@ -162,7 +162,10 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.changes.outputs.go_shards) }}
-    runs-on: ubuntu-24.04
+    # A merge-queue build's shards run on the project's own runners while the repository variable QUEUE_RUNNER holds
+    # their labels as a JSON array (e.g. ["self-hosted","linux","x64","queue"]); QUEUE_RUNNER_LARGE holds the labels for
+    # the shards listed in QUEUE_LARGE_SHARDS (a JSON array). Unset, and for every other event, the job stays on ubuntu-24.04.
+    runs-on: ${{ github.event_name == 'merge_group' && vars.QUEUE_RUNNER && fromJSON(vars.QUEUE_RUNNER_LARGE && contains(fromJSON(vars.QUEUE_LARGE_SHARDS || '[]'), matrix.shard) && vars.QUEUE_RUNNER_LARGE || vars.QUEUE_RUNNER) || 'ubuntu-24.04' }}
     permissions:
       contents: read
     timeout-minutes: 60
@@ -187,7 +190,7 @@ jobs:
 
       # Node 24, as the WebAssembly gate pins: Node 22's WASI host crashes on the wasm binaries.
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
@@ -238,6 +241,13 @@ jobs:
       - name: Build bin/sysml for the tools' tests
         if: contains(matrix.shard, 'rest')
         run: make build-sysml
+
+      - name: Test migration report acceptance against real models
+        if: contains(matrix.shard, 'migrate')
+        run: |
+          python3 scripts/migration-acceptance-test.py
+          make build-sysml
+          python3 scripts/migration-acceptance-integration-test.py --sysml bin/sysml
 
       # Under -race the whole runtime package ran 31-57 minutes on these runners, hence its three shards.
       # The queue tier's make test-queue drops -race and takes the construct-cover subset on the sweep shards only.
@@ -344,7 +354,7 @@ jobs:
       # The npm runner: the packed @openmbee/sysml-mcp beside this platform's
       # package, installed from the tarballs, answers initialize and tools/list.
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
       - name: Test the npm runner
@@ -679,7 +689,7 @@ jobs:
             wasm-gate-${{ runner.os }}-go${{ steps.go.outputs.go-version }}-
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
@@ -1209,7 +1219,7 @@ jobs:
           cache: true
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
 
@@ -1295,7 +1305,7 @@ jobs:
         timeout-minutes: 3
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -1352,7 +1362,7 @@ jobs:
         timeout-minutes: 3
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -1538,7 +1548,7 @@ jobs:
           cache: true
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -1694,7 +1704,7 @@ jobs:
           name: binaries
           path: bin
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -2500,7 +2510,7 @@ jobs:
           make audit-java JAVA_PROJECT_DIRS=editors/syson
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm

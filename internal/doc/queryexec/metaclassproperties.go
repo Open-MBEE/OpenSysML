@@ -102,7 +102,7 @@ func DeclaredMetaclassFeatures(index *symbols.Index) map[string][]*symbols.Symbo
 		return features
 	}
 	for _, pkg := range MetaclassPackages {
-		for _, owner := range index.LookupQualified(pkg) {
+		for _, owner := range index.LookupLibrary(pkg) {
 			if owner.Scope == nil {
 				continue
 			}
@@ -242,6 +242,9 @@ func (e *executor) metaclassPropertyValues(sym *symbols.Symbol, property string)
 	}
 	values, ok := model.ReflectiveFeatureValues(sym, property)
 	if !ok {
+		if read, ok := e.readProperty(sym, property); ok {
+			return read, true, nil
+		}
 		return nil, true, e.unservedProperty(declared, sym)
 	}
 	result := make([]Value, 0, len(values))

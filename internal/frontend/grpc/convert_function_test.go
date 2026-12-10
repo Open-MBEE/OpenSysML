@@ -57,6 +57,23 @@ package F {
   calc fixed : Fixed;
   calc def Scaled { in k : Real[1]; calc inner : Mul { in :>> b = k; } return : Mul = inner; }
   calc scaled : Scaled;
+  calc def Twice { in k : Real[1]; calc inner :> Unary { in :>> v; return : Real = v * 2.0; } return : Unary = inner; }
+  calc twice : Twice;
+  calc def Host {
+    in k : Real[1];
+    calc pure :> Unary { in :>> v; return : Real = v * 2.0; }
+    calc reads :> Unary { in :>> v; return : Real = v + k; }
+  }
+  calc def SubPure :> Host { calc t :> pure; return : Unary = t; }
+  calc subPure : SubPure;
+  calc def SubReads :> Host { calc t :> reads; return : Unary = t; }
+  calc subReads : SubReads;
+  calc def Within {
+    in k : Real[1];
+    calc inner :> Unary { in :>> v; calc held { return : Real = k; } return : Real = v + held(); }
+    return : Unary = inner;
+  }
+  calc within : Within;
 
   action run {
     in calc f { in v : Real[1]; return : Real; }
@@ -210,6 +227,33 @@ func TestFunctionRoundTrip(t *testing.T) {
 	scaled := soleElement(t, "F::scaled", mustEvaluate(t, srv, modelHash, "F::scaled(3.0)"))
 	if scaled.GetFunction() != nil || !strings.Contains(scaled.GetNull(), "unsupported: function F::Scaled::inner") {
 		t.Errorf("F::scaled(3.0) = %v, want an unsupported null naming F::Scaled::inner", scaled)
+	}
+
+	// So does a calc subsetting one of the base it is declared in a specialization of, whose
+	// inherited body names an input of the base; and one naming it through a calc of its own.
+	for expr, calc := range map[string]string{"F::subReads(3.0)": "F::SubReads::t", "F::within(3.0)": "F::Within::inner"} {
+		got := soleElement(t, expr, mustEvaluate(t, srv, modelHash, expr))
+		if got.GetFunction() != nil || !strings.Contains(got.GetNull(), "unsupported: function "+calc) {
+			t.Errorf("%s = %v, want an unsupported null naming %s", expr, got, calc)
+		}
+	}
+	// A body written in the run, or inherited from the base, that names nothing of the run
+	// closes over nothing: it crosses as the calc it names and comes back applying it.
+	for expr, calc := range map[string]string{"F::twice(3.0)": "F::Twice::inner", "F::subPure(3.0)": "F::SubPure::t"} {
+		got := soleElement(t, expr, mustEvaluate(t, srv, modelHash, expr))
+		if got.GetFunction().GetCalcId() != calc || got.GetFunction().GetSelfId() != 0 {
+			t.Errorf("%s = %v, want the calc %s closing over no object", expr, got, calc)
+			continue
+		}
+		doubled, err := srv.EvaluateCalc(ctx, &pb.EvaluateCalcRequest{
+			ModelHash: modelHash, SymbolId: "F::apply", Arguments: []*pb.Value{got, realValue(3)},
+		})
+		if err != nil || doubled.Error != "" {
+			t.Fatalf("EvaluateCalc(apply, %s): %v %s", calc, err, doubled.GetError())
+		}
+		if soleElement(t, "apply", doubled.Result).GetRealValue() != 6 {
+			t.Errorf("apply(%s, 3.0) = %v, want 6.0", calc, doubled.Result)
+		}
 	}
 
 	// A nested usage reading nothing of the run that returned it crosses as the

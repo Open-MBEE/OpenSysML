@@ -290,14 +290,6 @@ func (l *StateLocator) parentOfState(state program.StateID) stateItem {
 // Root is the ID of the node drawing the machine itself.
 func (l *StateLocator) Root() string { return l.root }
 
-// item names a declaration of the graph by id, the zero item for any other.
-func (l *StateLocator) item(decl ast.Node) stateItem {
-	if region, ok := decl.(*ast.StateRegion); ok {
-		return stateItem{region: l.graph.RegionID[region]}
-	}
-	return stateItem{vertex: l.graph.VertexOf(decl)}
-}
-
 // located is the ID of the node drawing a vertex or region, false for one not drawn.
 func (l *StateLocator) located(v stateItem) (string, bool) {
 	key, ok := l.key(v)
@@ -317,12 +309,6 @@ func (l *StateLocator) Vertex(ref program.VertexRef) (string, bool) {
 // Region is the ID of the node drawing the region, and false when none does.
 func (l *StateLocator) Region(id program.RegionID) (string, bool) {
 	return l.located(stateItem{region: id})
-}
-
-// Node is the ID of the node drawing vertex — a state, region or pseudostate of
-// the graph — and false for one the rendering does not draw.
-func (l *StateLocator) Node(vertex ast.Node) (string, bool) {
-	return l.located(l.item(vertex))
 }
 
 // start is the ID of the start marker of the body owner names, the zero item
@@ -355,19 +341,6 @@ func (l *StateLocator) RegionStart(owner program.RegionID) (string, bool) {
 	return l.start(stateItem{region: owner})
 }
 
-// Start is the ID of the start marker of the body owner owns — a state, a
-// region, or nil for the machine's own body — and false when none is drawn.
-func (l *StateLocator) Start(owner ast.Node) (string, bool) {
-	if owner == nil {
-		return l.start(stateItem{})
-	}
-	item := l.item(owner)
-	if item == (stateItem{}) {
-		return "", false
-	}
-	return l.start(item)
-}
-
 // TransitionEdge is the edge position drawing the transition; false when none does.
 func (l *StateLocator) TransitionEdge(transition *lower.Transition) (int, bool) {
 	to, ok := l.Vertex(transition.TargetRef)
@@ -392,34 +365,6 @@ func (l *StateLocator) EntryEdge(entry *lower.EntryTransition, from string) (int
 	return firstEdge(l.edges, l.place(entry.Declared()), from, to)
 }
 
-// Transition is the edge position of decl from source to target; false when
-// none draws it.
-func (l *StateLocator) Transition(decl, source, target ast.Node) (int, bool) {
-	to, ok := l.Node(target)
-	if !ok {
-		return 0, false
-	}
-	from, ok := l.Node(source)
-	if !ok {
-		return 0, false
-	}
-	return firstEdge(l.edges, l.place(decl), from, to)
-}
-
-// EntryTransition is the edge position of the entry transition decl written in
-// owner's body (nil for the machine's own) to target; false when none draws it.
-func (l *StateLocator) EntryTransition(decl, owner, target ast.Node) (int, bool) {
-	to, ok := l.Node(target)
-	if !ok {
-		return 0, false
-	}
-	from, ok := l.Start(owner)
-	if !ok {
-		return 0, false
-	}
-	return firstEdge(l.edges, l.place(decl), from, to)
-}
-
 // firstEdge is the first edge written at place joining from and to; an edge with
 // no declaration of its own is matched by its endpoints alone.
 func firstEdge(edges map[edgeKey][]int, at, from, to string) (int, bool) {
@@ -435,7 +380,6 @@ type ActionLocator struct {
 	root  string
 	at    anchors
 	doc   string
-	graph *lower.ActionGraph
 	nodes map[locatorKey]string
 	edges map[edgeKey][]int
 }
@@ -457,34 +401,13 @@ func LocateActions(rendering *Rendering, drawn, action *symbols.Symbol, graph *l
 		root:  root.ID,
 		at:    graphAnchors(action, graph.Inherited()),
 		doc:   action.DocName,
-		graph: graph,
 		nodes: renderedKeys(root, false),
 		edges: renderedEdges(rendering, root),
 	}, nil
 }
 
-// Node is the ID drawing node in the flow of the nested actions within (outermost
-// first); an undrawn node is placed at the innermost drawn node around it, with false.
-func (l *ActionLocator) Node(within []ast.Node, node ast.Node) (string, bool) {
-	key := locatorKey("")
-	graph := l.graph
-	for _, outer := range within {
-		next := key + "/@" + l.place(graph, outer)
-		if _, ok := l.nodes[next]; !ok {
-			return l.nodes[key], false
-		}
-		key, graph = next, l.flowOf(graph, outer)
-	}
-	if node != nil {
-		if id, ok := l.nodes[key+"/@"+l.place(graph, node)]; ok {
-			return id, true
-		}
-	}
-	return l.nodes[key], false
-}
-
-// NodeAt is Node by id: within are the nested actions around the node, outermost
-// first, each a node of the flow holding it; the zero FlowNode names no node.
+// NodeAt is the ID drawing node within the nested actions within, outermost first; an
+// undrawn node, the zero FlowNode included, is placed at the innermost drawn one, with false.
 func (l *ActionLocator) NodeAt(within []lower.FlowNode, node lower.FlowNode) (string, bool) {
 	key := locatorKey("")
 	for _, outer := range within {
@@ -503,8 +426,8 @@ func (l *ActionLocator) NodeAt(within []lower.FlowNode, node lower.FlowNode) (st
 	return l.nodes[key], false
 }
 
-// EdgeAt is Edge by id: the position of the succession edge of graph, the flow
-// of the innermost of the nested actions within, false when no edge draws it.
+// EdgeAt is the position in the rendering's edges of the succession edge of graph,
+// the flow of the innermost of the nested actions within; false when no edge draws it.
 func (l *ActionLocator) EdgeAt(within []lower.FlowNode, graph *lower.ActionGraph, edge lower.ActionEdge) (int, bool) {
 	from, ok := l.NodeAt(within, lower.FlowNode{Graph: graph, ID: edge.SourceID})
 	if !ok {
@@ -530,17 +453,6 @@ func (l *ActionLocator) placeOf(node lower.FlowNode) (string, bool) {
 	return l.place(node.Graph, decl), true
 }
 
-// flowOf is the graph of the flow node owns within graph, nil where it owns none.
-func (l *ActionLocator) flowOf(graph *lower.ActionGraph, node ast.Node) *lower.ActionGraph {
-	if graph == nil {
-		return nil
-	}
-	if sub := graph.Subflows[node]; sub != nil {
-		return sub.Graph
-	}
-	return nil
-}
-
 // place spells where a declaration of graph was written, as the rendering does; a
 // declaration of a flow the graph does not hold is placed in the action's document.
 func (l *ActionLocator) place(graph *lower.ActionGraph, decl ast.Node) string {
@@ -556,21 +468,3 @@ func (l *ActionLocator) place(graph *lower.ActionGraph, decl ast.Node) string {
 
 // Root is the ID of the node drawing the action itself.
 func (l *ActionLocator) Root() string { return l.root }
-
-// Edge is the position in the rendering's edges of the succession edge taken in
-// the flow of the nested actions within, false when no edge draws it.
-func (l *ActionLocator) Edge(within []ast.Node, edge lower.ActionEdge) (int, bool) {
-	from, ok := l.Node(within, edge.Source)
-	if !ok {
-		return 0, false
-	}
-	to, ok := l.Node(within, edge.Target)
-	if !ok {
-		return 0, false
-	}
-	graph := l.graph
-	for _, outer := range within {
-		graph = l.flowOf(graph, outer)
-	}
-	return firstEdge(l.edges, l.place(graph, edge.Decl), from, to)
-}

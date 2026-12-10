@@ -64,6 +64,9 @@ type Options struct {
 	// Compartments is how a tree rendering folds a node's owned members into
 	// compartment rows of its box; view.CompartmentsPositioned when empty.
 	Compartments view.Compartments
+	// Roles is how the actors and subjects of cases are drawn, each role a node of
+	// its own or the roles cases share one node; view.RolesSeparate when empty.
+	Roles view.Roles
 
 	// Style is the drawing style every DOT diagram is drawn in, the Pilot look
 	// when empty.
@@ -139,7 +142,7 @@ func Render(document *docir.Document, engine string, opts Options) ([]byte, erro
 	if err := checkOptions(converter, opts); err != nil {
 		return nil, err
 	}
-	forms := docrender.DiagramOptions{Form: opts.DiagramForm, Unplaced: opts.Unplaced, Compartments: opts.Compartments, Style: opts.Style, Show: opts.Show, LinkTemplate: opts.LinkTemplate}
+	forms := docrender.DiagramOptions{Form: opts.DiagramForm, Unplaced: opts.Unplaced, Compartments: opts.Compartments, Roles: opts.Roles, Style: opts.Style, Show: opts.Show, LinkTemplate: opts.LinkTemplate}
 	forms.WithoutGraphviz = opts.DiagramForm == "" && !Graphviz{}.Available()
 	// A document the engine cannot draw and an engine that is not installed are
 	// both reported, so neither cause hides the other.
@@ -173,7 +176,7 @@ func Render(document *docir.Document, engine string, opts Options) ([]byte, erro
 	switch converter.Capabilities().Input {
 	case InputMarkdown:
 		markdown, err := docrender.Markdown(document, docrender.MarkdownOptions{
-			DiagramForm: opts.DiagramForm, WithoutGraphviz: forms.WithoutGraphviz, Unplaced: opts.Unplaced, Compartments: opts.Compartments, Style: opts.Style, Show: opts.Show, LinkTemplate: opts.LinkTemplate,
+			DiagramForm: opts.DiagramForm, WithoutGraphviz: forms.WithoutGraphviz, Unplaced: opts.Unplaced, Compartments: opts.Compartments, Roles: opts.Roles, Style: opts.Style, Show: opts.Show, LinkTemplate: opts.LinkTemplate,
 			OutputDir: base, NumberFigures: opts.NumberFigures, TableColumns: tableColumns(opts), TableMeasure: tableMeasure(opts),
 		})
 		if err != nil {
@@ -264,6 +267,7 @@ func htmlOptions(opts Options, withoutGraphviz bool, dir, base string, images []
 		WithoutGraphviz:     withoutGraphviz,
 		Unplaced:            opts.Unplaced,
 		Compartments:        opts.Compartments,
+		Roles:               opts.Roles,
 		Style:               opts.Style,
 		LinkTemplate:        opts.LinkTemplate,
 		DiagramImages:       images,

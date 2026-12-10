@@ -308,25 +308,65 @@ export function layoutCanvas(
   );
   rerouteAroundBoxes(edges, placed, roots, overrides, auto, routing);
   return coveringHeld(
-    coveringDrawn({
-      roots,
-      nodes: placed,
-      edges,
-      origin: { x: 0, y: 0 },
-      width: Math.max(2 * MARGIN, result.canvas?.width ?? 0),
-      height: Math.max(2 * MARGIN, result.canvas?.height ?? 0),
-      placeable: PLACEABLE_KINDS.has(result.kind),
-      routing,
-      notices: clippingNotice(placed),
-      frame: result.frame,
-    }),
+    coveringDrawn(
+      {
+        roots,
+        nodes: placed,
+        edges,
+        origin: { x: 0, y: 0 },
+        width: Math.max(2 * MARGIN, result.canvas?.width ?? 0),
+        height: Math.max(2 * MARGIN, result.canvas?.height ?? 0),
+        placeable: PLACEABLE_KINDS.has(result.kind),
+        routing,
+        notices: clippingNotice(placed),
+        frame: result.frame,
+      },
+      overrides.held !== undefined,
+    ),
     overrides.held,
   );
 }
 
+/** FRAME_PAD is the padding inside a view frame's name tab and info compartments. */
+export const FRAME_PAD = 4;
+/** FRAME_LINE is the height of one line of a view frame's text. */
+export const FRAME_LINE = FONT_SIZE + 2;
+
+/** The sizes of a view frame's name tab and of its three info compartments, zero for an absent one. */
+export interface FrameBoxes {
+  /** The name as the tab shows it, `name : type`. */
+  name: string;
+  tab: { width: number; height: number };
+  exposes: { width: number; height: number };
+  filters: { width: number; height: number };
+  annotations: { width: number; height: number };
+}
+
+/** frameBoxes measures a view frame's name tab and info compartments as drawFrame draws them. */
+export function frameBoxes(frame: RenderFrame): FrameBoxes {
+  const name = frame.type ? `${frame.name} : ${frame.type}` : frame.name;
+  const compartment = (lines: string[] | undefined): { width: number; height: number } =>
+    lines === undefined || lines.length === 0
+      ? { width: 0, height: 0 }
+      : {
+          width: Math.max(...lines.map((line) => [...line].length)) * (FONT_SIZE - 3) * 0.6 + 2 * FRAME_PAD,
+          height: lines.length * FRAME_LINE + 2 * FRAME_PAD,
+        };
+  return {
+    name,
+    // The tab holds the keyword `«view» ` before the name, seven glyphs.
+    tab: { width: ([...name].length + 7) * FONT_SIZE * 0.6 + 2 * FRAME_PAD, height: FRAME_LINE + 2 * FRAME_PAD },
+    exposes: compartment(frame.exposes),
+    filters: compartment(frame.filters),
+    annotations: compartment(frame.annotations),
+  };
+}
+
 // coveringDrawn is a layout's canvas grown to cover everything drawn, with the margin around it:
 // every node with its ports and labels, every edge with its arrowheads and label, wherever they lie.
-function coveringDrawn(layout: CanvasLayout): CanvasLayout {
+// A view frame's tab and info compartments take a band above and below what is drawn, side by side.
+// A gesture's preview takes no band above: the canvas must not move under the pointer for a drag inside it.
+function coveringDrawn(layout: CanvasLayout, preview = false): CanvasLayout {
   let left = Infinity;
   let top = Infinity;
   let right = -Infinity;
@@ -347,16 +387,24 @@ function coveringDrawn(layout: CanvasLayout): CanvasLayout {
       reach(edgeExtent(edge));
     }
   }
+  const boxes = layout.frame ? frameBoxes(layout.frame) : undefined;
+  const above = boxes ? Math.max(MARGIN, boxes.tab.height, boxes.exposes.height) : MARGIN;
+  const below = boxes ? Math.max(MARGIN, boxes.filters.height, boxes.annotations.height) : MARGIN;
+  const across = boxes
+    ? Math.max(boxes.tab.width + boxes.exposes.width, boxes.filters.width + boxes.annotations.width)
+    : 0;
   const origin = {
     x: left < layout.origin.x ? left - MARGIN : layout.origin.x,
-    y: top < layout.origin.y ? top - MARGIN : layout.origin.y,
+    y:
+      top < layout.origin.y || (boxes !== undefined && !preview && top - above < layout.origin.y)
+        ? top - above
+        : layout.origin.y,
   };
   return {
     ...layout,
     origin,
-    width: Math.max(right + MARGIN, layout.origin.x + layout.width) - origin.x,
-    height:
-      Math.max(bottom + MARGIN, layout.origin.y + layout.height) - origin.y,
+    width: Math.max(right + MARGIN, layout.origin.x + layout.width, origin.x + across) - origin.x,
+    height: Math.max(bottom + below, layout.origin.y + layout.height) - origin.y,
   };
 }
 
@@ -689,11 +737,12 @@ function interior(entry: PlacedNode, geometry: Geometry): PlacedNode[] {
 }
 
 // pinsOn reports a child drawn as a pin on its owner's border: a port with nothing
-// drawn under it that neither the model nor a gesture places.
+// drawn under it and no pin of its own, that neither the model nor a gesture places.
 function pinsOn(child: PlacedNode, geometry: Geometry): boolean {
   return (
     portKind(child.node.kind) &&
     child.children.length === 0 &&
+    (child.node.ports ?? []).length === 0 &&
     !geometry(child).pinned
   );
 }
@@ -1021,7 +1070,9 @@ export function labelLines(
   const statement = STATEMENT_KINDS.has(node.kind);
   const annotation = ANNOTATION_KINDS.has(node.kind);
   const keyword =
-    (node.name !== "" || node.arrow !== undefined || statement || annotationKeyworded(node)) && draws("keywords");
+    (node.name !== "" || node.arrow !== undefined || statement || annotationKeyworded(node)) &&
+    draws("keywords") &&
+    node.keywordHidden !== true;
   if (keyword) {
     // A swimlane is headed by what it stands for, its performer (§8.2.3.17).
     lines.push(`«${node.kind === SWIMLANE_KIND ? "performer" : kindKeyword(node.kind, membership)}»`);

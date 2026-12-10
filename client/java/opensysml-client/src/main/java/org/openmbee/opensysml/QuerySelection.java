@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * A query's selection with the {@code QVTS::QueryResult} view of it, as {@link
+ * A query's selection with the {@code QVTSView::QueryResult} view of it, as {@link
  * Model#queryAsView(Query)} and {@link Model#queryOslcAsView(String)} answer.
  *
  * @param elements the elements selected, as {@link Model#query(Query)} answers them

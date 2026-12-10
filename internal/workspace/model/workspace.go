@@ -93,7 +93,9 @@ type Workspace struct {
 	standIns  map[string]string
 	displaced map[string]symbols.LibraryDocument
 	// findings caches WorkspaceFindings for the generation it was computed at.
-	findings      []checkws.Finding
+	findings []checkws.Finding
+	// dependencies lists the documents of the installed projects in use, nil when none is stated.
+	dependencies  func() map[string]bool
 	findingsGen   uint64
 	findingsKnown bool
 
@@ -1108,7 +1110,8 @@ func (w *Workspace) withIndexedMembersLocked(resolver *resolve.Resolver, scope *
 	// filters reject is no member of it, so it is not offered either.
 	if fqn := w.index.GetFQN(sym); fqn != "" {
 		from := resolver.ReferringNamespaceFQN(scope)
-		children := w.index.LookupDirectChildrenFrom(fqn, from)
+		// What only the library's package of a loaded root's name imports is no member of that root.
+		children := w.index.WithoutLibraryImportedChildren(sym, fqn, w.index.LookupDirectChildrenFrom(fqn, from))
 		for _, child := range resolver.AdmittedChildrenOf(scope, fqn, children) {
 			for _, read := range w.readBelow(resolver, scope, sym, child) {
 				if !slices.Contains(members, read) {
@@ -1129,16 +1132,13 @@ func (w *Workspace) withIndexedMembersLocked(resolver *resolve.Resolver, scope *
 	return append(members, resolver.FeaturedMembersOf(scope, sym)...)
 }
 
-// readBelow returns what child's name reads as below sym: child, unless it is a library's member and
-// sym a model namespace of the library's name with members of its own under that name, then those.
+// readBelow returns what child's name reads as below sym: child, unless it is a library's member
+// and sym a model namespace of the library's name, then the members sym has under that name.
 func (w *Workspace) readBelow(resolver *resolve.Resolver, scope *symbols.Scope, sym, child *symbols.Symbol) []*symbols.Symbol {
 	if w.index.IsLibraryDocument(sym.DocName) || !w.index.IsLibraryDocument(child.DocName) {
 		return []*symbols.Symbol{child}
 	}
-	if read := resolver.MembersNamedIn(scope, sym, symbols.LastSegment(child.Name)); len(read) != 0 {
-		return read
-	}
-	return []*symbols.Symbol{child}
+	return resolver.MembersNamedIn(scope, sym, symbols.LastSegment(child.Name))
 }
 
 // semanticsLocked is the workspace's resolver with its model and argument typer, made

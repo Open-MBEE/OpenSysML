@@ -1,9 +1,11 @@
 function result = exploreAnalysis(model, symbolId, varargin)
 %EXPLOREANALYSIS Explore every outcome admitted for an analysis case.
+%   'unitSystem' ('si' or 'us-customary') reports computed quantities in that
+%   unit system.
 
     options = opensysml.internal.nameValueOptions(struct( ...
         'subject', '', 'arguments', {{}}, 'namedArguments', struct(), ...
-        'schedule', 'explore'), varargin, 'exploreAnalysis');
+        'schedule', 'explore', 'unitSystem', ''), varargin, 'exploreAnalysis');
     schedule = char(options.schedule);
     if ~(strcmp(schedule, 'explore') || strncmp(schedule, 'explore:', 8))
         opensysml.internal.raise('opensysml:argument', ...
@@ -22,6 +24,8 @@ function result = exploreAnalysis(model, symbolId, varargin)
     capabilities = [{'verification', 'complex_values', 'structured_values', ...
         'measurement_refs', 'set_values', 'tensor_values', 'metaobject_values'}, ...
         scheduleCapabilities];
+    [request, capabilities] = opensysml.internal.unitSystem(model.connection, request, ...
+        capabilities, options.unitSystem);
     raw = opensysml.call(model.connection, 'RunAnalysis', request, capabilities);
     result = opensysml.internal.decodeExplorationResponse(raw, model.connection);
 end

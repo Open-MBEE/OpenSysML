@@ -37,7 +37,8 @@ func RenderDocumentMarkdown(ws *model.Workspace, fqn string, opts docrender.Mark
 			var document *docir.Document
 			document, err = docset.Evaluate(queryexec.Context{Index: idx, Resolver: resolver, Model: sem, LineIndex: func(doc string) *source.LineIndex {
 				return lineIndexes[doc]
-			}, ElementID: elementIDs(idx, r), Rendered: r.RenderedElementIDs}, sym, r.SourceText())
+			}, ElementID: elementIDs(idx, r), Rendered: r.RenderedElementIDs,
+				Properties: queryexec.OpenProperties(idx, elementIDDocuments(r), r.SourceText())}, sym, r.SourceText())
 			if err != nil {
 				return
 			}
@@ -54,16 +55,21 @@ func RenderDocumentMarkdown(ws *model.Workspace, fqn string, opts docrender.Mark
 // elementIDs reads the elementId each element of the workspace is written
 // with, through the registered converter; nil when the binary links none.
 func elementIDs(idx *symbols.Index, r *model.Reading) func(*symbols.Symbol) (string, error) {
-	docs := r.Documents()
-	documents := make([]queryexec.ElementIDDocument, 0, len(docs))
-	for _, doc := range docs {
-		documents = append(documents, queryexec.ElementIDDocument{File: doc.SourceFile(), Root: doc.AST, ParseDiags: doc.ParseDiagnostics})
-	}
-	read := queryexec.OpenElementIDs(documents)
+	read := queryexec.OpenElementIDs(elementIDDocuments(r))
 	if read == nil {
 		return nil
 	}
 	return func(sym *symbols.Symbol) (string, error) {
 		return queryexec.ElementIDOf(read, idx, sym)
 	}
+}
+
+// elementIDDocuments are the workspace's documents as a conversion writes them.
+func elementIDDocuments(r *model.Reading) []queryexec.ElementIDDocument {
+	docs := r.Documents()
+	documents := make([]queryexec.ElementIDDocument, 0, len(docs))
+	for _, doc := range docs {
+		documents = append(documents, queryexec.ElementIDDocument{File: doc.SourceFile(), Root: doc.AST, ParseDiags: doc.ParseDiagnostics})
+	}
+	return documents
 }

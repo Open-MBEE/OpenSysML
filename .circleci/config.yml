@@ -593,11 +593,14 @@ jobs:
               exit 1
             fi
 
+      # no_output_timeout: go vet prints nothing while it passes, and the two runs take 8 to 10 minutes,
+      # which is CircleCI's 10m default.
       - run:
           name: Run Go vet
           command: |
             go vet ./...
             go vet -C tools ./...
+          no_output_timeout: 30m
 
       - run:
           name: Check documentation links
@@ -872,8 +875,8 @@ jobs:
         description: Halt on a verified tree; set only where nothing downstream reads this job's output.
     executor: go-executor
     resource_class: large
-    # The race test's shards but the runtime's corpus ones: without -race the runtime runs whole in about 19 minutes.
-    parallelism: 21
+    # One node per race shard and two of coverage's own (the Makefile's COVERAGE_SHARDS): the runtime and cmd/sysml whole each passed this job's 30 minutes.
+    parallelism: 25
     steps:
       - checkout
       - rehearsal-checkout-tag
@@ -894,9 +897,9 @@ jobs:
       - run:
           name: Write this shard's coverage profile
           command: |
-            # tests/export and tests/corpus whole overran 30 minutes, so make coverage-shard splits them by test name.
-            # cmd/sysml has its own node: its exploration budgets took 23-30 minutes on the rest node.
-            shards=(runtime model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli)
+            # internal/exec/runtime, cmd/sysml, tests/export and tests/corpus whole overran 30 minutes, so make coverage-shard splits them by test name:
+            # runtime-robustness and cli-exploration, which only this job has, run the first two's robustness and exploration tests.
+            shards=(runtime runtime-corpus runtime-exploration model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli runtime-robustness cli-exploration)
             if [ "$CIRCLE_NODE_TOTAL" != "${#shards[@]}" ]; then
               echo "error: parallelism is $CIRCLE_NODE_TOTAL, but the Makefile's COVERAGE_SHARDS has ${#shards[@]} shards" >&2
               exit 1
@@ -1741,12 +1744,13 @@ jobs:
     steps:
       # The SDK image runs as root and carries neither make nor an SSH client for checkout,
       # nor the solver the verdict-notes test asks the service a question with, nor the
-      # Python the gates and the cache lock interop tests run.
+      # Python the gates and the cache lock interop tests run, nor the version parser
+      # check_version.py reads a release tag with.
       - run:
           name: Install build prerequisites
           command: |
             apt-get update
-            apt-get install -y --no-install-recommends ca-certificates curl git make openssh-client python3 z3
+            apt-get install -y --no-install-recommends ca-certificates curl git make openssh-client python3 python3-packaging z3
             z3 --version
 
       - checkout

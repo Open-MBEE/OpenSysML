@@ -27,11 +27,14 @@ type ParseInput struct {
 // SymbolInput names one element of a model.
 type SymbolInput struct {
 	ModelInput
-	SymbolID              string `json:"symbolId" jsonschema:"the element's qualified name, as Demo::Vehicle::mass"`
-	IncludeLibraryMembers bool   `json:"includeLibraryMembers,omitempty" jsonschema:"list the members inherited from standard-library content too, which are otherwise withheld and counted"`
-	ResolveName           bool   `json:"resolveName,omitempty" jsonschema:"resolve symbolId as a qualified name from the root namespace as the notation does: through imports, an alias answered by the element it names, a member not visible from outside its namespace not found; otherwise symbolId is an id the service reported"`
-	Lookup                string `json:"lookup,omitempty" jsonschema:"what symbolId is, stated rather than guessed: LOOKUP_KIND_QUALIFIED_NAME reads it only as a qualified name, LOOKUP_KIND_ELEMENT_ID only as an id an answer reported (a childIds or members entry, a positional id as Owner::@3, an unnamed connector end's id); empty reads a name first, then an id; resolveName is ignored once it is stated"`
-	MemberOf              string `json:"memberOf,omitempty" jsonschema:"the type the element is read as a feature of, as Demo::Vehicle::fuelPort: the direction reported is then the one relative to that type, which a conjugated port typing reverses"`
+	SymbolID              string   `json:"symbolId" jsonschema:"the element's qualified name, as Demo::Vehicle::mass"`
+	IncludeLibraryMembers bool     `json:"includeLibraryMembers,omitempty" jsonschema:"list the members inherited from standard-library content too, which are otherwise withheld and counted"`
+	ResolveName           bool     `json:"resolveName,omitempty" jsonschema:"resolve symbolId as a qualified name from the root namespace as the notation does: through imports, an alias answered by the element it names, a member not visible from outside its namespace not found; otherwise symbolId is an id the service reported"`
+	Lookup                string   `json:"lookup,omitempty" jsonschema:"what symbolId is, stated rather than guessed: LOOKUP_KIND_QUALIFIED_NAME reads it only as a qualified name, LOOKUP_KIND_ELEMENT_ID only as an id an answer reported (a childIds or members entry, a positional id as Owner::@3, an unnamed connector end's id); empty reads a name first, then an id; resolveName is ignored once it is stated"`
+	MemberOf              string   `json:"memberOf,omitempty" jsonschema:"the type the element is read as a feature of, as Demo::Vehicle::fuelPort: the direction reported is then the one relative to that type, which a conjugated port typing reverses"`
+	Properties            []string `json:"properties,omitempty" jsonschema:"metamodel properties to derive for the element by specification name, as sourceFeature or ownedMember: each is answered in the symbol's properties, and none is derived unless named"`
+	IncludeImplied        bool     `json:"includeImplied,omitempty" jsonschema:"derive the named properties over the model with its implied relationships included"`
+	AllSupertypes         bool     `json:"allSupertypes,omitempty" jsonschema:"list every direct and indirect supertype of the element in allSupertypes"`
 }
 
 // ElementPropertiesInput names an element and the metamodel properties to read.
@@ -112,6 +115,7 @@ func (g *group) registerParse(s *mcp.Server) {
 		resp, err := g.svc.GetSymbol(ctx, &pb.GetSymbolRequest{
 			ModelHash: m.hash, SymbolId: in.SymbolID, IncludeLibraryMembers: in.IncludeLibraryMembers,
 			ResolveName: in.ResolveName, Lookup: lookup, MemberOf: in.MemberOf,
+			Properties: in.Properties, IncludeImplied: in.IncludeImplied, AllSupertypes: in.AllSupertypes,
 		})
 		if err != nil {
 			return nil, nil, toolError(err)
@@ -129,7 +133,7 @@ func (g *group) registerParse(s *mcp.Server) {
 			"does not declare, or OpenSysML does not derive for the element, answers `unsupported` with the reason. An unknown element " +
 			"answers with `error` set rather than failing. " +
 			"includeImplied reads the model with its implied relationships included (KerML isImpliedIncluded), as convert's include-implied form writes it. " +
-			"A document with a syntax error, or one declaring a name an earlier document declares, " +
+			"A document with a syntax error, one the element form cannot write, or one declaring an element an earlier document declares, " +
 			"is left out and listed in `excludedDocuments`; only its own elements answer its error. The result is the GetElementPropertiesResponse as protojson writes it.",
 		Annotations: toolkit.ReadOnly("Read element properties"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ElementPropertiesInput) (*mcp.CallToolResult, Result, error) {

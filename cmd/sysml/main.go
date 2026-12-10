@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bytes"
 	"flag"
 	"fmt"
 	_ "github.com/Open-MBEE/OpenSysML/internal/doc/queryexec/elementids" // queries report the elementId the conversion writes
@@ -21,6 +22,7 @@ import (
 	_ "github.com/Open-MBEE/OpenSysML/internal/frontend/repl/replext/positional" // registers the positional REPL commands
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/usage"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
@@ -103,7 +105,7 @@ func writableFile(dir, name string) (string, bool) {
 // CLI flags
 var (
 	evalExprs                   stringSlice
-	showHelp                    bool
+	helpAsked                   helpFlag
 	showMan                     bool
 	showVersion                 bool
 	debugMode                   bool
@@ -124,69 +126,76 @@ var (
 	inheritedMembers            bool
 	interchangeForm             bool
 	includeImplied              bool
+	refuseUnverifiedImplied     bool
 	keepLineBreaks              bool
 	conversionLibraryReferences []export.APIJSONLibraryReference
-	stdlibModel                 bool
-	migrateFormat               string
-	bundleDir                   string
-	unbundleFile                string
-	queryText                   string
-	asViewPath                  string
-	outputPath                  string
-	fromFormat                  string
-	idForm                      string
-	migrationReport             string
-	migrationResults            string
-	layoutPath                  string
-	imageBaseURL                string
-	renderView                  string
-	importDiagramPath           string
-	importView                  string
-	dryRun                      bool
-	graphsSubject               string
-	renderAllDir                string
-	renderForm                  string
-	renderPalette               string
-	renderLink                  string
-	renderLimit                 int
-	renderUnplaced              string
-	renderCompartments          string
-	renderStyle                 string
-	renderPorts                 string
-	renderLines                 string
-	renderDirection             string
-	renderShow                  string
-	renderDepth                 int
-	renderOverlay               string
-	renderDoc                   string
-	listWhat                    string
-	listKinds                   string
-	listForm                    string
-	renderDocsDir               string
-	docForm                     string
-	diagramForm                 string
-	pdfEngine                   string
-	pdfTitlePage                bool
-	pdfTOC                      bool
-	pdfNumbering                bool
-	docNumberFigures            bool
-	htmlCSS                     stringSlice
-	htmlNoCSS                   bool
-	htmlShowCSS                 bool
-	htmlFragment                bool
-	htmlMermaid                 string
-	htmlMath                    string
-	htmlTheme                   string
-	strictMode                  bool
-	portableMode                bool
-	disabledLints               lintList
-	enabledLints                lintList
-	libraryRoots                pathList
-	noRecordCache               bool
-	modelChecks                 checks
-	compileCalc                 string
-	compileTarget               string
-	compileSource               bool
+	conversionInclusionRecord   []byte
+	// conversionInputs are the files a conversion reads, and libraryReferencesWritten whether its table was written with its output.
+	conversionInputs         []string
+	libraryReferencesWritten bool
+	stdlibModel              bool
+	migrateFormat            string
+	bundleDir                string
+	unbundleFile             string
+	queryText                string
+	asViewPath               string
+	outputPath               string
+	fromFormat               string
+	idForm                   string
+	migrationReport          string
+	migrationResults         string
+	layoutPath               string
+	imageBaseURL             string
+	renderView               string
+	importDiagramPath        string
+	importView               string
+	dryRun                   bool
+	importStructure          bool
+	graphsSubject            string
+	renderAllDir             string
+	renderForm               string
+	renderPalette            string
+	renderLink               string
+	renderLimit              int
+	renderUnplaced           string
+	renderCompartments       string
+	renderRoles              string
+	renderStyle              string
+	renderPorts              string
+	renderLines              string
+	renderDirection          string
+	renderShow               string
+	renderDepth              int
+	renderOverlay            string
+	renderDoc                string
+	listWhat                 string
+	listKinds                string
+	listForm                 string
+	renderDocsDir            string
+	docForm                  string
+	diagramForm              string
+	pdfEngine                string
+	pdfTitlePage             bool
+	pdfTOC                   bool
+	pdfNumbering             bool
+	docNumberFigures         bool
+	htmlCSS                  stringSlice
+	htmlNoCSS                bool
+	htmlShowCSS              bool
+	htmlFragment             bool
+	htmlMermaid              string
+	htmlMath                 string
+	htmlTheme                string
+	strictMode               bool
+	portableMode             bool
+	disabledLints            lintList
+	enabledLints             lintList
+	libraryRoots             pathList
+	noRecordCache            bool
+	modelChecks              checks
+	compileCalc              string
+	compileTarget            string
+	compileSource            bool
 
 	syncDiffWith       string
 	syncApplyTo        string
@@ -203,6 +212,9 @@ var budgets = runtime.DefaultBudgets()
 // engines holds the registry the environment resolves to: the build's engines, one
 // `tool:<name>` per entry of OPENSYSML_TOOLS and one engine per entry of OPENSYSML_ENGINES.
 var engines = engineset.Default()
+
+// unitSystem is -unit-system: none unless the flag names a system.
+var unitSystem unitSystemSelection
 
 // resolveEngines reads the manifests into engines; a manifest that cannot be read, or
 // that lies under the working directory the models are read from, is reported at startup
@@ -258,6 +270,26 @@ func (s *schedulePolicy) Set(value string) error {
 		return err
 	}
 	s.value, s.text = policy, value
+	return nil
+}
+
+// unitSystemSelection is -unit-system as written: the unit system computed quantities are
+// reported in, rejected where it is parsed so an unknown name is reported at startup.
+type unitSystemSelection struct {
+	system semantics.UnitSystem
+}
+
+func (u *unitSystemSelection) String() string { return string(u.system) }
+
+func (u *unitSystemSelection) Set(value string) error {
+	system, err := semantics.ParseUnitSystem(value)
+	if err != nil {
+		return err
+	}
+	if system == semantics.UnitSystemNone {
+		return fmt.Errorf("name a unit system: %s or %s", semantics.UnitSystemSI, semantics.UnitSystemUSCustomary)
+	}
+	u.system = system
 	return nil
 }
 
@@ -324,10 +356,26 @@ func flagGiven(name string) bool {
 	return given
 }
 
-// printUsage writes the help for the flags of fs to w: help asked for is a
-// result, so it goes on stdout.
+// printUsage writes the whole help for the flags of fs to w.
 func printUsage(w io.Writer, fs *flag.FlagSet) {
 	doc().WriteText(w, fs)
+}
+
+// printHelp writes the short help, or for a topic its options and notes, and
+// returns the exit status: a name that is no topic is a misuse.
+func printHelp(w io.Writer, fs *flag.FlagSet, asked helpFlag) int {
+	if !asked.named {
+		doc().WriteSummary(w, fs)
+		return exitHolds
+	}
+	// The topic is written whole or not at all, so a misuse leaves stdout empty.
+	var out bytes.Buffer
+	if err := doc().WriteTopic(&out, fs, asked.topic); err != nil {
+		fmt.Fprintln(os.Stderr, errPrefix, err)
+		return 2
+	}
+	_, _ = w.Write(out.Bytes())
+	return exitHolds
 }
 
 // printMan writes the command's manual page, rendered from the same description
@@ -357,11 +405,16 @@ func runCLI() int {
 		return fail(err)
 	}
 
+	// A reference question is asked alone, so it is refused here, before the help,
+	// the manual or a trace check is given in its place.
+	if status, refused := refuseBesideReference(); refused {
+		return status
+	}
+
 	// Help that was asked for is the result of the run: it belongs on stdout, where
 	// it can be piped, and the run did what was asked.
-	if showHelp {
-		printUsage(os.Stdout, flag.CommandLine)
-		return exitHolds
+	if helpAsked.given {
+		return printHelp(os.Stdout, flag.CommandLine, helpAsked)
 	}
 
 	// The page asked for is the result of the run, like the help.
@@ -387,6 +440,13 @@ func runCLI() int {
 		return 2
 	}
 	defer stopProfiling()
+
+	// The reference is carried by the build too, or fetched by a release's tag: it
+	// is answered without a model, and the run ends there. It goes first of the
+	// model-free answers so that none of them is given in its place.
+	if status, asked := answerReference(flag.Args()); asked {
+		return status
+	}
 
 	// Handle version flag
 	if showVersion {
@@ -423,7 +483,7 @@ func runCLI() int {
 		return 2
 	}
 	if flagGiven("as-view") && (asViewPath == "" || queryText == "" && len(modelChecks.queries) == 0) {
-		fmt.Fprintln(os.Stderr, "sysml: -as-view names the file the answer of -run-query, -run-inline-query or -query is written to as a QVTS::QueryResult view, or - to print it in place of the rows, as -run-query Heavy -as-view heavy.sysml")
+		fmt.Fprintln(os.Stderr, "sysml: -as-view names the file the answer of -run-query, -run-inline-query or -query is written to as a QVTSView::QueryResult view, or - to print it in place of the rows, as -run-query Heavy -as-view heavy.sysml")
 		return 2
 	}
 	if flagGiven("graphs") && graphsSubject == "" {
@@ -481,6 +541,10 @@ func runCLI() int {
 		fmt.Fprintln(os.Stderr, "sysml: -dry-run shows what -import-diagram would write; name the file with -import-diagram")
 		return 2
 	}
+	if importStructure && importDiagramPath == "" {
+		fmt.Fprintln(os.Stderr, "sysml: -import-structure lets -import-diagram author the model; name the file with -import-diagram")
+		return 2
+	}
 	if renderForm != "" && renderView == "" && renderAllDir == "" && len(renderRuns) == 0 {
 		fmt.Fprintln(os.Stderr, "sysml: -render-form is the form -render or -render-all writes; name the view to render with -render or a directory with -render-all")
 		return 2
@@ -511,6 +575,10 @@ func runCLI() int {
 	}
 	if renderCompartments != "" && renderView == "" && renderAllDir == "" && renderDoc == "" && renderDocsDir == "" {
 		fmt.Fprintln(os.Stderr, "sysml: -render-compartments folds a tree's owned members into compartment rows; name what to render with -render, -render-all, -render-document or -render-documents")
+		return 2
+	}
+	if renderRoles != "" && renderView == "" && renderAllDir == "" && renderDoc == "" && renderDocsDir == "" {
+		fmt.Fprintln(os.Stderr, "sysml: -render-roles is how the actors and subjects cases share are drawn; name what to render with -render, -render-all, -render-document or -render-documents")
 		return 2
 	}
 	if renderUnplaced != "" && renderView == "" && renderAllDir == "" && renderDoc == "" && renderDocsDir == "" {
@@ -690,6 +758,10 @@ func runCLI() int {
 		fmt.Fprintln(os.Stderr, "sysml: -include-implied requires -convert")
 		return 2
 	}
+	if refuseUnverifiedImplied && convertFormat == "" {
+		fmt.Fprintln(os.Stderr, "sysml: -refuse-unverified-implied requires -convert")
+		return 2
+	}
 	if keepLineBreaks && convertFormat == "" {
 		fmt.Fprintln(os.Stderr, "sysml: -keep-line-breaks requires -convert sysml or kerml")
 		return 2
@@ -804,7 +876,7 @@ func runCLI() int {
 		case convertFormat != "" || migrateFormat != "" || renderView != "" || renderDoc != "" || renderAllDir != "" || renderDocsDir != "" || queryText != "" || graphsSubject != "" || len(evalExprs) > 0:
 			fmt.Fprintf(os.Stderr, "sysml: %s syncs a change set; it cannot be combined with -convert, -migrate, -render, -render-all, -render-document, -render-documents, -query, -graphs or -eval\n", mode)
 			return 2
-		case outputPath != "" || fromFormat != "" || renderForm != "" || renderPalette != "" || renderLink != "" || renderUnplaced != "" || renderCompartments != "" || renderStyle != "" || renderPorts != "" || renderLines != "" || renderDirection != "" || renderShow != "" || renderDepth != 0 || docForm != "" || diagramForm != "" || pdfEngine != "" || pdfTitlePage || pdfTOC || pdfNumbering || docNumberFigures:
+		case outputPath != "" || fromFormat != "" || renderForm != "" || renderPalette != "" || renderLink != "" || renderUnplaced != "" || renderCompartments != "" || renderRoles != "" || renderStyle != "" || renderPorts != "" || renderLines != "" || renderDirection != "" || renderShow != "" || renderDepth != 0 || docForm != "" || diagramForm != "" || pdfEngine != "" || pdfTitlePage || pdfTOC || pdfNumbering || docNumberFigures:
 			fmt.Fprintf(os.Stderr, "sysml: %s reads SysML or Turtle inputs and reports the change set; -output, -from and the render options do not apply\n", mode)
 			return 2
 		case modelChecks.requested():
@@ -908,6 +980,9 @@ func runCLI() int {
 	}
 
 	if migrateFormat != "" {
+		if err := withdrawMigrationSidecars(args); err != nil {
+			return fail(err)
+		}
 		if queryText != "" {
 			fmt.Fprintln(os.Stderr, "sysml: -migrate and -query are mutually exclusive")
 			return 2
@@ -1079,6 +1154,11 @@ func newSession() *repl.Session {
 	sess.SetToolVersion("sysml " + build().Version)
 	if err := sess.SetBudgets(budgets); err != nil {
 		// Unreachable: budgets are validated in main before any session exists.
+		fmt.Fprintln(os.Stderr, errPrefix, err)
+		os.Exit(2)
+	}
+	if err := sess.SetUnitSystem(unitSystem.system); err != nil {
+		// Unreachable: -unit-system accepts only a known name.
 		fmt.Fprintln(os.Stderr, errPrefix, err)
 		os.Exit(2)
 	}

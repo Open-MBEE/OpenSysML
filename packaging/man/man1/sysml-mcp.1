@@ -413,8 +413,9 @@ type, value and documentation.
 lsp, sysml:write: Import a draw.io file render_view wrote with form drawio and
 a user edited: moves, routes, styles, the page, note text and picture sources
 as DiagramLayout annotations in the view's body, a retyped name as a rename;
-the rest is reported; a dry run until apply (sysml \-import\-diagram, sysml
-\-view, sysml \-dry\-run).
+the rest is reported, or with structure drawn shapes and lines are declared
+and deleted cells' elements deleted; a dry run until apply (sysml
+\-import\-diagram, sysml \-import\-structure, sysml \-view, sysml \-dry\-run).
 .TP
 .B inlay_hints
 lsp, sysml:read: List the inferred types and values an editor would show
@@ -488,7 +489,7 @@ summary (sysml \-explain).
 .TP
 .B evaluate
 runtime, sysml:read: Evaluate an expression against a parsed model (rpc
-Evaluate, sysml \-eval).
+Evaluate, sysml \-eval, sysml \-unit\-system).
 .TP
 .B evaluate_calc
 runtime, sysml:read: Evaluate a calculation definition or usage (rpc
@@ -507,11 +508,20 @@ report the trace (rpc ExecuteState, sysml \-state).
 runtime, sysml:read: Export the lowered action and state graphs of a model
 (rpc ExportGraphs, sysml \-graphs).
 .TP
+.B get_instance
+runtime, sysml:execute: Fetch an instantiated object by id or path, with the
+objects reachable from it (rpc GetInstance).
+.TP
 .B import_data
 runtime, sysml:read: Set the feature values a CSV, TSV, JSON or JSON Lines
 file assigns, one row per element (rpc ImportData, sysml \-import, sysml
 \-import\-as, sysml \-import\-map, sysml \-import\-format, sysml
 \-import\-dry\-run).
+.TP
+.B import_model_diagram
+runtime, sysml:read: Import a draw.io file render_model_view wrote with form
+drawio and a user edited into a model given by modelHash, paths or sources;
+structure lets the file author the model (rpc ImportDiagram).
 .TP
 .B instantiate
 runtime, sysml:execute: Instantiate a definition or usage and report the
@@ -552,9 +562,9 @@ sysml \-record\-into).
 runtime, sysml:read: Render a view as its nodes, edges and compartments, and
 in a written form when one is named (rpc RenderView, sysml \-render, sysml
 \-render\-ports, sysml \-render\-show, sysml \-render\-depth, sysml
-\-render\-compartments, sysml \-render\-form, sysml \-render\-palette, sysml
-\-render\-style, sysml \-render\-lines, sysml \-render\-direction, sysml
-\-render\-link, sysml \-render\-unplaced).
+\-render\-compartments, sysml \-render\-roles, sysml \-render\-form, sysml
+\-render\-palette, sysml \-render\-style, sysml \-render\-lines, sysml
+\-render\-direction, sysml \-render\-link, sysml \-render\-unplaced).
 .TP
 .B check_behavior
 runtime, sysml:execute: Search every schedule of an action or state machine
@@ -589,6 +599,19 @@ element of a model (rpc SelfCheck, sysml \-self\-check, sysml
 .B server_info
 runtime, sysml:read: Report the service version and the capabilities it serves
 (rpc GetServerInfo).
+.TP
+.B reference_releases
+runtime, sysml:read: Name the SysML v2 / KerML release the reference tools
+answer about (sysml \-reference\-releases).
+.TP
+.B reference_lookup
+runtime, sysml:read: Look up a metamodel class, property or enumeration, or a
+standard library declaration, in a release, with its source (sysml
+\-reference\-lookup, sysml \-reference\-release, sysml \-reference\-form).
+.TP
+.B reference_search
+runtime, sysml:read: Search a release's metamodel and standard library
+declarations by name (sysml \-reference\-search, sysml \-reference\-limit).
 .TP
 .B symbol
 runtime, sysml:read: Describe one element of a parsed model (rpc GetSymbol).
@@ -777,6 +800,12 @@ Bits the magnitude of one Integer a run computes may take; Integers are
 otherwise unbounded, and a result past it, such as a large power, is refused
 before it is computed. At least 64, so every machine\-word Integer fits;
 default 1048576.
+.TP
+.B OPENSYSML_REFERENCE_REMOTE
+Set to 1 or true to let the reference_lookup and reference_search tools answer
+about a SysML v2 / KerML release other than the bundled one, downloading it by
+its tag from the pilot implementation repository on GitHub and caching it
+under the user cache directory. Unset, the tools use no network.
 .PP
 Each variable above also answers to its legacy SYSML_\-prefixed name
 (SYSML_MAX_STEPS for OPENSYSML_MAX_STEPS, and so on), which remains accepted.

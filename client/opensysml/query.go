@@ -138,7 +138,7 @@ type QueryElement struct {
 	Properties map[string]string
 }
 
-// QueryAnswer is a selection with the QVTS::QueryResult view of it.
+// QueryAnswer is a selection with the QVTSView::QueryResult view of it.
 type QueryAnswer struct {
 	// Elements are the selected elements, as Query answers them.
 	Elements []QueryElement

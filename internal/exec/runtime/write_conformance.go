@@ -327,6 +327,19 @@ func (ctx *Context) checkBodyDeclarationHeld(scope *symbols.Scope, where func() 
 	return ctx.checkTargetHeld(scope, what, &declared, value, admitDeclared, shaped)
 }
 
+// checkRestatedDeclaration holds the value a restated declaration binds to the redefining
+// feature that states it, as computed: only a calculation body is restated.
+func (ctx *Context) checkRestatedDeclaration(s lower.Declare, where func() string, value *Value) error {
+	if s.Symbol == nil || !semantics.IsShapeFeature(s.Symbol) {
+		return nil
+	}
+	declared := *ctx.writeTargetOf(s.Symbol, s.Symbol.Name)
+	declared.unique = declared.unique && multiValued(declared.mult)
+	declared.countJudged = declared.stated
+	what := func() string { return fmt.Sprintf("%s: declaration of %s", where(), s.Symbol.Name) }
+	return ctx.checkTargetHeld(s.Scope, what, &declared, value, admitDeclared, false)
+}
+
 // storeBodyValue writes a value into the behavior's own data once it conforms
 // to the declaration of the name written.
 func storeBodyValue(ctx *Context, host stmtHost, env *stmtEnv, name string, value Value, s lower.Assign) error {

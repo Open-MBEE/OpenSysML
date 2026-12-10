@@ -20,6 +20,9 @@ type stmtEnv struct {
 	// enclosing are the frames the behavior's data shadows but its statements
 	// still reach, outermost first: the performances around an action node.
 	enclosing []frame
+	// restating is where the calc a body is inherited by is read or invoked, whose
+	// values the declarations that calc restates read and the inherited body does not.
+	restating statingSite
 	// outer are value maps the body reads but does not declare into, innermost
 	// last: the attributes the states enclosing the behavior own.
 	outer []frame
@@ -976,9 +979,9 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 				cells = e.ensureRootCells()
 			}
 			check := func(value *Value) error {
-				return e.checkBodyDeclaration(s.Scope, name, value)
+				return e.checkDeclared(s, value)
 			}
-			bindingContext := e.evalIn(s.Scope)
+			bindingContext := e.declaredIn(s)
 			visible := make([]map[string]bool, len(bindingContext.frames))
 			for i, frame := range bindingContext.frames {
 				visible[i] = frame.visibleNames()
@@ -993,6 +996,9 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 				}
 			}
 			cell = e.ctx.registerBodyBinding(cells, name, s.Value, s.Scope, check, onDerived)
+			if s.Restated {
+				cell.binding.context = func(*symbols.Scope) *EvalContext { return e.declaredIn(s) }
+			}
 			cell.binding.place = bindingPlace(s.Symbol, name)
 			cell.binding.visible = visible
 			cell.binding.limitFrames = true
@@ -1009,11 +1015,11 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 		if s.BodyData {
 			value := Value{Kind: ValNull}
 			if s.Value != nil {
-				evaluated, err := e.eval(s.ValueID, s.Scope)
+				evaluated, err := e.declaredIn(s).evalPayload(s.ValueID)
 				if err != nil {
 					return flowNext, fmt.Errorf("eval declaration %s: %w", s.Name, err)
 				}
-				if err := e.checkBodyDeclaration(s.Scope, s.Name, &evaluated); err != nil {
+				if err := e.checkDeclared(s, &evaluated); err != nil {
 					return flowNext, err
 				}
 				value = evaluated
@@ -1021,14 +1027,15 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 			e.env.data.setBody(e.ctx, s.Name, value)
 			return flowNext, nil
 		}
-		if e.host.declaredOutput(s.Name) {
+		// A block's declaration is the block's own feature, whatever output shares its name.
+		if len(e.env.frames) == 0 && e.host.declaredOutput(s.Name) {
 			value := Value{Kind: ValNull}
 			if s.Value != nil {
-				evaluated, err := e.eval(s.ValueID, s.Scope)
+				evaluated, err := e.declaredIn(s).evalPayload(s.ValueID)
 				if err != nil {
 					return flowNext, fmt.Errorf("eval declaration %s: %w", s.Name, err)
 				}
-				if err := e.checkBodyDeclaration(s.Scope, s.Name, &evaluated); err != nil {
+				if err := e.checkDeclared(s, &evaluated); err != nil {
 					return flowNext, err
 				}
 				value = evaluated
@@ -1037,11 +1044,11 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 			return flowNext, nil
 		}
 		if s.Value != nil {
-			evaluated, err := e.eval(s.ValueID, s.Scope)
+			evaluated, err := e.declaredIn(s).evalPayload(s.ValueID)
 			if err != nil {
 				return flowNext, fmt.Errorf("eval declaration %s: %w", s.Name, err)
 			}
-			if err := e.checkBodyDeclaration(s.Scope, s.Name, &evaluated); err != nil {
+			if err := e.checkDeclared(s, &evaluated); err != nil {
 				return flowNext, err
 			}
 			e.env.declare(e.ctx, s.Name, evaluated)
@@ -1312,7 +1319,7 @@ func (e *stmtEngine) blockFlow(block lower.Block) (stmtFlow, error) {
 			}
 			e.bodyPerformed()
 		}
-		successors := graph.Edges[f.node]
+		successors := graph.EdgesOf(nodeID(graph, f.node))
 		if len(successors) == 0 {
 			return flowNext, nil
 		}
@@ -1325,7 +1332,7 @@ func (e *stmtEngine) blockFlow(block lower.Block) (stmtFlow, error) {
 // declaration-order flow owes this pass: its declared count, checked by the same
 // rules an executor's flow applies.
 func (e *stmtEngine) blockStepCount(graph *lower.ActionGraph, node ast.Node) (int64, error) {
-	if graph.Multiplicities[node] == nil {
+	if !graph.StatesMultiplicity(nodeID(graph, node)) {
 		return 1, nil
 	}
 	count, err := graph.StepCount(node, e.ctx.Semantics())
@@ -1355,8 +1362,8 @@ func (e *stmtEngine) bodyPerformed() {
 // a frame of its own; a run of statements runs in the frame the block entered.
 // A node resumed keeps the trace level it opened.
 func (e *stmtEngine) blockNode(graph *lower.ActionGraph, node ast.Node, resumed bool) (stmtFlow, error) {
-	if graph.StatementRuns[node] {
-		return e.runOf(graph.Exprs, graph.Bodies[node])
+	if graph.StatementRun(nodeID(graph, node)) {
+		return e.runOf(graph.Exprs, graph.BodyOf(nodeID(graph, node)))
 	}
 	traced := false
 	if tr := e.ctx.trace; tr != nil {
@@ -1372,7 +1379,7 @@ func (e *stmtEngine) blockNode(graph *lower.ActionGraph, node ast.Node, resumed 
 	if usage, ok := node.(*ast.Usage); ok {
 		flow, err = e.host.performNode(e, graph, usage)
 	} else {
-		flow, err = e.runOf(graph.Exprs, graph.Bodies[node])
+		flow, err = e.runOf(graph.Exprs, graph.BodyOf(nodeID(graph, node)))
 	}
 	if traced && !paused(err) {
 		e.ctx.trace.endStatement()
@@ -1786,6 +1793,118 @@ func (e *stmtEngine) loopCondition(id program.ExprID, body *symbols.Scope, what 
 func (e *stmtEngine) checkBodyDeclaration(scope *symbols.Scope, name string, value *Value) error {
 	_, calc := e.host.(*calcStmtHost)
 	return e.ctx.checkBodyDeclarationHeld(scope, e.host.describe, name, value, !calc)
+}
+
+// checkDeclared checks the value a declaration binds against the feature it declares:
+// the one named in its scope, or the redefining feature of a restated declaration.
+func (e *stmtEngine) checkDeclared(s lower.Declare, value *Value) error {
+	if !s.Restated {
+		return e.checkBodyDeclaration(s.Scope, s.Name, value)
+	}
+	return e.ctx.checkRestatedDeclaration(s, e.host.describe, value)
+}
+
+// declaredIn is the context a declaration's value is evaluated in: evalIn its scope. A
+// restated one also reads, of the values held where the calc runs, those its expression
+// names where it is written: the features of the behaviors the calc stating it is nested in.
+func (e *stmtEngine) declaredIn(s lower.Declare) *EvalContext {
+	ec := e.evalIn(s.Scope)
+	site := e.env.restating
+	if !s.Restated || len(e.env.enclosing) > 0 || site.empty() {
+		return ec
+	}
+	stating := enclosingBehavior(s.Symbol)
+	if len(site.frames) > 0 {
+		frames := make([]frame, 0, len(site.frames)+len(ec.frames))
+		for _, f := range site.frames {
+			visible := f.visibleNames()
+			for name := range visible {
+				if !e.ctx.boundAround(f, s.Scope, name, stating) {
+					delete(visible, name)
+				}
+			}
+			f.visible = visible
+			frames = append(frames, f)
+		}
+		ec.frames = append(frames, ec.frames...)
+	}
+	if ec.features == nil {
+		for name, feature := range site.features {
+			if e.ctx.statedAround(s.Scope, name, stating) != nil {
+				if ec.features == nil {
+					ec.features = make(map[string]scopedExpr)
+				}
+				ec.features[name] = feature
+			}
+		}
+	}
+	return ec
+}
+
+// statingSite is the values held where a calc is read or invoked: the frames of the
+// evaluation reading it and the features of the element that evaluation is of.
+type statingSite struct {
+	frames   []frame
+	features map[string]scopedExpr
+}
+
+func (site statingSite) empty() bool { return len(site.frames) == 0 && len(site.features) == 0 }
+
+// statingSite is the site of a calc read or invoked here, the frames copied since
+// the evaluation reuses their storage.
+func (ec *EvalContext) statingSite() statingSite {
+	return statingSite{frames: slices.Clone(wholeFrames(ec.frames)), features: ec.features}
+}
+
+// boundAround reports whether f binds, under name, a feature of a behavior around the calc
+// stating that f holds a run of: name as written in scope, or a name written there that f
+// binds under name.
+func (ctx *Context) boundAround(f frame, scope *symbols.Scope, name string, stating *symbols.Symbol) bool {
+	if ctx.heldAround(f, scope, name, stating) {
+		return true
+	}
+	for written, bound := range f.aliases {
+		if bound == name && ctx.heldAround(f, scope, written, stating) {
+			return true
+		}
+	}
+	return false
+}
+
+// heldAround reports whether name, written in scope, denotes a feature of a behavior the
+// calc stating is nested in, of which f holds a run or plain bindings.
+func (ctx *Context) heldAround(f frame, scope *symbols.Scope, name string, stating *symbols.Symbol) bool {
+	owner := ctx.statedAround(scope, name, stating)
+	return owner != nil && (f.running() == nil && len(f.merged) == 0 || f.runs(ctx, owner))
+}
+
+// statedAround is the behavior the calc stating is nested in that name, written in scope,
+// denotes a feature of: one its expressions read from that behavior's run. nil for none.
+func (ctx *Context) statedAround(scope *symbols.Scope, name string, stating *symbols.Symbol) *symbols.Symbol {
+	sym, ok := ctx.model.resolvedName(scope, name, nil)
+	if !ok {
+		return nil
+	}
+	return ctx.behaviorAround(sym, stating)
+}
+
+// behaviorAround is the behavior sym is a feature of when stating is nested in it or in one
+// specializing it, nil otherwise.
+func (ctx *Context) behaviorAround(sym, stating *symbols.Symbol) *symbols.Symbol {
+	if sym == nil {
+		return nil
+	}
+	owner := enclosingBehavior(sym)
+	if owner == nil {
+		return nil
+	}
+	// A part or a package around the calc is no run: its features are read as declared.
+	for around := enclosingBehavior(stating); holdsRunningValues(around) || isConstraintSymbol(around); around = enclosingBehavior(around) {
+		if ctx.isOrSpecializes(around, owner) {
+			return owner
+		}
+	}
+	return nil
 }
 
 // assign runs an assignment statement and returns the value it wrote.

@@ -159,6 +159,11 @@ func (e *executor) reflectiveValues(expression queryplan.Expression, sym *symbol
 		values, err := e.reflectiveFeatureValues(expression, feature, sym)
 		return values, true, err
 	}
+	if _, declared := e.metaclassPropertyOf(sym, feature); declared {
+		if read, ok := e.readProperty(sym, feature); ok {
+			return read, true, nil
+		}
+	}
 	return nil, false, nil
 }
 
@@ -347,8 +352,8 @@ func (e *executor) bindable(value Value, binds string) bool {
 // metaclassSpecializes tells whether the metaclass named meta is general
 // itself or specializes it.
 func (e *executor) metaclassSpecializes(meta, general string) bool {
-	for _, target := range e.context.Index.LookupQualified(general) {
-		for _, sym := range e.context.Index.LookupQualified(meta) {
+	for _, target := range e.context.Index.LookupLibrary(general) {
+		for _, sym := range e.context.Index.LookupLibrary(meta) {
 			if symbols.SameElement(sym, target) || e.context.Model.Conforms(sym, target) {
 				return true
 			}

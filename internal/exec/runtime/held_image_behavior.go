@@ -34,31 +34,20 @@ type imagedBehavior struct {
 
 // imagedAction is an action executor's state by value, its frames by position.
 type imagedAction struct {
-	graph             *lower.ActionGraph
-	tokens            []Token
-	tokenFrames       []int
-	state             ExecutionState
-	nextTokenID       int64
-	nextRepetitionID  repetitionGroupID
-	stepCount         int
-	sweep, sweeps     uint64
-	inputs            map[string]Value
-	pausedAt          breakpointStop
-	released          bool
-	pauses            int64
-	steps, stepsSpent int64
-	inRun, moved      bool
-	failure           error
-	awaiting          int
-	breakpoints       map[string]bool
-	breakpointNodes   []NodeBreakpoint
-	firedBreakpoints  map[breakpointVisit]bool
-	traversals        []Traversal
-	traversalBase     int
-	keepTraversals    bool
-	run, under        int
-	dynamics          *stateSpaceRun
-	frames            []imagedFrame
+	actionCounters
+	graph            *lower.ActionGraph
+	tokens           []Token
+	tokenFrames      []int
+	inputs           map[string]Value
+	awaiting         int
+	breakpoints      map[string]bool
+	breakpointNodes  []NodeBreakpoint
+	firedBreakpoints map[breakpointVisit]bool
+	traversals       []Traversal
+	keepTraversals   bool
+	run, under       int
+	dynamics         *stateSpaceRun
+	frames           []imagedFrame
 }
 
 // imagedFrame is one performance's state by value, the frames it points at by position.
@@ -207,16 +196,13 @@ func (t *imaging) actionExecutor(e *ActionExecutor) (*imagedAction, error) {
 	frames := e.reachableFrames()
 	at := func(perf *actionFrame) int { return slices.Index(frames, perf) }
 	img := &imagedAction{
-		graph: e.graph, state: e.state, nextTokenID: e.nextTokenID,
-		nextRepetitionID: e.nextRepetitionID, stepCount: e.stepCount,
-		sweep: e.sweep, sweeps: e.sweeps, pausedAt: e.pausedAt, released: e.released,
-		pauses: e.pauses, steps: e.steps, stepsSpent: e.stepsSpent, inRun: e.inRun, moved: e.moved, failure: e.failure,
+		actionCounters:   e.counters(),
+		graph:            e.graph,
 		awaiting:         at(e.awaiting),
 		breakpoints:      maps.Clone(e.breakpoints),
 		breakpointNodes:  cloneBreakpoints(e.breakpointNodes),
 		firedBreakpoints: maps.Clone(e.firedBreakpoints),
 		traversals:       cloneTraversals(e.traversals),
-		traversalBase:    e.traversalBase,
 		keepTraversals:   e.keepTraversals,
 	}
 	var err error
@@ -670,17 +656,14 @@ func (m *materializing) actionExecutor(e *ActionExecutor, img *imagedAction) err
 		copied.frame = frameAt(img.tokenFrames[i])
 		e.tokens = append(e.tokens, copied)
 	}
-	e.state, e.nextTokenID, e.nextRepetitionID, e.stepCount, e.sweep, e.sweeps =
-		img.state, img.nextTokenID, img.nextRepetitionID, img.stepCount, img.sweep, img.sweeps
-	e.pausedAt, e.released, e.pauses = img.pausedAt, img.released, img.pauses
-	e.steps, e.stepsSpent, e.inRun, e.moved, e.failure = img.steps, img.stepsSpent, img.inRun, img.moved, img.failure
+	img.actionCounters.restore(e)
 	e.awaiting = frameAt(img.awaiting)
 	e.breakpoints = maps.Clone(img.breakpoints)
 	if e.breakpoints == nil {
 		e.breakpoints = make(map[string]bool)
 	}
 	e.breakpointNodes = cloneBreakpoints(img.breakpointNodes)
-	e.traversals, e.traversalBase, e.keepTraversals = cloneTraversals(img.traversals), img.traversalBase, img.keepTraversals
+	e.traversals, e.keepTraversals = cloneTraversals(img.traversals), img.keepTraversals
 	e.firedBreakpoints = maps.Clone(img.firedBreakpoints)
 	if e.firedBreakpoints == nil {
 		e.firedBreakpoints = make(map[breakpointVisit]bool)

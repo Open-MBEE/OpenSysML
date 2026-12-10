@@ -24,7 +24,7 @@ public sealed class ConformanceQueryDocsRenderingTests
             Wire.QueryResponse.Descriptor, Wire.RunDocumentQueryResponse.Descriptor, Wire.RenderDocumentResponse.Descriptor, Wire.RenderViewResponse.Descriptor);
         IMessage[] samples = [.. CompleteQueryDocsWire.All, .. CompleteWire.Values];
 
-        // A QVTS::QueryResult view is answered only under a capability this client does not bind, so it asks for none.
+        // A QVTSView::QueryResult view is answered only under a capability this client does not bind, so it asks for none.
         Assert.DoesNotContain("query_result_view", CapabilitiesTests.Constants.Values);
         reachable.ExceptWith(
         [

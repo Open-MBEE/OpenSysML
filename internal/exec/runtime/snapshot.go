@@ -653,8 +653,25 @@ func captureCalcOutputs(runs map[int64]map[calcUsageKey]*calcRun) []mapState[str
 // actionCapture is an action executor's state by value: its tokens, the frames
 // of its performances, and its step, sweep and breakpoint bookkeeping.
 type actionCapture struct {
-	exec              *ActionExecutor
-	tokens            []Token
+	exec *ActionExecutor
+	actionCounters
+	tokens           []Token
+	held             bool
+	awaiting         *actionFrame
+	occurrence       *Instance
+	outputListeners  []outputListener
+	firedBreakpoints mapState[breakpointVisit, bool]
+	traversals       []Traversal
+	driven, under    *runState
+	dynamics         *stateSpaceRun
+	frames           []frameCapture
+	// bodies are the paused work of the tokens, which the tokens keep by identity.
+	bodies []*bodyCapture
+}
+
+// actionCounters is the part of an action executor's state that is plain
+// values: what a capture and a held image both copy out and write back as is.
+type actionCounters struct {
 	state             ExecutionState
 	nextTokenID       int64
 	nextRepetitionID  repetitionGroupID
@@ -664,36 +681,39 @@ type actionCapture struct {
 	released          bool
 	pauses            int64
 	steps, stepsSpent int64
-	inRun, held       bool
-	moved             bool
+	inRun, moved      bool
 	failure           error
-	awaiting          *actionFrame
-	occurrence        *Instance
-	outputListeners   []outputListener
-	firedBreakpoints  mapState[breakpointVisit, bool]
-	traversals        []Traversal
 	traversalBase     int
-	driven, under     *runState
-	dynamics          *stateSpaceRun
-	frames            []frameCapture
-	// bodies are the paused work of the tokens, which the tokens keep by identity.
-	bodies []*bodyCapture
+}
+
+func (e *ActionExecutor) counters() actionCounters {
+	return actionCounters{
+		state: e.state, nextTokenID: e.nextTokenID, nextRepetitionID: e.nextRepetitionID,
+		stepCount: e.stepCount, sweep: e.sweep, sweeps: e.sweeps,
+		pausedAt: e.pausedAt, released: e.released, pauses: e.pauses,
+		steps: e.steps, stepsSpent: e.stepsSpent, inRun: e.inRun, moved: e.moved,
+		failure: e.failure, traversalBase: e.traversalBase,
+	}
+}
+
+func (c actionCounters) restore(e *ActionExecutor) {
+	e.state, e.nextTokenID, e.nextRepetitionID, e.stepCount, e.sweep, e.sweeps =
+		c.state, c.nextTokenID, c.nextRepetitionID, c.stepCount, c.sweep, c.sweeps
+	e.pausedAt, e.released, e.pauses = c.pausedAt, c.released, c.pauses
+	e.steps, e.stepsSpent, e.inRun, e.moved = c.steps, c.stepsSpent, c.inRun, c.moved
+	e.failure, e.traversalBase = c.failure, c.traversalBase
 }
 
 // capture is the executor's state between steps; the paused work of its tokens
 // is captured beside it (Snapshot.captureAction).
 func (e *ActionExecutor) capture() actionCapture {
 	c := actionCapture{
-		exec: e, tokens: slices.Clone(e.tokens), state: e.state,
-		nextTokenID: e.nextTokenID, nextRepetitionID: e.nextRepetitionID,
-		stepCount: e.stepCount, sweep: e.sweep, sweeps: e.sweeps,
-		pausedAt: e.pausedAt, released: e.released, pauses: e.pauses,
-		steps: e.steps, stepsSpent: e.stepsSpent, inRun: e.inRun, held: e.held, moved: e.moved, failure: e.failure, awaiting: e.awaiting,
+		exec: e, actionCounters: e.counters(), tokens: slices.Clone(e.tokens),
+		held: e.held, awaiting: e.awaiting,
 		occurrence:       e.occurrence,
 		outputListeners:  slices.Clone(e.outputListeners),
 		firedBreakpoints: captureMap(e.firedBreakpoints),
 		traversals:       cloneTraversals(e.traversals),
-		traversalBase:    e.traversalBase,
 		driven:           e.driven.state,
 		under:            e.driven.under,
 		dynamics:         e.dynamics.clone(),
@@ -707,15 +727,12 @@ func (e *ActionExecutor) capture() actionCapture {
 func (c actionCapture) restore() {
 	e := c.exec
 	e.tokens = slices.Clone(c.tokens)
-	e.state, e.nextTokenID, e.nextRepetitionID, e.stepCount, e.sweep, e.sweeps =
-		c.state, c.nextTokenID, c.nextRepetitionID, c.stepCount, c.sweep, c.sweeps
-	e.pausedAt, e.released, e.pauses = c.pausedAt, c.released, c.pauses
-	e.steps, e.stepsSpent, e.inRun, e.held = c.steps, c.stepsSpent, c.inRun, c.held
-	e.moved, e.failure, e.awaiting = c.moved, c.failure, c.awaiting
+	c.actionCounters.restore(e)
+	e.held, e.awaiting = c.held, c.awaiting
 	e.occurrence, e.performances.occurrence = c.occurrence, c.occurrence
 	e.outputListeners = slices.Clone(c.outputListeners)
 	e.firedBreakpoints = c.firedBreakpoints.restore()
-	e.traversals, e.traversalBase = cloneTraversals(c.traversals), c.traversalBase
+	e.traversals = cloneTraversals(c.traversals)
 	e.driven.state, e.driven.under = c.driven, c.under
 	e.driven.stir(0)
 	e.dynamics = c.dynamics.clone()

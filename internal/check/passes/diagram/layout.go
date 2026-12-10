@@ -13,21 +13,18 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// LayoutPass validates the DiagramLayout annotations of a document: a
-// Layout, Route, Style or Note the rendering it applies to cannot draw, a
-// binding that does not read as geometry, a Canvas stated outside the body of
-// the view it annotates, a Picture annotating anything but a view, and two
-// `about` annotations of one kind for one element in one view, of which the
-// first applies; a Note or Picture is never a duplicate, since every one is drawn.
+// LayoutPass validates a document's DiagramLayout annotations (one applying to nothing, an unread
+// binding, a restated one) and its ConnectionContext annotations that follow nothing.
 type LayoutPass struct{}
 
 // Diagnostic codes of the pass.
 const (
-	layoutUnplacedCode  = "diagram-layout-unplaced"
-	layoutValueCode     = "diagram-layout-value"
-	layoutCanvasCode    = "diagram-layout-canvas"
-	layoutDuplicateCode = "diagram-layout-duplicate"
-	viewDepthCode       = "view-depth-value"
+	layoutUnplacedCode    = "diagram-layout-unplaced"
+	layoutValueCode       = "diagram-layout-value"
+	layoutCanvasCode      = "diagram-layout-canvas"
+	layoutDuplicateCode   = "diagram-layout-duplicate"
+	viewDepthCode         = "view-depth-value"
+	connectionContextCode = "view-connection-context"
 )
 
 func (LayoutPass) Level() kit.PassLevel { return kit.LevelConstraint }
@@ -55,11 +52,13 @@ func (LayoutPass) Run(ctx *kit.Context, name string, root *ast.RootNamespace) []
 		seen[sym] = true
 		c.check(sym)
 		c.checkDepth(sym)
+		c.checkConnectionContext(sym)
 	})
 	for _, sym := range c.model.AboutAnnotatedSymbols() {
 		if !seen[sym] {
 			seen[sym] = true
 			c.check(sym)
+			c.checkConnectionContext(sym)
 		}
 	}
 	return c.diags
@@ -97,6 +96,32 @@ func (c *layoutChecker) checkDepth(sym *symbols.Symbol) {
 	}
 }
 
+// checkConnectionContext reports each ConnectionContext annotation of sym
+// that follows nothing: one that annotates no view or is stated outside the
+// view's body, and one in a view that is no interconnection view. A limit
+// that names no element is an unresolved reference already.
+func (c *layoutChecker) checkConnectionContext(sym *symbols.Symbol) {
+	for _, stated := range c.model.ConnectionContextsOf(sym) {
+		if !c.inDoc(stated.Scope) {
+			continue
+		}
+		switch {
+		case !semantics.IsView(sym):
+			c.warnf(stated.Node.Span(), connectionContextCode,
+				"ConnectionContext annotates %s, which is no view; it belongs in the body of the interconnection view it extends", c.describe(sym))
+			continue
+		case !stated.StatedInBodyOf(sym):
+			c.warnf(stated.Node.Span(), connectionContextCode,
+				"ConnectionContext about %s is stated outside its body and follows nothing; it belongs in the body of the view it extends", c.describe(sym))
+			continue
+		}
+		if kind, _, err := c.renderer.KindOf(sym); err == nil && kind != view.KindInterconnection {
+			c.warnf(stated.Node.Span(), connectionContextCode,
+				"ConnectionContext is stated in %s, which is rendered as %s; only an interconnection view follows connections", c.describe(sym), kind)
+		}
+	}
+}
+
 // check validates every DiagramLayout annotation of sym stated in the document.
 func (c *layoutChecker) check(sym *symbols.Symbol) {
 	sites := c.model.LayoutSitesOf(sym)
@@ -104,8 +129,16 @@ func (c *layoutChecker) check(sym *symbols.Symbol) {
 		return
 	}
 	firstInView := map[viewKey]*semantics.LayoutSite{}
+	arranged := false
 	for _, site := range sites {
 		c.checkDuplicate(firstInView, site, sym)
+		if site.Arrangement != nil {
+			if arranged && c.inDoc(site.Scope) {
+				c.warnf(site.Node.Span(), layoutDuplicateCode,
+					"Arrangement of %s is already stated; the first stated applies", c.describe(sym))
+			}
+			arranged = true
+		}
 		if !c.inDoc(site.Scope) {
 			continue
 		}

@@ -177,7 +177,7 @@ func TestQuantityRoundTrip(t *testing.T) {
 				t.Fatalf("kind = %v, want a quantity", val.Kind)
 			}
 
-			back := protoconv.QuantityToProto(val.Quantity())
+			back := protoconv.QuantityToProto(val.Quantity(), nil)
 			if back.GetUnit() != sent.GetUnit() {
 				t.Errorf("unit = %q, want %q", back.GetUnit(), sent.GetUnit())
 			}

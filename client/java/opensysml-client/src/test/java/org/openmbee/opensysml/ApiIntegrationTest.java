@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
@@ -1646,6 +1647,25 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void renderViewSharesCaseRolesOnRequest() {
+    Model model =
+        connection.parse(
+            "package Shared {\n"
+                + "  part def Machine;\n"
+                + "  part def User;\n"
+                + "  use case def Start { subject machine : Machine; actor user : User; }\n"
+                + "  use case def Stop { subject machine : Machine; actor user : User; }\n"
+                + "}\n");
+    RenderedView separate = model.renderView("#case:Shared");
+    RenderedView shared =
+        model.renderView(
+            "#case:Shared", RenderViewPorts.MINIMAL, List.of(), 0, "", RenderViewRoles.SHARED);
+    assertEquals(2, separate.nodes().stream().filter(node -> node.name().equals("user")).count());
+    assertEquals(1, shared.nodes().stream().filter(node -> node.name().equals("user")).count());
+    assertEquals(separate.edges().size(), shared.edges().size());
+  }
+
+  @Test
   void checkActionWitnessesAViolationAndADivergence() {
     Model model = connection.load(fixture("tank.sysml"));
     CheckOptions options =
@@ -2399,6 +2419,81 @@ class ApiIntegrationTest {
     assertEquals(Optional.of(new Value.IntegerValue(2)), severity.value());
   }
 
+  private static final String WRITTEN =
+      """
+      package Demo {
+        part def Base;
+        part def <V> Vehicle :> Base {
+          doc locale "en_US" /* A vehicle. */
+          comment note locale "en_GB" /* Reviewed. */
+          rep source language "ocl" /* self.mass > 0 */
+          attribute mass default = 1500;
+          ref part driver;
+          attribute odometer := 0;
+        }
+        individual part def Car :> Vehicle;
+        comment remark about Vehicle /* Elsewhere. */
+        connection def Link { end part a; end part b; }
+      }
+      """;
+
+  @Test
+  void aSymbolReportsWhatItsDeclarationWritesAndDerivesOnlyWhatIsNamed() {
+    assertTrue(connection.capabilities().has(Capabilities.SYMBOL_WRITTEN_FACTS));
+    assertTrue(connection.capabilities().has(Capabilities.SYMBOL_DERIVED_READS));
+    Model model = connection.parse(WRITTEN);
+
+    Symbol vehicle = model.symbol("Demo::Vehicle");
+    Symbol.WrittenFacts facts = vehicle.writtenFacts();
+    assertEquals("V", facts.shortName());
+    assertEquals("Demo", facts.ownerId());
+    assertEquals("PartDefinition", facts.metaclass());
+    assertEquals(Optional.of(false), facts.individual());
+    assertEquals(Optional.empty(), facts.value());
+    Symbol.Annotation documentation = facts.documentation().get(0);
+    assertEquals("A vehicle. ", documentation.body());
+    assertEquals("en_US", documentation.locale());
+    assertEquals(
+        List.of(new Symbol.Annotation("Demo::Vehicle::note", "Reviewed. ", "en_GB", "")),
+        facts.comments());
+    assertEquals(
+        List.of(new Symbol.Annotation("Demo::Vehicle::source", "self.mass > 0 ", "", "ocl")),
+        facts.textualRepresentations());
+    assertFalse(facts.annotating());
+    assertEquals(List.of(), vehicle.properties());
+    assertEquals(List.of(), vehicle.allSupertypes());
+    assertEquals(List.of(), vehicle.excludedDocuments());
+
+    Symbol.DeclaredValue mass =
+        model.symbol("Demo::Vehicle::mass").writtenFacts().value().orElseThrow();
+    assertTrue(mass.isDefault());
+    assertFalse(mass.isInitial());
+    assertFalse(mass.expressionId().isEmpty());
+    assertTrue(
+        model.symbol("Demo::Vehicle::odometer").writtenFacts().value().orElseThrow().isInitial());
+    assertEquals(
+        Optional.of(true), model.symbol("Demo::Vehicle::driver").writtenFacts().reference());
+    assertEquals(Optional.of(true), model.symbol("Demo::Link::a").writtenFacts().end());
+    assertEquals(Optional.of(true), model.symbol("Demo::Car").writtenFacts().individual());
+    Symbol.WrittenFacts remark = model.symbol("Demo::remark").writtenFacts();
+    assertTrue(remark.annotating());
+    assertEquals(List.of("Demo::Vehicle"), remark.annotatedElementIds());
+
+    Symbol car =
+        model.symbol(
+            "Demo::Car",
+            SymbolOptions.defaults().withProperties(List.of("owner")).withAllSupertypes(true));
+    assertEquals(facts.metaclass(), car.writtenFacts().metaclass());
+    assertEquals(1, car.properties().size());
+    ElementProperties.Property owner = car.property("owner").orElseThrow();
+    assertEquals(
+        "Demo",
+        ((ElementProperties.PropertyValue.Element) owner.values().get(0)).element().id());
+    assertEquals(Optional.empty(), car.property("ownedMember"));
+    List<String> supertypes = car.allSupertypes().stream().map(Symbol.TypeRef::id).toList();
+    assertTrue(supertypes.containsAll(List.of("Demo::Vehicle", "Demo::Base")), supertypes.toString());
+  }
+
   private static final String MEMBERS =
       """
       package Demo {
@@ -2461,6 +2556,56 @@ class ApiIntegrationTest {
         }
       }
       """;
+
+  @Test
+  void readsImpliedRelationshipsAsElementsOnlyWhenAskedFor() {
+    assertTrue(connection.capabilities().has(Capabilities.ELEMENT_PROPERTIES_IMPLIED));
+    Model model =
+        connection.parse(
+            "package P { action def Shorthand { action a1; action a2; first a1; then a2; } }");
+    ElementRef succession =
+        model
+            .elementProperties(Lookup.QUALIFIED_NAME, "P::Shorthand", "ownedMember")
+            .get("ownedMember")
+            .orElseThrow()
+            .elements()
+            .stream()
+            .filter(member -> member.metaclass().equals("SuccessionAsUsage"))
+            .findFirst()
+            .orElseThrow();
+    List<ElementRef> ends =
+        model
+            .elementProperties(Lookup.ELEMENT_ID, succession.id(), "connectorEnd")
+            .get("connectorEnd")
+            .orElseThrow()
+            .elements();
+    assertEquals(2, ends.size());
+    String first = ends.get(0).id();
+    String property = "ownedReferenceSubsetting";
+    assertTrue(
+        model
+            .elementProperties(Lookup.ELEMENT_ID, first, property)
+            .get(property)
+            .orElseThrow()
+            .elements()
+            .isEmpty());
+    List<ElementRef> implied =
+        model
+            .elementPropertiesWithImplied(Lookup.ELEMENT_ID, first, property)
+            .get(property)
+            .orElseThrow()
+            .elements();
+    assertEquals(1, implied.size());
+    List<ElementRef> referenced =
+        model
+            .elementPropertiesWithImplied(
+                Lookup.ELEMENT_ID, implied.get(0).id(), "referencedFeature")
+            .get("referencedFeature")
+            .orElseThrow()
+            .elements();
+    assertEquals(
+        List.of("P::Shorthand::a1"), referenced.stream().map(ElementRef::qualifiedName).toList());
+  }
 
   @Test
   void readsAnElementsPropertiesBySpecificationNameAndAcceptsTheIdsBack() {
@@ -2541,8 +2686,55 @@ class ApiIntegrationTest {
     assertEquals(StatusCode.NOT_FOUND, missing.status());
   }
 
+  private static final String UNIT_SYSTEM_MODEL =
+      """
+      package U {
+        private import SI::*;
+        private import ISQ::*;
+        calc def Total { return : LengthValue = 1 [m] + 1 [m]; }
+        action def Sum { out total : LengthValue = 1 [m] + 1 [m]; }
+        analysis def Reach { out reach : LengthValue = 1 [m] + 1 [m]; }
+      }
+      """;
+
+  private static String unitOf(Value value) {
+    if (value instanceof Value.Sequence sequence) {
+      assertEquals(1, sequence.elements().size());
+      return unitOf(sequence.elements().get(0));
+    }
+    String unit = ((Value.QuantityValue) value).quantity().unit().orElseThrow();
+    return unit.substring(unit.lastIndexOf(':') + 1);
+  }
+
   @Test
-  void theNewReadsAreRefusedBeforeAskingAServiceWithoutTheirCapabilities() throws Exception {
+  void resultsAreReportedInTheUnitSystemNamed() {
+    assertTrue(connection.capabilities().has(Capabilities.UNIT_SYSTEM));
+    Model asComputed = connection.parse(UNIT_SYSTEM_MODEL);
+    assertEquals(Optional.empty(), asComputed.unitSystem());
+    Model customary = asComputed.withUnitSystem("us-customary");
+    assertEquals(Optional.of("us-customary"), customary.unitSystem());
+    assertEquals(Optional.of("us-customary"), customary.withEngine("auto").unitSystem());
+
+    for (Map.Entry<Model, String> reported :
+        Map.of(asComputed, "m", asComputed.withUnitSystem("si"), "m", customary, "ft").entrySet()) {
+      Model model = reported.getKey();
+      String unit = reported.getValue();
+      String system = model.unitSystem().orElse("none");
+      assertEquals(unit, unitOf(model.evalInContext("1 [m] + 1 [m]", "U::Total")), system);
+      assertEquals(unit, unitOf(model.evaluateCalc("U::Total", List.of()).value().orElseThrow()), system);
+      assertEquals(unit, unitOf(model.executeAction("U::Sum").outputs().get("total")), system);
+      assertEquals(unit, unitOf(model.runAnalysis("U::Reach").outputs().get("reach")), system);
+    }
+
+    ServiceException unknown =
+        assertThrows(
+            ServiceException.class,
+            () -> asComputed.withUnitSystem("imperial").evaluateCalc("U::Total", List.of()));
+    assertEquals(StatusCode.INVALID_ARGUMENT, unknown.status());
+  }
+
+  /** A service answering {@code GetServerInfo} with {@code capabilities} and failing all else. */
+  private static HttpServer serverReporting(String... capabilities) throws IOException {
     HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     server.createContext(
         "/",
@@ -2554,6 +2746,7 @@ class ApiIntegrationTest {
           byte[] body =
               org.openmbee.opensysml.proto.ServerInfoResponse.newBuilder()
                   .setVersion("test")
+                  .addAllCapabilities(List.of(capabilities))
                   .build()
                   .toByteArray();
           exchange.getResponseHeaders().add("Content-Type", "application/proto");
@@ -2562,6 +2755,65 @@ class ApiIntegrationTest {
             output.write(body);
           }
         });
+    return server;
+  }
+
+  @Test
+  void sharedRolesAreRefusedWithoutTheirCapability() throws Exception {
+    HttpServer server = serverReporting(Capabilities.RENDER_VIEW);
+    server.start();
+    try (Connection connection =
+        Connection.open(
+            ConnectionOptions.builder()
+                .service("127.0.0.1", server.getAddress().getPort())
+                .build())) {
+      Model model = new Model(connection, "hash", List.of(), List.of());
+      assertEquals(
+          Capabilities.RENDER_VIEW_ROLES,
+          assertThrows(
+                  CapabilityException.class,
+                  () ->
+                      model.renderView(
+                          "V", RenderViewPorts.MINIMAL, List.of(), 0, "", RenderViewRoles.SHARED))
+              .capability());
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void impliedPropertiesOnASymbolAreRefusedWithoutTheImpliedCapability() throws Exception {
+    HttpServer server = serverReporting(Capabilities.SYMBOL_DERIVED_READS);
+    server.start();
+    try (Connection connection =
+        Connection.open(
+            ConnectionOptions.builder()
+                .service("127.0.0.1", server.getAddress().getPort())
+                .build())) {
+      Model model = new Model(connection, "hash", List.of(), List.of());
+      SymbolOptions implied =
+          SymbolOptions.defaults().withProperties(List.of("owner")).withImplied(true);
+      assertEquals(
+          Capabilities.ELEMENT_PROPERTIES_IMPLIED,
+          assertThrows(CapabilityException.class, () -> model.symbol("Demo::m", implied))
+              .capability());
+      for (SymbolOptions written :
+          List.of(
+              SymbolOptions.defaults().withProperties(List.of("owner")),
+              SymbolOptions.defaults().withImplied(true).withAllSupertypes(true))) {
+        // The request passes the capability gate and reaches the service, which answers nothing.
+        assertFalse(
+            assertThrows(OpenSysMLException.class, () -> model.symbol("Demo::m", written))
+                instanceof CapabilityException);
+      }
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void theNewReadsAreRefusedBeforeAskingAServiceWithoutTheirCapabilities() throws Exception {
+    HttpServer server = serverReporting();
     server.start();
     try (Connection older =
         Connection.open(
@@ -2574,13 +2826,33 @@ class ApiIntegrationTest {
           Capabilities.SYMBOL_MEMBERS,
           assertThrows(CapabilityException.class, () -> model.symbol("Demo::m", library))
               .capability());
+      for (SymbolOptions derived :
+          List.of(
+              SymbolOptions.defaults().withProperties(List.of("owner")),
+              SymbolOptions.defaults().withImplied(true),
+              SymbolOptions.defaults().withAllSupertypes(true))) {
+        assertEquals(
+            Capabilities.SYMBOL_DERIVED_READS,
+            assertThrows(CapabilityException.class, () -> model.symbol("Demo::m", derived))
+                .capability());
+      }
       assertEquals(
           Capabilities.ELEMENT_PROPERTIES,
           assertThrows(CapabilityException.class, () -> model.elementProperties("Demo::m"))
               .capability());
       assertEquals(
+          Capabilities.ELEMENT_PROPERTIES,
+          assertThrows(
+                  CapabilityException.class,
+                  () -> model.elementPropertiesWithImplied(Lookup.EITHER, "Demo::m"))
+              .capability());
+      assertEquals(
           Capabilities.INSTANCE_PATHS,
           assertThrows(CapabilityException.class, () -> model.instancePaths(1)).capability());
+      assertEquals(
+          Capabilities.UNIT_SYSTEM,
+          assertThrows(CapabilityException.class, () -> model.withUnitSystem("us-customary"))
+              .capability());
     } finally {
       server.stop(0);
     }

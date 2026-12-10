@@ -196,7 +196,7 @@ service's message, and outranks `FAILED` for the run's status.
 
 ### The answer as a view
 
-Every query that ran also comes back as a `QVTS::QueryResult` view
+Every query that ran also comes back as a `QVTSView::QueryResult` view
 ([the QVTS guide](../../docs/guide/qvts.md#write-the-answer-as-a-view)): the selected elements
 exposed, and the query, the source, the outcome and the provenance as its four attributes. A
 query that reported a path or model error has a view too, of that outcome, exposing the
@@ -224,7 +224,7 @@ HTML into a folder you choose, then opens the folder:
   `RenderDocument`;
 - a v1 DocGen `«Document»`, through the `Document` definition the migration wrote for it,
   found by the migration report as *Run query* finds a query;
-- a view typed by `QVTS::QueryResult`, through `RenderView`: its four attributes as the header
+- a view typed by `QVTSView::QueryResult`, through `RenderView`: its four attributes as the header
   and the elements it exposes as the rows. Add a written `.result.sysml` to the project's
   model to render it.
 

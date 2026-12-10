@@ -367,7 +367,7 @@ func (ctx *Context) clockUnit() (Unit, error) {
 	if ctx.model.resolver == nil || ctx.model.resolver.Index() == nil {
 		return Unit{}, fmt.Errorf("%w: no library to reduce %s in", semantics.ErrNotAUnit, secondFQN)
 	}
-	matches := ctx.model.resolver.Index().LookupQualified(secondFQN)
+	matches := ctx.model.resolver.Index().LookupLibrary(secondFQN)
 	if len(matches) != 1 {
 		return Unit{}, fmt.Errorf("%w: %s names %d elements, so no clock unit is determined",
 			semantics.ErrNotAUnit, secondFQN, len(matches))

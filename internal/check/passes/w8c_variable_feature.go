@@ -42,7 +42,7 @@ func (VariableFeaturePass) Run(ctx *Context, name string, root *ast.RootNamespac
 	occurrence := w8cLibraryType(ctx, "Occurrences::Occurrence")
 	// A SysML usage's variability is derived from the occurrence library; KerML declares it.
 	derivable := ctx.Kind == source.KindKerML
-	for _, sym := range ctx.Index.LookupQualified("Occurrences::Occurrence") {
+	for _, sym := range ctx.Index.LookupLibrary("Occurrences::Occurrence") {
 		derivable = derivable || ctx.Index.Library(sym)
 	}
 	var diags []diag.Diagnostic
@@ -213,7 +213,7 @@ func w8cLibraryType(ctx *Context, fqn string) *symbols.Symbol {
 	if ctx == nil || ctx.Index == nil {
 		return nil
 	}
-	syms := ctx.Index.LookupQualified(fqn)
+	syms := ctx.Index.LookupLibrary(fqn)
 	if len(syms) != 1 {
 		return nil
 	}

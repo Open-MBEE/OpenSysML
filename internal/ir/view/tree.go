@@ -158,6 +158,7 @@ func (r *Renderer) nestedViewNodes(view *symbols.Symbol, ids *nodeIDs, rendered 
 		rendered[sub] = true
 		node := &Node{ID: ids.take(), Kind: declKind(sub), Name: r.notationName(sub), NameSynthesized: r.model.NameSynthesized(sub),
 			Type: r.headType(sub), Typings: r.headTypings(sub), Origin: symbolOrigin(sub), Geometry: r.geometryOf(view, sub, out)}
+		r.typeRole(node, sub)
 		r.dress(view, sub, node, out)
 		exposed, err := r.model.ExposedElements(sub)
 		if err == nil {
@@ -334,7 +335,7 @@ func (r *Renderer) annotationChildren(ids *nodeIDs, view, sym *symbols.Symbol, o
 	var nodes []*Node
 	filters := r.walkFilters(view)
 	for _, member := range r.annotatingMembers(sym) {
-		if len(filters) > 0 && !r.admits(filters, member) {
+		if !r.admits(filters, member) {
 			continue
 		}
 		if node := r.annotationNode(ids, view, member, out); node != nil {
@@ -360,6 +361,7 @@ func (r *Renderer) treeNodeShallow(walk treeWalk, sym, owner *symbols.Symbol, qu
 	node := &Node{ID: walk.ids.take(), Kind: declKind(sym), Name: name, NameSynthesized: r.model.NameSynthesized(sym),
 		Type: r.headType(sym), Typings: r.headTypings(sym), Value: r.declValue(sym), Origin: symbolOrigin(sym), Geometry: r.inheritedGeometryOf(view, owner, sym, out),
 		Style: r.inheritedStyleOf(view, owner, sym, out), Referential: r.referenceRow(sym)}
+	r.typeRole(node, sym)
 	out.noteTreeSite(node, view, sym)
 	node.Text = r.successionText(sym)
 	if walk.path[sym] {

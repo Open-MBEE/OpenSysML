@@ -63,6 +63,10 @@ func TestReflectedEncoderMatchesGenerated(t *testing.T) {
 			PaddingLeft: &[]bool{true}[0],
 			Data:        []byte(`{"n":1}`),
 		},
+		"folding-ranges": []protocol.FoldingRange{
+			{StartLine: 1, StartCharacter: new(uint32(0)), EndLine: 3, EndCharacter: new(uint32(2))},
+			{StartLine: 4, EndLine: 6, Kind: protocol.FoldingRangeKindImports},
+		},
 		"code-action": protocol.CodeAction{
 			Title: "fix",
 			Kind:  &[]protocol.CodeActionKind{protocol.CodeActionKindQuickFix}[0],

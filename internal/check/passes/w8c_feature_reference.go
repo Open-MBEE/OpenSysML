@@ -415,7 +415,7 @@ func (c *featureReferenceChecker) checkActionEnd(site refSite, scope *symbols.Sc
 	if c.cc.resolver.IsBaseThat(target) || semantics.DeclaresVariant(target) {
 		return
 	}
-	ctxs := c.cc.featuringContexts(target)
+	ctxs := c.cc.featuringRestrictions(target)
 	if len(ctxs) == 0 {
 		return
 	}
@@ -561,7 +561,12 @@ func (c *featureReferenceChecker) walkExpr(site refSite, scope *symbols.Scope, n
 		site.invocationArgumentValue = false
 		for i := range e.Params {
 			c.walkExpr(site, body, e.Params[i].Value)
-			c.walkBodyDeclarations(site, body, e.Params[i].Members)
+			// A parameter's own body is featured by the parameter, and reaches what the body does.
+			inner, paramSite := symbols.BodyParamScope(body, &e.Params[i]), site
+			if inner != body && inner.Owner() != nil {
+				paramSite = refSite{sym: inner.Owner(), inBody: true, enclosing: &site}
+			}
+			c.walkBodyDeclarations(paramSite, inner, e.Params[i].Members)
 		}
 		c.walkBodyDeclarations(site, body, e.Members)
 		c.walkExpr(site, body, e.Result)
@@ -806,7 +811,7 @@ func (c *featureReferenceChecker) checkReferent(site refSite, scope *symbols.Sco
 	}
 	// A feature with no featuring type is accessible everywhere, so only a
 	// featured one is checked.
-	ctxs := c.cc.featuringContexts(target)
+	ctxs := c.cc.featuringRestrictions(target)
 	if len(ctxs) == 0 {
 		return
 	}
@@ -856,7 +861,7 @@ func (c *featureReferenceChecker) endFeaturedWithin(site refSite, target *symbol
 	if target.OwnerScope == site.anonBody {
 		return true
 	}
-	for _, action := range c.cc.resolver.Index().LookupQualified("Actions::Action") {
+	for _, action := range c.cc.resolver.Index().LookupLibrary("Actions::Action") {
 		if c.cc.featuredWithin(target, action) {
 			return true
 		}
@@ -931,7 +936,7 @@ func (c *featureReferenceChecker) chainMemberFeaturedWithin(scope *symbols.Scope
 	if tu, ok := target.Decl.(*ast.Usage); ok && tu.IsVariant {
 		return true
 	}
-	ctxs := c.cc.featuringContexts(target)
+	ctxs := c.cc.featuringRestrictions(target)
 	if len(ctxs) == 0 {
 		return true
 	}

@@ -11,9 +11,9 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 1719,
+      "presentEqual": 1725,
       "presentDifferent": 118,
-      "oursMissing": 65,
+      "oursMissing": 59,
       "pilotMissing": 49,
       "absentBoth": 2065,
       "indeterminate": 63,
@@ -30,7 +30,7 @@
       "pilot": 0
     },
     "unkeyableElements": {
-      "ours": 45,
+      "ours": 41,
       "pilot": 23
     }
   },
@@ -256,7 +256,7 @@
     "Feature.isVariable": [2,0,0,0,0,0,0],
     "Feature.member": [0,0,2,0,0,0,0],
     "Feature.membership": [0,0,2,0,0,0,0],
-    "Feature.name": [0,0,2,0,0,0,0],
+    "Feature.name": [2,0,0,0,0,0,0],
     "Feature.output": [0,0,0,0,2,0,0],
     "Feature.ownedAnnotation": [0,0,0,0,2,0,0],
     "Feature.ownedDifferencing": [0,0,0,0,2,0,0],
@@ -884,7 +884,7 @@
     "ReturnParameterMembership.isLibraryElement": [2,0,0,0,0,0,0],
     "ReturnParameterMembership.memberElement": [2,0,0,0,0,0,0],
     "ReturnParameterMembership.memberElementId": [2,0,0,0,0,0,0],
-    "ReturnParameterMembership.memberName": [0,0,2,0,0,0,0],
+    "ReturnParameterMembership.memberName": [2,0,0,0,0,0,0],
     "ReturnParameterMembership.memberShortName": [0,0,0,0,2,0,0],
     "ReturnParameterMembership.membershipOwningNamespace": [2,0,0,0,0,0,0],
     "ReturnParameterMembership.ownedAnnotation": [0,0,0,0,2,0,0],
@@ -892,7 +892,7 @@
     "ReturnParameterMembership.ownedMemberElement": [2,0,0,0,0,0,0],
     "ReturnParameterMembership.ownedMemberElementId": [2,0,0,0,0,0,0],
     "ReturnParameterMembership.ownedMemberFeature": [2,0,0,0,0,0,0],
-    "ReturnParameterMembership.ownedMemberName": [0,0,2,0,0,0,0],
+    "ReturnParameterMembership.ownedMemberName": [2,0,0,0,0,0,0],
     "ReturnParameterMembership.ownedMemberParameter": [2,0,0,0,0,0,0],
     "ReturnParameterMembership.ownedRelatedElement": [2,0,0,0,0,0,0],
     "ReturnParameterMembership.ownedRelationship": [0,0,0,0,2,0,0],

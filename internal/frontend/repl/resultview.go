@@ -13,7 +13,7 @@ import (
 )
 
 // asViewOption is what %run-query and %query take before the query to print
-// its answer as a QVTS::QueryResult view in place of its rows.
+// its answer as a QVTSView::QueryResult view in place of its rows.
 const asViewOption = "-as-view"
 
 const queryUsage = "usage: %query [-as-view] <oslc-query>"
@@ -22,7 +22,7 @@ const queryUsage = "usage: %query [-as-view] <oslc-query>"
 const sessionSource = "session"
 
 // queryAnswer is what one query run reports: its rows as lines and as data,
-// and, when the session writes them, the run as a QVTS::QueryResult view.
+// and, when the session writes them, the run as a QVTSView::QueryResult view.
 type queryAnswer struct {
 	lines  []string
 	values []NamedValue
@@ -31,7 +31,7 @@ type queryAnswer struct {
 }
 
 // SetResultViews makes each document query the session runs also write its answer as a
-// QVTS::QueryResult view, reported in Verdict.ResultView; a view name written before is numbered.
+// QVTSView::QueryResult view, reported in Verdict.ResultView; a view name written before is numbered.
 func (s *Session) SetResultViews(on bool) {
 	defer s.enter()()
 	s.resultViews = on

@@ -447,6 +447,9 @@ type Declare struct {
 	// Symbol is the feature the declaration introduces, which the block's frame
 	// binds its value by; nil when no scope declares Node.
 	Symbol *symbols.Symbol
+	// Restated reports a declaration whose value a more specific calc states: Scope and
+	// Symbol are that calc's and its redefining feature, Name the one the body reads.
+	Restated bool
 }
 
 func (Declare) statement() { /* marker: closed Statement set */ }

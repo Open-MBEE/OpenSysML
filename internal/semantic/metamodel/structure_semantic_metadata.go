@@ -69,8 +69,8 @@ func (e *Evaluator) structureSemanticMetadataBasesWithin(element Element, walk *
 func (e *Evaluator) computeStructureSemanticMetadataBases(
 	element Element, self ElementKey, metadata []Element, walk *semanticMetadataWalk,
 ) ([]Element, bool) {
-	semantic := e.resolver.Index().LookupQualified(semanticMetadataFQN)
-	baseType := e.resolver.Index().LookupQualified(semanticBaseTypeFQN)
+	semantic := e.resolver.Index().LookupLibrary(semanticMetadataFQN)
+	baseType := e.resolver.Index().LookupLibrary(semanticBaseTypeFQN)
 	if len(semantic) == 0 || len(baseType) == 0 {
 		// Without the standard library no metadata is semantic.
 		return nil, true

@@ -192,8 +192,21 @@ func Build(model *semantics.Model, res *resolve.Resolver, roots ...*symbols.Scop
 func BuildOver(catalog func() *Catalog, model *semantics.Model, res *resolve.Resolver, roots ...*symbols.Scope) *Table {
 	b := newBuilder(model, res)
 	b.catalog = catalog
+	return b.table(roots)
+}
+
+// BuildDeclared is Build without the ids a bundled library fixes: each Info holds the element's
+// annotations and project scope, which is all a reader of what the text declares takes.
+func BuildDeclared(model *semantics.Model, res *resolve.Resolver, roots ...*symbols.Scope) *Table {
+	b := newBuilder(model, res)
+	b.declaredOnly = true
+	return b.table(roots)
+}
+
+func (b *builder) table(roots []*symbols.Scope) *Table {
+	model := b.model
 	t := &Table{infos: make(map[*symbols.Symbol]*Info)}
-	syms := collectSymbols(roots)
+	syms := symbols.CollectSymbols(roots...)
 	// `about` annotations may target elements outside the roots — bundled
 	// library ones included — and those targets still carry the identity
 	// their annotations declare. A ProjectRef binds the target's whole
@@ -201,7 +214,7 @@ func BuildOver(catalog func() *Catalog, model *semantics.Model, res *resolve.Res
 	for _, sym := range model.AboutAnnotatedSymbols() {
 		syms = append(syms, sym)
 		if hasProjectRefSite(model, sym) {
-			syms = append(syms, collectSymbols([]*symbols.Scope{sym.Scope})...)
+			syms = append(syms, symbols.CollectSymbols(sym.Scope)...)
 		}
 	}
 	for _, sym := range syms {
@@ -221,7 +234,14 @@ func BuildOver(catalog func() *Catalog, model *semantics.Model, res *resolve.Res
 // Of computes the identity of one symbol without building a whole table; ok
 // is false for a symbol that has no qualified name to derive an id from.
 func Of(model *semantics.Model, res *resolve.Resolver, sym *symbols.Symbol) (*Info, bool) {
+	return OfOver(SharedLibraryCatalog(res.Index()), model, res, sym)
+}
+
+// OfOver is Of reading the library catalog from catalog, which the reads of one analysis
+// share (SharedLibraryCatalog): an index still writable derives a catalog on every call otherwise.
+func OfOver(catalog func() *Catalog, model *semantics.Model, res *resolve.Resolver, sym *symbols.Symbol) (*Info, bool) {
 	b := newBuilder(model, res)
+	b.catalog = catalog
 	info := b.infoOf(sym)
 	return info, info != nil
 }
@@ -268,6 +288,8 @@ type builder struct {
 	norm *qualifier
 	// catalog places an unnamed library member under its catalogued owner; built on first need.
 	catalog func() *Catalog
+	// declaredOnly leaves out the ids a bundled library fixes (BuildDeclared).
+	declaredOnly bool
 }
 
 func newBuilder(model *semantics.Model, res *resolve.Resolver) *builder {
@@ -295,7 +317,9 @@ func (b *builder) infoOf(sym *symbols.Symbol) *Info {
 		return nil
 	}
 	info := &Info{Symbol: sym, FQN: fqn, EffectiveID: rdf.EncodeElementID(derived)}
-	if lang, ok := b.norm.language(sym); ok {
+	if b.declaredOnly {
+		// The fixed ids are left out.
+	} else if lang, ok := b.norm.language(sym); ok {
 		info.Source, info.Language = fixedSource(lang), lang
 		info.EffectiveID = ElementID(lang, fqn)
 	} else if member, lang, ok := b.anonymousMember(sym); ok {
@@ -423,37 +447,6 @@ func siteString(site semantics.AnnotationSite, feature string) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-// collectSymbols visits every symbol of the scope subtrees exactly once, in
-// declaration order.
-func collectSymbols(roots []*symbols.Scope) []*symbols.Symbol {
-	seenSyms := make(map[*symbols.Symbol]bool)
-	seenScopes := make(map[*symbols.Scope]bool)
-	var out []*symbols.Symbol
-	var walk func(*symbols.Scope)
-	walk = func(scope *symbols.Scope) {
-		if scope == nil || seenScopes[scope] {
-			return
-		}
-		seenScopes[scope] = true
-		scope.ForEachMember(func(sym *symbols.Symbol) bool {
-			if sym == nil || seenSyms[sym] {
-				return true
-			}
-			seenSyms[sym] = true
-			out = append(out, sym)
-			walk(sym.Scope)
-			return true
-		})
-		for _, child := range scope.Children() {
-			walk(child)
-		}
-	}
-	for _, root := range roots {
-		walk(root)
-	}
-	return out
 }
 
 // qualifiedName is the symbol's qualified name as the model derives it (a metadata body feature's under

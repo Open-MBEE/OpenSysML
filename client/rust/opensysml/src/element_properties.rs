@@ -165,6 +165,17 @@ pub(crate) fn property_value_of(value: wire::ElementPropertyValue) -> Option<Pro
     })
 }
 
+pub(crate) fn element_property_of(p: wire::ElementProperty) -> ElementProperty {
+    ElementProperty {
+        name: p.name,
+        defining_class: p.defining_class,
+        many: p.many,
+        derived: p.derived,
+        values: p.values.into_iter().filter_map(property_value_of).collect(),
+        unsupported: p.unsupported,
+    }
+}
+
 pub(crate) fn element_properties_of(
     response: wire::GetElementPropertiesResponse,
 ) -> ElementProperties {
@@ -176,14 +187,7 @@ pub(crate) fn element_properties_of(
         properties: response
             .properties
             .into_iter()
-            .map(|p| ElementProperty {
-                name: p.name,
-                defining_class: p.defining_class,
-                many: p.many,
-                derived: p.derived,
-                values: p.values.into_iter().filter_map(property_value_of).collect(),
-                unsupported: p.unsupported,
-            })
+            .map(element_property_of)
             .collect(),
         excluded_documents: response
             .excluded_documents

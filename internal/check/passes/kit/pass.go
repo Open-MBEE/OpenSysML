@@ -71,6 +71,8 @@ type Context struct {
 	memberCache map[*symbols.Scope][]*symbols.Symbol
 	scopedNodes map[*symbols.Scope][]ScopedNode
 	newModel    func(*resolve.Resolver) *semantics.Model
+	// specification is the sibling context Specification made, kept for the run.
+	specification *Context
 	// failures is where the tiers below the pass now running found blocking
 	// faults, so an element-scoped pass can gate itself per element.
 	failures []source.Span
@@ -203,6 +205,25 @@ func (c *Context) DownstreamAnchoredIn(span source.Span) bool {
 		}
 	}
 	return false
+}
+
+// Specification is c's document under a resolver and model of its own that type collection
+// operations as the specification alone does (semantics.Model.TypeBySpecification).
+func (c *Context) Specification() *Context {
+	if c.specification == nil {
+		spec := &Context{
+			Name: c.Name, Kind: c.Kind, Index: c.Index, ParseDiagnostics: c.ParseDiagnostics,
+			Options: c.Options, Batch: c.Batch, Source: c.Source,
+			gathers: c.Gathers(), newModel: c.newModel,
+		}
+		if c.Batch != nil && c.Batch.Collisions != nil {
+			spec.Resolver().ShareCollisions(c.Batch.Collisions)
+		}
+		spec.Model().TypeBySpecification()
+		c.specification = spec
+	}
+	c.specification.failures = c.failures
+	return c.specification
 }
 
 // Resolver returns the shared resolver for this context, creating it on first

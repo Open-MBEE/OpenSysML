@@ -577,7 +577,7 @@ func TestReflectiveOwnershipAndFeaturingTypes(t *testing.T) {
 		assertReflectiveElements(t, fixture.model, child, "owningNamespace", "P::owner")
 		assertReflectiveElements(t, fixture.model, child, "featuringType", "P::owner")
 		featured := nestedSym(t, fixture.root, "P::owner::featured")
-		assertReflectiveElements(t, fixture.model, featured, "featuringType", "P::owner", "P::B")
+		assertReflectiveElements(t, fixture.model, featured, "featuringType", "P::B", "P::owner")
 		assertReflectiveElements(t, fixture.model, nestedSym(t, fixture.root, "P::A"), "owningNamespace", "P")
 	}
 }
@@ -1055,9 +1055,23 @@ func reflectiveRecordedFacts(model *Model, idx *symbols.Index, sym *symbols.Symb
 			if feature == nil {
 				continue
 			}
-			// As the interface writer records a chained end: the feature its chain reaches.
-			if chain := model.chainingFeaturesOf(feature); len(chain) > 0 {
-				feature = chain[len(chain)-1]
+			// As the interface writer records a chained end: the feature its chain reaches, and the chain it is written as.
+			if feature.Chain != nil {
+				if facts.RelatedChains == nil {
+					facts.RelatedChains = make([][]symbols.ElementRef, len(related))
+				}
+				chain := model.chainingFeaturesOf(feature)
+				facts.RelatedChains[i] = make([]symbols.ElementRef, writtenChainLength(feature))
+				for j, link := range chain {
+					if ref, found := idx.RefTo(link); found {
+						facts.RelatedChains[i][j] = ref
+					} else {
+						facts.RelatedChains[i][j] = symbols.ElementRef{FQN: model.fqnOf(link)}
+					}
+				}
+				if len(chain) > 0 {
+					feature = chain[len(chain)-1]
+				}
 			}
 			if ref, found := idx.RefTo(feature); found {
 				facts.RelatedFeatures[i] = ref

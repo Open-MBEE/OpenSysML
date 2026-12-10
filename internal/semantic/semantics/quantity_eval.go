@@ -255,7 +255,9 @@ func NegateQuantity(q Quantity) (Quantity, error) {
 	if !ok {
 		return Quantity{}, ErrQuantityOperand
 	}
-	return InUnit(num, q.Unit)
+	negated, err := InUnit(num, q.Unit)
+	negated.Computed = q.Computed
+	return negated, err
 }
 
 // CompareMagnitudes orders two commensurable quantities: -1, 0 or 1. Integer
