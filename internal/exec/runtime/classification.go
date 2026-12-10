@@ -344,13 +344,18 @@ func (ctx *Context) classifyComposed(
 	unions := ctx.model.semantics.UnioningTypes(target)
 	intersects := ctx.model.semantics.IntersectingTypes(target)
 	differences := ctx.model.semantics.DifferencingTypes(target)
-	if len(unions)+len(intersects)+len(differences) == 0 || reading[target] {
+	if len(unions)+len(intersects)+len(differences) == 0 {
 		return semantics.ClassifiesNone, false, nil
+	}
+	// As the checker reads it: a target met again through its operands adds no value, and one
+	// met again through a supertype (true) holds.
+	if throughSupertype, met := reading[target]; met {
+		return classifiesIf(throughSupertype), throughSupertype, nil
 	}
 	if reading == nil {
 		reading = make(map[*symbols.Symbol]bool)
 	}
-	reading[target] = true
+	reading[target] = false
 	defer delete(reading, target)
 
 	classifies := func(operand *symbols.Symbol) (semantics.TypeClassification, error) {
@@ -371,7 +376,12 @@ func (ctx *Context) classifyComposed(
 		}
 	}
 	// A composed type is still one of every type it specializes, as of every type it intersects.
-	for _, operand := range slices.Concat(intersects, ctx.model.semantics.DirectSupertypes(target)) {
+	operandsAgain := func() {}
+	for i, operand := range slices.Concat(intersects, ctx.model.semantics.DirectSupertypes(target)) {
+		if i == len(intersects) {
+			operandsAgain = semantics.ThroughSupertype(reading)
+			defer operandsAgain()
+		}
 		verdict, err := classifies(operand)
 		if err != nil {
 			return semantics.ClassifiesNone, true, err
@@ -383,6 +393,7 @@ func (ctx *Context) classifyComposed(
 			undecided = true
 		}
 	}
+	operandsAgain()
 	for i, operand := range differences {
 		verdict, err := classifies(operand)
 		if err != nil {

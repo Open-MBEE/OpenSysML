@@ -723,6 +723,9 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		struct HRI { feature n : RI; } struct HRU { feature n : RU; }
 		class I intersects A, B; class UI2 :> A unions I, C; feature ii : I;
 		struct HUI2 { feature n : UI2; } struct HA { feature n : A; } struct HI { feature n : I; }
+		class Sedan; class SUV; class Boat; class Vehicle unions Car, Boat;
+		class Car :> Vehicle unions Sedan, SUV; feature sedan : Sedan; feature boat : Boat;
+		struct Garage { feature v : Vehicle; } struct CarPark { feature c : Car; }
 		feature ca : CA; feature both : Both; feature flag : Boolean; `
 	diags := func(bind string) (string, []diag.Diagnostic) {
 		src := decls + `feature r = ` + bind + `; }`
@@ -743,14 +746,17 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		`new HIAB(new ABx())`, `new HIAB(abx)`, `new HDAB(new A())`, `new HUD(new A())`,
 		`new HUI(ir)`, `new HRI(ir)`, `new HRU(mi)`,
 		`new HUI2(new I())`, `new HUI2(ii)`, `new HA(new I())`, `new HA(ii)`,
+		`new CarPark(sedan)`, `new CarPark(new Sedan())`, `new Garage(sedan)`, `new Garage(new Sedan())`,
+		`new Garage(boat)`,
 	} {
 		if _, got := diags(bind); len(got) != 0 {
 			t.Errorf("%s: unexpected diagnostics: %+v", bind, got)
 		}
 	}
-	for _, d := range analyzeAll(t, "bind.kerml", decls+`feature e : A = ii; }`) {
+	const bound = `feature e : A = ii; feature w : Car = sedan; feature g : Vehicle = sedan; }`
+	for _, d := range analyzeAll(t, "bind.kerml", decls+bound) {
 		if d.Code == "binding-connector-type-conformance" {
-			t.Errorf("feature e : A = ii: unexpected diagnostic: %+v", d)
+			t.Errorf("%s: unexpected diagnostic: %+v", bound, d)
 		}
 	}
 	for _, c := range []struct{ bind, at, want string }{
@@ -780,6 +786,9 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		{`new HXU(mi)`, `mi`, "n of HXU is typed by XU; cannot bind a value of type MyInt"},
 		// A value of an intersection is one of each type it intersects, but an A alone is no I.
 		{`new HI(new A())`, `new A()`, "n of HI is typed by I; cannot bind a value of type A"},
+		// A union specializing the union that names it keeps its members, and only those.
+		{`new CarPark(boat)`, `boat`, "c of CarPark is typed by Car; cannot bind a value of type Boat"},
+		{`new CarPark(new Boat())`, `new Boat()`, "c of CarPark is typed by Car; cannot bind a value of type Boat"},
 		{`new HM(i as Num)`, `i as Num`, "n of HM is typed by MyInt; cannot bind a value of type Num"},
 	} {
 		src, got := diags(c.bind)

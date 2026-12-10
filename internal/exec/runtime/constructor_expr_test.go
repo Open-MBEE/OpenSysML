@@ -283,6 +283,38 @@ package Demo {
 	}
 }
 
+// A union specializing the union that names it keeps its members (KerML 1.1 §8.4.3): the
+// specialization restates what the unions already say, and excludes nothing.
+func TestUnionSpecializingTheUnionNamingItKeepsItsMembers(t *testing.T) {
+	ctx := libraryContextOver(t, `
+package Demo {
+	part def Sedan; part def SUV; part def Boat;
+	part def Vehicle unions Car, Boat;
+	part def Car :> Vehicle unions Sedan, SUV;
+	part def Garage { part v : Vehicle; } part def CarPark { part c : Car; }
+	part def PW { part w : Car = s; part g : Vehicle = s; }
+	part s : Sedan = new Sedan();
+}`)
+	scope := lookupOne(t, ctx.model.resolver.Index(), "Demo").Scope
+	for _, c := range []struct{ expr, want string }{
+		{`new Sedan() @ Car`, "true"}, {`new Sedan() @ Vehicle`, "true"},
+		{`new Sedan() istype Car`, "true"}, {`new Sedan() istype Vehicle`, "true"},
+		{`(new Sedan() as Car) istype Sedan`, "true"}, {`(new Sedan() as Vehicle) istype Sedan`, "true"},
+		{`new CarPark(new Sedan()).c istype Sedan`, "true"}, {`new Garage(new Sedan()).v istype Sedan`, "true"},
+		{`new CarPark(s).c istype Sedan`, "true"}, {`new PW().w istype Sedan`, "true"},
+		{`new PW().g istype Sedan`, "true"}, {`new Garage(new Boat()).v istype Boat`, "true"},
+		{`new Boat() @ Car`, "false"}, {`new Boat() as Car`, "[]"},
+	} {
+		if got, err := evalIn(t, ctx, scope, c.expr); err != nil || FormatValue(got) != c.want {
+			t.Errorf("%s = %s, %v, want %s", c.expr, FormatValue(got), err, c.want)
+		}
+	}
+	const want = "an object of Boat, to a feature typed by Car"
+	if _, err := evalIn(t, ctx, scope, `new CarPark(new Boat())`); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("new CarPark(new Boat()): got %v, want an error containing %q", err, want)
+	}
+}
+
 // A scalar is a value of an intersection when each intersected type holds it (KerML 1.1
 // §8.4.3), so a feature the intersection types takes it by constructor and by feature value.
 func TestScalarIsWrittenToAnIntersectionOfScalarSubtypes(t *testing.T) {

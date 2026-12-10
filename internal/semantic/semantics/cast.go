@@ -40,7 +40,8 @@ func (m *Model) ClassifiesDeclared(target, typ *symbols.Symbol) bool {
 }
 
 // classifiesDeclared answers ClassifiesDeclared clause by clause: any type target unions and
-// every type it intersects or specializes must classify typ; composing holds the targets being read.
+// every type it intersects or specializes must classify typ; composing holds the targets being
+// read, as classifiesComposed keeps it.
 func (m *Model) classifiesDeclared(target, typ *symbols.Symbol, composing map[*symbols.Symbol]bool) bool {
 	if target == nil || typ == nil {
 		return false
@@ -49,22 +50,28 @@ func (m *Model) classifiesDeclared(target, typ *symbols.Symbol, composing map[*s
 		return true
 	}
 	unions, intersects := m.UnioningTypes(target), m.IntersectingTypes(target)
-	if len(unions)+len(intersects) == 0 || len(m.DifferencingTypes(target)) > 1 || composing[target] {
+	if len(unions)+len(intersects) == 0 || len(m.DifferencingTypes(target)) > 1 {
 		return false
+	}
+	if throughSupertype, reading := composing[target]; reading {
+		return throughSupertype
 	}
 	if composing == nil {
 		composing = make(map[*symbols.Symbol]bool)
 	}
-	composing[target] = true
+	composing[target] = false
 	defer delete(composing, target)
 	classifies := func(operand *symbols.Symbol) bool { return m.classifiesDeclared(operand, typ, composing) }
 	fails := func(operand *symbols.Symbol) bool { return !classifies(operand) }
-	return (len(unions) == 0 || slices.ContainsFunc(unions, classifies)) &&
-		!slices.ContainsFunc(intersects, fails) && !slices.ContainsFunc(m.DirectSupertypes(target), fails)
+	if (len(unions) > 0 && !slices.ContainsFunc(unions, classifies)) || slices.ContainsFunc(intersects, fails) {
+		return false
+	}
+	defer ThroughSupertype(composing)()
+	return !slices.ContainsFunc(m.DirectSupertypes(target), fails)
 }
 
 // classifiesTypes answers ClassifiesTypes; composing holds the composed targets
-// being read, so a composition naming itself does not recur.
+// being read, as classifiesComposed keeps it.
 func (m *Model) classifiesTypes(
 	types []*symbols.Symbol, target *symbols.Symbol, composing map[*symbols.Symbol]bool,
 ) TypeClassification {
@@ -101,18 +108,29 @@ func (m *Model) classifiesTypes(
 // intersection or a difference (KerML 1.0 §8.3.3) — as those types classify: the
 // values of a union are those of any of its types, of an intersection those of
 // every type, of a difference those of the first that are none of the rest.
+//
+// composing holds the targets being read, so a composition naming itself does not recur. A
+// target met again through its own operands adds no value; one met again through a supertype
+// (true) holds, since the specialization only restates what the composition already says
+// (`class Vehicle unions Car, Boat; class Car :> Vehicle unions Sedan, SUV`).
 func (m *Model) classifiesComposed(
 	types []*symbols.Symbol, target *symbols.Symbol, composing map[*symbols.Symbol]bool,
 ) (TypeClassification, bool) {
 	unions, intersects, differences := m.UnioningTypes(target),
 		m.IntersectingTypes(target), m.DifferencingTypes(target)
-	if len(unions)+len(intersects)+len(differences) == 0 || composing[target] {
+	if len(unions)+len(intersects)+len(differences) == 0 {
+		return ClassifiesNone, false
+	}
+	if throughSupertype, reading := composing[target]; reading {
+		if throughSupertype {
+			return ClassifiesAll, true
+		}
 		return ClassifiesNone, false
 	}
 	if composing == nil {
 		composing = make(map[*symbols.Symbol]bool)
 	}
-	composing[target] = true
+	composing[target] = false
 	defer delete(composing, target)
 
 	// Every composition of a type constrains its values, so all of them must hold.
@@ -128,9 +146,27 @@ func (m *Model) classifiesComposed(
 	}
 	// A composed type is still one of every type it specializes (KerML 1.1 §8.4.3).
 	if generals := m.DirectSupertypes(target); len(generals) > 0 {
+		defer ThroughSupertype(composing)()
 		constraints = append(constraints, classifiesAll(m.classifiesEach(types, generals, composing)))
 	}
 	return classifiesAll(constraints), true
+}
+
+// ThroughSupertype marks every target being read as met again through a supertype from
+// here on, and returns the call that takes the marks back.
+func ThroughSupertype(reading map[*symbols.Symbol]bool) func() {
+	var marked []*symbols.Symbol
+	for target, through := range reading {
+		if !through {
+			reading[target] = true
+			marked = append(marked, target)
+		}
+	}
+	return func() {
+		for _, target := range marked {
+			reading[target] = false
+		}
+	}
 }
 
 // excludes reports whether target or a type it is one of the values of subtracts a
