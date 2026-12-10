@@ -132,3 +132,23 @@ func TestSendNewOfDataTypeSendsTheValue(t *testing.T) {
 	}
 	assertIntOutput(t, outputs, "got", 4)
 }
+
+// An expression feature holds a constructor position the run time binds no value to:
+// the features after it are bound by label.
+func TestConstructorPastAnExpressionFeature(t *testing.T) {
+	ctx := libraryContextOver(t, `
+package Demo {
+	private import ScalarValues::*;
+	item def Frame { attribute x : Integer; calc doubled { x * 2 } attribute y : Integer; }
+}`)
+	scope := lookupOne(t, ctx.model.resolver.Index(), "Demo").Scope
+	if got, err := evalIn(t, ctx, scope, "new Frame(x = 1, y = 3).y"); err != nil || FormatValue(got) != "3" {
+		t.Errorf("new Frame(x = 1, y = 3).y = %v, %v; want 3", FormatValue(got), err)
+	}
+	const want = "new Frame: doubled of Frame is an expression the object evaluates; a constructor cannot bind a value to it"
+	for _, expr := range []string{"new Frame(1, 2, 3)", "new Frame(x = 1, doubled = 2)"} {
+		if _, err := evalIn(t, ctx, scope, expr); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s = %v, want an error containing %q", expr, err, want)
+		}
+	}
+}

@@ -1891,8 +1891,12 @@ func (ctx *Context) carriesSlot(typ, slot *symbols.Symbol) bool {
 	})
 }
 
-// errRuntimeAnswered refuses a constructor argument binding a feature the object does not hold.
-func errRuntimeAnswered(feature string, typ *symbols.Symbol) error {
+// errRuntimeAnswered refuses a constructor argument binding slot, a feature the object does not
+// hold: an expression it evaluates, or one the run time answers (`self`). Named as written.
+func errRuntimeAnswered(feature string, slot, typ *symbols.Symbol) error {
+	if !semantics.IsShapeFeature(slot) {
+		return fmt.Errorf("%s of %s is an expression the object evaluates; a constructor cannot bind a value to it", feature, typ.Name)
+	}
 	return fmt.Errorf("%s of %s is answered by the runtime itself; a constructor cannot bind it", feature, typ.Name)
 }
 
@@ -2015,7 +2019,7 @@ func (e *EvalContext) buildTypedMessage(scope *symbols.Scope, signalType string,
 		name := fmt.Sprintf("arg%d", i+1)
 		if i < len(slots) {
 			if !e.ctx.carriesSlot(signal, slots[i]) {
-				return Message{}, fmt.Errorf("%s: %w", written, errRuntimeAnswered(slots[i].Name, signal))
+				return Message{}, fmt.Errorf("%s: %w", written, errRuntimeAnswered(slots[i].Name, slots[i], signal))
 			}
 			name = slots[i].Name
 			bound[slots[i]] = name
@@ -2066,8 +2070,8 @@ func (e *EvalContext) constructorLabel(scope *symbols.Scope, signal *symbols.Sym
 		return f.Declared == feature || f.Symbol == feature
 	})
 	if i < 0 {
-		if e.ctx.model.semantics.ConstructibleFeatureFor(signal, feature) != nil {
-			return "", errRuntimeAnswered(label, signal)
+		if slot := e.ctx.model.semantics.ConstructibleFeatureFor(signal, feature); slot != nil {
+			return "", errRuntimeAnswered(label, slot, signal)
 		}
 		return "", fmt.Errorf("%s is not a feature of %s", label, signal.Name)
 	}

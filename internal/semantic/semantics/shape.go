@@ -47,7 +47,7 @@ func (m *Model) ShapeFeatures(typ *symbols.Symbol) []ShapeFeature {
 	if cached, ok := m.shapes[typ]; ok {
 		return cached
 	}
-	out := m.shapeFeatures(typ, func(member *symbols.Symbol) bool {
+	out := m.shapeFeatures(typ, IsShapeFeature, func(member *symbols.Symbol) bool {
 		return !m.FrameFeature(member) || m.DescribesReference(typ, member)
 	})
 	if m.MemberSourcesStable(typ) && m.computingRedefinedFeatures == 0 {
@@ -57,9 +57,9 @@ func (m *Model) ShapeFeatures(typ *symbols.Symbol) []ShapeFeature {
 	return out
 }
 
-// shapeFeatures collects typ's shape features in shape order, keeping the
-// members keep admits.
-func (m *Model) shapeFeatures(typ *symbols.Symbol, keep func(*symbols.Symbol) bool) []ShapeFeature {
+// shapeFeatures collects typ's features of the kinds kind admits in shape order,
+// keeping the members keep admits.
+func (m *Model) shapeFeatures(typ *symbols.Symbol, kind, keep func(*symbols.Symbol) bool) []ShapeFeature {
 	if typ == nil {
 		return nil
 	}
@@ -71,7 +71,7 @@ func (m *Model) shapeFeatures(typ *symbols.Symbol, keep func(*symbols.Symbol) bo
 			continue
 		}
 		seen[member] = true
-		if !IsShapeFeature(member) || !keep(member) || m.VariationPointOwning(member) != nil {
+		if !kind(member) || !keep(member) || m.VariationPointOwning(member) != nil {
 			continue
 		}
 		// A parameter an action node's notation states unnamed is run from the node's lowered statement.
@@ -92,7 +92,7 @@ func (m *Model) shapeFeatures(typ *symbols.Symbol, keep func(*symbols.Symbol) bo
 	}
 	out := make([]ShapeFeature, 0, len(order))
 	for _, name := range order {
-		out = append(out, m.inheritedNamesake(typ, *byName[name], keep))
+		out = append(out, m.inheritedNamesake(typ, *byName[name], kind, keep))
 	}
 	return m.withAnonymousShapeFeatures(typ, out, keep, byName)
 }
@@ -209,12 +209,12 @@ func (m *Model) PositionalNameOf(sym *symbols.Symbol) string {
 
 // inheritedNamesake is f, or the namesake typ still inherits under f.Name when
 // a redefinition removed f's declaration (KerML 8.3.3.1.10 removeRedefinedFeatures).
-func (m *Model) inheritedNamesake(typ *symbols.Symbol, f ShapeFeature, keep func(*symbols.Symbol) bool) ShapeFeature {
+func (m *Model) inheritedNamesake(typ *symbols.Symbol, f ShapeFeature, kind, keep func(*symbols.Symbol) bool) ShapeFeature {
 	if !m.InheritanceMasked(typ, f.Symbol) {
 		return f
 	}
 	surviving, ok := m.LookupMember(typ, f.Name)
-	if !ok || surviving == nil || surviving == f.Symbol || !IsShapeFeature(surviving) || !keep(surviving) || m.NamedByNodeParameterRole(surviving) {
+	if !ok || surviving == nil || surviving == f.Symbol || !kind(surviving) || !keep(surviving) || m.NamedByNodeParameterRole(surviving) {
 		return f
 	}
 	return ShapeFeature{Name: f.Name, Symbol: surviving, Declared: surviving}
@@ -242,6 +242,20 @@ type constructorSlots struct {
 	slotOf   map[*symbols.Symbol]*symbols.Symbol
 }
 
+// holdsConstructorPosition reports whether sym is a kind of feature a positional argument
+// binds: one an object carries a value of, or an expression (KerML `bool`/`expr`, SysML `calc`).
+func holdsConstructorPosition(sym *symbols.Symbol) bool {
+	if IsShapeFeature(sym) {
+		return true
+	}
+	switch sym.Kind {
+	case symbols.SymbolCalcUsage, symbols.SymbolAnalysisCaseUsage, symbols.SymbolVerificationCaseUsage:
+		return true
+	default:
+		return false
+	}
+}
+
 // constructorSlots computes typ's constructor slots. Memoized.
 func (m *Model) constructorSlots(typ *symbols.Symbol) constructorSlots {
 	if m == nil || typ == nil || m.resolver == nil || m.resolver.Index() == nil {
@@ -261,7 +275,7 @@ func (m *Model) constructorSlots(typ *symbols.Symbol) constructorSlots {
 
 func (m *Model) computeConstructorSlots(typ *symbols.Symbol) constructorSlots {
 	var declared []*symbols.Symbol
-	for _, f := range m.shapeFeatures(typ, func(member *symbols.Symbol) bool { return symbols.VisibleOutside(member.Visibility) }) {
+	for _, f := range m.shapeFeatures(typ, holdsConstructorPosition, func(member *symbols.Symbol) bool { return symbols.VisibleOutside(member.Visibility) }) {
 		// A positional argument binds a feature a name reaches, never an anonymous one.
 		if f.Declared.DeclaresUsage() && !m.anonymousShapeMember(f.Declared) {
 			declared = append(declared, f.Declared)

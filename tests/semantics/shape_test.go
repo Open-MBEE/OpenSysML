@@ -31,7 +31,7 @@ func symbolNames(syms []*symbols.Symbol) []string {
 }
 
 // The constructible features are the public features of the type (KerML 8.3.4.8.3):
-// own then inherited, a calc holding no position, then the ones a library declares
+// own then inherited, a calc holding its position, then the ones a library declares
 // for every thing of the kind (`self`), a restated one (`subitems`) where it is restated.
 func TestConstructibleFeaturesAreThePublicFeaturesInheritedIncluded(t *testing.T) {
 	m, idx := shapeModel(t, `package T {
@@ -51,10 +51,10 @@ func TestConstructibleFeaturesAreThePublicFeaturesInheritedIncluded(t *testing.T
 	}`)
 	frame := dimensionSymbol(t, idx, "T::Frame")
 	constructible := symbolNames(m.ConstructibleFeatures(frame))
-	if got, want := constructible[:5], []string{"x", "y", "subitems", "a", "self"}; !reflect.DeepEqual(got, want) {
+	if got, want := constructible[:6], []string{"x", "doubled", "y", "subitems", "a", "self"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ConstructibleFeatures(Frame) starts %v, want %v", got, want)
 	}
-	for _, name := range []string{"doubled", "hidden", "kept"} {
+	for _, name := range []string{"hidden", "kept"} {
 		if slices.Contains(constructible, name) {
 			t.Errorf("ConstructibleFeatures(Frame) = %v, want no %s", constructible, name)
 		}
