@@ -45,7 +45,7 @@ func (cc *constraintChecker) checkW10BRedefinition(sym *symbols.Symbol) {
 			} else {
 				cc.addRedefineDiag(rel.Target, msgRedefineSameFeaturing, "redefinition-same-featuring")
 			}
-		case w10bIsEndFeature(redefined) && !w10bIsEndFeature(sym) && cc.ownedByAssociationOrConnector(sym):
+		case EndRedefinedByNone(cc.model, w10bOwningType(sym), sym, redefined):
 			cc.addRedefineDiag(rel.Target, msgRedefineEndFeature, "redefinition-not-end")
 		}
 	}
@@ -61,10 +61,10 @@ func (cc *constraintChecker) addRedefineDiag(target ast.Node, msg, code string) 
 	})
 }
 
-// ownedByAssociationOrConnector reports whether sym's owning type is an Association or a
-// Connector, the only owners a non-end redefinition of an end is reported in (KerML 1.1 §8.3.3.3.8).
-func (cc *constraintChecker) ownedByAssociationOrConnector(sym *symbols.Symbol) bool {
-	return cc.model.IsAssociationOrConnector(w10bOwningType(sym))
+// EndRedefinedByNone reports whether usage (nil when unnamed), a feature of the association or
+// connector owningType, redefines the end redefined without being one (KerML 1.1 §8.3.3.3.8).
+func EndRedefinedByNone(model *semantics.Model, owningType, usage, redefined *symbols.Symbol) bool {
+	return w10bIsEndFeature(redefined) && !w10bIsEndFeature(usage) && model.IsAssociationOrConnector(owningType)
 }
 
 // w10bIsEndFeature reports whether sym is an end feature: an `end` modifier, or

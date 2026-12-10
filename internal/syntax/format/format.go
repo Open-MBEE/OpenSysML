@@ -37,6 +37,10 @@ type Options struct {
 	// BreakStatements lays each statement of a body out on its own line; a body
 	// without statements, an expression body and an end-of-line note stay put.
 	BreakStatements bool
+	// KeptLines, when set, reports whether the caller takes 0-based source line n
+	// from the result; a comment whose first line it leaves as written re-indents
+	// against that line rather than against its formatted form.
+	KeptLines func(line int) bool
 }
 
 // DefaultOptions matches the indentation used by the models in examples/.
@@ -59,8 +63,13 @@ func Source(name string, src []byte, opts Options) ([]byte, error) {
 	if opts.IndentWidth <= 0 {
 		opts.IndentWidth = DefaultOptions.IndentWidth
 	}
-	out := (&formatter{src: src, opts: opts, nl: source.DominantNewline(src)}).run(tokenize(name, src))
-	if !sameTokens(name, src, out) {
+	toks := tokenize(name, src)
+	f := &formatter{src: src, opts: opts, nl: source.DominantNewline(src)}
+	if opts.KeptLines != nil {
+		f.lines = source.NewLineIndex(src)
+	}
+	out := f.run(toks)
+	if !sameTokens(src, toks, out, tokenize(name, out)) {
 		return src, ErrNotIdempotent
 	}
 	return out, nil
@@ -84,7 +93,8 @@ type formatter struct {
 
 	buf   bytes.Buffer
 	depth int
-	nl    string // line ending to emit
+	nl    string            // line ending to emit
+	lines *source.LineIndex // src's lines, when opts.KeptLines asks for them
 
 	atLineStart bool // nothing written on the current line yet
 	pendingNL   int  // newlines seen since the last emitted token
@@ -180,7 +190,11 @@ func (f *formatter) emit(tok lexer.Token) {
 	}
 	text := f.text(tok)
 	if !keepsLineEndings(tok.Kind) {
-		text = normalizeNewlines(text, f.nl)
+		text = source.LineBreaks(text)
+		if isBlockComment(tok.Kind) {
+			text = f.reindentComment(tok, text)
+		}
+		text = strings.ReplaceAll(text, "\n", f.nl)
 	}
 	f.buf.WriteString(text)
 
@@ -203,10 +217,64 @@ func (f *formatter) emit(tok lexer.Token) {
 	}
 	f.trackAnnotation(tok)
 	if i := strings.LastIndexByte(text, '\n'); i >= 0 {
-		// A multi-line note, block comment or string literal is emitted
-		// verbatim; the tokens after it start from wherever it ended.
+		// A multi-line string literal is emitted verbatim, a note or block
+		// comment re-indented; the tokens after it start from wherever it ended.
 		f.atLineStart = strings.TrimSpace(text[i+1:]) == ""
 	}
+}
+
+// reindentComment puts a comment's `*` lines one column in from its first line's
+// indent and shifts the others with it: white space a body drops (KerML 8.2.3.3.2).
+func (f *formatter) reindentComment(tok lexer.Token, text string) string {
+	lines := strings.Split(text, "\n")
+	if len(lines) == 1 {
+		return text
+	}
+	before := f.src[:tok.Span.Offset]
+	opener := string(before[bytes.LastIndexByte(before, '\n')+1:])
+	line := opener
+	if f.opts.KeptLines == nil || f.opts.KeptLines(f.lines.PosAt(tok.Span.Offset).Line-1) {
+		out := f.buf.Bytes()
+		line = string(out[bytes.LastIndexByte(out, '\n')+1:])
+	}
+	shift := f.column(line) - f.column(opener)
+	indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+	star := f.column(indent) + strings.IndexByte(text, '*')
+	for i, l := range lines[1:] {
+		body := strings.TrimLeft(l, source.CommentSpace)
+		col := f.column(l[:len(l)-len(body)]) + shift
+		switch {
+		case body == "":
+			lines[i+1] = ""
+			continue
+		case body[0] == '*':
+			col = star
+		}
+		lines[i+1] = f.padTo(indent, col) + body
+	}
+	return strings.Join(lines, "\n")
+}
+
+// column is the width of s at the start of a line, a tab advancing to the next
+// multiple of IndentWidth as the formatter's own tab indentation does.
+func (f *formatter) column(s string) int {
+	col := 0
+	for i, segment := range strings.Split(s, "\t") {
+		if i > 0 {
+			col += f.opts.IndentWidth - col%f.opts.IndentWidth
+		}
+		col += source.DisplayWidth(segment)
+	}
+	return col
+}
+
+// padTo pads indent, the indentation of a comment's first line, with spaces to
+// col; a line left of that indentation is indented with spaces alone.
+func (f *formatter) padTo(indent string, col int) string {
+	if w := f.column(indent); col >= w {
+		return indent + strings.Repeat(" ", col-w)
+	}
+	return strings.Repeat(" ", max(col, 0))
 }
 
 // trailingNewlines counts the line endings already at the end of the buffer; a
@@ -225,15 +293,6 @@ func (f *formatter) trailingNewlines() int {
 // a string or unrestricted name means exactly the characters between its quotes.
 func keepsLineEndings(kind lexer.Kind) bool {
 	return kind == lexer.String || kind == lexer.UnrestrictedName
-}
-
-// normalizeNewlines rewrites the line endings inside a token's own text — a
-// multi-line note or block comment, or a line comment carrying its terminator — to nl.
-func normalizeNewlines(text, nl string) string {
-	if !strings.Contains(text, "\n") {
-		return text
-	}
-	return strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\n", nl)
 }
 
 // wantSpace reports whether whitespace the author wrote before tok is kept.
@@ -323,6 +382,12 @@ func (f *formatter) atStatementStart() bool {
 // annotationKeywords open an element whose `/* */` body ends it.
 var annotationKeywords = map[string]bool{"doc": true, "comment": true, "rep": true, "language": true}
 
+// isBlockComment reports whether k can span lines and is not a literal: a
+// `/* */` comment or a `//* */` note.
+func isBlockComment(k lexer.Kind) bool {
+	return k == lexer.RegularComment || k == lexer.MLNote
+}
+
 func isComment(k lexer.Kind) bool {
 	switch k {
 	case lexer.SLNote, lexer.MLNote, lexer.RegularComment:
@@ -390,39 +455,53 @@ func (f *formatter) text(tok lexer.Token) string {
 
 // sameTokens reports whether before and after lex to the same sequence of
 // non-whitespace tokens with the same text: the formatter's safety net.
-func sameTokens(name string, before, after []byte) bool {
-	a, b := significant(name, before), significant(name, after)
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
+func sameTokens(before []byte, beforeToks []lexer.Token, after []byte, afterToks []lexer.Token) bool {
+	i, j := nextSignificant(beforeToks, 0), nextSignificant(afterToks, 0)
+	for i < len(beforeToks) && j < len(afterToks) {
+		a, b := beforeToks[i], afterToks[j]
+		if a.Kind != b.Kind || !sameText(a.Kind, before[a.Span.Offset:a.Span.End()], after[b.Span.Offset:b.Span.End()]) {
 			return false
 		}
+		i, j = nextSignificant(beforeToks, i+1), nextSignificant(afterToks, j+1)
 	}
-	return true
+	return i == len(beforeToks) && j == len(afterToks)
 }
 
-func significant(name string, src []byte) []string {
-	toks := tokenize(name, src)
-	out := make([]string, 0, len(toks))
-	for _, tok := range toks {
-		if tok.Kind == lexer.Whitespace {
-			continue
-		}
-		// Compared with line endings normalized, since emitting the document's
-		// dominant ending is an intended rewrite — except inside a literal,
-		// whose line endings are its value.
-		text := string(src[tok.Span.Offset:tok.Span.End()])
-		if !keepsLineEndings(tok.Kind) {
-			text = normalizeNewlines(text, "\n")
-		}
-		if tok.Kind == lexer.SLNote {
-			// A line comment's text includes its terminating newline, which
-			// the formatter supplies when the file did not end with one.
-			text = strings.TrimSuffix(text, "\n")
-		}
-		out = append(out, tok.Kind.String()+" "+text)
+// nextSignificant is the index of the first non-whitespace token at or after i.
+func nextSignificant(toks []lexer.Token, i int) int {
+	for i < len(toks) && toks[i].Kind == lexer.Whitespace {
+		i++
 	}
-	return out
+	return i
+}
+
+// sameText compares two tokens' text with line endings normalized, since emitting the document's
+// dominant ending is an intended rewrite — except inside a literal, whose line endings are its value.
+func sameText(kind lexer.Kind, a, b []byte) bool {
+	if bytes.Equal(a, b) {
+		return true
+	}
+	if keepsLineEndings(kind) {
+		return false
+	}
+	x, y := source.LineBreaks(string(a)), source.LineBreaks(string(b))
+	switch {
+	case kind == lexer.SLNote:
+		// A line comment's text includes its terminating newline, which
+		// the formatter supplies when the file did not end with one.
+		x, y = strings.TrimSuffix(x, "\n"), strings.TrimSuffix(y, "\n")
+	case isBlockComment(kind):
+		x, y = dropLineIndents(x), dropLineIndents(y)
+	}
+	return x == y
+}
+
+// dropLineIndents is a comment's text, its line endings spelled `\n`, with the
+// white space opening each line but its first removed: what reindentComment rewrites.
+func dropLineIndents(text string) string {
+	lines := strings.Split(text, "\n")
+	for i := 1; i < len(lines); i++ {
+		lines[i] = strings.TrimLeft(lines[i], source.CommentSpace)
+	}
+	return strings.Join(lines, "\n")
 }

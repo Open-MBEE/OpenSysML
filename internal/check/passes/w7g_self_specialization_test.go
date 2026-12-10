@@ -30,3 +30,19 @@ func TestW7GRedefiningAnInheritedFeatureIsNotACycle(t *testing.T) {
 		}
 	}
 }
+
+// A usage with no name of its own borrows the name of the feature it redefines, so a subsetting
+// spelling that name targets the feature, not the usage: the pilot accepts each of these.
+func TestW7GSubsettingTheFeatureAnUnnamedUsageRedefinesIsNotACycle(t *testing.T) {
+	const flows = "action a { out o : F; } action b { in i : F; } "
+	for _, src := range []string{
+		"package U { item def F; part def P { item q : F; part x { item :>> q :> q; } } }",
+		"package U { item def F; part def P { item q : F; part x { item :> q :>> q; } } }",
+		"package U { item def F; part def P { item q : F; " + flows + "flow f of :> q redefines q from a.o to b.i; } }",
+		"package U { item def F; part def P { item q : F; " + flows + "flow f of :>> q :> q : F from a.o to b.i; } }",
+	} {
+		if diags := constraintDiags(t, src); len(diags) != 0 {
+			t.Errorf("unexpected diagnostics for %q: %v", src, diags)
+		}
+	}
+}

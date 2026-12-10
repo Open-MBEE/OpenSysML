@@ -507,7 +507,7 @@ func (s *SymbolIDs) implicitMembershipID(rel *symbols.ImplicitRelationship, doc 
 		if !ok {
 			return "", false
 		}
-		return base + filterMembershipSuffix, true
+		return base + filterMembershipSuffixAt(rel.Member.Expr.Index), true
 	}
 	if node, ok := semantics.SubactionMemberOf(rel.Owner, rel.Member); ok {
 		// An action a subaction performs is owned through the member written as the membership.
@@ -642,14 +642,14 @@ func (s *SymbolIDs) expressionID(sym *symbols.Symbol) (string, bool) {
 		// The wrapper's referent is the condition, minted off the wrapper (changeArgument).
 		return s.partID(owner, "change")
 	case symbols.ExpressionChainFeature, symbols.ExpressionOperand:
-		if sym.Expr.Slot == "filter" && owner.Implicit != nil && semantics.IsFilterPackage(owner.Implicit.Owner) {
+		if owner.Implicit != nil && semantics.IsFilterPackage(owner.Implicit.Owner) {
 			// A filter package's condition is minted off the import written with the filter.
 			filtered := s.model.FilterPackageImport(owner.Implicit.Owner)
 			base, ok := s.of(filtered)
 			if !ok {
 				return "", false
 			}
-			return rdf.ExpressionNodeID(base, xFilter), true
+			return rdf.ExpressionNodeID(base, sym.Expr.Slot), true
 		}
 		return s.partID(owner, sym.Expr.Slot)
 	case symbols.ExpressionAccess:
@@ -684,7 +684,11 @@ func (s *SymbolIDs) expressionID(sym *symbols.Symbol) (string, bool) {
 		// A transition's link parameters are minted at linkparam and triggerparam (transitionHeadMembers).
 		return s.partID(owner, []string{"linkparam", "triggerparam"}[sym.Expr.Index])
 	case symbols.ExpressionTriggerAction:
-		// The trigger's accept is minted as the transition's `@trigger` member (encodeTrigger).
+		// The trigger's accept is minted as the transition's `@trigger` member (encodeTrigger), off the
+		// transition's qualified name whatever id the transition declares.
+		if element, _, ok := s.ids.OfExpressionPart(doc, owner.Decl, "trigger"); ok && element != "" {
+			return element, true
+		}
 		if base, ok := s.of(owner); ok {
 			return base + encodedSegment(naming.TriggerSegment), true
 		}
@@ -694,7 +698,11 @@ func (s *SymbolIDs) expressionID(sym *symbols.Symbol) (string, bool) {
 			return s.partID(owner, slot)
 		}
 		if owner.Kind == symbols.SymbolSendActionUsage {
-			// A send's argument parameter is its unnamed member at the argument's position (encodeSendArguments).
+			// A send's argument parameter is its unnamed member at the argument's position, minted off the
+			// send's qualified name whatever id the send declares (encodeSendArguments).
+			if id, ok := s.ids.OfPositionalMember(doc, owner.Decl, sym.Expr.Index); ok {
+				return id, true
+			}
 			base, ok := s.of(owner)
 			if !ok {
 				return "", false
@@ -760,7 +768,9 @@ func (s *SymbolIDs) declaredExpressionID(sym, owner *symbols.Symbol) (string, bo
 
 // partID is the id of the part the conversion mints at slot under owner.
 func (s *SymbolIDs) partID(owner *symbols.Symbol, slot string) (string, bool) {
-	if element, _, ok := s.ids.OfExpressionPart(owner.DocName, owner.Decl, slot); ok && element != "" {
+	// A change wrapper shares its node with the trigger it is the argument of, whose parts that node records.
+	wrapper := owner.Expr != nil && owner.Expr.Role == symbols.ExpressionChangeWrapper
+	if element, _, ok := s.ids.OfExpressionPart(owner.DocName, owner.Decl, slot); ok && element != "" && !wrapper {
 		return element, true
 	}
 	if owner.Expr != nil && owner.Expr.Role == symbols.ExpressionBody && owner.Expr.Owner != nil {

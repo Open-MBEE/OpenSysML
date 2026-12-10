@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { RenderEdge, RenderNode, RenderPoint, RenderResult } from "../protocol";
 import { AUTO_LAYOUT_LIMIT, autoLayout, type AutoLayout } from "./autolayout";
-import { GAP, labelSize, layoutCanvas, portFace, type Box } from "./layout";
+import { GAP, labelSize, layoutCanvas, movedNode, nodeExtent, overridesOf, portFace, type Box } from "./layout";
 
 const origin = { uri: "file:///m.sysml", range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }, digest: "d0" };
 
@@ -364,4 +364,174 @@ test("autoLayout lays an unplaced sibling out clear of a stated box, not of the 
   assert.deepEqual(a.box, { x: 10, y: 10, width: 300, height: 200 });
   assert.ok(disjoint(a.box, b.box), `b at ${JSON.stringify(b.box)} overlaps a at ${JSON.stringify(a.box)}`);
   assert.equal(canvas.nodes.get("inner")!.clipped, false);
+});
+
+// A tree whose root owns nested members beside a second root, as a view draws an exposed
+// element with what another expose admits: every box stays out of the boxes it is not nested in.
+{
+  const comment = (id: string, name: string, parent?: string): RenderNode =>
+    node(id, name, { kind: "comment", shape: "note", parent });
+  const cases: Array<{ name: string; nodes: RenderNode[]; edges: RenderEdge[] }> = [
+    {
+      name: "an attribute beside a part nesting parts",
+      nodes: [
+        node("z", "A::z"),
+        node("zp", "zp", { parent: "z" }),
+        node("zpp", "zpp", { parent: "zp" }),
+        node("dp", "dp", { parent: "z", inherited: true }),
+        node("a2", "A::y::a2", { kind: "attribute" }),
+      ],
+      edges: [
+        edge("z", "zp", { kind: "composition" }),
+        edge("z", "dp", { kind: "composition" }),
+        edge("zp", "zpp", { kind: "composition" }),
+      ],
+    },
+    {
+      name: "a comment beside a part nesting annotated parts",
+      nodes: [
+        node("z", "A::z"),
+        node("za", "za", { kind: "attribute", parent: "z" }),
+        comment("cza", "cza", "za"),
+        node("zp", "zp", { parent: "z" }),
+        node("zpp", "zpp", { parent: "zp" }),
+        comment("czpp", "czpp", "zpp"),
+        comment("czp", "czp", "zp"),
+        node("zpdoc", "", { kind: "doc", shape: "note", parent: "zp" }),
+        node("dp", "dp", { parent: "z", inherited: true }),
+        comment("cdp", "cdp", "dp"),
+        comment("cz", "cz", "z"),
+        comment("cy", "A::y::cy"),
+      ],
+      edges: [
+        edge("z", "za", { kind: "reference" }),
+        edge("z", "zp", { kind: "composition" }),
+        edge("z", "dp", { kind: "composition" }),
+        edge("cz", "z", { kind: "anchor" }),
+        edge("cza", "za", { kind: "anchor" }),
+        edge("zp", "zpp", { kind: "composition" }),
+        edge("czp", "zp", { kind: "anchor" }),
+        edge("zpdoc", "zp", { kind: "anchor" }),
+        edge("czpp", "zpp", { kind: "anchor" }),
+        edge("cdp", "dp", { kind: "anchor" }),
+      ],
+    },
+  ];
+  for (const { name, nodes, edges } of cases) {
+    test(`autoLayout keeps a tree's root clear of another root's container and its members: ${name}`, async () => {
+      const result = rendering(nodes, edges);
+      const laid = await autoLayout(result);
+      assert.ok(laid, name);
+      const drawn = layoutCanvas(result, {}, laid).nodes;
+      const ancestors = (id: string): Set<string> => {
+        const up = new Set<string>();
+        for (let at = drawn.get(id)?.parent; at !== undefined; at = at.parent) {
+          up.add(at.node.id);
+        }
+        return up;
+      };
+      for (const a of nodes) {
+        const box = drawn.get(a.id)!.box;
+        for (const b of nodes) {
+          if (a.id === b.id) {
+            continue;
+          }
+          const other = drawn.get(b.id)!.box;
+          if (ancestors(a.id).has(b.id)) {
+            const inside =
+              box.x >= other.x && box.y >= other.y && box.x + box.width <= other.x + other.width && box.y + box.height <= other.y + other.height;
+            assert.ok(inside, `${name}: ${a.name} ${JSON.stringify(box)} lies outside ${b.name} ${JSON.stringify(other)}, which owns it`);
+          } else if (!ancestors(b.id).has(a.id)) {
+            assert.ok(disjoint(box, other), `${name}: ${a.name} ${JSON.stringify(box)} overlaps ${b.name} ${JSON.stringify(other)}`);
+          }
+        }
+      }
+    });
+  }
+}
+
+test("autoLayout keeps the name of a member's unconnected port inside the member's owner", async () => {
+  const result = rendering(
+    [
+      node("descender", "Lander::descender"),
+      node("tank", "tank", { parent: "descender", inherited: true }),
+      node("capacity", "capacity", { kind: "attribute", parent: "tank", inherited: true }),
+      node("outlet", "outlet", { kind: "port", parent: "tank", inherited: true }),
+      node("antenna", "antenna", { parent: "descender", ports: [{ id: "downlink", name: "downlink" }] }),
+    ],
+    [edge("descender", "tank", { kind: "composition" }), edge("descender", "antenna", { kind: "composition" })],
+  );
+  const laid = await autoLayout(result);
+  assert.ok(laid);
+  const drawn = layoutCanvas(result, {}, laid).nodes;
+  const owner = drawn.get("descender")!.box;
+  // The tank's port is a pin snapped to its border, the antenna's a port of its own.
+  assert.ok(drawn.get("outlet")!.snapped, "the outlet is a pin on the tank's border");
+  assert.equal(drawn.get("antenna")!.ports.length, 1);
+  for (const id of ["outlet", "antenna"]) {
+    const reach = nodeExtent(drawn.get(id)!);
+    assert.ok(
+      reach.y + reach.height < owner.y + owner.height,
+      `${id}'s port name reaches ${reach.y + reach.height}, past its owner's border at ${owner.y + owner.height}`,
+    );
+  }
+});
+
+test("a member of a box of stated size is drawn where it fits without room for a port's name", async () => {
+  const result = rendering([
+    node("outer", "outer", { x: 40, y: 40, width: 160, height: 178 }),
+    node("inner", "inner", { parent: "outer" }),
+    node("leaf", "leaf", { parent: "inner", ports: [{ id: "p", name: "p" }] }),
+  ]);
+  const laid = await autoLayout(result);
+  assert.ok(laid);
+  const drawn = layoutCanvas(result, {}, laid).nodes;
+  for (const id of ["inner", "leaf"]) {
+    assert.equal(drawn.get(id)!.clipped, false, `${id} is drawn`);
+  }
+});
+
+test("a drag's preview keeps a framed view's canvas where it is while the node stays inside it", async () => {
+  const result = rendering([node("a", "a"), node("b", "b")], [], {
+    frame: { name: "V::v", exposes: ["expose A::a", "expose A::b"] },
+  });
+  const laid = await autoLayout(result);
+  assert.ok(laid);
+  const layout = layoutCanvas(result, {}, laid);
+  const top = layout.nodes.get("a")!.box.y;
+  assert.ok(top > 1, "the dragged node has room above it on the canvas");
+  for (const dy of [-1, 1 - top]) {
+    const moved = overridesOf(movedNode(layout, "a", 0, dy)!);
+    assert.deepEqual(
+      layoutCanvas(result, { ...moved, held: layout }, laid).origin,
+      layout.origin,
+      `a drag of ${dy} moves the canvas under the pointer`,
+    );
+    assert.ok(layoutCanvas(result, moved, laid).origin.y < layout.origin.y, "the dropped node's canvas has the frame's band above it");
+  }
+});
+
+test("a port node with pins of its own is drawn as a box, so a connector to its pin has an end to reach", async () => {
+  const result = rendering(
+    [
+      node("a", "a"),
+      node("p", "p", { kind: "port", parent: "a", ports: [{ id: "p.q", name: "q", inherited: true }] }),
+      node("b", "b"),
+      node("r", "r", { kind: "port", parent: "b" }),
+    ],
+    [edge("p", "r", { fromPort: "p.q" })],
+    { kind: "interconnection" },
+  );
+  for (const laid of [await autoLayout(result), undefined]) {
+    const canvas = layoutCanvas(result, {}, laid);
+    const p = canvas.nodes.get("p")!;
+    assert.equal(p.snapped, undefined, "p holds a pin, so it is no pin itself");
+    assert.deepEqual(p.ports.map(({ port }) => port.id), ["p.q"]);
+    const a = canvas.nodes.get("a")!.box;
+    assert.ok(
+      p.box.x >= a.x && p.box.y >= a.y && p.box.x + p.box.width <= a.x + a.width && p.box.y + p.box.height <= a.y + a.height,
+      "p's box lies inside a",
+    );
+    assert.ok(canvas.nodes.get("r")!.snapped, "r, a port with nothing of its own, stays a pin");
+  }
 });

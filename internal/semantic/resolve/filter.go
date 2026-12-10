@@ -78,9 +78,8 @@ func (r *Resolver) namespaceFilters(scope *symbols.Scope) []symbols.ElementFilte
 	return filters
 }
 
-// inheritedViewConditions are the `filter` members of the views the view owning
-// scope specializes or is typed by: what a view exposes has to satisfy the
-// conditions of its definition too (SysML v2 7.24.2).
+// inheritedViewConditions are the `filter` members of the views the view owning scope
+// specializes or is typed by, which what it exposes has to satisfy too (SysML v2 7.26.2).
 func (r *Resolver) inheritedViewConditions(scope *symbols.Scope) []symbols.ElementFilter {
 	if scope == nil || !isViewSymbol(scope.Owner()) {
 		return nil
@@ -290,17 +289,15 @@ func (r *Resolver) MembersNamedIn(scope *symbols.Scope, ns *symbols.Symbol, name
 	return out
 }
 
-// namesLeftToLookup lists the names below ns only name lookup reads: those the index
-// holds candidates for, and of what the index registers nothing for, those a named
-// import of ns brings, and where a recursive import or one of
-// an inheritable namespace reaches ns, those any import brings.
+// namesLeftToLookup lists the names below ns only name lookup reads: the index's candidates, those a named import
+// of ns brings, and those any import brings where a recursive, inheriting or named import reaches ns.
 func (r *Resolver) namesLeftToLookup(ns *symbols.Symbol) []string {
 	fqn := r.idx.GetFQN(ns)
 	names := r.idx.NamesLeftToLookup(fqn)
 	if ns.Scope == nil {
 		return names
 	}
-	reached := r.idx.ReachesRecursiveImport(fqn) || r.idx.ReachesInheritedTarget(fqn)
+	reached := r.idx.ReachesRecursiveImport(fqn) || r.idx.ReachesInheritedTarget(fqn) || r.idx.ImportsNamedImporter(fqn)
 	for _, imp := range ns.Scope.Imports() {
 		if !reached && imp.Kind != ast.ImportMembership {
 			continue
@@ -712,37 +709,45 @@ func (r *Resolver) ownsMember(target, sym *symbols.Symbol) bool {
 // ViewExposureConditions returns the view's own and inherited filters and the
 // filter clauses on each expose those views state.
 func (r *Resolver) ViewExposureConditions(view *symbols.Symbol) []symbols.ElementFilter {
-	if view == nil || !isViewSymbol(view) {
-		return nil
-	}
-	conditions := append([]symbols.ElementFilter{}, r.viewOwnConditions(view)...)
-	conditions = appendConditions(conditions, r.inheritedViewConditions(view.Scope))
-	provider, ok := r.model.(supertypeProvider)
-	if !ok {
-		for _, imp := range exposesInView(view.Decl) {
-			conditions = appendExposeFilter(conditions, view.Scope, imp)
+	conditions, exposes := r.ViewExposureFilters(view)
+	for _, filter := range exposes {
+		if !statesCondition(conditions, filter) {
+			conditions = append(conditions, filter)
 		}
-		return conditions
-	}
-	seen := map[*symbols.Symbol]bool{view: true}
-	queue := provider.DirectSupertypes(view)
-	for len(queue) != 0 {
-		super := queue[0]
-		queue = queue[1:]
-		if super == nil || seen[super] || !isViewSymbol(super) {
-			continue
-		}
-		seen[super] = true
-		conditions = appendConditions(conditions, r.viewOwnConditions(super))
-		for _, imp := range exposesInView(super.Decl) {
-			conditions = appendExposeFilter(conditions, super.Scope, imp)
-		}
-		queue = append(queue, provider.DirectSupertypes(super)...)
-	}
-	for _, imp := range exposesInView(view.Decl) {
-		conditions = appendExposeFilter(conditions, view.Scope, imp)
 	}
 	return conditions
+}
+
+// ViewExposureFilters returns the filters of the view's and its supertypes'
+// bodies, and apart from them the filter clause of each of their exposes.
+func (r *Resolver) ViewExposureFilters(view *symbols.Symbol) (conditions, exposes []symbols.ElementFilter) {
+	if view == nil || !isViewSymbol(view) {
+		return nil, nil
+	}
+	conditions = append([]symbols.ElementFilter{}, r.viewOwnConditions(view)...)
+	conditions = appendConditions(conditions, r.inheritedViewConditions(view.Scope))
+	expose := func(of *symbols.Symbol) {
+		for _, imp := range exposesInView(of.Decl) {
+			exposes = appendExposeFilter(exposes, of.Scope, imp)
+		}
+	}
+	if provider, ok := r.model.(supertypeProvider); ok {
+		seen := map[*symbols.Symbol]bool{view: true}
+		queue := provider.DirectSupertypes(view)
+		for len(queue) != 0 {
+			super := queue[0]
+			queue = queue[1:]
+			if super == nil || seen[super] || !isViewSymbol(super) {
+				continue
+			}
+			seen[super] = true
+			conditions = appendConditions(conditions, r.viewOwnConditions(super))
+			expose(super)
+			queue = append(queue, provider.DirectSupertypes(super)...)
+		}
+	}
+	expose(view)
+	return conditions, exposes
 }
 
 func appendExposeFilter(conditions []symbols.ElementFilter, scope *symbols.Scope, imp *ast.Import) []symbols.ElementFilter {

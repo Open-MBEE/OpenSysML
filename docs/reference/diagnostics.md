@@ -461,7 +461,9 @@ Specification: SysML v2 §7.3.2 and the pilot's validateLibraryPackageNotStandar
 
 **warning** · Name resolution · a root namespace named like a standard library package
 
-A top-level package of the model has the name of a standard library package (`Base`, `ScalarValues` …), so qualified names starting with it may resolve to the library rather than to the model, depending on which is imported. Rename the package, or qualify the references that are meant for the model's package.
+A top-level package of the model has the name of a standard library package (`Base`, `ScalarValues` …), which the global namespace always holds too. Here the loaded declaration is the one a name starting with it resolves to wherever no nearer name (declared, imported or inherited) answers first, as for any top-level name, so a reference meant for the library's package no longer reaches it. Where two loaded documents declare the name, the first registered is the one read, and the warning on the other names it. The specification allows the two declarations but does not recommend them, and leaves which one a name resolves to undetermined, so another tool may read the library's. Rename the package unless it is meant to take the library's place; for a package, the `library-replaced` notice names the library file it replaces.
+
+Specification: KerML 1.0 §8.2.3.5.4 (more than one global membership of a name), §10.3 (same-named top-level elements are allowed, not recommended) and SysML v2 §7.5.5 (the global namespace always holds the model libraries)
 
 #### `name-conflict`
 
@@ -1022,6 +1024,7 @@ Specification: SysML v2 validatePortUsageIsReference
 | [`only-one-subject`](#only-one-subject) | error | a requirement or case with more than one subject |
 | [`only-one-view-rendering`](#only-one-view-rendering) | error | a view with more than one rendering |
 | [`parallel-state-transition`](#parallel-state-transition) | error | a transition or succession between the direct substates of a parallel state |
+| [`parameter-redefinition-type-conflict`](#parameter-redefinition-type-conflict) | error | a calculation parameter typed apart from the parameter it redefines |
 | [`port-conjugation`](#port-conjugation) | warning | an interface joining two ports whose directed features are not conjugate |
 | [`portion-owner`](#portion-owner) | error | a portion (snapshot or timeslice) owned by a non-occurrence |
 | [`redefinition-direction-conformance`](#redefinition-direction-conformance) | error | a redefining feature whose direction does not fit the redefined one |
@@ -1063,6 +1066,7 @@ Specification: SysML v2 validatePortUsageIsReference
 | [`variation-member-not-variant`](#variation-member-not-variant) | error | a variation owning a usage that is no variant |
 | [`variation-specialization`](#variation-specialization) | error | a variation specializing another variation |
 | [`verification-owning-type`](#verification-owning-type) | error | `verify` outside the objective of a verification case |
+| [`view-connection-context`](#view-connection-context) | warning | a ConnectionContext annotation that follows no connection |
 | [`view-satisfy-viewpoint`](#view-satisfy-viewpoint) | error | `satisfy` in a view body naming no viewpoint |
 
 #### `accepter-source-not-state`
@@ -1649,6 +1653,12 @@ The direct substates of a `parallel` state run concurrently, so no transition or
 
 Specification: SysML v2 validateStateDefinitionParallelSubactions and validateStateUsageParallelSubactions
 
+#### `parameter-redefinition-type-conflict`
+
+**error** · Constraints · a calculation parameter typed apart from the parameter it redefines
+
+A parameter of a calculation redefines the parameter it names with `:>>` and the parameter at its own position in every general. When its type and the redefined parameter's are unrelated, neither a specialization of the other nor a union the other is an alternative of, no argument fits both and a call fails when it runs. Give the parameter a type related to the redefined one's, or leave it untyped to take that one.
+
 #### `port-conjugation`
 
 **warning** · Constraints · an interface joining two ports whose directed features are not conjugate
@@ -1973,13 +1983,21 @@ A requirement verification belongs in the objective of a verification case defin
 
 Specification: SysML v2 validateRequirementVerificationMembershipOwningType
 
+#### `view-connection-context`
+
+**warning** · Constraints · a ConnectionContext annotation that follows no connection
+
+`OpenSysMLRenderings::ConnectionContext` makes the interconnection view whose body it sits in also draw what its exposed elements are connected to. This one annotates something that is no view, sits outside the view's body or sits in a view that is rendered as another kind, so the view draws only what it exposes. State it in the body of an interconnection view.
+
+Specification: OpenSysML renderings library
+
 #### `view-satisfy-viewpoint`
 
 **error** · Constraints · `satisfy` in a view body naming no viewpoint
 
 A view satisfies viewpoints, which frame the concerns it is to address; the element named is a requirement or something else. Name a viewpoint usage.
 
-Specification: SysML v2 §7.24 (views satisfy viewpoints)
+Specification: SysML v2 §7.26 (views satisfy viewpoints)
 
 ### Lints
 
@@ -2359,12 +2377,19 @@ Specification: OpenSysML DocumentQueries library
 | Code | Severity | Summary |
 |------|----------|---------|
 | [`library-declared-twice`](#library-declared-twice) | warning | a library package declared by more than one document of the workspace |
+| [`library-replaced`](#library-replaced) | info | a root package of a loaded document that replaces a library package of its name |
 
 #### `library-declared-twice`
 
 **warning** · Workspace · a library package declared by more than one document of the workspace
 
-Two documents the workspace loads declare the same `library package`: two copies of the standard library under the workspace folder or the library path, a copy of a standard library file beside the bundled one, or a user library vendored twice. Every reference to the package resolves to one copy — the first the index registered, which the message names — and the other is unused, so edits to it change nothing; a filtered view or a metaclass lookup reading the duplicated declarations sees both. Reported once per pair of trees the copies lie in, on the first file of the unused copy; for copies on the library path, the locations are relative to `OPENSYSML_LIBRARY_PATH`, which the message names. Remove the unused copy, or point `OPENSYSML_LIBRARY_PATH` at one tree.
+Two documents the workspace loads declare the same `library package`: two copies of the standard library under the workspace folder or the library path, a copy of a standard library file on the library path beside the bundled one, or a user library vendored twice. Every reference to the package resolves to one copy — the first the index registered, which the message names — and the other is unused, so edits to it change nothing; a filtered view or a metaclass lookup reading the duplicated declarations sees both. Reported once per pair of trees the copies lie in, on the first file of the unused copy; for copies on the library path, the locations are relative to `OPENSYSML_LIBRARY_PATH`, which the message names. Remove the unused copy, or point `OPENSYSML_LIBRARY_PATH` at one tree. A loaded `library package` under the name of a bundled one is not this: it replaces the bundled package, which `library-replaced` reports. Where a loaded package replaces a library package that the library path declares twice, the warning says that neither copy is read.
+
+#### `library-replaced`
+
+**info** · Workspace · a root package of a loaded document that replaces a library package of its name
+
+A document the workspace loads declares a root package under the name of a package of the library: a development copy of a bundled library file, or a package that happens to share the name. Every name the loaded documents state — an import, a typing, a query's `Named` — resolves to the loaded package, and the library's is not read, so a check that passes says nothing of the library's copy. The message names the library file and says whether the text of the loaded file is identical to it or differs from it, by a digest of the two texts. A file of an installed project the loaded projects use is the copy a usage asks for, and is not reported. Reported on each other such package, as information: it fails no run, `-warnings-as-errors` included, and `-quiet` leaves it out. Two loaded documents declaring the package are still two declarations, which a qualified name is ambiguous between. Load the document only where its copy is the one meant, or rename the package.
 
 ### Runtime
 
@@ -2376,6 +2401,9 @@ Two documents the workspace loads declare the same `library package`: two copies
 | [`action-step-order-open`](#action-step-order-open) | warning | a succession that does not order a step's repetitions |
 | [`action-step-order-unsatisfiable`](#action-step-order-unsatisfiable) | warning | succession multiplicities that exclude the step's count |
 | [`choice-point`](#choice-point) | warning | a run that chose among several enabled transitions or successions |
+| [`graph-depth-bound`](#graph-depth-bound) | warning | an instance graph cut at its depth bound |
+| [`graph-object-bound`](#graph-object-bound) | warning | an instance graph cut short at its object bound |
+| [`graph-recursive-type`](#graph-recursive-type) | warning | an instance graph stopped where a type contains its own kind |
 | [`guard-unevaluable`](#guard-unevaluable) | warning | a guard the run could not evaluate |
 | [`random-draw`](#random-draw) | warning | a run that drew a random value |
 | [`runtime.materialize`](#runtimematerialize) | error | a feature value the run could not materialize |
@@ -2418,6 +2446,24 @@ The multiplicities written on the successions into and out of a repeated step ad
 **warning** · Runtime · a run that chose among several enabled transitions or successions
 
 Several transitions or successions were enabled at once and the model does not say which to take; the run took the one the message names. Add guards that make the choice, or accept the recorded choice.
+
+#### `graph-depth-bound`
+
+**warning** · Runtime · an instance graph cut at its depth bound
+
+The graph of an instantiated object nests deeper than one answer expands, so the feature values of the deepest objects name objects by ids the answer does not hold; the message counts them and names the first references left out. In the REPL, `%features <object> all json` or `depth <n>` reads deeper; over the API, instantiate the nested part.
+
+#### `graph-object-bound`
+
+**warning** · Runtime · an instance graph cut short at its object bound
+
+The graph of an instantiated object holds more objects than one answer serializes, so some feature values name an object by an id the answer does not hold; the message counts them and names the first references left out. In the REPL, `%features <object> all json` writes the whole graph; over the API, instantiate a smaller part of the model.
+
+#### `graph-recursive-type`
+
+**warning** · Runtime · an instance graph stopped where a type contains its own kind
+
+A part whose type is already on the path from the root is not expanded, since a type that contains its own kind has no last object; its feature value names it by an id the answer does not hold, and the message names each such reference. No bound lifts this stop; read on from the reference (`%features <object>.<path>`).
 
 #### `guard-unevaluable`
 

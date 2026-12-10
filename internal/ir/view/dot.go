@@ -86,8 +86,8 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	if err := options.Compartments.check(); err != nil {
 		return "", err
 	}
-	r = r.showing(options.Show)
-	direction := options.Direction
+	r = r.sharingRoles(options.Roles).showing(options.Show)
+	direction := r.flow(options.Direction)
 	if direction == "" && r.Kind == KindCase {
 		direction = DirectionLeftRight
 	}
@@ -139,8 +139,17 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 		w.writeFrameCompartments(r, edges)
 		b.WriteString("  }\n")
 	}
+	order := r.rankOrder()
 	for _, edge := range edges {
-		w.writeEdge(edge, w.dotEdgeAttributes(edge))
+		attrs := w.dotEdgeAttributes(edge)
+		if len(w.rankLinks) > 0 && order.against(edge.From, edge.To) {
+			// An edge against the ranks ranks nothing, or it would undo the rank links.
+			attrs = append(attrs, "constraint=false")
+		}
+		w.writeEdge(edge, attrs)
+	}
+	for _, link := range w.rankLinks {
+		w.writeEdge(Edge{From: link.From, To: link.To}, []string{"style=invis"})
 	}
 	w.writeAnchors(w.notes, edges)
 	b.WriteString("}\n")
@@ -194,6 +203,18 @@ func (w *dotWriter) settleEdges(r *Rendering, unplaced Unplaced) []Edge {
 		if len(edge.Route) == 1 {
 			p := edge.Route[0]
 			w.notices = append(w.notices, fmt.Sprintf("route of %s->%s is one waypoint, (%s, %s); a line needs two", edge.From, edge.To, formatCoord(p.X), formatCoord(p.Y)))
+		}
+	}
+	if !w.placement.positioned() {
+		// A positioned drawing pins every node; only one Graphviz lays out is ranked.
+		for _, link := range r.rankLinks() {
+			if !w.draws(link.From) || !w.draws(link.To) {
+				continue
+			}
+			w.rankLinks = append(w.rankLinks, link)
+			if w.clipped(link.From, link.To) || w.clipped(link.To, link.From) {
+				w.compound = true
+			}
 		}
 	}
 	return edges
@@ -618,6 +639,7 @@ type dotWriter struct {
 	clusters        map[string]bool         // node IDs drawn as clusters
 	enclosing       map[string][]string     // node ID -> the cluster IDs around it
 	compound        bool                    // an edge is clipped at a cluster
+	rankLinks       []rankLink              // the unseen edges ranking siblings
 	lines           Lines                   // the edge routing asked for
 	canvas          *Canvas                 // the surface positions are flipped against
 	placement       *placement              // which nodes have a place, shared with every form
@@ -732,9 +754,8 @@ func (s dotSkin) rounded(kind string) bool {
 	return !isDefinitionKind(kind)
 }
 
-// dotStyleAttributes is what a Style annotation sets on a node or edge, after
-// the skin: a solid fill, the pen, the text colour, the font and its size. The
-// fill and pen are left out when the palette branch has written them already.
+// dotStyleAttributes is what a Style sets on a node or edge after the skin;
+// coloured leaves out the fill and pen colour the palette branch wrote.
 func dotStyleAttributes(style *Style, coloured bool) []string {
 	if style == nil {
 		return nil
@@ -745,6 +766,9 @@ func dotStyleAttributes(style *Style, coloured bool) []string {
 	}
 	if style.Line != "" && !coloured {
 		attrs = append(attrs, dotColorAttr(style.Line))
+	}
+	if style.LineWidth > 0 {
+		attrs = append(attrs, dotPenWidthAttr(style.LineWidth))
 	}
 	if style.Text != "" {
 		attrs = append(attrs, dotFontColorAttr(style.Text))
@@ -800,6 +824,20 @@ func dotOverridden(attrs []string) []string {
 	}
 	return kept
 }
+
+// dotStyled is attrs with what a Style sets after them, the Style's pen width
+// replacing the one the notation gave.
+func dotStyled(attrs []string, style *Style) []string {
+	if style != nil && style.LineWidth > 0 {
+		attrs = slices.DeleteFunc(attrs, func(attr string) bool { return strings.HasPrefix(attr, dotPenWidthName+"=") })
+	}
+	return append(attrs, dotStyleAttributes(style, false)...)
+}
+
+// dotPenWidthAttr is the `penwidth` attribute of a line width in points.
+func dotPenWidthAttr(width float64) string { return dotPenWidthName + "=" + formatCoord(width) }
+
+const dotPenWidthName = "penwidth"
 
 // dotColorAttr and dotFontAttr are the quoted `color` and `fontname` attributes.
 func dotColorAttr(color string) string     { return "color=" + dotQuote(color) }
@@ -927,8 +965,24 @@ func (w *dotWriter) placeNodes(roots []*Node, edges []Edge) {
 	if len(derived) == 0 && len(w.spread) == 0 {
 		return
 	}
-	for _, node := range derived {
-		w.boxes[node.ID] = w.derivedBox(node, edges)
+	// A node placed by its neighbours waits for one of them to have a box; one with none takes
+	// its place under its siblings.
+	for waiting := derived; len(waiting) > 0; {
+		var later []*Node
+		for _, node := range waiting {
+			if box, ok := w.derivedBox(node, edges); ok {
+				w.boxes[node.ID] = box
+			} else {
+				later = append(later, node)
+			}
+		}
+		if len(later) == len(waiting) {
+			for _, node := range later {
+				w.boxes[node.ID] = w.besideSiblings(node)
+			}
+			break
+		}
+		waiting = later
 	}
 	for _, root := range roots {
 		w.reboxClusters(root)
@@ -975,9 +1029,32 @@ func (w *dotWriter) placeNode(node *Node, ends map[string][]routeEnd, derived *[
 		w.boxes[node.ID] = w.statedBox(node)
 	case cluster && w.membersBox(node) != nil:
 		w.boxes[node.ID] = *w.membersBox(node)
+	case pinPlaced(node):
+		w.boxes[node.ID] = pinsBox(node)
 	default:
 		w.boxes[node.ID] = w.routedBox(node, reachingEnds(ends[node.ID]))
 	}
+}
+
+// pinsBox is the box of a node no Layout places round the ports pinned on it that one does
+// place: each port's square centred on its Layout, the node a margin out from them.
+func pinsBox(node *Node) nodeBox {
+	var box *nodeBox
+	for _, port := range node.Ports {
+		if !port.Geometry.placed() {
+			continue
+		}
+		at := port.Geometry.centre()
+		pin := pinAround(Point{X: halfPixel(at.X), Y: halfPixel(at.Y)})
+		grown := nodeBox{low: Point{X: pin.low.X - dotClusterMargin, Y: pin.low.Y - dotClusterMargin},
+			high: Point{X: pin.high.X + dotClusterMargin, Y: pin.high.Y + dotClusterMargin}}
+		if box == nil {
+			box = &grown
+			continue
+		}
+		*box = box.union(grown)
+	}
+	return *box
 }
 
 // statedBox is the box a Layout places a plain node in: from its top-left
@@ -1031,9 +1108,21 @@ const dotEndGap = 20
 // derivedBox is the box of a start or final node its neighbours place: centred
 // over the nodes its edges go to and dotEndGap above the topmost, or under the
 // nodes its edges come from and dotEndGap below the lowest.
-func (w *dotWriter) derivedBox(node *Node, edges []Edge) nodeBox {
+func (w *dotWriter) derivedBox(node *Node, edges []Edge) (nodeBox, bool) {
 	width, height := w.labels.dotBox(node)
+	if !endKind(node.Kind) {
+		if box, ok := w.betweenBox(node, edges, width, height); ok {
+			return box, true
+		}
+	}
 	start := node.Kind == startKind || node.Kind == "initial"
+	if !endKind(node.Kind) {
+		// A node with no name only the nodes after it place stands above them.
+		start = !slices.ContainsFunc(edges, func(e Edge) bool {
+			_, boxed := w.boxes[e.From]
+			return e.To == node.ID && boxed
+		})
+	}
 	var sum, n float64
 	edge := math.Inf(1)
 	if !start {
@@ -1056,11 +1145,57 @@ func (w *dotWriter) derivedBox(node *Node, edges []Edge) nodeBox {
 			edge = math.Max(edge, box.high.Y)
 		}
 	}
+	if n == 0 {
+		return nodeBox{}, false
+	}
 	cx := sum / n
 	if start {
-		return nodeBox{low: Point{X: cx - width/2, Y: edge - dotEndGap - height}, high: Point{X: cx + width/2, Y: edge - dotEndGap}}
+		return nodeBox{low: Point{X: cx - width/2, Y: edge - dotEndGap - height}, high: Point{X: cx + width/2, Y: edge - dotEndGap}}, true
 	}
-	return nodeBox{low: Point{X: cx - width/2, Y: edge + dotEndGap}, high: Point{X: cx + width/2, Y: edge + dotEndGap + height}}
+	return nodeBox{low: Point{X: cx - width/2, Y: edge + dotEndGap}, high: Point{X: cx + width/2, Y: edge + dotEndGap + height}}, true
+}
+
+// besideSiblings is the box of a node with no name and no edge: dotEndGap under the lowest
+// of the boxed nodes drawn beside it, at the left of the leftmost.
+func (w *dotWriter) besideSiblings(node *Node) nodeBox {
+	width, height := w.labels.dotBox(node)
+	left, bottom := math.Inf(1), math.Inf(-1)
+	if parent := w.placement.parents[node.ID]; parent != nil {
+		for _, sibling := range parent.Children {
+			if box, ok := w.boxes[sibling.ID]; ok && sibling != node {
+				left, bottom = math.Min(left, box.low.X), math.Max(bottom, box.high.Y)
+			}
+		}
+	}
+	if math.IsInf(left, 0) {
+		left, bottom = 0, -dotEndGap
+	}
+	return nodeBox{low: Point{X: left, Y: bottom + dotEndGap}, high: Point{X: left + width, Y: bottom + dotEndGap + height}}
+}
+
+// betweenBox is the box of a node with no name its neighbours place: centred midway between
+// the nodes its edges come from and those they go to, when both sides have a box.
+func (w *dotWriter) betweenBox(node *Node, edges []Edge, width, height float64) (nodeBox, bool) {
+	var from, to Point
+	var froms, tos float64
+	for _, e := range edges {
+		other, ok := edgeOtherEnd(e, node.ID)
+		box, boxed := w.boxes[other]
+		if !ok || !boxed || other == node.ID {
+			continue
+		}
+		c := box.centre()
+		if e.To == node.ID {
+			from, froms = Point{X: from.X + c.X, Y: from.Y + c.Y}, froms+1
+		} else {
+			to, tos = Point{X: to.X + c.X, Y: to.Y + c.Y}, tos+1
+		}
+	}
+	if froms == 0 || tos == 0 {
+		return nodeBox{}, false
+	}
+	cx, cy := (from.X/froms+to.X/tos)/2, (from.Y/froms+to.Y/tos)/2
+	return nodeBox{low: Point{X: cx - width/2, Y: cy - height/2}, high: Point{X: cx + width/2, Y: cy + height/2}}, true
 }
 
 // dotReach is the distance from the centre of a node's shape to its border along
@@ -2188,8 +2323,7 @@ func (w *dotWriter) dotClusterAttributes(node *Node) []string {
 		label, _ = w.labels.dotFittedLabel(node, g.Width, math.Max(height, dotLineHeight(dotFitFloor)))
 	}
 	attrs := []string{dotStyledLabel(label, node.Style)}
-	attrs = append(attrs, w.clusterStyle(node)...)
-	attrs = append(attrs, dotStyleAttributes(node.Style, false)...)
+	attrs = dotStyled(append(attrs, w.clusterStyle(node)...), node.Style)
 	if box, ok := w.boxes[node.ID]; ok && box.low != box.high {
 		attrs = append(attrs, "bb="+dotQuote(w.dotBB(box)))
 	}
@@ -2365,7 +2499,7 @@ func (w *dotWriter) dotEdgeAttributes(edge Edge) []string {
 	case EdgeDependencyClient:
 		attrs = append(attrs, dirNone, dotStyleDashed)
 	}
-	attrs = append(attrs, dotStyleAttributes(edge.Style, false)...)
+	attrs = dotStyled(attrs, edge.Style)
 	if len(edge.Route) > 1 {
 		route := w.pinnedRoute(edge)
 		attrs = append(attrs, "pos="+dotQuote(w.dotSpline(route, dotArrowtailed(attrs), dotArrowheaded(attrs))))

@@ -2,8 +2,10 @@ package view
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
@@ -12,6 +14,12 @@ import (
 // prune the members they reject (and their subtrees), the view's depth — or the
 // caller's, which overrides it — cuts the walk so many levels below each root,
 // and a collapsed Layout folds an element's children away.
+
+// SetPictureGuard confines the picture files the renderings that follow read, and an import
+// of one reads, to those guard accepts; nil confines none.
+func (r *Renderer) SetPictureGuard(guard func(path string) error) {
+	r.pictureGuard = guard
+}
 
 // SetDepth overrides the depth every view states for the renders that follow:
 // each exposed element is drawn with depth levels of nested elements below it.
@@ -51,7 +59,7 @@ func (r *Renderer) statedDepth(view *symbols.Symbol) int {
 func (r *Renderer) walkMembers(view, sym *symbols.Symbol) []*symbols.Symbol {
 	members := r.effectiveMembers(sym)
 	filters := r.walkFilters(view)
-	if len(filters) == 0 {
+	if filters.none() {
 		return members
 	}
 	kept := members[:0:0]
@@ -63,31 +71,121 @@ func (r *Renderer) walkMembers(view, sym *symbols.Symbol) []*symbols.Symbol {
 	return kept
 }
 
+// walkFilter is a view's filter conditions: a drawn member satisfies every body filter and,
+// where an expose states a clause, is exposed or, reached by no expose, passes one such clause.
+type walkFilter struct {
+	every    []symbols.ElementFilter
+	clauses  []symbols.ElementFilter
+	exposed  map[*symbols.Symbol]bool
+	rejected map[*symbols.Symbol]bool
+}
+
+// none reports a view stating no condition, whose walk draws every member.
+func (f walkFilter) none() bool { return len(f.every) == 0 && f.exposed == nil }
+
 // walkFilters is the filter conditions governing view's walk, read once per view.
-func (r *Renderer) walkFilters(view *symbols.Symbol) []symbols.ElementFilter {
+func (r *Renderer) walkFilters(view *symbols.Symbol) walkFilter {
 	if view == nil {
-		return nil
+		return walkFilter{}
 	}
 	if filters, ok := r.filters[view]; ok {
 		return filters
 	}
-	filters := r.model.ViewExposureConditions(view)
+	every, clauses := r.model.ViewExposureFilters(view)
+	filters := walkFilter{every: every, clauses: clauses}
+	if len(clauses) != 0 {
+		filters.exposed = map[*symbols.Symbol]bool{}
+		members, _ := r.model.ExposedMembers(view)
+		for _, member := range members {
+			filters.exposed[member] = true
+		}
+		filters.rejected = map[*symbols.Symbol]bool{}
+		reaches, _ := r.model.ExposeReaches(view)
+		for _, reach := range reaches {
+			r.reachBelow(reach, filters)
+		}
+		for _, reach := range reaches {
+			for _, member := range reach.Members {
+				if !filters.exposed[member] {
+					filters.rejected[member] = true
+				}
+			}
+		}
+		for member := range filters.exposed {
+			delete(filters.rejected, member)
+		}
+	}
 	if r.filters == nil {
-		r.filters = map[*symbols.Symbol][]symbols.ElementFilter{}
+		r.filters = map[*symbols.Symbol]walkFilter{}
 	}
 	r.filters[view] = filters
 	return filters
 }
 
-// admits reports whether every filter admits sym, through the admission the
-// exposed set itself passes.
-func (r *Renderer) admits(filters []symbols.ElementFilter, sym *symbols.Symbol) bool {
-	for _, filter := range filters {
+// reachBelow judges by an expose's clause what name resolution leaves out of its reach: the members a `::*` or `::**`
+// inherits and, under a filtered expose not recursive, every member below its reach, each with its body's annotations.
+func (r *Renderer) reachBelow(reach semantics.ExposeReach, filters walkFilter) {
+	below := !reach.Recursive && !reach.Clause.IsZero()
+	seen := map[*symbols.Symbol]bool{}
+	var judge func(owner *symbols.Symbol, owned bool)
+	judge = func(owner *symbols.Symbol, owned bool) {
+		if seen[owner] {
+			return
+		}
+		seen[owner] = true
+		members := r.effectiveMembers(owner)
+		if owned {
+			members = append(members, r.annotatingMembers(owner)...)
+		}
+		for _, member := range members {
+			if !owned && member.Owner() == owner {
+				continue
+			}
+			if reach.Clause.IsZero() || r.model.SatisfiesElementFilter(reach.Clause, member) {
+				filters.exposed[member] = true
+			} else {
+				filters.rejected[member] = true
+			}
+			if reach.Recursive || below {
+				judge(member, true)
+			}
+		}
+	}
+	if reach.Namespace != nil {
+		judge(reach.Namespace, false)
+	}
+	if reach.Recursive || below {
+		for _, member := range reach.Members {
+			judge(member, below)
+		}
+	}
+}
+
+// admits reports whether the view's filters admit sym: one included or exposed, or one no
+// expose reaches that passes an expose's clause; one an expose reached and rejected stays out.
+func (r *Renderer) admits(filters walkFilter, sym *symbols.Symbol) bool {
+	return slices.Contains(r.included, sym) || r.passes(filters, sym)
+}
+
+// passes is admits for an element the caller did not include.
+func (r *Renderer) passes(filters walkFilter, sym *symbols.Symbol) bool {
+	for _, filter := range filters.every {
 		if !r.model.SatisfiesElementFilter(filter, sym) {
 			return false
 		}
 	}
-	return true
+	if filters.exposed == nil || filters.exposed[sym] {
+		return true
+	}
+	if filters.rejected[sym] {
+		return false
+	}
+	for _, clause := range filters.clauses {
+		if r.model.SatisfiesElementFilter(clause, sym) {
+			return true
+		}
+	}
+	return false
 }
 
 // collapsedIn reports whether a Layout in view folds sym's children away — what

@@ -334,8 +334,8 @@ func buildInitialNode(scope *Scope, d *ast.InitialNode, vis ast.Visibility, triv
 		child.markBodyLocal()
 	} else {
 		id := ast.Identification{Name: d.Name()}
-		// Use attribute usage kind (control flow nodes are structural members)
-		sym := newSymbol(id, SymbolAttributeUsage, d, vis, child, scope, trivia)
+		// `first x;` is a Membership of the member it names (SysML.xtext InitialNodeMember), a relationship and no feature.
+		sym := newSymbol(id, SymbolRelationship, d, vis, child, scope, trivia)
 		defineIdent(scope, id, sym)
 	}
 	scope.AddChild(child)
@@ -384,6 +384,18 @@ func prefixMetadataOf(decl ast.Node) []*ast.PrefixMetadata {
 	return prefixes
 }
 
+// DeclaredMetadataOf is ast.DeclaredMetadata of the declaration sym is, so nothing for a `for`
+// loop's variable, which shares the loop's node and none of what is written on the loop.
+func DeclaredMetadataOf(sym *Symbol) (prefixes []*ast.PrefixMetadata, body []ast.Node, ok bool) {
+	if sym == nil {
+		return nil, nil, false
+	}
+	if _, loop := sym.Decl.(*ast.WhileLoopActionNode); loop && sym.Kind == SymbolReferenceUsage {
+		return nil, nil, false
+	}
+	return ast.DeclaredMetadata(sym.Decl)
+}
+
 // buildPrefixMetadata registers each `#M` prefix of decl as a metadata usage the
 // annotated element owns (PrefixMetadataMember), after its body members.
 func buildPrefixMetadata(scope *Scope, decl ast.Node) {
@@ -394,6 +406,12 @@ func buildPrefixMetadata(scope *Scope, decl ast.Node) {
 	var owned *Scope
 	if annotated := scope.MemberDeclaring(decl); annotated != nil {
 		owned = annotated.Scope
+	} else if len(ast.ActionNodePrefixes(decl)) > 0 {
+		// A bare loop or conditional declares no member: its own scope owns its user keywords.
+		if owned = scope.ChildFor(decl); owned == nil {
+			owned = NewScope(scope, decl)
+			scope.AddChild(owned)
+		}
 	}
 	for _, prefix := range prefixes {
 		if prefix == nil {

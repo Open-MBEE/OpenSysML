@@ -109,11 +109,12 @@ func (t Token) Node() ast.Node {
 
 // travel moves the token along a succession in the given sweep, recording the one it arrived over.
 func (t *Token) travel(edge lower.ActionEdge, sweep uint64) {
-	t.Location = refOf(t.Location.Graph, edge.Target)
+	t.Location = NodeRef{Graph: t.Location.Graph, ID: edge.TargetID}
 	t.Via = edge
 	t.moved = sweep
-	if slices.ContainsFunc(t.control, func(c tokenControl) bool { return c.ends[edge.Target] }) {
-		t.control = slices.DeleteFunc(slices.Clone(t.control), func(c tokenControl) bool { return c.ends[edge.Target] })
+	at := t.Location.Node()
+	if slices.ContainsFunc(t.control, func(c tokenControl) bool { return c.ends[at] }) {
+		t.control = slices.DeleteFunc(slices.Clone(t.control), func(c tokenControl) bool { return c.ends[at] })
 	}
 }
 

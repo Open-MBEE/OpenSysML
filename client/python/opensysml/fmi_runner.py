@@ -225,7 +225,9 @@ def _series(result: Any, series: dict[str, Any], names: list[str],
 def _even_times(result: Any, samples: int) -> list[float]:
     """`samples` instants spread over recorded time, never over recorded row index."""
     first, last = float(result[0]["time"]), float(result[-1]["time"])
-    return [first + i * (last - first) / (samples - 1) for i in range(samples)]
+    # The bound _series_problem enforces, restated where the count drives the loop.
+    count = min(samples, MAX_SERIES_SAMPLES)
+    return [first + i * (last - first) / (count - 1) for i in range(count)]
 
 
 def _interpolate_value(before: Any, after: Any, fraction: float,

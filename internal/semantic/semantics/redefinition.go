@@ -194,7 +194,7 @@ func (m *Model) parametersOf(sym *symbols.Symbol) behaviorParameters {
 	declared := out
 	m.forBehaviorGenerals(sym, func(sup *symbols.Symbol) {
 		general := m.parametersOf(sup)
-		claimed := claimedParameters(declared, general)
+		claimed := m.claimedParameters(sym, declared, sup, general)
 		for _, p := range general.positional {
 			if claimed[p.sym] || m.listsParameter(out.positional, p.sym) {
 				continue
@@ -224,6 +224,13 @@ func (m *Model) parametersOf(sym *symbols.Symbol) behaviorParameters {
 }
 
 // listsParameter reports whether params already carries general's parameter sym,
+
+// behaviorGenerals returns the generals forBehaviorGenerals visits, in its order.
+func (m *Model) behaviorGenerals(sym *symbols.Symbol) []*symbols.Symbol {
+	var generals []*symbols.Symbol
+	m.forBehaviorGenerals(sym, func(sup *symbols.Symbol) { generals = append(generals, sup) })
+	return generals
+}
 
 // forBehaviorGenerals calls fn for each behavior or step whose parameters sym's
 // redefine by position and inherit: its direct behavior-like generals, less the base
@@ -305,10 +312,10 @@ func (m *Model) ResultParameterOf(sym *symbols.Symbol) *symbols.Symbol {
 // each by the target its declaration names explicitly or, failing that, the one
 // at its own position with the same direction. Only what no owned parameter
 // claims is inherited.
-func claimedParameters(owned, general behaviorParameters) map[*symbols.Symbol]bool {
+func (m *Model) claimedParameters(owner *symbols.Symbol, owned behaviorParameters, sup *symbols.Symbol, general behaviorParameters) map[*symbols.Symbol]bool {
 	claimed := make(map[*symbols.Symbol]bool)
 	for i, p := range owned.positional {
-		if explicit := namedParameters(p, general); len(explicit) > 0 {
+		if explicit := m.namedParameters(owner, p, sup, general); len(explicit) > 0 {
 			for _, target := range explicit {
 				claimed[target.sym] = true
 			}
@@ -321,7 +328,7 @@ func claimedParameters(owned, general behaviorParameters) map[*symbols.Symbol]bo
 		}
 	}
 	if owned.result.sym != nil {
-		for _, target := range namedParameters(owned.result, general) {
+		for _, target := range m.namedParameters(owner, owned.result, sup, general) {
 			claimed[target.sym] = true
 		}
 		claimed[general.result.sym] = true
@@ -330,13 +337,36 @@ func claimedParameters(owned, general behaviorParameters) map[*symbols.Symbol]bo
 	return claimed
 }
 
-// namedParameters returns the parameters of general that a declaration's `:>>`
-// clauses name, matching on the last segment of each qualified name.
-func namedParameters(p parameter, general behaviorParameters) []parameter {
-	var names []string
+// RedefinitionClause is one `:>>` target as written: the name of the feature and, when the
+// target is qualified, the namespace its qualifier resolves to as part of that target,
+// an alias followed.
+type RedefinitionClause struct {
+	Name      string
+	Qualified bool
+	// qualifier is the namespace the qualifier names; its last segment stands in where the
+	// declaration is recorded or the qualifier does not resolve.
+	qualifier *symbols.Symbol
+	segment   string
+}
+
+// Qualifies reports whether the clause's qualifier names sym.
+func (c RedefinitionClause) Qualifies(sym *symbols.Symbol) bool {
+	if !c.Qualified || sym == nil {
+		return false
+	}
+	if c.qualifier != nil {
+		return c.qualifier == sym
+	}
+	return answersTo(sym, c.segment)
+}
+
+// RedefinitionClauses returns the `:>>` targets the parameter sym declares; usage is its
+// declaration, nil where sym is recorded.
+func (m *Model) RedefinitionClauses(sym *symbols.Symbol, usage *ast.Usage) []RedefinitionClause {
+	var clauses []RedefinitionClause
 	switch {
-	case p.usage != nil:
-		for _, rel := range p.usage.Relationships {
+	case usage != nil:
+		for _, rel := range usage.Relationships {
 			if rel == nil || rel.Kind != ast.RelRedefines {
 				continue
 			}
@@ -344,23 +374,59 @@ func namedParameters(p parameter, general behaviorParameters) []parameter {
 			if !ok || len(qn.Parts) == 0 {
 				continue
 			}
-			names = append(names, qn.Parts[len(qn.Parts)-1].Text)
+			n := len(qn.Parts)
+			clause := RedefinitionClause{Name: qn.Parts[n-1].Text, Qualified: n > 1}
+			if clause.Qualified {
+				clause.segment = qn.Parts[n-2].Text
+				// The qualifier is the one the clause's own resolution reached, which starts at
+				// the generals and never reads the owner's members (KerML 8.2.3.5.1).
+				if _, ok := m.resolver.ProbeRedefinitionTarget(sym.OwnerScope, sym.Decl, qn); ok {
+					clause.qualifier, _ = m.resolver.PartSymbol(qn, n-2)
+				}
+			}
+			if clause.Name != "" {
+				clauses = append(clauses, clause)
+			}
 		}
-	case p.sym.Recorded():
-		for _, ref := range p.sym.Facts.Redefines {
-			if name := symbols.LastSegment(ref.FQN); name != "" {
-				names = append(names, name)
+	case sym.Recorded():
+		for _, ref := range sym.Facts.Redefines {
+			segments := symbols.SegmentsOf(ref.FQN)
+			if n := len(segments); n > 1 {
+				clauses = append(clauses, RedefinitionClause{Name: segments[n-1], Qualified: true, segment: segments[n-2]})
+			} else if n == 1 && segments[0] != "" {
+				clauses = append(clauses, RedefinitionClause{Name: segments[0]})
 			}
 		}
 	}
+	return clauses
+}
+
+// answersTo reports whether sym is named name, by its name or its short name.
+func answersTo(sym *symbols.Symbol, name string) bool {
+	return sym != nil && (sym.Name == name || sym.HasShortName() && sym.ShortName == name)
+}
+
+// namedParameters returns the parameters of sup, a general of owner, that a declaration's
+// `:>>` clauses name. A clause qualified by another general of owner names that general's
+// parameter and none of sup's, unless sup inherits it from there.
+func (m *Model) namedParameters(owner *symbols.Symbol, p parameter, sup *symbols.Symbol, general behaviorParameters) []parameter {
+	names := func(clause RedefinitionClause, gp parameter) bool {
+		if !answersTo(gp.sym, clause.Name) {
+			return false
+		}
+		if !clause.Qualified || clause.Qualifies(sup) || clause.Qualifies(gp.sym.Owner()) {
+			return true
+		}
+		return !slices.ContainsFunc(m.behaviorGenerals(owner), clause.Qualifies)
+	}
 	var out []parameter
-	for _, name := range names {
+	for _, clause := range m.RedefinitionClauses(p.sym, p.usage) {
 		for _, gp := range general.positional {
-			if gp.sym != nil && gp.sym.Name == name {
+			if names(clause, gp) {
 				out = append(out, gp)
 			}
 		}
-		if general.result.sym != nil && general.result.sym.Name == name {
+		if names(clause, general.result) {
 			out = append(out, general.result)
 		}
 	}
@@ -428,8 +494,9 @@ func memberSymbol(scope *symbols.Scope, node ast.Node) *symbols.Symbol {
 // ImplicitParameterRedefinitions returns the features sym implicitly redefines
 // as a parameter of its owning behavior or step: the parameter at the same
 // position of each general behavior or step, or, for a result parameter, their
-// result parameters. It returns nothing for a feature that is not a parameter,
-// or whose declaration redefines something explicitly.
+// result parameters (KerML 7.4.7.2, checkFeatureParameterRedefinition). It returns
+// nothing for a feature that is not a parameter, and skips a general whose
+// parameter a clause of sym names, which sym redefines by that clause.
 func (m *Model) ImplicitParameterRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
 	return m.implicitParameterTargets(sym, true, true)
 }
@@ -442,18 +509,18 @@ func (m *Model) implicitParameterCounterparts(sym *symbols.Symbol) []*symbols.Sy
 
 // MaskedParameterRedefinitions returns the general parameters sym's position redefines
 // whatever their direction (a disagreeing one is a violation, not an inherited feature),
-// which its owner does not inherit; a parameter redefining by clause masks by that clause.
+// which its owner does not inherit; in a general whose parameter a clause names it masks by that clause.
 func (m *Model) MaskedParameterRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
 	return m.implicitParameterTargets(sym, true, false)
 }
 
-// implicitParameterTargets is the shared walk: skipExplicit leaves a parameter redefining
-// by clause to it, matchDirection keeps only the positions whose direction agrees with sym's.
-func (m *Model) implicitParameterTargets(sym *symbols.Symbol, skipExplicit, matchDirection bool) []*symbols.Symbol {
+// implicitParameterTargets is the shared walk: skipStated leaves a general whose parameter a clause
+// of sym names to that clause, matchDirection keeps only the positions whose direction agrees with sym's.
+func (m *Model) implicitParameterTargets(sym *symbols.Symbol, skipStated, matchDirection bool) []*symbols.Symbol {
 	if sym == nil {
 		return nil
 	}
-	direction, isResult, ok := parameterDirectionOf(sym, skipExplicit)
+	direction, isResult, ok := parameterDirectionOf(sym)
 	if !ok {
 		return nil
 	}
@@ -464,21 +531,23 @@ func (m *Model) implicitParameterTargets(sym *symbols.Symbol, skipExplicit, matc
 	if !behaviorLike(owner) {
 		return nil
 	}
-	position := -1
 	// The owner's memoized parameters list its owned ones first, in order.
-	for i, p := range m.parametersOf(owner).positional {
-		if p.sym == sym {
-			position = i
-			break
-		}
-	}
-	if position < 0 && !isResult {
+	owned := m.parametersOf(owner)
+	position := slices.IndexFunc(owned.positional, func(p parameter) bool { return p.sym == sym })
+	self := owned.result
+	switch {
+	case position >= 0:
+		self = owned.positional[position]
+	case !isResult:
 		return nil
 	}
 
 	var out []*symbols.Symbol
 	m.forBehaviorGenerals(owner, func(sup *symbols.Symbol) {
 		supParams := m.parametersOf(sup)
+		if skipStated && self.sym == sym && len(m.namedParameters(owner, self, sup, supParams)) > 0 {
+			return
+		}
 		var target parameter
 		if isResult {
 			target = supParams.result
@@ -502,22 +571,16 @@ func (m *Model) implicitParameterTargets(sym *symbols.Symbol, skipExplicit, matc
 }
 
 // parameterDirectionOf is sym's direction and whether it is the result parameter; ok is
-// false for a non-parameter and, with skipExplicit, for one redefining by clause.
-func parameterDirectionOf(sym *symbols.Symbol, skipExplicit bool) (direction ast.FeatureDirection, isResult, ok bool) {
+// false for a non-parameter.
+func parameterDirectionOf(sym *symbols.Symbol) (direction ast.FeatureDirection, isResult, ok bool) {
 	if sym.Recorded() {
 		if sym.Facts == nil || sym.Facts.Direction == ast.DirNone {
-			return ast.DirNone, false, false
-		}
-		if skipExplicit && len(sym.Facts.Redefines) > 0 {
 			return ast.DirNone, false, false
 		}
 		return sym.Facts.Direction, sym.Facts.Modifiers.Has(symbols.ModResult), true
 	}
 	usage, isUsage := sym.Decl.(*ast.Usage)
 	if !isUsage || usage.Direction == ast.DirNone {
-		return ast.DirNone, false, false
-	}
-	if skipExplicit && declaresRedefinitionAST(usage) {
 		return ast.DirNone, false, false
 	}
 	return usage.Direction, usage.IsResult, true

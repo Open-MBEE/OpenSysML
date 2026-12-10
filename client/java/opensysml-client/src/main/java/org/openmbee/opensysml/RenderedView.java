@@ -38,7 +38,7 @@ public record RenderedView(
   }
 
   /**
-   * One attribute a {@code QVTS::QueryResult} view binds: its query, source, outcome or
+   * One attribute a {@code QVTSView::QueryResult} view binds: its query, source, outcome or
    * provenance. {@link RenderedView#header()} holds the four in that order, and is empty for any
    * other view; {@link RenderedView#text()} is the view written in the form asked for.
    */
@@ -89,7 +89,10 @@ public record RenderedView(
   public record Port(
       String id, String elementId, String name, String type, String direction, boolean inherited) {}
 
-  /** Position and size of a node; an unplaced one only folds or hides it, x and y carrying no position. */
+  /**
+   * Position and size of a node; an unplaced one only folds or hides it, x and y carrying no
+   * position, and one with its keyword hidden is headed by its name.
+   */
   public record Geometry(
       double x,
       double y,
@@ -97,9 +100,10 @@ public record RenderedView(
       double height,
       boolean hasSize,
       boolean collapsed,
-      boolean unplaced) {}
+      boolean unplaced,
+      boolean keywordHidden) {}
 
-  /** Visual attributes for a node or edge. */
+  /** Visual attributes for a node or edge; the line width is in points, 0 when unstated. */
   public record Style(
       String fill,
       String line,
@@ -107,7 +111,8 @@ public record RenderedView(
       String font,
       double fontSize,
       boolean bold,
-      boolean italic) {}
+      boolean italic,
+      double lineWidth) {}
 
   /** One point on an edge route. */
   public record Point(double x, double y) {}
@@ -207,7 +212,8 @@ public record RenderedView(
                                     node.getGeometry().getHeight(),
                                     node.getGeometry().getHasSize(),
                                     node.getGeometry().getCollapsed(),
-                                    node.getGeometry().getUnplaced()))
+                                    node.getGeometry().getUnplaced(),
+                                    node.getGeometry().getKeywordHidden()))
                             : Optional.empty(),
                         node.hasStyle() ? Optional.of(style(node.getStyle())) : Optional.empty()))
             .toList(),
@@ -281,6 +287,7 @@ public record RenderedView(
         style.getFont(),
         style.getFontSize(),
         style.getBold(),
-        style.getItalic());
+        style.getItalic(),
+        style.getLineWidth());
   }
 }

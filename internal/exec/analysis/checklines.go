@@ -100,9 +100,9 @@ func decidedLines(label string, result Result) (CheckStatus, []string) {
 		lines = append(lines, fmt.Sprintf("✗ %s: sensitive: %s", label, result.Reason))
 	case result.Strength == Proved:
 		status = CheckHolds
-		lines = append(lines, fmt.Sprintf("✓ %s: %s", label, result.Claim))
+		lines = append(lines, fmt.Sprintf("✓ %s: %s", label, claimLine(result)))
 	default:
-		lines = append(lines, fmt.Sprintf("? %s: %s (%s)", label, result.Claim, result.Strength))
+		lines = append(lines, fmt.Sprintf("? %s: %s (%s)", label, claimLine(result), result.Strength))
 		if result.Question.Kind == Sensitive && result.Reason != "" {
 			lines = append(lines, "  "+result.Reason)
 		}
@@ -120,6 +120,15 @@ func decidedLines(label string, result Result) (CheckStatus, []string) {
 		lines = append(lines, "  witness: "+WitnessLine(w))
 	}
 	return status, lines
+}
+
+// claimLine is the claim on a status line, saying of one over no condition that no
+// property was named.
+func claimLine(result Result) string {
+	if text := result.ClaimText(); text == NoPropertyClaim {
+		return text + " (no property named)"
+	}
+	return result.Claim.String()
 }
 
 func inputLines(inputs []Input) string {

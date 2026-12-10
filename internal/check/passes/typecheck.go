@@ -407,7 +407,7 @@ func (tc *typeChecker) checkTypeTarget(scope *symbols.Scope, target ast.Node, re
 	if !ok {
 		return
 	}
-	if relKind == ast.RelRedefines || relKind == ast.RelSubsets {
+	if relKind == ast.RelRedefines || relKind == ast.RelSubsets || relKind == ast.RelReferences {
 		// A satisfy/assert of the wrong referent kind is the referent-kind rule's finding.
 		if referentKindMessage(decl, relKind, referentKind(targetSym), "") == "" &&
 			tc.checkNearestDeclaredUsageTyping(targetSym, decl) {
@@ -467,18 +467,23 @@ func (tc *typeChecker) typeTargetSymbol(scope *symbols.Scope, target ast.Node, r
 	return sym, true
 }
 
-// reportTargetKind reports a target whose kind the declaration's relationship
-// does not admit, worded per kind for a typing as the pilot words it.
-func (tc *typeChecker) reportTargetKind(target ast.Node, relKind ast.RelationshipKind, decl declKind, targetSym *symbols.Symbol) {
+// targetKindMessage is what a declaration's relationship has against the kind of its target, or "".
+func targetKindMessage(decl declKind, relKind ast.RelationshipKind, targetSym *symbols.Symbol) string {
 	kind := targetSym.Kind
 	if relKind.ReferenceSubsets() || relKind == ast.RelSubsets {
 		kind = referentKind(targetSym)
 	}
-	msg := compatMessage(decl, relKind, kind)
 	if (relKind.ReferenceSubsets() || relKind == ast.RelSubsets) &&
 		kind == symbols.SymbolUnknown && targetSym.IsFeature() {
-		msg = unclassifiedReferenceKindMessage(decl, relKind, targetSym)
+		return unclassifiedReferenceKindMessage(decl, relKind, targetSym)
 	}
+	return compatMessage(decl, relKind, kind)
+}
+
+// reportTargetKind reports a target whose kind the declaration's relationship
+// does not admit, worded per kind for a typing as the pilot words it.
+func (tc *typeChecker) reportTargetKind(target ast.Node, relKind ast.RelationshipKind, decl declKind, targetSym *symbols.Symbol) {
+	msg := targetKindMessage(decl, relKind, targetSym)
 	if msg == "" {
 		return
 	}
@@ -566,7 +571,7 @@ func (tc *typeChecker) checkNearestDeclaredUsageTyping(target *symbols.Symbol, d
 	if !ok {
 		return false
 	}
-	for _, typ := range nearestDeclaredUsageTypesOf(tc.resolver, target, make(map[*symbols.Symbol]bool)) {
+	for _, typ := range nearestDeclaredUsageTypesOf(tc.expr.model, tc.resolver, target, make(map[*symbols.Symbol]bool)) {
 		if !isDefKind(typ.sym.Kind) || tc.usageTypeAllowed(decl, typ.sym) {
 			continue
 		}
@@ -610,13 +615,13 @@ func (tc *typeChecker) checkKerMLTyping(decl declKind, typ *symbols.Symbol) {
 	})
 }
 
-func nearestDeclaredUsageTypesOf(resolver *resolve.Resolver, sym *symbols.Symbol, visited map[*symbols.Symbol]bool) []w8dUsageType {
+func nearestDeclaredUsageTypesOf(model *semantics.Model, resolver *resolve.Resolver, sym *symbols.Symbol, visited map[*symbols.Symbol]bool) []w8dUsageType {
 	if sym == nil || visited[sym] {
 		return nil
 	}
 	visited[sym] = true
 	if sym.Recorded() {
-		return nearestRecordedUsageTypesOf(resolver, sym, visited)
+		return nearestRecordedUsageTypesOf(model, resolver, sym, visited)
 	}
 	decl, ok := sym.Decl.(*ast.Usage)
 	if !ok {
@@ -647,23 +652,28 @@ func nearestDeclaredUsageTypesOf(resolver *resolve.Resolver, sym *symbols.Symbol
 		return types
 	}
 	var types []w8dUsageType
+	stated := false
 	for _, rel := range decl.Relationships {
 		if rel == nil || rel.Target == nil ||
 			(rel.Kind != ast.RelSubsets && rel.Kind != ast.RelRedefines && rel.Kind != ast.RelReferences) {
 			continue
 		}
+		stated = true
 		target, ok := resolver.ResolveTarget(scope, rel.Target)
 		if !ok || target == nil {
 			continue
 		}
-		types = append(types, nearestDeclaredUsageTypesOf(resolver, target, visited)...)
+		types = append(types, nearestDeclaredUsageTypesOf(model, resolver, target, visited)...)
+	}
+	if !stated {
+		return impliedUsageTypes(model, sym, false)
 	}
 	return types
 }
 
 // nearestRecordedUsageTypesOf is nearestDeclaredUsageTypesOf over a recorded
 // usage, whose relationships its record names.
-func nearestRecordedUsageTypesOf(resolver *resolve.Resolver, sym *symbols.Symbol, visited map[*symbols.Symbol]bool) []w8dUsageType {
+func nearestRecordedUsageTypesOf(model *semantics.Model, resolver *resolve.Resolver, sym *symbols.Symbol, visited map[*symbols.Symbol]bool) []w8dUsageType {
 	if !sym.DeclaresUsage() {
 		return nil
 	}
@@ -687,13 +697,18 @@ func nearestRecordedUsageTypesOf(resolver *resolve.Resolver, sym *symbols.Symbol
 		return types
 	}
 	var types []w8dUsageType
+	stated := false
 	for _, rel := range sym.Facts.Relationships {
 		if rel.Kind != ast.RelSubsets && rel.Kind != ast.RelRedefines && rel.Kind != ast.RelReferences {
 			continue
 		}
+		stated = true
 		if target := resolver.RecordedElement(rel.Target); target != nil {
-			types = append(types, nearestDeclaredUsageTypesOf(resolver, target, visited)...)
+			types = append(types, nearestDeclaredUsageTypesOf(model, resolver, target, visited)...)
 		}
+	}
+	if !stated {
+		return impliedUsageTypes(model, sym, false)
 	}
 	return types
 }

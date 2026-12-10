@@ -1,12 +1,35 @@
 package semantics
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // UsageMayTimeVary derives SysML Usage::mayTimeVary (SysML v2 §8.3.6.4).
 func (m *Model) UsageMayTimeVary(sym *symbols.Symbol) bool {
+	return m.usageMayTimeVary(sym, func() bool { return m.conformsByName(sym, "Actions::Action") })
+}
+
+// UsageMayTimeVaryNaming is UsageMayTimeVary for sym once it names target in place of the types in
+// but, which a declaration still being written names where the feature goes.
+func (m *Model) UsageMayTimeVaryNaming(sym, target *symbols.Symbol, but []*symbols.Symbol) bool {
+	return m.usageMayTimeVary(sym, func() bool {
+		if m.conformsByName(target, "Actions::Action") {
+			return true
+		}
+		for _, general := range m.DirectSupertypes(sym) {
+			if !slices.Contains(but, general) && m.conformsByName(general, "Actions::Action") {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// usageMayTimeVary derives Usage::mayTimeVary, with performs reporting whether sym is an action.
+func (m *Model) usageMayTimeVary(sym *symbols.Symbol, performs func() bool) bool {
 	if sym == nil {
 		return false
 	}
@@ -65,18 +88,19 @@ func (m *Model) UsageMayTimeVary(sym *symbols.Symbol) bool {
 		return false
 	}
 	return !m.EffectiveIsComposite(sym) ||
-		(!actionKind && !m.conformsByName(sym, "Actions::Action"))
+		(!actionKind && !performs())
 }
 
 // synthesizedUsageMayTimeVary derives Usage::mayTimeVary for a referential part the model synthesizes: a flow
-// end's ReferenceUsage, a transition's link or a trigger's parameters, an assignment's or loop's node parameter.
+// end's ReferenceUsage, a transition's link or a trigger's parameters, an assignment's or loop's node parameter,
+// and for the action a loop body or an `if` branch is written as, a parameter of that action.
 func (m *Model) synthesizedUsageMayTimeVary(sym *symbols.Symbol) (varies, ok bool) {
 	if _, ok := symbols.ImpliedFlowEndFeatureIndex(sym); ok {
 		// A flow end's ReferenceUsage is owned by the FlowEnd, which redefines Flows::Flow::source
 		// or target, an Occurrence-typed feature (SysML v2.1 §8.3.16.6), as the pilot exports it.
 		return !m.isKerMLDoc(sym) && m.UsageMayTimeVaryUnderLibraryFeature("Flows::Flow::source"), true
 	}
-	if isWrittenLoopBody(sym) {
+	if isWrittenLoopBody(sym) || isWrittenBranch(sym) {
 		return m.UsageMayTimeVaryUnderKind(ast.UsageAction), true
 	}
 	if sym.OwnerScope != nil || sym.Expr == nil {

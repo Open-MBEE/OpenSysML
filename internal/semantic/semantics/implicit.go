@@ -185,6 +185,37 @@ var implicitKerMLBases = map[string]string{
 	"type":        anythingFQN,
 }
 
+// impliedKerMLClassifierKeywords maps a KerML classifier metaclass to the keyword
+// implicitKerMLBases records its base under.
+var impliedKerMLClassifierKeywords = map[string]string{
+	"Type":                 "type",
+	"Classifier":           "classifier",
+	"Class":                "class",
+	"Structure":            "struct",
+	"Association":          "assoc",
+	"AssociationStructure": assocStructKw,
+	"Behavior":             "behavior",
+	"Function":             "function",
+	"Predicate":            "predicate",
+	"Interaction":          "interaction",
+	"Metaclass":            "metaclass",
+	"DataType":             "datatype",
+}
+
+// KerMLClassifierConformanceBaseFQNs names the library types a KerML type of the metaclass conforms to
+// by its kind (KerML 1.1 §8.4.2 checkTypeSpecialization); conformance, not the implied Subclassification.
+func (m *Model) KerMLClassifierConformanceBaseFQNs(metaclass string) []string {
+	keyword, ok := impliedKerMLClassifierKeywords[metaclass]
+	if !ok {
+		return nil
+	}
+	bases := []string{implicitKerMLBases[keyword]}
+	if base, ok := implicitKerMLBehaviorBases[keyword]; ok {
+		bases = append(bases, base)
+	}
+	return bases
+}
+
 // implicitKerMLFeatureBases maps a KerML feature keyword to the base feature
 // every feature of that kind subsets (KerML 1.1 §8.4.2).
 var implicitKerMLFeatureBases = map[string]string{
@@ -469,7 +500,7 @@ func (m *Model) kindBaseDefinitionFQNs(sym *symbols.Symbol, isKerML bool) []stri
 	var out []string
 	for _, fqn := range names {
 		found := false
-		for _, base := range m.resolver.Index().LookupQualified(fqn) {
+		for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 			if base == nil {
 				continue
 			}
@@ -576,7 +607,7 @@ func (m *Model) kindBaseFQN(sym *symbols.Symbol, isKerML bool) (string, bool) {
 	case *ast.SendStatement:
 		return sendActionsFQN, true
 	}
-	if sym.Expr != nil && sym.Kind == symbols.SymbolExpression {
+	if sym.Expr != nil && sym.Kind == symbols.SymbolExpression && assignmentTargetLinks(sym) == nil {
 		fqn, ok := impliedExpressionBases[expressionMetaclassName(sym.Decl)]
 		return fqn, ok
 	}
@@ -803,6 +834,23 @@ func (m *Model) ImplicitBases(sym *symbols.Symbol) []*symbols.Symbol {
 	return m.implicitBases(sym)
 }
 
+// KindBases returns the stdlib definitions sym's kind types it by where no declared chain reaches them.
+func (m *Model) KindBases(sym *symbols.Symbol) []*symbols.Symbol {
+	if m == nil || sym == nil || m.resolver == nil || m.resolver.Index() == nil || declaresConjugation(sym) {
+		return nil
+	}
+	var out []*symbols.Symbol
+	for _, fqn := range m.kindBaseDefinitionFQNs(sym, m.isKerMLDoc(sym)) {
+		for _, base := range m.resolver.Index().LookupLibrary(fqn) {
+			if base != nil && base != sym {
+				out = append(out, base)
+				break
+			}
+		}
+	}
+	return out
+}
+
 // computeImplicitBases derives implicitBases' answer.
 func (m *Model) computeImplicitBases(sym *symbols.Symbol) []*symbols.Symbol {
 	// A conjugated type takes its supertypes from what it conjugates rather than
@@ -817,7 +865,7 @@ func (m *Model) computeImplicitBases(sym *symbols.Symbol) []*symbols.Symbol {
 		if m.declaredGeneralizationReaches(sym, fqn, nil) {
 			continue
 		}
-		for _, base := range m.resolver.Index().LookupQualified(fqn) {
+		for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 			if base != nil && base != sym {
 				out = append(out, base)
 				break
@@ -1062,9 +1110,9 @@ func (m *Model) implicitKerMLFeatureBase(sym *symbols.Symbol) *symbols.Symbol {
 // computeImplicitKerMLFeatureBase derives implicitKerMLFeatureBase for a KerML feature.
 func (m *Model) computeImplicitKerMLFeatureBase(sym *symbols.Symbol, usage *ast.Usage) *symbols.Symbol {
 	fqn, ok := implicitKerMLFeatureBases[usage.Keyword]
-	// A typed feature subsets the base feature of its type's kind, not of its own
-	// keyword: `feature f : C` with C a class subsets Occurrences::occurrences.
-	if typed, tok := m.declaredTypeFeatureBase(sym); tok {
+	// A typed feature subsets the base of its type's kind unless its own kind's base reaches it:
+	// a step typed by a class is still a performance (KerML 8.3.4.6.3 checkStepSpecialization).
+	if typed, tok := m.declaredTypeFeatureBase(sym); tok && !(ok && m.libraryFeatureReaches(fqn, typed)) {
 		fqn, ok = typed, true
 	}
 	if binary, bok := implicitKerMLBinaryFeatureBases[usage.Keyword]; bok && m.declaredEndCount(sym) == 2 {
@@ -1076,16 +1124,54 @@ func (m *Model) computeImplicitKerMLFeatureBase(sym *symbols.Symbol, usage *ast.
 	case usage.Keyword == "flow" && m.flowDeclaresEnds(sym, usage):
 		fqn, ok = "Transfers::flowTransfers", true
 	}
-	if !ok || m.declaredGeneralizationReaches(sym, fqn, nil) {
+	if !ok {
 		return nil
 	}
-	for _, base := range m.resolver.Index().LookupQualified(fqn) {
+	return m.undeclaredLibraryBase(sym, fqn)
+}
+
+// implicitKerMLStepBase returns Performances::performances for a KerML step whose type's base is
+// apart from it: one typed by a structure is an object and a performance (KerML 8.3.4.6.3).
+func (m *Model) implicitKerMLStepBase(sym *symbols.Symbol) *symbols.Symbol {
+	usage, ok := sym.Decl.(*ast.Usage)
+	if !ok || usage.Keyword != "step" || m.resolver == nil || m.resolver.Index() == nil || !m.isKerMLDoc(sym) {
+		return nil
+	}
+	return m.kindBaseSymbol(m.kermlStepBase, sym, func() *symbols.Symbol {
+		typed, tok := m.declaredTypeFeatureBase(sym)
+		if !tok || typed == performancesFQN || m.libraryFeatureReaches(performancesFQN, typed) || m.libraryFeatureReaches(typed, performancesFQN) {
+			return nil
+		}
+		return m.undeclaredLibraryBase(sym, performancesFQN)
+	})
+}
+
+// undeclaredLibraryBase is the library feature fqn names, nil when sym's declared chain reaches it.
+func (m *Model) undeclaredLibraryBase(sym *symbols.Symbol, fqn string) *symbols.Symbol {
+	if m.declaredGeneralizationReaches(sym, fqn, nil) {
+		return nil
+	}
+	for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 		if base == nil || base == sym || enclosedBy(sym, base) {
 			continue
 		}
 		return base
 	}
 	return nil
+}
+
+// libraryFeatureReaches reports whether the library feature from is, or its declared chain
+// reaches, the library feature to.
+func (m *Model) libraryFeatureReaches(from, to string) bool {
+	if from == to {
+		return true
+	}
+	for _, base := range m.resolver.Index().LookupLibrary(from) {
+		if base != nil && m.declaredGeneralizationReaches(base, to, nil) {
+			return true
+		}
+	}
+	return false
 }
 
 // implicitUsageBaseFeature returns the standard-library base usage a SysML usage
@@ -1130,7 +1216,7 @@ func (m *Model) computeImplicitUsageBaseFeature(sym *symbols.Symbol) *symbols.Sy
 	if fqn == "" || m.declaredGeneralizationReaches(sym, fqn, nil) {
 		return nil
 	}
-	for _, base := range m.resolver.Index().LookupQualified(fqn) {
+	for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 		if base != nil && base != sym && !enclosedBy(sym, base) {
 			return base
 		}
@@ -1193,7 +1279,7 @@ func (m *Model) computeImplicitBaseUsage(sym *symbols.Symbol) *symbols.Symbol {
 	if typed, ok := m.declaredTypeFeatureBase(sym); ok && typed != baseUsageFQN && m.isKerMLDoc(sym) {
 		return nil
 	}
-	for _, base := range m.resolver.Index().LookupQualified(baseUsageFQN) {
+	for _, base := range m.resolver.Index().LookupLibrary(baseUsageFQN) {
 		if base == nil || base == sym || enclosedBy(sym, base) {
 			continue
 		}
@@ -1226,7 +1312,7 @@ func (m *Model) implicitBaseFeatures(sym *symbols.Symbol, declared []*symbols.Sy
 		return nil
 	}
 	var out []*symbols.Symbol
-	bases := append([]*symbols.Symbol{m.implicitUsageBaseFeature(sym), m.implicitKerMLFeatureBase(sym), m.implicitMultiplicityBase(sym), m.implicitExpressionBase(sym)}, m.implicitTypedReferenceBases(sym)...)
+	bases := append([]*symbols.Symbol{m.implicitUsageBaseFeature(sym), m.implicitKerMLFeatureBase(sym), m.implicitKerMLStepBase(sym), m.implicitMultiplicityBase(sym), m.implicitExpressionBase(sym)}, m.implicitTypedReferenceBases(sym)...)
 	for _, base := range bases {
 		if base != nil && base != sym && !slices.Contains(declared, base) {
 			out = append(out, base)
@@ -1244,14 +1330,15 @@ func (m *Model) implicitBaseFeatures(sym *symbols.Symbol, declared []*symbols.Sy
 // implicitExpressionBase returns the evaluations feature an expression element subsets
 // (KerML checkExpressionSpecialization and the rows of its subclasses), or nil.
 func (m *Model) implicitExpressionBase(sym *symbols.Symbol) *symbols.Symbol {
-	if !isExpressionSymbol(sym) || sym.Kind != symbols.SymbolExpression {
+	if !isExpressionSymbol(sym) || sym.Kind != symbols.SymbolExpression || assignmentTargetLinks(sym) != nil {
+		// The chain Feature an assignment owns as its written target is no expression.
 		return nil
 	}
 	fqn, ok := impliedExpressionBases[expressionMetaclassName(sym.Decl)]
 	if !ok {
 		return nil
 	}
-	return m.typeByFQN(fqn)
+	return m.libraryTypeByFQN(fqn)
 }
 
 // ImpliedBaseFeatures returns the implied generals of sym that are features:
@@ -1386,7 +1473,7 @@ func (m *Model) implicitTypedReferenceBases(sym *symbols.Symbol) []*symbols.Symb
 			{"Class", occurrencesFQN},
 		} {
 			if m.reflectiveMetaclassConforms(target, base.metaclass) {
-				if feature := m.typeByFQN(base.fqn); feature != nil && !slices.Contains(out, feature) {
+				if feature := m.libraryTypeByFQN(base.fqn); feature != nil && !slices.Contains(out, feature) {
 					out = append(out, feature)
 				}
 				break

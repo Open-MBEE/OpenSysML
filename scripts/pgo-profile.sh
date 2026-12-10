@@ -47,7 +47,8 @@ profile bench-perf ./tests/perf -run '^$' \
 # The CLI: validate every example and corpus model (some are intentionally invalid,
 # so that exit status is ignored), then load the stdlib and evaluate calc expressions.
 echo "profiling cli"
-go build -o "$work/sysml" ./cmd/sysml
+# -pgo=off: a binary optimized by the committed profile would feed that profile back into the new one.
+go build -pgo=off -o "$work/sysml" ./cmd/sysml
 mapfile -d '' models < <(find examples tests/testdata -type f \( -name '*.sysml' -o -name '*.kerml' \) -print0 | sort -z)
 "$work/sysml" -validate -cpuprofile "$work/cli-validate.cpu" "${models[@]}" >"$work/cli-validate.log" 2>&1 || true
 "$work/sysml" -cpuprofile "$work/cli-eval.cpu" -e '1 + 2 * 3' -e '(1..100)->collect{in x; x * x}' \

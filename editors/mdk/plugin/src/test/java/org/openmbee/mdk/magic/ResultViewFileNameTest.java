@@ -30,7 +30,7 @@ class ResultViewFileNameTest {
 
   @Test
   void aViewNamedByAKeywordIsReadWithItsQuotes() {
-    String text = "package PartResult {\n\tprivate import QVTS::*;\n\n\tview 'part' : QueryResult {\n\t}\n}\n";
+    String text = "package PartResult {\n\tprivate import QVTSView::*;\n\n\tview 'part' : QueryResult {\n\t}\n}\n";
     assertEquals(Optional.of("PartResult::'part'"), ResultViews.named(text));
     assertEquals(Optional.of("CabinMassResult::cabinMass"), ResultViews.named(text.replace("'part'", "cabinMass").replace("Part", "CabinMass")));
   }

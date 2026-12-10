@@ -2,8 +2,11 @@ package runtime
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
 // reachModel holds one port object under two paths: the tank's `fuelOut` and
@@ -318,4 +321,109 @@ func TestPathsToKeepsOutOfARecursiveTypeBelowACutoff(t *testing.T) {
 	if ctx.InstanceCount() != walked {
 		t.Errorf("the cutoff materialized %d objects past Traverse's %d", ctx.InstanceCount()-walked, len(reached.Reaches))
 	}
+}
+
+// Every held object the traversal left out is a cutoff naming why and the
+// first reference to it, so a caller can tell a whole graph from a cut one.
+func TestTraverseReportsWhatItLeftOut(t *testing.T) {
+	instantiateSymbol := func(t *testing.T, ctx *Context, idx *symbols.Index, name string) *Instance {
+		t.Helper()
+		root, err := ctx.Instantiate(lookupOne(t, idx, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return root
+	}
+	cutoffs := func(r Reached) []string {
+		var out []string
+		for _, c := range r.Cutoffs {
+			out = append(out, fmt.Sprintf("%d %s", c.Reason, c.Reach.Path()))
+		}
+		return out
+	}
+	t.Run("recursive type", func(t *testing.T) {
+		ctx, idx := contextForSource(t, `package Rec {
+	part def Node { part child : Node; attribute n : ScalarValues::Integer; }
+	part root : Node;
+}`)
+		root := instantiateSymbol(t, ctx, idx, "Rec::Node")
+		got := ctx.Traverse(root, TraversalBounds{})
+		if len(got.Reaches) != 1 || got.Truncated {
+			t.Fatalf("reached %v, truncated %v, want the root alone", reachPaths(got), got.Truncated)
+		}
+		if want := []string{fmt.Sprintf("%d child", CutRecursiveType)}; !slices.Equal(cutoffs(got), want) {
+			t.Errorf("cutoffs = %v, want %v", cutoffs(got), want)
+		}
+		if held := got.Cutoffs[0].Reach; held.Holder != root || held.Object == root || held.Object.Type != root.Type {
+			t.Errorf("cutoff reach = %+v, want the Node the root holds", held)
+		}
+	})
+	// Naming what the depth bound left out must not make it: a large
+	// collection holds its members lazily, and the bound is what keeps them so.
+	t.Run("depth bound makes no object", func(t *testing.T) {
+		ctx, idx := contextForSource(t, `package Big {
+	part def Leaf { attribute v = 1; }
+	part def Bag { part xs : Leaf[5000]; }
+	part def Top { part bag : Bag; }
+}`)
+		root := instantiateSymbol(t, ctx, idx, "Big::Top")
+		got := ctx.Traverse(root, TraversalBounds{Depth: 1})
+		if len(got.Reaches) != 2 || len(got.Cutoffs) != 5000 {
+			t.Fatalf("reached %d objects with %d cutoffs, want 2 and 5000", len(got.Reaches), len(got.Cutoffs))
+		}
+		if made := len(ctx.InstanceIDs()); made > 10 {
+			t.Errorf("the traversal left %d objects made, want only those it reached", made)
+		}
+		last := got.Cutoffs[len(got.Cutoffs)-1]
+		if last.Reason != CutDepth || last.Reach.Path() != "bag.xs[5000]" || last.ID == 0 || last.Reach.Object != nil {
+			t.Errorf("last cutoff = %d %s #%d (object %v), want the unmade bag.xs[5000]", last.Reason, last.Reach.Path(), last.ID, last.Reach.Object)
+		}
+		notes := got.CutoffNotes(TraversalBounds{Depth: 1}, nil)
+		if len(notes) != 1 || !strings.Contains(notes[0].Message, "5000 objects not expanded: bag.xs[1] -> #") ||
+			!strings.HasSuffix(notes[0].Message, ", and 4992 more") {
+			t.Errorf("notes = %+v", notes)
+		}
+	})
+	t.Run("depth and object bounds", func(t *testing.T) {
+		ctx, idx := contextForSource(t, `package Tree {
+	part def Leaf { attribute v = 1; }
+	part def Mid { part a : Leaf; part b : Leaf; }
+	part def Top { part left : Mid; part right : Mid; }
+}`)
+		root := instantiateSymbol(t, ctx, idx, "Tree::Top")
+		if got := ctx.Traverse(root, TraversalBounds{}); len(got.Cutoffs) != 0 || len(got.Reaches) != 7 {
+			t.Fatalf("unbounded: reached %v, cutoffs %v, want the whole tree and none", reachPaths(got), cutoffs(got))
+		}
+		got := ctx.Traverse(root, TraversalBounds{Depth: 1})
+		want := []string{"left.a", "left.b", "right.a", "right.b"}
+		for i := range want {
+			want[i] = fmt.Sprintf("%d %s", CutDepth, want[i])
+		}
+		if !slices.Equal(cutoffs(got), want) || got.Truncated {
+			t.Errorf("depth 1: cutoffs = %v, want %v", cutoffs(got), want)
+		}
+		got = ctx.Traverse(root, TraversalBounds{Objects: 3})
+		want = []string{fmt.Sprintf("%d left.b", CutObjects), fmt.Sprintf("%d right", CutObjects)}
+		if !slices.Equal(cutoffs(got), want) || !got.Truncated {
+			t.Errorf("3 objects: cutoffs = %v, truncated %v, want %v", cutoffs(got), got.Truncated, want)
+		}
+		notes := got.CutoffNotes(TraversalBounds{Objects: 3}, func(CutoffReason) string { return "read on" })
+		if len(notes) != 1 || notes[0].Code != CodeGraphObjectBound ||
+			!strings.HasPrefix(notes[0].Message, "graph truncated at 3 objects: 2 objects not expanded: left.b -> #") ||
+			!strings.HasSuffix(notes[0].Message, "; read on") {
+			t.Errorf("notes = %+v", notes)
+		}
+	})
+	// An object another path reaches is in the graph, so it is no cutoff.
+	t.Run("reached another way", func(t *testing.T) {
+		ctx, idx := contextForSource(t, `package Shared {
+	part def Leaf { attribute v = 1; }
+	part def Mid { ref part other : Leaf; }
+	part def Top { part mid : Mid { ref part :>> other = leaf; } part leaf : Leaf; }
+}`)
+		root := instantiateSymbol(t, ctx, idx, "Shared::Top")
+		if got := ctx.Traverse(root, TraversalBounds{Depth: 1}); len(got.Cutoffs) != 0 {
+			t.Errorf("cutoffs = %v, want none: the leaf is reached from the root", cutoffs(got))
+		}
+	})
 }

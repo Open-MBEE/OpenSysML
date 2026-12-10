@@ -12,17 +12,32 @@ inputs:
       entry is already there.
     required: false
     default: 'false'
+  save:
+    description: >-
+      Save a cache entry that was absent. 'false' only restores, for a job that runs
+      a pull request's code in the default branch's cache scope.
+    required: false
+    default: 'true'
 
 runs:
   using: composite
   steps:
     - name: Cache the fUML reference-implementation suite
+      if: inputs.save == 'true'
       id: cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/fuml
         key: fuml-suite-${{ hashFiles('scripts/download-fuml-suite.sh', 'scripts/fuml-pin.sh') }}
         lookup-only: ${{ inputs.warm-only }}
+
+    - name: Restore the fUML reference-implementation suite
+      if: inputs.save != 'true'
+      id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build/fuml
+        key: fuml-suite-${{ hashFiles('scripts/download-fuml-suite.sh', 'scripts/fuml-pin.sh') }}
 
     - name: Download the fUML reference-implementation suite
       if: inputs.warm-only != 'true' || steps.cache.outputs.cache-hit != 'true'

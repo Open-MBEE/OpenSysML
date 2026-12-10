@@ -29,8 +29,8 @@ GNU-format diagnostics **relative to `--root`**. Consequences for testing:
   our `binding-connector-type-conformance` error where the pilot warns, four severity-only pairs, and
   its `Integer[2] = *` count error is one only-ours row), then the expose-only collisions round
   (the `general-views-demo/vehicle.sysml:102` duplicate-imported-name warning retired), then the namespace declaration round
-  (`parse/namespaces.sysml:5` is an agreed error, no longer a severity-only pair): `945 file(s), 545 fully agreeing; 1119 agreed,
-  147 only ours, 2469 only the pilot's`, JSON totals `openSysMLDiagnostics 1274 / pilotDiagnostics 3596 /
+  (`parse/namespaces.sysml:5` is an agreed error, no longer a severity-only pair): `954 file(s), 554 fully agreeing; 1119 agreed,
+  146 only ours, 2470 only the pilot's`, JSON totals `openSysMLDiagnostics 1273 / pilotDiagnostics 3597 /
   severityMismatch 8`; the two only-ours rows the multiplicity rule added are the expected `action-step-multiplicity-not-fixed`
   warnings on `training/18. Action Performance/Action Performance Example.sysml:10` and
   `pilot-examples/Camera Example/Camera.sysml:4`. ~2 min wall, byte-identical across runs *and* after a from-scratch rebuild of
@@ -155,8 +155,8 @@ warning (the `[1]` `RocketEquation` inputs still produce the warning at
 `takePicture[*]` in `Camera Example/Camera.sysml`, and the view concern framing round retired the
 six view-body `frame` `syntax` rows on `examples`, and the unbounded-literal typing round added
 `passes/literal_infinity.sysml` (four severity-only pairs, one only-ours count error), and the expose-only collisions round retired
-the `general-views-demo/vehicle.sysml:102` warning; a live run gives `945 file(s), 545 fully
-agreeing; 1119 agreed, 147 only ours, 2469 only the pilot's`, byte-identical to the committed baseline, and
+the `general-views-demo/vehicle.sysml:102` warning; a live run gives `954 file(s), 554 fully
+agreeing; 1119 agreed, 146 only ours, 2470 only the pilot's`, byte-identical to the committed baseline, and
 `docs/project/pilot-differential.md`'s "Results" table matches. The prior rebaseline, when the
 Legend of the Red Dragon example left for its own repository, gave
 <!-- doc-count:historical -->`920 file(s), 517 fully agreeing; 1098 agreed, 366 only ours, 2448 only the pilot's`.
@@ -685,7 +685,8 @@ totals unchanged, `349 files, 248 where all three agree exactly, 690 syside diag
 - `-syside <path>` overrides the launcher and is **fatal** when missing (a typo must not silently
   degrade to two columns); the default path merely warns
   `comparing against the pilot only; run ./scripts/download-syside.sh for a third column`.
-- Pin checks: `SYSIDE_TAG=0.0.0-nope`, `SYSIDE_SPEC=2026-05` and `SYSIDE_STDLIB_BRANCH=release/nope`
+- Pin checks: `SYSIDE_TAG=0.0.0-nope`, `SYSIDE_SPEC=2026-05`, `SYSIDE_STDLIB_BRANCH=release/nope` and a
+  `SYSIDE_COMMIT` or `SYSIDE_STDLIB_COMMIT` other than the commit the tag or branch resolves to
   each exit 1 with a specific message and leave `build/syside` untouched (everything is staged in
   a `mktemp -d`). Verify "untouched" by `sha256sum` + mtime of `validate-syside`/`syside-pin.txt`,
   not by the directory listing alone.

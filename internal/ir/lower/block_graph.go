@@ -490,7 +490,7 @@ func lowerBlockConnector(graph *ActionGraph, blockNodes []ast.Node, u *ast.Usage
 		if from == nil && to == nil {
 			return nil, false
 		}
-		source, flow, err := lowerFlow(nodes, u)
+		source, flow, err := lowerFlow(graph, scope, nodes, u)
 		if err != nil {
 			return unsupportedConnector(u, scope, err), true
 		}

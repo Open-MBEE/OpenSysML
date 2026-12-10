@@ -65,8 +65,8 @@ func (m *Model) derivedFeaturingTypes(feature *symbols.Symbol, deriving map[*sym
 		}
 		out = append(out, t)
 	}
-	for _, declared := range m.FeaturingTypes(feature) {
-		add(m.plainFeaturingType(declared))
+	for _, t := range m.FeaturingTypes(feature) {
+		add(m.plainFeaturingType(t))
 	}
 	for _, implied := range m.impliedTypeFeaturings(feature, deriving) {
 		add(implied)
@@ -92,10 +92,9 @@ func (m *Model) impliedTypeFeaturings(feature *symbols.Symbol, deriving map[*sym
 		// The root namespace owns no feature through a FeatureMembership; a connector there has its default.
 		return m.impliedConnectorFeaturing(feature)
 	}
-	switch {
-	case m.owningEndOf(feature) != nil:
-		// KerML checkFeatureOwnedCrossFeatureTypeFeaturing: the types of the one other end; the
-		// Cartesian product of several other ends' types is not a type the model holds.
+	switch m.typeFeaturingConstraint(feature, owner) {
+	case "checkFeatureOwnedCrossFeatureTypeFeaturing":
+		// The types of the one other end; the Cartesian product of several other ends' types is not a type the model holds.
 		var out []FeaturingType
 		if others := m.otherEnds(owner); len(others) == 1 {
 			for _, t := range m.FeatureTypes(others[0]) {
@@ -105,47 +104,72 @@ func (m *Model) impliedTypeFeaturings(feature *symbols.Symbol, deriving map[*sym
 			}
 		}
 		return out
-	case m.nodeParameterOwner(feature) != nil || feature.Expr != nil && feature.Expr.Role == symbols.ExpressionAccess:
-		// KerML checkFeatureFeatureMembershipTypeFeaturing: a node owns its parameters, an assignment's target
-		// its access features; each may time vary, its owner being an occurrence (SysML 8.3.6.4 mayTimeVary).
-		timeVarying := feature.Kind != symbols.SymbolExpression && !m.isKerMLDoc(feature)
-		if feature.Expr != nil && feature.Expr.Role == symbols.ExpressionTransitionLink {
-			// A transition's transitionLink does not time vary (UsageMayTimeVary).
-			timeVarying = false
+	case "checkFeatureFeatureMembershipTypeFeaturing":
+		switch {
+		case m.nodeParameterOwner(feature) != nil || feature.Expr != nil && feature.Expr.Role == symbols.ExpressionAccess:
+			// A node owns its parameters, an assignment's target its access features; each may time vary,
+			// its owner being an occurrence (SysML 8.3.6.4 mayTimeVary).
+			timeVarying := feature.Kind != symbols.SymbolExpression && !m.isKerMLDoc(feature)
+			if feature.Expr != nil && feature.Expr.Role == symbols.ExpressionTransitionLink {
+				// A transition's transitionLink does not time vary (UsageMayTimeVary).
+				timeVarying = false
+			}
+			return []FeaturingType{m.impliedFeaturingType(owner, feature, timeVarying)}
+		case isExpressionParameterSymbol(feature):
+			// An expression owns its parameters.
+			return []FeaturingType{m.plainFeaturingType(owner)}
 		}
-		return []FeaturingType{m.impliedFeaturingType(owner, feature, timeVarying)}
-	case isExpressionParameterSymbol(feature):
-		// KerML checkFeatureFeatureMembershipTypeFeaturing: an expression owns its parameters.
-		return []FeaturingType{m.plainFeaturingType(owner)}
-	case feature.Kind == symbols.SymbolMultiplicity:
-		// KerML checkMultiplicityTypeFeaturing: a feature's multiplicity shares its featuring types.
+		return []FeaturingType{m.impliedFeaturingType(owner, feature, m.FeatureIsVariable(feature))}
+	case "checkMultiplicityTypeFeaturing":
+		// A feature's multiplicity shares its featuring types.
 		return m.derivedFeaturingTypes(owner, deriving)
-	case feature.Expr != nil && feature.Expr.Role == symbols.ExpressionBound:
-		// KerML checkMultiplicityRangeExpressionTypeFeaturing: a bound shares its range's, and
-		// the bound of an owned cross feature's range its owning end's.
+	case "checkMultiplicityRangeExpressionTypeFeaturing":
+		// A bound shares its range's, and the bound of an owned cross feature's range its owning end's.
 		bounded := feature.Expr.Owner
 		if end := m.owningEndOf(m.ownerOf(bounded)); end != nil {
 			return m.derivedFeaturingTypes(end, deriving)
 		}
 		return m.impliedTypeFeaturings(bounded, deriving)
-	case feature.Expr != nil && (feature.Expr.Role == symbols.ExpressionValue || feature.Expr.Role == symbols.ExpressionArgument ||
-		feature.Expr.Role == symbols.ExpressionChangeWrapper):
-		// KerML checkExpressionTypeFeaturing: a value shares its featureWithValue's, an operand its parameter's,
-		// the wrapper of a change trigger's condition included.
+	case "checkExpressionTypeFeaturing":
+		// A value shares its featureWithValue's, an operand its parameter's, the wrapper of a change trigger's condition included.
 		return m.derivedFeaturingTypes(owner, deriving)
-	case IsVariant(feature) && IsVariation(owner):
-		// SysML checkUsageVariationUsageTypeFeaturing: a variant shares its variation usage's.
+	case "checkUsageVariationUsageTypeFeaturing":
+		// A variant shares its variation usage's.
 		if !m.reflectiveMetaclassConforms(owner, "Usage") {
 			return nil
 		}
 		return m.derivedFeaturingTypes(owner, deriving)
-	case m.OwningType(feature) == nil && m.reflectiveMetaclassConforms(feature, "Connector"):
+	case "checkConnectorTypeFeaturing":
 		return m.impliedConnectorFeaturing(feature)
-	case m.ownedByFeatureMembership(owner, feature):
-		// KerML checkFeatureFeatureMembershipTypeFeaturing.
-		return []FeaturingType{m.impliedFeaturingType(owner, feature, m.FeatureIsVariable(feature))}
 	}
 	return nil
+}
+
+// typeFeaturingConstraint names the constraint that gives feature, owned by owner, its implied
+// featuring types (KerML Tables 9 and 11, SysML Table 33); empty when none does.
+func (m *Model) typeFeaturingConstraint(feature, owner *symbols.Symbol) string {
+	switch {
+	case m.owningEndOf(feature) != nil:
+		return "checkFeatureOwnedCrossFeatureTypeFeaturing"
+	case m.nodeParameterOwner(feature) != nil || feature.Expr != nil && feature.Expr.Role == symbols.ExpressionAccess:
+		return "checkFeatureFeatureMembershipTypeFeaturing"
+	case isExpressionParameterSymbol(feature):
+		return "checkFeatureFeatureMembershipTypeFeaturing"
+	case feature.Kind == symbols.SymbolMultiplicity:
+		return "checkMultiplicityTypeFeaturing"
+	case feature.Expr != nil && feature.Expr.Role == symbols.ExpressionBound:
+		return "checkMultiplicityRangeExpressionTypeFeaturing"
+	case feature.Expr != nil && (feature.Expr.Role == symbols.ExpressionValue || feature.Expr.Role == symbols.ExpressionArgument ||
+		feature.Expr.Role == symbols.ExpressionChangeWrapper):
+		return "checkExpressionTypeFeaturing"
+	case IsVariant(feature) && IsVariation(owner):
+		return "checkUsageVariationUsageTypeFeaturing"
+	case m.OwningType(feature) == nil && m.reflectiveMetaclassConforms(feature, "Connector"):
+		return "checkConnectorTypeFeaturing"
+	case m.ownedByFeatureMembership(owner, feature):
+		return "checkFeatureFeatureMembershipTypeFeaturing"
+	}
+	return ""
 }
 
 // impliedConnectorFeaturing returns the default featuring type of a connector no type owns and
@@ -192,10 +216,25 @@ func (m *Model) IsTypeFeatureMember(feature *symbols.Symbol) bool {
 	if m == nil || feature == nil {
 		return false
 	}
+	return isTypeFeatureMemberOf(m.ownerOf(feature), feature)
+}
+
+// IsDeclaredTypeFeatureMember is IsTypeFeatureMember for a reader that holds no model, by the
+// owner feature is declared in.
+func IsDeclaredTypeFeatureMember(feature *symbols.Symbol) bool {
+	if feature == nil {
+		return false
+	}
+	return isTypeFeatureMemberOf(feature.Owner(), feature)
+}
+
+func isTypeFeatureMemberOf(owner, feature *symbols.Symbol) bool {
+	if feature == nil {
+		return false
+	}
 	if feature.Recorded() {
 		return feature.Facts.Modifiers.Has(symbols.ModTypeFeatureMember)
 	}
-	owner := m.ownerOf(feature)
 	if owner == nil || feature.Decl == nil {
 		return false
 	}
@@ -208,7 +247,7 @@ func (m *Model) IsTypeFeatureMember(feature *symbols.Symbol) bool {
 }
 
 func (m *Model) plainFeaturingType(t *symbols.Symbol) FeaturingType {
-	if t == nil || m.isTopType(t) {
+	if t == nil || m.IsTopType(t) {
 		return FeaturingType{}
 	}
 	return FeaturingType{Type: t}
@@ -227,7 +266,7 @@ func (m *Model) impliedFeaturingType(owner, feature *symbols.Symbol, variable bo
 }
 
 func (m *Model) occurrenceSnapshots() *symbols.Symbol {
-	return m.typeByFQN(occurrenceSnapshotsFQN)
+	return m.libraryTypeByFQN(occurrenceSnapshotsFQN)
 }
 
 func sameFeaturingType(a, b FeaturingType) bool {
@@ -323,13 +362,44 @@ func (a *featureAccess) featuredWithin(feature, t FeaturingType) bool {
 	if compatible || feature.Snapshots || t.IsAnything() || t.Snapshots {
 		return compatible
 	}
-	// A variable feature, or a chain starting at one, is also featured within its owning type.
-	m := a.m
-	if m.FeatureIsVariable(feature.Type) && m.Conforms(t.Type, m.OwningType(feature.Type)) {
+	return a.m.VariableFeaturedWithin(feature.Type, t.Type)
+}
+
+// ImpliedFeaturingType is the featuring type the FeatureMembership owning feature implies, the
+// snapshots of its owning type for a variable feature; false for a feature no type owns that way.
+func (m *Model) ImpliedFeaturingType(feature *symbols.Symbol) (FeaturingType, bool) {
+	owner := m.OwningType(feature)
+	if owner == nil {
+		return FeaturingType{}, false
+	}
+	return m.impliedFeaturingType(owner, feature, m.FeatureIsVariable(feature)), true
+}
+
+// DeclaredFeaturingType is t as a featuring type a declaration names.
+func (m *Model) DeclaredFeaturingType(t *symbols.Symbol) FeaturingType {
+	return m.plainFeaturingType(t)
+}
+
+// FeaturingTypeSpecializes reports whether featuring type t is f or specializes it, the first
+// alternative of Type::isCompatibleWith (KerML 1.1 §8.3.3.1.10).
+func (m *Model) FeaturingTypeSpecializes(t, f FeaturingType) bool {
+	return f.IsAnything() || sameFeaturingType(t, f) || !t.IsAnything() && m.featureAccess().specializes(t, f)
+}
+
+// VariableFeaturedWithin is the alternative of Feature::isFeaturedWithin for a variable feature, or a
+// chain starting at one: t specializes the owning type of that feature (KerML 1.1 §8.3.3.3.4).
+func (m *Model) VariableFeaturedWithin(feature, t *symbols.Symbol) bool {
+	if feature == nil || t == nil {
+		return false
+	}
+	specializes := func(owner *symbols.Symbol) bool {
+		return m.specializesByReference(t, owner, map[*symbols.Symbol]bool{})
+	}
+	if m.FeatureIsVariable(feature) && specializes(m.OwningType(feature)) {
 		return true
 	}
-	chaining := m.ChainingFeatures(feature.Type)
-	return len(chaining) > 0 && m.FeatureIsVariable(chaining[0]) && m.Conforms(t.Type, m.OwningType(chaining[0]))
+	chaining := m.ChainingFeatures(feature)
+	return len(chaining) > 0 && m.FeatureIsVariable(chaining[0]) && specializes(m.OwningType(chaining[0]))
 }
 
 // compatible derives Type::isCompatibleWith and its Feature redefinition: t specializes f, or both

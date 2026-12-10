@@ -280,11 +280,9 @@ read	Probe::cn1.ownedStates	systems	Parts::Part::ownedStates	empty
 read	Probe::cn1.performedActions	systems	Parts::Part::performedActions	empty
 read	Probe::cn1.self	systemsFRAME	Parts::Part::self	object:Probe::cn1
 read	Probe::cn1.shape	systems	Items::Item::shape	empty
-read	Probe::cn1.source	systems	Connections::BinaryConnection::source	object:Probe::p2
 read	Probe::cn1.start	systemsFRAME	Parts::Part::start	object:Probe::cn1
 read	Probe::cn1.subitems	systems	Items::Item::subitems	empty
 read	Probe::cn1.subparts	systems	Items::Item::subparts	empty
-read	Probe::cn1.target	systems	Connections::BinaryConnection::target	object:Probe::p2
 read	Probe::cn1.voids	systems	Items::Item::voids	empty
 object	Probe::if1	object:Probe::if1
 read	Probe::if1.boundingShapes	systems	Items::Item::boundingShapes	empty
@@ -729,11 +727,9 @@ read	Probe::p1.cnq.ownedStates	systems	Parts::Part::ownedStates	empty
 read	Probe::p1.cnq.performedActions	systems	Parts::Part::performedActions	empty
 read	Probe::p1.cnq.self	systemsFRAME	Parts::Part::self	object:Probe::Cn1
 read	Probe::p1.cnq.shape	systems	Items::Item::shape	empty
-read	Probe::p1.cnq.source	systems	Connections::BinaryConnection::source	object:Probe::P2
 read	Probe::p1.cnq.start	systemsFRAME	Parts::Part::start	object:Probe::Cn1
 read	Probe::p1.cnq.subitems	systems	Items::Item::subitems	empty
 read	Probe::p1.cnq.subparts	systems	Items::Item::subparts	empty
-read	Probe::p1.cnq.target	systems	Connections::BinaryConnection::target	object:Probe::P2
 read	Probe::p1.cnq.voids	systems	Items::Item::voids	empty
 object	Probe::p1.ifq	object:Probe::If1
 read	Probe::p1.ifq.boundingShapes	systems	Items::Item::boundingShapes	empty
@@ -1298,11 +1294,9 @@ read	new Probe::Cn1().ownedStates	systems	Parts::Part::ownedStates	empty
 read	new Probe::Cn1().performedActions	systems	Parts::Part::performedActions	empty
 read	new Probe::Cn1().self	systemsFRAME	Parts::Part::self	object:Probe::Cn1
 read	new Probe::Cn1().shape	systems	Items::Item::shape	empty
-read	new Probe::Cn1().source	systems	Connections::BinaryConnection::source	object:Probe::P2
 read	new Probe::Cn1().start	systemsFRAME	Parts::Part::start	object:Probe::Cn1
 read	new Probe::Cn1().subitems	systems	Items::Item::subitems	empty
 read	new Probe::Cn1().subparts	systems	Items::Item::subparts	empty
-read	new Probe::Cn1().target	systems	Connections::BinaryConnection::target	object:Probe::P2
 read	new Probe::Cn1().voids	systems	Items::Item::voids	empty
 object	new Probe::If1()	object:Probe::If1
 read	new Probe::If1().boundingShapes	systems	Items::Item::boundingShapes	empty

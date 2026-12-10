@@ -1120,9 +1120,9 @@ declarations plus the evaluator-derived properties below), so a property the
 metamodel declares for some metaclass — `body`, `satisfiedRequirement`,
 `general`, `elementType` — is queryable by its KerML/SysML name even when it is
 not in this table of the commonly asked-for ones, and is absent on the elements
-whose metaclass lacks it, even when no answered element carries it; one the
-metamodel declares but OpenSysML does not derive yet (an accept's
-`payloadArgument`) is absent too. A property no metaclass
+whose metaclass lacks it, even when no answered element carries it; one whose
+value no element of the model stands for (the `importedMembership` of a package
+that imports a library) is absent too. A property no metaclass
 declares is an `INVALID_ARGUMENT` error naming the nearest spelling, carrying the
 [query outcome](../internals/design/query-outcomes.md) as a `QueryOutcome` status
 detail — never a silently empty answer. The detail is bounded to fit a status
@@ -1326,6 +1326,7 @@ rpc RunRuns(RunRunsRequest) returns (RunRunsResponse);
 rpc SelfCheck(SelfCheckRequest) returns (SelfCheckResponse);
 rpc RecordRun(RecordRunRequest) returns (RecordRunResponse);
 rpc ImportData(ImportDataRequest) returns (ImportDataResponse);
+rpc ImportDiagram(ImportDiagramRequest) returns (ImportDiagramResponse);
 rpc CompareResults(CompareResultsRequest) returns (CompareResultsResponse);
 rpc CheckBehavior(CheckBehaviorRequest) returns (CheckBehaviorResponse);
 ```
@@ -1339,13 +1340,13 @@ for a query written in the request. Python:
 result table, captured, is on [the wire contract](wire-contract.md#rundocumentquery).
 
 `RunDocumentQueryRequest.as_view` and `QueryRequest.as_view` ask for the answer written as a
-`QVTS::QueryResult` view as well ([QVTS guide](../guide/qvts.md#write-the-answer-as-a-view)):
+`QVTSView::QueryResult` view as well ([QVTS guide](../guide/qvts.md#write-the-answer-as-a-view)):
 the response's `result_view` is the SysML text declaring it, a string that is empty when the
 request did not ask, and a query that fails with a `QueryOutcome` detail carries a
 `QueryResultView` detail beside it, whose `text` is the view. `RenderViewResponse.header` holds such a view's
 four attributes as `RenderHeaderField`s, and `RenderViewRequest.form` writes it into
 `RenderViewResponse.text` as a document of that header and its rows in `markdown`, `html` or
-`asciidoc`, besides the forms every view takes: `markdown` on a `QVTS::QueryResult` view is the
+`asciidoc`, besides the forms every view takes: `markdown` on a `QVTSView::QueryResult` view is the
 header-and-rows document, and `html` or `asciidoc` on a view of another definition is refused
 with `INVALID_ARGUMENT` as any form its kind is not written in. All of it is advertised as
 `query_result_view`, and the document forms need `render_view_form` as well; a service without
@@ -1441,6 +1442,20 @@ returning a typed `RenderedView` whose `shown` lists the elements drawn; Rust as
 `RenderView(ctx, model, name, opensysml.WithShow("edge-labels"), opensysml.WithDepth(1),
 opensysml.WithCompartments("most"))`
 with the result's `Shown`; Node as `model.renderView(name, { compartments: "most" })`.
+
+Its `roles` field says how the actors and subjects of cases are drawn, as `sysml -render-roles`
+does: `""` or `"separate"` (the default) each role of each case as a node of its own, as the
+notation draws them; `"shared"` the actors, and the subjects, that have the same name and type in
+several cases as one node, every case keeping its own edge to it; another name is refused as
+`INVALID_ARGUMENT` naming the two. The nodes, the edges and the `text` of a written form are drawn
+alike. `shared` is advertised by `render_view_roles`: a service without it refuses it with
+`UNIMPLEMENTED`, and one older than the field would draw the roles separate, so the clients check
+the capability before sending. Python exposes it as `model.render_view(name, roles="shared")`,
+Go as `opensysml.WithRoles("shared")`, Node as `model.renderView(name, { roles: "shared" })`, Rust as
+`Model::render_view_with_roles(name, ports, &[], 0, compartments, RenderViewRoles::Shared)`, Java as
+`model.renderView(name, ports, show, depth, compartments, RenderViewRoles.SHARED)`, .NET as
+`RenderViewOptions.Roles`, Julia as `render_view(model, name; roles="shared")` and MATLAB as
+`renderView(model, name, 'roles', 'shared')`.
 
 Its `form` field also writes the rendering as diagram or table source, answered in the
 response's `text` beside the data: `text`, `mermaid`, `dot`, `plantuml`, `d2` and `drawio` for a
@@ -1641,6 +1656,7 @@ unchanged), is answered in band through `error`. The service advertises this
 method as the `record_run` capability.
 
 **Implementation:** `internal/frontend/grpc/importdata.go` (`Service.ImportData`),
+`internal/frontend/grpc/importdiagram.go` (`Service.ImportDiagram`),
 `internal/frontend/grpc/compare.go` (`Service.CompareResults`).
 
 `ImportData` sets the feature values tabular or JSON data assigns, as
@@ -1663,6 +1679,34 @@ value the feature cannot take, a library element, or an edit that would leave
 the model with new errors is answered in band through `error` with nothing
 changed — on a dry run too, which validates each file's edited model as an
 import does. The service advertises this method as the `import_data` capability.
+
+`ImportDiagram` reads a draw.io file back into the model, as
+`sysml -import-diagram`, the LSP's `opensysml/importDiagram` and the REPL's
+`%import-diagram` do, through the same reader and model editor
+(`view.ReadDrawio`, `Rendering.ImportDrawio`, `edit.ImportDrawio`). `content`
+is the text of a file `RenderView` wrote with `form` `drawio` and a user
+edited in draw.io; the service renders the view the page names again, diffs
+the file against that rendering and applies what differs as one edit: a moved,
+resized, restyled or rerouted cell becomes the view's `DiagramLayout`
+metadata, a retyped label a rename, a note or picture its text or location.
+`view` picks the page of a file with several, `inline` writes each placement
+on its element so it holds in every view, `dry_run` plans without changing the
+model, and `accept_documents` accepts a multi-document model's edited
+documents as `ApplyEdits` does. `structure` lets the file author the model as
+`sysml -import-structure` does (`view.ReadDrawioAuthoring`,
+`Rendering.AuthorDrawio`): a shape or line drawn in draw.io is declared and an
+element whose cells were deleted is deleted, each answered first among the
+edits with `kind` `add`, `connect` or `delete`. The answer names the `view`, lists every
+`DiagramEdit` applied (`kind`, `target`, `new_name`, `label`, `cell`), the
+`unmatched`, `unknown` and `deleted` cells it left alone, its `notices`, the
+edited `content` or `documents`, the `model_hash` of the imported model the
+service now holds (unset on a dry run and when nothing differs) and
+`diagnostics`. A rename the model refuses — the name is taken, a reference
+would be captured — is reported in `notices` and holds none of the other
+edits back; any other refusal is answered in band through `error` with
+nothing changed. The service advertises this method as the `import_diagram`
+capability and `structure` as `import_diagram_structure`; without the latter a
+request that sets the field is refused with `UNIMPLEMENTED`.
 
 `CompareResults` runs the configurations a SysML v1 tool's results index
 names and tables the tool's distributions beside the runs', as

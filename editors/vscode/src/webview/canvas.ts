@@ -9,6 +9,9 @@ import {
   EDGE_LABEL_RISE,
   edgeExtent,
   FONT_SIZE,
+  FRAME_LINE,
+  FRAME_PAD,
+  frameBoxes,
   labelLineClass,
   DOT_KINDS,
   liftedEdges,
@@ -395,6 +398,13 @@ function shape(entry: PlacedNode): SVGElement {
   if (border !== undefined) {
     outline.style.setProperty("--node-border", border);
   }
+  const lineWidth = entry.node.style?.lineWidth;
+  if (lineWidth !== undefined && lineWidth > 0) {
+    // A symbol drawn as a group has its strokes on its parts, which the stylesheet sets one by one.
+    for (const stroked of outline.tagName === "g" ? outline.querySelectorAll<SVGElement>(".shape") : [outline]) {
+      stroked.style.setProperty("stroke-width", `${lineWidth}px`);
+    }
+  }
   return outline;
 }
 
@@ -564,7 +574,12 @@ function drawEdge(edge: PlacedEdge): SVGGElement {
     default:
       attrs["marker-end"] = "url(#arrow-open)";
   }
-  group.append(element("polyline", attrs));
+  const line = element("polyline", attrs);
+  const lineWidth = edge.edge.style?.lineWidth;
+  if (lineWidth !== undefined && lineWidth > 0) {
+    line.style.setProperty("stroke-width", `${lineWidth}px`);
+  }
+  group.append(line);
   if (edge.edge.label !== "") {
     const text = element("text", {
       x: String(edge.label.x), y: String(edge.label.y - EDGE_LABEL_RISE), "text-anchor": "middle", class: "edge-label",
@@ -607,16 +622,15 @@ function polyline(points: RenderPoint[]): string {
  */
 function drawFrame(layout: CanvasLayout): SVGGElement {
   const frame = layout.frame!;
+  const boxes = frameBoxes(frame);
   const group = element("g", { class: "opensysml-frame" });
   const { x, y } = layout.origin;
-  const pad = 4;
-  const line = FONT_SIZE + 2;
+  const pad = FRAME_PAD;
   group.append(
     element("rect", { x: String(x), y: String(y), width: String(layout.width), height: String(layout.height), fill: "none", stroke: "currentColor", "stroke-width": "0.5" }),
   );
-  const name = frame.type ? `${frame.name} : ${frame.type}` : frame.name;
-  const tabWidth = Math.min(layout.width, (name.length + 7) * FONT_SIZE * 0.6 + 2 * pad);
-  const tabHeight = line + 2 * pad;
+  const tabWidth = Math.min(layout.width, boxes.tab.width);
+  const tabHeight = boxes.tab.height;
   const tab = element("path", {
     d: `M${x} ${y + tabHeight} V${y} H${x + tabWidth} V${y + tabHeight - pad} L${x + tabWidth - pad} ${y + tabHeight} Z`,
     fill: "none",
@@ -627,25 +641,23 @@ function drawFrame(layout: CanvasLayout): SVGGElement {
   const keyword = element("tspan", { class: "keyword", "font-style": "italic", "font-size": String(FONT_SIZE - 3) });
   keyword.textContent = "«view» ";
   const bold = element("tspan", { "font-weight": "bold" });
-  bold.textContent = name;
+  bold.textContent = boxes.name;
   label.append(keyword, bold);
   group.append(tab, label);
-  const compartments: Array<[string[] | undefined, "tr" | "bl" | "br"]> = [
-    [frame.exposes, "tr"],
-    [frame.filters, "bl"],
-    [frame.annotations, "br"],
+  const compartments: Array<[string[] | undefined, { width: number; height: number }, "tr" | "bl" | "br"]> = [
+    [frame.exposes, boxes.exposes, "tr"],
+    [frame.filters, boxes.filters, "bl"],
+    [frame.annotations, boxes.annotations, "br"],
   ];
-  for (const [lines, corner] of compartments) {
+  for (const [lines, { width, height }, corner] of compartments) {
     if (!lines || lines.length === 0) {
       continue;
     }
-    const width = Math.max(...lines.map((l) => l.length)) * (FONT_SIZE - 3) * 0.6 + 2 * pad;
-    const height = lines.length * line + 2 * pad;
     const left = corner === "bl" ? x : x + layout.width - width;
     const top = corner === "tr" ? y : y + layout.height - height;
     const text = element("text", { x: String(left + pad), y: String(top + pad + FONT_SIZE - 3), class: `frame-${corner}`, "font-size": String(FONT_SIZE - 3) });
     lines.forEach((content, i) => {
-      const span = element("tspan", { x: String(left + pad), dy: i === 0 ? "0" : String(line) });
+      const span = element("tspan", { x: String(left + pad), dy: i === 0 ? "0" : String(FRAME_LINE) });
       span.textContent = content;
       text.append(span);
     });

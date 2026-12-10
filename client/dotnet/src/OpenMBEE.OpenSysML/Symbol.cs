@@ -29,6 +29,10 @@ public sealed record Symbol
     /// <param name="members">Every member, own then inherited; null or empty from a service that enumerates none.</param>
     /// <param name="withheldLibraryMembers">How many members inherited from standard-library content <paramref name="members"/> leaves out.</param>
     /// <param name="annotatingMetadataIds">The ids of the metadata usages annotating the element; null or empty from a service that reports none.</param>
+    /// <param name="writtenFacts">What the declaration writes beyond name and kind; null from a service that reports none.</param>
+    /// <param name="properties">The metamodel properties the call named, in that order; null or empty when it named none.</param>
+    /// <param name="allSupertypes">Every direct and indirect supertype; null or empty when the call did not ask for them.</param>
+    /// <param name="excludedDocuments">The documents <paramref name="properties"/> were derived without; null or empty when there is none.</param>
     /// <exception cref="ArgumentNullException">A string or collection is null.</exception>
     /// <exception cref="ArgumentException">A collection holds a null, or a metadata name repeats.</exception>
     internal Symbol(
@@ -44,7 +48,11 @@ public sealed record Symbol
         int withheldLibraryAttributes,
         IEnumerable<SymbolMember>? members = null,
         int withheldLibraryMembers = 0,
-        IEnumerable<string>? annotatingMetadataIds = null)
+        IEnumerable<string>? annotatingMetadataIds = null,
+        SymbolWrittenFacts? writtenFacts = null,
+        IEnumerable<ElementProperty>? properties = null,
+        IEnumerable<TypeRef>? allSupertypes = null,
+        IEnumerable<ExcludedDocument>? excludedDocuments = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentNullException.ThrowIfNull(name);
@@ -62,6 +70,10 @@ public sealed record Symbol
         Members = new ValueList<SymbolMember>(members ?? []);
         WithheldLibraryMembers = withheldLibraryMembers;
         AnnotatingMetadataIds = new ValueList<string>(annotatingMetadataIds ?? []);
+        WrittenFacts = writtenFacts ?? SymbolWrittenFacts.None;
+        Properties = new ValueList<ElementProperty>(properties ?? []);
+        AllSupertypes = new ValueList<TypeRef>(allSupertypes ?? []);
+        ExcludedDocuments = new ValueList<ExcludedDocument>(excludedDocuments ?? []);
     }
 
     /// <summary>
@@ -142,6 +154,24 @@ public sealed record Symbol
     /// Each is an element id, read with <see cref="Lookup.ElementId"/>.
     /// </summary>
     public ValueList<string> AnnotatingMetadataIds { get; }
+
+    /// <summary>
+    /// What the declaration writes beyond name and kind (short name, owner, metaclass, the written flags, value and
+    /// annotations), filled under the <see cref="Capabilities.SymbolWrittenFacts"/> capability and empty without it.
+    /// </summary>
+    public SymbolWrittenFacts WrittenFacts { get; }
+
+    /// <summary>
+    /// The metamodel properties <see cref="SymbolOptions.Properties"/> named, derived as <see cref="Model.ElementPropertiesAsync"/>
+    /// derives them and in the order asked; empty when the call named none.
+    /// </summary>
+    public ValueList<ElementProperty> Properties { get; }
+
+    /// <summary>Every direct and indirect supertype, filled when <see cref="SymbolOptions.AllSupertypes"/> asked for them.</summary>
+    public ValueList<TypeRef> AllSupertypes { get; }
+
+    /// <summary>The model's documents <see cref="Properties"/> were derived without, each with why.</summary>
+    public ValueList<ExcludedDocument> ExcludedDocuments { get; }
 
     /// <summary>The members the element declares itself: <see cref="Members"/> without the inherited ones, in declaration order.</summary>
     public ValueList<SymbolMember> OwnMembers => new(Members.Where(member => !member.IsInherited));

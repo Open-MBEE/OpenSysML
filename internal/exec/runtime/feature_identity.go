@@ -193,7 +193,7 @@ func (ctx *Context) shadowedInherited(
 			if name == "" {
 				name = member.Name
 			}
-			if name == "" || !taken(name) || seen[member] || bound(member) || ctx.libraryDeclared(member) {
+			if name == "" || !taken(name) && !ctx.namesNoFeature(action, name) || seen[member] || bound(member) || ctx.libraryDeclared(member) {
 				continue
 			}
 			key := lower.ShadowedKey(member)
@@ -207,6 +207,17 @@ func (ctx *Context) shadowedInherited(
 			yield(member, usage, key)
 		}
 	}
+}
+
+// namesNoFeature reports whether name is, in action, a member holding no value, a step
+// say: it hides an inherited feature of that name as a feature would.
+func (ctx *Context) namesNoFeature(action *symbols.Symbol, name string) bool {
+	for _, member := range ctx.model.semantics.MembersOf(action) {
+		if usage, ok := member.Decl.(*ast.Usage); ok && member.Name == name {
+			return !lower.DeclaresNodeFeature(usage)
+		}
+	}
+	return false
 }
 
 // heldKey is the name a frame binds the feature that name, written in scope,

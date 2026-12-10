@@ -66,12 +66,12 @@
     "@openmbee/opensysml-sysml-grpc-win32-x64": "0.13.0",
     "@sigstore/bundle": "4.0.0",
     "@sigstore/protobuf-specs": "0.5.2",
-    "@sigstore/tuf": "5.0.1",
+    "@sigstore/tuf": "5.0.2",
     "@sigstore/verify": "4.1.4"
   },
   "overrides": {
     "minimatch": "11.0.8",
-    "glob": "^14.0.3"
+    "glob": "14.0.6"
   },
   "peerDependencies": {
     "@openmbee/opensysml-wasm": "0.13.0"

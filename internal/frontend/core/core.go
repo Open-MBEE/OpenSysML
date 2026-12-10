@@ -19,6 +19,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/jsonrpc"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
+	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts/elementform"
 	fsyntax "github.com/Open-MBEE/OpenSysML/internal/frontend/syntax"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -26,6 +27,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
@@ -44,6 +46,7 @@ type sourceInput struct {
 type cachedDocument struct {
 	root        *ast.RootNamespace
 	source      *source.SourceFile
+	parseDiags  []parser.Diagnostic
 	diagnostics []diag.Diagnostic
 }
 
@@ -53,6 +56,8 @@ type cachedModel struct {
 	library   libs.Source
 	mode      diag.ConformanceMode
 	symbols   *symbolfacts.Context
+	// elementIDs reads the ids the element form writes, from one conversion made on first use.
+	elementIDs *export.ElementIDReader
 }
 
 type cacheEntry struct {
@@ -69,9 +74,9 @@ type Core struct {
 	maxModels    int
 }
 
-// New builds a core server over the frozen standard-library snapshot.
+// New builds a core server over the standard library index the process shares (libs.SharedLibrary).
 func New() (*Core, error) {
-	index, library := libs.FrozenLibrary()
+	index, library := libs.SharedLibrary()
 	return NewWithLibrary(index, library, maxCachedModels)
 }
 
@@ -267,6 +272,7 @@ func (c *Core) parseModel(inputs []sourceInput, mode diag.ConformanceMode) (stri
 		documents = append(documents, &cachedDocument{
 			root:        root,
 			source:      src,
+			parseDiags:  p.Diagnostics,
 			diagnostics: parser.AsDiagnostics(p.Diagnostics, p.Warnings),
 		})
 	}
@@ -360,12 +366,20 @@ func (c *Core) getSymbol(req *JGetSymbolRequest) ([]byte, error) {
 	}
 	matches := lookup(req.SymbolId)
 	if len(matches) == 0 {
+		if req.Lookup == "LOOKUP_KIND_ELEMENT_ID" {
+			if err := sc.UnrecordedID(req.SymbolId); err != nil {
+				return json.Marshal(&JSymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)})
+			}
+		}
 		return json.Marshal(&JSymbolResponse{Error: fmt.Sprintf("symbol not found: %s", req.SymbolId)})
 	}
 	opts := symbolfacts.Options{IncludeLibraryMembers: req.IncludeLibraryMembers}
 	if req.MemberOf != "" {
 		owners := sc.LookupID(req.MemberOf)
 		if len(owners) == 0 {
+			if err := sc.UnrecordedID(req.MemberOf); err != nil {
+				return json.Marshal(&JSymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)})
+			}
 			return json.Marshal(&JSymbolResponse{Error: fmt.Sprintf("symbol not found: %s", req.MemberOf)})
 		}
 		opts.MemberOf = owners[0]
@@ -404,7 +418,23 @@ func (m *cachedModel) symbolContext() *symbolfacts.Context {
 	if m.library != nil {
 		m.symbols.Positional.WithLibrary(m.library.Read)
 	}
+	m.symbols.ElementForm = func() symbolfacts.ElementForm { return elementform.New(m.elementIDReader()) }
+	m.symbols.LibraryName = elementform.LibraryName
 	return m.symbols
+}
+
+// elementIDReader reads the ids the element form writes for this model.
+func (m *cachedModel) elementIDReader() *export.ElementIDReader {
+	if m.elementIDs == nil {
+		documents := make([]export.ElementIDDocument, 0, len(m.documents))
+		for _, document := range m.documents {
+			if document != nil {
+				documents = append(documents, export.ElementIDDocument{File: document.source, Root: document.root, ParseDiags: document.parseDiags})
+			}
+		}
+		m.elementIDs = export.NewElementIDReader(documents)
+	}
+	return m.elementIDs
 }
 
 // positionalDocuments pairs each document of the model with its root scope,
@@ -434,6 +464,14 @@ func modelDiagnostics(model *cachedModel) []*JDiagnostic {
 	return diagnostics
 }
 
+func annotationInfos(annotations []*symbolfacts.Annotation) []*JAnnotationInfo {
+	var out []*JAnnotationInfo
+	for _, a := range annotations {
+		out = append(out, &JAnnotationInfo{Id: a.Id, Body: a.Body, Locale: a.Locale, Language: a.Language})
+	}
+	return out
+}
+
 func symbolInfo(info *symbolfacts.Info) *JSymbolInfo {
 	if info == nil {
 		return nil
@@ -447,6 +485,21 @@ func symbolInfo(info *symbolfacts.Info) *JSymbolInfo {
 		WithheldLibraryAttributes: info.WithheldLibraryAttributes,
 		WithheldLibraryMembers:    info.WithheldLibraryMembers,
 		AnnotatingMetadataIds:     info.AnnotatingMetadataIds,
+		ShortName:                 info.ShortName,
+		OwnerId:                   info.OwnerId,
+		Metaclass:                 info.Metaclass,
+		IsIndividual:              info.IsIndividual,
+		IsComposite:               info.IsComposite,
+		IsReference:               info.IsReference,
+		IsEnd:                     info.IsEnd,
+		Documentation:             annotationInfos(info.Documentation),
+		Comments:                  annotationInfos(info.Comments),
+		TextualRepresentations:    annotationInfos(info.TextualRepresentations),
+		AnnotatedElementIds:       info.AnnotatedElementIds,
+		Annotating:                info.Annotating,
+	}
+	if v := info.Value; v != nil {
+		out.Value = &JFeatureValueInfo{IsDefault: v.IsDefault, IsInitial: v.IsInitial, ExpressionId: v.ExpressionId}
 	}
 	for _, member := range info.Members {
 		out.Members = append(out.Members, &JMemberInfo{

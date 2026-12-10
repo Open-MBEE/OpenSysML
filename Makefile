@@ -93,7 +93,7 @@ DOTNET ?= dotnet
 DOTNET_DIR := client/dotnet
 DOTNET_SLN := $(DOTNET_DIR)/OpenSysML.slnx
 DOTNET_REPORTS := $(BIN_DIR)/dotnet
-DOTNET_MIN_TESTS := 3205
+DOTNET_MIN_TESTS := 3219
 # The typed-code generator, run from its Release build with the arguments a user gives it.
 DOTNET_GENERATE = $(DOTNET) run --project $(DOTNET_DIR)/src/OpenMBEE.OpenSysML.Generate -c Release --no-build --
 # The committed generated code, the buf output and the metamodel types, excluded from coverage by path and refused by its check.
@@ -121,10 +121,21 @@ COVERAGE_TOOLS ?= ./...
 COVERAGE_PROFILE ?= coverage.txt
 # The coverage-shard being written, which selects COVERAGE_SELECT_<shard>; empty for make coverage.
 COVERAGE_SHARD ?=
-# The coverage job's nodes: the race shards but the runtime's corpus ones, since without -race internal/exec/runtime
-# runs whole in about 19 minutes under -coverpkg; tests/export and tests/corpus whole overran 30 (see .circleci/config.yml).
-COVERAGE_SHARDS := runtime model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli
-# coverage-shard's splits of four packages by test name, test-shard's; empty for every other shard.
+# The coverage job's nodes: every race shard and coverage's own two. internal/exec/runtime and cmd/sysml each
+# ran whole here until they passed the job's 30 minutes under -coverpkg, as tests/export and tests/corpus had.
+COVERAGE_SHARDS := runtime runtime-corpus runtime-exploration model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli runtime-robustness cli-exploration
+# Coverage's own splits, which the race suite does not make: the runtime's robustness suite, two thirds of what
+# its corpus shards leave, and cmd/sysml's exploration and engine tests, a third of the cli shard.
+COVERAGE_RUNTIME_ROBUSTNESS := ^TestRuntimeRobustness
+COVERAGE_CLI_EXPLORATION := ^Test(Explore|Engine)
+# The race shard whose packages such a shard runs.
+COVERAGE_SHARD_PACKAGES_runtime-robustness := runtime
+COVERAGE_SHARD_PACKAGES_cli-exploration := cli
+# coverage-shard's splits by test name, test-shard's and the two above; empty for every other shard.
+COVERAGE_SELECT_runtime = -skip '$(RACE_RUNTIME_CORPUS)|$(COVERAGE_RUNTIME_ROBUSTNESS)'
+COVERAGE_SELECT_runtime-robustness = -run '$(COVERAGE_RUNTIME_ROBUSTNESS)'
+COVERAGE_SELECT_runtime-corpus = -run '$(RACE_RUNTIME_CORPUS)' -skip '$(RACE_RUNTIME_EXPLORATION)'
+COVERAGE_SELECT_runtime-exploration = -run '$(RACE_RUNTIME_EXPLORATION)'
 COVERAGE_SELECT_corpus = -skip '$(RACE_CORPUS_SWEEP)'
 COVERAGE_SELECT_corpus-sweep-committed = -run '$(RACE_CORPUS_SWEEP_COMMITTED)'
 COVERAGE_SELECT_corpus-sweep-corpora = -run '$(RACE_CORPUS_SWEEP_CORPORA)'
@@ -136,6 +147,8 @@ COVERAGE_SELECT_graph = -skip '$(RACE_GRAPH_CORPORA)'
 COVERAGE_SELECT_graph-corpora = -run '$(RACE_GRAPH_CORPORA)'
 COVERAGE_SELECT_translate = -skip '$(RACE_TRANSLATE_STRUCTURE)'
 COVERAGE_SELECT_translate-structure = -run '$(RACE_TRANSLATE_STRUCTURE)'
+COVERAGE_SELECT_cli = -skip '$(COVERAGE_CLI_EXPLORATION)'
+COVERAGE_SELECT_cli-exploration = -run '$(COVERAGE_CLI_EXPLORATION)'
 
 # The commands whose manual pages are generated and shipped, in section 1.
 COMMANDS := sysml sysml-lsp sysml-grpc sysml-jupyter-kernel sysml-mcp
@@ -246,6 +259,9 @@ REPL_WASM_GCFLAGS := -gcflags=github.com/Open-MBEE/OpenSysML/...=-l
 # model-edit and import-diagram methods, compiled without inlining because a page downloads it once.
 LSP_WASM_TAGS := sysml_lsp_core
 LSP_WASM_GCFLAGS := -gcflags=all=-l
+# The combined module compiles the module's own packages without inlining, as the browser REPL does: about
+# 13% of the gzipped size at no measured loss of speed. all=-l ran a parse-and-evaluate workload about 60% slower.
+COMBINED_WASM_GCFLAGS := -gcflags=github.com/Open-MBEE/OpenSysML/...=-l
 # Brotli is about 26% smaller than gzip for these modules; the in-tree tool keeps
 # the version pinned with the tools module.
 BROTLI ?= go run -C $(TOOLS_DIR) ./cmd/brotli
@@ -253,7 +269,7 @@ BROTLI ?= go run -C $(TOOLS_DIR) ./cmd/brotli
 build-release-wasm: stdlib-snapshot ## Build release bin/wasm/release/{sysml-wasm.wasm,sysml-prod.wasm.gz,wasm_exec.js}
 	@echo "Building release WebAssembly assets..."
 	@mkdir -p $(WASM_DIR)/release
-	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -o $(WASM_DIR)/release/sysml-wasm.wasm ./cmd/sysml-wasm
+	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath $(COMBINED_WASM_GCFLAGS) -o $(WASM_DIR)/release/sysml-wasm.wasm ./cmd/sysml-wasm
 	$(BROTLI) -o $(abspath $(WASM_DIR)/release/sysml-wasm.wasm.br) $(abspath $(WASM_DIR)/release/sysml-wasm.wasm)
 	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -tags sysml_re $(REPL_WASM_GCFLAGS) -o $(WASM_DIR)/release/sysml-prod.wasm ./cmd/sysml
 	$(BROTLI) -o $(abspath $(WASM_DIR)/release/sysml-prod.wasm.br) $(abspath $(WASM_DIR)/release/sysml-prod.wasm)
@@ -278,6 +294,7 @@ build-wasm-wasip1: stdlib-snapshot ## Build bin/wasm/wasip1/*.wasm, runnable und
 	@mkdir -p $(WASM_DIR)/wasip1
 	@for cmd in $(WASM_COMMANDS); do \
 		tags=""; gcflags=""; if [ "$$cmd" = sysml-lsp ]; then gcflags="$(LSP_WASM_GCFLAGS)"; [ -n "$(LSP_WASM_TAGS)" ] && tags="-tags $(LSP_WASM_TAGS)"; fi; \
+		if [ "$$cmd" = sysml-wasm ]; then gcflags="$(COMBINED_WASM_GCFLAGS)"; fi; \
 		GOOS=wasip1 GOARCH=wasm $(GO_BUILD) -trimpath $$tags $$gcflags -o $(WASM_DIR)/wasip1/$$cmd.wasm ./cmd/$$cmd || exit 1; \
 	done
 	$(if $(filter sysml-lsp,$(WASM_COMMANDS)),$(BROTLI) -o $(abspath $(WASM_DIR)/wasip1/sysml-lsp.wasm.br) $(abspath $(WASM_DIR)/wasip1/sysml-lsp.wasm))
@@ -288,6 +305,7 @@ build-wasm-js: stdlib-snapshot ## Build bin/wasm/js/*.wasm plus the wasm_exec.js
 	@mkdir -p $(WASM_DIR)/js
 	@for cmd in $(WASM_COMMANDS); do \
 		tags=""; gcflags=""; if [ "$$cmd" = sysml-lsp ]; then gcflags="$(LSP_WASM_GCFLAGS)"; [ -n "$(LSP_WASM_TAGS)" ] && tags="-tags $(LSP_WASM_TAGS)"; fi; \
+		if [ "$$cmd" = sysml-wasm ]; then gcflags="$(COMBINED_WASM_GCFLAGS)"; fi; \
 		GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath $$tags $$gcflags -o $(WASM_DIR)/js/$$cmd.wasm ./cmd/$$cmd || exit 1; \
 	done
 	$(if $(filter sysml-lsp,$(WASM_COMMANDS)),$(BROTLI) -o $(abspath $(WASM_DIR)/js/sysml-lsp.wasm.br) $(abspath $(WASM_DIR)/js/sysml-lsp.wasm))
@@ -542,8 +560,8 @@ coverage: stdlib-snapshot ## Write the coverage profile the SonarCloud scan read
 	@go tool cover -func=$(COVERAGE_PROFILE) | tail -n 1
 
 coverage-shard: ## Write one CI shard's coverage profile, coverage-$(SHARD).txt (SHARD=one of COVERAGE_SHARDS)
-	@# The race shards' packages; the tools module goes with tools (tests/wasm), as in test-shard.
-	pkgs=$$(scripts/race-shard.sh $(SHARD)) && \
+	@# The race shards' packages (coverage's own shards run those of the shard they split); the tools module goes with tools (tests/wasm), as in test-shard.
+	pkgs=$$(scripts/race-shard.sh $(or $(COVERAGE_SHARD_PACKAGES_$(SHARD)),$(SHARD))) && \
 	$(MAKE) --no-print-directory coverage COVERAGE_PROFILE=coverage-$(SHARD).txt COVERAGE_SHARD=$(SHARD) \
 		COVERAGE_PACKAGES="$$(echo $$pkgs)" \
 		COVERAGE_TOOLS="$(if $(filter tools,$(SHARD)),./...)"
@@ -799,6 +817,7 @@ scripts-coverage: ## Run the repository scripts and their tests under coverage a
 	@echo "Running the repository scripts with coverage..."
 	$(PYTHON) -m coverage erase --rcfile=scripts/coverage-scripts.ini
 	$(SCRIPTS_COVERAGE) scripts/changelog-test.py
+	$(SCRIPTS_COVERAGE) scripts/migration-acceptance-test.py
 	$(SCRIPTS_COVERAGE) scripts/changelog.py check
 	$(SCRIPTS_COVERAGE) scripts/spec_compliance-test.py
 	$(SCRIPTS_COVERAGE) scripts/spec_compliance.py check
@@ -984,6 +1003,7 @@ docs-check: ## Verify documentation links, internal-label hygiene, quoted oracle
 	$(PYTHON) scripts/mkdocs_spec_compliance-test.py
 	$(PYTHON) scripts/griffe_sphinx_roles-test.py
 	$(PYTHON) scripts/mkdocs_install_scripts-test.py
+	$(PYTHON) scripts/mkdocs_repo_links-test.py
 
 changelog-check: ## Verify every changelog fragment under changes/unreleased/ and the folding script
 	$(PYTHON) scripts/changelog-test.py
@@ -1013,7 +1033,7 @@ docs: ## Build the documentation site, failing on a broken link
 # or neither page can load its module.
 docs-engine-assets: stdlib-snapshot ## Build the in-browser WebAssembly assets into docs/assets
 	@mkdir -p docs/assets
-	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -o docs/assets/sysml-wasm.wasm ./cmd/sysml-wasm
+	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath $(COMBINED_WASM_GCFLAGS) -o docs/assets/sysml-wasm.wasm ./cmd/sysml-wasm
 	$(BROTLI) -o $(CURDIR)/docs/assets/sysml-wasm.wasm.br $(CURDIR)/docs/assets/sysml-wasm.wasm
 	gzip -9nf docs/assets/sysml-wasm.wasm
 	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -tags sysml_re $(REPL_WASM_GCFLAGS) -o docs/assets/sysml-repl.wasm ./cmd/sysml

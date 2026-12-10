@@ -467,7 +467,8 @@ expr:AnonymousFeatures__v__engine_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:AnonymousFeatures__v__engine_pvalue ;
     sysml:owningRelationship expr:AnonymousFeatures__v__engine_pvalue_pout_om ;
-    sysml:owningMembership expr:AnonymousFeatures__v__engine_pvalue_pout_om .
+    sysml:owningMembership expr:AnonymousFeatures__v__engine_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:AnonymousFeatures__v__engine_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
@@ -483,6 +484,7 @@ expr:AnonymousFeatures__v__engine_pvalue_pout_om
     sysml:relatedElement expr:AnonymousFeatures__v__engine_pvalue, expr:AnonymousFeatures__v__engine_pvalue_pout ;
     sysml:ownedMemberFeature expr:AnonymousFeatures__v__engine_pvalue_pout ;
     sysml:ownedMemberParameter expr:AnonymousFeatures__v__engine_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"AnonymousFeatures__v__engine_pvalue\"},{\"@id\":\"AnonymousFeatures__v__engine_pvalue_pout\"}]" .
 
 expr:AnonymousFeatures__v__engine_pvalue_om

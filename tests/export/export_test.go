@@ -1721,11 +1721,12 @@ func TestPrefixOnAnUnprefixableHeadIsReported(t *testing.T) {
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
 	}
-	asFork := strings.Replace(string(withoutTriples(t, turtle, "sysx:sourceText")), "a sysml:ActionUsage ;", "a sysml:ForkNode ;", 1)
-	if asFork == string(turtle) {
+	// A final node (`done;`) is one: a fork, like every action node, takes user keywords.
+	asFinal := strings.Replace(string(withoutTriples(t, turtle, "sysx:sourceText")), "a sysml:ActionUsage ;", "a sysx:FinalNode ;", 1)
+	if asFinal == string(turtle) {
 		t.Fatalf("the action usage was not found in the graph:\n%s", turtle)
 	}
-	_, err = convert.Convert("m.ttl", []byte(asFork), convert.FormatTurtle, convert.FormatSysML)
+	_, err = convert.Convert("m.ttl", []byte(asFinal), convert.FormatTurtle, convert.FormatSysML)
 	var unsupported *export.UnsupportedError
 	if !errors.As(err, &unsupported) {
 		t.Fatalf("expected an unsupported error, got %v", err)

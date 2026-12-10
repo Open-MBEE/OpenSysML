@@ -1,5 +1,5 @@
 package CabinMassResult {
-	private import QVTS::*;
+	private import QVTSView::*;
 
 	view cabinMass : QueryResult {
 		expose Lander::lander::cabin;

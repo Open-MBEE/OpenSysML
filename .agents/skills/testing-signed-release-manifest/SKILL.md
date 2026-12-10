@@ -95,8 +95,9 @@ open the possibility that the bundle is not bound to the manifest bytes.
 - Confirm `mv dist/SHA256SUMS.txt.bundle dist/release/` precedes `ghr -replace ... dist/release/`
   in `publish-github-release`, and that the sign/verify steps sit after the manifest-hashing
   step in `build-release`.
-- `shellcheck` on the two new steps reports only SC2155 (`export PATH="$(go env GOPATH)/bin:$PATH"`),
-  which is pre-existing style, not a defect.
+- The signing step installs cosign with `scripts/ci-install-cosign.sh`, which checks the release
+  binary against its pinned SHA-256; run it against a scratch destination, and with one digit of
+  `COSIGN_SHA256` changed to confirm it installs nothing.
 
 ## Devin Secrets Needed
 

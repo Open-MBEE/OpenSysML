@@ -955,7 +955,7 @@ func (r *Renderer) flowNodes(subject actionSubject, graph *lower.ActionGraph, fr
 		nodeDoc := docOf(graph, node, doc)
 		child := &Node{ID: ids.take(), Kind: actionNodeKind(graph, id), Name: nameText(behaviorNodeName(node)),
 			NameSynthesized: languageNamed(node) || r.declaredNameSynthesized(subject.elem, node), StandIn: r.declaredStandIn(subject.elem, node),
-			Type: nodeType(node), Origin: nodeOrigin(nodeDoc, node)}
+			Type: nodeType(node), Origin: nodeOrigin(nodeDoc, node), step: true}
 		child.Inherited = inheritedMember(r.declaredSymbol(subject.elem, node), owner)
 		child.InheritedBy = r.inheritedBy(owner, r.declaredSymbol(subject.elem, node))
 		if languageNamed(node) {

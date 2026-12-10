@@ -112,7 +112,7 @@ func TestEngineAllPutsSMTOnlySettingsToSMT(t *testing.T) {
 
 	got := check(t, binary, gateModel, "-engine", "all", "-action", "Gate::open", "-check-input", "limit", "-check-timeout", solverTimeout)
 	wantReport(t, got, 0, "inputs: n = 1, limit : Integer free",
-		"all: check refused (check cannot leave the inputs free), smt holds (proved)")
+		"all: check refused (check cannot leave the inputs free), smt no deadlock or failure (proved)")
 }
 
 // sensitivityReport is the paired witness the JSON report carries for a sensitivity.

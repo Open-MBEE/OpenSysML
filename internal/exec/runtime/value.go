@@ -219,7 +219,9 @@ type enumerated struct {
 // measured is the payload of a quantity held by a feature a quantity value type declares,
 // which is of that type; one `[` constructs or an operator computes carries none.
 type measured struct {
-	kind     *symbols.Symbol
+	kind *symbols.Symbol
+	// reported is the type a unit system reports the quantity as where it is held as none.
+	reported *symbols.Symbol
 	quantity *Quantity
 }
 
@@ -241,6 +243,24 @@ func (v Value) ofQuantityKind(kind *symbols.Symbol) Value {
 		v.ref = &measured{kind: kind, quantity: q}
 	}
 	return v
+}
+
+// reportedAs is the quantity v reported as a value of the quantity value type kind. Only a
+// unit system's report reads it: v is held as no type it was not held as before.
+func (v Value) reportedAs(kind *symbols.Symbol) Value {
+	if q := v.Quantity(); q != nil && kind != nil && v.QuantityKind() == nil {
+		v.ref = &measured{reported: kind, quantity: q}
+	}
+	return v
+}
+
+// reportedKind is the quantity value type a unit system reports a quantity as: the type
+// it is held as, else the type its declaration names.
+func (v Value) reportedKind() *symbols.Symbol {
+	if m, ok := v.ref.(*measured); ok && m.kind == nil {
+		return m.reported
+	}
+	return v.QuantityKind()
 }
 
 // ErrNotAQuantityValueType reports a quantity said to be held as a type no quantity is held as.

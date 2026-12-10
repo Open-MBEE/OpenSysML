@@ -67,15 +67,15 @@ func TestExpressionParametersRedefineTheFunctionParameters(t *testing.T) {
 		params  [][]string
 		result  []string
 	}{
-		{"P::E::positional", false, [][]string{{"P::G::a"}, {"P::G::b"}}, []string{"Performances::Evaluation::result", "P::G::r"}},
+		{"P::E::positional", false, [][]string{{"P::G::a"}, {"P::G::b"}}, []string{"P::G::r", "Performances::Evaluation::result"}},
 		// A named argument's parameter redefines the parameter it names, not the one at its position.
-		{"P::E::named", true, [][]string{{"P::G::b"}, {"P::G::a"}}, []string{"Performances::Evaluation::result", "P::G::r"}},
+		{"P::E::named", true, [][]string{{"P::G::b"}, {"P::G::a"}}, []string{"P::G::r", "Performances::Evaluation::result"}},
 		// A qualified name is resolved from where the call stands.
-		{"P::E::qualified", true, [][]string{{"P::G::b"}, {"P::G::a"}}, []string{"Performances::Evaluation::result", "P::G::r"}},
+		{"P::E::qualified", true, [][]string{{"P::G::b"}, {"P::G::a"}}, []string{"P::G::r", "Performances::Evaluation::result"}},
 		// A positional argument binds the input parameters in order, past an output before them.
-		{"P::E::outFirst", false, [][]string{{"P::O::i"}}, []string{"Performances::Evaluation::result", "P::O::r"}},
-		{"P::E::cast", false, [][]string{{"BaseFunctions::as::seq"}}, []string{"Performances::Evaluation::result", "BaseFunctions::as::"}},
-		{"P::E::sequence", false, [][]string{{"BaseFunctions::,::seq1"}, {"BaseFunctions::,::seq2"}}, []string{"Performances::Evaluation::result", "BaseFunctions::,::"}},
+		{"P::E::outFirst", false, [][]string{{"P::O::i"}}, []string{"P::O::r", "Performances::Evaluation::result"}},
+		{"P::E::cast", false, [][]string{{"BaseFunctions::as::seq"}}, []string{"BaseFunctions::as::", "Performances::Evaluation::result"}},
+		{"P::E::sequence", false, [][]string{{"BaseFunctions::,::seq1"}, {"BaseFunctions::,::seq2"}}, []string{"BaseFunctions::,::", "Performances::Evaluation::result"}},
 		// What names no function that resolves redefines the parameters of no function.
 		{"P::E::unresolved", false, [][]string{nil}, []string{"Performances::Evaluation::result"}},
 		// A name that is no parameter of what is invoked binds nothing, however it resolves.
@@ -83,7 +83,7 @@ func TestExpressionParametersRedefineTheFunctionParameters(t *testing.T) {
 		// A feature typed by a function is invoked through the parameters it inherits.
 		{"P::E::viaFeature", false, [][]string{{"P::G::a"}, {"P::G::b"}}, []string{"P::G::r"}},
 		{"P::E::viaFeatureNamed", true, [][]string{{"P::G::b"}, {"P::G::a"}}, []string{"P::G::r"}},
-		{"P::E::foreign", true, [][]string{nil}, []string{"Performances::Evaluation::result", "P::O::r"}},
+		{"P::E::foreign", true, [][]string{nil}, []string{"P::O::r", "Performances::Evaluation::result"}},
 	}
 	for _, tc := range cases {
 		expr := expressionOf(t, m, root, tc.feature)

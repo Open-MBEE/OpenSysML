@@ -249,7 +249,7 @@ func (ctx *Context) monteCarloMember(shape *loadedCalc, feature string) (string,
 	if ctx.model.resolver == nil || ctx.model.resolver.Index() == nil {
 		return "", false
 	}
-	for _, sym := range ctx.model.resolver.Index().LookupQualified(monteCarloCaseFQN + "::" + feature) {
+	for _, sym := range ctx.model.resolver.Index().LookupLibrary(monteCarloCaseFQN + "::" + feature) {
 		if name, ok := shape.memberName(ctx, sym); ok {
 			return name, true
 		}
@@ -527,7 +527,7 @@ func (r *MonteCarloRun) returnResults() error {
 	host := &calcStmtHost{ctx: ctx, shape: run.shape, self: run.self}
 	var enclosing []frame
 	if run.outer != nil {
-		enclosing = run.shape.bodyEnclosing(run.outer.enclosingRun(run.shape))
+		enclosing = ctx.bodyEnclosing(run.shape, run.outer.enclosingRun(run.shape))
 	}
 	engine := newStmtEngineIn(ctx, host, run.env, enclosing)
 	engine.exprs = &run.shape.Exprs

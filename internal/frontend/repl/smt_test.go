@@ -221,16 +221,16 @@ func TestEngineAllPutsSMTOnlySettingsToSMT(t *testing.T) {
 	for _, tc := range []struct {
 		name, setting, plan string
 	}{
-		{"input", "%check-input limit", "all: check refused (check cannot leave the inputs free), smt holds (proved)"},
-		{"assume", "%check-assume Gate::open::wide", "all: check refused (check cannot leave the inputs free), smt holds (proved)"},
-		{"unroll", "%check-bounds unroll=2", "all: check holds (bounded), smt holds (proved)"},
+		{"input", "%check-input limit", "all: check refused (check cannot leave the inputs free), smt no deadlock or failure (proved)"},
+		{"assume", "%check-assume Gate::open::wide", "all: check refused (check cannot leave the inputs free), smt no deadlock or failure (proved)"},
+		{"unroll", "%check-bounds unroll=2", "all: check no deadlock or failure (bounded), smt no deadlock or failure (proved)"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := symbolicSession(t, gateSource)
 			run(t, s, "%engine all")
 			run(t, s, tc.setting)
 			v := s.RunAction("Gate::open")
-			wantVerdict(t, v, VerdictHolds, "✓ Action Gate::open: holds", tc.plan)
+			wantVerdict(t, v, VerdictHolds, "✓ Action Gate::open: no deadlock or failure (no property named)", tc.plan)
 			for _, step := range v.Plan.Steps {
 				if step.Engine == analysis.ExploreEngineName {
 					t.Errorf("explore took part in a holds question: %+v", v.Plan.Steps)

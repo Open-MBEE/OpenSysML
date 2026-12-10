@@ -10,10 +10,10 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// The names the QVTS library declares, which a written result view is typed by.
+// The names the QVTSView library declares, which a written result view is typed by.
 const (
-	ResultViewLibrary    = "QVTS"
-	ResultViewDefinition = "QVTS::QueryResult"
+	ResultViewLibrary    = "QVTSView"
+	ResultViewDefinition = "QVTSView::QueryResult"
 	OutcomeEstablished   = "established"
 )
 
@@ -21,7 +21,7 @@ const (
 const DefaultResultViewName = "Answer"
 
 // ResultView is what a surface knows about one query run besides its outcome:
-// the four attributes of the QVTS::QueryResult view the run is written as.
+// the four attributes of the QVTSView::QueryResult view the run is written as.
 type ResultView struct {
 	// Name names the view: the query's name, or one the caller chose.
 	Name string
@@ -44,7 +44,7 @@ func ResultViewName(query string) string {
 	return segments[len(segments)-1]
 }
 
-// Write is the run as one view typed by QVTS::QueryResult exposing the selection, or a failed
+// Write is the run as one view typed by QVTSView::QueryResult exposing the selection, or a failed
 // run's frontier and finding elements; false for an error carrying no QVTS record.
 func (v ResultView) Write(context Context, result *RowSet, err error) (string, bool) {
 	if err != nil {
@@ -143,10 +143,10 @@ func capturesName(context Context, view, name string) bool {
 	if context.Index == nil {
 		return false
 	}
-	if len(context.Index.LookupQualified(ResultViewLibrary+"::"+name)) > 0 {
+	if len(context.Index.LookupLibrary(ResultViewLibrary+"::"+name)) > 0 {
 		return true
 	}
-	for _, definition := range context.Index.LookupQualified(ResultViewDefinition) {
+	for _, definition := range context.Index.LookupLibrary(ResultViewDefinition) {
 		if context.Model == nil {
 			break
 		}

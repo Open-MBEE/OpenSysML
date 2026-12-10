@@ -39,7 +39,7 @@ const setModel = `package test {
 	attribute stil : Set { :>> elements = (Other::Color::red, Color::green, Color::red); }
 
 	attribute plain : Integer[*] = s.elements;
-	attribute ordered : Integer[*] ordered = s.elements;
+	attribute 'ordered' : Integer[*] ordered = s.elements;
 	attribute repeatable : Integer[*] nonunique = s.elements;
 	attribute fromSet : List { :>> elements = s.elements; }
 	attribute fromList : Set { :>> elements = l.elements; }

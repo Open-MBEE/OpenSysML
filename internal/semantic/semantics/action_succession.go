@@ -35,6 +35,9 @@ type ActionSuccessionEnd struct {
 	// Span is the reference the end was resolved from; empty when the end is
 	// bound by position or implied, and so rests on no reference.
 	Span source.Span
+	// Unresolved marks an end the author wrote a name for that reaches no declaration:
+	// a name nothing declares, or a `first x;` marker whose x nothing declares.
+	Unresolved bool
 }
 
 // ActionSuccessions returns the successions of an action definition or usage:
@@ -125,9 +128,9 @@ func (m *Model) DeclaredSuccessions(scope *symbols.Scope, owner *symbols.Symbol,
 				Target: target,
 			})
 		case *ast.SuccessionEdge:
-			source := m.edgeEnd(scope, owner, n.Source, n.SourceMember)
+			source := m.edgeEnd(scope, owner, n.Source, n.SourceMember, n.SourceImplied)
 			source.Multiplicity = n.SourceMultiplicity
-			target := m.edgeEnd(scope, owner, n.Target, n.TargetMember)
+			target := m.edgeEnd(scope, owner, n.Target, n.TargetMember, n.TargetImplied)
 			target.Multiplicity = n.TargetMultiplicity
 			out = append(out, ActionSuccession{
 				Decl:   n,
@@ -139,8 +142,8 @@ func (m *Model) DeclaredSuccessions(scope *symbols.Scope, owner *symbols.Symbol,
 			out = append(out, ActionSuccession{
 				Decl:   n,
 				Owner:  owner,
-				Source: m.edgeEnd(scope, owner, n.Source, n.SourceMember),
-				Target: m.edgeEnd(scope, owner, n.Target, n.TargetMember),
+				Source: m.edgeEnd(scope, owner, n.Source, n.SourceMember, n.SourceImplied),
+				Target: m.edgeEnd(scope, owner, n.Target, n.TargetMember, n.TargetImplied),
 			})
 		case *ast.TransitionMember:
 			// A guarded succession (`succession s first a if g then b`) is a
@@ -190,14 +193,20 @@ func (m *Model) flowEndOf(scope *symbols.Scope, owner *symbols.Symbol, target as
 
 // edgeEnd is an end of an edge member: bound to a neighbouring member by
 // position (`then b` after `action a`), or named.
-func (m *Model) edgeEnd(scope *symbols.Scope, owner *symbols.Symbol, ref *ast.QualifiedName, member ast.Node) ActionSuccessionEnd {
+func (m *Model) edgeEnd(scope *symbols.Scope, owner *symbols.Symbol, ref *ast.QualifiedName, member ast.Node, implied bool) ActionSuccessionEnd {
 	if member != nil {
 		return ActionSuccessionEnd{Node: member}
 	}
 	if ref == nil {
 		return ActionSuccessionEnd{}
 	}
-	return m.referenceEnd(scope, owner, ref)
+	end := m.referenceEnd(scope, owner, ref)
+	if end.Unresolved && implied {
+		// A name the notation took from the member before is the author's only as a `first x;` marker's.
+		_, marker := m.resolver.ResolveTarget(scope, ref)
+		end.Unresolved = marker
+	}
+	return end
 }
 
 func (m *Model) referenceEnd(scope *symbols.Scope, owner *symbols.Symbol, target ast.Node) ActionSuccessionEnd {
@@ -207,6 +216,7 @@ func (m *Model) referenceEnd(scope *symbols.Scope, owner *symbols.Symbol, target
 	e := ActionSuccessionEnd{Span: target.Span()}
 	sym, ok := m.resolver.ResolveTarget(scope, target)
 	if !ok {
+		e.Unresolved = true
 		return e
 	}
 	if _, initial := sym.Decl.(*ast.InitialNode); initial {
@@ -217,6 +227,7 @@ func (m *Model) referenceEnd(scope *symbols.Scope, owner *symbols.Symbol, target
 	if sym != nil {
 		e.Node, e.Symbol = sym.Decl, sym
 	}
+	e.Unresolved = sym == nil
 	return e
 }
 
@@ -241,20 +252,7 @@ func (m *Model) actionSymbolNamed(scope *symbols.Scope, owner *symbols.Symbol, n
 			candidates = append(candidates, member)
 		}
 	}
-	if sym := nonInitialDecl(candidates); sym != nil {
-		return sym
-	}
-	// A `first j;` marker names j without declaring it, but its label masks the
-	// inherited j in MembersOf; look the node up where it is declared.
-	for _, src := range m.MemberSources(owner) {
-		if src == nil || src.Scope == nil {
-			continue
-		}
-		if sym := nonInitialDecl(src.Scope.LookupLocalAll(name)); sym != nil {
-			return sym
-		}
-	}
-	return nil
+	return nonInitialDecl(candidates)
 }
 
 func nonInitialDecl(syms []*symbols.Symbol) *symbols.Symbol {
@@ -295,14 +293,19 @@ func ActionDeclaration(decl ast.Node) bool {
 	return false
 }
 
+// isStartMarker reports a one-ended `first a;` marker, which names a member and declares none.
+func isStartMarker(sym *symbols.Symbol) bool {
+	node, ok := sym.Decl.(*ast.InitialNode)
+	return ok && !symbols.FirstNamesSource(node) && node.Guard == nil
+}
+
 // InitialNodeTarget is the action a one-ended `first a;` marker names: the
 // declaration or inherited member under that name, which the marker is a Membership of.
 func (m *Model) InitialNodeTarget(sym *symbols.Symbol) (*symbols.Symbol, bool) {
 	if m == nil || sym == nil {
 		return nil, false
 	}
-	node, ok := sym.Decl.(*ast.InitialNode)
-	if !ok || symbols.FirstNamesSource(node) || node.Guard != nil {
+	if !isStartMarker(sym) {
 		return nil, false
 	}
 	target := m.actionSymbolNamed(sym.OwnerScope, m.ownerOf(sym), sym.Name)

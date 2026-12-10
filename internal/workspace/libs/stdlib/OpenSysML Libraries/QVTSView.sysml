@@ -1,8 +1,8 @@
-library package QVTS {
+library package QVTSView {
 	doc /*
-	 * NON-NORMATIVE Query/View/Transformation vocabulary for SysML v2; not part
-	 * of the OMG SysML or KerML standard library.
-	 * The QVTS-R library, first cut: the shape of a query result. A query is a
+	 * NON-NORMATIVE QVTS view vocabulary for SysML v2; not part of the OMG
+	 * SysML or KerML standard library.
+	 * The QVTS view library: the shape of a query result. A query is a
 	 * calc def specializing DocumentQueries::Query; its result is a view that
 	 * exposes the selected elements and states how it was obtained.
 	 */

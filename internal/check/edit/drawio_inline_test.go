@@ -24,12 +24,13 @@ func TestDrawioInlineImportRewritesTheLayoutTheViewStates(t *testing.T) {
 	}
 }
 `
-	// edits counts the pump with the neighbours the move pins in a view placing nothing yet.
+	// edits counts the pump with every node the file shows, the rotor a root beside its folded pump,
+	// which the move places in a view placing nothing yet.
 	for _, c := range []struct {
 		name, layout, want string
 		edits              int
 	}{
-		{"folding only", ` { collapsed = true; }`, `about Plant::pump { collapsed = true; x = `, 4},
+		{"folding only", ` { collapsed = true; }`, `about Plant::pump { collapsed = true; x = `, 5},
 		{"placing", ` { x = 400; y = 300; }`, `about Plant::pump { x = 440; y = 300; }`, 1},
 		{"binding nothing", `;`, `about Plant::pump { x = `, 5},
 	} {

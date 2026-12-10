@@ -256,6 +256,9 @@ func (r *invocationRun) step(execs []checkedExecutor) error {
 	if err := owner.stepOne(); err != nil {
 		return err
 	}
+	if err := r.ctx.attachedViolation(r.inv.asserting()...); err != nil {
+		return err
+	}
 	if owner.dueWork() && !r.ctx.contended(owner) {
 		r.turn = owner
 	}

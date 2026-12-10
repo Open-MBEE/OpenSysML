@@ -29,7 +29,8 @@ internal static class ModelWire
     /// <param name="symbol">The message.</param>
     /// <param name="method">The method answered, for an error.</param>
     /// <param name="path">Where the symbol is in the answer, as <c>symbol</c>.</param>
-    internal static Symbol Symbol(Wire.SymbolInfo symbol, string method, string path) =>
+    /// <param name="excludedDocuments">The documents the answer derived the symbol's properties without.</param>
+    internal static Symbol Symbol(Wire.SymbolInfo symbol, string method, string path, IEnumerable<Wire.ExcludedDocument>? excludedDocuments = null) =>
         new(
             symbol.Id,
             symbol.Name,
@@ -54,7 +55,35 @@ internal static class ModelWire
             symbol.WithheldLibraryAttributes,
             symbol.Members.Select(member => new SymbolMember(member.Id, member.Name, member.Kind, member.Inherited, member.InheritedFrom, member.Library)),
             symbol.WithheldLibraryMembers,
-            symbol.AnnotatingMetadataIds);
+            symbol.AnnotatingMetadataIds,
+            new SymbolWrittenFacts(
+                symbol.ShortName,
+                symbol.OwnerId,
+                symbol.Metaclass,
+                symbol.HasIsIndividual ? symbol.IsIndividual : null,
+                symbol.HasIsComposite ? symbol.IsComposite : null,
+                symbol.HasIsReference ? symbol.IsReference : null,
+                symbol.HasIsEnd ? symbol.IsEnd : null,
+                symbol.Value is { } value ? new DeclaredValue(value.IsDefault, value.IsInitial, value.ExpressionId) : null,
+                symbol.Documentation.Select(Annotation),
+                symbol.Comments.Select(Annotation),
+                symbol.TextualRepresentations.Select(Annotation),
+                symbol.AnnotatedElementIds,
+                symbol.Annotating),
+            symbol.Properties.Select((property, i) => Property(property, method, $"{path}.properties[{i}]")),
+            symbol.AllSupertypes.Select(supertype => new TypeRef(supertype.Id, supertype.Kind)),
+            excludedDocuments?.Select(excluded => new ExcludedDocument(excluded.Document, excluded.Error)));
+
+    private static Annotation Annotation(Wire.AnnotationInfo annotation) => new(annotation.Id, annotation.Body, annotation.Locale, annotation.Language);
+
+    private static ElementProperty Property(Wire.ElementProperty property, string method, string path) =>
+        new(
+            property.Name,
+            property.DefiningClass,
+            property.Many,
+            property.Derived,
+            property.Values.Select((value, j) => PropertyValue(value, method, $"{path}.values[{j}]")),
+            property.Unsupported);
 
     /// <summary>Reads an object the service built.</summary>
     /// <param name="instance">The message.</param>
@@ -85,13 +114,7 @@ internal static class ModelWire
 
         return new ElementProperties(
             ElementRef(element),
-            response.Properties.Select((property, i) => new ElementProperty(
-                property.Name,
-                property.DefiningClass,
-                property.Many,
-                property.Derived,
-                property.Values.Select((value, j) => PropertyValue(value, method, $"properties[{i}].values[{j}]")),
-                property.Unsupported)),
+            response.Properties.Select((property, i) => Property(property, method, $"properties[{i}]")),
             response.ExcludedDocuments.Select(excluded => new ExcludedDocument(excluded.Document, excluded.Error)));
     }
 

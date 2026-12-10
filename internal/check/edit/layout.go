@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"slices"
 	"sort"
@@ -25,9 +26,21 @@ var layoutFeatures = map[string][]string{
 	semantics.LayoutFQN:  {"x", "y", "width", "height", "collapsed"},
 	semantics.RouteFQN:   {"points"},
 	semantics.CanvasFQN:  {"unit", "width", "height"},
-	semantics.StyleFQN:   {"fill", "line", "text", "font", "fontSize", "bold", "italic"},
+	semantics.StyleFQN:   {"fill", "line", "text", "lineWidth", "font", "fontSize", "bold", "italic"},
 	semantics.NoteFQN:    {"text", "x", "y", "width", "height"},
 	semantics.PictureFQN: {"location", "x", "y", "width", "height", "alt", "above"},
+}
+
+// writtenLayoutFQNs are the DiagramLayout annotations a set-layout operation writes,
+// in library order: an Arrangement or a Rank is written as notation, not by one.
+func writtenLayoutFQNs() []string {
+	var out []string
+	for _, fqn := range semantics.LayoutFQNs {
+		if _, written := layoutFeatures[fqn]; written {
+			out = append(out, fqn)
+		}
+	}
+	return out
 }
 
 // layoutSplices turns a set-layout operation into the bytes it rewrites: the
@@ -38,7 +51,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	if !known {
 		return nil, &Error{Failure: FailureInvalidValue, OperationIndex: i,
 			Message: fmt.Sprintf("%q is no DiagramLayout annotation this edit writes; the annotations are %s",
-				op.Annotation, strings.Join(semantics.LayoutFQNs, ", "))}
+				op.Annotation, strings.Join(writtenLayoutFQNs(), ", "))}
 	}
 	bindings, err := m.layoutBindings(i, op)
 	if err != nil {
@@ -575,8 +588,9 @@ func (m Model) inStatingView(i int, op Operation, sem *semantics.Model) Operatio
 		// Cleared in the drawing of one usage, what is stated of the member as declared stays every other usage's.
 		return op
 	}
-	// The member as declared is every usage's: it is written only where an annotation is already about it so.
-	if declared, err := m.layoutElement(i, op.declared(), sem); err != nil || !placedAsDeclared(sem, declared.sym, op.Annotation) {
+	// The member as declared is every usage's: it is written only where an annotation is already about it so,
+	// and no Layout a request states apart from this node's.
+	if declared, err := m.layoutElement(i, op.declared(), sem); op.apart && op.Annotation == semantics.LayoutFQN || err != nil || !placedAsDeclared(sem, declared.sym, op.Annotation) {
 		return op
 	}
 	return op.declared()
@@ -645,6 +659,7 @@ func restates(other, removed *semantics.Style) bool {
 		return false
 	}
 	return other.Fill != "" && removed.Fill != "" || other.Line != "" && removed.Line != "" || other.Text != "" && removed.Text != "" ||
+		other.LineWidth != 0 && removed.LineWidth != 0 ||
 		other.Font != "" && removed.Font != "" || other.FontSize != 0 && removed.FontSize != 0 ||
 		other.Bold && removed.Bold || other.Italic && removed.Italic
 }
@@ -708,6 +723,10 @@ func (target layoutTarget) through(sem *semantics.Model, site *semantics.LayoutS
 		return target.alike && !via.IsFeature() && declaring != nil && via.Decl != declaring.Decl && sem.Conforms(via, declaring) && sem.Conforms(target.owner, via)
 	}
 	if !target.alike {
+		// Stated apart, one naming a usage above the target's owners is a deeper usage's.
+		if above := len(site.Through) - len(target.owners) - 1; target.apart && above >= 0 && site.Through[above].IsFeature() {
+			return false
+		}
 		return sem.NamesUsage(site, target.owners)
 	}
 	_, ok := sem.NamedThrough(site, target.owners)
@@ -734,6 +753,8 @@ func (m Model) checkCopies(ops []Operation) error {
 		}
 		op = m.inStatingView(i, op, sem)
 		if target, err := m.layoutTargets(i, op, sem); err == nil && target.site == nil {
+			// A Layout a part inheriting the member states is not the member's own, stated beside it.
+			target.apart = target.apart || target.owner == nil && op.Annotation == semantics.LayoutFQN && statedApart(ops, op)
 			if in, err := m.layoutDocument(i, op, sem, target); err == nil {
 				if site := in.layoutSite(sem, target, op.Annotation, m.edgePerOwner(renderer, target)); site != nil {
 					if target.owner != nil {
@@ -771,8 +792,8 @@ func (m Model) checkCopies(ops []Operation) error {
 			})
 			own := written(i, copied)
 			switch follows := m.followsDefinition(i, op, copied, sem); {
-			case follows && at >= 0 && (own.site == nil && own.view == key.view || own.site != nil && own.site == key.site):
-				// A specialization's node follows the statement: another value for it needs a statement of its own.
+			case follows && at >= 0 && (own.site == nil && own.view == key.view && ops[at].Layout == nil || own.site != nil && own.site == key.site):
+				// A specialization's node follows the statement unless the request states a Layout of its own.
 				// One another view draws follows no statement of this view.
 				copies[key], unalike[key] = append(copies[key], c.FQN), true
 			case !follows && own == key:
@@ -815,7 +836,19 @@ func (m Model) checkCopies(ops []Operation) error {
 		return &Error{Failure: FailureOverlappingEdits, OperationIndex: at[max(apart, 0)],
 			Message: fmt.Sprintf("one %s%s is about %s; edit them alike", what, inView(key.view), both)}
 	}
+	for i, op := range ops {
+		ops[i].apart = statedApart(ops, op)
+	}
 	return nil
+}
+
+// statedApart reports whether ops state for another node drawn of op's element what differs from op's.
+func statedApart(ops []Operation, op Operation) bool {
+	return len(op.Copies) > 0 && slices.ContainsFunc(ops, func(other Operation) bool {
+		return other.Annotation == op.Annotation && other.View == op.View && other.ImportedFrom == op.ImportedFrom &&
+			other.Target != op.Target && !sameAnnotationValue(other, op) &&
+			slices.ContainsFunc(op.Copies, func(c view.DrawioCopy) bool { return c.FQN == other.Target })
+	})
 }
 
 // followsDefinition reports whether copied is op's member drawn for a specialization of the
@@ -975,6 +1008,9 @@ type layoutTarget struct {
 	// alike marks an operation read from a drawing, which edits every node drawn of the member:
 	// an annotation about every usage's may be the one it rewrites.
 	alike bool
+	// apart marks an operation whose request states the member's nodes apart: an annotation in the
+	// view about the member in a part inheriting it is that part's node's, not the one it writes.
+	apart bool
 	// sole marks the only node drawn of the member, cleared in a drawing: every annotation about it goes.
 	sole  bool
 	about string
@@ -1205,6 +1241,17 @@ func (m Model) styleValues(i int, op Operation) ([]MetadataValue, error) {
 		}
 		out = append(out, MetadataValue{c.feature, stringLiteral(strings.ToUpper(c.color))})
 	}
+	if op.Style.LineWidth < 0 {
+		return nil, &Error{Failure: FailureInvalidValue, OperationIndex: i,
+			Message: fmt.Sprintf("the lineWidth of a Style of %s is negative", m.label(op))}
+	}
+	if math.IsInf(op.Style.LineWidth, 0) || math.IsNaN(op.Style.LineWidth) {
+		return nil, &Error{Failure: FailureInvalidValue, OperationIndex: i,
+			Message: fmt.Sprintf("the lineWidth of a Style of %s is not a finite number", m.label(op))}
+	}
+	if op.Style.LineWidth > 0 {
+		out = append(out, MetadataValue{"lineWidth", realLiteral(op.Style.LineWidth)})
+	}
 	if op.Style.Font != "" {
 		out = append(out, MetadataValue{"font", stringLiteral(op.Style.Font)})
 	}
@@ -1377,7 +1424,7 @@ func (m Model) declaredAnnotation(i int, op Operation, sem *semantics.Model) (la
 func (m Model) layoutElement(i int, op Operation, sem *semantics.Model) (layoutTarget, error) {
 	sym, err := m.element(i, op)
 	if err == nil {
-		return layoutTarget{sym: sym}, nil
+		return layoutTarget{sym: sym, apart: op.apart}, nil
 	}
 	var refusal *Error
 	if !errors.As(err, &refusal) || refusal.Failure != FailureUnknownTarget || op.Target == "" || !memberAnnotation(op.Annotation) {
@@ -1405,7 +1452,7 @@ func (m Model) layoutElement(i int, op Operation, sem *semantics.Model) (layoutT
 		owners = append(owners, member)
 	}
 	n := len(owners) - 1
-	return layoutTarget{sym: owners[n], owner: owners[n-1], owners: owners[:n], about: op.Target, unknown: err, alike: op.ImportedFrom != "" || len(op.Copies) > 0}, nil
+	return layoutTarget{sym: owners[n], owner: owners[n-1], owners: owners[:n], about: op.Target, unknown: err, alike: (op.ImportedFrom != "" || len(op.Copies) > 0) && !op.apart, apart: op.apart}, nil
 }
 
 // memberAnnotation reports whether an annotation of type fqn may be stated about a member
@@ -1710,6 +1757,9 @@ func (m Model) layoutSite(sem *semantics.Model, target layoutTarget, typeFQN str
 		} else if declaring := sym.Owner(); viewSym == nil && site.View == nil && declaring != nil &&
 			(via != nil && via.Decl != declaring.Decl && sem.Conforms(via, declaring) || !sem.AboutDeclared(site, sym)) {
 			// One stated about the member through an owner inheriting it places that owner's alone.
+			continue
+		} else if target.apart && site.View != nil && via != nil && via.IsFeature() && declaring != nil && via.Decl != declaring.Decl && sem.HasMember(via, sym) {
+			// So does one a view states through a part inheriting it, beside the member's own in one request.
 			continue
 		} else if memberAnnotation(typeFQN) && via != nil && sym.Owner() != nil && via.Decl != sym.Owner().Decl &&
 			via.Kind.IsDefinition() && sem.Conforms(via, sym.Owner()) && (typeFQN != semantics.RouteFQN || edgePerOwner()) {

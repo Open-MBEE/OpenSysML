@@ -4,7 +4,7 @@
 package test {
 	private import ScalarValues::*;
 
-	constraint ordered {
+	constraint 'ordered' {
 		attribute y : Integer = 1;
 		assign y := y * 10;
 		then assign y := y + 2;

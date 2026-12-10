@@ -208,39 +208,60 @@ func TestIndexReaderAsksNameLookupBelowAnImportOfARecursiveImporter(t *testing.T
 	}
 }
 
-// A known gap, pinned so a change moves this test: name lookup reads Far::Nested, which
-// a named import of Both brings from what M reaches only through a recursive import,
-// and a reader of the index alone, asked below a wildcard import of Both, does not.
-func TestIndexReaderMissesANamedImportOfARecursivelyImportedMemberBelowAWildcardImport(t *testing.T) {
+// A wildcard import carries onward what a named import of its target brings, which the index does not
+// register: a reader of the index alone is answered by name lookup there, by each import's visibility.
+func TestIndexReaderAsksNameLookupBelowAWildcardImportOfANamedImporter(t *testing.T) {
 	m, root := buildModel(t, `
 		package X { part def Top; package Inner { part def Nested; } }
 		package M { public import X::**; }
-		package A { part def Only; }
+		package A { part def Only; part def Plain; part def Twice; }
+		package B { part def Twice; }
 		package Both { public import M::Nested; public import A::*; }
 		package Far { public import Both::*; }
+		package Farther { public import Far::*; }
+		package Named { public import A::Plain; }
+		package Past { public import Named::*; }
+		package Hidden { private import M::Nested; private import A::Plain; }
+		package Out { public import Hidden::*; }
+		package All { public import all Hidden::*; }
+		package Hides { public import B::Twice; }
+		package Clash { public import Hides::*; public import A::*; }
 		package S { }
 	`)
 	idx := m.resolver.Index()
 	idx.ExpandWildcardImports()
 	from := sym(t, root, "S").Scope
-	for _, c := range []struct {
-		fqn             string
-		resolves, found bool
-	}{
-		{"Both::Nested", true, true},
-		{"Far::Only", true, true},
-		{"Far::Nested", true, false},
-		{"Far::Top", false, false},
+	for fqn, want := range map[string]string{
+		"Both::Nested":    "X::Inner::Nested",
+		"Far::Only":       "A::Only",
+		"Far::Nested":     "X::Inner::Nested",
+		"Far::Top":        "",
+		"Farther::Nested": "X::Inner::Nested",
+		"Past::Plain":     "A::Plain",
+		"Out::Nested":     "",
+		"Out::Plain":      "",
+		"All::Nested":     "X::Inner::Nested",
+		"All::Plain":      "A::Plain",
+		// Two imports bring different elements under the name, so neither is read.
+		"Clash::Twice": "",
+		"Clash::Only":  "A::Only",
 	} {
 		name := &ast.QualifiedName{}
-		for part := range strings.SplitSeq(c.fqn, "::") {
+		for part := range strings.SplitSeq(fqn, "::") {
 			name.Parts = append(name.Parts, ast.NameSegment{Text: part})
 		}
-		if _, ok := m.resolver.ResolveQualified(from, name); ok != c.resolves {
-			t.Errorf("%s resolves = %v, want %v", c.fqn, ok, c.resolves)
+		if _, ok := m.resolver.ResolveQualified(from, name); ok != (want != "") {
+			t.Errorf("%s resolves = %v, want %v", fqn, ok, want != "")
 		}
-		if held := len(idx.LookupQualified(c.fqn)); (held == 1) != c.found {
-			t.Errorf("a reader of the index alone finds %d elements under %s, want found = %v", held, c.fqn, c.found)
+		held := idx.LookupQualified(fqn)
+		if want == "" {
+			if len(held) == 1 {
+				t.Errorf("a reader of the index alone finds %s under %s, want none", idx.GetFQN(held[0]), fqn)
+			}
+			continue
+		}
+		if len(held) != 1 || idx.GetFQN(held[0]) != want {
+			t.Errorf("a reader of the index alone finds %d elements under %s, want %s", len(held), fqn, want)
 		}
 	}
 }
@@ -304,5 +325,54 @@ func TestIndexReaderKeepsWhatNameLookupReadsUntilTheIndexChanges(t *testing.T) {
 	idx.ExpandWildcardImports()
 	if idx.LookupQualified("Rec::Deep"); asked != 2 {
 		t.Errorf("a read of Rec::Deep after the index changed asks name lookup %d times in all, want twice", asked)
+	}
+}
+
+// A named import is read below a wildcard import by each route that reaches its namespace: an
+// `import all` after a plain import of the same namespace, and a target a filter decides.
+func TestIndexReaderAsksNameLookupForANamedImportByEachRouteThatReachesIt(t *testing.T) {
+	m, root := buildModel(t, `
+		package Meta { metadata def Mark; }
+		package A { part def Plain; part def Other; package In { part def Deep; } }
+		package Hidden { private import A::Plain; }
+		package Rec { private import A::**; }
+		package Both { public import Rec::*; public import all Rec::*; }
+		package Out { public import Hidden::*; }
+		package Twice { public import Out::*; public import all Hidden::*; }
+		package Same { public import Hidden::*; public import all Hidden::*; }
+		package R { #Meta::Mark package X { public import A::Plain; private import A::Other; } }
+		package K { private import R::X; filter @Meta::Mark; package N { public import X::*; } }
+		package Past { public import K::N::*; }
+		package S { }
+	`)
+	idx := m.resolver.Index()
+	idx.ExpandWildcardImports()
+	from := sym(t, root, "S").Scope
+	for fqn, want := range map[string]string{
+		"Out::Plain":   "",
+		"Twice::Plain": "A::Plain",
+		"Same::Plain":  "A::Plain",
+		"K::N::Plain":  "A::Plain",
+		"K::N::Other":  "",
+		"Past::Plain":  "A::Plain",
+		"Past::Other":  "",
+	} {
+		name := &ast.QualifiedName{}
+		for part := range strings.SplitSeq(fqn, "::") {
+			name.Parts = append(name.Parts, ast.NameSegment{Text: part})
+		}
+		if _, ok := m.resolver.ResolveQualified(from, name); ok != (want != "") {
+			t.Errorf("%s resolves = %v, want %v", fqn, ok, want != "")
+		}
+		held := idx.LookupQualified(fqn)
+		if want == "" {
+			if len(held) != 0 {
+				t.Errorf("a reader of the index alone finds %s under %s, want none", idx.GetFQN(held[0]), fqn)
+			}
+			continue
+		}
+		if len(held) != 1 || idx.GetFQN(held[0]) != want {
+			t.Errorf("a reader of the index alone finds %d elements under %s, want %s", len(held), fqn, want)
+		}
 	}
 }

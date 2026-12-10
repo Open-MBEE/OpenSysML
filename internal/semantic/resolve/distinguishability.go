@@ -905,6 +905,19 @@ func (r *Resolver) checkInheritedNames(scope *symbols.Scope) {
 	r.checkInheritedAmbiguity(owner, inherited, declared, model)
 }
 
+// InheritedNamesakes returns the members sym's owner inherits that sym's name duplicates
+// until sym redefines them.
+func (r *Resolver) InheritedNamesakes(sym *symbols.Symbol) []*symbols.Symbol {
+	if sym == nil || sym.Owner() == nil {
+		return nil
+	}
+	model, ok := r.model.(supertypeProvider)
+	if !ok || len(model.DirectSupertypes(sym.Owner())) == 0 {
+		return nil
+	}
+	return r.duplicatesOf(sym, r.inheritedMembers(sym.Owner(), model)[sym.Name])
+}
+
 // checkInheritedAmbiguity reports a name the type inherits from two different
 // supertypes at once: the type declares nothing at fault, so the reference
 // reports it on the type itself. A name the type redeclares is reported there.

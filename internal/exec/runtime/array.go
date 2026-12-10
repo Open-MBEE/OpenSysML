@@ -157,6 +157,8 @@ type VectorQuantity struct {
 	// Frame is the coordinate frame the vector was written over (`(1, 2, 3) [datum]`),
 	// whose axes Units are; nil for one written over a scalar unit.
 	Frame *CoordinateFrame
+	// Computed marks the result of a vector operation, as a Quantity's does.
+	Computed bool
 }
 
 // NewVectorQuantityValue wraps a vector quantity; num and units are the same length.
@@ -175,9 +177,10 @@ func (vq *VectorQuantity) dimension() int {
 	return len(vq.Num)
 }
 
-// component is the scalar quantity at one axis.
+// component is the scalar quantity at one axis, computed as a free vector's is: an axis
+// of a coordinate frame keeps the unit the frame states.
 func (vq *VectorQuantity) component(i int) *Quantity {
-	return &Quantity{Num: vq.Num[i], Unit: vq.Units[i]}
+	return &Quantity{Num: vq.Num[i], Unit: vq.Units[i], Computed: vq.Computed && vq.Frame == nil}
 }
 
 // sharedUnit is the one unit every axis measures in, spelt as the first axis

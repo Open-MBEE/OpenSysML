@@ -11,7 +11,7 @@ With options, save it first (a piped script takes none; the environment
 variables below configure it instead):
 
     irm https://opensysml.org/install.ps1 -OutFile install.ps1
-    .\install.ps1 -Version v0.9.1 -Tools sysml
+    .\install.ps1 -Version v0.13.0 -Tools sysml
 
 The release's bundle archive (opensysml-windows-amd64.zip; the tar.gz on Linux
 and macOS under PowerShell 7) is downloaded with its SHA256SUMS.txt manifest,
@@ -28,7 +28,7 @@ user; this script installs for the current user and touches only the user PATH.
 Needs: PowerShell 5.1+ (Windows) or PowerShell 7 (elsewhere, with tar).
 
 .PARAMETER Version
-Release tag (v0.9.1), `latest` (default) or `nightly`. [OPENSYSML_VERSION]
+Release tag (v0.13.0), `latest` (default) or `nightly`. [OPENSYSML_VERSION]
 A release is marked latest before its assets are uploaded; until they are, `latest`
 installs the newest earlier release that has them, found through GitHub's releases
 API (a mirror names its own copy of that list in OPENSYSML_RELEASES_API; GITHUB_TOKEN
@@ -104,7 +104,7 @@ switch -Regex ($Version) {
     '^(latest|nightly)$' { break }
     '^v\d+\.\d+\.\d+' { break }
     '^\d+\.\d+\.\d+' { $Version = "v$Version"; break }
-    default { Fail "-Version must be a release tag like v0.9.1, 'latest' or 'nightly', not '$Version'" }
+    default { Fail "-Version must be a release tag like v0.13.0, 'latest' or 'nightly', not '$Version'" }
 }
 
 # `all` is resolved against the release's manifest once that is downloaded: a

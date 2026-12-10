@@ -21,6 +21,10 @@ type Expression struct {
 	// Defined are the conditions the evaluator needs to compute Term, each a
 	// boolean term; empty for an expression it always computes.
 	Defined []*Term
+
+	// Reached holds, by name, the condition under which the evaluator reads a variable
+	// it reads on some paths only; a variable absent from it is read on every path.
+	Reached map[string]*Term
 }
 
 // Translator translates the expressions one element writes — the guards,
@@ -41,6 +45,7 @@ func NewTranslator(ctx *runtime.Context, subject Subject) (*Translator, error) {
 		return nil, fmt.Errorf("solve: no runtime context")
 	}
 	t := newTranslator(ctx, subject)
+	t.perExpression = true
 	if subject.Symbol != nil {
 		t.condFile = subject.Symbol.DocName
 	}

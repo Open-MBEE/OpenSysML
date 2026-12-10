@@ -68,8 +68,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 73,
-        "digest": "sha256:248512ff1e9e5e8fe22f411c86fed67563e9fbde7d8f823626ee55cde6deb633"
+        "files": 82,
+        "digest": "sha256:e9e0fd4c8bbc7c5d5b7642b9b08275540e75c377edd8803fd8c8da9b3346e842"
       },
       {
         "name": "probes",
@@ -83,20 +83,20 @@
         "dir": "internal/workspace/libs/stdlib/OpenSysML Libraries",
         "origin": "ours",
         "files": 22,
-        "digest": "sha256:6c14fbeba3eef4e05bc9000bf88c5cb979af1f83af3e0be4317843cb8d51c704"
+        "digest": "sha256:adb2308be5f95a071f0f84f7fe9ecf0373a70c2f68d68729dd8ac81f39d58b69"
       }
     ],
-    "recorded": "2026-12-03"
+    "recorded": "2026-12-09"
   },
   "totals": {
-    "files": 945,
-    "filesFullyAgreeing": 545,
+    "files": 954,
+    "filesFullyAgreeing": 554,
     "agreement": 1119,
     "severityMismatch": 8,
-    "openSysMLOnly": 147,
-    "pilotOnly": 2469,
-    "openSysMLDiagnostics": 1274,
-    "pilotDiagnostics": 3596
+    "openSysMLOnly": 146,
+    "pilotOnly": 2470,
+    "openSysMLDiagnostics": 1273,
+    "pilotDiagnostics": 3597
   },
   "roots": [
     {
@@ -510,14 +510,14 @@
             },
             {
               "line": 15,
-              "severity": "error",
-              "category": "unmapped",
+              "severity": "warning",
+              "category": "kind-mismatch",
               "count": 1
             },
             {
               "line": 16,
-              "severity": "error",
-              "category": "unmapped",
+              "severity": "warning",
+              "category": "kind-mismatch",
               "count": 1
             },
             {
@@ -574,12 +574,12 @@
       "dir": "examples/spec-examples",
       "totals": {
         "files": 511,
-        "filesFullyAgreeing": 151,
+        "filesFullyAgreeing": 152,
         "agreement": 1042,
         "severityMismatch": 4,
-        "openSysMLOnly": 46,
+        "openSysMLOnly": 45,
         "pilotOnly": 2345,
-        "openSysMLDiagnostics": 1092,
+        "openSysMLDiagnostics": 1091,
         "pilotDiagnostics": 3391
       },
       "files": [
@@ -14531,20 +14531,6 @@
           ]
         },
         {
-          "path": "sysml/8.4.13.6/8.sysml",
-          "agreement": [],
-          "severityMismatch": [],
-          "openSysMLOnly": [
-            {
-              "line": 9,
-              "severity": "error",
-              "category": "syntax",
-              "count": 1
-            }
-          ],
-          "pilotOnly": []
-        },
-        {
           "path": "sysml/8.4.13.7/1.sysml",
           "agreement": [
             {
@@ -17729,14 +17715,14 @@
       "name": "examples",
       "dir": "examples",
       "totals": {
-        "files": 73,
-        "filesFullyAgreeing": 62,
+        "files": 82,
+        "filesFullyAgreeing": 70,
         "agreement": 4,
         "severityMismatch": 0,
         "openSysMLOnly": 34,
-        "pilotOnly": 88,
+        "pilotOnly": 89,
         "openSysMLDiagnostics": 38,
-        "pilotDiagnostics": 92
+        "pilotDiagnostics": 93
       },
       "files": [
         {
@@ -17992,6 +17978,20 @@
             },
             {
               "line": 438,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "path": "npr7120-demo/npr7120-demo.sysml",
+          "agreement": [],
+          "severityMismatch": [],
+          "openSysMLOnly": [],
+          "pilotOnly": [
+            {
+              "line": 228,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
@@ -18568,11 +18568,6 @@
     {
       "side": "opensysml",
       "message": "Duplicate of inherited member name 'limit' from R",
-      "count": 2
-    },
-    {
-      "side": "opensysml",
-      "message": "operator '+' is not defined for String and Natural",
       "count": 2
     },
     {
@@ -25513,14 +25508,14 @@
       }
     ],
     "totals": {
-      "files": 945,
-      "filesFullyAgreeing": 546,
+      "files": 954,
+      "filesFullyAgreeing": 555,
       "agreement": 1119,
       "severityMismatch": 8,
-      "openSysMLOnly": 146,
-      "pilotOnly": 2469,
-      "openSysMLDiagnostics": 1273,
-      "pilotDiagnostics": 3596
+      "openSysMLOnly": 145,
+      "pilotOnly": 2470,
+      "openSysMLDiagnostics": 1272,
+      "pilotDiagnostics": 3597
     },
     "findings": [
       {

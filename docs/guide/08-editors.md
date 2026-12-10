@@ -253,7 +253,11 @@ bundled one, or an `OPENSYSML_LIBRARY_PATH` tree with two copies — gets the
 the first file of the copy references do not resolve to, naming both locations and the one in
 use. A copy of one library file beside the bundled library stands in for the bundled file and is
 not a duplication; two such copies are, as is a user `library package` declared by two files. The
-same warning reaches `sysml -validate`, the prompt, gRPC/Connect validation and the MCP server.
+copy that stands in, like any loaded root package under a library package's name, is the one every
+name and query resolves to, and gets the
+[`library-replaced`](../reference/diagnostics.md#library-replaced) notice, which says whether its
+text is identical to the library file's. The
+same warning and notice reach `sysml -validate`, the prompt, gRPC/Connect validation and the MCP server.
 
 Other clients get the locations too, but need to know how to show the file behind the URI: the
 server serves its text through the `opensysml/stdlibContent` request, and a client registers a
@@ -305,7 +309,9 @@ body of the definition inheriting a member for one drawn there. An element the v
 already places, routes or colours keeps being drawn by that statement, so its edit rewrites the
 statement in the view. The same import is
 `sysml model.sysml -import-diagram view.drawio -dry-run` on the command line, which prints the
-planned edits and a diff first.
+planned edits and a diff first; `%import-diagram view.drawio dry-run` at the REPL prompt and in a
+Jupyter cell, and the `ImportDiagram` call of `sysml-grpc` that every client library wraps. Each
+takes `structure` (`-import-structure` on the command line) to let the file author the model too.
 
 ## Emacs
 
@@ -548,6 +554,14 @@ same way, so its imports of sibling files resolve rather than being reported unr
   is a package-level `10.0`). A value that reads an instance's feature gets no hint, since
   the model alone does not fix it. Only the declarations in the requested range are read, so
   the hints cost nothing until an editor asks for them
+- ✅ Folding ranges (`textDocument/foldingRange`): every `{ }` body, every `/* */` comment and
+  `//* */` note, each run of `//` notes on adjacent lines of their own, and each run of
+  consecutive `import` statements (kind `imports`; comments and notes are kind `comment`),
+  where it spans more than one line. They are read from the tokens, so a file that does not
+  parse still folds: an unclosed body has no fold and an unopened `}` is ignored. A client that
+  declares `lineFoldingOnly` gets line numbers alone, a body ending on the line above its `}`
+  so the brace stays visible; a client's `rangeLimit` is honoured by dropping the most deeply
+  nested folds first
 
 **Not implemented:** semantic token deltas (`semanticTokens/full/delta`; the server keeps no
 previous result to diff against, so clients re-request the full set). A client that requests

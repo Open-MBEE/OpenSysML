@@ -24,7 +24,8 @@ For a step that visits several elements, one path failure fails the whole query.
 every failing element; a partial set of rows is not presented as a complete answer. `tolerate =
 true` is an explicit alternative for `Project` and `WhereFeature`: `Project` can keep an empty
 cell, while `WhereFeature` can drop the element it cannot compare — for a feature the element
-lacks and for a metamodel property OpenSysML does not derive yet alike. A property the metamodel
+lacks and for a metamodel property OpenSysML does not derive yet alike (the `importedMembership`
+of a package that imports a library, whose memberships no row stands for). A property the metamodel
 declares is never unknown, even when no row read carries it; only a name no metaclass declares and
 no row has is. The current output does not
 mark which cells or rows were tolerated; see [Current limits](#current-limits).
@@ -244,8 +245,8 @@ as a client-level result. The wire message is defined in `api/proto/sysml.proto`
 ## Write the answer as a view
 
 Every query surface can also write what it answered as a model element: one view typed by
-`QVTS::QueryResult`, the shape the [QVTS](https://github.com/Open-MBEE/qvts) library gives a
-query result. The library ships with OpenSysML (`OpenSysML Libraries/QVTS.sysml`), so the text
+`QVTSView::QueryResult`, the shape the `QVTSView` library of [QVTS](https://github.com/Open-MBEE/qvts) gives a
+query result. The library ships with OpenSysML (`OpenSysML Libraries/QVTSView.sysml`), so the text
 parses against any workspace.
 
 ```console
@@ -254,7 +255,7 @@ $ bin/sysml examples/qvts/lander.sysml examples/qvts/queries.sysml -run-query QV
 
 ```sysml
 package CabinMassResult {
-	private import QVTS::*;
+	private import QVTSView::*;
 
 	view cabinMass : QueryResult {
 		expose Lander::lander::cabin;
@@ -300,8 +301,8 @@ A result view is a view like any other, so it renders once its text is part of t
 `-render-document CabinMassResult::cabinMass -doc-form markdown` (or `html`, `asciidoc`, `pdf`;
 `form` on the `RenderView` RPC, answered in its `text`) writes it as a document, the four
 attributes as the header and the exposed elements as the rows of one table. On the RPC `markdown`
-therefore means that document for a `QVTS::QueryResult` view and the view's own Markdown form
-for any other, and `html` and `asciidoc` are refused for a view that is not a `QVTS::QueryResult`. `examples/qvts/expected/views/` records the view and each
+therefore means that document for a `QVTSView::QueryResult` view and the view's own Markdown form
+for any other, and `html` and `asciidoc` are refused for a view that is not a `QVTSView::QueryResult`. `examples/qvts/expected/views/` records the view and each
 rendered form for the queries of this guide, for an OSLC query and its unknown-property path
 error, and for the QVTS repository's own `result.sysml`.
 

@@ -5,6 +5,7 @@ package lsp
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -138,6 +139,44 @@ func TestRenderIncludeDoesNotMarkWhatTheViewDrawsNested(t *testing.T) {
 	}
 	if wheels != 1 {
 		t.Errorf("wheel drawn %d times, want once", wheels)
+	}
+}
+
+// An included element the view's filters reject is drawn in place by the include alone,
+// so it is marked included; its owner and an unnamed sibling the filters prune are not.
+func TestRenderIncludeMarksWhatTheFiltersRejectDrawnInPlace(t *testing.T) {
+	const model = `package Rel {
+    private import Views::*;
+    port def P;
+    part x {
+        part p1 { port o : P; }
+        part p2 { port i : P; }
+        part p3 { port unused : P; }
+        connect p1.o to p2.i;
+    }
+    view structure { %s render asInterconnectionDiagram; }
+}
+`
+	for _, exposes := range []string{
+		"expose x; filter @SysML::PartUsage;",
+		"expose x[@SysML::PartUsage];",
+		"expose x; expose x::**[@SysML::PartUsage];",
+	} {
+		t.Run(exposes, func(t *testing.T) {
+			s, docURI := renderServer(t, "rel.sysml", fmt.Sprintf(model, exposes))
+			out := renderWithInclude(t, s, docURI, "Rel::x::p1::o", "Rel::x::p2::i")
+			for _, name := range []string{"Rel::x::p1::o", "Rel::x::p2::i"} {
+				if node := findNode(out, name); node == nil || node.Parent == "" || !node.Included {
+					t.Errorf("%s = %+v, want drawn in place and marked included", name, node)
+				}
+			}
+			if p1 := findNode(out, "Rel::x::p1"); p1 == nil || p1.Included {
+				t.Errorf("p1 = %+v, want drawn by the view and not marked included", p1)
+			}
+			if unused := findNode(out, "Rel::x::p3::unused"); unused != nil {
+				t.Errorf("unused = %+v, want pruned by the filter", unused)
+			}
+		})
 	}
 }
 

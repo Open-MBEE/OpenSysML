@@ -217,7 +217,7 @@ public final class Engine implements AutoCloseable {
   }
 
   /**
-   * Renders the documents or the {@code QVTS::QueryResult} view {@code subjectQualifiedName} names
+   * Renders the documents or the {@code QVTSView::QueryResult} view {@code subjectQualifiedName} names
    * into {@code directory} as Markdown and HTML; empty when cancelled, refused for any other subject.
    */
   public Optional<List<Path>> render(

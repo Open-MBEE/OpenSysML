@@ -35,6 +35,8 @@ env:
   MCP_RUNNER_TEST: scripts/npm-mcp-test.sh
   # The publish job installs its Python tooling with the commit's own copy of this action.
   PIP_INSTALL_ACTION: .github/actions/pip-install/action.yml
+  # release-nuget.yml packs the .NET packages with the commit's own copy of this script.
+  PACK_NUGET_SCRIPT: client/dotnet/scripts/pack-nuget.py
   NPM_DIST_TAG: nightly
 
 jobs:
@@ -46,6 +48,7 @@ jobs:
       sha: ${{ steps.pick.outputs.sha }}
       date: ${{ steps.pick.outputs.date }}
       night: ${{ steps.pick.outputs.night }}
+      previous: ${{ steps.pick.outputs.previous }}
       publish: ${{ steps.pick.outputs.publish }}
     steps:
       - name: Check out develop
@@ -84,6 +87,10 @@ jobs:
                 fi
               done
             fi
+            # release-nuget.yml packs the night from the commit's own script, which must know a night's tag.
+            if [ "$state" = success ] && ! git grep -q -e 'SNAPSHOT_TAG' "$candidate" -- "$PACK_NUGET_SCRIPT"; then
+              state="success, but its $PACK_NUGET_SCRIPT packs no snapshot"
+            fi
             echo "$candidate: $state"
             if [ "$state" = success ]; then
               sha=$candidate
@@ -108,6 +115,7 @@ jobs:
             echo "sha=$sha"
             echo "date=$date"
             echo "night=$night"
+            echo "previous=$published"
           } >> "$GITHUB_OUTPUT"
 
           if [ "$published" = "$sha" ] && [ -n "$released" ] && [ "$FORCE" != true ]; then
@@ -147,7 +155,7 @@ jobs:
           cache: true
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
 
@@ -238,7 +246,7 @@ jobs:
           cache: true
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -743,7 +751,7 @@ jobs:
 
       - name: Set up Node.js for the SysON frontend
         if: steps.layout.outputs.syson == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -834,6 +842,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           CAMEO: ${{ steps.layout.outputs.cameo }}
           SYSON: ${{ steps.layout.outputs.syson }}
+          PREVIOUS: ${{ needs.select.outputs.previous }}
         run: |
           sha=$(git rev-parse HEAD)
           count=$(git rev-list --count "$BASE..HEAD")
@@ -868,6 +877,8 @@ jobs:
             printf '%s\n' " \`$VERSION\` assets, and the npm platform packages carry the binaries."
             printf '%s' " The Jupyter kernel built from it is \`pip install jupyter-opensysml-kernel==$PYPI_VERSION\`,"
             printf '%s\n' " whose platform wheels bundle this snapshot's \`sysml-jupyter-kernel\` and whose sdist downloads it by the same pinned digests."
+            printf '%s' " The .NET client is \`dotnet add package OpenMBEE.OpenSysML --version $NPM_VERSION\`, with"
+            printf '%s\n' " \`OpenMBEE.OpenSysML.Service\` at the same version carrying this snapshot's \`sysml-grpc\`."
             echo
             printf '%s' "\`opensysml.vsix\` is the VS Code extension built from the same commit:"
             printf '%s' " \`code --install-extension opensysml.vsix\`, with a snapshot's \`sysml-lsp\`"
@@ -893,6 +904,23 @@ jobs:
             echo "  --certificate-oidc-issuer https://token.actions.githubusercontent.com \\"
             echo "  --certificate-identity https://github.com/$WORKFLOW_REF"
             echo '```'
+            # The pull requests since the previous snapshot, or since the release when no snapshot precedes
+            # this commit; a green commit older than the subcommand is published without the list.
+            if python3 scripts/changelog.py pull-requests --help >/dev/null 2>&1; then
+              since=$(git rev-parse "$BASE^{commit}")
+              since_text="[$BASE](https://github.com/$GH_REPO/releases/tag/$BASE)"
+              if [[ -n "$PREVIOUS" ]] && git merge-base --is-ancestor "$PREVIOUS" HEAD 2>/dev/null; then
+                since=$PREVIOUS
+                since_text="the previous snapshot, [\`${since:0:7}\`](https://github.com/$GH_REPO/commit/$since)"
+              fi
+              echo
+              echo "## Pull requests in this snapshot"
+              echo
+              printf '%s' "Merged into \`$BRANCH\` since $since_text"
+              printf '%s\n' " ([compare](https://github.com/$GH_REPO/compare/$since...$sha)), newest first."
+              echo
+              python3 scripts/changelog.py pull-requests "$since"
+            fi
             echo
             echo "## Unreleased changes in this snapshot"
             echo
@@ -1008,7 +1036,7 @@ jobs:
   # behind; the alias tag is moved by hand.
   alias:
     name: Move the alias and prune old nights
-    needs: [select, publish, pypi, npm]
+    needs: [select, publish, pypi, npm, nuget]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -1109,6 +1137,40 @@ jobs:
           echo "Release to PyPI $VERSION is run $run"
           gh run watch "$run" --exit-status --interval 30
 
+  # The .NET packages reach nuget.org the same way: the release's own workflow packs them from
+  # the night's binaries and is the one publisher nuget.org's trusted-publishing policy names.
+  nuget:
+    name: Publish the .NET client to NuGet through the release workflow
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Dispatch the release's NuGet workflow for the night and wait for it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.publish.outputs.tag }}
+        run: |
+          started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          gh workflow run release-nuget.yml --ref "$BRANCH" --field "tag=$VERSION"
+          # The dispatch returns before the run exists; the run is the one named after the tag since.
+          run=""
+          for _ in $(seq 30); do
+            sleep 10
+            run="$(gh run list --workflow release-nuget.yml --event workflow_dispatch --created ">=$started" \
+              --json databaseId,displayTitle --jq "[.[] | select(.displayTitle == \"Release to NuGet $VERSION\")][0].databaseId // empty")"
+            [ -n "$run" ] && break
+          done
+          if [ -z "$run" ]; then
+            echo "::error::release-nuget.yml did not start for $VERSION."
+            exit 1
+          fi
+          echo "Release to NuGet $VERSION is run $run"
+          gh run watch "$run" --exit-status --interval 30
+
   # Trusted publishing: npm accepts this workflow's OIDC token for each of the seven
   # packages once a maintainer registers it as a trusted publisher on each (repository
   # Open-MBEE/OpenSysML, workflow nightly.yml, environment nightly), and signs
@@ -1124,7 +1186,7 @@ jobs:
       id-token: write
     steps:
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           registry-url: https://registry.npmjs.org

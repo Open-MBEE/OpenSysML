@@ -103,6 +103,12 @@ func completionAt(t *testing.T, src, marker string) map[string]protocol.Completi
 // Markdown in completion item documentation.
 func completionAtFor(t *testing.T, src, marker string, markdown bool) map[string]protocol.CompletionItem {
 	t.Helper()
+	return completionInFile(t, "/tmp/completion.sysml", src, marker, markdown)
+}
+
+// completionInFile is completionAtFor for a document of the given path, whose extension picks the language.
+func completionInFile(t *testing.T, path, src, marker string, markdown bool) map[string]protocol.CompletionItem {
+	t.Helper()
 	cut := strings.Index(src, marker)
 	if cut < 0 {
 		t.Fatalf("marker %q not found in source", marker)
@@ -112,7 +118,7 @@ func completionAtFor(t *testing.T, src, marker string, markdown bool) map[string
 	if markdown {
 		initMarkdownCompletion(t, s)
 	}
-	name := uri.File("/tmp/completion.sysml").FsPath()
+	name := uri.File(path).FsPath()
 	ws.Open(name, []byte(src), 1)
 
 	list, err := completions(t, s, context.Background(), &protocol.CompletionParams{
@@ -191,6 +197,50 @@ func TestCompletionOnDotOffersNestedMembers(t *testing.T) {
 	items := completionAt(t, src, "v.wheel.")
 	if _, ok := items["pressure"]; !ok {
 		t.Errorf("completion after 'v.wheel.' missing 'pressure'; got %v", labelsOf(items))
+	}
+}
+
+// A collection body's parameter is in scope inside the body, so a member read through it
+// completes by the parameter's declared type or, when it declares none, the collection's.
+func TestCompletionOnDotOffersMembersOfABodyParameter(t *testing.T) {
+	for _, body := range []string{"in v : Vehicle; v.", "in u; u."} {
+		src := "package P {\n" +
+			"\tpart def Vehicle { attribute mass : ScalarValues::Real; }\n" +
+			"\tpart vs : Vehicle[*];\n" +
+			"\tattribute m = vs.{ " + body + " };\n" +
+			"}\n"
+		items := completionAt(t, src, body)
+		mass, ok := items["mass"]
+		if !ok {
+			t.Errorf("completion after %q missing 'mass'; got %v", body, labelsOf(items))
+			continue
+		}
+		if mass.Kind != protocol.CompletionItemKindProperty {
+			t.Errorf("'mass' kind after %q = %v, want Property", body, mass.Kind)
+		}
+	}
+}
+
+func TestCompletionOnDotOutsideABodyKeepsTheOuterName(t *testing.T) {
+	const decls = "\tpart def Vehicle { attribute mass : ScalarValues::Real; }\n" +
+		"\tpart def Engine { attribute power : ScalarValues::Real; }\n"
+	for _, tc := range []struct{ name, model, marker string }{
+		{"parameter value", "\tpart vs : Vehicle[*];\n\tpart v : Engine;\n" +
+			"\tattribute m = vs.{ in v : Vehicle = v.; v.mass };\n", "= v."},
+		{"for collection", "\taction def A {\n\t\tpart x : Engine;\n" +
+			"\t\tfor x : Vehicle in x.p { }\n\t}\n", "in x.p"},
+		{"while condition", "\taction def A {\n\t\tpart x : Engine;\n" +
+			"\t\twhile x.p { part x : Vehicle; }\n\t}\n", "while x.p"},
+		{"until condition", "\taction def A {\n\t\tpart x : Engine;\n" +
+			"\t\tloop { part x : Vehicle; } until x.p;\n\t}\n", "until x.p"},
+	} {
+		items := completionAt(t, "package P {\n"+decls+tc.model+"}\n", tc.marker)
+		if _, ok := items["power"]; !ok {
+			t.Errorf("%s: completion after %q missing the outer 'power'; got %v", tc.name, tc.marker, labelsOf(items))
+		}
+		if _, ok := items["mass"]; ok {
+			t.Errorf("%s: completion after %q offers the body's 'mass'", tc.name, tc.marker)
+		}
 	}
 }
 
@@ -570,10 +620,10 @@ func TestCompletionDetailWritesTheAbstractKeyword(t *testing.T) {
 	}
 }
 
-// A redefined feature is not inherited under its name (KerML §7.3.4.5), so after
-// `u.` the subject is offered as the role the case declares, not as the library's
-// `subj`.
-func TestCompletionOnDotOmitsRedefinedRoleNames(t *testing.T) {
+// After `u.` the subject is offered as the role the case declares and as the library's
+// `subj`, which the chain still reads through the library usage `u` subsets; the pilot
+// accepts both `u.s` and `u.subj`.
+func TestCompletionOnDotOffersARoleUnderBothItsNames(t *testing.T) {
 	src := `package P {
 	use case def U {
 		subject s : ScalarValues::Integer;
@@ -588,8 +638,8 @@ func TestCompletionOnDotOmitsRedefinedRoleNames(t *testing.T) {
 	if _, ok := items["s"]; !ok {
 		t.Errorf("completion after 'u.' missing the declared subject 's'; got %v", labelsOf(items))
 	}
-	if _, ok := items["subj"]; ok {
-		t.Error("completion after 'u.' offered 'subj', which the subject 's' redefines")
+	if _, ok := items["subj"]; !ok {
+		t.Errorf("completion after 'u.' missing 'subj', which the chain u.subj reads; got %v", labelsOf(items))
 	}
 }
 
@@ -685,8 +735,9 @@ func TestCompletionOffersAModelImportOverALibraryMemberOfItsName(t *testing.T) {
 	if detail := optString(item.Detail); detail != "part def" {
 		t.Errorf("completion offers Real as a %q, want the part def the model imports", detail)
 	}
-	if _, ok := items["Integer"]; !ok {
-		t.Errorf("completion missing 'Integer', which the library declares alone; got %v", labelsOf(items))
+	// A reference by ScalarValues::Integer does not resolve there (KerML 8.2.3.5), so it is not offered.
+	if _, ok := items["Integer"]; ok {
+		t.Errorf("completion offers 'Integer', which the model package has no member under; got %v", labelsOf(items))
 	}
 }
 

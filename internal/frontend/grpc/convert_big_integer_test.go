@@ -80,11 +80,11 @@ func TestBigIntegerValueRoundTripsOverTheWire(t *testing.T) {
 // A quantity whose Integer magnitude is beyond int64 crosses in
 // big_int_magnitude and keeps its unit.
 func TestBigIntegerQuantityMagnitudeCrossesAsDecimal(t *testing.T) {
-	sent := protoconv.QuantityToProto(&runtime.Quantity{Num: bigConst(t, "-1180591620717411303424").Const})
+	sent := protoconv.QuantityToProto(&runtime.Quantity{Num: bigConst(t, "-1180591620717411303424").Const}, nil)
 	if got := sent.GetBigIntMagnitude(); got != "-1180591620717411303424" {
 		t.Fatalf("big_int_magnitude = %q (magnitude %T)", got, sent.GetMagnitude())
 	}
-	fits := protoconv.QuantityToProto(&runtime.Quantity{Num: semantics.IntValue(7)})
+	fits := protoconv.QuantityToProto(&runtime.Quantity{Num: semantics.IntValue(7)}, nil)
 	if _, ok := fits.GetMagnitude().(*pb.Quantity_IntMagnitude); !ok {
 		t.Errorf("a fitting magnitude crossed as %T, want int_magnitude", fits.GetMagnitude())
 	}

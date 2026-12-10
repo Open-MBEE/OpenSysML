@@ -10,7 +10,7 @@ import java.util.Objects;
  *
  * @param columns the projected property names, in projection order
  * @param rows the selected rows, in the engine's order
- * @param resultView the answer as a {@code QVTS::QueryResult} view, SysML text exposing each
+ * @param resultView the answer as a {@code QVTSView::QueryResult} view, SysML text exposing each
  *     selected element; empty unless the call asked for it
  */
 public record DocumentQueryResult(List<String> columns, List<DocumentRow> rows, String resultView) {

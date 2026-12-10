@@ -86,7 +86,8 @@ func ExpressionOperands(node Node) (operands []ExpressionOperand, typeArgument i
 		}
 		return operands, -1
 	case *FeatureChainExpr:
-		positional([]Node{n.Operand}, 0, false)
+		source, _ := FeatureChainLinks(n)
+		positional([]Node{source}, 0, false)
 	case *IndexExpr:
 		positional([]Node{n.Operand, n.Index}, 0, false)
 	case *CollectExpr:
@@ -94,7 +95,11 @@ func ExpressionOperands(node Node) (operands []ExpressionOperand, typeArgument i
 	case *SelectExpr:
 		positional([]Node{n.Operand, n.Body}, 0, false)
 	case *SequenceExpr:
-		positional(n.Elements, 0, false)
+		if tail := SequenceTail(n); tail != nil {
+			positional([]Node{n.Elements[0], tail}, 0, false)
+		} else {
+			positional(n.Elements, 0, false)
+		}
 	case *TimeEvent:
 		// `after d` / `at t` write an ArgumentMember (SysML.xtext TriggerInvocationExpression).
 		positional([]Node{n.Duration}, 0, true)
@@ -131,6 +136,24 @@ func ExpressionTypeResult(node Node) *QualifiedName {
 	return nil
 }
 
+// FeatureChainLinks is the expression a written chain is applied to and the names chained after it
+// (`d.c.n`: d, then c and n; KerML 8.2.5.8.2). A parenthesized source (`(d.c).n`) is not flattened.
+func FeatureChainLinks(n *FeatureChainExpr) (source Node, links []*QualifiedName) {
+	source, links = n.Operand, []*QualifiedName{n.Member}
+	for n.Member != nil {
+		inner, ok := source.(*FeatureChainExpr)
+		if !ok || inner.Member == nil || inner.Span().Offset != n.Span().Offset {
+			break
+		}
+		source, links = inner.Operand, append(links, inner.Member)
+		n = inner
+	}
+	for i, j := 0, len(links)-1; i < j; i, j = i+1, j-1 {
+		links[i], links[j] = links[j], links[i]
+	}
+	return source, links
+}
+
 // ReceiverChain is the feature chain a call reached through its receiver names
 // its function by (`q.p.f(1)`: q, p, f), one single-segment name per link; nil
 // when any link is an expression rather than a name.
@@ -161,6 +184,41 @@ func ReceiverChain(receiver Node) []*QualifiedName {
 		links[i], links[j] = links[j], links[i]
 	}
 	return links
+}
+
+// TargetChain splits a feature chain written as an assignment's target (`a.b.c`) into the
+// expression it starts from and the features chained onto it; links is nil for any other node.
+func TargetChain(target Node) (base Node, links []*QualifiedName) {
+	base = target
+	for {
+		chain, ok := base.(*FeatureChainExpr)
+		if !ok || chain.Member == nil {
+			break
+		}
+		links = append(links, chain.Member)
+		base = chain.Operand
+	}
+	for i, j := 0, len(links)-1; i < j; i, j = i+1, j-1 {
+		links[i], links[j] = links[j], links[i]
+	}
+	return base, links
+}
+
+// WrittenTarget splits an assignment's target into the expression its chain starts from, nil
+// for a name alone, and the features written after it; links is nil for any other target.
+func WrittenTarget(target Node) (base Node, links []*QualifiedName) {
+	if base, links = TargetChain(target); len(links) > 0 {
+		return base, links
+	}
+	switch t := target.(type) {
+	case *QualifiedName:
+		return nil, []*QualifiedName{t}
+	case *FeatureReference:
+		if t.Name != nil {
+			return nil, []*QualifiedName{t.Name}
+		}
+	}
+	return nil, nil
 }
 
 // QualifiedNameHasChain reports whether name reaches its element through a

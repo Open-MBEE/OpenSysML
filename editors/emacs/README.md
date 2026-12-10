@@ -197,10 +197,27 @@ keyword groups above keep their faces. Turn the tokens off with
 
 `TAB` and `indent-region` indent as the server's formatter does: one
 `sysml-indent-offset` (default 4) per open brace, and one more for a line that
-continues the statement above it — a line starting with an infix operator, or
-following one or an open bracket. The text of a multi-line comment is left as
-written. `M-x lsp-format-buffer` (`M-x eglot-format-buffer`) asks the server to
+continues the statement above it — a line starting with an infix operator or a
+clause keyword such as `subsets`, `from` or `and`, or following one or an open
+bracket. The lines continuing a clause whose keyword starts its own line go one
+level deeper again, under that keyword. The text of a multi-line comment is left
+as written. `M-x lsp-format-buffer` (`M-x eglot-format-buffer`) asks the server to
 reformat the whole file with the same rule.
+
+`M-x fill-paragraph` fills the paragraph of the comment at point, or of the comment
+on its line, to `fill-column`. In a `/* */` comment or `//* */` note, a paragraph
+ends at a blank line, a line holding only its `*` prefix, or a list item (`-`, `+`
+or `1.`). Wrapped lines take the `*` prefix of the comment's next line (or the
+hanging indent of the list item), and a `/*` or `*/` on a line of its own stays
+there. `//` notes are filled as notes, where a list item begins a paragraph too,
+and wrapped lines take the note's `//` with a space after it (and the hanging
+indent of the list item). Code is never filled, nor is the body of a `rep` (or of
+any `language "..."`), which is text in that language.
+
+On Emacs 31.1 and later, `M-x fill-paragraph` with an active region and
+`M-x fill-region` fill each comment paragraph in the region the same way and
+leave the code between them unchanged. Earlier versions fill a region as plain
+text.
 
 ## Model views
 

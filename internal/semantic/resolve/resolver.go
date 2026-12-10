@@ -28,6 +28,12 @@ type supertypeProvider interface {
 	DirectSupertypes(sym *symbols.Symbol) []*symbols.Symbol
 }
 
+// endRedefinitionProvider is the part of the semantic model that reports whether an end of a
+// type redefines a feature, by clause or by position. *semantics.Model implements it.
+type endRedefinitionProvider interface {
+	RedefinedByAnEnd(typ, feature *symbols.Symbol) bool
+}
+
 // supertypeClosureProvider is a supertypeProvider that also memoizes the
 // transitive closure of those edges, breadth first; *semantics.Model is one.
 type supertypeClosureProvider interface {
@@ -61,6 +67,7 @@ type shortNamer interface {
 type maskChecker interface {
 	InheritanceMasked(sym, candidate *symbols.Symbol) bool
 	InheritanceMaskedRedefining(sym, candidate *symbols.Symbol) bool
+	OwnDirectlyRedefined(sym, candidate *symbols.Symbol) bool
 	NamingRedefiner(sym, masked *symbols.Symbol) *symbols.Symbol
 	NamingRedefinerRedefining(sym, masked *symbols.Symbol) *symbols.Symbol
 	OwnRedefinitionMasked(sym, candidate *symbols.Symbol) bool
@@ -181,6 +188,8 @@ type Resolver struct {
 	enumResults map[enumResult]keptMembers
 	enumCut     int
 	Diagnostics []Diagnostic
+	// Unhinted leaves the suggestions out of unresolved-reference diagnostics, for a caller that reads none.
+	Unhinted bool
 	// quiet is nonzero while a lookup is made on behalf of a semantic query
 	// rather than a reference in the document being resolved.
 	quiet int
@@ -223,6 +232,9 @@ type Resolver struct {
 	// importTargets are; leadOf is the import whose target is being resolved.
 	importLeads map[*ast.Import]*symbols.Symbol
 	leadOf      *ast.Import
+	// startedFor is the reference being resolved that reads a `first x;` start marker as the
+	// member it starts at: an alias target or a redefinition target (resolveStarted).
+	startedFor *ast.QualifiedName
 	// leadPassed holds once the leading segment of leadOf's target was looked
 	// up past another import that is resolving and may yet bind it.
 	leadPassed bool
@@ -275,6 +287,9 @@ type Resolver struct {
 	// naming holds the features whose effective names are being computed, each
 	// at the depth of its lookup, for cycle detection.
 	naming map[*symbols.Symbol]int
+	// waiting holds the naming answers a guard cut short, under the depth of
+	// the lookup each waits on: see waitingNames.
+	waiting map[int]*waitingNames
 	// inheritedImports are the declarations whose supertypes' imports are being
 	// searched, so a specialization cycle ends the walk.
 	inheritedImports map[*symbols.Symbol]bool
@@ -376,6 +391,7 @@ func New(idx *symbols.Index) *Resolver {
 		enumResults:           map[enumResult]keptMembers{},
 		resolvingImports:      map[*ast.Import]bool{},
 		naming:                map[*symbols.Symbol]int{},
+		waiting:               map[int]*waitingNames{},
 		valuesInProgress:      map[*ast.Usage]bool{},
 		nsFilters:             map[*symbols.Scope][]symbols.ElementFilter{},
 		viewFilters:           map[*symbols.Scope][]symbols.ElementFilter{},
@@ -632,20 +648,25 @@ func (r *Resolver) inheritedMember(sym *symbols.Symbol, name string) (*symbols.S
 // reference-subsets, ignoring the members sym declares itself and those hide
 // covers: the first source contributing one the reference may see answers.
 func (r *Resolver) lookupContributedMember(sym *symbols.Symbol, name string, hide *refFilter) (*symbols.Symbol, bool) {
+	if found := r.contributedMembers(sym, name, hide); len(found) > 0 {
+		return found[0], true
+	}
+	return nil, false
+}
+
+// contributedMembers returns, in source order, every member lookupContributedMember may answer with.
+func (r *Resolver) contributedMembers(sym *symbols.Symbol, name string, hide *refFilter) []*symbols.Symbol {
 	if r.model == nil || sym == nil {
-		return nil, false
+		return nil
 	}
 	all, ok := r.model.(contributedMembersLookuper)
 	if hide == nil || !ok {
-		found, ok := r.model.LookupContributedMember(sym, name)
-		return found, ok && !hide.hides(found)
-	}
-	for _, found := range all.LookupContributedMembers(sym, name) {
-		if !hide.hides(found) {
-			return found, true
+		if found, ok := r.model.LookupContributedMember(sym, name); ok && !hide.hides(found) {
+			return []*symbols.Symbol{found}
 		}
+		return nil
 	}
-	return nil, false
+	return hide.without(all.LookupContributedMembers(sym, name))
 }
 
 // SetModel attaches a semantic model for inheritance-aware member resolution.
@@ -700,6 +721,17 @@ func (r *Resolver) Leave() bool {
 	return r.leave(false)
 }
 
+// leaveWaiting is Leave reporting the depth of the lookup an unsettled answer
+// waits on, and zero for a settled one.
+func (r *Resolver) leaveWaiting() int {
+	depth := len(r.frames)
+	cut := r.frames[depth-1]
+	if r.leave(false) {
+		return 0
+	}
+	return cut
+}
+
 // missAlias records that sym missed for now.
 func (r *Resolver) missAlias(sym *symbols.Symbol, miss aliasMiss) {
 	r.aliasMisses[sym] = miss
@@ -726,6 +758,7 @@ func (r *Resolver) leave(nothing bool) bool {
 	if depth > 1 && cut < r.frames[depth-2] {
 		r.frames[depth-2] = cut
 	}
+	delete(r.waiting, depth)
 	missed := r.cutMisses[depth]
 	delete(r.cutMisses, depth)
 	for _, sym := range missed {

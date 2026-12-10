@@ -69,13 +69,19 @@ func controlFormOf(decl ast.Node) ControlForm {
 	return ControlNone
 }
 
+// ControlBaseFQN is the library feature a control action of form subsets (SysML v2 8.3.17
+// check*ActionUsageSpecialization); empty for ControlNone.
+func ControlBaseFQN(form ControlForm) string {
+	return controlBaseFQNs[form]
+}
+
 // IsControlKindMember reports whether sym, a control action, takes member from the kind its
 // notation implies: a loop written without `until` still inherits WhileLoopAction::untilTest.
 func (m *Model) IsControlKindMember(sym, member *symbols.Symbol) bool {
 	if m == nil || sym == nil || member == nil {
 		return false
 	}
-	base := m.symbolByFQN(controlBaseFQNs[controlFormOf(sym.Decl)])
+	base := m.libraryElementByFQN(controlBaseFQNs[controlFormOf(sym.Decl)])
 	owner := m.ownerOf(member)
 	return base != nil && owner != nil && m.Conforms(base, owner)
 }

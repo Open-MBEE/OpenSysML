@@ -72,7 +72,7 @@ func DeclaredPrefixes(node ast.Node) []*ast.PrefixMetadata {
 	case *ast.RequireMember:
 		return n.Prefixes
 	}
-	return nil
+	return ast.ActionNodePrefixes(node)
 }
 
 // DeclaredNameAndMembers returns the name a declaration introduces and the

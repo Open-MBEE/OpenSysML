@@ -1,7 +1,7 @@
 // Use cases whose actor parameters are pins of a positioned node, meeting at one route end, at
-// a corner, crowded at the corners and over an unconnected pin; a part whose declared ports
-// meet at one route end, sized, unsized and unpositioned, or are routed inside it like its nested
-// parts; and
+// a corner, crowded at the corners and over an unconnected pin; a part whose declared ports,
+// pins of it too, meet at one route end, sized, unsized and unpositioned, or are routed inside it
+// like its nested parts; and
 // a migration made up one connection's name.
 package BoundaryParameters {
     private import ScalarValues::*;
@@ -167,7 +167,7 @@ package BoundaryParameters {
         metadata DiagramLayout::Route about 'Rack to Heater' { points = (120, 82, 320, 170); }
     }
 
-    // The instrument has a position but no size, so its box is fitted round its ports.
+    // The instrument has a position but no size: its ports are pinned against its corner.
     view unsized {
         expose Rack;
         expose Instrument;
@@ -180,7 +180,7 @@ package BoundaryParameters {
         metadata DiagramLayout::Route about 'Rack to Heater' { points = (120, 82, 320, 170); }
     }
 
-    // The instrument has no position at all: its box is fitted round its ports.
+    // The instrument has no position at all: its ports are pinned on the box its routes give it.
     view unpositioned {
         expose Rack;
         expose Instrument;
@@ -192,7 +192,7 @@ package BoundaryParameters {
         metadata DiagramLayout::Route about 'Rack to Heater' { points = (120, 82, 320, 170); }
     }
 
-    // The routes to the instrument's declared ports end at one point inside it.
+    // The routes to the instrument's declared ports end at one point inside it; the ports stay on its border.
     view interiorPorts {
         expose Rack;
         expose Instrument;

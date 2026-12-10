@@ -15,6 +15,9 @@ against `SHA256SUMS.txt` and installs `sysml` and `sysml-lsp`. The
 release or the nightly, `sysml-grpc` or `sysml-mcp` as well (`--tools sysml,sysml-lsp,sysml-mcp`,
 or `--tools all`), another directory.
 
+To install only the CLI and REPL (`sysml`) or only the language server (`sysml-lsp`), see
+[installing a single tool](guide/01-install.md#with-the-install-script).
+
 ```bash
 curl -fsSL https://opensysml.org/install.sh | sh        # Linux and macOS
 ```

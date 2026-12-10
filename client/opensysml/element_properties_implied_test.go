@@ -32,6 +32,13 @@ func impliedSuccessionSourceEnd(t *testing.T, client opensysml.Client) {
 		"implied included": {func(element string, properties ...string) (*opensysml.ElementProperties, error) {
 			return client.ElementPropertiesIncludingImplied(ctx, model, element, properties...)
 		}, []string{"P::Machine::s1", "P::Machine::s2"}},
+		// The transition is the only element read by name: every other is the id of an answer.
+		"implied included by stated kind": {func(element string, properties ...string) (*opensysml.ElementProperties, error) {
+			if element == "P::Machine::t" {
+				return client.ElementPropertiesByNameIncludingImplied(ctx, model, element, properties...)
+			}
+			return client.ElementPropertiesByIDIncludingImplied(ctx, model, element, properties...)
+		}, []string{"P::Machine::s1", "P::Machine::s2"}},
 	} {
 		t.Run(label, func(t *testing.T) {
 			property := func(element, name string) *opensysml.ElementProperty {

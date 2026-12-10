@@ -22,6 +22,7 @@ import (
 	fsyntax "github.com/Open-MBEE/OpenSysML/internal/frontend/syntax"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	corequery "github.com/Open-MBEE/OpenSysML/internal/semantic/query"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -103,10 +104,41 @@ type cachedModel struct {
 	// identities names a metaobject's element by qualified identity, as the
 	// service does for a named element.
 	identities engineIdentities
+	// positional maps each positional identity (Owner::@N) of the model's own
+	// documents to the unnamed declaration it names, derived when first asked for.
+	positional map[string]*symbols.Symbol
+}
+
+// lookupElement is lookupNamed, then the unnamed declaration of the model's documents a positional
+// identity names, its owners in either spelling ('My Pkg'::@2 or My Pkg::@2).
+func (m *cachedModel) lookupElement(id string) []*symbols.Symbol {
+	if syms := lookupNamed(m.Index, id); len(syms) > 0 || !naming.IsPositionalIdentity(id) {
+		return syms
+	}
+	// A member declared '@N' answers to @N before the unnamed one, whose owners are spelled either way.
+	if syms := spelledBy(m.Index.LookupQualified(naming.Recorded(id)), id); len(syms) > 0 {
+		return modelFirst(m.Index, syms)
+	}
+	if m.positional == nil {
+		docs := make([]naming.Document, 0, len(m.Documents))
+		for _, doc := range m.Documents {
+			if scope := m.Index.DocumentRoot(doc.Source.Name()); scope != nil {
+				docs = append(docs, naming.Document{File: doc.Source, Root: doc.Root, Scope: scope})
+			}
+		}
+		_, m.positional = naming.PositionalIdentities(m.Index, docs, func(sym *symbols.Symbol) bool {
+			return m.Index.QualifiedIdentity(sym) != ""
+		})
+	}
+	if sym := m.positional[naming.RecordedPositional(id)]; sym != nil {
+		return []*symbols.Symbol{sym}
+	}
+	return nil
 }
 
 // elementIdentities is the id vocabulary a metaobject's element crosses in: its
-// qualified name; positional and form ids need code the engine's size budget excludes.
+// qualified name; form ids need code the engine's size budget excludes, and a
+// positional id is read only where lookupElement is asked (Evaluate's subject and context).
 func (m *cachedModel) elementIdentities() elementIdentities {
 	m.identities.index = m.Index
 	return &m.identities
@@ -123,7 +155,7 @@ func (e *engineIdentities) ElementIdentity(sym *symbols.Symbol) string {
 }
 
 func (e *engineIdentities) ResolveElement(id string, _ *semantics.Model) []*symbols.Symbol {
-	return e.index.LookupQualified(id)
+	return e.index.LookupReported(id)
 }
 
 // typedModel builds the checker-typed model and resolver the runtime and renderer
@@ -212,10 +244,10 @@ type Engine struct {
 	maxModels int
 }
 
-// New builds an engine over the frozen standard library snapshot, under the
-// runtime budgets a default sysml-grpc NewService runs with.
+// New builds an engine over the standard library index the process shares (libs.SharedLibrary),
+// under the runtime budgets a default sysml-grpc NewService runs with.
 func New() (*Engine, error) {
-	index, src := libs.FrozenLibrary()
+	index, src := libs.SharedLibrary()
 	return NewWithLibrary(index, src, maxCachedModels)
 }
 
@@ -356,7 +388,7 @@ func (e *Engine) renderView(req *JRenderViewRequest) ([]byte, error) {
 	form, options, err := view.Request{
 		Form: req.Form, Palette: req.Palette, Style: req.Style, Lines: req.Lines,
 		Direction: req.Direction, Link: req.Link, Unplaced: req.Unplaced,
-		Ports: req.Ports, Compartments: req.Compartments, Show: req.Show,
+		Ports: req.Ports, Compartments: req.Compartments, Roles: req.Roles, Show: req.Show,
 	}.Options()
 	if err != nil {
 		return nil, statusError(codeInvalidArgument, err.Error())
@@ -460,6 +492,7 @@ func marshalRenderView(model *cachedModel, data view.Data, text string) ([]byte,
 			item.Geometry = &JRenderGeometry{
 				X: node.Geometry.X, Y: node.Geometry.Y, Width: node.Geometry.Width, Height: node.Geometry.Height,
 				HasSize: node.Geometry.HasSize, Collapsed: node.Geometry.Collapsed, Unplaced: node.Geometry.Unplaced,
+				KeywordHidden: node.Geometry.Hidden.Keyword,
 			}
 		}
 		out.Nodes = append(out.Nodes, item)
@@ -493,7 +526,7 @@ func jRenderStyle(style *view.Style) *JRenderStyle {
 		return nil
 	}
 	return &JRenderStyle{
-		Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font,
+		Fill: style.Fill, Line: style.Line, LineWidth: style.LineWidth, Text: style.Text, Font: style.Font,
 		FontSize: style.FontSize, Bold: style.Bold, Italic: style.Italic,
 	}
 }
@@ -732,7 +765,7 @@ func (e *Engine) evaluate(ctx context.Context, req *JEvaluateRequest) ([]byte, e
 	// prompt evaluates in the context it pinned.
 	var subject *symbols.Symbol
 	if req.SubjectSymbolId != "" {
-		syms := lookupNamed(cached.Index, req.SubjectSymbolId)
+		syms := cached.lookupElement(req.SubjectSymbolId)
 		if len(syms) == 0 {
 			return marshal(&JEvaluateResponse{
 				Error: fmt.Sprintf("subject not found: %s", req.SubjectSymbolId),
@@ -744,7 +777,7 @@ func (e *Engine) evaluate(ctx context.Context, req *JEvaluateRequest) ([]byte, e
 	// Determine scope
 	var scope *symbols.Scope
 	if req.ContextSymbolId != "" {
-		syms := lookupNamed(cached.Index, req.ContextSymbolId)
+		syms := cached.lookupElement(req.ContextSymbolId)
 		if len(syms) > 0 && syms[0].Scope != nil {
 			scope = syms[0].Scope
 		}
@@ -839,7 +872,7 @@ func (e *Engine) instantiate(ctx context.Context, req *JInstantiateRequest) ([]b
 	return marshal(&JInstantiateResponse{
 		Instance:    graph.Root,
 		Instances:   graph.All,
-		Diagnostics: runNoteDiagnosticsToProto(runtimeCtx.StartFailureNotes(inst), cached),
+		Diagnostics: append(runNoteDiagnosticsToProto(runtimeCtx.StartFailureNotes(inst), cached), graph.Cutoffs...),
 	})
 }
 
@@ -1191,7 +1224,7 @@ func documentValueToJSON(idx *symbols.Index, value queryexec.Value) *JDocumentVa
 		return &JDocumentValue{Infinity: &yes}
 	case queryexec.ValueQuantity:
 		quantity, _ := value.Quantity()
-		wire := quantityToProto(&quantity)
+		wire := quantityToProto(&quantity, idx)
 		if wire != nil {
 			wire.ValueType = quantityValueTypeName(value.QuantityKind(), idx)
 		}
@@ -1281,6 +1314,24 @@ func lookupNamed(idx *symbols.Index, id string) []*symbols.Symbol {
 		return modelFirst(idx, idx.LookupQualified(plain))
 	}
 	return nil
+}
+
+// spelledBy keeps the matches whose owners are the segments id writes: the index records a name
+// holding `::` ('A::B') and the path of that spelling (A::B) alike, and id wrote only one of them.
+func spelledBy(matches []*symbols.Symbol, id string) []*symbols.Symbol {
+	written := naming.Segments(id)
+	for i, segment := range written {
+		written[i] = naming.Unquote(segment)
+	}
+	kept := matches[:0:0]
+	for _, sym := range matches {
+		owners := symbols.NameChain(sym)
+		if len(owners) != len(written) && strings.Join(owners, "::") == strings.Join(written, "::") {
+			continue
+		}
+		kept = append(kept, sym)
+	}
+	return kept
 }
 
 // modelFirst reorders matches so the ones the model declares precede the ones

@@ -140,6 +140,18 @@ func (t *Table) EffectiveName(node ast.Node) Name {
 	return Name{}
 }
 
+// statedName is the name a graph stating no effective names addresses node by:
+// the one it declares, else its short name.
+func statedName(node ast.Node, declared Name) Name {
+	if declared.Named {
+		return declared
+	}
+	if id, ok := symbols.DeclIdent(node); ok && id.HasShortName() {
+		return Name{Text: id.ShortName, Named: true}
+	}
+	return declared
+}
+
 func (t *Table) collect(members []ast.Node, owner, position string) error {
 	return t.collectFrom(members, 0, owner, position)
 }
@@ -176,8 +188,8 @@ func (t *Table) collectFrom(members []ast.Node, offset int, owner, position stri
 			fqn = Positional(owner, i)
 		}
 		t.FQN[node] = fqn
-		positional := Qualify(position, declared, i)
-		if declared.Named && t.positionalTaken[positional] {
+		positional := Qualify(position, statedName(node, declared), i)
+		if statedName(node, declared).Named && t.positionalTaken[positional] {
 			positional = Positional(position, i)
 		}
 		t.positionalTaken[positional] = true
@@ -345,9 +357,10 @@ func MemberOffset(node ast.Node) int {
 }
 
 // SendArguments are a send's payload, sender and receiver in parameter order, and which of the three slots
-// its head states: a `to` alone states an empty sender slot (SysML.xtext SendNode, SenderReceiverPart).
+// its head states: a `to` alone states an empty sender slot, a `via` or `to` with no message an empty payload
+// slot, and a head with neither no slot at all (SysML.xtext SendNode, SenderReceiverPart).
 func SendArguments(send *ast.SendStatement) (arguments [3]ast.Node, written [3]bool) {
-	arguments[0], written[0] = send.Message, true
+	arguments[0], written[0] = send.Message, send.Message != nil || send.Target != nil
 	switch {
 	case send.IsVia:
 		arguments[1], written[1] = send.Target, true

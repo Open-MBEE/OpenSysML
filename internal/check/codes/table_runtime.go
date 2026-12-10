@@ -60,6 +60,27 @@ var runtimeCodes = []Entry{
 		Spec: "",
 	},
 	{
+		Code: "graph-object-bound", Tier: TierRuntime, Severity: "warning",
+		Summary: "an instance graph cut short at its object bound",
+		Meaning: "The graph of an instantiated object holds more objects than one answer serializes, so some feature values name an object by an id the answer does not hold; the message counts them and names the first references left out. " +
+			"In the REPL, `%features <object> all json` writes the whole graph; over the API, instantiate a smaller part of the model.",
+		Spec: "",
+	},
+	{
+		Code: "graph-depth-bound", Tier: TierRuntime, Severity: "warning",
+		Summary: "an instance graph cut at its depth bound",
+		Meaning: "The graph of an instantiated object nests deeper than one answer expands, so the feature values of the deepest objects name objects by ids the answer does not hold; the message counts them and names the first references left out. " +
+			"In the REPL, `%features <object> all json` or `depth <n>` reads deeper; over the API, instantiate the nested part.",
+		Spec: "",
+	},
+	{
+		Code: "graph-recursive-type", Tier: TierRuntime, Severity: "warning",
+		Summary: "an instance graph stopped where a type contains its own kind",
+		Meaning: "A part whose type is already on the path from the root is not expanded, since a type that contains its own kind has no last object; its feature value names it by an id the answer does not hold, and the message names each such reference. " +
+			"No bound lifts this stop; read on from the reference (`%features <object>.<path>`).",
+		Spec: "",
+	},
+	{
 		Code: "random-draw", Tier: TierRuntime, Severity: "warning",
 		Summary: "a run that drew a random value",
 		Meaning: "The model called a random function; the run records the draw so the result can be reproduced from its seed. " +

@@ -186,6 +186,85 @@
       (should (equal (buffer-string)
                      (with-temp-buffer (insert-file-contents golden) (buffer-string)))))))
 
+(defun sysml-test--indented (text)
+  "Return TEXT as `sysml-mode' indents it."
+  (with-temp-buffer
+    (insert text)
+    (sysml-mode)
+    (indent-region (point-min) (point-max))
+    (buffer-string)))
+
+(ert-deftest sysml-mode-indents-clause-operands-under-their-keyword ()
+  (should (equal (sysml-test--indented "dependency\nfrom\na,\nb\nto c;\npart p;\n")
+                 "dependency\n    from\n        a,\n        b\n    to c;\npart p;\n"))
+  ;; A clause whose keyword did not begin its line is an ordinary continuation.
+  (should (equal (sysml-test--indented "dependency from\na,\nb to c;\n")
+                 "dependency from\n    a,\n    b to c;\n")))
+
+(ert-deftest sysml-mode-indents-a-statement-after-a-body-at-its-own-level ()
+  (should (equal (sysml-test--indented "part def A {\ndoc /* d */\n:>> m = 1;\n}\n:> B;\n")
+                 "part def A {\n    doc /* d */\n    :>> m = 1;\n}\n:> B;\n")))
+
+(ert-deftest sysml-mode-reads-clause-keywords-only-as-code ()
+  (should (equal (sysml-test--indented "part 'from'\nx; // to\npart y\n\"and\";\n")
+                 "part 'from'\nx; // to\npart y\n\"and\";\n")))
+
+(ert-deftest sysml-mode-indents-past-a-multi-line-note ()
+  (should (equal (sysml-test--indented "part a //* a\nnote */\nsubsets\nb;\n//* n */\npart c;\n")
+                 "part a //* a\nnote */\n    subsets\n        b;\n//* n */\npart c;\n")))
+
+(ert-deftest sysml-mode-reads-a-long-statement-once ()
+  "Indenting the lines of one statement costs in their number, not its square."
+  (let ((lines 1000)
+        (reads 0))
+    (with-temp-buffer
+      (insert "package P { attribute table = (\n")
+      (dotimes (i lines) (insert (format "%d,\n" i)))
+      (insert "0); }\n")
+      (sysml-mode)
+      (let ((count (lambda (&rest _) (setq reads (1+ reads)))))
+        (advice-add 'sysml--read-token :before count)
+        (unwind-protect
+            (indent-region (point-min) (point-max))
+          (advice-remove 'sysml--read-token count)))
+      (goto-char (point-min))
+      (forward-line 1)
+      (should (looking-at-p "        0,$"))
+      (goto-char (point-max))
+      (forward-line -1)
+      (should (looking-at-p "        0); }$")))
+    ;; Each line reads the two tokens of the line above it and its own first.
+    (should (< reads (* 4 lines)))))
+
+(ert-deftest sysml-mode-indents-anew-after-an-edit-above ()
+  (sysml-test--with-buffer #'sysml-mode "part a\nsubsets\nb;\n"
+    (indent-region (point-min) (point-max))
+    (should (equal (buffer-string) "part a\n    subsets\n        b;\n"))
+    ;; Ending the statement on the first line changes what the others are.
+    (end-of-line)
+    (insert ";")
+    (indent-region (point-min) (point-max))
+    (should (equal (buffer-string) "part a;\nsubsets\n    b;\n"))
+    ;; A line indented on its own reads the statement as it now stands.
+    (goto-char (point-min))
+    (end-of-line)
+    (delete-char -1)
+    (forward-line 2)
+    (indent-according-to-mode)
+    (should (equal (buffer-string) "part a\nsubsets\n        b;\n"))))
+
+(ert-deftest sysml-mode-indents-a-blank-line-as-the-text-to-come ()
+  (dolist (case '(("attribute t = 1 +\n" . 4)
+                  ("part rim subsets\n" . 4)
+                  ("dependency\n    from\n" . 8)
+                  ("dependency\n    from a;\n" . 0)
+                  ("part def A {\n    doc /* d */\n" . 4)))
+    (with-temp-buffer
+      (insert (car case))
+      (sysml-mode)
+      (indent-according-to-mode)
+      (should (= (current-column) (cdr case))))))
+
 (ert-deftest sysml-mode-indents-nesting-and-closing-braces ()
   (with-temp-buffer
     (insert "package P {\npart def A {\nattribute x;\n}\n}\n")
@@ -208,6 +287,371 @@
     (setq-local sysml-indent-offset 2)
     (indent-region (point-min) (point-max))
     (should (equal (buffer-string) "package P {\n  part p;\n}\n"))))
+
+;;;; Filling
+
+(defun sysml-test--filled (text needle column)
+  "Return TEXT after `fill-paragraph' at NEEDLE with `fill-column' COLUMN."
+  (with-temp-buffer
+    (insert text)
+    (sysml-mode)
+    (setq fill-column column)
+    (goto-char (point-min))
+    (search-forward needle)
+    (goto-char (match-beginning 0))
+    (fill-paragraph)
+    (buffer-substring-no-properties (point-min) (point-max))))
+
+(ert-deftest sysml-mode-fills-a-block-comment-paragraph-alone ()
+  (should (equal (sysml-test--filled
+                  "part def A {
+    doc
+    /* The system shall normally be available to its users extent, except in exceptional
+     * circumstances of a frequency and duration not to exceed maxDowntime each
+     * downtimePeriod.
+     */
+    attribute extent : String;
+}
+" "circumstances" 50)
+                 "part def A {
+    doc
+    /* The system shall normally be available to
+     * its users extent, except in exceptional
+     * circumstances of a frequency and duration
+     * not to exceed maxDowntime each
+     * downtimePeriod.
+     */
+    attribute extent : String;
+}
+")))
+
+(ert-deftest sysml-mode-fills-a-comment-from-the-line-it-opens-on ()
+  (should (equal (sysml-test--filled
+                  "part p {\n    doc /* one two three four five six seven eight nine ten eleven */\n}\n"
+                  "doc" 30)
+                 "part p {
+    doc /* one two three four
+         * five six seven
+         * eight nine ten
+         * eleven */
+}
+"))
+  (should (equal (sysml-test--filled
+                  "part a; //* one two three four five six seven eight nine ten */\n" "part" 30)
+                 "part a; //* one two three four
+          * five six seven
+          * eight nine ten */
+")))
+
+(ert-deftest sysml-mode-fills-a-comment-but-not-the-code-before-it ()
+  (should (equal (sysml-test--filled
+                  "attribute veryLongName : SomeVeryLongType /* note text here */\n" "note" 30)
+                 "attribute veryLongName : SomeVeryLongType /* note
+                                           * text
+                                           * here */
+")))
+
+(ert-deftest sysml-mode-fills-a-comment-without-closing-it-early ()
+  (let ((filled (sysml-test--filled
+                 "/* A long note about /tmp paths\n *without padding\n */\npart p;\n" "about" 21)))
+    (should (equal filled "/* A long note about\n * /tmp paths without\n * padding\n */\npart p;\n"))
+    (with-temp-buffer
+      (insert filled)
+      (sysml-mode)
+      (goto-char (point-min))
+      (search-forward "tmp")
+      (should (nth 4 (syntax-ppss))))))
+
+(ert-deftest sysml-mode-fills-nothing-after-the-last-paragraph-of-a-comment ()
+  (let ((comment "/*\n * One two three four five.\n *\n */\n"))
+    (should (equal (sysml-test--filled comment " *\n */" 20) comment))))
+
+(ert-deftest sysml-mode-fills-the-last-paragraph-from-the-closing-line ()
+  (dolist (needle '(" */" "*/"))
+    (should (equal (sysml-test--filled "/* one two three\n * four five\n */\n" needle 30)
+                   "/* one two three four five\n */\n")))
+  (let ((comment "/*\n * One two three four five.\n *\n */\n"))
+    (should (equal (sysml-test--filled comment "*/" 20) comment))))
+
+(ert-deftest sysml-mode-fills-the-last-paragraph-of-an-unfinished-comment ()
+  (with-temp-buffer
+    (insert "/*\n * One two three four five six.\n")
+    (sysml-mode)
+    (setq fill-column 20)
+    (fill-paragraph)
+    (should (equal (buffer-string) "/*\n * One two three\n * four five six.\n")))
+  (let ((comment "/*\n * One two three four five six.\n *\n"))
+    (with-temp-buffer
+      (insert comment)
+      (sysml-mode)
+      (setq fill-column 20)
+      (fill-paragraph)
+      (should (equal (buffer-string) comment)))))
+
+(ert-deftest sysml-mode-fills-the-last-list-item-from-after-its-closer ()
+  (should (equal (sysml-test--filled
+                  "/*\n * - One two three.\n * - Four five six seven eight. */\npart p;\n"
+                  "\npart" 20)
+                 "/*\n * - One two three.\n * - Four five six\n *   seven eight. */\npart p;\n")))
+
+(ert-deftest sysml-mode-fills-a-comment-from-after-its-end ()
+  (should (equal (sysml-test--filled "doc /* one two three four five */\n" "\n" 20)
+                 "doc /* one two three\n     * four five */\n"))
+  (should (equal (sysml-test--filled "/* one\n * two three four five six */ part p;\n" "part" 20)
+                 "/* one two three\n * four five six */ part p;\n")))
+
+(ert-deftest sysml-mode-fills-one-list-item-of-a-comment ()
+  (should (equal (sysml-test--filled
+                  "/*
+ * Conventions
+ *   - Short names, e.g. <'S3'>. They can be used in references.
+ *   - A need is traced to its scenario with a dependency annotated
+ *     #IdentifiedIn.
+ *   - Next item.
+ */
+" "traced" 40)
+                 "/*
+ * Conventions
+ *   - Short names, e.g. <'S3'>. They can be used in references.
+ *   - A need is traced to its scenario
+ *     with a dependency annotated
+ *     #IdentifiedIn.
+ *   - Next item.
+ */
+")))
+
+(ert-deftest sysml-mode-fills-a-list-item-on-the-opening-line-with-a-hanging-indent ()
+  (should (equal (sysml-test--filled
+                  "/* - Short names can be used in references.\n * - Next item.\n */\n"
+                  "names" 30)
+                 "/* - Short names can be used\n *   in references.\n * - Next item.\n */\n")))
+
+(ert-deftest sysml-mode-fills-a-line-note-as-notes ()
+  (should (equal (sysml-test--filled
+                  "part p; // a line note that is long and should be filled as a line comment\n"
+                  "line note" 40)
+                 "part p; // a line note that is long and
+        // should be filled as a line
+        // comment
+")))
+
+(ert-deftest sysml-mode-joins-adjacent-line-notes ()
+  (should (equal (sysml-test--filled "// one two\n// three four\npart p;\n" "one" 70)
+                 "// one two three four\npart p;\n")))
+
+(ert-deftest sysml-mode-pads-the-marker-of-a-wrapped-line-note ()
+  (should (equal (sysml-test--filled "//Note: keep it *readable* here.\npart p;\n" "Note" 15)
+                 "//Note: keep it\n// *readable*\n// here.\npart p;\n")))
+
+(ert-deftest sysml-mode-fills-one-list-item-of-line-notes ()
+  (should (equal (sysml-test--filled
+                  "// - Install the package now\n// - Restart Emacs\npart p;\n" "Install" 20)
+                 "// - Install the\n//   package now\n// - Restart Emacs\npart p;\n")))
+
+(ert-deftest sysml-mode-hangs-a-line-note-list-item-filled-from-its-continuation ()
+  (dolist (needle '("Install" "using"))
+    (should (equal (sysml-test--filled
+                    "// - Install the package\n// using the package manager\npart p;\n"
+                    needle 20)
+                   "// - Install the\n//   package using\n//   the package\n//   manager\npart p;\n"))))
+
+(ert-deftest sysml-mode-fills-line-notes-with-their-own-marker ()
+  (should (equal (sysml-test--filled
+                  "/// one two three four five six seven\n/// eight nine\npart p;\n" "one" 30)
+                 "/// one two three four five\n/// six seven eight nine\npart p;\n"))
+  (let ((code "// one two\n/// three four\n//five six\npart p;\n"))
+    (should (equal (sysml-test--filled code "one" 70) code))))
+
+(ert-deftest sysml-mode-fills-line-notes-under-the-first ()
+  (should (equal (sysml-test--filled
+                  "part a; // one two three four five six\n// seven\npart b;\n" "one" 30)
+                 "part a; // one two three four
+        // five six seven
+part b;
+"))
+  (should (equal (sysml-test--filled
+                  "        // one two three four five six\n    // seven\npart b;\n" "one" 30)
+                 "        // one two three four
+        // five six seven
+part b;
+")))
+
+(ert-deftest sysml-mode-does-not-fill-a-representation-body ()
+  (dolist (code '("part p {\n    rep l language \"alf\" /* x = 1; y = 2; z = x + y; w = z * 2; */\n}\n"
+                  "part p {\n    language \"alf\"\n        /* x = 1; y = 2; z = x + y; w = z * 2; */\n}\n"
+                  "part p {\n    language \"alf\" // note\n        /* x = 1; y = 2; z = x + y; w = z * 2; */\n}\n"
+                  "part p {\n    language //* note */ \"alf\"\n        /* x = 1; y = 2; z = x + y; w = z * 2; */\n}\n"))
+    (should (equal (sysml-test--filled code "y = 2" 30) code))))
+
+(ert-deftest sysml-mode-fills-a-comment-after-a-representation-body ()
+  (should (equal (sysml-test--filled
+                  "rep language \"alf\" /* x = 1; */\n/* one two three four five */\n" "three" 20)
+                 "rep language \"alf\" /* x = 1; */\n/* one two three\n * four five */\n")))
+
+(ert-deftest sysml-mode-does-not-fill-code ()
+  (let ((code "part def A {\n    attribute x : Real;\n    attribute y : Real;\n}\n"))
+    (should (equal (sysml-test--filled code "attribute y" 30) code))))
+
+(ert-deftest sysml-mode-fills-without-moving-point-off-its-text ()
+  (dolist (case '(("part def A {\n    attribute x : Real;\n}\n" "x : Real;")
+                  ("/* one\n * two three four five six */ part p;\n" "p;")))
+    (with-temp-buffer
+      (insert (car case))
+      (sysml-mode)
+      (setq fill-column 20)
+      (goto-char (point-min))
+      (search-forward (cadr case))
+      (goto-char (match-beginning 0))
+      (fill-paragraph)
+      (should (equal (buffer-substring-no-properties (point) (line-end-position))
+                     (cadr case))))))
+
+(defun sysml-test--region-filled (text needle column)
+  "Return TEXT after `fill-paragraph' on the region from NEEDLE to its end.
+`fill-column' is COLUMN."
+  (with-temp-buffer
+    (insert text)
+    (sysml-mode)
+    (setq fill-column column)
+    (transient-mark-mode)
+    (goto-char (point-min))
+    (search-forward needle)
+    (push-mark (match-beginning 0) t t)
+    (goto-char (point-max))
+    (fill-paragraph nil t)
+    (buffer-substring-no-properties (point-min) (point-max))))
+
+(ert-deftest sysml-mode-fills-the-comments-of-a-region-alone ()
+  (skip-unless (fboundp 'fill-region-as-paragraph-default))
+  (should (equal (sysml-test--region-filled
+                  "package P {
+    /* The system shall normally be available to its users, except in exceptional
+     * circumstances.
+     *
+     * A second paragraph that is long enough to wrap.
+     */
+    part def A {
+        attribute x : Real; attribute y : Real; attribute z : Real;
+        // a line note that is long and should be filled as a line comment
+    }
+    doc /* one two three four five six seven eight nine ten eleven */
+    rep l language \"alf\" /* x = 1; y = 2; z = x + y; w = z * 2; v = w - 1; */
+}
+" "package" 40)
+                 "package P {
+    /* The system shall normally be
+     * available to its users, except in
+     * exceptional circumstances.
+     *
+     * A second paragraph that is long
+     * enough to wrap.
+     */
+    part def A {
+        attribute x : Real; attribute y : Real; attribute z : Real;
+        // a line note that is long and
+        // should be filled as a line
+        // comment
+    }
+    doc /* one two three four five six
+         * seven eight nine ten
+         * eleven */
+    rep l language \"alf\" /* x = 1; y = 2; z = x + y; w = z * 2; v = w - 1; */
+}
+")))
+
+(ert-deftest sysml-mode-fills-every-comment-on-a-line-of-a-region ()
+  (skip-unless (fboundp 'fill-region-as-paragraph-default))
+  (should (equal (sysml-test--region-filled
+                  "/* one two three four five */ part p; /* six seven eight nine ten */\npart q;\n"
+                  "/*" 30)
+                 "/* one two three four five */ part p; /* six
+                                       * seven
+                                       * eight
+                                       * nine
+                                       * ten */
+part q;
+")))
+
+(ert-deftest sysml-mode-fills-a-region-from-inside-a-comment ()
+  (skip-unless (fboundp 'fill-region-as-paragraph-default))
+  (should (equal (sysml-test--region-filled
+                  "part def A {
+    /* first paragraph one two three four five six seven eight nine
+
+       second paragraph one two three four five six seven eight nine */
+    attribute x : Real; attribute y : Real; attribute z : Real;
+}
+" "second" 40)
+                 "part def A {
+    /* first paragraph one two three four five six seven eight nine
+
+       second paragraph one two three
+       four five six seven eight nine */
+    attribute x : Real; attribute y : Real; attribute z : Real;
+}
+")))
+
+(ert-deftest sysml-mode-fills-a-line-note-alone-among-other-comments ()
+  (skip-unless (fboundp 'fill-region-as-paragraph-default))
+  (let ((code "/* intro */ part LongComponentName; // a long note to wrap\n"))
+    (should (equal (sysml-test--region-filled code "/*" 50) code)))
+  (should (equal (sysml-test--region-filled
+                  "// Intro one two three four five six seven eight\n//* alpha beta\n   gamma */\npart p;\n"
+                  "//" 30)
+                 "// Intro one two three four
+// five six seven eight
+//* alpha beta gamma */
+part p;
+")))
+
+(ert-deftest sysml-mode-does-not-fill-a-representation-body-after-notes ()
+  (skip-unless (fboundp 'fill-region-as-paragraph-default))
+  (let ((code "part p {
+    rep language // a note
+        //* a note */ \"python\"
+    // Embedded Python
+    /* x = 1
+       y = 2 */
+}
+"))
+    (should (equal (sysml-test--region-filled code "part" 40) code)))
+  (should (equal (sysml-test--region-filled
+                  "rep language \"alf\" //* one two three four five six */\n    /* x = 1; y = 2; z = 3; */\n"
+                  "rep" 30)
+                 "rep language \"alf\" //* one two
+                     * three
+                     * four
+                     * five
+                     * six */
+    /* x = 1; y = 2; z = 3; */
+")))
+
+(ert-deftest sysml-mode-fills-every-comment-of-a-region-after-one-shrinks ()
+  (skip-unless (fboundp 'fill-region-as-paragraph-default))
+  (should (equal (with-temp-buffer
+                   (insert "/* Alpha\n * beta\n * gamma\n * delta\n * epsilon */\n\n"
+                           "/* a second comment with enough words to wrap */\n")
+                   (sysml-mode)
+                   (setq fill-column 30)
+                   (fill-region (point-min) (point-max))
+                   (buffer-substring-no-properties (point-min) (point-max)))
+                 "/* Alpha beta gamma delta
+ * epsilon */
+
+/* a second comment with
+ * enough words to wrap */
+")))
+
+(ert-deftest sysml-mode-fills-touching-comments-once ()
+  (skip-unless (fboundp 'fill-region-as-paragraph-default))
+  (with-temp-buffer
+    (insert "/* one two three four five six *//* seven eight nine ten eleven */\n")
+    (sysml-mode)
+    (setq fill-column 30)
+    (fill-region (point-min) (point-max))
+    (let ((filled (buffer-string)))
+      (fill-region (point-min) (point-max))
+      (should (equal (buffer-string) filled)))))
 
 ;;;; Running elements
 
@@ -907,8 +1351,10 @@ It is skipped where `ssh' cannot say how it would log in."
            (ran (expand-file-name "ran" root))
            (exec-path nil)
            (compilation-buffer nil))
-      ;; Stands for `sysml': records where it ran and what it was given.
-      (sysml-test--executable tool "#!/bin/sh\n{ pwd; printf '%s\\n' \"$@\"; } > ran\n")
+      ;; Stands for `sysml': records where it ran and what it was given, under
+      ;; a name the test waits for only once the record is whole.
+      (sysml-test--executable
+       tool "#!/bin/sh\n{ pwd; printf '%s\\n' \"$@\"; } > ran.part && mv ran.part ran\n")
       (write-region "package Demo { action def Fly; }\n" nil model)
       (unwind-protect
           (progn
@@ -916,12 +1362,15 @@ It is skipped where `ssh' cannot say how it would log in."
                   (sysml-run-element "action" "Demo::Fly" (list root)
                                      (let ((default-directory root))
                                        (sysml-find-tool nil root t))))
-            (sysml-test--wait (lambda () (file-exists-p ran)))
-            (should (equal (with-temp-buffer
-                             (insert-file-contents ran)
-                             (split-string (buffer-string) "\n" t))
-                           (list (directory-file-name (file-local-name root))
-                                 "-action" "Demo::Fly" (file-local-name root)))))
+            ;; The stub writes `ran' behind TRAMP's back, whose cache would
+            ;; keep an early poll's "no such file" for ten seconds.
+            (let ((remote-file-name-inhibit-cache t))
+              (sysml-test--wait (lambda () (file-exists-p ran)))
+              (should (equal (with-temp-buffer
+                               (insert-file-contents ran)
+                               (split-string (buffer-string) "\n" t))
+                             (list (directory-file-name (file-local-name root))
+                                   "-action" "Demo::Fly" (file-local-name root))))))
         (when (buffer-live-p compilation-buffer)
           (when-let* ((process (get-buffer-process compilation-buffer)))
             (delete-process process))

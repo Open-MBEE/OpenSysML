@@ -13,7 +13,7 @@ public interface BridgeRunner {
 
   /**
    * Runs as the three-argument {@code run} does, a query's answers also written as {@code
-   * QVTS::QueryResult} views when {@code view} is {@code text} or {@code rendered}; blank asks none.
+   * QVTSView::QueryResult} views when {@code view} is {@code text} or {@code rendered}; blank asks none.
    */
   default Map<String, Object> run(BaseElement element, String operation, String calcArguments, String view) {
     if (view == null || view.isBlank()) return run(element, operation, calcArguments);

@@ -1,0 +1,6 @@
+{
+	"rpc": "GetElementProperties",
+	"model": "symbol_library_name_model_package.sysml",
+	"element_id": "ScalarValues::Integer",
+	"expected_error": "element not found: ScalarValues::Integer"
+}

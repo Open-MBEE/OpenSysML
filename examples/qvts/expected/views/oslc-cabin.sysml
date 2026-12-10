@@ -1,5 +1,5 @@
 package AnswerResult {
-	private import QVTS::*;
+	private import QVTSView::*;
 
 	view answer : QueryResult {
 		expose Lander::lander::cabin;

@@ -8,7 +8,8 @@ use std::thread;
 use std::time::Duration;
 
 use opensysml::{
-    wire, Complex, Connection, Error, EvalOptions, Function, Magnitude, Value, Vector,
+    wire, Complex, Connection, ElementRead, Error, EvalOptions, Function, Lookup, Magnitude, Value,
+    Vector,
 };
 
 fn service_or_skip() -> Option<Connection> {
@@ -288,6 +289,7 @@ fn a_complex_number_is_one_value_with_both_parts() {
     let options = EvalOptions {
         context: Some("C::Signal".to_owned()),
         subject: None,
+        ..EvalOptions::default()
     };
     let evaluated = match model.evaluate("z", &options) {
         Ok(evaluation) => evaluation.result,
@@ -879,4 +881,42 @@ fn killing_the_parent_leaves_no_private_service() {
         thread::sleep(Duration::from_millis(100));
     }
     panic!("private service {pid} survived parent SIGKILL");
+}
+
+#[test]
+fn implied_relationships_are_read_as_elements_only_when_asked_for() {
+    let Some(connection) = service_or_skip() else {
+        return;
+    };
+    let model = connection
+        .parse_content(
+            "package P { action def Shorthand { action a1; action a2; first a1; then a2; } }",
+            &Default::default(),
+        )
+        .unwrap_or_else(|error| panic!("parse failed: {error}"));
+    let elements = |element: &str, lookup: Lookup, include_implied: bool, property: &str| {
+        let read = ElementRead {
+            lookup,
+            include_implied,
+        };
+        let answer = model
+            .element_properties_read(element, read, &[property])
+            .unwrap_or_else(|error| panic!("reading {property} of {element} failed: {error}"));
+        let property = answer.get(property).expect("the property is answered");
+        property.elements().into_iter().cloned().collect::<Vec<_>>()
+    };
+    let members = elements("P::Shorthand", Lookup::QualifiedName, false, "ownedMember");
+    let succession = members
+        .iter()
+        .find(|member| member.metaclass == "SuccessionAsUsage")
+        .expect("the shorthand declares a succession");
+    let ends = elements(&succession.id, Lookup::ElementId, false, "connectorEnd");
+    assert_eq!(ends.len(), 2);
+    let property = "ownedReferenceSubsetting";
+    assert!(elements(&ends[0].id, Lookup::ElementId, false, property).is_empty());
+    let implied = elements(&ends[0].id, Lookup::ElementId, true, property);
+    assert_eq!(implied.len(), 1);
+    let referenced = elements(&implied[0].id, Lookup::ElementId, true, "referencedFeature");
+    assert_eq!(referenced.len(), 1);
+    assert_eq!(referenced[0].qualified_name, "P::Shorthand::a1");
 }

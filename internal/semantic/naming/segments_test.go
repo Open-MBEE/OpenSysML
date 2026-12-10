@@ -50,3 +50,25 @@ func TestDeclaredQuotesANameThatReadsAsAPositionalAddress(t *testing.T) {
 		}
 	}
 }
+
+// A positional identity whose owners are quoted as the notation writes them reads as the
+// recorded one; a declared name that reads as `@N` or holds `::` stays a quoted segment.
+func TestRecordedPositionalUnquotesOwnersOnly(t *testing.T) {
+	cases := map[string]string{
+		"'HL Requirements'::@2": "HL Requirements::@2",
+		"HL Requirements::@2":   "HL Requirements::@2",
+		"'P'::'Q R'::@0::@1":    "P::Q R::@0::@1",
+		"'P'::'@2'":             "P::'@2'",
+		"'P'::'@2'::@0":         "P::'@2'::@0",
+		"'a::b'::@0":            "'a::b'::@0",
+		`'it\'s'::@0`:           "it's::@0",
+		`'tab\there'::@0`:       "tab\there::@0",
+		"'HL Requirements::@2'": "'HL Requirements::@2'",
+		"P::''::@0":             "P::''::@0",
+	}
+	for id, want := range cases {
+		if got := RecordedPositional(id); got != want {
+			t.Errorf("RecordedPositional(%q) = %q, want %q", id, got, want)
+		}
+	}
+}

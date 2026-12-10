@@ -4,6 +4,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"sync"
 )
@@ -381,7 +382,7 @@ func buildCatalogWithLanguage(
 			c.kinds[name] = idx.DocumentKind(name)
 		}
 	}
-	for _, sym := range collectSymbols(roots) {
+	for _, sym := range symbols.CollectSymbols(roots...) {
 		lang, ok := language(sym)
 		if !ok {
 			continue
@@ -403,6 +404,22 @@ func buildCatalogWithLanguage(
 		c.names[el.FQN] = el
 		c.order = append(c.order, el)
 	}
+	for fqn, sym := range rootPackages(idx, roots) {
+		if sym == nil {
+			c.roots[fqn] = nil // declared at the top of two documents: neither's
+		} else if el, ok := c.names[fqn]; ok && el.Symbol == sym {
+			c.roots[fqn] = el
+		} else {
+			c.roots[fqn] = &LibraryElement{Symbol: sym, FQN: fqn}
+		}
+	}
+	return c
+}
+
+// rootPackages are the top-level packages of the library documents rooted at roots by
+// qualified name, nil for a name more than one of them declares.
+func rootPackages(idx libraryView, roots []*symbols.Scope) map[string]*symbols.Symbol {
+	named := map[string]*symbols.Symbol{}
 	for _, root := range roots {
 		for _, sym := range root.Members() {
 			if sym.Kind != symbols.SymbolPackage || !firstSoNamed(sym) {
@@ -412,14 +429,47 @@ func buildCatalogWithLanguage(
 			if fqn == "" {
 				continue
 			}
-			if _, seen := c.roots[fqn]; seen {
-				c.roots[fqn] = nil // declared at the top of two documents: neither's
-			} else if el, ok := c.names[fqn]; ok && el.Symbol == sym {
-				c.roots[fqn] = el
+			if _, seen := named[fqn]; seen {
+				named[fqn] = nil
 			} else {
-				c.roots[fqn] = &LibraryElement{Symbol: sym, FQN: fqn}
+				named[fqn] = sym
 			}
 		}
 	}
-	return c
+	return named
+}
+
+// libraryRoots are the root scopes of idx's library documents, in document order.
+func libraryRoots(idx libraryView) []*symbols.Scope {
+	var roots []*symbols.Scope
+	for _, name := range idx.Documents() {
+		if !idx.IsLibraryDocument(name) {
+			continue
+		}
+		if root := idx.DocumentRoot(name); root != nil {
+			roots = append(roots, root)
+		}
+	}
+	return roots
+}
+
+type rootPackagesKey struct{}
+
+// LibraryNamesEveryRoot is LibraryCatalog(idx).NamesEveryRoot(root) read from the library's
+// top-level packages alone, so a document that is no library's has no catalog built for it.
+func LibraryNamesEveryRoot(idx *symbols.Index, root *ast.RootNamespace) bool {
+	names, ok := RootPackageNames(root)
+	if !ok || idx == nil {
+		return false
+	}
+	key := libraryCatalogIndex(idx)
+	packages := key.Derived(rootPackagesKey{}, func() any {
+		return rootPackages(key, libraryRoots(key))
+	}).(map[string]*symbols.Symbol)
+	for _, name := range names {
+		if packages[name] == nil {
+			return false
+		}
+	}
+	return true
 }

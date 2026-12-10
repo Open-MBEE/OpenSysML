@@ -453,7 +453,17 @@ exact key was absent. `.github/workflows/pilot-validator-cache.yml` saves it on 
 and `rebaseline.yml` can restore only an entry saved on `develop` (or their own ref). A run whose
 pin moved restores the newest earlier entry by the `pilot-validator-` prefix; the script rebuilds
 the stale copy, but from the Maven repository that entry holds rather than from Maven Central.
-`rebaseline.yml` never saves, since it runs a pull request's scripts in `develop`'s cache scope.
+`rebaseline.yml` never saves it, since it runs a pull request's recorders in `develop`'s cache scope,
+and for the same reason provisions the corpora with `save: 'false'`, which restores their caches
+and the apt archives of `poppler-utils` without saving one, and sets up Go with `cache: false` and Node with `package-manager-cache: false`. `tests/hygiene`
+walks every local action that job reaches and fails on a step that can save a cache.
+
+The derived-property differential's recorded pilot export (`build/pilot-apijson-record`, restored by
+the `pilot-apijson-record-` prefix) is saved on `develop` the same way: by the nightly oracle
+reproduction, which exports every root afresh, and by `.github/workflows/pilot-export-record.yml` on
+each push to `develop` that changes an input of a root's record key (the libraries, a corpus root or
+the script that provisions it, the errata, the pin or the bridge), which exports only the roots that push moved. Without the second
+a pull request exported every such root itself until the next night.
 
 Python packages are held to the same policy. No workflow or action runs `pip install` against PyPI:
 each names its pins to `.github/actions/pip-install` (`packages`, a pinned `requirements` file, or
@@ -678,7 +688,9 @@ When a change needs documenting:
   label to the pull request. [.github/workflows/rebaseline.yml](.github/workflows/rebaseline.yml)
   merges `origin/develop` into the branch — the count baselines cell by cell
   (`tools/oracle/cellmerge`, the merge driver `./scripts/install-baseline-merge-driver.sh` configures
-  in a clone), taking `develop`'s side of the remaining conflicts confined to the
+  in a clone; the element-property agreement ratchets under
+  `tests/corpus/testdata/element_properties_agreement/` merge that way too, but are not a generated
+  path: a conflict in them fails the run, and `-update-agreement-ratchet` re-records them by hand), taking `develop`'s side of the remaining conflicts confined to the
   generated paths it lists (a conflict anywhere else fails the run) — keeps a merged api-json
   differential or derived census that its check reproduces against the recorded pilot side and
   re-records one that does not, re-runs every other recorder on the merged tree, refuses a movement the merge does not explain
@@ -694,6 +706,13 @@ When a change needs documenting:
   from the branch's head, merging and re-recording once more, and stops if the branch moves again.
   The push is the `REBASELINE_TOKEN` secret's when it is set; without it the push is the Actions
   token's and CI on the pushed head waits for a maintainer's approval, which the comment says. Only a branch of this repository can be re-recorded, not a fork's.
+  The run holds a token that writes to the repository, so the scripts and local actions it runs are
+  `develop`'s, never the labelled branch's: after the merge `scripts/rebaseline-scripts.sh` makes
+  `scripts/` and `.github/actions` in the working tree those of the `develop` merged, and puts the
+  branch's back for the commit once the last of them has run. A branch that changes a download
+  script, a pin under `scripts/` or one of those actions is therefore re-recorded with `develop`'s
+  copy; re-record such a branch by hand. The recorders themselves (the `make` targets, the Go tests
+  and tools) are the merged tree's, since the branch's behavior is what they record.
 - **Changelog entries are fragments, not edits to `CHANGELOG.md`.** A change that a user
   should read about adds one file, `changes/unreleased/<slug>.<section>.md`, holding the list
   item(s) for that section (`added`, `changed`, `fixed`, …); see the README there. Two branches

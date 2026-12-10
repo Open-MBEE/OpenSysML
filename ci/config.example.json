@@ -17,5 +17,6 @@
   "ci_priority": null,
   "known_flakes": [],
   "job_timeout_minutes": 59,
-  "starve_grace_seconds": 180
+  "starve_grace_seconds": 180,
+  "own_runner_label_prefix": null
 }

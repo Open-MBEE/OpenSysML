@@ -43,7 +43,12 @@ type controlParts struct {
 	// startingAt and accessedFeature are the features an assignment's target owns, the
 	// second nested in the first; referent is the name of the feature assigned.
 	startingAt, accessedFeature *symbols.Symbol
-	referent                    *ast.QualifiedName
+	// chain is the feature chain an assignment's target is written as, nil for a plain name.
+	chain    *ast.FeatureChainExpr
+	referent *ast.QualifiedName
+	// targetMembership is the Membership through which an assignment names the one feature its
+	// target writes, nil for a chain of several.
+	targetMembership *symbols.Symbol
 }
 
 // controlPartsOf are the parts of the control action sym, synthesized once per model so every
@@ -119,9 +124,10 @@ func (m *Model) controlPartsOf(sym *symbols.Symbol) *controlParts {
 			span = source.Span{Offset: d.Target.Span().Offset}
 		}
 		stated := span
-		if chain, ok := d.Target.(*ast.FeatureChainExpr); ok {
-			// The target a chain states is written where its operand is, as a terminate's occurrence.
-			base, parts.referent, stated = chain.Operand, chain.Member, chain.Operand.Span()
+		if start, links := ast.TargetChain(d.Target); len(links) > 0 {
+			// The target a chain states is the expression it starts from, written where that is.
+			base, parts.referent, stated = start, links[len(links)-1], start.Span()
+			parts.chain, _ = d.Target.(*ast.FeatureChainExpr)
 		} else {
 			_, parts.referent, _ = expressionReference(d.Target)
 		}
@@ -134,6 +140,15 @@ func (m *Model) controlPartsOf(sym *symbols.Symbol) *controlParts {
 				part.Expr.Slot = slot
 			}
 			return part
+		}
+		if namesAssignmentTarget(d.Target) {
+			parts.targetMembership = &symbols.Symbol{
+				Kind:       symbols.SymbolRelationship,
+				DocName:    sym.DocName,
+				DeclSpan:   d.Target.Span(),
+				Visibility: sym.Visibility,
+				Implicit:   &symbols.ImplicitRelationship{Owner: sym, Form: symbols.ImplicitReferenceMembership, Slot: "ptarget"},
+			}
 		}
 		parts.startingAt = nested(target, "targetFeature")
 		parts.accessedFeature = nested(parts.startingAt, "accessedFeature")
@@ -308,12 +323,66 @@ func (m *Model) accessRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
 		}
 	}
 	if sym == parts.startingAt {
-		add(m.symbolByFQN(assignmentStartingAtFQN))
+		add(m.libraryElementByFQN(assignmentStartingAtFQN))
 		return out
 	}
-	add(m.symbolByFQN(assignmentAccessedFeatureFQN))
-	add(m.referencedSymbol(parts.startingAt.Expr.Owner, parts.referent))
+	add(m.libraryElementByFQN(assignmentAccessedFeatureFQN))
+	add(m.assignedFeature(parts))
 	return out
+}
+
+// assignedFeature is the feature the assignment with parts names after its target, read where the
+// target is written; nil for another control action or while the name is unresolved.
+func (m *Model) assignedFeature(parts *controlParts) *symbols.Symbol {
+	if parts == nil || parts.startingAt == nil {
+		return nil
+	}
+	owner := parts.startingAt.Expr.Owner
+	if parts.chain == nil {
+		return m.referencedSymbol(owner, parts.referent)
+	}
+	// A chain's member is read from its operand, never as a name in scope.
+	if sym, ok := m.resolver.PartSymbol(parts.referent, len(parts.referent.Parts)-1); ok {
+		return sym
+	}
+	ref, ok := m.expressionNameReference(owner, parts.referent)
+	if !ok {
+		return nil
+	}
+	ref.Chain = parts.chain
+	sym, _ := m.resolver.ProbeReference(ref)
+	return sym
+}
+
+// AssignmentReferent is the feature the assignment action sym names after its target (SysML v2
+// 8.3.17.5 deriveAssignmentActionUsageReferent); nil when sym or that name is no such thing.
+func (m *Model) AssignmentReferent(sym *symbols.Symbol) *symbols.Symbol {
+	if m == nil || sym == nil {
+		return nil
+	}
+	if _, ok := statementOf(sym).(*ast.AssignmentActionNode); !ok {
+		return nil
+	}
+	referent := m.assignedFeature(m.controlPartsOf(sym))
+	if referent == nil || !referent.IsFeature() {
+		return nil
+	}
+	return referent
+}
+
+// ControlArgument is the expression the control action sym states for its parameter of the given
+// name (SysML v2 8.3.17.16, 8.3.17.5); nil when sym states none.
+func (m *Model) ControlArgument(sym *symbols.Symbol, name string) *symbols.Symbol {
+	parts := m.controlPartsOf(sym)
+	if parts == nil {
+		return nil
+	}
+	for _, param := range parts.params {
+		if parts.names[param] == name {
+			return parts.values[param]
+		}
+	}
+	return nil
 }
 
 // loopBody is the action usage a loop's body is (SysML.xtext ActionBodyParameter), a parameter
@@ -494,6 +563,20 @@ func (m *Model) NamedByNodeParameterRole(sym *symbols.Symbol) bool {
 	}
 	accept, _ := m.triggerAcceptParameter(sym)
 	return accept != nil || m.nodeParameterOwner(sym) != nil
+}
+
+// NodeParameterNamed is the parameter owner's notation states that takes name from the one it
+// redefines; nil when owner states none under it.
+func (m *Model) NodeParameterNamed(owner *symbols.Symbol, name string) *symbols.Symbol {
+	if m == nil || owner == nil {
+		return nil
+	}
+	for _, parameter := range m.nodeParameters(owner) {
+		if parameter != nil && !parameter.Named() && m.nodeParameterName(owner, parameter) == name {
+			return parameter
+		}
+	}
+	return nil
 }
 
 // NodeParameterOwner is the send or control action whose notation states the parameter sym, an element

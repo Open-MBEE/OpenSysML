@@ -11,10 +11,10 @@ import (
 )
 
 // queryResultDefinition is the view definition a written query answer is typed by.
-const queryResultDefinition = "QVTS::QueryResult"
+const queryResultDefinition = "QVTSView::QueryResult"
 
 // queryResultAttributes are what a QueryResult view states about its run, in
-// the order the QVTS library declares them.
+// the order the QVTSView library declares them.
 var queryResultAttributes = []string{"query", "source", "outcome", "provenance"}
 
 // HeaderField is one statement a rendering makes about itself as a whole.
@@ -23,7 +23,7 @@ type HeaderField struct {
 	Value string
 }
 
-// IsQueryResult reports whether view is typed by the QVTS library's QueryResult.
+// IsQueryResult reports whether view is typed by the QVTSView library's QueryResult.
 func (r *Renderer) IsQueryResult(view *symbols.Symbol) bool {
 	for _, sym := range r.model.AllSupertypes(view) {
 		if r.fqn(sym) == queryResultDefinition {

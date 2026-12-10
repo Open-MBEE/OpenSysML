@@ -96,6 +96,10 @@ connecting to models.
 
 ::: opensysml.CAPABILITY_IMPORT_DATA
 
+::: opensysml.CAPABILITY_IMPORT_DIAGRAM
+
+::: opensysml.CAPABILITY_IMPORT_DIAGRAM_STRUCTURE
+
 ::: opensysml.CAPABILITY_COMPARE_RESULTS
     options:
       heading_level: 3
@@ -232,7 +236,7 @@ to bound how deep nested elements are drawn. `form="dot"` (or `"text"`, `"mermai
 that form into the result's `text`, as `sysml -render-form` does, under the writer options
 `palette`, `style`, `lines`, `direction`, `link` and `unplaced`; it needs the
 `render_view_form` capability.
-A `QVTS::QueryResult` view is written in `"markdown"`, `"html"` or `"asciidoc"` instead, a document of its
+A `QVTSView::QueryResult` view is written in `"markdown"`, `"html"` or `"asciidoc"` instead, a document of its
 header and rows; `"html"` and `"asciidoc"` need `query_result_view` as well.
 `Model.diagnostics` is what the parse answered under the default lint selection;
 `Model.refresh_diagnostics(disable_lint=(), enable_lint=())` asks the service again,
@@ -319,6 +323,20 @@ A member is fetched as a feature of the symbol that lists it, so its
 looked up on its own with `model.symbol("Demo::CmdPort::cmd")`. This needs the service's
 `symbol_member_direction` capability; an older service reports the declared direction.
 
+A symbol also reports what its declaration writes: `short_name`, `owner_id`, `metaclass`,
+`is_individual`, `is_composite`, `is_reference` and `is_end` (each `None` where the metaclass has
+no such feature), `value` (`is_default`, `is_initial`, `expression_id`; `None` when no value is
+written), `documentation`, `comments`, `textual_representations` and `annotated_element_ids`.
+These need the service's `symbol_written_facts` capability and read empty without it.
+
+Derived reads are made only when asked for:
+`model.get(name="P::A", properties=["ownedMember"], all_supertypes=True)` fills
+`Symbol.derived_properties`, decoded as `element_properties` decodes them, and
+`Symbol.all_supertypes`. They need `symbol_derived_reads`; a service without it is refused
+rather than answered without them.
+`Symbol.excluded_documents` lists the documents those properties were derived without, each
+with why, as `ElementProperties.excluded_documents` does.
+
 ::: opensysml.Symbol
     options:
       heading_level: 3
@@ -354,6 +372,20 @@ The service bounds that search (1000 paths, 8 steps deep); the list it returns i
 always wins over a feature of the same name: a model feature called `owner`, `feature`,
 `index`, `path` or `paths` (like one called `id` or `get`) is read by name,
 `inst["path"]` or `inst.get("path")`, not as `inst.path`.
+
+The service serializes at most 1000 objects of one graph, eight levels deep. A feature value
+naming an object past that bound is an `InstanceRef`, which holds the object's id and no
+feature values. `Model.get_instance()` fetches the object the service still holds, with
+the graph below it, by that reference, by its id or by a path (`"graphRoot.leaves[1000]"`);
+it instantiates nothing and needs the `instance_fetch` capability. An `Instance` is accepted
+only when this model's population holds it: one a verification returned is numbered apart,
+so it is refused with a `ValueError` rather than read as the held object with the same id.
+
+```python
+leaf = root["leaves"][-1]             # InstanceRef(id=1101): past the bound
+model.get_instance(leaf).core.mass    # the object itself, and what it holds
+model.get_instance("graphRoot.leaves[1100]").id == leaf.id   # True
+```
 
 ```python
 with Connection() as conn:
@@ -1031,6 +1063,10 @@ Typed query rows, document values, and document and view render results.
 ::: opensysml.ImportedFile
 
 ::: opensysml.ImportedValue
+
+::: opensysml.DiagramImportResult
+
+::: opensysml.DiagramEdit
 
 ::: opensysml.Comparison
 

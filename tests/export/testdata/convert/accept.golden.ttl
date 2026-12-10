@@ -488,7 +488,8 @@ elmt:Accepts__Watch__framed___401
     sysml:value expr:Accepts__Watch__framed___401_pvalue ;
     sysml:ownedRelationship expr:Accepts__Watch__framed___401_pvalue_om ;
     sysml:ownedMembership expr:Accepts__Watch__framed___401_pvalue_om ;
-    sysx:hasBody "false"^^xsd:boolean .
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:name "receiver" .
 
 elmt:Accepts__Watch__framed___401_om
     a sysml:ParameterMembership ;
@@ -505,6 +506,7 @@ elmt:Accepts__Watch__framed___401_om
     sysml:ownedMemberParameter elmt:Accepts__Watch__framed___401 ;
     sysml:ownedMemberFeature elmt:Accepts__Watch__framed___401 ;
     sysml:owningType elmt:Accepts__Watch__framed ;
+    sysml:memberName "receiver" ;
     json:relatedElement "[{\"@id\":\"Accepts__Watch__framed\"},{\"@id\":\"Accepts__Watch__framed___401\"}]" .
 
 expr:Accepts__Watch__framed___401_pvalue
@@ -543,7 +545,8 @@ expr:Accepts__Watch__framed___401_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:Accepts__Watch__framed___401_pvalue ;
     sysml:owningRelationship expr:Accepts__Watch__framed___401_pvalue_pout_om ;
-    sysml:owningMembership expr:Accepts__Watch__framed___401_pvalue_pout_om .
+    sysml:owningMembership expr:Accepts__Watch__framed___401_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:Accepts__Watch__framed___401_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
@@ -559,6 +562,7 @@ expr:Accepts__Watch__framed___401_pvalue_pout_om
     sysml:relatedElement expr:Accepts__Watch__framed___401_pvalue, expr:Accepts__Watch__framed___401_pvalue_pout ;
     sysml:ownedMemberFeature expr:Accepts__Watch__framed___401_pvalue_pout ;
     sysml:ownedMemberParameter expr:Accepts__Watch__framed___401_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Accepts__Watch__framed___401_pvalue\"},{\"@id\":\"Accepts__Watch__framed___401_pvalue_pout\"}]" .
 
 expr:Accepts__Watch__framed___401_pvalue_om

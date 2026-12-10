@@ -525,7 +525,8 @@ expr:Values__Sized__total_pvalue_pin0
     sysml:owningRelationship expr:Values__Sized__total_pvalue_pin0_om ;
     sysml:owningMembership expr:Values__Sized__total_pvalue_pin0_om ;
     sysml:ownedRelationship expr:Values__Sized__total_pvalue_pa0_om ;
-    sysml:ownedMembership expr:Values__Sized__total_pvalue_pa0_om .
+    sysml:ownedMembership expr:Values__Sized__total_pvalue_pa0_om ;
+    sysml:name "x" .
 
 expr:Values__Sized__total_pvalue_pin0_om
     a sysml:ParameterMembership ;
@@ -542,6 +543,7 @@ expr:Values__Sized__total_pvalue_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Values__Sized__total_pvalue_pin0 ;
     sysml:ownedMemberParameter expr:Values__Sized__total_pvalue_pin0 ;
+    sysml:memberName "x" ;
     json:relatedElement "[{\"@id\":\"Values__Sized__total_pvalue\"},{\"@id\":\"Values__Sized__total_pvalue_pin0\"}]" .
 
 expr:Values__Sized__total_pvalue_pa0_om
@@ -579,7 +581,8 @@ expr:Values__Sized__total_pvalue_pin1
     sysml:owningRelationship expr:Values__Sized__total_pvalue_pin1_om ;
     sysml:owningMembership expr:Values__Sized__total_pvalue_pin1_om ;
     sysml:ownedRelationship expr:Values__Sized__total_pvalue_pa1_om ;
-    sysml:ownedMembership expr:Values__Sized__total_pvalue_pa1_om .
+    sysml:ownedMembership expr:Values__Sized__total_pvalue_pa1_om ;
+    sysml:name "y" .
 
 expr:Values__Sized__total_pvalue_pin1_om
     a sysml:ParameterMembership ;
@@ -596,6 +599,7 @@ expr:Values__Sized__total_pvalue_pin1_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Values__Sized__total_pvalue_pin1 ;
     sysml:ownedMemberParameter expr:Values__Sized__total_pvalue_pin1 ;
+    sysml:memberName "y" ;
     json:relatedElement "[{\"@id\":\"Values__Sized__total_pvalue\"},{\"@id\":\"Values__Sized__total_pvalue_pin1\"}]" .
 
 expr:Values__Sized__total_pvalue_pa1_om
@@ -621,7 +625,8 @@ expr:Values__Sized__total_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:Values__Sized__total_pvalue ;
     sysml:owningRelationship expr:Values__Sized__total_pvalue_pout_om ;
-    sysml:owningMembership expr:Values__Sized__total_pvalue_pout_om .
+    sysml:owningMembership expr:Values__Sized__total_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:Values__Sized__total_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
@@ -637,6 +642,7 @@ expr:Values__Sized__total_pvalue_pout_om
     sysml:relatedElement expr:Values__Sized__total_pvalue, expr:Values__Sized__total_pvalue_pout ;
     sysml:ownedMemberFeature expr:Values__Sized__total_pvalue_pout ;
     sysml:ownedMemberParameter expr:Values__Sized__total_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Values__Sized__total_pvalue\"},{\"@id\":\"Values__Sized__total_pvalue_pout\"}]" .
 
 expr:Values__Sized__total_pvalue_om
