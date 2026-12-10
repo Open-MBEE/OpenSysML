@@ -46,3 +46,18 @@ func TestOnlyAnAuthoringImportOfOnePageTakesADrawnPageForTheNamedView(t *testing
 		t.Errorf("a page named after the view: %+v (error %v)", file, err)
 	}
 }
+
+// A page gathering cells copied from exports of two views was exported from views, so its missing cells could
+// be read as deletions: it is not a drawing from scratch, and is refused rather than read as the view named.
+func TestAPageOfCellsCopiedFromTwoViewsIsNotDrawnFromScratch(t *testing.T) {
+	copied := func(id, view string) string {
+		return `<object id="` + id + `" label="engine" kind="part" fqn="Rover::engine" view="` + view + `" render="roles=nested">` +
+			`<mxCell style="html=1;" vertex="1" parent="1"><mxGeometry width="80" height="40" as="geometry"/></mxCell></object>`
+	}
+	file := []byte(`<mxfile><diagram id="p" name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>` +
+		copied("n0", "Rover::structure") + copied("n1", "Rover::other") + `</root></mxGraphModel></diagram></mxfile>`)
+	var mismatch *DrawioViewError
+	if read, err := ReadDrawioAuthoring(file, "Rover::structure"); !errors.As(err, &mismatch) {
+		t.Fatalf("read as %+v (error %v), want no page of the view", read, err)
+	}
+}

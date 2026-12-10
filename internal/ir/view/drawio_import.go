@@ -147,7 +147,7 @@ func readDrawio(data []byte, view string, authoring bool) (*DrawioFile, error) {
 	}
 	files := make([]*DrawioFile, 0, len(pages))
 	var names []string
-	// drawn are the pages that record no view: nothing the drawio form wrote is left in them, if anything ever was.
+	// drawn are the pages that record no view, on the root cell or on any other: none was exported from one.
 	var drawn []*DrawioFile
 	for _, page := range pages {
 		f, err := readDrawioModel(page.model)
@@ -160,7 +160,7 @@ func readDrawio(data []byte, view string, authoring bool) (*DrawioFile, error) {
 		}
 		if f.View == "" {
 			f.View = page.name
-			if f.rootView == "" {
+			if f.rootView == "" && !f.namesViews() {
 				drawn = append(drawn, f)
 			}
 		}
