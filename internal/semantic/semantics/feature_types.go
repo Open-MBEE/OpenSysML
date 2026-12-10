@@ -17,7 +17,7 @@ func (m *Model) ReflectiveFeatureTypes(sym *symbols.Symbol) ([]*symbols.Symbol, 
 	if !m.FeatureTypeInputsComplete(sym) {
 		return nil, false
 	}
-	types := m.FeatureTypeSet(sym)
+	types := m.IncludedFeatureTypeSet(sym)
 	if last, chained, ok := m.chainedTypeSource(sym); !ok {
 		return nil, false
 	} else if chained {
@@ -29,6 +29,16 @@ func (m *Model) ReflectiveFeatureTypes(sym *symbols.Symbol) ([]*symbols.Symbol, 
 		}
 	}
 	return types, true
+}
+
+// IncludedFeatureTypeSet is FeatureTypeSet, counting for a library feature the specializations its
+// kind implies once the implied relationships are included: the model elements state theirs as
+// relationships, a library feature a model only names does not (KerML 8.3.3.3.4 deriveFeatureType).
+func (m *Model) IncludedFeatureTypeSet(sym *symbols.Symbol) []*symbols.Symbol {
+	if m.includesImplied && m.isLibraryElement(sym) {
+		return m.FeatureTypeSetWithImplied(sym)
+	}
+	return m.FeatureTypeSet(sym)
 }
 
 // FeatureTypeInputsComplete reports whether every feature Feature::type reads

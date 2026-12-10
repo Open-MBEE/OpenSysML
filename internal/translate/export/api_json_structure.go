@@ -222,6 +222,10 @@ func newAPIJSONEvaluationWithIndex(index *apiJSONGraphIndex) *apiJSONEvaluation 
 	structure := newAPIJSONGraphStructure(index)
 	resolver := resolve.New(libs.SharedBase())
 	model := semantics.NewModel(resolver)
+	if includesImplied(index.graph) {
+		// The library features the graph only names are then typed through what their kinds imply too.
+		model.IncludeImpliedRelationships()
+	}
 	return &apiJSONEvaluation{
 		structure: structure,
 		evaluator: metamodel.New(resolver, model, metamodel.Options{Structure: structure}),

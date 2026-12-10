@@ -717,7 +717,18 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 				}
 				return elementValue(ElementOf(function)), true, true
 			}
-			function, handled, ok := e.structureTypedFeatureTypes(element, "Function", true)
+			functions, handled, ok := e.structureTypedFeatureTypes(element, "Function", false)
+			if !handled || !ok {
+				return functions, handled, ok
+			}
+			if len(functions.Values) > 1 {
+				// The function instantiated is the expression's own; another types it through a feature it subsets, as a transition's guard.
+				if own, ok := e.instantiationExpressionProperty(element, "instantiatedType"); ok && own.Kind == ElementValue &&
+					e.containsStructureElement(functions.Values, own.Element) {
+					return own, true, true
+				}
+			}
+			function, handled, ok := structurePropertyCardinality(functions.Values, true)
 			if !handled || !ok || function.Kind != NullValue {
 				return function, handled, ok
 			}
@@ -6870,7 +6881,7 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 			if !e.completeFeatureTypeInputs(typeSource) {
 				return Value{}, true, false
 			}
-			inherited := e.model.FeatureTypeSet(typeSource)
+			inherited := e.model.IncludedFeatureTypeSet(typeSource)
 			if len(inherited) == 0 {
 				if _, hasBase := e.model.FeatureBaseFQN(typeSource); hasBase &&
 					len(values) == 0 && len(chaining.Values) == 0 {
