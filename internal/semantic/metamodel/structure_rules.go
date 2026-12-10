@@ -7949,21 +7949,6 @@ func (e *Evaluator) structureAssignmentReferent(element Element) (Value, bool, b
 	return elementValue(structure.ElementFor(referent)), true, true
 }
 
-// structureControlArgument derives terminatedOccurrenceArgument and targetArgument: the expression
-// the action states for its parameter of that name, else null (SysML 8.3.17.16, 8.3.17.5).
-func (e *Evaluator) structureControlArgument(element Element, parameter string) (Value, bool, bool) {
-	sym, ok := e.structureSymbolOf(element)
-	structure, backed := e.options.Structure.(symbolBackedStructure)
-	if !ok || !backed || e.model == nil {
-		return Value{}, true, false
-	}
-	argument := e.model.ControlArgument(sym, parameter)
-	if argument == nil {
-		return nullValue(), true, true
-	}
-	return elementValue(structure.ElementFor(argument)), true, true
-}
-
 // structureSatisfyingFeature derives SatisfyRequirementUsage::satisfyingFeature: the feature the subject
 // is bound to, else null (SysML 8.3.21.10 deriveSatisfyRequirementUsageSatisfyingFeature).
 func (e *Evaluator) structureSatisfyingFeature(element Element) (Value, bool, bool) {
@@ -7977,6 +7962,21 @@ func (e *Evaluator) structureSatisfyingFeature(element Element) (Value, bool, bo
 		return nullValue(), true, true
 	}
 	return elementValue(structure.ElementFor(satisfying)), true, true
+}
+
+// structureControlArgument derives terminatedOccurrenceArgument and targetArgument: the expression
+// the action states for its parameter of that name, else null (SysML 8.3.17.16, 8.3.17.5).
+func (e *Evaluator) structureControlArgument(element Element, parameter string) (Value, bool, bool) {
+	sym, ok := e.structureSymbolOf(element)
+	structure, backed := e.options.Structure.(symbolBackedStructure)
+	if !ok || !backed || e.model == nil {
+		return Value{}, true, false
+	}
+	argument := e.model.ControlArgument(sym, parameter)
+	if argument == nil {
+		return nullValue(), true, true
+	}
+	return elementValue(structure.ElementFor(argument)), true, true
 }
 
 func (e *Evaluator) structurePerformedAction(element Element) (Value, bool, bool) {
