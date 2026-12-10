@@ -164,7 +164,7 @@ func (m *Model) MaskingRedefinedFeatures(sym *symbols.Symbol) []*symbols.Symbol 
 // role or node parameter, which its owner does not inherit. A library role (a view's `render`) stays reachable.
 func (m *Model) maskingRedefinedFeatures(sym *symbols.Symbol) []*symbols.Symbol {
 	explicit := m.RedefinedFeatures(sym)
-	parameters := m.MaskedParameterRedefinitions(sym)
+	parameters := append(m.MaskedParameterRedefinitions(sym), m.messageEventRedefinitions(sym)...)
 	roles := append(m.caseRoleRedefinitions(sym), m.controlParameterRedefinitions(sym)...)
 	roles = append(roles, m.declaredEndRedefinitions(sym)...)
 	if len(parameters) == 0 && len(roles) == 0 {
