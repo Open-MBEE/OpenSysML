@@ -1,9 +1,7 @@
 package metamodel
 
-// structureAssociationTypes derives Association::relatedType, the types of the association's
-// ends in end order, and its sourceType and targetType, the first of those and the distinct
-// rest (KerML 8.3.4.4.2 deriveAssociationRelatedType, deriveAssociationSourceType,
-// deriveAssociationTargetType).
+// structureAssociationTypes derives Association::relatedType (the end types in end order),
+// sourceType (the first) and targetType (the distinct rest), KerML 8.3.4.4.2.
 func (e *Evaluator) structureAssociationTypes(element Element, name string) (Value, bool, bool) {
 	unsupported := func(reason Reason) (Value, bool, bool) {
 		e.recordUnsupportedReason(element, "Association", name, reason)
@@ -70,9 +68,8 @@ func (e *Evaluator) structureAssociationTypes(element Element, name string) (Val
 	}
 }
 
-// structureConstructorArguments derives the argument list of a ConstructorExpression: the value
-// Expressions of its result's owned features, in the order of the instantiatedType features
-// they redefine (KerML 8.3.4.8.3 deriveConstructorExpressionArgument).
+// structureConstructorArguments derives ConstructorExpression::argument: its result's owned
+// feature values, in the order of the instantiatedType features they redefine (KerML 8.3.4.8.3).
 func (e *Evaluator) structureConstructorArguments(element Element) (Value, bool, bool) {
 	unsupported := func(reason Reason) (Value, bool, bool) {
 		e.recordUnsupportedReason(element, "ConstructorExpression", "argument", reason)
