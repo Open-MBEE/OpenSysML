@@ -405,3 +405,29 @@ package P {
 		t.Fatalf("got:\n%s\nwant:\n%s", got[name], want)
 	}
 }
+
+// A bundled library file is not the workspace's to rename in: a position in
+// one is refused, whatever the name there resolves to.
+func TestPrepareRenameRefusesABundledLibraryFile(t *testing.T) {
+	ws := model.NewWorkspace()
+	s := NewServer(ws)
+	u := libraryURI(scalarValuesName)
+	lib := ws.LibraryDocument(scalarValuesName)
+	if lib == nil {
+		t.Fatalf("no bundled %s", scalarValuesName)
+	}
+	src := lib.Content
+	offset := strings.Index(string(src), "ScalarValue")
+	if offset < 0 {
+		t.Fatal("no ScalarValue in the bundled file")
+	}
+	pos := positionsFor(src).position(offset)
+	if got, err := s.PrepareRename(context.Background(), &protocol.PrepareRenameParams{
+		TextDocumentPositionParams: protocol.TextDocumentPositionParams{
+			TextDocument: protocol.TextDocumentIdentifier{URI: u},
+			Position:     pos,
+		},
+	}); err == nil {
+		t.Fatalf("PrepareRename in a bundled library file answers %+v, want an error", got)
+	}
+}
