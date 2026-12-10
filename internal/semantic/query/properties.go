@@ -221,10 +221,14 @@ func (r *PropertyReader) satisfyEnd(sym *symbols.Symbol, property string) ([]str
 		}
 		return r.resolveTargetIdentity(sym, ends.Requirement)
 	}
-	if ends.Satisfier == nil {
-		return nil, false
+	if ends.Satisfier != nil {
+		return r.resolveTargetIdentity(sym, ends.Satisfier)
 	}
-	return r.resolveTargetIdentity(sym, ends.Satisfier)
+	// Without a `by` the subject is bound in the body or to Base::things::that, as reflection derives it.
+	if bound, ok := r.semantics.ReflectiveElements(sym, property); ok && len(bound) > 0 {
+		return presentValues(r.elementIdentity(bound[0]))
+	}
+	return nil, false
 }
 
 // sendArgument is an argument of the send action sym as written (SysML v2

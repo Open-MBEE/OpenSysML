@@ -17,7 +17,7 @@ import (
 // not enumerated.
 func (s *Server) References(ctx context.Context, params *protocol.ReferenceParams) ([]protocol.Location, error) {
 	name := uriToName(params.TextDocument.URI)
-	doc := s.document(name)
+	doc := s.queried(name)
 	if doc == nil || doc.Scope == nil {
 		return nil, nil
 	}
