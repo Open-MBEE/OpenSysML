@@ -253,11 +253,44 @@ func renameRootMemberships(graph *rdf.Graph, memberOf map[string]string) {
 		return
 	}
 	graph.RewriteTriples(func(triple *rdf.Triple) bool {
-		if id, ok := renamed[triple.Object.Value]; ok && triple.Object.IsIRI() {
-			triple.Object = id
+		switch {
+		case triple.Object.IsIRI():
+			if id, ok := renamed[triple.Object.Value]; ok {
+				triple.Object = id
+			}
+		case rdf.IsAnnotationJSON(triple.Predicate.Value):
+			if text, ok := renamedCollection(triple.Subject, triple.Object.Value, renamed); ok {
+				triple.Object = rdf.String(text)
+			}
 		}
 		return true
 	})
+}
+
+// renamedCollection is a collection annotation of subject with its renamed members under their
+// new ids, and whether it has any; an annotation that does not parse is left for its reader to refuse.
+func renamedCollection(subject rdf.Term, text string, renamed map[string]rdf.Term) (string, bool) {
+	members, err := rdf.ParseCollectionJSON(text)
+	if err != nil {
+		return "", false
+	}
+	values := make([]rdf.Term, len(members))
+	changed := false
+	for i, member := range members {
+		if member.ID == "" {
+			values[i] = member.Literal
+			continue
+		}
+		values[i] = rdf.ReferenceIRI(subject, member.ID)
+		if id, ok := renamed[values[i].Value]; ok {
+			values[i], changed = id, true
+		}
+	}
+	if !changed {
+		return "", false
+	}
+	out, err := rdf.CollectionJSON(subject, values)
+	return out, err == nil
 }
 
 type rootIndex struct {

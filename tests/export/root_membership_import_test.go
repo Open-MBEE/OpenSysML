@@ -1,6 +1,8 @@
 package export_test
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -110,5 +112,156 @@ func TestMembershipImportOfRootFollowsForeignMembershipIDs(t *testing.T) {
 				t.Errorf("the API JSON reads back as\n%s\nwant\n%s", got, notation)
 			}
 		})
+	}
+}
+
+// foreignRootMembershipModels state every way a model refers to a root membership: one import,
+// several of one root, a recursive expose, and an import of a root of another document.
+var foreignRootMembershipModels = []struct {
+	name      string
+	documents []string
+}{
+	{"one import", []string{
+		"a.sysml", "package P {\n    part a;\n}\npackage R {\n    part b;\n}\npackage Q {\n    private import P;\n}\n",
+		"b.sysml", "package Other {\n    part p;\n}\n",
+	}},
+	{"imports of several roots, one twice", []string{
+		"a.sysml", "package P {\n    part a;\n}\npackage R {\n    part b;\n}\npackage Q {\n    private import P;\n    private import R;\n}\npackage S {\n    public import P;\n}\n",
+		"b.sysml", "package Other {\n    part p;\n}\n",
+	}},
+	{"a recursive expose", []string{
+		"a.sysml", "package P {\n    part a;\n}\nview v {\n    expose P::**;\n}\n",
+		"b.sysml", "package Other {\n    part p;\n}\n",
+	}},
+	{"a root of another document", []string{
+		"a.sysml", "package Q {\n    private import P;\n    private import Other;\n}\n",
+		"b.sysml", "package P {\n    part a;\n}\npackage Other {\n    part p;\n}\n",
+	}},
+	{"one document", []string{
+		"a.sysml", "package P {\n    part a;\n}\npackage R {\n    part b;\n}\npackage Q {\n    private import P;\n}\n",
+	}},
+}
+
+// rootMembershipIDs are the ids of the memberships the document wrappers of an API JSON own, in order.
+func rootMembershipIDs(t *testing.T, elements []map[string]any) []string {
+	t.Helper()
+	var ids []string
+	for _, element := range elements {
+		if element["@type"] != "Namespace" || element["owner"] != nil {
+			continue
+		}
+		owned, _ := element["ownedRelationship"].([]any)
+		for _, membership := range owned {
+			ids = append(ids, membership.(map[string]any)["@id"].(string))
+		}
+	}
+	if len(ids) < 2 {
+		t.Fatalf("the API JSON states %d root memberships, want two or more", len(ids))
+	}
+	return ids
+}
+
+// API JSON whose root memberships carry foreign ids reads as the API JSON under this project's ids
+// does, whichever property refers to one: a single reference, a collection of one and an ordered
+// collection of several, in both id forms, written on as notation, API JSON and Turtle.
+func TestForeignRootMembershipIDsReadAsMintedOnes(t *testing.T) {
+	foreignIDs := map[string]func(ids []string, i int) string{
+		"fresh uuids": func(_ []string, i int) string { return fmt.Sprintf("11111111-2222-3333-4444-%012d", i) },
+		"rotated":     func(ids []string, i int) string { return ids[(i+1)%len(ids)] },
+		"reversed":    func(ids []string, i int) string { return ids[len(ids)-1-i] },
+		"one foreign only": func(ids []string, i int) string {
+			if i == 0 {
+				return "11111111-2222-3333-4444-555555555555"
+			}
+			return ids[i]
+		},
+	}
+	collections := map[string]func(element map[string]any){
+		"as written": func(map[string]any) {},
+		"with the collections an import derives": func(element map[string]any) {
+			membership, stated := element["importedMembership"]
+			if !stated {
+				return
+			}
+			element["relatedElement"] = []any{element["importOwningNamespace"], membership}
+			element["target"] = []any{membership}
+			element["ownedRelatedElement"] = []any{}
+		},
+	}
+	for _, model := range foreignRootMembershipModels {
+		for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
+			graph, err := export.ModelToRDFWith(modelDocuments(t, model.documents...), id)
+			if err != nil {
+				t.Fatalf("%s does not convert: %v", model.name, err)
+			}
+			minted, err := export.WriteAPIJSON(graph)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for collectionName, restate := range collections {
+				var elements []map[string]any
+				if err := json.Unmarshal(minted, &elements); err != nil {
+					t.Fatal(err)
+				}
+				for _, element := range elements {
+					restate(element)
+				}
+				restated, err := json.Marshal(elements)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want := readings(t, restated)
+				ids := rootMembershipIDs(t, elements)
+				for foreignName, foreignID := range foreignIDs {
+					name := strings.Join([]string{model.name, idFormName(id), collectionName, foreignName}, "/")
+					t.Run(name, func(t *testing.T) {
+						pairs := make([]string, 0, 2*len(ids))
+						for i, minted := range ids {
+							pairs = append(pairs, `"`+minted+`"`, `"`+foreignID(ids, i)+`"`)
+						}
+						foreign := strings.NewReplacer(pairs...).Replace(string(restated))
+						if foreign == string(restated) {
+							t.Fatal("the API JSON states no root membership id")
+						}
+						got := readings(t, []byte(foreign))
+						for _, form := range []string{"notation", "api-json", "turtle", "notation of the turtle"} {
+							if got[form] != want[form] {
+								t.Errorf("the %s differs from the one under minted ids:\n%s\nwant\n%s", form, got[form], want[form])
+							}
+						}
+					})
+				}
+			}
+		}
+	}
+}
+
+// readings are what an API JSON reads as: notation, API JSON and Turtle, and the notation of that Turtle.
+func readings(t *testing.T, apiJSON []byte) map[string]string {
+	t.Helper()
+	notation, err := export.APIJSONToSysML(apiJSON, nil)
+	if err != nil {
+		t.Fatalf("the API JSON does not read back: %v", err)
+	}
+	graph, err := export.ReadAPIJSON(apiJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rewritten, err := export.WriteAPIJSON(graph)
+	if err != nil {
+		t.Fatalf("the API JSON read does not write again: %v", err)
+	}
+	turtle := rdf.WriteTurtle(graph)
+	parsed, err := rdf.ParseTurtle(turtle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fromTurtle, err := export.ToSysML(parsed)
+	if err != nil {
+		t.Fatalf("the Turtle of the API JSON does not read back: %v", err)
+	}
+	return map[string]string{
+		"notation": string(notation), "api-json": string(rewritten),
+		"turtle": string(turtle), "notation of the turtle": string(fromTurtle),
 	}
 }
