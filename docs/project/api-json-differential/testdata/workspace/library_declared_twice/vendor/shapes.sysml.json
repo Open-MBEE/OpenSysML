@@ -3,17 +3,17 @@
   "file": "workspace/library_declared_twice/vendor/shapes.sysml",
   "summary": {
     "oursColliding": true,
-    "pilotLibraryElements": 5,
+    "pilotLibraryElements": 8,
     "elements": {
       "matched": 2,
-      "oursOnly": 2,
+      "oursOnly": 3,
       "pilotOnly": 0,
       "pilotOnlyImplied": 0,
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 24,
-      "presentDifferent": 0,
+      "presentEqual": 22,
+      "presentDifferent": 2,
       "oursMissing": 0,
       "pilotMissing": 1,
       "absentBoth": 19,
@@ -23,7 +23,7 @@
     "unkeyedReferences": 0,
     "extensionProperties": 3,
     "duplicateElements": {
-      "ours": 2,
+      "ours": 3,
       "pilot": 0
     },
     "ambiguousKeys": {
@@ -41,7 +41,7 @@
     "Namespace.declaredShortName": [0,0,0,0,1,0,0],
     "Namespace.documentation": [0,0,0,0,1,0,0],
     "Namespace.importedMembership": [0,0,0,0,1,0,0],
-    "Namespace.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Namespace.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Namespace.isLibraryElement": [1,0,0,0,0,0,0],
     "Namespace.member": [1,0,0,0,0,0,0],
     "Namespace.membership": [1,0,0,0,0,0,0],
@@ -58,7 +58,7 @@
     "OwningMembership.declaredShortName": [0,0,0,0,1,0,0],
     "OwningMembership.documentation": [0,0,0,0,1,0,0],
     "OwningMembership.isImplied": [1,0,0,0,0,0,0],
-    "OwningMembership.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "OwningMembership.isImpliedIncluded": [0,1,0,0,0,0,0],
     "OwningMembership.isLibraryElement": [1,0,0,0,0,0,0],
     "OwningMembership.memberElement": [1,0,0,0,0,0,0],
     "OwningMembership.memberElementId": [1,0,0,0,0,0,0],
