@@ -72,6 +72,17 @@ func (s *Server) document(name string) *model.Document {
 	return s.ws.LibraryDocument(name)
 }
 
+// queried returns the document a positional request asks about, parsed: one
+// held as its record has no tree to find the position's reference in.
+func (s *Server) queried(name string) *model.Document {
+	if s.ws.Recorded(name) {
+		if err := s.ws.Hydrate(name); err != nil {
+			return nil
+		}
+	}
+	return s.document(name)
+}
+
 // documentURI is the URI a location in the named document is reported at: a
 // sysml-stdlib URI for a bundled library file, a file URI otherwise.
 func (s *Server) documentURI(name string) uri.URI {

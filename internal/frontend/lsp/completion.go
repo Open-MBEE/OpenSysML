@@ -21,7 +21,7 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 	c := &completionItems{seen: map[string]bool{}, hidden: map[string]bool{}}
 
 	name := uriToName(params.TextDocument.URI)
-	doc := s.ws.Document(name)
+	doc := s.queried(name)
 	if doc != nil && doc.Scope != nil {
 		at := positionsOf(doc)
 		offset := at.offset(params.Position)
