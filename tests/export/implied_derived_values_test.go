@@ -110,6 +110,21 @@ package ClientA {
 			properties: []string{"importedMembership"},
 			same:       true,
 		},
+		{
+			name: "the memberships a recursive import reaches through an operator's result",
+			file: "recursive.sysml",
+			text: `package Rec {
+	package Model {
+		attribute limit : ScalarValues::Integer = 3;
+		constraint within { limit <= 5 }
+	}
+	package View {
+		import Model::**;
+	}
+}`,
+			metaclass:  "Package",
+			properties: []string{"importedMembership", "membership", "member"},
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -142,6 +157,76 @@ package ClientA {
 			}
 			if compared == 0 {
 				t.Fatalf("no %s answers %v without the implied relationships", c.metaclass, c.properties)
+			}
+		})
+	}
+}
+
+// TestImpliedRelationshipsRefuseThroughAnUnresolvedType pins the two sides of a feature whose
+// implied Redefinition reaches a feature typed by a name: with the type declared, what the
+// feature inherits is stated without the implied relationships and with them; with the name
+// unresolved, what it inherits through that Redefinition is not known and stays unstated.
+func TestImpliedRelationshipsRefuseThroughAnUnresolvedType(t *testing.T) {
+	properties := []string{"feature", "inheritedFeature", "featureMembership", "member"}
+	cases := []struct {
+		name, file, declaration, text, id string
+	}{
+		{
+			name:        "an end that redefines an inherited end",
+			file:        "ownership.sysml",
+			declaration: "item def LegalEntity { attribute registration : ScalarValues::String; }",
+			text: `connection def AssetOwnership {
+	end [1..*] item owner : LegalEntity;
+}
+connection def SoleOwnership specializes AssetOwnership {
+	end [1] item owner;
+}`,
+			id: "SoleOwnership__owner",
+		},
+		{
+			name:        "a bound parameter of a constraint usage",
+			file:        "full.sysml",
+			declaration: "part def FuelTank { attribute fuelLevel : ScalarValues::Real; }",
+			text: `constraint def IsFull {
+	in tank : FuelTank;
+}
+part def Vehicle {
+	part fuelTank : FuelTank;
+	constraint isFull : IsFull {
+		in tank = fuelTank;
+	}
+}`,
+			id: "Vehicle__isFull__tank",
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name+", type declared", func(t *testing.T) {
+			without, with := impliedForms(t, c.file, c.declaration+"\n"+c.text)
+			if without[c.id] == nil || with[c.id] == nil {
+				t.Fatalf("no element %s", c.id)
+			}
+			for _, property := range properties {
+				plain, _ := without[c.id][property].([]any)
+				implied, _ := with[c.id][property].([]any)
+				if len(plain) == 0 {
+					t.Errorf("%s: %s is not stated without the implied relationships", c.id, property)
+				}
+				if len(implied) < len(plain) {
+					t.Errorf("%s: %s has %d values without the implied relationships, %d with them",
+						c.id, property, len(plain), len(implied))
+				}
+			}
+		})
+		t.Run(c.name+", type unresolved", func(t *testing.T) {
+			_, with := impliedForms(t, c.file, c.text)
+			if with[c.id] == nil {
+				t.Fatalf("no element %s", c.id)
+			}
+			for _, property := range properties {
+				if value, stated := with[c.id][property]; stated && value != nil {
+					t.Errorf("%s: %s = %v with the implied relationships, through an unresolved type",
+						c.id, property, value)
+				}
 			}
 		})
 	}

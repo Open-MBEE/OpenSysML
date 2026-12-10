@@ -2220,6 +2220,12 @@ func (e *Evaluator) structureNameWithSeen(element Element, property string, seen
 		}
 		if element.Symbol == nil && !element.IsMembership &&
 			(property == "name" || property == "shortName") {
+			// A library feature the structure only references is the model's to name.
+			if element.Node == nil {
+				if symbol := e.structureElementSymbol(element); symbol != nil {
+					return e.structureNameWithSeen(ElementOf(symbol), effectiveProperty, seen)
+				}
+			}
 			if target, handled, ok := e.structureNamingFeature(element); handled {
 				if !ok {
 					reason := Reason{
@@ -2837,9 +2843,14 @@ func (e *Evaluator) structureNamingFeature(element Element) (Element, bool, bool
 		if !isFeature {
 			return Element{}, false, false
 		}
-		relationships, handled, ok := e.structureOwnedFilter(element, "Redefinition", false)
-		if !handled || !ok {
-			return Element{}, true, false
+		// A library feature's redefinitions are the model's to state, not the structure's.
+		var relationships Value
+		if !e.structureDefersToModel(element) {
+			var handled, ok bool
+			relationships, handled, ok = e.structureOwnedFilter(element, "Redefinition", false)
+			if !handled || !ok {
+				return Element{}, true, false
+			}
 		}
 		for _, relationship := range relationships.Values {
 			if relationship.Kind != ElementValue {
