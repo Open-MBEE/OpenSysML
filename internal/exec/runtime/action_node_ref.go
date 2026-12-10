@@ -103,10 +103,8 @@ func locateNode(flow *lower.ActionGraph, node ast.Node) (NodeRef, bool) {
 		if _, isUsage := owner.(*ast.Usage); isUsage {
 			continue
 		}
-		for _, under := range flow.BlockNodesOf(id) {
-			if under.Graph.DeclOf(under.ID) == node {
-				return NodeRef(under), true
-			}
+		if under, ok := flow.BlockNodeOf(id, node); ok {
+			return NodeRef(under), true
 		}
 	}
 	return NodeRef{}, false

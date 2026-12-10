@@ -204,6 +204,9 @@ func (c *graphIDCheck) action(g *lower.ActionGraph) {
 		}
 		for _, flow := range flows {
 			c.node(g, "ObjectFlow.Target", flow.Target, flow.TargetID)
+			if !g.ReceivesFlow(flow.TargetID) {
+				c.errorf("ReceivesFlow(%d) is false at the target of a flow from %d", flow.TargetID, id)
+			}
 			if flow.SourceID != id {
 				c.errorf("flow from %d listed under %d", flow.SourceID, id)
 			}
@@ -223,7 +226,13 @@ func (c *graphIDCheck) action(g *lower.ActionGraph) {
 		} else {
 			for i, ref := range block {
 				c.node(ref.Graph, "BlockNodes", g.BlockNodes[node][i], ref.ID)
+				if one, ok := g.BlockNodeOf(id, g.BlockNodes[node][i]); !ok || one != ref {
+					c.errorf("BlockNodeOf(%d) of block node %d: %v, %t; want %v", id, i, one, ok, ref)
+				}
 			}
+		}
+		if _, ok := g.BlockNodeOf(id, node); ok {
+			c.errorf("BlockNodeOf(%d) finds the node among its own block nodes", id)
 		}
 		c.statements(g.Bodies[node])
 		if sub := g.Subflows[node]; sub != nil {

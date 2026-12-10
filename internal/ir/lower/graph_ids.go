@@ -186,6 +186,20 @@ func (g *ActionGraph) BlockNodesOf(id program.NodeID) []FlowNode {
 	return refs
 }
 
+// BlockNodeOf is node among the action nodes the blocks of the body of the node behind
+// id declare, in the block flow it is a node of; false when it is none of them.
+func (g *ActionGraph) BlockNodeOf(id program.NodeID, node ast.Node) (FlowNode, bool) {
+	owner := g.Provenance.Node(id)
+	if !slices.Contains(g.BlockNodes[owner], node) {
+		return FlowNode{}, false
+	}
+	flow := NestedFlow(g, owner, node)
+	if flow == nil {
+		return FlowNode{}, false
+	}
+	return FlowNode{Graph: flow, ID: flow.ID[node]}, true
+}
+
 // MachineID is the id of the machine state, which the state table leaves out: one
 // past the last numbered state; 0 for nil and for a graph whose states are not numbered.
 func (g *StateGraph) MachineID() program.StateID {

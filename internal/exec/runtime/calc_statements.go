@@ -548,15 +548,6 @@ func connectsPins(graph *lower.ActionGraph, node ast.Node) bool {
 			return true
 		}
 	}
-	if len(graph.FlowsOf(nodeID(graph, node))) > 0 {
-		return true
-	}
-	for _, id := range graph.NodeIDs() {
-		for _, flow := range graph.FlowsOf(id) {
-			if flow.Target == node {
-				return true
-			}
-		}
-	}
-	return false
+	id := nodeID(graph, node)
+	return len(graph.FlowsOf(id)) > 0 || graph.ReceivesFlow(id)
 }
