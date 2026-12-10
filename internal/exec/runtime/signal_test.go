@@ -1196,7 +1196,7 @@ func TestAcceptRoutingAgreesBetweenDispatchAndAcceptance(t *testing.T) {
 	}
 	for _, tc := range tests {
 		var fired []string
-		for _, trans := range exec.graph.Transitions[waiting] {
+		for _, trans := range exec.graph.TransitionsOf(exec.vertexRef(waiting)) {
 			matches, err := exec.matchesEvent(trans, &Event{Type: eventAccept, Payload: tc.msg})
 			if err != nil {
 				t.Fatalf("%s: matchesEvent %s: %v", tc.name, trans.Name, err)
