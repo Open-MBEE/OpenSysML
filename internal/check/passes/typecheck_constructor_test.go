@@ -706,7 +706,9 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		struct H { feature n : Num; } struct HS { feature n : Num[*]; } struct HW { feature n : Wide; }
 		struct HL { feature n : LibNum; } struct HM { feature n : MyInt; }
 		feature i : Integer; feature mi : MyInt; feature sm : Small; feature num : Num; feature o : Other;
-		feature flag : Boolean; `
+		class CA; class CB; class CC; class CD; class Both :> CA, CC, CD;
+		class T unions CA, CB intersects CC, CD; struct HT { feature t : T; }
+		feature ca : CA; feature both : Both; feature flag : Boolean; `
 	diags := func(bind string) (string, []diag.Diagnostic) {
 		src := decls + `feature r = ` + bind + `; }`
 		var got []diag.Diagnostic
@@ -720,6 +722,7 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 	for _, bind := range []string{
 		`new H(mi)`, `new H(n = mi)`, `new H(i as MyInt)`, `new H(sm)`, `new H(num)`, `new H(if flag ? mi else i as MyInt)`,
 		`new HS((mi, i as MyInt, sm))`, `new HW(mi)`, `new HW(i as MyInt)`, `new HW(num)`, `new HW(o)`, `new HL(i)`,
+		`new HT(both)`, `new HT(new Both())`,
 	} {
 		if _, got := diags(bind); len(got) != 0 {
 			t.Errorf("%s: unexpected diagnostics: %+v", bind, got)
@@ -731,6 +734,9 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		{`new H(i as Other)`, `i as Other`, "n of H is typed by Num; cannot bind a value of type Other"},
 		{`new HS((mi, o))`, `o`, "n of HS is typed by Num; cannot bind a value of type Other"},
 		{`new HM(num)`, `num`, "n of HM is typed by MyInt; cannot bind a value of type Num"},
+		// A union that also intersects holds only the values every intersected type classifies.
+		{`new HT(new CA())`, `new CA()`, "t of HT is typed by T; cannot bind a value of type CA"},
+		{`new HT(ca)`, `ca`, "t of HT is typed by T; cannot bind a value of type CA"},
 		{`new HM(i as Num)`, `i as Num`, "n of HM is typed by MyInt; cannot bind a value of type Num"},
 	} {
 		src, got := diags(c.bind)

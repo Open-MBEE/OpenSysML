@@ -1291,7 +1291,7 @@ func (ec *exprChecker) checkExpressionMember(scope *symbols.Scope, value ast.Nod
 	_, exact := value.(*ast.ConstructorExpr)
 	for _, want := range wants {
 		if len(gots) > 0 && slices.ContainsFunc(gots, func(got *symbols.Symbol) bool {
-			return ec.model.IsValueOf(got, want) || (!exact && ec.model.Conforms(want, got))
+			return ec.model.Classifies(want, got) || (!exact && ec.model.Conforms(want, got))
 		}) {
 			continue
 		}
@@ -1311,7 +1311,7 @@ func (ec *exprChecker) checkObjectBinding(value ast.Node, at source.Span, gots, 
 	_, exact := value.(*ast.ConstructorExpr)
 	for _, want := range wants {
 		if slices.ContainsFunc(gots, func(got *symbols.Symbol) bool {
-			return ec.model.IsValueOf(got, want) || (!exact && ec.model.Conforms(want, got))
+			return ec.model.Classifies(want, got) || (!exact && ec.model.Conforms(want, got))
 		}) {
 			continue
 		}
