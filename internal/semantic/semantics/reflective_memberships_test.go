@@ -510,7 +510,13 @@ func TestVerifiedRequirementsAndSatisfaction(t *testing.T) {
 		assertRelFeature(t, model, byRover, "satisfyingFeature", rover)
 		plain := satisfies[1].Implicit.Member
 		assertRelFeature(t, model, plain, "satisfiedRequirement", unverified)
-		assertRelFeature(t, model, plain, "satisfyingFeature")
+		if plain.Recorded() {
+			assertRelFeature(t, model, plain, "satisfyingFeature")
+		} else {
+			// A satisfaction naming no satisfying feature is bound to Base::things::that (SysML 8.4.17.3).
+			that, _ := model.LookupMember(model.libSymbol(baseThingsFQN), "that")
+			assertRelFeature(t, model, plain, "satisfyingFeature", that)
+		}
 		assertRelUnsupported(t, model, satisfies[2].Implicit.Member, "satisfiedRequirement")
 	}
 }

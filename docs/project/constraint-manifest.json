@@ -5504,13 +5504,12 @@
       },
       "checks": "A binary Connector for an AssociationStructure must directly or indirectly specialize the base Connector Objects::binaryLinkObjects from the Kernel Semantic Library.",
       "ocl": "connectorEnds->size() = 2 and\nassociation->exists(oclIsKindOf(AssociationStructure)) implies\n    specializesFromLibrary('Objects::binaryLinkObjects')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `Connector` no implied specialization of `Objects::binaryLinkObjects`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__cb_impliedsubsetting0` of `K__cb` targets `Objects::binaryLinkObjects` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkConnectorBinarySpecialization",
@@ -6980,13 +6979,12 @@
       },
       "checks": "A LiteralExpression must directly or indirectly specialize the base LiteralExpression Performances::literalEvaluations from the Kernel Semantic Library.",
       "ocl": "specializesFromLibrary('Performances::literalEvaluations')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `LiteralExpression` no implied specialization of `Performances::literalEvaluations`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures",
+      "message": "observed at model level: the literal valuing each of `feature i = 1`, `r = 1.5`, `s = \"s\"`, `b = true` and `inf = *` has the base of its own kind as its one implied general and `Model.Conforms(literal, Performances::literalEvaluations)` is true through it, so no implied `Subsetting` targets `literalEvaluations` itself (internal/workspace/model/base_feature_conformance_test.go:TestLiteralExpressionSpecializesLiteralEvaluations)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkLiteralInfinitySpecialization",
@@ -7172,13 +7170,12 @@
       },
       "checks": "If this MetadataFeature is an application of SemanticMetadata, then its annotatingElement must be a Type. The annotated Type must then directly or indirectly specialize the specified value of the baseType, unless the Type is a Classifier and the baseType represents a kind of Feature, in which case the Classifier must directly or indirectly specialize each of the types of the Feature.",
       "ocl": "isSemantic() implies\n    let annotatedTypes : Sequence(Type) =\n        annotatedElement->selectAsKind(Type) in\n    let baseTypes : Sequence(MetadataFeature) =\n        evaluateFeature(resolveGlobal(\n             'Metaobjects::SemanticMetadata::baseType').\n             memberElement.\n             oclAsType(Feature))->\n        selectAsKind(MetadataFeature) in\n    annotatedTypes->notEmpty() and\n    baseTypes()->notEmpty() and\n    baseTypes()->first().isSyntactic() implies\n        let annotatedType : Type = annotatedTypes->first() in\n        let baseType : Element = baseTypes->first().syntaxElement() in\n        if annotatedType.oclIsKindOf(Classifier) and\n             baseType.oclIsKindOf(Feature) then\n             baseType.oclAsType(Feature).type->\n                  forAll(t | annotatedType.specializes(t))\n        else if baseType.oclIsKindOf(Type) then\n             annotatedType.specializes(baseType.oclAsType(Type))\n        else\n             true\n        endif",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `MetadataFeature` no implied specialization of `Metaobjects::SemanticMetadata::baseType`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/metadata.go:Model.SemanticMetadataBases; internal/semantic/semantics/implied_specializations.go:Model.ImpliedSpecializations; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__tagged_impliedsubsetting0` of `K__tagged` targets `K::s1` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkMetadataFeatureSpecialization",
@@ -7821,13 +7818,12 @@
       },
       "checks": "A SatisfyRequirementUsage must have exactly one ownedMember that is a BindingConnector between its subjectParameter and some Feature other than the subjectParameter.",
       "ocl": "ownedMember->selectByKind(BindingConnector)->\n    select(b |\n        b.relatedElement->includes(subjectParameter) and\n        b.relatedElement->exists(r | r <> subjectParameter))->\n    size() = 1",
-      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding",
-      "message": "not computed: the semantic model binds the related features directly and writes no implied BindingConnector",
+      "implementation": "internal/semantic/semantics/implied_bindings.go:Model.ImpliedBindingConnectors; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/named.sysml` with implied relationships included: the implied `BindingConnector` `E__p2__rq_heldbinding0` of `E__p2__rq` targets `Base::things::that` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied BindingConnector is materialized: feature values, result expressions, arguments and transition sources are bound directly by the semantic model and the runtime, so no side table or export carries the connector the document derives"
+      "status": "faithful"
     },
     {
       "name": "checkSatisfyRequirementUsageSpecialization",
@@ -11570,13 +11566,13 @@
       },
       "checks": "The satisfyingFeature of a SatisfyRequirementUsage is the Feature to which the subjectParameter is bound.",
       "ocl": "satisfyingFeature =\n    let bindings: BindingConnector = ownedMember->\n        selectByKind(BindingConnector)->\n        select(b | b.relatedElement->includes(subjectParameter)) in\n    if bindings->isEmpty() or\n       not bindings->first().relatedElement->exits(r | r <> subjectParameter)\n    then null\n    else bindings->first().relatedElement->any(r | r <> subjectParameter)\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `SatisfyRequirementUsage::satisfyingFeature`; API-JSON differential scorecard `*.satisfyingFeature`: 0 equal, 0 different, 68 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "computed by the metamodel evaluator (`SatisfyRequirementUsage::satisfyingFeature`), not yet written by the api-json exporter; API-JSON differential scorecard `*.satisfyingFeature`: 0 equal, 0 different, 68 ours-missing",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`SatisfyRequirementUsage::satisfyingFeature` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator derives the property but the api-json exporter does not write it yet"
     },
     {
       "name": "deriveSendActionUsagePayloadArgument",
