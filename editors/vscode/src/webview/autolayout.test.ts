@@ -570,10 +570,11 @@ test("autoLayout sends the server's Graphviz the boxes as drawn, nested, ranked 
   const [graph] = asked;
   assert.equal(graph.direction, "LR");
   assert.equal(graph.gap, GRAPHVIZ_GAP);
+  assert.equal(graph.rankGap, GRAPHVIZ_RANK_GAP);
   assert.equal(
-    graph.rankGap,
-    Math.max(GRAPHVIZ_RANK_GAP, 2 * (glyphSize("pin").width + PORT_SIZE) + GAP / 2),
-    "the ranks leave room for the wired pin's name and one facing it",
+    graph.nodes.find((sent) => sent.id === "in")!.beside,
+    glyphSize("pin").width + PORT_SIZE,
+    "a box keeps room for the name of the pin on its border, rightward ranks too",
   );
   assert.deepEqual(
     graph.nodes.map((sent) => [sent.id, sent.parent, sent.rank]),
@@ -596,7 +597,6 @@ test("autoLayout follows a view's stated direction, else runs a case and an inte
   const asked: LayoutParams[] = [];
   const place = graphvizGrid(asked);
   await autoLayout(rendering([placedNode], [], { kind: "interconnection", direction: "RL" }), { place });
-  assert.equal(asked[0].rankGap, GRAPHVIZ_RANK_GAP, "no port's name is written between the ranks");
   await autoLayout(rendering([placedNode], [], { kind: "case" }), { place });
   await autoLayout(rendering([placedNode], [], { kind: "interconnection" }), { place });
   await autoLayout(rendering([placedNode], [], { kind: "state" }), { place });
@@ -610,9 +610,9 @@ test("autoLayout follows a view's stated direction, else runs a case and an inte
   assert.equal(free.nodes.get("b")!.y, 200 + MARGIN);
 });
 
-// The server's Graphviz keeps a box clear by its `beside` on each side along its rank, as this stand-in does:
-// without it the boxes of a rank stand a gap apart, less than a port's name is long.
-test("a box with a named port keeps room for the name beside a sibling in the same rank", async () => {
+// The server's Graphviz keeps a box clear by its `beside` to its left and right, as this stand-in does: without
+// it boxes stand a gap apart, less than a port's name is long, whichever way the ranks run.
+test("a box with a named port keeps room for the name beside a sibling, downward and rightward", async () => {
   const drawn = (direction: string): RenderResult =>
     rendering(
       [node("antenna", "antenna", { ports: [{ id: "antenna.downlink", name: "downlink" }] }), node("count", "count")],
@@ -631,23 +631,22 @@ test("a box with a named port keeps room for the name beside a sibling in the sa
     }
     return boxes;
   };
-  const result = drawn("TB");
-  const laid = await autoLayout(result, { place: inARank });
-  assert.ok(laid);
-  assert.deepEqual(
-    asked[0].nodes.map((sent) => sent.beside),
-    [glyphSize("downlink").width + PORT_SIZE, undefined],
-    "the box asks for room for its port's name, the box without a port for none",
-  );
-  const canvas = layoutCanvas(result, {}, laid);
-  const antenna = canvas.nodes.get("antenna")!;
-  const count = canvas.nodes.get("count")!.box;
-  assert.equal(antenna.ports[0].side, "east", "the port faces the box beside it");
-  const name = portLabelPlacement(antenna.box, antenna.ports[0]).bounds;
-  assert.ok(name.x + name.width <= count.x, `the name, to ${name.x + name.width}, stops short of the box at ${count.x}`);
-  // Rightward ranks put no box beside another along the line a name is written on.
-  assert.ok(await autoLayout(drawn("LR"), { place: inARank }));
-  assert.deepEqual(asked[1].nodes.map((sent) => sent.beside), [undefined, undefined]);
+  for (const direction of ["TB", "BT", "LR", "RL"]) {
+    const result = drawn(direction);
+    const laid = await autoLayout(result, { place: inARank });
+    assert.ok(laid);
+    assert.deepEqual(
+      asked.at(-1)!.nodes.map((sent) => sent.beside),
+      [glyphSize("downlink").width + PORT_SIZE, undefined],
+      `running ${direction}, the box asks for room for its port's name, the box without a port for none`,
+    );
+    const canvas = layoutCanvas(result, {}, laid);
+    const antenna = canvas.nodes.get("antenna")!;
+    const count = canvas.nodes.get("count")!.box;
+    assert.equal(antenna.ports[0].side, "east", "the port faces the box beside it");
+    const name = portLabelPlacement(antenna.box, antenna.ports[0]).bounds;
+    assert.ok(name.x + name.width <= count.x, `running ${direction}, the name, to ${name.x + name.width}, stops short of the box at ${count.x}`);
+  }
 });
 
 test("autoLayout lays out with ELK where the server has no Graphviz, fails, or places too little", async () => {
@@ -686,8 +685,7 @@ test("a rendering Graphviz placed draws its edges routed round the boxes and its
   const asked: LayoutParams[] = [];
   const laid = await autoLayout(result, { place: graphvizGrid(asked) });
   assert.ok(laid);
-  const nameWidth = glyphSize("p").width;
-  assert.equal(asked[0].rankGap, Math.max(GRAPHVIZ_RANK_GAP, 2 * (nameWidth + PORT_SIZE) + GAP / 2), "the ranks leave room for two facing port names");
+  assert.equal(asked[0].nodes[0].beside, glyphSize("p").width + PORT_SIZE, "the box keeps room for its port's name");
   const canvas = layoutCanvas(result, {}, laid);
   const a = canvas.nodes.get("a")!;
   const b = canvas.nodes.get("b")!;

@@ -79,8 +79,8 @@ func TestGraphDOTKeepsRoomRoundAContainerWithSiblings(t *testing.T) {
 	}
 }
 
-// A leaf keeping room Beside it is laid out wider by it on each side along its rank, across the way the ranks
-// run, and read back at its own size; a container keeps the room as the margin of its unseen cluster.
+// A leaf keeping room Beside it is laid out wider by it on each side, whichever way the ranks run, and read
+// back at its own size; a container keeps the room as the margin of its unseen cluster.
 func TestGraphKeepsRoomBesideANode(t *testing.T) {
 	g := Graph{Gap: 72, Pad: 16, Room: 48,
 		Nodes: []Node{
@@ -91,8 +91,8 @@ func TestGraphKeepsRoomBesideANode(t *testing.T) {
 	for direction, want := range map[string][]string{
 		"":   {`"leaf" [width=2, height=0.5];`, "margin=60;", "ranksep=2.6666666666666665"},
 		"BT": {`"leaf" [width=2, height=0.5];`},
-		"LR": {`"leaf" [width=1, height=1.5];`},
-		"RL": {`"leaf" [width=1, height=1.5];`},
+		"LR": {`"leaf" [width=2, height=0.5];`},
+		"RL": {`"leaf" [width=2, height=0.5];`},
 	} {
 		g.Direction = direction
 		got := g.dot()

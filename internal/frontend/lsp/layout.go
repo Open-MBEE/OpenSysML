@@ -46,7 +46,7 @@ type LayoutNode struct {
 	Parent string  `json:"parent,omitempty"`
 	Width  float64 `json:"width"`
 	Height float64 `json:"height"`
-	// Beside is the room the box keeps clear on each side along its rank, for what is written beside it.
+	// Beside is the room the box keeps clear to its left and its right, for what is written beside it.
 	Beside float64 `json:"beside,omitzero"`
 	Rank   int     `json:"rank,omitzero"`
 }

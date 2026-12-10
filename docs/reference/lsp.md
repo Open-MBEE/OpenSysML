@@ -541,7 +541,7 @@ WebAssembly language server, which starts no process, does not.
 | Field | Meaning |
 | --- | --- |
 | `direction` | Optional. The way the ranks run: `TB`, `BT`, `LR` or `RL`, as a rendering's `direction` states it; absent is top to bottom. |
-| `nodes` | The boxes, in the order the rendering lists them. `id` names a box; `parent` the box it is drawn inside, one naming no box making it a root; `width` and `height` its size in pixels — of a box others name as `parent`, the size of the header kept clear above its members; `beside`, optional, the room in pixels the box keeps clear on each side along its rank, over the `gap`, for what the client writes beside it, such as a port's name — a container keeps it all round; `rank` the rendering node's `rank`, absent when it has none. |
+| `nodes` | The boxes, in the order the rendering lists them. `id` names a box; `parent` the box it is drawn inside, one naming no box making it a root; `width` and `height` its size in pixels — of a box others name as `parent`, the size of the header kept clear above its members; `beside`, optional, the room in pixels the box keeps clear to its left and its right, over the `gap`, for what the client writes beside it, such as a port's name — a container keeps it all round; `rank` the rendering node's `rank`, absent when it has none. |
 | `edges` | Optional. The edges the ranks follow, each `from` one box `to` another; one naming no box is skipped. |
 | `gap` | The room left between neighbouring boxes, in pixels; a container keeps it from a box beside it too. |
 | `rankGap` | Optional. The room left between ranks where it differs from `gap`. |

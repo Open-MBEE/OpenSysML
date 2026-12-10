@@ -164,12 +164,12 @@ async function layOutWithGraphviz(
   const memberships = featureMemberships(result);
   const laidNodes = nodes.filter((node) => !pinOnBorder(node));
   const direction = result.direction ?? graphvizDirection(result.kind);
-  // A port's name is written sideways from its box: toward the box beside it in its rank, where the ranks run downward.
-  const sideways = direction === "TB" || direction === "BT";
+  // A port's name is written sideways from its box, whichever way the ranks run: toward the box to its left or
+  // right, or the border of the container it is in.
   const beside = (node: RenderNode): number => {
     const ports = [...(node.ports ?? []), ...(children.get(node.id) ?? []).filter(pinOnBorder)];
     const widest = Math.max(0, ...ports.map((port) => glyphSize(portName(port)).width));
-    return sideways && widest > 0 ? widest + PORT_SIZE : 0;
+    return widest > 0 ? widest + PORT_SIZE : 0;
   };
   const graph: LayoutParams = {
     direction,
@@ -195,14 +195,6 @@ async function layOutWithGraphviz(
     rankGap: GRAPHVIZ_RANK_GAP,
     pad: CONTAINER_PAD,
   };
-  // The names of two wired ports facing each other across a rank are written between their boxes.
-  let widestName = 0;
-  const named = (id: string, portId: string | undefined): void => {
-    const node = byId.get(id);
-    const port = node?.ports?.find((candidate) => candidate.id === portId);
-    const name = port !== undefined ? portName(port) : node !== undefined && pinOnBorder(node) ? node.name : "";
-    widestName = Math.max(widestName, glyphSize(name).width);
-  };
   // An edge at a pin on a border ranks the pin's owner.
   const end = (id: string): string | undefined => {
     const node = byId.get(id);
@@ -213,12 +205,7 @@ async function layOutWithGraphviz(
     const to = end(edge.to);
     if (from !== undefined && to !== undefined && from !== to) {
       graph.edges.push({ from, to });
-      named(edge.from, edge.fromPort);
-      named(edge.to, edge.toPort);
     }
-  }
-  if (widestName > 0) {
-    graph.rankGap = Math.max(GRAPHVIZ_RANK_GAP, 2 * (widestName + PORT_SIZE) + GAP / 2);
   }
   const boxes = await place(graph);
   if (boxes === undefined) {

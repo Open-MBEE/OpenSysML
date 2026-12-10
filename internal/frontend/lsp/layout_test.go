@@ -132,6 +132,36 @@ func TestLayoutKeepsRoomBesideAnOnlyChildContainer(t *testing.T) {
 	}
 }
 
+// A box keeps its `beside` to its left and right where the ranks run rightward too: from the border of
+// the container it is alone in, and from the box of the next rank.
+func TestLayoutKeepsRoomBesideABoxRunningRightward(t *testing.T) {
+	if _, err := layout.Locate(); err != nil {
+		t.Skipf("%v; the placement is unchecked", err)
+	}
+	s := initializedServer(t, nil)
+	for _, direction := range []string{"LR", "RL"} {
+		out, err := layOut(t, s, &LayoutParams{Direction: direction, Gap: 48, Pad: 16,
+			Nodes: []LayoutNode{
+				{ID: "site", Width: 100, Height: 30},
+				{ID: "valve", Parent: "site", Width: 100, Height: 50, Beside: 78},
+				{ID: "pump", Width: 100, Height: 50, Beside: 78},
+				{ID: "drain", Width: 100, Height: 50},
+			},
+			Edges: []LayoutEdge{{From: "pump", To: "drain"}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		site, valve, pump, drain := out.Boxes["site"], out.Boxes["valve"], out.Boxes["pump"], out.Boxes["drain"]
+		if valve.Width != 100 || valve.X-site.X < 78 || site.X+site.Width-valve.X-valve.Width < 78 {
+			t.Errorf("running %s, valve %+v is less than its room from the border of site %+v", direction, valve, site)
+		}
+		if drain.X+drain.Width+48+78 > pump.X && pump.X+pump.Width+48+78 > drain.X {
+			t.Errorf("running %s, drain %+v is less than the gap and the room from pump %+v", direction, drain, pump)
+		}
+	}
+}
+
 // A host without Graphviz answers why, for the client to lay out itself; a
 // drawing that is no graph is an error.
 func TestLayoutWithoutGraphvizSaysSoAndABadDrawingFails(t *testing.T) {

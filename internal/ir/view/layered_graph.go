@@ -34,7 +34,7 @@ type LayeredGraph struct {
 type LayeredNode struct {
 	ID, Parent    string
 	Width, Height float64
-	// Beside is the room the box keeps clear on each side along its rank, for what the client writes beside it.
+	// Beside is the room the box keeps clear to its left and its right, for what the client writes beside it.
 	Beside float64
 	Rank   int
 }

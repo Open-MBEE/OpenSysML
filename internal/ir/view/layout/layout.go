@@ -39,7 +39,7 @@ type Graph struct {
 type Node struct {
 	ID            string
 	Width, Height float64
-	// Beside is the room the node keeps clear on each side along its rank, for what a drawing
+	// Beside is the room the node keeps clear to its left and its right, for what a drawing
 	// writes beside it; a container keeps it all round.
 	Beside   float64
 	Children []Node
@@ -161,7 +161,7 @@ func (g Graph) dot() string {
 	return b.String()
 }
 
-// writeNode writes a node once, where it first appears: a leaf as a box, wider along its rank by what it keeps
+// writeNode writes a node once, where it first appears: a leaf as a box, wider by what it keeps
 // Beside it, a container as a cluster holding its anchor point when an edge meets it, in an unseen cluster whose margin is its room.
 func (g Graph) writeNode(b *strings.Builder, node Node, indent string, siblings bool, anchored, seen map[string]bool) {
 	if seen[node.ID] {
@@ -169,8 +169,7 @@ func (g Graph) writeNode(b *strings.Builder, node Node, indent string, siblings 
 	}
 	seen[node.ID] = true
 	if len(node.Children) == 0 {
-		wider, taller := g.beside(node)
-		fmt.Fprintf(b, "%s%s [width=%s, height=%s];\n", indent, quote(node.ID), inches(node.Width+wider), inches(node.Height+taller))
+		fmt.Fprintf(b, "%s%s [width=%s, height=%s];\n", indent, quote(node.ID), inches(node.Width+2*node.Beside), inches(node.Height))
 		return
 	}
 	margin := g.room(node, siblings)
@@ -195,14 +194,6 @@ func (g Graph) writeNode(b *strings.Builder, node Node, indent string, siblings 
 	}
 }
 
-// beside is how much wider and taller than itself a leaf is laid out: twice its Beside, along its rank.
-func (g Graph) beside(node Node) (wider, taller float64) {
-	if g.Direction == "LR" || g.Direction == "RL" {
-		return 0, 2 * node.Beside
-	}
-	return 2 * node.Beside, 0
-}
-
 // room is the margin of the unseen cluster round a container: half the Room where it has siblings, or its Beside if more;
 // an only child keeps its Beside from the border of the container it is in.
 func (g Graph) room(node Node, siblings bool) float64 {
@@ -224,15 +215,14 @@ func (g Graph) roomSpan(siblings []Node) float64 {
 	return widest
 }
 
-// leaves are how much wider and taller than itself each leaf keeping room Beside it was laid out.
-func (g Graph) leaves() map[string][2]float64 {
-	out := map[string][2]float64{}
+// leaves are how much wider than itself each leaf keeping room Beside it was laid out.
+func (g Graph) leaves() map[string]float64 {
+	out := map[string]float64{}
 	var walk func(nodes []Node)
 	walk = func(nodes []Node) {
 		for _, node := range nodes {
 			if len(node.Children) == 0 && node.Beside > 0 {
-				wider, taller := g.beside(node)
-				out[node.ID] = [2]float64{wider, taller}
+				out[node.ID] = 2 * node.Beside
 			}
 			walk(node.Children)
 		}
@@ -263,7 +253,7 @@ type object struct {
 // into pixels from the top-left corner, whole: dot prints inches to five
 // places, noise a drawing has no use for. A leaf laid out wider or taller
 // than itself, by widened, is the box at the middle of its place.
-func parse(answer []byte, containers map[string]bool, widened map[string][2]float64) (map[string]Box, error) {
+func parse(answer []byte, containers map[string]bool, widened map[string]float64) (map[string]Box, error) {
 	var g graph
 	if err := json.Unmarshal(answer, &g); err != nil {
 		return nil, fmt.Errorf("layout answer: %w", err)
@@ -297,7 +287,7 @@ func parse(answer []byte, containers map[string]bool, widened map[string][2]floa
 			if errW != nil || errH != nil {
 				return nil, fmt.Errorf("layout answer: node %s size %q by %q", o.Name, o.Width, o.Height)
 			}
-			w, h = math.Round(w*Points-widened[o.Name][0]), math.Round(h*Points-widened[o.Name][1])
+			w, h = math.Round(w*Points-widened[o.Name]), math.Round(h*Points)
 			boxes[o.Name] = Box{X: math.Round(cx - w/2), Y: math.Round(top - cy - h/2), Width: w, Height: h}
 		}
 	}
