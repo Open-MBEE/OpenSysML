@@ -28,9 +28,8 @@ const requirementConstraintDocModel = `package P {
 	}
 }`
 
-// The documentation of an `assume constraint` or a `require constraint` is an
-// element of the model its constraint owns, as a plain constraint's is: the query
-// lists it, and the constraint's documentation and ownedMember name it.
+// A requirement's assume and require constraints own their documentation as a
+// plain constraint does: the query lists it and the constraint's properties name it.
 func TestGRPCRequirementConstraintDocumentationIsServed(t *testing.T) {
 	srv, err := grpc.NewService(4, "test")
 	if err != nil {

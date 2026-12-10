@@ -1923,7 +1923,6 @@ func (p *Parser) parseConstraintBody() []ast.Node {
 // closing brace. A constraint body is a calculation body (SysML.xtext
 // CalculationBody), so beside its conditions it carries declarations, statements,
 // action nodes and successions; the owning-type rule rejects the nodes later.
-// A nested body keeps no condition that failed to parse.
 func (p *Parser) parseConstraintMembers(nested bool) []ast.Node {
 	body := p.newBodyBuilder()
 
