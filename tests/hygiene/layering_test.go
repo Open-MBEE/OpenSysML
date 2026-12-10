@@ -169,7 +169,7 @@ func TestPackageLayering(t *testing.T) {
 		}
 	}
 	sort.Strings(patterns)
-	cmd := exec.Command("go", append([]string{"list", "-e", "-f", "{{if not .Error}}{{.ImportPath}} {{join .Imports \" \"}}{{end}}"}, patterns...)...)
+	cmd := exec.Command("go", append([]string{"list", "-f", "{{.ImportPath}} {{join .Imports \" \"}}"}, patterns...)...)
 	cmd.Dir = "../.."
 	out, err := cmd.Output()
 	if err != nil {
