@@ -28,9 +28,14 @@ type Context struct {
 	// ElementID reads the elementId a conversion of the model writes for an
 	// element, or why the model has none; without one, elementId is absent.
 	ElementID func(sym *symbols.Symbol) (string, error)
+	// Properties opens the reader of the metaclass properties the model does not read (OpenProperties),
+	// asked on the first such property; without one they are unserved.
+	Properties func() PropertyReader
 	// Rendered opens the table a diagram of the model reads its element ids from (view.OpenElementIDs),
 	// asked when a diagram is drawn; without one a diagram carries none.
 	Rendered func() view.ElementIDs
+	// PictureGuard refuses a picture's file before a diagram of the model opens it; nil refuses none.
+	PictureGuard func(path string) error
 	// Identity names an element where a frontend reports it under another
 	// identity than its qualified name; nil keeps the qualified name.
 	Identity func(sym *symbols.Symbol) string

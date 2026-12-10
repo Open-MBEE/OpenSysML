@@ -1494,9 +1494,9 @@ C20-102	pass	pass	unsupported	unsupported
 C20-103	pass	pass	unsupported	unsupported
 C20-104	pass	pass	unsupported	unsupported
 C20-105	pass	pass	unsupported	unsupported
-C20-106	unsupported	unsupported	unsupported	unsupported
-C20-107	unsupported	unsupported	unsupported	unsupported
-C20-108	unsupported	unsupported	unsupported	unsupported
+C20-106	pass	pass	unsupported	unsupported
+C20-107	pass	pass	unsupported	unsupported
+C20-108	pass	pass	unsupported	unsupported
 C20-109	pass	pass	unsupported	unsupported
 C20-110	pass	pass	unsupported	unsupported
 C20-111	pass	pass	unsupported	unsupported
@@ -1527,9 +1527,9 @@ C20-135	pass	pass	unsupported	unsupported
 C20-136	pass	pass	unsupported	unsupported
 C20-137	pass	pass	unsupported	unsupported
 C20-138	pass	pass	unsupported	unsupported
-C20-139	fail	fail	unsupported	unsupported
-C20-140	fail	fail	unsupported	unsupported
-C20-141	fail	fail	unsupported	unsupported
+C20-139	pass	pass	unsupported	unsupported
+C20-140	pass	pass	unsupported	unsupported
+C20-141	pass	pass	unsupported	unsupported
 C20-142	pass	pass	unsupported	unsupported
 C20-143	pass	pass	unsupported	unsupported
 C20-144	pass	pass	unsupported	unsupported

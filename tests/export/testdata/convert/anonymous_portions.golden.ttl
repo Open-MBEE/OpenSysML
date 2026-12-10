@@ -1017,6 +1017,13 @@ elmt:a2bc4218-3ff1-5ef7-92aa-3c093ff74021
     sysx:libraryPath "Occurrences::Occurrence::spaceEnclosedOccurrences/Documentation[0]" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+<urn:sysmlv2:element:0774a545-39e3-5bc1-9607-63beabc6bf65>
+    a sysml:PartDefinition ;
+    sysml:elementId "0774a545-39e3-5bc1-9607-63beabc6bf65" ;
+    sysml:qualifiedName "Parts::Part" ;
+    sysml:declaredName "Part" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 elmt:b626df09-dcc4-54b0-befb-f513bf50f9da
     a sysml:BindingConnector ;
     sysml:elementId "b626df09-dcc4-54b0-befb-f513bf50f9da" ;
@@ -2249,6 +2256,13 @@ elmt:d637bdd8-4d2e-5e7c-806a-93a6deb70ac4
     a sysml:Documentation ;
     sysml:elementId "8bf40f7c-340f-5e0b-b47f-87c041708888" ;
     sysx:libraryPath "Base::naturals/Documentation[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:8c13e20b-28e1-515c-874a-f15bddaf5006>
+    a sysml:Class ;
+    sysml:elementId "8c13e20b-28e1-515c-874a-f15bddaf5006" ;
+    sysml:qualifiedName "Occurrences::Life" ;
+    sysml:declaredName "Life" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 <urn:sysmlv2:element:8c80556c-9854-50c8-b043-9a47d6d3bda1>

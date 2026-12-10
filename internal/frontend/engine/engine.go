@@ -244,10 +244,10 @@ type Engine struct {
 	maxModels int
 }
 
-// New builds an engine over the frozen standard library snapshot, under the
-// runtime budgets a default sysml-grpc NewService runs with.
+// New builds an engine over the standard library index the process shares (libs.SharedLibrary),
+// under the runtime budgets a default sysml-grpc NewService runs with.
 func New() (*Engine, error) {
-	index, src := libs.FrozenLibrary()
+	index, src := libs.SharedLibrary()
 	return NewWithLibrary(index, src, maxCachedModels)
 }
 
@@ -388,7 +388,7 @@ func (e *Engine) renderView(req *JRenderViewRequest) ([]byte, error) {
 	form, options, err := view.Request{
 		Form: req.Form, Palette: req.Palette, Style: req.Style, Lines: req.Lines,
 		Direction: req.Direction, Link: req.Link, Unplaced: req.Unplaced,
-		Ports: req.Ports, Compartments: req.Compartments, Show: req.Show,
+		Ports: req.Ports, Compartments: req.Compartments, Roles: req.Roles, Show: req.Show,
 	}.Options()
 	if err != nil {
 		return nil, statusError(codeInvalidArgument, err.Error())
@@ -492,6 +492,7 @@ func marshalRenderView(model *cachedModel, data view.Data, text string) ([]byte,
 			item.Geometry = &JRenderGeometry{
 				X: node.Geometry.X, Y: node.Geometry.Y, Width: node.Geometry.Width, Height: node.Geometry.Height,
 				HasSize: node.Geometry.HasSize, Collapsed: node.Geometry.Collapsed, Unplaced: node.Geometry.Unplaced,
+				KeywordHidden: node.Geometry.Hidden.Keyword,
 			}
 		}
 		out.Nodes = append(out.Nodes, item)
@@ -525,7 +526,7 @@ func jRenderStyle(style *view.Style) *JRenderStyle {
 		return nil
 	}
 	return &JRenderStyle{
-		Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font,
+		Fill: style.Fill, Line: style.Line, LineWidth: style.LineWidth, Text: style.Text, Font: style.Font,
 		FontSize: style.FontSize, Bold: style.Bold, Italic: style.Italic,
 	}
 }

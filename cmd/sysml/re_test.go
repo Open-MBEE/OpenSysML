@@ -27,6 +27,7 @@ func TestREBuild(t *testing.T) {
 			{[]string{"-compile", "P::A"}, "sysml: -compile is not available in this build (built without codegen)"},
 			{[]string{"-sync-diff", "repo.ttl"}, "sysml: -sync-diff is not available in this build (built without sync)"},
 			{[]string{"-cpuprofile", "cpu.out"}, "sysml: -cpuprofile is not available in this build (built without profile)"},
+			{[]string{"-reference-lookup", "PartUsage"}, "sysml: -reference-lookup is not available in this build (built without reference)"},
 		} {
 			got := runFiles(t, binary, []string{model}, tc.args...)
 			if got.status != 2 || strings.TrimSpace(got.stderr) != tc.want {
@@ -48,11 +49,29 @@ func TestREBuild(t *testing.T) {
 	})
 
 	t.Run("help", func(t *testing.T) {
-		got := runBinary(t, binary, "", []string{"-help"})
-		if got.status != 0 {
-			t.Fatalf("-help: status %d, stderr %q", got.status, got.stderr)
+		short := runBinary(t, binary, "", []string{"-help"})
+		for _, word := range []string{"-migrate ", "compile ", "sync ", "reference "} {
+			if short.status != 0 || strings.Contains(short.stdout, "\n  "+word) {
+				t.Errorf("-help: status %d, lists %q, which the build leaves out:\n%s", short.status, word, short.stdout)
+			}
 		}
-		for _, flag := range []string{"-migrate", "-compile", "-sync-diff", "-cpuprofile"} {
+		for _, topic := range []string{"convert", "documents"} {
+			long := runBinary(t, binary, "", []string{"-help=" + topic})
+			for _, part := range []string{"SysML v1 migration", "HTML styling"} {
+				if long.status != 0 || strings.Contains(strings.Join(strings.Fields(short.stdout+long.stdout), " "), part) {
+					t.Errorf("-help and -help=%s: status %d, a summary names %q, which the build leaves out:\n%s%s",
+						topic, long.status, part, short.stdout, long.stdout)
+				}
+			}
+		}
+		if left := runBinary(t, binary, "", []string{"-help=sync"}); left.status != 2 || left.stdout != "" {
+			t.Errorf("-help=sync: status %d, stdout %q; want the topic refused", left.status, left.stdout)
+		}
+		got := runBinary(t, binary, "", []string{"-help=all"})
+		if got.status != 0 {
+			t.Fatalf("-help=all: status %d, stderr %q", got.status, got.stderr)
+		}
+		for _, flag := range []string{"-migrate", "-compile", "-sync-diff", "-cpuprofile", "-reference-lookup"} {
 			if strings.Contains(got.stdout, "\n  "+flag+" ") {
 				t.Errorf("-help lists %s, which the build leaves out", flag)
 			}

@@ -37,12 +37,19 @@ pub const CAPABILITY_RENDER_DOCUMENT_ASCIIDOC: &str = "render_document_asciidoc"
 pub const CAPABILITY_RENDER_VIEW: &str = "render_view";
 /// `form` and the writer options on `RenderViewRequest`, answered in `text`.
 pub const CAPABILITY_RENDER_VIEW_FORM: &str = "render_view_form";
+/// `roles` on `RenderViewRequest`: the actors and subjects cases have alike drawn as one node.
+pub const CAPABILITY_RENDER_VIEW_ROLES: &str = "render_view_roles";
 /// `shape` on a rendered node carries its notation outline without parsing a written form.
 pub const CAPABILITY_RENDER_NODE_SHAPE: &str = "render_node_shape";
 /// The `ExportGraphs` RPC, exporting a behavior's lowered graph as `graphs:1` JSON.
 pub const CAPABILITY_EXPORT_GRAPHS: &str = "export_graphs";
 /// The ImportData RPC, which sets the feature values data files assign.
 pub const CAPABILITY_IMPORT_DATA: &str = "import_data";
+/// The ImportDiagram RPC, which imports an edited draw.io file of a view.
+pub const CAPABILITY_IMPORT_DIAGRAM: &str = "import_diagram";
+/// `structure` honoured on ImportDiagram: the file authors the model, its drawn shapes and
+/// lines declared and its deleted cells' elements deleted.
+pub const CAPABILITY_IMPORT_DIAGRAM_STRUCTURE: &str = "import_diagram_structure";
 /// The CompareResults RPC, which compares a tool's stored results with the runs.
 pub const CAPABILITY_COMPARE_RESULTS: &str = "compare_results";
 /// The `CheckBehavior` RPC, searching every schedule of a behavior for violations and divergent values.
@@ -62,11 +69,20 @@ pub const CAPABILITY_SYMBOL_ANNOTATING_METADATA: &str = "symbol_annotating_metad
 /// The `lookup` of `GetSymbolRequest` and `GetElementPropertiesRequest` honoured: a name read
 /// only as a name, an id only as an id.
 pub const CAPABILITY_SYMBOL_LOOKUP_KIND: &str = "symbol_lookup_kind";
+/// Populated written facts of `SymbolInfo`: short name, owner, metaclass, the written flags,
+/// value and owned annotations.
+pub const CAPABILITY_SYMBOL_WRITTEN_FACTS: &str = "symbol_written_facts";
+/// `GetSymbolRequest.properties`, `include_implied` and `all_supertypes` honoured: the properties
+/// a lookup names are derived on the symbol.
+pub const CAPABILITY_SYMBOL_DERIVED_READS: &str = "symbol_derived_reads";
 /// The `GetElementProperties` RPC: an element's metamodel properties by their specification names.
 pub const CAPABILITY_ELEMENT_PROPERTIES: &str = "element_properties";
-/// The `include_implied` of `GetElementPropertiesRequest` honoured: implied
-/// relationships read as elements.
+/// The `include_implied` of `GetElementPropertiesRequest`, and of a `GetSymbolRequest` naming
+/// properties, honoured: implied relationships read as elements.
 pub const CAPABILITY_ELEMENT_PROPERTIES_IMPLIED: &str = "element_properties_implied";
+/// The `unit_system` of the computing requests honoured: every computed quantity reported
+/// in the unit system named.
+pub const CAPABILITY_UNIT_SYSTEM: &str = "unit_system";
 /// A valueless feature of a value type as `Value.unset`.
 pub const CAPABILITY_UNSET_VALUE: &str = "unset_value";
 /// An object's values as `Instance.feature_values`.

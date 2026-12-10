@@ -14,8 +14,9 @@ exits on the verdict, which is what lets a run gate a build.
 .SH OPTIONS
 .SS General
 .TP
-.BR \-h ", " \-help
-Show this help and exit
+.BR \-h ", " \-help "[=\fItopic\fP]"
+Show the short help and exit; \-help=<topic> shows the options and notes of
+one topic it lists, \-help=all every one
 .TP
 .BR \-v ", " \-version
 Show the version and exit
@@ -30,6 +31,31 @@ Evaluate this expression, against the model when one is loaded, and exit
 .TP
 .BR \-query " \fItext\fP"
 Evaluate this OSLC Query text against the model and exit
+.SS Reading the language reference
+.TP
+.B \-reference\-releases
+Name the SysML v2 / KerML release this build carries and whether another can
+be fetched, and exit; reads no model
+.TP
+.BR \-reference\-lookup " \fIname\fP"
+Look up a metaclass, an enumeration, a metamodel property as Class::property
+or a standard library declaration by qualified name in a release, with its
+source, and exit; reads no model
+.TP
+.BR \-reference\-search " \fItext\fP"
+Search a release's metamodel and standard library names for this text and
+exit; reads no model
+.TP
+.BR \-reference\-release " \fItag\fP"
+Release \-reference\-lookup or \-reference\-search answers about, by its tag
+(2025\-12); default the bundled one. Another is fetched and cached only with
+OPENSYSML_REFERENCE_REMOTE=1
+.TP
+.BR \-reference\-limit " \fIn\fP"
+Most hits \-reference\-search writes; default 50, at most 500
+.TP
+.BR \-reference\-form " text|json"
+Form a reference answer is written in: text (default) or json
 .SS Checking a model
 .TP
 .BR \-validate "[=\fIobject\fP]"
@@ -204,6 +230,19 @@ Runs of one check that may go concurrently, each on a worker of its own, and
 files of one load that are parsed and validated at once; the result is the
 same at any count. Default OPENSYSML_JOBS, else one per CPU, fewer where the
 memory available leaves less than 512 MiB per worker
+.TP
+.BR \-unit\-system " \fIsystem\fP"
+Report every computed quantity in one unit system, si or `us\-customary`:
+sums, products, quotients and powers are reported in the system's unit for
+their dimension, where the default leaves a sum in its left operand's unit and
+reduces the others to coherent SI units. Only the report changes: the model
+evaluates as without the flag, so no value read bare and no verdict depends on
+it. Under us\-customary a result is reported in the US customary unit
+preferred for its quantity kind (ft, lb, lbf, ft\[u00B2], ft/s, lbf/in\[u00B2]
+and the like; a declared EnergyValue or MomentOfForceValue decides between
+ft\[u22C5]lbf and lbf\[u22C5]ft) and in the coherent SI unit where there is
+none. Literals keep the unit they are written in, and ConvertQuantity still
+chooses a unit for one result
 .SS Analysis engines
 .TP
 .B \-engines
@@ -303,10 +342,27 @@ With \-convert ttl or api\-json of a model in the notation, include the
 model's implied relationships (KerML 8.3.2.1): each implied specialization,
 redefinition, type featuring and binding connector is written as an element
 stating isImplied, with the elements held for it, and every element states
-isImpliedIncluded. With \-convert sysml or kerml they are left out, which a
-notice says: the notation has no form for an implied relationship. Not with
-\-interchange, whose document carries no marker to read them back by;
-\-interchange likewise refuses a graph written with this option (default off)
+isImpliedIncluded. With \-o naming a file, a provenance record is written
+beside it as <output>.prov.ttl: a PROV\-O document naming, for each included
+relationship, the semantic constraint that requires it, its specification and
+the constrained element, bound to the output by digest; a later conversion to
+that file without the option removes the record unless the output is still the
+model it describes; output to stdout gets a notice instead. With \-convert
+sysml or kerml they are left out, which a notice says: the notation has no
+form for an implied relationship. Not with \-interchange, whose document
+carries no marker to read them back by; \-interchange likewise refuses a graph
+written with this option (default off)
+.TP
+.B \-refuse\-unverified\-implied
+With \-convert of a ttl or api\-json input that includes implied
+relationships, refuse the input unless the provenance record beside it,
+<input>.prov.ttl, vouches for it: the record describes this written model and
+these implied relationships by digest, and was written against this standard
+library, these specification versions and by this version of the tool. Without
+the option such an input whose record is missing or stale is analyzed again,
+and a warning says why it is not verified and which included elements differ
+from those the model implies; the output keeps what the input states (default
+off)
 .TP
 .B \-stdlib
 With \-convert ttl or api\-json, convert the bundled standard library \(em
@@ -321,9 +377,10 @@ model, and exit
 .TP
 .B \-metamodel\-table
 Write the pinned pilot metamodel's table as JSON \(em every metaclass with its
-parents, every property with its defining class, kind, range, bounds and
-flags, every enumeration, and the pilot tag, commit and metamodel date \(em to
-stdout or \-o, without a model, and exit
+parents and the qualified name the bundled reflective library declares it
+under, every property with its defining class, kind, range, bounds and flags,
+every enumeration with its qualified name, and the pilot tag, commit and
+metamodel date \(em to stdout or \-o, without a model, and exit
 .TP
 .BR \-migrate " \fIformat\fP"
 Migrate the SysML v1 model (.xmi, .uml or .mdzip; \-from names the format when
@@ -498,6 +555,13 @@ folds every owned usage that no Layout, nested definition or package keeps a
 node (the pilot's COMPMOST), ports folds the port usages with the ports nested
 under them (COMPTREE)
 .TP
+.BR \-render\-roles " \fIdrawing\fP"
+How \-render, \-render\-all or a document diagram draws the actors and
+subjects of cases: separate (default) draws each role of each case as a node
+of its own, as the notation does; shared draws the actors, and the subjects,
+that have the same name and type in several cases as one node associated with
+each of them
+.TP
 .BR \-render\-style " \fIstyle\fP"
 Drawing style of the dot or mermaid form: pilot (default), the Pilot
 visualizer's black and white, or cameo, the look of Cameo Systems Modeler;
@@ -506,8 +570,9 @@ applies to \-render, \-render\-all and document diagrams
 .BR \-render\-ports " \fIdisplay\fP"
 How much of a part's ports \-render or \-render\-all draws on an
 interconnection or mixed rendering: minimal (default), the ports its
-interconnection edges end at, each a small square on the part's border named
-beside it, or full, every port, labelled name : Type
+interconnection edges end at and the ports a part usage declares itself, each
+a small square on the part's border named beside it, or full, every port,
+labelled name : Type
 .TP
 .BR \-render\-lines " \fIrouting\fP"
 How the dot or plantuml form of \-render or \-render\-all routes its edges:
@@ -1443,6 +1508,12 @@ registers no tool, and such an action or calc is refused.
 .B OPENSYSML_TOOL_TIMEOUT
 How long one tool invocation may take, as a Go duration. Default 10s, after
 which the performance or calculation fails.
+.TP
+.B OPENSYSML_REFERENCE_REMOTE
+Set to 1 or true to let \-reference\-release name a SysML v2 / KerML release
+other than the bundled one: it is downloaded by its tag from the pilot
+implementation repository on GitHub and cached under the user cache directory.
+Unset, only the bundled release is answered and no network is used.
 .TP
 .B OPENSYSML_SMT
 Executable the %check, %explain, %solve, %configure and %optimize commands

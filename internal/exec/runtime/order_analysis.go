@@ -182,7 +182,8 @@ func (ctx *Context) analyzeOrderGraph(graph *lower.ActionGraph, analysis *bodyOr
 	if len(graph.Connections) > 0 || len(graph.DataFlows) > 0 || len(graph.Accepts) > 0 {
 		analysis.effects = true
 	}
-	for _, node := range graph.Nodes {
+	for _, id := range graph.NodeIDs() {
+		node := graph.DeclOf(id)
 		if usage, ok := node.(*ast.Usage); ok {
 			if _, performs := nestedInvocation(usage); performs || connectsPins(graph, usage) {
 				analysis.effects = true

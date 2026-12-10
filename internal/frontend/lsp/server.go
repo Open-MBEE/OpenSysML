@@ -133,6 +133,7 @@ func NewServer(ws *model.Workspace, opts ...Option) *Server {
 	for _, opt := range opts {
 		opt(s)
 	}
+	ws.SetDependencies(s.dependencySources)
 	return s
 }
 

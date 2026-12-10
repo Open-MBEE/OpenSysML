@@ -8,7 +8,7 @@ description: Check, evaluate, execute and convert SysML v2 models with the OpenS
 `sysml` loads every file named on the command line as one model, runs what the flags ask, and exits.
 With no mode flag it opens the interactive REPL, so in a script always pass a flag. Flags may come
 before or after the files. Full reference: `docs/reference/cli.md` in the OpenSysML repository, or
-`sysml -help`.
+`sysml -help` (the short help; `sysml -help=all` for every flag).
 
 ## Always validate first
 
@@ -102,7 +102,8 @@ Add `-json` to any check mode to get one JSON document on stdout: `status` (wors
 ```bash
 sysml model.sysml -convert sysml -o formatted.sysml     # canonical notation
 sysml model.sysml -convert ttl -o model.ttl             # RDF (experimental; a notice goes to stderr)
-sysml model.sysml -convert ttl -include-implied -o m.ttl # with the implied relationships as elements (also api-json, not -interchange)
+sysml model.sysml -convert ttl -include-implied -o m.ttl # with the implied relationships as elements (also api-json, not -interchange); m.ttl.prov.ttl says which constraint requires each
+sysml m.ttl -convert sysml -refuse-unverified-implied   # refuse included implied relationships m.ttl.prov.ttl does not vouch for (default: analyze again and warn of differences)
 sysml model.sysml -render MyModel::structureView -render-form mermaid
 sysml -query 'oslc.where=sysml:name="wheel"' model.sysml
 ```

@@ -150,3 +150,46 @@ func TestRedefinitionFeaturingTypesDiffer(t *testing.T) {
 		}
 	}
 }
+
+// A standalone `featuring` declaration gives its feature the featuring type an inline `featured by`
+// clause would (KerML 8.3.3.3.4 deriveFeatureFeaturingType), which 8.3.3.3.10 judges a subsetting by.
+func TestFeaturingTypesReadStandaloneFeaturing(t *testing.T) {
+	const src = `package F {
+	classifier T;
+	classifier U;
+	feature plain;
+	feature inline featured by T;
+	feature standalone;
+	featuring standalone by T;
+	feature identified;
+	featuring tf of identified by T;
+	feature both featured by T;
+	featuring both by U;
+	featuring both by T;
+	classifier A { member feature m; feature owned; }
+	featuring A::m by T;
+	featuring A::owned by T;
+}
+`
+	want := map[string]string{
+		"plain":      "",
+		"inline":     "T",
+		"standalone": "T",
+		"identified": "T",
+		"both":       "T,U",
+		"A::m":       "T",
+		"A::owned":   "A,T",
+	}
+	for i, fixture := range reflectiveFixtures(t, "standalone_featuring.kerml", source.KindKerML, src) {
+		for path, names := range want {
+			feature := featuringSymbol(t, fixture.root, path)
+			if got := featuringNames(fixture.model.DerivedFeaturingTypes(feature)); got != names {
+				t.Errorf("fixture %d: featuringType of %s = {%s}, want {%s}", i, path, got, names)
+			}
+		}
+		declared := fixture.model.FeaturingTypes(featuringSymbol(t, fixture.root, "both"))
+		if len(declared) != 2 || declared[0].Name != "T" || declared[1].Name != "U" {
+			t.Errorf("fixture %d: FeaturingTypes(both) = %v, want T then U, each once", i, declared)
+		}
+	}
+}

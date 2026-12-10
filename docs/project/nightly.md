@@ -6,8 +6,8 @@ Every night the newest green commit on `develop` is built into the same binaries
 WebAssembly assets and Python distribution a release ships, plus the npm packages, and
 published as the prerelease **`nightly-<yyyymmdd>-<commit>`**, kept for 14 days, with
 **[`nightly`](https://github.com/Open-MBEE/OpenSysML/releases/tag/nightly)** as the moving
-alias of the newest night. The Python and Node clients built from the same commit go to PyPI
-and npm as development versions. It is a development build: what a change looks like the day
+alias of the newest night. The Python, Node and .NET clients built from the same commit go to
+PyPI, npm and NuGet as development versions. It is a development build: what a change looks like the day
 it lands, before the next stable release
 ([latest](https://github.com/Open-MBEE/OpenSysML/releases/latest), installed as described in
 the [install guide](../guide/01-install.md)) carries it.
@@ -18,6 +18,7 @@ the [install guide](../guide/01-install.md)) carries it.
 | The last 14 nights | the [releases page](https://github.com/Open-MBEE/OpenSysML/releases?q=nightly-&expanded=true), one `nightly-<yyyymmdd>-<commit>` prerelease each |
 | The Python client | [PyPI](https://pypi.org/project/opensysml/#history), as `opensysml` `<next>.dev<yyyymmdd>` versions; `pip install opensysml` ignores them |
 | The Node client | [npm](https://www.npmjs.com/package/@openmbee/opensysml?activeTab=versions), as `<next>-nightly.<yyyymmdd>.g<commit>` versions under the `nightly` dist-tag; `latest` is the stable release |
+| The .NET client | [nuget.org](https://www.nuget.org/packages/OpenMBEE.OpenSysML#versions-body-tab), as `<next>-nightly.<yyyymmdd>.g<commit>` pre-releases of `OpenMBEE.OpenSysML` and its eight sibling packages; a stable install never selects one |
 | Whether last night's run passed | the badge above, and the [workflow runs](https://github.com/Open-MBEE/OpenSysML/actions/workflows/nightly.yml) |
 | What has landed since the last release | [`develop`'s changelog fragments](https://github.com/Open-MBEE/OpenSysML/tree/develop/changes/unreleased), or the compare link in the release notes |
 
@@ -190,10 +191,12 @@ and declared, the night of 2026-10-06 built from commit `abc1234` is:
 |---|---|---|
 | PyPI | `0.9.3.dev20261006` | `pip install opensysml==0.9.3.dev20261006` |
 | npm | `0.9.3-nightly.20261006.gabc1234` | `npm install @openmbee/opensysml@nightly`, or that exact version |
-| GitHub | `nightly-20261006-abc1234` | the release both packages were built with |
+| NuGet | `0.9.3-nightly.20261006.gabc1234` | `dotnet add package OpenMBEE.OpenSysML --version 0.9.3-nightly.20261006.gabc1234` |
+| GitHub | `nightly-20261006-abc1234` | the release the packages were built with |
 
-Both package versions rank below `0.9.3` and any `0.9.3` release candidate, so the next
-release supersedes every snapshot before it. `pip install opensysml` and
+Every package version ranks below `0.9.3` and any `0.9.3` release candidate, so the next
+release supersedes every snapshot before it. A NuGet pre-release is installed only by its exact
+version or with `--prerelease`. `pip install opensysml` and
 `pip install --upgrade opensysml` never select a development version — only an exact pin,
 or `--pre`, does — and `npm install @openmbee/opensysml` installs `latest`, which no
 snapshot moves. A PyPI version is immutable and the date is the version, so a day's first
@@ -211,6 +214,14 @@ when the night's release is deleted 14 days on; by then a newer snapshot exists,
 `sysml-grpc` already cached stays in use. To pair an older snapshot of the client with
 another service, put a `sysml-grpc` on your `PATH` or point `OPENSYSML_BINARY` at it, as
 the [service guide](../clients/python/service.md) describes.
+
+The nine NuGet packages are the ones a release publishes
+([Releasing the .NET client to NuGet](releasing.md#releasing-the-net-client-to-nuget)), packed
+from the night's binaries. The .NET client reads the night's release off its own version
+(`0.9.3-nightly.20261006.gabc1234` was built with `nightly-20261006-abc1234`) and pins that
+release's five digests, so it starts the `sysml-grpc` an `OpenMBEE.OpenSysML.Service` package
+of the same version put beside the application, or downloads the night's while its release
+exists.
 
 Snapshots of the clients are for trying what has landed, not for depending on: the next
 night's build may change behavior without a changelog entry, and a published snapshot is
@@ -282,30 +293,40 @@ tarballs; builds, tests and packages the Cameo plugin around the night's five `s
 tarball, listing the three in the manifest; signs the manifest, which now lists the wheel and
 the plugins, with its own GitHub OIDC identity; keeps the tarballs as workflow artifacts; and publishes the per-night release
 with the repository's own `GITHUB_TOKEN`, at a tag it pushes with git first: the Releases API refuses that token a new tag
-at a commit that itself changes a workflow file. Two further jobs publish the clients, and
-a last job, once both have succeeded, recreates the
+at a commit that itself changes a workflow file. Three further jobs publish the clients, and
+a last job, once all three have succeeded, recreates the
 alias at the same commit from the night's own assets, title and notes, then deletes the
-per-night releases published more than 14 days ago: a night whose PyPI or npm upload fails
+per-night releases published more than 14 days ago: a night whose PyPI, npm or NuGet upload fails
 keeps its per-night release, but the alias stays at the previous night and nothing is pruned
-until the failed jobs are re-run. Of the two client jobs, one
+until the failed jobs are re-run. Of the three client jobs, one
 runs [`release-pypi.yml`](../../.github/workflows/release-pypi.yml) on the night's tag and
 waits for it: that workflow takes the wheel, sdist and kernel package from the release,
 checks them against the manifest and publishes them to PyPI as it does a stable release's
 ([Releasing opensysml to PyPI](releasing.md#releasing-opensysml-to-pypi)) — so a snapshot
 and a release name one publisher, PyPI marks no *Change of provenance* between them, and
-an upload that fails fails the night. The other, in the `nightly` GitHub environment,
+an upload that fails fails the night. Another runs
+[`release-nuget.yml`](../../.github/workflows/release-nuget.yml) on the night's tag the same
+way: that workflow packs the nine .NET packages from the release's five `sysml-grpc`, checked
+against the manifest the nightly signed, at the snapshot of the core version the night's wheel
+carries, runs the packed client against the packaged service and publishes them
+([Releasing the .NET client to NuGet](releasing.md#releasing-the-net-client-to-nuget)). The
+packages are packed by the selected commit's own `pack-nuget.py`, so a green commit whose
+script predates snapshots is passed over when the commit is picked. The third, in the `nightly` GitHub environment,
 publishes the fourteen tarballs to npm under the `nightly` dist-tag — platform and WASM
 packages first, then the client, `@openmbee/sysml-mcp` and its alias, as the release does —
 and checks afterwards that `latest` still names the stable release. It skips a version the
 registry already has rather than fail, since a version can never be replaced; the PyPI
 workflow does the same
 for a day's second snapshot, whose version is the first's. The release notes are generated: the commit, the count since
-the last `v*` tag, the install lines for the packages, the verification commands, and one
+the last `v*` tag, the install lines for the packages, the verification commands, one linked
+line per pull request merged since the previous snapshot (`python3 scripts/changelog.py
+pull-requests <commit>`, read from the first-parent merge commits; since the last `v*` tag when
+no snapshot precedes the commit), and one
 line per unreleased changelog entry (`python3 scripts/changelog.py summary`) — the lead
 sentence of each `changes/unreleased/` fragment as it stands at that commit.
 
 There is no secret to configure. The releases are made with the repository's `GITHUB_TOKEN`,
-and both registries accept a workflow's short-lived OIDC token through trusted publishing,
+and the registries accept a workflow's short-lived OIDC token through trusted publishing,
 registered once by a maintainer:
 
 - **PyPI** — nothing of the nightly's own: the Python distributions are published by
@@ -313,6 +334,9 @@ registered once by a maintainer:
   (see [Releasing](releasing.md#what-the-publication-needs)). An entry for `nightly.yml`,
   environment `nightly`, left from when the nightly uploaded them itself, is unused and
   can be removed.
+- **NuGet** — nothing of the nightly's own either: the packages are published by
+  `release-nuget.yml` in the `nuget` environment, under the trusted-publishing policy a
+  release uses (see [Releasing](releasing.md#what-the-publication-needs-1)).
 - **npm** — for each of the fourteen packages — `@openmbee/opensysml`, the five
   `@openmbee/opensysml-sysml-grpc-*` packages, `@openmbee/opensysml-wasm`,
   `@openmbee/sysml-mcp`, the five `@openmbee/sysml-mcp-*` packages and
@@ -325,11 +349,11 @@ registered once by a maintainer:
   at that package with `404 Not Found - PUT`, after publishing the ones before it.
 - **GitHub** — the `nightly` environment is created on the workflow's first run; nothing
   need be added to it. Protection rules on it (required reviewers, a wait timer) gate the
-  two registry jobs without affecting the GitHub release.
+  npm job without affecting the GitHub release.
 
 Until a publisher is registered, its job fails with the registry's authentication error
-and nothing else changes: the release is already published by then, and the other registry's
-job runs on its own.
+and nothing else changes: the release is already published by then, and the other registries'
+jobs run on their own.
 
 The `nightly` and `nightly-<yyyymmdd>-<commit>` tags are the only tags that are not versions.
 The Makefile's default `VERSION` describes a checkout against `v*` tags only, so a fetched

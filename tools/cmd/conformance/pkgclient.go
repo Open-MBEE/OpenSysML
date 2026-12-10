@@ -132,6 +132,8 @@ func (c *pkgClient) runtimeCall(method string) (pkgCall, bool) {
 		return c.recordRun, true
 	case "ImportData":
 		return c.importData, true
+	case "ImportDiagram":
+		return c.importDiagram, true
 	}
 	return nil, false
 }
@@ -310,6 +312,15 @@ func (c *pkgClient) getSymbol(ctx context.Context, request protoreflect.Message)
 			opts = append(opts, opensysml.ByReportedID())
 		}
 	}
+	if len(req.Properties) > 0 {
+		opts = append(opts, opensysml.WithProperties(req.Properties...))
+	}
+	if req.IncludeImplied {
+		opts = append(opts, opensysml.WithImpliedProperties())
+	}
+	if req.AllSupertypes {
+		opts = append(opts, opensysml.WithAllSupertypes())
+	}
 	symbol, err := c.api.LookupSymbol(ctx, c.model(req.ModelHash), req.SymbolId, opts...)
 	var failure *opensysml.FailureError
 	if errors.As(err, &failure) {
@@ -318,7 +329,13 @@ func (c *pkgClient) getSymbol(ctx context.Context, request protoreflect.Message)
 	if err != nil {
 		return nil, apiError(err)
 	}
-	return &pb.SymbolResponse{Symbol: symbolToProto(symbol)}, nil
+	response := &pb.SymbolResponse{Symbol: symbolToProto(symbol)}
+	for _, excluded := range symbol.ExcludedDocuments {
+		response.ExcludedDocuments = append(response.ExcludedDocuments, &pb.ExcludedDocument{
+			Document: excluded.Document, Error: excluded.Error,
+		})
+	}
+	return response, nil
 }
 
 func (c *pkgClient) getDiagnostics(ctx context.Context, request protoreflect.Message) (proto.Message, error) {
@@ -350,6 +367,9 @@ func (c *pkgClient) evaluate(ctx context.Context, request protoreflect.Message) 
 	if req.SubjectSymbolId != "" {
 		opts = append(opts, opensysml.WithSubject(req.SubjectSymbolId))
 	}
+	if req.UnitSystem != "" {
+		opts = append(opts, opensysml.WithUnitSystem(req.UnitSystem))
+	}
 	value, err := c.api.Evaluate(ctx, c.model(req.ModelHash), req.Expression, opts...)
 	var failure *opensysml.FailureError
 	if errors.As(err, &failure) {
@@ -358,7 +378,7 @@ func (c *pkgClient) evaluate(ctx context.Context, request protoreflect.Message) 
 	if err != nil {
 		return nil, apiError(err)
 	}
-	return &pb.EvaluateResponse{Result: valueToProto(value)}, nil
+	return &pb.EvaluateResponse{Result: valueToProto(value), UnitSystem: req.UnitSystem}, nil
 }
 
 func (c *pkgClient) instantiate(ctx context.Context, request protoreflect.Message) (proto.Message, error) {
@@ -1152,19 +1172,33 @@ func (c *pkgClient) getElementProperties(ctx context.Context, request protorefle
 	}
 	response := &pb.GetElementPropertiesResponse{Element: elementRefToProto(read.Element)}
 	for _, property := range read.Properties {
-		converted := &pb.ElementProperty{
-			Name:          property.Name,
-			DefiningClass: property.DefiningClass,
-			Many:          property.Many,
-			Derived:       property.Derived,
-			Unsupported:   property.Unsupported,
-		}
-		for _, value := range property.Values {
-			converted.Values = append(converted.Values, propertyValueToProto(value))
-		}
-		response.Properties = append(response.Properties, converted)
+		response.Properties = append(response.Properties, elementPropertyToProto(property))
 	}
 	return response, nil
+}
+
+func elementPropertyToProto(property opensysml.ElementProperty) *pb.ElementProperty {
+	converted := &pb.ElementProperty{
+		Name:          property.Name,
+		DefiningClass: property.DefiningClass,
+		Many:          property.Many,
+		Derived:       property.Derived,
+		Unsupported:   property.Unsupported,
+	}
+	for _, value := range property.Values {
+		converted.Values = append(converted.Values, propertyValueToProto(value))
+	}
+	return converted
+}
+
+func annotationsToProto(annotations []opensysml.Annotation) []*pb.AnnotationInfo {
+	var out []*pb.AnnotationInfo
+	for _, annotation := range annotations {
+		out = append(out, &pb.AnnotationInfo{
+			Id: annotation.ID, Body: annotation.Body, Locale: annotation.Locale, Language: annotation.Language,
+		})
+	}
+	return out
 }
 
 func elementRefToProto(ref opensysml.ElementRef) *pb.ElementRef {
@@ -1318,6 +1352,48 @@ func (c *pkgClient) importData(ctx context.Context, request protoreflect.Message
 	return response, nil
 }
 
+func (c *pkgClient) importDiagram(ctx context.Context, request protoreflect.Message) (proto.Message, error) {
+	req := &pb.ImportDiagramRequest{}
+	if err := retype(request, req); err != nil {
+		return nil, err
+	}
+	var opts []opensysml.ImportDiagramOption
+	if req.View != "" {
+		opts = append(opts, opensysml.ImportDiagramView(req.View))
+	}
+	if req.Inline {
+		opts = append(opts, opensysml.ImportDiagramInline())
+	}
+	if req.DryRun {
+		opts = append(opts, opensysml.ImportDiagramDryRun())
+	}
+	if req.AcceptDocuments {
+		opts = append(opts, opensysml.ImportDiagramAcceptDocuments())
+	}
+	if req.Structure {
+		opts = append(opts, opensysml.ImportDiagramStructure())
+	}
+	result, err := c.api.ImportDiagram(ctx, c.model(req.ModelHash), req.Content, opts...)
+	var failure *opensysml.FailureError
+	if errors.As(err, &failure) {
+		return &pb.ImportDiagramResponse{Error: failure.Message, Diagnostics: diagnosticsToProto(failure.Diagnostics)}, nil
+	}
+	if err != nil {
+		return nil, apiError(err)
+	}
+	response := &pb.ImportDiagramResponse{
+		View: result.View, Unmatched: result.Unmatched, Unknown: result.Unknown, Deleted: result.Deleted,
+		Notices: result.Notices, Content: result.Content, ModelHash: result.ModelHash,
+	}
+	for _, e := range result.Edits {
+		response.Edits = append(response.Edits, &pb.DiagramEdit{Kind: e.Kind, Target: e.Target, NewName: e.NewName, Label: e.Label, Cell: e.Cell})
+	}
+	for _, doc := range result.Documents {
+		response.Documents = append(response.Documents, &pb.EditedDocument{Name: doc.Name, Content: doc.Content})
+	}
+	return response, nil
+}
+
 func (c *pkgClient) compareResults(ctx context.Context, request protoreflect.Message) (proto.Message, error) {
 	req := &pb.CompareResultsRequest{}
 	if err := retype(request, req); err != nil {
@@ -1423,6 +1499,7 @@ func (c *pkgClient) renderView(ctx context.Context, request protoreflect.Message
 	}
 	options := []opensysml.RenderViewOption{
 		opensysml.WithShow(req.Show...), opensysml.WithDepth(int(req.Depth)), opensysml.WithCompartments(req.Compartments),
+		opensysml.WithRoles(req.Roles),
 		opensysml.WithForm(req.Form), opensysml.WithPalette(req.Palette), opensysml.WithStyle(req.Style),
 		opensysml.WithLines(req.Lines), opensysml.WithDirection(req.Direction), opensysml.WithLink(req.Link),
 		opensysml.WithUnplaced(req.Unplaced),
@@ -1463,6 +1540,7 @@ func (c *pkgClient) renderView(ctx context.Context, request protoreflect.Message
 			converted.Geometry = &pb.RenderGeometry{
 				X: node.Geometry.X, Y: node.Geometry.Y, Width: node.Geometry.Width, Height: node.Geometry.Height,
 				HasSize: node.Geometry.HasSize, Collapsed: node.Geometry.Collapsed,
+				KeywordHidden: node.Geometry.KeywordHidden,
 			}
 		}
 		converted.Style = renderStyleToProto(node.Style)
@@ -1527,7 +1605,7 @@ func renderStyleToProto(style *opensysml.RenderStyle) *pb.RenderStyle {
 	}
 	return &pb.RenderStyle{
 		Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font, FontSize: style.FontSize,
-		Bold: style.Bold, Italic: style.Italic,
+		Bold: style.Bold, Italic: style.Italic, LineWidth: style.LineWidth,
 	}
 }
 
@@ -1766,6 +1844,29 @@ func symbolToProto(symbol *opensysml.Symbol) *pb.SymbolInfo {
 		AnnotatingMetadataIds:     symbol.AnnotatingMetadataIDs,
 		WithheldLibraryAttributes: int32(symbol.WithheldLibraryAttributes), // #nosec G115 -- attribute counts are small
 		WithheldLibraryMembers:    int32(symbol.WithheldLibraryMembers),    // #nosec G115 -- member counts are small
+		ShortName:                 symbol.ShortName,
+		OwnerId:                   symbol.OwnerID,
+		Metaclass:                 symbol.Metaclass,
+		IsIndividual:              symbol.IsIndividual,
+		IsComposite:               symbol.IsComposite,
+		IsReference:               symbol.IsReference,
+		IsEnd:                     symbol.IsEnd,
+		Documentation:             annotationsToProto(symbol.Documentation),
+		Comments:                  annotationsToProto(symbol.Comments),
+		TextualRepresentations:    annotationsToProto(symbol.TextualRepresentations),
+		AnnotatedElementIds:       symbol.AnnotatedElementIDs,
+		Annotating:                symbol.Annotating,
+	}
+	if symbol.Value != nil {
+		out.Value = &pb.FeatureValueInfo{
+			IsDefault: symbol.Value.IsDefault, IsInitial: symbol.Value.IsInitial, ExpressionId: symbol.Value.ExpressionID,
+		}
+	}
+	for _, property := range symbol.Properties {
+		out.Properties = append(out.Properties, elementPropertyToProto(property))
+	}
+	for _, supertype := range symbol.AllSupertypes {
+		out.AllSupertypes = append(out.AllSupertypes, &pb.TypeRef{Id: supertype.ID, Kind: supertype.Kind})
 	}
 	for _, member := range symbol.Members {
 		out.Members = append(out.Members, &pb.MemberInfo{

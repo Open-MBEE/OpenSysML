@@ -75,6 +75,12 @@ and is started without `$OPENSYSML_GRPC_TOKEN` in its environment.
 | `apply_edits(hash, document, operations)` | one atomic batch of source-preserving edits |
 | `call(method, request)` | sends any `opensysml::wire` request message, for a field not yet wrapped |
 
+`unit_system` (`Some("si".into())` or `Some("us-customary".into())`) on `EvalOptions`,
+`RunOptions`, `CalcRunOptions` (`Model::calc_with`) and `AnalysisOptions` reports every
+computed quantity in that system. It is `None` by default, changes no value or verdict,
+and is refused before the call by a service without the `unit_system` capability
+(`CAPABILITY_UNIT_SYSTEM`).
+
 `Model::render_view(name, RenderViewPorts::Minimal)` returns a typed
 `RenderedView`; use `RenderViewPorts::Full` to include every declared port.
 `Model::render_view_showing(name, ports, &["edge-labels", "typings"])` also names
@@ -84,6 +90,16 @@ to draw besides those the view's rendering shows (`"all"` for every one); the
 is refused as `Error::InvalidArgument`.
 Unset geometry, style and canvas are represented as absent optionals. The RPC
 requires the `render_view` capability.
+
+`Model::import_diagram(drawio, &DiagramImportOptions::default())` imports an
+edited draw.io file of one of the model's views, as `sysml -import-diagram` does.
+`DiagramImportOptions` sets `view`, `inline`, `dry_run`, `accept_documents` and `structure`,
+which lets the file author the model as `sysml -import-structure` does, its `add`, `connect` and
+`delete` edits leading `edits`, and requires the `import_diagram_structure` capability;
+the `DiagramImportResult` holds the `edits` (each a `DiagramEdit`), the
+`unmatched`, `unknown` and `deleted` cells left alone, the `notices`, the edited
+`content` or `documents`, and the `model_hash` of the imported model, empty on a
+dry run, which imports none. A rename the model refuses is a notice and the other edits are still made; a file of a view the model lacks is refused as a failed precondition, and the call requires the `import_diagram` capability.
 
 A private child is started with `-port 0 -health-port 0 -report-address
 -exit-with-parent` and its address read from its first stdout line, so no port is
@@ -106,7 +122,12 @@ let car = model.symbol("Demo::Car")?;
 for child in car.children()? { }       // one call per level
 car.members();                         // own then inherited, each with inherited_from and library
 car.withheld_library_members();        // standard-library members left out, until:
-model.symbol_with("Demo::Car", &SymbolOptions { include_library_members: true })?;
+model.symbol_with("Demo::Car", &SymbolOptions { include_library_members: true, ..Default::default() })?;
+car.short_name(); car.owner_id(); car.metaclass();   // written facts, with no extra call
+let derived = model.symbol_with("Demo::Car", &SymbolOptions {
+    properties: vec!["ownedElement".into()], all_supertypes: true, ..Default::default()
+})?;
+derived.property("ownedElement");      // derived only because it was named
 model.symbol_by_name("Demo::Car")?;            // only as a qualified name
 model.symbol_by_element_id("Demo::Car::@3")?;  // only as an id the service reported
 
@@ -131,7 +152,16 @@ children, members and specialization targets asks by element id, and a service w
 `inherited_members()`, `withheld_library_members()`, `annotating_metadata_ids()` and
 `annotating_metadata()`, the metadata usages annotating it, `about` ones written elsewhere
 included (`symbol_with` and `include_library_members` need the `symbol_members` capability,
-`annotating_metadata()` needs `symbol_annotating_metadata`); `Instance` exposes
+`annotating_metadata()` needs `symbol_annotating_metadata`). Under `symbol_written_facts` it
+also reads what the declaration writes: `short_name()`, `owner_id()`, `metaclass()`,
+`is_individual()`, `is_composite()`, `is_reference()`, `is_end()` (`None` where the metaclass has
+no such feature), `declared_value()`, `documentation()`, `comments()`, `textual_representations()`,
+`annotated_element_ids()` and `annotating()`. `SymbolOptions::properties`, `include_implied` and
+`all_supertypes` (`symbol_derived_reads`; `include_implied` with `properties` also needs
+`element_properties_implied`) derive the named metamodel properties on the symbol,
+read with `properties()`, `property(name)`, `all_supertypes()` and `excluded_documents()`;
+nothing is derived unless asked. `Instance` exposes
+`Instance` exposes
 `id()`, `type_symbol_id()`, `feature_values()` and `feature(name)`; `FeatureValue`
 exposes `name()`, `value()`, `values()`, `materialized()` and `error()`, which is
 how a feature the service could not compute is told apart from one it computed as

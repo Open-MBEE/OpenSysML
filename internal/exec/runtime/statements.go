@@ -1027,7 +1027,8 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 			e.env.data.setBody(e.ctx, s.Name, value)
 			return flowNext, nil
 		}
-		if e.host.declaredOutput(s.Name) {
+		// A block's declaration is the block's own feature, whatever output shares its name.
+		if len(e.env.frames) == 0 && e.host.declaredOutput(s.Name) {
 			value := Value{Kind: ValNull}
 			if s.Value != nil {
 				evaluated, err := e.declaredIn(s).evalPayload(s.ValueID)
@@ -1318,7 +1319,7 @@ func (e *stmtEngine) blockFlow(block lower.Block) (stmtFlow, error) {
 			}
 			e.bodyPerformed()
 		}
-		successors := graph.Edges[f.node]
+		successors := graph.EdgesOf(nodeID(graph, f.node))
 		if len(successors) == 0 {
 			return flowNext, nil
 		}
@@ -1331,7 +1332,7 @@ func (e *stmtEngine) blockFlow(block lower.Block) (stmtFlow, error) {
 // declaration-order flow owes this pass: its declared count, checked by the same
 // rules an executor's flow applies.
 func (e *stmtEngine) blockStepCount(graph *lower.ActionGraph, node ast.Node) (int64, error) {
-	if graph.Multiplicities[node] == nil {
+	if !graph.StatesMultiplicity(nodeID(graph, node)) {
 		return 1, nil
 	}
 	count, err := graph.StepCount(node, e.ctx.Semantics())
@@ -1361,8 +1362,8 @@ func (e *stmtEngine) bodyPerformed() {
 // a frame of its own; a run of statements runs in the frame the block entered.
 // A node resumed keeps the trace level it opened.
 func (e *stmtEngine) blockNode(graph *lower.ActionGraph, node ast.Node, resumed bool) (stmtFlow, error) {
-	if graph.StatementRuns[node] {
-		return e.runOf(graph.Exprs, graph.Bodies[node])
+	if graph.StatementRun(nodeID(graph, node)) {
+		return e.runOf(graph.Exprs, graph.BodyOf(nodeID(graph, node)))
 	}
 	traced := false
 	if tr := e.ctx.trace; tr != nil {
@@ -1378,7 +1379,7 @@ func (e *stmtEngine) blockNode(graph *lower.ActionGraph, node ast.Node, resumed 
 	if usage, ok := node.(*ast.Usage); ok {
 		flow, err = e.host.performNode(e, graph, usage)
 	} else {
-		flow, err = e.runOf(graph.Exprs, graph.Bodies[node])
+		flow, err = e.runOf(graph.Exprs, graph.BodyOf(nodeID(graph, node)))
 	}
 	if traced && !paused(err) {
 		e.ctx.trace.endStatement()

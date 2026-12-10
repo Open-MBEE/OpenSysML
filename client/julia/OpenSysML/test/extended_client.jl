@@ -352,7 +352,16 @@ end
 end
 
 @testset "render_view and import_data send their folding and row forms" begin
-    server, requests, address = recording_service(["render_view", "import_data"];
+    server, requests, address = recording_service(["render_view"])
+    conn = external(address)
+    try
+        @test_throws MissingCapabilityError render_view(Model(conn, "hash", Diagnostic[]), "V"; roles="shared")
+        @test all(request -> request.method != "RenderView", requests)
+    finally
+        close(conn)
+        close(server)
+    end
+    server, requests, address = recording_service(["render_view", "render_view_roles", "import_data"];
         handler=(method, body) -> method == "RenderView" ?
             Dict{String,Any}("view" => "V", "kind" => "tree", "stated" => "rendered",
                 "nodes" => [Dict("id" => "n0", "name" => "sender", "compartment" => "parts")]) :
@@ -365,10 +374,71 @@ end
         @test folded.nodes[1].compartment == "parts"
         render_view(model, "V")
         @test requests[end].body["compartments"] == ""
+        @test requests[end].body["roles"] == ""
+        render_view(model, "V"; roles="shared")
+        @test requests[end].body["roles"] == "shared"
+        @test_throws ArgumentError render_view(model, "V"; roles="merged")
         import_data(model, ["fleet.csv" => "element,count\n"]; import_as="values", dry_run=true)
         @test requests[end].body["importAs"] == "values"
         import_data(model, ["fleet.csv" => "element,count\n"])
         @test requests[end].body["importAs"] == "values"
+    finally
+        close(conn)
+        close(server)
+    end
+end
+
+@testset "import_diagram sends its options and reads the answer" begin
+    answer = Dict{String,Any}("view" => "V::loop", "modelHash" => "made",
+        "edits" => [Dict("kind" => "Rename", "target" => "V::pump", "newName" => "feed",
+            "label" => "feed", "cell" => "c1")],
+        "unmatched" => ["V::valve"], "unknown" => ["c9"], "deleted" => ["V::drain"],
+        "notices" => ["declined"], "content" => "package V;",
+        "documents" => [Dict("name" => "v.sysml", "content" => "package V;")])
+    server, requests, address = recording_service(["import_diagram"];
+        handler=(method, body) -> get(body, "content", "") == "refused" ?
+            Dict{String,Any}("error" => "the edits make the model invalid") :
+            get(body, "dryRun", false) ? Dict{String,Any}("view" => "V::loop", "content" => "package V;") : answer)
+    conn = external(address)
+    model = Model(conn, "hash", Diagnostic[])
+    try
+        made = import_diagram(model, "<mxfile/>"; view="V::loop", inline=true, accept_documents=true)
+        @test requests[end].method == "ImportDiagram"
+        @test requests[end].body == Dict{String,Any}("modelHash" => "hash", "content" => "<mxfile/>",
+            "view" => "V::loop", "inline" => true, "dryRun" => false, "acceptDocuments" => true)
+        @test made isa DiagramImportResult && applied(made) && made.model_hash == "made"
+        @test made.edits == [DiagramEdit("Rename", "V::pump", "feed", "feed", "c1")]
+        @test (made.view, made.unmatched, made.unknown, made.deleted, made.notices) ==
+              ("V::loop", ["V::valve"], ["c9"], ["V::drain"], ["declined"])
+        @test made.content == "package V;" && made.documents[1].name == "v.sysml"
+        dry = import_diagram(model, "<mxfile/>"; dry_run=true)
+        @test requests[end].body["dryRun"] == true && requests[end].body["view"] == ""
+        @test !applied(dry) && isempty(dry.model_hash) && dry.content == "package V;"
+        @test_throws ExecutionError import_diagram(model, "refused")
+        sent = length(requests)
+        @test_throws MissingCapabilityError import_diagram(model, "<mxfile/>"; structure=true)
+        @test length(requests) == sent
+    finally
+        close(conn)
+        close(server)
+    end
+    server, requests, address = recording_service(["import_diagram", "import_diagram_structure"];
+        handler=(method, body) -> Dict{String,Any}("view" => "V::loop", "modelHash" => "made",
+            "edits" => [Dict("kind" => "add", "target" => "add part valve to V::Loop", "cell" => "u1")]))
+    conn = external(address)
+    try
+        authored = import_diagram(Model(conn, "hash", Diagnostic[]), "<mxfile/>"; structure=true)
+        @test requests[end].body["structure"] == true
+        @test authored.edits == [DiagramEdit("add", "add part valve to V::Loop", "", "", "u1")]
+    finally
+        close(conn)
+        close(server)
+    end
+    server, requests, address = recording_service(String[])
+    conn = external(address)
+    try
+        @test_throws MissingCapabilityError import_diagram(Model(conn, "hash", Diagnostic[]), "<mxfile/>")
+        @test all(r -> r.method != "ImportDiagram", requests)
     finally
         close(conn)
         close(server)
@@ -1135,6 +1205,36 @@ end
                 @test_throws ExecutionError import_data(import_model,
                     ["fleet.csv" => "element,count\nV::car,9\nV::Nowhere,1\n"])
                 @test_throws OpenSysMLError import_data(import_model, [])
+                fixtures = joinpath(@__DIR__, "..", "..", "..", "..", "conformance", "fixtures")
+                plant = parse_source(conn, read(joinpath(fixtures, "import_diagram.sysml"), String))
+                drawn = read(joinpath(fixtures, "import_diagram.drawio"), String)
+                untouched = import_diagram(plant, drawn)
+                @test untouched.view == "PlantViews::loopView" && isempty(untouched.edits)
+                @test !applied(untouched) && untouched.model_hash == plant.hash
+                pump_label = "label=\"«part»&#xA;pump\""
+                @test occursin(pump_label, drawn)
+                renamed = replace(drawn, pump_label => "label=\"«part»&#xA;feedPump\"")
+                dry_rename = import_diagram(plant, renamed; view="PlantViews::loopView", dry_run=true)
+                @test [(e.kind, e.target, e.new_name) for e in dry_rename.edits] ==
+                      [("Rename", "Plant::Loop::pump", "feedPump")]
+                @test !applied(dry_rename) && isempty(dry_rename.model_hash)
+                @test occursin("part feedPump : Pump;", dry_rename.content)
+                made_rename = import_diagram(plant, renamed)
+                @test applied(made_rename) && made_rename.content == dry_rename.content
+                @test length(made_rename.documents) == 1
+                taken = import_diagram(plant, replace(drawn, pump_label => "label=\"«part»&#xA;tank\""); inline=true)
+                @test isempty(taken.edits) && occursin("not renamed to \"tank\"", only(taken.notices))
+                @test_throws InvalidRequestError import_diagram(plant, drawn; view="PlantViews::other")
+                @test_throws InvalidRequestError import_diagram(plant, "")
+                @test occursin("<object id=\"n0\" label=\"«part def»&#xA;Loop\"", drawn)
+                valve = replace(drawn, "</root>" => "<mxCell id=\"u1\" value=\"«part» valve\" style=\"rounded=1;html=1;\" vertex=\"1\" parent=\"n0\">" *
+                    "<mxGeometry x=\"300\" y=\"90\" width=\"80\" height=\"40\" as=\"geometry\"/></mxCell></root>")
+                reported = import_diagram(plant, valve)
+                @test isempty(reported.edits) && reported.unknown == ["u1"]
+                authored = import_diagram(plant, valve; structure=true)
+                @test (authored.edits[1].kind, authored.edits[1].target, authored.edits[1].cell) ==
+                      ("add", "add part valve to Plant::Loop", "u1")
+                @test applied(authored) && occursin("part valve;", authored.content)
                 probe_model = parse_source(conn, """
                     package Cfg {
                         private import ScalarValues::*;
@@ -1440,6 +1540,52 @@ end
     finally
         close(conn)
         close(server)
+    end
+end
+
+@testset "a unit system is asked only of a service that reports in one" begin
+    calls = (
+        ("Evaluate", (model; options...) -> evaluate(model, "1 + 1"; options...)),
+        ("EvaluateCalc", (model; options...) -> calc(model, "U::Total"; options...)),
+        ("ExecuteAction", (model; options...) -> execute_action(model, "U::Sum"; options...)),
+        ("ExecuteAction", (model; options...) -> explore_action(model, "U::Sum"; options...)),
+        ("RunAnalysis", (model; options...) -> run_analysis(model, "U::Reach"; options...)),
+        ("RunAnalysis", (model; options...) -> explore_analysis(model, "U::Reach"; options...)),
+    )
+    answer = Dict{String,Any}("result" => Dict("intValue" => "2"))
+    base = ["verification", "schedule", "schedule_explore"]
+    for (capabilities, refused) in ((base, true), ([base; "unit_system"], false))
+        server, requests, address = recording_service(capabilities; handler=(method, body) -> answer)
+        conn = external(address)
+        try
+            model = Model(conn, "a"^64, Diagnostic[])
+            for (method, request) in calls
+                request(model)
+                @test requests[end].method == method
+                @test !haskey(requests[end].body, "unitSystem")
+                request(model; unit_system="")
+                @test !haskey(requests[end].body, "unitSystem")
+                asked = count(r -> r.method != "GetServerInfo", requests)
+                failure = try
+                    request(model; unit_system="us-customary")
+                    nothing
+                catch error
+                    error
+                end
+                if refused
+                    @test failure isa MissingCapabilityError
+                    @test failure.capability == CAPABILITY_UNIT_SYSTEM
+                    @test count(r -> r.method != "GetServerInfo", requests) == asked
+                else
+                    @test failure === nothing
+                    @test requests[end].method == method
+                    @test requests[end].body["unitSystem"] == "us-customary"
+                end
+            end
+        finally
+            close(conn)
+            close(server)
+        end
     end
 end
 

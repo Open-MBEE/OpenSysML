@@ -21,6 +21,8 @@ type TensorQuantity struct {
 	// MRef is the TensorMeasurementReference object the tensor was built over, whose
 	// members `mRef` keeps answering; 0 for one known by its components only.
 	MRef int64
+	// Computed marks the result of a tensor operation, as a Quantity's does.
+	Computed bool
 }
 
 // NewTensorQuantityValue wraps a tensor quantity; num and units hold one entry per
@@ -39,9 +41,10 @@ func (tq *TensorQuantity) flattenedSize() int64 {
 	return int64(len(tq.Num))
 }
 
-// component is the scalar quantity at one row-major offset.
+// component is the scalar quantity at one row-major offset, computed as an unreferenced
+// tensor's is: one over a measurement reference keeps the unit the reference states.
 func (tq *TensorQuantity) component(i int) *Quantity {
-	return &Quantity{Num: tq.Num[i], Unit: tq.Units[i]}
+	return &Quantity{Num: tq.Num[i], Unit: tq.Units[i], Computed: tq.Computed && tq.MRef == 0}
 }
 
 // components is every component as a scalar quantity value, in row-major order.

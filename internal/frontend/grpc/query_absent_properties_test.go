@@ -17,7 +17,7 @@ const absentPropertyModel = `package Demo {
 }`
 
 // A property the metamodel declares is absent on the elements without it, never a refusal,
-// even when no answered element carries it or OpenSysML does not derive it yet.
+// even when no answered element carries it; the one element that carries it answers it.
 func TestQueryAnswersADeclaredPropertyNoElementCarriesAsAbsent(t *testing.T) {
 	_, _, resp := runQueryOnSource(t, absentPropertyModel, &pb.Query{
 		Where:  primitive("@type", pb.PrimitiveOperator_PRIMITIVE_OPERATOR_EQUAL, false, "PartUsage"),
@@ -30,14 +30,18 @@ func TestQueryAnswersADeclaredPropertyNoElementCarriesAsAbsent(t *testing.T) {
 		t.Fatalf("properties = %v, want name alone", props)
 	}
 	_, _, resp = runQueryOnSource(t, absentPropertyModel, &pb.Query{Select: []string{"payloadArgument", "body"}})
-	bodies := map[string]string{}
+	bodies, payloads := map[string]string{}, map[string]string{}
 	for _, element := range resp.Elements {
-		if _, ok := element.Properties["payloadArgument"]; ok {
-			t.Fatalf("%s answers payloadArgument %q, want absent", element.Id, element.Properties["payloadArgument"])
+		if payload, ok := element.Properties["payloadArgument"]; ok {
+			payloads[element.Id] = payload
 		}
 		if body, ok := element.Properties["body"]; ok {
 			bodies[element.Type] = body
 		}
+	}
+	// The accept's payloadArgument is read through the metamodel evaluator, as GetElementProperties reads it.
+	if len(payloads) != 1 || payloads["Demo::Watch::wait"] != "after 5 [SI::s]" {
+		t.Fatalf("payloadArguments = %v, want the accept's alone", payloads)
 	}
 	if len(bodies) != 1 || bodies["Comment"] != "A note" {
 		t.Fatalf("bodies = %v, want the comment's alone", bodies)

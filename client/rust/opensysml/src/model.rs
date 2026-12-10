@@ -14,7 +14,8 @@ use crate::edit::Editor;
 use crate::element_properties::ElementProperties;
 use crate::error::Error;
 use crate::operations::{
-    AnalysisOptions, RecordOptions, RunOptions, RunsOptions, SweepOptions, VerifyOptions,
+    AnalysisOptions, CalcRunOptions, RecordOptions, RunOptions, RunsOptions, SweepOptions,
+    VerifyOptions,
 };
 use crate::query::{Constraint, Query, QueryElement};
 use crate::results::{
@@ -224,6 +225,27 @@ impl Model {
         self.connection
             .render_view_folded(self.hash(), view_name, ports, show, depth, compartments)
     }
+    /// Render a named view as `render_view_folded` does, drawing the actors and
+    /// subjects of cases as `roles` says.
+    pub fn render_view_with_roles(
+        &self,
+        view_name: &str,
+        ports: crate::document::RenderViewPorts,
+        show: &[&str],
+        depth: u32,
+        compartments: crate::document::RenderViewCompartments,
+        roles: crate::document::RenderViewRoles,
+    ) -> Result<crate::document::RenderedView, Error> {
+        self.connection.render_view_with_roles(
+            self.hash(),
+            view_name,
+            ports,
+            show,
+            depth,
+            compartments,
+            roles,
+        )
+    }
 
     /// Search every schedule of an action for a violated property, a deadlock, a
     /// failure or a divergent value, as `sysml -check-property` does.
@@ -250,6 +272,15 @@ impl Model {
     /// Export the lowered graph of an action or state machine as `graphs:1` JSON.
     pub fn export_graphs(&self, subject: &str) -> Result<crate::Graphs, Error> {
         self.connection.export_graphs(self.hash(), subject)
+    }
+
+    /// Imports an edited draw.io file of one of this model's views.
+    pub fn import_diagram(
+        &self,
+        drawio: &str,
+        options: &crate::DiagramImportOptions,
+    ) -> Result<crate::DiagramImportResult, Error> {
+        self.connection.import_diagram(self.hash(), drawio, options)
     }
 
     /// Sets the feature values data files assign into this model.
@@ -548,6 +579,16 @@ impl Model {
     ) -> Result<CalcResult, Error> {
         self.connection
             .calc(self.hash(), calc_id, arguments, engine)
+    }
+    /// Invoke a calculation under `options`.
+    pub fn calc_with(
+        &self,
+        calc_id: &str,
+        arguments: &[Value],
+        options: &CalcRunOptions,
+    ) -> Result<CalcResult, Error> {
+        self.connection
+            .calc_with(self.hash(), calc_id, arguments, options)
     }
     /// Run an analysis case.
     pub fn run_analysis(

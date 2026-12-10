@@ -366,159 +366,51 @@ expr:P__h__r_pvalue
     sysml:isComposite "false"^^xsd:boolean ;
     sysml:operator "." ;
     sysml:argument expr:P__h__r_pvalue_pa0 ;
-    sysml:ownedRelationship expr:P__h__r_pvalue_pin0_om, expr:P__h__r_pvalue_ptargetFeature, expr:P__h__r_pvalue_pout_om ;
-    sysml:ownedMembership expr:P__h__r_pvalue_pin0_om, expr:P__h__r_pvalue_ptargetFeature, expr:P__h__r_pvalue_pout_om ;
+    sysml:ownedRelationship expr:P__h__r_pvalue_pin0_om, expr:P__h__r_pvalue_ptargetFeature_om, expr:P__h__r_pvalue_pout_om ;
+    sysml:ownedMembership expr:P__h__r_pvalue_pin0_om, expr:P__h__r_pvalue_ptargetFeature_om, expr:P__h__r_pvalue_pout_om ;
     sysml:ownedFeatureMembership expr:P__h__r_pvalue_pin0_om, expr:P__h__r_pvalue_pout_om ;
     sysml:ownedFeature expr:P__h__r_pvalue_pin0, expr:P__h__r_pvalue_pout ;
     sysml:parameter expr:P__h__r_pvalue_pin0, expr:P__h__r_pvalue_pout ;
     sysml:input expr:P__h__r_pvalue_pin0 ;
-    sysml:targetFeature elmt:P__Node__next ;
+    sysml:targetFeature expr:P__h__r_pvalue_ptargetFeature ;
     sysml:result expr:P__h__r_pvalue_pout ;
     sysml:owner elmt:P__h__r ;
     sysml:owningRelationship expr:P__h__r_pvalue_om ;
     sysml:owningMembership expr:P__h__r_pvalue_om ;
-    json:ownedRelationship "[{\"@id\":\"P__h__r_pvalue_pin0_om\"},{\"@id\":\"P__h__r_pvalue_ptargetFeature\"},{\"@id\":\"P__h__r_pvalue_pout_om\"}]" ;
-    json:ownedMembership "[{\"@id\":\"P__h__r_pvalue_pin0_om\"},{\"@id\":\"P__h__r_pvalue_ptargetFeature\"},{\"@id\":\"P__h__r_pvalue_pout_om\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"P__h__r_pvalue_pin0_om\"},{\"@id\":\"P__h__r_pvalue_ptargetFeature_om\"},{\"@id\":\"P__h__r_pvalue_pout_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"P__h__r_pvalue_pin0_om\"},{\"@id\":\"P__h__r_pvalue_ptargetFeature_om\"},{\"@id\":\"P__h__r_pvalue_pout_om\"}]" ;
     json:ownedFeatureMembership "[{\"@id\":\"P__h__r_pvalue_pin0_om\"},{\"@id\":\"P__h__r_pvalue_pout_om\"}]" ;
     json:ownedFeature "[{\"@id\":\"P__h__r_pvalue_pin0\"},{\"@id\":\"P__h__r_pvalue_pout\"}]" ;
     json:parameter "[{\"@id\":\"P__h__r_pvalue_pin0\"},{\"@id\":\"P__h__r_pvalue_pout\"}]" .
 
 expr:P__h__r_pvalue_pa0
-    a sysml:FeatureChainExpression ;
-    sysx:sourceText "n.next" ;
+    a sysml:FeatureReferenceExpression ;
+    sysx:sourceText "n" ;
     sysml:elementId "P__h__r_pvalue_pa0" ;
     sysml:isComposite "false"^^xsd:boolean ;
-    sysml:operator "." ;
-    sysml:argument expr:P__h__r_pvalue_pa0_pa0 ;
-    sysml:ownedRelationship expr:P__h__r_pvalue_pa0_pin0_om, expr:P__h__r_pvalue_pa0_ptargetFeature, expr:P__h__r_pvalue_pa0_pout_om ;
-    sysml:ownedMembership expr:P__h__r_pvalue_pa0_pin0_om, expr:P__h__r_pvalue_pa0_ptargetFeature, expr:P__h__r_pvalue_pa0_pout_om ;
-    sysml:ownedFeatureMembership expr:P__h__r_pvalue_pa0_pin0_om, expr:P__h__r_pvalue_pa0_pout_om ;
-    sysml:ownedFeature expr:P__h__r_pvalue_pa0_pin0, expr:P__h__r_pvalue_pa0_pout ;
-    sysml:parameter expr:P__h__r_pvalue_pa0_pin0, expr:P__h__r_pvalue_pa0_pout ;
-    sysml:input expr:P__h__r_pvalue_pa0_pin0 ;
-    sysml:targetFeature elmt:P__Node__next ;
+    sysml:ownedRelationship expr:P__h__r_pvalue_pa0_preferent, expr:P__h__r_pvalue_pa0_pout_om ;
+    sysml:ownedMembership expr:P__h__r_pvalue_pa0_preferent, expr:P__h__r_pvalue_pa0_pout_om ;
+    sysml:referent elmt:P__n ;
+    sysml:ownedFeatureMembership expr:P__h__r_pvalue_pa0_pout_om ;
+    sysml:ownedFeature expr:P__h__r_pvalue_pa0_pout ;
+    sysml:parameter expr:P__h__r_pvalue_pa0_pout ;
     sysml:result expr:P__h__r_pvalue_pa0_pout ;
     sysml:owner expr:P__h__r_pvalue_pin0 ;
     sysml:owningRelationship expr:P__h__r_pvalue_pa0_om ;
     sysml:owningMembership expr:P__h__r_pvalue_pa0_om ;
-    json:ownedRelationship "[{\"@id\":\"P__h__r_pvalue_pa0_pin0_om\"},{\"@id\":\"P__h__r_pvalue_pa0_ptargetFeature\"},{\"@id\":\"P__h__r_pvalue_pa0_pout_om\"}]" ;
-    json:ownedMembership "[{\"@id\":\"P__h__r_pvalue_pa0_pin0_om\"},{\"@id\":\"P__h__r_pvalue_pa0_ptargetFeature\"},{\"@id\":\"P__h__r_pvalue_pa0_pout_om\"}]" ;
-    json:ownedFeatureMembership "[{\"@id\":\"P__h__r_pvalue_pa0_pin0_om\"},{\"@id\":\"P__h__r_pvalue_pa0_pout_om\"}]" ;
-    json:ownedFeature "[{\"@id\":\"P__h__r_pvalue_pa0_pin0\"},{\"@id\":\"P__h__r_pvalue_pa0_pout\"}]" ;
-    json:parameter "[{\"@id\":\"P__h__r_pvalue_pa0_pin0\"},{\"@id\":\"P__h__r_pvalue_pa0_pout\"}]" .
+    json:ownedRelationship "[{\"@id\":\"P__h__r_pvalue_pa0_preferent\"},{\"@id\":\"P__h__r_pvalue_pa0_pout_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"P__h__r_pvalue_pa0_preferent\"},{\"@id\":\"P__h__r_pvalue_pa0_pout_om\"}]" .
 
-expr:P__h__r_pvalue_pa0_pa0
-    a sysml:FeatureReferenceExpression ;
-    sysx:sourceText "n" ;
-    sysml:elementId "P__h__r_pvalue_pa0_pa0" ;
-    sysml:isComposite "false"^^xsd:boolean ;
-    sysml:ownedRelationship expr:P__h__r_pvalue_pa0_pa0_preferent, expr:P__h__r_pvalue_pa0_pa0_pout_om ;
-    sysml:ownedMembership expr:P__h__r_pvalue_pa0_pa0_preferent, expr:P__h__r_pvalue_pa0_pa0_pout_om ;
-    sysml:referent elmt:P__n ;
-    sysml:ownedFeatureMembership expr:P__h__r_pvalue_pa0_pa0_pout_om ;
-    sysml:ownedFeature expr:P__h__r_pvalue_pa0_pa0_pout ;
-    sysml:parameter expr:P__h__r_pvalue_pa0_pa0_pout ;
-    sysml:result expr:P__h__r_pvalue_pa0_pa0_pout ;
-    sysml:owner expr:P__h__r_pvalue_pa0_pin0 ;
-    sysml:owningRelationship expr:P__h__r_pvalue_pa0_pa0_om ;
-    sysml:owningMembership expr:P__h__r_pvalue_pa0_pa0_om ;
-    json:ownedRelationship "[{\"@id\":\"P__h__r_pvalue_pa0_pa0_preferent\"},{\"@id\":\"P__h__r_pvalue_pa0_pa0_pout_om\"}]" ;
-    json:ownedMembership "[{\"@id\":\"P__h__r_pvalue_pa0_pa0_preferent\"},{\"@id\":\"P__h__r_pvalue_pa0_pa0_pout_om\"}]" .
-
-expr:P__h__r_pvalue_pa0_pa0_preferent
+expr:P__h__r_pvalue_pa0_preferent
     a sysml:Membership ;
-    sysml:elementId "P__h__r_pvalue_pa0_pa0_preferent" ;
+    sysml:elementId "P__h__r_pvalue_pa0_preferent" ;
     sysml:memberElement elmt:P__n ;
-    sysml:owner expr:P__h__r_pvalue_pa0_pa0 ;
-    sysml:owningRelatedElement expr:P__h__r_pvalue_pa0_pa0 ;
-    sysml:source expr:P__h__r_pvalue_pa0_pa0 ;
+    sysml:owner expr:P__h__r_pvalue_pa0 ;
+    sysml:owningRelatedElement expr:P__h__r_pvalue_pa0 ;
+    sysml:source expr:P__h__r_pvalue_pa0 ;
     sysml:target elmt:P__n ;
-    sysml:relatedElement expr:P__h__r_pvalue_pa0_pa0, elmt:P__n ;
-    json:relatedElement "[{\"@id\":\"P__h__r_pvalue_pa0_pa0\"},{\"@id\":\"P__n\"}]" .
-
-expr:P__h__r_pvalue_pa0_pa0_pout
-    a sysml:Feature ;
-    sysml:isComposite "false"^^xsd:boolean ;
-    sysml:elementId "P__h__r_pvalue_pa0_pa0_pout" ;
-    sysml:direction "out" ;
-    sysml:owner expr:P__h__r_pvalue_pa0_pa0 ;
-    sysml:owningRelationship expr:P__h__r_pvalue_pa0_pa0_pout_om ;
-    sysml:owningMembership expr:P__h__r_pvalue_pa0_pa0_pout_om ;
-    sysml:name "result" .
-
-expr:P__h__r_pvalue_pa0_pa0_pout_om
-    a sysml:ReturnParameterMembership ;
-    sysml:elementId "P__h__r_pvalue_pa0_pa0_pout_om" ;
-    sysml:owner expr:P__h__r_pvalue_pa0_pa0 ;
-    sysml:memberElement expr:P__h__r_pvalue_pa0_pa0_pout ;
-    sysml:ownedMemberElement expr:P__h__r_pvalue_pa0_pa0_pout ;
-    sysml:ownedRelatedElement expr:P__h__r_pvalue_pa0_pa0_pout ;
-    sysml:owningRelatedElement expr:P__h__r_pvalue_pa0_pa0 ;
-    sysml:membershipOwningNamespace expr:P__h__r_pvalue_pa0_pa0 ;
-    sysml:source expr:P__h__r_pvalue_pa0_pa0 ;
-    sysml:target expr:P__h__r_pvalue_pa0_pa0_pout ;
-    sysml:relatedElement expr:P__h__r_pvalue_pa0_pa0, expr:P__h__r_pvalue_pa0_pa0_pout ;
-    sysml:ownedMemberFeature expr:P__h__r_pvalue_pa0_pa0_pout ;
-    sysml:ownedMemberParameter expr:P__h__r_pvalue_pa0_pa0_pout ;
-    sysml:memberName "result" ;
-    json:relatedElement "[{\"@id\":\"P__h__r_pvalue_pa0_pa0\"},{\"@id\":\"P__h__r_pvalue_pa0_pa0_pout\"}]" .
-
-expr:P__h__r_pvalue_pa0_pin0
-    a sysml:Feature ;
-    sysml:isComposite "false"^^xsd:boolean ;
-    sysml:elementId "P__h__r_pvalue_pa0_pin0" ;
-    sysml:direction "in" ;
-    sysml:owner expr:P__h__r_pvalue_pa0 ;
-    sysml:owningRelationship expr:P__h__r_pvalue_pa0_pin0_om ;
-    sysml:owningMembership expr:P__h__r_pvalue_pa0_pin0_om ;
-    sysml:ownedRelationship expr:P__h__r_pvalue_pa0_pa0_om ;
-    sysml:ownedMembership expr:P__h__r_pvalue_pa0_pa0_om ;
-    sysml:name "source" .
-
-expr:P__h__r_pvalue_pa0_pin0_om
-    a sysml:ParameterMembership ;
-    sysml:elementId "P__h__r_pvalue_pa0_pin0_om" ;
-    sysml:owner expr:P__h__r_pvalue_pa0 ;
-    sysml:memberElement expr:P__h__r_pvalue_pa0_pin0 ;
-    sysml:ownedMemberElement expr:P__h__r_pvalue_pa0_pin0 ;
-    sysml:ownedRelatedElement expr:P__h__r_pvalue_pa0_pin0 ;
-    sysml:owningRelatedElement expr:P__h__r_pvalue_pa0 ;
-    sysml:membershipOwningNamespace expr:P__h__r_pvalue_pa0 ;
-    sysml:source expr:P__h__r_pvalue_pa0 ;
-    sysml:target expr:P__h__r_pvalue_pa0_pin0 ;
-    sysml:relatedElement expr:P__h__r_pvalue_pa0, expr:P__h__r_pvalue_pa0_pin0 ;
-    sysml:visibility "private" ;
-    sysml:ownedMemberFeature expr:P__h__r_pvalue_pa0_pin0 ;
-    sysml:ownedMemberParameter expr:P__h__r_pvalue_pa0_pin0 ;
-    sysml:memberName "source" ;
-    json:relatedElement "[{\"@id\":\"P__h__r_pvalue_pa0\"},{\"@id\":\"P__h__r_pvalue_pa0_pin0\"}]" .
-
-expr:P__h__r_pvalue_pa0_pa0_om
-    a sysml:FeatureValue ;
-    sysml:elementId "P__h__r_pvalue_pa0_pa0_om" ;
-    sysml:owner expr:P__h__r_pvalue_pa0_pin0 ;
-    sysml:memberElement expr:P__h__r_pvalue_pa0_pa0 ;
-    sysml:ownedMemberElement expr:P__h__r_pvalue_pa0_pa0 ;
-    sysml:ownedRelatedElement expr:P__h__r_pvalue_pa0_pa0 ;
-    sysml:owningRelatedElement expr:P__h__r_pvalue_pa0_pin0 ;
-    sysml:membershipOwningNamespace expr:P__h__r_pvalue_pa0_pin0 ;
-    sysml:source expr:P__h__r_pvalue_pa0_pin0 ;
-    sysml:target expr:P__h__r_pvalue_pa0_pa0 ;
-    sysml:relatedElement expr:P__h__r_pvalue_pa0_pin0, expr:P__h__r_pvalue_pa0_pa0 ;
-    sysml:featureWithValue expr:P__h__r_pvalue_pa0_pin0 ;
-    sysml:value expr:P__h__r_pvalue_pa0_pa0 ;
-    json:relatedElement "[{\"@id\":\"P__h__r_pvalue_pa0_pin0\"},{\"@id\":\"P__h__r_pvalue_pa0_pa0\"}]" .
-
-expr:P__h__r_pvalue_pa0_ptargetFeature
-    a sysml:Membership ;
-    sysml:elementId "P__h__r_pvalue_pa0_ptargetFeature" ;
-    sysml:memberElement elmt:P__Node__next ;
-    sysml:owner expr:P__h__r_pvalue_pa0 ;
-    sysml:owningRelatedElement expr:P__h__r_pvalue_pa0 ;
-    sysml:source expr:P__h__r_pvalue_pa0 ;
-    sysml:target elmt:P__Node__next ;
-    sysml:relatedElement expr:P__h__r_pvalue_pa0, elmt:P__Node__next ;
-    json:relatedElement "[{\"@id\":\"P__h__r_pvalue_pa0\"},{\"@id\":\"P__Node__next\"}]" .
+    sysml:relatedElement expr:P__h__r_pvalue_pa0, elmt:P__n ;
+    json:relatedElement "[{\"@id\":\"P__h__r_pvalue_pa0\"},{\"@id\":\"P__n\"}]" .
 
 expr:P__h__r_pvalue_pa0_pout
     a sysml:Feature ;
@@ -594,15 +486,55 @@ expr:P__h__r_pvalue_pa0_om
     json:relatedElement "[{\"@id\":\"P__h__r_pvalue_pin0\"},{\"@id\":\"P__h__r_pvalue_pa0\"}]" .
 
 expr:P__h__r_pvalue_ptargetFeature
-    a sysml:Membership ;
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
     sysml:elementId "P__h__r_pvalue_ptargetFeature" ;
-    sysml:memberElement elmt:P__Node__next ;
+    sysml:ownedFeatureChaining expr:P__h__r_pvalue_ptargetFeature_pfc0, expr:P__h__r_pvalue_ptargetFeature_pfc1 ;
+    sysml:ownedRelationship expr:P__h__r_pvalue_ptargetFeature_pfc0, expr:P__h__r_pvalue_ptargetFeature_pfc1 ;
+    sysml:chainingFeature elmt:P__Node__next ;
     sysml:owner expr:P__h__r_pvalue ;
-    sysml:owningRelatedElement expr:P__h__r_pvalue ;
-    sysml:source expr:P__h__r_pvalue ;
+    sysml:owningRelationship expr:P__h__r_pvalue_ptargetFeature_om ;
+    sysml:owningMembership expr:P__h__r_pvalue_ptargetFeature_om ;
+    json:ownedFeatureChaining "[{\"@id\":\"P__h__r_pvalue_ptargetFeature_pfc0\"},{\"@id\":\"P__h__r_pvalue_ptargetFeature_pfc1\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"P__h__r_pvalue_ptargetFeature_pfc0\"},{\"@id\":\"P__h__r_pvalue_ptargetFeature_pfc1\"}]" .
+
+expr:P__h__r_pvalue_ptargetFeature_pfc0
+    a sysml:FeatureChaining ;
+    sysml:elementId "P__h__r_pvalue_ptargetFeature_pfc0" ;
+    sysml:featureChained expr:P__h__r_pvalue_ptargetFeature ;
+    sysml:source expr:P__h__r_pvalue_ptargetFeature ;
+    sysml:owningRelatedElement expr:P__h__r_pvalue_ptargetFeature ;
+    sysml:chainingFeature elmt:P__Node__next ;
     sysml:target elmt:P__Node__next ;
-    sysml:relatedElement expr:P__h__r_pvalue, elmt:P__Node__next ;
-    json:relatedElement "[{\"@id\":\"P__h__r_pvalue\"},{\"@id\":\"P__Node__next\"}]" .
+    sysml:owner expr:P__h__r_pvalue_ptargetFeature ;
+    sysml:relatedElement expr:P__h__r_pvalue_ptargetFeature, elmt:P__Node__next ;
+    json:relatedElement "[{\"@id\":\"P__h__r_pvalue_ptargetFeature\"},{\"@id\":\"P__Node__next\"}]" .
+
+expr:P__h__r_pvalue_ptargetFeature_pfc1
+    a sysml:FeatureChaining ;
+    sysml:elementId "P__h__r_pvalue_ptargetFeature_pfc1" ;
+    sysml:featureChained expr:P__h__r_pvalue_ptargetFeature ;
+    sysml:source expr:P__h__r_pvalue_ptargetFeature ;
+    sysml:owningRelatedElement expr:P__h__r_pvalue_ptargetFeature ;
+    sysml:chainingFeature elmt:P__Node__next ;
+    sysml:target elmt:P__Node__next ;
+    sysml:owner expr:P__h__r_pvalue_ptargetFeature ;
+    sysml:relatedElement expr:P__h__r_pvalue_ptargetFeature, elmt:P__Node__next ;
+    json:relatedElement "[{\"@id\":\"P__h__r_pvalue_ptargetFeature\"},{\"@id\":\"P__Node__next\"}]" .
+
+expr:P__h__r_pvalue_ptargetFeature_om
+    a sysml:OwningMembership ;
+    sysml:elementId "P__h__r_pvalue_ptargetFeature_om" ;
+    sysml:owner expr:P__h__r_pvalue ;
+    sysml:memberElement expr:P__h__r_pvalue_ptargetFeature ;
+    sysml:ownedMemberElement expr:P__h__r_pvalue_ptargetFeature ;
+    sysml:ownedRelatedElement expr:P__h__r_pvalue_ptargetFeature ;
+    sysml:owningRelatedElement expr:P__h__r_pvalue ;
+    sysml:membershipOwningNamespace expr:P__h__r_pvalue ;
+    sysml:source expr:P__h__r_pvalue ;
+    sysml:target expr:P__h__r_pvalue_ptargetFeature ;
+    sysml:relatedElement expr:P__h__r_pvalue, expr:P__h__r_pvalue_ptargetFeature ;
+    json:relatedElement "[{\"@id\":\"P__h__r_pvalue\"},{\"@id\":\"P__h__r_pvalue_ptargetFeature\"}]" .
 
 expr:P__h__r_pvalue_pout
     a sysml:Feature ;

@@ -231,11 +231,11 @@ func (s *Session) debugReport(lines []string) DebugReport {
 		report.PausedAt = exec.PausedAt()
 		report.Breakpoints = exec.Breakpoints()
 		for _, tok := range exec.Tokens() {
-			t := TokenReport{ID: tok.ID, Node: nodeLabel(tok.Node())}
+			t := TokenReport{ID: tok.ID, Node: tokenLabel(tok)}
 			if awaiting := exec.Awaiting(tok); len(awaiting) > 0 {
-				t.ArrivedFrom = nodeLabel(tok.Via.Source)
+				t.ArrivedFrom = sourceLabel(tok, tok.Via)
 				for _, edge := range awaiting {
-					t.Awaiting = append(t.Awaiting, nodeLabel(edge.Source))
+					t.Awaiting = append(t.Awaiting, sourceLabel(tok, edge))
 				}
 			}
 			report.Tokens = append(report.Tokens, t)
@@ -247,8 +247,8 @@ func (s *Session) debugReport(lines []string) DebugReport {
 		report.Kind, report.Name, report.Qualified, report.Performer = "state", st.name, st.fqn, st.selfFQN
 		report.State, report.Ended = exec.State().String(), exec.State().Ended()
 		report.CurrentState = currentStateName(exec)
-		for _, state := range exec.ActiveStates() {
-			name := state.Name
+		for _, state := range exec.ActiveStateIDs() {
+			name := exec.StateName(state)
 			if name == "" {
 				name = "<anonymous>"
 			}
@@ -262,9 +262,9 @@ func (s *Session) debugReport(lines []string) DebugReport {
 			}
 		}
 		report.SuspendReason = exec.SuspendReason()
-		for _, node := range exec.StateStack() {
-			if node.Name != "" {
-				report.StateStack = append(report.StateStack, node.Name)
+		for _, state := range exec.StateStackIDs() {
+			if name := exec.StateName(state); name != "" {
+				report.StateStack = append(report.StateStack, name)
 			}
 		}
 		report.StateData = namedValues(st.contextOf(), exec.StateData())

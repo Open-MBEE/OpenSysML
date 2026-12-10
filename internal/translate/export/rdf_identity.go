@@ -348,7 +348,7 @@ func (f *identityFacts) libraryElement(sym *symbols.Symbol) (string, bool) {
 	if _, declared := f.byNode[sym.Decl]; declared || !f.res.Index().Library(sym) {
 		return "", false
 	}
-	info, ok := identity.Of(f.model, f.res, sym)
+	info, ok := identity.OfOver(f.catalog, f.model, f.res, sym)
 	if !ok || !info.Fixed() || !sym.Named() {
 		return "", false
 	}

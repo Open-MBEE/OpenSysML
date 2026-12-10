@@ -16,6 +16,7 @@ type renderViewOptions struct {
 	show         []string
 	depth        int
 	compartments string
+	roles        string
 	form         string
 	palette      string
 	style        string
@@ -233,6 +234,8 @@ type RenderGeometry struct {
 	HasSize   bool
 	Collapsed bool
 	Unplaced  bool
+
+	KeywordHidden bool
 }
 
 // RenderCanvas is the optional canvas bounds for a view.
@@ -243,7 +246,8 @@ type RenderCanvas struct {
 	HasSize bool
 }
 
-// RenderStyle is a rendered node or edge's optional style.
+// RenderStyle is a rendered node or edge's optional style; LineWidth is the
+// thickness of its outline or line in points, 0 when unstated.
 type RenderStyle struct {
 	Fill     string
 	Line     string
@@ -252,6 +256,8 @@ type RenderStyle struct {
 	FontSize float64
 	Bold     bool
 	Italic   bool
+
+	LineWidth float64
 }
 
 // RenderPoint is a point on an edge route.
@@ -280,8 +286,14 @@ type RenderNote struct {
 	Origin   *Span
 }
 
-// RenderView renders a named view as data, shaped by WithFullPorts, WithShow, WithDepth
-// and WithCompartments; WithForm also writes it as text, under the writer's options.
+// WithRoles draws the actors and subjects of cases "separate" (the default, a node for each role of each case) or
+// "shared" (those with the same name and type in several cases as one node), which requires CapabilityRenderViewRoles.
+func WithRoles(drawing string) RenderViewOption {
+	return func(options *renderViewOptions) { options.roles = drawing }
+}
+
+// RenderView renders a named view as data, shaped by WithFullPorts, WithShow, WithDepth,
+// WithCompartments and WithRoles; WithForm also writes it as text, under the writer's options.
 func (c *client) RenderView(ctx context.Context, model *Model, viewName string, opts ...RenderViewOption) (*RenderedView, error) {
 	hash, done, err := c.call(model)
 	if err != nil {
@@ -297,6 +309,12 @@ func (c *client) RenderView(ctx context.Context, model *Model, viewName string, 
 	}
 	if options.written() {
 		if err := c.requireCapabilities(ctx, CapabilityRenderViewForm); err != nil {
+			return nil, err
+		}
+	}
+	// A service older than the field would answer every role as its own node.
+	if options.roles != "" && options.roles != "separate" {
+		if err := c.requireCapabilities(ctx, CapabilityRenderViewRoles); err != nil {
 			return nil, err
 		}
 	}
@@ -316,6 +334,7 @@ func (c *client) RenderView(ctx context.Context, model *Model, viewName string, 
 		Show:         append([]string(nil), options.show...),
 		Depth:        int32(options.depth),
 		Compartments: options.compartments,
+		Roles:        options.roles,
 		Form:         options.form,
 		Palette:      options.palette,
 		Style:        options.style,
@@ -354,6 +373,7 @@ func renderedViewFromProto(response *pb.RenderViewResponse) *RenderedView {
 			converted.Geometry = &RenderGeometry{
 				X: node.Geometry.X, Y: node.Geometry.Y, Width: node.Geometry.Width, Height: node.Geometry.Height,
 				HasSize: node.Geometry.HasSize, Collapsed: node.Geometry.Collapsed, Unplaced: node.Geometry.Unplaced,
+				KeywordHidden: node.Geometry.KeywordHidden,
 			}
 		}
 		converted.Style = renderStyleFromProto(node.Style)
@@ -401,7 +421,7 @@ func renderStyleFromProto(style *pb.RenderStyle) *RenderStyle {
 	}
 	return &RenderStyle{
 		Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font, FontSize: style.FontSize,
-		Bold: style.Bold, Italic: style.Italic,
+		Bold: style.Bold, Italic: style.Italic, LineWidth: style.LineWidth,
 	}
 }
 

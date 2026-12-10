@@ -11,6 +11,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/protoconv"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
@@ -19,6 +20,19 @@ import (
 // the response carries every output with the verdict of each objective and
 // assertion (SysML 7.22).
 func (s *Service) RunAnalysis(ctx context.Context, req *pb.RunAnalysisRequest) (*pb.RunAnalysisResponse, error) {
+	unitSystem, err := s.unitSystemOf(req.UnitSystem)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := s.runAnalysis(ctx, req, unitSystem)
+	if resp != nil {
+		resp.UnitSystem = string(unitSystem)
+	}
+	return resp, err
+}
+
+// runAnalysis answers RunAnalysis, reporting computed quantities in unitSystem.
+func (s *Service) runAnalysis(ctx context.Context, req *pb.RunAnalysisRequest, unitSystem semantics.UnitSystem) (*pb.RunAnalysisResponse, error) {
 	schedule, err := s.schedulePolicy(req.Schedule)
 	if err != nil {
 		return nil, err
@@ -31,6 +45,7 @@ func (s *Service) RunAnalysis(ctx context.Context, req *pb.RunAnalysisRequest) (
 		return nil, err
 	}
 	defer v.release()
+	defer reportIn(v.runtime, unitSystem)()
 	policy, explores := analysis.Explores(v.engine, schedule)
 	if req.ToolDryRun && explores {
 		return nil, statusError(connect.CodeInvalidArgument, "a tool dry run previews one run of the case; it is unavailable under an explore schedule or engine")
@@ -48,13 +63,15 @@ func (s *Service) RunAnalysis(ctx context.Context, req *pb.RunAnalysisRequest) (
 	}
 
 	if explores {
-		return s.exploreAnalysis(ctx, policy, v, req, sym)
+		return s.exploreAnalysis(ctx, policy, v, req, sym, unitSystem)
 	}
 	// A case naming no subject runs over the objects the model holds, a type-owned
 	// one as a feature of the object of its type held, as the REPL's %analysis does.
 	if on, unlock := v.overHeld(ctx, args.Subject); on != v {
 		defer unlock()
 		v = on
+		// The held runtime outlives the request, so it reports in the system only until then.
+		defer reportIn(v.runtime, unitSystem)()
 		// Read again on the runtime the run is made on, as an explored run reads them.
 		if args, resp, err = v.analysisArgs(req); resp != nil || err != nil {
 			return resp, err
@@ -236,8 +253,10 @@ func (v *verifyContext) runCase(ctx context.Context, sym *symbols.Symbol, args r
 
 // exploreAnalysis runs the case once per linearization on a context of its own
 // and answers every distinct outcome of outputs and verdicts.
-func (s *Service) exploreAnalysis(ctx context.Context, schedule runtime.SchedulePolicy, v *verifyContext, req *pb.RunAnalysisRequest, sym *symbols.Symbol) (*pb.RunAnalysisResponse, error) {
+func (s *Service) exploreAnalysis(ctx context.Context, schedule runtime.SchedulePolicy, v *verifyContext, req *pb.RunAnalysisRequest, sym *symbols.Symbol, unitSystem semantics.UnitSystem) (*pb.RunAnalysisResponse, error) {
 	x, err := s.explore(ctx, v.cached.Index.GetFQN(sym), schedule, v.engine, v.cached, func(rt *runtime.Context) (runtime.Outcome, error) {
+		// The run's own context spells its outcome, so it reports in the request's system.
+		reportIn(rt, unitSystem)
 		fresh := v.on(rt)
 		args, resp, err := fresh.analysisArgs(req)
 		if err != nil {

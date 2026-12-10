@@ -147,6 +147,10 @@ service SysMLService {
   // values without changing the model. Reported as the "import_data" capability.
   rpc ImportData(ImportDataRequest) returns (ImportDataResponse);
 
+  // Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+  // dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
+  rpc ImportDiagram(ImportDiagramRequest) returns (ImportDiagramResponse);
+
   // Run every configuration a SysML v1 tool's results sidecar indexes, as
   // `sysml -compare-results` does, and table the tool's and OpenSysML's min,
   // mean, p50, p90 and max of each observable with their relative difference.
@@ -465,6 +469,9 @@ message EvaluateCalcRequest {
   repeated Value arguments = 3;
   // The engine the calculation is put to; see VerifyConstraintRequest.engine.
   string engine = 4;
+  // optional: "si" or "us-customary", the unit system computed quantities are reported
+  // in, as EvaluateRequest.unit_system; any other name is INVALID_ARGUMENT. Capability "unit_system".
+  string unit_system = 5;
 }
 
 // EvaluateCalcResponse carries what the calculation computed.
@@ -484,6 +491,9 @@ message EvaluateCalcResponse {
   string engine = 6;
   string strength = 7;
   repeated Bound bounds = 8;
+  // The unit system the run reported its computed quantities in, as the request named
+  // it; empty when it named none.
+  string unit_system = 9;
 }
 
 // CalcOutput is one output feature a calc usage computed.
@@ -549,6 +559,9 @@ message RunAnalysisRequest {
   // A run that reaches no tool call reports that in `error`. Refused under an
   // explore schedule or engine (INVALID_ARGUMENT).
   bool tool_dry_run = 8;
+  // optional: "si" or "us-customary", the unit system computed quantities are reported
+  // in, as EvaluateRequest.unit_system; any other name is INVALID_ARGUMENT. Capability "unit_system".
+  string unit_system = 9;
 }
 
 // ToolDryRun is what one external tool call would be given, composed without
@@ -658,6 +671,9 @@ message RunAnalysisResponse {
   // call: what the tool would have been given. The run's outputs, verdicts and
   // instances are then empty, nothing of it having been kept.
   ToolDryRun tool_dry_run = 14;
+  // The unit system the run reported its computed quantities in, as the request named
+  // it; empty when it named none.
+  string unit_system = 15;
 }
 
 // ProbabilityRange is the model-draw probability of an outcome, bounded by the
@@ -1048,6 +1064,14 @@ message GetSymbolRequest {
   // Id of the type the symbol is read as a feature of: metadata["direction"] is then relative to
   // it (KerML Type::directionOf), reversed by a conjugation; capability "symbol_member_direction".
   string member_of = 6;
+  // Metamodel properties to derive for the symbol, by specification name ("sourceFeature"), answered in
+  // SymbolInfo.properties as GetElementProperties answers them. None named derives none; capability "symbol_derived_reads".
+  repeated string properties = 7;
+  // Derive `properties` over the model with its implied relationships included, as
+  // GetElementPropertiesRequest.include_implied does; capability "element_properties_implied".
+  bool include_implied = 8;
+  // Report SymbolInfo.all_supertypes, the closure of the symbol's supertypes; capability "symbol_derived_reads".
+  bool all_supertypes = 9;
 }
 
 // LookupKind states what the one string naming an element is, as the SysML v2 API keeps
@@ -1067,6 +1091,9 @@ enum LookupKind {
 message SymbolResponse {
   SymbolInfo symbol = 1;
   string error = 2;
+  // The model's documents the derived `properties` leave out, each with why, as
+  // GetElementPropertiesResponse.excluded_documents; empty when no property was asked for.
+  repeated ExcludedDocument excluded_documents = 3;
 }
 
 // GetElementPropertiesRequest names one element of a parsed model and the
@@ -1185,6 +1212,9 @@ message EvaluateRequest {
   // optional: FQN to instantiate and evaluate against, so a feature reads that
   // object's value rather than the declared default (as %eval after %instantiate)
   string subject_symbol_id = 4;
+  // optional: "si" or "us-customary", the unit system computed quantities are reported
+  // in; any other name is INVALID_ARGUMENT. Capability "unit_system".
+  string unit_system = 5;
 }
 
 // EvaluateResponse contains evaluation result
@@ -1192,6 +1222,9 @@ message EvaluateResponse {
   Value result = 1;
   string error = 2;              // non-empty if evaluation failed
   repeated Diagnostic diagnostics = 3;
+  // The unit system the result was computed under, as the request named it;
+  // empty when it named none.
+  string unit_system = 4;
 }
 
 // Instance represents a runtime instance of a part/usage
@@ -1395,6 +1428,9 @@ message ExecuteActionRequest {
   // are. Posted to the object performer_symbol_id names, as `%send` posts to
   // one: INVALID_ARGUMENT without it.
   repeated string events = 11;
+  // optional: "si" or "us-customary", the unit system computed quantities are reported
+  // in, as EvaluateRequest.unit_system; any other name is INVALID_ARGUMENT. Capability "unit_system".
+  string unit_system = 12;
 }
 
 // ExecuteActionResponse contains action execution results
@@ -1428,6 +1464,9 @@ message ExecuteActionResponse {
   repeated DocumentEvent trace = 9;
   // How many of the oldest records the service's held-events bound discarded.
   int32 trace_dropped = 10;
+  // The unit system the run reported its computed quantities in, as the request named
+  // it; empty when it named none.
+  string unit_system = 11;
 }
 
 // ExecuteStateRequest requests state machine execution
@@ -2204,6 +2243,66 @@ message SymbolInfo {
   // Ids of the metadata usages annotating the element: its own prefix and body
   // ones, then the `about` ones written elsewhere, which child_ids leaves out.
   repeated string annotating_metadata_ids = 13;
+  // Fields 14 to 26 are what the declaration writes, reported with the "symbol_written_facts" capability.
+  // Element::shortName; empty when the element has none.
+  string short_name = 14;
+  // Id of Element::owner, as SymbolInfo.id spells it; empty for a document's top-level element,
+  // whose owner is the document's root namespace, which GetSymbol does not read.
+  string owner_id = 15;
+  // The element's metaclass ("ExhibitStateUsage"), which `kind` does not always tell apart; empty when unknown.
+  string metaclass = 16;
+  // OccurrenceDefinition::isIndividual or OccurrenceUsage::isIndividual; unset for any other element.
+  optional bool is_individual = 17;
+  // Feature::isComposite; unset for an element that is not a feature.
+  optional bool is_composite = 18;
+  // Usage::isReference; unset for an element that is not a usage.
+  optional bool is_reference = 19;
+  // Feature::isEnd, whatever the feature's kind; unset for an element that is not a feature.
+  optional bool is_end = 20;
+  // The value the feature's declaration writes (KerML FeatureValue); unset when it writes none.
+  FeatureValueInfo value = 21;
+  // Element::documentation: the `doc` elements the element owns, in declaration order.
+  repeated AnnotationInfo documentation = 22;
+  // The comments the element owns that annotate it, in declaration order. A `comment about` written
+  // elsewhere is not listed: it names what it annotates in its own annotated_element_ids.
+  repeated AnnotationInfo comments = 23;
+  // Element::textualRepresentation: the `rep` elements the element owns, in declaration order.
+  repeated AnnotationInfo textual_representations = 24;
+  // AnnotatingElement::annotatedElement of a comment, documentation, textual representation or
+  // metadata usage: the ids its `about` clause names, else its owner's. Empty for any other element.
+  repeated string annotated_element_ids = 25;
+  // Whether the element is an annotating element, so an empty annotated_element_ids is an answer.
+  bool annotating = 26;
+  // One entry per GetSymbolRequest.properties name, in request order, derived as GetElementProperties
+  // derives it; a property that cannot be read for this symbol says why in `unsupported`.
+  repeated ElementProperty properties = 27;
+  // Type::allSupertypes(): every direct and indirect supertype, implied ones included, breadth-first
+  // and without the element itself. Filled only when GetSymbolRequest.all_supertypes asks.
+  repeated TypeRef all_supertypes = 28;
+}
+
+// FeatureValueInfo is the value part of a feature's declaration (KerML 8.3.3.3.5 FeatureValue).
+message FeatureValueInfo {
+  // FeatureValue::isDefault: written with `default`, so a redefinition may replace it; unset, the value is bound.
+  bool is_default = 1;
+  // FeatureValue::isInitial: written with `:=`, so the value holds only at the start.
+  bool is_initial = 2;
+  // Id of the value expression (FeatureValue::value), which GetSymbol reads under
+  // LOOKUP_KIND_ELEMENT_ID; empty when the expression has no addressable element.
+  string expression_id = 3;
+}
+
+// AnnotationInfo is one comment, documentation or textual representation an element owns.
+message AnnotationInfo {
+  // The annotating element's id, as SymbolInfo.id spells it; empty when no id reaches it.
+  string id = 1;
+  // Comment::body or TextualRepresentation::body, exact as GetElementProperties' `body` reads it;
+  // empty when the notation cannot be read.
+  string body = 2;
+  // Comment::locale; empty when none is written.
+  string locale = 3;
+  // TextualRepresentation::language; empty for a comment or documentation.
+  string language = 4;
 }
 
 // MemberInfo is one member of an element, own or inherited.
@@ -3602,6 +3701,9 @@ message RenderViewRequest {
   // Where a graph form of a positioned view puts the nodes no layout places,
   // as -render-unplaced names them: "" or "omit" (the default), or "strip".
   string unplaced = 13;
+  // How the actors and subjects of cases are drawn, as -render-roles names them: "" or "separate" (the default, a node for each role of each case) or
+  // "shared" (those with the same name and type in several cases as one node associated with each); another is INVALID_ARGUMENT. Needs render_view_roles.
+  string roles = 14;
 }
 
 // RenderViewResponse carries all machine-readable fields of the rendering.
@@ -3725,6 +3827,8 @@ message RenderGeometry {
   bool collapsed = 6;
   // The layout places nothing (it only folds or hides): x and y carry no position.
   bool unplaced = 7;
+  // The node's Layout hides its keyword line (showKeyword = false): its name heads its box.
+  bool keyword_hidden = 8;
 }
 
 // RenderCanvas is the rendering's drawing surface.
@@ -3744,6 +3848,8 @@ message RenderStyle {
   double font_size = 5;
   bool bold = 6;
   bool italic = 7;
+  // The thickness of the outline, or of an edge's line, in points; 0 when unstated.
+  double line_width = 8;
 }
 
 // RenderPoint is a route waypoint on the rendering's canvas.
@@ -3859,6 +3965,77 @@ message ImportedValue {
   string redefines = 4;
   string where = 5;
   string description = 6;
+}
+
+// ImportDiagramRequest is the edited draw.io file and the model whose view it draws.
+message ImportDiagramRequest {
+  string model_hash = 1;
+  // The draw.io file's text, as RenderView form "drawio" wrote it and draw.io
+  // saved it, compressed or not.
+  string content = 2;
+  // The view to import when the file has several pages; empty for the one page's view.
+  string view = 3;
+  // Write the annotations beside the elements rather than in the view's body.
+  bool inline = 4;
+  // Report the edits the import would make and the notation they amount to,
+  // changing nothing: no model is parsed or cached, and the model hash is unset.
+  bool dry_run = 5;
+  // Accept every edited document in documents when the model has several;
+  // without it, a model of several documents is refused as ApplyEdits refuses it.
+  bool accept_documents = 6;
+  // Let the file author the model, as `sysml -import-structure` does: a shape or line drawn is declared and an element
+  // whose cells were deleted is deleted, never cascading. UNIMPLEMENTED without the import_diagram_structure capability.
+  bool structure = 7;
+}
+
+// ImportDiagramResponse is what the import made of the file, what it left
+// alone, and the model the edits made.
+message ImportDiagramResponse {
+  // The view the file draws, by qualified name.
+  string view = 1;
+  // The edits: the structural ones of an import with structure in the order they apply,
+  // then one per annotation changed or element renamed in file order; those of an
+  // import the model refuses too, none of which was made.
+  repeated DiagramEdit edits = 2;
+  // Elements the file names that the rendering lacks; their cells are not imported.
+  repeated string unmatched = 3;
+  // Ids of cells naming no element; nothing is created for them. With structure,
+  // the ones no shape or line was read from; one read and then refused is in notices.
+  repeated string unknown = 4;
+  // Elements whose cells the file lost; nothing is deleted for them. With structure,
+  // each is deleted or a notice says why it is kept, so none is listed unless the file's
+  // missing cells cannot be told from elements its export left out.
+  repeated string deleted = 5;
+  // Changes the file shows that no edit carries, a refused rename among them.
+  repeated string notices = 6;
+  // The edited documents, as ApplyEdits answers them; none when the file
+  // differs in nothing.
+  repeated EditedDocument documents = 7;
+  // The edited content of a one-document model.
+  string content = 8;
+  // The hash of the imported model, parsed and cached; the request's when the
+  // file differs in nothing, unset on a dry run.
+  string model_hash = 9;
+  // Why the import was refused, "" when it was made; the model is then unchanged.
+  string error = 10;
+  // The errors behind a refusal, as ApplyEdits answers them.
+  repeated Diagnostic diagnostics = 11;
+}
+
+// DiagramEdit is one edit a diagram import makes, from one cell of the file.
+message DiagramEdit {
+  // The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
+  // "Picture"; or "Rename"; or a structural edit: "add", "connect" or "delete".
+  string kind = 1;
+  // What the edit is about: the element's qualified name, an edge's ends, or
+  // "" for the page; a structural edit in words, as `sysml -import-structure` lists it.
+  string target = 2;
+  // The name a rename gives the element.
+  string new_name = 3;
+  // The cell's label, which names an element no qualified name reaches.
+  string label = 4;
+  // The id of the file's cell the edit comes from.
+  string cell = 5;
 }
 
 // CompareResultsRequest runs the configurations a tool's results sidecar indexes

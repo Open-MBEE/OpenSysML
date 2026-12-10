@@ -1,0 +1,4 @@
+{
+  "rpc": "ImportDiagram",
+  "view": "PlantViews::loopView"
+}

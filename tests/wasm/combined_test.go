@@ -409,6 +409,8 @@ func TestCombinedWireParity(t *testing.T) {
 		"symbol_member_direction",
 		"coordinate_frame_values",
 		"render_node_shape",
+		"symbol_written_facts",
+		"render_view_roles",
 	}
 	if info.Version != "combined-wire-test" {
 		t.Errorf("GetServerInfo version = %q", info.Version)

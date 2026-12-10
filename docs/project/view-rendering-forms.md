@@ -437,6 +437,65 @@ composition edge. An included reference draws its target once and joins it with 
 included case declared inline gets its own node and an include edge. Exposed containers with no
 case are reported rather than silently disappearing.
 
+### Shared case roles
+
+The notation draws each actor and each subject of each case as a node of its own (SysML v2
+§8.2.3.25): a role is a parameter of its case, so three use cases about one `myMachine : Definition`
+declare three subjects and draw three nodes. That is the default, `separate`, and it does not
+change. `view.Options.Roles` set to `shared` (`-render-roles shared`, `%render … roles=shared`, the
+`roles` field of the LSP, gRPC, sysml-engine and MCP requests and of every client) is the opt-in
+for a cleaner diagram: the actors that have the same name and the same type in several cases are
+drawn as one node, and so are the subjects that do, every case keeping its own association to
+that node.
+
+Two roles are drawn as one only when they agree on all three of kind, name and type. The type
+of a role is the set of declarations its typings resolve to, and two types are the same only when
+they are the same declaration: no name stands for a type, neither the one written, nor a qualified
+name, nor the name a heading draws. So `User` and an alias of it are one type, as are `Robot`
+imported, re-exported and qualified, and a type written twice is one; `User` in two packages is
+two types, as are a definition and a namesake that shadows it or that sits in an unnamed package
+beside or inside its own, a user definition and its library namesake, and a port definition and
+its conjugate, though both are headed with the one name. A role with several types is one with a
+role that has the same set, in any order.
+
+A role that declares a type is told by what it declares even when it also subsets something
+narrower, so `actor r : User` and `actor r : User :> erin` are one node though `erin` is an
+`Employee`, and neither is one with `actor r : Employee`. A role that declares none and only
+redefines has the type of the role it redefines, exactly as that role is told; it only redefines
+when the model gives it no other general, so one subsetting a feature by a clause or by the
+semantic metadata of a `#keyword` is not such a role. Any other role
+that declares none has the types KerML 1.0 §8.3.3.3 derives for it: those of what it subsets, so
+`actor user :> alice` and `actor user :> bob` are two nodes when `alice` and `bob` differ in type,
+`actor w : User` and `actor w :> alice` are one when `alice` is a `User`, and a role that redefines
+a role while subsetting something narrower has the narrower type; or, reaching none, the library
+type its kind gives it, so `actor r` and `actor r : Parts::Part` are one.
+
+A typing that resolves to no declaration is told by how it is written, and only on the role that
+writes it or that only redefines that role: two roles whose unresolved typings are written alike,
+beside the same resolved ones, are one node, and such a role is never one with a role whose
+typings all resolve or that has none. A `~` on a type that has no conjugate is told the same way,
+so `subject r : ~User` is not one with `subject r : User`. An actor and a
+subject of one name stay two nodes, as do roles whose names or types differ. An objective is
+never shared, nor an unnamed role, nor one drawn with ports, members or compartment rows of its
+own. Only the roles of cases are shared, in whichever kind draws them — a case diagram, a mixed
+one, or a `GeneralView` tree — and only those whose case the view draws: the subject and the actors
+of a requirement stay that requirement's. The node kept is the first in drawing order; it keeps
+that role's source origin, takes the first `Layout` position and style any of the merged roles has,
+and is marked inherited only when every one of them is. An edge or a note at a merged role moves
+to the node kept, and an edge the merged roles each had alike (the typing of each by the one
+definition, in a mixed rendering) is drawn once. A role that redefines the role of the case its
+own case specializes (`use case def C :> A { subject :>> m; }`) has that role's name and type, so
+the two are one node; the redefinition a tree draws between them would join that node to itself
+and is not drawn, and a note on it becomes a note on the node. A `Route` of an edge that moves is kept unless
+the role it ended at was placed elsewhere than the node kept, where its waypoints would lead to
+the place left. The node kept stays a node when a tree folds
+members into compartment rows (`compartments=most`), since a row of one case could not carry the
+associations of the others. A draw.io export records the drawing among
+its render options, and its import is read against the view rendered with that drawing, so a
+shared export edited in draw.io imports the edits made and nothing else. The merge is made on the rendering before any
+form is written, so every form, the diagram data and a document's diagrams agree. A run's drawing
+is unchanged.
+
 A mixed view puts several diagram traditions on one canvas and shares each model element's node:
 packages become containers, structures use the interconnection nodes and connectors, states and
 actions use their existing behavior renderers, and cases use the case renderer. Other definitions
@@ -711,7 +770,7 @@ digraph "VehicleViews::vehicleView" {
   drawn, and how they are named, is the `Options.Ports` display (`ports.go`: `PortsMinimal`,
   `PortsFull`, `portView`), the interconnection and mixed renderings (`Kind.SupportsPorts`); the node keeps
   every port, the form filtering what it draws. Under `minimal`, the default, a part draws the
-  pins an edge of the rendering ends at (`Edge.FromPort`/`Edge.ToPort`) and no other, each named
+  pins an edge of the rendering ends at (`Edge.FromPort`/`Edge.ToPort`) and the pins of the ports it declares itself (`Port.Kind`), and no other, each named
   alone: in DOT a plain node becomes a `shape=plain, style=solid` HTML table whose body cell is
   the part's box — a bordered inner table, rounded as the skin rounds, penned in the node's own
   colour, which an HTML table takes from its node, and filled by its own `bgcolor` (`boxFill`:
@@ -1660,7 +1719,9 @@ one model write byte-identical files. No draw.io is run to write it, and none is
 
 Every semantic cell — a node, a port, an edge — is wrapped in an `<object>` carrying the
 element's handle beside draw.io's own `label`: `kind`, the node's keyword (`part def`, `state`,
-`initial`, …) or the edge's kind; `view`, the view rendered; `render`, the options that decided
+`initial`, …) or the edge's kind; `view`, the view rendered; `palette`, the palette the cells were
+filled from when one was asked for, so an import diffs the file against that palette's rendering
+and takes none of its fills for a `Style`; `render`, the options that decided
 which elements the export draws (`depth=0`, and `include`, `ports`, `compartments`, `unplaced` and `show`
 when set), which an authoring import needs before it reads a missing cell as a deletion; `link`, the declaration's
 `file:line` when the element has one; and `fqn`, the declaration's qualified name, on a node, a
@@ -1680,7 +1741,7 @@ it.
 | Ports and pins | Small child cells on the owner's border, in-ports left, out-ports right, the rest spread along the top; an edge naming `FromPort`/`ToPort` attaches to the port cell |
 | Pseudostates | The UML template's shapes: `ellipse` filled for initial and junction, a ringed filled ellipse for final, a bar for fork and join, a rhombus for decision, choice and merge, a circle labelled `H` for history, `umlDestroy` (an ×) for terminate |
 | Edges | `edgeStyle=none` through the edge's waypoints, stated or routed (below), `edgeStyle=orthogonalEdgeStyle` for draw.io to route when it has none, with the §8.2.3 glyph per `EdgeKind` ([notation table](#notation-table), draw.io column): generalization (and subsetting, redefinition, typing) `endArrow=block;endFill=0`, composition `startArrow=diamondThin;startFill=1` and reference `startArrow=diamondThin;startFill=0` (the diamond at the owner), containment `startArrow=circlePlus`, a connection `endArrow=none;strokeWidth=3`, a binding a plain line, a flow `endArrow=block;endFill=1`, a succession `dashed=1;endArrow=open`, a transition `endArrow=open`, import, dependency, derive, refine, satisfy, verify, allocate and the rest `dashed=1;endArrow=open` with the stereotype as the label; `Label` is the edge's value, `FromLabel` and `ToLabel` child `edgeLabel` cells at each end |
-| Geometry | `mxGeometry x y width height` from `DiagramLayout::Layout`; a `Route` as `<Array as="points">` of `mxPoint`s; a `Style` as `fillColor`, `strokeColor`, `fontColor`, `fontFamily`, `fontSize` and `fontStyle` (1 bold, 2 italic, 3 both); a `Canvas` as the model's `pageWidth`/`pageHeight` in its unit |
+| Geometry | `mxGeometry x y width height` from `DiagramLayout::Layout`; a `Route` as `<Array as="points">` of `mxPoint`s; a `Style` as `fillColor`, `strokeColor`, `strokeWidth`, `fontColor`, `fontFamily`, `fontSize` and `fontStyle` (1 bold, 2 italic, 3 both); a `Canvas` as the model's `pageWidth`/`pageHeight` in its unit |
 | Notes | A `shape=note` cell holding the text and a dashed anchor edge to every subject the annotation is about (one box per annotation) |
 | Pictures | A `shape=image` cell with the image embedded the way draw.io stores one in a style, `image=data:<type>,<base64>`, for a local file or a declared data URL under the [trust rules](#optional-notation-elements) the SVG and document writers apply; a refused or remote picture is a notice |
 | Notices | Leading `<!-- not represented: … -->` comments, as the other forms list theirs in their comment syntax |
@@ -1800,7 +1861,8 @@ elements has is refused with the names there are.
 
 A draw.io file the form wrote can be edited in draw.io and read back: `sysml model.sysml
 -import-diagram view.drawio [-view <name>] [-dry-run]`, the LSP request `opensysml/importDiagram`,
-the MCP tool `import_diagram` and the VS Code command *Import layout from draw.io…* each render
+the MCP tool `import_diagram`, the gRPC call `ImportDiagram` (and each client library's method
+over it), the REPL and Jupyter command `%import-diagram` and the VS Code command *Import layout from draw.io…* each render
 the view the file names, export it again as the writer would, and compare the file with that
 export cell by cell. Only what differs becomes an edit, applied through the model editor as a
 drag in the diagram panel is: a moved, resized or collapsed node is a `Layout` (absolute
@@ -2039,6 +2101,7 @@ refuse D2:
 | CLI, REPL, LSP, documents | `-render-ports minimal\|full` on `-render` and `-render-all`; `%render <view> <form> [minimal\|full]` in any order with the palette and style; `"ports": "full"` on `opensysml/render`, the displays listed by the `openSysmlRenderPorts` capability; `Diagram::ports` in a document, carried as `view.Options.Ports` (`invalid-ports`, `unsupported-ports` errors) | [`docs/reference/cli.md`](../reference/cli.md#rendering-a-view), [`docs/reference/repl-commands.md`](../reference/repl-commands.md#rendering-a-view), [`docs/reference/lsp.md`](../reference/lsp.md), [`docs/manual/authoring.md`](../manual/authoring.md#diagrams) |
 | CLI, REPL, LSP | `-render-lines splines\|ortho\|polyline` on `-render` and `-render-all`; `%render <view> dot\|plantuml [splines\|ortho\|polyline]` in any order with the palette, style and port display, and `%viz --style ORTHOLINE\|POLYLINE`; `"lines": "ortho"` on `opensysml/render`, the routings listed by the `openSysmlRenderLines` capability; carried as `view.Options.Lines` (`UnknownLinesError`); `ortho` lays the DOT form out and routes it itself ([Edge routing](#edge-routing)), `OPENSYSML_DOT` naming the Graphviz `dot` it layers with | [`docs/reference/cli.md`](../reference/cli.md#rendering-a-view), [`docs/reference/repl-commands.md`](../reference/repl-commands.md#rendering-a-view), [`docs/reference/lsp.md`](../reference/lsp.md) |
 | CLI, REPL, LSP, gRPC, clients, documents | `-render-compartments positioned\|most\|ports` on `-render`, `-render-all`, `-render-document` and `-render-documents`; `%render <view> <form> compartments=<folding>`; `%viz --style COMPMOST\|COMPTREE`; `"compartments": "most"` on `opensysml/render`, the foldings listed by the `openSysmlRenderCompartments` capability; `compartments` on gRPC `RenderView`, whose rows carry their parent's `compartment`, and on the Python, Go, Rust and Node clients; carried as `view.Options.Compartments` (`UnknownCompartmentsError`) | [`docs/reference/cli.md`](../reference/cli.md#rendering-a-view), [`docs/reference/repl-commands.md`](../reference/repl-commands.md), [`docs/reference/lsp.md`](../reference/lsp.md) |
+| CLI, REPL, LSP, gRPC, MCP, clients, documents | `-render-roles separate\|shared` on `-render`, `-render-all`, `-render-document` and `-render-documents`; `%render <view> <form> roles=<drawing>`; `"roles": "shared"` on `opensysml/render`, the drawings listed by the `openSysmlRenderRoles` capability; `roles` on gRPC and sysml-engine `RenderView`, on the `render_view` and `render_model_view` MCP tools and on the Go, Python, Node, Rust, Java, .NET, Julia and MATLAB clients; carried as `view.Options.Roles` (`UnknownRolesError`). `separate`, the default, draws each actor and subject of each case as a node of its own, as the notation does; `shared` draws those with the same name and type in several cases as one node ([shared case roles](#shared-case-roles)) | [`docs/reference/cli.md`](../reference/cli.md#rendering-a-view), [`docs/reference/repl-commands.md`](../reference/repl-commands.md), [`docs/reference/lsp.md`](../reference/lsp.md), [`docs/reference/api.md`](../reference/api.md) |
 | VS Code | The diagram panel's **Style** list and `opensysml.diagram.style`: `pilot` draws the panel's SVG under this section's B&W rules, `cameo` asks the server for the [Cameo look](#the-cameo-style), a palette name fills its nodes from the `fill` and `border` the server returns | [`editors/vscode/README.md`](../../editors/vscode/README.md#the-diagram-panel) |
 | CLI, REPL, LSP, VS Code | A table or matrix view takes `csv` or `tsv` as well: `-render <view> -render-form csv\|tsv` (`-render-all` writes `.csv` or `.tsv` for each tabular view and skips every other view), `%render <view> csv\|tsv`, `"form": "csv"` or `"tsv"` on `opensysml/render`. Either is a header record of the columns, then a record per row, fields quoted as RFC 4180 quotes them; a notice is never inside the records: the CLI writes it to standard error, LSP returns it in the response, and `%render` lists it after a blank line | [`docs/reference/cli.md`](../reference/cli.md#rendering-a-view), [`docs/reference/repl-commands.md`](../reference/repl-commands.md#rendering-a-view), [`docs/reference/lsp.md`](../reference/lsp.md) |
 | Documents | `-render-document`/`-render-documents … -diagram-form mermaid\|dot\|plantuml\|d2`, `%render-document <name> mermaid\|dot\|plantuml\|d2`, `"diagramForm"` on `opensysml/renderDocument`: graph-shaped blocks use Mermaid, DOT, PlantUML or D2 source; HTML carries `data-palette` and `data-style`, and local Mermaid pictures are inlined before source is collected. PDF draws with the selected tool; absent optional DOT/PlantUML/D2 tools leave readable source under a notice, while a missing Mermaid CLI is an error. A `Diagram` block states what is drawn, not the notation; its palette and style apply where the selected form supports them | [`docs/manual/authoring.md`](../manual/authoring.md#diagrams), [`docs/manual/outputs.md`](../manual/outputs.md), [`docs/reference/environment.md`](../reference/environment.md) |

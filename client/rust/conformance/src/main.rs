@@ -14,11 +14,12 @@ use base64::prelude::*;
 use compare::{compare, label_instance_ids, status_matches};
 use normalize::normalize;
 use opensysml::{
-    wire, AnalysisOptions, Connection, ConvertOptions, ConvertSource, DocumentForm, DocumentValue,
-    EditError, ElementRead, Error, EvalOptions, ExploredResponse, FailureReason, IdForm, Language,
-    Layout, Lookup, MigrateOptions, MigrateSource, Model, ModelResponse, ParseOptions, Projection,
-    Query, RecordOptions, RenderViewPorts, RunOptions, RunsOptions, SourceDocument, SourcesOptions,
-    Status, SweepOptions, SweepRange, SymbolOptions, Value as SysmlValue, VerifyOptions,
+    wire, AnalysisOptions, CalcRunOptions, Connection, ConvertOptions, ConvertSource, DocumentForm,
+    DocumentValue, EditError, ElementRead, Error, EvalOptions, ExploredResponse, FailureReason,
+    IdForm, Language, Layout, Lookup, MigrateOptions, MigrateSource, Model, ModelResponse,
+    ParseOptions, Projection, Query, RecordOptions, RenderViewPorts, RunOptions, RunsOptions,
+    SourceDocument, SourcesOptions, Status, SweepOptions, SweepRange, SymbolOptions,
+    Value as SysmlValue, VerifyOptions,
 };
 use prost::Message;
 use prost_reflect::{DescriptorPool, DeserializeOptions, DynamicMessage, SerializeOptions};
@@ -424,6 +425,7 @@ impl Runner {
             "RenderView" => self.render_view(request),
             "ExportGraphs" => self.export_graphs(request),
             "ImportData" => self.import_data(request),
+            "ImportDiagram" => self.import_diagram(request),
             "CompareResults" => self.compare_results(request),
             "CheckBehavior" => self.check_behavior(request),
             "ExecuteAction" => self.execute_action(request),
@@ -519,6 +521,9 @@ impl Runner {
             include_library_members: bool_field(request, "include_library_members"),
             by_reported_id: !bool_field(request, "resolve_name"),
             lookup: lookup_of(enum_field(request, "lookup")),
+            properties: string_list_field(request, "properties"),
+            include_implied: bool_field(request, "include_implied"),
+            all_supertypes: bool_field(request, "all_supertypes"),
         };
         match self
             .model_for(&hash, model)
@@ -528,6 +533,14 @@ impl Runner {
                 let response = opensysml::wire::SymbolResponse {
                     symbol: Some(symbol.wire().clone()),
                     error: String::new(),
+                    excluded_documents: symbol
+                        .excluded_documents()
+                        .iter()
+                        .map(|d| opensysml::wire::ExcludedDocument {
+                            document: d.document.clone(),
+                            error: d.error.clone(),
+                        })
+                        .collect(),
                 };
                 Answer::Response(self.wire_json("sysml.SymbolResponse", &response))
             }
@@ -547,6 +560,7 @@ impl Runner {
         let options = EvalOptions {
             context: string_or_none(request, "context_symbol_id"),
             subject: string_or_none(request, "subject_symbol_id"),
+            unit_system: string_or_none(request, "unit_system"),
         };
         match self.model_for(&hash, model).evaluate(&expression, &options) {
             Ok(evaluation) => {
@@ -980,6 +994,39 @@ impl Runner {
         }
     }
 
+    fn import_diagram(&self, request: &DynamicMessage) -> Answer {
+        let request: wire::ImportDiagramRequest = match decode(request) {
+            Ok(request) => request,
+            Err(answer) => return answer,
+        };
+        let options = opensysml::DiagramImportOptions {
+            view: (!request.view.is_empty()).then(|| request.view.clone()),
+            inline: request.inline,
+            dry_run: request.dry_run,
+            accept_documents: request.accept_documents,
+            structure: request.structure,
+        };
+        match self
+            .connection
+            .import_diagram(&request.model_hash, &request.content, &options)
+        {
+            Ok(result) => {
+                Answer::Response(self.wire_json("sysml.ImportDiagramResponse", result.wire()))
+            }
+            Err(error) => match Failure::of(error, self.connection.capabilities()) {
+                Ok(failure) => Answer::Response(self.wire_json(
+                    "sysml.ImportDiagramResponse",
+                    &wire::ImportDiagramResponse {
+                        error: failure.error,
+                        diagnostics: failure.diagnostics,
+                        ..Default::default()
+                    },
+                )),
+                Err(answer) => answer,
+            },
+        }
+    }
+
     fn compare_results(&self, request: &DynamicMessage) -> Answer {
         let request: wire::CompareResultsRequest = match decode(request) {
             Ok(request) => request,
@@ -1112,6 +1159,7 @@ impl Runner {
             draws: optional(request.draws),
             clock_step: request.clock_step,
             events: request.events,
+            unit_system: optional(request.unit_system),
         };
         let hash = &request.model_hash;
         let action = &request.action_symbol_id;
@@ -1158,6 +1206,7 @@ impl Runner {
             draws: optional(request.draws),
             clock_step: request.clock_step,
             events: Vec::new(),
+            unit_system: None,
         };
         let hash = &request.model_hash;
         let machine = &request.state_machine_symbol_id;
@@ -1408,12 +1457,15 @@ impl Runner {
             Ok(arguments) => arguments,
             Err(answer) => return answer,
         };
-        let engine = optional(request.engine);
-        match self.connection.calc(
+        let options = CalcRunOptions {
+            engine: optional(request.engine),
+            unit_system: optional(request.unit_system),
+        };
+        match self.connection.calc_with(
             &request.model_hash,
             &request.symbol_id,
             &arguments,
-            engine.as_deref(),
+            &options,
         ) {
             Ok(result) => {
                 Answer::Response(self.wire_json("sysml.EvaluateCalcResponse", result.wire()))
@@ -1449,6 +1501,7 @@ impl Runner {
                 schedule: optional(request.schedule),
                 engine: optional(request.engine),
                 tool_dry_run: request.tool_dry_run,
+                unit_system: optional(request.unit_system),
             },
             (Err(answer), _) | (_, Err(answer)) => return answer,
         };

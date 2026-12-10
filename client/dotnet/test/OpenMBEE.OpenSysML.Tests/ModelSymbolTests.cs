@@ -215,6 +215,90 @@ public sealed class ModelSymbolTests
         Assert.Equal(["GetServerInfo"], older.Requests.Select(request => request.Method));
     }
 
+    [Theory]
+    [MemberData(nameof(Wires))]
+    public async Task WrittenFactsAreReadAndPropertiesAreDerivedOnlyWhenNamed(ClientWire wire)
+    {
+        var info = FakeModels.Symbol("Demo::m", "m", "partUsage");
+        info.ShortName = "M";
+        info.OwnerId = "Demo";
+        info.Metaclass = "PartUsage";
+        info.IsComposite = true;
+        info.IsEnd = false;
+        info.Value = new Wire.FeatureValueInfo { IsDefault = true, ExpressionId = "Demo::m::@0" };
+        info.Documentation.Add(new Wire.AnnotationInfo { Id = "Demo::m::@1", Body = "A part.", Locale = "en_US" });
+        info.TextualRepresentations.Add(new Wire.AnnotationInfo { Id = "Demo::m::@2", Body = "m", Language = "ocl" });
+        var derived = info.Clone();
+        derived.Properties.Add(new Wire.ElementProperty { Name = "owner", DefiningClass = "Element", Derived = true, Values = { new Wire.ElementPropertyValue { Element = new Wire.ElementRef { Id = "Demo", QualifiedName = "Demo", Metaclass = "Package" } } } });
+        derived.AllSupertypes.Add(new Wire.TypeRef { Id = "Parts::Part", Kind = "partDef" });
+        using var handler = new FakeServiceHandler(wire) { Capabilities = [.. FakeModels.ModelCapabilities, Capabilities.SymbolWrittenFacts, Capabilities.SymbolDerivedReads, Capabilities.ElementPropertiesImplied] }
+            .Parsing("h", FakeModels.Symbol("r", string.Empty, "RootNamespace"))
+            .On("GetSymbol", Wire.GetSymbolRequest.Parser, request => request.Properties.Count == 0
+                ? new Wire.SymbolResponse { Symbol = info }
+                : new Wire.SymbolResponse { Symbol = derived, ExcludedDocuments = { new Wire.ExcludedDocument { Document = "bad.sysml", Error = "does not parse" } } });
+        await using var connection = await FakeConnection.OpenAsync(handler);
+        var model = await connection.LoadAsync();
+        using var older = new FakeServiceHandler(wire) { Capabilities = FakeModels.ModelCapabilities };
+        await using var olderConnection = await FakeConnection.OpenAsync(older);
+        var asking = new SymbolOptions { Properties = ["owner"], IncludeImplied = true, AllSupertypes = true };
+
+        var plain = await model.SymbolAsync("Demo::m", cancellationToken: TestContext.Current.CancellationToken);
+        var asked = await model.SymbolAsync("Demo::m", asking, TestContext.Current.CancellationToken);
+        var refusals = new List<CapabilityException>();
+        foreach (var options in new[] { new SymbolOptions { Properties = ["owner"] }, new SymbolOptions { IncludeImplied = true }, new SymbolOptions { AllSupertypes = true } })
+        {
+            refusals.Add(await Assert.ThrowsAsync<CapabilityException>(() => olderConnection.ModelByHash("h").SymbolAsync("Demo::m", options, TestContext.Current.CancellationToken)));
+        }
+
+        Assert.Equal(
+            [
+                new Wire.GetSymbolRequest { ModelHash = "h", SymbolId = "Demo::m" },
+                new Wire.GetSymbolRequest { ModelHash = "h", SymbolId = "Demo::m", Properties = { "owner" }, IncludeImplied = true, AllSupertypes = true },
+            ],
+            handler.RequestsFor("GetSymbol").Select(request => request.Message(Wire.GetSymbolRequest.Parser)));
+        var facts = plain.WrittenFacts;
+        Assert.Equal(("M", "Demo", "PartUsage"), (facts.ShortName, facts.OwnerId, facts.Metaclass));
+        Assert.Equal((null, true, null, false), (facts.IsIndividual, facts.IsComposite, facts.IsReference, facts.IsEnd));
+        Assert.Equal(new DeclaredValue(true, false, "Demo::m::@0"), facts.Value);
+        Assert.Equal(new Annotation("Demo::m::@1", "A part.", "en_US", string.Empty), Assert.Single(facts.Documentation));
+        Assert.Equal("ocl", Assert.Single(facts.TextualRepresentations).Language);
+        Assert.Empty(facts.Comments);
+        Assert.Empty(plain.Properties);
+        Assert.Empty(plain.AllSupertypes);
+        Assert.Empty(plain.ExcludedDocuments);
+        Assert.Equal(facts, asked.WrittenFacts);
+        var owner = Assert.Single(asked.Properties);
+        Assert.Equal(("owner", "Element", true), (owner.Name, owner.DefiningClass, owner.IsDerived));
+        Assert.Equal(new ElementPropertyValue.ElementValue(new ElementRef("Demo", "Demo", "Package")), Assert.Single(owner.Values));
+        Assert.Equal("Parts::Part", Assert.Single(asked.AllSupertypes).Id);
+        Assert.Equal("bad.sysml", Assert.Single(asked.ExcludedDocuments).Document);
+        Assert.Empty(SymbolOptions.Default.Properties);
+        Assert.All(refusals, error => Assert.Equal(Capabilities.SymbolDerivedReads, error.Capability));
+        Assert.Equal(["GetServerInfo"], older.Requests.Select(request => request.Method));
+    }
+
+    [Theory]
+    [MemberData(nameof(Wires))]
+    public async Task ImpliedPropertiesOnASymbolAreRefusedWithoutTheImpliedCapability(ClientWire wire)
+    {
+        using var handler = new FakeServiceHandler(wire) { Capabilities = [.. FakeModels.ModelCapabilities, Capabilities.SymbolDerivedReads] }
+            .On("GetSymbol", Wire.GetSymbolRequest.Parser, _ => new Wire.SymbolResponse { Symbol = FakeModels.Symbol("Demo::m", "m", "part") });
+        await using var connection = await FakeConnection.OpenAsync(handler);
+        var model = connection.ModelByHash("h");
+
+        var refusal = await Assert.ThrowsAsync<CapabilityException>(() => model.SymbolAsync("Demo::m", new SymbolOptions { Properties = ["owner"], IncludeImplied = true }, TestContext.Current.CancellationToken));
+        await model.SymbolAsync("Demo::m", new SymbolOptions { Properties = ["owner"] }, TestContext.Current.CancellationToken);
+        await model.SymbolAsync("Demo::m", new SymbolOptions { IncludeImplied = true, AllSupertypes = true }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(Capabilities.ElementPropertiesImplied, refusal.Capability);
+        Assert.Equal(
+            [
+                new Wire.GetSymbolRequest { ModelHash = "h", SymbolId = "Demo::m", Properties = { "owner" } },
+                new Wire.GetSymbolRequest { ModelHash = "h", SymbolId = "Demo::m", IncludeImplied = true, AllSupertypes = true },
+            ],
+            handler.RequestsFor("GetSymbol").Select(request => request.Message(Wire.GetSymbolRequest.Parser)));
+    }
+
     public static TheoryData<ClientWire, string> UnheldModelCalls()
     {
         var data = new TheoryData<ClientWire, string>();

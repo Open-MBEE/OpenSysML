@@ -53,7 +53,9 @@ supported: the assembly makes no `IsAotCompatible` or `IsTrimmable` claim.
 
 ## Installing from NuGet
 
-Each core release publishes the client to nuget.org at the core's version:
+Each core release publishes the client to nuget.org at the core's version, and each
+[nightly snapshot](../../docs/project/nightly.md#the-client-packages) publishes it as the
+pre-release `X.Y.Z-nightly.<yyyymmdd>.g<commit>`:
 
 | Package | What it is |
 |---|---|
@@ -983,7 +985,11 @@ folded member is a node whose `Compartment` names the compartment (`attributes`,
 port the owner has through typing, subclassification or subsetting rather than declares is
 `Inherited`, which the notation marks with `^`; its `Name` stays bare. A service older than
 `Compartments` draws every member as a node whatever it asks, since there is no capability to
-tell it by. `RenderViewOptions.Form` also writes the rendering as text into `RenderedView.Text`,
+tell it by. `Roles` chooses how the actors and subjects of cases are drawn: `Separate` (the
+default) draws each role of each case as a node of its own, as the notation does, `Shared` the
+actors, and the subjects, that have the same name and type in several cases as one node
+associated with each of them; `Shared` needs the `render_view_roles` capability.
+`RenderViewOptions.Form` also writes the rendering as text into `RenderedView.Text`,
 byte for byte what `sysml -render` writes in that form (`mermaid`, `dot`, `plantuml`, `d2`,
 `drawio`, `markdown`, `text`, `csv`, `tsv`), with the writer options `Palette`, `Style`, `Lines`,
 `Direction`, `Link` and `Unplaced` as the CLI's `-render-*` flags name them; any of them needs

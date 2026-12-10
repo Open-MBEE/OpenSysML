@@ -633,12 +633,16 @@ public sealed class ModelQueryDocsTests
             token);
         await model.RenderViewAsync("#interconnection:Plant::Loop", cancellationToken: token);
         await model.RenderViewAsync("#interconnection:Plant::Loop", new RenderViewOptions { Compartments = RenderViewCompartments.Ports }, token);
+        await model.RenderViewAsync("#case:Plant", new RenderViewOptions { Roles = RenderViewRoles.Shared }, token);
+        await model.RenderViewAsync("#case:Plant", new RenderViewOptions { Roles = RenderViewRoles.Separate }, token);
 
         Assert.Equal(
             [
                 new Wire.RenderViewRequest { ModelHash = Hash, View = "PlantViews::placedView", Ports = "full", Show = { "port-symbols", "edge-labels" }, Depth = 2, Compartments = "most" },
                 new Wire.RenderViewRequest { ModelHash = Hash, View = "#interconnection:Plant::Loop" },
                 new Wire.RenderViewRequest { ModelHash = Hash, View = "#interconnection:Plant::Loop", Compartments = "ports" },
+                new Wire.RenderViewRequest { ModelHash = Hash, View = "#case:Plant", Roles = "shared" },
+                new Wire.RenderViewRequest { ModelHash = Hash, View = "#case:Plant" },
             ],
             handler.RequestsFor("RenderView").Select(sent => sent.Message(Wire.RenderViewRequest.Parser)));
         Assert.Equal(("PlantViews::placedView", "interconnection", "asInterconnectionDiagram"), (view.View, view.Kind, view.Stated));
@@ -655,20 +659,20 @@ public sealed class ModelQueryDocsTests
         Assert.Null(view.Node("n9"));
         Assert.Equal(("n1", "part def", "Plant::Loop", false, "already shown", string.Empty), (loop.Id, loop.Kind, loop.Name, loop.NameSynthesized, loop.Detail, loop.Parent));
         Assert.Equal(new SourceSpan("views.sysml", 10, 3, 11, 9), loop.Origin);
-        Assert.Equal(new ViewGeometry(300, 40, 120, 60.5, hasSize: true, collapsed: true, unplaced: false), loop.Geometry);
-        Assert.Equal(new ViewStyle("#FFE8BD", "#333333", "#000000", "Arial", 11, bold: true, italic: true), loop.Style);
+        Assert.Equal(new ViewGeometry(300, 40, 120, 60.5, hasSize: true, collapsed: true, unplaced: false, keywordHidden: false), loop.Geometry);
+        Assert.Equal(new ViewStyle("#FFE8BD", "#333333", "#000000", "Arial", 11, bold: true, italic: true, lineWidth: 2.5), loop.Style);
         Assert.Equal((true, "Pump", "pump : Pump", true, "n1"), (pump.NameSynthesized, pump.Type, pump.Text, pump.StandIn, pump.Parent));
         Assert.Equal([new ViewPort("n2.0", "outlet", "FluidPort", "out", inherited: false, "Plant__Pump__outlet"), new ViewPort("n2.1", "vent", string.Empty, string.Empty, inherited: true, string.Empty)], pump.Ports);
         Assert.Equal(("Plant__Loop", "rectangle"), (loop.ElementId, loop.Shape));
         Assert.Equal((string.Empty, string.Empty), (pump.ElementId, pump.Shape));
         Assert.Equal(new SourceSpan("lib.sysml", 0, 0, 0, 0), pump.Origin);
-        Assert.Equal(new ViewGeometry(0, 0, 0, 0, hasSize: false, collapsed: true, unplaced: true), pump.Geometry);
+        Assert.Equal(new ViewGeometry(0, 0, 0, 0, hasSize: false, collapsed: true, unplaced: true, keywordHidden: true), pump.Geometry);
         Assert.Null(pump.Style);
         Assert.Equal((null, null, null), (tank.Origin, tank.Geometry, tank.Style));
         var supply = view.Edges[0];
         Assert.Equal(("n2", "n3", "n2.0", "n3.0", "supply", "supply", "connection"), (supply.From, supply.To, supply.FromPort, supply.ToPort, supply.Label, supply.Name, supply.Kind));
         Assert.Equal([new ViewPoint(400, 70), new ViewPoint(0.5, 120.25)], supply.Route);
-        Assert.Equal(new ViewStyle(string.Empty, "#0000FF", string.Empty, string.Empty, 0, bold: false, italic: false), supply.Style);
+        Assert.Equal(new ViewStyle(string.Empty, "#0000FF", string.Empty, string.Empty, 0, bold: false, italic: false, lineWidth: 0), supply.Style);
         Assert.Equal(new SourceSpan("views.sysml", 20, 3, 21, 9), supply.Origin);
         Assert.Equal(("Plant__Loop__supply", string.Empty), (supply.ElementId, view.Edges[1].ElementId));
         Assert.Equal((null, null), (view.Edges[1].Origin, view.Edges[1].Style));
@@ -681,6 +685,23 @@ public sealed class ModelQueryDocsTests
         Assert.Equal(["a picture was refused", "nothing more"], view.Notices);
         Assert.Equal(["port-symbols", "edge-labels"], view.Shown);
         Assert.Equal(new ViewFrame("placedView", "PlantViews::PlacedView", ["expose Plant::**;"], ["@SysML::PartUsage"], ["placed by hand", "reviewed"]), view.Frame);
+    }
+
+    [Theory]
+    [MemberData(nameof(Wires))]
+    public async Task RenderViewAsksSharedRolesOnlyOfAServiceThatDrawsThem(ClientWire wire)
+    {
+        using var older = new FakeServiceHandler(wire) { Capabilities = [.. FakeModels.ModelCapabilities.Except([Capabilities.RenderViewRoles])] };
+        older.On("RenderView", Wire.RenderViewRequest.Parser, _ => CompleteQueryDocsWire.View);
+        await using var connection = await FakeConnection.OpenAsync(older);
+        var model = connection.ModelByHash(Hash);
+        var token = TestContext.Current.CancellationToken;
+
+        var refused = await Assert.ThrowsAsync<CapabilityException>(() => model.RenderViewAsync("V", new RenderViewOptions { Roles = RenderViewRoles.Shared }, token));
+        Assert.Equal(Capabilities.RenderViewRoles, refused.Capability);
+        Assert.Empty(older.RequestsFor("RenderView"));
+        await model.RenderViewAsync("V", new RenderViewOptions { Roles = RenderViewRoles.Separate }, token);
+        Assert.Equal([new Wire.RenderViewRequest { ModelHash = Hash, View = "V" }], older.RequestsFor("RenderView").Select(sent => sent.Message(Wire.RenderViewRequest.Parser)));
     }
 
     [Theory]
@@ -773,6 +794,7 @@ public sealed class ModelQueryDocsTests
         await Assert.ThrowsAsync<ArgumentException>(() => model.RenderViewAsync("V", new RenderViewOptions { Depth = -1 }, token));
         await Assert.ThrowsAsync<ArgumentException>(() => model.RenderViewAsync("V", new RenderViewOptions { Ports = (RenderViewPorts)2 }, token));
         await Assert.ThrowsAsync<ArgumentException>(() => model.RenderViewAsync("V", new RenderViewOptions { Compartments = (RenderViewCompartments)3 }, token));
+        await Assert.ThrowsAsync<ArgumentException>(() => model.RenderViewAsync("V", new RenderViewOptions { Roles = (RenderViewRoles)2 }, token));
         await Assert.ThrowsAsync<ArgumentException>(() => model.RenderViewAsync(string.Empty, cancellationToken: token));
         Assert.Throws<ArgumentException>(() => new RenderViewOptions { Show = [null!] });
         Assert.Throws<ArgumentNullException>(() => new ViewFrame(null!, string.Empty, [], [], []));

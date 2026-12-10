@@ -515,8 +515,15 @@ func (c *client) EvaluateCalc(
 type CalcOption func(*calcOptions)
 
 type calcOptions struct {
-	arguments []Value
-	engine    string
+	arguments  []Value
+	engine     string
+	unitSystem string
+}
+
+// CalcUnitSystem reports what the calculation computes in one unit system, as
+// WithUnitSystem does for Evaluate. Needs CapabilityUnitSystem.
+func CalcUnitSystem(system string) CalcOption {
+	return func(o *calcOptions) { o.unitSystem = system }
 }
 
 // CalcArguments bind the calculation's inputs in declaration order, after any
@@ -565,7 +572,10 @@ func (c *client) calculate(
 	if err := c.requireEngine(ctx, options.engine); err != nil {
 		return nil, err
 	}
-	req := &pb.EvaluateCalcRequest{ModelHash: hash, SymbolId: symbolID, Engine: engineField(options.engine)}
+	if err := c.requireUnitSystem(ctx, options.unitSystem); err != nil {
+		return nil, err
+	}
+	req := &pb.EvaluateCalcRequest{ModelHash: hash, SymbolId: symbolID, Engine: engineField(options.engine), UnitSystem: options.unitSystem}
 	for _, argument := range options.arguments {
 		sent, err := valueToProto(argument)
 		if err != nil {

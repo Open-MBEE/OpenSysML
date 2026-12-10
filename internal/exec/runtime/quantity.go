@@ -33,6 +33,7 @@ func (ctx *Context) coherentResult(q semantics.Quantity, err error) (Value, erro
 	if err == nil && ctx != nil {
 		q, err = ctx.model.semantics.CoherentQuantity(q, nil)
 	}
+	q.Computed = true
 	return quantityResult(q, err)
 }
 

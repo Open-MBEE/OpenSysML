@@ -34,12 +34,13 @@ const (
 	requirementCommand = "%requirement"
 	depthOption        = "depth="
 	compartmentsOption = "compartments="
+	rolesOption        = "roles="
 )
 
 // renderUsage is how %render is written: a view, the form to write it in, text
 // when none is named, then a palette, style and port display the form draws.
 const (
-	renderUsage    = "usage: %render <name> [text|mermaid|markdown|dot|plantuml|d2|drawio|csv|tsv] [palette] [pilot|cameo] [minimal|full] [splines|ortho|polyline] [verdicts] [compartments=<folding>] [show=<elements>] [depth=<levels>] [link=<template>]"
+	renderUsage    = "usage: %render <name> [text|mermaid|markdown|dot|plantuml|d2|drawio|csv|tsv] [palette] [pilot|cameo] [minimal|full] [splines|ortho|polyline] [verdicts] [compartments=<folding>] [roles=<drawing>] [show=<elements>] [depth=<levels>] [link=<template>]"
 	renderRunUsage = "usage: %render-run <timeline|sequence> [text|mermaid|plantuml|svg|svg-animated|dot] [link=<template>] [limit=<count>]"
 )
 
@@ -141,6 +142,7 @@ const (
 	cmdAnalysis       = "%analysis"
 	cmdRecord         = "%record"
 	cmdImport         = "%import"
+	cmdImportDiagram  = "%import-diagram"
 	cmdInvoke         = "%invoke"
 	cmdSweep          = "%sweep"
 	cmdSamples        = "%samples"
@@ -263,7 +265,7 @@ var metaCommandTable = []metaCommand{
 	{name: "%builtins", effect: Reads, group: groupLibrary, desc: "list the library functions this build implements directly"},
 	{name: "%view", effect: Reads, group: groupLibrary, args: argName, desc: "show what a view exposes, and the views nested in it"},
 	{name: "%graphs", effect: Reads, group: groupLibrary, args: argName, desc: "export the lowered graph of an action or state machine, and of every behavior it performs, as the canonical graphs:1 JSON an external engine is sent"},
-	{name: "%render", effect: Reads, group: groupLibrary, args: "<name> [form [palette] [style] [ports] [lines] [verdicts] [compartments=<folding>] [show=<elements>] [depth=<levels>] [link=<template>]]", desc: "render a view as the rendering it states — as text, as a Mermaid diagram, a Markdown table or relationship matrix, or as Graphviz DOT, PlantUML or D2, filled from a named palette, drawn in a style (pilot or cameo) with its lines routed as splines, ortho or polyline, overlaid with verdicts, a tree's owned members folded into compartment rows as compartments= says (positioned, most or ports), limited to the elements show= names and the depth= levels, and optionally linking elements to their source with a link template"},
+	{name: "%render", effect: Reads, group: groupLibrary, args: "<name> [form [palette] [style] [ports] [lines] [verdicts] [compartments=<folding>] [roles=<drawing>] [show=<elements>] [depth=<levels>] [link=<template>]]", desc: "render a view as the rendering it states — as text, as a Mermaid diagram, a Markdown table or relationship matrix, or as Graphviz DOT, PlantUML or D2, filled from a named palette, drawn in a style (pilot or cameo) with its lines routed as splines, ortho or polyline, overlaid with verdicts, a tree's owned members folded into compartment rows as compartments= says (positioned, most or ports), limited to the elements show= names and the depth= levels, and optionally linking elements to their source with a link template"},
 	{name: "%viz", effect: Reads, group: groupLibrary, args: "[--view=<VIEW>] [--style=<STYLE>...] [form] <name> [<name>...]", desc: "draw the named elements on demand, with no view declared, as the pilot kernel's %viz does: VIEW is DEFAULT, TREE, INTERCONNECTION, STATE, ACTION, SEQUENCE, MIXED or CASE in any letter case, DEFAULT (the view when none is named) choosing the kind from what the names resolve to; each --style is a direction (TB, LR, RL, BT), a drawing style (pilot or cameo), a palette, a port display, or a pilot style that is accepted and noted as not drawn; the form is any %render form, text when none is named"},
 
 	{name: "%instantiate", effect: Executes, group: groupRuntime, args: argName, desc: "create an instance of a part def"},
@@ -278,6 +280,7 @@ var metaCommandTable = []metaCommand{
 	{name: cmdAnalysis, effect: Executes, group: groupBehavioral, args: argInvocation, desc: "run an analysis case and report its outputs and the verdict of its objective; arguments bind its inputs and an object is its subject"},
 	{name: cmdRecord, effect: Executes, group: groupBehavioral, args: "<name>[(<args>)] [<object>] [into <package>]", desc: "run an analysis case as %analysis does and record the run into the model as AnalysisRecords elements, into the package named or a Records package beside the case's"},
 	{name: cmdImport, effect: Shapes, group: groupBehavioral, args: "<file> [map <file>] [format csv|tsv|json|jsonl] [dry-run]", desc: "set feature values from a CSV, TSV, JSON or JSON Lines file, one row per element: an element column names it and each other column a feature, `mass [kg]` with its unit; a feature the element inherits is redefined in its body, and a value the model refuses imports nothing"},
+	{name: cmdImportDiagram, effect: Shapes, group: groupBehavioral, args: "<file> [view <name>] [inline] [dry-run]", desc: "write the edits of a draw.io file back into the model: a file `%render <view> drawio` wrote and draw.io edited, whose moved, resized, restyled, rerouted and renamed cells become the view's layout metadata and the elements' names; `view` picks the page of a file with several, `inline` puts each placement on its element, and `dry-run` lists the edits and leaves the model as it was"},
 	{name: cmdSweep, effect: Executes, group: groupBehavioral, args: "<name>[(<args>)] [<object>] <p>=<from>..<to>[:<step>]...", desc: "run an analysis case or calc once per value of each range, one run per row of the cartesian product, and print the table"},
 	{name: cmdSamples, effect: Executes, group: groupBehavioral, args: "<n> <seed> <name>[(<args>)] [<object>] <p>=<from>..<to>...", desc: "run an analysis case or calc over <n> values drawn uniformly from each range with the given seed, and print the table"},
 	{name: cmdRuns, effect: Executes, group: groupBehavioral, args: "<n> [<seed>] <action> [<observable>...]", desc: "run an action <n> times, each run's modeled randomness seeded from the given seed — left out under %draws min, max or average — and print the table of the observables with each one's distribution"},
@@ -618,7 +621,7 @@ func (s *Session) metaRender(args []string) ([]string, bool, error) {
 // renderOptionWord reports whether word is a rendering option rather than a
 // form, so the text form is understood before it.
 func renderOptionWord(word string) bool {
-	if strings.HasPrefix(word, "show=") || strings.HasPrefix(word, "link=") || strings.HasPrefix(word, depthOption) || strings.HasPrefix(word, compartmentsOption) {
+	if strings.HasPrefix(word, "show=") || strings.HasPrefix(word, "link=") || strings.HasPrefix(word, depthOption) || strings.HasPrefix(word, compartmentsOption) || strings.HasPrefix(word, rolesOption) {
 		return true
 	}
 	if o, ok := view.ParseOverlay(word); ok && o != "" {
@@ -693,6 +696,9 @@ func (r *renderArgs) read(word string) string {
 	if strings.HasPrefix(word, compartmentsOption) {
 		return r.readCompartments(strings.TrimPrefix(word, compartmentsOption))
 	}
+	if strings.HasPrefix(word, rolesOption) {
+		return r.readRoles(strings.TrimPrefix(word, rolesOption))
+	}
 	if style, ok := view.ParseDrawingStyle(word); ok {
 		return setOnce(&r.opts.Style, style)
 	}
@@ -735,6 +741,18 @@ func (r *renderArgs) readCompartments(name string) string {
 		return fmt.Sprintf("compartments= names the folding of a tree's owned members into compartment rows, %s; %s", view.CompartmentsNames(), renderUsage)
 	}
 	r.opts.Compartments = compartments
+	return ""
+}
+
+func (r *renderArgs) readRoles(name string) string {
+	if r.opts.Roles != "" {
+		return renderUsage
+	}
+	roles, ok := view.ParseRoles(name)
+	if !ok {
+		return fmt.Sprintf("roles= names how the actors and subjects of cases are drawn, %s; %s", view.RolesNames(), renderUsage)
+	}
+	r.opts.Roles = roles
 	return ""
 }
 
@@ -825,6 +843,8 @@ func (s *Session) metaModelCommand(fields []string, line string) (metaResult, bo
 		return metaOut(s.doRecord(strings.TrimPrefix(strings.TrimSpace(line), cmdRecord))), true
 	case cmdImport:
 		return metaOut(s.doImport(strings.TrimPrefix(strings.TrimSpace(line), cmdImport))), true
+	case cmdImportDiagram:
+		return metaOut(s.doImportDiagram(strings.TrimPrefix(strings.TrimSpace(line), cmdImportDiagram))), true
 	case cmdSweep:
 		if len(fields) < 2 {
 			return metaOut(s.usage(sweepUsage), false, nil), true
@@ -1402,7 +1422,7 @@ func (s *Session) errWithoutDeclarations(expr string) error {
 		return exprError(expr, diags[0].Message, diags[0].Span, len(exprPrefix))
 	}
 	if value != nil {
-		if ctx, err := emptyRuntime(s.budgets); err == nil {
+		if ctx, err := emptyRuntime(s.budgets, s.unitSystem); err == nil {
 			_, evalErr := ctx.Eval(value)
 			if evalErr != nil && !declarationsWouldAnswer(evalErr) {
 				return evalError(expr, evalErr, len(exprPrefix))
@@ -1478,13 +1498,16 @@ func mismatchInExpr(expr string, operand *runtime.OperandTypeError, base int) bo
 }
 
 // emptyRuntime is a context over an empty model, which answers an expression of
-// literals alone and nothing a session declares.
-func emptyRuntime(budgets runtime.Budgets) (*runtime.Context, error) {
+// literals alone and nothing a session declares, in the unit system given.
+func emptyRuntime(budgets runtime.Budgets, unitSystem semantics.UnitSystem) (*runtime.Context, error) {
 	resolver := resolve.New(libs.NewModelIndex())
 	model := runtime.NewModel(passes.NewTypedModel(resolver), resolver)
 	model.SetExpressionParser(lower.ExpressionReader(parser.ParseOneExpression, model.Resolver()))
 	ctx := runtime.NewContext(model, budgets.MaxSteps)
 	if err := ctx.SetBudgets(budgets); err != nil {
+		return nil, err
+	}
+	if err := ctx.SetUnitSystem(unitSystem); err != nil {
 		return nil, err
 	}
 	return ctx, nil
@@ -1507,8 +1530,14 @@ func (s *Session) tryEvalLiteral(expr string) (evaluated, bool, error) {
 		return evaluated{}, false, nil
 	}
 
+	// What an element reflects reads the session's declarations about it, a `featuring` or an
+	// `about` annotation of a library element included, so the empty model does not answer it.
+	if s.hasDeclarations() && reflectsOnAnElement(value) {
+		return evaluated{}, false, nil
+	}
+
 	// Use runtime context with empty model (no symbols needed for literals)
-	ctx, err := emptyRuntime(s.budgets)
+	ctx, err := emptyRuntime(s.budgets, s.unitSystem)
 	if err != nil {
 		return evaluated{}, false, nil
 	}
@@ -1533,6 +1562,22 @@ func (s *Session) tryEvalLiteral(expr string) (evaluated, bool, error) {
 	}
 
 	return answered(expr, ctx, val, formatValue(ctx, val)), true, nil
+}
+
+// reflectsOnAnElement reports whether the expression reads an element's metaobject, by
+// `x meta T` or `x.metadata`.
+func reflectsOnAnElement(expr ast.Node) bool {
+	reflects := false
+	ast.Inspect(expr, func(n ast.Node) bool {
+		switch v := n.(type) {
+		case *ast.MetadataAccessExpr:
+			reflects = true
+		case *ast.OperatorExpr:
+			reflects = reflects || v.Operator == ast.OpMeta
+		}
+		return !reflects
+	})
+	return reflects
 }
 
 // doBudget lists the bounds one run of this session may spend, each with the
@@ -2215,7 +2260,7 @@ func formatValue(ctx *runtime.Context, val runtime.Value) string {
 	case runtime.ValArray:
 		return val.Array().Format(func(element runtime.Value) string { return formatValue(ctx, element) })
 	}
-	return runtime.FormatValue(val)
+	return runtime.FormatValue(ctx.Reported(val))
 }
 
 // doCalc invokes a calculation with the arguments the command line states.
@@ -2838,7 +2883,7 @@ func satisfactionVerdict(a *runtime.SatisfyAssertion, result runtime.CheckResult
 // the chain starts from.
 func (s *Session) subjectInstance(a *runtime.SatisfyAssertion) (*runtime.Instance, string) {
 	name := s.subjectName(a)
-	if a.SubjectChain != nil {
+	if a.SubjectChainID != 0 {
 		if inst, label := s.objectNamed(name); inst != nil {
 			return inst, label
 		}
@@ -2857,7 +2902,7 @@ func (s *Session) subjectInstance(a *runtime.SatisfyAssertion) (*runtime.Instanc
 // the rest.
 func (s *Session) keepSubject(a *runtime.SatisfyAssertion, inst *runtime.Instance) string {
 	name := s.subjectName(a)
-	if a.SubjectChain == nil {
+	if a.SubjectChainID == 0 {
 		s.instances[name] = inst
 		return s.declaredName(name)
 	}
@@ -2892,7 +2937,7 @@ func (s *Session) subjectName(a *runtime.SatisfyAssertion) string {
 		}
 		return typ.Name
 	}
-	if a.SubjectChain != nil {
+	if a.SubjectChainID != 0 {
 		if root := s.rootName(a); root != "" {
 			held := []string{root}
 			for _, name := range a.SubjectPath {
@@ -3260,9 +3305,9 @@ func (s *Session) doTokens() ([]string, bool, error) {
 
 	out := []string{fmt.Sprintf("Active tokens (%d):", len(tokens))}
 	for _, tok := range tokens {
-		line := fmt.Sprintf("  Token %d @ %s", tok.ID, nodeLabel(tok.Node()))
+		line := fmt.Sprintf("  Token %d @ %s", tok.ID, tokenLabel(tok))
 		if awaiting := exec.Awaiting(tok); len(awaiting) > 0 {
-			line += fmt.Sprintf(" (arrived from %s; awaiting %s)", nodeLabel(tok.Via.Source), sourceLabels(awaiting))
+			line += fmt.Sprintf(" (arrived from %s; awaiting %s)", sourceLabel(tok, tok.Via), sourceLabels(tok, awaiting))
 		}
 		out = append(out, line)
 	}
@@ -3279,42 +3324,56 @@ func (s *Session) doTokens() ([]string, bool, error) {
 	return out, false, nil
 }
 
-// nodeLabel names a node, or describes one that declares no name by kind.
-func nodeLabel(node ast.Node) string {
-	if name := runtime.ActionNodeName(node); name != "" {
+// tokenLabel names the node a token stands at, or describes one that declares no name by kind.
+func tokenLabel(tok runtime.Token) string {
+	if name := tok.NodeName(); name != "" {
 		return name
 	}
-	return anonymousNodeLabel(node)
+	form, stands := tok.Form()
+	if !stands {
+		return "<none>"
+	}
+	return anonymousNodeLabel(form)
+}
+
+// sourceLabel names the node the succession leaves in the flow tok runs in, as tokenLabel does.
+func sourceLabel(tok runtime.Token, edge lower.ActionEdge) string {
+	source := runtime.NodeRef{Graph: tok.Location.Graph, ID: edge.SourceID}
+	if name := source.Name(); name != "" {
+		return name
+	}
+	if source.Graph == nil || source.ID == 0 {
+		return "<none>"
+	}
+	return anonymousNodeLabel(source.Graph.FormOf(source.ID))
 }
 
 // sourceLabels lists the nodes the successions leave, comma-separated.
-func sourceLabels(edges []lower.ActionEdge) string {
+func sourceLabels(tok runtime.Token, edges []lower.ActionEdge) string {
 	labels := make([]string, len(edges))
 	for i, edge := range edges {
-		labels[i] = nodeLabel(edge.Source)
+		labels[i] = sourceLabel(tok, edge)
 	}
 	return strings.Join(labels, ", ")
 }
 
-// anonymousNodeLabel describes a node that declares no name, by kind.
-func anonymousNodeLabel(node ast.Node) string {
-	switch node.(type) {
-	case *ast.InitialNode:
+// anonymousNodeLabel describes a node that declares no name, by how it was written.
+func anonymousNodeLabel(form lower.NodeForm) string {
+	switch form {
+	case lower.FormInitial:
 		return "<initial>"
-	case *ast.FinalNode:
+	case lower.FormFinal:
 		return "<final>"
-	case *ast.ForkNode:
+	case lower.FormFork:
 		return "<fork>"
-	case *ast.JoinNode:
+	case lower.FormJoin:
 		return "<join>"
-	case *ast.MergeNode:
+	case lower.FormMerge:
 		return "<merge>"
-	case *ast.DecisionNode:
+	case lower.FormDecision:
 		return "<decision>"
-	case *ast.ActionExecutionNode:
+	case lower.FormAction:
 		return "<action>"
-	case nil:
-		return "<none>"
 	default:
 		return "<anonymous>"
 	}
@@ -4058,7 +4117,7 @@ func (s *Session) doCurrent() ([]string, bool, error) {
 	}
 
 	exec := s.stateExec.executor
-	stateStack := exec.StateStack()
+	stateStack := exec.StateStackIDs()
 	stateData := exec.StateData()
 
 	out := []string{
@@ -4074,9 +4133,9 @@ func (s *Session) doCurrent() ([]string, bool, error) {
 
 	if len(stateStack) > 1 {
 		out = append(out, "", "State stack (active configuration):")
-		for i, stateNode := range stateStack {
-			if stateNode.Name != "" {
-				out = append(out, fmt.Sprintf("  %d. %s", i, stateNode.Name))
+		for i, state := range stateStack {
+			if name := exec.StateName(state); name != "" {
+				out = append(out, fmt.Sprintf("  %d. %s", i, name))
 			}
 		}
 	}
@@ -4094,14 +4153,14 @@ func (s *Session) doCurrent() ([]string, bool, error) {
 // currentStateName renders the machine's active configuration: the active
 // state's name, or one name per orthogonal region.
 func currentStateName(exec *runtime.StateExecutor) string {
-	active := exec.ActiveStates()
+	active := exec.ActiveStateIDs()
 	if len(active) == 0 {
 		return "<none>"
 	}
 	names := make([]string, 0, len(active))
 	for _, state := range active {
-		if state.Name != "" {
-			names = append(names, state.Name)
+		if name := exec.StateName(state); name != "" {
+			names = append(names, name)
 		} else {
 			names = append(names, "<anonymous>")
 		}

@@ -192,6 +192,19 @@ func Build(model *semantics.Model, res *resolve.Resolver, roots ...*symbols.Scop
 func BuildOver(catalog func() *Catalog, model *semantics.Model, res *resolve.Resolver, roots ...*symbols.Scope) *Table {
 	b := newBuilder(model, res)
 	b.catalog = catalog
+	return b.table(roots)
+}
+
+// BuildDeclared is Build without the ids a bundled library fixes: each Info holds the element's
+// annotations and project scope, which is all a reader of what the text declares takes.
+func BuildDeclared(model *semantics.Model, res *resolve.Resolver, roots ...*symbols.Scope) *Table {
+	b := newBuilder(model, res)
+	b.declaredOnly = true
+	return b.table(roots)
+}
+
+func (b *builder) table(roots []*symbols.Scope) *Table {
+	model := b.model
 	t := &Table{infos: make(map[*symbols.Symbol]*Info)}
 	syms := symbols.CollectSymbols(roots...)
 	// `about` annotations may target elements outside the roots — bundled
@@ -221,7 +234,14 @@ func BuildOver(catalog func() *Catalog, model *semantics.Model, res *resolve.Res
 // Of computes the identity of one symbol without building a whole table; ok
 // is false for a symbol that has no qualified name to derive an id from.
 func Of(model *semantics.Model, res *resolve.Resolver, sym *symbols.Symbol) (*Info, bool) {
+	return OfOver(SharedLibraryCatalog(res.Index()), model, res, sym)
+}
+
+// OfOver is Of reading the library catalog from catalog, which the reads of one analysis
+// share (SharedLibraryCatalog): an index still writable derives a catalog on every call otherwise.
+func OfOver(catalog func() *Catalog, model *semantics.Model, res *resolve.Resolver, sym *symbols.Symbol) (*Info, bool) {
 	b := newBuilder(model, res)
+	b.catalog = catalog
 	info := b.infoOf(sym)
 	return info, info != nil
 }
@@ -268,6 +288,8 @@ type builder struct {
 	norm *qualifier
 	// catalog places an unnamed library member under its catalogued owner; built on first need.
 	catalog func() *Catalog
+	// declaredOnly leaves out the ids a bundled library fixes (BuildDeclared).
+	declaredOnly bool
 }
 
 func newBuilder(model *semantics.Model, res *resolve.Resolver) *builder {
@@ -295,7 +317,9 @@ func (b *builder) infoOf(sym *symbols.Symbol) *Info {
 		return nil
 	}
 	info := &Info{Symbol: sym, FQN: fqn, EffectiveID: rdf.EncodeElementID(derived)}
-	if lang, ok := b.norm.language(sym); ok {
+	if b.declaredOnly {
+		// The fixed ids are left out.
+	} else if lang, ok := b.norm.language(sym); ok {
 		info.Source, info.Language = fixedSource(lang), lang
 		info.EffectiveID = ElementID(lang, fqn)
 	} else if member, lang, ok := b.anonymousMember(sym); ok {

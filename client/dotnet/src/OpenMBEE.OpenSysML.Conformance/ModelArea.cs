@@ -19,10 +19,10 @@ internal static class ModelArea
     [
         RpcAdapter.Of<Wire.ParseFileRequest>("ParseFile", ["file_path", "content", "language", "strict_conformance"], ParseFileAsync),
         RpcAdapter.Of<Wire.ParseSourcesRequest>("ParseSources", ["documents", "strict_conformance", "base_model_hash"], ParseSourcesAsync),
-        RpcAdapter.Of<Wire.GetSymbolRequest>("GetSymbol", ["model_hash", "symbol_id", "include_library_members", "resolve_name", "lookup"], GetSymbolAsync),
+        RpcAdapter.Of<Wire.GetSymbolRequest>("GetSymbol", ["model_hash", "symbol_id", "include_library_members", "resolve_name", "lookup", "properties", "include_implied", "all_supertypes"], GetSymbolAsync),
         RpcAdapter.Of<Wire.GetElementPropertiesRequest>("GetElementProperties", ["model_hash", "element_id", "properties", "lookup", "include_implied"], GetElementPropertiesAsync),
         RpcAdapter.Of<Wire.DiagnosticsRequest>("GetDiagnostics", ["model_hash", "disable_lint", "enable_lint"], GetDiagnosticsAsync),
-        RpcAdapter.Of<Wire.EvaluateRequest>("Evaluate", ["model_hash", "expression", "context_symbol_id", "subject_symbol_id"], EvaluateAsync),
+        RpcAdapter.Of<Wire.EvaluateRequest>("Evaluate", ["model_hash", "expression", "context_symbol_id", "subject_symbol_id", "unit_system"], EvaluateAsync),
         RpcAdapter.Of<Wire.InstantiateRequest>("Instantiate", ["model_hash", "symbol_id"], InstantiateAsync),
         RpcAdapter.Of<Wire.InstancePathsRequest>("InstancePaths", ["model_hash", "object"], InstancePathsAsync),
     ];
@@ -137,11 +137,16 @@ internal static class ModelArea
             IncludeLibraryMembers = request.IncludeLibraryMembers,
             ResolveName = request.ResolveName,
             Lookup = Lookup(request.Lookup),
+            Properties = [.. request.Properties],
+            IncludeImplied = request.IncludeImplied,
+            AllSupertypes = request.AllSupertypes,
         };
         var response = new Wire.SymbolResponse();
         try
         {
-            response.Symbol = Rendering.Symbol(await model.SymbolAsync(request.SymbolId, options, cancellationToken).ConfigureAwait(false));
+            var symbol = await model.SymbolAsync(request.SymbolId, options, cancellationToken).ConfigureAwait(false);
+            response.Symbol = Rendering.Symbol(symbol);
+            response.ExcludedDocuments.Add(symbol.ExcludedDocuments.Select(excluded => new Wire.ExcludedDocument { Document = excluded.Document, Error = excluded.Error }));
         }
         catch (ModelException failure)
         {
@@ -200,6 +205,7 @@ internal static class ModelArea
         {
             ContextSymbolId = request.ContextSymbolId.Length > 0 ? request.ContextSymbolId : null,
             SubjectSymbolId = request.SubjectSymbolId.Length > 0 ? request.SubjectSymbolId : null,
+            UnitSystem = request.UnitSystem.Length > 0 ? request.UnitSystem : null,
         };
         var response = new Wire.EvaluateResponse();
         try
@@ -207,6 +213,7 @@ internal static class ModelArea
             var evaluation = await model.EvaluateAsync(request.Expression, options, cancellationToken).ConfigureAwait(false);
             response.Result = Rendering.Value(evaluation.Result);
             response.Diagnostics.AddRange(Rendering.Diagnostics(evaluation.Diagnostics));
+            response.UnitSystem = evaluation.UnitSystem ?? string.Empty;
         }
         catch (ModelException failure)
         {

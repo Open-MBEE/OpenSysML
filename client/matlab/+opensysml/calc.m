@@ -1,8 +1,10 @@
 function result = calc(model, symbolId, varargin)
 %CALC Invoke a calculation or compute a calc usage's outputs.
+%   Options: arguments, engine and unitSystem ('si' or 'us-customary'), which
+%   reports computed quantities in that unit system.
 
     options = opensysml.internal.nameValueOptions(struct( ...
-        'arguments', {{}}, 'engine', ''), varargin, 'calc');
+        'arguments', {{}}, 'engine', '', 'unitSystem', ''), varargin, 'calc');
     model.connection.require('verification');
     engine = opensysml.internal.normalizeEngine(options.engine);
     opensysml.internal.requireEngine(model.connection, options.engine);
@@ -14,6 +16,8 @@ function result = calc(model, symbolId, varargin)
         'measurement_refs', 'function_values', 'set_values', ...
         'tensor_values', 'metaobject_values'};
     if ~isempty(engine), capabilities{end+1} = 'engines'; end
+    [request, capabilities] = opensysml.internal.unitSystem(model.connection, request, ...
+        capabilities, options.unitSystem);
     raw = opensysml.call(model.connection, 'EvaluateCalc', request, capabilities);
     diagnostics = opensysml.internal.decodeDiagnostics(fieldOr(raw, 'diagnostics', {}));
     message = fieldOr(raw, 'error', '');

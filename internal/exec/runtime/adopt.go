@@ -1339,7 +1339,9 @@ func (a *adoption) rewrite(val Value) Value {
 		if vq.Frame != nil {
 			return newFramedVectorQuantityValue(vq.Num, a.rewriteFrame(vq.Frame, map[*CoordinateFrame]*CoordinateFrame{}))
 		}
-		return NewVectorQuantityValue(vq.Num, units)
+		adopted := NewVectorQuantityValue(vq.Num, units)
+		adopted.VectorQuantity().Computed = vq.Computed
+		return adopted
 	case ValTensorQuantity:
 		tq := *val.TensorQuantity()
 		tq.Units = make([]Unit, len(tq.Units))

@@ -512,6 +512,16 @@ final class Rendering {
             .addAllAnnotatingMetadataIds(symbol.annotatingMetadataIds())
             .setWithheldLibraryAttributes(symbol.withheldLibraryAttributes())
             .setWithheldLibraryMembers(symbol.withheldLibraryMembers());
+    writtenFacts(symbol.writtenFacts(), builder);
+    for (ElementProperties.Property property : symbol.properties()) {
+      builder.addProperties(property(property));
+    }
+    for (Symbol.TypeRef supertype : symbol.allSupertypes()) {
+      org.openmbee.opensysml.proto.TypeRef.Builder rendered =
+          org.openmbee.opensysml.proto.TypeRef.newBuilder().setId(supertype.id());
+      supertype.kind().ifPresent(rendered::setKind);
+      builder.addAllSupertypes(rendered);
+    }
     for (Symbol.Member member : symbol.members()) {
       MemberInfo.Builder rendered =
           MemberInfo.newBuilder()
@@ -612,19 +622,62 @@ final class Rendering {
     GetElementPropertiesResponse.Builder builder =
         GetElementPropertiesResponse.newBuilder().setElement(elementRef(read.element()));
     for (ElementProperties.Property property : read.properties()) {
-      ElementProperty.Builder rendered =
-          ElementProperty.newBuilder()
-              .setName(property.name())
-              .setDefiningClass(property.definingClass())
-              .setMany(property.many())
-              .setDerived(property.derived());
-      property.unsupported().ifPresent(rendered::setUnsupported);
-      for (ElementProperties.PropertyValue value : property.values()) {
-        rendered.addValues(propertyValue(value));
-      }
-      builder.addProperties(rendered);
+      builder.addProperties(property(property));
     }
     return builder.build();
+  }
+
+  private static ElementProperty property(ElementProperties.Property property) {
+    ElementProperty.Builder rendered =
+        ElementProperty.newBuilder()
+            .setName(property.name())
+            .setDefiningClass(property.definingClass())
+            .setMany(property.many())
+            .setDerived(property.derived());
+    property.unsupported().ifPresent(rendered::setUnsupported);
+    for (ElementProperties.PropertyValue value : property.values()) {
+      rendered.addValues(propertyValue(value));
+    }
+    return rendered.build();
+  }
+
+  private static void writtenFacts(Symbol.WrittenFacts facts, SymbolInfo.Builder builder) {
+    builder
+        .setShortName(facts.shortName())
+        .setOwnerId(facts.ownerId())
+        .setMetaclass(facts.metaclass())
+        .addAllDocumentation(annotations(facts.documentation()))
+        .addAllComments(annotations(facts.comments()))
+        .addAllTextualRepresentations(annotations(facts.textualRepresentations()))
+        .addAllAnnotatedElementIds(facts.annotatedElementIds())
+        .setAnnotating(facts.annotating());
+    facts.individual().ifPresent(builder::setIsIndividual);
+    facts.composite().ifPresent(builder::setIsComposite);
+    facts.reference().ifPresent(builder::setIsReference);
+    facts.end().ifPresent(builder::setIsEnd);
+    facts
+        .value()
+        .ifPresent(
+            value ->
+                builder.setValue(
+                    org.openmbee.opensysml.proto.FeatureValueInfo.newBuilder()
+                        .setIsDefault(value.isDefault())
+                        .setIsInitial(value.isInitial())
+                        .setExpressionId(value.expressionId())));
+  }
+
+  private static List<org.openmbee.opensysml.proto.AnnotationInfo> annotations(
+      List<Symbol.Annotation> annotations) {
+    return annotations.stream()
+        .map(
+            annotation ->
+                org.openmbee.opensysml.proto.AnnotationInfo.newBuilder()
+                    .setId(annotation.id())
+                    .setBody(annotation.body())
+                    .setLocale(annotation.locale())
+                    .setLanguage(annotation.language())
+                    .build())
+        .toList();
   }
 
   private static org.openmbee.opensysml.proto.ElementRef elementRef(ElementRef reference) {
@@ -1025,7 +1078,8 @@ final class Rendering {
                           .setHeight(geometry.height())
                           .setHasSize(geometry.hasSize())
                           .setCollapsed(geometry.collapsed())
-                          .setUnplaced(geometry.unplaced())));
+                          .setUnplaced(geometry.unplaced())
+                          .setKeywordHidden(geometry.keywordHidden())));
       node.style().ifPresent(style -> rendered.setStyle(style(style)));
       response.addNodes(rendered);
     }
@@ -1098,6 +1152,7 @@ final class Rendering {
         .setFontSize(style.fontSize())
         .setBold(style.bold())
         .setItalic(style.italic())
+        .setLineWidth(style.lineWidth())
         .build();
   }
 

@@ -23,11 +23,22 @@ internal sealed partial record ReleaseRequest(string Repo, string Version, bool 
     /// <summary>This client's version, without build metadata.</summary>
     internal static string ClientVersion { get; } = ReadClientVersion();
 
-    /// <summary>The release this client was built with: <c>v</c> and its version.</summary>
-    internal static string BuiltAgainst { get; } = "v" + ClientVersion;
+    /// <summary>The release this client was built with, which its version names.</summary>
+    internal static string BuiltAgainst { get; } = ReleaseOf(ClientVersion);
 
     /// <summary>Whether the tag asks for the latest release, which the releases API resolves.</summary>
     internal bool IsLatest => Version == Latest;
+
+    /// <summary>
+    /// The release a client version was built with: <c>v</c> and the version, or for a nightly snapshot
+    /// <c>X.Y.Z-nightly.&lt;yyyymmdd&gt;.g&lt;commit&gt;</c> the per-night release <c>nightly-&lt;yyyymmdd&gt;-&lt;commit&gt;</c>.
+    /// </summary>
+    /// <param name="version">The client's version, without build metadata.</param>
+    /// <returns>The release tag.</returns>
+    internal static string ReleaseOf(string version) =>
+        SnapshotPattern().Match(version) is { Success: true } night
+            ? $"nightly-{night.Groups["date"].Value}-{night.Groups["commit"].Value}"
+            : "v" + version;
 
     /// <summary>The release options and the environment ask for.</summary>
     /// <param name="options">The connection's options, already validated.</param>
@@ -140,6 +151,9 @@ internal sealed partial record ReleaseRequest(string Repo, string Version, bool 
 
     [GeneratedRegex(@"^[A-Za-z0-9_+][A-Za-z0-9._+-]{0,127}\z", RegexOptions.CultureInvariant)]
     private static partial Regex TagPattern();
+
+    [GeneratedRegex(@"^[0-9]+\.[0-9]+\.[0-9]+-nightly\.(?<date>[0-9]{8})\.g(?<commit>[0-9a-f]+)\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]
+    private static partial Regex SnapshotPattern();
 
     [GeneratedRegex(@"^[A-Za-z0-9._-]{1,128}\z", RegexOptions.CultureInvariant)]
     private static partial Regex RepoNamePattern();

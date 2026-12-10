@@ -17,8 +17,8 @@ const FIXTURES = normpath(joinpath(@__DIR__, "..", "..", "..", "..", "conformanc
             "type" => "Demo::Part", "detail" => "detail", "text" => "text", "standIn" => true,
             "ports" => [Dict("id" => "n0.0", "elementId" => "Demo__API__api", "name" => "api", "type" => "Demo::API", "direction" => "inout")],
             "origin" => Dict("file" => "views.sysml", "startLine" => 4),
-            "geometry" => Dict("x" => 1, "y" => 2, "width" => 3, "height" => 4, "hasSize" => true, "collapsed" => true, "unplaced" => true),
-            "style" => Dict("fill" => "#fff", "fontSize" => 12, "bold" => true, "italic" => true),
+            "geometry" => Dict("x" => 1, "y" => 2, "width" => 3, "height" => 4, "hasSize" => true, "collapsed" => true, "unplaced" => true, "keywordHidden" => true),
+            "style" => Dict("fill" => "#fff", "fontSize" => 12, "bold" => true, "italic" => true, "lineWidth" => 2.5),
         )],
         "edges" => [Dict("elementId" => "Demo__link", "from" => "n0", "to" => "n1", "fromPort" => "n0.0",
             "toPort" => "n1.0", "label" => "wire", "name" => "wire", "kind" => "connection",
@@ -41,6 +41,8 @@ const FIXTURES = normpath(joinpath(@__DIR__, "..", "..", "..", "..", "conformanc
     @test rendered.nodes[1].geometry.collapsed
     @test rendered.nodes[1].geometry.unplaced
     @test rendered.nodes[1].style.font_size == 12
+    @test rendered.nodes[1].geometry.keyword_hidden
+    @test rendered.nodes[1].style.line_width == 2.5
     @test rendered.edges[1].from_port == "n0.0"
     @test rendered.edges[1].route[1].x == 2
     @test rendered.rows[1].cells == ["x"]
@@ -658,6 +660,23 @@ const GRPC_BINARY = get(ENV, "OPENSYSML_GRPC_BINARY",
             @test length(implied) == 1
             referenced = element_properties(smodel, implied[1].id, "referencedFeature"; lookup=:element_id, include_implied=true)
             @test [e.qualified_name for e in property_elements(referenced["referencedFeature"])] == ["P::Shorthand::a1"]
+
+            @test has_capability(conn, CAPABILITY_UNIT_SYSTEM)
+            umodel = parse_source(conn, """package U {
+                private import SI::*;
+                private import ISQ::*;
+                calc def Total { return : LengthValue = 1 [m] + 1 [m]; }
+                action def Sum { out total : LengthValue = 1 [m] + 1 [m]; }
+                analysis def Reach { out reach : LengthValue = 1 [m] + 1 [m]; }
+            }""")
+            unit_of(value) = value isa AbstractVector ? unit_of(only(value)) : last(split(value.unit, "::"))
+            for (system, unit) in ((nothing, "m"), ("", "m"), ("si", "m"), ("us-customary", "ft"))
+                @test unit_of(evaluate(umodel, "1 [m] + 1 [m]"; context="U::Total", unit_system=system)) == unit
+                @test unit_of(calc(umodel, "U::Total"; unit_system=system).value) == unit
+                @test unit_of(execute_action(umodel, "U::Sum"; unit_system=system).outputs["total"]) == unit
+                @test unit_of(run_analysis(umodel, "U::Reach"; unit_system=system).outputs["reach"]) == unit
+            end
+            @test_throws InvalidRequestError calc(umodel, "U::Total"; unit_system="imperial")
 
             @test_throws DiagnosticError evaluate(model, "1 +")
             @test_throws ConnectError symbol(Model(conn, "0"^64, Diagnostic[]), "X")

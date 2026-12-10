@@ -198,13 +198,13 @@ Every difference from the published numbers is accounted for, and none of it is 
 ```
 432 .xt file(s), 0 unparsed, 0 missing declared resource(s)
 1267 assertion(s) declaring 1329 expectation(s)
-agree 1304 (of which wording-only 248) | disagree 25 | unlocated 0 | not adjudicated 0
+agree 1306 (of which wording-only 248) | disagree 23 | unlocated 0 | not adjudicated 0
 ```
 
 | Kind | Expectations | Agree | of which wording-only | Disagree | Not adjudicated | `same-location` | `same-line` | `severity-differs` | `elsewhere` | nothing |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `errors` | 514 | 495 | 248 | 19 | 0 | 10 | 7 | 0 | 2 | 0 |
-| `noErrors` | 277 | 271 | — | 6 | 0 | — | — | — | — | — |
+| `noErrors` | 277 | 273 | — | 4 | 0 | — | — | — | — | — |
 | `linkedName` | 194 | 194 | — | 0 | 0 | — | — | — | — | — |
 | `warnings` | 113 | 113 | — | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `scope` | 230 | 230 | — | 0 | 0 | — | — | — | — | — |
@@ -214,8 +214,8 @@ Per suite:
 
 | Suite | Files | Expectations | Agree | Disagree | Not adjudicated |
 |---|---:|---:|---:|---:|---:|
-| `kerml` | 304 | 969 | 952 | 17 | 0 |
-| `sysml` | 128 | 360 | 352 | 8 | 0 |
+| `kerml` | 304 | 969 | 953 | 16 | 0 |
+| `sysml` | 128 | 360 | 353 | 7 | 0 |
 
 **Read the `errors` row carefully: 248 of its 492 agreements are wording-only, so more than half of
 that column is us stating the pilot's rule in our own words rather than a rule written against its
@@ -240,7 +240,7 @@ run` column is that run's own measurement:
 | Kind | First run | Now | What moved |
 |---|---|---|---|
 | `linkedName` | 151 / 194 | **194 / 194** | alias-introduced names resolve to the aliased element, and the `~ B::f` conjugation form parses |
-| `noErrors` | 231 / 275 | **271 / 277** | 6 `ParsingTests_*` files, 4 inherited-name-conflict files and 2 others no longer draw an error, the visibility reconciliation's protected/shadowed path reconciliation cleared 11 more, the anchor-and-residue work closed the 6 protected-import rows the specialization-visibility restoration had made unsatisfiable by modelling `noErrors` as Xpect's residue rather than as file-wide silence, the parser productions cleared `ParsingTests_Indexing` and `SemanticMetadata_valid`, the connector-end and import work closed two more rows, and the redefinition-type warning closed the two `Import3` rows; eight rows then opened where a rule of ours reaches a declared-clean file the pilot has no check for — the five specialization cycles, then the three files the part-definition rule reaches — each adjudicated below, and withdrawing the part-definition rule (its derived `partDefinition` is never empty) cleared the `IndividualTest`, `ItemTest` and `validation/valid/PartUsage` rows, 262 → 265; the five specialization-cycle rows closed when the cycle report became a warning, 266 → 271 |
+| `noErrors` | 231 / 275 | **273 / 277** | 6 `ParsingTests_*` files, 4 inherited-name-conflict files and 2 others no longer draw an error, the visibility reconciliation's protected/shadowed path reconciliation cleared 11 more, the anchor-and-residue work closed the 6 protected-import rows the specialization-visibility restoration had made unsatisfiable by modelling `noErrors` as Xpect's residue rather than as file-wide silence, the parser productions cleared `ParsingTests_Indexing` and `SemanticMetadata_valid`, the connector-end and import work closed two more rows, and the redefinition-type warning closed the two `Import3` rows; eight rows then opened where a rule of ours reaches a declared-clean file the pilot has no check for — the five specialization cycles, then the three files the part-definition rule reaches — each adjudicated below, and withdrawing the part-definition rule (its derived `partDefinition` is never empty) cleared the `IndividualTest`, `ItemTest` and `validation/valid/PartUsage` rows, 262 → 265; the five specialization-cycle rows closed when the cycle report became a warning, 266 → 271 |
 | `warnings` | 0 / 113 | **113 / 113** | the duplicate-member-name warnings, the earlier rules written against the declared wording, the library rules, the warnings residue, the usage-typing rules, Step 3's binary-interface end typing, and the binding each operator or invocation argument implies |
 | `errors` | 0 / 510 | **495 / 514** | 247 rows are ours word-for-word; the other 248 are wording-only, admitted centrally after the rule and element were checked, not by adopting the pilot's phrasing |
 | `scope` | 73 / 230 | **230 / 230** | the library-member resolver work resolves implicit and inherited members through the library (`library-names` 125 → 27), the visibility reconciliation reconciles the protected and shadowed paths, the re-entry bound bounds re-entry to one per name, the anchor-and-residue work fixes the quoted anchor and stops a recursive import's descent carrying implicit generals, and the scope-traversal work bounds derived `self`/`that` paths and anchors a scope assertion on the reference its text names |
@@ -383,17 +383,17 @@ only external, per-reference verdict on our name resolution that exists at the p
 also the narrowest: it says which element a written reference reaches, never which names *were*
 visible. That second question is the 230 `scope` assertions below.
 
-## noErrors — 271 of 277 agree
+## noErrors — 273 of 277 agree
 
-6 disagreements: we report an error where the pilot's implementers declared the file clean. Grouped
+4 disagreements: we report an error where the pilot's implementers declared the file clean. Grouped
 by our first diagnostic, with the rows that have since closed kept for the record:
 
 | Cause | Rows | Read |
 |---|---:|---|
 | **Parse recovery** — `expected a namespace member` | 3 | **Pilot limitation**, adjudicated in [adjudications.md](adjudications.md): the three `QPE-*` query-path-expression files live under the pilot's `failing/` tree and the pinned validator rejects them too, so the declared silence is not spec-derivable. `SemanticMetadata_valid.sysml.xt` left this family in the parser-production work, which was a real false positive on a valid file. |
 | **Specialization cycle** — `x participates in a specialization cycle` | 0 (was 5) | **Closed: ours was wrong to reject.** KerML 7.3.2.3 lets specializations form cycles, whose types then have the same instances, so the report is a warning now and the five declared-clean files draw no error. All five fixtures declare a real cycle: `part p1 :> p2; part p2 :> p3; part p3 :> p1;` and `part p4 :> p4;` (`simpletests/PartTest.sysml.xt`:67-71), `part def A :> C` with `part def C :> A, B` (`Redefinition_OwningType_Cyclic_Gen.sysml.xt`:28-34), `classifier a specializes b` / `classifier b specializes a` (`SimpleImportTests_CircleInheritanceInCircleImport.kerml.xt`:29,37), and the two nested-member cycles below. The pilot has no such check at all — the finding F4/K5 settled in [pilot-differential.md](pilot-differential.md#specialization-cycles-f4) — and its silence agrees with the specification. |
-| **Collect-value binding** — `cannot bind a value of type Boolean to a feature typed by V` | 2 | **Ours, one-sided by design.** `ParsingTests_FeatureChains.kerml.xt`:35 and `expression/PathExpressions.sysml.xt`:39 declare their files clean and bind a *collect* to a feature of the element type: `feature v_4 : V = (v1, v2).{in v : V; v.n == 4};` (lines 52–53) and `part vehicle4cyl: Vehicle = (vehicle_1, vehicle_1a).{in ref v:Vehicle; v.cylinders == 4};` (lines 50–52). `.{ … }` is the pilot grammar's `CollectExpression`, not the `.?{ … }` select, so each value is the sequence of the body's `Boolean` results, and the feature value's implied binding does not conform (`validateBindingConnectorTypeConformance`). The pinned validator accepts both files; the adjudication of the round that types these values is in [pilot-differential.md](pilot-differential.md#collection-body-element-typing-round). |
-| **Arithmetic operand** — `operator '-' requires a numeric operand, found String` | 1 | **Ours, one-sided by design.** `ParsingTests_Expressions.kerml.xt`:40; the file's `x` is the `String` that `ToString` returns, so its `-x` and `xx + 1` have no value. Read in full below. |
+| **Collect-value binding** — `cannot bind a value of type Boolean to a feature typed by V` | 0 (was 2) | **Closed: the mismatch rests on a type the specification does not give.** `ParsingTests_FeatureChains.kerml.xt`:35 and `expression/PathExpressions.sysml.xt`:39 declare their files clean and bind a *collect* to a feature of the element type: `feature v_4 : V = (v1, v2).{in v : V; v.n == 4};` (lines 52–53) and `part vehicle4cyl: Vehicle = (vehicle_1, vehicle_1a).{in ref v:Vehicle; v.cylinders == 4};` (lines 50–52). `.{ … }` is the pilot grammar's `CollectExpression`, not the `.?{ … }` select, so each value is the sequence of the body's `Boolean` results, and the feature value's implied binding does not conform (`validateBindingConnectorTypeConformance`). The pinned validator accepts both files; the adjudication of the round that types these values is in [pilot-differential.md](pilot-differential.md#collection-body-element-typing-round). That element type is OpenSysML's inferred result typing: the library declares the result of `collect` as `Anything`, so by the specification's typing the binding conforms. The report is a warning in default and `-strict` validation, which `noErrors` does not count, and both rows agree with the pilot's silence. |
+| **Arithmetic operand** — `operator '-' requires a numeric operand, found String` | 1 | **Ours, one-sided by design.** `ParsingTests_Expressions.kerml.xt`:40; the file's `x` is the `String` that `ToString` returns, so its `-x` has no value. Its two `xx + 1` bodies rest on an inferred parameter type and are warnings now. Read in full below. |
 | **Part typed only by an item definition** — `A part must be typed by at least one part definition.` | 0 (was 3) | **Closed: the specification sides with the pilot's silence.** SysML v2 §8.3.11.3 `validatePartUsagePartDefinition` reads `partDefinition->notEmpty()` over the derived `partDefinition`, a filter of KerML `Feature::type` (§8.3.3.3.4), which unions the types of every subsetted feature, the implied `Parts::parts` subsetting of `checkPartUsageSpecialization` included; validation constraints presume the semantic constraints hold (§8.3.1), so every part usage is typed by `Parts::Part` (§7.10) and the constraint cannot fail on `item def I { part i : I; }` (`simpletests/IndividualTest.sysml.xt`:41), `abstract item def B { public abstract part a: A; }` (`simpletests/ItemTest.sysml.xt`:38) or `part f :> i;` under `item i : I;` (`validation/valid/PartUsage.sysml.xt`:41, whose authors' comment `// also typed by part def Part` states the same derivation). The rule was withdrawn; the derivation it rests on is `semantics.Model.FeatureTypeSetWithImplied`, which reflective `type` and `partDefinition` read, and the record is in [spec-pilot-gap-register.md](spec-pilot-gap-register.md) §19 and [spec-compliance.md](spec-compliance.md). |
 
 The two **conformance** rows this table carried, `SimpleImportTestsFromOtherFile_Import3{,_FT}`
@@ -431,6 +431,13 @@ found String` for the same `x`; the three `x == <n>` comparisons on lines 81–8
 which `noErrors` does not count. No row moves — the file was already disagreeing — and the
 adjudication is in
 [pilot-differential.md](pilot-differential.md#bare-feature-reference-typing-round).
+
+The two collection-body errors on lines 55–56 later became warnings: `xx` is declared without a
+type, so the specification types it `Anything` and `xx + 1` violates nothing by its typing; the
+`String` element type is OpenSysML's inference. The row's `ours` column falls from three errors to
+the one on line 52, whose `x` is typed by declaration, and the row still disagrees. The same change
+closed the two collect-value binding rows above (`noErrors` 271 → **273**), since their `Boolean`
+element type is inferred too. The pinned validator reports nothing at any of the four sites.
 
 The two former unresolved-reference rows were checked independently before Step 2 and were already
 closed at its merge base. `AllocationTest.sysml.xt:31` was the n-ary connector-end parser defect;

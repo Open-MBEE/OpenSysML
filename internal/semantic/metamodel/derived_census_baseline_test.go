@@ -39,9 +39,10 @@ func TestDerivedCensusBaselineKeysServedRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	counted := map[string]bool{}
-	previousRule, previousRoot := "", 0
+	previousRule, previousRoot, previousLine := "", 0, ""
 	for number, line := range strings.Split(string(records), "\n") {
 		if line == "" || strings.HasPrefix(line, "#") {
+			previousLine = line
 			continue
 		}
 		fields := strings.Split(line, "\t")
@@ -54,10 +55,14 @@ func TestDerivedCensusBaselineKeysServedRules(t *testing.T) {
 		if roots[fields[1]] == 0 {
 			t.Errorf("derived_census_records.tsv:%d: names root %s, which the baseline header does not", number+1, fields[1])
 		}
-		if fields[0] < previousRule || fields[0] == previousRule && roots[fields[1]] <= previousRoot {
-			t.Errorf("derived_census_records.tsv:%d: %s %s is out of order; records are sorted by rule, then by the header's root order", number+1, fields[0], fields[1])
+		if roots[fields[1]] < previousRoot || roots[fields[1]] == previousRoot && fields[0] <= previousRule {
+			t.Errorf("derived_census_records.tsv:%d: %s %s is out of order; records are sorted by the header's root order, then by rule", number+1, fields[0], fields[1])
 		}
-		previousRule, previousRoot = fields[0], roots[fields[1]]
+		// A line naming the root keeps two roots' records from being neighbouring lines.
+		if roots[fields[1]] != previousRoot && previousLine != "# "+fields[1] {
+			t.Errorf("derived_census_records.tsv:%d: the first record of %s does not follow a line naming it, %q", number+1, fields[1], "# "+fields[1])
+		}
+		previousRule, previousRoot, previousLine = fields[0], roots[fields[1]], line
 		counted[fields[0]] = true
 	}
 	if len(counted) == 0 {

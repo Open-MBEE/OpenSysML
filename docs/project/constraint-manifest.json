@@ -919,7 +919,7 @@
       "checks": "A connector's related features are accessible from its featuring type",
       "implementation": "internal/check/passes/w8d_connector_featuring.go:W8DConnectorFeaturingPass.Run",
       "message": "—",
-      "negativeCase": "`semantic/k27-connector-feature-outside-featuring-type.kerml`, `semantic/s101-allocation-ends-through-definition.sysml`",
+      "negativeCase": "`semantic/k27-connector-feature-outside-featuring-type.kerml`, `semantic/s101-allocation-ends-through-definition.sysml`, `semantic/k83-connector-end-featured-by-standalone-featuring.kerml`, `semantic/k88-connector-end-from-declared-featuring-type-outside-owning-type.kerml`",
       "codes": [
         "connector-type-featuring"
       ],
@@ -3983,7 +3983,7 @@
       "checks": "A subsetted feature is accessible from the subsetting feature's featuring types",
       "implementation": "internal/check/passes/subsetting_featuring.go:checkSubsettingFeaturingTypes, internal/check/passes/constraint.go:checkRedefinition",
       "message": "—",
-      "negativeCase": "`semantic/k13-subsets-inaccessible-feature.kerml`, `semantic/k77-standalone-subsetting-inaccessible-feature.kerml`, `semantic/s105-package-level-redefines-type-feature.sysml`, `semantic/k74-package-level-redefines-featured-feature.kerml`, `semantic/k79-redefines-inherited-feature-from-nested-classifier.kerml`",
+      "negativeCase": "`semantic/k13-subsets-inaccessible-feature.kerml`, `semantic/k77-standalone-subsetting-inaccessible-feature.kerml`, `semantic/s105-package-level-redefines-type-feature.sysml`, `semantic/k74-package-level-redefines-featured-feature.kerml`, `semantic/k79-redefines-inherited-feature-from-nested-classifier.kerml`, `semantic/k80-subsets-feature-featured-by-standalone-featuring.kerml`, `semantic/k81-redefines-feature-featured-by-standalone-featuring.kerml`, `semantic/k82-reference-to-feature-featured-by-standalone-featuring.kerml`, `semantic/k84-reference-to-member-feature-featured-by-standalone-featuring.kerml`, `semantic/k85-reference-from-owning-type-to-feature-featured-by-standalone-featuring.kerml`, `semantic/k86-reference-by-feature-gaining-featuring-type-to-feature-also-featured-by-owner.kerml`, `semantic/k87-reference-from-declared-featuring-type-outside-owning-type.kerml`, `semantic/k89-reference-to-chain-featured-by-standalone-featuring-outside-chained-features-type.kerml`",
       "codes": [
         "subsetting-featuring-types"
       ],
@@ -4701,13 +4701,13 @@
       },
       "checks": "If the payloadArgument of an AcceptActionUsage is a TriggerInvocationExpression, then the AcceptActionusage must have an ownedFeature that is a BindingConnector between its receiver parameter and the receiver parameter of the TriggerInvocationExpression.",
       "ocl": "payloadArgument <> null and\npayloadArgument.oclIsKindOf(TriggerInvocationExpression) implies\n    let invocation : Expression =\n        payloadArgument.oclAsType(Expression) in\n    parameter->size() >= 2 and\n    invocation.parameter->size() >= 2 and\n    ownedFeature->selectByKind(BindingConnector)->exists(b |\n        b.relatedFeatures->includes(parameter->at(2)) and\n        b.relatedFeatures->includes(invocation.parameter->at(2)))",
-      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding",
-      "message": "not computed: the semantic model binds the related features directly and writes no implied BindingConnector",
+      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `BindingConnector` `Cx__AD___407_heldbinding0` of `Cx__AD___407` targets `Cx__AD___407_heldbinding0_heldend1_heldchain0` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied BindingConnector is materialized: feature values, result expressions, arguments and transition sources are bound directly by the semantic model and the runtime, so no side table or export carries the connector the document derives"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkAcceptActionUsageSpecialization",
@@ -4721,13 +4721,12 @@
       },
       "checks": "An AcceptActionUsage that is not the triggerAction of a TransitionUsage must directly or indirectly specialize the ActionUsage Actions::acceptActions from the Systems Model Library.",
       "ocl": "not isTriggerAction() implies\n    specializesFromLibrary('Actions::acceptActions')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `AcceptActionUsage` no implied specialization of `Actions::acceptActions`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/actions.sysml` with implied relationships included: the implied `Subsetting` `A__st___400__entryAction_impliedsubsetting0` of `A__st___400__entryAction` targets `Actions::acceptActions` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkAcceptActionUsageSubactionSpecialization",
@@ -4741,13 +4740,12 @@
       },
       "checks": "A composite AcceptActionUsage that is a subaction usage, but is not the triggerAction of a TransitionUsage, must directly or indirectly specialize the ActionUsage Actions::Action::acceptSubactions from the Systems Model Library.",
       "ocl": "isSubactionUsage() and not isTriggerAction() implies\n    specializesFromLibrary('Actions::Action::acceptSubactions')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `AcceptActionUsage` no implied specialization of `Actions::Action::acceptSubactions`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `Subsetting` `Cx__AD___407_impliedsubsetting0` of `Cx__AD___407` targets `Actions::Action::acceptSubactions` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkAcceptActionUsageTriggerActionSpecialization",
@@ -4761,13 +4759,12 @@
       },
       "checks": "An AcceptActionUsage that is the triggerAction of TransitionUsage must directly or indirectly specialize the ActionUsage Actions::TransitionAction::accepter from the Systems Model Library.",
       "ocl": "isTriggerAction() implies\n    specializesFromLibrary('Actions::TransitionAction::accepter')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `AcceptActionUsage` no implied specialization of `Actions::TransitionAction::accepter`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `Subsetting` `Cx__SD__t___40trigger_impliedsubsetting0` of `Cx__SD__t___40trigger` targets `Actions::TransitionAction::accepter` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkActionDefinitionSpecialization",
@@ -4800,13 +4797,12 @@
       },
       "checks": "A composite ActionUsage whose owningType is PartDefinition or PartUsage must directly or indirectly specialize the ActionUsage Parts::Part::ownedActions from the Systems Model Library.",
       "ocl": "isComposite and owningType <> null and\n(owningType.oclIsKindOf(PartDefinition) or\n owningType.oclIsKindOf(PartUsage)) implies\n    specializesFromLibrary('Parts::Part::ownedActions')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `ActionUsage` no implied specialization of `Parts::Part::ownedActions`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/nodes.sysml` with implied relationships included: the implied `Subsetting` `B__host__other_impliedsubsetting0` of `B__host__other` targets `Parts::Part::ownedActions` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkActionUsageSpecialization",
@@ -4839,13 +4835,12 @@
       },
       "checks": "An ActionUsage that is the entry, do, or exit Action of a StateDefinition or StateUsage must redefine the entryAction, doAction, or exitAction feature, respectively, of the StateDefinition States::StateAction from the Systems Model Library.",
       "ocl": "owningFeatureMembership <> null and\nowningFeatureMembership.oclIsKindOf(StateSubactionMembership) implies\n    let kind : StateSubactionKind =\n         owningFeatureMembership.oclAsType(StateSubactionMembership).kind in\n    if kind = StateSubactionKind::entry then\n         redefinesFromLibrary('States::StateAction::entryAction')\n    else if kind = StateSubactionKind::do then\n         redefinesFromLibrary('States::StateAction::doAction')\n    else\n         redefinesFromLibrary('States::StateAction::exitAction')\n    endif endif",
-      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions",
-      "message": "not computed: no side table materializes the entry/do/exit subactions of a state redefining `States::StateAction::entryAction`/`doAction`/`exitAction` as an implied redefinition",
+      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Redefinition` `M__vehicle__sm___400__e1_impliedredefinition0` of `M__vehicle__sm___400__e1` targets `States::StateAction::entryAction` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "the implied redefinition side tables cover parameters, connector ends and the subject/actor/objective/render roles only; this redefinition is read structurally where the engine needs it and never materialized"
+      "status": "faithful"
     },
     {
       "name": "checkActionUsageSubactionSpecialization",
@@ -4973,13 +4968,13 @@
       },
       "checks": "If a AssertConstraintUsage is negated, then it must directly or indirectly specialize the ConstraintUsage Constraints::negatedConstraintChecks. Otherwise, it must directly or indirectly specialize the ConstraintUsage Constraints::assertedConstraintChecks.",
       "ocl": "if isNegated then\n     specializesFromLibrary('Constraints::negatedConstraintChecks')\nelse\n     specializesFromLibrary('Constraints::assertedConstraintChecks')\nendif",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `AssertConstraintUsage` no implied specialization of `Constraints::negatedConstraintChecks, Constraints::assertedConstraintChecks`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Subsetting` `M__vehicle__ac_impliedsubsetting0` of `M__vehicle__ac` targets `Constraints::assertedConstraintChecks` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "approximate",
+      "rationale": "only the asserted branch (`Constraints::assertedConstraintChecks`) was probed, not the negated one; not compared with the pinned pilot"
     },
     {
       "name": "checkAssignmentActionUsageAccessedFeatureRedefinition",
@@ -4993,13 +4988,13 @@
       },
       "checks": "The first ownedFeature of the first ownedFeature of the first parameter of an AssignmentActionUsage must redefine AssignmentAction::target::startingAt::accessedFeature.",
       "ocl": "let targetParameter : Feature = inputParameter(1) in\ntargetParameter <> null and\ntargetParameter.ownedFeature->notEmpty() and\ntargetParameter.ownedFeature->first().ownedFeature->notEmpty() and\ntargetParameter.ownedFeature->first().ownedFeature->first().\n    redefinesFromLibrary('AssigmentAction::target::startingAt::accessedFeature')",
-      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions",
-      "message": "not computed: no side table materializes the `accessedFeature` of an assignment target parameter as an implied redefinition",
+      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `Redefinition` `urn:opensysml:expr:Cx__AD___401_ptargetParameter_ptargetFeature_paccessedFeature_impliedredefinition0` of `urn:opensysml:expr:Cx__AD___401_ptargetParameter_ptargetFeature_paccessedFeature` targets `FeatureReferencingPerformances::FeatureAccessPerformance::onOccurrence::startingAt::accessedFeature` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "the implied redefinition side tables cover parameters, connector ends and the subject/actor/objective/render roles only; this redefinition is read structurally where the engine needs it and never materialized"
+      "status": "approximate",
+      "rationale": "the relationship targets `FeatureReferencingPerformances::FeatureAccessPerformance::onOccurrence::startingAt::accessedFeature`, which the constraint's prose does not name either; the document's OCL names `AssigmentAction::target::startingAt::accessedFeature`, which the library does not declare. A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkAssignmentActionUsageReferentRedefinition",
@@ -5013,13 +5008,13 @@
       },
       "checks": "The first ownedFeature of the first ownedFeature of the first parameter of an AssignmentActionUsage must redefine the referent of the AssignmentActionUsage.",
       "ocl": "let targetParameter : Feature = inputParameter(1) in\ntargetParameter <> null and\ntargetParameter.ownedFeature->notEmpty() and\ntargetParameter.ownedFeature->first().ownedFeature->notEmpty() and\ntargetParameter.ownedFeature->first().ownedFeature->first().redefines(referent)",
-      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions",
-      "message": "not computed: no side table materializes the referent of an assignment target parameter as an implied redefinition",
+      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `Redefinition` `urn:opensysml:expr:Cx__AD___401_ptargetParameter_ptargetFeature_paccessedFeature_impliedredefinition1` of `urn:opensysml:expr:Cx__AD___401_ptargetParameter_ptargetFeature_paccessedFeature` targets `Cx::AD::v` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "the implied redefinition side tables cover parameters, connector ends and the subject/actor/objective/render roles only; this redefinition is read structurally where the engine needs it and never materialized"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkAssignmentActionUsageSpecialization",
@@ -5033,13 +5028,12 @@
       },
       "checks": "An AssignmentActionUsage must directly or indirectly specialize the ActionUsage Actions::assignmentActions from the Systems Model Library.",
       "ocl": "specializesFromLibrary('Actions::assignmentActions')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `AssignmentActionUsage` no implied specialization of `Actions::assignmentActions`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/named.sysml` with implied relationships included: the implied `Subsetting` `E__host__asg_impliedsubsetting0` of `E__host__asg` targets `Actions::assignmentActions` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkAssignmentActionUsageStartingAtRedefinition",
@@ -5053,13 +5047,13 @@
       },
       "checks": "The first ownedFeature of the first parameter of an AssignmentActionUsage must redefine AssignmentAction::target::startingAt.",
       "ocl": "let targetParameter : Feature = inputParameter(1) in\ntargetParameter <> null and\ntargetParameter.ownedFeature->notEmpty() and\ntargetParameter.ownedFeature->first().\n    redefinesFromLibrary('AssignmentAction::target::startingAt')",
-      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions",
-      "message": "not computed: no side table materializes the `startingAt` of an assignment target parameter as an implied redefinition",
+      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `Redefinition` `urn:opensysml:expr:Cx__AD___401_ptargetParameter_ptargetFeature_impliedredefinition0` of `urn:opensysml:expr:Cx__AD___401_ptargetParameter_ptargetFeature` targets `FeatureReferencingPerformances::FeatureAccessPerformance::onOccurrence::startingAt` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "the implied redefinition side tables cover parameters, connector ends and the subject/actor/objective/render roles only; this redefinition is read structurally where the engine needs it and never materialized"
+      "status": "approximate",
+      "rationale": "the relationship targets `FeatureReferencingPerformances::FeatureAccessPerformance::onOccurrence::startingAt`, which the constraint's prose does not name either; the document's OCL names `AssignmentAction::target::startingAt`, which the library does not declare. A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkAssignmentActionUsageSubactionSpecialization",
@@ -5073,13 +5067,12 @@
       },
       "checks": "A composite AssignmentActionUsage that is a subaction usage must directly or indirectly specialize the ActionUsage Actions::Action::assignments from the Systems Model Library.",
       "ocl": "isSubactionUsage() implies\n    specializesFromLibrary('Actions::Action::assignments')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `AssignmentActionUsage` no implied specialization of `Actions::Action::assignments`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `Subsetting` `Cx__AD___401_impliedsubsetting0` of `Cx__AD___401` targets `Actions::Action::assignments` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkAssociationBinarySpecialization",
@@ -5226,13 +5219,12 @@
       },
       "checks": "A BooleanExpression must directly or indirectly specialize the base BooleanExpression Performances::booleanEvaluations from the Kernel Semantic Library.",
       "ocl": "specializesFromLibrary('Performances::booleanEvaluations')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `BooleanExpression` no implied specialization of `Performances::booleanEvaluations`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__bx_impliedsubsetting0` of `K__bx` targets `Performances::booleanEvaluations` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkCalculationDefinitionSpecialization",
@@ -5551,13 +5543,12 @@
       },
       "checks": "A Connector for an AssociationStructure must directly or indirectly specialize the base Connector Objects::linkObjects from the Kernel Semantic Library.",
       "ocl": "association->exists(oclIsKindOf(AssociationStructure)) implies\n    specializesFromLibrary('Objects::linkObjects')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `Connector` no implied specialization of `Objects::linkObjects`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__ct_impliedsubsetting0` of `K__ct` targets `Objects::linkObjects` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkConnectorSpecialization",
@@ -5590,13 +5581,13 @@
       },
       "checks": "Each relatedFeature of a Connector must have each featuringType of the Connector as a direct or indirect featuringType (where a Feature with no featuringType is treated as if the Classifier Base::Anything was its featuringType).",
       "ocl": "relatedFeature->forAll(f |\n    if featuringType->isEmpty() then f.isFeaturedWithin(null)\n    else featuringType->forAll(t | f.isFeaturedWithin(t))\n    endif)",
-      "implementation": "internal/semantic/semantics/state_activity.go:Model.FeaturingTypes",
-      "message": "not computed: `Model.FeaturingTypes` returns only the types a feature declares itself `featured by`; no side table materializes the implied TypeFeaturing",
+      "implementation": "internal/semantic/semantics/state_activity.go:Model.FeaturingTypes; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `TypeFeaturing` `urn:opensysml:expr:Cx__Sem__baseType_pvalue_pa0_heldbinding0_impliedfeaturing0` of `urn:opensysml:expr:Cx__Sem__baseType_pvalue_pa0` targets `urn:opensysml:expr:Cx__Sem__baseType_pvalue_pa0` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied TypeFeaturing relationship is computed; featuring is read from the owning type and the declared `featured by` clause where the engine needs it"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkConstraintDefinitionSpecialization",
@@ -5706,13 +5697,13 @@
       },
       "checks": "Each ownedFeature of the result of a ConstructionExpression must redefine exactly one public feature of the instantiatedType of the ConstructorExpression.",
       "ocl": "let features : OrderedSet(Feature) = instantiatedType.feature->\n    select(owningMembership.visibility = VisibilityKind::public) in\nresult.ownedFeature->forAll(f |\n    f.ownedRedefinition.redefinedFeature->\n        intersection(features)->size() = 1)",
-      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions",
-      "message": "not computed: no side table materializes the result features of a constructor expression redefining the instantiated type's public features as an implied redefinition",
+      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Redefinition` `urn:opensysml:expr:M__vehicle__act__snd___400_pvalue_pin0_impliedredefinition0` of `urn:opensysml:expr:M__vehicle__act__snd___400_pvalue_pin0` targets `M::Sig::x` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "the implied redefinition side tables cover parameters, connector ends and the subject/actor/objective/render roles only; this redefinition is read structurally where the engine needs it and never materialized"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkConstructorExpressionResultSpecialization",
@@ -5746,13 +5737,12 @@
       },
       "checks": "A ConstructorExpression must directly or indirectly specialize the Expression Performances::constructorEvaluations from the Kernel Semantic Library.",
       "ocl": "specializes('Performances::constructorEvaluations')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `ConstructorExpression` no implied specialization of `Performances::constructorEvaluations`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `Subsetting` `urn:opensysml:expr:Cx__AD___402___400_pvalue_impliedsubsetting0` of `urn:opensysml:expr:Cx__AD___402___400_pvalue` targets `Performances::constructorEvaluations` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkControlNodeSpecialization",
@@ -5825,13 +5815,12 @@
       },
       "checks": "A DecisionNode must directly or indirectly specialize the ActionUsage Actions::Action::decisions from the Systems Model Library.",
       "ocl": "specializesFromLibrary('Actions::Action::decisions')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `DecisionNode` no implied specialization of `Actions::Action::decisions`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/actions.sysml` with implied relationships included: the implied `Subsetting` `A__flow1__d_impliedsubsetting0` of `A__flow1__d` targets `Actions::Action::decisions` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkEventOccurrenceUsageSpecialization",
@@ -5845,13 +5834,12 @@
       },
       "checks": "If an EventOccurrenceUsage has an owningType that is an OccurrenceDefinition or OccurrenceUsage, then it must directly or indirectly specialize the Feature Occurrences::Occurrence::timeEnclosedOccurrences.",
       "ocl": "owningType <> null and\n(owningType.oclIsKindOf(OccurrenceDefinition) or\n\n owningType.oclIsKindOf(OccurrenceUsage)) implies\n    specializesFromLibrary('Occurrences::Occurrence::timeEnclosedOccurrences')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `EventOccurrenceUsage` no implied specialization of `Occurrences::Occurrence::timeEnclosedOccurrences`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Subsetting` `M__vehicle__ev_impliedsubsetting0` of `M__vehicle__ev` targets `Occurrences::Occurrence::timeEnclosedOccurrences` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkExhibitStateUsageSpecialization",
@@ -5884,13 +5872,13 @@
       },
       "checks": "If an Expression has an Expression owned via a ResultExpressionMembership, then the owning Expression must also own a BindingConnector between its result parameter and the result parameter of the result Expression.",
       "ocl": "ownedMembership.selectByKind(ResultExpressionMembership)->\n    forAll(mem | ownedFeature.selectByKind(BindingConnector)->\n\n           exists(binding |\n               binding.relatedFeature->includes(result) and\n               binding.relatedFeature->includes(mem.ownedResultExpression.result)))",
-      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding",
-      "message": "not computed: the semantic model binds the related features directly and writes no implied BindingConnector",
+      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `BindingConnector` `K__ex_heldbinding0` of `K__ex` targets `K::F::result` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied BindingConnector is materialized: feature values, result expressions, arguments and transition sources are bound directly by the semantic model and the runtime, so no side table or export carries the connector the document derives"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkExpressionSpecialization",
@@ -5904,13 +5892,12 @@
       },
       "checks": "An Expression must directly or indirectly specialize the base Expression Performances::evaluations from the Kernel Semantic Library.",
       "ocl": "specializesFromLibrary('Performances::evaluations')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `Expression` no implied specialization of `Performances::evaluations`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `urn:opensysml:expr:K__S__m_pupperBound_impliedsubsetting0` of `urn:opensysml:expr:K__S__m_pupperBound` targets `Performances::evaluations` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkExpressionTypeFeaturing",
@@ -5924,13 +5911,13 @@
       },
       "checks": "If this Expression is owned by a FeatureValue, then it must have the same featuringTypes as the featureWithValue of the FeatureValue.",
       "ocl": "owningMembership <> null and\nowningMembership.oclIsKindOf(FeatureValue) implies\n    let featureWithValue : Feature =\n        owningMembership.oclAsType(FeatureValue).featureWithValue in\n    featuringType = featureWithValue.featuringType",
-      "implementation": "internal/semantic/semantics/state_activity.go:Model.FeaturingTypes",
-      "message": "not computed: `Model.FeaturingTypes` returns only the types a feature declares itself `featured by`; no side table materializes the implied TypeFeaturing",
+      "implementation": "internal/semantic/semantics/state_activity.go:Model.FeaturingTypes; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `TypeFeaturing` `urn:opensysml:expr:K__F___402_pa0_impliedfeaturing0` of `urn:opensysml:expr:K__F___402_pa0` targets `K__F___402` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied TypeFeaturing relationship is computed; featuring is read from the owning type and the declared `featured by` clause where the engine needs it"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkFeatureChainExpressionResultSpecialization",
@@ -5944,13 +5931,13 @@
       },
       "checks": "The result parameter of a FeatureChainExpression must specialize the feature chain of the FeatureChainExpression.",
       "ocl": "let inputParameters : Sequence(Feature) =\n    ownedFeatures->select(direction = _'in') in\nlet sourceTargetFeature : Feature =\n    owningExpression.sourceTargetFeature() in\nsourceTargetFeature <> null and\nresult.subsetsChain(inputParameters->first(), sourceTargetFeature) and\nresult.owningType = self",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `FeatureChainExpression` no implied specialization of `in`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Subsetting` `urn:opensysml:expr:M__vehicle__act__snd___401_pvalue_pout_impliedsubsetting0` of `urn:opensysml:expr:M__vehicle__act__snd___401_pvalue_pout` targets `urn:opensysml:expr:M__vehicle__act__snd___401_pvalue_pout_heldchain0` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkFeatureChainExpressionSourceTargetRedefinition",
@@ -5964,13 +5951,13 @@
       },
       "checks": "The first ownedFeature of the first owned input parameter of a FeatureChainExpression must redefine its targetFeature.",
       "ocl": "let sourceTargetFeature : Feature = sourceTargetFeature() in\nsourceTargetFeature <> null and\nsourceTargetFeature.redefines(targetFeature)",
-      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions",
-      "message": "not computed: no side table materializes the `source.target` feature of a feature-chain expression as an implied redefinition",
+      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Redefinition` `urn:opensysml:expr:M__vehicle__act__snd___401_pvalue_pin0_heldtarget0_impliedredefinition1` of `urn:opensysml:expr:M__vehicle__act__snd___401_pvalue_pin0` targets `M::vehicle::t1` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "the implied redefinition side tables cover parameters, connector ends and the subject/actor/objective/render roles only; this redefinition is read structurally where the engine needs it and never materialized"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkFeatureChainExpressionTargetRedefinition",
@@ -5984,13 +5971,12 @@
       },
       "checks": "The first ownedFeature of the first owned input parameter of a FeatureChainExpression must redefine the Feature ControlFunctions::'.'::source::target from the Kernel Functions Library.",
       "ocl": "let sourceTargetFeature : Feature = sourceTargetFeature() in\nsourceTargetFeature <> null and\nsourceTargetFeature.redefinesFromLibrary('ControlFunctions::\\'.\\'::source::target')",
-      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions",
-      "message": "not computed: no side table materializes the target of a feature-chain expression redefining `ControlFunctions::'.'::source::target` as an implied redefinition",
+      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Redefinition` `urn:opensysml:expr:M__vehicle__act__snd___401_pvalue_pin0_heldtarget0_impliedredefinition0` of `urn:opensysml:expr:M__vehicle__act__snd___401_pvalue_pin0` targets `ControlFunctions::'.'::source::target` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "the implied redefinition side tables cover parameters, connector ends and the subject/actor/objective/render roles only; this redefinition is read structurally where the engine needs it and never materialized"
+      "status": "faithful"
     },
     {
       "name": "checkFeatureCrossingSpecialization",
@@ -6062,13 +6048,12 @@
       },
       "checks": "If a Feature has isEnd = true and an owningType that is an Association or a Connector, then it must directly or indirectly specialize Links::Link::participant from the Kernel Semantic Library.",
       "ocl": "isEnd and owningType <> null and\n(owningType.oclIsKindOf(Association) or\n owningType.oclIsKindOf(Connector)) implies\n    specializesFromLibrary('Links::Link::participant')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `Feature` no implied specialization of `Links::Link::participant`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__Tri__p_impliedsubsetting1` of `K__Tri__p` targets `Links::Link::participant` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkFeatureFeatureMembershipTypeFeaturing",
@@ -6082,13 +6067,13 @@
       },
       "checks": "If a Feature is owned via a FeatureMembership, then it must have a featuringType for which the operation isFeaturingType returns true.",
       "ocl": "owningFeatureMembership <> null implies\n    featuringTypes->exists(t | isFeaturingType(t))",
-      "implementation": "internal/semantic/semantics/state_activity.go:Model.FeaturingTypes",
-      "message": "not computed: `Model.FeaturingTypes` returns only the types a feature declares itself `featured by`; no side table materializes the implied TypeFeaturing",
+      "implementation": "internal/semantic/semantics/state_activity.go:Model.FeaturingTypes; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `TypeFeaturing` `M__Sig__x_impliedfeaturing0` of `M__Sig__x` targets `M::Sig` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied TypeFeaturing relationship is computed; featuring is read from the owning type and the declared `featured by` clause where the engine needs it"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkFeatureFlowFeatureRedefinition",
@@ -6102,13 +6087,12 @@
       },
       "checks": "If a Feature is the first ownedFeature of a first or second FlowEnd, then it must directly or indirectly specialize either Transfers::Transfer::source::sourceOutput or Transfers::Transfer::target::targetInput, respectively, from the Kernel Semantic Library.",
       "ocl": "owningType <> null and\nowningType.oclIsKindOf(FlowEnd) and\nowningType.ownedFeature->at(1) = self implies\n    let flowType : Type = owningType.owningType in\n    flowType <> null implies\n        let i : Integer =\n            flowType.ownedFeature.indexOf(owningType) in\n        (i = 1 implies\n            redefinesFromLibrary('Transfers::Transfer::source::sourceOutput')) and\n        (i = 2 implies\n            redefinesFromLibrary('Transfers::Transfer::target::targetInput'))",
-      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions",
-      "message": "not computed: no side table materializes the flow-end feature redefining the flow type as an implied redefinition",
+      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Redefinition` `urn:opensysml:expr:K__fl_pend0_pff_impliedredefinition0` of `urn:opensysml:expr:K__fl_pend0_pff` targets `Transfers::Transfer::source::sourceOutput` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "the implied redefinition side tables cover parameters, connector ends and the subject/actor/objective/render roles only; this redefinition is read structurally where the engine needs it and never materialized"
+      "status": "faithful"
     },
     {
       "name": "checkFeatureObjectSpecialization",
@@ -6160,13 +6144,13 @@
       },
       "checks": "If this Feature is the ownedCrossFeature of an end Feature, then, for any end Feature that is redefined by the owning end Feature of this Feature, this Feature must subset the crossFeature of the redefined end Feature, if this exists.",
       "ocl": "isOwnedCrossFeature() implies\n    ownedSubsetting.subsettedFeature->includesAll(\n        owner.oclAsType(Feature).ownedRedefinition.redefinedFeature->\n            select(crossFeature <> null).crossFeature)",
-      "implementation": "internal/semantic/resolve/references.go:refCollector.crossFeature",
-      "message": "not computed: the owned cross feature is resolved but receives no implied specialization of the other ends' types or of the redefined ends' cross features",
+      "implementation": "internal/semantic/resolve/references.go:refCollector.crossFeature; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__LS2__x2___400_impliedsubsetting0` of `K__LS2__x2___400` targets `K__LS__x___400` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "the implicit-base side table does not specialize an owned cross feature"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkFeatureOwnedCrossFeatureSpecialization",
@@ -6180,13 +6164,13 @@
       },
       "checks": "If this Feature is the ownedCrossFeature of an end Feature, then it must directly or indirectly specialize the types of its owning end Feature.",
       "ocl": "isOwnedCrossFeature() implies\n    owner.oclAsType(Feature).type->forAll(t | self.specializes(t))",
-      "implementation": "internal/semantic/resolve/references.go:refCollector.crossFeature",
-      "message": "not computed: the owned cross feature is resolved but receives no implied specialization of the other ends' types or of the redefined ends' cross features",
+      "implementation": "internal/semantic/resolve/references.go:refCollector.crossFeature; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `FeatureTyping` `K__LS__x___400_impliedtyping0` of `K__LS__x___400` targets `K::S` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "the implicit-base side table does not specialize an owned cross feature"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkFeatureOwnedCrossFeatureTypeFeaturing",
@@ -6200,13 +6184,13 @@
       },
       "checks": "If this Feature is the ownedCrossFeature of an end Feature, then it must have featuringTypes consistent with the crossing from other end Features of the owningType of its end Feature.",
       "ocl": "isOwnedCrossFeature() implies\n    let otherEnds : OrderedSet(Feature) =\n         owner.oclAsType(Feature).owningType.endFeature->excluding(self) in\n    if (otherEnds->size() = 1) then\n         featuringType = otherEnds->first().type\n    else\n         featuringType->size() = 1 and\n         featuringType->first().isCartesianProduct() and\n         featuringType->first().asCartesianProduct() = otherEnds.type and\n         featuringType->first().allSupertypes()->includesAll(\n             owner.oclAsType(Feature).ownedRedefinition.redefinedFeature->\n                select(crossFeature() <> null).crossFeature().featuringType)\n    endif",
-      "implementation": "internal/semantic/semantics/state_activity.go:Model.FeaturingTypes",
-      "message": "not computed: `Model.FeaturingTypes` returns only the types a feature declares itself `featured by`; no side table materializes the implied TypeFeaturing",
+      "implementation": "internal/semantic/semantics/state_activity.go:Model.FeaturingTypes; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `TypeFeaturing` `K__LS__x___400_impliedfeaturing0` of `K__LS__x___400` targets `K::S` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied TypeFeaturing relationship is computed; featuring is read from the owning type and the declared `featured by` clause where the engine needs it"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkFeatureParameterRedefinition",
@@ -6239,13 +6223,13 @@
       },
       "checks": "If a Feature has isPortion = true, an ownedTyping relationship to a Class, and an owningType that is a Class or another Feature typed by a Class, then it must directly or indirectly specialize Occurrences::Occurrence::portions from the Kernel Semantic Library.",
       "ocl": "isPortion and\nownedTyping.type->includes(oclIsKindOf(Class)) and\nowningType <> null and\n(owningType.oclIsKindOf(Class) or\n owningType.oclIsKindOf(Feature) and\n    owningType.oclAsType(Feature).type->\n        exists(oclIsKindOf(Class))) implies\n    specializesFromLibrary('Occurrence::Occurrence::portions')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `Feature` no implied specialization of `Occurrence::Occurrence::portions`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__C__por_impliedsubsetting0` of `K__C__por` targets `Occurrences::Occurrence::portions` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "approximate",
+      "rationale": "the relationship targets `Occurrences::Occurrence::portions`, the element the constraint's prose names; the document's OCL names `Occurrence::Occurrence::portions`, which the library does not declare. A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkFeatureReferenceExpressionBindingConnector",
@@ -6259,13 +6243,13 @@
       },
       "checks": "A FeatureReferenceExpression must have an ownedMember that is a BindingConnector between the referent and result of the FeatureReferenceExpression.",
       "ocl": "ownedMember->selectByKind(BindingConnector)->exists(b |\n    b.relatedFeatures->includes(targetFeature) and\n    b.relatedFeatures->includes(result))",
-      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding",
-      "message": "not computed: the semantic model binds the related features directly and writes no implied BindingConnector",
+      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `BindingConnector` `urn:opensysml:expr:K__S__m_pupperBound_heldbinding0` of `urn:opensysml:expr:K__S__m_pupperBound` targets `urn:opensysml:expr:K__S__m_pupperBound_pout` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied BindingConnector is materialized: feature values, result expressions, arguments and transition sources are bound directly by the semantic model and the runtime, so no side table or export carries the connector the document derives"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkFeatureReferenceExpressionResultSpecialization",
@@ -6337,13 +6321,13 @@
       },
       "checks": "A composite Feature typed by a Structure, and whose ownedType is a Structure or another Feature typed by a Structure must directly or indirectly specialize Objects::Object::subobjects",
       "ocl": "isComposite and\nownedTyping.type->includes(oclIsKindOf(Structure)) and\nowningType <> null and\n(owningType.oclIsKindOf(Structure) or\n\n owningType.type->includes(oclIsKindOf(Structure))) implies\n    specializesFromLibrary('Occurrence::Occurrence::suboccurrences')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `Feature` no implied specialization of `Occurrence::Occurrence::suboccurrences`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__S__so_impliedsubsetting0` of `K__S__so` targets `Objects::Object::subobjects` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "approximate",
+      "rationale": "the relationship targets `Objects::Object::subobjects`, the element the constraint's prose names; the document's OCL names `Occurrence::Occurrence::suboccurrences`, which the library does not declare and which is a different feature (`suboccurrences`, not `subobjects`). A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkFeatureSuboccurrenceSpecialization",
@@ -6357,13 +6341,13 @@
       },
       "checks": "A composite Feature that has an ownedTyping relationship to a Class, and whose ownedType is a Class or another Feature typed by a Class, must directly or indirectly specialize Occurrences::Occurrence::suboccurrences",
       "ocl": "isComposite and\nownedTyping.type->includes(oclIsKindOf(Class)) and\nowningType <> null and\n(owningType.oclIsKindOf(Class) or\n owningType.oclIsKindOf(Feature) and\n    owningType.oclAsType(Feature).type->\n        exists(oclIsKindOf(Class))) implies\n    specializesFromLibrary('Occurrence::Occurrence::suboccurrences')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `Feature` no implied specialization of `Occurrence::Occurrence::suboccurrences`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__C__sub_impliedsubsetting0` of `K__C__sub` targets `Occurrences::Occurrence::suboccurrences` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "approximate",
+      "rationale": "the relationship targets `Occurrences::Occurrence::suboccurrences`, the element the constraint's prose names; the document's OCL names `Occurrence::Occurrence::suboccurrences`, which the library does not declare. A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkFeatureValuationSpecialization",
@@ -6397,13 +6381,13 @@
       },
       "checks": "If isDefault = false, then the featureWithValue must have an ownedMember that is a BindingConnector whose relatedElements are the featureWithValue and a feature chain consisting of the value Expression and its result. If isInitial = false, then this BindingConnector must have featuringTypes that are the same as those of the featureWithValue. If isInitial = true, then the BindingConnector must have that.startShot as its featuringType.",
       "ocl": "not isDefault implies\n    featureWithValue.ownedMember->\n        selectByKind(BindingConnector)->exists(b |\n            b.relatedFeature->includes(featureWithValue) and\n            b.relatedFeature->exists(f |\n                 f.chainingFeature = Sequence{value, value.result}) and\n            if not isInitial then\n                 b.featuringType = featureWithValue.featuringType\n            else\n                 b.featuringType->exists(t |\n                     t.oclIsKindOf(Feature) and\n                     t.oclAsType(Feature).chainingFeature =\n                         Sequence{\n                             resolveGlobal('Base::things::that').\n                                 memberElement,\n                             resolveGlobal('Occurrences::Occurrence::startShot').\n                                 memberElement\n                         }\n                 )\n            endif)",
-      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding",
-      "message": "not computed: the semantic model binds the related features directly and writes no implied BindingConnector",
+      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/actions.sysml` with implied relationships included: the implied `BindingConnector` `A__v_heldbinding0` of `A__v` targets `A::v` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied BindingConnector is materialized: feature values, result expressions, arguments and transition sources are bound directly by the semantic model and the runtime, so no side table or export carries the connector the document derives"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkFlowDefinitionBinarySpecialization",
@@ -6455,13 +6439,12 @@
       },
       "checks": "A Flow must directly or indirectly specialize the Step Transfers::transfers from the Kernel Semantic Library.",
       "ocl": "specializesFromLibrary('Transfers::transfers')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `Flow` no implied specialization of `Transfers::transfers`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__bare_impliedsubsetting0` of `K__bare` targets `Transfers::transfers` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkFlowUsageFlowSpecialization",
@@ -6532,13 +6515,12 @@
       },
       "checks": "A ForLoopActionUsage must directly or indirectly specialize the ActionUsage Actions::forLoopActions from the Systems Model Library.",
       "ocl": "specializesFromLibrary('Actions::forLoopActions')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `ForLoopActionUsage` no implied specialization of `Actions::forLoopActions`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/named.sysml` with implied relationships included: the implied `Subsetting` `E__host__lp_impliedsubsetting0` of `E__host__lp` targets `Actions::forLoopActions` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkForLoopActionUsageSubactionSpecialization",
@@ -6552,13 +6534,12 @@
       },
       "checks": "A composite ForLoopActionUsage that is a subaction usage must directly or indirectly specialize the ActionUsage Actions::Action::forLoops from the Systems Model Library.",
       "ocl": "isSubactionUsage() implies\n    specializesFromLibrary('Actions::Action::forLoops')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `ForLoopActionUsage` no implied specialization of `Actions::Action::forLoops`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `Subsetting` `Cx__AD___403_impliedsubsetting0` of `Cx__AD___403` targets `Actions::Action::forLoops` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkForLoopActionUsageVarRedefinition",
@@ -6572,13 +6553,12 @@
       },
       "checks": "The loopVariable of a ForLoopActionUsage must redefine the ActionUsage Actions::ForLoopAction::var.",
       "ocl": "loopVariable <> null and\nloopVariable.redefinesFromLibrary('Actions::ForLoopAction::var')",
-      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions",
-      "message": "not computed: no side table materializes the loop variable redefining `Actions::ForLoopAction::var` as an implied redefinition",
+      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `Redefinition` `urn:opensysml:expr:Cx__AD___403_ploopVariable_impliedredefinition0` of `urn:opensysml:expr:Cx__AD___403_ploopVariable` targets `Actions::ForLoopAction::var` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "the implied redefinition side tables cover parameters, connector ends and the subject/actor/objective/render roles only; this redefinition is read structurally where the engine needs it and never materialized"
+      "status": "faithful"
     },
     {
       "name": "checkForkNodeSpecialization",
@@ -6592,13 +6572,12 @@
       },
       "checks": "A ForkNode must directly or indirectly specialize the ActionUsage Actions::Action::forks from the Systems Model Library.",
       "ocl": "specializesFromLibrary('Actions::Action::forks')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `ForkNode` no implied specialization of `Actions::Action::forks`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/nodes.sysml` with implied relationships included: the implied `Subsetting` `B__host__ctl__fk_impliedsubsetting0` of `B__host__ctl__fk` targets `Actions::Action::forks` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkFunctionResultBindingConnector",
@@ -6612,13 +6591,13 @@
       },
       "checks": "If a Function has an Expression owned via a ResultExpressionMembership, then the owning Function must also own a BindingConnector between its result parameter and the result parameter of the result Expression.",
       "ocl": "ownedMembership.selectByKind(ResultExpressionMembership)->\n    forAll(mem | ownedFeature.selectByKind(BindingConnector)->\n        exists(binding |\n            binding.relatedFeature->includes(result) and\n            binding.relatedFeature->includes(mem.ownedResultExpression.result)))",
-      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding",
-      "message": "not computed: the semantic model binds the related features directly and writes no implied BindingConnector",
+      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `BindingConnector` `K__F_heldbinding0` of `K__F` targets `K::F::result` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied BindingConnector is materialized: feature values, result expressions, arguments and transition sources are bound directly by the semantic model and the runtime, so no side table or export carries the connector the document derives"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkFunctionSpecialization",
@@ -6651,13 +6630,13 @@
       },
       "checks": "A IfActionUsage must directly or indirectly specialize the ActionUsage Actions::ifThenActions from the Systems Model Library. If it has an elseAction, then it must directly or indirectly specialize Actions::ifThenElseActions",
       "ocl": "if elseAction = null then\n     specializesFromLibrary('Actions::ifThenActions')\nelse\n     specializesFromLibrary('Actions::ifThenElseActions')\nendif",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `IfActionUsage` no implied specialization of `Actions::ifThenActions, Actions::ifThenElseActions`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Subsetting` `M__vehicle__act___4024_impliedsubsetting0` of `M__vehicle__act___4024` targets `Actions::ifThenElseActions` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "approximate",
+      "rationale": "only the if-then-else branch (`Actions::ifThenElseActions`) was probed, not `Actions::ifThenActions`; not compared with the pinned pilot"
     },
     {
       "name": "checkIfActionUsageSubactionSpecialization",
@@ -6671,13 +6650,12 @@
       },
       "checks": "A composite IfActionUsage that is a subaction usage must directly or indirectly specialize the ActionUsage Actions::Action::ifSubactions from the Systems Model Library.",
       "ocl": "isSubactionUsage() implies\n    specializesFromLibrary('Actions::Action::ifSubactions')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `IfActionUsage` no implied specialization of `Actions::Action::ifSubactions`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Subsetting` `M__vehicle__act___4024_impliedsubsetting1` of `M__vehicle__act___4024` targets `Actions::Action::ifSubactions` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkIncludeUseCaseUsageSpecialization",
@@ -6710,13 +6688,13 @@
       },
       "checks": "The result of an IndexExpression must specialize the result parameter of the first argument of the IndexExpression, unless that result already directly or indirectly specializes the DataType Collections::Collection from the Kernel Data Type Library.",
       "ocl": "arguments->notEmpty() and\nnot arguments->first().result.specializesFromLibrary('Collections::Collection') implies\n    result.specializes(arguments->first().result)",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `IndexExpression` no implied specialization of `Collections::Collection`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Subsetting` `urn:opensysml:expr:M__vehicle__idx_pvalue_pout_impliedsubsetting0` of `urn:opensysml:expr:M__vehicle__idx_pvalue_pout` targets `urn:opensysml:expr:M__vehicle__idx_pvalue_pa0_pout` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkInterfaceDefinitionBinarySpecialization",
@@ -6825,13 +6803,13 @@
       },
       "checks": "If the instantiatedType of an InvocationExpression is neither a Function nor a Feature whose type is a Function, then the InvocationExpression must own a BindingConnector between itself and its result parameter.",
       "ocl": "not instantiatedType.oclIsKindOf(Function) and\nnot (instantiatedType.oclIsKindOf(Feature) and\n     instantiatedType.oclAsType(Feature).type->exists(oclIsKindOf(Function))) implies\n    ownedFeature.selectByKind(BindingConnector)->exists(\n        relatedFeature->includes(self) and\n        relatedFeature->includes(result))",
-      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding",
-      "message": "not computed: the semantic model binds the related features directly and writes no implied BindingConnector",
+      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `BindingConnector` `urn:opensysml:expr:K___4024_pvalue_heldbinding0` of `urn:opensysml:expr:K___4024_pvalue` targets `urn:opensysml:expr:K___4024_pvalue_pout` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied BindingConnector is materialized: feature values, result expressions, arguments and transition sources are bound directly by the semantic model and the runtime, so no side table or export carries the connector the document derives"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkInvocationExpressionBehaviorResultSpecialization",
@@ -6943,13 +6921,13 @@
       },
       "checks": "A composite ItemUsage whose owningType is an ItemDefinition or ItemUsage must directly or indirectly specialize the Systems Model Library ItemUsage Items::Item::subitems.",
       "ocl": "isComposite and owningType <> null and\n(owningType.oclIsKindOf(ItemDefinition) or\n owningType.oclIsKindOf(ItemUsage)) implies\n    specializesFromLibrary('Items::Item::subitem')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `ItemUsage` no implied specialization of `Items::Item::subitem`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Subsetting` `M__Tank__fuel_impliedsubsetting0` of `M__Tank__fuel` targets `Items::Item::subitems` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "approximate",
+      "rationale": "the relationship targets `Items::Item::subitems`, the element the constraint's prose names; the document's OCL names `Items::Item::subitem`, which the library does not declare. A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkJoinNodeSpecialization",
@@ -6963,13 +6941,13 @@
       },
       "checks": "A JoinNode must directly or indirectly specialize the ActionUsage Actions::Action::joins from the Systems Model Library.",
       "ocl": "specializesFromLibrary('Actions::Action::join')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `JoinNode` no implied specialization of `Actions::Action::join`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/nodes.sysml` with implied relationships included: the implied `Subsetting` `B__host__ctl__jn_impliedsubsetting0` of `B__host__ctl__jn` targets `Actions::Action::joins` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "approximate",
+      "rationale": "the relationship targets `Actions::Action::joins`, the element the constraint's prose names; the document's OCL names `Actions::Action::join`, which the library does not declare. A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkLiteralBooleanSpecialization",
@@ -6983,13 +6961,12 @@
       },
       "checks": "A LiteralBoolean must directly or indirectly specialize Performances::literalBooleanEvaluations from the Kernel Semantic Library.",
       "ocl": "specializesFromLibrary('Performances::literalBooleanEvaluations')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `LiteralBoolean` no implied specialization of `Performances::literalBooleanEvaluations`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__bx___400_impliedsubsetting0` of `K__bx___400` targets `Performances::literalBooleanEvaluations` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkLiteralExpressionSpecialization",
@@ -7023,13 +7000,12 @@
       },
       "checks": "A LiteralInfinity must directly or indirectly specialize Performances::literalIntegerEvaluations from the Kernel Semantic Library.",
       "ocl": "specializesFromLibrary('Performances::literalIntegerEvaluations')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `LiteralInfinity` no implied specialization of `Performances::literalIntegerEvaluations`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Subsetting` `urn:opensysml:expr:M__vehicle__inf_pvalue_impliedsubsetting0` of `urn:opensysml:expr:M__vehicle__inf_pvalue` targets `Performances::literalIntegerEvaluations` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkLiteralIntegerSpecialization",
@@ -7043,13 +7019,12 @@
       },
       "checks": "A LiteralInteger must directly or indirectly specialize Performances::literalIntegerEvaluations from the Kernel Semantic Library.",
       "ocl": "specializesFromLibrary('Performances::literalIntegerEvaluations')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `LiteralInteger` no implied specialization of `Performances::literalIntegerEvaluations`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/actions.sysml` with implied relationships included: the implied `Subsetting` `urn:opensysml:expr:A__v_pvalue_impliedsubsetting0` of `urn:opensysml:expr:A__v_pvalue` targets `Performances::literalIntegerEvaluations` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkLiteralRationalSpecialization",
@@ -7063,13 +7038,12 @@
       },
       "checks": "A LiteralRational must directly or indirectly specialize Performances::literalRationalEvaluations from the Kernel Semantic Library.",
       "ocl": "specializesFromLibrary('Performances::literalRationalEvaluations')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `LiteralRational` no implied specialization of `Performances::literalRationalEvaluations`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/nodes.sysml` with implied relationships included: the implied `Subsetting` `urn:opensysml:expr:B__host__lit_pvalue_impliedsubsetting0` of `urn:opensysml:expr:B__host__lit_pvalue` targets `Performances::literalRationalEvaluations` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkLiteralStringSpecialization",
@@ -7083,13 +7057,12 @@
       },
       "checks": "A LiteralString must directly or indirectly specialize Performances::literalStringEvaluations from the Kernel Semantic Library.",
       "ocl": "specializesFromLibrary('Performances::literalStringEvaluations')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `LiteralString` no implied specialization of `Performances::literalStringEvaluations`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Subsetting` `urn:opensysml:expr:M__vehicle__s_pvalue_impliedsubsetting0` of `urn:opensysml:expr:M__vehicle__s_pvalue` targets `Performances::literalStringEvaluations` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkMergeNodeIncomingSuccessionSpecialization",
@@ -7123,13 +7096,12 @@
       },
       "checks": "A MergeNode must directly or indirectly specialize the ActionUsage Actions::Action::merges from the Systems Model Library.",
       "ocl": "specializesFromLibrary('Actions::Action::merges')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `MergeNode` no implied specialization of `Actions::Action::merges`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/actions.sysml` with implied relationships included: the implied `Subsetting` `A__flow1__m_impliedsubsetting0` of `A__flow1__m` targets `Actions::Action::merges` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkMetaclassSpecialization",
@@ -7162,13 +7134,12 @@
       },
       "checks": "A MetadataAccessExpression must directly or indirectly specialize the base MetadataAccessExpression Performances::metadataAccessEvaluations from the Kernel Semantic Library.",
       "ocl": "specializesFromLibrary('Performances::metadataAccessEvaluations')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `MetadataAccessExpression` no implied specialization of `Performances::metadataAccessEvaluations`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Subsetting` `urn:opensysml:expr:M__vehicle__mta_pvalue_impliedsubsetting0` of `urn:opensysml:expr:M__vehicle__mta_pvalue` targets `Performances::metadataAccessEvaluations` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkMetadataDefinitionSpecialization",
@@ -7221,13 +7192,12 @@
       },
       "checks": "A MetadataFeature must directly or indirectly specialize the base MetadataFeature Metaobjects::metaobjects from the Kernel Semantic Library.",
       "ocl": "specializesFromLibrary('Metaobjects::metaobjects')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `MetadataFeature` no implied specialization of `Metaobjects::metaobjects`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__md_impliedsubsetting0` of `K__md` targets `Metaobjects::metaobjects` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkMetadataUsageSpecialization",
@@ -7241,13 +7211,12 @@
       },
       "checks": "A MetadataUsage must directly or indirectly specialize the base MetadataUsage Metadata::metadataItems from the Systems Model Library.",
       "ocl": "specializesFromLibrary('Metadata::metadataItems')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `MetadataUsage` no implied specialization of `Metadata::metadataItems`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `Subsetting` `Cx__target__m2_impliedsubsetting0` of `Cx__target__m2` targets `Metadata::metadataItems` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkMultiplicityRangeExpressionTypeFeaturing",
@@ -7261,13 +7230,13 @@
       },
       "checks": "If the owningNamespace of a MultiplicityRange is a Feature, but not an owned cross Feature, then the bounds of the MultiplicityRange must have the same featuringTypes as the MultiplicityRange. If the owningNamespace is an owned cross Feature, then the bounds must have the same featuringTypes as the owning end Feature of the owningNamespace. (This allows a cross multiplicity to be evaluated in the same context as the multiplicity of the end Feature.)",
       "ocl": "let boundsFeaturingType : OrderedSet(Type) =\n    if owningNamespace <> null and owningNamespace.oclIsKindOf(Feature) and\n         owningNamespace.oclAsType(Feature).isOwnedCrossFeature() then\n         owningNamespace.oclAsType(Feature).owningNamespace.oclAsType(Feature).featuringType\n    else\n\n        featuringType\n    endif in\nbound->forAll(b | b.featuringType = boundsFeaturingType)",
-      "implementation": "internal/semantic/semantics/state_activity.go:Model.FeaturingTypes",
-      "message": "not computed: `Model.FeaturingTypes` returns only the types a feature declares itself `featured by`; no side table materializes the implied TypeFeaturing",
+      "implementation": "internal/semantic/semantics/state_activity.go:Model.FeaturingTypes; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `TypeFeaturing` `urn:opensysml:expr:K__S__m_plowerBound_impliedfeaturing0` of `urn:opensysml:expr:K__S__m_plowerBound` targets `K::S` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied TypeFeaturing relationship is computed; featuring is read from the owning type and the declared `featured by` clause where the engine needs it"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkMultiplicitySpecialization",
@@ -7300,13 +7269,13 @@
       },
       "checks": "If the owningNamespace of a Multiplicity is a Feature, then the Multiplicity must have the same featuringTypes as that Feature. Otherwise, it must have no featuringTypes (meaning that it is implicitly featured by the base Classifier Anything).",
       "ocl": "if owningNamespace <> null and owningNamespace.oclIsKindOf(Feature) then\n     featuringType =\n         owningNamespace.oclAsType(Feature).featuringType\nelse\n     featuringType->isEmpty()\nendif",
-      "implementation": "internal/semantic/semantics/state_activity.go:Model.FeaturingTypes",
-      "message": "not computed: `Model.FeaturingTypes` returns only the types a feature declares itself `featured by`; no side table materializes the implied TypeFeaturing",
+      "implementation": "internal/semantic/semantics/state_activity.go:Model.FeaturingTypes; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `TypeFeaturing` `urn:opensysml:expr:K__S__m_pmultiplicity_impliedfeaturing0` of `urn:opensysml:expr:K__S__m_pmultiplicity` targets `K::S` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied TypeFeaturing relationship is computed; featuring is read from the owning type and the declared `featured by` clause where the engine needs it"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkNullExpressionSpecialization",
@@ -7320,13 +7289,12 @@
       },
       "checks": "A NullExpression must directly or indirectly specialize the base NullExpression Performances::nullEvaluations from the Kernel Semantic Library.",
       "ocl": "specializesFromLibrary('Performances::nullEvaluations')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `NullExpression` no implied specialization of `Performances::nullEvaluations`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Subsetting` `urn:opensysml:expr:M__vehicle__nul_pvalue_impliedsubsetting0` of `urn:opensysml:expr:M__vehicle__nul_pvalue` targets `Performances::nullEvaluations` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkOccurrenceDefinitionIndividualSpecialization",
@@ -7340,13 +7308,12 @@
       },
       "checks": "An OccurrenceDefinition with isIndividual = true must directly or indirectly specialize Occurrences::Life from the Kernel Semantic Library.",
       "ocl": "isIndividual implies specializesFromLibrary('Occurrences::Life')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `OccurrenceDefinition` no implied specialization of `Occurrences::Life`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Subclassification` `M__vehicle__Ind_impliedspecialization1` of `M__vehicle__Ind` targets `Occurrences::Life` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkOccurrenceDefinitionMultiplicitySpecialization",
@@ -7550,13 +7517,12 @@
       },
       "checks": "A PayloadFeature must redefine the Feature Transfers::Transfer::payload from the Kernel Semantic Library.",
       "ocl": "redefinesFromLibrary('Transfers::Transfer::payload')",
-      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions",
-      "message": "not computed: no side table materializes the payload feature redefining `Transfers::Transfer::payload` as an implied redefinition",
+      "implementation": "internal/semantic/semantics/roles.go:Model.ImplicitRoleRedefinitions; internal/semantic/semantics/redefinition.go:Model.ImplicitParameterRedefinitions; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Redefinition` `K__fl___400_impliedredefinition0` of `K__fl___400` targets `Transfers::Transfer::payload` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "the implied redefinition side tables cover parameters, connector ends and the subject/actor/objective/render roles only; this redefinition is read structurally where the engine needs it and never materialized"
+      "status": "faithful"
     },
     {
       "name": "checkPerformActionUsageSpecialization",
@@ -7914,13 +7880,12 @@
       },
       "checks": "A SendActionUsage must directly or indirectly specialize the ActionUsage Actions::sendActions from the Systems Model Library.",
       "ocl": "specializesFromLibrary('Actions::sendActions')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `SendActionUsage` no implied specialization of `Actions::sendActions`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/named.sysml` with implied relationships included: the implied `Subsetting` `E__host__snd_impliedsubsetting0` of `E__host__snd` targets `Actions::sendActions` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkSendActionUsageSubactionSpecialization",
@@ -7934,13 +7899,12 @@
       },
       "checks": "A composite SendActionUsage that is a subaction must directly or indirectly specialize the ActionUsage Actions::Action::sendSubactions from the Systems Model Library.",
       "ocl": "isSubactionUsage() implies\n    specializesFromLibrary('Actions::Action::sendSubactions')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `SendActionUsage` no implied specialization of `Actions::Action::sendSubactions`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `Subsetting` `Cx__AD___402_impliedsubsetting0` of `Cx__AD___402` targets `Actions::Action::sendSubactions` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkStateDefinitionSpecialization",
@@ -7973,13 +7937,12 @@
       },
       "checks": "A StateUsage that is a substate usage with a non-parallel owning StateDefinition or StateUsage must directly or indirectly specialize the StateUsage States::StateAction::exclusiveStates from the Systems Model Library.",
       "ocl": "isSubstateUsage(false) implies\n    specializesFromLibrary('States::StateAction::exclusiveStates')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `StateUsage` no implied specialization of `States::StateAction::exclusiveStates`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `Subsetting` `Cx__SD__a_impliedsubsetting0` of `Cx__SD__a` targets `States::StateAction::exclusiveStates` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkStateUsageOwnedStateSpecialization",
@@ -7993,13 +7956,12 @@
       },
       "checks": "A composite StateUsage whose owningType is a PartDefinition or PartUsage must directly or indirectly specialize the StateUsage Parts::Part::ownedStates from the Systems Model Library.",
       "ocl": "isComposite and owningType <> null and\n(owningType.oclIsKindOf(PartDefinition) or\n owningType.oclIsKindOf(PartUsage)) implies\n    specializesFromLibrary('Parts::Part::ownedStates')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `StateUsage` no implied specialization of `Parts::Part::ownedStates`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/nodes.sysml` with implied relationships included: the implied `Subsetting` `B__host__st_impliedsubsetting0` of `B__host__st` targets `Parts::Part::ownedStates` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkStateUsageSpecialization",
@@ -8051,13 +8013,13 @@
       },
       "checks": "AStep whose owningType is a Behavior or another Step must directly or indirectly specialize the Step Performances::Performance::enclosedPerformance.",
       "ocl": "owningType <> null and\n    (owningType.oclIsKindOf(Behavior) or\n     owningType.oclIsKindOf(Step)) implies\n    specializesFromLibrary('Performances::Performance::enclosedPerformance')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `Step` no implied specialization of `Performances::Performance::enclosedPerformance`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__Bh__enc_impliedsubsetting0` of `K__Bh__enc` targets `Performances::Performance::enclosedPerformances` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "approximate",
+      "rationale": "the relationship targets `Performances::Performance::enclosedPerformances`, which the constraint's prose does not name either; the document's OCL names `Performances::Performance::enclosedPerformance`, which the library does not declare. A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkStepOwnedPerformanceSpecialization",
@@ -8071,13 +8033,13 @@
       },
       "checks": "A composite Step whose owningType is a Structure or a Feature typed by a Structure must directly or indirectly specialize the Step Objects::Object::ownedPerformance.",
       "ocl": "isComposite and owningType <> null and\n(owningType.oclIsKindOf(Structure) or\n owningType.oclIsKindOf(Feature) and\n owningType.oclAsType(Feature).type->\n    exists(oclIsKindOf(Structure)) implies\n    specializesFromLibrary('Objects::Object::ownedPerformance')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `Step` no implied specialization of `Objects::Object::ownedPerformance`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__S__own_impliedsubsetting0` of `K__S__own` targets `Objects::Object::ownedPerformances` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "approximate",
+      "rationale": "the relationship targets `Objects::Object::ownedPerformances`, which the constraint's prose does not name either; the document's OCL names `Objects::Object::ownedPerformance`, which the library does not declare. A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkStepSpecialization",
@@ -8110,13 +8072,13 @@
       },
       "checks": "AStep whose owningType is a Behavior or another Step, and which is composite, must directly or indirectly specialize the Step Performances::Performance::subperformance.",
       "ocl": "owningType <> null and\n    (owningType.oclIsKindOf(Behavior) or\n     owningType.oclIsKindOf(Step)) and\n    self.isComposite implies\n    specializesFromLibrary('Performances::Performance::subperformance')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `Step` no implied specialization of `Performances::Performance::subperformance`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__Bh__inner_impliedsubsetting0` of `K__Bh__inner` targets `Performances::Performance::subperformances` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "approximate",
+      "rationale": "the relationship targets `Performances::Performance::subperformances`, which the constraint's prose does not name either; the document's OCL names `Performances::Performance::subperformance`, which the library does not declare. A row is faithful only when the target is the element the OCL names, so the two were not reconciled; not compared with the pinned pilot"
     },
     {
       "name": "checkStructureSpecialization",
@@ -8149,13 +8111,12 @@
       },
       "checks": "A SuccessionFlow must directly or indirectly specialize the Step Transfers::flowTransfersBefore from the Kernel Semantic Library.",
       "ocl": "specializesFromLibrary('Transfers::flowTransfersBefore')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `SuccessionFlow` no implied specialization of `Transfers::flowTransfersBefore`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__sf_impliedsubsetting0` of `K__sf` targets `Transfers::flowTransfersBefore` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkSuccessionFlowUsageSpecialization",
@@ -8207,13 +8168,12 @@
       },
       "checks": "A TerminateActionUsage must directly or indirectly specialize the ActionUsage Actions::terminateActions from the Systems Modeling Library.",
       "ocl": "specializesFromLibrary('Actions::terminateActions')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `TerminateActionUsage` no implied specialization of `Actions::terminateActions`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/named.sysml` with implied relationships included: the implied `Subsetting` `E__host__tm_impliedsubsetting0` of `E__host__tm` targets `Actions::terminateActions` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkTerminateActionUsageSubactionSpecialization",
@@ -8227,13 +8187,12 @@
       },
       "checks": "A composite TerminateActionUsage that is a subaction must must directly or indirectly specialize the ActionUsage Actions::Action::terminateSubactions from the Systems Modeling Library.",
       "ocl": "isSubactionUsage() implies\n    specializesFromLibrary('Actions::Action::terminateSubactions')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `TerminateActionUsage` no implied specialization of `Actions::Action::terminateSubactions`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/vehicle.sysml` with implied relationships included: the implied `Subsetting` `M__vehicle__act__term_impliedsubsetting0` of `M__vehicle__act__term` targets `Actions::Action::terminateSubactions` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkTransitionUsageActionSpecialization",
@@ -8247,13 +8206,12 @@
       },
       "checks": "A composite TransitionUsage whose owningType is an ActionDefinition or ActionUsage and whose source is not a StateUsage must directly or indirectly specialize the ActionUsage Actions::Action::decisionTransitions from the Systems Model Library.",
       "ocl": "isComposite and owningType <> null and\n(owningType.oclIsKindOf(ActionDefinition) or\n owningType.oclIsKindOf(ActionUsage)) and\nsource <> null and not source.oclIsKindOf(StateUsage) implies\n    specializesFromLibrary('Actions::Action::decisionTransitions')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `TransitionUsage` no implied specialization of `Actions::Action::decisionTransitions`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/actions.sysml` with implied relationships included: the implied `Subsetting` `A__flow1__s1_impliedsubsetting0` of `A__flow1__s1` targets `Actions::Action::decisionTransitions` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkTransitionUsagePayloadSpecialization",
@@ -8287,13 +8245,13 @@
       },
       "checks": "A TransitionUsage must have an ownedMember that is a BindingConnector between its source and its first input parameter (which redefines Actions::TransitionAction::transitionLinkSource).",
       "ocl": "ownedMember->selectByKind(BindingConnector)->exists(b |\n    b.relatedFeatures->includes(source) and\n    b.relatedFeatures->includes(inputParameter(1)))",
-      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding",
-      "message": "not computed: the semantic model binds the related features directly and writes no implied BindingConnector",
+      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `BindingConnector` `Cx__SD__t_heldbinding1` of `Cx__SD__t` targets `Cx__SD__t_linkparam` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied BindingConnector is materialized: feature values, result expressions, arguments and transition sources are bound directly by the semantic model and the runtime, so no side table or export carries the connector the document derives"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkTransitionUsageSpecialization",
@@ -8326,13 +8284,12 @@
       },
       "checks": "A composite TransitionUsage whose owningType is a StateDefinition or StateUsage and whose source is a StateUsage must directly or indirectly specialize the ActionUsage States::StateAction::stateTransitions from the Systems Model Library",
       "ocl": "isComposite and owningType <> null and\n(owningType.oclIsKindOf(StateDefinition) or\n owningType.oclIsKindOf(StateUsage)) and\nsource <> null and source.oclIsKindOf(StateUsage) implies\n    specializesFromLibrary('States::StateAction::stateTransitions')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `TransitionUsage` no implied specialization of `States::StateAction::stateTransitions`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `Subsetting` `Cx__SD__t_impliedsubsetting0` of `Cx__SD__t` targets `States::StateAction::stateTransitions` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkTransitionUsageSuccessionBindingConnector",
@@ -8346,13 +8303,13 @@
       },
       "checks": "A TransitionUsage must have an ownedMember that is a BindingConnector between its succession and the inherited Feature TransitionPerformances::TransitionPerformance::transitionLink.",
       "ocl": "ownedMember->selectByKind(BindingConnector)->exists(b |\n    b.relatedFeatures->includes(succession) and\n    b.relatedFeatures->includes(resolveGlobal(\n        'TransitionPerformances::TransitionPerformance::transitionLink')))",
-      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding",
-      "message": "not computed: the semantic model binds the related features directly and writes no implied BindingConnector",
+      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `BindingConnector` `Cx__SD__t_heldbinding0` of `Cx__SD__t` targets `Cx__SD__t_transitionlink` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied BindingConnector is materialized: feature values, result expressions, arguments and transition sources are bound directly by the semantic model and the runtime, so no side table or export carries the connector the document derives"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkTransitionUsageSuccessionSourceSpecialization",
@@ -8366,13 +8323,13 @@
       },
       "checks": "The sourceFeature of the succession of a TransitionUsage must be the source of the TransitionUsage (i.e., the first connectorEnd of the succession must have a ReferenceSubsetting Relationship with the source).",
       "ocl": "succession.sourceFeature = source",
-      "implementation": "internal/semantic/semantics/connector.go:Model.ImplicitEndRedefinitions",
-      "message": "not computed: the transition's succession is lowered with its source and target, but no implied relationship records that the succession's source feature is the transition source",
+      "implementation": "internal/semantic/semantics/connector.go:Model.ImplicitEndRedefinitions; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `ReferenceSubsetting` `urn:opensysml:expr:Cx__SD__t_succession_pend0_impliedreference0` of `Cx__SD__t` targets `Cx::SD::a` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "the transition's succession is represented in the lowered graph, not as an implied feature relationship"
+      "status": "approximate",
+      "rationale": "the probe shows the relationship written and attributed to this constraint; its related elements were not compared with the document's OCL; not compared with the pinned pilot"
     },
     {
       "name": "checkTransitionUsageTransitionFeatureSpecialization",
@@ -8699,13 +8656,12 @@
       },
       "checks": "A composite ViewpointUsage whose owningType is a ViewDefinition or ViewUsage must directly or indirectly specialize the ViewpointUsage Views::View::viewpointSatisfactions from the Systems Model Library.",
       "ocl": "isComposite and owningType <> null and\n(owningType.oclIsKindOf(ViewDefinition) or\n owningType.oclIsKindOf(ViewUsage)) implies\n    specializesFromLibrary('Views::View::viewpointSatisfactions')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `ViewpointUsage` no implied specialization of `Views::View::viewpointSatisfactions`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/actions.sysml` with implied relationships included: the implied `Subsetting` `A__VD__vp_impliedsubsetting0` of `A__VD__vp` targets `Views::View::viewpointSatisfactions` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkWhileLoopActionUsageSpecialization",
@@ -8719,13 +8675,12 @@
       },
       "checks": "A WhileLoopActionUsage must directly or indirectly specialize the ActionUsage Actions::whileLoopActions from the Systems Model Library.",
       "ocl": "specializesFromLibrary('Actions::whileLoopActions')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `WhileLoopActionUsage` no implied specialization of `Actions::whileLoopActions`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/named.sysml` with implied relationships included: the implied `Subsetting` `E__host__wl_impliedsubsetting0` of `E__host__wl` targets `Actions::whileLoopActions` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkWhileLoopActionUsageSubactionSpecialization",
@@ -8739,13 +8694,12 @@
       },
       "checks": "A composite WhileLoopActionUsage that is a subaction usage must directly or indirectly specialize the ActionUsage Actions::Action::whileLoops from the Systems Model Library.",
       "ocl": "isSubactionUsage() implies\n    specializesFromLibrary('Actions::Action::whileLoops')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `WhileLoopActionUsage` no implied specialization of `Actions::Action::whileLoops`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `Subsetting` `Cx__AD___404_impliedsubsetting0` of `Cx__AD___404` targets `Actions::Action::whileLoops` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "deriveAcceptActionUsagePayloadArgument",
@@ -8817,13 +8771,13 @@
       },
       "checks": "The actions of a ActionDefinition are those of its usages that are ActionUsages.",
       "ocl": "action = usage->selectByKind(ActionUsage)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ActionDefinition::action`; API-JSON differential scorecard `*.action`: 0 equal, 0 different, 137 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/triggers.sysml`: the metamodel evaluator serves `ActionDefinition::action` on a `ActionDefinition` as `[AssignmentActionUsage, SendActionUsage, ForLoopActionUsage, WhileLoopActionUsage, ActionUsage, TerminateActionUsage, AcceptActionUsage, AcceptActionUsage, AcceptActionUsage,  Actions::Action::self,  Actions::Action::incomingTransfers,  Actions::Action::start,  Actions::Action::done,  Actions::Action::subactions,  Actions::Action::sendSubactions,  Actions::Action::acceptSubactions,  Actions::Action::terminateSubactions,  Actions::Action::controls,  Actions::Action::merges,  Actions::Action::decisions,  Actions::Action::joins,  Actions::Action::forks,  Actions::Action::transitions,  Actions::Action::decisionTransitions,  Actions::Action::assignments,  Actions::Action::ifSubactions,  Actions::Action::loops,  Actions::Action::whileLoops,  Actions::Action::forLoops]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ActionDefinition::action` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveAllocationDefinitionAllocation",
@@ -8995,13 +8949,13 @@
       },
       "checks": "If an AssertConstraintUsage has no ownedReferenceSubsetting, then its assertedConstraint is the AssertConstraintUsage itself. Otherwise, the assertedConstraint is the featureTarget of the referencedFeature of the ownedReferenceSubsetting, which must be a ConstraintUsage.",
       "ocl": "assertedConstraint =\n    if referencedFeatureTarget() = null then self\n    else if referencedFeatureTarget().oclIsKindOf(ConstraintUsage) then\n        referencedFeatureTarget().oclAsType(ConstraintUsage)\n    else null\n    endif endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `AssertConstraintUsage::assertedConstraint`; API-JSON differential scorecard `*.assertedConstraint`: 0 equal, 0 different, 160 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/vehicle.sysml`: the metamodel evaluator serves `AssertConstraintUsage::assertedConstraint` on a `AssertConstraintUsage` as `AssertConstraintUsage` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`AssertConstraintUsage::assertedConstraint` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveAssignmentActionUsageReferent",
@@ -9015,13 +8969,13 @@
       },
       "checks": "The referent of an AssignmentActionUsage is the first Feature that is not a MetadataFeature and is the memberElement of a ownedMembership that is not a FeatureMembership.",
       "ocl": "referent =\n    let unownedFeatures : Sequence(Feature) = ownedMembership->\n        reject(oclIsKindOf(FeatureMembership)).memberElement->\n        select(oclIsKindOf(Feature) and\n               not oclIsKindOf(MetadataFeature)) in\n\n      if unownedFeatures->isEmpty() then null\n      else unownedFeatures->first().oclAsType(Feature)\n      endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `AssignmentActionUsage::referent`; API-JSON differential scorecard `*.referent`: 1670 equal, 28 different, 120 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "computed by the metamodel evaluator (`AssignmentActionUsage::referent`), not yet written by the api-json exporter; API-JSON differential scorecard `*.referent`: 1670 equal, 28 different, 120 ours-missing",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`AssignmentActionUsage::referent` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator derives the property but the api-json exporter does not write it yet"
     },
     {
       "name": "deriveAssignmentActionUsageValueExpression",
@@ -9035,13 +8989,13 @@
       },
       "checks": "The valueExpression of a AssignmentActionUsage is its second argument Expression.",
       "ocl": "valueExpression = argument(2)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `AssignmentActionUsage::valueExpression`; API-JSON differential scorecard `*.valueExpression`: 0 equal, 0 different, 111 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureProperty",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `AssignmentActionUsage::valueExpression` on a `AssignmentActionUsage` as `LiteralInteger` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`AssignmentActionUsage::valueExpression` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveAssignmentUsageTargetArgument",
@@ -9055,13 +9009,13 @@
       },
       "checks": "The targetArgument of a AssignmentActionUsage is its first argument Expression.",
       "ocl": "targetArgument = argument(1)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `AssignmentActionUsage::targetArgument`; API-JSON differential scorecard `*.targetArgument`: 0 equal, 0 different, 12 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureControlArgument; internal/semantic/semantics/reflective_control_parameters.go:Model.ControlArgument",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `AssignmentActionUsage::targetArgument` on an `AssignmentActionUsage` as `FeatureReferenceExpression` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`AssignmentActionUsage::targetArgument` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the expression an assignment through a feature chain states for its target, read from the semantic side table, and null for an assignment that names a feature of its own action; the document's OCL reads `argument(1)`, the api-json export of the probe does not write the property in either form, and the served value was not compared with the pinned pilot on the probe (the derived census counts as many valued carriers as the pilot over its corpora)"
     },
     {
       "name": "deriveAssociationRelatedType",
@@ -9155,13 +9109,13 @@
       },
       "checks": "The calculations of a CalculationDefinition are those of its actions that are CalculationUsages.",
       "ocl": "calculation = action->selectByKind(CalculationUsage)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `CalculationDefinition::calculation`; API-JSON differential scorecard `*.calculation`: 0 equal, 0 different, 0 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/derived.sysml`: the metamodel evaluator serves `CalculationDefinition::calculation` on a `CalculationDefinition` as `[CalculationUsage,  Calculations::Calculation::self,  Calculations::Calculation::subcalculations]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`CalculationDefinition::calculation` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `CalculationDefinition::calculation`, the property this row's document entry derives; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveCaseDefinitionActorParameter",
@@ -10237,13 +10191,13 @@
       },
       "checks": "If an EventOccurrenceUsage has no ownedReferenceSubsetting, then its eventOccurrence is the EventOccurrenceUsage itself. Otherwise, the eventOccurrence is the featureTarget of the referencedFeature of the ownedReferenceSubsetting (which must be an OccurrenceUsage).",
       "ocl": "eventOccurrence =\n    if referencedFeatureTarget() = null then self\n    else if referencedFeatureTarget().oclIsKindOf(OccurrenceUsage) then\n        referencedFeatureTarget().oclAsType(OccurrenceUsage)\n    else null\n    endif endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `EventOccurrenceUsage::eventOccurrence`; API-JSON differential scorecard `*.eventOccurrence`: 0 equal, 0 different, 484 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/vehicle.sysml`: the metamodel evaluator serves `EventOccurrenceUsage::eventOccurrence` on a `EventOccurrenceUsage` as `EventOccurrenceUsage` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`EventOccurrenceUsage::eventOccurrence` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveExpressionIsModelLevelEvaluable",
@@ -10257,13 +10211,13 @@
       },
       "checks": "Whether an Expression isModelLevelEvaluable is determined by the modelLevelEvaluable() operation.",
       "ocl": "isModelLevelEvaluable = modelLevelEvaluable(Set(Element){})",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `Expression::isModelLevelEvaluable`; API-JSON differential scorecard `*.isModelLevelEvaluable`: 0 equal, 0 different, 10392 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/vehicle.sysml`: the metamodel evaluator serves `Expression::isModelLevelEvaluable` on a `LiteralInteger` as `true` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`Expression::isModelLevelEvaluable` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveExpressionResult",
@@ -10687,13 +10641,13 @@
       },
       "checks": "The loopVariable of a ForLoopActionUsage is its first ownedFeature, which must be a ReferenceUsage.",
       "ocl": "loopVariable =\n    if ownedFeature->isEmpty() or\n         not ownedFeature->first().oclIsKindOf(ReferenceUsage) then\n         null\n    else\n         ownedFeature->first().oclAsType(ReferenceUsage)\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ForLoopActionUsage::loopVariable`; API-JSON differential scorecard `*.loopVariable`: 0 equal, 0 different, 5 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/vehicle.sysml`: the metamodel evaluator serves `ForLoopActionUsage::loopVariable` on a `ForLoopActionUsage` as `ReferenceUsage` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ForLoopActionUsage::loopVariable` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe writes the property too, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveForLoopActionUsageSeqArgument",
@@ -10707,13 +10661,13 @@
       },
       "checks": "The seqArgument of a ForLoopActionUsage is its first argument Expression.",
       "ocl": "seqArgument = argument(1)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ForLoopActionUsage::seqArgument`; API-JSON differential scorecard `*.seqArgument`: 0 equal, 0 different, 5 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureProperty",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `ForLoopActionUsage::seqArgument` on a `ForLoopActionUsage` as `OperatorExpression` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ForLoopActionUsage::seqArgument` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveFunctionResult",
@@ -10747,13 +10701,13 @@
       },
       "checks": "The elseAction of an ifActionUsage is its third parameter, if there is one, which must then be an ActionUsage.",
       "ocl": "elseAction =\n    let parameter : Feature = inputParameter(3) in\n    if parameter <> null and parameter.oclIsKindOf(ActionUsage) then\n         parameter.oclAsType(ActionUsage)\n    else\n         null\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `IfActionUsage::elseAction`; API-JSON differential scorecard `*.elseAction`: 0 equal, 0 different, 2 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureProperty",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `IfActionUsage::elseAction` on a `IfActionUsage` as `ActionUsage` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`IfActionUsage::elseAction` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveIfActionUsageIfArgument",
@@ -10767,13 +10721,13 @@
       },
       "checks": "The ifArgument of an ifActionUsage is its first parameter, which must be an Expression.",
       "ocl": "ifArgument =\n    let parameter : Feature = inputParameter(1) in\n    if parameter <> null and parameter.oclIsKindOf(Expression) then\n         parameter.oclAsType(Expression)\n    else\n         null\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `IfActionUsage::ifArgument`; API-JSON differential scorecard `*.ifArgument`: 0 equal, 0 different, 4 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureProperty",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `IfActionUsage::ifArgument` on a `IfActionUsage` as `OperatorExpression` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`IfActionUsage::ifArgument` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveIfActionUsageThenAction",
@@ -10787,13 +10741,13 @@
       },
       "checks": "The thenAction of an ifActionUsage is its second parameter, which must be an ActionUsage.",
       "ocl": "thenAction =\n    let parameter : Feature = inputParameter(2) in\n    if parameter <> null and parameter.oclIsKindOf(ActionUsage) then\n         parameter.oclAsType(ActionUsage)\n    else\n         null\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `IfActionUsage::thenAction`; API-JSON differential scorecard `*.thenAction`: 0 equal, 0 different, 4 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureProperty",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `IfActionUsage::thenAction` on a `IfActionUsage` as `ActionUsage` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`IfActionUsage::thenAction` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveInstantiationExpressionInstantiatedType",
@@ -10886,13 +10840,13 @@
       },
       "checks": "The bodyAction of a LoopActionUsage is its second input parameter, which must be an Action.",
       "ocl": "bodyAction =\n    let parameter : Feature = inputParameter(2) in\n    if parameter <> null and parameter.oclIsKindOf(Action) then\n         parameter.oclAsType(Action)\n    else\n         null\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `LoopActionUsage::bodyAction`; API-JSON differential scorecard `*.bodyAction`: 0 equal, 0 different, 10 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureProperty",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `LoopActionUsage::bodyAction` on a `WhileLoopActionUsage` as `ActionUsage` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`LoopActionUsage::bodyAction` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads (the document reads an `Action` there; the property is typed `ActionUsage`, which is what is tested); the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveMembershipImportImportedElement",
@@ -10906,13 +10860,13 @@
       },
       "checks": "The importedElement of a MembershipImport is the memberElement of its importedMembership.",
       "ocl": "importedElement = importedMembership.memberElement",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `MembershipImport::importedElement`; API-JSON differential scorecard `*.importedElement`: 0 equal, 0 different, 1154 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/derived.sysml`: the metamodel evaluator serves `Import::importedElement` on a `MembershipImport` as `PartDefinition Lib::Thing` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no semantic side table or exporter derives `MembershipImport::importedElement`"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property in either form, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveMembershipMemberElementId",
@@ -10926,13 +10880,13 @@
       },
       "checks": "The memberElementId of a Membership is the elementId of its memberElement.",
       "ocl": "memberElementId = memberElement.elementId",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `Membership::memberElementId`; API-JSON differential scorecard `*.memberElementId`: 0 equal, 0 different, 42826 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/vehicle.sysml`: the metamodel evaluator serves `Membership::memberElementId` on a `OwningMembership` as `'M__Sig'` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`Membership::memberElementId` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe writes the property too, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveMetadataAccessExpressionReferencedElement",
@@ -10965,13 +10919,13 @@
       },
       "checks": "The metaclass of a MetadataFeature is one of its types that is a Metaclass",
       "ocl": "metaclass =\n    let metaclassTypes : Sequence(Type) = type->selectByKind(Metaclass) in\n    if metaclassTypes->isEmpty() then null\n    else metaClassTypes->first()\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `MetadataFeature::metaclass`; API-JSON differential scorecard `*.metaclass`: 0 equal, 0 different, 385 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/vehicle.sysml`: the metamodel evaluator serves `MetadataFeature::metaclass` on a `MetadataUsage` as `MetadataDefinition` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`MetadataFeature::metaclass` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveMultiplicityRangeBound",
@@ -11043,13 +10997,13 @@
       },
       "checks": "The importedElement of a NamespaceImport is its importedNamespace.",
       "ocl": "importedElement = importedNamespace",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `NamespaceImport::importedElement`; API-JSON differential scorecard `*.importedElement`: 0 equal, 0 different, 1154 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/derived.sysml`: the metamodel evaluator serves `Import::importedElement` on a `NamespaceImport` as ` ScalarValues` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no semantic side table or exporter derives `NamespaceImport::importedElement`"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property in either form, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveNamespaceImportedMembership",
@@ -11219,13 +11173,13 @@
       },
       "checks": "The filterConditions of a Package are the conditions of its owned ElementFilterMemberships.",
       "ocl": "filterCondition = ownedMembership->\n    selectByKind(ElementFilterMembership).condition",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `Package::filterCondition`; API-JSON differential scorecard `*.filterCondition`: 0 equal, 0 different, 44 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/derived.sysml`: the metamodel evaluator serves `Package::filterCondition` on a `Package` as `[OperatorExpression]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`Package::filterCondition` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "derivePartUsagePartDefinition",
@@ -11854,13 +11808,13 @@
       },
       "checks": "The terminatedOccurrenceArgument of a TerminateActionUsage is its first argument.",
       "ocl": "terminatedOccurrenceArgument = argument(1)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `TerminateActionUsage::terminatedOccurrenceArgument`; API-JSON differential scorecard `*.terminatedOccurrenceArgument`: 0 equal, 0 different, 5 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureControlArgument; internal/semantic/semantics/reflective_control_parameters.go:Model.ControlArgument",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `TerminateActionUsage::terminatedOccurrenceArgument` on a `TerminateActionUsage` as `FeatureReferenceExpression` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`TerminateActionUsage::terminatedOccurrenceArgument` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the expression the terminate action states, read from the semantic side table; the action owns that expression directly, not through the FeatureValue of a first input parameter as the document's OCL reads it, the api-json export of the probe does not write the property in either form, and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveTransitionUsageEffectAction",
@@ -12440,13 +12394,13 @@
       },
       "checks": "A Usage mayTimeVary if and only if all of the following are true • It has an owningType that specializes Occurrences::Occurrence (from the Kernel Semantic Library). • It is not a portion. • It does not specialize Links::SelfLink or Occurrences::HappensLink (from the Kernel Semantic Library). • If isComposite = true, it does not specialize Actions::Action (from the Systems Model Library).",
       "ocl": "mayTimeVary =\n    owningType <> null and\n    owningType.specializesFromLibrary('Occurrences::Occurrence') and\n    not (\n        isPortion or\n        specializesFromLibrary('Links::SelfLink') or\n        specializesFromLibrary('Occurrences::HappensLink') or\n        isComposite and specializesFromLibrary('Actions::Action')\n    )",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `Usage::mayTimeVary`; API-JSON differential scorecard `*.mayTimeVary`: 11147 equal, 197 different, 0 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/vehicle.sysml`: the metamodel evaluator serves `Usage::mayTimeVary` on a `PortUsage` as `true` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`Usage::mayTimeVary` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe writes the property too, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveUsageNestedAction",
@@ -13136,13 +13090,13 @@
       },
       "checks": "The referencedRendering of a ViewRenderingMembership is the the featureTarget of the referencedFeature of the ownedReferenceSubsetting (which must be a RenderingUsage) of the ownedRendering, if there is one, and, otherwise, the ownedRendering itself.",
       "ocl": "referencedRendering =\n    let referencedFeature : Feature =\n        ownedRendering.referencedFeatureTarget() in\n    if referencedFeature = null then ownedRendering\n    else if referencedFeature.oclIsKindOf(RenderingUsage) then\n        refrencedFeature.oclAsType(RenderingUsage)\n    else null\n    endif endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewRenderingMembership::referencedRendering`; API-JSON differential scorecard `*.referencedRendering`: 0 equal, 0 different, 35 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/derived.sysml`: the metamodel evaluator serves `ViewRenderingMembership::referencedRendering` on a `ViewRenderingMembership` as `RenderingUsage` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewRenderingMembership::referencedRendering` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveViewDefinitionSatisfiedViewpoint",
@@ -13356,13 +13310,13 @@
       },
       "checks": "The whileArgument of a WhileLoopActionUsage is its third input parameter, which, if it exists, must be an Expression.",
       "ocl": "untilArgument =\n    let parameter : Feature = inputParameter(3) in\n    if parameter <> null and parameter.oclIsKindOf(Expression) then\n         parameter.oclAsType(Expression)\n    else\n         null\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `WhileLoopActionUsage::untilArgument`; API-JSON differential scorecard `*.untilArgument`: 0 equal, 0 different, 2 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureProperty",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `WhileLoopActionUsage::untilArgument` on a `WhileLoopActionUsage` as `OperatorExpression` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`WhileLoopActionUsage::untilArgument` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveWhileLoopActionUsageWhileArgument",
@@ -13376,13 +13330,13 @@
       },
       "checks": "The whileArgument of a WhileLoopActionUsage is its first input parameter, which must be an Expression.",
       "ocl": "whileArgument =\n    let parameter : Feature = inputParameter(1) in\n    if parameter <> null and parameter.oclIsKindOf(Expression) then\n         parameter.oclAsType(Expression)\n    else\n         null\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `WhileLoopActionUsage::whileArgument`; API-JSON differential scorecard `*.whileArgument`: 0 equal, 0 different, 3 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureProperty",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `WhileLoopActionUsage::whileArgument` on a `WhileLoopActionUsage` as `OperatorExpression` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`WhileLoopActionUsage::whileArgument` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "validateConjugatedPortDefinitionOriginalPortDefinition",

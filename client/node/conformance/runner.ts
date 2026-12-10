@@ -47,6 +47,7 @@ export const COVERED_RPCS = [
   "GetServerInfo",
   "GetSymbol",
   "ImportData",
+  "ImportDiagram",
   "InstancePaths",
   "Instantiate",
   "ListEngines",
@@ -388,7 +389,12 @@ export class Runner {
     ParseFile: ({ request }) => this.parseFile(request),
     GetSymbol: (call) => {
       const id = String(call.request["symbol_id"]);
-      const options = flagOption(call.request, "include_library_members", "includeLibraryMembers");
+      const options = {
+        ...flagOption(call.request, "include_library_members", "includeLibraryMembers"),
+        ...stringListOption(call.request, "properties", "properties"),
+        ...flagOption(call.request, "include_implied", "includeImplied"),
+        ...flagOption(call.request, "all_supertypes", "allSupertypes"),
+      };
       switch (call.request["lookup"]) {
         case "LOOKUP_KIND_QUALIFIED_NAME":
           return this.model(call).symbolByName(id, options);
@@ -485,6 +491,14 @@ export class Runner {
       this.model(call).importData(dataImports(call.request["imports"]), {
         ...flagOption(call.request, "import_dry_run", "dryRun"),
         ...flagOption(call.request, "accept_documents", "acceptDocuments"),
+      }),
+    ImportDiagram: (call) =>
+      this.model(call).importDiagram(stringOf(call.request["content"]), {
+        ...stringOption(call.request, "view", "view"),
+        ...flagOption(call.request, "inline", "inline"),
+        ...flagOption(call.request, "dry_run", "dryRun"),
+        ...flagOption(call.request, "accept_documents", "acceptDocuments"),
+        ...flagOption(call.request, "structure", "structure"),
       }),
     CompareResults: (call) =>
       this.model(call).compareResults(stringOf(call.request["results"]), {

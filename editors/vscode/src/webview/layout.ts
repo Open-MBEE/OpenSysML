@@ -737,11 +737,12 @@ function interior(entry: PlacedNode, geometry: Geometry): PlacedNode[] {
 }
 
 // pinsOn reports a child drawn as a pin on its owner's border: a port with nothing
-// drawn under it that neither the model nor a gesture places.
+// drawn under it and no pin of its own, that neither the model nor a gesture places.
 function pinsOn(child: PlacedNode, geometry: Geometry): boolean {
   return (
     portKind(child.node.kind) &&
     child.children.length === 0 &&
+    (child.node.ports ?? []).length === 0 &&
     !geometry(child).pinned
   );
 }
@@ -1069,7 +1070,9 @@ export function labelLines(
   const statement = STATEMENT_KINDS.has(node.kind);
   const annotation = ANNOTATION_KINDS.has(node.kind);
   const keyword =
-    (node.name !== "" || node.arrow !== undefined || statement || annotationKeyworded(node)) && draws("keywords");
+    (node.name !== "" || node.arrow !== undefined || statement || annotationKeyworded(node)) &&
+    draws("keywords") &&
+    node.keywordHidden !== true;
   if (keyword) {
     // A swimlane is headed by what it stands for, its performer (§8.2.3.17).
     lines.push(`«${node.kind === SWIMLANE_KIND ? "performer" : kindKeyword(node.kind, membership)}»`);

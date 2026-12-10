@@ -48,6 +48,32 @@ function test_errors_capabilities()
     assert_equal(err.details.capability, 'element_properties_implied', 'implied relationships capability gate');
     expect_error(@() writtenOnly.elementProperties('Demo::Pair', struct('includeImplied', 'yes')), ...
         'opensysml:argument');
+    assert_equal(caps.unitSystem, 'unit_system', 'unit system capability');
+    unitless = opensysml.external('127.0.0.1:1');
+    unitless.primeServerInfo(struct('version', 'v1', ...
+        'capabilities', {{'verification', 'schedule', 'schedule_explore'}}));
+    asComputed = opensysml.Model(unitless, 'offline-hash', {}, {}, {}, '', {});
+    named = {'unitSystem', 'us-customary'};
+    refusedCalls = { ...
+        @() asComputed.evaluate('1 + 1', named{:}), ...
+        @() asComputed.calc('U::Total', named{:}), ...
+        @() asComputed.executeAction('U::Sum', named{:}), ...
+        @() asComputed.exploreAction('U::Sum', named{:}), ...
+        @() asComputed.runAnalysis('U::Reach', named{:}), ...
+        @() asComputed.exploreAnalysis('U::Reach', named{:})};
+    for i = 1:numel(refusedCalls)
+        expect_error(refusedCalls{i}, 'opensysml:missingCapability');
+        err = opensysml.lastError();
+        assert_equal(err.details.capability, 'unit_system', sprintf('unit system capability gate %d', i));
+    end
+    expect_error(@() asComputed.calc('U::Total', 'unitSystem', 1), 'opensysml:argument');
+    assert_equal(caps.importDiagramStructure, 'import_diagram_structure', 'diagram structure capability');
+    layoutOnly = opensysml.external('127.0.0.1:1');
+    layoutOnly.primeServerInfo(struct('version', 'v1', 'capabilities', {{'import_diagram'}}));
+    drawnOn = opensysml.Model(layoutOnly, 'offline-hash', {}, {}, {}, '', {});
+    expect_error(@() drawnOn.importDiagram('<mxfile/>', 'structure', true), 'opensysml:missingCapability');
+    err = opensysml.lastError();
+    assert_equal(err.details.capability, 'import_diagram_structure', 'diagram structure capability gate');
     assert_equal(caps.symbolLookupKind, 'symbol_lookup_kind', 'lookup kind capability');
     asked = struct('symbolId', 'P::@2');
     assert_equal(isfield(opensysml.internal.lookupKind(conn, asked, 'element_id'), 'lookup'), false, ...

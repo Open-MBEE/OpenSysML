@@ -398,6 +398,13 @@ function shape(entry: PlacedNode): SVGElement {
   if (border !== undefined) {
     outline.style.setProperty("--node-border", border);
   }
+  const lineWidth = entry.node.style?.lineWidth;
+  if (lineWidth !== undefined && lineWidth > 0) {
+    // A symbol drawn as a group has its strokes on its parts, which the stylesheet sets one by one.
+    for (const stroked of outline.tagName === "g" ? outline.querySelectorAll<SVGElement>(".shape") : [outline]) {
+      stroked.style.setProperty("stroke-width", `${lineWidth}px`);
+    }
+  }
   return outline;
 }
 
@@ -567,7 +574,12 @@ function drawEdge(edge: PlacedEdge): SVGGElement {
     default:
       attrs["marker-end"] = "url(#arrow-open)";
   }
-  group.append(element("polyline", attrs));
+  const line = element("polyline", attrs);
+  const lineWidth = edge.edge.style?.lineWidth;
+  if (lineWidth !== undefined && lineWidth > 0) {
+    line.style.setProperty("stroke-width", `${lineWidth}px`);
+  }
+  group.append(line);
   if (edge.edge.label !== "") {
     const text = element("text", {
       x: String(edge.label.x), y: String(edge.label.y - EDGE_LABEL_RISE), "text-anchor": "middle", class: "edge-label",

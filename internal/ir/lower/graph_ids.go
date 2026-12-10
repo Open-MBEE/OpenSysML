@@ -118,6 +118,57 @@ func (g *ActionGraph) StatementRun(id program.NodeID) bool {
 	return g.StatementRuns[g.Provenance.Node(id)]
 }
 
+// NodeIDOf is the id the graph gives the declaration node, false for one that is no node of it.
+func (g *ActionGraph) NodeIDOf(node ast.Node) (program.NodeID, bool) {
+	if g == nil {
+		return 0, false
+	}
+	id, ok := g.ID[node]
+	return id, ok
+}
+
+// DeclOf is the declaration behind id, nil for none: what a record of the node names it by.
+func (g *ActionGraph) DeclOf(id program.NodeID) ast.Node {
+	if g == nil {
+		return nil
+	}
+	return g.Provenance.Node(id)
+}
+
+// StatementOrderOf is the order metadata of the node's body in a calculation or constraint flow, nil for none.
+func (g *ActionGraph) StatementOrderOf(id program.NodeID) *StatementOrder {
+	if g == nil {
+		return nil
+	}
+	return g.StatementOrders[g.DeclOf(id)]
+}
+
+// PerformedOf is the inherited action a redefining node performs, false for a node with an invocation of its own.
+func (g *ActionGraph) PerformedOf(id program.NodeID) (PerformedType, bool) {
+	if g == nil {
+		return PerformedType{}, false
+	}
+	performed, ok := g.Performs[g.DeclOf(id)]
+	return performed, ok
+}
+
+// MergedTypeOf is the typing whose body was merged into the node's subflow, false for a node with none.
+func (g *ActionGraph) MergedTypeOf(id program.NodeID) (PerformedType, bool) {
+	if g == nil {
+		return PerformedType{}, false
+	}
+	typed, ok := g.MergedTypedSubflows[g.DeclOf(id)]
+	return typed, ok
+}
+
+// BindingFootprintOf is the footprint of the pin bindings the node's performance settles.
+func (g *ActionGraph) BindingFootprintOf(id program.NodeID) Footprint {
+	if g == nil {
+		return Footprint{}
+	}
+	return g.BindingFootprints()[g.DeclOf(id)]
+}
+
 // BlockNodesOf are the action nodes the blocks of the node's body declare, in
 // declaration order, each in the block flow it is a node of.
 func (g *ActionGraph) BlockNodesOf(id program.NodeID) []FlowNode {
@@ -393,6 +444,16 @@ func (g *StateGraph) PseudoIDs() []program.PseudoID {
 
 // CompositeIDs are the ids of the states owning regions, in declaration order.
 func (g *StateGraph) CompositeIDs() []program.StateID { return g.stateIDs(g.CompositeStateOrder) }
+
+// StateSymbolOf is the symbol declaring the state, nil for one lowering
+// synthesized without a declaration.
+func (g *StateGraph) StateSymbolOf(id program.StateID) *symbols.Symbol {
+	state := g.Provenance.State(id)
+	if state == nil {
+		return nil
+	}
+	return g.StateSymbol(state)
+}
 
 // StateScope is the namespace the state owns, nil for none.
 func (g *StateGraph) StateScope(id program.StateID) *symbols.Scope {

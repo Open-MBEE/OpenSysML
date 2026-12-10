@@ -58,6 +58,10 @@ func (fc *funcCompiler) bind(v Expr, b binding, where, label string) (Expr, erro
 	if err != nil {
 		return nil, err
 	}
+	if fc.c.sets && !b.local {
+		// A feature that holds a sequence holds a set written to it as one.
+		many = Held{X: many, As: HeldSeq}
+	}
 	if b.shaped {
 		many = Held{X: many, Many: b.m.MultiValued()}
 	}
@@ -211,7 +215,10 @@ func (fc *funcCompiler) compileSequence(n *ast.SequenceExpr) (Expr, error) {
 	}
 	for i, v := range elems {
 		switch vt := v.Type(); {
-		case vt == TypeNull || vt.Elem() == elem:
+		case vt == TypeNull:
+			// A null element holds nothing; it takes the type of the sequence it is written in.
+			elems[i] = fc.retype(v, elem.Seq())
+		case vt.Elem() == elem:
 		case elem.IsFn() && vt.Many():
 			elems[i] = FnWiden{X: v, T: elem.Seq()}
 		case elem.IsFn():
@@ -231,6 +238,10 @@ func (fc *funcCompiler) compileIndex(n *ast.IndexExpr) (Expr, error) {
 	x, err := fc.compileExpr(n.Operand)
 	if err != nil {
 		return nil, err
+	}
+	if t := x.Type(); t.Scalar() && t.IsRec() && t.Rec.elements >= 0 && fc.c.orderedCollection(t.Rec.sym) {
+		// `col#(i)` over an OrderedCollection addresses its elements (CollectionFunctions::'#').
+		x = fc.collectionElementsOf(x)
 	}
 	seq, err := fc.toMany(x, x.Type().Seq(), "the operand of '#'")
 	if err != nil {
@@ -343,6 +354,10 @@ func (fc *funcCompiler) equality(n *ast.OperatorExpr, l, r Expr) (Expr, error) {
 		if neq {
 			op = ast.OpNeq
 		}
+		if !ident && lt.IsRec() && rt.IsRec() && lt.Rec.elements >= 0 && rt.Rec.elements >= 0 {
+			// Two Collections compare by their elements (CollectionFunctions::'==').
+			return fc.equality(n, fc.collectionElementsOf(l), fc.collectionElementsOf(r))
+		}
 		if lt.IsEnum() || lt.IsFn() || lt.IsRec() {
 			// A literal is identified by itself, and a function value by its
 			// function and the run it closes over, so `===` is `==`.
@@ -414,7 +429,7 @@ func identityKind(t Type) int {
 
 // compileSeqCall is a call of a collection operation. The receiver of
 // `x->op(…)` is its first argument.
-func (fc *funcCompiler) compileSeqCall(n *ast.InvocationExpr, op SeqOp, realAgg bool) (Expr, error) {
+func (fc *funcCompiler) compileSeqCall(n *ast.InvocationExpr, op SeqOp, realAgg bool, fqn string) (Expr, error) {
 	if len(n.NamedArgs) > 0 {
 		return nil, fc.unsupported(fmt.Sprintf("named arguments to %s", op.Name()))
 	}
@@ -442,9 +457,21 @@ func (fc *funcCompiler) compileSeqCall(n *ast.InvocationExpr, op SeqOp, realAgg 
 		if err != nil {
 			return nil, err
 		}
+		// A CollectionFunctions function is defined over the `elements` of its Collection.
+		if over := i == 0 || (i == 1 && fqn == "CollectionFunctions::containsAll"); over && strings.HasPrefix(fqn, "CollectionFunctions::") {
+			v = fc.collectionElementsOf(v)
+		}
 		args[i] = v
 	}
 	return fc.seqCall(op, realAgg, args)
+}
+
+// collectionElementsOf is `v.elements` for a Collection record v, any other value itself.
+func (fc *funcCompiler) collectionElementsOf(v Expr) Expr {
+	if t := v.Type(); t.Scalar() && t.IsRec() && !t.MayUnset() && t.Rec.elements >= 0 {
+		return fc.c.fieldRead(v, t.Rec, t.Rec.elements)
+	}
+	return v
 }
 
 // seqCall types a value operation: collection operands share one element
@@ -699,7 +726,7 @@ func (fc *funcCompiler) compileForEach(s lower.Loop) (Stmt, error) {
 		return nil, fc.unsupported("a `for` loop declaring no iteration variable")
 	}
 	fc.c.collections = true
-	c, err := fc.compileExpr(s.Collection)
+	c, err := fc.compileExpr(s.CollectionSyntax())
 	if err != nil {
 		return nil, err
 	}

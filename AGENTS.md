@@ -212,6 +212,9 @@ The vendored `OpenSysML Libraries` (`scripts/extension-libraries-pin.sh`, synced
 `scripts/sync-extension-libraries.sh`) are an input to gates far from `internal/workspace/libs`, and
 the full CI tier is expensive, so run them locally before the PR, every time the pin moves:
 
+0. Set `ExtensionCommit` in `internal/workspace/reference/reference.go` to the new commit; the
+   reference tools link extension declarations at it, and `TestExtensionCommitIsThePinnedOne` fails
+   until it matches.
 1. `make extension-libraries-pin-check` — Java-free, about a minute: regenerates the snapshot
    from the synced libraries, then the sync check,
    `tests/hygiene TestEngineContractCoversEveryBoundName` (a new binding in
@@ -255,7 +258,7 @@ The pilot's export moves only with the pin, the bridge, a root or a library, so
 `-pilot-record DIR` keeps it per root under `DIR`, keyed by all of those and the declared Java, and
 a later run with a matching record runs our side alone; CI restores the directory the nightly
 oracle-reproduction workflow records. The count baselines (the api-json fragments and index, the
-derived census, the structure differential) merge cell by cell once
+derived census, the structure differential, the element-property agreement ratchets) merge cell by cell once
 `./scripts/install-baseline-merge-driver.sh` has run in the clone; a merged file is the measurement
 only once its `-check` reproduces it.
 Never re-record a baseline whose figures did not move: its provenance lines change only on a pin

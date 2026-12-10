@@ -81,6 +81,9 @@ car.withheldLibraryMembers;                  // standard-library members counted
 await car.withLibraryMembers();              // ... the symbol is fetched again with them
 await model.symbolByName("Demo::Car", { includeLibraryMembers: true }); // a qualified name, never an id
 await model.symbolByElementId(car.childIds[0]);                     // a reported id, never a name
+const derived = await model.symbolByName("Demo::Car", { properties: ["owner"], allSupertypes: true });
+derived.property("owner")?.elements;         // ElementProperty, as elementProperties answers it
+derived.allSupertypes;                       // every direct and indirect supertype (TypeRef)
 await model.elementProperties({ name: "Demo::Car" }, "inheritedFeature"); // metamodel properties by spec name
 await model.elementProperties({ id: car.id });                            // ... of the element an id names
 for await (const symbol of model.walk()) {}  // breadth-first from the root
@@ -98,7 +101,9 @@ await model.instancePaths("Demo::Car.wheels[2]"); // by path, or by id
 ```
 
 Members need the `symbol_members` capability (a symbol from an older service enumerates none,
-and `includeLibraryMembers` is refused before asking), `elementProperties` needs
+and `includeLibraryMembers` is refused before asking), a lookup's `properties` and `allSupertypes`
+need `symbol_derived_reads` (and `includeImplied: true` beside `properties` needs
+`element_properties_implied`), `elementProperties` needs
 `element_properties` (and `element_properties_implied` for `includeImplied: true` beside
 `{ name }`, `{ id }` or `{ element }`, which reads the implied relationships as elements) and
 `instancePaths` needs `instance_paths`; each refusal is a
@@ -300,6 +305,14 @@ Beside the model reads above, the client covers every RPC the service offers:
   `ElementRef`/`ObjectRef` bindings, **`model.renderDocument`** to Markdown or
   HTML, and **`model.renderView`** for typed view data with minimal or full ports
   and the optional notation elements to `show` (its `shown` lists those drawn);
+- **`model.importDiagram(drawio, { view, inline, dryRun, acceptDocuments, structure })`** to
+  import an edited draw.io file of one of the model's views, as
+  `sysml -import-diagram` does: the `DiagramImportResult` holds the `edits` (each
+  a `DiagramEdit`), the `unmatched`, `unknown` and `deleted` cells left alone, the
+  `notices`, the edited `content` or `documents`, and the `modelHash` of the
+  imported model, empty on a dry run, which imports none. `structure` lets the file
+  author the model as `sysml -import-structure` does, its `add`, `connect` and
+  `delete` edits leading `edits`, and requires the `import_diagram_structure` capability;
 - **`model.executeAction`/`executeState`** for runs and
   **`exploreAction`/`exploreState`/`exploreAnalysis`** for explorations of every
   schedule — the two families refuse each other's `schedule`, as the wire does.
@@ -313,6 +326,10 @@ Beside the model reads above, the client covers every RPC the service offers:
   back in `finalTime`), `seed`, `draws` (`"random"`, `"min"`, `"max"` or
   `"average"`) and `clockStep` — and `runAnalysis` takes `toolDryRun` to preview
   the first external tool call instead of making it;
+- **`unitSystem`** (`"si"` or `"us-customary"`) on `evaluate`, `calc`, `executeAction`,
+  `exploreAction`, `runAnalysis` and `exploreAnalysis` reports every computed quantity in
+  that system; it is off by default, changes no value or verdict, and is refused before
+  the call by a service without the `unit_system` capability;
 - **`model.verifyConstraint`/`verifyRequirement`/`verifySatisfaction`/`satisfied`,
   `validateInstance`, `calc`, `runAnalysis`, `runSweep`** (ranges as
   `parameter → [from, to]` or `[from, to, step]`), all taking `engine`,

@@ -10,24 +10,24 @@ use crate::capabilities::{
     CAPABILITY_CONVERT_PROJECTION, CAPABILITY_DOCUMENT_QUERY, CAPABILITY_ELEMENT_PROPERTIES,
     CAPABILITY_ELEMENT_PROPERTIES_IMPLIED, CAPABILITY_ENGINES, CAPABILITY_ENUM_VALUES,
     CAPABILITY_EXPORT_GRAPHS, CAPABILITY_FUNCTION_VALUES, CAPABILITY_IMPORT_DATA,
-    CAPABILITY_INFINITY_VALUE, CAPABILITY_INLINE_DOCUMENT_QUERY, CAPABILITY_INLINE_LANGUAGE,
-    CAPABILITY_MEASUREMENT_REFS, CAPABILITY_METAOBJECT_VALUES, CAPABILITY_MIGRATE,
-    CAPABILITY_OSLC_QUERY, CAPABILITY_PARSE_SOURCES, CAPABILITY_PARSE_SOURCES_AFFECTED,
-    CAPABILITY_PARSE_SOURCES_KEEP, CAPABILITY_PERFORMER, CAPABILITY_QUERY,
-    CAPABILITY_QUERY_ORDER_BY, CAPABILITY_RATIONAL_VALUES, CAPABILITY_RECORD_RUN,
-    CAPABILITY_RENDER_DOCUMENT, CAPABILITY_RENDER_DOCUMENT_ASCIIDOC,
+    CAPABILITY_IMPORT_DIAGRAM, CAPABILITY_IMPORT_DIAGRAM_STRUCTURE, CAPABILITY_INFINITY_VALUE,
+    CAPABILITY_INLINE_DOCUMENT_QUERY, CAPABILITY_INLINE_LANGUAGE, CAPABILITY_MEASUREMENT_REFS,
+    CAPABILITY_METAOBJECT_VALUES, CAPABILITY_MIGRATE, CAPABILITY_OSLC_QUERY,
+    CAPABILITY_PARSE_SOURCES, CAPABILITY_PARSE_SOURCES_AFFECTED, CAPABILITY_PARSE_SOURCES_KEEP,
+    CAPABILITY_PERFORMER, CAPABILITY_QUERY, CAPABILITY_QUERY_ORDER_BY, CAPABILITY_RATIONAL_VALUES,
+    CAPABILITY_RECORD_RUN, CAPABILITY_RENDER_DOCUMENT, CAPABILITY_RENDER_DOCUMENT_ASCIIDOC,
     CAPABILITY_RENDER_DOCUMENT_HTML, CAPABILITY_RUNS, CAPABILITY_SCHEDULE,
     CAPABILITY_SCHEDULE_EXPLORE, CAPABILITY_SELF_CHECK, CAPABILITY_SET_VALUES,
     CAPABILITY_STATE_TRACE, CAPABILITY_STRICT_CONFORMANCE, CAPABILITY_STRUCTURED_VALUES,
-    CAPABILITY_TENSOR_VALUES, CAPABILITY_VERIFICATION, CAPABILITY_VERIFICATION_ARGUMENTS,
-    CAPABILITY_VERIFICATION_QUESTIONS,
+    CAPABILITY_TENSOR_VALUES, CAPABILITY_UNIT_SYSTEM, CAPABILITY_VERIFICATION,
+    CAPABILITY_VERIFICATION_ARGUMENTS, CAPABILITY_VERIFICATION_QUESTIONS,
 };
 use crate::check::{CheckOptions, CheckResult};
 use crate::conversion::{conversion_of, request_of, Conversion, ConvertOptions, ConvertSource};
 use crate::document::{
     binding_holds_big_int, binding_holds_rational, binding_rationals_as_reals, bindings_to_wire,
     document_event_from_wire, rendered_view_of, result_of, DocumentForm, DocumentQueryResult,
-    DocumentValue, RenderViewCompartments, RenderViewPorts, RenderedView,
+    DocumentValue, RenderViewCompartments, RenderViewPorts, RenderViewRoles, RenderedView,
 };
 use crate::domain::{ElementRead, Lookup, Model, Value};
 use crate::element_properties::{element_properties_of, ElementProperties};
@@ -40,11 +40,12 @@ use crate::migration::{
 };
 use crate::query::{elements_of, Query, QueryElement};
 use crate::results::{
-    analysis_of, calc_of, comparison_of, diagnostics_of, exploration_of, import_result_of,
-    recording_of, runs_of, satisfaction_of, self_check_of, single_verdict, sweep_of, validation_of,
-    value_map, ActionRun, AnalysisResult, CalcResult, Comparison, EngineInfo, Exploration,
-    ExploredResponse, ImportResult, Recording, RunsResult, Satisfaction, SelfCheckResult, StateRun,
-    SweepRange, SweepTable, Validation, Verdict, ENGINE_AUTO, ENGINE_EXPLORE, QUESTION_EVALUATE,
+    analysis_of, calc_of, comparison_of, diagnostics_of, diagram_import_result_of, exploration_of,
+    import_result_of, recording_of, runs_of, satisfaction_of, self_check_of, single_verdict,
+    sweep_of, validation_of, value_map, ActionRun, AnalysisResult, CalcResult, Comparison,
+    DiagramImportResult, EngineInfo, Exploration, ExploredResponse, ImportResult, Recording,
+    RunsResult, Satisfaction, SelfCheckResult, StateRun, SweepRange, SweepTable, Validation,
+    Verdict, ENGINE_AUTO, ENGINE_EXPLORE, QUESTION_EVALUATE,
 };
 use crate::sources::{documents_to_wire, SourceDocument};
 use crate::wire;
@@ -108,6 +109,20 @@ pub struct RunOptions {
     /// Signals to post to an action's performer in order, each once every token of the run
     /// waits, as the REPL's `%send` does; needs a performer. (A state run's events are an argument.)
     pub events: Vec<String>,
+    /// An action run only: a state run answers no quantities and refuses it.
+    /// The unit system computed quantities are reported in (`sysml -unit-system`): `si` or
+    /// `us-customary`; `None` reports them as computed. Needs the `unit_system` capability.
+    pub unit_system: Option<String>,
+}
+
+/// How to invoke a calculation.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CalcRunOptions {
+    /// The engine to ask; `None` or [`ENGINE_AUTO`] lets the service choose.
+    pub engine: Option<String>,
+    /// The unit system computed quantities are reported in (`sysml -unit-system`): `si` or
+    /// `us-customary`; `None` reports them as computed. Needs the `unit_system` capability.
+    pub unit_system: Option<String>,
 }
 
 /// What to ask a verification and of whom.
@@ -141,6 +156,9 @@ pub struct AnalysisOptions {
     /// Run the case only to its first external tool call and answer what the tool would be
     /// given (`sysml -tool-dry-run`), without starting it.
     pub tool_dry_run: bool,
+    /// The unit system computed quantities are reported in (`sysml -unit-system`): `si` or
+    /// `us-customary`; `None` reports them as computed. Needs the `unit_system` capability.
+    pub unit_system: Option<String>,
 }
 
 /// How to sweep an analysis case or calc.
@@ -217,6 +235,16 @@ fn explores(schedule: Option<&str>) -> bool {
 }
 
 /// A state run takes its events as an argument: `RunOptions::events` is an action run's.
+/// A state run reports no computed quantity in a unit system: the option is an action run's.
+fn refuse_option_unit_system(options: &RunOptions, method: &str) -> Result<(), Error> {
+    if options.unit_system.as_deref().is_none_or(str::is_empty) {
+        return Ok(());
+    }
+    Err(Error::InvalidRequest(format!(
+        "{method} reports no quantity in a unit system: RunOptions::unit_system is an action run's"
+    )))
+}
+
 fn refuse_option_events(options: &RunOptions, method: &str) -> Result<(), Error> {
     if options.events.is_empty() {
         return Ok(());
@@ -814,7 +842,35 @@ impl Connection {
         depth: u32,
         compartments: RenderViewCompartments,
     ) -> Result<RenderedView, Error> {
-        self.require_all(&[crate::capabilities::CAPABILITY_RENDER_VIEW])?;
+        self.render_view_with_roles(
+            model_hash,
+            view_name,
+            ports,
+            show,
+            depth,
+            compartments,
+            RenderViewRoles::Separate,
+        )
+    }
+
+    /// Render a named view as `render_view_folded` does, drawing case actors and subjects as `roles`
+    /// says; shared roles need `render_view_roles`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn render_view_with_roles(
+        &self,
+        model_hash: &str,
+        view_name: &str,
+        ports: RenderViewPorts,
+        show: &[&str],
+        depth: u32,
+        compartments: RenderViewCompartments,
+        roles: RenderViewRoles,
+    ) -> Result<RenderedView, Error> {
+        let mut capabilities = vec![crate::capabilities::CAPABILITY_RENDER_VIEW];
+        if roles != RenderViewRoles::Separate {
+            capabilities.push(crate::capabilities::CAPABILITY_RENDER_VIEW_ROLES);
+        }
+        self.require_all(&capabilities)?;
         let response = self.gated_rpc(
             "RenderView",
             wire::RenderViewRequest {
@@ -827,9 +883,10 @@ impl Connection {
                 show: show.iter().map(|s| (*s).to_owned()).collect(),
                 depth: i32::try_from(depth).unwrap_or(i32::MAX),
                 compartments: compartments.as_wire().to_owned(),
+                roles: roles.as_wire().to_owned(),
                 ..Default::default()
             },
-            &[crate::capabilities::CAPABILITY_RENDER_VIEW],
+            &capabilities,
         )?;
         Ok(rendered_view_of(response))
     }
@@ -849,6 +906,20 @@ impl Connection {
         Ok(capabilities)
     }
 
+    /// The capability a unit system needs, required of the service: one ignoring the field
+    /// would answer in the default units, which reads as a result in the system asked for.
+    fn unit_system_capabilities(
+        &self,
+        unit_system: Option<&str>,
+    ) -> Result<Vec<&'static str>, Error> {
+        let capabilities = match unit_system {
+            Some(system) if !system.is_empty() => vec![CAPABILITY_UNIT_SYSTEM],
+            _ => Vec::new(),
+        };
+        self.require_all(&capabilities)?;
+        Ok(capabilities)
+    }
+
     fn run_action(
         &self,
         model_hash: &str,
@@ -858,11 +929,12 @@ impl Connection {
         schedule: Option<&str>,
     ) -> Result<wire::ExecuteActionResponse, Error> {
         let inputs = self.named_to_wire(inputs)?;
-        let capabilities = self.run_capabilities(
+        let mut capabilities = self.run_capabilities(
             schedule,
             options.performer.as_deref(),
             options.trace.then_some(CAPABILITY_ACTION_TRACE),
         )?;
+        capabilities.extend(self.unit_system_capabilities(options.unit_system.as_deref())?);
         self.gated_rpc(
             "ExecuteAction",
             wire::ExecuteActionRequest {
@@ -877,6 +949,7 @@ impl Connection {
                 clock_step: options.clock_step,
                 trace: options.trace,
                 events: options.events.clone(),
+                unit_system: options.unit_system.clone().unwrap_or_default(),
             },
             &capabilities,
         )
@@ -994,6 +1067,7 @@ impl Connection {
     ) -> Result<StateRun, Error> {
         refuse_exploring(options.schedule.as_deref(), "explore_state")?;
         refuse_option_events(options, "execute_state")?;
+        refuse_option_unit_system(options, "execute_state")?;
         let response = self.run_state(
             model_hash,
             machine_id,
@@ -1031,6 +1105,7 @@ impl Connection {
         options: &RunOptions,
     ) -> Result<Exploration, Error> {
         refuse_option_events(options, "explore_state")?;
+        refuse_option_unit_system(options, "explore_state")?;
         let schedule = options.schedule.as_deref().unwrap_or(SCHEDULE_EXPLORE);
         require_exploring(schedule)?;
         if options.trace {
@@ -1214,7 +1289,24 @@ impl Connection {
         arguments: &[Value],
         engine: Option<&str>,
     ) -> Result<CalcResult, Error> {
-        let capabilities = self.verification_capabilities(engine, None)?;
+        let options = CalcRunOptions {
+            engine: engine.map(str::to_owned),
+            unit_system: None,
+        };
+        self.calc_with(model_hash, calc_id, arguments, &options)
+    }
+
+    /// Invoke a calculation as [`Self::calc`] does, under `options`.
+    pub fn calc_with(
+        &self,
+        model_hash: &str,
+        calc_id: &str,
+        arguments: &[Value],
+        options: &CalcRunOptions,
+    ) -> Result<CalcResult, Error> {
+        let engine = options.engine.as_deref();
+        let mut capabilities = self.verification_capabilities(engine, None)?;
+        capabilities.extend(self.unit_system_capabilities(options.unit_system.as_deref())?);
         let arguments = self.values_to_wire(arguments)?;
         let response = self.gated_rpc(
             "EvaluateCalc",
@@ -1223,6 +1315,7 @@ impl Connection {
                 symbol_id: calc_id.to_owned(),
                 arguments,
                 engine: engine_field(engine),
+                unit_system: options.unit_system.clone().unwrap_or_default(),
             },
             &with_values(capabilities),
         )?;
@@ -1240,6 +1333,7 @@ impl Connection {
         let scheduled = schedule_capabilities(schedule);
         self.require_all(&scheduled)?;
         capabilities.extend(scheduled);
+        capabilities.extend(self.unit_system_capabilities(options.unit_system.as_deref())?);
         let request = wire::RunAnalysisRequest {
             model_hash: model_hash.to_owned(),
             symbol_id: case_id.to_owned(),
@@ -1249,6 +1343,7 @@ impl Connection {
             schedule: schedule.unwrap_or_default().to_owned(),
             engine: engine_field(options.engine.as_deref()),
             tool_dry_run: options.tool_dry_run,
+            unit_system: options.unit_system.clone().unwrap_or_default(),
         };
         self.gated_rpc("RunAnalysis", request, &with_values(capabilities))
     }
@@ -1450,6 +1545,22 @@ pub struct DataImportOptions {
     pub accept_documents: bool,
 }
 
+/// Options of [`Connection::import_diagram`].
+#[derive(Clone, Debug, Default)]
+pub struct DiagramImportOptions {
+    /// The page imported, by the view's qualified name; the file's only page when unset.
+    pub view: Option<String>,
+    /// Write each annotation beside the element it is about rather than in the view's body.
+    pub inline: bool,
+    /// Report the edits and the notation they amount to, changing nothing.
+    pub dry_run: bool,
+    /// Accept every edited document of a model of several.
+    pub accept_documents: bool,
+    /// Let the file author the model as well, as `sysml -import-structure` does: a shape or line drawn
+    /// is declared and an element whose cells were deleted is deleted. Needs `import_diagram_structure`.
+    pub structure: bool,
+}
+
 /// Options of [`Connection::compare_results`]: which configurations, how many
 /// runs, how seeded and what to observe.
 #[derive(Clone, Debug, Default)]
@@ -1498,6 +1609,32 @@ impl Connection {
         };
         let response = self.gated_rpc("ImportData", request, &capabilities)?;
         import_result_of(response)
+    }
+
+    /// Imports an edited draw.io file of a view as layout annotations and
+    /// renames, as `sysml -import-diagram` does; with `structure` the file authors the model too.
+    pub fn import_diagram(
+        &self,
+        model_hash: &str,
+        drawio: &str,
+        options: &DiagramImportOptions,
+    ) -> Result<DiagramImportResult, Error> {
+        let mut capabilities = vec![CAPABILITY_IMPORT_DIAGRAM];
+        if options.structure {
+            capabilities.push(CAPABILITY_IMPORT_DIAGRAM_STRUCTURE);
+        }
+        self.require_all(&capabilities)?;
+        let request = wire::ImportDiagramRequest {
+            model_hash: model_hash.to_owned(),
+            content: drawio.to_owned(),
+            view: options.view.clone().unwrap_or_default(),
+            inline: options.inline,
+            dry_run: options.dry_run,
+            accept_documents: options.accept_documents,
+            structure: options.structure,
+        };
+        let response = self.gated_rpc("ImportDiagram", request, &capabilities)?;
+        diagram_import_result_of(response)
     }
 
     /// Runs the configurations a SysML v1 tool's results sidecar indexes
