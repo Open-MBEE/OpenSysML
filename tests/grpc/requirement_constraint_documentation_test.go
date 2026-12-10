@@ -159,3 +159,52 @@ func TestGRPCNestedAssertedConstraintOwnsItsDocumentation(t *testing.T) {
 		}
 	}
 }
+
+// A constraint asserted by name is verified on its own, its `not` denying its body,
+// and its closing condition is its result expression.
+func TestGRPCNestedAssertedConstraintIsVerifiedAndReflected(t *testing.T) {
+	srv, err := grpc.NewService(4, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	const model = `package P {
+	constraint outer {
+		assert constraint named {
+			attribute x = 1;
+			x > 0
+		}
+		assert not constraint denied { false }
+	}
+	constraint failing {
+		assert constraint broken { 1 > 2 }
+	}
+}`
+	parsed, err := srv.ParseFile(ctx, &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: model}, Language: "sysml"})
+	if err != nil || parsed.GetError() != "" {
+		t.Fatalf("ParseFile: %v %s", err, parsed.GetError())
+	}
+	for id, want := range map[string]string{
+		"P::outer::named": "holds", "P::outer::denied": "holds", "P::outer": "holds",
+		"P::failing::broken": "violated", "P::failing": "violated",
+	} {
+		resp, err := srv.VerifyConstraint(ctx, &pb.VerifyConstraintRequest{ModelHash: parsed.ModelHash, SymbolId: id, Question: "evaluate"})
+		if err != nil || resp.GetError() != "" {
+			t.Fatalf("VerifyConstraint(%s): %v %s", id, err, resp.GetError())
+		}
+		if verdict := resp.GetVerdict(); verdict.GetError() != "" || verdict.GetStatus() != want {
+			t.Errorf("%s is %q (%s), want %q", id, verdict.GetStatus(), verdict.GetError(), want)
+		}
+	}
+	props, err := srv.GetElementProperties(ctx, &pb.GetElementPropertiesRequest{ModelHash: parsed.ModelHash, ElementId: "P::outer::named", Properties: []string{"ownedRelationship"}})
+	if err != nil || props.GetError() != "" {
+		t.Fatalf("GetElementProperties: %v %s", err, props.GetError())
+	}
+	var memberships []string
+	for _, value := range props.GetProperties()[0].GetValues() {
+		memberships = append(memberships, value.GetElement().GetMetaclass())
+	}
+	if want := []string{"FeatureMembership", "ResultExpressionMembership"}; !slices.Equal(memberships, want) {
+		t.Errorf("P::outer::named.ownedRelationship = %v, want %v", memberships, want)
+	}
+}

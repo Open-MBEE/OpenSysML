@@ -9,11 +9,12 @@
             (Documentation locale="")
             (Comment about="" locale="")
             (Comment about="r" locale="")
-            (ConstraintMember assert=true negated=false keyword="assert" name="inner"
-              (Documentation locale="")
-              (Comment about="" locale="")
-              (ConstraintMember assert=true negated=false
-                (LiteralBool value=true))))
+            (Membership visibility="default"
+              (Usage kind="constraint" name="inner" ref=false direction="none" composite=false derived=false ordered=false nonunique=false prefix="assert"
+                (Documentation locale="")
+                (Comment about="" locale="")
+                (ConstraintMember assert=true negated=false
+                  (LiteralBool value=true)))))
           (AssumeMember
             (Documentation locale="")
             (ConstraintMember assert=true negated=false

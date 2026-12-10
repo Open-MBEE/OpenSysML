@@ -1303,9 +1303,6 @@ func isAssertedConstraint(sym *symbols.Symbol) bool {
 	if sym.Recorded() {
 		return sym.Facts.Modifiers.Has(symbols.ModAssert)
 	}
-	if nested, ok := sym.Decl.(*ast.ConstraintMember); ok {
-		return nested.IsAssert
-	}
 	usage, ok := sym.Decl.(*ast.Usage)
 	return ok && usageAsserts(usage)
 }
@@ -3288,9 +3285,6 @@ func (m *Model) reflectiveFeatureValue(sym *symbols.Symbol, feature string) (sym
 func isNegatedDeclaration(sym *symbols.Symbol) bool {
 	if sym.Recorded() {
 		return sym.Facts.Modifiers.Has(symbols.ModNegated)
-	}
-	if nested, ok := sym.Decl.(*ast.ConstraintMember); ok {
-		return nested.IsNegated
 	}
 	usage, ok := sym.Decl.(*ast.Usage)
 	return ok && usage.IsNegated

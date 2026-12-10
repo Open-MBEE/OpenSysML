@@ -306,6 +306,8 @@ func (ctx *Context) appendConditions(out []Condition, node ast.Node, scope *symb
 	case *ast.Usage:
 		if sub := ctx.subrequirementOf(m, scope); sub != nil {
 			out = ctx.appendSubrequirementConditions(out, sub, scope, required, seen)
+		} else if asserted := assertedConstraintOf(m, scope); asserted != nil {
+			out = ctx.appendAssertedConditions(out, asserted, scope, required, negated != m.IsNegated, seen)
 		}
 	default:
 		// A member stating neither a condition nor a step — an expression, a
@@ -374,6 +376,41 @@ func (ctx *Context) appendConstraintBody(out []Condition, m *ast.ConstraintMembe
 		return append(out, only)
 	}
 	return append(out, Condition{Group: body, Negated: true, Required: required})
+}
+
+// assertedConstraintOf returns the constraint usage a body asserts by declaring it
+// (`assert constraint c { … }`, SysML v2 §7.20.5), nil for any other usage.
+func assertedConstraintOf(usage *ast.Usage, scope *symbols.Scope) *symbols.Symbol {
+	if usage.Kind != ast.UsageConstraint || usage.Keyword != "assert" && usage.PrefixKeyword != "assert" {
+		return nil
+	}
+	return memberSymbol(scope, usage)
+}
+
+// appendAssertedConditions appends what an asserted constraint usage states over its
+// chain, as one conjunction that its `not` negates whole.
+func (ctx *Context) appendAssertedConditions(out []Condition, asserted *symbols.Symbol, scope *symbols.Scope,
+	required, negated bool, seen map[*symbols.Symbol]bool) []Condition {
+	if seen[asserted] {
+		return append(out, Condition{Scope: scope, Required: required, Circular: asserted})
+	}
+	if seen == nil {
+		seen = map[*symbols.Symbol]bool{}
+	}
+	seen[asserted] = true
+	defer delete(seen, asserted)
+	group := ctx.appendMemberConditions(nil, asserted, ctx.chainMembers(asserted, scope), true, seen)
+	if len(group) == 0 {
+		return out
+	}
+	setConstraint(group, asserted)
+	// A conjunction of one is that one condition.
+	if only := group[0]; len(group) == 1 && only.Group == nil {
+		only.Negated = only.Negated != negated
+		only.Required = only.Required && required
+		return append(out, only)
+	}
+	return append(out, Condition{Group: group, Negated: negated, Required: required})
 }
 
 // appendSubrequirementConditions appends sub as one constraint of its container (Requirements.sysml

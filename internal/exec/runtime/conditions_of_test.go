@@ -209,3 +209,23 @@ func TestConditionsOfWithoutConditions(t *testing.T) {
 		t.Errorf("a nil symbol states [%s], want nothing", labelsOf(conds))
 	}
 }
+
+// A constraint asserted by name states its body as a condition of the constraint asserting it.
+func TestConditionsOfNamedAssertedConstraint(t *testing.T) {
+	ctx, scope := conditionFixture(t, `
+		package test {
+			requirement def Window {
+				attribute level;
+				require constraint {
+					assert constraint high { level > 10 }
+					assert not constraint low { level < 2 }
+					assert not constraint silent { doc /* no condition */ }
+				}
+			}
+		}
+	`)
+	sym := requirementNamed(t, scope, "Window")
+	if got, want := labelsOf(ctx.ConditionsOf(sym, sym.OwnerScope)), "required level > 10; required not (level < 2)"; got != want {
+		t.Errorf("conditions are [%s], want [%s]", got, want)
+	}
+}

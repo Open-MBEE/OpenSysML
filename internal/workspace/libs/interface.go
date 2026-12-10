@@ -405,10 +405,6 @@ func declaredTraits(decl ast.Node) (ast.FeatureDirection, symbols.Modifiers) {
 		set(d.BindingExpr != nil, symbols.ModValued)
 		set(d.ValueIsDefault, symbols.ModDefault)
 		return ast.DirNone, mods
-	case *ast.ConstraintMember:
-		set(d.IsAssert, symbols.ModAssert)
-		set(d.IsNegated, symbols.ModNegated)
-		return ast.DirNone, mods
 	}
 	if oc, ok := ast.OwnedConstraintOf(decl); ok {
 		set(oc.Value != nil, symbols.ModValued)

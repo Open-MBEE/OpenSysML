@@ -1,0 +1,30 @@
+(RootNamespace
+  (Membership visibility="default"
+    (Package name="P" library=false standard=false
+      (Membership visibility="default"
+        (Definition kind="constraint" abstract=false variation=false name="C"
+          (ConstraintMember assert=true negated=false
+            (LiteralBool value=true))))
+      (Membership visibility="default"
+        (Usage kind="constraint" name="outer" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Membership visibility="default"
+            (Usage kind="constraint" name="typed" ref=false direction="none" composite=false derived=false ordered=false nonunique=false prefix="assert"
+              (Relationship kind="typing" target=C
+                (*ast.QualifiedName))
+              (ConstraintMember assert=true negated=false
+                (LiteralBool value=true))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="<s1> long" ref=false direction="none" composite=false derived=false ordered=false nonunique=false prefix="assert" negated=true
+              (ConstraintMember assert=true negated=false
+                (LiteralBool value=false))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="<s2>" ref=false direction="none" composite=false derived=false ordered=false nonunique=false prefix="assert"
+              (ConstraintMember assert=true negated=false
+                (LiteralBool value=true))))
+          (Membership visibility="default"
+            (Usage kind="constraint" name="sub" ref=false direction="none" composite=false derived=false ordered=false nonunique=false prefix="assert"
+              (Relationship kind="subsets" target=typed
+                (*ast.QualifiedName))))
+          (ConstraintMember assert=true negated=false keyword="assert"
+            (ConstraintMember assert=true negated=false
+              (LiteralBool value=true))))))))
