@@ -221,9 +221,9 @@ func (m *Model) inheritedNamesake(typ *symbols.Symbol, f ShapeFeature, keep func
 }
 
 // ConstructibleFeatures returns the features a constructor's positional
-// arguments bind, in shape order: those declared or restated in the constructed
-// type's own tier (the model's for a model type, a library's for one of its
-// types), not the ones a more general library declares for every object of the kind.
+// arguments bind, in order: the public features of the constructed type, its own
+// then the inherited ones, a library's included (KerML 8.3.4.8.3
+// checkConstructorExpressionResultFeatureRedefinition).
 // A redefinition and its target are one feature, so they take one position.
 func (m *Model) ConstructibleFeatures(typ *symbols.Symbol) []*symbols.Symbol {
 	return m.constructorSlots(typ).features
@@ -260,16 +260,15 @@ func (m *Model) constructorSlots(typ *symbols.Symbol) constructorSlots {
 }
 
 func (m *Model) computeConstructorSlots(typ *symbols.Symbol) constructorSlots {
-	tier := m.libraryTier(typ)
 	var declared []*symbols.Symbol
-	for _, f := range m.shapeFeatures(typ, func(member *symbols.Symbol) bool { return m.libraryTier(member) == tier }) {
+	for _, f := range m.shapeFeatures(typ, func(member *symbols.Symbol) bool { return symbols.VisibleOutside(member.Visibility) }) {
 		// A positional argument binds a feature a name reaches, never an anonymous one.
 		if f.Declared.DeclaresUsage() && !m.anonymousShapeMember(f.Declared) {
 			declared = append(declared, f.Declared)
 		}
 	}
 	// Union-find over declarations: the earliest positioned one leads its group;
-	// one holding no position (masked, or of another tier) never does.
+	// one holding no position (masked, or not public) never does.
 	position := make(map[*symbols.Symbol]int, len(declared))
 	for i, decl := range declared {
 		position[decl] = i

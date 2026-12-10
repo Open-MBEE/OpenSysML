@@ -95,11 +95,52 @@ func TestConstructorNonTypeTargetIsReported(t *testing.T) {
 	}
 }
 
-// A positional argument beyond the constructed type's features binds nothing,
-// which the first such argument reports.
+// A positional argument beyond the constructed type's public features, inherited
+// included, binds nothing, which the first such argument reports; one past the
+// type's own features binds the next inherited one, `self` first.
 func TestConstructorTooManyPositionalArgumentsIsReported(t *testing.T) {
-	src := constructorModel(`send new Telemetry(3, "hi", 7, 9) to ground;`)
-	assertOneConstructorDiag(t, src, constructorDiags(t, src), "9", "new Telemetry takes 3 argument(s), found 4")
+	const size = `attribute def Size :> Integer; attribute def Pair { attribute a : Integer; attribute b : Integer; } `
+	src := constructorModel(size + `attribute s : Size = new Size(4, 5);`)
+	assertOneConstructorDiag(t, src, constructorDiags(t, src), "5", "new Size takes 1 argument(s), found 2")
+	src = constructorModel(size + `attribute p : Pair = new Pair(1, 2, new Pair(3, 4), 5);`)
+	assertOneConstructorDiag(t, src, constructorDiags(t, src), "5", "new Pair takes 3 argument(s), found 4")
+	src = constructorModel(`send new Telemetry(3, "hi", 7, 9) to ground;`)
+	assertOneConstructorDiag(t, src, constructorDiags(t, src), "9", "self of Telemetry is typed by Telemetry; cannot bind a value of type Natural")
+}
+
+// A type declaring no feature of its own is constructed from the public features it
+// inherits (KerML 8.3.4.8.3 checkConstructorExpressionResultFeatureRedefinition): the
+// one argument of a data type binds `DataValue::self`, by position or by label.
+func TestConstructorBindsInheritedPublicFeatures(t *testing.T) {
+	const defs = `enum def Kinds { K1; K2; } attribute def Kind :> Kinds; attribute def Size :> Integer;
+		item def Hidden { private attribute secret : Integer; protected attribute kept : Integer; attribute shown : String; } `
+	silent := map[string]string{
+		"enumeration subtype": `attribute k : Kind default new Kind(Kinds::K1);`,
+		"scalar subtype":      `attribute s : Size default new Size(4);`,
+		"labelled self":       `attribute s : Size default new Size(self = 4);`,
+		"inherited library":   `item t : Telemetry = new Telemetry(frames = 1, isSolid = true);`,
+		"public only":         `item h : Hidden = new Hidden("x");`,
+	}
+	for name, use := range silent {
+		t.Run(name, func(t *testing.T) {
+			if got := constructorDiags(t, constructorModel(defs+use)); len(got) != 0 {
+				t.Errorf("unexpected diagnostics: %+v", got)
+			}
+		})
+	}
+	reported := map[string]struct{ use, at, want string }{
+		"beyond the public features": {use: `attribute s : Size default new Size(4, 5);`, at: "5", want: "new Size takes 1 argument(s), found 2"},
+		"enumeration beyond":         {use: `attribute k : Kind default new Kind(Kinds::K1, Kinds::K2);`, at: "Kinds::K2", want: "new Kind takes 1 argument(s), found 2"},
+		"self of another type":       {use: `attribute s : Size default new Size("x");`, at: `"x"`, want: "self of Size expects Integer, found String"},
+		"self twice":                 {use: `attribute s : Size default new Size(self = 4, self = 5);`, at: "self", want: "self of Size is already bound by an earlier argument"},
+		"private skipped":            {use: `item h : Hidden = new Hidden(1);`, at: "1", want: "shown of Hidden expects String, found Natural"},
+	}
+	for name, c := range reported {
+		t.Run(name, func(t *testing.T) {
+			src := constructorModel(defs + c.use)
+			assertOneConstructorDiag(t, src, constructorDiags(t, src), c.at, c.want)
+		})
+	}
 }
 
 // A feature is bound once: a second label for it is reported at that label,
@@ -168,7 +209,7 @@ func TestConstructorInActionNodeBodiesIsChecked(t *testing.T) {
 		},
 	}
 	values := map[string]struct{ value, at, want string }{
-		"arity": {value: `new Telemetry(3, "hi", 7, 9)`, at: "9", want: "new Telemetry takes 3 argument(s), found 4"},
+		"arity": {value: `new Telemetry(3, "hi", 7, 9)`, at: "9", want: "self of Telemetry is typed by Telemetry; cannot bind a value of type Natural"},
 		"label": {value: `new Telemetry(frames = 3, frames = 4)`, at: "frames", want: "frames of Telemetry is already bound"},
 		"type":  {value: `new Telemetry("hi")`, at: `"hi"`, want: "frames of Telemetry expects Integer, found String"},
 	}
@@ -213,7 +254,7 @@ func TestConstructorRedefinitionUnderAnotherNameIsOneSlot(t *testing.T) {
 		}
 	}
 	reported := map[string]struct{ send, at, want string }{
-		"two positional for one feature":  {send: `send new Sub(1, "k", 2) to ground;`, at: "2", want: "new Sub takes 2 argument(s), found 3"},
+		"two positional for one feature":  {send: `send new Sub(1, "k", 2) to ground;`, at: "2", want: "self of Sub is typed by Sub; cannot bind a value of type Natural"},
 		"redefining label twice":          {send: `send new Sub(b = 1, Sub::b = 2) to ground;`, at: "Sub::b", want: "b of Sub is already bound by an earlier argument"},
 		"redefined name":                  {send: `send new Sub(P::Base::a = 1) to ground;`, at: "P::Base::a", want: "P::Base::a is not a feature of Sub"},
 		"redefined name after redefining": {send: `send new Sub(b = 1, P::Base::a = 2) to ground;`, at: "P::Base::a", want: "P::Base::a is not a feature of Sub"},
@@ -250,7 +291,7 @@ func TestConstructorPositionsSkipCalcUsages(t *testing.T) {
 	src := constructorModel(frame + `send new Frame(1, 2) to ground;`)
 	assertOneConstructorDiag(t, src, constructorDiags(t, src), "2", "y of Frame expects String, found Natural")
 	src = constructorModel(frame + `send new Frame(1, "hi", 3) to ground;`)
-	assertOneConstructorDiag(t, src, constructorDiags(t, src), "3", "new Frame takes 2 argument(s), found 3")
+	assertOneConstructorDiag(t, src, constructorDiags(t, src), "3", "self of Frame is typed by Frame; cannot bind a value of type Natural")
 }
 
 // An object-valued argument must conform to the feature's type, inherited through
@@ -314,15 +355,17 @@ func TestConstructorObjectAndCollectionArgumentsAreChecked(t *testing.T) {
 	})
 }
 
-// A label binds only a feature the constructor binds: an inherited library
-// descriptor is refused naming the restatement that admits it; a restatement binds.
+// A label binds a public feature of the constructed type, an inherited library
+// descriptor included; restated, it is still one feature.
 func TestConstructorLabelMustNameConstructibleFeature(t *testing.T) {
 	const solid = `item def Solid :> Telemetry { attribute :>> isSolid = false; } `
 	const renamed = `item def Hollow :> Telemetry { attribute hollow redefines isSolid = false; } `
 	silent := map[string]string{
-		"restated":            solid + `send new Solid(frames = 1, isSolid = true) to ground;`,
-		"restated positional": solid + `send new Solid(true, 1, "x", 2) to ground;`,
-		"renamed":             renamed + `send new Hollow(hollow = true) to ground;`,
+		"restated":             solid + `send new Solid(frames = 1, isSolid = true) to ground;`,
+		"restated positional":  solid + `send new Solid(true, 1, "x", 2) to ground;`,
+		"renamed":              renamed + `send new Hollow(hollow = true) to ground;`,
+		"inherited descriptor": `send new Telemetry(frames = 1, isSolid = true) to ground;`,
+		"outside a send":       `item t : Telemetry = new Telemetry(isSolid = true);`,
 	}
 	for name, send := range silent {
 		t.Run(name, func(t *testing.T) {
@@ -332,9 +375,8 @@ func TestConstructorLabelMustNameConstructibleFeature(t *testing.T) {
 		})
 	}
 	reported := map[string]struct{ send, at, want string }{
-		"inherited descriptor": {send: `send new Telemetry(frames = 1, isSolid = true) to ground;`, at: "isSolid", want: "isSolid is not a feature a constructor of Telemetry binds: Item declares it for every Item; redefine it in Telemetry to bind it"},
-		"outside a send":       {send: `item t : Telemetry = new Telemetry(isSolid = true);`, at: "isSolid", want: "isSolid is not a feature a constructor of Telemetry binds"},
-		"renamed twice":        {send: renamed + `send new Hollow(hollow = true, Hollow::hollow = false) to ground;`, at: "Hollow::hollow", want: "hollow of Hollow is already bound by an earlier argument"},
+		"descriptor twice": {send: `send new Telemetry(isSolid = true, Items::Item::isSolid = false) to ground;`, at: "Items::Item::isSolid", want: "isSolid of Telemetry is already bound by an earlier argument"},
+		"renamed twice":    {send: renamed + `send new Hollow(hollow = true, Hollow::hollow = false) to ground;`, at: "Hollow::hollow", want: "hollow of Hollow is already bound by an earlier argument"},
 	}
 	for name, c := range reported {
 		t.Run(name, func(t *testing.T) {
@@ -344,8 +386,8 @@ func TestConstructorLabelMustNameConstructibleFeature(t *testing.T) {
 	}
 }
 
-// A constructed library type is checked like any other: the features its own
-// library declares for it bind by position or label, the kind's descriptors not.
+// A constructed library type is checked like any other: its public features bind by
+// position or label, its own before the ones it inherits.
 func TestConstructorOfLibraryTypeIsChecked(t *testing.T) {
 	silent := map[string]string{
 		"no arguments":     `private import Items::*; item i : Item = new Item();`,
@@ -360,7 +402,7 @@ func TestConstructorOfLibraryTypeIsChecked(t *testing.T) {
 		})
 	}
 	reported := map[string]struct{ send, at, want string }{
-		"positional":   {send: `private import AnalysisTooling::*; send new ToolExecution("solver", "file:///solver", "extra") to ground;`, at: `"extra"`, want: "new ToolExecution takes 2 argument(s), found 3"},
+		"positional":   {send: `private import AnalysisTooling::*; send new ToolExecution("solver", "file:///solver", "extra") to ground;`, at: `"extra"`, want: "self of ToolExecution is typed by ToolExecution; cannot bind a value of type String"},
 		"incompatible": {send: `private import AnalysisTooling::*; send new ToolExecution(toolName = 3) to ground;`, at: "3", want: "toolName of ToolExecution expects String, found Natural"},
 		"value type":   {send: `private import MeasurementReferences::*; attribute r = new Rotation(isIntrinsic = "yes");`, at: `"yes"`, want: "isIntrinsic of Rotation expects Boolean, found String"},
 	}

@@ -113,11 +113,6 @@ func (fc *funcCompiler) recordFields(r *Record) string {
 	if collection && r.elements < 0 {
 		return untypedElements(r)
 	}
-	for _, s := range c.model.ConstructibleFeatures(r.sym) {
-		if r.Field(s.Name) < 0 {
-			return fmt.Sprintf("%s binds %s, which is not one of its attributes", r.Short, s.Name)
-		}
-	}
 	return ""
 }
 
@@ -274,6 +269,10 @@ func (fc *funcCompiler) compileConstructor(n *ast.ConstructorExpr) (Expr, error)
 	}
 	bound := map[*symbols.Symbol]string{}
 	for i, a := range n.Args {
+		// A record holds its attributes; a feature its type inherits from a library is not one.
+		if r.Field(slots[i].Name) < 0 {
+			return nil, fc.unsupported(fmt.Sprintf("%s: argument %d binds %s, which is not one of the attributes of %s", what, i+1, slots[i].Name, r.Short))
+		}
 		bound[slots[i]] = slots[i].Name
 		if err := arg(a, slots[i].Name); err != nil {
 			return nil, err

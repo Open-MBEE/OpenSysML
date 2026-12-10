@@ -1794,6 +1794,9 @@ func (e *EvalContext) evalConstructor(x lowered) (Value, error) {
 	if err := e.checkConstructorArity(typ, len(args.positional), what); err != nil {
 		return Value{}, err
 	}
+	if value, ok, err := e.constructedDataValue(typ, constructor, args, what); ok || err != nil {
+		return value, err
+	}
 	// The object a usage's or feature's whole value constructs starts once that holds it.
 	held := e.ctx.heldConstruction != nil && e.ctx.heldConstruction.expr == constructor
 	_, inst, err := e.constructObject(func() (Message, error) {
@@ -1808,6 +1811,66 @@ func (e *EvalContext) evalConstructor(x lowered) (Value, error) {
 	}
 	e.ctx.noteConstructed(inst)
 	return e.ctx.objectValue(inst)
+}
+
+// constructedDataValue evaluates `new T(v)` of a data type T whose argument binds `self`:
+// a data value is its own self (Base.kerml `DataValue::self`), so what is constructed is v,
+// which must be a T. Not ok for a constructor binding no `self`.
+func (e *EvalContext) constructedDataValue(typ *symbols.Symbol, constructor *ast.ConstructorExpr, args operands, what string) (Value, bool, error) {
+	sem := e.ctx.model.semantics
+	if sem == nil || !sem.IsDataType(typ) {
+		return Value{}, false, nil
+	}
+	var self *lower.ExprEntry
+	slots := sem.ConstructibleFeatures(typ)
+	for i, arg := range args.positional {
+		if i < len(slots) && sem.IsSelf(slots[i]) {
+			self = arg
+		}
+	}
+	for j, arg := range args.named {
+		if feature, ok := e.ctx.resolveConstructorLabel(e.scope, constructor.Type, args.label(j)); ok && sem.IsSelf(feature) {
+			if self != nil {
+				return Value{}, false, fmt.Errorf("%s: self is bound twice", what)
+			}
+			self = arg
+		}
+	}
+	if self == nil {
+		return Value{}, false, nil
+	}
+	if args.count() != 1 {
+		return Value{}, false, fmt.Errorf("%s: self is the whole value, bound together with a feature of it", what)
+	}
+	value, err := e.evalExpr(lowered{entry: self})
+	if err != nil {
+		return Value{}, false, fmt.Errorf("eval argument self of %s: %w", what, err)
+	}
+	conforms, refusal, err := e.ctx.valueConforms(e.scope, &value, typ, admitWritten)
+	if err != nil {
+		return Value{}, false, fmt.Errorf("%s: %w", what, err)
+	}
+	if !conforms {
+		if refusal == "" {
+			refusal = fmt.Sprintf("%s (%s) is not a %s", FormatValue(value), DescribeValue(value), SymbolText(typ))
+		}
+		return Value{}, false, fmt.Errorf("%s: self: %s", what, refusal)
+	}
+	return value, true, nil
+}
+
+// carriesSlot reports whether an object of typ holds the constructible feature slot
+// in its shape; one it does not hold (`self`, `portionOfLife`) the runtime answers itself.
+func (ctx *Context) carriesSlot(typ, slot *symbols.Symbol) bool {
+	sem := ctx.model.semantics
+	return slices.ContainsFunc(sem.ShapeFeatures(typ), func(f semantics.ShapeFeature) bool {
+		return sem.ConstructibleFeatureFor(typ, f.Declared) == slot
+	})
+}
+
+// errRuntimeAnswered refuses a constructor argument binding a feature the object does not hold.
+func errRuntimeAnswered(feature string, typ *symbols.Symbol) error {
+	return fmt.Errorf("%s of %s is answered by the runtime itself; a constructor cannot bind it", feature, typ.Name)
 }
 
 // constructObject materializes the object `new T(…)` denotes (KerML §7.4.9): an occurrence
@@ -1928,6 +1991,9 @@ func (e *EvalContext) buildTypedMessage(scope *symbols.Scope, signalType string,
 		}
 		name := fmt.Sprintf("arg%d", i+1)
 		if i < len(slots) {
+			if !e.ctx.carriesSlot(signal, slots[i]) {
+				return Message{}, fmt.Errorf("%s: %w", written, errRuntimeAnswered(slots[i].Name, signal))
+			}
 			name = slots[i].Name
 			bound[slots[i]] = name
 		}
@@ -1977,6 +2043,9 @@ func (e *EvalContext) constructorLabel(scope *symbols.Scope, signal *symbols.Sym
 		return f.Declared == feature || f.Symbol == feature
 	})
 	if i < 0 {
+		if e.ctx.model.semantics.ConstructibleFeatureFor(signal, feature) != nil {
+			return "", errRuntimeAnswered(label, signal)
+		}
 		return "", fmt.Errorf("%s is not a feature of %s", label, signal.Name)
 	}
 	slot := e.ctx.model.semantics.ConstructibleFeatureFor(signal, shape[i].Declared)

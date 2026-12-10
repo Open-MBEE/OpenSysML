@@ -1197,6 +1197,10 @@ func (ec *exprChecker) checkFeatureBinding(scope *symbols.Scope, arg ast.Node, f
 	}
 	want := ec.model.PrimTypeOf(feature)
 	wants := w8cMostSpecific(ec.model, ec.model.DeclaredFeatureTypes(feature))
+	// A thing is its own `self` (Base::Anything::self): what binds it is of the constructed type.
+	if ec.model.IsSelf(feature) {
+		want, wants = ec.model.PrimTypeOf(typ), []*symbols.Symbol{typ}
+	}
 	written, held := ec.argumentElements(scope, arg)
 	// A value with no scalar type (an object, a constructor) is checked by
 	// conformance against the feature's types whether or not those are scalar.
@@ -1265,13 +1269,9 @@ func (ec *exprChecker) argumentTypeSymbol(scope *symbols.Scope, value ast.Node) 
 }
 
 // notConstructible words the rejection of a label for a member no constructor of
-// typ binds: a feature every object of its kind has from a more general library.
+// typ binds: one that is not public, or that holds no value.
 func notConstructible(feature, typ *symbols.Symbol) string {
-	msg := fmt.Sprintf("%s is not a feature a constructor of %s binds", feature.Name, typ.Name)
-	if owner := feature.Owner(); owner != nil && owner != typ {
-		msg += fmt.Sprintf(": %s declares it for every %s; redefine it in %s to bind it", owner.Name, owner.Name, typ.Name)
-	}
-	return msg
+	return fmt.Sprintf("%s is not a feature a constructor of %s binds", feature.Name, typ.Name)
 }
 
 // memberOf reports whether feature is a member typ declares or inherits.
