@@ -1755,7 +1755,7 @@ func (e *EvalContext) buildInvokedMessage(scope *symbols.Scope, invocation *ast.
 		return Message{}, err
 	}
 	return e.buildTypedMessage(scope, signalType, signal, target,
-		messageArgs{typeRef: invocation.Type, args: e.operandsIn(invocation.Args, invocation.NamedArgs), loneValue: true})
+		messageArgs{typeRef: invocation.Type, args: e.operandsIn(invocation.Args, invocation.NamedArgs), invoked: true})
 }
 
 // buildConstructedMessage builds the message of `send new Telemetry(3) via
@@ -1989,17 +1989,18 @@ func (e *EvalContext) messageType(scope *symbols.Scope, typeRef *ast.QualifiedNa
 // argument under the feature it binds: a positional one the feature at its position
 // (`argN` where the type has none), a label the feature it names. Binding one feature
 // twice, by position and label or by two labels, is an error rather than the last
-// value. With loneValue a lone positional argument is also the message's Value.
+// value. An invocation's arguments bind what the invoked type holds, an expression taking no
+// position, and a lone positional one is also the message's Value.
 // Errors name the construct as written, `send T` unless stated otherwise.
 type messageArgs struct {
-	typeRef   *ast.QualifiedName
-	args      operands
-	loneValue bool
-	written   string
+	typeRef *ast.QualifiedName
+	args    operands
+	invoked bool
+	written string
 }
 
 func (e *EvalContext) buildTypedMessage(scope *symbols.Scope, signalType string, signal *symbols.Symbol, target string, in messageArgs) (Message, error) {
-	typeRef, args, named, loneValue := in.typeRef, in.args.positional, in.args.named, in.loneValue
+	typeRef, args, named, invoked := in.typeRef, in.args.positional, in.args.named, in.invoked
 	written := in.written
 	if written == "" {
 		written = "send " + signalType
@@ -2009,6 +2010,9 @@ func (e *EvalContext) buildTypedMessage(scope *symbols.Scope, signalType string,
 	var slots []*symbols.Symbol
 	if signal != nil && e.ctx != nil && e.ctx.model.semantics != nil {
 		slots = e.ctx.model.semantics.ConstructibleFeatures(signal)
+		if invoked {
+			slots = slices.DeleteFunc(slices.Clone(slots), func(slot *symbols.Symbol) bool { return !semantics.IsShapeFeature(slot) })
+		}
 	}
 	bound := make(map[*symbols.Symbol]string, len(args)+len(named))
 	for i, arg := range args {
@@ -2025,7 +2029,7 @@ func (e *EvalContext) buildTypedMessage(scope *symbols.Scope, signalType string,
 			bound[slots[i]] = name
 		}
 		msg.Payload[name] = value
-		if loneValue && len(args) == 1 && len(named) == 0 {
+		if invoked && len(args) == 1 && len(named) == 0 {
 			msg.Value = &value
 		}
 	}

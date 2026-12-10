@@ -152,3 +152,33 @@ package Demo {
 		}
 	}
 }
+
+// An invocation's arguments bind what the invoked type holds: a calc declared before
+// them takes no position, where it does in a constructor.
+func TestSendInvocationArgumentsPassAnExpressionFeature(t *testing.T) {
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package P {
+		private import ScalarValues::*;
+		action def Shut { calc c { 1 } in attribute code : Integer; in attribute more : Integer; }
+		action pipeline {
+			attribute got : Integer = 0;
+			first start;
+			action sender { send Shut(7, 8) to reader; }
+			action reader accept n : Shut;
+			action recorder { assign got := n.code; }
+			done;
+			succession first start then sender;
+			succession first sender then reader;
+			succession first reader then recorder;
+			succession first recorder then done;
+		}
+	}`))
+	sym := findSymbolByName(idx.DocumentRoot("<test>"), "pipeline", ast.DefAction)
+	if sym == nil {
+		t.Fatal("action pipeline not found")
+	}
+	outputs, err := ctx.ExecuteAction(sym)
+	if err != nil {
+		t.Fatalf("pipeline: %v", err)
+	}
+	assertIntOutput(t, outputs, "got", 7)
+}
