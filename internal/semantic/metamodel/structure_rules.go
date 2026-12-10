@@ -8048,7 +8048,11 @@ func (e *Evaluator) structureReferencedMember(membership Element, expected strin
 		if !referenceWritesChain(written) || len(chain) == 0 {
 			return Value{}, true, false
 		}
-		target = elementValue(ElementOf(chain[len(chain)-1]))
+		last := chain[len(chain)-1]
+		target = elementValue(ElementOf(last))
+		if structure, ok := e.options.Structure.(symbolBackedStructure); ok {
+			target = elementValue(structure.ElementFor(last))
+		}
 	case referenced.Symbol == nil && referenced.Node == nil && !referenced.IsMembership && referenced.Aspect == "":
 		// The structure holds no relationship for a reference that did not resolve.
 		if written != nil {

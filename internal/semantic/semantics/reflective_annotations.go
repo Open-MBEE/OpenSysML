@@ -145,9 +145,9 @@ func (m *Model) aboutTargets(sym *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
-// AnnotatingMetadataOf returns the metadata usages annotating sym (the inverse of
-// KerML 8.3.2.3.2 AnnotatingElement::annotatedElement), `about`-form ones last.
-func (m *Model) AnnotatingMetadataOf(sym *symbols.Symbol) []*symbols.Symbol {
+// OwnedMetadataOf returns the metadata usages sym owns that annotate it: its prefixes,
+// then those of its body that state no `about`.
+func (m *Model) OwnedMetadataOf(sym *symbols.Symbol) []*symbols.Symbol {
 	if m == nil || sym == nil || sym.Implicit != nil {
 		return nil
 	}
@@ -166,6 +166,21 @@ func (m *Model) AnnotatingMetadataOf(sym *symbols.Symbol) []*symbols.Symbol {
 		}
 		return true
 	})
+	return out
+}
+
+// AnnotatingMetadataOf returns the metadata usages annotating sym (the inverse of
+// KerML 8.3.2.3.2 AnnotatingElement::annotatedElement), `about`-form ones last.
+func (m *Model) AnnotatingMetadataOf(sym *symbols.Symbol) []*symbols.Symbol {
+	if m == nil || sym == nil || sym.Implicit != nil {
+		return nil
+	}
+	out := m.OwnedMetadataOf(sym)
+	add := func(usage *symbols.Symbol) {
+		if !slices.Contains(out, usage) {
+			out = append(out, usage)
+		}
+	}
 	m.annotationsAbout()
 	for _, usage := range m.aboutUsages.of(sym) {
 		add(usage)

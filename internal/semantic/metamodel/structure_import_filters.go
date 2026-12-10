@@ -254,7 +254,7 @@ func (e *Evaluator) structureIncludeAsMember(element Element, conditions []Eleme
 func (e *Evaluator) structureMetadataFeatures(element Element) ([]Element, bool) {
 	if symbol := e.structureLibrarySymbol(element); symbol != nil {
 		// A library element's own metadata is not in the structure.
-		if e.model == nil || len(e.model.AnnotatingMetadataOf(symbol)) != 0 {
+		if e.model == nil || len(e.model.OwnedMetadataOf(symbol)) != 0 {
 			return nil, false
 		}
 		return nil, true

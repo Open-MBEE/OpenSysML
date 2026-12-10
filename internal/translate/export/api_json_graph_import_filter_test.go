@@ -79,8 +79,8 @@ func TestAPIJSONGraphImportedMembershipFiltersOnMetaclassFeatures(t *testing.T) 
 	wantReferences(t, elements, "Probe__Both", "importedMembership", "Probe__Lib__system_om")
 }
 
-// A library candidate carries only the metadata the model states about it. The graph names
-// rather than references the library element of such an annotation, so there it is withheld.
+// A library candidate owns no metadata the model states, and an annotation stated `about`
+// an element, in the graph or outside it, admits none (KerML 8.3.4.13.4).
 func TestAPIJSONGraphImportedMembershipFiltersLibraryCandidates(t *testing.T) {
 	const model = `package Probe {
 	metadata def Safety;
@@ -94,21 +94,16 @@ func TestAPIJSONGraphImportedMembershipFiltersLibraryCandidates(t *testing.T) {
 	package Plain { part p { @Safety; } part q; }
 	package Local { import Plain::*; filter @Safety; }
 }`
-	elements := importProbeElements(t, fmt.Sprintf(model, ""))
-	wantReferences(t, elements, "Probe__Inherited", "importedMembership", "Probe__vehicle__seatBelt_om")
-	wantReferences(t, elements, "Probe__Own", "importedMembership", "Probe__vehicle__seatBelt_om")
-	if _, stated := elements["Probe__Library"]["importedMembership"]; stated {
-		t.Errorf("Library states importedMembership %v, want none imported", elements["Probe__Library"]["importedMembership"])
-	}
-	if _, stated := elements["Probe__Library"]["member"]; !stated {
-		t.Error("Library states no member, want its derivation decided")
-	}
-
-	elements = importProbeElements(t, fmt.Sprintf(model, "\n\tmetadata marked : Safety about ScalarValues::Real;"))
-	wantReferences(t, elements, "Probe__Local", "importedMembership", "Probe__Plain__p_om")
-	for _, id := range []string{"Probe__Inherited", "Probe__Library", "Probe__Own"} {
-		if _, stated := elements[id]["member"]; stated {
-			t.Errorf("%s states member, want it withheld while an annotation is about an element outside the graph", id)
+	for _, about := range []string{"", "\n\tmetadata marked : Safety about ScalarValues::Real;"} {
+		elements := importProbeElements(t, fmt.Sprintf(model, about))
+		wantReferences(t, elements, "Probe__Inherited", "importedMembership", "Probe__vehicle__seatBelt_om")
+		wantReferences(t, elements, "Probe__Own", "importedMembership", "Probe__vehicle__seatBelt_om")
+		wantReferences(t, elements, "Probe__Local", "importedMembership", "Probe__Plain__p_om")
+		if _, stated := elements["Probe__Library"]["importedMembership"]; stated {
+			t.Errorf("Library states importedMembership %v, want none imported", elements["Probe__Library"]["importedMembership"])
+		}
+		if _, stated := elements["Probe__Library"]["member"]; !stated {
+			t.Error("Library states no member, want its derivation decided")
 		}
 	}
 }
