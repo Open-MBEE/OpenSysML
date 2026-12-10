@@ -67,9 +67,7 @@ BindingConnectorAsUsage::member	16	symbol-51
 BindingConnectorAsUsage::membership	16	symbol-51
 CalculationUsage::actionDefinition	2	symbol-92
 CalculationUsage::behavior	2	symbol-92
-CalculationUsage::calculationDefinition	2	symbol-92
 CalculationUsage::definition	2	symbol-92
-CalculationUsage::function	2	symbol-92
 CalculationUsage::occurrenceDefinition	2	symbol-92
 CalculationUsage::type	2	symbol-92
 Classifier::feature	1	symbol-51
