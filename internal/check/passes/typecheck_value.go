@@ -63,7 +63,10 @@ func (ec *exprChecker) checkElementConformance(valueScope *symbols.Scope, wants 
 	// The feature's type has no scalar ancestor, so a literal conforms only where the type
 	// generalizes its scalar type. Only literals and bodies are judged: others may produce an instance.
 	if prim := literalPrimType(value); prim != semantics.PrimUnknown {
-		if lit := ec.model.ScalarSymbol(prim); lit != nil && ec.boundTypesConform(nil, []*symbols.Symbol{lit}, wants) {
+		// A literal is exactly of its type, so a type narrower than it holds it only by what it intersects.
+		if lit := ec.model.ScalarSymbol(prim); lit != nil && slices.ContainsFunc(wants, func(want *symbols.Symbol) bool {
+			return ec.model.ClassifiesExact(lit, want) != semantics.ClassifiesNone
+		}) {
 			return
 		}
 		ec.errorCode(codeBindingConnectorTypeConformance, value.Span(), "cannot bind %s value to a feature typed by %s", prim, typeNames(wants))

@@ -79,6 +79,13 @@ func (ctx *Context) classifyValueReading(
 	if composed, ok, err := ctx.classifyComposed(scope, value, target, declared, reading); ok {
 		return composed, err
 	}
+	// A value of a type is one of every type it specializes, so a composed one may refuse it.
+	for _, general := range ctx.model.semantics.AllSupertypes(target) {
+		if composed, ok, err := ctx.classifyComposed(scope, value, general, declared, reading); err != nil ||
+			(ok && composed == semantics.ClassifiesNone) {
+			return semantics.ClassifiesNone, err
+		}
+	}
 	return ctx.classifyNarrower(scope, value, target)
 }
 

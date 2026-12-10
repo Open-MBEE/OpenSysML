@@ -1288,10 +1288,9 @@ func (ec *exprChecker) checkExpressionMember(scope *symbols.Scope, value ast.Nod
 		}
 		found = prim.String()
 	}
-	_, exact := value.(*ast.ConstructorExpr)
 	for _, want := range wants {
 		if len(gots) > 0 && slices.ContainsFunc(gots, func(got *symbols.Symbol) bool {
-			return ec.holds(want, got, exact)
+			return ec.holds(want, got, value)
 		}) {
 			continue
 		}
@@ -1302,16 +1301,23 @@ func (ec *exprChecker) checkExpressionMember(scope *symbols.Scope, value ast.Nod
 	}
 }
 
-// holds reports whether a value typed got binds a feature typed want. A `new T(…)` is exactly
-// a T; another value may be a subtype of its declared type, so that type proves less.
-func (ec *exprChecker) holds(want, got *symbols.Symbol, exact bool) bool {
+// holds reports whether value, typed got, binds a feature typed want. A `new T(…)` is exactly
+// a T and a literal exactly of its type; another value may be a subtype of its declared type.
+func (ec *exprChecker) holds(want, got *symbols.Symbol, value ast.Node) bool {
 	if ec.model.Conforms(got, want) {
 		return true
 	}
-	if exact {
+	if _, made := value.(*ast.ConstructorExpr); made {
 		return ec.model.Classifies(want, got)
 	}
-	return ec.model.ClassifiesDeclared(want, got) || ec.model.Conforms(want, got)
+	if ec.model.ClassifiesDeclared(want, got) {
+		return true
+	}
+	if value != nil && literalPrimType(value) != semantics.PrimUnknown &&
+		ec.model.ClassifiesExact(got, want) == semantics.ClassifiesNone {
+		return false
+	}
+	return ec.model.Conforms(want, got)
 }
 
 // checkObjectBinding checks one value a constructor argument binds, typed gots, against wants,
@@ -1320,10 +1326,9 @@ func (ec *exprChecker) checkObjectBinding(value ast.Node, at source.Span, gots, 
 	if len(gots) == 0 {
 		return
 	}
-	_, exact := value.(*ast.ConstructorExpr)
 	for _, want := range wants {
 		if slices.ContainsFunc(gots, func(got *symbols.Symbol) bool {
-			return ec.holds(want, got, exact)
+			return ec.holds(want, got, value)
 		}) {
 			continue
 		}

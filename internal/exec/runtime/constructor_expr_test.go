@@ -324,6 +324,10 @@ package Demo {
 		{`new Sedan() @ SA`, "true"}, {`(new Sedan() as SA) istype Sedan`, "true"},
 		{`new HSA(new Sedan()).v istype Sedan`, "true"}, {`new HSA("s").v`, `"s"`},
 		{`new D1() @ CU`, "true"}, {`new Boat() @ SA`, "false"}, {`3 @ CU`, "false"},
+		// Nor does it make a member of another kind a value of that base (KerML 1.1 §8.4.4.2).
+		{`(new Sedan() as SA) istype Base::DataValue`, "false"}, {`(new Sedan() as SA) @ Base::DataValue`, "false"},
+		{`new HSA(new Sedan()).v istype Base::DataValue`, "false"}, {`(new Sedan() as SA) as Base::DataValue`, "[]"},
+		{`new HSA("s").v istype Base::DataValue`, "true"}, {`("s" as SA) @ Base::DataValue`, "true"},
 	} {
 		if got, err := evalIn(t, ctx, scope, c.expr); err != nil || FormatValue(got) != c.want {
 			t.Errorf("%s = %s, %v, want %s", c.expr, FormatValue(got), err, c.want)
@@ -418,5 +422,27 @@ package Demo {
 		if got, err := evalIn(t, ctx, scope, expr); err != nil || FormatValue(got) != "false" {
 			t.Errorf("%s = %s, %v, want false", expr, FormatValue(got), err)
 		}
+	}
+}
+
+// A type specializing an intersection holds only what the intersection holds (KerML 1.1 §8.4.3).
+func TestScalarIsRefusedByASubtypeOfAnIntersectionRefusingIt(t *testing.T) {
+	ctx := libraryContextOver(t, `
+package Demo {
+	private import ScalarValues::*;
+	attribute def MyInt :> Integer; attribute def MyReal :> Real;
+	attribute def Inter intersects MyInt, MyReal; attribute def SubInter :> Inter;
+	part def HI { attribute n : Inter; } part def HSub { attribute n : SubInter; }
+	attribute mr : MyReal = 2.5;
+}`)
+	scope := lookupOne(t, ctx.model.resolver.Index(), "Demo").Scope
+	for _, c := range []struct{ expr, typ string }{{`new HSub(mr)`, "SubInter"}, {`new HI(mr)`, "Inter"}} {
+		want := "cannot write 2.5 (a Real) to a feature typed by " + c.typ
+		if _, err := evalIn(t, ctx, scope, c.expr); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v, want an error containing %q", c.expr, err, want)
+		}
+	}
+	if got, err := evalIn(t, ctx, scope, `2.5 @ SubInter`); err != nil || FormatValue(got) != "false" {
+		t.Errorf("2.5 @ SubInter = %s, %v, want false", FormatValue(got), err)
 	}
 }

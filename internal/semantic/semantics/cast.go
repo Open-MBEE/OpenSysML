@@ -28,6 +28,29 @@ func (m *Model) ClassifiesTypes(types []*symbols.Symbol, target *symbols.Symbol)
 	return m.classifiesTypes(types, target, nil)
 }
 
+// ClassifiesExact reports how target classifies a value that is exactly a typ and of no subtype
+// of it, as a literal is: a target conforming to typ may still hold it only where every type
+// that target or a supertype of it intersects may (KerML 1.1 §8.4.3).
+func (m *Model) ClassifiesExact(typ, target *symbols.Symbol) TypeClassification {
+	return m.classifiesExact(typ, target, map[*symbols.Symbol]bool{})
+}
+
+func (m *Model) classifiesExact(typ, target *symbols.Symbol, reading map[*symbols.Symbol]bool) TypeClassification {
+	verdict := m.ClassifiesTypes([]*symbols.Symbol{typ}, target)
+	if verdict != ClassifiesSome || reading[target] {
+		return verdict
+	}
+	reading[target] = true
+	for general := range m.eachSelfAndSupertype(target) {
+		for _, operand := range m.IntersectingTypes(general) {
+			if m.classifiesExact(typ, operand, reading) == ClassifiesNone {
+				return ClassifiesNone
+			}
+		}
+	}
+	return verdict
+}
+
 // Classifies reports whether every value of typ is one of target's.
 func (m *Model) Classifies(target, typ *symbols.Symbol) bool {
 	return m.ClassifiesTypes([]*symbols.Symbol{typ}, target) == ClassifiesAll
@@ -83,6 +106,10 @@ func (m *Model) classifiesTypes(
 		if typ == nil {
 			continue
 		}
+		if m.unionOnlyByKind(typ, target) {
+			verdict = ClassifiesSome
+			continue
+		}
 		if m.Conforms(typ, target) {
 			// A type subtracted somewhere in the target still excludes the value.
 			if m.excludes(types, target, composing) {
@@ -102,6 +129,19 @@ func (m *Model) classifiesTypes(
 		return composed
 	}
 	return verdict
+}
+
+// unionOnlyByKind reports whether a union conforms to target only through the base its kind
+// implies, which a member of another kind is not of: `datatype SA unions A, String` holds an
+// object of the class A, no DataValue (KerML 1.1 §8.4.4.2).
+func (m *Model) unionOnlyByKind(typ, target *symbols.Symbol) bool {
+	if len(m.UnioningTypes(typ)) == 0 || symbols.KeyOf(typ) == symbols.KeyOf(target) || m.IsTopType(target) {
+		return false
+	}
+	return m.Conforms(typ, target) && !m.unionConforms(typ, target, nil) &&
+		!slices.ContainsFunc(m.DeclaredSupertypes(typ), func(general *symbols.Symbol) bool {
+			return m.Conforms(general, target)
+		})
 }
 
 // classifiesComposed reads a target composed of other types — a union, an

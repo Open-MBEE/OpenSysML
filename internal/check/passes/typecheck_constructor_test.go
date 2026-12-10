@@ -2,6 +2,7 @@ package passes
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -816,5 +817,33 @@ func TestConstructorArgumentOfMutuallyComposedTypesTerminates(t *testing.T) {
 	const want = "n of HA is typed by A; cannot bind a value of type V"
 	if len(got) != 1 || !strings.Contains(got[0], want) {
 		t.Errorf("got %q, want one diagnostic containing %q", got, want)
+	}
+}
+
+// A literal is exactly of its type, so an intersection one of whose types refuses it does too,
+// by constructor and by feature value; a value only declared a MyReal is left to evaluation.
+func TestLiteralIsRefusedByAnIntersectionOneTypeRefuses(t *testing.T) {
+	const src = `package P { private import ScalarValues::*;
+		datatype MyInt :> Integer; datatype MyReal :> Real;
+		datatype Inter intersects MyInt, MyReal; datatype SubInter :> Inter;
+		struct HI { feature n : Inter; } struct HSub { feature n : SubInter; }
+		feature mr : MyReal = 2.5;
+		feature w : SubInter = 2.5; feature v : Inter = 2.5;
+		feature r1 = new HSub(2.5); feature r2 = new HI(2.5);
+		feature r3 = new HSub(mr); feature r4 = new HI(mr); }`
+	var got []string
+	for _, d := range analyzeAll(t, "literal.kerml", src) {
+		if d.Code == codeConstructorArgument || d.Code == codeBindingConnectorTypeConformance {
+			got = append(got, d.Message)
+		}
+	}
+	want := []string{
+		"cannot bind Rational value to a feature typed by SubInter",
+		"cannot bind Rational value to a feature typed by Inter",
+		"n of HSub is typed by SubInter; cannot bind a value of type Rational",
+		"n of HI is typed by Inter; cannot bind a value of type Rational",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
