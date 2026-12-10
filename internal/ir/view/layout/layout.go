@@ -39,7 +39,10 @@ type Graph struct {
 type Node struct {
 	ID            string
 	Width, Height float64
-	Children      []Node
+	// Beside is the room the node keeps clear on each side along its rank, for what a drawing
+	// writes beside it; a container keeps it all round.
+	Beside   float64
+	Children []Node
 }
 
 // Edge joins two nodes by ID, either of which may be a container.
@@ -122,8 +125,8 @@ func (g Graph) dot() string {
 	if rankGap == 0 {
 		rankGap = g.Gap
 	}
-	// A container's Room stands in the rank gap too, once on each side for every nesting; the ranks make up for it.
-	rankGap += g.Room * float64(roomDepth(g.Nodes))
+	// The room round a container stands in the rank gap too, on each side for every nesting; the ranks make up for it.
+	rankGap += g.roomSpan(g.Nodes)
 	fmt.Fprintf(&b, "  graph [splines=none, nodesep=%s, ranksep=%s", inches(g.Gap), inches(rankGap))
 	if g.Direction != "" {
 		b.WriteString(", rankdir=" + g.Direction)
@@ -158,21 +161,23 @@ func (g Graph) dot() string {
 	return b.String()
 }
 
-// writeNode writes a node once, where it first appears: a leaf as a box, a container as a cluster
-// holding its anchor point when an edge meets it, in an unseen cluster whose margin is its Room.
+// writeNode writes a node once, where it first appears: a leaf as a box, wider along its rank by what it keeps
+// Beside it, a container as a cluster holding its anchor point when an edge meets it, in an unseen cluster whose margin is its room.
 func (g Graph) writeNode(b *strings.Builder, node Node, indent string, siblings bool, anchored, seen map[string]bool) {
 	if seen[node.ID] {
 		return
 	}
 	seen[node.ID] = true
 	if len(node.Children) == 0 {
-		fmt.Fprintf(b, "%s%s [width=%s, height=%s];\n", indent, quote(node.ID), inches(node.Width), inches(node.Height))
+		wider, taller := g.beside(node)
+		fmt.Fprintf(b, "%s%s [width=%s, height=%s];\n", indent, quote(node.ID), inches(node.Width+wider), inches(node.Height+taller))
 		return
 	}
-	room := siblings && g.Room > 0
+	margin := g.room(node, siblings)
+	room := margin > 0
 	if room {
 		// dot keeps a box outside a cluster that cluster's margin from it, on each side of the border.
-		fmt.Fprintf(b, "%ssubgraph %s {\n%s  label=\"\";\n%s  margin=%s;\n", indent, quote(roomPrefix+node.ID), indent, indent, points(g.Room/2))
+		fmt.Fprintf(b, "%ssubgraph %s {\n%s  label=\"\";\n%s  margin=%s;\n", indent, quote(roomPrefix+node.ID), indent, indent, points(margin))
 		indent += "  "
 	}
 	fmt.Fprintf(b, "%ssubgraph %s {\n", indent, quote("cluster_"+node.ID))
@@ -190,17 +195,49 @@ func (g Graph) writeNode(b *strings.Builder, node Node, indent string, siblings 
 	}
 }
 
-// roomDepth is how deep the containers that keep a Room nest: those with siblings and members.
-func roomDepth(siblings []Node) int {
-	deepest := 0
-	for _, node := range siblings {
-		depth := roomDepth(node.Children)
-		if len(node.Children) > 0 && len(siblings) > 1 {
-			depth++
-		}
-		deepest = max(deepest, depth)
+// beside is how much wider and taller than itself a leaf is laid out: twice its Beside, along its rank.
+func (g Graph) beside(node Node) (wider, taller float64) {
+	if g.Direction == "LR" || g.Direction == "RL" {
+		return 0, 2 * node.Beside
 	}
-	return deepest
+	return 2 * node.Beside, 0
+}
+
+// room is the margin of the unseen cluster round a container: half the Room where it has siblings, or its Beside if more.
+func (g Graph) room(node Node, siblings bool) float64 {
+	if !siblings {
+		return 0
+	}
+	return max(g.Room/2, node.Beside)
+}
+
+// roomSpan is the most room the containers nested down one branch keep, both sides counted.
+func (g Graph) roomSpan(siblings []Node) float64 {
+	widest := 0.0
+	for _, node := range siblings {
+		if len(node.Children) == 0 {
+			continue
+		}
+		widest = max(widest, 2*g.room(node, len(siblings) > 1)+g.roomSpan(node.Children))
+	}
+	return widest
+}
+
+// leaves are how much wider and taller than itself each leaf keeping room Beside it was laid out.
+func (g Graph) leaves() map[string][2]float64 {
+	out := map[string][2]float64{}
+	var walk func(nodes []Node)
+	walk = func(nodes []Node) {
+		for _, node := range nodes {
+			if len(node.Children) == 0 && node.Beside > 0 {
+				wider, taller := g.beside(node)
+				out[node.ID] = [2]float64{wider, taller}
+			}
+			walk(node.Children)
+		}
+	}
+	walk(g.Nodes)
+	return out
 }
 
 // roomPrefix names the cluster a container's Room is the margin of; dot lays out as a cluster any subgraph named cluster*.
@@ -223,8 +260,9 @@ type object struct {
 
 // parse reads the boxes out of dot's answer, flipping Graphviz's y-up points
 // into pixels from the top-left corner, whole: dot prints inches to five
-// places, noise a drawing has no use for.
-func parse(answer []byte, containers map[string]bool) (map[string]Box, error) {
+// places, noise a drawing has no use for. A leaf laid out wider or taller
+// than itself, by widened, is the box at the middle of its place.
+func parse(answer []byte, containers map[string]bool, widened map[string][2]float64) (map[string]Box, error) {
 	var g graph
 	if err := json.Unmarshal(answer, &g); err != nil {
 		return nil, fmt.Errorf("layout answer: %w", err)
@@ -258,7 +296,7 @@ func parse(answer []byte, containers map[string]bool) (map[string]Box, error) {
 			if errW != nil || errH != nil {
 				return nil, fmt.Errorf("layout answer: node %s size %q by %q", o.Name, o.Width, o.Height)
 			}
-			w, h = math.Round(w*Points), math.Round(h*Points)
+			w, h = math.Round(w*Points-widened[o.Name][0]), math.Round(h*Points-widened[o.Name][1])
 			boxes[o.Name] = Box{X: math.Round(cx - w/2), Y: math.Round(top - cy - h/2), Width: w, Height: h}
 		}
 	}

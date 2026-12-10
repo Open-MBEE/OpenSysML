@@ -34,7 +34,9 @@ type LayeredGraph struct {
 type LayeredNode struct {
 	ID, Parent    string
 	Width, Height float64
-	Rank          int
+	// Beside is the room the box keeps clear on each side along its rank, for what the client writes beside it.
+	Beside float64
+	Rank   int
 }
 
 // LayeredEdge joins two nodes by ID; one naming no node is skipped.
@@ -71,6 +73,9 @@ func (g LayeredGraph) Graph() (layout.Graph, error) {
 		if !lengthWithin(node.Width) || !lengthWithin(node.Height) {
 			return layout.Graph{}, fmt.Errorf("layout node %q is %v by %v: a side is from 0 to %v pixels", node.ID, node.Width, node.Height, layeredGraphMaxSide)
 		}
+		if !lengthWithin(node.Beside) {
+			return layout.Graph{}, fmt.Errorf("layout node %q keeps %v beside it: room is a length from 0 to %v pixels", node.ID, node.Beside, layeredGraphMaxSide)
+		}
 		if node.Rank < 0 {
 			return layout.Graph{}, fmt.Errorf("layout node %q has rank %d: a rank counts from 1", node.ID, node.Rank)
 		}
@@ -104,7 +109,7 @@ func (g LayeredGraph) Graph() (layout.Graph, error) {
 	var sized func(node *Node) layout.Node
 	sized = func(node *Node) layout.Node {
 		size := sizes[node.ID]
-		laid := layout.Node{ID: node.ID, Width: size.Width, Height: size.Height}
+		laid := layout.Node{ID: node.ID, Width: size.Width, Height: size.Height, Beside: size.Beside}
 		for _, child := range node.Children {
 			laid.Children = append(laid.Children, sized(child))
 		}

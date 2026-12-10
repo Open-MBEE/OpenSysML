@@ -71,6 +71,47 @@ func TestLayoutPlacesTheClientsBoxesWithGraphviz(t *testing.T) {
 	}
 }
 
+// A box keeps what it asks for `beside` it clear on each side, over the gap, from the boxes of its
+// rank, whether it is a leaf or a container, and is still answered at the size sent.
+func TestLayoutKeepsRoomBesideABoxInItsRank(t *testing.T) {
+	if _, err := layout.Locate(); err != nil {
+		t.Skipf("%v; the placement is unchecked", err)
+	}
+	s := initializedServer(t, nil)
+	var request LayoutParams
+	sent := `{"direction": "TB", "gap": 48, "pad": 16, "nodes": [
+	  {"id": "count", "width": 100, "height": 50},
+	  {"id": "antenna", "width": 100, "height": 50, "beside": 78},
+	  {"id": "tank", "width": 100, "height": 50, "beside": 78},
+	  {"id": "fuel", "parent": "tank", "width": 100, "height": 50},
+	  {"id": "chute", "width": 100, "height": 50}]}`
+	if err := json.Unmarshal([]byte(sent), &request); err != nil {
+		t.Fatal(err)
+	}
+	out, err := layOut(t, s, &request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if antenna := out.Boxes["antenna"]; antenna.Width != 100 || antenna.Height != 50 {
+		t.Errorf("antenna %+v is not the size sent", antenna)
+	}
+	for _, id := range []string{"antenna", "tank"} {
+		box, beside := out.Boxes[id], 0
+		for other, at := range out.Boxes {
+			if other == id || other == "fuel" || at.Y+at.Height <= box.Y || at.Y >= box.Y+box.Height {
+				continue
+			}
+			beside++
+			if at.X+at.Width+48+78 > box.X && box.X+box.Width+48+78 > at.X {
+				t.Errorf("%s %+v is less than the gap and the room from %s %+v", other, at, id, box)
+			}
+		}
+		if beside == 0 {
+			t.Errorf("no box is ranked beside %s: %+v", id, out.Boxes)
+		}
+	}
+}
+
 // A host without Graphviz answers why, for the client to lay out itself; a
 // drawing that is no graph is an error.
 func TestLayoutWithoutGraphvizSaysSoAndABadDrawingFails(t *testing.T) {

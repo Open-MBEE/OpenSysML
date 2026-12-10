@@ -46,6 +46,8 @@ type LayoutNode struct {
 	Parent string  `json:"parent,omitempty"`
 	Width  float64 `json:"width"`
 	Height float64 `json:"height"`
+	// Beside is the room the box keeps clear on each side along its rank, for what is written beside it.
+	Beside float64 `json:"beside,omitzero"`
 	Rank   int     `json:"rank,omitzero"`
 }
 
@@ -75,7 +77,7 @@ type LayoutBox struct {
 func (s *Server) Layout(ctx context.Context, params *LayoutParams) (*LayoutResult, error) {
 	g := view.LayeredGraph{Direction: view.Direction(params.Direction), Gap: params.Gap, RankGap: params.RankGap, Pad: params.Pad}
 	for _, node := range params.Nodes {
-		g.Nodes = append(g.Nodes, view.LayeredNode{ID: node.ID, Parent: node.Parent, Width: node.Width, Height: node.Height, Rank: node.Rank})
+		g.Nodes = append(g.Nodes, view.LayeredNode{ID: node.ID, Parent: node.Parent, Width: node.Width, Height: node.Height, Beside: node.Beside, Rank: node.Rank})
 	}
 	for _, edge := range params.Edges {
 		g.Edges = append(g.Edges, view.LayeredEdge{From: edge.From, To: edge.To})

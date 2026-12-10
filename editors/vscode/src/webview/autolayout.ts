@@ -163,8 +163,16 @@ async function layOutWithGraphviz(
   const names = simpleNames(nodes);
   const memberships = featureMemberships(result);
   const laidNodes = nodes.filter((node) => !pinOnBorder(node));
+  const direction = result.direction ?? graphvizDirection(result.kind);
+  // A port's name is written sideways from its box: toward the box beside it in its rank, where the ranks run downward.
+  const sideways = direction === "TB" || direction === "BT";
+  const beside = (node: RenderNode): number => {
+    const ports = [...(node.ports ?? []), ...(children.get(node.id) ?? []).filter(pinOnBorder)];
+    const widest = Math.max(0, ...ports.map((port) => glyphSize(portName(port)).width));
+    return sideways && widest > 0 ? widest + PORT_SIZE : 0;
+  };
   const graph: LayoutParams = {
-    direction: result.direction ?? graphvizDirection(result.kind),
+    direction,
     nodes: laidNodes.map((node) => {
       const label = headerSize(shapeOfNode(node), labelLines(node, result.shown, names, memberships.get(node.id)));
       // A leaf of stated size is laid out at it; a container is sized by its header and grows round its members.
@@ -178,6 +186,7 @@ async function layOutWithGraphviz(
         ...(parent === undefined ? {} : { parent }),
         width: size.width,
         height: size.height,
+        ...(beside(node) === 0 ? {} : { beside: beside(node) }),
         ...(node.rank === undefined ? {} : { rank: node.rank }),
       };
     }),

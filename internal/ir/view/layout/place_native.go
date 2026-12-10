@@ -28,7 +28,7 @@ func PlaceContext(ctx context.Context, path string, g Graph) (map[string]Box, er
 		}
 		return nil, &Error{Path: path, Err: err, Stderr: strings.TrimSpace(stderr.String())}
 	}
-	boxes, err := parse(stdout.Bytes(), g.containers())
+	boxes, err := parse(stdout.Bytes(), g.containers(), g.leaves())
 	if err != nil {
 		return nil, &Error{Path: path, Err: err, Stderr: strings.TrimSpace(stderr.String())}
 	}

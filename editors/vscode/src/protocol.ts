@@ -61,8 +61,8 @@ export const LAYOUT_CAPABILITY = "openSysmlLayout";
 export interface LayoutParams {
   /** The flow direction, TB, BT, LR or RL; absent is top to bottom. */
   direction?: string;
-  /** A node others name as `parent` is a container, `width` by `height` its header; `rank` is the rendering node's. */
-  nodes: Array<{ id: string; parent?: string; width: number; height: number; rank?: number }>;
+  /** A node others name as `parent` is a container, `width` by `height` its header; `beside` is the room it keeps clear on each side along its rank; `rank` is the rendering node's. */
+  nodes: Array<{ id: string; parent?: string; width: number; height: number; beside?: number; rank?: number }>;
   edges: Array<{ from: string; to: string }>;
   /** The room between neighbouring nodes and ranks, in pixels. */
   gap: number;

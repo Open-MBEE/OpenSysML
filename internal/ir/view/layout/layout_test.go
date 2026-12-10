@@ -79,6 +79,40 @@ func TestGraphDOTKeepsRoomRoundAContainerWithSiblings(t *testing.T) {
 	}
 }
 
+// A leaf keeping room Beside it is laid out wider by it on each side along its rank, across the way the ranks
+// run, and read back at its own size; a container keeps the room as the margin of its unseen cluster.
+func TestGraphKeepsRoomBesideANode(t *testing.T) {
+	g := Graph{Gap: 72, Pad: 16, Room: 48,
+		Nodes: []Node{
+			{ID: "leaf", Width: 72, Height: 36, Beside: 36},
+			{ID: "site", Width: 100, Height: 42, Beside: 60, Children: []Node{{ID: "s", Width: 72, Height: 36}}},
+		},
+	}
+	for direction, want := range map[string][]string{
+		"":   {`"leaf" [width=2, height=0.5];`, "margin=60;", "ranksep=2.6666666666666665"},
+		"BT": {`"leaf" [width=2, height=0.5];`},
+		"LR": {`"leaf" [width=1, height=1.5];`},
+		"RL": {`"leaf" [width=1, height=1.5];`},
+	} {
+		g.Direction = direction
+		got := g.dot()
+		for _, line := range want {
+			if !strings.Contains(got, line) {
+				t.Errorf("dot() running %q:\n%s\nwant %s", direction, got, line)
+			}
+		}
+	}
+	g.Direction = "TB"
+	answer := `{"bb": "0,0,400,100", "objects": [{"name": "leaf", "pos": "100,50", "width": "2", "height": "0.5"}]}`
+	boxes, err := parse([]byte(answer), g.containers(), g.leaves())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (Box{X: 64, Y: 32, Width: 72, Height: 36}); boxes["leaf"] != want {
+		t.Errorf("parse()[leaf] = %v, want %v", boxes["leaf"], want)
+	}
+}
+
 // dot's answer is read back as whole pixels from the top-left corner: a node's centre and inches become a box, a
 // cluster's bb its container's box; the anchor point inside a cluster and the room round one are no boxes.
 func TestParse(t *testing.T) {
@@ -89,7 +123,7 @@ func TestParse(t *testing.T) {
 	  {"name": "s", "pos": "114,132", "width": "2", "height": "0.8"},
 	  {"name": "a", "pos": "114,45.6", "width": "1", "height": "0.59999"}
 	]}`
-	got, err := parse([]byte(answer), map[string]bool{"site": true})
+	got, err := parse([]byte(answer), map[string]bool{"site": true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +141,7 @@ func TestParse(t *testing.T) {
 		}
 	}
 	for _, bad := range []string{`not json`, `{"bb": "0,0,1"}`, `{"bb": "0,0,1,1", "objects": [{"name": "x", "pos": "1"}]}`, `{"bb": "0,0,1,1", "objects": [{"name": "cluster_x", "bb": "a,b,c,d"}]}`} {
-		if _, err := parse([]byte(bad), nil); err == nil {
+		if _, err := parse([]byte(bad), nil, nil); err == nil {
 			t.Errorf("parse(%s) found no fault", bad)
 		}
 	}

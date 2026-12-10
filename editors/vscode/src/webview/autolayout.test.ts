@@ -5,7 +5,7 @@ import { test } from "node:test";
 import type { LayoutBox, LayoutParams, RenderEdge, RenderNode, RenderPoint, RenderResult } from "../protocol";
 import { AUTO_LAYOUT_LIMIT, autoLayout, GRAPHVIZ_GAP, GRAPHVIZ_RANK_GAP, type AutoLayout, type PlaceBoxes } from "./autolayout";
 import { loadAvoid } from "./avoid";
-import { GAP, glyphSize, labelSize, layoutCanvas, MARGIN, PORT_SIZE, movedNode, nodeExtent, overridesOf, portFace, type Box } from "./layout";
+import { GAP, glyphSize, labelSize, layoutCanvas, MARGIN, PORT_SIZE, movedNode, nodeExtent, overridesOf, portFace, portLabelPlacement, type Box } from "./layout";
 
 const origin = { uri: "file:///m.sysml", range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }, digest: "d0" };
 
@@ -608,6 +608,46 @@ test("autoLayout follows a view's stated direction, else runs a case and an inte
   assert.notEqual(label.width, 150, "a free layout sizes the node by its label");
   assert.equal(free.nodes.get("b")!.collapsed, true);
   assert.equal(free.nodes.get("b")!.y, 200 + MARGIN);
+});
+
+// The server's Graphviz keeps a box clear by its `beside` on each side along its rank, as this stand-in does:
+// without it the boxes of a rank stand a gap apart, less than a port's name is long.
+test("a box with a named port keeps room for the name beside a sibling in the same rank", async () => {
+  const drawn = (direction: string): RenderResult =>
+    rendering(
+      [node("antenna", "antenna", { ports: [{ id: "antenna.downlink", name: "downlink" }] }), node("count", "count")],
+      [edge("antenna", "count", { fromPort: "antenna.downlink" })],
+      { kind: "interconnection", direction },
+    );
+  const asked: LayoutParams[] = [];
+  const inARank: PlaceBoxes = async (graph) => {
+    asked.push(graph);
+    const boxes: Record<string, LayoutBox> = {};
+    let x = 0;
+    for (const sent of graph.nodes) {
+      x += sent.beside ?? 0;
+      boxes[sent.id] = { x, y: 0, width: sent.width, height: sent.height };
+      x += sent.width + (sent.beside ?? 0) + graph.gap;
+    }
+    return boxes;
+  };
+  const result = drawn("TB");
+  const laid = await autoLayout(result, { place: inARank });
+  assert.ok(laid);
+  assert.deepEqual(
+    asked[0].nodes.map((sent) => sent.beside),
+    [glyphSize("downlink").width + PORT_SIZE, undefined],
+    "the box asks for room for its port's name, the box without a port for none",
+  );
+  const canvas = layoutCanvas(result, {}, laid);
+  const antenna = canvas.nodes.get("antenna")!;
+  const count = canvas.nodes.get("count")!.box;
+  assert.equal(antenna.ports[0].side, "east", "the port faces the box beside it");
+  const name = portLabelPlacement(antenna.box, antenna.ports[0]).bounds;
+  assert.ok(name.x + name.width <= count.x, `the name, to ${name.x + name.width}, stops short of the box at ${count.x}`);
+  // Rightward ranks put no box beside another along the line a name is written on.
+  assert.ok(await autoLayout(drawn("LR"), { place: inARank }));
+  assert.deepEqual(asked[1].nodes.map((sent) => sent.beside), [undefined, undefined]);
 });
 
 test("autoLayout lays out with ELK where the server has no Graphviz, fails, or places too little", async () => {

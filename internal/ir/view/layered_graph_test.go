@@ -127,6 +127,7 @@ func TestLayeredGraphRefusesWhatCannotBeLaidOut(t *testing.T) {
 		"twice":         {LayeredGraph{Nodes: []LayeredNode{leaf, leaf}}, `"a" is given twice`},
 		"negative side": {LayeredGraph{Nodes: []LayeredNode{{ID: "a", Width: -1, Height: 1}}}, `"a" is -1 by 1`},
 		"huge side":     {LayeredGraph{Nodes: []LayeredNode{{ID: "a", Width: 1, Height: 1e9}}}, `"a" is 1 by 1e+09`},
+		"negative room": {LayeredGraph{Nodes: []LayeredNode{{ID: "a", Width: 1, Height: 1, Beside: -3}}}, `"a" keeps -3 beside it`},
 		"negative rank": {LayeredGraph{Nodes: []LayeredNode{{ID: "a", Rank: -2}}}, "rank -2"},
 		"own parent":    {LayeredGraph{Nodes: []LayeredNode{{ID: "a", Parent: "a"}}}, `"a" is nested in itself`},
 		"cycle": {LayeredGraph{Nodes: []LayeredNode{
