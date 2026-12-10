@@ -475,6 +475,9 @@ func TestLowerIndexedConnectionEndKeepsItsSelector(t *testing.T) {
 	if ends[0].Path != "p" || ends[0].Index == nil {
 		t.Fatalf("indexed end = %+v, want the port p with an index", ends[0])
 	}
+	if !ends[0].Indexed() || ends[1].Indexed() {
+		t.Errorf("Indexed = %v, %v; want only the first end indexed", ends[0].Indexed(), ends[1].Indexed())
+	}
 	if got := (ast.ExprPrinter{}).Text(ends[0].Index); got != "1" {
 		t.Errorf("indexed end selector = %q, want 1", got)
 	}
