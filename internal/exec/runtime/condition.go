@@ -341,6 +341,10 @@ func (ctx *Context) appendConstraintBody(out []Condition, m *ast.ConstraintMembe
 		}
 		body = ctx.appendConditions(body, nested, bodyScope, true, false, seen)
 	}
+	// A body of annotations alone states no condition, so negating it denies nothing.
+	if len(body) == 0 && len(steps) == 0 {
+		return out
+	}
 	if len(steps) > 0 {
 		withSteps := Condition{Group: body, Required: required,
 			Steps: ctx.constraintBodySteps(steps, stepMembers, bodyScope, stepNode)}

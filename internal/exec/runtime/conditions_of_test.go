@@ -113,6 +113,26 @@ func TestConditionsOfNegatedSingletonBodyIsOneCondition(t *testing.T) {
 	}
 }
 
+// A nested body holding documentation alone states no condition, negated or not.
+func TestConditionsOfDocumentationOnlyBodyStatesNothing(t *testing.T) {
+	ctx, scope := conditionFixture(t, `
+		package test {
+			requirement def Window {
+				attribute level;
+				require constraint {
+					assert not constraint { doc /* no condition */ }
+					assert constraint { comment /* no condition */ }
+					level > 10
+				}
+			}
+		}
+	`)
+	sym := requirementNamed(t, scope, "Window")
+	if got, want := labelsOf(ctx.ConditionsOf(sym, sym.OwnerScope)), "required level > 10"; got != want {
+		t.Errorf("conditions are [%s], want [%s]", got, want)
+	}
+}
+
 // Each condition knows the scope its names resolve in and the element declaring
 // it, which is what a caller reporting about a condition needs.
 func TestConditionsOfCarryScopeAndOwner(t *testing.T) {
