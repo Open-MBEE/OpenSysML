@@ -799,3 +799,22 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		assertOneConstructorDiag(t, src, got, c.at, c.want)
 	}
 }
+
+// Types that intersect and subtract one another through a cycle are read once each.
+func TestConstructorArgumentOfMutuallyComposedTypesTerminates(t *testing.T) {
+	const src = `package P {
+		class A intersects V, D; class B unions A, C; class C differences D, V;
+		class D intersects C, V differences A, C; class V :> B;
+		struct HA { feature n : A; }
+		feature r = new HA(new V()); }`
+	var got []string
+	for _, d := range analyzeAll(t, "cycle.kerml", src) {
+		if d.Code == codeConstructorArgument {
+			got = append(got, d.Message)
+		}
+	}
+	const want = "n of HA is typed by A; cannot bind a value of type V"
+	if len(got) != 1 || !strings.Contains(got[0], want) {
+		t.Errorf("got %q, want one diagnostic containing %q", got, want)
+	}
+}

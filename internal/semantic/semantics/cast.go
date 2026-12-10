@@ -177,13 +177,13 @@ func ThroughSupertype(reading map[*symbols.Symbol]bool) func() {
 func (m *Model) excludes(
 	types []*symbols.Symbol, target *symbols.Symbol, reading map[*symbols.Symbol]bool,
 ) bool {
-	if m == nil || target == nil || reading[target] || !m.subtracts(target) {
+	if _, met := reading[target]; m == nil || target == nil || met || !m.subtracts(target) {
 		return false
 	}
 	if reading == nil {
 		reading = make(map[*symbols.Symbol]bool)
 	}
-	reading[target] = true
+	reading[target] = false
 	defer delete(reading, target)
 
 	differences := m.DifferencingTypes(target)
