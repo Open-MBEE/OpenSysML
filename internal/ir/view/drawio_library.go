@@ -36,6 +36,10 @@ const (
 	drawioLibraryHeight = 60
 )
 
+// drawioLibraryContainer lets draw.io parent a shape dropped inside a box to it: the import reads
+// ownership from the parent, and draw.io leaves a drop on a plain shape on the page.
+const drawioLibraryContainer = "container=1;collapsible=0;"
+
 // DrawioLibraryShapes lists the library's entries in its order.
 func DrawioLibraryShapes() []DrawioLibraryShape {
 	var out []DrawioLibraryShape
@@ -98,7 +102,7 @@ func DrawioLibrary() string {
 			w.attr("style", drawioPortStyle(Port{}, PortInOut))
 			w.b.WriteString(` vertex="1" parent="1"><mxGeometry width="` + formatCoord(drawioPortSize) + `" height="` + formatCoord(drawioPortSize) + `" as="geometry"/>`)
 		default:
-			w.attr("style", w.nodeStyle(&Node{Kind: shape.Kind}, 0, false))
+			w.attr("style", w.nodeStyle(&Node{Kind: shape.Kind}, 0, false)+drawioLibraryContainer)
 			w.b.WriteString(` vertex="1" parent="1"><mxGeometry width="` + formatCoord(float64(width)) + `" height="` + formatCoord(float64(height)) + `" as="geometry"/>`)
 		}
 		w.b.WriteString("</mxCell></object></root></mxGraphModel>")

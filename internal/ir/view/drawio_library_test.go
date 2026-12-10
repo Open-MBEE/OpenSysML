@@ -69,6 +69,11 @@ func TestDrawioLibraryShapesAreReadAsStamps(t *testing.T) {
 		if entry.Title != shapes[i].Kind || entry.W <= 0 {
 			t.Errorf("entry %d is titled %q, %d wide; want %q", i, entry.Title, entry.W, shapes[i].Kind)
 		}
+		// A box takes what is dropped inside it as its child, which is how the import reads an owner.
+		box := !shapes[i].Line && !isPortKind(shapes[i].Kind)
+		if strings.Contains(entry.XML, "container=1;collapsible=0;") != box {
+			t.Errorf("%s: container = %v, want %v", shapes[i].Kind, !box, box)
+		}
 		page.WriteString(strings.Replace(libraryObject.FindString(entry.XML), `id="2"`, `id="s`+shapes[i].Kind+`"`, 1))
 	}
 	page.WriteString(`</root></mxGraphModel></diagram></mxfile>`)
