@@ -275,9 +275,20 @@ package Demo {
 			t.Errorf("%s = %s, %v, want 3", expr, FormatValue(got), err)
 		}
 	}
+	// A cast shares the reading: a bare 3 is undecided for Inter as for each type it intersects.
+	const undecided = "whether 3 (an Integer) is a value of Inter is not stated by the value"
+	for _, c := range []struct{ expr, want string }{
+		{`3 istype Inter`, "false"}, {`3 @ Inter`, "false"}, {`3 hastype Inter`, "false"}, {`2.5 as Inter`, "[]"},
+	} {
+		if got, err := evalIn(t, ctx, scope, c.expr); err != nil || FormatValue(got) != c.want {
+			t.Errorf("%s = %s, %v, want %s", c.expr, FormatValue(got), err, c.want)
+		}
+	}
 	for _, c := range []struct{ expr, want string }{
 		{`new HS(ir)`, "cannot write 3 (an Integer) to a feature typed by IS"},
 		{`new HI(rr)`, "to a feature typed by Inter"},
+		{`3 as Inter`, undecided},
+		{`(3, 2.5, "s") as Inter`, undecided},
 	} {
 		if _, err := evalIn(t, ctx, scope, c.expr); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want an error containing %q", c.expr, err, c.want)
