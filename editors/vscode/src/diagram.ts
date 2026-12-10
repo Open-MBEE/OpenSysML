@@ -20,6 +20,7 @@ import {
 } from "./edits";
 import { ExportHost, exportRendering, serverElements, serverForms, serverReadsDepth, serverStyles } from "./export";
 import { importIntoOf, importParams, importReport } from "./importdiagram";
+import { askLayout } from "./layoutask";
 import {
   APPLY_MODEL_EDIT_CAPABILITY,
   CROSS_DOCUMENT_CAPABILITY,
@@ -45,7 +46,6 @@ import {
   LAYOUT_METHOD,
   LayoutBox,
   LayoutParams,
-  LayoutResult,
   RelatedElementsParams,
   RelatedElementsResult,
   RenderChangedParams,
@@ -1111,19 +1111,10 @@ class DiagramPanel {
     const client = this.client();
     let boxes: Record<string, LayoutBox> | undefined;
     if (client && experimental(client)?.[LAYOUT_CAPABILITY] === true) {
-      const asked = new vscode.CancellationTokenSource();
-      const closed: vscode.Disposable = { dispose: () => asked.cancel() };
-      this.disposables.push(closed);
       try {
-        boxes = (await client.sendRequest<LayoutResult>(LAYOUT_METHOD, graph, asked.token)).boxes;
+        boxes = await askLayout(client, graph, new vscode.CancellationTokenSource(), this.disposables);
       } catch (err) {
         console.warn(`${LAYOUT_METHOD} failed: ${errorMessage(err)}`);
-      } finally {
-        const at = this.disposables.indexOf(closed);
-        if (at >= 0) {
-          this.disposables.splice(at, 1);
-        }
-        asked.dispose();
       }
     }
     this.post({ type: "laidOut", id, boxes });
