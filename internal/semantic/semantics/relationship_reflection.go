@@ -1,6 +1,8 @@
 package semantics
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -149,6 +151,36 @@ func (m *Model) flowEndChainFeature(flow *symbols.Symbol, position int) *symbols
 	}
 	journal(m, m.flowEndChains, key, flow.Decl)
 	m.flowEndChains[key] = feature
+	return feature
+}
+
+// recordedEndChainFeature is the chain Feature the end at position of the recorded connector references, which its
+// record names by the chain's features (RelatedChains): synthesized once, nil for an end that is not chained.
+func (m *Model) recordedEndChainFeature(connector *symbols.Symbol, position int) *symbols.Symbol {
+	if connector.Facts == nil || position >= len(connector.Facts.RelatedChains) || len(connector.Facts.RelatedChains[position]) == 0 {
+		return nil
+	}
+	defer m.own(connector).LeaveDoc()
+	key := flowEndKey{flow: connector, position: position}
+	if cached, ok := m.recordedEndChains[key]; ok {
+		return cached
+	}
+	scope := connector.Scope
+	if scope == nil {
+		// A leaf declares no scope of its own; its chain feature still needs one to be owned through.
+		scope = symbols.NewScope(connector.OwnerScope, nil)
+		scope.SetOwner(connector)
+	}
+	feature := &symbols.Symbol{
+		Kind:       symbols.SymbolReferenceUsage,
+		DocName:    connector.DocName,
+		DeclSpan:   connector.DeclSpan,
+		Visibility: ast.VisibilityDefault,
+		OwnerScope: scope,
+		Chain:      &symbols.ChainingFeature{Connector: connector, End: position},
+	}
+	journal(m, m.recordedEndChains, key, connector.Decl)
+	m.recordedEndChains[key] = feature
 	return feature
 }
 
@@ -328,6 +360,14 @@ func (m *Model) chainingFeaturesOf(sym *symbols.Symbol) []*symbols.Symbol {
 		return chainPrefix(sym.Chain.Node, func(prefix ast.Node) (*symbols.Symbol, bool) {
 			return m.resolver.ResolveTarget(flow.OwnerScope, prefix)
 		})
+	}
+	if connector := sym.Chain.Connector; connector != nil {
+		// Resolved as far as the record names it: the first zero ends the chain.
+		path := connector.Facts.RelatedChains[sym.Chain.End]
+		if at := slices.IndexFunc(path, symbols.ElementRef.IsZero); at >= 0 {
+			path = path[:at]
+		}
+		return m.recordedSequence(path)
 	}
 	rel := sym.Chain.Relationship
 	if sym.Chain.Node != nil {

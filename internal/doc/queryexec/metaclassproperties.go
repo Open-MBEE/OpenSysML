@@ -242,6 +242,9 @@ func (e *executor) metaclassPropertyValues(sym *symbols.Symbol, property string)
 	}
 	values, ok := model.ReflectiveFeatureValues(sym, property)
 	if !ok {
+		if read, ok := e.readProperty(sym, property); ok {
+			return read, true, nil
+		}
 		return nil, true, e.unservedProperty(declared, sym)
 	}
 	result := make([]Value, 0, len(values))

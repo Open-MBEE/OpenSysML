@@ -482,7 +482,7 @@ sysml> %configure VehicleVariabilityModel::'150% Model'::PartsTree::vehicleFamil
 The same solver is reachable from an agent as the MCP `configure` tool
 ([sysml-mcp reference](../reference/sysml-mcp.md)), and from a notebook
 through the [Jupyter kernel](12-jupyter.md). It has no flag on the `sysml`
-command line: `bin/sysml -help` lists `-validate` but no `-configure` or
+command line: `bin/sysml -help=all` lists `-validate` but no `-configure` or
 `-solve`, so a script drives it through the REPL's standard input or through
 MCP.
 

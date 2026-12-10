@@ -297,6 +297,7 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 	node := &Node{ID: w.ids.take(), Kind: declKind(sym), Name: name, NameSynthesized: r.model.NameSynthesized(sym),
 		Type: r.headType(sym), Typings: r.headTypings(sym), Origin: symbolOrigin(sym), Geometry: r.inheritedGeometryOf(w.view, owner, sym, w.out),
 		Style: r.inheritedStyleOf(w.view, owner, sym, w.out)}
+	r.typeRole(node, sym)
 	w.rank(node, sym)
 	if path[sym] {
 		node.Detail = detailWith(node.Detail, "already shown as "+w.node(sym).ID)

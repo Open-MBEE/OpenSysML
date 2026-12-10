@@ -173,6 +173,9 @@ func (idx *Index) collectFromTables(e *snapshotEncoder) {
 			e.collectSymbol(s)
 		}
 	}
+	for s := range idx.positional {
+		e.collectSymbol(s)
+	}
 	for s := range idx.docOfRoot.own {
 		e.collectScope(s)
 	}
@@ -338,6 +341,10 @@ func (e *snapshotEncoder) writeFacts(f *LibraryFacts) {
 	e.w.Bool(f.LibraryPackage)
 	e.w.Bool(f.RelatedFeatures != nil)
 	e.refs(f.RelatedFeatures)
+	e.w.Len(len(f.RelatedChains))
+	for _, chain := range f.RelatedChains {
+		e.refs(chain)
+	}
 	e.w.Bool(f.EndPaths != nil)
 	e.w.Len(len(f.EndPaths))
 	for _, path := range f.EndPaths {
@@ -595,6 +602,17 @@ func (e *snapshotEncoder) writeTables(idx *Index, docs []string) {
 	for _, k := range keys {
 		e.w.String(k)
 		e.symbols(idx.aboutUsages[k])
+	}
+
+	// positional
+	e.w.Bool(idx.positional != nil)
+	if idx.positional != nil {
+		named := sortedSymbols(e, idx.positional)
+		e.w.Len(len(named))
+		for _, sym := range named {
+			e.sym(sym)
+			e.w.String(idx.positional[sym])
+		}
 	}
 }
 
@@ -899,6 +917,12 @@ func (d *sectionReader) readFacts(f *LibraryFacts) {
 	if hasRelatedFeatures && f.RelatedFeatures == nil {
 		f.RelatedFeatures = []ElementRef{}
 	}
+	if n := d.r.Len(); n > 0 {
+		f.RelatedChains = make([][]ElementRef, n)
+		for i := range f.RelatedChains {
+			f.RelatedChains[i] = d.refs()
+		}
+	}
 	hasEndPaths := d.r.Bool()
 	if n := d.r.Len(); n > 0 || hasEndPaths {
 		f.EndPaths = make([][]ElementRef, n)
@@ -1063,6 +1087,14 @@ func (d *sectionReader) readTables() *Index {
 	for i := 0; i < n; i++ {
 		doc := d.r.String()
 		idx.aboutUsages[doc] = d.symbols()
+	}
+	if d.r.Bool() {
+		n := d.r.Len()
+		idx.positional = make(map[*Symbol]string, n)
+		for i := 0; i < n; i++ {
+			sym := d.sym()
+			idx.positional[sym] = d.r.String()
+		}
 	}
 	idx.cyclic = newLayer[string, []string](gen)
 	graph.addLastTargets(idx)

@@ -48,6 +48,7 @@ internal static class FakeModels
         Capabilities.RenderDocumentAsciidoc,
         Capabilities.RenderView,
         Capabilities.RenderViewForm,
+        Capabilities.RenderViewRoles,
         Capabilities.ApplyEdits,
         Capabilities.EditDocuments,
         Capabilities.ExportGraphs,

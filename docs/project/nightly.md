@@ -318,7 +318,10 @@ and checks afterwards that `latest` still names the stable release. It skips a v
 registry already has rather than fail, since a version can never be replaced; the PyPI
 workflow does the same
 for a day's second snapshot, whose version is the first's. The release notes are generated: the commit, the count since
-the last `v*` tag, the install lines for the packages, the verification commands, and one
+the last `v*` tag, the install lines for the packages, the verification commands, one linked
+line per pull request merged since the previous snapshot (`python3 scripts/changelog.py
+pull-requests <commit>`, read from the first-parent merge commits; since the last `v*` tag when
+no snapshot precedes the commit), and one
 line per unreleased changelog entry (`python3 scripts/changelog.py summary`) — the lead
 sentence of each `changes/unreleased/` fragment as it stands at that commit.
 

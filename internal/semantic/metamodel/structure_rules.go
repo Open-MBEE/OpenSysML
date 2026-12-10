@@ -470,8 +470,37 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 			return e.structureActionArgument(element, "receiverArgument", 2)
 		}
 	case "AssignmentActionUsage":
-		if name == "referent" {
+		switch name {
+		case "referent":
 			return e.structureAssignmentReferent(element)
+		case "targetArgument":
+			return e.structureControlArgument(element, "target")
+		case "valueExpression":
+			return e.structureActionArgument(element, "valueExpression", 2)
+		}
+	case "TerminateActionUsage":
+		if name == "terminatedOccurrenceArgument" {
+			return e.structureControlArgument(element, "terminatedOccurrence")
+		}
+	case "IfActionUsage":
+		switch name {
+		case "ifArgument":
+			return e.structureInputParameterOfKind(element, 1, "Expression")
+		case "thenAction":
+			return e.structureInputParameterOfKind(element, 2, "ActionUsage")
+		case "elseAction":
+			return e.structureInputParameterOfKind(element, 3, "ActionUsage")
+		}
+	case "LoopActionUsage":
+		if name == "bodyAction" {
+			return e.structureInputParameterOfKind(element, 2, "ActionUsage")
+		}
+	case "WhileLoopActionUsage":
+		switch name {
+		case "whileArgument":
+			return e.structureInputParameterOfKind(element, 1, "Expression")
+		case "untilArgument":
+			return e.structureInputParameterOfKind(element, 3, "Expression")
 		}
 	case "SendActionUsage":
 		switch name {
@@ -483,8 +512,11 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 			return e.structureActionArgument(element, "receiverArgument", 3)
 		}
 	case "ForLoopActionUsage":
-		if name == "loopVariable" {
+		switch name {
+		case "loopVariable":
 			return e.structureLoopVariable(element)
+		case "seqArgument":
+			return e.structureActionArgument(element, "seqArgument", 1)
 		}
 	case "EventOccurrenceUsage":
 		if name == "eventOccurrence" {
@@ -4215,7 +4247,8 @@ func (e *Evaluator) structureEffectiveDirection(owner, feature Element) (ast.Fea
 // features, in their order, up to the first that is not an element or has none (held as null).
 func (e *Evaluator) structureFeatureDirections(element Element, features []Value) []Value {
 	directions, _, _ := e.memoizedStructureValue(memoFeatureDirections, element, func(Element) (Value, bool, bool) {
-		directions := make([]Value, 0, len(features))
+		found := make([]ast.FeatureDirection, 0, len(features))
+		unknownLast := false
 		visited := map[ElementKey]bool{}
 		for _, feature := range features {
 			if feature.Kind != ElementValue {
@@ -4224,14 +4257,62 @@ func (e *Evaluator) structureFeatureDirections(element Element, features []Value
 			clear(visited)
 			direction, known := e.structureDirectionThrough(element, feature.Element, visited)
 			if !known {
-				directions = append(directions, nullValue())
+				unknownLast = true
 				break
 			}
-			directions = append(directions, Value{Kind: IntegerValue, Integer: int64(direction), Success: true})
+			found = append(found, direction)
 		}
-		return sequence(directions...), true, true
+		return sequence(e.structureSharedDirections(found, unknownLast)...), true, true
 	})
 	return directions.Values
+}
+
+// directionSpellings spells each direction, and unknownDirectionSpelling one that is not known.
+var directionSpellings = [...]byte{ast.DirNone: 'n', ast.DirIn: 'i', ast.DirOut: 'o', ast.DirInOut: 'b'}
+
+const unknownDirectionSpelling = '?'
+
+// structureSharedDirections is the list of direction values, a null last when unknownLast:
+// types whose directions spell the same share one list, which readers only read.
+func (e *Evaluator) structureSharedDirections(found []ast.FeatureDirection, unknownLast bool) []Value {
+	spelling := make([]byte, 0, len(found)+1)
+	for _, direction := range found {
+		if direction < 0 || int(direction) >= len(directionSpellings) {
+			return directionValues(found, unknownLast)
+		}
+		spelling = append(spelling, directionSpellings[direction])
+	}
+	if unknownLast {
+		spelling = append(spelling, unknownDirectionSpelling)
+	}
+	e.mu.RLock()
+	shared, known := e.structureDirectionLists[string(spelling)]
+	e.mu.RUnlock()
+	if known {
+		return shared
+	}
+	directions := directionValues(found, unknownLast)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if shared, known := e.structureDirectionLists[string(spelling)]; known {
+		return shared
+	}
+	if e.structureDirectionLists == nil {
+		e.structureDirectionLists = make(map[string][]Value)
+	}
+	e.structureDirectionLists[string(spelling)] = directions
+	return directions
+}
+
+func directionValues(found []ast.FeatureDirection, unknownLast bool) []Value {
+	directions := make([]Value, 0, len(found)+1)
+	for _, direction := range found {
+		directions = append(directions, Value{Kind: IntegerValue, Integer: int64(direction), Success: true})
+	}
+	if unknownLast {
+		directions = append(directions, nullValue())
+	}
+	return slices.Clip(directions)
 }
 
 // structureDirectionThrough reads feature's direction from owner; visited holds the types
@@ -4385,7 +4466,7 @@ func (e *Evaluator) structureDeclaredDirection(ownerSymbol, featureSymbol *symbo
 		return direction, true
 	}
 	// A parameter takes its membership's parameterDirection(): out for a return, else in (KerML 8.3.4.6.4).
-	kind := e.model.MembershipMetaclassOf(featureSymbol.Owner(), featureSymbol)
+	kind := e.structureOwningMembershipMetaclass(featureSymbol)
 	switch {
 	case kind == "ReturnParameterMembership" || e.options.Structure.Specializes(kind, "ReturnParameterMembership"):
 		return ast.DirOut, true
@@ -4396,6 +4477,25 @@ func (e *Evaluator) structureDeclaredDirection(ownerSymbol, featureSymbol *symbo
 		return ast.DirNone, true
 	}
 	return ast.DirNone, false
+}
+
+// structureOwningMembershipMetaclass is the metaclass of the membership through which a
+// symbol's owner owns it, read from the model once per symbol.
+func (e *Evaluator) structureOwningMembershipMetaclass(symbol *symbols.Symbol) string {
+	e.mu.RLock()
+	kind, found := e.structureOwningMembershipMetaclasses[symbol]
+	e.mu.RUnlock()
+	if found {
+		return kind
+	}
+	kind = e.model.MembershipMetaclassOf(symbol.Owner(), symbol)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.structureOwningMembershipMetaclasses == nil {
+		e.structureOwningMembershipMetaclasses = make(map[*symbols.Symbol]string)
+	}
+	e.structureOwningMembershipMetaclasses[symbol] = kind
+	return kind
 }
 
 // structureMembershipDirection is the parameterDirection() of feature's owning membership: out for a
@@ -4457,14 +4557,14 @@ func (e *Evaluator) structureGeneralWithFeature(
 		return Element{}, false, false
 	}
 	// Each general is searched from the types visited on the way here, on one reused copy.
-	var searched map[ElementKey]bool
+	searched := visitedSetPool.Get().(map[ElementKey]bool)
+	defer func() {
+		clear(searched)
+		visitedSetPool.Put(searched)
+	}()
 	for _, general := range generals {
-		if searched == nil {
-			searched = maps.Clone(visited)
-		} else {
-			clear(searched)
-			maps.Copy(searched, visited)
-		}
+		clear(searched)
+		maps.Copy(searched, visited)
 		has, known := e.structureHasFeature(general.Element, feature, searched)
 		if !known {
 			return Element{}, false, false
@@ -4475,6 +4575,9 @@ func (e *Evaluator) structureGeneralWithFeature(
 	}
 	return Element{}, false, true
 }
+
+// visitedSetPool lends the visited sets a search holds only while it runs.
+var visitedSetPool = sync.Pool{New: func() any { return map[ElementKey]bool{} }}
 
 func (e *Evaluator) structureKnownToOwnFeature(owner, feature Element) bool {
 	owns, known := e.structureOwnsFeature(owner, feature)
@@ -4487,12 +4590,76 @@ func (e *Evaluator) structureOwnsFeature(owner, feature Element) (bool, bool) {
 	if !handled || !ok {
 		return false, false
 	}
-	for _, value := range owned.Values {
-		if value.Kind == ElementValue && sameStructureElement(value.Element, feature, e.options.Structure) {
-			return true, true
+	if len(owned.Values) == 0 {
+		return false, true
+	}
+	return e.structureOwnedFeatureSet(owner, owned.Values).holds(feature, e.options.Structure), true
+}
+
+// ownedFeatureSet answers sameStructureElement against each of a type's owned features at
+// once: by the structure's identity where both elements have one, else by key.
+type ownedFeatureSet struct {
+	identities   map[string]bool
+	unidentified map[ElementKey]bool
+	keys         map[ElementKey]bool
+}
+
+func newOwnedFeatureSet(features []Value, structure Structure) *ownedFeatureSet {
+	set := &ownedFeatureSet{keys: make(map[ElementKey]bool, len(features))}
+	identity, _ := structure.(ElementIdentityStructure)
+	for _, value := range features {
+		if value.Kind != ElementValue {
+			continue
+		}
+		key := value.Element.Key()
+		set.keys[key] = true
+		if identity == nil {
+			continue
+		}
+		if id, ok := identity.ElementIdentity(value.Element); ok {
+			if set.identities == nil {
+				set.identities = make(map[string]bool, len(features))
+			}
+			set.identities[id] = true
+		} else {
+			if set.unidentified == nil {
+				set.unidentified = make(map[ElementKey]bool)
+			}
+			set.unidentified[key] = true
 		}
 	}
-	return false, true
+	return set
+}
+
+func (set *ownedFeatureSet) holds(feature Element, structure Structure) bool {
+	if identity, ok := structure.(ElementIdentityStructure); ok {
+		if id, ok := identity.ElementIdentity(feature); ok {
+			return set.identities[id] || set.unidentified[feature.Key()]
+		}
+	}
+	return set.keys[feature.Key()]
+}
+
+// structureOwnedFeatureSet is the set of owner's owned features, built once per owner.
+func (e *Evaluator) structureOwnedFeatureSet(owner Element, features []Value) *ownedFeatureSet {
+	key := owner.Key()
+	e.mu.RLock()
+	set, found := e.structureOwnedFeatureSets[key]
+	e.mu.RUnlock()
+	if found {
+		return set
+	}
+	set = newOwnedFeatureSet(features, e.options.Structure)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if shared, found := e.structureOwnedFeatureSets[key]; found {
+		return shared
+	}
+	if e.structureOwnedFeatureSets == nil {
+		e.structureOwnedFeatureSets = make(map[ElementKey]*ownedFeatureSet)
+	}
+	e.structureOwnedFeatureSets[key] = set
+	return set
 }
 
 // structureHasFeature reports whether typ owns feature or reaches it through
@@ -4818,7 +4985,7 @@ func (e *Evaluator) structureInheritedValues(element Element, property string) (
 		if !ok {
 			return nil, false
 		}
-		return e.structureMembershipsProperty(inherited, property)
+		return e.structureSharedMembershipsProperty(inherited, property)
 	})
 }
 
@@ -4945,6 +5112,12 @@ func (e *Evaluator) computeStructureInheritedMemberships(element Element) ([]Val
 	if !ok {
 		return nil, false
 	}
+	key, keyed := e.inheritedSupertypesKey(bases)
+	if keyed {
+		if candidates, found := e.sharedInheritedCandidates(key); found {
+			return e.structureRemoveOwnedRedefinitions(element, candidates)
+		}
+	}
 	var inherited []Value
 	visited := map[ElementKey]bool{element.Key(): true}
 	for _, base := range bases {
@@ -4955,7 +5128,74 @@ func (e *Evaluator) computeStructureInheritedMemberships(element Element) ([]Val
 		inherited = append(inherited, memberships...)
 	}
 	inherited = uniqueOwnedStructureValues(inherited, e.options.Structure)
-	return e.structureRemoveRedefinedMemberships(element, inherited)
+	candidates, ok := e.structureRedefinitionCandidates(inherited)
+	if !ok {
+		return nil, false
+	}
+	// A walk that cut a type already visited answers for this element alone.
+	if keyed && !visited[structureVisitCut] {
+		candidates = e.shareInheritedCandidates(key, candidates)
+	}
+	return e.structureRemoveOwnedRedefinitions(element, candidates)
+}
+
+// inheritedSupertypesKey identifies a list of supertypes by the order the evaluator first
+// met each in; a list longer than the key holds has none.
+func (e *Evaluator) inheritedSupertypesKey(bases []Element) (inheritedSupertypesKey, bool) {
+	var key inheritedSupertypesKey
+	if len(bases) > len(key.supertypes) {
+		return key, false
+	}
+	e.mu.RLock()
+	met := 0
+	for ; met < len(bases); met++ {
+		ordinal, known := e.structureSupertypeOrdinals[bases[met].Key()]
+		if !known {
+			break
+		}
+		key.supertypes[met] = ordinal
+	}
+	e.mu.RUnlock()
+	if met == len(bases) {
+		return key, true
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.structureSupertypeOrdinals == nil {
+		e.structureSupertypeOrdinals = make(map[ElementKey]int)
+	}
+	for i := met; i < len(bases); i++ {
+		baseKey := bases[i].Key()
+		ordinal, known := e.structureSupertypeOrdinals[baseKey]
+		if !known {
+			ordinal = len(e.structureSupertypeOrdinals) + 1
+			e.structureSupertypeOrdinals[baseKey] = ordinal
+		}
+		key.supertypes[i] = ordinal
+	}
+	return key, true
+}
+
+func (e *Evaluator) sharedInheritedCandidates(key inheritedSupertypesKey) (*redefinitionCandidates, bool) {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	candidates, found := e.structureInheritedCandidates[key]
+	return candidates, found
+}
+
+// shareInheritedCandidates records what the types specializing one list of supertypes
+// inherit and returns the record on file: the first stays, so every such type shares one list.
+func (e *Evaluator) shareInheritedCandidates(key inheritedSupertypesKey, candidates *redefinitionCandidates) *redefinitionCandidates {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if shared, found := e.structureInheritedCandidates[key]; found {
+		return shared
+	}
+	if e.structureInheritedCandidates == nil {
+		e.structureInheritedCandidates = make(map[inheritedSupertypesKey]*redefinitionCandidates)
+	}
+	e.structureInheritedCandidates[key] = candidates
+	return candidates
 }
 
 // structureGeneralTypes lists the types the element specializes by clause, by role, by
@@ -5577,6 +5817,44 @@ func (e *Evaluator) structureFeatureKey(feature Element) ElementKey {
 	return feature.Key()
 }
 
+// membershipProjectionKey names a property of a memoized membership list: the list by its
+// storage, which the memo keeps and nothing edits.
+type membershipProjectionKey struct {
+	first    *Value
+	length   int
+	property string
+}
+
+// structureSharedMembershipsProperty is structureMembershipsProperty of a memoized list,
+// projected once for every type the list is shared by.
+func (e *Evaluator) structureSharedMembershipsProperty(memberships []Value, property string) ([]Value, bool) {
+	if len(memberships) == 0 || property == "membership" {
+		return e.structureMembershipsProperty(memberships, property)
+	}
+	key := membershipProjectionKey{first: &memberships[0], length: len(memberships), property: property}
+	e.mu.RLock()
+	values, found := e.structureMembershipProjections[key]
+	e.mu.RUnlock()
+	if found {
+		return values, true
+	}
+	values, ok := e.structureMembershipsProperty(memberships, property)
+	if !ok {
+		return nil, false
+	}
+	values = sharedValueList(values)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if shared, found := e.structureMembershipProjections[key]; found {
+		return shared, true
+	}
+	if e.structureMembershipProjections == nil {
+		e.structureMembershipProjections = make(map[membershipProjectionKey][]Value)
+	}
+	e.structureMembershipProjections[key] = values
+	return values, true
+}
+
 // structureMembershipsProperty projects memberships onto a Type property:
 // the memberships, the feature memberships, the features or every member.
 func (e *Evaluator) structureMembershipsProperty(memberships []Value, property string) ([]Value, bool) {
@@ -5720,17 +5998,44 @@ func (e *Evaluator) structureMembershipVisibility(
 	}
 }
 
+// inheritedSupertypesKey is a list of supertypes, each by its ordinal, zero past the last.
+type inheritedSupertypesKey struct {
+	supertypes [8]int
+}
+
+// redefinitionCandidate is the feature a membership brings and the features that one redefines.
+type redefinitionCandidate struct {
+	own       ElementKey
+	isFeature bool
+	redefined []ElementKey
+}
+
+// redefinitionCandidates is a list of memberships with what each redefines, read-only once
+// built and naming no owner: all any owner needs to remove the redefined features from it.
+type redefinitionCandidates struct {
+	memberships       []Value
+	entries           []redefinitionCandidate
+	redefinedByOthers map[ElementKey]bool
+	// unredefined is memberships without the features another of them redefines.
+	unredefined []Value
+}
+
 func (e *Evaluator) structureRemoveRedefinedMemberships(
 	owner Element,
 	memberships []Value,
 ) ([]Value, bool) {
-	type candidate struct {
-		own       ElementKey
-		isFeature bool
-		redefined []ElementKey
+	candidates, ok := e.structureRedefinitionCandidates(memberships)
+	if !ok {
+		return nil, false
 	}
-	candidates := make([]candidate, 0, len(memberships))
-	redefines := false
+	return e.structureRemoveOwnedRedefinitions(owner, candidates)
+}
+
+func (e *Evaluator) structureRedefinitionCandidates(memberships []Value) (*redefinitionCandidates, bool) {
+	candidates := &redefinitionCandidates{
+		memberships: sharedValueList(memberships),
+		entries:     make([]redefinitionCandidate, 0, len(memberships)),
+	}
 	for _, membershipValue := range memberships {
 		if membershipValue.Kind != MembershipValue {
 			return nil, false
@@ -5740,7 +6045,7 @@ func (e *Evaluator) structureRemoveRedefinedMemberships(
 		if !ok {
 			return nil, false
 		}
-		var entry candidate
+		var entry redefinitionCandidate
 		for _, member := range members {
 			isFeature, known := e.isMetaclass(member, "Feature")
 			if !known {
@@ -5761,13 +6066,55 @@ func (e *Evaluator) structureRemoveRedefinedMemberships(
 			for _, feature := range redefined {
 				if key := e.structureFeatureKey(feature); key != entry.own {
 					entry.redefined = append(entry.redefined, key)
-					redefines = true
+					if candidates.redefinedByOthers == nil {
+						candidates.redefinedByOthers = make(map[ElementKey]bool)
+					}
+					candidates.redefinedByOthers[key] = true
 				}
 			}
 		}
-		candidates = append(candidates, entry)
+		candidates.entries = append(candidates.entries, entry)
 	}
+	candidates.unredefined = sharedValueList(candidates.without(nil))
+	return candidates, true
+}
 
+// without is the memberships less the features one of them or ownedRedefined redefines; a
+// list losing none is the memberships' own.
+func (c *redefinitionCandidates) without(ownedRedefined map[ElementKey]bool) []Value {
+	if len(c.redefinedByOthers) == 0 && len(ownedRedefined) == 0 {
+		return c.memberships
+	}
+	// result stays nil until a membership is removed: a list losing none is the one the
+	// supertypes share, and is not copied.
+	var result []Value
+	for index, entry := range c.entries {
+		if entry.isFeature {
+			removed := c.redefinedByOthers[entry.own] || ownedRedefined[entry.own]
+			for i := 0; !removed && i < len(entry.redefined); i++ {
+				removed = ownedRedefined[entry.redefined[i]]
+			}
+			if removed {
+				if result == nil {
+					result = make([]Value, index, len(c.memberships)-1)
+					copy(result, c.memberships[:index])
+				}
+				continue
+			}
+		}
+		if result != nil {
+			result = append(result, c.memberships[index])
+		}
+	}
+	if result == nil {
+		return c.memberships
+	}
+	return result
+}
+
+// structureRemoveOwnedRedefinitions is the candidates' memberships without the features one
+// of them or one of owner's own features redefines; a list losing none is the candidates' own.
+func (e *Evaluator) structureRemoveOwnedRedefinitions(owner Element, candidates *redefinitionCandidates) ([]Value, bool) {
 	generalEnds, _, _, ok := e.structureGeneralEndFeatures(owner, map[ElementKey]bool{owner.Key(): true})
 	if !ok {
 		return nil, false
@@ -5776,37 +6123,10 @@ func (e *Evaluator) structureRemoveRedefinedMemberships(
 	if !ok {
 		return nil, false
 	}
-	if !redefines && len(ownedRedefined) == 0 {
-		return memberships, true
+	if len(ownedRedefined) == 0 {
+		return candidates.unredefined, true
 	}
-
-	var redefinedByOthers map[ElementKey]bool
-	if redefines {
-		redefinedByOthers = make(map[ElementKey]bool)
-		for _, entry := range candidates {
-			for _, redefined := range entry.redefined {
-				redefinedByOthers[redefined] = true
-			}
-		}
-	}
-	result := make([]Value, 0, len(memberships))
-	for index, entry := range candidates {
-		if entry.isFeature {
-			removed := redefinedByOthers[entry.own] || ownedRedefined[entry.own]
-			for i := 0; !removed && i < len(entry.redefined); i++ {
-				removed = ownedRedefined[entry.redefined[i]]
-			}
-			if removed {
-				continue
-			}
-		}
-		result = append(result, memberships[index])
-	}
-	if len(result) == len(memberships) {
-		// Nothing is redefined away, so the list is the one the supertypes share.
-		return memberships, true
-	}
-	return result, true
+	return candidates.without(ownedRedefined), true
 }
 
 // structureAllRedefinedFeatures memoizes a feature's redefinition closure; callers only read it.
@@ -6276,6 +6596,12 @@ func (e *Evaluator) structurePrivateOwnedFeatureKeys(element Element) (map[Eleme
 }
 
 func (e *Evaluator) structureFeatureTypes(element Element) (Value, bool, bool) {
+	return e.structureFeatureTypesAfter(element, make(map[ElementKey]bool))
+}
+
+// structureFeatureTypesAfter is structureFeatureTypes reached through the chains in
+// followed, so that chains ending at each other are declined rather than followed forever.
+func (e *Evaluator) structureFeatureTypesAfter(element Element, followed map[ElementKey]bool) (Value, bool, bool) {
 	unsupported := func(reason Reason) (Value, bool, bool) {
 		e.recordUnsupportedReason(element, "Feature", "type", reason)
 		return Value{}, true, false
@@ -6300,7 +6626,22 @@ func (e *Evaluator) structureFeatureTypes(element Element) (Value, bool, bool) {
 		return unsupported(Reason{Category: ReasonUnrepresentedEndpoint, Detail: "Feature::type FeatureChaining endpoints are unavailable"})
 	}
 	if len(chaining.Values) != 0 {
-		return unsupported(Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::chainingFeature"})
+		declined := Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::chainingFeature"}
+		// A chain declaring no type answers as its last chaining feature does (KerML 8.3.3.3.4).
+		last := chaining.Values[len(chaining.Values)-1]
+		if last.Kind != ElementValue {
+			return unsupported(declined)
+		}
+		key := structureElementKey(element, e.options.Structure)
+		if followed[key] {
+			return unsupported(declined)
+		}
+		followed[key] = true
+		types, handled, ok := e.structureFeatureTypesAfter(last.Element, followed)
+		if !handled || !ok {
+			return unsupported(declined)
+		}
+		return types, true, true
 	}
 	return value, true, true
 }
@@ -6596,14 +6937,9 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 		if last.Kind != ElementValue {
 			return Value{}, true, false
 		}
-		// A chain has the types its last chaining feature answers (KerML 8.3.3.3.4), its kind's when it declares none.
-		types, ok := e.symbolFeatureTypes(last.Element)
-		if !ok {
-			var handled bool
-			types, handled, ok = e.structureFeatureTypesFrom(last.Element, visiting)
-			if !handled || !ok {
-				return Value{}, true, false
-			}
+		types, handled, ok := e.structureFeatureTypesFrom(last.Element, visiting)
+		if !handled || !ok {
+			return Value{}, true, false
 		}
 		values = append(values, types.Values...)
 	}
@@ -7613,6 +7949,21 @@ func (e *Evaluator) structureAssignmentReferent(element Element) (Value, bool, b
 	return elementValue(structure.ElementFor(referent)), true, true
 }
 
+// structureControlArgument derives terminatedOccurrenceArgument and targetArgument: the expression
+// the action states for its parameter of that name, else null (SysML 8.3.17.16, 8.3.17.5).
+func (e *Evaluator) structureControlArgument(element Element, parameter string) (Value, bool, bool) {
+	sym, ok := e.structureSymbolOf(element)
+	structure, backed := e.options.Structure.(symbolBackedStructure)
+	if !ok || !backed || e.model == nil {
+		return Value{}, true, false
+	}
+	argument := e.model.ControlArgument(sym, parameter)
+	if argument == nil {
+		return nullValue(), true, true
+	}
+	return elementValue(structure.ElementFor(argument)), true, true
+}
+
 func (e *Evaluator) structurePerformedAction(element Element) (Value, bool, bool) {
 	target, handled, ok := e.structureReferencedFeature(element)
 	if !handled || !ok {
@@ -7687,31 +8038,9 @@ func (e *Evaluator) structureIncludedUseCases(element Element, class string) (Va
 }
 
 func (e *Evaluator) structureActionArgument(element Element, property string, oneBasedIndex int) (Value, bool, bool) {
-	parameters, handled, ok := e.structureOwnedFilter(element, "ParameterMembership", true)
-	if !handled || !ok {
+	arguments, ok := e.structureInputParameters(element)
+	if !ok {
 		return Value{}, true, false
-	}
-	var arguments []Element
-	for _, parameter := range parameters.Values {
-		if parameter.Kind != MembershipValue {
-			return Value{}, true, false
-		}
-		members, ok := e.structureMembershipMembers(MembershipElement(parameter.Membership))
-		if !ok {
-			return Value{}, true, false
-		}
-		for _, member := range members {
-			if member.IsMembership {
-				continue
-			}
-			isFeature, known := e.isMetaclass(member, "Feature")
-			if !known {
-				return Value{}, true, false
-			}
-			if isFeature {
-				arguments = append(arguments, member)
-			}
-		}
 	}
 	if oneBasedIndex > len(arguments) {
 		return nullValue(), true, true
@@ -7741,6 +8070,59 @@ func (e *Evaluator) structureActionArgument(element Element, property string, on
 		return Value{}, true, false
 	}
 	return structurePropertyCardinality(expressions, true)
+}
+
+// structureInputParameters are the features the element's owned ParameterMemberships state, in
+// order (SysML 8.3.17.4 ActionUsage::inputParameters).
+func (e *Evaluator) structureInputParameters(element Element) ([]Element, bool) {
+	parameters, handled, ok := e.structureOwnedFilter(element, "ParameterMembership", true)
+	if !handled || !ok {
+		return nil, false
+	}
+	var features []Element
+	for _, parameter := range parameters.Values {
+		if parameter.Kind != MembershipValue {
+			return nil, false
+		}
+		members, ok := e.structureMembershipMembers(MembershipElement(parameter.Membership))
+		if !ok {
+			return nil, false
+		}
+		for _, member := range members {
+			if member.IsMembership {
+				continue
+			}
+			isFeature, known := e.isMetaclass(member, "Feature")
+			if !known {
+				return nil, false
+			}
+			if isFeature {
+				features = append(features, member)
+			}
+		}
+	}
+	return features, true
+}
+
+// structureInputParameterOfKind derives the properties the document states as the i-th input
+// parameter when it is of the metaclass, else null (SysML 8.3.17.10, 8.3.17.12, 8.3.17.19).
+func (e *Evaluator) structureInputParameterOfKind(element Element, oneBasedIndex int, metaclass string) (Value, bool, bool) {
+	parameters, ok := e.structureInputParameters(element)
+	if !ok {
+		return Value{}, true, false
+	}
+	if oneBasedIndex > len(parameters) {
+		return nullValue(), true, true
+	}
+	parameter := parameters[oneBasedIndex-1]
+	matches, known := e.isMetaclass(parameter, metaclass)
+	if !known {
+		return Value{}, true, false
+	}
+	if !matches {
+		return nullValue(), true, true
+	}
+	return elementValue(parameter), true, true
 }
 
 func (e *Evaluator) structureBehaviorParameters(element Element) (Value, bool, bool) {
@@ -8017,10 +8399,22 @@ func (e *Evaluator) structureMetadataAccessReferencedElement(element Element) (V
 	return nullValue(), true, true
 }
 
+// structureConnectorRelatedFeatures derives Connector::relatedFeature: the features the ends reference, in end order,
+// short of an end whose reference names nothing (KerML 8.3.4.5.3).
 func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, bool, bool) {
-	unsupported := func(reason Reason) (Value, bool, bool) {
+	byEnd, handled, ok := e.structureConnectorEndReferences(element)
+	if !handled || !ok {
+		return Value{}, handled, ok
+	}
+	return sequence(slices.Concat(byEnd...)...), true, true
+}
+
+// structureConnectorEndReferences is the features each end of the connector references, in end order: none for an end
+// whose reference names nothing, so the ends after it keep their position. An end written with no reference has no entry.
+func (e *Evaluator) structureConnectorEndReferences(element Element) ([][]Value, bool, bool) {
+	unsupported := func(reason Reason) ([][]Value, bool, bool) {
 		e.recordUnsupportedReason(element, "Connector", "relatedFeature", reason)
-		return Value{}, true, false
+		return nil, true, false
 	}
 	ends, handled, ok := e.structureOwnedEndFeatures(element)
 	if !handled || !ok {
@@ -8035,16 +8429,12 @@ func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, b
 			Detail:   "Connector::relatedFeature has no owned end features",
 		})
 	}
-	// An end stated by a name that does not resolve leaves the list unanswered, not short of that end.
-	for _, endpoint := range []string{"sourceFeature", "targetFeature"} {
-		if e.hasUnresolvedRelatedElement(element, endpoint) {
-			return unsupported(Reason{
-				Category: ReasonUnresolvedReference,
-				Detail:   "Connector::relatedFeature " + endpoint + " is unresolved",
-			})
-		}
+	// An end attached to a member no element stands for references a feature, not nothing: the connector is unanswered.
+	unrepresentedEnd := Reason{
+		Category: ReasonUnrepresentedEndpoint,
+		Detail:   "Connector::relatedFeature end references a member no element stands for",
 	}
-	var features []Value
+	var byEnd [][]Value
 	for _, end := range ends.Values {
 		if end.Kind != ElementValue {
 			return unsupported(Reason{
@@ -8060,18 +8450,20 @@ func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, b
 			})
 		}
 		if len(references.Values) == 0 {
-			implied, unresolved, found := e.structureImpliedEndReference(end.Element)
-			if found {
-				features = append(features, implied)
-			} else if unresolved {
-				// An end written to reference what does not resolve leaves the list unanswered, not short.
-				return unsupported(Reason{
-					Category: ReasonUnresolvedReference,
-					Detail:   "Connector::relatedFeature implied end reference is unresolved",
-				})
+			implied, found := e.structureImpliedEndReference(end.Element)
+			minted, unresolved, _ := e.structureMintedSuccessionEnd(end.Element)
+			switch {
+			case found:
+				byEnd = append(byEnd, []Value{implied})
+			case unresolved:
+				// A name resolving to nothing holds its position: the end after it stays the target.
+				byEnd = append(byEnd, nil)
+			case minted:
+				return unsupported(unrepresentedEnd)
 			}
 			continue
 		}
+		var referenced []Value
 		for _, reference := range references.Values {
 			if reference.Kind != ElementValue {
 				return unsupported(Reason{
@@ -8079,14 +8471,15 @@ func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, b
 					Detail:   "Connector::relatedFeature ReferenceSubsetting is not represented as an Element",
 				})
 			}
+			// An end whose reference names nothing relates nothing; the other ends still do.
+			if e.hasUnresolvedRelatedElement(reference.Element, "referencedFeature") {
+				if _, _, unrepresented := e.structureMintedSuccessionEnd(end.Element); unrepresented {
+					return unsupported(unrepresentedEnd)
+				}
+				continue
+			}
 			targets, ok := e.relationshipEndpoints(reference.Element, "referencedFeature")
 			if !ok {
-				if e.hasUnresolvedRelatedElement(reference.Element, "referencedFeature") {
-					return unsupported(Reason{
-						Category: ReasonUnresolvedReference,
-						Detail:   "Connector::relatedFeature ReferenceSubsetting target is unresolved",
-					})
-				}
 				return unsupported(Reason{
 					Category: ReasonUnrepresentedEndpoint,
 					Detail:   "Connector::relatedFeature ReferenceSubsetting target is unavailable",
@@ -8099,39 +8492,55 @@ func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, b
 					Detail:   "Connector::relatedFeature target metaclass is unavailable",
 				})
 			}
-			features = append(features, filtered...)
+			referenced = append(referenced, filtered...)
 		}
+		byEnd = append(byEnd, referenced)
 	}
-	return sequence(features...), true, true
+	return byEnd, true, true
 }
 
 // structureImpliedEndReference is the feature a succession's minted end references without owning the subsetting
-// (EndReferencedFeature); unresolved reports an end written to reference a name that resolves to nothing.
-func (e *Evaluator) structureImpliedEndReference(end Element) (value Value, unresolved, found bool) {
+// (EndReferencedFeature).
+func (e *Evaluator) structureImpliedEndReference(end Element) (Value, bool) {
 	sym, ok := e.structureSymbolOf(end)
 	if !ok || e.model == nil {
-		return Value{}, false, false
+		return Value{}, false
 	}
 	if _, minted := symbols.ImpliedConnectorEndIndex(sym); !minted {
-		return Value{}, false, false
+		return Value{}, false
 	}
 	structure, ok := e.options.Structure.(symbolBackedStructure)
 	if !ok {
-		return Value{}, false, false
+		return Value{}, false
 	}
 	target := e.model.EndReferencedFeature(sym)
 	if target == nil {
-		return Value{}, e.model.SuccessionEndUnresolved(sym), false
+		return Value{}, false
 	}
-	return Value{Kind: ElementValue, Element: structure.ElementFor(target), Success: true}, false, true
+	return Value{Kind: ElementValue, Element: structure.ElementFor(target), Success: true}, true
 }
 
+// structureMintedSuccessionEnd reports an end a succession mints for itself: whether it is written as a name that
+// resolves to nothing, or attached to a member no element stands for.
+func (e *Evaluator) structureMintedSuccessionEnd(end Element) (minted, unresolved, unrepresented bool) {
+	sym, ok := e.structureSymbolOf(end)
+	if !ok || e.model == nil {
+		return false, false, false
+	}
+	if _, minted = symbols.ImpliedSuccessionEndIndex(sym); !minted {
+		return false, false, false
+	}
+	return true, e.model.SuccessionEndUnresolved(sym), e.model.SuccessionEndUnrepresented(sym)
+}
+
+// structureConnectorEndpoint derives sourceFeature as the feature the first end references and targetFeature as those
+// the later ends do: an end referencing nothing leaves its own position unanswered and the others where they are.
 func (e *Evaluator) structureConnectorEndpoint(element Element, endpoint string) (Value, bool, bool) {
 	property := "targetFeature"
 	if endpoint == "source" {
 		property = "sourceFeature"
 	}
-	features, handled, ok := e.structureConnectorRelatedFeatures(element)
+	byEnd, handled, ok := e.structureConnectorEndReferences(element)
 	if !handled || !ok {
 		e.recordUnsupportedReason(element, "Connector", property, Reason{
 			Category: ReasonUnresolvedReference,
@@ -8140,19 +8549,19 @@ func (e *Evaluator) structureConnectorEndpoint(element Element, endpoint string)
 		return Value{}, true, false
 	}
 	if endpoint == "source" {
-		if len(features.Values) == 0 {
+		if len(byEnd) == 0 || len(byEnd[0]) == 0 {
 			return nullValue(), true, true
 		}
-		return features.Values[0], true, true
+		return byEnd[0][0], true, true
 	}
-	if len(features.Values) < 2 {
+	if len(byEnd) < 2 {
 		return sequence(), true, true
 	}
 	// A connector's target is a unique list where relatedFeature keeps repeats (KerML 8.3.2.1):
 	// `connect (a, b, b)` targets b once, as the semantic model and the pilot answer.
-	seen := make(map[Element]bool, len(features.Values)-1)
-	targets := make([]Value, 0, len(features.Values)-1)
-	for _, value := range features.Values[1:] {
+	seen := make(map[Element]bool)
+	targets := []Value{}
+	for _, value := range slices.Concat(byEnd[1:]...) {
 		if seen[value.Element] {
 			continue
 		}
@@ -9290,11 +9699,46 @@ func (seen *seenValues) repeatsMembership(membership Membership) bool {
 	return false
 }
 
+// uniqueScratch is the seen sets of one deduplication: pooled for a list of at most
+// uniqueScratchLimit values, so a pooled map stays cheap to clear, else the list's own.
+type uniqueScratch struct {
+	seen       seenValues
+	identities map[string]bool
+	pooled     bool
+}
+
+const uniqueScratchLimit = 1024
+
+var uniqueScratchPool = sync.Pool{New: func() any { return &uniqueScratch{pooled: true} }}
+
+func borrowUniqueScratch(capacity int) *uniqueScratch {
+	if capacity > uniqueScratchLimit {
+		return &uniqueScratch{seen: seenValues{capacity: capacity}}
+	}
+	scratch := uniqueScratchPool.Get().(*uniqueScratch)
+	scratch.seen.capacity = capacity
+	return scratch
+}
+
+func (scratch *uniqueScratch) release() {
+	if !scratch.pooled {
+		return
+	}
+	clear(scratch.seen.elements)
+	clear(scratch.seen.symbols)
+	clear(scratch.seen.memberships)
+	clear(scratch.seen.membershipSymbols)
+	clear(scratch.identities)
+	uniqueScratchPool.Put(scratch)
+}
+
 func uniqueValueSequence(values []Value) Value {
 	if len(values) <= 1 {
 		return sequence(slicesClone(values)...)
 	}
-	seen := seenValues{capacity: len(values)}
+	scratch := borrowUniqueScratch(len(values))
+	defer scratch.release()
+	seen := &scratch.seen
 	unique := make([]Value, 0, len(values))
 	for _, value := range values {
 		if seen.repeats(value) {
@@ -9330,8 +9774,9 @@ func uniqueOwnedStructureValues(values []Value, structure Structure) []Value {
 // which may be values' own storage: a value is written no later than it is read.
 func appendUniqueStructureValues(unique, values []Value, structure Structure) []Value {
 	identity, _ := structure.(ElementIdentityStructure)
-	seen := seenValues{capacity: len(values)}
-	var identities map[string]bool
+	scratch := borrowUniqueScratch(len(values))
+	defer scratch.release()
+	seen, identities := &scratch.seen, scratch.identities
 	for _, value := range values {
 		if seen.repeats(value) {
 			continue
@@ -9347,6 +9792,7 @@ func appendUniqueStructureValues(unique, values []Value, structure Structure) []
 				}
 				if identities == nil {
 					identities = make(map[string]bool, len(values))
+					scratch.identities = identities
 				}
 				identities[key] = true
 			}

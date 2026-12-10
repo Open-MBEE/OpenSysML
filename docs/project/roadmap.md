@@ -594,10 +594,11 @@ constraints and requirements, documents, actions, state machines, embedding. Pha
    computes Integers exactly at any size, as the interpreter and the Go target do (#2312), and
    keeps a String, a sequence or a function value in a closure or a record (#2296). What the
    compiler still refuses, by the same record: a record as the compiled calc's own parameter or
-   result, a `Collections::Set` or any other collection object, a `TensorQuantityValue`, library
+   result, a `TensorQuantityValue`, library
    functions over quantities and units, an enumeration that specializes another type, and the
    interpreter's `Array`/`NumericalVector`/`VectorQuantity` kinds (#883) until they have a native
-   layout (X7). Quantities with units are what stands between "a calc compiles" and "an analysis
+   layout. A collection object compiles once its definition types its `elements`, a `Set`'s as a
+   native set (X7). Quantities with units are what stands between "a calc compiles" and "an analysis
    case compiles" (A1).
 2. **The step budget (landed).** A compiled program carries the interpreter's counter: the typed
    IR's `Steps` node spends, on each compiled node, the steps the interpreter spends on its source
@@ -840,10 +841,13 @@ still delivers every `type`, `referent` and `targetFeature` of its fixture.
 ## D8 — an optional second output profile: the Open-MBEE SysML v2 OWL ontology (the metaclass graph landed, #1259)
 
 [`Open-MBEE/sysmlv2-rdf-ontology`](https://github.com/Open-MBEE/sysmlv2-rdf-ontology) renders the
-OMG metamodel (version 202407, from `SysML.ecore`) as OML and OWL: `SysML.owl`, 172 classes, 348
-object properties, 63 datatype properties, with `rdfs:domain`/`rdfs:range` on each, and has not
-been regenerated since. The current metamodel, version 20250201 as the pinned pilot's `SysML.ecore`
-declares it, has 175 classes, 351 object properties and 64 datatype properties. It uses the
+OMG metamodel (from `SysML.ecore`) as OML and OWL, with `rdfs:domain`/`rdfs:range` on each
+property. It was regenerated from version 20250201 on 2026-10-04
+([its pull request 1](https://github.com/Open-MBEE/sysmlv2-rdf-ontology/pull/1), from the pilot's
+`SysML.ecore` at tag `2026-08`): `SysML.owl` now holds 175 classes, 351 object properties and 64
+datatype properties, where it held 172, 348 and 63 before. Those are the figures of the current
+metamodel as the pinned pilot's `SysML.ecore` declares it, so the ontology and this tree's
+metamodel table describe the same version. It uses the
 *same* namespace we do and its class IRIs are the plain metaclass names we already emit; the
 difference is the properties, each qualified by the metaclass that defines it
 (`sysml:Element_declaredName`, `sysml:Element_owner` with range `OwningMembership`), and a
@@ -1812,8 +1816,8 @@ evaluator refused outright — the unary `~` — was adjudicated abstract-only r
 value, KerML 1.0 §8.2.5.8.1 marking it undefined and the checker now warning on its use
 ([bitwise-complement.md](bitwise-complement.md)). What follows is
 measured against `runtime/eval.go` and `bin/sysml` at this baseline: each landed item is stated
-with what it leaves, and what is still open in the track is X7's native layout, and X8's
-two harness halves.
+with what it leaves, and what is still open in the track is X7's native tensor layout, which
+waits on N2.1's quantities.
 
 ## X1 — constructors: `new Pt(1, 2)` as a value (landed)
 
@@ -1915,7 +1919,7 @@ compilation refuses a calc that binds or applies a function value with a typed e
 against `bin/sysml -compile` at this baseline). It is not an arbitrary closure over statements,
 and was not meant to be.
 
-## X7 — tensors and set-producing expressions (values and RDF landed; native layout open)
+## X7 — tensors and set-producing expressions (values, RDF and the native set landed; the native tensor waits on quantities)
 
 The representation decisions are all taken. Since #883 a `Collections::Array` is a `ValArray`
 with its dimensions and row-major elements, a `NumericalVectorValue` a `ValVector`, and a
@@ -1943,11 +1947,19 @@ with `sysx:sourceText` stripped, the structural predicates carry the round trip 
 model read back evaluates to
 sets equal regardless of the order their members were written in and to tensors of the same shape
 and components, and no `sysx:` term beyond what every other expression already uses appears
-(`set_tensor_rdf_test.go`). **What remains open** is the native half only: neither value compiles
-natively — `sysml -compile` refuses a calc that uses one with a typed error naming the type
-(confirmed at this baseline). Still last in the track, and now only that half.
+(`set_tensor_rdf_test.go`). **The native set landed**: a definition specializing `Collection`, `OrderedCollection`,
+`UniqueCollection`, `Bag`, `Set`, `OrderedSet` or `List` that types its `elements` compiles, a
+`Set`'s and a `UniqueCollection`'s `elements` as a third shape of the compiled collection value
+that holds each member once in the interpreter's canonical order, with membership, size, equality
+by members and the set-to-sequence conversions at bindings agreeing with the interpreter on both
+backends ([native-compilation.md](native-compilation.md), *Collections*). **What remains open** is
+the native tensor: its components are quantities, and no quantity with a unit has a native layout
+yet, so `sysml -compile` refuses a `TensorQuantityValue` with a typed error saying so. That is not
+separable work — it follows N2.1's quantities and units, and is recorded there. Also still
+refused, each by name: a library collection type used directly or a specialization that leaves
+`elements` untyped, a set of records, and `Map`/`Array` specializations.
 
-## X8 — static element types through collection bodies (landed), and the two harnesses (not started)
+## X8 — static element types through collection bodies, and the two harnesses (landed)
 
 The typing half **landed** in #112: a collection operation's static type follows what its
 declaration hands through, not the element type of the collection — `xs->collect { in x : C;
@@ -1962,18 +1974,25 @@ accepted where it was refused; `xs.?{…}` types as `xs->select {…}` does, and
 types share their nearest common supertype. (#903 had made the typer terminate on the Apollo 11
 mass rollup without changing what it answered; this changes the answer.)
 
-The two harness halves are **not started**: nothing has moved them since `v0.6.0`. Interpreted and compiled
-evaluation are held equal by one differential over the compiled subset; the pilot differential
-(`tools/cmd/pilot-exec-diff`) still needs its normalization of numeric spellings and an adjudication
-file the harness reads to say why each remaining disagreement is ours or the pilot's — the
-adjudications live in prose in `pilot-execution-referee.md`, and what `tools/cmd/pilot-exec-diff`
-gained since `v0.6.0` is cases (#115's five casts, #235's stdin-fed engines), not the
-normalization; and the RDF expression trees have no round trip of their own — a tree is written,
-read and rewritten only as part of a whole model, `internal/translate/export` having gained #121's set
-and tensor values, the canonical predicate order (#166), the library copies' normative identity
-(#276) and #504's contract for set and rank-n tensor trees (X7) but no harness over every tree
-form. Two hygiene items that make every X change measurable; do them
-first when the track is next picked up.
+Both harness halves are **in place**, so the item is closed. The pilot differential's first.
+Interpreted and compiled evaluation are held equal by one differential over the compiled
+subset, and the pilot differential (`tools/referee/exec`, run as `tools/cmd/pilot-exec-diff`)
+compares the two tools' answers as values rather than as spellings — `normalize.go` reads each
+side into a kind and a value, holds two reals equal when they round alike and an Integer beside a
+Real of the same value in a bucket of its own — and reads its adjudications from the case files:
+a `by-design:` line names the clause the cases after it differ under (`cases.go`), and a
+disagreement on a case so marked is reported as by design under that clause; an unmarked one
+stays `disagree`. The prose is in `pilot-execution-referee.md` beside it.
+
+The RDF half **landed** in #2967: the expression trees have a round trip of their own in
+`tests/export/rdf_expression_tree_roundtrip_test.go`. `TestEveryExpressionTreeFormRoundTrips`
+takes a table of 70 forms, one model each, and holds each exact with the source text and carried
+by the structure alone without it; `TestExpressionTreeFormsCoverTheMapping` holds the table to
+the mapping, failing when a syntax node `expressionMetaclass` types (`rdf_expr.go`), a metaclass
+it answers or an operator the syntax has is written by no form, so a new tree form cannot land
+without its round trip. Beside it, `TestExpressionTreesKeepTheRoundTripExact` round trips
+operators, invocations, collection bodies, and bounds and guards over whole models, and
+`set_tensor_rdf_test.go` the set and rank-n tensor trees of #504's contract (X7).
 
 ---
 
@@ -2356,7 +2375,7 @@ client rather than ports by default.
 
 ---
 
-# Track V — validation against the pilot's named constraints
+# Track V — validation against the constraints the specifications state
 
 The denominator is the pilot's 217 named `validate*` constraints, read from the pinned jar by the
 census [validation-constraints.md](validation-constraints.md) (#822) and re-audited row by row
@@ -2394,20 +2413,36 @@ has landed:
 - **Adjudicated as not a defect**: the inherited-name warning beside a typing error stays (#837);
   the pilot reports both.
 
-**What remains is the census's own tail**, and it is the whole of the track: the 46 rows marked
+**The census's own tail is closed by record, and no work follows it**: the 46 rows marked
 *unknown* (49 at the previous refresh, 47 at `v0.13.0`; the denominator is now the 219 constraints
-the 2026-09.1 pin names) — a row
-is unknown when neither a pass nor a negative case can be pointed at for the pilot's name, which is
-a gap in evidence before it is a gap in checking. No row is marked *not implemented* any more. #748
-(landed 2026-10-01, shipped in `v0.9.2`) makes an implicit subsetting's conformance a checked rule.
-The order is the same as before: work the 46 down by writing the pilot-refereed negative case first
-and implementing the rule only where the case shows we accept what the pilot rejects; each change
-moves exactly its census row and `make docs-counts` regenerates the summary. The 5 *approximate*
-rows (a check under our own wording that covers the pilot's constraint without matching it) are
-honest as they stand and become faithful one at a time as their wording is aligned. Beside the
-census, [validation-constraints.md](validation-constraints.md) now counts the 449 constraints the
-pinned documents state that no pilot validator names: 307 implemented, 136 not implemented and
-6 deliberate — a second denominator the track has not been ordered against yet.
+the 2026-09.1 pin names) stay *unknown*. A row is unknown when no textual model was found that
+makes the pilot report the constraint — most are structural constraints on the abstract syntax
+that the notation cannot violate, or ones whose violation is a syntax error in both tools before
+either validator runs — so working a row down adds evidence and no check a modeller can meet. No
+row is marked *not implemented*. #748 (landed 2026-10-01, shipped in `v0.9.2`) makes an implicit
+subsetting's conformance a checked rule. The 5 *approximate* rows (a check under our own wording
+that covers the pilot's constraint without matching it) are honest as they stand and become
+faithful one at a time as their wording is aligned.
+
+**What remains is the second denominator**, and it is the whole of the track:
+[validation-constraints.md](validation-constraints.md) counts the 449 constraints the pinned
+documents state that no pilot validator names — 401 implemented, 6 deliberate and **42 not
+implemented**, 8 of them KerML's and 34 SysML's (the manifest as #2965 corrected it, each row
+read against the code: it had recorded 136, most of them implied relationships and derived
+properties the tree already computes). Each of the 42 is a rule the specification states and
+nothing here computes: 9 are `check*` constraints, an implied specialization or binding the
+side tables do not give — `checkConnectorBinaryObjectSpecialization`,
+`checkControlNodeSpecialization`, `checkDecisionNodeOutgoingSuccessionSpecialization`,
+`checkLiteralExpressionSpecialization`, `checkMergeNodeIncomingSuccessionSpecialization`,
+`checkMetadataFeatureSemanticSpecialization`, `checkSatisfyRequirementUsageBindingConnector`,
+`checkTransitionUsagePayloadSpecialization` and
+`checkTransitionUsageTransitionFeatureSpecialization` — and 33 are `derive*` constraints, a
+derived property not computed; none is a `validate*`. **Not started** as an ordered item. Work
+them a clause at a time, the 9 `check*` constraints first, then the 33 `derive*` ones; write
+the negative case first, implement the rule in the tier its subject belongs to, and let each
+change move exactly its row, `make docs-counts` regenerating the summary. A row whose
+constraint the notation cannot violate is recorded *deliberate* with its reason rather than
+implemented.
 
 ---
 
@@ -2454,15 +2489,16 @@ are on the page), the Connect code table, the
 illustrations marked untested, linked from the transports, clients and API pages. Everything else
 in the track reads from it.
 
-## I2 — shared conformance fixtures for handwritten clients (landed; the Python runner open)
+## I2 — shared conformance fixtures for handwritten clients (landed)
 
 One directory of request/response pairs — every `Value` arm, a diagnostic, a Connect error, a
 behavior call, a document query — that the existing clients and any new one replay, so "the
 client decodes the contract" is a test and not a claim. **Landed:** `conformance/` is that
-directory (22 scenario files over its `fixtures/`), and the Go API (`make conformance-pkg`), Node,
+directory (23 scenario files over its `fixtures/`), and the Go API (`make conformance-pkg`), Node,
 Java, Rust, Julia, MATLAB and .NET runners replay it and write the shared report format, each in CI.
-The Python client is the one that does not replay it; its tests are its own. Bringing it under
-the same runner is the item's remainder, and an R package starts from it.
+The Python client is the one that does not replay it; its tests are its own, and they stay its
+own: bringing it under the same runner would move no capability of the client, so that remainder
+is withdrawn and the item is closed. An R package starts from the fixtures.
 
 ## I3 — thin R, Julia and MATLAB packages (Julia and MATLAB landed, #591; R open)
 
@@ -2491,7 +2527,7 @@ with no service. The client depends only on I1/I2; the ABI depends on N2.4's des
 artifact as M4's host interface, so design it once and let the three consumers (host tools, the C
 client's optional in-process mode, the embedded target) restrict it. The client comes first.
 
-## I5 — the conformance suite as a kernel contract
+## I5 — the conformance suite as a kernel contract (withdrawn)
 
 `conformance/` is written as the contract between `sysml-grpc` and its clients, and that is the
 only direction its runner exercises: `tools/cmd/conformance` builds `./cmd/sysml-grpc` (or takes
@@ -2502,7 +2538,7 @@ conformant it is. Two changes make the suite that statement. First, an `-address
 speaks to a service already listening rather than spawning one, reporting the capabilities it
 advertised and skipping by `requires_capabilities` exactly as the client runs do (`-allow-skips`
 already decides whether a skip is a pass) — not started: the MATLAB runner's own `--address`
-mode is the client side of the same idea. Second, a wider corpus: the twenty-two scenario files
+mode is the client side of the same idea. Second, a wider corpus: the twenty-three scenario files
 cover one or two calls per RPC, which is enough to prove a client decodes the answer and far too
 little to prove a kernel computes it. The execution conformance cases under
 `internal/exec/runtime/testdata/conformance/` — a model, a call, an expected result — are the same
@@ -2511,6 +2547,11 @@ from them (the `.expected.json` becomes the `response`) turns the wire suite int
 without writing a second corpus, and any implementation's report then reads as a fraction of the
 same cases the interpreter passes. Depends on I1 and I2; the generator is a session, and it is
 refereed by running the generated scenarios against `sysml-grpc` itself, which must pass them all.
+
+**Withdrawn; nothing was started.** Both changes serve a second implementation of `sysml.proto`,
+and there is none: every client speaks to this repository's `sysml-grpc`, which the runner
+already spawns and drives. The item is kept as the statement of what such a kernel would need,
+to be reopened when one exists.
 
 ## I6 — `sysml-mcp`, a Model Context Protocol server for coding agents (landed, #1097)
 
@@ -2963,20 +3004,22 @@ Measurements, overlays and corpora that are neither features nor gates, kept as 
 `docs/project/` and regenerated by the tools under `tools/`. None is open; each is listed so a
 reader knows the record exists and what regenerates it.
 
-## T1 — release-gate performance records (landed, #1337; no `0.13.0` record in the tree)
+## T1 — release-gate performance records (landed, #1337; the `0.13.0` record in #2974)
 
 Every release is measured against the previous tag before it is cut: every benchmark on both
 revisions under `benchstat`, the startup and the memory of the stress profiles, with the candidate's
-head named. [performance-release-0.12.0-vs-0.11.0.md](performance-release-0.12.0-vs-0.11.0.md)
-is the newest record the tree holds,
+head named. The `0.13.0` against `0.12.1` record
+(`performance-release-0.13.0-vs-0.12.1.md`, landed in #2974) is the newest,
+[performance-release-0.12.0-vs-0.11.0.md](performance-release-0.12.0-vs-0.11.0.md) the one
+before it,
 [performance-release-0.11.0-vs-0.10.1.md](performance-release-0.11.0-vs-0.10.1.md)
 (#1337, re-measured at the final cut in #1371, #1400 and #1445) and
 [performance-release-0.10.1-vs-0.10.0.md](performance-release-0.10.1-vs-0.10.0.md) the ones before
-it, and the `0.10.0` against `0.9.2` record (#1015) is under [`docs/project/archive/`](archive/)
+that, and the `0.10.0` against `0.9.2` record (#1015) is under [`docs/project/archive/`](archive/)
 with the older ones (#1221). The method is the previous record's, so the series is comparable, and
-each record names every movement with its cause. Neither `v0.13.0` nor `develop` carries a
-`0.13.0` against `0.12.1` record, so the series has a gap at the current baseline; the next
-record either measures across it or the missing one is committed first.
+each record names every movement with its cause. The `0.13.0` record was
+measured after its tag was cut, so `v0.13.0` itself does not carry it; it landed in #2974 and
+the series has no gap at the current baseline.
 
 ## T2 — the declared errata overlay (landed, #304)
 
@@ -3148,7 +3191,7 @@ trigger, guard or effect, retyping or removing a parameter — which today is a 
 re-add. That remainder is **not started**; it is one `kind` per clause on the same request and
 independent of every track.
 
-# Track P — package layering (landed in 0.9.0 but P7)
+# Track P — package layering (landed in 0.9.0; P7 in part)
 
 At the `v0.9.0` baseline this track measured, the module was one Go module of 72 packages under
 `internal/`, 49 of them under `internal/core/` (a directory P1 removed; the layers of the repository
@@ -3162,8 +3205,9 @@ be built, tested and reasoned about without the layers above them, whether or no
 separately. It was deliberately **not started** before the 0.9.0 cycle: the moves touch files
 every open pull request touches, so the track waited for the pull requests open against
 `develop` at this baseline to land, with the small items first and the two large ones last; the
-track then landed whole in `v0.9.0` — P1 through P6 — and P7's design record with it (#451),
-leaving P7's implementation. The figures below are the baseline the track started from.
+track then landed whole in `v0.9.0` — P1 through P6 — and P7's design record with it (#451).
+P7 has landed in part since, and its remaining steps are the track's one open item. The figures
+below are the baseline the track started from.
 Measured at `develop` `530c04667` (#354), non-test lines and `go list` import edges; the
 binary, test and directory figures below at `develop` `206760826` (#384), where the module has
 70 packages under `internal/`.
@@ -3593,13 +3637,41 @@ functions and <OK> packages reporting `ok` before and after; no shipped binary l
 registry digest of the pilot baselines moved because the self-model's `goPackage` strings and
 `libs/errata`'s `LibraryRoot` embed package paths; no count moved.
 
-## P7 — an execution-owned IR (not started)
+## P7 — an execution-owned IR (in part landed)
 
 Give `lower`'s graphs their own node identities (an opaque id with the originating `ast.Node`
 kept for diagnostics), lower expressions once rather than interpreting the tree in two
 evaluators, and move `calcShape` lowering from `runtime` into `lower`. This is the item that
 creates a layer between the syntax tree and the instances; it is feature-sized work under
 `AGENTS.md` §8 and goes last, when the graph the layering test guards is otherwise clean.
+
+**In part landed; the rest is open, last in the track.** Steps 1–6 of the design record's
+migration stack (#2137, #2144, #2145, #2146, #2156, #2212, #2218, #2225, #2249, #2252) and 7a–7f
+of step 7 (#2253, #2257, #2264, #2335, #2982, #2983) are merged into `develop` and in use:
+`internal/ir/program` holds the graph-local ids, `Origin` and the lowered calc and expression
+records, and the layering test forbids it the syntax tree; `lower.ToCalc` builds the
+`program.Calc` the runtime holds (`calc_usage.go`), so calc lowering is in `lower`; the
+evaluator and the calc compiler read lowered expressions
+(`tests/hygiene/runtime_evaluator_test.go` keeps `eval.go` and `compile.go` off
+`internal/syntax/ast`); `exec/smt`, `exec/solve`, `exec/analysis/modelform` and `exec/sweep`
+no longer import the tree (`tests/hygiene/layering_test.go`); the debugger, the gRPC
+session, the REPL and the document query read a run and its graphs by id; and the code
+generator and the step-multiplicity check read a flow by id.
+
+Three steps remain, in the design record's order (`docs/internals/execution-ir-design.md`, #451):
+
+- **8** — the tree fields leave the graphs (`lower/action_graph.go` still carries its nodes
+  beside the ids) and the layering test forbids `exec/runtime` the syntax tree, which the rest
+  of that package still imports.
+- **9** — the canonical form and `GraphID`, whose encoder is not written (`program/program.go`).
+- **10** — the workspace graph cache and breakpoint re-anchoring by `Origin.Path`.
+
+It ranks last in the track and behind every other open item because step 8 is a
+restructuring of the executor's internals: no model evaluates, executes or reports differently
+once it is done. Only the last two reach a user, and both wait on it: step 9 makes
+restoring a snapshot against a graph it was not taken from a typed error, and step 10 lets a
+debug session continue across an edit with its breakpoints re-anchored, where an edit to what
+the session reads ends it today (`frontend/lsp/debug.go`).
 
 # Suggested sequencing
 
@@ -3737,25 +3809,29 @@ entry counts are `CHANGELOG.md`'s sections, which are the tags' content.
 
 ## What remains open
 
-The open items, by track, with the item that gates each where one does. Tracks F, S, E, L, Q, A,
-W and P (but P7) are closed; every pull request the previous refresh listed as open against
-`develop` has merged and shipped, but #1477, closed for #1502.
+The open items, by track, with the item that gates each where one does. Tracks F, S, E, L, Q, A, W
+and P (but P7's remaining steps) are closed; every pull request the previous refresh listed as open
+against `develop` has merged and shipped, but #1477, closed for #1502.
 
-- **Track I** — the R package (I3, not started); the C client (I4, not started); the Python
-  client under the shared conformance runner (I2's remainder); I5's `-address` mode and generated
-  kernel scenarios (not started); the .NET client's first NuGet publication, which the next tag
+- **Track I** — the R package (I3, not started); the C client (I4, not started); the .NET
+  client's first NuGet publication, which the next tag
   makes (I9, #2852); and the cells [client-parity.md](../reference/client-parity.md) states *not
   bound*, worked per client as a program needs them. Client parity itself is closed.
-- **Track X** — X8's two harness halves (not started) and X7's native layout for sets and
-  tensors. Nothing moved in either since the previous refresh.
+- **Track X** — X7's native tensor layout, which follows N2.1's quantities and units. X7's
+  native set and collection layout landed, and X8 is closed: both harness halves are in place,
+  the RDF expression-tree round trip in #2967.
 - **Track N** — N2.1's remainder (a record as a compiled calc's parameter or result, quantities
   and units, the collection and tensor kinds), N2.3 (the rest of the library), N2.4 (the C ABI),
   N2.5 (packaging) and the whole-model phases.
 - **Track D** — D8's instance-graph profile and ontology modules, D10's write-through, D13's
   items 1, 3 and 4 (units, re-migration identity, the measurement that lifts the notice).
   Nothing moved in the three since the previous refresh.
-- **Track V** — the census's 46 *unknown* rows (49 at the previous refresh).
-- **Track T** — T1's `0.13.0` performance record, which the tree does not hold.
+- **Track V** — the 42 constraints the specifications state, no pilot validator names and
+  nothing here computes, 9 `check*` and 33 `derive*` (not started). The census's 46 *unknown*
+  rows are closed by record.
+- **Track T** — nothing open: T1's `0.13.0` performance record landed in #2974.
+- **Track P** — P7's remaining steps, 8 through 10 of its design record (#451); the earlier
+  steps are merged. Last in its track and behind every other open item.
 - **Tracks M, B** — as the tracks state them; no code has landed in either.
 - **Release follow-through** — R2's first NuGet publication and the Julia, MATLAB and R
   registries; R3 (a real Mac), R4 (the SignPath application), R5 (a marketplace publisher), each
@@ -3763,7 +3839,6 @@ W and P (but P7) are closed; every pull request the previous refresh listed as o
 - **Proposed** — the large-model design's fourth step (one definition with many occurrences, not
   started); behavioral editing's in-place rewriting (not started); naming activity and state
   nodes so a migrated view can expose them (the MTIP augment's follow-up).
-- **Package layering** — P7's implementation (not started; its design record is #451).
 - **Open against `develop`** — model authoring on a draw.io import (#2910), which extends W6's
   import; and, touching no roadmap item, the element form and the semantic model (#2780, #2804,
   #2849, #2851, #2864, #2872, #2878, #2902), the runtime and its tests (#2869, #2906, #2907),
@@ -3778,12 +3853,11 @@ The previous order's step 1 opened with client parity, which landed in `v0.12.0`
 in the six steps has started, so the order stands with that step shortened.
 
 1. **Track I: I3's R package, then I4's client** — the R package first, replaying `conformance/`
-   as Julia and MATLAB do (the Python client joining the shared runner on the way, I2's
-   remainder); then the C client over `libcurl`. The C *ABI* half of I4 is not here — it is
-   step 6.
-2. **X8's harness halves, then X7's native layout** — normalization and adjudication in the
-   pilot differential and a round trip over every RDF expression-tree form, so every later
-   expression item is measured; the set and tensor native layouts when something needs them.
+   as Julia and MATLAB do; then the C client over `libcurl`. The C *ABI* half of I4 is not
+   here — it is step 6.
+2. **X7's native layout** — the tensor's native layout with N2.1's quantities (the set's
+   landed). X8's round trip over every RDF expression-tree form landed (#2967), so every later
+   expression item is measured.
 3. **D13's items 1, 3 and 4, then D8's instance profile** — the migration's units (L5's symbol
    table is in place), stable re-migration identity over the element identity annotations, then
    the TMT re-measurement that lifts its notice; the instance-graph profile over the metaclass
@@ -3791,9 +3865,8 @@ in the six steps has started, so the order stands with that step shortened.
 4. **B1, then B2** — the binding vocabulary, then the provider contract in the runtime and Go
    API. Neither depends on anything outstanding and both touch only the metadata library (now
    maintained upstream, T3), one pass and the runtime's dispatch, so they can run beside steps
-   1–3; B1 needs its design record before code. **B3** follows the transport decision, **I5**
-   goes with step 1 since it is built from the same scenarios, and **B4**/**B5** come whenever a
-   model needs them.
+   1–3; B1 needs its design record before code. **B3** follows the transport decision, and
+   **B4**/**B5** come whenever a model needs them.
 5. **M1, then M1L, then M2 (with N2.6)** — the closed behavior IR and its schemas, then the Lean
    model of the IR and its replay checker in the new repository, then the state and action C
    backend over static tables. Embedded behavior compilation depends on the closed IR; the native
@@ -3804,9 +3877,10 @@ in the six steps has started, so the order stands with that step shortened.
    point looks like (N2.2, the budget, has landed and no longer gates it), so a stable
    native/embedded calling contract exists to design against rather than three.
 
-Beside the order, whenever a session has room: Track V's 46 *unknown* rows, T1's missing
-`0.13.0` record, N2.1's remainder, the large-model design's fourth step, behavioral editing's
-in-place rewriting, and the open pull requests above to review. The next release cuts from
+Beside the order, whenever a session has room: Track V's 42 unimplemented constraints (T1's
+`0.13.0` record landed in #2974), N2.1's remainder, the large-model design's fourth
+step, behavioral editing's in-place rewriting, and the open pull requests above to review. The
+next release cuts from
 `develop`, which carries 309 fragments under `changes/unreleased/` past `v0.13.0` (62 added, 34
 changed, 205 fixed, 2 performance, 6 security) and will be the first to publish the .NET client;
 which segment it bumps is the release checklist's decision, recorded there (`CONTRIBUTING.md`
@@ -3833,21 +3907,24 @@ which segment it bumps is the release checklist's decision, recorded there (`CON
   **D10** and **D13**'s items 1, 3 and 4 remain, in the order they list — step 3 above.
 - **Track F, S, E.** Closed. `known_failures.txt` has no line; the region-order choice points
   are recorded; E3 and E5 are closed by record and no work follows them.
-- **Track X.** X2–X6, X7's values and X8's typing landed. What is left, in order: X8's harness
-  halves so every later X item is measured, then X7's native layout — step 2 above.
+- **Track X.** X2–X6, X7's values and X8 whole landed: its typing, the pilot differential and
+  the round trip over every RDF expression-tree form (#2967). What is left is X7's native
+  tensor layout once quantities have one — step 2 above.
 - **Track A, Q.** Closed: A7, A4 and A8 and Q2's query side, Q3 and Q5 all landed, Q5 whole in
   `v0.12.0`.
-- **Track V.** Work the census's 46 *unknown* rows, negative case first, each change moving its
-  row.
-- **Track I.** The R package, then the C client — step 1 above; I5 beside them. Client parity
-  and I6–I8 are closed, and I9 waits only on the next tag's NuGet publication.
+- **Track V.** Work the 42 specification-stated constraints that are not implemented, a clause
+  at a time, the 9 `check*` first, negative case first, each change moving its row. The
+  census's 46 *unknown* rows are closed by record.
+- **Track I.** The R package, then the C client — step 1 above. Client parity
+  and I6–I8 are closed, I2's Python remainder and I5 are withdrawn, and I9 waits only on the
+  next tag's NuGet publication.
 - **Track B.** B1, B2, then B3 — step 4 above; B4's file and HTTP providers whenever asked, its
   Flexo provider unblocked since D9.2 landed; B5 with Q1.
 - **Track W.** W1–W6 are released; the one open pull request is #2910, model authoring on a
   draw.io import (W6).
-- **Track T.** T1's `0.13.0` record; every other record is regenerated by its tool when its
-  subject moves.
-- **Track P.** P7's implementation, last, when the graph the layering test guards is otherwise
-  clean; its design record is #451.
+- **Track T.** T1's `0.13.0` record landed in #2974; every other record is regenerated by its
+  tool when its subject moves.
+- **Track P.** P1–P6 landed. P7's remaining steps (8, 9, 10), last, in the order its
+  design record (#451) gives them.
 - **Track M.** Entirely given by the cross-cutting order above; M1L is the one item whose
   deliverable is mostly in another repository, and it gates M2's differential.

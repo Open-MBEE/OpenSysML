@@ -438,20 +438,28 @@ notation elements to draw besides those the view's rendering shows
 `compartments` says how a tree rendering folds owned members into compartment
 rows: `"positioned"` (the default: only the layout-less members of a tree some
 Layout positions), `"most"` or `"ports"`; a folded node names its `compartment`.
+`roles` says how the actors and subjects of cases are drawn: `"separate"` (the
+default: each role of each case a node of its own) or `"shared"` (those with the
+same name and type in several cases one node associated with each of them).
 """
 function render_view(model::Model, view_name::AbstractString; ports="minimal", show=String[],
-                     depth::Integer=0, compartments::AbstractString="")
+                     depth::Integer=0, compartments::AbstractString="",
+                     roles::AbstractString="separate")
     ports in ("minimal", "full") || throw(ArgumentError("ports must be 'minimal' or 'full'"))
+    roles in ("separate", "shared") || throw(ArgumentError("roles must be 'separate' or 'shared'"))
     depth >= 0 || throw(ArgumentError("depth must be a non-negative integer"))
     conn = model.connection
-    require_capability(conn, CAPABILITY_RENDER_VIEW)
+    capabilities = roles == "separate" ? (CAPABILITY_RENDER_VIEW,) :
+        (CAPABILITY_RENDER_VIEW, CAPABILITY_RENDER_VIEW_ROLES)
+    foreach(capability -> require_capability(conn, capability), capabilities)
     answer = _translate(; not_found=(message, _) ->
         SymbolNotFoundError(view_name; service_message=message),
-        capabilities=(CAPABILITY_RENDER_VIEW,), connection=conn) do
+        capabilities=capabilities, connection=conn) do
         call(conn, "RenderView", Dict{String,Any}("modelHash" => model.hash,
             "view" => String(view_name), "ports" => ports == "minimal" ? "" : ports,
             "show" => String[String(s) for s in show], "depth" => Int(depth),
-            "compartments" => String(compartments)))
+            "compartments" => String(compartments),
+            "roles" => roles == "separate" ? "" : String(roles)))
     end
     rendered_view_result(answer)
 end

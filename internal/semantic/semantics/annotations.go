@@ -2521,24 +2521,66 @@ var connectorEndRedefinition = map[string]string{"relatedElement": "relatedFeatu
 // connectorRelatedFeatures derives Connector::relatedFeature per KerML 8.3.4.5.3: each
 // end's ownedReferenceSubsetting.subsettedFeature (the chain Feature for a chained end).
 func (m *Model) connectorRelatedFeatures(sym *symbols.Symbol, feature string) []*symbols.Symbol {
+	byEnd := m.ConnectorRelatedFeaturesByEnd(sym)
+	ends := m.EndFeatures(sym)
+	var paths []ConnectorEndPath
+	if !sym.Recorded() {
+		paths = m.reflectiveConnectorEndPaths(sym)
+	}
+	// An end written with no reference has no entry (KerML 8.3.4.5.3): the first end referencing one is the source.
+	kept := make([]*symbols.Symbol, 0, len(byEnd))
+	for i, target := range byEnd {
+		if target != nil || !m.endWritesNoReference(sym, ends, paths, i) {
+			kept = append(kept, target)
+		}
+	}
+	byEnd = kept
+	// An end whose reference names nothing leaves its own position unanswered: the ends after it stay targets.
+	switch feature {
+	case "sourceFeature":
+		byEnd = byEnd[:min(len(byEnd), 1)]
+	case "targetFeature":
+		byEnd = byEnd[min(len(byEnd), 1):]
+	}
 	var related []*symbols.Symbol
-	for _, target := range m.ConnectorRelatedFeaturesByEnd(sym) {
+	for _, target := range byEnd {
 		if target != nil {
 			related = append(related, target)
 		}
 	}
-	switch feature {
-	case "sourceFeature":
-		if len(related) > 1 {
-			return related[:1]
-		}
-	case "targetFeature":
-		if len(related) > 1 {
-			return distinctSymbols(related[1:])
-		}
-		return nil
+	if feature == "targetFeature" && len(related) > 0 {
+		return distinctSymbols(related)
 	}
 	return related
+}
+
+// endWritesNoReference reports the end at position as written with no reference, not one naming nothing: a flow's
+// bare end, or a declared `end e1;`, own or inherited. A record keeps no unresolved reference and reads the same.
+func (m *Model) endWritesNoReference(connector *symbols.Symbol, ends []*symbols.Symbol, paths []ConnectorEndPath, position int) bool {
+	if isFlowUsage(connector) {
+		usage, written := connector.Decl.(*ast.Usage)
+		if connector.Recorded() || !written || usage.FlowEnds == nil || position > 1 || usage.Keyword == "message" {
+			return position >= len(paths) || len(paths[position].Features) > 0
+		}
+		end := usage.FlowEnds.From
+		if position == 1 {
+			end = usage.FlowEnds.To
+		}
+		// The bare end's name is the flow feature its own redefines, resolved or not (SysML.xtext FlowEnd).
+		prefix, _ := ast.FlowEndSegments(end)
+		return prefix == nil
+	}
+	if position >= len(ends) || position < len(paths) {
+		return false
+	}
+	end := ends[position]
+	if end == nil || end.Kind == symbols.SymbolConnectorEnd {
+		return false
+	}
+	if _, minted := symbols.ImpliedConnectorEndIndex(end); minted {
+		return false
+	}
+	return end.Recorded() || referenceSubsettingTarget(end) == nil
 }
 
 // ConnectorRelatedFeaturesByEnd is the feature each end of the connector sym
@@ -2558,6 +2600,11 @@ func (m *Model) ConnectorRelatedFeaturesByEnd(sym *symbols.Symbol) []*symbols.Sy
 		// A recorded end with no symbol of its own (`connect a to b`) answers the
 		// feature its record names at its position; so do ends all inherited (a flow's).
 		recorded = m.recordedPositions(sym.Facts.RelatedFeatures)
+		for i := range recorded {
+			if chain := m.recordedEndChainFeature(sym, i); chain != nil {
+				recorded[i] = chain
+			}
+		}
 	} else {
 		paths = m.reflectiveConnectorEndPaths(sym)
 		if len(ends) == 0 {
@@ -2708,6 +2755,12 @@ func (m *Model) successionEndTarget(sym, owner *symbols.Symbol, end ActionSucces
 	if target = memberSymbol(sym.OwnerScope, end.Node); target != nil {
 		return target, false
 	}
+	// A state's `entry action e;` declares the action it performs, which a `then` after it leaves.
+	if entry, ok := end.Node.(*ast.EntryMember); ok && len(entry.Actions) == 1 {
+		if target = memberSymbol(sym.OwnerScope, memberDecl(entry.Actions[0])); target != nil {
+			return target, false
+		}
+	}
 	// `then assign x := 1;` sequences the statement itself, which the structure
 	// reflects as a node of the owner's body (statementNodes).
 	for _, statement := range m.statementNodes(owner) {
@@ -2759,8 +2812,16 @@ func (m *Model) successionEndUnrepresented(sym *symbols.Symbol) bool {
 		}
 		return slices.ContainsFunc(sym.Facts.RelatedFeatures, symbols.ElementRef.IsZero)
 	}
-	_, unrepresented := m.connectorSuccessionRelatedFeatures(sym)
-	return unrepresented
+	if _, unrepresented := m.connectorSuccessionRelatedFeatures(sym); unrepresented {
+		return true
+	}
+	// So is an end the succession mints that references nothing though the name written for it, if any, resolves.
+	for _, end := range m.EndFeatures(sym) {
+		if written, ok := m.mintedSuccessionEnd(end); ok && !written.Unresolved && m.EndReferencedFeature(end) == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // ownedMembersOf is every element sym's own body declares, in declaration order:
@@ -2902,7 +2963,7 @@ func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
 		}
 		return ast.DirNone, true
 	}
-	if isWrittenLoopBody(sym) {
+	if isWrittenLoopBody(sym) || isWrittenBranch(sym) {
 		// A loop's body is its parameter (SysML.xtext ActionBodyParameterMember).
 		return ast.DirIn, true
 	}

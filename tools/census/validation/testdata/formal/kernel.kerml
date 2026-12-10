@@ -2,7 +2,7 @@ package K {
     private import ScalarValues::*;
     class C { composite feature sub : C; portion feature por : C; composite step st : Bh; }
     struct S { composite feature so : S; composite step own : Bh; feature m : Integer [1..n]; feature n : Integer; }
-    behavior Bh { composite step inner : Bh; }
+    behavior Bh { composite step inner : Bh; step enc : Bh; }
     assoc Link { end feature a : C; end feature b : C; }
     assoc Sub specializes Link { end feature a1 : C redefines a; end feature b1 : C redefines b; }
     assoc struct LS { end [1] feature x : S; end [0..*] feature y : S; }

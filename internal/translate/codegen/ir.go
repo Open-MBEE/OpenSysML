@@ -83,9 +83,11 @@ type Record struct {
 	Short  string // the definition's own name, which diagnostics name it by
 	Fields []Field
 	ID     int // position in Program.Records
-	sym    *symbols.Symbol
-	pass   int
-	why    string
+	// elements is the field a Collection's `elements` are held in, -1 for any other record.
+	elements int
+	sym      *symbols.Symbol
+	pass     int
+	why      string
 }
 
 // Field is one feature of a record, in the definition's shape order.
@@ -93,6 +95,8 @@ type Field struct {
 	Name string
 	T    Type
 	b    binding
+	// set holds the feature's values as a set: each once, in the canonical order.
+	set bool
 	// def is the constant default the feature holds when a constructor binds none.
 	def Expr
 }
@@ -447,7 +451,21 @@ type ToOne struct {
 type Held struct {
 	X    Expr
 	Many bool
+	// As overrides Many: X as the set or the sequence a feature holds it as.
+	As HeldAs
 }
+
+// HeldAs is the collection a feature holds what is written to it as.
+type HeldAs uint8
+
+const (
+	// HeldShape holds the shape the multiplicity gives (Held.Many).
+	HeldShape HeldAs = iota
+	// HeldSet holds a set: each member once, the first written, in the canonical order.
+	HeldSet
+	// HeldSeq holds a set written to it as the sequence of its members; any other shape is kept.
+	HeldSeq
+)
 
 // Checked binds a collection to a feature of multiplicity M and range R at
 // Where, refusing a repeated element when Unique, failing as the interpreter's

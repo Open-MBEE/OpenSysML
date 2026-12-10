@@ -63,14 +63,15 @@ A calc compiles when everything it reaches is in this subset:
 | String literals, `+`, `<` `<=` `>` `>=`, `==` `!=` `===` `!==`; `StringFunctions::Length`, `Substring`, `ToString`; `ToString` of `IntegerFunctions`, `NaturalFunctions`, `RealFunctions`, `BooleanFunctions` and `BaseFunctions` | the interpreter's String operations: concatenation, ordering by code point, `Length` and one-based `Substring` counted in characters, each number formatted as the interpreter formats it |
 | Enumeration literals (`Color::red`), `==` `!=` `===` `!==` between them, `BaseFunctions::ToString` of one | the literal's identity; equal only to itself, never to a literal of another enumeration, a number or a String |
 | A function value — a calc def, a calc usage with an unsupplied input, a compiled library function, or a calc declared in the body being compiled — read where a value is expected: returned, bound to an attribute, assigned, compared with `==`/`===`, chosen by `if`, held in a sequence, passed to an `in calc` parameter from any of these, and invoked (`Apply(g, a)`, `f(a)`) | a function value of the program ([Function values](#function-values)): the calc it denotes and, for a closure, the run that read it and what it captured; invoked by dispatch over the calcs it may denote |
+| A definition specializing `Collections::Collection`, `OrderedCollection`, `UniqueCollection`, `Bag`, `Set`, `OrderedSet` or `List` that redefines `elements` with a compiled element type (`attribute def IntSet :> Set { :>> elements : Integer[0..*]; }`): `new IntSet(elements = …)`, `.elements`, `==`/`!=` between two, `CollectionFunctions::size`/`isEmpty`/`notEmpty`/`contains`/`containsAll` | a record whose `elements` field is a sequence, or a set where the interpreter holds one ([Collections](#collections)) |
 | Scalar library functions: `RealFunctions`/`RationalFunctions`/`NumericalFunctions` `sqrt floor round abs max min isZero isUnit`, `IntegerFunctions`/`NaturalFunctions` `abs max min`, `TrigFunctions` (`sin cos tan cot arcsin arccos arctan deg rad pi`), `OpenSysMLMathFunctions` (`exp ln log atan2`) | `libm` / Go `math` with the interpreter's domain, overflow and `Natural` errors |
 
 Everything else refuses: a record (an `attribute def` with features) as the program's result or
 as a parameter of the calc being compiled (`a record, which a program cannot print` /
 `which a program cannot take on its command line`), a record type the compiler does not lay out
-(see [Records](#records)), a `Collections::Set` (or any collection object) and a
-`TensorQuantityValue` wherever they appear (a set has no native layout and a tensor's components
-are quantities), an enumeration that specializes another type, has an unnamed literal, inherits a
+(see [Records](#records)), a collection the compiler does not lay out (see
+[Collections](#collections)), a `TensorQuantityValue` wherever it appears (a tensor's components
+are quantities, and a quantity with a unit has no native layout), an enumeration that specializes another type, has an unnamed literal, inherits a
 literal or gives one a value, parameter defaults, a calc that `:>`/`:>>`/`redefines` another *and*
 declares members (redefining inherited parameters or body is not compiled), a `collect` body that
 yields null, a `select` body that is not Boolean, library functions over quantities and units, and
@@ -245,6 +246,41 @@ A feature with a default still takes the default, and a collection-valued one is
 the rendering `<unset>` is the tool's own. Refused with a typed error: an unset value as an element
 of a collection (the interpreter keeps it as one element, which a compiled sequence cannot hold)
 and a feature read off an unset record.
+
+## Collections
+
+A definition that specializes a library collection and redefines `elements` with the type they
+have compiles as a record ([Records](#records)) with that one inherited feature, plus whatever
+attributes it declares itself. What `elements` holds follows the interpreter
+(`semantics.Model.HoldsSet`): the Kernel Data Type Library declares the `elements` of a `Set` and
+a `UniqueCollection` unique and unordered, so they are a **set**; those of an `OrderedSet` are a
+unique sequence, whose repeated element is the interpreter's uniqueness violation; those of a
+`Bag`, a `List`, a `Collection` and an `OrderedCollection` are a sequence.
+
+A set is a third shape of the compiled collection value, beside the scalar and the sequence. It
+holds each member once and in the interpreter's one canonical order (`runtime/set_order.go`):
+Booleans `false` before `true`, numbers by value with an Integer and a Real that are equal being
+one member, Strings by code point, enumeration literals by qualified name. Building one sorts and
+deduplicates, so every later operation reads it as it stands:
+
+- `==` between two sets compares members, whatever order they were written in; a set never equals
+  a sequence or a scalar, and a set of one member is not that member (`s.elements + 1` is the
+  interpreter's `operator '+' is not defined for a set and an Integer`).
+- An ordered operation (`#`, `for`, `select`, `collect`, `reduce`, `including`, `excluding`,
+  `union`, a sequence constructor) consumes the canonical enumeration and yields a sequence.
+- A set stays one where the interpreter keeps it: read off the collection, bound to a body-local
+  attribute, chosen by `if`. Bound to a parameter, a record feature or the result it becomes the
+  sequence of its members, as the interpreter's binding makes it.
+- `==` between two collection objects compares their `elements`, so two `Set`s with the same
+  members are equal and a `Set` never equals an `OrderedSet`; `===` is identity, as for any record.
+
+Refused with a typed error: the library's own `Collections::Set` (or any library collection) as a
+type, and a specialization that leaves `elements` untyped — the compiler needs the element type
+statically; a set, or a unique collection, of records, which the interpreter orders and reports by
+object number; a definition that specializes `Map` or `Array`; one that also specializes a
+definition that is not a collection; a collection as the compiled calc's own parameter or result,
+as for any record; and `CollectionFunctions::'#'` and `CollectionFunctions::'=='` called by name
+(`c.elements#(i)` and `==` compile).
 
 ## Step budget
 
