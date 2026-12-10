@@ -152,7 +152,8 @@ last report is kept in the reason of a run that ends without an answer.
 
 Time is the host's: `describe` and `covers` must answer within `OPENSYSML_TOOL_TIMEOUT`; when a
 `run`'s deadline passes the host sends `cancel`, waits that timeout as grace, then ends the
-process and its children: its process group on Unix, its job object on Windows. The `memory` budget is passed to honor and not enforced — a site that
+process and its children: its process group on Unix, its job object on Windows. SIGINT or SIGTERM sent to
+`sysml` cancels the run the same way before the command exits, with status 130 or 143. The `memory` budget is passed to honor and not enforced — a site that
 needs a hard limit puts one in `command` (`["/usr/bin/prlimit", "--as=…", "/opt/…"]`,
 `systemd-run`, a container).
 
