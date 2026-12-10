@@ -10,6 +10,7 @@ root examples: models 82, skipped 0, matched 66602, unmatched 30
   AnnotatingElement::annotation: equal 968, different 10, symbol-missing 0, symbol-extra 0
   AnnotatingElement::owningAnnotatingRelationship: equal 968, different 10, symbol-missing 0, symbol-extra 0
   AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 115
+  AssignmentActionUsage::targetArgument: equal 0, different 0, symbol-missing 0, symbol-extra 115
   AttributeUsage::attributeDefinition: equal 1838, different 102, symbol-missing 0, symbol-extra 0
   Behavior::step: equal 264, different 2, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 439, different 181, symbol-missing 0, symbol-extra 2
@@ -107,6 +108,7 @@ root examples: models 82, skipped 0, matched 66602, unmatched 30
 root tests/testdata: models 44, skipped 0, matched 2807, unmatched 0
   ActionUsage::actionDefinition: equal 11, different 39, symbol-missing 0, symbol-extra 1
   AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 4
+  AssignmentActionUsage::targetArgument: equal 0, different 0, symbol-missing 0, symbol-extra 4
   AttributeUsage::attributeDefinition: equal 50, different 5, symbol-missing 0, symbol-extra 1
   BooleanExpression::predicate: equal 2, different 8, symbol-missing 0, symbol-extra 0
   Classifier::ownedSubclassification: equal 145, different 1, symbol-missing 0, symbol-extra 0
@@ -179,6 +181,7 @@ root examples/sysml-v2-training: models 100, skipped 0, matched 11427, unmatched
   ActionUsage::actionDefinition: equal 89, different 177, symbol-missing 0, symbol-extra 10
   AllocationUsage::allocationDefinition: equal 1, different 2, symbol-missing 0, symbol-extra 0
   AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 5
+  AssignmentActionUsage::targetArgument: equal 0, different 0, symbol-missing 0, symbol-extra 5
   AttributeUsage::attributeDefinition: equal 103, different 17, symbol-missing 0, symbol-extra 0
   Behavior::step: equal 82, different 3, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 14, different 25, symbol-missing 0, symbol-extra 6
@@ -247,6 +250,7 @@ root examples/sysml-v2-training: models 100, skipped 0, matched 11427, unmatched
   StateUsage::stateDefinition: equal 5, different 31, symbol-missing 0, symbol-extra 0
   Step::behavior: equal 877, different 202, symbol-missing 0, symbol-extra 16
   Step::parameter: equal 1091, different 4, symbol-missing 0, symbol-extra 0
+  TerminateActionUsage::terminatedOccurrenceArgument: equal 0, different 0, symbol-missing 0, symbol-extra 4
   TransitionUsage::source: equal 2, different 0, symbol-missing 0, symbol-extra 30
   TransitionUsage::target: equal 0, different 0, symbol-missing 0, symbol-extra 32
   Type::directedFeature: equal 4544, different 4, symbol-missing 3, symbol-extra 18
@@ -279,6 +283,7 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62061, unmatched 79
   AnnotatingElement::annotation: equal 671, different 1, symbol-missing 0, symbol-extra 0
   AnnotatingElement::owningAnnotatingRelationship: equal 671, different 1, symbol-missing 0, symbol-extra 0
   AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 22
+  AssignmentActionUsage::targetArgument: equal 0, different 0, symbol-missing 0, symbol-extra 22
   AttributeUsage::attributeDefinition: equal 734, different 126, symbol-missing 0, symbol-extra 24
   Behavior::step: equal 239, different 1, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 150, different 134, symbol-missing 0, symbol-extra 19
@@ -366,6 +371,7 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62061, unmatched 79
   StateUsage::stateDefinition: equal 19, different 109, symbol-missing 0, symbol-extra 7
   Step::behavior: equal 5612, different 783, symbol-missing 0, symbol-extra 94
   Step::parameter: equal 6472, different 17, symbol-missing 0, symbol-extra 0
+  TerminateActionUsage::terminatedOccurrenceArgument: equal 0, different 0, symbol-missing 0, symbol-extra 2
   TransitionUsage::source: equal 6, different 0, symbol-missing 0, symbol-extra 88
   TransitionUsage::target: equal 0, different 0, symbol-missing 0, symbol-extra 94
   Type::directedFeature: equal 24356, different 27, symbol-missing 4, symbol-extra 56
@@ -408,6 +414,7 @@ root examples/spec-examples: models 474, skipped 37, matched 12792, unmatched 23
   Annotation::annotatedElement: equal 6, different 0, symbol-missing 0, symbol-extra 9
   Annotation::owningAnnotatedElement: equal 6, different 0, symbol-missing 0, symbol-extra 9
   AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 16
+  AssignmentActionUsage::targetArgument: equal 0, different 0, symbol-missing 0, symbol-extra 16
   AttributeUsage::attributeDefinition: equal 55, different 8, symbol-missing 0, symbol-extra 0
   Behavior::step: equal 136, different 7, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 50, different 21, symbol-missing 0, symbol-extra 4
@@ -482,6 +489,7 @@ root examples/spec-examples: models 474, skipped 37, matched 12792, unmatched 23
   StateUsage::stateDefinition: equal 12, different 20, symbol-missing 0, symbol-extra 2
   Step::behavior: equal 1036, different 220, symbol-missing 0, symbol-extra 14
   Step::parameter: equal 1261, different 9, symbol-missing 0, symbol-extra 0
+  TerminateActionUsage::terminatedOccurrenceArgument: equal 0, different 0, symbol-missing 0, symbol-extra 7
   TransitionUsage::source: equal 6, different 0, symbol-missing 0, symbol-extra 18
   TransitionUsage::target: equal 4, different 0, symbol-missing 0, symbol-extra 20
   Type::directedFeature: equal 4485, different 15, symbol-missing 1, symbol-extra 18

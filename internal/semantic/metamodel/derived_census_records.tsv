@@ -20,6 +20,8 @@ Annotation::owningAnnotatedElement	training	6	6	0	0	8	2	0	6	0
 Annotation::owningAnnotatingElement	training	6	6	0	0	8	6	0	2	0
 AssertConstraintUsage::assertedConstraint	training	12	12	0	0	12	12	0	0	0
 AssignmentActionUsage::referent	training	5	5	0	0	5	5	0	0	0
+AssignmentActionUsage::targetArgument	training	5	2	3	0	5	2	0	3	0
+AssignmentActionUsage::valueExpression	training	5	5	0	0	5	5	0	0	0
 AttributeUsage::attributeDefinition	training	120	120	0	0	118	118	0	0	0
 Behavior::parameter	training	85	64	21	0	85	65	20	0	0
 Behavior::step	training	85	85	0	0	85	85	0	0	0
@@ -139,11 +141,15 @@ Flow::sourceOutputFeature	training	39	23	16	0	39	23	0	16	0
 Flow::targetInputFeature	training	39	23	16	0	39	23	0	16	0
 FlowUsage::flowDefinition	training	39	39	0	0	39	39	0	0	0
 ForLoopActionUsage::loopVariable	training	1	1	0	0	1	1	0	0	0
+ForLoopActionUsage::seqArgument	training	1	1	0	0	1	1	0	0	0
 FramedConcernMembership::ownedConcern	training	2	2	0	0	2	2	0	0	0
 FramedConcernMembership::referencedConcern	training	2	2	0	0	2	2	0	0	0
 Function::expression	training	24	24	0	0	24	0	24	0	0
 Function::isModelLevelEvaluable	training	24	24	0	0	24	24	0	0	0
 Function::result	training	24	24	0	0	24	24	0	0	0
+IfActionUsage::elseAction	training	1	0	1	0	1	0	0	1	0
+IfActionUsage::ifArgument	training	1	1	0	0	1	1	0	0	0
+IfActionUsage::thenAction	training	1	1	0	0	1	1	0	0	0
 Import::importOwningNamespace	training	125	125	0	0	121	121	0	0	0
 Import::importedElement	training	125	121	0	4	121	121	0	0	0
 InstantiationExpression::argument	training	275	260	15	0	270	264	6	0	0
@@ -151,6 +157,7 @@ InstantiationExpression::instantiatedType	training	275	275	0	0	270	270	0	0	0
 InterfaceUsage::interfaceDefinition	training	3	3	0	0	3	3	0	0	0
 InvocationExpression::operand	training	266	257	9	0	261	0	136	125	0
 ItemUsage::itemDefinition	training	382	382	0	0	380	380	0	0	0
+LoopActionUsage::bodyAction	training	2	2	0	0	2	2	0	0	0
 Membership::memberElement	training	5016	5016	0	0	5387	5387	0	0	0
 Membership::memberElementId	training	5016	1901	0	3115	5387	5387	0	0	0
 Membership::memberName	training	5016	2953	2063	0	5387	3219	0	2168	0
@@ -231,6 +238,7 @@ Step::parameter	training	1095	770	325	0	1098	1020	78	0	0
 Subclassification::owningClassifier	training	37	37	0	0	31	31	0	0	0
 SubjectMembership::ownedSubjectParameter	training	31	31	0	0	31	31	0	0	0
 Subsetting::owningFeature	training	524	524	0	0	470	470	0	0	0
+TerminateActionUsage::terminatedOccurrenceArgument	training	4	2	2	0	4	2	0	2	0
 TransitionFeatureMembership::transitionFeature	training	35	35	0	0	35	35	0	0	0
 TransitionUsage::effectAction	training	32	2	30	0	32	2	30	0	0
 TransitionUsage::guardExpression	training	32	5	27	0	32	5	27	0	0
@@ -304,6 +312,8 @@ ViewRenderingMembership::ownedRendering	training	4	4	0	0	4	4	0	0	0
 ViewRenderingMembership::referencedRendering	training	4	4	0	0	4	4	0	0	0
 ViewUsage::viewDefinition	training	5	5	0	0	5	5	0	0	0
 ViewpointUsage::viewpointDefinition	training	1	1	0	0	1	1	0	0	0
+WhileLoopActionUsage::untilArgument	training	1	1	0	0	1	1	0	0	0
+WhileLoopActionUsage::whileArgument	training	1	0	1	0	1	0	0	1	0
 # pilot-examples
 AcceptActionUsage::payloadArgument	pilot-examples	48	7	41	0	58	7	0	51	0
 AcceptActionUsage::payloadParameter	pilot-examples	48	48	0	0	58	48	0	10	0
@@ -324,6 +334,8 @@ Annotation::owningAnnotatedElement	pilot-examples	14	14	0	0	14	1	0	13	0
 Annotation::owningAnnotatingElement	pilot-examples	14	13	1	0	14	13	0	1	0
 AssertConstraintUsage::assertedConstraint	pilot-examples	38	38	0	0	38	38	0	0	0
 AssignmentActionUsage::referent	pilot-examples	15	15	0	0	15	15	0	0	0
+AssignmentActionUsage::targetArgument	pilot-examples	15	5	10	0	15	5	0	10	0
+AssignmentActionUsage::valueExpression	pilot-examples	15	15	0	0	15	15	0	0	0
 AttributeUsage::attributeDefinition	pilot-examples	662	654	2	6	650	650	0	0	0
 Behavior::parameter	pilot-examples	142	120	22	0	142	120	22	0	0
 Behavior::step	pilot-examples	142	142	0	0	142	142	0	0	0
@@ -445,11 +457,15 @@ Flow::sourceOutputFeature	pilot-examples	94	68	26	0	94	68	0	26	0
 Flow::targetInputFeature	pilot-examples	94	68	26	0	94	68	0	26	0
 FlowUsage::flowDefinition	pilot-examples	94	94	0	0	94	94	0	0	0
 ForLoopActionUsage::loopVariable	pilot-examples	1	1	0	0	1	1	0	0	0
+ForLoopActionUsage::seqArgument	pilot-examples	1	1	0	0	1	1	0	0	0
 FramedConcernMembership::ownedConcern	pilot-examples	5	5	0	0	5	5	0	0	0
 FramedConcernMembership::referencedConcern	pilot-examples	5	5	0	0	5	5	0	0	0
 Function::expression	pilot-examples	103	103	0	0	103	0	103	0	0
 Function::isModelLevelEvaluable	pilot-examples	103	103	0	0	103	103	0	0	0
 Function::result	pilot-examples	103	103	0	0	103	103	0	0	0
+IfActionUsage::elseAction	pilot-examples	3	2	1	0	3	2	0	1	0
+IfActionUsage::ifArgument	pilot-examples	3	3	0	0	3	3	0	0	0
+IfActionUsage::thenAction	pilot-examples	3	3	0	0	3	3	0	0	0
 Import::importOwningNamespace	pilot-examples	283	283	0	0	278	278	0	0	0
 Import::importedElement	pilot-examples	283	283	0	0	278	278	0	0	0
 InstantiationExpression::argument	pilot-examples	1171	1152	19	0	1176	1167	9	0	0
@@ -457,6 +473,7 @@ InstantiationExpression::instantiatedType	pilot-examples	1171	1171	0	0	1176	1176
 InterfaceUsage::interfaceDefinition	pilot-examples	35	35	0	0	35	35	0	0	0
 InvocationExpression::operand	pilot-examples	1095	1085	10	0	1100	0	351	749	0
 ItemUsage::itemDefinition	pilot-examples	950	934	3	13	923	923	0	0	0
+LoopActionUsage::bodyAction	pilot-examples	4	4	0	0	4	4	0	0	0
 Membership::memberElement	pilot-examples	17437	17418	19	0	18213	18213	0	0	0
 Membership::memberElementId	pilot-examples	17437	5866	0	11571	18213	18213	0	0	0
 Membership::memberName	pilot-examples	17437	9932	7505	0	18213	10419	0	7794	0
@@ -538,6 +555,7 @@ Step::parameter	pilot-examples	4266	2656	1610	0	4285	4008	277	0	0
 Subclassification::owningClassifier	pilot-examples	161	161	0	0	145	145	0	0	0
 SubjectMembership::ownedSubjectParameter	pilot-examples	70	70	0	0	70	70	0	0	0
 Subsetting::owningFeature	pilot-examples	2288	2288	0	0	2185	2185	0	0	0
+TerminateActionUsage::terminatedOccurrenceArgument	pilot-examples	2	1	1	0	2	1	0	1	0
 TransitionFeatureMembership::transitionFeature	pilot-examples	61	61	0	0	61	61	0	0	0
 TransitionUsage::effectAction	pilot-examples	57	15	42	0	57	15	42	0	0
 TransitionUsage::guardExpression	pilot-examples	57	14	43	0	57	14	43	0	0
@@ -611,6 +629,8 @@ ViewRenderingMembership::ownedRendering	pilot-examples	5	5	0	0	5	5	0	0	0
 ViewRenderingMembership::referencedRendering	pilot-examples	5	5	0	0	5	5	0	0	0
 ViewUsage::viewDefinition	pilot-examples	4	4	0	0	4	4	0	0	0
 ViewpointUsage::viewpointDefinition	pilot-examples	1	1	0	0	1	1	0	0	0
+WhileLoopActionUsage::untilArgument	pilot-examples	3	2	1	0	3	2	0	1	0
+WhileLoopActionUsage::whileArgument	pilot-examples	3	2	1	0	3	2	0	1	0
 # pilot-validation
 AcceptActionUsage::payloadArgument	pilot-validation	33	6	27	0	33	6	0	27	0
 AcceptActionUsage::payloadParameter	pilot-validation	33	33	0	0	33	33	0	0	0
@@ -631,6 +651,8 @@ Annotation::owningAnnotatedElement	pilot-validation	0	0	0	0	6	6	0	0	0
 Annotation::owningAnnotatingElement	pilot-validation	0	0	0	0	6	0	0	6	0
 AssertConstraintUsage::assertedConstraint	pilot-validation	22	22	0	0	22	22	0	0	0
 AssignmentActionUsage::referent	pilot-validation	7	7	0	0	7	7	0	0	0
+AssignmentActionUsage::targetArgument	pilot-validation	7	4	3	0	7	4	0	3	0
+AssignmentActionUsage::valueExpression	pilot-validation	7	7	0	0	7	7	0	0	0
 AttributeUsage::attributeDefinition	pilot-validation	222	222	0	0	212	212	0	0	0
 Behavior::parameter	pilot-validation	55	41	14	0	53	39	14	0	0
 Behavior::step	pilot-validation	55	55	0	0	53	53	0	0	0
@@ -750,6 +772,7 @@ Flow::sourceOutputFeature	pilot-validation	19	13	6	0	19	13	0	6	0
 Flow::targetInputFeature	pilot-validation	19	13	6	0	19	13	0	6	0
 FlowUsage::flowDefinition	pilot-validation	19	19	0	0	19	19	0	0	0
 ForLoopActionUsage::loopVariable	pilot-validation	1	1	0	0	1	1	0	0	0
+ForLoopActionUsage::seqArgument	pilot-validation	1	1	0	0	1	1	0	0	0
 FramedConcernMembership::ownedConcern	pilot-validation	1	1	0	0	1	1	0	0	0
 FramedConcernMembership::referencedConcern	pilot-validation	1	1	0	0	1	1	0	0	0
 Function::expression	pilot-validation	20	20	0	0	18	0	18	0	0
@@ -762,6 +785,7 @@ InstantiationExpression::instantiatedType	pilot-validation	352	352	0	0	342	342	0
 InterfaceUsage::interfaceDefinition	pilot-validation	5	5	0	0	5	5	0	0	0
 InvocationExpression::operand	pilot-validation	344	323	21	0	334	0	130	204	0
 ItemUsage::itemDefinition	pilot-validation	427	427	0	0	422	422	0	0	0
+LoopActionUsage::bodyAction	pilot-validation	2	2	0	0	2	2	0	0	0
 Membership::memberElement	pilot-validation	6142	6141	1	0	6394	6394	0	0	0
 Membership::memberElementId	pilot-validation	6142	2336	0	3806	6394	6394	0	0	0
 Membership::memberName	pilot-validation	6142	3561	2581	0	6394	3741	0	2653	0
@@ -914,6 +938,8 @@ ViewRenderingMembership::ownedRendering	pilot-validation	4	4	0	0	4	4	0	0	0
 ViewRenderingMembership::referencedRendering	pilot-validation	4	4	0	0	4	4	0	0	0
 ViewUsage::viewDefinition	pilot-validation	5	5	0	0	5	5	0	0	0
 ViewpointUsage::viewpointDefinition	pilot-validation	1	1	0	0	1	1	0	0	0
+WhileLoopActionUsage::untilArgument	pilot-validation	1	0	1	0	1	0	0	1	0
+WhileLoopActionUsage::whileArgument	pilot-validation	1	0	1	0	1	0	0	1	0
 # kerml-examples
 AnnotatingElement::annotatedElement	kerml-examples	153	153	0	0	154	154	0	0	0
 AnnotatingElement::annotation	kerml-examples	153	3	150	0	154	3	151	0	0
@@ -1121,6 +1147,8 @@ Annotation::owningAnnotatedElement	spec-examples	27	18	9	0	32	17	0	15	0
 Annotation::owningAnnotatingElement	spec-examples	27	15	12	0	32	15	0	17	0
 AssertConstraintUsage::assertedConstraint	spec-examples	16	12	0	4	17	17	0	0	0
 AssignmentActionUsage::referent	spec-examples	16	2	14	0	14	14	0	0	0
+AssignmentActionUsage::targetArgument	spec-examples	16	4	12	0	14	3	0	11	0
+AssignmentActionUsage::valueExpression	spec-examples	16	16	0	0	14	14	0	0	0
 AttributeUsage::attributeDefinition	spec-examples	63	52	0	11	65	64	1	0	0
 Behavior::parameter	spec-examples	143	64	69	10	170	80	90	0	0
 Behavior::step	spec-examples	143	116	17	10	170	170	0	0	0
@@ -1245,11 +1273,15 @@ Flow::sourceOutputFeature	spec-examples	26	14	7	5	26	17	0	9	0
 Flow::targetInputFeature	spec-examples	26	14	7	5	26	17	0	9	0
 FlowUsage::flowDefinition	spec-examples	20	15	0	5	20	20	0	0	0
 ForLoopActionUsage::loopVariable	spec-examples	4	4	0	0	3	3	0	0	0
+ForLoopActionUsage::seqArgument	spec-examples	4	4	0	0	3	3	0	0	0
 FramedConcernMembership::ownedConcern	spec-examples	3	3	0	0	3	3	0	0	0
 FramedConcernMembership::referencedConcern	spec-examples	3	3	0	0	3	3	0	0	0
 Function::expression	spec-examples	43	34	6	3	48	9	39	0	0
 Function::isModelLevelEvaluable	spec-examples	43	43	0	0	48	48	0	0	0
 Function::result	spec-examples	43	38	0	5	48	48	0	0	0
+IfActionUsage::elseAction	spec-examples	5	4	1	0	4	3	0	1	0
+IfActionUsage::ifArgument	spec-examples	5	5	0	0	4	4	0	0	0
+IfActionUsage::thenAction	spec-examples	5	5	0	0	4	4	0	0	0
 Import::importOwningNamespace	spec-examples	124	124	0	0	121	121	0	0	0
 Import::importedElement	spec-examples	124	94	0	30	121	105	0	16	0
 InstantiationExpression::argument	spec-examples	205	182	19	4	205	168	37	0	0
@@ -1258,6 +1290,7 @@ InterfaceUsage::interfaceDefinition	spec-examples	5	3	0	2	6	6	0	0	0
 Intersecting::typeIntersected	spec-examples	2	2	0	0	2	2	0	0	0
 InvocationExpression::operand	spec-examples	197	181	16	0	197	0	85	112	0
 ItemUsage::itemDefinition	spec-examples	207	97	4	106	214	214	0	0	0
+LoopActionUsage::bodyAction	spec-examples	8	8	0	0	6	6	0	0	0
 Membership::memberElement	spec-examples	4937	4751	186	0	6352	6326	0	26	0
 Membership::memberElementId	spec-examples	4937	1835	0	3102	6352	6326	0	26	0
 Membership::memberName	spec-examples	4937	2891	2030	16	6352	3823	0	2529	0
@@ -1339,6 +1372,7 @@ Step::parameter	spec-examples	1270	669	601	0	1632	1217	415	0	0
 Subclassification::owningClassifier	spec-examples	107	107	0	0	124	120	0	4	0
 SubjectMembership::ownedSubjectParameter	spec-examples	32	32	0	0	23	23	0	0	0
 Subsetting::owningFeature	spec-examples	779	771	8	0	836	828	0	8	0
+TerminateActionUsage::terminatedOccurrenceArgument	spec-examples	7	3	4	0	5	2	0	3	0
 TransitionFeatureMembership::transitionFeature	spec-examples	26	26	0	0	27	27	0	0	0
 TransitionUsage::effectAction	spec-examples	24	2	22	0	25	2	23	0	0
 TransitionUsage::guardExpression	spec-examples	24	15	9	0	25	16	9	0	0
@@ -1414,6 +1448,8 @@ ViewRenderingMembership::ownedRendering	spec-examples	3	3	0	0	3	3	0	0	0
 ViewRenderingMembership::referencedRendering	spec-examples	3	3	0	0	3	3	0	0	0
 ViewUsage::viewDefinition	spec-examples	6	2	0	4	6	6	0	0	0
 ViewpointUsage::viewpointDefinition	spec-examples	3	0	0	3	4	4	0	0	0
+WhileLoopActionUsage::untilArgument	spec-examples	4	3	1	0	3	2	0	1	0
+WhileLoopActionUsage::whileArgument	spec-examples	4	3	1	0	3	2	0	1	0
 # testdata
 AcceptActionUsage::payloadArgument	testdata	6	0	6	0	20	0	0	20	0
 AcceptActionUsage::payloadParameter	testdata	6	6	0	0	20	6	0	14	0
@@ -1431,6 +1467,8 @@ Annotation::ownedAnnotatingElement	testdata	1	0	1	0	1	0	0	1	0
 Annotation::owningAnnotatedElement	testdata	1	1	0	0	1	0	0	1	0
 Annotation::owningAnnotatingElement	testdata	1	1	0	0	1	1	0	0	0
 AssignmentActionUsage::referent	testdata	4	4	0	0	4	4	0	0	0
+AssignmentActionUsage::targetArgument	testdata	4	0	4	0	4	0	0	4	0
+AssignmentActionUsage::valueExpression	testdata	4	4	0	0	4	4	0	0	0
 AttributeUsage::attributeDefinition	testdata	56	54	1	1	56	56	0	0	0
 Behavior::parameter	testdata	34	28	6	0	34	28	6	0	0
 Behavior::step	testdata	34	34	0	0	34	34	0	0	0
@@ -1548,6 +1586,7 @@ Flow::sourceOutputFeature	testdata	1	1	0	0	1	1	0	0	0
 Flow::targetInputFeature	testdata	1	1	0	0	1	1	0	0	0
 FlowUsage::flowDefinition	testdata	1	1	0	0	1	1	0	0	0
 ForLoopActionUsage::loopVariable	testdata	2	2	0	0	2	2	0	0	0
+ForLoopActionUsage::seqArgument	testdata	2	2	0	0	2	2	0	0	0
 Function::expression	testdata	28	28	0	0	28	0	28	0	0
 Function::isModelLevelEvaluable	testdata	28	28	0	0	28	28	0	0	0
 Function::result	testdata	28	28	0	0	28	28	0	0	0
@@ -1557,6 +1596,7 @@ InstantiationExpression::argument	testdata	71	62	9	0	71	70	1	0	0
 InstantiationExpression::instantiatedType	testdata	71	70	0	1	71	71	0	0	0
 InvocationExpression::operand	testdata	71	62	9	0	71	0	15	56	0
 ItemUsage::itemDefinition	testdata	97	89	0	8	97	96	1	0	0
+LoopActionUsage::bodyAction	testdata	2	2	0	0	2	2	0	0	0
 Membership::memberElement	testdata	1150	1137	13	0	1303	1302	0	1	0
 Membership::memberElementId	testdata	1150	484	0	666	1303	1302	0	1	0
 Membership::memberName	testdata	1150	734	416	0	1303	853	0	450	0
@@ -1722,6 +1762,8 @@ Annotation::owningAnnotatedElement	examples	13	13	0	0	13	10	0	3	0
 Annotation::owningAnnotatingElement	examples	13	3	10	0	13	3	0	10	0
 AssertConstraintUsage::assertedConstraint	examples	94	94	0	0	94	94	0	0	0
 AssignmentActionUsage::referent	examples	115	115	0	0	115	115	0	0	0
+AssignmentActionUsage::targetArgument	examples	115	3	112	0	115	3	0	112	0
+AssignmentActionUsage::valueExpression	examples	115	115	0	0	115	115	0	0	0
 AttributeUsage::attributeDefinition	examples	1940	1940	0	0	1940	1940	0	0	0
 Behavior::parameter	examples	266	236	30	0	266	237	29	0	0
 Behavior::step	examples	266	260	6	0	266	266	0	0	0
@@ -1847,6 +1889,9 @@ FramedConcernMembership::referencedConcern	examples	3	3	0	0	3	3	0	0	0
 Function::expression	examples	203	198	5	0	203	6	197	0	0
 Function::isModelLevelEvaluable	examples	203	203	0	0	203	203	0	0	0
 Function::result	examples	203	201	0	2	203	203	0	0	0
+IfActionUsage::elseAction	examples	1	1	0	0	1	1	0	0	0
+IfActionUsage::ifArgument	examples	1	1	0	0	1	1	0	0	0
+IfActionUsage::thenAction	examples	1	1	0	0	1	1	0	0	0
 Import::importOwningNamespace	examples	421	421	0	0	423	423	0	0	0
 Import::importedElement	examples	421	410	0	11	423	423	0	0	0
 InstantiationExpression::argument	examples	1505	1462	43	0	1505	1488	17	0	0
@@ -1854,6 +1899,7 @@ InstantiationExpression::instantiatedType	examples	1505	1505	0	0	1505	1505	0	0	0
 InterfaceUsage::interfaceDefinition	examples	8	8	0	0	8	8	0	0	0
 InvocationExpression::operand	examples	1486	1459	27	0	1486	0	584	902	0
 ItemUsage::itemDefinition	examples	2018	2017	1	0	2018	2018	0	0	0
+LoopActionUsage::bodyAction	examples	2	2	0	0	2	2	0	0	0
 Membership::memberElement	examples	29434	29431	3	0	31074	31074	0	0	0
 Membership::memberElementId	examples	29434	9210	0	20224	31074	31074	0	0	0
 Membership::memberName	examples	29434	15394	14040	0	31074	16448	0	14626	0
@@ -2009,6 +2055,8 @@ ViewRenderingMembership::ownedRendering	examples	22	22	0	0	22	22	0	0	0
 ViewRenderingMembership::referencedRendering	examples	22	22	0	0	22	22	0	0	0
 ViewUsage::viewDefinition	examples	103	103	0	0	103	103	0	0	0
 ViewpointUsage::viewpointDefinition	examples	3	3	0	0	3	3	0	0	0
+WhileLoopActionUsage::untilArgument	examples	2	0	2	0	2	0	0	2	0
+WhileLoopActionUsage::whileArgument	examples	2	2	0	0	2	2	0	0	0
 # probes
 Classifier::ownedSubclassification	probes	7	7	0	0	7	7	0	0	0
 Definition::directedUsage	probes	7	0	7	0	7	0	7	0	0
@@ -2195,6 +2243,8 @@ Annotation::owningAnnotatedElement	manual-examples	6	6	0	0	6	6	0	0	0
 Annotation::owningAnnotatingElement	manual-examples	6	0	6	0	6	0	0	6	0
 AssertConstraintUsage::assertedConstraint	manual-examples	25	8	0	17	25	25	0	0	0
 AssignmentActionUsage::referent	manual-examples	1	1	0	0	1	1	0	0	0
+AssignmentActionUsage::targetArgument	manual-examples	1	0	1	0	1	0	0	1	0
+AssignmentActionUsage::valueExpression	manual-examples	1	1	0	0	1	1	0	0	0
 AttributeUsage::attributeDefinition	manual-examples	143	143	0	0	143	143	0	0	0
 Behavior::parameter	manual-examples	113	112	1	0	113	112	1	0	0
 Behavior::step	manual-examples	113	113	0	0	113	113	0	0	0

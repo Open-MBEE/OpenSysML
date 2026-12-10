@@ -1,0 +1,1 @@
+- **`sysml -help` is one screen.** It now shows the synopsis, the examples, the common flags and a list of help topics instead of every flag and note. `sysml -help=<topic>` shows the options and notes of one topic (`check`, `run`, `convert`, `render`, …), and `sysml -help=all` the whole help as `-help` printed it before. The manual page is unchanged in what it covers.

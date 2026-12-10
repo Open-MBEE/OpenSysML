@@ -721,7 +721,29 @@ func (p *Parser) parseInitialNode(tok lexer.Token) ast.Node {
 		en.NodeSpan = node.NodeSpan
 		return en
 	}
+	if successor == nil {
+		p.checkInitialNodeBody(members)
+	}
 	return node
+}
+
+// checkInitialNodeBody reports each member of a one-ended `first` body that is
+// no annotation: InitialNodeMember ends in a RelationshipBody (SysML v2
+// 8.2.2.17.1), which owns annotations alone (8.2.2.2), so a statement or a
+// declaration written there belongs to nothing.
+func (p *Parser) checkInitialNodeBody(members []ast.Node) {
+	for _, member := range members {
+		switch n := memberNode(member).(type) {
+		case *ast.Comment, *ast.Documentation, *ast.TextualRepresentation, *ast.PrefixMetadata,
+			*ast.ErrorNode: // already reported where it was read
+			continue
+		case *ast.Usage:
+			if n.Kind == ast.UsageMetadata {
+				continue
+			}
+		}
+		p.error(member.Span(), "the body of a one-ended `first <node>` holds only annotations (comments, documentation, textual representations, metadata); write this member in the action body instead")
+	}
 }
 
 func (p *Parser) parseFinalNode(tok lexer.Token) ast.Node {
@@ -1261,9 +1283,11 @@ func (p *Parser) parseWhileLoopAction(tok lexer.Token) ast.Node {
 	condition := p.ParseExpression()
 
 	var body []ast.Node
+	var block source.Span
 	if p.atKeyword("action") {
 		body = p.parseActionBodyParameter()
 	} else {
+		open := p.peek().Span.Offset
 		if !p.at(lexer.LBrace) {
 			p.error(p.peek().Span, "expected '{' after while condition")
 			return &ast.ErrorNode{
@@ -1292,6 +1316,7 @@ func (p *Parser) parseWhileLoopAction(tok lexer.Token) ast.Node {
 		body = parsed.finish()
 
 		p.expect(lexer.RBrace, "expected '}' after while body")
+		block = p.spanFrom(open)
 	}
 
 	// A `while` loop may also carry an `until` clause, tested after each
@@ -1307,6 +1332,7 @@ func (p *Parser) parseWhileLoopAction(tok lexer.Token) ast.Node {
 		Condition: condition,
 		Until:     until,
 		Body:      body,
+		Block:     block,
 	}
 	node.NodeSpan = p.spanFrom(start)
 	return node
@@ -1320,8 +1346,10 @@ func (p *Parser) parseLoopAction(tok lexer.Token) ast.Node {
 	// '}', so the members following the loop stay with the enclosing body.
 	// Body can contain action declarations, succession, etc.
 	// Parse body as mixed content (declarations + behavioral statements)
+	open := p.peek().Span.Offset
 	_, braced := p.accept(lexer.LBrace)
 	var body []ast.Node
+	var block source.Span
 
 	// The unbraced body is an ActionBodyParameter: `loop action [<name>] { … }`.
 	bodyParameter := !braced && p.atKeyword("action")
@@ -1384,6 +1412,7 @@ func (p *Parser) parseLoopAction(tok lexer.Token) ast.Node {
 
 	if braced {
 		p.expect(lexer.RBrace, "expected '}' after loop body")
+		block = p.spanFrom(open)
 	}
 
 	// Parse optional 'until' condition
@@ -1406,6 +1435,7 @@ func (p *Parser) parseLoopAction(tok lexer.Token) ast.Node {
 		Kind:      ast.LoopUntil,
 		Condition: condition,
 		Body:      body,
+		Block:     block,
 	}
 	node.NodeSpan = p.spanFrom(start)
 	return node
@@ -1452,6 +1482,7 @@ func (p *Parser) parseForAction(tok lexer.Token) ast.Node {
 		node.NodeSpan = p.spanFrom(start)
 		return node
 	}
+	open := p.peek().Span.Offset
 	if _, ok := p.expect(lexer.LBrace, "expected '{' for for-loop body"); !ok {
 		en := &ast.ErrorNode{Message: "expected '{'"}
 		en.NodeSpan = p.spanFrom(start)
@@ -1505,12 +1536,14 @@ func (p *Parser) parseForAction(tok lexer.Token) ast.Node {
 	body = parsed.finish()
 
 	p.expect(lexer.RBrace, "expected '}'")
+	block := p.spanFrom(open)
 
 	// A `for` loop has no condition: iteration is driven by the collection, and
 	// the variable it binds each element to is a member of the loop's body scope.
 	node := &ast.WhileLoopActionNode{
 		Kind:                  ast.LoopFor,
 		Body:                  body,
+		Block:                 block,
 		Variable:              variable,
 		VariableRelationships: variableRels,
 		Collection:            collection,
