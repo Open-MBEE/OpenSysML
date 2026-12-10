@@ -751,6 +751,9 @@ type membership struct {
 
 type decoder struct {
 	graph *rdf.Graph
+	// spelledOutTyping is the body member whose typing is written `defined by`, where `:`
+	// would read back as the body's shorthand parameter.
+	spelledOutTyping string
 	// unrecordedLanguage is the grammar a graph recording none is written in; "" is SysML.
 	unrecordedLanguage string
 	// statedNames are the subjects whose sysml:qualifiedName the graph itself
@@ -4834,7 +4837,11 @@ func (d *decoder) relationshipWords(el *element, multPart string, skip ...ast.Re
 			text += multPart
 			placed = true
 		}
-		words = append(words, relationshipSyntax[kind], text)
+		syntax := relationshipSyntax[kind]
+		if kind == ast.RelTyping && el.iri == d.spelledOutTyping {
+			syntax = typedByKeyword(d.kerml(el))
+		}
+		words = append(words, syntax, text)
 	}
 	for i := 0; i < len(spelled); i++ {
 		c := spelled[i]

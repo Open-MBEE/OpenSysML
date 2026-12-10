@@ -1722,6 +1722,9 @@ func (r *Resolver) resolveBodyExpr(scope *symbols.Scope, v *ast.BodyExpr) {
 		r.resolveExpr(scope, p.Value)
 	}
 	inner := symbols.BodyExprScope(scope, v)
+	for i := range v.Params {
+		r.walkMembers(symbols.BodyParamScope(inner, &v.Params[i]), v.Params[i].Members)
+	}
 	r.walkMembers(inner, v.Members)
 	r.resolveExpr(inner, v.Result)
 }
