@@ -122,7 +122,7 @@ func (s *Server) renameTargetAt(name string, pos protocol.Position) (renameTarge
 // renameTargetHeld is renameTargetAt over the documents as held, a
 // symbols.NeedsHydration naming a recorded declaration.
 func (s *Server) renameTargetHeld(name string, pos protocol.Position) (renameTarget, source.Span, error) {
-	doc := s.ws.Document(name)
+	doc := s.held(name)
 	if doc == nil || doc.Scope == nil {
 		return renameTarget{}, source.Span{}, fmt.Errorf("no document %q", name)
 	}

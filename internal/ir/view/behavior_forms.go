@@ -200,14 +200,14 @@ func (r *Renderer) compoundCompartments(graph *lower.ActionGraph, node program.N
 			section(loopBodyKind, &stmt.Body)
 		case stmt.PostTested():
 			section(loopBodyKind, &stmt.Body)
-			expression("until condition", stmt.ConditionAt(), stmt.Condition)
+			expression("until condition", stmt.ConditionAt(), stmt.ConditionSyntax())
 		default:
-			expression("while condition", stmt.ConditionAt(), stmt.Condition)
+			expression("while condition", stmt.ConditionAt(), stmt.ConditionSyntax())
 			section(loopBodyKind, &stmt.Body)
-			expression("until condition", stmt.UntilAt(), stmt.Until)
+			expression("until condition", stmt.UntilAt(), stmt.UntilSyntax())
 		}
 	case lower.If:
-		expression("if condition", stmt.ConditionAt(), stmt.Condition)
+		expression("if condition", stmt.ConditionAt(), stmt.ConditionSyntax())
 		section(thenBodyKind, &stmt.Then)
 		section(elseBodyKind, stmt.Else)
 	}
@@ -286,23 +286,23 @@ func (r *Renderer) indentedStatementRows(doc string, statements []lower.Statemen
 			rows = append(rows, r.indentedStatementRows(doc, stmt.Steps(), indent)...)
 		case lower.Loop:
 			if stmt.PostTested() {
-				row("loop", r.declarationID(stmt.Node))
+				row("loop", r.declarationID(stmt.Declared()))
 				body(&stmt.Body)
 				if at := stmt.ConditionAt(); at.Written { // a `loop { }` written without `until` has none
-					row(joinNonEmpty("until", r.extentText(doc, at)), r.expressionID(stmt.Condition))
+					row(joinNonEmpty("until", r.extentText(doc, at)), r.expressionID(stmt.ConditionSyntax()))
 				}
 				continue
 			}
-			row(r.statementText(doc, stmt), r.declarationID(stmt.Node))
+			row(r.statementText(doc, stmt), r.declarationID(stmt.Declared()))
 			body(&stmt.Body)
 			if at := stmt.UntilAt(); at.Written {
-				row(joinNonEmpty("until", r.extentText(doc, at)), r.expressionID(stmt.Until))
+				row(joinNonEmpty("until", r.extentText(doc, at)), r.expressionID(stmt.UntilSyntax()))
 			}
 		case lower.If:
-			row(r.statementText(doc, stmt), r.declarationID(stmt.Node))
+			row(r.statementText(doc, stmt), r.declarationID(stmt.Declared()))
 			body(&stmt.Then)
 			if stmt.Else != nil {
-				row("else", r.declarationID(stmt.Else.Node))
+				row("else", r.declarationID(stmt.Else.Declared()))
 				body(stmt.Else)
 			}
 		default:
@@ -317,27 +317,27 @@ func (r *Renderer) indentedStatementRows(doc string, statements []lower.Statemen
 func (r *Renderer) statementID(statement lower.Statement) string {
 	switch stmt := statement.(type) {
 	case lower.Send:
-		return r.declarationID(stmt.Node)
+		return r.declarationID(stmt.Declared())
 	case lower.Assign:
-		return r.declarationID(stmt.Node)
+		return r.declarationID(stmt.Declared())
 	case lower.Effect:
-		return r.declarationID(stmt.Node)
+		return r.declarationID(stmt.Declared())
 	case lower.Declare:
-		return r.declarationID(stmt.Node)
+		return r.declarationID(stmt.Declared())
 	case lower.DeclareUsage:
-		if stmt.Node == nil {
+		if stmt.Declared() == nil {
 			return ""
 		}
-		return r.declarationID(stmt.Node)
+		return r.declarationID(stmt.Declared())
 	case lower.Unsupported:
-		return r.declarationID(stmt.Node)
+		return r.declarationID(stmt.Declared())
 	case lower.Assert:
-		if stmt.Node == nil {
+		if stmt.Declared() == nil {
 			return ""
 		}
-		return r.declarationID(stmt.Node)
+		return r.declarationID(stmt.Declared())
 	case lower.Return:
-		return r.expressionID(stmt.Value)
+		return r.expressionID(stmt.Syntax())
 	}
 	return ""
 }
