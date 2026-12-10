@@ -1,6 +1,7 @@
 package export
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
@@ -37,5 +38,36 @@ func TestAPIJSONMessageEventVariesInTime(t *testing.T) {
 				t.Errorf("%s.%s = %v, want %v", id, key, got, want)
 			}
 		}
+	}
+}
+
+// The implied redefinition of a message's event is required by checkFeatureParameterRedefinition, so the
+// conversion that includes implied relationships states it rather than refusing the document.
+func TestImpliedIncludedMessageEventRedefinitionNamesItsConstraint(t *testing.T) {
+	file := source.New("m.sysml", []byte(`package P {
+    item def Sig;
+    part def Vehicle {
+        part tank;
+        part engine;
+        message msg of Sig from tank to engine;
+    }
+}`))
+	_, records, err := ToRDFIncludingImplied(file, parser.New(file).ParseFile(), IDQualifiedName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := 0
+	for _, record := range records {
+		event := strings.HasSuffix(record.Element, "msg_pend0_impliedredefinition0") || strings.HasSuffix(record.Element, "msg_pend1_impliedredefinition0")
+		if record.Metaclass != "Redefinition" || !event {
+			continue
+		}
+		found++
+		if record.Constraint.Name != "checkFeatureParameterRedefinition" {
+			t.Errorf("%s: constraint %q, want checkFeatureParameterRedefinition", record.Element, record.Constraint.Name)
+		}
+	}
+	if found != 2 {
+		t.Errorf("%d implied event redefinitions recorded, want 2", found)
 	}
 }
