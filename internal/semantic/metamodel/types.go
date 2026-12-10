@@ -153,12 +153,6 @@ type LibraryMembershipResolver interface {
 	LibraryMember(membership Element) (*symbols.Symbol, bool)
 }
 
-// AnnotationStructure lists the Annotation relationships whose annotatedElement is the
-// element: the inverse an element filter needs to find metadata stated `about` it.
-type AnnotationStructure interface {
-	Annotations(Element) ([]Element, bool)
-}
-
 // TypeFeaturingStructure lists the TypeFeaturing relationships whose featureOfType is the
 // element and that it does not own, each a `featuring f by T;` declaration of its own.
 type TypeFeaturingStructure interface {

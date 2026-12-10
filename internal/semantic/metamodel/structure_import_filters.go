@@ -230,31 +230,13 @@ func (e *Evaluator) structureFilterImported(namespace Element, entries []importe
 	return kept, true
 }
 
-// structureIncludeAsMember is Package::includeAsMember (KerML 8.3.4.13.4): every
-// condition holds for element given the metadata annotating it.
+// structureIncludeAsMember is Package::includeAsMember (KerML 8.3.4.13.4) and
+// ViewUsage::includeAsExposed (SysML 8.3.26.11): every condition holds for element given its metadata.
 func (e *Evaluator) structureIncludeAsMember(element Element, conditions []Element) (bool, bool) {
 	metadata, ok := e.structureMetadataFeatures(element)
 	if !ok {
 		return false, false
 	}
-	return e.structureConditionsHold(element, conditions, metadata)
-}
-
-// structureOwnedAnnotationMetadata lists the metadata features of element's ownedAnnotations
-// (KerML 8.3.2.1): those it owns, and none an annotation states `about` it.
-func (e *Evaluator) structureOwnedAnnotationMetadata(element Element) ([]Element, bool) {
-	if symbol := e.structureLibrarySymbol(element); symbol != nil {
-		// A library element's own metadata is not in the structure.
-		if e.model == nil || len(e.model.AnnotatingMetadataOf(symbol)) != 0 {
-			return nil, false
-		}
-		return nil, true
-	}
-	return e.structureOwnedMetadataFeatures(element)
-}
-
-// structureConditionsHold reports that every filter condition holds for element given metadata.
-func (e *Evaluator) structureConditionsHold(element Element, conditions, metadata []Element) (bool, bool) {
 	for _, condition := range conditions {
 		value, ok := e.structureFilterBoolean(condition, element, metadata)
 		if !ok {
@@ -267,22 +249,17 @@ func (e *Evaluator) structureConditionsHold(element Element, conditions, metadat
 	return true, true
 }
 
-// structureMetadataFeatures lists the metadata features annotating element (KerML
-// 8.3.2.3.2): those it owns that state no annotation, and those annotations make about it.
+// structureMetadataFeatures lists the metadata features of element's ownedAnnotations
+// (KerML 8.3.2.1): those it owns, and none an annotation states `about` it.
 func (e *Evaluator) structureMetadataFeatures(element Element) ([]Element, bool) {
 	if symbol := e.structureLibrarySymbol(element); symbol != nil {
-		// A library element's own metadata is not in the structure; only an annotation
-		// the model states `about` it is.
+		// A library element's own metadata is not in the structure.
 		if e.model == nil || len(e.model.AnnotatingMetadataOf(symbol)) != 0 {
 			return nil, false
 		}
-		return e.structureAnnotatingMetadata(element, nil)
+		return nil, true
 	}
-	candidates, ok := e.structureOwnedMetadataFeatures(element)
-	if !ok {
-		return nil, false
-	}
-	return e.structureAnnotatingMetadata(element, candidates)
+	return e.structureOwnedMetadataFeatures(element)
 }
 
 // structureOwnedMetadataFeatures lists the metadata features element owns that annotate
@@ -322,33 +299,6 @@ func (e *Evaluator) structureOwnedMetadataFeatures(element Element) ([]Element, 
 		}
 	}
 	return candidates, true
-}
-
-// structureAnnotatingMetadata adds to candidates the metadata features annotating element
-// through an Annotation it does not own.
-func (e *Evaluator) structureAnnotatingMetadata(element Element, candidates []Element) ([]Element, bool) {
-	annotating, ok := e.options.Structure.(AnnotationStructure)
-	if !ok {
-		return nil, false
-	}
-	annotations, ok := annotating.Annotations(element)
-	if !ok {
-		return nil, false
-	}
-	for _, annotation := range annotations {
-		sources, ok := e.relationshipEndpoints(annotation, "annotatingElement")
-		if !ok || len(sources) != 1 || sources[0].Kind != ElementValue {
-			return nil, false
-		}
-		isMetadata, known := e.isMetaclass(sources[0].Element, "MetadataFeature")
-		if !known {
-			return nil, false
-		}
-		if isMetadata {
-			candidates = append(candidates, sources[0].Element)
-		}
-	}
-	return uniqueStructureElements(candidates, e.options.Structure), true
 }
 
 // structureOperandExpressions lists the expressions an operator expression binds its
