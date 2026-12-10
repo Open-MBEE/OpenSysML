@@ -330,6 +330,9 @@ func TestConstructorOfStructBindsItsExpressionFeatures(t *testing.T) {
 	}
 	src, got := analyze(`feature cs : CS = new CS(true, n);`)
 	assertOneConstructorDiag(t, src, got, "n", "sm of CS is typed by M; cannot bind a value of type N")
+	// A `bool` declares no type: what binds it is of its result's, Boolean.
+	src, got = analyze(`feature cs : CS = new CS(4, new M());`)
+	assertOneConstructorDiag(t, src, got, "4", "sc of CS expects Boolean, found Natural")
 }
 
 // An object-valued argument must conform to the feature's type, inherited through

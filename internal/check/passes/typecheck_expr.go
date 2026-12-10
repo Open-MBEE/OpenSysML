@@ -1201,6 +1201,10 @@ func (ec *exprChecker) checkFeatureBinding(scope *symbols.Scope, arg ast.Node, f
 	if ec.model.IsSelf(feature) {
 		want, wants = ec.model.PrimTypeOf(typ), []*symbols.Symbol{typ}
 	}
+	// An expression declaring no type (a KerML `bool`) takes a value of its result's type.
+	if result := ec.expressionResult(feature); result != nil && want == semantics.PrimUnknown && len(wants) == 0 {
+		want, wants = ec.model.PrimTypeOf(result), w8cMostSpecific(ec.model, ec.model.DeclaredFeatureTypes(result))
+	}
 	written, held := ec.argumentElements(scope, arg)
 	// A value with no scalar type (an object, a constructor) is checked by
 	// conformance against the feature's types whether or not those are scalar.
@@ -1229,6 +1233,20 @@ func (ec *exprChecker) checkFeatureBinding(scope *symbols.Scope, arg ast.Node, f
 			}
 		}
 	}
+}
+
+// expressionResult is the result parameter of the expression feature, its own or the one of what it
+// implicitly specializes (Boolean for a `bool`); nil for a feature that is no expression.
+func (ec *exprChecker) expressionResult(feature *symbols.Symbol) *symbols.Symbol {
+	if result := ec.model.ResultParameterOf(feature); result != nil {
+		return result
+	}
+	for _, base := range ec.model.ImplicitGenerals(feature) {
+		if result := ec.model.ResultParameterOf(base); result != nil {
+			return result
+		}
+	}
+	return nil
 }
 
 // checkObjectBinding checks one value a constructor argument binds, typed gots, against wants,
