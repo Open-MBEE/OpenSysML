@@ -87,13 +87,9 @@ func (f *identityFacts) record(subject rdf.Term, pkg, local string) {
 }
 
 // rootOf returns the qualified name of the document root qualifiedName sits
-// under — the first of its segments.
+// under (naming.Root).
 func rootOf(qualifiedName string) string {
-	segments := naming.Segments(qualifiedName)
-	if len(segments) > 0 {
-		return segments[0]
-	}
-	return qualifiedName
+	return naming.Root(qualifiedName)
 }
 
 // uuidLength is the length of a uuid as an id spells it.

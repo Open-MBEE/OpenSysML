@@ -107,17 +107,22 @@ func (m *Model) OwnedMemberships(sym *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
+// BodyScope is the scope holding the members sym's body declares: its own, or its statement's for
+// a node written as its statement (`action a while c { … }`).
+func BodyScope(sym *symbols.Symbol) *symbols.Scope {
+	if sym == nil || sym.Scope == nil {
+		return nil
+	}
+	if child := sym.Scope.ChildFor(nodeStatementOf(sym.Decl)); child != nil {
+		return child
+	}
+	return sym.Scope
+}
+
 // withBodyMemberships appends the membership of each member sym's body declares that is not yet in
 // seen, numbered from ordinal.
 func (m *Model) withBodyMemberships(sym *symbols.Symbol, out []*symbols.Symbol, ordinal int, seen map[*symbols.Symbol]bool) []*symbols.Symbol {
-	scope := sym.Scope
-	if statement := nodeStatementOf(sym.Decl); statement != nil {
-		// A node written as its statement (`action a while c { … }`) owns the
-		// members its statement's body declares.
-		if child := scope.ChildFor(statement); child != nil {
-			scope = child
-		}
-	}
+	scope := BodyScope(sym)
 	loop, body := loopStatementOf(sym) != nil, isLoopBody(sym)
 	scope.ForEachMember(func(member *symbols.Symbol) bool {
 		if (loop || body) && IsLoopVariable(member) == body && !isWrittenLoopBody(member) {

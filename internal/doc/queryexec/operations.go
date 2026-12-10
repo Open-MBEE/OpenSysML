@@ -57,19 +57,36 @@ func sourcesOf(count int, source valueSource) []valueSource {
 	return out
 }
 
-// ownedRows returns the rows a row owns: the members of an element's scope, or
-// the objects an object's features hold.
+// ownedRows returns the rows a row owns: the members of an element's scope and the statement
+// nodes the scope registers no symbol for, or the objects an object's features hold.
 func (e *executor) ownedRows(expression queryplan.Expression, row Value) ([]Value, error) {
 	if _, _, ok := row.Object(); ok {
 		return e.heldObjects(expression, row)
 	}
 	sym, _ := row.Element()
-	if sym.Scope == nil {
-		return nil, nil
+	nodes := e.context.Model.StatementNodes(sym)
+	owned := make([]*symbols.Symbol, 0, len(nodes))
+	scopes := []*symbols.Scope{sym.Scope}
+	if body := semantics.BodyScope(sym); body != sym.Scope {
+		// A node written as its statement keeps its `#` prefixes in its own scope, ahead of its statement's.
+		scopes = append(scopes, body)
 	}
-	members := sym.Scope.AllMembers()
-	out := make([]Value, 0, len(members))
-	for _, member := range members {
+	for _, scope := range scopes {
+		for _, member := range scope.AllMembers() {
+			// A loop shares its scope with its body: the loop owns the variable declared there, the body the rest.
+			if owner := e.context.Model.StatementOwner(member); owner != nil && owner != sym {
+				continue
+			}
+			owned = append(owned, member)
+		}
+	}
+	if len(nodes) > 0 {
+		// A statement node stands where its statement is written among the body's declared members.
+		owned = append(owned, nodes...)
+		sort.SliceStable(owned, func(i, j int) bool { return owned[i].DeclSpan.Offset < owned[j].DeclSpan.Offset })
+	}
+	out := make([]Value, 0, len(owned))
+	for _, member := range owned {
 		out = append(out, ElementValue(member))
 	}
 	return out, nil
@@ -102,13 +119,16 @@ func (e *executor) relationshipsArgument(expression queryplan.Expression) (bool,
 	return e.booleanArgument(expression, "relationships")
 }
 
-// ownerRow returns the row owning a row: the owner of an element's scope, or the
-// object holding an object.
+// ownerRow returns the row owning a row: the statement node owning an element or the owner of
+// its scope, or the object holding an object.
 func (e *executor) ownerRow(row Value) (Value, bool) {
 	if _, _, ok := row.Object(); ok {
 		return e.objectOwner(row)
 	}
 	sym, _ := row.Element()
+	if owner := e.context.Model.StatementOwner(sym); owner != nil {
+		return ElementValue(owner), true
+	}
 	if sym.OwnerScope == nil {
 		return Value{}, false
 	}

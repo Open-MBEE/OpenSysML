@@ -125,6 +125,12 @@ func AnnotationScope(sym *symbols.Symbol) *symbols.Scope {
 	return sym.OwnerScope
 }
 
+// WritesOwnAnnotations reports whether the annotations sym's declaration writes are sym's:
+// a loop's variable and body are keyed by the loop, whose annotations are the loop's alone.
+func WritesOwnAnnotations(sym *symbols.Symbol) bool {
+	return !IsLoopVariable(sym) && !isLoopBody(sym)
+}
+
 // MetadataAnnotationsOf returns the metadata features annotating a declaration,
 // in declaration order. `@A about x` annotates other elements, so it is not one.
 func MetadataAnnotationsOf(decl ast.Node) []MetadataAnnotation {

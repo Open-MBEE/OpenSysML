@@ -91,8 +91,13 @@ func positionalIdentities(docs []Document, res *resolve.Resolver, model *semanti
 	positional := make(map[*symbols.Symbol]string)
 	byPositional := make(map[string]*symbols.Symbol)
 	candidates := make(map[string]map[*symbols.Symbol]bool)
+	// A model of several documents names each one's unnamed roots under it.
+	build := Build
+	if len(docs) > 1 {
+		build = BuildInModel
+	}
 	for _, doc := range docs {
-		positionalCandidatesOf(doc, res, model, resolveDocs, identifies, candidates)
+		positionalCandidatesOf(doc, build, res, model, resolveDocs, identifies, candidates)
 	}
 	for _, candidate := range acceptedPositional(candidates) {
 		sym := candidate.sym
@@ -118,14 +123,14 @@ type positionalCandidate struct {
 
 // positionalCandidatesOf records, under each name the document derives, the
 // symbols claiming it.
-func positionalCandidatesOf(doc Document, res *resolve.Resolver, model *semantics.Model, resolveDocs bool, identifies func(*symbols.Symbol) bool, candidates map[string]map[*symbols.Symbol]bool) {
+func positionalCandidatesOf(doc Document, build func(*source.SourceFile, *ast.RootNamespace, *semantics.Model, *identity.Table) (*Table, error), res *resolve.Resolver, model *semantics.Model, resolveDocs bool, identifies func(*symbols.Symbol) bool, candidates map[string]map[*symbols.Symbol]bool) {
 	if doc.File == nil || doc.Root == nil || doc.Scope == nil {
 		return
 	}
 	if resolveDocs {
 		res.ResolveDocument(doc.File.Name(), doc.Root)
 	}
-	names, err := Build(doc.File, doc.Root, model, identity.BuildDeclared(model, res, doc.Scope))
+	names, err := build(doc.File, doc.Root, model, identity.BuildDeclared(model, res, doc.Scope))
 	if err != nil {
 		return
 	}
