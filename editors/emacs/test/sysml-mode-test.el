@@ -765,6 +765,45 @@ part p;
                     mode "part p; // one two\n// - three four five six seven eight nine\n" 2 24)
                    "part p; // one two\n// - three four five six\n//   seven eight nine\n"))))
 
+(ert-deftest sysml-mode-keeps-the-indentation-of-a-nested-item-set-flush-right ()
+  "Setting a nested list item flush right or centred keeps its mark indented."
+  (dolist (mode '(sysml-mode kerml-mode))
+    (dolist (case '(("// - top item\n//   - nested one two three four five six seven eight nine ten\n"
+                     2 30
+                     "// - top item\n//   -    nested one two three\n//         four five six seven\n//              eight nine ten\n")
+                    ("part p; //   - nested one two three four five six seven eight nine ten\n"
+                     1 30
+                     "part p; //   -  nested one two\n        //     three four five\n        //     six seven eight\n        //            nine ten\n")
+                    ("/*\n * - top item\n *   - nested one two three four five six seven eight nine ten\n */\n"
+                     3 30
+                     "/*\n * - top item\n *   -    nested one two three\n *         four five six seven\n *              eight nine ten\n */\n")))
+      (pcase-let ((`(,text ,line ,column ,right) case))
+        (should (equal (sysml-test--filled-in mode text line column 'right) right))
+        (dolist (justify '(right center))
+          (let ((filled (sysml-test--filled-in mode text line column justify)))
+            (should (string-match-p "\\(?://\\| \\*\\)   - " filled))
+            ;; Filled again, the item is the same.
+            (should (equal (sysml-test--filled-in mode filled line column justify)
+                           filled))))))))
+
+(ert-deftest sysml-mode-justifies-a-later-comment-paragraph-after-its-star ()
+  "Justifying a paragraph below the first of a `/* */' comment keeps its ` *'."
+  (dolist (mode '(sysml-mode kerml-mode))
+    (let ((text (concat "/*\n * intro\n *\n"
+                        " * second paragraph one two three four five six seven eight nine ten\n"
+                        " */\n")))
+      (should (equal (sysml-test--filled-in mode text 4 30 'right)
+                     (concat "/*\n * intro\n *\n"
+                             " *    second paragraph one two\n"
+                             " *   three four five six seven\n"
+                             " *              eight nine ten\n"
+                             " */\n")))
+      (dolist (justify '(right center full))
+        (let ((filled (sysml-test--filled-in mode text 4 30 justify)))
+          (dolist (line (split-string filled "\n" t))
+            (should (string-match-p "\\`\\(?:/\\*\\| \\*\\)" line)))
+          (should (equal (sysml-test--filled-in mode filled 4 30 justify) filled)))))))
+
 (ert-deftest sysml-mode-justifies-line-notes-after-their-marker ()
   "Justifying a note alone on its line keeps its `//' and the space after it."
   (dolist (mode '(sysml-mode kerml-mode))
