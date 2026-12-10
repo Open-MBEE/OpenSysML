@@ -5358,7 +5358,7 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 			return "", err
 		}
 		spelled := d.spelledName(owner)
-		written := relativeName(spelled, referenceScope(spelled, owner.qname, el.qname, el.scope))
+		written := d.unshadowedName(spelled, referenceScope(spelled, owner.qname, el.qname, el.scope))
 		return qualifiedNameText(written) + "::" + nameText(name), nil
 	}
 	target, err := d.referencedElement(term.Value)
@@ -5388,6 +5388,23 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 		}
 	}
 	return qualifiedNameText(written), nil
+}
+
+// unshadowedName is the shortest spelling of qname relative to scope whose first segment no namespace
+// nearer to scope declares for another element, so the name written there still reaches qname.
+func (d *decoder) unshadowedName(qname, scope string) string {
+	parts := naming.Segments(qname)
+	scopeParts := naming.Segments(scope)
+	for n := len(naming.Segments(qname)) - len(naming.Segments(relativeName(qname, scope))); n > 0; n-- {
+		shadowed := false
+		for i := len(scopeParts); i > n && !shadowed; i-- {
+			_, shadowed = d.declaredName(strings.Join(append(slices.Clone(scopeParts[:i]), parts[n]), "::"))
+		}
+		if !shadowed {
+			return strings.Join(parts[n:], "::")
+		}
+	}
+	return qname
 }
 
 // bodyLocalName is the declared name of a feature an expression body declares,

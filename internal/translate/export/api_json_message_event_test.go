@@ -124,3 +124,47 @@ func TestRedefinitionOfAGeneralMessagesEventLinksTheStatedEvent(t *testing.T) {
 		}
 	}
 }
+
+// A redefinition naming the event of an outer message is written past a nearer message of the same name, so
+// the notation read back still reaches the outer message's event.
+func TestRedefinitionOfAShadowedMessagesEventIsWrittenPastTheNearerMessage(t *testing.T) {
+	const redefinition, want = "K__Sys__Inner__r__se_rd0", "K__Sys__base_pend0"
+	redefined := func(graph *rdf.Graph) string {
+		t.Helper()
+		for _, subject := range graph.Subjects() {
+			if rdf.LocalName(subject.Value) == redefinition {
+				if target, ok := graph.Object(subject, rdf.SysML+"redefinedFeature"); ok {
+					return rdf.LocalName(target.Value)
+				}
+			}
+		}
+		t.Fatalf("no redefinition %s", redefinition)
+		return ""
+	}
+	graph := graphOfNotation(t, `package K {
+	item def Sig;
+	part def Sys {
+		part a; part b;
+		message base of Sig from a to b;
+		part def Inner {
+			part c; part d;
+			message base of Sig from c to d;
+			message r :> Sys::base { in event occurrence se :>> Sys::base::sourceEvent; }
+		}
+	}
+}`)
+	if got := redefined(graph); got != want {
+		t.Fatalf("%s redefines %s, want %s", redefinition, got, want)
+	}
+	bare := rdf.NewGraphOf(append([]rdf.Triple(nil), graph.Triples()...), graph.Prefixes)
+	bare.RewriteTriples(func(tr *rdf.Triple) bool {
+		return tr.Predicate.Value != rdf.OpenSysML+xSourceText && tr.Predicate.Value != rdf.OpenSysML+xSourceTail
+	})
+	notation, err := ToSysML(bare)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := redefined(graphOfNotation(t, string(notation))); got != want {
+		t.Errorf("read back, %s redefines %s, want %s:\n%s", redefinition, got, want, notation)
+	}
+}
