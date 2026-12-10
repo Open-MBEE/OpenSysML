@@ -771,9 +771,11 @@ type decoder struct {
 	// the member each one owns.
 	memberships      map[string]membership
 	owningMembership map[string]membership
-	nodeMemberships  map[string]membership
-	nodeMembership   map[string]bool
-	expressionNodes  map[string]bool
+	// rootMemberships is the root each membership a document wrapper would mint owns, by its IRI.
+	rootMemberships map[string]rdf.Term
+	nodeMemberships map[string]membership
+	nodeMembership  map[string]bool
+	expressionNodes map[string]bool
 	// openBodyMembers are the expression-body members being written, by IRI.
 	openBodyMembers      map[string]bool
 	featureValues        map[string]rdf.Term
@@ -3865,6 +3867,9 @@ func (d *decoder) importedName(el *element) (string, error) {
 	if m, ok := d.memberships[term.Value]; ok {
 		return d.referenceName(rdf.IRI(m.member), el)
 	}
+	if root, ok := d.rootOfMembership(term); ok {
+		return d.referenceName(root, el)
+	}
 	if lib, ok := sharedLibraryIndex().catalog.OwningMembership(rdf.LocalName(term.Value)); ok {
 		return d.referenceName(rdf.ElementIRIForID(lib.ID), el)
 	}
@@ -3873,6 +3878,25 @@ func (d *decoder) importedName(el *element) (string, error) {
 		return d.referenceName(rdf.String(alias.Owner.FQN+"::"+alias.Symbol.Name), el)
 	}
 	return d.referenceName(term, el)
+}
+
+// rootOfMembership is the root a membership of its document's root Namespace owns. The graph leaves
+// that membership out, so its id is the one the wrapper mints for the root (rootWrappers).
+func (d *decoder) rootOfMembership(membership rdf.Term) (rdf.Term, bool) {
+	if d.rootMemberships == nil {
+		d.rootMemberships = map[string]rdf.Term{}
+		roots := unownedElements(d.graph)
+		sort.SliceStable(roots, func(i, j int) bool {
+			return intOf(d.graph, roots[i], rdf.OpenSysML+xMemberIndex) < intOf(d.graph, roots[j], rdf.OpenSysML+xMemberIndex)
+		})
+		for _, w := range rootWrappers(d.graph, roots) {
+			for i, root := range w.roots {
+				d.rootMemberships[w.memberships[i].Value] = root
+			}
+		}
+	}
+	root, ok := d.rootMemberships[membership.Value]
+	return root, ok
 }
 
 func (d *decoder) aliasHead(el *element) (string, error) {
