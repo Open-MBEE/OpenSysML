@@ -34,7 +34,7 @@ func (m *Model) computeImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbo
 	var out []*symbols.Symbol
 	fqn := m.nestedSubsettingFQN(sym)
 	// The rule names the library's feature, whatever a model namespace of its package's name declares.
-	for _, name := range []string{fqn, m.ownedPerformanceFQN(sym, fqn), m.viewSubpartFQN(sym), portionSuboccurrenceFQN(fqn)} {
+	for _, name := range []string{fqn, m.ownedPerformanceFQN(sym, fqn), m.viewSubpartFQN(sym), PortionSuboccurrenceFQN(fqn)} {
 		if name == "" {
 			continue
 		}
@@ -45,9 +45,9 @@ func (m *Model) computeImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbo
 	return out
 }
 
-// portionSuboccurrenceFQN is `suboccurrences` beside the `timeSlices` or `snapshots` of a composite
+// PortionSuboccurrenceFQN is `suboccurrences` beside the `timeSlices` or `snapshots` of a composite
 // portion, which neither subsets (SysML 8.3.9 checkOccurrenceUsageSuboccurrenceSpecialization).
-func portionSuboccurrenceFQN(fqn string) string {
+func PortionSuboccurrenceFQN(fqn string) string {
 	if fqn == "Occurrences::Occurrence::timeSlices" || fqn == "Occurrences::Occurrence::snapshots" {
 		return "Occurrences::Occurrence::suboccurrences"
 	}

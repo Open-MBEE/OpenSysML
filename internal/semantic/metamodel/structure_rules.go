@@ -5336,6 +5336,9 @@ func (e *Evaluator) structureImpliedBaseFQNs(element Element) ([]string, bool) {
 	if nested != "" {
 		impliedBases = append(impliedBases, nested)
 	}
+	if suboccurrences := semantics.PortionSuboccurrenceFQN(nested); suboccurrences != "" {
+		impliedBases = append(impliedBases, suboccurrences)
+	}
 	return impliedBases, true
 }
 
