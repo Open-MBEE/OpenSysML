@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -50,7 +51,7 @@ func TestOpenOfIndexedTextKeepsTheIndex(t *testing.T) {
 func TestOpenOfRecordedTextHydrates(t *testing.T) {
 	cache, _ := recordCache(t)
 	ws := NewWorkspace(WithRecordCache(cache))
-	ws.SetOnDiskAll([]Input{{Name: "base.sysml", Content: hydrateBase}, {Name: "user.sysml", Content: hydrateUser}})
+	ws.SetOnDiskAll(context.Background(), []Input{{Name: "base.sysml", Content: hydrateBase}, {Name: "user.sysml", Content: hydrateUser}})
 	if !ws.Recorded("base.sysml") {
 		t.Fatal("base.sysml is not held as its record on a warm cache")
 	}
@@ -71,7 +72,7 @@ func TestSetOnDiskAllHoldsClosedFilesAsOneBatch(t *testing.T) {
 	ws.Diagnostics("b.sysml")
 	gen := ws.Generation()
 
-	ws.SetOnDiskAll([]Input{
+	ws.SetOnDiskAll(context.Background(), []Input{
 		{Name: "a.sysml", Content: []byte("package A { part def X; }")},
 		{Name: "b.sysml", Content: []byte("package Disk { part def D; }")},
 		{Name: "c.sysml", Content: []byte("package C { private import A::*; part x : X; }")},
@@ -112,7 +113,7 @@ func TestSetOnDiskAllKeepsTheHeldKind(t *testing.T) {
 		t.Fatalf("kind after close = %v, want SysML", kind)
 	}
 
-	ws.SetOnDiskAll([]Input{{Name: "model.json", Content: []byte("package P { part def Y; }")}})
+	ws.SetOnDiskAll(context.Background(), []Input{{Name: "model.json", Content: []byte("package P { part def Y; }")}})
 	doc := ws.Document("model.json")
 	if doc.Kind() != source.KindSysML {
 		t.Errorf("kind after the disk batch = %v, want SysML", doc.Kind())
@@ -161,7 +162,7 @@ func TestSetOnDiskAllRecordsFollowTheLibraryVersion(t *testing.T) {
 	}
 
 	same := NewWorkspace(WithRecordCache(cache))
-	same.SetOnDiskAll([]Input{{Name: "user.sysml", Content: user}, {Name: "copy.kerml", Content: lib.Content}})
+	same.SetOnDiskAll(context.Background(), []Input{{Name: "user.sysml", Content: user}, {Name: "copy.kerml", Content: lib.Content}})
 	if got := same.StandsInFor("copy.kerml"); got != scalarValues {
 		t.Fatalf("StandsInFor(copy) = %q, want %q", got, scalarValues)
 	}
@@ -177,7 +178,7 @@ func TestSetOnDiskAllRecordsFollowTheLibraryVersion(t *testing.T) {
 		t.Fatal("Real is not declared where expected")
 	}
 	ws := NewWorkspace(WithRecordCache(cache))
-	ws.SetOnDiskAll([]Input{{Name: "user.sysml", Content: user}, {Name: "copy.kerml", Content: []byte(edited)}})
+	ws.SetOnDiskAll(context.Background(), []Input{{Name: "user.sysml", Content: user}, {Name: "copy.kerml", Content: []byte(edited)}})
 	if got := ws.StandsInFor("copy.kerml"); got != scalarValues {
 		t.Fatalf("StandsInFor(edited copy) = %q, want %q", got, scalarValues)
 	}
@@ -189,5 +190,70 @@ func TestSetOnDiskAllRecordsFollowTheLibraryVersion(t *testing.T) {
 	}
 	if doc := ws.Document("user.sysml"); doc == nil || doc.AST == nil {
 		t.Error("user.sysml was not parsed in the record's place")
+	}
+}
+
+// A disk batch whose context has ended neither indexes nor records its files:
+// whoever asked for them is gone.
+func TestSetOnDiskAllStopsOnceItsContextEnds(t *testing.T) {
+	ws := NewWorkspace()
+	gen := ws.Generation()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	ws.SetOnDiskAll(ctx, []Input{{Name: "a.sysml", Content: []byte("package A { part def X; }")}})
+	if doc := ws.Document("a.sysml"); doc != nil {
+		t.Errorf("a.sysml was indexed by a batch whose context had ended")
+	}
+	if _, ok := ws.OnDisk("a.sysml"); ok {
+		t.Errorf("a.sysml was recorded by a batch whose context had ended")
+	}
+	if ws.Generation() != gen {
+		t.Errorf("the batch moved the generation from %d to %d, want it left alone", gen, ws.Generation())
+	}
+}
+
+// endsAfter is a context that ends once Err has been asked a number of times.
+type endsAfter struct {
+	context.Context
+	asks int
+}
+
+func (c *endsAfter) Err() error {
+	if c.asks == 0 {
+		return context.Canceled
+	}
+	c.asks--
+	return nil
+}
+
+// A batch whose context ends while it installs keeps what is already in, as
+// consistent as a whole batch leaves it, and installs nothing more.
+func TestCommitBatchStopsWhereItsContextEnds(t *testing.T) {
+	ws := NewWorkspace()
+	inputs := []Input{
+		{Name: "a.sysml", Content: []byte("package A { part def X; }")},
+		{Name: "b.sysml", Content: []byte("package B { private import A::*; part x : X; }")},
+		{Name: "c.sysml", Content: []byte("package C { part def Y; }")},
+	}
+	was := ws.reserveBatch(inputs)
+	docs := make([]batchDoc, len(inputs))
+	for i, in := range inputs {
+		docs[i] = batchDoc{doc: newDocument(in.Name, in.Content, in.Version, in.Kind)}
+	}
+	gen := ws.Generation()
+	ws.commitBatch(&endsAfter{Context: context.Background(), asks: 2}, was, docs, false)
+
+	if ws.Generation() != gen+1 {
+		t.Errorf("the batch moved the generation from %d to %d, want one step", gen, ws.Generation())
+	}
+	if diags := ws.Diagnostics("b.sysml"); len(diags) != 0 {
+		t.Errorf("b.sysml reports %v, want A::X resolved from the documents installed", messagesOf(diags))
+	}
+	if doc := ws.Document("c.sysml"); doc != nil {
+		t.Error("c.sysml was installed after the batch's context ended")
+	}
+	if syms := ws.LookupQualified("C::Y"); len(syms) != 0 {
+		t.Errorf("C::Y = %d symbols, want none", len(syms))
 	}
 }

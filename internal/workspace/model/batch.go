@@ -2,6 +2,7 @@ package model
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"runtime"
@@ -64,7 +65,7 @@ func (w *Workspace) SetWorkers(n int) error {
 // the documents opened (see libs.Provenance); the others, and the records that
 // do not hold, are parsed.
 func (w *Workspace) OpenAll(inputs []Input) {
-	w.installBatch(inputs, true)
+	w.installBatch(context.Background(), inputs, true)
 }
 
 // SetOnDiskAll is SetOnDisk over the inputs as one batch: the files' content is
@@ -72,8 +73,11 @@ func (w *Workspace) OpenAll(inputs []Input) {
 // workers, added to the index in order and wildcard imports expanded once, as
 // OpenAll does; an open buffer stays authoritative. Version is each file's
 // document version, zero as SetOnDisk gives it.
-func (w *Workspace) SetOnDiskAll(inputs []Input) {
-	w.installBatch(w.recordOnDisk(inputs), false)
+func (w *Workspace) SetOnDiskAll(ctx context.Context, inputs []Input) {
+	if ctx.Err() != nil {
+		return
+	}
+	w.installBatch(ctx, w.recordOnDisk(inputs), false)
 }
 
 // recordOnDisk records each input's content as its file's, and returns the
@@ -96,8 +100,8 @@ func (w *Workspace) recordOnDisk(inputs []Input) []Input {
 }
 
 // installBatch parses the inputs on the workers and installs them as one batch,
-// marking them open when open says so.
-func (w *Workspace) installBatch(inputs []Input, open bool) {
+// open when open says so; once ctx ends nothing more is parsed or installed.
+func (w *Workspace) installBatch(ctx context.Context, inputs []Input, open bool) {
 	if len(inputs) == 0 {
 		return
 	}
@@ -105,6 +109,9 @@ func (w *Workspace) installBatch(inputs []Input, open bool) {
 	recs, keys := w.cachedRecords(inputs)
 	docs := make([]batchDoc, len(inputs))
 	ParallelFor(w.Workers(), len(inputs), func(i int) {
+		if ctx.Err() != nil {
+			return
+		}
 		in := inputs[i]
 		if rec := recs[i]; rec != nil {
 			if scope, err := symbols.BuildRecorded(rec.Scope, rec.Name); err == nil {
@@ -114,7 +121,10 @@ func (w *Workspace) installBatch(inputs []Input, open bool) {
 		}
 		docs[i] = batchDoc{doc: newDocument(in.Name, bytes.Clone(in.Content), in.Version, in.Kind)}
 	})
-	w.commitBatch(was, docs, open)
+	if ctx.Err() != nil {
+		return
+	}
+	w.commitBatch(ctx, was, docs, open)
 }
 
 // batchDoc is one document a batch installs: parsed, or built from its record,
@@ -186,11 +196,15 @@ func (w *Workspace) reserveBatch(inputs []Input) map[string]uint64 {
 // commitBatch installs the parsed and recorded documents whose name is as the
 // batch reserved it; a name changed since keeps its newer state. A record whose
 // provenance or key does not hold once the batch is in is parsed in its place.
-func (w *Workspace) commitBatch(was map[string]uint64, docs []batchDoc, open bool) {
+func (w *Workspace) commitBatch(ctx context.Context, was map[string]uint64, docs []batchDoc, open bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	var installed, recorded []string
 	for _, d := range docs {
+		if ctx.Err() != nil {
+			// What is in stays, finished below as a whole batch is.
+			break
+		}
 		name := d.name()
 		if w.changes[name] != was[name] {
 			continue
