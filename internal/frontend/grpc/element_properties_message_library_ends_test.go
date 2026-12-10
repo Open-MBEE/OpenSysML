@@ -1,10 +1,13 @@
 package grpc
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
+
+	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 )
 
 const messageLibraryEndsModel = `package P {
@@ -492,5 +495,42 @@ func TestElementPropertiesAMessageBodyParameterRedefinesByPosition(t *testing.T)
 		if got := impliedRedefinedFeatures(r, "K__Sys__"+id); !slices.Equal(got, want) {
 			t.Errorf("%s redefines %v, want %v", id, got, want)
 		}
+	}
+}
+
+// A flow parameter redefining a general's parameter by position hides it from what the flow inherits and
+// takes its type when it declares none, as a calculation's parameter does.
+func TestSymbolAFlowParameterRedefiningByPositionMasksAndTakesTheType(t *testing.T) {
+	r := parseForElementProperties(t, `package K {
+		occurrence def Occ;
+		flow def FT :> Flows::Message { in event occurrence s : Occ :>> sourceEvent; }
+		flow def FU :> FT { in event occurrence u; }
+	}`)
+	symbol := func(id string) *pb.SymbolInfo {
+		t.Helper()
+		resp, err := r.srv.GetSymbol(context.Background(), &pb.GetSymbolRequest{ModelHash: r.hash, SymbolId: id})
+		if err != nil || resp.Symbol == nil {
+			t.Fatalf("GetSymbol(%s): %v %s", id, err, resp.GetError())
+		}
+		return resp.Symbol
+	}
+	for _, member := range symbol("K::FU").GetMembers() {
+		if member.GetInherited() && member.GetName() == "s" {
+			t.Errorf("FU inherits %s from %s, which its own u redefines by position", member.GetId(), member.GetInheritedFrom())
+		}
+	}
+	var types []string
+	for _, ref := range symbol("K::FU::u").GetTypeInfo().GetTypes() {
+		types = append(types, ref.GetId())
+	}
+	if !slices.Equal(types, []string{"K::Occ"}) {
+		t.Errorf("FU::u types %v, want K::Occ", types)
+	}
+	r.implied = true
+	if got := elementNames(r.property("K__FU", "inheritedFeature").Values); slices.Contains(got, "K::FT::s") {
+		t.Errorf("FU.inheritedFeature holds K::FT::s, which its own u redefines by position")
+	}
+	if got := elementNames(r.property("K__FU__u", "type").Values); !slices.Equal(got, []string{"K::Occ"}) {
+		t.Errorf("FU::u type %v, want K::Occ", got)
 	}
 }
