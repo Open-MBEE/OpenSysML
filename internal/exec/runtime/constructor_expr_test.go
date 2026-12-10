@@ -224,6 +224,15 @@ package Demo {
 	part def HN { attribute v : NS; }
 	part def HB { attribute v : Both; }
 	part def PD { attribute w : AS = arr; }
+	attribute def A3 :> Array { :>> dimensions = 3; }
+	attribute def A22 :> Array { :>> dimensions = (2, 2); }
+	attribute def Tag;
+	attribute def I3 intersects A3, Array;
+	attribute def I22 intersects A22, Array;
+	attribute def IT intersects A22, Tag;
+	part def H3 { attribute v : I3; }
+	part def H22 { attribute v : I22; }
+	part def HT { attribute v : IT; }
 	attribute arr : Array { :>> elements = (1, 2, 3, 4); :>> dimensions = (2, 2); }
 	attribute flag : Boolean = true;
 }`)
@@ -237,12 +246,16 @@ package Demo {
 		{`new HW(arr).v`, array},
 		{`new PD().w`, array},
 		{`new HA("s").v`, `"s"`},
+		{`new H22(arr).v`, array},
 	} {
 		if got, err := evalIn(t, ctx, scope, c.expr); err != nil || FormatValue(got) != c.want {
 			t.Errorf("%s = %s, %v, want %s", c.expr, FormatValue(got), err, c.want)
 		}
 	}
-	for _, c := range []struct{ expr, typ string }{{`new HN(arr)`, "NS"}, {`new HB(arr)`, "Both"}} {
+	// An intersection takes only an array every type it intersects takes, shape included.
+	for _, c := range []struct{ expr, typ string }{
+		{`new HN(arr)`, "NS"}, {`new HB(arr)`, "Both"}, {`new H3(arr)`, "A3: it declares dimensions = 3"}, {`new HT(arr)`, "IT"},
+	} {
 		want := "type mismatch: cannot write " + array + " (array) to a feature typed by " + c.typ
 		if _, err := evalIn(t, ctx, scope, c.expr); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: got %v, want an error containing %q", c.expr, err, want)
@@ -389,6 +402,21 @@ package Demo {
 	} {
 		if _, err := evalIn(t, ctx, scope, c.expr); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want an error containing %q", c.expr, err, c.want)
+		}
+	}
+}
+
+// Types that intersect and subtract one another through a cycle are read once each.
+func TestMutuallyComposedTypesClassifyWithoutRecurring(t *testing.T) {
+	ctx := libraryContextOver(t, `
+package Demo {
+	part def A intersects V, D; part def B unions A, C; part def C differences D, V;
+	part def D intersects C, V differences A, C; part def V :> B;
+}`)
+	scope := lookupOne(t, ctx.model.resolver.Index(), "Demo").Scope
+	for _, expr := range []string{`new V() @ A`, `new V() @ B`, `new V() @ C`, `new V() @ D`} {
+		if got, err := evalIn(t, ctx, scope, expr); err != nil || FormatValue(got) != "false" {
+			t.Errorf("%s = %s, %v, want false", expr, FormatValue(got), err)
 		}
 	}
 }

@@ -625,14 +625,15 @@ func isStructuredValue(value *Value) bool {
 // structuredConformsComposed judges a structured value against a declared type and,
 // where that refuses it, against a union as its composition classifies (KerML 1.1 §7.3.2.7,
 // §8.4.3): any type it unions and every type it intersects must hold the value, and of the
-// types it differences only the first.
+// types it differences only the first. A value the declared type holds must still be held
+// by every type it intersects, whose shape the intersection does not restate.
 // composing holds the types being read, so a composition naming itself does not recur.
 func (ctx *Context) structuredConformsComposed(
 	scope *symbols.Scope, value Value, declared *symbols.Symbol, how admission, composing map[*symbols.Symbol]bool,
 ) (bool, string, error) {
 	ok, refusal, err := ctx.structuredConforms(scope, value, declared, how)
-	unions := ctx.model.semantics.UnioningTypes(declared)
-	if ok || err != nil || len(unions) == 0 || composing[declared] {
+	unions, intersects := ctx.model.semantics.UnioningTypes(declared), ctx.model.semantics.IntersectingTypes(declared)
+	if err != nil || composing[declared] || (ok && len(intersects) == 0) || (!ok && len(unions) == 0) {
 		return ok, refusal, err
 	}
 	if composing == nil {
@@ -640,10 +641,17 @@ func (ctx *Context) structuredConformsComposed(
 	}
 	composing[declared] = true
 	defer delete(composing, declared)
-	for _, required := range ctx.model.semantics.IntersectingTypes(declared) {
-		if held, _, err := ctx.structuredConformsComposed(scope, value, required, how, composing); !held || err != nil {
+	// An intersection conforms to each type it intersects, so each must hold the value itself.
+	for _, required := range intersects {
+		if held, operandRefusal, err := ctx.structuredConformsComposed(scope, value, required, how, composing); !held || err != nil {
+			if refusal == "" {
+				refusal = operandRefusal
+			}
 			return false, refusal, err
 		}
+	}
+	if ok {
+		return true, "", nil
 	}
 	for i, operand := range ctx.model.semantics.DifferencingTypes(declared) {
 		// The first differenced type must hold the value and none of the rest may.
