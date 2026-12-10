@@ -7,18 +7,18 @@
 # Kept in one file so the release under comparison cannot drift between them.
 # The tag names the release; the commit is what every fetch verifies, because a
 # tag is a mutable ref and the baselines record content. Change them together.
-PILOT_TAG="${PILOT_TAG:-2026-09.1}"
-PILOT_COMMIT="${PILOT_COMMIT:-d81b2ad5016f2e2d3d4364b3d06d01d8bb12a896}"
+PILOT_TAG="${PILOT_TAG:-2026-10}"
+PILOT_COMMIT="${PILOT_COMMIT:-82d26f18a72569263f1971e1156c0f5f100e0b05}"
 PILOT_REPO="${PILOT_REPO:-https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation.git}"
-PILOT_ARTIFACT_VERSION="${PILOT_ARTIFACT_VERSION:-0.63.1}"
+PILOT_ARTIFACT_VERSION="${PILOT_ARTIFACT_VERSION:-0.64.0}"
 # The Java feature release a baseline holding the pilot's export is recorded under, the one
 # the workflows install: the pilot's output is not the same under every JVM.
 PILOT_JAVA="${PILOT_JAVA:-21}"
 
 # SHA-256 of the release's kernel jar and (as pilot_tree_sha256) of the library beside it: a
 # release asset is mutable. They move with PILOT_ARTIFACT_VERSION; pilot_kernel_digests prints them.
-PILOT_KERNEL_JAR_SHA256="${PILOT_KERNEL_JAR_SHA256:-67c914092f4520ba98548b285c5a9a8bc08f92a0aeec7b763e12a574e91f9ff7}"
-PILOT_KERNEL_LIBRARY_SHA256="${PILOT_KERNEL_LIBRARY_SHA256:-a59332f5fcbfccf3634cc786cdd271876f2cd7877536ea042d1fe6334eb26b4e}"
+PILOT_KERNEL_JAR_SHA256="${PILOT_KERNEL_JAR_SHA256:-8f8bfa887e1750a8ad62c4d6e3487721a70b608b0d02a7fee612a067c9a210f9}"
+PILOT_KERNEL_LIBRARY_SHA256="${PILOT_KERNEL_LIBRARY_SHA256:-2ee032d85ead0881fa40386adf7e43c1d09fa8f52e077cf4e67dedf8239a8567}"
 
 # The pilot publishes each release's standard library, in notation and as XMI,
 # in a second repository under the same tag. The bundled library under
@@ -26,7 +26,7 @@ PILOT_KERNEL_LIBRARY_SHA256="${PILOT_KERNEL_LIBRARY_SHA256:-a59332f5fcbfccf3634c
 # the normative element ids the identity gate compares against. Pinned by commit
 # like the pilot itself; the two move together at a release.
 PILOT_RELEASE_REPO="${PILOT_RELEASE_REPO:-https://github.com/Systems-Modeling/SysML-v2-Release.git}"
-PILOT_RELEASE_COMMIT="${PILOT_RELEASE_COMMIT:-9546486f49f704d1df092e3f252f4fcfbce534dd}"
+PILOT_RELEASE_COMMIT="${PILOT_RELEASE_COMMIT:-15e8a465123a86a928d0021febdcaddcd8294679}"
 
 # The repository and commit pilot_clone and pilot_fetch_subtrees read from: the
 # pilot by default, the release repository after pilot_from_release.

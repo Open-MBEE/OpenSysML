@@ -6,10 +6,10 @@ as a library in place of the bundled standard library.
 
 ## `omg/`
 
-The ten standard-library archives of the OMG SysML v2 release **2026-09.1**, taken
+The ten standard-library archives of the OMG SysML v2 release **2026-10**, taken
 unchanged from the `kpar/` directory of
 [Systems-Modeling/SysML-v2-Release](https://github.com/Systems-Modeling/SysML-v2-Release)
-at commit `9546486f49f704d1df092e3f252f4fcfbce534dd`. Their model files are the
+at commit `15e8a465123a86a928d0021febdcaddcd8294679`. Their model files are the
 same text as `internal/workspace/libs/stdlib` (the bundled copy of that release),
 which is what `TestOMGArchivesIndexTheBundledLibrary` relies on.
 
