@@ -52,6 +52,9 @@ type metadataTypeChecker struct {
 }
 
 func (c *metadataTypeChecker) checkSymbol(sym *symbols.Symbol) {
+	if !semantics.WritesOwnAnnotations(sym) {
+		return
+	}
 	c.checkAnnotations(semantics.AnnotationScope(sym), sym.Decl)
 	if u, ok := sym.Decl.(*ast.Usage); ok && u.Kind == ast.UsageMetadata && sym.OwnerScope != nil {
 		// A SysML usage typed by the wrong kind of element is the usage typing

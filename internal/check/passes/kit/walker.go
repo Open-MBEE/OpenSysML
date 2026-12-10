@@ -11,7 +11,8 @@ import (
 // pointer: one declaration may be registered under several keys.
 type Walker struct {
 	Ctx *Context
-	// Bodies also visits the declarations of loop and branch bodies, which no symbol's scope holds.
+	// Bodies also visits what no symbol's scope holds: the declarations of loop and branch
+	// bodies, and the nodes of bare statements (`if`, loops), which no scope registers.
 	Bodies bool
 	// walked is what the first walk visited, which w8cSymbols already dedupes;
 	// seen is built only when a later walk must dedupe against it.
@@ -25,7 +26,7 @@ func (w *Walker) Walk(scope *symbols.Scope, visit func(*symbols.Symbol)) {
 	}
 	syms := MemberSymbols(w.Ctx, scope)
 	if w.Bodies {
-		syms = collectMemberSymbols(scope, true)
+		syms = withStatementNodes(w.Ctx.Model(), collectMemberSymbols(scope, true))
 	}
 	if w.walked == nil {
 		w.walked = syms
@@ -47,6 +48,30 @@ func (w *Walker) Walk(scope *symbols.Scope, visit func(*symbols.Symbol)) {
 		w.seen[sym] = true
 		visit(sym)
 	}
+}
+
+// withStatementNodes lists syms with, after each, the statement nodes it owns and theirs.
+func withStatementNodes(model *semantics.Model, syms []*symbols.Symbol) []*symbols.Symbol {
+	if model == nil {
+		return syms
+	}
+	out := make([]*symbols.Symbol, 0, len(syms))
+	seen := make(map[*symbols.Symbol]bool, len(syms))
+	var add func(sym *symbols.Symbol)
+	add = func(sym *symbols.Symbol) {
+		if seen[sym] {
+			return
+		}
+		seen[sym] = true
+		out = append(out, sym)
+		for _, node := range model.StatementNodes(sym) {
+			add(node)
+		}
+	}
+	for _, sym := range syms {
+		add(sym)
+	}
+	return out
 }
 
 // w8cSymbols lists the scope tree's symbols once each, in visiting order, and
