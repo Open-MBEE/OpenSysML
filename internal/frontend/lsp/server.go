@@ -154,7 +154,11 @@ func (s *Server) Run(ctx context.Context, rwc io.ReadWriteCloser) error {
 	defer cancel()
 	s.sessionCtx = ctx
 	stream := &sessionStream{Stream: jsonrpc2.NewStream(rwc), ended: make(chan struct{})}
-	conn := jsonrpc2.NewConn(stream, jsonrpc2.WithCodec(lspCodec{}))
+	var wire jsonrpc2.Stream = stream
+	if frames, ok := stream.Stream.(frameStream); ok {
+		wire = &sessionFrameStream{sessionStream: stream, frames: frames}
+	}
+	conn := jsonrpc2.NewConn(wire, jsonrpc2.WithCodec(lspCodec{}))
 	client := protocol.ClientDispatcher(conn)
 	ctx = protocol.WithClient(ctx, client)
 	s.client = client
@@ -200,13 +204,40 @@ type sessionStream struct {
 
 func (s *sessionStream) Read(ctx context.Context) (jsonrpc2.Message, int64, error) {
 	msg, n, err := s.Stream.Read(ctx)
+	s.readEnded(err)
+	return msg, n, err
+}
+
+func (s *sessionStream) readEnded(err error) {
 	if err != nil {
 		s.once.Do(func() {
 			s.err = err
 			close(s.ended)
 		})
 	}
-	return msg, n, err
+}
+
+// frameStream is the raw frame access the connection reads batches through,
+// which a stream wrapped without it would lose.
+type frameStream interface {
+	ReadFrame(ctx context.Context) ([]byte, int64, error)
+	WriteFrame(ctx context.Context, data []byte) (int64, error)
+}
+
+// sessionFrameStream is a sessionStream over a stream that gives frame access.
+type sessionFrameStream struct {
+	*sessionStream
+	frames frameStream
+}
+
+func (s *sessionFrameStream) ReadFrame(ctx context.Context) ([]byte, int64, error) {
+	frame, n, err := s.frames.ReadFrame(ctx)
+	s.readEnded(err)
+	return frame, n, err
+}
+
+func (s *sessionFrameStream) WriteFrame(ctx context.Context, data []byte) (int64, error) {
+	return s.frames.WriteFrame(ctx, data)
 }
 
 // lspCodec encodes the wire as the protocol library does, so optional and union types are written as
