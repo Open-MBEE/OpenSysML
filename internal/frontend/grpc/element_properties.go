@@ -15,7 +15,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/metamodel"
-	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/elementids"
@@ -292,17 +291,19 @@ func libraryElementForm(id string, byName bool) (export.APIJSONElement, *export.
 	return export.LibraryElementForm(id)
 }
 
-// elementReader evaluates the metamodel over a model's symbols. The semantic
-// model and the evaluator memoize without locking, so reads take mu.
+// elementReader answers a model's element properties over the shared reader (elementids.Reader), whose
+// semantic model and evaluator memoize without locking, so reads take mu.
 type elementReader struct {
 	model *CachedModel
 	// exclusions are the documents the model is read without, in document order; excluded indexes them by name.
 	exclusions []*pb.ExcludedDocument
 	excluded   map[string]*pb.ExcludedDocument
-	mu         sync.Mutex
-	semantics  *semantics.Model
-	structure  *metamodel.SymbolStructure
-	evaluator  *metamodel.Evaluator
+	// core is the reader queries share; the fields below are its own, under its lock.
+	core      *elementids.Reader
+	mu        *sync.Mutex
+	semantics *semantics.Model
+	structure *metamodel.SymbolStructure
+	evaluator *metamodel.Evaluator
 	// ids spells every element by the id the API element form (Convert) writes and resolves it
 	// back; nil when the form refuses the model whole, which every read then answers (idsRefusal).
 	ids        *export.SymbolIDs
@@ -331,43 +332,27 @@ func (m *CachedModel) impliedElementReader() *elementReader {
 // newElementReader builds a property reader over the model's symbols, its semantic model including
 // the implied relationships or leaving them out for every element alike.
 func (m *CachedModel) newElementReader(includeImplied bool) *elementReader {
-	{
-		resolver := resolve.New(m.Index)
-		// References are read through the resolver's record of the documents (referencedSymbol), made
-		// with the semantic model attached so what a redefinition masks (KerML 8.3.3.3.6) is not inherited by name.
-		sem := semantics.NewModel(resolver)
-		if includeImplied {
-			sem.IncludeImpliedRelationships()
+	documents := make([]elementids.Document, 0, len(m.Documents))
+	for _, doc := range m.Documents {
+		if doc != nil {
+			documents = append(documents, elementids.Document{File: doc.Source, Root: doc.Root, Unreadable: elementids.Unreadable(doc.Source, doc.ParseDiags)})
 		}
-		resolver.SetModel(sem)
-		for _, doc := range m.Documents {
-			if doc != nil && doc.Source != nil && doc.Root != nil {
-				resolver.ResolveDocument(doc.Source.Name(), doc.Root)
-			}
-		}
-		sem.SetSourceText(cachedSourceText(m))
-		reader := &elementReader{model: m, excluded: map[string]*pb.ExcludedDocument{}, semantics: sem}
-		documents := make([]elementids.Document, 0, len(m.Documents))
-		for _, doc := range m.Documents {
-			if doc != nil {
-				documents = append(documents, elementids.Document{File: doc.Source, Root: doc.Root, Unreadable: elementids.Unreadable(doc.Source, doc.ParseDiags)})
-			}
-		}
-		// The book walks the model's ownership through the semantic model, which memoizes
-		// without locking: opened here, before the evaluator shares it.
-		opened := elementids.Open(&reader.mu, m.Index, resolver, sem, documents, func(sym *symbols.Symbol) string {
-			return m.SymbolContext().Identity(sym)
-		})
-		reader.book, reader.structure, reader.ids, reader.idsRefusal = opened.Book, opened.Structure, opened.IDs, opened.Refusal
-		reader.evaluator = metamodel.New(resolver, sem, metamodel.Options{Structure: reader.structure})
-		for _, exclusion := range opened.Excluded {
-			left := &pb.ExcludedDocument{Document: exclusion.Document, Error: exclusion.Err.Error()}
-			reader.exclusions = append(reader.exclusions, left)
-			reader.excluded[left.Document] = left
-		}
-		reader.structure.SetUnreadDocuments(func(document string) bool { return reader.excluded[document] != nil })
-		return reader
 	}
+	core := elementids.OpenReader(m.Index, documents, elementids.ReaderOptions{
+		IncludeImplied: includeImplied,
+		SourceText:     cachedSourceText(m),
+		Fallback:       func(sym *symbols.Symbol) string { return m.SymbolContext().Identity(sym) },
+	})
+	reader := &elementReader{
+		model: m, excluded: map[string]*pb.ExcludedDocument{}, core: core, mu: &core.Mu, semantics: core.Semantics,
+		structure: core.Structure, evaluator: core.Evaluator, ids: core.IDs, idsRefusal: core.Refusal, book: core.Book,
+	}
+	for _, exclusion := range core.Excluded {
+		left := &pb.ExcludedDocument{Document: exclusion.Document, Error: exclusion.Err.Error()}
+		reader.exclusions = append(reader.exclusions, left)
+		reader.excluded[left.Document] = left
+	}
+	return reader
 }
 
 // readable is the first of syms a document the model is read with declares, else the first.
@@ -601,12 +586,7 @@ func (r *elementReader) property(element metamodel.Element, class, name string) 
 	out.DefiningClass = definition.DefiningClass
 	out.Many = definition.Many
 	out.Derived = definition.Derived
-	ruleClass := ruleDefiningClass(class, definition)
-	if value, ok := r.evaluator.PropertyReadOnly(element, ruleClass, name); ok {
-		out.Values = r.values(value)
-		return out
-	}
-	if value, ok := r.statedProperty(element, definition); ok {
+	if value, ok := r.core.Property(element, class, definition); ok {
 		out.Values = r.values(value)
 		return out
 	}
@@ -614,55 +594,10 @@ func (r *elementReader) property(element metamodel.Element, class, name string) 
 		out.Unsupported = fmt.Sprintf("%s is not derived by OpenSysML: %s", definition.QualifiedName(), reason)
 		return out
 	}
-	if reason, explained := r.evaluator.Explain(element, ruleClass, name); explained {
+	if reason, explained := r.evaluator.Explain(element, elementids.RuleDefiningClass(class, definition), name); explained {
 		out.Unsupported = fmt.Sprintf("%s is not derived for this element: %s", definition.QualifiedName(), reason)
 	}
 	return out
-}
-
-// ruleDefiningClass is the class the evaluator keys the property's rule by: the most specific
-// served rule the metaclass specializes (FeatureChainExpression::operator), else the ontology's.
-func ruleDefiningClass(metaclass string, definition ontology.Property) string {
-	chosen := definition.DefiningClass
-	for _, class := range ruleClassesByProperty()[definition.Name] {
-		if class != chosen && ontology.IsAncestorOrSelf(metaclass, class) && ontology.IsAncestorOrSelf(class, chosen) {
-			chosen = class
-		}
-	}
-	return chosen
-}
-
-// ruleClassesByProperty lists, per property name, the classes the served rules are keyed by.
-var ruleClassesByProperty = sync.OnceValue(func() map[string][]string {
-	classes := map[string][]string{}
-	for _, rule := range metamodel.Rules() {
-		classes[rule.Property] = append(classes[rule.Property], rule.DefiningClass)
-	}
-	return classes
-})
-
-// statedProperty reads a property the evaluator has no rule for straight from the notation:
-// the element's identity, a stated attribute, or a stated relationship end.
-func (r *elementReader) statedProperty(element metamodel.Element, definition ontology.Property) (metamodel.Value, bool) {
-	if definition.Derived {
-		return metamodel.Value{}, false
-	}
-	if definition.Name == "elementId" {
-		id, ok := r.structure.ElementIdentity(element)
-		return metamodel.Value{Kind: metamodel.StringValue, String: id, Success: true}, ok
-	}
-	if definition.Kind == ontology.ObjectProperty {
-		related, ok := r.structure.StatedRelatedElements(element, definition.Name)
-		if !ok {
-			return metamodel.Value{}, false
-		}
-		values := make([]metamodel.Value, 0, len(related))
-		for _, el := range related {
-			values = append(values, metamodel.Value{Kind: metamodel.ElementValue, Element: el, Success: true})
-		}
-		return metamodel.Value{Kind: metamodel.SequenceValue, Values: values, Success: true}, true
-	}
-	return r.structure.Attribute(element, definition.Name)
 }
 
 // values spells an evaluated value as property values: a collection member
@@ -701,14 +636,7 @@ func (r *elementReader) refOf(element metamodel.Element) *pb.ElementRef {
 	if ref, ok := r.libraryMembershipRef(element); ok {
 		return ref
 	}
-	sym, ok := r.structure.SymbolOf(element)
-	if !ok && element.Symbol != nil {
-		sym, ok = element.Symbol, true
-		if element.IsMembership && element.Membership.Symbol != nil {
-			sym = element.Membership.Symbol
-		}
-		element = r.structure.ElementFor(sym)
-	}
+	sym, element, ok := r.core.SymbolOfLocked(element)
 	if !ok {
 		ref := &pb.ElementRef{}
 		ref.Metaclass, _ = r.structure.Metaclass(element)

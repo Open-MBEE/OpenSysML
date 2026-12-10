@@ -106,6 +106,8 @@ type Session struct {
 	resultViewNames map[string]bool
 	// elementIDs is the reader the session's queries share (elementIDReader).
 	elementIDs sessionElementIDs
+	// properties is the property reader opened over the session documents (propertyReader).
+	properties sessionProperties
 	// renderedIDs caches the table renderings read element ids from.
 	renderedIDs sessionRenderedIDs
 
