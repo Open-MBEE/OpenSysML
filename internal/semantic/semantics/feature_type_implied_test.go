@@ -51,9 +51,8 @@ func TestFeatureTypeSetWithImpliedReachesTheKindsBaseDefinition(t *testing.T) {
 	}
 }
 
-// Feature::type as the reflective layer answers it reads the implied subsettings of a typed
-// feature too (KerML §8.3.3.3.4 deriveFeatureType: "the union of the types of its typings and
-// the types of the Features it subsets"), and stays unanswered where no typing is reached.
+// The reflective Feature::type reads a typed feature's implied subsettings too (KerML
+// §8.3.3.3.4 deriveFeatureType) and stays unanswered where no typing is reached.
 func TestReflectiveFeatureTypesUnionTheImpliedSubsettingsTypes(t *testing.T) {
 	const src = `package P {
 	item def I;

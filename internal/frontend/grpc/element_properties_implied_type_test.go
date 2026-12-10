@@ -5,9 +5,8 @@ import (
 	"testing"
 )
 
-// Feature::type unions the types of a feature's implied subsettings with its typings'
-// (KerML 1.1 §8.3.3.3.4 deriveFeatureType), so a part typed by an item definition is
-// also a Parts::Part and has that part definition (SysML 8.3.11.3 derivePartUsagePartDefinition).
+// KerML 1.1 §8.3.3.3.4 deriveFeatureType unions the types of implied subsettings with the
+// typings', so a part typed by an item definition is also a Parts::Part (SysML 8.3.11.3).
 func TestElementPropertiesFeatureTypeUnionsTheImpliedSubsettingsTypes(t *testing.T) {
 	r := parseForElementProperties(t, `package P {
 	item def I;
@@ -33,9 +32,8 @@ func TestElementPropertiesFeatureTypeUnionsTheImpliedSubsettingsTypes(t *testing
 	}
 }
 
-// The branches of an if action, named or not, are ActionUsages and a nested `else if` is an
-// IfActionUsage, so Feature::type carries the type of the implied subsetting (SysML 8.3.17.4
-// checkActionUsageSpecialization, 8.3.17.10 checkIfActionUsageSpecialization).
+// An if action's branches are ActionUsages and a nested `else if` an IfActionUsage, so
+// Feature::type carries the implied subsetting's type (SysML 8.3.17.4, 8.3.17.10).
 func TestElementPropertiesFeatureTypeOfIfActionBranches(t *testing.T) {
 	r := parseForElementProperties(t, `package P {
 	action def D {
@@ -76,9 +74,8 @@ func TestElementPropertiesFeatureTypeOfIfActionBranches(t *testing.T) {
 	}
 }
 
-// An interface end port that subsets Links::Link::participant (typed Base::Anything) is a
-// PortUsage, so it also subsets Ports::ports (SysML 8.3.12.6 checkPortUsageSpecialization);
-// Ports::Port specializes Anything, which deriveFeatureType removes as redundant.
+// An end port subsetting Links::Link::participant (typed Anything) also subsets Ports::ports
+// (SysML 8.3.12.6), and deriveFeatureType removes Anything as a supertype of Ports::Port.
 func TestElementPropertiesFeatureTypeDropsTheRedundantSubsettedType(t *testing.T) {
 	r := parseForElementProperties(t, `package P {
 	interface def I specializes Interfaces::Interface {
