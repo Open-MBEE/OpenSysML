@@ -102,7 +102,7 @@ func (r route) effects(e *StateExecutor) []routeEffect {
 	for _, seg := range r.segments {
 		var within program.StateID
 		if ps, isPseudostate := seg.Source.(*ast.PseudostateNode); isPseudostate {
-			within = e.stateID(e.graph.PseudostateOwner[ps])
+			within = e.stateID(e.pseudostateOwner(ps))
 		}
 		for _, behavior := range seg.Effect {
 			effects = append(effects, routeEffect{behavior: behavior, within: within, segment: seg})
@@ -169,7 +169,7 @@ func (e *StateExecutor) followOut(ps *ast.PseudostateNode, r route) (route, erro
 		r.choice = e.pseudoID(ps)
 		return r, nil
 	}
-	outgoing := e.graph.Transitions[ps]
+	outgoing := e.transitionsFrom(ps)
 	if len(outgoing) == 0 {
 		return r, fmt.Errorf("%s %s has no outgoing transitions", ps.Kind, ps.Name)
 	}
@@ -230,7 +230,7 @@ func (e *StateExecutor) routeAvailable(trans *lower.Transition, event *Event) (b
 			return
 		}
 		owner, err := e.historyOwner(hist)
-		if err != nil || e.historyRecorded(owner) || len(e.graph.Transitions[hist]) == 0 {
+		if err != nil || e.historyRecorded(owner) || len(e.transitionsFrom(hist)) == 0 {
 			return
 		}
 		source, ok := trans.Source.(*ast.StateNode)
@@ -276,9 +276,9 @@ func (e *StateExecutor) settleDraws(r route) (route, error) {
 // occurrence performs its behavior and enters the completion vertex of the body
 // declaring it, as a transition to `done` there does; any other ends the machine.
 func (e *StateExecutor) terminateRoute(r route, stop *ast.Usage) route {
-	if behavior, named := e.graph.TerminateBehaviors[stop]; named {
+	if behavior, completion, named := e.graph.TerminatePerforms(e.vertexRef(stop)); named {
 		r.performs = append(r.performs, behavior)
-		r.target = e.stateID(e.graph.TerminateCompletion[stop])
+		r.target = completion
 		return r
 	}
 	r.terminate = e.vertexRef(stop)
@@ -321,7 +321,7 @@ func (e *StateExecutor) follow(from *ast.PseudostateNode, seg *lower.Transition,
 // several enabled, as a recorded choice point; none enabled is the typed error.
 func (e *StateExecutor) resolveChoice(r route) (route, error) {
 	choice := e.pseudoDecl(r.choice)
-	outgoing := e.graph.Transitions[choice]
+	outgoing := e.transitionsFrom(choice)
 	enabled, notes, err := e.enabledBranches(choice, outgoing)
 	if err != nil {
 		return route{}, err
@@ -534,7 +534,7 @@ func (s *reachSet) visit(ps *ast.PseudostateNode, branches []*lower.Transition) 
 				continue
 			}
 			s.seen[target] = true
-			if err := s.visit(target, s.graph.Transitions[target]); err != nil {
+			if err := s.visit(target, s.graph.TransitionsOf(s.graph.VertexOf(target))); err != nil {
 				return err
 			}
 		case *ast.Usage:
@@ -572,15 +572,15 @@ func (s *reachSet) settled(r route) error {
 		return nil
 	}
 	choice := s.exec.pseudoDecl(r.choice)
-	return s.visit(choice, s.graph.Transitions[choice])
+	return s.visit(choice, s.graph.TransitionsOf(s.graph.VertexOf(choice)))
 }
 
 // terminateBoundary is the state a move from `from` into stop's owner stays inside
 // of, as moveBoundary finds it for a state target: nil for the machine's body.
 func (e *StateExecutor) terminateBoundary(from *ast.StateNode, trans *lower.Transition, stop *ast.Usage) *ast.StateNode {
-	owner := e.graph.TerminateOwner[stop]
+	owner := e.terminateOwner(stop)
 	if source, isState := trans.Source.(*ast.StateNode); isState && e.encloses(source, owner) {
-		return e.graph.ParentState[source]
+		return e.parentOf(source)
 	}
 	if owner == nil || from == nil {
 		return nil
@@ -597,7 +597,7 @@ func (e *StateExecutor) terminateExits(from *ast.StateNode, trans *lower.Transit
 // terminateEntries lists the states a move from `from` to stop enters, outermost
 // first: the chain from the boundary down to the state declaring stop.
 func (e *StateExecutor) terminateEntries(from *ast.StateNode, trans *lower.Transition, stop *ast.Usage) []*ast.StateNode {
-	return e.descendantChain(e.terminateBoundary(from, trans, stop), e.graph.TerminateOwner[stop])
+	return e.descendantChain(e.terminateBoundary(from, trans, stop), e.terminateOwner(stop))
 }
 
 // exitPlan lists the states a move to target exits, against the configuration
@@ -700,8 +700,8 @@ func (e *StateExecutor) enclosingIndex(chain []*ast.StateNode, state *ast.StateN
 	if i := slices.Index(chain, state); i >= 0 {
 		return i
 	}
-	if region := e.graph.HiddenRegionOf[state]; region != nil {
-		return slices.Index(chain, e.graph.RegionOwner[region])
+	if region := e.hiddenRegion(state); region != nil {
+		return slices.Index(chain, e.regionOwner(region))
 	}
 	return -1
 }
@@ -709,7 +709,7 @@ func (e *StateExecutor) enclosingIndex(chain []*ast.StateNode, state *ast.StateN
 // enterOwnerOf activates the chain down to the state declaring ps, when the move
 // enters it: the guards of a choice are read once its owner is entered.
 func (e *StateExecutor) enterOwnerOf(ps *ast.PseudostateNode, chain []*ast.StateNode) error {
-	upto := e.enclosingIndex(chain, e.graph.PseudostateOwner[ps])
+	upto := e.enclosingIndex(chain, e.pseudostateOwner(ps))
 	if upto < 0 {
 		return nil
 	}
@@ -927,8 +927,8 @@ func (e *StateExecutor) leftBySegment(leaving []*ast.StateNode, seg *lower.Trans
 		return nil
 	}
 	top := source
-	for e.graph.ParentState[top] != boundary && e.graph.ParentState[top] != nil {
-		top = e.graph.ParentState[top]
+	for e.parentOf(top) != boundary && e.parentOf(top) != nil {
+		top = e.parentOf(top)
 	}
 	var left []*ast.StateNode
 	for _, state := range leaving {
@@ -944,7 +944,7 @@ func (e *StateExecutor) leftBySegment(leaving []*ast.StateNode, seg *lower.Trans
 func (e *StateExecutor) segmentBoundary(seg *lower.Transition) *ast.StateNode {
 	source, target := e.vertexState(seg.Source), e.vertexState(seg.Target)
 	if declared, isState := seg.Source.(*ast.StateNode); isState && e.encloses(declared, target) {
-		return e.graph.ParentState[declared]
+		return e.parentOf(declared)
 	}
 	return e.getLCA(source, target)
 }
@@ -955,9 +955,9 @@ func (e *StateExecutor) vertexState(end ast.Node) *ast.StateNode {
 	case *ast.StateNode:
 		return v
 	case *ast.PseudostateNode:
-		return e.graph.PseudostateOwner[v]
+		return e.pseudostateOwner(v)
 	case *ast.Usage:
-		return e.graph.TerminateOwner[v]
+		return e.terminateOwner(v)
 	}
 	return nil
 }
