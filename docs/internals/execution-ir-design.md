@@ -718,12 +718,13 @@ record keeps for identity and diagnostics (93: `Node`, `Decl`), and tree value t
   |---|---:|---:|---:|---:|---:|
   | Exported tables keyed by a tree node, `ActionGraph` | 19 | 383 | 488 | 29 | 72 |
   | Exported tables keyed by a tree node, `StateGraph` | 34 | 298 | 294 | 31 | 58 |
-  | Private tree-keyed maps | 37 | 206 | 6 | 0 | 0 |
+  | Private fields whose type names a tree type | 37 | 206 | 6 | 0 | 0 |
 
   - **8d-1** (open). `exec/runtime` and its tests stop reading those tables: a flow's
     nodes, edges, bodies, nested flows and accepts and a machine's states, regions,
     pseudostates and transitions are read by id (`StateOf`, `VertexDecl`, `RegionIDOf`,
-    `PseudoIDOf` and `EntryTransitionList` are the accessors this adds). What is left in the
+    `PseudoIDOf`, `EntryTransitionList`, `BlockNodeOf` and `ReceivesFlow` are the accessors
+    this adds). What is left in the
     runtime's tests is `graph_ids_test.go`, which compares each accessor with the table it
     reads until 8d-2 and 8d-3 delete the table, and the fixtures that build a graph by field.
   - **8d-2** (open). `lower` stores a flow by id: the 19 `ActionGraph` tables and its private
