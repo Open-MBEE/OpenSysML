@@ -79,6 +79,7 @@ const (
 	ModeExitHoldingOutput   = "exit-holding-output"
 	ModeSilentCovers        = "silent-covers"
 	ModeStopsReading        = "stops-reading"
+	ModeAnswersUnread       = "answers-unread"
 	// ModeHoldOutput is the helper ModeExitHoldingOutput leaves behind.
 	ModeHoldOutput = "hold-output"
 )
@@ -160,6 +161,20 @@ func serve() error {
 		if e.mode == ModeStopsReading && msg.Method == enginewire.MethodDescribe {
 			// Leaves every later request in the pipe, which fills.
 			e.log("stopped reading")
+			time.Sleep(time.Hour)
+		}
+		if e.mode == ModeAnswersUnread && msg.Method == enginewire.MethodDescribe {
+			// Answers the next request from its first bytes and leaves the rest in the pipe.
+			start, err := r.Peek(200)
+			if err != nil {
+				return err
+			}
+			_, rest, _ := strings.Cut(string(start), `"id":`)
+			id, _, _ := strings.Cut(rest, ",")
+			if err := e.write(enginewire.Message{JSONRPC: enginewire.JSONRPC, ID: json.RawMessage(id), Result: json.RawMessage(`{"covers":true}`)}); err != nil {
+				return err
+			}
+			e.log("answered unread")
 			time.Sleep(time.Hour)
 		}
 		if e.mode == ModeExitHoldingOutput && msg.Method == enginewire.MethodDescribe {

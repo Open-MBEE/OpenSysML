@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis/enginewire"
@@ -664,7 +663,7 @@ func (s *session) answer(method string, msg enginewire.Message) (json.RawMessage
 
 // send writes one request under a fresh id and registers where its answer goes. An engine
 // that has stopped reading holds the write itself, so a request other than a run that is
-// neither written nor answered when ctx is done ends the session.
+// still unwritten when ctx is done ends the session.
 func (s *session) send(ctx context.Context, method string, params any, sink *progressSink) (int64, chan enginewire.Message, error) {
 	s.mu.Lock()
 	if s.failure != nil || s.isEnded() {
@@ -680,18 +679,27 @@ func (s *session) send(ctx context.Context, method string, params any, sink *pro
 	}
 	s.open++
 	s.mu.Unlock()
-	var written atomic.Bool
+	written := make(chan struct{})
 	if method != enginewire.MethodRun {
 		stop := context.AfterFunc(ctx, func() {
-			// Unanswered first, unwritten after: the write was still held when no answer was there.
-			if len(reply) == 0 && !written.Load() {
+			if len(reply) > 0 {
+				// An engine that has answered is given the timeout again to take the rest.
+				select {
+				case <-written:
+				case <-s.ended:
+				case <-time.After(s.timeout):
+				}
+			}
+			select {
+			case <-written:
+			default:
 				s.end(&EngineTimeoutError{Engine: s.entry.Name, Method: method, Timeout: s.timeout})
 			}
 		})
 		defer stop()
 	}
 	err := s.write(enginewire.Message{JSONRPC: enginewire.JSONRPC, ID: json.RawMessage(strconv.FormatInt(id, 10)), Method: method}, params)
-	written.Store(true)
+	close(written)
 	if err != nil {
 		s.forget(id)
 		return 0, nil, s.unwritable(err)

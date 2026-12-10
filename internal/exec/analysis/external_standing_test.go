@@ -669,13 +669,14 @@ func TestExternalRunNeedsAPlan(t *testing.T) {
 	notCovered(t, result, errNoPlan.Error())
 }
 
-// An engine that never answers covers, or never reads it, is refused once the tool timeout
-// has passed.
+// An engine that never answers covers, never reads it, or answers it without reading it all,
+// is refused once the tool timeout has passed.
 func TestExternalCoversIsBoundedByTheToolTimeout(t *testing.T) {
 	large := fixtureModel + strings.Repeat("// more than a pipe holds\n", 1<<13)
 	for _, c := range []struct{ name, mode, model, reason string }{
 		{"never answered", "silent-covers", fixtureModel, "did not answer covers within 500ms"},
 		{"never read", "stops-reading", large, "did not answer covers within 500ms"},
+		{"answered unread", "answers-unread", large, "did not answer covers within 500ms"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := parseModel(t, c.model)
