@@ -17,7 +17,7 @@ front end. Only `exportedObjects` (1 assertion) is still `not adjudicated`.
 - `export PATH=/usr/local/go/bin:$PATH`, `git`, `jq`, network to github.com. No Java, no Maven —
   unlike `pilot-diff`, this harness runs nothing from the pilot.
 - `./scripts/download-pilot-xpect.sh` — ~10 s sparse blobless clone into
-  `build/pilot-xpect-corpus/{kerml,sysml}`, gitignored. Expect **303 KerML + 125 SysML = 428**
+  `build/pilot-xpect-corpus/{kerml,sysml}`, gitignored. Expect **304 KerML + 128 SysML = 432**
   `.xt` files. Not in the blueprint; re-provisioning from scratch is cheap, so always test it.
 - `make build` (for `bin/sysml-lsp`) if you want the independent spot-check surface below.
 
@@ -132,7 +132,7 @@ for j in 1 3 16 0; do cmp /tmp/xj$j/pilot-xpect.json docs/project/pilot-xpect-ba
 - Bogus pin: `PILOT_TAG=9999-99 ./scripts/download-pilot-xpect.sh` → git `fatal: Remote branch
   9999-99 not found` then `error: could not clone …`, **exit 1**, and `build/pilot-xpect-corpus`
   is left as it was (everything is staged in a `mktemp -d` and only `mv`d in at the end). Check for
-  a half-populated corpus with `find … -name '*.xt' | wc -l` (0 from absent, 429 from present).
+  a half-populated corpus with `find … -name '*.xt' | wc -l` (0 from absent, 432 from present).
 - Moved tag: `PILOT_COMMIT=0000000000000000000000000000000000000000 ./scripts/download-pilot-xpect.sh`
   → `error: <repo> tag 2026-10 resolves to 82d26f18…, scripts/pilot-pin.sh pins 0000…`, exit 1,
   nothing provisioned.

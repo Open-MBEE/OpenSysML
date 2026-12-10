@@ -30,6 +30,6 @@ pilot_fetch_subtrees \
 	"org.omg.kerml.xpect.tests:$parent/kerml" \
 	"org.omg.sysml.xpect.tests:$parent/sysml"
 
-echo "Total $(pilot_count_files "$parent") .xt file(s) (the pin declares 303 KerML + 126 SysML = 429)."
+echo "Total $(pilot_count_files "$parent") .xt file(s) (the pin declares 304 KerML + 128 SysML = 432)."
 echo "Compare our behaviour against their declared expectations with:"
 echo "  go run -C tools ./cmd/pilot-xpect"

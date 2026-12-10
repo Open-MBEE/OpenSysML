@@ -2,7 +2,7 @@
 
 ## Overview
 
-**Reference:** [SysML v2 Pilot Implementation](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation), release `2026-09` (`jupyter-sysml-kernel` 0.63.0) — the same release the training corpus is pinned to
+**Reference:** [SysML v2 Pilot Implementation](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation), release `2026-10` (`jupyter-sysml-kernel` 0.64.0) — the same release the training corpus is pinned to
 **Bridges:** two pinned plain-Java programs over the pilot's own validators — `scripts/pilot-sysml-validator/ValidateSysML.java` and `scripts/pilot-kerml-validator/ValidateKerML.java` — built against the shaded jar the [DeciSym/sysmlv2-validator](https://github.com/DeciSym/sysmlv2-validator) build (commit `63abbd9fbc7851dc437d01b2dc07836b919770b8`) provisions
 **Provision:** `./scripts/download-pilot-sysml-validator.sh` and `./scripts/download-pilot-kerml-validator.sh` (each needs Java 21+, and calls `download-pilot-validator.sh` for the pinned jar when it is absent; they write `build/pilot-sysml-validator/` and `build/pilot-kerml-validator/`)
 **Run:** `go run -C tools ./cmd/pilot-diff` (writes `build/pilot-diff/pilot-diff.txt` and `build/pilot-diff/pilot-diff.json`, plus two CI-consumable renderings of the same run: `pilot-diff.xml`, JUnit XML with one suite per corpus root and one case per file that drew a diagnostic, and `pilot-diff.sarif`, SARIF 2.1.0 with one result per disagreeing diagnostic group located on the compared model file)
@@ -157,8 +157,8 @@ for a release that was downloaded and inspected by hand.
 The OMG corpora are not vendored, for the same licensing reason as the training corpus, and the
 pilot release they are fetched at is pinned once in `scripts/pilot-pin.sh` — the same pin the
 validator build reads, so corpus and reference can never come from different releases. The pin
-is a release tag *and* the commit it names (`PILOT_TAG=2026-09`,
-`PILOT_COMMIT=38665073bbf02849bd309b106eba79cbb3a1ee1d`): the tag is the human-readable release
+is a release tag *and* the commit it names (`PILOT_TAG=2026-10`,
+`PILOT_COMMIT=82d26f18a72569263f1971e1156c0f5f100e0b05`): the tag is the human-readable release
 and what the clone asks for, the commit is what makes the pin immutable, and every fetch fails
 if the tag no longer resolves to that commit. A tag alone is a mutable name, so the baselines
 below record `pilotCommit` alongside `pilotTag`: a baseline then identifies the bytes it
@@ -336,12 +336,14 @@ lines 167–169, all only-pilot: `Duplicate of inherited member name 'verifyMeth
 VVRequirement`, and the same for `successCriteria` and `closureStatus`. Each line is a redefinition
 (`:>> verifyMethod = …;`) in the body of `#verificationRequirement requirement <'ver-1'> rangeTest`,
 whose type `HDBK1009::VerificationRequirement` the semantic metadata keyword supplies. Each
-redefines the attribute the warning names, which is what a redefinition is for, and the pilot
-itself draws no such warning for the same body under the explicit typing
-`requirement rangeTest : VerificationRequirement`, nor did it at `2026-09.1` for the keyword form.
-The warning therefore comes with `0.64.0`'s handling of a usage typed by a semantic metadata
-keyword rather than from the model; which of that release's changes introduces it was not
-isolated. We stay silent on those lines, and no other file's entry moves.
+redefines the attribute the warning names, which is what a redefinition is for: a redefined
+feature is not an inherited member, so we stay silent on those lines. The warning is not new with
+`0.64.0` as such. Reduced to the keyword-declared requirement, its three redefinitions and a
+`satisfy r by rpt;`, the model already draws the three warnings at `0.63.1`; at both `0.63.1` and
+`0.64.0` it draws none once the `satisfy` is removed, and none under the explicit typing
+`requirement r : VerificationRequirement`. What `0.64.0` changes is that the full
+`hdbk1009-demo` file, which satisfies `rangeTest` on line 199, now reaches the same state (0 → 3);
+which of that release's changes does so was not isolated. No other file's entry moves.
 
 | Count | Before | Now |
 |---|---:|---:|
