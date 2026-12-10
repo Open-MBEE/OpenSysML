@@ -11,15 +11,15 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 2289,
+      "presentEqual": 2295,
       "presentDifferent": 224,
       "oursMissing": 89,
       "pilotMissing": 83,
       "absentBoth": 2731,
-      "indeterminate": 88,
+      "indeterminate": 82,
       "pilotNondeterministic": 0
     },
-    "unkeyedReferences": 256,
+    "unkeyedReferences": 247,
     "extensionProperties": 364,
     "duplicateElements": {
       "ours": 0,
@@ -380,7 +380,7 @@
     "FlowUsage.association": [0,0,3,0,0,0,0],
     "FlowUsage.behavior": [0,0,3,0,0,0,0],
     "FlowUsage.chainingFeature": [0,0,0,0,3,0,0],
-    "FlowUsage.connectorEnd": [0,0,0,0,0,3,0],
+    "FlowUsage.connectorEnd": [3,0,0,0,0,0,0],
     "FlowUsage.declaredName": [3,0,0,0,0,0,0],
     "FlowUsage.declaredShortName": [0,0,0,0,3,0,0],
     "FlowUsage.definition": [0,0,3,0,0,0,0],
@@ -389,7 +389,7 @@
     "FlowUsage.directedUsage": [3,0,0,0,0,0,0],
     "FlowUsage.direction": [0,0,0,0,3,0,0],
     "FlowUsage.documentation": [0,0,0,0,3,0,0],
-    "FlowUsage.endFeature": [0,0,0,0,0,3,0],
+    "FlowUsage.endFeature": [3,0,0,0,0,0,0],
     "FlowUsage.feature": [0,3,0,0,0,0,0],
     "FlowUsage.featureMembership": [0,3,0,0,0,0,0],
     "FlowUsage.featureTarget": [3,0,0,0,0,0,0],

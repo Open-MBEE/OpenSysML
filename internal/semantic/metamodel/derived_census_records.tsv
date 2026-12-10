@@ -85,7 +85,7 @@ Documentation::documentedElement	training	12	12	0	0	16	16	0	0	0
 Element::documentation	training	11237	12	11225	0	11906	16	11890	0	0
 Element::isImpliedIncluded	training	11237	11237	0	0	11906	11906	0	0	0
 Element::isLibraryElement	training	11237	11237	0	0	11906	11906	0	0	0
-Element::name	training	11237	3047	8190	0	11906	3211	0	8695	0
+Element::name	training	11237	3061	8176	0	11906	3211	0	8695	0
 Element::ownedAnnotation	training	11237	3	11234	0	11906	2	11904	0	0
 Element::ownedElement	training	11237	2584	8653	0	11906	2863	9043	0	0
 Element::ownedRelationship	training	11237	3105	8132	0	11906	3274	8632	0	0
@@ -93,7 +93,7 @@ Element::owner	training	11237	11237	0	0	11906	4988	0	6918	0
 Element::owningMembership	training	11237	4637	6600	0	11906	4909	0	6997	0
 Element::owningNamespace	training	11237	4637	6600	0	11906	4909	0	6997	0
 Element::owningRelationship	training	11237	4714	6523	0	11906	4988	0	6918	0
-Element::qualifiedName	training	11237	1538	9699	0	11906	1543	0	10363	0
+Element::qualifiedName	training	11237	1552	9685	0	11906	1543	0	10363	0
 Element::shortName	training	11237	5	11232	0	11906	7	0	11899	0
 Element::textualRepresentation	training	11237	1	11236	0	11906	1	11905	0	0
 ElementFilterMembership::condition	training	7	7	0	0	7	7	0	0	0
@@ -105,7 +105,7 @@ Expression::isModelLevelEvaluable	training	838	779	0	59	838	838	0	0	0
 Expression::result	training	838	835	0	3	838	838	0	0	0
 Feature::chainingFeature	training	4225	81	4144	0	4506	81	4425	0	0
 Feature::crossFeature	training	4225	0	4225	0	4506	8	0	4498	0
-Feature::direction	training	4225	1557	2668	0	4506	1592	0	2914	0
+Feature::direction	training	4225	1571	2654	0	4506	1592	0	2914	0
 Feature::endOwningType	training	4225	310	3915	0	4506	308	0	4198	0
 Feature::featureTarget	training	4225	4225	0	0	4506	4506	0	0	0
 Feature::featuringType	training	4225	3265	960	0	4506	4105	307	0	94
@@ -160,7 +160,7 @@ ItemUsage::itemDefinition	training	382	382	0	0	380	380	0	0	0
 LoopActionUsage::bodyAction	training	2	2	0	0	2	2	0	0	0
 Membership::memberElement	training	5016	5016	0	0	5387	5387	0	0	0
 Membership::memberElementId	training	5016	1901	0	3115	5387	5387	0	0	0
-Membership::memberName	training	5016	2953	2063	0	5387	3219	0	2168	0
+Membership::memberName	training	5016	2967	2049	0	5387	3219	0	2168	0
 Membership::memberShortName	training	5016	5	5011	0	5387	7	0	5380	0
 Membership::membershipOwningNamespace	training	5016	5016	0	0	5387	5387	0	0	0
 MetadataFeature::metaclass	training	23	23	0	0	23	23	0	0	0
@@ -179,7 +179,7 @@ OccurrenceUsage::individualDefinition	training	808	9	785	14	803	9	0	794	0
 OccurrenceUsage::occurrenceDefinition	training	808	786	8	14	803	803	0	0	0
 OwningMembership::ownedMemberElement	training	4537	4537	0	0	4911	4911	0	0	0
 OwningMembership::ownedMemberElementId	training	4537	1422	0	3115	4911	4911	0	0	0
-OwningMembership::ownedMemberName	training	4537	2947	1590	0	4911	3213	0	1698	0
+OwningMembership::ownedMemberName	training	4537	2961	1576	0	4911	3213	0	1698	0
 OwningMembership::ownedMemberShortName	training	4537	7	4530	0	4911	7	0	4904	0
 Package::filterCondition	training	113	6	107	0	111	6	105	0	0
 ParameterMembership::ownedMemberParameter	training	1234	1234	0	0	1250	1250	0	0	0
@@ -401,7 +401,7 @@ Documentation::documentedElement	pilot-examples	105	105	0	0	97	97	0	0	0
 Element::documentation	pilot-examples	39495	104	39391	0	40861	96	40765	0	0
 Element::isImpliedIncluded	pilot-examples	39495	39495	0	0	40861	40861	0	0	0
 Element::isLibraryElement	pilot-examples	39495	39495	0	0	40861	40861	0	0	0
-Element::name	pilot-examples	39495	10025	29470	0	40861	10406	0	30455	0
+Element::name	pilot-examples	39495	10061	29434	0	40861	10406	0	30455	0
 Element::ownedAnnotation	pilot-examples	39495	14	39481	0	40861	1	40860	0	0
 Element::ownedElement	pilot-examples	39495	9341	30154	0	40861	9819	31042	0	0
 Element::ownedRelationship	pilot-examples	39495	11031	28464	0	40861	11247	29614	0	0
@@ -409,7 +409,7 @@ Element::owner	pilot-examples	39495	39495	0	0	40861	17072	0	23789	0
 Element::owningMembership	pilot-examples	39495	15949	23546	0	40861	16608	0	24253	0
 Element::owningNamespace	pilot-examples	39495	15949	23546	0	40861	16608	0	24253	0
 Element::owningRelationship	pilot-examples	39495	16411	23084	0	40861	17072	0	23789	0
-Element::qualifiedName	pilot-examples	39495	4622	34873	0	40861	4728	0	36133	0
+Element::qualifiedName	pilot-examples	39495	4648	34847	0	40861	4728	0	36133	0
 Element::shortName	pilot-examples	39495	49	39371	75	40861	48	0	40813	0
 Element::textualRepresentation	pilot-examples	39495	2	39493	0	40861	2	40859	0	0
 ElementFilterMembership::condition	pilot-examples	8	8	0	0	8	8	0	0	0
@@ -421,7 +421,7 @@ Expression::isModelLevelEvaluable	pilot-examples	3625	2948	0	677	3634	3634	0	0	0
 Expression::result	pilot-examples	3625	3616	0	9	3634	3634	0	0	0
 Feature::chainingFeature	pilot-examples	15230	519	14709	2	15943	523	15420	0	0
 Feature::crossFeature	pilot-examples	15230	2	15228	0	15943	38	0	15905	0
-Feature::direction	pilot-examples	15230	5228	10002	0	15943	5323	0	10620	0
+Feature::direction	pilot-examples	15230	5264	9966	0	15943	5323	0	10620	0
 Feature::endOwningType	pilot-examples	15230	956	14274	0	15943	958	0	14985	0
 Feature::featureTarget	pilot-examples	15230	15228	0	2	15943	15943	0	0	0
 Feature::featuringType	pilot-examples	15230	11191	4034	5	15943	14451	1223	0	269
@@ -476,7 +476,7 @@ ItemUsage::itemDefinition	pilot-examples	950	934	3	13	923	923	0	0	0
 LoopActionUsage::bodyAction	pilot-examples	4	4	0	0	4	4	0	0	0
 Membership::memberElement	pilot-examples	17437	17418	19	0	18213	18213	0	0	0
 Membership::memberElementId	pilot-examples	17437	5866	0	11571	18213	18213	0	0	0
-Membership::memberName	pilot-examples	17437	9932	7505	0	18213	10419	0	7794	0
+Membership::memberName	pilot-examples	17437	9968	7469	0	18213	10419	0	7794	0
 Membership::memberShortName	pilot-examples	17437	49	17313	75	18213	48	0	18165	0
 Membership::membershipOwningNamespace	pilot-examples	17437	17437	0	0	18213	18213	0	0	0
 MetadataAccessExpression::referencedElement	pilot-examples	0	0	0	0	4	4	0	0	0
@@ -496,7 +496,7 @@ OccurrenceUsage::individualDefinition	pilot-examples	2381	55	2276	50	2360	55	0	2
 OccurrenceUsage::occurrenceDefinition	pilot-examples	2381	2312	19	50	2360	2350	10	0	0
 OwningMembership::ownedMemberElement	pilot-examples	15847	15847	0	0	16612	16612	0	0	0
 OwningMembership::ownedMemberElementId	pilot-examples	15847	4303	0	11544	16612	16612	0	0	0
-OwningMembership::ownedMemberName	pilot-examples	15847	9923	5924	0	16612	10410	0	6202	0
+OwningMembership::ownedMemberName	pilot-examples	15847	9959	5888	0	16612	10410	0	6202	0
 OwningMembership::ownedMemberShortName	pilot-examples	15847	56	15716	75	16612	48	0	16564	0
 Package::filterCondition	pilot-examples	269	4	265	0	265	4	261	0	0
 ParameterMembership::ownedMemberParameter	pilot-examples	4690	4690	0	0	4816	4816	0	0	0
@@ -716,7 +716,7 @@ Documentation::documentedElement	pilot-validation	52	52	0	0	59	59	0	0	0
 Element::documentation	pilot-validation	13791	52	13739	0	14222	59	14163	0	0
 Element::isImpliedIncluded	pilot-validation	13791	13791	0	0	14222	14222	0	0	0
 Element::isLibraryElement	pilot-validation	13791	13791	0	0	14222	14222	0	0	0
-Element::name	pilot-validation	13791	3613	10178	0	14222	3735	0	10487	0
+Element::name	pilot-validation	13791	3619	10172	0	14222	3735	0	10487	0
 Element::ownedAnnotation	pilot-validation	13791	0	13791	0	14222	6	14216	0	0
 Element::ownedElement	pilot-validation	13791	3141	10650	0	14222	3324	10898	0	0
 Element::ownedRelationship	pilot-validation	13791	3776	10015	0	14222	3833	10389	0	0
@@ -724,7 +724,7 @@ Element::owner	pilot-validation	13791	13791	0	0	14222	5962	0	8260	0
 Element::owningMembership	pilot-validation	13791	5668	8123	0	14222	5872	0	8350	0
 Element::owningNamespace	pilot-validation	13791	5668	8123	0	14222	5872	0	8350	0
 Element::owningRelationship	pilot-validation	13791	5752	8039	0	14222	5962	0	8260	0
-Element::qualifiedName	pilot-validation	13791	1866	11925	0	14222	1879	0	12343	0
+Element::qualifiedName	pilot-validation	13791	1872	11919	0	14222	1879	0	12343	0
 Element::shortName	pilot-validation	13791	21	13761	9	14222	16	0	14206	0
 Element::textualRepresentation	pilot-validation	13791	0	13791	0	14222	0	14222	0	0
 ElementFilterMembership::condition	pilot-validation	13	13	0	0	13	13	0	0	0
@@ -736,7 +736,7 @@ Expression::isModelLevelEvaluable	pilot-validation	1132	967	0	165	1124	1124	0	0	
 Expression::result	pilot-validation	1132	1126	0	6	1124	1124	0	0	0
 Feature::chainingFeature	pilot-validation	5030	95	4935	0	5259	95	5164	0	0
 Feature::crossFeature	pilot-validation	5030	0	5030	0	5259	2	0	5257	0
-Feature::direction	pilot-validation	5030	1660	3370	0	5259	1702	0	3557	0
+Feature::direction	pilot-validation	5030	1666	3364	0	5259	1702	0	3557	0
 Feature::endOwningType	pilot-validation	5030	290	4740	0	5259	284	0	4975	0
 Feature::featureTarget	pilot-validation	5030	5030	0	0	5259	5259	0	0	0
 Feature::featuringType	pilot-validation	5030	3697	1333	0	5259	4745	417	0	97
@@ -788,7 +788,7 @@ ItemUsage::itemDefinition	pilot-validation	427	427	0	0	422	422	0	0	0
 LoopActionUsage::bodyAction	pilot-validation	2	2	0	0	2	2	0	0	0
 Membership::memberElement	pilot-validation	6142	6141	1	0	6394	6394	0	0	0
 Membership::memberElementId	pilot-validation	6142	2336	0	3806	6394	6394	0	0	0
-Membership::memberName	pilot-validation	6142	3561	2581	0	6394	3741	0	2653	0
+Membership::memberName	pilot-validation	6142	3567	2575	0	6394	3741	0	2653	0
 Membership::memberShortName	pilot-validation	6142	21	6112	9	6394	16	0	6378	0
 Membership::membershipOwningNamespace	pilot-validation	6142	6142	0	0	6394	6394	0	0	0
 MetadataFeature::metaclass	pilot-validation	36	36	0	0	36	36	0	0	0
@@ -807,7 +807,7 @@ OccurrenceUsage::individualDefinition	pilot-validation	936	13	917	6	923	13	0	910
 OccurrenceUsage::occurrenceDefinition	pilot-validation	936	924	6	6	923	923	0	0	0
 OwningMembership::ownedMemberElement	pilot-validation	5612	5612	0	0	5874	5874	0	0	0
 OwningMembership::ownedMemberElementId	pilot-validation	5612	1807	0	3805	5874	5874	0	0	0
-OwningMembership::ownedMemberName	pilot-validation	5612	3557	2055	0	5874	3737	0	2137	0
+OwningMembership::ownedMemberName	pilot-validation	5612	3563	2049	0	5874	3737	0	2137	0
 OwningMembership::ownedMemberShortName	pilot-validation	5612	26	5577	9	5874	16	0	5858	0
 Package::filterCondition	pilot-validation	159	10	149	0	157	10	147	0	0
 ParameterMembership::ownedMemberParameter	pilot-validation	1487	1487	0	0	1515	1515	0	0	0
@@ -1216,7 +1216,7 @@ Documentation::documentedElement	spec-examples	20	20	0	0	32	32	0	0	0
 Element::documentation	spec-examples	11873	18	11855	0	15900	30	15870	0	0
 Element::isImpliedIncluded	spec-examples	11873	11873	0	0	15900	15900	0	0	0
 Element::isLibraryElement	spec-examples	11873	11873	0	0	15900	15900	0	0	0
-Element::name	spec-examples	11873	3361	8496	16	15900	3818	0	12082	0
+Element::name	spec-examples	11873	3377	8480	16	15900	3818	0	12082	0
 Element::ownedAnnotation	spec-examples	11873	22	11851	0	15900	16	15884	0	0
 Element::ownedElement	spec-examples	11873	2978	8895	0	15900	3953	11947	0	0
 Element::ownedRelationship	spec-examples	11873	3651	8222	0	15900	4593	11307	0	0
@@ -1224,7 +1224,7 @@ Element::owner	spec-examples	11873	11869	4	0	15900	6024	0	9876	0
 Element::owningMembership	spec-examples	11873	5017	6856	0	15900	5934	0	9966	0
 Element::owningNamespace	spec-examples	11873	5017	6856	0	15900	5934	0	9966	0
 Element::owningRelationship	spec-examples	11873	5099	6774	0	15900	6024	0	9876	0
-Element::qualifiedName	spec-examples	11873	2158	9699	16	15900	2464	0	13436	0
+Element::qualifiedName	spec-examples	11873	2160	9697	16	15900	2464	0	13436	0
 Element::shortName	spec-examples	11873	9	11814	50	15900	11	0	15889	0
 Element::textualRepresentation	spec-examples	11873	0	11873	0	15900	4	15896	0	0
 ElementFilterMembership::condition	spec-examples	10	10	0	0	10	10	0	0	0
@@ -1236,7 +1236,7 @@ Expression::isModelLevelEvaluable	spec-examples	938	646	0	292	1060	1060	0	0	0
 Expression::result	spec-examples	938	897	0	41	1060	1060	0	0	0
 Feature::chainingFeature	spec-examples	4147	40	4077	30	5510	73	5437	0	0
 Feature::crossFeature	spec-examples	4147	11	4136	0	5510	72	0	5438	0
-Feature::direction	spec-examples	4147	1246	2901	0	5510	1299	0	4211	0
+Feature::direction	spec-examples	4147	1262	2885	0	5510	1299	0	4211	0
 Feature::endOwningType	spec-examples	4147	385	3762	0	5510	427	0	5083	0
 Feature::featureTarget	spec-examples	4147	4117	0	30	5510	5510	0	0	0
 Feature::featuringType	spec-examples	4147	2976	1138	33	5510	4143	1332	0	35
@@ -1293,7 +1293,7 @@ ItemUsage::itemDefinition	spec-examples	207	97	4	106	214	214	0	0	0
 LoopActionUsage::bodyAction	spec-examples	8	8	0	0	6	6	0	0	0
 Membership::memberElement	spec-examples	4937	4751	186	0	6352	6326	0	26	0
 Membership::memberElementId	spec-examples	4937	1835	0	3102	6352	6326	0	26	0
-Membership::memberName	spec-examples	4937	2891	2030	16	6352	3823	0	2529	0
+Membership::memberName	spec-examples	4937	2907	2014	16	6352	3823	0	2529	0
 Membership::memberShortName	spec-examples	4937	11	4876	50	6352	13	0	6339	0
 Membership::membershipOwningNamespace	spec-examples	4937	4937	0	0	6352	6336	0	16	0
 MetadataAccessExpression::referencedElement	spec-examples	1	0	0	1	5	5	0	0	0
@@ -1313,7 +1313,7 @@ OccurrenceUsage::individualDefinition	spec-examples	711	0	470	241	950	0	0	950	0
 OccurrenceUsage::occurrenceDefinition	spec-examples	711	449	21	241	950	756	194	0	0
 OwningMembership::ownedMemberElement	spec-examples	4547	4547	0	0	5943	5934	0	9	0
 OwningMembership::ownedMemberElementId	spec-examples	4547	1631	0	2916	5943	5934	0	9	0
-OwningMembership::ownedMemberName	spec-examples	4547	2886	1645	16	5943	3817	0	2126	0
+OwningMembership::ownedMemberName	spec-examples	4547	2902	1629	16	5943	3817	0	2126	0
 OwningMembership::ownedMemberShortName	spec-examples	4547	9	4488	50	5943	11	0	5932	0
 Package::filterCondition	spec-examples	481	8	473	0	517	9	508	0	0
 ParameterMembership::ownedMemberParameter	spec-examples	1054	1054	0	0	1067	1067	0	0	0
@@ -1828,7 +1828,7 @@ Documentation::documentedElement	examples	276	276	0	0	276	276	0	0	0
 Element::documentation	examples	66710	276	66434	0	69904	276	69628	0	0
 Element::isImpliedIncluded	examples	66710	66710	0	0	69904	69904	0	0	0
 Element::isLibraryElement	examples	66710	66710	0	0	69904	69904	0	0	0
-Element::name	examples	66710	15508	51202	0	69904	16441	0	53463	0
+Element::name	examples	66710	15568	51142	0	69904	16441	0	53463	0
 Element::ownedAnnotation	examples	66710	13	66697	0	69904	10	69894	0	0
 Element::ownedElement	examples	66710	14835	51875	0	69904	15913	53991	0	0
 Element::ownedRelationship	examples	66710	17042	49668	0	69904	17711	52193	0	0
@@ -1836,7 +1836,7 @@ Element::owner	examples	66710	66710	0	0	69904	29192	0	40712	0
 Element::owningMembership	examples	66710	27193	39517	0	69904	28706	0	41198	0
 Element::owningNamespace	examples	66710	27193	39517	0	69904	28706	0	41198	0
 Element::owningRelationship	examples	66710	27679	39031	0	69904	29194	0	40710	0
-Element::qualifiedName	examples	66710	7141	59569	0	69904	7245	0	62659	0
+Element::qualifiedName	examples	66710	7201	59509	0	69904	7245	0	62659	0
 Element::shortName	examples	66710	35	66659	16	69904	40	0	69864	0
 Element::textualRepresentation	examples	66710	12	66698	0	69904	12	69892	0	0
 ElementFilterMembership::condition	examples	17	17	0	0	17	17	0	0	0
@@ -1848,7 +1848,7 @@ Expression::isModelLevelEvaluable	examples	6748	6129	0	619	6895	6895	0	0	0
 Expression::result	examples	6748	6736	0	12	6895	6895	0	0	0
 Feature::chainingFeature	examples	26251	618	25633	0	27799	620	27179	0	0
 Feature::crossFeature	examples	26251	0	26251	0	27799	35	0	27764	0
-Feature::direction	examples	26251	7107	19144	0	27799	7424	0	20375	0
+Feature::direction	examples	26251	7167	19084	0	27799	7424	0	20375	0
 Feature::endOwningType	examples	26251	1785	24466	0	27799	1785	0	26014	0
 Feature::featureTarget	examples	26251	26251	0	0	27799	27799	0	0	0
 Feature::featuringType	examples	26251	18801	7448	2	27799	23558	3935	0	306
@@ -1902,7 +1902,7 @@ ItemUsage::itemDefinition	examples	2016	2015	1	0	2016	2016	0	0	0
 LoopActionUsage::bodyAction	examples	2	2	0	0	2	2	0	0	0
 Membership::memberElement	examples	29422	29419	3	0	31062	31062	0	0	0
 Membership::memberElementId	examples	29422	9204	0	20218	31062	31062	0	0	0
-Membership::memberName	examples	29422	15388	14034	0	31062	16442	0	14620	0
+Membership::memberName	examples	29422	15448	13974	0	31062	16442	0	14620	0
 Membership::memberShortName	examples	29422	35	29371	16	31062	40	0	31022	0
 Membership::membershipOwningNamespace	examples	29422	29422	0	0	31062	31062	0	0	0
 MetadataAccessExpression::referencedElement	examples	5	5	0	0	5	5	0	0	0
@@ -1922,7 +1922,7 @@ OccurrenceUsage::individualDefinition	examples	4182	2	4120	60	4185	2	0	4183	0
 OccurrenceUsage::occurrenceDefinition	examples	4182	3994	128	60	4185	4185	0	0	0
 OwningMembership::ownedMemberElement	examples	27072	27072	0	0	28706	28706	0	0	0
 OwningMembership::ownedMemberElementId	examples	27072	6860	0	20212	28706	28706	0	0	0
-OwningMembership::ownedMemberName	examples	27072	15387	11685	0	28706	16441	0	12265	0
+OwningMembership::ownedMemberName	examples	27072	15447	11625	0	28706	16441	0	12265	0
 OwningMembership::ownedMemberShortName	examples	27072	40	27016	16	28706	40	0	28666	0
 Package::filterCondition	examples	168	11	157	0	168	11	157	0	0
 ParameterMembership::ownedMemberParameter	examples	6649	6649	0	0	6825	6825	0	0	0

@@ -2702,6 +2702,9 @@ func (e *encoder) messageEnd(subject rdf.Term, index int, target ast.Node) (rdf.
 	e.graph.Add(feature, e.sysml(pElementID), rdf.String(rdf.LocalName(feature.Value)))
 	// An event is a parameter of the message, so its direction is in (KerML 8.3.4.6.4 parameterDirection).
 	e.graph.Add(feature, e.sysml(pDirection), rdf.String(directionKeyword(ast.DirIn)))
+	// Held by reference in the message, an occurrence, it varies in time (SysML v2 §8.3.6.4 deriveUsageMayTimeVary).
+	varies := e.ids.model.UsageMayTimeVaryUnderKind(ast.UsageFlow)
+	e.flags(feature, []boolProperty{{"isVariable", varies}, {"mayTimeVary", varies}})
 	e.graph.Add(subject, e.sysml(pOwnedRelationship), membership)
 	e.graph.Add(subject, e.sysml(pOwnedMembership), membership)
 	e.graph.Add(subject, e.sysml(pOwnedFeatureMembership), membership)

@@ -19,8 +19,7 @@ const messageLibraryEndsModel = `package P {
 }`
 
 // A message owns no ends, so it inherits those of Flows::messages; a flow stating its ends owns
-// them and subsets Flows::flows (SysML v2 §8.4.12.2 checkFlowUsageSpecialization,
-// checkFlowUsageFlowSpecialization).
+// them and subsets Flows::flows (SysML v2 §8.4.12.2 checkFlowUsageFlowSpecialization).
 func TestElementPropertiesAMessageInheritsTheEndsOfMessages(t *testing.T) {
 	for _, implied := range []bool{false, true} {
 		r := parseForElementProperties(t, messageLibraryEndsModel)
@@ -88,6 +87,12 @@ func TestElementPropertiesAMessageEventRedefinesTheMessageParameter(t *testing.T
 			// An event is a parameter of the message, so its direction is in (KerML 8.3.4.6.4 parameterDirection).
 			if direction := r.property(event.id, "direction").GetValues(); len(direction) != 1 || direction[0].GetStringValue() != "in" {
 				t.Errorf("implied=%v: %s.direction = %v, want in", implied, event.id, direction)
+			}
+			// Owned by the message, an occurrence, the event varies in time (SysML v2 §8.3.6.4 deriveUsageMayTimeVary).
+			for _, property := range []string{"mayTimeVary", "isVariable"} {
+				if varies := r.property(event.id, property).GetValues(); len(varies) != 1 || !varies[0].GetBoolValue() {
+					t.Errorf("implied=%v: %s.%s = %v, want true", implied, event.id, property, varies)
+				}
 			}
 			var referenced []string
 			for _, subsetting := range r.property(event.id, "ownedReferenceSubsetting").Values {
