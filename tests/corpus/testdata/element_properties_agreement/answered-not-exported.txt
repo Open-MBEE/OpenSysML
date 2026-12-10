@@ -572,6 +572,7 @@ SatisfyRequirementUsage::occurrenceDefinition	2	symbol-41
 SatisfyRequirementUsage::parameter	76	symbol-27
 SatisfyRequirementUsage::predicate	57	symbol-45
 SatisfyRequirementUsage::requirementDefinition	2	symbol-45
+SatisfyRequirementUsage::satisfyingFeature	49	symbol-91
 SatisfyRequirementUsage::type	2	symbol-19
 SelectExpression::instantiatedType	1	symbol-29
 SelectExpression::isModelLevelEvaluable	1	symbol-45
