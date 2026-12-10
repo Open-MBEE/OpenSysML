@@ -1105,16 +1105,25 @@ class DiagramPanel {
     }
   }
 
-  // layOut asks the server's Graphviz layout to place the webview's boxes. Every ask is answered:
-  // without boxes where the server has none to give, and the webview lays the drawing out itself.
+  // layOut asks the server's Graphviz layout to place the webview's boxes, an ask a closed panel cancels.
+  // Every ask is answered: without boxes where the server has none, and the webview lays out itself.
   private async layOut(id: number, graph: LayoutParams): Promise<void> {
     const client = this.client();
     let boxes: Record<string, LayoutBox> | undefined;
     if (client && experimental(client)?.[LAYOUT_CAPABILITY] === true) {
+      const asked = new vscode.CancellationTokenSource();
+      const closed: vscode.Disposable = { dispose: () => asked.cancel() };
+      this.disposables.push(closed);
       try {
-        boxes = (await client.sendRequest<LayoutResult>(LAYOUT_METHOD, graph)).boxes;
+        boxes = (await client.sendRequest<LayoutResult>(LAYOUT_METHOD, graph, asked.token)).boxes;
       } catch (err) {
         console.warn(`${LAYOUT_METHOD} failed: ${errorMessage(err)}`);
+      } finally {
+        const at = this.disposables.indexOf(closed);
+        if (at >= 0) {
+          this.disposables.splice(at, 1);
+        }
+        asked.dispose();
       }
     }
     this.post({ type: "laidOut", id, boxes });
