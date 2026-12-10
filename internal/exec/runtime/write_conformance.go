@@ -574,7 +574,7 @@ func (ctx *Context) valueConforms(scope *symbols.Scope, value *Value, declared *
 	case ValQuantity:
 		return ctx.quantityConforms(scope, *value, declared)
 	case ValArray, ValVector, ValVectorQuantity, ValTensorQuantity:
-		return ctx.structuredConforms(scope, *value, declared, how)
+		return ctx.structuredConformsComposed(scope, *value, declared, how, nil)
 	case ValMeasurementRef:
 		return ctx.measurementRefConforms(value.MeasurementRef(), declared)
 	case ValCoordinateFrame:
@@ -620,6 +620,44 @@ func isStructuredValue(value *Value) bool {
 		return true
 	}
 	return false
+}
+
+// structuredConformsComposed judges a structured value against a declared type and,
+// where that refuses it, against a union as its composition classifies (KerML 1.1 §7.3.2.7,
+// §8.4.3): any type it unions and every type it intersects must hold the value, and of the
+// types it differences only the first.
+// composing holds the types being read, so a composition naming itself does not recur.
+func (ctx *Context) structuredConformsComposed(
+	scope *symbols.Scope, value Value, declared *symbols.Symbol, how admission, composing map[*symbols.Symbol]bool,
+) (bool, string, error) {
+	ok, refusal, err := ctx.structuredConforms(scope, value, declared, how)
+	unions := ctx.model.semantics.UnioningTypes(declared)
+	if ok || err != nil || len(unions) == 0 || composing[declared] {
+		return ok, refusal, err
+	}
+	if composing == nil {
+		composing = make(map[*symbols.Symbol]bool)
+	}
+	composing[declared] = true
+	defer delete(composing, declared)
+	for _, required := range ctx.model.semantics.IntersectingTypes(declared) {
+		if held, _, err := ctx.structuredConformsComposed(scope, value, required, how, composing); !held || err != nil {
+			return false, refusal, err
+		}
+	}
+	for i, operand := range ctx.model.semantics.DifferencingTypes(declared) {
+		// The first differenced type must hold the value and none of the rest may.
+		if held, _, err := ctx.structuredConformsComposed(scope, value, operand, how, composing); held != (i == 0) || err != nil {
+			return false, refusal, err
+		}
+	}
+	for _, operand := range unions {
+		held, _, err := ctx.structuredConformsComposed(scope, value, operand, how, composing)
+		if held || err != nil {
+			return held, "", err
+		}
+	}
+	return false, refusal, nil
 }
 
 // structuredConforms judges a written array, vector or vector/tensor quantity: its type's

@@ -206,3 +206,46 @@ package Demo {
 		t.Errorf("new W(new A(1), 2, 1.0).n = %s, %v, want 2", FormatValue(got), err)
 	}
 }
+
+// An array is a value of a union naming Array (KerML 1.1 §7.3.2.7, §8.4.3), so a feature
+// the union types holds it however it is written; a union naming no array type refuses it.
+func TestStructuredValueIsWrittenToAUnionNamingItsType(t *testing.T) {
+	ctx := libraryContextOver(t, `
+package Demo {
+	private import ScalarValues::*;
+	private import Collections::*;
+	attribute def AS unions Array, String;
+	attribute def Wide unions Integer, AS;
+	attribute def NS unions Integer, String;
+	attribute def Both unions Array, String intersects NS;
+	part def HA { attribute v : AS; }
+	part def HAM { attribute v : AS[*]; }
+	part def HW { attribute v : Wide; }
+	part def HN { attribute v : NS; }
+	part def HB { attribute v : Both; }
+	part def PD { attribute w : AS = arr; }
+	attribute arr : Array { :>> elements = (1, 2, 3, 4); :>> dimensions = (2, 2); }
+	attribute flag : Boolean = true;
+}`)
+	scope := lookupOne(t, ctx.model.resolver.Index(), "Demo").Scope
+	const array = "Array(2, 2)[1, 2, 3, 4]"
+	for _, c := range []struct{ expr, want string }{
+		{`new HA(arr).v`, array},
+		{`new HA(arr as Array).v`, array},
+		{`new HA(if flag ? arr else "s").v`, array},
+		{`new HAM((arr, "s")).v`, "[" + array + `, "s"]`},
+		{`new HW(arr).v`, array},
+		{`new PD().w`, array},
+		{`new HA("s").v`, `"s"`},
+	} {
+		if got, err := evalIn(t, ctx, scope, c.expr); err != nil || FormatValue(got) != c.want {
+			t.Errorf("%s = %s, %v, want %s", c.expr, FormatValue(got), err, c.want)
+		}
+	}
+	for _, c := range []struct{ expr, typ string }{{`new HN(arr)`, "NS"}, {`new HB(arr)`, "Both"}} {
+		want := "type mismatch: cannot write " + array + " (array) to a feature typed by " + c.typ
+		if _, err := evalIn(t, ctx, scope, c.expr); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v, want an error containing %q", c.expr, err, want)
+		}
+	}
+}
