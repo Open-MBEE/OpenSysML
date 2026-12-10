@@ -540,8 +540,9 @@ SQUEEZE-AFTER."
                   (goto-char (match-end 0)))
                 (point-marker))))
     (when how
-      (let ((default-justification 'left))
-        (fill-region-as-paragraph from end nil nil squeeze-after))
+      ;; Asked for by name, so that neither `default-justification' nor a
+      ;; `justification' property of `none' on the text stops the fill.
+      (fill-region-as-paragraph from end 'left nil squeeze-after)
       (unless (memq how '(left none))
         (save-excursion
           (goto-char text)

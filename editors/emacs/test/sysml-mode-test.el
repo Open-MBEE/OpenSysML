@@ -811,6 +811,35 @@ part p;
             (should (string-match-p "\\`\\(?:/\\*\\| \\*\\)" line)))
           (should (equal (sysml-test--filled-in mode filled 4 30 justify) filled)))))))
 
+(ert-deftest sysml-mode-fills-a-comment-set-to-no-justification-when-asked ()
+  "A `justification' property of `none' stops only a fill that names none."
+  (dolist (mode '(sysml-mode kerml-mode))
+    (dolist (case '(("/*\n * intro\n *\n * second paragraph one two three four five six seven eight nine ten\n */\n"
+                     4
+                     "/*\n * intro\n *\n * second  paragraph  one  two\n * three  four five  six seven\n * eight nine ten\n */\n")
+                    ("part p; /* second paragraph one two three four five six seven eight */\n"
+                     1
+                     "part p; /* second    paragraph\n         * one two  three four\n         * five    six   seven\n         * eight */\n")
+                    ("// second paragraph one two three four five six seven eight nine ten\n"
+                     1
+                     "// second  paragraph  one  two\n// three  four five  six seven\n// eight nine ten\n")
+                    ("part p; // second paragraph one two three four five six seven eight nine ten\n"
+                     1
+                     "part p; // second    paragraph\n        // one two  three four\n        // five    six   seven\n        // eight nine ten\n")))
+      (pcase-let ((`(,text ,line ,full) case))
+        (dolist (fill `((nil . ,text) (full . ,full)))
+          (with-temp-buffer
+            (insert text)
+            (funcall mode)
+            (setq fill-column 30)
+            (put-text-property (point-min) (point-max) 'justification 'none)
+            (goto-char (point-min))
+            (forward-line (1- line))
+            (end-of-line)
+            (fill-paragraph (car fill))
+            (should (equal (buffer-substring-no-properties (point-min) (point-max))
+                           (cdr fill)))))))))
+
 (ert-deftest sysml-mode-justifies-line-notes-after-their-marker ()
   "Justifying a note alone on its line keeps its `//' and the space after it."
   (dolist (mode '(sysml-mode kerml-mode))
