@@ -5,6 +5,7 @@ import (
 	"sync/atomic"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -473,16 +474,17 @@ func commonReach(graph *lower.ActionGraph, successors []lower.ActionEdge) map[as
 	var common map[ast.Node]bool
 	for _, edge := range successors {
 		reached := make(map[ast.Node]bool)
-		work := []ast.Node{edge.Target}
+		work := []program.NodeID{edge.TargetID}
 		for len(work) > 0 {
 			n := work[len(work)-1]
 			work = work[:len(work)-1]
-			if reached[n] {
+			at := graph.DeclOf(n)
+			if reached[at] {
 				continue
 			}
-			reached[n] = true
-			for _, out := range graph.Edges[n] {
-				work = append(work, out.Target)
+			reached[at] = true
+			for _, out := range graph.EdgesOf(n) {
+				work = append(work, out.TargetID)
 			}
 		}
 		if common == nil {

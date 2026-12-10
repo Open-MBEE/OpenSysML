@@ -156,13 +156,13 @@ func (e *ActionExecutor) moveKindOf(t Token) moveKind {
 	if t.body != nil {
 		return moveResume
 	}
-	switch node := t.Node().(type) {
+	switch t.Node().(type) {
 	case *ast.JoinNode:
 		return moveJoin
 	case *ast.DecisionNode:
 		return moveDecision
 	case *ast.Usage:
-		if accept, isAccept := e.graphOf(t.frame).Accepts[node]; isAccept {
+		if accept, isAccept := e.graphOf(t.frame).AcceptOf(t.Location.ID); isAccept {
 			if accept.Trigger != nil {
 				return moveTrigger
 			}
