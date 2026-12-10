@@ -98,8 +98,13 @@ func TestImplicitSubsettings(t *testing.T) {
 			snapshot occurrence snap;
 			variant part optional : Wheel;
 			ref port tap;
+			use case def Trip;
+			include use case commute : Trip;
+			part mounted references wheels;
 		}
 		connection def Hose { end port nozzle; }
+		flow def Fuel { end port supplier; }
+		part def Tank { flow pump : Fuel { port gauge; } }
 		part atTop;
 	}`
 	m, root := buildModelWithStdlib(t, src)
@@ -115,9 +120,14 @@ func TestImplicitSubsettings(t *testing.T) {
 		{"P::vehicle::fuelIn", "Parts::Part::ownedPorts"},
 		{"P::vehicle::tap", "Parts::Part::ownedPorts"}, // checkPortUsageOwnedPortSpecialization reads no isComposite
 		{"P::Hose::nozzle", "Parts::Part::ownedPorts"},
+		// A flow is an action and no part (SysML 8.3.16.2), so its ports are no owned ports.
+		{"P::Fuel::supplier", ""},
+		{"P::Tank::pump::gauge", ""},
 		{"P::vehicle::drive::steer", "Actions::Action::subactions"},
 		{"P::vehicle::drive", "Parts::Part::ownedActions"},
 		{"P::vehicle::cruise", "Parts::Part::performedActions"},
+		{"P::vehicle::commute", "Parts::Part::performedActions"}, // an include is a perform (SysML 8.3.25.3)
+		{"P::vehicle::mounted", "Items::Item::subparts"},         // `references` leaves a part composite
 		{"P::vehicle::engineState::idle", "States::StateAction::exclusiveStates"},
 		{"P::vehicle::engineState", "Parts::Part::ownedStates"},
 		{"P::vehicle::parked", "Parts::Part::exhibitedStates"},
@@ -136,7 +146,7 @@ func TestImplicitSubsettings(t *testing.T) {
 		got := m.ImplicitSubsettings(sym)
 		if tc.want == "" {
 			if len(got) != 0 {
-				t.Errorf("ImplicitSubsettings(%s) = %v, want none", tc.path, got)
+				t.Errorf("ImplicitSubsettings(%s) = %v, want none", tc.path, fqns(got))
 			}
 			continue
 		}

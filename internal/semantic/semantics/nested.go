@@ -297,6 +297,10 @@ func ImplicitSubsettingCandidates(u NestedUsage, owner NestedOwner) []string {
 // settle on, or step when they end in the KerML step fallback, which what the
 // owner conforms to decides.
 func nestedRuleFQN(u NestedUsage, owner NestedOwner) (fqn string, step bool) {
+	// A port outside a port is referential however it is written (SysML 8.3.12 validatePortUsageIsReference).
+	if u.Kind == ast.UsagePort && !ownerInPortFamily(owner) {
+		u.Composite = false
+	}
 	if fqn := familyNestedFQN(u, owner); fqn != "" {
 		return fqn, false
 	}
@@ -343,8 +347,8 @@ func familyNestedFQN(u NestedUsage, owner NestedOwner) string {
 		return fqn
 	}
 	// checkPortUsageOwnedPortSpecialization reads no isComposite: an end port of a connection
-	// definition is an owned port of that part too.
-	if u.Kind == ast.UsagePort && ownerInPartFamily(owner) {
+	// definition is an owned port of that part too. A flow is an action and no part (SysML 8.3.16.2).
+	if u.Kind == ast.UsagePort && ownerInPartFamily(owner) && !ownerIsFlow(owner) {
 		return "Parts::Part::ownedPorts"
 	}
 	if !u.Composite {
@@ -368,6 +372,10 @@ func familyRoleNestedFQN(u NestedUsage, owner NestedOwner) string {
 	case ast.UsageUseCase:
 		if ownerInUseCaseFamily(owner) && u.Included {
 			return "UseCases::UseCase::includedUseCases"
+		}
+		// An include use case usage is a perform action usage (SysML 8.3.25.3).
+		if u.Included && ownerInPartFamily(owner) {
+			return "Parts::Part::performedActions"
 		}
 	case ast.UsageOccurrence, ast.UsageIndividual:
 		if u.Event && ownerInOccurrenceFamily(owner) {
@@ -659,7 +667,7 @@ var (
 	})
 	nestedRequirementFamilyUsages = []ast.UsageKind{
 		ast.UsageRequirement, ast.UsageSatisfy, ast.UsageConcern,
-		ast.UsageFramedConcern, ast.UsageViewpoint,
+		ast.UsageFramedConcern, ast.UsageViewpoint, ast.UsageObjective,
 	}
 	nestedRequirementFamilyDefs = []ast.DefinitionKind{
 		ast.DefRequirement, ast.DefConcern, ast.DefViewpoint,
@@ -698,6 +706,10 @@ var (
 
 func ownerInPartFamily(owner NestedOwner) bool {
 	return ownerKindIn(owner, nestedPartFamilyUsages, nestedPartFamilyDefs)
+}
+
+func ownerIsFlow(owner NestedOwner) bool {
+	return ownerKindIn(owner, []ast.UsageKind{ast.UsageFlow}, []ast.DefinitionKind{ast.DefFlow})
 }
 
 func ownerInItemFamily(owner NestedOwner) bool {

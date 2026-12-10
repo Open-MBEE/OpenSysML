@@ -3,6 +3,7 @@ package semantics
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -19,10 +20,6 @@ var impliedRowDifferences = map[string]struct {
 }{
 	"R::ReOwner::sr": {[]string{"Views::Rendering::subrenderings"},
 		"one feature of the owner is derived per usage: checkPartUsageSubpartSpecialization is not added beside the rendering's"},
-	"R::AOwner::pa": {[]string{"Actions::Action::subactions"},
-		"a perform action usage is derived as a composite subaction, where it is referential and an enclosed performance"},
-	"R::Owner::npo": {[]string{"Occurrences::Occurrence::suboccurrences", "Ports::ports"},
-		"checkOccurrenceUsageSuboccurrenceSpecialization holds of a composite port usage of an item definition; the pilot implies nothing for it"},
 	"K::bd": {[]string{"Links::selfLinks"},
 		"checkBindingConnectorSpecialization names Links::selfLinks; the pilot implies Links::links for a binding connector with no ends"},
 	"K::su": {[]string{"Occurrences::happensBeforeLinks"},
@@ -116,6 +113,9 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 		metadata def marked :> Metaobjects::SemanticMetadata { :>> baseType = bs meta SysML::Usage; }
 		#marked part m1 : A; part def Host { #marked part m2 : A; }
 		ref generic ::> top; part viaReferences ::> generic;
+		requirement def RD; requirement rq : RD; constraint cc { true }
+		requirement grp { require rq; requirement refd ::> rq; }
+		analysis def An { objective obj { require rq; } }
 	}`)
 	idx := m.resolver.Index()
 	for _, tc := range []struct {
@@ -153,6 +153,10 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 		{"P::J", []string{"Occurrences::Life"}},
 		// A referenced feature reaches the kind's base through the feature it references in turn.
 		{"P::viaReferences", nil},
+		// The referenced requirement reaches the kind's base, not the collection its referrer is required in.
+		{"P::grp::rq", []string{"Requirements::RequirementCheck::constraints"}},
+		{"P::grp::refd", []string{"Requirements::RequirementCheck::subrequirements"}},
+		{"P::An::obj::rq", []string{"Requirements::RequirementCheck::constraints"}},
 	} {
 		sym := auditLibraryBases(t, root, tc.path)
 		var got []string
@@ -171,5 +175,30 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 				t.Errorf("%s: %s is left out and no other general reaches it", tc.path, idx.GetFQN(general))
 			}
 		}
+	}
+}
+
+// TestAssertedReferenceRoleBase: `assert c;` and `assert not c;` take the assert role's base, as the
+// `assert constraint` form does (SysML checkAssertConstraintUsageSpecialization).
+func TestAssertedReferenceRoleBase(t *testing.T) {
+	m, root := buildModelWithLibraryNamedKind(t, "a.sysml", source.KindSysML, `package P {
+		constraint cc { true }
+		part host { assert cc; assert not cc; }
+	}`)
+	idx := m.resolver.Index()
+	var got [][]string
+	for _, child := range nestedSym(t, root, "P::host").Scope.AnonymousMembers() {
+		var generals []string
+		for _, general := range m.ImpliedSpecializations(child) {
+			generals = append(generals, idx.GetFQN(general))
+		}
+		got = append(got, generals)
+	}
+	want := [][]string{
+		{"Constraints::assertedConstraintChecks", "Items::Item::checkedConstraints"},
+		{"Constraints::negatedConstraintChecks", "Items::Item::checkedConstraints"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("implied generals %v, want %v", got, want)
 	}
 }

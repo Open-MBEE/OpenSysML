@@ -736,7 +736,7 @@ func usageRoleBaseFQN(d *ast.Usage) (string, bool) {
 			return fqn, true
 		}
 	case ast.UsageConstraint:
-		if d.PrefixKeyword == "assert" {
+		if d.PrefixKeyword == "assert" || d.Keyword == "assert" {
 			if d.IsNegated {
 				return "Constraints::negatedConstraintChecks", true
 			}
