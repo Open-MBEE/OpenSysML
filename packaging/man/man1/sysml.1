@@ -14,8 +14,9 @@ exits on the verdict, which is what lets a run gate a build.
 .SH OPTIONS
 .SS General
 .TP
-.BR \-h ", " \-help
-Show this help and exit
+.BR \-h ", " \-help "[=\fItopic\fP]"
+Show the short help and exit; \-help=<topic> shows the options and notes of
+one topic it lists, \-help=all every one
 .TP
 .BR \-v ", " \-version
 Show the version and exit
@@ -376,9 +377,10 @@ model, and exit
 .TP
 .B \-metamodel\-table
 Write the pinned pilot metamodel's table as JSON \(em every metaclass with its
-parents, every property with its defining class, kind, range, bounds and
-flags, every enumeration, and the pilot tag, commit and metamodel date \(em to
-stdout or \-o, without a model, and exit
+parents and the qualified name the bundled reflective library declares it
+under, every property with its defining class, kind, range, bounds and flags,
+every enumeration with its qualified name, and the pilot tag, commit and
+metamodel date \(em to stdout or \-o, without a model, and exit
 .TP
 .BR \-migrate " \fIformat\fP"
 Migrate the SysML v1 model (.xmi, .uml or .mdzip; \-from names the format when

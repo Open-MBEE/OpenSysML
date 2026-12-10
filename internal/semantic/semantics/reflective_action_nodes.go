@@ -200,8 +200,12 @@ func isLoopBody(sym *symbols.Symbol) bool {
 	return sym != nil && sym.Expr != nil && sym.Expr.Role == symbols.ExpressionLoopBody
 }
 
-// loopBodySpan places a loop's body: after what its head writes, up to its `until` condition.
+// loopBodySpan places a loop's body: its braces, else after what its head writes, up to its
+// `until` condition.
 func loopBodySpan(loop *ast.WhileLoopActionNode) source.Span {
+	if loop.Block.Len > 0 {
+		return loop.Block
+	}
 	span := loop.Span()
 	start, end := span.Offset, span.End()
 	head, until := loop.Condition, loop.Until

@@ -649,9 +649,7 @@ step 8 deletes. The step is split into stacked pull requests:
   `ConditionSyntax`, `UntilSyntax`, `CollectionSyntax`, `Declared`). The step-multiplicity check
   (`check/passes/behavior/action_step_multiplicity.go`) walks a flow, its nested flows and its
   bodies by id (`HasStepMultiplicityOf`, `CheckStepOf`, `StepCountOf`, `IncomingOf`,
-  `GuardedFalse`, `StepErrorOf`), reads the body of a `first a { … }` that names a declared node,
-  which belongs to no node, through `DetachedBodies`, asks a performance no flow orders
-  through `lower.DeclaredStep`
+  `GuardedFalse`, `StepErrorOf`), asks a performance no flow orders through `lower.DeclaredStep`
   and no longer builds a graph by hand, and takes the declaration to report at from
   `StepErrorSite`. A `StepMultiplicityError` still names its step by declaration, which is what
   a diagnostic is reported at. The other passes read no graph: they call `lower`'s

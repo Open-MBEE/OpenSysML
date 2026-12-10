@@ -238,7 +238,7 @@ outcomes (`x=1,2,3`), two linearizations each, and `complete (6 runs)`. Compare
 two outputs byte-for-byte, not just their counts. `explore:runs=2` exits 2;
 the incomplete table and status may be written to stderr, while `-json` must
 still produce parseable stdout with `checks[0].outcomes` and `.exploration`.
-Check `-help` for the default policy before choosing a regression comparator:
+Check `-help=run` for the default policy before choosing a regression comparator:
 at introduction of exploration it was `reverse`, not `declared`.
 
 For a real state-conflict test, load `state_explore_transition_conflict.sysml`
@@ -631,7 +631,7 @@ the *documented* claims by running them:
 
 - Extract the Go literal and compare collapsed whitespace, rather than eyeballing:
   parse `internal/translate/export/experimental.go` for the quoted pieces of `ExperimentalNotice`, join
-  them, then compare `" ".join(x.split())` against the paragraph `./bin/sysml -help` prints between
+  them, then compare `" ".join(x.split())` against the paragraph `./bin/sysml -help=convert` prints between
   "Turtle is normalized." and "Every run that converts RDF". `cmd/sysml/main.go`'s `wrapped(…, 78)`
   wraps on `strings.Fields`, so also assert every line's **rune** count ≤ 78 — the notice contains
   `§` (2 bytes), so a byte-based wrapper would pass a naive byte check.

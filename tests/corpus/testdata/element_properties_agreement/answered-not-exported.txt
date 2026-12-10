@@ -72,7 +72,9 @@ AssignmentActionUsage::definition	136	symbol-37
 AssignmentActionUsage::occurrenceDefinition	136	symbol-41
 AssignmentActionUsage::parameter	136	symbol-27
 AssignmentActionUsage::referent	122	symbol-88
+AssignmentActionUsage::targetArgument	9	symbol-90
 AssignmentActionUsage::type	136	symbol-19
+AssignmentActionUsage::valueExpression	136	symbol-89
 Association::relatedElement	8	symbol-10
 Association::source	8	symbol-11
 Association::target	7	symbol-12
@@ -354,9 +356,11 @@ FlowUsage::target	38	symbol-12
 FlowUsage::type	139	symbol-19
 ForLoopActionUsage::actionDefinition	5	symbol-35
 ForLoopActionUsage::behavior	5	symbol-26
+ForLoopActionUsage::bodyAction	5	symbol-89
 ForLoopActionUsage::definition	5	symbol-37
 ForLoopActionUsage::occurrenceDefinition	5	symbol-41
 ForLoopActionUsage::parameter	5	symbol-27
+ForLoopActionUsage::seqArgument	5	symbol-89
 ForLoopActionUsage::type	5	symbol-19
 ForkNode::actionDefinition	9	symbol-35
 ForkNode::behavior	9	symbol-26
@@ -372,8 +376,11 @@ Function::step	2	symbol-24
 IfActionUsage::actionDefinition	6	symbol-35
 IfActionUsage::behavior	6	symbol-26
 IfActionUsage::definition	7	symbol-37
+IfActionUsage::elseAction	5	symbol-89
+IfActionUsage::ifArgument	7	symbol-89
 IfActionUsage::occurrenceDefinition	7	symbol-41
 IfActionUsage::parameter	7	symbol-27
+IfActionUsage::thenAction	7	symbol-89
 IfActionUsage::type	7	symbol-19
 IncludeUseCaseUsage::actionDefinition	2	symbol-35
 IncludeUseCaseUsage::behavior	2	symbol-26
@@ -629,6 +636,7 @@ TerminateActionUsage::behavior	6	symbol-26
 TerminateActionUsage::definition	6	symbol-37
 TerminateActionUsage::occurrenceDefinition	6	symbol-41
 TerminateActionUsage::parameter	1	symbol-27
+TerminateActionUsage::terminatedOccurrenceArgument	5	symbol-90
 TerminateActionUsage::type	6	symbol-19
 TransitionUsage::actionDefinition	187	symbol-35
 TransitionUsage::behavior	187	symbol-26
@@ -723,7 +731,10 @@ ViewpointUsage::type	1	symbol-19
 ViewpointUsage::viewpointDefinition	4	symbol-45
 WhileLoopActionUsage::actionDefinition	7	symbol-35
 WhileLoopActionUsage::behavior	7	symbol-26
+WhileLoopActionUsage::bodyAction	7	symbol-89
 WhileLoopActionUsage::definition	7	symbol-37
 WhileLoopActionUsage::occurrenceDefinition	7	symbol-41
 WhileLoopActionUsage::parameter	7	symbol-27
 WhileLoopActionUsage::type	7	symbol-19
+WhileLoopActionUsage::untilArgument	4	symbol-89
+WhileLoopActionUsage::whileArgument	5	symbol-89
