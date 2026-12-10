@@ -388,6 +388,14 @@ func (g *StateGraph) TransitionsOf(ref program.VertexRef) []*Transition {
 	return g.Transitions[source]
 }
 
+// TransitionList are the machine's transitions, each once, in the order of their ids.
+func (g *StateGraph) TransitionList() []*Transition {
+	if g == nil || len(g.Provenance.trans) == 0 {
+		return nil
+	}
+	return g.Provenance.trans[1:]
+}
+
 // EntryTransitionsOf are the transitions out of the entry action of the state's body,
 // in declaration order; 0 is the machine's own body.
 func (g *StateGraph) EntryTransitionsOf(id program.StateID) []*EntryTransition {
@@ -428,6 +436,45 @@ func (g *StateGraph) TerminateOwnerOf(ref program.VertexRef) program.StateID {
 		return 0
 	}
 	return g.StateIDOf(g.TerminateOwner[stop])
+}
+
+// ForkPlanOf is where the fork's branches lead, nil for a pseudostate lowering planned none for.
+func (g *StateGraph) ForkPlanOf(id program.PseudoID) *ForkPlan {
+	return g.ForkPlans[g.Provenance.Pseudostate(id)]
+}
+
+// JoinPlanOf is where the join's segments come from, nil for a pseudostate lowering planned none for.
+func (g *StateGraph) JoinPlanOf(id program.PseudoID) *JoinPlan {
+	return g.JoinPlans[g.Provenance.Pseudostate(id)]
+}
+
+// TerminatePerforms is the occurrence the terminate action ref names performs before its body
+// completes, and the completion vertex of that body; false for a terminate that ends the machine.
+func (g *StateGraph) TerminatePerforms(ref program.VertexRef) (StateBehavior, program.StateID, bool) {
+	stop, _ := g.vertexDecl(ref).(*ast.Usage)
+	behavior, named := g.TerminateBehaviors[stop]
+	if stop == nil || !named {
+		return StateBehavior{}, 0, false
+	}
+	return behavior, g.StateIDOf(g.TerminateCompletion[stop]), true
+}
+
+// Terminating reports whether the machine declares a terminate action.
+func (g *StateGraph) Terminating() bool { return len(g.Terminates) > 0 }
+
+// EveryStateID lists every state the graph numbers, graph-only owners included, then the machine.
+func (g *StateGraph) EveryStateID() []program.StateID {
+	if g == nil || g.machineID == 0 {
+		return nil
+	}
+	ids := make([]program.StateID, 0, g.machineID)
+	for id := program.StateID(1); id < g.machineID; id++ {
+		ids = append(ids, id)
+	}
+	if g.Machine != nil {
+		ids = append(ids, g.machineID)
+	}
+	return ids
 }
 
 // PseudoIDs are the ids of the graph's pseudostates, in declaration order.

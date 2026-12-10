@@ -32,6 +32,11 @@ type actionsJob struct {
 	Permissions map[string]string `yaml:"permissions"`
 	Outputs     map[string]string `yaml:"outputs"`
 	Steps       []actionsStep     `yaml:"steps"`
+	Strategy    struct {
+		Matrix struct {
+			Include []map[string]string `yaml:"include"`
+		} `yaml:"matrix"`
+	} `yaml:"strategy"`
 }
 
 type actionsStep struct {

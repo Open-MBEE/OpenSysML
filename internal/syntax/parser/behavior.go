@@ -532,6 +532,11 @@ func (p *Parser) parseDirectionParameter() ast.Node {
 // parseActionMember parses one action member: node, edge, or nested declaration.
 func (p *Parser) parseActionMember() ast.Node {
 	start := p.peek().Span.Offset
+	if p.at(lexer.Hash) && !p.leadingPrefixIsActionNode(true) {
+		// User keywords leading no action node are a member's own (`#M action a;`, `#M private ref r;`),
+		// which the body member parser keeps.
+		return p.parseBodyMember()
+	}
 	prefixes := p.parsePrefixMetadata()
 
 	// A `return` reached in a statement position of a calculation body declares

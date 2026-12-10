@@ -2,17 +2,17 @@
   "root": "spec-examples",
   "file": "kerml/7.2.5.4/1.kerml",
   "summary": {
-    "pilotLibraryElements": 0,
+    "pilotLibraryElements": 1,
     "elements": {
       "matched": 9,
       "oursOnly": 5,
-      "pilotOnly": 2,
-      "pilotOnlyImplied": 0,
+      "pilotOnly": 3,
+      "pilotOnlyImplied": 1,
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 108,
-      "presentDifferent": 4,
+      "presentEqual": 99,
+      "presentDifferent": 13,
       "oursMissing": 9,
       "pilotMissing": 9,
       "absentBoth": 83,
@@ -20,7 +20,7 @@
       "pilotNondeterministic": 0
     },
     "unkeyedReferences": 8,
-    "extensionProperties": 59,
+    "extensionProperties": 64,
     "duplicateElements": {
       "ours": 0,
       "pilot": 0
@@ -42,7 +42,7 @@
     "MembershipImport.importOwningNamespace": [2,0,0,0,0,0,0],
     "MembershipImport.importedMembership": [0,0,2,0,0,0,0],
     "MembershipImport.isImplied": [2,0,0,0,0,0,0],
-    "MembershipImport.isImpliedIncluded": [2,0,0,0,0,0,0],
+    "MembershipImport.isImpliedIncluded": [0,2,0,0,0,0,0],
     "MembershipImport.isImportAll": [2,0,0,0,0,0,0],
     "MembershipImport.isLibraryElement": [2,0,0,0,0,0,0],
     "MembershipImport.isRecursive": [2,0,0,0,0,0,0],
@@ -64,7 +64,7 @@
     "Namespace.declaredShortName": [0,0,0,0,3,0,0],
     "Namespace.documentation": [0,0,0,0,3,0,0],
     "Namespace.importedMembership": [0,0,1,0,2,0,0],
-    "Namespace.isImpliedIncluded": [3,0,0,0,0,0,0],
+    "Namespace.isImpliedIncluded": [0,3,0,0,0,0,0],
     "Namespace.isLibraryElement": [3,0,0,0,0,0,0],
     "Namespace.member": [1,0,1,0,1,0,0],
     "Namespace.membership": [1,0,1,0,1,0,0],
@@ -86,7 +86,7 @@
     "OwningMembership.declaredShortName": [0,0,0,0,3,0,0],
     "OwningMembership.documentation": [0,0,0,0,3,0,0],
     "OwningMembership.isImplied": [3,0,0,0,0,0,0],
-    "OwningMembership.isImpliedIncluded": [3,0,0,0,0,0,0],
+    "OwningMembership.isImpliedIncluded": [0,3,0,0,0,0,0],
     "OwningMembership.isLibraryElement": [3,0,0,0,0,0,0],
     "OwningMembership.memberElement": [3,0,0,0,0,0,0],
     "OwningMembership.memberElementId": [3,0,0,0,0,0,0],
@@ -114,7 +114,7 @@
     "Package.documentation": [0,0,0,0,1,0,0],
     "Package.filterCondition": [0,0,0,0,1,0,0],
     "Package.importedMembership": [0,0,0,0,1,0,0],
-    "Package.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Package.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Package.isLibraryElement": [1,0,0,0,0,0,0],
     "Package.member": [1,0,0,0,0,0,0],
     "Package.membership": [1,0,0,0,0,0,0],

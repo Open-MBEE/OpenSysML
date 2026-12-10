@@ -104,6 +104,11 @@ jobs:
       # pilot's JSON export, see docs/project/api-json-differential.md.
       - name: Derived-property differential reproduces its baseline and records the pilot's export
         if: ${{ !cancelled() }}
+        # The same bound the pull-request job runs under: unbounded, the examples root with its
+        # implied relationships included peaks near 14 GB beside the pilot's JVM.
+        env:
+          GOMEMLIMIT: 9GiB
+          GOGC: '50'
         run: |
           rm -rf build/pilot-apijson-record
           go run -C tools ./cmd/pilot-apijson-diff -check -pilot-record build/pilot-apijson-record
