@@ -57,7 +57,7 @@ func (m *Model) FeatureTypeInputsComplete(sym *symbols.Symbol) bool {
 		}
 		seen[candidate] = true
 		if m.SupertypesProvisional(candidate) ||
-			m.HasSpecializationCycle(candidate) ||
+			m.HasModelSpecializationCycle(candidate) ||
 			!m.GeneralizationsResolve(candidate) {
 			return false
 		}
