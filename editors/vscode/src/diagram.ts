@@ -736,7 +736,8 @@ export class DiagramPanels implements vscode.Disposable {
       value: seedName(basename(document)),
       validateInput: validName,
     });
-    if (name === undefined) {
+    // Text typed while the prompt was open is not the seed's to replace.
+    if (name === undefined || text.getText().trim() !== "") {
       return undefined;
     }
     const seed = { text: seedModel(name.trim()), replaced: text.getText() };
