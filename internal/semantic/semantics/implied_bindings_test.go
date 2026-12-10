@@ -298,3 +298,57 @@ func TestImpliedInvocationOfAnUnresolvedReceiverCallBindsNothing(t *testing.T) {
 		}
 	}
 }
+
+// checkSatisfyRequirementUsageBindingConnector asks for one binding of the subject: a satisfaction
+// whose body binds it to another feature has that one, and only one binding nothing gets the binding to `that`.
+func TestSatisfyBindingToThatYieldsToAWrittenBinding(t *testing.T) {
+	m, _ := buildModelWithLibraryNamedKind(t, "s.sysml", source.KindSysML, `package P {
+		part def T; requirement def R { subject s : T; }
+		part def C { part t : T;
+			satisfy requirement bare : R;
+			satisfy requirement bound : R { bind s = t; }
+			satisfy requirement elsewhere : R { part u : T; part v : T; bind u = v; }
+			satisfy requirement self : R { bind s = s; }
+			satisfy requirement ends : R { binding { end ::> s; end ::> t; } }
+		}
+	}`)
+	for name, want := range map[string]int{"P::C::bare": 1, "P::C::bound": 0, "P::C::elsewhere": 1, "P::C::self": 1, "P::C::ends": 0} {
+		if got := m.ImpliedBindingConnectors(lookupOne(t, m, name)); len(got) != want {
+			t.Errorf("%s owns %d implied binding connectors, want %d", name, len(got), want)
+		}
+	}
+}
+
+func TestSatisfyingFeatureIsWhatTheSubjectIsBoundTo(t *testing.T) {
+	m, _ := buildModelWithLibraryNamedKind(t, "s.sysml", source.KindSysML, `package P {
+		part def U; part def T { part x : U; } requirement def R { subject s : T; }
+		requirement def RU { subject s : U; }
+		part def C { part t : T;
+			satisfy requirement bare : R;
+			satisfy requirement bound : R { bind s = t; }
+			satisfy requirement reversed : R { bind t = s; }
+			satisfy requirement ends : R { binding { end ::> s; end ::> t; } }
+			satisfy requirement chained : RU { bind s = t.x; }
+			satisfy requirement elsewhere : R { part u : T; part v : T; bind u = v; }
+			satisfy requirement self : R { bind s = s; }
+		}
+	}`)
+	// The first binding of the subject decides, so one that binds it to itself leaves none (SysML 8.3.19).
+	for name, want := range map[string]string{
+		"P::C::bare": "Base::things::that", "P::C::bound": "P::C::t", "P::C::reversed": "P::C::t",
+		"P::C::elsewhere": "Base::things::that", "P::C::self": "", "P::C::ends": "P::C::t",
+		"P::C::chained": "P::T::x",
+	} {
+		got, ok := m.ReflectiveElements(lookupOne(t, m, name), "satisfyingFeature")
+		if !ok {
+			t.Fatalf("satisfyingFeature on %s is unsupported", name)
+		}
+		fqn := ""
+		if len(got) == 1 {
+			fqn = m.fqnOf(got[0])
+		}
+		if len(got) > 1 || fqn != want {
+			t.Errorf("satisfyingFeature of %s = %q (%d elements), want %q", name, fqn, len(got), want)
+		}
+	}
+}
