@@ -584,7 +584,9 @@ same `//' or `///', up to a list item.  JUSTIFY is as for `fill-paragraph'."
     (let* ((note (sysml--line-note-text-regexp opener))
            (fill-prefix (concat (make-string (current-column) ?\s)
                                 (sysml--comment-line-prefix "//+")))
-           (text (progn (skip-chars-forward "/") (skip-chars-forward " \t") (point)))
+           (text (progn (skip-chars-forward "/")
+                        (unless (looking-at-p "[ \t]*$") (skip-chars-forward " \t"))
+                        (point)))
            (to (progn
                  (while (and (zerop (forward-line)) (sysml--line-note-line-p)
                              (looking-at-p note) (not (looking-at-p sysml--line-note-item))))

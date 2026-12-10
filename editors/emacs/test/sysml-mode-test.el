@@ -522,6 +522,16 @@ part p;
 part p;
 ")))
 
+(ert-deftest sysml-mode-joins-the-note-below-an-empty-line-note-after-a-comment ()
+  (should (equal (with-temp-buffer
+                   (insert "/* c */ // \n        // one two\npart p;\n")
+                   (sysml-mode)
+                   (goto-char (point-min))
+                   (end-of-line)
+                   (fill-paragraph)
+                   (buffer-string))
+                 "/* c */ // one two\npart p;\n")))
+
 (ert-deftest sysml-mode-hangs-a-list-item-of-a-line-note-after-a-comment ()
   (should (equal (sysml-test--filled
                   "/* c */ // - Install the package now\npart p;\n" "Install" 28)
