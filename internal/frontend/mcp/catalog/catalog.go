@@ -115,6 +115,7 @@ var Tools = []Entry{
 	{Name: "tool_catalog", Scope: ScopeRead, Summary: "List the tools this server serves, each with the RPC or sysml flag it stands for."},
 
 	{Name: "apply_model_edit", Group: GroupLSP, Scope: ScopeWrite, Summary: "Edit a model by operations on its elements (setValue, rename, addMember, delete, move, ...) and answer the text edits; write them with apply."},
+	{Name: "check_text", Group: GroupLSP, Scope: ScopeRead, Summary: "Check proposed text for a document against the workspace in one call; nothing is written or left open."},
 	{Name: "close_document", Group: GroupLSP, Scope: ScopeWrite, Summary: "Release a document held open by open_document; the server reads the file on disk again."},
 	{Name: "code_actions", Group: GroupLSP, Scope: ScopeRead, Summary: "List the quick fixes and refactorings available for a range of a document, each with its edits."},
 	{Name: "completion", Group: GroupLSP, Scope: ScopeRead, Summary: "Propose completions at a position: keywords, names in scope and members of the accessed type."},

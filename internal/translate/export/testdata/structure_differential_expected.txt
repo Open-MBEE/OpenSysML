@@ -299,7 +299,7 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62075, unmatched 79
   Definition::ownedUsage: equal 1107, different 6, symbol-missing 0, symbol-extra 0
   Definition::usage: equal 1100, different 13, symbol-missing 0, symbol-extra 0
   Element::documentation: equal 62074, different 1, symbol-missing 0, symbol-extra 0
-  Element::name: equal 62064, different 10, symbol-missing 0, symbol-extra 1
+  Element::name: equal 62065, different 10, symbol-missing 0, symbol-extra 0
   Element::ownedAnnotation: equal 62074, different 1, symbol-missing 0, symbol-extra 0
   Element::ownedElement: equal 61925, different 150, symbol-missing 0, symbol-extra 0
   Element::ownedRelationship: equal 61755, different 320, symbol-missing 0, symbol-extra 0
@@ -307,7 +307,7 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62075, unmatched 79
   Element::owningMembership: equal 62057, different 18, symbol-missing 0, symbol-extra 0
   Element::owningNamespace: equal 62058, different 17, symbol-missing 0, symbol-extra 0
   Element::owningRelationship: equal 62056, different 19, symbol-missing 0, symbol-extra 0
-  Element::qualifiedName: equal 62056, different 18, symbol-missing 0, symbol-extra 1
+  Element::qualifiedName: equal 62057, different 18, symbol-missing 0, symbol-extra 0
   Element::shortName: equal 62063, different 9, symbol-missing 0, symbol-extra 3
   EnumerationUsage::enumerationDefinition: equal 6, different 42, symbol-missing 0, symbol-extra 0
   Expression::function: equal 5350, different 156, symbol-missing 0, symbol-extra 23
@@ -340,7 +340,7 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62075, unmatched 79
   ItemUsage::itemDefinition: equal 1084, different 332, symbol-missing 0, symbol-extra 34
   Membership::memberElement: equal 27036, different 41, symbol-missing 0, symbol-extra 0
   Membership::memberElementId: equal 27036, different 0, symbol-missing 0, symbol-extra 41
-  Membership::memberName: equal 27066, different 10, symbol-missing 0, symbol-extra 1
+  Membership::memberName: equal 27067, different 10, symbol-missing 0, symbol-extra 0
   Membership::memberShortName: equal 27065, different 9, symbol-missing 0, symbol-extra 3
   Namespace::importedMembership: equal 25174, different 8, symbol-missing 1, symbol-extra 0
   Namespace::member: equal 24483, different 645, symbol-missing 5, symbol-extra 50
@@ -350,7 +350,7 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62075, unmatched 79
   Namespace::ownedMembership: equal 25052, different 131, symbol-missing 0, symbol-extra 0
   OccurrenceUsage::individualDefinition: equal 3179, different 0, symbol-missing 0, symbol-extra 216
   OccurrenceUsage::occurrenceDefinition: equal 2003, different 1225, symbol-missing 0, symbol-extra 167
-  OwningMembership::ownedMemberName: equal 24799, different 12, symbol-missing 0, symbol-extra 1
+  OwningMembership::ownedMemberName: equal 24800, different 12, symbol-missing 0, symbol-extra 0
   OwningMembership::ownedMemberShortName: equal 24809, different 0, symbol-missing 0, symbol-extra 3
   PartUsage::partDefinition: equal 736, different 322, symbol-missing 0, symbol-extra 34
   PortUsage::portDefinition: equal 322, different 30, symbol-missing 0, symbol-extra 32
