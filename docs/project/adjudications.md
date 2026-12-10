@@ -153,6 +153,46 @@ through `ISQ::*` and invisible through `ISQ::**`; both go through the same re-ex
 (`appendSubtree`), keeping the cycle guard, `importAdmits`, filters, visibility and the body-local
 exclusion. Covered by `tests/resolve/f67_import_reexport_test.go` and `filter_test.go`.
 
+### Two imported members of one name hide each other only when their metaclasses conform
+
+```sysml
+package N4 { attribute def C; package Inner { part def C; } }
+package N3 { public import N4::**; }
+package P { attribute a : N3::C; }      // N4::C
+```
+
+KerML states which imported memberships a namespace keeps three ways, and they disagree on this
+model:
+
+- The prose of 7.2.5.4 hides by name alone: "If the member name or member short name of any
+  imported membership conflicts with the name of any owned member, or with the name of any visible
+  membership from any other imported namespace, then the conflicting membership is hidden". By
+  that, `N4::C` and `N4::Inner::C` hide each other whatever they are, and `N3::C` is unresolved.
+- The description of `Namespace::importedMemberships` (8.3.2.4.5) excludes "Memberships that have
+  distinguisibility collisions with each other or with any ownedMembership", and
+  `Membership::isDistinguishableFrom` (8.3.2.4.3) makes two memberships distinguishable when
+  neither member element's metaclass conforms to the other's. An `AttributeDefinition` and a
+  `PartDefinition` do not collide, so `N3` keeps both.
+- The bodies exclude nothing: `importedMemberships` is
+  `ownedImport.importedMemberships(excluded->including(self))`, and `resolveVisible` selects the
+  memberships of the name and takes `->first()`.
+
+**Adjudicated divergence, kept.** We read "conflicts" in 7.2.5.4 as the distinguishability
+collision the operation's description names: two imported memberships of one name or short name
+hide each other when either metaclass conforms to the other (`part def C` beside `part def C` or
+`item def C`), and both stay when neither does, the name then reading the first in import order,
+as `resolveVisible` takes it. The same holds for two imports (`import A::*; import B::*;`) and for
+one recursive import, and it is the rule the owned and inherited names of a namespace already
+follow, so one definition of a collision serves all three. Hiding by name alone would leave a
+namespace without a name that `validateNamespaceDistinguishibility` accepts in it. The pilot hides
+no imported membership and binds the first
+([gap register](spec-pilot-gap-register.md#13-indistinguishable-memberships-severity-and-anonymous-performed-actions)).
+The disagreement between the three texts is drafted for the OMG in
+[omg-issues.md](omg-issues.md#proposed-specification-issue-which-imported-memberships-of-one-name-are-hidden).
+The rule is `Resolver.DistinguishableByMetaclass`
+(`internal/semantic/resolve/distinguishability.go`), locked by
+`TestRecursiveImportOfANameAboveItselfHidesItByMetaclass` in `tests/model`.
+
 ### Open — a reference's position is resolved without regard to the metaclass it admits
 
 ```kerml
@@ -235,23 +275,26 @@ typed — two of whose effective types are provably disjoint: declared `disjoint
 8.3.3.1.4), inherited along their specializations (7.3.2.4), through a union of types each disjoint
 from the other (7.3.2.3), or established by the kernel library's `Occurrence … disjoint from
 DataValue` (8.4.4.2, 8.4.4.3). Mere unrelatedness is never reported. The two `Import3` `noErrors`
-rows in [pilot-xpect.md](pilot-xpect.md#noerrors--266-of-277-agree) closed when the old report
+rows in [pilot-xpect.md](pilot-xpect.md#noerrors--273-of-277-agree) closed when the old report
 became a warning; `A::a1` and `A` there are unrelated, not disjoint, so we now emit nothing on them,
 as the pilot does. (The old check once caught the non-conforming individual redefinition in
 `Individuals Examples/AnalysisIndividualExample.sysml`, fixed upstream at `2026-07`; that pair was
 unrelated too, and is not reported today.)
 
-### A specialization cycle is reported, and the pilot has no such check
+### A specialization cycle is a warning, and the pilot has no such check
 
 The fixtures that declare silence here declare real cycles: `classifier a specializes b` with
 `classifier b specializes a`; `part p1 :> p2; part p2 :> p3; part p3 :> p1;` and `part p4 :> p4;`;
-`part def A :> C` with `part def C :> A, B`. KerML 7.3.3.2 and 7.3.4.2 make specialization a strict
-partial order, so none of them is satisfiable by any model, and subsetting is a kind of
-specialization (7.3.4.4, 8.3.3.3.10) whose transitive closure is irreflexive. The pilot implements no
-cycle check of any kind, so its silence records an absent check rather than a reading of the
-specification.
+`part def A :> C` with `part def C :> A, B`. KerML 7.3.2.3 says that specialization relationships
+can form cycles, and that all the types in a cycle then have the same instances; 8.2.3.5.1 allows
+circularity for specializations when resolving names. Subsetting is a kind of specialization
+(7.3.4.4), so the same holds for it. An earlier reading here took specialization for a strict partial
+order and rejected these models; the specification states no such constraint, and a cycle is
+satisfiable by types of equal extent. The pilot implements no cycle check of any kind.
 
-**Adjudicated divergence, kept.** Closing these rows means deleting a correct rule.
+**Ours was wrong to reject; the report is a warning now.** A cycle is seldom what was meant, so it is
+still reported, but a model is not rejected for it and the declared-clean rows agree. The traversals
+that end at a cycle are unchanged.
 
 ### Quantity commensurability is analysed, and the pilot does not analyse it
 

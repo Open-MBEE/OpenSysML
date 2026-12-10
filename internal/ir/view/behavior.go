@@ -143,6 +143,7 @@ func (r *Renderer) stateMachineNode(view, machine *symbols.Symbol, graph *lower.
 		node.Geometry = r.nodeGeometryOf(view, machine, body, decl, name, out)
 		node.NameSynthesized = node.NameSynthesized || r.declaredNameSynthesized(machine, decl)
 		node.Inherited = inheritedMember(r.declaredSymbol(machine, decl), body)
+		node.InheritedBy = r.inheritedBy(body, r.declaredSymbol(machine, decl))
 		return r.declaredDress(view, machine, decl, node, out)
 	}
 	placeRegion := func(id program.RegionID, owner program.StateID) *Node {
@@ -954,8 +955,9 @@ func (r *Renderer) flowNodes(subject actionSubject, graph *lower.ActionGraph, fr
 		nodeDoc := docOf(graph, node, doc)
 		child := &Node{ID: ids.take(), Kind: actionNodeKind(graph, id), Name: nameText(behaviorNodeName(node)),
 			NameSynthesized: languageNamed(node) || r.declaredNameSynthesized(subject.elem, node), StandIn: r.declaredStandIn(subject.elem, node),
-			Type: nodeType(node), Origin: nodeOrigin(nodeDoc, node)}
+			Type: nodeType(node), Origin: nodeOrigin(nodeDoc, node), step: true}
 		child.Inherited = inheritedMember(r.declaredSymbol(subject.elem, node), owner)
+		child.InheritedBy = r.inheritedBy(owner, r.declaredSymbol(subject.elem, node))
 		if languageNamed(node) {
 			child.Member = behaviorNodeName(node)
 			child.Geometry = r.memberGeometryOf(subject.view, owner, behaviorNodeName(node), out)

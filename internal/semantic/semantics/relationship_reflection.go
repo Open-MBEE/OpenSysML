@@ -1,6 +1,8 @@
 package semantics
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -148,6 +150,36 @@ func (m *Model) flowEndChainFeature(flow *symbols.Symbol, position int) *symbols
 	return feature
 }
 
+// recordedEndChainFeature is the chain Feature the end at position of the recorded connector references, which its
+// record names by the chain's features (RelatedChains): synthesized once, nil for an end that is not chained.
+func (m *Model) recordedEndChainFeature(connector *symbols.Symbol, position int) *symbols.Symbol {
+	if connector.Facts == nil || position >= len(connector.Facts.RelatedChains) || len(connector.Facts.RelatedChains[position]) == 0 {
+		return nil
+	}
+	defer m.own(connector).LeaveDoc()
+	key := flowEndKey{flow: connector, position: position}
+	if cached, ok := m.recordedEndChains[key]; ok {
+		return cached
+	}
+	scope := connector.Scope
+	if scope == nil {
+		// A leaf declares no scope of its own; its chain feature still needs one to be owned through.
+		scope = symbols.NewScope(connector.OwnerScope, nil)
+		scope.SetOwner(connector)
+	}
+	feature := &symbols.Symbol{
+		Kind:       symbols.SymbolReferenceUsage,
+		DocName:    connector.DocName,
+		DeclSpan:   connector.DeclSpan,
+		Visibility: ast.VisibilityDefault,
+		OwnerScope: scope,
+		Chain:      &symbols.ChainingFeature{Connector: connector, End: position},
+	}
+	journal(m, m.recordedEndChains, key, connector.Decl)
+	m.recordedEndChains[key] = feature
+	return feature
+}
+
 // flowEndKey names one end of a flow by position.
 type flowEndKey struct {
 	flow     *symbols.Symbol
@@ -200,10 +232,122 @@ func (m *Model) chainPath(owner *symbols.Symbol, kind ast.RelationshipKind, node
 	return resolved
 }
 
+// declaredChain is the chain a feature's `chains a.b` clauses state (KerML 8.3.3.3.6): the number of
+// features they are written as, and those features in order up to the first unresolved.
+func (m *Model) declaredChain(sym *symbols.Symbol) (written int, resolved []*symbols.Symbol) {
+	if sym == nil || sym.Implicit != nil || m.resolver == nil {
+		return 0, nil
+	}
+	if sym.Recorded() {
+		return m.recordedChain(sym)
+	}
+	for _, rel := range RelationshipsOf(sym) {
+		if rel == nil || rel.Kind != ast.RelChains || rel.Target == nil {
+			continue
+		}
+		var previous *symbols.Symbol
+		if written > 0 && len(resolved) == written {
+			previous = resolved[written-1]
+		}
+		length, links := m.chainsClause(sym, rel, written > 0, previous)
+		if len(resolved) == written {
+			resolved = append(resolved, links...)
+		}
+		written += length
+	}
+	return written, resolved
+}
+
+// chainsClause is one `chains` clause of sym: the number of features it is written as and those
+// features up to the first unresolved. A later clause opens in previous (KerML 8.2.3.5.2).
+func (m *Model) chainsClause(sym *symbols.Symbol, rel *ast.Relationship, later bool, previous *symbols.Symbol) (int, []*symbols.Symbol) {
+	resolve := m.chainTargetResolver(sym, ast.RelChains)
+	if later {
+		resolve = func(prefix ast.Node) (*symbols.Symbol, bool) {
+			return m.resolver.ResolveChainingTarget(sym.OwnerScope, previous, prefix)
+		}
+	}
+	if node := chainNode(rel.Target); node != nil {
+		return len(chainPrefixes(node)), chainPrefix(node, resolve)
+	}
+	if target, ok := resolve(rel.Target); ok && target != nil {
+		return 1, []*symbols.Symbol{target}
+	}
+	return 1, nil
+}
+
+// chainsClausePositions is the features the `chains` clause rel of sym is written as, one position
+// each: nil from the first that does not resolve on, in this clause or one before it.
+func (m *Model) chainsClausePositions(sym *symbols.Symbol, rel *ast.Relationship) []*symbols.Symbol {
+	if sym == nil || sym.Implicit != nil || sym.Recorded() || m.resolver == nil {
+		return nil
+	}
+	var last *symbols.Symbol
+	later, broken := false, false
+	for _, clause := range RelationshipsOf(sym) {
+		if clause == nil || clause.Kind != ast.RelChains || clause.Target == nil {
+			continue
+		}
+		length, links := m.chainsClause(sym, clause, later, last)
+		positions := make([]*symbols.Symbol, length)
+		if !broken {
+			copy(positions, links)
+		}
+		if clause == rel {
+			return positions
+		}
+		broken = broken || len(links) != length
+		if !broken {
+			last = links[len(links)-1]
+		}
+		later = true
+	}
+	return nil
+}
+
+// RecordedRelationshipTarget is what a record carries for the relationship rel of sym: its target
+// and, for a chain target, the features it is written as. A `chains` clause resolves by its position.
+func (m *Model) RecordedRelationshipTarget(sym *symbols.Symbol, rel *ast.Relationship) (target *symbols.Symbol, path []*symbols.Symbol) {
+	if rel.Kind != ast.RelChains {
+		return m.RelationshipTarget(sym, rel), m.ChainTargetPath(sym, rel.Kind, rel.Target)
+	}
+	positions := m.chainsClausePositions(sym, rel)
+	if len(positions) == 0 {
+		return nil, nil
+	}
+	if chainNode(rel.Target) == nil {
+		return positions[0], nil
+	}
+	// A chains path keeps a nil for each feature unresolved, so the record states the clause's length.
+	return positions[len(positions)-1], positions
+}
+
+// recordedChain is declaredChain of a record, whose `chains` facts carry each clause's features.
+func (m *Model) recordedChain(sym *symbols.Symbol) (written int, resolved []*symbols.Symbol) {
+	for _, rel := range sym.Facts.Relationships {
+		if rel.Kind != ast.RelChains {
+			continue
+		}
+		refs := rel.Path
+		if len(refs) == 0 {
+			refs = []symbols.ElementRef{rel.Target}
+		}
+		links := m.recordedPositions(refs)
+		for i := 0; i < len(links) && links[i] != nil && len(resolved) == written+i; i++ {
+			resolved = append(resolved, links[i])
+		}
+		written += len(refs)
+	}
+	return written, resolved
+}
+
 // chainingFeaturesOf is Feature::chainingFeature of the feature a relationship's chain target (`s.y`)
 // denotes: the chain's features in order up to the first unresolved (KerML 8.3.3.3.4); empty otherwise.
 func (m *Model) chainingFeaturesOf(sym *symbols.Symbol) []*symbols.Symbol {
 	if sym.Chain == nil {
+		if _, declared := m.declaredChain(sym); declared != nil {
+			return declared
+		}
 		// A chain held for an implied relationship chains what its derivation recorded.
 		return m.impliedChainingFeatures(sym)
 	}
@@ -212,6 +356,14 @@ func (m *Model) chainingFeaturesOf(sym *symbols.Symbol) []*symbols.Symbol {
 		return chainPrefix(sym.Chain.Node, func(prefix ast.Node) (*symbols.Symbol, bool) {
 			return m.resolver.ResolveTarget(flow.OwnerScope, prefix)
 		})
+	}
+	if connector := sym.Chain.Connector; connector != nil {
+		// Resolved as far as the record names it: the first zero ends the chain.
+		path := connector.Facts.RelatedChains[sym.Chain.End]
+		if at := slices.IndexFunc(path, symbols.ElementRef.IsZero); at >= 0 {
+			path = path[:at]
+		}
+		return m.recordedSequence(path)
 	}
 	rel := sym.Chain.Relationship
 	if sym.Chain.Node != nil {

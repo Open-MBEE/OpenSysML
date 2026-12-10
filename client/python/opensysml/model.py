@@ -3,7 +3,7 @@
 import difflib
 
 from opensysml.runs import Recording, RunsResult, SelfCheckResult
-from opensysml.importcompare import Comparison, ImportResult
+from opensysml.importcompare import Comparison, DiagramImportResult, ImportResult
 from opensysml.capabilities import CAPABILITY_QUERY
 from opensysml.symbol import Symbol
 from opensysml.conversion import (
@@ -408,7 +408,7 @@ class Model:
         """
         return Editor(self._hash, self.connection)
 
-    def element_properties(self, element=None, *properties, name=None, id=None):
+    def element_properties(self, element=None, *properties, name=None, id=None, include_implied=False):
         """Read the metamodel properties of one element by their specification names.
 
         The KerML 1.1 / SysML 2.1 abstract syntax of the element —
@@ -427,13 +427,20 @@ class Model:
             id (str, optional): An element form id or a symbol's id, never read as a name
             *properties (str): Specification names to read; none reads every
                 property the element form carries for the element
+            include_implied (bool): Read the model with its implied relationships
+                included (KerML 8.3.2.1), as ``convert(include_implied=True)`` writes
+                it: every element states ``isImpliedIncluded`` and owns the
+                relationships the semantic constraints imply, so the unwritten
+                source end of a ``then`` succession or a transition has its
+                ``ownedReferenceSubsetting``. Left False, no element owns one.
 
         Returns:
             ElementProperties: The element and one entry per property, each with
             its values or why it has none
 
         Raises:
-            MissingCapabilityError: If the service lacks ``element_properties``
+            MissingCapabilityError: If the service lacks ``element_properties``, or
+                ``element_properties_implied`` when ``include_implied`` is asked
             SymbolNotFoundError: If the model has no such element
             ConversionError: If a document of the model could not be read whole
             ModelNotFoundError: If the service no longer holds this model
@@ -444,7 +451,8 @@ class Model:
             >>> str(inherited[0])
             'Demo::Unit::p'
         """
-        return self._client.get_element_properties(self._hash, element, properties, name=name, id=id)
+        return self._client.get_element_properties(self._hash, element, properties, name=name, id=id,
+                                                   include_implied=include_implied)
 
     def query(self, payload=None, scope=None, select=None, where=None, order_by=None,
               oslc=None, as_view=False):
@@ -467,7 +475,7 @@ class Model:
                 ``sysml:name="vehicle"``, evaluated in place of the standard's
                 Query; not combined with the others. An empty string is no
                 OSLC at all, so the structured query is sent instead
-            as_view (bool): Also answer the selection as a ``QVTS::QueryResult``
+            as_view (bool): Also answer the selection as a ``QVTSView::QueryResult``
                 view, the answer's ``result_view``; a path error then raises
                 with the view as the error's ``result_view``. Needs the
                 ``query_result_view`` capability
@@ -514,7 +522,7 @@ class Model:
                 Named("Vehicles")), "PartUsage"), ("name", "mass"))`` — with
                 the ``DocumentQueries`` library in scope; needs the
                 ``inline_document_query`` capability
-            as_view (bool): Also answer as a ``QVTS::QueryResult`` view, the
+            as_view (bool): Also answer as a ``QVTSView::QueryResult`` view, the
                 result's ``result_view``; a path or model error then raises
                 with the view as the error's ``result_view``. Needs the
                 ``query_result_view`` capability
@@ -581,7 +589,8 @@ class Model:
 
     def render_view(self, view_name, ports="minimal", show=None, depth=0,
                     compartments="positioned", form=None, palette=None, style=None,
-                    lines=None, direction=None, link=None, unplaced=None) -> RenderedView:
+                    lines=None, direction=None, link=None, unplaced=None,
+                    roles="separate") -> RenderedView:
         """Render one named view as typed diagram data, and in ``form`` as text.
 
         Args:
@@ -608,7 +617,7 @@ class Model:
                 ``sysml -render <view> -render-form <form>`` writes: ``"text"``,
                 ``"mermaid"``, ``"markdown"``, ``"dot"``, ``"plantuml"``,
                 ``"d2"``, ``"drawio"``, ``"csv"`` or ``"tsv"``; ``None`` (the
-                default) writes none. A ``QVTS::QueryResult`` view is written
+                default) writes none. A ``QVTSView::QueryResult`` view is written
                 as a document of its header and rows in ``"markdown"``,
                 ``"html"`` or ``"asciidoc"``, which needs the
                 ``query_result_view`` capability too
@@ -628,6 +637,12 @@ class Model:
             unplaced (str | None): Where a graph form of a view some Layout
                 positions puts the nodes none does, as ``-render-unplaced``
                 names it: ``"omit"`` (the default) or ``"strip"``
+            roles (str): How the actors and subjects of cases are drawn, as
+                ``-render-roles`` names it: ``"separate"`` (the default) draws
+                each role of each case as a node of its own, as the notation
+                does, ``"shared"`` the actors, and the subjects, that have the
+                same name and type in several cases as one node associated with
+                each of them; a service older than the option draws them separate
 
         Returns:
             RenderedView: Ordered nodes, edges, table data and optional layout,
@@ -635,7 +650,8 @@ class Model:
 
         Raises:
             ValueError: If ``ports`` is neither ``"minimal"`` nor ``"full"``, or
-                ``compartments`` none of its three foldings
+                ``compartments`` none of its three foldings, or ``roles``
+                neither ``"separate"`` nor ``"shared"``
             MissingCapabilityError: If the service cannot render views, or
                 cannot write a form when one or a writer option is asked for
             InvalidRequestError: If the view is malformed or does not render,
@@ -648,7 +664,7 @@ class Model:
         return self.connection.render_view(self._hash, view_name, ports=ports, show=show, depth=depth,
                                            compartments=compartments, form=form, palette=palette,
                                            style=style, lines=lines, direction=direction, link=link,
-                                           unplaced=unplaced)
+                                           unplaced=unplaced, roles=roles)
 
 
     def check_action(self, action_symbol_id, inputs=None, performer=None, properties=(), diverge=(),
@@ -735,6 +751,19 @@ class Model:
         return self._client.import_data(self._hash, imports, import_as=import_as, dry_run=dry_run,
                                         accept_documents=accept_documents)
 
+    def import_diagram(self, drawio, view="", inline=False, dry_run=False,
+                       accept_documents=False, structure=False) -> DiagramImportResult:
+        """Import an edited draw.io file of one of this model's views.
+
+        See :meth:`Connection.import_diagram` for the arguments.
+
+        Returns:
+            DiagramImportResult: The edits made, what the file left alone, the
+            edited documents and the hash of the imported model
+        """
+        return self._client.import_diagram(self._hash, drawio, view=view, inline=inline, dry_run=dry_run,
+                                           accept_documents=accept_documents, structure=structure)
+
     def compare_results(self, results, actions=(), runs=0, seed=None, draws=None, clock_step=None,
                         observe=(), engine=None) -> Comparison:
         """Run the configurations a results sidecar indexes against this
@@ -773,7 +802,7 @@ class Model:
             return self._symbol_by_id(name) or self._symbol_named(name)
         return self._symbol_named(name) or self._symbol_by_id(name)
 
-    def get(self, fqn=None, *, name=None, id=None):
+    def get(self, fqn=None, *, name=None, id=None, properties=(), include_implied=False, all_supertypes=False):
         """Get a symbol by qualified name or by id: ``get(name=...)`` or ``get(id=...)``.
 
         A qualified name and an id can be spelled alike — a package may be
@@ -796,22 +825,37 @@ class Model:
             name (str, optional): Qualified name to resolve, never read as an id
             id (str, optional): Reported id to fetch, never read as a name
 
+            properties (iterable of str): Metamodel properties to derive for
+                the symbol, read back from ``Symbol.derived_properties``
+            include_implied (bool): Derive ``properties`` with the model's
+                implied relationships included
+            all_supertypes (bool): Fill ``Symbol.all_supertypes``
+
         Returns:
             Symbol or None: Matching symbol, or None if not found
 
         Raises:
             ValueError: Unless exactly one of ``fqn``, ``name`` and ``id`` is given
+            MissingCapabilityError: A derived read is asked of a service
+                without ``symbol_derived_reads``
         """
+        derived = {}
+        excluded = []
+        if properties or all_supertypes:
+            derived = {
+                "properties": properties, "include_implied": include_implied, "all_supertypes": all_supertypes,
+                "excluded_documents": excluded,
+            }
         if fqn is not None and name is None and id is None:
             for root in self.roots:
-                if root.id == fqn:
+                if root.id == fqn and not derived:
                     return root
-            info = self._client.get_symbol(self._hash, fqn, resolve_name=True)
+            info = self._client.get_symbol(self._hash, fqn, resolve_name=True, **derived)
         else:
-            info = self._client.get_symbol(self._hash, fqn, name=name, id=id)
+            info = self._client.get_symbol(self._hash, fqn, name=name, id=id, **derived)
         if info is None:
             return None
-        return Symbol(info, self._client, self._hash)
+        return Symbol(info, self._client, self._hash, excluded_documents=excluded)
 
     def _symbol_by_id(self, fqn):
         """The symbol whose id is ``fqn``, fetched in one call, or None.
@@ -915,7 +959,7 @@ class Model:
                 yield child
                 queue.append((child, level + 1))
 
-    def eval(self, expression, context_symbol_id=None, subject=None):
+    def eval(self, expression, context_symbol_id=None, subject=None, unit_system=None):
         """Evaluate a SysML expression against this model.
 
         Args:
@@ -926,6 +970,10 @@ class Model:
                 evaluate against, as ``%eval`` does after ``%instantiate``, so a
                 feature reads that object's value rather than the declared
                 default. Without a context the subject also names the scope.
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in; unset leaves
+                each result in the unit its operation gives. No value or
+                verdict depends on it
 
         Returns:
             The evaluated value, as a Python value
@@ -947,6 +995,7 @@ class Model:
             self._hash,
             context_symbol_id=context_symbol_id,
             subject_symbol_id=subject,
+            unit_system=unit_system,
         )
 
     def instantiate(self, symbol_id):
@@ -968,15 +1017,45 @@ class Model:
         """
         return self._client.instantiate(symbol_id, self._hash)
 
+    def get_instance(self, instance):
+        """Fetch one object this model's population already holds, with the
+        graph below it. It is how to read on from an ``InstanceRef``, which an
+        instantiated graph leaves where the service's bound cut it; nothing is
+        instantiated.
+
+        Args:
+            instance (int | str | InstanceRef | Instance): the object by id or
+                reference, or by path: the qualified name it was instantiated
+                as, its id (``#2``), or a path through feature values from
+                either (``Garage::car.wheels[2]``)
+
+        Returns:
+            Instance: the object, with its feature values and nested objects
+
+        Raises:
+            SymbolNotFoundError: no object has the id or the name
+            ValueError: ``instance`` is an Instance this model's population
+                does not hold (a verification's, or another model's)
+            ModelNotFoundError: If the service no longer holds this model
+            MissingCapabilityError: If the service predates ``instance_fetch``
+
+        Example:
+            >>> leaves = root["leaves"]       # ends in InstanceRefs past the bound
+            >>> model.get_instance(leaves[-1]).mass
+            7
+        """
+        return self._client.get_instance(instance, self._hash)
+
     def instance_paths(self, instance):
         """List every root-relative usage path that reaches one object this
         model's population holds, aliases through connector ends and reference
         usages included; what ``Instance.paths()`` asks for.
 
         Args:
-            instance (int | str): the object by id, or by path: the qualified
-                name it was instantiated as, its id (``#2``), or a path through
-                feature values from either (``Garage::car.wheels[2]``)
+            instance (int | str | InstanceRef | Instance): the object by id or
+                reference, or by path: the qualified name it was instantiated
+                as, its id (``#2``), or a path through feature values from
+                either (``Garage::car.wheels[2]``)
 
         Returns:
             InstancePaths: the paths in traversal order, a list of InstancePath
@@ -984,13 +1063,16 @@ class Model:
 
         Raises:
             SymbolNotFoundError: no object has the id or the name
+            ValueError: ``instance`` is an Instance this model's population
+                does not hold (a verification's, or another model's)
             ModelNotFoundError: If the service no longer holds this model
             MissingCapabilityError: If the service predates ``instance_paths``
         """
         return self._client.instance_paths(instance, self._hash)
 
     def execute_action(self, action_symbol_id, inputs=None, schedule=None, performer=None,
-                       advance=None, seed=None, draws=None, clock_step=0.0, trace=False, events=None):
+                       advance=None, seed=None, draws=None, clock_step=0.0, trace=False, events=None,
+                       unit_system=None):
         """Execute one of this model's actions.
 
         Args:
@@ -1015,6 +1097,10 @@ class Model:
                 definition or usage to make an object of, or a path from one
                 into its parts (``"Mission::mission.vehicle"``), made for the
                 call and run inside its assembly
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in; unset leaves
+                each result in the unit its operation gives. No value or
+                verdict depends on it
 
         Returns:
             ActionOutputs: Output parameter name → value, a ``dict``; an output
@@ -1034,9 +1120,11 @@ class Model:
         return self._client.execute_action(
             action_symbol_id, self._hash, inputs=inputs, schedule=schedule, performer=performer,
             advance=advance, seed=seed, draws=draws, clock_step=clock_step, trace=trace, events=events,
+            unit_system=unit_system,
         )
 
-    def explore_action(self, action_symbol_id, inputs=None, schedule="explore", performer=None):
+    def explore_action(self, action_symbol_id, inputs=None, schedule="explore", performer=None,
+                       unit_system=None):
         """Run one of this model's actions once per valid order of its choice points.
 
         Args:
@@ -1047,6 +1135,10 @@ class Model:
                 the choice points one run resolves
             performer (str, optional): The object the action runs on, as for
                 :meth:`execute_action`; every run makes it anew
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in; unset leaves
+                each result in the unit its operation gives. No value or
+                verdict depends on it
 
         Returns:
             Exploration: Every distinct outcome reached, each with the number
@@ -1062,7 +1154,8 @@ class Model:
             InvalidRequestError: If the schedule's options are malformed
         """
         return self._client.explore_action(
-            action_symbol_id, self._hash, inputs=inputs, schedule=schedule, performer=performer
+            action_symbol_id, self._hash, inputs=inputs, schedule=schedule, performer=performer,
+            unit_system=unit_system,
         )
 
     def execute_state(self, state_machine_symbol_id, events=None, schedule=None, performer=None,
@@ -1267,7 +1360,7 @@ class Model:
         """
         return self._client.validate_instance(symbol_id, self._hash, engine=engine)
 
-    def calc(self, symbol_id, arguments=None, engine=None):
+    def calc(self, symbol_id, arguments=None, engine=None, unit_system=None):
         """Invoke one of this model's calculations.
 
         Args:
@@ -1275,6 +1368,10 @@ class Model:
             arguments (list, optional): Positional arguments, as Python values
             engine (str, optional): The engine to ask, as for
                 :meth:`verify_constraint`
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in; unset leaves
+                each result in the unit its operation gives. No value or
+                verdict depends on it
 
         Returns:
             CalcResult: The value returned, or the outputs a calc usage computed
@@ -1283,10 +1380,13 @@ class Model:
             WrongKindError: If symbol_id names an element that is not a calc
             ExecutionError: If the calculation could not be evaluated
         """
-        return self._client.calc(symbol_id, self._hash, arguments=arguments, engine=engine)
+        return self._client.calc(
+            symbol_id, self._hash, arguments=arguments, engine=engine, unit_system=unit_system
+        )
 
     def run_analysis(self, symbol_id, subject=None, arguments=None,
-                     named_arguments=None, schedule=None, engine=None, tool_dry_run=False):
+                     named_arguments=None, schedule=None, engine=None, tool_dry_run=False,
+                     unit_system=None):
         """Run one of this model's analysis cases.
 
         Args:
@@ -1303,6 +1403,10 @@ class Model:
             engine (str, optional): The engine to ask, as for
                 :meth:`verify_constraint`; ``"explore"`` belongs to
                 :meth:`explore_analysis`
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in; unset leaves
+                each result in the unit its operation gives. No value or
+                verdict depends on it
 
         Returns:
             AnalysisResult: The outputs the case computed and the verdict of
@@ -1319,11 +1423,11 @@ class Model:
         return self._client.run_analysis(
             symbol_id, self._hash, subject=subject, arguments=arguments,
             named_arguments=named_arguments, schedule=schedule, engine=engine,
-            tool_dry_run=tool_dry_run,
+            tool_dry_run=tool_dry_run, unit_system=unit_system,
         )
 
     def explore_analysis(self, symbol_id, subject=None, arguments=None,
-                         named_arguments=None, schedule="explore"):
+                         named_arguments=None, schedule="explore", unit_system=None):
         """Run one of this model's analysis cases once per valid order of its actions' choice points.
 
         Args:
@@ -1334,6 +1438,10 @@ class Model:
             named_arguments (dict, optional): Arguments by parameter name
             schedule (str, optional): ``"explore"`` or
                 ``"explore:runs=<n>,depth=<d>"``
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in; unset leaves
+                each result in the unit its operation gives. No value or
+                verdict depends on it
 
         Returns:
             Exploration: Every distinct outcome reached — the case's outputs and
@@ -1350,7 +1458,7 @@ class Model:
         """
         return self._client.explore_analysis(
             symbol_id, self._hash, subject=subject, arguments=arguments,
-            named_arguments=named_arguments, schedule=schedule,
+            named_arguments=named_arguments, schedule=schedule, unit_system=unit_system,
         )
 
     def run_sweep(self, symbol_id, ranges, subject=None, arguments=None,

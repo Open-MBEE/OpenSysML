@@ -3,36 +3,36 @@
   "file": "parse/namespaces.sysml",
   "summary": {
     "oursColliding": true,
-    "pilotLibraryElements": 0,
+    "pilotLibraryElements": 28,
     "elements": {
       "matched": 7,
       "oursOnly": 0,
-      "pilotOnly": 2,
-      "pilotOnlyImplied": 0,
+      "pilotOnly": 4,
+      "pilotOnlyImplied": 2,
       "typeMismatch": 1
     },
     "properties": {
-      "presentEqual": 65,
-      "presentDifferent": 5,
-      "oursMissing": 24,
+      "presentEqual": 58,
+      "presentDifferent": 12,
+      "oursMissing": 26,
       "pilotMissing": 7,
-      "absentBoth": 134,
+      "absentBoth": 132,
       "indeterminate": 0,
       "pilotNondeterministic": 0
     },
     "unkeyedReferences": 8,
-    "extensionProperties": 50,
+    "extensionProperties": 54,
     "duplicateElements": {
       "ours": 1,
-      "pilot": 106
+      "pilot": 239
     },
     "ambiguousKeys": {
       "ours": 6,
-      "pilot": 7
+      "pilot": 8
     },
     "unkeyableElements": {
       "ours": 1,
-      "pilot": 16
+      "pilot": 326
     }
   },
   "rows": {
@@ -44,7 +44,7 @@
     "Documentation.declaredShortName": [0,0,0,0,1,0,0],
     "Documentation.documentation": [0,0,0,0,1,0,0],
     "Documentation.documentedElement": [1,0,0,0,0,0,0],
-    "Documentation.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Documentation.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Documentation.isLibraryElement": [1,0,0,0,0,0,0],
     "Documentation.locale": [0,0,0,0,1,0,0],
     "Documentation.ownedAnnotatingRelationship": [0,0,0,0,1,0,0],
@@ -61,7 +61,7 @@
     "Membership.declaredShortName": [0,0,0,0,1,0,0],
     "Membership.documentation": [0,0,0,0,1,0,0],
     "Membership.isImplied": [1,0,0,0,0,0,0],
-    "Membership.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Membership.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Membership.isLibraryElement": [1,0,0,0,0,0,0],
     "Membership.memberElement": [0,0,1,0,0,0,0],
     "Membership.memberElementId": [0,0,1,0,0,0,0],
@@ -89,7 +89,7 @@
     "MembershipImport.importedElement": [0,0,1,0,0,0,0],
     "MembershipImport.importedMembership": [0,0,2,0,0,0,0],
     "MembershipImport.isImplied": [2,0,0,0,0,0,0],
-    "MembershipImport.isImpliedIncluded": [2,0,0,0,0,0,0],
+    "MembershipImport.isImpliedIncluded": [0,2,0,0,0,0,0],
     "MembershipImport.isImportAll": [2,0,0,0,0,0,0],
     "MembershipImport.isLibraryElement": [2,0,0,0,0,0,0],
     "MembershipImport.isRecursive": [2,0,0,0,0,0,0],
@@ -111,7 +111,7 @@
     "Namespace.declaredShortName": [0,0,0,0,1,0,0],
     "Namespace.documentation": [0,0,0,0,1,0,0],
     "Namespace.importedMembership": [0,0,0,0,1,0,0],
-    "Namespace.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Namespace.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Namespace.isLibraryElement": [1,0,0,0,0,0,0],
     "Namespace.member": [1,0,0,0,0,0,0],
     "Namespace.membership": [1,0,0,0,0,0,0],
@@ -128,7 +128,7 @@
     "OwningMembership.declaredShortName": [0,0,0,0,1,0,0],
     "OwningMembership.documentation": [0,0,0,0,1,0,0],
     "OwningMembership.isImplied": [1,0,0,0,0,0,0],
-    "OwningMembership.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "OwningMembership.isImpliedIncluded": [0,1,0,0,0,0,0],
     "OwningMembership.isLibraryElement": [1,0,0,0,0,0,0],
     "OwningMembership.memberElement": [1,0,0,0,0,0,0],
     "OwningMembership.memberElementId": [1,0,0,0,0,0,0],
@@ -230,9 +230,9 @@
     "ReferenceUsage.ownedMember": [0,0,0,0,1,0,0],
     "ReferenceUsage.ownedMembership": [1,0,0,0,0,0,0],
     "ReferenceUsage.ownedRedefinition": [0,0,0,0,1,0,0],
-    "ReferenceUsage.ownedRelationship": [1,0,0,0,0,0,0],
-    "ReferenceUsage.ownedSpecialization": [0,0,0,0,1,0,0],
-    "ReferenceUsage.ownedSubsetting": [0,0,0,0,1,0,0],
+    "ReferenceUsage.ownedRelationship": [0,1,0,0,0,0,0],
+    "ReferenceUsage.ownedSpecialization": [0,0,1,0,0,0,0],
+    "ReferenceUsage.ownedSubsetting": [0,0,1,0,0,0,0],
     "ReferenceUsage.ownedTypeFeaturing": [0,0,0,0,1,0,0],
     "ReferenceUsage.ownedTyping": [0,0,0,0,1,0,0],
     "ReferenceUsage.ownedUnioning": [0,0,0,0,1,0,0],

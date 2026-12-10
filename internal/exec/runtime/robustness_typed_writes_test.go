@@ -94,7 +94,7 @@ func testWriteOfARepeatedValueLeavesTheFeature(t *testing.T) {
 		private import Collections::*;
 		part def Rig {
 			attribute xs : Integer[*] = (1, 2);
-			attribute ordered : Integer[*] ordered = (1, 2);
+			attribute 'ordered' : Integer[*] ordered = (1, 2);
 			attribute bounded : Integer[0..2] = (1, 2);
 			attribute repeats : Integer[*] nonunique = (1, 1);
 			attribute members : Set { :>> elements = (1, 2); }

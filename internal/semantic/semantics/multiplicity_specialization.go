@@ -41,7 +41,7 @@ func (m *Model) implicitMultiplicityBase(sym *symbols.Symbol) *symbols.Symbol {
 		if m.declaredGeneralizationReaches(sym, fqn, nil) {
 			return nil
 		}
-		for _, base := range m.resolver.Index().LookupQualified(fqn) {
+		for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 			if base != nil && base != sym && !enclosedBy(sym, base) {
 				return base
 			}

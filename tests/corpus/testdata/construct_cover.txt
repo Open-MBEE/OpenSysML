@@ -2,12 +2,13 @@
 # OPENSYSML_CORPUS_SUBSET=construct-cover, one examples/-relative path per line.
 # Re-record with the downloaded corpora present:
 #   go test ./tests/corpus -run TestConstructCover -update-construct-cover
-# 95 of 880 files covering 814 features.
+# 96 of 897 files covering 815 features.
 disposal-robot-demo/robot.sysml
 disposal-team-demo/team.sysml
 expressions-demo.sysml
 general-views-demo/use-cases.sysml
 gridview-relationship-matrix.sysml
+mosa-demo/mosa-demo.sysml
 orthogonal-regions-demo.sysml
 parser_features_demo_action_semantics.sysml
 parser_features_demo_advanced_bodies.kerml
@@ -21,6 +22,7 @@ pilot-corpora/kerml-examples/KerML Spec Annex A Examples/A-2-ModelingInstances.k
 pilot-corpora/kerml-examples/Simple Tests/Classifications.kerml
 pilot-corpora/kerml-examples/Simple Tests/Expressions.kerml
 pilot-corpora/kerml-examples/Simple Tests/Features.kerml
+pilot-corpora/kerml-examples/Simple Tests/Filtering.kerml
 pilot-corpora/kerml-examples/Simple Tests/MetadataTest.kerml
 pilot-corpora/kerml-examples/Simple Tests/Scoping.kerml
 pilot-corpora/kerml-examples/Simple Tests/TextualRepresentation.kerml
@@ -33,7 +35,6 @@ pilot-corpora/sysml-examples/Geometry Examples/VehicleGeometryAndCoordinateFrame
 pilot-corpora/sysml-examples/Interaction Sequencing Examples/ServerSequenceOutsideRealization-3.sysml
 pilot-corpora/sysml-examples/Mass Roll-up Example/MassConstraintExample.sysml
 pilot-corpora/sysml-examples/Mass Roll-up Example/MassRollup.sysml
-pilot-corpora/sysml-examples/Metadata Examples/IssueMetadataExample.sysml
 pilot-corpora/sysml-examples/Metadata Examples/RequirementMetadataExample.sysml
 pilot-corpora/sysml-examples/Simple Tests/ActionTest.sysml
 pilot-corpora/sysml-examples/Simple Tests/AnalysisTest.sysml
@@ -79,7 +80,7 @@ spec-examples/sysml/7.17.10/2.sysml
 spec-examples/sysml/7.17.11/2.sysml
 spec-examples/sysml/7.17.12/1.sysml
 spec-examples/sysml/7.17.12/3.sysml
-spec-examples/sysml/7.17.12/4.sysml
+spec-examples/sysml/7.17.12/5.sysml
 spec-examples/sysml/7.17.12/6.sysml
 spec-examples/sysml/7.17.7/1.sysml
 spec-examples/sysml/7.17.7/2.sysml

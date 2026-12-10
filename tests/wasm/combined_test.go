@@ -19,9 +19,11 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/jsonrpc"
 )
 
-// combinedGzipBudget bounds the gzipped js sysml-wasm the gate links and `make build-release-wasm` ships (-trimpath, stripped,
-// the library snapshot embedded): 11,928,733 bytes under go1.27.4 on 2026-11-29 at develop 04dafbd118, up from 11,505,952 on 2026-11-13.
-const combinedGzipBudget = 12350000
+// combinedGzipBudget bounds the gzipped js sysml-wasm the gate links and `make build-release-wasm` ships (-trimpath, stripped, the library
+// snapshot embedded, no inlining in the module's packages): 10,753,735 bytes under go1.27.4 on 2026-12-02 at develop af53463e06, 12,416,862 inlined.
+// Widened on 2026-12-05 to the size the merge queue measured at develop e821309354 plus 500,000 bytes: 11,015,164 gzipped, so combinedGzipBudget = 11,515,164; every WebAssembly
+// gzip budget is pinned this way, measured develop plus 500 KB, and re-pinned at each release.
+const combinedGzipBudget = 11515164
 
 const combinedModel = `package Demo { part def Item; }`
 
@@ -407,6 +409,8 @@ func TestCombinedWireParity(t *testing.T) {
 		"symbol_member_direction",
 		"coordinate_frame_values",
 		"render_node_shape",
+		"symbol_written_facts",
+		"render_view_roles",
 	}
 	if info.Version != "combined-wire-test" {
 		t.Errorf("GetServerInfo version = %q", info.Version)
@@ -422,6 +426,43 @@ func TestCombinedWireParity(t *testing.T) {
 		if !reported[capability] {
 			t.Errorf("capability %q is not reported by sysml-grpc", capability)
 		}
+	}
+}
+
+// TestTheCombinedRecipesPassTheirFlags holds every recipe that ships the combined module to the
+// flags the gate links it under, so the budget bounds what a page downloads.
+func TestTheCombinedRecipesPassTheirFlags(t *testing.T) {
+	makefile, err := os.ReadFile(filepath.Join("..", "..", "Makefile"))
+	if err != nil {
+		t.Fatalf("reading the Makefile: %v", err)
+	}
+	builds := 0
+	for _, line := range strings.Split(string(makefile), "\n") {
+		if !strings.Contains(line, `[ "$$cmd" = sysml-wasm ]`) &&
+			(!strings.Contains(line, "GOOS=js") || !strings.Contains(line, "./cmd/sysml-wasm")) {
+			continue
+		}
+		builds++
+		if !strings.Contains(line, "$(COMBINED_WASM_GCFLAGS)") {
+			t.Errorf("a combined-module recipe builds without $(COMBINED_WASM_GCFLAGS), so it ships a module the gate did not measure:\n%s", line)
+		}
+	}
+	if builds != 4 {
+		t.Errorf("%d Makefile recipes build the combined module for WebAssembly, want 4 (release, docs and both build-wasm loops)", builds)
+	}
+
+	workflow, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", "pr.yml"))
+	if err != nil {
+		t.Fatalf("reading pr.yml: %v", err)
+	}
+	pattern := strings.TrimPrefix(makefileGCFlags(t, "COMBINED_WASM_GCFLAGS"), "-gcflags=")
+	step, _, found := strings.Cut(string(workflow), "-o bin/wasm/sysml-wasm.wasm ./cmd/sysml-wasm")
+	if !found {
+		t.Fatal("pr.yml no longer builds bin/wasm/sysml-wasm.wasm; the pattern no longer matches it")
+	}
+	step = step[strings.LastIndex(step, "run: |"):]
+	if !strings.Contains(step, "-gcflags='"+pattern+"'") {
+		t.Errorf("pr.yml builds the combined module without -gcflags='%s', the Makefile's COMBINED_WASM_GCFLAGS:\n%s", pattern, step)
 	}
 }
 

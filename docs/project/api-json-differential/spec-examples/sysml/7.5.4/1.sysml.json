@@ -2,12 +2,13 @@
   "root": "spec-examples",
   "file": "sysml/7.5.4/1.sysml",
   "summary": {
-    "pilotLibraryElements": 0,
+    "oursWithoutImplied": true,
+    "pilotLibraryElements": 22,
     "elements": {
       "matched": 7,
       "oursOnly": 5,
-      "pilotOnly": 56,
-      "pilotOnlyImplied": 0,
+      "pilotOnly": 135,
+      "pilotOnlyImplied": 67,
       "typeMismatch": 0
     },
     "properties": {
@@ -31,7 +32,7 @@
     },
     "unkeyableElements": {
       "ours": 39,
-      "pilot": 4
+      "pilot": 186
     }
   },
   "rows": {

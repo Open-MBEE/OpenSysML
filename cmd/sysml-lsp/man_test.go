@@ -1,8 +1,6 @@
 package main
 
 import (
-	"flag"
-	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/usage"
@@ -19,12 +17,7 @@ func TestTheShippedManualPageIsWhatTheCommandRenders(t *testing.T) {
 }
 
 func TestTheManualPageDocumentsEveryFlag(t *testing.T) {
-	page := string(usage.Page(doc(), docFlags()))
-	docFlags().VisitAll(func(f *flag.Flag) {
-		// A hyphen means itself in roff, so every one of them is escaped.
-		name := "\\-" + strings.ReplaceAll(f.Name, "-", "\\-")
-		if !strings.Contains(page, name+" ") && !strings.Contains(page, name+"\n") {
-			t.Errorf("the manual page does not document -%s", f.Name)
-		}
-	})
+	for _, name := range usage.UndocumentedFlags(doc(), docFlags()) {
+		t.Errorf("the manual page does not document -%s", name)
+	}
 }

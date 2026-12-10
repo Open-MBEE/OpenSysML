@@ -6,10 +6,10 @@ between the clients, see [client libraries](clients.md); for a task-oriented wal
 [client/dotnet/README.md](../../client/dotnet/README.md), states every rule below in full, with
 its build, test and conformance procedures.
 
-The client is consumed from a checkout by `ProjectReference`, never from NuGet:
+The client is installed from NuGet, or consumed from a checkout by `ProjectReference`:
 
 ```xml
-<ProjectReference Include="path/to/OpenSysML/client/dotnet/src/OpenMBEE.OpenSysML/OpenMBEE.OpenSysML.csproj" />
+<PackageReference Include="OpenMBEE.OpenSysML" Version="X.Y.Z" />
 ```
 
 It is experimental until declared stable, and a release may change any of what this page lists:
@@ -104,17 +104,34 @@ borrows it. Each method below is one RPC:
 | Conversion | `ConvertAsync`, `ToNotationAsync`, `ToTurtleAsync`, `ToApiJsonAsync`, `SaveAsync` | `Conversion` |
 | Queries and documents | `QueryAsync`, `QueryOslcAsync`, `RunDocumentQueryAsync`, `RunInlineDocumentQueryAsync`, `RenderDocumentAsync`, `RenderViewAsync` | `QueryResult`, `DocumentQueryResult`, `RenderedDocument`, `RenderedView` |
 | Editing | `Edit()`, `ApplyEditsAsync` | an `Editor`; `EditResult` |
-| Graphs and data | `ExportGraphsAsync`, `ImportDataAsync`, `CompareResultsAsync` | `Graphs`, `ImportResult`, `Comparison` |
+| Graphs and data | `ExportGraphsAsync`, `ImportDataAsync`, `ImportDiagramAsync`, `CompareResultsAsync` | `Graphs`, `ImportResult`, `DiagramImportResult`, `Comparison` |
+
+`ImportDiagramAsync` takes `DiagramImportOptions`: `View`, `Inline`, `DryRun`, `AcceptDocuments` and `Structure`,
+which lets the draw.io file author the model as `sysml -import-structure` does, its `add`, `connect` and `delete`
+edits leading `Edits`. `Structure` is refused before the call by a service without the `import_diagram_structure`
+capability (`Capabilities.ImportDiagramStructure`).
+
+`UnitSystem` (`"si"` or `"us-customary"`) on `EvalOptions`, `CalcOptions`, `RunOptions` and `AnalysisOptions`
+reports every computed quantity in that system. It is unset by default, changes no value or verdict, and is
+refused before the call by a service without the `unit_system` capability (`Capabilities.UnitSystem`). The answer
+names the system it is reported in as `UnitSystem` on `Evaluation`, `Calculation`, `ActionRun`, `Analysis` and
+`Exploration`, null when none was named.
 
 A `Symbol`'s `Members` are its `SymbolMember`s, own then inherited, each naming the type it is
 `InheritedFrom` (`symbol_members`); `SymbolOptions.IncludeLibraryMembers` lists the standard-library
 ones `WithheldLibraryMembers` otherwise counts, and `SymbolOptions.Lookup` (`Lookup`) states whether a
 string is a qualified name or an element id (`symbol_lookup_kind`). `Symbol.AnnotatingMetadataIds` lists
-the metadata usages annotating an element (`symbol_annotating_metadata`). `TypeFacts.Types` are a feature's derived types
+the metadata usages annotating an element (`symbol_annotating_metadata`). `Symbol.WrittenFacts` is what the
+declaration writes beyond name and kind (`symbol_written_facts`): short name, owner, metaclass, the written
+flags (null where the metaclass has none), the `DeclaredValue` and the owned `Annotation`s.
+`SymbolOptions.Properties` names metamodel properties to derive on the symbol, with `IncludeImplied` and
+`AllSupertypes` (`symbol_derived_reads`; `IncludeImplied` with `Properties` also needs
+`element_properties_implied`); they come back as `Symbol.Properties`, `Symbol.AllSupertypes` and
+`Symbol.ExcludedDocuments`, and nothing is derived unless asked. `TypeFacts.Types` are a feature's derived types
 (`Feature::type`), beside the typing as written. `ElementPropertiesAsync` reads an element's
 metamodel properties by specification name (`element_properties`), each an `ElementProperty` whose
 `Values` are `ElementPropertyValue` arms, an element among them an `ElementRef` whose `Id` it accepts
-back. An instantiated `Instance` says how it was reached, `ReachedBy`, and `InstancePathsAsync` (by
+back; `includeImplied: true` reads the implied relationships as elements too (`element_properties_implied`). An instantiated `Instance` says how it was reached, `ReachedBy`, and `InstancePathsAsync` (by
 id) or `InstancePathsAtAsync` (by object path) lists every `InstancePath` to it (`instance_paths`).
 
 Each takes its own options class (`EvalOptions`, `RunOptions`, `CheckOptions`, `VerifyOptions`,
@@ -414,7 +431,6 @@ never retried.
 
 ## What the client does not do
 
-- It is not on NuGet, and has no packaged `dotnet` tool, symbol package or SourceLink.
 - It targets `net10.0` only, and makes no Native AOT, trimming, browser or Blazor claim.
 - It has no synchronous API, no notebook display hooks and no DataFrame integration.
 - Its standalone metamodel reader reads the API's element array and sysml-toolkit JSON, not the

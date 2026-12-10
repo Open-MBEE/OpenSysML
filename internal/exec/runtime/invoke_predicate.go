@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
@@ -80,7 +81,8 @@ func (ec *EvalContext) invokePredicateDirect(sym *symbols.Symbol, args calcArgs)
 
 	// The conditions are evaluated over one frame, so the enclosing run's bindings
 	// and the parameters share it, an inner binding shadowing an outer one.
-	env := flattenFrames(ec.enclosingRun(shape))
+	enclosing := ec.enclosingRun(shape)
+	env := flattenFrames(enclosing)
 	env.aliases = mergeAliases(env.aliases, shape.Aliases)
 	env.owner, env.run = shape, ctx.newRun()
 	binder := &EvalContext{
@@ -94,14 +96,49 @@ func (ec *EvalContext) invokePredicateDirect(sym *symbols.Symbol, args calcArgs)
 	if binder.trace != nil {
 		binder.trace.recordCalculationEnter(shape.Kind, shape.Name)
 	}
-	if err := ctx.bindCalcParameters(shape, binder, args, ec.scope, env, calcBindingSite{}); err != nil {
+	var site calcBindingSite
+	if len(enclosing) > 0 {
+		// A default reads the parameters bound so far and, unless inherited from a constraint
+		// declared elsewhere, what it names of the enclosing bindings where it is written.
+		site.bound = make(map[string]bool, len(shape.Params))
+		site.reads = func(owner *symbols.Symbol, scope *symbols.Scope) *EvalContext {
+			around := ctx.writtenAround(shape, owner)
+			if owner == sym && sym.OwnerScope != nil {
+				// What the usage itself binds names what is around it: `in v = v` the outer v.
+				scope = sym.OwnerScope
+			}
+			if around && (scope == nil || lexicalRuns(binder.frames, scope)) {
+				return binder
+			}
+			visible := maps.Clone(site.bound)
+			if around {
+				visible = ctx.namedWhereWritten(env, scope, sym, site.bound)
+			}
+			own := *binder
+			own.frames = []frame{viewOf(env, visible)}
+			return &own
+		}
+	}
+	if shape.hosted {
+		// No run of the constraint the usage is declared in encloses it: its own bindings read the
+		// evaluation invoking it and the inputs bound so far, within the invocation's own activation.
+		site.nested = ec.writtenEnv(ctx.calcScope(sym, sym, ec.scope), sym)
+		site.nested.activation = activation
+		bound := env
+		if site.bound != nil {
+			// Of that frame, which holds the enclosing bindings too, the inputs alone.
+			bound = viewOf(env, site.bound)
+		}
+		site.nested.pushFrame(bound)
+	}
+	if err := ctx.bindCalcParameters(shape, binder, args, ec.scope, env, site); err != nil {
 		if binder.trace != nil {
 			binder.trace.recordCalculationExitError(shape.Kind, shape.Name, err)
 		}
 		return Value{}, err
 	}
 
-	holds, err := ctx.evaluateConditions(conditionCheck{
+	check := conditionCheck{
 		sym:      sym,
 		kind:     shape.Kind,
 		what:     "require condition",
@@ -109,7 +146,15 @@ func (ec *EvalContext) invokePredicateDirect(sym *symbols.Symbol, args calcArgs)
 		self:     ec.self,
 		bindings: env,
 		negated:  NegatedDecl(sym),
-	}, ctx.conditionsOf(sym, ctx.chainMembers(sym, sym.OwnerScope)))
+	}
+	var hosting map[string]scopedExpr
+	if shape.hosted {
+		hosting = ec.hostFeatures(enclosingBehavior(sym))
+	}
+	if len(enclosing) > 0 || len(hosting) > 0 {
+		check.around = &predicateRun{host: enclosingBehavior(sym), frames: enclosing, shape: shape, features: hosting}
+	}
+	holds, err := ctx.evaluateConditions(check, ctx.conditionsOf(sym, ctx.chainMembers(sym, sym.OwnerScope)))
 	if errors.Is(err, ErrViolated) {
 		holds, err = false, nil
 	}
@@ -207,10 +252,54 @@ func (ctx *Context) objectResult(inst *Instance) (Value, error) {
 	return Value{}, fmt.Errorf("%w: %s declares no result", ErrNoSuchFeature, SymbolText(inst.Type))
 }
 
+// hostFeatures is the features of host the element being evaluated holds, as a predicate
+// declared in host's body reads them: each in the evaluation's own environment. Another
+// element's features, read where the predicate is invoked by qualified name, are none of them.
+func (ec *EvalContext) hostFeatures(host *symbols.Symbol) map[string]scopedExpr {
+	var out map[string]scopedExpr
+	env := &conditionEnv{features: ec.features, enclosing: true}
+	if n := len(ec.frames); n > 0 {
+		env.frames, env.bindings = ec.frames[:n-1], ec.frames[n-1]
+	}
+	for name, feat := range ec.features {
+		if feat.held == nil || !ec.ctx.isOrSpecializes(enclosingBehavior(feat.held), host) {
+			continue
+		}
+		if feat.env == nil {
+			feat.env = env
+		}
+		if out == nil {
+			out = make(map[string]scopedExpr, len(ec.features))
+		}
+		out[name] = feat
+	}
+	return out
+}
+
+// checkOf is the frames of the innermost check of constraint in frames: its bindings and
+// what its body's steps assigned so far, apart from those of a usage it invoked. None
+// when no check of it is being evaluated.
+func checkOf(ctx *Context, frames []frame, constraint *symbols.Symbol) []frame {
+	for i := len(frames) - 1; i >= 0; i-- {
+		f := frames[i]
+		if run := f.running(); run != nil && ctx.isOrSpecializes(run, constraint) {
+			end := i + 1
+			for end < len(frames) && frames[end].running() == nil {
+				end++
+			}
+			return frames[:end]
+		}
+		if check := checkOf(ctx, f.flattened, constraint); check != nil {
+			return check
+		}
+	}
+	return nil
+}
+
 // flattenFrames is frames as one frame of its own storage, an inner binding
 // shadowing an outer one of the same name.
 func flattenFrames(frames []frame) frame {
-	out := frame{vars: make(map[string]Value)}
+	out := frame{vars: make(map[string]Value), flattened: frames}
 	for _, f := range frames {
 		f.each(func(name string, value Value) { out.vars[name] = value })
 		out.aliases = mergeAliases(out.aliases, f.aliases)

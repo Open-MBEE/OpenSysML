@@ -140,6 +140,10 @@ func (d *decoder) normativeImplied(el, parent *element) (bool, error) {
 			return false, nil
 		}
 		return d.impliedRelationship(el, parent)
+	case el.metaclass == mFeatureChaining:
+		// A link of the chain its owner's `chains` clause states; one with no clause to
+		// restate is not written.
+		return parent != nil && d.graph.HasProperty(rdf.IRI(parent.iri), rdf.SysML+relationshipProperty[ast.RelChains]), nil
 	case el.metaclass == mPortConjugation:
 		if parent == nil || parent.metaclass != mConjugatedPortDefinition {
 			return false, nil
@@ -554,9 +558,9 @@ func (d *decoder) coverTargets(child *element, stated map[ast.RelationshipKind]m
 // parameterMember: el is owned through a subject, actor or stakeholder membership, whose `in` is the default never
 // spelled out; a bare ParameterMembership or an ObjectiveMembership (a FeatureMembership) states a direction explicitly.
 func (d *decoder) parameterMember(el *element) bool {
-	if m, owned := d.owningMembership[el.iri]; owned && el.metaclass == usageMetaclass[ast.UsageAction] &&
+	if m, owned := d.owningMembership[el.iri]; owned && (el.metaclass == usageMetaclass[ast.UsageAction] || el.metaclass == mIfAction) &&
 		d.metaclass(rdf.IRI(m.iri)) == mParameterMembership {
-		// A loop's written body (`loop action a { … }`) is its parameter.
+		// A loop's written body (`loop action a { … }`) is its parameter, as is the `if` after `else`.
 		return true
 	}
 	kind, ok := d.parameterMembershipKind(el)

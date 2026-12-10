@@ -79,6 +79,6 @@
   "overrides": {
     "sanitize-html": "^2.18.1",
     "minimatch": "11.0.8",
-    "glob": "^14.0.3"
+    "glob": "14.0.6"
   }
 }

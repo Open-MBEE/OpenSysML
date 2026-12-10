@@ -32,6 +32,7 @@ func styleProps() []styleProp {
 	return []styleProp{
 		{"fill", `fill = "#00FF00"`, `fill = "#0000FF"`, "fillColor", gone, to("#FFCC00")},
 		{"line", `line = "#00FF00"`, `line = "#0000FF"`, "strokeColor", gone, to("#FFCC00")},
+		{"lineWidth", `lineWidth = 3`, `lineWidth = 5`, "strokeWidth", gone, to("7")},
 		{"text", `text = "#00FF00"`, `text = "#0000FF"`, "fontColor", gone, to("#FFCC00")},
 		{"font", `font = "Courier"`, `font = "Times"`, "fontFamily", gone, to("Verdana")},
 		{"fontSize", `fontSize = 18`, `fontSize = 20`, "fontSize", gone, to("24")},
@@ -99,7 +100,7 @@ func stylePlaces() []stylePlace {
 	}
 }
 
-var styleKeys = []string{"fillColor", "strokeColor", "fontColor", "fontFamily", "fontSize", "fontStyle"}
+var styleKeys = []string{"fillColor", "strokeColor", "strokeWidth", "fontColor", "fontFamily", "fontSize", "fontStyle"}
 
 // styleDrawn exports P::v and reads, for each cell of the node, the keys a Style states that tell it
 // from an unstyled cell's.
@@ -136,6 +137,7 @@ func styleRekey(cell, key, value string) string {
 // TestStylePropertyEditAudit pins, for each property a Style states, what removing or changing it on a
 // usage's node writes where another Style about every usage states the same property, another, or none.
 func TestStylePropertyEditAudit(t *testing.T) {
+	t.Parallel()
 	digests := newAuditDigests(t, "testdata/style_audit.digest")
 	for _, prop := range styleProps() {
 		digests.expect(prop.name)
@@ -202,12 +204,14 @@ func stylePropertyCells(t *testing.T, got *strings.Builder, prop styleProp, plac
 		{name: "clearStyle usage inline", clear: ""},
 		{name: "clearStyle usage in view", clear: "P::v"},
 	}
+	// Every edit starts from the one model and its one export; an edit changes neither.
+	m := load(src, second)
+	exported, ids, before, styles := styleDrawn(t, m, "P::Tank::"+through, plains[0])
+	_, rendering, options := drawioModelOf(t, m, "P::v")
 	for _, e := range edits {
 		if e.value == nil && !strings.HasPrefix(e.name, "clearStyle") {
 			continue
 		}
-		m := load(src, second)
-		document, ids, before, styles := styleDrawn(t, m, "P::Tank::"+through, plains[0])
 		if e.name == edits[0].name {
 			fmt.Fprintf(got, "%-26s %s\n", "drawn", strings.Join(before, " "))
 		}
@@ -215,7 +219,7 @@ func stylePropertyCells(t *testing.T, got *strings.Builder, prop styleProp, plac
 		if e.value == nil {
 			ops = []Operation{SetStyle("P::"+usage, e.clear, (*semantics.Style)(nil))}
 		} else {
-			_, rendering, options := drawioModelOf(t, m, "P::v")
+			document := exported
 			for i, id := range ids {
 				was, has := styles[i][prop.key]
 				if now := e.value(was); (e.all || i == len(ids)-1) && has && now != was {

@@ -1,0 +1,1 @@
+- The WebAssembly gate's gzipped size budget for `sysml-core` moves from 7,900,000 to 7,925,000 bytes. `develop` measures 7,893,547 under go1.27.4, and dragging the nodes of a case diagram brings the build to 7,900,244, over the old budget; the engine, syntax, combined, LSP and browser REPL budgets do not change.

@@ -153,6 +153,27 @@ func nestedMembership(edge Edge, tree nodeTree) bool {
 	return !edge.Origin.Located() || (edge.Origin.Doc == child.Origin.Doc && edge.Origin.Span == child.Origin.Span)
 }
 
+// featureMembership is what the diamond of a nested usage's membership edge says of the usage.
+type featureMembership struct {
+	reference    bool   // the model's own usage is referential: the diamond is hollow
+	multiplicity string // the usage's multiplicity as written, `[4]`; "" for none, or none shown
+}
+
+// nestedFeatures is, for each usage a nesting form draws inside its owner with no membership
+// edge, what the edge said of it: the usage's label carries that instead. A tree nests nothing.
+func (r *Rendering) nestedFeatures() map[string]featureMembership {
+	if r.Kind == KindTree {
+		return nil
+	}
+	tree, nested := r.nodeTree(), map[string]featureMembership{}
+	for _, edge := range r.Edges {
+		if (edge.Kind == EdgeComposition || edge.Kind == EdgeReference) && nestedMembership(edge, tree) {
+			nested[edge.To] = featureMembership{reference: edge.Kind == EdgeReference && !edge.libraryMember, multiplicity: edge.ToLabel}
+		}
+	}
+	return nested
+}
+
 // declaredUnder reports whether a node drawn in the node of parent draws sym
 // as a declaration: parent is sym's owner, or a view exposing it.
 func declaredUnder(parent, sym *symbols.Symbol) bool {
@@ -473,6 +494,7 @@ func (r *Renderer) memberEdge(member *symbols.Symbol, edge *Edge) {
 		return
 	}
 	edge.Kind, edge.ToLabel = r.membershipKind(member), r.usageMultiplicity(member)
+	edge.libraryMember = r.resolver != nil && r.resolver.Index().IsLibraryDocument(member.DocName)
 }
 
 // membershipKind is the edge a usage's feature membership is drawn as: a

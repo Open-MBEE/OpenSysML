@@ -42,9 +42,9 @@ func (m *Model) implicitRelationshipsOf(owner *symbols.Symbol) []*symbols.Symbol
 		return out
 	}
 	if owner.Recorded() {
-		return recordedImplicitRelationships(owner)
+		return m.recordedImplicitRelationships(owner)
 	}
-	ordinal := 0
+	ordinal, chained := 0, false
 	rels := RelationshipsOf(owner)
 	for i, rel := range rels {
 		if rel == nil {
@@ -52,6 +52,11 @@ func (m *Model) implicitRelationshipsOf(owner *symbols.Symbol) []*symbols.Symbol
 		}
 		if implicitRelationshipKind(rel.Kind) && !IncludeUseCaseEcho(rels, i) {
 			out = append(out, implicitRelationshipSymbol(owner, ordinal, rel.Kind, rel.Conjugated, rel))
+		}
+		if rel.Kind == ast.RelChains && !chained {
+			// The `chains a.b` clauses are one FeatureChaining per feature they are written as (KerML 8.3.3.3.3).
+			chained = true
+			out = m.withFeatureChainings(owner, out)
 		}
 		ordinal++
 	}
@@ -167,12 +172,31 @@ func (m *Model) implicitRelationshipsOf(owner *symbols.Symbol) []*symbols.Symbol
 }
 
 // recordedImplicitRelationships is the implicit relationships a recorded symbol's facts hold.
-func recordedImplicitRelationships(owner *symbols.Symbol) []*symbols.Symbol {
+func (m *Model) recordedImplicitRelationships(owner *symbols.Symbol) []*symbols.Symbol {
 	var out []*symbols.Symbol
+	chained := false
 	for ordinal, rel := range owner.Facts.Relationships {
 		if implicitRelationshipKind(rel.Kind) && !rel.Echo {
 			out = append(out, implicitRelationshipSymbol(owner, ordinal, rel.Kind, rel.Conjugated, nil))
 		}
+		if rel.Kind == ast.RelChains && !chained {
+			chained = true
+			out = m.withFeatureChainings(owner, out)
+		}
+	}
+	return out
+}
+
+// withFeatureChainings appends the FeatureChaining of each feature owner's `chains` clauses are
+// written as (KerML 8.3.3.3.3), targeting the feature where it resolves.
+func (m *Model) withFeatureChainings(owner *symbols.Symbol, out []*symbols.Symbol) []*symbols.Symbol {
+	written, resolved := m.declaredChain(owner)
+	for link := 0; link < written; link++ {
+		var target *symbols.Symbol
+		if link < len(resolved) {
+			target = resolved[link]
+		}
+		out = append(out, featureChainingSymbol(owner, link, target))
 	}
 	return out
 }
@@ -714,24 +738,9 @@ func (m *Model) declaredRelationshipEnds(sym *symbols.Symbol, feature string) ([
 		return append(m.dependencyEnds(sym, dep.Clients), m.dependencyEnds(sym, dep.Suppliers)...), true
 	}
 	if m.reflectiveMetaclassConforms(sym, "Connector") {
-		// A connector's first end resolving to nothing leaves the ends unanswered; a flow's bare end references
-		// nothing by construction and drops out (`flow from a to b.y` relates b alone, its source), as the pilot derives.
-		if ends := m.ConnectorRelatedFeaturesByEnd(sym); len(ends) > 0 && ends[0] == nil && !isFlowUsage(sym) && anyReferenced(ends[1:]) {
-			return nil, false
-		}
 		return m.ReflectiveElements(sym, connectorEndRedefinition[feature])
 	}
 	return nil, false
-}
-
-// anyReferenced reports whether any end references a feature.
-func anyReferenced(ends []*symbols.Symbol) bool {
-	for _, end := range ends {
-		if end != nil {
-			return true
-		}
-	}
-	return false
 }
 
 // isFlowUsage reports a `flow` (not a message), whose ends may reference nothing.
@@ -884,24 +893,35 @@ func (m *Model) chainTargetChainings(chain *symbols.Symbol) []*symbols.Symbol {
 		if i < len(resolved) {
 			target = resolved[i]
 		}
-		out = append(out, &symbols.Symbol{
-			Kind:       symbols.SymbolRelationship,
-			DocName:    chain.DocName,
-			DeclSpan:   chain.DeclSpan,
-			Visibility: chain.Visibility,
-			Implicit: &symbols.ImplicitRelationship{
-				Owner: chain, Ordinal: len(out), Form: symbols.ImplicitFeatureChaining,
-				Member: target, Slot: fmt.Sprintf("fc%d", len(out)),
-			},
-		})
+		out = append(out, featureChainingSymbol(chain, i, target))
 	}
 	return out
+}
+
+// WrittenChainLength is the number of segments the chain Feature chain is written as, resolved or not.
+func (m *Model) WrittenChainLength(chain *symbols.Symbol) int { return writtenChainLength(chain) }
+
+// featureChainingSymbol reflects the i-th FeatureChaining of chain, to target (nil when unresolved).
+func featureChainingSymbol(chain *symbols.Symbol, i int, target *symbols.Symbol) *symbols.Symbol {
+	return &symbols.Symbol{
+		Kind:       symbols.SymbolRelationship,
+		DocName:    chain.DocName,
+		DeclSpan:   chain.DeclSpan,
+		Visibility: chain.Visibility,
+		Implicit: &symbols.ImplicitRelationship{
+			Owner: chain, Ordinal: i, Form: symbols.ImplicitFeatureChaining,
+			Member: target, Slot: fmt.Sprintf("fc%d", i),
+		},
+	}
 }
 
 // writtenChainLength is the number of segments a chain Feature's chain is written as.
 func writtenChainLength(chain *symbols.Symbol) int {
 	if chain.Chain == nil {
 		return 0
+	}
+	if connector := chain.Chain.Connector; connector != nil {
+		return len(connector.Facts.RelatedChains[chain.Chain.End])
 	}
 	if chain.Chain.Node == nil {
 		facts, ok := recordedRelationship(chain.Chain.Relationship)

@@ -46,7 +46,7 @@ func TestImpliedFunctionTypeIsTheModelsImpliedTyping(t *testing.T) {
 				t.Fatalf("%s `%s u;`: no usage named u", lang, kw)
 			}
 			got := model.FunctionTypes(u)
-			metaclass := declaredMetaclass(u.Decl)
+			metaclass := declaredMetaclass(u.Decl, lang == "kerml")
 			seen[metaclass] = true
 			want, listed := impliedFunctionType[metaclass]
 			if lang == "kerml" && metaclass == "ConstraintUsage" {

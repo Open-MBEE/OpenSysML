@@ -1,6 +1,7 @@
 package diagram_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -571,4 +572,221 @@ func TestViewDepthValueMustBeANonNegativeIntegerLiteral(t *testing.T) {
 	}
 	wantLayoutDiag(t, src, got[0], diag.SeverityError, "view-depth-value", 6, "view P::negative", "depth")
 	wantLayoutDiag(t, src, got[1], diag.SeverityError, "view-depth-value", 7, "view P::real", "depth")
+}
+
+// A Layout naming a role as an inheriting case's places the node of a case specializing
+// that one, so it is placed where only such a case is drawn, not where only others are.
+func TestDiagramLayoutInheritedRoleJudgedThroughTheCasesGenerals(t *testing.T) {
+	src := layoutModel(`	use case def Base { subject s; actor driver; }
+	use case def Trip :> Base;
+	use case def Commute :> Base;
+	use case def Leaf :> Trip;
+	view leaf : OpenSysMLRenderings::CaseView {
+		expose Leaf;
+		metadata Layout about Trip::driver { x = 10; y = 10; }
+	}
+	view others : OpenSysMLRenderings::CaseView {
+		expose Base; expose Commute;
+		metadata Layout about Trip::driver { x = 10; y = 10; }
+	}
+`)
+	diags := layoutDiags(t, src)
+	if len(diags) != 1 {
+		t.Fatalf("got %d diagnostics, want 1: %v", len(diags), diags)
+	}
+	wantLayoutDiag(t, src, diags[0], diag.SeverityWarning, "diagram-layout-unplaced", 14,
+		"Layout positions", "P::Base::driver", "case rendering of view P::others does not draw as a node")
+}
+
+// A Route naming a role as an inheriting case's steers that case's edge beside the declaring
+// case's, so the two are no duplicate; it steers nothing where no such case is drawn.
+func TestDiagramRouteOfAnInheritedRoleJudgedPerCase(t *testing.T) {
+	src := layoutModel(`	use case def Base { subject s; actor driver; }
+	use case def Trip :> Base;
+	use case def Commute :> Base;
+	view trips : OpenSysMLRenderings::CaseView {
+		expose Base; expose Trip;
+		metadata Route about Base::driver { points = (1, 1, 2, 2); }
+		metadata Route about Trip::driver { points = (3, 3, 4, 4); }
+		metadata Route about Trip::driver { points = (5, 5, 6, 6); }
+	}
+	view others : OpenSysMLRenderings::CaseView {
+		expose Base; expose Commute;
+		metadata Route about Trip::driver { points = (3, 3, 4, 4); }
+	}
+`)
+	diags := layoutDiags(t, src)
+	if len(diags) != 2 {
+		t.Fatalf("got %d diagnostics, want 2: %v", len(diags), diags)
+	}
+	wantLayoutDiag(t, src, diags[0], diag.SeverityWarning, "diagram-layout-duplicate", 11, "Route about", "P::Base::driver", "already stated")
+	wantLayoutDiag(t, src, diags[1], diag.SeverityWarning, "diagram-layout-unplaced", 15,
+		"Route steers", "P::Base::driver", "case rendering of view P::others does not draw as an edge")
+}
+
+// A Style naming a role as an inheriting case's colours that case's node and edge beside
+// the declaring case's, so the two are no duplicate; a second naming it as the same case's is.
+func TestDiagramStyleOfAnInheritedRoleJudgedPerCase(t *testing.T) {
+	src := layoutModel(`	use case def Base { subject s; actor driver; }
+	use case def Trip :> Base;
+	view trips : OpenSysMLRenderings::CaseView {
+		expose Base; expose Trip;
+		metadata Style about Base::driver { line = "#111111"; }
+		metadata Style about Trip::driver { line = "#222222"; }
+		metadata Style about Trip::driver { line = "#333333"; }
+	}
+`)
+	diags := layoutDiags(t, src)
+	if len(diags) != 1 {
+		t.Fatalf("got %d diagnostics, want 1: %v", len(diags), diags)
+	}
+	wantLayoutDiag(t, src, diags[0], diag.SeverityWarning, "diagram-layout-duplicate", 10, "Style about", "P::Base::driver", "already stated")
+}
+
+// A Style naming a role as a general's of the only case drawn colours that case's role,
+// so it is placed.
+func TestDiagramStyleOfAGeneralsRolePlacedByAnInheritingCase(t *testing.T) {
+	src := layoutModel(`	use case def Base { subject s; actor driver; }
+	use case def Mid :> Base;
+	use case def Leaf :> Mid;
+	view declaring : OpenSysMLRenderings::CaseView {
+		expose Leaf;
+		metadata Style about Base::driver { line = "#111111"; }
+	}
+	view between : OpenSysMLRenderings::CaseView {
+		expose Leaf;
+		metadata Style about Mid::driver { line = "#111111"; }
+	}
+`)
+	if diags := layoutDiags(t, src); len(diags) != 0 {
+		t.Fatalf("got %d diagnostics, want none: %v", len(diags), diags)
+	}
+}
+
+// A state diagram draws an inherited transition once, styled by its declaration, so a
+// Style naming it through an inheriting machine restates the declaring machine's.
+func TestDiagramStyleOfAnInheritedTransitionJudgedByDeclaration(t *testing.T) {
+	src := layoutModel(`	state def Base { state a; state b; transition t first a then b; }
+	state def Derived :> Base;
+	view v : StandardViewDefinitions::StateTransitionView {
+		expose Base; expose Derived;
+		metadata Style about Base::t { line = "#111111"; }
+		metadata Style about Derived::t { line = "#222222"; }
+	}
+`)
+	diags := layoutDiags(t, src)
+	if len(diags) != 1 {
+		t.Fatalf("got %d diagnostics, want 1: %v", len(diags), diags)
+	}
+	wantLayoutDiag(t, src, diags[0], diag.SeverityWarning, "diagram-layout-duplicate", 9, "Style about", "P::Base::t", "already stated")
+}
+
+// An empty Style naming a role as an inheriting case's stands in for the general's, leaving
+// that case's role uncolored: it is placed and no duplicate of the general's.
+func TestDiagramEmptyStyleOfAnInheritedRoleIsPlaced(t *testing.T) {
+	src := layoutModel(`	use case def Base { subject s; actor driver; }
+	use case def Trip :> Base;
+	use case def Leaf :> Trip;
+	view all : OpenSysMLRenderings::CaseView {
+		expose Base; expose Trip; expose Leaf;
+		metadata Style about Base::driver { line = "#111111"; }
+		metadata Style about Trip::driver { }
+	}
+	view descendant : OpenSysMLRenderings::CaseView {
+		expose Leaf;
+		metadata Style about Base::driver { line = "#111111"; }
+		metadata Style about Trip::driver { }
+	}
+`)
+	if diags := layoutDiags(t, src); len(diags) != 0 {
+		t.Fatalf("got %d diagnostics, want none: %v", len(diags), diags)
+	}
+}
+
+// rankModel wraps decls after a metadata definition with a numeric attribute
+// and a part, so decls start on line 6.
+func rankModel(decls string) string {
+	return layoutModel("\tmetadata def Tier { attribute position : ScalarValues::Integer; }\n\tpart def Pump { attribute mass : ScalarValues::Real; }\n" + decls)
+}
+
+// An Arrangement in the body of its view and a Rank there about the attribute
+// of a metadata definition are well formed.
+func TestDiagramLayoutArrangementAndRankInAViewPass(t *testing.T) {
+	src := rankModel(`	part pump : Pump { @Tier { position = 1; } }
+	view diagram {
+		expose pump;
+		render asInterconnectionDiagram;
+		@Arrangement { direction = Direction::TB; }
+		@Rank about Tier::position;
+	}
+`)
+	if diags := layoutDiags(t, src); len(diags) != 0 {
+		t.Fatalf("got %d diagnostics, want none: %v", len(diags), diags)
+	}
+}
+
+// An Arrangement arranges the view whose body states it and nothing else.
+func TestDiagramLayoutArrangementOutsideAViewIsAnError(t *testing.T) {
+	src := rankModel(`	part pump : Pump {
+		@Arrangement { direction = Direction::LR; }
+	}
+`)
+	diags := layoutDiags(t, src)
+	if len(diags) != 1 {
+		t.Fatalf("got %d diagnostics, want 1: %v", len(diags), diags)
+	}
+	wantLayoutDiag(t, src, diags[0], diag.SeverityError, "diagram-layout-value", 7,
+		"part P::pump", "Arrangement belongs in the body of the view it arranges")
+}
+
+// A Rank stated outside a view's body, about anything but an attribute of a
+// metadata definition, or about nothing is an error.
+func TestDiagramLayoutRankNamesAMetadataAttributeInAView(t *testing.T) {
+	src := rankModel(`	@Rank about Tier::position;
+	view diagram {
+		@Rank about Pump::mass;
+		@Rank about Tier;
+		@Rank;
+	}
+`)
+	diags := layoutDiags(t, src)
+	if len(diags) != 4 {
+		t.Fatalf("got %d diagnostics, want 4: %v", len(diags), diags)
+	}
+	lines := map[int]string{
+		6:  "Rank belongs in the body of the view whose elements it orders",
+		8:  "Rank names, with `about`, the attribute of a metadata definition to rank by",
+		9:  "Rank names, with `about`, the attribute of a metadata definition to rank by",
+		10: "Rank names, with `about`, the attribute of a metadata definition to rank by",
+	}
+	for _, d := range diags {
+		line := w8dLine(src, d.Span)
+		want, ok := lines[line]
+		if !ok {
+			t.Fatalf("unexpected diagnostic on line %d: %s", line, d.Message)
+		}
+		wantLayoutDiag(t, src, d, diag.SeverityError, "diagram-layout-value", line, want)
+		delete(lines, line)
+	}
+}
+
+// The first Arrangement of a view and the first Rank about one attribute apply;
+// a second of either is a duplicate.
+func TestDiagramLayoutRestatedArrangementAndRankWarn(t *testing.T) {
+	src := rankModel(`	view diagram {
+		@Arrangement { direction = Direction::TB; }
+		@Arrangement { direction = Direction::LR; }
+		@Rank about Tier::position;
+		@Rank about Tier::position;
+	}
+`)
+	diags := layoutDiags(t, src)
+	if len(diags) != 2 {
+		t.Fatalf("got %d diagnostics, want 2: %v", len(diags), diags)
+	}
+	slices.SortFunc(diags, func(a, b diag.Diagnostic) int { return w8dLine(src, a.Span) - w8dLine(src, b.Span) })
+	wantLayoutDiag(t, src, diags[0], diag.SeverityWarning, "diagram-layout-duplicate", 8,
+		"Arrangement of view P::diagram is already stated; the first stated applies")
+	wantLayoutDiag(t, src, diags[1], diag.SeverityWarning, "diagram-layout-duplicate", 10,
+		"Rank about attribute P::Tier::position is already stated in view P::diagram; the first stated applies")
 }

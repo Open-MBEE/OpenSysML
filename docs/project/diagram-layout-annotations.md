@@ -65,6 +65,7 @@ library package DiagramLayout {
         attribute showConstraints : ScalarValues::Boolean[0..1];
         attribute showItems : ScalarValues::Boolean[0..1];
         attribute showActions : ScalarValues::Boolean[0..1];
+        attribute showKeyword : ScalarValues::Boolean[0..1];
     }
 
     metadata def Route {
@@ -82,6 +83,7 @@ library package DiagramLayout {
         attribute fill : ScalarValues::String[0..1];
         attribute line : ScalarValues::String[0..1];
         attribute text : ScalarValues::String[0..1];
+        attribute lineWidth : ScalarValues::Real[0..1];
         attribute font : ScalarValues::String[0..1];
         attribute fontSize : ScalarValues::Real[0..1];
         attribute bold : ScalarValues::Boolean[0..1];
@@ -111,7 +113,8 @@ library package DiagramLayout {
 `Layout`, `Route` and `Canvas` say where things are; `Style`, `Note` and `Picture` say how things
 look and what is drawn beside them, the other things a tool's own drawing of a diagram carries that
 the model does not. A `Style` applies to whatever a rendering draws as a node or an edge — the colours
-as `"#RRGGBB"`, the font by family name, its size in points — each attribute optional, so a
+as `"#RRGGBB"`, the thickness of its outline or line (`lineWidth`, a positive number of points), the
+font by family name, its size in points — each attribute optional, so a
 symbol coloured by hand states its fill and nothing else, and the drawing style supplies the
 rest. A `Note` is a comment box: its text, the top-left corner of its box and an optional size,
 in the units of `Layout`; `metadata Note about X { … }` in a view anchors it to `X` with a dashed
@@ -135,7 +138,10 @@ to that directory, or an absolute path into it. A file outside it — by an abso
 a symbolic link — is not read: every diagram form leaves the picture out and states it in a
 notice, which `-render-document -doc-form pdf` writes to stderr, a PDF holding no diagram
 source. A model read from no file (standard input) has no such directory, and its pictures are
-read as located. Every diagram form refuses an SVG picture with active content rather
+read as located. The MCP server's `render_model_view`, `render_model_document`, `import_model_diagram`
+and query tools read a picture under the workspace root alone: a model given as text and named
+outside it has its pictures left out with the notice `the file is one this rendering may not
+read`, and none is looked for. Every diagram form refuses an SVG picture with active content rather
 than cleaning it: a `script`, `foreignObject`, `iframe`, `embed`, `object`, `handler` or `listener`
 element; an event-handler attribute; an `href` or `xlink:href` other than a same-document `#`
 fragment or `data:image/` URL; `xml:base`; an `xml-stylesheet` instruction; an entity declaration;
@@ -249,6 +255,73 @@ Decisions, each with its reason:
   expected, a non-Boolean `collapsed`) is an error naming the attribute, never a silent
   drop.
 
+### Arrangement and Rank: how a view is laid out where nothing is positioned
+
+Two further definitions say how a view is drawn by the forms that lay nodes out
+themselves, where the six above state geometry
+([issue 2233](https://github.com/Open-MBEE/OpenSysML/issues/2233)):
+
+```sysml
+    enum def Direction { enum TB; enum LR; enum RL; enum BT; }
+
+    metadata def Arrangement {
+        attribute direction : Direction[0..1];
+    }
+
+    metadata def Rank;
+```
+
+```sysml
+metadata def Tier { attribute position : ScalarValues::Integer; }
+
+part platform {
+    part records    { @Tier { position = 4; } }
+    part foundation { @Tier { position = 1; } }
+    part domain     { @Tier { position = 2; } }
+}
+
+view layers {
+    expose platform::**;
+    render Views::asInterconnectionDiagram;
+    @DiagramLayout::Arrangement { direction = DiagramLayout::Direction::TB; }
+    @DiagramLayout::Rank about Tier::position;
+}
+```
+
+- **`Arrangement`** is stated in the body of the view it arranges. Its `direction` is
+  the direction the view's graph forms flow in, with the meaning `-render-direction`
+  gives the four names; a direction asked for when the view is drawn (the flag, a
+  request's `direction`) takes its place, and a view stating none keeps its kind's
+  default. The first `Arrangement` of a view applies.
+- **`Rank`** is stated in the body of a view and names, with `about`, an attribute of a
+  metadata definition. In the view's interconnection (or mixed) rendering, the sibling
+  elements, among the roots and under every node, are drawn in ascending order of the
+  number each one's annotation of that definition binds to the attribute, the
+  definition's own value where the annotation binds none. Siblings bound alike keep
+  their declaration order; siblings binding nothing follow the ranked ones in
+  declaration order. A view may state several: an element is ranked by the first whose
+  attribute it binds, and every element the first ranks precedes those a later one
+  ranks. A value that is no constant number ranks nothing and is reported as a notice
+  naming the element; a rendering of another kind orders nothing and says so.
+- **Order is kept by links no form draws.** Declaration order alone does not bind a
+  layered layout, so each writer joins every node of one rank to every node of the
+  next, and every node of the last rank to each unranked sibling: Mermaid `a ~~~ b`,
+  DOT `a -> b [style=invis]` (clipped to a cluster with `lhead`/`ltail`), D2
+  `a -> b: { style.opacity: 0 }`, PlantUML `a -[hidden]-> b`. They are no edges of the
+  rendering: the text form, the structured data and the edge counts are unchanged, and
+  a DOT drawing whose nodes are positioned writes none, since a `Layout` already says
+  where each node is; an orthogonal DOT drawing of an unpositioned view lays its nodes
+  out with them before it pins each one.
+- **An edge against the ranks ranks nothing.** An edge of the rendering that runs from
+  a later rank to an earlier one would pull the two back, so DOT writes it
+  `constraint=false` and PlantUML `norank`, each drawn from its own source to its
+  target. Mermaid has neither: a line with no head is written from its other end, which
+  draws alike, and an arrow, which a flowchart cannot turn, is reported as not
+  represented. D2 keeps the ranks as the edge is.
+- The language server's `opensysml/render` result carries the `direction` the view
+  states and the `rank` number of each ranked node. The gRPC `RenderViewResponse`
+  carries neither.
+
 ## Semantics
 
 ### Resolution
@@ -276,7 +349,13 @@ the compartments of those kinds. A hidden compartment's members are neither list
 box nor counted among the rows its stated size clips; the folding notice counts them apart
 (`9 node(s) without a position: 7 drawn as compartment rows of the node above them, 2 in
 compartments its Layout hides left undrawn`). The SysML v1 migrator writes them from a
-Cameo symbol's `SUPPRESS_*` properties (see [migrating from SysML v1](../guide/11-migrating-from-sysml-v1.md#publishing-a-migrated-document-with-cameo-style-diagrams)). Where a view's body states two `about` annotations of one
+Cameo symbol's `SUPPRESS_*` properties (see [migrating from SysML v1](../guide/11-migrating-from-sysml-v1.md#publishing-a-migrated-document-with-cameo-style-diagrams)).
+`showKeyword = false` hides the keyword line of the box instead, the kind in guillemets
+(`«part def»`), so the element's name heads it; it is scoped and combined as the compartment
+switches are, and like them needs no position (`metadata Layout about engine { showKeyword = false; }`).
+Every graph form and the VS Code panel draw the box without the line, the text form marks the
+node `keyword hidden`, and the structured results carry the flag (`keywordHidden` on an
+`opensysml/render` node, `keyword_hidden` on a gRPC `RenderGeometry`). Where a view's body states two `about` annotations of one
 kind for one element, the first in declaration order applies and the second is a warning.
 
 With no view — a `#tree`, `#interconnection:X`, `#case` or `#mixed` pseudo-view, and the
@@ -343,6 +422,58 @@ body's never positions this one. The validation pass judges each site by the bod
 (`MemberLayoutOwner`): sites for two bodies are no duplicates of each other, and a site is
 placed when the rendering draws the node as that body's — as any body's, for the declaring
 body's sites.
+
+A case diagram draws a role — the subject, an actor, a stakeholder — once per case that has
+it, so a role resolves the same way, down the specialization chain: with `Trip :> Base` and
+`Leaf :> Trip`, `about Trip::driver` places the actor of `Trip` and of `Leaf`, the nearest
+general's site first, and never that of `Base` or of a sibling of `Trip`, whichever site is
+stated first. The edge joining the role to its case is drawn per case too, so its `Route`
+resolves by the same rule (`semantics.MemberRouteOf`), and the pass judges it per case; a
+`Style` naming the role as a case's colors that case's node and edge alike, is judged per case as well, and is written by an import of either's changed colors. A
+state or an action diagram draws an inherited transition or succession once, so a `Route`
+names those by their declaration only. A drag, a steered edge and a draw.io import each
+write the site naming the member as the owner whose node or edge was moved.
+
+A site only the declaring owner states is every inheriting owner's fallback, so the copies
+it places share one point — four cases under one `about Base::driver` draw their four
+`driver` nodes stacked, as they always have — and a drag there takes the node drawn last
+and writes that case's own site. Clearing an inherited member's `Layout` removes its owner's
+own site, which uncovers its general's, and never a general's, which the other owners share.
+Removing the last waypoint of an inherited member's edge makes that edge automatic, whether
+the waypoints were the owner's own or a general's: where a general supplies waypoints the
+owner's `Route` states none (`about Trip::driver { }`), its own emptied or one added, and
+where none does its own `Route` goes. A `Route` with no waypoint means automatic routing for
+this case and its specializations: `Leaf :> Trip` follows it only as it would any `Route` of
+`Trip`, a `Route` of its own steers it again, and `Base` and a sibling keep theirs. Following
+the general's waypoints again is a separate act, deleting the empty `Route` in the text: no
+edit of the panel does it. A draw.io import resetting the colors a general's `Style` gives an
+inherited member does the same with an empty `Style` (`about Trip::driver { }`), and reads a
+role's node and its edge as the one `Style` they share: changes to both are written together.
+
+A statement naming several targets (`about Trip::driver, Commute::driver`) is one site of
+each. An edit through one inheriting owner, or of a case's role through the case declaring
+it — a drag, a steered edge, a removed last waypoint, in a view or in none — splits that
+owner's name out, as an edit of one usage of a shared statement does: the statement keeps
+the other targets and what it states, and the owner edited is given a statement of its own
+on the next line. The targets are counted by what the names resolve to: one target named
+twice is one, and the statement is rewritten in place. A Note or Picture edited by its
+own declaration is rewritten whole.
+
+An edit in no view — a pseudo-view of the panel, an inline draw.io import — follows the
+same rule with no view body to write in. Made through the declaring owner it is the inline
+annotation on the declaration (`actor driver { @Layout { … } }`), every inheriting owner's
+fallback; made through an owner inheriting the member it is stated in that owner's own
+body, by the member's name (`use case def Trip :> Base { metadata DiagramLayout::Layout
+about driver { … } }`), and holds for that owner and those specializing it in every view
+that states nothing nearer. A usage inheriting the member from its definition
+(`part a : S`) takes the statement in its body the same way where the drawing shows the
+member once; where it shows the member under several usages the edit is refused, naming them.
+A draw.io import that changes a case's role and leaves the nodes of the cases specializing
+it as they were writes that case's statement, which those follow; nodes one statement
+draws that are no specialization's must still be edited alike. An edit through one owner never rewrites another's statement,
+and rewrites its own where it is stated, in another document too. An inline draw.io
+import of an element the imported view's body states an annotation about rewrites that
+statement: the view draws the element by it, so one beside the element would change nothing there.
 
 A member inherited through several usages is drawn once per chain of usages, and a site names
 the chain it is about: `about Plant::tank2::valve::seat` positions the seat of `tank2`'s
@@ -432,9 +563,9 @@ count.
 | Code | Severity | When |
 |---|---|---|
 | `diagram-layout-unplaced` | warning | A `Layout` on an element the rendering draws no node for, a `Route` on one it draws no edge for, or a `Style` or `Note` on one it draws as neither (a note anchors to a node or to an edge). In a view's body the judge is what that view's rendering actually draws (`Route about Loop::pump` in an interconnection view: a part is a node, not an edge; `Layout about Spare::valve` in a view exposing `Loop` only: nothing is drawn for it); for an element-level annotation, every kind this build produces (`Route` on a `part def`, `Layout` on a dependency). A package is a node of the containment tree, so a `Layout` on one is placed. |
-| `diagram-layout-value` | error | `Route.points` of odd length (waypoints are x, y pairs), a `Canvas` binding one of `width` and `height` without the other (an extent is a pair, and `0` is an extent), a `Picture` without its `location`, `x` and `y`, or `width` and `height`, with an empty `location`, a `location` that is a URL (`scheme://…` or `data:…`) or a `width` or `height` that is not positive, or a binding that is not a constant of the attribute's kind (`null`, a pair where one number is due). A value of another type than the attribute's (`collapsed = 1`, a String among the points) is the type checker's `cannot bind` error, as for any bound value, and one the model cannot evaluate is `metadata-value-not-evaluable`. |
+| `diagram-layout-value` | error | a `Layout` whose `width` or `height` is `0`, a coordinate or size past 10000000 either side of the origin (the routers have no room to draw round either), `Route.points` of odd length (waypoints are x, y pairs), a `Canvas` binding one of `width` and `height` without the other (an extent is a pair, and `0` is an extent), a `Picture` without its `location`, `x` and `y`, or `width` and `height`, with an empty `location`, a `location` that is a URL (`scheme://…` or `data:…`) or a `width` or `height` that is not positive, an `Arrangement` stated anywhere but the body of the view it arranges, a `Rank` stated outside a view's body or about anything but an attribute of a metadata definition, or a binding that is not a constant of the attribute's kind (`null`, a pair where one number is due). A value of another type than the attribute's (`collapsed = 1`, a String among the points) is the type checker's `cannot bind` error, as for any bound value, and one the model cannot evaluate is `metadata-value-not-evaluable`. |
 | `diagram-layout-canvas` | error | A `Canvas` annotating anything that is not a view, or one about a view stated outside that view's body (`metadata Canvas about V { … }` beside `V`, or in another view): it sizes nothing. A `Picture` annotating anything that is not a view: it is drawn on no surface. |
-| `diagram-layout-duplicate` | warning | Two `about` annotations of one kind for one element in one view's body; the first stated applies. A `Note` or a `Picture` is never a duplicate: every one is drawn. |
+| `diagram-layout-duplicate` | warning | Two `about` annotations of one kind for one element in one view's body, a `Rank` about one attribute stated twice in a view included, or two `Arrangement`s of one view; the first stated applies. A `Note` or a `Picture` is never a duplicate: every one is drawn. |
 
 Which elements a rendering draws is asked of the renderer itself: for a view-local
 annotation the pass renders the view once and reads what was drawn (`Renderer.DrawnIn`),
@@ -453,7 +584,7 @@ reads a feature rather than a literal is already an error of the type tier
 | `plantuml` | Not representable | A node's colours as `#fill;line:line;text:text`; drawable pictures are counted in the `' not represented:` notice, and refused pictures receive a separate reasoned notice | The node set and edge set the `dot` form draws, as above |
 | `d2` | Not representable | A node's colours as `style: { fill; stroke; font-color }`, a stated font size as `font-size`, bold and italic as `bold`/`italic`; a font family, notes and drawable pictures are counted in the `# not represented:` notice, and refused pictures receive a separate reasoned notice | The node set and edge set the `dot` form draws, as above; geometry survives as `# canvas:`, `# layout:` and `# route:` comments |
 | `markdown` (table) | n/a | n/a | — |
-| LSP `opensysml/render` | Structured | Optional `style` (`fill`, `line`, `text`, `font`, `fontSize`, `bold`, `italic`) on a node or an edge; notes reach the client only through the DOT it asks for; refused pictures contribute reasoned entries to `notices` | Optional `x`, `y`, `width`, `height`, `collapsed` on a node, `route` on an edge, `canvas` on the result — see [the LSP reference](../reference/lsp.md). |
+| LSP `opensysml/render` | Structured | Optional `style` (`fill`, `line`, `text`, `lineWidth`, `font`, `fontSize`, `bold`, `italic`) on a node or an edge; notes reach the client only through the DOT it asks for; refused pictures contribute reasoned entries to `notices` | Optional `x`, `y`, `width`, `height`, `collapsed` on a node, `route` on an edge, `canvas` on the result — see [the LSP reference](../reference/lsp.md). |
 
 Numbers print in their shortest exact form (`strconv.FormatFloat(v, 'f', -1, 64)`), so
 `120` stays `120` and `12.5` stays `12.5`. A model without layout annotations produces
@@ -519,3 +650,53 @@ exactly the bytes it produced before; the existing rendering goldens pin that.
   the parent) were considered and rejected for now: absolute coordinates are what every
   targeted format takes, and relative ones would make moving a parent a rewrite of every
   child.
+
+## Authoring the model from draw.io
+
+The round trip above is layout-only: a shape or line drawn in draw.io and a deleted cell are
+reported, and the model keeps its structure. `sysml -import-diagram <file> -import-structure`
+(`structure` on `opensysml/importDiagram`, on the MCP `import_diagram` and `import_model_diagram`
+tools, on the gRPC `ImportDiagram` call and each client library's method over it, and on the REPL
+and Jupyter `%import-diagram`) opts in to
+authoring, through the same model editor every other edit goes through:
+
+| Drawn in draw.io | Model edit |
+|---|---|
+| A shape labelled `«kind» name` or `kind name`, or a copy of an exported shape retyped to a new name | The element is declared in the element the shape is drawn inside; on the canvas, in the namespace of the elements the view draws at its top |
+| A line between two elements, its label empty, `name`, `«kind»` or `«kind» name` | A `connection` — a `transition` between states, a `succession` between actions, or the stated kind — declared in the innermost namespace holding both ends |
+| An element none of whose cells the file kept | The declaration is deleted, with its members |
+| A named connection, transition, succession, flow or binding whose line was deleted | The declaration is deleted |
+
+A deletion never cascades: an element something else still refers to is kept and the referrer
+named in a notice. So are a kind the owner does not admit, a name already taken, a shape whose
+label declares nothing, a line with a loose end, a line to a definition or package (or to a usage only one of them reaches), an exported line re-attached to other ends, a line of a declaration that draws other lines the file kept, an anonymous line (the editor deletes by name),
+a line the declaration of one of its ends states (a composition, a typing, a specialization) and
+a member drawn where it is inherited rather than declared. The structural edits are applied before
+the annotations and renames of the same import, and `-dry-run` prints them with the unified diff.
+
+The file is compared with the model as it is now, so a cell missing because the element was added
+to the model after the export reads as a deletion: import a file exported from the current model.
+An element the export left out is not one: every cell records the options that decided what the
+export drew (`render`), as does the page itself for a file whose every cell was deleted, and a file that records none — one an earlier version wrote — or other
+options than the import renders with, as one written with `-render-depth`, has its missing cells
+reported and nothing deleted, while its shapes and lines are still imported. A
+shape or line refused takes with it what is drawn inside it or attached to it. A declaration is
+written in the body of its owner, in whichever file declares it: a shape drawn in an element another
+file of the workspace declares is added to that file, which the dry run's diff shows beside the
+view's, and one whose owner is declared where the import cannot write (a library) is reported.
+A shape added this way is given a `Layout` where the file drew it, so the view draws it there with
+the lines that join it, and the import places the view's other nodes with it as it does when a
+cell is moved. A shape the view does not draw (a definition added beside the elements a view
+exposes by name) is added and reported as not placed. A line is drawn again as the view draws its kind: a general view shows a transition
+as a node of its own, never as a line between two states, and one with no name it does not draw.
+A named line the view draws as a node is given a `Layout` at the middle of the line the file drew,
+so the node stands where the line ran. A shape drawn inside a draw.io group, which declares nothing,
+is declared and placed in the element the group is drawn in, at its own position on the page; the group
+itself is not kept, and the next export draws its shapes ungrouped. A page left with no cell is the page of
+the view the export recorded on it, whatever its tab was renamed to; the layout-only import still reads
+such a page by its name.
+A copy pasted and renamed is declared beside its original wherever draw.io parents it; a line
+draw.io leaves with a loose end where its shape was deleted goes with that shape. A structural edit
+that leaves the model invalid — a `flow` between two parts, which names no feature — is refused
+like any other and the rest is imported. Re-parenting a shape and editing a type or multiplicity
+in a label are not imported.

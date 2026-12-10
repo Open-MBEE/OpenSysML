@@ -6,8 +6,9 @@ import { test } from "node:test";
 import { JSDOM } from "jsdom";
 
 import type { RenderNode, RenderResult } from "../protocol";
+import { autoLayout } from "./autolayout";
 import { drawCanvas, liftNode } from "./canvas";
-import { edgeLabelBox, FONT_SIZE, glyphSize, layoutCanvas, MARGIN, pinArrow, portBox, portCenter, portLabelPlacement, PORT_SIZE } from "./layout";
+import { edgeLabelBox, FONT_SIZE, glyphSize, layoutCanvas, MARGIN, nodeExtent, pinArrow, portBox, portCenter, portLabelPlacement, PORT_SIZE } from "./layout";
 
 // The canvas is drawn with the page's document, as it is in the webview.
 const dom = new JSDOM("<!DOCTYPE html><body></body>");
@@ -362,6 +363,48 @@ test("drawCanvas classes each box as the PlantUML form stereotypes it, squaring 
   );
 });
 
+test("drawCanvas draws a Style's line width as the outline's own stroke width", () => {
+  const styled: RenderResult = {
+    ...result,
+    nodes: [node("thick", "Tank", { kind: "part def", style: { lineWidth: 2.5 } }), node("plain", "pump", { style: { bold: true } })],
+  };
+  const svg = drawCanvas(layoutCanvas(styled));
+  const shape = (id: string) => svg.querySelector<SVGElement>(`g[data-opensysml-id="${id}"] > .shape`)!;
+  assert.equal(shape("thick").style.getPropertyValue("stroke-width"), "2.5px");
+  assert.equal(shape("plain").getAttribute("style"), null);
+});
+
+test("drawCanvas draws a Style's line width on each stroke of a symbol drawn as a group", () => {
+  const styled: RenderResult = {
+    ...result,
+    nodes: [
+      node("end", "done", { kind: "final", shape: "ring", style: { lineWidth: 3 } }),
+      node("stop", "halt", { kind: "terminate", shape: "cross", style: { lineWidth: 3 } }),
+    ],
+  };
+  const svg = drawCanvas(layoutCanvas(styled));
+  for (const id of ["end", "stop"]) {
+    const parts = [...svg.querySelectorAll<SVGElement>(`g[data-opensysml-id="${id}"] > g.shape > .shape`)];
+    assert.equal(parts.length, id === "end" ? 2 : 3);
+    assert.deepEqual(parts.map((part) => part.style.getPropertyValue("stroke-width")), parts.map(() => "3px"));
+  }
+});
+
+test("drawCanvas draws a Style's line width as an edge's own stroke width", () => {
+  const styled: RenderResult = {
+    ...result,
+    nodes: [node("a", "tank"), node("b", "pump")],
+    edges: [
+      { from: "a", to: "b", label: "", kind: "connection", style: { lineWidth: 4 } },
+      { from: "b", to: "a", label: "", kind: "flow" },
+    ],
+  };
+  const svg = drawCanvas(layoutCanvas(styled));
+  const line = (index: number) => svg.querySelector<SVGElement>(`g[data-edge="${index}"] > .line`)!;
+  assert.equal(line(0).style.getPropertyValue("stroke-width"), "4px");
+  assert.equal(line(1).getAttribute("style"), null);
+});
+
 test("drawCanvas carries each palette colour on the shape as its own custom property, and nothing on a node given none", () => {
   const coloured: RenderResult = {
     ...result,
@@ -525,10 +568,11 @@ test("drawCanvas ends every edge kind in the marker the notation table states", 
   });
 });
 
-// Without libavoid the canvas draws an edge straight; a membership edge to a member drawn
+// Without libavoid the canvas draws an edge straight; an edge stated about a member drawn
 // inside its owner still runs from the owner's header line, inside the owner, with its
 // keyword off every header.
-test("layoutCanvas draws a membership edge from the owner's header line inside the owner when no router is loaded", () => {
+test("layoutCanvas draws an edge stated about a member from the owner's header line inside the owner when no router is loaded", () => {
+  const stated = { uri: "file:///m.sysml", range: { start: { line: 9, character: 0 }, end: { line: 9, character: 8 } }, digest: "d0" };
   const owner: RenderResult = {
     ...result,
     kind: "mixed",
@@ -539,8 +583,8 @@ test("layoutCanvas draws a membership edge from the owner's header line inside t
       node("prime", "prime", { kind: "action", parent: "pump" }),
     ],
     edges: [
-      { from: "pump", to: "pressure", label: "require", kind: "require", fqn: "M::pressure" },
-      { from: "pump", to: "prime", label: "", kind: "composition", fqn: "M::prime" },
+      { from: "pump", to: "pressure", label: "require", kind: "require", fqn: "M::pressure", origin: stated },
+      { from: "pump", to: "prime", label: "frame", kind: "frame", fqn: "M::prime", origin: stated },
     ],
   };
   const layout = layoutCanvas(owner);
@@ -599,3 +643,72 @@ test("drawCanvas draws an n-ary dot as a filled circle named beside it and an it
   assert.equal(message.getAttribute("marker-end"), "url(#arrow-open)");
   assert.ok(Number(message.getAttribute("x2")) < Number(message.getAttribute("x1")), "a left arrow points left");
 });
+
+// A view frame's name tab and expose compartment share its top edge, and nothing drawn lies under either.
+{
+  const cases: Array<{ name: string; graph: RenderResult }> = [
+    {
+      name: "an action flow one node wide",
+      graph: {
+        ...result,
+        view: "LanderViews::descentFlow",
+        kind: "action",
+        frame: { name: "LanderViews::descentFlow", type: "ActionFlowView", exposes: ["expose Lander::Descend"] },
+        nodes: [
+          node("d", "Lander::Descend", { kind: "action def", shape: "rectangle" }),
+          node("s", "start", { kind: "initial", shape: "circle", parent: "d" }),
+          node("b", "burn", { kind: "action", shape: "rounded", parent: "d" }),
+          node("e", "done", { kind: "final", shape: "ring", parent: "d" }),
+        ],
+        edges: [
+          { from: "s", to: "b", label: "", kind: "succession" },
+          { from: "b", to: "e", label: "", kind: "succession" },
+        ],
+      },
+    },
+    {
+      name: "a tree whose exposes carry filters",
+      graph: {
+        ...result,
+        view: "V::i8",
+        kind: "tree",
+        frame: { name: "V::i8", exposes: ["expose A::z[@SysML::PartUsage]", "expose A::y**[@SysML::AttributeUsage]"] },
+        nodes: [
+          node("z", "A::z", { shape: "rounded" }),
+          node("zp", "zp", { shape: "rounded", parent: "z" }),
+          node("zpp", "zpp", { shape: "rounded", parent: "zp" }),
+          node("dp", "dp", { shape: "rounded", parent: "z", inherited: true }),
+          node("a2", "A::y::a2", { kind: "attribute", shape: "rounded" }),
+        ],
+        edges: [
+          { from: "z", to: "zp", label: "", kind: "composition" },
+          { from: "z", to: "dp", label: "", kind: "composition" },
+          { from: "zp", to: "zpp", label: "", kind: "composition" },
+        ],
+      },
+    },
+  ];
+  for (const { name, graph } of cases) {
+    test(`drawCanvas keeps a view frame's name, its exposes and the diagram clear of each other: ${name}`, async () => {
+      const laid = await autoLayout(graph);
+      assert.ok(laid, name);
+      const layout = layoutCanvas(graph, {}, laid);
+      const svg = drawCanvas(layout);
+      const frame = svg.querySelector("g.opensysml-frame")!;
+      // The tab's outline runs from the frame's left edge to its `H`; the name is seven glyphs past the keyword.
+      const tabRight = Number(/ H(-?[\d.]+) /.exec(frame.querySelector("path")!.getAttribute("d")!)![1]);
+      const title = frame.querySelector("text.frame-name")!;
+      const nameRight = Number(title.getAttribute("x")) + ([...title.textContent!].length) * FONT_SIZE * 0.6;
+      assert.ok(nameRight <= tabRight, `${name}: the name ends at ${nameRight}, past its tab at ${tabRight}`);
+      const exposes = frame.querySelector("text.frame-tr")!;
+      const exposesLeft = Number(exposes.getAttribute("x"));
+      assert.ok(tabRight <= exposesLeft, `${name}: the name tab ends at ${tabRight}, over the exposes starting at ${exposesLeft}`);
+      const lines = exposes.querySelectorAll("tspan").length;
+      const band = layout.origin.y + Math.max(FONT_SIZE + 10, lines * (FONT_SIZE + 2) + 8);
+      for (const entry of layout.nodes.values()) {
+        const top = nodeExtent(entry).y;
+        assert.ok(top >= band, `${name}: ${entry.node.name} starts at ${top}, under the frame's top compartments ending at ${band}`);
+      }
+    });
+  }
+}

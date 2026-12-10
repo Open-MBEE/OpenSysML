@@ -2,6 +2,7 @@ package edit
 
 import (
 	"errors"
+	"math"
 	"strings"
 	"testing"
 
@@ -508,14 +509,14 @@ func TestSetCanvas(t *testing.T) {
 }
 
 func TestSetStyle(t *testing.T) {
-	style := &semantics.Style{Fill: "#ffe8bd", Line: "#336699", Font: "Arial", FontSize: 11, Bold: true}
+	style := &semantics.Style{Fill: "#ffe8bd", Line: "#336699", LineWidth: 2.5, Font: "Arial", FontSize: 11, Bold: true}
 	got := applyLayout(t, plantModel, SetStyle("Plant::Loop::pump", "", style))
 	requireReplaced(t, plantModel, "        part pump : Pump;\n",
-		"        part pump : Pump {\n            @DiagramLayout::Style { fill = \"#FFE8BD\"; line = \"#336699\"; font = \"Arial\"; fontSize = 11; bold = true; }\n        }\n", got)
+		"        part pump : Pump {\n            @DiagramLayout::Style { fill = \"#FFE8BD\"; line = \"#336699\"; lineWidth = 2.5; font = \"Arial\"; fontSize = 11; bold = true; }\n        }\n", got)
 	styled := got
 	got = applyLayout(t, styled, SetStyle("Plant::Loop::pump", "", &semantics.Style{Fill: "#FFFFFF", Italic: true}))
 	requireReplaced(t, styled,
-		`{ fill = "#FFE8BD"; line = "#336699"; font = "Arial"; fontSize = 11; bold = true; }`,
+		`{ fill = "#FFE8BD"; line = "#336699"; lineWidth = 2.5; font = "Arial"; fontSize = 11; bold = true; }`,
 		`{ fill = "#FFFFFF"; italic = true; }`, got)
 	got = applyLayout(t, styled, SetStyle("Plant::Loop::pump", "", nil))
 	if got != plantModel {
@@ -537,6 +538,9 @@ func TestSetStyleRefusals(t *testing.T) {
 	}{
 		{"malformed colour", SetStyle("Plant::Loop::pump", "", &semantics.Style{Fill: "orange"}), FailureInvalidValue, "not a colour written #RRGGBB"},
 		{"negative size", SetStyle("Plant::Loop::pump", "", &semantics.Style{FontSize: -1}), FailureInvalidValue, "negative"},
+		{"negative line width", SetStyle("Plant::Loop::pump", "", &semantics.Style{LineWidth: -1}), FailureInvalidValue, "lineWidth"},
+		{"infinite line width", SetStyle("Plant::Loop::pump", "", &semantics.Style{LineWidth: math.Inf(1)}), FailureInvalidValue, "not a finite number"},
+		{"line width that is no number", SetStyle("Plant::Loop::pump", "", &semantics.Style{LineWidth: math.NaN()}), FailureInvalidValue, "not a finite number"},
 		{"empty style", SetStyle("Plant::Loop::pump", "", &semantics.Style{}), FailureInvalidValue, "states nothing"},
 	}
 	for _, tc := range cases {
@@ -1052,12 +1056,21 @@ func TestSetLayoutAboutAnInheritedStart(t *testing.T) {
 	if got != motorModel {
 		t.Fatalf("clearing the start's Layout did not restore the model:\n%s", got)
 	}
+	// In no view the Layout is stated in the body of Motor, which inherits the start.
+	got = applyLayout(t, motorModel, SetLayout("Plant::Motor::start", "", at(1, 2)))
+	requireReplaced(t, motorModel, "        transition t first off then on;\n",
+		"        transition t first off then on;\n        metadata DiagramLayout::Layout about start { x = 1; y = 2; }\n", got)
+	inOwner := got
+	got = applyLayout(t, inOwner, SetLayout("Plant::Motor::start", "", at(3, 4)))
+	requireReplaced(t, inOwner, "{ x = 1; y = 2; }", "{ x = 3; y = 4; }", got)
+	if got = applyLayout(t, inOwner, SetLayout("Plant::Motor::start", "", nil)); got != motorModel {
+		t.Fatalf("clearing the start's Layout in no view did not restore the model:\n%s", got)
+	}
 	for _, tc := range []struct {
 		op      Operation
 		failure Failure
 		message string
 	}{
-		{SetLayout("Plant::Motor::start", "", at(1, 2)), FailureReferencedElsewhere, "a member Plant::Motor inherits"},
 		{SetLayout("Plant::Motor::finish", "PlantViews::motorView", at(1, 2)), FailureUnknownTarget, "no element named"},
 		{SetRoute("Plant::Motor::start", "PlantViews::motorView", &semantics.Route{Points: []semantics.Waypoint{{X: 1, Y: 2}}}), FailureUnknownTarget, "no element named"},
 	} {
@@ -1160,4 +1173,36 @@ func TestSetInlineLayoutOfAPerformerDrawnAsANode(t *testing.T) {
 			t.Errorf("%s: the part was not placed inline:\n%s", pseudo, got)
 		}
 	}
+}
+
+// A Route names a member through an owner inheriting it only where the view draws that owner
+// an edge of its own: an inherited transition is drawn once, so that name stays no element's.
+func TestSetRouteThroughAnInheritingOwnerOfAnEdgeDrawnOnce(t *testing.T) {
+	const model = `package Plant {
+    state def Motor {
+        entry; then off;
+        state off;
+        state on;
+        transition t first off then on;
+    }
+    state def Drive :> Motor;
+}
+package PlantViews {
+    private import StandardViewDefinitions::*;
+    view driveView : StateTransitionView {
+        expose Plant::Drive;
+    }
+}
+`
+	route := &semantics.Route{Points: []semantics.Waypoint{{X: 1, Y: 2}}}
+	for _, viewName := range []string{"PlantViews::driveView", ""} {
+		m := loadContent(t, "plant.sysml", model)
+		_, err := Apply(m, []Operation{SetRoute("Plant::Drive::t", viewName, route)})
+		if e := editError(t, err); e.Failure != FailureUnknownTarget || !strings.Contains(e.Message, "no element named") {
+			t.Errorf("in view %q: err = %v, want unknown-target", viewName, err)
+		}
+	}
+	got := applyLayout(t, model, SetRoute("Plant::Motor::t", "PlantViews::driveView", route))
+	requireReplaced(t, model, "        expose Plant::Drive;\n    }\n",
+		"        expose Plant::Drive;\n        metadata DiagramLayout::Route about Plant::Motor::t { points = (1, 2); }\n    }\n", got)
 }

@@ -7,7 +7,7 @@ run that would never finish into a reported error instead of a hang.
 |----------|---------|---------|
 | `OPENSYSML_LIBRARY_PATH` | unset (use the bundled standard library) | Directory to load the SysML/KerML standard library from instead of the embedded copy; a project interchange archive (`.kpar`), or a directory of them as the OMG publishes the library, serves as well |
 | `OPENSYSML_LIBRARY_ROOTS` | unset (the project's own well-known library directories) | Directories, separated as `PATH` is, to look for installed projects under when a loaded file belongs to a project (a directory holding `.project.json`), besides the project's own `.sysand/lib`; what `-library-root` adds for one run of `sysml` or `sysml-lsp`. An installed project may be a directory or a `.kpar` archive. See the [guide](../guide/03-command-line.md#working-inside-a-package-manager-project) |
-| `OPENSYSML_MAX_STEPS` | `10000000` | Evaluation step budget: the number of expression evaluations one run may spend before it is reported as a runaway |
+| `OPENSYSML_MAX_STEPS` | `650000` | Evaluation step budget: the number of expression evaluations one run may spend before it is reported as a runaway |
 | `OPENSYSML_MAX_ACTION_STEPS` | `1000000` | Token-flow steps one action run may perform |
 | `OPENSYSML_MAX_EVENTS` | `1000000` | Events one state machine run may dispatch, and the events one `%advance` drains |
 | `OPENSYSML_MAX_DO_STEPS` | `5000000` | Do actions one state machine run may perform, and the ones one `%advance` drains |
@@ -17,6 +17,7 @@ run that would never finish into a reported error instead of a hang.
 | `OPENSYSML_MAX_INTEGER_BITS` | `1048576` | Bits the magnitude of one Integer a run computes may take (about 315,000 decimal digits). Integers are otherwise unbounded; a result past it, such as a large power, is refused before it is computed. At least 64, so every machine-word Integer fits |
 | `OPENSYSML_JOBS` | one per CPU, fewer where the memory available leaves less than 512 MiB per worker | Runs of one check that may go concurrently (`-jobs`, `%jobs`; the gRPC service reads it at startup), each on a worker of its own over the shared model, and how many files of one load are parsed and validated at once. Bounds how many runs go at once, not the work or memory of any one of them: a fleet of `n` workers may hold `n` times `OPENSYSML_MAX_ELEMENTS`. The result of a check does not depend on it |
 | `OPENSYSML_RECORD_CACHE` | unset (on) | Set to `0`, `false`, `off` or `no` to hold every file loaded and read or write no interface record — what `-no-record-cache` does for one run of `sysml`, `sysml-lsp`, `sysml-mcp` or `sysml-grpc`, where it also has the service analyze every model it parses, reading and writing no model record ([How long a hash is valid](wire-contract.md#how-long-a-hash-is-valid)). On, a file whose bytes match a record in the cache (the `sysml-ls/libs` directory under `XDG_CACHE_HOME` or the user cache directory, shared with the standard library's) is held as that record until a body of it is asked for, and a file just analyzed writes its record; see [Interface records](../internals/interface-records.md) |
+| `OPENSYSML_REFERENCE_REMOTE` | unset (off) | Set to `1` or `true` to let the `reference_lookup` and `reference_search` tools of `sysml-mcp`, and `-reference-lookup` and `-reference-search` of `sysml` with `-reference-release`, answer about a SysML v2 / KerML release other than the bundled one: the release named is downloaded by its tag from the pilot implementation repository on GitHub (`codeload.github.com`) and cached under the user cache directory (`sysml-ls/reference/<tag>`). Unset, only the bundled release is answered and the tools use no network; see [the runtime tools](sysml-mcp.md#runtime) and [the language reference](cli.md#the-language-reference). |
 | `OPENSYSML_CALC_COMPILE` | unset (on) | Set to `0`, `false`, `off` or `no` to run every `calc` on the reference evaluator, instead of compiling a pure scalar body to a closure fast path on its first invocation; results, errors and step counts are the same either way, so this is a bisecting aid |
 | `OPENSYSML_SMT` | unset (look for `z3`, then `cvc5`, on `PATH`) | Executable the `smt` and `solve` engines (`-engine smt`, `%engine smt`) and `%check`, `%explain`, `%solve`, `%configure` and `%optimize` drive as their SMT solver, speaking SMT-LIB2 on standard input (experimental); `%optimize` needs `z3` in particular, as `(minimize …)`/`(maximize …)` is a z3 extension cvc5 does not implement |
 | `OPENSYSML_SMT_TIMEOUT` | `10s` | How long one solver query may take, as a Go duration (`5s`, `500ms`), after which the verdict is `unknown`; a check's `-check-timeout` (`%check-bounds timeout=`) takes its place for the `smt` engine's queries |
@@ -343,12 +344,13 @@ operations never runs out. A run started inside another, such as an action invok
 from an expression, shares the outer run's budget rather than getting a fresh
 one, and so does a run stepped through with `%step`/`%advance`.
 
-The step and event defaults are chosen by how long a runaway takes to report rather
-than by memory. Those steps allocate nothing that outlives them (peak RSS is about 34
-MB whether a run spends ten thousand steps or fifty million), and the only thing
-they make grow is a `%trace`, at 34–83 bytes per entry. At the measured ~13.6M
-evaluation steps/s and ~1.9M events/s, each default reports a runaway within about
-a second, and a fully traced run at those four ceilings holds about 320 MB.
+The event defaults are chosen by how long a runaway takes to report: at the measured
+~1.9M events/s each reports one within about a second. The step default is chosen by
+memory. An expression's steps allocate nothing that outlives them, but an action that
+loops keeps records for each pass, and `-engine check` keeps more: a search of a looping
+action that spends the default 650000 steps holds about 1.6 GB and answers
+`within bounds`, naming `steps`, where a larger default let the same search exhaust
+the machine. A run that needs more sets `OPENSYSML_MAX_STEPS`.
 
 Collection elements are the exception, and `OPENSYSML_MAX_ELEMENTS` is the budget
 that really is about memory: a materialized element is a 104-byte value that lives as
@@ -403,7 +405,7 @@ The evaluation step budget:
 
 ```
 error: execution failed: eval assignment RHS: evaluation step limit exceeded
-(10000000 steps; raise OPENSYSML_MAX_STEPS to allow more)
+(650000 steps; raise OPENSYSML_MAX_STEPS to allow more)
 ```
 
 A legitimately long run (a numeric integration in an action body, say) needs a
@@ -419,7 +421,7 @@ ignored:
 
 ```bash
 $ OPENSYSML_MAX_STEPS=lots sysml model.sysml
-sysml: OPENSYSML_MAX_STEPS="lots" is not an integer: set it to a positive number of evaluation steps (default 10000000)
+sysml: OPENSYSML_MAX_STEPS="lots" is not an integer: set it to a positive number of evaluation steps (default 650000)
 ```
 
 The other budgets behave identically, and their errors name the variable that

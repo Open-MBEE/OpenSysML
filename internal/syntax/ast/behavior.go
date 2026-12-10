@@ -131,8 +131,10 @@ type ActionExecutionNode struct {
 // AssignmentActionNode represents an assignment statement: assign target := value;
 type AssignmentActionNode struct {
 	NodeBase
-	Target Node // feature reference or qualified name
-	Value  Node // expression to assign
+	// Prefixes are the user keywords written before the node: the `#M` of `#M assign x := 1;`.
+	Prefixes []*PrefixMetadata
+	Target   Node // feature reference or qualified name
+	Value    Node // expression to assign
 	// Members and HasBody carry the body SysML.xtext AssignmentNode ends in.
 	Members []Node
 	HasBody bool
@@ -186,9 +188,13 @@ func (k LoopKind) String() string {
 // forms LoopKind names: `while c { … }`, `loop { … } until c;`, `for x in c { … }`.
 type WhileLoopActionNode struct {
 	NodeBase
+	// Prefixes are the user keywords written before the node: the `#M` of `#M while c { }`.
+	Prefixes  []*PrefixMetadata
 	Kind      LoopKind
 	Condition Node   // boolean expression; nil for `for` and for `loop` without `until`
 	Body      []Node // statements in loop body
+	// Block is the span of the braces the body is written in; zero for a body written without them.
+	Block source.Span
 	// Until is the condition an `until` clause of a `while` loop tests after each
 	// iteration (`while c { … } until d;`), nil otherwise. A `loop` form records
 	// its own `until` condition in Condition.
@@ -247,11 +253,39 @@ type IfBranchNode struct {
 	NodeBase
 	Kind IfBranchKind
 	Body []Node // statements in the branch body
+	// IsElseIf marks the `else` branch written as the `if` after it (SysML v2 § 8.2.2.17.7
+	// IfNodeParameterMember), which `else { if … }` is not: there the block owns the conditional.
+	IsElseIf bool
+}
+
+// Parameter is the element the branch is written as: the action of `action a { … }` (SysML v2
+// § 8.2.2.17.7 ActionBodyParameter) or the `if` after `else` (IfNodeParameterMember); nil for a block.
+func (n *IfBranchNode) Parameter() Node {
+	if n == nil || len(n.Body) != 1 {
+		return nil
+	}
+	member := n.Body[0]
+	if wrapper, ok := member.(*Membership); ok {
+		member = wrapper.Member
+	}
+	switch written := member.(type) {
+	case *Usage:
+		if written.IsBodyParameter {
+			return written
+		}
+	case *IfActionNode:
+		if n.IsElseIf {
+			return written
+		}
+	}
+	return nil
 }
 
 // IfActionNode represents conditional: if condition { thenBody } else { elseBody }
 type IfActionNode struct {
 	NodeBase
+	// Prefixes are the user keywords written before the node: the `#M` of `#M if c { }`.
+	Prefixes  []*PrefixMetadata
 	Condition Node          // boolean expression
 	Then      *IfBranchNode // branch taken when the condition holds
 	Else      *IfBranchNode // branch taken otherwise (nil when there is no else)
@@ -826,9 +860,11 @@ type TransitionMember struct {
 // was written so routing can tell them apart.
 type SendStatement struct {
 	NodeBase
-	Message Node // message expression (often NewExpression); nil when the send declared none
-	Target  Node // target expression: the receiver (`to`) or the sending port (`via`)
-	IsVia   bool // the target is a port to route through, not a receiver
+	// Prefixes are the user keywords written before the node: the `#M` of `#M send s;`.
+	Prefixes []*PrefixMetadata
+	Message  Node // message expression (often NewExpression); nil when the send declared none
+	Target   Node // target expression: the receiver (`to`) or the sending port (`via`)
+	IsVia    bool // the target is a port to route through, not a receiver
 	// Receiver is the receiver of a send that states both clauses (`send x via p
 	// to r`), which SysML.xtext SenderReceiverPart allows.
 	Receiver Node
@@ -843,7 +879,9 @@ type SendStatement struct {
 // Syntax: terminate [<target>];
 type TerminateStatement struct {
 	NodeBase
-	Target Node // occurrence to terminate; nil terminates the performing occurrence
+	// Prefixes are the user keywords written before the node: the `#M` of `#M terminate;`.
+	Prefixes []*PrefixMetadata
+	Target   Node // occurrence to terminate; nil terminates the performing occurrence
 }
 
 // AcceptActionUsage represents an action that waits for a signal.

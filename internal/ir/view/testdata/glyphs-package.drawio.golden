@@ -5,7 +5,9 @@
   <diagram id="NotationGlyphs-Diagrams-packageGlyphs" name="NotationGlyphs::Diagrams::packageGlyphs">
     <mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
-        <mxCell id="0"/>
+        <object label="" view="NotationGlyphs::Diagrams::packageGlyphs" render="depth=0" id="0">
+          <mxCell/>
+        </object>
         <mxCell id="1" parent="0"/>
         <mxCell id="frame" value="«view» NotationGlyphs::Diagrams::packageGlyphs : GeneralView" style="shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;width=528;height=40;" vertex="1" parent="1">
             <mxGeometry width="827" height="1169" as="geometry"/>
@@ -16,27 +18,27 @@
         <mxCell id="frame_bl" value="filter @SysML::Package" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="1">
             <mxGeometry y="1133" width="201" height="36" as="geometry"/>
         </mxCell>
-        <object id="n0" label="«package»&#xA;NotationGlyphs" fqn="NotationGlyphs" kind="package" view="NotationGlyphs::Diagrams::packageGlyphs" link="notation-glyphs.sysml:5">
+        <object id="n0" label="«package»&#xA;NotationGlyphs" fqn="NotationGlyphs" kind="package" view="NotationGlyphs::Diagrams::packageGlyphs" render="depth=0" link="notation-glyphs.sysml:5">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="1">
             <mxGeometry x="50" y="50" width="146" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n1" label="«package»&#xA;Lib" fqn="NotationGlyphs::Lib" kind="package" view="NotationGlyphs::Diagrams::packageGlyphs" link="notation-glyphs.sysml:59">
+        <object id="n1" label="«package»&#xA;Lib" fqn="NotationGlyphs::Lib" kind="package" view="NotationGlyphs::Diagrams::packageGlyphs" render="depth=0" link="notation-glyphs.sysml:59">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="1">
             <mxGeometry x="246" y="50" width="70" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n2" label="«package»&#xA;Uses" fqn="NotationGlyphs::Uses" kind="package" view="NotationGlyphs::Diagrams::packageGlyphs" link="notation-glyphs.sysml:62">
+        <object id="n2" label="«package»&#xA;Uses" fqn="NotationGlyphs::Uses" kind="package" view="NotationGlyphs::Diagrams::packageGlyphs" render="depth=0" link="notation-glyphs.sysml:62">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="1">
             <mxGeometry x="50" y="137" width="70" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="e0" label="" kind="containment" view="NotationGlyphs::Diagrams::packageGlyphs" link="notation-glyphs.sysml:59">
+        <object id="e0" label="" kind="containment" view="NotationGlyphs::Diagrams::packageGlyphs" render="depth=0" link="notation-glyphs.sysml:59">
           <mxCell style="edgeStyle=none;exitX=1;exitY=0.5135;exitPerimeter=0;entryX=0;entryY=0.5135;entryPerimeter=0;rounded=0;html=0;startArrow=circlePlus;startFill=0;endArrow=none;" edge="1" parent="1" source="n0" target="n1">
             <mxGeometry relative="1" as="geometry"/>
           </mxCell>
         </object>
-        <object id="e1" label="" kind="containment" view="NotationGlyphs::Diagrams::packageGlyphs" link="notation-glyphs.sysml:62">
+        <object id="e1" label="" kind="containment" view="NotationGlyphs::Diagrams::packageGlyphs" render="depth=0" link="notation-glyphs.sysml:62">
           <mxCell style="edgeStyle=none;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0.7571;entryY=0;entryPerimeter=0;rounded=0;html=0;startArrow=circlePlus;startFill=0;endArrow=none;" edge="1" parent="1" source="n0" target="n2">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -46,7 +48,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e2" label="" kind="unowned membership" view="NotationGlyphs::Diagrams::packageGlyphs" link="notation-glyphs.sysml:64">
+        <object id="e2" label="" kind="unowned membership" view="NotationGlyphs::Diagrams::packageGlyphs" render="depth=0" link="notation-glyphs.sysml:64">
           <mxCell style="edgeStyle=none;exitX=1;exitY=0.5135;exitPerimeter=0;entryX=0.2571;entryY=1;entryPerimeter=0;rounded=0;html=0;startArrow=oval;startFill=0;endArrow=none;" edge="1" parent="1" source="n2" target="n1">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">

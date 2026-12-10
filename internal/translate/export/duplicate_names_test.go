@@ -270,7 +270,7 @@ func TestDuplicateMemberNamesToolkit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("checkTypes: %v", err)
 	}
-	normative, err := deriveNormativeGraph(graph, metaclasses)
+	normative, _, err := deriveNormativeGraph(graph, metaclasses)
 	if err != nil {
 		t.Fatalf("deriveNormativeGraph: %v", err)
 	}
@@ -327,7 +327,7 @@ func TestDuplicateRootNamesToolkit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("checkTypes: %v", err)
 	}
-	normative, err := deriveNormativeGraph(graph, metaclasses)
+	normative, _, err := deriveNormativeGraph(graph, metaclasses)
 	if err != nil {
 		t.Fatalf("deriveNormativeGraph: %v", err)
 	}
@@ -430,7 +430,7 @@ func deriveToolkitGraph(t *testing.T, document []byte) *rdf.Graph {
 	if err != nil {
 		t.Fatalf("checkTypes: %v", err)
 	}
-	normative, err := deriveNormativeGraph(graph, metaclasses)
+	normative, _, err := deriveNormativeGraph(graph, metaclasses)
 	if err != nil {
 		t.Fatalf("deriveNormativeGraph: %v", err)
 	}
@@ -652,7 +652,7 @@ func TestDuplicateRootNamesToolkitPartialMemberIndex(t *testing.T) {
 	if err != nil {
 		t.Fatalf("checkTypes: %v", err)
 	}
-	normative, err := deriveNormativeGraph(graph, metaclasses)
+	normative, _, err := deriveNormativeGraph(graph, metaclasses)
 	if err != nil {
 		t.Fatalf("deriveNormativeGraph: %v", err)
 	}
@@ -967,7 +967,7 @@ func TestToolkitQuotedIdentityNamesEscape(t *testing.T) {
 		if err != nil {
 			t.Fatalf("checkTypes for %q: %v", test.name, err)
 		}
-		normative, err := deriveNormativeGraph(graph, metaclasses)
+		normative, _, err := deriveNormativeGraph(graph, metaclasses)
 		if err != nil {
 			t.Fatalf("deriveNormativeGraph for %q: %v", test.name, err)
 		}
@@ -1016,7 +1016,7 @@ func TestToolkitRootIdentityNamesQuoteSegments(t *testing.T) {
 	if err != nil {
 		t.Fatalf("checkTypes: %v", err)
 	}
-	normative, err := deriveNormativeGraph(graph, metaclasses)
+	normative, _, err := deriveNormativeGraph(graph, metaclasses)
 	if err != nil {
 		t.Fatalf("deriveNormativeGraph: %v", err)
 	}
@@ -1070,7 +1070,7 @@ func TestToolkitIdentityNameBeginningWithQuoteIsDistinct(t *testing.T) {
 	if err != nil {
 		t.Fatalf("checkTypes: %v", err)
 	}
-	normative, err := deriveNormativeGraph(graph, metaclasses)
+	normative, _, err := deriveNormativeGraph(graph, metaclasses)
 	if err != nil {
 		t.Fatalf("deriveNormativeGraph: %v", err)
 	}

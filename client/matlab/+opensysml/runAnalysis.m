@@ -3,10 +3,13 @@ function result = runAnalysis(model, symbolId, varargin)
 %   runAnalysis(model, id, 'toolDryRun', true) runs the case only to its first
 %   external tool call and answers what the tool would be given, as
 %   sysml -tool-dry-run does, in the result's toolDryRun with no outputs.
+%   'unitSystem' ('si' or 'us-customary') reports computed quantities in that
+%   unit system.
 
     options = opensysml.internal.nameValueOptions(struct( ...
         'subject', '', 'arguments', {{}}, 'namedArguments', struct(), ...
-        'schedule', '', 'engine', '', 'toolDryRun', false), varargin, 'runAnalysis');
+        'schedule', '', 'engine', '', 'toolDryRun', false, 'unitSystem', ''), ...
+        varargin, 'runAnalysis');
     if ~(islogical(options.toolDryRun) && isscalar(options.toolDryRun))
         opensysml.internal.raise('opensysml:argument', 'toolDryRun must be true or false');
     end
@@ -35,6 +38,8 @@ function result = runAnalysis(model, symbolId, varargin)
         'measurement_refs', 'set_values', 'tensor_values', 'metaobject_values'}, ...
         scheduleCapabilities];
     if ~isempty(engine), capabilities{end+1} = 'engines'; end
+    [request, capabilities] = opensysml.internal.unitSystem(model.connection, request, ...
+        capabilities, options.unitSystem);
     raw = opensysml.call(model.connection, 'RunAnalysis', request, capabilities);
     diagnostics = opensysml.internal.decodeDiagnostics(fieldOr(raw, 'diagnostics', {}));
     message = fieldOr(raw, 'error', '');

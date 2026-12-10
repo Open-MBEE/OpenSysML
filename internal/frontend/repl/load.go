@@ -77,6 +77,33 @@ func (s *Session) loadPathsReport(paths []string, opts loadOptions) (LoadReport,
 	return LoadReport{Loaded: loaded, Found: found, Declared: declared, Errors: s.hasAnalysisErrors()}, nil
 }
 
+// noteDependencies records the files of the installed projects used by every project around the
+// files a load reads: a dependency read with no file of its user's is still that user's.
+func (s *Session) noteDependencies(files []string) {
+	d := s.discovery()
+	asked := map[string]bool{}
+	for _, path := range files {
+		if project.IsStdin(path) {
+			continue
+		}
+		for _, dir := range project.EnclosingProjects(path) {
+			if asked[dir] {
+				continue
+			}
+			asked[dir] = true
+			for _, used := range d.Around([]string{dir}).Used {
+				for _, file := range used.Files() {
+					if s.dependencies == nil {
+						s.dependencies = map[string]bool{}
+						s.ws.SetDependencies(func() map[string]bool { return s.dependencies })
+					}
+					s.dependencies[file] = true
+				}
+			}
+		}
+	}
+}
+
 // loadedFiles lists the files a load read when it read more than one — those
 // named and those pulled for their references — a notebook counted once
 // however many cells it contributed.
@@ -224,6 +251,7 @@ func expandHomes(paths []string) []string {
 // *ReadError, a *ReservedNameError, or a notebook's refusal. opts picks the
 // cells of the notebooks; it is an error when no notebook was named.
 func (s *Session) readSources(paths []string, opts loadOptions) (reading, error) {
+	s.noteDependencies(paths)
 	var read reading
 	notebooks := 0
 	for _, path := range paths {

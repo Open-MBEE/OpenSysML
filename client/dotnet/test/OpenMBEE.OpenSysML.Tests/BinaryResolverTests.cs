@@ -187,6 +187,7 @@ public sealed class BinaryResolverTests : IDisposable
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no execute-only mode.");
         var binary = Executable("sealed");
         File.SetUnixFileMode(binary, UnixFileMode.UserExecute);
+        Assert.SkipUnless(IsRefused(binary), "This user reads what file permissions forbid.");
 
         var error = await Assert.ThrowsAsync<ServiceStartException>(() =>
             Resolve(new ConnectionOptions { BinaryPath = binary }, Environment(null, null, null)));
@@ -312,6 +313,20 @@ public sealed class BinaryResolverTests : IDisposable
             ["PATH"] = path,
         };
         return name => variables.GetValueOrDefault(name);
+    }
+
+    /// <summary>Whether this process is refused a file's contents, which a privileged user is not.</summary>
+    private static bool IsRefused(string file)
+    {
+        try
+        {
+            File.OpenRead(file).Dispose();
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return true;
+        }
     }
 
     private string Executable(string directory, string contents = "binary")

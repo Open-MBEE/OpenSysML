@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // ManDir is where the shipped pages live, relative to the repository root.
@@ -31,4 +32,18 @@ func CheckShippedPage(root string, d Doc, fs *flag.FlagSet) error {
 		return fmt.Errorf("%s is not what %s -man now writes; run make man", path, d.Command)
 	}
 	return nil
+}
+
+// UndocumentedFlags names the flags of fs the manual page of d does not document.
+func UndocumentedFlags(d Doc, fs *flag.FlagSet) []string {
+	page := string(Page(d, fs))
+	var missing []string
+	fs.VisitAll(func(f *flag.Flag) {
+		// A hyphen means itself in roff, so every one of them is escaped.
+		name := "\\-" + strings.ReplaceAll(f.Name, "-", "\\-")
+		if !strings.Contains(page, name+" ") && !strings.Contains(page, name+"\n") {
+			missing = append(missing, f.Name)
+		}
+	})
+	return missing
 }

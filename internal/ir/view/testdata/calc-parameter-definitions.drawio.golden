@@ -5,7 +5,9 @@
   <diagram id="ParameterCalcViews-definitions" name="ParameterCalcViews::definitions">
     <mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
-        <mxCell id="0"/>
+        <object label="" view="ParameterCalcViews::definitions" render="depth=0" id="0">
+          <mxCell/>
+        </object>
         <mxCell id="1" parent="0"/>
         <mxCell id="frame" value="«view» ParameterCalcViews::definitions" style="shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;width=344;height=40;" vertex="1" parent="1">
             <mxGeometry width="827" height="1169" as="geometry"/>
@@ -13,12 +15,12 @@
         <mxCell id="frame_tr" value="expose ParameterCalcs::Add&#xA;expose ParameterCalcs::Scale&#xA;expose ParameterCalcs::Heat&#xA;expose ParameterCalcs::Between" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="1">
             <mxGeometry x="559" width="268" height="76" as="geometry"/>
         </mxCell>
-        <object id="n0" label="«calc def»&#xA;Add" fqn="ParameterCalcs::Add" kind="calc def" view="ParameterCalcViews::definitions" link="calc-parameters.sysml:16">
+        <object id="n0" label="«calc def»&#xA;Add" fqn="ParameterCalcs::Add" kind="calc def" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:16">
           <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="1">
             <mxGeometry x="50" y="50" width="76" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n0:n0.0" label="x" fqn="ParameterCalcs::Add::x" kind="parameter" view="ParameterCalcViews::definitions" link="calc-parameters.sysml:17">
+        <object id="n0:n0.0" label="x" fqn="ParameterCalcs::Add::x" kind="parameter" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:17">
           <mxCell style="rounded=1;arcSize=30;whiteSpace=wrap;html=0;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;" vertex="1" parent="n0">
             <mxGeometry x="0" y="0.3333333333333333" width="12" height="12" relative="1" as="geometry">
               <mxPoint x="-6" y="-6" as="offset"/>
@@ -30,7 +32,7 @@
             <mxPoint x="-6" y="-6" as="offset"/>
           </mxGeometry>
         </mxCell>
-        <object id="n0:n0.1" label="y" fqn="ParameterCalcs::Add::y" kind="parameter" view="ParameterCalcViews::definitions" link="calc-parameters.sysml:18">
+        <object id="n0:n0.1" label="y" fqn="ParameterCalcs::Add::y" kind="parameter" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:18">
           <mxCell style="rounded=1;arcSize=30;whiteSpace=wrap;html=0;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;" vertex="1" parent="n0">
             <mxGeometry x="0" y="0.6666666666666666" width="12" height="12" relative="1" as="geometry">
               <mxPoint x="-6" y="-6" as="offset"/>
@@ -42,7 +44,7 @@
             <mxPoint x="-6" y="-6" as="offset"/>
           </mxGeometry>
         </mxCell>
-        <object id="n0:n0.2" label="result" fqn="ParameterCalcs::Add::result" kind="parameter" view="ParameterCalcViews::definitions" link="calc-parameters.sysml:19">
+        <object id="n0:n0.2" label="result" fqn="ParameterCalcs::Add::result" kind="parameter" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:19">
           <mxCell style="rounded=1;arcSize=30;whiteSpace=wrap;html=0;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;" vertex="1" parent="n0">
             <mxGeometry x="1" y="0.5" width="12" height="12" relative="1" as="geometry">
               <mxPoint x="-6" y="-6" as="offset"/>
@@ -54,12 +56,12 @@
             <mxPoint x="-6" y="-6" as="offset"/>
           </mxGeometry>
         </mxCell>
-        <object id="n1" label="«calc def»&#xA;Scale" fqn="ParameterCalcs::Scale" kind="calc def" view="ParameterCalcViews::definitions" link="calc-parameters.sysml:23">
+        <object id="n1" label="«calc def»&#xA;Scale" fqn="ParameterCalcs::Scale" kind="calc def" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:23">
           <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="1">
             <mxGeometry x="176" y="50" width="76" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n1:n1.0" label="x" fqn="ParameterCalcs::Scale::x" kind="parameter" view="ParameterCalcViews::definitions" link="calc-parameters.sysml:24">
+        <object id="n1:n1.0" label="x" fqn="ParameterCalcs::Scale::x" kind="parameter" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:24">
           <mxCell style="rounded=1;arcSize=30;whiteSpace=wrap;html=0;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;" vertex="1" parent="n1">
             <mxGeometry x="0" y="0.3333333333333333" width="12" height="12" relative="1" as="geometry">
               <mxPoint x="-6" y="-6" as="offset"/>
@@ -71,7 +73,7 @@
             <mxPoint x="-6" y="-6" as="offset"/>
           </mxGeometry>
         </mxCell>
-        <object id="n1:n1.1" label="factor" fqn="ParameterCalcs::Scale::factor" kind="parameter" view="ParameterCalcViews::definitions" link="calc-parameters.sysml:25">
+        <object id="n1:n1.1" label="factor" fqn="ParameterCalcs::Scale::factor" kind="parameter" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:25">
           <mxCell style="rounded=1;arcSize=30;whiteSpace=wrap;html=0;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;" vertex="1" parent="n1">
             <mxGeometry x="0" y="0.6666666666666666" width="12" height="12" relative="1" as="geometry">
               <mxPoint x="-6" y="-6" as="offset"/>
@@ -83,7 +85,7 @@
             <mxPoint x="-6" y="-6" as="offset"/>
           </mxGeometry>
         </mxCell>
-        <object id="n1:n1.2" label="count" fqn="ParameterCalcs::Scale::count" kind="parameter" view="ParameterCalcViews::definitions" link="calc-parameters.sysml:26">
+        <object id="n1:n1.2" label="count" fqn="ParameterCalcs::Scale::count" kind="parameter" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:26">
           <mxCell style="rounded=1;arcSize=30;whiteSpace=wrap;html=0;fontSize=10;labelPosition=center;verticalLabelPosition=top;align=center;verticalAlign=bottom;" vertex="1" parent="n1">
             <mxGeometry x="0.5" y="0" width="12" height="12" relative="1" as="geometry">
               <mxPoint x="-6" y="-6" as="offset"/>
@@ -95,7 +97,7 @@
             <mxPoint x="-6" y="-6" as="offset"/>
           </mxGeometry>
         </mxCell>
-        <object id="n1:n1.3" label="doubled" fqn="ParameterCalcs::Scale::doubled" kind="parameter" view="ParameterCalcViews::definitions" link="calc-parameters.sysml:27">
+        <object id="n1:n1.3" label="doubled" fqn="ParameterCalcs::Scale::doubled" kind="parameter" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:27">
           <mxCell style="rounded=1;arcSize=30;whiteSpace=wrap;html=0;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;" vertex="1" parent="n1">
             <mxGeometry x="1" y="0.3333333333333333" width="12" height="12" relative="1" as="geometry">
               <mxPoint x="-6" y="-6" as="offset"/>
@@ -107,7 +109,7 @@
             <mxPoint x="-6" y="-6" as="offset"/>
           </mxGeometry>
         </mxCell>
-        <object id="n1:n1.4" label="r" fqn="ParameterCalcs::Scale::r" kind="parameter" view="ParameterCalcViews::definitions" link="calc-parameters.sysml:28">
+        <object id="n1:n1.4" label="r" fqn="ParameterCalcs::Scale::r" kind="parameter" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:28">
           <mxCell style="rounded=1;arcSize=30;whiteSpace=wrap;html=0;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;" vertex="1" parent="n1">
             <mxGeometry x="1" y="0.6666666666666666" width="12" height="12" relative="1" as="geometry">
               <mxPoint x="-6" y="-6" as="offset"/>
@@ -119,12 +121,12 @@
             <mxPoint x="-6" y="-6" as="offset"/>
           </mxGeometry>
         </mxCell>
-        <object id="n2" label="«action def»&#xA;Heat" fqn="ParameterCalcs::Heat" kind="action def" view="ParameterCalcViews::definitions" link="calc-parameters.sysml:31">
+        <object id="n2" label="«action def»&#xA;Heat" fqn="ParameterCalcs::Heat" kind="action def" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:31">
           <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="1">
             <mxGeometry x="50" y="137" width="88" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n2:n2.0" label="bread" fqn="ParameterCalcs::Heat::bread" kind="parameter" view="ParameterCalcViews::definitions" link="calc-parameters.sysml:32">
+        <object id="n2:n2.0" label="bread" fqn="ParameterCalcs::Heat::bread" kind="parameter" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:32">
           <mxCell style="rounded=1;arcSize=30;whiteSpace=wrap;html=0;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;" vertex="1" parent="n2">
             <mxGeometry x="0" y="0.5" width="12" height="12" relative="1" as="geometry">
               <mxPoint x="-6" y="-6" as="offset"/>
@@ -136,7 +138,7 @@
             <mxPoint x="-6" y="-6" as="offset"/>
           </mxGeometry>
         </mxCell>
-        <object id="n2:n2.1" label="toast" fqn="ParameterCalcs::Heat::toast" kind="parameter" view="ParameterCalcViews::definitions" link="calc-parameters.sysml:33">
+        <object id="n2:n2.1" label="toast" fqn="ParameterCalcs::Heat::toast" kind="parameter" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:33">
           <mxCell style="rounded=1;arcSize=30;whiteSpace=wrap;html=0;fontSize=10;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;" vertex="1" parent="n2">
             <mxGeometry x="1" y="0.5" width="12" height="12" relative="1" as="geometry">
               <mxPoint x="-6" y="-6" as="offset"/>
@@ -148,12 +150,12 @@
             <mxPoint x="-6" y="-6" as="offset"/>
           </mxGeometry>
         </mxCell>
-        <object id="n3" label="«constraint def»&#xA;Between" fqn="ParameterCalcs::Between" kind="constraint def" view="ParameterCalcViews::definitions" link="calc-parameters.sysml:36">
+        <object id="n3" label="«constraint def»&#xA;Between" fqn="ParameterCalcs::Between" kind="constraint def" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:36">
           <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="1">
             <mxGeometry x="188" y="137" width="112" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n3:n3.0" label="low" fqn="ParameterCalcs::Between::low" kind="parameter" view="ParameterCalcViews::definitions" link="calc-parameters.sysml:37">
+        <object id="n3:n3.0" label="low" fqn="ParameterCalcs::Between::low" kind="parameter" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:37">
           <mxCell style="rounded=1;arcSize=30;whiteSpace=wrap;html=0;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;" vertex="1" parent="n3">
             <mxGeometry x="0" y="0.3333333333333333" width="12" height="12" relative="1" as="geometry">
               <mxPoint x="-6" y="-6" as="offset"/>
@@ -165,7 +167,7 @@
             <mxPoint x="-6" y="-6" as="offset"/>
           </mxGeometry>
         </mxCell>
-        <object id="n3:n3.1" label="value" fqn="ParameterCalcs::Between::value" kind="parameter" view="ParameterCalcViews::definitions" link="calc-parameters.sysml:38">
+        <object id="n3:n3.1" label="value" fqn="ParameterCalcs::Between::value" kind="parameter" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:38">
           <mxCell style="rounded=1;arcSize=30;whiteSpace=wrap;html=0;fontSize=10;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;" vertex="1" parent="n3">
             <mxGeometry x="0" y="0.6666666666666666" width="12" height="12" relative="1" as="geometry">
               <mxPoint x="-6" y="-6" as="offset"/>

@@ -569,7 +569,7 @@ bin/sysml <model> -migrate sysml -o <out>.sysml -migration-report <out>.report.j
 bin/sysml <out>.sysml -validate
 ```
 
-`-validate` is the CLI's check-and-exit flag (`bin/sysml -h`; there is no `-check` flag).
+`-validate` is the CLI's check-and-exit flag (`bin/sysml -help=all`; there is no `-check` flag).
 Diagnostics were counted as lines matching `error:` and `warning:` case-insensitively, excluding
 the `no errors` summary. Attempts that did **not** resolve, so the set is what it is:
 `github.com/eclipse-papyrus/org.eclipse.papyrus-sysml16` and `…-sysml11` (404),
@@ -906,7 +906,7 @@ which is why the action is a one-way publication and row 4 of the parity plan is
 ### 10.9 The answer as a view, and "Render document"
 
 `Engine.runQuery` asks with `Model.runDocumentQueryAsView`, so each `QueryAnswer` carries the
-`QVTS::QueryResult` view the service wrote — in `DocumentQueryResult.resultView()` for rows, in
+`QVTSView::QueryResult` view the service wrote — in `DocumentQueryResult.resultView()` for rows, in
 `QueryOutcomeException.resultView()` for a reported failure — and `ResultsMapper` puts them in
 `RunResult.views` as `View(query, name, text)`, `name` being the view's qualified name read
 from the text (`results/ResultViews`). The text is the service's and is not rewritten: on the
@@ -924,7 +924,7 @@ are reported as `query-result-view` diagnostics, `INFO` when written and `WARNIN
 any operation does, and calls `Engine.render` under the progress runner. `DocumentRenderer`
 takes the subject and the declarations the migration report maps it to (`mappedTargets`, as
 `QueryResolver` does), keeps those that specialize `DocumentQueries::Document` or
-`QVTS::QueryResult`, and writes Markdown and HTML for each: `Model.renderDocument` for a
+`QVTSView::QueryResult`, and writes Markdown and HTML for each: `Model.renderDocument` for a
 document, written under the `RenderedDocument.fileName` the service planned so that sibling
 documents link it, `Model.renderView(name, form)` for a result view. Nothing is written when no
 candidate is either. The folder is opened with `java.awt.Desktop`, which is JDK, not OpenAPI,
@@ -1110,7 +1110,7 @@ a `Profile` named `Magic MDK DocGen` under the primary model, applied to it with
 each extending `Activity` and `CallBehaviorAction` with a generalization to `«JavaExtension»`;
 `EvaluateCalc` and `RunQuery` add a `String` tag `arguments` (the calc's argument list; the
 query's parameter bindings, §10.7), and `RunQuery` a `String` tag `view`: `text` adds each
-answer's `QVTS::QueryResult` view to the document as SysML, `rendered` as the two tables
+answer's `QVTSView::QueryResult` view to the document as SysML, `rendered` as the two tables
 `RenderView` lays out — the four attributes, and the exposed elements — so the view's rows are
 the elements of the query's own table. The bridge passes the tag through a four-argument
 `docGen(BaseElement, String, String, String)` facade only when it is set, so an extension

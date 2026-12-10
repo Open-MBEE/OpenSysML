@@ -140,3 +140,57 @@ func TestKernelCollectionOpenReadStaysOpen(t *testing.T) {
 		t.Fatalf("suboccurrences as held: %d elements, want 1 (children made up to its lower bound)", got)
 	}
 }
+
+const kernelCollectionStateAcceptModel = `
+	package test {
+		attribute def Sig;
+		part def D {
+			exhibit state waits { entry accept Sig; then idle; do accept Sig; exit accept Sig; state idle; }
+		}
+		part d : D;
+	}
+`
+
+// TestKernelCollectionReadsUnnamedStateAccepts pins that a state's unnamed `entry`, `do` and `exit`
+// accepts, held under the library's entryAction, doAction and exitAction, are read in the
+// collections the accepts themselves subset.
+func TestKernelCollectionReadsUnnamedStateAccepts(t *testing.T) {
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, kernelCollectionStateAcceptModel))
+	matches := idx.LookupQualified("test::d")
+	if len(matches) != 1 {
+		t.Fatalf("test::d: %d matching symbols, want 1", len(matches))
+	}
+	inst, err := ctx.Instantiate(matches[0])
+	if err != nil {
+		t.Fatalf("Instantiate: %v", err)
+	}
+	waits, err := inst.GetFeatureValue(ctx, "waits")
+	if err != nil {
+		t.Fatalf("GetFeatureValue(waits): %v", err)
+	}
+	machines := elementsOf(waits.HeldValue())
+	if len(machines) != 1 {
+		t.Fatalf("waits: %d elements, want 1", len(machines))
+	}
+	machine, err := ctx.heldObject(machines[0])
+	if err != nil {
+		t.Fatalf("waits: %v", err)
+	}
+	for _, tc := range []struct {
+		name string
+		want int
+	}{
+		{"subperformances", 3},
+		{"subactions", 1},
+		{"acceptSubactions", 1},
+		{"enclosedPerformances", 3},
+	} {
+		held, err := machine.GetFeatureValue(ctx, tc.name)
+		if err != nil {
+			t.Fatalf("GetFeatureValue(%s): %v", tc.name, err)
+		}
+		if got := len(elementsOf(held.HeldValue())); got != tc.want {
+			t.Errorf("%s: %d elements, want %d", tc.name, got, tc.want)
+		}
+	}
+}

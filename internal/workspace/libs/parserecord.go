@@ -21,7 +21,7 @@ import (
 
 // parseFormatVersion is the on-disk format of a parse record. Bump it whenever
 // ParseRecord or the encoding of its AST stream changes shape or meaning.
-const parseFormatVersion = 1
+const parseFormatVersion = 3
 
 // maxParseRecordBytes bounds a cache directory's parse records together;
 // the least recently used go, independently of the analysis records' bound.

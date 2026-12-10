@@ -82,16 +82,22 @@ func MemberPathOf(names []string) string {
 	return strings.Join(segments, ".")
 }
 
-// MemberPathSegments reads a member path — `.`-joined basic or 'quoted' names, a bare name
-// being a one-segment path — into its names, unquoted and decoded; false when malformed.
-func MemberPathSegments(text string) ([]string, bool) {
-	var names []string
+// PathName is one name of a member path: its text, decoded, and whether it was written 'quoted'.
+type PathName struct {
+	Name   string
+	Quoted bool
+}
+
+// MemberPathNames reads a member path — `.`-joined basic or 'quoted' names, a bare name
+// being a one-name path — keeping which names were quoted; false when malformed.
+func MemberPathNames(text string) ([]PathName, bool) {
+	var names []PathName
 	for {
 		name, rest, ok := readBasicOrQuotedName(text)
 		if !ok {
 			return nil, false
 		}
-		names = append(names, name)
+		names = append(names, PathName{Name: name, Quoted: strings.HasPrefix(text, "'")})
 		if rest == "" {
 			return names, true
 		}
@@ -100,6 +106,19 @@ func MemberPathSegments(text string) ([]string, bool) {
 		}
 		text = rest[1:]
 	}
+}
+
+// MemberPathSegments reads a member path as MemberPathNames does, into its names alone.
+func MemberPathSegments(text string) ([]string, bool) {
+	names, ok := MemberPathNames(text)
+	if !ok {
+		return nil, false
+	}
+	segments := make([]string, len(names))
+	for i, name := range names {
+		segments[i] = name.Name
+	}
+	return segments, true
 }
 
 // ReferenceEndNames rewrites a typing's references — `, ` apart, each a

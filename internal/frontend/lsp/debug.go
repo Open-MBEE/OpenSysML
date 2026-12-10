@@ -18,6 +18,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -260,14 +261,15 @@ type debugSession struct {
 // debugNode is a runtime node a render node draws: a vertex of a state graph,
 // or an action node with the nested actions whose flows it runs in.
 type debugNode struct {
-	within []ast.Node
-	node   ast.Node
+	vertex program.VertexRef
+	within []lower.FlowNode
+	node   lower.FlowNode
 }
 
 // same reports whether both draw one runtime node: the same occurrence of it, for
 // an action node a nested flow reuses.
 func (n debugNode) same(other debugNode) bool {
-	return n.node == other.node && slices.Equal(n.within, other.within)
+	return n.vertex == other.vertex && n.node == other.node && slices.Equal(n.within, other.within)
 }
 
 // debugService holds the server's live sessions.
@@ -540,14 +542,14 @@ func (sess *debugSession) locateStates(rendering *view.Rendering, drawn *symbols
 	}
 	nodes := make(map[string]debugNode)
 	graph := sess.machine.Graph()
-	for _, state := range graph.States {
-		if id, ok := loc.Node(state); ok {
-			nodes[id] = debugNode{node: state}
+	for _, state := range graph.StateIDs() {
+		if id, ok := loc.Vertex(program.StateVertex(state)); ok {
+			nodes[id] = debugNode{vertex: program.StateVertex(state)}
 		}
 	}
-	for _, pseudo := range graph.Pseudostates {
-		if id, ok := loc.Node(pseudo); ok {
-			nodes[id] = debugNode{node: pseudo}
+	for _, pseudo := range graph.PseudoIDs() {
+		if id, ok := loc.Vertex(program.PseudoVertex(pseudo)); ok {
+			nodes[id] = debugNode{vertex: program.PseudoVertex(pseudo)}
 		}
 	}
 	sess.states, sess.actions = loc, nil
@@ -562,14 +564,15 @@ func (sess *debugSession) locateActions(rendering *view.Rendering, drawn *symbol
 		return nil, err
 	}
 	nodes := make(map[string]debugNode)
-	var walk func(graph *lower.ActionGraph, within []ast.Node)
-	walk = func(graph *lower.ActionGraph, within []ast.Node) {
-		for _, node := range graph.Nodes {
-			if id, ok := loc.Node(within, node); ok {
-				nodes[id] = debugNode{within: within, node: node}
+	var walk func(graph *lower.ActionGraph, within []lower.FlowNode)
+	walk = func(graph *lower.ActionGraph, within []lower.FlowNode) {
+		for _, id := range graph.NodeIDs() {
+			node := lower.FlowNode{Graph: graph, ID: id}
+			if drawn, ok := loc.NodeAt(within, node); ok {
+				nodes[drawn] = debugNode{within: within, node: node}
 			}
-			if sub := graph.Subflows[node]; sub != nil && sub.Graph != nil && sub.Err == nil {
-				walk(sub.Graph, append(append([]ast.Node(nil), within...), node))
+			if sub := graph.SubflowOf(id); sub != nil && sub.Graph != nil && sub.Err == nil {
+				walk(sub.Graph, append(slices.Clone(within), node))
 			}
 		}
 	}
@@ -594,7 +597,7 @@ func (sess *debugSession) applyBreakpoints() {
 	if sess.action != nil {
 		bps := make([]runtime.NodeBreakpoint, 0, len(sess.breakpoints))
 		for _, bp := range sess.breakpoints {
-			if at, ok := sess.action.BreakpointAt(bp.within, bp.node); ok {
+			if at, ok := sess.action.BreakpointOn(bp.within, bp.node); ok {
 				bps = append(bps, at)
 			}
 		}
@@ -603,7 +606,7 @@ func (sess *debugSession) applyBreakpoints() {
 	}
 	sess.machine.ClearBreakpoints()
 	for _, bp := range sess.breakpoints {
-		sess.machine.SetBreakpointAt(bp.node)
+		sess.machine.SetBreakpointOn(bp.vertex)
 	}
 }
 
@@ -612,7 +615,7 @@ func (sess *debugSession) halted() bool {
 	if sess.action != nil {
 		return sess.action.PausedAt() != ""
 	}
-	return sess.machine.PausedAt() != nil
+	return !sess.machine.PausedVertex().IsZero()
 }
 
 // release lets the session's executor go.
@@ -680,7 +683,7 @@ func (s *Server) DebugStep(params *debugSessionParams) (*debugSnapshot, error) {
 func (sess *debugSession) resume() {
 	sess.waiting, sess.failure = "", ""
 	sess.paused, sess.pausedName = "", ""
-	if sess.machine != nil && sess.machine.PausedAt() != nil {
+	if sess.machine != nil && !sess.machine.PausedVertex().IsZero() {
 		sess.machine.Resume()
 	}
 	if sess.action != nil && sess.action.PausedAt() != "" {
@@ -691,14 +694,14 @@ func (sess *debugSession) resume() {
 // pause records the breakpoint node the run just done stopped at, if any.
 func (sess *debugSession) pause() {
 	if sess.machine != nil {
-		if vertex := sess.machine.PausedAt(); vertex != nil {
-			sess.paused, _ = sess.states.Node(vertex)
-			sess.pausedName = runtime.StateVertexName(vertex)
+		if vertex := sess.machine.PausedVertex(); !vertex.IsZero() {
+			sess.paused, _ = sess.states.Vertex(vertex)
+			sess.pausedName = sess.machine.VertexName(vertex)
 		}
 		return
 	}
 	if bp, ok := sess.action.PausedBreakpoint(); ok {
-		sess.paused, _ = sess.actions.Node(runtime.NodesOf(bp.Within), bp.Node.Node())
+		sess.paused, _ = sess.actions.NodeAt(runtime.FlowNodes(bp.Within), bp.Node.FlowNode())
 		sess.pausedName = sess.action.PausedAt()
 	}
 }
@@ -1232,26 +1235,26 @@ func (sess *debugSession) breakpointIDs() []string {
 func (sess *debugSession) actionSnapshot(snap *debugSnapshot) {
 	exec := sess.action
 	for _, tr := range exec.TraversalsSince(sess.fired) {
-		if edge, ok := sess.actionEdge(runtime.NodesOf(tr.Within), tr.Edge); ok {
+		if edge, ok := sess.actionEdge(runtime.FlowNodes(tr.Within), tr.Flow, tr.Edge); ok {
 			snap.Taken = append(snap.Taken, edge)
 		}
 	}
 	sess.fired = exec.TraversalCount()
 	for _, tok := range exec.Tokens() {
-		within := runtime.NodesOf(tok.Within())
-		id, drawn := sess.actions.Node(within, tok.Node())
+		within, flow := runtime.FlowNodes(tok.Within()), tok.Location.Graph
+		id, drawn := sess.actions.NodeAt(within, tok.At().FlowNode())
 		t := debugToken{ID: tok.ID, Node: id, Placed: drawn, Waiting: debugWait(tok)}
 		if tok.Wait != nil && tok.Wait.Timed {
 			due := tok.Wait.Due
 			t.Due = &due
 		}
-		if tok.Via.Source != nil || tok.Via.Target != nil {
-			if edge, ok := sess.actionEdge(within, tok.Via); ok {
+		if tok.Via.SourceID != 0 || tok.Via.TargetID != 0 {
+			if edge, ok := sess.actionEdge(within, flow, tok.Via); ok {
 				t.Via = &edge
 			}
 		}
 		for _, await := range exec.Awaiting(tok) {
-			if edge, ok := sess.actionEdge(within, await); ok {
+			if edge, ok := sess.actionEdge(within, flow, await); ok {
 				t.Awaiting = append(t.Awaiting, edge)
 			}
 		}
@@ -1293,8 +1296,8 @@ func (sess *debugSession) root() string {
 }
 
 // actionEdge is the render edge drawing edge in the flow of within.
-func (sess *debugSession) actionEdge(within []ast.Node, edge lower.ActionEdge) (debugEdge, bool) {
-	index, ok := sess.actions.Edge(within, edge)
+func (sess *debugSession) actionEdge(within []lower.FlowNode, flow *lower.ActionGraph, edge lower.ActionEdge) (debugEdge, bool) {
+	index, ok := sess.actions.EdgeAt(within, flow, edge)
 	if !ok {
 		return debugEdge{}, false
 	}
@@ -1333,8 +1336,8 @@ func debugWait(tok runtime.Token) string {
 func (sess *debugSession) machineSnapshot(snap *debugSnapshot) {
 	exec := sess.machine
 	seen := make(map[string]bool)
-	activate := func(vertex ast.Node) {
-		id, ok := sess.states.Node(vertex)
+	activate := func(state program.StateID) {
+		id, ok := sess.states.Vertex(program.StateVertex(state))
 		if !ok {
 			return
 		}
@@ -1345,20 +1348,25 @@ func (sess *debugSession) machineSnapshot(snap *debugSnapshot) {
 			}
 		}
 	}
-	for _, state := range exec.ActiveStates() {
+	for _, state := range exec.ActiveStateIDs() {
 		activate(state)
 	}
-	if current := exec.CurrentState(); current != nil {
+	if current := exec.CurrentStateID(); current != 0 {
 		activate(current)
 	}
 	for _, f := range exec.FiredSince(sess.fired) {
 		var index int
 		var ok bool
-		decl, source, target, owner := exec.FiredNodes(f)
-		if !f.Entry.IsZero() {
-			index, ok = sess.states.EntryTransition(decl, owner, target)
-		} else {
-			index, ok = sess.states.Transition(decl, source, target)
+		if entry := exec.FiredEntry(f); entry != nil {
+			from, drawn := sess.states.StateStart(f.Entry.Owner)
+			if f.Entry.Region != 0 {
+				from, drawn = sess.states.RegionStart(f.Entry.Region)
+			}
+			if drawn {
+				index, ok = sess.states.EntryEdge(entry, from)
+			}
+		} else if trans := exec.FiredTransition(f); trans != nil {
+			index, ok = sess.states.TransitionEdge(trans)
 		}
 		if ok {
 			snap.Taken = append(snap.Taken, sess.edgeAt(index))

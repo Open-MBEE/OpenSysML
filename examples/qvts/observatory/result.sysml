@@ -1,7 +1,7 @@
 package HeavyPartsResult {
 	doc /* The result of a query over Observatory as a view: references to the
 	     selected elements, never copies of them. */
-	private import QVTS::*;
+	private import QVTSView::*;
 
 	view heavyParts : QueryResult {
 		expose Observatory::telescope::mountControl;

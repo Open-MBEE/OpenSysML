@@ -18,10 +18,8 @@ type Point struct {
 	X, Y float64
 }
 
-// Geometry is where a node is drawn, from the DiagramLayout::Layout positioning
-// it in the rendered view; HasSize says whether Width and Height were given.
-// Hidden are the compartments the Layout's show… switches turn off for this
-// symbol, which its box neither lists nor counts as clipped.
+// Geometry is where a DiagramLayout::Layout draws a node; HasSize says Width and
+// Height were given, Hidden what its show… switches leave out, unclipped.
 type Geometry struct {
 	X, Y          float64
 	Width, Height float64
@@ -30,7 +28,7 @@ type Geometry struct {
 	Unplaced  bool
 	HasSize   bool
 	Collapsed bool
-	Hidden    semantics.HiddenCompartments
+	Hidden    semantics.HiddenParts
 }
 
 // geometryFromLayout is the Geometry a resolved Layout gives.
@@ -59,14 +57,19 @@ type Canvas struct {
 	HasSize       bool
 }
 
-// Style is how a node or edge is drawn, from the DiagramLayout::Style annotating
-// it: colours as "#RRGGBB" and a font face, size in points and weight. Each
-// field is optional; the empty value leaves it to the drawing style.
+// Style is how a DiagramLayout::Style draws a node or edge: "#RRGGBB" colours,
+// a line width and font size in points; an empty field is the drawing style's.
 type Style struct {
 	Fill, Line, Text string
+	LineWidth        float64
 	Font             string
 	FontSize         float64
 	Bold, Italic     bool
+}
+
+// styleFromSemantics is the Style a resolved Style annotation gives.
+func styleFromSemantics(s *semantics.Style) *Style {
+	return &Style{Fill: s.Fill, Line: s.Line, LineWidth: s.LineWidth, Text: s.Text, Font: s.Font, FontSize: s.FontSize, Bold: s.Bold, Italic: s.Italic}
 }
 
 // Note is a note box drawn on the canvas, from a DiagramLayout::Note: its text,
@@ -125,6 +128,7 @@ func (r *Renderer) undrawnPicturesOf(view *symbols.Symbol, out *Rendering) {
 // the file stating it; one that does not read is noticed on out.
 func (r *Renderer) statedPictures(view *symbols.Symbol, out *Rendering) []Picture {
 	var pictures []Picture
+	out.PictureGuard = r.pictureGuard
 	for _, site := range r.model.PicturesOf(view) {
 		r.noteLayoutProblems(site, view, out)
 		if site.Picture == nil {
@@ -149,7 +153,7 @@ func (r *Renderer) styleOf(view, elem *symbols.Symbol, out *Rendering) *Style {
 		return nil
 	}
 	s := site.Style
-	return &Style{Fill: s.Fill, Line: s.Line, Text: s.Text, Font: s.Font, FontSize: s.FontSize, Bold: s.Bold, Italic: s.Italic}
+	return styleFromSemantics(s)
 }
 
 // notesOf adds to out the Notes annotating elem in view, anchored to the node
@@ -247,7 +251,8 @@ func (r *Renderer) memberGeometryOf(view, owner *symbols.Symbol, name string, ou
 	if owner == nil {
 		return nil
 	}
-	if member, ok := r.model.LookupMember(owner, name); ok {
+	member, found := r.model.LookupMember(owner, name)
+	if found {
 		out.drawn.noteMember(owner, member)
 		out.drawn.noteMemberIn(view, owner, member)
 	}
@@ -255,6 +260,10 @@ func (r *Renderer) memberGeometryOf(view, owner *symbols.Symbol, name string, ou
 	site, ok := r.model.MemberLayoutThrough(view, out.ownersTo(owner), name)
 	if !ok {
 		return nil
+	}
+	if found {
+		// The Layout may name the member as a general's of owner: it places this node.
+		out.drawn.noteMember(r.model.MemberLayoutOwner(site, member), member)
 	}
 	r.noteLayoutProblems(site, owner, out)
 	if site.Layout == nil {
@@ -270,13 +279,34 @@ func (r *Renderer) memberDress(view, owner *symbols.Symbol, name string, node *N
 	if owner == nil {
 		return
 	}
-	if site, ok := r.model.MemberStyleThrough(view, out.ownersTo(owner), name); ok {
-		r.noteLayoutProblems(site, owner, out)
-		if s := site.Style; s != nil {
-			node.Style = &Style{Fill: s.Fill, Line: s.Line, Text: s.Text, Font: s.Font, FontSize: s.FontSize, Bold: s.Bold, Italic: s.Italic}
-		}
+	if style := r.memberStyleOf(view, owner, name, false, out); style != nil {
+		node.Style = style
 	}
 	r.memberNotesOf(view, owner, name, node.ID, out)
+}
+
+// memberStyleOf is the Style of the member owner has under name in view: the one naming
+// it as owner's, else the declaring owner's; nil when none is stated. It colours the
+// member's edge when asEdge, else its node.
+func (r *Renderer) memberStyleOf(view, owner *symbols.Symbol, name string, asEdge bool, out *Rendering) *Style {
+	site, ok := r.model.MemberStyleThrough(view, out.ownersTo(owner), name)
+	if !ok {
+		return nil
+	}
+	if member, found := r.model.LookupMember(owner, name); found {
+		// The Style may name the member as a general's of owner: it colours this one.
+		if via := r.model.MemberLayoutOwner(site, member); asEdge {
+			out.drawn.noteMemberEdge(via, member)
+		} else {
+			out.drawn.noteMember(via, member)
+		}
+	}
+	r.noteLayoutProblems(site, owner, out)
+	s := site.Style
+	if s == nil {
+		return nil
+	}
+	return styleFromSemantics(s)
 }
 
 // memberNotesOf adds to out the Notes about the member owner has under name in
@@ -296,6 +326,23 @@ func (r *Renderer) memberNotesOf(view, owner *symbols.Symbol, name, anchor strin
 func (r *Renderer) routeOf(view, elem *symbols.Symbol, out *Rendering) []Point {
 	out.drawn.noteSteered(elem)
 	return r.unsteeredRoute(view, elem, out)
+}
+
+// memberRouteOf is the waypoints the edge drawn for member under owner follows in
+// view: by the Route naming member as owner's, as inheritedGeometryOf places its node.
+func (r *Renderer) memberRouteOf(view, owner, member *symbols.Symbol, out *Rendering) []Point {
+	if !r.hasMember(owner, member) {
+		return r.routeOf(view, member, out)
+	}
+	out.drawn.noteSteered(member)
+	out.drawn.note(member, true)
+	out.drawn.noteMemberEdge(owner, member)
+	site, ok := r.model.MemberRouteOf(view, owner, member.Name)
+	if !ok {
+		return nil
+	}
+	out.drawn.noteMemberEdge(r.model.MemberLayoutOwner(site, member), member)
+	return r.routePoints(site, member, out)
 }
 
 // unsteeredRoute is the waypoints a Route about elem states while the edges
@@ -422,19 +469,41 @@ func (r *Renderer) declaredGeometryOf(view, elem *symbols.Symbol, decl ast.Node,
 // inherits reports whether owner draws member as one it inherits — a part of
 // its type, a state of its definition — rather than one it declares.
 func (r *Renderer) inherits(owner, member *symbols.Symbol) bool {
-	if owner == nil || member == nil || member.Owner() == nil || member.Owner().Decl == owner.Decl {
+	return r.hasMember(owner, member) && member.Owner().Decl != owner.Decl
+}
+
+// inheritedBy is the owner a node drawn for member under owner is placed as a member
+// of, zero when owner declares member or knows it by no name.
+func (r *Renderer) inheritedBy(owner, member *symbols.Symbol) Origin {
+	if !r.inherits(owner, member) {
+		return Origin{}
+	}
+	return symbolOrigin(owner)
+}
+
+// hasMember reports whether owner knows member by its name, declared or inherited:
+// a Layout naming it as owner's then places the node drawn under owner.
+func (r *Renderer) hasMember(owner, member *symbols.Symbol) bool {
+	if owner == nil || member == nil || member.Owner() == nil || member.Name == "" {
 		return false
 	}
 	found, ok := r.model.LookupMember(owner, member.Name)
 	return ok && found.Decl == member.Decl
 }
 
-// inheritedGeometryOf is the Geometry of member drawn under owner's node: the
-// Layout naming it as owner's when owner inherits it — one declaration is drawn
-// once per inheritor, each placed by its own — else member's own.
+// inheritedGeometryOf is the Geometry of member drawn under owner's node: the Layout
+// naming it as owner's — not one naming it as another inheritor's — else member's own.
 func (r *Renderer) inheritedGeometryOf(view, owner, member *symbols.Symbol, out *Rendering) *Geometry {
 	if r.inherits(owner, member) {
 		return r.memberGeometryOf(view, owner, member.Name, out)
+	}
+	if r.hasMember(owner, member) {
+		// One owner declares is placed by the Layouts naming it as owner's, never an inheritor's.
+		out.drawn.note(member, false)
+		out.drawn.noteIn(view, member, false)
+		out.noteOwned(member)
+		site, ok := r.model.MemberLayoutThrough(view, out.ownersTo(owner), member.Name)
+		return r.siteGeometry(site, ok, member, out)
 	}
 	return r.geometryUnder(view, owner, member, out)
 }
@@ -446,10 +515,10 @@ func (r *Renderer) inheritedStyleOf(view, owner, member *symbols.Symbol, out *Re
 		return r.styleOf(view, member, out)
 	}
 	out.noteOwned(member)
-	site, ok := r.model.StyleThrough(view, out.ownersTo(owner), member)
-	if r.inherits(owner, member) {
-		site, ok = r.model.MemberStyleThrough(view, out.ownersTo(owner), member.Name)
+	if r.hasMember(owner, member) {
+		return r.memberStyleOf(view, owner, member.Name, false, out)
 	}
+	site, ok := r.model.StyleThrough(view, out.ownersTo(owner), member)
 	if !ok {
 		return nil
 	}
@@ -458,7 +527,7 @@ func (r *Renderer) inheritedStyleOf(view, owner, member *symbols.Symbol, out *Re
 		return nil
 	}
 	s := site.Style
-	return &Style{Fill: s.Fill, Line: s.Line, Text: s.Text, Font: s.Font, FontSize: s.FontSize, Bold: s.Bold, Italic: s.Italic}
+	return styleFromSemantics(s)
 }
 
 // nodeGeometryOf is declaredGeometryOf for a graph node drawn as a member of

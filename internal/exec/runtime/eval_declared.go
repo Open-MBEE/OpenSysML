@@ -174,15 +174,55 @@ func (ec *EvalContext) declaredValue(sym *symbols.Symbol, value ast.Node) (Value
 	// The binding is made whole or not at all: a value refused after constructing
 	// objects leaves none of them, nor their behaviors, behind.
 	commit, rollback := ec.ctx.beginJournal()
+	construction := &heldConstruction{usage: sym, outer: ec.ctx.heldConstruction}
+	construction.expr, _ = value.(*ast.ConstructorExpr)
+	ec.ctx.heldConstruction = construction
+	defer func() { ec.ctx.heldConstruction = construction.outer }()
+	chain, _ := value.(*ast.FeatureChainExpr)
+	written := chain == nil || ec.ctx.chainWritten(sym.OwnerScope, chainSegments(chain))
+	release := ec.ctx.holdStarts(sym)
 	val, err := ec.evaluateDeclared(sym, value)
 	if err != nil {
 		rollback()
+		_ = release() // the rollback left none of them to start
 		delete(ec.ctx.bindingReads, sym)
 		return Value{}, err
 	}
 	ec.ctx.bindNamespace(sym, val)
+	if err := release(); err != nil {
+		ec.ctx.unbindNamespace(sym)
+		rollback()
+		return Value{}, err
+	}
+	// A part this read started assigned the chain's end: the reference holds that.
+	if !written && ec.ctx.chainWritten(sym.OwnerScope, chainSegments(chain)) {
+		if val, err = ec.evaluateDeclared(sym, value); err != nil {
+			ec.ctx.unbindNamespace(sym)
+			rollback()
+			return Value{}, err
+		}
+		ec.ctx.bindNamespace(sym, val)
+	}
+	if construction.object != nil {
+		if err := ec.ctx.startClassifierBehaviors(construction.object, len(ec.ctx.created)); err != nil {
+			ec.ctx.unbindNamespace(sym)
+			rollback()
+			return Value{}, fmt.Errorf("new %s: %w", construction.object.Type.Name, err)
+		}
+	}
 	commit()
 	return val, nil
+}
+
+// heldConstruction is a namespace usage, or a feature of holder, whose value is a constructor
+// expression, and the object that made: it starts as it is taken for the value, not as it is made.
+type heldConstruction struct {
+	usage   *symbols.Symbol
+	holder  *Instance
+	feature string
+	expr    *ast.ConstructorExpr
+	object  *Instance
+	outer   *heldConstruction
 }
 
 // evaluateDeclared evaluates a declaration's value anew, answering to its declared type.

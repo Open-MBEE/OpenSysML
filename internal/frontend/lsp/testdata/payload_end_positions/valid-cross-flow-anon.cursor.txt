@@ -1,0 +1,7 @@
+package User {
+    private import L::*;
+    part def P {
+        part a { out o; } part b { in i; }
+        flow supply : L::Carry of :>> | from a.o to b.i;
+    }
+}

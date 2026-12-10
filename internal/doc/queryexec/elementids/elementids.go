@@ -11,6 +11,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/elementids"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 )
@@ -18,6 +19,16 @@ import (
 func init() {
 	queryexec.RegisterElementIDSource(open)
 	view.RegisterElementIDSource(openRendered)
+	queryexec.RegisterPropertySource(openProperties)
+}
+
+// openProperties is the reader GetElementProperties answers from, over the model docs make.
+func openProperties(index *symbols.Index, docs []queryexec.ElementIDDocument, text source.Lookup) queryexec.PropertyReader {
+	documents := make([]elementids.Document, 0, len(docs))
+	for _, doc := range docs {
+		documents = append(documents, elementids.Document{File: doc.File, Root: doc.Root, Unreadable: elementids.Unreadable(doc.File, doc.ParseDiags)})
+	}
+	return elementids.OpenReader(index, documents, elementids.ReaderOptions{SourceText: text, Fallback: index.QualifiedIdentity})
 }
 
 // openRendered is the table a rendering of the model docs make reads its element ids from: the

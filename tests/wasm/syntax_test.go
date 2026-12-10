@@ -20,7 +20,9 @@ import (
 
 // syntaxGzipBudget bounds the gzipped js sysml-syntax (-trimpath, stripped), which serves no resolution and no stdlib — linking either
 // adds 250 KB+ or 1.55 MB and trips it: 1,662,502 bytes under go1.27.3 on 2026-11-09 at develop ddc4a547fe, with or without the library snapshot it never embeds.
-const syntaxGzipBudget = 1800000
+// Widened on 2026-12-05 to the size the merge queue measured at develop e821309354 plus 500,000 bytes: 1,685,132 gzipped, so syntaxGzipBudget = 2,185,132; every WebAssembly
+// gzip budget is pinned this way, measured develop plus 500 KB, and re-pinned at each release.
+const syntaxGzipBudget = 2185132
 
 // syntaxCalls are the calls the stdio session and the host surface both make,
 // one of each method over its fixture.
@@ -164,14 +166,46 @@ func syntaxSubtests(t *testing.T, target wasmTarget, r runner, bins map[string]s
 		if err := w.Close(); err != nil {
 			t.Fatalf("compressing: %v", err)
 		}
-		if size := compressed.Len(); size > syntaxGzipBudget {
-			t.Errorf("gzipped sysml-syntax.wasm is %d bytes, over the %d-byte budget: "+
-				"the command pulled in a dependency it must not have (protobuf, the gRPC "+
-				"service, name resolution, the standard library)", size, syntaxGzipBudget)
+		if verdict, over := syntaxSizeVerdict(compressed.Len(), syntaxGzipBudget); over {
+			t.Error(verdict)
 		} else {
-			t.Logf("gzipped sysml-syntax.wasm is %d bytes, under the %d-byte budget", size, syntaxGzipBudget)
+			t.Log(verdict)
 		}
 	})
+}
+
+// syntaxSizeVerdict says how the gzipped syntax module stands against its budget, and whether it is over.
+func syntaxSizeVerdict(size, budget int) (string, bool) {
+	if size > budget {
+		return fmt.Sprintf("gzipped sysml-syntax.wasm is %d bytes, over the %d-byte budget: "+
+			"the command grew past its size bound (forbidden dependencies are caught by TestSyntaxDependencies)",
+			size, budget), true
+	}
+	return fmt.Sprintf("gzipped sysml-syntax.wasm is %d bytes, under the %d-byte budget", size, budget), false
+}
+
+// TestSyntaxSizeVerdict holds the size verdict to what it measured: growth past the budget is
+// reported as growth, and a forbidden dependency is TestSyntaxDependencies' finding alone.
+func TestSyntaxSizeVerdict(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		size, budget int
+		over         bool
+		want         string
+	}{
+		{"growth past the budget", 1771869, 1771868, true,
+			"gzipped sysml-syntax.wasm is 1771869 bytes, over the 1771868-byte budget: " +
+				"the command grew past its size bound (forbidden dependencies are caught by TestSyntaxDependencies)"},
+		{"at the budget", 1771868, 1771868, false,
+			"gzipped sysml-syntax.wasm is 1771868 bytes, under the 1771868-byte budget"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, over := syntaxSizeVerdict(tc.size, tc.budget)
+			if got != tc.want || over != tc.over {
+				t.Errorf("syntaxSizeVerdict(%d, %d) = %q, %v; want %q, %v", tc.size, tc.budget, got, over, tc.want, tc.over)
+			}
+		})
+	}
 }
 
 // TestSyntaxCLIParity proves the command answers what the CLI answers: Parse's

@@ -1,0 +1,1 @@
+- `scripts/download-syside.sh` pins the commit of the SysIDE tag and of the standard library branch it clones, and refuses a ref that no longer resolves to it before anything is written to `build/syside`; `syside-pin.txt` records both commits.

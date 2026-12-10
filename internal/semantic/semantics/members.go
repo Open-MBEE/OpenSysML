@@ -37,6 +37,51 @@ func (m *Model) MembersOfDeclaring(sym, declaring *symbols.Symbol) []*symbols.Sy
 	return m.membersOf(sym, memberViewDeclaring, declaring)
 }
 
+// RestatesDirection reports whether declaring (nil when it declares no name), redefining general as sym
+// sees it, states its direction: an `in` or `out` the same, an `inout` some direction (KerML 8.3.3.3.8).
+func (m *Model) RestatesDirection(sym, declaring, general *symbols.Symbol) bool {
+	direction := ast.DirNone
+	if declaring != nil {
+		direction = declaredDirection(declaring)
+	}
+	of := m.directionThrough(sym, general)
+	return of == ast.DirNone || of == direction || of == ast.DirInOut && direction != ast.DirNone
+}
+
+// RedefinableIn reports whether declaring, no end feature and being written in sym (nil when it declares
+// no name), may redefine general: no end, of its direction, none another feature of sym then names in vain.
+func (m *Model) RedefinableIn(sym, declaring, general *symbols.Symbol) bool {
+	if sym == nil || general == nil || declaresEnd(general) {
+		return false
+	}
+	if !m.RestatesDirection(sym, declaring, general) {
+		return false
+	}
+	// A redefinition under another name hides general's from what subsets or references it by name.
+	if declaring == nil || sym.Scope == nil || symbols.LastSegment(declaring.Name) == symbols.LastSegment(general.Name) {
+		return true
+	}
+	redefinable := true
+	sym.Scope.ForEachMember(func(member *symbols.Symbol) bool {
+		if member == declaring {
+			return true
+		}
+		for _, rel := range RelationshipsOf(member) {
+			if rel.Kind != ast.RelRedefines && m.GeneralizationTargetOf(member, rel) == general {
+				redefinable = false
+			}
+		}
+		return redefinable
+	})
+	return redefinable
+}
+
+// MembersOfSubsettable returns what declaring, being written in sym, may subset: sym's members,
+// declaring absent and what it redefines masked as by any other feature of sym.
+func (m *Model) MembersOfSubsettable(sym, declaring *symbols.Symbol) []*symbols.Symbol {
+	return m.membersOf(sym, memberViewSubsettable, declaring)
+}
+
 // memberView selects which of a type's members MembersOf reports.
 type memberView int
 
@@ -49,7 +94,14 @@ const (
 	// memberViewDeclaring is the view a declaration being written in the type
 	// has: itself absent, and the mask it causes suspended.
 	memberViewDeclaring
+	// memberViewSubsettable is the effective view with the declaration being written absent.
+	memberViewSubsettable
 )
+
+// pending reports whether the view leaves the declaration being written out of its owner's members.
+func (v memberView) pending() bool {
+	return v == memberViewDeclaring || v == memberViewSubsettable
+}
 
 // memberKey keys a memoized members answer: the declaring view is asked per
 // declaration and never memoized.
@@ -69,7 +121,7 @@ func (m *Model) membersOf(sym *symbols.Symbol, view memberView, declaring *symbo
 	}
 	defer m.own(sym).LeaveDoc()
 	key := memberKey{sym: sym, view: view}
-	if view != memberViewDeclaring {
+	if !view.pending() {
 		if cached, ok := m.members[key]; ok {
 			return cached
 		}
@@ -77,7 +129,7 @@ func (m *Model) membersOf(sym *symbols.Symbol, view memberView, declaring *symbo
 	out := m.collectMembers(sym, view, declaring)
 	// Memoized once the sources are complete and no redefinition is mid-resolution,
 	// the same condition MemberSources and the constructor slots memoize under.
-	if view != memberViewDeclaring && m.MemberSourcesStable(sym) && m.computingRedefinedFeatures == 0 {
+	if !view.pending() && m.MemberSourcesStable(sym) && m.computingRedefinedFeatures == 0 {
 		journal(m, m.members, key, sym.Decl)
 		m.members[key] = out
 	}
@@ -135,7 +187,7 @@ func (m *Model) eachMember(sym *symbols.Symbol, view memberView, declaring *symb
 				if !m.resolver.BindsName(s) {
 					continue // a derived name its target does not supply
 				}
-				if !inherited && view == memberViewDeclaring && NotYetMember(s, declaring) {
+				if !inherited && view.pending() && NotYetMember(s, declaring) {
 					continue // a feature being declared is not yet a member
 				}
 				if inherited && m.maskedBy(mask, s) {
@@ -158,7 +210,7 @@ func (m *Model) eachMember(sym *symbols.Symbol, view memberView, declaring *symb
 			if seenName[name] || seenSym[s] {
 				continue
 			}
-			if !inherited && view == memberViewDeclaring && NotYetMember(s, declaring) {
+			if !inherited && view.pending() && NotYetMember(s, declaring) {
 				continue
 			}
 			if inherited && m.maskedBy(mask, s) {
@@ -179,7 +231,8 @@ func (m *Model) eachMember(sym *symbols.Symbol, view memberView, declaring *symb
 		}
 		for _, key := range scope.MemberNames() {
 			for _, s := range scope.LookupLocalAll(key) {
-				if seenSym[s] {
+				// A `first x;` marker is a Membership of x and hides no x.
+				if seenSym[s] && !isStartMarker(s) {
 					seenName[key] = true
 					break
 				}
@@ -228,6 +281,16 @@ func (m *Model) LookupMember(sym *symbols.Symbol, name string) (*symbols.Symbol,
 		return found == nil
 	})
 	return found, found != nil
+}
+
+// LookupNamedMember is LookupMember for a name read as a reference: a `first x;` start marker bears
+// the name of the member it starts at and is no member of it, so that member as sym has it answers.
+func (m *Model) LookupNamedMember(sym *symbols.Symbol, name string) (*symbols.Symbol, bool) {
+	member, ok := m.LookupMember(sym, name)
+	if !ok {
+		return nil, false
+	}
+	return m.resolver.NamedMember(m.resolver.AliasedElement(sym), member, name)
 }
 
 // LookupContributedMember is LookupMember without sym's own declarations: only

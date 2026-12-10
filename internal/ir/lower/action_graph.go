@@ -84,6 +84,10 @@ type ActionGraph struct {
 	// Bindings are the bindings with an end at a node's pin (`bind add.a = x;`).
 	Bindings []PinBinding
 
+	// OwnBindings are the bindings between two features of the action itself
+	// (`bind a = b;`), which hold the two equal throughout a performance.
+	OwnBindings []OwnBinding
+
 	// ValueBindings are the bindings a node's pins state by their values naming a
 	// feature (`in b = bread;`, `in t = heat.t;`, `out x :>> x = y;`), one per pin,
 	// in node then declaration order, with the other end resolved as a Binding's
@@ -443,6 +447,9 @@ type Declare struct {
 	// Symbol is the feature the declaration introduces, which the block's frame
 	// binds its value by; nil when no scope declares Node.
 	Symbol *symbols.Symbol
+	// Restated reports a declaration whose value a more specific calc states: Scope and
+	// Symbol are that calc's and its redefining feature, Name the one the body reads.
+	Restated bool
 }
 
 func (Declare) statement() { /* marker: closed Statement set */ }
@@ -1517,8 +1524,8 @@ func (l *actionEdgeLowerer) objectFlowEdge(n *ast.ObjectFlowEdge) error {
 		}
 	}
 	l.graph.DataFlows[sourceNode] = append(l.graph.DataFlows[sourceNode], ObjectFlow{
-		SourcePin: sourcePin,
-		TargetPin: targetPin,
+		SourcePin: pinNamed(l.graph, l.scope, sourceNode, sourcePin, nil),
+		TargetPin: pinNamed(l.graph, l.scope, targetNode, targetPin, nil),
 		Target:    targetNode,
 		Kind:      FlowStreaming,
 		Decl:      n,
@@ -1540,6 +1547,7 @@ func (l *actionEdgeLowerer) usage(n *ast.Usage) error {
 			return err
 		}
 		l.graph.Bindings = append(l.graph.Bindings, bindings...)
+		l.graph.OwnBindings = append(l.graph.OwnBindings, ownBindings(l.graph, nodes, n, l.scope)...)
 	case ast.UsageSuccession:
 		return l.successionUsage(n)
 	case ast.UsageMetadata:
@@ -1552,7 +1560,7 @@ func (l *actionEdgeLowerer) usage(n *ast.Usage) error {
 		if nodes == nil {
 			nodes = nodesNamed(l.graph.Nodes)
 		}
-		source, flow, err := lowerFlow(nodes, n)
+		source, flow, err := lowerFlow(l.graph, l.scope, nodes, n)
 		if err != nil {
 			return err
 		}
@@ -1628,6 +1636,7 @@ func lowerInheritedPinConnections(graph *ActionGraph, bodies []*symbols.Scope) e
 				}
 				graph.recordDeclaredIn(u, body)
 				graph.Bindings = append(graph.Bindings, bindings...)
+				graph.OwnBindings = append(graph.OwnBindings, ownBindings(graph, nodes, u, body)...)
 			case ast.UsageFlow:
 				if u.FlowEnds == nil {
 					continue
@@ -1638,7 +1647,7 @@ func lowerInheritedPinConnections(graph *ActionGraph, bodies []*symbols.Scope) e
 				if to, _ := flowEnd(nodes, u.FlowEnds.To); to == nil {
 					continue
 				}
-				source, flow, err := lowerFlow(nodes, u)
+				source, flow, err := lowerFlow(graph, body, nodes, u)
 				if err != nil {
 					return err
 				}
@@ -1838,6 +1847,96 @@ func lowerPinBindings(graph *ActionGraph, nodes nodeLookup, u *ast.Usage, scope 
 		out = append(out, withBindingExprs(binding, graph.Exprs))
 	}
 	return out, nil
+}
+
+// OwnBinding is a binding between two features of the action it is written in,
+// each end the name of one and In the scope declaring it, the action's or a general's.
+type OwnBinding struct {
+	Ends [2]string
+	In   [2]*symbols.Scope
+	Binding
+}
+
+// ownBindings lowers a binding whose ends each name one feature and no node.
+func ownBindings(graph *ActionGraph, nodes nodeLookup, u *ast.Usage, scope *symbols.Scope) []OwnBinding {
+	binding, ok := lowerBinding(u, scope)
+	if !ok {
+		return nil
+	}
+	own := OwnBinding{Binding: binding}
+	for i, end := range binding.Ends {
+		name, in := ownEndName(graph, end.Expr, scope)
+		if end.Index != nil || name == "" || namesNode(nodes, scope, in, name) {
+			return nil
+		}
+		own.Ends[i], own.In[i] = name, in
+	}
+	return []OwnBinding{own}
+}
+
+// namesNode reports whether name, read in the scope in, is a node: one of the graph
+// for the scope the binding is written in, else one the general in declares.
+func namesNode(nodes nodeLookup, scope, in *symbols.Scope, name string) bool {
+	if in == scope {
+		return nodes(name) != nil
+	}
+	_, isNode := resolve.ActionNodeOfBody(in, name)
+	return isNode
+}
+
+// ownEndName is the feature of scope's action a binding end names, and the scope that
+// declares it: scope for a plain name, else the action or general qualifying it.
+func ownEndName(graph *ActionGraph, end ast.Node, scope *symbols.Scope) (string, *symbols.Scope) {
+	if ref, ok := end.(*ast.FeatureReference); ok {
+		end = ref.Name
+	}
+	name, ok := end.(*ast.QualifiedName)
+	if !ok || len(name.Parts) == 0 {
+		return "", nil
+	}
+	last := name.Parts[len(name.Parts)-1].Text
+	if len(name.Parts) == 1 {
+		return last, scope
+	}
+	qualifier := name.Parts[:len(name.Parts)-1]
+	owner := qualifyingAction(graph.resolver, scope, qualifier)
+	for _, in := range append([]*symbols.Scope{scope}, graph.generals...) {
+		if owner != nil && in.Owner() == owner || owner == nil && qualifiedBy(in, qualifier) {
+			return last, in
+		}
+	}
+	return "", nil
+}
+
+// qualifyingAction is the declaration the qualifier of a binding end resolves to in
+// scope, through any alias; nil where there is no resolver or it names nothing.
+func qualifyingAction(resolver *resolve.Resolver, scope *symbols.Scope, qualifier []ast.NameSegment) *symbols.Symbol {
+	if resolver == nil {
+		return nil
+	}
+	segments := make([]string, len(qualifier))
+	for i, part := range qualifier {
+		segments[i] = part.Text
+	}
+	sym, ok := resolver.ResolveSegments(scope, segments...)
+	if !ok || sym == nil {
+		return nil
+	}
+	if target, aliased := resolver.ResolveAliasTarget(sym); aliased && target != nil {
+		return target
+	}
+	return sym
+}
+
+// qualifiedBy reports whether the qualifier names scope's owner, outward from it.
+func qualifiedBy(scope *symbols.Scope, qualifier []ast.NameSegment) bool {
+	for i := len(qualifier) - 1; i >= 0; i-- {
+		if scope == nil || scope.Owner() == nil || scope.Owner().Name != qualifier[i].Text {
+			return false
+		}
+		scope = scope.Owner().OwnerScope
+	}
+	return true
 }
 
 // pinPath resolves a binding end to the node nodes resolves it to, the nodes it
@@ -3025,7 +3124,7 @@ func nodeName(node ast.Node) (string, bool) {
 // Both ends must name action nodes of this graph, since a data flow moves a
 // value from one node's output to another's input; an end naming anything else
 // is reported rather than dropped.
-func lowerFlow(nodes nodeLookup, flow *ast.Usage) (ast.Node, ObjectFlow, error) {
+func lowerFlow(graph *ActionGraph, scope *symbols.Scope, nodes nodeLookup, flow *ast.Usage) (ast.Node, ObjectFlow, error) {
 	name, _ := ast.EffectiveName(flow)
 	// An indexed end selects one element of a feature of the flow's owner; a
 	// flow between the pins of action nodes moves whole pin values.
@@ -3060,14 +3159,9 @@ func lowerFlow(nodes nodeLookup, flow *ast.Usage) (ast.Node, ObjectFlow, error) 
 
 	// `flow of engineTorque from a to b` names the feature that flows rather
 	// than a pin of each end, so it names the pin at both ends.
-	if payload := ast.SimpleName(flow.FlowEnds.Payload); payload != "" {
-		if sourcePin == "" {
-			sourcePin = payload
-		}
-		if targetPin == "" {
-			targetPin = payload
-		}
-	}
+	payload := payloadNames(graph, scope, flow)
+	sourcePin = pinNamed(graph, scope, sourceNode, sourcePin, payload)
+	targetPin = pinNamed(graph, scope, targetNode, targetPin, payload)
 
 	// A flow carries the value of a feature, so an end naming a node alone with
 	// no payload to name its pin identifies nothing to move.
@@ -3090,6 +3184,73 @@ func lowerFlow(nodes nodeLookup, flow *ast.Usage) (ast.Node, ObjectFlow, error) 
 		Kind:      kind,
 		Decl:      flow,
 	}, nil
+}
+
+// payloadNames are the names a flow's payload names a pin by, the primary one first: the one it
+// declares, else those of the feature it redefines (`flow of :>> torque from a to b`).
+func payloadNames(graph *ActionGraph, scope *symbols.Scope, flow *ast.Usage) []string {
+	if name := ast.SimpleName(flow.FlowEnds.Payload); name != "" {
+		return []string{name}
+	}
+	decl := flow.FlowEnds.PayloadDecl
+	name, _ := ast.EffectiveName(decl)
+	if name == "" {
+		return nil
+	}
+	rel := ast.NamingFeature(decl)
+	if rel == nil || decl.Ident.Declared() || graph == nil || graph.resolver == nil || scope == nil {
+		return []string{name}
+	}
+	// The redefined feature may be written by its short name; a pin goes by the primary one.
+	if own := scope.ChildFor(flow); own != nil {
+		scope = own
+	}
+	if target, ok := graph.resolver.RedefinitionTarget(scope, decl, rel.Target); ok {
+		if primary, named := graph.Semantics().EffectiveNamed(target); named && primary != name {
+			return []string{primary, name}
+		}
+	}
+	return []string{name}
+}
+
+// pinNamed is the name the pin of node goes by: the one written at the end, else the payload's,
+// read as the primary name of the feature of node answering to it, which a short name does too.
+func pinNamed(graph *ActionGraph, scope *symbols.Scope, node ast.Node, written string, payload []string) string {
+	names := payload
+	if written != "" {
+		names = []string{written}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	for _, name := range names {
+		if primary, ok := featureAnsweringTo(graph, scope, node, name); ok {
+			return primary
+		}
+	}
+	return names[0]
+}
+
+// featureAnsweringTo is the primary name of the feature of node, inherited ones included where
+// the graph has a resolver, that name or short name names.
+func featureAnsweringTo(graph *ActionGraph, scope *symbols.Scope, node ast.Node, name string) (string, bool) {
+	for _, member := range bodyMembers(node) {
+		if nodeAnswersTo(member, name) {
+			return nodeName(member)
+		}
+	}
+	if graph == nil || graph.resolver == nil || scope == nil {
+		return "", false
+	}
+	body := scope.ChildFor(node)
+	if body == nil || body.Owner() == nil {
+		return "", false
+	}
+	sem := graph.Semantics()
+	if member, ok := sem.LookupMember(body.Owner(), name); ok {
+		return sem.EffectiveNamed(member)
+	}
+	return "", false
 }
 
 // succeedFlow adds the succession a `succession flow` also states: the target

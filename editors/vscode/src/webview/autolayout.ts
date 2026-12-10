@@ -14,10 +14,12 @@ import {
   CONTAINER_PAD,
   GAP,
   glyphSize,
+  featureMemberships,
   headerSize,
   labelLines,
   MARGIN,
   PLACEABLE_KINDS,
+  FONT_SIZE,
   PORT_SIZE,
   portKind,
   shapeOfNode,
@@ -43,6 +45,8 @@ const elk = new ELK();
 // PACK_ASPECT_RATIO is the width to height a container packs its unwired children toward.
 const PACK_ASPECT_RATIO = 2.5;
 const ORDER_STEP = 100000;
+// How far below its node the name of a port on the south side reaches: portLabelPlacement's baseline.
+const UNWIRED_PORT_REACH = PORT_SIZE / 2 + FONT_SIZE;
 
 /**
  * autoLayout lays the rendering out with ELK, or returns undefined when the kind
@@ -93,10 +97,11 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
     siblings.push(node);
     children.set(parent, siblings);
   }
-  // A port with nothing under it that the model leaves unplaced is a pin on its owner's border, not a node inside it.
+  // A port with nothing under it and no pin of its own, that the model leaves unplaced, is a pin on its owner's border, not a node inside it.
   const pinOnBorder = (node: RenderNode): boolean =>
     portKind(node.kind) &&
     (children.get(node.id) ?? []).length === 0 &&
+    (node.ports ?? []).length === 0 &&
     node.parent !== undefined &&
     node.parent !== node.id &&
     byId.has(node.parent) &&
@@ -108,7 +113,12 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
     if (node.ports?.some((port) => port.id === portId)) return portId;
     return pinOnBorder(node) ? node.id : undefined;
   };
-  const options = spacingOptions(result.kind);
+  const options = spacingOptions();
+  // A tree or an action flow runs downward. ELK transposes a compound's size under any direction
+  // but RIGHT here, so the layered pass runs rightward over the transposed graph instead.
+  const down = result.kind === "tree" || result.kind === "action";
+  const turned = <T extends { width: number; height: number }>(size: T, turn: boolean): T =>
+    turn ? { ...size, width: size.height, height: size.width } : size;
   const edges: ElkExtendedEdge[] = [];
   const portEndpoints: Array<{ nodeId: string; portId: string }> = [];
   (result.edges ?? []).forEach((edge, index) => {
@@ -150,20 +160,31 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
   // stacks them in one column, and cannot size such a container while its ports have no side.
   const packed = new Map<string, ElkNode>();
   const names = simpleNames(result.nodes ?? []);
+  const memberships = featureMemberships(result);
+  // unwiredPort reports a node drawing a port or a border pin that no laid edge reaches.
+  const unwiredPort = (node: RenderNode): boolean =>
+    [...(node.ports ?? []), ...(children.get(node.id) ?? []).filter(pinOnBorder)].some(
+      (port) => !connectedPorts.get(node.id)?.has(port.id),
+    );
+  const stated = (node: RenderNode): boolean => !free && node.width !== undefined && node.height !== undefined;
+  // boxed reports a node inside a box of stated size, which clips what does not fit it.
+  const boxed = (node: RenderNode): boolean => {
+    const parent = node.parent === undefined || node.parent === node.id ? undefined : byId.get(node.parent);
+    return parent !== undefined && (stated(parent) || boxed(parent));
+  };
   const elkNode = (node: RenderNode, packing = false): ElkNode => {
     const label =
-      headerSize(shapeOfNode(node), labelLines(node, result.shown, names));
+      headerSize(shapeOfNode(node), labelLines(node, result.shown, names, memberships.get(node.id)));
     // A stated size is the box ELK lays the node's siblings out around; its label is the padding above its children.
-    const size =
-      !free && node.width !== undefined && node.height !== undefined
-        ? { width: node.width, height: node.height }
-        : label;
+    const size = stated(node) ? { width: node.width!, height: node.height! } : label;
     const kids = nested(node);
     const alone = packed.get(node.id);
     const order = (children.get(node.parent) ?? []).indexOf(node);
-    const out: ElkNode = alone
-      ? { id: node.id, width: alone.width, height: alone.height }
-      : { id: node.id, width: size.width, height: size.height };
+    // Rectpacking has no direction, so only the layered pass is transposed.
+    const turn = down && !packing;
+    const box = turned(alone ? { width: alone.width ?? 0, height: alone.height ?? 0 } : size, turn);
+    const least = turned(size, turn);
+    const out: ElkNode = { id: node.id, width: box.width, height: box.height };
     // Interactive crossing minimization sorts siblings by the centers of their input
     // positions, so the seeds stand far enough apart that no node's size can reorder them.
     out.x = out.y = order * ORDER_STEP;
@@ -175,7 +196,7 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
     );
     if (ports.length > 0) {
       out.ports = ports.map((port) => {
-        const label = glyphSize(port.name);
+        const label = turned(glyphSize(port.name), turn);
         return {
           id: port.id,
           width: PORT_SIZE,
@@ -189,6 +210,11 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
     }
     if (kids.length > 0 && !alone) {
       out.children = kids.map((kid) => elkNode(kid, packing));
+      // A port no edge reaches is drawn on its node's south side with its name below, out of
+      // ELK's sight, so the padding under such a member holds the name clear of the border. A node
+      // in a box of stated size takes none: grown past that box it would not be drawn at all.
+      const foot =
+        !boxed(node) && kids.some(unwiredPort) ? UNWIRED_PORT_REACH + CONTAINER_PAD / 2 : CONTAINER_PAD;
       // A container's label sits above its children, so the top padding is its height.
       out.layoutOptions = {
         ...options,
@@ -198,9 +224,11 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
               "elk.aspectRatio": `${PACK_ASPECT_RATIO}`,
             }
           : {}),
-        "elk.padding": `[top=${label.height},left=${CONTAINER_PAD},bottom=${CONTAINER_PAD},right=${CONTAINER_PAD}]`,
+        "elk.padding": turn
+          ? `[top=${CONTAINER_PAD},left=${label.height},bottom=${CONTAINER_PAD},right=${foot}]`
+          : `[top=${label.height},left=${CONTAINER_PAD},bottom=${foot},right=${CONTAINER_PAD}]`,
         "elk.nodeSize.constraints": "MINIMUM_SIZE",
-        "elk.nodeSize.minimum": `(${size.width},${size.height})`,
+        "elk.nodeSize.minimum": `(${least.width},${least.height})`,
       };
     }
     if (ports.length > 0) {
@@ -240,8 +268,19 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
   });
   const placed = new Map<string, LayoutGeometry>();
   const ports = new Map<string, { side: Side; offset: number }>();
-  const walk = (node: ElkNode, ox: number, oy: number): void => {
-    for (const child of node.children ?? []) {
+  // walk reads a laid graph back; turn says its coordinates are transposed, as the layered pass's are when down.
+  const walk = (node: ElkNode, ox: number, oy: number, turn: boolean): void => {
+    for (const laidChild of node.children ?? []) {
+      const child = turn
+        ? {
+            ...laidChild,
+            x: laidChild.y,
+            y: laidChild.x,
+            width: laidChild.height,
+            height: laidChild.width,
+            ports: laidChild.ports?.map((port) => ({ ...port, x: port.y, y: port.x, width: port.height, height: port.width })),
+          }
+        : laidChild;
       const x = ox + (child.x ?? 0);
       const y = oy + (child.y ?? 0);
       const geometry: LayoutGeometry = {
@@ -291,10 +330,11 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
             : 0.5;
         ports.set(port.id, { side: nearest.side, offset });
       }
-      walk(packed.get(child.id) ?? child, x, y);
+      const alone = packed.get(child.id);
+      walk(alone ?? child, x, y, turn && alone === undefined);
     }
   };
-  walk(laid, 0, 0);
+  walk(laid, 0, 0, down);
   const routes = new Map<number, RenderPoint[]>();
   for (const edge of laid.edges ?? []) {
     const index = Number(edge.id.slice(1));
@@ -313,8 +353,8 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
       routes.set(
         index,
         points.map((point) => ({
-          x: snap(point.x + MARGIN),
-          y: snap(point.y + MARGIN),
+          x: snap((down ? point.y : point.x) + MARGIN),
+          y: snap((down ? point.x : point.y) + MARGIN),
         })),
       );
     }
@@ -364,6 +404,7 @@ function reconcile(
     shiftRoutes(routes, result.edges!, inside, dx, dy);
   }
   const names = simpleNames(result.nodes ?? []);
+  const memberships = featureMemberships(result);
   for (const node of nodes
     .filter(
       (n) =>
@@ -379,7 +420,7 @@ function reconcile(
     }
     const geometry = placed.get(node.id)!;
     const header =
-      headerSize(shapeOfNode(node), labelLines(node, result.shown, names));
+      headerSize(shapeOfNode(node), labelLines(node, result.shown, names, memberships.get(node.id)));
     let left = geometry.x;
     let top = geometry.y;
     let right = geometry.x + (geometry.width ?? 0);
@@ -471,10 +512,10 @@ function shiftRoutes(
 
 // spacingOptions is shared by the root and every compound node so nested
 // layers have the same direction, edge routing, and label-friendly gaps.
-function spacingOptions(kind: string): Record<string, string> {
+function spacingOptions(): Record<string, string> {
   return {
     "elk.edgeRouting": "ORTHOGONAL",
-    "elk.direction": kind === "tree" || kind === "action" ? "DOWN" : "RIGHT",
+    "elk.direction": "RIGHT",
     // Siblings in a layer keep the model's declaration order (seeded through the input positions)
     // rather than whatever crossing minimization settles on, so a diagram reads as the model is written.
     "elk.layered.crossingMinimization.strategy": "INTERACTIVE",

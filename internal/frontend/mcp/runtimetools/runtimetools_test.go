@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -135,7 +136,12 @@ func newService(t *testing.T, unavailable ...string) *sysmlgrpc.Service {
 // workspace root as demo.sysml, and returns the connected client.
 func attach(t *testing.T, svc *sysmlgrpc.Service) *harness {
 	t.Helper()
-	root := t.TempDir()
+	return attachAt(t, svc, t.TempDir())
+}
+
+// attachAt is attach over the workspace root given, an existing directory.
+func attachAt(t *testing.T, svc *sysmlgrpc.Service, root string) *harness {
+	t.Helper()
 	if err := os.WriteFile(filepath.Join(root, "demo.sysml"), []byte(demoModel), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -300,7 +306,7 @@ func TestEveryToolTakingAModelTakesPathsAndSources(t *testing.T) {
 		t.Errorf("%d tools take a model, want the model tools: %v", modelTools, names)
 	}
 	slices.Sort(names)
-	want := []string{"apply_edits", "check_behavior", "compare_results", "convert", "diagnostics", "element_properties", "evaluate", "evaluate_calc", "execute_action", "execute_state", "explain_diagnostic", "export_graphs", "import_data", "instance_paths", "instantiate", "list_engines", "migrate", "parse", "query", "record_run", "render_model_document", "render_model_view", "run_analysis", "run_document_query", "run_runs", "run_sweep", "self_check", "server_info", "symbol", "validate_instance", "verify_constraint", "verify_requirement", "verify_satisfaction"}
+	want := []string{"apply_edits", "check_behavior", "compare_results", "convert", "diagnostics", "element_properties", "evaluate", "evaluate_calc", "execute_action", "execute_state", "explain_diagnostic", "export_graphs", "get_instance", "import_data", "import_model_diagram", "instance_paths", "instantiate", "list_engines", "migrate", "parse", "query", "record_run", "reference_lookup", "reference_releases", "reference_search", "render_model_document", "render_model_view", "run_analysis", "run_document_query", "run_runs", "run_sweep", "self_check", "server_info", "symbol", "validate_instance", "verify_constraint", "verify_requirement", "verify_satisfaction"}
 	if !slices.Equal(names, want) {
 		t.Errorf("tools = %v, want %v", names, want)
 	}
@@ -429,6 +435,45 @@ func TestEvaluateSpellsTheValueAndTheError(t *testing.T) {
 	if resp.GetResult().GetRealValue() != 1200.0 {
 		t.Errorf("sedan.mass = %v\n%s", resp.GetResult(), out)
 	}
+	for system, want := range map[string]string{"": "USCustomaryUnits::'in'", "si": "SI::m", "us-customary": "USCustomaryUnits::ft"} {
+		resp.Reset()
+		args := map[string]any{"modelHash": hash, "expression": "1 [USCustomaryUnits::'in'] + 25.4 [SI::mm]"}
+		if system != "" {
+			args["unitSystem"] = system
+		}
+		_, out = h.ok("evaluate", args, &resp)
+		if got := resp.GetResult().GetQuantity().GetUnit(); got != want || resp.GetUnitSystem() != system {
+			t.Errorf("unitSystem %q: a sum in %s under %q, want %s\n%s", system, got, resp.GetUnitSystem(), want, out)
+		}
+	}
+	if msg := h.fails("evaluate", map[string]any{"modelHash": hash, "expression": "1", "unitSystem": "imperial"}); !strings.Contains(msg, "INVALID_ARGUMENT") {
+		t.Errorf("evaluate under an unknown unit system: %s", msg)
+	}
+	// The calc, action and analysis tools carry unitSystem to their RPCs as evaluate does.
+	units := []map[string]any{{"path": "units.sysml", "text": `package U {
+		private import SI::*;
+		private import USCustomaryUnits::*;
+		calc def Reach { 1 ['in'] + 25.4 [mm] }
+		action def Stretch { out total = 1 ['in'] + 25.4 [mm]; }
+		part thing;
+		analysis def Span { subject s; return total = 1 ['in'] + 25.4 [mm]; }
+	}`}}
+	var calc pb.EvaluateCalcResponse
+	_, out = h.ok("evaluate_calc", map[string]any{"sources": units, "symbolId": "U::Reach", "unitSystem": "si"}, &calc)
+	if calc.GetUnitSystem() != "si" || !strings.Contains(out, "[SI::m]") {
+		t.Errorf("evaluate_calc under si names %q:\n%s", calc.GetUnitSystem(), out)
+	}
+	var action pb.ExecuteActionResponse
+	_, out = h.ok("execute_action", map[string]any{"sources": units, "actionSymbolId": "U::Stretch", "unitSystem": "us-customary"}, &action)
+	if action.GetUnitSystem() != "us-customary" || !strings.Contains(out, "[USCustomaryUnits::ft]") {
+		t.Errorf("execute_action under us-customary names %q:\n%s", action.GetUnitSystem(), out)
+	}
+	var analysis pb.RunAnalysisResponse
+	_, out = h.ok("run_analysis", map[string]any{"sources": units, "symbolId": "U::Span", "subjectSymbolId": "U::thing", "unitSystem": "si"}, &analysis)
+	if analysis.GetUnitSystem() != "si" || !strings.Contains(out, "[SI::m]") {
+		t.Errorf("run_analysis under si names %q:\n%s", analysis.GetUnitSystem(), out)
+	}
+	resp.Reset()
 	_, out = h.ok("evaluate", map[string]any{"modelHash": hash, "expression": "nothing + 1"}, &resp)
 	if resp.GetError() == "" || !strings.HasPrefix(out, "error: ") {
 		t.Errorf("an unresolved name evaluated: %v\n%s", resp.GetResult(), out)
@@ -455,6 +500,33 @@ func TestInstantiateReportsTheObject(t *testing.T) {
 	}
 	if !strings.Contains(out, "mass = 1200") {
 		t.Errorf("text lacks the mass:\n%s", out)
+	}
+}
+
+func TestGetInstanceFetchesAHeldObject(t *testing.T) {
+	h := attach(t, newService(t))
+	hash := h.parse()
+	var made pb.InstantiateResponse
+	h.ok("instantiate", map[string]any{"modelHash": hash, "symbolId": "Demo::sedan"}, &made)
+	id := made.GetInstance().GetId()
+	for name, object := range map[string]map[string]any{
+		"by id":   {"instanceId": fmt.Sprint(id)},
+		"by path": {"path": "Demo::sedan"},
+	} {
+		var resp pb.GetInstanceResponse
+		_, out := h.ok("get_instance", map[string]any{"modelHash": hash, "object": object}, &resp)
+		if resp.GetInstance().GetId() != id || len(resp.GetInstances()) != len(made.GetInstances()) {
+			t.Errorf("%s: fetched #%d with %d instances, instantiated #%d with %d", name, resp.GetInstance().GetId(), len(resp.GetInstances()), id, len(made.GetInstances()))
+		}
+		if !strings.Contains(out, "mass = 1200") {
+			t.Errorf("%s: text lacks the mass:\n%s", name, out)
+		}
+	}
+	if msg := h.fails("get_instance", map[string]any{"modelHash": hash, "object": map[string]any{"instanceId": "999"}}); !strings.Contains(msg, "NOT_FOUND") {
+		t.Errorf("an id nothing holds: %s", msg)
+	}
+	if msg := h.fails("get_instance", map[string]any{"modelHash": hash}); !strings.Contains(msg, "INVALID_ARGUMENT") {
+		t.Errorf("no object: %s", msg)
 	}
 }
 
@@ -995,6 +1067,7 @@ func TestAnUnknownModelHashIsNotFound(t *testing.T) {
 		"export_graphs":         {"subject": "Demo::Lamp"},
 		"convert":               {"toFormat": "ttl"},
 		"apply_edits":           {"operations": []any{map[string]any{"setValue": map[string]any{"target": "x", "value": "1"}}}},
+		"import_model_diagram":  {"content": "<mxfile/>"},
 		"import_data":           {"imports": []any{map[string]any{"name": "d.csv", "content": "element,x\n"}}},
 		"compare_results":       {"results": `{"source":"t","configurations":[]}`},
 	} {

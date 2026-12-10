@@ -78,6 +78,9 @@ func (m *Model) ReferencedFeatureChain(sym *symbols.Symbol) ([]*symbols.Symbol, 
 	if m == nil || sym == nil {
 		return nil, nil
 	}
+	if _, minted := symbols.ImpliedConnectorEndIndex(sym); minted {
+		return m.mintedEndReference(sym)
+	}
 	var written ast.Node
 	if !sym.Recorded() {
 		written = referenceSubsettingTarget(sym)
@@ -89,6 +92,36 @@ func (m *Model) ReferencedFeatureChain(sym *symbols.Symbol) ([]*symbols.Symbol, 
 		return []*symbols.Symbol{target}, written
 	}
 	return nil, written
+}
+
+// mintedEndReference is ReferencedFeatureChain for an end a flow or a succession mints: what precedes the last
+// feature a flow end names (SysML.xtext FlowEndSubsetting), the feature a succession end relates, written or implied.
+func (m *Model) mintedEndReference(end *symbols.Symbol) ([]*symbols.Symbol, ast.Node) {
+	if flow, usage, i := flowEndOwner(end); flow != nil {
+		chained, ok := ast.EndTarget(flowEndNode(usage, i)).(*ast.FeatureChainExpr)
+		if !ok {
+			return nil, nil
+		}
+		return m.attachmentPath(flow.OwnerScope, chained.Operand), chained.Operand
+	}
+	i, _ := symbols.ImpliedSuccessionEndIndex(end)
+	target, stated := m.successionEndReference(end)
+	var written ast.Node
+	if decl, ok := symbols.ImpliedDeclOf(end); ok && stated {
+		edge, then := decl.Of.(*ast.SuccessionEdge)
+		// The name of a member a `then` declares in place (`then action b;`) is no reference written.
+		if name := successionEndNames(decl.Of)[i]; name != nil && !(then && edge.TargetImplied) {
+			written = name
+			if succession := end.OwnerScope.Owner(); nameHasChain(name) && succession != nil {
+				// A chained end (`then cell.warmStart;`) references each feature of the chain, outermost first.
+				return m.qualifiedSuccessionPath(succession.OwnerScope, name), written
+			}
+		}
+	}
+	if target == nil {
+		return nil, written
+	}
+	return []*symbols.Symbol{target}, written
 }
 
 // referenceSubsettingTarget returns the node naming the feature sym

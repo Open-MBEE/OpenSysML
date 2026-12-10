@@ -19,8 +19,8 @@ func TestEntriesAreWellFormed(t *testing.T) {
 			t.Errorf("%q is registered twice", e.Code)
 		}
 		seen[e.Code] = true
-		if e.Severity != "error" && e.Severity != "warning" {
-			t.Errorf("%s: severity %q is neither error nor warning", e.Code, e.Severity)
+		if !slices.Contains([]string{"error", "warning", "info"}, e.Severity) {
+			t.Errorf("%s: severity %q is none of error, warning and info", e.Code, e.Severity)
 		}
 		if e.Tier.Title() == "" {
 			t.Errorf("%s: tier %q has no title", e.Code, e.Tier)

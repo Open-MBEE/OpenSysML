@@ -288,11 +288,11 @@ func (e *executor) rowMemberValues(
 			return nil, nil
 		}
 	} else {
-		key := path
-		if segments, ok := source.MemberPathSegments(path); ok && len(segments) == 1 {
-			key = segments[0]
+		segment := source.PathName{Name: path}
+		if segments, ok := parsePathSegments(path); ok && len(segments) == 1 {
+			segment = segments[0]
 		}
-		values, present, err := e.propertyValuesBeforeMemberPath(row, key)
+		values, present, _, err := e.segmentValues(row, segment, false)
 		if err != nil {
 			return nil, e.unevaluable(expression, path, row, err)
 		}
@@ -301,8 +301,17 @@ func (e *executor) rowMemberValues(
 			return values, nil
 		}
 		if !isElement {
-			tracker.record(path, pathAbsent)
-			return nil, nil
+			reach := pathAbsent
+			if _, _, isObject := row.Object(); isObject {
+				// An object's member path reads the objects its features hold, as a property does.
+				values, present, _, err = e.propertyPathValuesWithSourceMode(row, path, false)
+				if err != nil {
+					return nil, e.unevaluable(expression, path, row, err)
+				}
+				reach = reachOf(present)
+			}
+			tracker.record(path, reach)
+			return values, nil
 		}
 	}
 	if isElement {
@@ -466,6 +475,11 @@ func (e *executor) reflectiveFeatureValues(
 	}
 	values, ok := e.context.Model.ReflectiveFeatureValues(sym, property)
 	if !ok {
+		if _, declared := e.metaclassPropertyOf(sym, property); declared {
+			if read, ok := e.readProperty(sym, property); ok {
+				return read, nil
+			}
+		}
 		return nil, e.featureError(expression, property, ElementValue(sym))
 	}
 	result := make([]Value, 0, len(values))

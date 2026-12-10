@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
@@ -112,6 +113,8 @@ type run struct {
 	property *Property
 	deadlock *Property
 	// compared tells whose feature each name a Sensitive question compares is, and
+	// asserted names the constraints the action asserts of its own performance.
+	asserted []string
 	// performer names the performing object's attributes, compared absent names.
 	compared  map[string]runtime.FeatureOwner
 	performer []string
@@ -182,7 +185,18 @@ func (r *run) encode() (refusal error, err error) {
 		}
 		r.performer = exec.PerformerAttributes()
 	}
-	encoding, err := Encode(ctx, r.q.Holds.Behavior, exec.Graph(), exec.Held(), r.q.Holds.Inputs, r.moves, r.unroll)
+	asserted := exec.AssertedConstraints()
+	attached, entered, moved := ctx.AttachedAsserted(exec)
+	if entered {
+		return &UnsupportedError{Construct: "asserted constraint of a state",
+			Reason: "a machine the performing object exhibits may enter the state asserting it; the encoding does not carry the machine's states"}, nil
+	}
+	if moved && len(asserted)+len(attached) > 0 {
+		return &UnsupportedError{Construct: "asserted constraint beside a machine",
+			Reason: "a machine the performing object exhibits may take a transition while the constraint is checked; the encoding does not carry the machine's transitions"}, nil
+	}
+	asserted = append(slices.Clip(asserted), attached...)
+	encoding, err := EncodeAsserting(ctx, r.q.Holds.Behavior, exec.Graph(), exec.Held(), r.q.Holds.Inputs, asserted, r.moves, r.unroll)
 	if err != nil {
 		return refusalOf(err)
 	}
@@ -193,11 +207,12 @@ func (r *run) encode() (refusal error, err error) {
 	}
 	r.encoding = encoding
 	r.deadlock = encoding.Deadlock()
-	if len(r.q.Holds.Conditions) == 0 {
+	r.asserted = runtime.AssertedNames(asserted)
+	if len(r.q.Holds.Conditions) == 0 && len(asserted) == 0 {
 		r.property = r.deadlock
 		return nil, nil
 	}
-	property, err := encoding.Conditions(ctx, r.q.Holds.Conditions, r.q.Holds.Scope)
+	property, err := encoding.ConditionsAsserting(ctx, asserted, r.q.Holds.Conditions, r.q.Holds.Scope)
 	if err != nil {
 		return refusalOf(err)
 	}
@@ -402,6 +417,7 @@ func (r *run) result() analysis.Result {
 		result.Bounds = r.bounds(Cut{})
 		result.Inputs = r.inputs(nil)
 		result.Assumptions = r.encoding.Assumptions
+		result.Asserted = r.asserted
 		if r.frees() {
 			result.Question.Free |= analysis.FreeInputs
 		}
@@ -610,7 +626,14 @@ func (r *run) follow(ctx *runtime.Context, w *Witness, expected outcome) (replay
 			}
 		}
 		for _, condition := range r.property.Conditions {
-			if ok, err := exec.Holds(condition, r.q.Holds.Scope); err != nil {
+			scope, asserted := r.property.Asserted[condition]
+			if !asserted {
+				scope = r.q.Holds.Scope
+			}
+			var violation *runtime.ViolationError
+			if ok, err := exec.Holds(condition, scope); asserted && err != nil && !errors.As(err, &violation) {
+				continue
+			} else if err != nil {
 				return r.reached(ctx, limit, expected, step, err, disagree)
 			} else if !ok {
 				return disagree("the interpreter reports %s neither holding nor violated at step %d", condition.Name, step)

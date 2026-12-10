@@ -34,7 +34,7 @@ digraph "MixedMemberships::memberships" {
         "n18" [style="rounded,filled", label=<<font point-size="10"><i>«attribute»</i></font><br/><b>pressure</b>>];
         "n11" [style="rounded,filled", label=<<font point-size="10"><i>«port»</i></font><br/><b>outlet</b>>];
         "n12" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>impeller</b>>];
-        "n13" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>spare</b>>];
+        "n13" [style="rounded,filled", label=<<font point-size="10"><i>«ref part»</i></font><br/><b>spare</b>>];
         "n19" [style="rounded,filled", label=<<font point-size="10"><i>«action»</i></font><br/><b>prime</b><br/>declares no nodes>];
         "n20" [style="rounded,filled", label=<<font point-size="10"><i>«state»</i></font><br/><b>armed</b><br/>declares no states>];
         "n14" [label=<<font point-size="10"><i>«part def»</i></font><br/><b>Seal</b>>];

@@ -28,6 +28,8 @@ type impliedBinding struct {
 	initial *symbols.Symbol
 	// owned marks a connector its owner owns as a feature, which features it (SysML Table 33).
 	owned bool
+	// constraint is the semantic constraint that requires the connector.
+	constraint ImpliedConstraint
 }
 
 // impliedChain is a feature chain an implied relationship owns, with the features it chains.
@@ -75,9 +77,9 @@ func (m *Model) impliedBindingsOf(owner *symbols.Symbol) []*impliedBinding {
 	}
 	m.resolver.Enter()
 	var out []*impliedBinding
-	bind := func(source, target *symbols.Symbol, chained ...*symbols.Symbol) *impliedBinding {
+	bind := func(constraint ImpliedConstraint, source, target *symbols.Symbol, chained ...*symbols.Symbol) *impliedBinding {
 		connector := inclusionElement(owner, symbols.InclusionBindingConnector, len(out))
-		binding := &impliedBinding{connector: connector}
+		binding := &impliedBinding{connector: connector, constraint: constraint}
 		for i := range binding.ends {
 			binding.ends[i] = inclusionElement(connector, symbols.InclusionConnectorEnd, i)
 		}
@@ -90,7 +92,7 @@ func (m *Model) impliedBindingsOf(owner *symbols.Symbol) []*impliedBinding {
 	}
 	if value, result := m.boundValue(owner); value != nil && result != nil {
 		// checkFeatureValueBindingConnector: between the feature and its value's result, reached through the value.
-		binding := bind(nil, owner, value, result)
+		binding := bind(ImpliedConstraint{Specification: KerML, Name: "checkFeatureValueBindingConnector"}, nil, owner, value, result)
 		binding.valued = owner
 		if _, _, isInitial, _ := featureValueOf(owner); isInitial && owner.Expr == nil {
 			// The binding of an initial value holds at the start of the featuring occurrence: that.startShot.
@@ -102,36 +104,40 @@ func (m *Model) impliedBindingsOf(owner *symbols.Symbol) []*impliedBinding {
 	}
 	if result := m.ExpressionResult(owner); result != nil && len(m.invocationBehaviors(owner)) > 0 {
 		// checkInvocationExpressionBehaviorBindingConnector: between the invocation itself and its result.
-		bind(owner, result)
+		bind(ImpliedConstraint{Specification: KerML, Name: "checkInvocationExpressionBehaviorBindingConnector"}, owner, result)
 	}
 	if isExpressionSymbol(owner) && expressionElementMetaclassName(owner) == "FeatureReferenceExpression" {
 		// checkFeatureReferenceExpressionBindingConnector: between the referent and the result.
 		referents := m.expressionReferencedElements(owner, "referent")
 		if result := m.ExpressionResult(owner); result != nil && len(referents) == 1 && referents[0] != nil {
-			bind(referents[0], result)
+			bind(ImpliedConstraint{Specification: KerML, Name: "checkFeatureReferenceExpressionBindingConnector"}, referents[0], result)
 		}
 	}
 	if expr := m.ownedResultExpression(owner); expr != nil {
 		// checkFunctionResultBindingConnector, checkExpressionResultBindingConnector: from the result
 		// of the result expression to the result parameter.
 		if source, target := m.resultOf(expr), m.ResultParameterOf(owner); source != nil && target != nil {
-			bind(source, target)
+			constraint := ImpliedConstraint{Specification: KerML, Name: "checkFunctionResultBindingConnector"}
+			if m.reflectiveMetaclassConforms(owner, "Expression") {
+				constraint.Name = "checkExpressionResultBindingConnector"
+			}
+			bind(constraint, source, target)
 		}
 	}
 	if parts := m.transitionPartsOf(owner); parts != nil {
 		// checkTransitionUsageSuccessionBindingConnector: between the succession and the transitionLink.
 		if parts.succession != nil && parts.transitionLink != nil {
-			bind(parts.succession, parts.transitionLink)
+			bind(ImpliedConstraint{Specification: SysML, Name: "checkTransitionUsageSuccessionBindingConnector"}, parts.succession, parts.transitionLink)
 		}
 		// checkTransitionUsageSourceBindingConnector: between the source and the first input parameter.
 		if source := m.transitionSource(owner, parts); source != nil && len(parts.linkParameters) > 0 {
-			bind(source, parts.linkParameters[0])
+			bind(ImpliedConstraint{Specification: SysML, Name: "checkTransitionUsageSourceBindingConnector"}, source, parts.linkParameters[0])
 		}
 	}
 	if receiver, invocation, parameter := m.triggerReceiverBinding(owner); receiver != nil {
 		// checkAcceptActionUsageReceiverBindingConnector: between the receiver and the receiver
 		// parameter of the trigger invocation, reached through the invocation.
-		binding := bind(receiver, nil)
+		binding := bind(ImpliedConstraint{Specification: SysML, Name: "checkAcceptActionUsageReceiverBindingConnector"}, receiver, nil)
 		binding.owned = true
 		binding.related[1] = m.heldChain(binding.ends[1], []*symbols.Symbol{invocation, parameter})
 	}
@@ -181,7 +187,7 @@ func (m *Model) triggerReceiverBinding(owner *symbols.Symbol) (receiver, invocat
 		// of the accepter it subsets (checkAcceptActionUsageTriggerActionSpecialization).
 		inheriting := owner
 		if owner.Expr != nil {
-			inheriting = m.libSymbol("Actions::TransitionAction::accepter")
+			inheriting = m.libSymbol(TransitionAccepterFQN)
 		}
 		receiver = m.inheritedReceiver(inheriting)
 	}
@@ -512,7 +518,7 @@ func (m *Model) impliedSuccessionSourceEnd(end *symbols.Symbol) *symbols.Symbol 
 			return source
 		}
 	case symbols.ImpliedSuccessionSourceEnd:
-		// checkConnectorEndReferenceSubsetting: the EmptySourceEndMember of a `then` refers to what precedes it.
+		// SysML 7.17.4: the EmptySourceEndMember of a `then` refers to the occurrence usage before it.
 		if target, stated := m.successionEndReference(end); !stated {
 			return target
 		}

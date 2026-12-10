@@ -14,12 +14,12 @@ and distribution.
 | Node/TypeScript, `@openmbee/opensysml` | Connect, Node or browser | npm, with per-platform service packages | [Node API](../reference/node-api.md) |
 | Java, `org.openmbee:opensysml` | Connect over the JDK HTTP client | Maven Central, at the core's version | [Java API](../reference/java-api.md) |
 | Rust, `opensysml` | Blocking Connect client | crates.io | [Rust API](../reference/rust-api.md) |
-| .NET, `OpenMBEE.OpenSysML` | gRPC by default, or Connect with protobuf or JSON | Checkout `ProjectReference`; not on NuGet | [.NET API](../reference/dotnet-api.md) |
+| .NET, `OpenMBEE.OpenSysML` | gRPC by default, or Connect with protobuf or JSON | NuGet, with per-platform service packages | [.NET API](../reference/dotnet-api.md) |
 | Julia, `OpenSysML` | Connect-JSON over `HTTP.jl` | Checkout; not in Julia General | [Julia API](../reference/julia-api.md) |
 | MATLAB, `+opensysml` | Connect-JSON over MATLAB HTTP or Octave `curl` | Source files added to the path | [MATLAB API](../reference/matlab-api.md) |
 
-The Python, Node and Rust packages are published to their language registries. Java is installed
-from a checkout; .NET is referenced from a checkout; Julia is developed from a checkout; MATLAB is
+The Python, Node, Rust and .NET packages are published to their language registries. Java is installed
+from a checkout; Julia is developed from a checkout; MATLAB is
 source distributed. The
 [client-library reference](../reference/clients.md) explains how to choose among them and what each
 surface covers.
@@ -89,11 +89,12 @@ package Demo {
 
     ```xml
     <ItemGroup>
-      <ProjectReference Include="path/to/OpenSysML/client/dotnet/src/OpenMBEE.OpenSysML/OpenMBEE.OpenSysML.csproj" />
+      <PackageReference Include="OpenMBEE.OpenSysML" Version="X.Y.Z" />
+      <PackageReference Include="OpenMBEE.OpenSysML.Service" Version="X.Y.Z" />
     </ItemGroup>
     ```
 
-    .NET 10, from a checkout; the client is not on NuGet.
+    .NET 10. The second package carries `sysml-grpc`; without it the client downloads the release.
 
 === "Julia"
 
@@ -261,9 +262,9 @@ Node `model.elementProperties`, Java `ElementProperties`, Rust `element_properti
 call before it is sent when the service does not advertise the capability. The WASM build serves
 neither it nor `Convert`.
 
-A model of several documents is read one document at a time: a document with a syntax error, or one
-declaring a top-level name an earlier document already declares, is left out instead of refusing
-every element. The answer lists the documents left out and why (Go `ExcludedDocuments`, Python
+A model of several documents is read one document at a time: a document with a syntax error, one
+the element form cannot write, or one declaring an element an earlier document already declares, is
+left out instead of refusing every element. The answer lists the documents left out and why (Go `ExcludedDocuments`, Python
 `excluded_documents`, Node `excludedDocuments`, Java `excludedDocuments()`, Rust and Julia
 `excluded_documents`, MATLAB `excludedDocuments`), and only a read of an element of such a document
 fails, with that document's error.

@@ -1774,7 +1774,7 @@ func (e *EvalContext) buildConstructedMessage(scope *symbols.Scope, constructor 
 	msg, inst, err := e.constructObject(func() (Message, error) {
 		return e.buildTypedMessage(scope, signal.Name, signal, target,
 			messageArgs{typeRef: constructor.Type, args: e.operandsIn(constructor.Args, constructor.NamedArgs)})
-	}, "send new "+signal.Name)
+	}, "send new "+signal.Name, true)
 	if err != nil {
 		return Message{}, err
 	}
@@ -1794,12 +1794,17 @@ func (e *EvalContext) evalConstructor(x lowered) (Value, error) {
 	if err := e.checkConstructorArity(typ, len(args.positional), what); err != nil {
 		return Value{}, err
 	}
+	// The object a usage's or feature's whole value constructs starts once that holds it.
+	held := e.ctx.heldConstruction != nil && e.ctx.heldConstruction.expr == constructor
 	_, inst, err := e.constructObject(func() (Message, error) {
 		return e.buildTypedMessage(e.scope, typ.Name, typ, "",
 			messageArgs{typeRef: constructor.Type, args: args, written: what})
-	}, what)
+	}, what, !held)
 	if err != nil {
 		return Value{}, err
+	}
+	if held {
+		e.ctx.heldConstruction.object = inst
 	}
 	e.ctx.noteConstructed(inst)
 	return e.ctx.objectValue(inst)
@@ -1809,7 +1814,8 @@ func (e *EvalContext) evalConstructor(x lowered) (Value, error) {
 // whose life begins here and that performs T's behaviors. A construction that fails at any
 // step — an argument, the materialization, a behavior's start — leaves nothing: the objects
 // its arguments made, the values written and the messages sent along the way are rolled back.
-func (e *EvalContext) constructObject(build func() (Message, error), what string) (Message, *Instance, error) {
+// With start false the behaviors are left for the caller to start once the object is held.
+func (e *EvalContext) constructObject(build func() (Message, error), what string, start bool) (Message, *Instance, error) {
 	ctx := e.ctx
 	commit, rollback := ctx.beginJournal()
 	msg, err := build()
@@ -1827,9 +1833,11 @@ func (e *EvalContext) constructObject(build func() (Message, error), what string
 		return Message{}, nil, fmt.Errorf("%s: %w", what, err)
 	}
 	inst := ctx.instances[value.Instance]
-	if err := ctx.startClassifierBehaviors(inst, len(ctx.created)); err != nil {
-		rollback()
-		return Message{}, nil, fmt.Errorf("%s: %w", what, err)
+	if start {
+		if err := ctx.startClassifierBehaviors(inst, len(ctx.created)); err != nil {
+			rollback()
+			return Message{}, nil, fmt.Errorf("%s: %w", what, err)
+		}
 	}
 	commit()
 	return msg, inst, nil

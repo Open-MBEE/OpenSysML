@@ -86,6 +86,11 @@ func (a *ConnectAdapter) Instantiate(ctx context.Context, req *connect.Request[p
 	return connectCall(ctx, req, a.svc.Instantiate)
 }
 
+// GetInstance answers the graph of an object the service holds.
+func (a *ConnectAdapter) GetInstance(ctx context.Context, req *connect.Request[pb.GetInstanceRequest]) (*connect.Response[pb.GetInstanceResponse], error) {
+	return connectCall(ctx, req, a.svc.GetInstance)
+}
+
 // InstancePaths lists every root-relative path reaching an object.
 func (a *ConnectAdapter) InstancePaths(ctx context.Context, req *connect.Request[pb.InstancePathsRequest]) (*connect.Response[pb.InstancePathsResponse], error) {
 	return connectCall(ctx, req, a.svc.InstancePaths)
@@ -204,6 +209,11 @@ func (a *ConnectAdapter) RenderView(ctx context.Context, req *connect.Request[pb
 // ExportGraphs exports the lowered graph of an action or state machine as graphs:1 JSON.
 func (a *ConnectAdapter) ExportGraphs(ctx context.Context, req *connect.Request[pb.ExportGraphsRequest]) (*connect.Response[pb.ExportGraphsResponse], error) {
 	return connectCall(ctx, req, a.svc.ExportGraphs)
+}
+
+// ImportDiagram imports an edited draw.io file of a view, as `sysml -import-diagram` does.
+func (a *ConnectAdapter) ImportDiagram(ctx context.Context, req *connect.Request[pb.ImportDiagramRequest]) (*connect.Response[pb.ImportDiagramResponse], error) {
+	return connectCall(ctx, req, a.svc.ImportDiagram)
 }
 
 // ImportData sets the feature values data files assign, as `sysml -import` does.

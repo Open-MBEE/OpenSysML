@@ -45,6 +45,9 @@ type Property struct {
 	// Conditions are the requirements and constraints asked about, in the order
 	// named; none for deadlock freedom. Several hold together, as one property.
 	Conditions []*symbols.Symbol
+	// Asserted are the Conditions the action asserts of its own performance, each
+	// with the scope it resolves in; one that cannot be evaluated is not violated.
+	Asserted map[*symbols.Symbol]*symbols.Scope
 	// Name is the property as a verdict names it.
 	Name string
 	// Violated[i] holds when state i violates the property: a required
@@ -75,31 +78,55 @@ func (e *Encoding) Deadlock() *Property {
 // violates it, one where any cannot be evaluated leaves it undefined; one reading
 // a feature the action does not carry is refused. An empty set is refused as no condition.
 func (e *Encoding) Conditions(ctx *runtime.Context, syms []*symbols.Symbol, scope *symbols.Scope) (*Property, error) {
-	if len(syms) == 0 {
+	return e.ConditionsAsserting(ctx, nil, syms, scope)
+}
+
+// ConditionsAsserting is Conditions with the constraints the action asserts of itself:
+// a state where one is false violates the property, one where it is undefined does not.
+func (e *Encoding) ConditionsAsserting(ctx *runtime.Context, asserted []runtime.Asserted, syms []*symbols.Symbol, scope *symbols.Scope) (*Property, error) {
+	if len(syms) == 0 && len(asserted) == 0 {
 		return nil, fmt.Errorf("%w: no constraint or requirement named", runtime.ErrNotAConstraint)
 	}
-	p := &Property{Violated: make([]*solve.Term, e.Moves+1), Undefined: make([]*solve.Term, e.Moves+1)}
+	p := &Property{Violated: make([]*solve.Term, e.Moves+1), Undefined: make([]*solve.Term, e.Moves+1),
+		Asserted: make(map[*symbols.Symbol]*symbols.Scope, len(asserted))}
 	for i := range p.Violated {
 		p.Violated[i], p.Undefined[i] = solve.BoolTerm(false), solve.BoolTerm(false)
 	}
 	var names []string
-	for i, sym := range syms {
+	add := func(sym *symbols.Symbol, scope *symbols.Scope, asserted bool) error {
 		kind, expr, err := e.condition(ctx, sym, scope)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		switch {
-		case i == 0:
+		case len(p.Conditions) == 0:
 			p.Kind = kind
 		case p.Kind != kind:
 			p.Kind = PropertyConditions
 		}
 		p.Conditions = append(p.Conditions, sym)
-		names = append(names, kind.String()+" "+sym.Name)
+		names = append(names, kind.String()+" "+runtime.SymbolText(sym))
 		for s := 0; s <= e.Moves; s++ {
 			value, defined := e.environment(e.States[s]).evaluate(expr)
 			p.Violated[s] = or(p.Violated[s], and(defined, not(value)))
-			p.Undefined[s] = or(p.Undefined[s], not(defined))
+			if !asserted {
+				p.Undefined[s] = or(p.Undefined[s], not(defined))
+			}
+		}
+		return nil
+	}
+	for _, a := range asserted {
+		if slices.Contains(syms, a.Symbol) {
+			continue
+		}
+		p.Asserted[a.Symbol] = a.Scope
+		if err := add(a.Symbol, a.Scope, true); err != nil {
+			return nil, err
+		}
+	}
+	for _, sym := range syms {
+		if err := add(sym, scope, false); err != nil {
+			return nil, err
 		}
 	}
 	p.Name = strings.Join(names, " and ")
@@ -142,10 +169,24 @@ func (e *Encoding) condition(ctx *runtime.Context, sym *symbols.Symbol, scope *s
 	if err != nil {
 		return 0, nil, err
 	}
-	if err := e.adopt(translator, expr, kind.String()+" "+sym.Name); err != nil {
+	if err := e.adopt(translator, expr, kind.String()+" "+sym.Name, boundParameters(ctx, sym), false); err != nil {
 		return 0, nil, err
 	}
 	return kind, expr, nil
+}
+
+// carryAsserted makes features of the attributes of the performing object that an asserted
+// constraint reads; what it cannot translate is refused where the property is built.
+func (e *Encoding) carryAsserted(a runtime.Asserted) {
+	translator, err := solve.NewTranslator(e.ctx, solve.Subject{Kind: PropertyConstraint.String(), Name: a.Symbol.Name, Symbol: a.Symbol, Negated: runtime.NegatedDecl(a.Symbol)})
+	if err != nil {
+		return
+	}
+	expr, err := translator.Conditions(e.ctx.ConditionsOf(a.Symbol, a.Scope))
+	if err != nil {
+		return
+	}
+	_ = e.adopt(translator, expr, a.Symbol.Name, boundParameters(e.ctx, a.Symbol), true)
 }
 
 // Consistency is satisfiable exactly when some initial state meets the
@@ -154,19 +195,70 @@ func (e *Encoding) Consistency() *solve.Query {
 	return e.query(solve.BoolTerm(true), "an initial state under the assumptions")
 }
 
+// boundParameters are the features of a condition's own that a binding values
+// (`in v = n` on a constraint usage), which read what the binding names.
+func boundParameters(ctx *runtime.Context, sym *symbols.Symbol) map[*symbols.Symbol]runtime.EffectiveFeature {
+	bound := make(map[*symbols.Symbol]runtime.EffectiveFeature)
+	for _, f := range ctx.FeaturesOf(sym) {
+		if f.Symbol != nil && f.DefaultValueID != 0 && f.Binds() {
+			bound[f.Symbol] = f
+		}
+	}
+	return bound
+}
+
 // adopt rewrites a property's reads to the encoding's features and declares the
-// sorts it ranges over, refusing a read of a feature no state carries.
-func (e *Encoding) adopt(translator *solve.Translator, expr *solve.Expression, within string) error {
+// sorts it ranges over: a bound parameter reads its binding, and a read of a
+// feature no state carries is refused, or with carry made a feature when it is an
+// attribute of the performing object, which is all a carrying adoption does.
+func (e *Encoding) adopt(translator *solve.Translator, expr *solve.Expression, within string, bound map[*symbols.Symbol]runtime.EffectiveFeature, carry bool) error {
 	label := nodeLabel(initialOf(e.Flow.Graph))
 	var refused error
-	visit := func(v *solve.Var) *solve.Term {
+	refuse := func(v *solve.Var) {
+		if refused == nil {
+			refused = &UnsupportedError{Node: label, Construct: within,
+				Reason: "it reads " + v.Name + ", a feature the action does not carry; objects and their features are encoded by a later stage"}
+		}
+	}
+	reading := make(map[*symbols.Symbol]bool)
+	reach := reaches{always: make(map[string]bool), tracing: make(map[*solve.Var]bool)}
+	var visit func(v *solve.Var) *solve.Term
+	visit = func(v *solve.Var) *solve.Term {
 		held := e.resolve(v)
+		outer, traced := reach.enter(v, visit)
+		if traced {
+			defer reach.leave(v, outer)
+		}
 		if _, ok := e.features[held.Name]; !ok {
-			if refused == nil {
-				refused = &UnsupportedError{Node: label, Construct: within,
-					Reason: "it reads " + v.Name + ", a feature the action does not carry; objects and their features are encoded by a later stage"}
+			f, binds := bound[v.Symbol]
+			if _, _, owned := e.held.PerformerValue(v.Symbol); carry && !binds && owned {
+				e.features[held.Name], e.canonical[v.Symbol] = held, held
+				return nil
 			}
-			return nil
+			if !binds || reading[v.Symbol] {
+				refuse(v)
+				return nil
+			}
+			value, err := translator.Expression(e.ctx.ExprEntry(f.DefaultValueID), f.DefaultScope(), within)
+			if err != nil {
+				if refused == nil {
+					refused = refusal(label, within, err)
+				}
+				return nil
+			}
+			reading[v.Symbol] = true
+			defer delete(reading, v.Symbol)
+			// The binding is evaluated where the parameter is read: one a short circuit skips need not be defined.
+			for _, d := range value.Defined {
+				if v.Reached != nil {
+					d = solve.Or(solve.Not(v.Reached), d)
+				}
+				expr.Defined = append(expr.Defined, solve.Substitute(d, visit))
+			}
+			return solve.Substitute(value.Term, visit)
+		}
+		if traced {
+			reach.read(held.Name)
 		}
 		if held == v {
 			return nil
@@ -177,9 +269,10 @@ func (e *Encoding) adopt(translator *solve.Translator, expr *solve.Expression, w
 	for i, d := range expr.Defined {
 		expr.Defined[i] = solve.Substitute(d, visit)
 	}
-	if refused != nil {
+	if refused != nil || carry {
 		return refused
 	}
+	expr.Reached = reach.sometimes
 	declared := make(map[string]bool, len(e.Query.Sorts))
 	for _, s := range e.Query.Sorts {
 		declared[s.Name] = true
@@ -192,6 +285,58 @@ func (e *Encoding) adopt(translator *solve.Translator, expr *solve.Expression, w
 	e.Query.Nonlinear = e.Query.Nonlinear || nonlinear([]solve.Assertion{{Term: expr.Term}})
 	e.Query.IntegerDivision = e.Query.IntegerDivision || integerDivision([]solve.Assertion{{Term: expr.Term}})
 	return nil
+}
+
+// reaches collects, per feature a property reads, the condition under which the
+// evaluator reads it: within is that of the bound parameter being read through.
+type reaches struct {
+	always    map[string]bool
+	sometimes map[string]*solve.Term
+	within    *solve.Term
+	tracing   map[*solve.Var]bool
+}
+
+// enter starts the read of v under the condition the evaluator reaches it, answering the
+// one to restore; traced is false for a read met while tracing v's own condition.
+func (r *reaches) enter(v *solve.Var, visit func(*solve.Var) *solve.Term) (outer *solve.Term, traced bool) {
+	if r.tracing[v] {
+		return nil, false
+	}
+	r.tracing[v] = true
+	outer = r.within
+	if v.Reached != nil {
+		reached := solve.Substitute(v.Reached, visit)
+		if outer != nil {
+			reached = and(outer, reached)
+		}
+		r.within = reached
+	}
+	return outer, true
+}
+
+// leave ends the read of v, restoring the condition enter answered as outer.
+func (r *reaches) leave(v *solve.Var, outer *solve.Term) {
+	delete(r.tracing, v)
+	r.within = outer
+}
+
+// read records feature name read under the condition now within, nil for every path.
+func (r *reaches) read(name string) {
+	switch {
+	case r.always[name]:
+	case r.within == nil:
+		r.always[name] = true
+		delete(r.sometimes, name)
+	default:
+		if r.sometimes == nil {
+			r.sometimes = make(map[string]*solve.Term)
+		}
+		if earlier := r.sometimes[name]; earlier != nil {
+			r.sometimes[name] = or(earlier, r.within)
+		} else {
+			r.sometimes[name] = r.within
+		}
+	}
 }
 
 // exact holds when state i is one the interpreter reaches as encoded: no move

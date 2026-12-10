@@ -438,34 +438,40 @@ func (d *decoder) payloadText(el *element) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if len(words) == 0 {
-		rest, err := d.relationshipWords(payload, "", ast.RelTyping)
-		if err != nil {
-			return "", err
-		}
-		if _, valued := d.stringOf(payload, rdf.SysML+pValue); len(typed) != 1 || len(rest) > 0 || valued || flags != "" {
-			return "", &UnsupportedError{
-				What: fmt.Sprintf("the payload <%s>", payload.iri),
-				Note: "a payload with no name is written by its one type alone (SysML-textual-bnf PayloadFeature), so one that states anything else has no notation",
-			}
-		}
+	rest, err := d.relationshipWords(payload, "", ast.RelTyping)
+	if err != nil {
+		return "", err
+	}
+	_, valued := d.stringOf(payload, rdf.SysML+pValue)
+	// `of : Fuel` declares the payload and `of Fuel` only types it; the name does not tell them apart.
+	if len(words) == 0 && len(typed) == 1 && len(rest) == 0 && !valued && flags == "" &&
+		!d.boolOf(payload, rdf.OpenSysML+xDeclaredPayload) {
 		return typed[0] + mult, nil
 	}
-	// A named payload is written `p : T`, the one declared form the notation
-	// reads back as a declaration: `of p` alone, or `of p[1]`, reads as a
-	// payload typed by p (SysML-textual-bnf PayloadFeature).
-	if rest, err := d.relationshipWords(payload, "", ast.RelTyping); err != nil {
-		return "", err
-	} else if len(typed) != 1 || len(rest) > 0 {
+	// `of p` alone, or `of p[1]`, reads as a payload typed by p, and `of` alone as no payload
+	// (SysML-textual-bnf PayloadFeature), so a declaration states a specialization or a value.
+	if len(typed) == 0 && len(rest) == 0 && !valued {
 		return "", &UnsupportedError{
 			What: fmt.Sprintf("the payload <%s>", payload.iri),
-			Note: "a named payload is written `of <name> : <type>`, so one stating no single typing, or another specialization, has no notation that reads back as it",
+			Note: "it states no typing, no other specialization and no value, and a payload written after `of` is declared by one of them",
 		}
 	}
 	mult += flags
-	if _, leads := d.multiplicityPlacement(payload); leads {
-		// `of p[*] ordered : Fuel`: the multiplicity part was written ahead of the typing.
-		words[len(words)-1] += mult
+	// A value with no specialization takes no multiplicity part: `of p [1] = v` is no PayloadFeature.
+	if valued && mult != "" && len(typed) == 0 && len(rest) == 0 {
+		return "", &UnsupportedError{
+			What: fmt.Sprintf("the payload <%s>", payload.iri),
+			Note: "it states a value and a multiplicity or ordering and no specialization, and a payload written after `of` states those only beside a specialization",
+		}
+	}
+	// A multiplicity part written ahead of the specializations follows the name (`of p[*] ordered : Fuel`)
+	// or opens the declaration (`of [1] : Fuel`), as does one with no typing to follow.
+	if placed, leads := d.multiplicityPlacement(payload); mult != "" && (leads || !placed && len(typed) == 0) {
+		if len(words) == 0 {
+			words = append(words, mult)
+		} else {
+			words[len(words)-1] += mult
+		}
 		mult = ""
 	}
 	relationships, err := d.relationshipWords(payload, mult)
@@ -473,10 +479,22 @@ func (d *decoder) payloadText(el *element) (string, error) {
 		return "", err
 	}
 	words = append(words, relationships...)
-	if value, ok := d.stringOf(payload, rdf.SysML+pValue); ok {
+	if valued {
+		value, _ := d.stringOf(payload, rdf.SysML+pValue)
 		words = append(words, d.valueOperator(payload), value)
 	}
 	return strings.Join(words, " "), nil
+}
+
+// declaredPayload reports whether n is the payload a flow declares after `of`, not the one
+// made up to carry the type of `of T`.
+func (e *encoder) declaredPayload(n *ast.Usage) bool {
+	for flow, payload := range e.names.Payloads {
+		if payload == n {
+			return flow.FlowEnds.PayloadDecl == n
+		}
+	}
+	return false
 }
 
 // flowPayload returns the PayloadFeature a flow's head writes after `of`: the
@@ -660,9 +678,20 @@ func (d *decoder) appendEnd(el *element, terms []rdf.Term, term rdf.Term) []rdf.
 	return append(terms, term)
 }
 
-// connectorEndTerms is the ends the connector states as sysml:connectorEnd.
+// connectorEndTerms is the ends the connector states as sysml:connectorEnd. An end the graph
+// does not define and the bundled library does is one the connector inherits (a `message` owns no
+// end of its own, so its effective ends are its type's): the head writes no such end.
 func (d *decoder) connectorEndTerms(el *element) ([]rdf.Term, error) {
-	return d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+pConnectorEnd), nil
+	var ends []rdf.Term
+	for _, end := range d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+pConnectorEnd) {
+		if _, defined := d.byIRI[end.Value]; !defined && end.IsIRI() {
+			if _, inherited := d.libraryElement(end.Value, rdf.LocalName(end.Value)); inherited {
+				continue
+			}
+		}
+		ends = append(ends, end)
+	}
+	return ends, nil
 }
 
 // endMembershipMembers is the members of the connector's EndFeatureMemberships.
@@ -952,14 +981,13 @@ func (d *decoder) standardChainText(chain rdf.Term, in *element) ([]string, erro
 	if err != nil {
 		return nil, err
 	}
-	return d.segmentsText(segments, in)
+	return d.segmentsText(segments, d.chainOperand(chain), in)
 }
 
-// segmentsText spells the segments of a chain as written in in, each resolved
-// from the one before it.
-func (d *decoder) segmentsText(segments []rdf.Term, in *element) ([]string, error) {
+// segmentsText spells the segments of a chain as written in in after operand ("" at a
+// chain's own root), each resolved from the one before it.
+func (d *decoder) segmentsText(segments []rdf.Term, operand string, in *element) ([]string, error) {
 	parts := make([]string, 0, len(segments))
-	operand := ""
 	for _, segment := range segments {
 		if segment.IsLiteral() {
 			parts = append(parts, qualifiedNameText(segment.Value))
@@ -996,7 +1024,7 @@ func (d *decoder) flowEndText(end rdf.Term, in *element) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	parts, err := d.segmentsText(segments, in)
+	parts, err := d.segmentsText(segments, "", in)
 	if err != nil {
 		return "", err
 	}
@@ -1176,15 +1204,20 @@ func (d *decoder) flowEndSegments(end rdf.Term, in *element) ([]rdf.Term, error)
 					}
 				}
 			}
-			if len(endRedefined) != 1 {
+			// A document stating no implied relationship states no redefinition for the name to derive
+			// from: the end then declares none, and the name is the one its implied redefinition gives.
+			derivedAlone := len(endRedefined) == 0 && !d.graph.HasProperty(end, rdf.SysML+pDeclaredName)
+			if len(endRedefined) != 1 && !derivedAlone {
 				return refuse(fmt.Sprintf("its derived name has %d redefined features, and a flow end names exactly one", len(endRedefined)))
 			}
-			redefinedName, err := d.flowEndTargetName(endRedefined[0])
-			if err != nil {
-				return nil, err
-			}
-			if name != redefinedName {
-				return refuse("its derived name does not match the feature it redefines")
+			if !derivedAlone {
+				redefinedName, err := d.flowEndTargetName(endRedefined[0])
+				if err != nil {
+					return nil, err
+				}
+				if name != redefinedName {
+					return refuse("its derived name does not match the feature it redefines")
+				}
 			}
 		}
 	}

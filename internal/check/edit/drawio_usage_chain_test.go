@@ -2,6 +2,7 @@ package edit
 
 import (
 	"errors"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -180,20 +181,37 @@ func TestDrawioInlineImportOfABodyLayoutInEachView(t *testing.T) {
 	}
 }
 
-// TestDrawioInlineImportRefusesAFramedInheritedMemberNoLayoutPlaces moves, inline, a member drawn in the
-// frame of a usage inheriting it, which no Layout places: its body is every usage's, so both are named.
-func TestDrawioInlineImportRefusesAFramedInheritedMemberNoLayoutPlaces(t *testing.T) {
+// TestDrawioInlineImportOfAFramedInheritedMemberNoLayoutPlaces moves, inline, a member drawn in the
+// frame of a usage inheriting it, which no Layout places: one usage's is stated in that usage's body,
+// its own, and of two usages both are named, the body of each being the other node's too.
+func TestDrawioInlineImportOfAFramedInheritedMemberNoLayoutPlaces(t *testing.T) {
 	for _, c := range [][2]string{{"state", "StateTransitionView"}, {"part", "InterconnectionView"}} {
-		for _, usages := range []struct{ decl, want string }{{"a : S;", "P::M::a::x is a member"}, {"a : S; " + c[0] + " b : S;", "P::M::a::x and P::M::b::x are a member"}} {
-			t.Run(c[1], func(t *testing.T) {
-				w := c[0]
-				_, got, err := drawioDrag(t, "\t"+w+" def S { "+w+" x; }\n\t"+w+" def M { "+w+" "+usages.decl+" }\n\tview v : "+c[1]+" { expose M; }\n", "P::S::x", 0, true)
-				var refusal *Error
-				if !errors.As(err, &refusal) || refusal.Failure != FailureReferencedElsewhere || !strings.Contains(refusal.Message, usages.want) {
-					t.Fatalf("got %v, want a refusal saying %q:\n%s", err, usages.want, got)
-				}
-			})
+		w := c[0]
+		model := func(usages string) string {
+			return "\t" + w + " def S { " + w + " x; }\n\t" + w + " def M { " + w + " " + usages + " }\n\tview v : " + c[1] + " { expose M; }\n"
 		}
+		t.Run(c[1]+"/one usage", func(t *testing.T) {
+			at, got, err := drawioDrag(t, model("a : S;"), "P::S::x", 0, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Count(got, "Layout about x {") != 1 || !regexp.MustCompile(`(?s)`+w+` a : S \{.*Layout about x \{[^}]*\}\s*\}`).MatchString(got) {
+				t.Fatalf("want one Layout about x in the body of a:\n%s", got)
+			}
+			_, rendering, options := drawioModel(t, got, "P::v")
+			_, exported := drawioExport(t, rendering, options)
+			cell := drawioFirst(exported, func(c *view.DrawioCell) bool { return c.FQN == "P::S::x" })
+			if cell == nil || cell.Geometry.X != at[0]+40 {
+				t.Fatalf("the member is redrawn at %+v, want x = %v:\n%s", cell, at[0]+40, got)
+			}
+		})
+		t.Run(c[1]+"/two usages", func(t *testing.T) {
+			_, got, err := drawioDrag(t, model("a : S; "+w+" b : S;"), "P::S::x", 0, true)
+			var refusal *Error
+			if want := "P::M::a::x and P::M::b::x are a member"; !errors.As(err, &refusal) || refusal.Failure != FailureReferencedElsewhere || !strings.Contains(refusal.Message, want) {
+				t.Fatalf("got %v, want a refusal saying %q:\n%s", err, want, got)
+			}
+		})
 	}
 }
 

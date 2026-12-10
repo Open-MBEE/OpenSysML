@@ -279,10 +279,8 @@ func TestReflectiveNestedUsagesOfMemberForms(t *testing.T) {
 	}
 }
 
-// A `render rendering child;` declares a composite rendering, so it follows
-// the rendering rules — `subrenderings` under a rendering, the part rules
-// under a view — while `render r;` only references a rendering and subsets
-// nothing.
+// A view's `render` member is composite in both spellings (SysML 8.2.2.6.2 note 1), so under a
+// view it subsets `subparts` (8.3.11 checkPartUsageSubpartSpecialization), under a rendering `subrenderings`.
 func TestImplicitSubsettingsRenderRendering(t *testing.T) {
 	m, root := buildModelWithStdlib(t, `package P {
 		rendering def AsTree;
@@ -296,8 +294,9 @@ func TestImplicitSubsettingsRenderRendering(t *testing.T) {
 	if len(got) != 1 || symbols.FQNOf(got[0]) != "Items::Item::subparts" {
 		t.Errorf("ImplicitSubsettings(child) = %v, want [Items::Item::subparts]", fqns(got))
 	}
-	if got := m.ImplicitSubsettings(nestedSym(t, root, "P::v::asTree")); len(got) != 0 {
-		t.Errorf("ImplicitSubsettings(asTree) = %v, want none for a render reference", fqns(got))
+	got = m.ImplicitSubsettings(nestedSym(t, root, "P::v::asTree"))
+	if len(got) != 1 || symbols.FQNOf(got[0]) != "Items::Item::subparts" {
+		t.Errorf("ImplicitSubsettings(asTree) = %v, want [Items::Item::subparts]", fqns(got))
 	}
 }
 
@@ -321,6 +320,77 @@ func TestImplicitSubsettingsRefStep(t *testing.T) {
 	got = m.ImplicitSubsettings(borrowed)
 	if len(got) != 1 || symbols.FQNOf(got[0]) != "Performances::Performance::enclosedPerformances" {
 		t.Errorf("ImplicitSubsettings(borrowed) = %v, want [Performances::Performance::enclosedPerformances] for a ref step", fqns(got))
+	}
+}
+
+// A step a class owns is neither enclosed by a performance nor owned by an object: the owner is
+// no behavior, step or structure, so only checkStepSpecialization holds of it (KerML 8.3.4.6.3
+// checkStepEnclosedPerformanceSpecialization, checkStepOwnedPerformanceSpecialization).
+func TestImplicitSubsettingsClassOwnedStep(t *testing.T) {
+	m, root := buildModelWithStdlibNamedKind(t, "steps.kerml", source.KindKerML, `package K {
+		behavior Bh { step enc : Bh; }
+		class C { composite step st : Bh; step loose : Bh; }
+	}`)
+	for _, name := range []string{"K::C::st", "K::C::loose"} {
+		if got := m.ImplicitSubsettings(nestedSym(t, root, name)); len(got) != 0 {
+			t.Errorf("ImplicitSubsettings(%s) = %v, want none for a step a class owns", name, fqns(got))
+		}
+	}
+	got := m.ImplicitSubsettings(nestedSym(t, root, "K::Bh::enc"))
+	if len(got) != 1 || symbols.FQNOf(got[0]) != "Performances::Performance::enclosedPerformances" {
+		t.Errorf("ImplicitSubsettings(K::Bh::enc) = %v, want [Performances::Performance::enclosedPerformances]", fqns(got))
+	}
+}
+
+// A state's `entry`, `do` and `exit` actions are perform action usages, so referential: the state
+// encloses them, and none is its subaction or subperformance, the library's own included.
+func TestImplicitSubsettingsStateActions(t *testing.T) {
+	m, root := buildModelWithStdlib(t, `package P {
+		state def S {
+			entry action en;
+			do action during;
+			exit action ex;
+		}
+	}`)
+	subjects := map[string]*symbols.Symbol{}
+	for _, name := range []string{"en", "during", "ex"} {
+		subjects["P::S::"+name] = nestedSym(t, root, "P::S::"+name)
+	}
+	for _, name := range []string{"entryAction", "doAction", "exitAction"} {
+		subjects["States::StateAction::"+name] = m.symbolByFQN("States::StateAction::" + name)
+	}
+	for name, sym := range subjects {
+		got := m.ImplicitSubsettings(sym)
+		if len(got) != 1 || symbols.FQNOf(got[0]) != "Performances::Performance::enclosedPerformances" {
+			t.Errorf("ImplicitSubsettings(%s) = %v, want [Performances::Performance::enclosedPerformances]", name, fqns(got))
+		}
+	}
+}
+
+// An accept in a state's `entry`, `do` or `exit` role is an accept action usage the state owns, not
+// a perform action usage: it keeps the collection its role names.
+func TestImplicitSubsettingsStateAccepts(t *testing.T) {
+	m, root := buildModelWithStdlib(t, `package P {
+		attribute def Sig;
+		state def S {
+			entry accept Sig;
+			do accept Sig;
+			exit accept Sig;
+		}
+	}`)
+	want := []string{
+		"Performances::Performance::subperformances",
+		"Actions::Action::acceptSubactions",
+		"Performances::Performance::subperformances",
+	}
+	var got []string
+	for _, member := range nestedSym(t, root, "P::S").Scope.Declarations() {
+		if member.Kind == symbols.SymbolAcceptActionUsage {
+			got = append(got, strings.Join(fqns(m.ImplicitSubsettings(member)), ","))
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("implicit subsettings of the entry, do and exit accepts = %v, want %v", got, want)
 	}
 }
 
@@ -615,5 +685,82 @@ func TestImplicitSubsettingCandidatesRequirementRoles(t *testing.T) {
 		if got := ImplicitSubsettingCandidates(tc.u, tc.owner); !slices.Equal(got, tc.want) {
 			t.Errorf("ImplicitSubsettingCandidates(%+v, %+v) = %v, want %v", tc.u, tc.owner, got, tc.want)
 		}
+	}
+}
+
+// A step encloses the steps it owns whatever types it: the constraint reads the owner's metaclass,
+// and a step typed by a class conforms to no performance (KerML 8.3.4.6.3
+// checkStepEnclosedPerformanceSpecialization).
+func TestImplicitSubsettingsStepOwnedStepUnderClassTypedOwner(t *testing.T) {
+	m, root := buildModelWithStdlibNamedKind(t, "steps.kerml", source.KindKerML, `package K {
+		behavior Bh;
+		class C { step viaC : C { step in1 : Bh; } }
+		behavior B2 { step viaC : C { step in1 : Bh; } }
+	}`)
+	for _, name := range []string{"K::C::viaC::in1", "K::B2::viaC::in1"} {
+		got := m.ImplicitSubsettings(nestedSym(t, root, name))
+		if len(got) != 1 || symbols.FQNOf(got[0]) != "Performances::Performance::enclosedPerformances" {
+			t.Errorf("ImplicitSubsettings(%s) = %v, want [Performances::Performance::enclosedPerformances]", name, fqns(got))
+		}
+	}
+	if got := m.ImplicitSubsettings(nestedSym(t, root, "K::C::viaC")); len(got) != 0 {
+		t.Errorf("ImplicitSubsettings(K::C::viaC) = %v, want none for a step a class owns", fqns(got))
+	}
+}
+
+// A step is a performance whatever types it (KerML 8.3.4.6.3 checkStepSpecialization); its type's
+// kind adds a base only where the step's own does not reach it (8.3.3.3.4).
+func TestImpliedBaseFeaturesStepTypedByNonBehavior(t *testing.T) {
+	m, root := buildModelWithStdlibNamedKind(t, "steps.kerml", source.KindKerML, `package K {
+		behavior Bh;
+		struct S;
+		class C {
+			step st : Bh;
+			step viaC : C;
+			step two : C, Bh;
+			composite step cs : S;
+			feature f : C;
+		}
+		step top : C;
+	}`)
+	for name, want := range map[string][]string{
+		"K::C::st":   {"Performances::performances"},
+		"K::C::viaC": {"Performances::performances"},
+		"K::C::two":  {"Performances::performances"},
+		"K::top":     {"Performances::performances"},
+		"K::C::cs":   {"Objects::objects", "Performances::performances"},
+		"K::C::f":    {"Occurrences::occurrences"},
+	} {
+		got := fqns(m.ImpliedBaseFeatures(nestedSym(t, root, name)))
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("ImpliedBaseFeatures(%s) = %v, want %v", name, got, want)
+		}
+	}
+}
+
+// A step typed by a structure encloses the steps it owns as any step does (KerML 8.3.4.6.3
+// checkStepEnclosedPerformanceSpecialization); a structure that is no step does not.
+func TestImplicitSubsettingsStepOwnedStepUnderStructTypedOwner(t *testing.T) {
+	m, root := buildModelWithStdlibNamedKind(t, "steps.kerml", source.KindKerML, `package K {
+		behavior Bh;
+		struct S;
+		behavior B { step vs : S { step x : Bh; composite step y : Bh; } }
+		struct T { step ts : S { step x : Bh; } step loose : Bh; }
+	}`)
+	for _, name := range []string{"K::B::vs::x", "K::T::ts::x"} {
+		got := m.ImplicitSubsettings(nestedSym(t, root, name))
+		if len(got) != 1 || symbols.FQNOf(got[0]) != "Performances::Performance::enclosedPerformances" {
+			t.Errorf("ImplicitSubsettings(%s) = %v, want [Performances::Performance::enclosedPerformances]", name, fqns(got))
+		}
+	}
+	want := []string{"Objects::Object::ownedPerformances", "Performances::Performance::subperformances"}
+	got := fqns(m.ImplicitSubsettings(nestedSym(t, root, "K::B::vs::y")))
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("ImplicitSubsettings(K::B::vs::y) = %v, want %v", got, want)
+	}
+	if got := m.ImplicitSubsettings(nestedSym(t, root, "K::T::loose")); len(got) != 0 {
+		t.Errorf("ImplicitSubsettings(K::T::loose) = %v, want none for a referential step a structure owns", fqns(got))
 	}
 }

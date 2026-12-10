@@ -187,6 +187,10 @@ classdef Model < handle
             result = opensysml.importData(m, imports, varargin{:});
         end
 
+        function result = importDiagram(m, drawio, varargin)
+            result = opensysml.importDiagram(m, drawio, varargin{:});
+        end
+
         function result = compareResults(m, results, varargin)
             result = opensysml.compareResults(m, results, varargin{:});
         end

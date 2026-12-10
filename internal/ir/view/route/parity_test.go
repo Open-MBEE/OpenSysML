@@ -147,7 +147,7 @@ func BenchmarkRouteParityScenes(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		scene := scenes[i%len(scenes)]
 		shapes, edges, bounds := scene.inputs()
-		if _, err := Routes(shapes, edges, bounds); err != nil {
+		if _, err := routeAll(shapes, edges, bounds); err != nil {
 			b.Fatal(err)
 		}
 	}

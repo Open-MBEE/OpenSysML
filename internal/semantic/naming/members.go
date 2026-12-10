@@ -72,7 +72,7 @@ func DeclaredPrefixes(node ast.Node) []*ast.PrefixMetadata {
 	case *ast.RequireMember:
 		return n.Prefixes
 	}
-	return nil
+	return ast.ActionNodePrefixes(node)
 }
 
 // DeclaredNameAndMembers returns the name a declaration introduces and the
@@ -159,13 +159,13 @@ func BehaviorNameAndMembers(node ast.Node) (Name, []ast.Node, bool) {
 	case *ast.FinalNode:
 		return Name{}, nil, true
 	case *ast.ForkNode:
-		return spannedName(n.Name, n.NameSpan), nil, true
+		return spannedName(n.Name, n.NameSpan), n.Members, true
 	case *ast.JoinNode:
-		return spannedName(n.Name, n.NameSpan), nil, true
+		return spannedName(n.Name, n.NameSpan), n.Members, true
 	case *ast.MergeNode:
-		return spannedName(n.Name, n.NameSpan), nil, true
+		return spannedName(n.Name, n.NameSpan), n.Members, true
 	case *ast.DecisionNode:
-		return spannedName(n.Name, n.NameSpan), nil, true
+		return spannedName(n.Name, n.NameSpan), n.Members, true
 	case *ast.ActionExecutionNode:
 		return NameOf(n.Name), nil, true
 	case *ast.WhileLoopActionNode:

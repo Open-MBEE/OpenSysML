@@ -16,6 +16,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/suggest"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // rowKey identifies a row for traversal: an element by identity, an object by
@@ -56,19 +57,36 @@ func sourcesOf(count int, source valueSource) []valueSource {
 	return out
 }
 
-// ownedRows returns the rows a row owns: the members of an element's scope, or
-// the objects an object's features hold.
+// ownedRows returns the rows a row owns: the members of an element's scope and the statement
+// nodes the scope registers no symbol for, or the objects an object's features hold.
 func (e *executor) ownedRows(expression queryplan.Expression, row Value) ([]Value, error) {
 	if _, _, ok := row.Object(); ok {
 		return e.heldObjects(expression, row)
 	}
 	sym, _ := row.Element()
-	if sym.Scope == nil {
-		return nil, nil
+	nodes := e.context.Model.StatementNodes(sym)
+	owned := make([]*symbols.Symbol, 0, len(nodes))
+	scopes := []*symbols.Scope{sym.Scope}
+	if body := semantics.BodyScope(sym); body != sym.Scope {
+		// A node written as its statement keeps its `#` prefixes in its own scope, ahead of its statement's.
+		scopes = append(scopes, body)
 	}
-	members := sym.Scope.AllMembers()
-	out := make([]Value, 0, len(members))
-	for _, member := range members {
+	for _, scope := range scopes {
+		for _, member := range scope.AllMembers() {
+			// A loop shares its scope with its body: the loop owns the variable declared there, the body the rest.
+			if owner := e.context.Model.StatementOwner(member); owner != nil && owner != sym {
+				continue
+			}
+			owned = append(owned, member)
+		}
+	}
+	if len(nodes) > 0 {
+		// A statement node stands where its statement is written among the body's declared members.
+		owned = append(owned, nodes...)
+		sort.SliceStable(owned, func(i, j int) bool { return owned[i].DeclSpan.Offset < owned[j].DeclSpan.Offset })
+	}
+	out := make([]Value, 0, len(owned))
+	for _, member := range owned {
 		out = append(out, ElementValue(member))
 	}
 	return out, nil
@@ -101,13 +119,16 @@ func (e *executor) relationshipsArgument(expression queryplan.Expression) (bool,
 	return e.booleanArgument(expression, "relationships")
 }
 
-// ownerRow returns the row owning a row: the owner of an element's scope, or the
-// object holding an object.
+// ownerRow returns the row owning a row: the statement node owning an element or the owner of
+// its scope, or the object holding an object.
 func (e *executor) ownerRow(row Value) (Value, bool) {
 	if _, _, ok := row.Object(); ok {
 		return e.objectOwner(row)
 	}
 	sym, _ := row.Element()
+	if owner := e.context.Model.StatementOwner(sym); owner != nil {
+		return ElementValue(owner), true
+	}
 	if sym.OwnerScope == nil {
 		return Value{}, false
 	}
@@ -620,6 +641,10 @@ func (e *executor) evaluateWhereFeature(expression queryplan.Expression) (sequen
 // terminalProperty is the name a dotted read finally resolves: the property
 // whose evaluator kind a comparison may defer to the row.
 func terminalProperty(property string) string {
+	// A quoted last name is the name it delimits.
+	if segments, ok := parsePathSegments(property); ok && len(segments) > 0 {
+		return segments[len(segments)-1].Name
+	}
 	if i := strings.LastIndexByte(property, '.'); i >= 0 {
 		return property[i+1:]
 	}
@@ -1379,6 +1404,11 @@ func (e *executor) shadowEvidenceReach(row Value, property string) (values []Val
 }
 
 func (e *executor) propertyReachWithSourceMode(row Value, property string, evidence bool) ([]Value, pathReach, []valueSource, error) {
+	// A quoted name the evaluator answers itself reads the declared feature first.
+	if segments, ok := parsePathSegments(property); ok && len(segments) == 1 && segments[0].Quoted && shadowsEvaluatorProperty(segments[0].Name) {
+		values, present, origins, err := e.quotedSegmentValues(row, segments[0].Name, evidence)
+		return values, reachOf(present), origins, err
+	}
 	values, present, origins, err := e.propertyValuesBeforeMemberPathWithSourceMode(row, property, evidence)
 	if present || err != nil {
 		return values, reachOf(present), origins, err
@@ -1396,11 +1426,12 @@ func (e *executor) propertyReachWithSourceMode(row Value, property string, evide
 	segments, ok := parseMemberPath(property)
 	if ok && len(segments) > 1 {
 		var overflow *memberOverflow
-		values, reach, origins, overflow, err = e.memberPathValuesWithSource(sym, segments)
+		var settled bool
+		values, reach, origins, overflow, settled, err = e.memberPathValuesWithSource(sym, segments, evidence)
 		if err == nil && overflow != nil {
 			err = fmt.Errorf("%s holds %d values, more than its multiplicity admits", property, overflow.count)
 		}
-		if reach == pathPresent || err != nil {
+		if reach == pathPresent || settled || err != nil {
 			return values, reach, origins, err
 		}
 	}
@@ -1411,21 +1442,33 @@ func (e *executor) propertyReachWithSourceMode(row Value, property string, evide
 	return nil, reach, nil, nil
 }
 
+// propertyPathSegments reads a dotted path's segments; a path that is no member path splits at every dot.
+func propertyPathSegments(property string) []source.PathName {
+	if segments, ok := parsePathSegments(property); ok {
+		return segments
+	}
+	var segments []source.PathName
+	for _, name := range strings.Split(property, ".") {
+		segments = append(segments, source.PathName{Name: name})
+	}
+	return segments
+}
+
 // propertyPathValuesWithSourceMode reads a dotted path of properties from an
 // element row: each segment but the last is read as a property holding
 // elements, whose own property the next segment names. A segment absent on
 // every element it is read of makes the path absent on this row.
 func (e *executor) propertyPathValuesWithSourceMode(row Value, property string, evidence bool) ([]Value, bool, []valueSource, error) {
-	segments := strings.Split(property, ".")
+	segments := propertyPathSegments(property)
 	if len(segments) < 2 {
 		return nil, false, nil, nil
 	}
 	for _, segment := range segments {
-		if segment == "" {
+		if segment.Name == "" && !segment.Quoted {
 			return nil, false, nil, nil
 		}
 	}
-	current, reached, err := e.relatedElementsMode(row, segments[:len(segments)-1], evidence)
+	current, reached, err := e.relatedSegmentElements(row, segments[:len(segments)-1], evidence)
 	if !reached || err != nil {
 		return nil, false, nil, err
 	}
@@ -1433,7 +1476,7 @@ func (e *executor) propertyPathValuesWithSourceMode(row Value, property string, 
 	var origins []valueSource
 	present := false
 	for _, value := range current {
-		values, found, sources, err := e.propertyValuesBeforeMemberPathWithSourceMode(value, segments[len(segments)-1], evidence)
+		values, found, sources, err := e.segmentValues(value, segments[len(segments)-1], evidence)
 		if err != nil {
 			return nil, false, nil, err
 		}
@@ -1452,13 +1495,22 @@ func (e *executor) relatedElements(row Value, segments []string) ([]Value, bool,
 	return e.relatedElementsMode(row, segments, false)
 }
 
-func (e *executor) relatedElementsMode(row Value, segments []string, evidence bool) ([]Value, bool, error) {
+func (e *executor) relatedElementsMode(row Value, names []string, evidence bool) ([]Value, bool, error) {
+	segments := make([]source.PathName, len(names))
+	for i, name := range names {
+		segments[i] = source.PathName{Name: name}
+	}
+	return e.relatedSegmentElements(row, segments, evidence)
+}
+
+// relatedSegmentElements follows the segments as relatedElements does, a quoted one read as quotedSegmentValues reads it.
+func (e *executor) relatedSegmentElements(row Value, segments []source.PathName, evidence bool) ([]Value, bool, error) {
 	current := []Value{row}
 	for _, segment := range segments {
 		var next []Value
 		present := false
 		for _, value := range current {
-			values, found, _, err := e.propertyValuesBeforeMemberPathWithSourceMode(value, segment, evidence)
+			values, found, _, err := e.segmentValues(value, segment, evidence)
 			if err != nil {
 				return nil, false, err
 			}
@@ -1501,15 +1553,6 @@ func (e *executor) reflectiveQueryableValues(sym *symbols.Symbol, property strin
 	}
 	values, _, err := e.reflectiveValues(queryplan.Expression{}, sym, property)
 	return values, err
-}
-
-func (e *executor) propertyValuesBeforeMemberPath(row Value, property string) ([]Value, bool, error) {
-	values, present, _, err := e.propertyValuesBeforeMemberPathWithSource(row, property)
-	return values, present, err
-}
-
-func (e *executor) propertyValuesBeforeMemberPathWithSource(row Value, property string) ([]Value, bool, []valueSource, error) {
-	return e.propertyValuesBeforeMemberPathWithSourceMode(row, property, false)
 }
 
 func (e *executor) propertyValuesBeforeMemberPathWithSourceMode(row Value, property string, evidence bool) ([]Value, bool, []valueSource, error) {
@@ -2141,8 +2184,12 @@ func (e *executor) tolerateArgument(expression queryplan.Expression) (bool, erro
 // the frontier; nil for a non-element row or a metamodel property every element answers.
 func (e *executor) missingFeature(expression queryplan.Expression, property string, row Value) *Error {
 	sym, isElement := row.Element()
+	name := property
+	if segments, ok := parsePathSegments(property); ok && len(segments) == 1 {
+		name = segments[0].Name
+	}
 	if !isElement || sym == nil || strings.Contains(property, "::") ||
-		(isQueryableProperty(property) && readsAnnotationProperty(sym, property)) {
+		(isQueryableProperty(name) && readsAnnotationProperty(sym, name)) {
 		// A metadata path names an annotation the element may simply not carry.
 		return nil
 	}

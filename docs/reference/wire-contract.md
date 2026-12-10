@@ -143,7 +143,16 @@ id, under `LOOKUP_KIND_ELEMENT_ID` it is the form's own `@id` or an id `GetSymbo
 a name; the `symbol_lookup_kind` capability advertises the field. With no `lookup`, the legacy
 form, `elementId` is one string for either: the form's own `@id` first,
 then a qualified name, then the positional id of an unnamed member (`Owner::@2`), so here an id
-shadows the declaration spelled like it. `properties` names what to read, and empty reads every property the form carries
+shadows the declaration spelled like it. `includeImplied` reads the model with its implied
+relationships included, as `Convert`'s include-implied form writes it (KerML 1.1 §8.3.2.1): every
+element of the model's own documents then states `isImpliedIncluded` true and owns the relationships the semantic constraints
+imply — the `ownedReferenceSubsetting` of the unwritten source end of a `then` succession or of a
+transition's succession among them (SysML 2.1 §7.17.4, `checkTransitionUsageSuccessionSourceSpecialization`).
+Unset, no element owns an implied relationship and each states `isImpliedIncluded` false: an element
+holds all of them or none, so the two answers are not mixed. A standard-library element is read from
+its own library document's form in either mode, which holds no implied relationship, and states
+`isImpliedIncluded` false. The `element_properties_implied`
+capability advertises the field; a service without it ignores it. `properties` names what to read, and empty reads every property the form carries
 for the element. Each `ElementProperty` carries its `definingClass`, `many` and `derived` from the
 metamodel, its `values` — an `element` (`id`, `qualifiedName`, `metaclass`; the id is accepted back as
 `elementId`, so a client walks the graph), a `stringValue` (an enumeration literal included), a
@@ -212,7 +221,12 @@ element the id was generated for (`symbolId: "Col__V__c_pend0"` answers the pack
 `symbolId: "Owner::@3"` the member declared `'@3'`). An id is a fully qualified name, or the
 positional id an unnamed declaration has in the query API and the export (`Owner::@3` for
 the fourth member of `Owner`, `Owner::@3::wheel` for a named member of it), or an element-form
-`@id`. `childIds` are the
+`@id`. A `first x;` start marker is such an unnamed declaration: it is the Membership of the
+member it starts at, so it answers under its position (`A::@1`) and `A::x` names that member, the
+inherited one for `first start;` (`Actions::Action::start`), which is a name and no element id. The owners of a positional id may be written as the notation quotes them
+(`'HL Requirements'::@2` for `HL Requirements::@2`), except where the lookup kind states an
+element id, which is read exactly as reported: there, and in a document-query element binding,
+the quoted spelling is refused with an error naming the reported id. `childIds` are the
 members the element itself declares under the same ids, named and unnamed alike (a `bind`, a
 `connect`, a `part : P;`, a `@M { … }` or `#M` annotation), each of which `GetSymbol` resolves;
 a member no id reaches, such as a body-local declaration, is not listed. A connection, interface
@@ -255,6 +269,47 @@ conjugation on the way reverses, so a feature declared `out` reads `in` through 
 `~P` (SysML 8.3.12.3). Without it `direction` is the feature's own. An id that names nothing is
 an error. The `symbol_member_direction` capability advertises the field; a service without it
 ignores it.
+The symbol also carries what its declaration writes of itself, under the `symbol_written_facts`
+capability: `shortName`; `ownerId`, the id of `Element::owner`, empty for a document's top-level
+element; `metaclass`, which tells apart what `kind` does not (an `ExhibitStateUsage` is kinded
+`stateUsage`); `isIndividual`, `isComposite`, `isReference` and `isEnd`, each absent where the
+metaclass has no such feature, so `isEnd` marks an end feature whatever its kind; `value`, present
+when the declaration writes a value, with `isDefault` (`default`, else bound), `isInitial` (`:=`) and
+`expressionId`, the value expression's element id; `documentation`, `comments` and
+`textualRepresentations`, the annotating elements the element owns about itself in declaration
+order, each with `id`, `body`, `locale` and `language`; and, on a comment, documentation, textual
+representation or metadata usage, `annotatedElementIds` with `annotating` set, so one that
+annotates nothing is told from an element that is not annotating. A service without the capability
+sends none of them.
+Nothing is derived for a symbol unless the request names it, so a plain read costs what it did.
+`properties` names metamodel properties by specification name (`sourceFeature`, `ownedMember`,
+`entryAction`, `payloadType`, `loopVariable`, `result`); each is answered in the symbol's
+`properties`, in request order, exactly as `GetElementProperties` answers it, including the
+`unsupported` reason of one that cannot be read, and `includeImplied` reads them over the model
+with its implied relationships. `SymbolResponse.excludedDocuments` lists the documents those
+answers leave out. `allSupertypes` asks for `Type::allSupertypes()` in the symbol's
+`allSupertypes`: every direct and indirect supertype, implied ones included, breadth-first. The
+`symbol_derived_reads` capability advertises both; a service without it answers the symbol with
+nothing derived. An element with no qualified name, such as an unnamed succession, is read by the
+id a derived read or `childIds` reports for it, under `LOOKUP_KIND_ELEMENT_ID`.
+A relationship a derived read answers (a `ReferenceSubsetting`, an implied `Redefinition`) and an
+element the element form mints an id for (a loop's body, `Actions__A__w_loopBody`) are in no scope.
+Such an id reads as a symbol under the unspecified lookup or `LOOKUP_KIND_ELEMENT_ID`, with
+`properties` named or not; an implied relationship's id needs `properties` and `includeImplied`,
+and a plain read of it answers `symbol not found`. Only a read that found no symbol looks the id
+up this way, so a read that finds its symbol still derives nothing. An element that has a symbol
+id reading it (`Ok::A`, asked for as `Ok__A`) answers under that id, as its owner's `childIds` list
+it; one that has none answers under the id asked, which reads it again. Its `ownerId` is an id its
+owner reads under. All of this holds also in a model read without one of its documents.
+A standard-library element that has no symbol (an unnamed membership, typing or multiplicity of the
+library) is answered by the id `GetElementProperties` reports for it, under the same two lookups:
+the symbol carries `id`, `metaclass`, `ownerId` (the owner's qualified name, or its element id
+when it has none or when the model declares that name, or the root it lies below, itself), `kind`
+`relationship` for a relationship, and the `properties` named, with no `name`, location or
+`childIds`. Only the element's id is answered this way: a name no lookup reaches (a private member
+of a library element, read with `resolveName`) stays `symbol not found`. Under
+`LOOKUP_KIND_QUALIFIED_NAME` neither kind of id names anything, and a service without
+`symbol_derived_reads` answers `symbol not found` for both.
 Beside the other typed fields (`typeInfo`, `multiplicity`, `specializations`, `attributes`),
 `metadata` is a string map of facts about the declaration, each present only when it holds:
 
@@ -273,6 +328,7 @@ declaration kinds are not merged.
 | `abstract` | `true` | an `abstract` definition or usage, and every variation (a variation is always abstract, SysML v2.1 §7.6.7) |
 | `variation` | `true` | a `variation` definition or usage, and every enumeration definition (SysML v2.1 §8.3: an enumeration is a variation of its values) |
 | `variant` | `true` | a `variant` usage, and every enumerated value of an enumeration definition |
+| `end` | `true` | an end feature (KerML `Feature::isEnd`): an end of a `connect` clause, a body feature declared `end`, an end a succession or a flow owns |
 
 ```console
 $ … /GetSymbol -d '{"modelHash":"…","symbolId":"PLE::EngineChoices"}'
@@ -706,6 +762,20 @@ $ … /Evaluate -d '{"modelHash":"07bfcf7c99b9bc7176279e47f22e7c6deabae0e012fdae
 boolean and testing it for truth is therefore a bug waiting for the arm to be absent: the
 question is "is the `unset` key present", never "is `unset` true".
 
+**`unitSystem`.** `unitSystem` on `EvaluateRequest`, `EvaluateCalcRequest`, `ExecuteActionRequest`
+and `RunAnalysisRequest` names the unit system every computed quantity of the answer is reported
+in, `si` or `us-customary`, as `sysml -unit-system` does (see
+[Choosing a unit system](../guide/05-checking.md#choosing-a-unit-system)); absent or empty, each
+result is in the unit its operation gives, as before the field existed. It is a reporting
+setting: the run evaluates as it does without it and the conversion is made as each value is
+written to the response, so no bare magnitude, verdict or outcome depends on it. The response
+repeats the name in its own `unitSystem`, on a result and on an in-band `error` alike, so a stored
+answer states the system it is reported in; it is absent when none was asked for. The other RPCs
+have no such field and answer in the units their operations give. Any other name is
+`INVALID_ARGUMENT`. The field needs the `unit_system` capability: a service without it
+refuses a request that names a system with `UNIMPLEMENTED` rather than answer in units that
+would read as the system's, and a request that names none is unaffected.
+
 `undetermined` is the engine declining to invent an answer the model does not give: with a
 `subjectSymbolId` the feature is read on the object standing for the subject, and a required
 value that object lacks is `unset`; without one the model alone is asked, `d` is a feature no
@@ -737,6 +807,10 @@ input. A service that does not advertise `undetermined_value` sends the arm as a
   km/h is 5/18 m/s). A client converting between units multiplies by this ratio; a client
   comparing two quantities for the same dimension compares `factors`. The scale is a
   *ratio*, not a decimal — do not read `scaleNum` alone as "the scale".
+- A `unitId` is the unit's identity, compared whole and never parsed: its fully qualified name, or,
+  for a library unit whose qualified name the model declares a unit of its own under, the library
+  unit's element id, since the name then names the model's unit. The two are different base units,
+  to the service as to a client, so a quantity over one does not convert to the other.
 - `valueType` is the fully qualified name of the quantity value type the quantity is held as
   (`ISQThermodynamics::EnergyValue` for one read off `e : ISQ::EnergyValue`), absent for a
   quantity held as none, which every computed one is. A client keeps it and sends it back with
@@ -857,6 +931,9 @@ $ … /Evaluate -d '{"modelHash":"e587…f81e","expression":"F::scaler"}'
   has ended and cannot be reconstructed remotely. It is sent as the unsupported null
   `{"null":"unsupported: function <calcId> closing over a body's bindings"}`, under the `null`
   arm's rule.
+  A calc declared in a behavior body whose own body and defaults name nothing of that
+  behavior (`calc inner :> Unary { in :>> v; return : Real = v * 2.0; }`) closes over
+  nothing, and crosses as the calc it names.
 - The arm is gated by the `function_values` capability (see [Capabilities, and what an absent one does](service-transports.md#capabilities-and-what-an-absent-one-does)).
   A service without it sends every function, at any depth, as
   `{"null":"unsupported: function <calcId>"}` and refuses a request that carries one.
@@ -1347,6 +1424,23 @@ $ … /Instantiate -d '{"modelHash":"5a897a97ae46b32a0ac8c79adaf94d674cdf95d3f75
   object is often a value of several features (a port and the connector end referencing it
   are one object): `reachedBy` is the one path the traversal came by, and `InstancePaths`
   below lists every path.
+- `instances` is the whole graph unless `diagnostics` says otherwise. The traversal stops at
+  1000 instances, eight steps below the root, and at a part whose type an instance on the path
+  to it already has (a `Node` holding a `Node`, which has no last object). What it leaves out
+  stays in its holder's feature value as an `instanceId` that `instances` does not list, and
+  each reason is reported once as a `warning` diagnostic — `code` `graph-object-bound`,
+  `graph-depth-bound` or `graph-recursive-type` — whose message counts the instances left out
+  and names the first eight references to them as a path from the root and the id held there:
+
+  ```json
+  {"severity": "warning", "code": "graph-recursive-type",
+   "message": "graph stops at a recursive type: 1 object not expanded: next -> #2 (a Node within a Node)"}
+  ```
+
+  A response without one of these codes names no id it does not hold, from a service
+  advertising the `graph_cutoff_warnings` capability; one that does not says nothing of a
+  cut, and neither do the `instances` of a verification or analysis response. The request has no
+  field that lifts a bound; the REPL's `%features <object> all json` lifts the first two.
 
 ### `InstancePaths`: every path to one object
 
@@ -1390,6 +1484,34 @@ eight steps ended at an object from which the target is reachable, the response 
 `truncated`. An object no root reaches lists no
 path; an id or name nothing materialized is `NOT_FOUND`, a path through no object
 `INVALID_ARGUMENT`, and a service without the capability `UNIMPLEMENTED`.
+
+### `GetInstance`: one held object, by id or by path
+
+`instances` holds at most 1000 objects, eight levels deep, so a feature value of a larger
+graph can name an `instanceId` that `instances` does not hold. The object is still held by
+the service, and `GetInstance` (capability `instance_fetch`) answers it:
+
+```console
+$ … /GetInstance -d '{"modelHash":"…","object":{"instanceId":"1001"}}'
+$ … /GetInstance -d '{"modelHash":"…","object":{"path":"graphRoot.leaves[1000]"}}'
+```
+
+```json
+{"instance": {"id": "1001", "typeSymbolId": "Leaf", "featureValues": { … }}, "instances": [ … ]}
+```
+
+`object` names the object as `InstancePaths` takes it. The response has the shape of
+`Instantiate`'s: `instance` is the object and `instances` everything reachable from it,
+`instance` included, serialized from that object under the same bounds, so `reachedBy` is
+absent on `instance` and relative to it on the others. Nothing is instantiated: the ids are
+those `Instantiate` answered, and the model's population gains no root. A graph fetched this
+way can be cut in its turn: `diagnostics` then carries the same `graph-*` warnings, naming
+each reference by its path from the fetched object, and it is read on the same way. An id or name nothing materialized
+is `NOT_FOUND`, a request naming no object or a path through no object `INVALID_ARGUMENT`,
+and a service without the capability `UNIMPLEMENTED`. Reading the graph makes the objects it
+reaches that were not yet made; where that would pass the held-objects bound the call is
+`RESOURCE_EXHAUSTED`, an id reserved for an object not yet made included, and none of the
+objects it made stays held.
 
 An error on one feature does not fail the call. `conformance/fixtures/cyclic.sysml` defines
 `a = b + 1.0` and `b = a + 1.0`:
@@ -2359,7 +2481,7 @@ was asked (a failure classified before the run) carries none of the three.
 ```console
 $ … /VerifyConstraint -d '{"modelHash":"9794…8610","symbolId":"Demo::Vehicle::massLight","subjectSymbolId":"Demo::sedan"}'
 {"verdict":{"kind":"constraint", …, "condition":"mass < 100.0","engine":"run","strength":"witnessed",
-  "bounds":[{"name":"steps","limit":"10000000"},{"name":"elements","limit":"1000000"}]}, "instances":[…]}
+  "bounds":[{"name":"steps","limit":"650000"},{"name":"elements","limit":"1000000"}]}, "instances":[…]}
 ```
 
 `limit` is an `int64`, so it arrives as a string in JSON, and `reached` is omitted when false
@@ -2393,7 +2515,9 @@ element, as a reference within one document does, and each document's root eleme
 `sysml`/`kerml` target for such a model is `failed_precondition`. A document with syntax errors is
 reported in `error` and `diagnostics`, as a single document is, and so is an element two documents
 both declare (`package P` in each), which one graph would merge into one. Ids are scope-qualified
-when the documents together declare more than one identity scope. The command line does the same
+when the documents together declare more than one identity scope, and an unnamed root element is
+addressed under its document (`@@a.sysml::@0`, the positional id `GetSymbol` and
+`GetElementProperties` read it by), since every document has a root at `@0`. The command line does the same
 for several files, to a file or standard output: `sysml a.sysml b.sysml -convert api-json`.
 
 `documents`, under the `convert_documents` capability, writes only some documents of such a model:
@@ -2634,8 +2758,8 @@ never an id of another library's element. A WebAssembly build of a command that 
 converter (the browser REPL) carries no index, to stay inside the size its page downloads, and
 answers the same way.
 Pictures are not included; a refused picture contributes its reason to `notices`. An omitted or
-`minimal` `ports` value includes only ports used by rendered connections; `full` includes every
-declared port. The service advertises this method as
+`minimal` `ports` value includes only the ports used by rendered connections and the ports a part
+usage declares itself; `full` adds the ports a part has from its definition. The service advertises this method as
 the `render_view` capability.
 
 A request naming a `form` (`text`, `mermaid`, `markdown`, `dot`, `plantuml`, `d2`, `drawio`, `csv`
@@ -2876,6 +3000,34 @@ holds; unset on a dry run), `diagnostics` and `error`. A request with no `import
 `INVALID_ARGUMENT`; an import the model refuses is answered in band through `error` with `files`,
 `content` and `model_hash` unset and the model unchanged. The service advertises this method as
 the `import_data` capability, and one without it refuses the call with `UNIMPLEMENTED`.
+
+## `ImportDiagram`
+
+`ImportDiagram` writes the edits of a draw.io file back into the model: what
+`sysml -import-diagram` does, as data. `ImportDiagramRequest` carries `model_hash`, `content` (the
+text of a file `RenderView` wrote with `form` `drawio` and draw.io edited since), `view` (the page
+to import when the file has several; the one page's view when empty), `inline` (each placement
+written on its element rather than in the view's body), `dry_run`, `accept_documents` and
+`structure` (the file authors the model as well, as `sysml -import-structure` does: a shape or
+line drawn in it is declared and an element whose cells were deleted is deleted, never cascading).
+`ImportDiagramResponse` carries `view` (the view imported into), `edits` (one `DiagramEdit` per
+edit applied: `kind`, `target` — the element, an edge's ends, or empty for the page — `new_name`
+for a rename, `label`, the cell's label, and `cell`, its id in the file; with `structure` what the
+file authors comes first, `kind` `add`, `connect` or `delete` and `target` what it does, such as
+`add part valve to Plant::Loop`), `unmatched` (elements
+the file names that the rendering lacks), `unknown` (ids of cells naming no element), `deleted`
+(elements removed from the file, which stay in the model), `notices` (what was left alone and
+why, a refused rename among them), `documents` (`EditedDocument`), `content` (a one-document
+model's edited text), `model_hash` (the imported model the service now holds; unset on a dry run
+and when nothing differs), `diagnostics` and `error`. A request without `model_hash` or `content`,
+a file that is not a draw.io export, and a `view` the file has no page of are `INVALID_ARGUMENT`;
+a model the service no longer holds is `NOT_FOUND`. A rename the model refuses is dropped into
+`notices` and the other edits are applied; any other refusal is answered in band through `error`
+with `content` and `model_hash` unset and the model unchanged. The service advertises this method
+as the `import_diagram` capability, and one without it refuses the call with `UNIMPLEMENTED`.
+`structure` is advertised apart, as `import_diagram_structure`: a service without it refuses a
+request that sets the field with `UNIMPLEMENTED` rather than importing the layout alone, and a
+client checks the capability before it sends one.
 
 ## `CompareResults`
 

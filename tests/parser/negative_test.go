@@ -111,6 +111,11 @@ func TestNegative(t *testing.T) {
 		{"one_ended_first_in_state_body", "state def M { state a; first a; }"},
 		{"one_ended_first_in_succession_body", "action def A { action p; action s; first p then s { action o; first o; } }"},
 		{"one_ended_first_in_initial_node_body", "action def A { action a; action b; first a { first b; } }"},
+		// An InitialNodeMember ends in a RelationshipBody (SysML v2 8.2.2.17.1), which
+		// owns annotations alone (8.2.2.2): a statement or declaration is none.
+		{"one_ended_first_body_assignment", "action def A { attribute x = 0; action a; first a { assign x := 1; } }"},
+		{"one_ended_first_start_body_assignment", "action def A { attribute x = 0; first start { assign x := 1; } }"},
+		{"one_ended_first_body_declaration", "action def A { first start { attribute local = 1; } }"},
 		// RequirementConstraintMember belongs to a RequirementBody (SysML.xtext:2039):
 		// `assume`/`require` declare nothing anywhere else.
 		{"require_outside_requirement_body", "part def P { attribute size; require constraint { size >= 1 } }"},
@@ -140,6 +145,21 @@ func TestNegative(t *testing.T) {
 		// A terminate statement ends with `;` and names at most one target.
 		{"terminate_unterminated", "action def A { action a { terminate assign n := 1; } }"},
 		{"terminate_target_incomplete", "action def A { action a { terminate a::; } }"},
+		// A transition's effect is no terminate action usage: TerminateNode is
+		// not a PerformedActionUsage (SysML.xtext). The pilot refuses each.
+		{"transition_effect_terminate", "state def S { state a; state b; transition first a do terminate then b; }"},
+		{"transition_effect_terminate_target", "state def S { state a; state b; transition first a do terminate a then b; }"},
+		{"transition_effect_terminate_usage", "state def S { state a; state b; transition first a do action stop terminate a then b; }"},
+		// Nor is it a control node: PerformedActionUsage is a perform, accept, send
+		// or assignment declaration (SysML v2 8.2.2.18.3). The pilot refuses each.
+		{"transition_effect_if", "state def S { state a; state b; transition first a do if true { } then b; }"},
+		{"transition_effect_for", "state def S { state a; state b; transition first a do for i in (1, 2) { } then b; }"},
+		{"transition_effect_while", "state def S { state a; state b; transition first a do while true { } then b; }"},
+		{"transition_effect_loop", "state def S { state a; state b; transition first a do loop { } then b; }"},
+		{"transition_effect_fork", "state def S { state a; state b; transition first a do fork then b; }"},
+		{"transition_effect_join", "state def S { state a; state b; transition first a do join then b; }"},
+		{"transition_effect_merge", "state def S { state a; state b; transition first a do merge then b; }"},
+		{"transition_effect_decide", "state def S { state a; state b; transition first a do decide then b; }"},
 		{"calc_if_no_body", "calc def C { if i < 2 }"},
 		{"constraint_incomplete", "constraint c { assert }"},
 		// A parameterised constraint body asserts conditions like any other, so a
@@ -273,6 +293,24 @@ func TestNegative(t *testing.T) {
 		{"end_unclosed_multiplicity", "connection def C { end [1 part bead : T; }"},
 		{"connector_end_no_reference_target", "part p { connection : C connect bead references to rim; }"},
 		{"flow_source_without_target", "part def C { item Fuel; part a; flow f of Fuel from a; }"},
+		// A declared payload states what it is after its name, and a specialization names its
+		// target (SysML.xtext Payload, PayloadFeatureSpecializationPart).
+		{"flow_payload_short_name_alone", "part def C { part a; part b; flow f of <p>; }"},
+		{"flow_payload_redefinition_without_target", "part def C { part a; part b; flow f of :>> ; }"},
+		{"flow_payload_multiplicity_without_specialization", "part def C { part a; part b; flow f of [1] :>> ; }"},
+		{"flow_payload_multiplicity_with_value_only", "part def C { part a; part b; flow f of p [1] = a from a to b; }"},
+		{"flow_payload_flag_with_value_only", "part def C { part a; part b; flow f of <s> ordered default a from a to b; }"},
+		{"flow_payload_featuring_clause", "part def C { part a; part b; flow f of p defined by A featured by C from a to b; }"},
+		{"flow_payload_typing_reads_from", "item def 'from'; part def C { part a; part b; flow f of p : from from a to b; }"},
+		{"flow_payload_typing_list_reads_from", "item def 'from'; part def C { part a; part b; flow f of p : A, from from a to b; }"},
+		{"flow_payload_typing_reads_to", "item def 'to'; part def C { part a; part b; flow f of p : to from a to b; }"},
+		// A payload stating only its type does not take the reserved `from` or `to` as that type.
+		{"flow_payload_type_reads_from", "item def 'from'; part def C { part a; part b; flow f of from from a to b; }"},
+		{"flow_payload_type_reads_to", "item def 'to'; part def C { part a; part b; flow f of to from a to b; }"},
+		{"flow_payload_type_after_multiplicity_reads_to", "item def 'to'; part def C { part a; part b; flow f of [1] to from a to b; }"},
+		{"flow_payload_type_after_multiplicity_reads_from", "item def 'from'; part def C { part a; part b; flow f of [1] from from a to b; }"},
+		{"message_payload_type_reads_to", "item def 'to'; part def C { part a; part b; message m of to from a to b; }"},
+		{"message_payload_type_reads_from", "item def 'from'; part def C { part a; part b; message m of from from a to b; }"},
 		{"nary_connect_unclosed", "part def C { part a; part b; connection conn connect (a, b; }"},
 		{"nary_connect_trailing_comma", "part def C { part a; part b; connection conn connect (a, b, ); }"},
 		{"nary_connect_empty", "part def C { connection conn connect (); }"},
@@ -428,7 +466,8 @@ func TestNegative(t *testing.T) {
 		{"transition_trigger_no_target", "state def S { state a; transition first a accept Ping; }"},
 		{"transition_two_triggers", "state def S { state a; state b; transition first a accept Ping accept Pong then b; }"},
 		{"transition_two_targets", "state def S { state a; state b; transition first a then b then b; }"},
-		{"transition_do_without_action", "state def S { state a; state b; transition first a do then b; }"},
+		// `do then b` is an empty effect (EmptyActionUsage); a `do` followed by neither an action nor `then` is not.
+		{"transition_do_without_action", "state def S { state a; state b; transition first a do : then b; }"},
 		{"exhibit_state_unclosed_body", "part def P { exhibit state modes { state off; }"},
 		{"namespace_succession_no_target", "package Q { part p; first p then; }"},
 		// Only a transition effect is closed by the transition's next clause, so
@@ -451,6 +490,8 @@ func TestNegative(t *testing.T) {
 		{"transition_effect_assign_body_no_target", "state def S { attribute x; state a; state b; transition first a do assign x := 1 { } }"},
 		{"transition_effect_assign_body_no_semicolon", "state def S { attribute x; state a; state b; transition first a do assign x := 1 { } then b }"},
 		{"transition_effect_assign_body_unclosed", "state def S { attribute x; state a; state b; transition first a do assign x := 1 { then b; }"},
+		// An accept effect's ActionBody is absent or a block: a `;` ends the transition, not the effect.
+		{"transition_effect_accept_semicolon", "attribute def Sig; state def S { state a; state b; transition first a do accept Sig; then b; }"},
 		{"transition_effect_no_semicolon", "state def S { attribute x; state a; state b; transition first a do assign x := 1 then b }"},
 		{"transition_braced_effect_no_semicolon", "state def S { attribute x; state a; state b; transition first a do { assign x := 1; } then b }"},
 		// A braced state behavior block is one anonymous action's body, so it
@@ -598,6 +639,37 @@ func TestNegative(t *testing.T) {
 
 			if len(p.Diagnostics) == 0 {
 				t.Errorf("Expected parse errors for malformed input, got none.\nInput: %s", tt.input)
+			}
+		})
+	}
+}
+
+// A transition's effect is empty or a perform, accept, send or assignment declaration
+// (SysML v2 8.2.2.18.3). The pilot accepts every one of these.
+func TestTransitionEffectForms(t *testing.T) {
+	for _, tt := range []struct{ name, effect string }{
+		{"empty", "do"},
+		{"performed_reference", "do notify"},
+		{"performed_reference_chain", "do worker.notify"},
+		{"performed_reference_body", "do notify { }"},
+		{"accept", "do accept Sig"},
+		{"accept_body", "do accept Sig { }"},
+		{"assignment", "do assign x := 1"},
+		{"assignment_body", "do assign x := 1 { action inner; }"},
+		{"send", "do send new Sig() to worker"},
+		{"action_declaration", "do action n : Notify"},
+		{"action_body", "do action { assign x := 1; }"},
+		{"triggered_empty", "accept Sig do"},
+		{"guarded_reference", "if x > 0 do notify"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			input := "package P { attribute def Sig; action def Notify; part worker { action notify : Notify; } " +
+				"state def S { attribute x : ScalarValues::Integer := 0; action notify : Notify; state a; state b; " +
+				"transition first a " + tt.effect + " then b; } }"
+			p := parser.New(source.New(tt.name+".sysml", []byte(input)))
+			_ = p.ParseFile()
+			if len(p.Diagnostics) != 0 {
+				t.Errorf("the effect `%s` is grammatical, got %v", tt.effect, p.Diagnostics)
 			}
 		})
 	}

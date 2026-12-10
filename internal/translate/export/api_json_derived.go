@@ -92,7 +92,8 @@ var apiJSONCompletedProperties = []apiJSONCompletedProperty{
 	{class: "Feature", name: "owningFeatureMembership", clause: "8.3.3.3.4 deriveFeatureOwningFeatureMembership"},
 	{class: "Feature", name: "endOwningType", clause: "8.3.3.3.4 deriveFeatureEndOwningType"},
 	{class: "Feature", name: "featureTarget", clause: "8.3.3.3.4 deriveFeatureFeatureTarget"},
-	{class: "Feature", name: "featuringType", clause: "8.3.3.3.4 deriveFeatureFeaturingType"},
+	// The graph's sysml:featuringType of a feature is its own `featured by` clauses alone.
+	{class: "Feature", name: "featuringType", clause: "8.3.3.3.4 deriveFeatureFeaturingType", overStated: true},
 	// The graph's sysml:type of a feature is its written typings alone.
 	{class: "Feature", name: "type", clause: "8.3.3.3.4 deriveFeatureType", overStated: true},
 	{class: "Feature", name: "ownedTyping", clause: "8.3.3.3.4 deriveFeatureOwnedTyping"},
@@ -178,8 +179,10 @@ var apiJSONCompletedProperties = []apiJSONCompletedProperty{
 	{class: "RequirementConstraintMembership", name: "referencedConstraint", clause: "SysML 8.3.21.7 deriveRequirementConstraintMembershipReferencedConstraint"},
 	{class: "CaseUsage", name: "subjectParameter", clause: "SysML 8.3.22.3 deriveCaseUsageSubjectParameter"},
 	{class: "CaseUsage", name: "actorParameter", clause: "SysML 8.3.22.3 deriveCaseUsageActorParameter"},
+	{class: "CaseUsage", name: "objectiveRequirement", clause: "SysML 8.3.22.3 deriveCaseUsageObjectiveRequirement"},
 	{class: "CaseDefinition", name: "subjectParameter", clause: "SysML 8.3.22.2 deriveCaseDefinitionSubjectParameter"},
 	{class: "CaseDefinition", name: "actorParameter", clause: "SysML 8.3.22.2 deriveCaseDefinitionActorParameter"},
+	{class: "CaseDefinition", name: "objectiveRequirement", clause: "SysML 8.3.22.2 deriveCaseDefinitionObjectiveRequirement"},
 	{class: "StateUsage", name: "entryAction", clause: "SysML 8.3.18.6 deriveStateUsageEntryAction"},
 	{class: "StateUsage", name: "doAction", clause: "SysML 8.3.18.6 deriveStateUsageDoAction"},
 	{class: "StateUsage", name: "exitAction", clause: "SysML 8.3.18.6 deriveStateUsageExitAction"},
@@ -189,6 +192,10 @@ var apiJSONCompletedProperties = []apiJSONCompletedProperty{
 	{class: "AcceptActionUsage", name: "payloadArgument", clause: "SysML 8.3.17.2 deriveAcceptActionUsagePayloadArgument"},
 	{class: "SendActionUsage", name: "payloadArgument", clause: "SysML 8.3.17.15 deriveSendActionUsagePayloadArgument"},
 	{class: "SendActionUsage", name: "senderArgument", clause: "SysML 8.3.17.15 deriveSendActionUsageSenderArgument"},
+	{class: "Connector", name: "connectorEnd", clause: "8.3.3.4.4 connectorEnd redefines endFeature"},
+	{class: "Connector", name: "relatedFeature", clause: "8.3.3.4.4 deriveConnectorRelatedFeature"},
+	{class: "Connector", name: "sourceFeature", clause: "8.3.3.4.4 deriveConnectorSourceFeature"},
+	{class: "Connector", name: "targetFeature", clause: "8.3.3.4.4 deriveConnectorTargetFeature"},
 	{class: "Flow", name: "flowEnd", clause: "8.3.4.9.2 deriveFlowFlowEnd"},
 	{class: "Flow", name: "payloadFeature", clause: "8.3.4.9.2 deriveFlowPayloadFeature"},
 	{class: "Flow", name: "payloadType", clause: "8.3.4.9.2 deriveFlowPayloadType"},
@@ -329,6 +336,9 @@ func (w *apiJSONElementWriter) completedValue(subject rdf.Term, metaclass string
 			reason = metamodel.Reason{Category: metamodel.ReasonNoRule, Detail: class + "::" + property.name}
 		}
 		w.completionOmitted(subject, metaclass, property.name, reason)
+		if property.class == "Feature" && property.name == "featuringType" {
+			return w.statedFeaturingTypes(subject, semanticElement)
+		}
 		return nil, false
 	}
 	spelled, ok := w.derivedJSONValue(value)
@@ -357,6 +367,49 @@ func (w *apiJSONElementWriter) completedValue(subject rdf.Term, metaclass string
 		return nil, false
 	}
 	return values[0], true
+}
+
+// statedFeaturingTypes spells the featuring types of a feature whose derived featuringType is
+// unavailable: its own clauses, the graph's standalone TypeFeaturings, then the implied ones.
+func (w *apiJSONElementWriter) statedFeaturingTypes(subject rdf.Term, feature metamodel.Element) (any, bool) {
+	featurings, ok := w.evaluation.structure.StandaloneTypeFeaturings(feature)
+	if !ok {
+		return nil, false
+	}
+	predicate := apiJSONSysMLPredicate("featuringType")
+	var values []any
+	seen := make(map[string]bool)
+	stated := false
+	add := func(types []rdf.Term) {
+		for _, typ := range types {
+			stated = true
+			if id := rdf.ReferenceID(subject, typ); typ.IsIRI() && !seen[id] {
+				seen[id] = true
+				values = append(values, APIJSONReference{ID: id})
+			}
+		}
+	}
+	add(w.graph.ObjectsView(subject, predicate))
+	for _, featuring := range featurings {
+		if relationship, ok := w.evaluation.structure.subject(featuring); ok {
+			add(w.graph.ObjectsView(relationship, predicate))
+		}
+	}
+	// With no stated type there is nothing to complete; one stated by an unresolved name counts,
+	// and is left out as its TypeFeaturing leaves it out.
+	if !stated {
+		return nil, false
+	}
+	resolved := len(values)
+	implied, _ := w.evaluation.evaluator.ImpliedFeaturingTypes(feature)
+	for _, value := range implied {
+		if id, ok := w.derivedElementID(value.Element); ok && value.Kind == metamodel.ElementValue && !seen[id] {
+			seen[id] = true
+			values = append(values, APIJSONReference{ID: id})
+		}
+	}
+	// The feature's own clauses alone are what the graph states, written as they are.
+	return values, len(values) > 0 && (len(featurings) > 0 || len(values) > resolved)
 }
 
 // completionOmitted reports a completed property the subject's element object

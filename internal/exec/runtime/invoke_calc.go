@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -172,6 +173,14 @@ type loadedCalc struct {
 	ineligibleWhy string
 	// members indexes the chain's named members by binding name, built on first use.
 	members map[*symbols.Symbol]string
+	// restated reports a body holding a declaration a more specific calc restates.
+	restated bool
+	// hosted reports a usage declared in a constraint's body, whose own bindings
+	// read the evaluation invoking it: no run of the constraint encloses it.
+	hosted bool
+	// closes is closesOverBody's answer, settled on first use.
+	closes     bool
+	closesOnce sync.Once
 }
 
 // resultExpr is the expression a binding connector binds to `result`, nil for none.
@@ -283,6 +292,12 @@ func (ctx *Context) loadCalc(calc *program.Calc, trees *lower.CalcTrees) *loaded
 		shape.statementOrders.Store(&shape.Steps[0], trees.BodyOrder)
 	}
 	indexCalcStatementOrders(&shape.statementOrders, shape.Steps)
+	for _, stmt := range shape.Body {
+		if declared, ok := stmt.(lower.Declare); ok && declared.Restated {
+			shape.restated = true
+		}
+	}
+	shape.hosted = isConstraintSymbol(enclosingBehavior(shape.Sym))
 	return shape
 }
 
@@ -328,7 +343,7 @@ func indexCalcGraphOrders(orders *sync.Map, graph *lower.ActionGraph, seen map[*
 	}
 	seen[graph] = true
 	for node, order := range graph.StatementOrders {
-		stmts := graph.Bodies[node]
+		stmts := graph.BodyOf(nodeID(graph, node))
 		if order != nil {
 			orders.Store(node, order)
 		}
@@ -350,6 +365,15 @@ func indexCalcGraphOrders(orders *sync.Map, graph *lower.ActionGraph, seen map[*
 type calcArgs struct {
 	positional []Value
 	named      map[string]Value
+	// site is where the invocation is evaluated, kept for a calc whose body holds a
+	// restated declaration; empty otherwise.
+	site statingSite
+	// written is the evaluation invoking a usage declared in a constraint's body,
+	// which the bindings the usage itself declares are read in; nil otherwise.
+	written *EvalContext
+	// hosting is the features of that constraint the element being evaluated holds,
+	// which the usage's body reads; nil otherwise.
+	hosting map[string]scopedExpr
 }
 
 // InvokeCalc invokes a calculation with the given positional arguments and
@@ -529,7 +553,8 @@ func (ctx *Context) invokeCalcShape(shape *loadedCalc, args calcArgs, callerScop
 func (ctx *Context) invokeCalcShapeIn(shape *loadedCalc, args calcArgs, callerScope *symbols.Scope, self *Instance, enclosing []frame) (Value, error) {
 	if shape != nil && ctx.scheduling().ordersStatements() &&
 		ctx.reordersTransitively(shape.Sym) && ctx.pureTransitively(shape.Sym) {
-		return ctx.invokeWithStatementOrderResults(shape, args, self, len(enclosing) == 0, func() (Value, error) {
+		closed := len(enclosing) == 0 && args.site.empty() && args.written == nil
+		return ctx.invokeWithStatementOrderResults(shape, args, self, closed, func() (Value, error) {
 			return ctx.invokeCalcShapeDirect(shape, args, callerScope, self, enclosing)
 		})
 	}
@@ -548,7 +573,7 @@ func (ctx *Context) invokeCalcShapeDirect(shape *loadedCalc, args calcArgs, call
 	// sub-expression, an argument is not a scalar, a bound object may answer
 	// a library constant the body reads before the library does, or the body
 	// reads the bindings enclosing it.
-	if ctx.compileCalcs && ctx.trace == nil && len(enclosing) == 0 {
+	if ctx.compileCalcs && ctx.trace == nil && len(enclosing) == 0 && args.written == nil {
 		if compiled := ctx.compiledCalcOf(shape); compiled != nil &&
 			(!ctx.scheduling().ordersStatements() || !ctx.reordersTransitively(shape.Sym)) &&
 			(self == nil || !compiled.readsLibrary) {
@@ -604,7 +629,28 @@ func (ctx *Context) invokeCalcShapeDirect(shape *loadedCalc, args calcArgs, call
 		ec.trace.recordCalculationEnter(shape.Kind, shape.Name)
 	}
 
-	if err := ctx.bindCalcParameters(shape, ec, args, callerScope, locals, calcBindingSite{occurrence: occurrence}); err != nil {
+	site := calcBindingSite{occurrence: occurrence}
+	if args.written != nil {
+		// The usage's own bindings read the invoking evaluation and the inputs bound so
+		// far, within the invocation's own activation.
+		site.nested = args.written
+		site.nested.activation = activation
+		site.nested.pushFrame(locals)
+	}
+	if len(enclosing) > 0 {
+		// A default reads, of the bindings the usage is declared among, what it names where
+		// it is written, and none when inherited from a calc declared elsewhere.
+		site.reads = func(owner *symbols.Symbol, scope *symbols.Scope) *EvalContext {
+			read := ctx.writtenFrames(shape, owner, scope, enclosing)
+			if len(read) > 0 && &read[0] == &enclosing[0] {
+				return ec
+			}
+			own := *ec
+			own.frames = append(slices.Clip(read), ec.frames[len(ec.frames)-1])
+			return &own
+		}
+	}
+	if err := ctx.bindCalcParameters(shape, ec, args, callerScope, locals, site); err != nil {
 		if ec.trace != nil {
 			ec.trace.recordCalculationExitError(shape.Kind, shape.Name, err)
 		}
@@ -616,7 +662,12 @@ func (ctx *Context) invokeCalcShapeDirect(shape *loadedCalc, args calcArgs, call
 	if shape.Tool != nil {
 		result, err = ctx.computeCalcResultByTool(shape, ec.scope, locals.lookup)
 	} else {
-		result, err = ctx.runCalcBody(shape, frame, callerScope, self, activation, enclosing, occurrence)
+		stating := args.site
+		if shape.restated && stating.empty() {
+			// A function value closes over its enclosing run alone.
+			stating = statingSite{frames: enclosing}
+		}
+		result, err = ctx.runCalcBody(shape, frame, callerScope, self, activation, enclosing, stating, args.hosting, occurrence)
 	}
 	if ec.trace != nil {
 		if err != nil {
@@ -698,6 +749,11 @@ type calcBindingSite struct {
 	nested     *EvalContext
 	occurrence *calcOccurrence
 	open       map[string]bool
+	// reads, where the usage is bound among more than its parameters, answers the evaluation
+	// a default written in owner, in scope, reads; nil where ec holds nothing else.
+	reads func(owner *symbols.Symbol, scope *symbols.Scope) *EvalContext
+	// bound, where set, collects the names of the parameters bound so far.
+	bound map[string]bool
 }
 
 // bindCalcParameters binds the calc's input parameters into bindings: each
@@ -712,76 +768,124 @@ func (ctx *Context) bindCalcParameters(
 	bindings frame,
 	site calcBindingSite,
 ) error {
-	nested, occurrence, open := site.nested, site.occurrence, site.open
+	// The arguments bind before any default is evaluated, so a default reads an
+	// argument whichever of the two parameters is declared first.
+	positions := make([]int, len(shape.Params))
 	positional := 0
 	for i := range shape.Params {
-		param := &shape.Params[i]
 		// An actor binds by name only, so it takes no positional slot: the positional
 		// arguments fall on the other parameters in declaration order.
-		position := -1
-		if !param.IsActor {
-			position = positional
+		positions[i] = -1
+		if !shape.Params[i].IsActor {
+			positions[i] = positional
 			positional++
 		}
-		if param.IsActor && param.Default == 0 {
-			// An actor nothing binds is a feature without a value, not a missing argument.
-			if _, supplied := args.named[param.Name]; !supplied {
-				continue
-			}
+	}
+	for i := range shape.Params {
+		if !args.supplies(shape.Params[i].Name, positions[i]) {
+			continue
 		}
-		defaultScope := ctx.calcScope(param.Owner, shape.Sym, callerScope)
-		binder := ec
-		if nested != nil && param.Owner == shape.Sym {
-			binder = nested
+		if err := ctx.bindCalcParameterAt(shape, ec, args, callerScope, bindings, site, i, positions[i]); err != nil {
+			return err
 		}
-		var value Value
-		var source string
-		if open[param.Name] && shape.opensRun(i, ctx.model.semantics) {
-			// A feature read passes no arguments: an input whose absence stops the run binds
-			// undetermined (a default reading it is open with it); an optional one binds empty.
-			var count semantics.Range
-			if param.Sym != nil {
-				count = ctx.effectiveFeature(param.Name, param.Sym, shape.Sym).Multiplicity
-			}
-			value, source = undeterminedFeatureValue(fmt.Sprintf("%s binds no value to %s", shape.Label, param.Name), count, param.Sym), "unsupplied"
-		} else {
-			var err error
-			value, source, err = binder.evalIn(defaultScope).bindCalcParameter(shape, param, args, position, nested)
-			if err != nil {
-				return err
-			}
-			// The parameter holds the value bound to it, so that value answers to the
-			// parameter's effective multiplicity as a written one does to its declared one.
-			what := func() string {
-				return fmt.Sprintf("%s: %s for parameter %q", shape.Label, source, param.Name)
-			}
-			decl := shape.paramDecls[i]
-			// An actor states no direction, so the parameter chain does not reach what it
-			// redefines; its range is the one the shape folded along the redeclarations.
-			if decl.Target != nil && param.Sym != nil && !param.IsActor {
-				target := *decl.Target
-				target.mult = ctx.model.semantics.EffectiveParameterRange(param.Sym)
-				decl.Target = &target
-			}
-			if err := decl.check(ctx, &value, what); err != nil {
-				return err
-			}
-			if err := checkFunction(param, &value, what); err != nil {
-				return err
-			}
+	}
+	// A default binds after the defaults it reads, wherever the signature puts the two.
+	for _, i := range shape.DefaultOrder {
+		if args.supplies(shape.Params[i].Name, positions[i]) {
+			continue
 		}
-		bindings.bindParam(i, param.Name, value)
-		if occurrence != nil && occurrence.inst != nil {
-			// A parameter default read `this` earlier, so the occurrence exists
-			// and needs this binding like a run's later defaults do.
-			if err := occurrence.inst.BindFeatureValue(ctx, param.Name, value); err != nil {
-				return fmt.Errorf("%w: bind %s of object #%d: %w",
-					errActionPerformanceOccurrence, param.Name, occurrence.inst.ID, err)
-			}
+		if err := ctx.bindCalcParameterAt(shape, ec, args, callerScope, bindings, site, i, positions[i]); err != nil {
+			return err
 		}
-		if ec.trace != nil {
-			ec.trace.recordCalcBind(param.Name, value, source)
+	}
+	return nil
+}
+
+// supplies reports whether the arguments bind the parameter named name at position.
+func (args calcArgs) supplies(name string, position int) bool {
+	if position >= 0 && position < len(args.positional) {
+		return true
+	}
+	_, named := args.named[name]
+	return named
+}
+
+// bindCalcParameterAt binds parameter i of shape, which takes positional argument
+// position (-1 for none): to its argument, else to its default.
+func (ctx *Context) bindCalcParameterAt(
+	shape *loadedCalc,
+	ec *EvalContext,
+	args calcArgs,
+	callerScope *symbols.Scope,
+	bindings frame,
+	site calcBindingSite,
+	i, position int,
+) error {
+	nested, occurrence, open := site.nested, site.occurrence, site.open
+	param := &shape.Params[i]
+	if param.IsActor && param.Default == 0 {
+		// An actor nothing binds is a feature without a value, not a missing argument.
+		if _, supplied := args.named[param.Name]; !supplied {
+			return nil
 		}
+	}
+	defaultScope := ctx.calcScope(param.Owner, shape.Sym, callerScope)
+	binder := ec
+	if nested != nil && param.Owner == shape.Sym {
+		binder = nested
+	} else if site.reads != nil {
+		binder = site.reads(param.Owner, defaultScope)
+	}
+	var value Value
+	var source string
+	if open[param.Name] && shape.opensRun(i, ctx.model.semantics) {
+		// A feature read passes no arguments: an input whose absence stops the run binds
+		// undetermined (a default reading it is open with it); an optional one binds empty.
+		var count semantics.Range
+		if param.Sym != nil {
+			count = ctx.effectiveFeature(param.Name, param.Sym, shape.Sym).Multiplicity
+		}
+		value, source = undeterminedFeatureValue(fmt.Sprintf("%s binds no value to %s", shape.Label, param.Name), count, param.Sym), "unsupplied"
+	} else {
+		var err error
+		value, source, err = binder.evalIn(defaultScope).bindCalcParameter(shape, param, args, position, nested)
+		if err != nil {
+			return err
+		}
+		// The parameter holds the value bound to it, so that value answers to the
+		// parameter's effective multiplicity as a written one does to its declared one.
+		what := func() string {
+			return fmt.Sprintf("%s: %s for parameter %q", shape.Label, source, param.Name)
+		}
+		decl := shape.paramDecls[i]
+		// An actor states no direction, so the parameter chain does not reach what it
+		// redefines; its range is the one the shape folded along the redeclarations.
+		if decl.Target != nil && param.Sym != nil && !param.IsActor {
+			target := *decl.Target
+			target.mult = ctx.model.semantics.EffectiveParameterRange(param.Sym)
+			decl.Target = &target
+		}
+		if err := decl.check(ctx, &value, what); err != nil {
+			return err
+		}
+		if err := checkFunction(param, &value, what); err != nil {
+			return err
+		}
+	}
+	bindings.bindParam(i, param.Name, value)
+	if site.bound != nil {
+		site.bound[program.Canonical(bindings.aliases, param.Name)] = true
+	}
+	if occurrence != nil && occurrence.inst != nil {
+		// A parameter default read `this` earlier, so the occurrence exists
+		// and needs this binding like a run's later defaults do.
+		if err := occurrence.inst.BindFeatureValue(ctx, param.Name, value); err != nil {
+			return fmt.Errorf("%w: bind %s of object #%d: %w",
+				errActionPerformanceOccurrence, param.Name, occurrence.inst.ID, err)
+		}
+	}
+	if ec.trace != nil {
+		ec.trace.recordCalcBind(param.Name, value, source)
 	}
 	return nil
 }
@@ -791,16 +895,17 @@ func (ctx *Context) bindCalcParameters(
 // the invocation yields: what the body returned, or, for a body that returns
 // nothing, the calc's designated output feature, evaluated in the invocation's
 // activation, which the caller ends after it.
-func (ctx *Context) runCalcBody(shape *loadedCalc, frame *invocationFrame, callerScope *symbols.Scope, self *Instance, activation int64, enclosing []frame, occurrence *calcOccurrence) (Value, error) {
+func (ctx *Context) runCalcBody(shape *loadedCalc, frame *invocationFrame, callerScope *symbols.Scope, self *Instance, activation int64, enclosing []frame, site statingSite, hosting map[string]scopedExpr, occurrence *calcOccurrence) (Value, error) {
 	frame.host = calcStmtHost{ctx: ctx, shape: shape, self: self, occ: occurrence}
 	frame.env = stmtEnv{
-		data: frame.locals(), enclosing: shape.bodyEnclosing(enclosing), locals: make(map[string]Value),
+		data: frame.locals(), enclosing: ctx.bodyEnclosing(shape, enclosing), restating: site,
+		locals: make(map[string]Value),
 	}
 	thisOccurrence := frame.engine.thisOccurrence
 	if thisOccurrence == nil {
 		thisOccurrence = frame.host.materializeOccurrence
 	}
-	frame.engine = stmtEngine{ctx: ctx, host: &frame.host, env: &frame.env, activation: activation, frameBuf: frame.engine.frameBuf, thisOccurrence: thisOccurrence, exprs: &shape.Exprs}
+	frame.engine = stmtEngine{ctx: ctx, host: &frame.host, env: &frame.env, activation: activation, frameBuf: frame.engine.frameBuf, thisOccurrence: thisOccurrence, features: ctx.bodyHosting(shape, hosting), exprs: &shape.Exprs}
 	frame.host.attachPerformances(&frame.engine)
 	result, returned, err := runCalcSteps(&frame.engine, &frame.host, shape.Steps)
 	if err != nil {

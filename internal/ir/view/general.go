@@ -146,7 +146,7 @@ func (r *Renderer) metaclassGraph(fqn string) (Kind, bool) {
 	if idx == nil {
 		return "", false
 	}
-	metas := idx.LookupQualified(fqn)
+	metas := idx.LookupLibrary(fqn)
 	if len(metas) == 0 {
 		return "", false
 	}
@@ -231,6 +231,10 @@ func (r *Renderer) renderGeneral(view *symbols.Symbol, exposed []*symbols.Symbol
 			continue
 		}
 		g.structuralEdges(sym)
+	}
+	// An element a relationship drew beside the exposed ones is owned no less.
+	for _, sym := range g.order[len(exposedNodes):] {
+		g.ownerEdge(sym, g.drawn(sym))
 	}
 	for _, edge := range related {
 		g.add(edge)
@@ -321,6 +325,7 @@ func (g *generalGraph) node(sym *symbols.Symbol) *Node {
 	node := &Node{ID: g.ids.take(), Kind: declKind(sym), Name: r.notationName(sym), NameSynthesized: r.model.NameSynthesized(sym),
 		Type: r.headType(sym), Typings: r.headTypings(sym), Origin: symbolOrigin(sym),
 		Geometry: r.geometryOf(g.view, sym, g.out), Style: r.styleOf(g.view, sym, g.out)}
+	r.typeRole(node, sym)
 	if g.kind == KindRequirement && isRequirement(sym) {
 		node.Detail = r.requirementDetail(sym)
 		g.overlayVerdicts(sym, node)
@@ -343,7 +348,7 @@ func (g *generalGraph) annotationNodes(sym *symbols.Symbol) {
 	}
 	filters := g.r.walkFilters(g.view)
 	for _, member := range g.r.annotatingMembers(sym) {
-		if len(filters) > 0 && !g.r.admits(filters, member) {
+		if !g.r.admits(filters, member) {
 			continue
 		}
 		node := g.r.annotationNode(g.ids, g.view, member, g.out)
@@ -516,7 +521,12 @@ func (g *generalGraph) structuralEdges(sym *symbols.Symbol) {
 	}
 	g.featureEdges(sym, from)
 	g.statedEdges(sym, from)
-	if sym.OwnerScope == nil || !ownedUsage(sym) {
+	g.ownerEdge(sym, from)
+}
+
+// ownerEdge draws the membership edge from sym's drawn owner to its node.
+func (g *generalGraph) ownerEdge(sym *symbols.Symbol, from *Node) {
+	if from == nil || sym.OwnerScope == nil || !ownedMember(sym) {
 		return
 	}
 	if owner := g.drawn(sym.OwnerScope.Owner()); owner != nil && owner != from {
@@ -529,11 +539,11 @@ func (g *generalGraph) structuralEdges(sym *symbols.Symbol) {
 	}
 }
 
-// ownedUsage reports whether sym is a usage its owner draws a membership edge
-// to: one declared as such, or the constraint a require or assume member declares.
-func ownedUsage(sym *symbols.Symbol) bool {
+// ownedMember reports whether sym's owner draws a membership edge to it: a
+// usage, a require or assume member's constraint, or a nested definition.
+func ownedMember(sym *symbols.Symbol) bool {
 	switch sym.Decl.(type) {
-	case *ast.Usage, *ast.SubjectMember, *ast.RequireMember, *ast.AssumeMember:
+	case *ast.Usage, *ast.SubjectMember, *ast.RequireMember, *ast.AssumeMember, *ast.Definition:
 		return true
 	}
 	return false

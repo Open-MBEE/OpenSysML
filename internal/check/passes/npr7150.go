@@ -82,32 +82,23 @@ type npr7150Mapping struct {
 }
 
 type npr7150Audit struct {
-	ctx   *Context
-	model *semantics.Model
-	// defs holds the library definitions by qualified name.
-	defs map[string]*symbols.Symbol
+	*libraryAudit
 	// requirements are the rows of Table 2 in library order, filled by loadMatrix.
 	requirements []npr7150Requirement
 	matrixLoaded bool
-	diags        []diag.Diagnostic
 }
 
 // newNPR7150Audit returns nil when the bundled NPR7150 library is not loaded:
 // a workspace package of the same name is not the NPR's vocabulary.
 func newNPR7150Audit(ctx *Context) *npr7150Audit {
-	a := &npr7150Audit{ctx: ctx, model: ctx.Model(), defs: map[string]*symbols.Symbol{}}
-	for _, fqn := range []string{
+	base := newLibraryAudit(ctx, npr7150Source,
 		npr7150SoftwareSystem, npr7150SoftwareClass, npr7150ClassApplicability, npr7150SafetyCriticalCondition,
 		npr7150SWERequirement, npr7150SWERequirements, npr7150RequirementMapping, npr7150MappingKind,
-		npr7150RequirementsMappingMatrix,
-	} {
-		def := npr7123LibraryElement(ctx, fqn)
-		if def == nil {
-			return nil
-		}
-		a.defs[fqn] = def
+		npr7150RequirementsMappingMatrix)
+	if base == nil {
+		return nil
 	}
-	return a
+	return &npr7150Audit{libraryAudit: base}
 }
 
 // loadMatrix reads Table 2 off the library, once, when the document first
@@ -134,7 +125,7 @@ func (a *npr7150Audit) loadMatrix() {
 				row.safetyCritical = true
 			case a.annotationIs(facts, npr7150ClassApplicability):
 				for _, v := range facts.Values {
-					if class := npr7123Literal(v.Value, npr7150SoftwareClass); v.Feature == npr7150SoftwareClassFeature && class != "" {
+					if class := enumLiteral(v.Value, npr7150SoftwareClass); v.Feature == npr7150SoftwareClassFeature && class != "" {
 						row.classes[class] = true
 					}
 				}
@@ -145,33 +136,6 @@ func (a *npr7150Audit) loadMatrix() {
 	})
 }
 
-// annotationIs reports whether an annotation's type is, or conforms to, the library metadata definition.
-func (a *npr7150Audit) annotationIs(facts symbols.AnnotationFacts, fqn string) bool {
-	def := a.defs[fqn]
-	for _, t := range a.ctx.Index.LookupQualified(facts.TypeFQN) {
-		if t == def || a.model.Conforms(t, def) {
-			return true
-		}
-	}
-	return false
-}
-
-// conformsTo reports whether a type is, or specializes, the library definition fqn.
-func (a *npr7150Audit) conformsTo(t *symbols.Symbol, fqn string) bool {
-	def := a.defs[fqn]
-	return t == def || a.model.Conforms(t, def)
-}
-
-// anyConformsTo reports whether one of types conforms to the library definition fqn.
-func (a *npr7150Audit) anyConformsTo(types []*symbols.Symbol, fqn string) bool {
-	for _, t := range types {
-		if a.conformsTo(t, fqn) {
-			return true
-		}
-	}
-	return false
-}
-
 // softwareClasses reads the software class literals sym states, in class order.
 func (a *npr7150Audit) softwareClasses(sym *symbols.Symbol) []string {
 	values, present, err := a.model.DeclaredFeatureValues(sym, npr7150SoftwareClassFeature)
@@ -180,7 +144,7 @@ func (a *npr7150Audit) softwareClasses(sym *symbols.Symbol) []string {
 	}
 	var classes []string
 	for _, v := range values {
-		if class := npr7123Literal(v, npr7150SoftwareClass); class != "" {
+		if class := enumLiteral(v, npr7150SoftwareClass); class != "" {
 			classes = append(classes, class)
 		}
 	}
@@ -518,17 +482,4 @@ func (a *npr7150Audit) checkSafetyCritical(system *symbols.Symbol, mappings []np
 			}
 		}
 	}
-}
-
-func (a *npr7150Audit) report(sym *symbols.Symbol, code, message string) {
-	if sym == nil || sym.Decl == nil {
-		return
-	}
-	a.diags = append(a.diags, diag.Diagnostic{
-		Severity: diag.SeverityWarning,
-		Span:     sym.Decl.Span(),
-		Message:  message,
-		Code:     code,
-		Source:   npr7150Source,
-	})
 }

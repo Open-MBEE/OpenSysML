@@ -167,7 +167,7 @@ func recordDefinition(idx *symbols.Index, existing *Existing, stems []string, fq
 			existing.Stem = stem
 			return nil
 		}
-		runSyms := idx.LookupQualified("AnalysisRecords::AnalysisRun")
+		runSyms := idx.LookupLibrary("AnalysisRecords::AnalysisRun")
 		if len(runSyms) == 0 {
 			return fmt.Errorf("the AnalysisRecords library is not loaded")
 		}

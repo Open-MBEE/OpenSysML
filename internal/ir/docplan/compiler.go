@@ -141,6 +141,17 @@ func QueryTarget(index *symbols.Index, model *semantics.Model, resolver *resolve
 	return target
 }
 
+// QueryReference plans the calc usage of a content block as Compile does: the
+// query it is typed by, compiled, with the values the usage binds to its
+// parameters. The error is the one that refuses the document.
+func QueryReference(index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, usage *symbols.Symbol) (*QueryRef, error) {
+	if index == nil || model == nil || resolver == nil || usage == nil || usage.Kind != symbols.SymbolCalcUsage {
+		return nil, &Error{Kind: ErrorInvalidContext}
+	}
+	c := &compiler{index: index, model: model, resolver: resolver}
+	return c.compileQueryUsage(usage.Owner(), usage)
+}
+
 // Compile compiles a document definition into an immutable document plan.
 func Compile(index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) (*Plan, error) {
 	return CompileContext(context.Background(), index, model, resolver, entry)
@@ -251,7 +262,7 @@ func libraryBase(index *symbols.Index, fqn string) *symbols.Symbol {
 	if index == nil {
 		return nil
 	}
-	matches := symbols.PreferDeclared(index.LookupQualified(fqn))
+	matches := symbols.PreferDeclared(index.LookupLibrary(fqn))
 	if len(matches) != 1 {
 		return nil
 	}
@@ -1971,6 +1982,12 @@ func (c *compiler) compileQueryRef(owner *symbols.Symbol) (*QueryRef, error) {
 	if usage == nil {
 		return nil, nil
 	}
+	return c.compileQueryUsage(owner, usage)
+}
+
+// compileQueryUsage compiles one calc usage of the content block owner into a
+// planned query reference.
+func (c *compiler) compileQueryUsage(owner, usage *symbols.Symbol) (*QueryRef, error) {
 	target := c.typingTarget(usage)
 	if target == nil || !queryplan.IsQueryDefinition(c.index, c.model, target) {
 		return nil, &Error{

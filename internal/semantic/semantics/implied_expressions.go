@@ -13,6 +13,14 @@ func (m *Model) ExpressionFunction(expr *symbols.Symbol) *symbols.Symbol {
 	if m == nil || !isExpressionSymbol(expr) || expr.Kind != symbols.SymbolExpression {
 		return nil
 	}
+	if isSatisfySubjectChainValue(expr) {
+		// A satisfy subject's `by a.b` is a FeatureReferenceExpression, which invokes nothing.
+		return nil
+	}
+	if assignmentTargetLinks(expr) != nil {
+		// An assignment's written target is the chain Feature itself, which invokes nothing.
+		return nil
+	}
 	if function := m.ExpressionNodeFunction(expr.Decl); function != nil {
 		return function
 	}
@@ -92,7 +100,15 @@ func (m *Model) expressionParameterRedefinitions(sym *symbols.Symbol) []*symbols
 	var out []*symbols.Symbol
 	// An expression writes no specialization: its generals are the implied ones left after pruning.
 	roles := m.controlParameterRedefinitions(owner)
-	for _, general := range append(slices.Clone(m.ImpliedSpecializations(owner)), roles...) {
+	generals := append(slices.Clone(m.ImpliedSpecializations(owner)), roles...)
+	// The function invoked types the expression before the library base it subsets, so its parameter is
+	// the first redefined, the one naming sym (KerML 8.3.3.3.4 namingFeature): `F(1)` results in F's `verdict`.
+	if function := m.ExpressionFunction(owner); function != nil {
+		if i := slices.Index(generals, function); i > 0 {
+			generals = slices.Insert(slices.Delete(generals, i, i+1), 0, function)
+		}
+	}
+	for _, general := range generals {
 		target := m.argumentParameter(general, expressionParameterPosition(sym), isResult)
 		if target == nil && isResult && slices.Contains(roles, general) {
 			// A control action's test redefines the parameter of its role, whose result the library inherits.
@@ -154,6 +170,13 @@ func (m *Model) expressionElementGenerals(sym *symbols.Symbol) []*symbols.Symbol
 	}
 	if function := m.ExpressionFunction(sym); function != nil {
 		return []*symbols.Symbol{function}
+	}
+	if sym.Expr.Role == symbols.ExpressionChainFeature && sym.Expr.Slot == "targetFeature" || assignmentTargetLinks(sym) != nil && !namesAssignmentTarget(sym.Decl) {
+		// checkFeatureSpecialization: a written chain, a chain expression's or an assignment's, is a Feature of no other kind.
+		if things := m.libSymbol(baseThingsFQN); things != nil {
+			return []*symbols.Symbol{things}
+		}
+		return nil
 	}
 	if sym.Expr.Role != symbols.ExpressionResult || sym.Expr.Owner == nil {
 		return nil

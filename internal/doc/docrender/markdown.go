@@ -37,6 +37,9 @@ type MarkdownOptions struct {
 	// Compartments is how a tree rendering folds a node's owned members into
 	// compartment rows of its box; view.CompartmentsPositioned when empty.
 	Compartments view.Compartments
+	// Roles is how the actors and subjects of cases are drawn, each role a node of
+	// its own or the roles cases share one node; view.RolesSeparate when empty.
+	Roles view.Roles
 
 	// Style is the drawing style every DOT diagram is drawn in, the Pilot look
 	// when empty; the other forms draw one look.
@@ -88,7 +91,7 @@ type MarkdownOptions struct {
 
 // diagramOptions is the part of the options the diagrams are written by.
 func (o MarkdownOptions) diagramOptions() DiagramOptions {
-	return DiagramOptions{Form: o.DiagramForm, WithoutGraphviz: o.WithoutGraphviz, Unplaced: o.Unplaced, Compartments: o.Compartments, Style: o.Style, Show: o.Show, LinkTemplate: o.LinkTemplate}
+	return DiagramOptions{Form: o.DiagramForm, WithoutGraphviz: o.WithoutGraphviz, Unplaced: o.Unplaced, Compartments: o.Compartments, Roles: o.Roles, Style: o.Style, Show: o.Show, LinkTemplate: o.LinkTemplate}
 }
 
 // Markdown renders an evaluated document as deterministic CommonMark: the
@@ -167,6 +170,7 @@ func figureOptions(node docir.Content, opts DiagramOptions) view.Options {
 	options := node.Options()
 	options.Unplaced = opts.Unplaced
 	options.Compartments = opts.Compartments
+	options.Roles = opts.Roles
 	options.Style = opts.Style
 	options.Show = options.Show.Union(opts.Show)
 	options.Links = view.Links{Template: opts.LinkTemplate, Sites: node.Sites()}

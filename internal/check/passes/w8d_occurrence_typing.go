@@ -3,6 +3,7 @@ package passes
 import (
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -62,13 +63,14 @@ func (W8DOccurrenceTypingPass) Run(ctx *Context, name string, root *ast.RootName
 	if rootScope == nil {
 		return nil
 	}
-	oc := &w8dOccurrenceChecker{resolver: ctx.Resolver()}
+	oc := &w8dOccurrenceChecker{resolver: ctx.Resolver(), model: ctx.Model()}
 	kit.WalkSymbols(ctx, rootScope, oc.check)
 	return oc.diags
 }
 
 type w8dOccurrenceChecker struct {
 	resolver *resolve.Resolver
+	model    *semantics.Model
 	diags    []diag.Diagnostic
 }
 
@@ -80,7 +82,7 @@ func (oc *w8dOccurrenceChecker) check(sym *symbols.Symbol) {
 	if u.IsEvent {
 		oc.checkEventReference(sym, u)
 	}
-	for _, typ := range usageTypesOf(oc.resolver, sym, true, make(map[*symbols.Symbol]bool)) {
+	for _, typ := range usageTypesOf(oc.model, oc.resolver, sym, true, make(map[*symbols.Symbol]bool)) {
 		if !w8dDataTypeKinds[typ.sym.Kind] {
 			continue
 		}
@@ -125,17 +127,18 @@ func (oc *w8dOccurrenceChecker) checkEventReference(sym *symbols.Symbol, u *ast.
 // usageTypesOf returns the types of a usage: the definitions it declares with
 // `:`, plus the types of the features it subsets, redefines or references, which
 // it inherits (FeatureUtil.getAllTypesOf).
-func usageTypesOf(resolver *resolve.Resolver, sym *symbols.Symbol, own bool, visited map[*symbols.Symbol]bool) []w8dUsageType {
+func usageTypesOf(model *semantics.Model, resolver *resolve.Resolver, sym *symbols.Symbol, own bool, visited map[*symbols.Symbol]bool) []w8dUsageType {
 	if sym == nil || visited[sym] {
 		return nil
 	}
 	visited[sym] = true
 	decl, ok := sym.Decl.(*ast.Usage)
 	if !ok {
-		return nil
+		return impliedUsageTypes(model, sym, own)
 	}
 	scope := kit.ReferenceScope(sym)
 	var types []w8dUsageType
+	stated := false
 	for _, rel := range decl.Relationships {
 		if rel == nil || rel.Target == nil {
 			continue
@@ -145,6 +148,7 @@ func usageTypesOf(resolver *resolve.Resolver, sym *symbols.Symbol, own bool, vis
 		default:
 			continue
 		}
+		stated = true
 		target, ok := resolver.ResolveTarget(scope, rel.Target)
 		if !ok || target == nil {
 			continue
@@ -158,7 +162,27 @@ func usageTypesOf(resolver *resolve.Resolver, sym *symbols.Symbol, own bool, vis
 			types = append(types, w8dUsageType{sym: target, declared: own})
 			continue
 		}
-		types = append(types, usageTypesOf(resolver, target, false, visited)...)
+		types = append(types, usageTypesOf(model, resolver, target, false, visited)...)
+	}
+	if !stated {
+		return impliedUsageTypes(model, sym, own)
+	}
+	return types
+}
+
+// impliedUsageTypes returns the types a feature stating none has from its kind, which a
+// usage specializing it inherits as the pilot reads them; a usage's own are its kind's to give.
+func impliedUsageTypes(model *semantics.Model, sym *symbols.Symbol, own bool) []w8dUsageType {
+	if own || model == nil {
+		return nil
+	}
+	var types []w8dUsageType
+	for _, typ := range model.FeatureTypeSet(sym) {
+		// Anything is every type's root and states no kind.
+		if semantics.IsAnything(typ) {
+			continue
+		}
+		types = append(types, w8dUsageType{sym: typ})
 	}
 	return types
 }

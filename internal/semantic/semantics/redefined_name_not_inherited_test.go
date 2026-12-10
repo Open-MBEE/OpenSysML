@@ -34,12 +34,14 @@ func resolveStdlibDoc(t *testing.T, name, src string) (*Model, *symbols.Scope, [
 	return m, idx.DocumentRoot(name), unresolved
 }
 
-// A case role redefines the library's role parameter (SysML v2 §7.22), and a
-// redefined feature is not inherited under its name, by the redefinition's owner
-// — a definition or a usage, whose type still offers the name — or by what
-// specializes it (KerML §7.3.4.5, §8.3.3.1.10): `u.subj` is unresolved beside
-// `u.s`, as `b.x` and `a.x` are beside `attribute y :>> x`, while an unnamed
-// redefinition takes the redefined name, so `a2.x` and the chain `u.obj` resolve.
+// A case role redefines the library's role parameter (SysML v2 §7.22), and a redefined feature
+// is not a member under its name of the redefinition's owner or of what specializes it (KerML
+// §7.3.4.5, §8.3.3.1.10): `u` offers `s` and no `subj`, and `b.x` and `a.x` are unresolved beside
+// `attribute y :>> x`. A chain still reads the name where another general passes it on, as the
+// pilot resolves it: `u.subj` through the library's `useCases`, which `u` subsets beside `U`.
+//
+//	pilot 0.63.1: 14:14 Couldn't resolve reference to Element 'x'.   (b.x)
+//	              24:15 Couldn't resolve reference to Element 'x'.   (a.x)
 func TestRedefinedRoleNameIsNotInherited(t *testing.T) {
 	m, root, unresolved := resolveStdlibDoc(t, "roles.sysml", `package P {
 		part def A { attribute x : ScalarValues::Integer; }
@@ -70,7 +72,7 @@ func TestRedefinedRoleNameIsNotInherited(t *testing.T) {
 		ref q14 = u3.subj;
 		ref q15 = u3.s3;
 	}`)
-	want := []string{"x", "subj", "subj", "obj", "subj", "x", "subj"}
+	want := []string{"x", "x"}
 	if strings.Join(unresolved, ",") != strings.Join(want, ",") {
 		t.Fatalf("unresolved members = %v, want %v", unresolved, want)
 	}

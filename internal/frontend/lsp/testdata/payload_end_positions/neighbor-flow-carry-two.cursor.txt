@@ -1,0 +1,10 @@
+package Delivery {
+    item def Fuel;
+    flow def Carry { end a; end b; ref item payload; ref item fuelReserve : Fuel; ref item coolant : Fuel; }
+    part def Pump {
+        item base : Fuel;
+        action a { out o : Fuel; }
+        action b { in i : Fuel; }
+        flow f : Carry of p :>> | from a.o to b.i { item z :>> payload; item w :>> coolant; }
+    }
+}

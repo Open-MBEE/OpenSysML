@@ -1,0 +1,4 @@
+library_reference.sysml:16:21: error: Must be an accessible feature (use dot notation for nesting)
+library_reference.sysml:17:21: error: Must be an accessible feature (use dot notation for nesting)
+library_reference.sysml:22:21: error: Must be an accessible feature (use dot notation for nesting)
+library_reference.sysml:28:17: error: Must be an accessible feature (use dot notation for nesting)

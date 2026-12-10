@@ -43,7 +43,7 @@ func (AssignmentReferentPass) Run(ctx *Context, name string, root *ast.RootNames
 }
 
 func assignmentOccurrenceLibraryPresent(ctx *Context) bool {
-	return len(ctx.Index.LookupQualified("Occurrences::Occurrence")) > 0
+	return len(ctx.Index.LookupLibrary("Occurrences::Occurrence")) > 0
 }
 
 type assignmentReferentChecker struct {

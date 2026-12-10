@@ -17,6 +17,9 @@ type labeller struct {
 	simple  map[*Node]string // a node's distinguishing suffix, when names are drawn simple
 	skin    dotSkin          // the DOT skin labels are composed and measured for
 	shown   Shown            // the optional notation elements the labels carry
+	// nested is what each usage's undrawn membership edge said of it, by node ID
+	// (Rendering.nestedFeatures); nil in a form that draws the edges.
+	nested map[string]featureMembership
 	// pinLines lists a node's parameter pins as label lines, for a form that
 	// draws no pin on a tree node.
 	pinLines bool
@@ -237,10 +240,43 @@ func (l labeller) head(node *Node) string {
 	case name == "":
 		return l.typeText(node)
 	case typ == "":
-		return l.text(usagePrefix(node.Inherited) + l.name(node))
+		return l.text(usagePrefix(node.Inherited)+l.name(node)) + l.multiplicity(node)
 	default:
-		return l.text(usagePrefix(node.Inherited) + l.name(node) + " : " + source.ReferenceEndNames(typ))
+		return l.text(usagePrefix(node.Inherited)+l.name(node)) + l.multiplicity(node) + l.text(" : "+source.ReferenceEndNames(typ))
 	}
+}
+
+// multiplicity is the multiplicity a nested usage's name is followed by, `wheels[4]`, when no
+// membership edge is drawn to carry it.
+func (l labeller) multiplicity(node *Node) string {
+	return l.nested[node.ID].multiplicity
+}
+
+// kindKeyword is the kind a node's keyword line names. A nested referential usage of a kind
+// that could be composite, which no hollow diamond is drawn to say, is `ref` before its kind
+// keyword and after its modifiers: «ref part», «abstract ref part».
+func (l labeller) kindKeyword(node *Node) string {
+	keyword := ast.NotationKeyword(node.Kind)
+	if !l.nested[node.ID].reference || !composableKind(keyword) {
+		return node.Kind
+	}
+	return strings.TrimSuffix(node.Kind, keyword) + "ref " + keyword
+}
+
+// composableKind reports a kind keyword whose usage is composite unless it is declared `ref`,
+// so that only a `ref` tells the two apart. Every other kind settles its membership alone: an
+// attribute, a port, an end, a subject, a performed action or a succession is referential by
+// what it is, and its keyword says so.
+func composableKind(keyword string) bool {
+	first, _, _ := strings.Cut(keyword, " ")
+	switch first {
+	case "part", "item", "occurrence", "individual", "snapshot", "timeslice",
+		"action", "state", "calc", "constraint", "requirement", "concern",
+		"case", "analysis", "verification", "use", "view", "viewpoint", "rendering",
+		"connection", "interface", "allocation", "flow", "message", "metadata":
+		return true
+	}
+	return false
 }
 
 // headName splits the head of a named node at its name: the text before the
@@ -392,15 +428,20 @@ func marked(mark, keyword string) string {
 }
 
 // keyword is a node's keyword line, the kind in guillemets, or "" when the
-// skin writes none for it.
+// skin writes none for it or the node's Layout hides it.
 func (l labeller) keyword(node *Node) string {
-	if !l.shown.Has(ElementKeywords) || !l.keyworded(node) {
+	if !l.shown.Has(ElementKeywords) || !l.keyworded(node) || keywordHidden(node) {
 		return ""
 	}
 	if node.Kind == swimlaneKind {
 		return "«" + performerKeyword + "»"
 	}
-	return "«" + node.Kind + "»"
+	return "«" + l.kindKeyword(node) + "»"
+}
+
+// keywordHidden reports whether node's Layout switches its keyword line off.
+func keywordHidden(node *Node) bool {
+	return node.Geometry != nil && node.Geometry.Hidden.Keyword
 }
 
 // details are the lines of a node's label after its title: its notes, one

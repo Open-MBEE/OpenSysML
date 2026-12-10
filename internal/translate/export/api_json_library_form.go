@@ -3,6 +3,8 @@ package export
 import (
 	"fmt"
 	"sync"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 )
 
 // libraryDocumentForm is the element form of one library document, converted
@@ -57,6 +59,10 @@ func (index *libraryIndex) elementForm(doc, id string, ok bool) (APIJSONElement,
 // LibraryElementName is the qualified name of the standard-library element whose normative
 // id is id, the id a model's form references it under.
 func LibraryElementName(id string) (string, bool) {
+	// Only a UUID is a catalogued id, so no other spelling loads the library's catalog.
+	if !identity.IsCanonicalID(id) {
+		return "", false
+	}
 	element, ok := sharedLibraryIndex().catalog.Element(id)
 	if !ok {
 		return "", false

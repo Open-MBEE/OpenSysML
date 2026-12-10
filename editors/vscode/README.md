@@ -2,7 +2,7 @@
 
 Syntax highlighting and language support for `.sysml` and `.kerml` files, backed by
 OpenSysML's `sysml-lsp` server: diagnostics, hover, go-to-definition, document
-symbols, typed completion, signature help, inlay hints, code lenses that run a
+symbols, typed completion, signature help, inlay hints, folding, code lenses that run a
 behavior or evaluate a calculation, a live diagram panel, and Markdown rendering
 of native document definitions.
 
@@ -138,7 +138,7 @@ it names is still as the server saw it; a file typed into meanwhile leaves the e
 unapplied, with a message naming the file, and the action can be taken again.
 
 A drag writes to the diagram kinds that read the annotations back — tree,
-interconnection, state and action — and only for nodes and edges the file
+interconnection, state, action and case — and only for nodes and edges the file
 declares; a sequence diagram's lifelines and a table are not dragged. Positions
 are pixels from the canvas's top-left corner, y downward, as
 [the layout annotations](../../docs/project/diagram-layout-annotations.md) define

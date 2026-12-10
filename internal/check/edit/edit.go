@@ -80,6 +80,9 @@ type Operation struct {
 	Target         string
 	Declaration    source.Span
 	DeclarationDoc string
+	// OwnerAnywhere lets an add operation write its member in another document, the one
+	// declaring Owner, when the edited one does not; see OwnedAnywhere.
+	OwnerAnywhere bool
 	// Value is the new value in SysML notation, for OpSetValue.
 	Value string
 	// NewName is the new declared name, for OpRename.
@@ -187,7 +190,8 @@ type Operation struct {
 	// in, by FQN and outermost first, a node with none by an empty one: which lane the operation moved.
 	Within []string
 	// Rendering names the view, or the pseudo-view (`#<kind>` or `#<kind>:<fqn>`) of the
-	// edited document, that swimlane was moved in, for a Layout written inline, without View.
+	// edited document, an inline operation, one without View, was read from: the rendering a
+	// swimlane was moved in, and the view whose own statement about Target is rewritten instead.
 	Rendering string
 	// ImportedFrom names the view an inline Layout, Route or Style was read from the drawing of:
 	// one that view's body already states about Target is rewritten instead, as it is what the view draws.
@@ -205,9 +209,15 @@ type Operation struct {
 	// repeats marks an operation on an annotation an earlier one of the request already edits alike:
 	// clearing what that one cleared is no failure.
 	repeats bool
+	// apart marks an operation whose request states another value for the same member by another
+	// name: each is the statement of the node it names, not one about every usage's.
+	apart bool
 	// clearedBeside marks an operation whose request also edits the annotation that is about its node
 	// beside the one it writes.
 	clearedBeside bool
+	// generalStated marks a clear of a specialization's own Route or Style whose request states its
+	// general's: the node would follow that one, so its own is emptied whatever the operations' order.
+	generalStated bool
 	// The geometry to write, the one Annotation names; all nil clears the
 	// annotation. NoteBox is the Note annotation, Note the text an OpAddNote adds.
 	Layout  *semantics.Layout
@@ -224,7 +234,7 @@ func (op Operation) InLane(within ...string) Operation {
 	return op
 }
 
-// MovedIn names the view or pseudo-view the swimlane an inline Layout operation moved is drawn in.
+// MovedIn names the view or pseudo-view an inline operation was read from.
 func (op Operation) MovedIn(rendering string) Operation {
 	op.Rendering = rendering
 	return op
@@ -465,6 +475,41 @@ func SetLayoutAt(decl source.Span, view string, layout *semantics.Layout) Operat
 func (op Operation) DeclaredIn(doc string) Operation {
 	op.DeclarationDoc = doc
 	return op
+}
+
+// OwnedAnywhere is an add operation whose owner may be declared in another document the edit may
+// rewrite: the member is written there, in the body of the owner.
+func (op Operation) OwnedAnywhere() Operation {
+	op.OwnerAnywhere = true
+	return op
+}
+
+// ownerModel is m read as the document declaring the owner of an OwnerAnywhere add, with that document's name:
+// m itself, and no name, for an owner m's document declares or no one other document does (addOwner refuses that).
+func (m Model) ownerModel(i int, op Operation) (Model, string, error) {
+	if !op.OwnerAnywhere || op.Owner == "" {
+		return m, "", nil
+	}
+	doc := ""
+	for _, sym := range m.declared(op.Owner) {
+		switch {
+		case sym.DocName == m.Source.Name():
+			return m, "", nil
+		case doc != "" && sym.DocName != doc:
+			return Model{}, "", &Error{Failure: FailureAmbiguousTarget, OperationIndex: i,
+				Message: fmt.Sprintf("%q names declarations in several documents", op.Owner)}
+		}
+		doc = sym.DocName
+	}
+	if doc == "" {
+		return m, "", nil
+	}
+	in, ok := m.inDocument(doc)
+	if !ok {
+		return Model{}, "", &Error{Failure: FailureOwnerUnknown, OperationIndex: i,
+			Message: fmt.Sprintf("%q is declared in %s, which this edit cannot rewrite", op.Owner, docLabel(doc))}
+	}
+	return in, doc, nil
 }
 
 // SetRoute is an operation steering the edge target through route's waypoints in
@@ -914,17 +959,27 @@ func (m Model) splicesFor(i int, op Operation) ([]splice, error) {
 		return m.moveSplices(i, op)
 	}
 	if op.Kind == OpAddMember {
-		sp, err := m.addMemberSplice(i, op)
+		in, doc, err := m.ownerModel(i, op)
 		if err != nil {
 			return nil, err
 		}
+		sp, err := in.addMemberSplice(i, op)
+		if err != nil {
+			return nil, err
+		}
+		sp.doc = doc
 		return []splice{sp}, nil
 	}
 	if op.Kind == OpAddConnection {
-		sp, err := m.addConnectionSplice(i, op)
+		in, doc, err := m.ownerModel(i, op)
 		if err != nil {
 			return nil, err
 		}
+		sp, err := in.addConnectionSplice(i, op)
+		if err != nil {
+			return nil, err
+		}
+		sp.doc = doc
 		return []splice{sp}, nil
 	}
 	if op.Kind == OpAddSatisfy {
@@ -942,10 +997,15 @@ func (m Model) splicesFor(i int, op Operation) ([]splice, error) {
 		return []splice{sp}, nil
 	}
 	if op.Kind == OpAddTransition {
-		sp, err := m.addTransitionSplice(i, op)
+		in, doc, err := m.ownerModel(i, op)
 		if err != nil {
 			return nil, err
 		}
+		sp, err := in.addTransitionSplice(i, op)
+		if err != nil {
+			return nil, err
+		}
+		sp.doc = doc
 		return []splice{sp}, nil
 	}
 	if op.Kind == OpAddVerify {

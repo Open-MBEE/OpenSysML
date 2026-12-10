@@ -33,7 +33,7 @@ internal sealed class ReleaseServer : IAsyncDisposable
     private readonly ConcurrentDictionary<string, Answer> answers = new(StringComparer.Ordinal);
     private readonly ConcurrentQueue<string> requested = new();
     private readonly ConcurrentQueue<(string Path, string? UserAgent, string? Accept)> headers = new();
-    private readonly ConcurrentDictionary<int, TcpClient> open = new();
+    private readonly ConcurrentDictionary<int, Socket> open = new();
     private readonly ConcurrentBag<Task> serving = [];
     private readonly Task accepting;
     private int nextConnection;
@@ -156,12 +156,13 @@ internal sealed class ReleaseServer : IAsyncDisposable
     {
         await stopping.CancelAsync();
         listener.Stop();
-        foreach (var client in open.Values)
+        // Once accepting has ended no connection can join the open ones after they are closed.
+        await accepting.ConfigureAwait(false);
+        foreach (var connection in open.Values)
         {
-            client.Dispose();
+            connection.Dispose();
         }
 
-        await accepting.ConfigureAwait(false);
         await Task.WhenAll(serving).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         stopping.Dispose();
     }
@@ -170,11 +171,11 @@ internal sealed class ReleaseServer : IAsyncDisposable
     {
         while (!stopping.IsCancellationRequested)
         {
-            TcpClient client;
+            Socket connection;
             try
             {
-                client = listener.AcceptTcpClient();
-                client.NoDelay = true;
+                connection = listener.AcceptSocket();
+                connection.NoDelay = true;
             }
             catch (Exception error) when (stopping.IsCancellationRequested && error is SocketException or ObjectDisposedException or InvalidOperationException)
             {
@@ -182,12 +183,12 @@ internal sealed class ReleaseServer : IAsyncDisposable
             }
 
             var id = Interlocked.Increment(ref nextConnection);
-            open[id] = client;
+            open[id] = connection;
             serving.Add(Task.Factory.StartNew(() =>
             {
                 try
                 {
-                    AnswerClient(client);
+                    AnswerConnection(connection);
                 }
                 catch (Exception error) when (error is IOException or SocketException or ObjectDisposedException or OperationCanceledException)
                 {
@@ -196,22 +197,23 @@ internal sealed class ReleaseServer : IAsyncDisposable
                 finally
                 {
                     open.TryRemove(id, out _);
-                    client.Dispose();
+                    connection.Dispose();
                 }
             }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default));
         }
     }
 
-    private void AnswerClient(TcpClient client)
+    // A Socket disposed under an answer throws ObjectDisposedException, which its task expects; a disposed TcpClient's is null.
+    private void AnswerConnection(Socket connection)
     {
-        while (AnswerOnce(client))
+        using var stream = new NetworkStream(connection, ownsSocket: false);
+        while (AnswerOnce(connection, stream))
         {
         }
     }
 
-    private bool AnswerOnce(TcpClient client)
+    private bool AnswerOnce(Socket connection, NetworkStream stream)
     {
-        var stream = client.GetStream();
         var request = ReadRequest(stream);
         if (request is null)
         {
@@ -276,7 +278,7 @@ internal sealed class ReleaseServer : IAsyncDisposable
 
         if (!answer.KeepAlive)
         {
-            client.Client.Shutdown(SocketShutdown.Send);
+            connection.Shutdown(SocketShutdown.Send);
         }
 
         return answer.KeepAlive;

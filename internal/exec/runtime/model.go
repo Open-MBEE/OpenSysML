@@ -178,6 +178,11 @@ type Model struct {
 	// of, which a behavior that object performs routes over.
 	objectConns map[*symbols.Symbol][]lower.Connection
 
+	// namespaceConns memoizes the connections the packages and namespaces declare at
+	// their own level, which a behavior of an object a usage of one stands for routes over.
+	namespaceConns      []lower.Connection
+	namespaceConnsBuilt bool
+
 	// bindingIR memoizes binding connectors declared by each materialized
 	// object type, including bindings inherited from its supertypes.
 	bindingIR map[*symbols.Symbol][]lower.Binding
@@ -514,7 +519,7 @@ func (m *Model) statementOrder(graph *lower.ActionGraph, scope *symbols.Scope, n
 	}
 	var order *lower.StatementOrder
 	if graph != nil {
-		order = graph.StatementOrders[node]
+		order = graph.StatementOrderOf(nodeID(graph, node))
 	}
 	if order == nil {
 		if graph == nil && scope != nil {

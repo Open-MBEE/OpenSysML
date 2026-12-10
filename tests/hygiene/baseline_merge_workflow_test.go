@@ -110,12 +110,56 @@ func TestNightlyReexportsThePilotSideAndRecordsIt(t *testing.T) {
 	}
 	fresh, saved, census := false, false, false
 	for _, step := range workflow.Jobs["reproduce"].Steps {
-		fresh = fresh || strings.Contains(step.Run, "rm -rf "+pilotRecordPath) && strings.Contains(step.Run, apijsonCheck)
+		fresh = fresh || strings.Contains(step.Run, "rm -rf "+pilotRecordPath) && strings.Contains(step.Run, apijsonWholeCheck)
 		saved = saved || strings.HasPrefix(step.Uses, "actions/cache/save@") && step.With["path"] == pilotRecordPath
 		census = census || strings.TrimSpace(step.Run) == censusWithPilot
 	}
 	if !fresh || !saved || !census {
 		t.Errorf("oracle-reproduction.yml: re-exports into an empty record = %v, saves it = %v, runs %q = %v", fresh, saved, censusWithPilot, census)
+	}
+}
+
+// A record is reused only while its key is the run's, so the pilot's export is recorded again on each
+// develop push that moves an input of the key, not only by the nightly.
+func TestDevelopPushesRecordThePilotExportTheirInputsMoved(t *testing.T) {
+	workflow, raw := loadActionsWorkflow(t, "pilot-export-record.yml")
+	if !strings.Contains(raw, "  push:\n    branches: [develop]\n    paths:\n") {
+		t.Error("pilot-export-record.yml must run on pushes to develop alone, behind a path filter")
+	}
+	for _, input := range []string{
+		"internal/workspace/libs/stdlib/**", "examples/**", "tests/testdata/**", "tools/referee/diff/testdata/**",
+		"docs/manual/examples/**", "tools/oracle/errata/**", "scripts/pilot-pin.sh", "scripts/pilot-json-exporter/**",
+		"scripts/download-pilot-json-exporter.sh", "internal/workspace/libs/errata/**", "scripts/download-training-examples.sh",
+		"scripts/download-pilot-corpora.sh", "scripts/download-spec-examples.sh", "tools/cmd/spec-examples/**", "tools/oracle/specexamples/**",
+	} {
+		if !strings.Contains(raw, "      - '"+input+"'\n") && !strings.Contains(raw, "      - "+input+"\n") {
+			t.Errorf("pilot-export-record.yml does not run on a push that changes %s, an input of the record's key", input)
+		}
+	}
+	restored, recorded, saved := -1, -1, -1
+	var restoreKeys, saveKey string
+	for i, step := range workflow.Jobs["record"].Steps {
+		switch {
+		case strings.HasPrefix(step.Uses, "actions/cache/restore@") && step.With["path"] == pilotRecordPath:
+			restored, restoreKeys = i, strings.TrimSpace(step.With["restore-keys"])
+		case strings.TrimSpace(step.Run) == apijsonWholeCheck:
+			recorded = i
+		case strings.HasPrefix(step.Uses, "actions/cache/save@") && step.With["path"] == pilotRecordPath:
+			saved, saveKey = i, step.With["key"]
+		}
+	}
+	if restored < 0 || recorded < restored || saved < recorded {
+		t.Fatalf("pilot-export-record.yml record: restore, record and save are steps %d, %d and %d, want them present in that order", restored, recorded, saved)
+	}
+	// pr.yml restores by this prefix, so a save under another one is a record no pull request reads.
+	if restoreKeys == "" || !strings.HasPrefix(saveKey, restoreKeys) {
+		t.Errorf("pilot-export-record.yml saves under %q, outside the restored prefix %q", saveKey, restoreKeys)
+	}
+	pr, _ := loadPRWorkflow(t)
+	for _, step := range pr.Jobs["apijson-differential"].Steps {
+		if step.With["path"] == pilotRecordPath && strings.TrimSpace(step.With["restore-keys"]) != restoreKeys {
+			t.Errorf("pr.yml restores the record by %q, pilot-export-record.yml saves it by %q", strings.TrimSpace(step.With["restore-keys"]), restoreKeys)
+		}
 	}
 }
 
@@ -137,7 +181,7 @@ func TestRebaselineMergesCellWiseAndAcceptsOnlyWhatReproduces(t *testing.T) {
 	runs := rebaselineRuns(t, job)
 	for _, want := range []string{
 		censusOursOnly + " ||",
-		apijsonCheck + " ||",
+		apijsonWholeCheck + " ||",
 		"grep 'merge=opensysml-cells'",
 		"git merge --no-ff --no-commit origin/develop",
 	} {
@@ -164,6 +208,9 @@ func TestCellMergedPathsAreGeneratedPaths(t *testing.T) {
 		merged++
 		if fields[0] == "docs/project/pilot-differential-baseline.json" {
 			continue // recorded by pilot-diff -update, which needs the validators the workflow does not provision
+		}
+		if strings.HasPrefix(fields[0], "tests/corpus/testdata/element_properties_agreement/") {
+			continue // recorded by -update-agreement-ratchet, whose new rows a person keys to a clause
 		}
 		claimed := false
 		for _, path := range generated {

@@ -162,7 +162,8 @@ introduce syntax.")
    ;; `//* ... */' is a multi-line note, which reads as a block comment once
    ;; its first slash is plain punctuation.  The lexer looks for `//*' before
    ;; `//', so this must win over the line-comment reading.
-   ("\\(/\\)/\\*" (1 (unless (nth 8 (save-excursion (syntax-ppss (match-beginning 0))))
+   ("\\(/\\)/\\*" (1 (unless (nth 8 (save-excursion
+                                       (save-restriction (widen) (syntax-ppss (match-beginning 0)))))
                        (string-to-syntax ".")))))
   "Function to apply syntax properties to the multi-line note opener.")
 
@@ -275,10 +276,8 @@ called with the match data set, rejects."
 
 ;;;; Indentation
 
-;; The rule is the formatter's (internal/core/format/format.go): a line is
-;; indented one level per brace open before it, and one level more when it
-;; continues the statement above -- when the line break falls after a token
-;; that cannot end a phrase, or before an infix token.
+;; The rule is the formatter's (internal/syntax/format/format.go), read off the
+;; tokens of the statement a line is in rather than the lines above it.
 
 (defconst sysml--punctuation
   (sort (list "===" "!==" "::>" ":>>" "??" "==" "!=" "@@" "<=" ">=" ".." "**" "->"
@@ -298,41 +297,135 @@ A line break on either side of one falls inside a phrase.  Mirrors
   (append sysml--infix '("(" "[" "?" "??" "~" "@" "@@" "#" "$"))
   "Tokens that cannot end a phrase.  Mirrors `incompleteBefore' in the formatter.")
 
-(defun sysml--punctuation-at (pos)
-  "Return the punctuation token starting at POS, or nil if none does."
-  (seq-find (lambda (tok)
-              (string= tok (buffer-substring-no-properties
-                            pos (min (point-max) (+ pos (length tok))))))
-            sysml--punctuation))
+(defconst sysml--clause-keywords
+  '("from" "to" "of" "via" "about" "typed" "defined" "by" "subsets" "redefines"
+    "references" "crosses" "specializes" "conjugates" "chains" "and" "or" "xor"
+    "implies" "istype" "hastype" "as" "meta")
+  "Keywords joining two clauses or operands, as an infix token does.
+Mirrors `clauseKeywords' in the formatter.")
 
-(defun sysml--last-code-token ()
-  "Return the last code token before point when it is punctuation, else nil.
-Comments are skipped: a trailing comment interrupts nothing."
-  (save-excursion
-    (forward-comment (- (buffer-size)))
-    (let ((end (point)))
-      (skip-syntax-backward ".()")
-      ;; A run of punctuation always starts at a token boundary, so lexing it
-      ;; left to right, longest match first, finds its last token.
-      (let (tok)
-        (while (< (point) end)
-          (setq tok (sysml--punctuation-at (point)))
-          (forward-char (if tok (length tok) 1)))
-        tok))))
+(defconst sysml--annotation-keywords '("doc" "comment" "rep" "language")
+  "Keywords opening an element that its `/* */' body ends.
+Mirrors `annotationKeywords' in the formatter.")
 
-(defun sysml--first-token-infix-p ()
-  "Return non-nil when the line at point opens with an infix token."
-  (and (not (looking-at-p "//\\|/\\*"))
-       ;; `.5' is a number, not `.' followed by one.
-       (not (looking-at-p "\\.[0-9]"))
-       (member (sysml--punctuation-at (point)) sysml--infix)))
+(defconst sysml--statement-end '(";" "{" "}")
+  "Tokens after which the next one starts a statement.")
 
-(defun sysml--continues-p ()
-  "Return non-nil when the line at point carries on the statement above it.
-Point is at the line's first non-blank character."
-  (and (not (looking-at-p "[{}])]"))
-       (or (sysml--first-token-infix-p)
-           (member (sysml--last-code-token) sysml--incomplete-before))))
+(defconst sysml--punctuation-regexp
+  (mapconcat #'regexp-quote sysml--punctuation "\\|")
+  "Regexp matching the longest punctuation token at point.")
+
+(defun sysml--read-token ()
+  "Move over the token at point and return it as (KIND . TEXT).
+KIND is `note', `comment', `punctuation', `word' or `other'; a string, a
+quoted name and a number are `other', so their text is never read as code."
+  (let ((start (point))
+        (kind 'other))
+    (cond
+     ((looking-at-p "//\\|/\\*")
+      (setq kind (if (looking-at-p "//") 'note 'comment))
+      ;; The first slash of `//*' is punctuation before a block comment.
+      (when (looking-at-p "//\\*") (forward-char))
+      ;; A comment left open runs to the end of the buffer.
+      (unless (forward-comment 1) (goto-char (point-max))))
+     ((eq (char-syntax (char-after)) ?\")
+      (condition-case nil (forward-sexp) (scan-error (goto-char (point-max)))))
+     ;; `.5' is a number, not `.' followed by one.
+     ((looking-at "[0-9]*\\.[0-9]+\\|[0-9]+")
+      (goto-char (match-end 0))
+      (skip-syntax-forward "w_"))
+     ((memq (char-syntax (char-after)) '(?w ?_))
+      (setq kind 'word)
+      (skip-syntax-forward "w_"))
+     ((looking-at sysml--punctuation-regexp)
+      (setq kind 'punctuation)
+      (goto-char (match-end 0)))
+     (t (forward-char)))
+    (cons kind (buffer-substring-no-properties start (point)))))
+
+(defun sysml--statement-start ()
+  "Move to the end of the token closing the statement before point.
+Return that token, or nil at the beginning of the buffer when there is none."
+  (while (and (re-search-backward "[;{}]" nil 'move)
+              (nth 8 (syntax-ppss))))
+  (when (looking-at "[;{}]")
+    (goto-char (match-end 0))
+    (match-string-no-properties 0)))
+
+(defvar-local sysml--scan-cache nil
+  "The scan state at the line indented last, as (MARKER START . STATE).
+STATE is the list `sysml--continuation-level' keeps while reading the statement
+beginning at START, as it stood before the first token of the line at MARKER,
+so that indenting the lines of one statement in turn reads each token once.")
+
+(defun sysml--invalidate-scan-cache (beg _end)
+  "Forget the cached scan state on an edit at BEG, when that is before it."
+  (when (and sysml--scan-cache (< beg (car sysml--scan-cache)))
+    (set-marker (car sysml--scan-cache) nil)
+    (setq sysml--scan-cache nil)))
+
+(defun sysml--continuation-level ()
+  "Return how many levels deeper than its statement to indent the line at point.
+Point is at the line's first non-blank character, or at the end of a blank
+line, which is indented as the text about to be typed there.  Mirrors
+`continues', `continuationLevel' and `trackAnnotation' in the formatter: one
+level for a line carrying on the statement above it, two for one inside a
+clause whose keyword began a line above."
+  (let ((target (point))
+        (line (line-beginning-position))
+        ;; The last code token: punctuation as its text, anything else as t.
+        level level-known start
+        last-code clause annotating body-ended in-clause-line)
+    (save-excursion
+      (syntax-propertize (line-end-position))
+      (setq last-code (sysml--statement-start)
+            start (point))
+      ;; A cached line of this statement stands in for the tokens before it.
+      (pcase sysml--scan-cache
+        ((and `(,marker ,cached-start . ,state)
+              (guard (and (= cached-start start) (<= marker line))))
+         (goto-char marker)
+         (pcase-setq `(,last-code ,clause ,annotating ,body-ended ,in-clause-line)
+                     state)))
+      (while (progn (skip-chars-forward " \t\n\r\f" target)
+                    (not level-known))
+        (when (setq level-known (>= (point) target))
+          (setq sysml--scan-cache
+                (list (set-marker (or (car sysml--scan-cache) (make-marker)) line)
+                      start last-code clause annotating body-ended in-clause-line)))
+        (let* ((line-start (save-excursion (skip-chars-backward " \t") (bolp)))
+               (ended (or body-ended (member last-code sysml--statement-end)))
+               (token (unless (eolp) (sysml--read-token)))
+               (kind (car token))
+               (text (cdr token))
+               (punctuation (and (eq kind 'punctuation) text))
+               (clause-keyword (and (eq kind 'word) (member text sysml--clause-keywords))))
+          (when line-start
+            (setq level
+                  (cond
+                   ((or (member punctuation '("{" "}" ")" "]"))
+                        ended
+                        (not (or (member last-code sysml--incomplete-before)
+                                 (member punctuation sysml--infix)
+                                 clause clause-keyword)))
+                    (setq in-clause-line nil)
+                    0)
+                   (clause-keyword (setq in-clause-line t) 1)
+                   (in-clause-line 2)
+                   (t 1))))
+          (pcase kind
+            ('note nil)
+            ('comment (setq body-ended (or annotating ended (not last-code))
+                            annotating nil))
+            (_ (setq last-code (or punctuation t)
+                     clause clause-keyword
+                     body-ended nil)
+               (if (member punctuation sysml--statement-end)
+                   (setq in-clause-line nil annotating nil)
+                 (setq annotating (or annotating
+                                      (and (eq kind 'word)
+                                           (member text sysml--annotation-keywords))))))))))
+    (or level 0)))
 
 (defun sysml--brace-depth (ppss)
   "Return how many of the brackets open in PPSS are braces."
@@ -348,9 +441,7 @@ Point is at the line's first non-blank character."
         (let ((depth (sysml--brace-depth ppss)))
           (when (looking-at-p "}")
             (setq depth (max 0 (1- depth))))
-          (when (sysml--continues-p)
-            (setq depth (1+ depth)))
-          (* depth sysml-indent-offset))))))
+          (* (+ depth (sysml--continuation-level)) sysml-indent-offset))))))
 
 (defun sysml-indent-line ()
   "Indent the current line as the language server's formatter would."
@@ -360,6 +451,238 @@ Point is at the line's first non-blank character."
       (if (<= (current-column) (current-indentation))
           (indent-line-to column)
         (save-excursion (indent-line-to column))))))
+
+;;;; Filling
+
+(defconst sysml--comment-paragraph-separate "[ \t]*\\*?[ \t]*$"
+  "Regexp matching a blank line, or one holding only the `*' prefix, of a comment.")
+
+(defconst sysml--list-mark "\\(?:[-+]\\|[0-9]+[.)]\\)[ \t]"
+  "Regexp matching the mark of a list item in a comment and the blank after it.")
+
+(defconst sysml--comment-paragraph-start
+  (concat "[ \t]*\\*?[ \t]*\\(?:$\\|" sysml--list-mark "\\)")
+  "Regexp matching a comment line that begins a paragraph: a blank or list item.")
+
+(defun sysml--comment-at-point ()
+  "Return the syntax state inside the comment at point or on its line, or nil.
+That is the comment the line starts in, else the first one opening on it."
+  (let ((ppss (syntax-ppss)))
+    (cond
+     ((nth 4 ppss) ppss)
+     ((nth 4 (setq ppss (save-excursion (syntax-ppss (line-beginning-position))))) ppss)
+     (t (save-excursion
+          (forward-line 0)
+          (when (comment-search-forward (line-end-position) t)
+            (syntax-ppss)))))))
+
+(defun sysml--comment-line-prefix (&optional marker)
+  "Return the prefix of the comment line at point, with a list mark blanked.
+MARKER is a regexp matching the comment's decoration, a leading `*' when
+nil.  A space always follows the decoration: a wrapped word starting with
+`/' must not close a comment, nor one starting with `*' open a `//*' note."
+  (looking-at (concat "\\([ \t]*\\)\\(" (or marker "\\*?") "\\)\\([ \t]*\\)\\("
+                      sysml--list-mark "[ \t]*\\)?"))
+  (concat (match-string 1) (match-string 2)
+          (if (and (not (string-empty-p (match-string 2))) (string-empty-p (match-string 3)))
+              " "
+            (match-string 3))
+          (make-string (length (match-string 4)) ?\s)))
+
+(defun sysml--comment-fill-prefix (from to opener)
+  "Return the prefix of the comment lines from FROM to TO after their first.
+The second line gives it; a lone first line gives it from OPENER, the `/*'
+it holds, and the list item after it, or from its own prefix."
+  (save-excursion
+    (goto-char from)
+    (cond
+     ((< (line-beginning-position 2) to)
+      (forward-line)
+      (sysml--comment-line-prefix))
+     ((<= from opener)
+      (goto-char (1+ opener))
+      (concat (make-string (current-column) ?\s) (sysml--comment-line-prefix)))
+     (t (sysml--comment-line-prefix)))))
+
+(defun sysml--fill-block-comment (opener justify)
+  "Fill the paragraph at point of the `/* */' comment starting at OPENER.
+JUSTIFY is as for `fill-paragraph'.  Code before the `/*' and a line holding
+only the `/*' or `*/' are left as they are; text keeps its `/*' and `*/'."
+  (let* ((closer (save-excursion
+                   (goto-char opener)
+                   (if (forward-comment 1) (point) (point-max))))
+         (start (save-excursion
+                  (goto-char opener)
+                  (if (looking-at-p "/\\*+[ \t]*$")
+                      (line-beginning-position 2)
+                    (line-beginning-position))))
+         (end (save-excursion
+                (goto-char closer)
+                (if (looking-back "^[ \t]*\\*+/" (line-beginning-position))
+                    (line-beginning-position)
+                  closer)))
+         (paragraph-separate sysml--comment-paragraph-separate)
+         (paragraph-start sysml--comment-paragraph-start)
+         (fill-nobreak-predicate
+          (append (list (lambda () (looking-at-p "[ \t]*\\*+/"))
+                        (lambda () (looking-back "/\\*+[ \t]*" (line-beginning-position))))
+                  fill-nobreak-predicate)))
+    (save-excursion
+      (save-restriction
+        (narrow-to-region start end)
+        (forward-line (if (and (eobp) (bolp)) -1 0))
+        (when (zerop (forward-paragraph))
+          (let* ((to (point))
+                 (from (max opener (progn (backward-paragraph) (point))))
+                 (fill-prefix (sysml--comment-fill-prefix from to opener)))
+            (fill-region-as-paragraph from to justify)))))))
+
+(defun sysml--line-note-line-p ()
+  "Return non-nil if the line at point has nothing but a `//' note."
+  (save-excursion
+    (back-to-indentation)
+    (and (looking-at-p "//")
+         (let* ((opener (point))
+                (ppss (syntax-ppss (+ opener 2))))
+           (and (nth 4 ppss) (not (nth 7 ppss)) (eql (nth 8 ppss) opener))))))
+
+(defconst sysml--line-note-item (concat "[ \t]*//+[ \t]*" sysml--list-mark)
+  "Regexp matching a `//' note line up to the mark of its list item.")
+
+(defun sysml--line-note-paragraph-opener (opener)
+  "Return the `//' that begins the paragraph of the note at OPENER.
+The paragraph runs up over the lines with text after the same `//' or `///'
+and stops at a list item, as in `sysml--fill-line-notes'."
+  (save-excursion
+    (goto-char opener)
+    (let ((note (concat "[ \t]*"
+                        (regexp-quote (buffer-substring opener (+ opener (skip-chars-forward "/"))))
+                        "\\(?:[^/ \t\n]\\|[ \t]+[^ \t\n]\\)")))
+      (forward-line 0)
+      (while (and (looking-at-p note) (not (looking-at-p sysml--line-note-item))
+                  (zerop (forward-line -1)) (looking-at-p note))
+        (back-to-indentation)
+        (setq opener (point))
+        (forward-line 0))
+      opener)))
+
+(defun sysml--fill-line-notes (opener justify)
+  "Fill the paragraph at point of the `//' note at OPENER and its neighbours.
+Those are the notes alone on the lines around it; `fill-comment-paragraph'
+joins the ones with the same `//' or `///'.  A `//*' note on a neighbouring
+line is not one of them, and a note after another comment on its line is
+left as it is.  A list item begins a paragraph, and the wrapped lines take
+the prefix of the paragraph's first note with a space after its marker and
+its list mark blanked.  JUSTIFY is as for `fill-paragraph'."
+  (save-excursion
+    (goto-char opener)
+    (forward-line 0)
+    (when (eql (save-excursion (comment-search-forward (line-end-position) t)) opener)
+      (save-restriction
+        (narrow-to-region
+         (save-excursion
+           (when (sysml--line-note-line-p)
+             (while (and (zerop (forward-line -1)) (sysml--line-note-line-p)))
+             (unless (sysml--line-note-line-p) (forward-line)))
+           (point))
+         (save-excursion
+           (while (and (zerop (forward-line)) (sysml--line-note-line-p)))
+           (point)))
+        (let ((fill-prefix (save-excursion
+                             (goto-char (sysml--line-note-paragraph-opener opener))
+                             (concat (make-string (current-column) ?\s)
+                                     (sysml--comment-line-prefix "//+"))))
+              (paragraph-ignore-fill-prefix t)
+              (paragraph-start (concat paragraph-start "\\|" sysml--line-note-item)))
+          (fill-comment-paragraph justify))))))
+
+(defun sysml--note-opener-p (opener)
+  "Return non-nil if the `/*' at OPENER opens a `//*' note.
+The first slash of a `//*' is punctuation, not part of the comment."
+  (equal (syntax-after (1- opener)) (string-to-syntax ".")))
+
+(defun sysml--skip-notes-backward ()
+  "Move point back over whitespace and notes, which the parser skips.
+A `/* */' comment is a token to the parser, so point stops after it."
+  (let ((end (point)))
+    (while (and (forward-comment -1)
+                (cond ((looking-at-p "//"))
+                      ((sysml--note-opener-p (point)) (backward-char) t)))
+      (setq end (point)))
+    (goto-char end)
+    (skip-chars-backward " \t\n")))
+
+(defun sysml--representation-body-p (opener)
+  "Return non-nil if the `/*' at OPENER opens the body of a representation.
+That `/*' follows `language' and its string, with only notes between them,
+and opens text in that language."
+  (save-excursion
+    (goto-char opener)
+    (sysml--skip-notes-backward)
+    (when-let* (((eq (char-before) ?\"))
+                (string-start (nth 8 (syntax-ppss (1- (point))))))
+      (goto-char string-start)
+      (sysml--skip-notes-backward)
+      (looking-back "\\_<language" (line-beginning-position)))))
+
+(defun sysml--fill-comment-paragraph (justify)
+  "Fill the paragraph of the comment at point or on its line, if there is one.
+JUSTIFY is as for `fill-paragraph'.  The body of a representation is left
+alone."
+  (let* ((ppss (sysml--comment-at-point))
+         (opener (nth 8 ppss)))
+    (cond
+     ((null ppss))
+     ((not (nth 7 ppss)) (sysml--fill-line-notes opener justify))
+     ((and (not (sysml--note-opener-p opener)) (sysml--representation-body-p opener)))
+     (t (sysml--fill-block-comment opener justify)))))
+
+(defvar fill-region-as-paragraph-function)
+
+(defun sysml--fill-comments (from to justify)
+  "Fill the comment paragraph at FROM or on its line, then each one up to TO.
+Code is left alone.  JUSTIFY is as for `fill-paragraph'.  Leave point past
+TO and the last paragraph filled, and return that paragraph's `fill-prefix'."
+  (let* ((to (copy-marker (max from to)))
+         (filled-to (copy-marker (point-min) t))
+         prefix
+         (fill-region-as-paragraph-function
+          (lambda (beg end &rest args)
+            (set-marker filled-to end)
+            (setq prefix (apply (default-value 'fill-region-as-paragraph-function)
+                                beg end args)))))
+    (goto-char (min from to))
+    (sysml--fill-comment-paragraph justify)
+    (goto-char (max (point) filled-to))
+    (while (< (point) to)
+      (let ((start (point))
+            (ppss (syntax-ppss)))
+        (cond
+         ((nth 4 ppss)
+          (sysml--fill-comment-paragraph justify)
+          (if (> filled-to start)
+              (goto-char filled-to)
+            (goto-char (nth 8 ppss))
+            (unless (forward-comment 1) (goto-char (point-max)))))
+         ((not (comment-search-forward to t)) (goto-char to)))))
+    prefix))
+
+(defun sysml-fill-paragraph (&optional justify)
+  "Fill the paragraph of the comment at point or on its line; leave code alone.
+JUSTIFY is as for `fill-paragraph'.  The body of a `rep' is code, so it is
+left alone too.  This is `fill-paragraph-function' in `sysml-mode' and
+`kerml-mode'; it returns t so code is never filled as text."
+  (save-excursion (sysml--fill-comments (point) (point) justify))
+  t)
+
+(defun sysml-fill-region-as-paragraph (from to &optional justify _nosqueeze
+                                            _squeeze-after)
+  "Fill each comment paragraph from FROM to TO; leave code alone.
+JUSTIFY is as for `fill-region-as-paragraph'; whitespace is made canonical
+in the comment paragraphs filled.  This is `fill-region-as-paragraph-function'
+in `sysml-mode' and `kerml-mode', so `fill-region' and `fill-paragraph' with
+an active region fill comments alone (Emacs 31.1 and later)."
+  (sysml--fill-comments from to justify))
 
 ;;;; imenu
 
@@ -386,7 +709,10 @@ Point is at the line's first non-blank character."
   (setq-local comment-start-skip "\\(?://+\\*?\\|/\\*+\\)[ \t]*")
   (setq-local comment-end-skip "[ \t]*\\*+/")
   (setq-local comment-multi-line t)
+  (setq-local fill-paragraph-function #'sysml-fill-paragraph)
+  (setq-local fill-region-as-paragraph-function #'sysml-fill-region-as-paragraph)
   (setq-local indent-line-function #'sysml-indent-line)
+  (add-hook 'before-change-functions #'sysml--invalidate-scan-cache nil t)
   (setq-local indent-tabs-mode nil)
   (setq-local electric-indent-chars (append '(?{ ?} ?\;) electric-indent-chars))
   (setq-local imenu-generic-expression sysml--imenu-generic-expression)

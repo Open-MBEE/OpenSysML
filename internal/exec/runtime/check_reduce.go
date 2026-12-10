@@ -2,8 +2,10 @@ package runtime
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
@@ -44,7 +46,8 @@ func standing(exec *ActionExecutor, t Token) lower.Footprint {
 	if exec.dynamics != nil {
 		return dynamicsFootprint()
 	}
-	return tokenGraphOf(exec, t).Footprints()[t.Node()]
+	fp, _ := tokenGraphOf(exec, t).FootprintOf(t.Location.ID)
+	return fp
 }
 
 // machineStanding is what the machine's next unit may touch: a dispatch out of
@@ -210,14 +213,15 @@ func (c *checker) relation(a, b clockWaiter) lower.Relation {
 }
 
 // persistent selects the moves to explore from a state, less the moves asleep;
-// every move when unreduced or under a property, which reads what no footprint
-// names. The set is grown from the first awake move: a
-// unit whose future may not commute with a member's move joins with every move
-// it has; one with none (parked, or waiting at a join) brings in the units
+// every move when unreduced, under a property, which reads what no footprint names,
+// or under an asserted constraint the search cannot order by the places it reads.
+// The set is grown from an awake move, one no assertion observes where there is
+// one: a unit whose future may not commute with a member's move joins with every
+// move it has; one with none (parked, or waiting at a join) brings in the units
 // whose future may let it go on, since a schedule outside the set could
 // otherwise reach its dependent moves.
 func (c *checker) persistent(all, sleep []searchMove) []searchMove {
-	if !c.opts.Reduce || len(c.props) > 0 {
+	if !c.opts.Reduce || len(c.props) > 0 || len(c.asserted) > 0 && !c.watchable || c.ctx.assertsUnnamed(c.inv) {
 		return slices.Clone(all)
 	}
 	awake := func(m searchMove) bool {
@@ -226,6 +230,10 @@ func (c *checker) persistent(all, sleep []searchMove) []searchMove {
 	first := slices.IndexFunc(all, awake)
 	if first < 0 {
 		return nil
+	}
+	quiet := func(m searchMove) bool { return awake(m) && !c.ordered(m.footprint) }
+	if i := slices.IndexFunc(all, quiet); i >= 0 {
+		first = i
 	}
 	closure := newPersistentClosure(c, all)
 	closure.include(all[first].unit())
@@ -276,8 +284,8 @@ func newPersistentClosure(c *checker, all []searchMove) *persistentClosure {
 			for _, t := range e.tokens {
 				u := tokenKey{owner: exec, id: t.ID}
 				p.units = append(p.units, u)
-				p.standing[u] = standing(e, t)
-				p.future[u] = c.tokenFuture(e, t)
+				p.standing[u] = c.observed(standing(e, t))
+				p.future[u] = c.observed(c.tokenFuture(e, t))
 			}
 		case *StateExecutor:
 			u := tokenKey{owner: exec}
@@ -356,4 +364,210 @@ func runningFlow(run *doRun) *ActionExecutor {
 		return nil
 	}
 	return flow
+}
+
+// assertedOrder is the place every move that may change what an asserted constraint
+// reads writes, so that the reduction keeps each order of two such moves.
+var assertedOrder = lower.Place{Name: "\x00asserted"}
+
+// watch settles how the search reduces under the constraints the started actions assert:
+// by the places they read where those are known and nothing else asserts, else not at all.
+func (c *checker) watch() {
+	c.watched, c.watchable = nil, len(c.inv.States) == 0
+	for _, exec := range c.inv.Actions {
+		if !c.watchable {
+			return
+		}
+		if c.ctx.nestedAsserts(exec.graph, make(map[*lower.ActionGraph]bool)) {
+			c.watchable = false
+			return
+		}
+		for _, a := range exec.AssertedConstraints() {
+			conditions := c.ctx.conditionsOf(a.Symbol, c.ctx.chainMembers(a.Symbol, a.Scope))
+			c.watchable = c.watchable && c.watchConditions(conditions)
+		}
+		c.watchable = c.watchable && c.watchBound(exec.self)
+	}
+}
+
+// watchBindings adds the ends of the bindings the started flows hold between their own
+// features, with what a bound end's value reads; an end it cannot name leaves every
+// move ordered against every other.
+func (c *checker) watchBindings() {
+	seen := make(map[*lower.ActionGraph]bool)
+	for _, exec := range c.inv.Actions {
+		c.watchOwnBindings(exec.graph, seen)
+	}
+	for _, machine := range c.inv.States {
+		for _, behaviors := range machine.graph.Behaviors {
+			for _, behavior := range slices.Concat(behaviors.Entry, behaviors.Do, behaviors.Exit) {
+				c.watchOwnBindings(statedFlow(behavior), seen)
+			}
+		}
+	}
+}
+
+// watchOwnBindings is watchBindings over one flow and the flows nested in it; a flow
+// not yet lowered may bind what the search cannot name.
+func (c *checker) watchOwnBindings(graph *lower.ActionGraph, seen map[*lower.ActionGraph]bool) {
+	if graph == nil || seen[graph] {
+		return
+	}
+	seen[graph] = true
+	for _, binding := range graph.OwnBindings {
+		if c.ctx.bindingLinksNothing(binding.Binding) {
+			continue
+		}
+		for i, end := range binding.Ends {
+			// The flow's own scope names what redefines the end, In what a same name hides.
+			for _, in := range []*symbols.Scope{binding.In[i], graph.Scope} {
+				sym, found := c.ctx.model.resolvedName(in, end, nil)
+				if !found || sym == nil {
+					c.unordered = true
+					return
+				}
+				c.watchFeature(sym)
+			}
+		}
+	}
+	for _, sub := range graph.Subflows {
+		if sub.Graph == nil {
+			c.unordered = true
+			return
+		}
+		c.watchOwnBindings(sub.Graph, seen)
+	}
+}
+
+// watchFeature watches the feature and, where its value is bound to an expression,
+// every feature that expression reads.
+func (c *checker) watchFeature(sym *symbols.Symbol) {
+	if c.watchedFeatures[sym] {
+		return
+	}
+	if c.watchedFeatures == nil {
+		c.watchedFeatures = make(map[*symbols.Symbol]bool)
+	}
+	c.watchedFeatures[sym] = true
+	c.watched = append(c.watched, lower.Place{Sym: sym, Name: sym.Name})
+	usage, ok := sym.Decl.(*ast.Usage)
+	if !ok || usage.Value == nil || usage.ValueIsInitial {
+		return
+	}
+	fp := c.ctx.model.expressionFootprint(sym.OwnerScope, usage.Value)
+	if fp.Dynamic || fp.Creates || fp.Routes || len(fp.Sends) > 0 || len(fp.Accepts) > 0 {
+		c.unordered = true
+		return
+	}
+	for _, read := range fp.Reads {
+		if read.Sym == nil {
+			c.unordered = true
+			return
+		}
+		c.watchFeature(read.Sym)
+	}
+}
+
+// watchBound adds the other end of each binding connector of the performing object
+// ending at a watched feature, which a write to changes what the constraint reads; it
+// reports whether every such end is a feature of the object itself.
+func (c *checker) watchBound(self *Instance) bool {
+	if self == nil {
+		return true
+	}
+	for i := 0; i < len(c.watched); i++ {
+		at := c.watched[i]
+		if at.Sym == nil {
+			continue
+		}
+		for _, binding := range c.ctx.bindingsOf(self, at.Sym.Name) {
+			for _, end := range binding.Ends {
+				path := end.HolderPath()
+				if path == "" || strings.Contains(path, ".") {
+					return false
+				}
+				sym, found := c.ctx.model.semantics.LookupMember(self.Type, path)
+				if !found || sym == nil {
+					return false
+				}
+				other := lower.Place{Sym: sym, Name: sym.Name}
+				if !slices.ContainsFunc(c.watched, other.Conflicts) {
+					c.watched = append(c.watched, other)
+				}
+			}
+		}
+	}
+	return true
+}
+
+// watchConditions adds what the conditions read to the watched places, and reports
+// whether every read of theirs is one a footprint names.
+func (c *checker) watchConditions(conditions []Condition) bool {
+	for _, cond := range conditions {
+		if cond.Conflict != nil || cond.Circular != nil || cond.Subrequirement != nil || cond.Bound != nil || len(cond.Constraints) > 0 {
+			return false
+		}
+		var fp lower.Footprint
+		switch {
+		case cond.Expr != nil:
+			fp = c.ctx.model.expressionFootprint(cond.Scope, cond.Expr)
+		case cond.Steps != nil:
+			fp = cond.Steps.Footprint
+		}
+		if fp.Dynamic || fp.Creates || fp.Routes || len(fp.Sends) > 0 || len(fp.Accepts) > 0 {
+			return false
+		}
+		c.watched = append(c.watched, fp.Reads...)
+		c.watched = append(c.watched, fp.Writes...)
+		if !c.watchConditions(cond.Group) {
+			return false
+		}
+	}
+	return true
+}
+
+// nestedAsserts reports whether a node of the flow, or of a flow nested in it, may
+// assert a constraint of its own performance; a flow not yet lowered may.
+func (ctx *Context) nestedAsserts(graph *lower.ActionGraph, seen map[*lower.ActionGraph]bool) bool {
+	if graph == nil || seen[graph] {
+		return false
+	}
+	seen[graph] = true
+	for _, id := range graph.NodeIDs() {
+		node := graph.DeclOf(id)
+		sym := memberSymbol(graph.DeclScope(node), node)
+		if own := graph.ScopeOf(id); sym == nil && own != nil {
+			sym = own.Owner()
+		}
+		if sym != nil && len(ctx.assertedBy(nil, sym)) > 0 {
+			return true
+		}
+		if sub := graph.SubflowOf(id); sub != nil && (sub.Graph == nil || ctx.nestedAsserts(sub.Graph, seen)) {
+			return true
+		}
+	}
+	return false
+}
+
+// observed is fp as the reduction sees it under the asserted constraints: a move
+// writing a place one of them reads is ordered against every other such move, and
+// against every move where several actions assert, each ending its own.
+func (c *checker) observed(fp lower.Footprint) lower.Footprint {
+	if len(c.watched) == 0 && !c.unordered || fp.Dynamic {
+		return fp
+	}
+	out := fp
+	if c.unordered || (lower.Relation{}).PlacesMeet(fp.Writes, c.watched) {
+		out.Writes = append(out.Writes[:len(out.Writes):len(out.Writes)], assertedOrder)
+	}
+	if len(c.inv.Actions) > 1 {
+		out.Reads = append(out.Reads[:len(out.Reads):len(out.Reads)], assertedOrder)
+	}
+	return out
+}
+
+// ordered reports whether a move of that footprint may change what an asserted
+// constraint reads; the reduction starts from one that does not where it can.
+func (c *checker) ordered(fp lower.Footprint) bool {
+	return fp.Dynamic || slices.Contains(fp.Writes, assertedOrder)
 }

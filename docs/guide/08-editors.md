@@ -131,8 +131,11 @@ REPL's `%render` command prints, as an SVG canvas of its own, and redraws as you
   until <kbd>Esc</kbd> or a click on empty canvas. The toolbar's **Relations** list names the
   relationship kinds the diagram draws, with a count of each (and, while a node is selected, how
   many are at it), and hides or shows each kind for that panel alone; the setting
-  `opensysml.diagram.hideRelations` lists the kinds every panel starts with hidden. None of this
-  touches the model or the exports.
+  `opensysml.diagram.hideRelations` lists the kinds every panel starts with hidden. A member drawn
+  inside its owner's box has no edge to the owner, since the nesting already shows the membership,
+  and the list does not count one; such a member that is referential, of a kind that could be
+  composite, is headed `«ref part»`, and its multiplicity follows its name when multiplicities are
+  shown. None of this touches the model or the exports.
 - **Behavior while editing.** A keystroke that leaves the model unparseable dims the last valid
   diagram and reports the error in the status line beneath it; the panel is never blanked.
   Anything the rendering could not represent is listed below the diagram. A rendering with
@@ -180,7 +183,7 @@ The geometry is on every node and edge the server sends (`x`, `y`,
 `width`, `height`, `route`) and in the Mermaid the REPL and the document pipeline write as
 `%% layout:` comments, so other clients can honor it; see
 [Diagram layout annotations](../project/diagram-layout-annotations.md). A drag applies to the
-tree, interconnection, state and action diagrams, which read the annotations back.
+tree, interconnection, state, action and case diagrams, which read the annotations back.
 
 The `opensysml.diagram.routing` setting decides whose routes the edges follow. Under `model`,
 the default, a stated `Route` is drawn through its waypoints exactly as above, so a diagonal
@@ -250,7 +253,11 @@ bundled one, or an `OPENSYSML_LIBRARY_PATH` tree with two copies — gets the
 the first file of the copy references do not resolve to, naming both locations and the one in
 use. A copy of one library file beside the bundled library stands in for the bundled file and is
 not a duplication; two such copies are, as is a user `library package` declared by two files. The
-same warning reaches `sysml -validate`, the prompt, gRPC/Connect validation and the MCP server.
+copy that stands in, like any loaded root package under a library package's name, is the one every
+name and query resolves to, and gets the
+[`library-replaced`](../reference/diagnostics.md#library-replaced) notice, which says whether its
+text is identical to the library file's. The
+same warning and notice reach `sysml -validate`, the prompt, gRPC/Connect validation and the MCP server.
 
 Other clients get the locations too, but need to know how to show the file behind the URI: the
 server serves its text through the `opensysml/stdlibContent` request, and a client registers a
@@ -295,9 +302,16 @@ port or edge whose text you retyped with only its name changed renames the eleme
 reference to it. Cells that name no element, elements the rendering no longer has and cells you
 deleted are reported, not created or deleted, as are a label edited beyond its name, a name that
 is not valid or already taken, an emptied note and a picture given embedded data or a file outside
-the view's directory. The same import is
+the view's directory. The `opensysml.diagram.importInto` setting says where the metadata goes:
+`view`, the default, writes it in the view's body, so it holds in that view alone; `elements`
+writes it beside the elements, so it holds in every view — inline on a declaration, and in the
+body of the definition inheriting a member for one drawn there. An element the view's body
+already places, routes or colours keeps being drawn by that statement, so its edit rewrites the
+statement in the view. The same import is
 `sysml model.sysml -import-diagram view.drawio -dry-run` on the command line, which prints the
-planned edits and a diff first.
+planned edits and a diff first; `%import-diagram view.drawio dry-run` at the REPL prompt and in a
+Jupyter cell, and the `ImportDiagram` call of `sysml-grpc` that every client library wraps. Each
+takes `structure` (`-import-structure` on the command line) to let the file author the model too.
 
 ## Emacs
 
@@ -540,6 +554,14 @@ same way, so its imports of sibling files resolve rather than being reported unr
   is a package-level `10.0`). A value that reads an instance's feature gets no hint, since
   the model alone does not fix it. Only the declarations in the requested range are read, so
   the hints cost nothing until an editor asks for them
+- ✅ Folding ranges (`textDocument/foldingRange`): every `{ }` body, every `/* */` comment and
+  `//* */` note, each run of `//` notes on adjacent lines of their own, and each run of
+  consecutive `import` statements (kind `imports`; comments and notes are kind `comment`),
+  where it spans more than one line. They are read from the tokens, so a file that does not
+  parse still folds: an unclosed body has no fold and an unopened `}` is ignored. A client that
+  declares `lineFoldingOnly` gets line numbers alone, a body ending on the line above its `}`
+  so the brace stays visible; a client's `rangeLimit` is honoured by dropping the most deeply
+  nested folds first
 
 **Not implemented:** semantic token deltas (`semanticTokens/full/delta`; the server keeps no
 previous result to diff against, so clients re-request the full set). A client that requests

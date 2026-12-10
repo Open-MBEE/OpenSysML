@@ -100,6 +100,20 @@ func TestRuntimeRobustnessSequence(t *testing.T) {
 			t.Fatalf("error = %v, want errUnboundPayload", err)
 		}
 	})
+	t.Run("unbound payload declaring no name", func(t *testing.T) {
+		// The payload is carried by its declaration, whether or not that names it.
+		err := occurrenceRunError(t, "Seq", `package test {
+			item def Sig { attribute n; }
+			occurrence def Seq {
+				part a { event occurrence sent; }
+				part b { event occurrence got; }
+				message m of :>> payload : Sig = new Sig(n = 1 / 0) from a.sent to b.got;
+			}
+		}`)
+		if !errors.Is(err, errUnboundPayload) {
+			t.Fatalf("error = %v, want errUnboundPayload", err)
+		}
+	})
 	t.Run("constraint an event asserts does not hold", func(t *testing.T) {
 		err := occurrenceRunError(t, "Seq", `package test {
 			part def Node { attribute ready : ScalarValues::Boolean = false; }

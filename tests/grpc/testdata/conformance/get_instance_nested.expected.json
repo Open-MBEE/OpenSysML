@@ -1,0 +1,16 @@
+{
+  "rpc": "GetInstance",
+  "instantiate": [
+    "Fuel::vehicle"
+  ],
+  "object_path": "Fuel::vehicle.powertrain",
+  "expected_reach_paths": [
+    "",
+    "engine",
+    "engine.fuelIn",
+    "engine.fuelIn.fuel",
+    "tank",
+    "tank.fuelOut",
+    "tank.fuelOut.fuel"
+  ]
+}

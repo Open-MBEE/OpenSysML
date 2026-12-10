@@ -16,7 +16,6 @@ import (
 	"connectrpc.com/connect"
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
-	checkws "github.com/Open-MBEE/OpenSysML/internal/check/workspace"
 	"github.com/Open-MBEE/OpenSysML/internal/doc/queryexec"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	engineset "github.com/Open-MBEE/OpenSysML/internal/exec/engines"
@@ -24,6 +23,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/protoconv"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast/astcodec"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -126,10 +126,26 @@ const CapabilityExportGraphs = "export_graphs"
 // a CSV, TSV, JSON or JSON Lines file assigns, one row per element.
 const CapabilityImportData = "import_data"
 
+// CapabilityImportDiagram names the ImportDiagram RPC, which imports an edited
+// draw.io file of a view as DiagramLayout annotations and renames.
+const CapabilityImportDiagram = "import_diagram"
+
+// CapabilityImportDiagramStructure names the capability of honouring ImportDiagramRequest.structure:
+// the file authoring the model, its drawn shapes and lines declared and its deleted cells' elements deleted.
+const CapabilityImportDiagramStructure = "import_diagram_structure"
+
+// CapabilityGraphCutoffWarnings names the capability of reporting an instance graph
+// cut short as `graph-*` warnings; without it an InstantiateResponse says nothing of it.
+const CapabilityGraphCutoffWarnings = "graph_cutoff_warnings"
+
 // CapabilityInstancePaths names the InstancePaths RPC, which lists every
 // root-relative path reaching an object, and the `reached_by` of an Instance
 // in an instantiated graph, which says how the traversal reached it.
 const CapabilityInstancePaths = "instance_paths"
+
+// CapabilityInstanceFetch names the GetInstance RPC, which answers the graph
+// of an object the service already holds, by id or by path.
+const CapabilityInstanceFetch = "instance_fetch"
 
 // CapabilityCompareResults names the CompareResults RPC, which runs the
 // configurations a tool's results sidecar indexes and tables the tool's
@@ -175,6 +191,14 @@ const CapabilitySymbolLookupKind = "symbol_lookup_kind"
 // CapabilitySymbolMemberDirection names the capability of honouring
 // GetSymbolRequest.member_of, reporting a feature's direction relative to that type.
 const CapabilitySymbolMemberDirection = "symbol_member_direction"
+
+// CapabilitySymbolWrittenFacts names the capability of reporting what a declaration writes of itself on
+// SymbolInfo: short name, owner, metaclass, the feature flags, the value part and the owned annotations.
+const CapabilitySymbolWrittenFacts = "symbol_written_facts"
+
+// CapabilitySymbolDerivedReads names the capability of honouring GetSymbolRequest.properties and
+// all_supertypes: derived reads answered on SymbolInfo only when the request names them.
+const CapabilitySymbolDerivedReads = "symbol_derived_reads"
 
 // CapabilityUnsetValue names the capability of reporting a valueless feature of
 // a value type as Value.unset, rather than as the empty object it materializes.
@@ -410,9 +434,21 @@ const CapabilityCoordinateFrameValues = "coordinate_frame_values"
 // shape on RenderNode, so a canvas draws notation without parsing a written form.
 const CapabilityRenderNodeShape = "render_node_shape"
 
+// CapabilityRenderViewRoles names the capability of RenderViewRequest's roles:
+// the actors and subjects cases have alike drawn as one node on request.
+const CapabilityRenderViewRoles = "render_view_roles"
+
 // CapabilityElementProperties names the GetElementProperties RPC, which reads
 // the metamodel properties of one element by their specification names.
 const CapabilityElementProperties = "element_properties"
+
+// CapabilityElementPropertiesImplied names the capability of honouring
+// GetElementPropertiesRequest.include_implied: the model read with its implied relationships included.
+const CapabilityElementPropertiesImplied = "element_properties_implied"
+
+// CapabilityUnitSystem names the capability of honouring unit_system on Evaluate, EvaluateCalc,
+// ExecuteAction and RunAnalysis: every computed quantity reported in the unit system the request names.
+const CapabilityUnitSystem = "unit_system"
 
 // capabilities is what this build supports, in report order. A capability is
 // only ever added: renaming or dropping one breaks clients that require it.
@@ -464,8 +500,10 @@ var capabilities = []string{
 	CapabilityRenderView,
 	CapabilityExportGraphs,
 	CapabilityImportData,
+	CapabilityImportDiagram,
 	CapabilityCompareResults,
 	CapabilityInstancePaths,
+	CapabilityInstanceFetch,
 	CapabilityCheck,
 	CapabilityConvertDocuments,
 	CapabilityConvertCompact,
@@ -489,6 +527,13 @@ var capabilities = []string{
 	CapabilityCoordinateFrameValues,
 	CapabilityQueryResultView,
 	CapabilityRenderNodeShape,
+	CapabilityElementPropertiesImplied,
+	CapabilityGraphCutoffWarnings,
+	CapabilityUnitSystem,
+	CapabilitySymbolWrittenFacts,
+	CapabilitySymbolDerivedReads,
+	CapabilityImportDiagramStructure,
+	CapabilityRenderViewRoles,
 }
 
 type capabilityAvailability struct {
@@ -1233,7 +1278,7 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 
 	// A parse racing another of the same model keeps the entry already cached,
 	// so the objects held on it stay reachable under the hash.
-	model := &CachedModel{Documents: documents, Index: idx, Library: library, Mode: mode, Findings: checkws.DuplicateLibraries(idx)}
+	model := &CachedModel{Documents: documents, Index: idx, Library: library, Mode: mode, Findings: modelFindings(idx, documents)}
 	return modelHash, store(modelHash, model), nil
 }
 
@@ -1246,8 +1291,50 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 		return nil, statusErrorf(connect.CodeNotFound, msgModelNotFound, req.ModelHash)
 	}
 
+	for _, name := range req.Properties {
+		if strings.TrimSpace(name) == "" {
+			return nil, statusError(connect.CodeInvalidArgument, "a property name is empty")
+		}
+	}
+	derived := s.capabilities.has(CapabilitySymbolDerivedReads)
+	var reader *elementReader
+	if derived && len(req.Properties) > 0 {
+		reader = cached.elementReader()
+		if req.IncludeImplied && s.capabilities.has(CapabilityElementPropertiesImplied) {
+			reader = cached.impliedElementReader()
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
 	syms := s.lookupSymbol(cached, req)
+	// An element that is no member of any scope is held by its id alone, which a name does not read.
+	byIDAlone := len(syms) == 0 && derived && !s.looksUpSymbolByName(req)
+	heldByID := false
+	if byIDAlone {
+		if reader == nil {
+			reader = cached.elementReader()
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
+		if reader.idsRefusal == nil {
+			if sym, ok := reader.ids.Symbol(req.SymbolId); ok {
+				syms, heldByID = []*symbols.Symbol{sym}, true
+			}
+		}
+	}
 	if len(syms) == 0 {
+		if req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID && s.capabilities.has(CapabilitySymbolLookupKind) {
+			if err := cached.UnrecordedID(req.SymbolId); err != nil {
+				return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)}, nil
+			}
+		}
+		if byIDAlone && reader.idsRefusal == nil {
+			if info := reader.libraryElementSymbol(req.SymbolId, req.Properties, s.looksUpSymbolByID(req)); info != nil {
+				return &pb.SymbolResponse{Symbol: s.filterSymbolInfo(info), ExcludedDocuments: reader.exclusions}, nil
+			}
+		}
 		return &pb.SymbolResponse{
 			Error: fmt.Sprintf("symbol not found: %s", req.SymbolId),
 		}, nil
@@ -1257,17 +1344,34 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 	if req.MemberOf != "" && s.capabilities.has(CapabilitySymbolMemberDirection) {
 		owners := cached.LookupElementID(req.MemberOf)
 		if len(owners) == 0 {
+			if err := cached.UnrecordedID(req.MemberOf); err != nil {
+				return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)}, nil
+			}
 			return &pb.SymbolResponse{
 				Error: fmt.Sprintf("symbol not found: %s", req.MemberOf),
 			}, nil
 		}
 		opts.MemberOf = owners[0]
 	}
+	opts.AllSupertypes = derived && req.AllSupertypes
 
 	// Convert first match to proto
-	return &pb.SymbolResponse{
-		Symbol: s.symbolToProtoWith(syms[0], cached.SymbolContext(), opts),
-	}, nil
+	info := s.symbolToProtoWith(syms[0], cached.SymbolContext(), opts)
+	resp := &pb.SymbolResponse{Symbol: info}
+	if reader != nil {
+		if info.Id == "" || heldByID && !slices.Contains(cached.LookupSymbol(info.Id), syms[0]) {
+			// Found by the reader's id alone and under no id of its own that reads it: the id asked reads it again.
+			info.Id = req.SymbolId
+		}
+		if heldByID && info.OwnerId == "" {
+			info.OwnerId = reader.ownerID(syms[0])
+		}
+		if len(req.Properties) > 0 {
+			info.Properties = reader.symbolProperties(syms[0], info.Id, req.Properties)
+		}
+		resp.ExcludedDocuments = reader.exclusions
+	}
+	return resp, nil
 }
 
 // GetDiagnostics retrieves all diagnostics for a parsed model (parser + semantic passes)
@@ -1386,6 +1490,10 @@ func (s *Service) Evaluate(ctx context.Context, req *pb.EvaluateRequest) (*pb.Ev
 			return nil, err
 		}
 	}
+	unitSystem, err := s.unitSystemOf(req.UnitSystem)
+	if err != nil {
+		return nil, err
+	}
 
 	// Lookup cached model
 	cached, ok := s.cache.Get(req.ModelHash)
@@ -1452,6 +1560,7 @@ func (s *Service) Evaluate(ctx context.Context, req *pb.EvaluateRequest) (*pb.Ev
 
 	runtimeCtx, release := s.newRuntime(ctx, cached)
 	defer release()
+	reportIn(runtimeCtx, unitSystem)
 
 	var self *runtime.Instance
 	if subject != nil {
@@ -1468,17 +1577,46 @@ func (s *Service) Evaluate(ctx context.Context, req *pb.EvaluateRequest) (*pb.Ev
 	// resolved of the model, not what it memoized about the expression's nodes.
 	evalCtx := runtime.NewEvalContextIn(runtimeCtx, scope, self)
 	var result runtime.Value
-	var err error
 	runtimeCtx.Resolver().Scratch(astcodec.Reachable(exprNode), func() { result, err = evalCtx.Eval(exprNode) })
 	if err != nil {
 		return &pb.EvaluateResponse{
-			Error: fmt.Sprintf("evaluation failed: %v", err),
+			Error:      fmt.Sprintf("evaluation failed: %v", err),
+			UnitSystem: string(unitSystem),
 		}, nil
 	}
 
 	return &pb.EvaluateResponse{
-		Result: s.valueToProto(runtimeCtx, result, cached),
+		Result:     s.valueToProto(runtimeCtx, result, cached),
+		UnitSystem: string(unitSystem),
 	}, nil
+}
+
+// unitSystemOf reads a request's unit_system field. Empty is no system; anything else
+// needs the unit-system capability and must name a system.
+func (s *Service) unitSystemOf(name string) (semantics.UnitSystem, error) {
+	if name == "" {
+		return semantics.UnitSystemNone, nil
+	}
+	if err := s.requireCapability(CapabilityUnitSystem); err != nil {
+		return semantics.UnitSystemNone, err
+	}
+	system, err := semantics.ParseUnitSystem(name)
+	if err != nil {
+		return semantics.UnitSystemNone, statusErrorf(connect.CodeInvalidArgument, "%v", err)
+	}
+	if system == semantics.UnitSystemNone {
+		return semantics.UnitSystemNone, statusErrorf(connect.CodeInvalidArgument, "unknown unit system %q: expected %s or %s", name, semantics.UnitSystemSI, semantics.UnitSystemUSCustomary)
+	}
+	return system, nil
+}
+
+// reportIn has rt report computed quantities in system, which unitSystemOf read, and
+// returns what restores the system rt reported in before.
+func reportIn(rt *runtime.Context, system semantics.UnitSystem) func() {
+	was := rt.UnitSystem()
+	// Both are systems a context was already given or unitSystemOf parsed.
+	_ = rt.SetUnitSystem(system)
+	return func() { _ = rt.SetUnitSystem(was) }
 }
 
 // evalScope is the namespace a subject's features are named in: its own scope,
@@ -1562,15 +1700,33 @@ func (s *Service) Instantiate(ctx context.Context, req *pb.InstantiateRequest) (
 	}
 	held.hold(sym, inst)
 
+	// A graph cut short says so: the response then names ids it does not hold.
+	diagnostics := RunNoteDiagnosticsToProto(runtimeCtx.StartFailureNotes(inst), cached)
+	if s.capabilities.has(CapabilityGraphCutoffWarnings) {
+		diagnostics = append(diagnostics, graph.CutoffDiagnostics(nil)...)
+	}
 	return &pb.InstantiateResponse{
 		Instance:    graph.Root,
 		Instances:   graph.All,
-		Diagnostics: RunNoteDiagnosticsToProto(runtimeCtx.StartFailureNotes(inst), cached),
+		Diagnostics: diagnostics,
 	}, nil
 }
 
 // ExecuteAction executes an action definition
 func (s *Service) ExecuteAction(ctx context.Context, req *pb.ExecuteActionRequest) (*pb.ExecuteActionResponse, error) {
+	unitSystem, err := s.unitSystemOf(req.UnitSystem)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := s.executeAction(ctx, req, unitSystem)
+	if resp != nil {
+		resp.UnitSystem = string(unitSystem)
+	}
+	return resp, err
+}
+
+// executeAction answers ExecuteAction, reporting computed quantities in unitSystem.
+func (s *Service) executeAction(ctx context.Context, req *pb.ExecuteActionRequest, unitSystem semantics.UnitSystem) (*pb.ExecuteActionResponse, error) {
 	schedule, err := s.schedulePolicy(req.Schedule)
 	if err != nil {
 		return nil, err
@@ -1617,6 +1773,7 @@ func (s *Service) ExecuteAction(ctx context.Context, req *pb.ExecuteActionReques
 
 	runtimeCtx, release := s.newRuntime(ctx, cached)
 	defer release()
+	reportIn(runtimeCtx, unitSystem)
 	opts.apply(runtimeCtx)
 	var traceRecorder *runtime.TraceRecorder
 	if req.Trace {
@@ -1654,6 +1811,7 @@ func (s *Service) ExecuteAction(ctx context.Context, req *pb.ExecuteActionReques
 		// Inputs are read and the performer made again on each run's own context,
 		// so an object among them belongs to the run that binds it.
 		x, err := s.exploreWith(ctx, req.ActionSymbolId, schedule, analysis.Auto(), cached, opts, func(rt *runtime.Context) (runtime.Outcome, error) {
+			reportIn(rt, unitSystem)
 			inputs, resp, err := readInputs(rt)
 			if err != nil {
 				return runtime.Outcome{}, err
@@ -1978,6 +2136,17 @@ func resolveEvent(lookup func(string) []*symbols.Symbol, action *symbols.Symbol,
 		}
 	}
 	return nil
+}
+
+// looksUpSymbolByName reports whether the request reads its symbol as a qualified name alone, which no element id
+// answers; one stating no kind reads a name first and then an id, with resolve_name or without.
+func (s *Service) looksUpSymbolByName(req *pb.GetSymbolRequest) bool {
+	return s.capabilities.has(CapabilitySymbolLookupKind) && req.Lookup == pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME
+}
+
+// looksUpSymbolByID reports whether req reads its symbol_id as an element id alone.
+func (s *Service) looksUpSymbolByID(req *pb.GetSymbolRequest) bool {
+	return s.capabilities.has(CapabilitySymbolLookupKind) && req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID
 }
 
 // lookupSymbol finds what a GetSymbol request names, as the kind it states or name first.

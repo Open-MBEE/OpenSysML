@@ -23,16 +23,16 @@
         "digest": "sha256:2ab96c36445009f83900a27716327e68876de7165a45ace4e8440ca07abac0de"
       }
     ],
-    "recorded": "2026-11-14"
+    "recorded": "2026-12-06"
   },
   "totals": {
     "files": 432,
     "filesUnparsed": 0,
     "assertions": 1267,
     "rows": 1329,
-    "agree": 1299,
+    "agree": 1306,
     "wordingOnly": 248,
-    "disagree": 30,
+    "disagree": 23,
     "unlocated": 0,
     "notAdjudicated": 0,
     "missingResources": 0,
@@ -59,9 +59,9 @@
       "assertions": 277,
       "blockAssertions": 0,
       "rows": 277,
-      "agree": 266,
+      "agree": 273,
       "wordingOnly": 0,
-      "disagree": 11,
+      "disagree": 4,
       "unlocated": 0,
       "notAdjudicated": 0,
       "sameLocation": 0,
@@ -139,9 +139,9 @@
         "filesUnparsed": 0,
         "assertions": 955,
         "rows": 969,
-        "agree": 949,
+        "agree": 953,
         "wordingOnly": 243,
-        "disagree": 20,
+        "disagree": 16,
         "unlocated": 0,
         "notAdjudicated": 0,
         "missingResources": 0,
@@ -168,9 +168,9 @@
           "assertions": 201,
           "blockAssertions": 0,
           "rows": 201,
-          "agree": 196,
+          "agree": 200,
           "wordingOnly": 0,
-          "disagree": 5,
+          "disagree": 1,
           "unlocated": 0,
           "notAdjudicated": 0,
           "sameLocation": 0,
@@ -1400,7 +1400,7 @@
               "line": 40,
               "verdict": "disagree",
               "declared": "no error the file does not declare",
-              "ours": "3 error(s), first: line 52: operator '-' requires a numeric operand, found String"
+              "ours": "1 error(s), first: line 52: operator '-' requires a numeric operand, found String"
             }
           ]
         },
@@ -1408,16 +1408,7 @@
           "path": "src/org/omg/kerml/xpect/tests/parsing/ParsingTests_FeatureChains.kerml.xt",
           "setupClass": "org.omg.kerml.xpect.tests.parsing.KerMLParsingTest",
           "expectations": 1,
-          "agree": 0,
-          "rows": [
-            {
-              "kind": "noErrors",
-              "line": 35,
-              "verdict": "disagree",
-              "declared": "no error the file does not declare",
-              "ours": "2 error(s), first: line 52: cannot bind a value of type Boolean to a feature typed by V"
-            }
-          ]
+          "agree": 1
         },
         {
           "path": "src/org/omg/kerml/xpect/tests/parsing/ParsingTests_Import_Visibility.kerml.xt",
@@ -1927,16 +1918,7 @@
           "path": "src/org/omg/kerml/xpect/tests/testsuite/ShadowingTests_CircleInheritance.kerml.xt",
           "setupClass": "org.omg.kerml.xpect.tests.parsing.KerMLParsingTest",
           "expectations": 3,
-          "agree": 2,
-          "rows": [
-            {
-              "kind": "noErrors",
-              "line": 17,
-              "verdict": "disagree",
-              "declared": "no error the file does not declare",
-              "ours": "2 error(s), first: line 19: A participates in a specialization cycle"
-            }
-          ]
+          "agree": 3
         },
         {
           "path": "src/org/omg/kerml/xpect/tests/testsuite/ShadowingTests_CircleProblem2.kerml.xt",
@@ -1972,16 +1954,7 @@
           "path": "src/org/omg/kerml/xpect/tests/testsuite/ShadowingTests_CircleProblem5.kerml.xt",
           "setupClass": "org.omg.kerml.xpect.tests.parsing.KerMLParsingTest",
           "expectations": 9,
-          "agree": 8,
-          "rows": [
-            {
-              "kind": "noErrors",
-              "line": 29,
-              "verdict": "disagree",
-              "declared": "no error the file does not declare",
-              "ours": "4 error(s), first: line 36: A participates in a specialization cycle"
-            }
-          ]
+          "agree": 9
         },
         {
           "path": "src/org/omg/kerml/xpect/tests/testsuite/ShadowingTests_ImportAlias.kerml.xt",
@@ -2383,16 +2356,7 @@
           "path": "src/org/omg/kerml/xpect/tests/testsuite/SimpleImportTests_CircleInheritanceInCircleImport.kerml.xt",
           "setupClass": "org.omg.kerml.xpect.tests.parsing.KerMLParsingTest",
           "expectations": 3,
-          "agree": 2,
-          "rows": [
-            {
-              "kind": "noErrors",
-              "line": 18,
-              "verdict": "disagree",
-              "declared": "no error the file does not declare",
-              "ours": "2 error(s), first: line 29: a participates in a specialization cycle"
-            }
-          ]
+          "agree": 3
         },
         {
           "path": "src/org/omg/kerml/xpect/tests/testsuite/SimpleImportTests_ImportPackageAndInheritanceFromContainer.kerml.xt",
@@ -4616,9 +4580,9 @@
         "filesUnparsed": 0,
         "assertions": 312,
         "rows": 360,
-        "agree": 350,
+        "agree": 353,
         "wordingOnly": 5,
-        "disagree": 10,
+        "disagree": 7,
         "unlocated": 0,
         "notAdjudicated": 0,
         "missingResources": 0,
@@ -4645,9 +4609,9 @@
           "assertions": 76,
           "blockAssertions": 0,
           "rows": 76,
-          "agree": 70,
+          "agree": 73,
           "wordingOnly": 0,
-          "disagree": 6,
+          "disagree": 3,
           "unlocated": 0,
           "notAdjudicated": 0,
           "sameLocation": 0,
@@ -4697,16 +4661,7 @@
           "path": "src/org/omg/sysml/xpect/tests/expression/PathExpressions.sysml.xt",
           "setupClass": "org.omg.sysml.xpect.tests.expression.SysMLTests",
           "expectations": 1,
-          "agree": 0,
-          "rows": [
-            {
-              "kind": "noErrors",
-              "line": 39,
-              "verdict": "disagree",
-              "declared": "no error the file does not declare",
-              "ours": "2 error(s), first: line 50: cannot bind a value of type Boolean to a feature typed by Vehicle"
-            }
-          ]
+          "agree": 1
         },
         {
           "path": "src/org/omg/sysml/xpect/tests/expression/SimpleArithmeticExpression.sysml.xt",
@@ -4942,16 +4897,7 @@
           "path": "src/org/omg/sysml/xpect/tests/simpletests/PartTest.sysml.xt",
           "setupClass": "org.omg.sysml.xpect.tests.simpletests.SysMLTests",
           "expectations": 1,
-          "agree": 0,
-          "rows": [
-            {
-              "kind": "noErrors",
-              "line": 29,
-              "verdict": "disagree",
-              "declared": "no error the file does not declare",
-              "ours": "4 error(s), first: line 67: p1 participates in a specialization cycle"
-            }
-          ]
+          "agree": 1
         },
         {
           "path": "src/org/omg/sysml/xpect/tests/simpletests/RequirementTest.sysml.xt",
@@ -5560,16 +5506,7 @@
           "path": "src/org/omg/sysml/xpect/tests/validation/valid/Redefinition_OwningType_Cyclic_Gen.sysml.xt",
           "setupClass": "org.omg.sysml.xpect.tests.validation.valid.SysMLTests",
           "expectations": 1,
-          "agree": 0,
-          "rows": [
-            {
-              "kind": "noErrors",
-              "line": 25,
-              "verdict": "disagree",
-              "declared": "no error the file does not declare",
-              "ours": "2 error(s), first: line 28: A participates in a specialization cycle"
-            }
-          ]
+          "agree": 1
         },
         {
           "path": "src/org/omg/sysml/xpect/tests/validation/valid/RequirementUsage.sysml.xt",
@@ -5744,9 +5681,9 @@
       "filesUnparsed": 0,
       "assertions": 1267,
       "rows": 1329,
-      "agree": 1299,
+      "agree": 1306,
       "wordingOnly": 248,
-      "disagree": 30,
+      "disagree": 23,
       "unlocated": 0,
       "notAdjudicated": 0,
       "missingResources": 0,
@@ -5773,9 +5710,9 @@
         "assertions": 277,
         "blockAssertions": 0,
         "rows": 277,
-        "agree": 266,
+        "agree": 273,
         "wordingOnly": 0,
-        "disagree": 11,
+        "disagree": 4,
         "unlocated": 0,
         "notAdjudicated": 0,
         "sameLocation": 0,

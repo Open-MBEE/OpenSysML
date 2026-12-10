@@ -266,6 +266,9 @@ func linkCommand(t *testing.T, target wasmTarget, name string) string {
 		tags = makefileValue(t, "LSP_WASM_TAGS")
 		gcflags = makefileGCFlags(t, "LSP_WASM_GCFLAGS")
 	}
+	if name == "sysml-wasm" {
+		gcflags = makefileGCFlags(t, "COMBINED_WASM_GCFLAGS")
+	}
 	return link(t, target, name, tags, gcflags)
 }
 

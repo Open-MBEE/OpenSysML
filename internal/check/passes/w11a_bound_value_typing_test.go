@@ -46,6 +46,23 @@ func TestW11ABoundValueTypesAttribute(t *testing.T) {
 		{"reference to an invocation", "ref r = c(); attribute a = r;", 0},
 		{"directed feature bound to a part", "in r = prt; attribute a = r;", 0},
 		{"chain through a reference to an attribute", "ref r = prt; attribute a = r.pa;", 0},
+		{"subset of a reference to a part", "ref r = prt; ref s :> r; attribute a = s;", 1},
+		{"subset spelled out", "ref r = prt; ref s subsets r; attribute a = s;", 1},
+		{"reference subsetting of a reference to a part", "ref r = prt; ref s ::> r; attribute a = s;", 1},
+		{"subset of a subset of a reference to a part", "ref r = prt; ref s :> r; ref t :> s; attribute a = t;", 1},
+		{"subset of a reference to a calculation", "ref r = c; ref s :> r; attribute a = s;", 1},
+		{"subset of a reference to an action stating no type", "ref r = act; ref s :> r; attribute a = s;", 1},
+		{"typed subset of a reference to a part", "ref r = prt; ref s : ScalarValues::Integer :> r; attribute a = s;", 1},
+		{"subset of references to a part and an attribute", "ref r = prt; ref r2 = y; ref s :> r, r2; attribute a = s;", 1},
+		{"subset with its own value", "ref r = prt; ref s :> r = y; attribute a = s;", 1},
+		{"subset of a reference to an attribute", "ref r = y; ref s :> r; attribute a = s;", 0},
+		{"subset of a reference to a reference to an attribute", "ref r = y; ref r2 = r; ref s :> r2; attribute a = s;", 0},
+		{"subset of a reference with a default value", "ref r default prt; ref s :> r; attribute a = s;", 0},
+		{"subset of a reference to an invocation", "ref r = c(); ref s :> r; attribute a = s;", 0},
+		{"subset of a reference stating nothing", "ref r; ref s :> r; attribute a = s;", 0},
+		{"subset of a directed feature bound to a part", "in r = prt; ref s :> r; attribute a = s;", 0},
+		{"reference usage of a subset", "ref r = prt; ref s :> r; ref a = s;", 0},
+		{"subset of an attribute bound to an attribute", "attribute r = y; attribute s :> r; attribute a = s;", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := `package P {

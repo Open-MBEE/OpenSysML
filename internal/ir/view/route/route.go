@@ -4,9 +4,11 @@
 package route
 
 import (
+	"encoding/binary"
 	"errors"
 	"math"
 	"slices"
+	"sync"
 )
 
 // Routes is the orthogonal route of each edge the router found a path for,
@@ -17,7 +19,105 @@ func Routes(shapes []Shape, edges []Edge, bounds *Box) ([]Route, error) {
 	if len(edges) == 0 {
 		return nil, nil
 	}
-	return routeAll(shapes, edges, bounds)
+	key := routeKey(shapes, edges, bounds)
+	if routes, ok := routed.get(key); ok {
+		return routes, nil
+	}
+	routes, err := routeAll(shapes, edges, bounds)
+	if err != nil {
+		return nil, err
+	}
+	routed.put(key, routes)
+	return routes, nil
+}
+
+// routeMemoLimit is how many drawings' routes are kept for the next asking.
+const routeMemoLimit = 256
+
+// routed holds the routes of the drawings routed last: routing depends on
+// nothing but what Routes is given, and a drawing is often rendered again.
+var routed routeMemo
+
+type routeMemo struct {
+	mu     sync.Mutex
+	routes map[string][]Route
+	order  [routeMemoLimit]string
+	next   int
+}
+
+func (m *routeMemo) get(key string) ([]Route, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	routes, ok := m.routes[key]
+	return cloneRoutes(routes), ok
+}
+
+// put keeps a copy of the routes, dropping the oldest drawing past the limit.
+func (m *routeMemo) put(key string, routes []Route) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.routes[key]; ok {
+		return
+	}
+	if m.routes == nil {
+		m.routes = make(map[string][]Route)
+	}
+	if len(m.routes) == routeMemoLimit {
+		delete(m.routes, m.order[m.next])
+	}
+	m.routes[key] = cloneRoutes(routes)
+	m.order[m.next] = key
+	m.next = (m.next + 1) % routeMemoLimit
+}
+
+func cloneRoutes(routes []Route) []Route {
+	if routes == nil {
+		return nil
+	}
+	out := make([]Route, len(routes))
+	for i, r := range routes {
+		out[i] = Route{Index: r.Index, Points: slices.Clone(r.Points)}
+	}
+	return out
+}
+
+// routeKey spells out everything Routes reads, each string and list under its
+// length, so two askings share a key only when they are the same asking.
+func routeKey(shapes []Shape, edges []Edge, bounds *Box) string {
+	var key []byte
+	count := func(n int) { key = binary.AppendVarint(key, int64(n)) }
+	text := func(s string) { count(len(s)); key = append(key, s...) }
+	number := func(v float64) { key = binary.LittleEndian.AppendUint64(key, math.Float64bits(v)) }
+	box := func(b Box) { number(b.X); number(b.Y); number(b.Width); number(b.Height) }
+	count(len(shapes))
+	for _, shape := range shapes {
+		text(shape.ID)
+		box(shape.Box)
+		count(len(shape.Ports))
+		for _, port := range shape.Ports {
+			text(port.ID)
+			text(string(port.Side))
+			number(port.Offset)
+			if port.Flush {
+				key = append(key, 1)
+			} else {
+				key = append(key, 0)
+			}
+		}
+	}
+	count(len(edges))
+	for _, edge := range edges {
+		count(edge.Index)
+		text(edge.From)
+		text(edge.To)
+		text(edge.FromPort)
+		text(edge.ToPort)
+	}
+	if bounds != nil {
+		key = append(key, 1)
+		box(*bounds)
+	}
+	return string(key)
 }
 
 // ErrUnavailable is what Routes returns in a build without the router: the

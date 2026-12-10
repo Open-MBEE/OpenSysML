@@ -138,7 +138,7 @@ read	Probe::st.sendSubactions	systems	Actions::Action::sendSubactions	empty
 read	Probe::st.start	systemsFRAME	States::StateAction::start	object:Probe::st
 read	Probe::st.stateSequencing	systems	States::StateAction::stateSequencing	ERR_NOSUCHFEATURE object has no such feature: member stateSequencing not found in instance
 read	Probe::st.stateTransitions	systems	States::StateAction::stateTransitions	empty
-read	Probe::st.subactions	systems	States::StateAction::subactions	collection(1) [object:Actions::Action#1]
+read	Probe::st.subactions	systems	States::StateAction::subactions	empty
 read	Probe::st.substates	systems	States::StateAction::substates	empty
 read	Probe::st.terminateSubactions	systems	Actions::Action::terminateSubactions	empty
 read	Probe::st.transitions	systems	Actions::Action::transitions	empty
@@ -280,11 +280,9 @@ read	Probe::cn1.ownedStates	systems	Parts::Part::ownedStates	empty
 read	Probe::cn1.performedActions	systems	Parts::Part::performedActions	empty
 read	Probe::cn1.self	systemsFRAME	Parts::Part::self	object:Probe::cn1
 read	Probe::cn1.shape	systems	Items::Item::shape	empty
-read	Probe::cn1.source	systems	Connections::BinaryConnection::source	object:Probe::p2
 read	Probe::cn1.start	systemsFRAME	Parts::Part::start	object:Probe::cn1
 read	Probe::cn1.subitems	systems	Items::Item::subitems	empty
 read	Probe::cn1.subparts	systems	Items::Item::subparts	empty
-read	Probe::cn1.target	systems	Connections::BinaryConnection::target	object:Probe::p2
 read	Probe::cn1.voids	systems	Items::Item::voids	empty
 object	Probe::if1	object:Probe::if1
 read	Probe::if1.boundingShapes	systems	Items::Item::boundingShapes	empty
@@ -569,7 +567,7 @@ read	Probe::p1.st.sendSubactions	systems	Actions::Action::sendSubactions	empty
 read	Probe::p1.st.start	systemsFRAME	States::StateAction::start	object:Probe::S1
 read	Probe::p1.st.stateSequencing	systems	States::StateAction::stateSequencing	ERR_NOSUCHFEATURE object has no such feature: member stateSequencing not found in instance
 read	Probe::p1.st.stateTransitions	systems	States::StateAction::stateTransitions	empty
-read	Probe::p1.st.subactions	systems	States::StateAction::subactions	collection(1) [object:Actions::Action#1]
+read	Probe::p1.st.subactions	systems	States::StateAction::subactions	empty
 read	Probe::p1.st.substates	systems	States::StateAction::substates	empty
 read	Probe::p1.st.terminateSubactions	systems	Actions::Action::terminateSubactions	empty
 read	Probe::p1.st.transitions	systems	Actions::Action::transitions	empty
@@ -729,11 +727,9 @@ read	Probe::p1.cnq.ownedStates	systems	Parts::Part::ownedStates	empty
 read	Probe::p1.cnq.performedActions	systems	Parts::Part::performedActions	empty
 read	Probe::p1.cnq.self	systemsFRAME	Parts::Part::self	object:Probe::Cn1
 read	Probe::p1.cnq.shape	systems	Items::Item::shape	empty
-read	Probe::p1.cnq.source	systems	Connections::BinaryConnection::source	object:Probe::P2
 read	Probe::p1.cnq.start	systemsFRAME	Parts::Part::start	object:Probe::Cn1
 read	Probe::p1.cnq.subitems	systems	Items::Item::subitems	empty
 read	Probe::p1.cnq.subparts	systems	Items::Item::subparts	empty
-read	Probe::p1.cnq.target	systems	Connections::BinaryConnection::target	object:Probe::P2
 read	Probe::p1.cnq.voids	systems	Items::Item::voids	empty
 object	Probe::p1.ifq	object:Probe::If1
 read	Probe::p1.ifq.boundingShapes	systems	Items::Item::boundingShapes	empty
@@ -856,7 +852,7 @@ read	Probe::p1.es.sendSubactions	systems	Actions::Action::sendSubactions	empty
 read	Probe::p1.es.start	systemsFRAME	States::StateAction::start	object:Probe::S1
 read	Probe::p1.es.stateSequencing	systems	States::StateAction::stateSequencing	ERR_NOSUCHFEATURE object has no such feature: member stateSequencing not found in instance
 read	Probe::p1.es.stateTransitions	systems	States::StateAction::stateTransitions	empty
-read	Probe::p1.es.subactions	systems	States::StateAction::subactions	collection(1) [object:Actions::Action#1]
+read	Probe::p1.es.subactions	systems	States::StateAction::subactions	empty
 read	Probe::p1.es.substates	systems	States::StateAction::substates	empty
 read	Probe::p1.es.terminateSubactions	systems	Actions::Action::terminateSubactions	empty
 read	Probe::p1.es.transitions	systems	Actions::Action::transitions	empty
@@ -1065,7 +1061,7 @@ read	new Probe::S1().sendSubactions	systems	Actions::Action::sendSubactions	empt
 read	new Probe::S1().start	systemsFRAME	States::StateAction::start	object:Probe::S1
 read	new Probe::S1().stateSequencing	systems	States::StateAction::stateSequencing	ERR_NOSUCHFEATURE object has no such feature: member stateSequencing not found in instance
 read	new Probe::S1().stateTransitions	systems	States::StateAction::stateTransitions	empty
-read	new Probe::S1().subactions	systems	States::StateAction::subactions	collection(1) [object:Actions::Action#1]
+read	new Probe::S1().subactions	systems	States::StateAction::subactions	empty
 read	new Probe::S1().substates	systems	States::StateAction::substates	empty
 read	new Probe::S1().terminateSubactions	systems	Actions::Action::terminateSubactions	empty
 read	new Probe::S1().transitions	systems	Actions::Action::transitions	empty
@@ -1298,11 +1294,9 @@ read	new Probe::Cn1().ownedStates	systems	Parts::Part::ownedStates	empty
 read	new Probe::Cn1().performedActions	systems	Parts::Part::performedActions	empty
 read	new Probe::Cn1().self	systemsFRAME	Parts::Part::self	object:Probe::Cn1
 read	new Probe::Cn1().shape	systems	Items::Item::shape	empty
-read	new Probe::Cn1().source	systems	Connections::BinaryConnection::source	object:Probe::P2
 read	new Probe::Cn1().start	systemsFRAME	Parts::Part::start	object:Probe::Cn1
 read	new Probe::Cn1().subitems	systems	Items::Item::subitems	empty
 read	new Probe::Cn1().subparts	systems	Items::Item::subparts	empty
-read	new Probe::Cn1().target	systems	Connections::BinaryConnection::target	object:Probe::P2
 read	new Probe::Cn1().voids	systems	Items::Item::voids	empty
 object	new Probe::If1()	object:Probe::If1
 read	new Probe::If1().boundingShapes	systems	Items::Item::boundingShapes	empty

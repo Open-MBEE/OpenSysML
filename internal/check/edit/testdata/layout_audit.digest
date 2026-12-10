@@ -1,51 +1,51 @@
 1 level(s), 1 usage(s) | own, none; 1 usage(s); drawn 66 | 21 | cf7f8ba0a314976a
 1 level(s), 1 usage(s) | own, body; 1 usage(s); drawn 300#00FF00 | 21 | aafaa785c5f6f82e
-1 level(s), 1 usage(s) | inherited, none; 1 usage(s); drawn 82 | 29 | 3cd96f8b7f2471be
-1 level(s), 1 usage(s) | inherited, body; 1 usage(s); drawn 300#00FF00 | 29 | d5d636505443db3c
-1 level(s), 1 usage(s) | package about; 1 usage(s); drawn 300#00FF00 | 29 | 28769883973d51d8
-1 level(s), 1 usage(s) | re-export; 1 usage(s); drawn 300#00FF00 | 29 | 7301a18d57837070
-1 level(s), 1 usage(s) | other document; 1 usage(s); drawn 300#00FF00 | 29 | 6da28830f9dd9f84
-1 level(s), 1 usage(s) | definition branch; 1 usage(s); drawn 82 | 29 | 922382256239569a
+1 level(s), 1 usage(s) | inherited, none; 1 usage(s); drawn 82 | 29 | 294b7b3148711d30
+1 level(s), 1 usage(s) | inherited, body; 1 usage(s); drawn 300#00FF00 | 29 | c9b518f6e33ec547
+1 level(s), 1 usage(s) | package about; 1 usage(s); drawn 300#00FF00 | 29 | e611b23c97c0236c
+1 level(s), 1 usage(s) | re-export; 1 usage(s); drawn 300#00FF00 | 29 | 163ab123564af5af
+1 level(s), 1 usage(s) | other document; 1 usage(s); drawn 300#00FF00 | 29 | 3f85dc1289f702d4
+1 level(s), 1 usage(s) | definition branch; 1 usage(s); drawn 82 | 29 | 8037877f4f27f231
 1 level(s), 1 usage(s) | per usage; 1 usage(s); drawn 100#00FF00 | 29 | 1cead56fb53876dc
-1 level(s), 1 usage(s) | shared with a part; 1 usage(s); drawn 300#00FF00 | 300#00FF00 | 29 | c5dbec161a6045d4
+1 level(s), 1 usage(s) | shared with a part; 1 usage(s); drawn 300#00FF00 | 300#00FF00 | 29 | e4c8258d43f4a0a8
 1 level(s), 1 usage(s) | shared with a usage; 1 usage(s); drawn 300#00FF00 | 29 | 2274d228772b3fc0
-1 level(s), 1 usage(s) | shared with a part, in the view; 1 usage(s); drawn 300#00FF00 | 300#00FF00 | 29 | fd750149b7974d2a
+1 level(s), 1 usage(s) | shared with a part, in the view; 1 usage(s); drawn 300#00FF00 | 300#00FF00 | 29 | a74fe97e85a28241
 1 level(s), 1 usage(s) | shared with a usage, by declared name; 1 usage(s); drawn 300#00FF00 | 29 | 19f320503ce9a470
-1 level(s), 1 usage(s) | shared with a usage, in the view; 1 usage(s); drawn 300#00FF00 | 29 | 223e3d09538814b8
-1 level(s), 1 usage(s) | package Style alone; 1 usage(s); drawn 82#00FF00 | 29 | b0cb304e309999d3
-1 level(s), 1 usage(s) | Style alone shared with a part; 1 usage(s); drawn 82#00FF00 | 236#00FF00 | 29 | cc696611ea917d53
-1 level(s), 1 usage(s) | a usage's Style over one stating no fill; 1 usage(s); drawn 82#00FF00 | 29 | c47aac0cf65ed779
-1 level(s), 1 usage(s) | exposed by its usage path, in the view; 1 usage(s); drawn 300#00FF00 | 29 | 301d86857473809e
-1 level(s), 1 usage(s) | exposed by its usage path, shared with a part, in the view; 1 usage(s); drawn 300#00FF00 | 300#00FF00 | 29 | f706294a1e95403e
-1 level(s), 1 usage(s) | in the view; 1 usage(s); drawn 300#00FF00 | 29 | 9f561467dfa6cc03
-1 level(s), 2 usage(s) | inherited, none; 2 usage(s); drawn 82 236 | 29 | 086dd65cb782bc0a
-1 level(s), 2 usage(s) | inherited, body; 2 usage(s); drawn 300#00FF00 300#00FF00 | 29 | 7a7d88861a61d15e
-1 level(s), 2 usage(s) | package about; 2 usage(s); drawn 300#00FF00 300#00FF00 | 29 | 7692fac1ce8fd86d
-1 level(s), 2 usage(s) | re-export; 2 usage(s); drawn 300#00FF00 300#00FF00 | 29 | fb9b87668c802bf9
-1 level(s), 2 usage(s) | other document; 2 usage(s); drawn 300#00FF00 300#00FF00 | 29 | 366ee7056d857291
-1 level(s), 2 usage(s) | definition branch; 2 usage(s); drawn 300#00FF00 | 29 | ad369b437633ebe8
+1 level(s), 1 usage(s) | shared with a usage, in the view; 1 usage(s); drawn 300#00FF00 | 29 | e9d322a1afa5520a
+1 level(s), 1 usage(s) | package Style alone; 1 usage(s); drawn 82#00FF00 | 29 | 10c0227bc3ff227c
+1 level(s), 1 usage(s) | Style alone shared with a part; 1 usage(s); drawn 82#00FF00 | 236#00FF00 | 29 | a326a860af849b95
+1 level(s), 1 usage(s) | a usage's Style over one stating no fill; 1 usage(s); drawn 82#00FF00 | 29 | 3c9422ec9b7c68d8
+1 level(s), 1 usage(s) | exposed by its usage path, in the view; 1 usage(s); drawn 300#00FF00 | 29 | e633db53cb9419e3
+1 level(s), 1 usage(s) | exposed by its usage path, shared with a part, in the view; 1 usage(s); drawn 300#00FF00 | 300#00FF00 | 29 | 550fd2911aa65db6
+1 level(s), 1 usage(s) | in the view; 1 usage(s); drawn 300#00FF00 | 29 | f8c144ab25f5ee25
+1 level(s), 2 usage(s) | inherited, none; 2 usage(s); drawn 82 236 | 29 | cf7d22e65bc2e3b6
+1 level(s), 2 usage(s) | inherited, body; 2 usage(s); drawn 300#00FF00 300#00FF00 | 29 | c416bfea46d33353
+1 level(s), 2 usage(s) | package about; 2 usage(s); drawn 300#00FF00 300#00FF00 | 29 | 8ae4e2f6003387b1
+1 level(s), 2 usage(s) | re-export; 2 usage(s); drawn 300#00FF00 300#00FF00 | 29 | ae876edb33ecd6ed
+1 level(s), 2 usage(s) | other document; 2 usage(s); drawn 300#00FF00 300#00FF00 | 29 | 3e679f4d0a090a80
+1 level(s), 2 usage(s) | definition branch; 2 usage(s); drawn 300#00FF00 | 29 | 88d79620e40fadf1
 1 level(s), 2 usage(s) | per usage; 2 usage(s); drawn 100#00FF00 300#00FF00 | 29 | adfa6650b41741ee
-1 level(s), 2 usage(s) | shared with a part; 2 usage(s); drawn 300#00FF00 300#00FF00 | 300#00FF00 | 29 | 3012ca340b694b18
+1 level(s), 2 usage(s) | shared with a part; 2 usage(s); drawn 300#00FF00 300#00FF00 | 300#00FF00 | 29 | 69b37511dd3543ec
 1 level(s), 2 usage(s) | shared with a usage; 2 usage(s); drawn 300#00FF00 300#00FF00 | 29 | b947dd7927a9d270
-1 level(s), 2 usage(s) | shared with a part, in the view; 2 usage(s); drawn 300#00FF00 300#00FF00 | 300#00FF00 | 29 | 847e96428358e280
+1 level(s), 2 usage(s) | shared with a part, in the view; 2 usage(s); drawn 300#00FF00 300#00FF00 | 300#00FF00 | 29 | 49c3577866c1c9ca
 1 level(s), 2 usage(s) | shared with a usage, by declared name; 2 usage(s); drawn 300#00FF00 300#00FF00 | 29 | 3e98c0d3b6ed806e
-1 level(s), 2 usage(s) | shared with a usage, in the view; 2 usage(s); drawn 300#00FF00 300#00FF00 | 29 | 90fad4c69e0f0525
-1 level(s), 2 usage(s) | package Style alone; 2 usage(s); drawn 82#00FF00 236#00FF00 | 29 | 607edda0855395cc
-1 level(s), 2 usage(s) | Style alone shared with a part; 2 usage(s); drawn 82#00FF00 236#00FF00 | 390#00FF00 | 29 | f8fdd47547d4abba
-1 level(s), 2 usage(s) | a usage's Style over one stating no fill; 2 usage(s); drawn 82 236#00FF00 | 29 | f745cb7499f97abf
-1 level(s), 2 usage(s) | exposed by its usage path, in the view; 2 usage(s); drawn 300#00FF00 | 29 | 67135489f8bd56e5
-1 level(s), 2 usage(s) | exposed by its usage path, shared with a part, in the view; 2 usage(s); drawn 300#00FF00 | 300#00FF00 | 29 | 65a8edbf65c7a332
+1 level(s), 2 usage(s) | shared with a usage, in the view; 2 usage(s); drawn 300#00FF00 300#00FF00 | 29 | 588ac0cdb15374aa
+1 level(s), 2 usage(s) | package Style alone; 2 usage(s); drawn 82#00FF00 236#00FF00 | 29 | 2bb7f8bed40964ef
+1 level(s), 2 usage(s) | Style alone shared with a part; 2 usage(s); drawn 82#00FF00 236#00FF00 | 390#00FF00 | 29 | 3ebefb07ce5f430a
+1 level(s), 2 usage(s) | a usage's Style over one stating no fill; 2 usage(s); drawn 82 236#00FF00 | 29 | d95be653adaed41f
+1 level(s), 2 usage(s) | exposed by its usage path, in the view; 2 usage(s); drawn 300#00FF00 | 29 | 0cbd6651a016eb98
+1 level(s), 2 usage(s) | exposed by its usage path, shared with a part, in the view; 2 usage(s); drawn 300#00FF00 | 300#00FF00 | 29 | 4afc24c727d469cd
 1 level(s), 2 usage(s) | one usage drawn, each usage's own; 2 usage(s); drawn 300#00FF00 | w 300#00FF00 | 29 | cbbd030374f4f912
 1 level(s), 2 usage(s) | one usage drawn, every usage's and its own; 2 usage(s); drawn 300#00FF00 | w 300#00FF00 | 29 | 1a4da3cef312b113
 1 level(s), 2 usage(s) | one usage drawn, every usage's and its own in one statement; 2 usage(s); drawn 300#00FF00 | w 300#00FF00 | 29 | 1386889862a3181c
 1 level(s), 2 usage(s) | one usage drawn, both usages in one statement; 2 usage(s); drawn 300#00FF00 | w 300#00FF00 | 29 | 06884e8d550033f3
-1 level(s), 2 usage(s) | one usage drawn, both usages in one statement, in the view; 2 usage(s); drawn 300#00FF00 | w 50 | 29 | e528875a60f655d0
-1 level(s), 2 usage(s) | one usage drawn, the other usage's, in the view; 2 usage(s); drawn 300#00FF00 | w 50 | 29 | bf7902c6fac64918
-1 level(s), 2 usage(s) | both usages drawn as one node, shared with a part, in the view; 2 usage(s); drawn 300#00FF00 | 300#00FF00 | w 50 | 29 | 80a4d78e874a8d03
-1 level(s), 2 usage(s) | both usages drawn as one node, the edited one named first, in the view; 2 usage(s); drawn 300#00FF00 | 300#00FF00 | w 50 | 29 | ff088a511605193a
-1 level(s), 2 usage(s) | both usages drawn as one node, each its own statement, in the view; 2 usage(s); drawn 300#00FF00 | 300#00FF00 | w 50 | 29 | a058f26cb39aa107
-1 level(s), 2 usage(s) | both usages drawn as one node, each its own statement, the edited one first, in the view; 2 usage(s); drawn 300#00FF00 | 300#00FF00 | w 50 | 29 | b796fbc705e2692f
-1 level(s), 2 usage(s) | in the view; 2 usage(s); drawn 300#00FF00 300#00FF00 | 29 | aa5e395cfecf0d54
+1 level(s), 2 usage(s) | one usage drawn, both usages in one statement, in the view; 2 usage(s); drawn 300#00FF00 | w 50 | 29 | 8a9ee6cd2cbc1711
+1 level(s), 2 usage(s) | one usage drawn, the other usage's, in the view; 2 usage(s); drawn 300#00FF00 | w 50 | 29 | faa96cddb83aab0a
+1 level(s), 2 usage(s) | both usages drawn as one node, shared with a part, in the view; 2 usage(s); drawn 300#00FF00 | 300#00FF00 | w 50 | 29 | 1caa523d29f38f89
+1 level(s), 2 usage(s) | both usages drawn as one node, the edited one named first, in the view; 2 usage(s); drawn 300#00FF00 | 300#00FF00 | w 50 | 29 | 4f07d3b6fb160d06
+1 level(s), 2 usage(s) | both usages drawn as one node, each its own statement, in the view; 2 usage(s); drawn 300#00FF00 | 300#00FF00 | w 50 | 29 | bb567848a5b58af0
+1 level(s), 2 usage(s) | both usages drawn as one node, each its own statement, the edited one first, in the view; 2 usage(s); drawn 300#00FF00 | 300#00FF00 | w 50 | 29 | 34b5e3ee89e91984
+1 level(s), 2 usage(s) | in the view; 2 usage(s); drawn 300#00FF00 300#00FF00 | 29 | c299a28b4452d8dc
 2 level(s), 1 usage(s) | own, none; 1 usage(s); drawn 82 | 21 | e549f4ed8e6f3683
 2 level(s), 1 usage(s) | own, body; 1 usage(s); drawn 300#00FF00 | 21 | e02ae8736ca789d0
 2 level(s), 1 usage(s) | inherited, none; 1 usage(s); drawn 98 | 29 | 5c498bf96be1322f
@@ -61,7 +61,7 @@
 2 level(s), 1 usage(s) | shared with a usage, by declared name; 1 usage(s); drawn 300#00FF00 | 29 | 9111933adf3a9d39
 2 level(s), 1 usage(s) | shared with a usage, in the view; 1 usage(s); drawn 300#00FF00 | 29 | 189d34c8f5bdf1ee
 2 level(s), 1 usage(s) | package Style alone; 1 usage(s); drawn 98#00FF00 | 29 | df12b8f4b994fbd2
-2 level(s), 1 usage(s) | Style alone shared with a part; 1 usage(s); drawn 98#00FF00 | 264#00FF00 | 29 | c136869f44c89a2c
+2 level(s), 1 usage(s) | Style alone shared with a part; 1 usage(s); drawn 98#00FF00 | 264#00FF00 | 29 | b11430a79447d1f4
 2 level(s), 1 usage(s) | a usage's Style over one stating no fill; 1 usage(s); drawn 98#00FF00 | 29 | 3a47ae5f6a5546c5
 2 level(s), 1 usage(s) | exposed by its usage path, in the view; 1 usage(s); drawn 300#00FF00 | 29 | 534c28dc1cba5b09
 2 level(s), 1 usage(s) | exposed by its usage path, shared with a part, in the view; 1 usage(s); drawn 300#00FF00 | 300#00FF00 | 29 | bdaf396f4c7c26d7
@@ -79,7 +79,7 @@
 2 level(s), 2 usage(s) | shared with a usage, by declared name; 2 usage(s); drawn 300#00FF00 300#00FF00 | 29 | 549b11d65adc301d
 2 level(s), 2 usage(s) | shared with a usage, in the view; 2 usage(s); drawn 300#00FF00 300#00FF00 | 29 | 7307b6c0920c0d2a
 2 level(s), 2 usage(s) | package Style alone; 2 usage(s); drawn 98#00FF00 280#00FF00 | 29 | 54774b0953c6a8bc
-2 level(s), 2 usage(s) | Style alone shared with a part; 2 usage(s); drawn 98#00FF00 280#00FF00 | 446#00FF00 | 29 | 66f65ffefebea99e
+2 level(s), 2 usage(s) | Style alone shared with a part; 2 usage(s); drawn 98#00FF00 280#00FF00 | 446#00FF00 | 29 | 462b66fb469a539d
 2 level(s), 2 usage(s) | a usage's Style over one stating no fill; 2 usage(s); drawn 98 280#00FF00 | 29 | 70a5319459910fa0
 2 level(s), 2 usage(s) | exposed by its usage path, in the view; 2 usage(s); drawn 300#00FF00 | 29 | 5fbf5e47ac9da4cd
 2 level(s), 2 usage(s) | exposed by its usage path, shared with a part, in the view; 2 usage(s); drawn 300#00FF00 | 300#00FF00 | 29 | 8c3a783964b78299
@@ -109,7 +109,7 @@
 3 level(s), 1 usage(s) | shared with a usage, by declared name; 1 usage(s); drawn 300#00FF00 | 29 | 55426d9e64075763
 3 level(s), 1 usage(s) | shared with a usage, in the view; 1 usage(s); drawn 300#00FF00 | 29 | fca91ce885df6e74
 3 level(s), 1 usage(s) | package Style alone; 1 usage(s); drawn 114#00FF00 | 29 | 874a13179b9dd3d8
-3 level(s), 1 usage(s) | Style alone shared with a part; 1 usage(s); drawn 114#00FF00 | 296#00FF00 | 29 | 08f81fad89e23c52
+3 level(s), 1 usage(s) | Style alone shared with a part; 1 usage(s); drawn 114#00FF00 | 296#00FF00 | 29 | 97026fd614c8ad28
 3 level(s), 1 usage(s) | a usage's Style over one stating no fill; 1 usage(s); drawn 114#00FF00 | 29 | 6b3fe36151eabdb3
 3 level(s), 1 usage(s) | exposed by its usage path, in the view; 1 usage(s); drawn 300#00FF00 | 29 | 640d7c6d3b1ff5f7
 3 level(s), 1 usage(s) | exposed by its usage path, shared with a part, in the view; 1 usage(s); drawn 300#00FF00 | 300#00FF00 | 29 | e4ba0a4c4488886c
@@ -127,7 +127,7 @@
 3 level(s), 2 usage(s) | shared with a usage, by declared name; 2 usage(s); drawn 300#00FF00 300#00FF00 | 29 | 8fd6cd70d6532fd4
 3 level(s), 2 usage(s) | shared with a usage, in the view; 2 usage(s); drawn 300#00FF00 300#00FF00 | 29 | a4b7be94459fdd74
 3 level(s), 2 usage(s) | package Style alone; 2 usage(s); drawn 114#00FF00 328#00FF00 | 29 | 34ac378c25440b9e
-3 level(s), 2 usage(s) | Style alone shared with a part; 2 usage(s); drawn 114#00FF00 328#00FF00 | 510#00FF00 | 29 | ff239c6c8cfd0524
+3 level(s), 2 usage(s) | Style alone shared with a part; 2 usage(s); drawn 114#00FF00 328#00FF00 | 510#00FF00 | 29 | bac90daea030cc43
 3 level(s), 2 usage(s) | a usage's Style over one stating no fill; 2 usage(s); drawn 114 328#00FF00 | 29 | 7bf2a08525dd9de1
 3 level(s), 2 usage(s) | exposed by its usage path, in the view; 2 usage(s); drawn 300#00FF00 | 29 | 145ab471e8d93570
 3 level(s), 2 usage(s) | exposed by its usage path, shared with a part, in the view; 2 usage(s); drawn 300#00FF00 | 300#00FF00 | 29 | 5071dc008bb1e264

@@ -2055,6 +2055,53 @@ impl ImportResult {
     }
 }
 
+/// One edit a draw.io import makes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiagramEdit {
+    /// What the edit sets: Layout, Route, Style, Canvas, Note, Picture or Rename; with
+    /// `structure` also what the file authors: add, connect or delete.
+    pub kind: String,
+    /// The element or the connection the edit is about; "" for the page; what an authoring edit does.
+    pub target: String,
+    /// The name a Rename gives; "" otherwise.
+    pub new_name: String,
+    /// The label of the cell the edit was read from.
+    pub label: String,
+    /// The id of the draw.io cell the edit was read from.
+    pub cell: String,
+}
+
+/// What [`Connection::import_diagram`](crate::Connection::import_diagram) answers.
+#[derive(Clone, Debug)]
+pub struct DiagramImportResult {
+    /// The qualified name of the view imported.
+    pub view: String,
+    /// The edits, in the order they are written.
+    pub edits: Vec<DiagramEdit>,
+    /// Elements the view draws that the file's cells no longer name.
+    pub unmatched: Vec<String>,
+    /// Ids of cells that name nothing the view draws.
+    pub unknown: Vec<String>,
+    /// Elements whose cells the file no longer holds; the model keeps them.
+    pub deleted: Vec<String>,
+    /// What the import declined, such as a refused rename.
+    pub notices: Vec<String>,
+    /// The edited content of a one-document model; "" when nothing changed.
+    pub content: String,
+    /// Every edited document, by name.
+    pub documents: Vec<(String, String)>,
+    /// The imported model's hash, the given model's when nothing changed; "" on a dry run.
+    pub model_hash: String,
+    wire: wire::ImportDiagramResponse,
+}
+
+impl DiagramImportResult {
+    /// The response as the service answered it.
+    pub fn wire(&self) -> &wire::ImportDiagramResponse {
+        &self.wire
+    }
+}
+
 /// A distribution by its statistics; a pooled one knows its count and mean alone.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ComparedDistribution {
@@ -2222,6 +2269,45 @@ impl Comparison {
             .iter()
             .all(ConfigurationComparison::holds)
     }
+}
+
+pub(crate) fn diagram_import_result_of(
+    response: wire::ImportDiagramResponse,
+) -> Result<DiagramImportResult, Error> {
+    let wire = response.clone();
+    if !response.error.is_empty() {
+        return Err(failure_of(
+            &response.error,
+            0,
+            diagnostics_of(&response.diagnostics),
+        ));
+    }
+    Ok(DiagramImportResult {
+        view: response.view,
+        edits: response
+            .edits
+            .into_iter()
+            .map(|e| DiagramEdit {
+                kind: e.kind,
+                target: e.target,
+                new_name: e.new_name,
+                label: e.label,
+                cell: e.cell,
+            })
+            .collect(),
+        unmatched: response.unmatched,
+        unknown: response.unknown,
+        deleted: response.deleted,
+        notices: response.notices,
+        content: response.content,
+        documents: response
+            .documents
+            .into_iter()
+            .map(|d| (d.name, d.content))
+            .collect(),
+        model_hash: response.model_hash,
+        wire,
+    })
 }
 
 pub(crate) fn import_result_of(response: wire::ImportDataResponse) -> Result<ImportResult, Error> {

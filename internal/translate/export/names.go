@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
@@ -17,6 +18,22 @@ import (
 // the qualified names of the declaring member and of the element referenced.
 type nameKey struct {
 	member, target string
+}
+
+// firstUnreadReference is the wanted reference no occurrence was read for, the first in
+// member then target order, so that the one reported does not vary between runs.
+func firstUnreadReference(wanted map[nameKey]wantedReference, occurrences map[nameKey][]resolve.Reference) (nameKey, bool) {
+	var first nameKey
+	found := false
+	for key := range wanted {
+		if _, read := occurrences[key]; read {
+			continue
+		}
+		if !found || key.member < first.member || key.member == first.member && key.target < first.target {
+			first, found = key, true
+		}
+	}
+	return first, found
 }
 
 // nameChoices is the spelling chosen for each reference and chain segment: one
@@ -98,8 +115,9 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 	file, root, ok := readNotation(name, text)
 	if !ok {
 		return nil, false, &UnsupportedError{
-			What: "the references the graph links",
-			Note: "the notation written for them does not parse, so no spelling can be checked to reach its element\n" + string(text),
+			What:     "the references the graph links",
+			Note:     "the notation written for them does not parse, so no spelling can be checked to reach its element\n" + string(text),
+			unparsed: true,
 		}
 	}
 	e, err := newEncoder(file, root, library, IDQualifiedName)
@@ -232,14 +250,12 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 			}
 		}
 	}
-	for key := range want.references {
-		if _, ok := occurrences[key]; !ok {
-			// A reference written but never read back cannot be checked to reach
-			// its element, so it is not spelled by guess.
-			return nil, false, &UnsupportedError{
-				What: fmt.Sprintf("the reference to %s from %s", key.target, key.member),
-				Note: "the notation written for it does not read back as a reference, so the spelling cannot be checked",
-			}
+	if key, unread := firstUnreadReference(want.references, occurrences); unread {
+		// A reference written but never read back cannot be checked to reach
+		// its element, so it is not spelled by guess.
+		return nil, false, &UnsupportedError{
+			What: fmt.Sprintf("the reference to %s from %s", key.target, key.member),
+			Note: "the notation written for it does not read back as a reference, so the spelling cannot be checked",
 		}
 	}
 	chosen := map[*ast.QualifiedName]string{}
@@ -385,12 +401,15 @@ func writtenKeys(references map[nameKey]wantedReference) map[nameKey]nameKey {
 	written := map[nameKey]nameKey{}
 	shared := map[nameKey]bool{}
 	for key, ref := range references {
-		as := nameKey{member: key.member, target: ref.written}
-		if _, dup := written[as]; dup {
-			shared[as] = true
-			continue
+		// A spelling through an anonymous member reads back with that member's place quoted.
+		for _, spelling := range slices.Compact([]string{ref.written, mappingQualifiedNameFromSpec(ref.written)}) {
+			as := nameKey{member: key.member, target: spelling}
+			if _, dup := written[as]; dup {
+				shared[as] = true
+				continue
+			}
+			written[as] = key
 		}
-		written[as] = key
 	}
 	for as := range shared {
 		delete(written, as)

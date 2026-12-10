@@ -1,0 +1,1 @@
+- **The Node client, the VS Code extension and the JupyterLab extension resolve glob 14.0.6.** glob 14.0.3, a development dependency of all three, is affected by GHSA-qxr8-q827-836c (`ignore` patterns expand braces without the `braceExpandMax` limit applied to the pattern itself).

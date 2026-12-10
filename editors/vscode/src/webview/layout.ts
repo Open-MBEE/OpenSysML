@@ -11,7 +11,8 @@ import {
   type RenderNode,
   type RenderPort,
   type RenderPoint,
-  type RenderResult, type RenderFrame, SWIMLANE_KIND } from "../protocol";
+  type Range,
+  type RenderResult, type RenderFrame, STDLIB_SCHEME, SWIMLANE_KIND } from "../protocol";
 import type { AutoLayout } from "./autolayout";
 import {
   GAP,
@@ -29,6 +30,7 @@ import {
   CLEARANCE,
   compactRoute,
   MIN_JOG,
+  NUDGING,
   type AvoidPort,
   type AvoidShape,
 } from "./avoid";
@@ -163,6 +165,7 @@ export const PLACEABLE_KINDS = new Set([
   "interconnection",
   "state",
   "action",
+  "case",
 ]);
 
 /** Geometry a gesture in progress shows in place of the model's, before the model says so. */
@@ -243,11 +246,12 @@ export function layoutCanvas(
   const placed = new Map<string, PlacedNode>();
   const roots: PlacedNode[] = [];
   const names = simpleNames(result.nodes ?? []);
+  const memberships = featureMemberships(result);
   for (const node of result.nodes ?? []) {
     const entry: PlacedNode = {
       node,
       box: { x: 0, y: 0, width: 0, height: 0 },
-      lines: labelLines(node, result.shown, names),
+      lines: labelLines(node, result.shown, names, memberships.get(node.id)),
       shape: shapeOfNode(node),
       pinned: false,
       collapsed: false,
@@ -292,30 +296,77 @@ export function layoutCanvas(
   };
   placeGrid(roots, { x: MARGIN, y: MARGIN }, geometry);
   placePorts(result.edges ?? [], placed, auto);
+  // A member placed outside its owner's box keeps its membership edge, so its label repeats nothing of it.
+  for (const edge of result.edges ?? []) {
+    if (memberships.has(edge.to) && ownMembership(edge, placed) && !nested(placed, edge)) {
+      const member = placed.get(edge.to)!;
+      member.lines = labelLines(member.node, result.shown, names);
+    }
+  }
   const edges = (result.edges ?? []).map((edge, index) =>
     routeEdge(edge, index, placed, overrides.routes, auto, routing, overrides.hiddenKinds, overrides.unplaced === true),
   );
   rerouteAroundBoxes(edges, placed, roots, overrides, auto, routing);
   return coveringHeld(
-    coveringDrawn({
-      roots,
-      nodes: placed,
-      edges,
-      origin: { x: 0, y: 0 },
-      width: Math.max(2 * MARGIN, result.canvas?.width ?? 0),
-      height: Math.max(2 * MARGIN, result.canvas?.height ?? 0),
-      placeable: PLACEABLE_KINDS.has(result.kind),
-      routing,
-      notices: clippingNotice(placed),
-      frame: result.frame,
-    }),
+    coveringDrawn(
+      {
+        roots,
+        nodes: placed,
+        edges,
+        origin: { x: 0, y: 0 },
+        width: Math.max(2 * MARGIN, result.canvas?.width ?? 0),
+        height: Math.max(2 * MARGIN, result.canvas?.height ?? 0),
+        placeable: PLACEABLE_KINDS.has(result.kind),
+        routing,
+        notices: clippingNotice(placed),
+        frame: result.frame,
+      },
+      overrides.held !== undefined,
+    ),
     overrides.held,
   );
 }
 
+/** FRAME_PAD is the padding inside a view frame's name tab and info compartments. */
+export const FRAME_PAD = 4;
+/** FRAME_LINE is the height of one line of a view frame's text. */
+export const FRAME_LINE = FONT_SIZE + 2;
+
+/** The sizes of a view frame's name tab and of its three info compartments, zero for an absent one. */
+export interface FrameBoxes {
+  /** The name as the tab shows it, `name : type`. */
+  name: string;
+  tab: { width: number; height: number };
+  exposes: { width: number; height: number };
+  filters: { width: number; height: number };
+  annotations: { width: number; height: number };
+}
+
+/** frameBoxes measures a view frame's name tab and info compartments as drawFrame draws them. */
+export function frameBoxes(frame: RenderFrame): FrameBoxes {
+  const name = frame.type ? `${frame.name} : ${frame.type}` : frame.name;
+  const compartment = (lines: string[] | undefined): { width: number; height: number } =>
+    lines === undefined || lines.length === 0
+      ? { width: 0, height: 0 }
+      : {
+          width: Math.max(...lines.map((line) => [...line].length)) * (FONT_SIZE - 3) * 0.6 + 2 * FRAME_PAD,
+          height: lines.length * FRAME_LINE + 2 * FRAME_PAD,
+        };
+  return {
+    name,
+    // The tab holds the keyword `«view» ` before the name, seven glyphs.
+    tab: { width: ([...name].length + 7) * FONT_SIZE * 0.6 + 2 * FRAME_PAD, height: FRAME_LINE + 2 * FRAME_PAD },
+    exposes: compartment(frame.exposes),
+    filters: compartment(frame.filters),
+    annotations: compartment(frame.annotations),
+  };
+}
+
 // coveringDrawn is a layout's canvas grown to cover everything drawn, with the margin around it:
 // every node with its ports and labels, every edge with its arrowheads and label, wherever they lie.
-function coveringDrawn(layout: CanvasLayout): CanvasLayout {
+// A view frame's tab and info compartments take a band above and below what is drawn, side by side.
+// A gesture's preview takes no band above: the canvas must not move under the pointer for a drag inside it.
+function coveringDrawn(layout: CanvasLayout, preview = false): CanvasLayout {
   let left = Infinity;
   let top = Infinity;
   let right = -Infinity;
@@ -336,16 +387,24 @@ function coveringDrawn(layout: CanvasLayout): CanvasLayout {
       reach(edgeExtent(edge));
     }
   }
+  const boxes = layout.frame ? frameBoxes(layout.frame) : undefined;
+  const above = boxes ? Math.max(MARGIN, boxes.tab.height, boxes.exposes.height) : MARGIN;
+  const below = boxes ? Math.max(MARGIN, boxes.filters.height, boxes.annotations.height) : MARGIN;
+  const across = boxes
+    ? Math.max(boxes.tab.width + boxes.exposes.width, boxes.filters.width + boxes.annotations.width)
+    : 0;
   const origin = {
     x: left < layout.origin.x ? left - MARGIN : layout.origin.x,
-    y: top < layout.origin.y ? top - MARGIN : layout.origin.y,
+    y:
+      top < layout.origin.y || (boxes !== undefined && !preview && top - above < layout.origin.y)
+        ? top - above
+        : layout.origin.y,
   };
   return {
     ...layout,
     origin,
-    width: Math.max(right + MARGIN, layout.origin.x + layout.width) - origin.x,
-    height:
-      Math.max(bottom + MARGIN, layout.origin.y + layout.height) - origin.y,
+    width: Math.max(right + MARGIN, layout.origin.x + layout.width, origin.x + across) - origin.x,
+    height: Math.max(bottom + below, layout.origin.y + layout.height) - origin.y,
   };
 }
 
@@ -678,11 +737,12 @@ function interior(entry: PlacedNode, geometry: Geometry): PlacedNode[] {
 }
 
 // pinsOn reports a child drawn as a pin on its owner's border: a port with nothing
-// drawn under it that neither the model nor a gesture places.
+// drawn under it and no pin of its own, that neither the model nor a gesture places.
 function pinsOn(child: PlacedNode, geometry: Geometry): boolean {
   return (
     portKind(child.node.kind) &&
     child.children.length === 0 &&
+    (child.node.ports ?? []).length === 0 &&
     !geometry(child).pinned
   );
 }
@@ -752,8 +812,145 @@ function descends(entry: PlacedNode, of: PlacedNode): boolean {
   return false;
 }
 
-// memberEdgeOwners is the nodes a drawn edge joins to one of their own members: a mixed
-// rendering's owner → member membership edges meet the owner at its header line.
+// MEMBERSHIP_KINDS are the edge kinds a membership is drawn as (`membershipEdge` in internal/ir/view).
+const MEMBERSHIP_KINDS: ReadonlySet<string> = new Set([
+  "composition",
+  "reference",
+  "containment",
+  "require",
+  "assume",
+  "assert",
+  "frame",
+  "event",
+  "portion",
+]);
+
+// ownMembership reports the own membership of a node nested directly under the edge's source —
+// declared where the node was — not a relationship stated about it (`nestedMembership` in internal/ir/view).
+function ownMembership(edge: RenderEdge, placed: ReadonlyMap<string, PlacedNode>): boolean {
+  const owner = placed.get(edge.from);
+  const member = placed.get(edge.to);
+  return owner !== undefined && member?.parent === owner && declares(edge, member.node);
+}
+
+// declares reports a membership edge declared where its member was, or at no place of its own.
+function declares(edge: RenderEdge, member: RenderNode): boolean {
+  if (!MEMBERSHIP_KINDS.has(edge.kind)) {
+    return false;
+  }
+  const declared = member.origin;
+  return (
+    edge.origin === undefined ||
+    (declared !== undefined && edge.origin.uri === declared.uri && sameRange(edge.origin.range, declared.range))
+  );
+}
+
+/** FeatureMembership is what the diamond of a nested usage's membership edge says of the usage. */
+export interface FeatureMembership {
+  /** The model's own usage is referential: the edge's diamond is hollow. A library's says nothing. */
+  reference: boolean;
+  /** The usage's multiplicity as written, `[4]`; "" for none, or none shown. */
+  multiplicity: string;
+}
+
+/**
+ * COMPOSABLE_KINDS are the kind keywords whose usage is composite unless it is declared `ref`, so
+ * that only a `ref` tells the two apart. Every other kind settles its membership alone: an
+ * attribute, a port, an end, a subject, a performed action or a succession is referential by what
+ * it is (`composableKind` in internal/ir/view).
+ */
+const COMPOSABLE_KINDS: ReadonlySet<string> = new Set([
+  "part", "item", "occurrence", "individual", "snapshot", "timeslice",
+  "action", "state", "calc", "constraint", "requirement", "concern",
+  "case", "analysis", "verification", "use", "view", "viewpoint", "rendering",
+  "connection", "interface", "allocation", "flow", "message", "metadata",
+]);
+
+/** KIND_MODIFIERS precede a kind keyword (`NotationKeyword` in internal/syntax/ast). */
+const KIND_MODIFIERS: ReadonlySet<string> = new Set(["abstract", "variation", "variant"]);
+
+// notationWords splits a kind at its spaces. A user-defined keyword is one word whatever its
+// name holds, `#'Safety Level'` (`cutNotationWord` in internal/syntax/ast).
+function notationWords(kind: string): string[] {
+  const words: string[] = [];
+  let start = 0;
+  let quoted = false;
+  for (let i = 0; i < kind.length; i++) {
+    const c = kind[i];
+    if (quoted && c === "\\") {
+      i++;
+    } else if (c === "'" && (quoted || kind[start] === "#")) {
+      quoted = !quoted;
+    } else if (c === " " && !quoted) {
+      words.push(kind.slice(start, i));
+      start = i + 1;
+    }
+  }
+  return [...words, kind.slice(start)];
+}
+
+/**
+ * kindKeyword is the kind a node's keyword line names. A nested referential usage of a kind that
+ * could be composite, which no hollow diamond is drawn to say, is `ref` before its kind keyword
+ * and after its modifiers: «ref part», «abstract ref part».
+ */
+function kindKeyword(kind: string, membership?: FeatureMembership): string {
+  const words = notationWords(kind);
+  let modifiers = 0;
+  while (modifiers < words.length - 1 && (KIND_MODIFIERS.has(words[modifiers]) || words[modifiers].startsWith("#"))) {
+    modifiers++;
+  }
+  if (membership?.reference !== true || !COMPOSABLE_KINDS.has(words[modifiers])) {
+    return kind;
+  }
+  return [...words.slice(0, modifiers), "ref", ...words.slice(modifiers)].join(" ");
+}
+
+/**
+ * featureMemberships is, for each usage nested in its owner's node, what its composition or
+ * reference edge says of it: the nesting draws the membership, so the usage's label carries it
+ * (`nestedFeatures` in internal/ir/view).
+ */
+export function featureMemberships(result: RenderResult): Map<string, FeatureMembership> {
+  const nodes = new Map((result.nodes ?? []).map((node) => [node.id, node]));
+  const memberships = new Map<string, FeatureMembership>();
+  for (const edge of result.edges ?? []) {
+    const member = nodes.get(edge.to);
+    if (
+      (edge.kind === "composition" || edge.kind === "reference") &&
+      member?.parent === edge.from &&
+      declares(edge, member)
+    ) {
+      const library = member.origin?.uri.startsWith(`${STDLIB_SCHEME}:`) === true;
+      memberships.set(member.id, { reference: edge.kind === "reference" && !library, multiplicity: edge.label });
+    }
+  }
+  return memberships;
+}
+
+function sameRange(a: Range, b: Range): boolean {
+  return (
+    a.start.line === b.start.line &&
+    a.start.character === b.start.character &&
+    a.end.line === b.end.line &&
+    a.end.character === b.end.character
+  );
+}
+
+// nested reports a membership the nesting already draws: the own membership of a member drawn
+// inside its owner's box, or pinned on its border. No membership is drawn twice, so it gets no edge.
+function nested(placed: ReadonlyMap<string, PlacedNode>, edge: RenderEdge): boolean {
+  if (!ownMembership(edge, placed)) {
+    return false;
+  }
+  const member = placed.get(edge.to)!;
+  return member.snapped !== undefined || within(member.box, placed.get(edge.from)!.box);
+}
+
+// memberEdgeOwners is the nodes that keep a lane under their header: a relationship stated about
+// a nested member meets the owner at its header line, and an edge at a member whose membership
+// the nesting draws leaves the owner by that lane, below the header. Hiding a kind hides no
+// nesting, so an own membership keeps the lane whatever kinds are shown.
 function memberEdgeOwners(
   edges: RenderEdge[],
   placed: Map<string, PlacedNode>,
@@ -763,7 +960,7 @@ function memberEdgeOwners(
   for (const edge of edges) {
     const from = placed.get(edge.from);
     const to = placed.get(edge.to);
-    if (from && to && from !== to && hiddenKinds?.has(edge.kind) !== true) {
+    if (from && to && from !== to && (hiddenKinds?.has(edge.kind) !== true || ownMembership(edge, placed))) {
       if (descends(to, from)) {
         owners.add(from.node.id);
       } else if (descends(from, to)) {
@@ -806,6 +1003,11 @@ function encloses(container: PlacedNode, entry: PlacedNode): boolean {
     drawnUnder(container).length > 0 &&
     within(entry.box, container.box)
   );
+}
+
+// laneShift is how far the nth edge at one place stands off the first: 0, a lane right, a lane left, two right.
+function laneShift(n: number): number {
+  return (n % 2 === 1 ? 1 : -1) * Math.ceil(n / 2) * NUDGING;
 }
 
 // scopeOf is the innermost box both ends of an edge are drawn inside — one of the ends
@@ -854,6 +1056,7 @@ export function labelLines(
   node: RenderNode,
   shown?: string[],
   names?: ReadonlyMap<string, string>,
+  membership?: FeatureMembership,
 ): string[] {
   if (symbolSize(shapeOfNode(node))) {
     return [];
@@ -867,10 +1070,12 @@ export function labelLines(
   const statement = STATEMENT_KINDS.has(node.kind);
   const annotation = ANNOTATION_KINDS.has(node.kind);
   const keyword =
-    (node.name !== "" || node.arrow !== undefined || statement || annotationKeyworded(node)) && draws("keywords");
+    (node.name !== "" || node.arrow !== undefined || statement || annotationKeyworded(node)) &&
+    draws("keywords") &&
+    node.keywordHidden !== true;
   if (keyword) {
     // A swimlane is headed by what it stands for, its performer (§8.2.3.17).
-    lines.push(`«${node.kind === SWIMLANE_KIND ? "performer" : node.kind}»`);
+    lines.push(`«${node.kind === SWIMLANE_KIND ? "performer" : kindKeyword(node.kind, membership)}»`);
   }
   if (annotation && node.name === "") {
     // Unnamed, the locale or language heads the note, else the body itself does (§8.2.3.4).
@@ -883,7 +1088,7 @@ export function labelLines(
   if (statement && node.name === "" && node.text) {
     lines.push(node.text);
   } else if ((node.arrow === undefined || node.name !== "" || node.detail !== "" || (node.text ?? "") !== "") && (node.name !== "" || !statement || !keyword)) {
-    lines.push(...labelHead(node, draws("typings"), draws("qualifiers"), names).split("\n"));
+    lines.push(...labelHead(node, draws("typings"), draws("qualifiers"), names, membership?.multiplicity).split("\n"));
   }
   if (node.parallel && draws("keywords")) {
     lines.push("«parallel»");
@@ -1800,13 +2005,14 @@ function labelHead(
   typed: boolean,
   qualified: boolean,
   names?: ReadonlyMap<string, string>,
+  multiplicity = "",
 ): string {
   if (node.name === "") {
     return node.type === "" && (node.text ?? "") !== "" ? node.text! : node.kind;
   }
   const name = (node.inherited ? "^" : "") + (qualified
     ? node.name
-    : (names?.get(node.id) ?? simpleName(node.name)));
+    : (names?.get(node.id) ?? simpleName(node.name))) + multiplicity;
   return node.type === "" || !typed ? name : `${name} : ${node.type}`;
 }
 
@@ -1930,9 +2136,9 @@ function statedRoute(
 
 // routeEdge is an edge's polyline: from the border of its source, through the
 // route's waypoints, to the border of its target; a self-loop swings out to the right.
-// folded is whether an end of the edge is not drawn: the edge is then not drawn, whatever kinds the panel shows.
+// folded is whether an end of the edge is not drawn, or the nesting draws it: the edge is then not drawn, whatever kinds the panel shows.
 function folded(placed: ReadonlyMap<string, PlacedNode>, edge: RenderEdge): boolean {
-  return undrawn(placed.get(edge.from)) || undrawn(placed.get(edge.to));
+  return undrawn(placed.get(edge.from)) || undrawn(placed.get(edge.to)) || nested(placed, edge);
 }
 
 // undrawn reports a node the canvas leaves out: one clipped by a stated size.
@@ -2028,7 +2234,21 @@ function sameBox(a: Box | undefined, b: Box): boolean {
 
 // autoRoute is the auto layout's route for an edge, usable only where neither end
 // is placed: an end the model or a gesture moved is where the route was computed.
+// One that runs through the header of a container an end lies inside is the router's
+// to better: it takes the edge out of the container below its header.
 function autoRoute(
+  stated: RenderPoint[] | undefined,
+  index: number,
+  auto: AutoLayout | undefined,
+  source: PlacedNode | undefined,
+  target: PlacedNode | undefined,
+): RenderPoint[] | undefined {
+  const routed = laidRoute(stated, index, auto, source, target);
+  return routed !== undefined && !throughHeader(routed, source, target) ? routed : undefined;
+}
+
+// laidRoute is the auto layout's route for an edge neither end of which is placed.
+function laidRoute(
   stated: RenderPoint[] | undefined,
   index: number,
   auto: AutoLayout | undefined,
@@ -2040,6 +2260,44 @@ function autoRoute(
       ? auto?.routes.get(index)
       : undefined;
   return routed !== undefined && routed.length >= 2 ? routed : undefined;
+}
+
+// throughHeader reports a route that runs through the header of a container one of its ends is drawn inside.
+function throughHeader(points: RenderPoint[], source: PlacedNode | undefined, target: PlacedNode | undefined): boolean {
+  for (const end of [source, target]) {
+    for (let owner = end?.parent; end && owner; owner = owner.parent) {
+      if (undrawn(owner) || !within(end.box, owner.box)) {
+        continue;
+      }
+      const header = headerBox(owner);
+      for (let i = 1; i < points.length; i++) {
+        if (segmentEnters(points[i - 1], points[i], header)) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+// segmentEnters reports a segment with a point strictly inside a box.
+function segmentEnters(a: RenderPoint, b: RenderPoint, box: Box): boolean {
+  let enter = 0;
+  let leave = 1;
+  const clip = (delta: number, low: number, high: number): boolean => {
+    if (delta === 0) {
+      return low < 0 && high > 0;
+    }
+    const [near, far] = delta > 0 ? [low / delta, high / delta] : [high / delta, low / delta];
+    enter = Math.max(enter, near);
+    leave = Math.min(leave, far);
+    return true;
+  };
+  return (
+    clip(b.x - a.x, box.x - a.x, box.x + box.width - a.x) &&
+    clip(b.y - a.y, box.y - a.y, box.y + box.height - a.y) &&
+    enter < leave
+  );
 }
 
 // avoidable is an edge the panel routes around the boxes: nothing states its route
@@ -2205,6 +2463,8 @@ function rerouteAroundBoxes(
     const header = scope ? headerBox(scope) : undefined;
     const headerPins = new Map<number, string>();
     const headerPorts: AvoidPort[] = [];
+    // Edges of the scope at one member share no pin: each gets its own, a lane apart.
+    const atMember = new Map<string, number>();
     for (const index of group) {
       const edge = edges[index].edge;
       const ends = [endOf(edge.from).node, endOf(edge.to).node];
@@ -2217,11 +2477,13 @@ function rerouteAroundBoxes(
       const member = header && ends.includes(scope!.node.id) ? placed.get(ends.find((end) => end !== scope!.node.id)!) : undefined;
       if (header && member) {
         const id = `${scope!.node.id}/${index}`;
+        const taken = atMember.get(member.node.id) ?? 0;
+        atMember.set(member.node.id, taken + 1);
         headerPins.set(index, id);
         headerPorts.push({
           id,
           side: "south",
-          offset: Math.max(0, Math.min(1, (center(member.box).x - header.x) / header.width)),
+          offset: Math.max(0, Math.min(1, (center(member.box).x + laneShift(taken) - header.x) / header.width)),
           flush: true,
         });
       }
@@ -2286,6 +2548,34 @@ function rerouteAroundBoxes(
   }
   for (const [exemptKey, group] of unscoped) {
     routeGroup(exemptOf(exemptKey), undefined, group);
+  }
+  // The router's route replaces the auto layout's only where it is the better one: clear of
+  // the headers, and over no more boxes. Elsewhere the edge keeps the auto layout's route.
+  const over = (points: RenderPoint[], ends: RenderEdge): number => {
+    let count = 0;
+    for (const [id, box] of leaves) {
+      if (id !== ends.from && id !== ends.to && points.some((point, i) => i > 0 && segmentEnters(points[i - 1], point, box))) {
+        count++;
+      }
+    }
+    return count;
+  };
+  for (const index of indices) {
+    const edge = edges[index];
+    const [source, target] = [placed.get(edge.edge.from), placed.get(edge.edge.to)];
+    const laid = laidRoute(undefined, index, auto, source, target);
+    if (
+      laid !== undefined &&
+      (!edge.rerouted || throughHeader(edge.points, source, target) || over(edge.points, edge.edge) > over(laid, edge.edge))
+    ) {
+      edges[index] = {
+        ...edge,
+        points: laid,
+        route: laid.slice(1, -1),
+        label: labelPoint(laid, edge.edge.label, headers),
+        rerouted: false,
+      };
+    }
   }
 }
 

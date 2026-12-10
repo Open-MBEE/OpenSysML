@@ -1,5 +1,5 @@
 {
-  "contract": 1,
+  "contract": 2,
   "description": "Qualified names in libraries/ that Open-MBEE/OpenSysML binds to. Removing, renaming or changing an entry is a breaking change.",
   "entries": [
     {
@@ -44,6 +44,17 @@
       "consumers": []
     },
     {
+      "name": "DiagramLayout::Arrangement",
+      "kind": "metadata",
+      "attributes": [
+        "direction"
+      ],
+      "consumers": [
+        "internal/semantic/semantics/layout.go",
+        "internal/semantic/semantics/layout_arrangement.go"
+      ]
+    },
+    {
       "name": "DiagramLayout::Canvas",
       "kind": "metadata",
       "attributes": [
@@ -65,6 +76,14 @@
       ]
     },
     {
+      "name": "DiagramLayout::Direction",
+      "kind": "element",
+      "consumers": [
+        "internal/semantic/semantics/layout.go",
+        "internal/semantic/semantics/layout_arrangement.go"
+      ]
+    },
+    {
       "name": "DiagramLayout::Layout",
       "kind": "metadata",
       "attributes": [
@@ -79,7 +98,8 @@
         "showPorts",
         "showConstraints",
         "showItems",
-        "showActions"
+        "showActions",
+        "showKeyword"
       ],
       "migratorEmitted": true,
       "consumers": [
@@ -143,6 +163,15 @@
       ]
     },
     {
+      "name": "DiagramLayout::Rank",
+      "kind": "metadata",
+      "attributes": [],
+      "consumers": [
+        "internal/semantic/semantics/layout.go",
+        "internal/semantic/semantics/layout_arrangement.go"
+      ]
+    },
+    {
       "name": "DiagramLayout::Route",
       "kind": "metadata",
       "attributes": [
@@ -174,6 +203,7 @@
       "attributes": [
         "fill",
         "line",
+        "lineWidth",
         "text",
         "font",
         "fontSize",
@@ -813,6 +843,164 @@
       ]
     },
     {
+      "name": "NASASTD7009::Applicability",
+      "kind": "metadata",
+      "attributes": [
+        "applicable",
+        "comments",
+        "recordLocation"
+      ],
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::Applicable",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::CapabilityFactor",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::CapabilityFactorAssessment",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::CriticalityAssessment",
+      "kind": "metadata",
+      "attributes": [
+        "consequence",
+        "influence",
+        "rating",
+        "method"
+      ],
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::CriticalityRating",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::DecisionConsequence",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::FactorLevel",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::MSCapabilityAssessment",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::MSInfluence",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::MSRequirement",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::MSRequirements",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::MSResultsAssessment",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::MSResultsReport",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::RequirementsIdentificationMatrix",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::RequirementsIdentificationRegister",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::ResultsFactor",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::ResultsFactorAssessment",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::ResultsWarning",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::UncertaintyEstimateKind",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
+      "name": "NASASTD7009::WarningOccurrence",
+      "kind": "element",
+      "consumers": [
+        "internal/check/passes/nasastd7009.go"
+      ]
+    },
+    {
       "name": "NPR7123::Compliance",
       "kind": "metadata",
       "attributes": [
@@ -1162,6 +1350,31 @@
       ]
     },
     {
+      "name": "OpenSysMLRenderings::ConnectionContext",
+      "kind": "metadata",
+      "attributes": [
+        "connectionType",
+        "endType"
+      ],
+      "consumers": [
+        "internal/semantic/semantics/connection_context.go"
+      ]
+    },
+    {
+      "name": "OpenSysMLRenderings::ConnectionContext::connectionType",
+      "kind": "element",
+      "consumers": [
+        "internal/semantic/semantics/connection_context.go"
+      ]
+    },
+    {
+      "name": "OpenSysMLRenderings::ConnectionContext::endType",
+      "kind": "element",
+      "consumers": [
+        "internal/semantic/semantics/connection_context.go"
+      ]
+    },
+    {
       "name": "OpenSysMLRenderings::MixedView",
       "kind": "element",
       "consumers": [
@@ -1183,14 +1396,14 @@
       ]
     },
     {
-      "name": "QVTS",
+      "name": "QVTSView",
       "kind": "package",
       "consumers": [
         "internal/doc/queryexec/resultview.go"
       ]
     },
     {
-      "name": "QVTS::QueryResult",
+      "name": "QVTSView::QueryResult",
       "kind": "element",
       "consumers": [
         "internal/doc/queryexec/resultview.go",

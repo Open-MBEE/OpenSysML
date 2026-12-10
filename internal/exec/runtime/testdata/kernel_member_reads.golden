@@ -362,8 +362,8 @@ spaceTimeCoincidentOccurrences: collection of 1
 spaceTimeEnclosedOccurrences: undetermined <undetermined>
 spaceTimeEnclosedPoints: undetermined <undetermined>
 start: object of Probe::P1::st
-suboccurrences: collection of 3
-subperformances: collection of 3
+suboccurrences: empty
+subperformances: empty
 successors: undetermined <undetermined>
 superoccurrence: null
 surroundedByOccurrences: empty

@@ -36,7 +36,8 @@ julia_pattern='^client/julia/'
 matlab_pattern='^client/matlab/'
 vscode_pattern='^editors/vscode/'
 jupyterlab_pattern='^editors/jupyterlab/'
-emacs_pattern='^editors/emacs/'
+# The Emacs indentation suite indents the formatter's continuation fixture to its golden.
+emacs_pattern='^(editors/emacs/|internal/syntax/format/testdata/continuation(\.golden)?\.sysml$)'
 mdk_pattern='^editors/mdk/'
 syson_pattern='^editors/syson/'
 # The Go hygiene suite ratchets every tracked test file and fixture, wherever it

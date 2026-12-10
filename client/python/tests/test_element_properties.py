@@ -156,7 +156,8 @@ def test_the_model_and_the_symbol_reach_the_connection():
         model_hash="hash1", root=sysml_pb2.SymbolInfo(id="EP", name="EP", kind="Package"))
     model = Model(parsed, client)
     read = model.element_properties("EP::Pair", "inheritedFeature")
-    client.get_element_properties.assert_called_once_with("hash1", "EP::Pair", ("inheritedFeature",), name=None, id=None)
+    client.get_element_properties.assert_called_once_with(
+        "hash1", "EP::Pair", ("inheritedFeature",), name=None, id=None, include_implied=False)
     assert read["isAbstract"].value is False
 
     symbol = Symbol(sysml_pb2.SymbolInfo(id="EP::Pair", name="Pair", kind="PartDef"), client, "hash1")
@@ -169,6 +170,14 @@ def test_the_model_and_the_symbol_reach_the_connection():
         unconnected.properties()
 
 
+def test_implied_relationships_are_not_asked_without_the_capability():
+    stub = Mock()
+    conn = _connection(stub, capabilities=(CAPABILITY_ELEMENT_PROPERTIES,))
+    with pytest.raises(MissingCapabilityError, match="element_properties_implied"):
+        conn.get_element_properties("hash1", "EP::Machine::t", include_implied=True)
+    stub.GetElementProperties.assert_not_called()
+
+
 ELEMENT_PROPERTIES_MODEL = """
 package EP {
     port def CmdPort { out attribute cmd : ScalarValues::Integer; in attribute ack : ScalarValues::Boolean; }
@@ -179,6 +188,8 @@ package EP {
         connect u1 to u2;
         attribute x : ScalarValues::Real = 2.0 + 1.0;
     }
+    attribute def Sig;
+    state def Machine { state s1; state s2; transition t first s1 accept Sig then s2; }
 }
 """
 
@@ -213,6 +224,22 @@ class TestElementPropertiesAgainstTheService:
 
     def test_the_service_advertises_element_properties(self):
         assert self.conn.server_info().has(CAPABILITY_ELEMENT_PROPERTIES)
+
+    def test_a_succession_source_end_is_referenced_once_implied_relationships_are_included(self):
+        def referenced(include_implied):
+            def read(element, name):
+                return self.model.element_properties(element, name, include_implied=include_implied)[name]
+
+            succession = read("EP::Machine::t", "succession").value
+            ends = []
+            for end in read(succession.id, "connectorEnd").elements:
+                assert read(end.id, "isImpliedIncluded").value is include_implied
+                subsettings = read(end.id, "ownedReferenceSubsetting").elements
+                ends.append([str(read(s.id, "referencedFeature").value) for s in subsettings])
+            return ends
+
+        assert referenced(False) == [[], ["EP::Machine::s2"]]
+        assert referenced(True) == [["EP::Machine::s1"], ["EP::Machine::s2"]]
 
     def test_inherited_features_name_the_general_and_the_library(self):
         read = self.model.element_properties("EP::Pair", "inheritedFeature")

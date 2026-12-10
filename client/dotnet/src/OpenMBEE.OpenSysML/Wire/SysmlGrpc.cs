@@ -81,6 +81,10 @@ namespace OpenMBEE.OpenSysML.Wire {
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.InstancePathsResponse> __Marshaller_sysml_InstancePathsResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.InstancePathsResponse.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.GetInstanceRequest> __Marshaller_sysml_GetInstanceRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.GetInstanceRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.GetInstanceResponse> __Marshaller_sysml_GetInstanceResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.GetInstanceResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.ExecuteActionRequest> __Marshaller_sysml_ExecuteActionRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.ExecuteActionRequest.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.ExecuteActionResponse> __Marshaller_sysml_ExecuteActionResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.ExecuteActionResponse.Parser));
@@ -177,6 +181,10 @@ namespace OpenMBEE.OpenSysML.Wire {
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.ImportDataResponse> __Marshaller_sysml_ImportDataResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.ImportDataResponse.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.ImportDiagramRequest> __Marshaller_sysml_ImportDiagramRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.ImportDiagramRequest.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.ImportDiagramResponse> __Marshaller_sysml_ImportDiagramResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.ImportDiagramResponse.Parser));
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.CompareResultsRequest> __Marshaller_sysml_CompareResultsRequest = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.CompareResultsRequest.Parser));
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Marshaller<global::OpenMBEE.OpenSysML.Wire.CompareResultsResponse> __Marshaller_sysml_CompareResultsResponse = grpc::Marshallers.Create(__Helper_SerializeMessage, context => __Helper_DeserializeMessage(context, global::OpenMBEE.OpenSysML.Wire.CompareResultsResponse.Parser));
@@ -244,6 +252,14 @@ namespace OpenMBEE.OpenSysML.Wire {
         "InstancePaths",
         __Marshaller_sysml_InstancePathsRequest,
         __Marshaller_sysml_InstancePathsResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::OpenMBEE.OpenSysML.Wire.GetInstanceRequest, global::OpenMBEE.OpenSysML.Wire.GetInstanceResponse> __Method_GetInstance = new grpc::Method<global::OpenMBEE.OpenSysML.Wire.GetInstanceRequest, global::OpenMBEE.OpenSysML.Wire.GetInstanceResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "GetInstance",
+        __Marshaller_sysml_GetInstanceRequest,
+        __Marshaller_sysml_GetInstanceResponse);
 
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Method<global::OpenMBEE.OpenSysML.Wire.ExecuteActionRequest, global::OpenMBEE.OpenSysML.Wire.ExecuteActionResponse> __Method_ExecuteAction = new grpc::Method<global::OpenMBEE.OpenSysML.Wire.ExecuteActionRequest, global::OpenMBEE.OpenSysML.Wire.ExecuteActionResponse>(
@@ -436,6 +452,14 @@ namespace OpenMBEE.OpenSysML.Wire {
         "ImportData",
         __Marshaller_sysml_ImportDataRequest,
         __Marshaller_sysml_ImportDataResponse);
+
+    [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+    static readonly grpc::Method<global::OpenMBEE.OpenSysML.Wire.ImportDiagramRequest, global::OpenMBEE.OpenSysML.Wire.ImportDiagramResponse> __Method_ImportDiagram = new grpc::Method<global::OpenMBEE.OpenSysML.Wire.ImportDiagramRequest, global::OpenMBEE.OpenSysML.Wire.ImportDiagramResponse>(
+        grpc::MethodType.Unary,
+        __ServiceName,
+        "ImportDiagram",
+        __Marshaller_sysml_ImportDiagramRequest,
+        __Marshaller_sysml_ImportDiagramResponse);
 
     [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
     static readonly grpc::Method<global::OpenMBEE.OpenSysML.Wire.CompareResultsRequest, global::OpenMBEE.OpenSysML.Wire.CompareResultsResponse> __Method_CompareResults = new grpc::Method<global::OpenMBEE.OpenSysML.Wire.CompareResultsRequest, global::OpenMBEE.OpenSysML.Wire.CompareResultsResponse>(
@@ -857,6 +881,58 @@ namespace OpenMBEE.OpenSysML.Wire {
       public virtual grpc::AsyncUnaryCall<global::OpenMBEE.OpenSysML.Wire.InstancePathsResponse> InstancePathsAsync(global::OpenMBEE.OpenSysML.Wire.InstancePathsRequest request, grpc::CallOptions options)
       {
         return CallInvoker.AsyncUnaryCall(__Method_InstancePaths, null, options, request);
+      }
+      /// <summary>
+      /// The graph of an object the service already holds, by id or by path; it
+      /// creates no root. Reported as the "instance_fetch" capability.
+      /// </summary>
+      /// <param name="request">The request to send to the server.</param>
+      /// <param name="headers">The initial metadata to send with the call. This parameter is optional.</param>
+      /// <param name="deadline">An optional deadline for the call. The call will be cancelled if deadline is hit.</param>
+      /// <param name="cancellationToken">An optional token for canceling the call.</param>
+      /// <returns>The response received from the server.</returns>
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::OpenMBEE.OpenSysML.Wire.GetInstanceResponse GetInstance(global::OpenMBEE.OpenSysML.Wire.GetInstanceRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return GetInstance(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      /// <summary>
+      /// The graph of an object the service already holds, by id or by path; it
+      /// creates no root. Reported as the "instance_fetch" capability.
+      /// </summary>
+      /// <param name="request">The request to send to the server.</param>
+      /// <param name="options">The options for the call.</param>
+      /// <returns>The response received from the server.</returns>
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::OpenMBEE.OpenSysML.Wire.GetInstanceResponse GetInstance(global::OpenMBEE.OpenSysML.Wire.GetInstanceRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_GetInstance, null, options, request);
+      }
+      /// <summary>
+      /// The graph of an object the service already holds, by id or by path; it
+      /// creates no root. Reported as the "instance_fetch" capability.
+      /// </summary>
+      /// <param name="request">The request to send to the server.</param>
+      /// <param name="headers">The initial metadata to send with the call. This parameter is optional.</param>
+      /// <param name="deadline">An optional deadline for the call. The call will be cancelled if deadline is hit.</param>
+      /// <param name="cancellationToken">An optional token for canceling the call.</param>
+      /// <returns>The call object.</returns>
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::OpenMBEE.OpenSysML.Wire.GetInstanceResponse> GetInstanceAsync(global::OpenMBEE.OpenSysML.Wire.GetInstanceRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return GetInstanceAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      /// <summary>
+      /// The graph of an object the service already holds, by id or by path; it
+      /// creates no root. Reported as the "instance_fetch" capability.
+      /// </summary>
+      /// <param name="request">The request to send to the server.</param>
+      /// <param name="options">The options for the call.</param>
+      /// <returns>The call object.</returns>
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::OpenMBEE.OpenSysML.Wire.GetInstanceResponse> GetInstanceAsync(global::OpenMBEE.OpenSysML.Wire.GetInstanceRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_GetInstance, null, options, request);
       }
       [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
       public virtual global::OpenMBEE.OpenSysML.Wire.ExecuteActionResponse ExecuteAction(global::OpenMBEE.OpenSysML.Wire.ExecuteActionRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
@@ -2061,6 +2137,58 @@ namespace OpenMBEE.OpenSysML.Wire {
       public virtual grpc::AsyncUnaryCall<global::OpenMBEE.OpenSysML.Wire.ImportDataResponse> ImportDataAsync(global::OpenMBEE.OpenSysML.Wire.ImportDataRequest request, grpc::CallOptions options)
       {
         return CallInvoker.AsyncUnaryCall(__Method_ImportData, null, options, request);
+      }
+      /// <summary>
+      /// Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+      /// dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
+      /// </summary>
+      /// <param name="request">The request to send to the server.</param>
+      /// <param name="headers">The initial metadata to send with the call. This parameter is optional.</param>
+      /// <param name="deadline">An optional deadline for the call. The call will be cancelled if deadline is hit.</param>
+      /// <param name="cancellationToken">An optional token for canceling the call.</param>
+      /// <returns>The response received from the server.</returns>
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::OpenMBEE.OpenSysML.Wire.ImportDiagramResponse ImportDiagram(global::OpenMBEE.OpenSysML.Wire.ImportDiagramRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return ImportDiagram(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      /// <summary>
+      /// Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+      /// dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
+      /// </summary>
+      /// <param name="request">The request to send to the server.</param>
+      /// <param name="options">The options for the call.</param>
+      /// <returns>The response received from the server.</returns>
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual global::OpenMBEE.OpenSysML.Wire.ImportDiagramResponse ImportDiagram(global::OpenMBEE.OpenSysML.Wire.ImportDiagramRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.BlockingUnaryCall(__Method_ImportDiagram, null, options, request);
+      }
+      /// <summary>
+      /// Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+      /// dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
+      /// </summary>
+      /// <param name="request">The request to send to the server.</param>
+      /// <param name="headers">The initial metadata to send with the call. This parameter is optional.</param>
+      /// <param name="deadline">An optional deadline for the call. The call will be cancelled if deadline is hit.</param>
+      /// <param name="cancellationToken">An optional token for canceling the call.</param>
+      /// <returns>The call object.</returns>
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::OpenMBEE.OpenSysML.Wire.ImportDiagramResponse> ImportDiagramAsync(global::OpenMBEE.OpenSysML.Wire.ImportDiagramRequest request, grpc::Metadata headers = null, global::System.DateTime? deadline = null, global::System.Threading.CancellationToken cancellationToken = default(global::System.Threading.CancellationToken))
+      {
+        return ImportDiagramAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
+      }
+      /// <summary>
+      /// Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+      /// dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
+      /// </summary>
+      /// <param name="request">The request to send to the server.</param>
+      /// <param name="options">The options for the call.</param>
+      /// <returns>The call object.</returns>
+      [global::System.CodeDom.Compiler.GeneratedCode("grpc_csharp_plugin", null)]
+      public virtual grpc::AsyncUnaryCall<global::OpenMBEE.OpenSysML.Wire.ImportDiagramResponse> ImportDiagramAsync(global::OpenMBEE.OpenSysML.Wire.ImportDiagramRequest request, grpc::CallOptions options)
+      {
+        return CallInvoker.AsyncUnaryCall(__Method_ImportDiagram, null, options, request);
       }
       /// <summary>
       /// Run every configuration a SysML v1 tool's results sidecar indexes, as

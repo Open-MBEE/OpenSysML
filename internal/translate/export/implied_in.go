@@ -2,6 +2,7 @@ package export
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
@@ -14,6 +15,27 @@ const ImpliedOmittedNotice = "implied relationships are left out of the textual 
 
 // IncludesImplied reports whether graph was written by this mapping with implied relationships included.
 func IncludesImplied(graph *rdf.Graph) bool { return includesImplied(graph) }
+
+// StatesImplied reports whether graph, whoever wrote it, states implied relationships as included:
+// an element states Element::isImpliedIncluded true, or a relationship Relationship::isImplied true.
+func StatesImplied(graph *rdf.Graph) bool {
+	for _, t := range graph.Triples() {
+		if (t.Predicate.Value == rdf.SysML+pIsImpliedIncluded || t.Predicate.Value == rdf.SysML+pIsImplied) &&
+			graph.BoolValue(t.Subject, t.Predicate.Value) {
+			return true
+		}
+	}
+	return false
+}
+
+// WrittenModel is a copy of graph without what inclusion added to it, whoever wrote it.
+func WrittenModel(graph *rdf.Graph) (*rdf.Graph, error) {
+	written := rdf.NewGraphOf(slices.Clone(graph.Triples()), graph.Prefixes)
+	if err := dropIncludedImplied(written); err != nil {
+		return nil, err
+	}
+	return written, nil
+}
 
 // includesImplied reports a graph this mapping wrote with implied relationships included: an element
 // states Element::isImpliedIncluded true beside the mapping's marker (writeImplied).

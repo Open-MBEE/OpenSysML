@@ -16,6 +16,7 @@ type Drawn struct {
 	generalEdged map[Origin]bool                // origins of the elements whose edge to a general a Route naming it steers
 	inherited    map[Origin]map[string]bool     // owner origin -> local names of the members drawn as its own
 	members      map[ast.Node]map[ast.Node]bool // member decl -> owner decls it is drawn as a member of
+	memberEdges  map[ast.Node]map[ast.Node]bool // member decl -> owner decls an edge is drawn for it as a member of
 	generals     map[ast.Node]map[ast.Node]bool // element decl -> decls of the generals it is drawn with an edge to
 	nestedIn     map[string]string              // node id -> qualified name of the nested view that drew it
 	exposedEdges map[Origin]bool                // origins of the relationships the rendered view exposes, drawn as edges
@@ -53,9 +54,53 @@ func (d *Drawn) MemberNode(owner, sym *symbols.Symbol) bool {
 	return owner != nil && owners[owner.Decl]
 }
 
+// MemberEdge reports whether the rendering draws an edge for sym as a member of owner's,
+// steered by the Route naming it as that owner's, as MemberNode reports of its node.
+func (d *Drawn) MemberEdge(owner, sym *symbols.Symbol) bool {
+	if d == nil || sym == nil {
+		return false
+	}
+	owners, ok := d.memberEdges[sym.Decl]
+	if !ok || owner != nil && sym.Owner() != nil && sym.Owner().Decl == owner.Decl {
+		return d.Edge(sym)
+	}
+	return owner != nil && owners[owner.Decl]
+}
+
+// NodePerOwner reports whether the rendering draws sym as a node once for each owner having it.
+func (d *Drawn) NodePerOwner(sym *symbols.Symbol) bool {
+	if d == nil || sym == nil {
+		return false
+	}
+	_, ok := d.members[sym.Decl]
+	return ok
+}
+
+// EdgePerOwner reports whether the rendering draws sym's edge once for each owner having it.
+func (d *Drawn) EdgePerOwner(sym *symbols.Symbol) bool {
+	if d == nil || sym == nil {
+		return false
+	}
+	_, ok := d.memberEdges[sym.Decl]
+	return ok
+}
+
+// noteMemberEdge records that an edge is drawn for member as owner's.
+func (d *Drawn) noteMemberEdge(owner, member *symbols.Symbol) {
+	if d == nil || owner == nil || member == nil || owner.Decl == nil || member.Decl == nil {
+		return
+	}
+	owners, ok := d.memberEdges[member.Decl]
+	if !ok {
+		owners = map[ast.Node]bool{}
+		d.memberEdges[member.Decl] = owners
+	}
+	owners[owner.Decl] = true
+}
+
 func newDrawn() *Drawn {
 	return &Drawn{nodes: map[ast.Node]bool{}, edges: map[ast.Node]bool{}, steered: map[Origin]bool{}, lanes: map[Origin][]DrawnLane{}, generalEdged: map[Origin]bool{},
-		inherited: map[Origin]map[string]bool{}, members: map[ast.Node]map[ast.Node]bool{}, generals: map[ast.Node]map[ast.Node]bool{}, nestedIn: map[string]string{}, exposedEdges: map[Origin]bool{},
+		inherited: map[Origin]map[string]bool{}, members: map[ast.Node]map[ast.Node]bool{}, memberEdges: map[ast.Node]map[ast.Node]bool{}, generals: map[ast.Node]map[ast.Node]bool{}, nestedIn: map[string]string{}, exposedEdges: map[Origin]bool{},
 		edgeViews: map[Origin]string{}, applied: map[*semantics.LayoutSite]bool{}, readIn: map[drawnIn]bool{}, dots: map[drawnIn]bool{}, membersIn: map[drawnMemberIn]bool{}}
 }
 
@@ -373,14 +418,14 @@ func (r *Renderer) draws(kind Kind, sym *symbols.Symbol) (node, edge bool) {
 		if caseFamily(sym) {
 			return !isReferencedIncludedCase(sym), isIncludedCase(sym) || hasCaseOwner(sym)
 		}
-		role := semantics.IsActorUsage(sym) || semantics.IsSubjectUsage(sym) || semantics.IsObjectiveUsage(sym)
+		role := caseRole(sym)
 		return role, role
 	case KindMixed:
-		caseRole := semantics.IsActorUsage(sym) || semantics.IsSubjectUsage(sym) || semantics.IsObjectiveUsage(sym)
+		role := caseRole(sym)
 		return featureLike(sym) || stateLike(sym) || actionLike(sym) ||
-				(caseFamily(sym) && !isReferencedIncludedCase(sym)) || caseRole || r.contentKind(sym),
+				(caseFamily(sym) && !isReferencedIncludedCase(sym)) || role || r.contentKind(sym),
 			r.drawsConnector(sym) || isTransition(sym) || sym.Kind == symbols.SymbolSuccessionUsage || isFlowUsage(sym) ||
-				isIncludedCase(sym) || (caseFamily(sym) && hasCaseOwner(sym)) || caseRole || r.mixedReferenceEdge(sym)
+				isIncludedCase(sym) || (caseFamily(sym) && hasCaseOwner(sym)) || role || r.mixedReferenceEdge(sym)
 	}
 	return false, false
 }
@@ -455,6 +500,18 @@ func (r *Renderer) DrawsAnywhere(sym *symbols.Symbol) (node, edge bool) {
 		node, edge = node || n, edge || e
 	}
 	return node, edge
+}
+
+// EdgePerOwner reports whether a rendering draws sym's edge once for each owner having it,
+// as a case rendering draws a case's role: what a Route in no view steers owner by owner.
+func EdgePerOwner(sym *symbols.Symbol) bool {
+	return caseRole(sym) && caseFamily(sym.Owner())
+}
+
+// caseRole reports whether sym is a role a case rendering draws beside its case: an
+// actor, the subject or the objective.
+func caseRole(sym *symbols.Symbol) bool {
+	return semantics.IsActorUsage(sym) || semantics.IsSubjectUsage(sym) || semantics.IsObjectiveUsage(sym)
 }
 
 // stateLike reports whether a state rendering draws sym as a node: a state

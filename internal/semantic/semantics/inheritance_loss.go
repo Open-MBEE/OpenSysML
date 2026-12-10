@@ -251,6 +251,16 @@ func (m *Model) walkInheritanceLoss(sym *symbols.Symbol, walked map[*symbols.Sym
 			inherited.add(target)
 		}
 	}
+	// A library end redefining what a declared end redefines by position is lost with it.
+	for _, end := range loss.redefiners {
+		for _, target := range m.declaredEndRedefinitions(end) {
+			for i, other := range loss.redefiners {
+				if reached[i][target] && declaresEnd(other) && m.resolver.Index().Library(other) {
+					inherited.add(other)
+				}
+			}
+		}
+	}
 	inherited.dropOwnMembers(sym)
 	loss.unoffered, loss.inherited = unoffered.set(), inherited.set()
 	// What sym inherits is known before its own features are read: resolving

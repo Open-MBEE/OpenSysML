@@ -15,7 +15,7 @@ import org.openmbee.mdk.magic.results.ResultViews;
 import org.openmbee.mdk.magic.results.RunResult;
 
 /**
- * Writes the {@code QVTS::QueryResult} views of a run as files named by query, beside a v1
+ * Writes the {@code QVTSView::QueryResult} views of a run as files named by query, beside a v1
  * project's last SysML v2 export when it has one, else next to the project file.
  */
 public final class ResultViewFiles {

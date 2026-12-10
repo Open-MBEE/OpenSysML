@@ -26,7 +26,10 @@ over them. The 32nd, `InstancePaths` (every root-relative path to one object, ca
 `Model.InstancePathsAsync()` and `InstancePathsAtAsync()` beside `Instance.ReachedBy`, `.Path` and
 `Instantiation.FindOwner()`, each reading the `reached_by` of an instantiated `Instance` — and the
 other clients carry `reached_by`
-through their generated `Instance` message. The service has no streaming RPC. Capability preflight (`GetServerInfo`
+through their generated `Instance` message. `GetInstance` (one held object by id or by path, with
+the graph below it, capability `instance_fetch`) is typed in the Python client as
+`Model.get_instance()` and in the Go package as `Client.GetInstance`; the other clients reach it
+through their generated stub. The service has no streaming RPC. Capability preflight (`GetServerInfo`
 capabilities checked before a call) is typed in every client.
 
 ## Capabilities
@@ -128,11 +131,15 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `render_view` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `render_view_form` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `render_node_shape` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `render_view_roles` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_lookup_kind` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `export_graphs` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `import_data` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `import_diagram` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `import_diagram_structure` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `compare_results` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `instance_paths` | bound | bound | bound | bound | not bound | not bound | not bound | bound |
+| `instance_fetch` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
 | `check` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_documents` | bound | bound | bound | bound | bound | bound | not bound | bound |
 | `convert_compact` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -147,8 +154,17 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `order_dependence` | bound | not bound | bound | not bound | not bound | not bound | not bound | bound |
 | `verdict_notes` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `element_properties_implied` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `graph_cutoff_warnings` | bound | not bound | not bound | not bound | not bound | not bound | not bound | not bound |
+| `unit_system` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_annotating_metadata` | bound | bound | bound | bound | bound | not bound | not bound | bound |
 | `symbol_member_direction` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
+| `symbol_written_facts` | bound | bound | not bound | bound | bound | not bound | not bound | bound |
+| `symbol_derived_reads` | bound | bound | bound | bound | bound | not bound | not bound | bound |
+
+All eight clients bind the `unit_system` request option with the same name and default. Only the .NET client
+also reports the system an answer names (`UnitSystem` on its result types), because its conformance tests
+require every response field to be reachable through the API.
 
 
 ## Request options
@@ -169,6 +185,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `RunSweep.samples` | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/opensysml/sweep_test.go) | typed | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/ModelAnalysisTests.cs) |
 | `ListEngines` engine origin (`kind`, `protocol`, `source`, `command`, `version`, `served`) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/opensysml/engines_test.go) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/python/tests/test_engines.py) | typed | typed | typed | typed | typed | typed |
 | `RenderView.compartments` | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/opensysml/surface_test.go) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/python/tests/test_document.py) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/node/test/document.test.ts) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/java/opensysml-client/src/test/java/org/openmbee/opensysml/ApiIntegrationTest.java) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/rust/opensysml/tests/surface.rs) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/julia/OpenSysML/test/extended_client.jl) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/matlab/tests/test_surface_live.m) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/ModelQueryDocsTests.cs) |
+| `RenderView.roles` | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/opensysml/surface_test.go) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/python/tests/test_document.py) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/node/test/document.test.ts) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/java/opensysml-client/src/test/java/org/openmbee/opensysml/ApiIntegrationTest.java) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/rust/opensysml/tests/surface.rs) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/julia/OpenSysML/test/extended_client.jl) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/matlab/tests/test_surface_live.m) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/ModelQueryDocsTests.cs) |
 | `RenderView.show`, `depth`, `ports` | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/opensysml/surface_test.go) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/python/tests/test_document.py) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/node/test/document.test.ts) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/java/opensysml-client/src/test/java/org/openmbee/opensysml/ApiIntegrationTest.java) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/rust/opensysml/tests/surface.rs) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/julia/OpenSysML/test/extended_client.jl) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/matlab/tests/test_surface_live.m) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/ModelQueryDocsTests.cs) |
 | `ImportData.import_as` | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/opensysml/parity_options_test.go) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/python/tests/test_import_compare.py) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/node/test/importCompare.test.ts) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/java/opensysml-client/src/test/java/org/openmbee/opensysml/ApiIntegrationTest.java) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/rust/opensysml/tests/surface.rs) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/julia/OpenSysML/test/extended_client.jl) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/matlab/tests/test_surface_live.m) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/ModelGraphDataTests.cs) |
 | `RenderDocument.form` (markdown, html, asciidoc) | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/opensysml/render_view_form_test.go) | typed | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/ModelQueryDocsTests.cs) |

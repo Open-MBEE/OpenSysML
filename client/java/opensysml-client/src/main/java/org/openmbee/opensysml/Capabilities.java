@@ -150,8 +150,20 @@ public final class Capabilities {
   /** {@code GetSymbol} and {@code GetElementProperties} read a name only as a name, an id only as an id. */
   public static final String SYMBOL_LOOKUP_KIND = "symbol_lookup_kind";
 
+  /** {@code SymbolInfo}'s written facts: short name, owner, metaclass, flags, value, annotations. */
+  public static final String SYMBOL_WRITTEN_FACTS = "symbol_written_facts";
+
+  /** {@code GetSymbol} derives the named properties and the supertype closure on request. */
+  public static final String SYMBOL_DERIVED_READS = "symbol_derived_reads";
+
   /** The {@code GetElementProperties} RPC: an element's metamodel properties by their specification names. */
   public static final String ELEMENT_PROPERTIES = "element_properties";
+
+  /** {@code GetElementProperties}, and a {@code GetSymbol} naming properties, read the implied relationships as elements on request. */
+  public static final String ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied";
+
+  /** {@code unit_system} on the computing requests: every computed quantity reported in the unit system named. */
+  public static final String UNIT_SYSTEM = "unit_system";
 
   /** The {@code InstancePaths} RPC, and {@code Instance.reached_by} on every instantiated object. */
   public static final String INSTANCE_PATHS = "instance_paths";
@@ -225,7 +237,7 @@ public final class Capabilities {
 
   /**
    * {@code as_view} of the two query requests and {@code form} of {@code RenderViewRequest}: an
-   * answer written as a {@code QVTS::QueryResult} view, and such a view rendered as a document.
+   * answer written as a {@code QVTSView::QueryResult} view, and such a view rendered as a document.
    */
   public static final String QUERY_RESULT_VIEW = "query_result_view";
 
@@ -244,6 +256,9 @@ public final class Capabilities {
   /** The {@code RenderView} RPC also writes the view in a named form, with writer options. */
   public static final String RENDER_VIEW_FORM = "render_view_form";
 
+  /** {@code roles} on a {@code RenderView} request draws the roles cases have alike as one node. */
+  public static final String RENDER_VIEW_ROLES = "render_view_roles";
+
   /** {@code shape} on a rendered node carries its notation outline without parsing a written form. */
   public static final String RENDER_NODE_SHAPE = "render_node_shape";
 
@@ -252,6 +267,15 @@ public final class Capabilities {
 
   /** The {@code ImportData} RPC sets feature values from CSV, TSV, JSON or JSON Lines data. */
   public static final String IMPORT_DATA = "import_data";
+
+  /** The {@code ImportDiagram} RPC imports an edited draw.io file of a view. */
+  public static final String IMPORT_DIAGRAM = "import_diagram";
+
+  /**
+   * {@code structure} on {@code ImportDiagram}: the file authors the model, its drawn shapes and
+   * lines declared and the elements of its deleted cells deleted.
+   */
+  public static final String IMPORT_DIAGRAM_STRUCTURE = "import_diagram_structure";
 
   /** The {@code CompareResults} RPC runs a SysML v1 tool's results index and compares. */
   public static final String COMPARE_RESULTS = "compare_results";

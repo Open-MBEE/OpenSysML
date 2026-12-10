@@ -304,7 +304,8 @@ expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa0 ;
     sysml:owningRelationship expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa0_pout_om ;
-    sysml:owningMembership expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa0_pout_om .
+    sysml:owningMembership expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa0_pout_om
     a sysml:ReturnParameterMembership ;
@@ -320,6 +321,7 @@ expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa0_pout_om
     sysml:relatedElement expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa0, expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa0_pout ;
     sysml:ownedMemberFeature expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa0_pout ;
     sysml:ownedMemberParameter expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Quoted_20Names__Rover_20Model__mass_20limit___400_pa0\"},{\"@id\":\"Quoted_20Names__Rover_20Model__mass_20limit___400_pa0_pout\"}]" .
 
 expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pin0
@@ -331,7 +333,8 @@ expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pin0
     sysml:owningRelationship expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pin0_om ;
     sysml:owningMembership expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pin0_om ;
     sysml:ownedRelationship expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa0_om ;
-    sysml:ownedMembership expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa0_om .
+    sysml:ownedMembership expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa0_om ;
+    sysml:name "x" .
 
 expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pin0_om
     a sysml:ParameterMembership ;
@@ -348,6 +351,7 @@ expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pin0 ;
     sysml:ownedMemberParameter expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pin0 ;
+    sysml:memberName "x" ;
     json:relatedElement "[{\"@id\":\"Quoted_20Names__Rover_20Model__mass_20limit___400\"},{\"@id\":\"Quoted_20Names__Rover_20Model__mass_20limit___400_pin0\"}]" .
 
 expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa0_om
@@ -385,7 +389,8 @@ expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pin1
     sysml:owningRelationship expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pin1_om ;
     sysml:owningMembership expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pin1_om ;
     sysml:ownedRelationship expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa1_om ;
-    sysml:ownedMembership expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa1_om .
+    sysml:ownedMembership expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa1_om ;
+    sysml:name "y" .
 
 expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pin1_om
     a sysml:ParameterMembership ;
@@ -402,6 +407,7 @@ expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pin1_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pin1 ;
     sysml:ownedMemberParameter expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pin1 ;
+    sysml:memberName "y" ;
     json:relatedElement "[{\"@id\":\"Quoted_20Names__Rover_20Model__mass_20limit___400\"},{\"@id\":\"Quoted_20Names__Rover_20Model__mass_20limit___400_pin1\"}]" .
 
 expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pa1_om
@@ -427,7 +433,8 @@ expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pout
     sysml:direction "out" ;
     sysml:owner elmt:Quoted_20Names__Rover_20Model__mass_20limit___400 ;
     sysml:owningRelationship expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pout_om ;
-    sysml:owningMembership expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pout_om .
+    sysml:owningMembership expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pout_om ;
+    sysml:name "result" .
 
 expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pout_om
     a sysml:ReturnParameterMembership ;
@@ -443,6 +450,7 @@ expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pout_om
     sysml:relatedElement elmt:Quoted_20Names__Rover_20Model__mass_20limit___400, expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pout ;
     sysml:ownedMemberFeature expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pout ;
     sysml:ownedMemberParameter expr:Quoted_20Names__Rover_20Model__mass_20limit___400_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Quoted_20Names__Rover_20Model__mass_20limit___400\"},{\"@id\":\"Quoted_20Names__Rover_20Model__mass_20limit___400_pout\"}]" .
 
 elmt:Quoted_20Names__Rover_20Model__is_20light

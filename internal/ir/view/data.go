@@ -29,6 +29,8 @@ type Data struct {
 	Lanes []Lane
 	// Canvas is the drawing surface the view states, nil for none.
 	Canvas *Canvas
+	// Direction is the flow direction the view states, "" for none.
+	Direction Direction `json:",omitempty"`
 	// Notes are the note boxes drawn on the canvas, anchored to a node ID or free.
 	Notes []Note
 	// Frame is the view frame drawn round the rendering, nil for none.
@@ -62,6 +64,12 @@ type NodeData struct {
 	// typing, subclassification or subsetting rather than declares; the notation
 	// prefixes its name with `^`. Name stays the bare name.
 	Inherited bool `json:",omitempty"`
+	// Rank is the node's place among the siblings a Rank annotation of the view
+	// orders, 1 for the first; 0 is a node it does not rank.
+	Rank int `json:",omitempty"`
+	// InheritedBy is the owner an inherited node is drawn as a member of — a case's role,
+	// a state or step of a general's body: a Layout naming it as that owner's places it alone.
+	InheritedBy Origin `json:",omitzero"`
 	// Arrow is "right" or "left" on an item box drawn on a connection line.
 	Arrow string `json:",omitempty"`
 	// Parallel marks a state whose substates run in parallel, «parallel» in its name compartment.
@@ -107,6 +115,9 @@ type EdgeData struct {
 	Name   string
 	Kind   EdgeKind
 	Origin Origin
+	// InheritedBy is the owner the edge of an inherited member is drawn for — a case's
+	// role: a Route naming the member as that owner's steers it alone.
+	InheritedBy Origin `json:",omitzero"`
 	// Route is the waypoints the edge follows, empty when no Route gives any.
 	Route []Point
 	// Style is how the edge is drawn, nil when no Style colours it.
@@ -125,31 +136,30 @@ func (r *Rendering) Data() Data {
 	return r.showing(nil).data(nil)
 }
 
-// DataWith is the rendering in machine-consumable form with each node's ports
-// filtered for the display options ask, the optional notation elements they
-// add shown, and the compartments folded as they ask — a positioned tree's
-// unplaced members into rows of the placed node above them.
+// DataWith is the rendering in machine-consumable form as the display options ask: each node's ports filtered, the
+// optional notation elements shown, the roles cases share drawn, and a positioned tree's unplaced members folded into rows.
 func (r *Rendering) DataWith(options Options) Data {
-	r = foldCompartments(r.showing(options.Show), options.Compartments)
+	r = foldCompartments(r.sharingRoles(options.Roles).showing(options.Show), options.Compartments)
 	ports := r.portView(options.Ports)
 	return r.data(&ports)
 }
 
 func (r *Rendering) data(ports *portView) Data {
 	out := Data{
-		View:     r.View,
-		Kind:     r.Kind,
-		Stated:   r.Stated,
-		Run:      r.Run,
-		RunUntil: r.RunUntil,
-		Columns:  r.Columns,
-		Header:   r.Header,
-		Lanes:    r.Lanes,
-		Canvas:   r.Canvas,
-		Notes:    r.Notes,
-		Frame:    r.Frame,
-		Shown:    r.Shown.Names(),
-		Notices:  r.notices(),
+		View:      r.View,
+		Kind:      r.Kind,
+		Stated:    r.Stated,
+		Run:       r.Run,
+		RunUntil:  r.RunUntil,
+		Columns:   r.Columns,
+		Header:    r.Header,
+		Lanes:     r.Lanes,
+		Canvas:    r.Canvas,
+		Direction: r.Direction,
+		Notes:     r.Notes,
+		Frame:     r.Frame,
+		Shown:     r.Shown.Names(),
+		Notices:   r.notices(),
 	}
 	if refusals := refusedPictureNotices(r.Pictures, r.pictureRefusals()); len(refusals) > 0 {
 		out.Notices = append(append([]string(nil), out.Notices...), refusals...)
@@ -166,7 +176,7 @@ func (r *Rendering) data(ports *portView) Data {
 	}
 	for _, edge := range r.Edges {
 		out.Edges = append(out.Edges, EdgeData{From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort,
-			Label: edge.Label, FromLabel: edge.FromLabel, ToLabel: edge.ToLabel, Name: edge.Name, Kind: edge.Kind, Origin: edge.Origin,
+			Label: edge.Label, FromLabel: edge.FromLabel, ToLabel: edge.ToLabel, Name: edge.Name, Kind: edge.Kind, Origin: edge.Origin, InheritedBy: edge.InheritedBy,
 			Route: edge.Route, Style: edge.Style, ElementID: edge.ElementID})
 	}
 	for i, cells := range r.Rows {
@@ -190,7 +200,7 @@ func appendNodeData(out []NodeData, node *Node, parent string, ports *portView) 
 	}
 	out = append(out, NodeData{
 		ID: node.ID, ElementID: node.ElementID, Kind: node.Kind, Name: node.Name, NameSynthesized: node.NameSynthesized, Type: node.Type, Detail: node.Detail,
-		Text: node.Text, StandIn: node.StandIn, Inherited: node.Inherited, Parallel: node.Parallel, Ports: nodePorts, Parent: parent, Origin: node.Origin,
+		Text: node.Text, StandIn: node.StandIn, Inherited: node.Inherited, Rank: node.Rank, InheritedBy: node.InheritedBy, Parallel: node.Parallel, Ports: nodePorts, Parent: parent, Origin: node.Origin,
 		Geometry: node.Geometry, Style: node.Style, Verdict: node.Verdict, Arrow: node.Arrow, Fitted: node.Fitted,
 	})
 	for _, compartment := range node.Compartments {

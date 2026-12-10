@@ -99,6 +99,7 @@ func (w *caseWalk) render(sym *symbols.Symbol, exposed bool, owner *Node) *Node 
 		NameSynthesized: w.r.model.NameSynthesized(sym), Type: w.r.headType(sym),
 		Typings: w.r.headTypings(sym), Origin: symbolOrigin(sym),
 		Geometry: w.r.geometryOf(w.view, sym, w.out)}
+	w.r.typeRole(node, sym)
 	w.r.dress(w.view, sym, node, w.out)
 	w.drawn[sym] = node
 	w.occurrences[sym] = append(w.occurrences[sym], node)
@@ -201,8 +202,10 @@ func (w *caseWalk) resolveIncludedCases() {
 func (w *caseWalk) roleNode(owner *symbols.Symbol, caseNode *Node, sym *symbols.Symbol, kind string, edgeKind EdgeKind, label string) {
 	node := &Node{ID: w.ids.take(), Kind: kind, Name: localName(sym), NameSynthesized: w.r.model.NameSynthesized(sym),
 		Type: w.r.headType(sym), Typings: w.r.headTypings(sym), Origin: symbolOrigin(sym),
-		Geometry: w.r.geometryOf(w.view, sym, w.out), Inherited: !declares(owner, sym)}
-	w.r.dress(w.view, sym, node, w.out)
+		Geometry: w.r.inheritedGeometryOf(w.view, owner, sym, w.out), Inherited: !declares(owner, sym)}
+	node.InheritedBy = w.r.inheritedBy(owner, sym)
+	w.r.typeRole(node, sym)
+	w.dressRole(owner, sym, node)
 	w.append(node)
 	w.drawn[sym] = node
 	w.occurrences[sym] = append(w.occurrences[sym], node)
@@ -215,7 +218,7 @@ func (w *caseWalk) roleNode(owner *symbols.Symbol, caseNode *Node, sym *symbols.
 	if kind == "actor" {
 		from, to = node.ID, caseNode.ID
 	}
-	w.edgeIDs(sym, from, to, edgeKind, label)
+	w.edgeIDs(owner, sym, from, to, edgeKind, label)
 }
 
 // objectiveNode adds an objective, its documentation and anchor edge.
@@ -223,8 +226,10 @@ func (w *caseWalk) objectiveNode(owner *symbols.Symbol, caseNode *Node, sym *sym
 	detail := strings.Join(w.r.documentation(sym), "\n")
 	node := &Node{ID: w.ids.take(), Kind: "objective", Name: localName(sym), NameSynthesized: w.r.model.NameSynthesized(sym),
 		Type: w.r.headType(sym), Detail: detail, Typings: w.r.headTypings(sym), Origin: symbolOrigin(sym),
-		Geometry: w.r.geometryOf(w.view, sym, w.out), Inherited: !declares(owner, sym)}
-	w.r.dress(w.view, sym, node, w.out)
+		Geometry: w.r.inheritedGeometryOf(w.view, owner, sym, w.out), Inherited: !declares(owner, sym)}
+	node.InheritedBy = w.r.inheritedBy(owner, sym)
+	w.r.typeRole(node, sym)
+	w.dressRole(owner, sym, node)
 	w.append(node)
 	w.drawn[sym] = node
 	w.occurrences[sym] = append(w.occurrences[sym], node)
@@ -233,7 +238,17 @@ func (w *caseWalk) objectiveNode(owner *symbols.Symbol, caseNode *Node, sym *sym
 	if w.out.drawn != nil {
 		w.out.drawn.noteMember(owner, sym)
 	}
-	w.edgeIDs(sym, caseNode.ID, node.ID, EdgeAnchor, "")
+	w.edgeIDs(owner, sym, caseNode.ID, node.ID, EdgeAnchor, "")
+}
+
+// dressRole styles and annotates a role's node as the role of owner: by the Style and
+// Notes naming it as owner's, as inheritedGeometryOf places it.
+func (w *caseWalk) dressRole(owner, sym *symbols.Symbol, node *Node) {
+	if w.r.hasMember(owner, sym) {
+		w.r.memberDress(w.view, owner, sym.Name, node, w.out)
+		return
+	}
+	w.r.dress(w.view, sym, node, w.out)
 }
 
 // append attaches a case node to its current container or rendering roots.
@@ -247,15 +262,20 @@ func (w *caseWalk) append(node *Node) {
 
 // edge records a relationship between rendered nodes.
 func (w *caseWalk) edge(from, to *Node, kind EdgeKind, label string, sym *symbols.Symbol) {
-	w.edgeIDs(sym, from.ID, to.ID, kind, label)
+	w.edgeIDs(nil, sym, from.ID, to.ID, kind, label)
 }
 
-// edgeIDs appends an edge and records its source symbol for layout.
-func (w *caseWalk) edgeIDs(sym *symbols.Symbol, from, to string, kind EdgeKind, label string) {
+// edgeIDs appends an edge and records its source symbol for layout; owner is the case
+// a role's edge is drawn for, nil for an edge of no role.
+func (w *caseWalk) edgeIDs(owner, sym *symbols.Symbol, from, to string, kind EdgeKind, label string) {
+	style := w.r.edgeDress(w.view, sym, from, to, w.out)
+	if w.r.hasMember(owner, sym) {
+		// A role's edge is styled as its node is: by the Style naming it as owner's.
+		style = w.r.memberStyleOf(w.view, owner, sym.Name, true, w.out)
+	}
 	w.out.Edges = append(w.out.Edges, Edge{
-		From: from, To: to, Kind: kind, Label: label, Origin: symbolOrigin(sym),
-		Route: w.r.routeOf(w.view, sym, w.out),
-		Style: w.r.edgeDress(w.view, sym, from, to, w.out),
+		From: from, To: to, Kind: kind, Label: label, Origin: symbolOrigin(sym), InheritedBy: w.r.inheritedBy(owner, sym),
+		Route: w.r.memberRouteOf(w.view, owner, sym, w.out), Style: style,
 	})
 	if w.out.drawn != nil {
 		w.out.drawn.note(sym, true)

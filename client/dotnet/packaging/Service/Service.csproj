@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Packs sysml-grpc for NuGet through scripts/pack-nuget.py, whose docstring describes the
+       packages: one per ServiceRid, or without it the package that depends on all five. -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <IncludeSymbols>false</IncludeSymbols>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <NuspecBasePath>$(MSBuildThisFileDirectory)</NuspecBasePath>
+    <ServiceReadme>$(MSBuildThisFileDirectory)README.md</ServiceReadme>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(ServiceRid)' != ''">
+    <NuspecFile Condition="'$(ServiceTargets)' != ''">Service.unix.nuspec</NuspecFile>
+    <NuspecFile Condition="'$(ServiceTargets)' == ''">Service.windows.nuspec</NuspecFile>
+    <NuspecProperties>version=$(Version);rid=$(ServiceRid);binary=$(ServiceBinary);name=$(ServiceName);readme=$(ServiceReadme);license=$(ServiceLicense);targets=$(ServiceTargets)</NuspecProperties>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(ServiceRid)' == ''">
+    <NuspecFile>Service.nuspec</NuspecFile>
+    <NuspecProperties>version=$(Version);readme=$(ServiceReadme)</NuspecProperties>
+  </PropertyGroup>
+</Project>

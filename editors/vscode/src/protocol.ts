@@ -27,6 +27,9 @@ export const APPLY_MODEL_EDIT_CAPABILITY = "openSysmlApplyModelEdit";
 /** The capability each side advertises when it speaks the cross-document diagram contract: renderings naming other documents' declarations, `declaredHere`, and layouts pinned with `declaredIn`. */
 export const CROSS_DOCUMENT_CAPABILITY = "openSysmlCrossDocumentLayout";
 
+/** The capability the extension advertises because it watches the model files itself, so the server registers no watcher of its own. */
+export const WATCHES_FILES_CAPABILITY = "openSysmlWatchesFiles";
+
 /** The capability the server advertises when a render request's `palette` colours each node with `fill` and `border`. */
 export const RENDER_PALETTE_CAPABILITY = "openSysmlRenderPalette";
 
@@ -113,6 +116,8 @@ export interface RenderNode {
   declaredHere?: boolean;
   /** True when the request's `include` drew the node rather than the view; a node the view's own content draws is never marked. */
   included?: boolean;
+  /** The node's place among the siblings a Rank annotation of the view orders, from 1; absent for a node it does not rank. */
+  rank?: number;
   /** The keyword the declaration was written with (`part def`, `port`); with `fqn`. A move asks its new owner to admit it. */
   notation?: string;
   /** The namespaces declaring the node, nearest first, drawn or not; absent with `fqn`, and for a top-level declaration. */
@@ -121,6 +126,8 @@ export interface RenderNode {
   declaration?: Range;
   /** Where the node was declared; absent for one drawn from no workspace document. */
   origin?: RenderOrigin;
+  /** On an inherited node drawn for the owner inheriting it (a case's role, a state or step of a general's body): the name a layout edit targets instead of `fqn`, so that the drag moves that owner's node alone, and where the owner is declared. */
+  placedAs?: { target: string; origin?: RenderOrigin };
   /** Where a `DiagramLayout::Layout` puts the node, in pixels, y down; absent when the model does not place it. */
   x?: number;
   y?: number;
@@ -131,6 +138,8 @@ export interface RenderNode {
   fitted?: boolean;
   /** The model folds the node: the server sends only its boundary ports and pins beneath it, and the panel draws it closed with a `+` mark. */
   collapsed?: boolean;
+  /** The node's `Layout` hides its keyword line (`showKeyword = false`): its name heads its box. */
+  keywordHidden?: boolean;
   /** The colours the requested palette gives the node, `#RRGGBB`, the same its DOT and PlantUML forms take; each absent where the palette leaves it black and white (a sequence participant's border), both under no palette. */
   fill?: string;
   border?: string;
@@ -150,7 +159,7 @@ export interface RenderPort {
   inherited?: boolean;
 }
 
-/** How a Style annotation draws a node or edge: `#RRGGBB` colours and the face, size in points and weight of its text, each absent when unstated. */
+/** How a Style annotation draws a node or edge: `#RRGGBB` colours, the thickness of its outline or line in points and the face, size in points and weight of its text, each absent when unstated. */
 export interface RenderStyle {
   fill?: string;
   line?: string;
@@ -159,6 +168,7 @@ export interface RenderStyle {
   fontSize?: number;
   bold?: boolean;
   italic?: boolean;
+  lineWidth?: number;
 }
 
 /** One waypoint or corner, in the canvas's pixels, y down. */
@@ -210,6 +220,8 @@ export interface RenderEdge {
   declaration?: Range;
   /** Where the connection was declared; absent for one drawn from no workspace document. */
   origin?: RenderOrigin;
+  /** On the edge of an inherited member drawn for the owner inheriting it (a case's role): the name a route edit targets instead of `fqn`, as on a node. */
+  placedAs?: { target: string; origin?: RenderOrigin };
   /** The waypoints a `DiagramLayout::Route` steers the edge through, source to target. */
   route?: RenderPoint[];
 }
@@ -243,6 +255,8 @@ export interface RenderResult {
   /** The drawing style the artifact was drawn in; absent from a server predating drawing styles. */
   style?: string;
   stated: string;
+  /** The flow direction the view's Arrangement states (`TB`, `BT`, `LR`, `RL`); absent when it states none. */
+  direction?: string;
   /** The optional notation elements the artifact draws; absent from a server predating them. */
   shown?: string[];
   form: string;

@@ -1,0 +1,1 @@
+- The WebAssembly gate allows a gzipped `sysml-engine.wasm` of 11,750,000 bytes, a gzipped browser REPL of 15,000,000 bytes and a gzipped combined `sysml-wasm` of 12,475,000 bytes, up from 11,700,000, 14,950,000 and 12,450,000: routing a send via a connection declared by a package takes them to 11,702,089, 14,951,475 and 12,451,070.

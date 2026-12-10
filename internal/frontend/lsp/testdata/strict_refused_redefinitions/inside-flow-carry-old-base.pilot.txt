@@ -1,0 +1,2 @@
+m.sysml:3:45: warning: Duplicate of inherited member name 'payload' from Message
+exit=0

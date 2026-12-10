@@ -19,7 +19,7 @@ import {
   validName,
 } from "./edits";
 import { ExportHost, exportRendering, serverElements, serverForms, serverReadsDepth, serverStyles } from "./export";
-import { importReport } from "./importdiagram";
+import { importIntoOf, importParams, importReport } from "./importdiagram";
 import {
   APPLY_MODEL_EDIT_CAPABILITY,
   CROSS_DOCUMENT_CAPABILITY,
@@ -37,7 +37,6 @@ import {
   RENDER_CAPABILITY,
   RENDER_CHANGED_METHOD,
   IMPORT_DIAGRAM_METHOD,
-  ImportDiagramParams,
   ImportDiagramResult,
   RENDER_METHOD,
   RENDER_PALETTE_CAPABILITY,
@@ -54,7 +53,7 @@ import {
   ViewsResult,
   WorkspaceEdit,
 } from "./protocol";
-import { ActiveEditor, AUTO_OPEN_SETTING, Dismissals, Lifecycle, renamedUri, shouldAutoOpen, TabKind } from "./autoopen";
+import { ActiveEditor, AUTO_OPEN_SETTING, Dismissals, Lifecycle, renamedUri, shouldAutoOpen, Shown, TabKind } from "./autoopen";
 import { hiddenFrom, includeAfterPick, RelatedPickItem, relatedPickItems, supportsInclude, supportsRelated } from "./related";
 import { PANEL_MARKUP } from "./markup";
 import { logsRender, renderSummary } from "./rendertrace";
@@ -572,7 +571,8 @@ export class DiagramPanels implements vscode.Disposable {
     if (!file) {
       return;
     }
-    const params: ImportDiagramParams = { textDocument: { uri: resolved.uri.toString() }, path: file.fsPath };
+    const into = importIntoOf(vscode.workspace.getConfiguration("opensysml.diagram", resolved.uri).get<unknown>("importInto"));
+    const params = importParams(resolved.uri.toString(), file.fsPath, into);
     let result: ImportDiagramResult;
     try {
       result = await client.sendRequest<ImportDiagramResult>(IMPORT_DIAGRAM_METHOD, params);
@@ -759,6 +759,7 @@ class DiagramPanel {
   private pending = false;
   private again = false;
   private readonly lifecycle = new Lifecycle();
+  private readonly shown: Shown;
 
   constructor(
     private readonly docURI: vscode.Uri,
@@ -770,6 +771,7 @@ class DiagramPanel {
     private readonly owner: PanelOwner,
   ) {
     this.selected = selected;
+    this.shown = new Shown(this.panel.visible);
     // A restored panel keeps the resource roots of the extension version that
     // created it; after an update the script lives elsewhere, so set them again.
     this.panel.webview.options = webviewOptions(extensionUri);
@@ -777,9 +779,10 @@ class DiagramPanel {
     this.disposables.push(
       this.panel.webview.onDidReceiveMessage((message: FromWebview) => this.receive(message)),
       // A hidden panel is not drawn and not rendered for: the webview is torn
-      // down while hidden, so it is refreshed when it comes back.
+      // down while hidden, so it is refreshed when it comes back. A focus change
+      // alone redraws nothing: the click that focuses the panel may start a drag.
       this.panel.onDidChangeViewState(() => {
-        if (this.panel.visible) {
+        if (this.shown.cameBack(this.panel.visible)) {
           this.refresh();
         }
       }),

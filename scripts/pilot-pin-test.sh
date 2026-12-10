@@ -38,6 +38,10 @@ failures=0
 status=0
 output=
 
+# The manifest pins the fetch reads: none to begin with, as under an overridden pin.
+manifests="$work/pilot-manifests.sha256"
+: >"$manifests"
+
 # fetch <commit the pin expects> <entries...>: runs pilot_fetch_subtrees the way the
 # download scripts do (errexit on, XMI globs), leaving its output and exit status
 # in $output and $status.
@@ -48,7 +52,7 @@ fetch() {
 	status=0
 	output=$(
 		PILOT_TAG=test-tag PILOT_RELEASE_REPO="file://$release" PILOT_RELEASE_COMMIT="$expected_commit" \
-			bash -euo pipefail -c '
+			PILOT_MANIFESTS="$manifests" bash -euo pipefail -c '
 				. "$1"; shift
 				pilot_from_release
 				PILOT_FETCH_GLOBS=("*.sysmlx" "*.kermlx")
@@ -107,6 +111,145 @@ else
 	fail "$name"
 fi
 
+name="a stamped destination that lost a file is re-fetched whole"
+lost=$(find "$target" -type f -name '*.sysmlx' | LC_ALL=C sort | head -n 1)
+rm "$lost"
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -eq 0 ]] && [[ $output == *"Changed copy"* ]] && [[ -f "$lost" ]] && [[ $(count_xmi "$target") -eq 2 ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
+name="a stamped destination with an edited file is re-fetched"
+original=$(cat "$lost")
+echo "edited" >>"$lost"
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -eq 0 ]] && [[ $output == *"Changed copy"* ]] && [[ $(cat "$lost") == "$original" ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
+name="a stamped destination with an added file is re-fetched"
+echo "<xmi/>" >"$target/Added.sysmlx"
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -eq 0 ]] && [[ $output == *"Changed copy"* ]] && [[ ! -e "$target/Added.sysmlx" ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
+name="a stamped destination with an added link is re-fetched"
+echo "<xmi/>" >"$work/Outside.sysmlx"
+ln -s "$work/Outside.sysmlx" "$target/Linked.sysmlx"
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -eq 0 ]] && [[ $output == *"Changed copy"* ]] && [[ ! -e "$target/Linked.sysmlx" ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
+name="a stamped destination with an added linked directory is re-fetched"
+mkdir "$work/outside-xmi"
+echo "<xmi/>" >"$work/outside-xmi/Outside.sysmlx"
+ln -s "$work/outside-xmi" "$target/linked"
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -eq 0 ]] && [[ $output == *"Changed copy"* ]] && [[ ! -e "$target/linked" ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
+name="a stamped destination with no manifest is re-fetched"
+rm "$target/.pilot-manifest"
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -eq 0 ]] && [[ $output == *"has no manifest"* ]] && [[ -s "$target/.pilot-manifest" ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
+# With the subtree's manifest digest pinned, the copy's own manifest is not what is trusted.
+pinned_digest=$(sha256sum "$target/.pilot-manifest" | cut -d' ' -f1)
+echo "$pinned_digest $commit sysml.library.xmi" >"$manifests"
+
+name="a destination matching the pinned manifest is left alone"
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -eq 0 ]] && [[ $output == *"manifest verified"* ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
+name="a partial copy whose own manifest was rewritten to match is re-fetched"
+rm "$lost"
+(cd "$target" && find . -type f ! -name '.pilot-*' -print0 | LC_ALL=C sort -z | xargs -0 sha256sum >.pilot-manifest)
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -eq 0 ]] && [[ $output == *"Changed copy"*"pins $pinned_digest"* ]] && [[ -f "$lost" ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
+name="a fetch that is not the pinned manifest is refused and installs nothing"
+echo "0000000000000000000000000000000000000000000000000000000000000000 $commit sysml.library.xmi" >"$manifests"
+before=$(cat "$target/.pilot-manifest")
+echo "edited" >>"$lost"
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -ne 0 ]] && [[ $output == *"is not the pinned content"* ]] && [[ $(cat "$target/.pilot-manifest") == "$before" ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+: >"$manifests"
+fetch "$commit" "sysml.library.xmi:$target"
+
+name="a fetch without the manifest pins is refused, an intact destination included"
+rm "$manifests"
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -ne 0 ]] && [[ $output == *"is missing, so no fetched subtree can be checked"* ]] && [[ $(count_xmi "$target") -eq 2 ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+: >"$manifests"
+
+name="a fetch whose file cannot be hashed is refused and installs nothing"
+mkdir "$work/failing-hash"
+for tool in sha256sum shasum; do
+	real=$(command -v "$tool" || true)
+	[[ -n "$real" ]] || continue
+	# The stand-in hashes every file but Kernel.kermlx and fails, as the tool does over an unreadable file.
+	cat >"$work/failing-hash/$tool" <<STUB
+#!/usr/bin/env bash
+status=0
+args=()
+for arg in "\$@"; do
+	if [[ "\$arg" == *Kernel.kermlx ]]; then status=1; else args+=("\$arg"); fi
+done
+"$real" "\${args[@]}" || status=1
+exit \$status
+STUB
+	chmod +x "$work/failing-hash/$tool"
+done
+unhashed="$work/dest/unhashed"
+PATH="$work/failing-hash:$PATH" fetch "$commit" "sysml.library.xmi:$unhashed"
+if [[ $status -ne 0 ]] && [[ $output == *"could not be hashed"* ]] && [[ ! -e "$unhashed" ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
+name="a destination whose file cannot be hashed is not accepted as present"
+fetch "$commit" "sysml.library.xmi:$unhashed"
+PATH="$work/failing-hash:$PATH" fetch "$commit" "sysml.library.xmi:$unhashed"
+if [[ $output == *"could not all be hashed"* ]] && [[ $output != *"Already present"* ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
 name="a stamped destination that holds no file is re-fetched"
 find "$target" -type f -not -name .pilot-pin -delete
 fetch "$commit" "sysml.library.xmi:$target"
@@ -158,6 +301,25 @@ clone_dir="$work/clone"
 clone "$clone_dir" grammar/Example.xtext pair/a
 if [[ $status -eq 0 ]] && [[ -f "$clone_dir/grammar/Example.xtext" ]] && [[ ! -e "$clone_dir/grammar/Other.xtext" ]] &&
 	[[ -f "$clone_dir/pair/a/A.sysmlx" ]] && [[ ! -e "$clone_dir/sysml.library.xmi" ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
+name="a release subtree that carries a link is refused and installs nothing"
+linked_release="$work/linked-release"
+git -C "$work" init -q linked-release
+git -C "$linked_release" config user.email ci@example.com
+git -C "$linked_release" config user.name CI
+mkdir "$linked_release/sysml.library.xmi"
+stub_xmi "$linked_release/sysml.library.xmi/Kernel.kermlx"
+ln -s /etc/hostname "$linked_release/sysml.library.xmi/Linked.sysmlx"
+git -C "$linked_release" add .
+git -C "$linked_release" -c commit.gpgsign=false commit -qm release
+git -C "$linked_release" tag test-tag
+linked_commit=$(git -C "$linked_release" rev-parse HEAD)
+release="$linked_release" fetch "$linked_commit" "sysml.library.xmi:$work/dest/linked-release"
+if [[ $status -ne 0 ]] && [[ $output == *"is not a regular file"* ]] && [[ ! -e "$work/dest/linked-release" ]]; then
 	pass "$name"
 else
 	fail "$name"

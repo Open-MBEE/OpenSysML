@@ -25,8 +25,8 @@ func (e *ActionExecutor) tokenGraph(tokenIdx int) *lower.ActionGraph {
 
 // subflowOf returns the flow a node owns, and whether it owns one.
 func (e *performances) subflowOf(graph *lower.ActionGraph, node ast.Node) (*lower.Subflow, bool) {
-	sub, owns := graph.Subflows[node]
-	return sub, owns && sub != nil
+	sub := graph.SubflowOf(nodeID(graph, node))
+	return sub, sub != nil
 }
 
 // unfoldSubflow returns the flow a node's performance runs; a deferred typed
@@ -324,6 +324,9 @@ func (e *ActionExecutor) stepSubflowSweep(perf *actionFrame) (err error) {
 		var did bool
 		did, err = e.stepTokenNoting(i, &order)
 		schedule.Acted(id, did)
+		if err == nil && did {
+			err = e.movedViolation()
+		}
 		if err != nil {
 			break
 		}
@@ -388,6 +391,9 @@ func (e *ActionExecutor) drawOneMove(perf *actionFrame) (acted, performed bool, 
 		schedule.Acted(id, did)
 		if did {
 			acted, performed = true, e.performs(t.frame, t.Node())
+		}
+		if err == nil && did {
+			err = e.movedViolation()
 		}
 		if err != nil || did {
 			break
@@ -463,10 +469,10 @@ func (e *ActionExecutor) silentMove(t Token) bool {
 		return false
 	}
 	graph := e.graphOf(t.frame)
-	if len(graph.Bodies[t.Node()]) > 0 {
+	if len(graph.BodyOf(t.Location.ID)) > 0 {
 		return false
 	}
-	for _, edge := range graph.Edges[t.Node()] {
+	for _, edge := range graph.EdgesOf(t.Location.ID) {
 		if edge.Guard != nil || edge.Probability != nil {
 			return false
 		}
@@ -536,7 +542,7 @@ func (e *ActionExecutor) nextStepPerforms(perf *actionFrame) bool {
 func (e *ActionExecutor) performs(frame *actionFrame, node ast.Node) bool {
 	switch n := node.(type) {
 	case *ast.Usage:
-		_, accept := e.graphOf(frame).Accepts[n]
+		_, accept := e.graphOf(frame).AcceptOf(nodeID(e.graphOf(frame), n))
 		return !accept
 	case *ast.ActionExecutionNode, *ast.WhileLoopActionNode, *ast.IfActionNode,
 		*ast.AssignmentActionNode, *ast.SendStatement, *ast.TerminateStatement:
@@ -622,8 +628,9 @@ func validateSubflows(graph *lower.ActionGraph) error {
 	if graph.Invalid != nil {
 		return fmt.Errorf("%w: %w", errInvalidActionFlow, graph.Invalid)
 	}
-	for _, node := range graph.Nodes {
-		if sub, owns := graph.Subflows[node]; owns && sub != nil && sub.Deferred == nil {
+	for _, id := range graph.NodeIDs() {
+		node := graph.DeclOf(id)
+		if sub := graph.SubflowOf(id); sub != nil && sub.Deferred == nil {
 			if sub.Err != nil {
 				return fmt.Errorf("%w: action node %s: %w",
 					errInvalidActionFlow, ActionNodeName(node), sub.Err)
@@ -636,7 +643,7 @@ func validateSubflows(graph *lower.ActionGraph) error {
 				return err
 			}
 		}
-		for _, block := range lower.BlockFlows(graph.Bodies[node]) {
+		for _, block := range lower.BlockFlows(graph.BodyOf(id)) {
 			if err := validateSubflows(block); err != nil {
 				return err
 			}
@@ -665,19 +672,20 @@ func checkNodeResultParameters(graph *lower.ActionGraph) error {
 	if graph == nil {
 		return nil
 	}
-	for _, node := range graph.Nodes {
-		for _, f := range graph.Features[node] {
+	for _, id := range graph.NodeIDs() {
+		node := graph.DeclOf(id)
+		for _, f := range graph.FeaturesOf(id) {
 			if f.IsResult && !semantics.DeclaresFunction(node) {
 				return fmt.Errorf("%w: action node %s declares `return %s`; write `out %s`",
 					errActionResultParameter, ActionNodeName(node), f.Name, f.Name)
 			}
 		}
-		if sub, owns := graph.Subflows[node]; owns && sub != nil && sub.Graph != nil {
+		if sub := graph.SubflowOf(id); sub != nil && sub.Graph != nil {
 			if err := checkNodeResultParameters(sub.Graph); err != nil {
 				return err
 			}
 		}
-		for _, block := range lower.BlockFlows(graph.Bodies[node]) {
+		for _, block := range lower.BlockFlows(graph.BodyOf(id)) {
 			if err := checkNodeResultParameters(block); err != nil {
 				return err
 			}
@@ -691,11 +699,12 @@ func checkNodeResultParameters(graph *lower.ActionGraph) error {
 // a debugger can break on a step of a nested flow.
 func (e *ActionExecutor) subflowNodeNames(graph *lower.ActionGraph) []string {
 	var names []string
-	for _, node := range graph.Nodes {
+	for _, id := range graph.NodeIDs() {
+		node := graph.DeclOf(id)
 		if sub, owns := e.subflowOf(graph, node); owns && sub.Graph != nil {
 			names = append(names, e.flowNodeNames(sub.Graph)...)
 		}
-		for _, block := range lower.BlockFlows(graph.Bodies[node]) {
+		for _, block := range lower.BlockFlows(graph.BodyOf(id)) {
 			names = append(names, e.flowNodeNames(block)...)
 		}
 	}
@@ -706,8 +715,9 @@ func (e *ActionExecutor) subflowNodeNames(graph *lower.ActionGraph) []string {
 // it; a run of statements is a step of a block's flow but no node to break on.
 func (e *ActionExecutor) flowNodeNames(graph *lower.ActionGraph) []string {
 	var names []string
-	for _, node := range graph.Nodes {
-		if graph.StatementRuns[node] {
+	for _, id := range graph.NodeIDs() {
+		node := graph.DeclOf(id)
+		if graph.StatementRun(id) {
 			continue
 		}
 		names = append(names, actionNodeNames(node)...)

@@ -381,6 +381,27 @@ impl RenderViewCompartments {
     }
 }
 
+/// How the actors and subjects of cases are drawn.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum RenderViewRoles {
+    /// Each role of each case as a node of its own, as the notation draws them.
+    #[default]
+    Separate,
+    /// The actors, and the subjects, that have the same name and type in
+    /// several cases as one node associated with each of them.
+    Shared,
+}
+
+impl RenderViewRoles {
+    /// The name the service reads the drawing by; empty for the default.
+    pub fn as_wire(self) -> &'static str {
+        match self {
+            RenderViewRoles::Separate => "",
+            RenderViewRoles::Shared => "shared",
+        }
+    }
+}
+
 /// A source location carried by a rendered node, edge, or row.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RenderSpan {
@@ -431,6 +452,8 @@ pub struct RenderGeometry {
     pub collapsed: bool,
     /// Whether the layout only folds or hides the node, so x and y carry no position.
     pub unplaced: bool,
+    /// Whether the node's layout hides its keyword line.
+    pub keyword_hidden: bool,
 }
 
 /// Visual properties shared by nodes and edges.
@@ -450,6 +473,8 @@ pub struct RenderStyle {
     pub bold: bool,
     /// Whether text is italic.
     pub italic: bool,
+    /// Thickness of the outline, or of an edge's line, in points; 0 when unstated.
+    pub line_width: f64,
 }
 
 /// A routed edge point.
@@ -650,6 +675,7 @@ pub(crate) fn rendered_view_of(response: wire::RenderViewResponse) -> RenderedVi
         font_size: style.font_size,
         bold: style.bold,
         italic: style.italic,
+        line_width: style.line_width,
     };
     RenderedView {
         view: response.view,
@@ -694,6 +720,7 @@ pub(crate) fn rendered_view_of(response: wire::RenderViewResponse) -> RenderedVi
                     has_size: geometry.has_size,
                     collapsed: geometry.collapsed,
                     unplaced: geometry.unplaced,
+                    keyword_hidden: geometry.keyword_hidden,
                 }),
                 style: node.style.map(style),
             })
@@ -810,12 +837,14 @@ mod render_view_tests {
                         has_size: true,
                         collapsed: true,
                         unplaced: true,
+                        keyword_hidden: true,
                     }),
                     style: Some(wire::RenderStyle {
                         fill: "#fff".to_owned(),
                         font_size: 12.0,
                         bold: true,
                         italic: true,
+                        line_width: 2.5,
                         ..Default::default()
                     }),
                     ..Default::default()

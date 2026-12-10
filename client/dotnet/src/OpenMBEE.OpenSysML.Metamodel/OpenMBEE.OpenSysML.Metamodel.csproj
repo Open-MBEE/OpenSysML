@@ -8,7 +8,12 @@
     <AssemblyName>OpenMBEE.OpenSysML.Metamodel</AssemblyName>
     <RootNamespace>OpenMBEE.OpenSysML.Metamodel</RootNamespace>
     <Description>The SysML v2 metamodel's metaclasses, properties and enumerations as C# interfaces, classes and enums.</Description>
+    <IsPackable>true</IsPackable>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../../packaging/README.md" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Also adds PublicAPI.Shipped.txt and PublicAPI.Unshipped.txt as the baseline it checks against. -->

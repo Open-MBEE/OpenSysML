@@ -28,6 +28,7 @@ env:
     docs/project/library-and-prefix-sweep-outcomes.txt
     internal/semantic/metamodel/derived_census_baseline.json
     internal/semantic/metamodel/derived_census_records.tsv
+    internal/semantic/metamodel/derived_census_inputs.tsv
     internal/translate/export/testdata/structure_differential_expected.txt
     tests/corpus/testdata/pilot_corpora_expected.txt
     tests/corpus/testdata/spec_examples_expected.txt
@@ -90,15 +91,16 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.REBASELINE_TOKEN || github.token }}
 
+      # No cache: setup-go saves one when the job ends, after the branch's code was built, in develop's cache scope.
       - name: Set up Go
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
 
       # The count baselines merge cell by cell (tools/oracle/cellmerge) where git's line merge conflicts. The driver
       # and its paths are develop's, so a branch cut before them merges the same way; the checks below accept the result.
-      - name: Install develop's cell-wise merge driver and merge script
+      - name: Install develop's cell-wise merge driver and its merge and scripts scripts
         run: |
           set -euo pipefail
           git fetch -q origin develop
@@ -107,7 +109,7 @@ jobs:
           git config merge.opensysml-cells.name "cell-wise merge of the count baselines"
           git config merge.opensysml-cells.driver "$RUNNER_TEMP/baseline-merge %O %A %B %P"
           grep 'merge=opensysml-cells' "$RUNNER_TEMP/develop/.gitattributes" > .git/info/attributes
-          cp "$RUNNER_TEMP/develop/scripts/rebaseline-merge.sh" "$RUNNER_TEMP/rebaseline-merge.sh"
+          cp "$RUNNER_TEMP/develop/scripts/rebaseline-merge.sh" "$RUNNER_TEMP/develop/scripts/rebaseline-scripts.sh" "$RUNNER_TEMP/"
           git worktree remove --force "$RUNNER_TEMP/develop"
 
       - name: Merge origin/develop, taking develop's side of the generated paths only
@@ -115,6 +117,11 @@ jobs:
         env:
           BRANCH: ${{ github.event.pull_request.head.ref }}
         run: '"$RUNNER_TEMP/rebaseline-merge.sh" "${{ github.event.pull_request.head.sha }}"'
+
+      # The job holds a token that writes to the repository, so every script and local action it runs from here on
+      # is develop's, whatever the labelled branch made of them; the record action puts the branch's back to commit.
+      - name: Run develop's scripts and actions, not the branch's
+        run: '"$RUNNER_TEMP/rebaseline-scripts.sh" develop "${{ steps.merge.outputs.theirs }}"'
 
       # The pilot JSON exporter the differential and the census run is Java, built against the pin.
       - name: Set up Java
@@ -128,10 +135,12 @@ jobs:
         with:
           python-version: '3.12'
 
+      # No cache, as for Go: setup-node saves one once a root package.json names npm.
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
+          package-manager-cache: false
 
       # Pinned by digest, so a substituted asset is not run.
       - name: Install buf
@@ -143,15 +152,18 @@ jobs:
         with:
           packages: grpcio-tools==1.83.0
 
-      # Restored only: this job runs a pull request's scripts in develop's cache scope.
+      # Restored only: this job runs a pull request's recorders in develop's cache scope.
       - name: Provision the pinned pilot validator
         uses: ./.github/actions/pilot-validator
 
       - name: Download the pinned pilot JSON exporter
         run: ./scripts/download-pilot-json-exporter.sh
 
+      # Restored only, as the validator is: an entry saved when the job ends would hold what the recorders left.
       - name: Provision the pinned corpora
         uses: ./.github/actions/corpora
+        with:
+          save: 'false'
 
       - name: Download the OMG PSSM test suite
         run: ./scripts/download-pssm-suite.sh
@@ -205,18 +217,19 @@ jobs:
         env:
           BRANCH: ${{ github.event.pull_request.head.ref }}
           RESTART: ${{ steps.push.outputs.restart }}
-          PROVISIONED: ${{ steps.merge.outputs.merged }}
+          PROVISIONED: ${{ steps.merge.outputs.theirs }}
         run: |
           set -euo pipefail
           git reset -q --hard "$RESTART"
           git clean -qfd
           rm -f build/rebaseline-summary.md
           "$RUNNER_TEMP/rebaseline-merge.sh" "$RESTART"
-          # The toolchain and corpora above were provisioned from the first merge's pins and scripts.
-          if ! git diff --quiet "$PROVISIONED" HEAD -- scripts .github/actions; then
-            echo "the provisioning scripts moved under the recorders; apply the label again" >&2
+          # The toolchain and corpora above were provisioned from the pins and scripts of the develop first merged.
+          if ! git diff --quiet "$PROVISIONED" origin/develop -- scripts .github/actions; then
+            echo "develop's provisioning scripts moved under the recorders; apply the label again" >&2
             exit 1
           fi
+          "$RUNNER_TEMP/rebaseline-scripts.sh" develop "$(git rev-parse origin/develop)"
 
       - name: Re-record the baselines again
         if: steps.push.outputs.restart

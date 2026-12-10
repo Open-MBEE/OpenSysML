@@ -63,11 +63,16 @@ type Server struct {
 	dependencies map[string][]string
 	// hoverMarkdown records that the client advertised Markdown for hover.
 	hoverMarkdown bool
+	// folding is what the client said of the folding ranges it accepts.
+	folding foldingClient
 	// completionMarkdown records that the client advertised Markdown for
 	// completion item documentation.
 	completionMarkdown bool
 	// crossDocument records that the client advertised CrossDocumentCapability.
 	crossDocument bool
+	// watchedFilesRegistration records that the client watches files for the
+	// server only once it registers workspace/didChangeWatchedFiles.
+	watchedFilesRegistration bool
 	// keepLineBreaks makes formatting keep the author's line breaks instead of
 	// laying statements out one per line: the keepLineBreaks setting.
 	keepLineBreaks bool
@@ -128,6 +133,7 @@ func NewServer(ws *model.Workspace, opts ...Option) *Server {
 	for _, opt := range opts {
 		opt(s)
 	}
+	ws.SetDependencies(s.dependencySources)
 	return s
 }
 

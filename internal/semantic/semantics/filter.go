@@ -1093,7 +1093,12 @@ func (m *Model) indexedElement(sym *symbols.Symbol) *symbols.Symbol {
 	if sym == nil || bodyLocalSymbol(sym) {
 		return sym
 	}
-	if indexed := m.symbolByFQN(m.fqnOf(sym)); indexed != nil && indexed.Kind == sym.Kind {
+	// A library element is the library's under its name, whatever a model namespace reads there.
+	byFQN := m.symbolByFQN
+	if m.isLibraryElement(sym) {
+		byFQN = m.libraryElementByFQN
+	}
+	if indexed := byFQN(m.fqnOf(sym)); indexed != nil && indexed.Kind == sym.Kind {
 		return indexed
 	}
 	return sym
@@ -1175,6 +1180,19 @@ func (m *Model) symbolByFQN(fqn string) *symbols.Symbol {
 	return found
 }
 
+// libraryElementByFQN is symbolByFQN for a name that addresses a library element,
+// which a workspace namespace of the library package's name does not answer for.
+func (m *Model) libraryElementByFQN(fqn string) *symbols.Symbol {
+	if fqn == "" || m.resolver == nil || m.resolver.Index() == nil {
+		return nil
+	}
+	m.resolver.ReadName(fqn)
+	if syms := m.resolver.Index().LookupLibrary(fqn); len(syms) == 1 {
+		return syms[0]
+	}
+	return nil
+}
+
 // typeByFQN is the type a filter or classification names: the first element
 // under the qualified name, since copies of one library conform by name.
 func (m *Model) typeByFQN(fqn string) *symbols.Symbol {
@@ -1191,6 +1209,25 @@ func (m *Model) typeByFQN(fqn string) *symbols.Symbol {
 	}
 	journal(m, m.typeElements, fqn, nil)
 	m.typeElements[fqn] = found
+	return found
+}
+
+// libraryTypeByFQN is typeByFQN for a name that addresses a library element, which a
+// workspace namespace of the library package's name does not answer for.
+func (m *Model) libraryTypeByFQN(fqn string) *symbols.Symbol {
+	if fqn == "" || m.resolver == nil || m.resolver.Index() == nil {
+		return nil
+	}
+	m.resolver.ReadName(fqn)
+	if sym, ok := m.libraryTypes[fqn]; ok {
+		return sym
+	}
+	var found *symbols.Symbol
+	if syms := m.resolver.Index().LookupLibrary(fqn); len(syms) > 0 {
+		found = syms[0]
+	}
+	journal(m, m.libraryTypes, fqn, nil)
+	m.libraryTypes[fqn] = found
 	return found
 }
 
@@ -1801,7 +1838,12 @@ func (m *Model) ownerOf(sym *symbols.Symbol) *symbols.Symbol {
 	if i < 0 {
 		return nil
 	}
-	if owners := m.resolver.Index().LookupQualified(fqn[:i]); len(owners) == 1 {
+	// A library element's owner is the library's, whatever a model namespace reads under its name.
+	lookup := m.resolver.Index().LookupQualified
+	if m.isLibraryElement(sym) {
+		lookup = m.resolver.Index().LookupLibrary
+	}
+	if owners := lookup(fqn[:i]); len(owners) == 1 {
 		return owners[0]
 	}
 	return nil

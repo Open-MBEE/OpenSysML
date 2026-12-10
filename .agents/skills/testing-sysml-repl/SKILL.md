@@ -238,7 +238,7 @@ outcomes (`x=1,2,3`), two linearizations each, and `complete (6 runs)`. Compare
 two outputs byte-for-byte, not just their counts. `explore:runs=2` exits 2;
 the incomplete table and status may be written to stderr, while `-json` must
 still produce parseable stdout with `checks[0].outcomes` and `.exploration`.
-Check `-help` for the default policy before choosing a regression comparator:
+Check `-help=run` for the default policy before choosing a regression comparator:
 at introduction of exploration it was `reverse`, not `declared`.
 
 For a real state-conflict test, load `state_explore_transition_conflict.sysml`
@@ -631,7 +631,7 @@ the *documented* claims by running them:
 
 - Extract the Go literal and compare collapsed whitespace, rather than eyeballing:
   parse `internal/translate/export/experimental.go` for the quoted pieces of `ExperimentalNotice`, join
-  them, then compare `" ".join(x.split())` against the paragraph `./bin/sysml -help` prints between
+  them, then compare `" ".join(x.split())` against the paragraph `./bin/sysml -help=convert` prints between
   "Turtle is normalized." and "Every run that converts RDF". `cmd/sysml/main.go`'s `wrapped(…, 78)`
   wraps on `strings.Fields`, so also assert every line's **rune** count ≤ 78 — the notice contains
   `§` (2 bytes), so a byte-based wrapper would pass a naive byte check.
@@ -1229,10 +1229,10 @@ is real is an A/B against a binary built from `main` in a `git worktree` — sam
 number.
 
 Things that must fail rather than hang: the REPL builds its runtime context with a step budget that
-defaults to **10000000** (`runtime.DefaultMaxSteps`, `internal/exec/runtime/budget.go`; sessions
+defaults to **650000** (`runtime.DefaultMaxSteps`, `internal/exec/runtime/budget.go`; sessions
 carry the five budgets via `Session.SetBudgets(runtime.Budgets)`), and every loop iteration spends
 several steps, so a runaway loop (or an empty loop body, whose condition can never change) returns
-`error: execution failed: eval … : evaluation step limit exceeded (10000000 steps; raise OPENSYSML_MAX_STEPS to allow more)`
+`error: execution failed: eval … : evaluation step limit exceeded (650000 steps; raise OPENSYSML_MAX_STEPS to allow more)`
 in under a second (0.7 s measured). Always follow the failure with another meta-command (`%tokens`, `%instances`)
 to prove the session survived — `%tokens` still shows the token parked at the node with its partial value. A
 `for` over a non-collection gives
@@ -1309,7 +1309,7 @@ Things that cost time when writing models for this area:
 - The whole block flow still runs inside **one** token step, so `%step` jumps
   `Token 1 @ start` → `@ iterate` (values still at their initial values) → `@ end` (final values).
 - A non-terminating `while` that performs an action fails with the **evaluation** step limit
-  (`eval assignment RHS: evaluation step limit exceeded (10000000 steps; …)`) in ~4 s, not the
+  (`eval assignment RHS: evaluation step limit exceeded (650000 steps; …)`) in ~4 s, not the
   action step limit — budget ~10 s, and don't assert on which of the five budgets trips.
 - To reach the `for`-over-a-non-collection error you need a **body expression**, e.g.
   `attribute notACollection = { in j; j > 1 };` then `for i in notACollection`. Naming a `calc def`
@@ -1328,7 +1328,7 @@ about the others:
 
 | Variable | Default | Counts |
 |---|---|---|
-| `OPENSYSML_MAX_STEPS` | 10000000 | expression evaluations |
+| `OPENSYSML_MAX_STEPS` | 650000 | expression evaluations |
 | `OPENSYSML_MAX_ACTION_STEPS` | 1000000 | action token-flow steps |
 | `OPENSYSML_MAX_EVENTS` | 1000000 | state machine events, and the events one `%advance` drains |
 | `OPENSYSML_MAX_DO_STEPS` | 5000000 | do actions, ditto for `%advance` |

@@ -119,7 +119,7 @@ func (c *client) requireEngine(ctx context.Context, engine string) error {
 	return nil
 }
 
-// EngineOption configures ListEngines.
+// EngineOption configures ListEngines. Options run in order over the request sent, in which the client sets nothing.
 type EngineOption func(*pb.ListEnginesRequest)
 
 // Probe starts each external engine the service serves and checks its

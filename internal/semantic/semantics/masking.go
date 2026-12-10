@@ -166,11 +166,30 @@ func (m *Model) maskingRedefinedFeatures(sym *symbols.Symbol) []*symbols.Symbol 
 	explicit := m.RedefinedFeatures(sym)
 	parameters := m.MaskedParameterRedefinitions(sym)
 	roles := append(m.caseRoleRedefinitions(sym), m.controlParameterRedefinitions(sym)...)
+	roles = append(roles, m.declaredEndRedefinitions(sym)...)
 	if len(parameters) == 0 && len(roles) == 0 {
 		return explicit
 	}
 	out := make([]*symbols.Symbol, 0, len(explicit)+len(parameters)+len(roles))
 	return append(append(append(out, explicit...), parameters...), roles...)
+}
+
+// declaredEndRedefinitions returns the ends a model's declared end masks by its position; a `connect` or
+// `from`/`to` end masks none, a library end those its clauses name, an interface's or allocation's none.
+func (m *Model) declaredEndRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
+	declared := sym.Recorded() && sym.Kind != symbols.SymbolConnectorEnd && sym.Facts.Modifiers.Has(symbols.ModEnd)
+	if u, ok := sym.Decl.(*ast.Usage); ok && !sym.Recorded() {
+		declared = u.IsEnd
+	}
+	if !declared || m.resolver.Index().Library(sym) || sym.OwnerScope == nil {
+		return nil
+	}
+	// The pilot keeps `source` and `target` on an interface and an allocation declaring their ends.
+	if owner := sym.OwnerScope.Owner(); m.conformsByLibraryName(owner, "Interfaces::Interface") ||
+		m.conformsByLibraryName(owner, "Allocations::Allocation") {
+		return nil
+	}
+	return m.implicitEndRedefinitions(sym)
 }
 
 // EffectiveNameOf is Element::effectiveName: the declared name, or the one of
@@ -466,6 +485,35 @@ func (m *Model) NamingRedefinerRedefining(sym, masked *symbols.Symbol) *symbols.
 // specializations from inheriting candidate through sym (KerML 8.3.3.1.10, condition 2).
 func (m *Model) OwnRedefinitionMasked(sym, candidate *symbols.Symbol) bool {
 	return m.ownRedefinitions(sym, nil).masks(m, m.aliased(candidate))
+}
+
+// OwnDirectlyRedefined reports whether a feature sym declares redefines candidate itself, by clause
+// or by position, which keeps a member read off sym from reaching candidate through sym; what
+// candidate redefines in turn is still read through a general that passes it on, as the pilot
+// resolves it. A usage's end or result parameter redefines the one of each of its generals.
+func (m *Model) OwnDirectlyRedefined(sym, candidate *symbols.Symbol) bool {
+	own := m.ownRedefinitions(sym, nil)
+	candidate = m.aliased(candidate)
+	if own == nil || candidate == nil || candidate.OwnerScope == sym.Scope {
+		return false
+	}
+	if own.direct[candidate] {
+		return true
+	}
+	if !sym.IsFeature() {
+		return false
+	}
+	for _, end := range m.ownedEnds(sym) {
+		if end != nil && slices.Contains(m.endRedefinitionsOver(end, m.DirectSupertypes(sym)), candidate) {
+			return true
+		}
+	}
+	if result := m.parametersOf(sym).result.sym; result == nil || result.OwnerScope != sym.Scope {
+		return false
+	}
+	return slices.ContainsFunc(m.DirectSupertypes(sym), func(general *symbols.Symbol) bool {
+		return behaviorLike(general) && m.parametersOf(general).result.sym == candidate
+	})
 }
 
 // OwnNamingRedefiner returns the feature sym declares in place of masked, named

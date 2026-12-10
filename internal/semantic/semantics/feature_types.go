@@ -18,6 +18,11 @@ func (m *Model) ReflectiveFeatureTypes(sym *symbols.Symbol) ([]*symbols.Symbol, 
 		return nil, false
 	}
 	types := m.FeatureTypeSet(sym)
+	if last, chained, ok := m.chainedTypeSource(sym); !ok {
+		return nil, false
+	} else if chained {
+		return m.ReflectiveFeatureTypes(last)
+	}
 	if len(types) == 0 {
 		if _, hasBase := m.FeatureBaseFQN(sym); hasBase {
 			return nil, false
@@ -78,4 +83,30 @@ func (m *Model) GeneralizationsResolve(sym *symbols.Symbol) bool {
 		}
 	}
 	return true
+}
+
+// chainedTypeSource is the last chaining feature, whose types a feature stating a chain and no type
+// has (KerML 8.3.3.3.4 Feature::type); ok is false for a chain unresolved or leading back to sym.
+func (m *Model) chainedTypeSource(sym *symbols.Symbol) (last *symbols.Symbol, chained, ok bool) {
+	seen := map[*symbols.Symbol]bool{}
+	if sym != nil && sym.Expr != nil && sym.Expr.Role == symbols.ExpressionChainFeature {
+		// The chain an expression owns is written as its links alone, one chaining each.
+		chain := m.ChainingFeatures(sym)
+		if len(chain) == 0 || len(chain) != len(m.chainFeatureMemberships(sym)) {
+			return nil, false, false
+		}
+		last = chain[len(chain)-1]
+		sym = last
+	}
+	for current := sym; ; current = last {
+		written, chain := m.declaredChain(current)
+		if written == 0 || len(m.TypedFeatureTypes(current)) > 0 {
+			return last, last != nil, true
+		}
+		if len(chain) != written || seen[current] {
+			return nil, false, false
+		}
+		seen[current] = true
+		last = chain[len(chain)-1]
+	}
 }

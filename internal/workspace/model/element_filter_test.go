@@ -132,7 +132,7 @@ func TestFilteredMembersAreNotOfferedForCompletion(t *testing.T) {
 
 	for _, ns := range []string{"SafetyFeatures", "FilteredImport"} {
 		var names []string
-		for _, sym := range ws.MembersOnPath(doc.Scope, []string{ns}) {
+		for _, sym := range ws.MembersOnPath(doc.Scope, []string{ns}, false) {
 			names = append(names, sym.Name)
 		}
 		if slices.ContainsFunc(names, func(n string) bool { return strings.HasSuffix(n, "keylessEntry") }) {

@@ -43,7 +43,7 @@ func TestQuerySymbolKindNamesEveryRow(t *testing.T) {
 		"Demo::rig":       "partUsage",
 		"Demo::Lamp":      "stateDef",
 		"Demo::Lamp::@0":  "actionUsage",
-		"Demo::Lamp::@1":  "successionUsage",
+		"Demo::Lamp::@1":  "successionAsUsage",
 		"Demo::Lamp::off": "stateUsage",
 		"Demo::Lamp::@4":  "actionUsage",
 		"Demo::Lamp::@5":  "actionUsage",

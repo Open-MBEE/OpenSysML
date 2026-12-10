@@ -54,9 +54,9 @@ Environment) build leaves the optional and developer-only groups out. Both build
 `sysml`; the RE's goes in a `re/` directory (`bin/re/sysml`, `bin/wasm/{js,wasip1}/re/sysml.wasm`),
 and it is the package that carries the RE or DK name. `make build-wasm-re` builds the smaller RE
 `re/sysml.wasm` for each target with `-tags sysml_re` (`make build-re` is the native counterpart). It leaves out SysML v1 migration, repository sync, `-compile`, the HTML and PDF
-document forms, FMU import, profiling and the REPL's `%features … json`. A flag of a left-out
+document forms, FMU import, profiling, the language reference flags (`-reference-lookup` and its companions) and the REPL's `%features … json`. A flag of a left-out
 group is hidden from `-help` and refused with status 2. Each group also has a tag of its own (`sysml_nov1`, `sysml_nosync`, `sysml_nocodegen`, `sysml_nodocpdf`,
-`sysml_nofmi`, `sysml_noprofile`, `sysml_noreplext`).
+`sysml_nofmi`, `sysml_noprofile`, `sysml_noreplext`, `sysml_noreference`).
 
 ## Running a WASI build
 
@@ -163,8 +163,8 @@ declared view's qualified name or the target of a pseudo-view:
 }
 ```
 
-`ports` is optional: empty or `minimal` includes only ports an interconnection edge ends at in
-an interconnection or mixed view, and `full` includes every port. Each node's optional `ports`
+`ports` is optional: empty or `minimal` includes only the ports an interconnection edge ends at and the
+ports a part usage declares itself, in an interconnection or mixed view, and `full` includes every port. Each node's optional `ports`
 array has `id`, `name`, optional `type` and optional `direction`; undirected ports omit the
 direction. An edge's optional
 `fromPort` and `toPort` identify the endpoint ports by those IDs. The response also carries
@@ -287,6 +287,8 @@ diagnostics and shared symbol facts.
 - `GetDiagnostics` returns the parser and validation diagnostics for a cached model.
 - `GetSymbol` returns the symbol's type, multiplicity, specialization and attribute facts, and
   the ids of its children, an unnamed member by its position (`Owner::@N`) as the service names it.
+  A member no scope declares (a transition's link parameter, trigger, guard, succession and
+  `transitionLink`) is listed under the element form's `@id`, which the core links the exporter to mint.
   `lookup` states whether `symbolId` is a qualified name (`LOOKUP_KIND_QUALIFIED_NAME`) or an
   element id (`LOOKUP_KIND_ELEMENT_ID`), each read only as that kind; without it the string is
   read name first, as the service's
@@ -344,7 +346,10 @@ The module retains the 16 most recently used models; an evicted hash is evicted 
 `undetermined_value`, `performer`, `big_int_values`, `render_view`, `state_trace`,
 `action_trace`, `render_document`, `render_document_html`, `render_document_asciidoc`,
 `render_document_file_name`, `render_view_form`, `symbol_annotating_metadata`,
-`symbol_lookup_kind`, `symbol_member_direction`, `coordinate_frame_values`, `render_node_shape`.
+`symbol_lookup_kind`, `symbol_member_direction`, `coordinate_frame_values`, `render_node_shape`,
+`symbol_written_facts`, `render_view_roles`. `GetSymbol` there ignores `properties` and `allSupertypes`: the derived reads
+need the full service (`symbol_derived_reads`), as does a read of an element that has no symbol by
+its id.
 
 The `js` build installs one synchronous host surface, `globalThis.sysmlWasm`, with
 `version` and `call(method, paramsJSON)`. The call returns a JSON-RPC envelope string.
@@ -352,8 +357,10 @@ Passing `-stdio` selects the sequential, `Content-Length`-framed JSON-RPC pipe i
 native and `wasip1` builds always use that pipe. Every other method answers Unimplemented
 with `<Method> is not served by sysml-wasm: it is served by sysml-grpc`.
 
-Measured on a `go1.25.11` `js/wasm` build with `-s -w -trimpath`: 35,311,967 raw bytes,
-8,722,361 bytes gzipped with gzip `-9`, and 6,087,934 bytes with Brotli `-q 11`.
+It is built without inlining in the module's own packages (`COMBINED_WASM_GCFLAGS` in the
+Makefile) to keep the download small. Measured on a `go1.27.4` `js/wasm` build with
+`-s -w -trimpath`: 47,230,036 raw bytes, 10,753,735 bytes gzipped with gzip `-9` (12,416,862
+with inlining), and about 7.9 MB with Brotli.
 
 The documentation homepage runs on this module. `make docs-engine-assets` builds it from
 the tree into `docs/assets/sysml-wasm.wasm.gz` (and the REPL's `sysml-repl.wasm.gz`), and

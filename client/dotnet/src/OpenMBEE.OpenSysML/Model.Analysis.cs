@@ -41,8 +41,16 @@ public sealed partial class Model
         var sent = ValueWire.ToWire(bound, "arguments");
         Connection.Capabilities.Require(Capabilities.Verification);
         Engines.Require(options.Engine, Connection.Capabilities);
+        RequireUnitSystem(options.UnitSystem, nameof(CalcOptions));
         Fit(sent);
-        var request = new Wire.EvaluateCalcRequest { ModelHash = Hash, SymbolId = symbolId, Arguments = { sent }, Engine = options.Engine ?? string.Empty };
+        var request = new Wire.EvaluateCalcRequest
+        {
+            ModelHash = Hash,
+            SymbolId = symbolId,
+            Arguments = { sent },
+            Engine = options.Engine ?? string.Empty,
+            UnitSystem = options.UnitSystem ?? string.Empty,
+        };
         var response = await Connection.ModelCallAsync<Wire.EvaluateCalcRequest, Wire.EvaluateCalcResponse>(EvaluateCalcMethod, request, cancellationToken).ConfigureAwait(false);
         var diagnostics = ModelWire.Diagnostics(response.Diagnostics);
         var standing = ExecutionWire.StandingOf(response.Engine, response.Strength, response.Bounds);
@@ -61,7 +69,10 @@ public sealed partial class Model
             response.Result is { } result ? ValueWire.FromWire(result, EvaluateCalcMethod, "result") : null,
             VerificationWire.Outputs(response.Outputs, EvaluateCalcMethod, "outputs"),
             diagnostics,
-            standing);
+            standing)
+        {
+            UnitSystem = ExecutionWire.UnitSystemOf(response.UnitSystem),
+        };
     }
 
     /// <summary>
@@ -113,7 +124,10 @@ public sealed partial class Model
             response.Outcomes,
             response.Exploration,
             ExecutionWire.StandingOf(response.Engine, response.Strength, response.Bounds),
-            RunAnalysisMethod);
+            RunAnalysisMethod) with
+        {
+            UnitSystem = ExecutionWire.UnitSystemOf(response.UnitSystem),
+        };
     }
 
     /// <summary>
@@ -238,6 +252,7 @@ public sealed partial class Model
 
         capabilities.Require(Capabilities.Verification);
         Engines.Require(options.Engine, capabilities);
+        RequireUnitSystem(options.UnitSystem, nameof(AnalysisOptions));
         Fit(positional);
         Fit(named);
         var request = new Wire.RunAnalysisRequest
@@ -249,6 +264,7 @@ public sealed partial class Model
             Schedule = schedule ?? string.Empty,
             Engine = options.Engine ?? string.Empty,
             ToolDryRun = options.ToolDryRun,
+            UnitSystem = options.UnitSystem ?? string.Empty,
         };
         AddInputs(request.NamedArguments, named);
         var response = await Connection.ModelCallAsync<Wire.RunAnalysisRequest, Wire.RunAnalysisResponse>(RunAnalysisMethod, request, cancellationToken).ConfigureAwait(false);

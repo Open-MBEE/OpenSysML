@@ -104,6 +104,13 @@ jobs:
       - name: Test the area filter
         run: scripts/ci-changed-areas-test.sh
 
+      # Checked in this job because it runs for every change: a dangling link anywhere
+      # in the tree stops GitHub unpacking the repository as an action.
+      - name: Check the tracked symlinks resolve
+        run: |
+          scripts/check-symlinks-test.sh
+          scripts/check-symlinks.sh
+
       # Both a pull request and a merge group are diffed from their merge base with the base branch (a group's
       # base_sha is the entry ahead, not the branch); a dispatch has no diff and its input is the tier.
       - name: Decide which areas to run
@@ -155,7 +162,10 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.changes.outputs.go_shards) }}
-    runs-on: ubuntu-24.04
+    # A merge-queue build's shards run on the project's own runners while the repository variable QUEUE_RUNNER holds
+    # their labels as a JSON array (e.g. ["self-hosted","linux","x64","queue"]); QUEUE_RUNNER_LARGE holds the labels for
+    # the shards listed in QUEUE_LARGE_SHARDS (a JSON array). Unset, and for every other event, the job stays on ubuntu-24.04.
+    runs-on: ${{ github.event_name == 'merge_group' && vars.QUEUE_RUNNER && fromJSON(vars.QUEUE_RUNNER_LARGE && contains(fromJSON(vars.QUEUE_LARGE_SHARDS || '[]'), matrix.shard) && vars.QUEUE_RUNNER_LARGE || vars.QUEUE_RUNNER) || 'ubuntu-24.04' }}
     permissions:
       contents: read
     timeout-minutes: 60
@@ -180,7 +190,7 @@ jobs:
 
       # Node 24, as the WebAssembly gate pins: Node 22's WASI host crashes on the wasm binaries.
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
@@ -232,6 +242,13 @@ jobs:
         if: contains(matrix.shard, 'rest')
         run: make build-sysml
 
+      - name: Test migration report acceptance against real models
+        if: contains(matrix.shard, 'migrate')
+        run: |
+          python3 scripts/migration-acceptance-test.py
+          make build-sysml
+          python3 scripts/migration-acceptance-integration-test.py --sysml bin/sysml
+
       # Under -race the whole runtime package ran 31-57 minutes on these runners, hence its three shards.
       # The queue tier's make test-queue drops -race and takes the construct-cover subset on the sweep shards only.
       - name: Run Go tests
@@ -278,6 +295,13 @@ jobs:
 
       - name: Download Go modules
         run: go mod download
+
+      # A module cache restored from actions/cache is otherwise trusted as it stands; this rehashes it against go.sum.
+      - name: Verify the Go modules against go.sum
+        run: |
+          go mod verify
+          go mod download -C tools
+          go mod verify -C tools
 
       # The installer's offline path, taken when no Ubuntu mirror answers, runs only here.
       - name: Test the apt installer
@@ -330,7 +354,7 @@ jobs:
       # The npm runner: the packed @openmbee/sysml-mcp beside this platform's
       # package, installed from the tarballs, answers initialize and tools/list.
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
       - name: Test the npm runner
@@ -665,7 +689,7 @@ jobs:
             wasm-gate-${{ runner.os }}-go${{ steps.go.outputs.go-version }}-
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
@@ -717,7 +741,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/pilot-xpect-corpus
-          key: pilot-xpect-corpus-${{ hashFiles('scripts/download-pilot-xpect.sh', 'scripts/pilot-pin.sh') }}
+          key: pilot-xpect-corpus-${{ hashFiles('scripts/download-pilot-xpect.sh', 'scripts/pilot-pin.sh', 'scripts/pilot-manifests.sha256') }}
 
       - name: Download the pilot Xpect suites
         run: ./scripts/download-pilot-xpect.sh
@@ -896,6 +920,21 @@ jobs:
     permissions:
       contents: read
     timeout-minutes: 45
+    # The pilot's export of the examples root is half of an unrecorded run, so that root is one
+    # shard and the others together the second: each holds its roots' fragments and the index.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: examples
+            roots: -roots examples
+          - shard: others
+            roots: -except-roots examples
+    # The examples root with its implied relationships included peaks near 14 GB unbounded;
+    # bounded the referee holds 9.4 GB beside the pilot's JVM on the 16 GB runner.
+    env:
+      GOMEMLIMIT: 9GiB
+      GOGC: '50'
     steps:
       - name: Check out repository
         id: checkout
@@ -947,14 +986,14 @@ jobs:
       # A failure names whether the provenance moved (an input changed underneath the baseline) or
       # only the figures did: adjudicate, then re-record with pilot-apijson-diff -update.
       - name: Derived-property differential reproduces its baseline
-        run: go run -C tools ./cmd/pilot-apijson-diff -check -pilot-record build/pilot-apijson-record
+        run: go run -C tools ./cmd/pilot-apijson-diff -check ${{ matrix.roots }} -pilot-record build/pilot-apijson-record
 
       # The fresh report, so a failing run can be read without reproducing the environment.
       - name: Upload the fresh report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pilot-apijson-diff
+          name: pilot-apijson-diff-${{ matrix.shard }}
           path: build/pilot-apijson-diff/
           if-no-files-found: warn
 
@@ -1013,6 +1052,7 @@ jobs:
         run: |
           mkdir -p bin/wasm
           GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" \
+            -gcflags='github.com/Open-MBEE/OpenSysML/...=-l' \
             -o bin/wasm/sysml-wasm.wasm ./cmd/sysml-wasm
           cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" bin/wasm/
 
@@ -1194,7 +1234,7 @@ jobs:
           cache: true
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
 
@@ -1280,7 +1320,7 @@ jobs:
         timeout-minutes: 3
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -1337,7 +1377,7 @@ jobs:
         timeout-minutes: 3
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -1523,7 +1563,7 @@ jobs:
           cache: true
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -1560,6 +1600,11 @@ jobs:
       # reader cannot tell that from a current figure unless the page says so.
       - name: Check quoted oracle figures name the round they measured
         run: python3 scripts/check-doc-figures.py
+
+      # README.md and docs/internals/architecture.md carry generated figure blocks but run only this
+      # job, not the Go suite whose test makes the same check, so a stale block there fails here.
+      - name: Check the committed documentation counts are current
+        run: go run -C tools ./cmd/doc-counts -check
 
       # The census figures are derived from the committed baseline, and every
       # table row must be a constraint the baseline records (and vice versa).
@@ -1631,6 +1676,9 @@ jobs:
       - name: Test the rebaseline merge
         run: scripts/rebaseline-merge-test.sh
 
+      - name: Test that the rebaseline runs develop's scripts
+        run: scripts/rebaseline-scripts-test.sh
+
       # The CI coordination tools (ci/README.md), against a stub gh; nothing reaches GitHub.
       - name: Test the CI throttle tools
         run: python3 ci/tests/test_ci_tools.py
@@ -1671,7 +1719,7 @@ jobs:
           name: binaries
           path: bin
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -2477,7 +2525,7 @@ jobs:
           make audit-java JAVA_PROJECT_DIRS=editors/syson
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm

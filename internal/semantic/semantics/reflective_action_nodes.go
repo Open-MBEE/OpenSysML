@@ -16,10 +16,10 @@ func (m *Model) statementNodes(sym *symbols.Symbol) []*symbols.Symbol {
 	if cached, ok := m.statementSymbols[sym]; ok {
 		return cached
 	}
-	// A conditional owns no scope of its own: its branches' bodies are scoped
-	// in the namespace the statement is written in.
+	// A conditional's branches' bodies are scoped in the namespace the statement is written in:
+	// the scope a bare `#M if …` has holds only its user keywords.
 	lookup := sym.Scope
-	if lookup == nil {
+	if _, conditional := sym.Decl.(*ast.IfActionNode); conditional || lookup == nil {
 		lookup = sym.OwnerScope
 	}
 	var out []*symbols.Symbol
@@ -57,6 +57,14 @@ func (m *Model) statementNodes(sym *symbols.Symbol) []*symbols.Symbol {
 	for _, member := range body {
 		if wrapper, ok := member.(*ast.Membership); ok {
 			member = wrapper.Member
+		}
+		if branch, ok := member.(*ast.IfBranchNode); ok && branch.Parameter() != nil && lookup != nil {
+			// A branch written as `action a { … }`, or as the `if` after `else`, is that element,
+			// which the conditional owns as it stands (SysML v2 § 8.2.2.17.7).
+			if written := m.writtenBranch(sym, lookup.ChildFor(branch), branch.Parameter()); written != nil {
+				out = append(out, written)
+				continue
+			}
 		}
 		if !IsStatementNode(member) || lookup != nil && lookup.MemberDeclaring(member) != nil {
 			// A bare assign, terminate or perform is the action usage the builder declares (statementNodeKind).
@@ -97,6 +105,72 @@ func (m *Model) statementNodes(sym *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
+// StatementNodes are the anonymous action nodes sym owns that no scope registers (statementNodes):
+// the bare `if`, loop and succession statements its body writes, a conditional's branches, a loop's body.
+func (m *Model) StatementNodes(sym *symbols.Symbol) []*symbols.Symbol {
+	if m == nil || sym == nil {
+		return nil
+	}
+	return m.statementNodes(sym)
+}
+
+// StatementOwner is the owner of sym the scope table cannot name: the statement node owning a
+// synthesized node or what its body scope declares, the loop owning a loop body; nil for any other symbol.
+func (m *Model) StatementOwner(sym *symbols.Symbol) *symbols.Symbol {
+	if isLoopBody(sym) {
+		return sym.Expr.Owner
+	}
+	return m.statementOwner(sym)
+}
+
+// StatementNodeMetaclassName is the metaclass a statement node's statement fixes (`IfActionUsage`
+// for an `if`), which its symbol kind does not tell; "" for any other symbol.
+func StatementNodeMetaclassName(sym *symbols.Symbol) string {
+	if sym == nil || sym.Expr != nil || sym.Implicit != nil || !IsStatementNode(sym.Decl) {
+		return ""
+	}
+	return declaredMetaclassName(sym)
+}
+
+// writtenBranch is the element a branch of the conditional owner is written as, scoped in the
+// branch's namespace and owned by the conditional: the action declared there, or the `if` synthesized.
+func (m *Model) writtenBranch(owner *symbols.Symbol, scope *symbols.Scope, written ast.Node) *symbols.Symbol {
+	if scope == nil {
+		return nil
+	}
+	if m.statementOwners == nil {
+		m.statementOwners = make(map[*symbols.Symbol]*symbols.Symbol)
+		m.statementScopes = make(map[*symbols.Scope]*symbols.Symbol)
+	}
+	node := scope.MemberDeclaring(written)
+	if node == nil {
+		if _, conditional := written.(*ast.IfActionNode); !conditional {
+			return nil
+		}
+		node = &symbols.Symbol{
+			Kind:       symbols.SymbolActionUsage,
+			Decl:       written,
+			DeclSpan:   written.Span(),
+			DocName:    owner.DocName,
+			Visibility: owner.Visibility,
+			OwnerScope: scope,
+			Scope:      scope.ChildFor(written),
+		}
+	}
+	journal(m, m.statementOwners, node, written)
+	m.statementOwners[node] = owner
+	return node
+}
+
+// isWrittenBranch reports whether sym is the element a branch of `if` is written as (ast.IfBranchNode.Parameter).
+func isWrittenBranch(sym *symbols.Symbol) bool {
+	if sym == nil || sym.Expr != nil || sym.Implicit != nil || sym.OwnerScope == nil {
+		return false
+	}
+	branch, ok := sym.OwnerScope.Node().(*ast.IfBranchNode)
+	return ok && branch.Parameter() == sym.Decl
+}
+
 // statementOwner is the owner the scope table cannot name: a synthesized node's
 // owner, or the statement node whose body scope declares sym.
 func (m *Model) statementOwner(sym *symbols.Symbol) *symbols.Symbol {
@@ -107,8 +181,8 @@ func (m *Model) statementOwner(sym *symbols.Symbol) *symbols.Symbol {
 		return owner
 	}
 	owner := m.statementScopeOwner(sym.OwnerScope)
-	if IsLoopVariable(sym) {
-		// The loop owns its variable itself; its body owns the scope's other members.
+	if IsLoopVariable(sym) || sym.IsPrefixMetadata() {
+		// The loop owns its variable and its user keywords itself; its body owns the scope's other members.
 		return owner
 	}
 	return m.loopBodyOr(owner)
@@ -153,8 +227,12 @@ func isLoopBody(sym *symbols.Symbol) bool {
 	return sym != nil && sym.Expr != nil && sym.Expr.Role == symbols.ExpressionLoopBody
 }
 
-// loopBodySpan places a loop's body: after what its head writes, up to its `until` condition.
+// loopBodySpan places a loop's body: its braces, else after what its head writes, up to its
+// `until` condition.
 func loopBodySpan(loop *ast.WhileLoopActionNode) source.Span {
+	if loop.Block.Len > 0 {
+		return loop.Block
+	}
 	span := loop.Span()
 	start, end := span.Offset, span.End()
 	head, until := loop.Condition, loop.Until
@@ -214,6 +292,10 @@ func (m *Model) statementScopeOwner(scope *symbols.Scope) *symbols.Symbol {
 			for _, branch := range m.statementNodes(node) {
 				if branch.Scope == scope {
 					return branch
+				}
+				if branch.OwnerScope == scope && isWrittenBranch(branch) {
+					// The namespace of a branch written as an element is the conditional's.
+					return node
 				}
 			}
 		}
@@ -319,7 +401,10 @@ func (m *Model) statementOperands(sym *symbols.Symbol) []*symbols.Symbol {
 		}
 	case *ast.AssignmentActionNode:
 		// The value is that of the assignment's `replacementValues` parameter (controlPartsOf).
-		add("target", d.Target)
+		if !namesAssignmentTarget(d.Target) {
+			// A target naming one feature is a Membership the assignment owns (assignmentTargetMembership).
+			add("target", d.Target)
+		}
 	case *ast.TerminateStatement:
 		add("expression", d.Target)
 	case *ast.PerformActionNode:

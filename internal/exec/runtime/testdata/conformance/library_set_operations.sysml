@@ -19,7 +19,7 @@ package test {
 		attribute count : Natural = size(s);
 		attribute emptyCount : Natural = size(e);
 		attribute bagCount : Natural = size(b);
-		attribute ordered : Integer[*] ordered = s.elements;
+		attribute 'ordered' : Integer[*] ordered = s.elements;
 		attribute repeatable : Integer[*] nonunique = s.elements;
 		attribute plain : Integer[*] = t.elements;
 		attribute inOrderedSet : Integer[*] ordered = os.elements;

@@ -67,4 +67,10 @@ public sealed record ActionRun
 
     /// <summary>How many of the oldest records the service's bound on held events discarded from <see cref="Trace"/>.</summary>
     public int TraceDropped { get; }
+
+    /// <summary>
+    /// The unit system the service reported the computed quantities in, <c>si</c> or <c>us-customary</c>; null when
+    /// <see cref="RunOptions.UnitSystem"/> named none, and the quantities are in the units their operations gave.
+    /// </summary>
+    public string? UnitSystem { get; init; }
 }

@@ -200,7 +200,30 @@ func (m *Model) successionAttachmentPath(scope *symbols.Scope, target ast.Node) 
 	}
 }
 
+// successionPathKey keys the memo of qualifiedSuccessionPath: a name as it is read in a scope.
+type successionPathKey struct {
+	scope *symbols.Scope
+	name  *ast.QualifiedName
+}
+
+// qualifiedSuccessionPath is the features a succession end's name reaches, outermost first. It is memoized:
+// the prefixes of a chain are names of its own making, which the resolver would otherwise keep per read.
 func (m *Model) qualifiedSuccessionPath(scope *symbols.Scope, name *ast.QualifiedName) []*symbols.Symbol {
+	defer m.ownScope(scope).LeaveDoc()
+	key := successionPathKey{scope: scope, name: name}
+	if cached, ok := m.successionPaths[key]; ok {
+		return cached
+	}
+	if m.successionPaths == nil {
+		m.successionPaths = make(map[successionPathKey][]*symbols.Symbol)
+	}
+	path := m.resolveSuccessionPath(scope, name)
+	journal(m, m.successionPaths, key, name)
+	m.successionPaths[key] = path
+	return path
+}
+
+func (m *Model) resolveSuccessionPath(scope *symbols.Scope, name *ast.QualifiedName) []*symbols.Symbol {
 	headEnd := len(name.Parts)
 	for i, part := range name.Parts {
 		if part.Chained {

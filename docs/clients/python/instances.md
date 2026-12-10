@@ -18,9 +18,27 @@ Integer, real, boolean, string and sequence values become `int`, `float`,
 Unknown feature names raise `AttributeError` for attribute access or `KeyError`
 for item access.
 
-The service expands object graphs to a bounded depth and stops when it reaches
-a type already on the current path. An unexpanded child is represented by its
-integer instance ID. `get_feature(name)` returns the raw protobuf
+The service expands an object graph to 1000 objects, eight levels below the
+root, and stops at a part whose type is already on the current path. An
+unexpanded child is an `InstanceRef` holding its instance ID, and the graph says
+so: `inst.complete` is `False`, and `inst.cutoffs` holds one warning per reason
+(`code` `graph-object-bound`, `graph-depth-bound` or `graph-recursive-type`)
+whose message names the references left out. `inst.diagnostics` is everything
+the service answered the instantiation with.
+
+`complete` is `True` only when the service reports cuts and reported none. It is
+`None` when the service does not say: one without the `graph_cutoff_warnings`
+capability, or the objects a verification or analysis call returns, whose
+graphs are bounded the same way but carry no such warning. Test
+`inst.complete is True` before relying on a graph being whole.
+
+```python
+if inst.complete is False:
+    for warning in inst.cutoffs:
+        print(warning.code, warning.message)
+# graph-recursive-type graph stops at a recursive type: 1 object not expanded: next -> #2 (a Node within a Node)
+```
+ `get_feature(name)` returns the raw protobuf
 `FeatureValue`; `raw_features` exposes the complete raw map.
 
 ## Missing and failed values

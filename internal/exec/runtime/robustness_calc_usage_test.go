@@ -32,6 +32,8 @@ func TestRuntimeRobustnessCalcUsage(t *testing.T) {
 	t.Run("nested_calc_usage_step_budget", testNestedCalcUsageStepBudget)
 	t.Run("multiple_outputs_invoked_as_an_expression", testMultipleOutputsInvokedAsAnExpression)
 	t.Run("inherited_binding_reads_redefining_usage_without_a_result", testInheritedBindingReadsRedefiningUsageWithoutAResult)
+	t.Run("calc_usage_unnamed_input_override_without_a_value", testCalcUsageUnnamedInputOverrideWithoutAValue)
+	t.Run("calc_arguments_out_of_signature_order", testCalcArgumentsOutOfSignatureOrder)
 }
 
 // testCalcNonBooleanCondition: a condition that is not Boolean is a type error
@@ -510,5 +512,60 @@ func testInheritedBindingReadsRedefiningUsageWithoutAResult(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "test::Derived::computation") {
 		t.Errorf("expected the redefining usage to be named, got: %v", err)
+	}
+}
+
+// testCalcUsageUnnamedInputOverrideWithoutAValue: an unnamed input that redefines an
+// inherited one without stating a value leaves it unbound, named as the inherited input.
+func testCalcUsageUnnamedInputOverrideWithoutAValue(t *testing.T) {
+	src := `
+		package test {
+			calc def Required {
+				in n : Integer[1];
+				out a = n + 1;
+			}
+			calc def Still :> Required { in : Integer[1]; }
+			calc c : Still;
+		}
+	`
+	idx, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, src))
+	ctx.maxSteps = 10000
+	sym := findSymbolByName(idx.DocumentRoot("<test>"), "c", ast.DefCalc)
+	if sym == nil {
+		t.Fatal("calc usage c not found")
+	}
+	value, err := ctx.calcUsageOutput(sym, "a", sym.OwnerScope, nil)
+	if err != nil || value.Kind != ValUndetermined || !strings.Contains(value.Undetermined().reason, `parameter "n"`) {
+		t.Errorf("output a of c = %s, %v; want undetermined naming the inherited input", FormatTraceValue(value), err)
+	}
+}
+
+// testCalcArgumentsOutOfSignatureOrder: positional arguments bind in signature order (KerML
+// 7.4.7.2), so ones given in another order are refused by the input's type, not bound elsewhere.
+func testCalcArgumentsOutOfSignatureOrder(t *testing.T) {
+	src := `
+		package test {
+			private import ScalarValues::*;
+			calc def F { in a : Integer; in s : String; return r : Integer = a; }
+			calc def N { in p : Integer; in b : Boolean; }
+			calc def K :> F, N { }
+			calc def M :> F, N { in x :>> a, p; }
+		}
+	`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	ctx.maxSteps = 10000
+	root := idx.DocumentRoot("<test>")
+	for _, c := range []struct {
+		calc  string
+		args  []Value
+		names string
+	}{
+		{"K", []Value{constInt(2), constBool(true), constInt(1), NewStringValue("a")}, `parameter "s"`},
+		{"M", []Value{constInt(4), constBool(true), NewStringValue("a")}, `parameter "s"`},
+	} {
+		_, err := ctx.InvokeCalc(findSymbolByName(root, c.calc, ast.DefCalc), c.args, root)
+		if !errors.Is(err, ErrTypeMismatch) || !strings.Contains(err.Error(), c.names) {
+			t.Errorf("%s out of signature order: %v; want a type mismatch naming %s", c.calc, err, c.names)
+		}
 	}
 }

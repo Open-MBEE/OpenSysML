@@ -8,19 +8,29 @@ import and result comparison.
 
 ## Install
 
-The client is built from a checkout of this repository and consumed by `ProjectReference`; it is
-not published to NuGet. It targets `net10.0` only, built with the .NET SDK the repository-root
-`global.json` pins or a later patch in the same feature band. Run `dotnet` from the repository root
-so that pin applies; `dotnet` refuses an SDK of another feature band there.
+The client is on NuGet at the core's version, and targets `net10.0` only:
 
 ```xml
 <ItemGroup>
-  <ProjectReference Include="path/to/OpenSysML/client/dotnet/src/OpenMBEE.OpenSysML/OpenMBEE.OpenSysML.csproj" />
+  <PackageReference Include="OpenMBEE.OpenSysML" Version="X.Y.Z" />
+  <PackageReference Include="OpenMBEE.OpenSysML.Service" Version="X.Y.Z" />
 </ItemGroup>
 ```
 
-Its version is the core version of the checkout, and the release of a version is the checkout of
-the core `v<version>` tag.
+`OpenMBEE.OpenSysML.Service` is optional: it copies the release's `sysml-grpc` beside the
+application, for every platform a release is built for, and the client starts it after checking
+its digest. `OpenMBEE.OpenSysML.Service.<rid>` (`linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`,
+`win-x64`) carries one platform. Without either, the client downloads and verifies the release on
+first use. `OpenMBEE.OpenSysML.Metamodel` is the standalone metamodel, and
+`dotnet tool install OpenMBEE.OpenSysML.Generate` installs the generator as `opensysml-generate`.
+
+No package carries an SMT solver: calls that solve need `z3` on `PATH`
+(`winget install Microsoft.Z3`, `brew install z3`, `apt install z3`).
+
+From a checkout, reference
+`client/dotnet/src/OpenMBEE.OpenSysML/OpenMBEE.OpenSysML.csproj` with a `ProjectReference`
+instead, built with the .NET SDK the repository-root `global.json` pins or a later patch in the
+same feature band; run `dotnet` from the repository root so that pin applies.
 
 ### Experimental
 
@@ -207,7 +217,7 @@ is a complete program, and the
 
 ## Limitations
 
-- Distributed as a checkout only: no NuGet package and no packaged `dotnet` tool.
+- The NuGet packages carry `sysml-grpc` only: not `sysml`, `sysml-lsp`, `sysml-mcp` or Z3.
 - `net10.0` only. Native AOT and trimming are not supported, and nothing is claimed for
   browsers or Blazor: a platform that cannot start a process fails a private start with
   `UnsupportedPlatformException`.

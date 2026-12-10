@@ -59,6 +59,22 @@ type executeOptions struct {
 	seed      *uint64
 	draws     string
 	clockStep float64
+	// unitSystem is ExecuteAction's alone: ExecuteStateRequest has no field for it.
+	unitSystem string
+}
+
+// InUnitSystem reports what the action computes in one unit system, as WithUnitSystem
+// does for Evaluate. Needs CapabilityUnitSystem; a state machine run takes none.
+func InUnitSystem(system string) ExecuteOption {
+	return func(o *executeOptions) { o.unitSystem = system }
+}
+
+// refuseUnitSystem refuses the option on a state machine run, whose request cannot carry it.
+func refuseUnitSystem(op, system string) error {
+	if system == "" {
+		return nil
+	}
+	return &StatusError{Code: CodeInvalidArgument, Message: op + " takes no unit system: ExecuteAction, Calculate, RunAnalysis and Evaluate report a result in one"}
 }
 
 // WithEvents posts the named signals to the object an action is performed on
@@ -197,7 +213,11 @@ func (c *client) ExecuteAction(
 	if err := c.requireTrace(ctx, options.trace, CapabilityActionTrace); err != nil {
 		return nil, err
 	}
+	if err := c.requireUnitSystem(ctx, options.unitSystem); err != nil {
+		return nil, err
+	}
 	req := &pb.ExecuteActionRequest{
+		UnitSystem:        options.unitSystem,
 		ModelHash:         hash,
 		ActionSymbolId:    actionSymbolID,
 		Schedule:          options.schedule,
@@ -269,6 +289,9 @@ func (c *client) ExecuteState(
 		opt(&options)
 	}
 	if err := refuseExploring("ExecuteState", "ExploreState", options.schedule); err != nil {
+		return nil, err
+	}
+	if err := refuseUnitSystem("ExecuteState", options.unitSystem); err != nil {
 		return nil, err
 	}
 	hash, done, err := c.call(model)

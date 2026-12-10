@@ -77,14 +77,31 @@ func modifierPrefixed(kw string, isAbstract, isVariation bool) string {
 // NotationKeyword is the kind keyword a notation names after its modifiers and user-defined
 // keywords: `part def` of `abstract #command part def`, `ref part` of `variant ref part`.
 func NotationKeyword(notation string) string {
-	kw, rest, _ := strings.Cut(notation, " ")
+	kw, rest := cutNotationWord(notation)
 	for rest != "" && (kw == "abstract" || kw == "variation" || kw == "variant" || strings.HasPrefix(kw, "#")) {
-		kw, rest, _ = strings.Cut(rest, " ")
+		kw, rest = cutNotationWord(rest)
 	}
 	if rest == "" {
 		return kw
 	}
 	return kw + " " + rest
+}
+
+// cutNotationWord cuts a notation at the space after its first word. A user-defined keyword
+// is one word whatever its name holds: `#'Safety Level'`.
+func cutNotationWord(notation string) (word, rest string) {
+	quoted := false
+	for i := 0; i < len(notation); i++ {
+		switch c := notation[i]; {
+		case quoted && c == '\\':
+			i++
+		case c == '\'' && (quoted || notation[0] == '#'):
+			quoted = !quoted
+		case c == ' ' && !quoted:
+			return notation[:i], notation[i+1:]
+		}
+	}
+	return notation, ""
 }
 
 // writtenKeyword prefers the keyword a declaration was written with, since

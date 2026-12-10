@@ -77,6 +77,11 @@ func (e *StateExecutor) setSimpleState(state *ast.StateNode) {
 type StateExecutor struct {
 	ctx          *Context
 	stateMachine *symbols.Symbol
+	// asserted are the constraints the machine asserts of its performance, once
+	// listed; stateAsserted those each of its states asserts.
+	asserted      []Asserted
+	assertedKnown bool
+	stateAsserted map[*ast.StateNode][]Asserted
 	// self is the object performing the machine: its connections route what the
 	// machine sends, and its selections decide which variant's connection does.
 	self *Instance
@@ -4023,6 +4028,9 @@ func (e *StateExecutor) runCounting(atCurrentTime, single bool, progress *duePro
 	wasRunning := e.inRun
 	e.inRun = true
 	defer func() { e.inRun = wasRunning }()
+	if err := e.settledViolation(); err != nil {
+		return false, err
+	}
 
 	// Suspension is derived at quiescence, so re-running is allowed: a run that
 	// finds nothing to do suspends again.
@@ -4037,6 +4045,9 @@ func (e *StateExecutor) runCounting(atCurrentTime, single bool, progress *duePro
 		}
 		if stepped {
 			moved = true
+			if err := e.settledViolation(); err != nil {
+				return moved, err
+			}
 			progress.unsettle()
 			if e.callReleased() {
 				return moved, nil
@@ -5622,6 +5633,11 @@ func (e *StateExecutor) initialize() (err error) {
 	defer e.completedWhole(&err)
 	defer e.unfireOnError(len(e.fired), &err)
 	defer e.counting(&dueProgress{})()
+	defer func() {
+		if err == nil {
+			err = e.startedViolation()
+		}
+	}()
 	e.ctx.beginPerformanceLife(e.occurrence, e.ctx.newActivation())
 	e.clearJoinArrivals()
 	e.resetEntering()

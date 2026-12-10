@@ -1,0 +1,1 @@
+- `%import-diagram` in the REPL and the Jupyter kernel imports into a session whose submissions were each typed on one line: an edit to one submission and an edit to the next, such as a part drawn with `structure` and its placement in the view, or a rename and a move, were refused with "the import changed the session outside the declarations it edits".

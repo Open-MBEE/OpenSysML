@@ -52,6 +52,8 @@ type refCollector struct {
 	// head is set while a head relationship of a declaration with a scope of
 	// its own is walked (Reference.Head).
 	head *HeadRelationship
+	// chained holds the targets of the `chains` clauses before the one being walked.
+	chained []ast.Node
 }
 
 // push records a reference, marking it as a filter condition's own name when one
@@ -61,6 +63,7 @@ func (c *refCollector) push(ref Reference) {
 	ref.Member = c.member
 	ref.Within = c.within
 	ref.Head = c.head
+	ref.Chained = c.chained
 	// The outermost chain member is the name decided on.
 	if ref.Head != nil && ref.Head.Member == ref.QN {
 		ref.Head = &HeadRelationship{Scope: ref.Head.Scope, Kind: ref.Head.Kind, Lead: ref.Head.Lead}
@@ -196,6 +199,7 @@ func (c *refCollector) resolveDecl(scope *symbols.Scope, decl ast.Node) {
 	prev := c.member
 	c.member = decl
 	defer func() { c.member = prev }()
+	c.prefixes(scope, decl, ast.ActionNodePrefixes(decl))
 	switch {
 	case c.namespaceDecl(scope, decl):
 	case c.typeDecl(scope, decl):
@@ -363,10 +367,10 @@ func (c *refCollector) usage(scope *symbols.Scope, d *ast.Usage) {
 	if d.FlowEnds != nil {
 		c.expr(scope, d.FlowEnds.From)
 		c.expr(scope, d.FlowEnds.To)
-		// A declared payload (`of name : Type`) names a member of the flow
-		// itself, not an element of the enclosing scope.
+		// The flow owns its payload, so what the payload names is looked up
+		// from the flow: its own and inherited features before the enclosing scope.
 		payloadScope := scope
-		if d.FlowEnds.PayloadDecl != nil && child != nil {
+		if child != nil {
 			payloadScope = child
 		}
 		c.expr(payloadScope, d.FlowEnds.Payload)
@@ -580,6 +584,7 @@ func (c *refCollector) headerRelationships(scope, header *symbols.Scope, decl as
 	}
 	prev := c.head
 	defer func() { c.head = prev }()
+	var chained []ast.Node
 	for _, rel := range rels {
 		if rel == nil {
 			continue
@@ -599,8 +604,26 @@ func (c *refCollector) headerRelationships(scope, header *symbols.Scope, decl as
 		default:
 			c.head = nil
 		}
+		if rel.Kind == ast.RelChains && rel.Target != nil {
+			c.chainsClause(scope, rel, &chained)
+			continue
+		}
 		c.relationships(scope, decl, []*ast.Relationship{rel})
 	}
+}
+
+// chainsClause collects a `chains` clause's target, whose names open in the feature the
+// clauses before it chain last (resolveChainsClause).
+func (c *refCollector) chainsClause(scope *symbols.Scope, rel *ast.Relationship, before *[]ast.Node) {
+	target := rel.Target
+	if fr, ok := target.(*ast.FeatureReference); ok {
+		target = fr.Name
+	}
+	prev := c.chained
+	c.chained = *before
+	c.target(scope, target)
+	c.chained = prev
+	*before = append((*before)[:len(*before):len(*before)], target)
 }
 
 // relationships collects the targets of typings, specializations, subsettings
@@ -608,8 +631,13 @@ func (c *refCollector) headerRelationships(scope, header *symbols.Scope, decl as
 // subsetting records decl as the referrer, so it resolves past decl's own
 // binding of the name it references.
 func (c *refCollector) relationships(scope *symbols.Scope, decl ast.Node, rels []*ast.Relationship) {
+	var chained []ast.Node
 	for _, rel := range rels {
 		if rel == nil {
+			continue
+		}
+		if rel.Kind == ast.RelChains && rel.Target != nil {
+			c.chainsClause(scope, rel, &chained)
 			continue
 		}
 		if rel.Kind.ReferenceSubsets() && rel.Target != nil {
@@ -834,7 +862,12 @@ func (c *refCollector) expr(scope *symbols.Scope, e ast.Node) {
 		// The same scope the resolver uses, so a reference to a parameter or a
 		// body declaration and its declaration denote one symbol.
 		inner := symbols.BodyExprScope(scope, v)
-		c.withinBody(func() { c.walkMembers(inner, v.Members) })
+		c.withinBody(func() {
+			for i := range v.Params {
+				c.walkMembers(symbols.BodyParamScope(inner, &v.Params[i]), v.Params[i].Members)
+			}
+			c.walkMembers(inner, v.Members)
+		})
 		c.expr(inner, v.Result)
 	case *ast.SequenceExpr:
 		for _, el := range v.Elements {

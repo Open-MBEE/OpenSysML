@@ -8,7 +8,7 @@ package Behave {
             action step1;
             then action step2;
         }
-        perform action charge : Behave::Rover::Charge;
+        perform action charge : Charge;
         state def Mission {
             entry;
             then idle;

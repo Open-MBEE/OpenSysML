@@ -15,6 +15,9 @@ against `SHA256SUMS.txt` and installs `sysml` and `sysml-lsp`. The
 release or the nightly, `sysml-grpc` or `sysml-mcp` as well (`--tools sysml,sysml-lsp,sysml-mcp`,
 or `--tools all`), another directory.
 
+To install only the CLI and REPL (`sysml`) or only the language server (`sysml-lsp`), see
+[installing a single tool](guide/01-install.md#with-the-install-script).
+
 ```bash
 curl -fsSL https://opensysml.org/install.sh | sh        # Linux and macOS
 ```
@@ -119,9 +122,10 @@ For signature verification with cosign, see the [install guide](guide/01-install
   [Go client](reference/api.md).
 - **Java:** `org.openmbee:opensysml` on Maven Central at the core's version; for unreleased changes build from a checkout with
   `make build && mvn -f client/java/pom.xml install` ([Java client](reference/java-api.md)).
-- **.NET:** not published to NuGet; reference
-  `client/dotnet/src/OpenMBEE.OpenSysML/OpenMBEE.OpenSysML.csproj` from a checkout with a
-  `ProjectReference` ([.NET client](clients/dotnet.md)).
+- **.NET:** [`OpenMBEE.OpenSysML` on NuGet](https://www.nuget.org/packages/OpenMBEE.OpenSysML) —
+  `dotnet add package OpenMBEE.OpenSysML`, at the core's version; add
+  `OpenMBEE.OpenSysML.Service` to carry `sysml-grpc` with the application
+  ([.NET client](clients/dotnet.md)).
 - **Julia:** not in the General registry; develop from a checkout with
   `Pkg.develop(path="client/julia/OpenSysML")` ([Julia client](reference/julia-api.md)).
 - **MATLAB:** source files; add `client/matlab` to the MATLAB path

@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 
 	"go.lsp.dev/jsonrpc2"
 	"go.lsp.dev/protocol"
@@ -31,6 +30,9 @@ type ImportDiagramParams struct {
 	Inline bool `json:"inline,omitempty"`
 	// DryRun answers the edits without the client being asked to apply them.
 	DryRun bool `json:"dryRun,omitempty"`
+	// Structure lets the file author the model: shapes and lines drawn in draw.io are declared and
+	// elements whose cells were deleted are deleted, where the default reports them and leaves the model alone.
+	Structure bool `json:"structure,omitempty"`
 }
 
 // ImportDiagramEdit is one edit the import plans: the annotation kind, the
@@ -87,13 +89,17 @@ func (s *Server) ImportDiagram(params *ImportDiagramParams) (*ImportDiagramResul
 		return nil, fmt.Errorf("%s: path and content are alternatives; give one", jsonrpc2.ErrInvalidParams)
 	case params.Path != "":
 		var err error
-		if data, err = os.ReadFile(params.Path); err != nil {
+		if data, err = view.LoadDrawio(params.Path); err != nil {
 			return nil, err
 		}
 	case params.Content == "":
 		return nil, fmt.Errorf("%s: the draw.io file is required, by path or content", jsonrpc2.ErrInvalidParams)
 	}
-	file, err := view.ReadDrawio(data, params.View)
+	readFile := view.ReadDrawio
+	if params.Structure {
+		readFile = view.ReadDrawioAuthoring
+	}
+	file, err := readFile(data, params.View)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +116,11 @@ func (s *Server) ImportDiagram(params *ImportDiagramParams) (*ImportDiagramResul
 	}); err != nil {
 		return nil, err
 	}
-	imp, err := rendering.ImportDrawio(file, view.Options{Links: view.Links{Sites: snapshot.Sites()}})
+	read := rendering.ImportDrawio
+	if params.Structure {
+		read = rendering.AuthorDrawio
+	}
+	imp, err := read(file, view.Options{Links: view.Links{Sites: snapshot.Sites()}})
 	if err != nil {
 		return nil, err
 	}
@@ -127,10 +137,13 @@ func (s *Server) ImportDiagram(params *ImportDiagramParams) (*ImportDiagramResul
 	for _, cell := range imp.Unknown {
 		out.Unknown = append(out.Unknown, cell.ID)
 	}
+	for _, e := range imp.Structure {
+		out.Edits = append(out.Edits, ImportDiagramEdit{Kind: e.Kind.String(), Target: e.String(), Cell: e.Cell})
+	}
 	for _, e := range imp.Edits {
 		out.Edits = append(out.Edits, ImportDiagramEdit{Kind: e.Kind.String(), Target: importTarget(e), NewName: e.NewName, Label: e.Label, Cell: e.Cell})
 	}
-	if len(imp.Edits) == 0 {
+	if imp.Planned() == 0 {
 		return out, nil
 	}
 	if !ok {

@@ -43,7 +43,8 @@ func (m *Model) sendPartsOf(sym *symbols.Symbol) *sendParts {
 	parts := &sendParts{}
 	var arguments [3]ast.Node
 	var written [3]bool
-	arguments[sendPayload], written[sendPayload] = send.Message, true
+	// A head stating neither a message nor a `via` or `to` owns no payload parameter (SysML.xtext SendNode).
+	arguments[sendPayload], written[sendPayload] = send.Message, send.Message != nil || send.Target != nil
 	switch {
 	case send.IsVia:
 		arguments[sendSender], written[sendSender] = send.Target, true

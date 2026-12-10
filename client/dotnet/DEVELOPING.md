@@ -358,13 +358,15 @@ the core version it is released with. `python3 client/python/scripts/check_versi
 the Python client's version. It also names the release a private service is downloaded from
 when none is asked for: `v` and that version.
 
-Nothing publishes the client: its release is the checkout of the core `v<version>` tag. On the
+The core `v<version>` tag publishes the client, the metamodel, the generator and the release's
+`sysml-grpc` binaries to nuget.org (`.github/workflows/release-nuget.yml`, which packs with
+`scripts/pack-nuget.py`). On the
 release branch, `python3 client/dotnet/scripts/dotnet-gates.py promote-api` moves every entry of
 `PublicAPI.Unshipped.txt` into `PublicAPI.Shipped.txt`, and the release workflow refuses a tag
 whose public API is still unshipped (`promote-api --check`) or whose `Version` is not the tag's.
 While the two assemblies are experimental, a promotion records what a release had without
 promising it to the next.
-[Releasing OpenSysML](../../docs/project/releasing.md#releasing-the-net-client-as-the-tags-checkout)
+[Releasing OpenSysML](../../docs/project/releasing.md#releasing-the-net-client-to-nuget)
 describes the procedure.
 
 `src/OpenMBEE.OpenSysML/release-digests.json` is a copy of
