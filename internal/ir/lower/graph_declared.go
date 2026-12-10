@@ -287,6 +287,53 @@ func (d Declare) Declared() ast.Node { return d.Node }
 // Declared is the calc usage the block declares.
 func (d DeclareUsage) Declared() *ast.Usage { return d.Node }
 
+// DeclareOf is the declaration of a feature a reader meets in a body it walks itself:
+// usage under name, with its value as written, resolving in scope.
+func DeclareOf(name string, usage *ast.Usage, scope *symbols.Scope) Declare {
+	return Declare{Name: name, Value: usage.Value, Node: usage, Scope: scope}
+}
+
+// Declared is the loop as written.
+func (l Loop) Declared() ast.Node { return l.Node }
+
+// Declared is the conditional as written.
+func (i If) Declared() ast.Node { return i.Node }
+
+// Declared is the send as written.
+func (s Send) Declared() ast.Node { return s.Node }
+
+// Declared is the assignment as written.
+func (a Assign) Declared() ast.Node { return a.Node }
+
+// Declared is the performed step as written.
+func (e Effect) Declared() ast.Node { return e.Node }
+
+// Declared is the statement no executor runs, as written.
+func (u Unsupported) Declared() ast.Node { return u.Node }
+
+// Declared is the assertion as written, nil for one lowering supplied.
+func (a Assert) Declared() *ast.Usage { return a.Node }
+
+// StatesMultiplicity reports whether the behavior states how many times it is performed.
+func (b StateBehavior) StatesMultiplicity() bool { return b.Multiplicity != nil }
+
+// Pin reports whether the feature is a parameter: it states a direction or is the result.
+func (f Feature) Pin() bool { return f.Direction != ast.DirNone || f.IsResult }
+
+// InOut reports whether the feature is an `inout` parameter.
+func (f Feature) InOut() bool { return f.Direction == ast.DirInOut }
+
+// DirectionWord is the direction as the notation writes it, empty for none.
+func (f Feature) DirectionWord() string {
+	if f.Direction == ast.DirNone {
+		return ""
+	}
+	return f.Direction.String()
+}
+
+// Indexed reports whether the end selects one element of its feature.
+func (e ConnectionEnd) Indexed() bool { return e.Index != nil }
+
 // ConditionSyntax is the conditional's condition as written.
 func (i If) ConditionSyntax() ast.Node { return i.Condition }
 

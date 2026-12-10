@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 const declaredSource = `
@@ -149,6 +150,19 @@ func TestActionRecordsAnswerForTheirDeclarations(t *testing.T) {
 		t.Errorf("if condition written %q", got)
 	}
 
+	if assign.Declared() != assign.Node || send.Declared() != send.Node || loop.Declared() != loop.Node || branch.Declared() != branch.Node {
+		t.Error("a statement's Declared is not the statement as written")
+	}
+	for _, stmt := range []interface{ Declared() ast.Node }{assign, send, loop, branch} {
+		if stmt.Declared() == nil {
+			t.Errorf("%T lowered from the source answers for no declaration", stmt)
+		}
+	}
+	if (Assign{}).Declared() != nil || (Send{}).Declared() != nil || (Loop{}).Declared() != nil || (If{}).Declared() != nil ||
+		(Effect{}).Declared() != nil || (Unsupported{}).Declared() != nil || (Assert{}).Declared() != nil {
+		t.Error("a statement lowering supplied answers for a declaration")
+	}
+
 	if (Return{}).ValueAt() != (Extent{}) || (Return{}).Syntax() != nil || (Effect{}).TargetAt() != (Extent{}) || (Assert{}).At() != (Extent{}) {
 		t.Error("a statement lowering supplied says where it was written")
 	}
@@ -180,8 +194,34 @@ func TestFeatureAnswersForItsValue(t *testing.T) {
 	if name, ok := fixed.ValueName(); !fixed.Bound() || ok || name != "" || fixed.ValueLiteral() != "3" {
 		t.Errorf("fixed: Bound %v, ValueName %q, %v, ValueLiteral %q", fixed.Bound(), name, ok, fixed.ValueLiteral())
 	}
+	if !amount.Pin() || amount.InOut() || amount.Output() || amount.DirectionWord() != "in" {
+		t.Errorf("amount: Pin %v, InOut %v, Output %v, DirectionWord %q; want an in parameter",
+			amount.Pin(), amount.InOut(), amount.Output(), amount.DirectionWord())
+	}
+	if plain := (Feature{}); plain.Pin() || plain.InOut() || plain.DirectionWord() != "" {
+		t.Errorf("a feature of no direction: Pin %v, InOut %v, DirectionWord %q", plain.Pin(), plain.InOut(), plain.DirectionWord())
+	}
+	if both := (Feature{Direction: ast.DirInOut}); !both.Pin() || !both.InOut() || both.DirectionWord() != "inout" {
+		t.Errorf("an inout feature: Pin %v, InOut %v, DirectionWord %q", both.Pin(), both.InOut(), both.DirectionWord())
+	}
+	if result := (Feature{IsResult: true}); !result.Pin() || !result.Output() || result.DirectionWord() != "" {
+		t.Errorf("a result: Pin %v, Output %v, DirectionWord %q", result.Pin(), result.Output(), result.DirectionWord())
+	}
 	if _, ok := open.ValueName(); open.Bound() || ok || open.ValueLiteral() != "" || open.ValueAt() != (Extent{}) {
 		t.Errorf("open: Bound %v, ValueAt %+v; want no value", open.Bound(), open.ValueAt())
+	}
+}
+
+// TestRecordsAnswerWithoutAGraph pins what a behavior says of its multiplicity and
+// the declaration a reader builds for a feature of a body it walks itself.
+func TestRecordsAnswerWithoutAGraph(t *testing.T) {
+	if (StateBehavior{}).StatesMultiplicity() || !(StateBehavior{Multiplicity: &ast.Multiplicity{}}).StatesMultiplicity() {
+		t.Error("StatesMultiplicity does not follow the multiplicity the behavior declares")
+	}
+	usage := &ast.Usage{Value: &ast.LiteralBool{}}
+	declare := DeclareOf("x", usage, nil)
+	if declare.Name != "x" || declare.Declared() != ast.Node(usage) || declare.Syntax() != usage.Value {
+		t.Errorf("DeclareOf = %+v, want x declared by the usage with its value", declare)
 	}
 }
 

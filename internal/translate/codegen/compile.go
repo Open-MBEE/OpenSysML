@@ -1063,13 +1063,13 @@ func (fc *funcCompiler) inferredBinding(s lower.Declare, u *ast.Usage, v Expr, m
 }
 
 func (fc *funcCompiler) compileLoop(s lower.Loop) (Stmt, error) {
-	if s.Kind == ast.LoopFor {
+	if s.For() {
 		return fc.compileForEach(s)
 	}
 	// `loop { … } until c` keeps its post-condition in Condition; a `while`
 	// loop's optional `until` clause is in Until (see lower.Loop).
 	cond, until := s.ConditionSyntax(), s.UntilSyntax()
-	if s.Kind == ast.LoopUntil {
+	if s.PostTested() {
 		cond, until = nil, s.ConditionSyntax()
 	}
 	if cond == nil && until == nil {
