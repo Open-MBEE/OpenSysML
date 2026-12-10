@@ -108,7 +108,7 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 		action def Act { action x; action y :> x; }
 		individual part def I; individual occurrence def J;
 		metadata def tagged :> Metaobjects::SemanticMetadata { :>> baseType = A meta SysML::PartDefinition; }
-		#tagged individual part def TI; #tagged part def TN;
+		#tagged individual part def TI; #tagged part def TN; #tagged part def TW :> A; #tagged part def TB :> B;
 		action act; part fam { variation action choice { variant act; } }
 		variation part def VD { variant top; }
 		occurrence def Occ { snapshot occurrence shot; }
@@ -134,8 +134,12 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 		{"P::O::viaSibling", nil},
 		{"P::O::viaChain", nil},
 		{"P::Act::y", nil},
+		// checkMetadataFeatureSemanticSpecialization: the baseType of the keyword is an implied general.
 		{"P::TI", []string{"Occurrences::Life", "P::A"}},
 		{"P::TN", []string{"P::A"}},
+		// A base the declaration writes, or a subtype of it, is not implied a second time.
+		{"P::TW", nil},
+		{"P::TB", nil},
 		{"P::I", []string{"Parts::Part", "Occurrences::Life"}},
 		// A bare `variant x;` is a ReferenceUsage of no kind, and its ReferenceSubsetting an ownedSpecialization.
 		{"P::fam::choice::act", []string{"P::fam::choice"}},

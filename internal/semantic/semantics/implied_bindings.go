@@ -141,6 +141,13 @@ func (m *Model) impliedBindingsOf(owner *symbols.Symbol) []*impliedBinding {
 		binding.owned = true
 		binding.related[1] = m.heldChain(binding.ends[1], []*symbols.Symbol{invocation, parameter})
 	}
+	if subject := m.unboundSatisfactionSubject(owner); subject != nil {
+		// checkSatisfyRequirementUsageBindingConnector: a satisfaction naming no satisfying feature binds
+		// its subject to Base::things::that, the featuring instance (SysML 8.4.17.3).
+		if that := m.thingsThat(); that != nil {
+			bind(ImpliedConstraint{Specification: SysML, Name: "checkSatisfyRequirementUsageBindingConnector"}, subject, that).owned = true
+		}
+	}
 	if !m.resolver.Leave() {
 		return out
 	}
@@ -210,6 +217,77 @@ func (m *Model) inheritedReceiver(action *symbols.Symbol) *symbols.Symbol {
 		}
 	}
 	return nil
+}
+
+// unboundSatisfactionSubject returns the subject parameter of a satisfy usage when nothing binds it, as a
+// `by` or a valued subject member would under checkFeatureValueBindingConnector or a `bind` of its body to another feature; nil otherwise.
+func (m *Model) unboundSatisfactionSubject(owner *symbols.Symbol) *symbols.Symbol {
+	if _, ok := SatisfyEndsOf(owner); !ok {
+		return nil
+	}
+	subject := m.SubjectParameterOf(owner)
+	if subject == nil {
+		return nil
+	}
+	if owned, _ := m.SubjectsOf(owner); slices.Contains(owned, subject) {
+		if value, _ := m.boundValue(subject); value != nil {
+			return nil
+		}
+	}
+	if m.bindsInBody(owner, subject) {
+		return nil
+	}
+	return subject
+}
+
+// bindsInBody reports whether a binding connector written in owner's body binds feature to another feature.
+func (m *Model) bindsInBody(owner, feature *symbols.Symbol) bool {
+	for _, related := range m.bodyBindingsOf(owner, feature) {
+		if slices.ContainsFunc(related, func(end *symbols.Symbol) bool { return !symbols.SameElement(end, feature) }) {
+			return true
+		}
+	}
+	return false
+}
+
+// firstBodyBindingOf returns the feature the other end of the first binding of feature in owner's body refers to
+// (the one a chain ends at, as `by` reports it), nil when it refers to none; bound is false when none is written.
+func (m *Model) firstBodyBindingOf(owner, feature *symbols.Symbol) (other *symbols.Symbol, bound bool) {
+	for _, related := range m.bodyBindingsOf(owner, feature) {
+		for _, end := range related {
+			if symbols.SameElement(end, feature) {
+				continue
+			}
+			if chained := m.chainingFeaturesOf(end); len(chained) > 0 {
+				return chained[len(chained)-1], true
+			}
+			return end, true
+		}
+		return nil, true
+	}
+	return nil, false
+}
+
+// bodyBindingsOf returns the features each binding connector written in owner's body relates, for those
+// with feature at an end, in body order; an end written as `a.b` is its chain, so it never is feature.
+func (m *Model) bodyBindingsOf(owner, feature *symbols.Symbol) [][]*symbols.Symbol {
+	var out [][]*symbols.Symbol
+	for _, member := range m.ownedElementsOf(owner) {
+		if usage, ok := member.Decl.(*ast.Usage); !ok || usage.Kind != ast.UsageBinding {
+			continue
+		}
+		related := slices.DeleteFunc(m.ConnectorRelatedFeaturesByEnd(member), func(end *symbols.Symbol) bool { return end == nil })
+		if slices.ContainsFunc(related, func(end *symbols.Symbol) bool { return symbols.SameElement(end, feature) }) {
+			out = append(out, related)
+		}
+	}
+	return out
+}
+
+// thingsThat is Base::things::that, the instance featuring a thing.
+func (m *Model) thingsThat() *symbols.Symbol {
+	that, _ := m.LookupMember(m.libSymbol(baseThingsFQN), "that")
+	return that
 }
 
 // boundValue returns the value expression a feature is bound to and that value's result parameter;

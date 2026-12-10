@@ -5,17 +5,17 @@
     "pilotLibraryElements": 330,
     "elements": {
       "matched": 13300,
-      "oursOnly": 2187,
+      "oursOnly": 2188,
       "pilotOnly": 0,
       "pilotOnlyImplied": 0,
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 212018,
-      "presentDifferent": 32817,
+      "presentEqual": 212016,
+      "presentDifferent": 32819,
       "oursMissing": 3931,
-      "pilotMissing": 12171,
-      "absentBoth": 210944,
+      "pilotMissing": 12175,
+      "absentBoth": 210940,
       "indeterminate": 8345,
       "pilotNondeterministic": 42
     },
@@ -30,7 +30,7 @@
       "pilot": 12
     },
     "unkeyableElements": {
-      "ours": 13411,
+      "ours": 13424,
       "pilot": 14103
     }
   },
@@ -5967,19 +5967,19 @@
     "SatisfyRequirementUsage.ownedAnnotation": [0,0,0,0,3,0,0],
     "SatisfyRequirementUsage.ownedDifferencing": [0,0,0,0,3,0,0],
     "SatisfyRequirementUsage.ownedDisjoining": [0,0,0,0,3,0,0],
-    "SatisfyRequirementUsage.ownedElement": [3,0,0,0,0,0,0],
+    "SatisfyRequirementUsage.ownedElement": [2,1,0,0,0,0,0],
     "SatisfyRequirementUsage.ownedEndFeature": [0,0,0,0,3,0,0],
-    "SatisfyRequirementUsage.ownedFeature": [0,2,0,0,1,0,0],
+    "SatisfyRequirementUsage.ownedFeature": [0,2,0,1,0,0,0],
     "SatisfyRequirementUsage.ownedFeatureChaining": [0,0,0,0,3,0,0],
     "SatisfyRequirementUsage.ownedFeatureInverting": [0,0,0,0,3,0,0],
-    "SatisfyRequirementUsage.ownedFeatureMembership": [0,2,0,0,1,0,0],
+    "SatisfyRequirementUsage.ownedFeatureMembership": [0,2,0,1,0,0,0],
     "SatisfyRequirementUsage.ownedImport": [0,0,0,0,3,0,0],
     "SatisfyRequirementUsage.ownedIntersecting": [0,0,0,0,3,0,0],
-    "SatisfyRequirementUsage.ownedMember": [2,0,0,0,1,0,0],
-    "SatisfyRequirementUsage.ownedMembership": [2,0,0,0,1,0,0],
+    "SatisfyRequirementUsage.ownedMember": [2,0,0,1,0,0,0],
+    "SatisfyRequirementUsage.ownedMembership": [2,0,0,1,0,0,0],
     "SatisfyRequirementUsage.ownedRedefinition": [0,0,0,0,3,0,0],
     "SatisfyRequirementUsage.ownedReferenceSubsetting": [2,0,0,0,0,0,0],
-    "SatisfyRequirementUsage.ownedRelationship": [3,0,0,0,0,0,0],
+    "SatisfyRequirementUsage.ownedRelationship": [2,1,0,0,0,0,0],
     "SatisfyRequirementUsage.ownedSpecialization": [3,0,0,0,0,0,0],
     "SatisfyRequirementUsage.ownedSubsetting": [3,0,0,0,0,0,0],
     "SatisfyRequirementUsage.ownedTypeFeaturing": [3,0,0,0,0,0,0],

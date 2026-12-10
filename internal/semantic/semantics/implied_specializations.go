@@ -30,6 +30,14 @@ func (m *Model) ImpliedSpecializations(sym *symbols.Symbol) []*symbols.Symbol {
 		}
 	}
 	add(m.impliedFeatureGenerals(sym))
+	// checkMetadataFeatureSemanticSpecialization: what the semantic metadata annotating sym makes it specialize.
+	// A base the declaration also writes is that written specialization, not a second one.
+	if sym.Decl != nil {
+		written := m.writtenGenerals(sym)
+		add(slices.DeleteFunc(slices.Clone(m.semanticMetadataBases(sym)), func(base *symbols.Symbol) bool {
+			return containsElement(written, base)
+		}))
+	}
 	// The chain a value or a chain expression's result is reached through stands for the feature it ends at.
 	if chain := m.impliedSubsettedChain(sym); chain != nil {
 		ends := m.DirectSupertypes(chain)
@@ -46,8 +54,6 @@ func (m *Model) ImpliedSpecializations(sym *symbols.Symbol) []*symbols.Symbol {
 	if source := m.impliedSuccessionSourceEnd(sym); source != nil {
 		candidates = append(candidates, source)
 	}
-	// checkMetadataFeatureSemanticSpecialization: the baseType of the semantic metadata annotating sym.
-	add(m.semanticMetadataBases(sym))
 	// An ownedSpecialization with the same general leaves the implied one out (KerML 8.4.2 rule 1).
 	stated := m.statedGenerals(sym)
 	candidates = slices.DeleteFunc(candidates, func(general *symbols.Symbol) bool { return slices.Contains(stated, general) })
