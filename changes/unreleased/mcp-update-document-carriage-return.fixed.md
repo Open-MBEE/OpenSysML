@@ -1,0 +1,1 @@
+- **`sysml-mcp` replaces a held buffer that ends in a bare carriage return whole.** `update_document` over a buffer whose last byte was a lone `\r` replaced everything but that byte, so the new text was analyzed with a stray `\r` at its end; `check_text` put such a buffer back with the byte doubled. The replacement is now the whole document whatever its line endings.

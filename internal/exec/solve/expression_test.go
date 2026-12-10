@@ -22,8 +22,8 @@ func actionBody(t *testing.T, src, name string) (*Translator, *lower.ActionGraph
 		t.Fatalf("lower %s: %v", name, err)
 	}
 	var body []lower.Statement
-	for _, node := range graph.Nodes {
-		body = append(body, graph.Bodies[node]...)
+	for _, id := range graph.NodeIDs() {
+		body = append(body, graph.BodyOf(id)...)
 	}
 	x, err := NewTranslator(ctx, Subject{Kind: "action", Name: name, Symbol: sym})
 	if err != nil {

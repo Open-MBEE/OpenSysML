@@ -996,8 +996,8 @@ func (r *Renderer) flowNodes(subject actionSubject, graph *lower.ActionGraph, fr
 				break
 			}
 			section := r.bodySection(body, ids)
-			if section.ElementID = r.declarationID(body.block.Node); body.kind == loopBodyKind {
-				section.ElementID = r.loopBodyID(body.block.Node)
+			if section.ElementID = r.declarationID(body.block.Declared()); body.kind == loopBodyKind {
+				section.ElementID = r.loopBodyID(body.block.Declared())
 			}
 			child.Children = append(child.Children, section)
 			bodySubject := actionSubject{decl: body.block.Declared(), kind: section.Kind, name: child.Name, scope: body.block.Scope,
@@ -1259,11 +1259,11 @@ func edgeName(name string, synthesized bool) string {
 func actionPorts(id string, features []lower.Feature, doc string) []Port {
 	var ports []Port
 	for _, feature := range features {
-		if feature.Direction == ast.DirNone && !feature.IsResult {
+		if !feature.Pin() {
 			continue
 		}
 		ports = append(ports, Port{ID: portID(id, len(ports)), Parameter: true, Name: nameText(feature.Name),
-			Direction: portDirection(feature), Origin: nodeOrigin(doc, feature.Declared())})
+			Direction: portDirection(feature.InOut(), feature.Output()), Origin: nodeOrigin(doc, feature.Declared())})
 	}
 	return ports
 }
@@ -1299,7 +1299,7 @@ func (r *Renderer) inheritedPorts(elem *symbols.Symbol, node ast.Node, id string
 			continue
 		}
 		ports = append(ports, Port{ID: portID(id, len(ports)), Parameter: true, Name: name, Inherited: true,
-			Direction: portDirection(lower.Feature{Direction: usage.Direction, IsResult: usage.IsResult}), Origin: member.Origin()})
+			Direction: portDirection(usage.Direction == ast.DirInOut, usage.Direction == ast.DirOut || usage.IsResult), Origin: member.Origin()})
 	}
 	return ports
 }
@@ -1315,11 +1315,11 @@ func portID(node string, i int) string {
 }
 
 // portDirection is which way a pin's values flow: a result is an output.
-func portDirection(feature lower.Feature) PortDirection {
+func portDirection(inout, output bool) PortDirection {
 	switch {
-	case feature.Direction == ast.DirInOut:
+	case inout:
 		return PortInOut
-	case feature.Output():
+	case output:
 		return PortOut
 	}
 	return PortIn
@@ -1428,7 +1428,7 @@ func (r *Renderer) valueSpecification(doc string, features []lower.Feature) stri
 	var output *lower.Feature
 	for i := range features {
 		feature := &features[i]
-		if feature.Direction == ast.DirNone && !feature.IsResult {
+		if !feature.Pin() {
 			continue
 		}
 		if !feature.Output() || output != nil {
