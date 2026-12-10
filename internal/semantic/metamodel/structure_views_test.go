@@ -18,6 +18,7 @@ func TestSymbolStructureServesViewAndViewpointProperties(t *testing.T) {
 		part def Seat;
 		package Inner { part def Pedal { @Safety; } }
 	}
+	metadata Safety about Model::Seat;
 	concern def Clarity { stakeholder who : Stakeholder; }
 	concern def Sharper :> Clarity;
 	concern clear : Sharper { stakeholder reader : Stakeholder; }
@@ -35,6 +36,8 @@ func TestSymbolStructureServesViewAndViewpointProperties(t *testing.T) {
 		render shared;
 	}
 	view def Bare;
+	part notARendering;
+	view def Odd { render notARendering; }
 	view vw : VD {
 		expose Model::*;
 		viewpoint also : VPD;
@@ -73,18 +76,20 @@ func TestSymbolStructureServesViewAndViewpointProperties(t *testing.T) {
 		{"VD", "ViewDefinition", "satisfiedViewpoint", "[V::VD::sat]"},
 		{"VD", "ViewDefinition", "view", "[V::VD::sub Views::View::self Views::View::subviews]"},
 		{"VD", "ViewDefinition", "viewCondition", "[<OperatorExpression>]"},
-		// ViewRenderingMembership::referencedRendering serves the owned RenderingUsage,
-		// which `render shared;` names after the rendering it subsets.
-		{"VD", "ViewDefinition", "viewRendering", "V::VD::shared"},
+		// `render shared;` owns a RenderingUsage that references V::shared, which is
+		// the referencedRendering (SysML 8.3.26.10).
+		{"VD", "ViewDefinition", "viewRendering", "V::shared"},
+		{"Odd", "ViewDefinition", "viewRendering", "null"},
 		{"Bare", "ViewDefinition", "satisfiedViewpoint", "[]"},
 		{"Bare", "ViewDefinition", "viewCondition", "[]"},
 		{"Bare", "ViewDefinition", "viewRendering", "null"},
 		{"vw", "ViewUsage", "satisfiedViewpoint", "[V::vw::also]"},
 		{"vw", "ViewUsage", "viewCondition", "[]"},
 		{"vw", "ViewUsage", "viewRendering", "V::vw::own"},
-		// The definition's filter is an inherited viewCondition of includeAsExposed.
+		// The definition's filter is an inherited viewCondition of includeAsExposed, which reads the
+		// exposed element's ownedAnnotation: metadata stated `about` Seat does not admit it.
 		{"vw", "ViewUsage", "exposedElement", "[V::Model::Brake]"},
-		{"inheriting", "ViewUsage", "viewRendering", "V::VD::shared"},
+		{"inheriting", "ViewUsage", "viewRendering", "V::shared"},
 		{"inheriting", "ViewUsage", "satisfiedViewpoint", "[]"},
 		{"inheriting", "ViewUsage", "exposedElement", "[V::Model::Brake V::Model::Inner::Pedal]"},
 		{"unfiltered", "ViewUsage", "exposedElement", "[V::Model::Brake V::Model::Seat V::Model::Inner]"},

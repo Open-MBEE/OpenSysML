@@ -1,0 +1,103 @@
+package metamodel
+
+import (
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
+)
+
+// A SysML membership's referenced end is the feature its owned member references, else the
+// owned member itself, and null when that feature is of another kind (SysML 8.3.21.5, 8.3.21.7, 8.3.24.2, 8.3.26.10).
+func TestSymbolStructureServesReferencedMembershipEnds(t *testing.T) {
+	evaluator, root := newTestEvaluatorWithIndex(t, libs.NewModelIndex(), "referenced.sysml", `package P {
+	concern clear;
+	requirement r0;
+	constraint c0;
+	rendering shared;
+	part other;
+	viewpoint vp { frame clear; }
+	viewpoint vpOwned { frame concern own; }
+	requirement r1 { assume c0; }
+	requirement r1Owned { assume constraint own; }
+	requirement r1Other { assume other; }
+	requirement r1Missing { assume missing; }
+	requirement spec { requirement inner; part item; }
+	requirement r1Chain { assume spec.inner; }
+	requirement r1ChainOther { assume spec.item; }
+	verification vChain { objective obj { verify spec.inner; } }
+	verification v { objective obj { verify r0; } }
+	verification vOwned { objective obj { verify requirement own; } }
+	view def VD { render shared; }
+	view def VDOwned { render rendering own; }
+	view def VDOther { render other; }
+	view def VDLibrary { render Views::asTreeDiagram; }
+}`)
+	structure := NewSymbolStructure(evaluator.resolver, evaluator.model)
+	e := New(evaluator.resolver, evaluator.model, Options{Structure: structure})
+	pkg := testSymbol(t, root, "P")
+	cases := []struct {
+		owner           []string
+		class, property string
+		want            string
+	}{
+		{[]string{"vp"}, "FramedConcernMembership", "referencedConcern", "P::clear"},
+		{[]string{"vpOwned"}, "FramedConcernMembership", "referencedConcern", "P::vpOwned::own"},
+		{[]string{"r1"}, "RequirementConstraintMembership", "referencedConstraint", "P::c0"},
+		{[]string{"r1Owned"}, "RequirementConstraintMembership", "referencedConstraint", "P::r1Owned::own"},
+		{[]string{"r1Other"}, "RequirementConstraintMembership", "referencedConstraint", "null"},
+		// A reference that does not resolve is not answered as the owned usage.
+		{[]string{"r1Missing"}, "RequirementConstraintMembership", "referencedConstraint", "not served"},
+		// A feature chain's featureTarget is its last feature (KerML 8.3.3.3.4).
+		{[]string{"r1Chain"}, "RequirementConstraintMembership", "referencedConstraint", "P::spec::inner"},
+		{[]string{"r1ChainOther"}, "RequirementConstraintMembership", "referencedConstraint", "null"},
+		{[]string{"vChain", "obj"}, "RequirementVerificationMembership", "verifiedRequirement", "P::spec::inner"},
+		{[]string{"v", "obj"}, "RequirementVerificationMembership", "verifiedRequirement", "P::r0"},
+		{[]string{"vOwned", "obj"}, "RequirementVerificationMembership", "verifiedRequirement", "P::vOwned::obj::own"},
+		{[]string{"VD"}, "ViewRenderingMembership", "referencedRendering", "P::shared"},
+		{[]string{"VDOwned"}, "ViewRenderingMembership", "referencedRendering", "P::VDOwned::own"},
+		{[]string{"VDOther"}, "ViewRenderingMembership", "referencedRendering", "null"},
+		// A library feature is read through its symbol: the structure holds none of its relationships.
+		{[]string{"VDLibrary"}, "ViewRenderingMembership", "referencedRendering", "Views::asTreeDiagram"},
+	}
+	for _, c := range cases {
+		owner := pkg
+		for _, name := range c.owner {
+			owner = testSymbol(t, owner.Scope, name)
+		}
+		memberships, ok := e.Property(structure.ElementFor(owner), "Namespace", "ownedMembership")
+		if !ok || !memberships.Success {
+			t.Errorf("%v: Namespace::ownedMembership is not served", c.owner)
+			continue
+		}
+		found := false
+		for _, value := range memberships.Values {
+			if value.Kind != MembershipValue {
+				continue
+			}
+			membership := MembershipElement(value.Membership)
+			if class, _ := structure.Metaclass(membership); class != c.class {
+				continue
+			}
+			found = true
+			got := "not served"
+			if referenced, ok := e.Property(membership, c.class, c.property); ok && referenced.Success {
+				switch referenced.Kind {
+				case NullValue:
+					got = "null"
+				case ElementValue:
+					got = "unnamed"
+					if sym, ok := structure.SymbolOf(referenced.Element); ok && sym != nil {
+						got = symbols.FQNOf(sym)
+					}
+				}
+			}
+			if got != c.want {
+				t.Errorf("%v: %s::%s = %s, want %s", c.owner, c.class, c.property, got, c.want)
+			}
+		}
+		if !found {
+			t.Errorf("%v: no owned %s", c.owner, c.class)
+		}
+	}
+}

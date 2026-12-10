@@ -106,7 +106,12 @@ func (e *Evaluator) structureExposedElements(element Element) (Value, bool, bool
 			if !ok {
 				return Value{}, true, false
 			}
-			included, ok := e.structureIncludeAsMember(member, conditions)
+			// includeAsExposed reads element.ownedAnnotation (SysML 8.3.26.11).
+			metadata, ok := e.structureOwnedAnnotationMetadata(member)
+			included := false
+			if ok {
+				included, ok = e.structureConditionsHold(member, conditions, metadata)
+			}
 			if !ok {
 				e.recordUnsupportedReason(element, "ViewUsage", "exposedElement", Reason{
 					Category: ReasonIncompleteStructure,

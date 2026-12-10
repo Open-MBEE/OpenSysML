@@ -1309,7 +1309,7 @@ FlowUsage::flowDefinition	spec-examples	20	15	0	5	20	20	0	0	0
 ForLoopActionUsage::loopVariable	spec-examples	4	4	0	0	3	3	0	0	0
 ForLoopActionUsage::seqArgument	spec-examples	4	4	0	0	3	3	0	0	0
 FramedConcernMembership::ownedConcern	spec-examples	3	3	0	0	3	3	0	0	0
-FramedConcernMembership::referencedConcern	spec-examples	3	3	0	0	3	3	0	0	0
+FramedConcernMembership::referencedConcern	spec-examples	3	1	0	2	3	3	0	0	0
 Function::expression	spec-examples	43	34	6	3	48	9	39	0	0
 Function::isModelLevelEvaluable	spec-examples	43	43	0	0	48	48	0	0	0
 Function::result	spec-examples	43	38	0	5	48	48	0	0	0
@@ -1368,7 +1368,7 @@ Relationship::source	spec-examples	7008	6911	74	23	32980	32935	45	0	0
 Relationship::target	spec-examples	7008	5954	373	681	32980	32915	65	0	0
 RenderingUsage::renderingDefinition	spec-examples	4	1	0	3	6	6	0	0	0
 RequirementConstraintMembership::ownedConstraint	spec-examples	22	22	0	0	19	19	0	0	0
-RequirementConstraintMembership::referencedConstraint	spec-examples	22	22	0	0	19	19	0	0	0
+RequirementConstraintMembership::referencedConstraint	spec-examples	22	19	0	3	19	19	0	0	0
 RequirementDefinition::actorParameter	spec-examples	16	3	11	2	17	3	14	0	0
 RequirementDefinition::assumedConstraint	spec-examples	16	6	10	0	17	6	11	0	0
 RequirementDefinition::framedConcern	spec-examples	16	2	14	0	17	2	15	0	0
@@ -1385,7 +1385,7 @@ RequirementUsage::stakeholderParameter	spec-examples	43	2	15	26	36	2	34	0	0
 RequirementUsage::subjectParameter	spec-examples	43	4	13	26	36	34	0	2	0
 RequirementUsage::text	spec-examples	43	0	39	4	36	4	32	0	0
 RequirementVerificationMembership::ownedRequirement	spec-examples	3	3	0	0	0	0	0	0	0
-RequirementVerificationMembership::verifiedRequirement	spec-examples	3	3	0	0	0	0	0	0	0
+RequirementVerificationMembership::verifiedRequirement	spec-examples	3	2	0	1	0	0	0	0	0
 ResultExpressionMembership::ownedResultExpression	spec-examples	24	24	0	0	26	26	0	0	0
 SatisfyRequirementUsage::satisfyingFeature	spec-examples	9	7	2	0	9	5	0	4	0
 SendActionUsage::payloadArgument	spec-examples	13	12	1	0	12	11	0	1	0
@@ -1484,7 +1484,7 @@ ViewDefinition::view	spec-examples	3	3	0	0	6	6	0	0	0
 ViewDefinition::viewCondition	spec-examples	3	1	2	0	6	0	6	0	0
 ViewDefinition::viewRendering	spec-examples	3	1	2	0	6	1	0	5	0
 ViewRenderingMembership::ownedRendering	spec-examples	3	3	0	0	3	3	0	0	0
-ViewRenderingMembership::referencedRendering	spec-examples	3	3	0	0	3	3	0	0	0
+ViewRenderingMembership::referencedRendering	spec-examples	3	1	0	2	3	3	0	0	0
 ViewUsage::exposedElement	spec-examples	6	0	4	2	6	1	5	0	0
 ViewUsage::satisfiedViewpoint	spec-examples	6	0	6	0	6	0	6	0	0
 ViewUsage::viewCondition	spec-examples	6	1	5	0	6	1	5	0	0

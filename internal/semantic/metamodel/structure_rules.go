@@ -1006,12 +1006,18 @@ func (e *Evaluator) structureMembershipProperty(element Element, class, name str
 			return Value{}, true, false
 		}
 		return stringValue(id), true, true
+	case "verifiedRequirement", "referencedConstraint", "referencedConcern", "referencedRendering":
+		return e.structureReferencedMember(element, map[string]string{
+			"verifiedRequirement":  "RequirementUsage",
+			"referencedConstraint": "ConstraintUsage",
+			"referencedConcern":    "ConcernUsage",
+			"referencedRendering":  "RenderingUsage",
+		}[name])
 	case "memberElement", "ownedMemberElement", "ownedMemberFeature",
 		"ownedMemberParameter", "ownedActorParameter", "ownedSubjectParameter",
 		"ownedStakeholderParameter", "ownedResultExpression",
-		"ownedObjectiveRequirement", "ownedRequirement", "verifiedRequirement",
-		"ownedVariantUsage", "ownedConstraint", "referencedConstraint",
-		"ownedConcern", "referencedConcern", "ownedRendering", "referencedRendering",
+		"ownedObjectiveRequirement", "ownedRequirement", "ownedVariantUsage",
+		"ownedConstraint", "ownedConcern", "ownedRendering",
 		"action", "transitionFeature", "condition":
 		expected := map[string]string{
 			"ownedMemberElement":        "",
@@ -1023,14 +1029,10 @@ func (e *Evaluator) structureMembershipProperty(element Element, class, name str
 			"ownedResultExpression":     "Expression",
 			"ownedObjectiveRequirement": "RequirementUsage",
 			"ownedRequirement":          "RequirementUsage",
-			"verifiedRequirement":       "RequirementUsage",
 			"ownedVariantUsage":         "Usage",
 			"ownedConstraint":           "ConstraintUsage",
-			"referencedConstraint":      "ConstraintUsage",
 			"ownedConcern":              "ConcernUsage",
-			"referencedConcern":         "ConcernUsage",
 			"ownedRendering":            "RenderingUsage",
-			"referencedRendering":       "RenderingUsage",
 			"action":                    "ActionUsage",
 			"transitionFeature":         "Step",
 			"condition":                 "Expression",
@@ -8004,6 +8006,94 @@ func (e *Evaluator) structureReferencedFeature(element Element) (Element, bool, 
 		return Element{}, true, false
 	}
 	return targets[0].Element, true, true
+}
+
+// structureReferencedMember is the featureTarget of the feature a membership's owned member
+// references when it is of the expected class, else null; the owned member when it references none.
+func (e *Evaluator) structureReferencedMember(membership Element, expected string) (Value, bool, bool) {
+	members, ok := e.structureMembershipMembers(membership)
+	if !ok {
+		return Value{}, true, false
+	}
+	owned, ok := e.structureFilterElements(members, expected)
+	if !ok || len(owned) != 1 {
+		return Value{}, true, false
+	}
+	symbol, found := e.structureSymbolOf(owned[0].Element)
+	var chain []*symbols.Symbol
+	var written ast.Node
+	if found && e.model != nil {
+		chain, written = e.model.ReferencedFeatureChain(symbol)
+	}
+	var target Value
+	referenced, handled, ok := e.structureReferencedFeature(owned[0].Element)
+	switch {
+	case !handled || !ok:
+		// The structure holds no single feature for a chain: its featureTarget is its last feature.
+		if !referenceWritesChain(written) || len(chain) == 0 {
+			return Value{}, true, false
+		}
+		target = elementValue(ElementOf(chain[len(chain)-1]))
+	case referenced.Symbol == nil && referenced.Node == nil && !referenced.IsMembership && referenced.Aspect == "":
+		// The structure holds no relationship for a reference that did not resolve.
+		if written != nil {
+			return Value{}, true, false
+		}
+		return owned[0], true, true
+	default:
+		target, ok = e.Property(referenced, "Feature", "featureTarget")
+		if !ok && e.structureLibraryFeatureUnchained(referenced) {
+			target, ok = elementValue(referenced), true
+		}
+		if !ok || target.Kind != ElementValue {
+			return Value{}, true, false
+		}
+	}
+	matches, known := e.isMetaclass(target.Element, expected)
+	if !known {
+		return Value{}, true, false
+	}
+	if !matches {
+		return nullValue(), true, true
+	}
+	return target, true, true
+}
+
+// referenceWritesChain reports a reference written as a feature chain (`a.b`).
+func referenceWritesChain(written ast.Node) bool {
+	switch node := written.(type) {
+	case *ast.FeatureChainExpr:
+		return true
+	case *ast.QualifiedName:
+		for _, part := range node.Parts {
+			if part.Chained {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// structureLibraryFeatureUnchained reports a library feature declared with no feature chain,
+// which is its own featureTarget though the structure holds none of its relationships.
+func (e *Evaluator) structureLibraryFeatureUnchained(feature Element) bool {
+	symbol := e.structureElementSymbol(feature)
+	if symbol == nil || e.resolver == nil || e.resolver.Index() == nil || !e.resolver.Index().Library(symbol) {
+		return false
+	}
+	if symbol.Recorded() {
+		return len(symbol.RecordedRelationships(ast.RelChains)) == 0
+	}
+	usage, ok := symbol.Decl.(*ast.Usage)
+	if !ok {
+		return false
+	}
+	for _, relationship := range usage.Relationships {
+		if relationship != nil && relationship.Kind == ast.RelChains {
+			return false
+		}
+	}
+	return true
 }
 
 // structureIncludedUseCases derives UseCaseDefinition::includedUseCase (SysML 8.3.25.3): the

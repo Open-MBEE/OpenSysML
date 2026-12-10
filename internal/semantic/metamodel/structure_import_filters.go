@@ -237,6 +237,24 @@ func (e *Evaluator) structureIncludeAsMember(element Element, conditions []Eleme
 	if !ok {
 		return false, false
 	}
+	return e.structureConditionsHold(element, conditions, metadata)
+}
+
+// structureOwnedAnnotationMetadata lists the metadata features of element's ownedAnnotations
+// (KerML 8.3.2.1): those it owns, and none an annotation states `about` it.
+func (e *Evaluator) structureOwnedAnnotationMetadata(element Element) ([]Element, bool) {
+	if symbol := e.structureLibrarySymbol(element); symbol != nil {
+		// A library element's own metadata is not in the structure.
+		if e.model == nil || len(e.model.AnnotatingMetadataOf(symbol)) != 0 {
+			return nil, false
+		}
+		return nil, true
+	}
+	return e.structureOwnedMetadataFeatures(element)
+}
+
+// structureConditionsHold reports that every filter condition holds for element given metadata.
+func (e *Evaluator) structureConditionsHold(element Element, conditions, metadata []Element) (bool, bool) {
 	for _, condition := range conditions {
 		value, ok := e.structureFilterBoolean(condition, element, metadata)
 		if !ok {

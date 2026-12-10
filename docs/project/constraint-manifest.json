@@ -13112,7 +13112,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; served as `ViewDefinition::satisfiedViewpoint`, the property this row's document entry derives; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; served as `ViewDefinition::satisfiedViewpoint`, the property this row's document entry derives; the api-json export of the probe does not write the property; the rule keeps the composite viewpoints the OCL selects, so a `ref viewpoint` is left out where the pinned pilot includes it"
     },
     {
       "name": "deriveViewDefinitionView",
@@ -13192,7 +13192,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; served as `ViewUsage::exposedElement`, the property this row's document entry derives; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; served as `ViewUsage::exposedElement`, the property this row's document entry derives; the api-json export of the probe does not write the property; a filtered expose brings what its filter package's import selects and its conditions accept (KerML 7.2.5.4), where the pinned pilot answers the unfiltered members and the filter's own condition expression; a view's `filter` reads the metadata the exposed element owns (`includeAsExposed`), so metadata stated `about` it does not admit it, where the pinned pilot answers no element for a `filter @T` view"
     },
     {
       "name": "deriveViewUsageSatisfiedViewpoint",
@@ -13212,7 +13212,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; served as `ViewUsage::satisfiedViewpoint`, the property this row's document entry derives; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; served as `ViewUsage::satisfiedViewpoint`, the property this row's document entry derives; the api-json export of the probe does not write the property; the rule keeps the composite viewpoints the OCL selects, so a `ref viewpoint` is left out where the pinned pilot includes it"
     },
     {
       "name": "deriveViewUsageViewCondition",

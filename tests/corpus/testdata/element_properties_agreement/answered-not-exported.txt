@@ -367,7 +367,7 @@ ForkNode::behavior	9	symbol-26
 ForkNode::definition	9	symbol-37
 ForkNode::occurrenceDefinition	9	symbol-41
 ForkNode::type	9	symbol-19
-FramedConcernMembership::referencedConcern	8	symbol-45
+FramedConcernMembership::referencedConcern	6	symbol-45
 Function::expression	2	symbol-28
 Function::isModelLevelEvaluable	10	symbol-45
 Function::parameter	10	symbol-27
@@ -559,7 +559,7 @@ RequirementUsage::predicate	434	symbol-45
 RequirementUsage::reqId	23	symbol-45
 RequirementUsage::requirementDefinition	64	symbol-45
 RequirementUsage::type	64	symbol-19
-RequirementVerificationMembership::verifiedRequirement	34	symbol-45
+RequirementVerificationMembership::verifiedRequirement	33	symbol-45
 ResultExpressionMembership::ownedMemberFeature	2	symbol-16
 ReturnParameterMembership::ownedMemberFeature	1	symbol-16
 SatisfyRequirementUsage::assertedConstraint	79	symbol-45
@@ -706,7 +706,7 @@ ViewDefinition::satisfiedViewpoint	1	symbol-45
 ViewDefinition::view	13	symbol-45
 ViewDefinition::viewCondition	5	symbol-45
 ViewDefinition::viewRendering	1	symbol-45
-ViewRenderingMembership::referencedRendering	29	symbol-45
+ViewRenderingMembership::referencedRendering	27	symbol-45
 ViewUsage::definition	36	symbol-37
 ViewUsage::exposedElement	37	symbol-45
 ViewUsage::itemDefinition	36	symbol-33
