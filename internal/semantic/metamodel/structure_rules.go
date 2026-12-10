@@ -602,9 +602,21 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		if name == "referent" {
 			return e.structureFeatureReferenceReferent(element)
 		}
-	case "UseCaseDefinition":
+	case "UseCaseDefinition", "UseCaseUsage":
 		if name == "includedUseCase" {
 			return e.structureIncludedUseCases(element, class)
+		}
+	case "AnalysisCaseDefinition", "AnalysisCaseUsage":
+		if name == "resultExpression" {
+			return e.structureResultExpression(element, class)
+		}
+	case "VerificationCaseDefinition", "VerificationCaseUsage":
+		if name == "verifiedRequirement" {
+			return e.structureVerifiedRequirements(element, class)
+		}
+	case "ViewpointDefinition", "ViewpointUsage":
+		if name == "viewpointStakeholder" {
+			return e.structureViewpointStakeholders(element, class)
 		}
 	case "MetadataAccessExpression":
 		if name == "referencedElement" {
@@ -6587,7 +6599,7 @@ func (e *Evaluator) structureFeatureTypes(element Element) (Value, bool, bool) {
 	return e.structureFeatureTypesAfter(element, make(map[ElementKey]bool))
 }
 
-// structureFeatureTypesAfter is structureFeatureTypes reached through the written chains in
+// structureFeatureTypesAfter is structureFeatureTypes reached through the chains in
 // followed, so that chains ending at each other are declined rather than followed forever.
 func (e *Evaluator) structureFeatureTypesAfter(element Element, followed map[ElementKey]bool) (Value, bool, bool) {
 	unsupported := func(reason Reason) (Value, bool, bool) {
@@ -6615,13 +6627,9 @@ func (e *Evaluator) structureFeatureTypesAfter(element Element, followed map[Ele
 	}
 	if len(chaining.Values) != 0 {
 		declined := Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::chainingFeature"}
-		// The chain a feature chain expression owns is its links alone, so it answers as its last one does.
-		owner, present, known := e.structureOwnerElement(element)
-		if !known || !present {
-			return unsupported(declined)
-		}
+		// A chain declaring no type answers as its last chaining feature does (KerML 8.3.3.3.4).
 		last := chaining.Values[len(chaining.Values)-1]
-		if written, known := e.isMetaclass(owner, "FeatureChainExpression"); !known || !written || last.Kind != ElementValue {
+		if last.Kind != ElementValue {
 			return unsupported(declined)
 		}
 		key := structureElementKey(element, e.options.Structure)
@@ -8004,7 +8012,8 @@ func (e *Evaluator) structureReferencedFeature(element Element) (Element, bool, 
 	return targets[0].Element, true, true
 }
 
-// structureIncludedUseCases derives UseCaseDefinition::includedUseCase (SysML 8.3.25.3): the
+// structureIncludedUseCases derives UseCaseDefinition::includedUseCase and
+// UseCaseUsage::includedUseCase (SysML 8.3.25.3, 8.3.25.4): the
 // useCaseIncluded of each owned IncludeUseCaseUsage — the use case it references, else itself.
 func (e *Evaluator) structureIncludedUseCases(element Element, class string) (Value, bool, bool) {
 	unsupported := func(category ReasonCategory, detail string) (Value, bool, bool) {

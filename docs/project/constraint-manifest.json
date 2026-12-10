@@ -8807,13 +8807,13 @@
       },
       "checks": "The resultExpression of a AnalysisCaseDefinition is the ownedResultExpression of its ResultExpressionMembership, if any.",
       "ocl": "resultExpression =\n    let results : OrderedSet(ResultExpressionMembership) =\n        featureMembersip->\n            selectByKind(ResultExpressionMembership) in\n    if results->isEmpty() then null\n    else results->first().ownedResultExpression\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `AnalysisCaseDefinition::resultExpression`; API-JSON differential scorecard `*.resultExpression`: 0 equal, 0 different, 4 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_case_rules.go:Evaluator.structureResultExpression",
+      "message": "observed over `tools/census/validation/testdata/formal/cases.sysml`: the metamodel evaluator serves `AnalysisCaseDefinition::resultExpression` on a `AnalysisCaseDefinition` as `OperatorExpression` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`AnalysisCaseDefinition::resultExpression` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property; the pinned pilot's api-json export of the probe states the same element"
     },
     {
       "name": "deriveAnalysisCaseUsageResultExpression",
@@ -8827,13 +8827,13 @@
       },
       "checks": "The resultExpression of a AnalysisCaseUsage is the ownedResultExpression of its ResultExpressionMembership, if any.",
       "ocl": "resultExpression =\n    let results : OrderedSet(ResultExpressionMembership) =\n        featureMembersip->\n            selectByKind(ResultExpressionMembership) in\n    if results->isEmpty() then null\n    else results->first().ownedResultExpression\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `AnalysisCaseUsage::resultExpression`; API-JSON differential scorecard `*.resultExpression`: 0 equal, 0 different, 4 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_case_rules.go:Evaluator.structureResultExpression",
+      "message": "observed over `tools/census/validation/testdata/formal/cases.sysml`: the metamodel evaluator serves `AnalysisCaseUsage::resultExpression` on a `AnalysisCaseUsage` as `OperatorExpression` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`AnalysisCaseUsage::resultExpression` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property; the pinned pilot's api-json export of the probe states the same element"
     },
     {
       "name": "deriveAnnotatingElementAnnotatedElement",
@@ -13026,13 +13026,13 @@
       },
       "checks": "The includedUseCases of a UseCaseUsage are the useCaseIncludeds of the IncludeUseCaseUsages owned by the UseCaseUsage.",
       "ocl": "includedUseCase = ownedUseCase->\n    selectByKind(IncludeUseCaseUsage).\n    useCaseIncluded",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `UseCaseUsage::includedUseCase`; API-JSON differential scorecard `*.includedUseCase`: 0 equal, 0 different, 10 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureIncludedUseCases",
+      "message": "observed over `tools/census/validation/testdata/formal/cases.sysml`: the metamodel evaluator serves `UseCaseUsage::includedUseCase` on a `UseCaseUsage` as `[UseCaseUsage, IncludeUseCaseUsage]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`UseCaseUsage::includedUseCase` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property; the pinned pilot's api-json export of the probe states the same elements"
     },
     {
       "name": "deriveVerificationCaseDefinitionVerifiedRequirement",
@@ -13046,13 +13046,13 @@
       },
       "checks": "The verifiedRequirements of a VerificationCaseDefinition are the verifiedRequirements of its RequirementVerificationMemberships.",
       "ocl": "verifiedRequirement =\n    if objectiveRequirement = null then OrderedSet{}\n    else\n         objectiveRequirement.featureMembership->\n             selectByKind(RequirementVerificationMembership).\n             verifiedRequirement->asOrderedSet()\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `VerificationCaseDefinition::verifiedRequirement`; API-JSON differential scorecard `*.verifiedRequirement`: 0 equal, 0 different, 65 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_case_rules.go:Evaluator.structureVerifiedRequirements",
+      "message": "observed over `tools/census/validation/testdata/formal/cases.sysml`: the metamodel evaluator serves `VerificationCaseDefinition::verifiedRequirement` on a `VerificationCaseDefinition` as `[RequirementUsage, RequirementUsage]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`VerificationCaseDefinition::verifiedRequirement` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property; the served value follows the OCL's `objectiveRequirement.featureMembership`, inherited memberships included; the pinned pilot's api-json export of the probe states the same elements where the objective inherits no RequirementVerificationMembership"
     },
     {
       "name": "deriveVerificationCaseUsageVerifiedRequirement",
@@ -13066,13 +13066,13 @@
       },
       "checks": "The verifiedRequirements of a VerificationCaseUsage are the verifiedRequirements of its RequirementVerificationMemberships.",
       "ocl": "verifiedRequirement =\n    if objectiveRequirement = null then OrderedSet{}\n    else\n         objectiveRequirement.featureMembership->\n             selectByKind(RequirementVerificationMembership).\n             verifiedRequirement->asOrderedSet()\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `VerificationCaseUsage::verifiedRequirement`; API-JSON differential scorecard `*.verifiedRequirement`: 0 equal, 0 different, 65 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_case_rules.go:Evaluator.structureVerifiedRequirements",
+      "message": "observed over `tools/census/validation/testdata/formal/cases.sysml`: the metamodel evaluator serves `VerificationCaseUsage::verifiedRequirement` on a `VerificationCaseUsage` as `[RequirementUsage, RequirementUsage, RequirementUsage]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`VerificationCaseUsage::verifiedRequirement` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property; the served value follows the OCL's `objectiveRequirement.featureMembership`, inherited memberships included; the pinned pilot's api-json export of the probe states the same elements where the objective inherits no RequirementVerificationMembership"
     },
     {
       "name": "deriveVewRenderingMembershipReferencedRendering",
@@ -13266,13 +13266,13 @@
       },
       "checks": "The viewpointStakeholders of a ViewpointDefinition are the ownedStakeholderParameters of all featureMemberships that are StakeholderMemberships.",
       "ocl": "viewpointStakeholder = framedConcern.featureMemberhsip->\n    selectByKind(StakeholderMembership).\n    ownedStakeholderParameter",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewpointDefinition::viewpointStakeholder`; API-JSON differential scorecard `*.viewpointStakeholder`: 0 equal, 0 different, 5 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_case_rules.go:Evaluator.structureViewpointStakeholders",
+      "message": "observed over `tools/census/validation/testdata/formal/cases.sysml`: the metamodel evaluator serves `ViewpointDefinition::viewpointStakeholder` on a `ViewpointDefinition` as `[PartUsage]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewpointDefinition::viewpointStakeholder` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property; the pinned pilot's api-json export of the probe states the same elements"
     },
     {
       "name": "deriveViewpointUsageViewpointStakeholder",
@@ -13286,13 +13286,13 @@
       },
       "checks": "The viewpointStakeholders of a ViewpointUsage are the ownedStakeholderParameters of all featureMemberships that are StakeholderMemberships.",
       "ocl": "viewpointStakeholder = framedConcern.featureMemberhsip->\n    selectByKind(StakeholderMembership).\n    ownedStakeholderParameter",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewpointUsage::viewpointStakeholder`; API-JSON differential scorecard `*.viewpointStakeholder`: 0 equal, 0 different, 5 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_case_rules.go:Evaluator.structureViewpointStakeholders",
+      "message": "observed over `tools/census/validation/testdata/formal/cases.sysml`: the metamodel evaluator serves `ViewpointUsage::viewpointStakeholder` on a `ViewpointUsage` as `[PartUsage]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewpointUsage::viewpointStakeholder` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property; the pinned pilot's api-json export of the probe states the same elements"
     },
     {
       "name": "deriveWhileLoopActionUsageUntilArgument",
