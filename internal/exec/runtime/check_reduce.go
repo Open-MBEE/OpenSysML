@@ -77,7 +77,7 @@ func dispatchFootprint(e *StateExecutor) lower.Footprint {
 				continue
 			}
 			seen[state] = true
-			for _, trans := range e.graph.Transitions[state] {
+			for _, trans := range e.transitionsFrom(state) {
 				fp = unionFootprints(fp, footprints[trans])
 				if channel, takes := triggerChannel(trans); takes {
 					fp.Accepts = append(fp.Accepts, channel)
@@ -399,7 +399,11 @@ func (c *checker) watchBindings() {
 		c.watchOwnBindings(exec.graph, seen)
 	}
 	for _, machine := range c.inv.States {
-		for _, behaviors := range machine.graph.Behaviors {
+		for _, state := range machine.graph.EveryStateID() {
+			behaviors := machine.graph.BehaviorsOf(state)
+			if behaviors == nil {
+				continue
+			}
 			for _, behavior := range slices.Concat(behaviors.Entry, behaviors.Do, behaviors.Exit) {
 				c.watchOwnBindings(statedFlow(behavior), seen)
 			}
