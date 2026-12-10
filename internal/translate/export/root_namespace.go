@@ -226,7 +226,38 @@ func withoutRootNamespace(graph *rdf.Graph) *rdf.Graph {
 	for _, index := range indexes {
 		graph.Add(index.member, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(index.index))
 	}
+	renameRootMemberships(graph, memberOf)
 	return graph
+}
+
+// renameRootMemberships points each reference to a dropped root membership at the id the wrapper
+// mints for its member, which is the one a reader finds the root by (decoder.rootOfMembership).
+func renameRootMemberships(graph *rdf.Graph, memberOf map[string]string) {
+	roots := unownedElements(graph)
+	sort.SliceStable(roots, func(i, j int) bool {
+		return intOf(graph, roots[i], rdf.OpenSysML+xMemberIndex) < intOf(graph, roots[j], rdf.OpenSysML+xMemberIndex)
+	})
+	minted := map[string]rdf.Term{}
+	for _, w := range rootWrappers(graph, roots) {
+		for i, root := range w.roots {
+			minted[root.Value] = w.memberships[i]
+		}
+	}
+	renamed := map[string]rdf.Term{}
+	for membership, member := range memberOf {
+		if id, ok := minted[member]; ok && id.Value != membership {
+			renamed[membership] = id
+		}
+	}
+	if len(renamed) == 0 {
+		return
+	}
+	graph.RewriteTriples(func(triple *rdf.Triple) bool {
+		if id, ok := renamed[triple.Object.Value]; ok && triple.Object.IsIRI() {
+			triple.Object = id
+		}
+		return true
+	})
 }
 
 type rootIndex struct {
