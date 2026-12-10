@@ -177,19 +177,22 @@ func (s *Server) Run(ctx context.Context, rwc io.ReadWriteCloser) error {
 		// The client is gone: the session ends now, not when the handlers
 		// still running for it have finished, and their loads are cancelled.
 		_ = stream.Close()
-		select {
-		case <-s.exited:
-			// Read, and so served, before the stream ended.
-			return nil
-		default:
-		}
-		// The ends the connection reports as none: a stream closed between
-		// messages, and the caller's own cancellation.
-		if errors.Is(stream.err, io.EOF) || errors.Is(stream.err, context.Canceled) || errors.Is(stream.err, context.DeadlineExceeded) {
-			return nil
-		}
-		return stream.err
+		return s.streamEnded(stream.err)
 	}
+}
+
+// streamEnded is what Run returns for a stream that ended on err: nil after an
+// exit, a close between messages or the caller's cancellation, as the connection does.
+func (s *Server) streamEnded(err error) error {
+	select {
+	case <-s.exited:
+		return nil
+	default:
+	}
+	if errors.Is(err, io.EOF) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return nil
+	}
+	return err
 }
 
 // sessionStream reports the end of the stream's readable side when it is read,

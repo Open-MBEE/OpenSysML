@@ -227,6 +227,30 @@ func (c *endsAfter) Err() error {
 	return nil
 }
 
+// A batch whose context ends while it parses installs nothing: what it did not
+// parse is not there to install.
+func TestInstallBatchStopsParsingOnceItsContextEnds(t *testing.T) {
+	ws := NewWorkspace()
+	if err := ws.SetWorkers(1); err != nil {
+		t.Fatal(err)
+	}
+	gen := ws.Generation()
+	ws.installBatch(&endsAfter{Context: context.Background(), asks: 2}, []Input{
+		{Name: "a.sysml", Content: []byte("package A { part def X; }")},
+		{Name: "b.sysml", Content: []byte("package B { part def Y; }")},
+		{Name: "c.sysml", Content: []byte("package C { part def Z; }")},
+	}, false)
+
+	for _, name := range []string{"a.sysml", "b.sysml", "c.sysml"} {
+		if ws.Document(name) != nil {
+			t.Errorf("%s was installed by a batch whose context ended while it parsed", name)
+		}
+	}
+	if ws.Generation() != gen {
+		t.Errorf("the batch moved the generation from %d to %d, want it left alone", gen, ws.Generation())
+	}
+}
+
 // A batch whose context ends while it installs keeps what is already in, as
 // consistent as a whole batch leaves it, and installs nothing more.
 func TestCommitBatchStopsWhereItsContextEnds(t *testing.T) {

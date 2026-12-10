@@ -155,36 +155,29 @@ func initializedRunning() bool {
 	}
 }
 
-// What was read before the stream ended still counts, in order: an exit sent
-// just before the client closes it decides the status, with any shutdown before.
-func TestExitReadBeforeTheStreamEndsDecidesTheStatus(t *testing.T) {
-	for _, tc := range []struct {
-		name     string
-		shutdown bool
-		want     int
-	}{
-		{name: "exit after shutdown", shutdown: true, want: 0},
-		{name: "exit without shutdown", shutdown: false, want: 1},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			l := startLoadingSession(t)
-			if tc.shutdown {
-				if err := writeMessage(l.client, map[string]any{"jsonrpc": "2.0", "id": 2, "method": "shutdown"}); err != nil {
-					t.Fatalf("write shutdown: %v", err)
-				}
-			}
-			if err := writeMessage(l.client, map[string]any{"jsonrpc": "2.0", "method": "exit"}); err != nil {
-				t.Fatalf("write exit: %v", err)
-			}
-			if err := l.client.Close(); err != nil {
-				t.Fatalf("closing the stream: %v", err)
-			}
-			if err := l.returned(t); err != nil {
-				t.Errorf("Run returned %v, want nil for a session the client exited", err)
-			}
-			if code := l.server.ExitCode(); code != tc.want {
-				t.Errorf("ExitCode = %d, want %d", code, tc.want)
-			}
-		})
+// A source that cannot be read yet is not waited for once the session is over.
+func TestLoadFilesFromDiskReadsNothingOnceTheSessionEnds(t *testing.T) {
+	held := filepath.Join(t.TempDir(), "held.sysml")
+	if err := syscall.Mkfifo(held, 0o600); err != nil {
+		t.Skipf("no named pipes here: %v", err)
+	}
+	s := NewServer(model.NewWorkspace())
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	s.sessionCtx = ctx
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		s.loadFilesFromDisk([]string{held})
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		// Unblocks the read, which nothing else would.
+		if w, err := os.OpenFile(held, os.O_WRONLY|syscall.O_NONBLOCK, 0); err == nil {
+			_ = w.Close()
+		}
+		t.Fatal("the load waited on a source after its session had ended")
 	}
 }

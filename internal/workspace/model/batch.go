@@ -121,9 +121,6 @@ func (w *Workspace) installBatch(ctx context.Context, inputs []Input, open bool)
 		}
 		docs[i] = batchDoc{doc: newDocument(in.Name, bytes.Clone(in.Content), in.Version, in.Kind)}
 	})
-	if ctx.Err() != nil {
-		return
-	}
 	w.commitBatch(ctx, was, docs, open)
 }
 
