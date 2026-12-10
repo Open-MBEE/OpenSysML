@@ -187,8 +187,8 @@ func (c *actionStepMultiplicityChecker) checkAction(decl ast.Node, scope *symbol
 
 func (c *actionStepMultiplicityChecker) checkBehaviors(actions []ast.Node, scope *symbols.Scope) {
 	for _, behavior := range lower.LowerBehaviors(actions, nil, scope, c.ctx.Resolver(), nil) {
-		if behavior.Multiplicity != nil {
-			c.checkDeclaredMultiplicity(behavior.Node, behavior.Scope)
+		if behavior.StatesMultiplicity() {
+			c.checkDeclaredMultiplicity(behavior.Declared(), behavior.Scope)
 		}
 		for _, statement := range behavior.Body {
 			c.checkStatementGraphs(statement)
