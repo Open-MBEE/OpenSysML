@@ -168,3 +168,51 @@ func TestRedefinitionOfAShadowedMessagesEventIsWrittenPastTheNearerMessage(t *te
 		t.Errorf("read back, %s redefines %s, want %s:\n%s", redefinition, got, want, notation)
 	}
 }
+
+// A redefinition naming the library's parameter, in full or through an alias, is written so that it reads back
+// to that parameter and not to the event the general message states, which the bare name now reaches.
+func TestRedefinitionOfTheLibraryParameterUnderAGeneralMessageReadsBackAsWritten(t *testing.T) {
+	redefinitions := []string{"R__Sys__rL__se_rd0", "R__Sys__rA__se_rd0", "R__Sys__rT__se_rd0"}
+	redefined := func(graph *rdf.Graph) map[string]string {
+		t.Helper()
+		out := map[string]string{}
+		for _, subject := range graph.Subjects() {
+			if target, ok := graph.Object(subject, rdf.SysML+"redefinedFeature"); ok {
+				out[rdf.LocalName(subject.Value)] = rdf.LocalName(target.Value)
+			}
+		}
+		return out
+	}
+	graph := graphOfNotation(t, `package R {
+	item def Sig;
+	alias srcAlias for Flows::Message::sourceEvent;
+	part def Sys {
+		part a; part b; part c;
+		message base of Sig from a to b;
+		message rL :> base { in event occurrence se :>> Flows::Message::sourceEvent; }
+		message rA :> base { in event occurrence se :>> srcAlias; }
+		message rT :> base { in event occurrence x; in event occurrence se :>> Flows::Message::sourceEvent; }
+	}
+}`)
+	want := redefined(graph)
+	library := want[redefinitions[0]]
+	for _, id := range redefinitions {
+		if want[id] == "" || want[id] != library || strings.HasPrefix(want[id], "R__") {
+			t.Fatalf("%s redefines %q, want the library parameter %q", id, want[id], library)
+		}
+	}
+	bare := rdf.NewGraphOf(append([]rdf.Triple(nil), graph.Triples()...), graph.Prefixes)
+	bare.RewriteTriples(func(tr *rdf.Triple) bool {
+		return tr.Predicate.Value != rdf.OpenSysML+xSourceText && tr.Predicate.Value != rdf.OpenSysML+xSourceTail
+	})
+	notation, err := ToSysML(bare)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := redefined(graphOfNotation(t, string(notation)))
+	for _, id := range redefinitions {
+		if got[id] != library {
+			t.Errorf("read back, %s redefines %s, want the library parameter %s:\n%s", id, got[id], library, notation)
+		}
+	}
+}
