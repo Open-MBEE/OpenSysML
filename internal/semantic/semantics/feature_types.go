@@ -46,16 +46,16 @@ func (m *Model) unionGeneralsTypes(sym *symbols.Symbol, types []*symbols.Symbol,
 		}
 	}
 	add(m.FeatureTypeSet(sym)...)
-	if isVariantReferenceSymbol(sym) {
-		return types
-	}
-	for _, general := range m.ImplicitGenerals(sym) {
-		switch {
-		case general == nil:
-		case general.IsFeature():
-			add(m.baseFeatureTypes(general)...)
-		default:
-			add(general)
+	// A variant reference subsets no kind base of its own (TestReflectiveVariantReferenceTakesNoKindBaseType).
+	if !isVariantReferenceSymbol(sym) {
+		for _, general := range m.ImplicitGenerals(sym) {
+			switch {
+			case general == nil:
+			case general.IsFeature():
+				add(m.baseFeatureTypes(general)...)
+			default:
+				add(general)
+			}
 		}
 	}
 	// The feature value's general stays out, as in FeatureTypeSet (KerML 8.4.4.11).
@@ -65,7 +65,11 @@ func (m *Model) unionGeneralsTypes(sym *symbols.Symbol, types []*symbols.Symbol,
 			types = m.unionGeneralsTypes(general, types, seen)
 		}
 	}
-	return m.unionGeneralsTypes(m.ReferencedFeature(sym), types, seen)
+	// A chain is read by its last feature, which is also how a minted flow end states its reference.
+	if chain, _ := m.ReferencedFeatureChain(sym); len(chain) > 0 {
+		types = m.unionGeneralsTypes(chain[len(chain)-1], types, seen)
+	}
+	return types
 }
 
 // FeatureTypeInputsComplete reports whether every feature Feature::type reads

@@ -327,7 +327,7 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62061, unmatched 79
   Feature::ownedTyping: equal 23003, different 3, symbol-missing 0, symbol-extra 0
   Feature::owningFeatureMembership: equal 23002, different 4, symbol-missing 0, symbol-extra 0
   Feature::owningType: equal 23002, different 4, symbol-missing 0, symbol-extra 0
-  Feature::type: equal 11170, different 11030, symbol-missing 0, symbol-extra 806
+  Feature::type: equal 11169, different 11031, symbol-missing 0, symbol-extra 806
   FeatureReferenceExpression::referent: equal 1638, different 0, symbol-missing 0, symbol-extra 41
   Flow::interaction: equal 12, different 104, symbol-missing 0, symbol-extra 0
   Flow::payloadFeature: equal 114, different 2, symbol-missing 0, symbol-extra 0
@@ -388,7 +388,7 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62061, unmatched 79
   Type::ownedFeature: equal 24382, different 61, symbol-missing 0, symbol-extra 0
   Type::ownedFeatureMembership: equal 24382, different 61, symbol-missing 0, symbol-extra 0
   Type::ownedSpecialization: equal 24403, different 40, symbol-missing 0, symbol-extra 0
-  Usage::definition: equal 4674, different 2568, symbol-missing 0, symbol-extra 655
+  Usage::definition: equal 4673, different 2569, symbol-missing 0, symbol-extra 655
   Usage::directedUsage: equal 7827, different 22, symbol-missing 4, symbol-extra 44
   Usage::isReference: equal 7880, different 17, symbol-missing 0, symbol-extra 0
   Usage::mayTimeVary: equal 1023, different 0, symbol-missing 0, symbol-extra 6874
