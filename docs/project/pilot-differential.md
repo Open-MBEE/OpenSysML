@@ -255,7 +255,7 @@ nor double-counted as two independent disagreements.
 
 ---
 
-## Results (pilot `2026-09.1`, 954 files)
+## Results (pilot `2026-09.1`, 955 files)
 
 | Root | Files | Fully agreeing | Ours | Pilot | Agreed | Severity-only | Only ours | Only pilot |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -265,9 +265,9 @@ nor double-counted as two independent disagreements.
 | `examples/pilot-corpora/kerml-examples` | 58 | 55 | 12 | 0 | 0 | 0 | 12 | 0 |
 | `examples/spec-examples` | 511 | 152 | 1091 | 3391 | 1042 | 4 | 45 | 2345 |
 | `tests/testdata` | 44 | 30 | 88 | 113 | 73 | 4 | 11 | 36 |
-| `examples` | 82 | 70 | 38 | 93 | 4 | 0 | 34 | 89 |
+| `examples` | 83 | 71 | 38 | 93 | 4 | 0 | 34 | 89 |
 | `tools/referee/diff/testdata` (probes) | 4 | 1 | 6 | 0 | 0 | 0 | 6 | 0 |
-| **Total** | **954** | **554** | **1273** | **3597** | **1119** | **8** | **146** | **2470** |
+| **Total** | **955** | **555** | **1273** | **3597** | **1119** | **8** | **146** | **2470** |
 
 **Read the `only ours` total by root, never as one number.** Step 2 removes nine resolver false
 positives from the reference's **own** corpora: `pilot-examples` 16 → **7** and
@@ -766,6 +766,14 @@ diagnostics, agreed and severity-only do not move, and no per-file ratchet count
 | only pilot | 1126 | **1185** |
 | pilot diagnostics | 1167 | **1226** |
 | `examples`: only pilot | 1106 | **1165** |
+
+### Layer-table self-model round
+
+`examples/self-model/layers.sysml` is one file added to the `examples` root: files 82 → **83** on
+the root, 954 → **955** overall. It names every Go package under `internal/` and `cmd/` in its
+layer, and it is fully agreeing on landing (70 → **71** on the root, 554 → **555** overall):
+neither implementation reports a row on it. `self-model/views.sysml` gains one view exposing it
+and keeps its rows.
 
 ### Instance-layer self-model round
 
@@ -1493,7 +1501,7 @@ overall count 2451 → **2458**, with no movement in any other root or column.
 
 | Count | Now |
 |---|---:|
-| overall: fully agreeing / only ours / our diagnostics | **554 / 146 / 1273** |
+| overall: fully agreeing / only ours / our diagnostics | **555 / 146 / 1273** |
 | only pilot | **2470** |
 | pilot diagnostics | **3597** |
 | severity-only | **8** |

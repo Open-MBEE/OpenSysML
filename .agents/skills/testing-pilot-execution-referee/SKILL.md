@@ -154,7 +154,7 @@ pilot answers the representation's own. See
   `pilot-exec-diff: <file>:<line>: model no/such/model.sysml: stat <abs>: no
   such file or directory`.
 - **Additivity.** `go run -C tools ./cmd/pilot-diff` must still print the headline the
-  committed baseline holds (`954 file(s), 554 fully agreeing; 1119 agreed
+  committed baseline holds (`955 file(s), 555 fully agreeing; 1119 agreed
   diagnostic(s), 146 only ours, 2470 only the pilot's` at the `2026-09.1` pin — read it from the baseline JSON, not from this line, since each
   fix round moves it) and `jq -S` diff clean against
   `docs/project/pilot-differential-baseline.json`; `git status --porcelain`

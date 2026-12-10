@@ -167,7 +167,7 @@ ItemUsage::type	5	export-01
 Membership::memberElement	20	export-56
 Membership::ownedRelatedElement	4	export-06
 Membership::owningNamespace	55	symbol-69
-MembershipExpose::owningNamespace	97	symbol-69
+MembershipExpose::owningNamespace	98	symbol-69
 MembershipImport::importedMembership	6	export-56
 MembershipImport::ownedRelatedElement	1	export-60
 MembershipImport::owningNamespace	182	symbol-69
@@ -191,7 +191,7 @@ Namespace::ownedRelationship	1	symbol-82
 NamespaceExpose::owningNamespace	24	symbol-69
 NamespaceImport::ownedRelatedElement	1	export-06
 NamespaceImport::owningMembership	2	export-02
-NamespaceImport::owningNamespace	348	symbol-69
+NamespaceImport::owningNamespace	349	symbol-69
 NamespaceImport::owningRelatedElement	2	export-56
 NamespaceImport::owningRelationship	2	export-04
 NamespaceImport::visibility	2	export-05
@@ -331,7 +331,7 @@ ReferenceUsage::owningType	4	export-57
 ReferenceUsage::owningUsage	2	export-57
 ReferenceUsage::type	15	export-01
 ReferenceUsage::usage	31	symbol-51
-RenderingUsage::declaredName	29	symbol-01
+RenderingUsage::declaredName	30	symbol-01
 RequirementConstraintMembership::memberName	2	export-69
 RequirementUsage::declaredName	32	symbol-01
 RequirementUsage::shortName	5	export-57
@@ -428,12 +428,12 @@ ViewDefinition::member	1	symbol-83
 ViewDefinition::membership	1	symbol-83
 ViewDefinition::usage	1	symbol-51
 ViewRenderingMembership::ownedMemberName	2	export-56
-ViewUsage::feature	28	symbol-51
-ViewUsage::featureMembership	28	symbol-51
+ViewUsage::feature	29	symbol-51
+ViewUsage::featureMembership	29	symbol-51
 ViewUsage::importedMembership	2	symbol-84
-ViewUsage::inheritedFeature	28	symbol-51
-ViewUsage::inheritedMembership	28	symbol-51
+ViewUsage::inheritedFeature	29	symbol-51
+ViewUsage::inheritedMembership	29	symbol-51
 ViewUsage::member	11	symbol-51
 ViewUsage::membership	11	symbol-51
-ViewUsage::usage	28	symbol-51
+ViewUsage::usage	29	symbol-51
 WhileLoopActionUsage::ownedFeature	7	symbol-53

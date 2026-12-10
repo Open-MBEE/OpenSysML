@@ -293,6 +293,7 @@ stable	self-model/behavior.sysml
 stable	self-model/document.sysml
 stable	self-model/execution.sysml
 stable	self-model/identity.sysml
+stable	self-model/layers.sysml
 stable	self-model/pipeline.sysml
 stable	self-model/quality.sysml
 stable	self-model/queries.sysml

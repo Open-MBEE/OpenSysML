@@ -39,6 +39,12 @@ package OpenSysMLViews {
         render asElementTable;
     }
 
+    view layerTable {
+        doc /* Every layer with the layers it may import and the Go packages it holds. */
+        expose OpenSysMLLayers::LayeredCodebase;
+        render asElementTable;
+    }
+
     view invariantTable {
         expose OpenSysMLInvariants::**[@OpenSysMLArtifacts::Invariant];
         render asElementTable;
