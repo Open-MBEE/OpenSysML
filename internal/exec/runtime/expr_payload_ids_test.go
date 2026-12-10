@@ -52,20 +52,20 @@ func TestFlowPayloadsCarryIDsOfTheirOwnTable(t *testing.T) {
 	guards, assigns := 0, 0
 	var visit func(g *lower.ActionGraph)
 	visit = func(g *lower.ActionGraph) {
-		for _, node := range g.Nodes {
-			for _, edge := range g.Edges[node] {
+		for _, node := range flowDecls(g) {
+			for _, edge := range g.EdgesOf(nodeID(g, node)) {
 				if edge.Guard != nil {
 					guards++
 					stated(t, "guard", g.Exprs, edge.GuardID, edge.Guard)
 				}
 			}
-			for _, stmt := range g.Bodies[node] {
+			for _, stmt := range g.BodyOf(nodeID(g, node)) {
 				if assign, ok := stmt.(lower.Assign); ok {
 					assigns++
 					stated(t, "assignment", g.Exprs, assign.ValueID, assign.Value)
 				}
 			}
-			if sub := g.Subflows[node]; sub != nil && sub.Graph != nil {
+			if sub := g.SubflowOf(nodeID(g, node)); sub != nil && sub.Graph != nil {
 				if sub.Graph.Exprs == nil {
 					t.Fatalf("nested flow has no table")
 				}
@@ -94,8 +94,8 @@ func TestFlowPayloadWithoutAnIDIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	lost := 0
-	for _, node := range graph.Nodes {
-		edges := graph.Edges[node]
+	for _, node := range flowDecls(graph) {
+		edges := graph.EdgesOf(nodeID(graph, node))
 		for i := range edges {
 			if edges[i].Guard != nil {
 				edges[i].GuardID = 0
@@ -235,16 +235,14 @@ func TestMachinePayloadsCarryIDsOfItsTable(t *testing.T) {
 	}
 	stated(t, "attribute level", graph.Exprs, graph.Attributes[0].ValueID, graph.Attributes[0].Value)
 	found := 0
-	for _, transitions := range graph.Transitions {
-		for _, trans := range transitions {
-			change, ok := trans.Trigger.(*ast.ChangeEvent)
-			if !ok {
-				continue
-			}
-			found++
-			stated(t, "change condition", graph.Exprs, trans.TriggerExprID, change.Condition)
-			stated(t, "guard", graph.Exprs, trans.GuardID, trans.Guard)
+	for _, trans := range graph.TransitionList() {
+		change, ok := trans.Trigger.(*ast.ChangeEvent)
+		if !ok {
+			continue
 		}
+		found++
+		stated(t, "change condition", graph.Exprs, trans.TriggerExprID, change.Condition)
+		stated(t, "guard", graph.Exprs, trans.GuardID, trans.Guard)
 	}
 	if found != 1 {
 		t.Fatalf("found %d change transitions, want 1", found)
@@ -264,7 +262,11 @@ func TestMachinePayloadsCarryIDsOfItsTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	accepts := 0
-	for _, accept := range flow.Accepts {
+	for _, id := range flow.NodeIDs() {
+		accept, ok := flow.AcceptOf(id)
+		if !ok {
+			continue
+		}
 		accepts++
 		stated(t, "accept condition", flow.Exprs, accept.TriggerExprID, accept.Trigger.(*ast.ChangeEvent).Condition)
 	}
@@ -292,8 +294,8 @@ func TestRegionAndMachinePayloadsCarryIDs(t *testing.T) {
 	`)
 	graph := exec.graph
 	attrs := 0
-	for _, owned := range graph.StateAttributes {
-		for _, attr := range owned {
+	for _, id := range graph.EveryStateID() {
+		for _, attr := range graph.AttributesOf(id) {
 			attrs++
 			stated(t, "attribute "+attr.Name, graph.Exprs, attr.ValueID, attr.Value)
 		}
@@ -342,8 +344,11 @@ func TestCaseDefaultBetweenStepsIsInTheTableOfItsFlow(t *testing.T) {
 		if block.Graph.Exprs != exprs {
 			t.Fatal("the flow of the steps has a table of its own")
 		}
-		for node := range block.Graph.StatementRuns {
-			for _, run := range block.Graph.Bodies[node] {
+		for _, id := range block.Graph.NodeIDs() {
+			if !block.Graph.StatementRun(id) {
+				continue
+			}
+			for _, run := range block.Graph.BodyOf(id) {
 				declared := run.(lower.Declare)
 				runs++
 				stated(t, "default "+declared.Name, block.Graph.Exprs, declared.ValueID, declared.Value)

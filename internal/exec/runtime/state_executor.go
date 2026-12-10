@@ -3215,8 +3215,8 @@ func (e *StateExecutor) historyOwner(hist *ast.PseudostateNode) (*ast.StateNode,
 	if owner := e.pseudostateOwner(hist); owner != nil {
 		return owner, nil
 	}
-	if e.graph.Machine != nil && len(e.topRegions()) == 0 {
-		return e.graph.Machine, nil
+	if e.machine() != nil && len(e.topRegions()) == 0 {
+		return e.machine(), nil
 	}
 	return nil, fmt.Errorf("history %s must be declared inside the composite state it restores", hist.Name)
 }
@@ -3224,7 +3224,7 @@ func (e *StateExecutor) historyOwner(hist *ast.PseudostateNode) (*ast.StateNode,
 // historyBoundary is the state a move into owner's history stops exiting at and
 // enters from: the owner's parent, or the root for the machine's own body.
 func (e *StateExecutor) historyBoundary(currentState *ast.StateNode, trans *lower.Transition, owner *ast.StateNode) *ast.StateNode {
-	if owner == e.graph.Machine {
+	if owner == e.machine() {
 		return nil
 	}
 	return e.moveBoundary(currentState, trans, owner)
@@ -3242,7 +3242,7 @@ func (e *StateExecutor) moveToHistory(trans *lower.Transition, currentState *ast
 	leaving := e.exitPath(currentState, lca, nil)
 	// A record the exits leave as it is is checked before anything moves, so an
 	// unenterable history fails with the machine where it was.
-	if owner != e.graph.Machine && !slices.Contains(leaving, owner) {
+	if owner != e.machine() && !slices.Contains(leaving, owner) {
 		if _, _, err := e.historyEntry(hist, owner); err != nil {
 			return err
 		}
@@ -3262,7 +3262,7 @@ func (e *StateExecutor) moveToHistory(trans *lower.Transition, currentState *ast
 		return e.enterBelow(trans, fromName, lca, target, branches)
 	}
 	below := lca
-	if owner != e.graph.Machine {
+	if owner != e.machine() {
 		for _, state := range e.descendantChain(lca, owner) {
 			if err := e.enterStateInto(state, nil, false); err != nil {
 				return fmt.Errorf("enter state: %w", err)
@@ -3337,7 +3337,7 @@ func (e *StateExecutor) historyEntry(hist *ast.PseudostateNode, owner *ast.State
 		if len(e.transitionsFrom(hist)) > 0 {
 			return nil, nil, nil
 		}
-		if owner == e.graph.Machine || !e.hasDefaultEntry(owner) {
+		if owner == e.machine() || !e.hasDefaultEntry(owner) {
 			return nil, nil, fmt.Errorf("%w: history %s has no default transition, %s has no recorded configuration and declares no entry transition",
 				errHistoryWithoutEntry, hist.Name, owner.Name)
 		}
@@ -5642,14 +5642,14 @@ func (e *StateExecutor) initialize() (err error) {
 			return fmt.Errorf("enter state machine: %w", err)
 		}
 		e.state = StateRunning
-		if act := e.parkedEntryOf(e.graph.Machine); act != nil {
+		if act := e.parkedEntryOf(e.machine()); act != nil {
 			e.holdParkedEntry(nil, act, nil, nil)
 			return nil
 		}
 		return e.enterMachineStart()
 	}
 
-	if e.graph.Machine != nil {
+	if e.machine() != nil {
 		if err := e.enterMachine(); err != nil {
 			return fmt.Errorf("enter state machine: %w", err)
 		}
@@ -5657,7 +5657,7 @@ func (e *StateExecutor) initialize() (err error) {
 
 	e.state = StateRunning
 	e.activeConfig.reset()
-	if act := e.parkedEntryOf(e.graph.Machine); act != nil {
+	if act := e.parkedEntryOf(e.machine()); act != nil {
 		e.holdParkedEntry(nil, act, nil, nil)
 		return nil
 	}
@@ -5666,15 +5666,15 @@ func (e *StateExecutor) initialize() (err error) {
 
 // enterMachine runs the machine's own entry behaviors and starts its do behavior.
 func (e *StateExecutor) enterMachine() error {
-	run, rest, err := e.executeEntryBehaviors(e.graph.Machine, e.behaviorsOf(e.graph.Machine).Entry)
+	run, rest, err := e.executeEntryBehaviors(e.machine(), e.behaviorsOf(e.machine()).Entry)
 	if err != nil {
 		return fmt.Errorf("entry action: %w", err)
 	}
 	if run != nil {
-		e.parkEntry(e.graph.Machine, run, rest)
+		e.parkEntry(e.machine(), run, rest)
 		return nil
 	}
-	e.startDoAction(e.graph.Machine)
+	e.startDoAction(e.machine())
 	return nil
 }
 
@@ -5973,14 +5973,14 @@ func (e *StateExecutor) enterStartOf(state *ast.StateNode) (*ast.StateNode, erro
 // exitMachine stops the machine's own do behavior and runs its exit behaviors
 // once, when the machine completes.
 func (e *StateExecutor) exitMachine() error {
-	if e.graph.Machine == nil || e.machineExited {
+	if e.machine() == nil || e.machineExited {
 		return nil
 	}
 	e.machineExited = true
 	e.clearJoinArrivalsOwnedBy(nil)
 	e.clearEntryState()
-	e.stopDoAction(e.graph.Machine)
-	if err := e.executeBehaviors(e.behaviorsOf(e.graph.Machine).Exit); err != nil {
+	e.stopDoAction(e.machine())
+	if err := e.executeBehaviors(e.behaviorsOf(e.machine()).Exit); err != nil {
 		return fmt.Errorf("exit action: %w", err)
 	}
 	return nil
@@ -6246,8 +6246,8 @@ func (e *StateExecutor) exitState(state *ast.StateNode) error {
 	}
 	if parent := e.parentOf(state); parent != nil {
 		e.recordChildHistory(parent, state)
-	} else if e.graph.Machine != nil && e.regionOf(state) == nil && !e.hidden(state) {
-		e.recordChildHistory(e.graph.Machine, state)
+	} else if e.machine() != nil && e.regionOf(state) == nil && !e.hidden(state) {
+		e.recordChildHistory(e.machine(), state)
 	}
 
 	// Exit the active state of each of this state's regions, drawn one unit at a time.

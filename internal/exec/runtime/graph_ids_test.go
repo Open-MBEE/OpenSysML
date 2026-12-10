@@ -166,13 +166,22 @@ func (c *graphIDCheck) action(g *lower.ActionGraph) {
 	for node := range g.BlockNodes {
 		keyed[node] = true
 	}
+	for node := range g.StatementOrders {
+		keyed[node] = true
+	}
 	for node := range keyed {
 		c.node(g, "table key", node, g.ID[node])
+	}
+	if len(g.NodeIDs()) != len(g.Nodes) {
+		c.errorf("%d ids for %d nodes", len(g.NodeIDs()), len(g.Nodes))
 	}
 	for i := 1; i < len(g.Origins); i++ {
 		id := program.NodeID(i) // #nosec G115 -- a table index
 		node := g.Provenance.Node(id)
 		c.node(g, "ID", node, g.ID[node])
+		if g.StatementOrderOf(id) != g.StatementOrders[node] {
+			c.errorf("StatementOrderOf(%d) differs from the node's", id)
+		}
 		edges := g.EdgesOf(id)
 		if len(edges) != len(g.Edges[node]) {
 			c.errorf("EdgesOf(%d): %d edges, want %d", id, len(edges), len(g.Edges[node]))
@@ -358,6 +367,13 @@ func (c *graphIDCheck) state(g *lower.StateGraph) {
 	}
 	if listed != len(g.TransOrigins)-1 {
 		c.errorf("%d transitions listed, %d numbered", listed, len(g.TransOrigins)-1)
+	}
+	entries := 0
+	for _, own := range g.EntryTransitions {
+		entries += len(own)
+	}
+	if got := len(g.EntryTransitionList()); got != entries {
+		c.errorf("EntryTransitionList: %d entry transitions, want %d", got, entries)
 	}
 	c.entries(g, g.EntryTransitions[nil], g.EntryTransitionsOf(0))
 	for body, entries := range g.EntryTransitions {
