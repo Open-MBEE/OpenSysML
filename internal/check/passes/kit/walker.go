@@ -57,19 +57,22 @@ func withStatementNodes(model *semantics.Model, syms []*symbols.Symbol) []*symbo
 	}
 	out := make([]*symbols.Symbol, 0, len(syms))
 	seen := make(map[*symbols.Symbol]bool, len(syms))
-	var add func(sym *symbols.Symbol)
-	add = func(sym *symbols.Symbol) {
+	var add func(sym *symbols.Symbol, written ast.Node)
+	add = func(sym *symbols.Symbol, written ast.Node) {
 		if seen[sym] {
 			return
 		}
 		seen[sym] = true
-		out = append(out, sym)
+		// The statement an action usage is written as (`action a assign x := v { … }`) writes that usage's body.
+		if written == nil || sym.Decl != written {
+			out = append(out, sym)
+		}
 		for _, node := range model.StatementNodes(sym) {
-			add(node)
+			add(node, symbols.ActionNodeStatementOf(sym.Decl))
 		}
 	}
 	for _, sym := range syms {
-		add(sym)
+		add(sym, nil)
 	}
 	return out
 }
