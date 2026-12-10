@@ -501,17 +501,24 @@ scratch; default the one page's view
 .TP
 .B \-import\-structure
 With \-import\-diagram, let the file author the model as well: a shape drawn
-in draw.io labelled \[u00AB]kind\[u00BB] name or `kind name` (or a copy of an
-exported shape retyped to a new name) declares that element in the element it
-is drawn inside, a line drawn between two elements declares a connection (a
-transition between states, a succession between actions, or the kind its label
-states as `\[u00AB]kind\[u00BB] name`), and an element or declared line whose
-cells were deleted is deleted from the model, never cascading: what the model
-editor refuses is reported and the rest is imported. Nothing is deleted from a
-file that does not record the render options this import renders with \(em one
-written with \-render\-depth or by an earlier version \(em whose missing cells
-are reported instead. The file is read against the model as it is now, so
-import a file exported from this model; check the result first with \-dry\-run
+in draw.io labelled \[u00AB]kind\[u00BB] name or `kind name`, a named shape of
+the \-drawio\-library (or a copy of an exported shape retyped to a new name)
+declares that element in the element it is drawn inside, a line drawn between
+two elements declares a connection (a transition between states, a succession
+between actions, or the kind its label states as `\[u00AB]kind\[u00BB] name`),
+and an element or declared line whose cells were deleted is deleted from the
+model, never cascading: what the model editor refuses is reported and the rest
+is imported. Nothing is deleted from a file that does not record the render
+options this import renders with \(em one written with \-render\-depth or by
+an earlier version \(em whose missing cells are reported instead. The file is
+read against the model as it is now, so import a file exported from this
+model; check the result first with \-dry\-run
+.TP
+.B \-drawio\-library
+Print the OpenSysML shape library for diagrams.net (draw.io) and exit: save it
+as a file and open it with File > Open Library; each shape is stamped with its
+kind, so \-import\-structure declares a named shape of it whatever its label
+reads
 .TP
 .B \-dry\-run
 With \-import\-diagram, print the planned edits and a unified diff of each

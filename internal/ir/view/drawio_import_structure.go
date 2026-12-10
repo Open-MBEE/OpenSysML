@@ -408,7 +408,7 @@ type drawioShape struct {
 }
 
 // shapes declares the element each shape the export did not write names: a shape drawn in draw.io labelled
-// `«kind» name` or `kind name`, or a copy of an exported shape retyped to a name of its own.
+// `«kind» name` or `kind name`, a named shape of the library, or a copy of an exported shape retyped to a name of its own.
 func (s *drawioStructure) addShapes() {
 	m := s.m
 	paired := map[*DrawioCell]bool{}
@@ -634,12 +634,19 @@ func (s *drawioStructure) canvasOwner() (string, bool) {
 // drawnShape reads a shape drawn in draw.io, nil with a notice when its label declares nothing.
 func (s *drawioStructure) drawnShape(cell *DrawioCell) *drawioShape {
 	text := strings.TrimSpace(drawioText(cmp.Or(cell.Label, cell.Value), cell.Style))
-	if text == "" {
+	if text == "" && cell.Stamp == "" {
 		return nil // decoration: a frame, a spacer, a picture
 	}
 	kind, name, ok := drawioDeclaration(text)
+	if kind == "" {
+		kind = cell.Stamp
+	}
+	if ok && cell.Stamp != "" && name == "" {
+		s.notice("cell %s: a %s shape of the library is imported once its label names the element; this one is not imported", cell.ID, cell.Stamp)
+		return nil
+	}
 	if !ok || kind == "" {
-		s.notice("cell %s (%s): a shape is imported as an element when its label reads `«kind» name` or `kind name`, as `«part def» Engine`; this one is not imported", cell.ID, strconv.Quote(firstLine(text)))
+		s.notice("cell %s (%s): a shape is imported as an element when it is one of the OpenSysML shape library or its label reads `«kind» name` or `kind name`, as `«part def» Engine`; this one is not imported", cell.ID, strconv.Quote(firstLine(text)))
 		return nil
 	}
 	if problem := lexer.NameProblem(name); problem != "" {
@@ -729,7 +736,7 @@ func (s *drawioStructure) lines() {
 			}
 		}
 		if kind == "" {
-			kind = drawioLineKind(fromKind, toKind)
+			kind = cmp.Or(cell.Stamp, drawioLineKind(fromKind, toKind))
 		}
 		owner := drawioCommonOwner(from, to)
 		if end, isType := s.throughType(owner, from, to); isType {

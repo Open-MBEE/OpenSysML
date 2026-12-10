@@ -851,11 +851,12 @@ editor refused and why. An untouched export answers no edits and no `edit`.
 
 With `structure` set, the structural edits come first in `edits`, each with the `kind` `add`,
 `connect` or `delete`, a `target` describing it (`add part valve to Plant::Loop`) and the `cell`
-it was read from: a shape labelled `«kind» name` or `kind name` (or a copy of an exported shape
-retyped to a new name) is declared in the element it is drawn inside, or in the namespace of the
+it was read from: a shape labelled `«kind» name` or `kind name`, a named shape of the draw.io
+shape library (an `<object>` whose `kind` is its only stamp) or a copy of an exported shape
+retyped to a new name is declared in the element it is drawn inside, or in the namespace of the
 elements the view draws at its top; a line between two elements is declared as a `connection` (a
 `transition` between states, a `succession` between actions, or the kind its label states as
-`«kind» name`) in the innermost namespace holding both ends; an element none of whose cells the
+`«kind» name` or its library stamp names) in the innermost namespace holding both ends; an element none of whose cells the
 file kept, or a named connection, transition, succession, flow or binding whose line it dropped,
 is deleted without cascading — and only when the file's cells record the render options the
 import renders with; otherwise the missing cells stay in `deleted` with a notice. A structural edit the model editor refuses — an unknown kind, a

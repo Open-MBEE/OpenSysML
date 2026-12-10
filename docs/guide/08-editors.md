@@ -334,6 +334,16 @@ imports nothing. A page of cells copied out of one exported view still records t
 from several views are refused. On the command line the
 same is `sysml model.sysml -import-diagram sketch.drawio -import-structure -view Rover::structure -dry-run`.
 
+The kind need not be typed. [`editors/drawio/OpenSysML.xml`](../../editors/drawio/OpenSysML.xml) is a
+draw.io shape library (also printed by `sysml -drawio-library`): open it with *File > Open Library*
+and it lists the declarations (`part def`, `part`, `port`, `item`, `action`, `state`, `requirement`, …)
+and the lines (`connection`, `interface`, `flow`, `binding`, `allocation`, `succession`, `transition`),
+each drawn as *Export Diagram* draws its kind. A shape dragged from it is stamped with its kind, so the
+import declares it under whatever name its label is retyped to — `Wheel` alone is enough — and a line
+from it declares its kind between the two shapes it joins. A port is dropped inside the part that owns
+it, a state inside its state definition. A label that states a kind of its own (`«item» cargo`) is still
+taken at its word, and a shape whose label is emptied is reported, not imported.
+
 ## Emacs
 
 The Emacs package in [editors/emacs](../../editors/emacs) has three parts, each
