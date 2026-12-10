@@ -558,3 +558,62 @@ func TestConstructorOfLibraryTypeIsChecked(t *testing.T) {
 		})
 	}
 }
+
+// `x as T` is a T (KerML checkCastExpressionResultSpecialization) and either branch of a
+// conditional may be the value bound, so each binds as it would written alone.
+func TestConstructorCastAndConditionalArgumentsAreChecked(t *testing.T) {
+	const decls = `calc def SpecialCalc { return : Integer; } item def Holder { calc c : SpecialCalc[*]; } calc special : SpecialCalc;
+		item def Special :> Telemetry; item def Report { item src : Telemetry[*]; attribute code : Integer; }
+		item tm : Telemetry; item sp : Special; item base : Base; attribute text : String; attribute ratio : Real; attribute flag : Boolean; `
+	for _, send := range []string{
+		`new Report(base as Telemetry)`, `new Report((tm, sp as Telemetry))`, `new Report(code = ratio as Integer)`,
+		`new Report(if flag ? tm else sp)`, `new Report(if flag ? tm else null)`, `new Report(code = if flag ? 1 else 2)`,
+		`new Holder(if flag ? special else special)`,
+	} {
+		if got := constructorDiags(t, constructorModel(decls+`send `+send+` to ground;`)); len(got) != 0 {
+			t.Errorf("%s: unexpected diagnostics: %+v", send, got)
+		}
+	}
+	const object = "src of Report is typed by Telemetry; cannot bind a value of type "
+	const expression = "c of Holder is an expression, typed by SpecialCalc; a value of type "
+	for _, c := range []struct{ send, at, want string }{
+		{`new Report(text as String)`, "text as String", object + "String"},
+		{`new Report((tm, text as String))`, "text as String", object + "String"},
+		{`new Report(src = text as String)`, "text as String", object + "String"},
+		{`new Holder(text as String)`, "text as String", expression + "String"},
+		{`new Holder((special, text as String))`, "text as String", expression + "String"},
+		{`new Report(if flag ? tm else 5)`, "5", object + "Natural"},
+		{`new Report(src = if flag ? ground else tm)`, "ground", object + "Station"},
+		{`new Report((tm, if flag ? tm else ground))`, "ground", object + "Station"},
+		{`new Report(if flag ? (tm, ground) else tm)`, "ground", object + "Station"},
+		{`new Report(if flag ? tm else if flag ? tm else ground)`, "ground", object + "Station"},
+		{`new Report(if flag ? tm else text as String)`, "text as String", object + "String"},
+		{`new Report(code = if flag ? 1 else "a")`, `"a"`, "code of Report is typed by Integer; cannot bind a value of type String"},
+		{`new Holder(if flag ? special else 5)`, "5", expression + "Natural"},
+		{`new Holder(c = if flag ? 5 else special)`, "5", expression + "Natural"},
+	} {
+		src := constructorModel(decls + `send ` + c.send + ` to ground;`)
+		assertOneConstructorDiag(t, src, constructorDiags(t, src), c.at, c.want)
+	}
+	// Each branch reports.
+	if got := constructorDiags(t, constructorModel(decls+`send new Report(if flag ? ground else ground) to ground;`)); len(got) != 2 {
+		t.Errorf("want one diagnostic a branch, got %+v", got)
+	}
+
+	const model = `package P { private import ScalarValues::*; function BF { return : Boolean; } function SF { return : String; }
+		struct Many { expr e : BF[*]; } expr be : BF; expr se : SF; feature flag : Boolean; feature s : String; feature m = new Many(%s); }`
+	for _, c := range []struct{ arg, at, found string }{
+		{`if flag ? be else se`, "se", "SF"},
+		{`e = if flag ? be else se`, "se", "SF"},
+		{`(be, s as String)`, "s as String", "String"},
+	} {
+		src := strings.Replace(model, "%s", c.arg, 1)
+		var got []diag.Diagnostic
+		for _, d := range analyzeAll(t, "ctor.kerml", src) {
+			if d.Source == "type" {
+				got = append(got, d)
+			}
+		}
+		assertOneConstructorDiag(t, src, got, c.at, "e of Many is an expression, typed by BF; a value of type "+c.found+" cannot bind it")
+	}
+}

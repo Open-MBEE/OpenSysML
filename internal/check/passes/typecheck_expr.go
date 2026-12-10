@@ -1206,7 +1206,7 @@ func (ec *exprChecker) checkFeatureBinding(scope *symbols.Scope, arg ast.Node, f
 		ec.checkBoundCount(scope, arg, u, feature, typ)
 		return
 	}
-	written, held := ec.argumentElements(scope, arg)
+	written, held := ec.boundElements(scope, arg)
 	// A value with no scalar type (an object, a constructor) is checked by
 	// conformance against the feature's types whether or not those are scalar.
 	if got := ec.silent().commonElementType(scope, written); want != semantics.PrimUnknown && got != semantics.PrimUnknown {
@@ -1257,7 +1257,7 @@ func (ec *exprChecker) expressionTypes(feature *symbols.Symbol) []*symbols.Symbo
 // `expr`): each one written or held binds as an evaluation of its type, as an expression named or a `{…}` body is.
 func (ec *exprChecker) checkExpressionBinding(scope *symbols.Scope, arg ast.Node, feature, typ *symbols.Symbol) {
 	wants := ec.expressionTypes(feature)
-	written, held := ec.argumentElements(scope, arg)
+	written, held := ec.boundElements(scope, arg)
 	for _, value := range written {
 		ec.checkExpressionMember(scope, value, value.Span(), ec.argumentTypeSymbols(scope, value), wants, feature, typ)
 	}
@@ -1328,8 +1328,12 @@ func (ec *exprChecker) argumentTypeSymbols(scope *symbols.Scope, value ast.Node)
 }
 
 // argumentTypeSymbol resolves a value's type in scope (feature reference or
-// chain, invocation result, body, constructed type, literal scalar), or nil.
+// chain, invocation result, body, constructed type, cast target, literal scalar), or nil.
 func (ec *exprChecker) argumentTypeSymbol(scope *symbols.Scope, value ast.Node) *symbols.Symbol {
+	// `x as T` results in T (KerML checkCastExpressionResultSpecialization).
+	if cast, ok := value.(*ast.OperatorExpr); ok && cast.Operator == ast.OpAs && cast.TypeRef != nil {
+		return ec.resolveTarget(scope, cast.TypeRef)
+	}
 	if got := ec.declaredValueType(scope, value); got != nil {
 		return got
 	}

@@ -182,3 +182,27 @@ func TestSendInvocationArgumentsPassAnExpressionFeature(t *testing.T) {
 	}
 	assertIntOutput(t, outputs, "got", 7)
 }
+
+// A constructor argument refused after an earlier one was held leaves nothing: the hold's
+// journal, still open to the store, finds the object it was made for already removed.
+func TestConstructorRefusedAfterAHeldArgumentIsATypedError(t *testing.T) {
+	ctx := libraryContextOver(t, `
+package Demo {
+	private import ScalarValues::*;
+	part def A { attribute v : Integer; }
+	part def W { part a : A; attribute n : Integer[1]; attribute r : Real; }
+}`)
+	scope := lookupOne(t, ctx.model.resolver.Index(), "Demo").Scope
+	before := len(ctx.instances)
+	_, err := evalIn(t, ctx, scope, "new W(new A(1), (1, 2), 1.0)")
+	const want = "new W: feature value W.n: multiplicity violation: 2 value(s) bound to a feature with multiplicity upper bound 1"
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("got %v, want an error containing %q", err, want)
+	}
+	if len(ctx.instances) != before || len(ctx.created) != before {
+		t.Errorf("the refused construction left objects behind: %d instances, %d created, want %d", len(ctx.instances), len(ctx.created), before)
+	}
+	if got, err := evalIn(t, ctx, scope, "new W(new A(1), 2, 1.0).n"); err != nil || FormatValue(got) != "2" {
+		t.Errorf("new W(new A(1), 2, 1.0).n = %s, %v, want 2", FormatValue(got), err)
+	}
+}

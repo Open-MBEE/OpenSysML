@@ -432,7 +432,17 @@ func valueElements(value ast.Node) []ast.Node {
 // argumentElements is the values an argument binds: those written — the argument, or the elements
 // of a collection literal — and, apart, each element a collection value among them holds.
 func (ec *exprChecker) argumentElements(scope *symbols.Scope, value ast.Node) (written []ast.Node, held []semantics.CollectionElement) {
-	for _, element := range valueElements(value) {
+	return ec.elementsAmong(scope, valueElements(value))
+}
+
+// boundElements is argumentElements with each conditional among them replaced by what its branches
+// write: either may be the value bound.
+func (ec *exprChecker) boundElements(scope *symbols.Scope, value ast.Node) (written []ast.Node, held []semantics.CollectionElement) {
+	return ec.elementsAmong(scope, branchElements(value))
+}
+
+func (ec *exprChecker) elementsAmong(scope *symbols.Scope, elements []ast.Node) (written []ast.Node, held []semantics.CollectionElement) {
+	for _, element := range elements {
 		if elements, collection := ec.model.CollectionElements(scope, element); collection {
 			held = append(held, elements...)
 			continue
@@ -440,6 +450,20 @@ func (ec *exprChecker) argumentElements(scope *symbols.Scope, value ast.Node) (w
 		written = append(written, element)
 	}
 	return written, held
+}
+
+// branchElements is valueElements over value and, for a conditional, over each of its branches.
+func branchElements(value ast.Node) []ast.Node {
+	var out []ast.Node
+	for _, element := range valueElements(value) {
+		if op, ok := element.(*ast.OperatorExpr); ok && op.Operator == ast.OpConditional && len(op.Operands) == 3 {
+			out = append(out, branchElements(op.Operands[1])...)
+			out = append(out, branchElements(op.Operands[2])...)
+			continue
+		}
+		out = append(out, element)
+	}
+	return out
 }
 
 // heldSpan is where a held element is written, or the argument when a result parameter produces it.
