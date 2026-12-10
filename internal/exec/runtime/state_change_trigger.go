@@ -227,7 +227,7 @@ func (e *StateExecutor) consumeRise(poll *changePoll) bool {
 func (e *StateExecutor) observeChangeConditions(poll *changePoll) error {
 	for _, leaf := range e.activeLeaves() {
 		for _, source := range e.getParentChain(leaf) {
-			transitions := e.graph.Transitions[source]
+			transitions := e.transitionsFrom(source)
 			decided := false
 			for i, trans := range transitions {
 				changeEvent, ok := trans.Trigger.(*ast.ChangeEvent)
@@ -381,7 +381,7 @@ func (e *StateExecutor) observeStateDataWrite() {
 func (e *StateExecutor) observeChangedValue(relevant func([]*FeatureValue) bool) {
 	seen := make(map[*lower.Transition]bool)
 	observe := func(source *ast.StateNode, previouslyWatched bool) {
-		for _, trans := range e.graph.Transitions[source] {
+		for _, trans := range e.transitionsFrom(source) {
 			changeEvent, ok := trans.Trigger.(*ast.ChangeEvent)
 			if !ok || seen[trans] {
 				continue
@@ -425,7 +425,7 @@ func (e *StateExecutor) observeChangedValue(relevant func([]*FeatureValue) bool)
 	// A transition effect runs after the source exits but before the target
 	// enters. Enclosing states remain active throughout that interval.
 	observe(e.graph.Machine, true)
-	for _, source := range e.graph.States {
+	for _, source := range e.stateDecls(e.graph.StateIDs()) {
 		observe(source, true)
 	}
 }
@@ -436,7 +436,7 @@ func (e *StateExecutor) observeChangedValue(relevant func([]*FeatureValue) bool)
 func (e *StateExecutor) risenChangeTransitions(state *ast.StateNode, poll *changePoll, occurrence *Event) ([]int, []RunNote, error) {
 	var enabled []int
 	var notes []RunNote
-	transitions := e.graph.Transitions[state]
+	transitions := e.transitionsFrom(state)
 	for i, trans := range transitions {
 		if _, ok := trans.Trigger.(*ast.ChangeEvent); !ok {
 			continue
@@ -498,7 +498,7 @@ func (e *StateExecutor) describeChangeWaits() []string {
 func (e *StateExecutor) WatchesChangeCondition() bool {
 	for _, leaf := range e.activeLeaves() {
 		for _, source := range e.getParentChain(leaf) {
-			for _, trans := range e.graph.Transitions[source] {
+			for _, trans := range e.transitionsFrom(source) {
 				if _, ok := trans.Trigger.(*ast.ChangeEvent); ok {
 					return true
 				}
