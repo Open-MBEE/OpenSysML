@@ -669,7 +669,7 @@ func (fc *funcCompiler) compileLambda(op SeqOp, b *ast.BodyExpr, paramTypes []Ty
 			continue
 		}
 		if u, ok := unwrap(member).(*ast.Usage); ok {
-			decls, err := fc.compileDeclare(lower.Declare{Name: usageName(u), Value: u.Value, Node: u, Scope: fc.scope})
+			decls, err := fc.compileDeclare(lower.DeclareOf(usageName(u), u, fc.scope))
 			if err != nil {
 				return Lambda{}, err
 			}
