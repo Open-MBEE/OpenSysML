@@ -1,6 +1,7 @@
 package grpc
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -260,6 +261,102 @@ func TestElementPropertiesAMessageEventOfAFlowDefinitionRedefinesTheMessageParam
 		}
 		if name := r.property(id, "name").Values; len(name) != 1 || !strings.HasSuffix(want, "::"+name[0].GetStringValue()) {
 			t.Errorf("%s.name = %v, want that of %s", id, name, want)
+		}
+	}
+}
+
+// A general stating no events passes on the event its generals leave visible: the one of the more specific
+// general, which redefines the other's, whatever order it declares them in.
+func TestElementPropertiesAMessageEventRedefinesTheEventItsGeneralInherits(t *testing.T) {
+	for _, generals := range []string{"base, sub", "sub, base"} {
+		r := parseForElementProperties(t, `package M {
+			item def Sig;
+			part def Sys {
+				part a; part b; part c;
+				message base of Sig from a to b;
+				message sub :> base from b to c;
+				message noev :> `+generals+`;
+				message child :> noev from a to c;
+			}
+		}`)
+		r.implied = true
+		for id, want := range map[string]string{
+			"M__Sys__child_pend0": "M::Sys::sub::sourceEvent",
+			"M__Sys__child_pend1": "M::Sys::sub::targetEvent",
+		} {
+			if got := impliedRedefinedFeatures(r, id); !slices.Equal(got, []string{want}) {
+				t.Errorf("noev :> %s: %s redefines %v, want %s", generals, id, got, want)
+			}
+		}
+	}
+}
+
+// A message typed by a flow definition also subsets Flows::messages, so its event redefines the parameter at
+// its position in both: the event the definition declares, or inherits, and the library's.
+func TestElementPropertiesAMessageEventRedefinesTheEventOfItsFlowDefinitionAndTheLibrarys(t *testing.T) {
+	r := parseForElementProperties(t, `package Q {
+		flow def FE :> Flows::Message { in event occurrence s :>> sourceEvent; }
+		flow def FE2 :> FE;
+		abstract flow def F;
+		part p; part q;
+		message m1 : FE from p to q;
+		message m2 : FE2 from p to q;
+		message m3 : F, FE from p to q;
+	}`)
+	r.implied = true
+	for _, message := range []string{"m1", "m2", "m3"} {
+		for i, want := range [][]string{{"Q::FE::s", "Flows::Message::sourceEvent"}, {"Flows::Message::targetEvent"}} {
+			id := fmt.Sprintf("Q__%s_pend%d", message, i)
+			if got := impliedRedefinedFeatures(r, id); !slices.Equal(got, want) {
+				t.Errorf("%s redefines %v, want %v", id, got, want)
+			}
+		}
+	}
+}
+
+// A general's parameters are counted as those of any behavior are (KerML 7.4.7.2): the ones it owns, in the
+// order it declares them, then the ones it inherits. So where a general redeclares only its target event, or
+// its target event first, that event is its first parameter, the one a `from` event redefines.
+func TestElementPropertiesAMessageEventRedefinesTheParameterAtItsPositionInTheGeneral(t *testing.T) {
+	r := parseForElementProperties(t, `package K {
+		item def Sig;
+		part def Sys {
+			part a; part b; part c;
+			message base of Sig from a to b;
+			message rtgt of Sig { in event occurrence tgt :>> targetEvent; }
+			message rswap of Sig { in event occurrence tgt :>> targetEvent; in event occurrence src :>> sourceEvent; }
+			message rOnBase :> base { in event occurrence te :>> targetEvent; }
+			message subTgt :> rtgt from b to c;
+			message subSwap :> rswap from b to c;
+			message viaROnBase :> rOnBase from b to c;
+		}
+	}`)
+	r.implied = true
+	for id, want := range map[string]string{
+		"K__Sys__subTgt_pend0":     "K::Sys::rtgt::tgt",
+		"K__Sys__subTgt_pend1":     "Flows::Message::sourceEvent",
+		"K__Sys__subSwap_pend0":    "K::Sys::rswap::tgt",
+		"K__Sys__subSwap_pend1":    "K::Sys::rswap::src",
+		"K__Sys__viaROnBase_pend0": "K::Sys::rOnBase::te",
+		"K__Sys__viaROnBase_pend1": "K::Sys::base::sourceEvent",
+	} {
+		if got := impliedRedefinedFeatures(r, id); !slices.Equal(got, []string{want}) {
+			t.Errorf("%s redefines %v, want %s", id, got, want)
+		}
+	}
+}
+
+// The same shape on a calculation: a general redeclaring only its second parameter has it first.
+func TestElementPropertiesACalcParameterRedefinesTheParameterAtItsPositionInTheGeneral(t *testing.T) {
+	r := parseForElementProperties(t, `package K {
+		calc def C { in x; in y; return r; }
+		calc def D :> C { in yy :>> y; }
+		calc def E :> D { in p; in q; return r2; }
+	}`)
+	r.implied = true
+	for id, want := range map[string]string{"K__E__p": "K::D::yy", "K__E__q": "K::C::x"} {
+		if got := impliedRedefinedFeatures(r, id); !slices.Equal(got, []string{want}) {
+			t.Errorf("%s redefines %v, want %s", id, got, want)
 		}
 	}
 }
