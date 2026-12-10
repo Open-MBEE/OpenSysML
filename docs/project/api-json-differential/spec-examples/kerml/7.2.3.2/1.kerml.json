@@ -11,8 +11,8 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 65,
-      "presentDifferent": 0,
+      "presentEqual": 60,
+      "presentDifferent": 5,
       "oursMissing": 5,
       "pilotMissing": 2,
       "absentBoth": 46,
@@ -20,7 +20,7 @@
       "pilotNondeterministic": 0
     },
     "unkeyedReferences": 5,
-    "extensionProperties": 27,
+    "extensionProperties": 29,
     "duplicateElements": {
       "ours": 0,
       "pilot": 0
@@ -41,7 +41,7 @@
     "Dependency.declaredShortName": [0,0,0,0,1,0,0],
     "Dependency.documentation": [0,0,0,0,1,0,0],
     "Dependency.isImplied": [1,0,0,0,0,0,0],
-    "Dependency.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Dependency.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Dependency.isLibraryElement": [1,0,0,0,0,0,0],
     "Dependency.name": [1,0,0,0,0,0,0],
     "Dependency.ownedAnnotation": [0,0,0,0,1,0,0],
@@ -64,7 +64,7 @@
     "Namespace.declaredShortName": [0,0,0,0,1,0,0],
     "Namespace.documentation": [0,0,0,0,1,0,0],
     "Namespace.importedMembership": [0,0,0,0,1,0,0],
-    "Namespace.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Namespace.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Namespace.isLibraryElement": [1,0,0,0,0,0,0],
     "Namespace.member": [1,0,0,0,0,0,0],
     "Namespace.membership": [1,0,0,0,0,0,0],
@@ -81,7 +81,7 @@
     "OwningMembership.declaredShortName": [0,0,0,0,2,0,0],
     "OwningMembership.documentation": [0,0,0,0,2,0,0],
     "OwningMembership.isImplied": [2,0,0,0,0,0,0],
-    "OwningMembership.isImpliedIncluded": [2,0,0,0,0,0,0],
+    "OwningMembership.isImpliedIncluded": [0,2,0,0,0,0,0],
     "OwningMembership.isLibraryElement": [2,0,0,0,0,0,0],
     "OwningMembership.memberElement": [2,0,0,0,0,0,0],
     "OwningMembership.memberElementId": [2,0,0,0,0,0,0],
@@ -109,7 +109,7 @@
     "Package.documentation": [0,0,0,0,1,0,0],
     "Package.filterCondition": [0,0,0,0,1,0,0],
     "Package.importedMembership": [0,0,0,0,1,0,0],
-    "Package.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Package.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Package.isLibraryElement": [1,0,0,0,0,0,0],
     "Package.member": [1,0,0,0,0,0,0],
     "Package.membership": [1,0,0,0,0,0,0],

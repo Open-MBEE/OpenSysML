@@ -150,6 +150,7 @@ func readPilot(dir, out string, files []string, run pilotRun) (*pilotExport, err
 	status := run.Status
 	result := &pilotExport{Log: pilotLog(run.Stderr), Unkeyed: make(map[string]int)}
 	written := 0
+	unique := newDeduplicator()
 	for _, rel := range files {
 		path := filepath.Join(out, filepath.FromSlash(rel)+".json")
 		content, err := os.ReadFile(path) // #nosec G304 -- the bridge wrote it under the output directory we named
@@ -166,13 +167,13 @@ func readPilot(dir, out string, files []string, run pilotRun) (*pilotExport, err
 			return nil, fmt.Errorf("parse pilot export %s: %w", rel, err)
 		}
 		written++
-		result.Elements = append(result.Elements, keyPilot(document, result)...)
+		unique.add(keyPilot(document, result))
 	}
 	if err := exporter.Wrote(dir, status, written, len(files)); err != nil {
 		return nil, err
 	}
 	var duplicates, ambiguous map[string]int
-	result.Elements, duplicates, ambiguous, result.Shared = dropAmbiguous(result.Elements)
+	result.Elements, duplicates, ambiguous, result.Shared = unique.result()
 	for file, count := range duplicates {
 		result.Duplicates += count
 		result.file(file).DuplicateElements.Pilot += count
@@ -250,39 +251,53 @@ const ambiguousSamples = 8
 // dropAmbiguous keeps one of identical copies of an element and removes elements sharing a
 // key with a different one; both are counted in their own files, the first shared keys named.
 func dropAmbiguous(elements []*element) (kept []*element, duplicates, ambiguous map[string]int, shared []string) {
-	duplicates, ambiguous = make(map[string]int), make(map[string]int)
-	byKey := make(map[string][]*element, len(elements))
+	d := newDeduplicator()
+	d.add(elements)
+	return d.result()
+}
+
+// deduplicator is dropAmbiguous over elements that arrive a document at a time, holding one
+// copy of each: a root's files repeat one another's elements, which do not fit in memory together.
+type deduplicator struct {
+	first   map[string]*element
+	order   []*element
+	copies  map[string][]string // the files of a key's later copies
+	differs map[string]bool
+}
+
+func newDeduplicator() *deduplicator {
+	return &deduplicator{first: make(map[string]*element), copies: make(map[string][]string), differs: make(map[string]bool)}
+}
+
+func (d *deduplicator) add(elements []*element) {
 	for _, e := range elements {
-		byKey[e.Key] = append(byKey[e.Key], e)
+		first := d.first[e.Key]
+		if first == nil {
+			d.first[e.Key] = e
+			d.order = append(d.order, e)
+			continue
+		}
+		d.copies[e.Key] = append(d.copies[e.Key], e.File)
+		if !d.differs[e.Key] && (e.Type != first.Type || !reflect.DeepEqual(e.Props, first.Props)) {
+			d.differs[e.Key] = true
+		}
 	}
-	kept = make([]*element, 0, len(elements))
-	seen := make(map[string]bool, len(byKey))
-	for _, e := range elements {
-		if seen[e.Key] {
-			continue
-		}
-		seen[e.Key] = true
-		copies := byKey[e.Key]
-		if len(copies) == 1 {
-			kept = append(kept, e)
-			continue
-		}
-		identical := true
-		for _, other := range copies[1:] {
-			if other.Type != e.Type || !reflect.DeepEqual(other.Props, e.Props) {
-				identical = false
-				break
-			}
-		}
-		if identical {
-			for _, other := range copies[1:] {
-				duplicates[other.File]++
+}
+
+func (d *deduplicator) result() (kept []*element, duplicates, ambiguous map[string]int, shared []string) {
+	duplicates, ambiguous = make(map[string]int), make(map[string]int)
+	kept = make([]*element, 0, len(d.order))
+	for _, e := range d.order {
+		if !d.differs[e.Key] {
+			for _, file := range d.copies[e.Key] {
+				duplicates[file]++
 			}
 			kept = append(kept, e)
 			continue
 		}
-		for _, other := range copies {
-			ambiguous[other.File]++
+		ambiguous[e.File]++
+		for _, file := range d.copies[e.Key] {
+			ambiguous[file]++
 		}
 		if len(shared) < ambiguousSamples {
 			shared = append(shared, e.Key+" ("+e.File+")")

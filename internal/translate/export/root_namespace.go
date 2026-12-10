@@ -226,7 +226,71 @@ func withoutRootNamespace(graph *rdf.Graph) *rdf.Graph {
 	for _, index := range indexes {
 		graph.Add(index.member, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(index.index))
 	}
+	renameRootMemberships(graph, memberOf)
 	return graph
+}
+
+// renameRootMemberships points each reference to a dropped root membership at the id the wrapper
+// mints for its member, which is the one a reader finds the root by (decoder.rootOfMembership).
+func renameRootMemberships(graph *rdf.Graph, memberOf map[string]string) {
+	roots := unownedElements(graph)
+	sort.SliceStable(roots, func(i, j int) bool {
+		return intOf(graph, roots[i], rdf.OpenSysML+xMemberIndex) < intOf(graph, roots[j], rdf.OpenSysML+xMemberIndex)
+	})
+	minted := map[string]rdf.Term{}
+	for _, w := range rootWrappers(graph, roots) {
+		for i, root := range w.roots {
+			minted[root.Value] = w.memberships[i]
+		}
+	}
+	renamed := map[string]rdf.Term{}
+	for membership, member := range memberOf {
+		if id, ok := minted[member]; ok && id.Value != membership {
+			renamed[membership] = id
+		}
+	}
+	if len(renamed) == 0 {
+		return
+	}
+	graph.RewriteTriples(func(triple *rdf.Triple) bool {
+		switch {
+		case triple.Object.IsIRI():
+			if id, ok := renamed[triple.Object.Value]; ok {
+				triple.Object = id
+			}
+		case rdf.IsAnnotationJSON(triple.Predicate.Value):
+			if text, ok := renamedCollection(triple.Subject, triple.Object.Value, renamed); ok {
+				triple.Object = rdf.String(text)
+			}
+		}
+		return true
+	})
+}
+
+// renamedCollection is a collection annotation of subject with its renamed members under their
+// new ids, and whether it has any; an annotation that does not parse is left for its reader to refuse.
+func renamedCollection(subject rdf.Term, text string, renamed map[string]rdf.Term) (string, bool) {
+	members, err := rdf.ParseCollectionJSON(text)
+	if err != nil {
+		return "", false
+	}
+	values := make([]rdf.Term, len(members))
+	changed := false
+	for i, member := range members {
+		if member.ID == "" {
+			values[i] = member.Literal
+			continue
+		}
+		values[i] = rdf.ReferenceIRI(subject, member.ID)
+		if id, ok := renamed[values[i].Value]; ok {
+			values[i], changed = id, true
+		}
+	}
+	if !changed {
+		return "", false
+	}
+	out, err := rdf.CollectionJSON(subject, values)
+	return out, err == nil
 }
 
 type rootIndex struct {
