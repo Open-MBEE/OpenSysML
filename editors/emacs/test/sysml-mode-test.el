@@ -476,6 +476,62 @@ part b;
 part b;
 ")))
 
+(ert-deftest sysml-mode-fills-a-line-note-after-a-comment-on-its-line ()
+  (dolist (mode '(sysml-mode kerml-mode))
+    (should (equal (with-temp-buffer
+                     (insert "part p; /* c1 words */ // note that is long and goes past the fill column for sure\n"
+                             "part def Following;\n")
+                     (funcall mode)
+                     (setq fill-column 40)
+                     (search-backward "note")
+                     (fill-paragraph)
+                     (buffer-string))
+                   "part p; /* c1 words */ // note that is
+                       // long and goes
+                       // past the fill
+                       // column for
+                       // sure
+part def Following;
+")))
+  (should (equal (sysml-test--filled
+                  "/* one two three four five six\n * seven */ // a note that is long enough to wrap\npart p;\n"
+                  "note" 30)
+                 "/* one two three four five six
+ * seven */ // a note that is
+            // long enough to
+            // wrap
+part p;
+"))
+  (should (equal (sysml-test--filled
+                  "part p; //* n */ ///one two three four five six seven\n" "one" 30)
+                 "part p; //* n */ ///one two
+                 /// three
+                 /// four five
+                 /// six seven
+")))
+
+(ert-deftest sysml-mode-joins-the-notes-below-a-line-note-after-a-comment ()
+  (should (equal (sysml-test--filled
+                  "/* c */ // one two three four five\n// six seven\n/// eight\n// - nine\npart p;\n"
+                  "one" 24)
+                 "/* c */ // one two three
+        // four five six
+        // seven
+/// eight
+// - nine
+part p;
+")))
+
+(ert-deftest sysml-mode-hangs-a-list-item-of-a-line-note-after-a-comment ()
+  (should (equal (sysml-test--filled
+                  "/* c */ // - Install the package now\npart p;\n" "Install" 28)
+                 "/* c */ // - Install the\n        //   package now\npart p;\n")))
+
+(ert-deftest sysml-mode-keeps-the-first-word-of-a-line-note-after-a-comment ()
+  (should (equal (sysml-test--filled
+                  "/* a long comment before it */ // averyverylongword next\npart p;\n" "next" 30)
+                 "/* a long comment before it */ // averyverylongword\n                               // next\npart p;\n")))
+
 (ert-deftest sysml-mode-does-not-fill-a-representation-body ()
   (dolist (code '("part p {\n    rep l language \"alf\" /* x = 1; y = 2; z = x + y; w = z * 2; */\n}\n"
                   "part p {\n    language \"alf\"\n        /* x = 1; y = 2; z = x + y; w = z * 2; */\n}\n"
@@ -593,8 +649,11 @@ part q;
 
 (ert-deftest sysml-mode-fills-a-line-note-alone-among-other-comments ()
   (skip-unless (fboundp 'fill-region-as-paragraph-default))
-  (let ((code "/* intro */ part LongComponentName; // a long note to wrap\n"))
-    (should (equal (sysml-test--region-filled code "/*" 50) code)))
+  (should (equal (sysml-test--region-filled
+                  "/* intro */ part LongComponentName; // a long note to wrap\n" "/*" 50)
+                 "/* intro */ part LongComponentName; // a long note
+                                    // to wrap
+"))
   (should (equal (sysml-test--region-filled
                   "// Intro one two three four five six seven eight\n//* alpha beta\n   gamma */\npart p;\n"
                   "//" 30)
