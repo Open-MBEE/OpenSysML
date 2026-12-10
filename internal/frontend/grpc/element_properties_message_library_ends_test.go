@@ -317,9 +317,9 @@ func TestElementPropertiesAMessageEventRedefinesTheEventOfItsFlowDefinitionAndTh
 	}
 }
 
-// A general's parameters are counted as those of any behavior are (KerML 7.4.7.2): the ones it owns, in the
-// order it declares them, then the ones it inherits. So where a general redeclares only its target event, or
-// its target event first, that event is its first parameter, the one a `from` event redefines.
+// A general's parameters are the ones it owns, in the order it declares them, then the ones it inherits. Where
+// a general redeclares only its target event, that event is its first parameter and redefines the source
+// event by position too, so it is the general's only parameter and a `to` event has none to redefine.
 func TestElementPropertiesAMessageEventRedefinesTheParameterAtItsPositionInTheGeneral(t *testing.T) {
 	r := parseForElementProperties(t, `package K {
 		item def Sig;
@@ -335,17 +335,46 @@ func TestElementPropertiesAMessageEventRedefinesTheParameterAtItsPositionInTheGe
 		}
 	}`)
 	r.implied = true
-	for id, want := range map[string]string{
-		"K__Sys__subTgt_pend0":     "K::Sys::rtgt::tgt",
-		"K__Sys__subTgt_pend1":     "Flows::Message::sourceEvent",
-		"K__Sys__subSwap_pend0":    "K::Sys::rswap::tgt",
-		"K__Sys__subSwap_pend1":    "K::Sys::rswap::src",
-		"K__Sys__viaROnBase_pend0": "K::Sys::rOnBase::te",
-		"K__Sys__viaROnBase_pend1": "K::Sys::base::sourceEvent",
+	for id, want := range map[string][]string{
+		"K__Sys__subTgt_pend0":     {"K::Sys::rtgt::tgt"},
+		"K__Sys__subTgt_pend1":     nil,
+		"K__Sys__subSwap_pend0":    {"K::Sys::rswap::tgt"},
+		"K__Sys__subSwap_pend1":    {"K::Sys::rswap::src"},
+		"K__Sys__viaROnBase_pend0": {"K::Sys::rOnBase::te"},
+		"K__Sys__viaROnBase_pend1": nil,
 	} {
-		if got := impliedRedefinedFeatures(r, id); !slices.Equal(got, []string{want}) {
-			t.Errorf("%s redefines %v, want %s", id, got, want)
+		if got := impliedRedefinedFeatures(r, id); !slices.Equal(got, want) {
+			t.Errorf("%s redefines %v, want %v", id, got, want)
 		}
+	}
+}
+
+// A parameter a message's body declares redefines the parameter at its position in every direct general,
+// also in the one whose other parameter its clause names (KerML checkFeatureParameterRedefinition), and a
+// message specializing it counts its events from there.
+func TestElementPropertiesAMessageBodyParameterRedefinesItsPositionInTheGeneralItNames(t *testing.T) {
+	r := parseForElementProperties(t, `package K {
+		item def Sig;
+		part def Sys {
+			part a; part b; part c;
+			message s1 of Sig from a to b;
+			message s2 of Sig from a to b;
+			message d4 :> s1, s2 { in event occurrence e :>> s1::targetEvent; }
+			message c4 :> d4 from b to c;
+		}
+	}`)
+	r.implied = true
+	for id, want := range map[string][]string{
+		"K__Sys__d4__e":    {"K::Sys::s1::targetEvent", "K::Sys::s1::sourceEvent", "K::Sys::s2::sourceEvent"},
+		"K__Sys__c4_pend0": {"K::Sys::d4::e"},
+		"K__Sys__c4_pend1": {"K::Sys::s2::targetEvent"},
+	} {
+		if got := impliedRedefinedFeatures(r, id); !slices.Equal(got, want) {
+			t.Errorf("%s redefines %v, want %v", id, got, want)
+		}
+	}
+	if got := elementNames(r.property("K__Sys__c4", "inheritedFeature").Values); slices.Contains(got, "K::Sys::s2::targetEvent") {
+		t.Errorf("c4 inherits K::Sys::s2::targetEvent, which its `to` event redefines")
 	}
 }
 

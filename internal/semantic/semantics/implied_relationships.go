@@ -73,8 +73,8 @@ func MessageEventIndex(sym *symbols.Symbol) (i int, ok bool) {
 
 // messageEventRedefinitions returns what a parameter of a flow or message redefines by position, as its `from`
 // or `to` event does: the parameter at its position in each direct general, which for a message stating no
-// general is Flows::Message's sourceEvent or targetEvent, less a general whose parameter a clause of sym
-// names (SysML 8.4.12.2; KerML checkFeatureParameterRedefinition).
+// general is Flows::Message's sourceEvent or targetEvent, whatever a clause of sym names besides
+// (SysML 8.4.12.2; KerML checkFeatureParameterRedefinition).
 func (m *Model) messageEventRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
 	if sym == nil || sym.OwnerScope == nil {
 		return nil
@@ -88,14 +88,10 @@ func (m *Model) messageEventRedefinitions(sym *symbols.Symbol) []*symbols.Symbol
 		return nil
 	}
 	_, event := MessageEventIndex(sym)
-	var stated []*symbols.Symbol
-	if !event {
-		stated = m.RedefinedFeatures(sym)
-	}
 	var out []*symbols.Symbol
 	for _, general := range m.messageGenerals(owner) {
 		parameters := m.messageParameters(general)
-		if position >= len(parameters) || slices.ContainsFunc(stated, func(f *symbols.Symbol) bool { return slices.Contains(parameters, f) }) {
+		if position >= len(parameters) {
 			continue
 		}
 		target := parameters[position]
@@ -236,18 +232,16 @@ func messageOwnedParameters(sym *symbols.Symbol) []*symbols.Symbol {
 }
 
 // claimedMessageParameters are the parameters of a general that the owned ones take the place of, which are
-// then not inherited: as for a behavior, each one an owned parameter restates and, for an owned parameter
-// restating none, the one at its own position with its direction.
+// then not inherited: each one an owned parameter restates and the one at its own position with its direction.
 func (m *Model) claimedMessageParameters(owned, general []*symbols.Symbol) []*symbols.Symbol {
 	var claimed []*symbols.Symbol
 	for i, p := range owned {
-		restated := false
 		for _, g := range general {
 			if m.redefines(p, g) {
-				claimed, restated = append(claimed, g), true
+				claimed = append(claimed, g)
 			}
 		}
-		if !restated && i < len(general) && messageParameterDirection(p) == messageParameterDirection(general[i]) {
+		if i < len(general) && messageParameterDirection(p) == messageParameterDirection(general[i]) {
 			claimed = append(claimed, general[i])
 		}
 	}
