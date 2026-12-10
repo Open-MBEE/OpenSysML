@@ -560,6 +560,42 @@ part p;
                      * fourfourfour five six
                      * seven eight nine */\n"))))
 
+(ert-deftest sysml-mode-justifies-a-trailing-comment-whatever-the-default ()
+  (dolist (mode '(sysml-mode kerml-mode))
+    (dolist (default '(none full))
+      (let ((default-justification default))
+        (should (equal (sysml-test--filled-in
+                        mode
+                        "part 'a b'; /* c d */ // note that is long and goes past the fill column for sure\n"
+                        1 44 'full)
+                       "part 'a b'; /* c d */ // note  that is  long
+                      //  and goes  past the
+                      //  fill   column  for
+                      // sure\n"))
+        (should (equal (sysml-test--filled-in
+                        mode
+                        "part 'a b' : 'c d'; // note that is longer and goes past the fill column for sure\n"
+                        1 44 'full)
+                       "part 'a b' : 'c d'; // note  that is  longer
+                    //  and  goes  past  the
+                    // fill column for sure\n"))
+        (should (equal (sysml-test--filled-in
+                        mode
+                        "part 'a b' : 'c d'; /* one two three fourfourfour five six seven eight nine */\n"
+                        1 44 'full)
+                       "part 'a b' : 'c d'; /* one     two     three
+                     * fourfourfour five six
+                     * seven eight nine */\n"))))
+    ;; Without a prefix argument a default of `full' justifies the same way.
+    (let ((default-justification 'full))
+      (should (equal (sysml-test--filled-in
+                      mode
+                      "part 'a b' : 'c d'; // note that is longer and goes past the fill column for sure\n"
+                      1 44)
+                     "part 'a b' : 'c d'; // note  that is  longer
+                    //  and  goes  past  the
+                    // fill column for sure\n")))))
+
 (ert-deftest sysml-mode-separates-paragraphs-at-an-empty-trailing-line-note ()
   (dolist (mode '(sysml-mode kerml-mode))
     (dolist (before '("/* c */" "part p;"))

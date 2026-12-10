@@ -504,19 +504,28 @@ it holds, and the list item after it, or from its own prefix."
       (concat (make-string (current-column) ?\s) (sysml--comment-line-prefix)))
      (t (sysml--comment-line-prefix)))))
 
-(defun sysml--justify-filled-lines (text to justify)
-  "Justify the filled lines from TEXT to the marker TO by JUSTIFY.
-TEXT is where the text of a comment begins after its opener.  Its line is
-justified from TEXT on, so that what precedes the comment is left as it is;
-the lines below it are justified after `fill-prefix'."
-  (save-excursion
-    (goto-char text)
-    (let ((prefix fill-prefix)
-          (fill-prefix (buffer-substring (line-beginning-position) text)))
-      (while (progn
-               (justify-current-line justify (>= (line-end-position) to) t)
-               (setq fill-prefix prefix)
-               (and (zerop (forward-line)) (< (point) to)))))))
+(defun sysml--fill-comment-text (from to text justify &optional squeeze-after)
+  "Fill the comment paragraph from FROM to TO, justifying only its text.
+TEXT is where the text begins after the opener of the comment, on the first
+line.  That line is justified from TEXT on, so that what precedes the
+comment is left as it is; the lines below it are justified after
+`fill-prefix'.  JUSTIFY is as for `fill-region-as-paragraph', as is
+SQUEEZE-AFTER."
+  (let ((how (if (memq justify '(nil t)) (current-justification) justify))
+        (end (copy-marker to)))
+    (unless (eq how 'none)
+      (let ((default-justification 'left))
+        (fill-region-as-paragraph from end nil nil squeeze-after))
+      (unless (eq how 'left)
+        (save-excursion
+          (goto-char text)
+          (let ((prefix fill-prefix)
+                (fill-prefix (buffer-substring (line-beginning-position) text)))
+            (while (progn
+                     (justify-current-line how (>= (line-end-position) end) t)
+                     (setq fill-prefix prefix)
+                     (and (zerop (forward-line)) (< (point) end))))))))
+    (set-marker end nil)))
 
 (defun sysml--fill-block-comment (opener justify)
   "Fill the paragraph at point of the `/* */' comment starting at OPENER.
@@ -547,17 +556,15 @@ text keeps its `/*' and `*/'."
         (narrow-to-region start end)
         (forward-line (if (and (eobp) (bolp)) -1 0))
         (when (zerop (forward-paragraph))
-          (let* ((to (point-marker))
+          (let* ((to (point))
                  (from (max opener (progn (backward-paragraph) (point))))
                  (fill-prefix (sysml--comment-fill-prefix from to opener)))
-            (if (not (and justify (= from opener)))
+            (if (/= from opener)
                 (fill-region-as-paragraph from to justify)
-              (fill-region-as-paragraph from to)
               (goto-char opener)
               (skip-chars-forward "/*")
               (skip-chars-forward " \t")
-              (sysml--justify-filled-lines (point) to justify))
-            (set-marker to nil)))))))
+              (sysml--fill-comment-text from to (point) justify))))))))
 
 (defun sysml--line-note-line-p ()
   "Return non-nil if the line at point has nothing but a `//' note."
@@ -631,14 +638,11 @@ after a list mark.  JUSTIFY is as for `fill-paragraph'."
                    (while (and (zerop (forward-line)) (sysml--line-note-line-p)
                                (looking-at-p note) (not (looking-at-p sysml--line-note-item))))
                    (skip-chars-backward "\n" text)
-                   (point-marker)))
+                   (point)))
              (fill-nobreak-predicate
               (append (list (lambda () (<= (point) text)) #'sysml--line-note-item-mark-p)
                       fill-nobreak-predicate)))
-        (fill-region-as-paragraph opener to nil nil text)
-        (when justify
-          (sysml--justify-filled-lines text to justify))
-        (set-marker to nil)))))
+        (sysml--fill-comment-text opener to text justify text)))))
 
 (defun sysml--fill-line-notes (opener justify)
   "Fill the paragraph at point of the `//' note at OPENER and its neighbours.
