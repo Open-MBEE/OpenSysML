@@ -24,6 +24,9 @@ type Graph struct {
 	Edges []Edge
 	// Gap is the room left between neighbouring nodes and ranks, in pixels.
 	Gap float64
+	// RankGap is the room left between ranks where it differs from Gap, for
+	// what a drawing puts between them; zero is Gap.
+	RankGap float64
 	// Pad is the room a container keeps between its border and its members.
 	Pad float64
 }
@@ -112,7 +115,11 @@ func (g Graph) containers() map[string]bool {
 func (g Graph) dot() string {
 	var b strings.Builder
 	b.WriteString("digraph layout {\n")
-	fmt.Fprintf(&b, "  graph [splines=none, nodesep=%s, ranksep=%s", inches(g.Gap), inches(g.Gap))
+	rankGap := g.RankGap
+	if rankGap == 0 {
+		rankGap = g.Gap
+	}
+	fmt.Fprintf(&b, "  graph [splines=none, nodesep=%s, ranksep=%s", inches(g.Gap), inches(rankGap))
 	if g.Direction != "" {
 		b.WriteString(", rankdir=" + g.Direction)
 	}

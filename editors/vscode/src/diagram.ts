@@ -41,6 +41,11 @@ import {
   RENDER_METHOD,
   RENDER_PALETTE_CAPABILITY,
   RELATED_ELEMENTS_METHOD,
+  LAYOUT_CAPABILITY,
+  LAYOUT_METHOD,
+  LayoutBox,
+  LayoutParams,
+  LayoutResult,
   RelatedElementsParams,
   RelatedElementsResult,
   RenderChangedParams,
@@ -1091,10 +1096,28 @@ class DiagramPanel {
       case "reparent":
         void this.reparent(message.id, message.owner, message.nodes, message.edges, message.drawn);
         return;
+      case "layout":
+        void this.layOut(message.id, message.graph);
+        return;
       case "failed":
         this.fail(message.message);
         return;
     }
+  }
+
+  // layOut asks the server's Graphviz layout to place the webview's boxes. Every ask is answered:
+  // without boxes where the server has none to give, and the webview lays the drawing out itself.
+  private async layOut(id: number, graph: LayoutParams): Promise<void> {
+    const client = this.client();
+    let boxes: Record<string, LayoutBox> | undefined;
+    if (client && experimental(client)?.[LAYOUT_CAPABILITY] === true) {
+      try {
+        boxes = (await client.sendRequest<LayoutResult>(LAYOUT_METHOD, graph)).boxes;
+      } catch (err) {
+        console.warn(`${LAYOUT_METHOD} failed: ${errorMessage(err)}`);
+      }
+    }
+    this.post({ type: "laidOut", id, boxes });
   }
 
   // showRelated lists what relates to a node, by relationship kind, and includes the

@@ -1,11 +1,12 @@
-// Places the nodes a model does not place, and routes the edges between them,
-// with the ELK layered algorithm: boxes land in layers, edges run orthogonally
-// around them, and containers grow to hold their children.
+// Places the nodes a model does not place: by the language server's Graphviz, as the DOT and draw.io forms
+// are, the panel routing the edges round the boxes; without one, by ELK, which routes the edges itself.
 import ELK from "elkjs/lib/elk.bundled.js";
 import type { ElkExtendedEdge, ElkNode } from "elkjs/lib/elk-api";
 
 import type {
+  LayoutBox,
   LayoutGeometry,
+  LayoutParams,
   RenderNode,
   RenderPoint,
   RenderResult,
@@ -22,6 +23,7 @@ import {
   FONT_SIZE,
   PORT_SIZE,
   portKind,
+  portName,
   shapeOfNode,
   snap,
   type Side,
@@ -29,9 +31,9 @@ import {
 } from "./layout";
 
 export interface AutoLayout {
-  /** Absolute canvas geometry (x, y, width, height) for every node ELK placed. */
+  /** Absolute canvas geometry (x, y, width, height) for every node the layout placed. */
   nodes: Map<string, LayoutGeometry>;
-  /** By edge index: ELK's orthogonal polyline in absolute canvas coordinates, source anchor first, target anchor last. */
+  /** By edge index: ELK's orthogonal polyline in absolute canvas coordinates, source anchor first, target anchor last; none under Graphviz, whose edges the panel routes. */
   routes: Map<number, RenderPoint[]>;
   /** ELK's port positions as sides and proportional offsets on their nodes; a port node pinned on its owner's border by its own id. */
   ports: Map<string, { side: Side; offset: number }>;
@@ -48,15 +50,27 @@ const ORDER_STEP = 100000;
 // How far below its node the name of a port on the south side reaches: portLabelPlacement's baseline.
 const UNWIRED_PORT_REACH = PORT_SIZE / 2 + FONT_SIZE;
 
-/**
- * autoLayout lays the rendering out with ELK, or returns undefined when the kind
- * has no editable canvas, the rendering is too large, or ELK fails.
- */
-/** How autoLayout treats the model's own placements. */
+/** Places a drawing's boxes with the server's Graphviz layout; undefined where it has none to give. */
+export type PlaceBoxes = (graph: LayoutParams) => Promise<Record<string, LayoutBox> | undefined>;
+
+/** How autoLayout treats the model's own placements, and what places the boxes. */
 export interface AutoLayoutOptions {
   /** Lay every node and edge out afresh, ignoring the model's Layout and Route annotations, as the panel's Auto layout command does. */
   free?: boolean;
+  /** The server's Graphviz layout, used ahead of ELK; absent where no server is asked, as on the landing page. */
+  place?: PlaceBoxes;
 }
+
+/** The room Graphviz leaves between neighbouring boxes: a lane each side for the panel's router, and one between. */
+export const GRAPHVIZ_GAP = GAP * 1.5;
+
+/** The least room Graphviz leaves between ranks, where the edges turn and their labels are written. */
+export const GRAPHVIZ_RANK_GAP = GAP * 2;
+
+/**
+ * autoLayout lays the rendering out with the server's Graphviz where it answers, else with ELK,
+ * or returns undefined when the kind has no editable canvas, the rendering is too large, or both fail.
+ */
 
 export async function autoLayout(
   result: RenderResult,
@@ -69,8 +83,21 @@ export async function autoLayout(
   ) {
     return undefined;
   }
+  const free = options.free === true;
+  if (options.place !== undefined) {
+    try {
+      const laid = await layOutWithGraphviz(result, free, options.place);
+      if (laid !== undefined) {
+        return laid;
+      }
+    } catch (err) {
+      console.warn(
+        `Graphviz layout failed, laying out with ELK: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
   try {
-    return await layOut(result, options.free === true);
+    return await layOut(result, free);
   } catch (err) {
     console.warn(
       `auto layout failed: ${err instanceof Error ? err.message : String(err)}`,
@@ -79,10 +106,19 @@ export async function autoLayout(
   }
 }
 
-// layOut hands ELK the nodes — nested as the model owns them — and the edges, and
-// reads back absolute canvas geometry: node coordinates are relative to their
-// parent in ELK's JSON, and edge section coordinates relative to the root.
-async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> {
+// Hierarchy is a rendering's nodes as the layout nests them.
+interface Hierarchy {
+  nodes: RenderNode[];
+  byId: Map<string, RenderNode>;
+  /** Each node's children by its id, the roots under undefined. */
+  children: Map<string | undefined, RenderNode[]>;
+  /** A port with nothing under it and no pin of its own, that the model leaves unplaced, is a pin on its owner's border, not a node inside it. */
+  pinOnBorder(node: RenderNode): boolean;
+  /** A node's children laid out inside it: all of them but the pins on its border. */
+  nested(node: RenderNode): RenderNode[];
+}
+
+function hierarchyOf(result: RenderResult, free: boolean): Hierarchy {
   const nodes = result.nodes ?? [];
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const children = new Map<string | undefined, RenderNode[]>();
@@ -97,7 +133,6 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
     siblings.push(node);
     children.set(parent, siblings);
   }
-  // A port with nothing under it and no pin of its own, that the model leaves unplaced, is a pin on its owner's border, not a node inside it.
   const pinOnBorder = (node: RenderNode): boolean =>
     portKind(node.kind) &&
     (children.get(node.id) ?? []).length === 0 &&
@@ -108,6 +143,106 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
     (free || node.x === undefined || node.y === undefined);
   const nested = (node: RenderNode): RenderNode[] =>
     (children.get(node.id) ?? []).filter((kid) => !pinOnBorder(kid));
+  return { nodes, byId, children, pinOnBorder, nested };
+}
+
+// graphvizDirection is the way a kind flows when its view states none: a case rightward and the rest downward,
+// as the server's forms do, but an interconnection rightward, so its connectors pass beside container headers.
+function graphvizDirection(kind: string): string {
+  return kind === "case" || kind === "interconnection" ? "LR" : "TB";
+}
+
+// layOutWithGraphviz has the server's Graphviz place the boxes at the sizes the panel draws them, leaving the
+// routes and port sides to the panel. Undefined is a server with no Graphviz to lay out with.
+async function layOutWithGraphviz(
+  result: RenderResult,
+  free: boolean,
+  place: PlaceBoxes,
+): Promise<AutoLayout | undefined> {
+  const { nodes, byId, children, pinOnBorder, nested } = hierarchyOf(result, free);
+  const names = simpleNames(nodes);
+  const memberships = featureMemberships(result);
+  const laidNodes = nodes.filter((node) => !pinOnBorder(node));
+  const graph: LayoutParams = {
+    direction: result.direction ?? graphvizDirection(result.kind),
+    nodes: laidNodes.map((node) => {
+      const label = headerSize(shapeOfNode(node), labelLines(node, result.shown, names, memberships.get(node.id)));
+      // A leaf of stated size is laid out at it; a container is sized by its header and grows round its members.
+      const size =
+        !free && node.width !== undefined && node.height !== undefined && nested(node).length === 0
+          ? { width: node.width, height: node.height }
+          : label;
+      const parent = node.parent !== undefined && node.parent !== node.id && byId.has(node.parent) ? node.parent : undefined;
+      return {
+        id: node.id,
+        ...(parent === undefined ? {} : { parent }),
+        width: size.width,
+        height: size.height,
+        ...(node.rank === undefined ? {} : { rank: node.rank }),
+      };
+    }),
+    edges: [],
+    gap: GRAPHVIZ_GAP,
+    rankGap: GRAPHVIZ_RANK_GAP,
+    pad: CONTAINER_PAD,
+  };
+  // The names of two wired ports facing each other across a rank are written between their boxes.
+  let widestName = 0;
+  const named = (id: string, portId: string | undefined): void => {
+    const node = byId.get(id);
+    const port = node?.ports?.find((candidate) => candidate.id === portId);
+    const name = port !== undefined ? portName(port) : node !== undefined && pinOnBorder(node) ? node.name : "";
+    widestName = Math.max(widestName, glyphSize(name).width);
+  };
+  // An edge at a pin on a border ranks the pin's owner.
+  const end = (id: string): string | undefined => {
+    const node = byId.get(id);
+    return node === undefined ? undefined : pinOnBorder(node) ? node.parent : node.id;
+  };
+  for (const edge of result.edges ?? []) {
+    const from = end(edge.from);
+    const to = end(edge.to);
+    if (from !== undefined && to !== undefined && from !== to) {
+      graph.edges.push({ from, to });
+      named(edge.from, edge.fromPort);
+      named(edge.to, edge.toPort);
+    }
+  }
+  if (widestName > 0) {
+    graph.rankGap = Math.max(GRAPHVIZ_RANK_GAP, 2 * (widestName + PORT_SIZE) + GAP / 2);
+  }
+  const boxes = await place(graph);
+  if (boxes === undefined) {
+    return undefined;
+  }
+  const placed = new Map<string, LayoutGeometry>();
+  for (const node of laidNodes) {
+    const box = boxes[node.id];
+    if (box === undefined) {
+      throw new Error(`the layout places no ${node.id}`);
+    }
+    const geometry: LayoutGeometry = {
+      x: snap(box.x + MARGIN),
+      y: snap(box.y + MARGIN),
+      width: snap(box.width),
+      height: snap(box.height),
+    };
+    if (node.collapsed) {
+      geometry.collapsed = true;
+    }
+    placed.set(node.id, geometry);
+  }
+  const routes = new Map<number, RenderPoint[]>();
+  if (!free) {
+    reconcile(result, children, placed, routes);
+  }
+  return { nodes: placed, routes, ports: new Map() };
+}
+
+// layOut hands ELK the nodes, nested as the model owns them, and the edges, and reads back absolute canvas
+// geometry: ELK's node coordinates are relative to their parent, its edge sections to the root.
+async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> {
+  const { nodes, byId, children, pinOnBorder, nested } = hierarchyOf(result, free);
   // An edge end is the port it names on the node, else the node itself when that is a pin on a border.
   const endPort = (node: RenderNode, portId: string | undefined): string | undefined => {
     if (node.ports?.some((port) => port.id === portId)) return portId;

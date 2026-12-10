@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { RenderEdge, RenderNode, RenderPoint, RenderResult } from "../protocol";
-import { AUTO_LAYOUT_LIMIT, autoLayout, type AutoLayout } from "./autolayout";
-import { GAP, labelSize, layoutCanvas, movedNode, nodeExtent, overridesOf, portFace, type Box } from "./layout";
+import type { LayoutBox, LayoutParams, RenderEdge, RenderNode, RenderPoint, RenderResult } from "../protocol";
+import { AUTO_LAYOUT_LIMIT, autoLayout, GRAPHVIZ_GAP, GRAPHVIZ_RANK_GAP, type AutoLayout, type PlaceBoxes } from "./autolayout";
+import { GAP, glyphSize, labelSize, layoutCanvas, MARGIN, PORT_SIZE, movedNode, nodeExtent, overridesOf, portFace, type Box } from "./layout";
 
 const origin = { uri: "file:///m.sysml", range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }, digest: "d0" };
 
@@ -534,4 +534,121 @@ test("a port node with pins of its own is drawn as a box, so a connector to its 
     );
     assert.ok(canvas.nodes.get("r")!.snapped, "r, a port with nothing of its own, stays a pin");
   }
+});
+
+// graphvizGrid stands in for the server's Graphviz: it records the drawing asked for and
+// answers every node a box at its own size, the nodes in a column a gap apart.
+function graphvizGrid(asked: LayoutParams[]): PlaceBoxes {
+  return async (graph) => {
+    asked.push(graph);
+    const boxes: Record<string, LayoutBox> = {};
+    graph.nodes.forEach((sent, i) => {
+      boxes[sent.id] = { x: 10, y: i * 200, width: sent.width, height: sent.height };
+    });
+    return boxes;
+  };
+}
+
+test("autoLayout sends the server's Graphviz the boxes as drawn, nested, ranked and wired owner to owner", async () => {
+  const result = rendering(
+    [
+      node("box", "box"),
+      node("in", "in", { parent: "box", rank: 2 }),
+      node("pin", "pin", { kind: "port", parent: "in" }),
+      node("out", "out", { x: 400, y: 300, width: 150, height: 90 }),
+      node("stray", "stray", { parent: "gone" }),
+    ],
+    [edge("pin", "out"), edge("in", "in"), edge("pin", "in"), edge("out", "nowhere")],
+    { kind: "interconnection" },
+  );
+  const asked: LayoutParams[] = [];
+  const laid = await autoLayout(result, { place: graphvizGrid(asked) });
+  assert.ok(laid);
+  assert.equal(asked.length, 1);
+  const [graph] = asked;
+  assert.equal(graph.direction, "LR");
+  assert.equal(graph.gap, GRAPHVIZ_GAP);
+  assert.equal(
+    graph.rankGap,
+    Math.max(GRAPHVIZ_RANK_GAP, 2 * (glyphSize("pin").width + PORT_SIZE) + GAP / 2),
+    "the ranks leave room for the wired pin's name and one facing it",
+  );
+  assert.deepEqual(
+    graph.nodes.map((sent) => [sent.id, sent.parent, sent.rank]),
+    [["box", undefined, undefined], ["in", "box", 2], ["out", undefined, undefined], ["stray", undefined, undefined]],
+    "a pin on a border is its owner's to place, an unknown parent a root",
+  );
+  const sizes = new Map(graph.nodes.map((sent) => [sent.id, sent]));
+  assert.deepEqual([sizes.get("out")!.width, sizes.get("out")!.height], [150, 90], "a leaf of stated size is laid out at it");
+  assert.ok(sizes.get("in")!.width > 0 && sizes.get("in")!.height > 0);
+  assert.deepEqual(graph.edges, [{ from: "in", to: "out" }], "an edge at a pin ranks its owner; a loop and a dangling edge rank nothing");
+  // The model's place wins over the layout's, as it does over ELK's.
+  assert.deepEqual(boxOf(laid, "out"), { x: 400, y: 300, width: 150, height: 90 });
+  assert.equal(laid.nodes.has("pin"), false);
+  assert.equal(laid.routes.size, 0, "the panel routes the edges round Graphviz's boxes");
+  assert.equal(laid.ports.size, 0);
+});
+
+test("autoLayout follows a view's stated direction, else runs a case and an interconnection rightward and the rest downward, and sets the model's places aside when free", async () => {
+  const placedNode = node("a", "a", { x: 400, y: 300, width: 150, height: 90 });
+  const asked: LayoutParams[] = [];
+  const place = graphvizGrid(asked);
+  await autoLayout(rendering([placedNode], [], { kind: "interconnection", direction: "RL" }), { place });
+  assert.equal(asked[0].rankGap, GRAPHVIZ_RANK_GAP, "no port's name is written between the ranks");
+  await autoLayout(rendering([placedNode], [], { kind: "case" }), { place });
+  await autoLayout(rendering([placedNode], [], { kind: "interconnection" }), { place });
+  await autoLayout(rendering([placedNode], [], { kind: "state" }), { place });
+  const free = await autoLayout(rendering([placedNode, node("b", "b", { collapsed: true })], [], { kind: "tree" }), { place, free: true });
+  assert.deepEqual(asked.map((graph) => graph.direction), ["RL", "LR", "LR", "TB", "TB"]);
+  assert.ok(free);
+  const label = asked[4].nodes[0];
+  assert.deepEqual(boxOf(free, "a"), { x: 10 + MARGIN, y: MARGIN, width: Math.round(label.width), height: Math.round(label.height) });
+  assert.notEqual(label.width, 150, "a free layout sizes the node by its label");
+  assert.equal(free.nodes.get("b")!.collapsed, true);
+  assert.equal(free.nodes.get("b")!.y, 200 + MARGIN);
+});
+
+test("autoLayout lays out with ELK where the server has no Graphviz, fails, or places too little", async () => {
+  const result = rendering([node("a", "a"), node("b", "b")], [edge("a", "b")], { kind: "interconnection" });
+  const warn = console.warn;
+  const warnings: string[] = [];
+  console.warn = (message: string) => warnings.push(message);
+  try {
+    for (const place of [
+      async () => undefined,
+      async () => {
+        throw new Error("dot crashed");
+      },
+      async () => ({ a: { x: 0, y: 0, width: 10, height: 10 } }),
+    ] satisfies PlaceBoxes[]) {
+      const laid = await autoLayout(result, { place });
+      assert.ok(laid);
+      assert.equal(laid.routes.size, 1, "ELK routes the edge it lays out");
+      assert.ok(disjoint(boxOf(laid, "a"), boxOf(laid, "b")));
+    }
+  } finally {
+    console.warn = warn;
+  }
+  assert.deepEqual(warnings, [
+    "Graphviz layout failed, laying out with ELK: dot crashed",
+    "Graphviz layout failed, laying out with ELK: the layout places no b",
+  ]);
+});
+
+test("a rendering Graphviz placed draws its edges routed round the boxes and its ports facing their far ends", async () => {
+  const result = rendering(
+    [node("a", "a", { ports: [{ id: "a.p", name: "p" }] }), node("b", "b")],
+    [edge("a", "b", { fromPort: "a.p" })],
+    { kind: "interconnection" },
+  );
+  const asked: LayoutParams[] = [];
+  const laid = await autoLayout(result, { place: graphvizGrid(asked) });
+  assert.ok(laid);
+  const nameWidth = glyphSize("p").width;
+  assert.equal(asked[0].rankGap, Math.max(GRAPHVIZ_RANK_GAP, 2 * (nameWidth + PORT_SIZE) + GAP / 2), "the ranks leave room for two facing port names");
+  const canvas = layoutCanvas(result, {}, laid);
+  const a = canvas.nodes.get("a")!;
+  const b = canvas.nodes.get("b")!;
+  assert.ok(b.box.y >= a.box.y + a.box.height + 100, "b is drawn below a, where the layout put it");
+  assert.equal(a.ports[0].side, "south");
 });

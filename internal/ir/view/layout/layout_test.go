@@ -1,12 +1,14 @@
 package layout
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The positions-only graph: a leaf a fixed box in inches, a container a
@@ -37,6 +39,10 @@ func TestGraphDOT(t *testing.T) {
 `
 	if got := g.dot(); got != want {
 		t.Errorf("dot():\n%s\nwant:\n%s", got, want)
+	}
+	g.RankGap = 108
+	if got, apart := g.dot(), "nodesep=1, ranksep=1.5,"; !strings.Contains(got, apart) {
+		t.Errorf("dot() with a rank gap:\n%s\nwant %s", got, apart)
 	}
 }
 
@@ -134,5 +140,26 @@ func TestPlaceFailure(t *testing.T) {
 	var failed *Error
 	if !errors.As(err, &failed) || !strings.Contains(err.Error(), "Error: broken") {
 		t.Errorf("Place() with a failing dot: %v", err)
+	}
+}
+
+// A caller that gives up stops a dot that has not answered, and is told it gave up.
+func TestPlaceContextStopsDot(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake dot is a shell script")
+	}
+	fake := filepath.Join(t.TempDir(), "dot")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\nexec sleep 60\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	began := time.Now()
+	_, err := PlaceContext(ctx, fake, Graph{Nodes: []Node{{ID: "a", Width: 10, Height: 10}}})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("PlaceContext() past its deadline: %v", err)
+	}
+	if waited := time.Since(began); waited > 10*time.Second {
+		t.Errorf("PlaceContext() answered after %v, not when its caller gave up", waited)
 	}
 }
