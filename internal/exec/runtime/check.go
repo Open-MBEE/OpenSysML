@@ -1522,7 +1522,7 @@ func (c *checker) pathUnder(exec *ActionExecutor, graph *lower.ActionGraph, node
 			told = told && !tied
 			continue
 		}
-		if under := usagesNamed(graph.BlockNodes[node], name); len(under) > 0 {
+		if under := usagesNamed(blockNodeDecls(graph, node), name); len(under) > 0 {
 			if h, t := c.pathUnder(exec, graph, under, rest); h {
 				return true, t
 			}
