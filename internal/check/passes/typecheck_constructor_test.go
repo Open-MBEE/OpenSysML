@@ -708,6 +708,10 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		feature i : Integer; feature mi : MyInt; feature sm : Small; feature num : Num; feature o : Other;
 		class CA; class CB; class CC; class CD; class Both :> CA, CC, CD;
 		class T unions CA, CB intersects CC, CD; struct HT { feature t : T; }
+		class A; class B; class C; class ABx :> A, B; class DAB differences A, B; class UD unions A, C differences A, B;
+		class IAB intersects A, B; datatype Diff differences MyInt, MyReal;
+		struct HDAB { feature n : DAB; } struct HUD { feature n : UD; } struct HIAB { feature n : IAB; } struct HD { feature n : Diff; }
+		feature x : A = new ABx(); feature abx : ABx;
 		feature ca : CA; feature both : Both; feature flag : Boolean; `
 	diags := func(bind string) (string, []diag.Diagnostic) {
 		src := decls + `feature r = ` + bind + `; }`
@@ -723,6 +727,7 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		`new H(mi)`, `new H(n = mi)`, `new H(i as MyInt)`, `new H(sm)`, `new H(num)`, `new H(if flag ? mi else i as MyInt)`,
 		`new HS((mi, i as MyInt, sm))`, `new HW(mi)`, `new HW(i as MyInt)`, `new HW(num)`, `new HW(o)`, `new HL(i)`,
 		`new HT(both)`, `new HT(new Both())`,
+		`new HIAB(new ABx())`, `new HIAB(abx)`, `new HDAB(new A())`, `new HUD(new A())`,
 	} {
 		if _, got := diags(bind); len(got) != 0 {
 			t.Errorf("%s: unexpected diagnostics: %+v", bind, got)
@@ -737,6 +742,13 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		// A union that also intersects holds only the values every intersected type classifies.
 		{`new HT(new CA())`, `new CA()`, "t of HT is typed by T; cannot bind a value of type CA"},
 		{`new HT(ca)`, `ca`, "t of HT is typed by T; cannot bind a value of type CA"},
+		// A value declared an A may be a B too, so only one made as an A is outside a difference's B.
+		{`new HDAB(x)`, `x`, "n of HDAB is typed by DAB; cannot bind a value of type A"},
+		{`new HDAB(new ABx() as A)`, `new ABx() as A`, "n of HDAB is typed by DAB; cannot bind a value of type A"},
+		{`new HDAB(abx as A)`, `abx as A`, "n of HDAB is typed by DAB; cannot bind a value of type A"},
+		{`new HDAB(new ABx())`, `new ABx()`, "n of HDAB is typed by DAB; cannot bind a value of type ABx"},
+		{`new HUD(x)`, `x`, "n of HUD is typed by UD; cannot bind a value of type A"},
+		{`new HD(mi)`, `mi`, "n of HD is typed by Diff; cannot bind a value of type MyInt"},
 		{`new HM(i as Num)`, `i as Num`, "n of HM is typed by MyInt; cannot bind a value of type Num"},
 	} {
 		src, got := diags(c.bind)

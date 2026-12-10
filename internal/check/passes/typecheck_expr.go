@@ -1291,7 +1291,7 @@ func (ec *exprChecker) checkExpressionMember(scope *symbols.Scope, value ast.Nod
 	_, exact := value.(*ast.ConstructorExpr)
 	for _, want := range wants {
 		if len(gots) > 0 && slices.ContainsFunc(gots, func(got *symbols.Symbol) bool {
-			return ec.model.Classifies(want, got) || (!exact && ec.model.Conforms(want, got))
+			return ec.holds(want, got, exact)
 		}) {
 			continue
 		}
@@ -1300,6 +1300,18 @@ func (ec *exprChecker) checkExpressionMember(scope *symbols.Scope, value ast.Nod
 			feature.Name, typ.Name, want.Name, found)
 		return
 	}
+}
+
+// holds reports whether a value typed got binds a feature typed want. A `new T(…)` is exactly
+// a T; another value may be a subtype of its declared type, so that type proves less.
+func (ec *exprChecker) holds(want, got *symbols.Symbol, exact bool) bool {
+	if ec.model.Conforms(got, want) {
+		return true
+	}
+	if exact {
+		return ec.model.Classifies(want, got)
+	}
+	return ec.model.ClassifiesDeclared(want, got) || ec.model.Conforms(want, got)
 }
 
 // checkObjectBinding checks one value a constructor argument binds, typed gots, against wants,
@@ -1311,7 +1323,7 @@ func (ec *exprChecker) checkObjectBinding(value ast.Node, at source.Span, gots, 
 	_, exact := value.(*ast.ConstructorExpr)
 	for _, want := range wants {
 		if slices.ContainsFunc(gots, func(got *symbols.Symbol) bool {
-			return ec.model.Classifies(want, got) || (!exact && ec.model.Conforms(want, got))
+			return ec.holds(want, got, exact)
 		}) {
 			continue
 		}

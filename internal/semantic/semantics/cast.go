@@ -31,6 +31,12 @@ func (m *Model) Classifies(target, typ *symbols.Symbol) bool {
 	return m.ClassifiesTypes([]*symbols.Symbol{typ}, target) == ClassifiesAll
 }
 
+// ClassifiesDeclared reports whether every value declared of typ is one of target's. A
+// declared type does not place a value outside a type target subtracts, so a difference never does.
+func (m *Model) ClassifiesDeclared(target, typ *symbols.Symbol) bool {
+	return m != nil && target != nil && !m.subtracts(target) && m.Classifies(target, typ)
+}
+
 // classifiesTypes answers ClassifiesTypes; composing holds the composed targets
 // being read, so a composition naming itself does not recur.
 func (m *Model) classifiesTypes(
