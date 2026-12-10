@@ -7,13 +7,13 @@
     "elements": {
       "matched": 1530,
       "oursOnly": 261,
-      "pilotOnly": 275,
-      "pilotOnlyImplied": 14,
+      "pilotOnly": 278,
+      "pilotOnlyImplied": 17,
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 23572,
-      "presentDifferent": 3755,
+      "presentEqual": 23566,
+      "presentDifferent": 3761,
       "oursMissing": 575,
       "pilotMissing": 1433,
       "absentBoth": 26942,
@@ -1446,8 +1446,8 @@
     "PartUsage.ownedMembership": [33,0,0,0,4,0,0],
     "PartUsage.ownedRedefinition": [5,0,0,0,32,0,0],
     "PartUsage.ownedRelationship": [32,5,0,0,0,0,0],
-    "PartUsage.ownedSpecialization": [37,0,0,0,0,0,0],
-    "PartUsage.ownedSubsetting": [37,0,0,0,0,0,0],
+    "PartUsage.ownedSpecialization": [34,3,0,0,0,0,0],
+    "PartUsage.ownedSubsetting": [34,3,0,0,0,0,0],
     "PartUsage.ownedTypeFeaturing": [28,0,0,0,9,0,0],
     "PartUsage.ownedTyping": [18,0,0,0,19,0,0],
     "PartUsage.ownedUnioning": [0,0,0,0,37,0,0],

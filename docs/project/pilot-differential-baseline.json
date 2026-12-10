@@ -1,24 +1,24 @@
 {
   "validator": "build/pilot-sysml-validator/validate-sysml-batch",
   "libraries": "internal/workspace/libs/stdlib/OpenSysML Libraries",
-  "pilotRelease": "2026-09.1 (jupyter-sysml-kernel 0.63.1)",
+  "pilotRelease": "2026-10 (jupyter-sysml-kernel 0.64.0)",
   "provenance": {
-    "pilotTag": "2026-09.1",
-    "pilotCommit": "d81b2ad5016f2e2d3d4364b3d06d01d8bb12a896",
-    "pilotArtifact": "0.63.1",
+    "pilotTag": "2026-10",
+    "pilotCommit": "82d26f18a72569263f1971e1156c0f5f100e0b05",
+    "pilotArtifact": "0.64.0",
     "errataRegistry": "sha256:d5782936c5c92f29f24a077477b148fc5d178f83f174b143d1bb95c3693ab1b9",
     "tools": [
       {
         "name": "pilot-sysml-validator",
         "source": "scripts/pilot-sysml-validator/ValidateSysML.java",
         "sourceDigest": "sha256:50ed14f8a0ca9014ae3aa7453dfe464f16e767a11c52b25d554b48e191aa09fc",
-        "release": "2026-09.1 (jupyter-sysml-kernel 0.63.1)"
+        "release": "2026-10 (jupyter-sysml-kernel 0.64.0)"
       },
       {
         "name": "pilot-kerml-validator",
         "source": "scripts/pilot-kerml-validator/ValidateKerML.java",
         "sourceDigest": "sha256:b89029eea7fcee7459bdc645a52af8ba8370f1bbaa64ff780ceb4bdc578d2de6",
-        "release": "2026-09.1 (jupyter-sysml-kernel 0.63.1)"
+        "release": "2026-10 (jupyter-sysml-kernel 0.64.0)"
       }
     ],
     "inputs": [
@@ -55,7 +55,7 @@
         "dir": "examples/spec-examples",
         "origin": "pinned",
         "files": 511,
-        "digest": "sha256:59f89a89c067c8231e86c8fab37798943ab5a5f12d9db1d48b30ef533e14fa26"
+        "digest": "sha256:02fedaf692960f7215d96cab04b740a2f5863eeec696043edc61de5567a3b721"
       },
       {
         "name": "testdata",
@@ -86,7 +86,7 @@
         "digest": "sha256:adb2308be5f95a071f0f84f7fe9ecf0373a70c2f68d68729dd8ac81f39d58b69"
       }
     ],
-    "recorded": "2026-12-09"
+    "recorded": "2026-12-10"
   },
   "totals": {
     "files": 954,
@@ -94,9 +94,9 @@
     "agreement": 1119,
     "severityMismatch": 8,
     "openSysMLOnly": 146,
-    "pilotOnly": 2470,
+    "pilotOnly": 2473,
     "openSysMLDiagnostics": 1273,
-    "pilotDiagnostics": 3597
+    "pilotDiagnostics": 3600
   },
   "roots": [
     {
@@ -17720,9 +17720,9 @@
         "agreement": 4,
         "severityMismatch": 0,
         "openSysMLOnly": 34,
-        "pilotOnly": 89,
+        "pilotOnly": 92,
         "openSysMLDiagnostics": 38,
-        "pilotDiagnostics": 93
+        "pilotDiagnostics": 96
       },
       "files": [
         {
@@ -17790,6 +17790,24 @@
             }
           ],
           "pilotOnly": [
+            {
+              "line": 167,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            },
+            {
+              "line": 168,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            },
+            {
+              "line": 169,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            },
             {
               "line": 232,
               "severity": "warning",
@@ -18927,6 +18945,11 @@
     },
     {
       "side": "pilot",
+      "message": "Duplicate of inherited member name 'closureStatus' from VVRequirement",
+      "count": 1
+    },
+    {
+      "side": "pilot",
       "message": "Duplicate of inherited member name 'done' from Action",
       "count": 1
     },
@@ -19077,6 +19100,11 @@
     },
     {
       "side": "pilot",
+      "message": "Duplicate of inherited member name 'successCriteria' from VVRequirement",
+      "count": 1
+    },
+    {
+      "side": "pilot",
       "message": "Duplicate of inherited member name 'target' from , controllerAllocation, plantAllocation, powerLink",
       "count": 1
     },
@@ -19113,6 +19141,11 @@
     {
       "side": "pilot",
       "message": "Duplicate of inherited member name 'values' from Stats",
+      "count": 1
+    },
+    {
+      "side": "pilot",
+      "message": "Duplicate of inherited member name 'verifyMethod' from VVRequirement",
       "count": 1
     },
     {
@@ -25513,9 +25546,9 @@
       "agreement": 1119,
       "severityMismatch": 8,
       "openSysMLOnly": 145,
-      "pilotOnly": 2470,
+      "pilotOnly": 2473,
       "openSysMLDiagnostics": 1272,
-      "pilotDiagnostics": 3597
+      "pilotDiagnostics": 3600
     },
     "findings": [
       {

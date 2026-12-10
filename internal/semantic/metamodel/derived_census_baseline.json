@@ -1,8 +1,8 @@
 {
   "provenance": {
-    "pilotTag": "2026-09.1",
-    "pilotCommit": "d81b2ad5016f2e2d3d4364b3d06d01d8bb12a896",
-    "pilotArtifact": "0.63.1",
+    "pilotTag": "2026-10",
+    "pilotCommit": "82d26f18a72569263f1971e1156c0f5f100e0b05",
+    "pilotArtifact": "0.64.0",
     "errataRegistry": "sha256:d5782936c5c92f29f24a077477b148fc5d178f83f174b143d1bb95c3693ab1b9",
     "pilotJava": "21",
     "tools": [
@@ -10,7 +10,7 @@
         "name": "pilot-json-exporter",
         "source": "scripts/pilot-json-exporter/ExportJSON.java",
         "sourceDigest": "sha256:01b77d8e7c4e6afa30440c316d47c3b24b713580db182722f667fbaf8518f688",
-        "release": "2026-09.1 (jupyter-sysml-kernel 0.63.1)"
+        "release": "2026-10 (jupyter-sysml-kernel 0.64.0)"
       }
     ],
     "inputs": [
@@ -47,7 +47,7 @@
         "dir": "examples/spec-examples",
         "origin": "pinned",
         "files": 511,
-        "digest": "sha256:59f89a89c067c8231e86c8fab37798943ab5a5f12d9db1d48b30ef533e14fa26"
+        "digest": "sha256:02fedaf692960f7215d96cab04b740a2f5863eeec696043edc61de5567a3b721"
       },
       {
         "name": "testdata",
@@ -131,11 +131,11 @@
       "rejected": 0,
       "elements": 8359,
       "implied": 5081,
-      "pilotElements": 23090,
-      "pilotImplied": 9385,
+      "pilotElements": 23089,
+      "pilotImplied": 9384,
       "pilotDuplicates": 2593,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:e67cd8c2c63cbf7b51b843b5f76d6458febc4550c4cda477b7ebf114c1a38413"
+      "pilotRecords": "sha256:5095f83d47ef4f3750f42b57202b2dc5cca07a259ad125a0f448f2738c2c3046"
     },
     {
       "name": "spec-examples",
@@ -144,11 +144,11 @@
       "rejected": 37,
       "elements": 11873,
       "implied": 6765,
-      "pilotElements": 43554,
-      "pilotImplied": 17041,
+      "pilotElements": 43553,
+      "pilotImplied": 17040,
       "pilotDuplicates": 68,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:760fb9b0ea1d38f345c580b8bc486e4ef682aec5f76096c28f9cd2213b94086a"
+      "pilotRecords": "sha256:52e9b799e8f73fc795c3812fa2203738735425c683922a3937bb07ecbd717b28"
     },
     {
       "name": "testdata",
@@ -170,11 +170,11 @@
       "rejected": 0,
       "elements": 66710,
       "implied": 39030,
-      "pilotElements": 278530,
-      "pilotImplied": 118238,
+      "pilotElements": 278533,
+      "pilotImplied": 118241,
       "pilotDuplicates": 426606,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:4a834d42be9905000abad96280ac8493e3c4c6def685ff98cd789ec0aa0761d0"
+      "pilotRecords": "sha256:841f55bcb1f0b7d478ef6e19bdb312feedb1c6319bf3359f20144c2fe769397d"
     },
     {
       "name": "probes",
