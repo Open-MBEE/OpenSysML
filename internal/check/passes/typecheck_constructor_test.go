@@ -387,6 +387,58 @@ func TestConstructorExpressionFeatureTakesNoGeneralConstruction(t *testing.T) {
 	assertOneConstructorDiag(t, src, constructorDiags(t, src), "new BaseCalc()", "c of Holder is an expression, typed by SpecialCalc; a value of type BaseCalc cannot bind it")
 }
 
+// Each member of a sequence bound to an expression feature is checked as one bound alone is.
+func TestConstructorExpressionFeatureChecksEachSequenceMember(t *testing.T) {
+	const calcs = `calc def BaseCalc { return : Integer; } calc def SpecialCalc :> BaseCalc;
+		item def Holder { calc c : SpecialCalc; } item def Many { calc c : SpecialCalc[*]; } calc special : SpecialCalc; `
+	const refused = "c of %s is an expression, typed by SpecialCalc; a value of type %s cannot bind it"
+	for _, send := range []string{`new Many((special, special))`, `new Many(c = (special, new SpecialCalc()))`, `new Many(())`, `new Many(null)`} {
+		if got := constructorDiags(t, constructorModel(calcs+`send `+send+` to ground;`)); len(got) != 0 {
+			t.Errorf("%s: unexpected diagnostics: %+v", send, got)
+		}
+	}
+	for _, c := range []struct{ send, at, typ, found string }{
+		{`new Holder((special, 5))`, "5", "Holder", "Natural"},
+		{`new Holder(c = (special, 5))`, "5", "Holder", "Natural"},
+		{`new Many((special, "a"))`, `"a"`, "Many", "String"},
+		{`new Many(c = (special, "a"))`, `"a"`, "Many", "String"},
+		{`new Many((special, (special, 5)))`, "5", "Many", "Natural"},
+		{`new Many((special, new BaseCalc()))`, "new BaseCalc()", "Many", "BaseCalc"},
+	} {
+		src := constructorModel(calcs + `send ` + c.send + ` to ground;`)
+		assertOneConstructorDiag(t, src, constructorDiags(t, src), c.at, fmt.Sprintf(refused, c.typ, c.found))
+	}
+	// Two values report twice.
+	if got := constructorDiags(t, constructorModel(calcs+`send new Many((1, 2)) to ground;`)); len(got) != 2 {
+		t.Errorf("want one diagnostic a member, got %+v", got)
+	}
+
+	const model = `package P { private import ScalarValues::*; function BF { return : Boolean; } function SF { return : String; }
+		struct Holder { expr e : BF[1]; } struct Many { expr e : BF[*]; } expr be : BF; expr se : SF; %s }`
+	analyze := func(decl string) (string, []diag.Diagnostic) {
+		src := strings.Replace(model, "%s", decl, 1)
+		var out []diag.Diagnostic
+		for _, d := range analyzeAll(t, "ctor.kerml", src) {
+			if d.Source == "type" {
+				out = append(out, d)
+			}
+		}
+		return src, out
+	}
+	if _, got := analyze(`feature m = new Many((be, be)); feature l = new Many(e = (be, { true }));`); len(got) != 0 {
+		t.Errorf("unexpected diagnostics: %+v", got)
+	}
+	for _, c := range []struct{ decl, at, found string }{
+		{`feature m = new Many((be, se));`, "se", "SF"},
+		{`feature m = new Many(e = (be, se));`, "se", "SF"},
+		{`feature m = new Many((be, 5));`, "5", "Natural"},
+		{`feature m = new Many(e = (be, (be, 5)));`, "5", "Natural"},
+	} {
+		src, got := analyze(c.decl)
+		assertOneConstructorDiag(t, src, got, c.at, "e of Many is an expression, typed by BF; a value of type "+c.found+" cannot bind it")
+	}
+}
+
 // An object-valued argument must conform to the feature's type, inherited through
 // a redefinition or not, and a collection's count must fit its multiplicity.
 // A general-typed feature may hold the special value; a `new` of it cannot.

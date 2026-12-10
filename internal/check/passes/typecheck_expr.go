@@ -1254,30 +1254,48 @@ func (ec *exprChecker) expressionTypes(feature *symbols.Symbol) []*symbols.Symbo
 }
 
 // checkExpressionBinding reports a value bound to feature, an expression (a `calc`, a KerML `bool` or
-// `expr`): what binds one is an evaluation of its type, as an expression named or a `{…}` body is.
+// `expr`): each one written or held binds as an evaluation of its type, as an expression named or a `{…}` body is.
 func (ec *exprChecker) checkExpressionBinding(scope *symbols.Scope, arg ast.Node, feature, typ *symbols.Symbol) {
 	wants := ec.expressionTypes(feature)
-	gots := ec.argumentTypeSymbols(scope, arg)
+	written, held := ec.argumentElements(scope, arg)
+	for _, value := range written {
+		ec.checkExpressionMember(scope, value, value.Span(), ec.argumentTypeSymbols(scope, value), wants, feature, typ)
+	}
+	for _, el := range held {
+		if el.Node == nil {
+			ec.checkExpressionMember(scope, nil, arg.Span(), el.Types, wants, feature, typ)
+			continue
+		}
+		ec.checkExpressionMember(el.Scope, el.Node, el.Node.Span(), ec.argumentTypeSymbols(el.Scope, el.Node), wants, feature, typ)
+	}
+}
+
+// checkExpressionMember checks one value bound to an expression feature, typed gots, against wants;
+// value is nil for one a result parameter produces.
+func (ec *exprChecker) checkExpressionMember(scope *symbols.Scope, value ast.Node, at source.Span, gots, wants []*symbols.Symbol, feature, typ *symbols.Symbol) {
 	// An expression named is typed as the one it binds is, whatever value it is given.
-	if named := ec.valueFeature(scope, arg); named != nil && !semantics.IsShapeFeature(named) {
+	if named := ec.valueFeature(scope, value); named != nil && !semantics.IsShapeFeature(named) {
 		gots = ec.expressionTypes(named)
 	}
 	found := typeNames(gots)
 	if len(gots) == 0 {
-		prim := ec.silent().commonElementType(scope, []ast.Node{arg})
+		if value == nil {
+			return
+		}
+		prim := ec.silent().commonElementType(scope, []ast.Node{value})
 		if prim == semantics.PrimUnknown {
 			return
 		}
 		found = prim.String()
 	}
-	_, exact := arg.(*ast.ConstructorExpr)
+	_, exact := value.(*ast.ConstructorExpr)
 	for _, want := range wants {
 		if len(gots) > 0 && slices.ContainsFunc(gots, func(got *symbols.Symbol) bool {
 			return ec.model.Conforms(got, want) || (!exact && ec.model.Conforms(want, got))
 		}) {
 			continue
 		}
-		ec.errorCode(codeConstructorArgument, arg.Span(),
+		ec.errorCode(codeConstructorArgument, at,
 			"%s of %s is an expression, typed by %s; a value of type %s cannot bind it (label the arguments that bind the other features)",
 			feature.Name, typ.Name, want.Name, found)
 		return
