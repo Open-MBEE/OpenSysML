@@ -848,8 +848,23 @@ func TestQuerySatisfyWithoutByAndFeatureChain(t *testing.T) {
 		if got := resp.Elements[0].Properties[QueryPropSatisfiedRequirement]; got != "Demo::r" {
 			t.Errorf("satisfiedRequirement = %q, want Demo::r", got)
 		}
-		if _, ok := resp.Elements[0].Properties[QueryPropSatisfyingFeature]; ok {
-			t.Errorf("satisfyingFeature = %q, want absent", resp.Elements[0].Properties[QueryPropSatisfyingFeature])
+		// A satisfaction naming no satisfying feature is bound to the featuring instance (SysML 8.4.17.3).
+		if got := resp.Elements[0].Properties[QueryPropSatisfyingFeature]; got != "Base::things::that" {
+			t.Errorf("satisfyingFeature = %q, want Base::things::that", got)
+		}
+	})
+	t.Run("bound in the body", func(t *testing.T) {
+		model := `package Demo {
+			part def Toaster;
+			requirement def R { subject s : Toaster; }
+			part t : Toaster { satisfy requirement q : R { bind s = t; } }
+		}`
+		_, _, resp := runQueryOnSource(t, model, satisfyUsageQuery(QueryPropSatisfyingFeature))
+		if len(resp.Elements) != 1 {
+			t.Fatalf("satisfy elements = %d, want 1: %v", len(resp.Elements), resp.Elements)
+		}
+		if got := resp.Elements[0].Properties[QueryPropSatisfyingFeature]; got != "Demo::t" {
+			t.Errorf("satisfyingFeature = %q, want Demo::t", got)
 		}
 	})
 	t.Run("feature chain", func(t *testing.T) {
