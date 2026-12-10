@@ -390,3 +390,60 @@ func TestElementPropertiesAMessageDoesNotInheritTheParameterItsOwnStandsFor(t *t
 		}
 	}
 }
+
+// A `:>>` naming the source event of a general message, qualified or not, redefines the event that message
+// states, and a message specializing the redefining one counts its target event from there.
+func TestElementPropertiesARedefinitionOfAGeneralMessagesEventNamesTheStatedEvent(t *testing.T) {
+	r := parseForElementProperties(t, `package K {
+		item def Sig;
+		part def Sys {
+			part a; part b; part c;
+			message base of Sig from a to b;
+			message rQ :> base { in event occurrence se :>> base::sourceEvent; }
+			message viaQ :> rQ from b to c;
+			message rU :> base { in event occurrence se :>> sourceEvent; }
+			message viaU :> rU from b to c;
+		}
+	}`)
+	for _, implied := range []bool{false, true} {
+		r.implied = implied
+		for _, id := range []string{"K__Sys__rQ__se", "K__Sys__rU__se"} {
+			if got, want := impliedRedefinedFeatures(r, id), []string{"K::Sys::base::sourceEvent"}; !slices.Equal(got, want) {
+				t.Errorf("implied %v: %s redefines %v, want %v", implied, id, got, want)
+			}
+		}
+	}
+	for id, want := range map[string]string{
+		"K__Sys__viaQ_pend0": "K::Sys::rQ::se",
+		"K__Sys__viaQ_pend1": "K::Sys::base::targetEvent",
+		"K__Sys__viaU_pend0": "K::Sys::rU::se",
+		"K__Sys__viaU_pend1": "K::Sys::base::targetEvent",
+	} {
+		if got := impliedRedefinedFeatures(r, id); !slices.Equal(got, []string{want}) {
+			t.Errorf("%s redefines %v, want %s", id, got, want)
+		}
+	}
+}
+
+// A private parameter is not inherited, so a flow definition specializing the one declaring it lends a
+// message no parameter there; the message typed by the declaring definition itself still redefines it.
+func TestElementPropertiesAMessageDoesNotCountAPrivateParameterItsGeneralInherits(t *testing.T) {
+	r := parseForElementProperties(t, `package V {
+		flow def P1 :> Flows::Message { private in event occurrence pv; }
+		flow def P2 :> P1;
+		part p1; part p2;
+		message mp : P2 from p1 to p2;
+		message mq : P1 from p1 to p2;
+	}`)
+	r.implied = true
+	for id, want := range map[string][]string{
+		"V__mp_pend0": {"Flows::Message::targetEvent", "Flows::Message::sourceEvent"},
+		"V__mp_pend1": {"Flows::Message::targetEvent"},
+		"V__mq_pend0": {"V::P1::pv", "Flows::Message::sourceEvent"},
+		"V__mq_pend1": {"Flows::Message::targetEvent"},
+	} {
+		if got := impliedRedefinedFeatures(r, id); !slices.Equal(got, want) {
+			t.Errorf("%s redefines %v, want %v", id, got, want)
+		}
+	}
+}

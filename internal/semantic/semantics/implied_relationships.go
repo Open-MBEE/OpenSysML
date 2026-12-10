@@ -146,6 +146,50 @@ func (m *Model) messageGenerals(sym *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
+// statedMessageEvent is the redefinition target found as a parameter of a flow or message reads it: where the
+// message the target is named through states a `from` or `to` event redefining found, that event, which
+// declares no name and is named by what it redefines (KerML 8.3.2.1.2 effectiveName).
+func (m *Model) statedMessageEvent(sym *symbols.Symbol, target ast.Node, found *symbols.Symbol) *symbols.Symbol {
+	owner := sym.OwnerScope.Owner()
+	qn, ok := target.(*ast.QualifiedName)
+	if !ok || found == nil || !flowKind(owner) {
+		return found
+	}
+	through := m.messageGenerals(owner)
+	if n := len(qn.Parts); n > 1 {
+		qualifier, _ := m.resolver.PartSymbol(qn, n-2)
+		if !flowKind(qualifier) {
+			return found
+		}
+		through = []*symbols.Symbol{qualifier}
+	}
+	for _, general := range through {
+		for _, parameter := range m.messageParameters(general) {
+			if _, event := messageEventIndex(parameter); event && m.namedBy(parameter) == found {
+				return parameter
+			}
+		}
+	}
+	return found
+}
+
+// namedBy is the feature a message event takes its name from: the first it redefines, or the one that feature
+// is named by where it is a message event too.
+func (m *Model) namedBy(event *symbols.Symbol) *symbols.Symbol {
+	for seen := map[*symbols.Symbol]bool{}; event != nil && !seen[event]; {
+		seen[event] = true
+		redefined := m.messageEventRedefinitions(event)
+		if len(redefined) == 0 {
+			return nil
+		}
+		if _, ok := messageEventIndex(redefined[0]); !ok {
+			return redefined[0]
+		}
+		event = redefined[0]
+	}
+	return nil
+}
+
 // messageOwnedParameters are the parameters the flow or message sym owns, in order: the `from` and `to`
 // events of a message, then the directed features its body declares.
 func messageOwnedParameters(sym *symbols.Symbol) []*symbols.Symbol {
@@ -244,7 +288,7 @@ func (m *Model) messageParameters(sym *symbols.Symbol) []*symbols.Symbol {
 		parameters := m.messageParameters(general)
 		claimed := m.claimedMessageParameters(owned, parameters)
 		for _, parameter := range parameters {
-			if slices.Contains(claimed, parameter) || slices.Contains(out, parameter) || slices.ContainsFunc(out, func(p *symbols.Symbol) bool { return m.redefines(p, parameter) }) {
+			if parameter.Visibility == ast.VisibilityPrivate || slices.Contains(claimed, parameter) || slices.Contains(out, parameter) || slices.ContainsFunc(out, func(p *symbols.Symbol) bool { return m.redefines(p, parameter) }) {
 				continue
 			}
 			if i := slices.IndexFunc(out[len(owned):], func(p *symbols.Symbol) bool { return m.redefines(parameter, p) }); i >= 0 {

@@ -845,8 +845,11 @@ func (m *Model) GeneralizationTargetOf(sym *symbols.Symbol, rel *ast.Relationshi
 		return nil
 	}
 	target = resolved
-	if rel.Kind == ast.RelTyping {
+	switch rel.Kind {
+	case ast.RelTyping:
 		target, _ = m.conjugatedTypingTarget(target, rel.Conjugated)
+	case ast.RelRedefines:
+		target = m.statedMessageEvent(sym, qn, target)
 	}
 	// A same-named subsetting targets the inherited feature, not the binding
 	// that resolves first in the owner's scope.
@@ -916,8 +919,11 @@ func (m *Model) relationshipTarget(sym *symbols.Symbol, rel *ast.Relationship) *
 	if !aliasOK {
 		return nil
 	}
-	if rel.Kind == ast.RelTyping {
+	switch rel.Kind {
+	case ast.RelTyping:
 		resolved, _ = m.conjugatedTypingTarget(resolved, rel.Conjugated)
+	case ast.RelRedefines:
+		resolved = m.statedMessageEvent(sym, node, resolved)
 	}
 	return resolved
 }

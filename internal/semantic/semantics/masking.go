@@ -356,7 +356,7 @@ func (m *Model) redefinitionTarget(sym *symbols.Symbol, target ast.Node) *symbol
 		return nil
 	}
 	if resolved, aliasOK := m.resolver.ResolveAliasTarget(found); aliasOK {
-		return resolved
+		return m.statedMessageEvent(sym, target, resolved)
 	}
 	return nil
 }
