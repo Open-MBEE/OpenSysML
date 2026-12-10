@@ -16,6 +16,7 @@ type renderViewOptions struct {
 	show         []string
 	depth        int
 	compartments string
+	roles        string
 	form         string
 	palette      string
 	style        string
@@ -285,8 +286,14 @@ type RenderNote struct {
 	Origin   *Span
 }
 
-// RenderView renders a named view as data, shaped by WithFullPorts, WithShow, WithDepth
-// and WithCompartments; WithForm also writes it as text, under the writer's options.
+// WithRoles draws the actors and subjects of cases "separate" (the default, a node for each role of each case) or
+// "shared" (those with the same name and type in several cases as one node), which requires CapabilityRenderViewRoles.
+func WithRoles(drawing string) RenderViewOption {
+	return func(options *renderViewOptions) { options.roles = drawing }
+}
+
+// RenderView renders a named view as data, shaped by WithFullPorts, WithShow, WithDepth,
+// WithCompartments and WithRoles; WithForm also writes it as text, under the writer's options.
 func (c *client) RenderView(ctx context.Context, model *Model, viewName string, opts ...RenderViewOption) (*RenderedView, error) {
 	hash, done, err := c.call(model)
 	if err != nil {
@@ -302,6 +309,12 @@ func (c *client) RenderView(ctx context.Context, model *Model, viewName string, 
 	}
 	if options.written() {
 		if err := c.requireCapabilities(ctx, CapabilityRenderViewForm); err != nil {
+			return nil, err
+		}
+	}
+	// A service older than the field would answer every role as its own node.
+	if options.roles != "" && options.roles != "separate" {
+		if err := c.requireCapabilities(ctx, CapabilityRenderViewRoles); err != nil {
 			return nil, err
 		}
 	}
@@ -321,6 +334,7 @@ func (c *client) RenderView(ctx context.Context, model *Model, viewName string, 
 		Show:         append([]string(nil), options.show...),
 		Depth:        int32(options.depth),
 		Compartments: options.compartments,
+		Roles:        options.roles,
 		Form:         options.form,
 		Palette:      options.palette,
 		Style:        options.style,

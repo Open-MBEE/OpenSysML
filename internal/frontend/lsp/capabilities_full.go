@@ -17,6 +17,7 @@ func customCapabilities() map[string]any {
 		RenderPortsCapability:        renderPortsNames(),
 		RenderLinesCapability:        renderLinesNames(),
 		RenderCompartmentsCapability: renderCompartmentsNames(),
+		RenderRolesCapability:        renderRolesNames(),
 		RenderElementsCapability:     renderElementNames(),
 		RenderDepthCapability:        true,
 		RenderIncludeCapability:      true,

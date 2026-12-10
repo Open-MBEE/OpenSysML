@@ -55,6 +55,7 @@ from opensysml.capabilities import (
     CAPABILITY_PARSE_SOURCES_KEEP,
     CAPABILITY_RENDER_DOCUMENT_FILE_NAME,
     CAPABILITY_RENDER_NODE_SHAPE,
+    CAPABILITY_RENDER_VIEW_ROLES,
     MissingCapabilityError,
     ServerInfo,
 )

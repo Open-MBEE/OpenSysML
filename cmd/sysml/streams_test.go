@@ -159,6 +159,27 @@ func TestStreamsAndStatus(t *testing.T) {
 		stdout:    []string{"Usage: sysml [options] [file...]", "-convert <format>"},
 		emptyErrs: true,
 	}, {
+		name:      "a help topic is a result on stdout",
+		model:     checkModel,
+		args:      []string{"-help=convert"},
+		status:    exitHolds,
+		stdout:    []string{"sysml -help=convert: ", "-convert <format>", "-bundle"},
+		emptyErrs: true,
+	}, {
+		name:     "a help topic that is not one is a misuse naming the topics",
+		model:    checkModel,
+		args:     []string{"-help=nosuchtopic"},
+		status:   exitUnevaluable,
+		stderr:   []string{`sysml: no help topic "nosuchtopic": the topics are general, check, `},
+		emptyOut: true,
+	}, {
+		name:     "an empty help topic is refused like any name that is no topic",
+		model:    checkModel,
+		args:     []string{"-help="},
+		status:   exitUnevaluable,
+		stderr:   []string{`sysml: no help topic "": the topics are general, check, `},
+		emptyOut: true,
+	}, {
 		name:     "a flag that is not defined is reported with a pointer to the help on stderr",
 		model:    checkModel,
 		args:     []string{"--nosuchflag"},

@@ -1647,6 +1647,25 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void renderViewSharesCaseRolesOnRequest() {
+    Model model =
+        connection.parse(
+            "package Shared {\n"
+                + "  part def Machine;\n"
+                + "  part def User;\n"
+                + "  use case def Start { subject machine : Machine; actor user : User; }\n"
+                + "  use case def Stop { subject machine : Machine; actor user : User; }\n"
+                + "}\n");
+    RenderedView separate = model.renderView("#case:Shared");
+    RenderedView shared =
+        model.renderView(
+            "#case:Shared", RenderViewPorts.MINIMAL, List.of(), 0, "", RenderViewRoles.SHARED);
+    assertEquals(2, separate.nodes().stream().filter(node -> node.name().equals("user")).count());
+    assertEquals(1, shared.nodes().stream().filter(node -> node.name().equals("user")).count());
+    assertEquals(separate.edges().size(), shared.edges().size());
+  }
+
+  @Test
   void checkActionWitnessesAViolationAndADivergence() {
     Model model = connection.load(fixture("tank.sysml"));
     CheckOptions options =
@@ -2737,6 +2756,29 @@ class ApiIntegrationTest {
           }
         });
     return server;
+  }
+
+  @Test
+  void sharedRolesAreRefusedWithoutTheirCapability() throws Exception {
+    HttpServer server = serverReporting(Capabilities.RENDER_VIEW);
+    server.start();
+    try (Connection connection =
+        Connection.open(
+            ConnectionOptions.builder()
+                .service("127.0.0.1", server.getAddress().getPort())
+                .build())) {
+      Model model = new Model(connection, "hash", List.of(), List.of());
+      assertEquals(
+          Capabilities.RENDER_VIEW_ROLES,
+          assertThrows(
+                  CapabilityException.class,
+                  () ->
+                      model.renderView(
+                          "V", RenderViewPorts.MINIMAL, List.of(), 0, "", RenderViewRoles.SHARED))
+              .capability());
+    } finally {
+      server.stop(0);
+    }
   }
 
   @Test

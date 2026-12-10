@@ -2250,7 +2250,26 @@ public final class Model {
    */
   public RenderedView renderView(
       String viewName, RenderViewPorts ports, List<String> show, int depth, String compartments) {
-    return renderView(viewName, ports, show, depth, compartments, "");
+    return renderView(viewName, ports, show, depth, compartments, RenderViewRoles.SEPARATE);
+  }
+
+  /**
+   * Renders a view as {@link #renderView(String, RenderViewPorts, List, int, String)} does, drawing
+   * the actors and subjects of cases as {@code roles} says: {@link RenderViewRoles#SEPARATE} (the
+   * default) each role of each case as a node of its own, {@link RenderViewRoles#SHARED} those
+   * with the same name and type in several cases as one node associated with each of them,
+   * which needs {@link Capabilities#RENDER_VIEW_ROLES}.
+   *
+   * @throws ServiceException if {@code compartments} is none the service knows
+   */
+  public RenderedView renderView(
+      String viewName,
+      RenderViewPorts ports,
+      List<String> show,
+      int depth,
+      String compartments,
+      RenderViewRoles roles) {
+    return renderView(viewName, ports, show, depth, compartments, roles, "");
   }
 
   /**
@@ -2269,7 +2288,8 @@ public final class Model {
     Objects.requireNonNull(form, "form");
     connection.capabilities().require(Capabilities.RENDER_VIEW_FORM);
     connection.capabilities().require(Capabilities.QUERY_RESULT_VIEW);
-    return renderView(viewName, RenderViewPorts.MINIMAL, List.of(), 0, "", form.wireName());
+    return renderView(
+        viewName, RenderViewPorts.MINIMAL, List.of(), 0, "", RenderViewRoles.SEPARATE, form.wireName());
   }
 
   private RenderedView renderView(
@@ -2278,15 +2298,20 @@ public final class Model {
       List<String> show,
       int depth,
       String compartments,
+      RenderViewRoles roles,
       String form) {
     Objects.requireNonNull(viewName, "viewName");
     Objects.requireNonNull(compartments, "compartments");
+    Objects.requireNonNull(roles, "roles");
     Objects.requireNonNull(ports, "ports");
     Objects.requireNonNull(show, "show");
     if (depth < 0) {
       throw new IllegalArgumentException("depth must be a non-negative integer");
     }
     connection.capabilities().require(Capabilities.RENDER_VIEW);
+    if (roles != RenderViewRoles.SEPARATE) {
+      connection.capabilities().require(Capabilities.RENDER_VIEW_ROLES);
+    }
     RenderViewResponse response =
         connection.call(
             "RenderView",
@@ -2297,6 +2322,7 @@ public final class Model {
                 .addAllShow(show)
                 .setDepth(depth)
                 .setCompartments(compartments)
+                .setRoles(roles.wireName())
                 .setForm(form)
                 .build(),
             RenderViewResponse.getDefaultInstance());

@@ -159,6 +159,7 @@ func (w *notationWalker) walk(members []ast.Node) {
 	for i, member := range members {
 		unwrapped := kit.UnwrapMembership(member)
 		w.targetSuccession(unwrapped, previous)
+		w.doneAfterSubaction(unwrapped, members[:i])
 		if !isMemberAttachedSuccession(unwrapped) {
 			previous = unwrapped
 		}
@@ -235,6 +236,7 @@ func (w *notationWalker) walk(members []ast.Node) {
 			w.walkActionBody(n.Members)
 		case *ast.TransitionMember:
 			w.transition(n)
+			w.transitionEffect(n)
 			w.walkActionBody(n.Effect)
 			w.walkActionBody(n.Members)
 		case *ast.SuccessionEdge:
@@ -366,12 +368,49 @@ func (w *notationWalker) targetSuccession(n, previous ast.Node) {
 				"and a state body reads it as a target transition; this body admits neither")
 		return
 	}
+	if kind := subactionWithoutTransition(previous); kind != "" {
+		// StateBodyItem (SysML.xtext:1766-1769) hangs EntryTransitionMember off an EntryActionMember alone.
+		w.extension(keywordSpan(n, keyword), notation+" after a state's `"+kind+"` action",
+			"a state body sequences a target from its `entry` action or from a state before it, "+
+				"and no member may sequence from its `do` or `exit` action")
+		return
+	}
 	if previous == nil || admitsTargetSuccession(previous) {
 		return
 	}
 	w.extension(keywordSpan(n, keyword), notation+" after a member that is not an action node",
 		"a target succession sequences from the member written right before it, so only an action node, "+
 			"a behavior usage, a one-ended `first <node>;` or another target succession may precede it")
+}
+
+// doneAfterSubaction reports the `then done;` written right after a state's `do` or `exit` action, which the
+// parser reads as a succession to a done node: the same form StateBodyItem admits no production for.
+func (w *notationWalker) doneAfterSubaction(n ast.Node, before []ast.Node) {
+	edge, ok := n.(*ast.SuccessionEdge)
+	if !ok || !w.sysml || !w.inStateBody || !isMemberAttachedSuccession(n) || edge.SourceMember == nil || len(before) == 0 {
+		return
+	}
+	// The done node is the keywordless usage the parser adds right before its succession.
+	if done, ok := kit.UnwrapMembership(before[len(before)-1]).(*ast.Usage); !ok || done.Keyword != "" || done.Ident.Name != ast.DoneFeature {
+		return
+	}
+	if kind := subactionWithoutTransition(kit.UnwrapMembership(edge.SourceMember)); kind != "" {
+		w.extension(keywordSpan(n, "then"), "`then <target>;` after a state's `"+kind+"` action",
+			"a state body sequences a target from its `entry` action or from a state before it, "+
+				"and no member may sequence from its `do` or `exit` action")
+	}
+}
+
+// subactionWithoutTransition is the keyword of a state's `do` or `exit` action, which the grammar admits no
+// transition after, "" for any other member.
+func subactionWithoutTransition(previous ast.Node) string {
+	switch previous.(type) {
+	case *ast.DoMember:
+		return "do"
+	case *ast.ExitMember:
+		return "exit"
+	}
+	return ""
 }
 
 // isMemberAttachedSuccession reports the edge a member-attached `then` (`then
@@ -422,7 +461,7 @@ func admitsTargetSuccession(previous ast.Node) bool {
 	case *ast.ForkNode, *ast.JoinNode, *ast.MergeNode, *ast.DecisionNode, *ast.ActionExecutionNode,
 		*ast.AssignmentActionNode, *ast.PerformActionNode, *ast.WhileLoopActionNode, *ast.IfActionNode,
 		*ast.SendStatement, *ast.TerminateStatement, *ast.AcceptActionUsage,
-		*ast.StateNode, *ast.SubstateMember, *ast.EntryMember, *ast.DoMember, *ast.ExitMember, *ast.PseudostateNode:
+		*ast.StateNode, *ast.SubstateMember, *ast.EntryMember, *ast.PseudostateNode:
 		return true
 	}
 	return false
@@ -468,6 +507,28 @@ func (w *notationWalker) transition(n *ast.TransitionMember) {
 	}
 	w.extension(keywordSpan(n, "transition"), "`transition` in an action body",
 		"only a state body admits TransitionUsageMember; an action body writes a guarded `succession … if … then …`")
+}
+
+// transitionEffect reports a transition effect that is no EffectBehaviorUsage
+// (SysML v2 8.2.2.18.3): a bare `do { … }` or a written `perform`.
+func (w *notationWalker) transitionEffect(n *ast.TransitionMember) {
+	if len(n.Effect) != 1 {
+		return
+	}
+	effect, ok := kit.UnwrapMembership(n.Effect[0]).(*ast.Usage)
+	if !ok || effect.Kind != ast.UsageAction {
+		return
+	}
+	switch {
+	case effect.Keyword == "" && effect.PrefixKeyword == "" && effect.HasBody && !effect.Ident.Declared():
+		span := effect.Span()
+		span.Len = min(span.Len, 1)
+		w.extension(span, "a braced transition effect `do { … }`",
+			"EffectBehaviorUsage is empty or a declared perform, accept, send or assignment action; write `do action { … }`")
+	case effect.IsPerformedAction() && !effect.PerformKeywordImplied():
+		w.extension(keywordSpan(effect, "perform"), "`perform` in a transition effect",
+			"the `do` of a transition performs the action PerformActionUsageDeclaration names; write `do a` or `do action a`")
+	}
 }
 
 // stateNode descends into the members of a state.

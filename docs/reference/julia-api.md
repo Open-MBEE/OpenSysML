@@ -226,7 +226,7 @@ named property in turn, ascending); `query(model, payload; scope, select, where,
 order_by)` runs it. Document APIs are
 `build_document_bindings`, `run_document_query(model, query; bindings,
 options)`, `render_document(model, query; bindings, format)`, and
-`render_view(model, name; ports="minimal", show=String[], depth=0, compartments="")`, returning
+`render_view(model, name; ports="minimal", show=String[], depth=0, compartments="", roles="separate")`, returning
 typed query and view data. `ports="full"` includes all declared ports;
 `depth=n` draws only `n` levels of nested elements below each exposed element
 (`0` draws every level the view allows); `show=["edge-labels"]` draws
@@ -235,6 +235,8 @@ besides the ones the view's rendering shows (`"all"` for every one), and the
 `RenderedView`'s `shown` lists the elements drawn. `compartments` says how a
 tree rendering folds owned members into compartment rows (`"positioned"`, the
 default, `"most"` or `"ports"`); a folded `RenderNode` names its `compartment`.
+`roles="shared"` draws the actors, and the subjects, that have the same name and
+type in several cases as one node (`"separate"`, the default, draws each a node).
 Julia declares the `render_node_shape` capability, but its typed `RenderNode` does not
 decode the `shape` field a server reports; see
 [the shape design record](../project/structured-render-node-shape.md#known-limitations-and-follow-ups).

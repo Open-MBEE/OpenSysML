@@ -19,7 +19,7 @@ import (
 // interfaceFormatVersion is the on-disk format version of an interface record.
 // Bump it whenever InterfaceRecord, symbols.DocumentRecord or
 // symbols.LibraryFacts changes shape or meaning.
-const interfaceFormatVersion = 27
+const interfaceFormatVersion = 29
 
 // ErrUnrecordable reports a document whose interface cannot be written without
 // its tree: a fact a reader needs has no name to restore it by. The document is
@@ -185,6 +185,7 @@ func (w *interfaceWriter) facts(sym *symbols.Symbol) symbols.LibraryFacts {
 	}
 	if related := m.ConnectorRelatedFeaturesByEnd(sym); len(related) > 0 {
 		facts.RelatedFeatures = w.relatedFeatureRefs(sym, related)
+		facts.RelatedChains = w.relatedChainRefs(sym, related)
 	}
 	if paths := m.ConnectorEndFeaturePaths(sym); len(paths) > 0 {
 		facts.EndPaths = make([][]symbols.ElementRef, len(paths))
@@ -412,10 +413,8 @@ func declaredTraits(decl ast.Node) (ast.FeatureDirection, symbols.Modifiers) {
 	return ast.DirNone, mods
 }
 
-// relatedFeatureRefs names a connector's related features by end position, zero
-// for an end referencing none. A record carries no chain Feature, so a chained end
-// names the feature its chain reaches; a recorded end with a symbol of its own
-// derives the chain Feature from its recorded reference subsetting instead.
+// relatedFeatureRefs names a connector's related features by end position, zero for an end referencing none; a
+// chained end (a connector's, a `then b.c;` or a `first a then b.c;` succession's) names the feature its chain reaches.
 func (w *interfaceWriter) relatedFeatureRefs(of *symbols.Symbol, related []*symbols.Symbol) []symbols.ElementRef {
 	out := make([]symbols.ElementRef, len(related))
 	for i, feature := range related {
@@ -428,6 +427,28 @@ func (w *interfaceWriter) relatedFeatureRefs(of *symbols.Symbol, related []*symb
 			}
 		}
 		out[i] = w.ref(of, feature, "related feature")
+	}
+	return out
+}
+
+// relatedChainRefs names the chain each chained end of a connector references as its chain Feature, by end
+// position: the features it is written as, zero from the first resolving to nothing. Nil when no end is chained.
+func (w *interfaceWriter) relatedChainRefs(of *symbols.Symbol, related []*symbols.Symbol) [][]symbols.ElementRef {
+	var out [][]symbols.ElementRef
+	for i, feature := range related {
+		if feature == nil || feature.Chain == nil {
+			continue
+		}
+		if out == nil {
+			out = make([][]symbols.ElementRef, len(related))
+		}
+		out[i] = make([]symbols.ElementRef, w.model.WrittenChainLength(feature))
+		chain, _ := w.model.ReflectiveElements(feature, "chainingFeature")
+		for j, link := range chain {
+			if j < len(out[i]) {
+				out[i][j] = w.ref(of, link, "related feature chain")
+			}
+		}
 	}
 	return out
 }

@@ -2,6 +2,7 @@ package export_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
@@ -30,10 +31,8 @@ const chainTargetFixture = `package ParameterValues {
 }
 `
 
-// The API element form states FeatureChainExpression::targetFeature (KerML 1.1
-// Beta 2 §8.3.4.8.4) as a reference to the chain's member for every shape a
-// chain is written in: a parameter binding, an operator's operand, an
-// invocation's argument, a nested chain and a chain from a parameter.
+// The element form states FeatureChainExpression::targetFeature (KerML 8.3.4.8.4) for every shape
+// a chain is written in; a chain of several names targets the Feature it owns (8.2.5.8.2).
 func TestAPIJSONFeatureChainExpressionTargetFeature(t *testing.T) {
 	document, err := convert.Convert("chains.sysml", []byte(chainTargetFixture), convert.FormatSysML, convert.FormatAPIJSON)
 	if err != nil {
@@ -69,7 +68,7 @@ func TestAPIJSONFeatureChainExpressionTargetFeature(t *testing.T) {
 		"ParameterValues::Motor::consume::power":    "ParameterValues::PowerPort::power",
 		"ParameterValues::Motor::boost::power":      "ParameterValues::PowerPort::power",
 		"ParameterValues::Motor::call":              "ParameterValues::Pt::q",
-		"ParameterValues::Motor::nested":            "ParameterValues::In::z",
+		"ParameterValues::Motor::nested":            "ParameterValues::Pt::inner.ParameterValues::In::z",
 		"ParameterValues::Motor::viaParameter::r":   "ParameterValues::Pt::q",
 		"ParameterValues::Motor::nested::<unnamed>": "",
 	}
@@ -80,6 +79,16 @@ func TestAPIJSONFeatureChainExpressionTargetFeature(t *testing.T) {
 		}
 		target := byID[refID(el, "targetFeature")]
 		name, _ := target["qualifiedName"].(string)
+		if links, _ := target["chainingFeature"].([]any); len(links) > 0 {
+			// An owned chain is named here by the features it chains.
+			names := make([]string, len(links))
+			for i, link := range links {
+				ref, _ := link.(map[string]any)
+				id, _ := ref["@id"].(string)
+				names[i], _ = byID[id]["qualifiedName"].(string)
+			}
+			name = strings.Join(names, ".")
+		}
 		got[ownerOf(el)] = append(got[ownerOf(el)], name)
 	}
 	for owner, target := range want {

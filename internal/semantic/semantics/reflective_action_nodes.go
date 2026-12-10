@@ -200,8 +200,12 @@ func isLoopBody(sym *symbols.Symbol) bool {
 	return sym != nil && sym.Expr != nil && sym.Expr.Role == symbols.ExpressionLoopBody
 }
 
-// loopBodySpan places a loop's body: after what its head writes, up to its `until` condition.
+// loopBodySpan places a loop's body: its braces, else after what its head writes, up to its
+// `until` condition.
 func loopBodySpan(loop *ast.WhileLoopActionNode) source.Span {
+	if loop.Block.Len > 0 {
+		return loop.Block
+	}
 	span := loop.Span()
 	start, end := span.Offset, span.End()
 	head, until := loop.Condition, loop.Until
@@ -370,7 +374,10 @@ func (m *Model) statementOperands(sym *symbols.Symbol) []*symbols.Symbol {
 		}
 	case *ast.AssignmentActionNode:
 		// The value is that of the assignment's `replacementValues` parameter (controlPartsOf).
-		add("target", d.Target)
+		if !namesAssignmentTarget(d.Target) {
+			// A target naming one feature is a Membership the assignment owns (assignmentTargetMembership).
+			add("target", d.Target)
+		}
 	case *ast.TerminateStatement:
 		add("expression", d.Target)
 	case *ast.PerformActionNode:
