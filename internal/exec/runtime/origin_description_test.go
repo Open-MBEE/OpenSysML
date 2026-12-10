@@ -95,8 +95,8 @@ func checkOriginDescriptions(t *testing.T, caseName string, graph *lower.ActionG
 		return 0
 	}
 	checked := 0
-	for _, node := range graph.Nodes {
-		id, ok := graph.ID[node]
+	for _, node := range flowDecls(graph) {
+		id, ok := graph.NodeIDOf(node)
 		if !ok {
 			t.Errorf("%s: %T %s has no id", caseName, node, ActionNodeName(node))
 			continue
@@ -126,8 +126,8 @@ func checkOriginDescriptions(t *testing.T, caseName string, graph *lower.ActionG
 		}
 		checked++
 	}
-	for _, body := range graph.Bodies {
-		for _, stmt := range body {
+	for _, id := range graph.NodeIDs() {
+		for _, stmt := range graph.BodyOf(id) {
 			if block, ok := stmt.(lower.Block); ok {
 				checked += checkOriginDescriptions(t, caseName, block.Graph)
 			}

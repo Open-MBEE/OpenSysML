@@ -434,7 +434,11 @@ func (c *checker) watchOwnBindings(graph *lower.ActionGraph, seen map[*lower.Act
 			}
 		}
 	}
-	for _, sub := range graph.Subflows {
+	for _, id := range graph.NodeIDs() {
+		sub := graph.SubflowOf(id)
+		if sub == nil {
+			continue
+		}
 		if sub.Graph == nil {
 			c.unordered = true
 			return

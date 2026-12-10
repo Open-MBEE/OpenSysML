@@ -527,7 +527,7 @@ func assertCurrentState(t *testing.T, exec *StateExecutor, want string) {
 
 func stateNamed(t *testing.T, exec *StateExecutor, name string) *ast.StateNode {
 	t.Helper()
-	for _, state := range exec.graph.States {
+	for _, state := range exec.stateDecls(exec.graph.StateIDs()) {
 		if state.Name == name {
 			return state
 		}
