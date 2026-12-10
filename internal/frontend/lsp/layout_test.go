@@ -112,6 +112,26 @@ func TestLayoutKeepsRoomBesideABoxInItsRank(t *testing.T) {
 	}
 }
 
+// A container alone in another keeps what it asks for `beside` it clear of that one's border.
+func TestLayoutKeepsRoomBesideAnOnlyChildContainer(t *testing.T) {
+	if _, err := layout.Locate(); err != nil {
+		t.Skipf("%v; the placement is unchecked", err)
+	}
+	s := initializedServer(t, nil)
+	out, err := layOut(t, s, &LayoutParams{Direction: "TB", Gap: 48, Pad: 16, Nodes: []LayoutNode{
+		{ID: "site", Width: 100, Height: 30},
+		{ID: "tank", Parent: "site", Width: 100, Height: 30, Beside: 78},
+		{ID: "fuel", Parent: "tank", Width: 100, Height: 50},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	site, tank := out.Boxes["site"], out.Boxes["tank"]
+	if tank.X-site.X < 78 || site.X+site.Width-tank.X-tank.Width < 78 {
+		t.Errorf("tank %+v is less than its room from the border of site %+v", tank, site)
+	}
+}
+
 // A host without Graphviz answers why, for the client to lay out itself; a
 // drawing that is no graph is an error.
 func TestLayoutWithoutGraphvizSaysSoAndABadDrawingFails(t *testing.T) {

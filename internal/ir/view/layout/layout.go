@@ -203,10 +203,11 @@ func (g Graph) beside(node Node) (wider, taller float64) {
 	return 2 * node.Beside, 0
 }
 
-// room is the margin of the unseen cluster round a container: half the Room where it has siblings, or its Beside if more.
+// room is the margin of the unseen cluster round a container: half the Room where it has siblings, or its Beside if more;
+// an only child keeps its Beside from the border of the container it is in.
 func (g Graph) room(node Node, siblings bool) float64 {
 	if !siblings {
-		return 0
+		return node.Beside
 	}
 	return max(g.Room/2, node.Beside)
 }
