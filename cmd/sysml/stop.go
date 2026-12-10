@@ -7,7 +7,9 @@ import (
 	"os/signal"
 	"sync"
 	"syscall"
+	"time"
 
+	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/repl"
 )
 
@@ -30,20 +32,29 @@ func (st *stopper) hold(s *repl.Session) {
 	st.sessions = append(st.sessions, s)
 }
 
-// onSignal stops the run at the first SIGINT or SIGTERM and exits at once at a second,
-// which leaves running whatever the command under way had not ended yet.
+// stopGrace is how long the first signal waits for the command under way to end.
+const stopGrace = 5 * time.Second
+
+// onSignal stops the run at the first SIGINT or SIGTERM and exits once the command under way
+// has ended or stopGrace has passed, with every engine still running ended either way.
 func (st *stopper) onSignal() {
 	signals := make(chan os.Signal, 2)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 	go func() {
 		first := <-signals
 		close(st.begun)
+		// A second signal exits at once and leaves running what has not ended yet.
 		go func() { os.Exit(signalStatus(<-signals)) }()
+		exit := func() {
+			analysis.EndEngines()
+			os.Exit(signalStatus(first))
+		}
+		time.AfterFunc(stopGrace, exit)
 		st.mu.Lock() // kept: a session made from here on is never used
 		for _, s := range st.sessions {
 			s.Halt()
 		}
-		os.Exit(signalStatus(first))
+		exit()
 	}()
 }
 

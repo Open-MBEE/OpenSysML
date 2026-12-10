@@ -649,7 +649,10 @@ func doc() usage.Doc {
 					"model, none of its elements being mapped or approximated."),
 				usage.Entry("130, 143", "SIGINT or SIGTERM ended the run, at a prompt too: the command "+
 					"under way was stopped and the external engines it started were "+
-					"ended with their children first. A second signal exits at once."),
+					"ended with their children first. A command that has not ended "+
+					"5 seconds after the signal is left, and every engine still running "+
+					"is ended with its children. A second signal exits at once and "+
+					"leaves them running."),
 			},
 		}, {
 			Title: "Output streams",

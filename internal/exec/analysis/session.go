@@ -384,7 +384,11 @@ func (s *session) launch() (io.Reader, error) {
 		_ = stdout.Close()
 		return nil, err
 	}
-	if err := s.tree.adopt(s.cmd); err != nil {
+	err = s.tree.adopt(s.cmd)
+	if err == nil && !live.add(s) {
+		err = errEnginesEnded
+	}
+	if err != nil {
 		s.tree.kill(s.cmd)
 		s.tree.release()
 		_ = s.cmd.Wait()
@@ -394,6 +398,52 @@ func (s *session) launch() (io.Reader, error) {
 	}
 	go s.wait(stdout)
 	return stdout, nil
+}
+
+// live is the sessions whose processes this host started and has not ended yet; ended is
+// set once EndEngines has run, after which none is started.
+var live liveSessions
+
+// liveSessions is a set of started sessions.
+type liveSessions struct {
+	mu       sync.Mutex
+	sessions map[*session]struct{}
+	ended    bool
+}
+
+// errEnginesEnded is why an engine is not started once EndEngines has run.
+var errEnginesEnded = errors.New("the host is exiting")
+
+// add records a started session; false once EndEngines has run.
+func (l *liveSessions) add(s *session) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.ended {
+		return false
+	}
+	if l.sessions == nil {
+		l.sessions = make(map[*session]struct{})
+	}
+	l.sessions[s] = struct{}{}
+	return true
+}
+
+// remove forgets a session whose process and children were ended.
+func (l *liveSessions) remove(s *session) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.sessions, s)
+}
+
+// EndEngines ends at once every engine process this host started, each with its children,
+// and has none started after: for an exit that cannot wait for its plans to close.
+func EndEngines() {
+	live.mu.Lock()
+	defer live.mu.Unlock()
+	live.ended = true
+	for s := range live.sessions {
+		s.tree.kill(s.cmd)
+	}
 }
 
 // stderrOver ends the session of an engine that wrote more than the bound to standard error:
@@ -901,6 +951,7 @@ func (s *session) failed() error {
 // children it left, and waits for it.
 func (s *session) kill(grace time.Duration) {
 	defer s.tree.release()
+	defer live.remove(s) // before the release, so EndEngines never ends a released tree
 	_ = s.stdin.Close()
 	if grace > 0 {
 		select {

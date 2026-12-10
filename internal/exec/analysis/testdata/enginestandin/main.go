@@ -77,6 +77,8 @@ const (
 	ModeDuplicateAnswer     = "duplicate-answer"
 	ModeStdinClosed         = "stdin-closed"
 	ModeExitHoldingOutput   = "exit-holding-output"
+	ModeSilentCovers        = "silent-covers"
+	ModeStopsReading        = "stops-reading"
 	// ModeHoldOutput is the helper ModeExitHoldingOutput leaves behind.
 	ModeHoldOutput = "hold-output"
 )
@@ -153,6 +155,11 @@ func serve() error {
 			// Refuses every later request while its standard output stays open.
 			_ = os.Stdin.Close()
 			e.log("stdin closed")
+			time.Sleep(time.Hour)
+		}
+		if e.mode == ModeStopsReading && msg.Method == enginewire.MethodDescribe {
+			// Leaves every later request in the pipe, which fills.
+			e.log("stopped reading")
 			time.Sleep(time.Hour)
 		}
 		if e.mode == ModeExitHoldingOutput && msg.Method == enginewire.MethodDescribe {
@@ -249,6 +256,9 @@ func (e *engine) describe(msg enginewire.Message) error {
 
 // covers answers with the covers result the environment gives, or true.
 func (e *engine) covers(msg enginewire.Message) error {
+	if e.mode == ModeSilentCovers {
+		return nil
+	}
 	text := os.Getenv(CoversEnv)
 	if text == "" {
 		text = `{"covers":true}`
