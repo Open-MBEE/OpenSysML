@@ -556,10 +556,11 @@ the server's own forms.
 
 On a host with no Graphviz — no `dot` on `PATH` or at `OPENSYSML_DOT` — the
 request succeeds with no `boxes` and `unavailable` saying why, and the client
-lays the drawing out itself. A drawing of more than 5,000 nodes or 20,000 edges,
-a repeated or empty `id`, a box nested in itself, a size that is not a length
-from 0 to 100,000 pixels and an unknown `direction` are refused before Graphviz
-is started. A layout Graphviz has not finished in 15 seconds, or by the time the
+lays the drawing out itself. A drawing of more than 5,000 nodes or 20,000 edges
+(counting the unseen links its ranks ask for, one from each box of a rank to each
+of the next), a repeated or empty `id`, a box nested in itself, a size that is not
+a length from 0 to 100,000 pixels and an unknown `direction` are refused, with or
+without a Graphviz on the host. A layout Graphviz has not finished in 15 seconds, or by the time the
 client cancels the request, is stopped and the request fails.
 
 ## `opensysml/documents` (request)

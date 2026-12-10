@@ -1,15 +1,14 @@
 package view
 
 import (
-	"context"
 	"fmt"
 	"math"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
 )
 
-// Bounds on a LayeredGraph: a client's drawing, not a model, so its size is
-// checked before Graphviz is started on it.
+// Bounds on a LayeredGraph: a client's drawing, not a model, so its size is checked before
+// Graphviz is started on it. The edges are the client's and the unseen links its ranks ask for.
 const (
 	LayeredGraphMaxNodes = 5000
 	LayeredGraphMaxEdges = 20000
@@ -43,19 +42,9 @@ type LayeredEdge struct {
 	From, To string
 }
 
-// Place lays the graph out with the Graphviz at path, until ctx ends, and answers
-// every node's box in pixels from the drawing's top-left corner.
-func (g LayeredGraph) Place(ctx context.Context, path string) (map[string]layout.Box, error) {
-	laid, err := g.graph()
-	if err != nil {
-		return nil, err
-	}
-	return layout.PlaceContext(ctx, path, laid)
-}
-
-// graph is the positions-only graph Graphviz lays out: the nodes nested under
-// their parents in the order given, the edges ranked as a rendering's are.
-func (g LayeredGraph) graph() (layout.Graph, error) {
+// Graph is the positions-only graph Graphviz lays out, or why the drawing is none: the nodes
+// nested under their parents in the order given, the edges ranked as a rendering's are.
+func (g LayeredGraph) Graph() (layout.Graph, error) {
 	if len(g.Nodes) > LayeredGraphMaxNodes {
 		return layout.Graph{}, fmt.Errorf("layout of %d nodes: at most %d are laid out", len(g.Nodes), LayeredGraphMaxNodes)
 	}
@@ -103,6 +92,9 @@ func (g LayeredGraph) graph() (layout.Graph, error) {
 			return layout.Graph{}, fmt.Errorf("layout node %q is nested in itself", node.ID)
 		}
 		parent.Children = append(parent.Children, nodes[node.ID])
+	}
+	if links := drawing.rankLinkCount(); len(g.Edges)+links > LayeredGraphMaxEdges {
+		return layout.Graph{}, fmt.Errorf("layout of %d edges and %d links between ranks: at most %d are laid out", len(g.Edges), links, LayeredGraphMaxEdges)
 	}
 	for _, edge := range g.Edges {
 		drawing.Edges = append(drawing.Edges, Edge{From: edge.From, To: edge.To})

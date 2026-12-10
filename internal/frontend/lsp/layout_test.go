@@ -81,6 +81,9 @@ func TestLayoutWithoutGraphvizSaysSoAndABadDrawingFails(t *testing.T) {
 		t.Errorf("err = %v, want the node given twice named", err)
 	}
 	t.Setenv(layout.EnvVar, "no-such-dot")
+	if _, err := layOut(t, s, &bad); err == nil || !strings.Contains(err.Error(), "is given twice") {
+		t.Errorf("without Graphviz err = %v, want the node given twice refused all the same", err)
+	}
 	out, err := layOut(t, s, &layoutRequest)
 	if err != nil {
 		t.Fatal(err)

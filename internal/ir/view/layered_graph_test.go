@@ -2,6 +2,7 @@ package view
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"reflect"
 	"strings"
@@ -9,6 +10,15 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
 )
+
+// placeLayered lays a client's drawing out with the Graphviz at path.
+func placeLayered(g LayeredGraph, path string) (map[string]layout.Box, error) {
+	laid, err := g.Graph()
+	if err != nil {
+		return nil, err
+	}
+	return layout.PlaceContext(context.Background(), path, laid)
+}
 
 // A client's drawing becomes the graph Graphviz lays out: nodes nested under their parents in the order
 // given, an unknown parent a root, and the edges ranked as a rendering's are, with the unseen rank links.
@@ -26,7 +36,7 @@ func TestLayeredGraphNestsAndRanksLikeARendering(t *testing.T) {
 		},
 		Edges: []LayeredEdge{{From: "second", To: "first"}, {From: "stray", To: "box"}, {From: "stray", To: "gone"}},
 	}
-	got, err := g.graph()
+	got, err := g.Graph()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +74,7 @@ func TestLayeredGraphWrapsUnwiredSiblings(t *testing.T) {
 		{ID: "wired"}, {ID: "holder"}, {ID: "held", Parent: "holder"},
 		{ID: "p", Parent: "e"}, {ID: "q", Parent: "e"},
 	}, Edges: []LayeredEdge{{From: "wired", To: "held"}}}
-	got, err := g.graph()
+	got, err := g.Graph()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +95,7 @@ func TestLayeredGraphWrapsUnwiredSiblings(t *testing.T) {
 	for _, id := range []string{"a", "b", "c", "d", "e", "f", "g", "h", "i"} {
 		g.Nodes = append(g.Nodes, LayeredNode{ID: id, Width: 80, Height: 40})
 	}
-	boxes, err := g.Place(context.Background(), path)
+	boxes, err := placeLayered(g, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,6 +112,11 @@ func TestLayeredGraphWrapsUnwiredSiblings(t *testing.T) {
 func TestLayeredGraphRefusesWhatCannotBeLaidOut(t *testing.T) {
 	leaf := LayeredNode{ID: "a", Width: 10, Height: 10}
 	many := make([]LayeredNode, LayeredGraphMaxNodes+1)
+	// Two ranks of 150 siblings ask for 22,500 unseen links, each node of the first to each of the second.
+	var ranked []LayeredNode
+	for i := range 300 {
+		ranked = append(ranked, LayeredNode{ID: fmt.Sprint("r", i), Width: 10, Height: 10, Rank: 1 + i/150})
+	}
 	for name, c := range map[string]struct {
 		graph LayeredGraph
 		want  string
@@ -120,8 +135,9 @@ func TestLayeredGraphRefusesWhatCannotBeLaidOut(t *testing.T) {
 		"rank gap":   {LayeredGraph{RankGap: math.NaN(), Nodes: []LayeredNode{leaf}}, "rank gap NaN"},
 		"too many":   {LayeredGraph{Nodes: many}, "at most 5000"},
 		"many edges": {LayeredGraph{Nodes: []LayeredNode{leaf}, Edges: make([]LayeredEdge, LayeredGraphMaxEdges+1)}, "at most 20000"},
+		"many ranks": {LayeredGraph{Nodes: ranked}, "links between ranks: at most 20000"},
 	} {
-		if _, err := c.graph.graph(); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, err := c.graph.Graph(); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err = %v, want one naming %q", name, err, c.want)
 		}
 	}
@@ -146,7 +162,7 @@ func TestLayeredGraphPlacesWithGraphviz(t *testing.T) {
 		},
 		Edges: []LayeredEdge{{From: "in", To: "out"}, {From: "out", To: "far"}},
 	}
-	boxes, err := g.Place(context.Background(), path)
+	boxes, err := placeLayered(g, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +174,7 @@ func TestLayeredGraphPlacesWithGraphviz(t *testing.T) {
 		t.Errorf("in %+v, out %+v and far %+v do not run left to right a gap apart", in, out, far)
 	}
 	g.RankGap = 150
-	apart, err := g.Place(context.Background(), path)
+	apart, err := placeLayered(g, path)
 	if err != nil {
 		t.Fatal(err)
 	}

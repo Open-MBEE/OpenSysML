@@ -71,7 +71,7 @@ type LayoutBox struct {
 }
 
 // Layout answers opensysml/layout. A host without Graphviz is an answer, not a failure; a drawing
-// Graphviz cannot lay out, or has not by LayoutTimeout or the request's cancellation, is an error.
+// that is no graph, or that Graphviz has not laid out by LayoutTimeout or the request's cancellation, is an error.
 func (s *Server) Layout(ctx context.Context, params *LayoutParams) (*LayoutResult, error) {
 	g := view.LayeredGraph{Direction: view.Direction(params.Direction), Gap: params.Gap, RankGap: params.RankGap, Pad: params.Pad}
 	for _, node := range params.Nodes {
@@ -79,6 +79,10 @@ func (s *Server) Layout(ctx context.Context, params *LayoutParams) (*LayoutResul
 	}
 	for _, edge := range params.Edges {
 		g.Edges = append(g.Edges, view.LayeredEdge{From: edge.From, To: edge.To})
+	}
+	laid, err := g.Graph()
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", MethodLayout, err)
 	}
 	path, err := layout.Locate()
 	if err != nil {
@@ -90,7 +94,7 @@ func (s *Server) Layout(ctx context.Context, params *LayoutParams) (*LayoutResul
 	}
 	ctx, cancel := context.WithTimeout(ctx, LayoutTimeout)
 	defer cancel()
-	placed, err := g.Place(ctx, path)
+	placed, err := layout.PlaceContext(ctx, path, laid)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", MethodLayout, err)
 	}
