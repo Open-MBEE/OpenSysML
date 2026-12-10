@@ -623,3 +623,33 @@ func TestConstructorCastAndConditionalArgumentsAreChecked(t *testing.T) {
 		assertOneConstructorDiag(t, src, got, c.at, "e of Many is an expression, typed by BF; a value of type "+c.found+" cannot bind it")
 	}
 }
+
+// A scalar is checked where it is written: a literal refused bound alone is refused as a
+// branch of a conditional or a member of a sequence.
+func TestConstructorScalarBranchesAndMembersAreCheckedAlone(t *testing.T) {
+	const decls = `item def Counts { attribute n : Integer[*]; } item def Count { attribute n : Natural; }
+		attribute flag : Boolean; attribute ratio : Real; `
+	for _, send := range []string{
+		`new Counts(if flag ? 1 else 2)`, `new Counts((1, frames, -3))`, `new Counts((1, ratio))`,
+		`new Count(if flag ? 1 else frames)`,
+	} {
+		if got := constructorDiags(t, constructorModel(decls+`send `+send+` to ground;`)); len(got) != 0 {
+			t.Errorf("%s: unexpected diagnostics: %+v", send, got)
+		}
+	}
+	const integer, natural = "n of Counts expects Integer, found Rational", "n of Count expects Natural, found Integer"
+	for _, c := range []struct{ send, at, want string }{
+		{`new Counts(1.5)`, "1.5", integer},
+		{`new Counts(if flag ? 1 else 1.5)`, "1.5", integer},
+		{`new Counts(n = if flag ? 1 else 1.5)`, "1.5", integer},
+		{`new Counts(if flag ? 1 else (if flag ? 2 else 2.5))`, "2.5", integer},
+		{`new Counts((1, 1.5))`, "1.5", integer},
+		{`new Counts((1, (2, 1.5)))`, "1.5", integer},
+		{`new Count(-1)`, "-1", natural},
+		{`new Count(if flag ? 1 else -1)`, "-1", natural},
+		{`new Count(n = if flag ? -1 else 1)`, "-1", natural},
+	} {
+		src := constructorModel(decls + `send ` + c.send + ` to ground;`)
+		assertOneConstructorDiag(t, src, constructorDiags(t, src), c.at, c.want)
+	}
+}

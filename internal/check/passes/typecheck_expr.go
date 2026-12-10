@@ -1209,20 +1209,14 @@ func (ec *exprChecker) checkFeatureBinding(scope *symbols.Scope, arg ast.Node, f
 	written, held := ec.boundElements(scope, arg)
 	// A value with no scalar type (an object, a constructor) is checked by
 	// conformance against the feature's types whether or not those are scalar.
-	if got := ec.silent().commonElementType(scope, written); want != semantics.PrimUnknown && got != semantics.PrimUnknown {
-		if !bindable(arg, got, want) {
-			ec.errorCode(codeConstructorArgument, arg.Span(), "%s of %s expects %s, found %s", feature.Name, typ.Name, want, got)
-		}
-	} else {
-		for _, value := range written {
-			if got := ec.elementPrim(scope, value); want != semantics.PrimUnknown && got != semantics.PrimUnknown {
-				if !bindable(value, got, want) {
-					ec.errorCode(codeConstructorArgument, value.Span(), "%s of %s expects %s, found %s", feature.Name, typ.Name, want, got)
-				}
-				continue
+	for _, value := range written {
+		if got := ec.elementPrim(scope, value); want != semantics.PrimUnknown && got != semantics.PrimUnknown {
+			if !bindable(value, got, want) {
+				ec.errorCode(codeConstructorArgument, value.Span(), "%s of %s expects %s, found %s", feature.Name, typ.Name, want, got)
 			}
-			ec.checkObjectBinding(value, value.Span(), ec.argumentTypeSymbols(scope, value), wants, feature, typ)
+			continue
 		}
+		ec.checkObjectBinding(value, value.Span(), ec.argumentTypeSymbols(scope, value), wants, feature, typ)
 	}
 	for _, el := range held {
 		if got := ec.heldPrim(el); want != semantics.PrimUnknown && got != semantics.PrimUnknown {
