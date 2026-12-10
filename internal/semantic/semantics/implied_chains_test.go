@@ -143,14 +143,25 @@ func TestTransitionFeaturesSubsetTheTransitionActionFeatures(t *testing.T) {
 		!slices.Contains(redefined, guardResult) {
 		t.Errorf("the guard's result redefines %v, not the result of %s", redefined, transitionGuardFQN)
 	}
+	// The constraint is stated of the transition, whichever of its features the relationship is owned by.
 	entailed := false
 	for _, rel := range m.ImpliedRelationships(parts.accepter) {
 		for _, constraint := range m.EntailedConstraints(rel) {
-			entailed = entailed || constraint.Name == "checkTransitionUsageTransitionFeatureSpecialization"
+			entailed = entailed || constraint.Name == transitionFeatureConstraint && constraint.Constrained == transition
 		}
 	}
 	if !entailed {
-		t.Error("the trigger action's subsetting of the accepter does not entail the transition feature constraint")
+		t.Error("the trigger action's subsetting of the accepter does not entail the transition feature constraint of its transition")
+	}
+	for _, feature := range []*symbols.Symbol{parts.guard, m.transitionEffect(transition)} {
+		stated := false
+		for _, rel := range m.ImpliedRelationships(feature) {
+			constraint, constrained, _ := m.ImpliedConstraint(rel)
+			stated = stated || constraint.Name == transitionFeatureConstraint && constrained == transition
+		}
+		if !stated {
+			t.Errorf("%s: no implied relationship is required by the transition feature constraint of its transition", feature.Name)
+		}
 	}
 }
 
