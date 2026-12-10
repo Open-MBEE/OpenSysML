@@ -111,6 +111,11 @@ func TestNegative(t *testing.T) {
 		{"one_ended_first_in_state_body", "state def M { state a; first a; }"},
 		{"one_ended_first_in_succession_body", "action def A { action p; action s; first p then s { action o; first o; } }"},
 		{"one_ended_first_in_initial_node_body", "action def A { action a; action b; first a { first b; } }"},
+		// An InitialNodeMember ends in a RelationshipBody (SysML v2 8.2.2.17.1), which
+		// owns annotations alone (8.2.2.2): a statement or declaration is none.
+		{"one_ended_first_body_assignment", "action def A { attribute x = 0; action a; first a { assign x := 1; } }"},
+		{"one_ended_first_start_body_assignment", "action def A { attribute x = 0; first start { assign x := 1; } }"},
+		{"one_ended_first_body_declaration", "action def A { first start { attribute local = 1; } }"},
 		// RequirementConstraintMember belongs to a RequirementBody (SysML.xtext:2039):
 		// `assume`/`require` declare nothing anywhere else.
 		{"require_outside_requirement_body", "part def P { attribute size; require constraint { size >= 1 } }"},

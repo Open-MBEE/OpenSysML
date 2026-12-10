@@ -2991,7 +2991,7 @@ as an RDF vocabulary graph a store loads beside its models:
 ```bash
 sysml -metaclass-graph                          # Turtle to stdout; no model is read
 sysml -metaclass-graph -o sysml-metaclasses.ttl
-sysml -metamodel-table -o metamodel.json         # the whole table as JSON: classes, properties, enumerations
+sysml -metamodel-table -o metamodel.json         # the whole table as JSON: classes and enumerations with their qualified names, properties
 ```
 
 The graph is written from the metamodel table of

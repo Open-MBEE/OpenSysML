@@ -1,9 +1,7 @@
 package lower
 
 import (
-	"cmp"
 	"fmt"
-	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
@@ -157,29 +155,6 @@ func (g *ActionGraph) declared(id program.NodeID) ast.Node {
 		return nil
 	}
 	return g.Provenance.Node(id)
-}
-
-// DetachedBodies are the bodies no node of the flow owns, in source order: the body of a
-// `first a { … }` naming a declared node, which starts the flow there and is no node itself.
-func (g *ActionGraph) DetachedBodies() [][]Statement {
-	if g == nil {
-		return nil
-	}
-	var owners []ast.Node
-	for owner := range g.Bodies {
-		if _, indexed := g.ID[owner]; !indexed {
-			owners = append(owners, owner)
-		}
-	}
-	slices.SortFunc(owners, func(a, b ast.Node) int { return cmp.Compare(a.Span().Offset, b.Span().Offset) })
-	if len(owners) == 0 {
-		return nil
-	}
-	bodies := make([][]Statement, len(owners))
-	for i, owner := range owners {
-		bodies[i] = g.Bodies[owner]
-	}
-	return bodies
 }
 
 // HasStepMultiplicityOf is HasStepMultiplicity of the node behind id.

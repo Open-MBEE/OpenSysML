@@ -63,7 +63,7 @@ calc def Undeclared :> Query {
 
 const landerParts = `WhereType(source = Descendants(source = Named(qualifiedName = "Observatory"), maxDepth = 1), type = "PartUsage")`
 
-// A metamodel property OpenSysML does not derive yet (an accept's payloadArgument) is the
+// A metamodel property nothing reads (an accept's payloadArgument, no property reader linked) is the
 // unserved-property error untolerated; tolerated, an empty cell, a dropped row, a missing key.
 func TestExecuteUnservedPropertyIsAbsentWhenTolerated(t *testing.T) {
 	fixture := loadExecutionFixture(t, `
