@@ -15,7 +15,10 @@ import (
 type FileSummary struct {
 	OursRefused       bool `json:"oursRefused,omitempty"`
 	OursUnconvertible bool `json:"oursUnconvertible,omitempty"`
-	OursColliding     bool `json:"oursColliding,omitempty"`
+	// OursWithoutImplied marks a file the writer converts but refuses with its implied
+	// relationships included, so ours is compared as written.
+	OursWithoutImplied bool `json:"oursWithoutImplied,omitempty"`
+	OursColliding      bool `json:"oursColliding,omitempty"`
 	// OursSeparate marks a file converted alone because its root did not
 	// convert as one model, so its cross-file references stay unresolved.
 	OursSeparate         bool          `json:"oursSeparate,omitempty"`
@@ -84,6 +87,7 @@ func fragmentsOf(root string, files []string, ours *oursExport, pilot *pilotExpo
 		var s FileSummary
 		if o := ours.Files[file]; o != nil {
 			s.OursRefused, s.OursUnconvertible, s.OursColliding, s.OursSeparate = o.OursRefused, o.OursUnconvertible, o.OursColliding, o.OursSeparate
+			s.OursWithoutImplied = o.OursWithoutImplied
 			s.DuplicateElements.Ours, s.AmbiguousKeys.Ours, s.UnkeyableElements.Ours = o.DuplicateElements.Ours, o.AmbiguousKeys.Ours, o.UnkeyableElements.Ours
 		}
 		if p := pilot.Files[file]; p != nil {
@@ -125,6 +129,10 @@ func fold(fragments []Fragment) Summary {
 		if s.OursUnconvertible {
 			t.OursUnconvertible++
 			r.OursUnconvertible++
+		}
+		if s.OursWithoutImplied {
+			t.OursWithoutImplied++
+			r.OursWithoutImplied++
 		}
 		if s.OursColliding {
 			t.OursColliding++

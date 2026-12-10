@@ -370,6 +370,21 @@ func (m *Model) AssignmentReferent(sym *symbols.Symbol) *symbols.Symbol {
 	return referent
 }
 
+// ControlArgument is the expression the control action sym states for its parameter of the given
+// name (SysML v2 8.3.17.16, 8.3.17.5); nil when sym states none.
+func (m *Model) ControlArgument(sym *symbols.Symbol, name string) *symbols.Symbol {
+	parts := m.controlPartsOf(sym)
+	if parts == nil {
+		return nil
+	}
+	for _, param := range parts.params {
+		if parts.names[param] == name {
+			return parts.values[param]
+		}
+	}
+	return nil
+}
+
 // loopBody is the action usage a loop's body is (SysML.xtext ActionBodyParameter), a parameter
 // of the loop sym.
 func (m *Model) loopBody(sym *symbols.Symbol, loop *ast.WhileLoopActionNode) *symbols.Symbol {

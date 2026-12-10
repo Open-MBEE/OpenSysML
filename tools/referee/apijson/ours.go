@@ -3,13 +3,16 @@ package apijson
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 )
 
 // oursExport is one corpus root exported through this repository's writer.
@@ -24,6 +27,9 @@ type oursExport struct {
 	Separate bool
 	// Unconvertible counts the documents the writer refused when converted alone.
 	Unconvertible int
+	// WithoutImplied counts the documents the writer converts alone but refuses with their
+	// implied relationships included, which are compared as written.
+	WithoutImplied int
 	// Skipped counts the files left out because the pilot failed on them;
 	// Colliding the documents converted alone for declaring an element another
 	// document of the root declares.
@@ -55,31 +61,80 @@ func exportOurs(dir string, files []string, skip map[string]bool, libraryKeys id
 	if len(documents) == 0 {
 		return result, nil
 	}
-	alone := result.convertAlone(documents)
+	alone, asWritten := result.declaredAlone(documents)
 	colliding := collidingIDs(alone)
-	var shared []export.ModelDocument
+	withRoot := result.includedWithRoot(documents, alone, colliding, asWritten)
+	// together is every document converted with the others, shared the ones of them that
+	// include their implied relationships, and written the files of the rest.
+	var together, shared []export.ModelDocument
+	written := make(map[string]bool)
 	for i, document := range documents {
 		switch {
 		case alone[i] == nil:
 		case colliding[i]:
 			result.Colliding++
 			result.file(document.File.Name()).OursColliding = true
-			result.key(alone[i], document.File.Name())
+			if err := result.keyAlone(document, !asWritten[i]); err != nil {
+				return nil, err
+			}
+		case asWritten[i]:
+			together = append(together, document)
+			written[document.File.Name()] = true
 		default:
+			together = append(together, document)
 			shared = append(shared, document)
 		}
 	}
-	if len(shared) > 0 {
-		if raw, err := convertOurs(shared); err == nil {
-			result.key(raw, soleFile(shared))
+	separate := func(documents []export.ModelDocument, implied bool) error {
+		result.Separate = true
+		for _, document := range documents {
+			result.file(document.File.Name()).OursSeparate = true
+			// A document refused by itself is not converted alone with its implied relationships.
+			if err := result.keyAlone(document, implied && !withRoot[document.File.Name()]); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	// writtenKeys keys the elements of the documents compared as written, for the others' references to them.
+	writtenKeys := make(idKeys)
+	if len(written) > 0 {
+		// As before implied relationships were compared: the documents are converted with the
+		// rest of the root, so their references across files resolve, and only theirs are kept.
+		if raw, err := convertOurs(together, false); err == nil {
+			kept := len(result.Elements)
+			result.key(raw, soleFile(together), written)
+			for _, e := range result.Elements[kept:] {
+				writtenKeys[e.id] = e.Key
+			}
 		} else {
-			result.Separate = true
-			for i, document := range documents {
-				if alone[i] != nil && !colliding[i] {
-					result.file(document.File.Name()).OursSeparate = true
-					result.key(alone[i], document.File.Name())
+			var held []export.ModelDocument
+			for _, document := range together {
+				if written[document.File.Name()] {
+					held = append(held, document)
 				}
 			}
+			if err := separate(held, false); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if len(shared) > 0 {
+		// The documents compared as written are analyzed with the others and not written again,
+		// so a reference into one resolves to the element kept above.
+		analyzed := slices.Clone(shared)
+		for _, document := range together {
+			if written[document.File.Name()] {
+				document.Referenced = true
+				analyzed = append(analyzed, document)
+			}
+		}
+		if raw, err := convertOurs(analyzed, true); err == nil {
+			maps.Copy(writtenKeys, result.libraryKeys)
+			elements, unkeyable := keyOurs(raw, soleFile(shared), nil, result.Unkeyed, writtenKeys)
+			result.add(elements, unkeyable)
+		} else if err := separate(shared, true); err != nil {
+			return nil, err
 		}
 	}
 	var duplicates, ambiguous map[string]int
@@ -132,31 +187,84 @@ func (r *oursExport) parseDocuments(dir string, files []string, skip map[string]
 	return documents, nil
 }
 
-// convertAlone converts each document by itself, counting the unconvertible
-// ones, whose entry stays nil.
-func (r *oursExport) convertAlone(documents []export.ModelDocument) [][]map[string]any {
-	alone := make([][]map[string]any, len(documents))
+// declaredAlone is the ids each document declares when converted by itself, nil for an
+// unconvertible one, which is counted. Only the ids are held: a root's conversions together
+// do not fit in memory once each states its implied relationships. asWritten marks, and counts,
+// a document the writer converts but refuses with its implied relationships included.
+func (r *oursExport) declaredAlone(documents []export.ModelDocument) (alone [][]string, asWritten []bool) {
+	alone = make([][]string, len(documents))
+	asWritten = make([]bool, len(documents))
 	for i, document := range documents {
-		raw, err := convertOurs([]export.ModelDocument{document})
+		raw, err := convertOurs([]export.ModelDocument{document}, true)
+		if err != nil {
+			if raw, err = convertOurs([]export.ModelDocument{document}, false); err == nil {
+				asWritten[i] = true
+				r.WithoutImplied++
+				r.file(document.File.Name()).OursWithoutImplied = true
+			}
+		}
 		if err != nil {
 			r.Unconvertible++
 			r.file(document.File.Name()).OursUnconvertible = true
 			continue
 		}
-		alone[i] = raw
+		ids := make([]string, 0, len(raw))
+		for _, el := range raw {
+			if id, ok := el["@id"].(string); ok {
+				ids = append(ids, id)
+			}
+		}
+		alone[i] = ids
 	}
-	return alone
+	return alone, asWritten
+}
+
+// includedWithRoot retries each document refused by itself with the root's other documents
+// analyzed beside it, which resolves what it names in them: one the writer then converts with
+// its implied relationships is no longer marked or counted as written, and is returned by name.
+// A document whose ids collide is converted alone either way and is not retried.
+func (r *oursExport) includedWithRoot(documents []export.ModelDocument, alone [][]string, colliding, asWritten []bool) map[string]bool {
+	withRoot := make(map[string]bool)
+	for i, document := range documents {
+		if !asWritten[i] || colliding[i] {
+			continue
+		}
+		analyzed := []export.ModelDocument{document}
+		for j, other := range documents {
+			if j != i && alone[j] != nil && !colliding[j] {
+				other.Referenced = true
+				analyzed = append(analyzed, other)
+			}
+		}
+		if _, err := convertOurs(analyzed, true); err != nil {
+			continue
+		}
+		asWritten[i] = false
+		withRoot[document.File.Name()] = true
+		r.WithoutImplied--
+		r.file(document.File.Name()).OursWithoutImplied = false
+	}
+	return withRoot
+}
+
+// keyAlone keys a document's conversion by itself, which declaredAlone found convertible
+// with its implied relationships or without.
+func (r *oursExport) keyAlone(document export.ModelDocument, implied bool) error {
+	raw, err := convertOurs([]export.ModelDocument{document}, implied)
+	if err != nil {
+		return fmt.Errorf("convert %s alone: %w", document.File.Name(), err)
+	}
+	r.key(raw, document.File.Name(), nil)
+	return nil
 }
 
 // collidingIDs marks the documents whose elements declare an id another
 // document declares too.
-func collidingIDs(alone [][]map[string]any) []bool {
+func collidingIDs(alone [][]string) []bool {
 	declaring := make(map[string][]int)
-	for i, raw := range alone {
-		for _, el := range raw {
-			if id, ok := el["@id"].(string); ok {
-				declaring[id] = append(declaring[id], i)
-			}
+	for i, ids := range alone {
+		for _, id := range ids {
+			declaring[id] = append(declaring[id], i)
 		}
 	}
 	colliding := make([]bool, len(alone))
@@ -170,9 +278,13 @@ func collidingIDs(alone [][]map[string]any) []bool {
 	return colliding
 }
 
-// key adds the writer's elements of one conversion, keyed.
-func (r *oursExport) key(raw []map[string]any, file string) {
-	elements, unkeyable := keyOurs(raw, file, r.Unkeyed, r.libraryKeys)
+// key adds the writer's elements of one conversion, keyed: all of them, or those of the files in only.
+func (r *oursExport) key(raw []map[string]any, file string, only map[string]bool) {
+	r.add(keyOurs(raw, file, only, r.Unkeyed, r.libraryKeys))
+}
+
+// add keeps one conversion's keyed elements and counts its unkeyable ones per file.
+func (r *oursExport) add(elements []*element, unkeyable map[string]int) {
 	r.Elements = append(r.Elements, elements...)
 	for file, count := range unkeyable {
 		r.Unkeyable += count
@@ -188,9 +300,16 @@ func soleFile(documents []export.ModelDocument) string {
 	return ""
 }
 
-// convertOurs writes the documents as one API-JSON array and decodes it.
-func convertOurs(documents []export.ModelDocument) ([]map[string]any, error) {
-	graph, err := export.ModelElementGraphWith(documents, export.IDQualifiedName)
+// convertOurs writes the documents as one API-JSON array, with their implied relationships
+// included or as written, and decodes it.
+func convertOurs(documents []export.ModelDocument, implied bool) ([]map[string]any, error) {
+	var graph *rdf.Graph
+	var err error
+	if implied {
+		graph, _, err = export.ModelElementGraphIncludingImplied(documents, export.IDQualifiedName)
+	} else {
+		graph, err = export.ModelElementGraphWith(documents, export.IDQualifiedName)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -225,7 +344,8 @@ type ourKeyer struct {
 
 // keyOurs keys the writer's elements the way the pilot bridge keys its own (a named
 // element by qualified name, an unnamed one from its owner) and counts the unkeyable per file.
-func keyOurs(raw []map[string]any, soleFile string, unkeyed map[string]int, libraryKeys idKeys) ([]*element, map[string]int) {
+// A non-nil only keeps the elements of its files; the others still key what refers to them.
+func keyOurs(raw []map[string]any, soleFile string, only map[string]bool, unkeyed map[string]int, libraryKeys idKeys) ([]*element, map[string]int) {
 	k := &ourKeyer{
 		soleFile:    soleFile,
 		unkeyed:     unkeyed,
@@ -263,6 +383,9 @@ func keyOurs(raw []map[string]any, soleFile string, unkeyed map[string]int, libr
 	for _, object := range raw {
 		id, _ := object["@id"].(string)
 		if k.keyOf(id) == "" {
+			if only != nil && !only[k.fileOf(id)] {
+				continue
+			}
 			unkeyable[k.fileOf(id)]++
 			typ, _ := object["@type"].(string)
 			k.unkeyed[typ]++
@@ -275,8 +398,12 @@ func keyOurs(raw []map[string]any, soleFile string, unkeyed map[string]int, libr
 		if key == "" {
 			continue
 		}
+		file := k.fileOf(id)
+		if only != nil && !only[file] {
+			continue
+		}
 		typ, _ := object["@type"].(string)
-		e := &element{Key: key, Type: typ, File: k.fileOf(id), Props: make(map[string]any, len(object))}
+		e := &element{Key: key, Type: typ, File: file, id: id, Props: make(map[string]any, len(object))}
 		for property, value := range object {
 			if property == "@id" || property == "@type" {
 				continue
@@ -321,6 +448,7 @@ func (k *ourKeyer) compute(id string, object map[string]any) string {
 	if ownerKey == "" || owner == nil {
 		return ""
 	}
+	// A relationship its owner holds through a membership (a connector) is an owned element of it.
 	var siblings []string
 	if isRelationship(object) {
 		siblings = refIDs(owner["ownedRelationship"])

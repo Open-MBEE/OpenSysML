@@ -548,7 +548,7 @@ func connectsPins(graph *lower.ActionGraph, node ast.Node) bool {
 			return true
 		}
 	}
-	if len(graph.DataFlows[node]) > 0 {
+	if len(graph.FlowsOf(nodeID(graph, node))) > 0 {
 		return true
 	}
 	for _, flows := range graph.DataFlows {

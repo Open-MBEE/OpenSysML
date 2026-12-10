@@ -16,10 +16,10 @@ func (m *Model) statementNodes(sym *symbols.Symbol) []*symbols.Symbol {
 	if cached, ok := m.statementSymbols[sym]; ok {
 		return cached
 	}
-	// A conditional owns no scope of its own: its branches' bodies are scoped
-	// in the namespace the statement is written in.
+	// A conditional's branches' bodies are scoped in the namespace the statement is written in:
+	// the scope a bare `#M if …` has holds only its user keywords.
 	lookup := sym.Scope
-	if lookup == nil {
+	if _, conditional := sym.Decl.(*ast.IfActionNode); conditional || lookup == nil {
 		lookup = sym.OwnerScope
 	}
 	var out []*symbols.Symbol
@@ -103,6 +103,33 @@ func (m *Model) statementNodes(sym *symbols.Symbol) []*symbols.Symbol {
 	journal(m, m.statementSymbols, sym, sym.Decl)
 	m.statementSymbols[sym] = out
 	return out
+}
+
+// StatementNodes are the anonymous action nodes sym owns that no scope registers (statementNodes):
+// the bare `if`, loop and succession statements its body writes, a conditional's branches, a loop's body.
+func (m *Model) StatementNodes(sym *symbols.Symbol) []*symbols.Symbol {
+	if m == nil || sym == nil {
+		return nil
+	}
+	return m.statementNodes(sym)
+}
+
+// StatementOwner is the owner of sym the scope table cannot name: the statement node owning a
+// synthesized node or what its body scope declares, the loop owning a loop body; nil for any other symbol.
+func (m *Model) StatementOwner(sym *symbols.Symbol) *symbols.Symbol {
+	if isLoopBody(sym) {
+		return sym.Expr.Owner
+	}
+	return m.statementOwner(sym)
+}
+
+// StatementNodeMetaclassName is the metaclass a statement node's statement fixes (`IfActionUsage`
+// for an `if`), which its symbol kind does not tell; "" for any other symbol.
+func StatementNodeMetaclassName(sym *symbols.Symbol) string {
+	if sym == nil || sym.Expr != nil || sym.Implicit != nil || !IsStatementNode(sym.Decl) {
+		return ""
+	}
+	return declaredMetaclassName(sym)
 }
 
 // writtenBranch is the element a branch of the conditional owner is written as, scoped in the
@@ -200,8 +227,12 @@ func isLoopBody(sym *symbols.Symbol) bool {
 	return sym != nil && sym.Expr != nil && sym.Expr.Role == symbols.ExpressionLoopBody
 }
 
-// loopBodySpan places a loop's body: after what its head writes, up to its `until` condition.
+// loopBodySpan places a loop's body: its braces, else after what its head writes, up to its
+// `until` condition.
 func loopBodySpan(loop *ast.WhileLoopActionNode) source.Span {
+	if loop.Block.Len > 0 {
+		return loop.Block
+	}
 	span := loop.Span()
 	start, end := span.Offset, span.End()
 	head, until := loop.Condition, loop.Until

@@ -760,6 +760,14 @@ The `sysx:` properties:
 | `sysx:headClause` | On a Subsetting or ReferenceSubsetting of a target the head also relates under the other clause kind that materializes as the same class (`feature f subsets x specializes x;` owns two Subsettings of `x`): the keyword this element stands for, `specializes`, `subsets` or `references`, so the reader keeps the clauses apart — and in their written order — where the collapsed properties alone cannot tell them apart. Absent elsewhere. |
 | the behavioral properties | `sysx:guard`, `sysx:expression`, `sysx:payload`, … — the parts of a behavioral node the vocabulary has no predicate for, listed under [Behavior](#behavior). |
 
+In a model converted from several documents every document counts the positions of its roots from
+zero, so an unnamed root — a comment, an import, an unnamed package — is addressed under a segment
+naming its document: `@@a.sysml::@0`, and `@@a.sysml::@0::x` for a member of it. The segment is `@@`
+and the document's name, with `%` written `%25` and `:` written `%3A`; no declared name or position
+spells it. Both id forms derive the root's id from that address, and a single document keeps the bare
+`@0`. Read back to notation, which is one document, each document's roots are written together, the
+documents in order.
+
 A KerML type declaration is typed by the metaclass its keyword builds (KerML.xtext
 `Type`, `Classifier`, `DataType`, `Class`, `Structure`, `Association`,
 `AssociationStructure`, `Behavior`, `Function`, `Predicate`, `Interaction`,
@@ -2991,7 +2999,7 @@ as an RDF vocabulary graph a store loads beside its models:
 ```bash
 sysml -metaclass-graph                          # Turtle to stdout; no model is read
 sysml -metaclass-graph -o sysml-metaclasses.ttl
-sysml -metamodel-table -o metamodel.json         # the whole table as JSON: classes, properties, enumerations
+sysml -metamodel-table -o metamodel.json         # the whole table as JSON: classes and enumerations with their qualified names, properties
 ```
 
 The graph is written from the metamodel table of

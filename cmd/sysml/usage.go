@@ -2,6 +2,7 @@ package main
 
 import (
 	"flag"
+	"strconv"
 
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/usage"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
@@ -37,6 +38,8 @@ func doc() usage.Doc {
 				"is what lets a run gate a build.",
 		},
 		Options: optionGroups(),
+		Topics:  helpTopics(),
+		Common:  commonOptions(),
 		Sections: []usage.Section{{
 			Title:         "Examples",
 			BeforeOptions: true,
@@ -50,6 +53,7 @@ func doc() usage.Doc {
 			},
 		}, {
 			Title: "Checking a model",
+			Topic: "check",
 			Examples: []usage.Example{
 				usage.Ex("sysml -constraint MassBudget model.sysml", "Evaluate one constraint and exit"),
 				usage.Ex("sysml -requirement PowerMargin model.sysml", "Evaluate one requirement and exit"),
@@ -95,6 +99,7 @@ func doc() usage.Doc {
 			},
 		}, {
 			Title: "Running actions and state machines",
+			Topic: "run",
 			Examples: []usage.Example{
 				usage.Ex(`sysml -state "Mission rover1" -check-trace trace.jsonl m.sysml`, "Check an observed trace"),
 			},
@@ -131,6 +136,7 @@ func doc() usage.Doc {
 			},
 		}, {
 			Title: "Analysis engines",
+			Topic: "engines",
 			Examples: []usage.Example{
 				usage.Ex("sysml -engines", "List engines, kind and status; nothing runs"),
 				usage.Ex("sysml -engines -probe", "Also start each external engine once"),
@@ -174,6 +180,7 @@ func doc() usage.Doc {
 			},
 		}, {
 			Title: "Checking every schedule",
+			Topic: "engines",
 			Examples: []usage.Example{
 				usage.Ex("sysml -engine check -action Go -check-property Safe m.sysml", "Search every schedule for Safe"),
 				usage.Ex("sysml -engine check -action Go -check-diverge speed m.sysml", "Is speed schedule-dependent?"),
@@ -212,6 +219,7 @@ func doc() usage.Doc {
 			},
 		}, {
 			Title: "Sweeping and sampling a parameter",
+			Topic: "run",
 			Examples: []usage.Example{
 				usage.Ex(`sysml -calc Twice -sweep "n=1..8:2" m.sysml`, "One run per range value"),
 				usage.Ex(`sysml -analysis C -sweep "m=1..3" -sweep "v=1..2" m.sysml`, "Every combination of the two"),
@@ -254,6 +262,7 @@ func doc() usage.Doc {
 			},
 		}, {
 			Title: "Running an action many times",
+			Topic: "run",
 			Examples: []usage.Example{
 				usage.Ex(`sysml -action Acquire -runs 100 -seed 7 m.sysml`, "100 runs, every feature"),
 				usage.Ex(`sysml -action Acquire -runs 100 -seed 7 -observe elapsed m.sysml`, "One observable"),
@@ -303,6 +312,7 @@ func doc() usage.Doc {
 			},
 		}, {
 			Title: "Conversion",
+			Topic: "convert",
 			Examples: []usage.Example{
 				usage.Ex("sysml model.sysml -convert ttl", "SysML notation to RDF Turtle, on stdout"),
 				usage.Ex("sysml model.ttl -convert sysml", "RDF Turtle to SysML notation"),
@@ -344,6 +354,7 @@ func doc() usage.Doc {
 			},
 		}, {
 			Title: "Migration",
+			Topic: "convert",
 			Examples: []usage.Example{
 				usage.Ex("sysml Model.mdzip -migrate sysml -o Model.sysml", "A Cameo project as notation"),
 				usage.Ex("sysml Model.mdzip -migrate sysml -o Model.sysml -migration-report Model.report.txt", ""),
@@ -384,6 +395,7 @@ func doc() usage.Doc {
 			},
 		}, {
 			Title: "Native compilation",
+			Topic: "compile",
 			Examples: []usage.Example{
 				usage.Ex("sysml model.sysml -compile Pkg::Fib -o fib", "Compile a calc def to a C executable"),
 				usage.Ex("sysml model.sysml -compile Pkg::Fib -target go -o fib", "...via Go"),
@@ -397,6 +409,7 @@ func doc() usage.Doc {
 			},
 		}, {
 			Title: "Syncing against a repository",
+			Topic: "sync",
 			Lead:  []string{"A dry run unless -sync-apply:"},
 			Examples: []usage.Example{
 				usage.Ex("sysml model.sysml -sync-diff repo.ttl", "Show the change set and exit"),
@@ -422,6 +435,7 @@ func doc() usage.Doc {
 			},
 		}, {
 			Title: "Rendering a view",
+			Topic: "render",
 			Examples: []usage.Example{
 				usage.Ex("sysml model.sysml -render Views::vehicleView", "ASCII text at a terminal"),
 				usage.Ex("sysml model.sysml -render Views::vehicleView -render-form markdown", ""),
@@ -502,6 +516,7 @@ func doc() usage.Doc {
 			},
 		}, {
 			Title: "Listing documents and views",
+			Topic: "documents",
 			Examples: []usage.Example{
 				usage.Ex("sysml model.sysml -list documents", "the names -render-document reads"),
 				usage.Ex("sysml model.sysml -list views", "the names -render reads, with their kinds"),
@@ -528,6 +543,7 @@ func doc() usage.Doc {
 			},
 		}, {
 			Title: "Rendering a document",
+			Topic: "documents",
 			Examples: []usage.Example{
 				usage.Ex("sysml model.sysml -render-document Reports::MassReport", "Markdown on stdout"),
 				usage.Ex("sysml model.sysml -render-document Reports::MassReport -o report.md", ""),
@@ -590,6 +606,7 @@ func doc() usage.Doc {
 			},
 		}, {
 			Title: "Flag order",
+			Topic: "general",
 			Paragraphs: []string{
 				"Flags may be written before or after the model they apply to. A file " +
 					"named like a flag is read as a file after --, which ends the " +
@@ -597,6 +614,7 @@ func doc() usage.Doc {
 			},
 		}, {
 			Title: "Reading from standard input",
+			Topic: "general",
 			Examples: []usage.Example{
 				usage.Ex("cat model.sysml | sysml -validate -", "A lone - names standard input"),
 				usage.Ex("cat model.sysml | sysml - -convert ttl -from sysml", ""),
@@ -607,6 +625,7 @@ func doc() usage.Doc {
 			},
 		}, {
 			Title: "Profiling a run",
+			Topic: "general",
 			Examples: []usage.Example{
 				usage.Ex("sysml -validate -memstats model.sysml", "Report what the run cost, on stderr"),
 				usage.Ex("sysml -validate -memprofile heap.out model.sysml", "Write a heap profile for go tool pprof"),
@@ -614,6 +633,7 @@ func doc() usage.Doc {
 			},
 		}, {
 			Title: "Exit status",
+			Topic: "general",
 			Lead:  []string{"Every run that is not a prompt exits:"},
 			Items: []usage.Item{
 				usage.Entry("0", "It did what was asked."),
@@ -630,6 +650,7 @@ func doc() usage.Doc {
 			},
 		}, {
 			Title: "Output streams",
+			Topic: "general",
 			Paragraphs: []string{
 				"What was asked for is reported on stdout and what went wrong on " +
 					"stderr, prefixed \"sysml: \" unless it locates a finding in the " +
@@ -682,8 +703,9 @@ func solverEnvironment() []usage.Item {
 // registerFlags declares the command's flags on fs; each flag's group and
 // placeholder live in optionGroups, and a flag missing there fails the tests.
 func registerFlags(fs *flag.FlagSet) {
-	fs.BoolVar(&showHelp, "help", false, "Show this help and exit")
-	fs.BoolVar(&showHelp, "h", false, "Show this help and exit")
+	const helpUsage = "Show the short help and exit; -help=<topic> shows the options and notes of one topic it lists, -help=all every one"
+	fs.Var(&helpAsked, "help", helpUsage)
+	fs.Var(&helpAsked, "h", helpUsage)
 	fs.BoolVar(&showVersion, "version", false, "Show the version and exit")
 	fs.BoolVar(&showVersion, "v", false, "Show the version and exit")
 	fs.BoolVar(&showMan, "man", false, "Write this command's manual page, in roff, to stdout and exit")
@@ -732,7 +754,7 @@ func registerFlags(fs *flag.FlagSet) {
 	fs.Var(&modelChecks.samples, "samples", "Draw this many values uniformly from each -sweep range instead of stepping through it; needs -seed")
 	fs.Var(&jobsFlag, "jobs", "Runs of one check that may go concurrently, each on a worker of its own, and files of one load that are parsed and validated at once; the result is the same at any count. Default OPENSYSML_JOBS, else one per CPU, fewer where the memory available leaves less than 512 MiB per worker")
 
-	fs.BoolVar(&metamodelTable, "metamodel-table", false, "Write the pinned pilot metamodel's table as JSON — every metaclass with its parents, every property with its defining class, kind, range, bounds and flags, every enumeration, and the pilot tag, commit and metamodel date — to stdout or -o, without a model, and exit")
+	fs.BoolVar(&metamodelTable, "metamodel-table", false, "Write the pinned pilot metamodel's table as JSON — every metaclass with its parents and the qualified name the bundled reflective library declares it under, every property with its defining class, kind, range, bounds and flags, every enumeration with its qualified name, and the pilot tag, commit and metamodel date — to stdout or -o, without a model, and exit")
 	fs.BoolVar(&metaclassGraph, "metaclass-graph", false, "Write the SysML metaclass hierarchy of the pinned pilot metamodel as Turtle (rdfs:Class, rdfs:subClassOf, sysx:abstract) to stdout or -o, without a model, and exit")
 	fs.BoolVar(&listEngines, "engines", false, "List the analysis engines this build knows and their status, spawning nothing, and exit")
 	fs.BoolVar(&probeEngines, "probe", false, "With -engines, also start each external engine once and report the outcome as its status")
@@ -812,24 +834,90 @@ func registerFlags(fs *flag.FlagSet) {
 	declareFeatureFlags(fs)
 }
 
+// helpTopics are the parts -help=<topic> prints, in the order -help lists them.
+func helpTopics() []usage.Topic {
+	return []usage.Topic{
+		{Name: "general", Summary: "Help, evaluation, diagnostics, standard input, exit status"},
+		{Name: "check", Summary: "Validation, constraints, requirements, calcs, analyses, queries"},
+		{Name: "run", Summary: "Actions and state machines, schedules, sweeps, repeated runs"},
+		{Name: "engines", Summary: "Analysis engines; checking every schedule of a behavior"},
+		{Name: "convert", Summary: "Conversion between formats, bundles",
+			Also: []usage.Aspect{{Flag: "migrate", Text: "SysML v1 migration"}}},
+		{Name: "compile", Summary: "Compiling a calc to a native executable"},
+		{Name: "render", Summary: "Rendering views as diagrams and tables"},
+		{Name: "documents", Summary: "Listing views and documents, rendering documents",
+			Also: []usage.Aspect{{Flag: "html-theme", Text: "HTML styling"}}},
+		{Name: "sync", Summary: "Syncing a model against a repository"},
+		{Name: "reference", Summary: "Looking up the SysML v2 and KerML language reference"},
+	}
+}
+
+// commonOptions are the flags -help lists; the rest are under the topics.
+func commonOptions() []usage.Brief {
+	return []usage.Brief{
+		{Name: "eval", Text: "Evaluate an expression and exit"},
+		{Name: "validate", Text: "Report the model's diagnostics and exit"},
+		{Name: "explain", Text: "Explain a diagnostic code"},
+		{Name: "constraint", Text: "Evaluate a constraint and exit"},
+		{Name: "requirement", Text: "Evaluate a requirement and exit"},
+		{Name: "analysis", Text: "Run an analysis or verification case"},
+		{Name: "action", Text: "Run an action to completion"},
+		{Name: "state", Text: "Run a state machine"},
+		{Name: "convert", Text: "Convert the model to another format"},
+		{Name: "render", Text: "Render a view"},
+		{Name: "render-document", Text: "Render a document"},
+		{Name: "output", Text: "Write the result to a file, not stdout"},
+		{Name: "json", Text: "Report the checks as JSON"},
+		{Name: "version", Text: "Show the version and exit"},
+	}
+}
+
+// helpFlag is -help: bare it asks for the short help, with =<topic> for one
+// topic's options and notes.
+type helpFlag struct {
+	given bool
+	// named is whether a topic was written, which an empty one is too.
+	named bool
+	topic string
+}
+
+func (h *helpFlag) String() string { return h.topic }
+
+// IsBoolFlag makes the topic optional, so the flag alone is accepted.
+func (h *helpFlag) IsBoolFlag() bool { return true }
+
+// Set reads every spelling of a boolean as the bare flag did before it took a
+// topic (-help=1, -help=0); any other value names a topic.
+func (h *helpFlag) Set(value string) error {
+	if on, err := strconv.ParseBool(value); err == nil {
+		*h = helpFlag{given: on}
+		return nil
+	}
+	*h = helpFlag{given: true, named: true, topic: value}
+	return nil
+}
+
 // optionGroups lays the flags out by task, each with the placeholder its
 // argument is shown as, in the order the help and the man page list them.
 func optionGroups() []usage.OptionGroup {
 	return []usage.OptionGroup{{
 		Title: "General",
+		Topic: "general",
 		Options: []usage.Option{
-			usage.Opt("help", "", "h"),
+			usage.Opt("help", "[=<topic>]", "h"),
 			usage.Opt("version", "", "v"),
 			usage.Opt("man", ""),
 		},
 	}, {
 		Title: "Evaluating",
+		Topic: "general",
 		Options: []usage.Option{
 			usage.Opt("eval", "<expr>", "e"),
 			usage.Opt("query", "<text>"),
 		},
 	}, {
 		Title: "Reading the language reference",
+		Topic: "reference",
 		Options: []usage.Option{
 			usage.Opt("reference-releases", ""),
 			usage.Opt("reference-lookup", nameArg),
@@ -840,6 +928,7 @@ func optionGroups() []usage.OptionGroup {
 		},
 	}, {
 		Title: "Checking a model",
+		Topic: "check",
 		Options: []usage.Option{
 			usage.Opt("validate", "[=<object>]"),
 			usage.Opt("explain", "[<code>]"),
@@ -870,6 +959,7 @@ func optionGroups() []usage.OptionGroup {
 		},
 	}, {
 		Title: "Running behaviors",
+		Topic: "run",
 		Options: []usage.Option{
 			usage.Opt("action", nameArg),
 			usage.Opt("state", nameArg),
@@ -887,6 +977,7 @@ func optionGroups() []usage.OptionGroup {
 		},
 	}, {
 		Title: "Analysis engines",
+		Topic: "engines",
 		Options: []usage.Option{
 			usage.Opt("engines", ""),
 			usage.Opt("probe", ""),
@@ -894,6 +985,7 @@ func optionGroups() []usage.OptionGroup {
 		},
 	}, {
 		Title: "Checking every schedule (-engine check, smt or all)",
+		Topic: "engines",
 		Options: []usage.Option{
 			usage.Opt("check-property", nameArg),
 			usage.Opt("check-diverge", featureArg),
@@ -907,6 +999,7 @@ func optionGroups() []usage.OptionGroup {
 		},
 	}, {
 		Title: "Converting and migrating",
+		Topic: "convert",
 		Options: []usage.Option{
 			usage.Opt("convert", formatArg),
 			usage.Opt("library-references", fileArg),
@@ -939,6 +1032,7 @@ func optionGroups() []usage.OptionGroup {
 		},
 	}, {
 		Title: "Compiling natively",
+		Topic: "compile",
 		Options: []usage.Option{
 			usage.Opt("compile", "<calc>"),
 			usage.Opt("target", "<backend>"),
@@ -946,6 +1040,7 @@ func optionGroups() []usage.OptionGroup {
 		},
 	}, {
 		Title: "Rendering views",
+		Topic: "render",
 		Options: []usage.Option{
 			usage.Opt("render", "<view>"),
 			usage.Opt("render-all", "<dir>"),
@@ -970,6 +1065,7 @@ func optionGroups() []usage.OptionGroup {
 		},
 	}, {
 		Title: "Listing documents and views",
+		Topic: "documents",
 		Options: []usage.Option{
 			usage.Opt("list", "<what>"),
 			usage.Opt("list-kind", "<kinds>"),
@@ -977,6 +1073,7 @@ func optionGroups() []usage.OptionGroup {
 		},
 	}, {
 		Title: "Rendering documents",
+		Topic: "documents",
 		Options: []usage.Option{
 			usage.Opt("render-document", nameArg),
 			usage.Opt("render-documents", "<dir>"),
@@ -990,6 +1087,7 @@ func optionGroups() []usage.OptionGroup {
 		},
 	}, {
 		Title: "Styling HTML documents",
+		Topic: "documents",
 		Options: []usage.Option{
 			usage.Opt("html-theme", "<theme>"),
 			usage.Opt("html-css", "<file|url>"),
@@ -1001,6 +1099,7 @@ func optionGroups() []usage.OptionGroup {
 		},
 	}, {
 		Title: "Syncing against a repository",
+		Topic: "sync",
 		Options: []usage.Option{
 			usage.Opt("sync-diff", "<repo>"),
 			usage.Opt("sync-apply", "<url>"),
@@ -1012,6 +1111,7 @@ func optionGroups() []usage.OptionGroup {
 		},
 	}, {
 		Title: "Diagnostics and profiling",
+		Topic: "general",
 		Options: []usage.Option{
 			usage.Opt("debug", ""),
 			usage.Opt("quiet", ""),

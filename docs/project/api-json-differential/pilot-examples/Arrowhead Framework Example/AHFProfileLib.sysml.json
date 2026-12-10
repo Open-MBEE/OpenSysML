@@ -2,17 +2,17 @@
   "root": "pilot-examples",
   "file": "Arrowhead Framework Example/AHFProfileLib.sysml",
   "summary": {
-    "pilotLibraryElements": 305,
+    "pilotLibraryElements": 812,
     "elements": {
       "matched": 3,
-      "oursOnly": 330,
+      "oursOnly": 623,
       "pilotOnly": 0,
       "pilotOnlyImplied": 0,
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 40,
-      "presentDifferent": 0,
+      "presentEqual": 37,
+      "presentDifferent": 3,
       "oursMissing": 0,
       "pilotMissing": 2,
       "absentBoth": 29,
@@ -30,7 +30,7 @@
       "pilot": 0
     },
     "unkeyableElements": {
-      "ours": 0,
+      "ours": 321,
       "pilot": 0
     }
   },
@@ -40,7 +40,7 @@
     "Namespace.declaredShortName": [0,0,0,0,1,0,0],
     "Namespace.documentation": [0,0,0,0,1,0,0],
     "Namespace.importedMembership": [0,0,0,0,1,0,0],
-    "Namespace.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Namespace.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Namespace.isLibraryElement": [1,0,0,0,0,0,0],
     "Namespace.member": [1,0,0,0,0,0,0],
     "Namespace.membership": [1,0,0,0,0,0,0],
@@ -57,7 +57,7 @@
     "OwningMembership.declaredShortName": [0,0,0,0,2,0,0],
     "OwningMembership.documentation": [0,0,0,0,2,0,0],
     "OwningMembership.isImplied": [2,0,0,0,0,0,0],
-    "OwningMembership.isImpliedIncluded": [2,0,0,0,0,0,0],
+    "OwningMembership.isImpliedIncluded": [0,2,0,0,0,0,0],
     "OwningMembership.isLibraryElement": [2,0,0,0,0,0,0],
     "OwningMembership.memberElement": [2,0,0,0,0,0,0],
     "OwningMembership.memberElementId": [2,0,0,0,0,0,0],

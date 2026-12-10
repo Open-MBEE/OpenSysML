@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bytes"
 	"flag"
 	"fmt"
 	_ "github.com/Open-MBEE/OpenSysML/internal/doc/queryexec/elementids" // queries report the elementId the conversion writes
@@ -104,7 +105,7 @@ func writableFile(dir, name string) (string, bool) {
 // CLI flags
 var (
 	evalExprs                   stringSlice
-	showHelp                    bool
+	helpAsked                   helpFlag
 	showMan                     bool
 	showVersion                 bool
 	debugMode                   bool
@@ -355,10 +356,26 @@ func flagGiven(name string) bool {
 	return given
 }
 
-// printUsage writes the help for the flags of fs to w: help asked for is a
-// result, so it goes on stdout.
+// printUsage writes the whole help for the flags of fs to w.
 func printUsage(w io.Writer, fs *flag.FlagSet) {
 	doc().WriteText(w, fs)
+}
+
+// printHelp writes the short help, or for a topic its options and notes, and
+// returns the exit status: a name that is no topic is a misuse.
+func printHelp(w io.Writer, fs *flag.FlagSet, asked helpFlag) int {
+	if !asked.named {
+		doc().WriteSummary(w, fs)
+		return exitHolds
+	}
+	// The topic is written whole or not at all, so a misuse leaves stdout empty.
+	var out bytes.Buffer
+	if err := doc().WriteTopic(&out, fs, asked.topic); err != nil {
+		fmt.Fprintln(os.Stderr, errPrefix, err)
+		return 2
+	}
+	_, _ = w.Write(out.Bytes())
+	return exitHolds
 }
 
 // printMan writes the command's manual page, rendered from the same description
@@ -396,9 +413,8 @@ func runCLI() int {
 
 	// Help that was asked for is the result of the run: it belongs on stdout, where
 	// it can be piped, and the run did what was asked.
-	if showHelp {
-		printUsage(os.Stdout, flag.CommandLine)
-		return exitHolds
+	if helpAsked.given {
+		return printHelp(os.Stdout, flag.CommandLine, helpAsked)
 	}
 
 	// The page asked for is the result of the run, like the help.

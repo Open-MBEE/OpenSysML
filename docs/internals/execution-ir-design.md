@@ -546,7 +546,7 @@ regression in that step specifically, on top of the always-on gate.
 | 6a | Expression IR, first half: literals, `Ref`, `Chain`, `Op`, `Sequence`, `Index`, `Null`, `Infinity`; `lower.LowerExpr` resolves names once; `eval`/`compile` switch on `ExprKind` for these kinds and fall back to the tree for the rest; `Model.integerLiterals/realLiterals` dropped. | 20–30 | conformance, `testdata/compiled`, `TestGolden` (unchanged), pilot differential and Xpect (evaluation results), exact-rational tests | — |
 | 6b | Expression IR, second half, as four stacked pull requests (below): `Invoke` (`actionInvocation`, `messageArgs`, `invocationKey`), `Collect`, `Select`, `Construct`, `Body`, `Metadata`; the `ExpressionParser` seam returns a lowered table and `ExprID`; every expression payload gains an `ExprID` beside its tree field; the semantic-layer reads of a tree. | 30–40 each for 6b-1 and 6b-2; 6b-3 and 6b-4 not yet estimated | all of 6a plus `TestRuntimeRobustnessSendTarget`, `…PerformOnPart`, signal/accept conformance, REPL tests for the seam | `tests/hygiene/runtime_evaluator_test.go`: `eval.go` and `compile.go` do not import `syntax/ast` (6b-1); the package-wide edge waits for step 8 |
 | 7 | Consumers off the tree: `exec/smt` (`Flow`, `Encode` over `program.Action`), `exec/analysis/modelform`, `exec/solve`, `ir/view`, `doc/queryexec`, `frontend/lsp/debug.go`, `frontend/grpc/session.go`, `frontend/repl`, `tools/referee/{fuml,pssm}` use ids and `Provenance`. | 35–45 | SMT engine tests, analysis framework tests, view goldens, doc-query conformance, LSP debug tests, referee records, `tools` module tests | forbidden `exec/smt`, `exec/solve`, `exec/analysis/… → syntax/ast` |
-| 8 | Remove the AST fields from `ActionGraph`/`StateGraph`, rename to `program.Action`/`program.StateMachine` (type aliases first, then the move), delete the parallel maps from step 1, move the private inheritance maps into the builder. | 40–60 (mechanical) | the whole gate; `go vet` for dead code; `tests/testutil/graphcmp` comparisons in `lower` tests updated to compare ids | forbidden `exec/runtime → syntax/ast` **added**, allowing only value types re-exported by `program`: until the graphs stop handing out tree nodes, 277 runtime signatures name `*ast.StateNode`, `*ast.StateRegion`, `*ast.Usage` or `*ast.PseudostateNode`, whatever the expressions do; forbidden `ir/program → syntax/ast` re-checked; `check/passes` may still import both |
+| 8 | Remove the AST fields from `ActionGraph`/`StateGraph`, rename to `program.Action`/`program.StateMachine` (type aliases first, then the move), delete the parallel maps from step 1, move the private inheritance maps into the builder. | measured below: 252 exported `lower` names read at 1,518 production sites, 1,208 of them in `exec/runtime`; four parts, 8a–8d | the whole gate; `go vet` for dead code; `tests/testutil/graphcmp` comparisons in `lower` tests updated to compare ids | forbidden `exec/runtime → syntax/ast` **added**, allowing only value types re-exported by `program`: until the graphs stop handing out tree nodes, 277 runtime signatures name `*ast.StateNode`, `*ast.StateRegion`, `*ast.Usage` or `*ast.PseudostateNode`, whatever the expressions do; forbidden `ir/program → syntax/ast` re-checked; `check/passes` may still import both |
 | 9 | Canonical form and `GraphID`: encoder, `TestCanonicalFormDeterministic` over the conformance corpus, `GraphID` on snapshots and held images with `ErrSnapshotGraphMismatch`. | 6–8 | new determinism test; `TestRuntimeRobustnessReplay`; snapshot goldens | — |
 | 10 | Workspace graph cache and re-anchoring: `graphEntry` keyed by `Origin.Path`, invalidated with the resolver's dependent set; LSP debug re-anchors breakpoints by `Origin.Path` after an edit and reports the unplaceable ones. | 8–12 | new workspace tests: edit an unrelated document → same `GraphID` and same pointer; edit the owner → new entry; LSP debug edit-during-session test | — |
 
@@ -649,14 +649,49 @@ step 8 deletes. The step is split into stacked pull requests:
   `ConditionSyntax`, `UntilSyntax`, `CollectionSyntax`, `Declared`). The step-multiplicity check
   (`check/passes/behavior/action_step_multiplicity.go`) walks a flow, its nested flows and its
   bodies by id (`HasStepMultiplicityOf`, `CheckStepOf`, `StepCountOf`, `IncomingOf`,
-  `GuardedFalse`, `StepErrorOf`), reads the body of a `first a { … }` that names a declared node,
-  which belongs to no node, through `DetachedBodies`, asks a performance no flow orders
-  through `lower.DeclaredStep`
+  `GuardedFalse`, `StepErrorOf`), asks a performance no flow orders through `lower.DeclaredStep`
   and no longer builds a graph by hand, and takes the declaration to report at from
   `StepErrorSite`. A `StepMultiplicityError` still names its step by declaration, which is what
   a diagnostic is reported at. The other passes read no graph: they call `lower`'s
   declaration-signature helpers (`SendPayload`, `PseudostateMetadata`, `FeaturePath`, …), which
   [open decision 9](#risks-and-open-decisions) leaves until after step 8.
+
+Step 8 was measured the same way before any field was removed, and is neither 40–60 files nor
+mechanical. 252 exported fields, functions and methods of `lower` name a tree type and are used
+outside it: at 1,208 sites in the production files of `exec/runtime` (242 more in its tests) and
+at 310 in every other package. 123 of the runtime's 212 production files import `syntax/ast`,
+with 2,200 references to 182 of its names; 44 of the 123 import no `lower` at all. Of the 1,208
+sites, 582 are in the action half, and they read four different things: the structure of a flow
+(302: its nodes, successions, bodies, subflows, features, scopes and accepts, by node), an
+expression or type as syntax (162: `Value`, `Guard`, `Condition`, `Trigger`, handed to the body
+bindings, the order analysis and the calc compiler, which still take trees), the declaration a
+record keeps for identity and diagnostics (93: `Node`, `Decl`), and tree value types (23:
+`ast.FeatureDirection`, `ast.LoopKind`). The step is split into four parts, each behavior-neutral:
+
+- **8a** (open). The action half of `exec/runtime` reads a flow's structure by id. A token's
+  path and the future footprints are keyed by `NodeID`; a decision's common reach is walked by
+  id and still keyed by declaration, so two performances of one definition end each other's
+  decisions as before; the executor
+  reads successions, bodies, flows, features, scopes, accepts, subflows and footprints through
+  the 7a accessors and six added beside them (`NodeIDOf`, `DeclOf`, `StatementOrderOf`,
+  `PerformedOf`, `MergedTypeOf`, `BindingFootprintOf`). Reads of a table of `ActionGraph` by
+  declaration in the runtime's production files go from 130 to 19; those 19 hand a list of
+  declarations (`Nodes`, `Starts`, `BlockNodes`, `Initial`) to code that takes declarations.
+  Not in 8a: the 162 expression and 93 declaration sites above, which need the subsystems they
+  feed moved to `ExprID` and a diagnostic's site moved to `Origin`.
+- **8b** (open). The state half of `exec/runtime` reads a machine's structure by `StateID`,
+  `VertexRef` and `RegionID` the same way.
+- **8c** (open). The remaining readers (`ir/view`, `check/passes`, `translate/codegen`,
+  `exec/analysis/modelform`) and the tests that build or inspect a graph by field.
+- **8d** (open). The tree fields and the step-1 parallel maps are deleted, the private
+  inheritance maps move into the builder, and the types are renamed `program.Action` and
+  `program.StateMachine`.
+
+The forbidden `exec/runtime → syntax/ast` edge the row promises is not reached by removing graph
+fields: the runtime also instantiates from declarations (`*ast.Usage` 210 references,
+`*ast.Definition` 23) and takes expression syntax in the subsystems named above, in files that
+read no graph. 8d adds the edge only if those are gone by then; otherwise it records what
+remains.
 
 `docs/project/spec-compliance.md` does not move: no semantic rule changes. The documentation
 census (`make docs-counts`) is unaffected until step 8 renames the graph types, when
