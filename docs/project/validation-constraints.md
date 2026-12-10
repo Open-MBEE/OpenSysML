@@ -160,10 +160,10 @@ citations; it moves only when the manifest does.
 <!-- doc-counts:begin validation-spec-coverage -->
 | Document | check* | derive* | validate* | Stated | Pilot-named | Spec-sourced | Implemented | ❌ not implemented | ⛔ deliberate | ❔ unknown |
 |---|---|---|---|---|---|---|---|---|---|---|
-| KerML 1.1 Beta 2 (`Release 2026-07`) | 80 | 90 | 88 | 258 | 87 | 171 | 160 | 8 | 3 | 0 |
-| SysML 2.1 Beta 2 (`Release 2026-07`) | 128 | 145 | 92 | 365 | 87 | 278 | 251 | 24 | 3 | 0 |
+| KerML 1.1 Beta 2 (`Release 2026-07`) | 80 | 90 | 88 | 258 | 87 | 171 | 163 | 5 | 3 | 0 |
+| SysML 2.1 Beta 2 (`Release 2026-07`) | 128 | 145 | 92 | 365 | 87 | 278 | 260 | 15 | 3 | 0 |
 
-**Formal coverage:** the pinned documents state 623 constraints in the Constraints subsections of their abstract-syntax clauses — 208 `check*`, 235 `derive*` and 180 `validate*`. 174 of them are named by a pilot validator and counted in the census above; 449 are recorded from the documents alone, outside the census, of which 411 are implemented, 32 are ❌ not implemented, 6 are ⛔ deliberate and 0 remain ❔ unknown.
+**Formal coverage:** the pinned documents state 623 constraints in the Constraints subsections of their abstract-syntax clauses — 208 `check*`, 235 `derive*` and 180 `validate*`. 174 of them are named by a pilot validator and counted in the census above; 449 are recorded from the documents alone, outside the census, of which 423 are implemented, 20 are ❌ not implemented, 6 are ⛔ deliberate and 0 remain ❔ unknown.
 <!-- doc-counts:end validation-spec-coverage -->
 
 *Stated* is what the documents' Constraints subsections name; *Pilot-named* the ones a pilot

@@ -313,7 +313,7 @@ Feature::ownedRedefinition	350	symbol-72
 Feature::ownedSpecialization	350	symbol-72
 Feature::ownedSubsetting	350	symbol-72
 Feature::qualifiedName	14	symbol-86
-Feature::type	7230	symbol-19
+Feature::type	7353	symbol-19
 Feature::unioningType	1	symbol-45
 FeatureChainExpression::instantiatedType	436	symbol-29
 FeatureChainExpression::isModelLevelEvaluable	272	symbol-45
@@ -572,7 +572,7 @@ SatisfyRequirementUsage::occurrenceDefinition	2	symbol-41
 SatisfyRequirementUsage::parameter	76	symbol-27
 SatisfyRequirementUsage::predicate	57	symbol-45
 SatisfyRequirementUsage::requirementDefinition	2	symbol-45
-SatisfyRequirementUsage::satisfyingFeature	38	symbol-91
+SatisfyRequirementUsage::satisfyingFeature	49	symbol-91
 SatisfyRequirementUsage::type	2	symbol-19
 SelectExpression::instantiatedType	1	symbol-29
 SelectExpression::isModelLevelEvaluable	1	symbol-45
@@ -670,7 +670,7 @@ UseCaseUsage::calculationDefinition	6	symbol-45
 UseCaseUsage::caseDefinition	13	symbol-45
 UseCaseUsage::definition	6	symbol-37
 UseCaseUsage::function	6	symbol-25
-UseCaseUsage::includedUseCase	4	symbol-93
+UseCaseUsage::includedUseCase	5	symbol-93
 UseCaseUsage::isModelLevelEvaluable	15	symbol-45
 UseCaseUsage::nestedCase	8	symbol-45
 UseCaseUsage::nestedUseCase	8	symbol-45
@@ -686,7 +686,7 @@ VerificationCaseDefinition::ownedRequirement	24	symbol-45
 VerificationCaseDefinition::parameter	25	symbol-73
 VerificationCaseDefinition::result	25	symbol-45
 VerificationCaseDefinition::step	25	symbol-24
-VerificationCaseDefinition::verifiedRequirement	20	symbol-92
+VerificationCaseDefinition::verifiedRequirement	23	symbol-92
 VerificationCaseUsage::actionDefinition	2	symbol-35
 VerificationCaseUsage::behavior	2	symbol-26
 VerificationCaseUsage::calculationDefinition	2	symbol-45
@@ -700,7 +700,7 @@ VerificationCaseUsage::occurrenceDefinition	2	symbol-41
 VerificationCaseUsage::parameter	25	symbol-27
 VerificationCaseUsage::type	2	symbol-19
 VerificationCaseUsage::verificationCaseDefinition	29	symbol-45
-VerificationCaseUsage::verifiedRequirement	24	symbol-92
+VerificationCaseUsage::verifiedRequirement	27	symbol-92
 ViewDefinition::ownedRendering	1	symbol-45
 ViewDefinition::ownedRequirement	2	symbol-45
 ViewDefinition::ownedView	1	symbol-45

@@ -146,6 +146,7 @@ var servedRules = []Rule{
 	{DefiningClass: "RequirementUsage", Property: "stakeholderParameter", Constraint: "deriveRequirementUsageStakeholderParameter"},
 	{DefiningClass: "RequirementUsage", Property: "subjectParameter", Constraint: "deriveRequirementUsageSubjectParameter"},
 	{DefiningClass: "RequirementUsage", Property: "text", Constraint: "deriveRequirementUsageText"},
+	{DefiningClass: "SatisfyRequirementUsage", Property: "satisfyingFeature", Constraint: "deriveSatisfyRequirementUsageSatisfyingFeature"},
 	{DefiningClass: "StateDefinition", Property: "doAction", Constraint: "deriveStateDefinitionDoAction"},
 	{DefiningClass: "StateDefinition", Property: "entryAction", Constraint: "deriveStateDefinitionEntryAction"},
 	{DefiningClass: "StateDefinition", Property: "exitAction", Constraint: "deriveStateDefinitionExitAction"},
@@ -277,7 +278,6 @@ var servedRules = []Rule{
 	{DefiningClass: "VerificationCaseUsage", Property: "verifiedRequirement", Constraint: "deriveVerificationCaseUsageVerifiedRequirement"},
 	{DefiningClass: "ViewpointDefinition", Property: "viewpointStakeholder", Constraint: "deriveViewpointDefinitionViewpointStakeholder"},
 	{DefiningClass: "ViewpointUsage", Property: "viewpointStakeholder", Constraint: "deriveViewpointUsageViewpointStakeholder"},
-	{DefiningClass: "SatisfyRequirementUsage", Property: "satisfyingFeature", Constraint: "deriveSatisfyRequirementUsageSatisfyingFeature"},
 	{DefiningClass: "TransitionUsage", Property: "guardExpression", Constraint: "deriveTransitionUsageGuardExpression"},
 	{DefiningClass: "TransitionUsage", Property: "source", Constraint: "deriveTransitionUsageSource"},
 	{DefiningClass: "TransitionUsage", Property: "succession", Constraint: "deriveTransitionUsageSuccession"},
@@ -493,7 +493,6 @@ RequirementVerificationMembership::ownedRequirement
 RequirementVerificationMembership::verifiedRequirement
 ResultExpressionMembership::ownedResultExpression
 SatisfyRequirementUsage::satisfiedRequirement
-SatisfyRequirementUsage::satisfyingFeature
 SendActionUsage::payloadArgument
 SendActionUsage::receiverArgument
 SendActionUsage::senderArgument

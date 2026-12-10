@@ -50,7 +50,6 @@ func TestElementPropertiesReadCaseAndRequirementProperties(t *testing.T) {
 		{"C__design__nested", "satisfyingFeature", []string{"C__Vehicle__engine"}},
 		// A feature chain binds the subject to the Feature the chain ends at.
 		{"C__design__chained", "satisfyingFeature", []string{"C__Vehicle__engine"}},
-		{"C__design__unbound", "satisfyingFeature", nil},
 		{"C__SafetyViewpoint", "viewpointStakeholder", []string{"C__safety__owner"}},
 		{"C__safetyViewpoint", "viewpointStakeholder", []string{"C__safetyViewpoint__own__operator"}},
 		// framedConcern holds the owned frames alone, so an inherited frame adds no stakeholder.
@@ -71,6 +70,10 @@ func TestElementPropertiesReadCaseAndRequirementProperties(t *testing.T) {
 		if got := propertyElementIDs(r.property(test.element, test.property).Values); !slices.Equal(got, test.want) {
 			t.Errorf("%s: %s = %v, want %v", test.element, test.property, got, test.want)
 		}
+	}
+	// A satisfy that binds its subject nowhere is satisfied by Base::things::that.
+	if got := elementNames(r.property("C__design__unbound", "satisfyingFeature").Values); !slices.Equal(got, []string{"Base::things::that"}) {
+		t.Errorf("C__design__unbound: satisfyingFeature = %v, want Base::things::that", got)
 	}
 	result := propertyElementIDs(r.property("C__MassAnalysis", "resultExpression").Values)
 	if len(result) != 1 {
