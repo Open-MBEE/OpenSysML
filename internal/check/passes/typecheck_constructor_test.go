@@ -715,6 +715,12 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		class UU unions UD, B; struct HUU { feature n : UU; } feature d : DAB;
 		struct HDAB { feature n : DAB; } struct HUD { feature n : UD; } struct HIAB { feature n : IAB; } struct HD { feature n : Diff; }
 		feature x : A = new ABx(); feature abx : ABx;
+		datatype IR :> MyInt, MyReal; datatype Inter intersects MyInt, MyReal; datatype UI unions Inter, String;
+		datatype NoInt differences Real, Integer; datatype XI :> NoInt intersects MyInt, MyReal;
+		datatype XU :> NoInt unions MyInt, MyReal; datatype RI :> Real intersects MyInt, MyReal;
+		datatype RU :> Real unions MyInt, MyReal; feature ir : IR;
+		struct HUI { feature n : UI; } struct HXI { feature n : XI; } struct HXU { feature n : XU; }
+		struct HRI { feature n : RI; } struct HRU { feature n : RU; }
 		feature ca : CA; feature both : Both; feature flag : Boolean; `
 	diags := func(bind string) (string, []diag.Diagnostic) {
 		src := decls + `feature r = ` + bind + `; }`
@@ -733,6 +739,7 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		`new HUDC(c)`, `new HUDC(new C())`, `new HUDC(new A())`, `new HUDD(new A())`, `new HUDD(new C())`,
 		`new HUDC(d)`, `new HUU(abx)`,
 		`new HIAB(new ABx())`, `new HIAB(abx)`, `new HDAB(new A())`, `new HUD(new A())`,
+		`new HUI(ir)`, `new HRI(ir)`, `new HRU(mi)`,
 	} {
 		if _, got := diags(bind); len(got) != 0 {
 			t.Errorf("%s: unexpected diagnostics: %+v", bind, got)
@@ -759,6 +766,10 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		{`new HUDD(x)`, `x`, "n of HUDD is typed by UDD; cannot bind a value of type A"},
 		{`new HUDD(c)`, `c`, "n of HUDD is typed by UDD; cannot bind a value of type C"},
 		{`new HD(mi)`, `mi`, "n of HD is typed by Diff; cannot bind a value of type MyInt"},
+		{`new HUI(mi)`, `mi`, "n of HUI is typed by UI; cannot bind a value of type MyInt"},
+		// A composed type is one of every type it specializes, and NoInt holds no Integer.
+		{`new HXI(ir)`, `ir`, "n of HXI is typed by XI; cannot bind a value of type IR"},
+		{`new HXU(mi)`, `mi`, "n of HXU is typed by XU; cannot bind a value of type MyInt"},
 		{`new HM(i as Num)`, `i as Num`, "n of HM is typed by MyInt; cannot bind a value of type Num"},
 	} {
 		src, got := diags(c.bind)

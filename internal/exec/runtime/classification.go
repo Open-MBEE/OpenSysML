@@ -62,11 +62,9 @@ func (ctx *Context) classifyValueReading(
 				return decided, nil
 			}
 			verdict = semantics.ClassifiesSome
-		} else if len(ctx.model.semantics.IntersectingTypes(target)) > 0 {
-			// An intersection holds the scalar each type it intersects holds (KerML 1.1 §8.4.3).
-			if composed, ok, err := ctx.classifyComposed(scope, value, target, declared, reading); ok {
-				return composed, err
-			}
+		} else if composed, ok, err := ctx.classifyComposed(scope, value, target, declared, reading); ok {
+			// A composed type holds the scalar its operands hold (KerML 1.1 §8.4.3).
+			return composed, err
 		}
 	}
 	if verdict != semantics.ClassifiesSome {
@@ -372,7 +370,8 @@ func (ctx *Context) classifyComposed(
 			undecided = true
 		}
 	}
-	for _, operand := range intersects {
+	// A composed type is still one of every type it specializes, as of every type it intersects.
+	for _, operand := range slices.Concat(intersects, ctx.model.semantics.DirectSupertypes(target)) {
 		verdict, err := classifies(operand)
 		if err != nil {
 			return semantics.ClassifiesNone, true, err

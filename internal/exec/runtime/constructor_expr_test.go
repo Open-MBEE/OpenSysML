@@ -268,9 +268,27 @@ package Demo {
 	part def PW { attribute w : Inter = ir; }
 	attribute ir : IR = 3;
 	attribute rr : Real = 2.5;
+	attribute def UI unions Inter, String;
+	attribute def NoInt differences Real, Integer;
+	attribute def XI :> NoInt intersects MyInt, MyReal;
+	attribute def XU :> NoInt unions MyInt, MyReal;
+	attribute def RI :> Real intersects MyInt, MyReal;
+	attribute def RU :> Real unions MyInt, MyReal;
+	part def HUI { attribute n : UI; }
+	part def PWU { attribute w : UI = ir; }
+	part def HXI { attribute n : XI; }
+	part def HXU { attribute n : XU; }
+	part def HRI { attribute n : RI; }
+	part def HRU { attribute n : RU; }
+	attribute it : Inter = ir;
+	attribute mi : MyInt = 3;
 }`)
 	scope := lookupOne(t, ctx.model.resolver.Index(), "Demo").Scope
-	for _, expr := range []string{`new HI(ir).n`, `new PW().w`, `new HNested(ir).n`} {
+	for _, expr := range []string{
+		`new HI(ir).n`, `new PW().w`, `new HNested(ir).n`,
+		// A union holds the scalar an intersection it names holds.
+		`new HUI(ir).n`, `new HUI(it).n`, `new PWU().w`, `new HRI(ir).n`, `new HRU(mi).n`,
+	} {
 		if got, err := evalIn(t, ctx, scope, expr); err != nil || FormatValue(got) != "3" {
 			t.Errorf("%s = %s, %v, want 3", expr, FormatValue(got), err)
 		}
@@ -279,6 +297,9 @@ package Demo {
 	const undecided = "whether 3 (an Integer) is a value of Inter is not stated by the value"
 	for _, c := range []struct{ expr, want string }{
 		{`3 istype Inter`, "false"}, {`3 @ Inter`, "false"}, {`3 hastype Inter`, "false"}, {`2.5 as Inter`, "[]"},
+		{`new HUI("s").n`, `"s"`},
+		// A composed type is one of every type it specializes, and NoInt holds no Integer.
+		{`3 as XI`, "[]"}, {`3 as XU`, "[]"},
 	} {
 		if got, err := evalIn(t, ctx, scope, c.expr); err != nil || FormatValue(got) != c.want {
 			t.Errorf("%s = %s, %v, want %s", c.expr, FormatValue(got), err, c.want)
@@ -287,6 +308,10 @@ package Demo {
 	for _, c := range []struct{ expr, want string }{
 		{`new HS(ir)`, "cannot write 3 (an Integer) to a feature typed by IS"},
 		{`new HI(rr)`, "to a feature typed by Inter"},
+		{`new HXI(ir)`, "cannot write 3 (an Integer) to a feature typed by XI"},
+		{`new HXU(mi)`, "cannot write 3 (an Integer) to a feature typed by XU"},
+		{`3 as RI`, "whether 3 (an Integer) is a value of RI is not stated by the value"},
+		{`3 as RU`, "whether 3 (an Integer) is a value of RU is not stated by the value"},
 		{`3 as Inter`, undecided},
 		{`(3, 2.5, "s") as Inter`, undecided},
 	} {
