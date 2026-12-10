@@ -2,17 +2,17 @@
   "root": "spec-examples",
   "file": "sysml/8.4.15.2/3.sysml",
   "summary": {
-    "pilotLibraryElements": 1,
+    "pilotLibraryElements": 10,
     "elements": {
       "matched": 6,
-      "oursOnly": 9,
-      "pilotOnly": 18,
-      "pilotOnlyImplied": 0,
+      "oursOnly": 15,
+      "pilotOnly": 44,
+      "pilotOnlyImplied": 17,
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 99,
-      "presentDifferent": 14,
+      "presentEqual": 94,
+      "presentDifferent": 19,
       "oursMissing": 2,
       "pilotMissing": 11,
       "absentBoth": 101,
@@ -20,7 +20,7 @@
       "pilotNondeterministic": 0
     },
     "unkeyedReferences": 5,
-    "extensionProperties": 28,
+    "extensionProperties": 31,
     "duplicateElements": {
       "ours": 0,
       "pilot": 0
@@ -30,8 +30,8 @@
       "pilot": 0
     },
     "unkeyableElements": {
-      "ours": 14,
-      "pilot": 1
+      "ours": 37,
+      "pilot": 46
     }
   },
   "rows": {
@@ -149,7 +149,7 @@
     "Namespace.declaredShortName": [0,0,0,0,1,0,0],
     "Namespace.documentation": [0,0,0,0,1,0,0],
     "Namespace.importedMembership": [0,0,0,0,1,0,0],
-    "Namespace.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Namespace.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Namespace.isLibraryElement": [1,0,0,0,0,0,0],
     "Namespace.member": [1,0,0,0,0,0,0],
     "Namespace.membership": [1,0,0,0,0,0,0],
@@ -166,7 +166,7 @@
     "OwningMembership.declaredShortName": [0,0,0,0,2,0,0],
     "OwningMembership.documentation": [0,0,0,0,2,0,0],
     "OwningMembership.isImplied": [2,0,0,0,0,0,0],
-    "OwningMembership.isImpliedIncluded": [2,0,0,0,0,0,0],
+    "OwningMembership.isImpliedIncluded": [0,2,0,0,0,0,0],
     "OwningMembership.isLibraryElement": [2,0,0,0,0,0,0],
     "OwningMembership.memberElement": [2,0,0,0,0,0,0],
     "OwningMembership.memberElementId": [2,0,0,0,0,0,0],
@@ -194,7 +194,7 @@
     "Package.documentation": [0,0,0,0,1,0,0],
     "Package.filterCondition": [0,0,0,0,1,0,0],
     "Package.importedMembership": [0,0,0,0,1,0,0],
-    "Package.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Package.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Package.isLibraryElement": [1,0,0,0,0,0,0],
     "Package.member": [0,1,0,0,0,0,0],
     "Package.membership": [0,1,0,0,0,0,0],
@@ -217,7 +217,7 @@
     "Subsetting.documentation": [0,0,0,0,1,0,0],
     "Subsetting.general": [1,0,0,0,0,0,0],
     "Subsetting.isImplied": [1,0,0,0,0,0,0],
-    "Subsetting.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Subsetting.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Subsetting.isLibraryElement": [1,0,0,0,0,0,0],
     "Subsetting.ownedAnnotation": [0,0,0,0,1,0,0],
     "Subsetting.ownedElement": [0,0,0,0,1,0,0],

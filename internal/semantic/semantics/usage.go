@@ -530,10 +530,10 @@ func usageIsComposite(usage *ast.Usage) bool {
 	if usage.IsStateAction() && symbols.AcceptPayloadOf(usage) == nil {
 		return false
 	}
-	// A usage referring to what it names (`perform a`, `exhibit s`, `include u`, `render r`) is a
-	// reference; an asserted constraint (`assert c`) subsets c by reference and stays composite.
+	// A usage referring to what it names (`perform a`, `exhibit s`, `include u`) is a reference; an asserted
+	// constraint (`assert c`) and a view's `render r` stay composite (SysML 8.2.2.6.2 note 1 lists neither).
 	for _, rel := range usage.Relationships {
-		if rel != nil && rel.Kind == ast.RelReferences && usage.Keyword != "assert" {
+		if rel != nil && rel.Kind == ast.RelReferences && usage.Keyword != "assert" && usage.Kind != ast.UsageViewRendering {
 			return false
 		}
 	}

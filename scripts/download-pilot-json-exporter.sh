@@ -154,7 +154,9 @@ if [ "$has_library" -eq 0 ]; then
 	set -- --library "$LIBRARY" "$@"
 fi
 
-exec "$JAVA" -cp "$CLASSES:$JAR" io.opensysml.pilot.ExportJSON "$@"
+# A root is one resource set holding its implied relationships as elements: the largest
+# outgrows the JVM's default quarter of memory, so the heap may take up to 60% of it.
+exec "$JAVA" -XX:MaxRAMPercentage=60 -cp "$CLASSES:$JAR" io.opensysml.pilot.ExportJSON "$@"
 EOF
 sed "s|__PILOT_ARTIFACT_VERSION__|${PILOT_ARTIFACT_VERSION}|g" \
 	"$launcher_tmp" >"${launcher_tmp}.out"

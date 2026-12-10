@@ -506,8 +506,14 @@ func modelEncodersOver(documents []ModelDocument, form IDForm, res *resolve.Reso
 	scopes := map[string]bool{}
 	// One library catalog for the model: each document's identity reads the same index.
 	catalog := identity.SharedLibraryCatalog(res.Index())
+	// Every document of a model of several has roots at the positions `@0`, `@1`, ...,
+	// so each names its own under itself; a model of one keeps the bare positions.
+	build := naming.Build
+	if len(documents) > 1 {
+		build = naming.BuildInModel
+	}
 	for i, doc := range documents {
-		e, err := newEncoderOver(doc.File, doc.Root, form, res, model, catalog)
+		e, err := newEncoderNaming(doc.File, doc.Root, form, res, model, catalog, build)
 		if err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", doc.File.Name(), err)
 		}
@@ -725,6 +731,14 @@ func newEncoder(file *source.SourceFile, root *ast.RootNamespace, library string
 // newEncoderOver is newEncoder over an analysis already made: one document's,
 // or a whole model's (analyzeModel).
 func newEncoderOver(file *source.SourceFile, root *ast.RootNamespace, form IDForm, res *resolve.Resolver, model *semantics.Model, catalog func() *identity.Catalog) (*encoder, error) {
+	return newEncoderNaming(file, root, form, res, model, catalog, naming.Build)
+}
+
+// tableBuilder names a document's members: naming.Build, or naming.BuildInModel for one of several.
+type tableBuilder func(*source.SourceFile, *ast.RootNamespace, *semantics.Model, *identity.Table) (*naming.Table, error)
+
+// newEncoderNaming is newEncoderOver with the document's members named by build.
+func newEncoderNaming(file *source.SourceFile, root *ast.RootNamespace, form IDForm, res *resolve.Resolver, model *semantics.Model, catalog func() *identity.Catalog, build tableBuilder) (*encoder, error) {
 	table := identity.BuildOver(catalog, model, res, res.Index().DocumentRoot(file.Name()))
 	ids, err := documentIdentity(table, catalog, model, res, form)
 	if err != nil {
@@ -759,7 +773,7 @@ func newEncoderOver(file *source.SourceFile, root *ast.RootNamespace, form IDFor
 			e.links[ref.QN] = sym
 		}
 	}
-	names, err := naming.Build(file, root, model, table)
+	names, err := build(file, root, model, table)
 	if err != nil {
 		var collision *naming.PayloadCollision
 		if errors.As(err, &collision) {
