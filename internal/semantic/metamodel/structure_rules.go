@@ -1464,7 +1464,7 @@ func (e *Evaluator) structureMemberCompletenessReason(sym *symbols.Symbol) Reaso
 			Detail:   "provisional supertypes leave inherited membership sources unknown",
 		}
 	}
-	if e.model.HasSpecializationCycle(sym) {
+	if e.model.HasModelSpecializationCycle(sym) {
 		return Reason{
 			Category: ReasonIncompleteStructure,
 			Detail:   "specialization cycle prevents a complete inherited membership set",
@@ -1478,7 +1478,7 @@ func (e *Evaluator) structureMemberCompletenessReason(sym *symbols.Symbol) Reaso
 				Detail:   "supertype has provisional supertypes",
 			}
 		}
-		if e.model.HasSpecializationCycle(super) {
+		if e.model.HasModelSpecializationCycle(super) {
 			return Reason{
 				Category: ReasonIncompleteStructure,
 				Detail:   "supertype has a specialization cycle",
@@ -7086,20 +7086,7 @@ func (e *Evaluator) structureTypedDefinition(
 	if many {
 		return sequence(definitions...), true, true
 	}
-	if len(definitions) > 1 {
-		e.recordUnsupportedReason(
-			element, class, property,
-			Reason{
-				Category: ReasonIncompleteStructure,
-				Detail:   class + "::" + property + " multiple type targets violate single-valued cardinality",
-			},
-		)
-		return Value{}, true, false
-	}
-	if len(definitions) == 0 {
-		return nullValue(), true, true
-	}
-	return definitions[0], true, true
+	return firstOfRange(definitions), true, true
 }
 
 func (e *Evaluator) structureIndividualDefinition(element Element) (Value, bool, bool) {
@@ -7887,7 +7874,24 @@ func (e *Evaluator) structureTypedFeatureTypes(element Element, expected string,
 			values = append(values, typ)
 		}
 	}
-	return structurePropertyCardinality(values, single)
+	if single {
+		return firstOfRange(values), true, true
+	}
+	return sequence(values...), true, true
+}
+
+// firstOfRange is the value of a single-valued property that reads the feature's types of its
+// range (Expression::function, CalculationUsage::calculationDefinition): the first of them, or
+// null. Feature::type is ordered (KerML 8.3.3.3.4), the types the feature's own typings name
+// before those of what it specializes, and the specification gives the property no derivation
+// that picks among several. An implied relationship adds one: `x != null` as the test of an
+// `if` is typed by BaseFunctions::'!=' and redefines Actions::IfThenAction::ifTest, a
+// BooleanEvaluation, and its function is still '!='.
+func firstOfRange(types []Value) Value {
+	if len(types) == 0 {
+		return nullValue()
+	}
+	return types[0]
 }
 
 func (e *Evaluator) structureFirstParameter(element Element) (Value, bool, bool) {
