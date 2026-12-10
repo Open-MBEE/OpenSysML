@@ -72,6 +72,25 @@ func (s *Server) document(name string) *model.Document {
 	return s.ws.LibraryDocument(name)
 }
 
+// held returns the workspace's own document a positional request asks about,
+// parsed: one held as its record has no tree to find the position's reference in.
+func (s *Server) held(name string) *model.Document {
+	if s.ws.Recorded(name) {
+		if err := s.ws.Hydrate(name); err != nil {
+			return nil
+		}
+	}
+	return s.ws.Document(name)
+}
+
+// queried is held, or the bundled library file when the name is one of those.
+func (s *Server) queried(name string) *model.Document {
+	if doc := s.held(name); doc != nil {
+		return doc
+	}
+	return s.ws.LibraryDocument(name)
+}
+
 // documentURI is the URI a location in the named document is reported at: a
 // sysml-stdlib URI for a bundled library file, a file URI otherwise.
 func (s *Server) documentURI(name string) uri.URI {
