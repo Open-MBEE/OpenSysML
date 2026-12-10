@@ -215,6 +215,11 @@ func renderOptions(width int) (view.Options, error) {
 		return view.Options{}, err
 	}
 	options.Compartments = compartments
+	roles, err := rolesOption()
+	if err != nil {
+		return view.Options{}, err
+	}
+	options.Roles = roles
 	style, err := styleOption()
 	if err != nil {
 		return view.Options{}, err
@@ -282,6 +287,19 @@ func compartmentsOption() (view.Compartments, error) {
 		return "", fmt.Errorf("-render-compartments: %w", &view.UnknownCompartmentsError{Name: renderCompartments})
 	}
 	return compartments, nil
+}
+
+// rolesOption is the role drawing -render-roles names for the actors and subjects of cases, which must be
+// one there is; none named is the default, a node for each role of each case.
+func rolesOption() (view.Roles, error) {
+	if renderRoles == "" {
+		return "", nil
+	}
+	roles, ok := view.ParseRoles(renderRoles)
+	if !ok {
+		return "", fmt.Errorf("-render-roles: %w", &view.UnknownRolesError{Name: renderRoles})
+	}
+	return roles, nil
 }
 
 // loadRenderingModel loads and reports a model whose stdout is reserved for

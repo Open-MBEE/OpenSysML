@@ -1120,9 +1120,9 @@ declarations plus the evaluator-derived properties below), so a property the
 metamodel declares for some metaclass — `body`, `satisfiedRequirement`,
 `general`, `elementType` — is queryable by its KerML/SysML name even when it is
 not in this table of the commonly asked-for ones, and is absent on the elements
-whose metaclass lacks it, even when no answered element carries it; one the
-metamodel declares but OpenSysML does not derive yet (an accept's
-`payloadArgument`) is absent too. A property no metaclass
+whose metaclass lacks it, even when no answered element carries it; one whose
+value no element of the model stands for (the `importedMembership` of a package
+that imports a library) is absent too. A property no metaclass
 declares is an `INVALID_ARGUMENT` error naming the nearest spelling, carrying the
 [query outcome](../internals/design/query-outcomes.md) as a `QueryOutcome` status
 detail — never a silently empty answer. The detail is bounded to fit a status
@@ -1166,7 +1166,7 @@ with no `@id`, reported as written (`a.p`); `sourceFeature.featureTarget` and
 | `isIndividual` | `true`/`false` for a definition or usage (the `individual` modifier); absent for anything else, and present for a standard-library element as `isAbstract` is | |
 | `type` | Qualified name of the resolved type of a typed feature; absent when untyped or unresolved | |
 | `satisfiedRequirement` | The requirement a non-verification satisfy usage references, or the satisfy usage itself when it declares the requirement; absent when unresolved or not a satisfy usage | |
-| `satisfyingFeature` | The feature named by a satisfy usage's `by` clause; a feature chain (`by v.heater`) reports the feature the chain ends at; absent when there is no `by` clause or it is unresolved | |
+| `satisfyingFeature` | The feature a satisfy usage's subject is bound to: the one its `by` clause names (a feature chain, `by v.heater`, reports the feature the chain ends at), else the one a `bind` of the subject in its body names, else `Base::things::that`; absent when the `by` clause is unresolved | |
 | `verifiedRequirement` | On a `verify` in an objective, the requirement it references, or the `verify` itself when it declares the requirement; on a verification case, the first requirement its objective verifies; absent when unresolved or on any other element | |
 | `verifyingCase` | The verification case whose objective holds a `verify`; absent for a `verify` no verification case's objective holds and for any other element | |
 | `elementId` | The `elementId` `Convert` writes for the element (qualified id form), read from a conversion of the model made once: a declared id as declared, a bundled library element's fixed id — a standard-library element's normative id, an OpenSysML extension's extension id (a library file's copy included) — any other the encoding of its qualified or positional name. It is the API JSON `@id` too, except in a model of several identity scopes, whose `@id` the scope qualifies. Absent for a library element a model gives an id of its own, which `Convert` references by name. A query reading it of a model `Convert` refuses is `FAILED_PRECONDITION`. Reported only when a query selects or constrains it, never by an empty `select`, since reading it converts the model | |
@@ -1442,6 +1442,20 @@ returning a typed `RenderedView` whose `shown` lists the elements drawn; Rust as
 `RenderView(ctx, model, name, opensysml.WithShow("edge-labels"), opensysml.WithDepth(1),
 opensysml.WithCompartments("most"))`
 with the result's `Shown`; Node as `model.renderView(name, { compartments: "most" })`.
+
+Its `roles` field says how the actors and subjects of cases are drawn, as `sysml -render-roles`
+does: `""` or `"separate"` (the default) each role of each case as a node of its own, as the
+notation draws them; `"shared"` the actors, and the subjects, that have the same name and type in
+several cases as one node, every case keeping its own edge to it; another name is refused as
+`INVALID_ARGUMENT` naming the two. The nodes, the edges and the `text` of a written form are drawn
+alike. `shared` is advertised by `render_view_roles`: a service without it refuses it with
+`UNIMPLEMENTED`, and one older than the field would draw the roles separate, so the clients check
+the capability before sending. Python exposes it as `model.render_view(name, roles="shared")`,
+Go as `opensysml.WithRoles("shared")`, Node as `model.renderView(name, { roles: "shared" })`, Rust as
+`Model::render_view_with_roles(name, ports, &[], 0, compartments, RenderViewRoles::Shared)`, Java as
+`model.renderView(name, ports, show, depth, compartments, RenderViewRoles.SHARED)`, .NET as
+`RenderViewOptions.Roles`, Julia as `render_view(model, name; roles="shared")` and MATLAB as
+`renderView(model, name, 'roles', 'shared')`.
 
 Its `form` field also writes the rendering as diagram or table source, answered in the
 response's `text` beside the data: `text`, `mermaid`, `dot`, `plantuml`, `d2` and `drawio` for a

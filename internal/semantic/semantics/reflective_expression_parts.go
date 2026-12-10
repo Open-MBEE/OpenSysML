@@ -77,7 +77,27 @@ func expressionElementMetaclassName(sym *symbols.Symbol) string {
 	if isSatisfySubjectChainValue(sym) {
 		return "FeatureReferenceExpression"
 	}
+	if assignmentTargetLinks(sym) != nil {
+		return "Feature"
+	}
 	return expressionMetaclassName(sym.Decl)
+}
+
+// assignmentTargetLinks are the features the chain Feature an assignment owns as its written
+// target chains after its base, which the target parameter owns. Nil for any other element.
+func assignmentTargetLinks(sym *symbols.Symbol) []*ast.QualifiedName {
+	if sym == nil || sym.Expr == nil || sym.Expr.Role != symbols.ExpressionOperand || sym.Expr.Slot != "target" {
+		return nil
+	}
+	_, links := ast.WrittenTarget(sym.Decl)
+	return links
+}
+
+// namesAssignmentTarget reports an assignment target naming one feature, after its base where it
+// has one: the assignment owns a Membership to it, not a chain (SysML.xtext FeatureChainMember).
+func namesAssignmentTarget(target ast.Node) bool {
+	_, links := ast.WrittenTarget(target)
+	return len(links) == 1 && !ast.QualifiedNameHasChain(links[0])
 }
 
 // isSatisfySubjectChainValue reports a satisfy subject's `by a.b` value: a FeatureReferenceExpression
@@ -224,6 +244,10 @@ func (m *Model) specialFormParts(expr *symbols.Symbol, parts *expressionParts) b
 		parts.chain = m.expressionParameter(expr, symbols.ExpressionChainFeature, 0)
 		parts.chain.Expr.Slot = "referent"
 		parts.result = m.expressionParameter(expr, symbols.ExpressionResult, 0)
+		return true
+	}
+	if assignmentTargetLinks(expr) != nil {
+		// A written target is the chain Feature itself: it owns its chainings alone.
 		return true
 	}
 	return false
@@ -472,7 +496,7 @@ func (m *Model) expressionMemberships(sym *symbols.Symbol) []*symbols.Symbol {
 		return cached
 	}
 	journal(m, m.memberships, sym, sym.Decl)
-	if sym.Expr != nil && sym.Expr.Role == symbols.ExpressionChainFeature {
+	if sym.Expr != nil && sym.Expr.Role == symbols.ExpressionChainFeature || assignmentTargetLinks(sym) != nil {
 		out := m.chainFeatureMemberships(sym)
 		m.memberships[sym] = out
 		return out
@@ -548,8 +572,7 @@ func (m *Model) ownedExpressionMemberships(sym *symbols.Symbol) []*symbols.Symbo
 		out = appendOwningMembership(out, sym, value)
 	} else {
 		// A control action's parameter owns its value, then the feature an assignment's target nests.
-		if value := m.controlParameterValue(sym); value != nil && value.Expr.Slot != "target" {
-			// A chained target's base is owned by the chain the assignment writes whole.
+		if value := m.controlParameterValue(sym); value != nil {
 			out = appendOwningMembership(out, sym, value)
 		}
 		for _, feature := range m.accessFeatures(sym) {
@@ -642,7 +665,7 @@ func expressionReference(node ast.Node) (slot string, name *ast.QualifiedName, l
 			return "function", n.Type, true
 		}
 	case *ast.FeatureChainExpr:
-		if n.Member != nil && !ast.QualifiedNameHasChain(n.Member) {
+		if _, links := ast.FeatureChainLinks(n); len(links) == 1 && n.Member != nil && !ast.QualifiedNameHasChain(n.Member) {
 			return "targetFeature", n.Member, false
 		}
 	case *ast.MetadataAccessExpr:
@@ -776,7 +799,7 @@ func dottedChainName(node ast.Node) *ast.QualifiedName {
 			return n.Type
 		}
 	case *ast.FeatureChainExpr:
-		if n.Member != nil && ast.QualifiedNameHasChain(n.Member) {
+		if _, links := ast.FeatureChainLinks(n); len(links) == 1 && n.Member != nil && ast.QualifiedNameHasChain(n.Member) {
 			return n.Member
 		}
 	}
@@ -793,7 +816,8 @@ func (m *Model) expressionReferencedElements(expr *symbols.Symbol, feature strin
 		if feature == "referent" && parts.body != nil {
 			return []*symbols.Symbol{parts.body}
 		}
-		if feature == "referent" && parts.chain != nil && parts.chain.Expr.Slot == "referent" {
+		if (feature == "referent" || feature == "targetFeature") && parts.chain != nil && parts.chain.Expr.Slot == feature {
+			// The chain Feature the expression owns is what it refers to or targets (KerML 8.3.4.8.4).
 			return []*symbols.Symbol{parts.chain}
 		}
 		// Expression::function (KerML 8.3.4.7.3, 8.3.4.8.8): for a receiver-reached call, the
@@ -1032,7 +1056,10 @@ func expressionChain(node ast.Node) (slot string, links []*ast.QualifiedName, le
 			return "function", dotted(n.Type), true
 		}
 	case *ast.FeatureChainExpr:
-		if n.Member != nil && ast.QualifiedNameHasChain(n.Member) {
+		// `d.c.n` owns the chain of c and n (KerML 8.2.5.8.2 OwnedFeatureChainMember).
+		if _, links := ast.FeatureChainLinks(n); len(links) > 1 {
+			return "targetFeature", links, false
+		} else if n.Member != nil && ast.QualifiedNameHasChain(n.Member) {
 			return "targetFeature", dotted(n.Member), false
 		}
 	}
@@ -1048,12 +1075,16 @@ func (m *Model) ExpressionChainFeature(expr *symbols.Symbol) *symbols.Symbol {
 	return nil
 }
 
-// chainFeatureMemberships are the FeatureChainings a chain Feature owns, one per
-// segment of the dotted name, each to the feature the segment resolves to
-// (qualifiedChainReferences); a segment resolving to nothing owns none.
+// chainFeatureMemberships are the FeatureChainings a chain Feature owns, one per segment of the
+// dotted name (qualifiedChainReferences); a segment resolving to nothing chains nothing.
 func (m *Model) chainFeatureMemberships(chain *symbols.Symbol) []*symbols.Symbol {
 	owner := chain.Expr.Owner
 	_, links, _ := m.expressionChainOf(owner)
+	written := assignmentTargetLinks(chain) != nil
+	if written {
+		// An assignment's written target is its own chain, read where it is written.
+		owner, links = chain, assignmentTargetLinks(chain)
+	}
 	full := dottedChainName(owner.Decl)
 	path := m.subjectValuePath(owner, len(links))
 	var out []*symbols.Symbol
@@ -1069,18 +1100,14 @@ func (m *Model) chainFeatureMemberships(chain *symbols.Symbol) []*symbols.Symbol
 		if target == nil && path != nil {
 			target = path[i]
 		}
-		if target == nil && !isSatisfySubjectChainValue(owner) {
-			continue
-		}
-		// A subject's `by a.b` chain owns one chaining per link whether or not it resolves (recordSatisfySubjectValue).
 		out = append(out, &symbols.Symbol{
 			Kind:       symbols.SymbolRelationship,
 			DocName:    chain.DocName,
 			DeclSpan:   chain.DeclSpan,
 			Visibility: chain.Visibility,
 			Implicit: &symbols.ImplicitRelationship{
-				Owner: chain, Ordinal: len(out), Form: symbols.ImplicitFeatureChaining,
-				Member: target, Slot: fmt.Sprintf("fc%d", len(out)),
+				Owner: chain, Ordinal: i, Form: symbols.ImplicitFeatureChaining,
+				Member: target, Slot: fmt.Sprintf("fc%d", i),
 			},
 		})
 	}

@@ -23,8 +23,6 @@ var impliedRowDifferences = map[string]struct {
 		"one feature of the owner is derived per usage: checkOccurrenceUsageSuboccurrenceSpecialization is not added beside the portion's"},
 	"R::ReOwner::sr": {[]string{"Views::Rendering::subrenderings"},
 		"one feature of the owner is derived per usage: checkPartUsageSubpartSpecialization is not added beside the rendering's"},
-	"R::ViOwner::sv": {[]string{"Views::View::subviews"},
-		"one feature of the owner is derived per usage: checkPartUsageSubpartSpecialization is not added beside the view's"},
 	"R::AOwner::pa": {[]string{"Actions::Action::subactions"},
 		"a perform action usage is derived as a composite subaction, where it is referential and an enclosed performance"},
 	"R::Owner::npo": {[]string{"Occurrences::Occurrence::suboccurrences", "Ports::ports"},
@@ -37,8 +35,6 @@ var impliedRowDifferences = map[string]struct {
 		"an interaction is a behavior too (checkBehaviorSpecialization) and a Link is not a Performance; the pilot implies Links::Link alone"},
 	"K::Owner::os": {[]string{"Objects::objects", "Occurrences::Occurrence::suboccurrences"},
 		"checkFeatureSuboccurrenceSpecialization holds of a composite feature typed by a structure in a class; the pilot implies nothing for it"},
-	"K::Owner::ost": {[]string{"Performances::Performance::enclosedPerformances"},
-		"a step of a class is derived as an enclosed performance, where checkStepEnclosedPerformanceSpecialization asks for a behavior or step as owner"},
 	"K::BOwner::bex": {[]string{"Performances::evaluations"},
 		"one feature of the owner is derived per usage: checkStepEnclosedPerformanceSpecialization is not added beside the expression's base"},
 }
@@ -116,7 +112,7 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 		action def Act { action x; action y :> x; }
 		individual part def I; individual occurrence def J;
 		metadata def tagged :> Metaobjects::SemanticMetadata { :>> baseType = A meta SysML::PartDefinition; }
-		#tagged individual part def TI; #tagged part def TN;
+		#tagged individual part def TI; #tagged part def TN; #tagged part def TW :> A; #tagged part def TB :> B;
 	}`)
 	idx := m.resolver.Index()
 	for _, tc := range []struct {
@@ -136,8 +132,12 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 		{"P::O::viaSibling", nil},
 		{"P::O::viaChain", nil},
 		{"P::Act::y", nil},
-		{"P::TI", []string{"Occurrences::Life"}},
-		{"P::TN", nil},
+		// checkMetadataFeatureSemanticSpecialization: the baseType of the keyword is an implied general.
+		{"P::TI", []string{"Occurrences::Life", "P::A"}},
+		{"P::TN", []string{"P::A"}},
+		// A base the declaration writes, or a subtype of it, is not implied a second time.
+		{"P::TW", nil},
+		{"P::TB", nil},
 		{"P::I", []string{"Parts::Part", "Occurrences::Life"}},
 		{"P::J", []string{"Occurrences::Life"}},
 	} {

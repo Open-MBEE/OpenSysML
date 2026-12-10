@@ -1,6 +1,8 @@
 # constraint	rule	probe	carrier	value
 deriveActionDefinitionAction	ActionDefinition::action	triggers.sysml	ActionDefinition	[AssignmentActionUsage, SendActionUsage, ForLoopActionUsage, WhileLoopActionUsage, ActionUsage, TerminateActionUsage, AcceptActionUsage, AcceptActionUsage, AcceptActionUsage,  Actions::Action::self,  Actions::Action::incomingTransfers,  Actions::Action::start,  Actions::Action::done,  Actions::Action::subactions,  Actions::Action::sendSubactions,  Actions::Action::acceptSubactions,  Actions::Action::terminateSubactions,  Actions::Action::controls,  Actions::Action::merges,  Actions::Action::decisions,  Actions::Action::joins,  Actions::Action::forks,  Actions::Action::transitions,  Actions::Action::decisionTransitions,  Actions::Action::assignments,  Actions::Action::ifSubactions,  Actions::Action::loops,  Actions::Action::whileLoops,  Actions::Action::forLoops]
 deriveAssertConstraintUsageAssertedConstraint	AssertConstraintUsage::assertedConstraint	vehicle.sysml	AssertConstraintUsage	AssertConstraintUsage
+deriveAssignmentActionUsageValueExpression	AssignmentActionUsage::valueExpression	controls.sysml	AssignmentActionUsage	LiteralInteger
+deriveAssignmentUsageTargetArgument	AssignmentActionUsage::targetArgument	controls.sysml	AssignmentActionUsage	FeatureReferenceExpression
 deriveAssociationRelatedType	Association::relatedType	associations.kerml	Association	[Class, Structure, Structure]
 deriveAssociationSourceType	Association::sourceType	associations.kerml	Association	Class
 deriveAssociationTargetType	Association::targetType	associations.kerml	Association	[Structure]
@@ -9,11 +11,19 @@ deriveConstructorExpressionArgument	ConstructorExpression::argument	vehicle.sysm
 deriveEventOccurrenceUsageEventOccurrence	EventOccurrenceUsage::eventOccurrence	vehicle.sysml	EventOccurrenceUsage	EventOccurrenceUsage
 deriveExpressionIsModelLevelEvaluable	Expression::isModelLevelEvaluable	vehicle.sysml	LiteralInteger	true
 deriveForLoopActionUsageLoopVariable	ForLoopActionUsage::loopVariable	vehicle.sysml	ForLoopActionUsage	ReferenceUsage
+deriveForLoopActionUsageSeqArgument	ForLoopActionUsage::seqArgument	controls.sysml	ForLoopActionUsage	OperatorExpression
+deriveIfActionUsageElseAction	IfActionUsage::elseAction	controls.sysml	IfActionUsage	ActionUsage
+deriveIfActionUsageIfArgument	IfActionUsage::ifArgument	controls.sysml	IfActionUsage	OperatorExpression
+deriveIfActionUsageThenAction	IfActionUsage::thenAction	controls.sysml	IfActionUsage	ActionUsage
 deriveLiteralExpressionIsModelLevelEvaluable	LiteralExpression::isModelLevelEvaluable	vehicle.sysml	LiteralInteger	true
+deriveLoopActionUsageBodyAction	LoopActionUsage::bodyAction	controls.sysml	WhileLoopActionUsage	ActionUsage
 deriveMembershipImportImportedElement	Import::importedElement	derived.sysml	MembershipImport	PartDefinition Lib::Thing
 deriveMembershipMemberElementId	Membership::memberElementId	vehicle.sysml	OwningMembership	"M__Sig"
 deriveMetadataFeatureMetaclass	MetadataFeature::metaclass	vehicle.sysml	MetadataUsage	MetadataDefinition
 deriveNamespaceImportImportedElement	Import::importedElement	derived.sysml	NamespaceImport	 ScalarValues
 derivePackageFilterCondition	Package::filterCondition	derived.sysml	Package	[OperatorExpression]
+deriveTerminateActionUsageTerminatedOccurrenceArgument	TerminateActionUsage::terminatedOccurrenceArgument	controls.sysml	TerminateActionUsage	FeatureReferenceExpression
 deriveUsageMayTimeVary	Usage::mayTimeVary	vehicle.sysml	PortUsage	true
 deriveVewRenderingMembershipReferencedRendering	ViewRenderingMembership::referencedRendering	derived.sysml	ViewRenderingMembership	RenderingUsage
+deriveWhileLoopActionUsageUntilArgument	WhileLoopActionUsage::untilArgument	controls.sysml	WhileLoopActionUsage	OperatorExpression
+deriveWhileLoopActionUsageWhileArgument	WhileLoopActionUsage::whileArgument	controls.sysml	WhileLoopActionUsage	OperatorExpression

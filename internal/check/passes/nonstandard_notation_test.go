@@ -1,6 +1,7 @@
 package passes
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -133,6 +134,36 @@ func TestStateExtensionsAreReported(t *testing.T) {
 // A transition stating its ends with `first` and `then` is standard.
 func TestStandardTransitionStaysSilent(t *testing.T) {
 	wantSilent(t, "a.sysml", "state def S { state a; state b; transition first a then b; }")
+}
+
+// A transition's effect (SysML v2 8.2.2.18.3) is no bare braces and writes no
+// `perform`. The pilot refuses both spellings.
+func TestNonstandardTransitionEffectsAreReported(t *testing.T) {
+	for _, tc := range []struct{ src, want string }{
+		{"state def S { state a; state b; transition first a do { } then b; }", "write `do action { … }`"},
+		{"state def S { attribute x; state a; state b; transition first a do { assign x := 1; } then b; }", "write `do action { … }`"},
+		{"state def S { action n; state a; state b; transition first a do perform n then b; }", "write `do a` or `do action a`"},
+		{"state def S { state a; state b; transition first a do perform action n then b; }", "write `do a` or `do action a`"},
+	} {
+		wantNotation(t, "a.sysml", tc.src, CodeNonstandardNotation, tc.want)
+	}
+}
+
+// The effects the grammar states stay silent, the transition's own body included.
+func TestStandardTransitionEffectsStaySilent(t *testing.T) {
+	for _, src := range []string{
+		"state def S { state a; state b; transition first a do then b; }",
+		"state def S { action n; state a; state b; transition first a do n then b; }",
+		"state def S { action n; state a; state b; transition first a do n { } then b; }",
+		"state def S { state a; state b; transition first a do action { } then b; }",
+		"state def S { state a; state b; transition first a do action n then b; }",
+		"state def S { attribute x; state a; state b; transition first a do assign x := 1 then b; }",
+		"package P { attribute def Sig; state def S { state a; state b; transition first a do accept Sig then b; } }",
+		"state def S { state a; state b; transition first a then b { } }",
+		"state def S { state a; state b; transition first a do then b { } }",
+	} {
+		wantSilent(t, "a.sysml", src)
+	}
 }
 
 // A `return` declares a result parameter, which is standard, and a computed
@@ -278,6 +309,28 @@ func TestTargetSuccessionAfterANonActionMemberIsAnExtension(t *testing.T) {
 	wantSilent(t, "a.sysml", "part def V { exhibit state vs { entry; then on; state on; then off; state off; } }")
 	wantSilent(t, "a.sysml", "part def P { action a; action b; first a then b; }")
 	wantSilent(t, "a.kerml", "behavior A { step a; then a; }")
+}
+
+// StateBodyItem (SysML.xtext:1766-1769) hangs a transition off an `entry` action alone, so a `then <target>;`
+// right after a state's `do` or `exit` action is ours, whether it names a state or `done`.
+func TestTargetSuccessionAfterADoOrExitActionIsAnExtension(t *testing.T) {
+	for kind, member := range map[string]string{"do": "do action d;", "exit": "exit action x;", "do ": "do d;"} {
+		want := "`then <target>;` after a state's `" + strings.TrimSpace(kind) + "` action"
+		for _, target := range []string{"then a;", "then done;"} {
+			for _, body := range []string{"state def S { %s %s state a; }", "state s { entry; %s %s state a; }"} {
+				src := fmt.Sprintf(body, member, target)
+				wantNotation(t, "a.sysml", src, CodeNonstandardNotation, want)
+				strict := notationDiags(t, "a.sysml", src, diag.ConformanceStrict)
+				if len(strict) != 1 || strict[0].Severity != diag.SeverityError {
+					t.Errorf("strict %s: got %+v, want the one finding as an error", src, strict)
+				}
+			}
+		}
+	}
+	wantSilent(t, "a.sysml", "state def S { entry action e; then a; state a; then done; }")
+	wantSilent(t, "a.sysml", "state def S { entry; then done; }")
+	wantSilent(t, "a.sysml", "state def S { do action d; exit action x; state a; then done; }")
+	wantSilent(t, "a.sysml", "state def S { do action d; then state a; }")
 }
 
 // Outside an action body (TargetSuccessionMember) or a state body (a target

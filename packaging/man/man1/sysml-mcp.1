@@ -379,6 +379,10 @@ lsp, sysml:write: Edit a model by operations on its elements (setValue,
 rename, addMember, delete, move, ...) and answer the text edits; write them
 with apply.
 .TP
+.B check_text
+lsp, sysml:read: Check proposed text for a document against the workspace in
+one call; nothing is written or left open.
+.TP
 .B close_document
 lsp, sysml:write: Release a document held open by open_document; the server
 reads the file on disk again.
@@ -562,9 +566,9 @@ sysml \-record\-into).
 runtime, sysml:read: Render a view as its nodes, edges and compartments, and
 in a written form when one is named (rpc RenderView, sysml \-render, sysml
 \-render\-ports, sysml \-render\-show, sysml \-render\-depth, sysml
-\-render\-compartments, sysml \-render\-form, sysml \-render\-palette, sysml
-\-render\-style, sysml \-render\-lines, sysml \-render\-direction, sysml
-\-render\-link, sysml \-render\-unplaced).
+\-render\-compartments, sysml \-render\-roles, sysml \-render\-form, sysml
+\-render\-palette, sysml \-render\-style, sysml \-render\-lines, sysml
+\-render\-direction, sysml \-render\-link, sysml \-render\-unplaced).
 .TP
 .B check_behavior
 runtime, sysml:execute: Search every schedule of an action or state machine
@@ -602,15 +606,16 @@ runtime, sysml:read: Report the service version and the capabilities it serves
 .TP
 .B reference_releases
 runtime, sysml:read: Name the SysML v2 / KerML release the reference tools
-answer about.
+answer about (sysml \-reference\-releases).
 .TP
 .B reference_lookup
 runtime, sysml:read: Look up a metamodel class, property or enumeration, or a
-standard library declaration, in a release, with its source.
+standard library declaration, in a release, with its source (sysml
+\-reference\-lookup, sysml \-reference\-release, sysml \-reference\-form).
 .TP
 .B reference_search
 runtime, sysml:read: Search a release's metamodel and standard library
-declarations by name.
+declarations by name (sysml \-reference\-search, sysml \-reference\-limit).
 .TP
 .B symbol
 runtime, sysml:read: Describe one element of a parsed model (rpc GetSymbol).

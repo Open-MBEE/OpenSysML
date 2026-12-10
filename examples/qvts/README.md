@@ -708,7 +708,8 @@ $ bin/sysml -metamodel-table
       "abstract": false,
       "parents": [
         "ItemUsage"
-      ]
+      ],
+      "qualifiedName": "SysML::Systems::PartUsage"
     }
 ```
 

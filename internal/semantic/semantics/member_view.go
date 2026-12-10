@@ -21,29 +21,35 @@ func (m *Model) Members(sym *symbols.Symbol) []Member {
 		return nil
 	}
 	named := m.MembersOf(sym)
-	namedSet := make(map[*symbols.Symbol]bool, len(named))
+	// One table holds both what MembersOf names and what is already listed.
+	const isNamed, isListed = 1, 2
+	state := make(map[*symbols.Symbol]uint8, len(named))
 	for _, s := range named {
-		namedSet[s] = true
+		state[s] = isNamed
 	}
-	var out []Member
-	seen := make(map[*symbols.Symbol]bool, len(named))
+	out := make([]Member, 0, len(named))
 	mask := m.redefinitionMask(sym, true)
 	collect := func(source *symbols.Symbol, inherited bool) {
 		scope := source.Scope
 		if scope == nil {
 			return
 		}
-		anonymous := make(map[*symbols.Symbol]bool)
-		for _, s := range scope.AnonymousMembers() {
+		var anonymous map[*symbols.Symbol]bool
+		scope.ForEachAnonymousMember(func(s *symbols.Symbol) bool {
+			if anonymous == nil {
+				anonymous = make(map[*symbols.Symbol]bool)
+			}
 			anonymous[s] = true
-		}
+			return true
+		})
 		forEachMemberPrefixFirst(scope, func(s *symbols.Symbol) bool {
-			if s.Kind == symbols.SymbolAlias || seen[s] || ownedThroughAnnotation(source, s) ||
-				(!anonymous[s] && !namedSet[s] && !(s.Kind == symbols.SymbolDocumentation && !s.Named())) ||
+			of := state[s]
+			if s.Kind == symbols.SymbolAlias || of&isListed != 0 || ownedThroughAnnotation(source, s) ||
+				(of&isNamed == 0 && !(s.Kind == symbols.SymbolDocumentation && !s.Named()) && !anonymous[s]) ||
 				(inherited && (m.maskedBy(mask, s) || !Inheritable(s))) {
 				return true
 			}
-			seen[s] = true
+			state[s] = of | isListed
 			out = append(out, Member{Symbol: s, Inherited: inherited, Source: source})
 			return true
 		})
@@ -55,10 +61,10 @@ func (m *Model) Members(sym *symbols.Symbol) []Member {
 	// A named member MembersOf reports from a scope no source owns — a
 	// cached library symbol without a scope — is still a member.
 	for _, s := range named {
-		if seen[s] || !Inheritable(s) {
+		if state[s]&isListed != 0 || !Inheritable(s) {
 			continue
 		}
-		seen[s] = true
+		state[s] |= isListed
 		out = append(out, Member{Symbol: s, Inherited: true, Source: s.OwnerScope.Owner()})
 	}
 	return out

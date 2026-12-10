@@ -812,8 +812,9 @@ func (s *apiJSONGraphStructure) HasUnresolvedRelatedElement(element metamodel.El
 	if !ok {
 		return false
 	}
-	// A connector end the notation names but nothing resolves is stated by that name alone.
-	named := property == "sourceFeature" || property == "targetFeature"
+	class, _ := s.metaclass(subject)
+	// The conversion writes a specialization's name it could not resolve as a literal in the element's place.
+	named := ontology.IsAncestorOrSelf(class, "Specialization")
 	for _, object := range s.graph.ObjectsView(subject, apiJSONSysMLPredicate(property)) {
 		if !object.IsIRI() {
 			if named {
@@ -847,12 +848,20 @@ func (s *apiJSONGraphStructure) namedAlone(subject, object rdf.Term) bool {
 	return false
 }
 
+// ElementIdentity is a graph subject's id, or the normative id of a library element the semantic
+// model supplies, so a member the graph references and the same member inherited count once.
 func (s *apiJSONGraphStructure) ElementIdentity(element metamodel.Element) (string, bool) {
-	subject, ok := s.subject(element)
-	if !ok {
+	if subject, ok := s.subject(element); ok {
+		return rdf.SubjectID(subject)
+	}
+	if element.IsMembership || element.Symbol == nil {
 		return "", false
 	}
-	return rdf.SubjectID(subject)
+	library, ok := s.libraryCatalog().ElementForSymbol(element.Symbol)
+	if !ok || library == nil || library.ID == "" {
+		return "", false
+	}
+	return library.ID, true
 }
 
 func (s *apiJSONGraphStructure) QualifiedName(element metamodel.Element) (string, bool) {

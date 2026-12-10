@@ -147,6 +147,31 @@ func TestRenderViewFormNeedsItsCapability(t *testing.T) {
 	}
 }
 
+// A service without render_view_roles would draw every role as its own node,
+// so the client refuses to ask for shared; separate is still asked.
+func TestRenderViewSharedRolesNeedTheirCapability(t *testing.T) {
+	svc, err := sysmlgrpc.NewServiceWithUnavailableCapabilitiesForTesting(16, "test", []string{opensysml.CapabilityRenderViewRoles})
+	if err != nil {
+		t.Fatalf("NewServiceWithUnavailableCapabilitiesForTesting: %v", err)
+	}
+	t.Cleanup(svc.Close)
+	mux := http.NewServeMux()
+	mux.Handle(protoconnect.NewSysMLServiceHandler(sysmlgrpc.NewConnectAdapter(svc)))
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	client := dialClient(t, server.URL)
+	ctx := context.Background()
+	model := parse(t, client, viewFormSource)
+	_, err = client.RenderView(ctx, model, "FormDemo::structure", opensysml.WithRoles("shared"))
+	wantCapabilityRefusal(t, "RenderView with shared roles", err, opensysml.CapabilityRenderViewRoles)
+	for _, drawing := range []string{"", "separate"} {
+		if data, err := client.RenderView(ctx, model, "FormDemo::structure", opensysml.WithRoles(drawing)); err != nil || len(data.Nodes) != 3 {
+			t.Errorf("RenderView with roles %q = %+v, %v; want the three nodes", drawing, data, err)
+		}
+	}
+}
+
 func TestRenderDocumentAnswersTheFormAsked(t *testing.T) {
 	client := newClient(t)
 	model := parse(t, client, documentSource)

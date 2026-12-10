@@ -25,7 +25,7 @@ func (r *Resolver) walkQualified(scope *symbols.Scope, qn *ast.QualifiedName, hi
 	// unqualified lookup (including imports), not just outward scope lookup.
 	// Fall back to normal qualified lookup if scope is nil.
 	if len(qn.Parts) == 1 && !qn.Global && scope != nil {
-		res := r.walkUnqualifiedHiding(scope, qn.Parts[0].Text, hide)
+		res := r.walkUnqualifiedReading(scope, qn.Parts[0].Text, hide, r.startedFor == qn)
 		if res.ok {
 			res.sym = r.resolvedPart(qn, 0, res.sym)
 		}
@@ -95,6 +95,12 @@ func (r *Resolver) walkQualifiedTail(scope *symbols.Scope, qn *ast.QualifiedName
 		all, ok = r.qualifiedSegment(scope, qn, cur, i, hide)
 		if !ok {
 			return resolution{nil, false}
+		}
+		if i == last && r.startedFor == qn {
+			if all = r.membersReadingMarkers(cur, all, qn.Parts[i].Text, hide); len(all) == 0 {
+				r.unresolvedMember(scope, qn, cur, i)
+				return resolution{nil, false}
+			}
 		}
 		if len(all) > 1 && !(i == last && r.invocationNames[qn]) {
 			r.ambiguous(qn, len(all))
@@ -326,7 +332,7 @@ func (r *Resolver) unresolved(scope *symbols.Scope, qn *ast.QualifiedName) {
 	}
 	msg := unresolvedReferencePrefix + qnText(qn)
 	var fixes []diag.Fix
-	if len(qn.Parts) == 1 && !qn.Global {
+	if len(qn.Parts) == 1 && !qn.Global && !r.Unhinted {
 		name := qn.Parts[0].Text
 		msg = r.unresolvedMessage(scope, name, qn)
 		fixes = r.unresolvedFixes(scope, name, qn)

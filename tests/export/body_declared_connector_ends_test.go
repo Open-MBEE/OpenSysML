@@ -98,9 +98,9 @@ func TestBodyDeclaredEndsAreConnectorEnds(t *testing.T) {
 	}
 }
 
-// A succession with an end that does not resolve states none of relatedFeature, sourceFeature and
-// targetFeature, nor the source and target they redefine, in every form a succession is written in.
-func TestUnresolvedSuccessionEndLeavesEndFeaturesUnanswered(t *testing.T) {
+// A succession with an end that does not resolve states the end that does at its own position: its
+// relatedFeature, and sourceFeature and source or targetFeature and target, in every form a succession is written in.
+func TestUnresolvedSuccessionEndStatesItsResolvedEndByPosition(t *testing.T) {
 	const src = `package P {
 	action def A {
 		action b;
@@ -144,10 +144,9 @@ func TestUnresolvedSuccessionEndLeavesEndFeaturesUnanswered(t *testing.T) {
 		}
 		answered = append(answered, strings.Join(stated, " "))
 	}
-	// In source order. Only a succession with both ends resolved answers its end features; one whose
-	// second end alone names nothing keeps its resolved first end as its Relationship::source.
-	const all, first, none = "relatedFeature sourceFeature targetFeature source target", "source", ""
-	want := []string{none, all, first, none, first, all, first, none, first}
+	// In source order: a resolved first end is the source alone, a resolved second end the target alone.
+	const all, first, second = "relatedFeature sourceFeature targetFeature source target", "relatedFeature sourceFeature source", "relatedFeature targetFeature target"
+	want := []string{second, all, first, second, first, all, first, second, first}
 	if !slices.Equal(answered, want) {
 		t.Errorf("successions answering their end features = %q, want %q", answered, want)
 	}
@@ -160,9 +159,9 @@ func TestUnresolvedSuccessionEndLeavesEndFeaturesUnanswered(t *testing.T) {
 	}
 }
 
-// A connection with an end that does not resolve states none of relatedFeature, sourceFeature and
-// targetFeature, where one with both ends resolved states all three.
-func TestUnresolvedConnectionEndLeavesEndFeaturesUnanswered(t *testing.T) {
+// A connection with an end that does not resolve states the end that does at its own position: a
+// resolved second end is its targetFeature and no sourceFeature, a resolved first end its sourceFeature.
+func TestUnresolvedConnectionEndStatesItsResolvedEndByPosition(t *testing.T) {
 	const src = `package Q {
         part def W {
             part a;
@@ -193,16 +192,15 @@ func TestUnresolvedConnectionEndLeavesEndFeaturesUnanswered(t *testing.T) {
 		}
 		stated = append(stated, row)
 	}
-	// The last keeps its resolved first end as its Relationship::source.
-	want := [][]bool{{false, false, false, false}, {true, true, true, true}, {false, false, false, true}}
+	want := [][]bool{{true, false, true, false}, {true, true, true, true}, {true, true, false, true}}
 	if !slices.EqualFunc(stated, want, slices.Equal[[]bool]) {
 		t.Errorf("relatedFeature, sourceFeature, targetFeature, source stated per connection = %v, want %v", stated, want)
 	}
 }
 
-// An n-ary connection with a later end naming nothing keeps its resolved first end as its source and its
-// resolved later ends as its target; one whose first end names nothing states neither.
-func TestUnresolvedNaryConnectionEndKeepsResolvedSourceAndTarget(t *testing.T) {
+// An n-ary connection with an end naming nothing relates its resolved ends at their own positions, as one
+// with every end resolved does: the first end's feature is its sourceFeature, the later ends' its targetFeature.
+func TestUnresolvedNaryConnectionEndRelatesResolvedEndsByPosition(t *testing.T) {
 	const src = `package Q {
         part def W {
             part a;
@@ -245,7 +243,11 @@ func TestUnresolvedNaryConnectionEndKeepsResolvedSourceAndTarget(t *testing.T) {
 		}
 		got[names[element["@id"].(string)]] = strings.Join(row, " ")
 	}
-	want := map[string]string{"n3": "source=a target=b", "n3m": "source=a target=c", "n3f": ""}
+	want := map[string]string{
+		"n3":  "source=a target=b relatedFeature=a relatedFeature=b sourceFeature=a targetFeature=b",
+		"n3m": "source=a target=c relatedFeature=a relatedFeature=c sourceFeature=a targetFeature=c",
+		"n3f": "target=b target=c relatedFeature=b relatedFeature=c targetFeature=b targetFeature=c",
+	}
 	for name, stated := range want {
 		if got[name] != stated {
 			t.Errorf("%s states %q, want %q", name, got[name], stated)

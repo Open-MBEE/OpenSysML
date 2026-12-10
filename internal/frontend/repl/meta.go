@@ -34,12 +34,13 @@ const (
 	requirementCommand = "%requirement"
 	depthOption        = "depth="
 	compartmentsOption = "compartments="
+	rolesOption        = "roles="
 )
 
 // renderUsage is how %render is written: a view, the form to write it in, text
 // when none is named, then a palette, style and port display the form draws.
 const (
-	renderUsage    = "usage: %render <name> [text|mermaid|markdown|dot|plantuml|d2|drawio|csv|tsv] [palette] [pilot|cameo] [minimal|full] [splines|ortho|polyline] [verdicts] [compartments=<folding>] [show=<elements>] [depth=<levels>] [link=<template>]"
+	renderUsage    = "usage: %render <name> [text|mermaid|markdown|dot|plantuml|d2|drawio|csv|tsv] [palette] [pilot|cameo] [minimal|full] [splines|ortho|polyline] [verdicts] [compartments=<folding>] [roles=<drawing>] [show=<elements>] [depth=<levels>] [link=<template>]"
 	renderRunUsage = "usage: %render-run <timeline|sequence> [text|mermaid|plantuml|svg|svg-animated|dot] [link=<template>] [limit=<count>]"
 )
 
@@ -264,7 +265,7 @@ var metaCommandTable = []metaCommand{
 	{name: "%builtins", effect: Reads, group: groupLibrary, desc: "list the library functions this build implements directly"},
 	{name: "%view", effect: Reads, group: groupLibrary, args: argName, desc: "show what a view exposes, and the views nested in it"},
 	{name: "%graphs", effect: Reads, group: groupLibrary, args: argName, desc: "export the lowered graph of an action or state machine, and of every behavior it performs, as the canonical graphs:1 JSON an external engine is sent"},
-	{name: "%render", effect: Reads, group: groupLibrary, args: "<name> [form [palette] [style] [ports] [lines] [verdicts] [compartments=<folding>] [show=<elements>] [depth=<levels>] [link=<template>]]", desc: "render a view as the rendering it states — as text, as a Mermaid diagram, a Markdown table or relationship matrix, or as Graphviz DOT, PlantUML or D2, filled from a named palette, drawn in a style (pilot or cameo) with its lines routed as splines, ortho or polyline, overlaid with verdicts, a tree's owned members folded into compartment rows as compartments= says (positioned, most or ports), limited to the elements show= names and the depth= levels, and optionally linking elements to their source with a link template"},
+	{name: "%render", effect: Reads, group: groupLibrary, args: "<name> [form [palette] [style] [ports] [lines] [verdicts] [compartments=<folding>] [roles=<drawing>] [show=<elements>] [depth=<levels>] [link=<template>]]", desc: "render a view as the rendering it states — as text, as a Mermaid diagram, a Markdown table or relationship matrix, or as Graphviz DOT, PlantUML or D2, filled from a named palette, drawn in a style (pilot or cameo) with its lines routed as splines, ortho or polyline, overlaid with verdicts, a tree's owned members folded into compartment rows as compartments= says (positioned, most or ports), limited to the elements show= names and the depth= levels, and optionally linking elements to their source with a link template"},
 	{name: "%viz", effect: Reads, group: groupLibrary, args: "[--view=<VIEW>] [--style=<STYLE>...] [form] <name> [<name>...]", desc: "draw the named elements on demand, with no view declared, as the pilot kernel's %viz does: VIEW is DEFAULT, TREE, INTERCONNECTION, STATE, ACTION, SEQUENCE, MIXED or CASE in any letter case, DEFAULT (the view when none is named) choosing the kind from what the names resolve to; each --style is a direction (TB, LR, RL, BT), a drawing style (pilot or cameo), a palette, a port display, or a pilot style that is accepted and noted as not drawn; the form is any %render form, text when none is named"},
 
 	{name: "%instantiate", effect: Executes, group: groupRuntime, args: argName, desc: "create an instance of a part def"},
@@ -620,7 +621,7 @@ func (s *Session) metaRender(args []string) ([]string, bool, error) {
 // renderOptionWord reports whether word is a rendering option rather than a
 // form, so the text form is understood before it.
 func renderOptionWord(word string) bool {
-	if strings.HasPrefix(word, "show=") || strings.HasPrefix(word, "link=") || strings.HasPrefix(word, depthOption) || strings.HasPrefix(word, compartmentsOption) {
+	if strings.HasPrefix(word, "show=") || strings.HasPrefix(word, "link=") || strings.HasPrefix(word, depthOption) || strings.HasPrefix(word, compartmentsOption) || strings.HasPrefix(word, rolesOption) {
 		return true
 	}
 	if o, ok := view.ParseOverlay(word); ok && o != "" {
@@ -695,6 +696,9 @@ func (r *renderArgs) read(word string) string {
 	if strings.HasPrefix(word, compartmentsOption) {
 		return r.readCompartments(strings.TrimPrefix(word, compartmentsOption))
 	}
+	if strings.HasPrefix(word, rolesOption) {
+		return r.readRoles(strings.TrimPrefix(word, rolesOption))
+	}
 	if style, ok := view.ParseDrawingStyle(word); ok {
 		return setOnce(&r.opts.Style, style)
 	}
@@ -737,6 +741,18 @@ func (r *renderArgs) readCompartments(name string) string {
 		return fmt.Sprintf("compartments= names the folding of a tree's owned members into compartment rows, %s; %s", view.CompartmentsNames(), renderUsage)
 	}
 	r.opts.Compartments = compartments
+	return ""
+}
+
+func (r *renderArgs) readRoles(name string) string {
+	if r.opts.Roles != "" {
+		return renderUsage
+	}
+	roles, ok := view.ParseRoles(name)
+	if !ok {
+		return fmt.Sprintf("roles= names how the actors and subjects of cases are drawn, %s; %s", view.RolesNames(), renderUsage)
+	}
+	r.opts.Roles = roles
 	return ""
 }
 
@@ -2867,7 +2883,7 @@ func satisfactionVerdict(a *runtime.SatisfyAssertion, result runtime.CheckResult
 // the chain starts from.
 func (s *Session) subjectInstance(a *runtime.SatisfyAssertion) (*runtime.Instance, string) {
 	name := s.subjectName(a)
-	if a.SubjectChain != nil {
+	if a.SubjectChainID != 0 {
 		if inst, label := s.objectNamed(name); inst != nil {
 			return inst, label
 		}
@@ -2886,7 +2902,7 @@ func (s *Session) subjectInstance(a *runtime.SatisfyAssertion) (*runtime.Instanc
 // the rest.
 func (s *Session) keepSubject(a *runtime.SatisfyAssertion, inst *runtime.Instance) string {
 	name := s.subjectName(a)
-	if a.SubjectChain == nil {
+	if a.SubjectChainID == 0 {
 		s.instances[name] = inst
 		return s.declaredName(name)
 	}
@@ -2921,7 +2937,7 @@ func (s *Session) subjectName(a *runtime.SatisfyAssertion) string {
 		}
 		return typ.Name
 	}
-	if a.SubjectChain != nil {
+	if a.SubjectChainID != 0 {
 		if root := s.rootName(a); root != "" {
 			held := []string{root}
 			for _, name := range a.SubjectPath {
@@ -3289,9 +3305,9 @@ func (s *Session) doTokens() ([]string, bool, error) {
 
 	out := []string{fmt.Sprintf("Active tokens (%d):", len(tokens))}
 	for _, tok := range tokens {
-		line := fmt.Sprintf("  Token %d @ %s", tok.ID, nodeLabel(tok.Node()))
+		line := fmt.Sprintf("  Token %d @ %s", tok.ID, tokenLabel(tok))
 		if awaiting := exec.Awaiting(tok); len(awaiting) > 0 {
-			line += fmt.Sprintf(" (arrived from %s; awaiting %s)", nodeLabel(tok.Via.Source), sourceLabels(awaiting))
+			line += fmt.Sprintf(" (arrived from %s; awaiting %s)", sourceLabel(tok, tok.Via), sourceLabels(tok, awaiting))
 		}
 		out = append(out, line)
 	}
@@ -3308,42 +3324,56 @@ func (s *Session) doTokens() ([]string, bool, error) {
 	return out, false, nil
 }
 
-// nodeLabel names a node, or describes one that declares no name by kind.
-func nodeLabel(node ast.Node) string {
-	if name := runtime.ActionNodeName(node); name != "" {
+// tokenLabel names the node a token stands at, or describes one that declares no name by kind.
+func tokenLabel(tok runtime.Token) string {
+	if name := tok.NodeName(); name != "" {
 		return name
 	}
-	return anonymousNodeLabel(node)
+	form, stands := tok.Form()
+	if !stands {
+		return "<none>"
+	}
+	return anonymousNodeLabel(form)
+}
+
+// sourceLabel names the node the succession leaves in the flow tok runs in, as tokenLabel does.
+func sourceLabel(tok runtime.Token, edge lower.ActionEdge) string {
+	source := runtime.NodeRef{Graph: tok.Location.Graph, ID: edge.SourceID}
+	if name := source.Name(); name != "" {
+		return name
+	}
+	if source.Graph == nil || source.ID == 0 {
+		return "<none>"
+	}
+	return anonymousNodeLabel(source.Graph.FormOf(source.ID))
 }
 
 // sourceLabels lists the nodes the successions leave, comma-separated.
-func sourceLabels(edges []lower.ActionEdge) string {
+func sourceLabels(tok runtime.Token, edges []lower.ActionEdge) string {
 	labels := make([]string, len(edges))
 	for i, edge := range edges {
-		labels[i] = nodeLabel(edge.Source)
+		labels[i] = sourceLabel(tok, edge)
 	}
 	return strings.Join(labels, ", ")
 }
 
-// anonymousNodeLabel describes a node that declares no name, by kind.
-func anonymousNodeLabel(node ast.Node) string {
-	switch node.(type) {
-	case *ast.InitialNode:
+// anonymousNodeLabel describes a node that declares no name, by how it was written.
+func anonymousNodeLabel(form lower.NodeForm) string {
+	switch form {
+	case lower.FormInitial:
 		return "<initial>"
-	case *ast.FinalNode:
+	case lower.FormFinal:
 		return "<final>"
-	case *ast.ForkNode:
+	case lower.FormFork:
 		return "<fork>"
-	case *ast.JoinNode:
+	case lower.FormJoin:
 		return "<join>"
-	case *ast.MergeNode:
+	case lower.FormMerge:
 		return "<merge>"
-	case *ast.DecisionNode:
+	case lower.FormDecision:
 		return "<decision>"
-	case *ast.ActionExecutionNode:
+	case lower.FormAction:
 		return "<action>"
-	case nil:
-		return "<none>"
 	default:
 		return "<anonymous>"
 	}
@@ -4087,7 +4117,7 @@ func (s *Session) doCurrent() ([]string, bool, error) {
 	}
 
 	exec := s.stateExec.executor
-	stateStack := exec.StateStack()
+	stateStack := exec.StateStackIDs()
 	stateData := exec.StateData()
 
 	out := []string{
@@ -4103,9 +4133,9 @@ func (s *Session) doCurrent() ([]string, bool, error) {
 
 	if len(stateStack) > 1 {
 		out = append(out, "", "State stack (active configuration):")
-		for i, stateNode := range stateStack {
-			if stateNode.Name != "" {
-				out = append(out, fmt.Sprintf("  %d. %s", i, stateNode.Name))
+		for i, state := range stateStack {
+			if name := exec.StateName(state); name != "" {
+				out = append(out, fmt.Sprintf("  %d. %s", i, name))
 			}
 		}
 	}
@@ -4123,14 +4153,14 @@ func (s *Session) doCurrent() ([]string, bool, error) {
 // currentStateName renders the machine's active configuration: the active
 // state's name, or one name per orthogonal region.
 func currentStateName(exec *runtime.StateExecutor) string {
-	active := exec.ActiveStates()
+	active := exec.ActiveStateIDs()
 	if len(active) == 0 {
 		return "<none>"
 	}
 	names := make([]string, 0, len(active))
 	for _, state := range active {
-		if state.Name != "" {
-			names = append(names, state.Name)
+		if name := exec.StateName(state); name != "" {
+			names = append(names, name)
 		} else {
 			names = append(names, "<anonymous>")
 		}

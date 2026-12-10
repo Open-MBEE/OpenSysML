@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // locatorModel renders view from the fixture with prefix inserted before the
@@ -49,21 +49,32 @@ func edgeEnds(t *testing.T, rendering *Rendering, index int) [2]string {
 	return [2]string{nodeName(t, rendering, edges[index].From), nodeName(t, rendering, edges[index].To)}
 }
 
-func stateNamed(t *testing.T, graph *lower.StateGraph, name string) *ast.StateNode {
+func stateNamed(t *testing.T, graph *lower.StateGraph, name string) program.StateID {
 	t.Helper()
-	for _, state := range graph.States {
-		if state.Name == name {
-			return state
+	for _, id := range graph.StateIDs() {
+		if graph.Origins[id].Name == name {
+			return id
 		}
 	}
 	t.Fatalf("graph has no state %q", name)
-	return nil
+	return 0
+}
+
+// entryEdge is the edge drawing entry, written in the body of owner (0 for the
+// machine's own), from that body's start marker.
+func entryEdge(loc *StateLocator, entry *lower.EntryTransition, owner program.StateID) (int, bool) {
+	start, ok := loc.StateStart(owner)
+	if !ok {
+		return 0, false
+	}
+	return loc.EntryEdge(entry, start)
 }
 
 func transitionFrom(t *testing.T, graph *lower.StateGraph, source, target string) *lower.Transition {
 	t.Helper()
-	for _, tr := range graph.Transitions[stateNamed(t, graph, source)] {
-		if state, ok := tr.Target.(*ast.StateNode); ok && state.Name == target {
+	to := program.StateVertex(stateNamed(t, graph, target))
+	for _, tr := range graph.TransitionsOf(program.StateVertex(stateNamed(t, graph, source))) {
+		if tr.TargetRef == to {
 			return tr
 		}
 	}
@@ -87,7 +98,7 @@ func TestLocateStatesMapsVerticesAndTransitions(t *testing.T) {
 		t.Errorf("Root() draws %q, want Machines::VehicleStates", got)
 	}
 	for _, name := range []string{"off", "operating", "idle", "moving"} {
-		id, ok := loc.Node(stateNamed(t, graph, name))
+		id, ok := loc.Vertex(program.StateVertex(stateNamed(t, graph, name)))
 		if !ok {
 			t.Errorf("Node(%s) not located", name)
 			continue
@@ -97,22 +108,22 @@ func TestLocateStatesMapsVerticesAndTransitions(t *testing.T) {
 		}
 	}
 	tr := transitionFrom(t, graph, "idle", "moving")
-	index, ok := loc.Transition(tr.Decl, tr.Source, tr.Target)
+	index, ok := loc.TransitionEdge(tr)
 	if !ok {
 		t.Fatal("Transition(idle -> moving) not located")
 	}
 	if got := edgeEnds(t, rendering, index); got != [2]string{"idle", "moving"} {
 		t.Errorf("Transition(idle -> moving) draws %v", got)
 	}
-	entry := graph.EntryTransitions[stateNamed(t, graph, "operating")]
+	entry := graph.EntryTransitionsOf(stateNamed(t, graph, "operating"))
 	if len(entry) != 1 {
 		t.Fatalf("operating has %d entry transitions, want 1", len(entry))
 	}
 	operating := stateNamed(t, graph, "operating")
-	if _, ok := loc.EntryTransition(entry[0].Decl, operating, entry[0].Target); !ok {
+	if _, ok := entryEdge(loc, entry[0], operating); !ok {
 		t.Error("entry transition of operating not located")
 	}
-	if _, ok := loc.Start(operating); !ok {
+	if _, ok := loc.StateStart(operating); !ok {
 		t.Error("Start(operating) not located")
 	}
 }
@@ -147,23 +158,23 @@ package MachineViews {
 	if err != nil {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
-	entry := graph.EntryTransitions[nil]
-	if len(entry) != 1 || entry[0].Target != stateNamed(t, graph, "step1") {
+	entry := graph.EntryTransitionsOf(0)
+	if len(entry) != 1 || entry[0].TargetID != stateNamed(t, graph, "step1") {
 		t.Fatalf("machine entry transitions = %v, want one to step1", entry)
 	}
 	loc, err := LocateStates(rendering, sym, sym, graph)
 	if err != nil {
 		t.Fatalf("LocateStates: %v", err)
 	}
-	index, ok := loc.EntryTransition(entry[0].Decl, nil, entry[0].Target)
+	index, ok := entryEdge(loc, entry[0], 0)
 	if !ok {
 		t.Fatal("EntryTransition(machine -> step1) not located")
 	}
 	edge := rendering.Data().Edges[index]
-	if start, _ := loc.Start(nil); edge.From != start || nodeName(t, rendering, edge.To) != "step1" {
+	if start, _ := loc.StateStart(0); edge.From != start || nodeName(t, rendering, edge.To) != "step1" {
 		t.Errorf("EntryTransition(machine -> step1) draws %s -> %s, want the machine's start -> step1", edge.From, edge.To)
 	}
-	if _, ok := loc.EntryTransition(entry[0].Decl, stateNamed(t, graph, "working"), entry[0].Target); ok {
+	if _, ok := entryEdge(loc, entry[0], stateNamed(t, graph, "working")); ok {
 		t.Error("EntryTransition located from working's start, which draws no such edge")
 	}
 }
@@ -189,7 +200,7 @@ func TestLocateStatesSurvivesShiftedOffsets(t *testing.T) {
 		t.Fatalf("LocateStates: %v", err)
 	}
 	for _, name := range []string{"off", "operating", "idle", "moving"} {
-		id, ok := loc.Node(stateNamed(t, graph, name))
+		id, ok := loc.Vertex(program.StateVertex(stateNamed(t, graph, name)))
 		if !ok {
 			t.Errorf("Node(%s) not located after shift", name)
 			continue
@@ -199,7 +210,7 @@ func TestLocateStatesSurvivesShiftedOffsets(t *testing.T) {
 		}
 	}
 	tr := transitionFrom(t, graph, "operating", "off")
-	index, ok := loc.Transition(tr.Decl, tr.Source, tr.Target)
+	index, ok := loc.TransitionEdge(tr)
 	if !ok {
 		t.Fatal("Transition(operating -> off) not located after shift")
 	}
@@ -208,21 +219,22 @@ func TestLocateStatesSurvivesShiftedOffsets(t *testing.T) {
 	}
 }
 
-func actionNamed(t *testing.T, graph *lower.ActionGraph, name string) ast.Node {
+func actionNamed(t *testing.T, graph *lower.ActionGraph, name string) lower.FlowNode {
 	t.Helper()
-	for _, node := range graph.Nodes {
-		if behaviorNodeName(node) == name {
-			return node
+	for _, id := range graph.NodeIDs() {
+		if behaviorNodeName(graph.Provenance.Node(id)) == name {
+			return lower.FlowNode{Graph: graph, ID: id}
 		}
 	}
 	t.Fatalf("graph has no node %q", name)
-	return nil
+	return lower.FlowNode{}
 }
 
 func successionFrom(t *testing.T, graph *lower.ActionGraph, source, target string) lower.ActionEdge {
 	t.Helper()
-	for _, edge := range graph.Edges[actionNamed(t, graph, source)] {
-		if behaviorNodeName(edge.Target) == target {
+	to := actionNamed(t, graph, target).ID
+	for _, edge := range graph.EdgesOf(actionNamed(t, graph, source).ID) {
+		if edge.TargetID == to {
 			return edge
 		}
 	}
@@ -246,7 +258,7 @@ func TestLocateActionsMapsNodesAndNestedFlows(t *testing.T) {
 		t.Errorf("Root() draws %q, want Flows::Drive", got)
 	}
 	for _, name := range []string{"start", "split", "provide", "monitor", "tally", "sync", "check", "park"} {
-		id, ok := loc.Node(nil, actionNamed(t, graph, name))
+		id, ok := loc.NodeAt(nil, actionNamed(t, graph, name))
 		if !ok {
 			t.Errorf("Node(%s) not located", name)
 			continue
@@ -256,7 +268,7 @@ func TestLocateActionsMapsNodesAndNestedFlows(t *testing.T) {
 		}
 	}
 	edge := successionFrom(t, graph, "split", "tally")
-	index, ok := loc.Edge(nil, edge)
+	index, ok := loc.EdgeAt(nil, graph, edge)
 	if !ok {
 		t.Fatal("Edge(split -> tally) not located")
 	}
@@ -265,13 +277,13 @@ func TestLocateActionsMapsNodesAndNestedFlows(t *testing.T) {
 	}
 
 	monitor := actionNamed(t, graph, "monitor")
-	nested, err := lower.ToActionGraph(monitor, declScope(sym))
+	nested, err := lower.ToActionGraph(graph.Provenance.Node(monitor.ID), declScope(sym))
 	if err != nil {
 		t.Fatalf("ToActionGraph(monitor): %v", err)
 	}
-	within := []ast.Node{monitor}
+	within := []lower.FlowNode{monitor}
 	record := actionNamed(t, nested, "record")
-	id, ok := loc.Node(within, record)
+	id, ok := loc.NodeAt(within, record)
 	if !ok {
 		t.Fatal("Node(monitor/record) not located")
 	}
@@ -279,7 +291,7 @@ func TestLocateActionsMapsNodesAndNestedFlows(t *testing.T) {
 		t.Errorf("Node(monitor/record) draws %q", got)
 	}
 	inner := successionFrom(t, nested, "begin", "record")
-	index, ok = loc.Edge(within, inner)
+	index, ok = loc.EdgeAt(within, nested, inner)
 	if !ok {
 		t.Fatal("Edge(monitor/begin -> record) not located")
 	}
@@ -289,7 +301,7 @@ func TestLocateActionsMapsNodesAndNestedFlows(t *testing.T) {
 
 	// A node inside a nesting the rendering does not draw falls back to the
 	// innermost drawn node, reported as not located.
-	id, ok = loc.Node([]ast.Node{monitor, record}, nil)
+	id, ok = loc.NodeAt([]lower.FlowNode{monitor, record}, lower.FlowNode{})
 	if ok {
 		t.Error("Node(monitor/record/...) reported located")
 	}
@@ -312,7 +324,7 @@ func TestLocateActionsSurvivesShiftedOffsets(t *testing.T) {
 		t.Fatalf("LocateActions: %v", err)
 	}
 	edge := successionFrom(t, graph, "tally", "sync")
-	index, ok := loc.Edge(nil, edge)
+	index, ok := loc.EdgeAt(nil, graph, edge)
 	if !ok {
 		t.Fatal("Edge(tally -> sync) not located after shift")
 	}

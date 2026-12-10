@@ -46,7 +46,8 @@ func standing(exec *ActionExecutor, t Token) lower.Footprint {
 	if exec.dynamics != nil {
 		return dynamicsFootprint()
 	}
-	return tokenGraphOf(exec, t).Footprints()[t.Node()]
+	fp, _ := tokenGraphOf(exec, t).FootprintOf(t.Location.ID)
+	return fp
 }
 
 // machineStanding is what the machine's next unit may touch: a dispatch out of
@@ -76,7 +77,7 @@ func dispatchFootprint(e *StateExecutor) lower.Footprint {
 				continue
 			}
 			seen[state] = true
-			for _, trans := range e.graph.Transitions[state] {
+			for _, trans := range e.transitionsFrom(state) {
 				fp = unionFootprints(fp, footprints[trans])
 				if channel, takes := triggerChannel(trans); takes {
 					fp.Accepts = append(fp.Accepts, channel)
@@ -398,7 +399,11 @@ func (c *checker) watchBindings() {
 		c.watchOwnBindings(exec.graph, seen)
 	}
 	for _, machine := range c.inv.States {
-		for _, behaviors := range machine.graph.Behaviors {
+		for _, state := range machine.graph.EveryStateID() {
+			behaviors := machine.graph.BehaviorsOf(state)
+			if behaviors == nil {
+				continue
+			}
 			for _, behavior := range slices.Concat(behaviors.Entry, behaviors.Do, behaviors.Exit) {
 				c.watchOwnBindings(statedFlow(behavior), seen)
 			}
@@ -532,15 +537,16 @@ func (ctx *Context) nestedAsserts(graph *lower.ActionGraph, seen map[*lower.Acti
 		return false
 	}
 	seen[graph] = true
-	for _, node := range graph.Nodes {
+	for _, id := range graph.NodeIDs() {
+		node := graph.DeclOf(id)
 		sym := memberSymbol(graph.DeclScope(node), node)
-		if own := graph.Scopes[node]; sym == nil && own != nil {
+		if own := graph.ScopeOf(id); sym == nil && own != nil {
 			sym = own.Owner()
 		}
 		if sym != nil && len(ctx.assertedBy(nil, sym)) > 0 {
 			return true
 		}
-		if sub := graph.Subflows[node]; sub != nil && (sub.Graph == nil || ctx.nestedAsserts(sub.Graph, seen)) {
+		if sub := graph.SubflowOf(id); sub != nil && (sub.Graph == nil || ctx.nestedAsserts(sub.Graph, seen)) {
 			return true
 		}
 	}

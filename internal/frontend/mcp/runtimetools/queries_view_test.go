@@ -72,3 +72,36 @@ func TestFailedQueriesKeepTheirResultView(t *testing.T) {
 		}
 	}
 }
+
+// render_model_view's roles reaches the service: shared draws the actor two cases have alike once, the
+// default each case's own, and another drawing is refused.
+func TestRenderModelViewSharesCaseRoles(t *testing.T) {
+	h := attach(t, newService(t))
+	if err := os.WriteFile(filepath.Join(h.root, "cases.sysml"), []byte(`package Cases {
+    part def Machine; part def User;
+    use case def Start { subject machine : Machine; actor user : User; }
+    use case def Stop { subject machine : Machine; actor user : User; }
+}
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	users := func(view *pb.RenderViewResponse) int {
+		n := 0
+		for _, node := range view.GetNodes() {
+			if node.GetKind() == "actor" && node.GetName() == "user" {
+				n++
+			}
+		}
+		return n
+	}
+	var plain, shared pb.RenderViewResponse
+	h.ok("render_model_view", map[string]any{"paths": []string{"cases.sysml"}, "view": "#case:Cases"}, &plain)
+	h.ok("render_model_view", map[string]any{"paths": []string{"cases.sysml"}, "view": "#case:Cases", "roles": "shared"}, &shared)
+	if users(&plain) != 2 || users(&shared) != 1 || len(shared.GetEdges()) != len(plain.GetEdges()) {
+		t.Errorf("the default draws %d user actors and shared %d over %d and %d edges, want 2 and 1 over the same edges",
+			users(&plain), users(&shared), len(plain.GetEdges()), len(shared.GetEdges()))
+	}
+	if out := h.fails("render_model_view", map[string]any{"paths": []string{"cases.sysml"}, "view": "#case:Cases", "roles": "merged"}); !strings.Contains(out, "merged") {
+		t.Errorf("an unknown drawing answers:\n%s", out)
+	}
+}

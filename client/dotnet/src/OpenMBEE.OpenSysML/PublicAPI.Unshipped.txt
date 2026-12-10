@@ -195,6 +195,11 @@
 [OSML0001]OpenMBEE.OpenSysML.RenderViewCompartments.Ports = 2 -> OpenMBEE.OpenSysML.RenderViewCompartments
 [OSML0001]OpenMBEE.OpenSysML.RenderViewCompartments.Positioned = 0 -> OpenMBEE.OpenSysML.RenderViewCompartments
 [OSML0001]OpenMBEE.OpenSysML.RenderViewOptions.Compartments.get -> OpenMBEE.OpenSysML.RenderViewCompartments
+[OSML0001]OpenMBEE.OpenSysML.RenderViewOptions.Roles.get -> OpenMBEE.OpenSysML.RenderViewRoles
+[OSML0001]OpenMBEE.OpenSysML.RenderViewOptions.Roles.init -> void
+[OSML0001]OpenMBEE.OpenSysML.RenderViewRoles
+[OSML0001]OpenMBEE.OpenSysML.RenderViewRoles.Separate = 0 -> OpenMBEE.OpenSysML.RenderViewRoles
+[OSML0001]OpenMBEE.OpenSysML.RenderViewRoles.Shared = 1 -> OpenMBEE.OpenSysML.RenderViewRoles
 [OSML0001]OpenMBEE.OpenSysML.RenderViewOptions.Compartments.init -> void
 [OSML0001]OpenMBEE.OpenSysML.Symbol.InheritedMembers.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.SymbolMember!>
 [OSML0001]OpenMBEE.OpenSysML.Symbol.Members.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.SymbolMember!>
@@ -3556,6 +3561,7 @@
 [OSML0001]static OpenMBEE.OpenSysML.ExcludedDocument.operator !=(OpenMBEE.OpenSysML.ExcludedDocument? left, OpenMBEE.OpenSysML.ExcludedDocument? right) -> bool
 [OSML0001]static OpenMBEE.OpenSysML.ExcludedDocument.operator ==(OpenMBEE.OpenSysML.ExcludedDocument? left, OpenMBEE.OpenSysML.ExcludedDocument? right) -> bool
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.RenderNodeShape = "render_node_shape" -> string!
+[OSML0001]const OpenMBEE.OpenSysML.Capabilities.RenderViewRoles = "render_view_roles" -> string!
 [OSML0001]OpenMBEE.OpenSysML.ViewEdge.ElementId.get -> string!
 [OSML0001]OpenMBEE.OpenSysML.ViewNode.ElementId.get -> string!
 [OSML0001]OpenMBEE.OpenSysML.ViewNode.Shape.get -> string!

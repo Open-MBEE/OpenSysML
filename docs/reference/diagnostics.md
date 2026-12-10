@@ -461,7 +461,9 @@ Specification: SysML v2 §7.3.2 and the pilot's validateLibraryPackageNotStandar
 
 **warning** · Name resolution · a root namespace named like a standard library package
 
-A top-level package of the model has the name of a standard library package (`Base`, `ScalarValues` …), so qualified names starting with it may resolve to the library rather than to the model, depending on which is imported. Rename the package, or qualify the references that are meant for the model's package.
+A top-level package of the model has the name of a standard library package (`Base`, `ScalarValues` …), which the global namespace always holds too. Here the loaded declaration is the one a name starting with it resolves to wherever no nearer name (declared, imported or inherited) answers first, as for any top-level name, so a reference meant for the library's package no longer reaches it. Where two loaded documents declare the name, the first registered is the one read, and the warning on the other names it. The specification allows the two declarations but does not recommend them, and leaves which one a name resolves to undetermined, so another tool may read the library's. Rename the package unless it is meant to take the library's place; for a package, the `library-replaced` notice names the library file it replaces.
+
+Specification: KerML 1.0 §8.2.3.5.4 (more than one global membership of a name), §10.3 (same-named top-level elements are allowed, not recommended) and SysML v2 §7.5.5 (the global namespace always holds the model libraries)
 
 #### `name-conflict`
 
@@ -2381,7 +2383,7 @@ Specification: OpenSysML DocumentQueries library
 
 **warning** · Workspace · a library package declared by more than one document of the workspace
 
-Two documents the workspace loads declare the same `library package`: two copies of the standard library under the workspace folder or the library path, a copy of a standard library file beside the bundled one, or a user library vendored twice. Every reference to the package resolves to one copy — the first the index registered, which the message names — and the other is unused, so edits to it change nothing; a filtered view or a metaclass lookup reading the duplicated declarations sees both. Reported once per pair of trees the copies lie in, on the first file of the unused copy; for copies on the library path, the locations are relative to `OPENSYSML_LIBRARY_PATH`, which the message names. Remove the unused copy, or point `OPENSYSML_LIBRARY_PATH` at one tree.
+Two documents the workspace loads declare the same `library package`: two copies of the standard library under the workspace folder or the library path, a copy of a standard library file on the library path beside the bundled one, or a user library vendored twice. Every reference to the package resolves to one copy — the first the index registered, which the message names — and the other is unused, so edits to it change nothing; a filtered view or a metaclass lookup reading the duplicated declarations sees both. Reported once per pair of trees the copies lie in, on the first file of the unused copy; for copies on the library path, the locations are relative to `OPENSYSML_LIBRARY_PATH`, which the message names. Remove the unused copy, or point `OPENSYSML_LIBRARY_PATH` at one tree. A loaded `library package` under the name of a bundled one is not this: it replaces the bundled package, which `library-replaced` reports. Where a loaded package replaces a library package that the library path declares twice, the warning says that neither copy is read.
 
 #### `library-replaced`
 

@@ -47,6 +47,11 @@ func KeyOf(sym *Symbol) ElementKey {
 		key.part = fmt.Sprintf("%s/flowEnd:%d", key.part, sym.Chain.End)
 		key.chain = true
 		return key
+	case sym.Chain != nil && sym.Chain.Connector != nil:
+		key := KeyOf(sym.Chain.Connector)
+		key.part = fmt.Sprintf("%s/relatedEnd:%d", key.part, sym.Chain.End)
+		key.chain = true
+		return key
 	case sym.Chain != nil:
 		key := KeyOf(sym.Chain.Relationship)
 		key.chain = true
