@@ -530,7 +530,11 @@ comment is left as it is; the lines below it are justified after
 SQUEEZE-AFTER."
   ;; `current-justification' is nil for a default of `none', where nothing
   ;; is filled; a JUSTIFY of `none' fills and leaves the lines ragged.
-  (let ((how (if (memq justify '(nil t)) (current-justification) justify))
+  ;; The justification of the text is read where it begins: point may be at
+  ;; the newline after it, which a `justification' property need not cover.
+  (let ((how (if (memq justify '(nil t))
+                 (save-excursion (goto-char text) (current-justification))
+               justify))
         (end (copy-marker to))
         ;; The fill squeezes the spaces before the text, which begins after
         ;; a list mark.

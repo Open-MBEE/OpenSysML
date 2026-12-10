@@ -840,6 +840,30 @@ part p;
             (should (equal (buffer-substring-no-properties (point-min) (point-max))
                            (cdr fill)))))))))
 
+(ert-deftest sysml-mode-reads-the-justification-of-a-comment-from-its-text ()
+  "A `justification' of `none' on the lines alone, not their newlines, holds."
+  (dolist (mode '(sysml-mode kerml-mode))
+    (dolist (case '(("// second paragraph one two three four five six seven eight nine ten\n" 1)
+                    ("// second paragraph one two three\n// four five six seven eight nine ten\n" 2)
+                    ("part p; // second paragraph one two three four five six seven eight nine ten\n" 1)
+                    ("/* second paragraph one two three four five six seven eight nine ten */\n" 1)
+                    ("/*\n * intro\n *\n * second paragraph one two three four five six seven eight nine ten\n */\n" 4)))
+      (dolist (column '(0 12 end))
+        (with-temp-buffer
+          (insert (car case))
+          (funcall mode)
+          (setq fill-column 30)
+          (goto-char (point-min))
+          (while (not (eobp))
+            (put-text-property (point) (line-end-position) 'justification 'none)
+            (forward-line))
+          (goto-char (point-min))
+          (forward-line (1- (cadr case)))
+          (if (eq column 'end) (end-of-line) (forward-char column))
+          (fill-paragraph)
+          (should (equal (buffer-substring-no-properties (point-min) (point-max))
+                         (car case))))))))
+
 (ert-deftest sysml-mode-justifies-line-notes-after-their-marker ()
   "Justifying a note alone on its line keeps its `//' and the space after it."
   (dolist (mode '(sysml-mode kerml-mode))
