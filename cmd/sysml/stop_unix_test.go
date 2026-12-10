@@ -343,3 +343,35 @@ func TestOneSignalEndsARunItsEngineHolds(t *testing.T) {
 		})
 	}
 }
+
+// TestARefusedEngineLeavesNoProcess checks that a check refused because its engine did not
+// take or answer covers in time exits with the engine, its child and its grandchild ended.
+func TestARefusedEngineLeavesNoProcess(t *testing.T) {
+	binary := buildCLI(t)
+	large := tankModel + strings.Repeat("// more than a pipe holds\n", 1<<13)
+	for _, c := range []struct{ name, mode, model string }{
+		{"covers never answered", "silent-covers", tankModel},
+		{"covers never read", "stops-reading", large},
+		{"covers answered unread", "answers-unread", large},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			// The exit races the end of the tree, so one clean run proves little.
+			for range 6 {
+				pids, _ := engineWithDescendants(t, c.mode, "500ms")
+				cmd, output := startCheck(t, binary, c.model)
+				started := engineTree(t, pids)
+				if got := exitStatus(t, cmd, time.Minute); got != 1 {
+					t.Errorf("exit status %d, want 1", got)
+				}
+				if want := "did not answer covers within 500ms"; !strings.Contains(output.String(), want) {
+					t.Errorf("output %q, want %q in it", output.String(), want)
+				}
+				for _, pid := range started {
+					if running(pid) {
+						t.Fatalf("of the engine, its child and its grandchild %v, %d outlived sysml", started, pid)
+					}
+				}
+			}
+		})
+	}
+}

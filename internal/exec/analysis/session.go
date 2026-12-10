@@ -318,6 +318,8 @@ type session struct {
 	// waited is the process's exit once Wait returned.
 	waited chan struct{}
 	exit   error
+	// signalled is closed once the process and its children have been ended.
+	signalled chan struct{}
 	// drained is closed once the reader has left the engine's standard output.
 	drained chan struct{}
 
@@ -354,7 +356,8 @@ func startSession(ctx context.Context, entry EngineEntry, limit int, timeout tim
 func newSession(entry EngineEntry, limit int, timeout time.Duration) *session {
 	return &session{entry: entry, limit: limit, timeout: timeout,
 		pending: make(map[int64]chan enginewire.Message), progress: make(map[int64]*progressSink),
-		ended: make(chan struct{}), waited: make(chan struct{}), drained: make(chan struct{})}
+		ended: make(chan struct{}), waited: make(chan struct{}), signalled: make(chan struct{}),
+		drained: make(chan struct{})}
 }
 
 // abandoned is the error of a start given up because its caller's context ended.
@@ -983,15 +986,18 @@ func (s *session) kill(grace time.Duration) {
 		}
 	}
 	s.tree.kill(s.cmd)
+	close(s.signalled)
 	<-s.waited
 }
 
 // close ends the session at the plan's end: standard input is closed, and a process still
-// running after the timeout is ended with its children.
+// running after the timeout is ended with its children; an end under way is waited for.
 func (s *session) close() {
 	if s.finish(&SessionEndedError{Engine: s.entry.Name, Err: errPlanEnded}) {
 		s.kill(s.timeout)
+		return
 	}
+	<-s.signalled
 }
 
 // errPlanEnded is why a session closed with its plan.

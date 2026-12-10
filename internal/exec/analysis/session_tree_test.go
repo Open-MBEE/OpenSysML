@@ -32,6 +32,28 @@ func TestSessionCloseEndsTheChildrenOfAnEngineThatExited(t *testing.T) {
 	})
 }
 
+// Closing a session whose end is still under way returns once the engine's tree is ended:
+// a host that exits on the close's return would leave the engine and its children.
+func TestSessionCloseWaitsForAnEndUnderWay(t *testing.T) {
+	unix, windows := []string{"-c", "sleep 300 & echo started; wait"}, []string{"/c", "echo started & ping -n 300 127.0.0.1"}
+	endsTheEnginesChildren(t, unix, windows, func(s *session) {
+		s.timeout = 2 * time.Second // the grace the first close gives the engine, which ignores it
+		first := make(chan struct{})
+		go func() {
+			defer close(first)
+			s.close()
+		}()
+		<-s.ended
+		s.close()
+		select {
+		case <-s.waited:
+		case <-time.After(time.Second):
+			t.Error("close returned with the engine still running")
+		}
+		<-first
+	})
+}
+
 // endsTheEnginesChildren runs a shell as an engine with a child, ends its session and
 // requires the engine's standard output to end.
 func endsTheEnginesChildren(t *testing.T, unix, windows []string, end func(*session)) {
