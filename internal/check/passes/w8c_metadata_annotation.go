@@ -39,7 +39,7 @@ func (MetadataAnnotationPass) Run(ctx *Context, name string, root *ast.RootNames
 	if c.model == nil {
 		return nil
 	}
-	w := &kit.Walker{Ctx: ctx}
+	w := &kit.Walker{Ctx: ctx, Bodies: true}
 	w.Walk(rootScope, c.checkSymbol)
 	c.checkAnnotations(rootScope, root, func(typeRef *ast.QualifiedName) (string, bool) {
 		return c.model.OwnerAnnotatedElementViolation(rootScope, typeRef)
@@ -57,6 +57,9 @@ type metadataAnnotationChecker struct {
 // owns its annotations, prefix or member, so each names its type in the
 // element's own scope.
 func (c *metadataAnnotationChecker) checkSymbol(sym *symbols.Symbol) {
+	if !semantics.WritesOwnAnnotations(sym) {
+		return
+	}
 	scope := semantics.AnnotationScope(sym)
 	c.checkAnnotations(scope, sym.Decl, func(typeRef *ast.QualifiedName) (string, bool) {
 		return c.model.AnnotatedElementViolation(sym, scope, typeRef)

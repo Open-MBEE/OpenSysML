@@ -23,8 +23,6 @@ var impliedRowDifferences = map[string]struct {
 		"one feature of the owner is derived per usage: checkOccurrenceUsageSuboccurrenceSpecialization is not added beside the portion's"},
 	"R::ReOwner::sr": {[]string{"Views::Rendering::subrenderings"},
 		"one feature of the owner is derived per usage: checkPartUsageSubpartSpecialization is not added beside the rendering's"},
-	"R::ViOwner::sv": {[]string{"Views::View::subviews"},
-		"one feature of the owner is derived per usage: checkPartUsageSubpartSpecialization is not added beside the view's"},
 	"R::AOwner::pa": {[]string{"Actions::Action::subactions"},
 		"a perform action usage is derived as a composite subaction, where it is referential and an enclosed performance"},
 	"R::Owner::npo": {[]string{"Occurrences::Occurrence::suboccurrences", "Ports::ports"},

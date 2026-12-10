@@ -343,7 +343,7 @@ func indexCalcGraphOrders(orders *sync.Map, graph *lower.ActionGraph, seen map[*
 	}
 	seen[graph] = true
 	for node, order := range graph.StatementOrders {
-		stmts := graph.Bodies[node]
+		stmts := graph.BodyOf(nodeID(graph, node))
 		if order != nil {
 			orders.Store(node, order)
 		}

@@ -10,7 +10,13 @@ import (
 // The api-json baseline records no digest of our writer, so pr.yml's apijson-differential job is what
 // keeps it true; these tests hold the workflow and the changed-areas selector to that.
 
-const apijsonCheck = "go run -C tools ./cmd/pilot-apijson-diff -check -pilot-record build/pilot-apijson-record"
+// The job runs the check once per shard, and its two shards are one root and every other root,
+// so between them no root goes unchecked.
+const (
+	apijsonWholeCheck = "go run -C tools ./cmd/pilot-apijson-diff -check -pilot-record build/pilot-apijson-record"
+	apijsonCheck      = "go run -C tools ./cmd/pilot-apijson-diff -check ${{ matrix.roots }} -pilot-record build/pilot-apijson-record"
+	apijsonShardRoot  = "examples"
+)
 
 func TestPRWorkflowRerunsTheDerivedPropertyDifferential(t *testing.T) {
 	workflow, _ := loadPRWorkflow(t)
@@ -38,6 +44,14 @@ func TestPRWorkflowRerunsTheDerivedPropertyDifferential(t *testing.T) {
 	}
 	if !checks {
 		t.Errorf("pr.yml apijson-differential runs no step %q", apijsonCheck)
+	}
+	var shards []string
+	for _, shard := range job.Strategy.Matrix.Include {
+		shards = append(shards, shard["roots"])
+	}
+	slices.Sort(shards)
+	if want := []string{"-except-roots " + apijsonShardRoot, "-roots " + apijsonShardRoot}; !slices.Equal(shards, want) {
+		t.Errorf("pr.yml apijson-differential shards its roots as %q, want %q: a root in neither shard is never checked", shards, want)
 	}
 	if !java {
 		t.Error("pr.yml apijson-differential sets up no Java 21, which the pinned pilot jar and the oracle-reproduction workflow use")

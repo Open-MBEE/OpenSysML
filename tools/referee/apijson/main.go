@@ -33,6 +33,34 @@ type options struct {
 	log           io.Writer
 }
 
+// chosenRoots names the corpus roots -roots keeps or -except-roots leaves: nil for all of them.
+func chosenRoots(only, except string) ([]string, error) {
+	if only == "" && except == "" {
+		return nil, nil
+	}
+	if only != "" && except != "" {
+		return nil, fmt.Errorf("-roots and -except-roots are alternatives; give one")
+	}
+	var known []string
+	for _, root := range roots() {
+		known = append(known, root.Name)
+	}
+	named := strings.Split(only+except, ",")
+	for _, name := range named {
+		if !slices.Contains(known, name) {
+			return nil, fmt.Errorf("%q is not a corpus root; the roots are %s", name, strings.Join(known, ", "))
+		}
+	}
+	if only != "" {
+		return named, nil
+	}
+	kept := slices.DeleteFunc(known, func(name string) bool { return slices.Contains(named, name) })
+	if len(kept) == 0 {
+		return nil, fmt.Errorf("-except-roots leaves no corpus root to compare")
+	}
+	return kept, nil
+}
+
 // Main runs the referee with the command-line arguments and returns the exit code.
 func Main(args []string, stderr io.Writer) int {
 	flags := flag.NewFlagSet(toolName, flag.ContinueOnError)
@@ -41,6 +69,7 @@ func Main(args []string, stderr io.Writer) int {
 	launcherFlag := flags.String("exporter", "", "pilot JSON exporter launcher (default: <repo>/build/pilot-json-exporter/export-json)")
 	outFlag := flags.String("out", "", "output directory (default: <repo>/build/"+toolName+")")
 	rootsFlag := flags.String("roots", "", "comma-separated subset of the corpus roots to compare (default: all)")
+	exceptFlag := flags.String("except-roots", "", "comma-separated corpus roots to leave out, comparing every other one as -roots would")
 	timeoutFlag := flags.Duration("timeout", 30*time.Minute, "time allowed for the pilot's export of one root (0 means no limit)")
 	updateFlag := flags.Bool("update", false, "re-record "+committedBaseline+" from this run (with -roots, those roots' fragments only)")
 	checkFlag := flags.Bool("check", false, "fail unless this run reproduces "+committedBaseline+" (with -roots, those roots' fragments and the index)")
@@ -72,8 +101,9 @@ func Main(args []string, stderr io.Writer) int {
 	if opts.out == "" {
 		opts.out = filepath.Join(root, "build", toolName)
 	}
-	if *rootsFlag != "" {
-		opts.roots = strings.Split(*rootsFlag, ",")
+	if opts.roots, err = chosenRoots(*rootsFlag, *exceptFlag); err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", toolName, err)
+		return 2
 	}
 	if opts.libraries, err = diff.LibrariesHandedOver(root); err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", toolName, err)
@@ -184,7 +214,7 @@ func run(opts options) error {
 		report.Roots = append(report.Roots, RootReport{
 			Name: root.Name, Dir: root.Dir, Files: len(files),
 			OursRefused: ours.Refused, PilotFailed: len(pilot.Failed),
-			OursSeparate: ours.Separate, OursUnconvertible: ours.Unconvertible, OursColliding: ours.Colliding, PilotLibraryElements: pilot.Library,
+			OursSeparate: ours.Separate, OursUnconvertible: ours.Unconvertible, OursWithoutImplied: ours.WithoutImplied, OursColliding: ours.Colliding, PilotLibraryElements: pilot.Library,
 			Elements: elements, Properties: buckets,
 			DuplicateElements: Sides{Ours: ours.Duplicates, Pilot: pilot.Duplicates},
 			AmbiguousKeys:     Sides{Ours: ours.Ambiguous, Pilot: pilot.Ambiguous},
@@ -193,6 +223,7 @@ func run(opts options) error {
 		report.Totals.Files += len(files)
 		report.Totals.OursRefused += ours.Refused
 		report.Totals.OursUnconvertible += ours.Unconvertible
+		report.Totals.OursWithoutImplied += ours.WithoutImplied
 		report.Totals.OursColliding += ours.Colliding
 		report.Totals.PilotFailed += len(pilot.Failed)
 		report.Totals.PilotLibraryElements += pilot.Library

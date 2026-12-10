@@ -561,7 +561,12 @@ func (c *featureReferenceChecker) walkExpr(site refSite, scope *symbols.Scope, n
 		site.invocationArgumentValue = false
 		for i := range e.Params {
 			c.walkExpr(site, body, e.Params[i].Value)
-			c.walkBodyDeclarations(site, body, e.Params[i].Members)
+			// A parameter's own body is featured by the parameter, and reaches what the body does.
+			inner, paramSite := symbols.BodyParamScope(body, &e.Params[i]), site
+			if inner != body && inner.Owner() != nil {
+				paramSite = refSite{sym: inner.Owner(), inBody: true, enclosing: &site}
+			}
+			c.walkBodyDeclarations(paramSite, inner, e.Params[i].Members)
 		}
 		c.walkBodyDeclarations(site, body, e.Members)
 		c.walkExpr(site, body, e.Result)
