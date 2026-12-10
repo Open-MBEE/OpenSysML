@@ -177,3 +177,51 @@ calc def OwnedTypes :> Query {
 		t.Errorf("OwnedElements of the loop = %v, want %v", got, want)
 	}
 }
+
+// The walk reads every statement node the model synthesizes, not the four control forms alone: a
+// decision's guarded successions and a bare assignment are rows too, each where it is written.
+func TestOwnedElementsReachOtherUnnamedStatementNodes(t *testing.T) {
+	fixture := loadExecutionFixture(t, `
+action def Control {
+	attribute g : ScalarValues::Boolean = true;
+	action a1;
+	action a2;
+	first start;
+	then decide d1;
+		if g then a1;
+		else a2;
+}
+state on {
+	attribute x : ScalarValues::Integer;
+	exit action leave assign x := 1;
+}
+calc def OwnedTypes :> Query {
+	in root : Element;
+	Project(source = OwnedElements(source = root), properties = ("@type"))
+}
+`)
+	for root, want := range map[string][]string{
+		"Control": {
+			"AttributeUsage", "ActionUsage", "ActionUsage", "Relationship",
+			"SuccessionAsUsage", "ActionUsage", "TransitionUsage", "TransitionUsage",
+		},
+		"on::leave": {"AssignmentActionUsage"},
+	} {
+		result, err := fixture.execute(t, "OwnedTypes", Bindings{
+			"root": {ElementValue(fixture.symbol(t, root))},
+		}, Options{})
+		if err != nil {
+			t.Fatalf("execute OwnedTypes of %s: %v", root, err)
+		}
+		var got []string
+		for _, row := range result.Rows() {
+			for _, value := range row.Cells()[0].Values() {
+				text, _ := value.String()
+				got = append(got, text)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("OwnedElements of %s = %v, want %v", root, got, want)
+		}
+	}
+}
