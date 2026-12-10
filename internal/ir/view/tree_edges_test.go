@@ -601,11 +601,8 @@ package Diagrams {
 	}
 }
 
-// The membership edge from an owner to a usage drawn under it takes its
-// diamond from the model's Feature::isComposite: filled for a composite part,
-// hollow for a `ref` part, a port nested in a part definition, an end feature,
-// and an enumeration usage; a part subsetting another by `references` stays composite
-// (SysML 8.2.2.6.2 note 1).
+// A membership edge takes its diamond from Feature::isComposite: hollow for a `ref` part, a port in a
+// part, an end and an enumeration usage; filled otherwise, a part that `references` another included.
 func TestTreeMembershipDiamondFollowsTheModel(t *testing.T) {
 	rendering := renderSource(t, "Views::members", `package Model {
 	part def Wheel;

@@ -33,11 +33,11 @@ read	Probe::p1.oq	model	Probe::P1::oq	object:Probe::O1
 read	Probe::p1.other	model	Probe::P1::other	undetermined <undetermined>
 read	Probe::p1.otherItem	model	Probe::P1::otherItem	undetermined <undetermined>
 read	Probe::p1.others	model	Probe::P1::others	empty
-read	Probe::p1.ownedActions	systems	Parts::Part::ownedActions	collection(6) [object:Probe::A1#1, object:Probe::Ca1#2, object:Probe::U1#3, object:Probe::Fl1#4, object:Probe::U1#5, object:Probe::S1#6]
+read	Probe::p1.ownedActions	systems	Parts::Part::ownedActions	collection(5) [object:Probe::A1#1, object:Probe::Ca1#2, object:Probe::U1#3, object:Probe::Fl1#4, object:Probe::S1#5]
 read	Probe::p1.ownedPorts	systems	Parts::Part::ownedPorts	collection(1) [object:Probe::Pt#1]
 read	Probe::p1.ownedStates	systems	Parts::Part::ownedStates	collection(1) [object:Probe::S1#1]
 read	Probe::p1.pa	model	Probe::P1::pa	object:Probe::A2
-read	Probe::p1.performedActions	systems	Parts::Part::performedActions	collection(2) [object:Probe::A2#1, object:Probe::S1#2]
+read	Probe::p1.performedActions	systems	Parts::Part::performedActions	collection(3) [object:Probe::A2#1, object:Probe::U1#2, object:Probe::S1#3]
 read	Probe::p1.pt	model	Probe::P1::pt	object:Probe::Pt
 read	Probe::p1.rdq	model	Probe::P1::rdq	object:Probe::Rd1
 read	Probe::p1.rq	model	Probe::P1::rq	object:Probe::P1::rq
@@ -949,11 +949,11 @@ read	new Probe::P1().oq	model	Probe::P1::oq	object:Probe::O1
 read	new Probe::P1().other	model	Probe::P1::other	error uninitialized feature value: other
 read	new Probe::P1().otherItem	model	Probe::P1::otherItem	error uninitialized feature value: otherItem
 read	new Probe::P1().others	model	Probe::P1::others	empty
-read	new Probe::P1().ownedActions	systems	Parts::Part::ownedActions	collection(6) [object:Probe::A1#1, object:Probe::Ca1#2, object:Probe::U1#3, object:Probe::Fl1#4, object:Probe::U1#5, object:Probe::S1#6]
+read	new Probe::P1().ownedActions	systems	Parts::Part::ownedActions	collection(5) [object:Probe::A1#1, object:Probe::Ca1#2, object:Probe::U1#3, object:Probe::Fl1#4, object:Probe::S1#5]
 read	new Probe::P1().ownedPorts	systems	Parts::Part::ownedPorts	collection(1) [object:Probe::Pt#1]
 read	new Probe::P1().ownedStates	systems	Parts::Part::ownedStates	collection(1) [object:Probe::S1#1]
 read	new Probe::P1().pa	model	Probe::P1::pa	object:Probe::A2
-read	new Probe::P1().performedActions	systems	Parts::Part::performedActions	collection(2) [object:Probe::A2#1, object:Probe::S1#2]
+read	new Probe::P1().performedActions	systems	Parts::Part::performedActions	collection(3) [object:Probe::A2#1, object:Probe::U1#2, object:Probe::S1#3]
 read	new Probe::P1().pt	model	Probe::P1::pt	object:Probe::Pt
 read	new Probe::P1().rdq	model	Probe::P1::rdq	object:Probe::Rd1
 read	new Probe::P1().rq	model	Probe::P1::rq	object:Probe::P1::rq

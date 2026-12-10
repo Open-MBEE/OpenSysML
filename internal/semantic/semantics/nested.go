@@ -27,9 +27,8 @@ func (m *Model) ImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
-// computeImplicitSubsettings derives ImplicitSubsettings' answer: the library feature of the first
-// rule the usage kind and its owner's kind match, the one ownedPerformanceFQN names beside it,
-// `subparts` for a view's view and `suboccurrences` for a composite portion.
+// computeImplicitSubsettings derives ImplicitSubsettings' answer: the first matching rule's feature, the
+// one ownedPerformanceFQN names, `subparts` for a view's view, `suboccurrences` for a composite portion.
 func (m *Model) computeImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbol {
 	var out []*symbols.Symbol
 	fqn := m.nestedSubsettingFQN(sym)

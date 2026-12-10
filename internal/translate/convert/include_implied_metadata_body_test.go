@@ -7,10 +7,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 )
 
-// A metadata body's `k = 5` owns the Redefinition of the feature it names, which is not implied, so
-// it has no implied Subsetting of its value's result (KerML checkFeatureValuationSpecialization
-// holds only of a feature whose owned specializations are all implied); `:>> k = 5` states the
-// same element and is written the same way.
+// A metadata body's `k = 5` owns a Redefinition that is not implied, so it has no implied Subsetting of
+// its value's result (KerML checkFeatureValuationSpecialization); `:>> k = 5` is the same element.
 func TestIncludedMetadataBodyValueIsNoImpliedSubsetting(t *testing.T) {
 	const model = `package P {
     metadata def M { attribute k; ref e; }

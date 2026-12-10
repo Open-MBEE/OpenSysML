@@ -524,9 +524,8 @@ func usageIsComposite(usage *ast.Usage) bool {
 	if usage.IsStateAction() && symbols.AcceptPayloadOf(usage) == nil {
 		return false
 	}
-	// An event occurrence usage is a reference (`perform a`, `exhibit s`, `include u`; SysML 8.3.9.3). A
-	// usage that only names what it references (`part p references q`, `assert c`, `render r`) stays
-	// composite: SysML 8.2.2.6.2 note 1 lists no ReferenceSubsetting among the referential cases.
+	// `perform a`, `exhibit s` and `include u` are referential event occurrence usages (SysML 8.3.9.3);
+	// a ReferenceSubsetting alone (`part p references q`, `assert c`) is not (SysML 8.2.2.6.2 note 1).
 	return !usage.IsPerformedAction() && !usage.IsExhibitedState() && !usage.IsIncludedUseCase()
 }
 
