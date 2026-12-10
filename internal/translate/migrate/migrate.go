@@ -3471,6 +3471,7 @@ func (m *migration) connector(c *sysmlv1.Element) {
 		return
 	}
 	paths, decl, kw, _, note := m.connectorForm(c, segs)
+	m.reportEndpointConflicts(c, paths)
 	if m.asFlows[c] {
 		m.connectorAsFlows(c, segs, paths)
 		return
@@ -3492,6 +3493,24 @@ func (m *migration) connector(c *sysmlv1.Element) {
 	m.add(c, Mapped, target, note)
 	for _, f := range m.flows[c] {
 		m.itemFlow(f, c, segs, paths)
+	}
+}
+
+// reportEndpointConflicts records contradictory single-part receivers without
+// changing the resolved path or treating a longer nested path as a contradiction.
+func (m *migration) reportEndpointConflicts(c *sysmlv1.Element, paths []string) {
+	for i, end := range c.Owned("end") {
+		nested := stereo(end, "NestedConnectorEnd")
+		if nested == nil || len(nested.IDs("propertyPath")) != 1 {
+			continue
+		}
+		part := m.model.Ref(end, "partWithPort")
+		path := m.model.Lookup(nested.IDs("propertyPath")[0])
+		if part == nil || path == nil || part.IsProxy() || path.IsProxy() || part == path {
+			continue
+		}
+		m.downgrade(c, fmt.Sprintf("conflicting connector end %s: partWithPort %s differs from propertyPath %s; emitted path %s",
+			end.ID, part.ID, path.ID, paths[i]))
 	}
 }
 
