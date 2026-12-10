@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/solve"
@@ -666,4 +667,22 @@ func TestExternalRunNeedsAPlan(t *testing.T) {
 		t.Fatalf("run: %v", err)
 	}
 	notCovered(t, result, errNoPlan.Error())
+}
+
+// An engine that never answers covers is refused once the tool timeout has passed.
+func TestExternalCoversIsBoundedByTheToolTimeout(t *testing.T) {
+	f := parseFixture(t)
+	race := f.checked(t, "race")
+	t.Setenv(engineStandinMode, "silent-covers")
+	t.Setenv(ToolTimeoutEnv, "500ms")
+	r := standinRegistry(t, `{}`, WitnessSchedule)
+	q := checkQuestion(t, f, Holds, &CheckAsk{Start: race.start, Properties: []runtime.CheckProperty{race.x(2)}})
+	answered := make(chan Result, 1)
+	go func() { answered <- standinAnswers(t, r, f.building(), q, Budget{}) }()
+	select {
+	case result := <-answered:
+		notCovered(t, result, "did not answer covers within 500ms")
+	case <-time.After(20 * time.Second):
+		t.Fatal("covers was still unanswered 20s after a 500ms tool timeout")
+	}
 }
