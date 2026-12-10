@@ -1,6 +1,7 @@
 package passes
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -280,36 +281,63 @@ func TestConstructorUnknownLabelIsReportedOnce(t *testing.T) {
 	}
 }
 
-// Positional arguments bind the public features of the type in order (KerML 8.3.4.8.3):
-// an expression feature (a `calc`, a KerML `bool` or `expr`) is one and takes its position.
+// Positional arguments bind the public features of the type in order (KerML 8.3.4.8.3): an
+// expression feature (a `calc`, a KerML `bool` or `expr`) is one, and a value cannot bind it.
 func TestConstructorPositionsIncludeExpressionFeatures(t *testing.T) {
-	frame := `item def Frame { attribute x : Integer; calc doubled { x * 2 } attribute y : String; } `
-	if got := constructorDiags(t, constructorModel(frame+`send new Frame(1, 2, "hi") to ground;`)); len(got) != 0 {
-		t.Errorf("unexpected diagnostics: %+v", got)
+	frame := `item def Frame { attribute x : Integer; calc doubled { x * 2 } attribute y : Integer; } calc other { 3 } `
+	const refused = "doubled of Frame is an expression, typed by Calculation; a value of type %s cannot bind it (label the arguments that bind the other features)"
+	for _, c := range []struct{ send, at, found string }{
+		{`new Frame(1, 7)`, "7", "Natural"},
+		{`new Frame(1, 5, 7)`, "5", "Natural"},
+		{`new Frame(1, "abc", 7)`, `"abc"`, "String"},
+		{`new Frame(1, 5 + 1, 7)`, "5 + 1", "Natural"},
+		{`new Frame(x = 1, doubled = 2)`, "2", "Natural"},
+	} {
+		src := constructorModel(frame + `send ` + c.send + ` to ground;`)
+		assertOneConstructorDiag(t, src, constructorDiags(t, src), c.at, fmt.Sprintf(refused, c.found))
 	}
-	src := constructorModel(frame + `send new Frame(1, 2, 3) to ground;`)
-	assertOneConstructorDiag(t, src, constructorDiags(t, src), "3", "y of Frame expects String, found Natural")
-	src = constructorModel(frame + `send new Frame(1, 2, "hi", 4) to ground;`)
+	// What binds an expression is an evaluation: an expression named, or a body.
+	for _, send := range []string{`new Frame(x = 1, y = 7)`, `new Frame(1, other, 7)`, `new Frame(1, { 5 }, 7)`} {
+		if got := constructorDiags(t, constructorModel(frame+`send `+send+` to ground;`)); len(got) != 0 {
+			t.Errorf("%s: unexpected diagnostics: %+v", send, got)
+		}
+	}
+	src := constructorModel(frame + `send new Frame(1, other, "hi") to ground;`)
+	assertOneConstructorDiag(t, src, constructorDiags(t, src), `"hi"`, "y of Frame expects Integer, found String")
+	src = constructorModel(frame + `send new Frame(1, other, 3, 4) to ground;`)
 	assertOneConstructorDiag(t, src, constructorDiags(t, src), "4", "self of Frame is typed by Frame; cannot bind a value of type Natural")
 }
 
-// Triggers::TriggerWhen of the library: the condition binds `bool signalCondition` of
-// ChangeSignal and the monitor the feature after it, not the inherited `self`.
+// Triggers::TriggerWhen of the library: the condition, a `bool`, binds `bool signalCondition`
+// of ChangeSignal and the monitor the feature after it, not the inherited `self`.
 func TestConstructorOfLibraryTypeBindsItsBooleanExpression(t *testing.T) {
-	const prelude = `private import Observation::*; ref monitor : ChangeMonitor; `
-	ok := constructorModel(prelude + `ref signal : ChangeSignal = new ChangeSignal(frames > 0, monitor);`)
-	if got := constructorDiags(t, ok); len(got) != 0 {
+	const model = `package P { private import Observation::*; struct Station;
+		feature ground : Station; feature monitor : ChangeMonitor; bool condition { true }
+		feature signal : ChangeSignal = new ChangeSignal(%s); }`
+	analyze := func(args string) (string, []diag.Diagnostic) {
+		src := strings.Replace(model, "%s", args, 1)
+		var out []diag.Diagnostic
+		for _, d := range analyzeAll(t, "ctor.kerml", src) {
+			if d.Source == "type" {
+				out = append(out, d)
+			}
+		}
+		return src, out
+	}
+	if _, got := analyze(`condition, monitor`); len(got) != 0 {
 		t.Errorf("unexpected diagnostics: %+v", got)
 	}
-	src := constructorModel(prelude + `ref signal : ChangeSignal = new ChangeSignal(frames > 0, ground);`)
-	assertOneConstructorDiag(t, src, constructorDiags(t, src), "ground", "signalMonitor of ChangeSignal is typed by ChangeMonitor; cannot bind a value of type Station")
+	src, got := analyze(`condition, ground`)
+	assertOneConstructorDiag(t, src, got, "ground", "signalMonitor of ChangeSignal is typed by ChangeMonitor; cannot bind a value of type Station")
+	src, got = analyze(`true, monitor`)
+	assertOneConstructorDiag(t, src, got, "true", "signalCondition of ChangeSignal is an expression, typed by BooleanEvaluation; a value of type Boolean cannot bind it")
 }
 
 // A KerML `bool` or `expr` feature of a model-declared struct takes its position too.
 func TestConstructorOfStructBindsItsExpressionFeatures(t *testing.T) {
 	const model = `package P { struct M; struct N; struct CS { bool sc; feature sm : M; }
 		struct ES { expr e; feature sm : M; }
-		feature n : N; %s }`
+		feature n : N; bool cond { true } %s }`
 	analyze := func(decl string) (string, []diag.Diagnostic) {
 		src := strings.Replace(model, "%s", decl, 1)
 		var out []diag.Diagnostic
@@ -321,18 +349,22 @@ func TestConstructorOfStructBindsItsExpressionFeatures(t *testing.T) {
 		return src, out
 	}
 	for _, decl := range []string{
-		`feature cs : CS = new CS(true, new M());`,
-		`feature es : ES = new ES(1, new M());`,
+		`feature cs : CS = new CS(cond, new M());`,
+		`feature cs : CS = new CS({ true }, new M());`,
+		`feature es : ES = new ES(cond, new M());`,
+		`feature es : ES = new ES({ 1 }, new M());`,
 	} {
 		if _, got := analyze(decl); len(got) != 0 {
 			t.Errorf("%s: unexpected diagnostics: %+v", decl, got)
 		}
 	}
-	src, got := analyze(`feature cs : CS = new CS(true, n);`)
+	src, got := analyze(`feature cs : CS = new CS(cond, n);`)
 	assertOneConstructorDiag(t, src, got, "n", "sm of CS is typed by M; cannot bind a value of type N")
-	// A `bool` declares no type: what binds it is of its result's, Boolean.
-	src, got = analyze(`feature cs : CS = new CS(4, new M());`)
-	assertOneConstructorDiag(t, src, got, "4", "sc of CS expects Boolean, found Natural")
+	// The value of an expression is not the expression: a Boolean binds no `bool`.
+	src, got = analyze(`feature cs : CS = new CS(true, new M());`)
+	assertOneConstructorDiag(t, src, got, "true", "sc of CS is an expression, typed by BooleanEvaluation; a value of type Boolean cannot bind it")
+	src, got = analyze(`feature es : ES = new ES(1, new M());`)
+	assertOneConstructorDiag(t, src, got, "1", "e of ES is an expression, typed by Evaluation; a value of type Natural cannot bind it")
 }
 
 // An object-valued argument must conform to the feature's type, inherited through

@@ -1201,9 +1201,9 @@ func (ec *exprChecker) checkFeatureBinding(scope *symbols.Scope, arg ast.Node, f
 	if ec.model.IsSelf(feature) {
 		want, wants = ec.model.PrimTypeOf(typ), []*symbols.Symbol{typ}
 	}
-	// An expression declaring no type (a KerML `bool`) takes a value of its result's type.
-	if result := ec.expressionResult(feature); result != nil && want == semantics.PrimUnknown && len(wants) == 0 {
-		want, wants = ec.model.PrimTypeOf(result), w8cMostSpecific(ec.model, ec.model.DeclaredFeatureTypes(result))
+	if !semantics.IsShapeFeature(feature) {
+		ec.checkExpressionBinding(scope, arg, feature, typ)
+		return
 	}
 	written, held := ec.argumentElements(scope, arg)
 	// A value with no scalar type (an object, a constructor) is checked by
@@ -1235,18 +1235,35 @@ func (ec *exprChecker) checkFeatureBinding(scope *symbols.Scope, arg ast.Node, f
 	}
 }
 
-// expressionResult is the result parameter of the expression feature, its own or the one of what it
-// implicitly specializes (Boolean for a `bool`); nil for a feature that is no expression.
-func (ec *exprChecker) expressionResult(feature *symbols.Symbol) *symbols.Symbol {
-	if result := ec.model.ResultParameterOf(feature); result != nil {
-		return result
-	}
-	for _, base := range ec.model.ImplicitGenerals(feature) {
-		if result := ec.model.ResultParameterOf(base); result != nil {
-			return result
+// checkExpressionBinding reports a value bound to feature, an expression (a `calc`, a KerML `bool` or
+// `expr`): what binds one is an evaluation of its type, as an expression named or a `{…}` body is.
+func (ec *exprChecker) checkExpressionBinding(scope *symbols.Scope, arg ast.Node, feature, typ *symbols.Symbol) {
+	wants := w8cMostSpecific(ec.model, ec.model.DeclaredFeatureTypes(feature))
+	if len(wants) == 0 {
+		for _, general := range ec.model.ImplicitGenerals(feature) {
+			wants = append(wants, ec.model.DeclaredFeatureTypes(general)...)
 		}
 	}
-	return nil
+	gots := ec.argumentTypeSymbols(scope, arg)
+	found := typeNames(gots)
+	if len(gots) == 0 {
+		prim := ec.silent().commonElementType(scope, []ast.Node{arg})
+		if prim == semantics.PrimUnknown {
+			return
+		}
+		found = prim.String()
+	}
+	for _, want := range wants {
+		if len(gots) > 0 && slices.ContainsFunc(gots, func(got *symbols.Symbol) bool {
+			return ec.model.Conforms(got, want) || ec.model.Conforms(want, got)
+		}) {
+			continue
+		}
+		ec.errorCode(codeConstructorArgument, arg.Span(),
+			"%s of %s is an expression, typed by %s; a value of type %s cannot bind it (label the arguments that bind the other features)",
+			feature.Name, typ.Name, want.Name, found)
+		return
+	}
 }
 
 // checkObjectBinding checks one value a constructor argument binds, typed gots, against wants,
