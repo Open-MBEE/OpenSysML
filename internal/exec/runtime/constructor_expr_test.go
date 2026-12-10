@@ -3,6 +3,8 @@ package runtime
 import (
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // TestConstructorExpressionIsAValue: `new T(…)` evaluates to the object of T
@@ -53,6 +55,9 @@ package Demo {
 	attribute def Pair { attribute a : Integer; attribute b : Integer; }
 	item def Box { attribute w : Integer; }
 	attribute s : Size default new Size(4);
+	attribute one : Integer[0..*] = (4);
+	attribute two : Integer[0..*] = (4, 5);
+	attribute none : Integer[0..1];
 }`)
 	scope := lookupOne(t, ctx.model.resolver.Index(), "Demo").Scope
 	for expr, want := range map[string]string{
@@ -61,6 +66,7 @@ package Demo {
 		"new Size(self = 4)":                "4",
 		"s":                                 "4",
 		"new Kinds(Kinds::K1) == Kinds::K1": "true",
+		"new Size(one)":                     "4",
 		"new Pair(1, 2).b":                  "2",
 	} {
 		got, err := evalIn(t, ctx, scope, expr)
@@ -78,6 +84,9 @@ package Demo {
 		"new Pair(1, 2, 3, 4)":        "new Pair: new Pair takes 3 argument(s), found 4",
 		"new Pair(1, 2, new Pair(3))": "new Pair: self is the whole value, bound together with a feature of it",
 		"new Box(1, 2)":               "new Box: self of Box is answered by the runtime itself; a constructor cannot bind it",
+		"new Size(two)":               "new Size: self: multiplicity violation",
+		"new Size(none)":              "new Size: self: multiplicity violation",
+		"new Size(null)":              "new Size: self: multiplicity violation",
 		"new Box(self = 2)":           "new Box: self of Box is answered by the runtime itself; a constructor cannot bind it",
 	} {
 		_, err := evalIn(t, ctx, scope, expr)
@@ -85,4 +94,41 @@ package Demo {
 			t.Errorf("%s = %v, want an error containing %q", expr, err, want)
 		}
 	}
+	// A refused argument leaves no object behind.
+	before := len(ctx.instances)
+	if _, err := evalIn(t, ctx, scope, "new Size(new Box(1))"); err == nil || !strings.Contains(err.Error(), "new Size: self: ") {
+		t.Errorf("new Size(new Box(1)) = %v, want a refusal of self", err)
+	}
+	if got := len(ctx.instances); got != before {
+		t.Errorf("a refused new Size(new Box(1)) left %d object(s)", got-before)
+	}
+}
+
+// `send new Size(4)` of a data type sends the value its argument binds as `self`,
+// typed by the data type, where an accept of that type takes it.
+func TestSendNewOfDataTypeSendsTheValue(t *testing.T) {
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package P {
+		private import ScalarValues::*;
+		attribute def Size :> Integer;
+		action pipeline {
+			attribute got : Integer = 0;
+			first start;
+			action sender { send new Size(4) to reader; }
+			action reader accept s : Size { assign got := s; }
+			done;
+			succession first start then sender;
+			succession first sender then reader;
+			succession first reader then done;
+		}
+	}`))
+	root := idx.DocumentRoot("<test>")
+	sym := findSymbolByName(root, "pipeline", ast.DefAction)
+	if sym == nil {
+		t.Fatal("action pipeline not found")
+	}
+	outputs, err := ctx.ExecuteAction(sym)
+	if err != nil {
+		t.Fatalf("pipeline: %v", err)
+	}
+	assertIntOutput(t, outputs, "got", 4)
 }

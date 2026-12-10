@@ -1771,9 +1771,14 @@ func (e *EvalContext) buildConstructedMessage(scope *symbols.Scope, constructor 
 	if err := e.checkConstructorArity(signal, len(constructor.Args), "send "+signal.Name); err != nil {
 		return Message{}, err
 	}
+	// A data value is no occurrence to construct: what is sent is the value, typed by the data type.
+	args := e.operandsIn(constructor.Args, constructor.NamedArgs)
+	if value, ok, err := e.constructedDataValue(signal, constructor, args, "send new "+signal.Name); ok || err != nil {
+		return Message{SignalType: signal.Name, Signal: signal, Target: target, Payload: map[string]Value{}, Value: &value}, err
+	}
 	msg, inst, err := e.constructObject(func() (Message, error) {
 		return e.buildTypedMessage(scope, signal.Name, signal, target,
-			messageArgs{typeRef: constructor.Type, args: e.operandsIn(constructor.Args, constructor.NamedArgs)})
+			messageArgs{typeRef: constructor.Type, args: args})
 	}, "send new "+signal.Name, true)
 	if err != nil {
 		return Message{}, err
@@ -1842,21 +1847,39 @@ func (e *EvalContext) constructedDataValue(typ *symbols.Symbol, constructor *ast
 	if args.count() != 1 {
 		return Value{}, false, fmt.Errorf("%s: self is the whole value, bound together with a feature of it", what)
 	}
+	// A refused argument leaves nothing: the objects it made are rolled back.
+	commit, rollback := e.ctx.beginJournal()
+	value, err := e.selfValue(typ, self, what)
+	if err != nil {
+		rollback()
+		return Value{}, false, err
+	}
+	commit()
+	return value, true, nil
+}
+
+// selfValue evaluates the argument binding the `self` of a data type typ: one value
+// (Base.kerml `self: Anything[1]`), a typ.
+func (e *EvalContext) selfValue(typ *symbols.Symbol, self *lower.ExprEntry, what string) (Value, error) {
 	value, err := e.evalExpr(lowered{entry: self})
 	if err != nil {
-		return Value{}, false, fmt.Errorf("eval argument self of %s: %w", what, err)
+		return Value{}, fmt.Errorf("eval argument self of %s: %w", what, err)
 	}
+	if msg := semantics.AssumedRange().HeldViolation(heldCountOf(&value)); msg != "" {
+		return Value{}, fmt.Errorf("%s: self: %w: %s", what, ErrMultiplicityViolation, msg)
+	}
+	value = soleElement(value)
 	conforms, refusal, err := e.ctx.valueConforms(e.scope, &value, typ, admitWritten)
 	if err != nil {
-		return Value{}, false, fmt.Errorf("%s: %w", what, err)
+		return Value{}, fmt.Errorf("%s: %w", what, err)
 	}
 	if !conforms {
 		if refusal == "" {
 			refusal = fmt.Sprintf("%s (%s) is not a %s", FormatValue(value), DescribeValue(value), SymbolText(typ))
 		}
-		return Value{}, false, fmt.Errorf("%s: self: %s", what, refusal)
+		return Value{}, fmt.Errorf("%s: self: %s", what, refusal)
 	}
-	return value, true, nil
+	return value, nil
 }
 
 // carriesSlot reports whether an object of typ holds the constructible feature slot
