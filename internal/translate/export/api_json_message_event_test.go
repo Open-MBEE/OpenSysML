@@ -6,6 +6,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 )
 
 // A message's event is a referential usage owned by the message, an occurrence, so it varies in time
@@ -69,5 +70,57 @@ func TestImpliedIncludedMessageEventRedefinitionNamesItsConstraint(t *testing.T)
 	}
 	if found != 2 {
 		t.Errorf("%d implied event redefinitions recorded, want 2", found)
+	}
+}
+
+// A redefinition written of a general message's event links to the event that message states, as the
+// semantic model reads it, and the graph without its source text writes the clause back to the same event.
+func TestRedefinitionOfAGeneralMessagesEventLinksTheStatedEvent(t *testing.T) {
+	graph := graphOfNotation(t, `package K {
+	item def Sig;
+	part def Sys {
+		part a; part b;
+		message base of Sig from a to b;
+		message rQ :> base { in event occurrence se :>> base::sourceEvent; }
+		message rU :> base { in event occurrence se :>> sourceEvent; }
+		message rL :> base { in event occurrence se :>> Flows::Message::sourceEvent; }
+	}
+}`)
+	redefined := func(graph *rdf.Graph, id string) string {
+		t.Helper()
+		for _, subject := range graph.Subjects() {
+			if rdf.LocalName(subject.Value) == id {
+				if target, ok := graph.Object(subject, rdf.SysML+"redefinedFeature"); ok {
+					return rdf.LocalName(target.Value)
+				}
+			}
+		}
+		t.Fatalf("no redefinition %s", id)
+		return ""
+	}
+	for _, id := range []string{"K__Sys__rQ__se_rd0", "K__Sys__rU__se_rd0"} {
+		if got, want := redefined(graph, id), "K__Sys__base_pend0"; got != want {
+			t.Errorf("%s redefines %s, want %s", id, got, want)
+		}
+	}
+	if got := redefined(graph, "K__Sys__rL__se_rd0"); got == "K__Sys__base_pend0" {
+		t.Errorf("the redefinition naming the library parameter links %s", got)
+	}
+	bare := rdf.NewGraphOf(append([]rdf.Triple(nil), graph.Triples()...), graph.Prefixes)
+	bare.RewriteTriples(func(tr *rdf.Triple) bool {
+		return tr.Predicate.Value != rdf.OpenSysML+xSourceText && tr.Predicate.Value != rdf.OpenSysML+xSourceTail
+	})
+	notation, err := ToSysML(bare)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(string(notation), "redefines base::sourceEvent"); got != 2 {
+		t.Fatalf("the notation states `redefines base::sourceEvent` %d times, want 2:\n%s", got, notation)
+	}
+	again := graphOfNotation(t, string(notation))
+	for _, id := range []string{"K__Sys__rQ__se_rd0", "K__Sys__rU__se_rd0"} {
+		if got, want := redefined(again, id), "K__Sys__base_pend0"; got != want {
+			t.Errorf("read back, %s redefines %s, want %s", id, got, want)
+		}
 	}
 }

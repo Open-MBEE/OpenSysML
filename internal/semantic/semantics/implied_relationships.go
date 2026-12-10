@@ -55,9 +55,9 @@ func (m *Model) writtenRedefinedFeatures(sym *symbols.Symbol) []*symbols.Symbol 
 	return append(out, m.namedArgumentRedefinitions(sym)...)
 }
 
-// messageEventIndex is 0 for the `from` event of a message and 1 for its `to` event; ok is
+// MessageEventIndex is 0 for the `from` event of a message and 1 for its `to` event; ok is
 // false for any other symbol.
-func messageEventIndex(sym *symbols.Symbol) (i int, ok bool) {
+func MessageEventIndex(sym *symbols.Symbol) (i int, ok bool) {
 	if !IsMessageEnd(sym) {
 		return 0, false
 	}
@@ -71,24 +71,39 @@ func messageEventIndex(sym *symbols.Symbol) (i int, ok bool) {
 	return 0, false
 }
 
-// messageEventRedefinitions returns what a message's `from` or `to` event redefines: the parameter at its
-// position in each direct general of the message, which for a message stating no general is Flows::Message's
-// sourceEvent or targetEvent (SysML 8.4.12.2; KerML checkFeatureParameterRedefinition).
+// messageEventRedefinitions returns what a parameter of a flow or message redefines by position, as its `from`
+// or `to` event does: the parameter at its position in each direct general, which for a message stating no
+// general is Flows::Message's sourceEvent or targetEvent, less a general whose parameter a clause of sym
+// names (SysML 8.4.12.2; KerML checkFeatureParameterRedefinition).
 func (m *Model) messageEventRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
-	if _, ok := messageEventIndex(sym); !ok {
+	if sym == nil || sym.OwnerScope == nil {
 		return nil
 	}
 	owner := sym.OwnerScope.Owner()
-	if owner == nil {
+	if !flowKind(owner) {
 		return nil
 	}
 	position := slices.Index(messageOwnedParameters(owner), sym)
+	if position < 0 {
+		return nil
+	}
+	_, event := MessageEventIndex(sym)
+	var stated []*symbols.Symbol
+	if !event {
+		stated = m.RedefinedFeatures(sym)
+	}
 	var out []*symbols.Symbol
 	for _, general := range m.messageGenerals(owner) {
-		if parameters := m.messageParameters(general); position >= 0 && position < len(parameters) {
-			if target := parameters[position]; target != sym && !slices.Contains(out, target) {
-				out = append(out, target)
-			}
+		parameters := m.messageParameters(general)
+		if position >= len(parameters) || slices.ContainsFunc(stated, func(f *symbols.Symbol) bool { return slices.Contains(parameters, f) }) {
+			continue
+		}
+		target := parameters[position]
+		if !event && messageParameterDirection(target) != messageParameterDirection(sym) {
+			continue
+		}
+		if target != sym && !slices.Contains(out, target) {
+			out = append(out, target)
 		}
 	}
 	return out
@@ -155,8 +170,12 @@ func (m *Model) statedMessageEvent(sym *symbols.Symbol, target ast.Node, found *
 	if !ok || found == nil || !flowKind(owner) {
 		return found
 	}
+	n := len(qn.Parts)
+	if _, alias := m.resolver.PartAlias(qn, n-1); alias {
+		return found
+	}
 	through := m.messageGenerals(owner)
-	if n := len(qn.Parts); n > 1 {
+	if n > 1 {
 		qualifier, _ := m.resolver.PartSymbol(qn, n-2)
 		if !flowKind(qualifier) {
 			return found
@@ -165,7 +184,7 @@ func (m *Model) statedMessageEvent(sym *symbols.Symbol, target ast.Node, found *
 	}
 	for _, general := range through {
 		for _, parameter := range m.messageParameters(general) {
-			if _, event := messageEventIndex(parameter); event && m.namedBy(parameter) == found {
+			if _, event := MessageEventIndex(parameter); event && m.namedBy(parameter) == found {
 				return parameter
 			}
 		}
@@ -182,7 +201,7 @@ func (m *Model) namedBy(event *symbols.Symbol) *symbols.Symbol {
 		if len(redefined) == 0 {
 			return nil
 		}
-		if _, ok := messageEventIndex(redefined[0]); !ok {
+		if _, ok := MessageEventIndex(redefined[0]); !ok {
 			return redefined[0]
 		}
 		event = redefined[0]
@@ -198,7 +217,7 @@ func messageOwnedParameters(sym *symbols.Symbol) []*symbols.Symbol {
 	}
 	var events [2]*symbols.Symbol
 	for _, member := range sym.Scope.AllMembers() {
-		if i, ok := messageEventIndex(member); ok && member.OwnerScope == sym.Scope {
+		if i, ok := MessageEventIndex(member); ok && member.OwnerScope == sym.Scope {
 			events[i] = member
 		}
 	}
@@ -224,7 +243,7 @@ func (m *Model) claimedMessageParameters(owned, general []*symbols.Symbol) []*sy
 	for i, p := range owned {
 		restated := false
 		for _, g := range general {
-			if m.restatesParameter(p, g) {
+			if m.redefines(p, g) {
 				claimed, restated = append(claimed, g), true
 			}
 		}
@@ -235,20 +254,10 @@ func (m *Model) claimedMessageParameters(owned, general []*symbols.Symbol) []*sy
 	return claimed
 }
 
-// restatesParameter reports whether p redefines the general's parameter g or a parameter g redefines too,
-// as an event written `:>> targetEvent` in a message does to the event its general message states.
-func (m *Model) restatesParameter(p, g *symbols.Symbol) bool {
-	if m.redefines(p, g) {
-		return true
-	}
-	redefined := m.AllRedefinedFeatures(g)
-	return slices.ContainsFunc(m.AllRedefinedFeatures(p), func(f *symbols.Symbol) bool { return slices.Contains(redefined, f) })
-}
-
 // messageParameterDirection is the direction of a parameter of a flow or message: in for an event its
 // `from` or `to` writes, the declared one otherwise.
 func messageParameterDirection(sym *symbols.Symbol) ast.FeatureDirection {
-	if _, ok := messageEventIndex(sym); ok {
+	if _, ok := MessageEventIndex(sym); ok {
 		return ast.DirIn
 	}
 	direction, _, _ := parameterDirectionOf(sym)

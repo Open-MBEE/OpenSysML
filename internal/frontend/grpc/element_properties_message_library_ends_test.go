@@ -447,3 +447,50 @@ func TestElementPropertiesAMessageDoesNotCountAPrivateParameterItsGeneralInherit
 		}
 	}
 }
+
+// A parameter a message's body declares redefines the parameter at its position in each direct general whose
+// parameter no clause of it names, as a calculation's does (KerML checkFeatureParameterRedefinition).
+func TestElementPropertiesAMessageBodyParameterRedefinesByPosition(t *testing.T) {
+	r := parseForElementProperties(t, `package K {
+		item def Sig;
+		alias srcAlias for Flows::Message::sourceEvent;
+		part def Sys {
+			part a; part b; part c;
+			message base of Sig from a to b;
+			message mid :> base { in event occurrence e1 :>> sourceEvent; }
+			message top :> mid { in event occurrence e2 :>> base::sourceEvent; }
+			message sub :> base from b to c;
+			message rS2 :> sub { in event occurrence ss :>> base::sourceEvent; }
+			message rA :> base { in event occurrence se :>> srcAlias; }
+			message viaA :> rA from b to c;
+			message rL :> base { in event occurrence se :>> Flows::Message::sourceEvent; }
+			message s1 of Sig from a to b;
+			message s2 of Sig from a to b;
+			message d2 :> s1, s2 { in event occurrence e :>> s2::sourceEvent; }
+			message c2 :> d2 from b to c;
+			message rT :> base { in event occurrence x; in event occurrence se :>> Flows::Message::sourceEvent; }
+			message vT :> rT from b to c;
+		}
+	}`)
+	r.implied = true
+	for id, want := range map[string][]string{
+		"mid__e1":    {"K::Sys::base::sourceEvent"},
+		"top__e2":    {"K::Sys::base::sourceEvent", "K::Sys::mid::e1"},
+		"rS2__ss":    {"K::Sys::base::sourceEvent", "K::Sys::sub::sourceEvent"},
+		"rA__se":     {"Flows::Message::sourceEvent", "K::Sys::base::sourceEvent"},
+		"viaA_pend0": {"K::Sys::rA::se"},
+		"viaA_pend1": {"K::Sys::base::targetEvent"},
+		"rL__se":     {"Flows::Message::sourceEvent", "K::Sys::base::sourceEvent"},
+		"d2__e":      {"K::Sys::s2::sourceEvent", "K::Sys::s1::sourceEvent"},
+		"c2_pend0":   {"K::Sys::d2::e"},
+		"c2_pend1":   {"K::Sys::s1::targetEvent"},
+		"rT__x":      {"K::Sys::base::sourceEvent"},
+		"rT__se":     {"Flows::Message::sourceEvent", "K::Sys::base::targetEvent"},
+		"vT_pend0":   {"K::Sys::rT::x"},
+		"vT_pend1":   {"K::Sys::rT::se"},
+	} {
+		if got := impliedRedefinedFeatures(r, "K__Sys__"+id); !slices.Equal(got, want) {
+			t.Errorf("%s redefines %v, want %v", id, got, want)
+		}
+	}
+}

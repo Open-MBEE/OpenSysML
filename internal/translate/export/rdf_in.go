@@ -1535,11 +1535,28 @@ func (d *decoder) checkReferences() error {
 				triple.Predicate.Value == rdf.SysML+pRelatedElement) {
 			continue
 		}
+		if _, _, stated := d.statedMessageEvent(triple.Object); stated {
+			continue
+		}
 		if _, err := d.referencedElement(triple.Object.Value); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// statedMessageEvent is the message owning term and the name term is known by, where term is a `from`
+// or `to` event a message states: it declares no name, so a reference names it under its message.
+func (d *decoder) statedMessageEvent(term rdf.Term) (message rdf.Term, name string, ok bool) {
+	if !term.IsIRI() || d.metaclass(term) != mEventOccurrenceUsage {
+		return rdf.Term{}, "", false
+	}
+	membership, owner := d.ownership(term)
+	if !messageParameterEnd(d.metaclass(owner), d.metaclass(membership), mEventOccurrenceUsage) {
+		return rdf.Term{}, "", false
+	}
+	name, ok = d.graph.Lexical(term, rdf.SysML+pName)
+	return owner, name, ok
 }
 
 // chainFeatureTerm reports whether term is a chain feature of the graph: an
@@ -5333,6 +5350,16 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 			return "", err
 		}
 		return strings.Join(parts, "."), nil
+	}
+	if message, name, ok := d.statedMessageEvent(term); ok {
+		// The event is a member of no namespace the rendering can check a spelling against.
+		owner, err := d.referencedElement(message.Value)
+		if err != nil {
+			return "", err
+		}
+		spelled := d.spelledName(owner)
+		written := relativeName(spelled, referenceScope(spelled, owner.qname, el.qname, el.scope))
+		return qualifiedNameText(written) + "::" + nameText(name), nil
 	}
 	target, err := d.referencedElement(term.Value)
 	if err != nil {
