@@ -634,7 +634,7 @@ export class DiagramPanels implements vscode.Disposable {
   // whole only when the user applies it. Undefined when the failure was already shown.
   private async importModel(client: LanguageClient, document: vscode.Uri, file: vscode.Uri, into: ImportInto): Promise<ImportReport | undefined> {
     const plan = (view?: string) => client.sendRequest<ImportDiagramResult>(IMPORT_DIAGRAM_METHOD, authoringParams(document.toString(), file.fsPath, into, view));
-    let seed: string | undefined;
+    let seed: { text: string; replaced: string } | undefined;
     let applied = false;
     try {
       // An exported file says which view it draws; one drawn from scratch is asked about only once that fails.
@@ -699,20 +699,21 @@ export class DiagramPanels implements vscode.Disposable {
     }
   }
 
-  // unseed empties a document again when the package it was seeded with is still all it holds.
-  private async unseed(document: vscode.Uri, seed: string): Promise<void> {
+  // unseed gives a document its text back when the package it was seeded with is still all it holds.
+  private async unseed(document: vscode.Uri, seed: { text: string; replaced: string }): Promise<void> {
     const text = await vscode.workspace.openTextDocument(document);
-    if (text.getText() !== seed) {
+    // The document writes the seed with its own line ends.
+    if (text.getText().replace(/\r\n/g, "\n") !== seed.text) {
       return;
     }
-    const emptied = new vscode.WorkspaceEdit();
-    emptied.delete(document, new vscode.Range(new vscode.Position(0, 0), text.positionAt(seed.length)));
-    await vscode.workspace.applyEdit(emptied);
+    const restored = new vscode.WorkspaceEdit();
+    restored.replace(document, new vscode.Range(new vscode.Position(0, 0), text.positionAt(text.getText().length)), seed.replaced);
+    await vscode.workspace.applyEdit(restored);
   }
 
   // drawnView is the view a page that records none is drawn into: the document's one drawable view, the user's
   // pick among several, or the view of the package an empty document is seeded with. Undefined when there is none.
-  private async drawnView(client: LanguageClient, document: vscode.Uri, file: string): Promise<{ view: string; seed?: string } | undefined> {
+  private async drawnView(client: LanguageClient, document: vscode.Uri, file: string): Promise<{ view: string; seed?: { text: string; replaced: string } } | undefined> {
     const { declared, failed } = await listViews(client, document.toString(), this.output);
     if (failed) {
       return undefined;
@@ -738,9 +739,9 @@ export class DiagramPanels implements vscode.Disposable {
     if (name === undefined) {
       return undefined;
     }
-    const seed = seedModel(name.trim());
+    const seed = { text: seedModel(name.trim()), replaced: text.getText() };
     const seeding = new vscode.WorkspaceEdit();
-    seeding.replace(document, new vscode.Range(new vscode.Position(0, 0), text.positionAt(text.getText().length)), seed);
+    seeding.replace(document, new vscode.Range(new vscode.Position(0, 0), text.positionAt(seed.replaced.length)), seed.text);
     return (await vscode.workspace.applyEdit(seeding)) ? { view: seededView(name.trim()), seed } : undefined;
   }
 
