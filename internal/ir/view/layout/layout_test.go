@@ -46,11 +46,44 @@ func TestGraphDOT(t *testing.T) {
 	}
 }
 
-// dot's answer is read back as whole pixels from the top-left corner: a
-// node's centre and inches become a box, a cluster's bb its container's box,
-// and the anchor point inside a cluster is not a box of its own.
+// A container with a sibling stands in an unseen cluster whose margin is half its Room, the
+// distance dot keeps on each side of that cluster's border; one alone among its siblings has none.
+func TestGraphDOTKeepsRoomRoundAContainerWithSiblings(t *testing.T) {
+	g := Graph{Gap: 72, Pad: 16, Room: 48,
+		Nodes: []Node{{ID: "all", Width: 100, Height: 42, Children: []Node{
+			{ID: "site", Width: 100, Height: 42, Children: []Node{{ID: "s", Width: 72, Height: 36}}},
+			{ID: "lone", Width: 72, Height: 36},
+		}}},
+	}
+	want := `digraph layout {
+  graph [splines=none, nodesep=1, ranksep=1];
+  node [shape=box, fixedsize=true, label=""];
+  subgraph "cluster_all" {
+    label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0"><tr><td fixedsize="true" width="100" height="42"></td></tr></table>>;
+    margin=16;
+    subgraph "clusterroom_site" {
+      label="";
+      margin=24;
+      subgraph "cluster_site" {
+        label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0"><tr><td fixedsize="true" width="100" height="42"></td></tr></table>>;
+        margin=16;
+        "s" [width=1, height=0.5];
+      }
+    }
+    "lone" [width=1, height=0.5];
+  }
+}
+`
+	if got := g.dot(); got != want {
+		t.Errorf("dot():\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// dot's answer is read back as whole pixels from the top-left corner: a node's centre and inches become a box, a
+// cluster's bb its container's box; the anchor point inside a cluster and the room round one are no boxes.
 func TestParse(t *testing.T) {
 	answer := `{"name": "layout", "bb": "0,0,210,244.55", "objects": [
+	  {"name": "clusterroom_site", "bb": "0,0,210,244.55"},
 	  {"name": "cluster_site", "bb": "8,8,202,236.55"},
 	  {"name": "site", "pos": "24,132", "width": "0.01", "height": "0.01"},
 	  {"name": "s", "pos": "114,132", "width": "2", "height": "0.8"},

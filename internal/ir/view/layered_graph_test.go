@@ -44,6 +44,8 @@ func TestLayeredGraphNestsAndRanksLikeARendering(t *testing.T) {
 		Direction: "LR",
 		Gap:       40,
 		Pad:       16,
+		// A container keeps the gap from a sibling beside it too.
+		Room: 40,
 		Nodes: []layout.Node{
 			{ID: "box", Width: 120, Height: 30, Children: []layout.Node{
 				{ID: "first", Width: 80, Height: 40},
@@ -188,5 +190,51 @@ func TestLayeredGraphPlacesWithGraphviz(t *testing.T) {
 	}
 	if far.X < box.X+box.Width {
 		t.Errorf("far %+v overlaps the container %+v", far, box)
+	}
+}
+
+// A box ranked beside a container is a gap from its border, as from any sibling: dot alone
+// leaves a pad there, too little for a drawing to route an edge between the two.
+func TestLayeredGraphKeepsAGapBetweenAContainerAndTheBoxBesideIt(t *testing.T) {
+	g := LayeredGraph{
+		Direction: DirectionLeftRight,
+		Gap:       48,
+		Pad:       16,
+		Nodes: []LayeredNode{
+			{ID: "all", Width: 100, Height: 50},
+			{ID: "box", Parent: "all", Width: 100, Height: 50},
+			{ID: "in", Parent: "box", Width: 100, Height: 50},
+			{ID: "out", Parent: "box", Width: 100, Height: 50},
+			{ID: "above", Parent: "all", Width: 100, Height: 50},
+			{ID: "below", Parent: "all", Width: 100, Height: 50},
+		},
+		Edges: []LayeredEdge{{From: "in", To: "out"}, {From: "box", To: "above"}, {From: "box", To: "below"}},
+	}
+	laid, err := g.Graph()
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, err := layout.Locate()
+	if err != nil {
+		t.Skipf("%v; the placement is unchecked", err)
+	}
+	boxes, err := layout.PlaceContext(context.Background(), path, laid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	box := boxes["box"]
+	beside := 0
+	for _, id := range []string{"above", "below"} {
+		other := boxes[id]
+		if other.X+other.Width <= box.X || other.X >= box.X+box.Width {
+			continue
+		}
+		beside++
+		if other.Y+other.Height+g.Gap > box.Y && box.Y+box.Height+g.Gap > other.Y {
+			t.Errorf("%s %+v is less than a gap of %v from the container %+v", id, other, g.Gap, box)
+		}
+	}
+	if beside == 0 {
+		t.Errorf("neither box is ranked beside the container %+v: %+v", box, boxes)
 	}
 }

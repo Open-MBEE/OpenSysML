@@ -99,7 +99,7 @@ func (g LayeredGraph) Graph() (layout.Graph, error) {
 	for _, edge := range g.Edges {
 		drawing.Edges = append(drawing.Edges, Edge{From: edge.From, To: edge.To})
 	}
-	out := layout.Graph{Direction: string(g.Direction), Gap: g.Gap, RankGap: g.RankGap, Pad: g.Pad, Edges: drawing.layeredEdges()}
+	out := layout.Graph{Direction: string(g.Direction), Gap: g.Gap, RankGap: g.RankGap, Pad: g.Pad, Room: g.Gap, Edges: drawing.layeredEdges()}
 	out.Edges = append(out.Edges, drawing.wrapLinks(out.Edges)...)
 	var sized func(node *Node) layout.Node
 	sized = func(node *Node) layout.Node {

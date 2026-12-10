@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import path from "node:path";
 import { test } from "node:test";
 
 import type { LayoutBox, LayoutParams, RenderEdge, RenderNode, RenderPoint, RenderResult } from "../protocol";
 import { AUTO_LAYOUT_LIMIT, autoLayout, GRAPHVIZ_GAP, GRAPHVIZ_RANK_GAP, type AutoLayout, type PlaceBoxes } from "./autolayout";
+import { loadAvoid } from "./avoid";
 import { GAP, glyphSize, labelSize, layoutCanvas, MARGIN, PORT_SIZE, movedNode, nodeExtent, overridesOf, portFace, type Box } from "./layout";
 
 const origin = { uri: "file:///m.sysml", range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }, digest: "d0" };
@@ -651,4 +653,45 @@ test("a rendering Graphviz placed draws its edges routed round the boxes and its
   const b = canvas.nodes.get("b")!;
   assert.ok(b.box.y >= a.box.y + a.box.height + 100, "b is drawn below a, where the layout put it");
   assert.equal(a.ports[0].side, "south");
+});
+
+// The server's Graphviz keeps a box ranked beside a container GRAPHVIZ_GAP from its border. That is the
+// room the router needs between two facing pins: with a pad alone it finds none clear of the container, or none at all.
+test("an edge between facing pins of a container and the box Graphviz puts beside it is routed between them", async () => {
+  await loadAvoid(path.resolve("node_modules/libavoid-js/dist/libavoid.wasm"));
+  const result = rendering(
+    [
+      node("all", "All", { kind: "part def" }),
+      node("box", "box", { parent: "all" }),
+      node("bus", "bus", { kind: "port", parent: "box" }),
+      node("in", "in", { parent: "box" }),
+      node("above", "above", { parent: "all" }),
+      node("cmd", "cmd", { kind: "port", parent: "above" }),
+    ],
+    [edge("bus", "cmd")],
+    { kind: "interconnection" },
+  );
+  const beside: PlaceBoxes = async (graph) => {
+    const size = (id: string): { width: number; height: number } => graph.nodes.find((sent) => sent.id === id)!;
+    // The box stands off to the side of the container's pin, so the edge runs along the channel between them.
+    const above = { x: 220, y: 100, ...size("above") };
+    const box = { x: 16, y: above.y + above.height + graph.gap, width: 300, height: 200 };
+    return {
+      all: { x: 0, y: 0, width: box.width + 32, height: box.y + box.height + 16 },
+      above,
+      box,
+      in: { x: box.x + 16, y: box.y + 100, ...size("in") },
+    };
+  };
+  const laid = await autoLayout(result, { place: beside });
+  assert.ok(laid);
+  const canvas = layoutCanvas(result, {}, laid);
+  const [wire] = canvas.edges;
+  assert.equal(wire.rerouted, true, "the router finds the edge a route");
+  const [box, above] = [canvas.nodes.get("box")!.box, canvas.nodes.get("above")!.box];
+  assert.equal(box.y - (above.y + above.height), GRAPHVIZ_GAP);
+  assert.ok(orthogonal(wire.points), "the route turns at right angles");
+  for (const point of wire.points) {
+    assert.ok(point.y >= above.y + above.height - PORT_SIZE && point.y <= box.y + PORT_SIZE, "the route stays between the two boxes");
+  }
 });
