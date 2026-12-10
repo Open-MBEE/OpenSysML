@@ -141,7 +141,8 @@ func (m *Model) withoutRedundant(sym *symbols.Symbol, candidates, declared []*sy
 	var out []*symbols.Symbol
 	for i, general := range candidates {
 		subsumes := func(other *symbols.Symbol) bool {
-			return other != nil && other != sym && (symbols.SameElement(other, general) || m.Conforms(other, general) ||
+			return other != nil && other != sym && (symbols.SameElement(other, general) ||
+				m.specializesByReference(other, general, map[*symbols.Symbol]bool{}) ||
 				m.subsetsByPosition(other, general))
 		}
 		// A general that reaches sym again is in a cycle with it and makes nothing redundant:

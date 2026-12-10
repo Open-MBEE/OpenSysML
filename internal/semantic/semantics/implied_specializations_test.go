@@ -115,6 +115,7 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 		part bs : A[*] :> Parts::parts;
 		metadata def marked :> Metaobjects::SemanticMetadata { :>> baseType = bs meta SysML::Usage; }
 		#marked part m1 : A; part def Host { #marked part m2 : A; }
+		ref generic ::> top; part viaReferences ::> generic;
 	}`)
 	idx := m.resolver.Index()
 	for _, tc := range []struct {
@@ -150,6 +151,8 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 		{"P::m1", []string{"P::bs"}},
 		{"P::Host::m2", []string{"P::bs", "Items::Item::subparts"}},
 		{"P::J", []string{"Occurrences::Life"}},
+		// A referenced feature reaches the kind's base through the feature it references in turn.
+		{"P::viaReferences", nil},
 	} {
 		sym := auditLibraryBases(t, root, tc.path)
 		var got []string
@@ -164,7 +167,7 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 			if !slices.Contains(m.ImpliedSpecializations(sym), general) && !slices.ContainsFunc(m.DirectSupertypes(sym), func(other *symbols.Symbol) bool {
 				return other != general && m.Conforms(other, general)
 			}) && !slices.ContainsFunc(m.ImpliedSpecializations(sym), func(other *symbols.Symbol) bool { return m.Conforms(other, general) }) &&
-				!m.Conforms(m.ReferencedFeature(sym), general) {
+				!m.specializesByReference(m.ReferencedFeature(sym), general, map[*symbols.Symbol]bool{}) {
 				t.Errorf("%s: %s is left out and no other general reaches it", tc.path, idx.GetFQN(general))
 			}
 		}
