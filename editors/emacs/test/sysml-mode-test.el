@@ -631,6 +631,13 @@ part p;
       (should (equal (sysml-test--filled-in mode text
                                             (1+ (cl-count ?\n text)) 30 'full)
                      text)))
+    ;; Blanks after the marker are part of the same line, which is the last.
+    (dolist (text '("// " "//\t" "/// " "  //  " "part p;\n// " "// one two three\n// "
+                    "part p; // " "/* c */ // "))
+      (dolist (justify '(nil full))
+        (should (equal (sysml-test--filled-in mode text
+                                              (1+ (cl-count ?\n text)) 30 justify)
+                       text))))
     ;; The paragraph above it is still filled from its own lines.
     (should (equal (sysml-test--filled-in mode "// one two three four five six seven\n//" 1 20)
                    "// one two three\n// four five six\n// seven\n//"))))

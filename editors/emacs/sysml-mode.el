@@ -695,7 +695,8 @@ for `fill-paragraph'."
     (goto-char opener)
     (skip-chars-forward "/")
     (if (looking-at-p "[ \t]*$")
-        (when (and (zerop (forward-line)) (sysml--line-note-line-p))
+        ;; `forward-line' counts the blanks that end the buffer as a line.
+        (when (and (zerop (forward-line)) (bolp) (sysml--line-note-line-p))
           (back-to-indentation)
           (sysml--fill-line-notes (point) justify))
       (setq opener (sysml--line-note-paragraph-opener opener))
