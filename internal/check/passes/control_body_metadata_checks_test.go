@@ -106,3 +106,38 @@ func TestMetadataChecksReachBareControlNodes(t *testing.T) {
 		}
 	}
 }
+
+// The body of an action usage written as a statement (`exit action leave assign x := 1 { @M; }`)
+// is that usage's, so its annotations are judged on the usage and never on the statement it owns.
+func TestMetadataChecksJudgeStatementBodyOnItsUsage(t *testing.T) {
+	statements := []struct{ name, statement string }{
+		{"assign", "assign x := 1"},
+		{"assign of a feature chain", "assign x := x + 1"},
+	}
+	usages := []struct{ name, metaclass, open string }{
+		{"perform", "PerformActionUsage", "action def C { attribute x : Integer; perform action w"},
+		{"entry", "PerformActionUsage", "state s { attribute x : Integer; entry action w"},
+		{"do", "PerformActionUsage", "state s { attribute x : Integer; do action w"},
+		{"exit", "PerformActionUsage", "state s { attribute x : Integer; exit action w"},
+	}
+	for _, u := range usages {
+		for _, s := range statements {
+			check := func(name, annotation string, want int) {
+				t.Run(u.name+"/"+s.name+"/"+name, func(t *testing.T) {
+					src := fmt.Sprintf(`package P {
+	private import ScalarValues::*;
+	metadata def Own { :>> annotatedElement : SysML::%s; }
+	metadata def OnlyParts { :>> annotatedElement : SysML::PartUsage; }
+	%s %s { %s; } }
+}`, u.metaclass, u.open, s.statement, annotation)
+					all := metadataDiagsNamed(t, "statement-body-metadata.sysml", src)
+					if found := findingsWithCode(all, "metadata-annotated-element"); len(all) != want || len(found) != want {
+						t.Errorf("want %d metadata-annotated-element on %s, got %v", want, annotation, all)
+					}
+				})
+			}
+			check("annotation restricted to the usage's metaclass", "@Own", 0)
+			check("annotation that may not annotate the usage", "@OnlyParts", 1)
+		}
+	}
+}
