@@ -2150,7 +2150,7 @@ the same release data.
 
 ```bash
 $ sysml -reference-releases
-release 2026-09.1 (metamodel 20250201, commit d81b2ad5016f2e2d3d4364b3d06d01d8bb12a896, bundled) of https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation
+release 2026-10 (metamodel 20250201, commit 82d26f18a72569263f1971e1156c0f5f100e0b05, bundled) of https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation
 other releases: off; set OPENSYSML_REFERENCE_REMOTE=1 in the environment to fetch one by its tag
 
 $ sysml -reference-lookup PartUsage              # a metaclass, its own and inherited properties

@@ -255,7 +255,7 @@ nor double-counted as two independent disagreements.
 
 ---
 
-## Results (pilot `2026-09.1`, 954 files)
+## Results (pilot `2026-10`, 954 files)
 
 | Root | Files | Fully agreeing | Ours | Pilot | Agreed | Severity-only | Only ours | Only pilot |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -265,9 +265,9 @@ nor double-counted as two independent disagreements.
 | `examples/pilot-corpora/kerml-examples` | 58 | 55 | 12 | 0 | 0 | 0 | 12 | 0 |
 | `examples/spec-examples` | 511 | 152 | 1091 | 3391 | 1042 | 4 | 45 | 2345 |
 | `tests/testdata` | 44 | 30 | 88 | 113 | 73 | 4 | 11 | 36 |
-| `examples` | 82 | 70 | 38 | 93 | 4 | 0 | 34 | 89 |
+| `examples` | 82 | 70 | 38 | 96 | 4 | 0 | 34 | 92 |
 | `tools/referee/diff/testdata` (probes) | 4 | 1 | 6 | 0 | 0 | 0 | 6 | 0 |
-| **Total** | **954** | **554** | **1273** | **3597** | **1119** | **8** | **146** | **2470** |
+| **Total** | **954** | **554** | **1273** | **3600** | **1119** | **8** | **146** | **2473** |
 
 **Read the `only ours` total by root, never as one number.** Step 2 removes nine resolver false
 positives from the reference's **own** corpora: `pilot-examples` 16 → **7** and
@@ -317,12 +317,39 @@ Per category, the only-ours totals are: `training` 1 `multiplicity`; `pilot-exam
 1 `unresolved-reference`, 2 `multiplicity`; `examples` 29
 `unmapped`, 2 `kind-mismatch`, 2 `multiplicity`, 1 `unresolved-reference`; `probes` 6 `unmapped`; `spec-examples` 5 `syntax`,
 39 `unresolved-reference`, 1 `unmapped`. Only-pilot: `testdata` 14 `kind-mismatch`, 17 `unmapped`,
-3 `syntax`, 2 `unresolved-reference`; `examples` 24 `unmapped`, 65 `kind-mismatch`; `spec-examples` 1359 `unmapped`,
+3 `syntax`, 2 `unresolved-reference`; `examples` 27 `unmapped`, 65 `kind-mismatch`; `spec-examples` 1359 `unmapped`,
 584 `kind-mismatch`, 196 `syntax`, 152 `unresolved-reference`, 50 `multiplicity`, 4 `units`.
 
 The `spec-examples` figures are dominated by fragments: the specification's examples leave
 cross-example names undeclared, and the pilot's typing and EMF cascade follows each one; every
 file is adjudicated in [spec-examples.md](spec-examples.md).
+
+### Release `2026-10` round
+
+The pin moved from `2026-09.1` (`0.63.1`) to `2026-10` (`0.64.0`). The corpora, the metamodel and
+the specification PDFs are byte-identical between the two tags, and the library differs only in its
+project version stamps (`20260901` → `20261001`), so the 954 files are the same files; the
+`spec-examples` input digest moves only because each fixture's header names the release.
+
+The pilot's movement is three warnings on one file, `examples/hdbk1009-demo/hdbk1009-demo.sysml`
+lines 167–169, all only-pilot: `Duplicate of inherited member name 'verifyMethod' from
+VVRequirement`, and the same for `successCriteria` and `closureStatus`. Each line is a redefinition
+(`:>> verifyMethod = …;`) in the body of `#verificationRequirement requirement <'ver-1'> rangeTest`,
+whose type `HDBK1009::VerificationRequirement` the semantic metadata keyword supplies. Each
+redefines the attribute the warning names, which is what a redefinition is for, and the pilot
+itself draws no such warning for the same body under the explicit typing
+`requirement rangeTest : VerificationRequirement`, nor did it at `2026-09.1` for the keyword form.
+The warning therefore comes with `0.64.0`'s handling of a usage typed by a semantic metadata
+keyword rather than from the model; which of that release's changes introduces it was not
+isolated. We stay silent on those lines, and no other file's entry moves.
+
+| Count | Before | Now |
+|---|---:|---:|
+| files | 954 | **954** |
+| overall: fully agreeing | 554 | **554** |
+| only pilot | 2470 | **2473** |
+| pilot diagnostics | 3597 | **3600** |
+| `examples`: only pilot | 89 | **92** |
 
 ### Collection specification-typing round
 
@@ -1247,8 +1274,8 @@ cascades through the rest of the file. The movement is entirely one file,
 
 | Count | Before the initializer rewrite | Now |
 |---|---:|---:|
-| only pilot | 82 | **2470** |
-| pilot diagnostics | 123 | **3597** |
+| only pilot | 82 | **2473** |
+| pilot diagnostics | 123 | **3600** |
 | severity-only | 9 | **8** |
 
 The rewrite itself took only-pilot to 61 and pilot diagnostics to 101; the `Now` column states
@@ -1494,13 +1521,13 @@ overall count 2451 → **2458**, with no movement in any other root or column.
 | Count | Now |
 |---|---:|
 | overall: fully agreeing / only ours / our diagnostics | **554 / 146 / 1273** |
-| only pilot | **2470** |
-| pilot diagnostics | **3597** |
+| only pilot | **2473** |
+| pilot diagnostics | **3600** |
 | severity-only | **8** |
 | unmapped, our side | **88** |
 | kerml-examples: only ours | **12** |
 | pilot-examples: only ours | **34** |
-| examples: only pilot | **89** |
+| examples: only pilot | **92** |
 
 The KerML root is now the *cleanest* of the three OMG roots in proportion: **9** only-ours against 6
 only-pilot, with 56 of 58 files fully agreeing (439 / 6 and 10 / 58 when the root was added, and
@@ -3300,7 +3327,7 @@ about parsing and static checking on these corpora, not about behavioral conform
 ## Re-running and diffing
 
 ```sh
-./scripts/download-training-examples.sh   # the OMG training corpus (pinned 2026-09.1)
+./scripts/download-training-examples.sh   # the OMG training corpus (pinned 2026-10)
 ./scripts/download-pilot-corpora.sh       # the other OMG corpora, same pin
 ./scripts/download-pilot-validator.sh     # the pilot validator (pinned wrapper, built at the same pin)
 ./scripts/download-pilot-kerml-validator.sh  # the KerML oracle, same pin
