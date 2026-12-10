@@ -3,12 +3,12 @@
   "file": "sysml/8.4.13.4/1.sysml",
   "summary": {
     "oursRefused": true,
-    "pilotLibraryElements": 0,
+    "pilotLibraryElements": 12,
     "elements": {
       "matched": 0,
       "oursOnly": 0,
-      "pilotOnly": 76,
-      "pilotOnlyImplied": 0,
+      "pilotOnly": 137,
+      "pilotOnlyImplied": 56,
       "typeMismatch": 0
     },
     "properties": {
@@ -28,7 +28,7 @@
     },
     "ambiguousKeys": {
       "ours": 0,
-      "pilot": 10
+      "pilot": 16
     },
     "unkeyableElements": {
       "ours": 0,
