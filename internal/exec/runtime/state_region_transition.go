@@ -14,7 +14,7 @@ func (e *StateExecutor) regionContains(region *ast.StateRegion, state *ast.State
 		return false
 	}
 	for _, ancestor := range e.getParentChain(state) {
-		if e.graph.RegionOf[ancestor] == region {
+		if e.regionOf(ancestor) == region {
 			return true
 		}
 	}
@@ -24,10 +24,10 @@ func (e *StateExecutor) regionContains(region *ast.StateRegion, state *ast.State
 // declaringRegion returns the region a state belongs to, which for a graph-only
 // region owner is the region it stands for.
 func (e *StateExecutor) declaringRegion(state *ast.StateNode) *ast.StateRegion {
-	if region := e.graph.RegionOf[state]; region != nil {
+	if region := e.regionOf(state); region != nil {
 		return region
 	}
-	return e.graph.HiddenRegionOf[state]
+	return e.hiddenRegion(state)
 }
 
 // branchesTo names, for every orthogonal region on the path from `from` down to
@@ -55,7 +55,7 @@ func (e *StateExecutor) entryPlan(lca, target *ast.StateNode) (*ast.StateNode, m
 	chain := e.descendantChain(lca, target)
 	for i := 0; i+1 < len(chain); i++ {
 		region := e.declaringRegion(chain[i+1])
-		if region != nil && e.graph.RegionOwner[region] == chain[i] {
+		if region != nil && e.regionOwner(region) == chain[i] {
 			return chain[i], e.branchesTo(chain[i], target)
 		}
 	}
@@ -96,8 +96,8 @@ func (e *StateExecutor) enterToward(lca, target *ast.StateNode, branches map[*as
 // active orthogonal region, recursively — which are the states whose outgoing
 // transitions have to be scheduled after entering it.
 func (e *StateExecutor) activeLeavesBelow(state *ast.StateNode) []*ast.StateNode {
-	regions, composite := e.graph.CompositeStates[state]
-	if !composite {
+	regions := e.regionsOf(state)
+	if len(regions) == 0 {
 		return []*ast.StateNode{state}
 	}
 	leaves := make([]*ast.StateNode, 0, len(regions))
@@ -204,7 +204,7 @@ func (e *StateExecutor) concurrentRegionsFor(region *ast.StateRegion, target *as
 		if sibling := e.siblingRegionContaining(current, target); sibling != nil {
 			return current, sibling
 		}
-		owner := e.graph.RegionOwner[current]
+		owner := e.regionOwner(current)
 		if owner == nil {
 			return nil, nil
 		}
@@ -216,8 +216,8 @@ func (e *StateExecutor) concurrentRegionsFor(region *ast.StateRegion, target *as
 // enclosingRegion returns the region state is declared in, or the one declaring
 // its nearest ancestor when state is a substate, and nil when neither is in one.
 func (e *StateExecutor) enclosingRegion(state *ast.StateNode) *ast.StateRegion {
-	for current := state; current != nil; current = e.graph.ParentState[current] {
-		if region := e.graph.RegionOf[current]; region != nil {
+	for current := state; current != nil; current = e.parentOf(current) {
+		if region := e.regionOf(current); region != nil {
 			return region
 		}
 	}
@@ -226,7 +226,7 @@ func (e *StateExecutor) enclosingRegion(state *ast.StateNode) *ast.StateRegion {
 
 // isBelowOrEqual reports whether state is ancestor itself or nested below it.
 func (e *StateExecutor) isBelowOrEqual(state, ancestor *ast.StateNode) bool {
-	for current := state; current != nil; current = e.graph.ParentState[current] {
+	for current := state; current != nil; current = e.parentOf(current) {
 		if current == ancestor {
 			return true
 		}
@@ -238,9 +238,9 @@ func (e *StateExecutor) isBelowOrEqual(state, ancestor *ast.StateNode) bool {
 // the same composite state's regions, or another of the machine's own — that
 // contains state, and nil when state lies outside that region set.
 func (e *StateExecutor) siblingRegionContaining(region *ast.StateRegion, state *ast.StateNode) *ast.StateRegion {
-	siblings := e.graph.TopRegions
-	if owner := e.graph.RegionOwner[region]; owner != nil {
-		siblings = e.graph.CompositeStates[owner]
+	siblings := e.topRegions()
+	if owner := e.regionOwner(region); owner != nil {
+		siblings = e.regionsOf(owner)
 	}
 	for _, sibling := range siblings {
 		if sibling != region && e.regionContains(sibling, state) {
@@ -269,8 +269,8 @@ func (e *StateExecutor) innermostActiveRegion(region *ast.StateRegion, target *a
 // regionUnder returns the orthogonal region of state that contains target, and
 // nil when target is not below one of state's own regions.
 func (e *StateExecutor) regionUnder(state, target *ast.StateNode) *ast.StateRegion {
-	for current := target; current != nil; current = e.graph.ParentState[current] {
-		if e.graph.ParentState[current] == state {
+	for current := target; current != nil; current = e.parentOf(current) {
+		if e.parentOf(current) == state {
 			return e.declaringRegion(current)
 		}
 	}
@@ -355,10 +355,10 @@ func (e *StateExecutor) moveBetweenRegions(
 func (e *StateExecutor) regionKeep(targetRegion *ast.StateRegion, trans *lower.Transition, target *ast.StateNode) *ast.StateNode {
 	keep := e.getLCA(e.regionActiveState(targetRegion), target)
 	if declared, isState := trans.Source.(*ast.StateNode); isState && e.encloses(declared, target) {
-		keep = e.graph.ParentState[declared]
+		keep = e.parentOf(declared)
 	}
 	if !e.regionKeeps(targetRegion, keep) {
-		keep = e.graph.RegionOwner[targetRegion]
+		keep = e.regionOwner(targetRegion)
 	}
 	return keep
 }
@@ -369,7 +369,7 @@ func (e *StateExecutor) regionKeeps(region *ast.StateRegion, state *ast.StateNod
 	if state == nil {
 		return false
 	}
-	return e.regionContains(region, state) || e.graph.RegionState[region] == state
+	return e.regionContains(region, state) || e.regionState(region) == state
 }
 
 // regionExitPath lists the states exitRegionTo exits, innermost first: region's
@@ -409,7 +409,7 @@ func (e *StateExecutor) exitRegionTo(region *ast.StateRegion, stop *ast.StateNod
 // for history, before the target is entered.
 func (e *StateExecutor) leaveRegion(region *ast.StateRegion, trans *lower.Transition, effects []routeEffect, target *ast.StateNode) error {
 	source := e.regionActiveState(region)
-	owner := e.graph.RegionOwner[region]
+	owner := e.regionOwner(region)
 	if owner == nil {
 		return e.leaveTopRegions(trans, effects, source, target)
 	}
@@ -471,14 +471,14 @@ func (e *StateExecutor) exitRegionOwnerTo(owner, lca *ast.StateNode) error {
 // all of them — is then entered as the machine's single active state.
 func (e *StateExecutor) leaveTopRegions(trans *lower.Transition, effects []routeEffect, source, target *ast.StateNode) error {
 	var units []unit
-	for _, region := range e.graph.TopRegions {
+	for _, region := range e.topRegions() {
 		active, ok := e.regionActive(region)
 		if !ok {
 			continue
 		}
 		e.deactivateRegion(region)
 		leaving := make([]*ast.StateNode, 0)
-		for current := active; current != nil; current = e.graph.ParentState[current] {
+		for current := active; current != nil; current = e.parentOf(current) {
 			leaving = append(leaving, current)
 		}
 		units = append(units, unit{run: func() error { return e.exitStates(leaving) }, footprint: e.exitFootprint(leaving)})
@@ -558,13 +558,13 @@ func (e *StateExecutor) recordTransitionTrace(trans *lower.Transition, source, t
 // must not depend on map iteration order.
 func (e *StateExecutor) orderedActiveRegions() []*ast.StateRegion {
 	regions := make([]*ast.StateRegion, 0, len(e.activeConfig.regionStates))
-	for _, region := range e.graph.TopRegions {
+	for _, region := range e.topRegions() {
 		if e.regionIsActive(region) {
 			regions = append(regions, region)
 		}
 	}
-	for _, state := range e.graph.States {
-		for _, region := range e.graph.CompositeStates[state] {
+	for _, state := range e.stateDecls(e.graph.StateIDs()) {
+		for _, region := range e.regionsOf(state) {
 			if e.regionIsActive(region) {
 				regions = append(regions, region)
 			}

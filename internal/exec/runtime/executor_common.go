@@ -55,7 +55,7 @@ type Token struct {
 // where the path no longer depends on which branch was taken.
 type tokenControl struct {
 	by   []int64
-	ends map[ast.Node]bool
+	ends map[NodeRef]bool
 }
 
 // unionControl is the controls of two paths that meet: a decision both passed,
@@ -82,7 +82,7 @@ func (t Token) controlSerials() []int64 {
 }
 
 // underControl is the token with its path standing on one more decision.
-func (t *Token) underControl(by []int64, ends map[ast.Node]bool) {
+func (t *Token) underControl(by []int64, ends map[NodeRef]bool) {
 	if len(by) == 0 {
 		return
 	}
@@ -112,9 +112,8 @@ func (t *Token) travel(edge lower.ActionEdge, sweep uint64) {
 	t.Location = NodeRef{Graph: t.Location.Graph, ID: edge.TargetID}
 	t.Via = edge
 	t.moved = sweep
-	at := t.Location.Node()
-	if slices.ContainsFunc(t.control, func(c tokenControl) bool { return c.ends[at] }) {
-		t.control = slices.DeleteFunc(slices.Clone(t.control), func(c tokenControl) bool { return c.ends[at] })
+	if slices.ContainsFunc(t.control, func(c tokenControl) bool { return c.ends[t.Location] }) {
+		t.control = slices.DeleteFunc(slices.Clone(t.control), func(c tokenControl) bool { return c.ends[t.Location] })
 	}
 }
 
