@@ -1,7 +1,5 @@
-// The Go packages of the root module under internal/ and cmd/, each in the layer it
-// belongs to, and the layers each layer may import. tests/hygiene/layering_test.go
-// holds the import graph to this table; ../self_model_layers_test.go holds this
-// table to the module.
+// The only copy of the layer table: the layers, the layers each may import, and the layer of every Go
+// package under internal/ and cmd/ and of those they import from api/ and client/; tests/hygiene/layering_test.go reads it.
 package OpenSysMLLayers {
     private import ScalarValues::*;
 
@@ -146,9 +144,12 @@ package OpenSysMLLayers {
             part 'internal/workspace/selfcheck' : GoPackage;
         }
         part frontendLayer : Layer {
-            doc /* The REPL, LSP, gRPC, stdio and MCP transports and the commands under cmd/ that serve them. */
+            doc /* The REPL, LSP, gRPC, stdio and MCP transports, the commands under cmd/ that serve them, and the generated wire contract and Go client they import. */
             attribute :>> directory = "internal/frontend";
             attribute :>> mayImport = "syntax, semantic, ir, check, exec, translate, doc, workspace, frontend";
+            part 'api/proto' : GoPackage;
+            part 'api/proto/protoconnect' : GoPackage;
+            part 'client/opensysml' : GoPackage;
             part 'cmd/sysml' : GoPackage;
             part 'cmd/sysml-core' : GoPackage;
             part 'cmd/sysml-engine' : GoPackage;

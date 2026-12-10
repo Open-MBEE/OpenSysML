@@ -138,7 +138,7 @@ github.com/Open-MBEE/OpenSysML
 └── docs/                   # Documentation
 ```
 
-The layering test (`tests/hygiene/layering_test.go`) checks the directory order against `go list -f '{{.Imports}}'`:
+The layering test (`tests/hygiene/layering_test.go`) reads the layer table from the self-model (`examples/self-model/layers.sysml`, the only copy of it) and checks it against `go list -f '{{.Imports}}'`:
 
 | layer | may import |
 |---|---|
