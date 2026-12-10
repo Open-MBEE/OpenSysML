@@ -651,8 +651,9 @@ func doc() usage.Doc {
 					"under way was stopped and the external engines it started were "+
 					"ended with their children first. A command that has not ended "+
 					"5 seconds after the signal is left, and every engine still running "+
-					"is ended with its children. A second signal exits at once and "+
-					"leaves them running."),
+					"is ended with its children. On Windows a console close, a logoff "+
+					"or a shutdown, which arrive as SIGTERM, waits 2 seconds instead. "+
+					"A second signal exits at once and leaves them running."),
 			},
 		}, {
 			Title: "Output streams",

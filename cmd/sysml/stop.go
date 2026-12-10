@@ -32,11 +32,11 @@ func (st *stopper) hold(s *repl.Session) {
 	st.sessions = append(st.sessions, s)
 }
 
-// stopGrace is how long the first signal waits for the command under way to end.
+// stopGrace is how long a first SIGINT or SIGTERM waits for the command under way to end.
 const stopGrace = 5 * time.Second
 
 // onSignal stops the run at the first SIGINT or SIGTERM and exits once the command under way
-// has ended or stopGrace has passed, with every engine still running ended either way.
+// has ended or the signal's grace has passed, with every engine still running ended either way.
 func (st *stopper) onSignal() {
 	signals := make(chan os.Signal, 2)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
@@ -49,7 +49,7 @@ func (st *stopper) onSignal() {
 			analysis.EndEngines()
 			os.Exit(signalStatus(first))
 		}
-		time.AfterFunc(stopGrace, exit)
+		time.AfterFunc(graceFor(first), exit)
 		st.mu.Lock() // kept: a session made from here on is never used
 		for _, s := range st.sessions {
 			s.Halt()

@@ -1452,8 +1452,9 @@ but nothing of the model, none of its elements being mapped or approximated.
 SIGINT or SIGTERM ended the run, at a prompt too: the command under way was
 stopped and the external engines it started were ended with their children
 first. A command that has not ended 5 seconds after the signal is left, and
-every engine still running is ended with its children. A second signal exits
-at once and leaves them running.
+every engine still running is ended with its children. On Windows a console
+close, a logoff or a shutdown, which arrive as SIGTERM, waits 2 seconds
+instead. A second signal exits at once and leaves them running.
 .SH OUTPUT STREAMS
 What was asked for is reported on stdout and what went wrong on stderr,
 prefixed "sysml: " unless it locates a finding in the source.
