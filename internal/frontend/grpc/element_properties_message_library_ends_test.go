@@ -360,3 +360,33 @@ func TestElementPropertiesACalcParameterRedefinesTheParameterAtItsPositionInTheG
 		}
 	}
 }
+
+// An owned parameter that redefines none of a general's parameters stands for the one at its position, as a
+// calculation's does, so the general's parameter there is not inherited beside it.
+func TestElementPropertiesAMessageDoesNotInheritTheParameterItsOwnStandsFor(t *testing.T) {
+	r := parseForElementProperties(t, `package K {
+		item def Sig;
+		part def Sys {
+			part a; part b; part c;
+			message base of Sig from a to b;
+			message mid :> base { in event occurrence e1 :>> sourceEvent; }
+			message top :> mid { in event occurrence e2 :>> base::sourceEvent; }
+			message child :> top from b to c;
+		}
+		calc def C { in x; in y; return r; }
+		calc def D :> C { in xx :>> x; }
+		calc def E :> D { in x2 :>> C::x; }
+		calc def F :> E { in p; in q; return r2; }
+	}`)
+	r.implied = true
+	for id, want := range map[string]string{
+		"K__Sys__child_pend0": "K::Sys::top::e2",
+		"K__Sys__child_pend1": "K::Sys::base::targetEvent",
+		"K__F__p":             "K::E::x2",
+		"K__F__q":             "K::C::y",
+	} {
+		if got := impliedRedefinedFeatures(r, id); !slices.Equal(got, []string{want}) {
+			t.Errorf("%s redefines %v, want %s", id, got, want)
+		}
+	}
+}

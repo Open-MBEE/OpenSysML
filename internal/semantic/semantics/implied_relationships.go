@@ -172,6 +172,45 @@ func messageOwnedParameters(sym *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
+// claimedMessageParameters are the parameters of a general that the owned ones take the place of, which are
+// then not inherited: as for a behavior, each one an owned parameter restates and, for an owned parameter
+// restating none, the one at its own position with its direction.
+func (m *Model) claimedMessageParameters(owned, general []*symbols.Symbol) []*symbols.Symbol {
+	var claimed []*symbols.Symbol
+	for i, p := range owned {
+		restated := false
+		for _, g := range general {
+			if m.restatesParameter(p, g) {
+				claimed, restated = append(claimed, g), true
+			}
+		}
+		if !restated && i < len(general) && messageParameterDirection(p) == messageParameterDirection(general[i]) {
+			claimed = append(claimed, general[i])
+		}
+	}
+	return claimed
+}
+
+// restatesParameter reports whether p redefines the general's parameter g or a parameter g redefines too,
+// as an event written `:>> targetEvent` in a message does to the event its general message states.
+func (m *Model) restatesParameter(p, g *symbols.Symbol) bool {
+	if m.redefines(p, g) {
+		return true
+	}
+	redefined := m.AllRedefinedFeatures(g)
+	return slices.ContainsFunc(m.AllRedefinedFeatures(p), func(f *symbols.Symbol) bool { return slices.Contains(redefined, f) })
+}
+
+// messageParameterDirection is the direction of a parameter of a flow or message: in for an event its
+// `from` or `to` writes, the declared one otherwise.
+func messageParameterDirection(sym *symbols.Symbol) ast.FeatureDirection {
+	if _, ok := messageEventIndex(sym); ok {
+		return ast.DirIn
+	}
+	direction, _, _ := parameterDirectionOf(sym)
+	return direction
+}
+
 // messageParameters are the parameters of the flow or message sym, counted as those of any behavior or step
 // are (KerML 7.4.7.2): the ones it owns, in order, then those of each general that no owned one redefines; a
 // general's parameter redefining one an earlier general lent takes its place. Memoized.
@@ -203,8 +242,9 @@ func (m *Model) messageParameters(sym *symbols.Symbol) []*symbols.Symbol {
 	out := slices.Clone(owned)
 	for _, general := range m.messageGenerals(sym) {
 		parameters := m.messageParameters(general)
+		claimed := m.claimedMessageParameters(owned, parameters)
 		for _, parameter := range parameters {
-			if slices.Contains(out, parameter) || slices.ContainsFunc(out, func(p *symbols.Symbol) bool { return m.redefines(p, parameter) }) {
+			if slices.Contains(claimed, parameter) || slices.Contains(out, parameter) || slices.ContainsFunc(out, func(p *symbols.Symbol) bool { return m.redefines(p, parameter) }) {
 				continue
 			}
 			if i := slices.IndexFunc(out[len(owned):], func(p *symbols.Symbol) bool { return m.redefines(parameter, p) }); i >= 0 {
