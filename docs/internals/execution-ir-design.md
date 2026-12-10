@@ -546,7 +546,7 @@ regression in that step specifically, on top of the always-on gate.
 | 6a | Expression IR, first half: literals, `Ref`, `Chain`, `Op`, `Sequence`, `Index`, `Null`, `Infinity`; `lower.LowerExpr` resolves names once; `eval`/`compile` switch on `ExprKind` for these kinds and fall back to the tree for the rest; `Model.integerLiterals/realLiterals` dropped. | 20–30 | conformance, `testdata/compiled`, `TestGolden` (unchanged), pilot differential and Xpect (evaluation results), exact-rational tests | — |
 | 6b | Expression IR, second half, as four stacked pull requests (below): `Invoke` (`actionInvocation`, `messageArgs`, `invocationKey`), `Collect`, `Select`, `Construct`, `Body`, `Metadata`; the `ExpressionParser` seam returns a lowered table and `ExprID`; every expression payload gains an `ExprID` beside its tree field; the semantic-layer reads of a tree. | 30–40 each for 6b-1 and 6b-2; 6b-3 and 6b-4 not yet estimated | all of 6a plus `TestRuntimeRobustnessSendTarget`, `…PerformOnPart`, signal/accept conformance, REPL tests for the seam | `tests/hygiene/runtime_evaluator_test.go`: `eval.go` and `compile.go` do not import `syntax/ast` (6b-1); the package-wide edge waits for step 8 |
 | 7 | Consumers off the tree: `exec/smt` (`Flow`, `Encode` over `program.Action`), `exec/analysis/modelform`, `exec/solve`, `ir/view`, `doc/queryexec`, `frontend/lsp/debug.go`, `frontend/grpc/session.go`, `frontend/repl`, `tools/referee/{fuml,pssm}` use ids and `Provenance`. | 35–45 | SMT engine tests, analysis framework tests, view goldens, doc-query conformance, LSP debug tests, referee records, `tools` module tests | forbidden `exec/smt`, `exec/solve`, `exec/analysis/… → syntax/ast` |
-| 8 | Remove the AST fields from `ActionGraph`/`StateGraph`, rename to `program.Action`/`program.StateMachine` (type aliases first, then the move), delete the parallel maps from step 1, move the private inheritance maps into the builder. | measured below: 252 exported `lower` names read at 1,518 production sites, 1,208 of them in `exec/runtime`; four parts, 8a–8d | the whole gate; `go vet` for dead code; `tests/testutil/graphcmp` comparisons in `lower` tests updated to compare ids | forbidden `exec/runtime → syntax/ast` **added**, allowing only value types re-exported by `program`: until the graphs stop handing out tree nodes, 277 runtime signatures name `*ast.StateNode`, `*ast.StateRegion`, `*ast.Usage` or `*ast.PseudostateNode`, whatever the expressions do; forbidden `ir/program → syntax/ast` re-checked; `check/passes` may still import both |
+| 8 | Remove the AST fields from `ActionGraph`/`StateGraph`, rename to `program.Action`/`program.StateMachine` (type aliases first, then the move), delete the parallel maps from step 1, move the private inheritance maps into the builder. | measured below: 263 exported `lower` names read at 1,395 production sites, 1,208 of them in `exec/runtime`; four parts, 8a–8d | the whole gate; `go vet` for dead code; `tests/testutil/graphcmp` comparisons in `lower` tests updated to compare ids | forbidden `exec/runtime → syntax/ast` **added**, allowing only value types re-exported by `program`: until the graphs stop handing out tree nodes, 277 runtime signatures name `*ast.StateNode`, `*ast.StateRegion`, `*ast.Usage` or `*ast.PseudostateNode`, whatever the expressions do; forbidden `ir/program → syntax/ast` re-checked; `check/passes` may still import both |
 | 9 | Canonical form and `GraphID`: encoder, `TestCanonicalFormDeterministic` over the conformance corpus, `GraphID` on snapshots and held images with `ErrSnapshotGraphMismatch`. | 6–8 | new determinism test; `TestRuntimeRobustnessReplay`; snapshot goldens | — |
 | 10 | Workspace graph cache and re-anchoring: `graphEntry` keyed by `Origin.Path`, invalidated with the resolver's dependent set; LSP debug re-anchors breakpoints by `Origin.Path` after an edit and reports the unplaceable ones. | 8–12 | new workspace tests: edit an unrelated document → same `GraphID` and same pointer; edit the owner → new entry; LSP debug edit-during-session test | — |
 
@@ -657,9 +657,9 @@ step 8 deletes. The step is split into stacked pull requests:
   [open decision 9](#risks-and-open-decisions) leaves until after step 8.
 
 Step 8 was measured the same way before any field was removed, and is neither 40–60 files nor
-mechanical. 252 exported fields, functions and methods of `lower` name a tree type and are used
-outside it: at 1,208 sites in the production files of `exec/runtime` (242 more in its tests) and
-at 310 in every other package. 123 of the runtime's 212 production files import `syntax/ast`,
+mechanical. 263 exported fields, functions and methods of `lower` name a tree type and are used
+by production code outside it: at 1,208 sites in the production files of `exec/runtime` (242
+more in its tests) and at 187 in those of every other package (74 more in their tests). 123 of the runtime's 212 production files import `syntax/ast`,
 with 2,200 references to 182 of its names; 44 of the 123 import no `lower` at all. Of the 1,208
 sites, 582 are in the action half, and they read four different things: the structure of a flow
 (302: its nodes, successions, bodies, subflows, features, scopes and accepts, by node), an
@@ -684,11 +684,12 @@ record keeps for identity and diagnostics (93: `Node`, `Decl`), and tree value t
   graph-only owners, transitions, entry transitions, behaviors, attributes, scopes and the fork
   and join plans come through the 7a accessors and six added beside them (`TransitionList`,
   `ForkPlanOf`, `JoinPlanOf`, `TerminatePerforms`, `Terminating`, `EveryStateID`). Reads of a
-  table of `StateGraph` by declaration in the runtime's production files go from 234 to 34: 24
-  name the machine state itself and the rest are the conversions between a declaration and its
-  id in `state_ids.go`, which stay until the executor's own state is kept by id.
-  Measured again on 8b, 244 such names are used outside `lower` (242 of the 252, and 8a's
-  `NodeIDOf` and `DeclOf`), at 901 sites in the runtime's production files.
+  table of `StateGraph` by declaration in the runtime's production files go from 231 to 31: 24
+  name the machine state itself, one walks every entry transition for the footprint of their
+  effects, and six are the conversions between a declaration and its id in `state_ids.go`, which
+  stay until the executor's own state is kept by id.
+  Measured again on 8b, 236 such names are used by production code outside `lower`, at 901
+  sites in the runtime's production files.
   One behavior change rides 8b: the nodes that end a decision are keyed by flow and `NodeID`,
   no longer by declaration, so a node of a second performance of one definition does not end
   a decision made in the first, and a value written after both keeps its order-dependence mark.
