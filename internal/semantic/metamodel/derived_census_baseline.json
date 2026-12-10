@@ -9,7 +9,7 @@
       {
         "name": "pilot-json-exporter",
         "source": "scripts/pilot-json-exporter/ExportJSON.java",
-        "sourceDigest": "sha256:366acec8fd58c0df0f6d61cc123b31ef5477dce327e32f1144b52eea199b6178",
+        "sourceDigest": "sha256:01b77d8e7c4e6afa30440c316d47c3b24b713580db182722f667fbaf8518f688",
         "release": "2026-09.1 (jupyter-sysml-kernel 0.63.1)"
       }
     ],
@@ -78,7 +78,7 @@
   },
   "structure": "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)",
   "policy": [
-    "Implied relationships are a deliberate difference: the bridge exports without materializing the relationships the pilot implies (isImplied is false on every element it writes), while the semantic model synthesizes the ones it implies and the walk counts them as carriers; each root's implied count records how many, and no detector compares the two populations.",
+    "Implied relationships are carriers on both sides: the bridge materializes the relationships the pilot implies, with the features and memberships it holds for them, and the semantic model synthesizes the ones it implies; each root's implied counts record how many each side flags isImplied, and no detector compares the two populations.",
     "Library elements the pilot writes beside a file's own are not counted; our walk starts at each document root and never reaches them.",
     "The pilot writes an element in every file whose traversal reaches it; a root's elements are counted once by id.",
     "A property the pilot's payload leaves out is counted as not derived on its side; one it writes null or empty is counted as empty.",
@@ -92,11 +92,11 @@
       "rejected": 0,
       "elements": 11237,
       "implied": 6517,
-      "pilotElements": 11906,
-      "pilotImplied": 0,
-      "pilotDuplicates": 5797,
+      "pilotElements": 42880,
+      "pilotImplied": 18205,
+      "pilotDuplicates": 24532,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:73037f2361e612fb66483c57adf4f76bc53127efe6701e99c188fb01a1b9a70c"
+      "pilotRecords": "sha256:9f40020932f6d496f4138cca9c41365a91512ba08fd2c65c4c90f2857291ada6"
     },
     {
       "name": "pilot-examples",
@@ -105,11 +105,11 @@
       "rejected": 0,
       "elements": 39495,
       "implied": 23075,
-      "pilotElements": 40861,
-      "pilotImplied": 0,
-      "pilotDuplicates": 10940,
+      "pilotElements": 154950,
+      "pilotImplied": 66280,
+      "pilotDuplicates": 39018,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:373eef211b84a62fe4b72ba457d3a222e4fd1407916ddb2f100ec2a9d2c8c67f"
+      "pilotRecords": "sha256:40a9123868b4764e4546e2b8670e4390c06f31306c3aa9dc19e390ebdaa99fe7"
     },
     {
       "name": "pilot-validation",
@@ -118,11 +118,11 @@
       "rejected": 0,
       "elements": 13791,
       "implied": 8035,
-      "pilotElements": 14222,
-      "pilotImplied": 0,
-      "pilotDuplicates": 3066,
+      "pilotElements": 51635,
+      "pilotImplied": 21785,
+      "pilotDuplicates": 8576,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:cb667da279423aa90a88c0cf80276a3ec331b4409f3f92235394eca067d0f16c"
+      "pilotRecords": "sha256:f46aeeabd4ce8b08917fa549f842829f363bdb01a2ba31983111dc9ec863557f"
     },
     {
       "name": "kerml-examples",
@@ -131,11 +131,11 @@
       "rejected": 0,
       "elements": 8359,
       "implied": 5081,
-      "pilotElements": 8762,
-      "pilotImplied": 0,
-      "pilotDuplicates": 1105,
+      "pilotElements": 23090,
+      "pilotImplied": 9385,
+      "pilotDuplicates": 2593,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:68b38a5814965e19d1b2027d03ccb483b00bc33a21d5c214d36026a84db3daa8"
+      "pilotRecords": "sha256:e67cd8c2c63cbf7b51b843b5f76d6458febc4550c4cda477b7ebf114c1a38413"
     },
     {
       "name": "spec-examples",
@@ -144,11 +144,11 @@
       "rejected": 37,
       "elements": 11873,
       "implied": 6765,
-      "pilotElements": 15900,
-      "pilotImplied": 0,
-      "pilotDuplicates": 40,
+      "pilotElements": 43554,
+      "pilotImplied": 17041,
+      "pilotDuplicates": 68,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:08a993d725e1ba3c8d6a57711618361a9f765a1b4678e3e33f9054b4e5b46c59"
+      "pilotRecords": "sha256:d350b97112f28f8eb8470d6bd2d8abfdc5efc949eac9452da980f147ca0a6930"
     },
     {
       "name": "testdata",
@@ -157,11 +157,11 @@
       "rejected": 0,
       "elements": 2693,
       "implied": 1503,
-      "pilotElements": 2981,
-      "pilotImplied": 0,
-      "pilotDuplicates": 169,
+      "pilotElements": 9761,
+      "pilotImplied": 3975,
+      "pilotDuplicates": 731,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:a71cee70c4bf254dc58c36548d17662495cafe059165c3fa38ac7ca66a8dac88"
+      "pilotRecords": "sha256:53729af5376aac04f423d1416fa707f4c7e24b1f3356cd7b32d329548152cfbb"
     },
     {
       "name": "examples",
@@ -170,11 +170,11 @@
       "rejected": 0,
       "elements": 66710,
       "implied": 39030,
-      "pilotElements": 69904,
-      "pilotImplied": 0,
-      "pilotDuplicates": 116492,
+      "pilotElements": 278530,
+      "pilotImplied": 118238,
+      "pilotDuplicates": 426606,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:0254c73e5c9c1e90bb3c3f47377c6b19a30371357e672143bf6e59be1d4b1d14"
+      "pilotRecords": "sha256:8a30be44afcf2de80d065ed39c09b57badd794701eb42f789085ae908a8b8697"
     },
     {
       "name": "probes",
@@ -183,11 +183,11 @@
       "rejected": 0,
       "elements": 45,
       "implied": 26,
-      "pilotElements": 53,
-      "pilotImplied": 0,
+      "pilotElements": 145,
+      "pilotImplied": 52,
       "pilotDuplicates": 0,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:e673809f74397bf88edbecc451c89fecf9e148402394a68e661e2a48de52fd71"
+      "pilotRecords": "sha256:171b1ffbb6fcf361a2418510ea1900fe7ecae9736d615f72b844399467fc2896"
     },
     {
       "name": "manual-examples",
@@ -196,11 +196,11 @@
       "rejected": 0,
       "elements": 9141,
       "implied": 5440,
-      "pilotElements": 9379,
-      "pilotImplied": 0,
+      "pilotElements": 40766,
+      "pilotImplied": 17471,
       "pilotDuplicates": 0,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:496694c7463886185346805a18accc39499af38f5ece25869daa1dfd6808755e"
+      "pilotRecords": "sha256:687560cd4d97764d14eff07b18263b24efecc0a786ba970653489982a4b3e331"
     }
   ]
 }

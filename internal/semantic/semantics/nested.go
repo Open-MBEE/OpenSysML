@@ -27,22 +27,36 @@ func (m *Model) ImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
-// computeImplicitSubsettings derives ImplicitSubsettings' answer: the library feature of the
-// first rule the usage kind and its owner's kind match, resolved to a symbol when the library
-// declares it, and beside it the one ownedPerformanceFQN names.
+// computeImplicitSubsettings derives ImplicitSubsettings' answer: the library feature of the first
+// rule the usage kind and its owner's kind match, the one ownedPerformanceFQN names beside it,
+// and `subparts` for a view's view.
 func (m *Model) computeImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbol {
-	fqn := m.nestedSubsettingFQN(sym)
-	if fqn == "" {
-		return nil
-	}
-	// The rule names the library's feature, whatever a model namespace of its package's name declares.
 	var out []*symbols.Symbol
-	for _, name := range []string{fqn, m.ownedPerformanceFQN(sym, fqn)} {
-		if target := m.libraryElementByFQN(name); target != nil && target != sym {
+	fqn := m.nestedSubsettingFQN(sym)
+	// The rule names the library's feature, whatever a model namespace of its package's name declares.
+	for _, name := range []string{fqn, m.ownedPerformanceFQN(sym, fqn), m.viewSubpartFQN(sym)} {
+		if name == "" {
+			continue
+		}
+		if target := m.libraryElementByFQN(name); target != nil && target != sym && !slices.Contains(out, target) {
 			out = append(out, target)
 		}
 	}
 	return out
+}
+
+// viewSubpartFQN is `Items::Item::subparts` for a composite view a view owns: a part of
+// an item, which the view's own referential feature does not state (SysML 8.3.11 checkPartUsageSubpartSpecialization).
+func (m *Model) viewSubpartFQN(sym *symbols.Symbol) string {
+	usage, ok := sym.Decl.(*ast.Usage)
+	if !ok || usage.Kind != ast.UsageView || usage.IsVariant || sym.OwnerScope == nil || sym.OwnerScope.Owner() == nil {
+		return ""
+	}
+	owner, ok := nestedOwnerOf(sym.OwnerScope.Owner())
+	if !ok || !ownerInViewFamily(owner) || !m.EffectiveIsComposite(sym) {
+		return ""
+	}
+	return "Items::Item::subparts"
 }
 
 // ownedPerformanceFQN names Objects::Object::ownedPerformances for a subperformance of a step a

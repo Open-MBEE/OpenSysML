@@ -671,6 +671,10 @@ func (m *Model) usageBaseFeatureFQN(sym *symbols.Symbol) (string, bool) {
 			return implicitUsageBases[ast.UsageOccurrence], true
 		}
 		return fqn, true
+	case *ast.PrefixMetadata:
+		// A prefix is a MetadataUsage like the keyword form (SysML 8.3.25 checkMetadataUsageSpecialization).
+		fqn, ok := implicitUsageBases[ast.UsageMetadata]
+		return fqn, ok
 	case *ast.SubstateMember:
 		fqn, ok := implicitUsageBases[ast.UsageState]
 		return fqn, ok
