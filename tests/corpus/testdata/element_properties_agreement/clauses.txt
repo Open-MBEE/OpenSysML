@@ -3,7 +3,7 @@
 # RPC does not resolve; metaclass, the two sides classify the element differently; value, both
 # answer, differently; exported-not-answered; answered-not-exported). Tab-separated: key, the
 # side that is correct (symbol or export), the KerML/SysML clause it rests on.
-export-01	export	Feature::type on a feature typed through a conjugated or chained endpoint the structure does not represent (KerML 8.3.3.3.5); the structure answers unsupported; this clause also covers a part or flow whose types are the union of its typings and the types of the features it subsets, redundant supertypes removed, where the symbol is correct (KerML 8.3.3.3.4 deriveFeatureType, symbol-91)
+export-01	export	Feature::type on a feature typed through a conjugated or chained endpoint the structure does not represent (KerML 8.3.3.3.5); the structure answers unsupported; this clause also covers a part or flow whose types are the union of its typings and the types of the features it subsets, redundant supertypes removed, where the symbol is correct (KerML 8.3.3.3.4 deriveFeatureType, symbol-92)
 export-02	export	KerML 8.3.2.1 Element::owningMembership of an anonymous member element; the structure answers none for it
 export-03	export	KerML 8.3.2.1 Element::owningNamespace of an expression wrapper or filter condition the structure owns through no membership; the structure answers none
 export-04	export	KerML 8.3.2.1 Element::owningRelationship of an anonymous member element; the structure answers none for it
