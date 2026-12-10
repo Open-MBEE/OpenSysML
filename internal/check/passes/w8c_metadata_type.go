@@ -36,7 +36,7 @@ func (MetadataTypePass) Run(ctx *Context, name string, root *ast.RootNamespace) 
 		return nil
 	}
 	c := &metadataTypeChecker{ctx: ctx, resolver: ctx.Resolver()}
-	w := &kit.Walker{Ctx: ctx}
+	w := &kit.Walker{Ctx: ctx, Bodies: true}
 	w.Walk(rootScope, c.checkSymbol)
 	c.checkAnnotations(rootScope, root)
 	return c.diags
