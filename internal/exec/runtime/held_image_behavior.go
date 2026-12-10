@@ -1021,7 +1021,7 @@ func (m *materializing) stateExecutor(e *StateExecutor, img *imagedState) error 
 			cells := newBodyCells(e.stateAttrs[id], func(scope *symbols.Scope) *EvalContext {
 				return e.stateAttributeContext(node, scope)
 			})
-			restoreStateBodyCells(m.dst, cells, e.graph.StateAttributes[node], image,
+			restoreStateBodyCells(m.dst, cells, e.graph.AttributesOf(e.stateID(node)), image,
 				"state "+node.Name, e.graph.Scope)
 			e.stateAttrCells[id] = cells
 		}

@@ -88,6 +88,10 @@ CAPABILITY_RENDER_VIEW = "render_view"
 #: ``RenderViewResponse.text``. Without it the service drops them unanswered.
 CAPABILITY_RENDER_VIEW_FORM = "render_view_form"
 
+#: ``RenderViewRequest.roles``: the actors and subjects cases have alike drawn
+#: as one node. Without it the service draws every role as its own node.
+CAPABILITY_RENDER_VIEW_ROLES = "render_view_roles"
+
 #: ``RenderNode.shape`` carries the notation outline of a rendered node, so a
 #: canvas draws case, requirement and actor glyphs without parsing a form.
 CAPABILITY_RENDER_NODE_SHAPE = "render_node_shape"

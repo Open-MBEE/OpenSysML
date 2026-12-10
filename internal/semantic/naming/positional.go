@@ -1,6 +1,7 @@
 package naming
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -41,17 +42,68 @@ func PositionalIdentitiesResolved(index *symbols.Index, docs []Document, res *re
 	return positionalIdentities(docs, res, model, false, identifies)
 }
 
+// LibraryPositional names the unnamed declarations of every library document of the frozen index,
+// each document's text from read, over one resolution of them all.
+func LibraryPositional(index *symbols.Index, read func(name string) ([]byte, error)) (map[*symbols.Symbol]string, error) {
+	res := resolve.New(index)
+	res.Unhinted = true
+	model := semantics.NewModel(res)
+	res.SetModel(model)
+	identifies := func(sym *symbols.Symbol) bool { return index.QualifiedIdentity(sym) != "" }
+	out := make(map[*symbols.Symbol]string)
+	for _, name := range index.Documents() {
+		if !index.IsLibraryDocument(name) {
+			continue
+		}
+		doc, ok, err := LibraryDocument(index, name, read)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			continue
+		}
+		res.ResolveDocument(name, doc.Root)
+		named, _ := PositionalIdentitiesResolved(index, []Document{doc}, res, model, identifies)
+		maps.Copy(out, named)
+	}
+	return out, nil
+}
+
+// LibraryDocument is the library document name as PositionalIdentities reads it; false for one
+// restored from its interface record, which has no tree to take positions from.
+func LibraryDocument(index *symbols.Index, name string, read func(name string) ([]byte, error)) (Document, bool, error) {
+	scope := index.DocumentRoot(name)
+	if scope == nil {
+		return Document{}, false, nil
+	}
+	root, ok := scope.Node().(*ast.RootNamespace)
+	if !ok || root == nil {
+		return Document{}, false, nil
+	}
+	content, err := read(name)
+	if err != nil {
+		return Document{}, false, err
+	}
+	return Document{File: source.New(name, content), Root: root, Scope: scope}, true, nil
+}
+
 func positionalIdentities(docs []Document, res *resolve.Resolver, model *semantics.Model, resolveDocs bool, identifies func(*symbols.Symbol) bool) (map[*symbols.Symbol]string, map[string]*symbols.Symbol) {
 	positional := make(map[*symbols.Symbol]string)
 	byPositional := make(map[string]*symbols.Symbol)
 	candidates := make(map[string]map[*symbols.Symbol]bool)
+	// A model of several documents names each one's unnamed roots under it.
+	build := Build
+	if len(docs) > 1 {
+		build = BuildInModel
+	}
 	for _, doc := range docs {
-		positionalCandidatesOf(doc, res, model, resolveDocs, identifies, candidates)
+		positionalCandidatesOf(doc, build, res, model, resolveDocs, identifies, candidates)
 	}
 	for _, candidate := range acceptedPositional(candidates) {
 		sym := candidate.sym
 		owner := sym.Owner()
-		if sym.Named() && !sym.EffectiveName() {
+		// A start marker's name is that of the member it starts at, so its position alone names it.
+		if sym.Named() && !sym.EffectiveName() && !symbols.IsFirstMarker(sym) {
 			if owner == nil || positional[owner] == "" {
 				continue
 			}
@@ -71,14 +123,14 @@ type positionalCandidate struct {
 
 // positionalCandidatesOf records, under each name the document derives, the
 // symbols claiming it.
-func positionalCandidatesOf(doc Document, res *resolve.Resolver, model *semantics.Model, resolveDocs bool, identifies func(*symbols.Symbol) bool, candidates map[string]map[*symbols.Symbol]bool) {
+func positionalCandidatesOf(doc Document, build func(*source.SourceFile, *ast.RootNamespace, *semantics.Model, *identity.Table) (*Table, error), res *resolve.Resolver, model *semantics.Model, resolveDocs bool, identifies func(*symbols.Symbol) bool, candidates map[string]map[*symbols.Symbol]bool) {
 	if doc.File == nil || doc.Root == nil || doc.Scope == nil {
 		return
 	}
 	if resolveDocs {
 		res.ResolveDocument(doc.File.Name(), doc.Root)
 	}
-	names, err := Build(doc.File, doc.Root, model, identity.Build(model, res, doc.Scope))
+	names, err := build(doc.File, doc.Root, model, identity.BuildDeclared(model, res, doc.Scope))
 	if err != nil {
 		return
 	}

@@ -48,6 +48,7 @@ jobs:
       sha: ${{ steps.pick.outputs.sha }}
       date: ${{ steps.pick.outputs.date }}
       night: ${{ steps.pick.outputs.night }}
+      previous: ${{ steps.pick.outputs.previous }}
       publish: ${{ steps.pick.outputs.publish }}
     steps:
       - name: Check out develop
@@ -114,6 +115,7 @@ jobs:
             echo "sha=$sha"
             echo "date=$date"
             echo "night=$night"
+            echo "previous=$published"
           } >> "$GITHUB_OUTPUT"
 
           if [ "$published" = "$sha" ] && [ -n "$released" ] && [ "$FORCE" != true ]; then
@@ -840,6 +842,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           CAMEO: ${{ steps.layout.outputs.cameo }}
           SYSON: ${{ steps.layout.outputs.syson }}
+          PREVIOUS: ${{ needs.select.outputs.previous }}
         run: |
           sha=$(git rev-parse HEAD)
           count=$(git rev-list --count "$BASE..HEAD")
@@ -901,6 +904,23 @@ jobs:
             echo "  --certificate-oidc-issuer https://token.actions.githubusercontent.com \\"
             echo "  --certificate-identity https://github.com/$WORKFLOW_REF"
             echo '```'
+            # The pull requests since the previous snapshot, or since the release when no snapshot precedes
+            # this commit; a green commit older than the subcommand is published without the list.
+            if python3 scripts/changelog.py pull-requests --help >/dev/null 2>&1; then
+              since=$(git rev-parse "$BASE^{commit}")
+              since_text="[$BASE](https://github.com/$GH_REPO/releases/tag/$BASE)"
+              if [[ -n "$PREVIOUS" ]] && git merge-base --is-ancestor "$PREVIOUS" HEAD 2>/dev/null; then
+                since=$PREVIOUS
+                since_text="the previous snapshot, [\`${since:0:7}\`](https://github.com/$GH_REPO/commit/$since)"
+              fi
+              echo
+              echo "## Pull requests in this snapshot"
+              echo
+              printf '%s' "Merged into \`$BRANCH\` since $since_text"
+              printf '%s\n' " ([compare](https://github.com/$GH_REPO/compare/$since...$sha)), newest first."
+              echo
+              python3 scripts/changelog.py pull-requests "$since"
+            fi
             echo
             echo "## Unreleased changes in this snapshot"
             echo

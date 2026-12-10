@@ -221,7 +221,9 @@ element the id was generated for (`symbolId: "Col__V__c_pend0"` answers the pack
 `symbolId: "Owner::@3"` the member declared `'@3'`). An id is a fully qualified name, or the
 positional id an unnamed declaration has in the query API and the export (`Owner::@3` for
 the fourth member of `Owner`, `Owner::@3::wheel` for a named member of it), or an element-form
-`@id`. The owners of a positional id may be written as the notation quotes them
+`@id`. A `first x;` start marker is such an unnamed declaration: it is the Membership of the
+member it starts at, so it answers under its position (`A::@1`) and `A::x` names that member, the
+inherited one for `first start;` (`Actions::Action::start`), which is a name and no element id. The owners of a positional id may be written as the notation quotes them
 (`'HL Requirements'::@2` for `HL Requirements::@2`), except where the lookup kind states an
 element id, which is read exactly as reported: there, and in a document-query element binding,
 the quoted spelling is refused with an error naming the reported id. `childIds` are the
@@ -2513,7 +2515,9 @@ element, as a reference within one document does, and each document's root eleme
 `sysml`/`kerml` target for such a model is `failed_precondition`. A document with syntax errors is
 reported in `error` and `diagnostics`, as a single document is, and so is an element two documents
 both declare (`package P` in each), which one graph would merge into one. Ids are scope-qualified
-when the documents together declare more than one identity scope. The command line does the same
+when the documents together declare more than one identity scope, and an unnamed root element is
+addressed under its document (`@@a.sysml::@0`, the positional id `GetSymbol` and
+`GetElementProperties` read it by), since every document has a root at `@0`. The command line does the same
 for several files, to a file or standard output: `sysml a.sysml b.sysml -convert api-json`.
 
 `documents`, under the `convert_documents` capability, writes only some documents of such a model:

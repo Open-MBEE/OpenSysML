@@ -47,7 +47,7 @@ func (r *Rendering) PlantUMLWith(options Options) (string, error) {
 	if r.Run && r.Kind == KindTimeline {
 		return r.runTimelinePlantUML(options), nil
 	}
-	r = r.showing(options.Show).settleUnplaced(options.Unplaced, options.Compartments, FormPlantUML)
+	r = r.sharingRoles(options.Roles).showing(options.Show).settleUnplaced(options.Unplaced, options.Compartments, FormPlantUML)
 	w := &plantumlWriter{kind: r.Kind, order: r.rankOrder(), borders: r.Kind.paletteBorders(), fills: familyFills{palette: options.Palette, tree: r.Kind == KindTree, sequence: r.Kind == KindSequence},
 		labels: labelsOf(r.Roots, false, nil, r.Shown), ports: r.portView(options.Ports), links: options.Links,
 		writtenPorts: make(map[string]struct{}), nesting: r.nestingEdges()}

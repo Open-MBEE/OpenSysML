@@ -92,14 +92,15 @@ func (m *Model) usageMayTimeVary(sym *symbols.Symbol, performs func() bool) bool
 }
 
 // synthesizedUsageMayTimeVary derives Usage::mayTimeVary for a referential part the model synthesizes: a flow
-// end's ReferenceUsage, a transition's link or a trigger's parameters, an assignment's or loop's node parameter.
+// end's ReferenceUsage, a transition's link or a trigger's parameters, an assignment's or loop's node parameter,
+// and for the action a loop body or an `if` branch is written as, a parameter of that action.
 func (m *Model) synthesizedUsageMayTimeVary(sym *symbols.Symbol) (varies, ok bool) {
 	if _, ok := symbols.ImpliedFlowEndFeatureIndex(sym); ok {
 		// A flow end's ReferenceUsage is owned by the FlowEnd, which redefines Flows::Flow::source
 		// or target, an Occurrence-typed feature (SysML v2.1 §8.3.16.6), as the pilot exports it.
 		return !m.isKerMLDoc(sym) && m.UsageMayTimeVaryUnderLibraryFeature("Flows::Flow::source"), true
 	}
-	if isWrittenLoopBody(sym) {
+	if isWrittenLoopBody(sym) || isWrittenBranch(sym) {
 		return m.UsageMayTimeVaryUnderKind(ast.UsageAction), true
 	}
 	if sym.OwnerScope != nil || sym.Expr == nil {
@@ -523,10 +524,10 @@ func usageIsComposite(usage *ast.Usage) bool {
 	if usage.IsStateAction() && symbols.AcceptPayloadOf(usage) == nil {
 		return false
 	}
-	// A usage referring to what it names (`perform a`, `exhibit s`, `include u`, `render r`) is a
-	// reference; an asserted constraint (`assert c`) subsets c by reference and stays composite.
+	// A usage referring to what it names (`perform a`, `exhibit s`, `include u`) is a reference; an asserted
+	// constraint (`assert c`) and a view's `render r` stay composite (SysML 8.2.2.6.2 note 1 lists neither).
 	for _, rel := range usage.Relationships {
-		if rel != nil && rel.Kind == ast.RelReferences && usage.Keyword != "assert" {
+		if rel != nil && rel.Kind == ast.RelReferences && usage.Keyword != "assert" && usage.Kind != ast.UsageViewRendering {
 			return false
 		}
 	}

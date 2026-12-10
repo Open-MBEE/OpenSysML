@@ -120,8 +120,8 @@ it refers to: `sysml:senderArgument{rdf:type}` is `FeatureReferenceExpression`,
 A property the metamodel declares for some metaclass is never unknown: selected
 of rows none of which carry it (`oslc.select=sysml:body` over a model without
 comments), it is absent on every row; compared, it keeps no row; ordered by, it
-leaves the order. So is a metamodel property OpenSysML does not derive yet,
-such as an accept's `sysml:payloadArgument`. A `sysml:` spelling of a property
+leaves the order. So is a metamodel property whose value no element of the model
+stands for, such as the `sysml:importedMembership` of a package that imports a library. A `sysml:` spelling of a property
 the metamodel does not declare is refused before any element is read, as a QVTS
 path failure whose diagnostic lists the nearest spellings under the query's own
 `oslc.prefix` bindings, so they are always writable as they read:

@@ -9,7 +9,7 @@
       {
         "name": "pilot-json-exporter",
         "source": "scripts/pilot-json-exporter/ExportJSON.java",
-        "sourceDigest": "sha256:366acec8fd58c0df0f6d61cc123b31ef5477dce327e32f1144b52eea199b6178",
+        "sourceDigest": "sha256:01b77d8e7c4e6afa30440c316d47c3b24b713580db182722f667fbaf8518f688",
         "release": "2026-09.1 (jupyter-sysml-kernel 0.63.1)"
       }
     ],
@@ -52,44 +52,33 @@
       {
         "name": "testdata",
         "dir": "tests/testdata",
-        "origin": "ours",
-        "files": 44,
-        "digest": "sha256:26bf1fa114f529b2a691fb67cfa56f5dad17db32742421676b461c6f72f2ced4"
+        "origin": "ours"
       },
       {
         "name": "examples",
         "dir": "examples",
-        "origin": "ours",
-        "files": 74,
-        "digest": "sha256:795a8e06ba50d4369d1af0e04afe5061eb7c2bbc0c5a3a3984f6d756d6e978fb"
+        "origin": "ours"
       },
       {
         "name": "probes",
         "dir": "tools/referee/diff/testdata",
-        "origin": "ours",
-        "files": 4,
-        "digest": "sha256:b0153c55bbfcdacabab911725dc44e0e7f4d3a501a281b1f3f2a13cda19737c6"
+        "origin": "ours"
       },
       {
         "name": "manual-examples",
         "dir": "docs/manual/examples",
-        "origin": "ours",
-        "files": 11,
-        "digest": "sha256:46abb05dbfef90d395cbccb7f1c278f95a4495d0e16770ec5e20df001bd9be7d"
+        "origin": "ours"
       },
       {
         "name": "opensysml-libraries",
         "dir": "internal/workspace/libs/stdlib/OpenSysML Libraries",
-        "origin": "ours",
-        "files": 22,
-        "digest": "sha256:adb2308be5f95a071f0f84f7fe9ecf0373a70c2f68d68729dd8ac81f39d58b69"
+        "origin": "ours"
       }
-    ],
-    "recorded": "2026-12-08"
+    ]
   },
   "structure": "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)",
   "policy": [
-    "Implied relationships are a deliberate difference: the bridge exports without materializing the relationships the pilot implies (isImplied is false on every element it writes), while the semantic model synthesizes the ones it implies and the walk counts them as carriers; each root's implied count records how many, and no detector compares the two populations.",
+    "Implied relationships are carriers on both sides: the bridge materializes the relationships the pilot implies, with the features and memberships it holds for them, and the semantic model synthesizes the ones it implies; each root's implied counts record how many each side flags isImplied, and no detector compares the two populations.",
     "Library elements the pilot writes beside a file's own are not counted; our walk starts at each document root and never reaches them.",
     "The pilot writes an element in every file whose traversal reaches it; a root's elements are counted once by id.",
     "A property the pilot's payload leaves out is counted as not derived on its side; one it writes null or empty is counted as empty.",
@@ -101,36 +90,39 @@
       "dir": "examples/sysml-v2-training",
       "files": 100,
       "rejected": 0,
-      "elements": 11319,
-      "implied": 6558,
-      "pilotElements": 11906,
-      "pilotImplied": 0,
-      "pilotDuplicates": 5797,
-      "pilotFailed": 0
+      "elements": 11237,
+      "implied": 6517,
+      "pilotElements": 42880,
+      "pilotImplied": 18205,
+      "pilotDuplicates": 24532,
+      "pilotFailed": 0,
+      "pilotRecords": "sha256:705117a76f2d7b7fb0cb37705482a7bc6dfb748ee2aa2a8aab9e4786fd59f35a"
     },
     {
       "name": "pilot-examples",
       "dir": "examples/pilot-corpora/sysml-examples",
       "files": 99,
       "rejected": 0,
-      "elements": 39883,
-      "implied": 23269,
-      "pilotElements": 40861,
-      "pilotImplied": 0,
-      "pilotDuplicates": 10940,
-      "pilotFailed": 0
+      "elements": 39495,
+      "implied": 23075,
+      "pilotElements": 154950,
+      "pilotImplied": 66280,
+      "pilotDuplicates": 39018,
+      "pilotFailed": 0,
+      "pilotRecords": "sha256:1cb5212666ac7bb5dc1ee1708d8cc3ff83892ff92bd85dc2ec44b80c676dfc09"
     },
     {
       "name": "pilot-validation",
       "dir": "examples/pilot-corpora/sysml-validation",
       "files": 56,
       "rejected": 0,
-      "elements": 13915,
-      "implied": 8097,
-      "pilotElements": 14222,
-      "pilotImplied": 0,
-      "pilotDuplicates": 3066,
-      "pilotFailed": 0
+      "elements": 13791,
+      "implied": 8035,
+      "pilotElements": 51635,
+      "pilotImplied": 21785,
+      "pilotDuplicates": 8576,
+      "pilotFailed": 0,
+      "pilotRecords": "sha256:ae912520948e956441efa4677b6275bfb0eca8d189b1915a3c6b2c23bbdafad1"
     },
     {
       "name": "kerml-examples",
@@ -139,46 +131,50 @@
       "rejected": 0,
       "elements": 8359,
       "implied": 5081,
-      "pilotElements": 8762,
-      "pilotImplied": 0,
-      "pilotDuplicates": 1105,
-      "pilotFailed": 0
+      "pilotElements": 23090,
+      "pilotImplied": 9385,
+      "pilotDuplicates": 2593,
+      "pilotFailed": 0,
+      "pilotRecords": "sha256:e67cd8c2c63cbf7b51b843b5f76d6458febc4550c4cda477b7ebf114c1a38413"
     },
     {
       "name": "spec-examples",
       "dir": "examples/spec-examples",
       "files": 511,
       "rejected": 37,
-      "elements": 11963,
-      "implied": 6810,
-      "pilotElements": 15900,
-      "pilotImplied": 0,
-      "pilotDuplicates": 40,
-      "pilotFailed": 0
+      "elements": 11873,
+      "implied": 6765,
+      "pilotElements": 43554,
+      "pilotImplied": 17041,
+      "pilotDuplicates": 68,
+      "pilotFailed": 0,
+      "pilotRecords": "sha256:4c7c1c896cf937bf60af3eeab1c11a9204428d96d6875a29e914fda9c207f3a8"
     },
     {
       "name": "testdata",
       "dir": "tests/testdata",
       "files": 44,
       "rejected": 0,
-      "elements": 2713,
-      "implied": 1513,
-      "pilotElements": 2981,
-      "pilotImplied": 0,
-      "pilotDuplicates": 169,
-      "pilotFailed": 0
+      "elements": 2693,
+      "implied": 1503,
+      "pilotElements": 9761,
+      "pilotImplied": 3975,
+      "pilotDuplicates": 731,
+      "pilotFailed": 0,
+      "pilotRecords": "sha256:7d306cabf53c89681c9be77a4ab7cb6404cad151f81a27c071773f8d04eec74c"
     },
     {
       "name": "examples",
       "dir": "examples",
-      "files": 74,
+      "files": 82,
       "rejected": 0,
-      "elements": 62824,
-      "implied": 36606,
-      "pilotElements": 64928,
-      "pilotImplied": 0,
-      "pilotDuplicates": 102707,
-      "pilotFailed": 0
+      "elements": 66710,
+      "implied": 39030,
+      "pilotElements": 278530,
+      "pilotImplied": 118238,
+      "pilotDuplicates": 426606,
+      "pilotFailed": 0,
+      "pilotRecords": "sha256:e97ea4be588b3fbed49d32f08e87b1ba8a77913501665fef5489e5e70f51cfe3"
     },
     {
       "name": "probes",
@@ -187,23 +183,24 @@
       "rejected": 0,
       "elements": 45,
       "implied": 26,
-      "pilotElements": 53,
-      "pilotImplied": 0,
+      "pilotElements": 145,
+      "pilotImplied": 52,
       "pilotDuplicates": 0,
-      "pilotFailed": 0
+      "pilotFailed": 0,
+      "pilotRecords": "sha256:171b1ffbb6fcf361a2418510ea1900fe7ecae9736d615f72b844399467fc2896"
     },
     {
       "name": "manual-examples",
       "dir": "docs/manual/examples",
       "files": 11,
       "rejected": 0,
-      "elements": 9169,
-      "implied": 5454,
-      "pilotElements": 9379,
-      "pilotImplied": 0,
+      "elements": 9141,
+      "implied": 5440,
+      "pilotElements": 40766,
+      "pilotImplied": 17471,
       "pilotDuplicates": 0,
-      "pilotFailed": 0
+      "pilotFailed": 0,
+      "pilotRecords": "sha256:5cfeefd0164115ee8ea435540e79e935ddd8da8cff8c323e2d7115803069ebbf"
     }
-  ],
-  "pilotRecords": "sha256:a5d4f4ee16f6aba043f6f6996ece44e1b238514d20b420e6898ed55812910878"
+  ]
 }

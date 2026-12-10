@@ -569,7 +569,7 @@ bin/sysml <model> -migrate sysml -o <out>.sysml -migration-report <out>.report.j
 bin/sysml <out>.sysml -validate
 ```
 
-`-validate` is the CLI's check-and-exit flag (`bin/sysml -h`; there is no `-check` flag).
+`-validate` is the CLI's check-and-exit flag (`bin/sysml -help=all`; there is no `-check` flag).
 Diagnostics were counted as lines matching `error:` and `warning:` case-insensitively, excluding
 the `no errors` summary. Attempts that did **not** resolve, so the set is what it is:
 `github.com/eclipse-papyrus/org.eclipse.papyrus-sysml16` and `…-sysml11` (404),

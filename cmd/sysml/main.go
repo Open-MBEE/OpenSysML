@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bytes"
 	"flag"
 	"fmt"
 	_ "github.com/Open-MBEE/OpenSysML/internal/doc/queryexec/elementids" // queries report the elementId the conversion writes
@@ -104,7 +105,7 @@ func writableFile(dir, name string) (string, bool) {
 // CLI flags
 var (
 	evalExprs                   stringSlice
-	showHelp                    bool
+	helpAsked                   helpFlag
 	showMan                     bool
 	showVersion                 bool
 	debugMode                   bool
@@ -158,6 +159,7 @@ var (
 	renderLimit              int
 	renderUnplaced           string
 	renderCompartments       string
+	renderRoles              string
 	renderStyle              string
 	renderPorts              string
 	renderLines              string
@@ -354,10 +356,26 @@ func flagGiven(name string) bool {
 	return given
 }
 
-// printUsage writes the help for the flags of fs to w: help asked for is a
-// result, so it goes on stdout.
+// printUsage writes the whole help for the flags of fs to w.
 func printUsage(w io.Writer, fs *flag.FlagSet) {
 	doc().WriteText(w, fs)
+}
+
+// printHelp writes the short help, or for a topic its options and notes, and
+// returns the exit status: a name that is no topic is a misuse.
+func printHelp(w io.Writer, fs *flag.FlagSet, asked helpFlag) int {
+	if !asked.named {
+		doc().WriteSummary(w, fs)
+		return exitHolds
+	}
+	// The topic is written whole or not at all, so a misuse leaves stdout empty.
+	var out bytes.Buffer
+	if err := doc().WriteTopic(&out, fs, asked.topic); err != nil {
+		fmt.Fprintln(os.Stderr, errPrefix, err)
+		return 2
+	}
+	_, _ = w.Write(out.Bytes())
+	return exitHolds
 }
 
 // printMan writes the command's manual page, rendered from the same description
@@ -387,11 +405,16 @@ func runCLI() int {
 		return fail(err)
 	}
 
+	// A reference question is asked alone, so it is refused here, before the help,
+	// the manual or a trace check is given in its place.
+	if status, refused := refuseBesideReference(); refused {
+		return status
+	}
+
 	// Help that was asked for is the result of the run: it belongs on stdout, where
 	// it can be piped, and the run did what was asked.
-	if showHelp {
-		printUsage(os.Stdout, flag.CommandLine)
-		return exitHolds
+	if helpAsked.given {
+		return printHelp(os.Stdout, flag.CommandLine, helpAsked)
 	}
 
 	// The page asked for is the result of the run, like the help.
@@ -417,6 +440,13 @@ func runCLI() int {
 		return 2
 	}
 	defer stopProfiling()
+
+	// The reference is carried by the build too, or fetched by a release's tag: it
+	// is answered without a model, and the run ends there. It goes first of the
+	// model-free answers so that none of them is given in its place.
+	if status, asked := answerReference(flag.Args()); asked {
+		return status
+	}
 
 	// Handle version flag
 	if showVersion {
@@ -545,6 +575,10 @@ func runCLI() int {
 	}
 	if renderCompartments != "" && renderView == "" && renderAllDir == "" && renderDoc == "" && renderDocsDir == "" {
 		fmt.Fprintln(os.Stderr, "sysml: -render-compartments folds a tree's owned members into compartment rows; name what to render with -render, -render-all, -render-document or -render-documents")
+		return 2
+	}
+	if renderRoles != "" && renderView == "" && renderAllDir == "" && renderDoc == "" && renderDocsDir == "" {
+		fmt.Fprintln(os.Stderr, "sysml: -render-roles is how the actors and subjects cases share are drawn; name what to render with -render, -render-all, -render-document or -render-documents")
 		return 2
 	}
 	if renderUnplaced != "" && renderView == "" && renderAllDir == "" && renderDoc == "" && renderDocsDir == "" {
@@ -842,7 +876,7 @@ func runCLI() int {
 		case convertFormat != "" || migrateFormat != "" || renderView != "" || renderDoc != "" || renderAllDir != "" || renderDocsDir != "" || queryText != "" || graphsSubject != "" || len(evalExprs) > 0:
 			fmt.Fprintf(os.Stderr, "sysml: %s syncs a change set; it cannot be combined with -convert, -migrate, -render, -render-all, -render-document, -render-documents, -query, -graphs or -eval\n", mode)
 			return 2
-		case outputPath != "" || fromFormat != "" || renderForm != "" || renderPalette != "" || renderLink != "" || renderUnplaced != "" || renderCompartments != "" || renderStyle != "" || renderPorts != "" || renderLines != "" || renderDirection != "" || renderShow != "" || renderDepth != 0 || docForm != "" || diagramForm != "" || pdfEngine != "" || pdfTitlePage || pdfTOC || pdfNumbering || docNumberFigures:
+		case outputPath != "" || fromFormat != "" || renderForm != "" || renderPalette != "" || renderLink != "" || renderUnplaced != "" || renderCompartments != "" || renderRoles != "" || renderStyle != "" || renderPorts != "" || renderLines != "" || renderDirection != "" || renderShow != "" || renderDepth != 0 || docForm != "" || diagramForm != "" || pdfEngine != "" || pdfTitlePage || pdfTOC || pdfNumbering || docNumberFigures:
 			fmt.Fprintf(os.Stderr, "sysml: %s reads SysML or Turtle inputs and reports the change set; -output, -from and the render options do not apply\n", mode)
 			return 2
 		case modelChecks.requested():

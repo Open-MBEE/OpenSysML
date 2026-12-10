@@ -71,8 +71,9 @@ type Input struct {
 	Name   string `json:"name"`
 	Dir    string `json:"dir"`
 	Origin string `json:"origin"`
-	Files  int    `json:"files"`
-	Digest string `json:"digest"`
+	// Files and Digest are left out by a baseline that records its inputs file by file elsewhere.
+	Files  int    `json:"files,omitempty"`
+	Digest string `json:"digest,omitempty"`
 }
 
 // Pin is the resolved pilot pin.

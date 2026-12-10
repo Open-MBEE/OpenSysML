@@ -364,6 +364,12 @@ public sealed class Capabilities : IEquatable<Capabilities>
     public const string RenderViewForm = "render_view_form";
 
     /// <summary>
+    /// Names RenderViewRequest.roles, which draws the actors and subjects cases have alike as one node; a
+    /// service without it would draw every role as its own node.
+    /// </summary>
+    public const string RenderViewRoles = "render_view_roles";
+
+    /// <summary>
     /// Names RenderNode.shape, the notation outline of a rendered node; a service without it leaves
     /// <see cref="ViewNode.Shape"/> empty on every node.
     /// </summary>

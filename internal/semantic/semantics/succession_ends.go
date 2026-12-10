@@ -99,20 +99,41 @@ func (m *Model) successionEndReference(end *symbols.Symbol) (target *symbols.Sym
 // SuccessionEndUnresolved reports a succession's minted end whose source or target resolves to nothing:
 // a `first x;` or `then x;` naming no element, as opposed to an end no element stands for yet.
 func (m *Model) SuccessionEndUnresolved(end *symbols.Symbol) bool {
-	i, ok := symbols.ImpliedSuccessionEndIndex(end)
-	if m == nil || !ok || end.OwnerScope == nil {
+	written, ok := m.mintedSuccessionEnd(end)
+	return ok && written.Unresolved
+}
+
+// SuccessionEndUnrepresented reports a succession's minted end attached to a member no element stands for (a
+// statement, a node written after `then`): it references a feature the model cannot name, not a name resolving to none.
+func (m *Model) SuccessionEndUnrepresented(end *symbols.Symbol) bool {
+	written, ok := m.mintedSuccessionEnd(end)
+	if !ok || written.Unresolved {
 		return false
 	}
 	succession := end.OwnerScope.Owner()
+	_, unrepresented := m.successionEndTarget(succession, m.ownerOf(succession), written)
+	return unrepresented
+}
+
+// mintedSuccessionEnd is what the succession owning the minted end writes at that end's position.
+func (m *Model) mintedSuccessionEnd(end *symbols.Symbol) (ActionSuccessionEnd, bool) {
+	i, ok := symbols.ImpliedSuccessionEndIndex(end)
+	if m == nil || !ok || end.OwnerScope == nil {
+		return ActionSuccessionEnd{}, false
+	}
+	succession := end.OwnerScope.Owner()
 	if succession == nil {
-		return false
+		return ActionSuccessionEnd{}, false
 	}
 	owner := m.ownerOf(succession)
 	if owner == nil {
-		return false
+		return ActionSuccessionEnd{}, false
 	}
 	ends := m.successionEndsOf(succession, owner)
-	return i < len(ends) && ends[i].Unresolved
+	if i >= len(ends) {
+		return ActionSuccessionEnd{}, false
+	}
+	return ends[i], true
 }
 
 // successionEndMultiplicity is the range a `then` succession writes for the generated end sym, as the
@@ -138,7 +159,7 @@ func successionEndMultiplicity(sym *symbols.Symbol) *ast.Multiplicity {
 	return nil
 }
 
-// successionEndTarget is the reference a `then` succession's target end names, nil for its source end.
+// successionEndTarget is the reference a `then` or `first a then b` succession's target end names, nil for its source end.
 func successionEndTarget(end *symbols.Symbol) *ast.QualifiedName {
 	if i, ok := symbols.ImpliedSuccessionEndIndex(end); !ok || i != 1 {
 		return nil
@@ -149,6 +170,8 @@ func successionEndTarget(end *symbols.Symbol) *ast.QualifiedName {
 		return edge.Target
 	case *ast.TransitionMember:
 		return edge.Target
+	case *ast.InitialNode:
+		return edge.Successor
 	case *ast.ControlFlowEdge:
 		return edge.Target
 	}

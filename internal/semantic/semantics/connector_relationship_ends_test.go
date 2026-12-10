@@ -98,7 +98,7 @@ func TestKerMLFlowRelationshipEndsAreTheFeaturesBeforeItsPayloads(t *testing.T) 
 }
 
 // A flow end with more than one feature before its payload references their chain: `flow a.p.q to b.p.q` relates the
-// chain Features a.p and b.p (KerML 8.3.3.3.9), so it has two related features; a record names the feature each chain reaches.
+// chain Features a.p and b.p (KerML 8.3.3.3.9), so it has two related features, recorded or not.
 func TestChainedFlowEndReferencesTheChainBeforeItsPayload(t *testing.T) {
 	const src = `package P {
 		part def S { port p { out item q; } part n { port p { in item q; } } }
@@ -122,20 +122,10 @@ func TestChainedFlowEndReferencesTheChainBeforeItsPayload(t *testing.T) {
 				"relatedFeature": want.related, "sourceFeature": want.source, "targetFeature": want.target,
 				"relatedElement": want.related, "source": want.source, "target": want.target,
 			} {
-				var w []string
-				for _, chain := range chains {
-					if recorded {
-						chain = chain[strings.LastIndex(chain, ".")+1:]
-					}
-					w = append(w, chain)
-				}
+				w := chains
 				elements, ok := model.ReflectiveElements(flow, property)
 				var got []string
 				for _, e := range elements {
-					if recorded {
-						got = append(got, e.Name)
-						continue
-					}
 					var chain []string
 					for _, f := range model.chainingFeaturesOf(e) {
 						chain = append(chain, f.Name)
@@ -151,7 +141,7 @@ func TestChainedFlowEndReferencesTheChainBeforeItsPayload(t *testing.T) {
 			}
 			first, _ := model.ReflectiveElements(flow, "relatedFeature")
 			again, _ := model.ReflectiveElements(flow, "relatedFeature")
-			distinct := recorded || len(first) < 2 || symbols.KeyOf(first[0]) != symbols.KeyOf(first[1])
+			distinct := len(first) < 2 || symbols.KeyOf(first[0]) != symbols.KeyOf(first[1])
 			if len(first) == 0 || first[0] != again[0] || !distinct {
 				t.Errorf("%s: each end's chain Feature is one element with its own identity, got %v then %v", name, first, again)
 			}

@@ -49,8 +49,8 @@ type Report struct {
 	// Silent lists the served rules that answer nothing on every carrier while
 	// the pilot answers on at least one, over all roots; the gate's class.
 	Silent []string `json:"silent"`
-	// pilotRecords is the digest a committed baseline states for its pilot column.
-	pilotRecords string
+	// inputs digests each file of the inputs this repository owns: the run's, or the committed ones.
+	inputs []inputFile
 }
 
 // RootReport is one root's census.
@@ -68,6 +68,8 @@ type RootReport struct {
 	PilotFailed     int `json:"pilotFailed"`
 	// Rules keys every served rule carried by at least one element on either side.
 	Rules map[string]RuleCounts `json:"rules"`
+	// pilotRecords is the digest a committed baseline states for the root's pilot column.
+	pilotRecords string
 }
 
 // Summary classifies the served rules over all roots the way the census the
@@ -91,7 +93,7 @@ type Summary struct {
 const structureRead = "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)"
 
 var policy = []string{
-	"Implied relationships are a deliberate difference: the bridge exports without materializing the relationships the pilot implies (isImplied is false on every element it writes), while the semantic model synthesizes the ones it implies and the walk counts them as carriers; each root's implied count records how many, and no detector compares the two populations.",
+	"Implied relationships are carriers on both sides: the bridge materializes the relationships the pilot implies, with the features and memberships it holds for them, and the semantic model synthesizes the ones it implies; each root's implied counts record how many each side flags isImplied, and no detector compares the two populations.",
 	"Library elements the pilot writes beside a file's own are not counted; our walk starts at each document root and never reaches them.",
 	"The pilot writes an element in every file whose traversal reaches it; a root's elements are counted once by id.",
 	"A property the pilot's payload leaves out is counted as not derived on its side; one it writes null or empty is counted as empty.",
@@ -137,23 +139,24 @@ func (r *Report) finish() {
 	r.Summary.Silent = len(r.Silent)
 }
 
-// provenance identifies the run's inputs: the pin, the bridge, the roots and the libraries.
-func provenance(checkout, libraries string) (baseline.Record, error) {
+// provenance identifies the run's inputs: the pin, the bridge, the roots and the libraries. A pinned
+// input states one digest; one this repository owns is returned file by file, for CommittedInputs.
+func provenance(checkout, libraries string) (baseline.Record, []inputFile, error) {
 	pin, err := baseline.ReadPin(checkout)
 	if err != nil {
-		return baseline.Record{}, err
+		return baseline.Record{}, nil, err
 	}
 	bridgeDigest, err := baseline.DigestFile(filepath.Join(checkout, filepath.FromSlash(bridgeSource)))
 	if err != nil {
-		return baseline.Record{}, fmt.Errorf("digest %s: %w", bridgeSource, err)
+		return baseline.Record{}, nil, fmt.Errorf("digest %s: %w", bridgeSource, err)
 	}
 	overlay, err := errata.Load()
 	if err != nil {
-		return baseline.Record{}, err
+		return baseline.Record{}, nil, err
 	}
 	java, err := baseline.ReadPilotJava(checkout)
 	if err != nil {
-		return baseline.Record{}, err
+		return baseline.Record{}, nil, err
 	}
 	record := baseline.Record{
 		PilotJava:     java,
@@ -165,36 +168,43 @@ func provenance(checkout, libraries string) (baseline.Record, error) {
 			{Name: bridgeName, Source: bridgeSource, SourceDigest: bridgeDigest, Release: pin.Release()},
 		},
 	}
+	var ours []inputFile
 	for _, root := range roots() {
 		files, err := diff.CollectFiles(checkout, root)
 		if err != nil {
-			return baseline.Record{}, err
+			return baseline.Record{}, nil, err
 		}
 		if len(files) == 0 {
 			continue
 		}
-		digest, err := baseline.DigestFiles(filepath.Join(checkout, filepath.FromSlash(root.Dir)), files)
+		dir := filepath.Join(checkout, filepath.FromSlash(root.Dir))
+		if !root.Pinned {
+			digests, err := digestInput(root.Name, dir, files)
+			if err != nil {
+				return baseline.Record{}, nil, fmt.Errorf("digest %s: %w", root.Dir, err)
+			}
+			ours = append(ours, digests...)
+			record.Inputs = append(record.Inputs, baseline.Input{Name: root.Name, Dir: root.Dir, Origin: baseline.OriginOurs})
+			continue
+		}
+		digest, err := baseline.DigestFiles(dir, files)
 		if err != nil {
-			return baseline.Record{}, fmt.Errorf("digest %s: %w", root.Dir, err)
+			return baseline.Record{}, nil, fmt.Errorf("digest %s: %w", root.Dir, err)
 		}
-		origin := baseline.OriginOurs
-		if root.Pinned {
-			origin = baseline.OriginPinned
-		}
-		record.Inputs = append(record.Inputs, baseline.Input{Name: root.Name, Dir: root.Dir, Origin: origin, Files: len(files), Digest: digest})
+		record.Inputs = append(record.Inputs, baseline.Input{Name: root.Name, Dir: root.Dir, Origin: baseline.OriginPinned, Files: len(files), Digest: digest})
 	}
 	libraryRoot := diff.Root{Name: diff.LibrariesInput, Dir: diff.RelativeTo(checkout, libraries)}
 	files, err := diff.CollectFiles(checkout, libraryRoot)
 	if err != nil {
-		return baseline.Record{}, err
+		return baseline.Record{}, nil, err
 	}
 	if len(files) == 0 {
-		return baseline.Record{}, fmt.Errorf("no .sysml or .kerml files under the library directory %s", libraries)
+		return baseline.Record{}, nil, fmt.Errorf("no .sysml or .kerml files under the library directory %s", libraries)
 	}
-	libraryDigest, err := baseline.DigestFiles(libraries, files)
+	digests, err := digestInput(libraryRoot.Name, libraries, files)
 	if err != nil {
-		return baseline.Record{}, fmt.Errorf("digest %s: %w", libraries, err)
+		return baseline.Record{}, nil, fmt.Errorf("digest %s: %w", libraries, err)
 	}
-	record.Inputs = append(record.Inputs, baseline.Input{Name: libraryRoot.Name, Dir: libraryRoot.Dir, Origin: baseline.OriginOurs, Files: len(files), Digest: libraryDigest})
-	return record, nil
+	record.Inputs = append(record.Inputs, baseline.Input{Name: libraryRoot.Name, Dir: libraryRoot.Dir, Origin: baseline.OriginOurs})
+	return record, append(ours, digests...), nil
 }

@@ -1,0 +1,1 @@
+- **Emacs fills the comments of a region without touching its code.** On Emacs 31.1 and later, `M-x fill-region`, and `M-x fill-paragraph` with an active region, in `sysml-mode` or `kerml-mode` fill each `/* */` comment, `//* */` note and `//` note paragraph in the region as `M-x fill-paragraph` fills it at point, and leave the declarations between them unchanged.

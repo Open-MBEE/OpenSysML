@@ -145,22 +145,72 @@ func bindsFeature(u *ast.Usage) bool {
 // takes its own from a binding (`ref r = rig; attribute a = r;`).
 func (c *w11aUsageChecker) boundValueTypes(sym *symbols.Symbol, u *ast.Usage, seen map[*symbols.Symbol]bool) []*symbols.Symbol {
 	bound, ok := c.resolver.ResolveTarget(kit.ReferenceScope(sym), u.Value)
-	if !ok || bound == nil || !isUsageKind(bound.Kind) || seen[bound] {
+	if !ok || bound == nil {
 		return nil
 	}
-	seen[bound] = true
+	return c.featureValueTypes(bound, seen)
+}
+
+// featureValueTypes is the types of feature as a value: its own or inherited ones, else those of
+// its binding or of a specialized feature's (`ref r = rig; ref s :> r;` types s as rig is typed).
+func (c *w11aUsageChecker) featureValueTypes(feature *symbols.Symbol, seen map[*symbols.Symbol]bool) []*symbols.Symbol {
+	if !isUsageKind(feature.Kind) || seen[feature] {
+		return nil
+	}
+	seen[feature] = true
 	var types []*symbols.Symbol
-	for _, typ := range usageTypesOf(c.model, c.resolver, bound, true, make(map[*symbols.Symbol]bool)) {
+	for _, typ := range usageTypesOf(c.model, c.resolver, feature, true, make(map[*symbols.Symbol]bool)) {
 		types = append(types, typ.sym)
 	}
+	if decl, ok := feature.Decl.(*ast.Usage); ok && len(types) == 0 && bindsFeature(decl) {
+		return c.boundValueTypes(feature, decl, seen)
+	}
+	types = append(types, c.specializedBindingTypes(feature, seen)...)
 	if len(types) != 0 {
 		return types
 	}
-	if next, ok := bound.Decl.(*ast.Usage); ok && bindsFeature(next) {
-		return c.boundValueTypes(bound, next, seen)
-	}
 	// A feature stating no type has its kind's base (`action act;` is an Actions::Action).
-	return usageKindBases(c.model, c.resolver, bound)
+	return usageKindBases(c.model, c.resolver, feature)
+}
+
+// specializedBindingTypes is the types the features that feature subsets, redefines or
+// references take from a binding, which usageTypesOf does not read.
+func (c *w11aUsageChecker) specializedBindingTypes(feature *symbols.Symbol, seen map[*symbols.Symbol]bool) []*symbols.Symbol {
+	decl, ok := feature.Decl.(*ast.Usage)
+	if !ok {
+		return nil
+	}
+	var types []*symbols.Symbol
+	for _, rel := range decl.Relationships {
+		if rel == nil || rel.Target == nil {
+			continue
+		}
+		switch rel.Kind {
+		case ast.RelSubsets, ast.RelRedefines, ast.RelReferences:
+		default:
+			continue
+		}
+		general, ok := c.resolver.ResolveTarget(kit.ReferenceScope(feature), rel.Target)
+		if !ok || general == nil {
+			continue
+		}
+		if general.Kind == symbols.SymbolAlias {
+			if resolved, ok := c.resolver.ResolveAliasTarget(general); ok && resolved != nil {
+				general = resolved
+			}
+		}
+		if !isUsageKind(general.Kind) || seen[general] {
+			continue
+		}
+		seen[general] = true
+		bound, ok := general.Decl.(*ast.Usage)
+		if ok && bindsFeature(bound) && len(usageTypesOf(c.model, c.resolver, general, true, make(map[*symbols.Symbol]bool))) == 0 {
+			types = append(types, c.boundValueTypes(general, bound, seen)...)
+			continue
+		}
+		types = append(types, c.specializedBindingTypes(general, seen)...)
+	}
+	return types
 }
 
 // checkReference checks that the feature a reference member names is of the kind

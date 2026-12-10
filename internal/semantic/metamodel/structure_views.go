@@ -23,8 +23,7 @@ func (e *Evaluator) structureViewProperty(element Element, class, name string) (
 }
 
 // structureViewRendering is the referencedRendering of the first ViewRenderingMembership
-// among the featureMemberships of a view, else null (deriveViewDefinitionViewRendering,
-// deriveViewUsageViewRendering).
+// among the featureMemberships of a view, else null (SysML 8.3.26.7 and 8.3.26.11).
 func (e *Evaluator) structureViewRendering(element Element) (Value, bool, bool) {
 	memberships, handled, ok := e.structureEffectiveFeatureMemberships(element)
 	if !handled || !ok {
@@ -76,9 +75,8 @@ func (e *Evaluator) structureSatisfiedViewpoints(element Element) (Value, bool, 
 	return sequence(values...), true, true
 }
 
-// structureExposedElements is ViewUsage::exposedElement: the members the Expose
-// relationships of the view import that meet every owned and inherited viewCondition
-// (SysML 8.3.26.11 deriveViewUsageExposedElement and includeAsExposed).
+// structureExposedElements lists the members the Expose relationships of a view import
+// that meet every owned and inherited viewCondition (SysML 8.3.26.11 includeAsExposed).
 func (e *Evaluator) structureExposedElements(element Element) (Value, bool, bool) {
 	imports, handled, ok := e.structureOwnedFilter(element, "Expose", false)
 	if !handled || !ok {
@@ -151,26 +149,4 @@ func (e *Evaluator) structureViewConditions(element Element) ([]Element, bool) {
 		conditions = append(conditions, members[0])
 	}
 	return conditions, true
-}
-
-// structureViewpointStakeholders lists the stakeholder parameters of the framed
-// concerns of a viewpoint (deriveViewpointDefinitionViewpointStakeholder,
-// deriveViewpointUsageViewpointStakeholder).
-func (e *Evaluator) structureViewpointStakeholders(element Element) (Value, bool, bool) {
-	concerns, handled, ok := e.structureRequirementProperty(element, "framedConcern")
-	if !handled || !ok {
-		return Value{}, true, false
-	}
-	var values []Value
-	for _, concern := range concerns.Values {
-		if concern.Kind != ElementValue {
-			return Value{}, true, false
-		}
-		stakeholders, handled, ok := e.structureRequirementProperty(concern.Element, "stakeholderParameter")
-		if !handled || !ok {
-			return Value{}, true, false
-		}
-		values = append(values, stakeholders.Values...)
-	}
-	return sequence(values...), true, true
 }

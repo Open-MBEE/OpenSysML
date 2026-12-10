@@ -808,6 +808,7 @@ for (const thread of ["worker", "inline"] as const) {
       "coordinate_frame_values",
       "render_node_shape",
       "symbol_written_facts",
+      "render_view_roles",
     ]);
 
     const wasmModel = await wasm.loads(SAMPLE);

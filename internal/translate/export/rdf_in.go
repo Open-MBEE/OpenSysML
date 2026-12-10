@@ -43,6 +43,9 @@ type element struct {
 	// trailing marks a result expression the graph gives no index: it follows
 	// every indexed member, as the grammar has it.
 	trailing bool
+	// address is the name the graph states for the element, which its id derives
+	// from; qname differs from it under a root seatDocumentRoots names.
+	address string
 	// qname is the element's sysml:qualifiedName: the mutable label a
 	// reference is written back as. Identity is the element id, not the name.
 	// An element stating none is named by its position, as the encoder names it.
@@ -751,6 +754,9 @@ type membership struct {
 
 type decoder struct {
 	graph *rdf.Graph
+	// spelledOutTyping is the body member whose typing is written `defined by`, where `:`
+	// would read back as the body's shorthand parameter.
+	spelledOutTyping string
 	// unrecordedLanguage is the grammar a graph recording none is written in; "" is SysML.
 	unrecordedLanguage string
 	// statedNames are the subjects whose sysml:qualifiedName the graph itself
@@ -768,9 +774,11 @@ type decoder struct {
 	// the member each one owns.
 	memberships      map[string]membership
 	owningMembership map[string]membership
-	nodeMemberships  map[string]membership
-	nodeMembership   map[string]bool
-	expressionNodes  map[string]bool
+	// rootMemberships is the root each membership a document wrapper would mint owns, by its IRI.
+	rootMemberships map[string]rdf.Term
+	nodeMemberships map[string]membership
+	nodeMembership  map[string]bool
+	expressionNodes map[string]bool
 	// openBodyMembers are the expression-body members being written, by IRI.
 	openBodyMembers      map[string]bool
 	featureValues        map[string]rdf.Term
@@ -932,6 +940,8 @@ func (d *decoder) build() ([]*element, error) {
 		}
 	}
 	sortByIndex(roots)
+	d.groupByDocument(roots)
+	seatDocumentRoots(roots)
 	for _, el := range order {
 		sortByIndex(el.children)
 	}
@@ -965,6 +975,7 @@ func (d *decoder) readElement(subject rdf.Term) (*element, error) {
 	el.indexStated = d.graph.HasProperty(subject, rdf.OpenSysML+xMemberIndex)
 	el.trailing = !el.indexStated && d.isResultExpression(el)
 	el.qname, _ = addressOf(d.graph, subject)
+	el.address = el.qname
 	if !el.indexStated && !el.trailing && d.statedNames[subject.Value] {
 		if n, ok := positionalIndex(d.graph, subject); ok {
 			el.memberIndex, el.positional = n, true
@@ -1072,6 +1083,10 @@ func (d *decoder) isNodeMembership(subject rdf.Term) bool {
 	}
 	member, _, _ := d.agreedObject(subject, "the node membership", "member",
 		pMemberElement, pOwnedMemberElement, pOwnedMemberFeature, pOwnedMemberParameter, pOwnedRelatedElement, pOwnedResultExpression)
+	// The chain an assignment owns as its written target is part of its head (assignmentTargetMember).
+	if metaclass == mOwningMembership && d.metaclass(owner) == mAssignment && d.graph.Has(rdf.Triple{Subject: owner, Predicate: rdf.OpenSysMLTerm(xTarget), Object: member}) {
+		return true
+	}
 	if MappingMembershipMemberIsElement(d.graph, subject, member) {
 		return false
 	}
@@ -1471,6 +1486,10 @@ func (d *decoder) checkReferences() error {
 			// artifact the writer spelled, not a name to write back.
 			continue
 		}
+		if ownershipPredicates[triple.Predicate.Value] && d.ownedConnectorEnd(triple) {
+			// A connector owns its ends whatever identifiers the graph mints: the head writes them.
+			continue
+		}
 		// Only a Membership written as a member — an alias, a `first` — names
 		// its member; a materialized one is an ownership edge, checked as such.
 		if triple.Predicate.Value == rdf.SysML+pMemberElement &&
@@ -1498,6 +1517,11 @@ func (d *decoder) checkReferences() error {
 		if d.metaclass(triple.Subject) == mReferenceSubsetting &&
 			(triple.Predicate.Value == rdf.SysML+pSource ||
 				triple.Predicate.Value == rdf.SysML+pTarget) {
+			continue
+		}
+		if d.metaclass(triple.Subject) == mReferenceSubsetting && d.graph.BoolValue(triple.Object, rdf.SysML+pIsEnd) &&
+			slices.Contains(d.graph.Objects(triple.Object, rdf.SysML+pOwnedRelationship), triple.Subject) {
+			// An end's ReferenceSubsetting restates the end that owns it, which the connector's head writes.
 			continue
 		}
 		// An import's ends restate its owner and what it imports, which may be a library namespace.
@@ -1596,12 +1620,27 @@ func (d *decoder) referencedElement(iri string) (*element, error) {
 			// A flow's end and an assignment's parameter name nothing: the statement writes them.
 			return target, nil
 		}
+		if d.transitionHeadPart(target) {
+			// What a transition's head implies names nothing: the transition writes it.
+			return target, nil
+		}
 		return nil, &UnsupportedError{
 			What: fmt.Sprintf("the element <%s>", target.iri),
 			Note: "it is referenced but carries no sysml:qualifiedName, which is where a reference's name is read from",
 		}
 	}
 	return target, nil
+}
+
+// transitionHeadPart reports an element a transition's head implies, or one nested in such an
+// element: its link, its succession and that succession's ends.
+func (d *decoder) transitionHeadPart(el *element) bool {
+	for ; el != nil && el.owner != nil; el = el.owner {
+		if el.implied && el.owner.metaclass == mTransition {
+			return true
+		}
+	}
+	return false
 }
 
 // libraryStubs finds references into the bundled library, not declarations.
@@ -1906,6 +1945,46 @@ func (d *decoder) checkReachable(roots, all []*element) error {
 		}
 	}
 	return nil
+}
+
+// groupByDocument keeps each document's roots together (sysx:sourceDocument), documents in the order
+// of their first roots: positions are per document, so sorting by them alone interleaves the roots.
+func (d *decoder) groupByDocument(roots []*element) {
+	rank := map[string]int{}
+	for _, root := range roots {
+		document, _ := d.graph.Lexical(rdf.IRI(root.iri), rdf.OpenSysML+xSourceDocument)
+		if _, seen := rank[document]; !seen {
+			rank[document] = len(rank)
+		}
+	}
+	if len(rank) < 2 {
+		return
+	}
+	sort.SliceStable(roots, func(i, j int) bool {
+		a, _ := d.graph.Lexical(rdf.IRI(roots[i].iri), rdf.OpenSysML+xSourceDocument)
+		b, _ := d.graph.Lexical(rdf.IRI(roots[j].iri), rdf.OpenSysML+xSourceDocument)
+		return rank[a] < rank[b]
+	})
+}
+
+// seatDocumentRoots renames each root addressed under its document (naming.DocumentSegment), and the
+// elements under it, by its position among the roots written, as one document reads it back.
+func seatDocumentRoots(roots []*element) {
+	for i, root := range roots {
+		if document, _, under := naming.CutSegment(root.qname); under && naming.IsDocumentSegment(document) {
+			reseat(root, len(root.qname), naming.Positional("", i))
+		}
+	}
+}
+
+// reseat replaces the first prefix bytes of the name of el, and of every element under it, with seat.
+func reseat(el *element, prefix int, seat string) {
+	if len(el.qname) >= prefix {
+		el.qname = seat + el.qname[prefix:]
+	}
+	for _, child := range el.children {
+		reseat(child, prefix, seat)
+	}
 }
 
 // nameMembers scopes each member in its owner and names one the graph leaves
@@ -2347,8 +2426,8 @@ func (d *decoder) identityOf(el *element) []identityAnnotation {
 		}
 		out = append(out, identityAnnotation{d.identityMetaclass(identity.ProjectRefFQN), strings.Join(fields, " ")})
 	}
-	if el.declaredID || (!el.local && el.elementID != "" && el.elementID != rdf.EncodeElementID(el.qname) &&
-		!d.modeDerivedUUID(el.elementID, el.qname, d.rootQNameOf(el)) && !d.subactionMembershipID(el)) {
+	if el.declaredID || (!el.local && el.elementID != "" && el.elementID != rdf.EncodeElementID(el.address) &&
+		!d.modeDerivedUUID(el.elementID, el.address, d.rootOf(el).address) && !d.subactionMembershipID(el)) {
 		if !d.explicit && NormativeSubject(el.elementID, el.qname) {
 			d.implied++
 			return out
@@ -2415,26 +2494,35 @@ func (d *decoder) modeDerivedUUID(id, qname, root string) bool {
 // subactionMembershipID reports a StateSubactionMembership whose id derives from the one action it owns —
 // the writer's shape for a bare `entry;` — so its position implies it and no annotation states it.
 func (d *decoder) subactionMembershipID(el *element) bool {
-	return el.metaclass == mSubaction && len(el.children) == 1 &&
-		el.elementID == el.children[0].elementID+rdf.OwningMembershipSuffix
+	if el.metaclass != mSubaction || len(el.children) != 1 {
+		return false
+	}
+	action := el.children[0]
+	if el.elementID == action.elementID+rdf.OwningMembershipSuffix {
+		return true
+	}
+	root := d.rootOf(action).address
+	if action.qname == "" || root == "" {
+		return false
+	}
+	pkg := identity.NamespaceOf(rdf.Element + rdf.EncodeElementID(root))
+	return el.elementID == identity.DerivedID(pkg, rdf.EncodeElementID(action.address)+rdf.OwningMembershipSuffix)
 }
 
-// rootQNameOf is the qualified name of the document root el sits under — the
-// outermost element of its ownership chain, dropping a transparent toolkit
-// Namespace wrapper when one wraps it. The qualified-name text cannot split
-// the root out itself: a quoted name may carry :: inside it.
-func (d *decoder) rootQNameOf(el *element) string {
+// rootOf is the document root el sits under: the outermost element of its ownership chain, less a
+// transparent toolkit Namespace wrapper. A quoted name may carry ::, so the name cannot split it out.
+func (d *decoder) rootOf(el *element) *element {
 	root := el
 	for root.owner != nil {
 		root = root.owner
 	}
 	if !d.transparentRoot(root) || el == root {
-		return root.qname
+		return root
 	}
 	for el.owner != root {
 		el = el.owner
 	}
-	return el.qname
+	return el
 }
 
 // head builds the declaration text up to the body or terminator, with the
@@ -3120,7 +3208,8 @@ func (d *decoder) usageHeadAs(el *element, kind ast.UsageKind, keyword string) (
 	// A `perform` or a state's `entry`/`do`/`exit` names the action it performs,
 	// declaring no name of its own (SysML.xtext PerformActionUsageDeclaration),
 	// as `event m.start` and `assert c` name an occurrence or a constraint.
-	referencing := referenceMemberKeyword(keyword) || keyword == "event" || asserted || variantReference
+	effectReference := keyword == "" && el.metaclass == mPerform && len(references) > 0 && d.effectMembership(el)
+	referencing := referenceMemberKeyword(keyword) || keyword == "event" || asserted || variantReference || effectReference
 	if referencing && len(identWords) > 0 && !asserted {
 		// `event e;` names the `e` it refers to; a declared `e` spells its kind
 		// keyword out (`event occurrence e;`), which the graph does not state.
@@ -3781,6 +3870,9 @@ func (d *decoder) importedName(el *element) (string, error) {
 	if m, ok := d.memberships[term.Value]; ok {
 		return d.referenceName(rdf.IRI(m.member), el)
 	}
+	if root, ok := d.rootOfMembership(term); ok {
+		return d.referenceName(root, el)
+	}
 	if lib, ok := sharedLibraryIndex().catalog.OwningMembership(rdf.LocalName(term.Value)); ok {
 		return d.referenceName(rdf.ElementIRIForID(lib.ID), el)
 	}
@@ -3789,6 +3881,25 @@ func (d *decoder) importedName(el *element) (string, error) {
 		return d.referenceName(rdf.String(alias.Owner.FQN+"::"+alias.Symbol.Name), el)
 	}
 	return d.referenceName(term, el)
+}
+
+// rootOfMembership is the root a membership of its document's root Namespace owns. The graph leaves
+// that membership out, so its id is the one the wrapper mints for the root (rootWrappers).
+func (d *decoder) rootOfMembership(membership rdf.Term) (rdf.Term, bool) {
+	if d.rootMemberships == nil {
+		d.rootMemberships = map[string]rdf.Term{}
+		roots := unownedElements(d.graph)
+		sort.SliceStable(roots, func(i, j int) bool {
+			return intOf(d.graph, roots[i], rdf.OpenSysML+xMemberIndex) < intOf(d.graph, roots[j], rdf.OpenSysML+xMemberIndex)
+		})
+		for _, w := range rootWrappers(d.graph, roots) {
+			for i, root := range w.roots {
+				d.rootMemberships[w.memberships[i].Value] = root
+			}
+		}
+	}
+	root, ok := d.rootMemberships[membership.Value]
+	return root, ok
 }
 
 func (d *decoder) aliasHead(el *element) (string, error) {
@@ -4299,6 +4410,12 @@ func (d *decoder) writtenQName(el *element) string {
 	if el.owner != nil && el.owner.metaclass == mSend && slices.Contains(d.parameterChildren(el.owner), el) {
 		return d.writtenQName(el.owner)
 	}
+	// A `for` loop's collection parameter is the sequence its head writes after `in`, so a name
+	// its value spells is written from the loop.
+	if el.owner != nil && el.owner.metaclass == mForLoop && el.metaclass == mReferenceUsage &&
+		!slices.Contains(d.graph.Objects(rdf.IRI(el.owner.iri), rdf.SysML+pLoopVariable), rdf.IRI(el.iri)) {
+		return d.writtenQName(el.owner)
+	}
 	if el.owner != nil && el.owner.owner != nil && d.isNodeMembership(rdf.IRI(el.owner.iri)) {
 		if name, ok := d.nameOf(el, rdf.SysML+pDeclaredName); ok {
 			return d.writtenQName(el.owner.owner) + "::" + naming.Segment(name)
@@ -4733,7 +4850,7 @@ func (d *decoder) chainsNames(el *element) ([]string, error) {
 	}) {
 		return d.referenceList(el, rdf.SysML+relationshipProperty[ast.RelChains])
 	}
-	parts, err := d.segmentsText(links, el)
+	parts, err := d.segmentsText(links, "", el)
 	if err != nil {
 		return nil, err
 	}
@@ -4788,7 +4905,11 @@ func (d *decoder) relationshipWords(el *element, multPart string, skip ...ast.Re
 			text += multPart
 			placed = true
 		}
-		words = append(words, relationshipSyntax[kind], text)
+		syntax := relationshipSyntax[kind]
+		if kind == ast.RelTyping && el.iri == d.spelledOutTyping {
+			syntax = typedByKeyword(d.kerml(el))
+		}
+		words = append(words, syntax, text)
 	}
 	for i := 0; i < len(spelled); i++ {
 		c := spelled[i]
@@ -5271,11 +5392,11 @@ func (d *decoder) namedMember(term rdf.Term) (*element, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	name, ok := d.effectiveName(target)
+	name, ok := d.referableName(target)
 	if !ok {
 		return nil, "", &UnsupportedError{
 			What: fmt.Sprintf("the element <%s>", target.iri),
-			Note: "a feature chain or `first` names it, but it declares no name and takes none from a feature it references or redefines",
+			Note: "a feature chain or `first` names it, but it declares no name or short name and takes none from a feature it references or redefines",
 		}
 	}
 	return target, name, nil
@@ -5297,7 +5418,7 @@ func (d *decoder) spelledName(el *element) string {
 			continue
 		}
 		if cur != nil && naming.PositionalSegment(segment) {
-			effective, ok := d.effectiveName(cur)
+			effective, ok := d.referableName(cur)
 			if ok && effective != name {
 				segment = naming.Segment(effective)
 			} else if ontology.IsAncestorOrSelf(cur.metaclass, mOwningMembership) {
@@ -5314,6 +5435,14 @@ func (d *decoder) spelledName(el *element) string {
 	}
 	slices.Reverse(spelled)
 	return strings.Join(spelled, "::")
+}
+
+// referableName is a name a reference finds el by: the one it answers to, else its short name.
+func (d *decoder) referableName(el *element) (string, bool) {
+	if name, ok := d.effectiveName(el); ok {
+		return name, true
+	}
+	return d.nameOf(el, rdf.SysML+pDeclaredShortName)
 }
 
 // effectiveName is the name el answers to: its declared name, else the one its

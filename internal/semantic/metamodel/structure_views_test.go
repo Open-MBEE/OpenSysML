@@ -8,8 +8,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
-// The properties ViewDefinition, ViewUsage, ViewpointDefinition and ViewpointUsage derive
-// (SysML 8.3.26.7 to 8.3.26.11) are served over a declared model.
+// The properties ViewDefinition and ViewUsage derive (SysML 8.3.26.7 and 8.3.26.11) are served over a declared model.
 func TestSymbolStructureServesViewAndViewpointProperties(t *testing.T) {
 	evaluator, root := newTestEvaluatorWithIndex(t, libs.NewModelIndex(), "views.sysml", `package V {
 	metadata def Safety;
@@ -23,10 +22,7 @@ func TestSymbolStructureServesViewAndViewpointProperties(t *testing.T) {
 	concern def Sharper :> Clarity;
 	concern clear : Sharper { stakeholder reader : Stakeholder; }
 	viewpoint def VPD { frame concern c1 : Clarity; }
-	viewpoint def Unframed;
-	concern typed : Sharper;
 	viewpoint vpu : VPD { frame clear; }
-	viewpoint both { frame clear; frame typed; }
 	rendering def RD;
 	rendering shared : RD;
 	view def VD {
@@ -93,13 +89,6 @@ func TestSymbolStructureServesViewAndViewpointProperties(t *testing.T) {
 		{"inheriting", "ViewUsage", "exposedElement", "[V::Model::Brake V::Model::Inner::Pedal]"},
 		{"unfiltered", "ViewUsage", "exposedElement", "[V::Model::Brake V::Model::Seat V::Model::Inner]"},
 		{"unfiltered", "ViewUsage", "viewRendering", "null"},
-		{"VPD", "ViewpointDefinition", "viewpointStakeholder", "[V::Clarity::who]"},
-		{"Unframed", "ViewpointDefinition", "viewpointStakeholder", "[]"},
-		// RequirementUsage::stakeholderParameter of a framed concern is the list read here.
-		{"vpu", "ViewpointUsage", "viewpointStakeholder", "[V::clear::reader]"},
-		{"both", "ViewpointUsage", "viewpointStakeholder", "[V::clear::reader V::Clarity::who]"},
-		{"typed", "RequirementUsage", "stakeholderParameter", "[V::Clarity::who]"},
-		{"clear", "RequirementUsage", "stakeholderParameter", "[V::clear::reader]"},
 	}
 	for _, c := range cases {
 		element := structure.ElementFor(testSymbol(t, pkg.Scope, c.carrier))

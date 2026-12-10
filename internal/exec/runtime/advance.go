@@ -357,7 +357,7 @@ func mayEnd(w clockWaiter) bool {
 	case *ActionExecutor:
 		return exec.dynamics != nil || slices.ContainsFunc(exec.tokens, func(t Token) bool { return tokenMayEnd(exec, t) })
 	case *StateExecutor:
-		return len(exec.graph.TopRegions) > 0 || len(exec.graph.Terminates) > 0 || slices.ContainsFunc(exec.graph.States, exec.graph.Completes)
+		return len(exec.graph.TopRegionIDs()) > 0 || exec.graph.Terminating() || slices.ContainsFunc(exec.graph.StateIDs(), exec.graph.Completing)
 	}
 	return true
 }
@@ -368,7 +368,7 @@ func tokenMayEnd(exec *ActionExecutor, t Token) bool {
 	if t.frame != nil && t.frame != exec.root || standing(exec, t).Dynamic {
 		return true
 	}
-	edges := tokenGraphOf(exec, t).Edges[t.Node()]
+	edges := tokenGraphOf(exec, t).EdgesOf(t.Location.ID)
 	return len(edges) == 0 || slices.ContainsFunc(edges, func(e lower.ActionEdge) bool { return e.Guard != nil })
 }
 

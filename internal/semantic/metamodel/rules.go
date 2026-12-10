@@ -89,7 +89,17 @@ var servedRules = []Rule{
 	{DefiningClass: "AcceptActionUsage", Property: "payloadParameter", Constraint: "deriveAcceptActionUsagePayloadParameter"},
 	{DefiningClass: "AcceptActionUsage", Property: "receiverArgument", Constraint: "deriveAcceptActionUsageReceiverArgument"},
 	{DefiningClass: "AssignmentActionUsage", Property: "referent", Constraint: "deriveAssignmentActionUsageReferent"},
+	{DefiningClass: "AssignmentActionUsage", Property: "targetArgument", Constraint: "deriveAssignmentUsageTargetArgument"},
+	{DefiningClass: "AssignmentActionUsage", Property: "valueExpression", Constraint: "deriveAssignmentActionUsageValueExpression"},
 	{DefiningClass: "ForLoopActionUsage", Property: "loopVariable", Constraint: "deriveForLoopActionUsageLoopVariable"},
+	{DefiningClass: "ForLoopActionUsage", Property: "seqArgument", Constraint: "deriveForLoopActionUsageSeqArgument"},
+	{DefiningClass: "IfActionUsage", Property: "ifArgument", Constraint: "deriveIfActionUsageIfArgument"},
+	{DefiningClass: "IfActionUsage", Property: "thenAction", Constraint: "deriveIfActionUsageThenAction"},
+	{DefiningClass: "IfActionUsage", Property: "elseAction", Constraint: "deriveIfActionUsageElseAction"},
+	{DefiningClass: "LoopActionUsage", Property: "bodyAction", Constraint: "deriveLoopActionUsageBodyAction"},
+	{DefiningClass: "TerminateActionUsage", Property: "terminatedOccurrenceArgument", Constraint: "deriveTerminateActionUsageTerminatedOccurrenceArgument"},
+	{DefiningClass: "WhileLoopActionUsage", Property: "whileArgument", Constraint: "deriveWhileLoopActionUsageWhileArgument"},
+	{DefiningClass: "WhileLoopActionUsage", Property: "untilArgument", Constraint: "deriveWhileLoopActionUsageUntilArgument"},
 	{DefiningClass: "SendActionUsage", Property: "payloadArgument", Constraint: "deriveSendActionUsagePayloadArgument"},
 	{DefiningClass: "SendActionUsage", Property: "senderArgument", Constraint: "deriveSendActionUsageSenderArgument"},
 	{DefiningClass: "SendActionUsage", Property: "receiverArgument", Constraint: "deriveSendActionUsageReceiverArgument"},
@@ -122,8 +132,6 @@ var servedRules = []Rule{
 	{DefiningClass: "ViewUsage", Property: "satisfiedViewpoint", Constraint: "deriveViewUsageSatisfiedViewpoint"},
 	{DefiningClass: "ViewUsage", Property: "viewCondition", Constraint: "deriveViewUsageViewCondition"},
 	{DefiningClass: "ViewUsage", Property: "viewRendering", Constraint: "deriveViewUsageViewRendering"},
-	{DefiningClass: "ViewpointDefinition", Property: "viewpointStakeholder", Constraint: "deriveViewpointDefinitionViewpointStakeholder"},
-	{DefiningClass: "ViewpointUsage", Property: "viewpointStakeholder", Constraint: "deriveViewpointUsageViewpointStakeholder"},
 	{DefiningClass: "ViewUsage", Property: "viewDefinition", Basis: "ViewDefinition-valued typing of the ViewUsage"},
 	{DefiningClass: "ViewpointUsage", Property: "viewpointDefinition", Basis: "ViewpointDefinition-valued typing of the ViewpointUsage"},
 	{DefiningClass: "CaseDefinition", Property: "actorParameter", Constraint: "deriveCaseDefinitionActorParameter"},
@@ -146,6 +154,7 @@ var servedRules = []Rule{
 	{DefiningClass: "RequirementUsage", Property: "stakeholderParameter", Constraint: "deriveRequirementUsageStakeholderParameter"},
 	{DefiningClass: "RequirementUsage", Property: "subjectParameter", Constraint: "deriveRequirementUsageSubjectParameter"},
 	{DefiningClass: "RequirementUsage", Property: "text", Constraint: "deriveRequirementUsageText"},
+	{DefiningClass: "SatisfyRequirementUsage", Property: "satisfyingFeature", Constraint: "deriveSatisfyRequirementUsageSatisfyingFeature"},
 	{DefiningClass: "StateDefinition", Property: "doAction", Constraint: "deriveStateDefinitionDoAction"},
 	{DefiningClass: "StateDefinition", Property: "entryAction", Constraint: "deriveStateDefinitionEntryAction"},
 	{DefiningClass: "StateDefinition", Property: "exitAction", Constraint: "deriveStateDefinitionExitAction"},
@@ -360,8 +369,6 @@ Annotation::ownedAnnotatingElement
 Annotation::owningAnnotatedElement
 Annotation::owningAnnotatingElement
 AssertConstraintUsage::assertedConstraint
-AssignmentActionUsage::targetArgument
-AssignmentActionUsage::valueExpression
 Association::associationEnd
 Association::relatedType
 Association::sourceType
@@ -428,15 +435,11 @@ Flow::sourceOutputFeature
 Flow::targetInputFeature
 FlowDefinition::flowEnd
 FlowUsage::flowDefinition
-ForLoopActionUsage::seqArgument
 FramedConcernMembership::ownedConcern
 FramedConcernMembership::referencedConcern
 Function::expression
 Function::isModelLevelEvaluable
 Function::result
-IfActionUsage::elseAction
-IfActionUsage::ifArgument
-IfActionUsage::thenAction
 Import::importOwningNamespace
 Import::importedElement
 IncludeUseCaseUsage::useCaseIncluded
@@ -447,7 +450,6 @@ InterfaceUsage::interfaceDefinition
 Intersecting::typeIntersected
 InvocationExpression::operand
 ItemUsage::itemDefinition
-LoopActionUsage::bodyAction
 Membership::memberElementId
 MetadataFeature::metaclass
 MetadataUsage::metadataDefinition
@@ -492,7 +494,6 @@ RequirementVerificationMembership::ownedRequirement
 RequirementVerificationMembership::verifiedRequirement
 ResultExpressionMembership::ownedResultExpression
 SatisfyRequirementUsage::satisfiedRequirement
-SatisfyRequirementUsage::satisfyingFeature
 SendActionUsage::payloadArgument
 SendActionUsage::receiverArgument
 SendActionUsage::senderArgument
@@ -512,7 +513,6 @@ Step::parameter
 Subclassification::owningClassifier
 SubjectMembership::ownedSubjectParameter
 Subsetting::owningFeature
-TerminateActionUsage::terminatedOccurrenceArgument
 TextualRepresentation::representedElement
 TransitionFeatureMembership::transitionFeature
 TransitionUsage::effectAction
@@ -536,22 +536,12 @@ VariantMembership::ownedVariantUsage
 VerificationCaseDefinition::verifiedRequirement
 VerificationCaseUsage::verificationCaseDefinition
 VerificationCaseUsage::verifiedRequirement
-ViewDefinition::satisfiedViewpoint
-ViewDefinition::view
-ViewDefinition::viewCondition
-ViewDefinition::viewRendering
 ViewRenderingMembership::ownedRendering
 ViewRenderingMembership::referencedRendering
-ViewUsage::exposedElement
-ViewUsage::satisfiedViewpoint
-ViewUsage::viewCondition
 ViewUsage::viewDefinition
-ViewUsage::viewRendering
 ViewpointDefinition::viewpointStakeholder
 ViewpointUsage::viewpointDefinition
 ViewpointUsage::viewpointStakeholder
-WhileLoopActionUsage::untilArgument
-WhileLoopActionUsage::whileArgument
 `
 
 var omittedProperties = func() []Omission {
