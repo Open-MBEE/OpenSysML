@@ -14,6 +14,7 @@ package OpenSysMLDocument {
     part viewEngine : OpenSysMLSurfaces::ViewEngine;
     part documentPipeline : OpenSysMLSurfaces::DocumentPipeline;
     part queryPath : OpenSysMLQueries::QueryPath;
+    part layeredCodebase : OpenSysMLLayers::LayeredCodebase;
 
     // --- Queries the document runs over this model -----------------------
 
@@ -44,6 +45,18 @@ package OpenSysMLDocument {
                 value = ""
             ),
             properties = ("name", "goPackage")
+        )
+    }
+
+    // Every layer, with its directory and the layers it may import.
+    calc def LayersWithImports :> Query {
+        in root : Element;
+        Project(
+            source = WhereType(
+                source = OwnedElements(source = DefinitionOf(root = root)),
+                type = "PartUsage"
+            ),
+            properties = ("name", "directory", "mayImport")
         )
     }
 
@@ -259,6 +272,13 @@ package OpenSysMLDocument {
                 attribute redefines caption = "Each stage and the package that implements it";
                 calc rows : UnitsWithPackages {
                     in redefines root = analysisPipeline;
+                }
+            }
+
+            part layers : Table {
+                attribute redefines caption = "Each layer and the layers it may import";
+                calc rows : LayersWithImports {
+                    in redefines root = layeredCodebase;
                 }
             }
 

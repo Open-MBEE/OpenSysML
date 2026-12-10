@@ -40,7 +40,7 @@ package OpenSysMLViews {
     }
 
     view layerTable {
-        doc /* Every layer with the layers it may import and the Go packages it holds. */
+        doc /* Every layer and the Go packages it holds; the document tabulates what each may import. */
         expose OpenSysMLLayers::LayeredCodebase;
         render asElementTable;
     }
