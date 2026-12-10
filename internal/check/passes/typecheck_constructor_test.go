@@ -658,25 +658,41 @@ func TestConstructorScalarBranchesAndMembersAreCheckedAlone(t *testing.T) {
 // only a cast to a library scalar is checked as the scalar.
 func TestConstructorCastToAnUnrelatedScalarSubtypeIsRefused(t *testing.T) {
 	const decls = `enum def LevelA :> Integer { enum a1 = 1; } enum def LevelB :> Integer { enum b7 = 7; }
-		attribute def Size :> Integer; item def Holder { attribute l : LevelA; } item def Sized { attribute s : Size; }
-		item def Plain { attribute i : Integer; } attribute b : LevelB; attribute i : Integer; attribute flag : Boolean; `
+		attribute def Size :> Integer; attribute def Size2 :> Integer;
+		item def Holder { attribute l : LevelA; } item def Holders { attribute l : LevelA[*]; }
+		item def Sized { attribute z : Size; } item def SizedM { attribute z : Size[*]; }
+		item def Plain { attribute i : Integer; } item def Count { attribute n : Natural; }
+		attribute a : LevelA; attribute b : LevelB; attribute i : Integer; attribute sz : Size; attribute flag : Boolean; `
 	for _, send := range []string{
-		`new Holder(i as LevelA)`, `new Holder(i as Integer)`, `new Sized(4 as Natural)`, `new Plain(b as LevelB)`,
-		`new Plain((i as Size))`,
+		`new Holder(i as LevelA)`, `new Holder(i as Integer)`, `new Plain(b as LevelB)`, `new Plain((i as Size))`,
+		`new Sized(i as Natural)`, `new Sized(i as Positive)`, `new Sized(4 as Natural)`, `new Size(4 as Natural)`,
+		`new SizedM((sz, i as Natural, i as Size))`, `new Sized(if flag ? sz else i as Natural)`,
+		// A scalar binds an enumeration feature, so the cast to one binds as the literal does.
+		`new Holder(4)`, `new Holder(4 as Natural)`,
 	} {
 		if got := constructorDiags(t, constructorModel(decls+`send `+send+` to ground;`)); len(got) != 0 {
 			t.Errorf("%s: unexpected diagnostics: %+v", send, got)
 		}
 	}
-	const level, size = "l of Holder is typed by LevelA; cannot bind a value of type LevelB", "s of Sized is typed by Size; cannot bind a value of type LevelB"
-	for _, c := range []struct{ send, at, want string }{
-		{`new Holder(b as LevelB)`, "b as LevelB", level},
-		{`new Holder(i as LevelB)`, "i as LevelB", level},
-		{`new Holder(l = i as LevelB)`, "i as LevelB", level},
-		{`new Holder(if flag ? i else i as LevelB)`, "i as LevelB", level},
-		{`new Sized(i as LevelB)`, "i as LevelB", size},
+	for _, c := range []struct{ typ, bound, typed, cast string }{
+		{"Holder", "a", "l of Holder is typed by LevelA", "LevelB"},
+		{"Holders", "a", "l of Holders is typed by LevelA", "LevelB"},
+		{"Sized", "sz", "z of Sized is typed by Size", "Size2"},
+		{"Sized", "sz", "z of Sized is typed by Size", "LevelA"},
+		{"SizedM", "sz", "z of SizedM is typed by Size", "Size2"},
+		{"SizedM", "sz", "z of SizedM is typed by Size", "LevelA"},
+		{"Count", "1", "n of Count is typed by Natural", "Size"},
+		{"Size", "sz", "self of Size is typed by Size", "Size2"},
+		{"Size", "sz", "self of Size is typed by Size", "LevelA"},
 	} {
-		src := constructorModel(decls + `send ` + c.send + ` to ground;`)
-		assertOneConstructorDiag(t, src, constructorDiags(t, src), c.at, c.want)
+		at, want := "i as "+c.cast, c.typed+"; cannot bind a value of type "+c.cast
+		forms := []string{at, "(" + at + ")", "if flag ? " + c.bound + " else " + at, "if flag ? " + at + " else " + c.bound}
+		if c.typ == "Holders" || c.typ == "SizedM" {
+			forms = append(forms, "("+c.bound+", "+at+")", "("+c.bound+", ("+at+", "+c.bound+"))")
+		}
+		for _, form := range forms {
+			src := constructorModel(decls + `send new ` + c.typ + `(` + form + `) to ground;`)
+			assertOneConstructorDiag(t, src, constructorDiags(t, src), at, want)
+		}
 	}
 }
