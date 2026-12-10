@@ -511,16 +511,19 @@ line.  That line is justified from TEXT on, so that what precedes the
 comment is left as it is; the lines below it are justified after
 `fill-prefix'.  JUSTIFY is as for `fill-region-as-paragraph', as is
 SQUEEZE-AFTER."
+  ;; `current-justification' is nil for `none', where nothing is filled.
   (let ((how (if (memq justify '(nil t)) (current-justification) justify))
         (end (copy-marker to)))
-    (unless (eq how 'none)
+    (when (and how (not (eq how 'none)))
       (let ((default-justification 'left))
         (fill-region-as-paragraph from end nil nil squeeze-after))
       (unless (eq how 'left)
         (save-excursion
           (goto-char text)
-          (let ((prefix fill-prefix)
-                (fill-prefix (buffer-substring (line-beginning-position) text)))
+          ;; `justify-current-line' looks for `fill-prefix' after the
+          ;; indentation of the line.
+          (let ((prefix (string-trim-left (or fill-prefix "")))
+                (fill-prefix (buffer-substring (progn (back-to-indentation) (point)) text)))
             (while (progn
                      (justify-current-line how (>= (line-end-position) end) t)
                      (setq fill-prefix prefix)

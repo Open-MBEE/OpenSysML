@@ -542,15 +542,15 @@ part p;
                     "part 'a b'; /* c d */ // note that is long and goes past the fill column for sure\n"
                     1 44 'full)
                    "part 'a b'; /* c d */ // note  that is  long
-                      //  and goes  past the
-                      //  fill   column  for
+                      // and  goes past  the
+                      // fill   column   for
                       // sure\n"))
     (should (equal (sysml-test--filled-in
                     mode
                     "part 'a b' : 'c d'; // note that is longer and goes past the fill column for sure\n"
                     1 44 'full)
                    "part 'a b' : 'c d'; // note  that is  longer
-                    //  and  goes  past  the
+                    // and  goes   past  the
                     // fill column for sure\n"))
     (should (equal (sysml-test--filled-in
                     mode
@@ -569,15 +569,15 @@ part p;
                         "part 'a b'; /* c d */ // note that is long and goes past the fill column for sure\n"
                         1 44 'full)
                        "part 'a b'; /* c d */ // note  that is  long
-                      //  and goes  past the
-                      //  fill   column  for
+                      // and  goes past  the
+                      // fill   column   for
                       // sure\n"))
         (should (equal (sysml-test--filled-in
                         mode
                         "part 'a b' : 'c d'; // note that is longer and goes past the fill column for sure\n"
                         1 44 'full)
                        "part 'a b' : 'c d'; // note  that is  longer
-                    //  and  goes  past  the
+                    // and  goes   past  the
                     // fill column for sure\n"))
         (should (equal (sysml-test--filled-in
                         mode
@@ -586,6 +586,30 @@ part p;
                        "part 'a b' : 'c d'; /* one     two     three
                      * fourfourfour five six
                      * seven eight nine */\n"))))
+    ;; Without a prefix argument a default of `none' fills nothing, as in
+    ;; a note alone on its line.
+    (let ((default-justification 'none))
+      (dolist (text '("part 'a b'; /* c d */ // note that is long and goes past the fill column for sure\n"
+                      "part 'a b' : 'c d'; // note that is longer and goes past the fill column for sure\n"
+                      "part 'a b' : 'c d'; /* one two three fourfourfour five six seven eight nine */\n"
+                      "// note that is long and goes past the fill column for sure\n"))
+        (should (equal (sysml-test--filled-in mode text 1 44) text))))
+    ;; The code keeps its spacing when it is indented, and when the text is
+    ;; set flush right.
+    (dolist (opener '("//" "/*"))
+      (should (string-prefix-p
+               (concat "  part 'a b'; " opener " note  that is  longer\n")
+               (sysml-test--filled-in
+                mode
+                (concat "  part 'a b'; " opener " note that is longer and goes past the fill column for sure\n")
+                1 38 'full)))
+      (let ((default-justification 'right))
+        (should (string-prefix-p
+                 (concat "  part 'a b'; " opener "   note that is longer\n")
+                 (sysml-test--filled-in
+                  mode
+                  (concat "  part 'a b'; " opener " note that is longer and goes past the fill column for sure\n")
+                  1 38)))))
     ;; Without a prefix argument a default of `full' justifies the same way.
     (let ((default-justification 'full))
       (should (equal (sysml-test--filled-in
@@ -593,7 +617,7 @@ part p;
                       "part 'a b' : 'c d'; // note that is longer and goes past the fill column for sure\n"
                       1 44)
                      "part 'a b' : 'c d'; // note  that is  longer
-                    //  and  goes  past  the
+                    // and  goes   past  the
                     // fill column for sure\n")))))
 
 (ert-deftest sysml-mode-separates-paragraphs-at-an-empty-trailing-line-note ()
