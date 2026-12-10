@@ -864,6 +864,36 @@ part p;
           (should (equal (buffer-substring-no-properties (point-min) (point-max))
                          (car case))))))))
 
+(ert-deftest sysml-mode-fills-a-comment-ragged-when-told-to-justify-as-none ()
+  "A JUSTIFY of t fills a comment whose justification is none, ragged."
+  (dolist (mode '(sysml-mode kerml-mode))
+    (dolist (case '(("// second paragraph one two three four five six seven eight nine ten\n"
+                     1
+                     "// second paragraph one two\n// three four five six seven\n// eight nine ten\n")
+                    ("part p; // second paragraph one two three four five six seven eight nine ten\n"
+                     1
+                     "part p; // second paragraph\n        // one two three four\n        // five six seven\n        // eight nine ten\n")
+                    ("/* second paragraph one two three four five six seven eight nine ten */\n"
+                     1
+                     "/* second paragraph one two\n * three four five six seven\n * eight nine ten */\n")
+                    ("/*\n * intro\n *\n * second paragraph one two three four five six seven eight nine ten\n */\n"
+                     4
+                     "/*\n * intro\n *\n * second paragraph one two\n * three four five six seven\n * eight nine ten\n */\n")))
+      (dolist (property '(nil t))
+        (with-temp-buffer
+          (insert (car case))
+          (funcall mode)
+          (setq fill-column 30)
+          (if property
+              (put-text-property (point-min) (point-max) 'justification 'none)
+            (setq-local default-justification 'none))
+          (goto-char (point-min))
+          (forward-line (1- (cadr case)))
+          (end-of-line)
+          (fill-paragraph t)
+          (should (equal (buffer-substring-no-properties (point-min) (point-max))
+                         (nth 2 case))))))))
+
 (ert-deftest sysml-mode-justifies-line-notes-after-their-marker ()
   "Justifying a note alone on its line keeps its `//' and the space after it."
   (dolist (mode '(sysml-mode kerml-mode))

@@ -533,7 +533,9 @@ SQUEEZE-AFTER."
   ;; The justification of the text is read where it begins: point may be at
   ;; the newline after it, which a `justification' property need not cover.
   (let ((how (if (memq justify '(nil t))
-                 (save-excursion (goto-char text) (current-justification))
+                 ;; A JUSTIFY of t fills also where the text is set to none.
+                 (or (save-excursion (goto-char text) (current-justification))
+                     (and justify 'none))
                justify))
         (end (copy-marker to))
         ;; The fill squeezes the spaces before the text, which begins after
