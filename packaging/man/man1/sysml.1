@@ -14,8 +14,9 @@ exits on the verdict, which is what lets a run gate a build.
 .SH OPTIONS
 .SS General
 .TP
-.BR \-h ", " \-help
-Show this help and exit
+.BR \-h ", " \-help "[=\fItopic\fP]"
+Show the short help and exit; \-help=<topic> shows the options and notes of
+one topic it lists, \-help=all every one
 .TP
 .BR \-v ", " \-version
 Show the version and exit
@@ -30,6 +31,31 @@ Evaluate this expression, against the model when one is loaded, and exit
 .TP
 .BR \-query " \fItext\fP"
 Evaluate this OSLC Query text against the model and exit
+.SS Reading the language reference
+.TP
+.B \-reference\-releases
+Name the SysML v2 / KerML release this build carries and whether another can
+be fetched, and exit; reads no model
+.TP
+.BR \-reference\-lookup " \fIname\fP"
+Look up a metaclass, an enumeration, a metamodel property as Class::property
+or a standard library declaration by qualified name in a release, with its
+source, and exit; reads no model
+.TP
+.BR \-reference\-search " \fItext\fP"
+Search a release's metamodel and standard library names for this text and
+exit; reads no model
+.TP
+.BR \-reference\-release " \fItag\fP"
+Release \-reference\-lookup or \-reference\-search answers about, by its tag
+(2025\-12); default the bundled one. Another is fetched and cached only with
+OPENSYSML_REFERENCE_REMOTE=1
+.TP
+.BR \-reference\-limit " \fIn\fP"
+Most hits \-reference\-search writes; default 50, at most 500
+.TP
+.BR \-reference\-form " text|json"
+Form a reference answer is written in: text (default) or json
 .SS Checking a model
 .TP
 .BR \-validate "[=\fIobject\fP]"
@@ -351,9 +377,10 @@ model, and exit
 .TP
 .B \-metamodel\-table
 Write the pinned pilot metamodel's table as JSON \(em every metaclass with its
-parents, every property with its defining class, kind, range, bounds and
-flags, every enumeration, and the pilot tag, commit and metamodel date \(em to
-stdout or \-o, without a model, and exit
+parents and the qualified name the bundled reflective library declares it
+under, every property with its defining class, kind, range, bounds and flags,
+every enumeration with its qualified name, and the pilot tag, commit and
+metamodel date \(em to stdout or \-o, without a model, and exit
 .TP
 .BR \-migrate " \fIformat\fP"
 Migrate the SysML v1 model (.xmi, .uml or .mdzip; \-from names the format when
@@ -1481,6 +1508,12 @@ registers no tool, and such an action or calc is refused.
 .B OPENSYSML_TOOL_TIMEOUT
 How long one tool invocation may take, as a Go duration. Default 10s, after
 which the performance or calculation fails.
+.TP
+.B OPENSYSML_REFERENCE_REMOTE
+Set to 1 or true to let \-reference\-release name a SysML v2 / KerML release
+other than the bundled one: it is downloaded by its tag from the pilot
+implementation repository on GitHub and cached under the user cache directory.
+Unset, only the bundled release is answered and no network is used.
 .TP
 .B OPENSYSML_SMT
 Executable the %check, %explain, %solve, %configure and %optimize commands

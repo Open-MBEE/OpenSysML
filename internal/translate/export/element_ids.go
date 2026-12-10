@@ -659,7 +659,7 @@ func (ids *ElementIDs) recordSuccessionEnds(e *encoder, node ast.Node, subject r
 		}
 		stated[1] = e.successionTargetStated(n)
 	case *ast.InitialNode:
-		if _, _, linked := e.linked(e.res.InitialSymbol(n)); !linked || !n.Named() || qualifiedText(n.Successor) == "" {
+		if !n.Named() || qualifiedText(n.Successor) == "" {
 			return
 		}
 		stated = [2]bool{true, true}
@@ -1677,7 +1677,9 @@ func expressionChainSlot(node ast.Node) (slot string, links int, ok bool) {
 			return "function", dotted(n.Type), true
 		}
 	case *ast.FeatureChainExpr:
-		if n.Member != nil && ast.QualifiedNameHasChain(n.Member) {
+		if _, links := ast.FeatureChainLinks(n); len(links) > 1 {
+			return "targetFeature", len(links), true
+		} else if n.Member != nil && ast.QualifiedNameHasChain(n.Member) {
 			return "targetFeature", dotted(n.Member), true
 		}
 	}
@@ -1711,7 +1713,7 @@ func expressionReferenceSlot(node ast.Node) (slot string, name *ast.QualifiedNam
 			return "function", n.Type, true
 		}
 	case *ast.FeatureChainExpr:
-		if n.Member != nil && !ast.QualifiedNameHasChain(n.Member) {
+		if _, links := ast.FeatureChainLinks(n); len(links) == 1 && n.Member != nil && !ast.QualifiedNameHasChain(n.Member) {
 			return "targetFeature", n.Member, true
 		}
 	case *ast.MetadataAccessExpr:

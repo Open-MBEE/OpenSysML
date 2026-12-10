@@ -5504,13 +5504,12 @@
       },
       "checks": "A binary Connector for an AssociationStructure must directly or indirectly specialize the base Connector Objects::binaryLinkObjects from the Kernel Semantic Library.",
       "ocl": "connectorEnds->size() = 2 and\nassociation->exists(oclIsKindOf(AssociationStructure)) implies\n    specializesFromLibrary('Objects::binaryLinkObjects')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `Connector` no implied specialization of `Objects::binaryLinkObjects`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__cb_impliedsubsetting0` of `K__cb` targets `Objects::binaryLinkObjects` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkConnectorBinarySpecialization",
@@ -6979,13 +6978,12 @@
       },
       "checks": "A LiteralExpression must directly or indirectly specialize the base LiteralExpression Performances::literalEvaluations from the Kernel Semantic Library.",
       "ocl": "specializesFromLibrary('Performances::literalEvaluations')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `LiteralExpression` no implied specialization of `Performances::literalEvaluations`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures",
+      "message": "observed at model level: the literal valuing each of `feature i = 1`, `r = 1.5`, `s = \"s\"`, `b = true` and `inf = *` has the base of its own kind as its one implied general and `Model.Conforms(literal, Performances::literalEvaluations)` is true through it, so no implied `Subsetting` targets `literalEvaluations` itself (internal/workspace/model/base_feature_conformance_test.go:TestLiteralExpressionSpecializesLiteralEvaluations)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkLiteralInfinitySpecialization",
@@ -7170,13 +7168,12 @@
       },
       "checks": "If this MetadataFeature is an application of SemanticMetadata, then its annotatingElement must be a Type. The annotated Type must then directly or indirectly specialize the specified value of the baseType, unless the Type is a Classifier and the baseType represents a kind of Feature, in which case the Classifier must directly or indirectly specialize each of the types of the Feature.",
       "ocl": "isSemantic() implies\n    let annotatedTypes : Sequence(Type) =\n        annotatedElement->selectAsKind(Type) in\n    let baseTypes : Sequence(MetadataFeature) =\n        evaluateFeature(resolveGlobal(\n             'Metaobjects::SemanticMetadata::baseType').\n             memberElement.\n             oclAsType(Feature))->\n        selectAsKind(MetadataFeature) in\n    annotatedTypes->notEmpty() and\n    baseTypes()->notEmpty() and\n    baseTypes()->first().isSyntactic() implies\n        let annotatedType : Type = annotatedTypes->first() in\n        let baseType : Element = baseTypes->first().syntaxElement() in\n        if annotatedType.oclIsKindOf(Classifier) and\n             baseType.oclIsKindOf(Feature) then\n             baseType.oclAsType(Feature).type->\n                  forAll(t | annotatedType.specializes(t))\n        else if baseType.oclIsKindOf(Type) then\n             annotatedType.specializes(baseType.oclAsType(Type))\n        else\n             true\n        endif",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `MetadataFeature` no implied specialization of `Metaobjects::SemanticMetadata::baseType`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/metadata.go:Model.SemanticMetadataBases; internal/semantic/semantics/implied_specializations.go:Model.ImpliedSpecializations; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__tagged_impliedsubsetting0` of `K__tagged` targets `K::s1` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkMetadataFeatureSpecialization",
@@ -7819,13 +7816,12 @@
       },
       "checks": "A SatisfyRequirementUsage must have exactly one ownedMember that is a BindingConnector between its subjectParameter and some Feature other than the subjectParameter.",
       "ocl": "ownedMember->selectByKind(BindingConnector)->\n    select(b |\n        b.relatedElement->includes(subjectParameter) and\n        b.relatedElement->exists(r | r <> subjectParameter))->\n    size() = 1",
-      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding",
-      "message": "not computed: the semantic model binds the related features directly and writes no implied BindingConnector",
+      "implementation": "internal/semantic/semantics/implied_bindings.go:Model.ImpliedBindingConnectors; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/named.sysml` with implied relationships included: the implied `BindingConnector` `E__p2__rq_heldbinding0` of `E__p2__rq` targets `Base::things::that` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied BindingConnector is materialized: feature values, result expressions, arguments and transition sources are bound directly by the semantic model and the runtime, so no side table or export carries the connector the document derives"
+      "status": "faithful"
     },
     {
       "name": "checkSatisfyRequirementUsageSpecialization",
@@ -8774,7 +8770,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveAllocationDefinitionAllocation",
@@ -8952,7 +8948,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveAssignmentActionUsageReferent",
@@ -8986,13 +8982,13 @@
       },
       "checks": "The valueExpression of a AssignmentActionUsage is its second argument Expression.",
       "ocl": "valueExpression = argument(2)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `AssignmentActionUsage::valueExpression`; API-JSON differential scorecard `*.valueExpression`: 0 equal, 0 different, 111 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureProperty",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `AssignmentActionUsage::valueExpression` on a `AssignmentActionUsage` as `LiteralInteger` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`AssignmentActionUsage::valueExpression` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveAssignmentUsageTargetArgument",
@@ -9006,13 +9002,13 @@
       },
       "checks": "The targetArgument of a AssignmentActionUsage is its first argument Expression.",
       "ocl": "targetArgument = argument(1)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `AssignmentActionUsage::targetArgument`; API-JSON differential scorecard `*.targetArgument`: 0 equal, 0 different, 12 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureControlArgument; internal/semantic/semantics/reflective_control_parameters.go:Model.ControlArgument",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `AssignmentActionUsage::targetArgument` on an `AssignmentActionUsage` as `FeatureReferenceExpression` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`AssignmentActionUsage::targetArgument` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the expression an assignment through a feature chain states for its target, read from the semantic side table, and null for an assignment that names a feature of its own action; the document's OCL reads `argument(1)`, the api-json export of the probe does not write the property in either form, and the served value was not compared with the pinned pilot on the probe (the derived census counts as many valued carriers as the pilot over its corpora)"
     },
     {
       "name": "deriveAssociationRelatedType",
@@ -9112,7 +9108,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; served as `CalculationDefinition::calculation`, the property this row's document entry derives; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; served as `CalculationDefinition::calculation`, the property this row's document entry derives; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveCaseDefinitionActorParameter",
@@ -10194,7 +10190,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveExpressionIsModelLevelEvaluable",
@@ -10214,7 +10210,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveExpressionResult",
@@ -10658,13 +10654,13 @@
       },
       "checks": "The seqArgument of a ForLoopActionUsage is its first argument Expression.",
       "ocl": "seqArgument = argument(1)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ForLoopActionUsage::seqArgument`; API-JSON differential scorecard `*.seqArgument`: 0 equal, 0 different, 5 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureProperty",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `ForLoopActionUsage::seqArgument` on a `ForLoopActionUsage` as `OperatorExpression` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ForLoopActionUsage::seqArgument` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveFunctionResult",
@@ -10698,13 +10694,13 @@
       },
       "checks": "The elseAction of an ifActionUsage is its third parameter, if there is one, which must then be an ActionUsage.",
       "ocl": "elseAction =\n    let parameter : Feature = inputParameter(3) in\n    if parameter <> null and parameter.oclIsKindOf(ActionUsage) then\n         parameter.oclAsType(ActionUsage)\n    else\n         null\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `IfActionUsage::elseAction`; API-JSON differential scorecard `*.elseAction`: 0 equal, 0 different, 2 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureProperty",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `IfActionUsage::elseAction` on a `IfActionUsage` as `ActionUsage` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`IfActionUsage::elseAction` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveIfActionUsageIfArgument",
@@ -10718,13 +10714,13 @@
       },
       "checks": "The ifArgument of an ifActionUsage is its first parameter, which must be an Expression.",
       "ocl": "ifArgument =\n    let parameter : Feature = inputParameter(1) in\n    if parameter <> null and parameter.oclIsKindOf(Expression) then\n         parameter.oclAsType(Expression)\n    else\n         null\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `IfActionUsage::ifArgument`; API-JSON differential scorecard `*.ifArgument`: 0 equal, 0 different, 4 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureProperty",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `IfActionUsage::ifArgument` on a `IfActionUsage` as `OperatorExpression` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`IfActionUsage::ifArgument` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveIfActionUsageThenAction",
@@ -10738,13 +10734,13 @@
       },
       "checks": "The thenAction of an ifActionUsage is its second parameter, which must be an ActionUsage.",
       "ocl": "thenAction =\n    let parameter : Feature = inputParameter(2) in\n    if parameter <> null and parameter.oclIsKindOf(ActionUsage) then\n         parameter.oclAsType(ActionUsage)\n    else\n         null\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `IfActionUsage::thenAction`; API-JSON differential scorecard `*.thenAction`: 0 equal, 0 different, 4 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureProperty",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `IfActionUsage::thenAction` on a `IfActionUsage` as `ActionUsage` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`IfActionUsage::thenAction` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveInstantiationExpressionInstantiatedType",
@@ -10837,13 +10833,13 @@
       },
       "checks": "The bodyAction of a LoopActionUsage is its second input parameter, which must be an Action.",
       "ocl": "bodyAction =\n    let parameter : Feature = inputParameter(2) in\n    if parameter <> null and parameter.oclIsKindOf(Action) then\n         parameter.oclAsType(Action)\n    else\n         null\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `LoopActionUsage::bodyAction`; API-JSON differential scorecard `*.bodyAction`: 0 equal, 0 different, 10 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureProperty",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `LoopActionUsage::bodyAction` on a `WhileLoopActionUsage` as `ActionUsage` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`LoopActionUsage::bodyAction` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads (the document reads an `Action` there; the property is typed `ActionUsage`, which is what is tested); the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveMembershipImportImportedElement",
@@ -10863,7 +10859,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property in either form, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveMembershipMemberElementId",
@@ -10922,7 +10918,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveMultiplicityRangeBound",
@@ -11000,7 +10996,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property in either form, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveNamespaceImportedMembership",
@@ -11176,7 +11172,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "derivePartUsagePartDefinition",
@@ -11567,13 +11563,13 @@
       },
       "checks": "The satisfyingFeature of a SatisfyRequirementUsage is the Feature to which the subjectParameter is bound.",
       "ocl": "satisfyingFeature =\n    let bindings: BindingConnector = ownedMember->\n        selectByKind(BindingConnector)->\n        select(b | b.relatedElement->includes(subjectParameter)) in\n    if bindings->isEmpty() or\n       not bindings->first().relatedElement->exits(r | r <> subjectParameter)\n    then null\n    else bindings->first().relatedElement->any(r | r <> subjectParameter)\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `SatisfyRequirementUsage::satisfyingFeature`; API-JSON differential scorecard `*.satisfyingFeature`: 0 equal, 0 different, 68 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "computed by the metamodel evaluator (`SatisfyRequirementUsage::satisfyingFeature`), not yet written by the api-json exporter; API-JSON differential scorecard `*.satisfyingFeature`: 0 equal, 0 different, 68 ours-missing",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`SatisfyRequirementUsage::satisfyingFeature` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator derives the property but the api-json exporter does not write it yet"
     },
     {
       "name": "deriveSendActionUsagePayloadArgument",
@@ -11805,13 +11801,13 @@
       },
       "checks": "The terminatedOccurrenceArgument of a TerminateActionUsage is its first argument.",
       "ocl": "terminatedOccurrenceArgument = argument(1)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `TerminateActionUsage::terminatedOccurrenceArgument`; API-JSON differential scorecard `*.terminatedOccurrenceArgument`: 0 equal, 0 different, 5 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureControlArgument; internal/semantic/semantics/reflective_control_parameters.go:Model.ControlArgument",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `TerminateActionUsage::terminatedOccurrenceArgument` on a `TerminateActionUsage` as `FeatureReferenceExpression` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`TerminateActionUsage::terminatedOccurrenceArgument` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the expression the terminate action states, read from the semantic side table; the action owns that expression directly, not through the FeatureValue of a first input parameter as the document's OCL reads it, the api-json export of the probe does not write the property in either form, and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveTransitionUsageEffectAction",
@@ -13093,7 +13089,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveViewDefinitionSatisfiedViewpoint",
@@ -13307,13 +13303,13 @@
       },
       "checks": "The whileArgument of a WhileLoopActionUsage is its third input parameter, which, if it exists, must be an Expression.",
       "ocl": "untilArgument =\n    let parameter : Feature = inputParameter(3) in\n    if parameter <> null and parameter.oclIsKindOf(Expression) then\n         parameter.oclAsType(Expression)\n    else\n         null\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `WhileLoopActionUsage::untilArgument`; API-JSON differential scorecard `*.untilArgument`: 0 equal, 0 different, 2 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureProperty",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `WhileLoopActionUsage::untilArgument` on a `WhileLoopActionUsage` as `OperatorExpression` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`WhileLoopActionUsage::untilArgument` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveWhileLoopActionUsageWhileArgument",
@@ -13327,13 +13323,13 @@
       },
       "checks": "The whileArgument of a WhileLoopActionUsage is its first input parameter, which must be an Expression.",
       "ocl": "whileArgument =\n    let parameter : Feature = inputParameter(1) in\n    if parameter <> null and parameter.oclIsKindOf(Expression) then\n         parameter.oclAsType(Expression)\n    else\n         null\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `WhileLoopActionUsage::whileArgument`; API-JSON differential scorecard `*.whileArgument`: 0 equal, 0 different, 3 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureProperty",
+      "message": "observed over `tools/census/validation/testdata/formal/controls.sysml`: the metamodel evaluator serves `WhileLoopActionUsage::whileArgument` on a `WhileLoopActionUsage` as `OperatorExpression` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`WhileLoopActionUsage::whileArgument` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property from the owned input parameters the document's OCL reads; the default api-json export of the probe does not write the property (the `-interchange` form does), and the served value was not compared with the pinned pilot"
     },
     {
       "name": "validateConjugatedPortDefinitionOriginalPortDefinition",

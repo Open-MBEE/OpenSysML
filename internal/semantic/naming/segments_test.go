@@ -72,3 +72,52 @@ func TestRecordedPositionalUnquotesOwnersOnly(t *testing.T) {
 		}
 	}
 }
+
+// A document's segment holds no `::`, differs for names differing only in what
+// it escapes, and is no segment a declared name or a position spells.
+func TestDocumentSegment(t *testing.T) {
+	for name, want := range map[string]string{
+		"a.sysml":         "@@a.sysml",
+		"dir/a.sysml":     "@@dir/a.sysml",
+		"dir::a.sysml":    "@@dir%3A%3Aa.sysml",
+		"dir%3A%3Aa":      "@@dir%253A%253Aa",
+		"'quoted'.sysml":  "@@'quoted'.sysml",
+		"@0":              "@@@0",
+		"modèle 1.sysml":  "@@modèle 1.sysml",
+		"":                "@@",
+		"file:///a.sysml": "@@file%3A///a.sysml",
+	} {
+		got := DocumentSegment(name)
+		if got != want {
+			t.Errorf("DocumentSegment(%q) = %q, want %q", name, got, want)
+		}
+		if !IsDocumentSegment(got) || PositionalSegment(got) {
+			t.Errorf("DocumentSegment(%q) = %q is not read as a document's segment only", name, got)
+		}
+		if segments := Segments(Positional(got, 3)); len(segments) != 2 || segments[0] != got || segments[1] != "@3" {
+			t.Errorf("the position 3 under %q splits as %q", got, segments)
+		}
+	}
+	for _, declared := range []string{"@@a.sysml", "@@", "@0", "a"} {
+		if IsDocumentSegment(Segment(declared)) {
+			t.Errorf("the declared name %q is spelled %q, a document's segment", declared, Segment(declared))
+		}
+	}
+}
+
+// The root of an identity under a document's segment is the unnamed root member, not the document.
+func TestRoot(t *testing.T) {
+	for qname, want := range map[string]string{
+		"P":                    "P",
+		"P::a::@2":             "P",
+		"@0":                   "@0",
+		"@0::x":                "@0",
+		"'a::b'::c":            "'a::b'",
+		"@@a.sysml::@0":        "@@a.sysml::@0",
+		"@@a.sysml::@1::x::@0": "@@a.sysml::@1",
+	} {
+		if got := Root(qname); got != want {
+			t.Errorf("Root(%q) = %q, want %q", qname, got, want)
+		}
+	}
+}

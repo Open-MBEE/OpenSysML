@@ -48,6 +48,110 @@ func (d Doc) WriteText(w io.Writer, fs *flag.FlagSet) {
 	}
 }
 
+// AllTopics is the topic name that asks for the whole help.
+const AllTopics = "all"
+
+// WriteSummary writes the short help to w: the synopsis, the examples, the
+// common flags and the topics the rest is read under. Without topics it is the
+// whole help.
+func (d Doc) WriteSummary(w io.Writer, fs *flag.FlagSet) {
+	if len(d.Topics) == 0 {
+		d.WriteText(w, fs)
+		return
+	}
+	d.writeSynopsis(w)
+	if d.Summary != "" {
+		fmt.Fprintf(w, "\n%s\n", Wrap(d.Command+" - "+d.Summary, textWidth))
+	}
+	for _, sec := range d.Sections {
+		if sec.BeforeOptions && !sec.ManOnly {
+			writeSection(w, sec)
+		}
+	}
+	if len(d.Common) > 0 {
+		fmt.Fprintf(w, "\nCommon options:\n")
+		var items []Item
+		for _, b := range d.Common {
+			if o, ok := d.option(b.Name); ok {
+				items = append(items, Entry(o.spelling(), b.Text))
+			}
+		}
+		writeColumns(w, items)
+	}
+	fmt.Fprintf(w, "\nHelp topics:\n")
+	var topics []Item
+	for _, t := range d.PrintedTopics() {
+		topics = append(topics, Entry(t.Name, d.summaryOf(t)))
+	}
+	writeColumns(w, topics)
+	fmt.Fprintf(w, "\nMore help:\n")
+	writeColumns(w, []Item{
+		Entry(d.Command+" -help=<topic>", "The options and notes of one topic"),
+		Entry(d.Command+" -help="+AllTopics, "Every option and note"),
+		Entry(d.Command+" -man", "The manual page, in roff"),
+	})
+}
+
+// WriteTopic writes the option groups and sections of one topic to w, or the
+// whole help for AllTopics. It reports a name that is no topic of the command.
+func (d Doc) WriteTopic(w io.Writer, fs *flag.FlagSet, name string) error {
+	if name == AllTopics {
+		d.WriteText(w, fs)
+		return nil
+	}
+	if !d.hasTopic(name) {
+		var names []string
+		for _, t := range d.PrintedTopics() {
+			names = append(names, t.Name)
+		}
+		return fmt.Errorf("no help topic %q: the topics are %s and %s", name, strings.Join(names, ", "), AllTopics)
+	}
+	for _, t := range d.Topics {
+		if t.Name == name {
+			fmt.Fprintf(w, "%s\n", Wrap(fmt.Sprintf("%s -help=%s: %s", d.Command, name, d.summaryOf(t)), textWidth))
+		}
+	}
+	for _, g := range d.Options {
+		if g.Topic != name {
+			continue
+		}
+		fmt.Fprintf(w, "\n%s:\n", g.Title)
+		for _, o := range g.Options {
+			writeOption(w, fs, o)
+		}
+	}
+	for _, sec := range d.Sections {
+		if sec.Topic == name && !sec.ManOnly && !sec.BeforeOptions {
+			writeSection(w, sec)
+		}
+	}
+	return nil
+}
+
+// PrintedTopics lists the topics the terminal help prints something under.
+func (d Doc) PrintedTopics() []Topic {
+	var topics []Topic
+	for _, t := range d.Topics {
+		if d.hasTopic(t.Name) {
+			topics = append(topics, t)
+		}
+	}
+	return topics
+}
+
+// writeColumns writes a labelled list with the descriptions in one column,
+// whatever the width of the labels.
+func writeColumns(w io.Writer, items []Item) {
+	width := 0
+	for _, item := range items {
+		width = max(width, len(item.Label))
+	}
+	for _, item := range items {
+		text := indent(Wrap(item.Text, textWidth-width-4), strings.Repeat(" ", width+4))
+		fmt.Fprintf(w, "  %-*s%s\n", width+2, item.Label, strings.TrimLeft(text, " "))
+	}
+}
+
 // WriteHint writes what a misuse is answered with: the synopsis and where the
 // help is, rather than the help itself, which would bury the error.
 func (d Doc) WriteHint(w io.Writer) {
@@ -178,11 +282,7 @@ func writeItems(w io.Writer, items []Item) {
 		}
 		return
 	}
-	body := textWidth - width - 4
-	for _, item := range items {
-		text := indent(Wrap(item.Text, body), strings.Repeat(" ", width+4))
-		fmt.Fprintf(w, "  %-*s%s\n", width+2, item.Label, strings.TrimLeft(text, " "))
-	}
+	writeColumns(w, items)
 }
 
 // indent prefixes every line of text with prefix.

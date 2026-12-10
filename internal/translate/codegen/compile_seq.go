@@ -669,7 +669,7 @@ func (fc *funcCompiler) compileLambda(op SeqOp, b *ast.BodyExpr, paramTypes []Ty
 			continue
 		}
 		if u, ok := unwrap(member).(*ast.Usage); ok {
-			decls, err := fc.compileDeclare(lower.Declare{Name: usageName(u), Value: u.Value, Node: u, Scope: fc.scope})
+			decls, err := fc.compileDeclare(lower.DeclareOf(usageName(u), u, fc.scope))
 			if err != nil {
 				return Lambda{}, err
 			}
@@ -726,7 +726,7 @@ func (fc *funcCompiler) compileForEach(s lower.Loop) (Stmt, error) {
 		return nil, fc.unsupported("a `for` loop declaring no iteration variable")
 	}
 	fc.c.collections = true
-	c, err := fc.compileExpr(s.Collection)
+	c, err := fc.compileExpr(s.CollectionSyntax())
 	if err != nil {
 		return nil, err
 	}

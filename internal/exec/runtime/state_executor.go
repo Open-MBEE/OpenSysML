@@ -353,18 +353,10 @@ func newStateExecutorOn(
 	self, occurrence *Instance,
 	graph *lower.StateGraph,
 ) *StateExecutor {
-	hasChangeTriggers := false
-	for _, transitions := range graph.Transitions {
-		for _, trans := range transitions {
-			if _, ok := trans.Trigger.(*ast.ChangeEvent); ok {
-				hasChangeTriggers = true
-				break
-			}
-		}
-		if hasChangeTriggers {
-			break
-		}
-	}
+	hasChangeTriggers := slices.ContainsFunc(graph.TransitionList(), func(trans *lower.Transition) bool {
+		_, ok := trans.Trigger.(*ast.ChangeEvent)
+		return ok
+	})
 	exec := &StateExecutor{
 		ctx:                ctx,
 		stateMachine:       stateMachine,
@@ -550,8 +542,8 @@ func (e *StateExecutor) heldKey(state *ast.StateNode, scope *symbols.Scope, name
 func (e *StateExecutor) holdsShadowed() bool {
 	if e.shadowed == nil {
 		shadowed := slices.ContainsFunc(e.graph.Attributes, func(attr lower.Attribute) bool { return attr.Shadowed })
-		for _, attrs := range e.graph.StateAttributes {
-			shadowed = shadowed || slices.ContainsFunc(attrs, func(attr lower.Attribute) bool { return attr.Shadowed })
+		for _, state := range e.graph.EveryStateID() {
+			shadowed = shadowed || slices.ContainsFunc(e.graph.AttributesOf(state), func(attr lower.Attribute) bool { return attr.Shadowed })
 		}
 		e.shadowed = &shadowed
 	}
@@ -616,14 +608,14 @@ func (e *StateExecutor) stateAttributeContext(state *ast.StateNode, scope *symbo
 func (e *StateExecutor) initializeStateAttributes() error {
 	// A state's defaults are evaluated after those of the states around it, which they
 	// may read, and otherwise in the order of the states' ids, the same every run.
-	states := slices.SortedFunc(maps.Keys(e.graph.StateAttributes), func(a, b *ast.StateNode) int {
+	states := slices.SortedFunc(slices.Values(e.stateDecls(e.graph.EveryStateID())), func(a, b *ast.StateNode) int {
 		return cmp.Or(
 			cmp.Compare(len(e.getParentChain(a)), len(e.getParentChain(b))),
 			cmp.Compare(e.stateID(a), e.stateID(b)),
 		)
 	})
 	for _, state := range states {
-		attrs := e.graph.StateAttributes[state]
+		attrs := e.graph.AttributesOf(e.stateID(state))
 		if len(attrs) == 0 {
 			continue
 		}
@@ -719,7 +711,7 @@ func (e *StateExecutor) stateAttributeValues(state *ast.StateNode, name string) 
 		if !ok {
 			continue
 		}
-		for _, attr := range e.graph.StateAttributes[ancestor] {
+		for _, attr := range e.graph.AttributesOf(e.stateID(ancestor)) {
 			if attr.Name != name {
 				continue
 			}
@@ -954,8 +946,8 @@ func (e *StateExecutor) getParentChain(state *ast.StateNode) []*ast.StateNode {
 	chain := []*ast.StateNode{state}
 	current := state
 	for {
-		parent, hasParent := e.graph.ParentState[current]
-		if !hasParent {
+		parent := e.parentOf(current)
+		if parent == nil {
 			break
 		}
 		chain = append(chain, parent)
@@ -1014,7 +1006,7 @@ func (e *StateExecutor) scheduleCompletionTransitions(state *ast.StateNode) erro
 	if e.hasRunningDoAction(state) {
 		return nil
 	}
-	for _, trans := range e.graph.Transitions[state] {
+	for _, trans := range e.transitionsFrom(state) {
 		if trans.Trigger != nil {
 			continue
 		}
@@ -1032,13 +1024,12 @@ func (e *StateExecutor) scheduleCompletionTransitions(state *ast.StateNode) erro
 
 // completesAtEntry reports whether entering a bodyless state queues its completion at once.
 func (e *StateExecutor) completesAtEntry(state *ast.StateNode) bool {
-	return !e.hasBody(state) && completionCount(e.graph.Transitions[state]) > 0
+	return !e.hasBody(state) && completionCount(e.transitionsFrom(state)) > 0
 }
 
 // hasBody reports whether state has substates to enter: orthogonal regions or a start.
 func (e *StateExecutor) hasBody(state *ast.StateNode) bool {
-	_, orthogonal := e.graph.CompositeStates[state]
-	return orthogonal || len(e.graph.StartOf(state)) > 0
+	return e.composite(state) || len(e.graph.StartOf(state)) > 0
 }
 
 // scheduleTimeTransitions queues a time event per time-triggered transition out
@@ -1047,7 +1038,7 @@ func (e *StateExecutor) scheduleTimeTransitions(state *ast.StateNode) error {
 	if e.entryParked(state) {
 		return nil // armed once the entry has run (settleEntered on resumption)
 	}
-	transitions := e.graph.Transitions[state]
+	transitions := e.transitionsFrom(state)
 	// Transitions sharing a trigger spelling compete for one occurrence, so a
 	// group of equal time triggers arms a single timer drawn among by weight.
 	for _, group := range lower.TransitionGroups(state, transitions) {
@@ -1255,7 +1246,7 @@ func dispatchWhere(at float64) string {
 // and target, as a transition choice names one; a pool event by what it accepts.
 func (e *StateExecutor) eventLabel(event Event) string {
 	if trans, ok := event.Payload.(*lower.Transition); ok && event.Type == eventTime {
-		transitions := e.graph.Transitions[trans.Source]
+		transitions := e.transitionsFrom(trans.Source)
 		if pos := slices.Index(transitions, trans); pos >= 0 {
 			kind := "time"
 			if trans.Trigger == nil {
@@ -1400,13 +1391,14 @@ func (e *StateExecutor) FiredNodes(f FiredTransition) (decl, source, target, own
 		}
 		return decl, e.vertexDecl(f.Source), e.vertexDecl(f.Target), nil
 	}
+	entries := e.graph.EntryTransitionsOf(f.Entry.Owner)
 	switch {
 	case f.Entry.Region != 0:
 		owner = e.regionDecl(f.Entry.Region)
+		entries = e.graph.RegionEntryTransitions(f.Entry.Region)
 	case f.Entry.Owner != 0:
 		owner = e.stateDecl(f.Entry.Owner)
 	}
-	entries := e.graph.EntryTransitions[owner]
 	if i := f.Entry.Index - 1; i >= 0 && i < len(entries) {
 		decl = entries[i].Decl
 	}
@@ -1449,7 +1441,7 @@ func (e *StateExecutor) dispatchEvent(event Event) (Dispatch, error) {
 				// The expiry is the one occurrence the trigger's group competes
 				// for: the weighted draw among the holding members picks it, as a
 				// signal dispatch would.
-				for _, groupMember := range e.graph.Transitions[sourceState] {
+				for _, groupMember := range e.transitionsFrom(sourceState) {
 					if sameTimerGroup(groupMember, lowerTrans) {
 						delete(e.timerScheduled, e.transID(groupMember))
 					}
@@ -1771,7 +1763,7 @@ func (e *StateExecutor) resolveRouteFor(trans *lower.Transition, event *Event) (
 // arguments bound for them as they are for a guard. event is nil for a
 // completion, a change poll or a route's branch.
 func (e *StateExecutor) chooseTransition(candidate dispatchCandidate, event *Event) (*lower.Transition, []RunNote, error) {
-	transitions := e.graph.Transitions[e.stateDecl(candidate.source)]
+	transitions := e.transitionsFrom(e.stateDecl(candidate.source))
 	notes := candidate.notes
 	pick := 0
 	// Weights are validated for a lone enabled transition too, even though it
@@ -1842,7 +1834,7 @@ func (e *StateExecutor) stateNames(states []*ast.StateNode) []string {
 	names := make([]string, len(states))
 	for i, state := range states {
 		names[i] = state.Name
-		if region := e.graph.RegionOf[state]; shared[names[i]] > 1 && region != nil && region.Name != "" {
+		if region := e.regionOf(state); shared[names[i]] > 1 && region != nil && region.Name != "" {
 			names[i] = region.Name + "." + names[i]
 		}
 	}
@@ -1897,11 +1889,11 @@ func (e *StateExecutor) exitStates(leaving []*ast.StateNode) error {
 // exitedByAncestorRegion reports whether another state being left owns the region
 // the state is active in, and so exits it recursively.
 func (e *StateExecutor) exitedByAncestorRegion(state *ast.StateNode, leaving []*ast.StateNode) bool {
-	region := e.graph.RegionOf[state]
+	region := e.regionOf(state)
 	if region == nil {
 		return false
 	}
-	owner := e.graph.RegionOwner[region]
+	owner := e.regionOwner(region)
 	for _, other := range leaving {
 		if other == owner {
 			return true
@@ -1940,13 +1932,13 @@ func (e *StateExecutor) regionPath(state *ast.StateNode) []int {
 	chain := e.getParentChain(state)
 	path := make([]int, 0, len(chain))
 	for i := len(chain) - 1; i >= 0; i-- {
-		region := e.graph.RegionOf[chain[i]]
+		region := e.regionOf(chain[i])
 		if region == nil {
 			continue
 		}
-		siblings := e.graph.TopRegions
-		if owner := e.graph.RegionOwner[region]; owner != nil {
-			siblings = e.graph.CompositeStates[owner]
+		siblings := e.topRegions()
+		if owner := e.regionOwner(region); owner != nil {
+			siblings = e.regionsOf(owner)
 		}
 		for index, sibling := range siblings {
 			if sibling == region {
@@ -2048,7 +2040,7 @@ func (e *StateExecutor) chooseCompletion(source *ast.StateNode, dispatched *lowe
 			e.eventQueue.take(ev.ID)
 		}
 	}
-	transitions := e.graph.Transitions[source]
+	transitions := e.transitionsFrom(source)
 	if completionCount(transitions) < 2 {
 		// Nothing to choose among: a lone weighted completion's weight is
 		// validated only once its guard and route hold.
@@ -2159,8 +2151,8 @@ func (e *StateExecutor) transitionDecided(r route) route {
 // declared in, or nil when it lies outside every active region.
 func (e *StateExecutor) activeRegionOf(state *ast.StateNode) *ast.StateRegion {
 	for _, ancestor := range e.getParentChain(state) {
-		region, inRegion := e.graph.RegionOf[ancestor]
-		if !inRegion {
+		region := e.regionOf(ancestor)
+		if region == nil {
 			continue
 		}
 		if e.regionIsActive(region) {
@@ -2173,7 +2165,7 @@ func (e *StateExecutor) activeRegionOf(state *ast.StateNode) *ast.StateRegion {
 // enclosesActiveRegion reports whether the state owns an orthogonal region with
 // an active state below it or one waiting at a join.
 func (e *StateExecutor) enclosesActiveRegion(state *ast.StateNode) bool {
-	for _, region := range e.graph.CompositeStates[state] {
+	for _, region := range e.regionsOf(state) {
 		active, ok := e.regionActive(region)
 		if ok && active != state {
 			return true
@@ -2198,7 +2190,7 @@ func (e *StateExecutor) enabledTransitions(state *ast.StateNode, event *Event) (
 	if e.entryParked(state) {
 		return nil, nil, nil // the entry runs to its end before the state can be left
 	}
-	transitions := e.graph.Transitions[state]
+	transitions := e.transitionsFrom(state)
 	// Once one is enabled the transition is decided; the rest are probed only to
 	// report the choice, which leaves the run as it was.
 	for i, trans := range transitions {
@@ -2699,7 +2691,7 @@ func (e *StateExecutor) moveOrigin() *ast.StateNode {
 func (e *StateExecutor) moveBoundary(current *ast.StateNode, trans *lower.Transition, target *ast.StateNode) *ast.StateNode {
 	lca := e.getLCA(current, target)
 	if source, isState := trans.Source.(*ast.StateNode); isState && e.encloses(source, target) {
-		lca = e.graph.ParentState[source]
+		lca = e.parentOf(source)
 	}
 	return lca
 }
@@ -2708,7 +2700,7 @@ func (e *StateExecutor) moveBoundary(current *ast.StateNode, trans *lower.Transi
 // within a region it ends at the region's boundary as well.
 func (e *StateExecutor) exitPath(from, stop *ast.StateNode, within *ast.StateRegion) []*ast.StateNode {
 	var path []*ast.StateNode
-	for current := from; current != nil && current != stop; current = e.graph.ParentState[current] {
+	for current := from; current != nil && current != stop; current = e.parentOf(current) {
 		if within != nil && !e.regionContains(within, current) {
 			break
 		}
@@ -2788,8 +2780,8 @@ func (e *StateExecutor) routeEntryFrontEffects(
 			immediate = append(immediate, effect)
 			continue
 		}
-		region := e.graph.PseudostateRegion[source]
-		owner := e.graph.RegionOwner[region]
+		region := e.regionDecl(e.graph.PseudostateRegionOf(e.pseudoID(source)))
+		owner := e.regionOwner(region)
 		if region == nil || owner == nil || !entering[owner] ||
 			e.regionUnder(owner, target) != region {
 			immediate = append(immediate, effect)
@@ -2937,11 +2929,11 @@ func (e *StateExecutor) completedComposite(leaf *ast.StateNode) *ast.StateNode {
 	if !e.graph.Completes(leaf) {
 		return nil
 	}
-	for state := e.graph.ParentState[leaf]; state != nil; state = e.graph.ParentState[state] {
+	for state := e.parentOf(leaf); state != nil; state = e.parentOf(state) {
 		if !e.stateComplete(state) {
 			return nil
 		}
-		if !e.graph.HiddenStates[state] {
+		if !e.hidden(state) {
 			return state
 		}
 	}
@@ -2951,15 +2943,15 @@ func (e *StateExecutor) completedComposite(leaf *ast.StateNode) *ast.StateNode {
 // machineComplete reports whether the machine's own body reached `done`, or
 // every one of its top-level regions did.
 func (e *StateExecutor) machineComplete() bool {
-	if len(e.graph.TopRegions) == 0 {
+	if len(e.topRegions()) == 0 {
 		for _, active := range e.activeStates() {
-			if e.graph.Completes(active) && e.graph.ParentState[active] == nil {
+			if e.graph.Completes(active) && e.parentOf(active) == nil {
 				return true
 			}
 		}
 		return false
 	}
-	for _, region := range e.graph.TopRegions {
+	for _, region := range e.topRegions() {
 		if !e.regionComplete(region) {
 			return false
 		}
@@ -2971,7 +2963,7 @@ func (e *StateExecutor) machineComplete() bool {
 // not re-entered and the region the source left completes (PSSM 8.5.8).
 func (e *StateExecutor) completeInto(trans *lower.Transition, fromName string, target *ast.StateNode) error {
 	e.stateStack = e.stateIDs(e.rootToLeaf(target))
-	if _, orthogonal := e.graph.CompositeStates[target]; orthogonal {
+	if e.composite(target) {
 		if e.stateComplete(target) {
 			if err := e.scheduleCompletionTransitions(target); err != nil {
 				return fmt.Errorf("schedule completion of state %s: %w", target.Name, err)
@@ -3003,7 +2995,7 @@ func (e *StateExecutor) completeInto(trans *lower.Transition, fromName string, t
 // regionComplete reports whether region reached its completion vertex, was left empty by default entry, or was left at its owner.
 func (e *StateExecutor) regionComplete(region *ast.StateRegion) bool {
 	if e.activeConfig.defaultComplete[e.regionID(region)] {
-		standIn := e.graph.RegionState[region]
+		standIn := e.regionState(region)
 		return standIn == nil || !e.hasRunningDoAction(standIn)
 	}
 	active, ok := e.regionActive(region)
@@ -3011,13 +3003,13 @@ func (e *StateExecutor) regionComplete(region *ast.StateRegion) bool {
 		return false
 	}
 	if e.graph.Completes(active) {
-		return e.graph.RegionOf[active] == region
+		return e.regionOf(active) == region
 	}
-	return active == e.graph.RegionOwner[region]
+	return active == e.regionOwner(region)
 }
 
 func (e *StateExecutor) allRegionsDefaultComplete(state *ast.StateNode) bool {
-	regions := e.graph.CompositeStates[state]
+	regions := e.regionsOf(state)
 	if len(regions) == 0 {
 		return false
 	}
@@ -3038,10 +3030,10 @@ func (e *StateExecutor) stateComplete(state *ast.StateNode) bool {
 	if e.graph.Completes(state) {
 		return true
 	}
-	regions := e.graph.CompositeStates[state]
+	regions := e.regionsOf(state)
 	if len(regions) == 0 {
 		for _, active := range e.activeStates() {
-			if e.graph.ParentState[active] == state && e.graph.Completes(active) {
+			if e.parentOf(active) == state && e.graph.Completes(active) {
 				return true
 			}
 		}
@@ -3166,7 +3158,7 @@ func (e *StateExecutor) recordChildHistory(parent, state *ast.StateNode) {
 // recordRegionHistory remembers the state a region was left in for the owning
 // state's history; a region left at `done` completed and is forgotten.
 func (e *StateExecutor) recordRegionHistory(region *ast.StateRegion, state *ast.StateNode) {
-	owner := e.graph.RegionOwner[region]
+	owner := e.regionOwner(region)
 	if owner == nil {
 		return
 	}
@@ -3184,7 +3176,7 @@ func (e *StateExecutor) recordRegionHistory(region *ast.StateRegion, state *ast.
 // forgetRegionHistory drops a region's recorded state, for a region left with no
 // active state at all: there is nothing for a history pseudostate to restore.
 func (e *StateExecutor) forgetRegionHistory(region *ast.StateRegion) {
-	owner := e.graph.RegionOwner[region]
+	owner := e.regionOwner(region)
 	if owner == nil {
 		return
 	}
@@ -3220,10 +3212,10 @@ func (e *StateExecutor) fireHistoryTransition(trans *lower.Transition, hist *ast
 // historyOwner is the composite state hist restores; a history in the machine's
 // own body restores the top-level configuration, kept under the root state.
 func (e *StateExecutor) historyOwner(hist *ast.PseudostateNode) (*ast.StateNode, error) {
-	if owner := e.graph.PseudostateOwner[hist]; owner != nil {
+	if owner := e.pseudostateOwner(hist); owner != nil {
 		return owner, nil
 	}
-	if e.graph.Machine != nil && len(e.graph.TopRegions) == 0 {
+	if e.graph.Machine != nil && len(e.topRegions()) == 0 {
 		return e.graph.Machine, nil
 	}
 	return nil, fmt.Errorf("history %s must be declared inside the composite state it restores", hist.Name)
@@ -3287,7 +3279,7 @@ func (e *StateExecutor) moveToHistory(trans *lower.Transition, currentState *ast
 	}
 	e.noteFired(r.segments...)
 	if stop := e.terminateDecl(r.terminate); stop != nil {
-		return e.terminateAt(trans, fromName, r, r.effects(e), e.descendantChain(below, e.graph.TerminateOwner[stop]))
+		return e.terminateAt(trans, fromName, r, r.effects(e), e.descendantChain(below, e.terminateOwner(stop)))
 	}
 	if err := e.runEffects(r.effects(e), e.descendantChain(below, e.stateDecl(r.target))); err != nil {
 		return err
@@ -3321,7 +3313,7 @@ func (e *StateExecutor) defaultHistoryRoute(hist *ast.PseudostateNode, owner *as
 			ends.entries = append(ends.entries, e.descendantChain(owner, target))
 		}
 		for _, stop := range stops {
-			ends.entries = append(ends.entries, e.descendantChain(owner, e.graph.TerminateOwner[stop]))
+			ends.entries = append(ends.entries, e.descendantChain(owner, e.terminateOwner(stop)))
 		}
 		certain := ends.certainEntries()
 		if err := e.runEffects(r.effects(e), certain); err != nil {
@@ -3342,7 +3334,7 @@ func (e *StateExecutor) defaultHistoryRoute(hist *ast.PseudostateNode, owner *as
 // branch, read after the exits; a nil state says to take the default transition.
 func (e *StateExecutor) historyEntry(hist *ast.PseudostateNode, owner *ast.StateNode) (*ast.StateNode, map[*ast.StateRegion]*ast.StateNode, error) {
 	if !e.historyRecorded(owner) {
-		if len(e.graph.Transitions[hist]) > 0 {
+		if len(e.transitionsFrom(hist)) > 0 {
 			return nil, nil, nil
 		}
 		if owner == e.graph.Machine || !e.hasDefaultEntry(owner) {
@@ -3359,7 +3351,7 @@ func (e *StateExecutor) historyEntry(hist *ast.PseudostateNode, owner *ast.State
 	if len(record.regions) > 0 {
 		// The owner keeps its configuration in its regions, so it is re-entered
 		// with one branch per region rather than moved to a single state.
-		for _, region := range e.graph.CompositeStates[owner] {
+		for _, region := range e.regionsOf(owner) {
 			recorded, has := record.regions[e.regionID(region)]
 			if !has {
 				continue
@@ -3383,13 +3375,13 @@ func (e *StateExecutor) historyEntry(hist *ast.PseudostateNode, owner *ast.State
 // hasDefaultEntry reports whether entering state with no branch chosen has a
 // valid default configuration, including regions left empty by default entry.
 func (e *StateExecutor) hasDefaultEntry(state *ast.StateNode) bool {
-	regions, orthogonal := e.graph.CompositeStates[state]
-	if !orthogonal {
+	regions := e.regionsOf(state)
+	if len(regions) == 0 {
 		return len(e.graph.StartOf(state)) > 0
 	}
 	for _, region := range regions {
-		standIn := e.graph.RegionState[region]
-		if standIn != nil && len(e.graph.CompositeStates[standIn]) > 0 && len(e.graph.StartOf(region)) == 0 {
+		standIn := e.regionState(region)
+		if standIn != nil && len(e.regionsOf(standIn)) > 0 && len(e.graph.StartOf(region)) == 0 {
 			return false
 		}
 	}
@@ -3408,7 +3400,7 @@ func (e *StateExecutor) deepestRecorded(state *ast.StateNode, branches map[*ast.
 			return state
 		}
 		if len(record.regions) > 0 {
-			for _, region := range e.graph.CompositeStates[state] {
+			for _, region := range e.regionsOf(state) {
 				if active, recorded := record.regions[e.regionID(region)]; recorded {
 					branches[region] = e.deepestRecorded(e.stateDecl(active), branches)
 				}
@@ -3432,7 +3424,7 @@ func (e *StateExecutor) fireForkTransition(trans *lower.Transition, fork *ast.Ps
 	}
 	owner := plan.Owner
 	e.noteFired(trans)
-	e.noteFired(e.graph.Transitions[fork]...)
+	e.noteFired(e.transitionsFrom(fork)...)
 
 	// Leave the source configuration down to the move's boundary, which stays
 	// active: states above it are neither exited nor entered again.
@@ -3448,7 +3440,7 @@ func (e *StateExecutor) fireForkTransition(trans *lower.Transition, fork *ast.Ps
 	// enter the rest of the way down to the owner and their targets, bypassing
 	// the initial states of the regions they enter (PSSM §8.5.7).
 	above := e.forkEntry(boundary, owner)
-	if i := slices.Index(above.chain, e.stateID(e.graph.PseudostateOwner[fork])); i >= 0 {
+	if i := slices.Index(above.chain, e.stateID(e.pseudostateOwner(fork))); i >= 0 {
 		if err := e.enterLazily(above, i+1); err != nil {
 			return err
 		}
@@ -3490,7 +3482,7 @@ func (e *StateExecutor) leaveForFork(trans *lower.Transition, owner *ast.StateNo
 	}
 	sourceRegion, targetRegion := e.regionMove(region, owner)
 	if targetRegion == nil {
-		regionOwner := e.graph.RegionOwner[region]
+		regionOwner := e.regionOwner(region)
 		if regionOwner == nil {
 			return nil, fmt.Errorf("fork into %s from region %s: the target lies outside the machine's regions", owner.Name, region.Name)
 		}
@@ -3513,7 +3505,7 @@ func (e *StateExecutor) leaveForFork(trans *lower.Transition, owner *ast.StateNo
 // at a time: a fork reached from inside them restarts them all from its branches.
 func (e *StateExecutor) exitRegionsOf(owner *ast.StateNode) error {
 	var units []unit
-	for _, region := range e.graph.CompositeStates[owner] {
+	for _, region := range e.regionsOf(owner) {
 		if e.regionIsActive(region) {
 			units = append(units, unit{
 				run:       func() error { return e.exitRegionTo(region, owner) },
@@ -3527,7 +3519,7 @@ func (e *StateExecutor) exitRegionsOf(owner *ast.StateNode) error {
 // regionsExitPath lists the states exitRegionsOf exits.
 func (e *StateExecutor) regionsExitPath(owner *ast.StateNode) []*ast.StateNode {
 	var exited []*ast.StateNode
-	for _, region := range e.graph.CompositeStates[owner] {
+	for _, region := range e.regionsOf(owner) {
 		exited = append(exited, e.regionExitPath(region, owner)...)
 	}
 	return exited
@@ -3535,7 +3527,7 @@ func (e *StateExecutor) regionsExitPath(owner *ast.StateNode) []*ast.StateNode {
 
 // forkPlan is where a fork's branches lead, as lowering checked and recorded it.
 func (e *StateExecutor) forkPlan(fork *ast.PseudostateNode) (*lower.ForkPlan, error) {
-	plan := e.graph.ForkPlans[fork]
+	plan := e.graph.ForkPlanOf(e.pseudoID(fork))
 	if plan == nil {
 		return nil, fmt.Errorf("fork %s has no lowered plan", fork.Name)
 	}
@@ -3605,7 +3597,7 @@ func (e *StateExecutor) fireJoinTransition(trans *lower.Transition, join *ast.Ps
 
 // joinPlan is where a join's segments come from, as lowering checked and recorded it.
 func (e *StateExecutor) joinPlan(join *ast.PseudostateNode) (*lower.JoinPlan, error) {
-	plan := e.graph.JoinPlans[join]
+	plan := e.graph.JoinPlanOf(e.pseudoID(join))
 	if plan == nil {
 		return nil, fmt.Errorf("join %s has no lowered plan", join.Name)
 	}
@@ -3618,7 +3610,7 @@ func (e *StateExecutor) leaveJoinOwner(owner *ast.StateNode, trans *lower.Transi
 	if owner == nil {
 		e.clearJoinArrivalsOwnedBy(nil)
 		// The machine's own regions were joined: the rest of them are left too.
-		for _, region := range e.graph.TopRegions {
+		for _, region := range e.topRegions() {
 			if err := e.exitRegionTo(region, nil); err != nil {
 				return err
 			}
@@ -3653,7 +3645,7 @@ func (e *StateExecutor) joinExits(plan *lower.JoinPlan, trans *lower.Transition,
 		return exited, true
 	}
 	if plan.Owner == nil {
-		for _, region := range e.graph.TopRegions {
+		for _, region := range e.topRegions() {
 			exited = append(exited, e.regionExitPath(region, nil)...)
 		}
 		beyond, ok := e.mayExit(r, trans, nil, func(target *ast.StateNode) []*ast.StateNode { return e.exitedByMove(nil, trans, target) })
@@ -3747,8 +3739,8 @@ func (e *StateExecutor) joinSegmentLeaves(segment *lower.Transition, plan *lower
 // joinSources has checked that each source is a state.
 func (e *StateExecutor) joinIncoming(join *ast.PseudostateNode) []*lower.Transition {
 	var incoming []*lower.Transition
-	for _, state := range e.graph.States {
-		for _, trans := range e.graph.Transitions[state] {
+	for _, state := range e.stateDecls(e.graph.StateIDs()) {
+		for _, trans := range e.transitionsFrom(state) {
 			if trans.Target == ast.Node(join) {
 				incoming = append(incoming, trans)
 			}
@@ -3768,7 +3760,7 @@ func (e *StateExecutor) setRegionState(region *ast.StateRegion, state *ast.State
 // regionWaitingAtJoin reports whether an arrived segment leaves this region parked.
 func (e *StateExecutor) regionWaitingAtJoin(region *ast.StateRegion) bool {
 	for join, arrived := range e.joinArrived {
-		plan := e.graph.JoinPlans[e.pseudoDecl(join)]
+		plan := e.graph.JoinPlanOf(join)
 		for _, segment := range arrived {
 			if plan != nil && plan.Regions[e.transDecl(segment)] == region {
 				return true
@@ -3784,7 +3776,7 @@ func (e *StateExecutor) clearJoinArrivalsForRegion(region *ast.StateRegion) {
 		return
 	}
 	for join, arrived := range e.joinArrived {
-		plan := e.graph.JoinPlans[e.pseudoDecl(join)]
+		plan := e.graph.JoinPlanOf(join)
 		remaining := arrived[:0]
 		for _, segment := range arrived {
 			if plan == nil || plan.Regions[e.transDecl(segment)] != region {
@@ -3802,7 +3794,7 @@ func (e *StateExecutor) clearJoinArrivalsForRegion(region *ast.StateRegion) {
 // clearJoinArrivalsOwnedBy drops arrivals when their join owner exits.
 func (e *StateExecutor) clearJoinArrivalsOwnedBy(owner *ast.StateNode) {
 	for join := range e.joinArrived {
-		if plan := e.graph.JoinPlans[e.pseudoDecl(join)]; plan != nil && plan.Owner == owner {
+		if plan := e.graph.JoinPlanOf(join); plan != nil && plan.Owner == owner {
 			delete(e.joinArrived, join)
 		}
 	}
@@ -3917,8 +3909,8 @@ func (e *StateExecutor) joinSources(join *ast.PseudostateNode) ([]*ast.StateNode
 	for i, trans := range incoming {
 		sources[i] = trans.Source.(*ast.StateNode)
 	}
-	for _, ps := range e.graph.Pseudostates {
-		for _, trans := range e.graph.Transitions[ps] {
+	for _, ps := range e.graph.PseudoIDs() {
+		for _, trans := range e.graph.TransitionsOf(program.PseudoVertex(ps)) {
 			if trans.Target == ast.Node(join) {
 				return nil, fmt.Errorf("join %s: incoming source must be a state, got %T", join.Name, trans.Source)
 			}
@@ -3949,8 +3941,8 @@ func (e *StateExecutor) isActive(state *ast.StateNode) bool {
 func (e *StateExecutor) activeCompositeOwner() *ast.StateNode {
 	var deepest *ast.StateNode
 	depth := -1
-	for _, state := range e.graph.CompositeStateOrder {
-		regions := e.graph.CompositeStates[state]
+	for _, state := range e.stateDecls(e.graph.CompositeIDs()) {
+		regions := e.regionsOf(state)
 		for _, region := range regions {
 			if e.regionIsActive(region) {
 				if d := len(e.getParentChain(state)); d > depth {
@@ -4390,7 +4382,7 @@ func (e *StateExecutor) eventActs(event Event) (bool, error) {
 			enabled, _, err := e.enabledTransitions(source, &event)
 			return len(enabled) > 0, err
 		}
-		for _, completion := range e.graph.Transitions[source] {
+		for _, completion := range e.transitionsFrom(source) {
 			if completion.Trigger != nil {
 				continue
 			}
@@ -4414,7 +4406,7 @@ func (e *StateExecutor) eventActs(event Event) (bool, error) {
 
 // changeLabel names a change-triggered transition as eventLabel names a time event.
 func (e *StateExecutor) changeLabel(trans *lower.Transition) string {
-	transitions := e.graph.Transitions[trans.Source]
+	transitions := e.transitionsFrom(trans.Source)
 	if pos := slices.Index(transitions, trans); pos >= 0 {
 		return fmt.Sprintf("change %s %s", StateVertexName(trans.Source), transitionName(transitions, pos))
 	}
@@ -4648,7 +4640,7 @@ func (e *StateExecutor) resumeEntering(states []*ast.StateNode) {
 // behaviorsOf returns the lowered entry, do and exit behaviors of a state, and
 // an empty set for a state lowering recorded none for.
 func (e *StateExecutor) behaviorsOf(state *ast.StateNode) *lower.StateBehaviors {
-	if behaviors, ok := e.graph.Behaviors[state]; ok && behaviors != nil {
+	if behaviors := e.graph.BehaviorsOf(e.stateID(state)); behaviors != nil {
 		return behaviors
 	}
 	return &lower.StateBehaviors{}
@@ -4845,10 +4837,10 @@ func (e *StateExecutor) exitedBy(candidate dispatchCandidate) ([]*ast.StateNode,
 func (e *StateExecutor) exitedInRegion(region *ast.StateRegion, trans *lower.Transition, route *ast.StateNode) []*ast.StateNode {
 	sourceRegion, targetRegion := e.regionMove(region, route)
 	if targetRegion == nil {
-		owner := e.graph.RegionOwner[region]
+		owner := e.regionOwner(region)
 		if owner == nil {
 			var exited []*ast.StateNode
-			for _, top := range e.graph.TopRegions {
+			for _, top := range e.topRegions() {
 				if active, ok := e.regionActive(top); ok {
 					exited = append(exited, e.exitPath(active, nil, nil)...)
 				}
@@ -4907,7 +4899,7 @@ func (e *StateExecutor) exitedForFork(trans *lower.Transition, owner *ast.StateN
 	if region == nil {
 		return e.exitedByMove(e.moveOrigin(), trans, owner), true
 	}
-	if _, targetRegion := e.regionMove(region, owner); targetRegion == nil && e.graph.RegionOwner[region] == nil {
+	if _, targetRegion := e.regionMove(region, owner); targetRegion == nil && e.regionOwner(region) == nil {
 		return nil, false
 	}
 	return e.exitedInRegion(region, trans, owner), true
@@ -4930,7 +4922,7 @@ func (e *StateExecutor) enteredByMove(current *ast.StateNode, trans *lower.Trans
 func (e *StateExecutor) enteredInRegion(region *ast.StateRegion, trans *lower.Transition, target *ast.StateNode) []*ast.StateNode {
 	_, targetRegion := e.regionMove(region, target)
 	if targetRegion == nil {
-		owner := e.graph.RegionOwner[region]
+		owner := e.regionOwner(region)
 		if owner == nil {
 			return e.rootToLeaf(target)
 		}
@@ -4998,8 +4990,8 @@ func (e *StateExecutor) settleDoActions() error {
 		if err := e.scheduleCompletionTransitions(state); err != nil {
 			return fmt.Errorf("schedule completion of state %s: %w", state.Name, err)
 		}
-		if region := e.RegionOf(state); region != nil && e.graph.RegionState[region] == state {
-			owner := e.graph.RegionOwner[region]
+		if region := e.RegionOf(state); region != nil && e.regionState(region) == state {
+			owner := e.regionOwner(region)
 			if owner != nil && e.stateComplete(owner) {
 				if _, ok := scheduledOwners[owner]; !ok {
 					scheduledOwners[owner] = struct{}{}
@@ -5523,7 +5515,7 @@ func (e *StateExecutor) acceptTransitionsAlong(leaf *ast.StateNode) []*lower.Tra
 	}
 	var along []*lower.Transition
 	for _, state := range e.getParentChain(leaf) {
-		for _, trans := range e.graph.Transitions[state] {
+		for _, trans := range e.transitionsFrom(state) {
 			if _, ok := trans.Trigger.(*ast.AcceptEvent); ok {
 				along = append(along, trans)
 			}
@@ -5599,14 +5591,14 @@ func (e *StateExecutor) activeStates() []*ast.StateNode {
 // checkStart refuses a machine declaring substates and no entry into them; one
 // declaring no substate has nothing to choose and is simply active.
 func (e *StateExecutor) checkStart() error {
-	if len(e.graph.TopRegions) == 0 {
+	if len(e.topRegions()) == 0 {
 		if len(e.graph.StartOf(nil)) == 0 && !e.declaresNoSubstate() {
 			return fmt.Errorf("%w in state machine %s", errNoInitialState, e.stateMachine.Name)
 		}
 		return nil
 	}
-	for _, region := range e.graph.TopRegions {
-		if e.graph.RegionState[region] == nil && len(e.graph.StartOf(region)) == 0 {
+	for _, region := range e.topRegions() {
+		if e.regionState(region) == nil && len(e.graph.StartOf(region)) == 0 {
 			return fmt.Errorf("region %s has no initial state", region.Name)
 		}
 	}
@@ -5616,10 +5608,10 @@ func (e *StateExecutor) checkStart() error {
 // declaresNoSubstate reports a machine with no region and no substate but a
 // synthesized `done`: nothing to enter, so it is active in itself (§7.18.1).
 func (e *StateExecutor) declaresNoSubstate() bool {
-	if len(e.graph.TopRegions) != 0 {
+	if len(e.topRegions()) != 0 {
 		return false
 	}
-	return !slices.ContainsFunc(e.graph.States, func(state *ast.StateNode) bool {
+	return !slices.ContainsFunc(e.stateDecls(e.graph.StateIDs()), func(state *ast.StateNode) bool {
 		return !e.graph.Completes(state)
 	})
 }
@@ -5645,7 +5637,7 @@ func (e *StateExecutor) initialize() (err error) {
 
 	// A machine without orthogonal regions of its own starts in the state its
 	// body's entry transitions choose, then in that state's own start, and so on.
-	if len(e.graph.TopRegions) == 0 {
+	if len(e.topRegions()) == 0 {
 		if err := e.enterMachine(); err != nil {
 			return fmt.Errorf("enter state machine: %w", err)
 		}
@@ -5718,7 +5710,7 @@ func (e *StateExecutor) enterMachineStart() error {
 
 // enterMachineRegions enters the machine's orthogonal top-level regions.
 func (e *StateExecutor) enterMachineRegions() error {
-	if err := e.enterRegionsInto(nil, e.graph.TopRegions, nil); err != nil {
+	if err := e.enterRegionsInto(nil, e.topRegions(), nil); err != nil {
 		return err
 	}
 	if e.state == StateTerminated {
@@ -5727,7 +5719,7 @@ func (e *StateExecutor) enterMachineRegions() error {
 	if err := e.scheduleTransitionEvents(); err != nil {
 		return fmt.Errorf("schedule events: %w", err)
 	}
-	for _, region := range e.graph.TopRegions {
+	for _, region := range e.topRegions() {
 		if err := e.completeIfDone(e.regionActiveState(region)); err != nil {
 			return fmt.Errorf("complete state machine: %w", err)
 		}
@@ -5911,7 +5903,7 @@ func (e *StateExecutor) bodyState(owner ast.Node) ast.Node {
 	case *ast.StateNode:
 		return body
 	case *ast.StateRegion:
-		if state := e.graph.RegionOwner[body]; state != nil {
+		if state := e.regionOwner(body); state != nil {
 			return state
 		}
 	}
@@ -5924,7 +5916,7 @@ func (e *StateExecutor) describeBody(owner ast.Node) string {
 	case *ast.StateNode:
 		return fmt.Sprintf("state %s", body.Name)
 	case *ast.StateRegion:
-		if state := e.graph.RegionOwner[body]; state != nil {
+		if state := e.regionOwner(body); state != nil {
 			return fmt.Sprintf("region %s of state %s", body.Name, state.Name)
 		}
 		return fmt.Sprintf("region %s", body.Name)
@@ -5938,7 +5930,7 @@ func (e *StateExecutor) describeBody(owner ast.Node) string {
 func (e *StateExecutor) enterStartOf(state *ast.StateNode) (*ast.StateNode, error) {
 	leaf := state
 	for {
-		if _, orthogonal := e.graph.CompositeStates[leaf]; orthogonal {
+		if e.composite(leaf) {
 			return leaf, nil
 		}
 		if e.heldOwner(leaf) != nil {
@@ -6047,12 +6039,12 @@ func (e *StateExecutor) enterStateInto(state *ast.StateNode, branches map[*ast.S
 
 	// An entry parked for a message holds the state's body back until it has run.
 	if act := e.parkedEntryOf(state); act != nil {
-		regions := e.graph.CompositeStates[state]
+		regions := e.regionsOf(state)
 		e.holdParkedEntry(state, act, regions, branches)
 		return nil
 	}
 
-	if regions, isComposite := e.graph.CompositeStates[state]; isComposite {
+	if regions := e.regionsOf(state); len(regions) > 0 {
 		if held, err := e.holdEntry(state, regions, branches); err != nil {
 			return err
 		} else if held {
@@ -6093,7 +6085,7 @@ func (e *StateExecutor) activateState(state *ast.StateNode) error {
 	// A composite of orthogonal regions is represented by their active states;
 	// entries of other composites' regions are left alone. A simple state is the
 	// single active state only outside any region.
-	if _, isComposite := e.graph.CompositeStates[state]; isComposite {
+	if e.composite(state) {
 		e.activeConfig.simpleState = 0
 	} else if len(e.activeConfig.regionStates) == 0 {
 		e.setSimpleState(state)
@@ -6123,7 +6115,7 @@ func (e *StateExecutor) performEntry(state *ast.StateNode) error {
 	// Change watches are created fresh per activation, so a condition that stayed
 	// true rises again; the firing transition keeps its latch so the entry it
 	// caused does not re-enable it.
-	for _, trans := range e.graph.Transitions[state] {
+	for _, trans := range e.transitionsFrom(state) {
 		if e.transID(trans) != e.firingChange {
 			delete(e.changeFired, e.transID(trans))
 			if e.changeRearmed != nil {
@@ -6139,7 +6131,7 @@ func (e *StateExecutor) performEntry(state *ast.StateNode) error {
 		e.breakpointHit = e.stateID(state)
 	}
 
-	if !e.graph.HiddenStates[state] {
+	if !e.hidden(state) {
 		// Track state visit
 		e.stateVisits = append(e.stateVisits, state.Name)
 		e.ctx.noteStateEntered(e.self, e.stateMachine, e.statePathNames(state))
@@ -6203,7 +6195,7 @@ func (e *StateExecutor) exitState(state *ast.StateNode) error {
 			delete(e.entering, item.owner)
 			return true
 		}
-		for current := e.stateDecl(item.owner); current != nil; current = e.graph.ParentState[current] {
+		for current := e.stateDecl(item.owner); current != nil; current = e.parentOf(current) {
 			if current == state {
 				delete(e.entering, item.owner)
 				return true
@@ -6215,7 +6207,7 @@ func (e *StateExecutor) exitState(state *ast.StateNode) error {
 	// A state's timers are destroyed when it is left: the event one already queued
 	// is withdrawn, so re-entering the state times a fresh interval.
 	timed := make(map[*lower.Transition]bool)
-	for _, trans := range e.graph.Transitions[state] {
+	for _, trans := range e.transitionsFrom(state) {
 		delete(e.timerScheduled, e.transID(trans))
 		delete(e.changeObserved, e.transID(trans))
 		delete(e.changePending, e.transID(trans))
@@ -6232,7 +6224,8 @@ func (e *StateExecutor) exitState(state *ast.StateNode) error {
 	}
 
 	// Check if this state is a composite state with regions
-	regions, isComposite := e.graph.CompositeStates[state]
+	regions := e.regionsOf(state)
+	isComposite := len(regions) > 0
 
 	// The active configuration of every composite state lives in one map, so only
 	// this state's own regions may be recorded or torn down here: touching the
@@ -6251,9 +6244,9 @@ func (e *StateExecutor) exitState(state *ast.StateNode) error {
 			e.recordRegionHistory(region, regionState)
 		}
 	}
-	if parent := e.graph.ParentState[state]; parent != nil {
+	if parent := e.parentOf(state); parent != nil {
 		e.recordChildHistory(parent, state)
-	} else if e.graph.Machine != nil && e.graph.RegionOf[state] == nil && !e.graph.HiddenStates[state] {
+	} else if e.graph.Machine != nil && e.regionOf(state) == nil && !e.hidden(state) {
 		e.recordChildHistory(e.graph.Machine, state)
 	}
 
@@ -6282,7 +6275,7 @@ func (e *StateExecutor) exitState(state *ast.StateNode) error {
 	e.stopDoAction(state)
 
 	// Record trace
-	if !e.graph.HiddenStates[state] && e.trace() != nil {
+	if !e.hidden(state) && e.trace() != nil {
 		e.trace().recordStateExitWithSource(
 			e.traceOrigin(), state.Name, e.StatePath(state), e.regionPathName(state),
 			len(e.behaviorsOf(state).Exit) > 0, e.stateSourceOrigin(state),
@@ -6317,7 +6310,7 @@ func (e *StateExecutor) exitRegionsBelow(owner *ast.StateNode, regions []*ast.St
 		// region still pointing at regionState would exit it a second time.
 		e.deactivateRegion(region)
 		var leaving []*ast.StateNode
-		for current := regionState; current != nil && current != owner; current = e.graph.ParentState[current] {
+		for current := regionState; current != nil && current != owner; current = e.parentOf(current) {
 			leaving = append(leaving, current)
 		}
 		units = append(units, unit{
@@ -6426,7 +6419,7 @@ func (e *StateExecutor) OutgoingTransitions() []*lower.Transition {
 				continue
 			}
 			listed[source] = true
-			out = append(out, e.graph.Transitions[source]...)
+			out = append(out, e.transitionsFrom(source)...)
 		}
 	}
 	return out
@@ -6539,7 +6532,7 @@ func (e *StateExecutor) EnclosingStates(state *ast.StateNode) []*ast.StateNode {
 	chain := e.getParentChain(state)
 	out := make([]*ast.StateNode, 0, len(chain))
 	for i := len(chain) - 1; i >= 1; i-- {
-		if e.graph.HiddenStates[chain[i]] {
+		if e.hidden(chain[i]) {
 			continue
 		}
 		out = append(out, chain[i])
@@ -6564,7 +6557,7 @@ func (e *StateExecutor) vertexPathNames(node ast.Node) []string {
 	case *ast.StateNode:
 		return e.statePathNames(n)
 	case *ast.PseudostateNode:
-		if owner := e.graph.PseudostateOwner[n]; owner != nil {
+		if owner := e.pseudostateOwner(n); owner != nil {
 			return append(e.statePathNames(owner), n.Name)
 		}
 		return []string{n.Name}
@@ -6592,11 +6585,11 @@ func (e *StateExecutor) stateSourceOrigin(state *ast.StateNode) symbols.Origin {
 // RegionOf returns the innermost orthogonal region a state stands in, or nil
 // when the state is outside every region.
 func (e *StateExecutor) RegionOf(state *ast.StateNode) *ast.StateRegion {
-	for current := state; current != nil; current = e.graph.ParentState[current] {
-		if region := e.graph.RegionOf[current]; region != nil {
+	for current := state; current != nil; current = e.parentOf(current) {
+		if region := e.regionOf(current); region != nil {
 			return region
 		}
-		if region := e.graph.HiddenRegionOf[current]; region != nil {
+		if region := e.hiddenRegion(current); region != nil {
 			return region
 		}
 	}
@@ -6609,13 +6602,13 @@ func (e *StateExecutor) regionPathName(state *ast.StateNode) string {
 	if region == nil {
 		return ""
 	}
-	owner := e.graph.RegionOwner[region]
+	owner := e.regionOwner(region)
 	parts := make([]string, 0)
 	if owner != nil {
 		for _, enclosing := range e.EnclosingStates(owner) {
 			parts = append(parts, enclosing.Name)
 		}
-		if !e.graph.HiddenStates[owner] && owner.Name != "" {
+		if !e.hidden(owner) && owner.Name != "" {
 			parts = append(parts, owner.Name)
 		}
 	}
@@ -6874,7 +6867,7 @@ func (e *StateExecutor) hasPendingChange() bool {
 	}
 	for _, leaf := range e.activeLeaves() {
 		for _, source := range e.getParentChain(leaf) {
-			for _, trans := range e.graph.Transitions[source] {
+			for _, trans := range e.transitionsFrom(source) {
 				if e.changePending[e.transID(trans)] {
 					return true
 				}

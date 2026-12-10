@@ -1,6 +1,7 @@
 package passes
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -308,6 +309,28 @@ func TestTargetSuccessionAfterANonActionMemberIsAnExtension(t *testing.T) {
 	wantSilent(t, "a.sysml", "part def V { exhibit state vs { entry; then on; state on; then off; state off; } }")
 	wantSilent(t, "a.sysml", "part def P { action a; action b; first a then b; }")
 	wantSilent(t, "a.kerml", "behavior A { step a; then a; }")
+}
+
+// StateBodyItem (SysML.xtext:1766-1769) hangs a transition off an `entry` action alone, so a `then <target>;`
+// right after a state's `do` or `exit` action is ours, whether it names a state or `done`.
+func TestTargetSuccessionAfterADoOrExitActionIsAnExtension(t *testing.T) {
+	for kind, member := range map[string]string{"do": "do action d;", "exit": "exit action x;", "do ": "do d;"} {
+		want := "`then <target>;` after a state's `" + strings.TrimSpace(kind) + "` action"
+		for _, target := range []string{"then a;", "then done;"} {
+			for _, body := range []string{"state def S { %s %s state a; }", "state s { entry; %s %s state a; }"} {
+				src := fmt.Sprintf(body, member, target)
+				wantNotation(t, "a.sysml", src, CodeNonstandardNotation, want)
+				strict := notationDiags(t, "a.sysml", src, diag.ConformanceStrict)
+				if len(strict) != 1 || strict[0].Severity != diag.SeverityError {
+					t.Errorf("strict %s: got %+v, want the one finding as an error", src, strict)
+				}
+			}
+		}
+	}
+	wantSilent(t, "a.sysml", "state def S { entry action e; then a; state a; then done; }")
+	wantSilent(t, "a.sysml", "state def S { entry; then done; }")
+	wantSilent(t, "a.sysml", "state def S { do action d; exit action x; state a; then done; }")
+	wantSilent(t, "a.sysml", "state def S { do action d; then state a; }")
 }
 
 // Outside an action body (TargetSuccessionMember) or a state body (a target

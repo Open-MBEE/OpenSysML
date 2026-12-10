@@ -6,12 +6,11 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
-// The state locator answers by id what it answers by declaration, and nothing
-// for an id the graph does not hold.
-func TestLocateStatesByIDAgreesWithDeclarations(t *testing.T) {
+// The state locator answers for every state, start marker and transition of the
+// graph by id, and nothing for an id the graph does not hold.
+func TestLocateStatesByID(t *testing.T) {
 	rendering, sym := locatorModel(t, "state.sysml", "", "MachineViews::vehicleStates", "Machines::VehicleStates")
 	graph, err := lower.ToStateGraph(sym.Decl, declScope(sym))
 	if err != nil {
@@ -23,33 +22,26 @@ func TestLocateStatesByIDAgreesWithDeclarations(t *testing.T) {
 	}
 	located, transitions, entries := 0, 0, 0
 	for _, id := range graph.StateIDs() {
-		state := graph.Provenance.State(id)
-		want, wantOK := loc.Node(state)
+		name := graph.Origins[id].Name
 		got, ok := loc.Vertex(program.StateVertex(id))
-		if got != want || ok != wantOK {
-			t.Errorf("Vertex(%s) = %q, %v; Node = %q, %v", state.Name, got, ok, want, wantOK)
+		if !ok || nodeName(t, rendering, got) != name {
+			t.Errorf("Vertex(%s) = %q, %v; want the node drawing it", name, got, ok)
 		}
 		if ok {
 			located++
 		}
-		wantStart, wantOK := loc.Start(state)
-		start, ok := loc.StateStart(id)
-		if start != wantStart || ok != wantOK {
-			t.Errorf("StateStart(%s) = %q, %v; Start = %q, %v", state.Name, start, ok, wantStart, wantOK)
-		}
+		start, started := loc.StateStart(id)
 		for _, tr := range graph.TransitionsOf(program.StateVertex(id)) {
-			want, wantOK := loc.Transition(tr.Decl, tr.Source, tr.Target)
 			got, ok := loc.TransitionEdge(tr)
-			if got != want || ok != wantOK || !ok {
-				t.Errorf("TransitionEdge(%s) = %d, %v; Transition = %d, %v", state.Name, got, ok, want, wantOK)
+			if !ok || rendering.Data().Edges[got].From != mustVertex(t, loc, tr.SourceRef) || rendering.Data().Edges[got].To != mustVertex(t, loc, tr.TargetRef) {
+				t.Errorf("TransitionEdge(out of %s) = %d, %v; want the edge joining its ends", name, got, ok)
 			}
 			transitions++
 		}
 		for _, entry := range graph.StartOfState(id) {
-			want, wantOK := loc.EntryTransition(entry.Decl, state, entry.Target)
 			got, ok := loc.EntryEdge(entry, start)
-			if got != want || ok != wantOK || !ok {
-				t.Errorf("EntryEdge(%s) = %d, %v; EntryTransition = %d, %v", state.Name, got, ok, want, wantOK)
+			if !started || !ok || rendering.Data().Edges[got].From != start {
+				t.Errorf("EntryEdge(%s) = %d, %v; want an edge leaving its start marker", name, got, ok)
 			}
 			entries++
 		}
@@ -58,19 +50,17 @@ func TestLocateStatesByIDAgreesWithDeclarations(t *testing.T) {
 		t.Errorf("located %d states, %d transitions, %d entry transitions; want 4, 4, 1", located, transitions, entries)
 	}
 
-	wantStart, wantOK := loc.Start(nil)
 	start, ok := loc.StateStart(0)
-	if start != wantStart || ok != wantOK || !ok {
-		t.Errorf("StateStart(0) = %q, %v; Start(nil) = %q, %v", start, ok, wantStart, wantOK)
+	if !ok {
+		t.Errorf("StateStart(0) = %q, %v; want the machine's start marker", start, ok)
 	}
 	machine := graph.StartOfState(0)
 	if len(machine) != 1 {
 		t.Fatalf("the machine has %d entry transitions, want 1", len(machine))
 	}
 	index, ok := loc.EntryEdge(machine[0], start)
-	want, wantOK := loc.EntryTransition(machine[0].Decl, nil, machine[0].Target)
-	if index != want || ok != wantOK || !ok {
-		t.Errorf("EntryEdge(machine) = %d, %v; EntryTransition = %d, %v", index, ok, want, wantOK)
+	if !ok {
+		t.Fatalf("EntryEdge(machine) = %d, %v; want it located", index, ok)
 	}
 	if edge := rendering.Data().Edges[index]; edge.From != start || nodeName(t, rendering, edge.To) != "off" {
 		t.Errorf("EntryEdge(machine) draws %s -> %s, want the machine's start -> off", edge.From, edge.To)
@@ -94,9 +84,9 @@ func TestLocateStatesByIDAgreesWithDeclarations(t *testing.T) {
 	}
 }
 
-// The action locator answers by id what it answers by declaration, in the
+// The action locator answers for every node and succession by id, in the
 // action's own flow and in the flow of a nested action.
-func TestLocateActionsByIDAgreesWithDeclarations(t *testing.T) {
+func TestLocateActionsByID(t *testing.T) {
 	rendering, sym := locatorModel(t, "action.sysml", "", "FlowViews::driveView", "Flows::Drive")
 	graph, err := lower.ToActionGraph(sym.Decl, declScope(sym))
 	if err != nil {
@@ -106,32 +96,27 @@ func TestLocateActionsByIDAgreesWithDeclarations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LocateActions: %v", err)
 	}
-	agree := func(within []lower.FlowNode, decls []ast.Node, flow *lower.ActionGraph) (nodes, edges int) {
+	count := func(within []lower.FlowNode, flow *lower.ActionGraph) (nodes, edges int) {
 		t.Helper()
 		for _, id := range flow.NodeIDs() {
-			decl := flow.Provenance.Node(id)
-			want, wantOK := loc.Node(decls, decl)
-			got, ok := loc.NodeAt(within, lower.FlowNode{Graph: flow, ID: id})
-			if got != want || ok != wantOK {
-				t.Errorf("NodeAt(%s) = %q, %v; Node = %q, %v", behaviorNodeName(decl), got, ok, want, wantOK)
-			}
+			from, ok := loc.NodeAt(within, lower.FlowNode{Graph: flow, ID: id})
 			if ok {
 				nodes++
 			}
 			for _, edge := range flow.EdgesOf(id) {
-				want, wantOK := loc.Edge(decls, edge)
 				got, ok := loc.EdgeAt(within, flow, edge)
-				if got != want || ok != wantOK {
-					t.Errorf("EdgeAt(from %s) = %d, %v; Edge = %d, %v", behaviorNodeName(decl), got, ok, want, wantOK)
+				if !ok {
+					continue
 				}
-				if ok {
-					edges++
+				edges++
+				if to, _ := loc.NodeAt(within, lower.FlowNode{Graph: flow, ID: edge.TargetID}); rendering.Data().Edges[got].From != from || rendering.Data().Edges[got].To != to {
+					t.Errorf("EdgeAt(from %s) = %d, which does not join its ends", behaviorNodeName(flow.Provenance.Node(id)), got)
 				}
 			}
 		}
 		return nodes, edges
 	}
-	if nodes, edges := agree(nil, nil, graph); nodes != 9 || edges != 11 {
+	if nodes, edges := count(nil, graph); nodes != 9 || edges != 11 {
 		t.Errorf("located %d nodes and %d successions of Drive, want 9 and 11", nodes, edges)
 	}
 
@@ -146,8 +131,7 @@ func TestLocateActionsByIDAgreesWithDeclarations(t *testing.T) {
 		t.Fatal("monitor states no flow of its own")
 	}
 	nested := sub.Graph
-	decls := []ast.Node{graph.Provenance.Node(monitor.ID)}
-	if nodes, edges := agree([]lower.FlowNode{monitor}, decls, nested); nodes != 2 || edges != 1 {
+	if nodes, edges := count([]lower.FlowNode{monitor}, nested); nodes != 2 || edges != 1 {
 		t.Errorf("located %d nodes and %d successions of monitor, want 2 and 1", nodes, edges)
 	}
 
@@ -171,7 +155,7 @@ func TestLocateActionsByIDAgreesWithDeclarations(t *testing.T) {
 }
 
 // A succession a succession flow gates is located at the edge drawing the flow
-// it carries, by id as by declaration.
+// it carries.
 func TestLocateActionsByIDFindsAGatedSuccession(t *testing.T) {
 	rendering, sym := locatorModel(t, "gated-flow.sysml", "", "GatedViews::passView", "Gated::Pass")
 	graph, err := lower.ToActionGraph(sym.Decl, declScope(sym))
@@ -189,10 +173,9 @@ func TestLocateActionsByIDFindsAGatedSuccession(t *testing.T) {
 				continue
 			}
 			gated++
-			want, wantOK := loc.Edge(nil, edge)
 			index, ok := loc.EdgeAt(nil, graph, edge)
-			if index != want || ok != wantOK || !ok {
-				t.Fatalf("EdgeAt(gated) = %d, %v; Edge = %d, %v", index, ok, want, wantOK)
+			if !ok {
+				t.Fatalf("EdgeAt(gated) = %d, %v; want it located", index, ok)
 			}
 			if drawn := rendering.Data().Edges[index]; drawn.Kind != EdgeSuccessionFlow {
 				t.Errorf("the gated succession is located at a %s edge, want the succession flow", drawn.Kind)
@@ -332,4 +315,14 @@ func TestLocateActionsByIDDoesNotMatchUnsourcedNodes(t *testing.T) {
 	if id, ok := loc.NodeAt([]lower.FlowNode{wait, undeclared}, lower.FlowNode{}); ok || id != drawn {
 		t.Errorf("NodeAt(within wait/an id the graph does not hold) = %q, %v; want wait (%q), not located", id, ok, drawn)
 	}
+}
+
+// mustVertex is the ID of the node drawing the vertex, which must be drawn.
+func mustVertex(t *testing.T, loc *StateLocator, ref program.VertexRef) string {
+	t.Helper()
+	id, ok := loc.Vertex(ref)
+	if !ok {
+		t.Fatalf("vertex %+v is not located", ref)
+	}
+	return id
 }

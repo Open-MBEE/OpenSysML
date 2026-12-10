@@ -159,6 +159,11 @@ func (e *executor) reflectiveValues(expression queryplan.Expression, sym *symbol
 		values, err := e.reflectiveFeatureValues(expression, feature, sym)
 		return values, true, err
 	}
+	if _, declared := e.metaclassPropertyOf(sym, feature); declared {
+		if read, ok := e.readProperty(sym, feature); ok {
+			return read, true, nil
+		}
+	}
 	return nil, false, nil
 }
 

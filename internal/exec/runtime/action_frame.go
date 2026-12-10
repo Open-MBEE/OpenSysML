@@ -534,7 +534,7 @@ func (e *performances) beginPerformance(
 	perf := &actionFrame{
 		node:        node,
 		flow:        flow,
-		scope:       flow.Scopes[node],
+		scope:       flow.ScopeOf(nodeID(flow, node)),
 		parent:      parent,
 		locals:      locals,
 		localCells:  localCells,
@@ -625,7 +625,7 @@ func (e *performances) seedPerformance(parent *actionFrame, flow *lower.ActionGr
 	activation, endStep := e.ctx.beginStep()
 	defer endStep()
 	perf.began = activation
-	for _, feature := range flow.Features[node] {
+	for _, feature := range flow.FeaturesOf(nodeID(flow, node)) {
 		if !feature.Binding || feature.Value == nil {
 			continue
 		}
@@ -652,10 +652,10 @@ func (e *performances) seedPerformance(parent *actionFrame, flow *lower.ActionGr
 	if err := e.bindInputPins(perf, activation); err != nil {
 		return err
 	}
-	if err := e.seedDeclaredValues(perf, flow.Exprs, flow.Features[node], activation); err != nil {
+	if err := e.seedDeclaredValues(perf, flow.Exprs, flow.FeaturesOf(nodeID(flow, node)), activation); err != nil {
 		return err
 	}
-	for _, feature := range flow.Features[node] {
+	for _, feature := range flow.FeaturesOf(nodeID(flow, node)) {
 		perf.declareUnvalued(feature.Name, feature.Direction, feature.IsResult, perf.optional[perf.key(feature.Name)], feature.Value)
 	}
 	return e.checkMergedTypedInputs(perf)
@@ -882,7 +882,7 @@ func (e *performances) pinsOf(
 	callees []*symbols.Symbol,
 ) (nodePins, error) {
 	pins := nodePins{directions: make(map[string]ast.FeatureDirection), optional: make(map[string]bool)}
-	for _, feature := range graph.Features[node] {
+	for _, feature := range graph.FeaturesOf(nodeID(graph, node)) {
 		pins.directions[feature.Name] = feature.Direction
 		pins.shadowed = pins.shadowed || feature.Shadowed
 		sym := memberSymbol(feature.Scope, feature.Node)
@@ -926,7 +926,7 @@ func (e *performances) pinsOf(
 // nodeScope is the namespace a node's declaration resolves in: its own where the
 // flow retains it (an inherited node keeps its declaring action's), else the flow's.
 func nodeScope(graph *lower.ActionGraph, node ast.Node) *symbols.Scope {
-	if scope := graph.Scopes[node]; scope != nil {
+	if scope := graph.ScopeOf(nodeID(graph, node)); scope != nil {
 		return scope
 	}
 	return graph.Scope
@@ -1006,7 +1006,7 @@ func (f *actionFrame) nodesNamed(name string) []NodeRef {
 	case f.graph != nil:
 		named = flowNodesNamed(f.graph, name)
 	case f.flow != nil:
-		named = usageRefsNamed(blockNodeRefs(f.flow.Bodies[f.node]), name)
+		named = usageRefsNamed(blockNodeRefs(f.flow.BodyOf(nodeID(f.flow, f.node))), name)
 	default:
 		named = usageRefsNamed(f.nodes, name)
 	}
@@ -1205,7 +1205,7 @@ func (e *performances) deliver(f *actionFrame, flow *lower.ActionGraph, node ast
 	if !pins.declares(pin) {
 		return fmt.Errorf("%w: %s declares no %s", errNodePin, describeNode(flow, node), pin)
 	}
-	if err := e.ctx.checkNamedWriteAs(flow.Scopes[node], func() string { return describeNode(flow, node) }, pin, &value); err != nil {
+	if err := e.ctx.checkNamedWriteAs(flow.ScopeOf(nodeID(flow, node)), func() string { return describeNode(flow, node) }, pin, &value); err != nil {
 		return err
 	}
 	f.queue(refOf(flow, node), program.Canonical(pins.aliases, pin), value)
@@ -1263,7 +1263,7 @@ func (e *performances) checkNestedDelivery(flow *lower.ActionGraph, node ast.Nod
 	if !pins.declares(pin) {
 		return fmt.Errorf("%w: %s declares no %s", errNodePin, describeNode(flow, node), pin)
 	}
-	return e.ctx.checkNamedWriteAs(flow.Scopes[node], func() string { return describeNode(flow, node) }, pin, value)
+	return e.ctx.checkNamedWriteAs(flow.ScopeOf(nodeID(flow, node)), func() string { return describeNode(flow, node) }, pin, value)
 }
 
 // takeDeliveries moves the oldest delivery at each pin of node into perf, so that
@@ -1372,7 +1372,7 @@ func (e *performances) streamFrom(f *actionFrame, pin string, value Value) error
 	}
 	e.ctx.streaming[key] = true
 	defer delete(e.ctx.streaming, key)
-	for _, flow := range f.flow.DataFlows[f.node] {
+	for _, flow := range f.flow.FlowsOf(nodeID(f.flow, f.node)) {
 		if flow.Kind != lower.FlowStreaming || f.key(flow.SourcePin) != pin {
 			continue
 		}
@@ -1415,7 +1415,7 @@ func (e *performances) streamFlow(
 		if !pins.declares(flow.TargetPin) {
 			return fmt.Errorf("%s: %w: %s declares no %s", flowDescription(flow), errNodePin, describeNode(graph, flow.Target), flow.TargetPin)
 		}
-		if err := e.ctx.checkNamedWriteAs(graph.Scopes[flow.Target], func() string { return describeNode(graph, flow.Target) }, flow.TargetPin, &value); err != nil {
+		if err := e.ctx.checkNamedWriteAs(graph.ScopeOf(nodeID(graph, flow.Target)), func() string { return describeNode(graph, flow.Target) }, flow.TargetPin, &value); err != nil {
 			return fmt.Errorf("%s: %w", flowDescription(flow), err)
 		}
 		pin := program.Canonical(pins.aliases, flow.TargetPin)

@@ -84,3 +84,12 @@ The table follows the pilot pin; there is no separate ontology pin to bump.
    new violation, and an entry of `tests/export/testdata/ontology-known-violations.txt` the new
    table resolves as one to remove. Fix the mapping rather than listing a new violation, and keep
    graphs earlier releases wrote readable.
+
+## Qualified names
+
+The ecore names a class or enumeration without a package. `CurrentTable`, the record
+`sysml -metamodel-table` writes, adds the `qualifiedName` the reflective library declares it under
+(`SysML::Systems::PartUsage`, `KerML::Root::Comment`), from the declarations its caller reads out of
+the bundled library (`libs.ReflectiveDeclarations`: the types the packages nested in `KerML` and
+`SysML` declare, imports and aliases left out). A name declared never or more than once is an error
+and no table is written. The bare name stays the key every reference in the table uses.

@@ -297,6 +297,12 @@ the same member-path parser as `Project` and `OrderBy`.
 | `-list <what>` | | List what the loaded model declares by the qualified names `-render-document` and `-render` read, to stdout: `documents`, its document definitions; `views`, its views with the rendering kind each states, a view whose kind this build does not produce marked unsupported with the reason; `diagrams`, the graph-shaped views (`tree`, `interconnection`, `state`, `action`, `case`, `mixed`, `sequence`, `requirement`, `definition` and `package`); `pseudo-views`, the pseudo-views a document declaring no view is rendered through, which needs no model; or `all`, the documents followed by the views. Cannot be combined with another mode, `-import`, `-o` or a check flag (see [Listing documents and views](#listing-documents-and-views)) |
 | `-list-kind <kinds>` | | Comma-separated view kinds `-list views`, `diagrams` or `all` keeps, as `state,action`; an unknown kind is refused with the kinds there are, and `-list documents` or `pseudo-views` with the flag is refused |
 | `-list-form <form>` | | Form `-list` writes: `text` (the default), one aligned line per item; `tsv`, a header record `category`, `kind`, `supported`, `file`, `line`, `name`, `reason` then a record per item; or `json`, an array of objects with those fields, each omitted when empty |
+| `-reference-releases` | | Name the SysML v2 / KerML release this build carries (its tag, commit and metamodel version) and whether another may be fetched, and exit. Reads no model; see [The language reference](#the-language-reference) |
+| `-reference-lookup <name>` | | Look up one name in a release and exit: a metaclass with its own and inherited properties, an enumeration, a property as `Class::property`, or a standard library declaration by qualified name with its file, line and declaration text. Reads no model |
+| `-reference-search <text>` | | Find a release's metamodel and standard library names by a part of them, or by a part of the qualified name when the text holds `::`, and exit. Reads no model |
+| `-reference-release <tag>` | | Release `-reference-lookup` or `-reference-search` answers about, by its tag (`2025-12`); default the bundled one. Another is fetched only with `OPENSYSML_REFERENCE_REMOTE=1` |
+| `-reference-limit <n>` | | Most hits `-reference-search` writes: default 50, at most 500 |
+| `-reference-form text\|json` | | Form a reference answer is written in: `text` (the default), lines; `json`, one document with the fields the `sysml-mcp` tool of the same name answers |
 | `-render-documents <dir>` | | Render every document definition the model declares as a linked set into the directory, one file per document, so cross-document references resolve on disk; a document that cannot be rendered gets a page stating why and the run exits 3. `-doc-form html` writes the set as HTML pages linking shared stylesheet files written beside them |
 | `-doc-title-page` | | Put the document title on a page of its own (`-doc-form html` or `pdf`) |
 | `-doc-toc` | | Write a table of contents ahead of the content (`-doc-form html` or `pdf`) |
@@ -312,7 +318,7 @@ the same member-path parser as `Project` and `OrderBy`.
 | `-pdf-engine <engine>` | | Converter `-doc-form pdf` drives: `weasyprint` (default), `pandoc` or `prince` |
 | `-output <file>` | `-o` | Write the conversion, the rendering, the rendered document or a `-validate` report in a `-format` other than text to a file instead of stdout, or name what `-bundle` and `-unbundle` write; with `-convert ttl` a branch URL (the same two forms) replaces the branch's model graph with the converted Turtle — see [Reading and pushing a repository branch](#reading-and-pushing-a-repository-branch) |
 | `-version` | `-v` | Show version information |
-| `-help` | `-h` | Show usage information |
+| `-help[=<topic>]` | `-h` | Show the short help: the common flags and the help topics. `-help=<topic>` shows the options and notes of one topic (`general`, `check`, `run`, `engines`, `convert`, `compile`, `render`, `documents`, `sync`, `reference`), `-help=all` every one. A name that is no topic, an empty one (`-help=`) included, is refused (exit status 2) |
 | `-man` | | Write this command's manual page, in roff, to stdout (see [Installing](../guide/01-install.md)) |
 
 Check flags may be combined. `-instantiate` runs first whatever order the flags are
@@ -366,7 +372,7 @@ written in, so the verdicts are about that object:
 | `-check-timeout <duration>` | With `-engine check`, `-engine smt` or `-engine all`: the wall clock the check's plan may run for, as `30s` or `2m`, and the time each of the `smt` engine's solver queries may take, in place of `OPENSYSML_SMT_TIMEOUT`; a search the clock stops is reported `incomplete: time` with the states and depth it reached, not as a verdict, and exits 2. Unbounded by default, the solver's queries at `OPENSYSML_SMT_TIMEOUT` |
 | `-engines` | Lists the analysis engines this build knows — name, kind, protocol, authority, the question kinds each answers and its status — and exits, without a model and without starting a process: the external engines of `OPENSYSML_ENGINES` and the tools of `OPENSYSML_TOOLS` are listed from their manifests alone, each followed by a line naming its file and command. See [Analysis engines](#analysis-engines) |
 | `-metaclass-graph` | Writes the SysML metaclass hierarchy of the pinned pilot metamodel as Turtle to stdout, or to `--output`, and exits without reading a model: one `rdfs:Class` per metaclass in the `sysml:` namespace, `rdfs:subClassOf` per declared general metaclass and `sysx:abstract true` on the abstract ones, the file committed as `internal/translate/rdf/ontology/sysml-metaclasses.ttl`. A store holding one `rdf:type` per element finds the specializations of a metaclass through `rdf:type/rdfs:subClassOf*` once it is loaded. See [Metaclass hierarchy graph](rdf-mapping.md#metaclass-hierarchy-graph) |
-| `-metamodel-table` | Writes the pinned pilot metamodel's table as JSON to stdout, or to `--output`, and exits without reading a model: `metamodel` (the ecore namespace date), `pilotTag`, `pilotCommit`, then `classes` (name, `abstract`, `parents`), `properties` (name, `definingClass`, `kind` object or datatype, `range` as a metaclass or enumeration name or a datatype IRI, `lower`, `upper` as ecore states it, -1 unbounded and -2 unspecified, `ordered`, `nonunique`, `derived`, `default`, `redefines`, `subsets`, `opposite`) and `enumerations` (name, `literals`) — the same table (`internal/translate/rdf/ontology/table.go`, generated from the pilot's `SysML.ecore`) the API-JSON and RDF writers follow, for generators that live outside this module. See [Metaclass hierarchy graph](rdf-mapping.md#metaclass-hierarchy-graph) |
+| `-metamodel-table` | Writes the pinned pilot metamodel's table as JSON to stdout, or to `--output`, and exits without reading a model: `metamodel` (the ecore namespace date), `pilotTag`, `pilotCommit`, then `classes` (name, `abstract`, `parents`, `qualifiedName`), `properties` (name, `definingClass`, `kind` object or datatype, `range` as a metaclass or enumeration name or a datatype IRI, `lower`, `upper` as ecore states it, -1 unbounded and -2 unspecified, `ordered`, `nonunique`, `derived`, `default`, `redefines`, `subsets`, `opposite`) and `enumerations` (name, `literals`, `qualifiedName`). A `qualifiedName` is the name the reflective library the binary bundles declares the class or enumeration under (`SysML::Systems::PartUsage`, `KerML::Root::Comment`; `SysML::PartUsage` is that declaration seen through a public import, not a second one), read from the bundled library at each run, whatever `OPENSYSML_LIBRARY_PATH` names; the bare `name` stays the key `parents`, `definingClass`, an object or enumeration `range`, `redefines`, `subsets` and `opposite` refer to, unique across classes and enumerations. A class or enumeration the library declares never or more than once fails the run and writes no table. Otherwise it is the same table (`internal/translate/rdf/ontology/table.go`, generated from the pilot's `SysML.ecore`) the API-JSON and RDF writers follow, for generators that live outside this module. See [Metaclass hierarchy graph](rdf-mapping.md#metaclass-hierarchy-graph) |
 | `-probe` | With `-engines`, also start each external engine once, check its `describe` against its manifest entry field by field and report the outcome as its status (`ready (…; describe agrees)`, or the first field that disagrees). See [External engines](external-engines.md) |
 | `-engine <name>\|auto\|all` | The analysis engine every check of the invocation is put to. `auto` (the default) picks the engine of highest authority covering the question and advances past one that refuses or answers *not covered*, reaching an external engine only after every built-in one has; a name (`run`, `explore`, `check`, `smt`, `sweep`, `solve`, or an external engine's) puts the question to that engine alone, and its refusal is the answer; `all` puts it to every engine covering it, one after another in name order, and composes their answers. A name no engine is registered under is refused before anything runs. `-engine explore` explores as `-schedule explore` does; `-engine check` searches every schedule of each `-action` for a violation, a deadlock, a failure or a divergence ([Checking every schedule of an action](#checking-every-schedule-of-an-action-or-a-state-machine)); `-engine smt` decides a `-check-property` over every schedule and every value of the free inputs with an SMT solver ([Deciding a property over the inputs](#deciding-a-property-over-the-inputs)). See [Analysis engines](#analysis-engines) |
 | `-jobs <n>` | Runs of one check that may go concurrently — the linearizations of an exploration, the rows of a `-sweep`/`-samples`, the engines `-engine all` consults — each on a worker of its own over the shared model, and how many files of one load are parsed and validated at once (`-validate`, `-satisfy`, `-check` and every mode that loads files). `n` is a positive integer; the default is `OPENSYSML_JOBS`, else one per CPU, fewer where the memory available leaves less than 512 MiB per worker (Linux: `MemAvailable` and the cgroup's `memory.max`; one at least). The result of a check is the same at any count: the outcome table, the witness, the run count and the cut a violation makes are those of the runs taken one at a time in plan order. See [Running in parallel](#running-in-parallel) |
@@ -375,7 +381,7 @@ written in, so the verdicts are about that object:
 | `-baseline <file>` | The findings already known: a JSON report `-validate -json -o <file>` wrote. A finding with the same code, file (relative to the working directory) and message as one in it is suppressed — left out of the report and of the exit status — whatever line it has moved to; the summary says how many were (`N known finding(s) suppressed by <file>`, the `suppressed` field of a JSON or SARIF document). A finding the baseline does not know is reported and judged as without it. A known error that stopped analysis is still one: the tiers after it did not run, so the run is undecided (exit status 2, `did not analyse cleanly: an error the baseline knows stopped analysis`) rather than clean; what a baseline can accept is a finding analysis ran through — a warning, or an error of the last tier. A file that is not such a report — other JSON, or an object with no `diagnostics` — is refused (exit status 2, `not a JSON report`) |
 | `-warnings-as-errors` | A warning ends the run as an error does (exit status 2). A warning a check reports, as a bounded materialization does, counts as one of the model does. Only the exit status changes: the report keeps each finding's own severity, so a SARIF `level` stays `warning` |
 
-Other modes, each described in full by `sysml -help` and the manual page:
+Other modes, each described in full by `sysml -help=all` and the manual page:
 
 | Flag | Does |
 |------|------|
@@ -2133,6 +2139,58 @@ generated from the registry.
 $ sysml -explain unresolved
 $ sysml -explain
 ```
+
+## The language reference
+
+Three flags answer about the SysML v2 / KerML release itself rather than about a model, so a
+run that gives one loads no file and a file argument is a usage error. They are the
+`reference_releases`, `reference_lookup` and `reference_search` tools of
+[`sysml-mcp`](sysml-mcp.md#runtime), for an environment that cannot run an MCP server, and read
+the same release data.
+
+```bash
+$ sysml -reference-releases
+release 2026-09.1 (metamodel 20250201, commit d81b2ad5016f2e2d3d4364b3d06d01d8bb12a896, bundled) of https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation
+other releases: off; set OPENSYSML_REFERENCE_REMOTE=1 in the environment to fetch one by its tag
+
+$ sysml -reference-lookup PartUsage              # a metaclass, its own and inherited properties
+$ sysml -reference-lookup Feature::direction     # one property
+$ sysml -reference-lookup FeatureDirectionKind   # an enumeration and its literals
+$ sysml -reference-lookup ScalarValues::Real     # a library declaration: file, line, text
+$ sysml -reference-search Parts::Part -reference-limit 2
+```
+
+A metaclass may be qualified by the reflective package that holds it (`SysML::PartUsage`,
+`KerML::Feature`) and a library declaration by its short name. Every answer opens with the
+release it was read from and links each source at that release's tag in the
+[pilot implementation repository](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation).
+`-reference-search` writes at most `-reference-limit` hits (50 by default, 500 at most) and says
+how many matched when it wrote fewer. `-reference-form json` writes the answer as one JSON
+document instead, with the fields of the MCP tool's structured answer.
+
+The bundled release is read from the binary with no network. `-reference-release <tag>` names
+another (`2025-12`), which is answered only where `OPENSYSML_REFERENCE_REMOTE=1` is set: the
+tag's archive is then downloaded once from GitHub (`codeload.github.com`) and cached under the
+user cache directory (`sysml-ls/reference/<tag>`), as [the MCP tools](sysml-mcp.md#runtime)
+describe. Unset, a release other than the bundled one is refused, and the message names the
+variable. Models are analyzed against the bundled release whatever is fetched.
+
+A reference question is refused beside `-help`, `-man` and `-check-trace` as beside any other
+work: nothing is written to stdout, and the run exits 2.
+
+The reference flags are a feature group of the default build. The RE build
+([`sysml_re`](wasm.md#building)), the browser REPL included, leaves them and the bundled
+reference out to stay within its download budget, and refuses them with exit 2;
+`-tags sysml_noreference` leaves out this group alone.
+
+A name the release does not hold, a release that is unavailable or could not be fetched, a
+malformed question (two of the three flags at once, `-reference-limit` without
+`-reference-search`, an unknown form), a file argument and any flag that is no part of a
+reference question (`-version`, `-metamodel-table`, `-o`: a reference question is asked alone)
+are all exit 2 with the reason on stderr and nothing on stdout. An answer that could not be
+written to stdout is exit 2 as well.
+The flags that measure a run (`-memstats`, `-cpuprofile`, `-memprofile`) ask for no other
+work, so they may accompany a reference question.
 
 ## Analysis engines
 

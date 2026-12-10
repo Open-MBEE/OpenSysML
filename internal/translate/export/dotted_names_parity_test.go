@@ -15,10 +15,9 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
-// The parser spells a dotted expression name as a receiver chain or nested chain
-// expressions, never as one chained qualified name. Only a receiver-reached call
-// (`q.p.f(1)`) owns a chain Feature, at `function`, natively as the conversion writes it.
-func TestDottedExpressionNamesOwnAChainFeatureOnlyForAReceiverCallee(t *testing.T) {
+// A receiver-reached call (`q.p.f(1)`) owns a chain Feature at `function`, and a chain of
+// several names (`q.p.a`) one at `targetFeature`, natively as the conversion writes it.
+func TestDottedExpressionNamesOwnAChainFeature(t *testing.T) {
 	text := `package P {
 	calc def F { in x : ScalarValues::Real; return y : ScalarValues::Real = x; }
 	part def Pt { attribute a : ScalarValues::Real; attribute b : ScalarValues::Real; calc f : F; }
@@ -83,20 +82,27 @@ func TestDottedExpressionNamesOwnAChainFeatureOnlyForAReceiverCallee(t *testing.
 		if strings.Join(native, ",") != strings.Join(written, ",") {
 			t.Errorf("%s (%s): native owns %v, the conversion writes %v", name, classOf(subjectOf[id]), native, written)
 		}
-		// Only a call reached through a pure chain of names (`q.p.f(1)`, nested or not)
-		// instantiates a chain Feature.
-		wantChain := false
-		if call, ok := expr.Decl.(*ast.InvocationExpr); ok {
-			wantChain = call.Type == nil && ast.ReceiverChain(call.Operand) != nil
+		// A call reached through a pure chain of names (`q.p.f(1)`, nested or not) instantiates
+		// a chain Feature; a chain of several names targets one.
+		wantSlot, wantLinks := "", 0
+		switch decl := expr.Decl.(type) {
+		case *ast.InvocationExpr:
+			if decl.Type == nil && ast.ReceiverChain(decl.Operand) != nil {
+				wantSlot, wantLinks = "function", 3
+			}
+		case *ast.FeatureChainExpr:
+			if _, links := ast.FeatureChainLinks(decl); len(links) > 1 {
+				wantSlot, wantLinks = "targetFeature", len(links)
+			}
 		}
 		chain := model.ExpressionChainFeature(expr)
-		if (chain != nil) != wantChain {
+		if (chain != nil) != (wantSlot != "") {
 			t.Errorf("%s: native chain Feature %v", name, chain)
 		}
 		for _, slot := range []string{"function", "targetFeature"} {
 			element, _, err := reader.ReadExpressionPart(sf.Name(), expr.Decl, slot)
 			owns := err == nil && element != ""
-			if owns != (wantChain && slot == "function") {
+			if owns != (slot == wantSlot) {
 				t.Errorf("%s: the conversion owns a chain Feature at %s = %v (%s)", name, slot, owns, element)
 			}
 			if !owns || chain == nil {
@@ -110,32 +116,37 @@ func TestDottedExpressionNamesOwnAChainFeatureOnlyForAReceiverCallee(t *testing.
 			for _, link := range model.ChainingFeatures(chain) {
 				native = append(native, model.MetaclassOf(link).Name+":"+link.Name)
 			}
-			if got, want := strings.Join(native, ","), strings.Join(written, ","); got != want || len(native) != 3 {
+			if got, want := strings.Join(native, ","), strings.Join(written, ","); got != want || len(native) != wantLinks {
 				t.Errorf("%s: native chains %v, the conversion writes %v", name, native, written)
 			}
 			if got := classOf(subjectOf[element]); got != "Feature" || model.MetaclassOf(chain).Name != "Feature" {
 				t.Errorf("%s: chain Feature written as %s, native %s", name, got, model.MetaclassOf(chain).Name)
 			}
-			// Expression::function is the typing Function (KerML 8.3.4.7.3): `f`'s calc
-			// def F on both ledgers; the chain Feature is the instantiated type.
-			F, _ := pkg.Scope.LookupLocal("F")
-			fID, _ := reader.Read(sf.Name(), F.Decl, "")
-			if function := graph.Objects(subjectOf[id], rdf.SysML+"function"); len(function) != 1 || function[0] != subjectOf[fID] {
-				t.Errorf("%s: the conversion states function %v, want F (%s)", name, function, fID)
-			}
-			if got, ok := model.ReflectiveElements(expr, "function"); !ok || len(got) != 1 || got[0] != F {
-				t.Errorf("%s: native function is %v, want F", name, got)
-			}
 			owned, _ := model.ReflectiveElements(expr, "ownedElement")
-			if len(owned) == 0 || owned[0] != chain {
-				t.Errorf("%s: native ownedElement %v does not lead with the chain Feature", name, owned)
+			if slot == "function" {
+				// Expression::function is the typing Function (KerML 8.3.4.7.3): `f`'s calc
+				// def F on both ledgers; the chain Feature is the instantiated type.
+				F, _ := pkg.Scope.LookupLocal("F")
+				fID, _ := reader.Read(sf.Name(), F.Decl, "")
+				if function := graph.Objects(subjectOf[id], rdf.SysML+"function"); len(function) != 1 || function[0] != subjectOf[fID] {
+					t.Errorf("%s: the conversion states function %v, want F (%s)", name, function, fID)
+				}
+				if got, ok := model.ReflectiveElements(expr, "function"); !ok || len(got) != 1 || got[0] != F {
+					t.Errorf("%s: native function is %v, want F", name, got)
+				}
+				if len(owned) == 0 || owned[0] != chain {
+					t.Errorf("%s: native ownedElement %v does not lead with the chain Feature", name, owned)
+				}
+			} else if len(owned) != 3 || owned[1] != chain {
+				// FeatureChainExpression: the source parameter, then the chain (KerML 8.2.5.8.2).
+				t.Errorf("%s: native ownedElement %v does not own the chain Feature after the source", name, owned)
 			}
 			if features, _ := model.ReflectiveElements(expr, "ownedFeature"); slices.Contains(features, chain) {
 				t.Errorf("%s: the chain Feature is owned through an OwningMembership, not an owned feature", name)
 			}
 			chainings, _ := model.ReflectiveElements(chain, "ownedFeatureChaining")
 			writtenChainings := graph.Objects(subjectOf[element], rdf.SysML+"ownedFeatureChaining")
-			if len(chainings) != 3 || len(chainings) != len(writtenChainings) {
+			if len(chainings) != wantLinks || len(chainings) != len(writtenChainings) {
 				t.Errorf("%s: native ownedFeatureChaining %d, the conversion writes %d", name, len(chainings), len(writtenChainings))
 			}
 			for i, chaining := range chainings {
@@ -159,9 +170,9 @@ func TestDottedExpressionNamesOwnAChainFeatureOnlyForAReceiverCallee(t *testing.
 		}
 		check(name, model.ValueExpression(feature))
 	}
-	// c, q.p, q; d, 1; e, q, 1; g, q.p, q, 2; h, 1, 2; m, q.p.f(1), 1.
-	if checked != 18 {
-		t.Errorf("checked %d expressions, want 18", checked)
+	// c, q; d, 1; e, q, 1; g, q.p, q, 2; h, 1, 2; m, q.p.f(1), 1.
+	if checked != 17 {
+		t.Errorf("checked %d expressions, want 17", checked)
 	}
 	ast.Inspect(root, func(node ast.Node) bool {
 		var name *ast.QualifiedName

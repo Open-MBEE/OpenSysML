@@ -19,7 +19,7 @@ const exporterDescription = "org.omg.sysml.util.traversal.facade.impl.JsonElemen
 // representation of the same fact rather than a different fact.
 var normalizations = []string{
 	"The pilot's {payload, identity} envelope is unwrapped; the payload is the element.",
-	"Every element is addressed by a stable key, not an id: a named element by its qualifiedName; an unnamed one by <ownerKey>/<metaclass>[i], i counting the owner's preceding non-implied owned relationships (a relationship) or owned elements (otherwise) of the same metaclass; an ownerless one by /<file>/<metaclass>#i over its document's root elements. The pilot mints a fresh UUID for every user element on each run, so its ids carry no information.",
+	"Every element is addressed by a stable key, not an id: a named element by its qualifiedName; an unnamed one by <ownerKey>/<metaclass>[i], i counting the owner's preceding owned relationships, written or implied (a relationship) or owned elements (otherwise) of the same metaclass; an ownerless one by /<file>/<metaclass>#i over its document's root elements. The pilot mints a fresh UUID for every user element on each run, so its ids carry no information.",
 	"A reference ({\"@id\": x}) compares as the key of x; the pilot bridge's key table covers library elements too, and keys this repository's references to the same library elements, which it spells by the same normative ids and never writes. A library element with no name has no normative id: the bridge keys it <owner>/<metaclass>[i] and this repository mints it a uuid5 of its owner's id, metaclass and ordinal among the owner's anonymous members of that metaclass, and the referee joins the two through the standard library's declaration order (anonymousLibraryKeys), for members owned directly by a named library element. A reference no key addresses is counted under unkeyedReferences and makes the comparison indeterminate, a bucket apart from the four the scorecard ranks: two unknown targets are not known equal, nor different.",
 	"elementId, memberElementId and ownedMemberElementId hold ids as strings and are mapped through the same keys; elementId itself is identity, not derivation, and is left out of the buckets.",
 	"JSON null, a missing property and an empty collection all state nothing (absent); a property absent on both sides is absent-both, not present-equal.",
@@ -27,7 +27,7 @@ var normalizations = []string{
 	"Property order and the order of object keys are ignored; the order of collections is compared.",
 	"Properties outside the metamodel (this repository's sysx: annotations) are left out and counted under extensionProperties.",
 	"Identical copies of one element on one side (the pilot writes an element in every file whose traversal reaches it) are one element, counted under duplicateElements; elements two of which compute the same key but differ are dropped from matching and counted under ambiguousKeys; elements no key addresses are counted under unkeyableElements.",
-	"The pilot's implied relationships (isImplied) have no counterpart in the notation and are counted under pilotOnlyImplied.",
+	"Both sides include their implied relationships (isImplied) as elements, the pilot through transformAll(true) and this repository through its inclusion of them, and they are keyed, matched and bucketed as any other element; a pilot one no element of ours matches is counted under pilotOnlyImplied, within pilotOnly.",
 	"Standard-library elements the pilot writes (isLibraryElement, one copy per file that refers to them) are left out and counted under pilotLibraryElements; this repository's writer refers to library elements and never writes them.",
 }
 
@@ -67,6 +67,7 @@ type Totals struct {
 	Files                int           `json:"files"`
 	OursRefused          int           `json:"oursRefused"`
 	OursUnconvertible    int           `json:"oursUnconvertible"`
+	OursWithoutImplied   int           `json:"oursWithoutImplied"`
 	OursColliding        int           `json:"oursColliding"`
 	PilotFailed          int           `json:"pilotFailed"`
 	PilotLibraryElements int           `json:"pilotLibraryElements"`
@@ -97,6 +98,7 @@ type RootReport struct {
 	// document was converted alone and cross-file references stay unresolved.
 	OursSeparate         bool          `json:"oursSeparate,omitempty"`
 	OursUnconvertible    int           `json:"oursUnconvertible,omitempty"`
+	OursWithoutImplied   int           `json:"oursWithoutImplied,omitempty"`
 	OursColliding        int           `json:"oursColliding,omitempty"`
 	PilotLibraryElements int           `json:"pilotLibraryElements"`
 	Elements             ElementTotals `json:"elements"`
@@ -157,8 +159,8 @@ func renderText(report *Report, examples Examples, logs map[string]string) strin
 	fmt.Fprintf(&b, "exporter: %s\n\n", report.Exporter)
 	fmt.Fprintf(&b, "%s\n", headline(report))
 	t := report.Totals
-	fmt.Fprintf(&b, "ours refused %d files, could not convert %d alone and converted %d alone for declaring an element another file declares; pilot failed %d (those files left out of ours) and wrote %d library elements; type mismatches %d; unkeyed references %d; extension properties %d; duplicate copies ours %d pilot %d; ambiguous keys ours %d pilot %d; unkeyable elements ours %d pilot %d\n\n",
-		t.OursRefused, t.OursUnconvertible, t.OursColliding, t.PilotFailed, t.PilotLibraryElements, t.Elements.TypeMismatch,
+	fmt.Fprintf(&b, "ours refused %d files, could not convert %d alone, compared %d without their implied relationships and converted %d alone for declaring an element another file declares; pilot failed %d (those files left out of ours) and wrote %d library elements; type mismatches %d; unkeyed references %d; extension properties %d; duplicate copies ours %d pilot %d; ambiguous keys ours %d pilot %d; unkeyable elements ours %d pilot %d\n\n",
+		t.OursRefused, t.OursUnconvertible, t.OursWithoutImplied, t.OursColliding, t.PilotFailed, t.PilotLibraryElements, t.Elements.TypeMismatch,
 		t.UnkeyedReferences, t.ExtensionProperties, t.DuplicateElements.Ours, t.DuplicateElements.Pilot,
 		t.AmbiguousKeys.Ours, t.AmbiguousKeys.Pilot, t.UnkeyableElements.Ours, t.UnkeyableElements.Pilot)
 	b.WriteString("roots:\n")
@@ -172,6 +174,9 @@ func renderText(report *Report, examples Examples, logs map[string]string) strin
 		}
 		if root.OursUnconvertible > 0 {
 			notes = append(notes, fmt.Sprintf("%d unconvertible", root.OursUnconvertible))
+		}
+		if root.OursWithoutImplied > 0 {
+			notes = append(notes, fmt.Sprintf("%d without implied relationships", root.OursWithoutImplied))
 		}
 		note := ""
 		if len(notes) > 0 {

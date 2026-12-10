@@ -73,6 +73,8 @@ type Model struct {
 	chainTargets map[*symbols.Symbol]*symbols.Symbol
 	// flowEndChains memoizes the chain Feature each chained flow end references.
 	flowEndChains map[flowEndKey]*symbols.Symbol
+	// recordedEndChains memoizes the chain Feature each chained end of a recorded connector references.
+	recordedEndChains map[flowEndKey]*symbols.Symbol
 	// defaultMultiplicities memoizes the Multiplicity stating each usage's
 	// implicit [1..1] (DefaultMultiplicityMember).
 	defaultMultiplicities map[*symbols.Symbol]*symbols.Symbol
@@ -306,6 +308,7 @@ func NewModel(resolver *resolve.Resolver) *Model {
 		ends:                   make(map[*symbols.Symbol][]connectorEnd),
 		chainTargets:           make(map[*symbols.Symbol]*symbols.Symbol),
 		flowEndChains:          make(map[flowEndKey]*symbols.Symbol),
+		recordedEndChains:      make(map[flowEndKey]*symbols.Symbol),
 		defaultMultiplicities:  make(map[*symbols.Symbol]*symbols.Symbol),
 		successionEnds:         make(map[*symbols.Symbol][]*symbols.Symbol),
 		flowEnds:               make(map[*symbols.Symbol][]*symbols.Symbol),
@@ -1267,6 +1270,18 @@ func (m *Model) specializedFeatureTypes(sym *symbols.Symbol, kinds bool) (types 
 				related = named
 			}
 			typed = visit(related, written) || typed
+		}
+		if f.Expr != nil && f.Expr.Role == symbols.ExpressionChainFeature {
+			// The chain an expression owns has its last chaining feature's types (KerML 8.3.3.3.4).
+			if last, chained, ok := m.chainedTypeSource(f); ok && chained {
+				if !visit(last, written) {
+					// An untyped last feature is typed by its kind, as it is where it is declared.
+					for _, typ := range m.kindFeatureTypes(last) {
+						add(typ)
+					}
+				}
+				typed = true
+			}
 		}
 		if typed || !kinds || !written || f == sym || !m.isLibraryElement(f) {
 			return typed

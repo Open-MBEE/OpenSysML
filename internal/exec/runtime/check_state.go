@@ -348,8 +348,9 @@ func (s *stateSpeller) history(e *StateExecutor) {
 
 // joinsArrived spells the incoming segments that have arrived at each join.
 func (s *stateSpeller) joinsArrived(e *StateExecutor) {
-	for _, join := range e.graph.Pseudostates {
-		arrived := e.joinArrived[e.pseudoID(join)]
+	for _, id := range e.graph.PseudoIDs() {
+		join := e.pseudoDecl(id)
+		arrived := e.joinArrived[id]
 		if len(arrived) == 0 {
 			continue
 		}
@@ -468,7 +469,7 @@ func transitionKey(trans *lower.Transition) string {
 // transition spells a transition by its source state and its position among the
 // source's transitions, as the trace names it.
 func (s *stateSpeller) transition(e *StateExecutor, trans *lower.Transition) string {
-	transitions := e.graph.Transitions[trans.Source]
+	transitions := e.transitionsFrom(trans.Source)
 	if pos := slices.Index(transitions, trans); pos >= 0 {
 		return StateVertexName(trans.Source) + " " + transitionName(transitions, pos)
 	}
@@ -714,7 +715,7 @@ func (s *stateSpeller) tokenCore(t Token) string {
 func (s *stateSpeller) edge(graph *lower.ActionGraph, edge lower.ActionEdge) string {
 	source := s.node(graph, edge.Source)
 	if graph != nil {
-		if i := slices.Index(graph.Edges[edge.Source], edge); i >= 0 {
+		if i := slices.Index(graph.EdgesOf(nodeID(graph, edge.Source)), edge); i >= 0 {
 			return fmt.Sprintf("%s/%d", source, i)
 		}
 	}

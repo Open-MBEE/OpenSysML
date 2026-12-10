@@ -607,10 +607,11 @@ triples come); a set of classes with no such member is refused, naming the subje
   usage implies — omitted only when that link does not resolve; the arguments
   alone as `in` parameters, no `operand` — and the reflective read owns the same
   Feature,
-  chainings and ids. `p.a.b` stays nested chain expressions with one-segment
-  members, one `FeatureChainExpression` per link, so no `targetFeature` chain
-  Feature arises from the notation
-  (`TestDottedExpressionNamesOwnAChainFeatureOnlyForAReceiverCallee`). A
+  chainings and ids. `p.a.b` is one `FeatureChainExpression` applied to `p`,
+  whose `targetFeature` is a chain Feature of `a` and `b` it owns the same way
+  (KerML 8.2.5.8.2); `p.a` targets `a` through a plain `Membership`, and
+  `(p.a).b` is a chain expression applied to a chain expression
+  (`TestDottedExpressionNamesOwnAChainFeature`). A
   receiver that is not a pure chain of names (`(a + b).f(1)`, `x[1].f()`) keeps
   its `operand` form. A literal carries the name itself,
   without the quotes an unrestricted name is written with; a target that is an
@@ -758,6 +759,14 @@ The `sysx:` properties:
 | `sysx:isPayloadDeclared` | The flow declares its payload with no name (`of : Fuel`, `of [1] : Fuel`), where `of Fuel` only states the payload's type. Both own an unnamed PayloadFeature with one typing, and a producer may state the derived name `payload` for either, so the flag alone tells the writer to bring the `:` back. |
 | `sysx:headClause` | On a Subsetting or ReferenceSubsetting of a target the head also relates under the other clause kind that materializes as the same class (`feature f subsets x specializes x;` owns two Subsettings of `x`): the keyword this element stands for, `specializes`, `subsets` or `references`, so the reader keeps the clauses apart — and in their written order — where the collapsed properties alone cannot tell them apart. Absent elsewhere. |
 | the behavioral properties | `sysx:guard`, `sysx:expression`, `sysx:payload`, … — the parts of a behavioral node the vocabulary has no predicate for, listed under [Behavior](#behavior). |
+
+In a model converted from several documents every document counts the positions of its roots from
+zero, so an unnamed root — a comment, an import, an unnamed package — is addressed under a segment
+naming its document: `@@a.sysml::@0`, and `@@a.sysml::@0::x` for a member of it. The segment is `@@`
+and the document's name, with `%` written `%25` and `:` written `%3A`; no declared name or position
+spells it. Both id forms derive the root's id from that address, and a single document keeps the bare
+`@0`. Read back to notation, which is one document, each document's roots are written together, the
+documents in order.
 
 A KerML type declaration is typed by the metaclass its keyword builds (KerML.xtext
 `Type`, `Classifier`, `DataType`, `Class`, `Structure`, `Association`,
@@ -1623,7 +1632,7 @@ the node, that name is used; the rest are `sysx:` terms, marked below.
 | written | metaclass | carries |
 |---|---|---|
 | `first x;` in an action body | `sysml:Membership` with `sysx:declaredKeyword "first"` | `sysml:memberElement` and `sysml:sourceFeature` (the member the flow starts at — a reference, not a name it declares), `sysx:hasBody` and the members of its body. Read, a `sysx:InitialNode` from an older graph is the same member |
-| `first x then y { … }` in an action body (the succession x → y, which marks no start) | `sysml:SuccessionAsUsage` with `sysx:declaredKeyword "first"` | its two ends, each a `ReferenceUsage` under an `EndFeatureMembership` whose `ReferenceSubsetting` references x or y (SysML-textual-bnf `SuccessionAsUsage`, `ConnectorEndMember`), listed by `sysml:connectorEnd`; `sysml:sourceFeature` (x, a reference) and `sysml:targetFeature` (y), which the ends derive; `sysx:guard`, `sysx:hasBody` and the members of its body. A guarded `first x if g then y` is a transition and owns no ends of its own: a `sysml:TransitionUsage`, as `succession first x if g then y` is (SysML.xtext `GuardedSuccession`, whose `succession` is optional). A transition in an action body is written back in that keyword-less spelling, unless the graph states `sysx:declaredKeyword "succession"` or the transition declares a name, which needs the keyword; `transition`, which an action body does not admit, is written only in a state body. A written target-end multiplicity (`then [m] y`) is carried on the target connector end. Reading back, an end whose referenced feature differs from `sysml:sourceFeature` or `sysml:targetFeature`, or that declares a name or bounds other than the target end's, is refused, since the notation states each end once, as the bare feature it names |
+| `first x then y { … }` in an action body (the succession x → y, which marks no start) | `sysml:SuccessionAsUsage` with `sysx:declaredKeyword "first"` | its two ends, each a `ReferenceUsage` under an `EndFeatureMembership` whose `ReferenceSubsetting` references x or y (SysML-textual-bnf `SuccessionAsUsage`, `ConnectorEndMember`), listed by `sysml:connectorEnd`; `sysml:sourceFeature` (x, a reference) and `sysml:targetFeature` (y, the chain `Feature` its end owns for a chained `y.z`), which the ends derive; `sysx:guard`, `sysx:hasBody` and the members of its body. A guarded `first x if g then y` is a transition and owns no ends of its own: a `sysml:TransitionUsage`, as `succession first x if g then y` is (SysML.xtext `GuardedSuccession`, whose `succession` is optional). A transition in an action body is written back in that keyword-less spelling, unless the graph states `sysx:declaredKeyword "succession"` or the transition declares a name, which needs the keyword; `transition`, which an action body does not admit, is written only in a state body. A written target-end multiplicity (`then [m] y`) is carried on the target connector end. Reading back, the ends are what is written; a `sysml:sourceFeature` or `sysml:targetFeature` that is not the feature the ends reference at that position, or an end that declares a name or bounds other than the target end's, is refused, since the notation states each end once, as the bare feature it names |
 | `done;` written on its own | `sysml:Membership` with `sysx:declaredKeyword "done"` | `sysml:memberElement`, the library's `Actions::Action::done`. Read, a `sysx:FinalNode` from an older graph is the same member |
 | `then done;`, `[m] then done;`, `then [m] done;` | `sysml:SuccessionAsUsage` with `sysx:endForm "then"` | its target end's `ReferenceSubsetting` reaches the library's `Actions::Action::done` — `sysml:targetFeature` states the same — and no member is declared for the node. A source-end multiplicity (`[m] then`) is carried on the empty source connector end; a target-end crossing multiplicity (`then [m] done`) on the target connector end, as `succession first a then [m] done;` carries it. Read, an older graph's `done` Membership targeted through `sysx:targetMember` writes back as `then done;` |
 | `action a;`, `action a { x + 1 }` | `sysx:ActionExecutionNode` | `sysml:references` or `sysx:expression` |
@@ -2051,13 +2060,22 @@ clause makes that feature the chain: beside its `sysml:chains` it owns one
 `FeatureChaining` element per link (`<feature>_pfc0`, …), and where the element
 form states the clause by those alone (`-interchange`) the clause is read from
 them. A chain reached in an expression
-(`attribute x = a.b.c;`) is the nested `sysml:FeatureChainExpression` tree, and
-the chain a `a.b()` invocation reaches is a chain feature an `sysml:OwningMembership`
-owns (KerML `OwnedFeatureChainMember`), the same element an end's carries.
+(`attribute x = a.b.c;`) is one `sysml:FeatureChainExpression` applied to `a`,
+and its `b.c`, like the chain a `a.b()` invocation reaches, is a chain feature
+an `sysml:OwningMembership` owns (KerML `OwnedFeatureChainMember`), the same
+element an end's carries.
 
 For a binary connector, `sysml:sourceFeature` and `sysml:targetFeature`
 identify the two related features; `sysml:relatedFeature` remains the
-collection-valued relation for every arity. These two predicates are not
+collection-valued relation for every arity. A chained end is
+the chain `Feature` its end owns in all three. An end whose name does resolve,
+to a feature the graph links no element for, keeps its position: the feature
+is left unstated and the other end stays the target. So does an end whose name
+resolves to nothing: `connect missing to b;` states `b` as its `relatedFeature`,
+`targetFeature` and `target` and no source, and `connect a to missing;` states `a`
+as its `relatedFeature`, `sourceFeature` and `source` (KerML 1.1 §8.3.4.5.3 is
+silent on such a name; keeping each resolved end at its position is this
+mapping's reading). These two predicates are not
 written for n-ary connectors. A flow's payload is its `PayloadFeature`, not an
 additional connector end. Transitions use
 `sysml:source` and `sysml:target`; `sourceFeature` and `targetFeature` remain
@@ -2068,7 +2086,9 @@ the legacy transition spelling accepted on import.
 Graphs written by earlier releases still import, including direct
 `sysml:references` on an end, `sysx:relatedFeature` with `sysx:endIndex`,
 `sysx:endRole` and `sysx:endName`, and transitions using
-`sysml:sourceFeature`/`sysml:targetFeature`. When both a
+`sysml:sourceFeature`/`sysml:targetFeature`, and successions stating the
+name of an end that links no element as a literal `sysml:sourceFeature` or
+`sysml:targetFeature`, which is read by the position it was written at. When both a
 `ReferenceSubsetting` and interim `sysml:references` are present, or when both
 standard and legacy end shapes are present, the decoder refuses a graph whose
 targets disagree. Non-name end targets
@@ -2670,9 +2690,7 @@ conjugate of an unnamed one is addressed as `<owner>::@conjugated`. The
 per-`@type` element
 counts of the two still differ where the toolkit's own JSON is sparser than
 the metamodel: it writes no `ReturnParameterMembership` for an expression
-whose result is unused, spells a chained target (`p.a.b`) as `FeatureChaining`s
-on one feature where this mapping owns a `FeatureChainExpression` per link (a
-chained callee, `q.p.f(1)`, both spell as one chain feature), and
+whose result is unused, and
 writes a `sysml:CaseDefinition` where an `analysis def` is an
 `AnalysisCaseDefinition`. What the toolkit does not
 read are the `sysx:` extension metaclasses listed above, and one place where
@@ -2981,7 +2999,7 @@ as an RDF vocabulary graph a store loads beside its models:
 ```bash
 sysml -metaclass-graph                          # Turtle to stdout; no model is read
 sysml -metaclass-graph -o sysml-metaclasses.ttl
-sysml -metamodel-table -o metamodel.json         # the whole table as JSON: classes, properties, enumerations
+sysml -metamodel-table -o metamodel.json         # the whole table as JSON: classes and enumerations with their qualified names, properties
 ```
 
 The graph is written from the metamodel table of

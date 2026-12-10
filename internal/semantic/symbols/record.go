@@ -395,6 +395,9 @@ func (in interner) facts(f *LibraryFacts) {
 	in.refs(f.About)
 	in.refs(f.Ends)
 	in.refs(f.RelatedFeatures)
+	for _, chain := range f.RelatedChains {
+		in.refs(chain)
+	}
 	for _, path := range f.EndPaths {
 		in.refs(path)
 	}
