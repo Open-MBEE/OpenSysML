@@ -1355,17 +1355,9 @@ func (ctx *Context) attachClassifierBehavior(inst *Instance, decl classifierBeha
 func (ctx *Context) classifierPerformanceCount(decl classifierBehaviorDecl) (int64, error) {
 	count := int64(1)
 	if usage := decl.behavior.Decl; lower.IsPerformedActionUsage(usage) {
-		scope := decl.member.OwnerScope
-		graph := &lower.ActionGraph{
-			Scope:          scope,
-			Multiplicities: map[ast.Node]*ast.Multiplicity{},
-			Scopes:         map[ast.Node]*symbols.Scope{usage: scope},
-		}
-		if usage.Multiplicity != nil {
-			graph.Multiplicities[usage] = usage.Multiplicity
-		}
-		if graph.HasStepMultiplicity(usage, ctx.Semantics()) {
-			fixed, err := graph.StepCount(usage, ctx.Semantics())
+		graph, step := lower.DeclaredStep(usage, decl.member.OwnerScope)
+		if graph.HasStepMultiplicityOf(step, ctx.Semantics()) {
+			fixed, err := graph.StepCountOf(step, ctx.Semantics())
 			if err != nil {
 				return 0, fmt.Errorf("%w: %w", errActionStepMultiplicity, err)
 			}
@@ -1772,7 +1764,7 @@ func (ctx *Context) actionBodyGraph(action *symbols.Symbol) (*symbols.Symbol, *l
 		if depth == 0 {
 			fallback = graph
 		}
-		if len(graph.Nodes) > 0 || len(graph.Bodies) > 0 {
+		if len(graph.NodeIDs()) > 0 {
 			return sym, graph, nil
 		}
 		next := ctx.namedBehavior(sym)

@@ -204,8 +204,8 @@ func TestStateExecutor_ExitBehavior(t *testing.T) {
 
 	// Execute transition (will test in later tasks)
 	// For now just verify structure
-	if len(exec.graph.Transitions[stateA]) != 1 {
-		t.Errorf("expected 1 transition from stateA, got %d", len(exec.graph.Transitions[stateA]))
+	if len(exec.graph.TransitionsOf(exec.vertexRef(stateA))) != 1 {
+		t.Errorf("expected 1 transition from stateA, got %d", len(exec.graph.TransitionsOf(exec.vertexRef(stateA))))
 	}
 }
 
@@ -474,7 +474,7 @@ func TestStateExecutor_GuardCondition(t *testing.T) {
 		ID:        2,
 		Type:      eventTime,
 		Timestamp: exec.CurrentTime() + 1.0,
-		Payload:   exec.graph.Transitions[stateA][0],
+		Payload:   exec.graph.TransitionsOf(exec.vertexRef(stateA))[0],
 	})
 
 	// Process second event (guard should pass)
@@ -664,24 +664,24 @@ func TestStateExecutor_HierarchicalStates(t *testing.T) {
 	}
 
 	// Verify all states collected
-	if len(exec.graph.States) != 4 {
-		t.Errorf("expected 4 states (composite, childA, childB, standalone), got %d", len(exec.graph.States))
+	if len(exec.graph.StateIDs()) != 4 {
+		t.Errorf("expected 4 states (composite, childA, childB, standalone), got %d", len(exec.graph.StateIDs()))
 	}
 
 	// Verify parent relationships
-	if parent := exec.graph.ParentState[childA]; parent != composite {
+	if parent := exec.stateDecl(exec.graph.ParentOf(exec.stateID(childA))); parent != composite {
 		t.Errorf("expected childA parent = composite, got %v", parent)
 	}
 
-	if parent := exec.graph.ParentState[childB]; parent != composite {
+	if parent := exec.stateDecl(exec.graph.ParentOf(exec.stateID(childB))); parent != composite {
 		t.Errorf("expected childB parent = composite, got %v", parent)
 	}
 
-	if _, hasParent := exec.graph.ParentState[composite]; hasParent {
+	if exec.graph.ParentOf(exec.stateID(composite)) != 0 {
 		t.Error("expected composite to have no parent")
 	}
 
-	if _, hasParent := exec.graph.ParentState[standalone]; hasParent {
+	if exec.graph.ParentOf(exec.stateID(standalone)) != 0 {
 		t.Error("expected standalone to have no parent")
 	}
 
