@@ -193,3 +193,73 @@ func TestElementPropertiesASpecializingMessageEventRedefinesTheGeneralsEvent(t *
 		}
 	}
 }
+
+// A general that renames an event by redefining it in its body still has it at that position.
+func TestElementPropertiesAMessageEventRedefinesTheGeneralsRenamedEvent(t *testing.T) {
+	r := parseForElementProperties(t, `package I {
+    item def Sig;
+    part def Sys {
+        part b; part c;
+        message base of Sig { in event occurrence src :>> sourceEvent; }
+        message sub :> base from b to c;
+    }
+}`)
+	r.implied = true
+	for id, want := range map[string]string{
+		"I__Sys__sub_pend0": "I::Sys::base::src",
+		"I__Sys__sub_pend1": "Flows::Message::targetEvent",
+	} {
+		if got := impliedRedefinedFeatures(r, id); !slices.Equal(got, []string{want}) {
+			t.Errorf("%s redefines %v, want %s", id, got, want)
+		}
+	}
+}
+
+// A message's events redefine the event at their position in each general it declares, as any parameter
+// does: the one a general inherits where it states none, and those of both generals where it declares two.
+func TestElementPropertiesAMessageEventRedefinesTheEventOfEachDeclaredGeneral(t *testing.T) {
+	r := parseForElementProperties(t, `package D {
+    item def Sig;
+    part def Sys {
+        part a; part b; part c;
+        message base of Sig from a to b;
+        message sub :> base from b to c;
+        message noev :> base;
+        message viaNoev :> noev from a to c;
+        message diamond :> sub, base from a to c;
+    }
+}`)
+	r.implied = true
+	for id, want := range map[string][]string{
+		"D__Sys__viaNoev_pend0": {"D::Sys::base::sourceEvent"},
+		"D__Sys__viaNoev_pend1": {"D::Sys::base::targetEvent"},
+		"D__Sys__diamond_pend0": {"D::Sys::sub::sourceEvent", "D::Sys::base::sourceEvent"},
+		"D__Sys__diamond_pend1": {"D::Sys::sub::targetEvent", "D::Sys::base::targetEvent"},
+	} {
+		if got := impliedRedefinedFeatures(r, id); !slices.Equal(got, want) {
+			t.Errorf("%s redefines %v, want %v", id, got, want)
+		}
+	}
+}
+
+// A message typed by a flow definition that has no events (a MessageAction) takes them from the base its kind
+// implies, Flows::messages.
+func TestElementPropertiesAMessageEventOfAFlowDefinitionRedefinesTheMessageParameter(t *testing.T) {
+	r := parseForElementProperties(t, `package T {
+		part p;
+		abstract flow def F;
+		message m : F from p to p;
+	}`)
+	r.implied = true
+	for id, want := range map[string]string{
+		"T__m_pend0": "Flows::Message::sourceEvent",
+		"T__m_pend1": "Flows::Message::targetEvent",
+	} {
+		if got := impliedRedefinedFeatures(r, id); !slices.Equal(got, []string{want}) {
+			t.Errorf("%s redefines %v, want %s", id, got, want)
+		}
+		if name := r.property(id, "name").Values; len(name) != 1 || !strings.HasSuffix(want, "::"+name[0].GetStringValue()) {
+			t.Errorf("%s.name = %v, want that of %s", id, name, want)
+		}
+	}
+}

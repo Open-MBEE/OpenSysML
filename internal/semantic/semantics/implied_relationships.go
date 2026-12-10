@@ -75,8 +75,8 @@ func messageEventIndex(sym *symbols.Symbol) (i int, ok bool) {
 }
 
 // messageEventRedefinitions returns what a message's `from` or `to` event redefines: the event at its position
-// in each general of the message, Flows::Message's sourceEvent or targetEvent where the message specializes no
-// other (SysML 8.4.12.2; KerML checkFeatureParameterRedefinition).
+// in each general the message declares, Flows::Message's sourceEvent or targetEvent where it declares none
+// (SysML 8.4.12.2; KerML checkFeatureParameterRedefinition).
 func (m *Model) messageEventRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
 	i, ok := messageEventIndex(sym)
 	if !ok {
@@ -86,37 +86,73 @@ func (m *Model) messageEventRedefinitions(sym *symbols.Symbol) []*symbols.Symbol
 	if owner == nil {
 		return nil
 	}
-	generals := slices.Clone(m.DirectSupertypes(owner))
-	for _, implied := range m.ImplicitSubsettings(owner) {
-		if implied != nil && !slices.Contains(generals, implied) {
-			generals = append(generals, implied)
-		}
-	}
+	declared, bases := m.messageGenerals(owner)
 	var out []*symbols.Symbol
-	for _, general := range generals {
-		// A general another one specializes is redundant (KerML §8.4.2): the event of the more specific is the one redefined.
-		if slices.ContainsFunc(generals, func(other *symbols.Symbol) bool { return other != general && m.Conforms(other, general) }) {
-			continue
+	for _, generals := range [][]*symbols.Symbol{declared, bases} {
+		for _, general := range generals {
+			if found := m.messageEventAt(general, i, map[*symbols.Symbol]bool{owner: true}); found != nil && found != sym && !slices.Contains(out, found) {
+				out = append(out, found)
+			}
 		}
-		if found := m.messageEventAt(general, i); found != nil && found != sym && !slices.Contains(out, found) {
-			out = append(out, found)
+		if len(out) > 0 {
+			break
 		}
 	}
 	return out
 }
 
-// messageEventAt is the event at position i of a general of a message: the one the general states itself,
-// else the one it has as a member under the parameter's name.
-func (m *Model) messageEventAt(general *symbols.Symbol, i int) *symbols.Symbol {
-	if general.Scope != nil {
-		for _, member := range general.Scope.AllMembers() {
+// messageGenerals are the generals whose events those of sym redefine and inherit: the ones it declares, and
+// the bases its kind implies, whose events count only where no declared general has one (`message : F` of a
+// flow definition F, which is a MessageAction and has none).
+func (m *Model) messageGenerals(sym *symbols.Symbol) (declared, bases []*symbols.Symbol) {
+	bases = slices.Clone(m.ImplicitGenerals(sym))
+	for _, implied := range m.ImplicitSubsettings(sym) {
+		if implied != nil && !slices.Contains(bases, implied) {
+			bases = append(bases, implied)
+		}
+	}
+	for _, general := range m.DirectSupertypes(sym) {
+		if general != nil && !slices.Contains(bases, general) {
+			declared = append(declared, general)
+		}
+	}
+	return declared, bases
+}
+
+// messageEventAt is the event at position i that typ has: the one it states, else the feature it declares
+// redefining that parameter of Flows::Message, else the one its generals pass on.
+func (m *Model) messageEventAt(typ *symbols.Symbol, i int, seen map[*symbols.Symbol]bool) *symbols.Symbol {
+	if typ == nil || seen[typ] {
+		return nil
+	}
+	seen[typ] = true
+	parameter := m.libraryTypeByFQN("Flows::Message::" + messageEventNames[i])
+	if parameter == nil {
+		return nil
+	}
+	if typ.Scope != nil {
+		members := typ.Scope.AllMembers()
+		for _, member := range members {
 			if at, ok := messageEventIndex(member); ok && at == i {
 				return member
 			}
 		}
+		for _, member := range members {
+			if member == parameter || slices.Contains(m.AllRedefinedFeatures(member), parameter) {
+				return member
+			}
+		}
 	}
-	found, _ := m.LookupMember(general, messageEventNames[i])
-	return found
+	declared, bases := m.messageGenerals(typ)
+	for _, general := range slices.Concat(declared, bases) {
+		if found := m.messageEventAt(general, i, seen); found != nil {
+			return found
+		}
+	}
+	if found, ok := m.LookupMember(typ, messageEventNames[i]); ok && (found == parameter || slices.Contains(m.AllRedefinedFeatures(found), parameter)) {
+		return found
+	}
+	return nil
 }
 
 // flowFeatureRedefinitions returns the library features a flow's payload and the features its
