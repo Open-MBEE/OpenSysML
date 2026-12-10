@@ -88,17 +88,22 @@ func TestSelfModelLayersMatchModule(t *testing.T) {
 	}
 }
 
-// TestSelfModelUnitsNameModulePackages checks every unit's goPackage under internal/ or
-// cmd/ is a package of the module, and logs the packages no unit of the model names.
+// TestSelfModelUnitsNameModulePackages checks every package of the module is the
+// goPackage or entrypoint of a unit, and that a unit names no package the module lacks.
 func TestSelfModelUnitsNameModulePackages(t *testing.T) {
 	listed := modulePackages(t)
 	named := map[string]bool{}
-	goPackage := regexp.MustCompile(`goPackage = "((?:internal|cmd)/[^"]+)"`)
+	implementedBy := regexp.MustCompile(`(?:goPackage|entrypoint) = "([^"]+)"`)
 	for _, name := range selfModelFiles(t) {
-		for _, m := range goPackage.FindAllStringSubmatch(readRepoFile(t, "examples/"+selfModelDir+"/"+name), -1) {
-			named[m[1]] = true
-			if !listed[m[1]] {
-				t.Errorf("%s names goPackage %q, which is no package of the module", name, m[1])
+		for _, m := range implementedBy.FindAllStringSubmatch(readRepoFile(t, "examples/"+selfModelDir+"/"+name), -1) {
+			for _, pkg := range strings.Split(m[1], ", ") {
+				if !strings.HasPrefix(pkg, "internal/") && !strings.HasPrefix(pkg, "cmd/") {
+					continue
+				}
+				named[pkg] = true
+				if !listed[pkg] {
+					t.Errorf("%s names package %q, which is no package of the module", name, pkg)
+				}
 			}
 		}
 	}
@@ -110,5 +115,7 @@ func TestSelfModelUnitsNameModulePackages(t *testing.T) {
 		}
 	}
 	sort.Strings(unnamed)
-	t.Logf("%d of %d packages are the goPackage of no modelled unit:\n  %s", len(unnamed), len(listed), strings.Join(unnamed, "\n  "))
+	if len(unnamed) > 0 {
+		t.Errorf("%d of %d packages are named by no modelled unit; describe each as a unit with that goPackage:\n  %s", len(unnamed), len(listed), strings.Join(unnamed, "\n  "))
+	}
 }
