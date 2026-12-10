@@ -211,8 +211,15 @@ or `1.`). Wrapped lines take the `*` prefix of the comment's next line (or the
 hanging indent of the list item), and a `/*` or `*/` on a line of its own stays
 there. `//` notes are filled as notes, where a list item begins a paragraph too,
 and wrapped lines take the note's `//` with a space after it (and the hanging
-indent of the list item). Code is never filled, nor is the body of a `rep` (or of
-any `language "..."`), which is text in that language.
+indent of the list item), aligned under that `//` when code or a `/* */` comment
+comes before the note on its line; the notes alone on the lines below such a note
+are its paragraph from any of their lines, and a `//` with no text separates
+paragraphs there as on a line of its own. Code is never filled or respaced, also
+when a prefix argument justifies the comment after it, nor is the body of a `rep`
+(or of any `language "..."`), which is text in that language. Justifying a comment
+(a prefix argument, or a `default-justification` of `full`, `right` or `center`)
+moves only its text: the `//`, `/*` or `*` of each line, the space after it and a
+list mark stay where they are, and the last line of a paragraph is not stretched.
 
 On Emacs 31.1 and later, `M-x fill-paragraph` with an active region and
 `M-x fill-region` fill each comment paragraph in the region the same way and
