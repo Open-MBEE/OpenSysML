@@ -585,7 +585,14 @@ func (s *session) broke(detail string) error {
 // first is sent cancel and given the timeout's grace to answer; a run that does not answer
 // within it ends the process. A run's progress goes to sink, coalesced.
 func (s *session) call(ctx context.Context, method string, params any, sink *progressSink) (json.RawMessage, error) {
+	late := func() {}
+	if method != enginewire.MethodRun {
+		// An engine that has stopped reading holds the write itself: the deadline ends it too.
+		late = func() { s.end(&EngineTimeoutError{Engine: s.entry.Name, Method: method, Timeout: s.timeout}) }
+	}
+	unsent := context.AfterFunc(ctx, late)
 	id, reply, err := s.send(method, params, sink)
+	unsent()
 	if err != nil {
 		return nil, err
 	}

@@ -669,20 +669,29 @@ func TestExternalRunNeedsAPlan(t *testing.T) {
 	notCovered(t, result, errNoPlan.Error())
 }
 
-// An engine that never answers covers is refused once the tool timeout has passed.
+// An engine that never answers covers, or never reads it, is refused once the tool timeout
+// has passed.
 func TestExternalCoversIsBoundedByTheToolTimeout(t *testing.T) {
-	f := parseFixture(t)
-	race := f.checked(t, "race")
-	t.Setenv(engineStandinMode, "silent-covers")
-	t.Setenv(ToolTimeoutEnv, "500ms")
-	r := standinRegistry(t, `{}`, WitnessSchedule)
-	q := checkQuestion(t, f, Holds, &CheckAsk{Start: race.start, Properties: []runtime.CheckProperty{race.x(2)}})
-	answered := make(chan Result, 1)
-	go func() { answered <- standinAnswers(t, r, f.building(), q, Budget{}) }()
-	select {
-	case result := <-answered:
-		notCovered(t, result, "did not answer covers within 500ms")
-	case <-time.After(20 * time.Second):
-		t.Fatal("covers was still unanswered 20s after a 500ms tool timeout")
+	large := fixtureModel + strings.Repeat("// more than a pipe holds\n", 1<<13)
+	for _, c := range []struct{ name, mode, model, reason string }{
+		{"never answered", "silent-covers", fixtureModel, "did not answer covers within 500ms"},
+		{"never read", "stops-reading", large, "did not answer covers within 500ms"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := parseModel(t, c.model)
+			race := f.checked(t, "race")
+			t.Setenv(engineStandinMode, c.mode)
+			t.Setenv(ToolTimeoutEnv, "500ms")
+			r := standinRegistry(t, `{}`, WitnessSchedule)
+			q := checkQuestion(t, f, Holds, &CheckAsk{Start: race.start, Properties: []runtime.CheckProperty{race.x(2)}})
+			answered := make(chan Result, 1)
+			go func() { answered <- standinAnswers(t, r, f.building(), q, Budget{}) }()
+			select {
+			case result := <-answered:
+				notCovered(t, result, c.reason)
+			case <-time.After(20 * time.Second):
+				t.Fatal("covers was still unanswered 20s after a 500ms tool timeout")
+			}
+		})
 	}
 }
