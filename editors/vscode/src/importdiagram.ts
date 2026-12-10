@@ -1,5 +1,6 @@
-// How an opensysml/importDiagram answer is reported: what the import left alone,
-// why it was refused, and what was imported. No VS Code here, so it is unit-tested.
+// The opensysml/importDiagram requests the commands send and how an answer is reported: what the import
+// left alone, why it was refused, and what was imported. No VS Code here, so it is unit-tested.
+import { validName } from "./edits";
 import type { ImportDiagramParams, ImportDiagramResult } from "./protocol";
 
 /** The setting that says where an imported draw.io layout is written. */
@@ -20,6 +21,84 @@ export function importIntoOf(value: unknown): ImportInto {
 /** importParams is the request importing the draw.io file at `path` into the document `uri`: `inline` when the annotations go beside the elements. */
 export function importParams(uri: string, path: string, into: ImportInto): ImportDiagramParams {
   return { textDocument: { uri }, path, ...(into === "elements" ? { inline: true } : {}) };
+}
+
+/** What the import command offers to read from a file: its layout alone, or the model it draws as well. */
+export const IMPORT_SCOPES = [
+  { value: "layout", label: "Layout", detail: "What was moved, resized, re-routed or recoloured in a file Export Diagram wrote" },
+  { value: "model", label: "Model and layout", detail: "Also declare the shapes and lines drawn in draw.io and delete what was removed, previewed as a diff first" },
+] as const;
+
+/**
+ * authoringParams is the request that plans what the draw.io file at `path` adds to and deletes from the document
+ * `uri`, for the user to confirm: `view` names the view a page drawn from scratch draws, which records none.
+ */
+export function authoringParams(uri: string, path: string, into: ImportInto, view?: string): ImportDiagramParams {
+  return { ...importParams(uri, path, into), structure: true, dryRun: true, ...(view ? { view } : {}) };
+}
+
+/** The view a seeded model declares for a draw.io page to draw into. */
+export const SEED_VIEW = "structure";
+
+/** seedName is the package name a model file suggests: its base name when that is a name, else nothing. */
+export function seedName(file: string): string {
+  const stem = file.replace(/\.[^.]*$/, "");
+  return validName(stem) === undefined ? stem : "";
+}
+
+/**
+ * seedModel is the text an empty document starts from so a drawing has somewhere to go: a package, and a view of
+ * everything in it drawn as an interconnection diagram. seededView is that view's qualified name.
+ */
+export function seedModel(name: string): string {
+  return `package ${name} {\n\tview ${SEED_VIEW} {\n\t\texpose ${name}::**;\n\t\trender Views::asInterconnectionDiagram;\n\t}\n}\n`;
+}
+
+export function seededView(name: string): string {
+  return `${name}::${SEED_VIEW}`;
+}
+
+const STRUCTURE_NOUNS: Record<string, [string, string]> = {
+  add: ["element", "elements"],
+  connect: ["connection", "connections"],
+  delete: ["deletion", "deletions"],
+};
+
+/** authoredSummary counts what an authoring import plans, structure first: `2 elements, 1 connection and 3 layout edits`. */
+export function authoredSummary(result: ImportDiagramResult): string {
+  const counts = new Map<string, number>();
+  for (const edit of result.edits) {
+    const kind = edit.kind in STRUCTURE_NOUNS ? edit.kind : "layout";
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  }
+  const parts: string[] = [];
+  for (const kind of [...Object.keys(STRUCTURE_NOUNS), "layout"]) {
+    const count = counts.get(kind);
+    if (!count) {
+      continue;
+    }
+    const [one, many] = STRUCTURE_NOUNS[kind] ?? ["layout edit", "layout edits"];
+    parts.push(`${count} ${count === 1 ? one : many}`);
+  }
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : (parts[0] ?? "");
+}
+
+/**
+ * authoringReport describes an authoring import of `file` once its preview is settled: refused, nothing to
+ * apply, discarded by the user (`applied` false) or written, with what was left alone.
+ */
+export function authoringReport(file: string, result: ImportDiagramResult, applied: boolean): ImportReport {
+  const plain = importReport(file, result);
+  if (!plain.applies) {
+    return plain;
+  }
+  const summary = authoredSummary(result);
+  if (!applied) {
+    return { severity: "information", message: `${file}: the preview was discarded; ${summary} not written to ${result.view}`, applies: false };
+  }
+  const remarks = importRemarks(result);
+  const message = `${summary} imported from ${file} into ${result.view}`;
+  return remarks.length ? { severity: "warning", message: `${message}; ${remarks.join("; ")}`, applies: true } : { severity: "information", message, applies: true };
 }
 
 /** The message an import ends with, the severity it is shown at, and whether the edit is applied before it is shown. */

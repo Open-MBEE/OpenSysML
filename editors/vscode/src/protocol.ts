@@ -558,6 +558,8 @@ export interface ImportDiagramParams {
   view?: string;
   inline?: boolean;
   dryRun?: boolean;
+  /** Let the file author the model: drawn shapes and lines are declared, deleted cells' elements deleted. */
+  structure?: boolean;
 }
 
 export interface ImportDiagramEdit {

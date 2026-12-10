@@ -134,8 +134,8 @@ func ReadDrawio(data []byte, view string) (*DrawioFile, error) {
 	return readDrawio(data, view, false)
 }
 
-// ReadDrawioAuthoring is ReadDrawio for an authoring import, which deletes what a page no longer holds: a page
-// with no semantic cell left is of the view its root cell records, whatever the page was renamed to.
+// ReadDrawioAuthoring is ReadDrawio for an authoring import: a page with no semantic cell left is of the view its
+// root cell records, and the one page of a file drawn from scratch, which records none, of the view named.
 func ReadDrawioAuthoring(data []byte, view string) (*DrawioFile, error) {
 	return readDrawio(data, view, true)
 }
@@ -147,6 +147,8 @@ func readDrawio(data []byte, view string, authoring bool) (*DrawioFile, error) {
 	}
 	files := make([]*DrawioFile, 0, len(pages))
 	var names []string
+	// drawn are the pages that record no view: nothing the drawio form wrote is left in them, if anything ever was.
+	var drawn []*DrawioFile
 	for _, page := range pages {
 		f, err := readDrawioModel(page.model)
 		if err != nil {
@@ -158,6 +160,9 @@ func readDrawio(data []byte, view string, authoring bool) (*DrawioFile, error) {
 		}
 		if f.View == "" {
 			f.View = page.name
+			if f.rootView == "" {
+				drawn = append(drawn, f)
+			}
 		}
 		files = append(files, f)
 		names = append(names, page.name)
@@ -171,6 +176,10 @@ func readDrawio(data []byte, view string, authoring bool) (*DrawioFile, error) {
 		if f.View != "" && (view == "" || f.View == view) {
 			found = append(found, f)
 		}
+	}
+	if len(found) == 0 && authoring && view != "" && len(files) == 1 && len(drawn) == 1 {
+		drawn[0].View = view
+		found = drawn
 	}
 	if len(found) != 1 {
 		var foundViews []string

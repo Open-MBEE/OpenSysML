@@ -19,7 +19,20 @@ import {
   validName,
 } from "./edits";
 import { ExportHost, exportRendering, serverElements, serverForms, serverReadsDepth, serverStyles } from "./export";
-import { importIntoOf, importParams, importReport } from "./importdiagram";
+import {
+  IMPORT_SCOPES,
+  authoredSummary,
+  authoringParams,
+  authoringReport,
+  importIntoOf,
+  importParams,
+  importReport,
+  seedModel,
+  seedName,
+  seededView,
+  type ImportInto,
+  type ImportReport,
+} from "./importdiagram";
 import {
   APPLY_MODEL_EDIT_CAPABILITY,
   CROSS_DOCUMENT_CAPABILITY,
@@ -550,19 +563,15 @@ export class DiagramPanels implements vscode.Disposable {
     return editor?.viewColumn ?? vscode.ViewColumn.Beside;
   }
 
-  // exportedView is the view to export when no panel shows one: the document's
-  // sole drawable view, the model tree when it has none, or the user's pick among
-  // several. Undefined when the user picks none.
-  // Import layout from draw.io…: a draw.io file Export Diagram wrote and the
-  // user edited becomes DiagramLayout metadata, applied as one undoable edit.
+  // Import from draw.io…: a draw.io file's layout, or the model it draws as well, as the user picks.
   private async importDiagram(target?: unknown): Promise<void> {
-    const resolved = this.resolve(target, "import a draw.io layout into it");
+    const resolved = this.resolve(target, "import a draw.io file into it");
     const client = this.client;
     if (!resolved || !this.available() || !client) {
       return;
     }
     const picked = await vscode.window.showOpenDialog({
-      title: "Import layout from draw.io…",
+      title: "Import from draw.io…",
       canSelectMany: false,
       defaultUri: vscode.Uri.joinPath(resolved.uri, ".."),
       filters: { "draw.io diagram": ["drawio", "xml"] },
@@ -571,22 +580,17 @@ export class DiagramPanels implements vscode.Disposable {
     if (!file) {
       return;
     }
-    const into = importIntoOf(vscode.workspace.getConfiguration("opensysml.diagram", resolved.uri).get<unknown>("importInto"));
-    const params = importParams(resolved.uri.toString(), file.fsPath, into);
-    let result: ImportDiagramResult;
-    try {
-      result = await client.sendRequest<ImportDiagramResult>(IMPORT_DIAGRAM_METHOD, params);
-    } catch (error) {
-      void vscode.window.showErrorMessage(`Cannot import ${basename(file)}: ${error instanceof Error ? error.message : String(error)}`);
+    const scope = await vscode.window.showQuickPick(
+      IMPORT_SCOPES.map((entry) => ({ ...entry })),
+      { title: `Import what from ${basename(file)}?` },
+    );
+    if (!scope) {
       return;
     }
-    const report = importReport(basename(file), result);
-    if (report.applies) {
-      const edit = await client.protocol2CodeConverter.asWorkspaceEdit(result.edit as ProtocolWorkspaceEdit);
-      if (!(await vscode.workspace.applyEdit(edit))) {
-        void vscode.window.showErrorMessage(`The layout edits from ${basename(file)} could not be applied`);
-        return;
-      }
+    const into = importIntoOf(vscode.workspace.getConfiguration("opensysml.diagram", resolved.uri).get<unknown>("importInto"));
+    const report = scope.value === "model" ? await this.importModel(client, resolved.uri, file, into) : await this.importLayout(client, resolved.uri, file, into);
+    if (!report) {
+      return;
     }
     if (report.severity === "error") {
       void vscode.window.showErrorMessage(report.message);
@@ -597,6 +601,97 @@ export class DiagramPanels implements vscode.Disposable {
     }
   }
 
+  // importLayout writes what was moved, resized or restyled in a file Export Diagram wrote as DiagramLayout
+  // metadata, in one undoable edit. Undefined when the failure was already shown.
+  private async importLayout(client: LanguageClient, document: vscode.Uri, file: vscode.Uri, into: ImportInto): Promise<ImportReport | undefined> {
+    let result: ImportDiagramResult;
+    try {
+      result = await client.sendRequest<ImportDiagramResult>(IMPORT_DIAGRAM_METHOD, importParams(document.toString(), file.fsPath, into));
+    } catch (error) {
+      void vscode.window.showErrorMessage(`Cannot import ${basename(file)}: ${errorMessage(error)}`);
+      return undefined;
+    }
+    const report = importReport(basename(file), result);
+    if (report.applies) {
+      const edit = await client.protocol2CodeConverter.asWorkspaceEdit(result.edit as ProtocolWorkspaceEdit);
+      if (!(await vscode.workspace.applyEdit(edit))) {
+        void vscode.window.showErrorMessage(`The layout edits from ${basename(file)} could not be applied`);
+        return undefined;
+      }
+    }
+    return report;
+  }
+
+  // importModel also declares the shapes and lines drawn in the file, shown in the Refactor Preview first
+  // and written only when the user applies it there. Undefined when the failure was already shown.
+  private async importModel(client: LanguageClient, document: vscode.Uri, file: vscode.Uri, into: ImportInto): Promise<ImportReport | undefined> {
+    const plan = (view?: string) => client.sendRequest<ImportDiagramResult>(IMPORT_DIAGRAM_METHOD, authoringParams(document.toString(), file.fsPath, into, view));
+    let result: ImportDiagramResult;
+    try {
+      // An exported file says which view it draws; one drawn from scratch is asked about only once that fails.
+      result = await plan().catch(async (unnamed: unknown) => {
+        const view = await this.drawnView(client, document, basename(file));
+        if (view === undefined) {
+          throw unnamed;
+        }
+        return plan(view);
+      });
+    } catch (error) {
+      void vscode.window.showErrorMessage(`Cannot import ${basename(file)}: ${errorMessage(error)}`);
+      return undefined;
+    }
+    let applied = false;
+    if (importReport(basename(file), result).applies) {
+      const planned = await client.protocol2CodeConverter.asWorkspaceEdit(result.edit as ProtocolWorkspaceEdit);
+      const metadata: vscode.WorkspaceEditEntryMetadata = {
+        needsConfirmation: true,
+        label: `Import ${basename(file)}`,
+        description: `${authoredSummary(result)} into ${result.view}`,
+      };
+      const previewed = new vscode.WorkspaceEdit();
+      for (const [changed, edits] of planned.entries()) {
+        previewed.set(changed, edits.map((edit): [vscode.TextEdit, vscode.WorkspaceEditEntryMetadata] => [edit, metadata]));
+      }
+      applied = await vscode.workspace.applyEdit(previewed);
+    }
+    return authoringReport(basename(file), result, applied);
+  }
+
+  // drawnView is the view a page that records none is drawn into: the document's one drawable view, the user's
+  // pick among several, or the view of the package an empty document is offered. Undefined when there is none.
+  private async drawnView(client: LanguageClient, document: vscode.Uri, file: string): Promise<string | undefined> {
+    const { declared, failed } = await listViews(client, document.toString(), this.output);
+    if (failed) {
+      return undefined;
+    }
+    const drawable = declared.filter((entry) => entry.supported);
+    if (drawable.length === 1) {
+      return drawable[0].value;
+    }
+    if (drawable.length > 1) {
+      const items = drawable.map((entry) => ({ label: entry.label, entry }));
+      const picked = await vscode.window.showQuickPick(items, { title: `${file} names no view. Import it into which view of ${basename(document)}?`, matchOnDetail: true });
+      return picked?.entry.value;
+    }
+    const text = await vscode.workspace.openTextDocument(document);
+    if (text.getText().trim() !== "") {
+      return undefined;
+    }
+    const name = await vscode.window.showInputBox({
+      title: `${basename(document)} is empty. Name the package ${file} is imported into`,
+      value: seedName(basename(document)),
+      validateInput: validName,
+    });
+    if (name === undefined) {
+      return undefined;
+    }
+    const seed = new vscode.WorkspaceEdit();
+    seed.insert(document, new vscode.Position(0, 0), seedModel(name.trim()));
+    return (await vscode.workspace.applyEdit(seed)) ? seededView(name.trim()) : undefined;
+  }
+
+  // exportedView is the view to export when no panel shows one: the document's sole drawable view, the
+  // model tree when it has none, or the user's pick among several. Undefined when the user picks none.
   private async exportedView(client: LanguageClient, uri: string): Promise<string | undefined> {
     const { declared, pseudo } = await listViews(client, uri, this.output);
     const implied = impliedView(declared);
