@@ -249,3 +249,38 @@ package Demo {
 		}
 	}
 }
+
+// A scalar is a value of an intersection when each intersected type holds it (KerML 1.1
+// §8.4.3), so a feature the intersection types takes it by constructor and by feature value.
+func TestScalarIsWrittenToAnIntersectionOfScalarSubtypes(t *testing.T) {
+	ctx := libraryContextOver(t, `
+package Demo {
+	private import ScalarValues::*;
+	attribute def MyInt :> Integer;
+	attribute def MyReal :> Real;
+	attribute def IR :> MyInt, MyReal;
+	attribute def Inter intersects MyInt, MyReal;
+	attribute def Nested intersects Inter, Real;
+	attribute def IS intersects MyInt, String;
+	part def HI { attribute n : Inter; }
+	part def HNested { attribute n : Nested; }
+	part def HS { attribute n : IS; }
+	part def PW { attribute w : Inter = ir; }
+	attribute ir : IR = 3;
+	attribute rr : Real = 2.5;
+}`)
+	scope := lookupOne(t, ctx.model.resolver.Index(), "Demo").Scope
+	for _, expr := range []string{`new HI(ir).n`, `new PW().w`, `new HNested(ir).n`} {
+		if got, err := evalIn(t, ctx, scope, expr); err != nil || FormatValue(got) != "3" {
+			t.Errorf("%s = %s, %v, want 3", expr, FormatValue(got), err)
+		}
+	}
+	for _, c := range []struct{ expr, want string }{
+		{`new HS(ir)`, "cannot write 3 (an Integer) to a feature typed by IS"},
+		{`new HI(rr)`, "to a feature typed by Inter"},
+	} {
+		if _, err := evalIn(t, ctx, scope, c.expr); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want an error containing %q", c.expr, err, c.want)
+		}
+	}
+}

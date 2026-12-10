@@ -62,6 +62,11 @@ func (ctx *Context) classifyValueReading(
 				return decided, nil
 			}
 			verdict = semantics.ClassifiesSome
+		} else if len(ctx.model.semantics.IntersectingTypes(target)) > 0 {
+			// An intersection holds the scalar each type it intersects holds (KerML 1.1 §8.4.3).
+			if composed, ok, err := ctx.classifyComposed(scope, value, target, declared, reading); ok {
+				return composed, err
+			}
 		}
 	}
 	if verdict != semantics.ClassifiesSome {
