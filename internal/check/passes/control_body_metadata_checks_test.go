@@ -6,25 +6,28 @@ import (
 	"testing"
 )
 
+// metadataCheckBodies are the bodies a member may be written in: an action definition's and
+// an action's, then each loop and branch body, bare and named, and four deep.
+var metadataCheckBodies = []struct{ name, open, close string }{
+	{"action def", "", ""},
+	{"action", "action host {", "}"},
+	{"if", "if n > 0 {", "}"},
+	{"else", "if n > 0 { } else {", "}"},
+	{"for", "for i in (1, 2) {", "}"},
+	{"while", "while n < 3 {", "}"},
+	{"loop", "loop {", "} until n > 5;"},
+	{"named if", "action ni if n > 0 {", "}"},
+	{"named else", "action ne if n > 0 { } else {", "}"},
+	{"named for", "action nf for i in (1, 2) {", "}"},
+	{"named while", "action nw while n < 3 {", "}"},
+	{"named loop", "action nl loop {", "} until n > 5;"},
+	{"four deep", "if n > 0 { for i in (1, 2) { while n < 3 { loop {", "} until n > 5; } } }"},
+}
+
 // A `#M` prefix or `@M` annotation written on a declaration in a loop or branch
 // body is checked as it is in a plain action body: every metadata rule, in every
 // body kind.
 func TestMetadataChecksReachLoopAndBranchBodies(t *testing.T) {
-	bodies := []struct{ name, open, close string }{
-		{"action def", "", ""},
-		{"action", "action host {", "}"},
-		{"if", "if n > 0 {", "}"},
-		{"else", "if n > 0 { } else {", "}"},
-		{"for", "for i in (1, 2) {", "}"},
-		{"while", "while n < 3 {", "}"},
-		{"loop", "loop {", "} until n > 5;"},
-		{"named if", "action ni if n > 0 {", "}"},
-		{"named else", "action ne if n > 0 { } else {", "}"},
-		{"named for", "action nf for i in (1, 2) {", "}"},
-		{"named while", "action nw while n < 3 {", "}"},
-		{"named loop", "action nl loop {", "} until n > 5;"},
-		{"four deep", "if n > 0 { for i in (1, 2) { while n < 3 { loop {", "} until n > 5; } } }"},
-	}
 	members := []struct{ name, member, code, text string }{
 		{"prefix typed by no metadata definition", "#Helper action a;", "metadata-metaclass", "#Helper"},
 		{"second prefix typed by no metadata definition", "#Tag #Helper action a;", "metadata-metaclass", "#Helper"},
@@ -36,7 +39,7 @@ func TestMetadataChecksReachLoopAndBranchBodies(t *testing.T) {
 		{"annotation body restating no feature", "action a { @WithAttr { y = 1; } }", "metadata-owning-type-feature", "y = 1;"},
 		{"metadata usage typed by an abstract definition", "action a { metadata m : Abs; }", "metadata-concrete-type", "metadata m : Abs;"},
 	}
-	for _, body := range bodies {
+	for _, body := range metadataCheckBodies {
 		for _, m := range members {
 			t.Run(body.name+"/"+m.name, func(t *testing.T) {
 				src := fmt.Sprintf(`package P {
@@ -57,6 +60,49 @@ func TestMetadataChecksReachLoopAndBranchBodies(t *testing.T) {
 					t.Errorf("want one %s on %q, got %v (all findings: %v)", m.code, m.text, found, all)
 				}
 			})
+		}
+	}
+}
+
+// A `#M` prefix on a bare `if` or loop annotates that node: its type is checked, and what
+// it may annotate is judged against the node's own metaclass, never the loop variable's.
+func TestMetadataChecksReachBareControlNodes(t *testing.T) {
+	nodes := []struct{ name, metaclass, node string }{
+		{"if", "IfActionUsage", "if n > 1 { action a; }"},
+		{"if else", "IfActionUsage", "if n > 1 { action a; } else { action b; }"},
+		{"for", "ForLoopActionUsage", "for v in (1, 2) { action a; }"},
+		{"while", "WhileLoopActionUsage", "while n < 2 { action a; }"},
+		{"loop", "WhileLoopActionUsage", "loop { action a; } until n > 4;"},
+	}
+	for _, body := range metadataCheckBodies {
+		for _, n := range nodes {
+			check := func(name, prefix, code string) {
+				t.Run(body.name+"/"+n.name+"/"+name, func(t *testing.T) {
+					src := fmt.Sprintf(`package P {
+	private import ScalarValues::*;
+	action def Helper;
+	metadata def Own { :>> annotatedElement : SysML::%s; }
+	metadata def OnlyParts { :>> annotatedElement : SysML::PartUsage; }
+	action def C {
+		attribute n : Integer = 0;
+		%s %s %s %s
+	}
+}`, n.metaclass, body.open, prefix, n.node, body.close)
+					all := metadataDiagsNamed(t, "bare-control-metadata.sysml", src)
+					if code == "" {
+						if len(all) != 0 {
+							t.Errorf("want no findings on %s, got %v", prefix, all)
+						}
+						return
+					}
+					if found := findingsWithCode(all, code); len(all) != 1 || len(found) != 1 || !strings.HasPrefix(found[0].Text, prefix) {
+						t.Errorf("want one %s on %s alone, got %v", code, prefix, all)
+					}
+				})
+			}
+			check("prefix restricted to the node's metaclass", "#Own", "")
+			check("prefix that may not annotate the node", "#OnlyParts", "metadata-annotated-element")
+			check("prefix typed by no metadata definition", "#Helper", "metadata-metaclass")
 		}
 	}
 }
