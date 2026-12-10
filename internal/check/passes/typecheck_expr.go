@@ -1319,8 +1319,8 @@ func (ec *exprChecker) checkObjectBinding(value ast.Node, at source.Span, gots, 
 	}
 }
 
-// elementPrim is the scalar type of one bound value: the one inferred for it, else that of a
-// cast's target. A `new T(…)` is exactly a T and is left to the check by type.
+// elementPrim is the scalar type of one bound value: the one inferred for it, else the library
+// scalar a cast names. A `new T(…)` or a cast to any other type is checked by type instead.
 func (ec *exprChecker) elementPrim(scope *symbols.Scope, value ast.Node) semantics.PrimType {
 	if ec.constructedTypeSymbol(scope, value) != nil {
 		return semantics.PrimUnknown
@@ -1329,7 +1329,8 @@ func (ec *exprChecker) elementPrim(scope *symbols.Scope, value ast.Node) semanti
 		return got
 	}
 	if cast, ok := value.(*ast.OperatorExpr); ok && cast.Operator == ast.OpAs {
-		return ec.model.PrimTypeOf(ec.argumentTypeSymbol(scope, value))
+		prim, _ := ec.model.ScalarLatticeElement(ec.argumentTypeSymbol(scope, value))
+		return prim
 	}
 	return semantics.PrimUnknown
 }

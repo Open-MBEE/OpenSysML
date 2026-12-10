@@ -653,3 +653,30 @@ func TestConstructorScalarBranchesAndMembersAreCheckedAlone(t *testing.T) {
 		assertOneConstructorDiag(t, src, constructorDiags(t, src), c.at, c.want)
 	}
 }
+
+// A cast to a type that only specializes a scalar is a value of that type:
+// only a cast to a library scalar is checked as the scalar.
+func TestConstructorCastToAnUnrelatedScalarSubtypeIsRefused(t *testing.T) {
+	const decls = `enum def LevelA :> Integer { enum a1 = 1; } enum def LevelB :> Integer { enum b7 = 7; }
+		attribute def Size :> Integer; item def Holder { attribute l : LevelA; } item def Sized { attribute s : Size; }
+		item def Plain { attribute i : Integer; } attribute b : LevelB; attribute i : Integer; attribute flag : Boolean; `
+	for _, send := range []string{
+		`new Holder(i as LevelA)`, `new Holder(i as Integer)`, `new Sized(4 as Natural)`, `new Plain(b as LevelB)`,
+		`new Plain((i as Size))`,
+	} {
+		if got := constructorDiags(t, constructorModel(decls+`send `+send+` to ground;`)); len(got) != 0 {
+			t.Errorf("%s: unexpected diagnostics: %+v", send, got)
+		}
+	}
+	const level, size = "l of Holder is typed by LevelA; cannot bind a value of type LevelB", "s of Sized is typed by Size; cannot bind a value of type LevelB"
+	for _, c := range []struct{ send, at, want string }{
+		{`new Holder(b as LevelB)`, "b as LevelB", level},
+		{`new Holder(i as LevelB)`, "i as LevelB", level},
+		{`new Holder(l = i as LevelB)`, "i as LevelB", level},
+		{`new Holder(if flag ? i else i as LevelB)`, "i as LevelB", level},
+		{`new Sized(i as LevelB)`, "i as LevelB", size},
+	} {
+		src := constructorModel(decls + `send ` + c.send + ` to ground;`)
+		assertOneConstructorDiag(t, src, constructorDiags(t, src), c.at, c.want)
+	}
+}
