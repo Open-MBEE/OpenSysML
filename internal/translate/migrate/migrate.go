@@ -228,6 +228,7 @@ func FromModelOptions(name string, model *sysmlv1.Model, opts Options) *Result {
 		indexed:           map[string]int{},
 		verdicts:          map[*sysmlv1.Element]Verdict{},
 		userProfiles:      map[*sysmlv1.Element]bool{},
+		libraries:         map[*sysmlv1.Element]bool{},
 		defsWritten:       map[*sysmlv1.Element]bool{},
 		files:             map[string][]byte{},
 		fileContents:      map[string]string{},
@@ -575,6 +576,8 @@ type migration struct {
 	imagesWritten int
 	// userProfiles memoizes which profiles are a user's own; see userProfile.
 	userProfiles map[*sysmlv1.Element]bool
+	// libraries memoizes ownership classification for this migration only.
+	libraries map[*sysmlv1.Element]bool
 	// namespacesOf lists the XML namespaces each profile's stereotypes are applied under.
 	namespacesOf map[*sysmlv1.Element][]string
 	// defsWritten marks the user stereotypes whose metadata def is written so far.
