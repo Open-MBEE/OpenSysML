@@ -4866,6 +4866,7 @@ func (m *migration) appliedStereotypes(e *sysmlv1.Element, write bool, kind stri
 	var outside []string
 	byNamespace := map[string][]string{}
 	kindMarked := false
+	kindCommented := false
 	for _, s := range m.annotated(e) {
 		if m.metadataApplied(s) {
 			continue
@@ -4883,6 +4884,9 @@ func (m *migration) appliedStereotypes(e *sysmlv1.Element, write bool, kind stri
 				profile = s.Namespace
 			}
 			m.appliedStereotype(e, s.Name, profile, tags)
+			if s.Name == kind {
+				kindCommented = true
+			}
 		}
 		if outsider {
 			if byNamespace[s.Namespace] == nil {
@@ -4893,7 +4897,9 @@ func (m *migration) appliedStereotypes(e *sysmlv1.Element, write bool, kind stri
 	}
 	if kind != "" && !kindMarked && write {
 		if m.strict {
-			m.strictStereotypeLoss(e, kind, "", nil, false)
+			if !kindCommented {
+				m.strictStereotypeLoss(e, kind, "", nil, false)
+			}
 		} else {
 			m.appliedStereotype(e, kind, "", nil)
 		}

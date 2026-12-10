@@ -99,3 +99,15 @@ func TestStrictSimulationConfigMetadataLoss(t *testing.T) {
 	}
 	wantLine(t, r.Notation, "// applied stereotype «SimulationConfig»: durationSimulationMode = fastest")
 }
+
+func TestStrictCallCommentHasConsistentFinding(t *testing.T) {
+	result := migrateDocumentOptions(t, `<packagedElement xmi:type="uml:Class" xmi:id="_a" name="Controller"/><packagedElement xmi:type="uml:Class" xmi:id="_b" name="Engine"/><packagedElement xmi:type="uml:Usage" xmi:id="_call" client="_a" supplier="_b"/>`, `<standard:Call xmlns:standard="http://www.omg.org/spec/UML/20161101/StandardProfile" xmi:id="_s" base_Usage="_call"/>`, migrate.Options{Strict: true})
+	wantLine(t, result.Notation, "// applied stereotype «Call»")
+	entries := entriesFor(result, "_call")
+	if len(entries) != 1 {
+		t.Fatalf("entries: %v", entries)
+	}
+	if !strings.Contains(entries[0].Note, "stereotype name retained as comment text") || strings.Contains(entries[0].Note, "omitted entirely") {
+		t.Fatalf("contradictory finding: %s", entries[0].Note)
+	}
+}
