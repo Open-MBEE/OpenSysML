@@ -1,6 +1,8 @@
 package semantics
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -34,7 +36,30 @@ func (m *Model) Classifies(target, typ *symbols.Symbol) bool {
 // ClassifiesDeclared reports whether every value declared of typ is one of target's. A
 // declared type does not place a value outside a type target subtracts, so a difference never does.
 func (m *Model) ClassifiesDeclared(target, typ *symbols.Symbol) bool {
-	return m != nil && target != nil && !m.subtracts(target) && m.Classifies(target, typ)
+	return m != nil && m.classifiesDeclared(target, typ, nil)
+}
+
+// classifiesDeclared answers ClassifiesDeclared clause by clause: any type target unions and
+// every type it intersects must classify typ; composing holds the targets being read.
+func (m *Model) classifiesDeclared(target, typ *symbols.Symbol, composing map[*symbols.Symbol]bool) bool {
+	if target == nil || typ == nil {
+		return false
+	}
+	if m.Conforms(typ, target) {
+		return true
+	}
+	unions, intersects := m.UnioningTypes(target), m.IntersectingTypes(target)
+	if len(unions)+len(intersects) == 0 || len(m.DifferencingTypes(target)) > 1 || composing[target] {
+		return false
+	}
+	if composing == nil {
+		composing = make(map[*symbols.Symbol]bool)
+	}
+	composing[target] = true
+	defer delete(composing, target)
+	classifies := func(operand *symbols.Symbol) bool { return m.classifiesDeclared(operand, typ, composing) }
+	return (len(unions) == 0 || slices.ContainsFunc(unions, classifies)) &&
+		!slices.ContainsFunc(intersects, func(operand *symbols.Symbol) bool { return !classifies(operand) })
 }
 
 // classifiesTypes answers ClassifiesTypes; composing holds the composed targets

@@ -710,6 +710,7 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		class T unions CA, CB intersects CC, CD; struct HT { feature t : T; }
 		class A; class B; class C; class ABx :> A, B; class DAB differences A, B; class UD unions A, C differences A, B;
 		class IAB intersects A, B; datatype Diff differences MyInt, MyReal;
+		class UDC unions DAB, C; struct HUDC { feature n : UDC; } feature c : C;
 		struct HDAB { feature n : DAB; } struct HUD { feature n : UD; } struct HIAB { feature n : IAB; } struct HD { feature n : Diff; }
 		feature x : A = new ABx(); feature abx : ABx;
 		feature ca : CA; feature both : Both; feature flag : Boolean; `
@@ -727,6 +728,7 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		`new H(mi)`, `new H(n = mi)`, `new H(i as MyInt)`, `new H(sm)`, `new H(num)`, `new H(if flag ? mi else i as MyInt)`,
 		`new HS((mi, i as MyInt, sm))`, `new HW(mi)`, `new HW(i as MyInt)`, `new HW(num)`, `new HW(o)`, `new HL(i)`,
 		`new HT(both)`, `new HT(new Both())`,
+		`new HUDC(c)`, `new HUDC(new C())`, `new HUDC(new A())`,
 		`new HIAB(new ABx())`, `new HIAB(abx)`, `new HDAB(new A())`, `new HUD(new A())`,
 	} {
 		if _, got := diags(bind); len(got) != 0 {
@@ -748,6 +750,7 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		{`new HDAB(abx as A)`, `abx as A`, "n of HDAB is typed by DAB; cannot bind a value of type A"},
 		{`new HDAB(new ABx())`, `new ABx()`, "n of HDAB is typed by DAB; cannot bind a value of type ABx"},
 		{`new HUD(x)`, `x`, "n of HUD is typed by UD; cannot bind a value of type A"},
+		{`new HUDC(x)`, `x`, "n of HUDC is typed by UDC; cannot bind a value of type A"},
 		{`new HD(mi)`, `mi`, "n of HD is typed by Diff; cannot bind a value of type MyInt"},
 		{`new HM(i as Num)`, `i as Num`, "n of HM is typed by MyInt; cannot bind a value of type Num"},
 	} {
