@@ -1054,6 +1054,12 @@ func (m *Model) Conforms(a, b *symbols.Symbol) bool {
 	return m.conforms(a, b, nil)
 }
 
+// IsValueOf reports whether a value typed a is one of b: a conforms to b or to a type b
+// unions, nested unions included (KerML 1.1 §7.3.2.7, §8.4.3).
+func (m *Model) IsValueOf(a, b *symbols.Symbol) bool {
+	return m.within(a, b, nil)
+}
+
 // IsDataType reports whether sym is Base::DataValue or conforms to it, so its
 // values are data (scalars, enumerations, attribute values) and never elements.
 func (m *Model) IsDataType(sym *symbols.Symbol) bool {

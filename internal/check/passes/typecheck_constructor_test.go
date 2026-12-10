@@ -696,3 +696,44 @@ func TestConstructorCastToAnUnrelatedScalarSubtypeIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// A value of a type a union names, nested unions included, is a value of the union
+// (KerML 1.1 §7.3.2.7); a value of the union is not one of a member.
+func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
+	const decls = `package P { private import ScalarValues::*;
+		datatype MyInt :> Integer; datatype Small :> MyInt; datatype MyReal :> Real; datatype Other :> String;
+		datatype Num unions MyInt, MyReal; datatype Wide unions Num, Other; datatype LibNum unions Integer, Real;
+		struct H { feature n : Num; } struct HS { feature n : Num[*]; } struct HW { feature n : Wide; }
+		struct HL { feature n : LibNum; } struct HM { feature n : MyInt; }
+		feature i : Integer; feature mi : MyInt; feature sm : Small; feature num : Num; feature o : Other;
+		feature flag : Boolean; `
+	diags := func(bind string) (string, []diag.Diagnostic) {
+		src := decls + `feature r = ` + bind + `; }`
+		var got []diag.Diagnostic
+		for _, d := range analyzeAll(t, "ctor.kerml", src) {
+			if d.Code == codeConstructorArgument {
+				got = append(got, d)
+			}
+		}
+		return src, got
+	}
+	for _, bind := range []string{
+		`new H(mi)`, `new H(n = mi)`, `new H(i as MyInt)`, `new H(sm)`, `new H(num)`, `new H(if flag ? mi else i as MyInt)`,
+		`new HS((mi, i as MyInt, sm))`, `new HW(mi)`, `new HW(i as MyInt)`, `new HW(num)`, `new HW(o)`, `new HL(i)`,
+	} {
+		if _, got := diags(bind); len(got) != 0 {
+			t.Errorf("%s: unexpected diagnostics: %+v", bind, got)
+		}
+	}
+	for _, c := range []struct{ bind, at, want string }{
+		{`new H("x")`, `"x"`, "n of H is typed by Num; cannot bind a value of type String"},
+		{`new H(o)`, `o`, "n of H is typed by Num; cannot bind a value of type Other"},
+		{`new H(i as Other)`, `i as Other`, "n of H is typed by Num; cannot bind a value of type Other"},
+		{`new HS((mi, o))`, `o`, "n of HS is typed by Num; cannot bind a value of type Other"},
+		{`new HM(num)`, `num`, "n of HM is typed by MyInt; cannot bind a value of type Num"},
+		{`new HM(i as Num)`, `i as Num`, "n of HM is typed by MyInt; cannot bind a value of type Num"},
+	} {
+		src, got := diags(c.bind)
+		assertOneConstructorDiag(t, src, got, c.at, c.want)
+	}
+}
