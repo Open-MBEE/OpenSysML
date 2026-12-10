@@ -39,7 +39,9 @@ func (m *Model) classifiesExact(typ, target *symbols.Symbol, reading map[*symbol
 	if verdict != ClassifiesSome || reading[target] {
 		return verdict
 	}
+	// reading holds the targets on the way here, so a cycle ends and a type met again elsewhere is read again.
 	reading[target] = true
+	defer delete(reading, target)
 	for general := range m.eachSelfAndSupertype(target) {
 		for _, operand := range m.IntersectingTypes(general) {
 			if m.classifiesExact(typ, operand, reading) == ClassifiesNone {

@@ -851,6 +851,29 @@ func TestLiteralIsRefusedByAUnionOrDifferenceOfAnIntersectionRefusingIt(t *testi
 	}
 }
 
+// A type a union has already refused is read again where an intersection names it beside that union.
+func TestLiteralIsRefusedByAnIntersectionSharingATypeItsUnionRefused(t *testing.T) {
+	const src = `package P { private import ScalarValues::*;
+		datatype MyInt :> Integer; datatype MyReal :> Real;
+		datatype Inter intersects MyInt, MyReal;
+		datatype UI unions Inter, String; datatype U2 unions UI, MyInt;
+		datatype X intersects U2, UI; datatype Y intersects UI, U2;
+		feature a : X = 2.5; feature b : Y = 2.5; }`
+	var got []string
+	for _, d := range analyzeAll(t, "literal.kerml", src) {
+		if d.Severity == diag.SeverityError {
+			got = append(got, d.Message)
+		}
+	}
+	want := []string{
+		"cannot bind Rational value to a feature typed by X",
+		"cannot bind Rational value to a feature typed by Y",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 func TestLiteralIsRefusedByAnIntersectionOneTypeRefuses(t *testing.T) {
 	const src = `package P { private import ScalarValues::*;
 		datatype MyInt :> Integer; datatype MyReal :> Real;
