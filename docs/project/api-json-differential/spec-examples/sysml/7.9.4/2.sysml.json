@@ -2,17 +2,17 @@
   "root": "spec-examples",
   "file": "sysml/7.9.4/2.sysml",
   "summary": {
-    "pilotLibraryElements": 0,
+    "pilotLibraryElements": 2,
     "elements": {
       "matched": 7,
-      "oursOnly": 11,
-      "pilotOnly": 9,
-      "pilotOnlyImplied": 0,
+      "oursOnly": 15,
+      "pilotOnly": 13,
+      "pilotOnlyImplied": 4,
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 64,
-      "presentDifferent": 31,
+      "presentEqual": 57,
+      "presentDifferent": 38,
       "oursMissing": 0,
       "pilotMissing": 13,
       "absentBoth": 67,
@@ -20,7 +20,7 @@
       "pilotNondeterministic": 0
     },
     "unkeyedReferences": 0,
-    "extensionProperties": 20,
+    "extensionProperties": 21,
     "duplicateElements": {
       "ours": 0,
       "pilot": 0
@@ -40,7 +40,7 @@
     "Namespace.declaredShortName": [0,0,0,0,1,0,0],
     "Namespace.documentation": [0,0,0,0,1,0,0],
     "Namespace.importedMembership": [0,0,0,0,1,0,0],
-    "Namespace.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Namespace.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Namespace.isLibraryElement": [1,0,0,0,0,0,0],
     "Namespace.member": [1,0,0,0,0,0,0],
     "Namespace.membership": [1,0,0,0,0,0,0],
@@ -57,7 +57,7 @@
     "OwningMembership.declaredShortName": [0,0,0,0,5,0,0],
     "OwningMembership.documentation": [0,0,0,0,5,0,0],
     "OwningMembership.isImplied": [5,0,0,0,0,0,0],
-    "OwningMembership.isImpliedIncluded": [5,0,0,0,0,0,0],
+    "OwningMembership.isImpliedIncluded": [0,5,0,0,0,0,0],
     "OwningMembership.isLibraryElement": [5,0,0,0,0,0,0],
     "OwningMembership.memberElement": [1,4,0,0,0,0,0],
     "OwningMembership.memberElementId": [1,4,0,0,0,0,0],
@@ -85,7 +85,7 @@
     "Package.documentation": [0,0,0,0,1,0,0],
     "Package.filterCondition": [0,0,0,0,1,0,0],
     "Package.importedMembership": [0,0,0,0,1,0,0],
-    "Package.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Package.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Package.isLibraryElement": [1,0,0,0,0,0,0],
     "Package.member": [0,1,0,0,0,0,0],
     "Package.membership": [1,0,0,0,0,0,0],

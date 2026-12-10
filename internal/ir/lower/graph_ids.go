@@ -118,6 +118,57 @@ func (g *ActionGraph) StatementRun(id program.NodeID) bool {
 	return g.StatementRuns[g.Provenance.Node(id)]
 }
 
+// NodeIDOf is the id the graph gives the declaration node, false for one that is no node of it.
+func (g *ActionGraph) NodeIDOf(node ast.Node) (program.NodeID, bool) {
+	if g == nil {
+		return 0, false
+	}
+	id, ok := g.ID[node]
+	return id, ok
+}
+
+// DeclOf is the declaration behind id, nil for none: what a record of the node names it by.
+func (g *ActionGraph) DeclOf(id program.NodeID) ast.Node {
+	if g == nil {
+		return nil
+	}
+	return g.Provenance.Node(id)
+}
+
+// StatementOrderOf is the order metadata of the node's body in a calculation or constraint flow, nil for none.
+func (g *ActionGraph) StatementOrderOf(id program.NodeID) *StatementOrder {
+	if g == nil {
+		return nil
+	}
+	return g.StatementOrders[g.DeclOf(id)]
+}
+
+// PerformedOf is the inherited action a redefining node performs, false for a node with an invocation of its own.
+func (g *ActionGraph) PerformedOf(id program.NodeID) (PerformedType, bool) {
+	if g == nil {
+		return PerformedType{}, false
+	}
+	performed, ok := g.Performs[g.DeclOf(id)]
+	return performed, ok
+}
+
+// MergedTypeOf is the typing whose body was merged into the node's subflow, false for a node with none.
+func (g *ActionGraph) MergedTypeOf(id program.NodeID) (PerformedType, bool) {
+	if g == nil {
+		return PerformedType{}, false
+	}
+	typed, ok := g.MergedTypedSubflows[g.DeclOf(id)]
+	return typed, ok
+}
+
+// BindingFootprintOf is the footprint of the pin bindings the node's performance settles.
+func (g *ActionGraph) BindingFootprintOf(id program.NodeID) Footprint {
+	if g == nil {
+		return Footprint{}
+	}
+	return g.BindingFootprints()[g.DeclOf(id)]
+}
+
 // BlockNodesOf are the action nodes the blocks of the node's body declare, in
 // declaration order, each in the block flow it is a node of.
 func (g *ActionGraph) BlockNodesOf(id program.NodeID) []FlowNode {
@@ -337,6 +388,14 @@ func (g *StateGraph) TransitionsOf(ref program.VertexRef) []*Transition {
 	return g.Transitions[source]
 }
 
+// TransitionList are the machine's transitions, each once, in the order of their ids.
+func (g *StateGraph) TransitionList() []*Transition {
+	if g == nil || len(g.Provenance.trans) == 0 {
+		return nil
+	}
+	return g.Provenance.trans[1:]
+}
+
 // EntryTransitionsOf are the transitions out of the entry action of the state's body,
 // in declaration order; 0 is the machine's own body.
 func (g *StateGraph) EntryTransitionsOf(id program.StateID) []*EntryTransition {
@@ -377,6 +436,45 @@ func (g *StateGraph) TerminateOwnerOf(ref program.VertexRef) program.StateID {
 		return 0
 	}
 	return g.StateIDOf(g.TerminateOwner[stop])
+}
+
+// ForkPlanOf is where the fork's branches lead, nil for a pseudostate lowering planned none for.
+func (g *StateGraph) ForkPlanOf(id program.PseudoID) *ForkPlan {
+	return g.ForkPlans[g.Provenance.Pseudostate(id)]
+}
+
+// JoinPlanOf is where the join's segments come from, nil for a pseudostate lowering planned none for.
+func (g *StateGraph) JoinPlanOf(id program.PseudoID) *JoinPlan {
+	return g.JoinPlans[g.Provenance.Pseudostate(id)]
+}
+
+// TerminatePerforms is the occurrence the terminate action ref names performs before its body
+// completes, and the completion vertex of that body; false for a terminate that ends the machine.
+func (g *StateGraph) TerminatePerforms(ref program.VertexRef) (StateBehavior, program.StateID, bool) {
+	stop, _ := g.vertexDecl(ref).(*ast.Usage)
+	behavior, named := g.TerminateBehaviors[stop]
+	if stop == nil || !named {
+		return StateBehavior{}, 0, false
+	}
+	return behavior, g.StateIDOf(g.TerminateCompletion[stop]), true
+}
+
+// Terminating reports whether the machine declares a terminate action.
+func (g *StateGraph) Terminating() bool { return len(g.Terminates) > 0 }
+
+// EveryStateID lists every state the graph numbers, graph-only owners included, then the machine.
+func (g *StateGraph) EveryStateID() []program.StateID {
+	if g == nil || g.machineID == 0 {
+		return nil
+	}
+	ids := make([]program.StateID, 0, g.machineID)
+	for id := program.StateID(1); id < g.machineID; id++ {
+		ids = append(ids, id)
+	}
+	if g.Machine != nil {
+		ids = append(ids, g.machineID)
+	}
+	return ids
 }
 
 // PseudoIDs are the ids of the graph's pseudostates, in declaration order.

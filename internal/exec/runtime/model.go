@@ -519,7 +519,7 @@ func (m *Model) statementOrder(graph *lower.ActionGraph, scope *symbols.Scope, n
 	}
 	var order *lower.StatementOrder
 	if graph != nil {
-		order = graph.StatementOrders[node]
+		order = graph.StatementOrderOf(nodeID(graph, node))
 	}
 	if order == nil {
 		if graph == nil && scope != nil {

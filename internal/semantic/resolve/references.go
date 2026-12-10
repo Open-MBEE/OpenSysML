@@ -862,7 +862,12 @@ func (c *refCollector) expr(scope *symbols.Scope, e ast.Node) {
 		// The same scope the resolver uses, so a reference to a parameter or a
 		// body declaration and its declaration denote one symbol.
 		inner := symbols.BodyExprScope(scope, v)
-		c.withinBody(func() { c.walkMembers(inner, v.Members) })
+		c.withinBody(func() {
+			for i := range v.Params {
+				c.walkMembers(symbols.BodyParamScope(inner, &v.Params[i]), v.Params[i].Members)
+			}
+			c.walkMembers(inner, v.Members)
+		})
 		c.expr(inner, v.Result)
 	case *ast.SequenceExpr:
 		for _, el := range v.Elements {

@@ -214,7 +214,7 @@ func (e *StateExecutor) performHeld(item heldEntry) (err error) {
 	defer e.unfireOnError(len(e.fired), &err)
 	if owner == nil && item.awaits != nil {
 		// The machine's own entry was parked: its body starts now.
-		if len(e.graph.TopRegions) == 0 {
+		if len(e.topRegions()) == 0 {
 			return e.enterMachineStart()
 		}
 		return e.enterMachineRegions()
@@ -424,7 +424,7 @@ func (e *StateExecutor) noAmongFree(d dueDispatch, scopes []*ast.StateNode) (due
 // a selection that fails to preview is held rather than risked.
 func (e *StateExecutor) eventHeld(scopes []*ast.StateNode, event Event) (bool, error) {
 	if trans, ok := event.Payload.(*lower.Transition); ok {
-		return scopeContains(e.graph, scopes, e.transitionOwner(trans)), nil
+		return e.scopeContains(scopes, e.transitionOwner(trans)), nil
 	}
 	var candidates []dispatchCandidate
 	var err error
@@ -436,7 +436,7 @@ func (e *StateExecutor) eventHeld(scopes []*ast.StateNode, event Event) (bool, e
 	}
 	for _, candidate := range candidates {
 		for _, index := range candidate.enabled {
-			if scopeContains(e.graph, scopes, e.graph.Transitions[e.stateDecl(candidate.source)][index].Owner) {
+			if e.scopeContains(scopes, e.transitionsFrom(e.stateDecl(candidate.source))[index].Owner) {
 				return true, nil
 			}
 		}
@@ -448,12 +448,12 @@ func (e *StateExecutor) transitionOwner(trans *lower.Transition) *ast.StateNode 
 	return trans.Owner
 }
 
-func scopeContains(graph *lower.StateGraph, scopes []*ast.StateNode, owner *ast.StateNode) bool {
+func (e *StateExecutor) scopeContains(scopes []*ast.StateNode, owner *ast.StateNode) bool {
 	for _, scope := range scopes {
 		if scope == nil {
 			return true
 		}
-		for current := owner; current != nil; current = graph.ParentState[current] {
+		for current := owner; current != nil; current = e.parentOf(current) {
 			if current == scope {
 				return true
 			}

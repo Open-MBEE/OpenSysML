@@ -213,7 +213,7 @@ func (e *StateExecutor) assertedIn(state *ast.StateNode) []Asserted {
 	if known {
 		return asserted
 	}
-	if scope := e.graph.StateScopes[state]; scope != nil && scope.Owner() != e.stateMachine {
+	if scope := e.graph.StateScope(e.stateID(state)); scope != nil && scope.Owner() != e.stateMachine {
 		asserted = e.ctx.assertedBy(nil, scope.Owner())
 	}
 	if e.stateAsserted == nil {
@@ -227,13 +227,11 @@ func (e *StateExecutor) assertedIn(state *ast.StateNode) []Asserted {
 // and that a transition of the machine may yet enter, itself or a state enclosing it.
 func (e *StateExecutor) entersAsserting() bool {
 	entered := make(map[ast.Node]bool)
-	for _, transitions := range e.graph.Transitions {
-		for _, t := range transitions {
-			entered[t.Target] = true
-		}
+	for _, t := range e.graph.TransitionList() {
+		entered[t.Target] = true
 	}
 	active := e.activeChains()
-	for state := range e.graph.StateScopes {
+	for _, state := range e.stateDecls(e.graph.EveryStateID()) {
 		if slices.Contains(active, state) || len(e.assertedIn(state)) == 0 {
 			continue
 		}
@@ -365,16 +363,14 @@ func (ctx *Context) attachedViolation(started ...asserting) error {
 // firing may write: its effect, the exits it runs or the entries of what it enters.
 func (e *StateExecutor) writesLeaving() bool {
 	footprints := e.graph.TransitionFootprints()
-	for _, transitions := range e.graph.Transitions {
-		for _, t := range transitions {
-			if _, state := t.Source.(*ast.StateNode); !state {
-				continue
-			}
-			fp, known := footprints[t]
-			if !known || fp.Dynamic || fp.Creates || len(fp.Sends) > 0 ||
-				slices.ContainsFunc(fp.Writes, func(p lower.Place) bool { return p.State == nil }) {
-				return true
-			}
+	for _, t := range e.graph.TransitionList() {
+		if _, state := t.Source.(*ast.StateNode); !state {
+			continue
+		}
+		fp, known := footprints[t]
+		if !known || fp.Dynamic || fp.Creates || len(fp.Sends) > 0 ||
+			slices.ContainsFunc(fp.Writes, func(p lower.Place) bool { return p.State == nil }) {
+			return true
 		}
 	}
 	return false
@@ -405,7 +401,7 @@ func (ctx *Context) AttachedAsserted(started *ActionExecutor) (asserted []Assert
 // object under way, asserts a constraint: one judged at every state, yet no property of inv.
 func (ctx *Context) assertsUnnamed(inv *Invocation) bool {
 	asserts := func(machine *StateExecutor) bool {
-		for state := range machine.graph.StateScopes {
+		for _, state := range machine.stateDecls(machine.graph.EveryStateID()) {
 			if len(machine.assertedIn(state)) > 0 {
 				return true
 			}
