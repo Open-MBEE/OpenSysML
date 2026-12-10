@@ -266,7 +266,7 @@ func TestStepToBreakpointPausesWhereARunWould(t *testing.T) {
 // actionNodeNamed is the node of the executor's own flow with the given name.
 func actionNodeNamed(t *testing.T, exec *ActionExecutor, name string) ast.Node {
 	t.Helper()
-	for _, node := range exec.Graph().Nodes {
+	for _, node := range flowDecls(exec.Graph()) {
 		if ActionNodeName(node) == name {
 			return node
 		}
@@ -326,13 +326,13 @@ func TestReplaceBreakpointsAtResetsABodyStopRemoved(t *testing.T) {
 		exec := blockDebugExecutor(t)
 		choose := actionNodeNamed(t, exec, "choose")
 		var q ast.Node
-		for _, node := range exec.Graph().BlockNodes[choose] {
+		for _, node := range blockNodeDecls(exec.Graph(), choose) {
 			if ActionNodeName(node) == "q" {
 				q = node
 			}
 		}
 		if q == nil {
-			t.Fatalf("choose's blocks declare no q: %v", exec.Graph().BlockNodes[choose])
+			t.Fatalf("choose's blocks declare no q: %v", blockNodeDecls(exec.Graph(), choose))
 		}
 		at := []NodeBreakpoint{breakpointAt(t, exec, []ast.Node{choose}, q)}
 		exec.ReplaceBreakpointsAt(at)
@@ -449,17 +449,17 @@ func TestBreakpointsAtDistinguishReusedNestedFlows(t *testing.T) {
 		t.Fatalf("CreateActionExecutor: %v", err)
 	}
 	a, b := actionNodeNamed(t, exec, "a"), actionNodeNamed(t, exec, "b")
-	sub := exec.Graph().Subflows[a]
-	if sub == nil || sub.Graph == nil || exec.Graph().Subflows[b] == nil || exec.Graph().Subflows[b].Graph == nil {
-		t.Fatalf("a and b own no flows: %v", exec.Graph().Subflows)
+	sub := exec.Graph().SubflowOf(nodeID(exec.Graph(), a))
+	if sub == nil || sub.Graph == nil || exec.Graph().SubflowOf(nodeID(exec.Graph(), b)) == nil || exec.Graph().SubflowOf(nodeID(exec.Graph(), b)).Graph == nil {
+		t.Fatal("a and b own no flows")
 	}
 	var look ast.Node
-	for _, node := range sub.Graph.Nodes {
+	for _, node := range flowDecls(sub.Graph) {
 		if ActionNodeName(node) == "look" {
 			look = node
 		}
 	}
-	if look == nil || !slices.Contains(exec.Graph().Subflows[b].Graph.Nodes, look) {
+	if look == nil || !slices.Contains(flowDecls(exec.Graph().SubflowOf(nodeID(exec.Graph(), b)).Graph), look) {
 		t.Fatalf("look is not one node both flows run: %v", look)
 	}
 
@@ -570,13 +570,13 @@ func TestPausedBreakpointIdentifiesABranchNodeInItsFlow(t *testing.T) {
 	}
 	choose := actionNodeNamed(t, exec, "choose")
 	var q ast.Node
-	for _, node := range exec.Graph().BlockNodes[choose] {
+	for _, node := range blockNodeDecls(exec.Graph(), choose) {
 		if ActionNodeName(node) == "q" {
 			q = node
 		}
 	}
 	if q == nil {
-		t.Fatalf("choose's blocks declare no q: %v", exec.Graph().BlockNodes[choose])
+		t.Fatalf("choose's blocks declare no q: %v", blockNodeDecls(exec.Graph(), choose))
 	}
 	exec.ReplaceBreakpointsAt([]NodeBreakpoint{breakpointAt(t, exec, []ast.Node{choose}, q)})
 
@@ -1868,8 +1868,8 @@ func TestPseudostateBreakpointPausesAfterTheRouteThroughIt(t *testing.T) {
 		t.Fatalf("CreateStateExecutor: %v", err)
 	}
 	var route *ast.PseudostateNode
-	for _, ps := range exec.graph.Pseudostates {
-		if ps.Name == "route" {
+	for _, id := range exec.graph.PseudoIDs() {
+		if ps := exec.pseudoDecl(id); ps.Name == "route" {
 			route = ps
 		}
 	}

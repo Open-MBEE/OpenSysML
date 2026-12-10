@@ -786,7 +786,7 @@ func TestHeldImageCarriesRepeatedActionBarrier(t *testing.T) {
 	}
 	action := behavior.Action
 	var repeated ast.Node
-	for _, node := range action.Graph().Nodes {
+	for _, node := range flowDecls(action.Graph()) {
 		if ActionNodeName(node) == "a" {
 			repeated = node
 			break
@@ -881,7 +881,7 @@ func TestHeldImageCarriesConcurrentRepeatedActionBarriers(t *testing.T) {
 	}
 	action := behavior.Action
 	var repeated ast.Node
-	for _, node := range action.Graph().Nodes {
+	for _, node := range flowDecls(action.Graph()) {
 		if ActionNodeName(node) == "a" {
 			repeated = node
 			break
@@ -971,7 +971,7 @@ func TestHeldImageCarriesNestedUnorderedRepeatedActionBarriers(t *testing.T) {
 	}
 	action := behavior.Action
 	var repeated ast.Node
-	for _, node := range action.Graph().Nodes {
+	for _, node := range flowDecls(action.Graph()) {
 		if ActionNodeName(node) == "a" {
 			repeated = node
 			break
