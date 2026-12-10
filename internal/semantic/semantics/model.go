@@ -1594,6 +1594,13 @@ func (m *Model) HasSpecializationCycle(sym *symbols.Symbol) bool {
 	return false
 }
 
+// HasModelSpecializationCycle reports a specialization cycle sym participates in that a model
+// wrote. A cycle the standard library declares is the specification's own (thisThing and sameThing
+// of Links::SelfLink subset each other, KerML 9.2.3.1), and what is derived through it is complete.
+func (m *Model) HasModelSpecializationCycle(sym *symbols.Symbol) bool {
+	return !m.isLibraryElement(sym) && m.HasSpecializationCycle(sym)
+}
+
 // hasAcceptPayload reports whether an action usage declares an accept payload
 // parameter, which is what makes it an AcceptActionUsage (SysML v2 §8.3.17).
 func hasAcceptPayload(usage *ast.Usage) bool {
