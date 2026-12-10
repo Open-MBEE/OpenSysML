@@ -46,8 +46,8 @@ func TestGraphDOT(t *testing.T) {
 	}
 }
 
-// A container with a sibling stands in an unseen cluster whose margin is half its Room, the
-// distance dot keeps on each side of that cluster's border; one alone among its siblings has none.
+// A container with a sibling stands in an unseen cluster whose margin is half its Room, and the
+// ranks stand a Room further apart for it; a container alone among its siblings has none.
 func TestGraphDOTKeepsRoomRoundAContainerWithSiblings(t *testing.T) {
 	g := Graph{Gap: 72, Pad: 16, Room: 48,
 		Nodes: []Node{{ID: "all", Width: 100, Height: 42, Children: []Node{
@@ -56,7 +56,7 @@ func TestGraphDOTKeepsRoomRoundAContainerWithSiblings(t *testing.T) {
 		}}},
 	}
 	want := `digraph layout {
-  graph [splines=none, nodesep=1, ranksep=1];
+  graph [splines=none, nodesep=1, ranksep=1.6666666666666667];
   node [shape=box, fixedsize=true, label=""];
   subgraph "cluster_all" {
     label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0"><tr><td fixedsize="true" width="100" height="42"></td></tr></table>>;

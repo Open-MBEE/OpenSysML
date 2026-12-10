@@ -122,6 +122,8 @@ func (g Graph) dot() string {
 	if rankGap == 0 {
 		rankGap = g.Gap
 	}
+	// A container's Room stands in the rank gap too, once on each side for every nesting; the ranks make up for it.
+	rankGap += g.Room * float64(roomDepth(g.Nodes))
 	fmt.Fprintf(&b, "  graph [splines=none, nodesep=%s, ranksep=%s", inches(g.Gap), inches(rankGap))
 	if g.Direction != "" {
 		b.WriteString(", rankdir=" + g.Direction)
@@ -186,6 +188,19 @@ func (g Graph) writeNode(b *strings.Builder, node Node, indent string, siblings 
 	if room {
 		fmt.Fprintf(b, "%s}\n", indent[2:])
 	}
+}
+
+// roomDepth is how deep the containers that keep a Room nest: those with siblings and members.
+func roomDepth(siblings []Node) int {
+	deepest := 0
+	for _, node := range siblings {
+		depth := roomDepth(node.Children)
+		if len(node.Children) > 0 && len(siblings) > 1 {
+			depth++
+		}
+		deepest = max(deepest, depth)
+	}
+	return deepest
 }
 
 // roomPrefix names the cluster a container's Room is the margin of; dot lays out as a cluster any subgraph named cluster*.

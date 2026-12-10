@@ -238,3 +238,42 @@ func TestLayeredGraphKeepsAGapBetweenAContainerAndTheBoxBesideIt(t *testing.T) {
 		t.Errorf("neither box is ranked beside the container %+v: %+v", box, boxes)
 	}
 }
+
+// The room round a nested container is not taken out of the rank gap: the container holding it
+// is as far from the box its member is wired to, in the next rank, as it is without that room.
+func TestLayeredGraphKeepsTheRankGapOutsideANestedContainer(t *testing.T) {
+	path, err := layout.Locate()
+	if err != nil {
+		t.Skipf("%v; the placement is unchecked", err)
+	}
+	g := LayeredGraph{
+		Direction: DirectionLeftRight,
+		Gap:       48,
+		RankGap:   112,
+		Pad:       16,
+		Nodes: []LayeredNode{
+			{ID: "outer", Width: 100, Height: 40},
+			{ID: "inner", Parent: "outer", Width: 100, Height: 40},
+			{ID: "in", Parent: "inner", Width: 100, Height: 40},
+			{ID: "beside", Parent: "outer", Width: 100, Height: 40},
+			{ID: "next", Width: 100, Height: 40},
+		},
+		Edges: []LayeredEdge{{From: "in", To: "next"}},
+	}
+	laid, err := g.Graph()
+	if err != nil {
+		t.Fatal(err)
+	}
+	apart := func(graph layout.Graph) float64 {
+		boxes, err := layout.PlaceContext(context.Background(), path, graph)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return boxes["next"].X - (boxes["outer"].X + boxes["outer"].Width)
+	}
+	with := apart(laid)
+	laid.Room = 0
+	if without := apart(laid); with < without {
+		t.Errorf("the container is %v from the next rank with room round its member, %v without", with, without)
+	}
+}
