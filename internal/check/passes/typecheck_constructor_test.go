@@ -721,6 +721,8 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		datatype RU :> Real unions MyInt, MyReal; feature ir : IR;
 		struct HUI { feature n : UI; } struct HXI { feature n : XI; } struct HXU { feature n : XU; }
 		struct HRI { feature n : RI; } struct HRU { feature n : RU; }
+		class I intersects A, B; class UI2 :> A unions I, C; feature ii : I;
+		struct HUI2 { feature n : UI2; } struct HA { feature n : A; } struct HI { feature n : I; }
 		feature ca : CA; feature both : Both; feature flag : Boolean; `
 	diags := func(bind string) (string, []diag.Diagnostic) {
 		src := decls + `feature r = ` + bind + `; }`
@@ -740,9 +742,15 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		`new HUDC(d)`, `new HUU(abx)`,
 		`new HIAB(new ABx())`, `new HIAB(abx)`, `new HDAB(new A())`, `new HUD(new A())`,
 		`new HUI(ir)`, `new HRI(ir)`, `new HRU(mi)`,
+		`new HUI2(new I())`, `new HUI2(ii)`, `new HA(new I())`, `new HA(ii)`,
 	} {
 		if _, got := diags(bind); len(got) != 0 {
 			t.Errorf("%s: unexpected diagnostics: %+v", bind, got)
+		}
+	}
+	for _, d := range analyzeAll(t, "bind.kerml", decls+`feature e : A = ii; }`) {
+		if d.Code == "binding-connector-type-conformance" {
+			t.Errorf("feature e : A = ii: unexpected diagnostic: %+v", d)
 		}
 	}
 	for _, c := range []struct{ bind, at, want string }{
@@ -770,6 +778,8 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		// A composed type is one of every type it specializes, and NoInt holds no Integer.
 		{`new HXI(ir)`, `ir`, "n of HXI is typed by XI; cannot bind a value of type IR"},
 		{`new HXU(mi)`, `mi`, "n of HXU is typed by XU; cannot bind a value of type MyInt"},
+		// A value of an intersection is one of each type it intersects, but an A alone is no I.
+		{`new HI(new A())`, `new A()`, "n of HI is typed by I; cannot bind a value of type A"},
 		{`new HM(i as Num)`, `i as Num`, "n of HM is typed by MyInt; cannot bind a value of type Num"},
 	} {
 		src, got := diags(c.bind)

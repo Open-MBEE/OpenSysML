@@ -1047,7 +1047,8 @@ func (m *Model) AllSupertypes(sym *symbols.Symbol) []*symbols.Symbol {
 }
 
 // Conforms reports whether a conforms to b: a == b, b is a (transitive)
-// supertype of a, or a is the union of types that all conform to b. Symbols
+// supertype of a, a is the union of types that all conform to b, or a intersects
+// a type that does. Symbols
 // are compared as elements, so one declaration reached through two scope
 // trees (a document's and the index's) conforms to itself.
 func (m *Model) Conforms(a, b *symbols.Symbol) bool {
@@ -1091,7 +1092,7 @@ func (m *Model) conforms(a, b *symbols.Symbol, unioning map[*symbols.Symbol]bool
 			return true
 		}
 	}
-	return m.unionConforms(a, b, unioning)
+	return m.unionConforms(a, b, unioning) || m.intersectionConforms(a, b, unioning)
 }
 
 // IsTopType reports whether b is the library's Base::Anything, which every type
@@ -1120,6 +1121,30 @@ func (m *Model) unionConforms(a, b *symbols.Symbol, unioning map[*symbols.Symbol
 		}
 	}
 	return true
+}
+
+// intersectionConforms reports whether a, or a type it specializes, intersects a type
+// conforming to b: an intersection's values are values of every type it intersects
+// (KerML 1.1 §8.4.3). composing guards a cycle.
+func (m *Model) intersectionConforms(a, b *symbols.Symbol, composing map[*symbols.Symbol]bool) bool {
+	for s := range m.eachSelfAndSupertype(a) {
+		operands := m.IntersectingTypes(s)
+		if len(operands) == 0 || composing[s] {
+			continue
+		}
+		if composing == nil {
+			composing = make(map[*symbols.Symbol]bool)
+		}
+		composing[s] = true
+		held := slices.ContainsFunc(operands, func(operand *symbols.Symbol) bool {
+			return m.conforms(operand, b, composing)
+		})
+		delete(composing, s)
+		if held {
+			return true
+		}
+	}
+	return false
 }
 
 // FeatureTypes returns a feature's effective types: those it declares, else those

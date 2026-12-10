@@ -250,6 +250,39 @@ package Demo {
 	}
 }
 
+// A value of an intersection is a value of every type it intersects (KerML 1.1 §8.4.3), so a
+// feature typed by one of them, or by a union specializing one, holds it; a value of only
+// one intersected type is no value of the intersection.
+func TestIntersectionValueIsWrittenToAnIntersectedType(t *testing.T) {
+	ctx := libraryContextOver(t, `
+package Demo {
+	part def A; part def B; part def C; part def AB :> A, B;
+	part def I intersects A, B;
+	part def U :> A unions I, C;
+	part def HU { part n : U; } part def HA { part n : A; } part def HI { part n : I; }
+	part def PE { part e : A = i; }
+	part i : I = new I(); part a : A = new A(); part ab : A = new AB();
+}`)
+	scope := lookupOne(t, ctx.model.resolver.Index(), "Demo").Scope
+	for _, expr := range []string{
+		`new HU(new I()).n istype I`, `new HU(i).n istype I`, `new HA(new I()).n istype I`,
+		`new PE().e istype I`, `new HI(ab).n istype AB`, `i istype A`, `(i as A) istype I`,
+	} {
+		if got, err := evalIn(t, ctx, scope, expr); err != nil || FormatValue(got) != "true" {
+			t.Errorf("%s = %s, %v, want true", expr, FormatValue(got), err)
+		}
+	}
+	if got, err := evalIn(t, ctx, scope, `a istype I`); err != nil || FormatValue(got) != "false" {
+		t.Errorf("a istype I = %s, %v, want false", FormatValue(got), err)
+	}
+	for _, expr := range []string{`new HI(new A())`, `new HI(a)`} {
+		const want = "an object of A, to a feature typed by I"
+		if _, err := evalIn(t, ctx, scope, expr); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v, want an error containing %q", expr, err, want)
+		}
+	}
+}
+
 // A scalar is a value of an intersection when each intersected type holds it (KerML 1.1
 // §8.4.3), so a feature the intersection types takes it by constructor and by feature value.
 func TestScalarIsWrittenToAnIntersectionOfScalarSubtypes(t *testing.T) {
