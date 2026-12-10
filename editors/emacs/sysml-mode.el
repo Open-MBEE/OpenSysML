@@ -659,8 +659,14 @@ broken after a list mark.  JUSTIFY is as for `fill-paragraph'."
   (save-excursion
     (goto-char opener)
     (forward-line 0)
-    (if (not (sysml--line-note-line-p))
-        (sysml--fill-trailing-note opener justify)
+    (cond
+     ((not (sysml--line-note-line-p))
+      (sysml--fill-trailing-note opener justify))
+     ;; `fill-comment-paragraph' takes a marker for a comment by the character
+     ;; after it, and signals an error on one that ends the buffer.  That
+     ;; note is empty and is the last line, so there is nothing to fill.
+     ((looking-at-p "[ \t]*//+\\'"))
+     (t
       (save-restriction
         (narrow-to-region
          (save-excursion
@@ -678,7 +684,7 @@ broken after a list mark.  JUSTIFY is as for `fill-paragraph'."
               (paragraph-start (concat paragraph-start "\\|" sysml--line-note-item))
               (fill-nobreak-predicate
                (cons #'sysml--line-note-item-mark-p fill-nobreak-predicate)))
-          (fill-comment-paragraph justify))))))
+          (fill-comment-paragraph justify)))))))
 
 (defun sysml--note-opener-p (opener)
   "Return non-nil if the `/*' at OPENER opens a `//*' note.

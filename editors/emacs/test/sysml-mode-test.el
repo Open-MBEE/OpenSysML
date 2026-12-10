@@ -620,6 +620,21 @@ part p;
                     // and  goes   past  the
                     // fill column for sure\n")))))
 
+(ert-deftest sysml-mode-fills-nothing-at-an-empty-line-note-ending-the-buffer ()
+  "An empty `//' note with no newline after it is left as it is."
+  (dolist (mode '(sysml-mode kerml-mode))
+    (dolist (text '("//" "///" "  //" "part p;\n//" "// one two\n//"
+                    "part p; //" "/* c */ //"))
+      (should (equal (sysml-test--filled-in mode text
+                                            (1+ (cl-count ?\n text)) 30)
+                     text))
+      (should (equal (sysml-test--filled-in mode text
+                                            (1+ (cl-count ?\n text)) 30 'full)
+                     text)))
+    ;; The paragraph above it is still filled from its own lines.
+    (should (equal (sysml-test--filled-in mode "// one two three four five six seven\n//" 1 20)
+                   "// one two three\n// four five six\n// seven\n//"))))
+
 (ert-deftest sysml-mode-separates-paragraphs-at-an-empty-trailing-line-note ()
   (dolist (mode '(sysml-mode kerml-mode))
     (dolist (before '("/* c */" "part p;"))
