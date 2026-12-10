@@ -28,9 +28,8 @@ func (m *Model) ClassifiesTypes(types []*symbols.Symbol, target *symbols.Symbol)
 	return m.classifiesTypes(types, target, nil)
 }
 
-// ClassifiesExact reports how target classifies a value that is exactly a typ and of no subtype
-// of it, as a literal is: a target conforming to typ may still hold it only where every type
-// that target or a supertype of it intersects may (KerML 1.1 §8.4.3).
+// ClassifiesExact reports how target classifies a value exactly a typ, as a literal is: a
+// narrower target holds it only where every type it or a supertype intersects may (KerML 1.1 §8.4.3).
 func (m *Model) ClassifiesExact(typ, target *symbols.Symbol) TypeClassification {
 	return m.classifiesExact(typ, target, map[*symbols.Symbol]bool{})
 }
@@ -131,9 +130,8 @@ func (m *Model) classifiesTypes(
 	return verdict
 }
 
-// unionOnlyByKind reports whether a union conforms to target only through the base its kind
-// implies, which a member of another kind is not of: `datatype SA unions A, String` holds an
-// object of the class A, no DataValue (KerML 1.1 §8.4.4.2).
+// unionOnlyByKind reports whether a union conforms to target only through the base its kind implies, which
+// a member of another kind is not of: `datatype SA unions A, String` holds an A, no DataValue (KerML 1.1 §8.4.4.2).
 func (m *Model) unionOnlyByKind(typ, target *symbols.Symbol) bool {
 	if len(m.UnioningTypes(typ)) == 0 || symbols.KeyOf(typ) == symbols.KeyOf(target) || m.IsTopType(target) {
 		return false
