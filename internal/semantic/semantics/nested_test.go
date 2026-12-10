@@ -97,7 +97,9 @@ func TestImplicitSubsettings(t *testing.T) {
 			occurrence trip;
 			snapshot occurrence snap;
 			variant part optional : Wheel;
+			ref port tap;
 		}
+		connection def Hose { end port nozzle; }
 		part atTop;
 	}`
 	m, root := buildModelWithStdlib(t, src)
@@ -111,6 +113,8 @@ func TestImplicitSubsettings(t *testing.T) {
 		{"P::atTop", ""},          // a package is no owner type
 		{"P::vehicle::cargo", "Items::Item::subitems"},
 		{"P::vehicle::fuelIn", "Parts::Part::ownedPorts"},
+		{"P::vehicle::tap", "Parts::Part::ownedPorts"}, // checkPortUsageOwnedPortSpecialization reads no isComposite
+		{"P::Hose::nozzle", "Parts::Part::ownedPorts"},
 		{"P::vehicle::drive::steer", "Actions::Action::subactions"},
 		{"P::vehicle::drive", "Parts::Part::ownedActions"},
 		{"P::vehicle::cruise", "Parts::Part::performedActions"},
@@ -124,7 +128,7 @@ func TestImplicitSubsettings(t *testing.T) {
 		{"P::vehicle::c0", "Items::Item::checkedConstraints"},
 		{"P::vehicle::link", "Items::Item::subparts"},
 		{"P::vehicle::trip", "Occurrences::Occurrence::suboccurrences"},
-		{"P::vehicle::snap", "Occurrences::Occurrence::snapshots"},
+		{"P::vehicle::snap", "Occurrences::Occurrence::snapshots Occurrences::Occurrence::suboccurrences"},
 		{"P::vehicle::optional", ""}, // a variant subsets nothing implicitly
 	}
 	for _, tc := range cases {
@@ -136,7 +140,7 @@ func TestImplicitSubsettings(t *testing.T) {
 			}
 			continue
 		}
-		if len(got) != 1 || symbols.FQNOf(got[0]) != tc.want {
+		if strings.Join(fqns(got), " ") != tc.want {
 			t.Errorf("ImplicitSubsettings(%s) = %v, want [%s]", tc.path, fqns(got), tc.want)
 		}
 	}
@@ -174,15 +178,15 @@ func TestImplicitSubsettingsParameters(t *testing.T) {
 	}
 }
 
-// TestImplicitSubsettingsTimeslice covers the portion rule: a timeslice in an
-// occurrence subsets its `timeSlices`.
+// TestImplicitSubsettingsTimeslice covers the portion rule: a timeslice in an occurrence subsets its
+// `timeSlices`, and its `suboccurrences` as a composite (checkOccurrenceUsageSuboccurrenceSpecialization).
 func TestImplicitSubsettingsTimeslice(t *testing.T) {
 	m, root := buildModelWithStdlib(t, `package P {
 		occurrence def Trip { timeslice occurrence mid; }
 	}`)
 	got := m.ImplicitSubsettings(nestedSym(t, root, "P::Trip::mid"))
-	if len(got) != 1 || symbols.FQNOf(got[0]) != "Occurrences::Occurrence::timeSlices" {
-		t.Fatalf("ImplicitSubsettings(mid) = %v, want [Occurrences::Occurrence::timeSlices]", fqns(got))
+	if want := "Occurrences::Occurrence::timeSlices Occurrences::Occurrence::suboccurrences"; strings.Join(fqns(got), " ") != want {
+		t.Fatalf("ImplicitSubsettings(mid) = %v, want [%s]", fqns(got), want)
 	}
 }
 
@@ -444,7 +448,7 @@ func TestImplicitSubsettingsRequirementConstraints(t *testing.T) {
 			}
 			continue
 		}
-		if len(got) != 1 || symbols.FQNOf(got[0]) != tc.want {
+		if strings.Join(fqns(got), " ") != tc.want {
 			t.Errorf("ImplicitSubsettings(%s) = %v, want [%s]", tc.path, fqns(got), tc.want)
 		}
 	}

@@ -432,7 +432,7 @@ func (m *Model) impliedFeaturesOf(sym *symbols.Symbol) *impliedFeatures {
 			}
 		}
 		if usage, ok := sym.Decl.(*ast.Usage); ok && resolve.ValuationSpecializes(usage) {
-			if dir, _ := ReflectiveDirection(sym); dir == ast.DirNone {
+			if dir, _ := ReflectiveDirection(sym); dir == ast.DirNone && !m.RestatesMetadataBodyFeature(sym) {
 				// checkFeatureValuationSpecialization: the value, then its result.
 				if value, result := m.boundValue(sym); value != nil && result != nil {
 					out.valuation = m.heldChain(sym, []*symbols.Symbol{value, result})

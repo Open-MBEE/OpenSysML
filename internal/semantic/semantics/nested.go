@@ -29,12 +29,12 @@ func (m *Model) ImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbol {
 
 // computeImplicitSubsettings derives ImplicitSubsettings' answer: the library feature of the first
 // rule the usage kind and its owner's kind match, the one ownedPerformanceFQN names beside it,
-// and `subparts` for a view's view.
+// `subparts` for a view's view and `suboccurrences` for a composite portion.
 func (m *Model) computeImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbol {
 	var out []*symbols.Symbol
 	fqn := m.nestedSubsettingFQN(sym)
 	// The rule names the library's feature, whatever a model namespace of its package's name declares.
-	for _, name := range []string{fqn, m.ownedPerformanceFQN(sym, fqn), m.viewSubpartFQN(sym)} {
+	for _, name := range []string{fqn, m.ownedPerformanceFQN(sym, fqn), m.viewSubpartFQN(sym), portionSuboccurrenceFQN(fqn)} {
 		if name == "" {
 			continue
 		}
@@ -43,6 +43,15 @@ func (m *Model) computeImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbo
 		}
 	}
 	return out
+}
+
+// portionSuboccurrenceFQN is `suboccurrences` beside the `timeSlices` or `snapshots` of a composite
+// portion, which neither subsets (SysML 8.3.9 checkOccurrenceUsageSuboccurrenceSpecialization).
+func portionSuboccurrenceFQN(fqn string) string {
+	if fqn == "Occurrences::Occurrence::timeSlices" || fqn == "Occurrences::Occurrence::snapshots" {
+		return "Occurrences::Occurrence::suboccurrences"
+	}
+	return ""
 }
 
 // viewSubpartFQN is `Items::Item::subparts` for a composite view a view owns: a part of
@@ -333,6 +342,11 @@ func familyNestedFQN(u NestedUsage, owner NestedOwner) string {
 	if fqn := familyRoleNestedFQN(u, owner); fqn != "" {
 		return fqn
 	}
+	// checkPortUsageOwnedPortSpecialization reads no isComposite: an end port of a connection
+	// definition is an owned port of that part too.
+	if u.Kind == ast.UsagePort && ownerInPartFamily(owner) {
+		return "Parts::Part::ownedPorts"
+	}
 	if !u.Composite {
 		return ""
 	}
@@ -403,9 +417,6 @@ func familyCompositeNestedFQN(u NestedUsage, owner NestedOwner) string {
 			return "Views::View::subviews"
 		}
 	case ast.UsagePort:
-		if ownerInPartFamily(owner) {
-			return "Parts::Part::ownedPorts"
-		}
 		if ownerInPortFamily(owner) {
 			return "Ports::Port::subports"
 		}

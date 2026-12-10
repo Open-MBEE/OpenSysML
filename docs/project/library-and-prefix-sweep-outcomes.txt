@@ -292,7 +292,7 @@ read	Probe::if1.envelopingShapes	systems	Items::Item::envelopingShapes	empty
 read	Probe::if1.exhibitedStates	systems	Parts::Part::exhibitedStates	empty
 read	Probe::if1.isSolid	systems	Items::Item::isSolid	constant true
 read	Probe::if1.ownedActions	systems	Parts::Part::ownedActions	empty
-read	Probe::if1.ownedPorts	systems	Parts::Part::ownedPorts	empty
+read	Probe::if1.ownedPorts	systems	Parts::Part::ownedPorts	collection(1) [object:Probe::Pt#1]
 read	Probe::if1.ownedStates	systems	Parts::Part::ownedStates	empty
 read	Probe::if1.p1	model	Probe::If1::p1	object:Probe::Pt
 read	Probe::if1.p2	model	Probe::If1::p2	object:Probe::Pt
@@ -739,7 +739,7 @@ read	Probe::p1.ifq.envelopingShapes	systems	Items::Item::envelopingShapes	empty
 read	Probe::p1.ifq.exhibitedStates	systems	Parts::Part::exhibitedStates	empty
 read	Probe::p1.ifq.isSolid	systems	Items::Item::isSolid	constant true
 read	Probe::p1.ifq.ownedActions	systems	Parts::Part::ownedActions	empty
-read	Probe::p1.ifq.ownedPorts	systems	Parts::Part::ownedPorts	empty
+read	Probe::p1.ifq.ownedPorts	systems	Parts::Part::ownedPorts	collection(1) [object:Probe::Pt#1]
 read	Probe::p1.ifq.ownedStates	systems	Parts::Part::ownedStates	empty
 read	Probe::p1.ifq.p1	model	Probe::If1::p1	object:Probe::Pt
 read	Probe::p1.ifq.p2	model	Probe::If1::p2	object:Probe::Pt
@@ -1306,7 +1306,7 @@ read	new Probe::If1().envelopingShapes	systems	Items::Item::envelopingShapes	emp
 read	new Probe::If1().exhibitedStates	systems	Parts::Part::exhibitedStates	empty
 read	new Probe::If1().isSolid	systems	Items::Item::isSolid	constant true
 read	new Probe::If1().ownedActions	systems	Parts::Part::ownedActions	empty
-read	new Probe::If1().ownedPorts	systems	Parts::Part::ownedPorts	empty
+read	new Probe::If1().ownedPorts	systems	Parts::Part::ownedPorts	collection(2) [object:Probe::Pt#1, object:Probe::Pt#2]
 read	new Probe::If1().ownedStates	systems	Parts::Part::ownedStates	empty
 read	new Probe::If1().p1	model	Probe::If1::p1	object:Probe::Pt
 read	new Probe::If1().p2	model	Probe::If1::p2	object:Probe::Pt

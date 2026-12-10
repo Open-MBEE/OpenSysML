@@ -410,6 +410,9 @@ func (m *Model) specializationConstraint(sym, general *symbols.Symbol) string {
 			return "checkInvocationExpressionSpecialization"
 		}
 	}
+	if slices.Contains(m.semanticMetadataBases(sym), general) {
+		return "checkMetadataFeatureSemanticSpecialization"
+	}
 	owner := m.ownerOf(sym)
 	switch {
 	case m.owningEndOf(sym) != nil:

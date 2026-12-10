@@ -6,7 +6,7 @@
     "pilotLibraryElements": 46,
     "elements": {
       "matched": 42,
-      "oursOnly": 35,
+      "oursOnly": 27,
       "pilotOnly": 150,
       "pilotOnlyImplied": 72,
       "typeMismatch": 2

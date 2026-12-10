@@ -17,10 +17,6 @@ var impliedRowDifferences = map[string]struct {
 	generals []string
 	reason   string
 }{
-	"R::OOwner::sn": {[]string{"Occurrences::Occurrence::snapshots"},
-		"one feature of the owner is derived per usage: checkOccurrenceUsageSuboccurrenceSpecialization is not added beside the portion's"},
-	"R::OOwner::ts": {[]string{"Occurrences::Occurrence::timeSlices"},
-		"one feature of the owner is derived per usage: checkOccurrenceUsageSuboccurrenceSpecialization is not added beside the portion's"},
 	"R::ReOwner::sr": {[]string{"Views::Rendering::subrenderings"},
 		"one feature of the owner is derived per usage: checkPartUsageSubpartSpecialization is not added beside the rendering's"},
 	"R::AOwner::pa": {[]string{"Actions::Action::subactions"},
@@ -113,6 +109,12 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 		individual part def I; individual occurrence def J;
 		metadata def tagged :> Metaobjects::SemanticMetadata { :>> baseType = A meta SysML::PartDefinition; }
 		#tagged individual part def TI; #tagged part def TN;
+		action act; part fam { variation action choice { variant act; } }
+		variation part def VD { variant top; }
+		occurrence def Occ { snapshot occurrence shot; }
+		part bs : A[*] :> Parts::parts;
+		metadata def marked :> Metaobjects::SemanticMetadata { :>> baseType = bs meta SysML::Usage; }
+		#marked part m1 : A; part def Host { #marked part m2 : A; }
 	}`)
 	idx := m.resolver.Index()
 	for _, tc := range []struct {
@@ -132,9 +134,17 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 		{"P::O::viaSibling", nil},
 		{"P::O::viaChain", nil},
 		{"P::Act::y", nil},
-		{"P::TI", []string{"Occurrences::Life"}},
-		{"P::TN", nil},
+		{"P::TI", []string{"Occurrences::Life", "P::A"}},
+		{"P::TN", []string{"P::A"}},
 		{"P::I", []string{"Parts::Part", "Occurrences::Life"}},
+		// A bare `variant x;` is a ReferenceUsage of no kind, and its ReferenceSubsetting an ownedSpecialization.
+		{"P::fam::choice::act", []string{"P::fam::choice"}},
+		{"P::VD::top", []string{"P::VD"}},
+		// A composite portion is a suboccurrence too (SysML checkOccurrenceUsageSuboccurrenceSpecialization).
+		{"P::Occ::shot", []string{"Occurrences::Occurrence::snapshots", "Occurrences::Occurrence::suboccurrences"}},
+		// The baseType of semantic metadata is an implied general (KerML checkMetadataFeatureSemanticSpecialization).
+		{"P::m1", []string{"P::bs"}},
+		{"P::Host::m2", []string{"P::bs", "Items::Item::subparts"}},
 		{"P::J", []string{"Occurrences::Life"}},
 	} {
 		sym := auditLibraryBases(t, root, tc.path)
@@ -149,7 +159,8 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 		for _, general := range m.ImplicitGenerals(sym) {
 			if !slices.Contains(m.ImpliedSpecializations(sym), general) && !slices.ContainsFunc(m.DirectSupertypes(sym), func(other *symbols.Symbol) bool {
 				return other != general && m.Conforms(other, general)
-			}) && !slices.ContainsFunc(m.ImpliedSpecializations(sym), func(other *symbols.Symbol) bool { return m.Conforms(other, general) }) {
+			}) && !slices.ContainsFunc(m.ImpliedSpecializations(sym), func(other *symbols.Symbol) bool { return m.Conforms(other, general) }) &&
+				!m.Conforms(m.ReferencedFeature(sym), general) {
 				t.Errorf("%s: %s is left out and no other general reaches it", tc.path, idx.GetFQN(general))
 			}
 		}
