@@ -1077,6 +1077,12 @@ func (m *Model) LiteralConforms(sym, expected *symbols.Symbol) bool {
 }
 
 func (m *Model) conforms(a, b *symbols.Symbol, unioning map[*symbols.Symbol]bool) bool {
+	return m.conformsBySpecializing(a, b) || (a != nil && b != nil &&
+		(m.unionConforms(a, b, unioning) || m.intersectionConforms(a, b, unioning)))
+}
+
+// conformsBySpecializing reports whether a is b or b is a (transitive) supertype of a.
+func (m *Model) conformsBySpecializing(a, b *symbols.Symbol) bool {
 	if a == nil || b == nil {
 		return false
 	}
@@ -1092,7 +1098,7 @@ func (m *Model) conforms(a, b *symbols.Symbol, unioning map[*symbols.Symbol]bool
 			return true
 		}
 	}
-	return m.unionConforms(a, b, unioning) || m.intersectionConforms(a, b, unioning)
+	return false
 }
 
 // IsTopType reports whether b is the library's Base::Anything, which every type
@@ -1127,17 +1133,24 @@ func (m *Model) unionConforms(a, b *symbols.Symbol, unioning map[*symbols.Symbol
 // conforming to b: an intersection's values are values of every type it intersects
 // (KerML 1.1 §8.4.3). composing guards a cycle.
 func (m *Model) intersectionConforms(a, b *symbols.Symbol, composing map[*symbols.Symbol]bool) bool {
+	if composing == nil {
+		composing = make(map[*symbols.Symbol]bool)
+	}
+	return m.intersectsConforming(a, b, composing, map[*symbols.Symbol]bool{})
+}
+
+// intersectsConforming is intersectionConforms over read, the intersections already found
+// to reach no type conforming to b, so one shared by many is read once.
+func (m *Model) intersectsConforming(a, b *symbols.Symbol, composing, read map[*symbols.Symbol]bool) bool {
 	for s := range m.eachSelfAndSupertype(a) {
 		operands := m.IntersectingTypes(s)
-		if len(operands) == 0 || composing[s] {
+		if len(operands) == 0 || composing[s] || read[s] {
 			continue
 		}
-		if composing == nil {
-			composing = make(map[*symbols.Symbol]bool)
-		}
-		composing[s] = true
+		composing[s], read[s] = true, true
 		held := slices.ContainsFunc(operands, func(operand *symbols.Symbol) bool {
-			return m.conforms(operand, b, composing)
+			return m.conformsBySpecializing(operand, b) || m.unionConforms(operand, b, composing) ||
+				m.intersectsConforming(operand, b, composing, read)
 		})
 		delete(composing, s)
 		if held {
