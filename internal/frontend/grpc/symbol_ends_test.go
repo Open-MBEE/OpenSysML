@@ -184,7 +184,8 @@ func TestReadingATransitionEndKeepsTheTypeOfWhatItReferences(t *testing.T) {
 }
 
 // A flow or message stating its payload owns that payload feature beside its ends, so it is a child
-// under an id GetSymbol resolves back to it, named by the payload it redefines (SysML v2 §8.4.12.2).
+// under an id GetSymbol resolves back to it, named by the payload it redefines and listed where it is
+// declared, ahead of the ends (SysML v2 §8.4.12.2).
 func TestFlowListsItsPayloadAmongItsChildren(t *testing.T) {
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, symbolEndsModel)
@@ -200,7 +201,6 @@ func TestFlowListsItsPayloadAmongItsChildren(t *testing.T) {
 			}
 			names = append(names, sym.Name)
 		}
-		slices.Sort(names)
 		if !slices.Equal(names, want) {
 			t.Errorf("%s children = %q, want %q", id, names, want)
 		}
