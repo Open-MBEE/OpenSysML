@@ -295,7 +295,7 @@ func (f *futureFootprints) machineParts(e *StateExecutor, parts []lower.Footprin
 			continue
 		}
 		seen[state] = true
-		for _, trans := range e.graph.Transitions[state] {
+		for _, trans := range e.transitionsFrom(state) {
 			if !(active[state] && timerDue) && f.endsInstant(trans.Trigger, trans.Scope) || f.cannotFire(e, trans) {
 				continue
 			}
@@ -363,7 +363,7 @@ func (f *futureFootprints) doFuture(e *StateExecutor, act *doAction) lower.Footp
 // startedDo is what the do behaviors entering state starts may do at this instant.
 func (f *futureFootprints) startedDo(e *StateExecutor, state *ast.StateNode) lower.Footprint {
 	var future lower.Footprint
-	if behaviors := e.graph.Behaviors[state]; behaviors != nil {
+	if behaviors := e.graph.BehaviorsOf(e.stateID(state)); behaviors != nil {
 		for _, behavior := range behaviors.Do {
 			addFootprint(&future, f.behaviorFuture(e, behavior))
 		}

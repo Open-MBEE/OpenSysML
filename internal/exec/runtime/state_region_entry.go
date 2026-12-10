@@ -79,7 +79,7 @@ func (e *StateExecutor) enterRegions(container *ast.StateNode, entries []*region
 // the way down (entered once, by the first drawn), then its target; unentered regions start as usual.
 func (e *StateExecutor) enterForkBranches(fork *ast.PseudostateNode, plan *lower.ForkPlan, above *lazyEntry) error {
 	targets := plan.Targets()
-	regions := e.graph.CompositeStates[plan.Owner]
+	regions := e.regionsOf(plan.Owner)
 	units := make([]unit, 0, len(regions))
 	shared := lower.Footprint{}
 	for _, state := range above.chain[above.next:] {
@@ -165,7 +165,7 @@ func (e *StateExecutor) enterRegion(w *regionEntry) error {
 	if e.state == StateTerminated {
 		return nil
 	}
-	if w.target == 0 && e.graph.RegionState[e.regionDecl(w.region)] == nil && len(e.graph.StartOf(e.regionDecl(w.region))) > 0 {
+	if w.target == 0 && e.regionState(e.regionDecl(w.region)) == nil && len(e.graph.StartOf(e.regionDecl(w.region))) > 0 {
 		if err := e.unitAhead(choiceEntryOrder, e.startHead(e.regionDecl(w.region), e.stateDecl(w.container))); err != nil {
 			return err
 		}
@@ -196,7 +196,7 @@ func (e *StateExecutor) enterRegion(w *regionEntry) error {
 	if branch, ok := e.branchesTo(nil, deepest)[e.regionDecl(w.region)]; ok {
 		e.setRegionState(e.regionDecl(w.region), branch)
 	}
-	if w.target == 0 && entry == e.graph.RegionState[e.regionDecl(w.region)] && deepest == entry &&
+	if w.target == 0 && entry == e.regionState(e.regionDecl(w.region)) && deepest == entry &&
 		len(e.graph.StartOf(entry)) == 0 {
 		e.activeConfig.defaultComplete[w.region] = true
 	}
@@ -230,7 +230,7 @@ func (e *StateExecutor) regionStart(w *regionEntry) (*ast.StateNode, error) {
 	if w.target != 0 {
 		return e.stateDecl(w.target), nil
 	}
-	if owner := e.graph.RegionState[e.regionDecl(w.region)]; owner != nil {
+	if owner := e.regionState(e.regionDecl(w.region)); owner != nil {
 		return owner, nil
 	}
 	entry, err := e.startIn(e.regionDecl(w.region))
@@ -256,7 +256,7 @@ func (e *StateExecutor) enterLazily(l *lazyEntry, upto int) error {
 			continue
 		}
 		var others []*regionEntry
-		for _, region := range e.graph.CompositeStates[state] {
+		for _, region := range e.regionsOf(state) {
 			if _, onWay := l.branches[e.regionID(region)]; onWay {
 				continue
 			}
