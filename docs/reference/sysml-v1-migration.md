@@ -1185,7 +1185,10 @@ output inlines the library package as it does `SynthesizedName`. Three cases wri
 
 Under `-strict`, which names no OpenSysML library, the marker is a line comment
 (`// applied stereotype «Critical»: level = high`) — not a model element, so no tool draws it —
-and a plain dependency's name alone carries its kind. Documentation (`doc`, v1 Comments) and the
+and a plain dependency's name alone carries its kind. The source element is reported as
+approximated: its finding distinguishes stereotype and tag text retained in a comment from
+an annotation omitted entirely, and identifies any profile URI lost from the structured marker.
+Combining `-strict` with `-portable` does not restore that metadata. Documentation (`doc`, v1 Comments) and the
 `/* not migrated: … */` records of refused elements are comments as before.
 
 An application is written as metadata only when the document defines its stereotype: an

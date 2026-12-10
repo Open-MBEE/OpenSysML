@@ -4882,7 +4882,7 @@ func (m *migration) appliedStereotypes(e *sysmlv1.Element, write bool, kind stri
 			if outsider {
 				profile = s.Namespace
 			}
-			m.appliedStereotype(s.Name, profile, tags)
+			m.appliedStereotype(e, s.Name, profile, tags)
 		}
 		if outsider {
 			if byNamespace[s.Namespace] == nil {
@@ -4891,8 +4891,12 @@ func (m *migration) appliedStereotypes(e *sysmlv1.Element, write bool, kind stri
 			byNamespace[s.Namespace] = append(byNamespace[s.Namespace], "«"+s.Name+"»")
 		}
 	}
-	if kind != "" && !kindMarked && write && !m.strict {
-		m.appliedStereotype(kind, "", nil)
+	if kind != "" && !kindMarked && write {
+		if m.strict {
+			m.strictStereotypeLoss(e, kind, "", nil, false)
+		} else {
+			m.appliedStereotype(e, kind, "", nil)
+		}
 	}
 	// The SysML profile is the standard's, which no document has to define.
 	var standard, foreign []string
@@ -4932,7 +4936,9 @@ func (m *migration) classifyingApplication(e *sysmlv1.Element, s *sysmlv1.Stereo
 		return false
 	}
 	if write && (len(tags) > 0 || !m.strict || s.Name != kind) {
-		m.appliedStereotype(s.Name, "", tags)
+		m.appliedStereotype(e, s.Name, "", tags)
+	} else if write && m.strict {
+		m.strictStereotypeLoss(e, s.Name, "", tags, false)
 	}
 	if len(tags) > 0 {
 		m.downgrade(e, "«"+s.Name+"» "+strings.Join(tags, "; ")+" has no v2 form")
@@ -4966,10 +4972,29 @@ func outsideProfilesNote(outside []string, byNamespace map[string][]string, writ
 	return strings.Join(parts, " and ") + verdict
 }
 
+// strictStereotypeLoss distinguishes a comment's retained text from omitted
+// structured metadata on the source element's existing report entry.
+func (m *migration) strictStereotypeLoss(e *sysmlv1.Element, stereotype, profile string, tags []string, comment bool) {
+	note := "strict mode omits structured AppliedStereotype metadata for «" + stereotype + "»"
+	if comment {
+		note += "; stereotype name retained as comment text"
+		if len(tags) > 0 {
+			note += "; tag text retained in comment: " + strings.Join(tags, "; ")
+		}
+	} else {
+		note += "; stereotype annotation omitted entirely"
+	}
+	if profile != "" {
+		note += "; profile URI omitted: " + profile
+	}
+	m.downgrade(e, note)
+}
+
 // appliedStereotype marks the element whose body is open as having carried
 // stereotype: an AppliedStereotype metadata usage, or a line comment under -strict.
-func (m *migration) appliedStereotype(stereotype, profile string, tags []string) {
+func (m *migration) appliedStereotype(e *sysmlv1.Element, stereotype, profile string, tags []string) {
 	if m.strict {
+		m.strictStereotypeLoss(e, stereotype, profile, tags, true)
 		text := "applied stereotype «" + stereotype + "»"
 		if len(tags) > 0 {
 			text += ": " + strings.Join(tags, "; ")
