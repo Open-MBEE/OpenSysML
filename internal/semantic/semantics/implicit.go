@@ -17,6 +17,7 @@ const (
 	renderingFQN     = "Views::Rendering"
 	concernCheckFQN  = "Requirements::ConcernCheck"
 	linksFQN         = "Links::links"
+	linkObjectsFQN   = "Objects::linkObjects"
 	linkFQN          = "Links::Link"
 	partsFQN         = "Parts::parts"
 	dataValuesFQN    = "Base::dataValues"
@@ -228,7 +229,7 @@ var implicitKerMLFeatureBases = map[string]string{
 	"datatype":    dataValuesFQN,
 	"assoc":       linksFQN,
 	"association": linksFQN,
-	assocStructKw: "Objects::linkObjects",
+	assocStructKw: linkObjectsFQN,
 	"connector":   linksFQN,
 	"binding":     "Links::selfLinks",
 	"bind":        "Links::selfLinks",
@@ -1120,6 +1121,10 @@ func (m *Model) computeImplicitKerMLFeatureBase(sym *symbols.Symbol, usage *ast.
 		fqn, ok = typed, true
 	}
 	if binary, bok := implicitKerMLBinaryFeatureBases[usage.Keyword]; bok && m.declaredEndCount(sym) == 2 {
+		if fqn == linkObjectsFQN {
+			// A binary connector for an association structure is a binary link object (KerML 1.1 §8.4.4.6).
+			binary = "Objects::binaryLinkObjects"
+		}
 		fqn, ok = binary, true
 	}
 	switch {
@@ -1228,13 +1233,14 @@ func (m *Model) computeImplicitUsageBaseFeature(sym *symbols.Symbol) *symbols.Sy
 	return nil
 }
 
-// declaredTypeFeatureBase returns the base feature implied by the kind of the
-// type sym is declared to have, if it declares one that is a KerML type.
+// declaredTypeFeatureBase returns the base feature implied by the kind of the types sym is declared
+// to have, the most specific of them wherever its type stands, if it declares one that is a KerML type.
 func (m *Model) declaredTypeFeatureBase(sym *symbols.Symbol) (string, bool) {
 	// A metadata feature subsets metaobjects whatever its type's kind (KerML 1.1 §8.4).
 	if keywordOf(sym) == "metadata" {
 		return "", false
 	}
+	base, found := "", false
 	for _, rel := range RelationshipsOf(sym) {
 		if rel == nil || rel.Kind != ast.RelTyping {
 			continue
@@ -1243,11 +1249,15 @@ func (m *Model) declaredTypeFeatureBase(sym *symbols.Symbol) (string, bool) {
 		if target == nil || !isKerMLTypeDecl(target) {
 			continue
 		}
-		if fqn, ok := implicitKerMLFeatureBases[keywordOf(target)]; ok {
-			return fqn, true
+		fqn, ok := implicitKerMLFeatureBases[keywordOf(target)]
+		if !ok {
+			continue
+		}
+		if !found || (fqn != base && m.resolver != nil && m.resolver.Index() != nil && m.libraryFeatureReaches(fqn, base)) {
+			base, found = fqn, true
 		}
 	}
-	return "", false
+	return base, found
 }
 
 // keywordOf returns the declaration keyword sym was written with.
