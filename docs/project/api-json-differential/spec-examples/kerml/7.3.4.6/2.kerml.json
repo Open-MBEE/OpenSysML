@@ -2,25 +2,25 @@
   "root": "spec-examples",
   "file": "kerml/7.3.4.6/2.kerml",
   "summary": {
-    "pilotLibraryElements": 0,
+    "pilotLibraryElements": 4,
     "elements": {
       "matched": 17,
-      "oursOnly": 2,
-      "pilotOnly": 0,
-      "pilotOnlyImplied": 0,
+      "oursOnly": 4,
+      "pilotOnly": 2,
+      "pilotOnlyImplied": 2,
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 220,
-      "presentDifferent": 0,
-      "oursMissing": 47,
+      "presentEqual": 199,
+      "presentDifferent": 21,
+      "oursMissing": 51,
       "pilotMissing": 13,
-      "absentBoth": 253,
+      "absentBoth": 249,
       "indeterminate": 10,
       "pilotNondeterministic": 0
     },
     "unkeyedReferences": 29,
-    "extensionProperties": 60,
+    "extensionProperties": 65,
     "duplicateElements": {
       "ours": 0,
       "pilot": 0
@@ -30,8 +30,8 @@
       "pilot": 0
     },
     "unkeyableElements": {
-      "ours": 14,
-      "pilot": 24
+      "ours": 19,
+      "pilot": 31
     }
   },
   "rows": {
@@ -84,9 +84,9 @@
     "Feature.ownedMember": [0,0,0,0,4,0,0],
     "Feature.ownedMembership": [0,0,0,0,4,0,0],
     "Feature.ownedRedefinition": [1,0,0,0,3,0,0],
-    "Feature.ownedRelationship": [4,0,0,0,0,0,0],
-    "Feature.ownedSpecialization": [2,0,0,0,2,0,0],
-    "Feature.ownedSubsetting": [2,0,0,0,2,0,0],
+    "Feature.ownedRelationship": [0,4,0,0,0,0,0],
+    "Feature.ownedSpecialization": [0,2,2,0,0,0,0],
+    "Feature.ownedSubsetting": [0,2,2,0,0,0,0],
     "Feature.ownedTypeFeaturing": [0,0,0,0,4,0,0],
     "Feature.ownedTyping": [0,0,0,0,4,0,0],
     "Feature.ownedUnioning": [0,0,0,0,4,0,0],
@@ -107,7 +107,7 @@
     "FeatureChaining.documentation": [0,0,0,0,5,0,0],
     "FeatureChaining.featureChained": [5,0,0,0,0,0,0],
     "FeatureChaining.isImplied": [5,0,0,0,0,0,0],
-    "FeatureChaining.isImpliedIncluded": [5,0,0,0,0,0,0],
+    "FeatureChaining.isImpliedIncluded": [0,5,0,0,0,0,0],
     "FeatureChaining.isLibraryElement": [5,0,0,0,0,0,0],
     "FeatureChaining.ownedAnnotation": [0,0,0,0,5,0,0],
     "FeatureChaining.ownedElement": [0,0,0,0,5,0,0],
@@ -125,7 +125,7 @@
     "Namespace.declaredShortName": [0,0,0,0,1,0,0],
     "Namespace.documentation": [0,0,0,0,1,0,0],
     "Namespace.importedMembership": [0,0,0,0,1,0,0],
-    "Namespace.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Namespace.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Namespace.isLibraryElement": [1,0,0,0,0,0,0],
     "Namespace.member": [1,0,0,0,0,0,0],
     "Namespace.membership": [1,0,0,0,0,0,0],
@@ -142,7 +142,7 @@
     "OwningMembership.declaredShortName": [0,0,0,0,4,0,0],
     "OwningMembership.documentation": [0,0,0,0,4,0,0],
     "OwningMembership.isImplied": [4,0,0,0,0,0,0],
-    "OwningMembership.isImpliedIncluded": [4,0,0,0,0,0,0],
+    "OwningMembership.isImpliedIncluded": [0,4,0,0,0,0,0],
     "OwningMembership.isLibraryElement": [4,0,0,0,0,0,0],
     "OwningMembership.memberElement": [3,0,0,0,0,1,0],
     "OwningMembership.memberElementId": [3,0,0,0,0,1,0],
@@ -170,7 +170,7 @@
     "Package.documentation": [0,0,0,0,1,0,0],
     "Package.filterCondition": [0,0,0,0,1,0,0],
     "Package.importedMembership": [0,0,0,0,1,0,0],
-    "Package.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Package.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Package.isLibraryElement": [1,0,0,0,0,0,0],
     "Package.member": [0,0,0,0,0,1,0],
     "Package.membership": [1,0,0,0,0,0,0],
@@ -193,7 +193,7 @@
     "Redefinition.documentation": [0,0,0,0,1,0,0],
     "Redefinition.general": [1,0,0,0,0,0,0],
     "Redefinition.isImplied": [1,0,0,0,0,0,0],
-    "Redefinition.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Redefinition.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Redefinition.isLibraryElement": [1,0,0,0,0,0,0],
     "Redefinition.ownedAnnotation": [0,0,0,0,1,0,0],
     "Redefinition.ownedElement": [0,0,0,0,1,0,0],
@@ -219,7 +219,7 @@
     "Subsetting.documentation": [0,0,0,0,1,0,0],
     "Subsetting.general": [1,0,0,0,0,0,0],
     "Subsetting.isImplied": [1,0,0,0,0,0,0],
-    "Subsetting.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Subsetting.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Subsetting.isLibraryElement": [1,0,0,0,0,0,0],
     "Subsetting.ownedAnnotation": [0,0,0,0,1,0,0],
     "Subsetting.ownedElement": [0,0,0,0,1,0,0],

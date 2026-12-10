@@ -3,12 +3,12 @@
   "file": "kerml/7.2.4.3/1.kerml",
   "summary": {
     "oursRefused": true,
-    "pilotLibraryElements": 0,
+    "pilotLibraryElements": 5,
     "elements": {
       "matched": 0,
       "oursOnly": 0,
-      "pilotOnly": 21,
-      "pilotOnlyImplied": 0,
+      "pilotOnly": 28,
+      "pilotOnlyImplied": 7,
       "typeMismatch": 0
     },
     "properties": {

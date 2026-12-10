@@ -3,17 +3,17 @@
   "file": "passes/errors.sysml",
   "summary": {
     "oursColliding": true,
-    "pilotLibraryElements": 0,
+    "pilotLibraryElements": 5,
     "elements": {
       "matched": 4,
       "oursOnly": 0,
-      "pilotOnly": 4,
-      "pilotOnlyImplied": 0,
+      "pilotOnly": 9,
+      "pilotOnlyImplied": 4,
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 38,
-      "presentDifferent": 8,
+      "presentEqual": 34,
+      "presentDifferent": 12,
       "oursMissing": 5,
       "pilotMissing": 5,
       "absentBoth": 41,
@@ -21,7 +21,7 @@
       "pilotNondeterministic": 0
     },
     "unkeyedReferences": 4,
-    "extensionProperties": 21,
+    "extensionProperties": 22,
     "duplicateElements": {
       "ours": 0,
       "pilot": 0
@@ -31,8 +31,8 @@
       "pilot": 2
     },
     "unkeyableElements": {
-      "ours": 4,
-      "pilot": 3
+      "ours": 7,
+      "pilot": 15
     }
   },
   "rows": {
@@ -42,7 +42,7 @@
     "ElementFilterMembership.declaredShortName": [0,0,0,0,1,0,0],
     "ElementFilterMembership.documentation": [0,0,0,0,1,0,0],
     "ElementFilterMembership.isImplied": [1,0,0,0,0,0,0],
-    "ElementFilterMembership.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "ElementFilterMembership.isImpliedIncluded": [0,1,0,0,0,0,0],
     "ElementFilterMembership.isLibraryElement": [1,0,0,0,0,0,0],
     "ElementFilterMembership.memberElement": [0,1,0,0,0,0,0],
     "ElementFilterMembership.memberElementId": [0,1,0,0,0,0,0],
@@ -69,7 +69,7 @@
     "Membership.declaredShortName": [0,0,0,0,1,0,0],
     "Membership.documentation": [0,0,0,0,1,0,0],
     "Membership.isImplied": [1,0,0,0,0,0,0],
-    "Membership.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Membership.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Membership.isLibraryElement": [1,0,0,0,0,0,0],
     "Membership.memberElement": [0,0,1,0,0,0,0],
     "Membership.memberElementId": [0,0,1,0,0,0,0],
@@ -94,7 +94,7 @@
     "Namespace.declaredShortName": [0,0,0,0,1,0,0],
     "Namespace.documentation": [0,0,0,0,1,0,0],
     "Namespace.importedMembership": [0,0,0,0,1,0,0],
-    "Namespace.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "Namespace.isImpliedIncluded": [0,1,0,0,0,0,0],
     "Namespace.isLibraryElement": [1,0,0,0,0,0,0],
     "Namespace.member": [1,0,0,0,0,0,0],
     "Namespace.membership": [1,0,0,0,0,0,0],
@@ -111,7 +111,7 @@
     "OwningMembership.declaredShortName": [0,0,0,0,1,0,0],
     "OwningMembership.documentation": [0,0,0,0,1,0,0],
     "OwningMembership.isImplied": [1,0,0,0,0,0,0],
-    "OwningMembership.isImpliedIncluded": [1,0,0,0,0,0,0],
+    "OwningMembership.isImpliedIncluded": [0,1,0,0,0,0,0],
     "OwningMembership.isLibraryElement": [1,0,0,0,0,0,0],
     "OwningMembership.memberElement": [1,0,0,0,0,0,0],
     "OwningMembership.memberElementId": [1,0,0,0,0,0,0],
