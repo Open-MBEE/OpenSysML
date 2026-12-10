@@ -726,6 +726,8 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		class Sedan; class SUV; class Boat; class Vehicle unions Car, Boat;
 		class Car :> Vehicle unions Sedan, SUV; feature sedan : Sedan; feature boat : Boat;
 		struct Garage { feature v : Vehicle; } struct CarPark { feature c : Car; }
+		datatype SA unions A, String; datatype D1; class CU unions D1, A; feature d1 : D1;
+		struct HSA { feature v : SA; } struct HCU { feature v : CU; }
 		feature ca : CA; feature both : Both; feature flag : Boolean; `
 	diags := func(bind string) (string, []diag.Diagnostic) {
 		src := decls + `feature r = ` + bind + `; }`
@@ -747,7 +749,7 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		`new HUI(ir)`, `new HRI(ir)`, `new HRU(mi)`,
 		`new HUI2(new I())`, `new HUI2(ii)`, `new HA(new I())`, `new HA(ii)`,
 		`new CarPark(sedan)`, `new CarPark(new Sedan())`, `new Garage(sedan)`, `new Garage(new Sedan())`,
-		`new Garage(boat)`,
+		`new Garage(boat)`, `new HSA(new A())`, `new HSA(x)`, `new HSA("s")`, `new HCU(d1)`, `new HCU(new A())`,
 	} {
 		if _, got := diags(bind); len(got) != 0 {
 			t.Errorf("%s: unexpected diagnostics: %+v", bind, got)
@@ -789,6 +791,8 @@ func TestConstructorBindsAUnionMemberToAUnionTypedFeature(t *testing.T) {
 		// A union specializing the union that names it keeps its members, and only those.
 		{`new CarPark(boat)`, `boat`, "c of CarPark is typed by Car; cannot bind a value of type Boat"},
 		{`new CarPark(new Boat())`, `new Boat()`, "c of CarPark is typed by Car; cannot bind a value of type Boat"},
+		// The base a union's kind implies is not asked of a member, which still must be one.
+		{`new HSA(new B())`, `new B()`, "v of HSA is typed by SA; cannot bind a value of type B"},
 		{`new HM(i as Num)`, `i as Num`, "n of HM is typed by MyInt; cannot bind a value of type Num"},
 	} {
 		src, got := diags(c.bind)

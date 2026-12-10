@@ -375,9 +375,9 @@ func (ctx *Context) classifyComposed(
 			undecided = true
 		}
 	}
-	// A composed type is still one of every type it specializes, as of every type it intersects.
+	// A composed type is still one of every type it is declared to specialize, as of every type it intersects.
 	operandsAgain := func() {}
-	for i, operand := range slices.Concat(intersects, ctx.model.semantics.DirectSupertypes(target)) {
+	for i, operand := range slices.Concat(intersects, ctx.model.semantics.DeclaredSupertypes(target)) {
 		if i == len(intersects) {
 			operandsAgain = semantics.ThroughSupertype(reading)
 			defer operandsAgain()

@@ -283,15 +283,18 @@ package Demo {
 	}
 }
 
-// A union specializing the union that names it keeps its members (KerML 1.1 §8.4.3): the
-// specialization restates what the unions already say, and excludes nothing.
-func TestUnionSpecializingTheUnionNamingItKeepsItsMembers(t *testing.T) {
+// A union keeps its members (KerML 1.1 §8.4.3) when it specializes the union naming it, which
+// restates what the unions already say, and whatever base its kind implies.
+func TestUnionKeepsItsMembersUnderItsSupertypes(t *testing.T) {
 	ctx := libraryContextOver(t, `
 package Demo {
 	part def Sedan; part def SUV; part def Boat;
 	part def Vehicle unions Car, Boat;
 	part def Car :> Vehicle unions Sedan, SUV;
 	part def Garage { part v : Vehicle; } part def CarPark { part c : Car; }
+	private import ScalarValues::*;
+	attribute def SA unions Sedan, String; attribute def D1; part def CU unions D1, Sedan;
+	part def HSA { attribute v : SA; }
 	part def PW { part w : Car = s; part g : Vehicle = s; }
 	part s : Sedan = new Sedan();
 }`)
@@ -304,6 +307,10 @@ package Demo {
 		{`new CarPark(s).c istype Sedan`, "true"}, {`new PW().w istype Sedan`, "true"},
 		{`new PW().g istype Sedan`, "true"}, {`new Garage(new Boat()).v istype Boat`, "true"},
 		{`new Boat() @ Car`, "false"}, {`new Boat() as Car`, "[]"},
+		// The base a union's kind implies is not asked of a member.
+		{`new Sedan() @ SA`, "true"}, {`(new Sedan() as SA) istype Sedan`, "true"},
+		{`new HSA(new Sedan()).v istype Sedan`, "true"}, {`new HSA("s").v`, `"s"`},
+		{`new D1() @ CU`, "true"}, {`new Boat() @ SA`, "false"}, {`3 @ CU`, "false"},
 	} {
 		if got, err := evalIn(t, ctx, scope, c.expr); err != nil || FormatValue(got) != c.want {
 			t.Errorf("%s = %s, %v, want %s", c.expr, FormatValue(got), err, c.want)

@@ -40,7 +40,7 @@ func (m *Model) ClassifiesDeclared(target, typ *symbols.Symbol) bool {
 }
 
 // classifiesDeclared answers ClassifiesDeclared clause by clause: any type target unions and
-// every type it intersects or specializes must classify typ; composing holds the targets being
+// every type it intersects or is declared to specialize must classify typ; composing holds the targets being
 // read, as classifiesComposed keeps it.
 func (m *Model) classifiesDeclared(target, typ *symbols.Symbol, composing map[*symbols.Symbol]bool) bool {
 	if target == nil || typ == nil {
@@ -67,7 +67,7 @@ func (m *Model) classifiesDeclared(target, typ *symbols.Symbol, composing map[*s
 		return false
 	}
 	defer ThroughSupertype(composing)()
-	return !slices.ContainsFunc(m.DirectSupertypes(target), fails)
+	return !slices.ContainsFunc(m.DeclaredSupertypes(target), fails)
 }
 
 // classifiesTypes answers ClassifiesTypes; composing holds the composed targets
@@ -144,8 +144,9 @@ func (m *Model) classifiesComposed(
 	if len(differences) > 0 {
 		constraints = append(constraints, classifiesExcept(m.classifiesEach(types, differences, composing)))
 	}
-	// A composed type is still one of every type it specializes (KerML 1.1 §8.4.3).
-	if generals := m.DirectSupertypes(target); len(generals) > 0 {
+	// A composed type is still one of every type it is declared to specialize (KerML 1.1
+	// §8.4.3); the base its kind implies says nothing of the types it composes.
+	if generals := m.DeclaredSupertypes(target); len(generals) > 0 {
 		defer ThroughSupertype(composing)()
 		constraints = append(constraints, classifiesAll(m.classifiesEach(types, generals, composing)))
 	}
