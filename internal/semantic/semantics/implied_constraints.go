@@ -336,10 +336,8 @@ func (m *Model) ImpliedConstraint(rel *symbols.Symbol) (ImpliedConstraint, *symb
 	return ImpliedConstraint{Specification: specificationOf(name), Name: name}, owner, true
 }
 
-// EntailedConstraints returns the constraints rel satisfies beside the one requiring it: a control node's
-// subsetting of the feature of its kind reaches Actions::Action::controls, which checkControlNodeSpecialization
-// asks of it, and a trigger action's subsetting of the accepter is the one
-// checkTransitionUsageTransitionFeatureSpecialization asks of its transition.
+// EntailedConstraints returns the constraints rel satisfies beside the one requiring it:
+// checkControlNodeSpecialization through controls, and the transition's for a trigger's accepter.
 func (m *Model) EntailedConstraints(rel *symbols.Symbol) []ImpliedConstraint {
 	if m == nil || rel == nil || !rel.ImpliedRelationship() || rel.Implicit.Form != symbols.ImplicitImplied || rel.Implicit.Kind != ast.RelSubsets {
 		return nil
