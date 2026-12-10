@@ -522,15 +522,71 @@ part p;
 part p;
 ")))
 
-(ert-deftest sysml-mode-joins-the-note-below-an-empty-line-note-after-a-comment ()
-  (should (equal (with-temp-buffer
-                   (insert "/* c */ // \n        // one two\npart p;\n")
-                   (sysml-mode)
-                   (goto-char (point-min))
-                   (end-of-line)
-                   (fill-paragraph)
-                   (buffer-string))
-                 "/* c */ // one two\npart p;\n")))
+(defun sysml-test--filled-in (mode text line column &optional justify)
+  "Return TEXT in MODE after `fill-paragraph' at the end of LINE.
+`fill-column' is COLUMN and JUSTIFY is the argument of `fill-paragraph'."
+  (with-temp-buffer
+    (insert text)
+    (funcall mode)
+    (setq fill-column column)
+    (goto-char (point-min))
+    (forward-line (1- line))
+    (end-of-line)
+    (fill-paragraph justify)
+    (buffer-substring-no-properties (point-min) (point-max))))
+
+(ert-deftest sysml-mode-justifies-only-the-text-of-a-trailing-comment ()
+  (dolist (mode '(sysml-mode kerml-mode))
+    (should (equal (sysml-test--filled-in
+                    mode
+                    "part 'a b'; /* c d */ // note that is long and goes past the fill column for sure\n"
+                    1 44 'full)
+                   "part 'a b'; /* c d */ // note  that is  long
+                      //  and goes  past the
+                      //  fill   column  for
+                      // sure\n"))
+    (should (equal (sysml-test--filled-in
+                    mode
+                    "part 'a b' : 'c d'; // note that is longer and goes past the fill column for sure\n"
+                    1 44 'full)
+                   "part 'a b' : 'c d'; // note  that is  longer
+                    //  and  goes  past  the
+                    // fill column for sure\n"))
+    (should (equal (sysml-test--filled-in
+                    mode
+                    "part 'a b' : 'c d'; /* one two three fourfourfour five six seven eight nine */\n"
+                    1 44 'full)
+                   "part 'a b' : 'c d'; /* one     two     three
+                     * fourfourfour five six
+                     * seven eight nine */\n"))))
+
+(ert-deftest sysml-mode-separates-paragraphs-at-an-empty-trailing-line-note ()
+  (dolist (mode '(sysml-mode kerml-mode))
+    (dolist (before '("/* c */" "part p;"))
+      (should (equal (sysml-test--filled-in
+                      mode
+                      (concat before " //\n        // one two three four five six seven eight\npart q;\n")
+                      1 30)
+                     (concat before " //
+        // one two three four
+        // five six seven
+        // eight
+part q;\n")))
+      (should (equal (sysml-test--filled-in
+                      mode (concat before " // \n        // one two\npart q;\n") 1 30)
+                     (concat before " // \n        // one two\npart q;\n"))))
+    ;; A line with only `//' does the same.
+    (should (equal (sysml-test--filled-in
+                    mode "//\n// one two three four five six seven eight\npart q;\n" 1 30)
+                   "//\n// one two three four five six\n// seven eight\npart q;\n"))))
+
+(ert-deftest sysml-mode-keeps-a-long-word-on-the-line-of-its-list-mark ()
+  (dolist (mode '(sysml-mode kerml-mode))
+    (dolist (before '("/* c */ " "part p; " ""))
+      (should (equal (sysml-test--filled-in
+                      mode (concat before "// - averyveryveryverylongword next\n") 1 20)
+                     (concat before "// - averyveryveryverylongword\n"
+                             (make-string (length before) ?\s) "//   next\n"))))))
 
 (ert-deftest sysml-mode-hangs-a-list-item-of-a-line-note-after-a-comment ()
   (should (equal (sysml-test--filled

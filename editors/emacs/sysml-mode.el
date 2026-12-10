@@ -504,10 +504,25 @@ it holds, and the list item after it, or from its own prefix."
       (concat (make-string (current-column) ?\s) (sysml--comment-line-prefix)))
      (t (sysml--comment-line-prefix)))))
 
+(defun sysml--justify-filled-lines (text to justify)
+  "Justify the filled lines from TEXT to the marker TO by JUSTIFY.
+TEXT is where the text of a comment begins after its opener.  Its line is
+justified from TEXT on, so that what precedes the comment is left as it is;
+the lines below it are justified after `fill-prefix'."
+  (save-excursion
+    (goto-char text)
+    (let ((prefix fill-prefix)
+          (fill-prefix (buffer-substring (line-beginning-position) text)))
+      (while (progn
+               (justify-current-line justify (>= (line-end-position) to) t)
+               (setq fill-prefix prefix)
+               (and (zerop (forward-line)) (< (point) to)))))))
+
 (defun sysml--fill-block-comment (opener justify)
   "Fill the paragraph at point of the `/* */' comment starting at OPENER.
 JUSTIFY is as for `fill-paragraph'.  Code before the `/*' and a line holding
-only the `/*' or `*/' are left as they are; text keeps its `/*' and `*/'."
+only the `/*' or `*/' are left as they are, also when the text is justified;
+text keeps its `/*' and `*/'."
   (let* ((closer (save-excursion
                    (goto-char opener)
                    (if (forward-comment 1) (point) (point-max))))
@@ -532,10 +547,17 @@ only the `/*' or `*/' are left as they are; text keeps its `/*' and `*/'."
         (narrow-to-region start end)
         (forward-line (if (and (eobp) (bolp)) -1 0))
         (when (zerop (forward-paragraph))
-          (let* ((to (point))
+          (let* ((to (point-marker))
                  (from (max opener (progn (backward-paragraph) (point))))
                  (fill-prefix (sysml--comment-fill-prefix from to opener)))
-            (fill-region-as-paragraph from to justify)))))))
+            (if (not (and justify (= from opener)))
+                (fill-region-as-paragraph from to justify)
+              (fill-region-as-paragraph from to)
+              (goto-char opener)
+              (skip-chars-forward "/*")
+              (skip-chars-forward " \t")
+              (sysml--justify-filled-lines (point) to justify))
+            (set-marker to nil)))))))
 
 (defun sysml--line-note-line-p ()
   "Return non-nil if the line at point has nothing but a `//' note."
@@ -573,48 +595,70 @@ and stops at a list item, as in `sysml--fill-line-notes'."
         (forward-line 0))
       opener)))
 
-(defun sysml--fill-note-after-comment (opener justify)
-  "Fill the `//' note at OPENER, which follows another comment on its line.
-`fill-comment-paragraph' reads the first comment of a line, so the note is
-filled here, from its `//' on: the comment before it is left as it is.  The
-paragraph takes in the notes alone on the lines below with text after the
-same `//' or `///', up to a list item.  JUSTIFY is as for `fill-paragraph'."
+(defun sysml--line-note-item-mark-p ()
+  "Return non-nil if point is in or just after the list mark of a `//' note.
+A line broken there would leave the mark with no text of its item."
+  (let ((opener (nth 8 (syntax-ppss)))
+        (pos (point)))
+    (and opener
+         (save-excursion
+           (goto-char opener)
+           (and (looking-at (concat "//+[ \t]*" sysml--list-mark "[ \t]*"))
+                (<= pos (match-end 0)))))))
+
+(defun sysml--fill-trailing-note (opener justify)
+  "Fill the `//' note at OPENER, which follows code or a comment on its line.
+`fill-comment-paragraph' reads the first comment of a line and justifies
+the whole of it, so the note is filled here, from its `//' on: what precedes
+it is left as it is.  The paragraph takes in the notes alone on the lines
+below with text after the same `//' or `///', up to a list item.  A note with
+no text separates paragraphs as a line with only `//' does: it is left as it
+is and the paragraph of the notes below it is filled.  A line is not broken
+after a list mark.  JUSTIFY is as for `fill-paragraph'."
   (save-excursion
     (goto-char opener)
-    (let* ((note (sysml--line-note-text-regexp opener))
-           (fill-prefix (concat (make-string (current-column) ?\s)
-                                (sysml--comment-line-prefix "//+")))
-           (text (progn (skip-chars-forward "/")
-                        (unless (looking-at-p "[ \t]*$") (skip-chars-forward " \t"))
-                        (point)))
-           (to (progn
-                 (while (and (zerop (forward-line)) (sysml--line-note-line-p)
-                             (looking-at-p note) (not (looking-at-p sysml--line-note-item))))
-                 (skip-chars-backward "\n" text)
-                 (point)))
-           (fill-nobreak-predicate (cons (lambda () (<= (point) text)) fill-nobreak-predicate)))
-      (fill-region-as-paragraph opener to justify nil text))))
+    (skip-chars-forward "/")
+    (if (looking-at-p "[ \t]*$")
+        (when (and (zerop (forward-line)) (sysml--line-note-line-p))
+          (back-to-indentation)
+          (sysml--fill-line-notes (point) justify))
+      (goto-char opener)
+      (let* ((note (sysml--line-note-text-regexp opener))
+             (fill-prefix (concat (make-string (current-column) ?\s)
+                                  (sysml--comment-line-prefix "//+")))
+             (text (progn (skip-chars-forward "/") (skip-chars-forward " \t") (point)))
+             (to (progn
+                   (while (and (zerop (forward-line)) (sysml--line-note-line-p)
+                               (looking-at-p note) (not (looking-at-p sysml--line-note-item))))
+                   (skip-chars-backward "\n" text)
+                   (point-marker)))
+             (fill-nobreak-predicate
+              (append (list (lambda () (<= (point) text)) #'sysml--line-note-item-mark-p)
+                      fill-nobreak-predicate)))
+        (fill-region-as-paragraph opener to nil nil text)
+        (when justify
+          (sysml--justify-filled-lines text to justify))
+        (set-marker to nil)))))
 
 (defun sysml--fill-line-notes (opener justify)
   "Fill the paragraph at point of the `//' note at OPENER and its neighbours.
 Those are the notes alone on the lines around it; `fill-comment-paragraph'
 joins the ones with the same `//' or `///'.  A `//*' note on a neighbouring
-line is not one of them, and a note after another comment on its line is
-filled by `sysml--fill-note-after-comment'.  A list item begins a paragraph,
-and the wrapped lines take the prefix of the paragraph's first note with a
-space after its marker and its list mark blanked.  JUSTIFY is as for
-`fill-paragraph'."
+line is not one of them, and a note after code or another comment on its
+line is filled by `sysml--fill-trailing-note'.  A list item begins a
+paragraph, and the wrapped lines take the prefix of the paragraph's first
+note with a space after its marker and its list mark blanked; a line is not
+broken after a list mark.  JUSTIFY is as for `fill-paragraph'."
   (save-excursion
     (goto-char opener)
     (forward-line 0)
-    (if (not (eql (save-excursion (comment-search-forward (line-end-position) t)) opener))
-        (sysml--fill-note-after-comment opener justify)
+    (if (not (sysml--line-note-line-p))
+        (sysml--fill-trailing-note opener justify)
       (save-restriction
         (narrow-to-region
          (save-excursion
-           (when (sysml--line-note-line-p)
-             (while (and (zerop (forward-line -1)) (sysml--line-note-line-p)))
-             (unless (sysml--line-note-line-p) (forward-line)))
+           (while (and (zerop (forward-line -1)) (sysml--line-note-line-p)))
+           (unless (sysml--line-note-line-p) (forward-line))
            (point))
          (save-excursion
            (while (and (zerop (forward-line)) (sysml--line-note-line-p)))
@@ -624,7 +668,9 @@ space after its marker and its list mark blanked.  JUSTIFY is as for
                              (concat (make-string (current-column) ?\s)
                                      (sysml--comment-line-prefix "//+"))))
               (paragraph-ignore-fill-prefix t)
-              (paragraph-start (concat paragraph-start "\\|" sysml--line-note-item)))
+              (paragraph-start (concat paragraph-start "\\|" sysml--line-note-item))
+              (fill-nobreak-predicate
+               (cons #'sysml--line-note-item-mark-p fill-nobreak-predicate)))
           (fill-comment-paragraph justify))))))
 
 (defun sysml--note-opener-p (opener)

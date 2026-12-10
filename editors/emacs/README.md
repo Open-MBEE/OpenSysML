@@ -212,7 +212,9 @@ hanging indent of the list item), and a `/*` or `*/` on a line of its own stays
 there. `//` notes are filled as notes, where a list item begins a paragraph too,
 and wrapped lines take the note's `//` with a space after it (and the hanging
 indent of the list item), aligned under that `//` when code or a `/* */` comment
-comes before the note on its line. Code is never filled, nor is the body of a `rep` (or of
+comes before the note on its line; a `//` with no text separates paragraphs there as
+on a line of its own. Code is never filled or respaced, also when a prefix argument
+justifies the comment after it, nor is the body of a `rep` (or of
 any `language "..."`), which is text in that language.
 
 On Emacs 31.1 and later, `M-x fill-paragraph` with an active region and
