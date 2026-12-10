@@ -13,6 +13,7 @@ import {
 import {
   CAPABILITY_INFINITY_VALUE,
   CAPABILITY_RATIONAL_VALUES,
+  CAPABILITY_SET_VALUES,
   MalformedValueError,
   MissingCapabilityError,
   ServerInfo,
@@ -265,4 +266,18 @@ test("a non-finite number is sent as the extended Real it is, or refused", () =>
   for (const input of [NaN, [1, NaN], { kind: "real", value: NaN }] as const) {
     assert.throws(() => toValue(input, current), UnsupportedValueError);
   }
+});
+
+test("a set listing `*` as both of its spellings lists it twice", () => {
+  const current = new ServerInfo({
+    version: "v",
+    capabilities: [CAPABILITY_INFINITY_VALUE, CAPABILITY_SET_VALUES],
+    answered: true,
+    origin: "test",
+  });
+  const real = { kind: "real", value: Infinity } as const;
+  assert.ok(valuesEqual(real, { kind: "infinity" }));
+  assert.ok(valuesEqual({ kind: "infinity" }, real));
+  assert.ok(!valuesEqual({ kind: "infinity" }, { kind: "real", value: -Infinity }));
+  assert.throws(() => toValue(new Set([Infinity, real]), current), MalformedValueError);
 });

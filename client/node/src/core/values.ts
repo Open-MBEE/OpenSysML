@@ -1405,7 +1405,7 @@ export function valuesEqual(a: SysMLValue, b: SysMLValue): boolean {
     case "rational":
     case "real":
     case "complex":
-      return numbersEqual(a, b);
+      return isUnbounded(a) ? isUnbounded(b) : numbersEqual(a, b);
     case "boolean":
       return b.kind === "boolean" && a.value === b.value;
     case "string":
@@ -1468,11 +1468,17 @@ export function valuesEqual(a: SysMLValue, b: SysMLValue): boolean {
         a.countUpper === b.countUpper
       );
     case "infinity":
+      return isUnbounded(b);
     case "null":
     case "unset":
     case "absent":
       return b.kind === a.kind;
   }
+}
+
+/** Whether the value is `*`, which the service also reads from a positive-infinite `real`. */
+function isUnbounded(value: SysMLValue): boolean {
+  return value.kind === "infinity" || (value.kind === "real" && value.value === Infinity);
 }
 
 /** The model's absent value: a `null`, or a collection with no members. */
