@@ -81,8 +81,8 @@ func TestRuntimeRobustnessControlSharedDefinition(t *testing.T) {
 	t.Run("a_decision_left_standing_marks_what_is_written_after_its_flow", func(t *testing.T) {
 		testControlSharedDefinition(t, "OuterOne", 2, 2)
 	})
-	t.Run("a_node_of_the_second_performance_ends_the_decision_of_the_first", func(t *testing.T) {
-		testControlSharedDefinition(t, "Outer", 4, 0)
+	t.Run("a_node_of_the_second_performance_leaves_the_decision_of_the_first_standing", func(t *testing.T) {
+		testControlSharedDefinition(t, "Outer", 4, 2)
 	})
 }
 
