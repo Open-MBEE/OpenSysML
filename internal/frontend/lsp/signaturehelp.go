@@ -18,7 +18,7 @@ import (
 // cursor's argument binds active.
 func (s *Server) SignatureHelp(ctx context.Context, params *protocol.SignatureHelpParams) (*protocol.SignatureHelp, error) {
 	name := uriToName(params.TextDocument.URI)
-	doc := s.document(name)
+	doc := s.queried(name)
 	if doc == nil || doc.AST == nil || doc.Scope == nil {
 		return nil, nil
 	}
