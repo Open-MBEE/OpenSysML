@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strings"
 	"testing"
@@ -403,5 +404,35 @@ package P {
 	}
 	if want := strings.Replace(src, "in x : ScalarValues::Integer; x > 1", "in y : ScalarValues::Integer; y > 1", 1); got[name] != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", got[name], want)
+	}
+}
+
+// A bundled library file is not the workspace's to rename in: a position in
+// one is refused as a document the workspace does not hold.
+func TestPrepareRenameRefusesABundledLibraryFile(t *testing.T) {
+	ws := model.NewWorkspace()
+	s := NewServer(ws)
+	got, err := s.PrepareRename(context.Background(), &protocol.PrepareRenameParams{
+		TextDocumentPositionParams: libraryPosition(t, ws, scalarValuesName, "ScalarValue specializes"),
+	})
+	if want := fmt.Sprintf("no document %q", scalarValuesName); err == nil || err.Error() != want {
+		t.Fatalf("PrepareRename in a bundled library file answers %+v, %v; want the error %s", got, err, want)
+	}
+}
+
+// libraryPosition is the position of anchor in the named bundled library file.
+func libraryPosition(t *testing.T, ws *model.Workspace, name, anchor string) protocol.TextDocumentPositionParams {
+	t.Helper()
+	lib := ws.LibraryDocument(name)
+	if lib == nil {
+		t.Fatalf("no bundled %s", name)
+	}
+	offset := strings.Index(string(lib.Content), anchor)
+	if offset < 0 {
+		t.Fatalf("no %q in %s", anchor, name)
+	}
+	return protocol.TextDocumentPositionParams{
+		TextDocument: protocol.TextDocumentIdentifier{URI: libraryURI(name)},
+		Position:     positionsFor(lib.Content).position(offset),
 	}
 }
