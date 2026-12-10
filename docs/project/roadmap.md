@@ -2415,7 +2415,7 @@ has landed:
 
 **The census's own tail is closed by record, and no work follows it**: the 46 rows marked
 *unknown* (49 at the previous refresh, 47 at `v0.13.0`; the denominator is now the 219 constraints
-the 2026-09.1 pin names) stay *unknown*. A row is unknown when no textual model was found that
+the 2026-10 pin names) stay *unknown*. A row is unknown when no textual model was found that
 makes the pilot report the constraint — most are structural constraints on the abstract syntax
 that the notation cannot violate, or ones whose violation is a syntax error in both tools before
 either validator runs — so working a row down adds evidence and no check a modeller can meet. No
