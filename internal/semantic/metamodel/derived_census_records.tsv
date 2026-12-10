@@ -1164,7 +1164,7 @@ Behavior::parameter	spec-examples	143	64	69	10	170	80	90	0	0
 Behavior::step	spec-examples	143	116	17	10	170	170	0	0	0
 BooleanExpression::predicate	spec-examples	75	42	0	33	74	74	0	0	0
 CalculationDefinition::calculation	spec-examples	16	15	0	1	20	0	20	0	0
-CalculationUsage::calculationDefinition	spec-examples	35	17	0	18	37	37	0	0	0
+CalculationUsage::calculationDefinition	spec-examples	35	19	0	16	37	37	0	0	0
 CaseDefinition::actorParameter	spec-examples	8	4	3	1	11	4	7	0	0
 CaseDefinition::objectiveRequirement	spec-examples	8	7	0	1	11	11	0	0	0
 CaseDefinition::subjectParameter	spec-examples	8	7	0	1	11	11	0	0	0
@@ -1241,7 +1241,7 @@ ElementFilterMembership::condition	spec-examples	10	10	0	0	10	10	0	0	0
 EnumerationUsage::enumerationDefinition	spec-examples	7	6	1	0	7	6	0	1	0
 EventOccurrenceUsage::eventOccurrence	spec-examples	78	53	0	25	79	79	0	0	0
 ExhibitStateUsage::exhibitedState	spec-examples	6	3	0	3	6	6	0	0	0
-Expression::function	spec-examples	938	882	0	56	1060	1060	0	0	0
+Expression::function	spec-examples	938	884	0	54	1060	1060	0	0	0
 Expression::isModelLevelEvaluable	spec-examples	938	646	0	292	1060	1060	0	0	0
 Expression::result	spec-examples	938	897	0	41	1060	1060	0	0	0
 Feature::chainingFeature	spec-examples	4147	40	4077	30	9644	705	8939	0	0

@@ -1630,7 +1630,8 @@ is `AB` alone (`2026-09.1`; §8.4.13.10 example 2 `whileTest` and `untilTest`, a
 
 **OpenSysML:** `BooleanEvaluation` with `Calculations::Calculation`, and `AB` with
 `Links::SelfLink`. `CalculationUsage::calculationDefinition` and `Expression::function`, each
-single-valued, are then not derived for the `calc`.
+single-valued, are the first of the ordered types, the `calc`'s own `BooleanEvaluation`, as in the
+pilot.
 
 **Specification:** SysML §8.3.19.3 `checkCalculationUsageSpecialization`: "A CalculationUsage must
 specialize directly or indirectly the CalculationUsage Calculations::calculations from the Systems

@@ -417,7 +417,7 @@ root examples/spec-examples: models 474, skipped 37, matched 12792, unmatched 23
   AttributeUsage::attributeDefinition: equal 55, different 8, symbol-missing 0, symbol-extra 0
   Behavior::step: equal 136, different 7, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 50, different 21, symbol-missing 0, symbol-extra 4
-  CalculationUsage::calculationDefinition: equal 28, different 2, symbol-missing 2, symbol-extra 3
+  CalculationUsage::calculationDefinition: equal 30, different 2, symbol-missing 0, symbol-extra 3
   CaseUsage::caseDefinition: equal 18, different 2, symbol-missing 0, symbol-extra 3
   Classifier::ownedSubclassification: equal 358, different 1, symbol-missing 0, symbol-extra 0
   ConcernUsage::concernDefinition: equal 4, different 2, symbol-missing 0, symbol-extra 0
@@ -445,7 +445,7 @@ root examples/spec-examples: models 474, skipped 37, matched 12792, unmatched 23
   Element::qualifiedName: equal 12773, different 16, symbol-missing 0, symbol-extra 3
   Element::shortName: equal 12773, different 0, symbol-missing 0, symbol-extra 19
   EnumerationUsage::enumerationDefinition: equal 1, different 6, symbol-missing 0, symbol-extra 0
-  Expression::function: equal 906, different 23, symbol-missing 2, symbol-extra 7
+  Expression::function: equal 908, different 23, symbol-missing 0, symbol-extra 7
   Expression::isModelLevelEvaluable: equal 925, different 0, symbol-missing 0, symbol-extra 13
   Feature::direction: equal 4138, different 2, symbol-missing 0, symbol-extra 0
   Feature::featuringType: equal 4134, different 6, symbol-missing 0, symbol-extra 0
