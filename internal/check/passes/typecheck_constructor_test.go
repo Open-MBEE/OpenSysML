@@ -365,6 +365,26 @@ func TestConstructorOfStructBindsItsExpressionFeatures(t *testing.T) {
 	assertOneConstructorDiag(t, src, got, "true", "sc of CS is an expression, typed by BooleanEvaluation; a value of type Boolean cannot bind it")
 	src, got = analyze(`feature es : ES = new ES(1, new M());`)
 	assertOneConstructorDiag(t, src, got, "1", "e of ES is an expression, typed by Evaluation; a value of type Natural cannot bind it")
+	// An expression named is one whatever value it is given.
+	if _, got := analyze(`expr supplied = { 5 }; feature es : ES = new ES(supplied, new M());`); len(got) != 0 {
+		t.Errorf("unexpected diagnostics: %+v", got)
+	}
+	// Nothing bound leaves a required expression without its one evaluation.
+	src, got = analyze(`struct One { bool condition[1]; } feature one : One = new One(null);`)
+	assertOneConstructorDiag(t, src, got, "null", "condition of One: 0 value(s) bound to a feature with multiplicity lower bound 1")
+}
+
+// A `new` of a calculation is exactly of its type: the general one binds no feature typed by the special.
+func TestConstructorExpressionFeatureTakesNoGeneralConstruction(t *testing.T) {
+	const calcs = `calc def BaseCalc { in v : Integer; } calc def SpecialCalc :> BaseCalc;
+		item def Holder { calc c : SpecialCalc; } calc general : BaseCalc; calc special : SpecialCalc; `
+	for _, send := range []string{`new Holder(new SpecialCalc())`, `new Holder(special)`, `new Holder(general)`} {
+		if got := constructorDiags(t, constructorModel(calcs+`send `+send+` to ground;`)); len(got) != 0 {
+			t.Errorf("%s: unexpected diagnostics: %+v", send, got)
+		}
+	}
+	src := constructorModel(calcs + `send new Holder(new BaseCalc()) to ground;`)
+	assertOneConstructorDiag(t, src, constructorDiags(t, src), "new BaseCalc()", "c of Holder is an expression, typed by SpecialCalc; a value of type BaseCalc cannot bind it")
 }
 
 // An object-valued argument must conform to the feature's type, inherited through

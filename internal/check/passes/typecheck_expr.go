@@ -1203,6 +1203,7 @@ func (ec *exprChecker) checkFeatureBinding(scope *symbols.Scope, arg ast.Node, f
 	}
 	if !semantics.IsShapeFeature(feature) {
 		ec.checkExpressionBinding(scope, arg, feature, typ)
+		ec.checkBoundCount(scope, arg, u, feature, typ)
 		return
 	}
 	written, held := ec.argumentElements(scope, arg)
@@ -1226,6 +1227,11 @@ func (ec *exprChecker) checkFeatureBinding(scope *symbols.Scope, arg ast.Node, f
 		}
 		ec.checkObjectBinding(el.Node, heldSpan(el, arg), el.Types, wants, feature, typ)
 	}
+	ec.checkBoundCount(scope, arg, u, feature, typ)
+}
+
+// checkBoundCount reports an argument whose statically known count violates the multiplicity of feature.
+func (ec *exprChecker) checkBoundCount(scope *symbols.Scope, arg ast.Node, u *ast.Usage, feature, typ *symbols.Symbol) {
 	if held, known := ec.heldCount(scope, arg); known {
 		if r, ok := ec.effectiveRange(feature.OwnerScope, usageDecl(u), 0); ok {
 			if msg := r.HeldViolation(held); msg != "" {
@@ -1235,16 +1241,27 @@ func (ec *exprChecker) checkFeatureBinding(scope *symbols.Scope, arg ast.Node, f
 	}
 }
 
+// expressionTypes is what types the expression feature: what it declares or inherits, else what
+// its kind gives it (`BooleanEvaluation` for a `bool`).
+func (ec *exprChecker) expressionTypes(feature *symbols.Symbol) []*symbols.Symbol {
+	types := w8cMostSpecific(ec.model, ec.model.DeclaredFeatureTypes(feature))
+	if len(types) == 0 {
+		for _, general := range ec.model.ImplicitGenerals(feature) {
+			types = append(types, ec.model.DeclaredFeatureTypes(general)...)
+		}
+	}
+	return types
+}
+
 // checkExpressionBinding reports a value bound to feature, an expression (a `calc`, a KerML `bool` or
 // `expr`): what binds one is an evaluation of its type, as an expression named or a `{…}` body is.
 func (ec *exprChecker) checkExpressionBinding(scope *symbols.Scope, arg ast.Node, feature, typ *symbols.Symbol) {
-	wants := w8cMostSpecific(ec.model, ec.model.DeclaredFeatureTypes(feature))
-	if len(wants) == 0 {
-		for _, general := range ec.model.ImplicitGenerals(feature) {
-			wants = append(wants, ec.model.DeclaredFeatureTypes(general)...)
-		}
-	}
+	wants := ec.expressionTypes(feature)
 	gots := ec.argumentTypeSymbols(scope, arg)
+	// An expression named is typed as the one it binds is, whatever value it is given.
+	if named := ec.valueFeature(scope, arg); named != nil && !semantics.IsShapeFeature(named) {
+		gots = ec.expressionTypes(named)
+	}
 	found := typeNames(gots)
 	if len(gots) == 0 {
 		prim := ec.silent().commonElementType(scope, []ast.Node{arg})
@@ -1253,9 +1270,10 @@ func (ec *exprChecker) checkExpressionBinding(scope *symbols.Scope, arg ast.Node
 		}
 		found = prim.String()
 	}
+	_, exact := arg.(*ast.ConstructorExpr)
 	for _, want := range wants {
 		if len(gots) > 0 && slices.ContainsFunc(gots, func(got *symbols.Symbol) bool {
-			return ec.model.Conforms(got, want) || ec.model.Conforms(want, got)
+			return ec.model.Conforms(got, want) || (!exact && ec.model.Conforms(want, got))
 		}) {
 			continue
 		}
