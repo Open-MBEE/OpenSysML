@@ -34,10 +34,27 @@ func (m *Model) ClassifiesTypes(types []*symbols.Symbol, target *symbols.Symbol)
 // subtype where such a supertype does (KerML 1.1 §8.4.3).
 func (m *Model) ClassifiesExact(typ, target *symbols.Symbol) TypeClassification {
 	verdict := m.ClassifiesTypes([]*symbols.Symbol{typ}, target)
-	if verdict == ClassifiesSome && m.holdsExact(typ, target, map[*symbols.Symbol]bool{}) != exactHeld {
+	if verdict == ClassifiesSome && !m.ComposesExact(typ, target) {
 		return ClassifiesNone
 	}
 	return verdict
+}
+
+// ComposesExact reports whether what composes target holds a value exactly a typ, where a
+// type composed of nothing holds what the scalar it specializes does.
+func (m *Model) ComposesExact(typ, target *symbols.Symbol) bool {
+	read := exactRead{model: m, typ: typ, reading: map[*symbols.Symbol]bool{}, answered: map[*symbols.Symbol]exactHolding{}}
+	return read.holds(target) == exactHeld
+}
+
+// IsComposed reports whether typ or a type it specializes unions, intersects or differences types.
+func (m *Model) IsComposed(typ *symbols.Symbol) bool {
+	for general := range m.eachSelfAndSupertype(typ) {
+		if len(m.UnioningTypes(general))+len(m.IntersectingTypes(general))+len(m.DifferencingTypes(general)) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // exactHolding is how a type answers for an exact value while the types composing it are read.
@@ -50,35 +67,99 @@ const (
 	exactReading
 )
 
-// holdsExact answers ClassifiesExact for one type; reading holds the types on the way to it.
-func (m *Model) holdsExact(typ, target *symbols.Symbol, reading map[*symbols.Symbol]bool) exactHolding {
-	switch m.ClassifiesTypes([]*symbols.Symbol{typ}, target) {
-	case ClassifiesNone:
-		return exactRefused
-	case ClassifiesAll:
-		return exactHeld
+// exactRead is one reading of ClassifiesExact for a value exactly a typ.
+type exactRead struct {
+	model *Model
+	typ   *symbols.Symbol
+	// reading holds the types on the way to the one being answered.
+	reading map[*symbols.Symbol]bool
+	// answered holds the answers that met no type being read, so a type shared by many is read once.
+	answered map[*symbols.Symbol]exactHolding
+	// met counts the types met again while being read.
+	met int
+}
+
+// holds answers ClassifiesExact for one type. A supertype's union or difference that comes
+// back to a type being read does not refuse: that type is what is being asked.
+func (r *exactRead) holds(target *symbols.Symbol) exactHolding {
+	if answer, ok := r.answered[target]; ok {
+		return answer
 	}
-	if reading[target] {
+	if r.reading[target] {
+		r.met++
 		return exactReading
 	}
-	reading[target] = true
-	defer delete(reading, target)
-	refuses := func(operand *symbols.Symbol) bool { return m.holdsExact(typ, operand, reading) == exactRefused }
-	holds := func(operand *symbols.Symbol) bool { return m.holdsExact(typ, operand, reading) == exactHeld }
-	composed := false
-	for general := range m.eachSelfAndSupertype(target) {
-		intersects, unions, differences := m.IntersectingTypes(general), m.UnioningTypes(general), m.DifferencingTypes(general)
-		if slices.ContainsFunc(intersects, refuses) ||
-			(len(unions) > 0 && !slices.ContainsFunc(unions, holds)) ||
-			(len(differences) > 0 && !holds(differences[0])) {
-			return exactRefused
-		}
-		composed = composed || len(intersects)+len(unions)+len(differences) > 0
+	met := r.met
+	r.reading[target] = true
+	answer := r.composes(target)
+	delete(r.reading, target)
+	if r.met == met {
+		r.answered[target] = answer
 	}
-	if !composed {
+	return answer
+}
+
+// composes answers holds from what target and its supertypes are composed of.
+func (r *exactRead) composes(target *symbols.Symbol) exactHolding {
+	m := r.model
+	// A scalar the type specializes holds what a feature typed by it does, and refuses the
+	// rest whatever else composes the type.
+	want, got := m.PrimTypeOf(target), m.PrimTypeOf(r.typ)
+	scalar := want != PrimUnknown && got != PrimUnknown
+	widens := scalar && PrimConforms(got, want)
+	switch verdict := m.ClassifiesTypes([]*symbols.Symbol{r.typ}, target); {
+	case verdict == ClassifiesAll:
+		return exactHeld
+	case scalar && !widens, verdict == ClassifiesNone && !widens:
 		return exactRefused
 	}
-	return exactHeld
+	// reading is whether a type target intersects is itself being read, so target cannot answer.
+	composed, reading := false, false
+	for general := range m.eachSelfAndSupertype(target) {
+		intersects, differences := m.IntersectingTypes(general), m.DifferencingTypes(general)
+		for _, operand := range intersects {
+			switch r.holds(operand) {
+			case exactRefused:
+				return exactRefused
+			case exactReading:
+				reading = reading || general == target
+			}
+		}
+		composed = composed || len(intersects) > 0
+		// Of a union's types one must hold the value; of a difference's, the first.
+		for _, operands := range [][]*symbols.Symbol{m.UnioningTypes(general), differences[:min(1, len(differences))]} {
+			if len(operands) == 0 {
+				continue
+			}
+			switch answer := r.oneHolds(operands); {
+			case answer == exactHeld:
+				composed = true
+			case answer == exactRefused || general == target:
+				return exactRefused
+			}
+		}
+	}
+	if reading {
+		return exactReading
+	}
+	if composed || widens {
+		return exactHeld
+	}
+	return exactRefused
+}
+
+// oneHolds answers for types of which one must hold the value.
+func (r *exactRead) oneHolds(operands []*symbols.Symbol) exactHolding {
+	answer := exactRefused
+	for _, operand := range operands {
+		switch r.holds(operand) {
+		case exactHeld:
+			return exactHeld
+		case exactReading:
+			answer = exactReading
+		}
+	}
+	return answer
 }
 
 // Classifies reports whether every value of typ is one of target's.

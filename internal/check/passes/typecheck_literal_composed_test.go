@@ -13,7 +13,10 @@ import (
 // answered before constructor arguments reached inherited features. Each type has eight
 // verdicts: 2.5, 3, "s" and true, each as a feature value and then as a constructor argument;
 // "e" is an error, "w" the bound-feature-types warning and "." no diagnostic. In the develop
-// column "E" is an error develop gave for a value the type holds, which this rule takes.
+// column "E" is an error develop gave for a value the type holds, which this rule takes:
+// 77 rows, all constructor arguments. 16 feature values lose develop's warning, each an
+// intersection whose types all hold the literal; 25 rows develop did not refuse are errors,
+// each a literal nothing composing the type holds (X_Int's 3 failed at evaluation there).
 func TestLiteralBindsAComposedTypeByWhatComposesIt(t *testing.T) {
 	types := []struct{ name, composed, want, develop string }{
 		{"Integer", "", "ee..eeee", "ee..eeee"},
@@ -53,35 +56,54 @@ func TestLiteralBindsAComposedTypeByWhatComposesIt(t *testing.T) {
 		{"U_U_MyInt", "unions U_I_Str, MyInt", "eeeew.ee", "weeewEee"},
 		{"U_U_Real", "unions U_I_Str, Real", "w.w.w.ee", "wEwEwEee"},
 		{"D_I_MyStr", "differences I_MyInt_MyReal, MyStr", "eeeeeeee", "eeeeeeee"},
-		{"D_Real_MyStr", "differences Real, MyStr", "weweeeee", "weweeeee"},
+		{"D_Real_MyStr", "differences Real, MyStr", "w.w.eeee", "wEwEeeee"},
 		{"D_MyInt_MyStr", "differences MyInt, MyStr", "eeeeeeee", "weeeeeee"},
-		{"D_LI_MyStr", "differences I_Int_Real, MyStr", "eeweeeee", "weweeeee"},
-		{"D_Real_I", "differences Real, I_MyInt_MyReal", "weweeeee", "weweeeee"},
-		{"D_U_MyStr", "differences U_I_Str, MyStr", "eeeeweee", "eeeeweee"},
+		{"D_LI_MyStr", "differences I_Int_Real, MyStr", "eew.eeee", "wewEeeee"},
+		{"D_Real_I", "differences Real, I_MyInt_MyReal", "w.w.eeee", "wEwEeeee"},
+		{"D_U_MyStr", "differences U_I_Str, MyStr", "eeeew.ee", "eeeewEee"},
 		{"S_D_I_MyStr", ":> D_I_MyStr", "eeeeeeee", "eeeeeeee"},
 		{"I_U_U", "intersects U_U_MyInt, U_I_Str", "eeeew.ee", "eeeewEee"},
 		{"I_U_U_rev", "intersects U_I_Str, U_U_MyInt", "eeeew.ee", "eeeewEee"},
 		{"I_U_Real", "intersects U_I_Str, Real", "eeeeeeee", "eeeeeeee"},
 		{"I_UR_Real", "intersects U_I_Real, Real", "..w.eeee", "wEwEeeee"},
-		{"I_D_Real", "intersects D_Real_MyStr, Real", ".eweeeee", "weweeeee"},
+		{"I_D_Real", "intersects D_Real_MyStr, Real", "..w.eeee", "wEwEeeee"},
 		{"I_D_MyInt", "intersects D_Real_MyStr, MyInt", "eeeeeeee", "weeeeeee"},
-		{"CA", "unions CB, I_MyInt_MyReal", "eeeeeeee", "eeeeweee"},
-		{"CB", "unions CA, MyStr", "eeeeeeee", "eeeeweee"},
+		{"CA", "unions CB, I_MyInt_MyReal", "eeeew.ee", "eeeewEee"},
+		{"CB", "unions CA, MyStr", "eeeew.ee", "eeeewEee"},
 		{"CC", "intersects CD, MyInt", "eeeeeeee", "eeeeeeee"},
 		{"CD", "intersects CC, MyInt", "eeeeeeee", "eeeeeeee"},
-		{"CE", "unions CF, Real", "w.w.eeee", "wEwEweee"},
-		{"CF", "unions CE, MyStr", "w.w.eeee", "wEwEweee"},
+		{"CE", "unions CF, Real", "w.w.w.ee", "wEwEwEee"},
+		{"CF", "unions CE, MyStr", "w.w.w.ee", "wEwEwEee"},
 		{"CG", "intersects CH, Real", "eeeeeeee", "eeeeeeee"},
-		{"CH", "unions CG, MyStr", "eeeeeeee", "eeeeweee"},
+		{"CH", "unions CG, MyStr", "eeeew.ee", "eeeewEee"},
 		{"CI", "differences CJ, MyStr", "eeeeeeee", "eeeeeeee"},
 		{"CJ", "unions CI, I_MyInt_MyReal", "eeeeeeee", "eeeeeeee"},
-		{"X_Int", ":> Integer unions I_MyInt_MyReal, String", "ee..eeee", "ee..eeee"},
+		{"X_Int", ":> Integer unions I_MyInt_MyReal, String", "eeeeeeee", "ee..eeee"},
 		{"X_Real", ":> Real unions I_MyInt_MyReal, Rational", "..w.eeee", "..w.eeee"},
+		{"I_Nat_Pos", "intersects Natural, Positive", "ee..eeee", "wewEeeee"},
+		{"I_Str_MyStr", "intersects String, MyStr", "eeee..ee", "eeeewEee"},
+		{"I_Bool_MyBool", "intersects Boolean, MyBool", "eeeeee..", "eeeeeewE"},
+		{"I_Rat_MyRat", "intersects Rational, MyRat", "..eeeeee", "wEeeeeee"},
+		{"U_MyStr_Bool", "unions MyStr, Boolean", "eeeew.w.", "eeeewEwE"},
+		{"U_MyInt_MyReal_MyStr", "unions MyInt, MyReal, MyStr", "w.eew.ee", "wEeewEee"},
+		{"U_MyInt_MyStr", "unions MyInt, MyStr", "eeeew.ee", "weeewEee"},
+		{"S_U_MyInt_MyStr", ":> U_MyInt_MyStr unions MyInt, MyStr", "eeeew.ee", "weeewEee"},
+		{"U_D_MyStr", "unions D_Real_MyStr, MyStr", "w.w.w.ee", "wEwEwEee"},
+		{"I_DR_Real", "intersects D_Real_MyStr, Real", "..w.eeee", "wEwEeeee"},
+		{"CO", "unions CP, Integer", "eew.eeee", "wewEeeee"},
+		{"CP", "intersects CO, Real", "eew.eeee", "wewEeeee"},
+		{"CQ", "unions CR, MyStr", "w.w.w.ee", "wEwEwEee"},
+		{"CR", ":> CQ differences Real, MyInt", "w.w.eeee", "wEwEeeee"},
+		{"CS", "unions CT, String", "w.w.w.w.", "wEwEwEwE"},
+		{"CT", ":> CS unions Real, Boolean", "w.w.eew.", "wEwEeewE"},
+		{"X_Real_U", ":> Integer unions Real, String", "ee..eeee", "ee..eeee"},
+		{"I_XRU_Real", "intersects X_Real_U, Real", "ee..eeee", "wewEeeee"},
+		{"X_Int2", ":> Integer unions MyInt, String", "ee..eeee", "ee..eeee"},
 	}
 	literals := []string{"2.5", "3", `"s"`, "true"}
 	var src strings.Builder
 	src.WriteString("package P { private import ScalarValues::*;\n" +
-		"datatype MyInt :> Integer; datatype MyInt2 :> Integer; datatype MyReal :> Real; datatype MyReal2 :> Real; datatype MyStr :> String;\n")
+		"datatype MyInt :> Integer; datatype MyInt2 :> Integer; datatype MyReal :> Real; datatype MyReal2 :> Real; datatype MyStr :> String; datatype MyBool :> Boolean; datatype MyRat :> Rational;\n")
 	for _, typ := range types {
 		if typ.composed != "" {
 			fmt.Fprintf(&src, "datatype %s %s;\n", typ.name, typ.composed)
@@ -124,5 +146,28 @@ func TestLiteralBindsAComposedTypeByWhatComposesIt(t *testing.T) {
 				t.Errorf("%s %s: verdict %d is refused on develop and wanted %c", typ.name, typ.composed, j, typ.want[j])
 			}
 		}
+	}
+}
+
+// TestLiteralReadsATypeSharedByNestedIntersectionsOnce holds that a literal bound to
+// intersections sharing their types at every level reads each type once, not once per path.
+func TestLiteralReadsATypeSharedByNestedIntersectionsOnce(t *testing.T) {
+	var src strings.Builder
+	src.WriteString("package P { private import ScalarValues::*;\n" +
+		"datatype L unions Real, String;\ndatatype T0 intersects L, Real;\ndatatype S0 intersects L, Real;\n")
+	const levels = 12
+	for i := 1; i <= levels; i++ {
+		fmt.Fprintf(&src, "datatype T%[1]d intersects T%[2]d, S%[2]d;\ndatatype S%[1]d intersects T%[2]d, S%[2]d;\n", i, i-1)
+	}
+	fmt.Fprintf(&src, "struct H { feature n : T%[1]d; }\nfeature a : T%[1]d = 2.5;\nfeature b = new H(2.5);\n"+
+		"feature c : T%[1]d = true;\nfeature d = new H(true);\n}\n", levels)
+	var refused []string
+	for _, d := range analyzeAll(t, "shared.kerml", src.String()) {
+		if d.Severity == diag.SeverityError {
+			refused = append(refused, d.Message)
+		}
+	}
+	if len(refused) != 2 || !strings.Contains(refused[0], "Boolean") || !strings.Contains(refused[1], "Boolean") {
+		t.Errorf("got errors %q, want the two Boolean values refused and the two Rational values held", refused)
 	}
 }

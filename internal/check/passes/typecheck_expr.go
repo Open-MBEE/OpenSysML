@@ -1213,6 +1213,10 @@ func (ec *exprChecker) checkFeatureBinding(scope *symbols.Scope, arg ast.Node, f
 		if got := ec.elementPrim(scope, value); want != semantics.PrimUnknown && got != semantics.PrimUnknown {
 			if !bindable(value, got, want) {
 				ec.errorCode(codeConstructorArgument, value.Span(), "%s of %s expects %s, found %s", feature.Name, typ.Name, want, got)
+				continue
+			}
+			if ec.composedScalarsRefuse(wants, value) {
+				ec.errorCode(codeConstructorArgument, value.Span(), "%s of %s is typed by %s; cannot bind a value of type %s", feature.Name, typ.Name, typeNames(wants), got)
 			}
 			continue
 		}
@@ -1310,14 +1314,10 @@ func (ec *exprChecker) holds(want, got *symbols.Symbol, value ast.Node) bool {
 	if _, made := value.(*ast.ConstructorExpr); made {
 		return ec.model.Classifies(want, got)
 	}
-	if ec.model.ClassifiesDeclared(want, got) {
-		return true
+	if value != nil && literalPrimType(value) != semantics.PrimUnknown {
+		return ec.model.ClassifiesExact(got, want) != semantics.ClassifiesNone
 	}
-	if value != nil && literalPrimType(value) != semantics.PrimUnknown &&
-		ec.model.ClassifiesExact(got, want) == semantics.ClassifiesNone {
-		return false
-	}
-	return ec.model.Conforms(want, got)
+	return ec.model.ClassifiesDeclared(want, got) || ec.model.Conforms(want, got)
 }
 
 // checkObjectBinding checks one value a constructor argument binds, typed gots, against wants,

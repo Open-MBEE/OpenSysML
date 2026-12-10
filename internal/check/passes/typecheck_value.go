@@ -57,6 +57,7 @@ func (ec *exprChecker) checkElementConformance(valueScope *symbols.Scope, wants 
 		return
 	}
 	if scalar {
+		ec.checkComposedScalarTarget(wants, value)
 		ec.checkEnumeratedTarget(valueScope, wants, value)
 		return
 	}
@@ -113,6 +114,26 @@ func (ec *exprChecker) checkComputedValue(valueScope *symbols.Scope, wants []*sy
 		return
 	}
 	ec.checkEnumeratedTarget(valueScope, wants, value)
+}
+
+// checkComposedScalarTarget refuses a literal bound to a feature whose scalar types are each
+// also composed of types that do not hold it.
+func (ec *exprChecker) checkComposedScalarTarget(wants []*symbols.Symbol, value ast.Node) {
+	if prim := literalPrimType(value); ec.composedScalarsRefuse(wants, value) {
+		ec.errorCode(codeBindingConnectorTypeConformance, value.Span(), "cannot bind %s value to a feature typed by %s", prim, typeNames(wants))
+	}
+}
+
+// composedScalarsRefuse reports a literal the lattice takes for wants, each of which is
+// composed of types that do not hold it.
+func (ec *exprChecker) composedScalarsRefuse(wants []*symbols.Symbol, value ast.Node) bool {
+	prim := literalPrimType(value)
+	lit := ec.model.ScalarSymbol(prim)
+	return lit != nil && slices.ContainsFunc(wants, func(want *symbols.Symbol) bool {
+		return semantics.PrimConforms(prim, ec.model.PrimTypeOf(want))
+	}) && !slices.ContainsFunc(wants, func(want *symbols.Symbol) bool {
+		return !ec.model.IsComposed(want) || ec.model.ComposesExact(lit, want)
+	})
 }
 
 // checkEnumeratedTarget applies checkEnumeratedValue where the one declared type is an enumeration.
