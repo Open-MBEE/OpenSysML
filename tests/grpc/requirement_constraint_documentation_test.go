@@ -100,3 +100,62 @@ func documentationRefs(t *testing.T, srv *grpc.Service, modelHash, elementID, pr
 	}
 	return ids
 }
+
+// A named constraint asserted in a constraint body is a feature of that constraint:
+// it is addressed by name, and it owns the documentation and features of its body.
+func TestGRPCNestedAssertedConstraintOwnsItsDocumentation(t *testing.T) {
+	srv, err := grpc.NewService(4, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	const model = `package P {
+	constraint outer {
+		assert constraint named {
+			doc /*nested constraint text*/
+			attribute x = 1;
+			x > 0
+		}
+		assert not constraint denied { false }
+	}
+}`
+	parsed, err := srv.ParseFile(ctx, &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: model}, Language: "sysml"})
+	if err != nil || parsed.GetError() != "" {
+		t.Fatalf("ParseFile: %v %s", err, parsed.GetError())
+	}
+	resp, err := srv.Query(ctx, &pb.QueryRequest{ModelHash: parsed.ModelHash, Query: &pb.Query{Select: []string{"owner", "documentation"}}})
+	if err != nil {
+		t.Fatalf("Query: %v", err)
+	}
+	listed := map[string]*pb.QueryResultElement{}
+	for _, element := range resp.Elements {
+		listed[element.Id] = element
+	}
+	const nested = "P::outer::named"
+	if element := listed[nested]; element == nil || element.Properties["owner"] != "P::outer" ||
+		element.Properties["documentation"] != "nested constraint text" {
+		t.Errorf("Query lists %s as %v, want a constraint of P::outer with its documentation", nested, element)
+	}
+	for id, negated := range map[string]bool{nested: false, "P::outer::denied": true} {
+		props, err := srv.GetElementProperties(ctx, &pb.GetElementPropertiesRequest{ModelHash: parsed.ModelHash, ElementId: id, Properties: []string{"isNegated"}})
+		if err != nil || props.GetError() != "" {
+			t.Fatalf("GetElementProperties(%s): %v %s", id, err, props.GetError())
+		}
+		if got := props.GetElement().GetMetaclass(); got != "AssertConstraintUsage" {
+			t.Errorf("%s is a %s, want an AssertConstraintUsage", id, got)
+		}
+		if values := props.GetProperties()[0].GetValues(); len(values) != 1 || values[0].GetBoolValue() != negated {
+			t.Errorf("%s.isNegated = %v, want %v", id, values, negated)
+		}
+	}
+	for id, metaclass := range map[string]string{nested + "::@0": "Documentation", nested + "::x": "AttributeUsage"} {
+		if element := listed[id]; element == nil || element.Type != metaclass || element.Properties["owner"] != nested {
+			t.Errorf("Query lists %s as %v, want a %s owned by %s", id, element, metaclass, nested)
+		}
+	}
+	for _, property := range []string{"documentation", "ownedMember", "ownedElement"} {
+		if refs := documentationRefs(t, srv, parsed.ModelHash, nested, property); !slices.Equal(refs, []string{"P__outer__named___400"}) {
+			t.Errorf("%s.%s names the Documentation elements %v, want [P__outer__named___400]", nested, property, refs)
+		}
+	}
+}

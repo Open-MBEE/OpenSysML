@@ -595,6 +595,8 @@ func (m *Model) kindBaseFQN(sym *symbols.Symbol, isKerML bool) (string, bool) {
 		// RequirementConstraintUsage), so it takes a constraint's base.
 		fqn, ok := implicitUsageBases[ast.UsageConstraint]
 		return fqn, ok
+	case *ast.ConstraintMember:
+		return nestedConstraintBaseFQN(d)
 	// A control node is the action usage of its ControlAction (SysML v2 §8.3.17).
 	case *ast.ForkNode:
 		return forksFQN, true
@@ -679,6 +681,8 @@ func (m *Model) usageBaseFeatureFQN(sym *symbols.Symbol) (string, bool) {
 	case *ast.AssumeMember, *ast.RequireMember:
 		fqn, ok := implicitUsageBases[ast.UsageConstraint]
 		return fqn, ok
+	case *ast.ConstraintMember:
+		return nestedConstraintBaseFQN(d)
 	case *ast.SendStatement:
 		return sendActionsFQN, true
 	case *ast.AssignmentActionNode, *ast.IfActionNode, *ast.WhileLoopActionNode:
@@ -739,6 +743,19 @@ func usageRoleBaseFQN(d *ast.Usage) (string, bool) {
 		return "Requirements::satisfiedRequirementChecks", true
 	}
 	return "", false
+}
+
+// nestedConstraintBaseFQN is the base of a constraint declared by a constraint member,
+// an asserted one taking its check (SysML v2 §8.4 checkAssertConstraintUsageSpecialization).
+func nestedConstraintBaseFQN(d *ast.ConstraintMember) (string, bool) {
+	switch {
+	case !d.IsAssert:
+		fqn, ok := implicitUsageBases[ast.UsageConstraint]
+		return fqn, ok
+	case d.IsNegated:
+		return "Constraints::negatedConstraintChecks", true
+	}
+	return "Constraints::assertedConstraintChecks", true
 }
 
 // isKerMLDoc reports whether sym is declared by a KerML document, as recorded

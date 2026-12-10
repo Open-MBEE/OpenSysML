@@ -249,6 +249,15 @@ func buildBehaviorDecl(scope *Scope, decl ast.Node, vis ast.Visibility, trivia [
 		buildMembers(regionScope, d.States)
 		return true
 	case *ast.ConstraintMember:
+		// `assert constraint c { … }` declares an assert constraint usage that is a
+		// feature of the constraint stating it (SysML v2 §7.20.5, 8.2.2.20.2).
+		if id := (ast.Identification{Name: d.Name}); id.HasName() {
+			child := NewScope(scope, d)
+			defineIdent(scope, id, newSymbol(id, SymbolConstraintUsage, d, vis, child, scope, trivia))
+			scope.AddChild(child)
+			buildMembers(child, d.Body)
+			return true
+		}
 		buildConstraintBodyScope(scope, d, d.Body)
 		return true
 	case *ast.AssumeMember:
