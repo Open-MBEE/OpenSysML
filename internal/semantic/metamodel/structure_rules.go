@@ -6881,7 +6881,7 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 			if !e.completeFeatureTypeInputs(typeSource) {
 				return Value{}, true, false
 			}
-			inherited := e.model.IncludedFeatureTypeSet(typeSource)
+			inherited := e.model.FeatureTypeSet(typeSource)
 			if len(inherited) == 0 {
 				if _, hasBase := e.model.FeatureBaseFQN(typeSource); hasBase &&
 					len(values) == 0 && len(chaining.Values) == 0 {
