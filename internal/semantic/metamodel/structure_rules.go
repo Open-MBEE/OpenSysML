@@ -717,18 +717,7 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 				}
 				return elementValue(ElementOf(function)), true, true
 			}
-			functions, handled, ok := e.structureTypedFeatureTypes(element, "Function", false)
-			if !handled || !ok {
-				return functions, handled, ok
-			}
-			if len(functions.Values) > 1 {
-				// The function instantiated is the expression's own; another types it through a feature it subsets, as a transition's guard.
-				if own, ok := e.instantiationExpressionProperty(element, "instantiatedType"); ok && own.Kind == ElementValue &&
-					e.containsStructureElement(functions.Values, own.Element) {
-					return own, true, true
-				}
-			}
-			function, handled, ok := structurePropertyCardinality(functions.Values, true)
+			function, handled, ok := e.structureTypedFeatureTypes(element, "Function", true)
 			if !handled || !ok || function.Kind != NullValue {
 				return function, handled, ok
 			}
