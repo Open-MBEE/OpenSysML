@@ -254,8 +254,17 @@ function usageOwners(node: RenderNode, nodes: RenderNode[]): UsageStep[] | undef
     return undefined;
   }
   const step: UsageStep = reachedByUsage(holder, nodes)
-    ? { fqn: `${above[0].fqn}::${localName(holder.fqn)}`, feature: isFeature(holder), reached: true }
-    : { fqn: holder.fqn, feature: isFeature(holder) };
+    ? {
+        fqn: `${above[0].fqn}::${localName(holder.fqn)}`,
+        feature: isFeature(holder),
+        visibility: holder.visibility,
+        reached: true,
+      }
+    : {
+        fqn: holder.fqn,
+        feature: isFeature(holder),
+        visibility: holder.visibility,
+      };
   return [step, ...above];
 }
 
@@ -289,7 +298,9 @@ function localName(fqn: string): string {
 /**
  * endpointPath spells a node from owner's scope, chaining through a feature by `.` and
  * into any other namespace by `::` (`tank.fuelOut`; from the document, `Car::tank.fuelOut`);
- * undefined for the owner itself and for a node outside it.
+ * undefined for the owner itself, for a node outside it, and for a path the notation would not
+ * resolve: one chaining to a private or protected name, or starting at a private one the owner
+ * only inherits.
  */
 export function endpointPath(node: RenderNode, owner: RenderOwner, nodes: RenderNode[]): string | undefined {
   const owners = usageOwners(node, nodes);
@@ -297,7 +308,24 @@ export function endpointPath(node: RenderNode, owner: RenderOwner, nodes: Render
   if (!owners || below < 0 || !declaredHere(node)) {
     return undefined;
   }
-  const steps: RenderOwner[] = [{ fqn: node.fqn, feature: false }, ...owners.slice(0, below)].reverse();
+  const steps: UsageStep[] = [
+    {
+      fqn: node.fqn,
+      feature: false,
+      visibility: node.visibility,
+      reached: reachedByUsage(node, nodes),
+    },
+    ...owners.slice(0, below),
+  ].reverse();
+  if (
+    steps.some((step, i) =>
+      i > 0
+        ? step.visibility !== undefined
+        : step.reached && step.visibility === "private",
+    )
+  ) {
+    return undefined;
+  }
   const separatorBefore = (i: number): string => {
     if (i === 0) {
       return "";

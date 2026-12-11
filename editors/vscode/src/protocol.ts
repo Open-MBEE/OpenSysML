@@ -149,6 +149,8 @@ export interface RenderNode {
   fqn?: string;
   /** The requested document declares the node, so every edit reaches it; absent, only a layout does. */
   declaredHere?: boolean;
+  /** `private` or `protected` when the declaration is so; a path from another namespace cannot chain to such a node. */
+  visibility?: Visibility;
   /** True when the request's `include` drew the node rather than the view; a node the view's own content draws is never marked. */
   included?: boolean;
   /** The node's place among the siblings a Rank annotation of the view orders, from 1; absent for a node it does not rank. */
@@ -232,11 +234,15 @@ export interface RenderFrame {
   annotations?: string[];
 }
 
-/** RenderOwner is a namespace declaring a node: its qualified name, and whether it is a feature an end path chains through with `.`. */
+/** RenderOwner is a namespace declaring a node: its qualified name, whether it is a feature an end path chains through with `.`, and its visibility as a node's. */
 export interface RenderOwner {
   fqn: string;
   feature: boolean;
+  visibility?: Visibility;
 }
+
+/** Visibility of a declaration only its own namespace names; a public one has none. */
+export type Visibility = "private" | "protected";
 
 export interface RenderEdge {
   /** The connection's EffectiveID; absent when no element declares the edge. */

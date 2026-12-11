@@ -939,3 +939,129 @@ test("what an inherited owner declares is reached through the usages above it, l
     "where the owner is drawn as declared, its members are written in it",
   );
 });
+
+test("an end the owner's scope cannot name is not offered: paths chain through public members only", () => {
+  const pkg: RenderOwner = { fqn: "P", feature: false };
+  const car: RenderOwner = { fqn: "P::Car", feature: false };
+  const fleet: RenderOwner = { fqn: "P::Fleet", feature: false };
+  const tank: RenderOwner = {
+    fqn: "P::Car::tank",
+    feature: true,
+    visibility: "private",
+  };
+  const engine: RenderOwner = { fqn: "P::Car::engine", feature: true };
+  const aux: RenderOwner = {
+    fqn: "P::Car::aux",
+    feature: true,
+    visibility: "protected",
+  };
+  const node = (
+    id: string,
+    fqn: string,
+    owners: RenderOwner[],
+    more: Partial<RenderNode> = {},
+  ): RenderNode => ({
+    id,
+    kind: "port",
+    name: fqn.split("::").at(-1) as string,
+    type: "",
+    detail: "",
+    fqn,
+    declaredHere: true,
+    notation: "port",
+    owners,
+    ...more,
+  });
+  // `part def Car { private part tank { port out; private port p; } part engine { port in; } protected part aux { port x; } }`
+  const members = (
+    id: string,
+    holder: string,
+    inherited?: boolean,
+  ): RenderNode[] => [
+    node(`${id}t`, tank.fqn, [car, pkg], {
+      notation: "part",
+      parent: holder,
+      visibility: "private",
+      inherited,
+    }),
+    node(`${id}o`, "P::Car::tank::out", [tank, car, pkg], { parent: `${id}t` }),
+    node(`${id}p`, "P::Car::tank::p", [tank, car, pkg], {
+      parent: `${id}t`,
+      visibility: "private",
+    }),
+    node(`${id}e`, engine.fqn, [car, pkg], {
+      notation: "part",
+      parent: holder,
+      inherited,
+    }),
+    node(`${id}i`, "P::Car::engine::in", [engine, car, pkg], {
+      parent: `${id}e`,
+    }),
+    node(`${id}a`, aux.fqn, [car, pkg], {
+      notation: "part",
+      parent: holder,
+      visibility: "protected",
+      inherited,
+    }),
+    node(`${id}x`, "P::Car::aux::x", [aux, car, pkg], { parent: `${id}a` }),
+  ];
+  const drawn = [
+    node("car", car.fqn, [pkg], { notation: "part def" }),
+    ...members("d", "car"),
+    node("c", "P::Fleet::c", [fleet, pkg], { notation: "part" }),
+    ...members("c", "c", true),
+    node("k", "P::Fleet::k", [fleet, pkg]),
+  ];
+  const at = (id: string): RenderNode =>
+    drawn.find((candidate) => candidate.id === id) as RenderNode;
+  const cOwner: RenderOwner = { fqn: "P::Fleet::c", feature: true };
+
+  assert.deepEqual(
+    connectionEnds(at("do"), at("di"), drawn),
+    { owner: car, from: "tank.out", to: "engine.in" },
+    "a path starts at any member its owner declares",
+  );
+  assert.deepEqual(connectionEnds(at("dp"), at("do"), drawn), {
+    owner: { fqn: tank.fqn, feature: true },
+    from: "p",
+    to: "out",
+  });
+  assert.equal(
+    connectionEnds(at("dp"), at("di"), drawn),
+    undefined,
+    "tank.p chains to a private port",
+  );
+  assert.equal(
+    connectionEnds(at("dx"), at("di"), drawn) !== undefined,
+    true,
+    "aux.x starts at aux",
+  );
+
+  assert.deepEqual(
+    connectionEnds(at("cx"), at("ci"), drawn),
+    { owner: cOwner, from: "aux.x", to: "engine.in" },
+    "an inherited protected member is named where it is inherited",
+  );
+  assert.equal(
+    connectionEnds(at("cx"), at("k"), drawn),
+    undefined,
+    "c.aux chains to a protected part",
+  );
+  assert.equal(connectionEnds(at("ci"), at("k"), drawn)?.from, "c.engine.in");
+  assert.equal(
+    connectionEnds(at("co"), at("ci"), drawn),
+    undefined,
+    "a private member is not inherited",
+  );
+
+  const offered = (id: string): string[] =>
+    connectionTargets(at(id), drawn).map((to) => to.id);
+  assert.deepEqual(
+    offered("di").filter((id) => id.startsWith("d")),
+    ["dt", "do", "de", "da", "dx"],
+  );
+  assert.deepEqual(
+    offered("k").filter((id) => id.startsWith("c")),
+    ["c", "ce", "ci"],
+  );
+});

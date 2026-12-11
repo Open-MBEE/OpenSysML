@@ -395,6 +395,9 @@ panel offers now is the palette cut to what is likely:
   inherited is one more step of the path (`a.core.feed`), to any depth, as is what such an owner
   declares itself (`a.core.extra`), and the connection
   is written in the nearest owner the document declares, never in an inherited one.
+- A path names its first member from the owner it is written in and chains only through
+  public ones after it, so an end reached past a `private` or `protected` member is not
+  offered; the rendering says which nodes and owners are hidden (`visibility`).
 - A member's name and type are one prompt (`name : Type`), not two.
 
 Which actions are offered is decided by the rendering's kind, not hardcoded:
