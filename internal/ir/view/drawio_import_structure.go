@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -712,6 +713,9 @@ func drawioStamped(text, stamp string) (kind, name string, ok bool) {
 		for keywords < len(words)-1 && drawioKeyword(words[keywords]) {
 			keywords++
 		}
+		for keywords > 0 && !drawioKindWords()[words[keywords-1]] {
+			keywords-- // `inverse kinematics` starts with a keyword that declares nothing: it is all name
+		}
 		kind = strings.Join(words[:keywords], " ")
 	}
 	kind, name = cmp.Or(kind, stamp), strings.Join(words[keywords:], " ")
@@ -733,6 +737,27 @@ func drawioStamped(text, stamp string) (kind, name string, ok bool) {
 	}
 	return kind, source.UnrestrictedNameText(name), true
 }
+
+// drawioKindWords are the keywords a declaration's kind ends in: the last word of every definition and usage
+// notation of either language, and of the kinds an import adds that are neither. A reserved word that is
+// none (`inverse`, `end`, the `use` of `use case`) declares nothing.
+var drawioKindWords = sync.OnceValue(func() map[string]bool {
+	kinds := []string{"def", "package", "ref", "feature", "return", "perform", "exhibit", "assert", "not", "fork", "join", "merge", "decide", "message", "analysis", "verification"}
+	for kind := range kermlClassifierKinds {
+		kinds = append(kinds, kind)
+	}
+	for kind := ast.DefinitionKind(0); kind.String() != "unknown"; kind++ {
+		kinds = append(kinds, kind.String())
+	}
+	for kind := ast.UsageKind(0); kind.String() != "unknown"; kind++ {
+		kinds = append(kinds, kind.String())
+	}
+	words := map[string]bool{}
+	for _, kind := range kinds {
+		words[kind[strings.LastIndex(kind, " ")+1:]] = true
+	}
+	return words
+})
 
 // drawioKeyword reports whether a word of a label is reserved by either language a drawing is imported into.
 func drawioKeyword(word string) bool {
