@@ -871,3 +871,71 @@ test("an end inherited through an inherited owner is reached through every usage
   });
   assert.equal(new Set(ends).size, ends.length, `each target is spelled apart: ${ends.join("; ")}`);
 });
+
+test("what an inherited owner declares is reached through the usages above it, like what it inherits", () => {
+  const nested: RenderOwner = { fqn: "Nested", feature: false };
+  const assembly: RenderOwner = { fqn: "Nested::Assembly", feature: false };
+  const tank: RenderOwner = { fqn: "Nested::Tank", feature: false };
+  const coreOwner: RenderOwner = { fqn: "Nested::Tank::core", feature: true };
+  const innerOwner: RenderOwner = { fqn: "Nested::Tank::core::inner", feature: true };
+  const node = (
+    id: string,
+    notation: string,
+    fqn: string,
+    owners: RenderOwner[],
+    parent?: string,
+    inherited?: boolean,
+  ): RenderNode => ({
+    id,
+    kind: notation,
+    name: fqn.split("::").at(-1) as string,
+    type: "",
+    detail: "",
+    parent,
+    fqn,
+    declaredHere: true,
+    notation,
+    owners,
+    inherited,
+  });
+  // core is drawn as the server draws `part core : Cartridge { port extra; part inner { port deep; } }` under holder.
+  const core = (id: string, holder: string, inherited?: boolean): RenderNode[] => [
+    node(`${id}c`, "part", coreOwner.fqn, [tank, nested], holder, inherited),
+    node(`${id}x`, "port", "Nested::Tank::core::extra", [coreOwner, tank, nested], `${id}c`),
+    node(`${id}i`, "part", innerOwner.fqn, [coreOwner, tank, nested], `${id}c`),
+    node(`${id}d`, "port", "Nested::Tank::core::inner::deep", [innerOwner, coreOwner, tank, nested], `${id}i`),
+    node(`${id}f`, "port", "Nested::Cartridge::feed", [{ fqn: "Nested::Cartridge", feature: false }, nested], `${id}c`, true),
+  ];
+  const drawn = [
+    node("t", "part def", tank.fqn, [nested]),
+    ...core("t", "t"),
+    node("a", "part", "Nested::Assembly::a", [assembly, nested]),
+    ...core("a", "a", true),
+    node("b", "part", "Nested::Assembly::b", [assembly, nested]),
+    ...core("b", "b", true),
+  ];
+  const at = (id: string): RenderNode => drawn.find((candidate) => candidate.id === id) as RenderNode;
+  const aOwner: RenderOwner = { fqn: "Nested::Assembly::a", feature: true };
+
+  assert.deepEqual(connectionEnds(at("ax"), at("af"), drawn), { owner: aOwner, from: "core.extra", to: "core.feed" });
+  assert.deepEqual(connectionEnds(at("ax"), at("bx"), drawn), {
+    owner: assembly,
+    from: "a.core.extra",
+    to: "b.core.extra",
+  });
+  assert.deepEqual(connectionEnds(at("ad"), at("bd"), drawn), {
+    owner: assembly,
+    from: "a.core.inner.deep",
+    to: "b.core.inner.deep",
+  });
+  assert.deepEqual(connectionEnds(at("ad"), at("ax"), drawn), {
+    owner: aOwner,
+    from: "core.inner.deep",
+    to: "core.extra",
+  });
+  assert.deepEqual(
+    connectionEnds(at("tx"), at("td"), drawn),
+    { owner: coreOwner, from: "extra", to: "inner.deep" },
+    "where the owner is drawn as declared, its members are written in it",
+  );
+});

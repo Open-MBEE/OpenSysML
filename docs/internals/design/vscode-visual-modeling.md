@@ -392,7 +392,8 @@ panel offers now is the palette cut to what is likely:
 - An end drawn under an owner that inherits it (`^out` under `a : Tank`) is spelled through
   that owner (`a.out`), not through the type declaring it, so two usages of one definition
   are wired to each other rather than inside the definition. An owner that is itself
-  inherited is one more step of the path (`a.core.feed`), to any depth, and the connection
+  inherited is one more step of the path (`a.core.feed`), to any depth, as is what such an owner
+  declares itself (`a.core.extra`), and the connection
   is written in the nearest owner the document declares, never in an inherited one.
 - A member's name and type are one prompt (`name : Type`), not two.
 

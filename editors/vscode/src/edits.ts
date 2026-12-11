@@ -223,22 +223,37 @@ interface UsageStep extends RenderOwner {
   reached?: boolean;
 }
 
+/** drawnParent is the node a node is drawn under. */
+function drawnParent(node: RenderNode, nodes: RenderNode[]): RenderNode | undefined {
+  return node.parent === undefined ? undefined : nodes.find((candidate) => candidate.id === node.parent);
+}
+
+/** reachedByUsage reports a node drawn at or below an inherited one: the drawing reaches it through a usage, not where it is declared. */
+function reachedByUsage(node: RenderNode, nodes: RenderNode[]): boolean {
+  if (node.inherited) {
+    return true;
+  }
+  const holder = drawnParent(node, nodes);
+  return holder !== undefined && holder.fqn === node.owners?.[0]?.fqn && reachedByUsage(holder, nodes);
+}
+
 /**
- * usageOwners is ownersOf as the drawing shows the node: one drawn under an owner that inherits it
- * (`^out` under `a : Tank`) is reached through that owner, not through the type declaring it. An
- * owner that is itself inherited (`^core` under `a`) is named below the owner it is drawn under
- * (`…::a::core`), so that the same feature reached through two usages is two owners.
+ * usageOwners is ownersOf as the drawing shows the node: one drawn at or below an owner that
+ * inherits it (`^out` under `a : Tank`) is reached through that owner, not through the type
+ * declaring it. An owner so reached (`^core` under `a`, and what `core` declares below it) is
+ * named below the owner it is drawn under (`…::a::core`), so that the same feature reached
+ * through two usages is two owners.
  */
 function usageOwners(node: RenderNode, nodes: RenderNode[]): UsageStep[] | undefined {
-  if (!node.inherited) {
+  if (!reachedByUsage(node, nodes)) {
     return ownersOf(node);
   }
-  const holder = nodes.find((candidate) => candidate.id === node.parent);
+  const holder = drawnParent(node, nodes);
   const above = holder && usageOwners(holder, nodes);
   if (!holder || !declaredHere(holder) || !above) {
     return undefined;
   }
-  const step: UsageStep = holder.inherited
+  const step: UsageStep = reachedByUsage(holder, nodes)
     ? { fqn: `${above[0].fqn}::${localName(holder.fqn)}`, feature: isFeature(holder), reached: true }
     : { fqn: holder.fqn, feature: isFeature(holder) };
   return [step, ...above];
