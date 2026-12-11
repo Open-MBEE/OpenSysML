@@ -103,7 +103,7 @@ func TestImplicitSubsettings(t *testing.T) {
 			part mounted references wheels;
 		}
 		connection def Hose { end port nozzle; }
-		flow def Fuel { end port supplier; }
+		flow def Fuel { end port supplier; include use case refill : vehicle::Trip; }
 		part def Tank { flow pump : Fuel { port gauge; } }
 		part atTop;
 	}`
@@ -123,6 +123,7 @@ func TestImplicitSubsettings(t *testing.T) {
 		// A flow is an action and no part (SysML 8.3.16.2), so its ports are no owned ports.
 		{"P::Fuel::supplier", ""},
 		{"P::Tank::pump::gauge", ""},
+		{"P::Fuel::refill", "Performances::Performance::enclosedPerformances"}, // nor its include a performed action
 		{"P::vehicle::drive::steer", "Actions::Action::subactions"},
 		{"P::vehicle::drive", "Parts::Part::ownedActions"},
 		{"P::vehicle::cruise", "Parts::Part::performedActions"},

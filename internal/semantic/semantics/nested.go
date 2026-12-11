@@ -373,7 +373,7 @@ func familyRoleNestedFQN(u NestedUsage, owner NestedOwner) string {
 			return "UseCases::UseCase::includedUseCases"
 		}
 		// An include use case usage is a perform action usage (SysML 8.3.25.3).
-		if u.Included && ownerInPartFamily(owner) {
+		if u.Included && ownerInPartFamily(owner) && !ownerIsFlow(owner) {
 			return "Parts::Part::performedActions"
 		}
 	case ast.UsageOccurrence, ast.UsageIndividual:
