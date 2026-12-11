@@ -599,6 +599,9 @@ func TestParseAMessageNamesTheLibraryEventItsGeneralsBodyEventReplaced(t *testin
 			message base of Sig from a to b;
 			message rb :> base { in event occurrence te :>> targetEvent; }
 			message rb2 :> rb { in event occurrence q :>> sourceEvent; }
+			message both of Sig { in event occurrence x; in event occurrence y; }
+			message tb :> both { in event occurrence z :>> targetEvent; }
+			message tb2 :> both { in event occurrence z1; in event occurrence z :>> targetEvent; }
 		}
 		flow def FE :> Flows::Message { in event occurrence s; }
 		message m1 : FE { in event occurrence t :>> sourceEvent; }
@@ -610,6 +613,8 @@ func TestParseAMessageNamesTheLibraryEventItsGeneralsBodyEventReplaced(t *testin
 		"U__Sys__two__y":    {"Flows::Message::sourceEvent", "U::Sys::one::x"},
 		"U__Sys__four__w":   {"Flows::Message::sourceEvent", "U::Sys::two::y"},
 		"U__Sys__rb2__q":    {"Flows::Message::sourceEvent", "U::Sys::rb::te"},
+		"U__Sys__tb__z":     {"Flows::Message::targetEvent", "U::Sys::both::x"},
+		"U__Sys__tb2__z":    {"Flows::Message::targetEvent", "U::Sys::both::y"},
 		"U__m1__t":          {"Flows::Message::sourceEvent", "U::FE::s"},
 		"U__f1__t":          {"Flows::Message::sourceEvent", "U::FE::s"},
 	} {
