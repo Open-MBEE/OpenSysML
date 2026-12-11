@@ -26,6 +26,7 @@ func TestSymbolStructureServesReferencedMembershipEnds(t *testing.T) {
 	requirement r1Chain { assume spec.inner; }
 	requirement r1ChainOther { assume spec.item; }
 	verification vChain { objective obj { verify spec.inner; } }
+	verification vChainBodyNamed { objective obj { verify spec.inner { attribute a; } } }
 	verification v { objective obj { verify r0; } }
 	verification vOwned { objective obj { verify requirement own; } }
 	view def VD { render shared; }
@@ -79,6 +80,7 @@ func TestSymbolStructureServesReferencedMembershipEnds(t *testing.T) {
 		{[]string{"r1Chain"}, "RequirementConstraintMembership", "referencedConstraint", "P::spec::inner"},
 		{[]string{"r1ChainOther"}, "RequirementConstraintMembership", "referencedConstraint", "null"},
 		{[]string{"vChain", "obj"}, "RequirementVerificationMembership", "verifiedRequirement", "P::spec::inner"},
+		{[]string{"vChainBodyNamed", "obj"}, "RequirementVerificationMembership", "verifiedRequirement", "P::spec::inner"},
 		{[]string{"v", "obj"}, "RequirementVerificationMembership", "verifiedRequirement", "P::r0"},
 		{[]string{"vOwned", "obj"}, "RequirementVerificationMembership", "verifiedRequirement", "P::vOwned::obj::own"},
 		{[]string{"VD"}, "ViewRenderingMembership", "referencedRendering", "P::shared"},
