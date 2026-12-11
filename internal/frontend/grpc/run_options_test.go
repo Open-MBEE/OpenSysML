@@ -10,6 +10,7 @@ import (
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 )
 
 const timedActionModel = `
@@ -256,7 +257,7 @@ func TestRunAnalysisToolDryRunPreviewsTheToolCall(t *testing.T) {
 	demo := filepath.Join("..", "..", "..", "examples", "external-tool-demo")
 	// The manifest directory must be the test's own: the registry refuses one
 	// writable by others, which a checkout may be.
-	tools := t.TempDir()
+	tools := privatedir.New(t)
 	for _, name := range []string{"thermal.json", "thermal.py"} {
 		data, err := os.ReadFile(filepath.Join(demo, "tools", name))
 		if err != nil {

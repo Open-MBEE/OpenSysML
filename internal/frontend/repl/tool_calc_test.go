@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 )
 
 // toolCalcBinary builds the tool stand-in of the analysis package's tests once per
@@ -40,7 +41,7 @@ package thermo {
 // toolCalcManifest writes a manifest naming Thermo and returns its directory.
 func toolCalcManifest(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	entry := `{"kind":"tool","toolName":"Thermo","version":"1.0.0",` +
 		`"executable":` + strconv.Quote(toolCalcBinary(t)) + `,` +
 		`"variables":["mass","power","warn","Tmax"]}`
@@ -68,7 +69,7 @@ func TestToolCalcAtThePrompt(t *testing.T) {
 // Without a manifest the same %calc fails as not registered, never evaluating a body.
 func TestToolCalcUnregisteredAtThePrompt(t *testing.T) {
 	s := loadSource(t, toolCalcModel)
-	t.Setenv(analysis.ToolsEnv, t.TempDir())
+	t.Setenv(analysis.ToolsEnv, privatedir.New(t))
 	engines, err := analysis.DefaultFromEnv()
 	if err != nil {
 		t.Fatalf("DefaultFromEnv: %v", err)
