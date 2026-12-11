@@ -140,7 +140,7 @@ func (s *Server) scanFolder(folder string, budget int) {
 // installed projects that the project at or above folder uses, each once; the
 // dependency sources are recorded against folder so they can be dropped with it.
 func (s *Server) walkWorkspace(folder string, budget int) (paths, unlisted []string) {
-	paths, unlisted = walkFolder(folder, budget, nil)
+	paths, unlisted = walkFolder(s.sessionCtx, folder, budget, nil)
 	seen := make(map[string]bool, len(paths))
 	for _, path := range paths {
 		seen[path] = true
@@ -153,7 +153,7 @@ func (s *Server) walkWorkspace(folder string, budget int) (paths, unlisted []str
 		} else {
 			// A project nested in an installed one is a project of its own,
 			// read through its own installation.
-			more, failed = walkFolder(used.Dir, -1, project.IsProjectDir)
+			more, failed = walkFolder(s.sessionCtx, used.Dir, -1, project.IsProjectDir)
 		}
 		unlisted = append(unlisted, failed...)
 		for _, path := range more {
@@ -236,6 +236,10 @@ func (s *Server) reloadDependencies(ctx context.Context) {
 		for _, path := range paths {
 			walked[path] = true
 		}
+		if s.sessionCtx.Err() != nil {
+			// A walk cut short has not seen what is still there.
+			return
+		}
 		s.loadFilesFromDisk(paths)
 		for name := range before {
 			if !walked[name] && !s.ws.IsOpen(name) {
@@ -294,11 +298,14 @@ func projectOrDir(name string) string {
 // vendored directories, unreadable entries and files too large to serve. It also
 // lists the directories it could not enumerate, whose sources it cannot vouch for.
 // A directory below folder that stop admits, when stop is given, is not entered.
-func walkFolder(folder string, budget int, stop func(dir string) bool) (paths, unlisted []string) {
+func walkFolder(ctx context.Context, folder string, budget int, stop func(dir string) bool) (paths, unlisted []string) {
 	if folder == "" {
 		return nil, nil
 	}
 	_ = filepath.WalkDir(folder, func(path string, d fs.DirEntry, err error) error {
+		if ctx.Err() != nil {
+			return fs.SkipAll
+		}
 		if err != nil {
 			if d != nil && d.IsDir() {
 				unlisted = append(unlisted, path)
@@ -355,6 +362,10 @@ func (s *Server) Rescan(ctx context.Context) {
 					changed = append(changed, path)
 				}
 			}
+		}
+		if s.sessionCtx.Err() != nil {
+			// A walk cut short has not seen what is still there.
+			return
 		}
 		s.loadFilesFromDisk(changed)
 		for _, name := range s.ws.DocumentNames() {
@@ -415,11 +426,15 @@ func underFolders(name string, folders []string) bool {
 func (s *Server) loadFilesFromDisk(paths []string) {
 	inputs := make([]model.Input, 0, len(paths))
 	for _, path := range paths {
+		if s.sessionCtx.Err() != nil {
+			// The session is over: nobody is left to index for.
+			return
+		}
 		if content, ok := s.readFromDisk(path); ok {
 			inputs = append(inputs, model.Input{Name: path, Content: content})
 		}
 	}
-	s.ws.SetOnDiskAll(inputs)
+	s.ws.SetOnDiskAll(s.sessionCtx, inputs)
 }
 
 // skipDir reports whether a directory holds no model sources worth indexing.
