@@ -377,21 +377,36 @@ func monteCarloFeature(e *sysmlv1.Element) string {
 // resource, or a document root with a library name that sits beside the
 // user's Model.
 func (m *migration) isLibrary(e *sysmlv1.Element) bool {
-	for cur := e; cur != nil; cur = cur.Parent {
+	if m.libraries == nil {
+		m.libraries = map[*sysmlv1.Element]bool{}
+	}
+	library := false
+	cur := e
+	for ; cur != nil; cur = cur.Parent {
+		if cached, ok := m.libraries[cur]; ok {
+			library = cached
+			break
+		}
 		if cur.Type == "Profile" {
 			if !m.userProfile(cur) {
-				return true
+				library = true
+				break
 			}
 			continue
 		}
-		if has(cur, "ModelLibrary", "modelLibrary", "auxiliaryResource") {
-			return true
-		}
-		if cur.Parent == nil && cur.Type != "Model" && libraryRoots[cur.Name] && m.besideUserModel(cur) {
-			return true
+		if has(cur, "ModelLibrary", "modelLibrary", "auxiliaryResource") ||
+			cur.Parent == nil && cur.Type != "Model" && libraryRoots[cur.Name] && m.besideUserModel(cur) {
+			library = true
+			break
 		}
 	}
-	return false
+	for node := e; node != cur; node = node.Parent {
+		m.libraries[node] = library
+	}
+	if cur != nil {
+		m.libraries[cur] = library
+	}
+	return library
 }
 
 // besideUserModel reports whether another root of root's document is a Model
