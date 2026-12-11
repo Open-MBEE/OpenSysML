@@ -15,7 +15,7 @@ executors:
       # The -node variant of the same image: the WebAssembly gate runs the wasm
       # binaries under Node, and an absent runtime would make it skip.
       # It carries Node LTS, 24 or later, which the gate needs.
-      - image: cimg/go:1.27.4-node
+      - image: cimg/go:1.27.5-node
     resource_class: medium
 
   python-executor:
@@ -142,11 +142,11 @@ commands:
     parameters:
       version:
         type: string
-        default: "1.27.4"
+        default: "1.27.5"
       sha256:
         type: string
         description: SHA-256 of go<version>.linux-amd64.tar.gz, from https://go.dev/dl/?mode=json&include=all
-        default: "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840"
+        default: "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91"
     steps:
       # The cache is restored as the container's user, so the directory is
       # theirs before it is restored into.
@@ -1321,7 +1321,7 @@ jobs:
   # SonarCloud analysis. The `SonarCloud` context supplies SONAR_TOKEN.
   scan:
     docker:
-      - image: cimg/go:1.27.4
+      - image: cimg/go:1.27.5
     # The Go sensor holds a whole directory's parse in memory; internal/exec/runtime
     # (168 files) overflows the default heap. The 8 GB container, the largest
     # class in the plan, carries: 4.8 GB analysis heap + Node capped at 1 GB

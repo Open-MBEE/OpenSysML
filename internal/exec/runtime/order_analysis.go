@@ -179,30 +179,30 @@ func (ctx *Context) analyzeOrderGraph(graph *lower.ActionGraph, analysis *bodyOr
 	if graph == nil {
 		return
 	}
-	if len(graph.Connections) > 0 || len(graph.DataFlows) > 0 || len(graph.Accepts) > 0 {
+	if len(graph.Connections) > 0 || graph.Waits() {
 		analysis.effects = true
 	}
-	for _, id := range graph.NodeIDs() {
+	ids := graph.NodeIDs()
+	for _, id := range ids {
+		if len(graph.FlowsOf(id)) > 0 {
+			analysis.effects = true
+		}
 		node := graph.DeclOf(id)
 		if usage, ok := node.(*ast.Usage); ok {
 			if _, performs := nestedInvocation(usage); performs || connectsPins(graph, usage) {
 				analysis.effects = true
 			}
 		}
-	}
-	for _, order := range graph.StatementOrders {
-		if order != nil && order.Reorders(false) {
+		if order := graph.StatementOrderOf(id); order != nil && order.Reorders(false) {
 			analysis.reorders = true
 		}
-	}
-	for _, stmts := range graph.Bodies {
-		ctx.analyzeOrderStatements(stmts, analysis)
+		ctx.analyzeOrderStatements(graph.BodyOf(id), analysis)
 	}
 	for _, attribute := range graph.Attributes {
 		ctx.analyzeOrderExpression(attribute.Value, attribute.Scope, analysis)
 	}
-	for _, features := range graph.Features {
-		for _, feature := range features {
+	for _, id := range ids {
+		for _, feature := range graph.FeaturesOf(id) {
 			ctx.analyzeOrderExpression(feature.Value, feature.Scope, analysis)
 		}
 	}
@@ -212,11 +212,13 @@ func (ctx *Context) analyzeOrderGraph(graph *lower.ActionGraph, analysis *bodyOr
 			ctx.analyzeOrderExpression(binding.OtherChain.Base, binding.Scope, analysis)
 		}
 	}
-	for _, accept := range graph.Accepts {
-		ctx.analyzeOrderExpression(accept.Trigger, accept.Scope, analysis)
+	for _, id := range ids {
+		if accept, accepts := graph.AcceptOf(id); accepts {
+			ctx.analyzeOrderExpression(accept.Trigger, accept.Scope, analysis)
+		}
 	}
-	for _, subflow := range graph.Subflows {
-		if subflow != nil {
+	for _, id := range ids {
+		if subflow := graph.SubflowOf(id); subflow != nil {
 			ctx.analyzeOrderGraph(subflow.Graph, analysis)
 		}
 	}

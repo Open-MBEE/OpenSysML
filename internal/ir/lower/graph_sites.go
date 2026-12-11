@@ -130,7 +130,7 @@ func (g *ActionGraph) SiteOf(id program.NodeID) (Site, bool) {
 
 // VertexSite is the site of the state, pseudostate or terminate action ref names.
 func (g *StateGraph) VertexSite(ref program.VertexRef) (Site, bool) {
-	return siteOf(g.vertexDecl(ref))
+	return siteOf(g.VertexDecl(ref))
 }
 
 // RegionSite is the site of the region behind id, false for none.
