@@ -1,6 +1,7 @@
 // The opensysml/importDiagram requests the commands send and how an answer is reported: what the import
 // left alone, why it was refused, and what was imported. No VS Code here, so it is unit-tested.
 import { validName } from "./edits";
+import reserved from "./reserved.json";
 import type { ImportDiagramParams, ImportDiagramResult } from "./protocol";
 
 /** The setting that says where an imported draw.io layout is written. */
@@ -40,10 +41,27 @@ export function authoringParams(uri: string, path: string, into: ImportInto, vie
 /** The view a seeded model declares for a draw.io page to draw into. */
 export const SEED_VIEW = "structure";
 
-/** seedName is the package name a model file suggests: its base name when that is a name, else nothing. */
+/** reservedIn is the words the language of a model file reserves: a name spelled as one must be quoted. */
+function reservedIn(file: string): readonly string[] {
+  return /\.kerml$/i.test(file) ? reserved.kerml : reserved.sysml;
+}
+
+/**
+ * seedName is the package name a model file suggests: its base name when that is a name, quoted when its
+ * language reserves the word, else nothing.
+ */
 export function seedName(file: string): string {
   const stem = file.replace(/\.[^.]*$/, "");
-  return validName(stem) === undefined ? stem : "";
+  if (validName(stem) !== undefined) {
+    return "";
+  }
+  return reservedIn(file).includes(stem) ? `'${stem}'` : stem;
+}
+
+/** validSeedName says why a name cannot be the package a model file is seeded with, or nothing when it can. */
+export function validSeedName(file: string): (name: string) => string | undefined {
+  const words = reservedIn(file);
+  return (name) => validName(name) ?? (words.includes(name.trim()) ? `"${name.trim()}" is a reserved word; write '${name.trim()}' to use it as a name.` : undefined);
 }
 
 /**
@@ -56,6 +74,75 @@ export function seedModel(name: string): string {
 
 export function seededView(name: string): string {
   return `${name}::${SEED_VIEW}`;
+}
+
+/** What an empty document was seeded with, the text that replaced, and whether the document was saved then. */
+export interface Seed {
+  text: string;
+  replaced: string;
+  saved: boolean;
+}
+
+/** The document an import writes into and the prompts it asks the user, as the import drives them. */
+export interface DrawingHost {
+  /** The document's file name. */
+  file: string;
+  /** The views of the document that can be drawn; undefined when they could not be listed. */
+  views(): Promise<{ value: string; label: string }[] | undefined>;
+  /** The view the user picks among several, by its value; undefined when they pick none. */
+  pickView(views: { value: string; label: string }[]): Promise<string | undefined>;
+  /** The package name the user gives; undefined when they give none. */
+  namePackage(suggested: string, valid: (name: string) => string | undefined): Promise<string | undefined>;
+  text(): string;
+  /** Whether the document holds changes that are not saved. */
+  dirty(): boolean;
+  /** Replaces the document's whole text; false when the edit was not applied. */
+  replace(text: string): Promise<boolean>;
+  save(): Promise<boolean>;
+}
+
+/**
+ * drawnView is the view a page that records none is drawn into: the document's one drawable view, the user's pick
+ * among several, or the view of the package an empty document is seeded with. Undefined when there is none, and
+ * "cancelled" when the user left the prompt that asks.
+ */
+export async function drawnView(host: DrawingHost): Promise<{ view: string; seed?: Seed } | "cancelled" | undefined> {
+  const views = await host.views();
+  if (views === undefined) {
+    return undefined;
+  }
+  if (views.length === 1) {
+    return { view: views[0].value };
+  }
+  if (views.length > 1) {
+    const picked = await host.pickView(views);
+    return picked === undefined ? "cancelled" : { view: picked };
+  }
+  if (host.text().trim() !== "") {
+    return undefined;
+  }
+  const name = (await host.namePackage(seedName(host.file), validSeedName(host.file)))?.trim();
+  if (name === undefined) {
+    return "cancelled";
+  }
+  // Text typed while the prompt was open is not the seed's to replace.
+  if (host.text().trim() !== "") {
+    return undefined;
+  }
+  const seed = { text: seedModel(name), replaced: host.text(), saved: !host.dirty() };
+  return (await host.replace(seed.text)) ? { view: seededView(name), seed } : undefined;
+}
+
+/** unseed gives a document its text back when the package it was seeded with is still all it holds. */
+export async function unseed(host: DrawingHost, seed: Seed): Promise<void> {
+  // The document writes the seed with its own line ends.
+  if (host.text().replace(/\r\n/g, "\n") !== seed.text || !(await host.replace(seed.replaced))) {
+    return;
+  }
+  // The text is the saved one again, but the editor counts the two edits as unsaved changes until it is saved.
+  if (seed.saved) {
+    await host.save();
+  }
 }
 
 const STRUCTURE_NOUNS: Record<string, [string, string]> = {

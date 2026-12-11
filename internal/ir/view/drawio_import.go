@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // DrawioFile is a draw.io file read back for one view: the page drawn for it,
@@ -119,6 +120,18 @@ func (e *DrawioViewError) Error() string {
 	return fmt.Sprintf("no page of the file was rendered from %s; the pages were rendered from %s", e.View, strings.Join(e.Pages, ", "))
 }
 
+// viewNotation is a view's name as a rendering and its export write it: the notation's spelling, each name
+// quoted on its own. name may be that or the name unquoted (my model::v); a pseudo-view stays as it is.
+func viewNotation(name string) string {
+	if strings.HasPrefix(name, PseudoViewPrefix) {
+		return name
+	}
+	if segments, ok := source.QualifiedNameSegments(name); ok {
+		return source.QualifiedNameOf(segments)
+	}
+	return name
+}
+
 // drawioPageData is one <diagram> as parsed: its name and its model's XML.
 type drawioPageData struct {
 	name  string
@@ -169,16 +182,17 @@ func readDrawio(data []byte, view string, authoring bool) (*DrawioFile, error) {
 	}
 	var found []*DrawioFile
 	var views []string
+	written := viewNotation(view)
 	for _, f := range files {
 		if f.View != "" {
 			views = append(views, f.View)
 		}
-		if f.View != "" && (view == "" || f.View == view) {
+		if f.View != "" && (view == "" || f.View == view || f.View == written) {
 			found = append(found, f)
 		}
 	}
 	if len(found) == 0 && authoring && view != "" && len(files) == 1 && len(drawn) == 1 {
-		drawn[0].View = view
+		drawn[0].View = written
 		found = drawn
 	}
 	if len(found) != 1 {

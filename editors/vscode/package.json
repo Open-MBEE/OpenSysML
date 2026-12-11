@@ -399,7 +399,7 @@
     }
   },
   "scripts": {
-    "grammar": "go run ./tools/gengrammar -out syntaxes",
+    "grammar": "go run ./tools/gengrammar -out syntaxes -reserved-out src/reserved.json",
     "build": "node esbuild.mjs",
     "build:landing": "node tools/build-landing.mjs",
     "watch": "node esbuild.mjs --watch",

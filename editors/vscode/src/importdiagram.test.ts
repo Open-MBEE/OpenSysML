@@ -11,11 +11,15 @@ import {
   importIntoOf,
   importParams,
   importReport,
+  drawnView,
   seedModel,
   seedName,
   seededView,
   spliced,
+  unseed,
+  validSeedName,
 } from "./importdiagram";
+import type { DrawingHost } from "./importdiagram";
 import type { ImportDiagramResult } from "./protocol";
 
 const move = { kind: "move", target: "Vehicle::Car", cell: "c1" };
@@ -159,6 +163,139 @@ test("the seeded package is suggested from the file's name only when that is a n
   for (const file of ["my rover.sysml", "2nd.sysml", "rover.draft.sysml", ".sysml"]) {
     assert.equal(seedName(file), "", file);
   }
+});
+
+test("a file named by a reserved word suggests that word quoted, which is the name it can be", () => {
+  assert.equal(seedName("part.sysml"), "'part'");
+  assert.equal(seedModel(seedName("part.sysml")), "package 'part' {\n\tview structure {\n\t\texpose 'part'::**;\n\t\trender Views::asInterconnectionDiagram;\n\t}\n}\n");
+  // Each language reserves its own words: part is one in SysML alone, feature in KerML alone.
+  assert.equal(seedName("part.kerml"), "part");
+  assert.equal(seedName("feature.kerml"), "'feature'");
+  assert.equal(seedName("feature.sysml"), "feature");
+});
+
+test("a reserved word typed as the package's name is refused with the name to write instead", () => {
+  const sysml = validSeedName("Rover.sysml");
+  assert.equal(sysml("part"), `"part" is a reserved word; write 'part' to use it as a name.`);
+  assert.equal(sysml(" part "), `"part" is a reserved word; write 'part' to use it as a name.`);
+  for (const name of ["'part'", "Part", "parts", "feature", "'my model'"]) {
+    assert.equal(sysml(name), undefined, name);
+  }
+  assert.equal(sysml("my model"), "A name is an identifier, or any text in single quotes.");
+  const kerml = validSeedName("Rover.kerml");
+  assert.equal(kerml("part"), undefined);
+  assert.equal(kerml("feature"), `"feature" is a reserved word; write 'feature' to use it as a name.`);
+});
+
+/** A document and its prompts as the import drives them, recording what was done to the document. */
+function drawingHost(fields: { views?: string[]; text?: string; dirty?: boolean; pick?: string; name?: string; typed?: string; listed?: false; replaces?: false }) {
+  const done: string[] = [];
+  const state = { text: fields.text ?? "", dirty: fields.dirty ?? false };
+  const host: DrawingHost = {
+    file: "Rover.sysml",
+    views: async () => (fields.listed === false ? undefined : (fields.views ?? []).map((value) => ({ value, label: value }))),
+    pickView: async (views) => {
+      done.push(`pick ${views.map((view) => view.value).join(",")}`);
+      return fields.pick;
+    },
+    namePackage: async (suggested, valid) => {
+      done.push(`name ${suggested}`);
+      assert.equal(valid("part"), `"part" is a reserved word; write 'part' to use it as a name.`);
+      state.text = fields.typed ?? state.text;
+      return fields.name;
+    },
+    text: () => state.text,
+    dirty: () => state.dirty,
+    replace: async (text) => {
+      if (fields.replaces === false) {
+        return false;
+      }
+      done.push("replace");
+      state.text = text;
+      state.dirty = true;
+      return true;
+    },
+    save: async () => {
+      done.push("save");
+      state.dirty = false;
+      return true;
+    },
+  };
+  return { host, done, state };
+}
+
+test("a drawn page goes into the document's one drawable view, unasked", async () => {
+  const { host, done } = drawingHost({ views: ["Rover::structure"], text: "package Rover {}" });
+  assert.deepEqual(await drawnView(host), { view: "Rover::structure" });
+  assert.deepEqual(done, []);
+});
+
+test("a view picked among several is the one drawn into, and leaving the pick cancels the import", async () => {
+  const picked = drawingHost({ views: ["A::one", "A::two"], text: "package A {}", pick: "A::two" });
+  assert.deepEqual(await drawnView(picked.host), { view: "A::two" });
+  assert.deepEqual(picked.done, ["pick A::one,A::two"]);
+  const left = drawingHost({ views: ["A::one", "A::two"], text: "package A {}" });
+  assert.equal(await drawnView(left.host), "cancelled");
+});
+
+test("a document with text and no drawable view, or whose views cannot be listed, has no view to draw into", async () => {
+  assert.equal(await drawnView(drawingHost({ text: "package A {}" }).host), undefined);
+  assert.equal(await drawnView(drawingHost({ listed: false }).host), undefined);
+});
+
+test("an empty document is seeded with the package the user names, and leaving the prompt cancels the import", async () => {
+  const named = drawingHost({ text: "\r\n", name: " 'my model' " });
+  const drawn = await drawnView(named.host);
+  assert.deepEqual(drawn, { view: "'my model'::structure", seed: { text: seedModel("'my model'"), replaced: "\r\n", saved: true } });
+  assert.deepEqual(named.done, ["name Rover", "replace"]);
+  assert.equal(named.state.text, seedModel("'my model'"));
+
+  const left = drawingHost({});
+  assert.equal(await drawnView(left.host), "cancelled");
+  assert.deepEqual(left.done, ["name Rover"]);
+  assert.equal(left.state.text, "");
+});
+
+test("text typed while the package is named is not the seed's to replace", async () => {
+  const typed = drawingHost({ name: "Rover", typed: "part x;" });
+  assert.equal(await drawnView(typed.host), undefined);
+  assert.equal(typed.state.text, "part x;");
+  assert.equal(await drawnView(drawingHost({ name: "Rover", replaces: false }).host), undefined);
+});
+
+test("a seed taken back leaves a saved document saved, and one with unsaved changes as it was", async () => {
+  const saved = drawingHost({ name: "Rover" });
+  const drawn = await drawnView(saved.host);
+  assert.ok(drawn !== undefined && drawn !== "cancelled" && drawn.seed !== undefined);
+  assert.equal(saved.state.dirty, true);
+  await unseed(saved.host, drawn.seed);
+  assert.deepEqual(saved.done, ["name Rover", "replace", "replace", "save"]);
+  assert.deepEqual(saved.state, { text: "", dirty: false });
+
+  const unsaved = drawingHost({ text: " \n", dirty: true, name: "Rover" });
+  const again = await drawnView(unsaved.host);
+  assert.ok(again !== undefined && again !== "cancelled" && again.seed !== undefined);
+  assert.equal(again.seed.saved, false);
+  await unseed(unsaved.host, again.seed);
+  assert.deepEqual(unsaved.done, ["name Rover", "replace", "replace"]);
+  assert.deepEqual(unsaved.state, { text: " \n", dirty: true });
+});
+
+test("a seed is not taken back from a document that holds more than the seed, whatever its line ends", async () => {
+  const crlf = drawingHost({ name: "Rover" });
+  const drawn = await drawnView(crlf.host);
+  assert.ok(drawn !== undefined && drawn !== "cancelled" && drawn.seed !== undefined);
+  crlf.state.text = drawn.seed.text.replace(/\n/g, "\r\n");
+  await unseed(crlf.host, drawn.seed);
+  assert.equal(crlf.state.text, "");
+
+  const edited = drawingHost({ name: "Rover" });
+  const kept = await drawnView(edited.host);
+  assert.ok(kept !== undefined && kept !== "cancelled" && kept.seed !== undefined);
+  edited.state.text += "part x;\n";
+  await unseed(edited.host, kept.seed);
+  assert.deepEqual(edited.done, ["name Rover", "replace"]);
+  assert.equal(edited.state.dirty, true);
 });
 
 test("the command offers the layout first, then the model with it", () => {

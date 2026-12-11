@@ -323,7 +323,11 @@ against what it would become, and one prompt applies the whole import or discard
 or one drawn in draw.io from scratch. A drawing from scratch records no view, so it is drawn into
 the document's one drawable view, or the one you pick among several, and deletes nothing; into an
 empty document the command first writes a package you name and a `structure` view exposing
-everything in it (taken back if you discard the import), so a new `.sysml` file and a sketch are enough to start. On the command line the
+everything in it (taken back if you discard the import, leaving the file as it was saved), so a new `.sysml` file and a sketch are enough to start.
+The package is suggested from the file's name, quoted when that is a reserved word (`'part'` for `part.sysml`), and the file has to be
+saved once first: an untitled buffer has no file for the server to import into. Leaving the view pick or the name prompt with Escape
+imports nothing. A page of cells copied out of one exported view still records that view and is read as an export of it; cells copied
+from several views are refused. On the command line the
 same is `sysml model.sysml -import-diagram sketch.drawio -import-structure -view Rover::structure -dry-run`.
 
 ## Emacs

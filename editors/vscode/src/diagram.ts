@@ -27,12 +27,13 @@ import {
   importIntoOf,
   importParams,
   importReport,
-  seedModel,
-  seedName,
-  seededView,
+  drawnView,
   spliced,
+  unseed,
+  type DrawingHost,
   type ImportInto,
   type ImportReport,
+  type Seed,
 } from "./importdiagram";
 import {
   APPLY_MODEL_EDIT_CAPABILITY,
@@ -631,21 +632,28 @@ export class DiagramPanels implements vscode.Disposable {
   }
 
   // importModel also declares the shapes and lines drawn in the file, shown as a diff first and written
-  // whole only when the user applies it. Undefined when the failure was already shown.
+  // whole only when the user applies it. Undefined when the failure was already shown or the user left a prompt.
   private async importModel(client: LanguageClient, document: vscode.Uri, file: vscode.Uri, into: ImportInto): Promise<ImportReport | undefined> {
     const plan = (view?: string) => client.sendRequest<ImportDiagramResult>(IMPORT_DIAGRAM_METHOD, authoringParams(document.toString(), file.fsPath, into, view));
-    let seed: { text: string; replaced: string } | undefined;
+    let seeded: { host: DrawingHost; seed: Seed } | undefined;
     let applied = false;
     try {
       // An exported file says which view it draws; one drawn from scratch is asked about only once that fails.
       const result = await plan().catch(async (unnamed: unknown) => {
-        const drawn = await this.drawnView(client, document, basename(file));
+        const host = await this.drawingHost(client, document, basename(file));
+        const drawn = await drawnView(host);
         if (drawn === undefined) {
           throw unnamed;
         }
-        seed = drawn.seed;
+        if (drawn === "cancelled") {
+          return undefined;
+        }
+        seeded = drawn.seed && { host, seed: drawn.seed };
         return plan(drawn.view);
       });
+      if (result === undefined) {
+        return undefined;
+      }
       if (importReport(basename(file), result).applies) {
         const planned = await client.protocol2CodeConverter.asWorkspaceEdit(result.edit as ProtocolWorkspaceEdit);
         applied = await this.previewed(planned, basename(file), `${authoredSummary(result)} into ${result.view}`);
@@ -655,8 +663,8 @@ export class DiagramPanels implements vscode.Disposable {
       void vscode.window.showErrorMessage(`Cannot import ${basename(file)}: ${errorMessage(error)}`);
       return undefined;
     } finally {
-      if (seed !== undefined && !applied) {
-        await this.unseed(document, seed);
+      if (seeded !== undefined && !applied) {
+        await unseed(seeded.host, seeded.seed);
       }
     }
   }
@@ -699,51 +707,31 @@ export class DiagramPanels implements vscode.Disposable {
     }
   }
 
-  // unseed gives a document its text back when the package it was seeded with is still all it holds.
-  private async unseed(document: vscode.Uri, seed: { text: string; replaced: string }): Promise<void> {
+  // drawingHost is the document an import draws into and the prompts that ask the user where.
+  private async drawingHost(client: LanguageClient, document: vscode.Uri, file: string): Promise<DrawingHost> {
     const text = await vscode.workspace.openTextDocument(document);
-    // The document writes the seed with its own line ends.
-    if (text.getText().replace(/\r\n/g, "\n") !== seed.text) {
-      return;
-    }
-    const restored = new vscode.WorkspaceEdit();
-    restored.replace(document, new vscode.Range(new vscode.Position(0, 0), text.positionAt(text.getText().length)), seed.replaced);
-    await vscode.workspace.applyEdit(restored);
-  }
-
-  // drawnView is the view a page that records none is drawn into: the document's one drawable view, the user's
-  // pick among several, or the view of the package an empty document is seeded with. Undefined when there is none.
-  private async drawnView(client: LanguageClient, document: vscode.Uri, file: string): Promise<{ view: string; seed?: { text: string; replaced: string } } | undefined> {
-    const { declared, failed } = await listViews(client, document.toString(), this.output);
-    if (failed) {
-      return undefined;
-    }
-    const drawable = declared.filter((entry) => entry.supported);
-    if (drawable.length === 1) {
-      return { view: drawable[0].value };
-    }
-    if (drawable.length > 1) {
-      const items = drawable.map((entry) => ({ label: entry.label, entry }));
-      const picked = await vscode.window.showQuickPick(items, { title: `${file} names no view. Import it into which view of ${basename(document)}?`, matchOnDetail: true });
-      return picked && { view: picked.entry.value };
-    }
-    const text = await vscode.workspace.openTextDocument(document);
-    if (text.getText().trim() !== "") {
-      return undefined;
-    }
-    const name = await vscode.window.showInputBox({
-      title: `${basename(document)} is empty. Name the package ${file} is imported into`,
-      value: seedName(basename(document)),
-      validateInput: validName,
-    });
-    // Text typed while the prompt was open is not the seed's to replace.
-    if (name === undefined || text.getText().trim() !== "") {
-      return undefined;
-    }
-    const seed = { text: seedModel(name.trim()), replaced: text.getText() };
-    const seeding = new vscode.WorkspaceEdit();
-    seeding.replace(document, new vscode.Range(new vscode.Position(0, 0), text.positionAt(seed.replaced.length)), seed.text);
-    return (await vscode.workspace.applyEdit(seeding)) ? { view: seededView(name.trim()), seed } : undefined;
+    return {
+      file: basename(document),
+      views: async () => {
+        const { declared, failed } = await listViews(client, document.toString(), this.output);
+        return failed ? undefined : declared.filter((entry) => entry.supported);
+      },
+      pickView: async (views) => {
+        const items = views.map((entry) => ({ label: entry.label, entry }));
+        const picked = await vscode.window.showQuickPick(items, { title: `${file} names no view. Import it into which view of ${basename(document)}?`, matchOnDetail: true });
+        return picked?.entry.value;
+      },
+      namePackage: async (suggested, valid) =>
+        vscode.window.showInputBox({ title: `${basename(document)} is empty. Name the package ${file} is imported into`, value: suggested, validateInput: valid }),
+      text: () => text.getText(),
+      dirty: () => text.isDirty,
+      replace: async (replacement) => {
+        const edit = new vscode.WorkspaceEdit();
+        edit.replace(document, new vscode.Range(new vscode.Position(0, 0), text.positionAt(text.getText().length)), replacement);
+        return vscode.workspace.applyEdit(edit);
+      },
+      save: async () => text.save(),
+    };
   }
 
   // exportedView is the view to export when no panel shows one: the document's sole drawable view, the

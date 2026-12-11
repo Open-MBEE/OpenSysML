@@ -31,6 +31,18 @@ func TestAuthoringReadsAPageDrawnFromScratchAsTheNamedView(t *testing.T) {
 	}
 }
 
+// The view is named as the notation writes it or unquoted; the page is read as a rendering names its view.
+func TestAuthoringNamesTheViewOfADrawnPageAsTheNotationWritesIt(t *testing.T) {
+	for _, named := range []string{"'my model'::structure", "my model::structure"} {
+		if file, err := ReadDrawioAuthoring(drawnFile("Page-1"), named); err != nil || file.View != "'my model'::structure" {
+			t.Errorf("named %s: read as %+v (error %v), want 'my model'::structure", named, file, err)
+		}
+	}
+	if file, err := ReadDrawioAuthoring(drawnFile("Page-1"), "part::structure"); err != nil || file.View != "'part'::structure" {
+		t.Errorf("a keyword name: read as %+v (error %v), want 'part'::structure", file, err)
+	}
+}
+
 func TestOnlyAnAuthoringImportOfOnePageTakesADrawnPageForTheNamedView(t *testing.T) {
 	var mismatch *DrawioViewError
 	// A layout-only import compares a page with its view's export, so a page of no view is none to compare.
