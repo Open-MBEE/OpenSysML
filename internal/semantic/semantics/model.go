@@ -1528,18 +1528,33 @@ func (m *Model) composedOperands(
 	m.composed[key] = nil
 
 	var out []*symbols.Symbol
-	seen := make(map[*symbols.Symbol]bool)
-	if sym.Recorded() {
-		for _, target := range m.RecordedRelationshipTargets(sym, kind) {
-			if target == sym || seen[target] {
-				continue
-			}
-			seen[target] = true
+	for _, target := range m.relationshipTargets(sym, kind) {
+		if target != sym && !slices.Contains(out, target) {
 			out = append(out, target)
 		}
-		m.composed[key] = out
-		return out
 	}
+	m.composed[key] = out
+	return out
+}
+
+// SubtractsItsFirstType reports a difference naming its first type again among the types it
+// subtracts, which leaves it no value (KerML 1.1 §7.3.2.7).
+func (m *Model) SubtractsItsFirstType(sym *symbols.Symbol) bool {
+	if sym == nil {
+		return false
+	}
+	defer m.own(sym).LeaveDoc()
+	targets := m.relationshipTargets(sym, ast.RelDifferences)
+	return len(targets) > 1 && slices.Contains(targets[1:], targets[0])
+}
+
+// relationshipTargets resolves the targets of sym's relationships of one kind as declared,
+// a repeated one repeated.
+func (m *Model) relationshipTargets(sym *symbols.Symbol, kind ast.RelationshipKind) []*symbols.Symbol {
+	if sym.Recorded() {
+		return m.RecordedRelationshipTargets(sym, kind)
+	}
+	var out []*symbols.Symbol
 	for _, rel := range RelationshipsOf(sym) {
 		if rel == nil || rel.Target == nil || rel.Kind != kind {
 			continue
@@ -1557,18 +1572,9 @@ func (m *Model) composedOperands(
 			continue
 		}
 		if resolved, aliasOK := m.resolver.ResolveAliasTarget(target); aliasOK {
-			target = resolved
-		} else {
-			continue
+			out = append(out, resolved)
 		}
-		if target == sym || seen[target] {
-			continue
-		}
-		seen[target] = true
-		out = append(out, target)
 	}
-
-	m.composed[key] = out
 	return out
 }
 

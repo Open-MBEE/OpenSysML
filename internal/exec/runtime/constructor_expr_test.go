@@ -446,3 +446,25 @@ package Demo {
 		t.Errorf("2.5 @ SubInter = %s, %v, want false", FormatValue(got), err)
 	}
 }
+
+// A difference holds a scalar its first type holds and the composed type it subtracts does not
+// hold exactly (KerML 1.1 §7.3.2.7): the subtracted type's open verdict does not leave it open.
+func TestScalarIsHeldByADifferenceSubtractingATypeRefusingIt(t *testing.T) {
+	ctx := libraryContextOver(t, `
+package Demo {
+	private import ScalarValues::*;
+	attribute def MyInt :> Integer; attribute def MyReal :> Real;
+	attribute def Inter intersects MyInt, MyReal; attribute def SubInter :> Inter;
+	attribute def DRInter differences Real, Inter; attribute def DRSub differences Real, SubInter;
+	attribute r : DRInter = 3;
+}`)
+	scope := lookupOne(t, ctx.model.resolver.Index(), "Demo").Scope
+	for _, c := range []struct{ expr, want string }{
+		{`3 @ DRInter`, "true"}, {`3 as DRInter`, "3"}, {`2.5 @ DRInter`, "true"}, {`r`, "3"},
+		{`3 @ DRSub`, "true"}, {`3 as DRSub`, "3"}, {`3 @ Inter`, "false"},
+	} {
+		if got, err := evalIn(t, ctx, scope, c.expr); err != nil || FormatValue(got) != c.want {
+			t.Errorf("%s = %s, %v, want %s", c.expr, FormatValue(got), err, c.want)
+		}
+	}
+}

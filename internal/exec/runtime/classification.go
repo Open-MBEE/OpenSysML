@@ -156,6 +156,25 @@ func (ctx *Context) asEnumerated(value Value, declared *symbols.Symbol) (Value, 
 	return ctx.enumeratedValue(value, declared)
 }
 
+// composedRefusesExact reports a scalar a composed target holds exactly neither as its own lattice
+// type, a non-negative integer's being Natural as a literal's is, nor as a narrower declared type.
+func (ctx *Context) composedRefusesExact(value Value, target *symbols.Symbol, declared []*symbols.Symbol) bool {
+	if !isScalar(value) {
+		return false
+	}
+	prim := representationPrim(value)
+	if prim == semantics.PrimInteger && value.Const.IntSign() >= 0 {
+		prim = semantics.PrimNatural
+	}
+	model := ctx.model.semantics
+	own := model.ScalarSymbol(prim)
+	return own != nil && model.IsComposed(target) && model.ClassifiesExact(own, target) == semantics.ClassifiesNone &&
+		!slices.ContainsFunc(declared, func(typ *symbols.Symbol) bool {
+			_, scalar := model.ScalarLatticeElement(typ)
+			return !scalar && model.ClassifiesExact(typ, target) != semantics.ClassifiesNone
+		})
+}
+
 // isScalar reports a value whose representation states a ScalarValues type.
 func isScalar(value Value) bool {
 	switch value.Kind {
@@ -407,6 +426,8 @@ func (ctx *Context) classifyComposed(
 			return semantics.ClassifiesNone, true, err
 		}
 		switch {
+		case verdict == semantics.ClassifiesSome && i > 0 && ctx.composedRefusesExact(value, operand, declared):
+			// The subtracted type leaves open a scalar it does not hold exactly, which is none of its values.
 		case verdict == semantics.ClassifiesSome:
 			undecided = true
 		case (verdict == semantics.ClassifiesAll) != (i == 0):

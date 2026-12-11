@@ -34,7 +34,7 @@ func (m *Model) ClassifiesTypes(types []*symbols.Symbol, target *symbols.Symbol)
 // subtype where such a supertype does (KerML 1.1 §8.4.3).
 func (m *Model) ClassifiesExact(typ, target *symbols.Symbol) TypeClassification {
 	verdict := m.ClassifiesTypes([]*symbols.Symbol{typ}, target)
-	if verdict == ClassifiesSome && !m.ComposesExact(typ, target) {
+	if verdict != ClassifiesNone && !m.ComposesExact(typ, target) {
 		return ClassifiesNone
 	}
 	return verdict
@@ -107,8 +107,14 @@ func (r *exactRead) composes(target *symbols.Symbol) exactHolding {
 	want, got := m.PrimTypeOf(target), m.PrimTypeOf(r.typ)
 	scalar := want != PrimUnknown && got != PrimUnknown
 	widens := scalar && PrimConforms(got, want)
+	// A difference subtracting its own first type holds no value, nor does a type specializing it.
+	for general := range m.eachSelfAndSupertype(target) {
+		if m.SubtractsItsFirstType(general) {
+			return exactRefused
+		}
+	}
 	switch verdict := m.ClassifiesTypes([]*symbols.Symbol{r.typ}, target); {
-	case verdict == ClassifiesAll:
+	case verdict == ClassifiesAll && !m.IsComposed(target):
 		return exactHeld
 	case scalar && !widens, verdict == ClassifiesNone && !widens:
 		return exactRefused

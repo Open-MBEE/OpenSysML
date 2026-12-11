@@ -14,9 +14,11 @@ import (
 // verdicts: 2.5, 3, "s" and true, each as a feature value and then as a constructor argument;
 // "e" is an error, "w" the bound-feature-types warning and "." no diagnostic. In the develop
 // column "E" is an error develop gave for a value the type holds, which this rule takes:
-// 77 rows, all constructor arguments. 16 feature values lose develop's warning, each an
-// intersection whose types all hold the literal; 25 rows develop did not refuse are errors,
-// each a literal nothing composing the type holds (X_Int's 3 failed at evaluation there).
+// 87 rows, all constructor arguments. 17 feature values lose develop's warning: 15 intersections
+// whose types all hold the literal and two unions holding it by a type that does (U_I_Real,
+// U_LI_SLI). 48 rows develop did not refuse are errors, each a literal nothing composing the type
+// holds: X_Int's 3 and the X_D rows failed at evaluation there, and a difference of a type with
+// itself, which holds no value, evaluated to the literal.
 func TestLiteralBindsAComposedTypeByWhatComposesIt(t *testing.T) {
 	types := []struct{ name, composed, want, develop string }{
 		{"Integer", "", "ee..eeee", "ee..eeee"},
@@ -99,6 +101,25 @@ func TestLiteralBindsAComposedTypeByWhatComposesIt(t *testing.T) {
 		{"X_Real_U", ":> Integer unions Real, String", "ee..eeee", "ee..eeee"},
 		{"I_XRU_Real", "intersects X_Real_U, Real", "ee..eeee", "wewEeeee"},
 		{"X_Int2", ":> Integer unions MyInt, String", "ee..eeee", "ee..eeee"},
+		{"D_Real_Real", "differences Real, Real", "eeeeeeee", "weweeeee"},
+		{"D_Int_Int", "differences Integer, Integer", "eeeeeeee", "weweeeee"},
+		{"D_Str_Str", "differences String, String", "eeeeeeee", "eeeeweee"},
+		{"D_U_U", "differences U_Int_Str, U_Int_Str", "eeeeeeee", "weweweee"},
+		{"D_Int_Nat", "differences Integer, Natural", "eeeeeeee", "weeeeeee"},
+		{"D_Int_LI", "differences Integer, I_Int_Real", "eeeeeeee", "weeeeeee"},
+		{"D_Real_Rat", "differences Real, Rational", "eeeeeeee", "eeeeeeee"},
+		{"D_Real_Num", "differences Real, Number", "eeeeeeee", "eeeeeeee"},
+		{"D_Real_Any", "differences Real, Base::Anything", "eeeeeeee", "eeeeeeee"},
+		{"X_D_Real_Rat", ":> Real differences Real, Rational", "eeeeeeee", "..w.eeee"},
+		{"I_XD_Real", ":> Real intersects X_D_Real_Rat, Real", "eeeeeeee", "..w.eeee"},
+		{"X_D_Real_Int", ":> Real differences Real, Integer", "..eeeeee", "..w.eeee"},
+		{"D_Real_SI", "differences Real, S_I_MyInt_MyReal", "w.w.eeee", "wEwEeeee"},
+		{"S_D_Int_Int", ":> D_Int_Int", "eeeeeeee", "eeeeeeee"},
+		{"U_DD_Bool", "unions D_Real_Real, Boolean", "eeeeeew.", "weweeewE"},
+		{"U_LI_SLI", "unions I_Int_Real, S_I_Int_Real", "ee..eeee", "wewEeeee"},
+		{"D_Real_MyInt", "differences Real, MyInt", "w.w.eeee", "wEwEeeee"},
+		{"D_Real_II", "differences Real, I_MyInt_MyInt2", "w.w.eeee", "wEwEeeee"},
+		{"I_D_D", "intersects D_Real_I, D_Real_MyStr", "w.w.eeee", "wEwEeeee"},
 	}
 	literals := []string{"2.5", "3", `"s"`, "true"}
 	var src strings.Builder
@@ -198,6 +219,42 @@ feature h = new HI(2.5);
 	}
 	for line := 6; line <= 13; line++ {
 		if want := line <= 11; refused[line] != want {
+			t.Errorf("line %d: refused %t, want %t", line, refused[line], want)
+		}
+	}
+}
+
+// TestLiteralIsRefusedByADifferenceOfATypeWithItself holds that a difference subtracting its own
+// first type holds no literal (KerML 1.1 §7.3.2.7), while one subtracting another type still does.
+func TestLiteralIsRefusedByADifferenceOfATypeWithItself(t *testing.T) {
+	const src = `package P { private import ScalarValues::*;
+datatype D1 differences Real, Real; datatype D2 differences Integer, Integer;
+datatype D13 differences String, String; datatype UIS unions Integer, String;
+datatype DU differences UIS, UIS; datatype SD :> D2; datatype UD unions D1, Boolean;
+datatype MyStr :> String; datatype DR differences Real, MyStr;
+struct H1 { feature n : D1; } struct H2 { feature n : D2; } struct H13 { feature n : D13; }
+struct HU { feature n : DU; } struct HS { feature n : SD; } struct HD { feature n : UD; }
+struct HR { feature n : DR; }
+feature a = new H1(2.5);
+feature b = new H2(3);
+feature c = new H13("s");
+feature d = new HU(3);
+feature e = new HS(3);
+feature f = new HD(2.5);
+feature g : D1 = 2.5;
+feature h : DU = 3;
+feature i = new HD(true);
+feature j = new HR(2.5);
+}
+`
+	refused := map[int]bool{}
+	for _, d := range analyzeAll(t, "itself.kerml", src) {
+		if d.Severity == diag.SeverityError {
+			refused[strings.Count(src[:d.Span.Offset], "\n")+1] = true
+		}
+	}
+	for line := 9; line <= 18; line++ {
+		if want := line <= 16; refused[line] != want {
 			t.Errorf("line %d: refused %t, want %t", line, refused[line], want)
 		}
 	}
