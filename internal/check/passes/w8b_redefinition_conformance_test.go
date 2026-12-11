@@ -596,3 +596,41 @@ func TestW8BParameterTypeConflict(t *testing.T) {
 		})
 	}
 }
+
+// A message's `from` and `to` events are `in` parameters though they state no direction, so a clause
+// reaching one from a general message must restate `in`.
+func TestW8BDirectionConformanceOfAGeneralMessageEvent(t *testing.T) {
+	root := parser.New(source.New("<t>.sysml", []byte(`
+		package T {
+			item def Sig;
+			part def Sys {
+				part a; part b;
+				message base of Sig from a to b;
+				message t1 :> base { ref item p :>> sourceEvent; }
+				message t5 :> base { event occurrence p :>> sourceEvent; }
+				message t6 :> base { out event occurrence p :>> sourceEvent; }
+				message t7 :> base { ref item p :>> base::sourceEvent; }
+				message ok :> base { in event occurrence p :>> sourceEvent; }
+			}
+		}
+	`))).ParseFile()
+	idx := newTestIndex()
+	idx.AddDocument("<t>.sysml", root)
+	idx.ExpandWildcardImports()
+	var diags []diag.Diagnostic
+	for _, d := range Analyze("<t>.sysml", root, nil, idx) {
+		if d.Severity == diag.SeverityError {
+			diags = append(diags, d)
+		}
+	}
+	lines := map[int]bool{}
+	for _, d := range diags {
+		if d.Code != "redefinition-direction-conformance" {
+			t.Errorf("unexpected diagnostic %s", d.Code)
+		}
+		lines[d.Span.Offset] = true
+	}
+	if len(diags) != 4 || len(lines) != 4 {
+		t.Fatalf("got %d direction violations on %d lines, want one on each of t1, t5, t6 and t7: %v", len(diags), len(lines), codes(diags))
+	}
+}
