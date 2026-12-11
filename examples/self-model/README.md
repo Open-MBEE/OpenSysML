@@ -136,7 +136,7 @@ make self-model
 That writes every view into `build/self-model/` — Mermaid for the structure, action and
 state views, Markdown for the tables. Override the destination with
 `make self-model SELF_MODEL_OUT=/tmp/views`, or render one view at a time in the REPL
-(`-render` takes a single file, and this model is ten):
+(`-render` takes a single file, and this model is eleven):
 
 ```
 > %render OpenSysMLViews::tierStates mermaid
