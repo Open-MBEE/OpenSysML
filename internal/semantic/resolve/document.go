@@ -1302,12 +1302,13 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 		// cannot name it; a redefinition of it can (KerML 8.3.3.3.6).
 		owner := scope.Owner()
 		walk := newFeatureWalk(hide)
-		var candidates, library []*symbols.Symbol
+		var candidates, unnamed []*symbols.Symbol
 		for _, parentSym := range parents {
 			// A general's unnamed message event is read where the general passes it on before a member of the name.
 			if messages, isModel := r.model.(messageBaseLookuper); isModel && redefines {
 				if event := messages.MessageGeneralEvent(owner, parentSym, featureName); event != nil {
 					candidates = append(candidates, event)
+					unnamed = append(unnamed, event)
 					continue
 				}
 			}
@@ -1324,14 +1325,8 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 					continue
 				}
 			}
-			// The library message's own event, which every message inherits, is read after what the generals state.
-			if messages, isModel := r.model.(messageBaseLookuper); isModel && redefines && messages.MessageLibraryEvent(owner, sym) {
-				library = append(library, sym)
-				continue
-			}
 			candidates = append(candidates, sym)
 		}
-		candidates = append(candidates, library...)
 
 		// The semantic model also contributes members through the base every
 		// usage or KerML feature implicitly subsets and what it reference-subsets.
@@ -1343,12 +1338,13 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 				}
 			}
 		}
-		if sym := r.preferRedefining(candidates); sym != nil {
+		if sym := r.preferRedefining(owner, candidates, unnamed); sym != nil {
 			r.recordRedefined(qn, sym, r.Leave())
 			return
 		}
-		// A message reads a name its generals no longer pass on from the library message its kind implies.
-		if bases, ok := r.model.(messageBaseLookuper); ok && redefines {
+		// A message reads a name its generals no longer pass on from the library message its kind implies;
+		// a flow owning ends does not.
+		if bases, ok := r.model.(messageBaseLookuper); ok && redefines && bases.FlowOwnsNoEnds(owner) {
 			if sym := bases.MessageGeneralEvent(owner, nil, featureName); sym != nil {
 				r.recordRedefined(qn, sym, r.Leave())
 				return
@@ -1493,18 +1489,24 @@ func declaresConnector(scope *symbols.Scope) bool {
 	return false
 }
 
-// preferRedefining chooses among the features the generals offer under one name:
+// preferRedefining chooses among the features the generals of owner offer under one name:
 // the first found, displaced by a later one that redefines it, a message's event
-// by position too (KerML 8.2.3.5.2).
-func (r *Resolver) preferRedefining(candidates []*symbols.Symbol) *symbols.Symbol {
+// by position too (KerML 8.2.3.5.2). One of unnamed, the events of a general message that
+// stand at the place of the library message's event of the name, displaces that library event.
+func (r *Resolver) preferRedefining(owner *symbols.Symbol, candidates, unnamed []*symbols.Symbol) *symbols.Symbol {
 	var chosen *symbols.Symbol
+	messages, _ := r.model.(messageBaseLookuper)
 	for _, candidate := range candidates {
 		if chosen == nil || candidate == chosen {
 			chosen = candidate
 			continue
 		}
-		messages, _ := r.model.(messageBaseLookuper)
-		if r.redefinedClosure(candidate)[chosen] || (messages != nil && messages.MessageParameterRedefines(candidate, chosen)) {
+		switch {
+		case r.redefinedClosure(candidate)[chosen]:
+			chosen = candidate
+		case messages == nil:
+		case messages.MessageParameterRedefines(candidate, chosen),
+			slices.Contains(unnamed, candidate) && messages.MessageLibraryEvent(owner, chosen):
 			chosen = candidate
 		}
 	}

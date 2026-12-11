@@ -403,8 +403,8 @@ func TestElementPropertiesAMessageClauseReachesTheLibraryPayloadInTheOrderOfItsD
 	}
 }
 
-// The event of the library message, which every message inherits, is what `:>> targetEvent` reaches last: a
-// general typed by a flow definition that does not restate it leaves the name to a later general's unnamed event.
+// The event of the library message that a flow definition passes on is displaced by a later general's unnamed
+// event at its place: a general typed by a flow definition that does not restate it leaves the name to that event.
 func TestElementPropertiesAMessageClauseReachesTheLibraryEventAfterWhatItsGeneralsState(t *testing.T) {
 	r := parseForElementProperties(t, `package P {
 		item def Sig;
@@ -452,6 +452,64 @@ func TestElementPropertiesAMessageClauseReachesTheLibraryEventAfterWhatItsGenera
 			}
 		}
 		if !slices.Contains(got, want) {
+			t.Errorf("%s redefines %v, want %s among them", id, got, want)
+		}
+	}
+}
+
+// A flow definition that restates nothing passes on the event of the library message in its place among the
+// generals: a member a later definition declares under the name does not displace it, an unnamed event does.
+func TestElementPropertiesAMessageClauseReachesTheLibraryEventInTheOrderOfItsDefinitions(t *testing.T) {
+	r := parseForElementProperties(t, `package N {
+		item def Sig;
+		flow def FN :> Flows::Message;
+		flow def FT :> Flows::Message { event occurrence targetEvent; }
+		flow def FS :> Flows::Message { event occurrence sourceEvent; }
+		flow def FE :> Flows::Message { in event occurrence s :>> sourceEvent; }
+		part def Sys {
+		    part a; part b;
+		    message base of Sig from a to b;
+		    message sb :> base from b to a;
+		    message sb2 :> sb { in event occurrence e :>> targetEvent; }
+		    message sb5 :> sb2 from a to b;
+		    message q1 :> sb5 { event occurrence targetEvent; }
+		    message n1 : FN, FT from a to b { in event occurrence i :>> targetEvent; }
+		    message n2 : FT, FN from a to b { in event occurrence i :>> targetEvent; }
+		    message n3 : FN, FS from a to b { in event occurrence i :>> sourceEvent; }
+		    message n4 : FS, FN from a to b { in event occurrence i :>> sourceEvent; }
+		    message n8 : FN, FT { in event occurrence i :>> targetEvent; }
+		    message n9 : FE, FT { in event occurrence i :>> targetEvent; }
+		    message n12 : FN :> q1 { in event occurrence i :>> targetEvent; }
+		    message n13 : FN, FT :> sb5 { in event occurrence i :>> targetEvent; }
+		    message n14 : FT, FN :> sb5 { in event occurrence i :>> targetEvent; }
+		    message g1 : FN, FT;
+		    message n17 :> g1 { in event occurrence i :>> targetEvent; }
+		}
+	}`)
+	r.implied = true
+	const library = "the library event"
+	for id, want := range map[string]string{
+		"N__Sys__n1__i":  library,
+		"N__Sys__n2__i":  "N__FT__targetEvent",
+		"N__Sys__n3__i":  library,
+		"N__Sys__n4__i":  "N__FS__sourceEvent",
+		"N__Sys__n8__i":  library,
+		"N__Sys__n9__i":  library,
+		"N__Sys__n12__i": library,
+		"N__Sys__n13__i": "N__Sys__sb5_pend1",
+		"N__Sys__n14__i": "N__FT__targetEvent",
+		"N__Sys__n17__i": library,
+	} {
+		var got []string
+		for _, redefinition := range r.property(id, "ownedRedefinition").Values {
+			for _, feature := range r.property(redefinition.GetElement().GetId(), "redefinedFeature").Values {
+				got = append(got, feature.GetElement().GetId())
+			}
+		}
+		stated := slices.ContainsFunc(got, func(id string) bool {
+			return strings.HasPrefix(id, "N__FT__") || strings.HasPrefix(id, "N__FS__") || id == "N__Sys__sb5_pend1" || id == "N__Sys__q1__targetEvent"
+		})
+		if (want == library && stated) || (want != library && !slices.Contains(got, want)) {
 			t.Errorf("%s redefines %v, want %s among them", id, got, want)
 		}
 	}

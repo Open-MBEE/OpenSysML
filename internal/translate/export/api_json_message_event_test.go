@@ -814,3 +814,49 @@ func TestRedefinitionOfAnUnnamedMessageEventReadsPastTheLibraryEventOfAFlowDefin
 		}
 	}
 }
+
+// A flow definition restating nothing passes on the library event, which a later definition's member of the
+// name does not displace and a later general's unnamed event does: the writer reads the head as the reader does.
+func TestRedefinitionOfAnUnnamedMessageEventReadsTheLibraryEventAFlowDefinitionPassesOn(t *testing.T) {
+	const model = `package N {
+	item def Sig;
+	flow def FN :> Flows::Message;
+	flow def FT :> Flows::Message { event occurrence targetEvent; }
+	part def Sys {
+		part a; part b;
+		message base of Sig from a to b;
+		message sb :> base from b to a;
+		message sb2 :> sb { in event occurrence e :>> targetEvent; }
+		message sb5 :> sb2 from a to b;
+		message n1 : FN, FT from a to b { in event occurrence i :>> targetEvent; }
+		message n13 : FN, FT :> sb5 { in event occurrence i :>> targetEvent; }
+		message n14 : FT, FN :> sb5 { in event occurrence i :>> targetEvent; }
+	}
+}`
+	targets := func(graph *rdf.Graph, id string) []string {
+		var out []string
+		for _, target := range graph.Objects(rdf.IRI("urn:sysmlv2:element:"+id), rdf.SysML+"redefines") {
+			out = append(out, rdf.LocalName(target.Value))
+		}
+		slices.Sort(out)
+		return out
+	}
+	graph := graphOfNotation(t, model)
+	if got := targets(graph, "N__Sys__n13__i"); !slices.Contains(got, "N__Sys__sb5_pend1") {
+		t.Fatalf("n13::i redefines %v, want the unnamed `to` event of sb5 among them", got)
+	}
+	bare := graphOfNotation(t, model)
+	bare.RewriteTriples(func(tr *rdf.Triple) bool {
+		return tr.Predicate.Value != rdf.OpenSysML+xSourceText && tr.Predicate.Value != rdf.OpenSysML+xSourceTail
+	})
+	notation, err := ToSysML(bare)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := graphOfNotation(t, string(notation))
+	for _, id := range []string{"N__Sys__n1__i", "N__Sys__n13__i", "N__Sys__n14__i"} {
+		if before, after := targets(graph, id), targets(read, id); !slices.Equal(before, after) {
+			t.Errorf("read back, %s redefines %v, want %v:\n%s", id, after, before, notation)
+		}
+	}
+}

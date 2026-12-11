@@ -79,6 +79,7 @@ type maskChecker interface {
 // *semantics.Model implements it.
 type messageBaseLookuper interface {
 	MessageKindBases(sym *symbols.Symbol) []*symbols.Symbol
+	FlowOwnsNoEnds(sym *symbols.Symbol) bool
 	MessageGeneralEvent(sym, general *symbols.Symbol, name string) *symbols.Symbol
 	MessageParameterRedefines(parameter, general *symbols.Symbol) bool
 	MessageLibraryEvent(sym, event *symbols.Symbol) bool

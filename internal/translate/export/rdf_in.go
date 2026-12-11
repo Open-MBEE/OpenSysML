@@ -1567,7 +1567,8 @@ var libraryMessageEventNames = [...]string{"sourceEvent", "targetEvent"}
 // messageReadsEvent reports whether the library name of place, written as a redefinition target in the
 // message, reads back to event, an unnamed event one of its generals states, as the reader chooses among what
 // the generals offer (resolve.preferRedefining): the first offered, in the order of the head, unless a later
-// one redefines it. A general that is no message is not known to offer nothing.
+// one redefines it. A general stating nothing under the name offers the library event it inherits, which a
+// later unnamed event displaces too. A general that is no message is not known to offer nothing.
 func (d *decoder) messageReadsEvent(message *element, event rdf.Term, place int) (bool, error) {
 	if message == nil || message.metaclass != usageMetaclass[ast.UsageFlow] {
 		return false, nil
@@ -1578,16 +1579,24 @@ func (d *decoder) messageReadsEvent(message *element, event rdf.Term, place int)
 		inheritable: map[*element][]rdf.Term{message: nil},
 	}
 	var chosen rdf.Term
+	library := false
 	for _, general := range d.messageGeneralElements(message) {
 		if general == nil {
 			return false, nil
 		}
 		offered := lookup.offers(general, place)
-		if offered.Value != "" && (chosen.Value == "" || lookup.redefines(offered, chosen)) {
+		switch {
+		case offered.Value == "":
+			library = library || (chosen.Value == "" && !lookup.hidesLibraryEvent(general, place, map[*element]bool{}))
+		case library:
+			if lookup.stated(offered) == "" || lookup.redefinesLibraryEvent(offered, place) {
+				chosen, library = offered, false
+			}
+		case chosen.Value == "" || lookup.redefines(offered, chosen):
 			chosen = offered
 		}
 	}
-	return chosen == event, lookup.err
+	return !library && chosen == event, lookup.err
 }
 
 // messageLookup reads what the flows and messages of a graph pass on as the reader derives it from notation
@@ -1617,6 +1626,51 @@ func (l *messageLookup) offers(general *element, place int) rdf.Term {
 		}
 	}
 	return rdf.Term{}
+}
+
+// libraryEvent reports whether term is the event of Flows::Message at place.
+func (l *messageLookup) libraryEvent(term rdf.Term, place int) bool {
+	name, _ := l.d.graph.Lexical(term, rdf.SysML+pQualifiedName)
+	return name == "Flows::Message::"+libraryMessageEventNames[place]
+}
+
+// redefinesLibraryEvent reports whether feature redefines the event of Flows::Message at place, directly
+// or through others.
+func (l *messageLookup) redefinesLibraryEvent(feature rdf.Term, place int) bool {
+	seen := map[rdf.Term]bool{feature: true}
+	pending := []rdf.Term{feature}
+	for i := 0; i < len(pending); i++ {
+		for _, next := range l.redefined(pending[i]) {
+			if l.libraryEvent(next, place) {
+				return true
+			}
+			if !seen[next] {
+				seen[next] = true
+				pending = append(pending, next)
+			}
+		}
+	}
+	return false
+}
+
+// hidesLibraryEvent reports whether a member of the flow or message in, or of a general of it, redefines the
+// event of Flows::Message at place, so that the name no longer reaches that event through in.
+func (l *messageLookup) hidesLibraryEvent(in *element, place int, seen map[*element]bool) bool {
+	if seen[in] {
+		return false
+	}
+	seen[in] = true
+	for _, child := range in.children {
+		if l.redefinesLibraryEvent(rdf.IRI(child.iri), place) {
+			return true
+		}
+	}
+	for _, general := range l.d.messageGeneralElements(in) {
+		if general != nil && l.hidesLibraryEvent(general, place, seen) {
+			return true
+		}
+	}
+	return false
 }
 
 // stated is the name the graph gives feature, as declared where it says so.

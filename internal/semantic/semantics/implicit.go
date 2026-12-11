@@ -168,6 +168,19 @@ func (m *Model) flowDeclaresEnds(sym *symbols.Symbol, d *ast.Usage) bool {
 	return len(m.ownedEnds(sym)) > 0
 }
 
+// FlowOwnsNoEnds reports whether sym is a flow usage owning no ends, a message included: the kind
+// that subsets Flows::messages alone (SysML v2 §8.4 checkFlowUsageSpecialization).
+func (m *Model) FlowOwnsNoEnds(sym *symbols.Symbol) bool {
+	if sym == nil {
+		return false
+	}
+	d, ok := sym.Decl.(*ast.Usage)
+	if !ok || d.Kind != ast.UsageFlow || d.IsSuccessionFlow() {
+		return false
+	}
+	return d.Keyword == "message" || !m.flowDeclaresEnds(sym, d)
+}
+
 // implicitKerMLBehaviorBases is the behavior base a kind that is also an
 // association specializes: an interaction is a Performance and a Link (KerML 1.1 §7.4.10.2).
 var implicitKerMLBehaviorBases = map[string]string{
@@ -665,10 +678,10 @@ func (m *Model) usageBaseFeatureFQN(sym *symbols.Symbol) (string, bool) {
 			switch {
 			case d.IsSuccessionFlow():
 				return "Flows::successionFlows", true
-			case d.Keyword != "message" && m.flowDeclaresEnds(sym, d):
-				return flowsFQN, true
+			case m.FlowOwnsNoEnds(sym):
+				return MessagesFQN, true
 			}
-			return MessagesFQN, true
+			return flowsFQN, true
 		}
 		if fqn, ok := usageRoleBaseFQN(d); ok {
 			return fqn, true
