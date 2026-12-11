@@ -405,8 +405,12 @@ func (ctx *Context) abandonInstancesSince(mark int) {
 }
 
 // abandonInstancesBetween removes the objects registered from mark up to end,
-// keeping those registered since, along with occurrences naming the removed.
+// keeping those registered since, along with occurrences naming the removed. A stretch a failed
+// creation around it already removed (a hold's journal left open to the store) has none left.
 func (ctx *Context) abandonInstancesBetween(mark, end int) {
+	if mark >= end {
+		return
+	}
 	ctx.forgetAbandoned(ctx.dropInstances(mark, end, func(*Instance) bool { return true }))
 }
 
