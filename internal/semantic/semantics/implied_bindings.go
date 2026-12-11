@@ -307,7 +307,12 @@ func (m *Model) boundValue(sym *symbols.Symbol) (value, result *symbols.Symbol) 
 
 // heldChain synthesizes the chain owner's implied relationship targets, chaining links in order.
 func (m *Model) heldChain(owner *symbols.Symbol, links []*symbols.Symbol) *symbols.Symbol {
-	chain := inclusionElement(owner, symbols.InclusionChain, 0)
+	return m.heldChainAt(owner, 0, links)
+}
+
+// heldChainAt is heldChain for the chain at position index among those owner's implied relationships target.
+func (m *Model) heldChainAt(owner *symbols.Symbol, index int, links []*symbols.Symbol) *symbols.Symbol {
+	chain := inclusionElement(owner, symbols.InclusionChain, index)
 	journal(m, m.impliedChains, chain, owner.Decl)
 	m.impliedChains[chain] = &impliedChain{chain: chain, links: links}
 	return chain
@@ -466,6 +471,8 @@ type impliedFeatures struct {
 	target    *symbols.Symbol // the feature nested in a chain expression's source parameter
 	crossing  *symbols.Symbol // the chain an end's implied CrossSubsetting targets
 	valuation *symbols.Symbol // the chain a valued feature or a chain expression's result subsets
+	// positional are the chains sym subsets for where it stands, each with the constraint requiring it.
+	positional []positionalChain
 }
 
 // impliedFeaturesOf synthesizes the features sym's implied relationships own, once per model.
@@ -482,6 +489,11 @@ func (m *Model) impliedFeaturesOf(sym *symbols.Symbol) *impliedFeatures {
 	}
 	if m.impliedChains == nil {
 		m.impliedChains = make(map[*symbols.Symbol]*impliedChain)
+	}
+	// What a succession relates is asked of its specializations, which ask this in turn: that inner answer stands.
+	positional := m.positionalChainLinks(sym)
+	if cached, ok := m.impliedFeatures[sym]; ok {
+		return cached
 	}
 	m.resolver.Enter()
 	out := &impliedFeatures{}
@@ -518,6 +530,11 @@ func (m *Model) impliedFeaturesOf(sym *symbols.Symbol) *impliedFeatures {
 			}
 		}
 	}
+	for i, links := range positional {
+		// Position 0 is the chain of a value or a crossing.
+		links.chain = m.heldChainAt(sym, i+1, links.links)
+		out.positional = append(out.positional, links.positionalChain)
+	}
 	if !m.resolver.Leave() {
 		return out
 	}
@@ -544,6 +561,9 @@ func (m *Model) ImpliedOwnedFeatures(sym *symbols.Symbol) []*symbols.Symbol {
 			if feature != nil {
 				out = append(out, feature)
 			}
+		}
+		for _, positional := range held.positional {
+			out = append(out, positional.chain)
 		}
 	}
 	return out

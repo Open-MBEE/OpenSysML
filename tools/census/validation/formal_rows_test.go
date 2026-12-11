@@ -82,6 +82,12 @@ func impliedRows(t *testing.T, dir, probe string) []impliedRow {
 			row.target = local(target)
 		}
 		rows = append(rows, row)
+		for _, entailed := range record.Entailed {
+			// The same relationship, under a constraint it satisfies through what it targets.
+			row.constraint = entailed.Constraint.Name
+			row.constrained = strings.TrimPrefix(entailed.Constrained, elementIRIPrefix)
+			rows = append(rows, row)
+		}
 	}
 	return rows
 }

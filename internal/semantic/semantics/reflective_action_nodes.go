@@ -66,7 +66,7 @@ func (m *Model) statementNodes(sym *symbols.Symbol) []*symbols.Symbol {
 				continue
 			}
 		}
-		if !IsStatementNode(member) || lookup != nil && lookup.MemberDeclaring(member) != nil {
+		if !IsStatementNode(member) && !isControlNodeDecl(member) || lookup != nil && lookup.MemberDeclaring(member) != nil {
 			// A bare assign, terminate or perform is the action usage the builder declares (statementNodeKind).
 			continue
 		}
@@ -301,6 +301,16 @@ func (m *Model) statementScopeOwner(scope *symbols.Scope) *symbols.Symbol {
 		}
 	}
 	return nil
+}
+
+// isControlNodeDecl reports whether node is a fork, join, merge or decision node: an unnamed one with
+// no body is declared by no scope, yet is the element the successions around it relate.
+func isControlNodeDecl(node ast.Node) bool {
+	switch node.(type) {
+	case *ast.ForkNode, *ast.JoinNode, *ast.MergeNode, *ast.DecisionNode:
+		return true
+	}
+	return false
 }
 
 // IsStatementNode reports whether node is a statement the reflective layer

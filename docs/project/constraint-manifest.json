@@ -5755,13 +5755,13 @@
       },
       "checks": "A ControlNode must directly or indirectly specialize the ActionUsage Actions::Action::control from the Systems Model Library.",
       "ocl": "specializesFromLibrary('Action::Action::controls')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `ControlNode` no implied specialization of `Action::Action::controls`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/implied_constraints.go:Model.EntailedConstraints",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/nodes.sysml` with implied relationships included: the implied `Subsetting` `B__host__ctl__fk_impliedsubsetting0` of `B__host__ctl__fk` targets `Actions::Action::forks`, which subsets `Actions::Action::controls`, and the export records this constraint as entailed by it; likewise the join, decision and merge nodes through `joins`, `decisions` and `merges` (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "approximate",
+      "rationale": "the specialization is indirect, as the constraint allows: each relationship written targets the feature of the node's own kind, not `controls` itself, and no redundant direct subsetting is written; the OCL's `Action::Action::controls` names no library element as spelled and is read as `Actions::Action::controls`; not compared with the pinned pilot"
     },
     {
       "name": "checkDataTypeSpecialization",
@@ -5794,13 +5794,12 @@
       },
       "checks": "All outgoing Successions from a DecisionNode must subset the inherited outgoingHBLink feature of the DecisionNode.",
       "ocl": "sourceConnector->selectByKind(Succession)->\n    forAll(subsetsChain(self,\n        resolveGlobal('ControlPerformances::DecisionPerformance::outgoingHBLink')))",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `DecisionNode` no implied specialization of `ControlPerformances::DecisionPerformance::outgoingHBLink`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implied_chains.go:Model.positionalChainLinks; internal/semantic/semantics/implied_specializations.go:Model.ImpliedSpecializations; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/nodes.sysml` with implied relationships included: the implied `Subsetting` `B__host__ctl___4013_succession_impliedsubsetting1` of the succession leaving `B__host__ctl__d` targets the chain `B__host__ctl___4013_succession_heldchain1`, whose implied `FeatureChaining`s chain `B::host::ctl::d` and `ControlPerformances::DecisionPerformance::outgoingHBLink`, all attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkDecisionNodeSpecialization",
@@ -7074,13 +7073,12 @@
       },
       "checks": "All incoming Successions to a MergeNode must subset the inherited incomingHBLink feature of the MergeNode.",
       "ocl": "targetConnector->selectByKind(Succession)->\n    forAll(subsetsChain(self,\n        resolveGlobal('ControlPerformances::MergePerformance::incomingHBLink')))",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `MergeNode` no implied specialization of `ControlPerformances::MergePerformance::incomingHBLink`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implied_chains.go:Model.positionalChainLinks; internal/semantic/semantics/implied_specializations.go:Model.ImpliedSpecializations; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/nodes.sysml` with implied relationships included: the implied `Subsetting` `B__host__ctl___4015_impliedsubsetting0` of the succession entering `B__host__ctl__m` targets the chain `B__host__ctl___4015_heldchain1`, whose implied `FeatureChaining`s chain `B::host::ctl::m` and `ControlPerformances::MergePerformance::incomingHBLink`, all attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkMergeNodeSpecialization",
@@ -8221,13 +8219,12 @@
       },
       "checks": "If a TransitionUsage has a triggerAction, then the payload parameter of the TransitionUsage subsets the Feature chain of the triggerAction and its payloadParameter.",
       "ocl": "triggerAction->notEmpty() implies\n    let payloadParameter : Feature = inputParameter(2) in\n    payloadParameter <> null and\n    payloadParameter.subsetsChain(triggerAction->at(1), triggerPayloadParameter())",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures",
-      "message": "not computed: the payload parameter of a transition usage is not subset-chained to the trigger action's payload parameter",
+      "implementation": "internal/semantic/semantics/implied_chains.go:Model.positionalChainLinks; internal/semantic/semantics/implied_specializations.go:Model.ImpliedSpecializations; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `Subsetting` `Cx__SD__t_triggerparam_impliedsubsetting0` of the second input parameter of `Cx__SD__t` targets the chain `Cx__SD__t_triggerparam_heldchain1`, whose implied `FeatureChaining`s chain the trigger action `Cx__SD__t___40trigger` and its payload parameter `Cx__SD__t___40trigger__s`, all attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no side table computes the payload parameter's implied subsetting chain"
+      "status": "faithful"
     },
     {
       "name": "checkTransitionUsageSourceBindingConnector",
@@ -8339,13 +8336,13 @@
       },
       "checks": "The triggerActions, guardExpressions, and effectActions of a TransitionUsage must specialize, respectively, the accepter, guard, and effect features of the ActionUsage Actions::TransitionActions from the Systems Model Library.",
       "ocl": "triggerAction->forAll(specializesFromLibrary('Actions::TransitionAction::accepter') and\nguardExpression->forAll(specializesFromLibrary('Actions::TransitionAction::guard') and\neffectAction->forAll(specializesFromLibrary('Actions::TransitionAction::effect'))",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `TransitionUsage` no implied specialization of `Actions::TransitionAction::accepter, Actions::TransitionAction::guard, Actions::TransitionAction::effect`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.EntailedConstraints; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `Subsetting` `Cx__SD__t___40trigger_impliedsubsetting0` of the trigger action targets `Actions::TransitionAction::accepter` and the export records this constraint as entailed by it (checkAcceptActionUsageTriggerActionSpecialization requires the same relationship); `urn:opensysml:expr:Cx__SD__t_pguard_impliedsubsetting1` of the guard targets `TransitionPerformances::TransitionPerformance::guard` and `Cx__SD__t__eff_impliedsubsetting0` of the effect targets `Actions::TransitionAction::effect`, both attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "approximate",
+      "rationale": "the accepter and effect targets are the elements the OCL names; `Actions::TransitionAction` declares no `guard` of its own, so the guard's target is the `TransitionPerformances::TransitionPerformance::guard` it inherits, which the OCL's `Actions::TransitionAction::guard` reaches only as an inherited member; not compared with the pinned pilot"
     },
     {
       "name": "checkTypeSpecialization",

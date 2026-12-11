@@ -307,6 +307,9 @@ func (m *Model) ImpliedConstraint(rel *symbols.Symbol) (ImpliedConstraint, *symb
 	if rel.Implicit.Kind != ast.RelFeaturedBy {
 		// A library type that features an element is not specialized by it: only a type-featuring rule requires that.
 		if c, ok := m.libraryTargetConstraint(owner, target); ok {
+			if transition := m.transitionOf(owner); c.Name == transitionFeatureConstraint && transition != nil {
+				return c, transition, true
+			}
 			return c, owner, true
 		}
 	}
@@ -334,6 +337,43 @@ func (m *Model) ImpliedConstraint(rel *symbols.Symbol) (ImpliedConstraint, *symb
 		return ImpliedConstraint{}, nil, false
 	}
 	return ImpliedConstraint{Specification: specificationOf(name), Name: name}, owner, true
+}
+
+// transitionFeatureConstraint is the constraint a transition's trigger action, guard and effect subset its library features for.
+const transitionFeatureConstraint = "checkTransitionUsageTransitionFeatureSpecialization"
+
+// transitionOf is the transition feature is the trigger action, guard or effect of: that constraint is stated of it.
+func (m *Model) transitionOf(feature *symbols.Symbol) *symbols.Symbol {
+	if feature.Expr != nil {
+		return feature.Expr.Owner
+	}
+	return m.ownerOf(feature)
+}
+
+// EntailedConstraint is a constraint a relationship satisfies beside the one requiring it, with the element it is stated of.
+type EntailedConstraint struct {
+	ImpliedConstraint
+	Constrained *symbols.Symbol
+}
+
+// EntailedConstraints returns the constraints rel satisfies beside the one requiring it:
+// checkControlNodeSpecialization through controls, and the transition's for a trigger's accepter.
+func (m *Model) EntailedConstraints(rel *symbols.Symbol) []EntailedConstraint {
+	if m == nil || rel == nil || !rel.ImpliedRelationship() || rel.Implicit.Form != symbols.ImplicitImplied || rel.Implicit.Kind != ast.RelSubsets {
+		return nil
+	}
+	owner, target := rel.Implicit.Owner, rel.Implicit.Member
+	if owner == nil || target == nil {
+		return nil
+	}
+	if controls := m.libSymbol(controlsFQN); controls != nil && target != controls &&
+		m.reflectiveMetaclassConforms(owner, "ControlNode") && m.Conforms(target, controls) {
+		return []EntailedConstraint{{ImpliedConstraint{Specification: SysML, Name: "checkControlNodeSpecialization"}, owner}}
+	}
+	if owner.Expr != nil && owner.Expr.Role == symbols.ExpressionTriggerAction && target == m.libSymbol(TransitionAccepterFQN) {
+		return []EntailedConstraint{{ImpliedConstraint{Specification: SysML, Name: transitionFeatureConstraint}, m.transitionOf(owner)}}
+	}
+	return nil
 }
 
 // successionSourceConstraint is what requires end, a succession's source end written without a reference,
@@ -477,6 +517,13 @@ func (m *Model) heldConstraint(held *symbols.Symbol) (ImpliedConstraint, *symbol
 			return ImpliedConstraint{Specification: KerML, Name: "checkFeatureChainExpressionResultSpecialization"}, owner, true
 		case held == features.valuation:
 			return ImpliedConstraint{Specification: KerML, Name: "checkFeatureValuationSpecialization"}, owner, true
+		}
+		if features != nil {
+			for _, positional := range features.positional {
+				if held == positional.chain {
+					return ImpliedConstraint{Specification: SysML, Name: positional.constraint}, positional.constrained, true
+				}
+			}
 		}
 	}
 	return ImpliedConstraint{}, nil, false
