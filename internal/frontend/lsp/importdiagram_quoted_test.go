@@ -32,8 +32,8 @@ func TestImportDiagramReadsAViewNameAsTheNotationWritesIt(t *testing.T) {
 		if err != nil {
 			t.Fatalf("view %s: %v", named, err)
 		}
-		if out.View != "'my model'::structure" || out.Edit == nil || len(out.Refused) != 0 {
-			t.Fatalf("view %s: result = %+v, want a planned edit into 'my model'::structure", named, out)
+		if out.View != named || out.Edit == nil || len(out.Refused) != 0 {
+			t.Fatalf("view %s: result = %+v, want a planned edit into the view as named", named, out)
 		}
 		if applied := applyWorkspaceEdit(t, quotedViewModel, out.Edit, docURI); !strings.Contains(applied, "part pump;") {
 			t.Errorf("view %s: the edit declares no pump:\n%s", named, applied)
@@ -49,5 +49,49 @@ func TestImportDiagramReadsAViewNameAsTheNotationWritesIt(t *testing.T) {
 	}
 	if untouched.View != "'my model'::structure" || len(untouched.Edits) != 0 {
 		t.Errorf("an untouched export imports %+v, want nothing", untouched)
+	}
+	// The export stamps the notation's spelling; the view asked for unquoted is that page's.
+	unquoted, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Content: exported.Artifact, View: "my model::structure"})
+	if err != nil || unquoted.View != "'my model'::structure" || len(unquoted.Edits) != 0 {
+		t.Errorf("an untouched export asked for unquoted imports %+v (error %v), want nothing from 'my model'::structure", unquoted, err)
+	}
+}
+
+const apostropheNamedModel = `package '\'q\'' {
+	view structure {
+		expose '\'q\''::**;
+		render Views::asInterconnectionDiagram;
+	}
+}
+package q {
+	view structure {
+		expose q::**;
+		render Views::asInterconnectionDiagram;
+	}
+}
+`
+
+// A name that is itself written between apostrophes is the view opensysml/views lists, not the notation
+// for the name inside them: a drawing sent to it is not declared in the other package.
+func TestImportDiagramPrefersTheViewNamedAsListed(t *testing.T) {
+	s, docURI := renderServer(t, "a.sysml", apostropheNamedModel)
+	doc := protocol.TextDocumentIdentifier{URI: docURI}
+	var listed []string
+	for _, info := range s.Views(&ViewsParams{TextDocument: doc}).Views {
+		listed = append(listed, info.Name)
+	}
+	if len(listed) != 2 || listed[0] != "'q'::structure" || listed[1] != "q::structure" {
+		t.Fatalf("views listed as %q, want 'q'::structure and q::structure", listed)
+	}
+	for named, declaredAfter := range map[string]string{"'q'::structure": "package '\\'q\\'' {", "q::structure": "package q {"} {
+		out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Content: drawnFromScratch, View: named, Structure: true, DryRun: true})
+		if err != nil || out.Edit == nil {
+			t.Fatalf("view %s: result %+v, error %v", named, out, err)
+		}
+		applied := applyWorkspaceEdit(t, apostropheNamedModel, out.Edit, docURI)
+		body := applied[strings.Index(applied, declaredAfter):]
+		if end := strings.Index(body, "\n}\n"); !strings.Contains(body[:end], "part pump;") {
+			t.Errorf("view %s: pump is not declared in %s\n%s", named, declaredAfter, applied)
+		}
 	}
 }

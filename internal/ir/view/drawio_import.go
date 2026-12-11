@@ -39,6 +39,8 @@ type DrawioFile struct {
 	// rootView and pageRender are the view and the record the page's root cell carries.
 	rootView   string
 	pageRender string
+	// named is set when the page records no view and View is what the caller named it, in the caller's spelling.
+	named bool
 	// Cells are the page's cells in document order, the root cells 0 and 1 left out.
 	Cells []DrawioCell
 	byID  map[string]*DrawioCell
@@ -120,16 +122,13 @@ func (e *DrawioViewError) Error() string {
 	return fmt.Sprintf("no page of the file was rendered from %s; the pages were rendered from %s", e.View, strings.Join(e.Pages, ", "))
 }
 
-// viewNotation is a view's name as a rendering and its export write it: the notation's spelling, each name
-// quoted on its own. name may be that or the name unquoted (my model::v); a pseudo-view stays as it is.
+// viewNotation is how an export stamps the view registered as name (my model::v): the notation's spelling, each
+// name quoted where it must be. A pseudo-view stays as it is.
 func viewNotation(name string) string {
 	if strings.HasPrefix(name, PseudoViewPrefix) {
 		return name
 	}
-	if segments, ok := source.QualifiedNameSegments(name); ok {
-		return source.QualifiedNameOf(segments)
-	}
-	return name
+	return source.QualifiedNameOf(strings.Split(name, "::"))
 }
 
 // drawioPageData is one <diagram> as parsed: its name and its model's XML.
@@ -182,17 +181,24 @@ func readDrawio(data []byte, view string, authoring bool) (*DrawioFile, error) {
 	}
 	var found []*DrawioFile
 	var views []string
-	written := viewNotation(view)
 	for _, f := range files {
 		if f.View != "" {
 			views = append(views, f.View)
 		}
-		if f.View != "" && (view == "" || f.View == view || f.View == written) {
+		if f.View != "" && (view == "" || f.View == view) {
 			found = append(found, f)
 		}
 	}
+	// A page stamps its view as the notation writes it; a view named as it is registered is that page's when none is named so.
+	if written := viewNotation(view); len(found) == 0 && view != "" && written != view {
+		for _, f := range files {
+			if f.View == written {
+				found = append(found, f)
+			}
+		}
+	}
 	if len(found) == 0 && authoring && view != "" && len(files) == 1 && len(drawn) == 1 {
-		drawn[0].View = written
+		drawn[0].View, drawn[0].named = view, true
 		found = drawn
 	}
 	if len(found) != 1 {
