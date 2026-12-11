@@ -178,16 +178,14 @@ func DeclaredStep(step *ast.Usage, scope *symbols.Scope) (*ActionGraph, program.
 	if step == nil {
 		return nil, 0
 	}
-	graph := &ActionGraph{
-		Scope:  scope,
-		Nodes:  []ast.Node{step},
-		Scopes: map[ast.Node]*symbols.Scope{step: scope},
-	}
+	draft := newFlowDraft(scope)
+	draft.Nodes = []ast.Node{step}
+	draft.Scopes = map[ast.Node]*symbols.Scope{step: scope}
 	if step.Multiplicity != nil {
-		graph.Multiplicities = map[ast.Node]*ast.Multiplicity{step: step.Multiplicity}
+		draft.Multiplicities = map[ast.Node]*ast.Multiplicity{step: step.Multiplicity}
 	}
-	graph.assignIDs()
-	return graph, graph.ID[step]
+	graph := draft.seal()
+	return graph, graph.ids[step]
 }
 
 // StepErrorOf is StepError for the node behind id.
@@ -197,21 +195,40 @@ func (g *ActionGraph) StepErrorOf(id program.NodeID, model *semantics.Model, cod
 
 // StatesMultiplicity reports whether the node states how many times it is performed.
 func (g *ActionGraph) StatesMultiplicity(id program.NodeID) bool {
-	return g != nil && g.Multiplicities[g.Provenance.Node(id)] != nil
+	return g.node(id).multiplicity != nil
 }
 
 // Waits reports whether a node of the flow accepts a message.
-func (g *ActionGraph) Waits() bool { return g != nil && len(g.Accepts) > 0 }
+func (g *ActionGraph) Waits() bool {
+	if g == nil {
+		return false
+	}
+	for id := range g.nodes {
+		if g.nodes[id].accept != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// statesObjectFlow reports whether an object flow leaves a node of the flow.
+func (g *ActionGraph) statesObjectFlow() bool {
+	for id := range g.nodes {
+		if len(g.nodes[id].flows) > 0 {
+			return true
+		}
+	}
+	return false
+}
 
 // ReceivesFlow reports whether an object flow of the flow ends at the node behind id.
 func (g *ActionGraph) ReceivesFlow(id program.NodeID) bool {
 	if g == nil {
 		return false
 	}
-	target := g.DeclOf(id)
-	for _, flows := range g.DataFlows {
-		for _, flow := range flows {
-			if flow.Target == target {
+	for source := range g.nodes {
+		for _, flow := range g.nodes[source].flows {
+			if flow.TargetID == id {
 				return true
 			}
 		}
@@ -221,7 +238,7 @@ func (g *ActionGraph) ReceivesFlow(id program.NodeID) bool {
 
 // PassesValues reports whether the flow binds or carries a value between the pins of its nodes.
 func (g *ActionGraph) PassesValues() bool {
-	return g != nil && (len(g.Bindings) > 0 || len(g.ValueBindings) > 0 || len(g.DataFlows) > 0)
+	return g != nil && (len(g.Bindings) > 0 || len(g.ValueBindings) > 0 || g.statesObjectFlow())
 }
 
 // MultiplicityTextOf is MultiplicityText of the node behind id.
@@ -293,7 +310,7 @@ func (e ActionEdge) CountsTarget() bool { return e.TargetMultiplicity != nil }
 
 // ScopeOf is the namespace the node behind id owns, nil for none.
 func (g *ActionGraph) ScopeOf(id program.NodeID) *symbols.Scope {
-	return g.Scopes[g.Provenance.Node(id)]
+	return g.scopeAt(g.Provenance.Node(id))
 }
 
 // Footprint is what evaluating the expression in scope reads and writes.
@@ -306,3 +323,12 @@ func (e *ExprEntry) Footprint(resolver *resolve.Resolver, sem *semantics.Model, 
 
 // Gated reports a succession flow a succession leads to, which may guard it.
 func (f ObjectFlow) Gated() bool { return f.Gate != nil }
+
+// statedMultiplicities adds to into the multiplicity each node of the flow states, by its declaration.
+func (g *ActionGraph) statedMultiplicities(into map[ast.Node]*ast.Multiplicity) {
+	for id, node := range g.Provenance.nodes {
+		if multiplicity := g.node(program.NodeID(tableIndex(id))).multiplicity; multiplicity != nil {
+			into[node] = multiplicity
+		}
+	}
+}

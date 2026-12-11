@@ -75,8 +75,8 @@ func TestCaseBodyEndsWithItsResults(t *testing.T) {
 			}
 		`)
 		wantKinds(t, body, "flow", "if", "return")
-		if flow := body[0].(Block); len(flow.Graph.Nodes) != 1 {
-			t.Errorf("the flow has %d node(s), want the performed action alone", len(flow.Graph.Nodes))
+		if flow := body[0].(Block); len(flow.Graph.decls()) != 1 {
+			t.Errorf("the flow has %d node(s), want the performed action alone", len(flow.Graph.decls()))
 		}
 	})
 
@@ -94,10 +94,10 @@ func TestCaseBodyEndsWithItsResults(t *testing.T) {
 		`)
 		wantKinds(t, body, "flow", "return")
 		flow := body[0].(Block)
-		if len(flow.Graph.Nodes) != 2 {
-			t.Fatalf("the flow has %d node(s), want the branch's run then the performed action", len(flow.Graph.Nodes))
+		if len(flow.Graph.decls()) != 2 {
+			t.Fatalf("the flow has %d node(s), want the branch's run then the performed action", len(flow.Graph.decls()))
 		}
-		if steps := flow.Graph.Bodies[flow.Graph.Nodes[0]]; len(steps) != 1 || kinds(steps)[0] != "if" {
+		if steps := flow.Graph.at(flow.Graph.decls()[0]).body; len(steps) != 1 || kinds(steps)[0] != "if" {
 			t.Errorf("the first node runs %v, want the branch", kinds(steps))
 		}
 	})
@@ -136,14 +136,14 @@ func TestCaseBodyWithoutStatedFlowHasUnorderedSteps(t *testing.T) {
 	if !flow.Graph.UnstatedCaseFlow {
 		t.Fatal("unordered case flow does not retain its case graph metadata")
 	}
-	if got := len(flow.Graph.Nodes); got != 2 {
+	if got := len(flow.Graph.decls()); got != 2 {
 		t.Fatalf("flow has %d nodes, want the two action usages", got)
 	}
 	if len(flow.Graph.Starts()) != 2 {
 		t.Fatalf("flow starts at %d nodes, want both unordered action usages", len(flow.Graph.Starts()))
 	}
-	for _, node := range flow.Graph.Nodes {
-		if edges := flow.Graph.Edges[node]; len(edges) != 0 {
+	for _, node := range flow.Graph.decls() {
+		if edges := flow.Graph.at(node).edges; len(edges) != 0 {
 			t.Errorf("node %v has %d succession edge(s), want no declaration-order chaining", node, len(edges))
 		}
 	}
@@ -162,18 +162,18 @@ func TestCaseBodyUnorderedStatementRunsStayInTheActionGraph(t *testing.T) {
 	`)
 	wantKinds(t, body, "declare", "flow", "return")
 	flow := body[1].(Block)
-	if len(flow.Graph.Nodes) != 3 {
-		t.Fatalf("flow has %d nodes, want two actions and one statement run", len(flow.Graph.Nodes))
+	if len(flow.Graph.decls()) != 3 {
+		t.Fatalf("flow has %d nodes, want two actions and one statement run", len(flow.Graph.decls()))
 	}
 	var foundRun bool
-	for _, node := range flow.Graph.Nodes {
-		if flow.Graph.StatementRuns[node] {
+	for _, node := range flow.Graph.decls() {
+		if flow.Graph.at(node).statementRun {
 			foundRun = true
-			if len(flow.Graph.Bodies[node]) != 1 {
-				t.Fatalf("statement run has %d lowered statements, want one", len(flow.Graph.Bodies[node]))
+			if len(flow.Graph.at(node).body) != 1 {
+				t.Fatalf("statement run has %d lowered statements, want one", len(flow.Graph.at(node).body))
 			}
 		}
-		if edges := flow.Graph.Edges[node]; len(edges) != 0 {
+		if edges := flow.Graph.at(node).edges; len(edges) != 0 {
 			t.Errorf("node %v has %d succession edge(s), want no declaration-order chaining", node, len(edges))
 		}
 	}
@@ -187,7 +187,7 @@ func TestCaseBodyUnorderedStatementRunsStayInTheActionGraph(t *testing.T) {
 
 func TestActionFlowDoesNotLiftPerformedActionNodes(t *testing.T) {
 	graph := actionGraphFor(t, `action test { perform action p : P; }`)
-	for _, node := range graph.Nodes {
+	for _, node := range graph.decls() {
 		if _, ok := node.(*ast.PerformActionNode); ok {
 			t.Fatal("action flow lifted a perform statement into a graph node")
 		}
@@ -203,8 +203,8 @@ func TestCaseBodyUnorderedFlowStartsPerformAndActionNodesTogether(t *testing.T) 
 	`)
 	wantKinds(t, body, "flow")
 	flow := body[0].(Block)
-	if len(flow.Graph.Nodes) != 2 {
-		t.Fatalf("flow has %d nodes, want the performed action and action usage", len(flow.Graph.Nodes))
+	if len(flow.Graph.decls()) != 2 {
+		t.Fatalf("flow has %d nodes, want the performed action and action usage", len(flow.Graph.decls()))
 	}
 	if starts := flow.Graph.Starts(); len(starts) != 2 {
 		t.Fatalf("flow starts at %d nodes, want both unordered steps", len(starts))
@@ -236,7 +236,7 @@ func TestCaseBodyRedefinedOutputBindingFollowsTheFlow(t *testing.T) {
 	`)
 	wantKinds(t, body, "flow", "declare", "return")
 	flow := body[0].(Block)
-	if len(flow.Graph.Nodes) != 2 {
-		t.Fatalf("flow has %d nodes, want the two action usages", len(flow.Graph.Nodes))
+	if len(flow.Graph.decls()) != 2 {
+		t.Fatalf("flow has %d nodes, want the two action usages", len(flow.Graph.decls()))
 	}
 }

@@ -22,11 +22,11 @@ func (g *ActionGraph) Starts() []ast.Node {
 	if g == nil {
 		return nil
 	}
-	starts := make([]ast.Node, 0, 1+len(g.Concurrent))
-	if g.Initial != nil {
-		starts = append(starts, g.Initial)
+	starts := make([]ast.Node, 0, 1+len(g.concurrent))
+	if g.initial != 0 {
+		starts = append(starts, g.Provenance.Node(g.initial))
 	}
-	return append(starts, g.Concurrent...)
+	return append(starts, g.declsOf(g.concurrent)...)
 }
 
 // FlowStartError reports a flow stating steps that nothing can start: one whose
@@ -40,7 +40,7 @@ func FlowStartError(graph *ActionGraph) error {
 	}
 	preceded := precededNodes(graph)
 	steps := false
-	for _, node := range graph.Nodes {
+	for _, node := range graph.decls() {
 		if _, final := node.(*ast.FinalNode); final {
 			continue
 		}
@@ -60,11 +60,11 @@ func FlowStartError(graph *ActionGraph) error {
 // the owner's performance (startsConcurrently) nor of the flow it states. A sole
 // `perform` performs the behavior it names.
 func performedStep(graph *ActionGraph, node ast.Node) bool {
-	if graph.StatementRuns[node] {
+	if graph.statementRunAt(node) {
 		return true
 	}
 	usage, ok := node.(*ast.Usage)
-	if !ok || len(graph.Edges[node]) > 0 || usage.IsPerformedAction() {
+	if !ok || len(graph.edgesAt(node)) > 0 || usage.IsPerformedAction() {
 		return true
 	}
 	return semantics.UsageDeclIsComposite(usage) && !usage.IsAbstract
@@ -76,8 +76,8 @@ func unorderedSubactions(graph *ActionGraph) []ast.Node {
 	preceded := precededNodes(graph)
 	targets := specializedSiblings(graph)
 	var starts []ast.Node
-	for _, node := range graph.Nodes {
-		if node == graph.Initial || preceded[node] || !graph.StatementRuns[node] && !startsConcurrently(node) {
+	for _, node := range graph.decls() {
+		if graph.ids[node] == graph.initial || preceded[node] || !graph.statementRunAt(node) && !startsConcurrently(node) {
 			continue
 		}
 		// A sibling subsetting or redefining the node performs it: its performance
@@ -115,9 +115,9 @@ func startsConcurrently(node ast.Node) bool {
 
 // precededNodes marks the nodes of graph some succession leads to.
 func precededNodes(graph *ActionGraph) map[ast.Node]bool {
-	preceded := make(map[ast.Node]bool, len(graph.Nodes))
-	for _, edges := range graph.Edges {
-		for _, edge := range edges {
+	preceded := make(map[ast.Node]bool, len(graph.decls()))
+	for id := range graph.nodes {
+		for _, edge := range graph.nodes[id].edges {
 			preceded[edge.Target] = true
 		}
 	}
@@ -128,7 +128,7 @@ func precededNodes(graph *ActionGraph) map[ast.Node]bool {
 // redefines or is typed by.
 func specializedSiblings(graph *ActionGraph) map[string]bool {
 	targets := make(map[string]bool)
-	for _, node := range graph.Nodes {
+	for _, node := range graph.decls() {
 		usage, ok := node.(*ast.Usage)
 		if !ok {
 			continue

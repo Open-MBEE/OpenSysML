@@ -19,14 +19,14 @@ type FlowNode struct {
 
 // stampIDs writes, beside each node a record names, the id the graph gave it.
 func (g *ActionGraph) stampIDs() {
-	for _, edges := range g.Edges {
+	for id := range g.nodes {
+		edges := g.nodes[id].edges
 		for i := range edges {
-			edges[i].SourceID, edges[i].TargetID = g.ID[edges[i].Source], g.ID[edges[i].Target]
+			edges[i].SourceID, edges[i].TargetID = g.ids[edges[i].Source], g.ids[edges[i].Target]
 		}
-	}
-	for source, flows := range g.DataFlows {
+		flows := g.nodes[id].flows
 		for i := range flows {
-			flows[i].SourceID, flows[i].TargetID = g.ID[source], g.ID[flows[i].Target]
+			flows[i].SourceID, flows[i].TargetID = program.NodeID(tableIndex(id)), g.ids[flows[i].Target]
 		}
 	}
 	for _, bindings := range [][]PinBinding{g.Bindings, g.ValueBindings} {
@@ -38,7 +38,7 @@ func (g *ActionGraph) stampIDs() {
 
 // withBindingIDs returns binding with the ids of the nodes its two ends name.
 func (g *ActionGraph) withBindingIDs(binding PinBinding) PinBinding {
-	binding.NodeID, binding.OtherNodeID = g.ID[binding.Node], g.ID[binding.OtherNode]
+	binding.NodeID, binding.OtherNodeID = g.ids[binding.Node], g.ids[binding.OtherNode]
 	return binding
 }
 
@@ -49,81 +49,115 @@ func (g *ActionGraph) nodeIDs(nodes []ast.Node) []program.NodeID {
 	}
 	ids := make([]program.NodeID, len(nodes))
 	for i, node := range nodes {
-		ids[i] = g.ID[node]
+		ids[i] = g.ids[node]
 	}
 	return ids
 }
 
+// declsOf maps ids of the graph to the declarations behind them, in order.
+func (g *ActionGraph) declsOf(ids []program.NodeID) []ast.Node {
+	if len(ids) == 0 {
+		return nil
+	}
+	decls := make([]ast.Node, len(ids))
+	for i, id := range ids {
+		decls[i] = g.Provenance.Node(id)
+	}
+	return decls
+}
+
 // NodeIDs are the ids of the graph's nodes, in graph order.
-func (g *ActionGraph) NodeIDs() []program.NodeID { return g.nodeIDs(g.Nodes) }
+func (g *ActionGraph) NodeIDs() []program.NodeID {
+	if g == nil || len(g.nodes) < 2 {
+		return nil
+	}
+	ids := make([]program.NodeID, len(g.nodes)-1)
+	for i := range ids {
+		ids[i] = program.NodeID(tableIndex(i + 1))
+	}
+	return ids
+}
+
+// NodeCount is the number of nodes of the graph; their ids run from 1 to it.
+func (g *ActionGraph) NodeCount() int {
+	if g == nil || len(g.nodes) == 0 {
+		return 0
+	}
+	return len(g.nodes) - 1
+}
 
 // InitialID is the node the flow's ordered part starts at, 0 for none.
-func (g *ActionGraph) InitialID() program.NodeID { return g.ID[g.Initial] }
+func (g *ActionGraph) InitialID() program.NodeID { return g.initial }
 
-// ConcurrentIDs are the composite subactions no succession leads to, in declaration order.
-func (g *ActionGraph) ConcurrentIDs() []program.NodeID { return g.nodeIDs(g.Concurrent) }
+// ConcurrentIDs are the composite subactions no succession leads to, in declaration
+// order; shared, not to be modified.
+func (g *ActionGraph) ConcurrentIDs() []program.NodeID { return g.concurrent }
 
 // StartIDs are the nodes a performance of the flow starts at: Starts by id.
 func (g *ActionGraph) StartIDs() []program.NodeID { return g.nodeIDs(g.Starts()) }
 
-// FinalIDs are the flow's final nodes.
-func (g *ActionGraph) FinalIDs() []program.NodeID { return g.nodeIDs(g.Finals) }
+// FinalIDs are the flow's final nodes; shared, not to be modified.
+func (g *ActionGraph) FinalIDs() []program.NodeID { return g.finals }
 
 // EnclosingNodeID is the node of Enclosing the flow runs under, 0 for the outermost flow.
 func (g *ActionGraph) EnclosingNodeID() program.NodeID {
 	if g.Enclosing == nil {
 		return 0
 	}
-	return g.Enclosing.ID[g.EnclosingNode]
+	return g.enclosingNode
 }
 
 // EdgesOf are the successions out of the node, in declaration order; shared, not to be modified.
-func (g *ActionGraph) EdgesOf(id program.NodeID) []ActionEdge {
-	return g.Edges[g.Provenance.Node(id)]
-}
+func (g *ActionGraph) EdgesOf(id program.NodeID) []ActionEdge { return g.node(id).edges }
 
-// IncomingOf are the successions into the node: Incoming by id.
+// IncomingOf are the successions into the node, in the declaration order of the
+// nodes they leave; shared, not to be modified.
 func (g *ActionGraph) IncomingOf(id program.NodeID) []ActionEdge {
-	return g.Incoming(g.Provenance.Node(id))
+	g.incomingOnce.Do(func() {
+		g.incoming = make([][]ActionEdge, len(g.nodes))
+		for source := range g.nodes {
+			for _, edge := range g.nodes[source].edges {
+				if edge.TargetID != 0 {
+					g.incoming[edge.TargetID] = append(g.incoming[edge.TargetID], edge)
+				}
+			}
+		}
+	})
+	if id == 0 || int(id) >= len(g.incoming) {
+		return nil
+	}
+	return g.incoming[id]
 }
 
 // FlowsOf are the object flows out of the node; shared, not to be modified.
-func (g *ActionGraph) FlowsOf(id program.NodeID) []ObjectFlow {
-	return g.DataFlows[g.Provenance.Node(id)]
-}
+func (g *ActionGraph) FlowsOf(id program.NodeID) []ObjectFlow { return g.node(id).flows }
 
 // BodyOf are the statements the node executes, in declaration order.
-func (g *ActionGraph) BodyOf(id program.NodeID) []Statement {
-	return g.Bodies[g.Provenance.Node(id)]
-}
+func (g *ActionGraph) BodyOf(id program.NodeID) []Statement { return g.node(id).body }
 
 // FeaturesOf are the parameters and attributes the node declares itself, in declaration order.
-func (g *ActionGraph) FeaturesOf(id program.NodeID) []Feature {
-	return g.Features[g.Provenance.Node(id)]
-}
+func (g *ActionGraph) FeaturesOf(id program.NodeID) []Feature { return g.node(id).features }
 
 // AcceptOf is the message the node waits for, false for a node that accepts none.
 func (g *ActionGraph) AcceptOf(id program.NodeID) (Accept, bool) {
-	accept, ok := g.Accepts[g.Provenance.Node(id)]
-	return accept, ok
+	if accept := g.node(id).accept; accept != nil {
+		return *accept, true
+	}
+	return Accept{}, false
 }
 
 // SubflowOf is the flow the node's own members state, nil for a node stating none.
-func (g *ActionGraph) SubflowOf(id program.NodeID) *Subflow {
-	return g.Subflows[g.Provenance.Node(id)]
-}
+func (g *ActionGraph) SubflowOf(id program.NodeID) *Subflow { return g.node(id).subflow }
 
 // StatementRun reports whether the node stands for a run of statements of a block's own flow.
-func (g *ActionGraph) StatementRun(id program.NodeID) bool {
-	return g.StatementRuns[g.Provenance.Node(id)]
-}
+func (g *ActionGraph) StatementRun(id program.NodeID) bool { return g.node(id).statementRun }
 
 // NodeIDOf is the id the graph gives the declaration node, false for one that is no node of it.
 func (g *ActionGraph) NodeIDOf(node ast.Node) (program.NodeID, bool) {
 	if g == nil {
 		return 0, false
 	}
-	id, ok := g.ID[node]
+	id, ok := g.ids[node]
 	return id, ok
 }
 
@@ -136,29 +170,22 @@ func (g *ActionGraph) DeclOf(id program.NodeID) ast.Node {
 }
 
 // StatementOrderOf is the order metadata of the node's body in a calculation or constraint flow, nil for none.
-func (g *ActionGraph) StatementOrderOf(id program.NodeID) *StatementOrder {
-	if g == nil {
-		return nil
-	}
-	return g.StatementOrders[g.DeclOf(id)]
-}
+func (g *ActionGraph) StatementOrderOf(id program.NodeID) *StatementOrder { return g.node(id).order }
 
 // PerformedOf is the inherited action a redefining node performs, false for a node with an invocation of its own.
 func (g *ActionGraph) PerformedOf(id program.NodeID) (PerformedType, bool) {
-	if g == nil {
-		return PerformedType{}, false
+	if performs := g.node(id).performs; performs != nil {
+		return *performs, true
 	}
-	performed, ok := g.Performs[g.DeclOf(id)]
-	return performed, ok
+	return PerformedType{}, false
 }
 
 // MergedTypeOf is the typing whose body was merged into the node's subflow, false for a node with none.
 func (g *ActionGraph) MergedTypeOf(id program.NodeID) (PerformedType, bool) {
-	if g == nil {
-		return PerformedType{}, false
+	if merged := g.node(id).mergedType; merged != nil {
+		return *merged, true
 	}
-	typed, ok := g.MergedTypedSubflows[g.DeclOf(id)]
-	return typed, ok
+	return PerformedType{}, false
 }
 
 // BindingFootprintOf is the footprint of the pin bindings the node's performance settles.
@@ -166,21 +193,23 @@ func (g *ActionGraph) BindingFootprintOf(id program.NodeID) Footprint {
 	if g == nil {
 		return Footprint{}
 	}
-	return g.BindingFootprints()[g.DeclOf(id)]
+	if list := g.bindingFootprintList(); id != 0 && int(id) < len(list) {
+		return list[id]
+	}
+	return Footprint{}
 }
 
 // BlockNodesOf are the action nodes the blocks of the node's body declare, in
 // declaration order, each in the block flow it is a node of.
 func (g *ActionGraph) BlockNodesOf(id program.NodeID) []FlowNode {
-	owner := g.Provenance.Node(id)
-	nodes := g.BlockNodes[owner]
+	nodes := g.node(id).blockNodes
 	if len(nodes) == 0 {
 		return nil
 	}
 	refs := make([]FlowNode, 0, len(nodes))
 	for _, node := range nodes {
-		if flow := NestedFlow(g, owner, node); flow != nil {
-			refs = append(refs, FlowNode{Graph: flow, ID: flow.ID[node]})
+		if flow := nestedFlow(g, id, node); flow != nil {
+			refs = append(refs, FlowNode{Graph: flow, ID: flow.ids[node]})
 		}
 	}
 	return refs
@@ -189,15 +218,14 @@ func (g *ActionGraph) BlockNodesOf(id program.NodeID) []FlowNode {
 // BlockNodeOf is node among the action nodes the blocks of the body of the node behind
 // id declare, in the block flow it is a node of; false when it is none of them.
 func (g *ActionGraph) BlockNodeOf(id program.NodeID, node ast.Node) (FlowNode, bool) {
-	owner := g.Provenance.Node(id)
-	if !slices.Contains(g.BlockNodes[owner], node) {
+	if !slices.Contains(g.node(id).blockNodes, node) {
 		return FlowNode{}, false
 	}
-	flow := NestedFlow(g, owner, node)
+	flow := nestedFlow(g, id, node)
 	if flow == nil {
 		return FlowNode{}, false
 	}
-	return FlowNode{Graph: flow, ID: flow.ID[node]}, true
+	return FlowNode{Graph: flow, ID: flow.ids[node]}, true
 }
 
 // MachineID is the id of the machine state, which the state table leaves out: one
