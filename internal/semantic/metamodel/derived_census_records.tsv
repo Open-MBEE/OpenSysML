@@ -22,6 +22,9 @@ AssertConstraintUsage::assertedConstraint	training	12	12	0	0	12	12	0	0	0
 AssignmentActionUsage::referent	training	5	5	0	0	5	5	0	0	0
 AssignmentActionUsage::targetArgument	training	5	2	3	0	5	2	0	3	0
 AssignmentActionUsage::valueExpression	training	5	5	0	0	5	5	0	0	0
+Association::relatedType	training	7	7	0	0	6	6	0	0	0
+Association::sourceType	training	7	7	0	0	6	6	0	0	0
+Association::targetType	training	7	7	0	0	6	6	0	0	0
 AttributeUsage::attributeDefinition	training	120	120	0	0	118	118	0	0	0
 Behavior::parameter	training	85	64	21	0	85	65	20	0	0
 Behavior::step	training	85	85	0	0	85	85	0	0	0
@@ -50,6 +53,7 @@ Connector::relatedFeature	training	165	138	0	27	1209	1193	16	0	0
 Connector::sourceFeature	training	165	138	0	27	1209	1193	0	16	0
 Connector::targetFeature	training	165	138	0	27	1209	1193	16	0	0
 ConstraintUsage::constraintDefinition	training	45	45	0	0	45	45	0	0	0
+ConstructorExpression::argument	training	9	3	6	0	9	3	6	0	0
 CrossSubsetting::crossingFeature	training	0	0	0	0	8	8	0	0	0
 CrossSubsetting::owningFeature	training	0	0	0	0	8	8	0	0	0
 Definition::directedUsage	training	346	69	277	0	336	67	269	0	0
@@ -159,6 +163,7 @@ InstantiationExpression::instantiatedType	training	275	275	0	0	270	270	0	0	0
 InterfaceUsage::interfaceDefinition	training	3	3	0	0	3	3	0	0	0
 InvocationExpression::operand	training	266	257	9	0	261	0	136	125	0
 ItemUsage::itemDefinition	training	382	382	0	0	380	380	0	0	0
+LiteralExpression::isModelLevelEvaluable	training	177	177	0	0	170	170	0	0	0
 LoopActionUsage::bodyAction	training	2	2	0	0	2	2	0	0	0
 Membership::memberElement	training	5019	5019	0	0	8522	8522	0	0	0
 Membership::memberElementId	training	5019	1901	0	3118	8522	8522	0	0	0
@@ -340,6 +345,9 @@ AssertConstraintUsage::assertedConstraint	pilot-examples	38	38	0	0	38	38	0	0	0
 AssignmentActionUsage::referent	pilot-examples	15	15	0	0	15	15	0	0	0
 AssignmentActionUsage::targetArgument	pilot-examples	15	5	10	0	15	5	0	10	0
 AssignmentActionUsage::valueExpression	pilot-examples	15	15	0	0	15	15	0	0	0
+Association::relatedType	pilot-examples	35	33	1	1	35	34	1	0	0
+Association::sourceType	pilot-examples	35	33	1	1	35	34	0	1	0
+Association::targetType	pilot-examples	35	33	1	1	35	34	1	0	0
 AttributeUsage::attributeDefinition	pilot-examples	662	656	0	6	650	650	0	0	0
 Behavior::parameter	pilot-examples	142	120	22	0	142	120	22	0	0
 Behavior::step	pilot-examples	142	142	0	0	142	142	0	0	0
@@ -368,6 +376,7 @@ Connector::relatedFeature	pilot-examples	454	419	0	35	4577	4557	20	0	0
 Connector::sourceFeature	pilot-examples	454	419	0	35	4577	4557	0	20	0
 Connector::targetFeature	pilot-examples	454	419	0	35	4577	4557	20	0	0
 ConstraintUsage::constraintDefinition	pilot-examples	223	223	0	0	224	224	0	0	0
+ConstructorExpression::argument	pilot-examples	76	67	9	0	76	67	9	0	0
 CrossSubsetting::crossingFeature	pilot-examples	2	2	0	0	38	38	0	0	0
 CrossSubsetting::owningFeature	pilot-examples	2	2	0	0	38	38	0	0	0
 Definition::directedUsage	pilot-examples	728	168	560	0	697	142	555	0	0
@@ -477,6 +486,7 @@ InstantiationExpression::instantiatedType	pilot-examples	1171	1171	0	0	1176	1176
 InterfaceUsage::interfaceDefinition	pilot-examples	35	35	0	0	35	35	0	0	0
 InvocationExpression::operand	pilot-examples	1095	1085	10	0	1100	0	351	749	0
 ItemUsage::itemDefinition	pilot-examples	950	937	0	13	923	923	0	0	0
+LiteralExpression::isModelLevelEvaluable	pilot-examples	978	978	0	0	965	965	0	0	0
 LoopActionUsage::bodyAction	pilot-examples	4	4	0	0	4	4	0	0	0
 Membership::memberElement	pilot-examples	17437	17418	19	0	30579	30579	0	0	0
 Membership::memberElementId	pilot-examples	17437	5866	0	11571	30579	30579	0	0	0
@@ -659,6 +669,9 @@ AssertConstraintUsage::assertedConstraint	pilot-validation	22	22	0	0	22	22	0	0	0
 AssignmentActionUsage::referent	pilot-validation	7	7	0	0	7	7	0	0	0
 AssignmentActionUsage::targetArgument	pilot-validation	7	4	3	0	7	4	0	3	0
 AssignmentActionUsage::valueExpression	pilot-validation	7	7	0	0	7	7	0	0	0
+Association::relatedType	pilot-validation	11	11	0	0	6	6	0	0	0
+Association::sourceType	pilot-validation	11	11	0	0	6	6	0	0	0
+Association::targetType	pilot-validation	11	11	0	0	6	6	0	0	0
 AttributeUsage::attributeDefinition	pilot-validation	222	222	0	0	212	212	0	0	0
 Behavior::parameter	pilot-validation	55	41	14	0	53	39	14	0	0
 Behavior::step	pilot-validation	55	55	0	0	53	53	0	0	0
@@ -687,6 +700,7 @@ Connector::relatedFeature	pilot-validation	146	136	0	10	1481	1475	6	0	0
 Connector::sourceFeature	pilot-validation	146	136	0	10	1481	1475	0	6	0
 Connector::targetFeature	pilot-validation	146	136	0	10	1481	1475	6	0	0
 ConstraintUsage::constraintDefinition	pilot-validation	78	78	0	0	77	77	0	0	0
+ConstructorExpression::argument	pilot-validation	8	1	7	0	8	1	7	0	0
 CrossSubsetting::crossingFeature	pilot-validation	0	0	0	0	2	2	0	0	0
 CrossSubsetting::owningFeature	pilot-validation	0	0	0	0	2	2	0	0	0
 Definition::directedUsage	pilot-validation	386	43	343	0	360	40	320	0	0
@@ -793,6 +807,7 @@ InstantiationExpression::instantiatedType	pilot-validation	352	352	0	0	342	342	0
 InterfaceUsage::interfaceDefinition	pilot-validation	5	5	0	0	5	5	0	0	0
 InvocationExpression::operand	pilot-validation	344	323	21	0	334	0	130	204	0
 ItemUsage::itemDefinition	pilot-validation	427	427	0	0	422	422	0	0	0
+LiteralExpression::isModelLevelEvaluable	pilot-validation	288	288	0	0	264	264	0	0	0
 LoopActionUsage::bodyAction	pilot-validation	2	2	0	0	2	2	0	0	0
 Membership::memberElement	pilot-validation	6145	6144	1	0	10411	10411	0	0	0
 Membership::memberElementId	pilot-validation	6145	2336	0	3809	10411	10411	0	0	0
@@ -960,6 +975,9 @@ Annotation::annotatingElement	kerml-examples	3	3	0	0	3	3	0	0	0
 Annotation::ownedAnnotatingElement	kerml-examples	3	0	3	0	3	0	0	3	0
 Annotation::owningAnnotatedElement	kerml-examples	3	3	0	0	3	0	0	3	0
 Annotation::owningAnnotatingElement	kerml-examples	3	3	0	0	3	3	0	0	0
+Association::relatedType	kerml-examples	51	49	0	2	51	51	0	0	0
+Association::sourceType	kerml-examples	51	49	0	2	51	51	0	0	0
+Association::targetType	kerml-examples	51	49	0	2	51	51	0	0	0
 Behavior::parameter	kerml-examples	43	11	32	0	43	11	32	0	0
 Behavior::step	kerml-examples	43	22	21	0	43	43	0	0	0
 BooleanExpression::predicate	kerml-examples	2	2	0	0	2	2	0	0	0
@@ -971,6 +989,7 @@ Connector::defaultFeaturingType	kerml-examples	90	89	1	0	553	474	0	79	0
 Connector::relatedFeature	kerml-examples	90	88	0	2	553	552	1	0	0
 Connector::sourceFeature	kerml-examples	90	88	0	2	553	552	0	1	0
 Connector::targetFeature	kerml-examples	90	88	0	2	553	552	1	0	0
+ConstructorExpression::argument	kerml-examples	2	1	1	0	2	1	1	0	0
 CrossSubsetting::crossingFeature	kerml-examples	13	13	0	0	117	117	0	0	0
 CrossSubsetting::owningFeature	kerml-examples	13	13	0	0	117	117	0	0	0
 Differencing::typeDifferenced	kerml-examples	11	11	0	0	11	11	0	0	0
@@ -1040,6 +1059,7 @@ InstantiationExpression::argument	kerml-examples	114	106	8	0	114	111	3	0	0
 InstantiationExpression::instantiatedType	kerml-examples	114	114	0	0	114	114	0	0	0
 Intersecting::typeIntersected	kerml-examples	8	8	0	0	8	8	0	0	0
 InvocationExpression::operand	kerml-examples	112	105	7	0	112	0	43	69	0
+LiteralExpression::isModelLevelEvaluable	kerml-examples	527	527	0	0	523	523	0	0	0
 Membership::memberElement	kerml-examples	3272	3271	1	0	4851	4851	0	0	0
 Membership::memberElementId	kerml-examples	3272	1342	0	1930	4851	4851	0	0	0
 Membership::memberName	kerml-examples	3272	1803	1469	0	4851	2832	0	2019	0
@@ -1159,6 +1179,9 @@ AssertConstraintUsage::assertedConstraint	spec-examples	16	12	0	4	17	17	0	0	0
 AssignmentActionUsage::referent	spec-examples	16	2	14	0	14	14	0	0	0
 AssignmentActionUsage::targetArgument	spec-examples	16	4	12	0	14	3	0	11	0
 AssignmentActionUsage::valueExpression	spec-examples	16	16	0	0	14	14	0	0	0
+Association::relatedType	spec-examples	33	12	1	20	33	32	1	0	0
+Association::sourceType	spec-examples	33	12	1	20	33	32	0	1	0
+Association::targetType	spec-examples	33	12	1	20	33	31	2	0	0
 AttributeUsage::attributeDefinition	spec-examples	63	52	0	11	65	64	1	0	0
 Behavior::parameter	spec-examples	143	64	69	10	170	80	90	0	0
 Behavior::step	spec-examples	143	116	17	10	170	170	0	0	0
@@ -1187,6 +1210,7 @@ Connector::relatedFeature	spec-examples	166	115	28	23	1082	1067	15	0	0
 Connector::sourceFeature	spec-examples	166	107	36	23	1082	1067	0	15	0
 Connector::targetFeature	spec-examples	166	103	40	23	1082	1046	36	0	0
 ConstraintUsage::constraintDefinition	spec-examples	73	41	0	32	67	67	0	0	0
+ConstructorExpression::argument	spec-examples	8	2	3	3	8	2	6	0	0
 CrossSubsetting::crossingFeature	spec-examples	11	11	0	0	72	72	0	0	0
 CrossSubsetting::owningFeature	spec-examples	11	11	0	0	72	72	0	0	0
 Definition::directedUsage	spec-examples	227	52	161	14	264	61	203	0	0
@@ -1300,6 +1324,7 @@ InterfaceUsage::interfaceDefinition	spec-examples	5	3	0	2	6	6	0	0	0
 Intersecting::typeIntersected	spec-examples	2	2	0	0	2	2	0	0	0
 InvocationExpression::operand	spec-examples	197	181	16	0	197	0	85	112	0
 ItemUsage::itemDefinition	spec-examples	207	101	0	106	214	214	0	0	0
+LiteralExpression::isModelLevelEvaluable	spec-examples	330	330	0	0	426	426	0	0	0
 LoopActionUsage::bodyAction	spec-examples	8	8	0	0	6	6	0	0	0
 Membership::memberElement	spec-examples	4945	4759	186	0	9022	8996	0	26	0
 Membership::memberElementId	spec-examples	4945	1835	0	3110	9022	8996	0	26	0
@@ -1480,6 +1505,9 @@ Annotation::owningAnnotatingElement	testdata	1	1	0	0	1	1	0	0	0
 AssignmentActionUsage::referent	testdata	4	4	0	0	4	4	0	0	0
 AssignmentActionUsage::targetArgument	testdata	4	0	4	0	4	0	0	4	0
 AssignmentActionUsage::valueExpression	testdata	4	4	0	0	4	4	0	0	0
+Association::relatedType	testdata	4	4	0	0	4	4	0	0	0
+Association::sourceType	testdata	4	4	0	0	4	4	0	0	0
+Association::targetType	testdata	4	4	0	0	4	4	0	0	0
 AttributeUsage::attributeDefinition	testdata	56	55	0	1	56	56	0	0	0
 Behavior::parameter	testdata	34	28	6	0	34	28	6	0	0
 Behavior::step	testdata	34	34	0	0	34	34	0	0	0
@@ -1607,6 +1635,7 @@ InstantiationExpression::argument	testdata	71	62	9	0	71	70	1	0	0
 InstantiationExpression::instantiatedType	testdata	71	70	0	1	71	71	0	0	0
 InvocationExpression::operand	testdata	71	62	9	0	71	0	15	56	0
 ItemUsage::itemDefinition	testdata	97	89	0	8	97	96	1	0	0
+LiteralExpression::isModelLevelEvaluable	testdata	108	108	0	0	108	108	0	0	0
 LoopActionUsage::bodyAction	testdata	2	2	0	0	2	2	0	0	0
 Membership::memberElement	testdata	1150	1137	13	0	2023	2022	0	1	0
 Membership::memberElementId	testdata	1150	484	0	666	2023	2022	0	1	0
@@ -1776,6 +1805,9 @@ AssertConstraintUsage::assertedConstraint	examples	94	94	0	0	94	94	0	0	0
 AssignmentActionUsage::referent	examples	115	115	0	0	115	115	0	0	0
 AssignmentActionUsage::targetArgument	examples	115	3	112	0	115	3	0	112	0
 AssignmentActionUsage::valueExpression	examples	115	115	0	0	115	115	0	0	0
+Association::relatedType	examples	21	20	1	0	21	20	1	0	0
+Association::sourceType	examples	21	20	1	0	21	20	0	1	0
+Association::targetType	examples	21	20	1	0	21	20	1	0	0
 AttributeUsage::attributeDefinition	examples	1936	1936	0	0	1936	1936	0	0	0
 Behavior::parameter	examples	266	236	30	0	266	237	29	0	0
 Behavior::step	examples	266	260	6	0	266	266	0	0	0
@@ -1804,6 +1836,7 @@ Connector::relatedFeature	examples	902	858	0	44	8604	8572	32	0	0
 Connector::sourceFeature	examples	902	858	0	44	8604	8572	0	32	0
 Connector::targetFeature	examples	902	858	0	44	8604	8572	32	0	0
 ConstraintUsage::constraintDefinition	examples	620	620	0	0	620	620	0	0	0
+ConstructorExpression::argument	examples	19	3	16	0	19	3	16	0	0
 CrossSubsetting::crossingFeature	examples	0	0	0	0	35	35	0	0	0
 CrossSubsetting::owningFeature	examples	0	0	0	0	35	35	0	0	0
 Definition::directedUsage	examples	896	372	524	0	896	350	546	0	0
@@ -1913,6 +1946,7 @@ InstantiationExpression::instantiatedType	examples	1505	1505	0	0	1505	1505	0	0	0
 InterfaceUsage::interfaceDefinition	examples	8	8	0	0	8	8	0	0	0
 InvocationExpression::operand	examples	1486	1459	27	0	1486	0	584	902	0
 ItemUsage::itemDefinition	examples	2016	2016	0	0	2016	2016	0	0	0
+LiteralExpression::isModelLevelEvaluable	examples	2897	2897	0	0	2897	2897	0	0	0
 LoopActionUsage::bodyAction	examples	2	2	0	0	2	2	0	0	0
 Membership::memberElement	examples	29422	29419	3	0	54168	54168	0	0	0
 Membership::memberElementId	examples	29422	9204	0	20218	54168	54168	0	0	0
@@ -2162,6 +2196,7 @@ Import::importedElement	probes	2	2	0	0	2	2	0	0	0
 InstantiationExpression::argument	probes	1	1	0	0	1	1	0	0	0
 InstantiationExpression::instantiatedType	probes	1	1	0	0	1	1	0	0	0
 InvocationExpression::operand	probes	1	1	0	0	1	0	0	1	0
+LiteralExpression::isModelLevelEvaluable	probes	1	1	0	0	1	1	0	0	0
 Membership::memberElement	probes	16	16	0	0	32	32	0	0	0
 Membership::memberElementId	probes	16	9	0	7	32	32	0	0	0
 Membership::memberName	probes	16	12	4	0	32	24	0	8	0
@@ -2388,6 +2423,7 @@ InstantiationExpression::argument	manual-examples	377	363	14	0	377	363	14	0	0
 InstantiationExpression::instantiatedType	manual-examples	377	377	0	0	377	377	0	0	0
 InvocationExpression::operand	manual-examples	377	363	14	0	377	0	271	106	0
 ItemUsage::itemDefinition	manual-examples	185	185	0	0	185	185	0	0	0
+LiteralExpression::isModelLevelEvaluable	manual-examples	551	551	0	0	551	551	0	0	0
 Membership::memberElement	manual-examples	4086	4086	0	0	8004	8004	0	0	0
 Membership::memberElementId	manual-examples	4086	1216	0	2870	8004	8004	0	0	0
 Membership::memberName	manual-examples	4086	2222	1864	0	8004	4854	0	3150	0

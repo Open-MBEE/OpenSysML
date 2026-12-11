@@ -576,7 +576,9 @@ triples come); a set of classes with no such member is refused, naming the subje
   metamodel's `OccurrenceUsage::portionKind`, so no flag spells them. Such a
   usage also carries `sysml:isPortion`, the fact its kind implies; a graph
   stating the kind alone reads back by its kind, and gains the flag when
-  re-exported
+  re-exported. Only an occurrence usage states either: `snapshot attribute stamp;` is an
+  `AttributeUsage`, which has no `portionKind`, so its graph carries neither
+  and it is rebuilt as `attribute stamp;` where no source text remains
 - Declaration-head relationships, as element IRIs where the target resolves
   to an element with an identity — by name resolution, so a name reached through
   an import, an alias, an inherited member or a nested package qualification

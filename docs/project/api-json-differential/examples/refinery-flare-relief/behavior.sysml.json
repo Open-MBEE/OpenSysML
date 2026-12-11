@@ -6,8 +6,8 @@
     "elements": {
       "matched": 695,
       "oursOnly": 248,
-      "pilotOnly": 631,
-      "pilotOnlyImplied": 122,
+      "pilotOnly": 602,
+      "pilotOnlyImplied": 93,
       "typeMismatch": 0
     },
     "properties": {
