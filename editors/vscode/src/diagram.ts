@@ -1,6 +1,9 @@
 import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
-import type { LanguageClient, WorkspaceEdit as ProtocolWorkspaceEdit } from "vscode-languageclient/node";
+import type {
+  LanguageClient,
+  WorkspaceEdit as ProtocolWorkspaceEdit,
+} from "vscode-languageclient/node";
 import {
   describeRefusal,
   describeStale,
@@ -18,7 +21,14 @@ import {
   Rendering,
   validName,
 } from "./edits";
-import { ExportHost, exportRendering, serverElements, serverForms, serverReadsDepth, serverStyles } from "./export";
+import {
+  ExportHost,
+  exportRendering,
+  serverElements,
+  serverForms,
+  serverReadsDepth,
+  serverStyles,
+} from "./export";
 import {
   IMPORT_SCOPES,
   authoredSummary,
@@ -68,11 +78,44 @@ import {
   ViewsResult,
   WorkspaceEdit,
 } from "./protocol";
-import { ActiveEditor, AUTO_OPEN_SETTING, Dismissals, Lifecycle, renamedUri, shouldAutoOpen, Shown, TabKind } from "./autoopen";
-import { hiddenFrom, includeAfterPick, RelatedPickItem, relatedPickItems, supportsInclude, supportsRelated } from "./related";
+import {
+  ActiveEditor,
+  AUTO_OPEN_SETTING,
+  Dismissals,
+  Lifecycle,
+  renamedUri,
+  shouldAutoOpen,
+  Shown,
+  TabKind,
+} from "./autoopen";
+import {
+  hiddenFrom,
+  includeAfterPick,
+  RelatedPickItem,
+  relatedPickItems,
+  supportsInclude,
+  supportsRelated,
+} from "./related";
 import { PANEL_MARKUP } from "./markup";
 import { logsRender, renderSummary } from "./rendertrace";
-import { DEPTH_SETTING, depthOf, DiagramStyle, drawingStyleOf, hiddenRelationsOf, HIDE_RELATIONS_SETTING, OpenIn, openInOf, paletteOf, Routing, ROUTING_SETTING, routingOf, SHOW_SETTING, shownOf, STYLE_SETTING, styleOf } from "./style";
+import {
+  DEPTH_SETTING,
+  depthOf,
+  DiagramStyle,
+  drawingStyleOf,
+  hiddenRelationsOf,
+  HIDE_RELATIONS_SETTING,
+  OpenIn,
+  openInOf,
+  paletteOf,
+  Routing,
+  ROUTING_SETTING,
+  routingOf,
+  SHOW_SETTING,
+  shownOf,
+  STYLE_SETTING,
+  styleOf,
+} from "./style";
 import { CommandContext, PANEL_TYPE, resolveTarget } from "./target";
 import {
   chooseView,
@@ -88,13 +131,17 @@ import {
 } from "./views";
 
 /** Why the diagram commands cannot serve, when they cannot. */
-const NOT_RUNNING = "The SysML v2 language server is not running; run \"SysML: Restart Language Server\" to start it.";
-const NOT_SERVED = "The SysML v2 language server does not serve diagrams; update sysml-lsp to draw one.";
+const NOT_RUNNING =
+  'The SysML v2 language server is not running; run "SysML: Restart Language Server" to start it.';
+const NOT_SERVED =
+  "The SysML v2 language server does not serve diagrams; update sysml-lsp to draw one.";
 /** Shown under a palette the attached server cannot fill: it predates coloured renderings. */
-export const NO_PALETTE_HINT = "This language server draws no palette; update sysml-lsp to colour the diagram.";
+export const NO_PALETTE_HINT =
+  "This language server draws no palette; update sysml-lsp to colour the diagram.";
 
 /** What the status line says when the server predates drawing styles and the Cameo look is asked for. */
-export const NO_STYLE_HINT = "This language server draws no Cameo style; update sysml-lsp to export the diagram in it.";
+export const NO_STYLE_HINT =
+  "This language server draws no Cameo style; update sysml-lsp to export the diagram in it.";
 
 /** The views of a document, as the picker offers them: declared first, then the pseudo-views. */
 interface ViewListing {
@@ -106,15 +153,26 @@ interface ViewListing {
 
 // listViews asks the server for a document's views. A failure is logged and yields
 // no declared views: the listing is a picker's content, not the diagram.
-async function listViews(client: LanguageClient, uri: string, output: vscode.OutputChannel): Promise<ViewListing> {
+async function listViews(
+  client: LanguageClient,
+  uri: string,
+  output: vscode.OutputChannel,
+): Promise<ViewListing> {
   let listing: ViewsResult;
   try {
-    listing = await client.sendRequest<ViewsResult>(VIEWS_METHOD, { textDocument: { uri } });
+    listing = await client.sendRequest<ViewsResult>(VIEWS_METHOD, {
+      textDocument: { uri },
+    });
   } catch (err) {
-    output.appendLine(`Listing the views of ${vscode.Uri.parse(uri).fsPath} failed: ${errorMessage(err)}`);
+    output.appendLine(
+      `Listing the views of ${vscode.Uri.parse(uri).fsPath} failed: ${errorMessage(err)}`,
+    );
     return { declared: [], pseudo: pseudoViewEntries(undefined), failed: true };
   }
-  return { declared: declaredViewEntries(listing), pseudo: pseudoViewEntries(listing.pseudoViews) };
+  return {
+    declared: declaredViewEntries(listing),
+    pseudo: pseudoViewEntries(listing.pseudoViews),
+  };
 }
 
 /** The scheme of the documents an import preview shows as what the import would write. */
@@ -148,23 +206,47 @@ export class DiagramPanels implements vscode.Disposable {
     // The commands exist whether or not a server serves them, so a keybinding
     // or menu always answers — with the diagram, or with why there is none.
     this.disposables.push(
-      vscode.commands.registerCommand("opensysml.openDiagram", (target?: unknown) => this.open(target)),
-      vscode.commands.registerCommand("opensysml.exportDiagram", (target?: unknown) => this.export(target)),
-      vscode.workspace.registerTextDocumentContentProvider(IMPORT_PREVIEW_SCHEME, { provideTextDocumentContent: (uri) => this.proposals.get(uri.toString()) ?? "" }),
-      vscode.commands.registerCommand("opensysml.importDiagram", (target?: unknown) => this.importDiagram(target)),
-      vscode.commands.registerCommand("opensysml.diagram.popOut", (target?: unknown) => this.popOut(target)),
+      vscode.commands.registerCommand(
+        "opensysml.openDiagram",
+        (target?: unknown) => this.open(target),
+      ),
+      vscode.commands.registerCommand(
+        "opensysml.exportDiagram",
+        (target?: unknown) => this.export(target),
+      ),
+      vscode.workspace.registerTextDocumentContentProvider(
+        IMPORT_PREVIEW_SCHEME,
+        {
+          provideTextDocumentContent: (uri) =>
+            this.proposals.get(uri.toString()) ?? "",
+        },
+      ),
+      vscode.commands.registerCommand(
+        "opensysml.importDiagram",
+        (target?: unknown) => this.importDiagram(target),
+      ),
+      vscode.commands.registerCommand(
+        "opensysml.diagram.popOut",
+        (target?: unknown) => this.popOut(target),
+      ),
       vscode.window.onDidChangeTextEditorSelection((event) => {
         for (const panel of this.panelsOf(event.textEditor.document.uri)) {
           panel.highlightAt(event.selections[0].active);
         }
       }),
-      vscode.window.onDidChangeActiveTextEditor((editor) => this.autoOpen(editor)),
+      vscode.window.onDidChangeActiveTextEditor((editor) =>
+        this.autoOpen(editor),
+      ),
       vscode.workspace.onDidChangeConfiguration((event) => {
         if (event.affectsConfiguration(AUTO_OPEN_SETTING)) {
           this.autoOpen(vscode.window.activeTextEditor);
         }
-        if (event.affectsConfiguration(STYLE_SETTING) || event.affectsConfiguration(SHOW_SETTING) || event.affectsConfiguration(DEPTH_SETTING)
-          || event.affectsConfiguration(HIDE_RELATIONS_SETTING)) {
+        if (
+          event.affectsConfiguration(STYLE_SETTING) ||
+          event.affectsConfiguration(SHOW_SETTING) ||
+          event.affectsConfiguration(DEPTH_SETTING) ||
+          event.affectsConfiguration(HIDE_RELATIONS_SETTING)
+        ) {
           for (const panel of this.panels.values()) {
             panel.restyle();
           }
@@ -189,7 +271,10 @@ export class DiagramPanels implements vscode.Disposable {
         }
       }),
       vscode.window.registerWebviewPanelSerializer(PANEL_TYPE, {
-        deserializeWebviewPanel: (panel, state: { uri?: string; view?: string } | undefined) => {
+        deserializeWebviewPanel: (
+          panel,
+          state: { uri?: string; view?: string } | undefined,
+        ) => {
           if (!state?.uri) {
             panel.dispose();
           } else {
@@ -222,11 +307,16 @@ export class DiagramPanels implements vscode.Disposable {
     }
     this.client = client;
     this.unavailable = undefined;
-    this.notification = client.onNotification(RENDER_CHANGED_METHOD, (params: RenderChangedParams) => {
-      for (const panel of this.panelsOf(vscode.Uri.parse(params.textDocument.uri))) {
-        panel.refresh();
-      }
-    });
+    this.notification = client.onNotification(
+      RENDER_CHANGED_METHOD,
+      (params: RenderChangedParams) => {
+        for (const panel of this.panelsOf(
+          vscode.Uri.parse(params.textDocument.uri),
+        )) {
+          panel.refresh();
+        }
+      },
+    );
     for (const panel of this.panels.values()) {
       panel.refresh();
     }
@@ -268,7 +358,10 @@ export class DiagramPanels implements vscode.Disposable {
     const { uri, fromPanel } = resolved;
     // Returning to the source is the editor's own doing, so it works without a server.
     if (fromPanel) {
-      await vscode.window.showTextDocument(uri, { viewColumn: this.sourceColumn(uri), preserveFocus: false });
+      await vscode.window.showTextDocument(uri, {
+        viewColumn: this.sourceColumn(uri),
+        preserveFocus: false,
+      });
       return;
     }
     if (!this.available()) {
@@ -282,7 +375,8 @@ export class DiagramPanels implements vscode.Disposable {
     if (!editor) {
       editor = await vscode.window.showTextDocument(uri, { preview: false });
     }
-    const views = view !== undefined ? [view] : await this.viewsToDraw(uri, editor, true);
+    const views =
+      view !== undefined ? [view] : await this.viewsToDraw(uri, editor, true);
     for (const chosen of views) {
       this.show(uri, chosen);
     }
@@ -297,15 +391,20 @@ export class DiagramPanels implements vscode.Disposable {
    */
   private autoOpen(editor: vscode.TextEditor | undefined): void {
     if (editor && this.autoOpenWanted(editor)) {
-      void this.viewsToDraw(editor.document.uri, editor, false).then((views) => {
-        // The listing took time; the editor may have moved on or the document gained a panel.
-        if (vscode.window.activeTextEditor !== editor || !this.autoOpenWanted(editor)) {
-          return;
-        }
-        for (const chosen of views) {
-          this.show(editor.document.uri, chosen);
-        }
-      });
+      void this.viewsToDraw(editor.document.uri, editor, false).then(
+        (views) => {
+          // The listing took time; the editor may have moved on or the document gained a panel.
+          if (
+            vscode.window.activeTextEditor !== editor ||
+            !this.autoOpenWanted(editor)
+          ) {
+            return;
+          }
+          for (const chosen of views) {
+            this.show(editor.document.uri, chosen);
+          }
+        },
+      );
     }
   }
 
@@ -315,7 +414,8 @@ export class DiagramPanels implements vscode.Disposable {
     return shouldAutoOpen({
       enabled: autoOpenEnabled(),
       available: this.unavailable === undefined,
-      hasPanel: editor !== undefined && this.panelsOf(editor.document.uri).length > 0,
+      hasPanel:
+        editor !== undefined && this.panelsOf(editor.document.uri).length > 0,
       dismissed: uri !== undefined && this.dismissals.has(uri),
       editor: editor && activeEditorInfo(editor),
     });
@@ -326,19 +426,33 @@ export class DiagramPanels implements vscode.Disposable {
   // user picks. Empty when nothing decides and nothing is picked. The cursor is
   // read after the listing returns: an editor just made active still restores it.
   // Without a listing, the server's own choice is drawn when asked, nothing unasked.
-  private async viewsToDraw(docURI: vscode.Uri, editor: vscode.TextEditor, ask: boolean): Promise<string[]> {
+  private async viewsToDraw(
+    docURI: vscode.Uri,
+    editor: vscode.TextEditor,
+    ask: boolean,
+  ): Promise<string[]> {
     const client = this.client;
     if (!client) {
       return ask ? [""] : [];
     }
     const version = editor.document.version;
-    const { declared, pseudo, failed } = await listViews(client, docURI.toString(), this.output);
+    const { declared, pseudo, failed } = await listViews(
+      client,
+      docURI.toString(),
+      this.output,
+    );
     if (failed) {
       return ask ? [""] : [];
     }
     // Ranges were listed for the document as it was; an edit since leaves the cursor to decide nothing.
-    const cursor = editor.document.version === version ? editor.selection.active : undefined;
-    const choice = chooseView(declared, pseudo, cursor, this.chosenViews.get(docURI.toString()));
+    const cursor =
+      editor.document.version === version ? editor.selection.active : undefined;
+    const choice = chooseView(
+      declared,
+      pseudo,
+      cursor,
+      this.chosenViews.get(docURI.toString()),
+    );
     if (choice.view !== undefined) {
       return [choice.view];
     }
@@ -348,10 +462,13 @@ export class DiagramPanels implements vscode.Disposable {
     if (!ask) {
       return [];
     }
-    const picked = await vscode.window.showQuickPick(viewPickItems(declared, pseudo), {
-      title: `Which view of ${basename(docURI)}?`,
-      matchOnDetail: true,
-    });
+    const picked = await vscode.window.showQuickPick(
+      viewPickItems(declared, pseudo),
+      {
+        title: `Which view of ${basename(docURI)}?`,
+        matchOnDetail: true,
+      },
+    );
     if (!picked) {
       return [];
     }
@@ -387,7 +504,10 @@ export class DiagramPanels implements vscode.Disposable {
   // moveToNewWindow floats the panel's tab: the move takes the active editor, so
   // the panel is focused first, and the source editor gets focus back afterwards.
   // A panel already on its way (the openIn setting's move) is not moved twice.
-  private moveToNewWindow(panel: DiagramPanel, editor: vscode.TextEditor | undefined): Promise<void> {
+  private moveToNewWindow(
+    panel: DiagramPanel,
+    editor: vscode.TextEditor | undefined,
+  ): Promise<void> {
     let move = this.moves.get(panel);
     if (!move) {
       move = this.float(panel, editor).finally(() => this.moves.delete(panel));
@@ -396,11 +516,19 @@ export class DiagramPanels implements vscode.Disposable {
     return move;
   }
 
-  private async float(panel: DiagramPanel, editor: vscode.TextEditor | undefined): Promise<void> {
+  private async float(
+    panel: DiagramPanel,
+    editor: vscode.TextEditor | undefined,
+  ): Promise<void> {
     panel.reveal(panel.column(), false);
-    await vscode.commands.executeCommand("workbench.action.moveEditorToNewWindow");
+    await vscode.commands.executeCommand(
+      "workbench.action.moveEditorToNewWindow",
+    );
     if (editor && !editor.document.isClosed) {
-      await vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: false });
+      await vscode.window.showTextDocument(editor.document, {
+        viewColumn: editor.viewColumn,
+        preserveFocus: false,
+      });
     }
   }
 
@@ -418,16 +546,27 @@ export class DiagramPanels implements vscode.Disposable {
   // create opens a panel of a view of a document in the diagram column, leaving
   // focus where it is. The first panel, with no group to join, goes where the
   // setting says; a later one joins the group, floating or not.
-  private create(uri: vscode.Uri, selected = "", column?: vscode.ViewColumn): void {
+  private create(
+    uri: vscode.Uri,
+    selected = "",
+    column?: vscode.ViewColumn,
+  ): void {
     const shared = this.panelColumn();
     const panel = vscode.window.createWebviewPanel(
       PANEL_TYPE,
       `Diagram: ${basename(uri)}`,
-      { viewColumn: column ?? shared ?? vscode.ViewColumn.Beside, preserveFocus: true },
+      {
+        viewColumn: column ?? shared ?? vscode.ViewColumn.Beside,
+        preserveFocus: true,
+      },
       webviewOptions(this.extensionUri),
     );
     const diagram = this.adopt(uri, panel, selected);
-    if (column === undefined && shared === undefined && diagramOpenIn(uri) === "newWindow") {
+    if (
+      column === undefined &&
+      shared === undefined &&
+      diagramOpenIn(uri) === "newWindow"
+    ) {
       void this.moveToNewWindow(diagram, vscode.window.activeTextEditor);
     }
   }
@@ -435,7 +574,9 @@ export class DiagramPanels implements vscode.Disposable {
   /** panelsOf is every panel drawing a view of the document. */
   private panelsOf(docURI: vscode.Uri): DiagramPanel[] {
     const key = docURI.toString();
-    return [...this.panels.values()].filter((panel) => panel.documentUri().toString() === key);
+    return [...this.panels.values()].filter(
+      (panel) => panel.documentUri().toString() === key,
+    );
   }
 
   // rebind moves the panels of a renamed document, or of every document in a
@@ -444,7 +585,11 @@ export class DiagramPanels implements vscode.Disposable {
   private rebind(from: vscode.Uri, to: vscode.Uri): void {
     // The loop replaces panels, so it walks a snapshot of them.
     for (const old of Array.from(this.panels.values())) {
-      const moved = renamedUri(old.documentUri().toString(), from.toString(), to.toString());
+      const moved = renamedUri(
+        old.documentUri().toString(),
+        from.toString(),
+        to.toString(),
+      );
       if (moved === undefined) {
         continue;
       }
@@ -486,14 +631,23 @@ export class DiagramPanels implements vscode.Disposable {
     // Several panels of the document leave the choice between them here, as does a
     // panel that has not chosen among the document's views.
     const panels = this.panelsOf(resolved.uri);
-    const view = (panels.length === 1 ? panels[0].selectedView() : "") || await this.exportedView(client, uri);
+    const view =
+      (panels.length === 1 ? panels[0].selectedView() : "") ||
+      (await this.exportedView(client, uri));
     if (view === undefined) {
       return;
     }
     const documentName = basename(resolved.uri);
     const host: ExportHost = {
-      pickForm: async (items, title) => (await vscode.window.showQuickPick(items, { title, matchOnDescription: true }))?.value,
-      render: (params) => client.sendRequest<RenderResult>(RENDER_METHOD, params),
+      pickForm: async (items, title) =>
+        (
+          await vscode.window.showQuickPick(items, {
+            title,
+            matchOnDescription: true,
+          })
+        )?.value,
+      render: (params) =>
+        client.sendRequest<RenderResult>(RENDER_METHOD, params),
       pickSaveLocation: async (defaultName, file) => {
         const saveAs = await vscode.window.showSaveDialog({
           defaultUri: vscode.Uri.joinPath(resolved.uri, "..", defaultName),
@@ -502,20 +656,32 @@ export class DiagramPanels implements vscode.Disposable {
         return saveAs?.toString();
       },
       write: async (location, artifact) => {
-        await vscode.workspace.fs.writeFile(vscode.Uri.parse(location), new TextEncoder().encode(artifact));
+        await vscode.workspace.fs.writeFile(
+          vscode.Uri.parse(location),
+          new TextEncoder().encode(artifact),
+        );
       },
     };
     const drawing = drawingStyleOf(diagramStyle(resolved.uri));
-    const style = drawing !== undefined && supportsStyle(client, drawing) ? drawing : undefined;
+    const style =
+      drawing !== undefined && supportsStyle(client, drawing)
+        ? drawing
+        : undefined;
     const outcome = await exportRendering(host, {
-      uri, documentName, view, forms: serverForms(experimental(client)), style,
+      uri,
+      documentName,
+      view,
+      forms: serverForms(experimental(client)),
+      style,
       show: supportedShown(client, diagramShown(resolved.uri)),
       depth: supportedDepth(client, diagramDepth(resolved.uri)),
       linkTemplate: `${vscode.env.uriScheme}://file/{file}:{line}:{col}`,
     });
     switch (outcome.kind) {
       case "saved":
-        this.output.appendLine(`Exported ${outcome.form} of ${documentName} to ${vscode.Uri.parse(outcome.location).fsPath}`);
+        this.output.appendLine(
+          `Exported ${outcome.form} of ${documentName} to ${vscode.Uri.parse(outcome.location).fsPath}`,
+        );
         break;
       case "failed":
         void vscode.window.showErrorMessage(
@@ -530,11 +696,16 @@ export class DiagramPanels implements vscode.Disposable {
   }
 
   // resolve names the document a command acts on, or tells the user that no model file is in view.
-  private resolve(target: unknown, verb: string): { uri: vscode.Uri; fromPanel: boolean } | undefined {
+  private resolve(
+    target: unknown,
+    verb: string,
+  ): { uri: vscode.Uri; fromPanel: boolean } | undefined {
     const context: CommandContext = {
       argument: target instanceof vscode.Uri ? target.toString() : undefined,
       focusedPanel: this.focusedPanel()?.documentUri().toString(),
-      activeEditor: vscode.window.activeTextEditor && editorInfo(vscode.window.activeTextEditor),
+      activeEditor:
+        vscode.window.activeTextEditor &&
+        editorInfo(vscode.window.activeTextEditor),
       visibleEditors: vscode.window.visibleTextEditors.map(editorInfo),
     };
     const resolved = resolveTarget(context, verb);
@@ -542,7 +713,10 @@ export class DiagramPanels implements vscode.Disposable {
       void vscode.window.showInformationMessage(resolved.message);
       return undefined;
     }
-    return { uri: vscode.Uri.parse(resolved.uri), fromPanel: resolved.fromPanel };
+    return {
+      uri: vscode.Uri.parse(resolved.uri),
+      fromPanel: resolved.fromPanel,
+    };
   }
 
   // available is whether a server draws diagrams; when none does, it tells the user why.
@@ -568,7 +742,9 @@ export class DiagramPanels implements vscode.Disposable {
   // a group beside the panel.
   private sourceColumn(uri: vscode.Uri): vscode.ViewColumn {
     const key = uri.toString();
-    const editor = vscode.window.visibleTextEditors.find((candidate) => candidate.document.uri.toString() === key);
+    const editor = vscode.window.visibleTextEditors.find(
+      (candidate) => candidate.document.uri.toString() === key,
+    );
     return editor?.viewColumn ?? vscode.ViewColumn.Beside;
   }
 
@@ -596,8 +772,15 @@ export class DiagramPanels implements vscode.Disposable {
     if (!scope) {
       return;
     }
-    const into = importIntoOf(vscode.workspace.getConfiguration("opensysml.diagram", resolved.uri).get<unknown>("importInto"));
-    const report = scope.value === "model" ? await this.importModel(client, resolved.uri, file, into) : await this.importLayout(client, resolved.uri, file, into);
+    const into = importIntoOf(
+      vscode.workspace
+        .getConfiguration("opensysml.diagram", resolved.uri)
+        .get<unknown>("importInto"),
+    );
+    const report =
+      scope.value === "model"
+        ? await this.importModel(client, resolved.uri, file, into)
+        : await this.importLayout(client, resolved.uri, file, into);
     if (!report) {
       return;
     }
@@ -612,19 +795,33 @@ export class DiagramPanels implements vscode.Disposable {
 
   // importLayout writes what was moved, resized or restyled in a file Export Diagram wrote as DiagramLayout
   // metadata, in one undoable edit. Undefined when the failure was already shown.
-  private async importLayout(client: LanguageClient, document: vscode.Uri, file: vscode.Uri, into: ImportInto): Promise<ImportReport | undefined> {
+  private async importLayout(
+    client: LanguageClient,
+    document: vscode.Uri,
+    file: vscode.Uri,
+    into: ImportInto,
+  ): Promise<ImportReport | undefined> {
     let result: ImportDiagramResult;
     try {
-      result = await client.sendRequest<ImportDiagramResult>(IMPORT_DIAGRAM_METHOD, importParams(document.toString(), file.fsPath, into));
+      result = await client.sendRequest<ImportDiagramResult>(
+        IMPORT_DIAGRAM_METHOD,
+        importParams(document.toString(), file.fsPath, into),
+      );
     } catch (error) {
-      void vscode.window.showErrorMessage(`Cannot import ${basename(file)}: ${errorMessage(error)}`);
+      void vscode.window.showErrorMessage(
+        `Cannot import ${basename(file)}: ${errorMessage(error)}`,
+      );
       return undefined;
     }
     const report = importReport(basename(file), result);
     if (report.applies) {
-      const edit = await client.protocol2CodeConverter.asWorkspaceEdit(result.edit as ProtocolWorkspaceEdit);
+      const edit = await client.protocol2CodeConverter.asWorkspaceEdit(
+        result.edit as ProtocolWorkspaceEdit,
+      );
       if (!(await vscode.workspace.applyEdit(edit))) {
-        void vscode.window.showErrorMessage(`The layout edits from ${basename(file)} could not be applied`);
+        void vscode.window.showErrorMessage(
+          `The layout edits from ${basename(file)} could not be applied`,
+        );
         return undefined;
       }
     }
@@ -633,8 +830,17 @@ export class DiagramPanels implements vscode.Disposable {
 
   // importModel also declares the shapes and lines drawn in the file, shown as a diff first and written
   // whole only when the user applies it. Undefined when the failure was already shown or the user left a prompt.
-  private async importModel(client: LanguageClient, document: vscode.Uri, file: vscode.Uri, into: ImportInto): Promise<ImportReport | undefined> {
-    const plan = (view?: string) => client.sendRequest<ImportDiagramResult>(IMPORT_DIAGRAM_METHOD, authoringParams(document.toString(), file.fsPath, into, view));
+  private async importModel(
+    client: LanguageClient,
+    document: vscode.Uri,
+    file: vscode.Uri,
+    into: ImportInto,
+  ): Promise<ImportReport | undefined> {
+    const plan = (view?: string) =>
+      client.sendRequest<ImportDiagramResult>(
+        IMPORT_DIAGRAM_METHOD,
+        authoringParams(document.toString(), file.fsPath, into, view),
+      );
     let seeded: { host: DrawingHost; seed: Seed } | undefined;
     let applied = false;
     try {
@@ -655,12 +861,20 @@ export class DiagramPanels implements vscode.Disposable {
         return undefined;
       }
       if (importReport(basename(file), result).applies) {
-        const planned = await client.protocol2CodeConverter.asWorkspaceEdit(result.edit as ProtocolWorkspaceEdit);
-        applied = await this.previewed(planned, basename(file), `${authoredSummary(result)} into ${result.view}`);
+        const planned = await client.protocol2CodeConverter.asWorkspaceEdit(
+          result.edit as ProtocolWorkspaceEdit,
+        );
+        applied = await this.previewed(
+          planned,
+          basename(file),
+          `${authoredSummary(result)} into ${result.view}`,
+        );
       }
       return authoringReport(basename(file), result, applied);
     } catch (error) {
-      void vscode.window.showErrorMessage(`Cannot import ${basename(file)}: ${errorMessage(error)}`);
+      void vscode.window.showErrorMessage(
+        `Cannot import ${basename(file)}: ${errorMessage(error)}`,
+      );
       return undefined;
     } finally {
       if (seeded !== undefined && !applied) {
@@ -671,35 +885,74 @@ export class DiagramPanels implements vscode.Disposable {
 
   // previewed shows each file the planned edit changes beside what the edit makes of it, and applies the
   // edit whole once the user says so. It throws when a file changed while the preview was open.
-  private async previewed(planned: vscode.WorkspaceEdit, file: string, summary: string): Promise<boolean> {
-    const shown: { document: vscode.TextDocument; version: number; proposed: vscode.Uri }[] = [];
+  private async previewed(
+    planned: vscode.WorkspaceEdit,
+    file: string,
+    summary: string,
+  ): Promise<boolean> {
+    const shown: {
+      document: vscode.TextDocument;
+      version: number;
+      proposed: vscode.Uri;
+    }[] = [];
     try {
       for (const [changed, edits] of planned.entries()) {
         const document = await vscode.workspace.openTextDocument(changed);
-        const splices = edits.map((edit) => ({ start: document.offsetAt(edit.range.start), end: document.offsetAt(edit.range.end), text: edit.newText }));
-        const proposed = vscode.Uri.from({ scheme: IMPORT_PREVIEW_SCHEME, path: changed.path, query: String(++this.previews) });
-        this.proposals.set(proposed.toString(), spliced(document.getText(), splices));
+        const splices = edits.map((edit) => ({
+          start: document.offsetAt(edit.range.start),
+          end: document.offsetAt(edit.range.end),
+          text: edit.newText,
+        }));
+        const proposed = vscode.Uri.from({
+          scheme: IMPORT_PREVIEW_SCHEME,
+          path: changed.path,
+          query: String(++this.previews),
+        });
+        this.proposals.set(
+          proposed.toString(),
+          spliced(document.getText(), splices),
+        );
         shown.push({ document, version: document.version, proposed });
-        await vscode.commands.executeCommand("vscode.diff", changed, proposed, `${basename(changed)} ← ${file}`, { preview: false });
+        await vscode.commands.executeCommand(
+          "vscode.diff",
+          changed,
+          proposed,
+          `${basename(changed)} ← ${file}`,
+          { preview: false },
+        );
       }
       const answer = await vscode.window.showQuickPick(
         [
           { label: "Apply", detail: `Write ${summary}`, apply: true },
           { label: "Discard", detail: "Write nothing", apply: false },
         ],
-        { title: `Import ${file}?`, placeHolder: "The diff shows what the import writes", ignoreFocusOut: true },
+        {
+          title: `Import ${file}?`,
+          placeHolder: "The diff shows what the import writes",
+          ignoreFocusOut: true,
+        },
       );
       if (!answer?.apply) {
         return false;
       }
-      const stale = shown.find((entry) => entry.document.version !== entry.version);
+      const stale = shown.find(
+        (entry) => entry.document.version !== entry.version,
+      );
       if (stale) {
-        throw new Error(`${basename(stale.document.uri)} changed while the import was previewed; import it again`);
+        throw new Error(
+          `${basename(stale.document.uri)} changed while the import was previewed; import it again`,
+        );
       }
       return await vscode.workspace.applyEdit(planned);
     } finally {
       const previews = new Set(shown.map((entry) => entry.proposed.toString()));
-      const tabs = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => tab.input instanceof vscode.TabInputTextDiff && previews.has(tab.input.modified.toString()));
+      const tabs = vscode.window.tabGroups.all
+        .flatMap((group) => group.tabs)
+        .filter(
+          (tab) =>
+            tab.input instanceof vscode.TabInputTextDiff &&
+            previews.has(tab.input.modified.toString()),
+        );
       await vscode.window.tabGroups.close(tabs);
       for (const preview of previews) {
         this.proposals.delete(preview);
@@ -708,63 +961,114 @@ export class DiagramPanels implements vscode.Disposable {
   }
 
   // drawingHost is the document an import draws into and the prompts that ask the user where.
-  private async drawingHost(client: LanguageClient, document: vscode.Uri, file: string): Promise<DrawingHost> {
+  private async drawingHost(
+    client: LanguageClient,
+    document: vscode.Uri,
+    file: string,
+  ): Promise<DrawingHost> {
     const text = await vscode.workspace.openTextDocument(document);
     return {
       file: basename(document),
       views: async () => {
-        const { declared, failed } = await listViews(client, document.toString(), this.output);
+        const { declared, failed } = await listViews(
+          client,
+          document.toString(),
+          this.output,
+        );
         return failed ? undefined : declared.filter((entry) => entry.supported);
       },
       pickView: async (views) => {
         const items = views.map((entry) => ({ label: entry.label, entry }));
-        const picked = await vscode.window.showQuickPick(items, { title: `${file} names no view. Import it into which view of ${basename(document)}?`, matchOnDetail: true });
+        const picked = await vscode.window.showQuickPick(items, {
+          title: `${file} names no view. Import it into which view of ${basename(document)}?`,
+          matchOnDetail: true,
+        });
         return picked?.entry.value;
       },
       namePackage: async (suggested, valid) =>
-        vscode.window.showInputBox({ title: `${basename(document)} is empty. Name the package ${file} is imported into`, value: suggested, validateInput: valid }),
+        vscode.window.showInputBox({
+          title: `${basename(document)} is empty. Name the package ${file} is imported into`,
+          value: suggested,
+          validateInput: valid,
+        }),
       text: () => text.getText(),
       dirty: () => text.isDirty,
       replace: async (replacement) => {
         const edit = new vscode.WorkspaceEdit();
-        edit.replace(document, new vscode.Range(new vscode.Position(0, 0), text.positionAt(text.getText().length)), replacement);
+        edit.replace(
+          document,
+          new vscode.Range(
+            new vscode.Position(0, 0),
+            text.positionAt(text.getText().length),
+          ),
+          replacement,
+        );
         return vscode.workspace.applyEdit(edit);
       },
-      save: async () => text.save(),
+      // A plain save trims and formats; this one writes the restored text byte for byte, and it saves the active editor.
+      saveAsIs: async () => {
+        await vscode.window.showTextDocument(text, { preview: false });
+        await vscode.commands.executeCommand(
+          "workbench.action.files.saveWithoutFormatting",
+        );
+        return !text.isDirty;
+      },
     };
   }
 
   // exportedView is the view to export when no panel shows one: the document's sole drawable view, the
   // model tree when it has none, or the user's pick among several. Undefined when the user picks none.
-  private async exportedView(client: LanguageClient, uri: string): Promise<string | undefined> {
+  private async exportedView(
+    client: LanguageClient,
+    uri: string,
+  ): Promise<string | undefined> {
     const { declared, pseudo } = await listViews(client, uri, this.output);
     const implied = impliedView(declared);
     if (implied !== undefined) {
       return implied;
     }
-    const items = [...declared.filter((entry) => entry.supported), ...pseudo].map((entry) => ({ label: entry.label, entry }));
-    const picked = await vscode.window.showQuickPick(items, { title: `Export which view of ${basename(vscode.Uri.parse(uri))}?`, matchOnDetail: true });
+    const items = [
+      ...declared.filter((entry) => entry.supported),
+      ...pseudo,
+    ].map((entry) => ({ label: entry.label, entry }));
+    const picked = await vscode.window.showQuickPick(items, {
+      title: `Export which view of ${basename(vscode.Uri.parse(uri))}?`,
+      matchOnDetail: true,
+    });
     return picked?.entry.value;
   }
 
   // adopt takes ownership of a panel, whether it was just created or restored. A
   // restored panel drawing what another already draws replaces it. Only a panel
   // whose tab the user closes is a dismissal, and only the document's last one.
-  private adopt(docURI: vscode.Uri, panel: vscode.WebviewPanel, selected: string): DiagramPanel {
+  private adopt(
+    docURI: vscode.Uri,
+    panel: vscode.WebviewPanel,
+    selected: string,
+  ): DiagramPanel {
     const key = panelKey(docURI.toString(), selected);
     this.panels.get(key)?.dispose();
-    const diagram: DiagramPanel = new DiagramPanel(docURI, panel, selected, this.extensionUri, this.output, () => this.client, {
-      retarget: (from, to, picked) => this.retarget(diagram, from, to, picked),
-      closed: (byUser) => {
-        if (this.panels.get(diagram.key()) === diagram) {
-          this.panels.delete(diagram.key());
-        }
-        if (byUser && this.panelsOf(docURI).length === 0) {
-          void this.dismissals.record(docURI.toString());
-        }
-        this.retitle(docURI);
+    const diagram: DiagramPanel = new DiagramPanel(
+      docURI,
+      panel,
+      selected,
+      this.extensionUri,
+      this.output,
+      () => this.client,
+      {
+        retarget: (from, to, picked) =>
+          this.retarget(diagram, from, to, picked),
+        closed: (byUser) => {
+          if (this.panels.get(diagram.key()) === diagram) {
+            this.panels.delete(diagram.key());
+          }
+          if (byUser && this.panelsOf(docURI).length === 0) {
+            void this.dismissals.record(docURI.toString());
+          }
+          this.retitle(docURI);
+        },
       },
-    });
+    );
     this.panels.set(key, diagram);
     this.retitle(docURI, true);
     return diagram;
@@ -774,7 +1078,12 @@ export class DiagramPanels implements vscode.Disposable {
   // already draws that view, that one is revealed instead and the move is
   // refused, so a document never has two panels of one view. A view the user
   // picked is remembered for the document; one the panel settled on is not.
-  private retarget(diagram: DiagramPanel, from: string, to: string, picked: boolean): boolean {
+  private retarget(
+    diagram: DiagramPanel,
+    from: string,
+    to: string,
+    picked: boolean,
+  ): boolean {
     const docURI = diagram.documentUri();
     const taken = this.panels.get(panelKey(docURI.toString(), to));
     if (taken && taken !== diagram) {
@@ -801,7 +1110,11 @@ export class DiagramPanels implements vscode.Disposable {
       return;
     }
     for (const panel of panels) {
-      panel.setTitle(panels.length > 1 ? `Diagram: ${basename(docURI)} — ${viewTitle(panel.selectedView())}` : `Diagram: ${basename(docURI)}`);
+      panel.setTitle(
+        panels.length > 1
+          ? `Diagram: ${basename(docURI)} — ${viewTitle(panel.selectedView())}`
+          : `Diagram: ${basename(docURI)}`,
+      );
     }
   }
 }
@@ -815,51 +1128,90 @@ interface PanelOwner {
 // editorOf is the visible editor showing a document, if one does.
 function editorOf(uri: vscode.Uri): vscode.TextEditor | undefined {
   const key = uri.toString();
-  return vscode.window.visibleTextEditors.find((editor) => editor.document.uri.toString() === key);
+  return vscode.window.visibleTextEditors.find(
+    (editor) => editor.document.uri.toString() === key,
+  );
 }
 
 function autoOpenEnabled(): boolean {
-  return vscode.workspace.getConfiguration("opensysml.diagram").get<boolean>("autoOpen", true);
+  return vscode.workspace
+    .getConfiguration("opensysml.diagram")
+    .get<boolean>("autoOpen", true);
 }
 
 /** diagramStyle is the look the setting asks for, as it applies to a document; a value it does not name is the default. */
 function diagramStyle(scope: vscode.Uri): DiagramStyle {
-  return styleOf(vscode.workspace.getConfiguration("opensysml.diagram", scope).get<string>("style"));
+  return styleOf(
+    vscode.workspace
+      .getConfiguration("opensysml.diagram", scope)
+      .get<string>("style"),
+  );
 }
 
 /** diagramShown is the optional notation elements the setting asks for, as it applies to a document. */
 function diagramShown(scope: vscode.Uri): string[] {
-  return shownOf(vscode.workspace.getConfiguration("opensysml.diagram", scope).get<unknown>("show"));
+  return shownOf(
+    vscode.workspace
+      .getConfiguration("opensysml.diagram", scope)
+      .get<unknown>("show"),
+  );
 }
 
 /** diagramHiddenRelations is the relationship kinds the setting hides by default, as it applies to a document. */
 function diagramHiddenRelations(scope: vscode.Uri): string[] {
-  return hiddenRelationsOf(vscode.workspace.getConfiguration("opensysml.diagram", scope).get<unknown>("hideRelations"));
+  return hiddenRelationsOf(
+    vscode.workspace
+      .getConfiguration("opensysml.diagram", scope)
+      .get<unknown>("hideRelations"),
+  );
 }
 
 /** diagramDepth is how many levels the setting draws below each exposed element, as it applies to a document; 0 for every level. */
 function diagramDepth(scope: vscode.Uri): number {
-  return depthOf(vscode.workspace.getConfiguration("opensysml.diagram", scope).get<unknown>("depth"));
+  return depthOf(
+    vscode.workspace
+      .getConfiguration("opensysml.diagram", scope)
+      .get<unknown>("depth"),
+  );
 }
 
 /** diagramOpenIn is where the setting opens a document's first diagram panel. */
 function diagramOpenIn(scope: vscode.Uri): OpenIn {
-  return openInOf(vscode.workspace.getConfiguration("opensysml.diagram", scope).get<unknown>("openIn"));
+  return openInOf(
+    vscode.workspace
+      .getConfiguration("opensysml.diagram", scope)
+      .get<unknown>("openIn"),
+  );
 }
 
 /** diagramRouting is whose routes the setting draws a document's edges along: the model's stated ones, or the router's. */
 function diagramRouting(scope: vscode.Uri): Routing {
-  return routingOf(vscode.workspace.getConfiguration("opensysml.diagram", scope).get<unknown>("routing"));
+  return routingOf(
+    vscode.workspace
+      .getConfiguration("opensysml.diagram", scope)
+      .get<unknown>("routing"),
+  );
 }
 
 /** supportedDepth is the depth to ask of a server that reads one; undefined when none is set or the server predates it. */
-function supportedDepth(client: LanguageClient, depth: number): number | undefined {
-  return depth > 0 && serverReadsDepth(experimental(client)) ? depth : undefined;
+function supportedDepth(
+  client: LanguageClient,
+  depth: number,
+): number | undefined {
+  return depth > 0 && serverReadsDepth(experimental(client))
+    ? depth
+    : undefined;
 }
 
 // setDiagramStyle keeps a style chosen in a panel as the setting, at the level that set the one in force.
-async function setDiagramStyle(scope: vscode.Uri, style: DiagramStyle): Promise<void> {
-  const configuration = vscode.workspace.getConfiguration("opensysml.diagram", scope);
+async function setDiagramStyle(
+  scope: vscode.Uri,
+  style: DiagramStyle,
+): Promise<void> {
+  const configuration = vscode.workspace.getConfiguration(
+    "opensysml.diagram",
+    scope,
+  );
   const levels = configuration.inspect<string>("style");
   let target = vscode.ConfigurationTarget.Global;
   if (levels?.workspaceFolderValue !== undefined) {
@@ -880,10 +1232,19 @@ function activeEditorInfo(editor: vscode.TextEditor): ActiveEditor {
     tab = "none";
   } else if (input instanceof vscode.TabInputTextDiff) {
     tab = "diff";
-  } else if (input instanceof vscode.TabInputText && input.uri.toString() === uri.toString()) {
+  } else if (
+    input instanceof vscode.TabInputText &&
+    input.uri.toString() === uri.toString()
+  ) {
     tab = "text";
   }
-  return { uri: uri.toString(), languageId: editor.document.languageId, scheme: uri.scheme, inGroup: editor.viewColumn !== undefined, tab };
+  return {
+    uri: uri.toString(),
+    languageId: editor.document.languageId,
+    scheme: uri.scheme,
+    inGroup: editor.viewColumn !== undefined,
+    tab,
+  };
 }
 
 /** DiagramPanel is one document's diagram. */
@@ -914,9 +1275,16 @@ class DiagramPanel {
     // A restored panel keeps the resource roots of the extension version that
     // created it; after an update the script lives elsewhere, so set them again.
     this.panel.webview.options = webviewOptions(extensionUri);
-    this.panel.webview.html = html(this.panel.webview, extensionUri, docURI, selected);
+    this.panel.webview.html = html(
+      this.panel.webview,
+      extensionUri,
+      docURI,
+      selected,
+    );
     this.disposables.push(
-      this.panel.webview.onDidReceiveMessage((message: FromWebview) => this.receive(message)),
+      this.panel.webview.onDidReceiveMessage((message: FromWebview) =>
+        this.receive(message),
+      ),
       // A hidden panel is not drawn and not rendered for: the webview is torn
       // down while hidden, so it is refreshed when it comes back. A focus change
       // alone redraws nothing: the click that focuses the panel may start a drag.
@@ -1038,7 +1406,11 @@ class DiagramPanel {
 
   private async render(client: LanguageClient): Promise<void> {
     const textDocument = { uri: this.docURI.toString() };
-    const { declared, pseudo } = await listViews(client, textDocument.uri, this.output);
+    const { declared, pseudo } = await listViews(
+      client,
+      textDocument.uri,
+      this.output,
+    );
     // A panel opened on no particular view draws the one the document implies:
     // its sole view, or the model tree when it declares none, so the model being
     // written is shown rather than nothing. Several views leave the picker to say.
@@ -1073,9 +1445,20 @@ class DiagramPanel {
         depth,
         include: includes && this.include.length > 0 ? this.include : undefined,
       };
-      const result = normalizeRender(await client.sendRequest<RenderResult>(RENDER_METHOD, params));
-      if (logsRender(vscode.workspace.getConfiguration("opensysml", this.docURI).get<string>("trace.server"), result)) {
-        this.output.appendLine(renderSummary(basename(this.docURI), params, result));
+      const result = normalizeRender(
+        await client.sendRequest<RenderResult>(RENDER_METHOD, params),
+      );
+      if (
+        logsRender(
+          vscode.workspace
+            .getConfiguration("opensysml", this.docURI)
+            .get<string>("trace.server"),
+          result,
+        )
+      ) {
+        this.output.appendLine(
+          renderSummary(basename(this.docURI), params, result),
+        );
       }
       // A style chosen meanwhile has its own render queued; a drawing in the old one is dropped.
       if (diagramStyle(this.docURI) !== style) {
@@ -1106,7 +1489,10 @@ class DiagramPanel {
         drawn: this.drawn,
         style,
         routing: diagramRouting(this.docURI),
-        hint: renderHint(palette !== undefined && !colours, drawing !== undefined && !styled),
+        hint: renderHint(
+          palette !== undefined && !colours,
+          drawing !== undefined && !styled,
+        ),
         related: includes && supportsRelated(experimental(client)),
         include: this.include.length > 0 ? this.include : undefined,
         hideRelations: diagramHiddenRelations(this.docURI),
@@ -1145,7 +1531,8 @@ class DiagramPanel {
 
   private highlightActive(): void {
     const editor = vscode.window.visibleTextEditors.find(
-      (candidate) => candidate.document.uri.toString() === this.docURI.toString(),
+      (candidate) =>
+        candidate.document.uri.toString() === this.docURI.toString(),
     );
     if (editor) {
       this.highlightAt(editor.selection.active);
@@ -1153,11 +1540,17 @@ class DiagramPanel {
   }
 
   // nodeAt is the innermost located node whose declaration contains at.
-  private nodeAt(rendering: Rendering, at: vscode.Position): RenderNode | undefined {
+  private nodeAt(
+    rendering: Rendering,
+    at: vscode.Position,
+  ): RenderNode | undefined {
     let found: RenderNode | undefined;
     let foundRange: vscode.Range | undefined;
     for (const node of rendering.nodes) {
-      if (!node.origin || vscode.Uri.parse(node.origin.uri).toString() !== this.docURI.toString()) {
+      if (
+        !node.origin ||
+        vscode.Uri.parse(node.origin.uri).toString() !== this.docURI.toString()
+      ) {
         continue;
       }
       const range = toRange(node.origin.range);
@@ -1177,7 +1570,10 @@ class DiagramPanel {
     let found: number | undefined;
     let foundRange: vscode.Range | undefined;
     for (const [index, row] of (rendering.rows ?? []).entries()) {
-      if (!row.origin || vscode.Uri.parse(row.origin.uri).toString() !== this.docURI.toString()) {
+      if (
+        !row.origin ||
+        vscode.Uri.parse(row.origin.uri).toString() !== this.docURI.toString()
+      ) {
         continue;
       }
       const range = toRange(row.origin.range);
@@ -1207,7 +1603,9 @@ class DiagramPanel {
         return;
       case "style":
         // The setting's change notification restyles this panel and every other.
-        setDiagramStyle(this.docURI, message.style).catch((err: unknown) => this.fail(errorMessage(err)));
+        setDiagramStyle(this.docURI, message.style).catch((err: unknown) =>
+          this.fail(errorMessage(err)),
+        );
         return;
       case "reveal":
         void this.revealSource(message.id, message.drawn);
@@ -1228,7 +1626,13 @@ class DiagramPanel {
         void this.place(message.nodes, message.edges, message.drawn);
         return;
       case "reparent":
-        void this.reparent(message.id, message.owner, message.nodes, message.edges, message.drawn);
+        void this.reparent(
+          message.id,
+          message.owner,
+          message.nodes,
+          message.edges,
+          message.drawn,
+        );
         return;
       case "failed":
         this.fail(message.message);
@@ -1247,30 +1651,48 @@ class DiagramPanel {
     }
     const node = this.node(this.rendering, id);
     if (!client || !node?.fqn) {
-      void vscode.window.showWarningMessage(`${node?.name || "This node"} has no qualified name to look up related elements by.`);
+      void vscode.window.showWarningMessage(
+        `${node?.name || "This node"} has no qualified name to look up related elements by.`,
+      );
       return;
     }
     // The checklist is for the view on screen now; one that changes meanwhile starts afresh, and the answer is dropped.
     const view = this.selected;
     try {
-      const params: RelatedElementsParams = { textDocument: { uri: this.docURI.toString() }, element: node.fqn };
-      const result = await client.sendRequest<RelatedElementsResult>(RELATED_ELEMENTS_METHOD, params);
+      const params: RelatedElementsParams = {
+        textDocument: { uri: this.docURI.toString() },
+        element: node.fqn,
+      };
+      const result = await client.sendRequest<RelatedElementsResult>(
+        RELATED_ELEMENTS_METHOD,
+        params,
+      );
       if (this.selected !== view) {
         return;
       }
-      const drawn = new Set(this.rendering.nodes.flatMap((drawnNode) => (drawnNode.fqn === undefined ? [] : [drawnNode.fqn])));
+      const drawn = new Set(
+        this.rendering.nodes.flatMap((drawnNode) =>
+          drawnNode.fqn === undefined ? [] : [drawnNode.fqn],
+        ),
+      );
       const items = relatedPickItems(result, this.include, drawn);
       if (items.length === 0) {
-        void vscode.window.showInformationMessage(`${node.fqn} relates to nothing a diagram can include.`);
+        void vscode.window.showInformationMessage(
+          `${node.fqn} relates to nothing a diagram can include.`,
+        );
         return;
       }
-      const picked = await vscode.window.showQuickPick(items.map(quickPickItem), {
-        title: `Related elements of ${node.fqn}`,
-        placeHolder: "Checked elements are drawn in this panel; the view is not edited",
-        canPickMany: true,
-        matchOnDescription: true,
-        matchOnDetail: true,
-      });
+      const picked = await vscode.window.showQuickPick(
+        items.map(quickPickItem),
+        {
+          title: `Related elements of ${node.fqn}`,
+          placeHolder:
+            "Checked elements are drawn in this panel; the view is not edited",
+          canPickMany: true,
+          matchOnDescription: true,
+          matchOnDetail: true,
+        },
+      );
       if (picked === undefined || this.selected !== view) {
         return;
       }
@@ -1290,7 +1712,9 @@ class DiagramPanel {
     }
     const node = this.node(this.rendering, id);
     if (!node?.fqn || node.included !== true) {
-      void vscode.window.showWarningMessage(`${node?.name || "This node"} is drawn by the view itself; edit the view to leave it out.`);
+      void vscode.window.showWarningMessage(
+        `${node?.name || "This node"} is drawn by the view itself; edit the view to leave it out.`,
+      );
       return;
     }
     this.include = hiddenFrom(this.include, node.fqn);
@@ -1323,13 +1747,18 @@ class DiagramPanel {
     // The identifier alone when the server located it: selecting the whole
     // declaration would select the element's entire body.
     const range = toRange(origin.selectionRange ?? origin.range);
-    const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(origin.uri));
+    const document = await vscode.workspace.openTextDocument(
+      vscode.Uri.parse(origin.uri),
+    );
     const editor = await vscode.window.showTextDocument(document, {
       viewColumn: vscode.ViewColumn.One,
       preserveFocus: false,
     });
     editor.selection = new vscode.Selection(range.start, range.end);
-    editor.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+    editor.revealRange(
+      range,
+      vscode.TextEditorRevealType.InCenterIfOutsideViewport,
+    );
   }
 
   // edit applies a diagram action as a workspace edit, so it is undone like typing. The action's
@@ -1354,7 +1783,11 @@ class DiagramPanel {
   // place writes where a drag left nodes and edges into the model as one edit, so
   // the whole gesture is one undo step. The canvas shows the drag's outcome until the
   // model changes; whenever it does not, it is redrawn from the model as it stands.
-  private async place(nodes: NodePlacement[], edges: EdgePlacement[], drawn: number): Promise<void> {
+  private async place(
+    nodes: NodePlacement[],
+    edges: EdgePlacement[],
+    drawn: number,
+  ): Promise<void> {
     const rendering = this.rendering;
     if (!offeredOn(this.drawn, drawn)) {
       this.refresh();
@@ -1362,14 +1795,24 @@ class DiagramPanel {
       return;
     }
     const operations = placementOperations(rendering, nodes, edges);
-    if (!operations || operations.length === 0 || !(await this.apply(rendering, operations, { kind: "place" }))) {
+    if (
+      !operations ||
+      operations.length === 0 ||
+      !(await this.apply(rendering, operations, { kind: "place" }))
+    ) {
       this.refresh();
     }
   }
 
   // reparent moves a dropped node into the node it was dropped on, placed where it was
   // released, as one edit; a refusal is shown in the panel and the drop is undrawn.
-  private async reparent(id: string, owner: string, nodes: NodePlacement[], edges: EdgePlacement[], drawn: number): Promise<void> {
+  private async reparent(
+    id: string,
+    owner: string,
+    nodes: NodePlacement[],
+    edges: EdgePlacement[],
+    drawn: number,
+  ): Promise<void> {
     const rendering = this.rendering;
     if (!offeredOn(this.drawn, drawn)) {
       this.refresh();
@@ -1378,15 +1821,27 @@ class DiagramPanel {
     }
     const operations = reparentOperations(rendering, id, owner, nodes, edges);
     if (!operations) {
-      this.post({ type: "revert", message: "The node cannot be moved there from this diagram." });
+      this.post({
+        type: "revert",
+        message: "The node cannot be moved there from this diagram.",
+      });
       return;
     }
-    if (!(await this.apply(rendering, operations, { kind: "reparent", id, owner }))) {
+    if (
+      !(await this.apply(rendering, operations, {
+        kind: "reparent",
+        id,
+        owner,
+      }))
+    ) {
       this.post({ type: "revert" });
     }
   }
 
-  private async operationsFor(rendering: Rendering, action: EditAction): Promise<ModelEditOperation[] | undefined> {
+  private async operationsFor(
+    rendering: Rendering,
+    action: EditAction,
+  ): Promise<ModelEditOperation[] | undefined> {
     switch (action.kind) {
       case "rename":
         return this.rename(rendering, action.id);
@@ -1397,7 +1852,10 @@ class DiagramPanel {
     }
   }
 
-  private async rename(rendering: Rendering, id: string): Promise<ModelEditOperation[] | undefined> {
+  private async rename(
+    rendering: Rendering,
+    id: string,
+  ): Promise<ModelEditOperation[] | undefined> {
     const node = this.node(rendering, id);
     if (!node || !declaredHere(node)) {
       return undefined;
@@ -1413,36 +1871,62 @@ class DiagramPanel {
     return [{ kind: "rename", target: node.fqn, newName: newName.trim() }];
   }
 
-  private async delete(rendering: Rendering, id: string, cascade: boolean): Promise<ModelEditOperation[] | undefined> {
+  private async delete(
+    rendering: Rendering,
+    id: string,
+    cascade: boolean,
+  ): Promise<ModelEditOperation[] | undefined> {
     const node = this.node(rendering, id);
     if (!node || !declaredHere(node)) {
       return undefined;
     }
     if (!cascade) {
-      const answer = await vscode.window.showWarningMessage(`Delete ${node.fqn}?`, { modal: true }, "Delete");
+      const answer = await vscode.window.showWarningMessage(
+        `Delete ${node.fqn}?`,
+        { modal: true },
+        "Delete",
+      );
       if (answer !== "Delete") {
         return undefined;
       }
     }
-    return [{ kind: "delete", target: node.fqn, cascade: cascade || undefined }];
+    return [
+      { kind: "delete", target: node.fqn, cascade: cascade || undefined },
+    ];
   }
 
   // A move is offered the drawn declarations that admit the node's kind, and the document.
-  private async move(rendering: Rendering, id: string): Promise<ModelEditOperation[] | undefined> {
+  private async move(
+    rendering: Rendering,
+    id: string,
+  ): Promise<ModelEditOperation[] | undefined> {
     const node = this.node(rendering, id);
     if (!node || !declaredHere(node)) {
       return undefined;
     }
-    const items = moveDestinations(node, rendering).map(({ fqn, node: into }) =>
-      into
-        ? { label: into.name, description: into.type ? `${into.kind} : ${into.type}` : into.kind, detail: into.fqn, fqn }
-        : { label: "Document", description: "a top-level declaration", fqn },
+    const items = moveDestinations(node, rendering).map(
+      ({ fqn, node: into }) =>
+        into
+          ? {
+              label: into.name,
+              description: into.type
+                ? `${into.kind} : ${into.type}`
+                : into.kind,
+              detail: into.fqn,
+              fqn,
+            }
+          : { label: "Document", description: "a top-level declaration", fqn },
     );
     if (items.length === 0) {
-      void vscode.window.showInformationMessage(`The diagram has no node a ${node.notation} can be moved into.`);
+      void vscode.window.showInformationMessage(
+        `The diagram has no node a ${node.notation} can be moved into.`,
+      );
       return undefined;
     }
-    const picked = await vscode.window.showQuickPick(items, { title: `Move ${node.fqn} to`, matchOnDetail: true });
+    const picked = await vscode.window.showQuickPick(items, {
+      title: `Move ${node.fqn} to`,
+      matchOnDetail: true,
+    });
     if (!picked) {
       return undefined;
     }
@@ -1456,7 +1940,11 @@ class DiagramPanel {
 
   // apply has the server compute the operations' edit and applies it; it reports
   // whether the document changed.
-  private async apply(rendering: Rendering, operations: ModelEditOperation[], action: AppliedAction): Promise<boolean> {
+  private async apply(
+    rendering: Rendering,
+    operations: ModelEditOperation[],
+    action: AppliedAction,
+  ): Promise<boolean> {
     const client = this.client();
     if (!client || !supportsEdit(client)) {
       this.fail("The language server does not serve model edits.");
@@ -1469,7 +1957,13 @@ class DiagramPanel {
       this.fail("The document is not open, so it cannot be edited.");
       return false;
     }
-    let edit = await this.compute(client, document, rendering, operations, action);
+    let edit = await this.compute(
+      client,
+      document,
+      rendering,
+      operations,
+      action,
+    );
     if (!edit) {
       return false;
     }
@@ -1478,18 +1972,32 @@ class DiagramPanel {
     const unopened = unopenedDocuments(edit, openVersion);
     if (unopened.length > 0) {
       try {
-        await Promise.all(unopened.map((uri) => vscode.workspace.openTextDocument(vscode.Uri.parse(uri))));
+        await Promise.all(
+          unopened.map((uri) =>
+            vscode.workspace.openTextDocument(vscode.Uri.parse(uri)),
+          ),
+        );
       } catch (err) {
-        this.fail(`${unopened.map(fileLabel).join(", ")} could not be opened for the edit: ${errorMessage(err)}`);
+        this.fail(
+          `${unopened.map(fileLabel).join(", ")} could not be opened for the edit: ${errorMessage(err)}`,
+        );
         return false;
       }
-      edit = await this.compute(client, document, rendering, operations, action);
+      edit = await this.compute(
+        client,
+        document,
+        rendering,
+        operations,
+        action,
+      );
       if (!edit) {
         return false;
       }
       const still = unopenedDocuments(edit, openVersion);
       if (still.length > 0) {
-        this.fail(`${still.map(fileLabel).join(", ")} is not synced with the language server, so the edit is not applied.`);
+        this.fail(
+          `${still.map(fileLabel).join(", ")} is not synced with the language server, so the edit is not applied.`,
+        );
         return false;
       }
     }
@@ -1521,9 +2029,14 @@ class DiagramPanel {
     let result: ApplyModelEditResult;
     try {
       const params = editParams(document.uri.toString(), rendering, operations);
-      result = await client.sendRequest<ApplyModelEditResult>(APPLY_MODEL_EDIT_METHOD, params);
+      result = await client.sendRequest<ApplyModelEditResult>(
+        APPLY_MODEL_EDIT_METHOD,
+        params,
+      );
     } catch (err) {
-      void vscode.window.showErrorMessage(`The edit could not be computed: ${errorMessage(err)}`);
+      void vscode.window.showErrorMessage(
+        `The edit could not be computed: ${errorMessage(err)}`,
+      );
       return undefined;
     }
     // The names acted on may spell other declarations now: redraw, do not retry.
@@ -1537,7 +2050,9 @@ class DiagramPanel {
       return undefined;
     }
     if (!result.edit) {
-      this.fail("The language server answered with neither an edit nor a refusal.");
+      this.fail(
+        "The language server answered with neither an edit nor a refusal.",
+      );
       return undefined;
     }
     return result.edit;
@@ -1545,11 +2060,18 @@ class DiagramPanel {
 
   // A delete refused for references is offered again as a cascade, and applied if
   // taken up; anything else is just told.
-  private async refused(rendering: Rendering, result: ApplyModelEditResult, action: AppliedAction): Promise<boolean> {
+  private async refused(
+    rendering: Rendering,
+    result: ApplyModelEditResult,
+    action: AppliedAction,
+  ): Promise<boolean> {
     const refused = result.refused ?? [];
     const message = describeRefusal(refused);
     this.output.appendLine(`Model edit refused:\n${message}`);
-    if (action.kind === "delete" && refused.some((refusal) => refusal.failure === "delete-referenced")) {
+    if (
+      action.kind === "delete" &&
+      refused.some((refusal) => refusal.failure === "delete-referenced")
+    ) {
       const referring = referrersByFile(refused, this.docURI.toString());
       const answer = await vscode.window.showWarningMessage(
         `${message}\n\nDelete the referring declarations too?`,
@@ -1559,7 +2081,10 @@ class DiagramPanel {
       if (answer === "Delete all") {
         const operations = await this.delete(rendering, action.id, true);
         if (operations) {
-          return this.apply(rendering, operations, { kind: "delete", id: action.id });
+          return this.apply(rendering, operations, {
+            kind: "delete",
+            id: action.id,
+          });
         }
       }
       return false;
@@ -1580,7 +2105,10 @@ class DiagramPanel {
 }
 
 /** AppliedAction is what an edit was made for: a menu action, or a drag on the canvas. */
-type AppliedAction = EditAction | { kind: "place" } | { kind: "reparent"; id: string; owner: string };
+type AppliedAction =
+  | EditAction
+  | { kind: "place" }
+  | { kind: "reparent"; id: string; owner: string };
 
 /** supportsEdit reports whether the server advertised the model-edit capability. */
 function supportsEdit(client: LanguageClient): boolean {
@@ -1588,8 +2116,12 @@ function supportsEdit(client: LanguageClient): boolean {
 }
 
 /** quickPickItem is a checklist line as the quick pick shows it: a heading as a separator, an element checkable. */
-function quickPickItem(item: RelatedPickItem): vscode.QuickPickItem & RelatedPickItem {
-  return item.heading ? { ...item, kind: vscode.QuickPickItemKind.Separator } : item;
+function quickPickItem(
+  item: RelatedPickItem,
+): vscode.QuickPickItem & RelatedPickItem {
+  return item.heading
+    ? { ...item, kind: vscode.QuickPickItemKind.Separator }
+    : item;
 }
 
 /** supportsPalette reports whether the server colours a rendering's nodes by the palette asked for. */
@@ -1609,7 +2141,10 @@ function supportsStyle(client: LanguageClient, style: string): boolean {
 }
 
 /** renderHint says what of the chosen look the server could not draw, if anything. */
-export function renderHint(noPalette: boolean, noStyle: boolean): string | undefined {
+export function renderHint(
+  noPalette: boolean,
+  noStyle: boolean,
+): string | undefined {
   if (noPalette) {
     return NO_PALETTE_HINT;
   }
@@ -1624,7 +2159,9 @@ function supportsCrossDocument(client: LanguageClient): boolean {
 /** openVersion is the version of the open buffer at a URI, or nothing when no buffer holds it. */
 function openVersion(uri: string): number | undefined {
   const key = vscode.Uri.parse(uri).toString();
-  return vscode.workspace.textDocuments.find((candidate) => candidate.uri.toString() === key)?.version;
+  return vscode.workspace.textDocuments.find(
+    (candidate) => candidate.uri.toString() === key,
+  )?.version;
 }
 
 /** supportsRender reports whether the server advertised the render capability. */
@@ -1632,12 +2169,21 @@ function supportsRender(client: LanguageClient): boolean {
   return experimental(client)?.[RENDER_CAPABILITY] === true;
 }
 
-function experimental(client: LanguageClient): Record<string, unknown> | undefined {
-  return client.initializeResult?.capabilities?.experimental as Record<string, unknown> | undefined;
+function experimental(
+  client: LanguageClient,
+): Record<string, unknown> | undefined {
+  return client.initializeResult?.capabilities?.experimental as
+    Record<string, unknown> | undefined;
 }
 
-function editorInfo(editor: vscode.TextEditor): { uri: string; languageId: string } {
-  return { uri: editor.document.uri.toString(), languageId: editor.document.languageId };
+function editorInfo(editor: vscode.TextEditor): {
+  uri: string;
+  languageId: string;
+} {
+  return {
+    uri: editor.document.uri.toString(),
+    languageId: editor.document.languageId,
+  };
 }
 
 function basename(uri: vscode.Uri): string {
@@ -1645,7 +2191,10 @@ function basename(uri: vscode.Uri): string {
   return parts[parts.length - 1] || uri.toString();
 }
 
-function toRange(range: { start: { line: number; character: number }; end: { line: number; character: number } }): vscode.Range {
+function toRange(range: {
+  start: { line: number; character: number };
+  end: { line: number; character: number };
+}): vscode.Range {
   return new vscode.Range(
     new vscode.Position(range.start.line, range.start.character),
     new vscode.Position(range.end.line, range.end.character),
@@ -1661,7 +2210,10 @@ function errorMessage(err: unknown): string {
 
 /** webviewOptions lets the panel run scripts and load resources from this installation's bundle only. */
 function webviewOptions(extensionUri: vscode.Uri): vscode.WebviewOptions {
-  return { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(extensionUri, "dist")] };
+  return {
+    enableScripts: true,
+    localResourceRoots: [vscode.Uri.joinPath(extensionUri, "dist")],
+  };
 }
 
 /**
@@ -1675,7 +2227,9 @@ function html(
   docURI: vscode.Uri,
   selected: string,
 ): string {
-  const script = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, "dist", "webview.js"));
+  const script = webview.asWebviewUri(
+    vscode.Uri.joinPath(extensionUri, "dist", "webview.js"),
+  );
   const nonce = randomNonce();
   const csp = [
     "default-src 'none'",
@@ -1685,8 +2239,12 @@ function html(
     `script-src 'nonce-${nonce}' 'wasm-unsafe-eval'`,
     `connect-src ${webview.cspSource}`,
   ].join("; ");
-  const avoid = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, "dist", "libavoid.wasm")).toString();
-  const state = attribute(JSON.stringify({ uri: docURI.toString(), view: selected, avoid }));
+  const avoid = webview
+    .asWebviewUri(vscode.Uri.joinPath(extensionUri, "dist", "libavoid.wasm"))
+    .toString();
+  const state = attribute(
+    JSON.stringify({ uri: docURI.toString(), view: selected, avoid }),
+  );
   return `<!DOCTYPE html>
 <html lang="en">
   <head>
