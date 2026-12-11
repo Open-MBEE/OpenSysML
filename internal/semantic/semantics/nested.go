@@ -67,10 +67,12 @@ func PortionFQN(portion ast.PortionKind) string {
 	return ""
 }
 
-// portionFQN is PortionFQN of a SysML usage declared a snapshot or time slice.
+// portionFQN is PortionFQN of a SysML occurrence usage declared a snapshot or time slice;
+// portionKind is a property of OccurrenceUsage alone (SysML 8.3.9).
 func (m *Model) portionFQN(sym *symbols.Symbol) string {
 	usage, ok := sym.Decl.(*ast.Usage)
-	if !ok || !m.isSysMLUsage(sym) {
+	if !ok || usage.Portion == ast.PortionNone || !m.isSysMLUsage(sym) ||
+		!m.reflectiveMetaclassConforms(sym, "OccurrenceUsage") {
 		return ""
 	}
 	return PortionFQN(usage.Portion)
@@ -384,11 +386,12 @@ func familyNestedFQN(u NestedUsage, owner NestedOwner) string {
 func familyRoleNestedFQN(u NestedUsage, owner NestedOwner) string {
 	switch u.Kind {
 	case ast.UsageAction:
-		if u.Performed && ownerInPartFamily(owner) {
+		// A flow is an action and no part (SysML 8.3.16.2, 8.3.16.3).
+		if u.Performed && ownerInPartFamily(owner) && !ownerIsFlow(owner) {
 			return "Parts::Part::performedActions"
 		}
 	case ast.UsageState:
-		if u.Exhibited && ownerInPartFamily(owner) {
+		if u.Exhibited && ownerInPartFamily(owner) && !ownerIsFlow(owner) {
 			return "Parts::Part::exhibitedStates"
 		}
 	case ast.UsageUseCase:

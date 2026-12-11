@@ -5488,8 +5488,12 @@ func (e *Evaluator) computeStructureSpecializedGeneralTypes(element Element) ([]
 	return bases, true
 }
 
-// structurePortionKind is the portionKind the graph states of a usage, none where it states none.
+// structurePortionKind is the portionKind the graph states of an occurrence usage, none where it states none.
 func (e *Evaluator) structurePortionKind(element Element) ast.PortionKind {
+	// portionKind is a property of OccurrenceUsage alone.
+	if occurrence, known := e.isMetaclass(element, "OccurrenceUsage"); !known || !occurrence {
+		return ast.PortionNone
+	}
 	if value, known := e.options.Structure.Attribute(element, "portionKind"); known {
 		switch value.String + value.Enum {
 		case "snapshot":

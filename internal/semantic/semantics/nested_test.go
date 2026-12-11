@@ -103,8 +103,15 @@ func TestImplicitSubsettings(t *testing.T) {
 			part mounted references wheels;
 		}
 		connection def Hose { end port nozzle; }
-		flow def Fuel { end port supplier; include use case refill : vehicle::Trip; }
-		part def Tank { flow pump : Fuel { port gauge; } }
+		action def Step;
+		state def Mode;
+		flow def Fuel {
+			end port supplier;
+			include use case refill : vehicle::Trip;
+			perform action fp : Step;
+			exhibit state fe : Mode;
+		}
+		part def Tank { flow pump : Fuel { port gauge; perform action st : Step; } }
 		part atTop;
 	}`
 	m, root := buildModelWithStdlib(t, src)
@@ -123,7 +130,11 @@ func TestImplicitSubsettings(t *testing.T) {
 		// A flow is an action and no part (SysML 8.3.16.2), so its ports are no owned ports.
 		{"P::Fuel::supplier", ""},
 		{"P::Tank::pump::gauge", ""},
-		{"P::Fuel::refill", "Performances::Performance::enclosedPerformances"}, // nor its include a performed action
+		// nor is what it includes, performs or exhibits a performed action or exhibited state of a part
+		{"P::Fuel::refill", "Performances::Performance::enclosedPerformances"},
+		{"P::Fuel::fp", "Performances::Performance::enclosedPerformances"},
+		{"P::Fuel::fe", "Performances::Performance::enclosedPerformances"},
+		{"P::Tank::pump::st", "Performances::Performance::enclosedPerformances"},
 		{"P::vehicle::drive::steer", "Actions::Action::subactions"},
 		{"P::vehicle::drive", "Parts::Part::ownedActions"},
 		{"P::vehicle::cruise", "Parts::Part::performedActions"},
@@ -213,6 +224,7 @@ func TestImplicitSubsettingsFollowPortionKind(t *testing.T) {
 		part def Car {
 			timeslice part driving;
 			snapshot part parked;
+			snapshot attribute stamp;
 			part car { timeslice part leg { snapshot part inner; } }
 		}
 		snapshot part top : Car;
@@ -230,6 +242,7 @@ func TestImplicitSubsettingsFollowPortionKind(t *testing.T) {
 		{"P::top", snapshots},
 		{"P::Fleet::choice::early", snapshots},
 		{"P::Fleet::choice::late", timeSlices},
+		{"P::Car::stamp", ""}, // an attribute usage is no occurrence usage and has no portionKind
 	} {
 		if got := strings.Join(fqns(m.ImplicitSubsettings(nestedSym(t, root, tc.path))), " "); got != tc.want {
 			t.Errorf("ImplicitSubsettings(%s) = [%s], want [%s]", tc.path, got, tc.want)
