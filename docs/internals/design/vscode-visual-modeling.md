@@ -365,11 +365,27 @@ representable.
 
 ### The palette
 
-The VS Code panel no longer shows it: its **Add…** list and the node menu's add entries
-were withdrawn, since elements are created in the text, and the panel keeps **Rename…**,
-**Move to…**, **Delete…** and the drag gestures. `AddMember` and `AddConnection` stay on
-the server for `applyModelEdit`, gRPC and MCP clients, and the rendering's palette still marks it
-editable and says which drawn nodes may own a `subject`-like member.
+The first panel listed the whole palette: a toolbar list of every kind, and in each node's
+menu an entry per member kind and per connection kind. On a tree, whose palette is the
+language, that was some seventy entries, and the list was withdrawn as unusable. What the
+panel offers now is the palette cut to what is likely:
+
+- A node's menu names at most four member kinds, ranked by the kind of the node (`part`,
+  `port`, `attribute`, `item` in a part; `package`, `part def`, `part`, `requirement` in a
+  package; `state` first in a state; `subject` first in a requirement or case) and filtered
+  by the palette and its `owners` admission, so the ranking never offers what the server
+  would refuse. The ranking is the client's (`commonMembers` in `webview/actions.ts`); the
+  palette stays the server's statement of what is legal.
+- **Add other…** opens a quick pick of every other kind the node admits, filtered as the
+  user types. One entry replaces the list.
+- **Connect to…** is one entry whatever the number of connection kinds: the kind is asked
+  for only when the palette has several, then the other end, from the nodes that share an
+  owner both ends can be spelled from.
+- The canvas's own menu, the toolbar's **Add…** and the buttons an empty rendering shows
+  add without a node: into the rendering's one declared root, into the document when
+  nothing declared is drawn, else into an owner picked from a list. That is what lets a
+  model be begun from an empty file.
+- A member's name and type are one prompt (`name : Type`), not two.
 
 Which actions are offered is decided by the rendering's kind, not hardcoded:
 `interconnection` offers parts, ports and connections; `state` offers states,
@@ -385,9 +401,9 @@ palette rewritten.
   a cascade-delete test; an idempotence test through `format`.
 - `internal/frontend/lsp`: `applyModelEdit` returning a `WorkspaceEdit` whose application
   reproduces the golden output, a stale-version rejection, and a refusal shape.
-- GUI: rename, move and delete a declaration from the node menu, check the file,
-  `ctrl+z`, check the file again. `AddMember` and `AddConnection` are exercised through
-  `applyModelEdit`, gRPC and MCP, since the panel no longer offers them.
+- GUI: begin an empty file from its diagram's buttons, add a member and a connection from
+  a node's menu, rename, move and delete a declaration, check the file, `ctrl+z`, check
+  the file again.
 
 ## Tier 3 — a drag-and-drop graphical editor
 

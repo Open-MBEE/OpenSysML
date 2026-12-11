@@ -295,3 +295,60 @@ test("the panel draws unplaced nodes where the server's Graphviz places them, an
     graphviz = undefined;
   }
 });
+
+const menu = window.document.getElementById("menu")!;
+const addButton = window.document.getElementById("add") as HTMLButtonElement;
+const treePalette = { members: ["action def", "package", "part", "part def", "port", "requirement"], connections: ["connection"], typed: ["part", "port", "requirement"] };
+
+function menuLabels(): string[] {
+  return [...menu.querySelectorAll("li:not(.separator)")].map((entry) => entry.textContent ?? "");
+}
+
+function click(target: Element): void {
+  target.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+}
+
+test("an empty editable rendering offers the buttons a model is begun with", () => {
+  const empty: RenderResult = { ...rendering([], [], 9), kind: "tree", notices: ["the document declares no element; the rendering is empty"], palette: treePalette };
+  post({ type: "render", result: empty, selected: "", drawn: 9, style: "theme", routing: "model" });
+  assert.equal(diagram.querySelector("p.empty")?.textContent, "Nothing to draw:\nthe document declares no element; the rendering is empty");
+  const buttons = [...diagram.querySelectorAll(".start button")];
+  assert.deepEqual(buttons.map((button) => button.textContent), ["Add package…", "Add part def…", "Add part…", "Add action def…", "Add other…"]);
+  assert.equal(addButton.hidden, false);
+
+  posted.length = 0;
+  click(buttons[0]);
+  click(buttons[4]);
+  click(addButton);
+  assert.deepEqual(posted, [
+    { type: "edit", action: { kind: "addMember", memberKind: "package", owner: undefined }, drawn: 9 },
+    { type: "edit", action: { kind: "addMember", owner: undefined }, drawn: 9 },
+    { type: "edit", action: { kind: "addMember" }, drawn: 9 },
+  ]);
+});
+
+test("an empty rendering the server sent no palette with offers nothing to add", () => {
+  post({ type: "render", result: rendering([], [], 10), selected: "", drawn: 10, style: "theme", routing: "model" });
+  assert.equal(diagram.querySelector(".start"), null);
+  assert.equal(addButton.hidden, true);
+  diagram.dispatchEvent(new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  assert.equal(menu.hidden, true);
+});
+
+test("a right-click on the canvas offers additions, on a node its few commonest and the search", async () => {
+  const result: RenderResult = { ...rendering([part("a", 0, 0, { declaredHere: true, notation: "part" }), part("b", 300, 0, { declaredHere: true, notation: "part" })], [], 11), palette: treePalette };
+  post({ type: "render", result, selected: "M::V", drawn: 11, style: "theme", routing: "model" });
+  await settled();
+  assert.equal(addButton.hidden, false);
+
+  diagram.querySelector("svg")!.dispatchEvent(new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  assert.equal(menu.hidden, false);
+  assert.deepEqual(menuLabels(), ["Add to the model", "Add package…", "Add part def…", "Add part…", "Add action def…", "Add other…"]);
+
+  nodeElement("a").dispatchEvent(new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  assert.deepEqual(menuLabels(), ["a", "Go to declaration", "Add part…", "Add port…", "Add other…", "Connect to…", "Rename…", "Move to…", "Delete…"]);
+  posted.length = 0;
+  click([...menu.querySelectorAll("li")].find((entry) => entry.textContent === "Connect to…")!);
+  assert.deepEqual(posted, [{ type: "edit", action: { kind: "addConnection", from: "a" }, drawn: 11 }]);
+  assert.equal(menu.hidden, true);
+});

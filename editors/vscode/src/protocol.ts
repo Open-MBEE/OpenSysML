@@ -304,7 +304,7 @@ export interface RenderResult {
   canvas?: RenderCanvas;
   /** The view frame drawn round the diagram; absent from a frameless rendering or a server predating frames. */
   frame?: RenderFrame;
-  /** What the server lets a diagram of this kind edit; absent when the rendering is not editable. */
+  /** What the server lets a diagram of this kind add and edit; absent when the rendering is not editable. */
   palette?: EditPalette;
   version: number;
 }
@@ -321,8 +321,12 @@ export interface LayoutGeometry {
 /** What a `setLayout` writes: a place, or a Layout that only folds and places nothing. */
 export type SetLayoutGeometry = LayoutGeometry | { collapsed: true };
 
-/** Sent with every editable rendering; the server also lists the member and connection kinds a diagram of the kind may add, which the panel does not read. */
+/** Sent with every editable rendering: the member and connection kinds a diagram of its kind may add, in the document's language. */
 export interface EditPalette {
+  members?: string[];
+  connections?: string[];
+  /** The members that take a type. */
+  typed?: string[];
   /** For each member only some bodies declare (`subject`), and each drawn notation that is one, the ids of the nodes that open one. */
   owners?: Record<string, string[]>;
 }
@@ -377,6 +381,10 @@ export type ModelEditOperation =
   | { kind: "rename"; target: string; newName: string }
   | { kind: "delete"; target: string; cascade?: boolean }
   | { kind: "move"; target: string; owner: string }
+  /** Declares a member in `owner`, the document itself by the empty owner. */
+  | { kind: "addMember"; owner: string; memberKind: string; name: string; type?: string }
+  /** Declares a connection in `owner` between two features spelled from its scope. */
+  | { kind: "addConnection"; owner: string; memberKind: string; from: string; to: string; name?: string }
   /** Places `target` in `view`'s body, or inline in its own declaration without a view; no `layout` clears the annotation. `declaredIn` names the document declaring `target`, whose text `digest` fingerprints as its origin reported, so that a namesake declared since is answered stale rather than placed. `within` names the action a dragged swimlane is drawn in, `target` being its performer: of several lanes of one performer in `view`, the server places the one the `Layout` is about and refuses any other. Without a view, `rendering` names the pseudo-view the lane was dragged in, which the server reads the lanes of. */
   | { kind: "setLayout"; target: string; declaredIn?: string; digest?: string; view?: string; within?: string[]; rendering?: string; layout?: SetLayoutGeometry }
   /** Places the node declared at `declaration`, which no qualified name reaches, inline: a view body cannot name it. The range is one of the document `declaredIn` names — whose text `digest` fingerprints, as its origin reported — or of the edited document without it. */
@@ -551,7 +559,11 @@ export type ToWebview =
 export type EditAction =
   | { kind: "rename"; id: string }
   | { kind: "delete"; id: string }
-  | { kind: "move"; id: string };
+  | { kind: "move"; id: string }
+  /** Adds a member to the node `owner`, or where the extension finds for a click on no node; without a kind the extension offers a search of them. */
+  | { kind: "addMember"; memberKind?: string; owner?: string }
+  /** Joins the node `from` to one the extension asks for. */
+  | { kind: "addConnection"; from: string };
 
 /** Where a gesture left a node. */
 export interface NodePlacement {

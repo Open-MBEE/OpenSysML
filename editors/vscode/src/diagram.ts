@@ -6,6 +6,15 @@ import {
   describeStale,
   editParams,
   fileLabel,
+  addableKinds,
+  addOwners,
+  connectionEnds,
+  connectionTargets,
+  defaultAddOwner,
+  describeOwner,
+  type Destination,
+  ownerOf,
+  parseDeclared,
   moveDestinations,
   moveOperation,
   offeredOn,
@@ -1278,7 +1287,106 @@ class DiagramPanel {
         return this.delete(rendering, action.id, false);
       case "move":
         return this.move(rendering, action.id);
+      case "addMember":
+        return this.addMember(rendering, action.memberKind, action.owner);
+      case "addConnection":
+        return this.addConnection(rendering, action.from);
     }
+  }
+
+  // A member is added to the node the menu was opened on; from the canvas, to the one
+  // place that can hold it, else to the one the user picks. Without a kind, a search
+  // of every kind that place admits asks for it.
+  private async addMember(rendering: Rendering, kind: string | undefined, at: string | undefined): Promise<ModelEditOperation[] | undefined> {
+    const node = at ? ownerOf(this.node(rendering, at), rendering.nodes) : undefined;
+    if (at && !(node && declaredHere(node))) {
+      return undefined;
+    }
+    const kinds = node
+      ? addableKinds(rendering.palette, node)
+      : (rendering.palette?.members ?? []).filter((candidate) => addOwners(rendering, candidate).length > 0);
+    const into = node ? ` to ${node.fqn}` : "";
+    const memberKind =
+      kind ??
+      (await vscode.window.showQuickPick(kinds, { title: `Add${into}`, placeHolder: "Search for the kind of element to add" }));
+    if (memberKind === undefined) {
+      return undefined;
+    }
+    if (!kinds.includes(memberKind)) {
+      void vscode.window.showErrorMessage(`A ${memberKind} cannot be declared ${node ? `in ${node.fqn}` : "from this diagram"}.`);
+      return undefined;
+    }
+    const owner: Destination | undefined = node && declaredHere(node) ? { fqn: node.fqn, node } : await this.addOwner(rendering, memberKind);
+    if (!owner) {
+      return undefined;
+    }
+    const typed = rendering.palette?.typed?.includes(memberKind) ?? false;
+    const entered = await vscode.window.showInputBox({
+      title: `Add ${memberKind} to ${describeOwner({ fqn: owner.fqn, feature: false })}`,
+      prompt: typed ? "Name of the new element, or name : Type" : "Name of the new element",
+      validateInput: (value) => validName(parseDeclared(value, typed).name),
+    });
+    if (entered === undefined) {
+      return undefined;
+    }
+    const { name, type } = parseDeclared(entered, typed);
+    return [{ kind: "addMember", owner: owner.fqn, memberKind, name, type }];
+  }
+
+  // addOwner is where a member added from the canvas goes: asked for only when more than one place may hold it.
+  private async addOwner(rendering: Rendering, memberKind: string): Promise<Destination | undefined> {
+    const found = defaultAddOwner(rendering, memberKind);
+    if (found) {
+      return found;
+    }
+    const items = addOwners(rendering, memberKind).map((owner) => ({ ...this.destinationItem(owner), owner }));
+    const picked = await vscode.window.showQuickPick(items, { title: `Add ${memberKind} to`, matchOnDetail: true });
+    return picked?.owner;
+  }
+
+  private destinationItem({ fqn, node: into }: Destination): vscode.QuickPickItem & { fqn: string } {
+    return into
+      ? { label: into.name, description: into.type ? `${into.kind} : ${into.type}` : into.kind, detail: into.fqn, fqn }
+      : { label: "Document", description: "a top-level declaration", fqn };
+  }
+
+  // A connection joins the node the menu was opened on to one picked from those it can
+  // reach; its kind is asked for when the diagram offers several.
+  private async addConnection(rendering: Rendering, fromID: string): Promise<ModelEditOperation[] | undefined> {
+    const from = this.node(rendering, fromID);
+    if (!from || !declaredHere(from)) {
+      return undefined;
+    }
+    const targets = connectionTargets(from, rendering.nodes);
+    if (targets.length === 0) {
+      void vscode.window.showInformationMessage(`The diagram has no node ${from.name} can be connected to: both ends must be declared in this document.`);
+      return undefined;
+    }
+    const kinds = rendering.palette?.connections ?? [];
+    const connectionKind =
+      kinds.length === 1
+        ? kinds[0]
+        : await vscode.window.showQuickPick(kinds, { title: `Connect ${from.name}`, placeHolder: "Search for the kind of connection" });
+    if (connectionKind === undefined) {
+      return undefined;
+    }
+    const picked = await vscode.window.showQuickPick(
+      targets.map((node) => ({ label: node.name, description: node.type ? `${node.kind} : ${node.type}` : node.kind, detail: node.fqn, node })),
+      { title: `${connectionKind} from ${from.name} to`, matchOnDetail: true },
+    );
+    const ends = picked && connectionEnds(from, picked.node);
+    if (!ends) {
+      return undefined;
+    }
+    const name = await vscode.window.showInputBox({
+      title: `Add ${connectionKind} from ${ends.from} to ${ends.to}`,
+      prompt: "Name (leave empty for an unnamed connection)",
+      validateInput: (value) => (value.trim() === "" ? undefined : validName(value)),
+    });
+    if (name === undefined) {
+      return undefined;
+    }
+    return [{ kind: "addConnection", owner: ends.owner.fqn, memberKind: connectionKind, from: ends.from, to: ends.to, name: name.trim() || undefined }];
   }
 
   private async rename(rendering: Rendering, id: string): Promise<ModelEditOperation[] | undefined> {
@@ -1317,11 +1425,7 @@ class DiagramPanel {
     if (!node || !declaredHere(node)) {
       return undefined;
     }
-    const items = moveDestinations(node, rendering).map(({ fqn, node: into }) =>
-      into
-        ? { label: into.name, description: into.type ? `${into.kind} : ${into.type}` : into.kind, detail: into.fqn, fqn }
-        : { label: "Document", description: "a top-level declaration", fqn },
-    );
+    const items = moveDestinations(node, rendering).map((destination) => this.destinationItem(destination));
     if (items.length === 0) {
       void vscode.window.showInformationMessage(`The diagram has no node a ${node.notation} can be moved into.`);
       return undefined;
@@ -1682,6 +1786,14 @@ function html(
       #diagram .opensysml-table tr.located:hover { background: var(--vscode-list-hoverBackground); }
       #diagram .opensysml-table tr.opensysml-selected { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
       #diagram .empty { opacity: 0.8; }
+      #diagram .start { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+      #diagram .start p { margin: 0; flex-basis: 100%; }
+      #diagram .start button, #bar > button { font: inherit; padding: 0.2rem 0.75rem; cursor: pointer; border-radius: 2px;
+        color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+        background: var(--vscode-button-secondaryBackground, transparent);
+        border: 1px solid var(--vscode-button-border, var(--vscode-widget-border, transparent)); }
+      #diagram .start button:hover, #bar > button:hover { background: var(--vscode-button-secondaryHoverBackground, var(--vscode-toolbar-hoverBackground)); }
+      #diagram .start button:focus-visible, #bar > button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
       /* The pilot visualizer's Standard B&W, as the DOT and PlantUML forms draw it; a palette's fills ride on each shape. */
       #diagram.pilot { background: white; color: black; }
       #diagram.pilot svg { font-family: Arial, Helvetica, "Liberation Sans", sans-serif; }

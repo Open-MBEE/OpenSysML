@@ -674,11 +674,21 @@ window's layout and any recording. For legible text, set User `"window.zoomLevel
   rendered owner for a connection. `expose Car` retains the Car node and its children.
 - Keep the Problems panel visible: this fixture should start and remain at zero. An
   empty Problems panel alone is not sufficient; confirm the diagram and live server too.
-- The panel creates nothing: there is no **Add…** list in the toolbar and no add entry in
-  the node menu. New members and connections are typed into the source; the server's
-  `addMember`/`addConnection` operations stay for `opensysml/applyModelEdit`, gRPC and MCP.
-- The custom context menu labels are **Go to declaration**, **Rename…**, **Move to…**
-  (only on a node with a notation), **Delete…**, and only on a node the document declares.
+- The panel adds to the model three ways. A declared node's menu has up to four
+  **Add <kind>…** entries ranked by the node's kind, **Add other…** (a quick pick of
+  every other kind the node admits) and one **Connect to…**. A right-click on empty canvas
+  opens **Add to the model** (package / part def / part / action def on a tree, then
+  **Add other…**). The toolbar's **Add…** opens the kind search directly. An empty
+  `.sysml` file shows the canvas menu's entries as buttons under "Nothing to draw".
+- A member is one input box: `name`, or `name : Type` for a typed kind. Its title names
+  the owner (`Add part to Vehicle::Car`, `Add package to the document`): check it before
+  typing. From the canvas the owner is the one declared root, the document when nothing
+  declared is drawn, else a quick pick whose last item is **Document**.
+- **Connect to…** asks the connection kind only when the diagram offers several, then the
+  target, then an optional name. The target quick-pick also matches type details: typing
+  `engine` can match both `engine : Engine` and `battery : Engine`, so choose the label.
+- The rest of the context menu is **Go to declaration**, **Rename…**, **Move to…**
+  (only on a node with a notation), **Delete…**; edits only on a node the document declares.
 - All Delete actions first show a native confirmation dialog. Referenced deletion then
   shows a second dialog with **Delete all**. Unreferenced deletion should not show the
   second cascade dialog. Canceling the first dialog does not exercise server refusal.

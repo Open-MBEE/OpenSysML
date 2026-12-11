@@ -156,11 +156,20 @@ REPL's `%render` command prints, as an SVG canvas of its own, and redraws as you
   burst of editing has settled. The panel draws its own SVG, so nothing is fetched from the
   network.
 
-The model is the only thing edited, and new elements are written in the text: the panel
-creates nothing. A node's right-click menu (**Go to declaration**, **Rename…**, **Move to…**,
-**Delete…**) and a drag on the canvas each become a source-preserving edit of the `.sysml`
-file, applied to the editor's buffer like typed text, so <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it
-and the diagram redraws from what the file now says.
+A model can be begun and grown from the diagram. Right-click a node to add to it: the menu
+names the few kinds most often declared in a node of its kind (**Add part…**, **Add port…**,
+**Add attribute…**, **Add item…** on a part), **Add other…** searches every other kind the
+node may hold, and **Connect to…** joins it to another node. Right-click the empty canvas, or
+press **Add…** in the toolbar, to add beside what is drawn; a document that declares nothing
+yet shows the same choices as buttons where the drawing would be. Whatever is offered is what
+the diagram's kind and the element can hold, so a state diagram offers states and transitions
+and an interconnection diagram parts, ports and connections.
+
+The model is the only thing edited. Those additions, the rest of a node's right-click menu
+(**Go to declaration**, **Rename…**, **Move to…**, **Delete…**) and a drag on the canvas each
+become a source-preserving edit of the `.sysml` file, applied to the editor's buffer like
+typed text, so <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it and the diagram redraws from what the
+file now says.
 
 Where a diagram's boxes go is the model's decision when it states one: a view whose body places
 its elements with the bundled `DiagramLayout` library (`metadata Layout about engine { x = 120;

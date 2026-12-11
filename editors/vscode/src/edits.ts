@@ -21,8 +21,8 @@ import {
 
 /**
  * Rendering is the diagram an action is taken on: its nodes and edges, the view
- * they were drawn for (empty for a pseudo-view), the palette that makes them
- * editable, and the document version they draw.
+ * they were drawn for (empty for a pseudo-view), the palette saying what may be
+ * added and edited, and the document version they draw.
  */
 export interface Rendering {
   nodes: RenderNode[];
@@ -112,8 +112,27 @@ export function ancestors(node: RenderNode, nodes: RenderNode[]): RenderNode[] {
   return out;
 }
 
+/** ownerOf is the node's own declaration, else its nearest ancestor the document declares. */
+export function ownerOf(node: RenderNode | undefined, nodes: RenderNode[]): RenderNode | undefined {
+  if (!node) {
+    return undefined;
+  }
+  return [node, ...ancestors(node, nodes)].find(declaredHere);
+}
+
+/** rootOwner is the rendering's one declared root, or nothing when there are several. */
+export function rootOwner(nodes: RenderNode[]): RenderNode | undefined {
+  const roots = nodes.filter((node) => !node.parent && declaredHere(node));
+  return roots.length === 1 ? roots[0] : undefined;
+}
+
 /** DOCUMENT_ROOT stands for the document itself, which owns its top-level declarations; an edit names it by the empty owner. */
 export const DOCUMENT_ROOT: RenderOwner = { fqn: "", feature: false };
+
+/** ownersOf: the namespaces declaring node, nearest first, the document last; undefined for a node the document does not declare. */
+export function ownersOf(node: RenderNode): RenderOwner[] | undefined {
+  return declaredHere(node) ? [...(node.owners ?? []), DOCUMENT_ROOT] : undefined;
+}
 
 /** Destination is a namespace a move may put a node into: a drawn node, or the document itself, which no node draws. */
 export interface Destination {
@@ -175,6 +194,167 @@ export function reparentOperations(
   const placed = placementOperations(rendering, nodes, edges);
   const move = moveOperation(node, owner.fqn);
   return placed && move ? [...placed, move] : undefined;
+}
+
+/** nameSegments splits a qualified name at `::` outside quotes: `'P::Q'::x` is two segments. */
+export function nameSegments(text: string): string[] {
+  const out: string[] = [];
+  let start = 0;
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted && c === "\\") {
+      i++;
+    } else if (c === "'") {
+      quoted = !quoted;
+    } else if (!quoted && text.startsWith("::", i)) {
+      out.push(text.slice(start, i));
+      start = i + 2;
+      i++;
+    }
+  }
+  out.push(text.slice(start));
+  return out;
+}
+
+/**
+ * connectionOwner is the nearest namespace declaring both nodes, drawn or not, down to
+ * the document itself; undefined when either is not declared in the document.
+ */
+export function connectionOwner(from: RenderNode, to: RenderNode): RenderOwner | undefined {
+  const fromOwners = ownersOf(from);
+  const toOwners = ownersOf(to);
+  if (!fromOwners || !toOwners) {
+    return undefined;
+  }
+  const shared = new Set(toOwners.map((owner) => owner.fqn));
+  return fromOwners.find((owner) => shared.has(owner.fqn));
+}
+
+/** describeOwner names an owner for a message: its qualified name, or the document for DOCUMENT_ROOT. */
+export function describeOwner(owner: RenderOwner): string {
+  return owner.fqn === "" ? "the document" : owner.fqn;
+}
+
+/** localName is the last name of a qualified one, as the notation spells it: `'fuel::out'` of `'x::y'::'fuel::out'`. */
+function localName(fqn: string): string {
+  const segments = nameSegments(fqn);
+  return segments.at(-1) as string;
+}
+
+/**
+ * endpointPath spells a node from owner's scope, chaining through a feature by `.` and
+ * into any other namespace by `::` (`tank.fuelOut`; from the document, `Car::tank.fuelOut`);
+ * undefined for the owner itself and for a node outside it.
+ */
+export function endpointPath(node: RenderNode, owner: RenderOwner): string | undefined {
+  const owners = ownersOf(node);
+  const below = owners?.findIndex((step) => step.fqn === owner.fqn) ?? -1;
+  if (!owners || below < 0 || !declaredHere(node)) {
+    return undefined;
+  }
+  const steps: RenderOwner[] = [{ fqn: node.fqn, feature: false }, ...owners.slice(0, below)].reverse();
+  const separatorBefore = (i: number): string => {
+    if (i === 0) {
+      return "";
+    }
+    return steps[i - 1].feature ? "." : "::";
+  };
+  return steps.map((step, i) => separatorBefore(i) + localName(step.fqn)).join("");
+}
+
+/**
+ * addableKinds lists the member kinds the palette offers in owner, in the palette's order: every kind for a
+ * node but those confined to other nodes, and for the document (no owner) every kind no body confines.
+ */
+export function addableKinds(palette: EditPalette | undefined, owner: RenderNode | undefined): string[] {
+  return (palette?.members ?? []).filter((memberKind) =>
+    owner ? admits(palette, memberKind, owner) : palette?.owners?.[memberKind] === undefined,
+  );
+}
+
+/**
+ * addOwners lists where a new member of a kind may be declared from a click on no node, in drawing
+ * order with the document last: every declared node that admits the kind, and the document unless
+ * the kind is confined to some bodies.
+ */
+export function addOwners(rendering: Rendering, memberKind: string): Destination[] {
+  const out: Destination[] = [];
+  const offered = new Set<string>();
+  for (const node of rendering.nodes) {
+    if (declaredHere(node) && !offered.has(node.fqn) && admits(rendering.palette, memberKind, node)) {
+      offered.add(node.fqn);
+      out.push({ fqn: node.fqn, node });
+    }
+  }
+  if (rendering.palette?.owners?.[memberKind] === undefined) {
+    out.push({ fqn: DOCUMENT_ROOT.fqn });
+  }
+  return out;
+}
+
+/**
+ * defaultAddOwner is where a click on no node declares a member without asking: the rendering's one
+ * declared root when it admits the kind, the document when no drawn declaration does, else nothing.
+ */
+export function defaultAddOwner(rendering: Rendering, memberKind: string): Destination | undefined {
+  const owners = addOwners(rendering, memberKind);
+  const root = rootOwner(rendering.nodes);
+  const atRoot = root && owners.find((owner) => owner.node === root);
+  if (atRoot) {
+    return atRoot;
+  }
+  return owners.length === 1 ? owners[0] : undefined;
+}
+
+/** Declared is what the name box of a new member holds: its name, and a type when one follows a colon. */
+export interface Declared {
+  name: string;
+  type?: string;
+}
+
+/**
+ * parseDeclared reads `name` or `name : Type` as typed into the name box; the colon that parts them
+ * is the first outside the name's quotes. A type is read only for a kind that takes one.
+ */
+export function parseDeclared(text: string, typed: boolean): Declared {
+  const colon = typed ? typeColon(text) : -1;
+  if (colon < 0) {
+    return { name: text.trim() };
+  }
+  const type = text.slice(colon + 1).trim();
+  return { name: text.slice(0, colon).trim(), type: type || undefined };
+}
+
+function typeColon(text: string): number {
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted && c === "\\") {
+      i++;
+    } else if (c === "'") {
+      quoted = !quoted;
+    } else if (!quoted && c === ":") {
+      return i;
+    }
+  }
+  return -1;
+}
+
+/** connectionTargets lists the nodes a connection from `from` may end at: each other declared node sharing an owner both are spelled from. */
+export function connectionTargets(from: RenderNode, nodes: RenderNode[]): RenderNode[] {
+  return nodes.filter((to) => to !== from && connectionEnds(from, to) !== undefined);
+}
+
+/** connectionEnds is the owner a connection between two nodes is declared in and how it spells each end, or nothing when no owner declares both. */
+export function connectionEnds(from: RenderNode, to: RenderNode): { owner: RenderOwner; from: string; to: string } | undefined {
+  const owner = connectionOwner(from, to);
+  if (!owner) {
+    return undefined;
+  }
+  const source = endpointPath(from, owner);
+  const target = endpointPath(to, owner);
+  return source && target ? { owner, from: source, to: target } : undefined;
 }
 
 /** What the user is told when an action names a rendering that has been replaced. */
