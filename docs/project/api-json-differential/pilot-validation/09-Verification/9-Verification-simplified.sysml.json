@@ -11,8 +11,8 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 12185,
-      "presentDifferent": 1848,
+      "presentEqual": 12186,
+      "presentDifferent": 1847,
       "oursMissing": 178,
       "pilotMissing": 694,
       "absentBoth": 11833,
@@ -2111,7 +2111,7 @@
     "RequirementVerificationMembership.owningRelatedElement": [2,0,0,0,0,0,0],
     "RequirementVerificationMembership.owningRelationship": [0,0,0,0,2,0,0],
     "RequirementVerificationMembership.owningType": [2,0,0,0,0,0,0],
-    "RequirementVerificationMembership.referencedConstraint": [1,1,0,0,0,0,0],
+    "RequirementVerificationMembership.referencedConstraint": [2,0,0,0,0,0,0],
     "RequirementVerificationMembership.relatedElement": [2,0,0,0,0,0,0],
     "RequirementVerificationMembership.source": [2,0,0,0,0,0,0],
     "RequirementVerificationMembership.target": [2,0,0,0,0,0,0],

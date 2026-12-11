@@ -1108,9 +1108,9 @@
         "typeMismatch": 471
       },
       "properties": {
-        "presentEqual": 4217867,
-        "presentDifferent": 632037,
-        "oursMissing": 84684,
+        "presentEqual": 4217950,
+        "presentDifferent": 631952,
+        "oursMissing": 84686,
         "pilotMissing": 241864,
         "absentBoth": 4191366,
         "indeterminate": 204352,
@@ -1149,8 +1149,8 @@
           "typeMismatch": 1
         },
         "properties": {
-          "presentEqual": 288262,
-          "presentDifferent": 44633,
+          "presentEqual": 288267,
+          "presentDifferent": 44628,
           "oursMissing": 4178,
           "pilotMissing": 16199,
           "absentBoth": 289507,
@@ -1185,8 +1185,8 @@
           "typeMismatch": 1
         },
         "properties": {
-          "presentEqual": 1092252,
-          "presentDifferent": 163831,
+          "presentEqual": 1092273,
+          "presentDifferent": 163810,
           "oursMissing": 16826,
           "pilotMissing": 61322,
           "absentBoth": 1065246,
@@ -1221,8 +1221,8 @@
           "typeMismatch": 0
         },
         "properties": {
-          "presentEqual": 353455,
-          "presentDifferent": 53097,
+          "presentEqual": 353462,
+          "presentDifferent": 53090,
           "oursMissing": 4915,
           "pilotMissing": 19792,
           "absentBoth": 353526,
@@ -1295,9 +1295,9 @@
           "typeMismatch": 110
         },
         "properties": {
-          "presentEqual": 274162,
-          "presentDifferent": 37090,
-          "oursMissing": 13849,
+          "presentEqual": 274164,
+          "presentDifferent": 37086,
+          "oursMissing": 13851,
           "pilotMissing": 15851,
           "absentBoth": 273140,
           "indeterminate": 8478,
@@ -1369,8 +1369,8 @@
           "typeMismatch": 43
         },
         "properties": {
-          "presentEqual": 1665566,
-          "presentDifferent": 261676,
+          "presentEqual": 1665596,
+          "presentDifferent": 261646,
           "oursMissing": 31413,
           "pilotMissing": 96899,
           "absentBoth": 1698428,
@@ -1441,8 +1441,8 @@
           "typeMismatch": 0
         },
         "properties": {
-          "presentEqual": 281565,
-          "presentDifferent": 39178,
+          "presentEqual": 281583,
+          "presentDifferent": 39160,
           "oursMissing": 9241,
           "pilotMissing": 15442,
           "absentBoth": 272700,

@@ -11,8 +11,8 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 211757,
-      "presentDifferent": 32883,
+      "presentEqual": 211760,
+      "presentDifferent": 32880,
       "oursMissing": 3908,
       "pilotMissing": 12166,
       "absentBoth": 210751,
@@ -5570,7 +5570,7 @@
     "RequirementConstraintMembership.owningRelatedElement": [8,0,0,0,0,0,0],
     "RequirementConstraintMembership.owningRelationship": [0,0,0,0,8,0,0],
     "RequirementConstraintMembership.owningType": [8,0,0,0,0,0,0],
-    "RequirementConstraintMembership.referencedConstraint": [6,2,0,0,0,0,0],
+    "RequirementConstraintMembership.referencedConstraint": [8,0,0,0,0,0,0],
     "RequirementConstraintMembership.relatedElement": [7,1,0,0,0,0,0],
     "RequirementConstraintMembership.source": [8,0,0,0,0,0,0],
     "RequirementConstraintMembership.target": [7,1,0,0,0,0,0],
@@ -5820,7 +5820,7 @@
     "RequirementVerificationMembership.owningRelatedElement": [1,0,0,0,0,0,0],
     "RequirementVerificationMembership.owningRelationship": [0,0,0,0,1,0,0],
     "RequirementVerificationMembership.owningType": [1,0,0,0,0,0,0],
-    "RequirementVerificationMembership.referencedConstraint": [0,1,0,0,0,0,0],
+    "RequirementVerificationMembership.referencedConstraint": [1,0,0,0,0,0,0],
     "RequirementVerificationMembership.relatedElement": [1,0,0,0,0,0,0],
     "RequirementVerificationMembership.source": [1,0,0,0,0,0,0],
     "RequirementVerificationMembership.target": [1,0,0,0,0,0,0],
