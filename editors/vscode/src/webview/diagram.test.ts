@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { JSDOM } from "jsdom";
 
 import { PANEL_MARKUP } from "../markup";
-import type { FromWebview, RenderNode, RenderResult, ToWebview } from "../protocol";
+import type { FromWebview, LayoutBox, LayoutParams, RenderNode, RenderResult, ToWebview } from "../protocol";
 import { loadAvoid } from "./avoid";
 
 const WASM = path.resolve("node_modules/libavoid-js/dist/libavoid.wasm");
@@ -22,7 +22,14 @@ globalThis.document = window.document;
 globalThis.requestAnimationFrame = window.requestAnimationFrame;
 const posted: FromWebview[] = [];
 (globalThis as { acquireVsCodeApi?: unknown }).acquireVsCodeApi = () => ({
-  postMessage: (message: FromWebview) => posted.push(message),
+  postMessage: (message: FromWebview) => {
+    posted.push(message);
+    // The extension answers every layout ask: with graphviz's boxes, else as a server with no Graphviz does.
+    if (message.type === "layout") {
+      const boxes = graphviz?.(message.graph);
+      setTimeout(() => post({ type: "laidOut", id: message.id, boxes }), 0);
+    }
+  },
   setState: () => undefined,
   getState: () => undefined,
 });
@@ -30,6 +37,9 @@ const posted: FromWebview[] = [];
 // gesture, and with no screen matrix it reads the pointer in the event's own offsets.
 window.HTMLElement.prototype.setPointerCapture = () => undefined;
 (window.SVGSVGElement.prototype as { getScreenCTM: () => DOMMatrix | null }).getScreenCTM = () => null;
+
+// graphviz, when set, places the boxes a layout ask sends, as the server's Graphviz would.
+let graphviz: ((graph: LayoutParams) => Record<string, LayoutBox>) | undefined;
 
 const diagram = window.document.getElementById("diagram")!;
 const status = window.document.getElementById("status")!;
@@ -259,4 +269,29 @@ test("a drag's preview keeps the canvas the drag began on, so the scroll is not 
   assert.deepEqual(canvas(), before, "the preview is drawn on the canvas the drag began on");
   window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape" }));
   assert.deepEqual(canvas(), before, "as is the layout put back");
+});
+
+test("the panel draws unplaced nodes where the server's Graphviz places them, and Auto layout asks it afresh", async () => {
+  const unplaced = (id: string): RenderNode => ({ id, kind: "part", name: id, type: "", detail: "", fqn: `M::${id}`, origin });
+  const asked: LayoutParams[] = [];
+  graphviz = (graph) => {
+    asked.push(graph);
+    return Object.fromEntries(graph.nodes.map((sent, i) => [sent.id, { x: 300, y: 500 * i, width: sent.width, height: sent.height }]));
+  };
+  try {
+    const result = rendering([unplaced("a"), unplaced("b")], [{ from: "a", to: "b", label: "", kind: "connection" }], 8);
+    post({ type: "render", result, selected: "M::V", drawn: 8, style: "theme", routing: "model" });
+    await settled();
+    assert.equal(asked.length, 1);
+    assert.deepEqual(asked[0].edges, [{ from: "a", to: "b" }]);
+    const top = (id: string): number => Number(nodeElement(id).querySelector("rect")!.getAttribute("y"));
+    assert.equal(top("b") - top("a"), 500, "b is drawn where the layout put it under a");
+    assert.equal(routes().length, 1, "the panel routes the edge between them");
+
+    window.document.getElementById("auto-layout")!.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+    await settled();
+    assert.equal(asked.length, 2, "Auto layout asks the server again");
+  } finally {
+    graphviz = undefined;
+  }
 });

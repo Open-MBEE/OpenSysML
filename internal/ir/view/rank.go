@@ -216,6 +216,38 @@ func (r *Rendering) rankLinks() []rankLink {
 	return links
 }
 
+// rankLinkCount is how many links rankLinks makes, counted without making them.
+func (r *Rendering) rankLinkCount() int {
+	count := 0
+	var walk func(siblings []*Node)
+	walk = func(siblings []*Node) {
+		last := 0
+		for _, node := range siblings {
+			last = max(last, node.Rank)
+		}
+		// after is how many of the siblings still ahead have each rank.
+		after := map[int]int{}
+		for _, node := range siblings {
+			after[node.Rank]++
+		}
+		for _, from := range siblings {
+			after[from.Rank]--
+			if from.Rank == 0 {
+				continue
+			}
+			count += after[from.Rank+1]
+			if from.Rank == last {
+				count += after[0]
+			}
+		}
+		for _, node := range siblings {
+			walk(node.Children)
+		}
+	}
+	walk(r.Roots)
+	return count
+}
+
 // rankOrder tells which edges run against the rank order of a rendering.
 type rankOrder struct {
 	tree nodeTree
