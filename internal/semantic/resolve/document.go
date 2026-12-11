@@ -1336,6 +1336,10 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 		}
 		// A message reads a name its generals no longer pass on from the library message its kind implies.
 		if bases, ok := r.model.(messageBaseLookuper); ok && redefines {
+			if sym := bases.MessageGeneralEvent(owner, featureName); sym != nil {
+				r.recordRedefined(qn, sym, r.Leave())
+				return
+			}
 			for _, base := range bases.MessageKindBases(owner) {
 				if sym, ok := r.featureOf(base, featureName, walk); ok {
 					r.recordRedefined(qn, sym, r.Leave())
@@ -1477,7 +1481,8 @@ func declaresConnector(scope *symbols.Scope) bool {
 }
 
 // preferRedefining chooses among the features the generals offer under one name:
-// the first found, displaced by a later one that redefines it (KerML 8.2.3.5.2).
+// the first found, displaced by a later one that redefines it, a message's event
+// by position too (KerML 8.2.3.5.2).
 func (r *Resolver) preferRedefining(candidates []*symbols.Symbol) *symbols.Symbol {
 	var chosen *symbols.Symbol
 	for _, candidate := range candidates {
@@ -1485,7 +1490,8 @@ func (r *Resolver) preferRedefining(candidates []*symbols.Symbol) *symbols.Symbo
 			chosen = candidate
 			continue
 		}
-		if r.redefinedClosure(candidate)[chosen] {
+		messages, _ := r.model.(messageBaseLookuper)
+		if r.redefinedClosure(candidate)[chosen] || (messages != nil && messages.MessageParameterRedefines(candidate, chosen)) {
 			chosen = candidate
 		}
 	}

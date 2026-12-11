@@ -1,0 +1,139 @@
+package grpc
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"testing"
+
+	pb "github.com/Open-MBEE/OpenSysML/api/proto"
+)
+
+// messageLookupModel mixes events stated in a body and by `from` and `to` over chains two to four messages
+// deep and over two generals; the expectations beside it are the pinned pilot's export.
+const messageLookupModel = `package T {
+    item def Sig;
+    part def Sys {
+        part a; part b; part c;
+        message r1 of Sig from a to b;
+        message r2 of Sig { in event occurrence x; in event occurrence x2; }
+        message a2 :> r1 { in event occurrence e :>> targetEvent; }
+        message a3 :> a2 from b to c;
+        message a4 :> a3 { in event occurrence g :>> sourceEvent; }
+        message a4t :> a3 { in event occurrence g :>> e; }
+        message b2 :> r1 from b to c { in event occurrence w :>> targetEvent; }
+        message b3 :> b2;
+        message b4 :> b3 { in event occurrence q :>> sourceEvent; }
+        message b4q :> b3 { in event occurrence q :>> b2::sourceEvent; }
+        message b4w :> b3 { in event occurrence q :>> w; }
+        message c2 :> r2 from a to b;
+        message c3 :> c2 { in event occurrence q :>> targetEvent; }
+        message c4 :> c3 { in event occurrence p :>> x2; }
+        message c4s :> c3 { in event occurrence p :>> sourceEvent; }
+        message c4f :> c3 from b to c;
+        message d2 :> r2 { in event occurrence y :>> sourceEvent; }
+        message d3 :> d2 from a to b;
+        message d4 :> d3 { in event occurrence p :>> x2; }
+        message d4y :> d3 { in event occurrence p :>> y; }
+        message e2 :> r2 { in event occurrence z; }
+        message e3 :> e2 { in event occurrence v :>> x2; }
+        message e4 :> e3 from a to b;
+        message f1 :> a2, b2 { in event occurrence p :>> targetEvent; }
+        message f2 :> b2, a2 { in event occurrence p :>> e; }
+        message f3 :> a2, b2 from a to c;
+        message f4 :> c2, d2 { in event occurrence p :>> x2; }
+        message f5 :> d2, c2 { in event occurrence p :>> y; }
+        message f6 :> a3, b3 { in event occurrence p :>> b2::sourceEvent; }
+    }
+}`
+
+// A clause in a message names a parameter of its chain of generals wherever one states it, in a body or as a
+// `from` or `to` event, at any depth and through either of two generals, and redefines what the pilot does.
+func TestElementPropertiesAMessageClauseReachesTheParameterItsGeneralsState(t *testing.T) {
+	r := parseForElementProperties(t, messageLookupModel)
+	r.implied = true
+	for id, want := range map[string][]string{
+		"T__Sys__a2__e":  {"T::Sys::r1::sourceEvent", "T::Sys::r1::targetEvent"},
+		"T__Sys__a4__g":  {"Flows::Message::sourceEvent", "T::Sys::a3::e"},
+		"T__Sys__a4t__g": {"T::Sys::a3::e"},
+		"T__Sys__b2__w":  {"T::Sys::r1::targetEvent"},
+		"T__Sys__b4__q":  {"T::Sys::b2::sourceEvent"},
+		"T__Sys__b4q__q": {"T::Sys::b2::sourceEvent"},
+		"T__Sys__b4w__q": {"T::Sys::b2::sourceEvent", "T::Sys::b2::w"},
+		"T__Sys__c3__q":  {"Flows::Message::targetEvent", "T::Sys::c2::x"},
+		"T__Sys__c4__p":  {"T::Sys::c2::x2", "T::Sys::c3::q"},
+		"T__Sys__c4s__p": {"Flows::Message::sourceEvent", "T::Sys::c3::q"},
+		"T__Sys__d2__y":  {"Flows::Message::sourceEvent", "T::Sys::r2::x"},
+		"T__Sys__d4__p":  {"T::Sys::d3::x2", "T::Sys::d3::y"},
+		"T__Sys__d4y__p": {"T::Sys::d3::y"},
+		"T__Sys__e2__z":  {"T::Sys::r2::x"},
+		"T__Sys__e3__v":  {"T::Sys::e2::z", "T::Sys::r2::x2"},
+		"T__Sys__f1__p":  {"T::Sys::a2::e", "T::Sys::b2::sourceEvent", "T::Sys::b2::targetEvent"},
+		"T__Sys__f2__p":  {"T::Sys::a2::e", "T::Sys::b2::sourceEvent"},
+		"T__Sys__f4__p":  {"T::Sys::c2::x", "T::Sys::c2::x2", "T::Sys::d2::y"},
+		"T__Sys__f5__p":  {"T::Sys::c2::x", "T::Sys::d2::y"},
+		"T__Sys__f6__p":  {"T::Sys::a3::e", "T::Sys::b2::sourceEvent"},
+		"T__Sys__r2__x":  {"Flows::Message::sourceEvent"},
+		"T__Sys__r2__x2": {"Flows::Message::targetEvent"},
+	} {
+		got := impliedRedefinedFeatures(r, id)
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s redefines %v, want %v", id, got, want)
+		}
+	}
+}
+
+// The event a general in between states with `to` is the one a clause naming it reaches, not the body event
+// further up that it redefines.
+func TestElementPropertiesAMessageClauseNamesTheEventAGeneralInBetweenStates(t *testing.T) {
+	r := parseForElementProperties(t, `package Y {
+		item def Sig;
+		part def Sys {
+			part a; part b; part c;
+			message one2 of Sig { in event occurrence x; in event occurrence x2; }
+			message mo :> one2 from a to b;
+			message mo3 :> mo { in event occurrence q :>> targetEvent; }
+			message mo5 :> mo3 { in event occurrence r :>> x2; }
+		}
+	}`)
+	r.implied = true
+	got := impliedRedefinedFeatures(r, "Y__Sys__mo5__r")
+	slices.Sort(got)
+	if want := []string{"Y::Sys::mo3::q", "Y::Sys::mo::x2"}; !slices.Equal(got, want) {
+		t.Errorf("mo5::r redefines %v, want %v", got, want)
+	}
+}
+
+// The `from` event of a general is named under that general though a body event of it bears the library
+// event's name in the general's own namespace.
+func TestElementPropertiesAMessageClauseNamesAGeneralsEventByQualifiedName(t *testing.T) {
+	model := `package Z {
+		item def Sig;
+		part def Sys {
+			part a; part b; part c;
+			message base of Sig from a to b;
+			message mb3 :> base from b to c { in event occurrence w :>> targetEvent; }
+			message mb5 :> mb3 { in event occurrence q :>> mb3::sourceEvent; }
+			message mb6 :> mb3 { in event occurrence q :>> sourceEvent; }
+		}
+	}`
+	r := parseForElementProperties(t, model)
+	r.implied = true
+	for _, id := range []string{"Z__Sys__mb5__q", "Z__Sys__mb6__q"} {
+		got := impliedRedefinedFeatures(r, id)
+		slices.Sort(got)
+		if want := []string{"Z::Sys::mb3::sourceEvent"}; !slices.Equal(got, want) {
+			t.Errorf("%s redefines %v, want %v", id, got, want)
+		}
+	}
+	parsed, err := mustNewService(t, 10).ParseFile(context.Background(), &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: model}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range parsed.GetDiagnostics() {
+		if d.GetSeverity() == "error" && strings.Contains(d.GetMessage(), "unresolved reference") {
+			t.Errorf("the model does not validate: %s", d.GetMessage())
+		}
+	}
+}

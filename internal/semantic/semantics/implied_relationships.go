@@ -150,13 +150,8 @@ func (m *Model) MessageKindBases(sym *symbols.Symbol) []*symbols.Symbol {
 	return m.KindBases(sym)
 }
 
-// MessageGeneralParameter is the parameter named name that a general of the flow or message usage sym declares
-// and no parameter of its generals redefines, though one restating the same feature keeps sym from inheriting
-// it: the pilot still resolves a redefinition target there.
-func (m *Model) MessageGeneralParameter(sym *symbols.Symbol, name string) *symbols.Symbol {
-	if len(m.MessageKindBases(sym)) == 0 {
-		return nil
-	}
+// messageGeneralChain is every flow or message the usage sym specializes, nearest first.
+func (m *Model) messageGeneralChain(sym *symbols.Symbol) []*symbols.Symbol {
 	var generals []*symbols.Symbol
 	pending := m.messageGenerals(sym)
 	for i := 0; i < len(pending); i++ {
@@ -167,22 +162,76 @@ func (m *Model) MessageGeneralParameter(sym *symbols.Symbol, name string) *symbo
 		generals = append(generals, general)
 		pending = append(pending, m.messageGenerals(general)...)
 	}
+	return generals
+}
+
+// MessageGeneralEvent is the `from` or `to` event of the nearest general of the message usage sym that has no
+// name of its own, redefining nothing, where name is that of the library message's event at its place: the
+// pilot resolves a redefinition target to it before the library's.
+func (m *Model) MessageGeneralEvent(sym *symbols.Symbol, name string) *symbols.Symbol {
+	bases := m.MessageKindBases(sym)
+	if name == "" || len(bases) == 0 {
+		return nil
+	}
+	generals := m.messageGeneralChain(sym)
 	for _, general := range generals {
-		for _, parameter := range messageOwnedParameters(general) {
-			if parameter.Name != name {
+		for _, event := range messageOwnedParameters(general) {
+			i, ok := MessageEventIndex(event)
+			if !ok || len(m.RedefinedFeatures(event)) > 0 || len(m.messageEventRedefinitions(event)) > 0 {
 				continue
 			}
-			redefined := slices.ContainsFunc(generals, func(other *symbols.Symbol) bool {
-				return slices.ContainsFunc(messageOwnedParameters(other), func(p *symbols.Symbol) bool {
-					return p != parameter && m.redefinitionReach(p)[parameter]
-				})
-			})
-			if !redefined {
+			if _, named := m.EffectiveNamed(event); named || m.redefinedByMessageParameter(generals, event) {
+				continue
+			}
+			for _, base := range bases {
+				if library := m.messageParameters(base); i < len(library) && library[i].Name == name {
+					return event
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// MessageParameterRedefines reports whether parameter, one of a flow or message, redefines general, by clause
+// or by position, directly or through other parameters.
+func (m *Model) MessageParameterRedefines(parameter, general *symbols.Symbol) bool {
+	if parameter == nil || parameter == general || parameter.OwnerScope == nil || !flowKind(parameter.OwnerScope.Owner()) {
+		return false
+	}
+	return m.redefinitionReach(parameter)[general]
+}
+
+// MessageGeneralParameter is the visible parameter named name, in full or in short, that a general of the flow
+// or message usage sym states, in its body or as a `from` or `to` event, and no parameter of its generals
+// redefines, though one restating the same feature keeps sym from inheriting it: the pilot still resolves a
+// redefinition target there.
+func (m *Model) MessageGeneralParameter(sym *symbols.Symbol, name string) *symbols.Symbol {
+	if name == "" || len(m.MessageKindBases(sym)) == 0 {
+		return nil
+	}
+	generals := m.messageGeneralChain(sym)
+	for _, general := range generals {
+		for _, parameter := range messageOwnedParameters(general) {
+			if parameter.Visibility == ast.VisibilityPrivate ||
+				(m.EffectiveNameOf(parameter) != name && m.EffectiveShortNameOf(parameter) != name) {
+				continue
+			}
+			if !m.redefinedByMessageParameter(generals, parameter) {
 				return parameter
 			}
 		}
 	}
 	return nil
+}
+
+// redefinedByMessageParameter reports whether a parameter one of generals states redefines parameter.
+func (m *Model) redefinedByMessageParameter(generals []*symbols.Symbol, parameter *symbols.Symbol) bool {
+	return slices.ContainsFunc(generals, func(general *symbols.Symbol) bool {
+		return slices.ContainsFunc(messageOwnedParameters(general), func(p *symbols.Symbol) bool {
+			return p != parameter && m.redefinitionReach(p)[parameter]
+		})
+	})
 }
 
 // messageGenerals are the direct generals of the flow or message sym whose parameters its own redefine and
