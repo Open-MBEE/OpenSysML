@@ -208,6 +208,12 @@ func (e externalEngine) request(ctx context.Context, model *Model, method string
 		return err
 	}
 	defer pool.put(s)
+	if method != enginewire.MethodRun {
+		// A run is bounded by its plan; any other round trip by the tool timeout.
+		within, cancel := context.WithTimeout(ctx, e.timeout())
+		defer cancel()
+		ctx = within
+	}
 	raw, err := s.call(ctx, method, params, sink)
 	if err != nil {
 		return err
