@@ -70,7 +70,7 @@ func PortionFQN(portion ast.PortionKind) string {
 // portionFQN is PortionFQN of a SysML usage declared a snapshot or time slice.
 func (m *Model) portionFQN(sym *symbols.Symbol) string {
 	usage, ok := sym.Decl.(*ast.Usage)
-	if !ok || usage.IsVariant || !m.isSysMLUsage(sym) {
+	if !ok || !m.isSysMLUsage(sym) {
 		return ""
 	}
 	return PortionFQN(usage.Portion)

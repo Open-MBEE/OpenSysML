@@ -216,6 +216,7 @@ func TestImplicitSubsettingsFollowPortionKind(t *testing.T) {
 			part car { timeslice part leg { snapshot part inner; } }
 		}
 		snapshot part top : Car;
+		part def Fleet { variation part choice : Car { variant snapshot part early; variant timeslice part late; } }
 	}`)
 	const snapshots, timeSlices = "Occurrences::Occurrence::snapshots", "Occurrences::Occurrence::timeSlices"
 	for _, tc := range []struct{ path, want string }{
@@ -227,6 +228,8 @@ func TestImplicitSubsettingsFollowPortionKind(t *testing.T) {
 		{"P::Car::car::leg", "Items::Item::subparts " + timeSlices},
 		{"P::Car::car::leg::inner", "Items::Item::subparts " + snapshots},
 		{"P::top", snapshots},
+		{"P::Fleet::choice::early", snapshots},
+		{"P::Fleet::choice::late", timeSlices},
 	} {
 		if got := strings.Join(fqns(m.ImplicitSubsettings(nestedSym(t, root, tc.path))), " "); got != tc.want {
 			t.Errorf("ImplicitSubsettings(%s) = [%s], want [%s]", tc.path, got, tc.want)
