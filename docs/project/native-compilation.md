@@ -207,7 +207,7 @@ Inside a compiled calc a record is a reference to its feature values:
 
 | Construct | Compiled as |
 |---|---|
-| `new T(…)` of an `attribute def T` that declares its own attributes, positional or by label | the arguments evaluated in source order, bound in `semantics.Model.ConstructibleFeatures` order (a label through `ConstructibleFeatureFor`), each checked against the feature's type, multiplicity, uniqueness and range as the interpreter checks it; a feature no argument binds takes its constant default; one step per construction, as the interpreter charges |
+| `new T(…)` of an `attribute def T` that declares its own attributes, positional or by label | the arguments evaluated in source order, bound in `semantics.Model.ConstructibleFeatures` order (a label through `ConstructibleFeatureFor`), each checked against the feature's type, multiplicity, uniqueness and range as the interpreter checks it; a positional argument past the attributes binds a feature the type inherits from a library (`self`), which a record does not hold, and is refused; a feature no argument binds takes its constant default; one step per construction, as the interpreter charges |
 | `p.x`, `s.a.x`, `new T(…).xs` | the feature value, scalar or sequence, read off the record; a nested chain reads each feature in turn |
 | `p == q`, `p === q`, `!=`, `!==` | the identity of the two records; a record is never equal to a number, String or null |
 | a record held in a local, a sequence, an argument or an internal result | the same reference, so an alias stays the same object |

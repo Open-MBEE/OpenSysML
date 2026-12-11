@@ -1,6 +1,6 @@
-// A constructor's positional arguments bind the features an object of the type
-// carries: a calc written between two attributes holds no value, so
-// `new Frame(1, 7)` binds `x` and `y` and leaves the calc where it is.
+// A constructor's positional arguments bind the public features of the type in
+// order (KerML 8.3.4.8.3), and a calc written between two attributes is one: it
+// holds a position no value binds, so the attributes around it are bound by label.
 package test {
 	private import ScalarValues::*;
 
@@ -20,7 +20,7 @@ package test {
 
 			state sending {
 				entry action downlink {
-					send new Frame(1, 7) via link;
+					send new Frame(x = 1, y = 7) via link;
 				}
 			}
 		}
