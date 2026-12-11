@@ -723,8 +723,8 @@ func drawioStamped(text, stamp string) (kind, name string, ok bool) {
 		return kind, name, true
 	}
 	named := words[keywords:]
-	if closes := map[string]string{"connect": "to", "allocate": "to", "from": "to", "first": "then"}[named[0]]; closes != "" && slices.Index(named, closes) > 1 {
-		return "", "", false // `connect engine to pump` states ends, which a line has from what it is attached to
+	if closes := map[string]string{"connect": "to", "allocate": "to", "from": "to", "first": "then"}[named[0]]; closes != "" && slices.Index(named, closes) > 1 || named[0] == "then" && len(named) > 1 {
+		return "", "", false // `connect engine to pump` and `then stop` state ends, which a line has from what it is attached to
 	}
 	for i, word := range named {
 		relationship, states := ast.RelationshipKeyword(word)

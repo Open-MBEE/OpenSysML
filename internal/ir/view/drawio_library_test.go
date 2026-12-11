@@ -144,6 +144,8 @@ func TestDrawioStampedLabelIsTheName(t *testing.T) {
 		"from engine to pump":         {},
 		"first start then stop":       {},
 		"allocate load to motor":      {},
+		"then stop":                   {},
+		"then":                        {"part def", "'then'"},
 		"connect four":                {"part def", "'connect four'"},
 		"pump to engine":              {"part def", "'pump to engine'"},
 		"disjoint from x":             {},
