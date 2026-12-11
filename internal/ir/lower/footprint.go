@@ -1476,8 +1476,8 @@ func (b *footprintBuilder) pinConnected(pin string) bool {
 			return true
 		}
 	}
-	for id := range b.graph.nodes {
-		for _, flow := range b.graph.nodes[id].flows {
+	for _, source := range b.graph.flowSources {
+		for _, flow := range b.graph.node(source).flows {
 			if flow.Target == b.node && flow.TargetPin == pin {
 				return true
 			}

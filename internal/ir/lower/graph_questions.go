@@ -212,22 +212,15 @@ func (g *ActionGraph) Waits() bool {
 }
 
 // statesObjectFlow reports whether an object flow leaves a node of the flow.
-func (g *ActionGraph) statesObjectFlow() bool {
-	for id := range g.nodes {
-		if len(g.nodes[id].flows) > 0 {
-			return true
-		}
-	}
-	return false
-}
+func (g *ActionGraph) statesObjectFlow() bool { return len(g.flowSources) > 0 }
 
 // ReceivesFlow reports whether an object flow of the flow ends at the node behind id.
 func (g *ActionGraph) ReceivesFlow(id program.NodeID) bool {
 	if g == nil {
 		return false
 	}
-	for source := range g.nodes {
-		for _, flow := range g.nodes[source].flows {
+	for _, source := range g.flowSources {
+		for _, flow := range g.node(source).flows {
 			if flow.TargetID == id {
 				return true
 			}

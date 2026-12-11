@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -606,8 +605,9 @@ func (g *ActionGraph) unaddressableBoundError(node ast.Node, multiplicity *ast.M
 func (g *ActionGraph) checkRepeatedPins(node ast.Node, model *semantics.Model) error {
 	path := []string{getNodeName(node)}
 	for graph := g; graph != nil; graph = graph.Enclosing {
-		for id, source := range graph.Provenance.nodes {
-			for _, flow := range graph.node(program.NodeID(tableIndex(id))).flows {
+		for _, id := range graph.flowSources {
+			source := graph.DeclOf(id)
+			for _, flow := range graph.node(id).flows {
 				sourceEnd := getNodeName(source) + "." + flow.SourcePin
 				targetEnd := getNodeName(flow.Target) + "." + flow.TargetPin
 				if source == node || flow.Target == node ||

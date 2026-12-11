@@ -100,6 +100,9 @@ type ActionGraph struct {
 	// finals are the flow's final nodes; there may be several.
 	finals []program.NodeID
 
+	// flowSources are the nodes an object flow leaves, in id order.
+	flowSources []program.NodeID
+
 	// Connections are the connectors declared in the action body, which is how
 	// a `send ... via <port>` finds the ports it reaches.
 	Connections []Connection

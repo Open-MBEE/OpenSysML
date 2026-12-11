@@ -120,6 +120,9 @@ func (d *flowDraft) seal() *ActionGraph {
 		if sub := rec.subflow; sub != nil && sub.Graph != nil && sub.Graph.Enclosing == g {
 			sub.Graph.enclosingNode = g.ids[node]
 		}
+		if len(rec.flows) > 0 {
+			g.flowSources = append(g.flowSources, g.ids[node])
+		}
 		g.nodes = append(g.nodes, rec)
 	}
 	g.initial = g.ids[d.Initial]
