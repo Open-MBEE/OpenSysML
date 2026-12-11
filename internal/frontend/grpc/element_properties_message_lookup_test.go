@@ -338,6 +338,71 @@ func TestElementPropertiesAMessageClauseReachesAMemberAGeneralDeclaresUnderTheNa
 	}
 }
 
+// A member a general declares under the name stops bearing it where a later message redefines it under
+// another name: `:>> targetEvent` below that message reaches the unnamed event behind it again.
+func TestElementPropertiesAMessageClauseReadsPastADeclaredMemberAGeneralRedefines(t *testing.T) {
+	r := parseForElementProperties(t, `package R {
+		item def Sig;
+		part def Sys {
+		    part a; part b; part c;
+		    message base of Sig from a to b;
+		    message sb :> base from b to a;
+		    message sb2 :> sb { in event occurrence e :>> targetEvent; }
+		    message sb5 :> sb2 from a to b;
+		    message q1 :> sb5 { event occurrence targetEvent; }
+		    message q2 :> q1 { event occurrence te2 :>> q1::targetEvent; }
+		    message p11 :> q2 { in event occurrence h :>> targetEvent; }
+		    message q4 :> q1 { event occurrence te4 :>> targetEvent; }
+		    message p12 :> q4 { in event occurrence h :>> targetEvent; }
+		    message p13 :> q4, q1 { in event occurrence h :>> targetEvent; }
+		    message p14 :> q1, q4 { in event occurrence h :>> targetEvent; }
+		}
+	}`)
+	r.implied = true
+	for id, want := range map[string]string{
+		"R__Sys__p11__h": "R__Sys__sb5_pend1",
+		"R__Sys__p12__h": "R__Sys__sb5_pend1",
+		"R__Sys__p13__h": "R__Sys__sb5_pend1",
+		"R__Sys__p14__h": "R__Sys__q1__targetEvent",
+	} {
+		var got []string
+		for _, redefinition := range r.property(id, "ownedRedefinition").Values {
+			for _, feature := range r.property(redefinition.GetElement().GetId(), "redefinedFeature").Values {
+				got = append(got, feature.GetElement().GetId())
+			}
+		}
+		if !slices.Contains(got, want) {
+			t.Errorf("%s redefines %v, want %s among them", id, got, want)
+		}
+	}
+}
+
+// The library message's payload is no event: under two flow definitions `:>> payload` reaches it through the
+// first one that passes it on, before a payload the second declares.
+func TestElementPropertiesAMessageClauseReachesTheLibraryPayloadInTheOrderOfItsDefinitions(t *testing.T) {
+	r := parseForElementProperties(t, `package R2 {
+		flow def FN :> Flows::Message;
+		flow def FP :> Flows::Message { ref item payload; }
+		part def Sys {
+		    part a; part b;
+		    message m1 : FN, FP from a to b { ref item x :>> payload; }
+		    message m2 : FP, FN from a to b { ref item x :>> payload; }
+		}
+	}`)
+	r.implied = true
+	for id, declared := range map[string]bool{"R2__Sys__m1__x": false, "R2__Sys__m2__x": true} {
+		var got []string
+		for _, redefinition := range r.property(id, "ownedRedefinition").Values {
+			for _, feature := range r.property(redefinition.GetElement().GetId(), "redefinedFeature").Values {
+				got = append(got, feature.GetElement().GetId())
+			}
+		}
+		if slices.Contains(got, "R2__FP__payload") != declared {
+			t.Errorf("%s redefines %v, want the payload FP declares among them: %v", id, got, declared)
+		}
+	}
+}
+
 // The event of the library message, which every message inherits, is what `:>> targetEvent` reaches last: a
 // general typed by a flow definition that does not restate it leaves the name to a later general's unnamed event.
 func TestElementPropertiesAMessageClauseReachesTheLibraryEventAfterWhatItsGeneralsState(t *testing.T) {

@@ -1642,9 +1642,14 @@ func (l *messageLookup) passedOn(in *element) []rdf.Term {
 	}
 	features := slices.Clone(own)
 	// A member declared under a library event's name that is no parameter bears the name here all the same.
+	// One that is no parameter still hides what it redefines.
 	for _, child := range in.children {
 		term := rdf.IRI(child.iri)
-		if name := l.stated(term); slices.Contains(libraryMessageEventNames[:], name) && !slices.Contains(features, term) {
+		if slices.Contains(features, term) {
+			continue
+		}
+		masked = append(masked, l.redefined(term)...)
+		if name := l.stated(term); slices.Contains(libraryMessageEventNames[:], name) {
 			features = append(features, term)
 		}
 	}

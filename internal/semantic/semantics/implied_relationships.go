@@ -198,9 +198,15 @@ func (m *Model) inheritableMessageParameters(sym *symbols.Symbol, name string, k
 	known[sym] = nil
 	own := messageOwnedParameters(sym)
 	parameters := slices.Clone(own)
+	// A member that is no parameter still hides the one it redefines, as a parameter does.
+	redefining := slices.Clone(own)
 	if name != "" && sym.Scope != nil {
 		for _, member := range sym.Scope.AllMembers() {
-			if member.OwnerScope == sym.Scope && m.EffectiveNameOf(member) == name && !slices.Contains(parameters, member) {
+			if member.OwnerScope != sym.Scope || slices.Contains(own, member) {
+				continue
+			}
+			redefining = append(redefining, member)
+			if m.EffectiveNameOf(member) == name {
 				parameters = append(parameters, member)
 			}
 		}
@@ -208,7 +214,7 @@ func (m *Model) inheritableMessageParameters(sym *symbols.Symbol, name string, k
 	for _, general := range m.messageGenerals(sym) {
 		for _, parameter := range m.inheritableMessageParameters(general, name, known) {
 			if slices.Contains(parameters, parameter) ||
-				slices.ContainsFunc(own, func(o *symbols.Symbol) bool { return slices.Contains(m.maskingRedefinedFeatures(o), parameter) }) {
+				slices.ContainsFunc(redefining, func(o *symbols.Symbol) bool { return slices.Contains(m.maskingRedefinedFeatures(o), parameter) }) {
 				continue
 			}
 			parameters = append(parameters, parameter)
@@ -257,7 +263,13 @@ func (m *Model) MessageLibraryEvent(sym, event *symbols.Symbol) bool {
 	if event == nil || event.OwnerScope == nil {
 		return false
 	}
-	return slices.Contains(m.MessageKindBases(sym), event.OwnerScope.Owner())
+	base := event.OwnerScope.Owner()
+	if !slices.Contains(m.MessageKindBases(sym), base) {
+		return false
+	}
+	// Its events come first among its parameters; the payload is read where a general passes it on.
+	library := m.messageParameters(base)
+	return slices.Contains(library[:min(len(library), 2)], event)
 }
 
 // MessageParameterRedefines reports whether parameter, one of a flow or message, redefines general, by clause

@@ -676,6 +676,50 @@ func TestRedefinitionOfAnUnnamedMessageEventBehindADeclaredMemberOfTheNameIsRefu
 	}
 }
 
+// A member a general declares under the name and a later message redefines under another is hidden there:
+// below it the name reaches the unnamed event again, and the redefinition of that event is written.
+func TestRedefinitionOfAnUnnamedMessageEventReadsPastADeclaredMemberAGeneralRedefines(t *testing.T) {
+	const model = `package R {
+	item def Sig;
+	part def Sys {
+	part a; part b; part c;
+	message base of Sig from a to b;
+	message sb :> base from b to a;
+	message sb2 :> sb { in event occurrence e :>> targetEvent; }
+	message sb5 :> sb2 from a to b;
+	message q1 :> sb5 { event occurrence targetEvent; }
+	message q2 :> q1 { event occurrence te2 :>> q1::targetEvent; }
+	message p11 :> q2 { in event occurrence h :>> targetEvent; }
+	message q4 :> q1 { event occurrence te4 :>> targetEvent; }
+	message p12 :> q4 { in event occurrence h :>> targetEvent; }
+	message p13 :> q4, q1 { in event occurrence h :>> targetEvent; }
+	message p14 :> q1, q4 { in event occurrence h :>> targetEvent; }
+	}
+}`
+	graph := graphOfNotation(t, model)
+	bare := graphOfNotation(t, model)
+	bare.RewriteTriples(func(tr *rdf.Triple) bool {
+		return tr.Predicate.Value != rdf.OpenSysML+xSourceText && tr.Predicate.Value != rdf.OpenSysML+xSourceTail
+	})
+	notation, err := ToSysML(bare)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := graphOfNotation(t, string(notation))
+	for id, want := range map[string]string{
+		"R__Sys__p11__h_rd0": "R__Sys__sb5_pend1",
+		"R__Sys__p12__h_rd0": "R__Sys__sb5_pend1",
+		"R__Sys__p13__h_rd0": "R__Sys__sb5_pend1",
+		"R__Sys__p14__h_rd0": "R__Sys__q1__targetEvent",
+	} {
+		before, _ := graph.Object(rdf.IRI("urn:sysmlv2:element:"+id), rdf.SysML+"redefinedFeature")
+		after, _ := read.Object(rdf.IRI("urn:sysmlv2:element:"+id), rdf.SysML+"redefinedFeature")
+		if rdf.LocalName(before.Value) != want || before != after {
+			t.Errorf("%s redefines %v and, read back, %v, want %s both times:\n%s", id, before, after, want, notation)
+		}
+	}
+}
+
 // An unnamed event whose owner the graph states only on its owning membership is still read as its
 // message's `to` event, and the redefinition of it is written.
 func TestRedefinitionOfAnUnnamedMessageEventReadsAnOwnerStatedOnlyOnTheMembership(t *testing.T) {
