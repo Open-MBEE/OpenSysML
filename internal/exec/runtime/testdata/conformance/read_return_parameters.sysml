@@ -34,6 +34,8 @@ package test {
 		constraint cu { m > 0.0 }
 		constraint cn { assert constraint { n > 0.0 } }
 		constraint cnf { assert constraint { n < 0.0 } }
+		constraint cnn { assert constraint positive { n > 0.0 } }
+		constraint cnnf { assert constraint negative { n < 0.0 } }
 		constraint ca { assume constraint { false } }
 		assert not constraint cneg { assume constraint { false } }
 	}
@@ -84,6 +86,8 @@ package test {
 	attribute cNew : Boolean = new P3().c;
 	attribute cnNested : Boolean = p3.cn;
 	attribute cnfNested : Boolean = p3.cnf;
+	attribute cnnNamed : Boolean = p3.cnn;
+	attribute cnnfNamed : Boolean = p3.cnnf;
 	attribute r13Nested : Boolean = r13.c;
 	attribute caAssumeOnly : Boolean = p3.ca;
 	attribute cnegNoCondition : Boolean = p3.cneg;
