@@ -1545,8 +1545,9 @@ func (d *decoder) checkReferences() error {
 	return nil
 }
 
-// statedMessageEvent is the message owning term and the name term is known by, where term is a `from`
-// or `to` event a message states: it declares no name, so a reference names it under its message.
+// statedMessageEvent is the message owning term and the name term is known by, empty where it redefines
+// nothing, where term is a `from` or `to` event a message states: it declares no name, so a reference
+// names it under its message.
 func (d *decoder) statedMessageEvent(term rdf.Term) (message rdf.Term, name string, ok bool) {
 	if !term.IsIRI() || d.metaclass(term) != mEventOccurrenceUsage {
 		return rdf.Term{}, "", false
@@ -1555,9 +1556,13 @@ func (d *decoder) statedMessageEvent(term rdf.Term) (message rdf.Term, name stri
 	if !messageParameterEnd(d.metaclass(owner), d.metaclass(membership), mEventOccurrenceUsage) {
 		return rdf.Term{}, "", false
 	}
-	name, ok = d.graph.Lexical(term, rdf.SysML+pName)
-	return owner, name, ok
+	name, _ = d.graph.Lexical(term, rdf.SysML+pName)
+	return owner, name, true
 }
+
+// libraryMessageEventNames are the names of the events of Flows::Message, by the place of a `from` and a
+// `to` event: a message's event redefining nothing is named by the one at its place (resolve.resolveRedefinition).
+var libraryMessageEventNames = [...]string{"sourceEvent", "targetEvent"}
 
 // chainFeatureTerm reports whether term is a chain feature of the graph: an
 // unnamed Feature stating chainingFeature links or owning FeatureChainings.
@@ -5356,6 +5361,19 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 		owner, err := d.referencedElement(message.Value)
 		if err != nil {
 			return "", err
+		}
+		if name == "" {
+			ends, err := d.messageEnds(owner)
+			if err != nil {
+				return "", err
+			}
+			if i := slices.Index(ends, term); i >= 0 && i < len(libraryMessageEventNames) {
+				return libraryMessageEventNames[i], nil
+			}
+			return "", &UnsupportedError{
+				What: fmt.Sprintf("the reference <%s>", term.Value),
+				Note: "the message event it names has no name and no place among its message's events to be named by",
+			}
 		}
 		spelled := d.spelledName(owner)
 		written := d.unshadowedName(spelled, referenceScope(spelled, owner.qname, el.qname, el.scope))

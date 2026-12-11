@@ -216,3 +216,107 @@ func TestRedefinitionOfTheLibraryParameterUnderAGeneralMessageReadsBackAsWritten
 		}
 	}
 }
+
+// messageLookupModels state events in bodies and by `from` and `to` over chains two to four messages deep and
+// over two generals, and name them by bare and by qualified names.
+var messageLookupModels = map[string]string{
+	"qualified": `package Z {
+	item def Sig;
+	part def Sys {
+		part a; part b; part c;
+		message base of Sig from a to b;
+		message mb3 :> base from b to c { in event occurrence w :>> targetEvent; }
+		message mb5 :> mb3 { in event occurrence q :>> sourceEvent; }
+		message mb6 :> mb3 { in event occurrence q :>> mb3::sourceEvent; }
+	}
+}`,
+	"unnamed": `package V {
+	item def Sig;
+	part def Sys {
+		part a; part b;
+		message base of Sig from a to b;
+		message sb :> base from b to a;
+		message sb2 :> sb { in event occurrence e :>> targetEvent; }
+		message sb3 :> sb2 { in event occurrence f :>> targetEvent; }
+		message sb5 :> sb3 from a to b;
+		message sb6 :> sb5 { in event occurrence g :>> targetEvent; }
+		message sb8 :> sb5 { in event occurrence g :>> f; }
+		message sb9 :> sb5 { in event occurrence g :>> sourceEvent; }
+	}
+}`,
+	"table": `package T {
+    item def Sig;
+    part def Sys {
+        part a; part b; part c;
+        message r1 of Sig from a to b;
+        message r2 of Sig { in event occurrence x; in event occurrence x2; }
+        message a2 :> r1 { in event occurrence e :>> targetEvent; }
+        message a3 :> a2 from b to c;
+        message a4 :> a3 { in event occurrence g :>> sourceEvent; }
+        message a4t :> a3 { in event occurrence g :>> e; }
+        message b2 :> r1 from b to c { in event occurrence w :>> targetEvent; }
+        message b3 :> b2;
+        message b4 :> b3 { in event occurrence q :>> sourceEvent; }
+        message b4q :> b3 { in event occurrence q :>> b2::sourceEvent; }
+        message b4w :> b3 { in event occurrence q :>> w; }
+        message c2 :> r2 from a to b;
+        message c3 :> c2 { in event occurrence q :>> targetEvent; }
+        message c4 :> c3 { in event occurrence p :>> x2; }
+        message c4s :> c3 { in event occurrence p :>> sourceEvent; }
+        message c4f :> c3 from b to c;
+        message d2 :> r2 { in event occurrence y :>> sourceEvent; }
+        message d3 :> d2 from a to b;
+        message d4 :> d3 { in event occurrence p :>> x2; }
+        message d4y :> d3 { in event occurrence p :>> y; }
+        message e2 :> r2 { in event occurrence z; }
+        message e3 :> e2 { in event occurrence v :>> x2; }
+        message e4 :> e3 from a to b;
+        message f1 :> a2, b2 { in event occurrence p :>> targetEvent; }
+        message f2 :> b2, a2 { in event occurrence p :>> e; }
+        message f3 :> a2, b2 from a to c;
+        message f4 :> c2, d2 { in event occurrence p :>> x2; }
+        message f5 :> d2, c2 { in event occurrence p :>> y; }
+        message f6 :> a3, b3 { in event occurrence p :>> b2::sourceEvent; }
+    }
+}`,
+}
+
+// The graph of a message without its source text writes each redefinition so that the notation read back
+// redefines the same parameter, whichever general states it and however it is stated.
+func TestRedefinitionsOfMessageParametersReadBackWithoutSourceText(t *testing.T) {
+	redefined := func(graph *rdf.Graph) map[string]string {
+		out := map[string]string{}
+		for _, subject := range graph.Subjects() {
+			if target, ok := graph.Object(subject, rdf.SysML+"redefinedFeature"); ok {
+				out[rdf.LocalName(subject.Value)] = rdf.LocalName(target.Value)
+			}
+		}
+		return out
+	}
+	for name, model := range messageLookupModels {
+		t.Run(name, func(t *testing.T) {
+			graph := graphOfNotation(t, model)
+			want := redefined(graph)
+			if len(want) == 0 {
+				t.Fatal("the graph states no redefinition")
+			}
+			bare := rdf.NewGraphOf(append([]rdf.Triple(nil), graph.Triples()...), graph.Prefixes)
+			bare.RewriteTriples(func(tr *rdf.Triple) bool {
+				return tr.Predicate.Value != rdf.OpenSysML+xSourceText && tr.Predicate.Value != rdf.OpenSysML+xSourceTail
+			})
+			notation, err := ToSysML(bare)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := redefined(graphOfNotation(t, string(notation)))
+			for id, target := range want {
+				if got[id] != target {
+					t.Errorf("read back, %s redefines %q, want %q", id, got[id], target)
+				}
+			}
+			if t.Failed() {
+				t.Logf("notation:\n%s", notation)
+			}
+		})
+	}
+}
