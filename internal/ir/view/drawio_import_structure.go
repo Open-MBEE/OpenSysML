@@ -12,6 +12,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
@@ -668,7 +669,7 @@ func (s *drawioStructure) libraryShape(cell *DrawioCell, text string) *drawioSha
 	kind, name, ok := drawioStamped(text, cell.Stamp)
 	switch {
 	case !ok:
-		s.notice("cell %s (%s): the label of %s shape of the library is the element's name, of letters, digits, \"_\" and \"-\"; a type, multiplicity or value is written in the model, so the shape is not imported", cell.ID, strconv.Quote(firstLine(text)), drawioAKind(cell.Stamp))
+		s.notice("cell %s (%s): the label of %s shape of the library is the element's name, of letters, digits, \"_\" and \"-\"; a type, multiplicity, relationship or value is written in the model, so the shape is not imported", cell.ID, strconv.Quote(firstLine(text)), drawioAKind(cell.Stamp))
 	case name == "":
 		s.notice("cell %s: %s shape of the library is imported once its label names the element; this one is not imported", cell.ID, drawioAKind(cell.Stamp))
 	default:
@@ -717,7 +718,11 @@ func drawioStamped(text, stamp string) (kind, name string, ok bool) {
 	if name == "" || lexer.NameProblem(name) == "" {
 		return kind, name, true
 	}
-	for _, word := range words[keywords:] {
+	for i, word := range words[keywords:] {
+		_, states := ast.RelationshipKeyword(word)
+		if i > 0 && (states || word == "by" && slices.Contains([]string{"typed", "defined"}, words[keywords+i-1])) {
+			return "", "", false // `engine redefines base` states a relationship, not a name of several words
+		}
 		if strings.ContainsFunc(word, func(r rune) bool { return r != '_' && r != '-' && !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
 			return "", "", false
 		}

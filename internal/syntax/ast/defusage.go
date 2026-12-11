@@ -318,6 +318,26 @@ const (
 	RelDifferences // 'differences'
 )
 
+// relationshipKeywords maps a spelled-out relationship keyword to its kind.
+var relationshipKeywords = map[string]RelationshipKind{
+	"specializes": RelSpecializes,
+	"subsets":     RelSubsets,
+	"redefines":   RelRedefines,
+	"references":  RelReferences,
+	"crosses":     RelCrosses,
+	"intersects":  RelIntersects,
+	"disjoint":    RelDisjoint, // followed by 'from' keyword
+	"unions":      RelUnions,
+	"differences": RelDifferences,
+	"chains":      RelChains,
+}
+
+// RelationshipKeyword is the kind of relationship a keyword spells out after a declaration's name.
+func RelationshipKeyword(kw string) (RelationshipKind, bool) {
+	k, ok := relationshipKeywords[kw]
+	return k, ok
+}
+
 // ReferenceSubsets reports whether k is a ReferenceSubsetting: `::>` or a use
 // case inclusion, an OwnedReferenceSubsetting in SysML.xtext IncludeUseCaseUsage.
 func (k RelationshipKind) ReferenceSubsets() bool {
