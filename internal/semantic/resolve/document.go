@@ -1489,10 +1489,8 @@ func declaresConnector(scope *symbols.Scope) bool {
 	return false
 }
 
-// preferRedefining chooses among the features the generals of owner offer under one name:
-// the first found, displaced by a later one that redefines it, a message's event
-// by position too (KerML 8.2.3.5.2). One of unnamed, the events of a general message that
-// stand at the place of the library message's event of the name, displaces that library event.
+// preferRedefining chooses among what the generals of owner offer under one name: the first, displaced by a later one
+// that redefines it (a message's event by position too, KerML 8.2.3.5.2) or, the library event, by one of unnamed.
 func (r *Resolver) preferRedefining(owner *symbols.Symbol, candidates, unnamed []*symbols.Symbol) *symbols.Symbol {
 	var chosen *symbols.Symbol
 	messages, _ := r.model.(messageBaseLookuper)

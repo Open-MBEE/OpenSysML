@@ -1564,11 +1564,8 @@ func (d *decoder) statedMessageEvent(term rdf.Term) (message rdf.Term, name stri
 // `to` event: a message's event redefining nothing is named by the one at its place (resolve.resolveRedefinition).
 var libraryMessageEventNames = [...]string{"sourceEvent", "targetEvent"}
 
-// messageReadsEvent reports whether the library name of place, written as a redefinition target in the
-// message, reads back to event, an unnamed event one of its generals states, as the reader chooses among what
-// the generals offer (resolve.preferRedefining): the first offered, in the order of the head, unless a later
-// one redefines it. A general stating nothing under the name offers the library event it inherits, which a
-// later unnamed event displaces too. A general that is no message is not known to offer nothing.
+// messageReadsEvent reports whether the library name of place, written in message, reads back to the unnamed
+// event as resolve.preferRedefining chooses; a general that is no message is not known to offer nothing.
 func (d *decoder) messageReadsEvent(message *element, event rdf.Term, place int) (bool, error) {
 	if message == nil || message.metaclass != usageMetaclass[ast.UsageFlow] {
 		return false, nil
