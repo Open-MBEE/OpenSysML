@@ -11,6 +11,9 @@ root examples: models 82, skipped 0, matched 66578, unmatched 24
   AnnotatingElement::owningAnnotatingRelationship: equal 968, different 10, symbol-missing 0, symbol-extra 0
   AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 115
   AssignmentActionUsage::targetArgument: equal 0, different 0, symbol-missing 0, symbol-extra 115
+  Association::relatedType: equal 18, different 3, symbol-missing 0, symbol-extra 0
+  Association::sourceType: equal 18, different 3, symbol-missing 0, symbol-extra 0
+  Association::targetType: equal 18, different 3, symbol-missing 0, symbol-extra 0
   AttributeUsage::attributeDefinition: equal 1834, different 102, symbol-missing 0, symbol-extra 0
   Behavior::step: equal 264, different 2, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 439, different 181, symbol-missing 0, symbol-extra 2
@@ -276,6 +279,9 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62075, unmatched 73
   AnnotatingElement::owningAnnotatingRelationship: equal 672, different 1, symbol-missing 0, symbol-extra 0
   AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 22
   AssignmentActionUsage::targetArgument: equal 0, different 0, symbol-missing 0, symbol-extra 22
+  Association::relatedType: equal 84, different 5, symbol-missing 0, symbol-extra 8
+  Association::sourceType: equal 84, different 5, symbol-missing 0, symbol-extra 8
+  Association::targetType: equal 84, different 5, symbol-missing 0, symbol-extra 8
   AttributeUsage::attributeDefinition: equal 732, different 128, symbol-missing 0, symbol-extra 24
   Behavior::step: equal 239, different 1, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 150, different 134, symbol-missing 0, symbol-extra 19
@@ -311,7 +317,7 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62075, unmatched 73
   Feature::direction: equal 22994, different 18, symbol-missing 0, symbol-extra 0
   Feature::featureTarget: equal 23003, different 0, symbol-missing 0, symbol-extra 9
   Feature::featuringType: equal 22974, different 29, symbol-missing 0, symbol-extra 9
-  Feature::isComposite: equal 23003, different 9, symbol-missing 0, symbol-extra 0
+  Feature::isComposite: equal 23004, different 8, symbol-missing 0, symbol-extra 0
   Feature::isConstant: equal 374, different 0, symbol-missing 0, symbol-extra 22638
   Feature::isVariable: equal 22516, different 0, symbol-missing 0, symbol-extra 496
   Feature::ownedRedefinition: equal 22998, different 14, symbol-missing 0, symbol-extra 0
@@ -337,8 +343,8 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62075, unmatched 73
   Membership::memberName: equal 27067, different 10, symbol-missing 0, symbol-extra 0
   Membership::memberShortName: equal 27065, different 9, symbol-missing 0, symbol-extra 3
   Namespace::importedMembership: equal 25177, different 8, symbol-missing 1, symbol-extra 0
-  Namespace::member: equal 24489, different 645, symbol-missing 2, symbol-extra 50
-  Namespace::membership: equal 24530, different 604, symbol-missing 2, symbol-extra 50
+  Namespace::member: equal 24490, different 644, symbol-missing 2, symbol-extra 50
+  Namespace::membership: equal 24531, different 603, symbol-missing 2, symbol-extra 50
   Namespace::ownedImport: equal 25180, different 6, symbol-missing 0, symbol-extra 0
   Namespace::ownedMember: equal 25061, different 125, symbol-missing 0, symbol-extra 0
   Namespace::ownedMembership: equal 25055, different 131, symbol-missing 0, symbol-extra 0
@@ -369,10 +375,10 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62075, unmatched 73
   TransitionUsage::target: equal 0, different 0, symbol-missing 0, symbol-extra 94
   Type::directedFeature: equal 24373, different 25, symbol-missing 1, symbol-extra 50
   Type::endFeature: equal 24397, different 1, symbol-missing 1, symbol-extra 50
-  Type::feature: equal 24009, different 389, symbol-missing 1, symbol-extra 50
-  Type::featureMembership: equal 24010, different 388, symbol-missing 1, symbol-extra 50
-  Type::inheritedFeature: equal 24058, different 340, symbol-missing 1, symbol-extra 50
-  Type::inheritedMembership: equal 23910, different 488, symbol-missing 1, symbol-extra 50
+  Type::feature: equal 24010, different 388, symbol-missing 1, symbol-extra 50
+  Type::featureMembership: equal 24011, different 387, symbol-missing 1, symbol-extra 50
+  Type::inheritedFeature: equal 24059, different 339, symbol-missing 1, symbol-extra 50
+  Type::inheritedMembership: equal 23911, different 487, symbol-missing 1, symbol-extra 50
   Type::input: equal 24373, different 25, symbol-missing 1, symbol-extra 50
   Type::isConjugated: equal 24443, different 6, symbol-missing 0, symbol-extra 0
   Type::multiplicity: equal 24434, different 15, symbol-missing 0, symbol-extra 0
@@ -383,7 +389,7 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62075, unmatched 73
   Type::ownedSpecialization: equal 24409, different 40, symbol-missing 0, symbol-extra 0
   Usage::definition: equal 4673, different 2575, symbol-missing 0, symbol-extra 655
   Usage::directedUsage: equal 7841, different 20, symbol-missing 1, symbol-extra 41
-  Usage::isReference: equal 7894, different 9, symbol-missing 0, symbol-extra 0
+  Usage::isReference: equal 7895, different 8, symbol-missing 0, symbol-extra 0
   Usage::mayTimeVary: equal 1023, different 0, symbol-missing 0, symbol-extra 6880
   Usage::nestedMetadata: equal 7901, different 2, symbol-missing 0, symbol-extra 0
   Usage::nestedReference: equal 7829, different 74, symbol-missing 0, symbol-extra 0
@@ -406,6 +412,9 @@ root examples/spec-examples: models 474, skipped 37, matched 12796, unmatched 19
   Annotation::owningAnnotatedElement: equal 6, different 0, symbol-missing 0, symbol-extra 9
   AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 16
   AssignmentActionUsage::targetArgument: equal 0, different 0, symbol-missing 0, symbol-extra 16
+  Association::relatedType: equal 32, different 1, symbol-missing 0, symbol-extra 0
+  Association::sourceType: equal 32, different 1, symbol-missing 0, symbol-extra 0
+  Association::targetType: equal 32, different 1, symbol-missing 0, symbol-extra 0
   AttributeUsage::attributeDefinition: equal 55, different 8, symbol-missing 0, symbol-extra 0
   Behavior::step: equal 138, different 5, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 50, different 21, symbol-missing 0, symbol-extra 4

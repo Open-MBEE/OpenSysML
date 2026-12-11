@@ -81,6 +81,53 @@ func TestOccurrencePrefixedParameterIsAnOccurrenceUsage(t *testing.T) {
 	}
 }
 
+const portionAttribute = `package A {
+    part def Car {
+        snapshot attribute stamp;
+        snapshot part parked;
+    }
+}
+`
+
+// portionAttributeElements are the element form's `stamp` and `parked` of a conversion of portionAttribute.
+func portionAttributeElements(t *testing.T, document []byte) (stamp, parked map[string]any) {
+	t.Helper()
+	var elements []map[string]any
+	if err := json.Unmarshal(document, &elements); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range elements {
+		switch e["declaredName"] {
+		case "stamp":
+			stamp = e
+		case "parked":
+			parked = e
+		}
+	}
+	if stamp == nil || parked == nil {
+		t.Fatalf("stamp = %v, parked = %v", stamp, parked)
+	}
+	return stamp, parked
+}
+
+// portionKind is a property of OccurrenceUsage alone (SysML 8.3.9): `snapshot attribute`
+// states neither it nor isPortion, as the pilot states neither.
+func TestPortionKindIsStatedOfAnOccurrenceUsageAlone(t *testing.T) {
+	document, err := convert.Convert("portion_attribute.sysml", []byte(portionAttribute), convert.FormatSysML, convert.FormatAPIJSON)
+	if err != nil {
+		t.Fatalf("to api-json: %v", err)
+	}
+	stamp, parked := portionAttributeElements(t, document)
+	if kind, stated := stamp["portionKind"]; stamp["@type"] != "AttributeUsage" || stated || stamp["isPortion"] != false {
+		t.Errorf("stamp is a %v with portionKind %v (stated %t) and isPortion %v; want an AttributeUsage stating neither",
+			stamp["@type"], kind, stated, stamp["isPortion"])
+	}
+	if parked["@type"] != "PartUsage" || parked["portionKind"] != "snapshot" || parked["isPortion"] != true {
+		t.Errorf("parked is a %v with portionKind %v and isPortion %v; want a PartUsage snapshot portion",
+			parked["@type"], parked["portionKind"], parked["isPortion"])
+	}
+}
+
 // An enumerated value is an EnumerationUsage though it declares no name
 // (SysML.xtext EnumeratedValue returns SysML::EnumerationUsage).
 func TestUnnamedEnumeratedValueIsAnEnumerationUsage(t *testing.T) {

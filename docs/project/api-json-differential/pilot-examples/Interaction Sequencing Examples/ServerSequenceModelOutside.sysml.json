@@ -5,14 +5,14 @@
     "pilotLibraryElements": 30,
     "elements": {
       "matched": 273,
-      "oursOnly": 19,
+      "oursOnly": 18,
       "pilotOnly": 18,
       "pilotOnlyImplied": 0,
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 4115,
-      "presentDifferent": 751,
+      "presentEqual": 4117,
+      "presentDifferent": 749,
       "oursMissing": 59,
       "pilotMissing": 262,
       "absentBoth": 3974,
@@ -140,8 +140,8 @@
     "EventOccurrenceUsage.ownedRedefinition": [5,0,0,0,1,0,0],
     "EventOccurrenceUsage.ownedReferenceSubsetting": [1,0,0,0,0,0,0],
     "EventOccurrenceUsage.ownedRelationship": [0,6,0,0,0,0,0],
-    "EventOccurrenceUsage.ownedSpecialization": [5,1,0,0,0,0,0],
-    "EventOccurrenceUsage.ownedSubsetting": [5,1,0,0,0,0,0],
+    "EventOccurrenceUsage.ownedSpecialization": [6,0,0,0,0,0,0],
+    "EventOccurrenceUsage.ownedSubsetting": [6,0,0,0,0,0,0],
     "EventOccurrenceUsage.ownedTypeFeaturing": [6,0,0,0,0,0,0],
     "EventOccurrenceUsage.ownedTyping": [0,0,0,0,6,0,0],
     "EventOccurrenceUsage.ownedUnioning": [0,0,0,0,6,0,0],
