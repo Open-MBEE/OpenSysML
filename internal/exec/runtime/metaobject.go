@@ -45,7 +45,7 @@ func (ec *EvalContext) evalMetaCast(x lowered) (Value, error) {
 	commit, rollback := ec.ctx.beginJournal()
 	var values []Value
 	for i, annotation := range sem.ElementMetadataOf(sym) {
-		if annotation.About || !ec.ctx.modelConforms(annotation.Type, target) {
+		if !annotation.Owned || !ec.ctx.modelConforms(annotation.Type, target) {
 			continue
 		}
 		val, err := ec.metadataInstance(metadataAnnotation{element: sym, index: i}, annotation)

@@ -10,7 +10,7 @@ import (
 
 // evalMetadataAccess evaluates `ref.metadata` (KerML 8.3.4.8.15 MetadataAccessExpression):
 // the metadata the element ref names owns, as objects of the metadata types in the order
-// stated, then its metaobject. Metadata stated `about` it is owned elsewhere and not read.
+// stated, then its metaobject. Metadata another element states `about` it is not read.
 func (ec *EvalContext) evalMetadataAccess(x lowered) (Value, error) {
 	n, _ := x.tree().(*ast.MetadataAccessExpr)
 	sym, err := ec.metadataSubject(n)
@@ -27,7 +27,7 @@ func (ec *EvalContext) evalMetadataAccess(x lowered) (Value, error) {
 	commit, rollback := ec.ctx.beginJournal()
 	values := make([]Value, 0, len(annotations))
 	for i, annotation := range annotations {
-		if annotation.About {
+		if !annotation.Owned {
 			continue
 		}
 		val, err := ec.metadataInstance(metadataAnnotation{element: sym, index: i}, annotation)

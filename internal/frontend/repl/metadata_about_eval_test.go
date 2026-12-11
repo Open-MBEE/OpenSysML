@@ -44,3 +44,31 @@ func TestEvalMetadataLeavesOutAboutAnnotations(t *testing.T) {
 		t.Errorf("Probe.metadata = %q, want the metaobject alone", got)
 	}
 }
+
+// TestEvalMetadataReadsOwnedAboutAnnotations requires `.metadata` and `meta` to read a
+// metadata usage an element owns that names it with `about`: it is an owned element
+// annotating its owner (KerML 8.3.4.8.15), unlike one written in another element.
+func TestEvalMetadataReadsOwnedAboutAnnotations(t *testing.T) {
+	s := NewSession()
+	submitModel(t, s, `package Owned {
+    metadata def Comfort;
+    part seat { metadata Comfort about seat; }
+    part radio;
+    part other { metadata Comfort about radio; }
+}`)
+	if got := metaOK(t, s, "%eval Owned::seat.metadata"); strings.Count(got, "Instance(") != 1 {
+		t.Errorf("seat.metadata = %q, want the owned annotation", got)
+	}
+	if got := metaOK(t, s, "%eval Owned::seat meta Owned::Comfort"); strings.Count(got, "Instance(") != 1 {
+		t.Errorf("seat meta Comfort = %q, want the owned annotation", got)
+	}
+	if got := metaOK(t, s, "%eval Owned::seat @@ Owned::Comfort"); !strings.Contains(got, "true") {
+		t.Errorf("seat @@ Comfort = %q, want true", got)
+	}
+	if got := metaOK(t, s, "%eval Owned::radio @@ Owned::Comfort"); !strings.Contains(got, "false") {
+		t.Errorf("radio @@ Comfort = %q, want false", got)
+	}
+	if got := metaOK(t, s, "%eval Owned::radio.metadata"); strings.Count(got, "Instance(") != 0 {
+		t.Errorf("radio.metadata = %q, want the metaobject alone", got)
+	}
+}

@@ -236,7 +236,7 @@ error: evaluation failed: arithmetic domain error: * - * is undefined in the ext
 
 **Metadata:** `elem.metadata` is the sequence of metadata `elem` owns, one object per
 annotation in the order written — a prefix or inline `@` annotation, and not an `about elem`
-usage declared elsewhere (`metadata m : M about elem;` or `@M about elem;`), which is owned
+usage declared in another element (`metadata m : M about elem;` or `@M about elem;`), which is owned
 where it is written — each carrying the values its body binds over the defaults its
 `metadata def` declares — followed by one *reflective metaobject* of the element's own
 metaclass (KerML §8.3.4.8.15), so the metadata of an element nothing annotates is that one

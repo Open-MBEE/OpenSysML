@@ -274,7 +274,14 @@ func (e *Evaluator) structureMetadataFeatures(element Element) ([]Element, bool)
 	for _, annotation := range annotations.Values {
 		// An annotating element owns the Annotation of its `about` clause, which is not about it.
 		annotated, ok := e.Property(annotation.Element, "Annotation", "annotatedElement")
-		if !ok || annotated.Kind != ElementValue {
+		if !ok {
+			return nil, false
+		}
+		// An `about` that names nothing leaves the Annotation about no element.
+		if annotated.Kind == NullValue {
+			continue
+		}
+		if annotated.Kind != ElementValue {
 			return nil, false
 		}
 		if e.structureFeatureKey(annotated.Element) != key {

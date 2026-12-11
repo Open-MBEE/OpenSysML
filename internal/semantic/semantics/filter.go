@@ -980,7 +980,7 @@ func candidateName(cand *symbols.Symbol) string {
 func (m *Model) annotationFeatureValue(cand *symbols.Symbol, p *symbols.FilterPredicate) (symbols.FilterValue, error) {
 	typ := m.predicateType(p)
 	for _, a := range m.annotationsOf(cand) {
-		if a.about || !m.annotationConforms(a, typ, p.TypeFQN) {
+		if !a.ownedBy(cand) || !m.annotationConforms(a, typ, p.TypeFQN) {
 			continue
 		}
 		v, ok := a.value(p.Feature)
@@ -1021,7 +1021,7 @@ func (m *Model) annotatedBy(cand *symbols.Symbol, typeFQN string) bool {
 // typ is nil when the name resolved to none.
 func (m *Model) classifiedByType(cand, typ *symbols.Symbol, typeFQN string) bool {
 	for _, a := range m.annotationsOf(cand) {
-		if !a.about && m.annotationConforms(a, typ, typeFQN) {
+		if a.ownedBy(cand) && m.annotationConforms(a, typ, typeFQN) {
 			return true
 		}
 	}

@@ -45,3 +45,40 @@ func TestFilteredImportDoesNotResolveThroughAboutMetadata(t *testing.T) {
 		})
 	}
 }
+
+// A metadata usage an element owns annotates it also when it names it with `about`
+// (KerML 8.3.4.8.15 ownedElement), so its name comes through; the other element the
+// same usage names does not own it and stays out.
+func TestFilteredImportResolvesThroughOwnedAboutMetadata(t *testing.T) {
+	const model = `package G {
+	metadata def Safety;
+	package Model {
+		part selfAbout { @Safety about selfAbout; }
+		part other;
+		part both { @Safety about both, other; }
+		#Safety part pre;
+	}
+`
+	const uses = `part u1 :> selfAbout; part u2 :> other; part u3 :> both; part u4 :> pre;`
+	cases := map[string]string{
+		"bracket": `	package User { private import Model::*[@Safety]; ` + uses + ` }
+}`,
+		"package-filter": `	package Lib { public import Model::*; filter @Safety; }
+	package User { private import Lib::*; ` + uses + ` }
+}`,
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			r, _, _ := resolvedDoc(t, model+body)
+			var unresolved []string
+			for _, d := range r.Diagnostics {
+				if rest, ok := strings.CutPrefix(d.Message, "unresolved reference: "); ok {
+					unresolved = append(unresolved, strings.Fields(rest)[0])
+				}
+			}
+			if got := strings.Join(unresolved, " "); got != "other" {
+				t.Errorf("unresolved references = %q, want %q", got, "other")
+			}
+		})
+	}
+}
