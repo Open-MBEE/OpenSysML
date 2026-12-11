@@ -1,6 +1,8 @@
 package semantics
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -26,13 +28,196 @@ func (m *Model) ClassifiesTypes(types []*symbols.Symbol, target *symbols.Symbol)
 	return m.classifiesTypes(types, target, nil)
 }
 
+// ClassifiesExact reports how target classifies a value exactly a typ, as a literal is. A target
+// narrower than typ holds it only by composition: an intersection where every type it intersects
+// holds it, a union where one it unions does, a difference where its first type does, and a
+// subtype where such a supertype does (KerML 1.1 §8.4.3).
+func (m *Model) ClassifiesExact(typ, target *symbols.Symbol) TypeClassification {
+	verdict := m.ClassifiesTypes([]*symbols.Symbol{typ}, target)
+	if verdict != ClassifiesNone && !m.ComposesExact(typ, target) {
+		return ClassifiesNone
+	}
+	return verdict
+}
+
+// ComposesExact reports whether what composes target holds a value exactly a typ, where a
+// type composed of nothing holds what the scalar it specializes does.
+func (m *Model) ComposesExact(typ, target *symbols.Symbol) bool {
+	read := exactRead{model: m, typ: typ, reading: map[*symbols.Symbol]bool{}, answered: map[*symbols.Symbol]exactHolding{}}
+	return read.holds(target) == exactHeld
+}
+
+// IsComposed reports whether typ or a type it specializes unions, intersects or differences types.
+func (m *Model) IsComposed(typ *symbols.Symbol) bool {
+	for general := range m.eachSelfAndSupertype(typ) {
+		if len(m.UnioningTypes(general))+len(m.IntersectingTypes(general))+len(m.DifferencingTypes(general)) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// exactHolding is how a type answers for an exact value while the types composing it are read.
+type exactHolding uint8
+
+const (
+	exactRefused exactHolding = iota
+	exactHeld
+	// exactReading is a type met again on the way to itself: it neither holds nor refuses.
+	exactReading
+)
+
+// exactRead is one reading of ClassifiesExact for a value exactly a typ.
+type exactRead struct {
+	model *Model
+	typ   *symbols.Symbol
+	// reading holds the types on the way to the one being answered.
+	reading map[*symbols.Symbol]bool
+	// answered holds the answers that met no type being read, so a type shared by many is read once.
+	answered map[*symbols.Symbol]exactHolding
+	// met counts the types met again while being read.
+	met int
+}
+
+// holds answers ClassifiesExact for one type. A supertype's union or difference that comes
+// back to a type being read does not refuse: that type is what is being asked.
+func (r *exactRead) holds(target *symbols.Symbol) exactHolding {
+	if answer, ok := r.answered[target]; ok {
+		return answer
+	}
+	if r.reading[target] {
+		r.met++
+		return exactReading
+	}
+	met := r.met
+	r.reading[target] = true
+	answer := r.composes(target)
+	delete(r.reading, target)
+	if r.met == met {
+		r.answered[target] = answer
+	}
+	return answer
+}
+
+// composes answers holds from what target and its supertypes are composed of.
+func (r *exactRead) composes(target *symbols.Symbol) exactHolding {
+	m := r.model
+	// A scalar the type specializes holds what a feature typed by it does, and refuses the
+	// rest whatever else composes the type.
+	want, got := m.PrimTypeOf(target), m.PrimTypeOf(r.typ)
+	scalar := want != PrimUnknown && got != PrimUnknown
+	widens := scalar && PrimConforms(got, want)
+	// A difference subtracting its own first type holds no value, nor does a type specializing it.
+	for general := range m.eachSelfAndSupertype(target) {
+		if m.SubtractsItsFirstType(general) {
+			return exactRefused
+		}
+	}
+	switch verdict := m.ClassifiesTypes([]*symbols.Symbol{r.typ}, target); {
+	case verdict == ClassifiesAll && !m.IsComposed(target):
+		return exactHeld
+	case scalar && !widens, verdict == ClassifiesNone && !widens:
+		return exactRefused
+	}
+	// reading is whether a type target intersects is itself being read, so target cannot answer.
+	composed, reading := false, false
+	for general := range m.eachSelfAndSupertype(target) {
+		intersects, differences := m.IntersectingTypes(general), m.DifferencingTypes(general)
+		for _, operand := range intersects {
+			switch r.holds(operand) {
+			case exactRefused:
+				return exactRefused
+			case exactReading:
+				reading = reading || general == target
+			}
+		}
+		composed = composed || len(intersects) > 0
+		// A type a difference subtracts refuses the value when every value of the literal's type is its.
+		for _, subtracted := range differences[min(1, len(differences)):] {
+			if m.Classifies(subtracted, r.typ) {
+				return exactRefused
+			}
+		}
+		// Of a union's types one must hold the value; of a difference's, the first.
+		for _, operands := range [][]*symbols.Symbol{m.UnioningTypes(general), differences[:min(1, len(differences))]} {
+			if len(operands) == 0 {
+				continue
+			}
+			switch answer := r.oneHolds(operands); {
+			case answer == exactHeld:
+				composed = true
+			case answer == exactRefused || general == target:
+				return exactRefused
+			}
+		}
+	}
+	if reading {
+		return exactReading
+	}
+	if composed || widens {
+		return exactHeld
+	}
+	return exactRefused
+}
+
+// oneHolds answers for types of which one must hold the value.
+func (r *exactRead) oneHolds(operands []*symbols.Symbol) exactHolding {
+	answer := exactRefused
+	for _, operand := range operands {
+		switch r.holds(operand) {
+		case exactHeld:
+			return exactHeld
+		case exactReading:
+			answer = exactReading
+		}
+	}
+	return answer
+}
+
 // Classifies reports whether every value of typ is one of target's.
 func (m *Model) Classifies(target, typ *symbols.Symbol) bool {
 	return m.ClassifiesTypes([]*symbols.Symbol{typ}, target) == ClassifiesAll
 }
 
+// ClassifiesDeclared reports whether every value declared of typ is one of target's. A
+// declared type does not place a value outside a type target subtracts, so a difference never does.
+func (m *Model) ClassifiesDeclared(target, typ *symbols.Symbol) bool {
+	return m != nil && m.classifiesDeclared(target, typ, nil)
+}
+
+// classifiesDeclared answers ClassifiesDeclared clause by clause: any type target unions and
+// every type it intersects or is declared to specialize must classify typ; composing holds the targets being
+// read, as classifiesComposed keeps it.
+func (m *Model) classifiesDeclared(target, typ *symbols.Symbol, composing map[*symbols.Symbol]bool) bool {
+	if target == nil || typ == nil {
+		return false
+	}
+	if m.Conforms(typ, target) {
+		return true
+	}
+	unions, intersects := m.UnioningTypes(target), m.IntersectingTypes(target)
+	if len(unions)+len(intersects) == 0 || len(m.DifferencingTypes(target)) > 1 {
+		return false
+	}
+	if throughSupertype, reading := composing[target]; reading {
+		return throughSupertype
+	}
+	if composing == nil {
+		composing = make(map[*symbols.Symbol]bool)
+	}
+	composing[target] = false
+	defer delete(composing, target)
+	classifies := func(operand *symbols.Symbol) bool { return m.classifiesDeclared(operand, typ, composing) }
+	fails := func(operand *symbols.Symbol) bool { return !classifies(operand) }
+	if (len(unions) > 0 && !slices.ContainsFunc(unions, classifies)) || slices.ContainsFunc(intersects, fails) {
+		return false
+	}
+	defer ThroughSupertype(composing)()
+	return !slices.ContainsFunc(m.DeclaredSupertypes(target), fails)
+}
+
 // classifiesTypes answers ClassifiesTypes; composing holds the composed targets
-// being read, so a composition naming itself does not recur.
+// being read, as classifiesComposed keeps it.
 func (m *Model) classifiesTypes(
 	types []*symbols.Symbol, target *symbols.Symbol, composing map[*symbols.Symbol]bool,
 ) TypeClassification {
@@ -42,6 +227,10 @@ func (m *Model) classifiesTypes(
 	verdict := ClassifiesNone
 	for _, typ := range types {
 		if typ == nil {
+			continue
+		}
+		if m.unionOnlyByKind(typ, target) {
+			verdict = ClassifiesSome
 			continue
 		}
 		if m.Conforms(typ, target) {
@@ -65,22 +254,45 @@ func (m *Model) classifiesTypes(
 	return verdict
 }
 
+// unionOnlyByKind reports whether a union conforms to target only through the base its kind implies, which
+// a member of another kind is not of: `datatype SA unions A, String` holds an A, no DataValue (KerML 1.1 §8.4.4.2).
+func (m *Model) unionOnlyByKind(typ, target *symbols.Symbol) bool {
+	if len(m.UnioningTypes(typ)) == 0 || symbols.KeyOf(typ) == symbols.KeyOf(target) || m.IsTopType(target) {
+		return false
+	}
+	return m.Conforms(typ, target) && !m.unionConforms(typ, target, nil) &&
+		!slices.ContainsFunc(m.DeclaredSupertypes(typ), func(general *symbols.Symbol) bool {
+			return m.Conforms(general, target)
+		})
+}
+
 // classifiesComposed reads a target composed of other types — a union, an
 // intersection or a difference (KerML 1.0 §8.3.3) — as those types classify: the
 // values of a union are those of any of its types, of an intersection those of
 // every type, of a difference those of the first that are none of the rest.
+//
+// composing holds the targets being read, so a composition naming itself does not recur. A
+// target met again through its own operands adds no value; one met again through a supertype
+// (true) holds, since the specialization only restates what the composition already says
+// (`class Vehicle unions Car, Boat; class Car :> Vehicle unions Sedan, SUV`).
 func (m *Model) classifiesComposed(
 	types []*symbols.Symbol, target *symbols.Symbol, composing map[*symbols.Symbol]bool,
 ) (TypeClassification, bool) {
 	unions, intersects, differences := m.UnioningTypes(target),
 		m.IntersectingTypes(target), m.DifferencingTypes(target)
-	if len(unions)+len(intersects)+len(differences) == 0 || composing[target] {
+	if len(unions)+len(intersects)+len(differences) == 0 {
+		return ClassifiesNone, false
+	}
+	if throughSupertype, reading := composing[target]; reading {
+		if throughSupertype {
+			return ClassifiesAll, true
+		}
 		return ClassifiesNone, false
 	}
 	if composing == nil {
 		composing = make(map[*symbols.Symbol]bool)
 	}
-	composing[target] = true
+	composing[target] = false
 	defer delete(composing, target)
 
 	// Every composition of a type constrains its values, so all of them must hold.
@@ -94,7 +306,30 @@ func (m *Model) classifiesComposed(
 	if len(differences) > 0 {
 		constraints = append(constraints, classifiesExcept(m.classifiesEach(types, differences, composing)))
 	}
+	// A composed type is still one of every type it is declared to specialize (KerML 1.1
+	// §8.4.3); the base its kind implies says nothing of the types it composes.
+	if generals := m.DeclaredSupertypes(target); len(generals) > 0 {
+		defer ThroughSupertype(composing)()
+		constraints = append(constraints, classifiesAll(m.classifiesEach(types, generals, composing)))
+	}
 	return classifiesAll(constraints), true
+}
+
+// ThroughSupertype marks every target being read as met again through a supertype from
+// here on, and returns the call that takes the marks back.
+func ThroughSupertype(reading map[*symbols.Symbol]bool) func() {
+	var marked []*symbols.Symbol
+	for target, through := range reading {
+		if !through {
+			reading[target] = true
+			marked = append(marked, target)
+		}
+	}
+	return func() {
+		for _, target := range marked {
+			reading[target] = false
+		}
+	}
 }
 
 // excludes reports whether target or a type it is one of the values of subtracts a
@@ -104,13 +339,13 @@ func (m *Model) classifiesComposed(
 func (m *Model) excludes(
 	types []*symbols.Symbol, target *symbols.Symbol, reading map[*symbols.Symbol]bool,
 ) bool {
-	if m == nil || target == nil || reading[target] || !m.subtracts(target) {
+	if _, met := reading[target]; m == nil || target == nil || met || !m.subtracts(target) {
 		return false
 	}
 	if reading == nil {
 		reading = make(map[*symbols.Symbol]bool)
 	}
-	reading[target] = true
+	reading[target] = false
 	defer delete(reading, target)
 
 	differences := m.DifferencingTypes(target)
