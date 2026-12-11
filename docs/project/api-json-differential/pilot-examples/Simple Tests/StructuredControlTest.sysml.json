@@ -11,9 +11,9 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 10294,
+      "presentEqual": 10297,
       "presentDifferent": 1682,
-      "oursMissing": 163,
+      "oursMissing": 160,
       "pilotMissing": 564,
       "absentBoth": 9999,
       "indeterminate": 391,
@@ -970,7 +970,7 @@
     "OperatorExpression.featureMembership": [6,3,0,0,0,0,0],
     "OperatorExpression.featureTarget": [9,0,0,0,0,0,0],
     "OperatorExpression.featuringType": [4,5,0,0,0,0,0],
-    "OperatorExpression.function": [6,0,3,0,0,0,0],
+    "OperatorExpression.function": [9,0,0,0,0,0,0],
     "OperatorExpression.importedMembership": [0,0,0,0,9,0,0],
     "OperatorExpression.inheritedFeature": [0,3,0,0,0,6,0],
     "OperatorExpression.inheritedMembership": [0,9,0,0,0,0,0],

@@ -693,7 +693,7 @@ record keeps for identity and diagnostics (93: `Node`, `Decl`), and tree value t
   One behavior change rides 8b: the nodes that end a decision are keyed by flow and `NodeID`,
   no longer by declaration, so a node of a second performance of one definition does not end
   a decision made in the first, and a value written after both keeps its order-dependence mark.
-- **8c** (open). The remaining readers (`ir/view`, `check/passes`, `translate/codegen`,
+- **8c** (merged, #3007). The remaining readers (`ir/view`, `check/passes`, `translate/codegen`,
   `exec/analysis/modelform`) and the tests that build or inspect a graph by field. A statement
   answers for its declaration (`Declared` on `Loop`, `If`, `Send`, `Assign`, `Effect`,
   `Unsupported` and `Assert`), a feature for its direction (`Pin`, `InOut`, `DirectionWord`), a
@@ -710,7 +710,29 @@ record keeps for identity and diagnostics (93: `Node`, `Decl`), and tree value t
   states the case instead.
 - **8d** (open). The tree fields and the step-1 parallel maps are deleted, the private
   inheritance maps move into the builder, and the types are renamed `program.Action` and
-  `program.StateMachine`.
+  `program.StateMachine`. Those fields are the storage lowering itself builds a graph in, so
+  the step is four parts, each landing before the next starts. Measured before 8d-1, by
+  type-checked uses of a field of `ActionGraph` or `StateGraph`:
+
+  | What 8d deletes or moves | Fields | `lower` code | `lower` tests | runtime code | runtime tests |
+  |---|---:|---:|---:|---:|---:|
+  | Exported tables keyed by a tree node, `ActionGraph` | 19 | 383 | 488 | 29 | 72 |
+  | Exported tables keyed by a tree node, `StateGraph` | 34 | 298 | 294 | 31 | 58 |
+  | Private fields whose type names a tree type | 37 | 206 | 6 | 0 | 0 |
+
+  - **8d-1** (open). `exec/runtime` and its tests stop reading those tables: a flow's
+    nodes, edges, bodies, nested flows and accepts and a machine's states, regions,
+    pseudostates and transitions are read by id (`StateOf`, `VertexDecl`, `RegionIDOf`,
+    `PseudoIDOf`, `EntryTransitionList`, `BlockNodeOf` and `ReceivesFlow` are the accessors
+    this adds). What is left in the
+    runtime's tests is `graph_ids_test.go`, which compares each accessor with the table it
+    reads until 8d-2 and 8d-3 delete the table, and the fixtures that build a graph by field.
+  - **8d-2** (open). `lower` stores a flow by id: the 19 `ActionGraph` tables and its private
+    maps.
+  - **8d-3** (open). `lower` stores a machine by id: the 34 `StateGraph` tables and its
+    private maps.
+  - **8d-4** (open). The alias rename with the documentation, and this record stating whether
+    the forbidden edge is reached and what remains.
 
 The forbidden `exec/runtime → syntax/ast` edge the row promises is not reached by removing graph
 fields: the runtime also instantiates from declarations (`*ast.Usage` 210 references,
