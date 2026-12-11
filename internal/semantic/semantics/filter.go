@@ -706,7 +706,7 @@ func (m *Model) evalPredicate(p *symbols.FilterPredicate, cand *symbols.Symbol) 
 		return p.Value, nil
 
 	case symbols.FilterClassify, symbols.FilterMetaClassify:
-		return boolValue(m.annotatedByType(cand, m.predicateType(p), p.TypeFQN)), nil
+		return boolValue(m.classifiedByType(cand, m.predicateType(p), p.TypeFQN)), nil
 
 	case symbols.FilterFeature:
 		return m.featureValue(cand, p)
@@ -980,7 +980,7 @@ func candidateName(cand *symbols.Symbol) string {
 func (m *Model) annotationFeatureValue(cand *symbols.Symbol, p *symbols.FilterPredicate) (symbols.FilterValue, error) {
 	typ := m.predicateType(p)
 	for _, a := range m.annotationsOf(cand) {
-		if !m.annotationConforms(a, typ, p.TypeFQN) {
+		if a.about || !m.annotationConforms(a, typ, p.TypeFQN) {
 			continue
 		}
 		v, ok := a.value(p.Feature)
@@ -1000,20 +1000,28 @@ func (m *Model) annotationFeatureValue(cand *symbols.Symbol, p *symbols.FilterPr
 }
 
 // annotatedBy reports whether the candidate is annotated by metadata conforming
-// to the named type: `@Safety` holds for an element annotated with a metadata
-// type specializing Safety as well as with Safety itself. The candidate's own
-// metaclass counts as such an annotation, which is what makes `@SysML::PartUsage`
-// select the part usages among the candidates. `@@T` tests the same metadata
-// (KerML 1.0 §7.4.9.2: its operand is `x.metadata`, annotations then metaobject).
+// to the named type, however the annotation is stated, or is of that metaclass.
 func (m *Model) annotatedBy(cand *symbols.Symbol, typeFQN string) bool {
-	return m.annotatedByType(cand, m.typeByFQN(typeFQN), typeFQN)
-}
-
-// annotatedByType is annotatedBy for a type already resolved to its element,
-// which a compiled condition carries; typ is nil when the name resolved to none.
-func (m *Model) annotatedByType(cand, typ *symbols.Symbol, typeFQN string) bool {
+	typ := m.typeByFQN(typeFQN)
 	for _, a := range m.annotationsOf(cand) {
 		if m.annotationConforms(a, typ, typeFQN) {
+			return true
+		}
+	}
+	return m.metaclassConformsTo(cand, typ, typeFQN)
+}
+
+// classifiedByType reports whether `@T` holds for the candidate: `@Safety` holds for an
+// element owning metadata of a type specializing Safety as well as of Safety itself. The
+// candidate's own metaclass counts as such metadata, which is what makes `@SysML::PartUsage`
+// select the part usages among the candidates. `@@T` tests the same metadata
+// (KerML 1.0 §7.4.9.2: its operand is `x.metadata`, annotations then metaobject).
+// The metadata read is the candidate's own (KerML 8.3.4.13.4 ownedAnnotation, 8.3.4.8.15
+// ownedElement): an annotation stated `about` it from elsewhere is not among it.
+// typ is nil when the name resolved to none.
+func (m *Model) classifiedByType(cand, typ *symbols.Symbol, typeFQN string) bool {
+	for _, a := range m.annotationsOf(cand) {
+		if !a.about && m.annotationConforms(a, typ, typeFQN) {
 			return true
 		}
 	}

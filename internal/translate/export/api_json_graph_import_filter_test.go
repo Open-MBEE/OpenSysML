@@ -306,3 +306,23 @@ func TestAPIJSONGraphImportedMembershipFiltersByLibrarySupertype(t *testing.T) {
 		t.Error("Unrelated states no member, want its derivation decided")
 	}
 }
+
+// A `#M` prefix on a dependency is an Annotation the dependency owns, which a filter reads
+// with the metadata a namespace owns as members (KerML 8.3.4.13.4).
+func TestAPIJSONGraphImportedMembershipFiltersOnPrefixOfDependency(t *testing.T) {
+	elements := importProbeElements(t, `package Probe {
+	metadata def Safety;
+	package Lib {
+		part def A;
+		part def B;
+		#Safety dependency Tagged from A to B;
+		dependency Plain from A to B;
+		#Safety part def C;
+	}
+	package Bracket { import Lib::*[@Safety]; }
+	package Filtered { import Lib::*; filter @Safety; }
+}`)
+	for _, id := range []string{"Probe__Bracket", "Probe__Filtered"} {
+		wantReferences(t, elements, id, "importedMembership", "Probe__Lib__Tagged_om", "Probe__Lib__C_om")
+	}
+}

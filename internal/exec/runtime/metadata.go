@@ -8,10 +8,9 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
-// evalMetadataAccess evaluates `ref.metadata` (KerML 8.4.4.10 MetadataAccessExpression):
-// the metadata annotating the element ref names, as a sequence of objects of the
-// annotating metadata types, in the order the annotations are stated. An element
-// no metadata annotates reads as the empty sequence.
+// evalMetadataAccess evaluates `ref.metadata` (KerML 8.3.4.8.15 MetadataAccessExpression):
+// the metadata the element ref names owns, as objects of the metadata types in the order
+// stated, then its metaobject. Metadata stated `about` it is owned elsewhere and not read.
 func (ec *EvalContext) evalMetadataAccess(x lowered) (Value, error) {
 	n, _ := x.tree().(*ast.MetadataAccessExpr)
 	sym, err := ec.metadataSubject(n)
@@ -28,6 +27,9 @@ func (ec *EvalContext) evalMetadataAccess(x lowered) (Value, error) {
 	commit, rollback := ec.ctx.beginJournal()
 	values := make([]Value, 0, len(annotations))
 	for i, annotation := range annotations {
+		if annotation.About {
+			continue
+		}
 		val, err := ec.metadataInstance(metadataAnnotation{element: sym, index: i}, annotation)
 		if err != nil {
 			rollback()
@@ -202,8 +204,8 @@ type AnnotationObject struct {
 	Err        error
 }
 
-// AnnotationObjectsOf answers the annotations of an element as `.metadata`
-// reads them, one whose values cannot be evaluated reported in its place.
+// AnnotationObjectsOf answers the annotations of an element, those stated `about` it
+// included, as objects; one whose values cannot be evaluated is reported in its place.
 func (ctx *Context) AnnotationObjectsOf(sym *symbols.Symbol) []AnnotationObject {
 	if ctx.model.semantics == nil || sym == nil {
 		return nil

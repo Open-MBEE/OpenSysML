@@ -18,7 +18,7 @@ var ErrNoMetaclass = errors.New("no reflective metaclass classifies the element"
 var ErrReflectiveFeatureUnsupported = errors.New("reflective feature is not derived")
 
 // evalMetaCast evaluates `x meta T`, the shorthand for `x.metadata as T` (KerML
-// 1.0 §7.4.9.2): of the element x names, the metadata annotations whose type
+// 1.0 §7.4.9.2): of the element x names, the metadata it owns whose type
 // conforms to T in model order, then its reflective metaobject when its own
 // metaclass conforms to T (§8.3.4.8.15); `()` when nothing does.
 func (ec *EvalContext) evalMetaCast(x lowered) (Value, error) {
@@ -45,7 +45,7 @@ func (ec *EvalContext) evalMetaCast(x lowered) (Value, error) {
 	commit, rollback := ec.ctx.beginJournal()
 	var values []Value
 	for i, annotation := range sem.ElementMetadataOf(sym) {
-		if !ec.ctx.modelConforms(annotation.Type, target) {
+		if annotation.About || !ec.ctx.modelConforms(annotation.Type, target) {
 			continue
 		}
 		val, err := ec.metadataInstance(metadataAnnotation{element: sym, index: i}, annotation)

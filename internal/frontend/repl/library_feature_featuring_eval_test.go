@@ -6,7 +6,8 @@ import (
 )
 
 // A library element's metaobject is read in the session: featuringType holds the session's
-// `featuring` types (KerML 8.3.3.3.4) and metadata its `about` annotations, beside the library's.
+// `featuring` types (KerML 8.3.3.3.4) beside the library's; metadata reads what the element owns,
+// so not the session's `about` annotation (KerML 8.3.4.8.15).
 func TestEvalReflectsOnALibraryElementInTheSession(t *testing.T) {
 	s := NewSession()
 	if res := s.SubmitFiles([]SourceFile{{Name: "p.kerml", Text: `package P {
@@ -26,8 +27,8 @@ func TestEvalReflectsOnALibraryElementInTheSession(t *testing.T) {
 	if got := metaOK(t, s, "%eval (Links::links meta KerML::Feature).featuringType"); strings.Contains(got, "P::T") {
 		t.Errorf("Links::links featuringType = %q, want none of the session's types", got)
 	}
-	if got := metaOK(t, s, "%eval Base::dataValues.metadata"); strings.Count(got, "Instance(") != 1 {
-		t.Errorf("Base::dataValues.metadata = %q, want the session's `about` annotation", got)
+	if got := metaOK(t, s, "%eval Base::dataValues.metadata"); strings.Count(got, "Instance(") != 0 {
+		t.Errorf("Base::dataValues.metadata = %q, want the metaobject without the session's `about` annotation", got)
 	}
 
 	// Without declarations the library still answers for itself.

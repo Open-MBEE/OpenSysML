@@ -4,9 +4,9 @@ import "testing"
 
 // A view exposing through a filter on an annotation evaluates that filter
 // while the `about` index is still being built — resolving the unqualified
-// name one of its `about` usages states looks through the exposure — so the
-// verdict on an element annotated only by a later `about` usage is partial and
-// must not be kept: once the index is complete, that element is exposed too.
+// name one of its `about` usages states looks through the exposure. The `about`
+// usages annotate their elements once the index is complete, and the filter reads
+// owned metadata only (SysML v2 8.3.26.11), so B, tagged only by `about`, stays out.
 func TestFilterVerdictReachedWhileTheAboutIndexBuildsIsNotKept(t *testing.T) {
 	m, _, user := buildOverlayModel(t, `
 		metadata def Tag;
@@ -33,7 +33,7 @@ func TestFilterVerdictReachedWhileTheAboutIndexBuildsIsNotKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(exposed) != 2 || exposed[0] != a || exposed[1] != b {
-		t.Fatalf("ExposedElements(v) = %v, want [A B]", exposed)
+	if len(exposed) != 1 || exposed[0] != a {
+		t.Fatalf("ExposedElements(v) = %v, want [A]", exposed)
 	}
 }

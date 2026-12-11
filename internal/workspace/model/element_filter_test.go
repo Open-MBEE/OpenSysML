@@ -820,9 +820,9 @@ func TestCompletionOffersOnlyAdmittedRootNames(t *testing.T) {
 	}
 }
 
-// An `@M about x;` usage annotates `x`, so a filter selecting `@M` passes `x`
-// and not the namespace the usage is written in.
-func TestFilteredImportSeesPrefixAboutAnnotation(t *testing.T) {
+// An `@M about x;` usage is owned by the namespace it is written in and annotates `x`, so a
+// filter selecting `@M` passes neither (KerML 8.3.4.13.4 reads `ownedAnnotation`).
+func TestFilteredImportRefusesPrefixAboutAnnotation(t *testing.T) {
 	ws := NewWorkspace()
 	ws.Open("file:///about.sysml", []byte(`package Tagged {
 	metadata def Safety;
@@ -847,7 +847,7 @@ package Imported {
 	for _, d := range ws.Diagnostics("file:///client.sysml") {
 		msgs = append(msgs, d.Message)
 	}
-	if len(msgs) != 2 || !strings.Contains(msgs[0], "keylessEntry") || !strings.Contains(msgs[1], "vehicle") {
-		t.Fatalf("only the element an about usage names passes the filter, got %v", msgs)
+	if len(msgs) != 3 || !strings.Contains(msgs[0], "seatBelt") || !strings.Contains(msgs[1], "keylessEntry") || !strings.Contains(msgs[2], "vehicle") {
+		t.Fatalf("no element passes the filter on an about usage, got %v", msgs)
 	}
 }

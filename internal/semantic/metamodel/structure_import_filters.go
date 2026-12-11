@@ -1,5 +1,7 @@
 package metamodel
 
+import "slices"
+
 // importedMembershipNames are the names a membership binds (KerML 8.3.2.4.3 memberName and
 // memberShortName), read from the structure or, for a library membership, from its symbol.
 func (e *Evaluator) importedMembershipNames(membership Membership) ([]string, bool) {
@@ -259,7 +261,40 @@ func (e *Evaluator) structureMetadataFeatures(element Element) ([]Element, bool)
 		}
 		return nil, true
 	}
-	return e.structureOwnedMetadataFeatures(element)
+	candidates, ok := e.structureOwnedMetadataFeatures(element)
+	if !ok {
+		return nil, false
+	}
+	// A prefix on an element that is no namespace is an Annotation the element owns.
+	annotations, ok := e.Property(element, "Element", "ownedAnnotation")
+	if !ok {
+		return nil, false
+	}
+	key := e.structureFeatureKey(element)
+	for _, annotation := range annotations.Values {
+		// An annotating element owns the Annotation of its `about` clause, which is not about it.
+		annotated, ok := e.Property(annotation.Element, "Annotation", "annotatedElement")
+		if !ok || annotated.Kind != ElementValue {
+			return nil, false
+		}
+		if e.structureFeatureKey(annotated.Element) != key {
+			continue
+		}
+		annotating, ok := e.Property(annotation.Element, "Annotation", "annotatingElement")
+		if !ok || annotating.Kind != ElementValue {
+			return nil, false
+		}
+		isMetadata, known := e.isMetaclass(annotating.Element, "MetadataFeature")
+		if !known {
+			return nil, false
+		}
+		if isMetadata && !slices.ContainsFunc(candidates, func(c Element) bool {
+			return e.structureFeatureKey(c) == e.structureFeatureKey(annotating.Element)
+		}) {
+			candidates = append(candidates, annotating.Element)
+		}
+	}
+	return candidates, true
 }
 
 // structureOwnedMetadataFeatures lists the metadata features element owns that annotate
