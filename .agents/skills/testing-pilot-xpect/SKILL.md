@@ -17,7 +17,7 @@ front end. Only `exportedObjects` (1 assertion) is still `not adjudicated`.
 - `export PATH=/usr/local/go/bin:$PATH`, `git`, `jq`, network to github.com. No Java, no Maven —
   unlike `pilot-diff`, this harness runs nothing from the pilot.
 - `./scripts/download-pilot-xpect.sh` — ~10 s sparse blobless clone into
-  `build/pilot-xpect-corpus/{kerml,sysml}`, gitignored. Expect **303 KerML + 125 SysML = 428**
+  `build/pilot-xpect-corpus/{kerml,sysml}`, gitignored. Expect **304 KerML + 128 SysML = 432**
   `.xt` files. Not in the blueprint; re-provisioning from scratch is cheap, so always test it.
 - `make build` (for `bin/sysml-lsp`) if you want the independent spot-check surface below.
 
@@ -127,14 +127,14 @@ for j in 1 3 16 0; do cmp /tmp/xj$j/pilot-xpect.json docs/project/pilot-xpect-ba
 - Move, do not delete: `mv build/pilot-xpect-corpus /tmp/xpect-corpus-backup`. After a fresh
   download, `diff -r /tmp/xpect-corpus-backup build/pilot-xpect-corpus` must be empty apart from
   the `.pilot-pin` stamps if the backup predates them.
-- Idempotence: second run prints `Already present at ... (pin 2026-09.1 d81b2ad5…)` twice, exit 0.
+- Idempotence: second run prints `Already present at ... (pin 2026-10 82d26f18…)` twice, exit 0.
   Prove it by `stat -c '%n %Y'` on the two suite dirs before/after, not by the message.
 - Bogus pin: `PILOT_TAG=9999-99 ./scripts/download-pilot-xpect.sh` → git `fatal: Remote branch
   9999-99 not found` then `error: could not clone …`, **exit 1**, and `build/pilot-xpect-corpus`
   is left as it was (everything is staged in a `mktemp -d` and only `mv`d in at the end). Check for
-  a half-populated corpus with `find … -name '*.xt' | wc -l` (0 from absent, 429 from present).
+  a half-populated corpus with `find … -name '*.xt' | wc -l` (0 from absent, 432 from present).
 - Moved tag: `PILOT_COMMIT=0000000000000000000000000000000000000000 ./scripts/download-pilot-xpect.sh`
-  → `error: <repo> tag 2026-09.1 resolves to d81b2ad5…, scripts/pilot-pin.sh pins 0000…`, exit 1,
+  → `error: <repo> tag 2026-10 resolves to 82d26f18…, scripts/pilot-pin.sh pins 0000…`, exit 1,
   nothing provisioned.
 - Nothing vendored: `git status --porcelain` clean after every step.
 
@@ -425,8 +425,8 @@ census in `w5c_census_test.go` is live two ways: perturb one pinned triple (e.g.
 ## Regression neighbour
 
 `go run -C tools ./cmd/pilot-diff` (~1m12s) must still print the headline the *committed* baseline holds —
-at the `2026-09.1` pin that is `954 file(s), 554 fully agreeing; 1119 agreed diagnostic(s), 146
-only ours, 2470 only the pilot's`. Read the number out of
+at the `2026-10` pin that is `954 file(s), 554 fully agreeing; 1119 agreed diagnostic(s), 146
+only ours, 2473 only the pilot's`. Read the number out of
 `docs/project/pilot-differential-baseline.json` rather than trusting this line, since a landing fix
 round moves it. When the baseline is itself stale (it was at `19a3ce03`, holding 273 / 281 / 317), a
 failing `cmp` against it is *not* evidence of an Xpect regression — compare the summary line, and see

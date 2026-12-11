@@ -2,7 +2,7 @@
 
 ## Overview
 
-**Reference:** [SysML v2 Pilot Implementation](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation), release `2026-09` (`jupyter-sysml-kernel` 0.63.0) — the same release the training corpus is pinned to
+**Reference:** [SysML v2 Pilot Implementation](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation), release `2026-10` (`jupyter-sysml-kernel` 0.64.0) — the same release the training corpus is pinned to
 **Bridges:** two pinned plain-Java programs over the pilot's own validators — `scripts/pilot-sysml-validator/ValidateSysML.java` and `scripts/pilot-kerml-validator/ValidateKerML.java` — built against the shaded jar the [DeciSym/sysmlv2-validator](https://github.com/DeciSym/sysmlv2-validator) build (commit `63abbd9fbc7851dc437d01b2dc07836b919770b8`) provisions
 **Provision:** `./scripts/download-pilot-sysml-validator.sh` and `./scripts/download-pilot-kerml-validator.sh` (each needs Java 21+, and calls `download-pilot-validator.sh` for the pinned jar when it is absent; they write `build/pilot-sysml-validator/` and `build/pilot-kerml-validator/`)
 **Run:** `go run -C tools ./cmd/pilot-diff` (writes `build/pilot-diff/pilot-diff.txt` and `build/pilot-diff/pilot-diff.json`, plus two CI-consumable renderings of the same run: `pilot-diff.xml`, JUnit XML with one suite per corpus root and one case per file that drew a diagnostic, and `pilot-diff.sarif`, SARIF 2.1.0 with one result per disagreeing diagnostic group located on the compared model file)
@@ -157,8 +157,8 @@ for a release that was downloaded and inspected by hand.
 The OMG corpora are not vendored, for the same licensing reason as the training corpus, and the
 pilot release they are fetched at is pinned once in `scripts/pilot-pin.sh` — the same pin the
 validator build reads, so corpus and reference can never come from different releases. The pin
-is a release tag *and* the commit it names (`PILOT_TAG=2026-09`,
-`PILOT_COMMIT=38665073bbf02849bd309b106eba79cbb3a1ee1d`): the tag is the human-readable release
+is a release tag *and* the commit it names (`PILOT_TAG=2026-10`,
+`PILOT_COMMIT=82d26f18a72569263f1971e1156c0f5f100e0b05`): the tag is the human-readable release
 and what the clone asks for, the commit is what makes the pin immutable, and every fetch fails
 if the tag no longer resolves to that commit. A tag alone is a mutable name, so the baselines
 below record `pilotCommit` alongside `pilotTag`: a baseline then identifies the bytes it
@@ -255,7 +255,7 @@ nor double-counted as two independent disagreements.
 
 ---
 
-## Results (pilot `2026-09.1`, 954 files)
+## Results (pilot `2026-10`, 954 files)
 
 | Root | Files | Fully agreeing | Ours | Pilot | Agreed | Severity-only | Only ours | Only pilot |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -265,9 +265,9 @@ nor double-counted as two independent disagreements.
 | `examples/pilot-corpora/kerml-examples` | 58 | 55 | 12 | 0 | 0 | 0 | 12 | 0 |
 | `examples/spec-examples` | 511 | 152 | 1091 | 3391 | 1042 | 4 | 45 | 2345 |
 | `tests/testdata` | 44 | 30 | 88 | 113 | 73 | 4 | 11 | 36 |
-| `examples` | 82 | 70 | 38 | 93 | 4 | 0 | 34 | 89 |
+| `examples` | 82 | 70 | 38 | 96 | 4 | 0 | 34 | 92 |
 | `tools/referee/diff/testdata` (probes) | 4 | 1 | 6 | 0 | 0 | 0 | 6 | 0 |
-| **Total** | **954** | **554** | **1273** | **3597** | **1119** | **8** | **146** | **2470** |
+| **Total** | **954** | **554** | **1273** | **3600** | **1119** | **8** | **146** | **2473** |
 
 **Read the `only ours` total by root, never as one number.** Step 2 removes nine resolver false
 positives from the reference's **own** corpora: `pilot-examples` 16 → **7** and
@@ -317,12 +317,41 @@ Per category, the only-ours totals are: `training` 1 `multiplicity`; `pilot-exam
 1 `unresolved-reference`, 2 `multiplicity`; `examples` 29
 `unmapped`, 2 `kind-mismatch`, 2 `multiplicity`, 1 `unresolved-reference`; `probes` 6 `unmapped`; `spec-examples` 5 `syntax`,
 39 `unresolved-reference`, 1 `unmapped`. Only-pilot: `testdata` 14 `kind-mismatch`, 17 `unmapped`,
-3 `syntax`, 2 `unresolved-reference`; `examples` 24 `unmapped`, 65 `kind-mismatch`; `spec-examples` 1359 `unmapped`,
+3 `syntax`, 2 `unresolved-reference`; `examples` 27 `unmapped`, 65 `kind-mismatch`; `spec-examples` 1359 `unmapped`,
 584 `kind-mismatch`, 196 `syntax`, 152 `unresolved-reference`, 50 `multiplicity`, 4 `units`.
 
 The `spec-examples` figures are dominated by fragments: the specification's examples leave
 cross-example names undeclared, and the pilot's typing and EMF cascade follows each one; every
 file is adjudicated in [spec-examples.md](spec-examples.md).
+
+### Release `2026-10` round
+
+The pin moved from `2026-09.1` (`0.63.1`) to `2026-10` (`0.64.0`). The corpora, the metamodel and
+the specification PDFs are byte-identical between the two tags, and the library differs only in its
+project version stamps (`20260901` → `20261001`), so the 954 files are the same files; the
+`spec-examples` input digest moves only because each fixture's header names the release.
+
+The pilot's movement is three warnings on one file, `examples/hdbk1009-demo/hdbk1009-demo.sysml`
+lines 167–169, all only-pilot: `Duplicate of inherited member name 'verifyMethod' from
+VVRequirement`, and the same for `successCriteria` and `closureStatus`. Each line is a redefinition
+(`:>> verifyMethod = …;`) in the body of `#verificationRequirement requirement <'ver-1'> rangeTest`,
+whose type `HDBK1009::VerificationRequirement` the semantic metadata keyword supplies. Each
+redefines the attribute the warning names, which is what a redefinition is for: a redefined
+feature is not an inherited member, so we stay silent on those lines. The warning is not new with
+`0.64.0` as such. Reduced to the keyword-declared requirement, its three redefinitions and a
+`satisfy r by rpt;`, the model already draws the three warnings at `0.63.1`; at both `0.63.1` and
+`0.64.0` it draws none once the `satisfy` is removed, and none under the explicit typing
+`requirement r : VerificationRequirement`. What `0.64.0` changes is that the full
+`hdbk1009-demo` file, which satisfies `rangeTest` on line 199, now reaches the same state (0 → 3);
+which of that release's changes does so was not isolated. No other file's entry moves.
+
+| Count | Before | Now |
+|---|---:|---:|
+| files | 954 | **954** |
+| overall: fully agreeing | 554 | **554** |
+| only pilot | 2470 | **2473** |
+| pilot diagnostics | 3597 | **3600** |
+| `examples`: only pilot | 89 | **92** |
 
 ### Collection specification-typing round
 
@@ -1247,8 +1276,8 @@ cascades through the rest of the file. The movement is entirely one file,
 
 | Count | Before the initializer rewrite | Now |
 |---|---:|---:|
-| only pilot | 82 | **2470** |
-| pilot diagnostics | 123 | **3597** |
+| only pilot | 82 | **2473** |
+| pilot diagnostics | 123 | **3600** |
 | severity-only | 9 | **8** |
 
 The rewrite itself took only-pilot to 61 and pilot diagnostics to 101; the `Now` column states
@@ -1494,13 +1523,13 @@ overall count 2451 → **2458**, with no movement in any other root or column.
 | Count | Now |
 |---|---:|
 | overall: fully agreeing / only ours / our diagnostics | **554 / 146 / 1273** |
-| only pilot | **2470** |
-| pilot diagnostics | **3597** |
+| only pilot | **2473** |
+| pilot diagnostics | **3600** |
 | severity-only | **8** |
 | unmapped, our side | **88** |
 | kerml-examples: only ours | **12** |
 | pilot-examples: only ours | **34** |
-| examples: only pilot | **89** |
+| examples: only pilot | **92** |
 
 The KerML root is now the *cleanest* of the three OMG roots in proportion: **9** only-ours against 6
 only-pilot, with 56 of 58 files fully agreeing (439 / 6 and 10 / 58 when the root was added, and
@@ -3300,7 +3329,7 @@ about parsing and static checking on these corpora, not about behavioral conform
 ## Re-running and diffing
 
 ```sh
-./scripts/download-training-examples.sh   # the OMG training corpus (pinned 2026-09.1)
+./scripts/download-training-examples.sh   # the OMG training corpus (pinned 2026-10)
 ./scripts/download-pilot-corpora.sh       # the other OMG corpora, same pin
 ./scripts/download-pilot-validator.sh     # the pilot validator (pinned wrapper, built at the same pin)
 ./scripts/download-pilot-kerml-validator.sh  # the KerML oracle, same pin

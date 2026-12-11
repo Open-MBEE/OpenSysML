@@ -26,7 +26,7 @@ redundant supertypes removed), while the graph-backed one, and the `api-json` ex
 state the typings alone. The differential records that as `different` rows under `Feature::type`,
 `Usage::definition` and the properties that subset them.
 
-The pinned pilot is `2026-09.1` (`jupyter-sysml-kernel 0.63.1`), the artifact the reference
+The pinned pilot is `2026-10` (`jupyter-sysml-kernel 0.64.0`), the artifact the reference
 validators use (`scripts/pilot-pin.sh`); the exporter is the bridge the
 [API-JSON differential](api-json-differential.md) builds.
 
@@ -265,3 +265,15 @@ pilot element counts rise to 40861 (10940 copies dropped), 15900 (40) and 2448 (
 six roots are unchanged. In `derived_census_records.tsv` the pilot's figures move on 608 rule-root
 lines, all in those three roots; ours move on none, the set of silent rules is the same, and the
 rules answering a value on each side are the same 276 and 289.
+
+## Movement at pilot `2026-10`
+
+The re-pin from `2026-09.1` to `2026-10` moves only the pilot's columns, by implied `Subsetting`
+relationships: the pilot's export holds one fewer on `kerml-examples` (23089 elements, 9384
+implied) and on `spec-examples` (43553, 17040), and three more on `examples` (278533, 118241). The
+other six roots are unchanged and the exporter still fails on no file. In
+`derived_census_records.tsv` the pilot's figures move on 66 rule-root lines, the 22 `Element`,
+`Relationship`, `Specialization::owningType` and `Subsetting::owningFeature` rules of each of
+those three roots, each by the same one or three carriers; ours move on none, the set of silent
+rules is the same four, and the served rules answering a value are 317 for us and 316 for the pilot
+as before.

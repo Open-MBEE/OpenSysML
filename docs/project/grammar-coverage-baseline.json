@@ -1,11 +1,11 @@
 {
-  "pilotTag": "2026-09.1",
+  "pilotTag": "2026-10",
   "roots": [
     {
       "name": "stdlib",
       "dir": "internal/workspace/libs/stdlib",
-      "files": 110,
-      "lines": 31267
+      "files": 116,
+      "lines": 48261
     },
     {
       "name": "training",
@@ -35,25 +35,25 @@
       "name": "spec-examples",
       "dir": "examples/spec-examples",
       "files": 511,
-      "lines": 6242
+      "lines": 6246
     },
     {
       "name": "testdata",
       "dir": "tests/testdata",
-      "files": 40,
-      "lines": 623
+      "files": 44,
+      "lines": 765
     },
     {
       "name": "parser-fixtures",
       "dir": "tests/parser/testdata/parse",
-      "files": 294,
-      "lines": 6829
+      "files": 328,
+      "lines": 7832
     },
     {
       "name": "examples",
       "dir": "examples",
-      "files": 56,
-      "lines": 10548
+      "files": 82,
+      "lines": 14022
     }
   ],
   "totals": {
