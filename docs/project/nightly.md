@@ -267,7 +267,7 @@ earlier one failed, so one night reports every tree. The publish job needs the a
 night whose audit fails publishes nothing: no snapshot ships a known vulnerability.
 
 [`.github/workflows/nightly.yml`](../../.github/workflows/nightly.yml)
-runs at 03:23 UTC and on demand (`workflow_dispatch`, with a `force` input that publishes
+runs at 08:23 UTC and on demand (`workflow_dispatch`, with a `force` input that publishes
 the same commit again as a new night, under today's date — for instance after the workflow
 itself changed). A night already published, the same commit under the same date, is never
 rebuilt, forced or not: the packages on PyPI and npm pin the digests of its binaries, which

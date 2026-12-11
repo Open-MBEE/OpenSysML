@@ -22,7 +22,8 @@ on:
       - scripts/ci-pip-install.sh
   # An entry no run read for a week is evicted: the daily run reads it, or saves it again.
   schedule:
-    - cron: '41 4 * * *'
+    # 10:41 UTC (02:41 PST): overnight Pacific time, off the PR runs' hours.
+    - cron: '41 10 * * *'
   workflow_dispatch:
 
 permissions:
