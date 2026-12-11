@@ -1565,100 +1565,131 @@ func (d *decoder) statedMessageEvent(term rdf.Term) (message rdf.Term, name stri
 var libraryMessageEventNames = [...]string{"sourceEvent", "targetEvent"}
 
 // messageReadsEvent reports whether the library name of place, written as a redefinition target in the
-// message, reads back to event, an unnamed event of one of its generals, as the reader chooses among them
-// (resolve.preferRedefining): the first general, in the order of the head, whose chain offers the name, unless
-// a later general's feature of the name redefines it. A general that is no message is not known to pass it by.
+// message, reads back to event, an unnamed event one of its generals states, as the reader chooses among what
+// the generals offer (resolve.preferRedefining): the first offered, in the order of the head, unless a later
+// one redefines it. A general that is no message is not known to offer nothing.
 func (d *decoder) messageReadsEvent(message *element, event rdf.Term, place int) (bool, error) {
 	if message == nil || message.metaclass != usageMetaclass[ast.UsageFlow] {
 		return false, nil
 	}
-	name := libraryMessageEventNames[place]
-	decided := false
+	var chosen rdf.Term
 	for _, general := range d.messageGeneralElements(message) {
 		if general == nil {
-			if !decided {
-				return false, nil
-			}
-			continue
+			return false, nil
 		}
-		chain := append([]*element{general}, d.messageGeneralChain(general)...)
-		var offered rdf.Term
-		for _, in := range chain {
-			ends, err := d.messageEnds(in)
-			if err != nil {
-				return false, err
-			}
-			if named, redefines := d.messageOffersName(in, ends, chain, place, name, event); redefines || (named && !decided) {
-				return false, nil
-			}
-			if offered.Value == "" && place < len(ends) {
-				if stated, _ := d.graph.Lexical(ends[place], rdf.SysML+pName); stated == "" {
-					offered = ends[place]
-				}
-			}
+		offered, err := d.messageOffers(message, general, place)
+		if err != nil {
+			return false, err
 		}
-		if !decided && offered.Value != "" {
-			if offered != event {
-				return false, nil
-			}
-			decided = true
+		if offered.Value != "" && (chosen.Value == "" || d.redefinesTerm(offered, chosen)) {
+			chosen = offered
 		}
 	}
-	return decided, nil
+	return chosen == event, nil
 }
 
-// messageOffersName reports whether the message in may pass on a feature named name that nothing in chain is
-// stated to redefine (a redefinition the graph states, or a `from` or `to` event of the same name at place,
-// which is named by redefining it), and whether such a feature is stated to redefine event.
-func (d *decoder) messageOffersName(in *element, ends []rdf.Term, chain []*element, place int, name string, event rdf.Term) (named, redefines bool) {
-	redefinesProperty := rdf.SysML + relationshipProperty[ast.RelRedefines]
-	features := slices.Clone(ends)
-	for _, child := range in.children {
-		features = append(features, rdf.IRI(child.iri))
-	}
-	for _, feature := range features {
-		stated, _ := d.graph.Lexical(feature, rdf.SysML+pName)
-		if declared, ok := d.graph.Lexical(feature, rdf.SysML+pDeclaredName); ok {
-			stated = declared
-		}
-		if stated != name {
-			continue
-		}
-		redefined := false
-		for _, other := range chain {
-			if other == in {
+// messageOffers is what the general of a message offers it under the library name of place, as the reader
+// finds it (semantics.MessageGeneralEvent): a feature of that name, or else an event at place with no name,
+// of the general or of its own generals in the order written, each followed down before the next, less what
+// a feature of a general on the way there redefines.
+func (d *decoder) messageOffers(message, general *element, place int) (rdf.Term, error) {
+	name := libraryMessageEventNames[place]
+	var named, unnamed rdf.Term
+	var follow func(generals, path []*element) error
+	follow = func(generals, path []*element) error {
+		for _, in := range generals {
+			if in == nil || in == message || slices.Contains(path, in) {
 				continue
 			}
-			otherEnds, err := d.messageEnds(other)
-			if err == nil && place < len(otherEnds) && slices.Index(ends, feature) == place {
-				if otherName, _ := d.graph.Lexical(otherEnds[place], rdf.SysML+pName); otherName == name {
-					redefined = true
+			ends, err := d.messageEnds(in)
+			if err != nil {
+				return err
+			}
+			features := slices.Clone(ends)
+			for _, child := range in.children {
+				features = append(features, rdf.IRI(child.iri))
+			}
+			for _, feature := range features {
+				stated, _ := d.graph.Lexical(feature, rdf.SysML+pName)
+				if declared, ok := d.graph.Lexical(feature, rdf.SysML+pDeclaredName); ok {
+					stated = declared
+				}
+				isNamed := stated == name && named.Value == ""
+				isUnnamed := stated == "" && unnamed.Value == "" && slices.Index(ends, feature) == place
+				if !(isNamed || isUnnamed) || d.redefinedOnTheWay(path, feature) {
+					continue
+				}
+				if isNamed {
+					named = feature
+				} else {
+					unnamed = feature
 				}
 			}
-			for _, child := range other.children {
-				if slices.Contains(d.graph.Objects(rdf.IRI(child.iri), redefinesProperty), feature) {
-					redefined = true
+			if err := follow(d.messageGeneralElements(in), append(slices.Clip(path), in)); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := follow([]*element{general}, nil); err != nil {
+		return rdf.Term{}, err
+	}
+	if named.Value != "" {
+		return named, nil
+	}
+	return unnamed, nil
+}
+
+// redefinedOnTheWay reports whether a feature of one of the messages of path redefines feature.
+func (d *decoder) redefinedOnTheWay(path []*element, feature rdf.Term) bool {
+	for _, in := range path {
+		ends, err := d.messageEnds(in)
+		if err != nil {
+			continue
+		}
+		for _, child := range in.children {
+			ends = append(ends, rdf.IRI(child.iri))
+		}
+		if slices.ContainsFunc(ends, func(end rdf.Term) bool { return d.redefinesTerm(end, feature) }) {
+			return true
+		}
+	}
+	return false
+}
+
+// redefinesTerm reports whether feature redefines target, directly or through others: as the graph states,
+// and as a `from` or `to` event redefines the one at its place in each general of its message that states one.
+func (d *decoder) redefinesTerm(feature, target rdf.Term) bool {
+	seen := map[rdf.Term]bool{feature: true}
+	pending := []rdf.Term{feature}
+	for i := 0; i < len(pending); i++ {
+		redefined := d.graph.Objects(pending[i], rdf.SysML+relationshipProperty[ast.RelRedefines])
+		if owner, ok := d.graph.Object(pending[i], rdf.SysML+pOwner); ok {
+			if message := d.byIRI[owner.Value]; message != nil && message.metaclass == usageMetaclass[ast.UsageFlow] {
+				ends, _ := d.messageEnds(message)
+				if place := slices.Index(ends, pending[i]); place >= 0 {
+					for _, general := range d.messageGeneralElements(message) {
+						if general == nil {
+							continue
+						}
+						if generalEnds, _ := d.messageEnds(general); place < len(generalEnds) {
+							redefined = append(redefined, generalEnds[place])
+						}
+					}
 				}
 			}
 		}
-		if !redefined {
-			named = true
-			seen := map[rdf.Term]bool{}
-			pending := []rdf.Term{feature}
-			for i := 0; i < len(pending); i++ {
-				for _, target := range d.graph.Objects(pending[i], redefinesProperty) {
-					if target == event {
-						redefines = true
-					}
-					if !seen[target] {
-						seen[target] = true
-						pending = append(pending, target)
-					}
-				}
+		for _, next := range redefined {
+			if next == target {
+				return true
+			}
+			if !seen[next] {
+				seen[next] = true
+				pending = append(pending, next)
 			}
 		}
 	}
-	return named, redefines
+	return false
 }
 
 // messageGeneralElements are the generals the message el states, in the order of its head, as the reader takes
@@ -1693,23 +1724,6 @@ func (d *decoder) messageGeneralElements(el *element) []*element {
 			out = append(out, general)
 		}
 	}
-	return out
-}
-
-// messageGeneralChain is every flow or message of the graph el subsets, each general followed down before the next.
-func (d *decoder) messageGeneralChain(el *element) []*element {
-	var out []*element
-	var follow func(*element)
-	follow = func(from *element) {
-		for _, general := range d.messageGeneralElements(from) {
-			if general == nil || general == el || slices.Contains(out, general) {
-				continue
-			}
-			out = append(out, general)
-			follow(general)
-		}
-	}
-	follow(el)
 	return out
 }
 

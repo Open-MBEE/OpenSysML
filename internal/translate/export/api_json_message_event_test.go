@@ -247,6 +247,33 @@ var messageLookupModels = map[string]string{
 	}
 }`,
 	"two generals": messageTwoGeneralsModel,
+	"unnamed event redefining another": `package I {
+    item def Sig;
+    part def Sys {
+        part a; part b; part c;
+        message base of Sig from a to b;
+        message sb :> base from b to a;
+        message sb2 :> sb { in event occurrence e :>> targetEvent; }
+        message sb5 :> sb2 from a to b;
+        message x :> sb5 from b to c;
+        message y :> x { in event occurrence h :>> targetEvent; }
+        message tb :> base from c to a;
+        message tb2 :> tb { in event occurrence e :>> targetEvent; }
+        message tb5 :> tb2 from a to c;
+        message w1 :> sb5, tb5 { in event occurrence g :>> targetEvent; }
+        message w3 :> tb5, sb5 { in event occurrence g :>> targetEvent; }
+        message w4 :> w1, w3 { in event occurrence h :>> targetEvent; }
+        message d1 :> sb5 { in event occurrence d :>> targetEvent; }
+        message m2 :> d1 from b to c;
+        message m3 :> m2, tb5 { in event occurrence h :>> targetEvent; }
+        message m4 :> tb5, m2 { in event occurrence h :>> targetEvent; }
+        message w5 :> w3, w1 { in event occurrence h :>> targetEvent; }
+        message y2 :> y { in event occurrence h2 :>> targetEvent; }
+        message x2 :> x from a to b;
+        message y3 :> x2 { in event occurrence h :>> targetEvent; }
+        message y4 :> x2, w4 { in event occurrence h :>> targetEvent; }
+    }
+}`,
 	"redefined message and later named event": `package V {
 	item def Sig;
 	part def Sys {

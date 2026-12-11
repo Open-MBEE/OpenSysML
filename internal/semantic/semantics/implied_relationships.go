@@ -168,40 +168,64 @@ func (m *Model) messageGeneralChain(sym *symbols.Symbol) []*symbols.Symbol {
 	return generals
 }
 
-// MessageGeneralEvent is the `from` or `to` event that general, a general of the message usage sym, or the
-// first of its own generals states with no name of its own, redefining nothing, where name is that of the
-// library message's event at its place: the pilot resolves a redefinition target to it before the library's.
-// A nil general reads every general of sym.
+// eachInheritedMessageParameter visits the parameters the flow or message usage sym inherits, through its
+// general first where one is given: those of each general in the order written, each general followed down
+// before the next, less the ones a parameter of a general on the way there redefines, as each type inherits
+// the memberships of its generals less those its own features redefine (KerML 8.3.3.1.10).
+func (m *Model) eachInheritedMessageParameter(sym, first *symbols.Symbol, visit func(*symbols.Symbol) bool) {
+	var follow func(generals, path []*symbols.Symbol) bool
+	follow = func(generals, path []*symbols.Symbol) bool {
+		for _, general := range generals {
+			if general == sym || slices.Contains(path, general) {
+				continue
+			}
+			for _, parameter := range messageOwnedParameters(general) {
+				if !m.redefinedByMessageParameter(path, parameter) && !visit(parameter) {
+					return false
+				}
+			}
+			if !follow(m.messageGenerals(general), append(slices.Clip(path), general)) {
+				return false
+			}
+		}
+		return true
+	}
+	generals := m.messageGenerals(sym)
+	if first != nil {
+		if !slices.Contains(m.messageGeneralChain(sym), first) {
+			return
+		}
+		generals = []*symbols.Symbol{first}
+	}
+	follow(generals, nil)
+}
+
+// MessageGeneralEvent is the `from` or `to` event with no name, its own or one it redefines, that sym, a
+// message usage, inherits through general, where name is that of the library message's event at its place:
+// the pilot resolves a redefinition target to it before the library's. A nil general reads every general.
 func (m *Model) MessageGeneralEvent(sym, general *symbols.Symbol, name string) *symbols.Symbol {
 	bases := m.MessageKindBases(sym)
 	if name == "" || len(bases) == 0 {
 		return nil
 	}
-	generals := m.messageGeneralChain(sym)
-	through := generals
-	if general != nil {
-		if !slices.Contains(generals, general) {
-			return nil
+	var found *symbols.Symbol
+	m.eachInheritedMessageParameter(sym, general, func(event *symbols.Symbol) bool {
+		i, ok := MessageEventIndex(event)
+		if !ok || len(m.RedefinedFeatures(event)) > 0 || m.namedBy(event) != nil {
+			return true
 		}
-		through = append([]*symbols.Symbol{general}, m.messageGeneralChain(general)...)
-	}
-	for _, general := range through {
-		for _, event := range messageOwnedParameters(general) {
-			i, ok := MessageEventIndex(event)
-			if !ok || len(m.RedefinedFeatures(event)) > 0 || len(m.messageEventRedefinitions(event)) > 0 {
-				continue
-			}
-			if _, named := m.EffectiveNamed(event); named || m.redefinedByMessageParameter(generals, event) {
-				continue
-			}
-			for _, base := range bases {
-				if library := m.messageParameters(base); i < len(library) && library[i].Name == name {
-					return event
-				}
+		if _, named := m.EffectiveNamed(event); named {
+			return true
+		}
+		for _, base := range bases {
+			if library := m.messageParameters(base); i < len(library) && library[i].Name == name {
+				found = event
+				return false
 			}
 		}
-	}
-	return nil
+		return true
+	})
+	return found
 }
 
 // MessageParameterRedefines reports whether parameter, one of a flow or message, redefines general, by clause
@@ -221,19 +245,16 @@ func (m *Model) MessageGeneralParameter(sym *symbols.Symbol, name string) *symbo
 	if name == "" || len(m.MessageKindBases(sym)) == 0 {
 		return nil
 	}
-	generals := m.messageGeneralChain(sym)
-	for _, general := range generals {
-		for _, parameter := range messageOwnedParameters(general) {
-			if parameter.Visibility == ast.VisibilityPrivate ||
-				(m.EffectiveNameOf(parameter) != name && m.EffectiveShortNameOf(parameter) != name) {
-				continue
-			}
-			if !m.redefinedByMessageParameter(generals, parameter) {
-				return parameter
-			}
+	var found *symbols.Symbol
+	m.eachInheritedMessageParameter(sym, nil, func(parameter *symbols.Symbol) bool {
+		if parameter.Visibility == ast.VisibilityPrivate ||
+			(m.EffectiveNameOf(parameter) != name && m.EffectiveShortNameOf(parameter) != name) {
+			return true
 		}
-	}
-	return nil
+		found = parameter
+		return false
+	})
+	return found
 }
 
 // redefinedByMessageParameter reports whether a parameter one of generals states redefines parameter.
