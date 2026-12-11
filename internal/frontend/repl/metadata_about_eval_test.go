@@ -68,6 +68,9 @@ func TestEvalMetadataReadsOwnedAboutAnnotations(t *testing.T) {
 	if got := metaOK(t, s, "%eval Owned::radio @@ Owned::Comfort"); !strings.Contains(got, "false") {
 		t.Errorf("radio @@ Comfort = %q, want false", got)
 	}
+	if got := metaOK(t, s, "%eval Owned::radio meta Owned::Comfort"); strings.Count(got, "Instance(") != 0 {
+		t.Errorf("radio meta Comfort = %q, want no annotation", got)
+	}
 	if got := metaOK(t, s, "%eval Owned::radio.metadata"); strings.Count(got, "Instance(") != 0 {
 		t.Errorf("radio.metadata = %q, want the metaobject alone", got)
 	}
