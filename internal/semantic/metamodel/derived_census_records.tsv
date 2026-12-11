@@ -1946,7 +1946,7 @@ InstantiationExpression::instantiatedType	examples	1505	1505	0	0	1505	1505	0	0	0
 InterfaceUsage::interfaceDefinition	examples	8	8	0	0	8	8	0	0	0
 InvocationExpression::operand	examples	1486	1459	27	0	1486	0	584	902	0
 ItemUsage::itemDefinition	examples	2018	2018	0	0	2018	2018	0	0	0
-LiteralExpression::isModelLevelEvaluable	examples	2897	2897	0	0	2897	2897	0	0	0
+LiteralExpression::isModelLevelEvaluable	examples	2901	2901	0	0	2901	2901	0	0	0
 LoopActionUsage::bodyAction	examples	2	2	0	0	2	2	0	0	0
 Membership::memberElement	examples	29434	29431	3	0	54192	54192	0	0	0
 Membership::memberElementId	examples	29434	9210	0	20224	54192	54192	0	0	0
@@ -2025,7 +2025,7 @@ StateUsage::doAction	examples	169	4	165	0	169	4	0	165	0
 StateUsage::entryAction	examples	169	36	133	0	169	36	0	133	0
 StateUsage::exitAction	examples	169	2	167	0	169	2	0	167	0
 StateUsage::stateDefinition	examples	169	169	0	0	169	169	0	0	0
-Step::behavior	examples	7850	7719	127	0	8000	8000	0	0	0
+Step::behavior	examples	7850	7723	127	0	8000	8000	0	0	0
 Step::parameter	examples	7850	3780	4070	0	8000	7472	528	0	0
 Subclassification::owningClassifier	examples	268	268	0	0	893	892	0	1	0
 SubjectMembership::ownedSubjectParameter	examples	252	252	0	0	252	252	0	0	0
