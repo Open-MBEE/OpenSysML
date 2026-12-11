@@ -235,3 +235,61 @@ func TestElementPropertiesAMessageClauseReachesAnUnnamedEventThatRedefinesAnothe
 		}
 	}
 }
+
+// Behind a general with two generals of its own, `:>> targetEvent` reaches the first event of the name that
+// general passes on: an unnamed event one path to it redefines and another does not, and one written before
+// a later general's event named `targetEvent`.
+func TestElementPropertiesAMessageClauseReadsWhatAGeneralWithTwoGeneralsPassesOn(t *testing.T) {
+	r := parseForElementProperties(t, `package L {
+		item def Sig;
+		part def Sys {
+		    part a; part b; part c;
+		    message base of Sig from a to b;
+		    message sb :> base from b to a;
+		    message sb2 :> sb { in event occurrence e :>> targetEvent; }
+		    message sb5 :> sb2 from a to b;
+		    message tb :> base from c to a;
+		    message tb2 :> tb { in event occurrence e :>> targetEvent; }
+		    message tb5 :> tb2 from a to c;
+		    message ub :> base from c to b;
+		    message ub2 :> ub { in event occurrence e :>> sourceEvent; }
+		    message ub5 :> ub2 from b to c;
+		    message w1 :> sb5, tb5 { in event occurrence g :>> targetEvent; }
+		    message w3 :> tb5, sb5 { in event occurrence g :>> targetEvent; }
+		    message w4 :> w1, w3 { in event occurrence h :>> targetEvent; }
+		    message w5 :> w3, w1 { in event occurrence h :>> targetEvent; }
+		    message w6 :> w4, w5 { in event occurrence i :>> targetEvent; }
+		    message w10 :> w4 { in event occurrence i :>> targetEvent; }
+		    message w11 :> w5 { in event occurrence i :>> targetEvent; }
+		    message v4 :> sb5, ub5 { in event occurrence g :>> sourceEvent; }
+		    message v6 :> v4 { in event occurrence h :>> targetEvent; }
+		    message n4 :> sb5, ub5;
+		    message v9 :> n4 { in event occurrence h :>> targetEvent; }
+		    message n5 :> ub5, sb5;
+		    message v10 :> n5 { in event occurrence h :>> targetEvent; }
+		    message d1 :> sb5, tb5 { in event occurrence g :>> targetEvent; }
+		    message m2 :> d1 from b to c;
+		    message m4 :> tb5, m2 { in event occurrence h :>> targetEvent; }
+		}
+	}`)
+	r.implied = true
+	for id, want := range map[string]string{
+		"L__Sys__w10__i": "L__Sys__sb5_pend1",
+		"L__Sys__w6__i":  "L__Sys__sb5_pend1",
+		"L__Sys__w11__i": "L__Sys__tb5_pend1",
+		"L__Sys__v6__h":  "L__Sys__sb5_pend1",
+		"L__Sys__v9__h":  "L__Sys__sb5_pend1",
+		"L__Sys__v10__h": "L__Sys__ub5_pend1",
+		"L__Sys__m4__h":  "L__Sys__m2_pend1",
+	} {
+		var got []string
+		for _, redefinition := range r.property(id, "ownedRedefinition").Values {
+			for _, feature := range r.property(redefinition.GetElement().GetId(), "redefinedFeature").Values {
+				got = append(got, feature.GetElement().GetId())
+			}
+		}
+		if !slices.Contains(got, want) {
+			t.Errorf("%s redefines %v, want %s among them", id, got, want)
+		}
+	}
+}

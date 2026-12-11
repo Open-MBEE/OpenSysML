@@ -2,8 +2,10 @@ package export
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
@@ -222,6 +224,38 @@ func TestRedefinitionOfTheLibraryParameterUnderAGeneralMessageReadsBackAsWritten
 // messageLookupModels state events in bodies and by `from` and `to` over chains two to four messages deep and
 // over two generals, and name them by bare and by qualified names.
 var messageLookupModels = map[string]string{
+	"general with two generals": `package L {
+	item def Sig;
+	flow def F;
+	part def Sys {
+		part a; part b; part c;
+		message base of Sig from a to b;
+		message sb :> base from b to a;
+		message sb2 :> sb { in event occurrence e :>> targetEvent; }
+		message sb5 :> sb2 from a to b;
+		message tb :> base from c to a;
+		message tb2 :> tb { in event occurrence e :>> targetEvent; }
+		message tb5 :> tb2 from a to c;
+		message ub :> base from c to b;
+		message ub2 :> ub { in event occurrence e :>> sourceEvent; }
+		message ub5 :> ub2 from b to c;
+		message w1 :> sb5, tb5 { in event occurrence g :>> targetEvent; }
+		message w3 :> tb5, sb5 { in event occurrence g :>> targetEvent; }
+		message w4 :> w1, w3 { in event occurrence h :>> targetEvent; }
+		message w5 :> w3, w1 { in event occurrence h :>> targetEvent; }
+		message w6 :> w4, w5 { in event occurrence i :>> targetEvent; }
+		message w10 :> w4 { in event occurrence i :>> targetEvent; }
+		message v4 :> sb5, ub5 { in event occurrence g :>> sourceEvent; }
+		message v6 :> v4 { in event occurrence h :>> targetEvent; }
+		message n4 :> sb5, ub5;
+		message v9 :> n4 { in event occurrence h :>> targetEvent; }
+		message d1 :> sb5, tb5 { in event occurrence g :>> targetEvent; }
+		message m2 :> d1 from b to c;
+		message m4 :> tb5, m2 { in event occurrence h :>> targetEvent; }
+		message e1 : F :> sb5 { in event occurrence h :>> targetEvent; }
+		message e2 : F :> tb5, sb5 { in event occurrence h :>> sourceEvent; }
+	}
+}`,
 	"qualified": `package Z {
 	item def Sig;
 	part def Sys {
@@ -465,5 +499,120 @@ func TestRedefinitionOfAnUnnamedMessageEventReadsTheGeneralsInTheOrderOfTheHead(
 	got, _ := graphOfNotation(t, string(notation)).Object(rdf.IRI("urn:sysmlv2:element:V__Sys__k4__g_rd0"), rdf.SysML+"redefinedFeature")
 	if got != want {
 		t.Errorf("read back, k4::g redefines %v, want %v:\n%s", got, want, notation)
+	}
+}
+
+// A general a relationship of the message states only as its sysml:subsettedFeature is read in its place in
+// the head, as the head is written: the library name still reads back to its event.
+func TestRedefinitionOfAnUnnamedMessageEventReadsAGeneralStatedOnlyAsSubsettedFeature(t *testing.T) {
+	graph := graphOfNotation(t, messageTwoGeneralsModel)
+	want, ok := graph.Object(rdf.IRI("urn:sysmlv2:element:V__Sys__k4__g_rd0"), rdf.SysML+"redefinedFeature")
+	if !ok {
+		t.Fatal("the graph states no redefinition for k4::g")
+	}
+	dropped := 0
+	graph.RewriteTriples(func(tr *rdf.Triple) bool {
+		if tr.Predicate.Value == rdf.OpenSysML+xSourceText || tr.Predicate.Value == rdf.OpenSysML+xSourceTail {
+			return false
+		}
+		if rdf.LocalName(tr.Subject.Value) == "V__Sys__k4_ss0" {
+			switch rdf.LocalName(tr.Predicate.Value) {
+			case pGeneral, pTarget:
+				dropped++
+				return false
+			}
+		}
+		return true
+	})
+	if dropped == 0 {
+		t.Fatal("the first subsetting of k4 states no general")
+	}
+	notation, err := ToSysML(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := graphOfNotation(t, string(notation)).Object(rdf.IRI("urn:sysmlv2:element:V__Sys__k4__g_rd0"), rdf.SysML+"redefinedFeature")
+	if got != want {
+		t.Errorf("read back, k4::g redefines %v, want %v:\n%s", got, want, notation)
+	}
+}
+
+// Generals shared along many paths are each read once: forty levels of two messages that both subset the
+// two of the level below hold a million million paths, and the graph is still written.
+func TestRedefinitionOfAnUnnamedMessageEventReadsSharedGeneralsOnce(t *testing.T) {
+	var model strings.Builder
+	model.WriteString("package D {\n\titem def Sig;\n\tpart def Sys {\n\t\tpart a; part b; part c;\n")
+	model.WriteString("\t\tmessage base of Sig from a to b;\n\t\tmessage sb :> base from b to a;\n\t\tmessage tb :> base from c to a;\n")
+	model.WriteString("\t\tmessage sb2 :> sb { in event occurrence e :>> targetEvent; }\n\t\tmessage tb2 :> tb { in event occurrence e :>> targetEvent; }\n")
+	model.WriteString("\t\tmessage l0a :> sb2 from a to b;\n\t\tmessage l0b :> tb2 from a to c;\n")
+	const levels = 40
+	for i := 1; i <= levels; i++ {
+		fmt.Fprintf(&model, "\t\tmessage l%da :> l%da;\n\t\tmessage l%db :> l%db;\n", i, i-1, i, i-1)
+	}
+	fmt.Fprintf(&model, "\t\tmessage top :> l%da, l%db { in event occurrence g :>> targetEvent; }\n\t}\n}\n", levels, levels)
+	graph := graphOfNotation(t, model.String())
+	want, ok := graph.Object(rdf.IRI("urn:sysmlv2:element:D__Sys__top__g_rd0"), rdf.SysML+"redefinedFeature")
+	if !ok {
+		t.Fatal("the graph states no redefinition for top::g")
+	}
+	// The crossing generals are stated on the graph, each a copy of the subsetting its message has: read
+	// from notation, the diamond is slow to derive.
+	other := map[string]string{"a": "b", "b": "a"}
+	var crossing []rdf.Triple
+	graph.RewriteTriples(func(tr *rdf.Triple) bool {
+		if tr.Predicate.Value == rdf.OpenSysML+xSourceText || tr.Predicate.Value == rdf.OpenSysML+xSourceTail {
+			return false
+		}
+		for i := 1; i <= levels; i++ {
+			for side, crossed := range other {
+				message, general := fmt.Sprintf("D__Sys__l%d%s", i, side), fmt.Sprintf("D__Sys__l%d%s", i-1, side)
+				first, second := message+"_ss0", message+"_ss1"
+				switch rdf.LocalName(tr.Subject.Value) {
+				case first:
+					copied := *tr
+					copied.Subject.Value = strings.ReplaceAll(copied.Subject.Value, first, second)
+					copied.Object.Value = strings.ReplaceAll(copied.Object.Value, first, second)
+					for _, end := range []string{`"`, ">", ""} {
+						if strings.HasSuffix(copied.Object.Value, general+end) || strings.Contains(copied.Object.Value, general+`"`) {
+							copied.Object.Value = strings.ReplaceAll(copied.Object.Value, general, fmt.Sprintf("D__Sys__l%d%s", i-1, crossed))
+							break
+						}
+					}
+					crossing = append(crossing, copied)
+				case message:
+					if strings.HasSuffix(tr.Object.Value, first) {
+						copied := *tr
+						copied.Object.Value = strings.ReplaceAll(copied.Object.Value, first, second)
+						crossing = append(crossing, copied)
+					} else if strings.Contains(tr.Object.Value, first+`"}`) {
+						tr.Object.Value = strings.ReplaceAll(tr.Object.Value, first+`"}`, first+`"},{"@id":"`+second+`"}`)
+					} else if tr.Predicate.Value == rdf.SysML+relationshipProperty[ast.RelSubsets] {
+						copied := *tr
+						copied.Object.Value = strings.ReplaceAll(copied.Object.Value, general, fmt.Sprintf("D__Sys__l%d%s", i-1, crossed))
+						crossing = append(crossing, copied)
+					}
+				}
+			}
+		}
+		return true
+	})
+	if len(crossing) < 4*levels {
+		t.Fatalf("the graph states %d triples of the first generals, too few to cross them", len(crossing))
+	}
+	for _, tr := range crossing {
+		graph.Add(tr.Subject, tr.Predicate, tr.Object)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := ToSysML(graph)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("writing %v: %v", want, err)
+		}
+	case <-time.After(time.Minute):
+		t.Fatal("the graph is not written within a minute")
 	}
 }

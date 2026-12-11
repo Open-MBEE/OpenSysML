@@ -169,27 +169,8 @@ func (m *Model) messageGeneralChain(sym *symbols.Symbol) []*symbols.Symbol {
 }
 
 // eachInheritedMessageParameter visits the parameters the flow or message usage sym inherits, through its
-// general first where one is given: those of each general in the order written, each general followed down
-// before the next, less the ones a parameter of a general on the way there redefines, as each type inherits
-// the memberships of its generals less those its own features redefine (KerML 8.3.3.1.10).
+// general first where one is given: what each general passes on, in the order written.
 func (m *Model) eachInheritedMessageParameter(sym, first *symbols.Symbol, visit func(*symbols.Symbol) bool) {
-	var follow func(generals, path []*symbols.Symbol) bool
-	follow = func(generals, path []*symbols.Symbol) bool {
-		for _, general := range generals {
-			if general == sym || slices.Contains(path, general) {
-				continue
-			}
-			for _, parameter := range messageOwnedParameters(general) {
-				if !m.redefinedByMessageParameter(path, parameter) && !visit(parameter) {
-					return false
-				}
-			}
-			if !follow(m.messageGenerals(general), append(slices.Clip(path), general)) {
-				return false
-			}
-		}
-		return true
-	}
 	generals := m.messageGenerals(sym)
 	if first != nil {
 		if !slices.Contains(m.messageGeneralChain(sym), first) {
@@ -197,7 +178,36 @@ func (m *Model) eachInheritedMessageParameter(sym, first *symbols.Symbol, visit 
 		}
 		generals = []*symbols.Symbol{first}
 	}
-	follow(generals, nil)
+	known := map[*symbols.Symbol][]*symbols.Symbol{sym: nil}
+	for _, general := range generals {
+		for _, parameter := range m.inheritableMessageParameters(general, known) {
+			if !visit(parameter) {
+				return
+			}
+		}
+	}
+}
+
+// inheritableMessageParameters are the parameters sym passes on, each once: its own, then those of its generals
+// in the order written, each followed down first, less the ones its own redefine (KerML 8.3.3.1.10), kept in known.
+func (m *Model) inheritableMessageParameters(sym *symbols.Symbol, known map[*symbols.Symbol][]*symbols.Symbol) []*symbols.Symbol {
+	if parameters, ok := known[sym]; ok {
+		return parameters
+	}
+	known[sym] = nil
+	own := messageOwnedParameters(sym)
+	parameters := slices.Clone(own)
+	for _, general := range m.messageGenerals(sym) {
+		for _, parameter := range m.inheritableMessageParameters(general, known) {
+			if slices.Contains(parameters, parameter) ||
+				slices.ContainsFunc(own, func(o *symbols.Symbol) bool { return slices.Contains(m.maskingRedefinedFeatures(o), parameter) }) {
+				continue
+			}
+			parameters = append(parameters, parameter)
+		}
+	}
+	known[sym] = parameters
+	return parameters
 }
 
 // MessageGeneralEvent is the `from` or `to` event with no name, its own or one it redefines, that sym, a
@@ -210,6 +220,10 @@ func (m *Model) MessageGeneralEvent(sym, general *symbols.Symbol, name string) *
 	}
 	var found *symbols.Symbol
 	m.eachInheritedMessageParameter(sym, general, func(event *symbols.Symbol) bool {
+		// A parameter of the name met first is the one the name reaches.
+		if event.Visibility != ast.VisibilityPrivate && m.EffectiveNameOf(event) == name {
+			return false
+		}
 		i, ok := MessageEventIndex(event)
 		if !ok || len(m.RedefinedFeatures(event)) > 0 || m.namedBy(event) != nil {
 			return true
@@ -255,15 +269,6 @@ func (m *Model) MessageGeneralParameter(sym *symbols.Symbol, name string) *symbo
 		return false
 	})
 	return found
-}
-
-// redefinedByMessageParameter reports whether a parameter one of generals states redefines parameter.
-func (m *Model) redefinedByMessageParameter(generals []*symbols.Symbol, parameter *symbols.Symbol) bool {
-	return slices.ContainsFunc(generals, func(general *symbols.Symbol) bool {
-		return slices.ContainsFunc(messageOwnedParameters(general), func(p *symbols.Symbol) bool {
-			return p != parameter && m.redefinitionReach(p)[parameter]
-		})
-	})
 }
 
 // messageGenerals are the direct generals of the flow or message sym whose parameters its own redefine and

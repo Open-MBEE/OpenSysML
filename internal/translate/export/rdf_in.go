@@ -1572,114 +1572,195 @@ func (d *decoder) messageReadsEvent(message *element, event rdf.Term, place int)
 	if message == nil || message.metaclass != usageMetaclass[ast.UsageFlow] {
 		return false, nil
 	}
+	lookup := &messageLookup{
+		d:           d,
+		parameters:  map[*element][]rdf.Term{},
+		inheritable: map[*element][]rdf.Term{message: nil},
+	}
 	var chosen rdf.Term
 	for _, general := range d.messageGeneralElements(message) {
 		if general == nil {
 			return false, nil
 		}
-		offered, err := d.messageOffers(message, general, place)
-		if err != nil {
-			return false, err
-		}
-		if offered.Value != "" && (chosen.Value == "" || d.redefinesTerm(offered, chosen)) {
+		offered := lookup.offers(general, place)
+		if offered.Value != "" && (chosen.Value == "" || lookup.redefines(offered, chosen)) {
 			chosen = offered
 		}
 	}
-	return chosen == event, nil
+	return chosen == event, lookup.err
 }
 
-// messageOffers is what the general of a message offers it under the library name of place, as the reader
-// finds it (semantics.MessageGeneralEvent): a feature of that name, or else an event at place with no name,
-// of the general or of its own generals in the order written, each followed down before the next, less what
-// a feature of a general on the way there redefines.
-func (d *decoder) messageOffers(message, general *element, place int) (rdf.Term, error) {
+// messageLookup reads what the flows and messages of a graph pass on as the reader derives it from notation
+// (semantics.MessageGeneralEvent), each flow once: a flow being read answers a query for itself with nothing.
+type messageLookup struct {
+	d           *decoder
+	parameters  map[*element][]rdf.Term
+	inheritable map[*element][]rdf.Term
+	err         error
+}
+
+// offers is what a general offers under the library name of place: the first it passes on that bears the
+// name, or is an event at place with no name.
+func (l *messageLookup) offers(general *element, place int) rdf.Term {
 	name := libraryMessageEventNames[place]
-	var named, unnamed rdf.Term
-	var follow func(generals, path []*element) error
-	follow = func(generals, path []*element) error {
-		for _, in := range generals {
-			if in == nil || in == message || slices.Contains(path, in) {
-				continue
-			}
-			ends, err := d.messageEnds(in)
-			if err != nil {
-				return err
-			}
-			features := slices.Clone(ends)
-			for _, child := range in.children {
-				features = append(features, rdf.IRI(child.iri))
-			}
-			for _, feature := range features {
-				stated, _ := d.graph.Lexical(feature, rdf.SysML+pName)
-				if declared, ok := d.graph.Lexical(feature, rdf.SysML+pDeclaredName); ok {
-					stated = declared
-				}
-				isNamed := stated == name && named.Value == ""
-				isUnnamed := stated == "" && unnamed.Value == "" && slices.Index(ends, feature) == place
-				if !(isNamed || isUnnamed) || d.redefinedOnTheWay(path, feature) {
-					continue
-				}
-				if isNamed {
-					named = feature
-				} else {
-					unnamed = feature
-				}
-			}
-			if err := follow(d.messageGeneralElements(in), append(slices.Clip(path), in)); err != nil {
-				return err
-			}
+	for _, feature := range l.passedOn(general) {
+		stated, _ := l.d.graph.Lexical(feature, rdf.SysML+pName)
+		if declared, ok := l.d.graph.Lexical(feature, rdf.SysML+pDeclaredName); ok {
+			stated = declared
 		}
-		return nil
-	}
-	if err := follow([]*element{general}, nil); err != nil {
-		return rdf.Term{}, err
-	}
-	if named.Value != "" {
-		return named, nil
-	}
-	return unnamed, nil
-}
-
-// redefinedOnTheWay reports whether a feature of one of the messages of path redefines feature.
-func (d *decoder) redefinedOnTheWay(path []*element, feature rdf.Term) bool {
-	for _, in := range path {
-		ends, err := d.messageEnds(in)
-		if err != nil {
+		if stated == name {
+			return feature
+		}
+		if stated != "" {
 			continue
 		}
-		for _, child := range in.children {
-			ends = append(ends, rdf.IRI(child.iri))
-		}
-		if slices.ContainsFunc(ends, func(end rdf.Term) bool { return d.redefinesTerm(end, feature) }) {
-			return true
+		if owner := l.owner(feature); owner != nil && slices.Index(l.ends(owner), feature) == place {
+			return feature
 		}
 	}
-	return false
+	return rdf.Term{}
 }
 
-// redefinesTerm reports whether feature redefines target, directly or through others: as the graph states,
-// and as a `from` or `to` event redefines the one at its place in each general of its message that states one.
-func (d *decoder) redefinesTerm(feature, target rdf.Term) bool {
+// passedOn are the parameters the flow or message in passes on, each once: its own, then those of its
+// generals in the order written, each followed down first, less the ones its own redefine (KerML 8.3.3.1.10).
+func (l *messageLookup) passedOn(in *element) []rdf.Term {
+	if features, ok := l.inheritable[in]; ok {
+		return features
+	}
+	l.inheritable[in] = nil
+	own := l.owned(in)
+	var masked []rdf.Term
+	for _, parameter := range own {
+		masked = append(masked, l.redefined(parameter)...)
+	}
+	features := slices.Clone(own)
+	for _, general := range l.d.messageGeneralElements(in) {
+		if general == nil {
+			continue
+		}
+		for _, feature := range l.passedOn(general) {
+			if !slices.Contains(features, feature) && !slices.Contains(masked, feature) {
+				features = append(features, feature)
+			}
+		}
+	}
+	l.inheritable[in] = features
+	return features
+}
+
+// positional are the parameters of the flow or message in by position (KerML 7.4.7.2): the ones it owns, then
+// those of each general no owned one replaces, one redefining an earlier general's taking that one's place.
+func (l *messageLookup) positional(in *element) []rdf.Term {
+	if parameters, ok := l.parameters[in]; ok {
+		return parameters
+	}
+	l.parameters[in] = nil
+	owned := l.owned(in)
+	out := slices.Clone(owned)
+	var restated []rdf.Term
+	for _, parameter := range owned {
+		restated = append(restated, l.redefined(parameter)...)
+	}
+	for _, general := range l.d.messageGeneralElements(in) {
+		if general == nil {
+			continue
+		}
+		for _, parameter := range l.positional(general) {
+			claimed := slices.Contains(restated, parameter) || slices.Contains(out, parameter) ||
+				slices.ContainsFunc(out, func(p rdf.Term) bool { return l.redefines(p, parameter) }) ||
+				slices.ContainsFunc(restated, func(r rdf.Term) bool { return l.redefines(parameter, r) })
+			if claimed {
+				continue
+			}
+			if i := slices.IndexFunc(out[len(owned):], func(p rdf.Term) bool { return l.redefines(parameter, p) }); i >= 0 {
+				out[len(owned)+i] = parameter
+				out = slices.DeleteFunc(out, func(p rdf.Term) bool { return p != parameter && l.redefines(parameter, p) })
+				continue
+			}
+			out = append(out, parameter)
+		}
+	}
+	l.parameters[in] = out
+	return out
+}
+
+// owned are the parameters a flow or message states: its `from` and `to` events, then those of its body.
+func (l *messageLookup) owned(in *element) []rdf.Term {
+	out := slices.Clone(l.ends(in))
+	for _, child := range in.children {
+		term := rdf.IRI(child.iri)
+		if _, directed := l.d.graph.Lexical(term, rdf.SysML+pDirection); directed && !slices.Contains(out, term) {
+			out = append(out, term)
+		}
+	}
+	return out
+}
+
+// ends are the `from` and `to` events of a message, keeping the first failure to order them.
+func (l *messageLookup) ends(in *element) []rdf.Term {
+	ends, err := l.d.messageEnds(in)
+	if err != nil && l.err == nil {
+		l.err = err
+	}
+	return ends
+}
+
+// owner is the flow or message of the graph that owns feature, or nil.
+func (l *messageLookup) owner(feature rdf.Term) *element {
+	owner, ok := l.d.graph.Object(feature, rdf.SysML+pOwner)
+	if !ok {
+		return nil
+	}
+	return l.d.byIRI[owner.Value]
+}
+
+// redefined is what a parameter redefines directly: as the graph states, and the parameter at its position
+// in each general of its flow or message, of its direction unless it is a `from` or `to` event.
+func (l *messageLookup) redefined(parameter rdf.Term) []rdf.Term {
+	out := l.d.graph.Objects(parameter, rdf.SysML+relationshipProperty[ast.RelRedefines])
+	owner := l.owner(parameter)
+	if owner == nil {
+		return out
+	}
+	position := slices.Index(l.owned(owner), parameter)
+	if position < 0 {
+		return out
+	}
+	event := slices.Contains(l.ends(owner), parameter)
+	direction, _ := l.d.graph.Lexical(parameter, rdf.SysML+pDirection)
+	for _, general := range l.d.messageGeneralElements(owner) {
+		if general == nil {
+			continue
+		}
+		parameters := l.positional(general)
+		if position >= len(parameters) {
+			continue
+		}
+		target := parameters[position]
+		if !event {
+			// A body parameter takes the place of one of its direction, or as an `in` one of an event.
+			targetOwner := l.owner(target)
+			if targetOwner != nil && slices.Contains(l.ends(targetOwner), target) {
+				if direction != "in" {
+					continue
+				}
+			} else if theirs, _ := l.d.graph.Lexical(target, rdf.SysML+pDirection); theirs != direction {
+				continue
+			}
+		}
+		if target != parameter && !slices.Contains(out, target) {
+			out = append(out, target)
+		}
+	}
+	return out
+}
+
+// redefines reports whether feature redefines target, directly or through others.
+func (l *messageLookup) redefines(feature, target rdf.Term) bool {
 	seen := map[rdf.Term]bool{feature: true}
 	pending := []rdf.Term{feature}
 	for i := 0; i < len(pending); i++ {
-		redefined := d.graph.Objects(pending[i], rdf.SysML+relationshipProperty[ast.RelRedefines])
-		if owner, ok := d.graph.Object(pending[i], rdf.SysML+pOwner); ok {
-			if message := d.byIRI[owner.Value]; message != nil && message.metaclass == usageMetaclass[ast.UsageFlow] {
-				ends, _ := d.messageEnds(message)
-				if place := slices.Index(ends, pending[i]); place >= 0 {
-					for _, general := range d.messageGeneralElements(message) {
-						if general == nil {
-							continue
-						}
-						if generalEnds, _ := d.messageEnds(general); place < len(generalEnds) {
-							redefined = append(redefined, generalEnds[place])
-						}
-					}
-				}
-			}
-		}
-		for _, next := range redefined {
+		for _, next := range l.redefined(pending[i]) {
 			if next == target {
 				return true
 			}
@@ -1692,35 +1773,36 @@ func (d *decoder) redefinesTerm(feature, target rdf.Term) bool {
 	return false
 }
 
-// messageGeneralElements are the generals the message el states, in the order of its head, as the reader takes
-// them: the flows and messages of the graph it subsets or redefines, and nil for a general that is neither.
+// messageGeneralElements are the generals the message or flow el states, in the order of its head: the flow
+// usages and definitions of the graph it is typed by, subsets or redefines, and nil for any other general.
 func (d *decoder) messageGeneralElements(el *element) []*element {
 	subject := rdf.IRI(el.iri)
 	var terms []rdf.Term
 	for _, owned := range d.graph.Objects(subject, rdf.SysML+pOwnedRelationship) {
-		switch d.metaclass(owned) {
-		case mSubsetting, mRedefinition, mFeatureTyping, mReferenceSubsetting:
-			if general, ok := d.graph.Object(owned, rdf.SysML+pGeneral); ok {
-				terms = append(terms, general)
+		switch metaclass := d.metaclass(owned); metaclass {
+		case mSubsetting, mRedefinition, mFeatureTyping, mReferenceSubsetting, mSubclassification, mSpecialization:
+			for _, property := range headClauseTargets[metaclass] {
+				if general, ok := d.graph.Object(owned, rdf.SysML+property); ok {
+					terms = append(terms, general)
+					break
+				}
 			}
 		}
 	}
-	if len(terms) == 0 {
-		// A graph stating the collapsed properties alone: the order the head is written in.
-		for _, kind := range relationshipOrder {
-			switch kind {
-			case ast.RelTyping, ast.RelSubsets, ast.RelRedefines, ast.RelReferences:
-				terms = append(terms, d.graph.Objects(subject, rdf.SysML+relationshipProperty[kind])...)
-			}
+	// What the collapsed properties state besides, in the order a head is written in.
+	for _, kind := range relationshipOrder {
+		switch kind {
+		case ast.RelTyping, ast.RelSpecializes, ast.RelSubsets, ast.RelRedefines, ast.RelReferences:
+			terms = append(terms, d.graph.Objects(subject, rdf.SysML+relationshipProperty[kind])...)
 		}
 	}
 	var out []*element
 	for _, term := range terms {
 		general := d.byIRI[term.Value]
-		if general != nil && general.metaclass != usageMetaclass[ast.UsageFlow] {
+		if general != nil && general.metaclass != usageMetaclass[ast.UsageFlow] && general.metaclass != definitionMetaclass[ast.DefFlow] {
 			general = nil
 		}
-		if general == nil || !slices.Contains(out, general) {
+		if !slices.Contains(out, general) {
 			out = append(out, general)
 		}
 	}

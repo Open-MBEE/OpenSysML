@@ -1304,18 +1304,19 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 		walk := newFeatureWalk(hide)
 		var candidates []*symbols.Symbol
 		for _, parentSym := range parents {
+			// A general's unnamed message event is read where the general passes it on before a member of the name.
+			if messages, isModel := r.model.(messageBaseLookuper); isModel && redefines {
+				if event := messages.MessageGeneralEvent(owner, parentSym, featureName); event != nil {
+					candidates = append(candidates, event)
+					continue
+				}
+			}
 			sym, ok := r.featureOf(parentSym, featureName, walk)
 			// A start marker bears the name of the member it starts at, as the parent has it.
 			if ok {
 				sym, ok = r.startedMember(parentSym, sym, hide)
 			}
 			if !ok {
-				// A general's unnamed message event is read where the general offers no member of the name.
-				if messages, isModel := r.model.(messageBaseLookuper); isModel && redefines {
-					if event := messages.MessageGeneralEvent(owner, parentSym, featureName); event != nil {
-						candidates = append(candidates, event)
-					}
-				}
 				continue
 			}
 			if !redefines {
