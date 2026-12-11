@@ -376,15 +376,22 @@ panel offers now is the palette cut to what is likely:
   by the palette and its `owners` admission, so the ranking never offers what the server
   would refuse. The ranking is the client's (`commonMembers` in `webview/actions.ts`); the
   palette stays the server's statement of what is legal.
-- **Add other…** opens a quick pick of every other kind the node admits, filtered as the
+- **Add other…** opens a quick pick of every kind the node admits, filtered as the
   user types. One entry replaces the list.
 - **Connect to…** is one entry whatever the number of connection kinds: the kind is asked
   for only when the palette has several, then the other end, from the nodes that share an
   owner both ends can be spelled from.
 - The canvas's own menu, the toolbar's **Add…** and the buttons an empty rendering shows
-  add without a node: into the rendering's one declared root, into the document when
-  nothing declared is drawn, else into an owner picked from a list. That is what lets a
-  model be begun from an empty file.
+  add without a node: into the one place that may hold the kind — the document when
+  nothing declared is drawn, else into an owner picked from a list that puts the one
+  declared root first and then the namespaces around the roots that no node draws: a
+  pseudo-view draws a package's members rather than the package, so the package is where
+  most additions belong and no node stands for it. A package that declares nothing is
+  drawn as itself, which is what lets a model begun with `package Vehicle;` be continued
+  from its node.
+- An end drawn under an owner that inherits it (`^out` under `a : Tank`) is spelled through
+  that owner (`a.out`), not through the type declaring it, so two usages of one definition
+  are wired to each other rather than inside the definition.
 - A member's name and type are one prompt (`name : Type`), not two.
 
 Which actions are offered is decided by the rendering's kind, not hardcoded:

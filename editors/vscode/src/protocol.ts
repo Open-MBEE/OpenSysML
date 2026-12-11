@@ -357,6 +357,25 @@ export function admits(palette: EditPalette | undefined, memberKind: string, nod
   return owners ? owners.includes(node.id) : true;
 }
 
+const CLASSIFIER_NOTATIONS = new Set([
+  "class", "classifier", "subclassifier", "datatype", "struct", "assoc",
+  "assoc struct", "behavior", "function", "predicate", "interaction", "metaclass", "type",
+]);
+
+/** isFeature: whether a node's declaration is a usage or feature, which a path chains through with `.` and a connection may end at; a definition, classifier, package or namespace is not. */
+export function isFeature(node: RenderNode): boolean {
+  const notation = node.notation ?? node.kind;
+  return (
+    !notation.endsWith(" def") &&
+    !notation.endsWith("package") &&
+    notation !== "namespace" &&
+    !CLASSIFIER_NOTATIONS.has(notation)
+  );
+}
+
+/** REFERENCE_MEMBERS are the member kinds whose name is a reference to an existing feature (`perform t.heat`), not a new identifier. */
+export const REFERENCE_MEMBERS: ReadonlySet<string> = new Set(["perform", "exhibit", "assert", "assert not"]);
+
 /** declaredHere: whether the requested document declares a node, which every edit reaches; another document's takes a layout alone. */
 export function declaredHere(node: RenderNode): node is RenderNode & { fqn: string } {
   return node.declaredHere === true && node.fqn !== undefined;

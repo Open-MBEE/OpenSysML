@@ -158,7 +158,7 @@ REPL's `%render` command prints, as an SVG canvas of its own, and redraws as you
 
 A model can be begun and grown from the diagram. Right-click a node to add to it: the menu
 names the few kinds most often declared in a node of its kind (**Add part…**, **Add port…**,
-**Add attribute…**, **Add item…** on a part), **Add other…** searches every other kind the
+**Add attribute…**, **Add item…** on a part), **Add other…** searches every kind the
 node may hold, and **Connect to…** joins it to another node. Right-click the empty canvas, or
 press **Add…** in the toolbar, to add beside what is drawn; a document that declares nothing
 yet shows the same choices as buttons where the drawing would be. Whatever is offered is what

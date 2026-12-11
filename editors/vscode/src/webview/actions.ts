@@ -1,6 +1,6 @@
 // A node's and the canvas's context menu's entries; the edits are offered only on a
 // rendering the server sent a palette with, which is what makes it editable.
-import { admits, declaredHere, type EditAction, type EditPalette, type RenderNode } from "../protocol";
+import { admits, declaredHere, isFeature, type EditAction, type EditPalette, type RenderNode } from "../protocol";
 
 /** What a menu entry does when chosen. */
 export type MenuCommand = EditAction | { kind: "reveal"; id: string } | { kind: "related"; id: string } | { kind: "hide"; id: string };
@@ -40,7 +40,7 @@ export function nodeMenu(node: RenderNode, palette: EditPalette | undefined, opt
     if (adds.length > 0) {
       items.push({ label: "", separator: true }, ...adds);
     }
-    if ((palette.connections ?? []).length > 0) {
+    if (isFeature(node) && (palette.connections ?? []).length > 0) {
       items.push({ label: "Connect to…", command: { kind: "addConnection", from: node.id } });
     }
     items.push({ label: "", separator: true }, { label: "Rename…", command: { kind: "rename", id: node.id } });

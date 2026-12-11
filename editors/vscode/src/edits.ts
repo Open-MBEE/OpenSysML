@@ -7,6 +7,7 @@ import {
   declaredHere,
   type EdgePlacement,
   type EditPalette,
+  isFeature,
   type ModelEditOperation,
   type ModelEditRefusal,
   type NodePlacement,
@@ -218,12 +219,25 @@ export function nameSegments(text: string): string[] {
 }
 
 /**
- * connectionOwner is the nearest namespace declaring both nodes, drawn or not, down to
+ * usageOwners is ownersOf as the drawing shows the node: one drawn under an owner that inherits it
+ * (`^out` under `a : Tank`) is reached through that owner, not through the type declaring it.
+ */
+function usageOwners(node: RenderNode, nodes: RenderNode[]): RenderOwner[] | undefined {
+  if (!node.inherited) {
+    return ownersOf(node);
+  }
+  const holder = nodes.find((candidate) => candidate.id === node.parent);
+  const above = holder && usageOwners(holder, nodes);
+  return holder && declaredHere(holder) && above ? [{ fqn: holder.fqn, feature: isFeature(holder) }, ...above] : undefined;
+}
+
+/**
+ * connectionOwner is the nearest namespace both nodes are reached from, drawn or not, down to
  * the document itself; undefined when either is not declared in the document.
  */
-export function connectionOwner(from: RenderNode, to: RenderNode): RenderOwner | undefined {
-  const fromOwners = ownersOf(from);
-  const toOwners = ownersOf(to);
+export function connectionOwner(from: RenderNode, to: RenderNode, nodes: RenderNode[]): RenderOwner | undefined {
+  const fromOwners = usageOwners(from, nodes);
+  const toOwners = usageOwners(to, nodes);
   if (!fromOwners || !toOwners) {
     return undefined;
   }
@@ -247,8 +261,8 @@ function localName(fqn: string): string {
  * into any other namespace by `::` (`tank.fuelOut`; from the document, `Car::tank.fuelOut`);
  * undefined for the owner itself and for a node outside it.
  */
-export function endpointPath(node: RenderNode, owner: RenderOwner): string | undefined {
-  const owners = ownersOf(node);
+export function endpointPath(node: RenderNode, owner: RenderOwner, nodes: RenderNode[]): string | undefined {
+  const owners = usageOwners(node, nodes);
   const below = owners?.findIndex((step) => step.fqn === owner.fqn) ?? -1;
   if (!owners || below < 0 || !declaredHere(node)) {
     return undefined;
@@ -274,36 +288,46 @@ export function addableKinds(palette: EditPalette | undefined, owner: RenderNode
 }
 
 /**
- * addOwners lists where a new member of a kind may be declared from a click on no node, in drawing
- * order with the document last: every declared node that admits the kind, and the document unless
- * the kind is confined to some bodies.
+ * addOwners lists where a new member of a kind may be declared from a click on no node, likeliest
+ * first: the rendering's one declared root when it admits the kind, the namespaces declaring the
+ * roots that no node draws (a tree leaves out the package it is drawn from), every other declared
+ * node that admits the kind, and the document. A kind the palette confines to some bodies goes
+ * only into the nodes named, since admission is known of drawn nodes alone.
  */
 export function addOwners(rendering: Rendering, memberKind: string): Destination[] {
-  const out: Destination[] = [];
+  const confined = rendering.palette?.owners?.[memberKind] !== undefined;
+  const drawn: Destination[] = [];
   const offered = new Set<string>();
   for (const node of rendering.nodes) {
     if (declaredHere(node) && !offered.has(node.fqn) && admits(rendering.palette, memberKind, node)) {
       offered.add(node.fqn);
-      out.push({ fqn: node.fqn, node });
+      drawn.push({ fqn: node.fqn, node });
     }
   }
-  if (rendering.palette?.owners?.[memberKind] === undefined) {
-    out.push({ fqn: DOCUMENT_ROOT.fqn });
+  if (confined) {
+    return drawn;
   }
-  return out;
+  const undrawn: Destination[] = [];
+  for (const node of rendering.nodes) {
+    if (node.parent || !declaredHere(node)) {
+      continue;
+    }
+    for (const owner of node.owners ?? []) {
+      if (!offered.has(owner.fqn)) {
+        offered.add(owner.fqn);
+        undrawn.push({ fqn: owner.fqn });
+      }
+    }
+  }
+  const root = rootOwner(rendering.nodes);
+  const first = drawn.filter((owner) => owner.node === root);
+  const rest = drawn.filter((owner) => owner.node !== root);
+  return [...first, ...undrawn, ...rest, { fqn: DOCUMENT_ROOT.fqn }];
 }
 
-/**
- * defaultAddOwner is where a click on no node declares a member without asking: the rendering's one
- * declared root when it admits the kind, the document when no drawn declaration does, else nothing.
- */
+/** defaultAddOwner is where a click on no node declares a member without asking: the one place that may hold it. */
 export function defaultAddOwner(rendering: Rendering, memberKind: string): Destination | undefined {
   const owners = addOwners(rendering, memberKind);
-  const root = rootOwner(rendering.nodes);
-  const atRoot = root && owners.find((owner) => owner.node === root);
-  if (atRoot) {
-    return atRoot;
-  }
   return owners.length === 1 ? owners[0] : undefined;
 }
 
@@ -341,19 +365,19 @@ function typeColon(text: string): number {
   return -1;
 }
 
-/** connectionTargets lists the nodes a connection from `from` may end at: each other declared node sharing an owner both are spelled from. */
+/** connectionTargets lists the nodes a connection from `from` may end at: each other feature the document declares that shares an owner both are spelled from. */
 export function connectionTargets(from: RenderNode, nodes: RenderNode[]): RenderNode[] {
-  return nodes.filter((to) => to !== from && connectionEnds(from, to) !== undefined);
+  return nodes.filter((to) => to !== from && isFeature(to) && connectionEnds(from, to, nodes) !== undefined);
 }
 
-/** connectionEnds is the owner a connection between two nodes is declared in and how it spells each end, or nothing when no owner declares both. */
-export function connectionEnds(from: RenderNode, to: RenderNode): { owner: RenderOwner; from: string; to: string } | undefined {
-  const owner = connectionOwner(from, to);
+/** connectionEnds is the owner a connection between two nodes is declared in and how it spells each end, or nothing when no owner reaches both. */
+export function connectionEnds(from: RenderNode, to: RenderNode, nodes: RenderNode[]): { owner: RenderOwner; from: string; to: string } | undefined {
+  const owner = connectionOwner(from, to, nodes);
   if (!owner) {
     return undefined;
   }
-  const source = endpointPath(from, owner);
-  const target = endpointPath(to, owner);
+  const source = endpointPath(from, owner, nodes);
+  const target = endpointPath(to, owner, nodes);
   return source && target ? { owner, from: source, to: target } : undefined;
 }
 

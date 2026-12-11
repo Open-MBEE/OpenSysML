@@ -26,6 +26,7 @@ import {
   REDRAWN_MESSAGE,
   Rendering,
   validName,
+  nameSegments,
 } from "./edits";
 import { ExportHost, exportRendering, serverElements, serverForms, serverReadsDepth, serverStyles } from "./export";
 import { importIntoOf, importParams, importReport } from "./importdiagram";
@@ -66,6 +67,8 @@ import {
   VIEWS_METHOD,
   ViewsResult,
   WorkspaceEdit,
+  isFeature,
+  REFERENCE_MEMBERS,
 } from "./protocol";
 import { ActiveEditor, AUTO_OPEN_SETTING, Dismissals, Lifecycle, renamedUri, shouldAutoOpen, Shown, TabKind } from "./autoopen";
 import { hiddenFrom, includeAfterPick, RelatedPickItem, relatedPickItems, supportsInclude, supportsRelated } from "./related";
@@ -1320,9 +1323,18 @@ class DiagramPanel {
     if (!owner) {
       return undefined;
     }
+    const title = `Add ${memberKind} to ${describeOwner({ fqn: owner.fqn, feature: false })}`;
+    if (REFERENCE_MEMBERS.has(memberKind)) {
+      const reference = await vscode.window.showInputBox({
+        title,
+        prompt: "The existing feature it refers to, as written from that scope (heat, or t.heat)",
+        validateInput: (value) => (value.trim() === "" ? "A reference is required." : undefined),
+      });
+      return reference === undefined ? undefined : [{ kind: "addMember", owner: owner.fqn, memberKind, name: reference.trim() }];
+    }
     const typed = rendering.palette?.typed?.includes(memberKind) ?? false;
     const entered = await vscode.window.showInputBox({
-      title: `Add ${memberKind} to ${describeOwner({ fqn: owner.fqn, feature: false })}`,
+      title,
       prompt: typed ? "Name of the new element, or name : Type" : "Name of the new element",
       validateInput: (value) => validName(parseDeclared(value, typed).name),
     });
@@ -1347,19 +1359,21 @@ class DiagramPanel {
   private destinationItem({ fqn, node: into }: Destination): vscode.QuickPickItem & { fqn: string } {
     return into
       ? { label: into.name, description: into.type ? `${into.kind} : ${into.type}` : into.kind, detail: into.fqn, fqn }
-      : { label: "Document", description: "a top-level declaration", fqn };
+      : fqn === ""
+        ? { label: "Document", description: "a top-level declaration", fqn }
+        : { label: nameSegments(fqn).at(-1) as string, description: "not drawn", detail: fqn, fqn };
   }
 
   // A connection joins the node the menu was opened on to one picked from those it can
   // reach; its kind is asked for when the diagram offers several.
   private async addConnection(rendering: Rendering, fromID: string): Promise<ModelEditOperation[] | undefined> {
     const from = this.node(rendering, fromID);
-    if (!from || !declaredHere(from)) {
+    if (!from || !declaredHere(from) || !isFeature(from)) {
       return undefined;
     }
     const targets = connectionTargets(from, rendering.nodes);
     if (targets.length === 0) {
-      void vscode.window.showInformationMessage(`The diagram has no node ${from.name} can be connected to: both ends must be declared in this document.`);
+      void vscode.window.showInformationMessage(`The diagram has no node ${from.name} can be connected to: both ends must be usages this document declares.`);
       return undefined;
     }
     const kinds = rendering.palette?.connections ?? [];
@@ -1371,10 +1385,10 @@ class DiagramPanel {
       return undefined;
     }
     const picked = await vscode.window.showQuickPick(
-      targets.map((node) => ({ label: node.name, description: node.type ? `${node.kind} : ${node.type}` : node.kind, detail: node.fqn, node })),
+      targets.map((node) => ({ label: node.name, description: node.type ? `${node.kind} : ${node.type}` : node.kind, detail: this.endDetail(from, node, rendering.nodes), node })),
       { title: `${connectionKind} from ${from.name} to`, matchOnDetail: true },
     );
-    const ends = picked && connectionEnds(from, picked.node);
+    const ends = picked && connectionEnds(from, picked.node, rendering.nodes);
     if (!ends) {
       return undefined;
     }
@@ -1387,6 +1401,12 @@ class DiagramPanel {
       return undefined;
     }
     return [{ kind: "addConnection", owner: ends.owner.fqn, memberKind: connectionKind, from: ends.from, to: ends.to, name: name.trim() || undefined }];
+  }
+
+  // endDetail tells apart ends of one name: the end as the connection would spell it, and where it would be written.
+  private endDetail(from: RenderNode, to: RenderNode, nodes: RenderNode[]): string | undefined {
+    const ends = connectionEnds(from, to, nodes);
+    return ends && `${ends.to}, written in ${describeOwner(ends.owner)}`;
   }
 
   private async rename(rendering: Rendering, id: string): Promise<ModelEditOperation[] | undefined> {

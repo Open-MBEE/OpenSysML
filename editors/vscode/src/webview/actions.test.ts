@@ -87,6 +87,13 @@ test("canvasMenu offers what a model is begun with, and nothing on a rendering t
   assert.deepEqual(canvasMenu({}), []);
 });
 
+test("nodeMenu connects a usage alone: a definition or package is no end of a connection", () => {
+  for (const kind of ["part def", "package", "class"]) {
+    assert.ok(!labels(nodeMenu({ ...declared, kind, notation: kind }, tree)).includes("Connect to…"), kind);
+  }
+  assert.ok(labels(nodeMenu({ ...declared, kind: "feature", notation: "feature" }, tree)).includes("Connect to…"));
+});
+
 test("nodeMenu offers no addition on a palette listing no kinds", () => {
   const found = labels(nodeMenu(declared, { owners: { subject: ["n1"] } }));
   assert.ok(!found.some((label) => label.startsWith("Add") || label === "Connect to…"), found.join(", "));

@@ -676,14 +676,18 @@ window's layout and any recording. For legible text, set User `"window.zoomLevel
   empty Problems panel alone is not sufficient; confirm the diagram and live server too.
 - The panel adds to the model three ways. A declared node's menu has up to four
   **Add <kind>…** entries ranked by the node's kind, **Add other…** (a quick pick of
-  every other kind the node admits) and one **Connect to…**. A right-click on empty canvas
+  every kind the node admits) and one **Connect to…**. A right-click on empty canvas
   opens **Add to the model** (package / part def / part / action def on a tree, then
   **Add other…**). The toolbar's **Add…** opens the kind search directly. An empty
   `.sysml` file shows the canvas menu's entries as buttons under "Nothing to draw".
 - A member is one input box: `name`, or `name : Type` for a typed kind. Its title names
   the owner (`Add part to Vehicle::Car`, `Add package to the document`): check it before
-  typing. From the canvas the owner is the one declared root, the document when nothing
-  declared is drawn, else a quick pick whose last item is **Document**.
+  typing. From the canvas the owner is the document when nothing declared is drawn, else a
+  quick pick: the one root node first, then the undrawn packages around the roots
+  ("not drawn"), the other nodes, and **Document** last. `#tree` draws a package's
+  members, not the package, unless the package is empty (`package Vehicle;` is a node).
+- `perform`, `exhibit`, `assert`, `assert not` ask for a reference (`t.heat`), not a name.
+- **Connect to…** is only on usages (not definitions or packages).
 - **Connect to…** asks the connection kind only when the diagram offers several, then the
   target, then an optional name. The target quick-pick also matches type details: typing
   `engine` can match both `engine : Engine` and `battery : Engine`, so choose the label.
