@@ -117,9 +117,9 @@ Feature::featuringType	1	export-56
 Feature::inheritedFeature	4	export-57
 Feature::inheritedMembership	4	export-57
 Feature::isConjugated	1	export-56
-Feature::member	354	symbol-72
-Feature::membership	354	symbol-72
-Feature::ownedRelationship	424	symbol-72
+Feature::member	360	symbol-72
+Feature::membership	360	symbol-72
+Feature::ownedRelationship	430	symbol-72
 Feature::ownedSpecialization	3	export-07
 Feature::ownedSubsetting	3	export-57
 Feature::owningFeatureMembership	1	export-57
@@ -173,9 +173,9 @@ IncludeUseCaseUsage::declaredName	4	symbol-01
 InterfaceDefinition::relatedElement	10	export-64
 InvocationExpression::argument	7	symbol-72
 InvocationExpression::function	42	export-57
-InvocationExpression::input	108	symbol-53
+InvocationExpression::input	110	symbol-53
 InvocationExpression::operand	15	symbol-52
-InvocationExpression::parameter	109	symbol-54
+InvocationExpression::parameter	111	symbol-54
 ItemUsage::ownedRelationship	6	symbol-03
 ItemUsage::type	5	export-01
 Membership::memberElement	20	export-56
@@ -184,7 +184,7 @@ Membership::owningNamespace	55	symbol-69
 MembershipExpose::owningNamespace	98	symbol-69
 MembershipImport::importedMembership	6	export-56
 MembershipImport::ownedRelatedElement	1	export-60
-MembershipImport::owningNamespace	182	symbol-69
+MembershipImport::owningNamespace	183	symbol-69
 MembershipImport::target	6	export-14
 MembershipImport::visibility	1	export-05
 MetadataUsage::annotation	10	export-57
@@ -205,7 +205,7 @@ Namespace::ownedRelationship	1	symbol-82
 NamespaceExpose::owningNamespace	24	symbol-69
 NamespaceImport::ownedRelatedElement	1	export-06
 NamespaceImport::owningMembership	2	export-02
-NamespaceImport::owningNamespace	349	symbol-69
+NamespaceImport::owningNamespace	350	symbol-69
 NamespaceImport::owningRelatedElement	2	export-56
 NamespaceImport::owningRelationship	2	export-04
 NamespaceImport::visibility	2	export-05

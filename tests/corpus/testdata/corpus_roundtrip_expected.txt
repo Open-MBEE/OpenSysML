@@ -298,6 +298,7 @@ stable	self-model/pipeline.sysml
 stable	self-model/quality.sysml
 stable	self-model/queries.sysml
 stable	self-model/surfaces.sysml
+stable	self-model/units.sysml
 stable	self-model/views.sysml
 stable	semantic-layer/demo.sysml
 stable	solver-demo.sysml

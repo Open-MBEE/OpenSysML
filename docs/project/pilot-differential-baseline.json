@@ -68,8 +68,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 83,
-        "digest": "sha256:539a05c7f5b1800879eccefd3f292716e5ba26e2dbc342574e798db63e5e3f54"
+        "files": 84,
+        "digest": "sha256:ff21b3987d19625966e602abae08081206b30c90bd9beb668d5a489800b8c8f4"
       },
       {
         "name": "probes",
@@ -86,17 +86,17 @@
         "digest": "sha256:adb2308be5f95a071f0f84f7fe9ecf0373a70c2f68d68729dd8ac81f39d58b69"
       }
     ],
-    "recorded": "2026-12-10"
+    "recorded": "2026-12-11"
   },
   "totals": {
-    "files": 955,
-    "filesFullyAgreeing": 555,
+    "files": 956,
+    "filesFullyAgreeing": 556,
     "agreement": 1119,
     "severityMismatch": 8,
     "openSysMLOnly": 146,
-    "pilotOnly": 2470,
+    "pilotOnly": 2471,
     "openSysMLDiagnostics": 1273,
-    "pilotDiagnostics": 3597
+    "pilotDiagnostics": 3598
   },
   "roots": [
     {
@@ -17715,14 +17715,14 @@
       "name": "examples",
       "dir": "examples",
       "totals": {
-        "files": 83,
-        "filesFullyAgreeing": 71,
+        "files": 84,
+        "filesFullyAgreeing": 72,
         "agreement": 4,
         "severityMismatch": 0,
         "openSysMLOnly": 34,
-        "pilotOnly": 89,
+        "pilotOnly": 90,
         "openSysMLDiagnostics": 38,
-        "pilotDiagnostics": 93
+        "pilotDiagnostics": 94
       },
       "files": [
         {
@@ -18174,19 +18174,19 @@
           "openSysMLOnly": [],
           "pilotOnly": [
             {
-              "line": 255,
+              "line": 268,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 261,
+              "line": 274,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 283,
+              "line": 281,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
@@ -18198,145 +18198,139 @@
               "count": 1
             },
             {
-              "line": 309,
+              "line": 323,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 326,
+              "line": 329,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 333,
+              "line": 346,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 354,
+              "line": 353,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 360,
+              "line": 374,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 365,
+              "line": 380,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 383,
+              "line": 385,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 389,
+              "line": 403,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 410,
+              "line": 409,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 416,
+              "line": 430,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 432,
+              "line": 436,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 448,
+              "line": 452,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 466,
+              "line": 468,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 472,
+              "line": 486,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 478,
+              "line": 492,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 513,
+              "line": 498,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 519,
+              "line": 533,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 544,
+              "line": 539,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 566,
+              "line": 564,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 572,
+              "line": 586,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 578,
+              "line": 592,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 585,
+              "line": 598,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 627,
-              "severity": "warning",
-              "category": "kind-mismatch",
-              "count": 1
-            },
-            {
-              "line": 633,
+              "line": 605,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
@@ -18348,16 +18342,10 @@
               "count": 1
             },
             {
-              "line": 661,
+              "line": 653,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
-            },
-            {
-              "line": 661,
-              "severity": "warning",
-              "category": "unmapped",
-              "count": 18
             },
             {
               "line": 667,
@@ -18366,43 +18354,61 @@
               "count": 1
             },
             {
-              "line": 704,
+              "line": 681,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 709,
+              "line": 681,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 18
+            },
+            {
+              "line": 687,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 715,
+              "line": 724,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 727,
+              "line": 729,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 739,
-              "severity": "warning",
-              "category": "kind-mismatch",
-              "count": 1
-            },
-            {
-              "line": 746,
+              "line": 735,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
               "line": 747,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 759,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 766,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 767,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
@@ -25508,14 +25514,14 @@
       }
     ],
     "totals": {
-      "files": 955,
-      "filesFullyAgreeing": 556,
+      "files": 956,
+      "filesFullyAgreeing": 557,
       "agreement": 1119,
       "severityMismatch": 8,
       "openSysMLOnly": 145,
-      "pilotOnly": 2470,
+      "pilotOnly": 2471,
       "openSysMLDiagnostics": 1272,
-      "pilotDiagnostics": 3597
+      "pilotDiagnostics": 3598
     },
     "findings": [
       {
