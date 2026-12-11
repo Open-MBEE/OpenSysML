@@ -3424,7 +3424,8 @@ func (m *Model) reflectiveFeatureFlags(sym *symbols.Symbol) (reflectiveFeatureFl
 		switch d := sym.Decl.(type) {
 		case *ast.Usage:
 			flags.isEnd = d.IsEnd
-			flags.isPortion = d.IsPortion || d.Portion != ast.PortionNone
+			// A portion kind is an occurrence usage's alone: `snapshot attribute` states no portion.
+			flags.isPortion = d.IsPortion || (d.Portion != ast.PortionNone && m.reflectiveMetaclassConforms(sym, "OccurrenceUsage"))
 			flags.isDerived = d.IsDerived
 			flags.isAbstract = d.IsAbstract || IsVariation(sym)
 			flags.isOrdered = d.IsOrdered
