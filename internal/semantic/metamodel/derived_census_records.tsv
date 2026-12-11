@@ -5,7 +5,7 @@ AcceptActionUsage::payloadArgument	training	33	7	26	0	33	7	0	26	0
 AcceptActionUsage::payloadParameter	training	33	33	0	0	33	33	0	0	0
 AcceptActionUsage::receiverArgument	training	33	6	27	0	33	6	0	27	0
 ActionDefinition::action	training	75	75	0	0	75	0	75	0	0
-ActionUsage::actionDefinition	training	276	266	10	0	279	279	0	0	0
+ActionUsage::actionDefinition	training	276	268	8	0	279	279	0	0	0
 ActorMembership::ownedActorParameter	training	16	16	0	0	16	16	0	0	0
 AllocationUsage::allocationDefinition	training	3	3	0	0	3	3	0	0	0
 AnalysisCaseUsage::analysisCaseDefinition	training	3	3	0	0	3	3	0	0	0
@@ -185,7 +185,7 @@ OwningMembership::ownedMemberName	training	4540	2947	1593	0	8046	5303	0	2743	0
 OwningMembership::ownedMemberShortName	training	4540	7	4533	0	8046	7	0	8039	0
 Package::filterCondition	training	113	6	107	0	111	6	105	0	0
 ParameterMembership::ownedMemberParameter	training	1234	1234	0	0	1250	1250	0	0	0
-PartUsage::partDefinition	training	272	271	1	0	271	271	0	0	0
+PartUsage::partDefinition	training	272	272	0	0	271	271	0	0	0
 PerformActionUsage::performedAction	training	28	28	0	0	28	28	0	0	0
 PortConjugation::conjugatedPortDefinition	training	8	8	0	0	8	8	0	0	0
 PortConjugation::originalPortDefinition	training	8	0	0	8	8	8	0	0	0
@@ -236,7 +236,7 @@ StateUsage::doAction	training	36	3	33	0	36	3	0	33	0
 StateUsage::entryAction	training	36	5	31	0	36	5	0	31	0
 StateUsage::exitAction	training	36	2	34	0	36	2	0	34	0
 StateUsage::stateDefinition	training	36	36	0	0	36	36	0	0	0
-Step::behavior	training	1095	1085	10	0	1098	1098	0	0	0
+Step::behavior	training	1095	1087	8	0	1098	1098	0	0	0
 Step::parameter	training	1095	770	325	0	1098	1020	78	0	0
 Subclassification::owningClassifier	training	37	37	0	0	337	337	0	0	0
 SubjectMembership::ownedSubjectParameter	training	31	31	0	0	31	31	0	0	0
@@ -323,7 +323,7 @@ AcceptActionUsage::payloadArgument	pilot-examples	48	7	41	0	48	7	0	41	0
 AcceptActionUsage::payloadParameter	pilot-examples	48	48	0	0	48	48	0	0	0
 AcceptActionUsage::receiverArgument	pilot-examples	48	19	29	0	48	19	0	29	0
 ActionDefinition::action	pilot-examples	96	96	0	0	96	0	96	0	0
-ActionUsage::actionDefinition	pilot-examples	705	677	27	1	705	705	0	0	0
+ActionUsage::actionDefinition	pilot-examples	705	685	19	1	705	705	0	0	0
 ActorMembership::ownedActorParameter	pilot-examples	15	15	0	0	15	15	0	0	0
 AllocationUsage::allocationDefinition	pilot-examples	11	11	0	0	11	11	0	0	0
 AnalysisCaseUsage::analysisCaseDefinition	pilot-examples	27	27	0	0	27	27	0	0	0
@@ -340,7 +340,7 @@ AssertConstraintUsage::assertedConstraint	pilot-examples	38	38	0	0	38	38	0	0	0
 AssignmentActionUsage::referent	pilot-examples	15	15	0	0	15	15	0	0	0
 AssignmentActionUsage::targetArgument	pilot-examples	15	5	10	0	15	5	0	10	0
 AssignmentActionUsage::valueExpression	pilot-examples	15	15	0	0	15	15	0	0	0
-AttributeUsage::attributeDefinition	pilot-examples	662	654	2	6	650	650	0	0	0
+AttributeUsage::attributeDefinition	pilot-examples	662	656	0	6	650	650	0	0	0
 Behavior::parameter	pilot-examples	142	120	22	0	142	120	22	0	0
 Behavior::step	pilot-examples	142	142	0	0	142	142	0	0	0
 BooleanExpression::predicate	pilot-examples	223	223	0	0	224	224	0	0	0
@@ -476,7 +476,7 @@ InstantiationExpression::argument	pilot-examples	1171	1152	19	0	1176	1167	9	0	0
 InstantiationExpression::instantiatedType	pilot-examples	1171	1171	0	0	1176	1176	0	0	0
 InterfaceUsage::interfaceDefinition	pilot-examples	35	35	0	0	35	35	0	0	0
 InvocationExpression::operand	pilot-examples	1095	1085	10	0	1100	0	351	749	0
-ItemUsage::itemDefinition	pilot-examples	950	934	3	13	923	923	0	0	0
+ItemUsage::itemDefinition	pilot-examples	950	937	0	13	923	923	0	0	0
 LoopActionUsage::bodyAction	pilot-examples	4	4	0	0	4	4	0	0	0
 Membership::memberElement	pilot-examples	17437	17418	19	0	30579	30579	0	0	0
 Membership::memberElementId	pilot-examples	17437	5866	0	11571	30579	30579	0	0	0
@@ -504,7 +504,7 @@ OwningMembership::ownedMemberName	pilot-examples	15847	9923	5924	0	28978	18654	0
 OwningMembership::ownedMemberShortName	pilot-examples	15847	56	15791	0	28978	48	0	28930	0
 Package::filterCondition	pilot-examples	269	4	265	0	265	4	261	0	0
 ParameterMembership::ownedMemberParameter	pilot-examples	4690	4690	0	0	4816	4816	0	0	0
-PartUsage::partDefinition	pilot-examples	711	694	4	13	704	704	0	0	0
+PartUsage::partDefinition	pilot-examples	711	698	0	13	704	704	0	0	0
 PerformActionUsage::performedAction	pilot-examples	141	141	0	0	141	141	0	0	0
 PortConjugation::conjugatedPortDefinition	pilot-examples	71	71	0	0	64	64	0	0	0
 PortConjugation::originalPortDefinition	pilot-examples	71	0	0	71	64	64	0	0	0
@@ -555,7 +555,7 @@ StateUsage::doAction	pilot-examples	73	10	63	0	73	10	0	63	0
 StateUsage::entryAction	pilot-examples	73	13	60	0	73	13	0	60	0
 StateUsage::exitAction	pilot-examples	73	2	71	0	73	2	0	71	0
 StateUsage::stateDefinition	pilot-examples	73	73	0	0	73	73	0	0	0
-Step::behavior	pilot-examples	4266	4238	27	1	4275	4275	0	0	0
+Step::behavior	pilot-examples	4266	4246	19	1	4275	4275	0	0	0
 Step::parameter	pilot-examples	4266	2656	1610	0	4275	4008	267	0	0
 Subclassification::owningClassifier	pilot-examples	161	161	0	0	680	680	0	0	0
 SubjectMembership::ownedSubjectParameter	pilot-examples	70	70	0	0	70	70	0	0	0
@@ -642,7 +642,7 @@ AcceptActionUsage::payloadArgument	pilot-validation	33	6	27	0	33	6	0	27	0
 AcceptActionUsage::payloadParameter	pilot-validation	33	33	0	0	33	33	0	0	0
 AcceptActionUsage::receiverArgument	pilot-validation	33	0	33	0	33	0	0	33	0
 ActionDefinition::action	pilot-validation	45	45	0	0	45	0	45	0	0
-ActionUsage::actionDefinition	pilot-validation	294	287	7	0	294	294	0	0	0
+ActionUsage::actionDefinition	pilot-validation	294	288	6	0	294	294	0	0	0
 ActorMembership::ownedActorParameter	pilot-validation	14	14	0	0	14	14	0	0	0
 AllocationUsage::allocationDefinition	pilot-validation	4	4	0	0	4	4	0	0	0
 AnalysisCaseUsage::analysisCaseDefinition	pilot-validation	5	5	0	0	5	5	0	0	0
@@ -870,7 +870,7 @@ StateUsage::doAction	pilot-validation	62	6	56	0	62	6	0	56	0
 StateUsage::entryAction	pilot-validation	62	14	48	0	62	14	0	48	0
 StateUsage::exitAction	pilot-validation	62	3	59	0	62	3	0	59	0
 StateUsage::stateDefinition	pilot-validation	62	62	0	0	62	62	0	0	0
-Step::behavior	pilot-validation	1402	1395	7	0	1394	1394	0	0	0
+Step::behavior	pilot-validation	1402	1396	6	0	1394	1394	0	0	0
 Step::parameter	pilot-validation	1402	894	508	0	1394	1275	119	0	0
 Subclassification::owningClassifier	pilot-validation	88	88	0	0	346	346	0	0	0
 SubjectMembership::ownedSubjectParameter	pilot-validation	36	36	0	0	36	36	0	0	0
@@ -1073,7 +1073,7 @@ Relationship::source	kerml-examples	5252	5245	5	2	18297	18275	22	0	0
 Relationship::target	kerml-examples	5252	5242	5	5	18297	18296	1	0	0
 ResultExpressionMembership::ownedResultExpression	kerml-examples	10	10	0	0	10	10	0	0	0
 Specialization::owningType	kerml-examples	1316	1300	16	0	7435	7419	0	16	0
-Step::behavior	kerml-examples	821	820	1	0	845	845	0	0	0
+Step::behavior	kerml-examples	821	821	0	0	845	845	0	0	0
 Step::parameter	kerml-examples	821	245	576	0	845	812	33	0	0
 Subclassification::owningClassifier	kerml-examples	148	148	0	0	330	326	0	4	0
 Subsetting::owningFeature	kerml-examples	591	584	7	0	6312	6305	0	7	0
@@ -1142,7 +1142,7 @@ AcceptActionUsage::payloadArgument	spec-examples	25	12	13	0	216	12	0	204	0
 AcceptActionUsage::payloadParameter	spec-examples	25	25	0	0	216	25	0	191	0
 AcceptActionUsage::receiverArgument	spec-examples	25	10	15	0	216	10	0	206	0
 ActionDefinition::action	spec-examples	93	88	0	5	116	0	116	0	0
-ActionUsage::actionDefinition	spec-examples	335	242	26	67	572	378	194	0	0
+ActionUsage::actionDefinition	spec-examples	335	254	14	67	572	378	194	0	0
 ActorMembership::ownedActorParameter	spec-examples	17	17	0	0	15	15	0	0	0
 AllocationUsage::allocationDefinition	spec-examples	4	3	0	1	4	4	0	0	0
 AnalysisCaseUsage::analysisCaseDefinition	spec-examples	2	2	0	0	1	1	0	0	0
@@ -1162,7 +1162,7 @@ AssignmentActionUsage::valueExpression	spec-examples	16	16	0	0	14	14	0	0	0
 AttributeUsage::attributeDefinition	spec-examples	63	52	0	11	65	64	1	0	0
 Behavior::parameter	spec-examples	143	64	69	10	170	80	90	0	0
 Behavior::step	spec-examples	143	116	17	10	170	170	0	0	0
-BooleanExpression::predicate	spec-examples	75	41	1	33	74	74	0	0	0
+BooleanExpression::predicate	spec-examples	75	42	0	33	74	74	0	0	0
 CalculationDefinition::calculation	spec-examples	16	15	0	1	20	0	20	0	0
 CalculationUsage::calculationDefinition	spec-examples	35	19	0	16	37	37	0	0	0
 CaseDefinition::actorParameter	spec-examples	8	4	3	1	11	4	7	0	0
@@ -1241,7 +1241,7 @@ ElementFilterMembership::condition	spec-examples	10	10	0	0	10	10	0	0	0
 EnumerationUsage::enumerationDefinition	spec-examples	7	6	1	0	7	6	0	1	0
 EventOccurrenceUsage::eventOccurrence	spec-examples	78	53	0	25	79	79	0	0	0
 ExhibitStateUsage::exhibitedState	spec-examples	6	3	0	3	6	6	0	0	0
-Expression::function	spec-examples	938	883	1	54	1060	1060	0	0	0
+Expression::function	spec-examples	938	884	0	54	1060	1060	0	0	0
 Expression::isModelLevelEvaluable	spec-examples	938	646	0	292	1060	1060	0	0	0
 Expression::result	spec-examples	938	897	0	41	1060	1060	0	0	0
 Feature::chainingFeature	spec-examples	4147	40	4077	30	9644	705	8939	0	0
@@ -1299,7 +1299,7 @@ InstantiationExpression::instantiatedType	spec-examples	205	174	0	31	205	205	0	0
 InterfaceUsage::interfaceDefinition	spec-examples	5	3	0	2	6	6	0	0	0
 Intersecting::typeIntersected	spec-examples	2	2	0	0	2	2	0	0	0
 InvocationExpression::operand	spec-examples	197	181	16	0	197	0	85	112	0
-ItemUsage::itemDefinition	spec-examples	207	97	4	106	214	214	0	0	0
+ItemUsage::itemDefinition	spec-examples	207	101	0	106	214	214	0	0	0
 LoopActionUsage::bodyAction	spec-examples	8	8	0	0	6	6	0	0	0
 Membership::memberElement	spec-examples	4945	4759	186	0	9022	8996	0	26	0
 Membership::memberElementId	spec-examples	4945	1835	0	3110	9022	8996	0	26	0
@@ -1320,19 +1320,19 @@ Namespace::ownedMember	spec-examples	5026	2935	2091	0	11634	4785	6849	0	0
 Namespace::ownedMembership	spec-examples	5026	2936	2090	0	11634	4790	6844	0	0
 ObjectiveMembership::ownedObjectiveRequirement	spec-examples	13	13	0	0	7	7	0	0	0
 OccurrenceUsage::individualDefinition	spec-examples	711	0	470	241	950	0	0	950	0
-OccurrenceUsage::occurrenceDefinition	spec-examples	711	449	21	241	950	756	194	0	0
+OccurrenceUsage::occurrenceDefinition	spec-examples	711	456	14	241	950	756	194	0	0
 OwningMembership::ownedMemberElement	spec-examples	4555	4555	0	0	8613	8604	0	9	0
 OwningMembership::ownedMemberElementId	spec-examples	4555	1631	0	2924	8613	8604	0	9	0
 OwningMembership::ownedMemberName	spec-examples	4555	2886	1653	16	8613	5597	0	3016	0
 OwningMembership::ownedMemberShortName	spec-examples	4555	9	4501	45	8613	11	0	8602	0
 Package::filterCondition	spec-examples	481	8	473	0	517	9	508	0	0
 ParameterMembership::ownedMemberParameter	spec-examples	1054	1054	0	0	1067	1067	0	0	0
-PartUsage::partDefinition	spec-examples	155	71	7	77	160	160	0	0	0
+PartUsage::partDefinition	spec-examples	155	78	0	77	160	160	0	0	0
 PerformActionUsage::performedAction	spec-examples	44	27	0	17	45	45	0	0	0
 PortConjugation::conjugatedPortDefinition	spec-examples	3	3	0	0	3	3	0	0	0
 PortConjugation::originalPortDefinition	spec-examples	3	0	0	3	3	3	0	0	0
 PortDefinition::conjugatedPortDefinition	spec-examples	6	3	3	0	9	3	0	6	0
-PortUsage::portDefinition	spec-examples	39	21	3	15	40	40	0	0	0
+PortUsage::portDefinition	spec-examples	39	24	0	15	40	40	0	0	0
 Redefinition::owningFeature	spec-examples	259	255	4	0	4684	4680	0	4	0
 ReferenceSubsetting::owningFeature	spec-examples	309	309	0	0	2181	2181	0	0	0
 ReferenceSubsetting::referencingFeature	spec-examples	309	309	0	0	2181	2181	0	0	0
@@ -1378,7 +1378,7 @@ StateUsage::doAction	spec-examples	34	1	33	0	42	1	0	41	0
 StateUsage::entryAction	spec-examples	34	1	33	0	42	1	0	41	0
 StateUsage::exitAction	spec-examples	34	1	33	0	42	1	0	41	0
 StateUsage::stateDefinition	spec-examples	34	27	0	7	42	42	0	0	0
-Step::behavior	spec-examples	1270	1123	26	121	1632	1438	194	0	0
+Step::behavior	spec-examples	1270	1135	14	121	1632	1438	194	0	0
 Step::parameter	spec-examples	1270	669	601	0	1632	1217	415	0	0
 Subclassification::owningClassifier	spec-examples	107	107	0	0	432	428	0	4	0
 SubjectMembership::ownedSubjectParameter	spec-examples	32	32	0	0	23	23	0	0	0
@@ -1415,7 +1415,7 @@ Type::ownedUnioning	spec-examples	4526	3	4523	0	10580	3	10577	0	0
 Type::unioningType	spec-examples	4526	0	4523	3	10580	3	10577	0	0
 TypeFeaturing::owningFeatureOfType	spec-examples	9	9	0	0	7621	7619	0	2	0
 Unioning::typeUnioned	spec-examples	5	5	0	0	5	5	0	0	0
-Usage::definition	spec-examples	1571	1116	74	381	2002	1806	196	0	0
+Usage::definition	spec-examples	1571	1117	73	381	2002	1806	196	0	0
 Usage::directedUsage	spec-examples	1571	187	942	442	2002	257	1745	0	0
 Usage::isReference	spec-examples	1571	1571	0	0	2002	2002	0	0	0
 Usage::mayTimeVary	spec-examples	1571	1571	0	0	2002	2002	0	0	0
@@ -1466,7 +1466,7 @@ AcceptActionUsage::payloadArgument	testdata	6	0	6	0	20	0	0	20	0
 AcceptActionUsage::payloadParameter	testdata	6	6	0	0	20	6	0	14	0
 AcceptActionUsage::receiverArgument	testdata	6	0	6	0	20	0	0	20	0
 ActionDefinition::action	testdata	21	21	0	0	21	0	21	0	0
-ActionUsage::actionDefinition	testdata	51	45	6	0	65	51	14	0	0
+ActionUsage::actionDefinition	testdata	51	46	5	0	65	51	14	0	0
 ActorMembership::ownedActorParameter	testdata	12	12	0	0	12	12	0	0	0
 AnnotatingElement::annotatedElement	testdata	17	17	0	0	17	17	0	0	0
 AnnotatingElement::annotation	testdata	17	1	16	0	17	1	16	0	0
@@ -1480,7 +1480,7 @@ Annotation::owningAnnotatingElement	testdata	1	1	0	0	1	1	0	0	0
 AssignmentActionUsage::referent	testdata	4	4	0	0	4	4	0	0	0
 AssignmentActionUsage::targetArgument	testdata	4	0	4	0	4	0	0	4	0
 AssignmentActionUsage::valueExpression	testdata	4	4	0	0	4	4	0	0	0
-AttributeUsage::attributeDefinition	testdata	56	54	1	1	56	56	0	0	0
+AttributeUsage::attributeDefinition	testdata	56	55	0	1	56	56	0	0	0
 Behavior::parameter	testdata	34	28	6	0	34	28	6	0	0
 Behavior::step	testdata	34	34	0	0	34	34	0	0	0
 BooleanExpression::predicate	testdata	10	10	0	0	10	10	0	0	0
@@ -1678,7 +1678,7 @@ StateUsage::doAction	testdata	10	3	7	0	10	3	0	7	0
 StateUsage::entryAction	testdata	10	0	10	0	10	0	0	10	0
 StateUsage::exitAction	testdata	10	2	8	0	10	2	0	8	0
 StateUsage::stateDefinition	testdata	10	10	0	0	10	10	0	0	0
-Step::behavior	testdata	276	270	6	0	304	290	14	0	0
+Step::behavior	testdata	276	271	5	0	304	290	14	0	0
 Step::parameter	testdata	276	127	149	0	304	262	42	0	0
 Subclassification::owningClassifier	testdata	27	27	0	0	143	143	0	0	0
 SubjectMembership::ownedSubjectParameter	testdata	29	29	0	0	29	29	0	0	0
@@ -1759,7 +1759,7 @@ AcceptActionUsage::payloadArgument	examples	73	39	34	0	73	39	0	34	0
 AcceptActionUsage::payloadParameter	examples	73	73	0	0	73	73	0	0	0
 AcceptActionUsage::receiverArgument	examples	73	6	67	0	73	6	0	67	0
 ActionDefinition::action	examples	178	178	0	0	178	0	178	0	0
-ActionUsage::actionDefinition	examples	1214	1083	131	0	1217	1217	0	0	0
+ActionUsage::actionDefinition	examples	1214	1087	127	0	1217	1217	0	0	0
 ActorMembership::ownedActorParameter	examples	30	30	0	0	30	30	0	0	0
 AllocationUsage::allocationDefinition	examples	90	90	0	0	90	90	0	0	0
 AnalysisCaseUsage::analysisCaseDefinition	examples	11	11	0	0	11	11	0	0	0
@@ -1796,7 +1796,7 @@ ConjugatedPortDefinition::ownedPortConjugator	examples	38	38	0	0	38	38	0	0	0
 ConjugatedPortTyping::conjugatedPortDefinition	examples	36	36	0	0	36	36	0	0	0
 ConjugatedPortTyping::portDefinition	examples	36	36	0	0	36	36	0	0	0
 Conjugation::owningType	examples	38	38	0	0	38	38	0	0	0
-ConnectionUsage::connectionDefinition	examples	220	219	1	0	220	220	0	0	0
+ConnectionUsage::connectionDefinition	examples	220	220	0	0	220	220	0	0	0
 Connector::association	examples	902	738	164	0	8604	8604	0	0	0
 Connector::connectorEnd	examples	902	902	0	0	8604	8604	0	0	0
 Connector::defaultFeaturingType	examples	902	583	319	0	8604	7677	0	927	0
@@ -1912,7 +1912,7 @@ InstantiationExpression::argument	examples	1505	1462	43	0	1505	1488	17	0	0
 InstantiationExpression::instantiatedType	examples	1505	1505	0	0	1505	1505	0	0	0
 InterfaceUsage::interfaceDefinition	examples	8	8	0	0	8	8	0	0	0
 InvocationExpression::operand	examples	1486	1459	27	0	1486	0	584	902	0
-ItemUsage::itemDefinition	examples	2016	2015	1	0	2016	2016	0	0	0
+ItemUsage::itemDefinition	examples	2016	2016	0	0	2016	2016	0	0	0
 LoopActionUsage::bodyAction	examples	2	2	0	0	2	2	0	0	0
 Membership::memberElement	examples	29422	29419	3	0	54168	54168	0	0	0
 Membership::memberElementId	examples	29422	9204	0	20218	54168	54168	0	0	0
@@ -1933,14 +1933,14 @@ Namespace::ownedMember	examples	27346	14751	12595	0	64206	23540	40666	0	0
 Namespace::ownedMembership	examples	27346	14756	12590	0	64206	23545	40661	0	0
 ObjectiveMembership::ownedObjectiveRequirement	examples	49	49	0	0	49	49	0	0	0
 OccurrenceUsage::individualDefinition	examples	4182	2	4120	60	4185	2	0	4183	0
-OccurrenceUsage::occurrenceDefinition	examples	4182	3994	128	60	4185	4185	0	0	0
+OccurrenceUsage::occurrenceDefinition	examples	4182	3995	127	60	4185	4185	0	0	0
 OwningMembership::ownedMemberElement	examples	27072	27072	0	0	51812	51812	0	0	0
 OwningMembership::ownedMemberElementId	examples	27072	6860	0	20212	51812	51812	0	0	0
 OwningMembership::ownedMemberName	examples	27072	15387	11685	0	51812	31896	0	19916	0
 OwningMembership::ownedMemberShortName	examples	27072	40	27032	0	51812	40	0	51772	0
 Package::filterCondition	examples	168	11	157	0	168	11	157	0	0
 ParameterMembership::ownedMemberParameter	examples	6649	6649	0	0	6825	6825	0	0	0
-PartUsage::partDefinition	examples	1148	1147	1	0	1148	1148	0	0	0
+PartUsage::partDefinition	examples	1148	1148	0	0	1148	1148	0	0	0
 PerformActionUsage::performedAction	examples	52	52	0	0	52	52	0	0	0
 PortConjugation::conjugatedPortDefinition	examples	38	38	0	0	38	38	0	0	0
 PortConjugation::originalPortDefinition	examples	38	0	0	38	38	38	0	0	0
@@ -1991,7 +1991,7 @@ StateUsage::doAction	examples	169	4	165	0	169	4	0	165	0
 StateUsage::entryAction	examples	169	36	133	0	169	36	0	133	0
 StateUsage::exitAction	examples	169	2	167	0	169	2	0	167	0
 StateUsage::stateDefinition	examples	169	169	0	0	169	169	0	0	0
-Step::behavior	examples	7846	7715	131	0	7996	7996	0	0	0
+Step::behavior	examples	7846	7719	127	0	7996	7996	0	0	0
 Step::parameter	examples	7846	3780	4066	0	7996	7468	528	0	0
 Subclassification::owningClassifier	examples	268	268	0	0	893	892	0	1	0
 SubjectMembership::ownedSubjectParameter	examples	252	252	0	0	252	252	0	0	0
