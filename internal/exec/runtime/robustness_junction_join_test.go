@@ -198,12 +198,10 @@ func TestRuntimeRobustnessJunctionJoin(t *testing.T) {
 			t.Fatalf("Advance(2) = %v, want no error", err)
 		}
 		var sync *ast.PseudostateNode
-		for _, transitions := range exec.graph.Transitions {
-			for _, transition := range transitions {
-				join, ok := transition.Target.(*ast.PseudostateNode)
-				if ok && join.Kind == ast.PseudostateJoin && join.Name == "sync" {
-					sync = join
-				}
+		for _, transition := range exec.graph.TransitionList() {
+			join, ok := transition.Target.(*ast.PseudostateNode)
+			if ok && join.Kind == ast.PseudostateJoin && join.Name == "sync" {
+				sync = join
 			}
 		}
 		if sync == nil {

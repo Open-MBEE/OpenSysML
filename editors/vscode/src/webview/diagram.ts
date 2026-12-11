@@ -13,6 +13,7 @@ import {
 import { cameoLook, type DiagramStyle, pilotLook, type Routing, routingOf, STYLE_LABELS, STYLES, styleOf } from "../style";
 import { MenuCommand, nodeMenu } from "./actions";
 import { autoLayout, type AutoLayout } from "./autolayout";
+import { layoutRequests } from "./layoutrequests";
 import { loadAvoid, reportAvoidFailure } from "./avoid";
 import { cssEscape, drawCanvas, liftNode } from "./canvas";
 import { dragHint, Drop, dropOn } from "./drop";
@@ -57,6 +58,7 @@ interface WebviewApi {
 declare function acquireVsCodeApi(): WebviewApi;
 
 const vscode = acquireVsCodeApi();
+const placeBoxes = layoutRequests((message) => vscode.postMessage(message));
 const body = document.body;
 const picker = document.getElementById("view") as HTMLSelectElement;
 const styler = document.getElementById("style") as HTMLSelectElement;
@@ -277,6 +279,9 @@ window.addEventListener("message", (event: MessageEvent<ToWebview>) => {
     case "revert":
       revert(message.message);
       return;
+    case "laidOut":
+      placeBoxes.answer(message.id, message.boxes);
+      return;
   }
 });
 
@@ -397,9 +402,9 @@ function draw(result: RenderResult): boolean {
     emptyReason = empty || (result.form === "mermaid" && layout === undefined) ? emptyMessage(result) : undefined;
     showStatus(emptyReason ?? "");
     if (layout !== undefined) {
-      // The grid answers at once; ELK's layered layout replaces it when it resolves.
+      // The grid answers at once; the layered layout replaces it when it resolves.
       showStatus("Laying out…");
-      void autoLayout(result).then((laid) => {
+      void autoLayout(result, { place: placeBoxes.place }).then((laid) => {
         if (last !== result) {
           return;
         }
@@ -469,12 +474,12 @@ function panelOverrides(): Overrides {
   return { hiddenKinds: hiddenSet(), unplaced: freeAuto !== undefined, routing: gesture?.routing ?? routing };
 }
 
-// currentAuto is the ELK layout in force: the free one while Auto layout is, else the one held to the model.
+// currentAuto is the layered layout in force: the free one while Auto layout is, else the one held to the model.
 function currentAuto(): AutoLayout | undefined {
   return freeAuto ?? auto;
 }
 
-// autoLayoutPanel lays the rendering on screen out afresh with ELK, the model's Layout and
+// autoLayoutPanel lays the rendering on screen out afresh, the model's Layout and
 // Route annotations set aside for this panel until the next rendering or Reset to model.
 function autoLayoutPanel(): void {
   const result = last;
@@ -482,7 +487,7 @@ function autoLayoutPanel(): void {
     return;
   }
   showStatus("Laying out…");
-  void autoLayout(result, { free: true }).then((laid) => {
+  void autoLayout(result, { free: true, place: placeBoxes.place }).then((laid) => {
     if (last !== result) {
       return;
     }

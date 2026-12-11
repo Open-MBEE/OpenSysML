@@ -167,7 +167,7 @@ func TestActionDebugByReference(t *testing.T) {
 	exec.KeepTraversals(true)
 	graph := exec.Graph()
 	choose := actionNodeNamed(t, exec, "choose")
-	chooseAt := lower.FlowNode{Graph: graph, ID: graph.ID[choose]}
+	chooseAt := lower.FlowNode{Graph: graph, ID: nodeID(graph, choose)}
 	var q lower.FlowNode
 	for _, node := range graph.BlockNodesOf(chooseAt.ID) {
 		if NodeRef(node).Name() == "q" {
@@ -234,7 +234,7 @@ func TestNestedTraversalNamesTheNestedFlow(t *testing.T) {
 	if err := exec.RunToCompletion(); err != nil {
 		t.Fatalf("RunToCompletion: %v", err)
 	}
-	prep := NodeRef{Graph: exec.Graph(), ID: exec.Graph().ID[actionNodeNamed(t, exec, "prep")]}
+	prep := NodeRef{Graph: exec.Graph(), ID: nodeID(exec.Graph(), actionNodeNamed(t, exec, "prep"))}
 	nested := 0
 	for _, tr := range exec.Traversals() {
 		want := exec.Graph()
@@ -252,4 +252,14 @@ func TestNestedTraversalNamesTheNestedFlow(t *testing.T) {
 	if nested != 1 {
 		t.Errorf("%d traversals ran in prep's flow, want begin->warm alone", nested)
 	}
+}
+
+// flowDecls are the declarations of the flow's nodes, in graph order.
+func flowDecls(graph *lower.ActionGraph) []ast.Node {
+	ids := graph.NodeIDs()
+	decls := make([]ast.Node, len(ids))
+	for i, id := range ids {
+		decls[i] = graph.DeclOf(id)
+	}
+	return decls
 }

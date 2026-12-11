@@ -16,11 +16,7 @@ import (
 func (e *ActionExecutor) AssertedConstraints() []Asserted {
 	if !e.assertedKnown {
 		e.assertedKnown = true
-		var steps []ast.Node
-		if e.graph != nil {
-			steps = e.graph.Nodes
-		}
-		e.asserted = e.ctx.assertedBy(steps, e.action, e.performed)
+		e.asserted = e.ctx.assertedBy(e.graph, e.action, e.performed)
 	}
 	return e.asserted
 }
@@ -37,12 +33,12 @@ func (e *StateExecutor) AssertedConstraints() []Asserted {
 
 // assertedBy lists the constraints the behaviors assert, inherited ones first, less
 // those among the flow's steps.
-func (ctx *Context) assertedBy(steps []ast.Node, behaviors ...*symbols.Symbol) []Asserted {
+func (ctx *Context) assertedBy(flow *lower.ActionGraph, behaviors ...*symbols.Symbol) []Asserted {
 	var asserted []Asserted
 	seen := make(map[*symbols.Symbol]bool)
 	for _, behavior := range behaviors {
 		for _, a := range ctx.AssertionsOf(behavior, nil) {
-			if a.Kind == AssertionConstraint && !seen[a.Symbol] && !slices.Contains(steps, ast.Node(a.usage)) {
+			if _, step := flow.NodeIDOf(a.usage); a.Kind == AssertionConstraint && !seen[a.Symbol] && !step {
 				seen[a.Symbol] = true
 				asserted = append(asserted, a)
 			}
@@ -96,15 +92,11 @@ func (e *performances) nodeAsserted(perf *actionFrame) []Asserted {
 	if asserted, known := e.asserted[perf.node]; known {
 		return asserted
 	}
-	var steps []ast.Node
-	if perf.graph != nil {
-		steps = perf.graph.Nodes
-	}
 	behavior := memberSymbol(perf.parent.scope, perf.node)
 	if perf.body {
 		behavior = perf.scope.Owner()
 	}
-	asserted := e.ctx.assertedBy(steps, behavior)
+	asserted := e.ctx.assertedBy(perf.graph, behavior)
 	if e.asserted == nil {
 		e.asserted = make(map[ast.Node][]Asserted)
 	}

@@ -1,18 +1,29 @@
-//go:build !unix
+//go:build !unix && !windows
 
 package analysis
 
 import "os/exec"
 
-// ownProcessGroup is a no-op: only the unix targets have process groups; Windows, Plan 9
-// and the WebAssembly hosts have no syscall.SysProcAttr.Setpgid.
-func ownProcessGroup(*exec.Cmd) {
+// processTree is the engine process alone: Plan 9 and the WebAssembly hosts have no means
+// here to end a process's descendants with it.
+type processTree struct{}
+
+// own has nothing to mark.
+func (*processTree) own(*exec.Cmd) {
 	// Intentionally empty: there is no process group to mark.
 }
 
-// killProcessGroup ends the engine process.
-func killProcessGroup(cmd *exec.Cmd) {
+// adopt has nothing to do.
+func (*processTree) adopt(*exec.Cmd) error { return nil }
+
+// kill ends the engine process.
+func (*processTree) kill(cmd *exec.Cmd) {
 	if cmd.Process != nil {
 		_ = cmd.Process.Kill()
 	}
+}
+
+// release has nothing to give back.
+func (*processTree) release() {
+	// Intentionally empty: no handle is held.
 }

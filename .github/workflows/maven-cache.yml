@@ -11,7 +11,8 @@ on:
       - .github/actions/maven-cache/**
   # An entry no run read for a week is evicted: the daily run reads it, or saves it again.
   schedule:
-    - cron: '17 5 * * *'
+    # 10:17 UTC (02:17 PST): overnight Pacific time, off the PR runs' hours.
+    - cron: '17 10 * * *'
   workflow_dispatch:
 
 permissions:

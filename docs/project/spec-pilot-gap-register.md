@@ -1608,6 +1608,44 @@ subperformances` note of item 13 (§8.4.16.2 example 2) and `'subparts' from Ite
 `Items::Items::subparts` typo of §8.4.9.2 example 3 and §8.4.10.2 example 2, collateral of the
 unresolved reference.
 
+### 34. Feature::type of a usage whose kind's base the pilot does not subset
+
+**Model text**
+
+```sysml
+package T7 {
+    action def AW {
+        action loop1 subsets Actions::Action::whileLoops {
+            in calc redefines Actions::WhileLoopAction::whileTest { true }
+        }
+    }
+    connection def AB { end a; end b; }
+    part def P { part a; part b; binding ab1 : AB bind a = b; }
+}
+```
+
+**Pilot:** `Feature::type` of the `calc` is `Performances::BooleanEvaluation` alone, and of `ab1`
+is `AB` alone (`2026-09.1`; §8.4.13.10 example 2 `whileTest` and `untilTest`, and
+`Simple Tests/ConnectionTest.sysml` `ab1`).
+
+**OpenSysML:** `BooleanEvaluation` with `Calculations::Calculation`, and `AB` with
+`Links::SelfLink`. `CalculationUsage::calculationDefinition` and `Expression::function`, each
+single-valued, are the first of the ordered types, the `calc`'s own `BooleanEvaluation`, as in the
+pilot.
+
+**Specification:** SysML §8.3.19.3 `checkCalculationUsageSpecialization`: "A CalculationUsage must
+specialize directly or indirectly the CalculationUsage Calculations::calculations from the Systems
+Model Library." KerML §8.3.4.5.2 `checkBindingConnectorSpecialization`: "A BindingConnector must
+directly or indirectly specialize the base BindingConnector Links::selfLinks from the Kernel
+Semantic Library." Neither `WhileLoopAction::whileTest` nor `AB` specializes its base, so each
+subsetting is implied. KerML §8.3.3.3.4 `deriveFeatureType`: "The types of a Feature are the union
+of the types of its typings and the types of the Features it subsets, with all redundant supertypes
+removed." `BooleanEvaluation` and `Calculation` both specialize `Evaluation` and neither the other;
+`AB` and `SelfLink` likewise, so both stay in the union.
+
+**Assessment:** spec clear; the pilot's type leaves out a subsetting the constraint requires.
+Nothing to change.
+
 ## Inventory A — `spec-compliance.md` rows justified by the pilot or by nothing
 
 Every row of `docs/project/spec-compliance.md` was classified as (a) citing a specification
