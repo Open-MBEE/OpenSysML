@@ -560,6 +560,8 @@ type migration struct {
 	// indexed locates each element's report entry by id, so an element that
 	// several writers account for is reported once.
 	indexed map[string]int
+	// reportEntries locates ID-less elements by source identity.
+	reportEntries map[*sysmlv1.Element]int
 	// verdicts is each reported element's verdict, kept per element: indexed
 	// cannot hold two elements sharing an id, an empty one included.
 	verdicts map[*sysmlv1.Element]Verdict
@@ -740,6 +742,10 @@ func (m *migration) add(e *sysmlv1.Element, v Verdict, target, note string) {
 		m.verdicts[e] = en.Verdict
 		return
 	}
+	if m.reportEntries == nil {
+		m.reportEntries = map[*sysmlv1.Element]int{}
+	}
+	m.reportEntries[e] = len(m.report.Entries)
 	m.indexed[e.ID] = len(m.report.Entries)
 	m.report.Entries = append(m.report.Entries, Entry{
 		ID: e.ID, Kind: kindOf(e), Name: qualifiedName(e), Target: target, Verdict: v, Note: joinNotes(note, renamed),
@@ -1668,6 +1674,9 @@ func (m *migration) note(e *sysmlv1.Element, note string) {
 // when approximate says so; an element not yet reported keeps the note until add reports it.
 func (m *migration) annotate(e *sysmlv1.Element, note string, approximate bool) {
 	i, ok := m.indexed[e.ID]
+	if e.ID == "" {
+		i, ok = m.reportEntries[e]
+	}
 	if !ok {
 		p := m.pending[e]
 		if p == nil {
@@ -3474,6 +3483,7 @@ func (m *migration) connector(c *sysmlv1.Element) {
 		return
 	}
 	paths, decl, kw, _, note := m.connectorForm(c, segs)
+	m.reportEndpointConflicts(c, paths)
 	if m.asFlows[c] {
 		m.connectorAsFlows(c, segs, paths)
 		return
@@ -3495,6 +3505,24 @@ func (m *migration) connector(c *sysmlv1.Element) {
 	m.add(c, Mapped, target, note)
 	for _, f := range m.flows[c] {
 		m.itemFlow(f, c, segs, paths)
+	}
+}
+
+// reportEndpointConflicts records contradictory single-part receivers without
+// changing the resolved path or treating a longer nested path as a contradiction.
+func (m *migration) reportEndpointConflicts(c *sysmlv1.Element, paths []string) {
+	for i, end := range c.Owned("end") {
+		nested := stereo(end, "NestedConnectorEnd")
+		if nested == nil || len(nested.IDs("propertyPath")) != 1 {
+			continue
+		}
+		part := m.model.Ref(end, "partWithPort")
+		path := m.model.Lookup(nested.IDs("propertyPath")[0])
+		if part == nil || path == nil || part.IsProxy() || path.IsProxy() || part == path {
+			continue
+		}
+		m.downgrade(c, fmt.Sprintf("conflicting connector end %s: partWithPort %s differs from propertyPath %s; emitted path %s",
+			end.ID, part.ID, path.ID, paths[i]))
 	}
 }
 
