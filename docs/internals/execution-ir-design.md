@@ -720,7 +720,7 @@ record keeps for identity and diagnostics (93: `Node`, `Decl`), and tree value t
   | Exported tables keyed by a tree node, `StateGraph` | 34 | 298 | 294 | 31 | 58 |
   | Private fields whose type names a tree type | 37 | 206 | 6 | 0 | 0 |
 
-  - **8d-1** (open). `exec/runtime` and its tests stop reading those tables: a flow's
+  - **8d-1** (merged, #3017). `exec/runtime` and its tests stop reading those tables: a flow's
     nodes, edges, bodies, nested flows and accepts and a machine's states, regions,
     pseudostates and transitions are read by id (`StateOf`, `VertexDecl`, `RegionIDOf`,
     `PseudoIDOf`, `EntryTransitionList`, `BlockNodeOf` and `ReceivesFlow` are the accessors
