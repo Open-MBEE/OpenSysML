@@ -832,6 +832,24 @@ func (w *Workspace) StateGraph(sym *symbols.Symbol) (*lower.StateGraph, error) {
 	return graph, err
 }
 
+// ActionGraph lowers the action sym declares through the workspace's shared
+// resolver, so the metadata the lowering reads — a succession's Probability —
+// resolves as the runtime's lowering resolves it.
+func (w *Workspace) ActionGraph(sym *symbols.Symbol) (*lower.ActionGraph, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	scope := sym.Scope
+	if scope == nil {
+		scope = sym.OwnerScope
+	}
+	var graph *lower.ActionGraph
+	var err error
+	w.queryLocked("", func(resolver *resolve.Resolver, _ *semantics.Model) {
+		graph, err = lower.ToActionGraphWith(sym.Decl, scope, resolver)
+	})
+	return graph, err
+}
+
 // TopLevelSymbols returns the symbols declared at the root of the index as seen
 // from the document named doc: the standard library's top-level packages and
 // every document's top-level declarations. This is the read path for completion,

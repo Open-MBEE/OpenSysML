@@ -981,8 +981,8 @@ type ObjectFlow struct {
 // itself owns — which every expression the graph carries is evaluated in.
 // Returns error if graph is malformed (e.g., no initial node, dangling edges).
 // Without the name-resolution tier's resolver a Probability annotation cannot be
-// told from any other metadata, so none is read; a caller holding one uses
-// ToActionGraphWith.
+// told from any other metadata, so an annotated succession is refused with a
+// ProbabilityError; a caller holding a resolver uses ToActionGraphWith.
 func ToActionGraph(actionDecl ast.Node, scope *symbols.Scope) (*ActionGraph, error) {
 	return ToActionGraphWith(actionDecl, scope, nil)
 }

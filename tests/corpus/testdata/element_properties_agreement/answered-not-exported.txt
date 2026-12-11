@@ -425,7 +425,7 @@ JoinNode::behavior	10	symbol-26
 JoinNode::definition	10	symbol-37
 JoinNode::occurrenceDefinition	10	symbol-41
 JoinNode::type	10	symbol-19
-LiteralBoolean::isModelLevelEvaluable	409	symbol-45
+LiteralBoolean::isModelLevelEvaluable	410	symbol-45
 LiteralInfinity::isModelLevelEvaluable	182	symbol-45
 LiteralInteger::isModelLevelEvaluable	1080	symbol-45
 LiteralRational::isModelLevelEvaluable	278	symbol-45

@@ -712,9 +712,11 @@ func (m *Model) DirectSupertypes(sym *symbols.Symbol) []*symbols.Symbol {
 	m.impliedSupers[sym] = implied
 
 	// An answer derived while a guard cut a query short saw fewer members than
-	// the finished model has, so it is recomputed on the next query, not memoized.
+	// the finished model has, so it and the implied generals derived with it are
+	// recomputed on the next query, not memoized.
 	if !m.resolver.Leave() {
 		delete(m.directSupers, sym)
+		delete(m.impliedSupers, sym)
 		journal(m, m.provisionalSupers, sym, sym.Decl)
 		m.provisionalSupers[sym] = true
 		return out

@@ -136,8 +136,12 @@ func NewContext(name string, kind source.Kind, idx *symbols.Index, parseDiags []
 
 // Share hands the context a resolver, model and gathers that outlive it — a
 // workspace's, kept across analyses — instead of the fresh ones it would make.
+// The model is attached to the resolver, as Model attaches the one it makes.
 func (c *Context) Share(resolver *resolve.Resolver, model *semantics.Model, gathers *Gathers) {
 	c.resolver, c.model, c.gathers = resolver, model, gathers
+	if resolver != nil && model != nil {
+		resolver.SetModel(model)
+	}
 }
 
 // InBatch places the context in batch, reading the gathers the batch shares

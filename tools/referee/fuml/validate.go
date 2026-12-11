@@ -3,7 +3,6 @@ package fuml
 import (
 	"fmt"
 
-	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
@@ -24,11 +23,7 @@ func Validate(em *Emitted) []string {
 	if len(syms) != 1 {
 		return append(problems, fmt.Sprintf("%s: %d symbols named", em.Qualified, len(syms)))
 	}
-	scope := syms[0].Scope
-	if scope == nil {
-		scope = syms[0].OwnerScope
-	}
-	if _, err := lower.ToActionGraph(syms[0].Decl, scope); err != nil {
+	if _, err := ws.ActionGraph(syms[0]); err != nil {
 		problems = append(problems, "lower: "+err.Error())
 	}
 	return problems

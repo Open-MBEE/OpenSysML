@@ -162,7 +162,7 @@
 2	sysml/7.13.4/1.sysml
 3	sysml/7.13.4/3.sysml
 2	sysml/7.13.4/4.sysml
-2	sysml/7.13.5/1.sysml
+4	sysml/7.13.5/1.sysml
 5	sysml/7.14.2/1.sysml
 2	sysml/7.15.2/1.sysml
 3	sysml/7.16.2/1.sysml

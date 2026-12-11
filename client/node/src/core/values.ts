@@ -1405,7 +1405,7 @@ export function valuesEqual(a: SysMLValue, b: SysMLValue): boolean {
     case "rational":
     case "real":
     case "complex":
-      return numbersEqual(a, b);
+      return isUnbounded(a) ? isUnbounded(b) : numbersEqual(a, b);
     case "boolean":
       return b.kind === "boolean" && a.value === b.value;
     case "string":
@@ -1468,11 +1468,17 @@ export function valuesEqual(a: SysMLValue, b: SysMLValue): boolean {
         a.countUpper === b.countUpper
       );
     case "infinity":
+      return isUnbounded(b);
     case "null":
     case "unset":
     case "absent":
       return b.kind === a.kind;
   }
+}
+
+/** Whether the value is `*`, which the service also reads from a positive-infinite `real`. */
+function isUnbounded(value: SysMLValue): boolean {
+  return value.kind === "infinity" || (value.kind === "real" && value.value === Infinity);
 }
 
 /** The model's absent value: a `null`, or a collection with no members. */
@@ -1773,7 +1779,8 @@ function checkInt64(value: bigint): void {
  * Encodes a caller-facing value for the wire, requiring of `info` each
  * capability a value kind needs before the call is sent — exactly the checks
  * Python's `Connection._python_to_value` makes. A `SysMLValue` encodes as
- * itself; a boolean, string, bigint and number encode as the scalar arms; a
+ * itself; a boolean, string, bigint and number encode as the scalar arms, the
+ * number `Infinity` as the unbounded `*` and `NaN` as nothing at all; a
  * JavaScript array and `Set` encode as a sequence and a set.
  */
 export function toValue(input: ValueInput, info: ServerInfo): Value {
@@ -1792,7 +1799,11 @@ function normalizeInput(input: unknown): SysMLValue {
     case "bigint":
       return { kind: "int", value: input };
     case "number":
-      return { kind: "real", value: input };
+      // KerML 9.3.2.2.9 adds two infinities to Real and no NaN; `*` has an arm of its own.
+      if (Number.isNaN(input)) {
+        throw new UnsupportedValueError("NaN is not a Real, so it cannot be sent as a value");
+      }
+      return input === Infinity ? { kind: "infinity" } : { kind: "real", value: input };
     case "string":
       return { kind: "string", value: input };
     case "undefined":
@@ -1898,6 +1909,15 @@ export function requireInput(value: SysMLValue, info: ServerInfo): void {
     case "int":
     case "rational":
       requireMagnitudes([value]);
+      return;
+    case "real":
+      if (Number.isNaN(value.value)) {
+        throw new UnsupportedValueError("NaN is not a Real, so it cannot be sent as a value");
+      }
+      // The service reads a positive-infinite double as `*`, which it gates.
+      if (value.value === Infinity) {
+        require(CAPABILITY_INFINITY_VALUE);
+      }
       return;
     case "complex":
       require(CAPABILITY_COMPLEX_VALUES);

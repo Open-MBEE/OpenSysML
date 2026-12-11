@@ -78,6 +78,31 @@ func TestEnclosingDeclarationShadowsANestedImport(t *testing.T) {
 	}
 }
 
+// An unfiltered read of a redefinition target made before the document walk does not
+// decide what the redefinition's own site resolves it to (KerML 8.2.3.5.2).
+func TestUnfilteredReadBeforeTheWalkDoesNotDecideARedefinitionTarget(t *testing.T) {
+	root := parsedRoot(t, "d.kerml", `package P {
+		feature A { feature a2; }
+		feature direct {
+			feature A { feature a9; }
+			feature B redefines A { feature b redefines a2; }
+		}
+	}`)
+	idx := symbols.NewIndex()
+	idx.AddDocument("d.kerml", root)
+	idx.ExpandWildcardImports()
+	r := resolverWithSpecializations(idx)
+	for _, fqn := range []string{"P::direct::B", "P::direct::B::b"} {
+		for _, sym := range idx.LookupQualified(fqn) {
+			specializationModel{r: r}.DirectSupertypes(sym)
+		}
+	}
+	r.ResolveDocument("d.kerml", root)
+	if len(r.Diagnostics) != 0 {
+		t.Fatalf("an earlier unfiltered read decided the redefinition target: %v", r.Diagnostics)
+	}
+}
+
 // Two roots of the same name are one global name, and the tail of a qualified
 // reference continues in the root it resolved to (reference fixture
 // DependencySamePackageName).

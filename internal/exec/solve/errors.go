@@ -273,6 +273,21 @@ func (e *NoSolverError) Error() string {
 // Unwrap returns ErrNoSolver.
 func (e *NoSolverError) Unwrap() error { return ErrNoSolver }
 
+// DialectError reports a DialectEnv value that names no way to start a solver. It
+// unwraps to ErrNoSolver: no solver is run on a guess.
+type DialectError struct {
+	// Dialect is the value stated.
+	Dialect string
+}
+
+// Error names the value and the ones that are understood.
+func (e *DialectError) Error() string {
+	return fmt.Sprintf("%s: %s names %q, which is not z3, cvc5 or stdin", ErrNoSolver, DialectEnv, e.Dialect)
+}
+
+// Unwrap returns ErrNoSolver.
+func (e *DialectError) Unwrap() error { return ErrNoSolver }
+
 // SolverProcessError says which solver failed, at which step, and what it wrote
 // on standard error. It unwraps to ErrSolverProcess.
 type SolverProcessError struct {

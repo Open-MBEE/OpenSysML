@@ -107,21 +107,34 @@ func AnalyzeWithKind(name string, kind source.Kind, root *ast.RootNamespace,
 }
 
 // dropEscalatedWarnings removes a parser warning a pass reports again as an
-// error of the same code at the same span, so a finding is reported once.
-func dropEscalatedWarnings(diags []diag.Diagnostic) []diag.Diagnostic {
+// error of the same code over the same span, so a finding is reported once.
+// Only the parser's own warnings are dropped: another pass's warning that shares
+// the code and place is a finding of its own.
+func dropEscalatedWarnings(diags, parseDiags []diag.Diagnostic) []diag.Diagnostic {
 	type finding struct {
-		code   string
-		offset int
+		code string
+		span source.Span
+	}
+	type warning struct {
+		finding
+		source, message string
+	}
+	parsed := map[warning]bool{}
+	for _, d := range parseDiags {
+		if d.Severity == diag.SeverityWarning {
+			parsed[warning{finding{d.Code, d.Span}, d.Source, d.Message}] = true
+		}
 	}
 	escalated := map[finding]bool{}
 	for _, d := range diags {
 		if d.Severity == diag.SeverityError {
-			escalated[finding{d.Code, d.Span.Offset}] = true
+			escalated[finding{d.Code, d.Span}] = true
 		}
 	}
 	out := make([]diag.Diagnostic, 0, len(diags))
 	for _, d := range diags {
-		if d.Severity == diag.SeverityWarning && escalated[finding{d.Code, d.Span.Offset}] {
+		at := finding{d.Code, d.Span}
+		if d.Severity == diag.SeverityWarning && escalated[at] && parsed[warning{at, d.Source, d.Message}] {
 			continue
 		}
 		out = append(out, d)
@@ -202,7 +215,7 @@ func AnalyzeShared(name string, kind source.Kind, root *ast.RootNamespace,
 }
 
 func analyze(ctx *Context, root *ast.RootNamespace) []diag.Diagnostic {
-	diags := dropEscalatedWarnings(DefaultRegistry().Run(ctx, ctx.Name, root))
+	diags := dropEscalatedWarnings(DefaultRegistry().Run(ctx, ctx.Name, root), ctx.ParseDiagnostics)
 	sort.SliceStable(diags, func(i, j int) bool {
 		a, b := diags[i], diags[j]
 		if a.Span.Offset != b.Span.Offset {

@@ -701,6 +701,7 @@ func referenceEnvironment() []usage.Item {
 func solverEnvironment() []usage.Item {
 	return []usage.Item{
 		usage.Entry("OPENSYSML_SMT", "Executable the %check, %explain, %solve, %configure and %optimize commands drive as their SMT solver, speaking SMT-LIB2 on standard input (experimental). Unset looks for z3, then cvc5, on PATH."),
+		usage.Entry("OPENSYSML_SMT_DIALECT", "How the solver is started to read SMT-LIB2 from standard input: z3, cvc5, or stdin for an executable that needs no arguments. Unset, an executable whose name contains z3 or cvc5 is started as that solver and any other with no arguments; another value is refused."),
 		usage.Entry("OPENSYSML_SMT_TIMEOUT", "How long one solver query may take, as a Go duration. Default 10s, after which the verdict is unknown; a check's -check-timeout takes its place for the smt engine's queries."),
 		usage.Entry("OPENSYSML_SMT_CORE_BUDGET", "How long %explain may spend reducing an unsat core to a minimal one, as a Go duration. Default 30s."),
 		usage.Entry("OPENSYSML_SMT_MAX_CONFIGURATIONS", "How many variant selections %configure ... all may report before saying the enumeration was cut short. Default 32."),

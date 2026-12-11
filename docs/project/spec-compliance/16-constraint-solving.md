@@ -33,7 +33,7 @@ Conditions come from the evaluator's own collection (`runtime.Context.Conditions
 
 ### Solving a query — experimental, opt-in
 
-A solver is run as a process speaking SMT-LIB2 on standard input: `OPENSYSML_SMT` names one explicitly, else `z3` and then `cvc5` are looked for on `PATH`. `OPENSYSML_SMT_TIMEOUT` overrides the 10s budget one query is given.
+A solver is run as a process speaking SMT-LIB2 on standard input: `OPENSYSML_SMT` names one explicitly, else `z3` and then `cvc5` are looked for on `PATH`. `OPENSYSML_SMT_DIALECT` states the arguments it is started with (`z3`, `cvc5`, or `stdin` for none) where its name does not. `OPENSYSML_SMT_TIMEOUT` overrides the 10s budget one query is given.
 
 | Rule | Implementation (file:function) | Tests | Status |
 |---|---|---|---|

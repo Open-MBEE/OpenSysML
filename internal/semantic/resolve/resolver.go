@@ -87,6 +87,9 @@ type elementFilterChecker interface {
 type resolution struct {
 	sym *symbols.Symbol
 	ok  bool
+	// unfiltered marks a main-memo answer read with no filter, which the reference's own
+	// site, reading under its filter, does not take and replaces.
+	unfiltered bool
 }
 
 type featureChainKey struct {
@@ -114,11 +117,11 @@ type importVisit struct {
 	all          bool
 }
 
+// filteredMemoKey keys an answer read under a filter that is not qn's own site's:
+// it holds for the declaration hidden, and never enters the main memo.
 type filteredMemoKey struct {
-	qn               *ast.QualifiedName
-	decl             ast.Node
-	prefix           bool
-	skipBorrowedName bool
+	qn   *ast.QualifiedName
+	decl ast.Node
 }
 
 // Resolver performs lazy name resolution over a symbol index, memoizing results
@@ -803,15 +806,14 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 		r.aside(func() { sym, ok = r.resolveQualified(scope, qn, hide) })
 		return sym, ok
 	}
+	// A filter that skips the naming target or the borrowed name is the one qn's own
+	// site resolves it under, so its answer is qn's and replaces an unfiltered one.
 	cacheMain := hide == nil || hide.skipNamingTarget || hide.skipBorrowedName
 	if cacheMain {
-		if res, done := r.memo[qn]; done {
+		if res, done := r.memo[qn]; done && (hide == nil || !res.unfiltered) {
 			return r.found(res)
 		}
-	} else if res, done := r.filtered[filteredMemoKey{
-		qn: qn, decl: hide.decl, prefix: hide.skipNamingTarget,
-		skipBorrowedName: hide.skipBorrowedName,
-	}]; done {
+	} else if res, done := r.filtered[filteredMemoKey{qn: qn, decl: hide.decl}]; done {
 		return r.found(res)
 	}
 	mode, keyed := r.modeKey(qn, hide)
@@ -862,13 +864,11 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 	if (res.ok || r.quiet == 0) && r.allVisible == 0 {
 		if cacheMain {
 			if res.ok || hide == nil {
+				res.unfiltered = hide == nil
 				r.memoize(qn, res)
 			}
 		} else if res.ok || r.quiet == 0 {
-			key := filteredMemoKey{
-				qn: qn, decl: hide.decl, prefix: hide.skipNamingTarget,
-				skipBorrowedName: hide.skipBorrowedName,
-			}
+			key := filteredMemoKey{qn: qn, decl: hide.decl}
 			journalNew(r, r.filtered, key, qn)
 			r.filtered[key] = res
 		}
@@ -903,7 +903,7 @@ func (r *Resolver) ResolveName(scope *symbols.Scope, name string, at ast.Node) (
 	settled := r.Leave()
 	res.sym = r.AliasedElement(res.sym)
 	if r.AliasNamesNothing(res.sym) {
-		res = resolution{nil, false}
+		res = resolution{}
 	}
 	// A result found with the boundary lifted for an enclosing `import all` is
 	// not what this reference resolves to in general, so it is not memoized.

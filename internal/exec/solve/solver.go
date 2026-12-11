@@ -20,6 +20,11 @@ import (
 // the path of an executable speaking SMT-LIB2 on standard input.
 const SolverEnv = "OPENSYSML_SMT"
 
+// DialectEnv names the environment variable that states how the solver is started
+// to read SMT-LIB2 from standard input: "z3", "cvc5", or "stdin" for an executable
+// that needs no arguments. Unset, the executable's name decides.
+const DialectEnv = "OPENSYSML_SMT_DIALECT"
+
 // TimeoutEnv names the environment variable that overrides how long a solver is
 // given, as a Go duration ("5s", "500ms").
 const TimeoutEnv = "OPENSYSML_SMT_TIMEOUT"
@@ -188,30 +193,45 @@ func Discover() (*Solver, error) {
 		if err != nil {
 			return nil, &NoSolverError{Override: override}
 		}
-		return newSolver(path), nil
+		return newSolver(path)
 	}
 	for _, name := range candidates {
 		path, err := exec.LookPath(name)
 		if err != nil {
 			continue
 		}
-		return newSolver(path), nil
+		return newSolver(path)
 	}
 	return nil, &NoSolverError{Looked: candidates}
 }
 
-// newSolver builds a solver for an executable, with the arguments its family
-// needs to read a script from standard input.
-func newSolver(path string) *Solver {
+// newSolver builds a solver for an executable, with the arguments its dialect
+// needs to read a script from standard input: the one DialectEnv states, else the
+// one the executable's name shows, else none.
+func newSolver(path string) (*Solver, error) {
 	name := baseName(path)
 	s := &Solver{Name: name, Path: path, Timeout: timeoutFromEnv()}
-	switch {
-	case strings.Contains(name, "z3"):
-		s.Args = []string{"-smt2", "-in"}
-	case strings.Contains(name, "cvc5"):
-		s.Args = []string{"--lang=smt2", "--incremental"}
+	dialect := strings.ToLower(strings.TrimSpace(os.Getenv(DialectEnv)))
+	if dialect == "" {
+		switch {
+		case strings.Contains(name, "z3"):
+			dialect = "z3"
+		case strings.Contains(name, "cvc5"):
+			dialect = "cvc5"
+		default:
+			dialect = "stdin"
+		}
 	}
-	return s
+	switch dialect {
+	case "z3":
+		s.Args = []string{"-smt2", "-in"}
+	case "cvc5":
+		s.Args = []string{"--lang=smt2", "--incremental"}
+	case "stdin":
+	default:
+		return nil, &DialectError{Dialect: dialect}
+	}
+	return s, nil
 }
 
 // baseName is the executable's file name, without a directory or an extension.

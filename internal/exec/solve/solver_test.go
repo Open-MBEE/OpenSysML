@@ -396,6 +396,41 @@ func TestDiscovery(t *testing.T) {
 	}
 }
 
+// TestDialectFromEnv: the stated dialect, not the executable's name, decides the
+// arguments an override is started with, and a dialect that names none is a typed
+// error rather than a solver started on a guess.
+func TestDialectFromEnv(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	wrapper := writeExecutable(t, dir, "my-solver")
+	t.Setenv(SolverEnv, wrapper)
+	for dialect, want := range map[string][]string{
+		"":      nil,
+		"stdin": nil,
+		"z3":    {"-smt2", "-in"},
+		" CVC5": {"--lang=smt2", "--incremental"},
+	} {
+		t.Setenv(DialectEnv, dialect)
+		solver, err := Discover()
+		if err != nil {
+			t.Fatalf("%s=%q: %v", DialectEnv, dialect, err)
+		}
+		if !slices.Equal(solver.Args, want) {
+			t.Errorf("%s=%q starts the override with %v, want %v", DialectEnv, dialect, solver.Args, want)
+		}
+	}
+	t.Setenv(SolverEnv, writeExecutable(t, dir, "z3"))
+	t.Setenv(DialectEnv, "stdin")
+	if solver, err := Discover(); err != nil || len(solver.Args) != 0 {
+		t.Fatalf("a wrapper named z3 stated as stdin: %v, %v; want no arguments", solver, err)
+	}
+	t.Setenv(DialectEnv, "yices")
+	var unknown *DialectError
+	if _, err := Discover(); !errors.As(err, &unknown) || !errors.Is(err, ErrNoSolver) || unknown.Dialect != "yices" {
+		t.Fatalf("error %v, want a DialectError naming yices", err)
+	}
+}
+
 // TestTimeoutFromEnv: the timeout override is read, and a nonsensical one falls
 // back to the default rather than leaving a solver unbounded.
 func TestTimeoutFromEnv(t *testing.T) {
