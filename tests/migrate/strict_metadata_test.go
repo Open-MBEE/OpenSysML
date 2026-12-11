@@ -111,3 +111,25 @@ func TestStrictCallCommentHasConsistentFinding(t *testing.T) {
 		t.Fatalf("contradictory finding: %s", entries[0].Note)
 	}
 }
+
+func TestStrictForeignNameDoesNotMaskInheritedKindLoss(t *testing.T) {
+	data, err := os.ReadFile("testdata/xmi/profile_inheritance.xmi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := strings.Replace(string(data), "</xmi:XMI>", `<Vendor:Trace xmlns:Vendor="https://example.com/vendor" xmi:id="_vendor_trace" base_Abstraction="_trace"/></xmi:XMI>`, 1)
+	result, err := migrate.MigrateOptions("collision.xmi", []byte(input), migrate.Options{Strict: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := entriesFor(result, "_trace")
+	if len(entries) != 1 {
+		t.Fatalf("entries: %v", entries)
+	}
+	for _, want := range []string{"stereotype name retained as comment text", "profile URI omitted: https://example.com/vendor", "stereotype annotation omitted entirely", "omitted annotation represents the standard dependency kind «Trace»"} {
+		if !strings.Contains(entries[0].Note, want) {
+			t.Errorf("missing %q: %s", want, entries[0].Note)
+		}
+	}
+	wantLine(t, result.Notation, "// applied stereotype «Trace»")
+}

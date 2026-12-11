@@ -4884,7 +4884,7 @@ func (m *migration) appliedStereotypes(e *sysmlv1.Element, write bool, kind stri
 				profile = s.Namespace
 			}
 			m.appliedStereotype(e, s.Name, profile, tags)
-			if s.Name == kind {
+			if s.Name == kind && isStandard(s) {
 				kindCommented = true
 			}
 		}
@@ -4899,6 +4899,7 @@ func (m *migration) appliedStereotypes(e *sysmlv1.Element, write bool, kind stri
 		if m.strict {
 			if !kindCommented {
 				m.strictStereotypeLoss(e, kind, "", nil, false)
+				m.note(e, "omitted annotation represents the standard dependency kind «"+kind+"»")
 			}
 		} else {
 			m.appliedStereotype(e, kind, "", nil)
