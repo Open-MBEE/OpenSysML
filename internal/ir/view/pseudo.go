@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // PseudoViewPrefix marks a rendering of exposed elements rather than a declared
@@ -71,6 +72,20 @@ func PseudoViewExposed(idx *symbols.Index, doc, target string) []*symbols.Symbol
 // DeclaredIn is the element fqn names in the document: by qualified name in the index,
 // else by qualified or simple name among the document's own declarations.
 func DeclaredIn(idx *symbols.Index, doc, fqn string) *symbols.Symbol {
+	if sym := declaredAs(idx, doc, fqn); sym != nil {
+		return sym
+	}
+	// An export stamps a name as the notation writes it ('my model'::v); the index registers it unquoted.
+	if segments, ok := source.QualifiedNameSegments(fqn); ok {
+		if registered := strings.Join(segments, "::"); registered != fqn {
+			return declaredAs(idx, doc, registered)
+		}
+	}
+	return nil
+}
+
+// declaredAs is DeclaredIn for a name spelled as the index registers it.
+func declaredAs(idx *symbols.Index, doc, fqn string) *symbols.Symbol {
 	for _, sym := range idx.LookupQualified(fqn) {
 		if sym.DocName == doc {
 			return sym

@@ -3,6 +3,7 @@
 package lsp
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -33,6 +34,9 @@ type ImportDiagramParams struct {
 	// Structure lets the file author the model: shapes and lines drawn in draw.io are declared and
 	// elements whose cells were deleted are deleted, where the default reports them and leaves the model alone.
 	Structure bool `json:"structure,omitempty"`
+	// Seed is the text a document holding nothing but blanks is imported into as if it held it: the
+	// view is rendered from it, and the edit writes it with what the file adds.
+	Seed string `json:"seed,omitempty"`
 }
 
 // ImportDiagramEdit is one edit the import plans: the annotation kind, the
@@ -103,19 +107,32 @@ func (s *Server) ImportDiagram(params *ImportDiagramParams) (*ImportDiagramResul
 	if err != nil {
 		return nil, err
 	}
-	var (
-		rendering *view.Rendering
-		snapshot  *model.Snapshot
-	)
-	if err := s.ws.Read(func(r *model.Reading) (err error) {
-		rendering, snapshot, err = r.RenderOverlaidView(name, file.View, "", nil, 0, nil)
-		if err == nil {
-			r.LinkSites(rendering, snapshot)
-		}
+	if params.Seed == "" {
+		var out *ImportDiagramResult
+		return out, s.ws.Read(func(r *model.Reading) (err error) {
+			out, err = s.importDiagram(r, params, name, file, nil)
+			return err
+		})
+	}
+	held := s.ws.Document(name)
+	if len(bytes.TrimSpace(held.Content)) != 0 {
+		return nil, fmt.Errorf("%s: a seed is what a document holding nothing is imported into, and %s holds text", jsonrpc2.ErrInvalidParams, name)
+	}
+	var out *ImportDiagramResult
+	return out, s.ws.Supposing(held, []byte(params.Seed), func(r *model.Reading) (err error) {
+		out, err = s.importDiagram(r, params, name, file, held)
 		return err
-	}); err != nil {
+	})
+}
+
+// importDiagram plans the import of file over the documents as r reads them. A held document is the
+// one the workspace holds where r reads a seed, and the edit is of its text.
+func (s *Server) importDiagram(r *model.Reading, params *ImportDiagramParams, name string, file *view.DrawioFile, held *model.Document) (*ImportDiagramResult, error) {
+	rendering, snapshot, err := r.RenderOverlaidView(name, file.View, "", nil, 0, nil)
+	if err != nil {
 		return nil, err
 	}
+	r.LinkSites(rendering, snapshot)
 	read := rendering.ImportDrawio
 	if params.Structure {
 		read = rendering.AuthorDrawio
@@ -129,7 +146,7 @@ func (s *Server) ImportDiagram(params *ImportDiagramParams) (*ImportDiagramResul
 	result, err := modeledit.ImportDrawio(imp, params.Inline, func(ops []modeledit.Operation) (*model.EditResult, error) {
 		var result *model.EditResult
 		var err error
-		result, version, ok, err = s.ws.ApplyEdit(name, ops, snapshot.Documents())
+		result, version, ok, err = r.ApplyEdit(name, ops, snapshot.Documents())
 		return result, err
 	})
 	out := &ImportDiagramResult{View: file.View, DryRun: params.DryRun, Edits: []ImportDiagramEdit{},
@@ -160,11 +177,14 @@ func (s *Server) ImportDiagram(params *ImportDiagramParams) (*ImportDiagramResul
 		if !errors.As(err, &refusal) {
 			return nil, err
 		}
-		out.Refused = []ModelEditRefusal{s.refusal(refusal, s.ws.Document(name).Content)}
+		out.Refused = []ModelEditRefusal{s.refusal(refusal, snapshot.Rendered.Content)}
 		return out, nil
 	}
 	changes := make([]protocol.DocumentChange, 0, len(result.Documents))
 	for _, edited := range result.Documents {
+		if held != nil && edited.Name == name {
+			edited.Original = held.Content
+		}
 		change, err := documentChange(edited)
 		if err != nil {
 			return nil, err

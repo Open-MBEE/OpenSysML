@@ -296,8 +296,8 @@ and the constant a value evaluates to from the model alone (<kbd>Ctrl</kbd>+<kbd
 
 #### Importing a layout from draw.io
 
-`SysML: Import layout from draw.io…` (beside *Export Diagram* in the title bar's `…` menu and the
-right-click menu) reads a `.drawio` file that *Export Diagram* wrote and you edited in draw.io
+`SysML: Import from draw.io…` (beside *Export Diagram* in the title bar's `…` menu and the
+right-click menu), asked for the *Layout*, reads a `.drawio` file that *Export Diagram* wrote and you edited in draw.io
 desktop, the diagrams.net editor or the VS Code draw.io extension, and writes what you moved,
 resized, collapsed, re-routed or recoloured — and a changed page size, a moved or retyped note, a
 picture pointed at another image file — back into the model as `DiagramLayout` metadata in the
@@ -316,6 +316,23 @@ statement in the view. The same import is
 planned edits and a diff first; `%import-diagram view.drawio dry-run` at the REPL prompt and in a
 Jupyter cell, and the `ImportDiagram` call of `sysml-grpc` that every client library wraps. Each
 takes `structure` (`-import-structure` on the command line) to let the file author the model too.
+
+#### Starting a model from a draw.io drawing
+
+Asked for *Model and layout* instead, `SysML: Import from draw.io…` is that authoring import: a shape labelled `«part» engine` or `part def Engine` becomes a declaration,
+owned by the shape it is drawn inside, a line between two shapes a `connection` (or the kind its
+label states, as `«interface» fuel`), and an element whose cells you deleted from an exported file
+is deleted. Nothing is written straight away: each file the import would change opens as a diff
+against what it would become, and one prompt applies the whole import or discards it. The file can be one *Export Diagram* wrote,
+or one drawn in draw.io from scratch. A drawing from scratch records no view, so it is drawn into
+the document's one drawable view, or the one you pick among several, and deletes nothing; into an
+empty document the import also writes a package you name and a `structure` view exposing
+everything in it (the file and its tab are not touched until you apply the import), so a new `.sysml` file and a sketch are enough to start.
+The package is suggested from the file's name, quoted when that is a reserved word (`'part'` for `part.sysml`), and the file has to be
+a `.sysml` file saved once first: an untitled buffer has no file for the server to import into, and an empty `.kerml` file is refused, since a view is SysML notation. Leaving the view pick or the name prompt with Escape
+imports nothing. A page of cells copied out of one exported view still records that view and is read as an export of it; cells copied
+from several views are refused. On the command line the
+same is `sysml model.sysml -import-diagram sketch.drawio -import-structure -view Rover::structure -dry-run`.
 
 ## Emacs
 
