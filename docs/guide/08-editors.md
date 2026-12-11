@@ -325,7 +325,7 @@ the document's one drawable view, or the one you pick among several, and deletes
 empty document the import also writes a package you name and a `structure` view exposing
 everything in it (the file and its tab are not touched until you apply the import), so a new `.sysml` file and a sketch are enough to start.
 The package is suggested from the file's name, quoted when that is a reserved word (`'part'` for `part.sysml`), and the file has to be
-saved once first: an untitled buffer has no file for the server to import into. Leaving the view pick or the name prompt with Escape
+a `.sysml` file saved once first: an untitled buffer has no file for the server to import into, and an empty `.kerml` file is refused, since a view is SysML notation. Leaving the view pick or the name prompt with Escape
 imports nothing. A page of cells copied out of one exported view still records that view and is read as an export of it; cells copied
 from several views are refused. On the command line the
 same is `sysml model.sysml -import-diagram sketch.drawio -import-structure -view Rover::structure -dry-run`.

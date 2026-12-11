@@ -24,17 +24,14 @@ func TestCommittedReservedWordsAreCurrent(t *testing.T) {
 	}
 }
 
-func TestReservedWordsAreEachLanguagesOwn(t *testing.T) {
+func TestReservedWordsAreThoseOfSysML(t *testing.T) {
 	words := reservedWords()
 	for _, word := range source.Keywords() {
 		if got, want := slices.Contains(words.SysML, word), source.IsKeywordIn(word, source.KindSysML); got != want {
 			t.Errorf("%q listed for SysML = %v, reserved there = %v", word, got, want)
 		}
-		if got, want := slices.Contains(words.KerML, word), source.IsKeywordIn(word, source.KindKerML); got != want {
-			t.Errorf("%q listed for KerML = %v, reserved there = %v", word, got, want)
-		}
 	}
-	if !slices.Contains(words.SysML, "part") || slices.Contains(words.KerML, "part") {
-		t.Errorf("part is reserved in SysML alone; listed sysml=%v kerml=%v", slices.Contains(words.SysML, "part"), slices.Contains(words.KerML, "part"))
+	if !slices.Contains(words.SysML, "part") {
+		t.Error("part is not listed")
 	}
 }

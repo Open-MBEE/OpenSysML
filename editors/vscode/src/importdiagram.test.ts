@@ -166,7 +166,7 @@ test("an empty document is seeded with a package and a view of everything in it"
 
 test("the seeded package is suggested from the file's name only when that is a name", () => {
   assert.equal(seedName("Rover.sysml"), "Rover");
-  assert.equal(seedName("rover_v2.kerml"), "rover_v2");
+  assert.equal(seedName("rover_v2.sysml"), "rover_v2");
   for (const file of ["my rover.sysml", "2nd.sysml", "rover.draft.sysml", ".sysml"]) {
     assert.equal(seedName(file), "", file);
   }
@@ -175,31 +175,23 @@ test("the seeded package is suggested from the file's name only when that is a n
 test("a file named by a reserved word suggests that word quoted, which is the name it can be", () => {
   assert.equal(seedName("part.sysml"), "'part'");
   assert.equal(seedModel(seedName("part.sysml")), "package 'part' {\n\tview structure {\n\t\texpose 'part'::**;\n\t\trender Views::asInterconnectionDiagram;\n\t}\n}\n");
-  // Each language reserves its own words: part is one in SysML alone, feature in KerML alone.
-  assert.equal(seedName("part.kerml"), "part");
-  assert.equal(seedName("feature.kerml"), "'feature'");
-  assert.equal(seedName("feature.sysml"), "feature");
 });
 
 test("a reserved word typed as the package's name is refused with the name to write instead", () => {
-  const sysml = validSeedName("Rover.sysml");
-  assert.equal(sysml("part"), `"part" is a reserved word; write 'part' to use it as a name.`);
-  assert.equal(sysml(" part "), `"part" is a reserved word; write 'part' to use it as a name.`);
-  for (const name of ["'part'", "Part", "parts", "feature", "'my model'"]) {
-    assert.equal(sysml(name), undefined, name);
+  assert.equal(validSeedName("part"), `"part" is a reserved word; write 'part' to use it as a name.`);
+  assert.equal(validSeedName(" part "), `"part" is a reserved word; write 'part' to use it as a name.`);
+  for (const name of ["'part'", "Part", "parts", "'my model'"]) {
+    assert.equal(validSeedName(name), undefined, name);
   }
-  assert.equal(sysml("my model"), "A name is an identifier, or any text in single quotes.");
-  const kerml = validSeedName("Rover.kerml");
-  assert.equal(kerml("part"), undefined);
-  assert.equal(kerml("feature"), `"feature" is a reserved word; write 'feature' to use it as a name.`);
+  assert.equal(validSeedName("my model"), "A name is an identifier, or any text in single quotes.");
 });
 
 /** A document and its prompts as the import drives them, recording what the user was asked. */
-function drawingHost(fields: { views?: string[]; text?: string; pick?: string; name?: string; typed?: string; listed?: false }) {
+function drawingHost(fields: { file?: string; views?: string[]; text?: string; pick?: string; name?: string; typed?: string; listed?: false }) {
   const done: string[] = [];
   const state = { text: fields.text ?? "" };
   const host: DrawingHost = {
-    file: "Rover.sysml",
+    file: fields.file ?? "Rover.sysml",
     views: async () => (fields.listed === false ? undefined : (fields.views ?? []).map((value) => ({ value, label: value }))),
     pickView: async (views) => {
       done.push(`pick ${views.map((view) => view.value).join(",")}`);
@@ -207,7 +199,7 @@ function drawingHost(fields: { views?: string[]; text?: string; pick?: string; n
     },
     namePackage: async (suggested, valid) => {
       done.push(`name ${suggested}`);
-      assert.equal(valid("part"), `"part" is a reserved word; write 'part' to use it as a name.`);
+      assert.equal(valid, validSeedName);
       state.text = fields.typed ?? state.text;
       return fields.name;
     },
@@ -247,6 +239,16 @@ test("an empty document is planned over the seed of the package the user names, 
   const left = drawingHost({});
   assert.equal(await drawnView(left.host), "cancelled");
   assert.deepEqual(left.done, ["name Rover"]);
+});
+
+test("an empty KerML document is refused before any prompt: a view is SysML notation", async () => {
+  for (const file of ["part.kerml", "Rover.KERML"]) {
+    const kerml = drawingHost({ file, text: " \n", name: "Rover" });
+    await assert.rejects(drawnView(kerml.host), new Error(`${file} is a KerML file, and the view a drawing is imported into is SysML notation; start from a .sysml file`));
+    assert.deepEqual(kerml.done, []);
+  }
+  // A KerML document that holds text is not a blank start, and is answered as any document with no view.
+  assert.equal(await drawnView(drawingHost({ file: "part.kerml", text: "package P;" }).host), undefined);
 });
 
 test("text typed while the package is named is not a document to seed", async () => {

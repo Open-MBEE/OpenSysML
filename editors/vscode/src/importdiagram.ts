@@ -42,27 +42,21 @@ export function authoringParams(uri: string, path: string, into: ImportInto, vie
 /** The view a seeded model declares for a draw.io page to draw into. */
 export const SEED_VIEW = "structure";
 
-/** reservedIn is the words the language of a model file reserves: a name spelled as one must be quoted. */
-function reservedIn(file: string): readonly string[] {
-  return /\.kerml$/i.test(file) ? reserved.kerml : reserved.sysml;
-}
-
 /**
- * seedName is the package name a model file suggests: its base name when that is a name, quoted when its
- * language reserves the word, else nothing.
+ * seedName is the package name a SysML file suggests: its base name when that is a name, quoted when SysML
+ * reserves the word, else nothing.
  */
 export function seedName(file: string): string {
   const stem = file.replace(/\.[^.]*$/, "");
   if (validName(stem) !== undefined) {
     return "";
   }
-  return reservedIn(file).includes(stem) ? `'${stem}'` : stem;
+  return reserved.sysml.includes(stem) ? `'${stem}'` : stem;
 }
 
-/** validSeedName says why a name cannot be the package a model file is seeded with, or nothing when it can. */
-export function validSeedName(file: string): (name: string) => string | undefined {
-  const words = reservedIn(file);
-  return (name) => validName(name) ?? (words.includes(name.trim()) ? `"${name.trim()}" is a reserved word; write '${name.trim()}' to use it as a name.` : undefined);
+/** validSeedName says why a name cannot be the package a SysML file is seeded with, or nothing when it can. */
+export function validSeedName(name: string): string | undefined {
+  return validName(name) ?? (reserved.sysml.includes(name.trim()) ? `"${name.trim()}" is a reserved word; write '${name.trim()}' to use it as a name.` : undefined);
 }
 
 /**
@@ -93,7 +87,8 @@ export interface DrawingHost {
 /**
  * drawnView is the view a page that records none is drawn into: the document's one drawable view, the user's pick
  * among several, or the view of the seed an empty document is planned as holding: the package the user names. The
- * document is left as it is. Undefined when there is none, and "cancelled" when the user left the prompt that asks.
+ * document is left as it is. Undefined when there is none, "cancelled" when the user left the prompt that asks,
+ * and an error for an empty KerML document, which cannot hold the seed.
  */
 export async function drawnView(host: DrawingHost): Promise<{ view: string; seed?: string } | "cancelled" | undefined> {
   const views = await host.views();
@@ -110,7 +105,11 @@ export async function drawnView(host: DrawingHost): Promise<{ view: string; seed
   if (host.text().trim() !== "") {
     return undefined;
   }
-  const name = (await host.namePackage(seedName(host.file), validSeedName(host.file)))?.trim();
+  // The seed declares a view, which KerML has no notation for.
+  if (/\.kerml$/i.test(host.file)) {
+    throw new Error(`${host.file} is a KerML file, and the view a drawing is imported into is SysML notation; start from a .sysml file`);
+  }
+  const name = (await host.namePackage(seedName(host.file), validSeedName))?.trim();
   if (name === undefined) {
     return "cancelled";
   }

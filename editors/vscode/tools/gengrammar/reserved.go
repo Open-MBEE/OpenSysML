@@ -10,11 +10,10 @@ import (
 // ReservedWordsFile is where the VS Code extension reads the words a name cannot be, relative to its directory.
 const ReservedWordsFile = "src/reserved.json"
 
-// ReservedWords is the words each language reserves, by the file type that language is written in.
+// ReservedWords is the words SysML reserves: the extension names a package only in a SysML file.
 type ReservedWords struct {
 	Comment string   `json:"comment"`
 	SysML   []string `json:"sysml"`
-	KerML   []string `json:"kerml"`
 }
 
 func reservedWords() *ReservedWords {
@@ -22,9 +21,6 @@ func reservedWords() *ReservedWords {
 	for _, word := range source.Keywords() {
 		if source.IsKeywordIn(word, source.KindSysML) {
 			words.SysML = append(words.SysML, word)
-		}
-		if source.IsKeywordIn(word, source.KindKerML) {
-			words.KerML = append(words.KerML, word)
 		}
 	}
 	return words
