@@ -174,7 +174,7 @@ root tests/testdata: models 44, skipped 0, matched 2807, unmatched 0
   Usage::usage: equal 344, different 11, symbol-missing 0, symbol-extra 8
   ViewUsage::viewDefinition: equal 0, different 1, symbol-missing 0, symbol-extra 0
 root examples/sysml-v2-training: models 100, skipped 0, matched 11433, unmatched 8
-  ActionUsage::actionDefinition: equal 86, different 180, symbol-missing 0, symbol-extra 10
+  ActionUsage::actionDefinition: equal 86, different 183, symbol-missing 0, symbol-extra 10
   AllocationUsage::allocationDefinition: equal 1, different 2, symbol-missing 0, symbol-extra 0
   AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 5
   AssignmentActionUsage::targetArgument: equal 0, different 0, symbol-missing 0, symbol-extra 5
@@ -241,7 +241,7 @@ root examples/sysml-v2-training: models 100, skipped 0, matched 11433, unmatched
   RequirementUsage::text: equal 16, different 0, symbol-missing 6, symbol-extra 0
   SatisfyRequirementUsage::satisfyingFeature: equal 0, different 0, symbol-missing 0, symbol-extra 4
   StateUsage::stateDefinition: equal 5, different 31, symbol-missing 0, symbol-extra 0
-  Step::behavior: equal 874, different 205, symbol-missing 0, symbol-extra 16
+  Step::behavior: equal 874, different 208, symbol-missing 0, symbol-extra 16
   Step::parameter: equal 1094, different 4, symbol-missing 0, symbol-extra 0
   TerminateActionUsage::terminatedOccurrenceArgument: equal 0, different 0, symbol-missing 0, symbol-extra 4
   TransitionUsage::source: equal 2, different 0, symbol-missing 0, symbol-extra 30
