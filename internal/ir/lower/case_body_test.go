@@ -240,3 +240,18 @@ func TestCaseBodyRedefinedOutputBindingFollowsTheFlow(t *testing.T) {
 		t.Fatalf("flow has %d nodes, want the two action usages", len(flow.Graph.Nodes))
 	}
 }
+
+// A sole `include use case` starts the flow as a sole `perform` does: an include use
+// case usage is a perform action usage (SysML 8.3.25.3), referential and performed.
+func TestCaseFlowStartsAtASoleIncludedUseCase(t *testing.T) {
+	body := caseBodyOf(t, `
+		analysis def Outer {
+			include use case inner : Inner;
+		}
+	`)
+	wantKinds(t, body, "flow")
+	graph := body[0].(Block).Graph
+	if start, err := CaseFlowStart(graph); err != nil || len(graph.Nodes) != 1 || start != graph.Nodes[0] {
+		t.Errorf("the flow starts at %v (%v) of %d node(s), want the included use case", start, err, len(graph.Nodes))
+	}
+}

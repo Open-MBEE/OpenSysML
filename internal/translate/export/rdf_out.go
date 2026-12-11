@@ -1828,6 +1828,11 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 			e.graph.Add(subject, e.sysx(xBranchKind), rdf.String(branch.Kind.String()))
 		}
 		bodyVaries := (e.loopBodies[n] || e.ifBranches[n] != nil) && e.ids.model.UsageMayTimeVaryUnderKind(ast.UsageAction)
+		// portionKind is a property of OccurrenceUsage alone: `snapshot attribute` states none (SysML 8.3.9).
+		var portion string
+		if ontology.IsAncestorOrSelf(metaclass, "OccurrenceUsage") {
+			portion = portionKeyword(n.Portion)
+		}
 		e.flags(subject, []boolProperty{
 			{"isAbstract", n.IsAbstract || n.IsVariation},
 			{"isVariation", n.IsVariation},
@@ -1845,7 +1850,7 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 			{"isEvent", n.IsEvent && metaclass != mEventOccurrenceUsage},
 			{"isIndividual", n.IsIndividual},
 			// A snapshot or timeslice is a portion by its kind (OccurrenceUsage::portionKind).
-			{"isPortion", n.IsPortion || n.Portion != ast.PortionNone},
+			{"isPortion", n.IsPortion || portion != ""},
 			{"isDerived", n.IsDerived},
 			{"isOrdered", n.IsOrdered},
 			{"isAccept", n.IsAccept},
@@ -1873,7 +1878,7 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 			// A parameter member is read `in` when it states no direction of its own.
 			e.graph.Add(subject, e.sysml(pDirection), rdf.String("in"))
 		}
-		if portion := portionKeyword(n.Portion); portion != "" {
+		if portion != "" {
 			e.graph.Add(subject, e.sysml(pPortionKind), rdf.String(portion))
 		}
 		if n.IsEnd {

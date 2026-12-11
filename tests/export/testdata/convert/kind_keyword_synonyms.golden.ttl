@@ -1204,6 +1204,12 @@ elmt:ec247891-201e-5122-b55b-8e1ed43fc6e8
     sysml:declaredName "withoutOccurrences" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+<urn:sysmlv2:element:0630960c-1046-5275-92d4-0f07db1d9944>
+    a sysml:Documentation ;
+    sysml:elementId "0630960c-1046-5275-92d4-0f07db1d9944" ;
+    sysx:libraryPath "Occurrences::Occurrence::spaceEnclosedOccurrences/Documentation[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 <urn:sysmlv2:element:06af6d39-f546-5eeb-a18c-91b1695d6594>
     a sysml:CalculationUsage ;
     sysml:elementId "06af6d39-f546-5eeb-a18c-91b1695d6594" ;
@@ -1271,6 +1277,12 @@ elmt:b626df09-dcc4-54b0-befb-f513bf50f9da
     a sysml:Feature ;
     sysml:elementId "0ab81816-492d-5bdf-83b8-da37f97439c6" ;
     sysml:qualifiedName "Objects::Object::ownedPerformances::this" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:0ae03d15-0ece-5593-9f0c-4c83141a13d4>
+    a sysml:Comment ;
+    sysml:elementId "0ae03d15-0ece-5593-9f0c-4c83141a13d4" ;
+    sysx:libraryPath "Occurrences::Occurrence::spaceEnclosedOccurrences/Comment[0]" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 <urn:sysmlv2:element:0aee126e-fbfd-51c6-9aaa-d948801d2167>
@@ -2023,6 +2035,18 @@ elmt:eaa33a0d-7766-5e2b-b40d-a19a7ea7f941
     sysx:libraryPath "Objects::Object::subobjects/Documentation[0]" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+elmt:d6427e5d-987d-539d-b38d-a632225fb397
+    a sysml:Comment ;
+    sysml:elementId "d6427e5d-987d-539d-b38d-a632225fb397" ;
+    sysx:libraryPath "Occurrences::Occurrence::spaceTimeEnclosedOccurrences/Comment[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:2e208e23-2abc-56fc-b414-f3c60e789f53>
+    a sysml:OwningMembership ;
+    sysml:elementId "2e208e23-2abc-56fc-b414-f3c60e789f53" ;
+    sysml:memberElement elmt:d6427e5d-987d-539d-b38d-a632225fb397 ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 <urn:sysmlv2:element:2e8b0291-39dd-5227-9f9c-9656fa340497>
     a sysml:FeatureMembership ;
     sysml:elementId "2e8b0291-39dd-5227-9f9c-9656fa340497" ;
@@ -2058,6 +2082,18 @@ elmt:acbd427f-8ecf-59a6-9c9f-bf9854908e42
     a sysml:FeatureMembership ;
     sysml:elementId "2f9985d7-c642-57c9-87ce-20bdf02c65e0" ;
     sysml:memberElement <urn:sysmlv2:element:9eb5c39c-a43c-55c1-b3cd-ed1c7c7918f2> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:2ff571d4-a9fc-5514-9c3e-d041063322c8>
+    a sysml:Feature ;
+    sysml:elementId "2ff571d4-a9fc-5514-9c3e-d041063322c8" ;
+    sysml:qualifiedName "Occurrences::Occurrence::portions::portionOfLife" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:3101c498-4e95-5436-a2a8-c667209cca47>
+    a sysml:OwningMembership ;
+    sysml:elementId "3101c498-4e95-5436-a2a8-c667209cca47" ;
+    sysml:memberElement <urn:sysmlv2:element:0630960c-1046-5275-92d4-0f07db1d9944> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:fadaca75-7737-54f2-86e6-71fc63112622
@@ -2107,6 +2143,18 @@ elmt:fadaca75-7737-54f2-86e6-71fc63112622
     a sysml:FeatureMembership ;
     sysml:elementId "338e8c23-28ba-5b11-aebc-ba8bc6470f32" ;
     sysml:memberElement <urn:sysmlv2:element:8507a333-e9b7-5591-9b15-57b03c67f53e> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:ed295f14-6f88-5409-b689-3fe8b0195fb2
+    a sysml:MultiplicityRange ;
+    sysml:elementId "ed295f14-6f88-5409-b689-3fe8b0195fb2" ;
+    sysx:libraryPath "Occurrences::Occurrence::timeSlices/MultiplicityRange[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:33ed59ae-1425-51ba-a519-07b3c311ebac>
+    a sysml:OwningMembership ;
+    sysml:elementId "33ed59ae-1425-51ba-a519-07b3c311ebac" ;
+    sysml:memberElement elmt:ed295f14-6f88-5409-b689-3fe8b0195fb2 ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:f2273767-31df-5795-bc4d-cd094c7178d4
@@ -2164,6 +2212,12 @@ elmt:d2f2efc4-b3fe-5807-85bc-416fbebb05f0
     a sysml:OwningMembership ;
     sysml:elementId "36da7089-5e69-5d83-9674-cd8b3496f18c" ;
     sysml:memberElement <urn:sysmlv2:element:5da2a3c2-b8d7-56b7-a824-bf09a56c19a6> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:381258a3-7601-5720-950f-5ae6701aa2a8>
+    a sysml:Documentation ;
+    sysml:elementId "381258a3-7601-5720-950f-5ae6701aa2a8" ;
+    sysx:libraryPath "Occurrences::Occurrence::snapshots/Documentation[0]" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 <urn:sysmlv2:element:717615b2-c88a-5555-ba4b-0cd674442b59>
@@ -2240,6 +2294,12 @@ elmt:a44baa93-a4d0-535d-b879-44a30575f348
     a sysml:FeatureMembership ;
     sysml:elementId "3badbf8b-cb09-5d34-9186-bddb1ad1c9e9" ;
     sysml:memberElement <urn:sysmlv2:element:1055a84d-fed9-571c-8367-7f8a9b3a3ac1> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:3c36aab1-d9cc-5ecf-8c66-7d40fab8058a>
+    a sysml:OwningMembership ;
+    sysml:elementId "3c36aab1-d9cc-5ecf-8c66-7d40fab8058a" ;
+    sysml:memberElement <urn:sysmlv2:element:381258a3-7601-5720-950f-5ae6701aa2a8> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 <urn:sysmlv2:element:3c49932a-6fc4-53a1-9cd7-1c570a44e17a>
@@ -2419,6 +2479,18 @@ elmt:a4d21db8-87e3-542d-a5de-df08f3486f65
     a sysml:FeatureMembership ;
     sysml:elementId "43dca746-6207-5435-aae7-00ff19be8608" ;
     sysml:memberElement <urn:sysmlv2:element:43f4a2ef-f178-57b6-b967-458a580f1b87> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:fb413c09-1fb7-5864-b4e6-04bea805d693
+    a sysml:Comment ;
+    sysml:elementId "fb413c09-1fb7-5864-b4e6-04bea805d693" ;
+    sysx:libraryPath "Occurrences::Occurrence::spaceEnclosedOccurrences/Comment[1]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:4506b6eb-9630-517b-9807-6160765f9fb3>
+    a sysml:OwningMembership ;
+    sysml:elementId "4506b6eb-9630-517b-9807-6160765f9fb3" ;
+    sysml:memberElement elmt:fb413c09-1fb7-5864-b4e6-04bea805d693 ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:d4c65e7a-f5cd-5e32-bb56-93a0cfa01d23
@@ -2617,6 +2689,12 @@ elmt:f7e91cd0-09f9-55b3-9fe4-102f53cb571b
     a sysml:FeatureMembership ;
     sysml:elementId "50cf4619-d9a5-51ba-9319-b660a55ec4b1" ;
     sysml:memberElement <urn:sysmlv2:element:3c49932a-6fc4-53a1-9cd7-1c570a44e17a> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:50f884da-23d9-5ef6-9549-2a31707cde32>
+    a sysml:BindingConnector ;
+    sysml:elementId "50f884da-23d9-5ef6-9549-2a31707cde32" ;
+    sysx:libraryPath "Occurrences::Occurrence::snapshots/BindingConnector[0]" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 <urn:sysmlv2:element:51619b26-d3e3-5d86-a3e9-a290b3e3ab70>
@@ -2943,6 +3021,26 @@ elmt:e24b4cdf-0f1e-5b60-a62a-b09e0d1e6956
     sysml:memberElement <urn:sysmlv2:element:4f9ef3e3-7e26-56a4-b523-6d0684968a5d> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+<urn:sysmlv2:element:8808307a-b40c-5388-8603-81e975d11070>
+    a sysml:Feature ;
+    sysml:elementId "8808307a-b40c-5388-8603-81e975d11070" ;
+    sysml:qualifiedName "Occurrences::Occurrence::spaceEnclosedOccurrences::largerSpace" ;
+    sysml:declaredName "largerSpace" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:69989798-a67e-5ac5-8c59-677ee1a5196c>
+    a sysml:FeatureMembership ;
+    sysml:elementId "69989798-a67e-5ac5-8c59-677ee1a5196c" ;
+    sysml:memberElement <urn:sysmlv2:element:8808307a-b40c-5388-8603-81e975d11070> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:6a14adce-e285-529a-b4be-1212f22ddf0f>
+    a sysml:Feature ;
+    sysml:elementId "6a14adce-e285-529a-b4be-1212f22ddf0f" ;
+    sysml:qualifiedName "Occurrences::Occurrence::spaceEnclosedOccurrences::smallerSpace" ;
+    sysml:declaredName "smallerSpace" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 elmt:dd588859-da51-5519-ba83-73e11705eae2
     a sysml:MultiplicityRange ;
     sysml:elementId "dd588859-da51-5519-ba83-73e11705eae2" ;
@@ -3123,6 +3221,12 @@ elmt:ea462915-971b-556c-82e5-465debcb637d
     sysml:memberElement <urn:sysmlv2:element:2c05de02-010a-5e6e-aef9-c87a5651546b> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+<urn:sysmlv2:element:7a0dc97f-7548-536d-8ef3-bf35b93cd5fe>
+    a sysml:FeatureMembership ;
+    sysml:elementId "7a0dc97f-7548-536d-8ef3-bf35b93cd5fe" ;
+    sysml:memberElement <urn:sysmlv2:element:50f884da-23d9-5ef6-9549-2a31707cde32> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 <urn:sysmlv2:element:7b0db7cc-8a70-5327-b0fc-5d2fe6031310>
     a sysml:FeatureMembership ;
     sysml:elementId "7b0db7cc-8a70-5327-b0fc-5d2fe6031310" ;
@@ -3301,6 +3405,12 @@ elmt:d637bdd8-4d2e-5e7c-806a-93a6deb70ac4
     a sysml:Documentation ;
     sysml:elementId "8ccd4306-62dd-5f55-87fd-d75930c48ca3" ;
     sysx:libraryPath "Occurrences::Occurrence::timeEnclosedOccurrences/Documentation[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:8ce35eba-9254-5861-9126-092f6803f90e>
+    a sysml:Documentation ;
+    sysml:elementId "8ce35eba-9254-5861-9126-092f6803f90e" ;
+    sysx:libraryPath "Occurrences::Occurrence::portions/Documentation[0]" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 <urn:sysmlv2:element:8d5a0c6b-79a6-5413-8dfc-619f64254a9b>
@@ -3566,6 +3676,12 @@ elmt:e575b44c-5a8c-5287-8b5e-20ba47a7ebe2
     sysx:libraryPath "Occurrences::Occurrence/Invariant[7]" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+<urn:sysmlv2:element:9fa948ec-4d6c-5210-85c5-a5a9062bf1a4>
+    a sysml:FeatureMembership ;
+    sysml:elementId "9fa948ec-4d6c-5210-85c5-a5a9062bf1a4" ;
+    sysml:memberElement <urn:sysmlv2:element:2ff571d4-a9fc-5514-9c3e-d041063322c8> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 elmt:a05623d8-310c-5fe8-a428-422673107ab6
     a sysml:ActionUsage ;
     sysml:elementId "a05623d8-310c-5fe8-a428-422673107ab6" ;
@@ -3601,6 +3717,12 @@ elmt:a39cdcce-f264-52a4-9c36-e060d502466f
     a sysml:OwningMembership ;
     sysml:elementId "a39cdcce-f264-52a4-9c36-e060d502466f" ;
     sysml:memberElement <urn:sysmlv2:element:8759f0c4-6a7b-5b71-976a-6ec7bae04677> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:a403c5f8-2d5e-5d15-844c-e046a3a88320
+    a sysml:FeatureMembership ;
+    sysml:elementId "a403c5f8-2d5e-5d15-844c-e046a3a88320" ;
+    sysml:memberElement <urn:sysmlv2:element:6a14adce-e285-529a-b4be-1212f22ddf0f> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:a45916ae-c41c-523a-9cb8-9ada531bb88d
@@ -3682,6 +3804,18 @@ elmt:a84fcd98-9f6c-51bc-ad76-8e8083866e90
     a sysml:FeatureMembership ;
     sysml:elementId "a84fcd98-9f6c-51bc-ad76-8e8083866e90" ;
     sysml:memberElement <urn:sysmlv2:element:86fa4360-267a-57c2-a99d-d3f982c10e2c> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:f904dc2f-fff2-5133-a1a9-0f06500aaf74
+    a sysml:Documentation ;
+    sysml:elementId "f904dc2f-fff2-5133-a1a9-0f06500aaf74" ;
+    sysx:libraryPath "Occurrences::Occurrence::timeSlices/Documentation[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:a868b5d6-d05c-50fa-b137-b5f5b71842d1
+    a sysml:OwningMembership ;
+    sysml:elementId "a868b5d6-d05c-50fa-b137-b5f5b71842d1" ;
+    sysml:memberElement elmt:f904dc2f-fff2-5133-a1a9-0f06500aaf74 ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:a9288242-c5d9-569d-8c4b-c9e0e0e30879
@@ -3802,6 +3936,12 @@ elmt:b2082844-9120-5587-af9f-28a8871d2add
     sysml:memberElement elmt:f369e0d6-4bba-5d84-8d3c-abda5e337f89 ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+elmt:b23224d2-37cd-55b9-ba18-54d945a07ee0
+    a sysml:MultiplicityRange ;
+    sysml:elementId "b23224d2-37cd-55b9-ba18-54d945a07ee0" ;
+    sysx:libraryPath "Occurrences::Occurrence::snapshots/MultiplicityRange[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 elmt:b27e9abc-5bb8-5995-88dc-878a530cc9fe
     a sysml:FeatureMembership ;
     sysml:elementId "b27e9abc-5bb8-5995-88dc-878a530cc9fe" ;
@@ -3857,6 +3997,12 @@ elmt:b540c2c5-14bf-562b-a31d-b086de058309
     sysml:memberElement elmt:f3918d7e-f24a-547c-a03c-5f9c68883d8b ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+elmt:b541c7e0-5eea-5697-be39-9babbc052020
+    a sysml:OwningMembership ;
+    sysml:elementId "b541c7e0-5eea-5697-be39-9babbc052020" ;
+    sysml:memberElement elmt:b23224d2-37cd-55b9-ba18-54d945a07ee0 ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 elmt:b6a87939-1e0d-544c-bba6-ea5b146135fd
     a sysml:OwningMembership ;
     sysml:elementId "b6a87939-1e0d-544c-bba6-ea5b146135fd" ;
@@ -3885,6 +4031,12 @@ elmt:b7e79957-199f-53c3-bf36-437c6d590f03
     a sysml:OwningMembership ;
     sysml:elementId "b7e79957-199f-53c3-bf36-437c6d590f03" ;
     sysml:memberElement elmt:f049bf24-dcd0-565b-ae39-6a560a4e101a ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:b8003128-d2c4-5b44-b33a-978349b0be3d
+    a sysml:OwningMembership ;
+    sysml:elementId "b8003128-d2c4-5b44-b33a-978349b0be3d" ;
+    sysml:memberElement <urn:sysmlv2:element:8ce35eba-9254-5861-9126-092f6803f90e> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:ef832fb7-3d0a-5e27-93cd-75c64b795203
@@ -4022,6 +4174,12 @@ elmt:c91ad911-9e73-52fe-b252-f5baeb6064ee
     a sysml:FeatureMembership ;
     sysml:elementId "c91ad911-9e73-52fe-b252-f5baeb6064ee" ;
     sysml:memberElement elmt:faf13619-5fb6-5a19-871e-e14767f89a28 ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:cc360038-8c0e-584e-bd6b-a4eabb970cdf
+    a sysml:OwningMembership ;
+    sysml:elementId "cc360038-8c0e-584e-bd6b-a4eabb970cdf" ;
+    sysml:memberElement <urn:sysmlv2:element:0ae03d15-0ece-5593-9f0c-4c83141a13d4> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:db0b2590-1035-512c-b067-686a67c7d430
@@ -4164,10 +4322,22 @@ elmt:e1111bc4-f9e3-5074-a1e0-2a5c019c4f87
     sysml:memberElement <urn:sysmlv2:element:72b2d69d-5f43-5cd4-8d69-bf404bb11f0c> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+elmt:e180e5e0-d8c2-5fac-ad1a-45c766bd0678
+    a sysml:Documentation ;
+    sysml:elementId "e180e5e0-d8c2-5fac-ad1a-45c766bd0678" ;
+    sysx:libraryPath "Occurrences::Occurrence::spaceTimeEnclosedOccurrences/Documentation[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 elmt:e368be48-70ad-5647-8f05-b7706ae9e138
     a sysml:FeatureMembership ;
     sysml:elementId "e368be48-70ad-5647-8f05-b7706ae9e138" ;
     sysml:memberElement <urn:sysmlv2:element:1f8424a7-2500-583d-a15a-494fbec0beef> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:e5947009-311a-53c9-b926-b2bf8de7b857
+    a sysml:OwningMembership ;
+    sysml:elementId "e5947009-311a-53c9-b926-b2bf8de7b857" ;
+    sysml:memberElement elmt:e180e5e0-d8c2-5fac-ad1a-45c766bd0678 ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:ed183425-d49b-57e5-9cc5-c590137e9330

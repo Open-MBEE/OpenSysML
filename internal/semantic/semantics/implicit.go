@@ -555,6 +555,10 @@ func (m *Model) kindBaseFQN(sym *symbols.Symbol, isKerML bool) (string, bool) {
 		if d.Keyword == "" && d.Kind == ast.UsageAttribute {
 			return anythingFQN, true
 		}
+		// A bare `variant x;` is a ReferenceUsage of what it refers to, of no kind of its own.
+		if d.IsVariantReference() {
+			return "", false
+		}
 		if fqn, ok := m.usageBaseFeatureFQN(sym); ok {
 			return fqn, true
 		}
@@ -641,6 +645,10 @@ func (m *Model) usageBaseFeatureFQN(sym *symbols.Symbol) (string, bool) {
 		// A usage with no kind keyword is a reference or plain usage, subsetting
 		// only Base::things, not an attribute's dataValues (SysML v2 §7.6.2).
 		if d.Keyword == "" && d.Kind == ast.UsageAttribute {
+			return "", false
+		}
+		// A bare `variant x;` is a ReferenceUsage, which no kind's specialization constraint holds of.
+		if d.IsVariantReference() {
 			return "", false
 		}
 		if len(m.ownedEnds(sym)) == 2 {
@@ -732,7 +740,7 @@ func usageRoleBaseFQN(d *ast.Usage) (string, bool) {
 			return fqn, true
 		}
 	case ast.UsageConstraint:
-		if d.PrefixKeyword == "assert" {
+		if d.PrefixKeyword == "assert" || d.Keyword == "assert" {
 			if d.IsNegated {
 				return "Constraints::negatedConstraintChecks", true
 			}
