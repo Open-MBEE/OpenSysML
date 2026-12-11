@@ -58,13 +58,13 @@ func FlowStartError(graph *ActionGraph) error {
 // performedStep reports a node a flow may start at where nothing precedes it:
 // anything but a `ref` or abstract usage no succession leaves, which is no step of
 // the owner's performance (startsConcurrently) nor of the flow it states. A sole
-// `perform` performs the behavior it names.
+// `perform` or `include` performs the behavior it names.
 func performedStep(graph *ActionGraph, node ast.Node) bool {
 	if graph.statementRunAt(node) {
 		return true
 	}
 	usage, ok := node.(*ast.Usage)
-	if !ok || len(graph.edgesAt(node)) > 0 || usage.IsPerformedAction() {
+	if !ok || len(graph.edgesAt(node)) > 0 || usage.IsPerformedAction() || usage.IsIncludedUseCase() {
 		return true
 	}
 	return semantics.UsageDeclIsComposite(usage) && !usage.IsAbstract

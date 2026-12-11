@@ -524,14 +524,9 @@ func usageIsComposite(usage *ast.Usage) bool {
 	if usage.IsStateAction() && symbols.AcceptPayloadOf(usage) == nil {
 		return false
 	}
-	// A usage referring to what it names (`perform a`, `exhibit s`, `include u`) is a reference; an asserted
-	// constraint (`assert c`) and a view's `render r` stay composite (SysML 8.2.2.6.2 note 1 lists neither).
-	for _, rel := range usage.Relationships {
-		if rel != nil && rel.Kind == ast.RelReferences && usage.Keyword != "assert" && usage.Kind != ast.UsageViewRendering {
-			return false
-		}
-	}
-	return true
+	// `perform a`, `exhibit s` and `include u` are referential event occurrence usages (SysML 8.3.9.3);
+	// a ReferenceSubsetting alone (`part p references q`, `assert c`) is not (SysML 8.2.2.6.2 note 1).
+	return !usage.IsPerformedAction() && !usage.IsExhibitedState() && !usage.IsIncludedUseCase()
 }
 
 func hasDefaultInputParameterDirection(sym *symbols.Symbol) bool {
