@@ -1302,7 +1302,7 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 		// cannot name it; a redefinition of it can (KerML 8.3.3.3.6).
 		owner := scope.Owner()
 		walk := newFeatureWalk(hide)
-		var candidates []*symbols.Symbol
+		var candidates, library []*symbols.Symbol
 		for _, parentSym := range parents {
 			// A general's unnamed message event is read where the general passes it on before a member of the name.
 			if messages, isModel := r.model.(messageBaseLookuper); isModel && redefines {
@@ -1324,8 +1324,14 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 					continue
 				}
 			}
+			// The library message's own event, which every message inherits, is read after what the generals state.
+			if messages, isModel := r.model.(messageBaseLookuper); isModel && redefines && messages.MessageLibraryEvent(owner, sym) {
+				library = append(library, sym)
+				continue
+			}
 			candidates = append(candidates, sym)
 		}
+		candidates = append(candidates, library...)
 
 		// The semantic model also contributes members through the base every
 		// usage or KerML feature implicitly subsets and what it reference-subsets.

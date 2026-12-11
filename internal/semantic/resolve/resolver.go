@@ -81,6 +81,7 @@ type messageBaseLookuper interface {
 	MessageKindBases(sym *symbols.Symbol) []*symbols.Symbol
 	MessageGeneralEvent(sym, general *symbols.Symbol, name string) *symbols.Symbol
 	MessageParameterRedefines(parameter, general *symbols.Symbol) bool
+	MessageLibraryEvent(sym, event *symbols.Symbol) bool
 	MessageGeneralParameter(sym *symbols.Symbol, name string) *symbols.Symbol
 }
 

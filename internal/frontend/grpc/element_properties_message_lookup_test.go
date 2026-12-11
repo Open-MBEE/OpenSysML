@@ -293,3 +293,101 @@ func TestElementPropertiesAMessageClauseReadsWhatAGeneralWithTwoGeneralsPassesOn
 		}
 	}
 }
+
+// A member a general declares under the library event's name, parameter or not, is what `:>> targetEvent`
+// reaches before an unnamed event that general inherits, and in the order written among generals.
+func TestElementPropertiesAMessageClauseReachesAMemberAGeneralDeclaresUnderTheName(t *testing.T) {
+	r := parseForElementProperties(t, `package X {
+		item def Sig;
+		part def Sys {
+		    part a; part b; part c;
+		    message base of Sig from a to b;
+		    message sb :> base from b to a;
+		    message sb2 :> sb { in event occurrence e :>> targetEvent; }
+		    message sb5 :> sb2 from a to b;
+		    message q1 :> sb5 { event occurrence targetEvent; }
+		    message p1 :> q1 { in event occurrence h :>> targetEvent; }
+		    message n1 :> q1;
+		    message p7 :> n1 { in event occurrence h :>> targetEvent; }
+		    message p8 :> n1, sb5 { in event occurrence h :>> targetEvent; }
+		    message p9 :> sb5, n1 { in event occurrence h :>> targetEvent; }
+		    message q5 :> sb5 { ref occurrence targetEvent; }
+		    message p5 :> q5 { in event occurrence h :>> targetEvent; }
+		    message q3 :> sb5 { private event occurrence targetEvent; }
+		    message p10 :> q3 { in event occurrence h :>> targetEvent; }
+		}
+	}`)
+	r.implied = true
+	for id, want := range map[string]string{
+		"X__Sys__p1__h":  "X__Sys__q1__targetEvent",
+		"X__Sys__p7__h":  "X__Sys__q1__targetEvent",
+		"X__Sys__p8__h":  "X__Sys__q1__targetEvent",
+		"X__Sys__p9__h":  "X__Sys__sb5_pend1",
+		"X__Sys__p5__h":  "X__Sys__q5__targetEvent",
+		"X__Sys__p10__h": "X__Sys__sb5_pend1",
+	} {
+		var got []string
+		for _, redefinition := range r.property(id, "ownedRedefinition").Values {
+			for _, feature := range r.property(redefinition.GetElement().GetId(), "redefinedFeature").Values {
+				got = append(got, feature.GetElement().GetId())
+			}
+		}
+		if !slices.Contains(got, want) {
+			t.Errorf("%s redefines %v, want %s among them", id, got, want)
+		}
+	}
+}
+
+// The event of the library message, which every message inherits, is what `:>> targetEvent` reaches last: a
+// general typed by a flow definition that does not restate it leaves the name to a later general's unnamed event.
+func TestElementPropertiesAMessageClauseReachesTheLibraryEventAfterWhatItsGeneralsState(t *testing.T) {
+	r := parseForElementProperties(t, `package P {
+		item def Sig;
+		flow def FE :> Flows::Message { in event occurrence s :>> sourceEvent; }
+		flow def FN :> Flows::Message;
+		flow def FQ :> Flows::Message { in event occurrence s :>> sourceEvent; in event occurrence targetEvent :>> Flows::Message::targetEvent; }
+		part def Sys {
+		    part a; part b; part c;
+		    message base of Sig from a to b;
+		    message sb :> base from b to a;
+		    message sb2 :> sb { in event occurrence e :>> targetEvent; }
+		    message sb5 :> sb2 from a to b;
+		    message ub :> base from c to b;
+		    message ub2 :> ub { in event occurrence e :>> sourceEvent; }
+		    message ub5 :> ub2 from b to c;
+		    message n4 :> sb5, ub5;
+		    message g1 : FN;
+		    message n6 :> g1, sb5;
+		    message e1 : FE :> n4 { in event occurrence i :>> targetEvent; }
+		    message e2 : FE :> sb5 { in event occurrence i :>> targetEvent; }
+		    message e3 : FN :> n4 { in event occurrence i :>> targetEvent; }
+		    message e4 : FE :> sb5, ub5 { in event occurrence i :>> targetEvent; }
+		    message e7 : FN :> ub5, sb5 { in event occurrence i :>> targetEvent; }
+		    message f1 : FQ :> sb5 { in event occurrence i :>> targetEvent; }
+		    message f3 :> g1, sb5 { in event occurrence i :>> targetEvent; }
+		    message h1 :> n6 { in event occurrence i :>> targetEvent; }
+		    message h9 : FN { in event occurrence i :>> targetEvent; }
+		}
+	}`)
+	r.implied = true
+	for id, want := range map[string]string{
+		"P__Sys__e1__i": "P__Sys__sb5_pend1",
+		"P__Sys__e2__i": "P__Sys__sb5_pend1",
+		"P__Sys__e3__i": "P__Sys__sb5_pend1",
+		"P__Sys__e4__i": "P__Sys__sb5_pend1",
+		"P__Sys__e7__i": "P__Sys__ub5_pend1",
+		"P__Sys__f1__i": "P__FQ__targetEvent",
+		"P__Sys__f3__i": "P__Sys__sb5_pend1",
+		"P__Sys__h1__i": "P__Sys__sb5_pend1",
+	} {
+		var got []string
+		for _, redefinition := range r.property(id, "ownedRedefinition").Values {
+			for _, feature := range r.property(redefinition.GetElement().GetId(), "redefinedFeature").Values {
+				got = append(got, feature.GetElement().GetId())
+			}
+		}
+		if !slices.Contains(got, want) {
+			t.Errorf("%s redefines %v, want %s among them", id, got, want)
+		}
+	}
+}

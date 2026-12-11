@@ -1604,10 +1604,7 @@ type messageLookup struct {
 func (l *messageLookup) offers(general *element, place int) rdf.Term {
 	name := libraryMessageEventNames[place]
 	for _, feature := range l.passedOn(general) {
-		stated, _ := l.d.graph.Lexical(feature, rdf.SysML+pName)
-		if declared, ok := l.d.graph.Lexical(feature, rdf.SysML+pDeclaredName); ok {
-			stated = declared
-		}
+		stated := l.stated(feature)
 		if stated == name {
 			return feature
 		}
@@ -1619,6 +1616,15 @@ func (l *messageLookup) offers(general *element, place int) rdf.Term {
 		}
 	}
 	return rdf.Term{}
+}
+
+// stated is the name the graph gives feature, as declared where it says so.
+func (l *messageLookup) stated(feature rdf.Term) string {
+	if declared, ok := l.d.graph.Lexical(feature, rdf.SysML+pDeclaredName); ok {
+		return declared
+	}
+	name, _ := l.d.graph.Lexical(feature, rdf.SysML+pName)
+	return name
 }
 
 // passedOn are the parameters the flow or message in passes on, each once: its own, then those of its
@@ -1634,6 +1640,13 @@ func (l *messageLookup) passedOn(in *element) []rdf.Term {
 		masked = append(masked, l.redefined(parameter)...)
 	}
 	features := slices.Clone(own)
+	// A member declared under a library event's name that is no parameter bears the name here all the same.
+	for _, child := range in.children {
+		term := rdf.IRI(child.iri)
+		if name := l.stated(term); slices.Contains(libraryMessageEventNames[:], name) && !slices.Contains(features, term) {
+			features = append(features, term)
+		}
+	}
 	for _, general := range l.d.messageGeneralElements(in) {
 		if general == nil {
 			continue
@@ -1707,10 +1720,7 @@ func (l *messageLookup) ends(in *element) []rdf.Term {
 
 // owner is the flow or message of the graph that owns feature, or nil.
 func (l *messageLookup) owner(feature rdf.Term) *element {
-	owner, ok := l.d.graph.Object(feature, rdf.SysML+pOwner)
-	if !ok {
-		return nil
-	}
+	_, owner := l.d.ownership(feature)
 	return l.d.byIRI[owner.Value]
 }
 

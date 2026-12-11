@@ -170,7 +170,7 @@ func (m *Model) messageGeneralChain(sym *symbols.Symbol) []*symbols.Symbol {
 
 // eachInheritedMessageParameter visits the parameters the flow or message usage sym inherits, through its
 // general first where one is given: what each general passes on, in the order written.
-func (m *Model) eachInheritedMessageParameter(sym, first *symbols.Symbol, visit func(*symbols.Symbol) bool) {
+func (m *Model) eachInheritedMessageParameter(sym, first *symbols.Symbol, name string, visit func(*symbols.Symbol) bool) {
 	generals := m.messageGenerals(sym)
 	if first != nil {
 		if !slices.Contains(m.messageGeneralChain(sym), first) {
@@ -180,7 +180,7 @@ func (m *Model) eachInheritedMessageParameter(sym, first *symbols.Symbol, visit 
 	}
 	known := map[*symbols.Symbol][]*symbols.Symbol{sym: nil}
 	for _, general := range generals {
-		for _, parameter := range m.inheritableMessageParameters(general, known) {
+		for _, parameter := range m.inheritableMessageParameters(general, name, known) {
 			if !visit(parameter) {
 				return
 			}
@@ -190,15 +190,23 @@ func (m *Model) eachInheritedMessageParameter(sym, first *symbols.Symbol, visit 
 
 // inheritableMessageParameters are the parameters sym passes on, each once: its own, then those of its generals
 // in the order written, each followed down first, less the ones its own redefine (KerML 8.3.3.1.10), kept in known.
-func (m *Model) inheritableMessageParameters(sym *symbols.Symbol, known map[*symbols.Symbol][]*symbols.Symbol) []*symbols.Symbol {
+// A member one of them declares under name that is no parameter stands among its own, as it bears the name there.
+func (m *Model) inheritableMessageParameters(sym *symbols.Symbol, name string, known map[*symbols.Symbol][]*symbols.Symbol) []*symbols.Symbol {
 	if parameters, ok := known[sym]; ok {
 		return parameters
 	}
 	known[sym] = nil
 	own := messageOwnedParameters(sym)
 	parameters := slices.Clone(own)
+	if name != "" && sym.Scope != nil {
+		for _, member := range sym.Scope.AllMembers() {
+			if member.OwnerScope == sym.Scope && m.EffectiveNameOf(member) == name && !slices.Contains(parameters, member) {
+				parameters = append(parameters, member)
+			}
+		}
+	}
 	for _, general := range m.messageGenerals(sym) {
-		for _, parameter := range m.inheritableMessageParameters(general, known) {
+		for _, parameter := range m.inheritableMessageParameters(general, name, known) {
 			if slices.Contains(parameters, parameter) ||
 				slices.ContainsFunc(own, func(o *symbols.Symbol) bool { return slices.Contains(m.maskingRedefinedFeatures(o), parameter) }) {
 				continue
@@ -219,10 +227,11 @@ func (m *Model) MessageGeneralEvent(sym, general *symbols.Symbol, name string) *
 		return nil
 	}
 	var found *symbols.Symbol
-	m.eachInheritedMessageParameter(sym, general, func(event *symbols.Symbol) bool {
-		// A parameter of the name met first is the one the name reaches.
+	m.eachInheritedMessageParameter(sym, general, name, func(event *symbols.Symbol) bool {
+		// A parameter or declared member of the name met first is the one the name reaches, the library
+		// message's own aside: every message inherits that one, and it is read last.
 		if event.Visibility != ast.VisibilityPrivate && m.EffectiveNameOf(event) == name {
-			return false
+			return m.MessageLibraryEvent(sym, event)
 		}
 		i, ok := MessageEventIndex(event)
 		if !ok || len(m.RedefinedFeatures(event)) > 0 || m.namedBy(event) != nil {
@@ -240,6 +249,15 @@ func (m *Model) MessageGeneralEvent(sym, general *symbols.Symbol, name string) *
 		return true
 	})
 	return found
+}
+
+// MessageLibraryEvent reports whether event is a parameter of the library message the kind of sym, a flow
+// or message usage, types it by, rather than one a general of sym states.
+func (m *Model) MessageLibraryEvent(sym, event *symbols.Symbol) bool {
+	if event == nil || event.OwnerScope == nil {
+		return false
+	}
+	return slices.Contains(m.MessageKindBases(sym), event.OwnerScope.Owner())
 }
 
 // MessageParameterRedefines reports whether parameter, one of a flow or message, redefines general, by clause
@@ -260,7 +278,7 @@ func (m *Model) MessageGeneralParameter(sym *symbols.Symbol, name string) *symbo
 		return nil
 	}
 	var found *symbols.Symbol
-	m.eachInheritedMessageParameter(sym, nil, func(parameter *symbols.Symbol) bool {
+	m.eachInheritedMessageParameter(sym, nil, "", func(parameter *symbols.Symbol) bool {
 		if parameter.Visibility == ast.VisibilityPrivate ||
 			(m.EffectiveNameOf(parameter) != name && m.EffectiveShortNameOf(parameter) != name) {
 			return true

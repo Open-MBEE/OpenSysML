@@ -3,6 +3,7 @@ package export
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -614,5 +615,156 @@ func TestRedefinitionOfAnUnnamedMessageEventReadsSharedGeneralsOnce(t *testing.T
 		}
 	case <-time.After(time.Minute):
 		t.Fatal("the graph is not written within a minute")
+	}
+}
+
+const messageDeclaredEventModel = `package X {
+	item def Sig;
+	part def Sys {
+		part a; part b; part c;
+		message base of Sig from a to b;
+		message sb :> base from b to a;
+		message sb2 :> sb { in event occurrence e :>> targetEvent; }
+		message sb5 :> sb2 from a to b;
+		message q1 :> sb5 { event occurrence targetEvent; }
+		message p1 :> q1 { in event occurrence h :>> targetEvent; }
+		message p9 :> sb5, q1 { in event occurrence h :>> targetEvent; }
+	}
+}`
+
+// A member a general declares under the library name is what that name reads back to, so a graph without
+// source text naming the unnamed event behind it is refused, and one naming the member is written.
+func TestRedefinitionOfAnUnnamedMessageEventBehindADeclaredMemberOfTheNameIsRefused(t *testing.T) {
+	graph := graphOfNotation(t, messageDeclaredEventModel)
+	redefinition := rdf.IRI("urn:sysmlv2:element:X__Sys__p1__h_rd0")
+	want, ok := graph.Object(redefinition, rdf.SysML+"redefinedFeature")
+	if !ok || rdf.LocalName(want.Value) != "X__Sys__q1__targetEvent" {
+		t.Fatalf("p1::h redefines %v, want the member q1 declares", want)
+	}
+	bare := func(retarget string) *rdf.Graph {
+		graph := graphOfNotation(t, messageDeclaredEventModel)
+		graph.RewriteTriples(func(tr *rdf.Triple) bool {
+			if tr.Predicate.Value == rdf.OpenSysML+xSourceText || tr.Predicate.Value == rdf.OpenSysML+xSourceTail {
+				return false
+			}
+			subject := rdf.LocalName(tr.Subject.Value)
+			if retarget != "" && (subject == "X__Sys__p1__h" || subject == "X__Sys__p1__h_rd0") {
+				tr.Object.Value = strings.ReplaceAll(tr.Object.Value, "X__Sys__q1__targetEvent", retarget)
+			}
+			return true
+		})
+		return graph
+	}
+	notation, err := ToSysML(bare(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := graphOfNotation(t, string(notation))
+	for _, id := range []string{"X__Sys__p1__h_rd0", "X__Sys__p9__h_rd0"} {
+		before, _ := graph.Object(rdf.IRI("urn:sysmlv2:element:"+id), rdf.SysML+"redefinedFeature")
+		after, _ := read.Object(rdf.IRI("urn:sysmlv2:element:"+id), rdf.SysML+"redefinedFeature")
+		if before != after {
+			t.Errorf("read back, %s redefines %v, want %v:\n%s", id, after, before, notation)
+		}
+	}
+	notation, err = ToSysML(bare("X__Sys__sb5_pend1"))
+	var unsupported *UnsupportedError
+	if !errors.As(err, &unsupported) {
+		t.Fatalf("the conversion is not refused (%v):\n%s", err, notation)
+	}
+}
+
+// An unnamed event whose owner the graph states only on its owning membership is still read as its
+// message's `to` event, and the redefinition of it is written.
+func TestRedefinitionOfAnUnnamedMessageEventReadsAnOwnerStatedOnlyOnTheMembership(t *testing.T) {
+	graph := graphOfNotation(t, messageTwoGeneralsModel)
+	redefinition := rdf.IRI("urn:sysmlv2:element:V__Sys__k4__g_rd0")
+	want, ok := graph.Object(redefinition, rdf.SysML+"redefinedFeature")
+	if !ok {
+		t.Fatal("the graph states no redefinition for k4::g")
+	}
+	dropped := 0
+	graph.RewriteTriples(func(tr *rdf.Triple) bool {
+		if tr.Predicate.Value == rdf.OpenSysML+xSourceText || tr.Predicate.Value == rdf.OpenSysML+xSourceTail {
+			return false
+		}
+		if tr.Subject == want && tr.Predicate.Value == rdf.SysML+pOwner {
+			dropped++
+			return false
+		}
+		return true
+	})
+	if dropped == 0 {
+		t.Fatalf("the graph states no owner on %v", want)
+	}
+	notation, err := ToSysML(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := graphOfNotation(t, string(notation)).Object(redefinition, rdf.SysML+"redefinedFeature")
+	if got != want {
+		t.Errorf("read back, k4::g redefines %v, want %v:\n%s", got, want, notation)
+	}
+}
+
+const messageTypedByFlowDefinitionModel = `package P {
+	item def Sig;
+	flow def FE :> Flows::Message { in event occurrence s :>> sourceEvent; }
+	flow def FN :> Flows::Message;
+	flow def FQ :> Flows::Message { in event occurrence s :>> sourceEvent; in event occurrence targetEvent :>> Flows::Message::targetEvent; }
+	part def Sys {
+	part a; part b; part c;
+	message base of Sig from a to b;
+	message sb :> base from b to a;
+	message sb2 :> sb { in event occurrence e :>> targetEvent; }
+	message sb5 :> sb2 from a to b;
+	message ub :> base from c to b;
+	message ub2 :> ub { in event occurrence e :>> sourceEvent; }
+	message ub5 :> ub2 from b to c;
+	message n4 :> sb5, ub5;
+	message g1 : FN;
+	message n6 :> g1, sb5;
+	message e1 : FE :> n4 { in event occurrence i :>> targetEvent; }
+	message e2 : FE :> sb5 { in event occurrence i :>> targetEvent; }
+	message e3 : FN :> n4 { in event occurrence i :>> targetEvent; }
+	message e4 : FE :> sb5, ub5 { in event occurrence i :>> targetEvent; }
+	message e7 : FN :> ub5, sb5 { in event occurrence i :>> targetEvent; }
+	message f1 : FQ :> sb5 { in event occurrence i :>> targetEvent; }
+	message f3 :> g1, sb5 { in event occurrence i :>> targetEvent; }
+	message h1 :> n6 { in event occurrence i :>> targetEvent; }
+	message h9 : FN { in event occurrence i :>> targetEvent; }
+}
+}`
+
+// A message also typed by a flow definition that does not restate the library event reads `targetEvent` as
+// its general's unnamed event, and the notation written without source text reads back to that event.
+func TestRedefinitionOfAnUnnamedMessageEventReadsPastTheLibraryEventOfAFlowDefinition(t *testing.T) {
+	graph := graphOfNotation(t, messageTypedByFlowDefinitionModel)
+	targets := func(graph *rdf.Graph, id string) []string {
+		var out []string
+		for _, target := range graph.Objects(rdf.IRI("urn:sysmlv2:element:"+id), rdf.SysML+"redefines") {
+			out = append(out, rdf.LocalName(target.Value))
+		}
+		slices.Sort(out)
+		return out
+	}
+	for _, id := range []string{"P__Sys__e1__i", "P__Sys__e2__i", "P__Sys__e3__i", "P__Sys__e4__i", "P__Sys__f3__i", "P__Sys__h1__i"} {
+		if got := targets(graph, id); !slices.Contains(got, "P__Sys__sb5_pend1") {
+			t.Errorf("%s redefines %v, want the unnamed `to` event of sb5 among them", id, got)
+		}
+	}
+	bare := graphOfNotation(t, messageTypedByFlowDefinitionModel)
+	bare.RewriteTriples(func(tr *rdf.Triple) bool {
+		return tr.Predicate.Value != rdf.OpenSysML+xSourceText && tr.Predicate.Value != rdf.OpenSysML+xSourceTail
+	})
+	notation, err := ToSysML(bare)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := graphOfNotation(t, string(notation))
+	for _, id := range []string{"P__Sys__e1__i", "P__Sys__e2__i", "P__Sys__e3__i", "P__Sys__e4__i", "P__Sys__e7__i", "P__Sys__f1__i", "P__Sys__f3__i", "P__Sys__h1__i", "P__Sys__h9__i"} {
+		if before, after := targets(graph, id), targets(read, id); !slices.Equal(before, after) {
+			t.Errorf("read back, %s redefines %v, want %v:\n%s", id, after, before, notation)
+		}
 	}
 }
