@@ -1247,7 +1247,7 @@ whether or not it names one in a clause (SysML 8.3.21.9), so
 `target` of a non-membership relationship were withdrawn because an import's library-membership end is
 derivable only on the first write, not after a read. `Expression::isModelLevelEvaluable`,
 `Import::importedElement`, `MetadataFeature::metaclass`, `EventOccurrenceUsage::eventOccurrence`,
-`AssertConstraintUsage::assertedConstraint`, `Association::relatedType`/`sourceType`/`targetType`,
+`AssertConstraintUsage::assertedConstraint`,
 `ActionDefinition::action`, `AssignmentActionUsage::referent`/`valueExpression`, `ViewUsage::exposedElement`,
 `SatisfyRequirementUsage::satisfyingFeature`, `VerificationCaseUsage::verifiedRequirement`,
 `Package::filterCondition`, the loop, `if` and analysis-result properties have no evaluator rule yet
