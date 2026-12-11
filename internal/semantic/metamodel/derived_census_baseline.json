@@ -168,13 +168,13 @@
       "dir": "examples",
       "files": 82,
       "rejected": 0,
-      "elements": 66710,
-      "implied": 39030,
-      "pilotElements": 278530,
-      "pilotImplied": 118238,
-      "pilotDuplicates": 426606,
+      "elements": 66740,
+      "implied": 39048,
+      "pilotElements": 278670,
+      "pilotImplied": 118290,
+      "pilotDuplicates": 427586,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:cd11973a9bef5ff2c4535baf08697341340faea7844e4c6522d7800038677dd8"
+      "pilotRecords": "sha256:fd1a3177e25e8d2361972662fb306cf28e33afb9f00bacbe78876e1981219205"
     },
     {
       "name": "probes",

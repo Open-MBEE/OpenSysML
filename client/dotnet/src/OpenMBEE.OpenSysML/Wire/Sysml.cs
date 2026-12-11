@@ -22314,9 +22314,8 @@ namespace OpenMBEE.OpenSysML.Wire {
         = pb::FieldCodec.ForString(18);
     private readonly pbc::RepeatedField<string> disableLint_ = new pbc::RepeatedField<string>();
     /// <summary>
-    /// Lints left out of the diagnostics, by code (`sysml -disable-lint`): one of
-    /// undeclared-signal, deferred-keeper-unmarked or
-    /// rounded-real-literal. A code naming no lint is INVALID_ARGUMENT.
+    /// Lints left out of the diagnostics, by code (`sysml -disable-lint`), as
+    /// docs/reference/diagnostics.md lists them. A code naming no lint is INVALID_ARGUMENT.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
@@ -22330,8 +22329,8 @@ namespace OpenMBEE.OpenSysML.Wire {
         = pb::FieldCodec.ForString(26);
     private readonly pbc::RepeatedField<string> enableLint_ = new pbc::RepeatedField<string>();
     /// <summary>
-    /// Opt-in lints kept in the diagnostics, by code (`sysml -enable-lint`):
-    /// rounded-real-literal. Off unless named; disable_lint wins.
+    /// Opt-in lints kept in the diagnostics, by code (`sysml -enable-lint`).
+    /// Off unless named; disable_lint wins.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]

@@ -204,6 +204,34 @@ func TestGetDiagnosticsSelectsLints(t *testing.T) {
 	}
 }
 
+// The model hygiene lints are kept with a parse and reported once a request enables them.
+func TestGetDiagnosticsSelectsModelHygieneLints(t *testing.T) {
+	srv := mustNewService(t, 10)
+	hash := mustParse(t, srv, `package P { part def wheel; enum def Color; }`)
+	hygiene := []string{passes.CodeUnusedDefinition, passes.CodeMissingDoc, passes.CodeNamingConvention, passes.CodeEmptyEnum}
+	codes := func(enable []string) map[string]bool {
+		t.Helper()
+		resp, err := srv.GetDiagnostics(context.Background(), &pb.DiagnosticsRequest{ModelHash: hash, EnableLint: enable})
+		if err != nil {
+			t.Fatalf("GetDiagnostics: %v", err)
+		}
+		got := map[string]bool{}
+		for _, d := range resp.Diagnostics {
+			got[d.GetCode()] = true
+		}
+		return got
+	}
+	if got := codes(nil); len(got) != 0 {
+		t.Errorf("default selection reports %v", got)
+	}
+	got := codes(hygiene)
+	for _, code := range hygiene {
+		if !got[code] {
+			t.Errorf("enable-lint %s is not reported: %v", code, got)
+		}
+	}
+}
+
 // A model parsed from a lineage keeps its lint findings for a later selection.
 func TestGetDiagnosticsSelectsLintsOnALineageModel(t *testing.T) {
 	srv := mustNewService(t, 10)

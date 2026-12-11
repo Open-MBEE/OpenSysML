@@ -106,6 +106,26 @@
           "default": false,
           "markdownDescription": "Also list inherited members in a hover's member summary, grouped under the type each is inherited from. They count toward `#opensysml.hover.memberLimit#`."
         },
+        "opensysml.lints.enabled": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["rounded-real-literal", "unused-definition", "missing-doc", "naming-convention", "empty-enum"]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "markdownDescription": "The opt-in lints to report, by code. `unused-definition`, `missing-doc`, `naming-convention` and `empty-enum` report model hygiene; the last three offer a quick fix."
+        },
+        "opensysml.lints.disabled": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["undeclared-signal", "deferred-keeper-unmarked", "rounded-real-literal", "unused-definition", "missing-doc", "naming-convention", "empty-enum"]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "markdownDescription": "The lints to leave out of the diagnostics, by code. A lint named here and in `#opensysml.lints.enabled#` is off."
+        },
         "opensysml.trace.server": {
           "type": "string",
           "enum": [

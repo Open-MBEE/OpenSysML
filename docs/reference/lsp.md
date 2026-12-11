@@ -221,6 +221,12 @@ read the same way and corresponding to the CLI's `-enable-lint`:
 { "sysml": { "enabledLints": ["rounded-real-literal"] } }
 ```
 
+The opt-in lints are `rounded-real-literal` and the four
+[model hygiene lints](diagnostics.md#model-hygiene-lints-in-detail): `unused-definition`,
+`missing-doc`, `naming-convention` and `empty-enum`. Once enabled, the last three offer a quick
+fix as a code action: a documentation stub, a rename of the declaration and every name reaching
+it across the workspace, and a placeholder enumerated value.
+
 A lint named by both settings is off.
 
 ## Library roots (setting)
