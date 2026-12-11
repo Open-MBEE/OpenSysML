@@ -218,22 +218,36 @@ export function nameSegments(text: string): string[] {
   return out;
 }
 
+/** UsageStep is an owner on the way to a node as the drawing shows it; reached marks one the document does not declare there. */
+interface UsageStep extends RenderOwner {
+  reached?: boolean;
+}
+
 /**
  * usageOwners is ownersOf as the drawing shows the node: one drawn under an owner that inherits it
- * (`^out` under `a : Tank`) is reached through that owner, not through the type declaring it.
+ * (`^out` under `a : Tank`) is reached through that owner, not through the type declaring it. An
+ * owner that is itself inherited (`^core` under `a`) is named below the owner it is drawn under
+ * (`…::a::core`), so that the same feature reached through two usages is two owners.
  */
-function usageOwners(node: RenderNode, nodes: RenderNode[]): RenderOwner[] | undefined {
+function usageOwners(node: RenderNode, nodes: RenderNode[]): UsageStep[] | undefined {
   if (!node.inherited) {
     return ownersOf(node);
   }
   const holder = nodes.find((candidate) => candidate.id === node.parent);
   const above = holder && usageOwners(holder, nodes);
-  return holder && declaredHere(holder) && above ? [{ fqn: holder.fqn, feature: isFeature(holder) }, ...above] : undefined;
+  if (!holder || !declaredHere(holder) || !above) {
+    return undefined;
+  }
+  const step: UsageStep = holder.inherited
+    ? { fqn: `${above[0].fqn}::${localName(holder.fqn)}`, feature: isFeature(holder), reached: true }
+    : { fqn: holder.fqn, feature: isFeature(holder) };
+  return [step, ...above];
 }
 
 /**
- * connectionOwner is the nearest namespace both nodes are reached from, drawn or not, down to
- * the document itself; undefined when either is not declared in the document.
+ * connectionOwner is the nearest namespace the document declares that both nodes are reached
+ * from, drawn or not, down to the document itself; undefined when either is not declared in the
+ * document.
  */
 export function connectionOwner(from: RenderNode, to: RenderNode, nodes: RenderNode[]): RenderOwner | undefined {
   const fromOwners = usageOwners(from, nodes);
@@ -242,7 +256,8 @@ export function connectionOwner(from: RenderNode, to: RenderNode, nodes: RenderN
     return undefined;
   }
   const shared = new Set(toOwners.map((owner) => owner.fqn));
-  return fromOwners.find((owner) => shared.has(owner.fqn));
+  const owner = fromOwners.find((step) => !step.reached && shared.has(step.fqn));
+  return owner && { fqn: owner.fqn, feature: owner.feature };
 }
 
 /** describeOwner names an owner for a message: its qualified name, or the document for DOCUMENT_ROOT. */

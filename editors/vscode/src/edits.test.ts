@@ -809,3 +809,65 @@ test("a node drawn under an owner inheriting it is an end reached through that o
   assert.deepEqual(connectionEnds(aOut, out, drawn), { owner: vehicle, from: "Car::a.out", to: "Tank::out" });
   assert.equal(connectionEnds({ ...aOut, parent: "gone" }, bOut, drawn), undefined);
 });
+
+test("an end inherited through an inherited owner is reached through every usage above it", () => {
+  const nested: RenderOwner = { fqn: "Nested", feature: false };
+  const assembly: RenderOwner = { fqn: "Nested::Assembly", feature: false };
+  const part = (id: string, name: string, fqn: string, owners: RenderOwner[], parent?: string): RenderNode => ({
+    id,
+    kind: "part",
+    name,
+    type: "",
+    detail: "",
+    parent,
+    fqn,
+    declaredHere: true,
+    notation: "part",
+    owners,
+  });
+  const tankOwners = [{ fqn: "Nested::Tank", feature: false }, nested];
+  const cartridgeOwners = [{ fqn: "Nested::Cartridge", feature: false }, nested];
+  const a = part("a", "a", "Nested::Assembly::a", [assembly, nested]);
+  const b = part("b", "b", "Nested::Assembly::b", [assembly, nested]);
+  // reached draws ^core with its ^feed and ^drain under parent, and the same again below it to depth.
+  const reached = (id: string, parent: string, depth: number): RenderNode[] => {
+    const core = { ...part(`${id}c`, "core", "Nested::Tank::core", tankOwners, parent), inherited: true };
+    const feed = {
+      ...part(`${id}f`, "feed", "Nested::Cartridge::feed", cartridgeOwners, core.id),
+      kind: "port",
+      notation: "port",
+      inherited: true,
+    };
+    const drain = { ...feed, id: `${id}d`, name: "drain", fqn: "Nested::Cartridge::drain" };
+    return [core, feed, drain, ...(depth > 1 ? reached(core.id, core.id, depth - 1) : [])];
+  };
+  const drawn = [a, ...reached("a", "a", 2), b, ...reached("b", "b", 2)];
+  const node = (id: string): RenderNode => drawn.find((candidate) => candidate.id === id) as RenderNode;
+  const aOwner: RenderOwner = { fqn: "Nested::Assembly::a", feature: true };
+
+  assert.deepEqual(connectionEnds(node("af"), node("bf"), drawn), {
+    owner: assembly,
+    from: "a.core.feed",
+    to: "b.core.feed",
+  });
+  assert.deepEqual(connectionEnds(node("af"), node("ad"), drawn), {
+    owner: aOwner,
+    from: "core.feed",
+    to: "core.drain",
+  });
+  assert.deepEqual(connectionEnds(node("acf"), node("bcf"), drawn), {
+    owner: assembly,
+    from: "a.core.core.feed",
+    to: "b.core.core.feed",
+  });
+  assert.deepEqual(connectionEnds(node("acf"), node("af"), drawn), {
+    owner: aOwner,
+    from: "core.core.feed",
+    to: "core.feed",
+  });
+  const ends = connectionTargets(node("af"), drawn).map((to) => {
+    const end = connectionEnds(node("af"), to, drawn);
+    return `${end?.to} in ${end?.owner.fqn}`;
+  });
+  assert.equal(new Set(ends).size, ends.length, `each target is spelled apart: ${ends.join("; ")}`);
+});
