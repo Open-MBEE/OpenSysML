@@ -126,6 +126,12 @@ func (r *exactRead) composes(target *symbols.Symbol) exactHolding {
 			}
 		}
 		composed = composed || len(intersects) > 0
+		// A type a difference subtracts refuses the value when every value of the literal's type is its.
+		for _, subtracted := range differences[min(1, len(differences)):] {
+			if m.Classifies(subtracted, r.typ) {
+				return exactRefused
+			}
+		}
 		// Of a union's types one must hold the value; of a difference's, the first.
 		for _, operands := range [][]*symbols.Symbol{m.UnioningTypes(general), differences[:min(1, len(differences))]} {
 			if len(operands) == 0 {

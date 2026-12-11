@@ -171,3 +171,34 @@ func TestLiteralReadsATypeSharedByNestedIntersectionsOnce(t *testing.T) {
 		t.Errorf("got errors %q, want the two Boolean values refused and the two Rational values held", refused)
 	}
 }
+
+// TestLiteralIsRefusedByADifferenceSubtractingItsType holds that a difference refuses a literal
+// whose type it subtracts, though the difference or an intersection of it specializes a scalar.
+func TestLiteralIsRefusedByADifferenceSubtractingItsType(t *testing.T) {
+	const src = `package P { private import ScalarValues::*;
+datatype DRR :> Real differences Real, Rational;
+datatype J :> Real intersects DRR, Real;
+datatype DRI :> Real differences Real, Integer;
+struct HD { feature n : DRR; } struct HJ { feature n : J; } struct HI { feature n : DRI; }
+feature a : DRR = 2.5;
+feature b = new HD(2.5);
+feature c : J = 2.5;
+feature d = new HJ(2.5);
+feature e : DRI = 3;
+feature f = new HI(3);
+feature g : DRI = 2.5;
+feature h = new HI(2.5);
+}
+`
+	refused := map[int]bool{}
+	for _, d := range analyzeAll(t, "subtracted.kerml", src) {
+		if d.Severity == diag.SeverityError {
+			refused[strings.Count(src[:d.Span.Offset], "\n")+1] = true
+		}
+	}
+	for line := 6; line <= 13; line++ {
+		if want := line <= 11; refused[line] != want {
+			t.Errorf("line %d: refused %t, want %t", line, refused[line], want)
+		}
+	}
+}
