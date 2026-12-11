@@ -29,11 +29,9 @@ import {
   importReport,
   drawnView,
   spliced,
-  unseed,
   type DrawingHost,
   type ImportInto,
   type ImportReport,
-  type Seed,
 } from "./importdiagram";
 import {
   APPLY_MODEL_EDIT_CAPABILITY,
@@ -634,8 +632,8 @@ export class DiagramPanels implements vscode.Disposable {
   // importModel also declares the shapes and lines drawn in the file, shown as a diff first and written
   // whole only when the user applies it. Undefined when the failure was already shown or the user left a prompt.
   private async importModel(client: LanguageClient, document: vscode.Uri, file: vscode.Uri, into: ImportInto): Promise<ImportReport | undefined> {
-    const plan = (view?: string) => client.sendRequest<ImportDiagramResult>(IMPORT_DIAGRAM_METHOD, authoringParams(document.toString(), file.fsPath, into, view));
-    let seeded: { host: DrawingHost; seed: Seed } | undefined;
+    const plan = (view?: string, seed?: string) =>
+      client.sendRequest<ImportDiagramResult>(IMPORT_DIAGRAM_METHOD, authoringParams(document.toString(), file.fsPath, into, view, seed));
     let applied = false;
     try {
       // An exported file says which view it draws; one drawn from scratch is asked about only once that fails.
@@ -648,8 +646,8 @@ export class DiagramPanels implements vscode.Disposable {
         if (drawn === "cancelled") {
           return undefined;
         }
-        seeded = drawn.seed && { host, seed: drawn.seed };
-        return plan(drawn.view);
+        // An empty document is planned as holding the seed and stays as it is until the import is applied.
+        return plan(drawn.view, drawn.seed);
       });
       if (result === undefined) {
         return undefined;
@@ -662,10 +660,6 @@ export class DiagramPanels implements vscode.Disposable {
     } catch (error) {
       void vscode.window.showErrorMessage(`Cannot import ${basename(file)}: ${errorMessage(error)}`);
       return undefined;
-    } finally {
-      if (seeded !== undefined && !applied) {
-        await unseed(seeded.host, seeded.seed);
-      }
     }
   }
 
@@ -724,18 +718,6 @@ export class DiagramPanels implements vscode.Disposable {
       namePackage: async (suggested, valid) =>
         vscode.window.showInputBox({ title: `${basename(document)} is empty. Name the package ${file} is imported into`, value: suggested, validateInput: valid }),
       text: () => text.getText(),
-      dirty: () => text.isDirty,
-      replace: async (replacement) => {
-        const edit = new vscode.WorkspaceEdit();
-        edit.replace(document, new vscode.Range(new vscode.Position(0, 0), text.positionAt(text.getText().length)), replacement);
-        return vscode.workspace.applyEdit(edit);
-      },
-      // A plain save trims and formats; this one writes the restored text byte for byte, and it saves the active editor.
-      saveAsIs: async () => {
-        await vscode.window.showTextDocument(text, { preview: false });
-        await vscode.commands.executeCommand("workbench.action.files.saveWithoutFormatting");
-        return !text.isDirty;
-      },
     };
   }
 

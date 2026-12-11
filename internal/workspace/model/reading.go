@@ -1,6 +1,9 @@
 package model
 
 import (
+	"bytes"
+	"fmt"
+	"github.com/Open-MBEE/OpenSysML/internal/check/edit"
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"sort"
@@ -25,6 +28,32 @@ type Reading struct {
 func (w *Workspace) Read(fn func(r *Reading) error) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	return fn(&Reading{w: w})
+}
+
+// Supposing runs fn over the workspace as it would be were content the text of
+// the held document name, and leaves the workspace holding what it held: the
+// document is the same snapshot after as before, so an edit computed against it
+// earlier is not stale, and no other reader sees the supposed text. What fn
+// reads of name is at the held document's version. An unknown document is an
+// error and fn is not run.
+func (w *Workspace) Supposing(name string, content []byte, fn func(r *Reading) error) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.docs[name] == nil {
+		return fmt.Errorf("%s: no such document", name)
+	}
+	// A record is hydrated by the first question over the trees, which would replace the snapshot under fn.
+	w.hydrateAllLocked()
+	held := w.docs[name]
+	w.reindexLocked(name, bytes.Clone(content), held.Version)
+	defer func() {
+		w.docs[name] = held
+		w.changes[name]++
+		w.installLocked(held)
+		w.index.ExpandWildcardImports()
+		w.invalidateLocked(name)
+	}()
 	return fn(&Reading{w: w})
 }
 
@@ -176,6 +205,11 @@ func (r *Reading) RelatedElements(doc, fqn string) (*symbols.Symbol, []view.Rela
 // reading, frozen into its snapshot.
 func (r *Reading) LinkSites(rendering *view.Rendering, snapshot *Snapshot) {
 	r.w.linkSitesLocked(rendering, snapshot)
+}
+
+// ApplyEdit is Workspace.ApplyEdit over the documents as read.
+func (r *Reading) ApplyEdit(name string, ops []edit.Operation, read []*Document) (result *EditResult, version int, ok bool, err error) {
+	return r.w.applyEditLocked(name, ops, read)
 }
 
 // Detach is Workspace.Detach over the documents as read.

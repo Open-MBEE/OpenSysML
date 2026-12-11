@@ -322,8 +322,8 @@ is deleted. Nothing is written straight away: each file the import would change 
 against what it would become, and one prompt applies the whole import or discards it. The file can be one *Export Diagram* wrote,
 or one drawn in draw.io from scratch. A drawing from scratch records no view, so it is drawn into
 the document's one drawable view, or the one you pick among several, and deletes nothing; into an
-empty document the command first writes a package you name and a `structure` view exposing
-everything in it (taken back if you discard the import, leaving the file as it was saved), so a new `.sysml` file and a sketch are enough to start.
+empty document the import also writes a package you name and a `structure` view exposing
+everything in it (the file and its tab are not touched until you apply the import), so a new `.sysml` file and a sketch are enough to start.
 The package is suggested from the file's name, quoted when that is a reserved word (`'part'` for `part.sysml`), and the file has to be
 saved once first: an untitled buffer has no file for the server to import into. Leaving the view pick or the name prompt with Escape
 imports nothing. A page of cells copied out of one exported view still records that view and is read as an export of it; cells copied

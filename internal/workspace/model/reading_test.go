@@ -1,9 +1,12 @@
 package model
 
 import (
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/check/edit"
 )
 
 const readingModel = `package Machines {
@@ -83,5 +86,54 @@ func TestReadingIsOfOneGeneration(t *testing.T) {
 	}
 	if v, _ := rt.Version("m.sysml"); v != 1 {
 		t.Errorf("detached model is of version %d after the edit, want 1", v)
+	}
+}
+
+// A supposed text is read and edited as the document's own, by that reading alone: afterwards the
+// workspace holds the snapshot it held, and what the text declared is gone from it.
+func TestSupposingReadsATextTheWorkspaceDoesNotKeep(t *testing.T) {
+	ws := NewWorkspace()
+	ws.Open("a.sysml", []byte(" \n"), 3)
+	ws.Open("b.sysml", []byte("part def Engine;\n"), 1)
+	held := ws.Document("a.sysml")
+
+	var edited *EditResult
+	err := ws.Supposing("a.sysml", []byte("package P {\n}\n"), func(r *Reading) error {
+		if got := r.Declared("a.sysml", "P"); got == nil {
+			t.Error("the supposed package is not declared in the reading")
+		}
+		op := edit.AddMember("P", "part", "engine")
+		op.Type = "Engine"
+		result, version, ok, err := r.ApplyEdit("a.sysml", []edit.Operation{op}, nil)
+		if !ok || version != 3 {
+			t.Errorf("ApplyEdit: ok %v at version %d, want the held version 3", ok, version)
+		}
+		edited = result
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(edited.Documents[0].Content); !strings.Contains(got, "part engine : Engine;") || string(edited.Documents[0].Original) != "package P {\n}\n" {
+		t.Errorf("edit of the supposed text = %q from %q", got, edited.Documents[0].Original)
+	}
+	if ws.Document("a.sysml") != held {
+		t.Error("the workspace holds another snapshot of the document than before")
+	}
+	if err := ws.Read(func(r *Reading) error {
+		if got := r.Declared("a.sysml", "P"); got != nil {
+			t.Errorf("the supposed package is still declared: %v", got)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := ws.ApplyEdit("a.sysml", []edit.Operation{edit.AddMember("P", "part", "engine")}, []*Document{held}); err == nil {
+		t.Error("an edit of the supposed package is applied to the workspace")
+	} else if stale := (*StaleError)(nil); errors.As(err, &stale) {
+		t.Errorf("the held snapshot reads as replaced: %v", err)
+	}
+	if err := ws.Supposing("missing.sysml", nil, func(*Reading) error { t.Error("fn ran"); return nil }); err == nil {
+		t.Error("an unknown document is supposed")
 	}
 }

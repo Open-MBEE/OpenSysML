@@ -32,10 +32,11 @@ export const IMPORT_SCOPES = [
 
 /**
  * authoringParams is the request that plans what the draw.io file at `path` adds to and deletes from the document
- * `uri`, for the user to confirm: `view` names the view a page drawn from scratch draws, which records none.
+ * `uri`, for the user to confirm: `view` names the view a page drawn from scratch draws, which records none, and
+ * `seed` is the text an empty document is planned as holding, which the plan then writes.
  */
-export function authoringParams(uri: string, path: string, into: ImportInto, view?: string): ImportDiagramParams {
-  return { ...importParams(uri, path, into), structure: true, dryRun: true, ...(view ? { view } : {}) };
+export function authoringParams(uri: string, path: string, into: ImportInto, view?: string, seed?: string): ImportDiagramParams {
+  return { ...importParams(uri, path, into), structure: true, dryRun: true, ...(view ? { view } : {}), ...(seed ? { seed } : {}) };
 }
 
 /** The view a seeded model declares for a draw.io page to draw into. */
@@ -65,7 +66,7 @@ export function validSeedName(file: string): (name: string) => string | undefine
 }
 
 /**
- * seedModel is the text an empty document starts from so a drawing has somewhere to go: a package, and a view of
+ * seedModel is the text an empty document is imported into so a drawing has somewhere to go: a package, and a view of
  * everything in it drawn as an interconnection diagram. seededView is that view's qualified name.
  */
 export function seedModel(name: string): string {
@@ -76,14 +77,7 @@ export function seededView(name: string): string {
   return `${name}::${SEED_VIEW}`;
 }
 
-/** What an empty document was seeded with, the text that replaced, and whether the document was saved then. */
-export interface Seed {
-  text: string;
-  replaced: string;
-  saved: boolean;
-}
-
-/** The document an import writes into and the prompts it asks the user, as the import drives them. */
+/** The document an import is planned for and the prompts it asks the user, as the import drives them. The import writes nothing through it. */
 export interface DrawingHost {
   /** The document's file name. */
   file: string;
@@ -94,20 +88,14 @@ export interface DrawingHost {
   /** The package name the user gives; undefined when they give none. */
   namePackage(suggested: string, valid: (name: string) => string | undefined): Promise<string | undefined>;
   text(): string;
-  /** Whether the document holds changes that are not saved. */
-  dirty(): boolean;
-  /** Replaces the document's whole text; false when the edit was not applied. */
-  replace(text: string): Promise<boolean>;
-  /** Saves the document's text as it is: nothing that runs on a save (trimming, formatting) rewrites it. */
-  saveAsIs(): Promise<boolean>;
 }
 
 /**
  * drawnView is the view a page that records none is drawn into: the document's one drawable view, the user's pick
- * among several, or the view of the package an empty document is seeded with. Undefined when there is none, and
- * "cancelled" when the user left the prompt that asks.
+ * among several, or the view of the seed an empty document is planned as holding: the package the user names. The
+ * document is left as it is. Undefined when there is none, and "cancelled" when the user left the prompt that asks.
  */
-export async function drawnView(host: DrawingHost): Promise<{ view: string; seed?: Seed } | "cancelled" | undefined> {
+export async function drawnView(host: DrawingHost): Promise<{ view: string; seed?: string } | "cancelled" | undefined> {
   const views = await host.views();
   if (views === undefined) {
     return undefined;
@@ -126,24 +114,11 @@ export async function drawnView(host: DrawingHost): Promise<{ view: string; seed
   if (name === undefined) {
     return "cancelled";
   }
-  // Text typed while the prompt was open is not the seed's to replace.
+  // Text typed while the prompt was open leaves no empty document to seed.
   if (host.text().trim() !== "") {
     return undefined;
   }
-  const seed = { text: seedModel(name), replaced: host.text(), saved: !host.dirty() };
-  return (await host.replace(seed.text)) ? { view: seededView(name), seed } : undefined;
-}
-
-/** unseed gives a document its text back when the package it was seeded with is still all it holds. */
-export async function unseed(host: DrawingHost, seed: Seed): Promise<void> {
-  // The document writes the seed with its own line ends.
-  if (host.text().replace(/\r\n/g, "\n") !== seed.text || !(await host.replace(seed.replaced))) {
-    return;
-  }
-  // The text is the saved one again, but the editor counts the two edits as unsaved changes until it is saved.
-  if (seed.saved) {
-    await host.saveAsIs();
-  }
+  return { view: seededView(name), seed: seedModel(name) };
 }
 
 const STRUCTURE_NOUNS: Record<string, [string, string]> = {

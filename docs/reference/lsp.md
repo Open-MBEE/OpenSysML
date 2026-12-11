@@ -780,6 +780,7 @@ edited in draw.io, as the `DiagramLayout` edits `opensysml/applyModelEdit` would
 | `view` | The view to import when the file has several pages; omitted, the one page's view. With `structure`, also the view a one-page file drawn in draw.io from scratch is drawn into: such a page records no view, and nothing is deleted for what it lacks. |
 | `inline` | Write the annotations beside the elements rather than in the view's body (for a node a view nested in the imported one draws, the body of that nested view, which is the one it reads). A `Layout`, `Route` or `Style` the view's body already states about an element is rewritten there, as that is the one the view draws. |
 | `structure` | Let the file author the model: shapes and lines drawn in draw.io are declared and elements whose cells were deleted are deleted (see below). Omitted, they are reported as `unknown` and `deleted` and the model keeps its structure. |
+| `seed` | The text a document holding nothing but blanks is imported into as if it held it: the view is rendered from it and `edit` writes it with what the file adds, over the document's own text. The document is not changed, and one that holds text is refused. |
 | `dryRun` | Echoed in the result; the server never writes files, so a client applying nothing gets the same answer. |
 
 The server renders the view, exports it again as the writer would, and compares the file with

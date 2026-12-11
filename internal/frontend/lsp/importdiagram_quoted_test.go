@@ -95,3 +95,44 @@ func TestImportDiagramPrefersTheViewNamedAsListed(t *testing.T) {
 		}
 	}
 }
+
+const seedOfRover = "package Rover {\n\tview structure {\n\t\texpose Rover::**;\n\t\trender Views::asInterconnectionDiagram;\n\t}\n}\n"
+
+// A document holding nothing is imported into as if it held the seed: the edit writes the seed and what
+// the file draws over the blanks the document holds, and the document itself is left as it was.
+func TestImportDiagramSeedsADocumentHoldingNothing(t *testing.T) {
+	const blanks = "  \n\t\n"
+	s, docURI := renderServer(t, "rover.sysml", blanks)
+	doc := protocol.TextDocumentIdentifier{URI: docURI}
+	held := s.ws.Document(uriToName(docURI))
+	out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Content: drawnFromScratch, View: "Rover::structure", Structure: true, DryRun: true, Seed: seedOfRover})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.View != "Rover::structure" || len(out.Refused) != 0 {
+		t.Fatalf("result = %+v, want a planned edit into Rover::structure", out)
+	}
+	applied := applyWorkspaceEdit(t, blanks, out.Edit, docURI)
+	if !strings.HasPrefix(applied, "package Rover {") || !strings.Contains(applied, "part pump;") || !strings.Contains(applied, "view structure {") {
+		t.Errorf("the edit of the blank document does not write the seed and the pump:\n%s", applied)
+	}
+	if now := s.ws.Document(uriToName(docURI)); now != held || string(now.Content) != blanks {
+		t.Errorf("the document is no longer the one held: %q", now.Content)
+	}
+	if views := s.Views(&ViewsParams{TextDocument: doc}).Views; len(views) != 0 {
+		t.Errorf("the seed's view is still declared: %+v", views)
+	}
+	if _, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Content: drawnFromScratch, View: "Rover::structure", Structure: true, DryRun: true}); err == nil {
+		t.Error("the view of the seed is found without the seed")
+	}
+}
+
+// A seed is not written over text: a document that holds any is refused.
+func TestImportDiagramRefusesASeedOverText(t *testing.T) {
+	s, docURI := renderServer(t, "q.sysml", quotedViewModel)
+	_, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: protocol.TextDocumentIdentifier{URI: docURI}, Content: drawnFromScratch,
+		View: "Rover::structure", Structure: true, DryRun: true, Seed: seedOfRover})
+	if err == nil || !strings.Contains(err.Error(), "holds text") {
+		t.Errorf("error = %v, want the seed refused over a document that holds text", err)
+	}
+}

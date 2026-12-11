@@ -16,7 +16,6 @@ import {
   seedName,
   seededView,
   spliced,
-  unseed,
   validSeedName,
 } from "./importdiagram";
 import type { DrawingHost } from "./importdiagram";
@@ -108,6 +107,14 @@ const remove = { kind: "delete", target: "delete Rover::spare", cell: "" };
 test("the authoring import plans without writing, lets the file author the model, and names the view only when given one", () => {
   const uri = "file:///models/rover.sysml";
   assert.deepEqual(authoringParams(uri, "/models/sketch.drawio", "view"), { textDocument: { uri }, path: "/models/sketch.drawio", structure: true, dryRun: true });
+  assert.deepEqual(authoringParams(uri, "/models/sketch.drawio", "view", "Rover::structure", seedModel("Rover")), {
+    textDocument: { uri },
+    path: "/models/sketch.drawio",
+    structure: true,
+    dryRun: true,
+    view: "Rover::structure",
+    seed: seedModel("Rover"),
+  });
   assert.deepEqual(authoringParams(uri, "/models/sketch.drawio", "elements", "Rover::structure"), {
     textDocument: { uri },
     path: "/models/sketch.drawio",
@@ -187,10 +194,10 @@ test("a reserved word typed as the package's name is refused with the name to wr
   assert.equal(kerml("feature"), `"feature" is a reserved word; write 'feature' to use it as a name.`);
 });
 
-/** A document and its prompts as the import drives them, recording what was done to the document. */
-function drawingHost(fields: { views?: string[]; text?: string; dirty?: boolean; pick?: string; name?: string; typed?: string; listed?: false; replaces?: false }) {
+/** A document and its prompts as the import drives them, recording what the user was asked. */
+function drawingHost(fields: { views?: string[]; text?: string; pick?: string; name?: string; typed?: string; listed?: false }) {
   const done: string[] = [];
-  const state = { text: fields.text ?? "", dirty: fields.dirty ?? false };
+  const state = { text: fields.text ?? "" };
   const host: DrawingHost = {
     file: "Rover.sysml",
     views: async () => (fields.listed === false ? undefined : (fields.views ?? []).map((value) => ({ value, label: value }))),
@@ -205,21 +212,6 @@ function drawingHost(fields: { views?: string[]; text?: string; dirty?: boolean;
       return fields.name;
     },
     text: () => state.text,
-    dirty: () => state.dirty,
-    replace: async (text) => {
-      if (fields.replaces === false) {
-        return false;
-      }
-      done.push("replace");
-      state.text = text;
-      state.dirty = true;
-      return true;
-    },
-    saveAsIs: async () => {
-      done.push("save as is");
-      state.dirty = false;
-      return true;
-    },
   };
   return { host, done, state };
 }
@@ -243,67 +235,24 @@ test("a document with text and no drawable view, or whose views cannot be listed
   assert.equal(await drawnView(drawingHost({ listed: false }).host), undefined);
 });
 
-test("an empty document is seeded with the package the user names, and leaving the prompt cancels the import", async () => {
-  const named = drawingHost({ text: "\r\n", name: " 'my model' " });
-  const drawn = await drawnView(named.host);
-  assert.deepEqual(drawn, { view: "'my model'::structure", seed: { text: seedModel("'my model'"), replaced: "\r\n", saved: true } });
-  assert.deepEqual(named.done, ["name Rover", "replace"]);
-  assert.equal(named.state.text, seedModel("'my model'"));
+test("an empty document is planned over the seed of the package the user names, and leaving the prompt cancels the import", async () => {
+  // Nothing is written until the import is applied, so a discarded one has nothing to take back: the host cannot write.
+  for (const text of ["", "\r\n", "  \n\t\n"]) {
+    const named = drawingHost({ text, name: " 'my model' " });
+    assert.deepEqual(await drawnView(named.host), { view: "'my model'::structure", seed: seedModel("'my model'") });
+    assert.deepEqual(named.done, ["name Rover"]);
+    assert.equal(named.state.text, text);
+  }
 
   const left = drawingHost({});
   assert.equal(await drawnView(left.host), "cancelled");
   assert.deepEqual(left.done, ["name Rover"]);
-  assert.equal(left.state.text, "");
 });
 
-test("text typed while the package is named is not the seed's to replace", async () => {
+test("text typed while the package is named is not a document to seed", async () => {
   const typed = drawingHost({ name: "Rover", typed: "part x;" });
   assert.equal(await drawnView(typed.host), undefined);
   assert.equal(typed.state.text, "part x;");
-  assert.equal(await drawnView(drawingHost({ name: "Rover", replaces: false }).host), undefined);
-});
-
-test("a seed taken back leaves a saved document saved, and one with unsaved changes as it was", async () => {
-  const saved = drawingHost({ name: "Rover" });
-  const drawn = await drawnView(saved.host);
-  assert.ok(drawn !== undefined && drawn !== "cancelled" && drawn.seed !== undefined);
-  assert.equal(saved.state.dirty, true);
-  await unseed(saved.host, drawn.seed);
-  assert.deepEqual(saved.done, ["name Rover", "replace", "replace", "save as is"]);
-  assert.deepEqual(saved.state, { text: "", dirty: false });
-
-  // A saved file of blanks alone is written back as it was, which a save that trims would not do.
-  const blanks = drawingHost({ text: "  \n\t\n", name: "Rover" });
-  const blank = await drawnView(blanks.host);
-  assert.ok(blank !== undefined && blank !== "cancelled" && blank.seed !== undefined);
-  await unseed(blanks.host, blank.seed);
-  assert.deepEqual(blanks.done.slice(-1), ["save as is"]);
-  assert.deepEqual(blanks.state, { text: "  \n\t\n", dirty: false });
-
-  const unsaved = drawingHost({ text: " \n", dirty: true, name: "Rover" });
-  const again = await drawnView(unsaved.host);
-  assert.ok(again !== undefined && again !== "cancelled" && again.seed !== undefined);
-  assert.equal(again.seed.saved, false);
-  await unseed(unsaved.host, again.seed);
-  assert.deepEqual(unsaved.done, ["name Rover", "replace", "replace"]);
-  assert.deepEqual(unsaved.state, { text: " \n", dirty: true });
-});
-
-test("a seed is not taken back from a document that holds more than the seed, whatever its line ends", async () => {
-  const crlf = drawingHost({ name: "Rover" });
-  const drawn = await drawnView(crlf.host);
-  assert.ok(drawn !== undefined && drawn !== "cancelled" && drawn.seed !== undefined);
-  crlf.state.text = drawn.seed.text.replace(/\n/g, "\r\n");
-  await unseed(crlf.host, drawn.seed);
-  assert.equal(crlf.state.text, "");
-
-  const edited = drawingHost({ name: "Rover" });
-  const kept = await drawnView(edited.host);
-  assert.ok(kept !== undefined && kept !== "cancelled" && kept.seed !== undefined);
-  edited.state.text += "part x;\n";
-  await unseed(edited.host, kept.seed);
-  assert.deepEqual(edited.done, ["name Rover", "replace"]);
-  assert.equal(edited.state.dirty, true);
 });
 
 test("the command offers the layout first, then the model with it", () => {
