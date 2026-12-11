@@ -32,6 +32,21 @@ func TestSymbolStructureServesReferencedMembershipEnds(t *testing.T) {
 	view def VDOwned { render rendering own; }
 	view def VDOther { render other; }
 	view def VDLibrary { render Views::asTreeDiagram; }
+	concern def CD;
+	requirement def RD;
+	constraint def KD;
+	rendering def ND;
+	viewpoint vpMissing { frame missing; }
+	viewpoint vpDef { frame CD; }
+	requirement r1Def { assume KD; }
+	verification vMissing { objective obj { verify missing; } }
+	verification vDef { objective obj { verify RD; } }
+	view def VDMissing { render missing; }
+	view def VDDef { render ND; }
+	requirement r1ChainMissing { assume spec.nope; }
+	viewpoint vpChainMissing { frame spec.nope; }
+	verification vChainMissing { objective obj { verify spec.nope; } }
+	view def VDChainMissing { render spec.nope; }
 }`)
 	structure := NewSymbolStructure(evaluator.resolver, evaluator.model)
 	e := New(evaluator.resolver, evaluator.model, Options{Structure: structure})
@@ -46,8 +61,20 @@ func TestSymbolStructureServesReferencedMembershipEnds(t *testing.T) {
 		{[]string{"r1"}, "RequirementConstraintMembership", "referencedConstraint", "P::c0"},
 		{[]string{"r1Owned"}, "RequirementConstraintMembership", "referencedConstraint", "P::r1Owned::own"},
 		{[]string{"r1Other"}, "RequirementConstraintMembership", "referencedConstraint", "null"},
-		// A reference that does not resolve is not answered as the owned usage.
-		{[]string{"r1Missing"}, "RequirementConstraintMembership", "referencedConstraint", "not served"},
+		// A reference that names no feature, unresolved or a definition, leaves the owned usage
+		// (SysML 8.3.20.9: referencedFeatureTarget() is null).
+		{[]string{"r1Missing"}, "RequirementConstraintMembership", "referencedConstraint", "owned"},
+		{[]string{"r1Def"}, "RequirementConstraintMembership", "referencedConstraint", "owned"},
+		{[]string{"vpMissing"}, "FramedConcernMembership", "referencedConcern", "owned"},
+		{[]string{"vpDef"}, "FramedConcernMembership", "referencedConcern", "owned"},
+		{[]string{"vMissing", "obj"}, "RequirementVerificationMembership", "verifiedRequirement", "owned"},
+		{[]string{"vDef", "obj"}, "RequirementVerificationMembership", "verifiedRequirement", "owned"},
+		{[]string{"VDMissing"}, "ViewRenderingMembership", "referencedRendering", "owned"},
+		{[]string{"VDDef"}, "ViewRenderingMembership", "referencedRendering", "owned"},
+		{[]string{"r1ChainMissing"}, "RequirementConstraintMembership", "referencedConstraint", "owned"},
+		{[]string{"vpChainMissing"}, "FramedConcernMembership", "referencedConcern", "owned"},
+		{[]string{"vChainMissing", "obj"}, "RequirementVerificationMembership", "verifiedRequirement", "owned"},
+		{[]string{"VDChainMissing"}, "ViewRenderingMembership", "referencedRendering", "owned"},
 		// A feature chain's featureTarget is its last feature (KerML 8.3.3.3.4).
 		{[]string{"r1Chain"}, "RequirementConstraintMembership", "referencedConstraint", "P::spec::inner"},
 		{[]string{"r1ChainOther"}, "RequirementConstraintMembership", "referencedConstraint", "null"},
@@ -89,6 +116,11 @@ func TestSymbolStructureServesReferencedMembershipEnds(t *testing.T) {
 					got = "unnamed"
 					if sym, ok := structure.SymbolOf(referenced.Element); ok && sym != nil {
 						got = symbols.FQNOf(sym)
+					}
+					member, ok := e.Property(membership, "OwningMembership", "ownedMemberElement")
+					if c.want == "owned" && ok && member.Kind == ElementValue &&
+						e.structureFeatureKey(member.Element) == e.structureFeatureKey(referenced.Element) {
+						got = "owned"
 					}
 				}
 			}

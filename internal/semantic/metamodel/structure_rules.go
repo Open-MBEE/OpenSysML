@@ -8023,8 +8023,39 @@ func (e *Evaluator) structureReferencedFeature(element Element) (Element, bool, 
 	return targets[0].Element, true, true
 }
 
+// structureReferenceUnresolved reports whether element's one reference subsetting names nothing that resolved.
+func (e *Evaluator) structureReferenceUnresolved(element Element) bool {
+	references, handled, ok := e.structureOwnedFilter(element, "ReferenceSubsetting", false)
+	if !handled || !ok || len(references.Values) != 1 || references.Values[0].Kind != ElementValue {
+		return false
+	}
+	return e.hasUnresolvedRelatedElement(references.Values[0].Element, "referencedFeature")
+}
+
+// structureChainUnresolved reports whether one of feature's chainings names nothing that resolved:
+// its name is unresolved, or the structure holds no feature for it.
+func (e *Evaluator) structureChainUnresolved(feature Element) bool {
+	chainings, handled, ok := e.structureOwnedFilter(feature, "FeatureChaining", false)
+	if !handled || !ok {
+		return false
+	}
+	for _, chaining := range chainings.Values {
+		if chaining.Kind != ElementValue {
+			continue
+		}
+		if e.hasUnresolvedRelatedElement(chaining.Element, "chainingFeature") {
+			return true
+		}
+		if endpoints, ok := e.relationshipEndpoints(chaining.Element, "chainingFeature"); ok && len(endpoints) == 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // structureReferencedMember is the featureTarget of the feature a membership's owned member
-// references when it is of the expected class, else null; the owned member when it references none.
+// references when it is of the expected class, else null; the owned member when it references no
+// feature: no reference, one that does not resolve, or one naming an element that is no Feature.
 func (e *Evaluator) structureReferencedMember(membership Element, expected string) (Value, bool, bool) {
 	members, ok := e.structureMembershipMembers(membership)
 	if !ok {
@@ -8046,6 +8077,10 @@ func (e *Evaluator) structureReferencedMember(membership Element, expected strin
 	case !handled || !ok:
 		// The structure holds no single feature for a chain: its featureTarget is its last feature.
 		if !referenceWritesChain(written) || len(chain) == 0 {
+			// A written reference that resolves to nothing references no feature.
+			if referenceWritesChain(written) || e.structureReferenceUnresolved(owned[0].Element) {
+				return owned[0], true, true
+			}
 			return Value{}, true, false
 		}
 		last := chain[len(chain)-1]
@@ -8054,15 +8089,24 @@ func (e *Evaluator) structureReferencedMember(membership Element, expected strin
 			target = elementValue(structure.ElementFor(last))
 		}
 	case referenced.Symbol == nil && referenced.Node == nil && !referenced.IsMembership && referenced.Aspect == "":
-		// The structure holds no relationship for a reference that did not resolve.
-		if written != nil {
-			return Value{}, true, false
-		}
+		// No reference, or one that did not resolve: no feature is referenced.
 		return owned[0], true, true
 	default:
+		// A reference naming an element that is no Feature references no feature either.
+		isFeature, known := e.isMetaclass(referenced, "Feature")
+		if !known {
+			return Value{}, true, false
+		}
+		if !isFeature {
+			return owned[0], true, true
+		}
 		target, ok = e.Property(referenced, "Feature", "featureTarget")
 		if !ok && e.structureLibraryFeatureUnchained(referenced) {
 			target, ok = elementValue(referenced), true
+		}
+		if !ok && (written != nil && len(chain) == 0 || e.structureChainUnresolved(referenced)) {
+			// A chain with a feature that did not resolve names no feature.
+			return owned[0], true, true
 		}
 		if !ok || target.Kind != ElementValue {
 			return Value{}, true, false
