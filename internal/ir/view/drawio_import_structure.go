@@ -709,7 +709,7 @@ func drawioStamped(text, stamp string) (kind, name string, ok bool) {
 		}
 		kind, words = strings.Join(strings.Fields(kind), " "), strings.Fields(text)
 	} else {
-		for keywords < len(words)-1 && source.IsKeywordIn(words[keywords], source.KindSysML) {
+		for keywords < len(words)-1 && drawioKeyword(words[keywords]) {
 			keywords++
 		}
 		kind = strings.Join(words[:keywords], " ")
@@ -728,6 +728,11 @@ func drawioStamped(text, stamp string) (kind, name string, ok bool) {
 		}
 	}
 	return kind, source.UnrestrictedNameText(name), true
+}
+
+// drawioKeyword reports whether a word of a label is reserved by either language a drawing is imported into.
+func drawioKeyword(word string) bool {
+	return source.IsKeywordIn(word, source.KindSysML) || source.IsKeywordIn(word, source.KindKerML)
 }
 
 // copiedShape reads a copy of an exported shape: an element of the copied

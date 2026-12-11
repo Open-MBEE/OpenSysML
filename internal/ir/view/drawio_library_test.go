@@ -131,6 +131,7 @@ func TestDrawioStampedLabelIsTheName(t *testing.T) {
 		"Front part":                  {"part def", "'Front part'"},
 		"engine typed by Engine":      {},
 		"stand by":                    {"part def", "'stand by'"},
+		"class Wheel":                 {"class", "Wheel"},
 		"engine : Engine":             {},
 		"wheels[4]":                   {},
 		"«item» two words":            {"item", "'two words'"},
