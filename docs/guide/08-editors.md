@@ -341,8 +341,11 @@ and the lines (`connection`, `interface`, `flow`, `binding`, `allocation`, `succ
 each drawn as *Export Diagram* draws its kind. A shape dragged from it is stamped with its kind, so the
 import declares it under whatever name its label is retyped to — `Wheel` alone is enough — and a line
 from it declares its kind between the two shapes it joins. A port is dropped inside the part that owns
-it, a state inside its state definition. A label that states a kind of its own (`«item» cargo`) is still
-taken at its word, and a shape whose label is emptied is reported, not imported.
+it, a state inside its state definition. The whole label is the name: `Front Wheel` declares
+`part def 'Front Wheel'`, one name written in quotes. A label that states a kind of its own, as
+`«item» cargo` or with leading keywords as `item cargo`, is still taken at its word. A label that
+writes more than a name (`engine : Engine`) and a shape whose label is emptied are reported, not
+imported: a type, multiplicity or value is written in the model.
 
 ## Emacs
 

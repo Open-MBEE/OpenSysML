@@ -155,6 +155,8 @@ type DrawioImport struct {
 	// What Author makes of the file's structure.
 	// omitted marks a file whose missing cells cannot be told from elements its export left out: they stay reported.
 	omitted bool
+	// explained are the cells of library shapes a notice says are not imported, and why.
+	explained []string
 	// unplaced are the cells whose placing was dropped, by one refusal or several.
 	unplaced map[string]bool
 }

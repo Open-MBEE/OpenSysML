@@ -8,10 +8,12 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // DrawioStructureKind says what a structural edit does to the model.
@@ -85,6 +87,7 @@ func drawioNamespace(owner string) string {
 // coverStructure drops from an authoring import's reports what its structural edits cover.
 func (imp *DrawioImport) coverStructure() {
 	gone := map[string]bool{}
+	imp.Unknown = slices.DeleteFunc(imp.Unknown, func(c DrawioCell) bool { return slices.Contains(imp.explained, c.ID) })
 	for _, s := range imp.Structure {
 		if s.unknown != "" {
 			// The label draw.io keeps as a child of a line is read with the line.
@@ -238,6 +241,8 @@ type drawioStructure struct {
 	out          []DrawioStructure
 	notices      []string
 	omitted      bool
+	// explained are the library shapes a notice says are not imported.
+	explained []string
 	// shapes are the shapes the file adds, by cell; shifts the frame shift of each one placed.
 	shapes map[string]*drawioShape
 	shifts map[string]DrawioBox
@@ -256,7 +261,7 @@ func (m *drawioMatcher) readStructure() {
 	for _, at := range s.pins {
 		m.out.Edits[at].For = s.placed
 	}
-	m.out.Structure, m.out.omitted = s.out, s.omitted
+	m.out.Structure, m.out.omitted, m.out.explained = s.out, s.omitted, s.explained
 	m.out.Notices = append(m.out.Notices, s.notices...)
 }
 
@@ -637,14 +642,10 @@ func (s *drawioStructure) drawnShape(cell *DrawioCell) *drawioShape {
 	if text == "" && cell.Stamp == "" {
 		return nil // decoration: a frame, a spacer, a picture
 	}
+	if cell.Stamp != "" {
+		return s.libraryShape(cell, text)
+	}
 	kind, name, ok := drawioDeclaration(text)
-	if kind == "" {
-		kind = cell.Stamp
-	}
-	if ok && cell.Stamp != "" && name == "" {
-		s.notice("cell %s: a %s shape of the library is imported once its label names the element; this one is not imported", cell.ID, cell.Stamp)
-		return nil
-	}
 	if !ok || kind == "" {
 		s.notice("cell %s (%s): a shape is imported as an element when it is one of the OpenSysML shape library or its label reads `«kind» name` or `kind name`, as `«part def» Engine`; this one is not imported", cell.ID, strconv.Quote(firstLine(text)))
 		return nil
@@ -654,6 +655,59 @@ func (s *drawioStructure) drawnShape(cell *DrawioCell) *drawioShape {
 		return nil
 	}
 	return &drawioShape{cell: cell, kind: kind, name: name}
+}
+
+// libraryShape reads a shape of the library: its stamp is its kind and its label its name, nil with a notice
+// when the label names nothing or writes more than a name.
+func (s *drawioStructure) libraryShape(cell *DrawioCell, text string) *drawioShape {
+	kind, name, ok := drawioStamped(text, cell.Stamp)
+	switch {
+	case !ok:
+		s.notice("cell %s (%s): the label of %s shape of the library is the element's name, of letters, digits, \"_\" and \"-\"; a type, multiplicity or value is written in the model, so the shape is not imported", cell.ID, strconv.Quote(firstLine(text)), drawioAKind(cell.Stamp))
+	case name == "":
+		s.notice("cell %s: %s shape of the library is imported once its label names the element; this one is not imported", cell.ID, drawioAKind(cell.Stamp))
+	default:
+		return &drawioShape{cell: cell, kind: kind, name: name}
+	}
+	s.explained = append(s.explained, cell.ID)
+	return nil
+}
+
+// drawioAKind is a kind after its indefinite article.
+func drawioAKind(kind string) string {
+	if strings.ContainsRune("aeiou", rune(kind[0])) {
+		return "an " + kind
+	}
+	return "a " + kind
+}
+
+// drawioStamped reads the label of a library shape stamped with a kind: `«kind» name` as any label, else
+// the words after any leading keywords as one name, quoted when it is no basic name. The keywords are the
+// kind in place of the stamp. ok is false for a label that is more than a name.
+func drawioStamped(text, stamp string) (kind, name string, ok bool) {
+	words := strings.Fields(text)
+	keywords := 0
+	if rest, found := strings.CutPrefix(text, "«"); found {
+		if kind, text, found = strings.Cut(rest, "»"); !found {
+			return "", "", false
+		}
+		kind, words = strings.Join(strings.Fields(kind), " "), strings.Fields(text)
+	} else {
+		for keywords < len(words)-1 && source.IsKeywordIn(words[keywords], source.KindSysML) {
+			keywords++
+		}
+		kind = strings.Join(words[:keywords], " ")
+	}
+	kind, name = cmp.Or(kind, stamp), strings.Join(words[keywords:], " ")
+	if name == "" || lexer.NameProblem(name) == "" {
+		return kind, name, true
+	}
+	for _, word := range words[keywords:] {
+		if strings.ContainsFunc(word, func(r rune) bool { return r != '_' && r != '-' && !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+			return "", "", false
+		}
+	}
+	return kind, source.UnrestrictedNameText(name), true
 }
 
 // copiedShape reads a copy of an exported shape: an element of the copied
@@ -725,6 +779,9 @@ func (s *drawioStructure) lines() {
 			continue
 		}
 		kind, name, ok := drawioDeclaration(text)
+		if cell.Stamp != "" {
+			kind, name, ok = drawioStamped(text, cell.Stamp)
+		}
 		if !ok {
 			s.notice("cell %s (%s): a line is imported when its label is empty or reads `name`, `«kind»` or `«kind» name`; this one is not imported", cell.ID, strconv.Quote(firstLine(text)))
 			continue

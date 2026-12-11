@@ -162,3 +162,40 @@ func TestImportDiagramReadsTheKindFromTheStamp(t *testing.T) {
 		}
 	}
 }
+
+// A library shape's label is its element's name, so one of several words is one name, written in quotes;
+// leading keywords still state a kind, and a label that writes more than a name is reported as such.
+func TestImportDiagramNamesALibraryShapeByItsWholeLabel(t *testing.T) {
+	binary := buildCLI(t)
+	shapes := libraryShapes(t, binary)
+	got := importLibraryPage(t, binary, libraryPage(
+		dropped(t, shapes["part def"], "a", "Wheel", "1"),
+		dropped(t, shapes["part def"], "b", "Front Wheel", "1"),
+		dropped(t, shapes["part"], "c", "item spare tyre", "1"),
+		dropped(t, shapes["part"], "d", "4x4 drive-train", "1"),
+		dropped(t, shapes["part"], "e", "engine : Engine", "1"),
+		dropped(t, shapes["part"], "f", "front", "1"), dropped(t, shapes["port"], "g", "hub", "f"),
+		dropped(t, shapes["part"], "h", "rear", "1"), dropped(t, shapes["port"], "i", "hub", "h"),
+		dropped(t, shapes["connection"], "j", "main bus", "1", "g", "i"),
+		`<object id="k" label="" kind="item"><mxCell style="html=0;" vertex="1" parent="1"><mxGeometry width="80" height="40" as="geometry"/></mxCell></object>`,
+	))
+	if got.status != exitHolds {
+		t.Fatalf("exit status = %d\n%s", got.status, got.output())
+	}
+	for _, want := range []string{
+		"add part def Wheel to Rover", "add part def 'Front Wheel' to Rover", "add item 'spare tyre' to Rover",
+		"add part '4x4 drive-train' to Rover", "add connection 'main bus' from front.hub to rear.hub in Rover",
+		"+\tpart def 'Front Wheel';", "+\tconnection 'main bus' connect front.hub to rear.hub;",
+		`cell e ("engine : Engine"): the label of a part shape of the library is the element's name, of letters, digits, "_" and "-"; a type, multiplicity or value is written in the model, so the shape is not imported`,
+		"cell k: an item shape of the library is imported once its label names the element; this one is not imported",
+	} {
+		if !strings.Contains(got.output(), want) {
+			t.Errorf("output is missing %q:\n%s", want, got.output())
+		}
+	}
+	for _, unwanted := range []string{"is not legal", "adds nothing", "cell k names no element", "cell e names no element"} {
+		if strings.Contains(got.output(), unwanted) {
+			t.Errorf("output holds %q:\n%s", unwanted, got.output())
+		}
+	}
+}

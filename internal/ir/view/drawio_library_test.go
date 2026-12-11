@@ -113,3 +113,29 @@ func TestDrawioStampIsNotReadOnAnExportedCell(t *testing.T) {
 		}
 	}
 }
+
+// A stamped label is a name whatever its words, after any keywords that state a kind of their own.
+func TestDrawioStampedLabelIsTheName(t *testing.T) {
+	for label, want := range map[string][2]string{
+		"Wheel":            {"part def", "Wheel"},
+		"Front Wheel":      {"part def", "'Front Wheel'"},
+		"'Front Wheel'":    {"part def", "'Front Wheel'"},
+		"item spare tyre":  {"item", "'spare tyre'"},
+		"ref part cargo":   {"ref part", "cargo"},
+		"part":             {"part def", "'part'"},
+		"4x4":              {"part def", "'4x4'"},
+		"«item def» Cargo": {"item def", "Cargo"},
+		"«item def»":       {"item def", ""},
+		"":                 {"part def", ""},
+		"engine : Engine":  {},
+		"wheels[4]":        {},
+		"«item» two words": {"item", "'two words'"},
+		"«item two words":  {},
+		"it's":             {},
+	} {
+		kind, name, ok := drawioStamped(label, "part def")
+		if ok != (want != [2]string{}) || kind != want[0] || name != want[1] {
+			t.Errorf("%q declares %q %q (%v), want %q %q", label, kind, name, ok, want[0], want[1])
+		}
+	}
+}

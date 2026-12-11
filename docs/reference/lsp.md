@@ -852,7 +852,8 @@ editor refused and why. An untouched export answers no edits and no `edit`.
 With `structure` set, the structural edits come first in `edits`, each with the `kind` `add`,
 `connect` or `delete`, a `target` describing it (`add part valve to Plant::Loop`) and the `cell`
 it was read from: a shape labelled `«kind» name` or `kind name`, a named shape of the draw.io
-shape library (an `<object>` whose `kind` is its only stamp) or a copy of an exported shape
+shape library (an `<object>` whose `kind` is its only stamp; its whole label is the name, several
+words as one quoted name) or a copy of an exported shape
 retyped to a new name is declared in the element it is drawn inside, or in the namespace of the
 elements the view draws at its top; a line between two elements is declared as a `connection` (a
 `transition` between states, a `succession` between actions, or the kind its label states as
