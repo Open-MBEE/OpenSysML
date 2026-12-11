@@ -26,6 +26,7 @@ func TestCompileRefusesRecords(t *testing.T) {
 				{"MakeMany", "result: a test::Point[0..*], a record"},
 				{"Takes", "parameter p takes a test::Point, a record"},
 				{"TakesMany", "parameter ps takes a test::Point[0..*], a record"},
+				{"BindsSelf", "new Point: argument 3 binds self, which is not one of the attributes of"},
 			} {
 				_, err := compiler.Compile(recordCalc(t, pkg, c.calc), target)
 				var unsupported *codegen.UnsupportedError
@@ -51,6 +52,7 @@ const recordModel = `
 		calc def Takes { in p : Point; return : Real = p.x; }
 		calc def TakesMany { in ps : Point[0..*]; return : Real = 1.0; }
 		calc def ReadOff { in a : Real; return : Real = Make(a).y; }
+		calc def BindsSelf { in a : Real; return : Real = new Point(a, a, new Point(a, a)).y; }
 		calc def PassesInside { in a : Real; return : Real = Takes(new Point(a, 2.0)); }
 		calc def HoldsMany { in a : Real; attribute ps : Point[0..*] = (new Point(a, 1.0), new Point(2.0, a)); return : Real = ps#(2).y; }
 		attribute def Seg { attribute a : Point; attribute b : Point; }
