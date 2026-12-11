@@ -17,6 +17,7 @@ type commandContext struct {
 	cancel  context.CancelFunc
 	waiting int          // commands requested that have not begun
 	flag    *atomic.Bool // what the runtime polls, lowered when a command ends
+	halted  bool         // every command from here on begins stopped
 }
 
 // request notes a command about to wait for the session, so an interrupt that
@@ -52,6 +53,10 @@ func (c *commandContext) begin() func() {
 	c.mu.Lock()
 	c.waiting--
 	c.ctx, c.cancel = ctx, cancel
+	if c.halted {
+		cancel()
+		c.flag.Store(true)
+	}
 	c.mu.Unlock()
 	return func() {
 		cancel()
@@ -97,6 +102,24 @@ func (c *commandContext) interrupt() {
 	if c.cancel != nil || c.waiting > 0 {
 		c.flag.Store(true)
 	}
+}
+
+// halt cancels the command under way and has every later one begin stopped.
+func (c *commandContext) halt() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.halted = true
+	if c.cancel != nil {
+		c.cancel()
+	}
+	c.flag.Store(true)
+}
+
+// Halt stops the session for a process that is ending: the command under way is stopped as
+// Interrupt stops it, and Halt returns holding the session once that command has ended.
+func (s *Session) Halt() {
+	s.command.halt()
+	s.mu.Lock()
 }
 
 // Interrupt stops the command under way: the run it drives fails at its next
