@@ -2,6 +2,7 @@ package semantics_test
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
@@ -29,10 +30,10 @@ func symbolNames(syms []*symbols.Symbol) []string {
 	return out
 }
 
-// The constructible features are the shape features the type's own tier writes:
-// own then inherited, a calc holding no position, the library's descriptors of
-// the kind (`subitems`, `shape`) left out of a model type unless it restates one.
-func TestConstructibleFeaturesAreTheModelsOwnShapeFeatures(t *testing.T) {
+// The constructible features are the public features of the type (KerML 8.3.4.8.3):
+// own then inherited, a calc holding its position, then the ones a library declares
+// for every thing of the kind (`self`), a restated one (`subitems`) where it is restated.
+func TestConstructibleFeaturesAreThePublicFeaturesInheritedIncluded(t *testing.T) {
 	m, idx := shapeModel(t, `package T {
 		private import ScalarValues::*;
 		item def Base { attribute a : Integer; }
@@ -41,24 +42,43 @@ func TestConstructibleFeaturesAreTheModelsOwnShapeFeatures(t *testing.T) {
 			calc doubled { x * 2 }
 			attribute y : String;
 			item :>> subitems : Frame[0..*];
+			private attribute hidden : Integer;
+			protected attribute kept : Integer;
 		}
+		attribute def Size :> Integer;
+		enum def Kinds { K1; K2; }
+		attribute def Kind :> Kinds;
 	}`)
 	frame := dimensionSymbol(t, idx, "T::Frame")
-	if got, want := symbolNames(m.ConstructibleFeatures(frame)), []string{"x", "y", "subitems", "a"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("ConstructibleFeatures(Frame) = %v, want %v", got, want)
+	constructible := symbolNames(m.ConstructibleFeatures(frame))
+	if got, want := constructible[:6], []string{"x", "doubled", "y", "subitems", "a", "self"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ConstructibleFeatures(Frame) starts %v, want %v", got, want)
+	}
+	for _, name := range []string{"hidden", "kept"} {
+		if slices.Contains(constructible, name) {
+			t.Errorf("ConstructibleFeatures(Frame) = %v, want no %s", constructible, name)
+		}
+	}
+	if !slices.Contains(constructible, "isSolid") {
+		t.Errorf("ConstructibleFeatures(Frame) = %v, want the public features Item declares", constructible)
+	}
+	for _, qn := range []string{"T::Size", "T::Kind"} {
+		if got, want := symbolNames(m.ConstructibleFeatures(dimensionSymbol(t, idx, qn))), []string{"self"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("ConstructibleFeatures(%s) = %v, want %v", qn, got, want)
+		}
 	}
 	rotation := dimensionSymbol(t, idx, "MeasurementReferences::Rotation")
-	if got, want := symbolNames(m.ConstructibleFeatures(rotation)), []string{"axisDirection", "angle", "isIntrinsic"}; !reflect.DeepEqual(got, want) {
+	if got, want := symbolNames(m.ConstructibleFeatures(rotation)), []string{"axisDirection", "angle", "isIntrinsic", "self"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ConstructibleFeatures(Rotation) = %v, want %v", got, want)
 	}
 	var shape []string
 	for _, f := range m.ShapeFeatures(frame) {
 		shape = append(shape, f.Name)
 	}
-	if got, want := shape[:4], []string{"x", "y", "subitems", "a"}; !reflect.DeepEqual(got, want) {
+	if got, want := shape[:6], []string{"x", "y", "subitems", "hidden", "kept", "a"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ShapeFeatures(Frame) starts %v, want %v", got, want)
 	}
-	if len(shape) == 4 {
+	if len(shape) == 6 {
 		t.Errorf("ShapeFeatures(Frame) = %v, want the Item descriptors after the model's own", shape)
 	}
 }
@@ -73,7 +93,7 @@ func TestConstructibleFeaturesMergeRedefinitionsUnderOtherNames(t *testing.T) {
 		item def Leaf :> Mid { attribute c redefines b; attribute z : Boolean; }
 	}`)
 	leaf := dimensionSymbol(t, idx, "T::Leaf")
-	if got, want := symbolNames(m.ConstructibleFeatures(leaf)), []string{"c", "z", "k"}; !reflect.DeepEqual(got, want) {
+	if got, want := symbolNames(m.ConstructibleFeatures(leaf))[:4], []string{"c", "z", "k", "self"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ConstructibleFeatures(Leaf) = %v, want %v", got, want)
 	}
 	c := m.ConstructibleFeatures(leaf)[0]
@@ -86,7 +106,7 @@ func TestConstructibleFeaturesMergeRedefinitionsUnderOtherNames(t *testing.T) {
 		t.Errorf("ConstructibleFeatureFor(Leaf, k) = %v, want k", got)
 	}
 	mid := dimensionSymbol(t, idx, "T::Mid")
-	if got, want := symbolNames(m.ConstructibleFeatures(mid)), []string{"b", "k"}; !reflect.DeepEqual(got, want) {
+	if got, want := symbolNames(m.ConstructibleFeatures(mid))[:3], []string{"b", "k", "self"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ConstructibleFeatures(Mid) = %v, want %v", got, want)
 	}
 }
