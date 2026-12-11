@@ -174,6 +174,7 @@ func TestImportDiagramNamesALibraryShapeByItsWholeLabel(t *testing.T) {
 		dropped(t, shapes["part"], "c", "item spare tyre", "1"),
 		dropped(t, shapes["part"], "d", "4x4 drive-train", "1"),
 		dropped(t, shapes["part"], "e", "engine : Engine", "1"),
+		dropped(t, shapes["part"], "l", "piston", "e"),
 		dropped(t, shapes["part"], "f", "front", "1"), dropped(t, shapes["port"], "g", "hub", "f"),
 		dropped(t, shapes["part"], "h", "rear", "1"), dropped(t, shapes["port"], "i", "hub", "h"),
 		dropped(t, shapes["connection"], "j", "main bus", "1", "g", "i"),
@@ -187,13 +188,14 @@ func TestImportDiagramNamesALibraryShapeByItsWholeLabel(t *testing.T) {
 		"add part '4x4 drive-train' to Rover", "add connection 'main bus' from front.hub to rear.hub in Rover",
 		"+\tpart def 'Front Wheel';", "+\tconnection 'main bus' connect front.hub to rear.hub;",
 		`cell e ("engine : Engine"): the label of a part shape of the library is the element's name, of letters, digits, "_" and "-"; a type, multiplicity or value is written in the model, so the shape is not imported`,
+		"cell l (part piston): it is drawn inside cell e, which is not imported, so neither is this shape",
 		"cell k: an item shape of the library is imported once its label names the element; this one is not imported",
 	} {
 		if !strings.Contains(got.output(), want) {
 			t.Errorf("output is missing %q:\n%s", want, got.output())
 		}
 	}
-	for _, unwanted := range []string{"is not legal", "adds nothing", "cell k names no element", "cell e names no element"} {
+	for _, unwanted := range []string{"is not legal", "adds nothing", "cell k names no element", "cell e names no element", "cell l names no element", "piston to"} {
 		if strings.Contains(got.output(), unwanted) {
 			t.Errorf("output holds %q:\n%s", unwanted, got.output())
 		}

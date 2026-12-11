@@ -241,7 +241,7 @@ type drawioStructure struct {
 	out          []DrawioStructure
 	notices      []string
 	omitted      bool
-	// explained are the library shapes a notice says are not imported.
+	// explained are the shapes a notice of the library's says are not imported.
 	explained []string
 	// shapes are the shapes the file adds, by cell; shifts the frame shift of each one placed.
 	shapes map[string]*drawioShape
@@ -481,6 +481,11 @@ func (s *drawioStructure) addShapes() {
 	taken := map[string]string{}
 	for _, id := range order {
 		shape := shapes[id]
+		if holder := s.unreadHolder(shape.cell); holder != "" {
+			s.notice("cell %s (%s %s): it is drawn inside cell %s, which is not imported, so neither is this shape", id, shape.kind, shape.name, holder)
+			s.explained = append(s.explained, id)
+			continue
+		}
 		within, depth, ok := owner(id, 0)
 		if !ok {
 			s.notice("cell %s (%s %s): the view draws elements of no one namespace, so the shape names no owner; draw it inside the element that owns it", id, shape.kind, shape.name)
@@ -671,6 +676,16 @@ func (s *drawioStructure) libraryShape(cell *DrawioCell, text string) *drawioSha
 	}
 	s.explained = append(s.explained, cell.ID)
 	return nil
+}
+
+// unreadHolder is the nearest library shape a cell is drawn inside that a notice says is not imported, "" for none.
+func (s *drawioStructure) unreadHolder(cell *DrawioCell) string {
+	for hops := 0; cell != nil && hops < len(s.m.file.Cells); hops++ {
+		if cell = s.m.file.Cell(cell.Parent); cell != nil && slices.Contains(s.explained, cell.ID) {
+			return cell.ID
+		}
+	}
+	return ""
 }
 
 // drawioAKind is a kind after its indefinite article.

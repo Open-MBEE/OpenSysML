@@ -345,7 +345,8 @@ it, a state inside its state definition. The whole label is the name: `Front Whe
 `part def 'Front Wheel'`, one name written in quotes. A label that states a kind of its own, as
 `«item» cargo` or with leading keywords as `item cargo`, is still taken at its word. A label that
 writes more than a name (`engine : Engine`) and a shape whose label is emptied are reported, not
-imported: a type, multiplicity or value is written in the model.
+imported: a type, multiplicity or value is written in the model. A shape drawn inside
+one that is not imported is reported with it, not declared one level up.
 
 ## Emacs
 
