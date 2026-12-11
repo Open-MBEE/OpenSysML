@@ -15,6 +15,7 @@ import {
   seedModel,
   seedName,
   seededView,
+  plannedVersions,
   spliced,
   validSeedName,
 } from "./importdiagram";
@@ -271,4 +272,16 @@ test("a preview is the text with every planned range replaced, whatever order th
     { start: 12, end: 12, text: "\tpart c;\n" },
   ];
   assert.equal(spliced(text, edits), "package Q {\n\tpart b;\n\tpart c;\n}\n");
+});
+
+test("an import is previewed against the versions the server planned it over, not the ones the buffers reached since", () => {
+  const edit = {
+    documentChanges: [
+      { textDocument: { uri: "file:///work/my%20model.sysml", version: 4 }, edits: [] },
+      { textDocument: { uri: "file:///work/disk.sysml", version: null }, edits: [] },
+    ],
+  };
+  const versions = plannedVersions(result({ edit }), (uri) => decodeURI(uri));
+  assert.deepEqual([...versions], [["file:///work/my model.sysml", 4]]);
+  assert.deepEqual([...plannedVersions(result({}), (uri) => uri)], []);
 });

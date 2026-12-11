@@ -2,7 +2,7 @@
 // left alone, why it was refused, and what was imported. No VS Code here, so it is unit-tested.
 import { validName } from "./edits";
 import reserved from "./reserved.json";
-import type { ImportDiagramParams, ImportDiagramResult } from "./protocol";
+import type { ImportDiagramParams, ImportDiagramResult, WorkspaceEdit } from "./protocol";
 
 /** The setting that says where an imported draw.io layout is written. */
 export const IMPORT_INTO_SETTING = "opensysml.diagram.importInto";
@@ -143,6 +143,20 @@ export function authoredSummary(result: ImportDiagramResult): string {
     parts.push(`${count} ${count === 1 ? one : many}`);
   }
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : (parts[0] ?? "");
+}
+
+/**
+ * plannedVersions is the version of each open buffer the server planned an import's edit over, by the
+ * URI VS Code spells for it. A document the server read from disk has none.
+ */
+export function plannedVersions(result: ImportDiagramResult, spell: (uri: string) => string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const change of (result.edit as WorkspaceEdit | undefined)?.documentChanges ?? []) {
+    if (change.textDocument.version !== null) {
+      out.set(spell(change.textDocument.uri), change.textDocument.version);
+    }
+  }
+  return out;
 }
 
 /** spliced is `text` with each range of offsets replaced, as one edit of non-overlapping ranges makes of it. */

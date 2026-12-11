@@ -25,6 +25,7 @@ import {
   authoringParams,
   authoringReport,
   importIntoOf,
+  plannedVersions,
   importParams,
   importReport,
   drawnView,
@@ -654,7 +655,7 @@ export class DiagramPanels implements vscode.Disposable {
       }
       if (importReport(basename(file), result).applies) {
         const planned = await client.protocol2CodeConverter.asWorkspaceEdit(result.edit as ProtocolWorkspaceEdit);
-        applied = await this.previewed(planned, basename(file), `${authoredSummary(result)} into ${result.view}`);
+        applied = await this.previewed(planned, plannedVersions(result, (uri) => client.protocol2CodeConverter.asUri(uri).toString()), basename(file), `${authoredSummary(result)} into ${result.view}`);
       }
       return authoringReport(basename(file), result, applied);
     } catch (error) {
@@ -664,16 +665,21 @@ export class DiagramPanels implements vscode.Disposable {
   }
 
   // previewed shows each file the planned edit changes beside what the edit makes of it, and applies the
-  // edit whole once the user says so. It throws when a file changed while the preview was open.
-  private async previewed(planned: vscode.WorkspaceEdit, file: string, summary: string): Promise<boolean> {
+  // edit whole once the user says so. It throws when a file is no longer the text the server planned over,
+  // whose version `versions` holds for each buffer it read: before showing it, or once the user applies.
+  private async previewed(planned: vscode.WorkspaceEdit, versions: ReadonlyMap<string, number>, file: string, summary: string): Promise<boolean> {
     const shown: { document: vscode.TextDocument; version: number; proposed: vscode.Uri }[] = [];
     try {
       for (const [changed, edits] of planned.entries()) {
         const document = await vscode.workspace.openTextDocument(changed);
+        const version = versions.get(changed.toString()) ?? document.version;
+        if (document.version !== version) {
+          throw new Error(`${basename(changed)} changed while the import was planned; import it again`);
+        }
         const splices = edits.map((edit) => ({ start: document.offsetAt(edit.range.start), end: document.offsetAt(edit.range.end), text: edit.newText }));
         const proposed = vscode.Uri.from({ scheme: IMPORT_PREVIEW_SCHEME, path: changed.path, query: String(++this.previews) });
         this.proposals.set(proposed.toString(), spliced(document.getText(), splices));
-        shown.push({ document, version: document.version, proposed });
+        shown.push({ document, version, proposed });
         await vscode.commands.executeCommand("vscode.diff", changed, proposed, `${basename(changed)} ← ${file}`, { preview: false });
       }
       const answer = await vscode.window.showQuickPick(
