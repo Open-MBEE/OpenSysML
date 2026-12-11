@@ -251,7 +251,8 @@ func TestCaseFlowStartsAtASoleIncludedUseCase(t *testing.T) {
 	`)
 	wantKinds(t, body, "flow")
 	graph := body[0].(Block).Graph
-	if start, err := CaseFlowStart(graph); err != nil || len(graph.Nodes) != 1 || start != graph.Nodes[0] {
-		t.Errorf("the flow starts at %v (%v) of %d node(s), want the included use case", start, err, len(graph.Nodes))
+	nodes := graph.decls()
+	if start, err := CaseFlowStart(graph); err != nil || len(nodes) != 1 || start != nodes[0] {
+		t.Errorf("the flow starts at %v (%v) of %d node(s), want the included use case", start, err, len(nodes))
 	}
 }
