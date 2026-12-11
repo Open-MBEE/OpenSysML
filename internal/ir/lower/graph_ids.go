@@ -186,6 +186,20 @@ func (g *ActionGraph) BlockNodesOf(id program.NodeID) []FlowNode {
 	return refs
 }
 
+// BlockNodeOf is node among the action nodes the blocks of the body of the node behind
+// id declare, in the block flow it is a node of; false when it is none of them.
+func (g *ActionGraph) BlockNodeOf(id program.NodeID, node ast.Node) (FlowNode, bool) {
+	owner := g.Provenance.Node(id)
+	if !slices.Contains(g.BlockNodes[owner], node) {
+		return FlowNode{}, false
+	}
+	flow := NestedFlow(g, owner, node)
+	if flow == nil {
+		return FlowNode{}, false
+	}
+	return FlowNode{Graph: flow, ID: flow.ID[node]}, true
+}
+
 // MachineID is the id of the machine state, which the state table leaves out: one
 // past the last numbered state; 0 for nil and for a graph whose states are not numbered.
 func (g *StateGraph) MachineID() program.StateID {
@@ -206,12 +220,28 @@ func (g *StateGraph) StateIDOf(state *ast.StateNode) program.StateID {
 	return g.ID[state]
 }
 
-// stateOf is the state under id, the machine state included; nil for 0.
-func (g *StateGraph) stateOf(id program.StateID) *ast.StateNode {
+// StateOf is the state under id, the machine state included; nil for 0.
+func (g *StateGraph) StateOf(id program.StateID) *ast.StateNode {
 	if g.Machine != nil && id == g.MachineID() {
 		return g.Machine
 	}
 	return g.Provenance.State(id)
+}
+
+// RegionIDOf is the id of a region of the graph; 0 for nil.
+func (g *StateGraph) RegionIDOf(region *ast.StateRegion) program.RegionID {
+	if region == nil {
+		return 0
+	}
+	return g.RegionID[region]
+}
+
+// PseudoIDOf is the id of a pseudostate of the graph; 0 for nil.
+func (g *StateGraph) PseudoIDOf(ps *ast.PseudostateNode) program.PseudoID {
+	if ps == nil {
+		return 0
+	}
+	return g.PseudoID[ps]
 }
 
 // VertexOf names a state, pseudostate or terminate action of the graph by id; the
@@ -232,11 +262,11 @@ func (g *StateGraph) VertexOf(node ast.Node) program.VertexRef {
 	return program.VertexRef{}
 }
 
-// vertexDecl is the declaration ref names, nil for the zero reference.
-func (g *StateGraph) vertexDecl(ref program.VertexRef) ast.Node {
+// VertexDecl is the declaration ref names, nil for the zero reference.
+func (g *StateGraph) VertexDecl(ref program.VertexRef) ast.Node {
 	switch ref.Kind {
 	case program.VertexState:
-		if state := g.stateOf(ref.State()); state != nil {
+		if state := g.StateOf(ref.State()); state != nil {
 			return state
 		}
 	case program.VertexPseudostate:
@@ -317,17 +347,17 @@ func (g *StateGraph) InitialID() program.StateID { return g.StateIDOf(g.Initial)
 
 // ParentOf is the state's parent, 0 for a state without one.
 func (g *StateGraph) ParentOf(id program.StateID) program.StateID {
-	return g.StateIDOf(g.ParentState[g.stateOf(id)])
+	return g.StateIDOf(g.ParentState[g.StateOf(id)])
 }
 
 // StateRegion is the region that declares the state, 0 for a state in none.
 func (g *StateGraph) StateRegion(id program.StateID) program.RegionID {
-	return g.RegionID[g.RegionOf[g.stateOf(id)]]
+	return g.RegionID[g.RegionOf[g.StateOf(id)]]
 }
 
 // RegionsOf are the composite state's regions, in declaration order.
 func (g *StateGraph) RegionsOf(id program.StateID) []program.RegionID {
-	return g.regionIDs(g.CompositeStates[g.stateOf(id)])
+	return g.regionIDs(g.CompositeStates[g.StateOf(id)])
 }
 
 // TopRegionIDs are the machine's own orthogonal regions, in declaration order.
@@ -350,28 +380,28 @@ func (g *StateGraph) RegionStateOf(id program.RegionID) program.StateID {
 
 // HiddenRegion is the region a graph-only owner stands for, 0 for a visible state.
 func (g *StateGraph) HiddenRegion(id program.StateID) program.RegionID {
-	return g.RegionID[g.HiddenRegionOf[g.stateOf(id)]]
+	return g.RegionID[g.HiddenRegionOf[g.StateOf(id)]]
 }
 
 // Hidden reports whether the state is a graph-only owner synthesized for a parallel region.
-func (g *StateGraph) Hidden(id program.StateID) bool { return g.HiddenStates[g.stateOf(id)] }
+func (g *StateGraph) Hidden(id program.StateID) bool { return g.HiddenStates[g.StateOf(id)] }
 
 // ParallelState reports whether the state's substates run in parallel.
 func (g *StateGraph) ParallelState(id program.StateID) bool {
 	if g.Machine != nil && id == g.MachineID() {
 		return g.MachineParallel
 	}
-	return g.Parallel[g.stateOf(id)]
+	return g.Parallel[g.StateOf(id)]
 }
 
 // BehaviorsOf are the state's lowered entry, do and exit behaviors, nil for a state with none.
 func (g *StateGraph) BehaviorsOf(id program.StateID) *StateBehaviors {
-	return g.Behaviors[g.stateOf(id)]
+	return g.Behaviors[g.StateOf(id)]
 }
 
 // AttributesOf are the attributes the state owns, its own and those it inherits.
 func (g *StateGraph) AttributesOf(id program.StateID) []Attribute {
-	return g.StateAttributes[g.stateOf(id)]
+	return g.StateAttributes[g.StateOf(id)]
 }
 
 // BehaviorFeatures are the directed parameters an entry, do or exit action usage declares.
@@ -381,7 +411,7 @@ func (g *StateGraph) BehaviorFeatures(behavior StateBehavior) []Feature {
 
 // TransitionsOf are the transitions leaving the vertex, in declaration order.
 func (g *StateGraph) TransitionsOf(ref program.VertexRef) []*Transition {
-	source := g.vertexDecl(ref)
+	source := g.VertexDecl(ref)
 	if source == nil {
 		return nil
 	}
@@ -402,7 +432,7 @@ func (g *StateGraph) EntryTransitionsOf(id program.StateID) []*EntryTransition {
 	if id == 0 {
 		return g.EntryTransitions[nil]
 	}
-	state := g.stateOf(id)
+	state := g.StateOf(id)
 	if state == nil {
 		return nil
 	}
@@ -418,6 +448,22 @@ func (g *StateGraph) RegionEntryTransitions(id program.RegionID) []*EntryTransit
 	return g.EntryTransitions[region]
 }
 
+// EntryTransitionList are the machine's entry transitions: those of its own body, then of
+// each state's body in id order, then of each region's.
+func (g *StateGraph) EntryTransitionList() []*EntryTransition {
+	if g == nil {
+		return nil
+	}
+	entries := slices.Clone(g.EntryTransitionsOf(0))
+	for _, id := range g.EveryStateID() {
+		entries = append(entries, g.EntryTransitionsOf(id)...)
+	}
+	for i := 1; i < len(g.RegionOrigins); i++ {
+		entries = append(entries, g.RegionEntryTransitions(program.RegionID(tableIndex(i)))...)
+	}
+	return entries
+}
+
 // PseudostateOwnerOf is the composite state declaring the pseudostate, 0 for one of the machine.
 func (g *StateGraph) PseudostateOwnerOf(id program.PseudoID) program.StateID {
 	return g.StateIDOf(g.PseudostateOwner[g.Provenance.Pseudostate(id)])
@@ -431,7 +477,7 @@ func (g *StateGraph) PseudostateRegionOf(id program.PseudoID) program.RegionID {
 // TerminateOwnerOf is the composite state declaring the terminate action ref names,
 // 0 for one of the machine or another kind of vertex.
 func (g *StateGraph) TerminateOwnerOf(ref program.VertexRef) program.StateID {
-	stop, _ := g.vertexDecl(ref).(*ast.Usage)
+	stop, _ := g.VertexDecl(ref).(*ast.Usage)
 	if stop == nil {
 		return 0
 	}
@@ -451,7 +497,7 @@ func (g *StateGraph) JoinPlanOf(id program.PseudoID) *JoinPlan {
 // TerminatePerforms is the occurrence the terminate action ref names performs before its body
 // completes, and the completion vertex of that body; false for a terminate that ends the machine.
 func (g *StateGraph) TerminatePerforms(ref program.VertexRef) (StateBehavior, program.StateID, bool) {
-	stop, _ := g.vertexDecl(ref).(*ast.Usage)
+	stop, _ := g.VertexDecl(ref).(*ast.Usage)
 	behavior, named := g.TerminateBehaviors[stop]
 	if stop == nil || !named {
 		return StateBehavior{}, 0, false
@@ -504,5 +550,5 @@ func (g *StateGraph) StateSymbolOf(id program.StateID) *symbols.Symbol {
 
 // StateScope is the namespace the state owns, nil for none.
 func (g *StateGraph) StateScope(id program.StateID) *symbols.Scope {
-	return g.StateScopes[g.stateOf(id)]
+	return g.StateScopes[g.StateOf(id)]
 }

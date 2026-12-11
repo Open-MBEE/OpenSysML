@@ -19,6 +19,13 @@ measured. The graph-versus-symbol differential
 remains the correctness check between the two projections; the census measures what the served
 one answers.
 
+One recorded difference between the two is a known gap, not a defect of the served projection: the
+symbol-backed structure answers `Feature::type` as the union KerML 1.1 §8.3.3.3.4
+`deriveFeatureType` states (typings plus the types of the features subsetted, written or implied,
+redundant supertypes removed), while the graph-backed one, and the `api-json` export it serves,
+state the typings alone. The differential records that as `different` rows under `Feature::type`,
+`Usage::definition` and the properties that subset them.
+
 The pinned pilot is `2026-10` (`jupyter-sysml-kernel 0.64.0`), the artifact the reference
 validators use (`scripts/pilot-pin.sh`); the exporter is the bridge the
 [API-JSON differential](api-json-differential.md) builds.
