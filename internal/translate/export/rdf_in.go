@@ -1605,7 +1605,8 @@ func (l *messageLookup) offers(general *element, place int) rdf.Term {
 	name := libraryMessageEventNames[place]
 	for _, feature := range l.passedOn(general) {
 		stated := l.stated(feature)
-		if stated == name {
+		// A private member is not inherited, so the name does not reach it.
+		if el := l.d.byIRI[feature.Value]; stated == name && (el == nil || l.d.visibility(el) != "private") {
 			return feature
 		}
 		if stated != "" {

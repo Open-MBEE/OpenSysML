@@ -629,6 +629,8 @@ const messageDeclaredEventModel = `package X {
 		message q1 :> sb5 { event occurrence targetEvent; }
 		message p1 :> q1 { in event occurrence h :>> targetEvent; }
 		message p9 :> sb5, q1 { in event occurrence h :>> targetEvent; }
+		message q3 :> sb5 { private event occurrence targetEvent; }
+		message p10 :> q3 { in event occurrence h :>> targetEvent; }
 	}
 }`
 
@@ -660,7 +662,7 @@ func TestRedefinitionOfAnUnnamedMessageEventBehindADeclaredMemberOfTheNameIsRefu
 		t.Fatal(err)
 	}
 	read := graphOfNotation(t, string(notation))
-	for _, id := range []string{"X__Sys__p1__h_rd0", "X__Sys__p9__h_rd0"} {
+	for _, id := range []string{"X__Sys__p1__h_rd0", "X__Sys__p9__h_rd0", "X__Sys__p10__h_rd0"} {
 		before, _ := graph.Object(rdf.IRI("urn:sysmlv2:element:"+id), rdf.SysML+"redefinedFeature")
 		after, _ := read.Object(rdf.IRI("urn:sysmlv2:element:"+id), rdf.SysML+"redefinedFeature")
 		if before != after {
