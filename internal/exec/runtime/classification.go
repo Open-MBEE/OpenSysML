@@ -62,6 +62,9 @@ func (ctx *Context) classifyValueReading(
 				return decided, nil
 			}
 			verdict = semantics.ClassifiesSome
+		} else if composed, ok, err := ctx.classifyComposed(scope, value, target, declared, reading); ok {
+			// A composed type holds the scalar its operands hold (KerML 1.1 §8.4.3).
+			return composed, err
 		}
 	}
 	if verdict != semantics.ClassifiesSome {
@@ -75,6 +78,13 @@ func (ctx *Context) classifyValueReading(
 	}
 	if composed, ok, err := ctx.classifyComposed(scope, value, target, declared, reading); ok {
 		return composed, err
+	}
+	// A value of a type is one of every type it specializes, so a composed one may refuse it.
+	for _, general := range ctx.model.semantics.AllSupertypes(target) {
+		if composed, ok, err := ctx.classifyComposed(scope, value, general, declared, reading); err != nil ||
+			(ok && composed == semantics.ClassifiesNone) {
+			return semantics.ClassifiesNone, err
+		}
 	}
 	return ctx.classifyNarrower(scope, value, target)
 }
@@ -144,6 +154,25 @@ func (ctx *Context) asEnumerated(value Value, declared *symbols.Symbol) (Value, 
 		return value, true, nil
 	}
 	return ctx.enumeratedValue(value, declared)
+}
+
+// composedRefusesExact reports a scalar a composed target holds exactly neither as its own lattice
+// type, a non-negative integer's being Natural as a literal's is, nor as a narrower declared type.
+func (ctx *Context) composedRefusesExact(value Value, target *symbols.Symbol, declared []*symbols.Symbol) bool {
+	if !isScalar(value) {
+		return false
+	}
+	prim := representationPrim(value)
+	if prim == semantics.PrimInteger && value.Const.IntSign() >= 0 {
+		prim = semantics.PrimNatural
+	}
+	model := ctx.model.semantics
+	own := model.ScalarSymbol(prim)
+	return own != nil && model.IsComposed(target) && model.ClassifiesExact(own, target) == semantics.ClassifiesNone &&
+		!slices.ContainsFunc(declared, func(typ *symbols.Symbol) bool {
+			_, scalar := model.ScalarLatticeElement(typ)
+			return !scalar && model.ClassifiesExact(typ, target) != semantics.ClassifiesNone
+		})
 }
 
 // isScalar reports a value whose representation states a ScalarValues type.
@@ -341,13 +370,18 @@ func (ctx *Context) classifyComposed(
 	unions := ctx.model.semantics.UnioningTypes(target)
 	intersects := ctx.model.semantics.IntersectingTypes(target)
 	differences := ctx.model.semantics.DifferencingTypes(target)
-	if len(unions)+len(intersects)+len(differences) == 0 || reading[target] {
+	if len(unions)+len(intersects)+len(differences) == 0 {
 		return semantics.ClassifiesNone, false, nil
+	}
+	// As the checker reads it: a target met again through its operands adds no value, and one
+	// met again through a supertype (true) holds.
+	if throughSupertype, met := reading[target]; met {
+		return classifiesIf(throughSupertype), throughSupertype, nil
 	}
 	if reading == nil {
 		reading = make(map[*symbols.Symbol]bool)
 	}
-	reading[target] = true
+	reading[target] = false
 	defer delete(reading, target)
 
 	classifies := func(operand *symbols.Symbol) (semantics.TypeClassification, error) {
@@ -367,7 +401,13 @@ func (ctx *Context) classifyComposed(
 			undecided = true
 		}
 	}
-	for _, operand := range intersects {
+	// A composed type is still one of every type it is declared to specialize, as of every type it intersects.
+	operandsAgain := func() {}
+	for i, operand := range slices.Concat(intersects, ctx.model.semantics.DeclaredSupertypes(target)) {
+		if i == len(intersects) {
+			operandsAgain = semantics.ThroughSupertype(reading)
+			defer operandsAgain()
+		}
 		verdict, err := classifies(operand)
 		if err != nil {
 			return semantics.ClassifiesNone, true, err
@@ -379,12 +419,15 @@ func (ctx *Context) classifyComposed(
 			undecided = true
 		}
 	}
+	operandsAgain()
 	for i, operand := range differences {
 		verdict, err := classifies(operand)
 		if err != nil {
 			return semantics.ClassifiesNone, true, err
 		}
 		switch {
+		case verdict == semantics.ClassifiesSome && i > 0 && ctx.composedRefusesExact(value, operand, declared):
+			// The subtracted type leaves open a scalar it does not hold exactly, which is none of its values.
 		case verdict == semantics.ClassifiesSome:
 			undecided = true
 		case (verdict == semantics.ClassifiesAll) != (i == 0):
