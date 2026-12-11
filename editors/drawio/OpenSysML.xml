@@ -1,0 +1,152 @@
+<mxlibrary>[
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"«package»\u0026#xA;package1\" kind=\"package\"\u003e\u003cmxCell style=\"rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;container=1;collapsible=0;\" vertex=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" height=\"60\" as=\"geometry\"/\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 60,
+  "title": "package"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"«part def»\u0026#xA;Part1\" kind=\"part def\"\u003e\u003cmxCell style=\"rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;container=1;collapsible=0;\" vertex=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" height=\"60\" as=\"geometry\"/\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 60,
+  "title": "part def"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"«part»\u0026#xA;part1\" kind=\"part\"\u003e\u003cmxCell style=\"rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;container=1;collapsible=0;\" vertex=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" height=\"60\" as=\"geometry\"/\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 60,
+  "title": "part"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"«port def»\u0026#xA;Port1\" kind=\"port def\"\u003e\u003cmxCell style=\"rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;container=1;collapsible=0;\" vertex=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" height=\"60\" as=\"geometry\"/\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 60,
+  "title": "port def"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"«port»\u0026#xA;port1\" kind=\"port\"\u003e\u003cmxCell style=\"rounded=0;whiteSpace=wrap;html=0;fontSize=10;labelPosition=center;verticalLabelPosition=top;align=center;verticalAlign=bottom;\" vertex=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"12\" height=\"12\" as=\"geometry\"/\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 12,
+  "h": 12,
+  "title": "port"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"«item def»\u0026#xA;Item1\" kind=\"item def\"\u003e\u003cmxCell style=\"rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;container=1;collapsible=0;\" vertex=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" height=\"60\" as=\"geometry\"/\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 60,
+  "title": "item def"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"«item»\u0026#xA;item1\" kind=\"item\"\u003e\u003cmxCell style=\"rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;container=1;collapsible=0;\" vertex=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" height=\"60\" as=\"geometry\"/\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 60,
+  "title": "item"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"«attribute def»\u0026#xA;Attribute1\" kind=\"attribute def\"\u003e\u003cmxCell style=\"rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;container=1;collapsible=0;\" vertex=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" height=\"60\" as=\"geometry\"/\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 60,
+  "title": "attribute def"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"«attribute»\u0026#xA;attribute1\" kind=\"attribute\"\u003e\u003cmxCell style=\"rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;container=1;collapsible=0;\" vertex=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" height=\"60\" as=\"geometry\"/\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 60,
+  "title": "attribute"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"«action def»\u0026#xA;Action1\" kind=\"action def\"\u003e\u003cmxCell style=\"rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;container=1;collapsible=0;\" vertex=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" height=\"60\" as=\"geometry\"/\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 60,
+  "title": "action def"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"«action»\u0026#xA;action1\" kind=\"action\"\u003e\u003cmxCell style=\"rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;container=1;collapsible=0;\" vertex=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" height=\"60\" as=\"geometry\"/\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 60,
+  "title": "action"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"«state def»\u0026#xA;State1\" kind=\"state def\"\u003e\u003cmxCell style=\"rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;container=1;collapsible=0;\" vertex=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" height=\"60\" as=\"geometry\"/\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 60,
+  "title": "state def"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"«state»\u0026#xA;state1\" kind=\"state\"\u003e\u003cmxCell style=\"rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;container=1;collapsible=0;\" vertex=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" height=\"60\" as=\"geometry\"/\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 60,
+  "title": "state"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"«requirement def»\u0026#xA;Requirement1\" kind=\"requirement def\"\u003e\u003cmxCell style=\"rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;container=1;collapsible=0;\" vertex=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" height=\"60\" as=\"geometry\"/\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 60,
+  "title": "requirement def"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"«requirement»\u0026#xA;requirement1\" kind=\"requirement\"\u003e\u003cmxCell style=\"rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;container=1;collapsible=0;\" vertex=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" height=\"60\" as=\"geometry\"/\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 60,
+  "title": "requirement"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"«constraint def»\u0026#xA;Constraint1\" kind=\"constraint def\"\u003e\u003cmxCell style=\"rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;container=1;collapsible=0;\" vertex=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" height=\"60\" as=\"geometry\"/\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 60,
+  "title": "constraint def"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"«use case def»\u0026#xA;UseCase1\" kind=\"use case def\"\u003e\u003cmxCell style=\"ellipse;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;container=1;collapsible=0;\" vertex=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" height=\"60\" as=\"geometry\"/\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 60,
+  "title": "use case def"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"«use case»\u0026#xA;useCase1\" kind=\"use case\"\u003e\u003cmxCell style=\"ellipse;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;container=1;collapsible=0;\" vertex=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" height=\"60\" as=\"geometry\"/\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 60,
+  "title": "use case"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"\" kind=\"connection\"\u003e\u003cmxCell style=\"edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=none;strokeWidth=3;\" edge=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" relative=\"1\" as=\"geometry\"\u003e\u003cmxPoint as=\"sourcePoint\"/\u003e\u003cmxPoint x=\"140\" as=\"targetPoint\"/\u003e\u003c/mxGeometry\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 0,
+  "title": "connection"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"\" kind=\"interface\"\u003e\u003cmxCell style=\"edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=none;strokeWidth=3;\" edge=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" relative=\"1\" as=\"geometry\"\u003e\u003cmxPoint as=\"sourcePoint\"/\u003e\u003cmxPoint x=\"140\" as=\"targetPoint\"/\u003e\u003c/mxGeometry\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 0,
+  "title": "interface"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"\" kind=\"flow\"\u003e\u003cmxCell style=\"edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=block;endFill=1;\" edge=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" relative=\"1\" as=\"geometry\"\u003e\u003cmxPoint as=\"sourcePoint\"/\u003e\u003cmxPoint x=\"140\" as=\"targetPoint\"/\u003e\u003c/mxGeometry\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 0,
+  "title": "flow"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"\" kind=\"binding\"\u003e\u003cmxCell style=\"edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=none;\" edge=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" relative=\"1\" as=\"geometry\"\u003e\u003cmxPoint as=\"sourcePoint\"/\u003e\u003cmxPoint x=\"140\" as=\"targetPoint\"/\u003e\u003c/mxGeometry\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 0,
+  "title": "binding"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"\" kind=\"allocation\"\u003e\u003cmxCell style=\"edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;dashed=1;endArrow=open;\" edge=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" relative=\"1\" as=\"geometry\"\u003e\u003cmxPoint as=\"sourcePoint\"/\u003e\u003cmxPoint x=\"140\" as=\"targetPoint\"/\u003e\u003c/mxGeometry\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 0,
+  "title": "allocation"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"\" kind=\"succession\"\u003e\u003cmxCell style=\"edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;dashed=1;endArrow=open;\" edge=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" relative=\"1\" as=\"geometry\"\u003e\u003cmxPoint as=\"sourcePoint\"/\u003e\u003cmxPoint x=\"140\" as=\"targetPoint\"/\u003e\u003c/mxGeometry\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 0,
+  "title": "succession"
+ },
+ {
+  "xml": "\u003cmxGraphModel\u003e\u003croot\u003e\u003cmxCell id=\"0\"/\u003e\u003cmxCell id=\"1\" parent=\"0\"/\u003e\u003cobject id=\"2\" label=\"\" kind=\"transition\"\u003e\u003cmxCell style=\"edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=open;\" edge=\"1\" parent=\"1\"\u003e\u003cmxGeometry width=\"140\" relative=\"1\" as=\"geometry\"\u003e\u003cmxPoint as=\"sourcePoint\"/\u003e\u003cmxPoint x=\"140\" as=\"targetPoint\"/\u003e\u003c/mxGeometry\u003e\u003c/mxCell\u003e\u003c/object\u003e\u003c/root\u003e\u003c/mxGraphModel\u003e",
+  "w": 140,
+  "h": 0,
+  "title": "transition"
+ }
+]</mxlibrary>

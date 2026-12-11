@@ -6,6 +6,12 @@ directory here with its own build.
 - **[VS Code](vscode/)** — the extension that runs `sysml-lsp` as its language server and hosts
   the diagram panel; see [`docs/guide/08-editors.md`](../docs/guide/08-editors.md) for what a user sees.
 
+- **[draw.io](drawio/)** — `OpenSysML.xml`, a shape library for diagrams.net (draw.io): open it
+  with *File > Open Library* and draw a model from shapes stamped with their SysML kind, which the
+  authoring import (`-import-diagram` with `-import-structure`) declares. It is what
+  `sysml -drawio-library` prints, kept current by `go test ./internal/ir/view -run DrawioLibrary -update`;
+  see [`docs/guide/08-editors.md`](../docs/guide/08-editors.md#starting-a-model-from-a-drawio-drawing).
+
 - **[JupyterLab](jupyterlab/)** — `jupyterlab-opensysml`, a prebuilt JupyterLab 4 / Notebook 7
   extension that registers the `sysml` and `kerml` CodeMirror languages, so the cells of a
   notebook on the `sysml` kernel, `.sysml`/`.kerml` files and Markdown fences are highlighted.

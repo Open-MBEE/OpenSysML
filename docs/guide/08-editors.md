@@ -334,6 +334,22 @@ imports nothing. A page of cells copied out of one exported view still records t
 from several views are refused. On the command line the
 same is `sysml model.sysml -import-diagram sketch.drawio -import-structure -view Rover::structure -dry-run`.
 
+The kind need not be typed. [`editors/drawio/OpenSysML.xml`](../../editors/drawio/OpenSysML.xml) is a
+draw.io shape library (also printed by `sysml -drawio-library`): open it with *File > Open Library*
+and it lists the declarations (`part def`, `part`, `port`, `item`, `action`, `state`, `requirement`, …)
+and the lines (`connection`, `interface`, `flow`, `binding`, `allocation`, `succession`, `transition`),
+each drawn as *Export Diagram* draws its kind. A shape dragged from it is stamped with its kind, so the
+import declares it under whatever name its label is retyped to — `Wheel` alone is enough — and a line
+from it declares its kind between the two shapes it joins. A port is dropped inside the part that owns
+it, a state inside its state definition. The whole label is the name: `Front Wheel` declares
+`part def 'Front Wheel'`, one name written in quotes. A label that states a kind of its own, as
+`«item» cargo` or with leading keywords as `item cargo`, is still taken at its word; the keywords of
+KerML count too, so `class Wheel` asks for a class. Only keywords that declare an element state a kind:
+`inverse kinematics` and `end stop` are names. A label that writes more than a name
+(`engine : Engine`, `engine redefines base`) and a shape whose label is emptied are reported, not
+imported: a type, multiplicity, relationship or value is written in the model. A shape drawn inside
+one that is not imported is reported with it, not declared one level up.
+
 ## Emacs
 
 The Emacs package in [editors/emacs](../../editors/emacs) has three parts, each
