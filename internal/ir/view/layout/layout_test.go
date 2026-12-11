@@ -1,12 +1,14 @@
 package layout
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The positions-only graph: a leaf a fixed box in inches, a container a
@@ -38,19 +40,90 @@ func TestGraphDOT(t *testing.T) {
 	if got := g.dot(); got != want {
 		t.Errorf("dot():\n%s\nwant:\n%s", got, want)
 	}
+	g.RankGap = 108
+	if got, apart := g.dot(), "nodesep=1, ranksep=1.5,"; !strings.Contains(got, apart) {
+		t.Errorf("dot() with a rank gap:\n%s\nwant %s", got, apart)
+	}
 }
 
-// dot's answer is read back as whole pixels from the top-left corner: a
-// node's centre and inches become a box, a cluster's bb its container's box,
-// and the anchor point inside a cluster is not a box of its own.
+// A container with a sibling stands in an unseen cluster whose margin is half its Room, and the
+// ranks stand a Room further apart for it; a container alone among its siblings has none.
+func TestGraphDOTKeepsRoomRoundAContainerWithSiblings(t *testing.T) {
+	g := Graph{Gap: 72, Pad: 16, Room: 48,
+		Nodes: []Node{{ID: "all", Width: 100, Height: 42, Children: []Node{
+			{ID: "site", Width: 100, Height: 42, Children: []Node{{ID: "s", Width: 72, Height: 36}}},
+			{ID: "lone", Width: 72, Height: 36},
+		}}},
+	}
+	want := `digraph layout {
+  graph [splines=none, nodesep=1, ranksep=1.6666666666666667];
+  node [shape=box, fixedsize=true, label=""];
+  subgraph "cluster_all" {
+    label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0"><tr><td fixedsize="true" width="100" height="42"></td></tr></table>>;
+    margin=16;
+    subgraph "clusterroom_site" {
+      label="";
+      margin=24;
+      subgraph "cluster_site" {
+        label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="0"><tr><td fixedsize="true" width="100" height="42"></td></tr></table>>;
+        margin=16;
+        "s" [width=1, height=0.5];
+      }
+    }
+    "lone" [width=1, height=0.5];
+  }
+}
+`
+	if got := g.dot(); got != want {
+		t.Errorf("dot():\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// A leaf keeping room Beside it is laid out wider by it on each side, whichever way the ranks run, and read
+// back at its own size; a container keeps the room as the margin of its unseen cluster.
+func TestGraphKeepsRoomBesideANode(t *testing.T) {
+	g := Graph{Gap: 72, Pad: 16, Room: 48,
+		Nodes: []Node{
+			{ID: "leaf", Width: 72, Height: 36, Beside: 36},
+			{ID: "site", Width: 100, Height: 42, Beside: 60, Children: []Node{{ID: "s", Width: 72, Height: 36}}},
+		},
+	}
+	for direction, want := range map[string][]string{
+		"":   {`"leaf" [width=2, height=0.5];`, "margin=60;", "ranksep=2.6666666666666665"},
+		"BT": {`"leaf" [width=2, height=0.5];`},
+		"LR": {`"leaf" [width=2, height=0.5];`},
+		"RL": {`"leaf" [width=2, height=0.5];`},
+	} {
+		g.Direction = direction
+		got := g.dot()
+		for _, line := range want {
+			if !strings.Contains(got, line) {
+				t.Errorf("dot() running %q:\n%s\nwant %s", direction, got, line)
+			}
+		}
+	}
+	g.Direction = "TB"
+	answer := `{"bb": "0,0,400,100", "objects": [{"name": "leaf", "pos": "100,50", "width": "2", "height": "0.5"}]}`
+	boxes, err := parse([]byte(answer), g.containers(), g.leaves())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (Box{X: 64, Y: 32, Width: 72, Height: 36}); boxes["leaf"] != want {
+		t.Errorf("parse()[leaf] = %v, want %v", boxes["leaf"], want)
+	}
+}
+
+// dot's answer is read back as whole pixels from the top-left corner: a node's centre and inches become a box, a
+// cluster's bb its container's box; the anchor point inside a cluster and the room round one are no boxes.
 func TestParse(t *testing.T) {
 	answer := `{"name": "layout", "bb": "0,0,210,244.55", "objects": [
+	  {"name": "clusterroom_site", "bb": "0,0,210,244.55"},
 	  {"name": "cluster_site", "bb": "8,8,202,236.55"},
 	  {"name": "site", "pos": "24,132", "width": "0.01", "height": "0.01"},
 	  {"name": "s", "pos": "114,132", "width": "2", "height": "0.8"},
 	  {"name": "a", "pos": "114,45.6", "width": "1", "height": "0.59999"}
 	]}`
-	got, err := parse([]byte(answer), map[string]bool{"site": true})
+	got, err := parse([]byte(answer), map[string]bool{"site": true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +141,7 @@ func TestParse(t *testing.T) {
 		}
 	}
 	for _, bad := range []string{`not json`, `{"bb": "0,0,1"}`, `{"bb": "0,0,1,1", "objects": [{"name": "x", "pos": "1"}]}`, `{"bb": "0,0,1,1", "objects": [{"name": "cluster_x", "bb": "a,b,c,d"}]}`} {
-		if _, err := parse([]byte(bad), nil); err == nil {
+		if _, err := parse([]byte(bad), nil, nil); err == nil {
 			t.Errorf("parse(%s) found no fault", bad)
 		}
 	}
@@ -134,5 +207,26 @@ func TestPlaceFailure(t *testing.T) {
 	var failed *Error
 	if !errors.As(err, &failed) || !strings.Contains(err.Error(), "Error: broken") {
 		t.Errorf("Place() with a failing dot: %v", err)
+	}
+}
+
+// A caller that gives up stops a dot that has not answered, and is told it gave up.
+func TestPlaceContextStopsDot(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake dot is a shell script")
+	}
+	fake := filepath.Join(t.TempDir(), "dot")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\nexec sleep 60\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	began := time.Now()
+	_, err := PlaceContext(ctx, fake, Graph{Nodes: []Node{{ID: "a", Width: 10, Height: 10}}})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("PlaceContext() past its deadline: %v", err)
+	}
+	if waited := time.Since(began); waited > 10*time.Second {
+		t.Errorf("PlaceContext() answered after %v, not when its caller gave up", waited)
 	}
 }

@@ -24,8 +24,14 @@ type Graph struct {
 	Edges []Edge
 	// Gap is the room left between neighbouring nodes and ranks, in pixels.
 	Gap float64
+	// RankGap is the room left between ranks where it differs from Gap, for
+	// what a drawing puts between them; zero is Gap.
+	RankGap float64
 	// Pad is the room a container keeps between its border and its members.
 	Pad float64
+	// Room is the least room a container keeps from a sibling beside it in a rank, where dot
+	// otherwise leaves Pad: room for what a drawing routes between them; zero asks for none.
+	Room float64
 }
 
 // Node is one box to place. A leaf is placed at Width by Height; a container
@@ -33,7 +39,10 @@ type Graph struct {
 type Node struct {
 	ID            string
 	Width, Height float64
-	Children      []Node
+	// Beside is the room the node keeps clear to its left and its right, for what a drawing
+	// writes beside it; a container keeps it all round.
+	Beside   float64
+	Children []Node
 }
 
 // Edge joins two nodes by ID, either of which may be a container.
@@ -112,7 +121,13 @@ func (g Graph) containers() map[string]bool {
 func (g Graph) dot() string {
 	var b strings.Builder
 	b.WriteString("digraph layout {\n")
-	fmt.Fprintf(&b, "  graph [splines=none, nodesep=%s, ranksep=%s", inches(g.Gap), inches(g.Gap))
+	rankGap := g.RankGap
+	if rankGap == 0 {
+		rankGap = g.Gap
+	}
+	// The room round a container stands in the rank gap too, on each side for every nesting; the ranks make up for it.
+	rankGap += g.roomSpan(g.Nodes)
+	fmt.Fprintf(&b, "  graph [splines=none, nodesep=%s, ranksep=%s", inches(g.Gap), inches(rankGap))
 	if g.Direction != "" {
 		b.WriteString(", rankdir=" + g.Direction)
 	}
@@ -137,7 +152,7 @@ func (g Graph) dot() string {
 	}
 	seen := map[string]bool{}
 	for _, node := range g.Nodes {
-		g.writeNode(&b, node, "  ", anchored, seen)
+		g.writeNode(&b, node, "  ", len(g.Nodes) > 1, anchored, seen)
 	}
 	for _, edge := range edges {
 		fmt.Fprintf(&b, "  %s -> %s;\n", quote(edge.From), quote(edge.To))
@@ -146,16 +161,23 @@ func (g Graph) dot() string {
 	return b.String()
 }
 
-// writeNode writes a node once, where it first appears: a leaf as a box, a
-// container as a cluster holding its anchor point when an edge meets it.
-func (g Graph) writeNode(b *strings.Builder, node Node, indent string, anchored, seen map[string]bool) {
+// writeNode writes a node once, where it first appears: a leaf as a box, wider by what it keeps
+// Beside it, a container as a cluster holding its anchor point when an edge meets it, in an unseen cluster whose margin is its room.
+func (g Graph) writeNode(b *strings.Builder, node Node, indent string, siblings bool, anchored, seen map[string]bool) {
 	if seen[node.ID] {
 		return
 	}
 	seen[node.ID] = true
 	if len(node.Children) == 0 {
-		fmt.Fprintf(b, "%s%s [width=%s, height=%s];\n", indent, quote(node.ID), inches(node.Width), inches(node.Height))
+		fmt.Fprintf(b, "%s%s [width=%s, height=%s];\n", indent, quote(node.ID), inches(node.Width+2*node.Beside), inches(node.Height))
 		return
+	}
+	margin := g.room(node, siblings)
+	room := margin > 0
+	if room {
+		// dot keeps a box outside a cluster that cluster's margin from it, on each side of the border.
+		fmt.Fprintf(b, "%ssubgraph %s {\n%s  label=\"\";\n%s  margin=%s;\n", indent, quote(roomPrefix+node.ID), indent, indent, points(margin))
+		indent += "  "
 	}
 	fmt.Fprintf(b, "%ssubgraph %s {\n", indent, quote("cluster_"+node.ID))
 	fmt.Fprintf(b, "%s  label=<<table border=\"0\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"0\"><tr><td fixedsize=\"true\" width=\"%s\" height=\"%s\"></td></tr></table>>;\n", indent, points(node.Width), points(node.Height))
@@ -164,10 +186,53 @@ func (g Graph) writeNode(b *strings.Builder, node Node, indent string, anchored,
 		fmt.Fprintf(b, "%s  %s [shape=point, style=invis, width=0, height=0];\n", indent, quote(node.ID))
 	}
 	for _, child := range node.Children {
-		g.writeNode(b, child, indent+"  ", anchored, seen)
+		g.writeNode(b, child, indent+"  ", len(node.Children) > 1, anchored, seen)
 	}
 	fmt.Fprintf(b, "%s}\n", indent)
+	if room {
+		fmt.Fprintf(b, "%s}\n", indent[2:])
+	}
 }
+
+// room is the margin of the unseen cluster round a container: half the Room where it has siblings, or its Beside if more;
+// an only child keeps its Beside from the border of the container it is in.
+func (g Graph) room(node Node, siblings bool) float64 {
+	if !siblings {
+		return node.Beside
+	}
+	return max(g.Room/2, node.Beside)
+}
+
+// roomSpan is the most room the containers nested down one branch keep, both sides counted.
+func (g Graph) roomSpan(siblings []Node) float64 {
+	widest := 0.0
+	for _, node := range siblings {
+		if len(node.Children) == 0 {
+			continue
+		}
+		widest = max(widest, 2*g.room(node, len(siblings) > 1)+g.roomSpan(node.Children))
+	}
+	return widest
+}
+
+// leaves are how much wider than itself each leaf keeping room Beside it was laid out.
+func (g Graph) leaves() map[string]float64 {
+	out := map[string]float64{}
+	var walk func(nodes []Node)
+	walk = func(nodes []Node) {
+		for _, node := range nodes {
+			if len(node.Children) == 0 && node.Beside > 0 {
+				out[node.ID] = 2 * node.Beside
+			}
+			walk(node.Children)
+		}
+	}
+	walk(g.Nodes)
+	return out
+}
+
+// roomPrefix names the cluster a container's Room is the margin of; dot lays out as a cluster any subgraph named cluster*.
+const roomPrefix = "clusterroom_"
 
 // graph is the layout dot answers, as -Tjson0 writes it: the graph's bounds
 // and every node and cluster with its place.
@@ -186,8 +251,9 @@ type object struct {
 
 // parse reads the boxes out of dot's answer, flipping Graphviz's y-up points
 // into pixels from the top-left corner, whole: dot prints inches to five
-// places, noise a drawing has no use for.
-func parse(answer []byte, containers map[string]bool) (map[string]Box, error) {
+// places, noise a drawing has no use for. A leaf laid out wider or taller
+// than itself, by widened, is the box at the middle of its place.
+func parse(answer []byte, containers map[string]bool, widened map[string]float64) (map[string]Box, error) {
 	var g graph
 	if err := json.Unmarshal(answer, &g); err != nil {
 		return nil, fmt.Errorf("layout answer: %w", err)
@@ -200,6 +266,8 @@ func parse(answer []byte, containers map[string]bool) (map[string]Box, error) {
 	boxes := make(map[string]Box, len(g.Objects))
 	for _, o := range g.Objects {
 		switch {
+		case o.BB != "" && strings.HasPrefix(o.Name, roomPrefix):
+			// The room round a container places nothing.
 		case strings.HasPrefix(o.Name, "cluster_"):
 			x1, y1, x2, y2, err := bounds(o.BB)
 			if err != nil {
@@ -219,7 +287,7 @@ func parse(answer []byte, containers map[string]bool) (map[string]Box, error) {
 			if errW != nil || errH != nil {
 				return nil, fmt.Errorf("layout answer: node %s size %q by %q", o.Name, o.Width, o.Height)
 			}
-			w, h = math.Round(w*Points), math.Round(h*Points)
+			w, h = math.Round(w*Points-widened[o.Name]), math.Round(h*Points)
 			boxes[o.Name] = Box{X: math.Round(cx - w/2), Y: math.Round(top - cy - h/2), Width: w, Height: h}
 		}
 	}

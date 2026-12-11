@@ -331,6 +331,12 @@ main.sysml  package Main { import Lib::*; part w : Widget; }
   declared view being drawn) and confirm the red status line names the error, then compare box
   brightness before/after.
 
+### Which layout placed the diagram (`src/webview/autolayout.ts`, `internal/frontend/lsp/layout.go`)
+
+- The panel places unplaced nodes, and everything under **Auto layout**, with the language server's Graphviz through `opensysml/layout` (capability `openSysmlLayout`), and falls back to the bundled ELK when the server answers `unavailable`, errors, or takes over 15 s. Both draw a plausible diagram, so a screenshot alone does not say which ran.
+- To prove the Graphviz path, check `dot -V` works in the environment VS Code was launched from, then compare against a second launch with `OPENSYSML_DOT=/nonexistent code ...` (the server inherits the variable): the two layouts differ visibly — Graphviz leaves 48 px between siblings (ELK 32 px), widens the ranks for port names written between them, and wraps unconnected siblings into a square block. `Developer: Toggle Developer Tools` on the webview shows a `Graphviz layout failed, laying out with ELK` warning only when the request threw; an `unavailable` answer falls back silently.
+- An interconnection or case view with no stated direction runs left to right under Graphviz and the other kinds top to bottom; a view stating `direction` is followed.
+
 ### What the diagram panel does and does not draw
 
 - A tree diagram lists connectors as member boxes, not as wires: `editors/vscode/src/webview/testdata/collapsed-ports.json` pins `FoldedPorts::tree` at 11 nodes and zero edges, three of the nodes `connect` members. Only the interconnection form draws them as edges, and in that fixture's `FoldedPorts::wiring` the edges name the port nodes themselves (no `fromPort`/`toPort` on the edge), so they end on those boxes, not on pins of the owning parts.
