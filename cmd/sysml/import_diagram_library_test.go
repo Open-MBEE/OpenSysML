@@ -203,3 +203,51 @@ func TestImportDiagramNamesALibraryShapeByItsWholeLabel(t *testing.T) {
 		}
 	}
 }
+
+// A renamed copy inside a library shape that is not imported is not imported either, and a line drawn to it
+// joins nothing: it is not the element the copy was made from.
+func TestImportDiagramJoinsNoLineToACopyThatIsNotImported(t *testing.T) {
+	binary := buildCLI(t)
+	shapes := libraryShapes(t, binary)
+	dir := t.TempDir()
+	modelPath := filepath.Join(dir, "rover.sysml")
+	model := "package Rover {\n\tview structure {\n\t\texpose Rover::**;\n\t\trender Views::asInterconnectionDiagram;\n\t}\n\tpart engine;\n\tpart pump;\n}\n"
+	if err := os.WriteFile(modelPath, []byte(model), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "rover.drawio")
+	if got := runFiles(t, binary, []string{modelPath}, "-render", "Rover::structure", "-render-form", "drawio", "-o", file); got.status != exitHolds {
+		t.Fatalf("render: exit status %d\n%s", got.status, got.output())
+	}
+	exported, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine := regexp.MustCompile(`(?s)<object id="([^"]+)"[^>]*fqn="Rover::engine".*?</object>`).FindSubmatch(exported)
+	pump := regexp.MustCompile(`<object id="([^"]+)"[^>]*fqn="Rover::pump"`).FindSubmatch(exported)
+	if engine == nil || pump == nil {
+		t.Fatalf("the export draws no engine or pump:\n%s", exported)
+	}
+	copied := strings.Replace(string(engine[0]), `id="`+string(engine[1])+`"`, `id="copy"`, 1)
+	copied = regexp.MustCompile(`label="[^"]*"`).ReplaceAllString(copied, `label="motor"`)
+	copied = regexp.MustCompile(`parent="[^"]*"`).ReplaceAllString(copied, `parent="held"`)
+	page := strings.Replace(string(exported), "</root>",
+		dropped(t, shapes["part"], "held", "tank : Tank", "1")+copied+dropped(t, shapes["connection"], "line", "feed", "1", string(pump[1]), "copy")+"</root>", 1)
+	if err := os.WriteFile(file, []byte(page), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := runFiles(t, binary, []string{modelPath}, "-import-diagram", file, "-import-structure", "-view", "Rover::structure", "-dry-run")
+	for _, want := range []string{
+		"cell copy (part motor): it is drawn inside cell held, which is not imported, so neither is this shape",
+		"cell line: a line is imported when both its ends are attached to elements; this one is not imported",
+	} {
+		if !strings.Contains(got.output(), want) {
+			t.Errorf("output is missing %q:\n%s", want, got.output())
+		}
+	}
+	for _, unwanted := range []string{"add connection", "connect pump to engine", "add part motor"} {
+		if strings.Contains(got.output(), unwanted) {
+			t.Errorf("output holds %q:\n%s", unwanted, got.output())
+		}
+	}
+}

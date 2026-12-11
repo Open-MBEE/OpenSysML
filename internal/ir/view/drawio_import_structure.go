@@ -887,7 +887,8 @@ func (s *drawioStructure) end(id string) (name, kind string, ok bool) {
 		return fqn, s.kinds[id], true
 	}
 	cell := s.m.file.Cell(id)
-	if cell == nil || cell.FQN == "" || !cell.Vertex {
+	// A copy the import does not add is no end: it still carries the name of the element it was copied from.
+	if cell == nil || cell.FQN == "" || !cell.Vertex || s.shapes[id] != nil {
 		return "", "", false
 	}
 	return cell.FQN, cell.Kind, true
