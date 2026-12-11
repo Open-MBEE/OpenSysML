@@ -718,9 +718,13 @@ func drawioStamped(text, stamp string) (kind, name string, ok bool) {
 	if name == "" || lexer.NameProblem(name) == "" {
 		return kind, name, true
 	}
-	for i, word := range words[keywords:] {
-		_, states := ast.RelationshipKeyword(word)
-		if i > 0 && (states || word == "by" && slices.Contains([]string{"typed", "defined"}, words[keywords+i-1])) {
+	named := words[keywords:]
+	for i, word := range named {
+		relationship, states := ast.RelationshipKeyword(word)
+		if relationship == ast.RelDisjoint {
+			states = i+1 < len(named) && named[i+1] == "from" // `two disjoint regions` is a name
+		}
+		if states && len(named) > 1 || i > 0 && word == "by" && slices.Contains([]string{"typed", "defined"}, named[i-1]) {
 			return "", "", false // `engine redefines base` states a relationship, not a name of several words
 		}
 		if strings.ContainsFunc(word, func(r rune) bool { return r != '_' && r != '-' && !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
