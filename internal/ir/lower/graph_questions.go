@@ -203,6 +203,22 @@ func (g *ActionGraph) StatesMultiplicity(id program.NodeID) bool {
 // Waits reports whether a node of the flow accepts a message.
 func (g *ActionGraph) Waits() bool { return g != nil && len(g.Accepts) > 0 }
 
+// ReceivesFlow reports whether an object flow of the flow ends at the node behind id.
+func (g *ActionGraph) ReceivesFlow(id program.NodeID) bool {
+	if g == nil {
+		return false
+	}
+	target := g.DeclOf(id)
+	for _, flows := range g.DataFlows {
+		for _, flow := range flows {
+			if flow.Target == target {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // PassesValues reports whether the flow binds or carries a value between the pins of its nodes.
 func (g *ActionGraph) PassesValues() bool {
 	return g != nil && (len(g.Bindings) > 0 || len(g.ValueBindings) > 0 || len(g.DataFlows) > 0)

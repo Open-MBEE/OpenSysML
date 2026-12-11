@@ -208,7 +208,7 @@ func (e *StateExecutor) performHeld(item heldEntry) (err error) {
 	owner := e.stateDecl(item.owner)
 	begun := append(e.stateDecls(item.chain), owner)
 	if item.machine {
-		begun = append(begun, e.graph.Machine)
+		begun = append(begun, e.machine())
 	}
 	e.resumeEntering(begun)
 	defer e.unfireOnError(len(e.fired), &err)
