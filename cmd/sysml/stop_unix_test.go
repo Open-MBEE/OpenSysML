@@ -16,13 +16,14 @@ import (
 	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 )
 
 // engineWithDescendants writes a manifest of one engine with a child and a grandchild that
 // hold its standard error, and names the files their ids and the stand-in's events go to.
 func engineWithDescendants(t *testing.T, mode, timeout string) (pids, record string) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	pids, record = filepath.Join(dir, "pids"), filepath.Join(dir, "record")
 	script := "#!/bin/sh\n" +
 		"echo $$ >> " + pids + "\n" +

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 )
 
 // The external-tool demo registers a Python script as a tool, previews the
@@ -18,7 +19,7 @@ func TestExternalToolDemo(t *testing.T) {
 	}
 	binary := buildCLI(t)
 
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	for _, name := range []string{"thermal.sysml", filepath.Join("tools", "thermal.py"), filepath.Join("tools", "thermal.json")} {
 		data, err := os.ReadFile(filepath.Join("..", "..", "examples", "external-tool-demo", name))
 		if err != nil {

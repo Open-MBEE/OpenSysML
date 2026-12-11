@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/gobuild"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 )
 
 // A multi-valued tool output runs through -record-run into the Records package
@@ -25,7 +26,7 @@ func TestToolSequenceRecordedIntoADocument(t *testing.T) {
 		t.Fatalf("building the reply stand-in: %v\n%s", err, out)
 	}
 
-	manifest := filepath.Join(t.TempDir(), "thermal.json")
+	manifest := filepath.Join(privatedir.New(t), "thermal.json")
 	entry := fmt.Sprintf(`{
   "toolName": "Thermal",
   "executable": %q,
@@ -68,7 +69,7 @@ func TestToolSequenceRecordedIntoADocument(t *testing.T) {
 	// A repeated value the tool answered is recorded as one: the record
 	// declaration is nonunique so `(300.0, 300.0)` stays a valid write.
 	t.Run("RepeatedValuesRecord", func(t *testing.T) {
-		manifest := filepath.Join(t.TempDir(), "thermal.json")
+		manifest := filepath.Join(privatedir.New(t), "thermal.json")
 		entry := fmt.Sprintf(`{
   "toolName": "Thermal",
   "executable": %q,
