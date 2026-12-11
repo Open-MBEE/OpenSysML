@@ -515,6 +515,23 @@ func TestRenderBehaviorNodesCarryTheTypeApartFromTheDetail(t *testing.T) {
 }
 
 // A pseudo-view renders a document that declares no view, and says so.
+// A model begun from its diagram is a package declaring nothing yet: the tree draws
+// it, so that the first member can be added to its node.
+func TestRenderPseudoViewDrawsAPackageDeclaringNothing(t *testing.T) {
+	s, docURI := renderServer(t, "begun.sysml", "package Vehicle;\npackage Parts {\n\tpart def Car;\n}\n")
+	out := render(t, s, docURI, "#tree")
+	var drawn []string
+	for _, node := range out.Nodes {
+		drawn = append(drawn, node.FQN)
+		if !node.DeclaredHere {
+			t.Errorf("%s is not marked declared here, so no edit reaches it", node.FQN)
+		}
+	}
+	if want := []string{"Vehicle", "Parts::Car"}; !slices.Equal(drawn, want) {
+		t.Errorf("drawn = %v, want %v: an empty package stands for itself, any other for its members", drawn, want)
+	}
+}
+
 func TestRenderPseudoViewOfADocumentWithNoViews(t *testing.T) {
 	s, docURI := renderServer(t, "plain.sysml", "package Kit {\n\tpart def Widget {\n\t\tpart cog : Cog;\n\t}\n\tpart def Cog;\n}\n")
 	out := render(t, s, docURI, "#tree")
