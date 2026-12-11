@@ -5350,6 +5350,10 @@ func (e *Evaluator) structureImpliedBaseFQNs(element Element) ([]string, bool) {
 	if suboccurrences := semantics.PortionSuboccurrenceFQN(nested); suboccurrences != "" {
 		impliedBases = append(impliedBases, suboccurrences)
 	}
+	// A portion subsets `snapshots` or `timeSlices` by its portionKind alone (SysML 8.3.9).
+	if portion := semantics.PortionFQN(e.structurePortionKind(element)); portion != "" && !slices.Contains(impliedBases, portion) {
+		impliedBases = append(impliedBases, portion)
+	}
 	return impliedBases, true
 }
 
@@ -5484,6 +5488,19 @@ func (e *Evaluator) computeStructureSpecializedGeneralTypes(element Element) ([]
 	return bases, true
 }
 
+// structurePortionKind is the portionKind the graph states of a usage, none where it states none.
+func (e *Evaluator) structurePortionKind(element Element) ast.PortionKind {
+	if value, known := e.options.Structure.Attribute(element, "portionKind"); known {
+		switch value.String + value.Enum {
+		case "snapshot":
+			return ast.PortionSnapshot
+		case "timeslice":
+			return ast.PortionTimeslice
+		}
+	}
+	return ast.PortionNone
+}
+
 // structureNestedSubsettingFQN is the library feature a graph usage implicitly subsets by
 // nesting in its owning type (SysML v2 §8.3.6.4, by the metaclasses and attributes the graph states).
 func (e *Evaluator) structureNestedSubsettingFQN(element Element) (string, bool) {
@@ -5522,15 +5539,7 @@ func (e *Evaluator) structureNestedSubsettingFQN(element Element) (string, bool)
 	if !known || composite.Kind != BooleanValue {
 		return "", true
 	}
-	portion := ast.PortionNone
-	if value, known := e.options.Structure.Attribute(element, "portionKind"); known {
-		switch stated := value.String + value.Enum; stated {
-		case "snapshot":
-			portion = ast.PortionSnapshot
-		case "timeslice":
-			portion = ast.PortionTimeslice
-		}
-	}
+	portion := e.structurePortionKind(element)
 	form, ok := e.structureImpliedControlForm(element)
 	if !ok {
 		return "", false

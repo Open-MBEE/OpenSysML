@@ -201,6 +201,39 @@ func TestImplicitSubsettingsTimeslice(t *testing.T) {
 	}
 }
 
+// A portion subsets `snapshots` or `timeSlices` by its portionKind alone, whatever its kind, owner or
+// compositeness (SysML 8.3.9 checkOccurrenceUsageSnapshotSpecialization and ...TimeSliceSpecialization).
+func TestImplicitSubsettingsFollowPortionKind(t *testing.T) {
+	m, root := buildModelWithStdlib(t, `package P {
+		occurrence def Trip {
+			ref snapshot occurrence refSnap;
+			ref timeslice occurrence refSlice;
+			snapshot part shotPart;
+		}
+		part def Car {
+			timeslice part driving;
+			snapshot part parked;
+			part car { timeslice part leg { snapshot part inner; } }
+		}
+		snapshot part top : Car;
+	}`)
+	const snapshots, timeSlices = "Occurrences::Occurrence::snapshots", "Occurrences::Occurrence::timeSlices"
+	for _, tc := range []struct{ path, want string }{
+		{"P::Trip::refSnap", snapshots},
+		{"P::Trip::refSlice", timeSlices},
+		{"P::Trip::shotPart", snapshots + " Occurrences::Occurrence::suboccurrences"},
+		{"P::Car::driving", "Items::Item::subparts " + timeSlices},
+		{"P::Car::parked", "Items::Item::subparts " + snapshots},
+		{"P::Car::car::leg", "Items::Item::subparts " + timeSlices},
+		{"P::Car::car::leg::inner", "Items::Item::subparts " + snapshots},
+		{"P::top", snapshots},
+	} {
+		if got := strings.Join(fqns(m.ImplicitSubsettings(nestedSym(t, root, tc.path))), " "); got != tc.want {
+			t.Errorf("ImplicitSubsettings(%s) = [%s], want [%s]", tc.path, got, tc.want)
+		}
+	}
+}
+
 // TestReflectiveOwnedUsagesRejects covers the two shapes the derivation refuses:
 // a suffix no metaclass bears, and `owned*` asked of a usage.
 func TestReflectiveOwnedUsagesRejects(t *testing.T) {

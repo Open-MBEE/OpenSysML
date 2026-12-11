@@ -28,12 +28,14 @@ func (m *Model) ImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbol {
 }
 
 // computeImplicitSubsettings derives ImplicitSubsettings' answer: the first matching rule's feature, the
-// one ownedPerformanceFQN names, `subparts` for a view's view, `suboccurrences` for a composite portion.
+// one ownedPerformanceFQN names, `subparts` for a view's view, `suboccurrences` for a composite portion
+// and `snapshots` or `timeSlices` for any portion.
 func (m *Model) computeImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbol {
 	var out []*symbols.Symbol
 	fqn := m.nestedSubsettingFQN(sym)
 	// The rule names the library's feature, whatever a model namespace of its package's name declares.
-	for _, name := range []string{fqn, m.ownedPerformanceFQN(sym, fqn), m.viewSubpartFQN(sym), PortionSuboccurrenceFQN(fqn)} {
+	names := []string{fqn, m.ownedPerformanceFQN(sym, fqn), m.viewSubpartFQN(sym), PortionSuboccurrenceFQN(fqn), m.portionFQN(sym)}
+	for _, name := range names {
 		if name == "" {
 			continue
 		}
@@ -51,6 +53,27 @@ func PortionSuboccurrenceFQN(fqn string) string {
 		return "Occurrences::Occurrence::suboccurrences"
 	}
 	return ""
+}
+
+// PortionFQN is the `snapshots` or `timeSlices` a portion usage subsets by its portionKind alone, whatever
+// its kind, owner or compositeness (SysML 8.3.9 checkOccurrenceUsageSnapshotSpecialization, ...TimeSlice...).
+func PortionFQN(portion ast.PortionKind) string {
+	switch portion {
+	case ast.PortionSnapshot:
+		return "Occurrences::Occurrence::snapshots"
+	case ast.PortionTimeslice:
+		return "Occurrences::Occurrence::timeSlices"
+	}
+	return ""
+}
+
+// portionFQN is PortionFQN of a SysML usage declared a snapshot or time slice.
+func (m *Model) portionFQN(sym *symbols.Symbol) string {
+	usage, ok := sym.Decl.(*ast.Usage)
+	if !ok || usage.IsVariant || !m.isSysMLUsage(sym) {
+		return ""
+	}
+	return PortionFQN(usage.Portion)
 }
 
 // viewSubpartFQN is `Items::Item::subparts` for a composite view a view owns: a part of
@@ -584,11 +607,8 @@ func (m *Model) IsSubrequirement(sym *symbols.Symbol) bool {
 // is the KerML step fallback.
 func occurrenceNestedFQN(owner NestedOwner, composite bool, portion ast.PortionKind, stepFallback bool) (string, bool) {
 	if composite && ownerInOccurrenceFamily(owner) {
-		switch portion {
-		case ast.PortionTimeslice:
-			return "Occurrences::Occurrence::timeSlices", false
-		case ast.PortionSnapshot:
-			return "Occurrences::Occurrence::snapshots", false
+		if fqn := PortionFQN(portion); fqn != "" {
+			return fqn, false
 		}
 		return "Occurrences::Occurrence::suboccurrences", false
 	}
