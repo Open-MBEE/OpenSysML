@@ -98,7 +98,7 @@ func TestSupposingReadsATextTheWorkspaceDoesNotKeep(t *testing.T) {
 	held := ws.Document("a.sysml")
 
 	var edited *EditResult
-	err := ws.Supposing("a.sysml", []byte("package P {\n}\n"), func(r *Reading) error {
+	err := ws.Supposing(held, []byte("package P {\n}\n"), func(r *Reading) error {
 		if got := r.Declared("a.sysml", "P"); got == nil {
 			t.Error("the supposed package is not declared in the reading")
 		}
@@ -133,7 +133,9 @@ func TestSupposingReadsATextTheWorkspaceDoesNotKeep(t *testing.T) {
 	} else if stale := (*StaleError)(nil); errors.As(err, &stale) {
 		t.Errorf("the held snapshot reads as replaced: %v", err)
 	}
-	if err := ws.Supposing("missing.sysml", nil, func(*Reading) error { t.Error("fn ran"); return nil }); err == nil {
-		t.Error("an unknown document is supposed")
+	ws.Update("a.sysml", []byte("part def Typed;\n"), 4)
+	stale := (*StaleError)(nil)
+	if err := ws.Supposing(held, nil, func(*Reading) error { t.Error("fn ran"); return nil }); !errors.As(err, &stale) {
+		t.Errorf("a document replaced since is supposed: %v", err)
 	}
 }

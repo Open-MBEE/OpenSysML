@@ -2,7 +2,6 @@ package model
 
 import (
 	"bytes"
-	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/check/edit"
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -32,20 +31,21 @@ func (w *Workspace) Read(fn func(r *Reading) error) error {
 }
 
 // Supposing runs fn over the workspace as it would be were content the text of
-// the held document name, and leaves the workspace holding what it held: the
-// document is the same snapshot after as before, so an edit computed against it
-// earlier is not stale, and no other reader sees the supposed text. What fn
-// reads of name is at the held document's version. An unknown document is an
-// error and fn is not run.
-func (w *Workspace) Supposing(name string, content []byte, fn func(r *Reading) error) error {
+// the document held, and leaves the workspace holding what it held: the document
+// is the same snapshot after as before, so an edit computed against it earlier
+// is not stale, and no other reader sees the supposed text. What fn reads of the
+// document is at held's version. A held document the workspace has replaced
+// since is a *StaleError and fn is not run.
+func (w *Workspace) Supposing(held *Document, content []byte, fn func(r *Reading) error) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.docs[name] == nil {
-		return fmt.Errorf("%s: no such document", name)
+	name := held.Name
+	if w.docs[name] != held {
+		return &StaleError{Name: name}
 	}
 	// A record is hydrated by the first question over the trees, which would replace the snapshot under fn.
 	w.hydrateAllLocked()
-	held := w.docs[name]
+	held = w.docs[name]
 	w.reindexLocked(name, bytes.Clone(content), held.Version)
 	defer func() {
 		w.docs[name] = held

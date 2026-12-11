@@ -119,7 +119,7 @@ func (s *Server) ImportDiagram(params *ImportDiagramParams) (*ImportDiagramResul
 		return nil, fmt.Errorf("%s: a seed is what a document holding nothing is imported into, and %s holds text", jsonrpc2.ErrInvalidParams, name)
 	}
 	var out *ImportDiagramResult
-	return out, s.ws.Supposing(name, []byte(params.Seed), func(r *model.Reading) (err error) {
+	return out, s.ws.Supposing(held, []byte(params.Seed), func(r *model.Reading) (err error) {
 		out, err = s.importDiagram(r, params, name, file, held)
 		return err
 	})
