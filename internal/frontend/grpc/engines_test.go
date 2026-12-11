@@ -13,6 +13,7 @@ import (
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -284,7 +285,7 @@ func engineStandin(t *testing.T) string {
 // A tool manifest entry composing its process from an invocation block and
 // reading a CSV reply lists its protocol as argv+none/csv rather than object.
 func TestAToolEntryListsItsComposedProtocol(t *testing.T) {
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	entry := `{"kind":"tool","toolName":"Solver","version":"1.0","executable":"` + engineStandin(t) + `",` +
 		`"variables":["x","y"],"invocation":{"args":["--x","{x}"],"stdin":"none"},` +
 		`"reply":{"format":"csv","outputs":{"y":{"column":"y"}}}}`
@@ -314,7 +315,7 @@ func TestAToolEntryListsItsComposedProtocol(t *testing.T) {
 // standinManifest points OPENSYSML_ENGINES at a manifest registering the stand-in as `standin`.
 func standinManifest(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	entry := `{"kind":"engine","name":"standin","version":"1.0.0","command":["` + engineStandin(t) + `"],` +
 		`"protocol":1,"answers":["holds"],"model":["sources"],"witness":"schedule","authority":"bounded"}`
 	file := filepath.Join(dir, "standin.json")

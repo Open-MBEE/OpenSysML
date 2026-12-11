@@ -20,7 +20,7 @@ func TestAccept_KeeperIsReadByResolvedAnnotation(t *testing.T) {
 		t.Fatalf("ToActionGraphWith: %v", err)
 	}
 	for name, want := range map[string]bool{"receive": true, "imported": true, "spelled": true, "plain": false, "narrowed": false} {
-		accept, ok := graph.Accepts[nodeNamed(t, graph, name)]
+		accept, ok := graph.AcceptOf(graph.ids[nodeNamed(t, graph, name)])
 		if !ok {
 			t.Fatalf("%s lowered no accept", name)
 		}
@@ -41,7 +41,7 @@ func TestAccept_KeeperIgnoresAHomonymousDefinition(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToActionGraphWith: %v", err)
 	}
-	if accept := graph.Accepts[nodeNamed(t, graph, "receive")]; accept.Keeper {
+	if accept, _ := graph.AcceptOf(graph.ids[nodeNamed(t, graph, "receive")]); accept.Keeper {
 		t.Errorf("an accept marked by the model's own DeferredKeeper lowered as a keeper")
 	}
 }
