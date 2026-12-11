@@ -13,14 +13,9 @@ import (
 // relying on the order completion events happen to be queued in.
 func transitionBetween(t *testing.T, exec *StateExecutor, source, target string) *lower.Transition {
 	t.Helper()
-	for node, transitions := range exec.graph.Transitions {
-		if StateVertexName(node) != source {
-			continue
-		}
-		for _, trans := range transitions {
-			if StateVertexName(trans.Target) == target {
-				return trans
-			}
+	for _, trans := range exec.graph.TransitionList() {
+		if StateVertexName(trans.Source) == source && StateVertexName(trans.Target) == target {
+			return trans
 		}
 	}
 	t.Fatalf("no transition %s -> %s in the lowered graph", source, target)

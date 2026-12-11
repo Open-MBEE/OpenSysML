@@ -694,7 +694,7 @@ func (e *StateExecutor) runEffects(effects []routeEffect, chain []*ast.StateNode
 // enclosingIndex is where the state enclosing an effect, or the parallel state
 // whose region it stands for, lies in chain; -1 when the chain never enters it.
 func (e *StateExecutor) enclosingIndex(chain []*ast.StateNode, state *ast.StateNode) int {
-	if state == nil || state == e.graph.Machine {
+	if state == nil || state == e.machine() {
 		return -1
 	}
 	if i := slices.Index(chain, state); i >= 0 {

@@ -351,11 +351,9 @@ func machineFootprint(g *lower.StateGraph) lower.Footprint {
 	for _, behavior := range g.BehaviorFootprints() {
 		fp = unionFootprints(fp, behavior)
 	}
-	for _, entries := range g.EntryTransitions {
-		for _, entry := range entries {
-			for _, effect := range entry.Effect {
-				fp = unionFootprints(fp, g.BehaviorFootprint(effect))
-			}
+	for _, entry := range g.EntryTransitionList() {
+		for _, effect := range entry.Effect {
+			fp = unionFootprints(fp, g.BehaviorFootprint(effect))
 		}
 	}
 	return fp

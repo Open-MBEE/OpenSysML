@@ -23,16 +23,16 @@ func TestBreakpointAtResolvesNodesInTheirFlows(t *testing.T) {
 	exec := blockDebugExecutor(t)
 	choose := actionNodeNamed(t, exec, "choose")
 	var q ast.Node
-	for _, node := range exec.Graph().BlockNodes[choose] {
+	for _, node := range blockNodeDecls(exec.Graph(), choose) {
 		if ActionNodeName(node) == "q" {
 			q = node
 		}
 	}
 	at := breakpointAt(t, exec, []ast.Node{choose}, q)
-	if want := (NodeRef{Graph: exec.Graph(), ID: exec.Graph().ID[choose]}); len(at.Within) != 1 || at.Within[0] != want {
+	if want := (NodeRef{Graph: exec.Graph(), ID: nodeID(exec.Graph(), choose)}); len(at.Within) != 1 || at.Within[0] != want {
 		t.Errorf("Within = %v, want choose by id in the action's own flow", at.Within)
 	}
-	if at.Node.Graph == exec.Graph() || at.Node.Graph == nil || at.Node.Node() != q || at.Node.Graph.ID[q] != at.Node.ID {
+	if at.Node.Graph == exec.Graph() || at.Node.Graph == nil || at.Node.Node() != q || nodeID(at.Node.Graph, q) != at.Node.ID {
 		t.Errorf("Node = %+v, want q by id in the block flow of choose's body", at.Node)
 	}
 	if bp, ok := exec.BreakpointAt(nil, q); ok {
@@ -76,8 +76,8 @@ func TestBreakpointAtUnfoldsADeferredFlow(t *testing.T) {
 	}
 	graph := exec.Graph()
 	var step ast.Node
-	for _, node := range graph.Nodes {
-		for _, nested := range graph.BlockNodes[node] {
+	for _, node := range flowDecls(graph) {
+		for _, nested := range blockNodeDecls(graph, node) {
 			if ActionNodeName(nested) == "step" {
 				step = nested
 			}
@@ -90,7 +90,7 @@ func TestBreakpointAtUnfoldsADeferredFlow(t *testing.T) {
 	if !ok {
 		t.Fatalf("step is not located in a block flow of Walk's")
 	}
-	if inner := block.Graph.Subflows[step]; inner == nil || inner.Deferred == nil || inner.Graph != nil {
+	if inner := block.Graph.SubflowOf(nodeID(block.Graph, step)); inner == nil || inner.Deferred == nil || inner.Graph != nil {
 		t.Fatalf("step's flow is not deferred: %+v", inner)
 	}
 
