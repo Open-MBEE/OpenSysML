@@ -70,3 +70,39 @@ func TestAnInterruptBeforeACommandBeginsIsKeptForIt(t *testing.T) {
 		t.Fatal("the flag outlived the command it stopped")
 	}
 }
+
+// Halt stops the command under way, returns once it has ended, and has a command
+// that was waiting for the session begin stopped.
+func TestHaltStopsTheCommandUnderWayAndEveryLaterOne(t *testing.T) {
+	s := NewSession()
+	held := s.command.scoped()
+	end := s.enter()
+	halted := make(chan struct{})
+	go func() {
+		s.Halt()
+		close(halted)
+	}()
+	select {
+	case <-held.Done():
+	case <-time.After(10 * time.Second):
+		t.Fatal("Halt did not cancel the command under way")
+	}
+	select {
+	case <-halted:
+		t.Fatal("Halt returned while the command was under way")
+	default:
+	}
+	end()
+	select {
+	case <-halted:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Halt did not return once the command ended")
+	}
+
+	s.mu.Unlock()
+	end = s.enter()
+	defer end()
+	if held.Err() == nil || !s.interrupt.Load() {
+		t.Fatal("a command after Halt did not begin stopped")
+	}
+}

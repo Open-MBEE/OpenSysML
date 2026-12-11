@@ -92,18 +92,7 @@ func (r *Rendering) layered(a *arranger, direction Direction) (map[string]drawio
 	for _, root := range r.Roots {
 		g.Nodes = append(g.Nodes, a.layoutNode(root))
 	}
-	order := r.rankOrder()
-	for _, edge := range r.Edges {
-		from, to := edge.From, edge.To
-		if order.against(from, to) {
-			// Laid out with the ranks it runs against; the edge is drawn as it reads.
-			from, to = to, from
-		}
-		g.Edges = append(g.Edges, layout.Edge{From: from, To: to})
-	}
-	for _, link := range r.rankLinks() {
-		g.Edges = append(g.Edges, layout.Edge{From: link.From, To: link.To})
-	}
+	g.Edges = r.layeredEdges()
 	placed, err := layout.Place(path, g)
 	if err != nil {
 		return nil, fmt.Sprintf("lines ortho laid out on a grid, not layered: %v", err)
@@ -113,6 +102,25 @@ func (r *Rendering) layered(a *arranger, direction Direction) (map[string]drawio
 		boxes[id] = drawioBox(box)
 	}
 	return boxes, ""
+}
+
+// layeredEdges are the edges the layered layout ranks the nodes by: the rendering's own, one against
+// the rank order turned round, then the unseen links keeping ranked siblings in order.
+func (r *Rendering) layeredEdges() []layout.Edge {
+	var edges []layout.Edge
+	order := r.rankOrder()
+	for _, edge := range r.Edges {
+		from, to := edge.From, edge.To
+		if order.against(from, to) {
+			// Laid out with the ranks it runs against; the edge is drawn as it reads.
+			from, to = to, from
+		}
+		edges = append(edges, layout.Edge{From: from, To: to})
+	}
+	for _, link := range r.rankLinks() {
+		edges = append(edges, layout.Edge{From: link.From, To: link.To})
+	}
+	return edges
 }
 
 // layoutNode is a node as the layered layout sizes it: a leaf at its fitted
