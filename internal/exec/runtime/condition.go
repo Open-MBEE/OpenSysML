@@ -245,10 +245,16 @@ func (ctx *Context) namedConstraintOf(member scopedMember) *symbols.Symbol {
 }
 
 // conditionOwnerOf returns the usage a member states its conditions through: the
-// constraint usage of a require/assume member, or a subrequirement; nil otherwise.
+// constraint usage of a require/assume member, an asserted constraint usage, or a
+// subrequirement; nil otherwise.
 func (ctx *Context) conditionOwnerOf(member scopedMember) *symbols.Symbol {
 	if owner := ctx.namedConstraintOf(member); owner != nil {
 		return owner
+	}
+	if usage, ok := unwrapBodyMember(member.node).(*ast.Usage); ok {
+		if asserted := assertedConstraintOf(usage, member.scope); asserted != nil {
+			return asserted
+		}
 	}
 	return ctx.subrequirementOf(member.node, member.scope)
 }
@@ -404,13 +410,21 @@ func (ctx *Context) appendAssertedConditions(out []Condition, asserted *symbols.
 		return out
 	}
 	setConstraint(group, asserted)
+	// Unnegated, each condition keeps its role, so one the body only assumes fails nothing.
+	if !negated {
+		for _, c := range group {
+			c.Required = c.Required && required
+			out = append(out, c)
+		}
+		return out
+	}
 	// A conjunction of one is that one condition.
 	if only := group[0]; len(group) == 1 && only.Group == nil {
-		only.Negated = only.Negated != negated
+		only.Negated = !only.Negated
 		only.Required = only.Required && required
 		return append(out, only)
 	}
-	return append(out, Condition{Group: group, Negated: negated, Required: required})
+	return append(out, Condition{Group: group, Negated: true, Required: required})
 }
 
 // appendSubrequirementConditions appends sub as one constraint of its container (Requirements.sysml
