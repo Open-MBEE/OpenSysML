@@ -166,15 +166,15 @@
     {
       "name": "examples",
       "dir": "examples",
-      "files": 82,
+      "files": 84,
       "rejected": 0,
-      "elements": 66710,
-      "implied": 39030,
-      "pilotElements": 278530,
-      "pilotImplied": 118238,
-      "pilotDuplicates": 426606,
+      "elements": 68429,
+      "implied": 40059,
+      "pilotElements": 283886,
+      "pilotImplied": 120062,
+      "pilotDuplicates": 431527,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:cd11973a9bef5ff2c4535baf08697341340faea7844e4c6522d7800038677dd8"
+      "pilotRecords": "sha256:93ab97676a33875a7771b6022a6ecf8243fda401149e32cdd6cfa02e6c3beca7"
     },
     {
       "name": "probes",
