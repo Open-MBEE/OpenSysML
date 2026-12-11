@@ -1109,8 +1109,8 @@
       },
       "properties": {
         "presentEqual": 4221301,
-        "presentDifferent": 629700,
-        "oursMissing": 84654,
+        "presentDifferent": 629702,
+        "oursMissing": 84652,
         "pilotMissing": 241987,
         "absentBoth": 4192739,
         "indeterminate": 205053,
@@ -1296,8 +1296,8 @@
         },
         "properties": {
           "presentEqual": 274496,
-          "presentDifferent": 36961,
-          "oursMissing": 13851,
+          "presentDifferent": 36963,
+          "oursMissing": 13849,
           "pilotMissing": 15869,
           "absentBoth": 273320,
           "indeterminate": 8505,
