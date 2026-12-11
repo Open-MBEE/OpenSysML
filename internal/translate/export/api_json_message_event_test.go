@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
@@ -246,6 +247,27 @@ var messageLookupModels = map[string]string{
 	}
 }`,
 	"two generals": messageTwoGeneralsModel,
+	"redefined message and later named event": `package V {
+	item def Sig;
+	part def Sys {
+		part a; part b; part c;
+		message base of Sig from a to b;
+		message sb :> base from b to a;
+		message sb2 :> sb { in event occurrence e :>> targetEvent; }
+		message sb3 :> sb2 { in event occurrence f :>> targetEvent; }
+		message sb5 :> sb3 from a to b;
+		message tb :> base from c to a;
+		message tb5 :> tb from a to c;
+		message q :> sb5 { in event occurrence targetEvent; }
+		message k8 :> sb5, q { in event occurrence g :>> targetEvent; }
+		message k9 :> q, sb5 { in event occurrence g :>> targetEvent; }
+	}
+	part def Sys2 :> Sys {
+		message r1 :>> sb5 { in event occurrence g :>> targetEvent; }
+		message r2 :>> sb5 :> tb5 { in event occurrence g :>> targetEvent; }
+		message r3 :> tb5 :>> sb5 { in event occurrence g :>> targetEvent; }
+	}
+}`,
 	"table": `package T {
     item def Sig;
     part def Sys {
@@ -380,5 +402,41 @@ func TestRedefinitionOfAnUnnamedMessageEventTheLibraryNameDoesNotReachIsRefused(
 				t.Errorf("the refusal does not name the event: %v", err)
 			}
 		})
+	}
+}
+
+// The generals of a message are read in the order of its head, which its owned relationships state, whatever
+// order the graph states the collapsed sysml:subsets in.
+func TestRedefinitionOfAnUnnamedMessageEventReadsTheGeneralsInTheOrderOfTheHead(t *testing.T) {
+	graph := graphOfNotation(t, messageTwoGeneralsModel)
+	want, ok := graph.Object(rdf.IRI("urn:sysmlv2:element:V__Sys__k4__g_rd0"), rdf.SysML+"redefinedFeature")
+	if !ok {
+		t.Fatal("the graph states no redefinition for k4::g")
+	}
+	subsets := rdf.SysML + relationshipProperty[ast.RelSubsets]
+	generals := graph.Objects(rdf.IRI("urn:sysmlv2:element:V__Sys__k4"), subsets)
+	if len(generals) != 2 {
+		t.Fatalf("k4 subsets %v, want two generals", generals)
+	}
+	graph.RewriteTriples(func(tr *rdf.Triple) bool {
+		if tr.Predicate.Value == rdf.OpenSysML+xSourceText || tr.Predicate.Value == rdf.OpenSysML+xSourceTail {
+			return false
+		}
+		if rdf.LocalName(tr.Subject.Value) == "V__Sys__k4" && tr.Predicate.Value == subsets {
+			tr.Object = generals[len(generals)-1]
+			generals = generals[:len(generals)-1]
+		}
+		return true
+	})
+	if stated := graph.Objects(rdf.IRI("urn:sysmlv2:element:V__Sys__k4"), subsets); len(stated) != 2 || rdf.LocalName(stated[0].Value) != "V__Sys__base" {
+		t.Fatalf("the graph states k4's generals as %v, want base first", stated)
+	}
+	notation, err := ToSysML(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := graphOfNotation(t, string(notation)).Object(rdf.IRI("urn:sysmlv2:element:V__Sys__k4__g_rd0"), rdf.SysML+"redefinedFeature")
+	if got != want {
+		t.Errorf("read back, k4::g redefines %v, want %v:\n%s", got, want, notation)
 	}
 }
