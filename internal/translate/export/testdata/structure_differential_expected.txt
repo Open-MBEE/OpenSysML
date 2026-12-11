@@ -420,6 +420,9 @@ root examples/spec-examples: models 474, skipped 37, matched 12792, unmatched 23
   Annotation::owningAnnotatedElement: equal 6, different 0, symbol-missing 0, symbol-extra 9
   AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 16
   AssignmentActionUsage::targetArgument: equal 0, different 0, symbol-missing 0, symbol-extra 16
+  Association::relatedType: equal 32, different 1, symbol-missing 0, symbol-extra 0
+  Association::sourceType: equal 32, different 1, symbol-missing 0, symbol-extra 0
+  Association::targetType: equal 32, different 1, symbol-missing 0, symbol-extra 0
   AttributeUsage::attributeDefinition: equal 55, different 8, symbol-missing 0, symbol-extra 0
   Behavior::step: equal 136, different 7, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 50, different 21, symbol-missing 0, symbol-extra 4
