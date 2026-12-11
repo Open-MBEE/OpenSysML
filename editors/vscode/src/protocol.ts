@@ -51,6 +51,41 @@ export const RELATED_ELEMENTS_METHOD = "opensysml/relatedElements";
 /** The capability the server advertises when it serves the related-elements request; its value lists the relationship kinds in listing order. */
 export const RELATED_ELEMENTS_CAPABILITY = "openSysmlRelatedElements";
 
+/** Places a drawing's boxes with the server's Graphviz layered layout; mirrors internal/frontend/lsp/layout.go. */
+export const LAYOUT_METHOD = "opensysml/layout";
+
+/** The capability the server advertises when it serves the layout request. */
+export const LAYOUT_CAPABILITY = "openSysmlLayout";
+
+/** The drawing to place: a rendering's nodes at the sizes the panel draws them, and its edges. */
+export interface LayoutParams {
+  /** The flow direction, TB, BT, LR or RL; absent is top to bottom. */
+  direction?: string;
+  /** A node others name as `parent` is a container, `width` by `height` its header; `beside` is the room it keeps clear to its left and its right; `rank` is the rendering node's. */
+  nodes: Array<{ id: string; parent?: string; width: number; height: number; beside?: number; rank?: number }>;
+  edges: Array<{ from: string; to: string }>;
+  /** The room between neighbouring nodes and ranks, in pixels. */
+  gap: number;
+  /** The room between ranks where it differs from `gap`; absent is `gap`. */
+  rankGap?: number;
+  /** The room a container keeps round its members, in pixels. */
+  pad: number;
+}
+
+/** A placed node: its top-left corner and size in pixels. */
+export interface LayoutBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Every node's box by id; where no Graphviz runs, no boxes and `unavailable` saying why. */
+export interface LayoutResult {
+  boxes?: Record<string, LayoutBox>;
+  unavailable?: string;
+}
+
 /** The URI scheme the server locates standard-library declarations in. */
 export const STDLIB_SCHEME = "sysml-stdlib";
 
@@ -508,7 +543,9 @@ export type ToWebview =
   | { type: "error"; message: string }
   | { type: "highlight"; id: string | undefined }
   /** A drop the model did not take: the canvas goes back to the model's layout, the status line says why. */
-  | { type: "revert"; message?: string };
+  | { type: "revert"; message?: string }
+  /** The answer to the `layout` message numbered `id`: the boxes Graphviz placed, absent when the server has none to give. */
+  | { type: "laidOut"; id: number; boxes?: Record<string, LayoutBox> };
 
 /** A diagram action naming nodes by rendering id; the extension asks for the rest. */
 export type EditAction =
@@ -547,6 +584,8 @@ export type FromWebview =
   | { type: "place"; nodes: NodePlacement[]; edges: EdgePlacement[]; drawn: number }
   /** A node dropped on another: moved into it as a declaration, and placed where it was released. */
   | { type: "reparent"; id: string; owner: string; nodes: NodePlacement[]; edges: EdgePlacement[]; drawn: number }
+  /** A drawing for the server's Graphviz layout to place; answered by the `laidOut` message of the same `id`. */
+  | { type: "layout"; id: number; graph: LayoutParams }
   | { type: "failed"; message: string };
 
 export const IMPORT_DIAGRAM_METHOD = "opensysml/importDiagram";

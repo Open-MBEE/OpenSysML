@@ -9,7 +9,7 @@ result:
 { "capabilities": { "experimental": {
     "openSysmlRender": true, "openSysmlRenderDocument": true, "openSysmlStdlibContent": true,
     "openSysmlApplyModelEdit": true, "openSysmlDebug": true,
-    "openSysmlCrossDocumentLayout": true, "openSysmlRenderPalette": true,
+    "openSysmlCrossDocumentLayout": true, "openSysmlRenderPalette": true, "openSysmlLayout": true,
     "openSysmlRenderForms": ["text", "mermaid", "markdown", "dot", "plantuml", "d2", "drawio", "csv", "tsv"],
     "openSysmlRenderStyles": ["pilot", "cameo"], "openSysmlRenderPorts": ["minimal", "full"],
     "openSysmlRenderLines": ["splines", "ortho", "polyline"],
@@ -510,6 +510,58 @@ keyword the notation declares it with), `declaredHere` and `origin` as a
 rendering's nodes carry them. An element is listed once per group, never the
 element itself, and never an unnamed element or a standard library element: a
 rendering draws neither when a view exposes them.
+
+## `opensysml/layout` (request)
+
+Places the boxes of a drawing the client sized itself, with the Graphviz layered
+layout the `dot` and `drawio` forms are placed with, so a client drawing a
+rendering's `nodes` and `edges` on its own canvas arranges them as those forms
+do. Served on a server advertising the `openSysmlLayout` capability; the
+WebAssembly language server, which starts no process, does not.
+
+```json
+{
+  "direction": "LR", "gap": 48, "rankGap": 64, "pad": 16,
+  "nodes": [
+    { "id": "n0", "width": 120, "height": 44 },
+    { "id": "n1", "parent": "n0", "width": 96, "height": 40, "rank": 1 },
+    { "id": "n2", "parent": "n0", "width": 96, "height": 40, "rank": 2 }
+  ],
+  "edges": [ { "from": "n1", "to": "n2" } ]
+}
+```
+
+```json
+{ "boxes": {
+    "n0": { "x": 8, "y": 8, "width": 288, "height": 124 },
+    "n1": { "x": 24, "y": 76, "width": 96, "height": 40 },
+    "n2": { "x": 184, "y": 76, "width": 96, "height": 40 } } }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `direction` | Optional. The way the ranks run: `TB`, `BT`, `LR` or `RL`, as a rendering's `direction` states it; absent is top to bottom. |
+| `nodes` | The boxes, in the order the rendering lists them. `id` names a box; `parent` the box it is drawn inside, one naming no box making it a root; `width` and `height` its size in pixels — of a box others name as `parent`, the size of the header kept clear above its members; `beside`, optional, the room in pixels the box keeps clear to its left and its right, over the `gap`, for what the client writes beside it, such as a port's name — a container keeps it all round; `rank` the rendering node's `rank`, absent when it has none. |
+| `edges` | Optional. The edges the ranks follow, each `from` one box `to` another; one naming no box is skipped. |
+| `gap` | The room left between neighbouring boxes, in pixels; a container keeps it from a box beside it too. |
+| `rankGap` | Optional. The room left between ranks where it differs from `gap`. |
+| `pad` | The room a container keeps between its border and its members, in pixels. |
+
+The result's `boxes` gives every box by `id`: its top-left corner and size in
+whole pixels from the drawing's top-left corner, a leaf at the size sent and a
+container grown round its members. The request states no routes: the client
+routes its edges over the boxes. Boxes no edge reaches are wrapped into rows
+rather than strung along one rank, and ranked siblings keep their order, as in
+the server's own forms.
+
+On a host with no Graphviz — no `dot` on `PATH` or at `OPENSYSML_DOT` — the
+request succeeds with no `boxes` and `unavailable` saying why, and the client
+lays the drawing out itself. A drawing of more than 5,000 nodes or 20,000 edges
+(counting the unseen links its ranks ask for, one from each box of a rank to each
+of the next), a repeated or empty `id`, a box nested in itself, a size that is not
+a length from 0 to 100,000 pixels and an unknown `direction` are refused, with or
+without a Graphviz on the host. A layout Graphviz has not finished in 15 seconds, or by the time the
+client cancels the request, is stopped and the request fails.
 
 ## `opensysml/documents` (request)
 

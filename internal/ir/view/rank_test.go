@@ -106,6 +106,9 @@ func TestRankedSiblingsAreChainedByUnseenLinks(t *testing.T) {
 	for i := 0; i+1 < len(platform.Children); i++ {
 		links = append(links, rankLink{From: id(i), To: id(i + 1)})
 	}
+	if got := rendering.rankLinkCount(); got != len(links) {
+		t.Errorf("rankLinkCount = %d, want %d", got, len(links))
+	}
 	if got := rendering.rankLinks(); !slices.Equal(got, links) {
 		t.Fatalf("rank links = %v, want %v", got, links)
 	}
@@ -164,6 +167,9 @@ func TestRankedSiblingsPrecedeTheUnrankedInDeclarationOrder(t *testing.T) {
 		{id("a"), id("c")}, {id("b"), id("c")}, {id("c"), id("m")}, {id("m"), id("l")},
 		{id("l"), id("u1")}, {id("l"), id("u2")}, {id("l"), id("t")},
 		{id("y"), id("z")}, {id("z"), id("x")},
+	}
+	if got := rendering.rankLinkCount(); got != len(want) {
+		t.Errorf("rankLinkCount = %d, want %d", got, len(want))
 	}
 	if got := rendering.rankLinks(); !slices.Equal(got, want) {
 		t.Errorf("rank links = %v, want %v", got, want)

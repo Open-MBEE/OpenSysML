@@ -165,15 +165,19 @@ and the diagram redraws from what the file now says.
 Where a diagram's boxes go is the model's decision when it states one: a view whose body places
 its elements with the bundled `DiagramLayout` library (`metadata Layout about engine { x = 120;
 y = 80; }`, and `Route` for an edge's waypoints) is drawn exactly so, and a node the model does
-not place is laid out in layers under its owner by the ELK layered algorithm, its edges
-running orthogonally around the boxes (a rendering of more than 600 nodes falls back to a
-square grid). The toolbar's **Auto layout** button lays the whole diagram out that way for the
+not place is laid out in layers under its owner by Graphviz, the layout the `dot` and `drawio`
+forms are placed with, its edges routed at right angles around the boxes by the panel's bundled
+libavoid router. That needs Graphviz's `dot` on the language server's `PATH` (or named by
+`OPENSYSML_DOT`); without it, and in the browser, the ELK layered algorithm lays the nodes out
+and routes the edges instead. A view's stated direction is followed; otherwise an
+interconnection and a case diagram run left to right and the rest top to bottom. A rendering of
+more than 600 nodes falls back to a square grid. The toolbar's **Auto layout** button lays the whole diagram out that way for the
 panel alone, the model's `Layout` and `Route` annotations set aside until the next rendering or
 **Reset to model**; nothing is written unless you then drag a node, which writes that node's
 `Layout` as a drag always does. Dragging a node writes that annotation — into
 the view's body when a view is drawn, into the element's own when the document is drawn
 directly — as one edit when the pointer is released; dragging the handle on an edge bends it
-through a `Route` waypoint. An edge at a node the model places, which ELK's route no longer
+through a `Route` waypoint. An edge at a node the model places, which an ELK route no longer
 fits, is routed at right angles around the other boxes — out of every container except the
 ones its ends lie inside — by the panel's bundled libavoid router once the node is dropped,
 and drawn straight until the router has loaded, while it is dragged, or when the router finds

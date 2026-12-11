@@ -413,6 +413,12 @@ func (s *Server) renderHandler(inner jsonrpc2.Handler) jsonrpc2.Handler {
 			return s.Views(params), nil
 		case MethodDocuments:
 			return s.Documents(), nil
+		case MethodLayout:
+			params, err := decodeParams[LayoutParams](req)
+			if err != nil {
+				return nil, err
+			}
+			return s.Layout(ctx, params)
 		case MethodRenderDocument:
 			params, err := decodeParams[RenderDocumentParams](req)
 			if err != nil {

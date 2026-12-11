@@ -20,6 +20,7 @@ import {
 } from "./edits";
 import { ExportHost, exportRendering, serverElements, serverForms, serverReadsDepth, serverStyles } from "./export";
 import { importIntoOf, importParams, importReport } from "./importdiagram";
+import { askLayout } from "./layoutask";
 import {
   APPLY_MODEL_EDIT_CAPABILITY,
   CROSS_DOCUMENT_CAPABILITY,
@@ -41,6 +42,10 @@ import {
   RENDER_METHOD,
   RENDER_PALETTE_CAPABILITY,
   RELATED_ELEMENTS_METHOD,
+  LAYOUT_CAPABILITY,
+  LAYOUT_METHOD,
+  LayoutBox,
+  LayoutParams,
   RelatedElementsParams,
   RelatedElementsResult,
   RenderChangedParams,
@@ -1091,10 +1096,28 @@ class DiagramPanel {
       case "reparent":
         void this.reparent(message.id, message.owner, message.nodes, message.edges, message.drawn);
         return;
+      case "layout":
+        void this.layOut(message.id, message.graph);
+        return;
       case "failed":
         this.fail(message.message);
         return;
     }
+  }
+
+  // layOut asks the server's Graphviz layout to place the webview's boxes, an ask a closed panel cancels.
+  // Every ask is answered: without boxes where the server has none, and the webview lays out itself.
+  private async layOut(id: number, graph: LayoutParams): Promise<void> {
+    const client = this.client();
+    let boxes: Record<string, LayoutBox> | undefined;
+    if (client && experimental(client)?.[LAYOUT_CAPABILITY] === true) {
+      try {
+        boxes = await askLayout(client, graph, new vscode.CancellationTokenSource(), this.disposables);
+      } catch (err) {
+        console.warn(`${LAYOUT_METHOD} failed: ${errorMessage(err)}`);
+      }
+    }
+    this.post({ type: "laidOut", id, boxes });
   }
 
   // showRelated lists what relates to a node, by relationship kind, and includes the

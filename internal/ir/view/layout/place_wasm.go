@@ -2,5 +2,12 @@
 
 package layout
 
+import "context"
+
 // Place reports that no host of this build starts Graphviz.
 func Place(path string, g Graph) (map[string]Box, error) { return nil, ErrUnavailable }
+
+// PlaceContext reports that no host of this build starts Graphviz.
+func PlaceContext(ctx context.Context, path string, g Graph) (map[string]Box, error) {
+	return nil, ErrUnavailable
+}

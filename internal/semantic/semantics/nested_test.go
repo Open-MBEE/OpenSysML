@@ -97,7 +97,21 @@ func TestImplicitSubsettings(t *testing.T) {
 			occurrence trip;
 			snapshot occurrence snap;
 			variant part optional : Wheel;
+			ref port tap;
+			use case def Trip;
+			include use case commute : Trip;
+			part mounted references wheels;
 		}
+		connection def Hose { end port nozzle; }
+		action def Step;
+		state def Mode;
+		flow def Fuel {
+			end port supplier;
+			include use case refill : vehicle::Trip;
+			perform action fp : Step;
+			exhibit state fe : Mode;
+		}
+		part def Tank { flow pump : Fuel { port gauge; perform action st : Step; } }
 		part atTop;
 	}`
 	m, root := buildModelWithStdlib(t, src)
@@ -111,9 +125,21 @@ func TestImplicitSubsettings(t *testing.T) {
 		{"P::atTop", ""},          // a package is no owner type
 		{"P::vehicle::cargo", "Items::Item::subitems"},
 		{"P::vehicle::fuelIn", "Parts::Part::ownedPorts"},
+		{"P::vehicle::tap", "Parts::Part::ownedPorts"}, // checkPortUsageOwnedPortSpecialization reads no isComposite
+		{"P::Hose::nozzle", "Parts::Part::ownedPorts"},
+		// A flow is an action and no part (SysML 8.3.16.2), so its ports are no owned ports.
+		{"P::Fuel::supplier", ""},
+		{"P::Tank::pump::gauge", ""},
+		// nor is what it includes, performs or exhibits a performed action or exhibited state of a part
+		{"P::Fuel::refill", "Performances::Performance::enclosedPerformances"},
+		{"P::Fuel::fp", "Performances::Performance::enclosedPerformances"},
+		{"P::Fuel::fe", "Performances::Performance::enclosedPerformances"},
+		{"P::Tank::pump::st", "Performances::Performance::enclosedPerformances"},
 		{"P::vehicle::drive::steer", "Actions::Action::subactions"},
 		{"P::vehicle::drive", "Parts::Part::ownedActions"},
 		{"P::vehicle::cruise", "Parts::Part::performedActions"},
+		{"P::vehicle::commute", "Parts::Part::performedActions"}, // an include is a perform (SysML 8.3.25.3)
+		{"P::vehicle::mounted", "Items::Item::subparts"},         // `references` leaves a part composite
 		{"P::vehicle::engineState::idle", "States::StateAction::exclusiveStates"},
 		{"P::vehicle::engineState", "Parts::Part::ownedStates"},
 		{"P::vehicle::parked", "Parts::Part::exhibitedStates"},
@@ -124,7 +150,7 @@ func TestImplicitSubsettings(t *testing.T) {
 		{"P::vehicle::c0", "Items::Item::checkedConstraints"},
 		{"P::vehicle::link", "Items::Item::subparts"},
 		{"P::vehicle::trip", "Occurrences::Occurrence::suboccurrences"},
-		{"P::vehicle::snap", "Occurrences::Occurrence::snapshots"},
+		{"P::vehicle::snap", "Occurrences::Occurrence::snapshots Occurrences::Occurrence::suboccurrences"},
 		{"P::vehicle::optional", ""}, // a variant subsets nothing implicitly
 	}
 	for _, tc := range cases {
@@ -132,11 +158,11 @@ func TestImplicitSubsettings(t *testing.T) {
 		got := m.ImplicitSubsettings(sym)
 		if tc.want == "" {
 			if len(got) != 0 {
-				t.Errorf("ImplicitSubsettings(%s) = %v, want none", tc.path, got)
+				t.Errorf("ImplicitSubsettings(%s) = %v, want none", tc.path, fqns(got))
 			}
 			continue
 		}
-		if len(got) != 1 || symbols.FQNOf(got[0]) != tc.want {
+		if strings.Join(fqns(got), " ") != tc.want {
 			t.Errorf("ImplicitSubsettings(%s) = %v, want [%s]", tc.path, fqns(got), tc.want)
 		}
 	}
@@ -174,15 +200,53 @@ func TestImplicitSubsettingsParameters(t *testing.T) {
 	}
 }
 
-// TestImplicitSubsettingsTimeslice covers the portion rule: a timeslice in an
-// occurrence subsets its `timeSlices`.
+// TestImplicitSubsettingsTimeslice covers the portion rule: a timeslice in an occurrence subsets its
+// `timeSlices`, and its `suboccurrences` as a composite (checkOccurrenceUsageSuboccurrenceSpecialization).
 func TestImplicitSubsettingsTimeslice(t *testing.T) {
 	m, root := buildModelWithStdlib(t, `package P {
 		occurrence def Trip { timeslice occurrence mid; }
 	}`)
 	got := m.ImplicitSubsettings(nestedSym(t, root, "P::Trip::mid"))
-	if len(got) != 1 || symbols.FQNOf(got[0]) != "Occurrences::Occurrence::timeSlices" {
-		t.Fatalf("ImplicitSubsettings(mid) = %v, want [Occurrences::Occurrence::timeSlices]", fqns(got))
+	if want := "Occurrences::Occurrence::timeSlices Occurrences::Occurrence::suboccurrences"; strings.Join(fqns(got), " ") != want {
+		t.Fatalf("ImplicitSubsettings(mid) = %v, want [%s]", fqns(got), want)
+	}
+}
+
+// A portion subsets `snapshots` or `timeSlices` by its portionKind alone, whatever its kind, owner or
+// compositeness (SysML 8.3.9 checkOccurrenceUsageSnapshotSpecialization and ...TimeSliceSpecialization).
+func TestImplicitSubsettingsFollowPortionKind(t *testing.T) {
+	m, root := buildModelWithStdlib(t, `package P {
+		occurrence def Trip {
+			ref snapshot occurrence refSnap;
+			ref timeslice occurrence refSlice;
+			snapshot part shotPart;
+		}
+		part def Car {
+			timeslice part driving;
+			snapshot part parked;
+			snapshot attribute stamp;
+			part car { timeslice part leg { snapshot part inner; } }
+		}
+		snapshot part top : Car;
+		part def Fleet { variation part choice : Car { variant snapshot part early; variant timeslice part late; } }
+	}`)
+	const snapshots, timeSlices = "Occurrences::Occurrence::snapshots", "Occurrences::Occurrence::timeSlices"
+	for _, tc := range []struct{ path, want string }{
+		{"P::Trip::refSnap", snapshots},
+		{"P::Trip::refSlice", timeSlices},
+		{"P::Trip::shotPart", snapshots + " Occurrences::Occurrence::suboccurrences"},
+		{"P::Car::driving", "Items::Item::subparts " + timeSlices},
+		{"P::Car::parked", "Items::Item::subparts " + snapshots},
+		{"P::Car::car::leg", "Items::Item::subparts " + timeSlices},
+		{"P::Car::car::leg::inner", "Items::Item::subparts " + snapshots},
+		{"P::top", snapshots},
+		{"P::Fleet::choice::early", snapshots},
+		{"P::Fleet::choice::late", timeSlices},
+		{"P::Car::stamp", ""}, // an attribute usage is no occurrence usage and has no portionKind
+	} {
+		if got := strings.Join(fqns(m.ImplicitSubsettings(nestedSym(t, root, tc.path))), " "); got != tc.want {
+			t.Errorf("ImplicitSubsettings(%s) = [%s], want [%s]", tc.path, got, tc.want)
+		}
 	}
 }
 
@@ -444,7 +508,7 @@ func TestImplicitSubsettingsRequirementConstraints(t *testing.T) {
 			}
 			continue
 		}
-		if len(got) != 1 || symbols.FQNOf(got[0]) != tc.want {
+		if strings.Join(fqns(got), " ") != tc.want {
 			t.Errorf("ImplicitSubsettings(%s) = %v, want [%s]", tc.path, fqns(got), tc.want)
 		}
 	}

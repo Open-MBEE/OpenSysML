@@ -20,8 +20,8 @@ name: Oracle reproduction
 # fork's baselines go stale the same way.
 on:
   schedule:
-    # 04:17 UTC daily, off the hour to avoid the scheduler's busiest minute.
-    - cron: '17 4 * * *'
+    # 09:17 UTC (01:17 PST) daily: overnight Pacific time, off the hour to avoid the scheduler's busiest minute.
+    - cron: '17 9 * * *'
   workflow_dispatch:
 
 permissions:
