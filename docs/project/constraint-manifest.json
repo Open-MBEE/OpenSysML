@@ -9365,7 +9365,7 @@
       "codes": [],
       "passes": [],
       "status": "approximate",
-      "rationale": "the metamodel evaluator serves the property and a unit test holds it to the document's OCL (internal/semantic/metamodel/structure_association_test.go); the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
+      "rationale": "the metamodel evaluator serves the property and a unit test holds it to the document's OCL (internal/semantic/metamodel/structure_association_test.go); the api-json export of the probe writes the property too, and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveDefinitionDirectedUsage",
