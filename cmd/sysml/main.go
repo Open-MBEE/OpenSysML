@@ -323,7 +323,8 @@ func (s *stringSlice) Set(value string) error {
 }
 
 func main() {
-	os.Exit(runCLI())
+	stopping.onSignal()
+	os.Exit(stopping.settle(runCLI()))
 }
 
 // resolveJobs is the jobs the run goes under: -jobs when given, else what
@@ -1218,6 +1219,7 @@ func newSession() *repl.Session {
 	}
 	sess.SetRecordCache(cache)
 	sess.SetRenderWidth(terminalWidth())
+	stopping.hold(sess)
 	return sess
 }
 

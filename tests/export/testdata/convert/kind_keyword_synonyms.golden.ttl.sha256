@@ -1,0 +1,41 @@
+sha256 88d8705daa6158782932058ee8e58a67773bdfce63b828e9c1f6985f8d09ef4e bytes 208745 lines 4587
+@prefix elmt: <urn:sysmlv2:element:> .
+@prefix expr: <urn:opensysml:expr:> .
+@prefix json: <urn:sysmlv2:annotation:json:> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sysml: <https://www.omg.org/spec/SysML#> .
+@prefix sysx: <urn:opensysml:sysml:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+elmt:Synonyms
+    a sysml:Package ;
+    sysml:qualifiedName "Synonyms" ;
+    sysx:sourceLine "1"^^xsd:integer ;
+    sysx:sourceColumn "1"^^xsd:integer ;
+    sysx:sourceEndLine "23"^^xsd:integer ;
+    sysx:sourceEndColumn "2"^^xsd:integer ;
+    sysml:elementId "Synonyms" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysx:sourceLanguage "sysml" ;
+    sysml:declaredName "Synonyms" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Synonyms__Temperature, elmt:Synonyms__reading, elmt:Synonyms__Average, elmt:Synonyms__base, elmt:Synonyms__atStart, elmt:Synonyms__during, elmt:Synonyms__note, elmt:Synonyms___407, elmt:Synonyms__Drive, elmt:Synonyms__Safe, elmt:Synonyms__Idle, elmt:Synonyms__Vehicle, elmt:Synonyms__AsTree, elmt:Synonyms__Dashboard ;
+    sysml:ownedMembership elmt:Synonyms__Temperature_om, elmt:Synonyms__reading_om, elmt:Synonyms__Average_om, elmt:Synonyms__base_om, elmt:Synonyms__atStart_om, elmt:Synonyms__during_om, elmt:Synonyms__note_om, elmt:Synonyms___407_om, elmt:Synonyms__Drive_om, elmt:Synonyms__Safe_om, elmt:Synonyms__Idle_om, elmt:Synonyms__Vehicle_om, elmt:Synonyms__AsTree_om, elmt:Synonyms__Dashboard_om ;
+    sysml:ownedRelationship elmt:Synonyms__Temperature_om, elmt:Synonyms__reading_om, elmt:Synonyms__Average_om, elmt:Synonyms__base_om, elmt:Synonyms__atStart_om, elmt:Synonyms__during_om, elmt:Synonyms__note_om, elmt:Synonyms___407_om, elmt:Synonyms__Drive_om, elmt:Synonyms__Safe_om, elmt:Synonyms__Idle_om, elmt:Synonyms__Vehicle_om, elmt:Synonyms__AsTree_om, elmt:Synonyms__Dashboard_om ;
+    sysx:sourceText "package Synonyms {\n" ;
+    sysx:sourceTail "}\n" ;
+    json:ownedMember "[{\"@id\":\"Synonyms__Temperature\"},{\"@id\":\"Synonyms__reading\"},{\"@id\":\"Synonyms__Average\"},{\"@id\":\"Synonyms__base\"},{\"@id\":\"Synonyms__atStart\"},{\"@id\":\"Synonyms__during\"},{\"@id\":\"Synonyms__note\"},{\"@id\":\"Synonyms___407\"},{\"@id\":\"Synonyms__Drive\"},{\"@id\":\"Synonyms__Safe\"},{\"@id\":\"Synonyms__Idle\"},{\"@id\":\"Synonyms__Vehicle\"},{\"@id\":\"Synonyms__AsTree\"},{\"@id\":\"Synonyms__Dashboard\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Synonyms__Temperature_om\"},{\"@id\":\"Synonyms__reading_om\"},{\"@id\":\"Synonyms__Average_om\"},{\"@id\":\"Synonyms__base_om\"},{\"@id\":\"Synonyms__atStart_om\"},{\"@id\":\"Synonyms__during_om\"},{\"@id\":\"Synonyms__note_om\"},{\"@id\":\"Synonyms___407_om\"},{\"@id\":\"Synonyms__Drive_om\"},{\"@id\":\"Synonyms__Safe_om\"},{\"@id\":\"Synonyms__Idle_om\"},{\"@id\":\"Synonyms__Vehicle_om\"},{\"@id\":\"Synonyms__AsTree_om\"},{\"@id\":\"Synonyms__Dashboard_om\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Synonyms__Temperature_om\"},{\"@id\":\"Synonyms__reading_om\"},{\"@id\":\"Synonyms__Average_om\"},{\"@id\":\"Synonyms__base_om\"},{\"@id\":\"Synonyms__atStart_om\"},{\"@id\":\"Synonyms__during_om\"},{\"@id\":\"Synonyms__note_om\"},{\"@id\":\"Synonyms___407_om\"},{\"@id\":\"Synonyms__Drive_om\"},{\"@id\":\"Synonyms__Safe_om\"},{\"@id\":\"Synonyms__Idle_om\"},{\"@id\":\"Synonyms__Vehicle_om\"},{\"@id\":\"Synonyms__AsTree_om\"},{\"@id\":\"Synonyms__Dashboard_om\"}]" .
+
+elmt:Synonyms__Temperature
+    a sysml:DataType ;
+    sysml:qualifiedName "Synonyms::Temperature" ;
+    sysx:sourceLine "2"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "2"^^xsd:integer ;
+    sysx:sourceEndColumn "26"^^xsd:integer ;
+    sysml:elementId "Synonyms__Temperature" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Synonyms ;
+    sysml:owner elmt:Synonyms ;

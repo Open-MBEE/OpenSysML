@@ -647,6 +647,13 @@ func doc() usage.Doc {
 					"and each failure is reported with the document's qualified name. "+
 					"Or a -migrate that wrote the output and report but nothing of the "+
 					"model, none of its elements being mapped or approximated."),
+				usage.Entry("130, 143", "SIGINT or SIGTERM ended the run, at a prompt too: the command "+
+					"under way was stopped and the external engines it started were "+
+					"ended with their children first. A command that has not ended "+
+					"5 seconds after the signal is left, and every engine still running "+
+					"is ended with its children. On Windows a console close, a logoff "+
+					"or a shutdown, which arrive as SIGTERM, waits 2 seconds instead. "+
+					"A second signal exits at once and leaves them running."),
 			},
 		}, {
 			Title: "Output streams",

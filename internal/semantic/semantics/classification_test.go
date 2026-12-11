@@ -483,3 +483,19 @@ func TestMetaclassOfExhibitAndIncludeUsages(t *testing.T) {
 		}
 	}
 }
+
+// isPortion follows portionKind, a property of OccurrenceUsage alone (SysML 8.3.9).
+func TestSnapshotAttributeIsNoPortion(t *testing.T) {
+	m, root := buildModelWithStdlibNamedKind(t, "portion.sysml", source.KindSysML, `package A {
+		part def Car {
+			snapshot attribute stamp;
+			snapshot part parked;
+		}
+	}`)
+	car := nestedSym(t, root, "A::Car")
+	for name, want := range map[string]bool{"stamp": false, "parked": true} {
+		if got, ok := m.ReflectiveFeatureValue(sym(t, car.Scope, name), "isPortion"); !ok || got.Bool != want {
+			t.Errorf("%s isPortion = %v (present %t), want %t", name, got.Bool, ok, want)
+		}
+	}
+}

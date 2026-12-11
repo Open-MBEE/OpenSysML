@@ -1293,7 +1293,7 @@ func (e *stmtEngine) blockFlow(block lower.Block) (stmtFlow, error) {
 		return flowNext, err
 	}
 	if !resumed {
-		f = &flowNodeFrame{node: graph.Initial}
+		f = &flowNodeFrame{node: graph.DeclOf(graph.InitialID())}
 	}
 	resumed = resumed && !e.ctx.yieldedHere()
 	for f.node != nil {

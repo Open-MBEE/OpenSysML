@@ -5,14 +5,14 @@
     "pilotLibraryElements": 14,
     "elements": {
       "matched": 301,
-      "oursOnly": 19,
+      "oursOnly": 18,
       "pilotOnly": 33,
       "pilotOnlyImplied": 17,
       "typeMismatch": 6
     },
     "properties": {
-      "presentEqual": 4869,
-      "presentDifferent": 506,
+      "presentEqual": 4871,
+      "presentDifferent": 504,
       "oursMissing": 85,
       "pilotMissing": 292,
       "absentBoth": 4197,
@@ -329,8 +329,8 @@
     "Feature.ownedRedefinition": [14,0,0,0,12,0,0],
     "Feature.ownedReferenceSubsetting": [4,0,0,0,0,0,0],
     "Feature.ownedRelationship": [13,13,0,0,0,0,0],
-    "Feature.ownedSpecialization": [15,7,3,0,1,0,0],
-    "Feature.ownedSubsetting": [15,7,3,0,1,0,0],
+    "Feature.ownedSpecialization": [16,6,3,0,1,0,0],
+    "Feature.ownedSubsetting": [16,6,3,0,1,0,0],
     "Feature.ownedTypeFeaturing": [21,1,0,0,4,0,0],
     "Feature.ownedTyping": [12,0,0,0,14,0,0],
     "Feature.ownedUnioning": [0,0,0,0,26,0,0],
