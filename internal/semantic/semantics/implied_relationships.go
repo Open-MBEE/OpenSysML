@@ -150,31 +150,42 @@ func (m *Model) MessageKindBases(sym *symbols.Symbol) []*symbols.Symbol {
 	return m.KindBases(sym)
 }
 
-// messageGeneralChain is every flow or message the usage sym specializes, nearest first.
+// messageGeneralChain is every flow or message the usage sym specializes, in the order written, each general
+// followed down before the next: the order of the ordered Type::inheritedMembership (KerML 8.3.3.1.10).
 func (m *Model) messageGeneralChain(sym *symbols.Symbol) []*symbols.Symbol {
 	var generals []*symbols.Symbol
-	pending := m.messageGenerals(sym)
-	for i := 0; i < len(pending); i++ {
-		general := pending[i]
-		if slices.Contains(generals, general) || general == sym {
-			continue
+	var follow func(*symbols.Symbol)
+	follow = func(from *symbols.Symbol) {
+		for _, general := range m.messageGenerals(from) {
+			if general == sym || slices.Contains(generals, general) {
+				continue
+			}
+			generals = append(generals, general)
+			follow(general)
 		}
-		generals = append(generals, general)
-		pending = append(pending, m.messageGenerals(general)...)
 	}
+	follow(sym)
 	return generals
 }
 
-// MessageGeneralEvent is the `from` or `to` event of the nearest general of the message usage sym that has no
-// name of its own, redefining nothing, where name is that of the library message's event at its place: the
-// pilot resolves a redefinition target to it before the library's.
-func (m *Model) MessageGeneralEvent(sym *symbols.Symbol, name string) *symbols.Symbol {
+// MessageGeneralEvent is the `from` or `to` event that general, a general of the message usage sym, or the
+// first of its own generals states with no name of its own, redefining nothing, where name is that of the
+// library message's event at its place: the pilot resolves a redefinition target to it before the library's.
+// A nil general reads every general of sym.
+func (m *Model) MessageGeneralEvent(sym, general *symbols.Symbol, name string) *symbols.Symbol {
 	bases := m.MessageKindBases(sym)
 	if name == "" || len(bases) == 0 {
 		return nil
 	}
 	generals := m.messageGeneralChain(sym)
-	for _, general := range generals {
+	through := generals
+	if general != nil {
+		if !slices.Contains(generals, general) {
+			return nil
+		}
+		through = append([]*symbols.Symbol{general}, m.messageGeneralChain(general)...)
+	}
+	for _, general := range through {
 		for _, event := range messageOwnedParameters(general) {
 			i, ok := MessageEventIndex(event)
 			if !ok || len(m.RedefinedFeatures(event)) > 0 || len(m.messageEventRedefinitions(event)) > 0 {

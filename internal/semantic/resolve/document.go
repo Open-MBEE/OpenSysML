@@ -1310,6 +1310,12 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 				sym, ok = r.startedMember(parentSym, sym, hide)
 			}
 			if !ok {
+				// A general's unnamed message event is read where the general offers no member of the name.
+				if messages, isModel := r.model.(messageBaseLookuper); isModel && redefines {
+					if event := messages.MessageGeneralEvent(owner, parentSym, featureName); event != nil {
+						candidates = append(candidates, event)
+					}
+				}
 				continue
 			}
 			if !redefines {
@@ -1336,7 +1342,7 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 		}
 		// A message reads a name its generals no longer pass on from the library message its kind implies.
 		if bases, ok := r.model.(messageBaseLookuper); ok && redefines {
-			if sym := bases.MessageGeneralEvent(owner, featureName); sym != nil {
+			if sym := bases.MessageGeneralEvent(owner, nil, featureName); sym != nil {
 				r.recordRedefined(qn, sym, r.Leave())
 				return
 			}

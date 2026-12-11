@@ -1564,6 +1564,123 @@ func (d *decoder) statedMessageEvent(term rdf.Term) (message rdf.Term, name stri
 // `to` event: a message's event redefining nothing is named by the one at its place (resolve.resolveRedefinition).
 var libraryMessageEventNames = [...]string{"sourceEvent", "targetEvent"}
 
+// messageReadsEvent reports whether the library name of place, written as a redefinition target in the
+// message, reads back to event, an unnamed event of one of its generals: the generals are read in the order
+// stated, each followed down before the next (semantics.MessageGeneralEvent), and the first to offer the
+// name decides. A general that may offer another feature by the name is not known to read back to event.
+func (d *decoder) messageReadsEvent(message *element, event rdf.Term, place int) (bool, error) {
+	if message == nil || message.metaclass != usageMetaclass[ast.UsageFlow] {
+		return false, nil
+	}
+	name := libraryMessageEventNames[place]
+	_, eventOwner := d.ownership(event)
+	decided := false
+	for _, general := range d.messageGeneralElements(message) {
+		chain := append([]*element{general}, d.messageGeneralChain(general)...)
+		var offered rdf.Term
+		named := false
+		for _, in := range chain {
+			ends, err := d.messageEnds(in)
+			if err != nil {
+				return false, err
+			}
+			if d.messageOffersName(in, ends, chain, place, name) {
+				named = true
+			}
+			if offered.Value == "" && place < len(ends) {
+				if stated, _ := d.graph.Lexical(ends[place], rdf.SysML+pName); stated == "" {
+					offered = ends[place]
+				}
+			}
+		}
+		reaches := slices.ContainsFunc(chain, func(in *element) bool { return in.iri == eventOwner.Value })
+		switch {
+		case !decided && named:
+			return false, nil
+		case !decided && offered.Value != "":
+			if offered != event {
+				return false, nil
+			}
+			decided = true
+		case decided && reaches && (named || (offered.Value != "" && offered != event)):
+			// A later general's event may redefine the one decided on, which then reads in its place.
+			return false, nil
+		}
+	}
+	return decided, nil
+}
+
+// messageOffersName reports whether the message in may pass on a feature named name that nothing in chain is
+// stated to redefine: a redefinition the graph states, or a `from` or `to` event of the same name at place,
+// which is named by redefining it.
+func (d *decoder) messageOffersName(in *element, ends []rdf.Term, chain []*element, place int, name string) bool {
+	features := slices.Clone(ends)
+	for _, child := range in.children {
+		features = append(features, rdf.IRI(child.iri))
+	}
+	for _, feature := range features {
+		stated, _ := d.graph.Lexical(feature, rdf.SysML+pName)
+		if declared, ok := d.graph.Lexical(feature, rdf.SysML+pDeclaredName); ok {
+			stated = declared
+		}
+		if stated != name {
+			continue
+		}
+		redefined := false
+		for _, other := range chain {
+			if other == in {
+				continue
+			}
+			otherEnds, err := d.messageEnds(other)
+			if err == nil && place < len(otherEnds) && slices.Index(ends, feature) == place {
+				if otherName, _ := d.graph.Lexical(otherEnds[place], rdf.SysML+pName); otherName == name {
+					redefined = true
+				}
+			}
+			for _, child := range other.children {
+				if slices.Contains(d.graph.Objects(rdf.IRI(child.iri), rdf.SysML+relationshipProperty[ast.RelRedefines]), feature) {
+					redefined = true
+				}
+			}
+		}
+		if !redefined {
+			return true
+		}
+	}
+	return false
+}
+
+// messageGeneralElements are the flows and messages of the graph the message el is stated to subset, in order.
+func (d *decoder) messageGeneralElements(el *element) []*element {
+	var out []*element
+	for _, term := range d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+relationshipProperty[ast.RelSubsets]) {
+		if !term.IsIRI() {
+			continue
+		}
+		if general, ok := d.byIRI[term.Value]; ok && general.metaclass == usageMetaclass[ast.UsageFlow] && !slices.Contains(out, general) {
+			out = append(out, general)
+		}
+	}
+	return out
+}
+
+// messageGeneralChain is every flow or message of the graph el subsets, each general followed down before the next.
+func (d *decoder) messageGeneralChain(el *element) []*element {
+	var out []*element
+	var follow func(*element)
+	follow = func(from *element) {
+		for _, general := range d.messageGeneralElements(from) {
+			if general == el || slices.Contains(out, general) {
+				continue
+			}
+			out = append(out, general)
+			follow(general)
+		}
+	}
+	follow(el)
+	return out
+}
+
 // chainFeatureTerm reports whether term is a chain feature of the graph: an
 // unnamed Feature stating chainingFeature links or owning FeatureChainings.
 func (d *decoder) chainFeatureTerm(term rdf.Term) (bool, error) {
@@ -5367,13 +5484,24 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			if i := slices.Index(ends, term); i >= 0 && i < len(libraryMessageEventNames) {
-				return libraryMessageEventNames[i], nil
+			i := slices.Index(ends, term)
+			if i < 0 || i >= len(libraryMessageEventNames) {
+				return "", &UnsupportedError{
+					What: fmt.Sprintf("the reference <%s>", term.Value),
+					Note: "the message event it names has no name and no place among its message's events to be named by",
+				}
 			}
-			return "", &UnsupportedError{
-				What: fmt.Sprintf("the reference <%s>", term.Value),
-				Note: "the message event it names has no name and no place among its message's events to be named by",
+			reads, err := d.messageReadsEvent(el.owner, term, i)
+			if err != nil {
+				return "", err
 			}
+			if !reads {
+				return "", &UnsupportedError{
+					What: fmt.Sprintf("the reference <%s>", term.Value),
+					Note: fmt.Sprintf("the message event it names has no name, and `%s` written where <%s> is declared is not known to read back to it: another general may offer that name first", libraryMessageEventNames[i], el.iri),
+				}
+			}
+			return libraryMessageEventNames[i], nil
 		}
 		spelled := d.spelledName(owner)
 		written := d.unshadowedName(spelled, referenceScope(spelled, owner.qname, el.qname, el.scope))

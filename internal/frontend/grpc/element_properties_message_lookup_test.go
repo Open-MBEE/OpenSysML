@@ -137,3 +137,49 @@ func TestElementPropertiesAMessageClauseNamesAGeneralsEventByQualifiedName(t *te
 		}
 	}
 }
+
+// With two generals a clause naming the library event reaches the event of the first general, in the order
+// written, whose chain states one, each general followed down before the next (KerML 8.2.3.5.4), as the
+// pilot does: not the named event of a later general, nor the nearest event breadth-first.
+func TestElementPropertiesAMessageClauseReadsItsGeneralsInTheOrderWritten(t *testing.T) {
+	r := parseForElementProperties(t, `package V {
+		item def Sig;
+		part def Sys {
+			part a; part b; part c;
+			message base of Sig from a to b;
+			message sb :> base from b to a;
+			message sb2 :> sb { in event occurrence e :>> targetEvent; }
+			message sb3 :> sb2 { in event occurrence f :>> targetEvent; }
+			message sb5 :> sb3 from a to b;
+			message tb :> base from c to a;
+			message tb2 :> tb { in event occurrence e :>> targetEvent; }
+			message tb3 :> tb2 { in event occurrence f :>> targetEvent; }
+			message tb5 :> tb3 from a to c;
+			message k4 :> tb5, base { in event occurrence g :>> targetEvent; }
+			message k6 :> tb5, sb { in event occurrence g :>> targetEvent; }
+			message n5 :> sb5;
+			message k7 :> n5, tb5 { in event occurrence g :>> targetEvent; }
+			message k1 :> sb5, tb5 { in event occurrence g :>> targetEvent; }
+			message k2 :> tb5, sb5 { in event occurrence g :>> targetEvent; }
+		}
+	}`)
+	r.implied = true
+	for id, want := range map[string][]string{
+		"V__Sys__k4__g": {"V__Sys__base_pend0", "V__Sys__tb5_pend0", "V__Sys__tb5_pend1"},
+		"V__Sys__k6__g": {"V__Sys__sb_pend0", "V__Sys__tb5_pend0", "V__Sys__tb5_pend1"},
+		"V__Sys__k7__g": {"V__Sys__sb5_pend0", "V__Sys__sb5_pend1", "V__Sys__tb5_pend0"},
+		"V__Sys__k1__g": {"V__Sys__sb5_pend0", "V__Sys__sb5_pend1", "V__Sys__tb5_pend0"},
+		"V__Sys__k2__g": {"V__Sys__sb5_pend0", "V__Sys__tb5_pend0", "V__Sys__tb5_pend1"},
+	} {
+		var got []string
+		for _, redefinition := range r.property(id, "ownedRedefinition").Values {
+			for _, feature := range r.property(redefinition.GetElement().GetId(), "redefinedFeature").Values {
+				got = append(got, feature.GetElement().GetId())
+			}
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s redefines %v, want %v", id, got, want)
+		}
+	}
+}

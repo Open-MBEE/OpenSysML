@@ -1,6 +1,7 @@
 package export
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -244,6 +245,7 @@ var messageLookupModels = map[string]string{
 		message sb9 :> sb5 { in event occurrence g :>> sourceEvent; }
 	}
 }`,
+	"two generals": messageTwoGeneralsModel,
 	"table": `package T {
     item def Sig;
     part def Sys {
@@ -316,6 +318,66 @@ func TestRedefinitionsOfMessageParametersReadBackWithoutSourceText(t *testing.T)
 			}
 			if t.Failed() {
 				t.Logf("notation:\n%s", notation)
+			}
+		})
+	}
+}
+
+// messageTwoGeneralsModel names the library event under two generals whose chains each state an unnamed event.
+const messageTwoGeneralsModel = `package V {
+	item def Sig;
+	part def Sys {
+		part a; part b; part c;
+		message base of Sig from a to b;
+		message sb :> base from b to a;
+		message sb2 :> sb { in event occurrence e :>> targetEvent; }
+		message sb3 :> sb2 { in event occurrence f :>> targetEvent; }
+		message sb5 :> sb3 from a to b;
+		message tb :> base from c to a;
+		message tb2 :> tb { in event occurrence e :>> targetEvent; }
+		message tb3 :> tb2 { in event occurrence f :>> targetEvent; }
+		message tb5 :> tb3 from a to c;
+		message k4 :> tb5, base { in event occurrence g :>> targetEvent; }
+		message k6 :> tb5, sb { in event occurrence g :>> targetEvent; }
+		message n5 :> sb5;
+		message k7 :> n5, tb5 { in event occurrence g :>> targetEvent; }
+		message k1 :> sb5, tb5 { in event occurrence g :>> targetEvent; }
+	}
+}`
+
+// A graph without source text whose redefinition names the unnamed event of a general the library name does
+// not read back to is refused: written as the library name, it would read back as another general's event.
+func TestRedefinitionOfAnUnnamedMessageEventTheLibraryNameDoesNotReachIsRefused(t *testing.T) {
+	for parameter, retarget := range map[string][2]string{
+		"V__Sys__k1__g": {"V__Sys__sb5_pend1", "V__Sys__tb5_pend1"},
+		"V__Sys__k4__g": {"V__Sys__tb5_pend1", "V__Sys__sb5_pend1"},
+		"V__Sys__k7__g": {"V__Sys__sb5_pend1", "V__Sys__tb5_pend1"},
+	} {
+		t.Run(parameter, func(t *testing.T) {
+			graph := graphOfNotation(t, messageTwoGeneralsModel)
+			moved := 0
+			graph.RewriteTriples(func(tr *rdf.Triple) bool {
+				if tr.Predicate.Value == rdf.OpenSysML+xSourceText || tr.Predicate.Value == rdf.OpenSysML+xSourceTail {
+					return false
+				}
+				subject := rdf.LocalName(tr.Subject.Value)
+				if (subject == parameter || subject == parameter+"_rd0") && strings.Contains(tr.Object.Value, retarget[0]) {
+					// The typed triple and its json: annotation alike.
+					tr.Object.Value = strings.ReplaceAll(tr.Object.Value, retarget[0], retarget[1])
+					moved++
+				}
+				return true
+			})
+			if moved == 0 {
+				t.Fatalf("the graph states no redefinition of %s by %s", retarget[0], parameter)
+			}
+			notation, err := ToSysML(graph)
+			var unsupported *UnsupportedError
+			if !errors.As(err, &unsupported) {
+				t.Fatalf("the conversion is not refused (%v):\n%s", err, notation)
+			}
+			if !strings.Contains(err.Error(), retarget[1]) {
+				t.Errorf("the refusal does not name the event: %v", err)
 			}
 		})
 	}
