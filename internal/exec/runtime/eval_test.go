@@ -36,18 +36,27 @@ func parseAndBuildModel(t *testing.T, code string) (*semantics.Model, *resolve.R
 // a model whose imports name library packages.
 func parseAndBuildLibraryModel(t *testing.T, code string) (*semantics.Model, *resolve.Resolver, *symbols.Scope) {
 	t.Helper()
+	model, resolver, rootScope, err := buildLibraryModel(code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return model, resolver, rootScope
+}
+
+// buildLibraryModel is parseAndBuildLibraryModel for a goroutine that is not the test's own, which may not fail it.
+func buildLibraryModel(code string) (*semantics.Model, *resolve.Resolver, *symbols.Scope, error) {
 	root := parser.New(source.New("test.sysml", []byte(code))).ParseFile()
 	idx := libs.NewModelIndex()
 	idx.AddDocument("test.sysml", root)
 	idx.ExpandWildcardImports()
 	rootScope := idx.DocumentRoot("test.sysml")
 	if rootScope == nil {
-		t.Fatal("rootScope nil")
+		return nil, nil, nil, errors.New("rootScope nil")
 	}
 	resolver := resolve.New(idx)
 	model := semantics.NewModel(resolver)
 	model.SetArgumentTyper(passes.NewArgumentTyper(resolver, model))
-	return model, resolver, rootScope
+	return model, resolver, rootScope, nil
 }
 
 func resolveSymbol(t *testing.T, rootScope *symbols.Scope, name string) *symbols.Symbol {

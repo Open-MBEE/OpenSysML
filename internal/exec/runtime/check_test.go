@@ -150,6 +150,7 @@ func TestCheckJoinWaitsForSlowestBranch(t *testing.T) {
 }
 
 func TestCheckConcurrentRepeatedArrivalsCompleteAsOneOutcome(t *testing.T) {
+	t.Parallel()
 	src, err := os.ReadFile(filepath.Join("testdata", "conformance", "action_step_multiplicity_concurrent_arrivals.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -369,6 +370,7 @@ func replayWitness(t *testing.T, m *exploreModel, start Starter, w Witness, clai
 // as the runtime's does: the witness explore writes for the model whose step 3 is
 // retried re-runs to the trace and value it claims, the kept move taken at the retry.
 func TestCheckReplayFollowsAnOrderDrawnAfterTheClockRetriesAStep(t *testing.T) {
+	t.Parallel()
 	m, _ := clockRetriedModel(t)
 	start := starterOf(m.action(t, "wake"))
 	choices, err := ParseChoices("step 3: 2@performed first of 2@performed, 3@direct\nstep 4: 2@writeOne first of 2@writeOne, 3@direct\n")
@@ -501,6 +503,7 @@ func TestCheckReplayStopsWhenCancelled(t *testing.T) {
 // performer's own behaviors run before the action starts, and their choice points
 // come first. Each divergent value replays, so `this.<name>` is witnessed.
 func TestCheckWitnessesAPerformedActionThroughItsPerformer(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		part def Tank {
@@ -544,6 +547,7 @@ func TestCheckWitnessesAPerformedActionThroughItsPerformer(t *testing.T) {
 // A name given to Diverge selects one namespace: `level` the action's own
 // attribute, `this.level` the performer's, though both are spelled level.
 func TestCheckDivergeNamesTellTheActionsFeaturesFromThePerformers(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		part def Tank {
@@ -603,6 +607,7 @@ func TestCheckDivergeNamesTellTheActionsFeaturesFromThePerformers(t *testing.T) 
 // schedules leaving a selected item differently are two outcomes, though the
 // outcome's own rendering carries the performer's attributes only.
 func TestCheckDivergeTellsOutcomesApartByANonAttributeOfThePerformer(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		part def Tank {
@@ -647,6 +652,7 @@ func TestCheckDivergeTellsOutcomesApartByANonAttributeOfThePerformer(t *testing.
 // schedule reaching a state where it is false is the violation, once, and its
 // witness replays to that state.
 func TestCheckPropertyOfThePerformerIsWitnessed(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		part def Tank {
@@ -803,6 +809,7 @@ func TestCheckReturnsInvalidSubflowAsSetupFailure(t *testing.T) {
 // paused along the way or not. The clock drives it no further and a step of it is
 // the released executor's refusal.
 func TestCheckReleasesItsExecutorHoweverTheSearchEnds(t *testing.T) {
+	t.Parallel()
 	want := map[string]bool{
 		"action_explore_performed_and_accept_due_together": true,
 		"action_fork_branches_write_one_feature":           true,
@@ -876,6 +883,7 @@ func TestCheckReplaysAFailureLeavingNoTrace(t *testing.T) {
 // schedule that brings it a message to route, never a deadlock: the checker
 // reaches the accept's move both before and after the sibling branch's write.
 func TestCheckReportsAnUnresolvedViaPortAsTheRoutingError(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		port def Chan { out attribute v : Integer; }
@@ -1071,6 +1079,7 @@ func TestCheckNamesEachExecutorBudget(t *testing.T) {
 // Parking the last token on the clock is a move like any other: the search
 // settles by advancing the clock to the earliest wait, never by a failure.
 func TestCheckSettlesTimedBranchesOnTheClock(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import SI::*;
 		private import ScalarValues::*;
@@ -1136,6 +1145,7 @@ func TestCheckVisitedStatesCloseALoop(t *testing.T) {
 // states differ afterwards in nothing but which, so both are searched on and
 // the first worker's status is read as 1 on one schedule and 0 on the other.
 func TestCheckTellsSetMembersApartInTheVisitedSet(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		private import Collections::*;
@@ -1196,6 +1206,7 @@ func TestCheckTellsSetMembersApartInTheVisitedSet(t *testing.T) {
 // may or may not set one makes it divergent over the value and `<unset>`, for
 // the action's own and the performer's alike.
 func TestCheckKeepsAnUnsetFeatureInADivergence(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		part def Tank {
@@ -1371,6 +1382,7 @@ func TestCheckRejectsAnUnknownDeepDivergePathWhenNoScheduleCompletes(t *testing.
 // one no performance holds fails an exhaustive check, while a bounded search that
 // stops short of the performance keeps its bounded report.
 func TestCheckKeepsABoundedReportWhenAPathUnderATiedCallIsUnreached(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		package Tags {
@@ -1458,6 +1470,7 @@ func TestCheckSearchesEveryOrderUnderAProperty(t *testing.T) {
 // A sender and its receiver can contend before the other signal is sent.
 // The check and the re-run must classify that due order from the same state.
 func TestCheckReplaysRacingSends(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
     private import ScalarValues::*;
 

@@ -11,6 +11,7 @@ import (
 // TestRuntimeRobustnessActionLocalConnection exercises a connection an action declares over
 // its own parameters: each performance holds a connector of its own, attached to what it binds.
 func TestRuntimeRobustnessActionLocalConnection(t *testing.T) {
+	t.Parallel()
 	t.Run("each_performance_connects_its_arguments", testActionLocalConnectionPerPerformance)
 	t.Run("one_connector_per_performance", testActionLocalConnectionReadTwice)
 	t.Run("inherited_from_the_definition", testActionLocalConnectionInherited)

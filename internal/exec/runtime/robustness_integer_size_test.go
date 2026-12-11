@@ -16,6 +16,7 @@ import (
 // used where it must address something — an index, a range materialized past
 // the element budget — is a typed error naming it.
 func TestRuntimeRobustnessIntegerSize(t *testing.T) {
+	t.Parallel()
 	t.Run("power_beyond_the_size_budget", testPowerBeyondTheSizeBudget)
 	t.Run("product_beyond_a_lowered_size_budget", testProductBeyondALoweredSizeBudget)
 	t.Run("constant_beyond_a_lowered_size_budget", testConstantBeyondALoweredSizeBudget)

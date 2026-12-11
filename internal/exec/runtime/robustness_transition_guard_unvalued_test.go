@@ -13,6 +13,7 @@ import (
 // A transition guard reading a feature with no value is not true (SysML v2 §7.18.2): the
 // machine runs on exactly as under a false guard, while a failing evaluation is still an error.
 func TestRuntimeRobustnessTransitionGuardUnvalued(t *testing.T) {
+	t.Parallel()
 	// controller declares v by decl and guards the transitions of machine on it.
 	controller := func(decl, machine string) string {
 		return `package test {

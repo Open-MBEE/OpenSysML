@@ -163,6 +163,7 @@ func TestToolExecutionWithoutRunnerIsNotRegistered(t *testing.T) {
 // ToolVariable receives, or one in a unit the parameter does not measure is a ToolError
 // of its kind, and the runner's own failure is the performance's.
 func TestToolExecutionRefusesBadAnswers(t *testing.T) {
+	t.Parallel()
 	good := map[string]ToolValue{
 		"a": {Value: toolReal(2), Unit: "m/s**2"},
 		"v": {Value: toolReal(12), Unit: "m/s"},

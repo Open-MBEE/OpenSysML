@@ -11,6 +11,7 @@ import (
 )
 
 func TestRoutingUnchangedByConnectorObjects(t *testing.T) {
+	t.Parallel()
 	const conformanceDir = "testdata/conformance"
 	pattern := regexp.MustCompile(`^(send_|port_|.*_routing|action_port_communication|w7d_send_via_port_to_receiver|binding_)`)
 	entries, err := os.ReadDir(conformanceDir)

@@ -35,6 +35,7 @@ const inlinePerformanceModel = `package test {
 // at a step several flows share: each is a typed refusal naming the move, never a
 // move made against the wrong flow, a silent skip or a hang.
 func TestRuntimeRobustnessReplay(t *testing.T) {
+	t.Parallel()
 	t.Run("inner_order_naming_a_token_of_no_flow", testInnerOrderNamingATokenOfNoFlow)
 	t.Run("inner_order_mixing_two_flows", testInnerOrderMixingTwoFlows)
 	t.Run("witness_ending_before_the_run_does", testWitnessEndingBeforeTheRunDoes)

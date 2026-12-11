@@ -15,6 +15,7 @@ import (
 // TestRuntimeRobustnessCalcInvocation covers calculation invocation: unbound and repeated
 // parameters, arity, recursion, bodies without a result and rejected statements.
 func TestRuntimeRobustnessCalcInvocation(t *testing.T) {
+	t.Parallel()
 	t.Run("calc_unbound_parameter", testCalcUnboundParameter)
 	t.Run("calc_this_default_required_parameter_unbound", testCalcThisDefaultRequiredParameterUnbound)
 	t.Run("calc_calls_an_unimported_extension_function", testCalcCallsAnUnimportedExtensionFunction)

@@ -237,6 +237,7 @@ func TestCollectionResults(t *testing.T) {
 // TestCollectionScalarResults pins the operations answering one value, and that
 // the unqualified, qualified and receiver forms of each agree.
 func TestCollectionScalarResults(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		expr string
 		want Value

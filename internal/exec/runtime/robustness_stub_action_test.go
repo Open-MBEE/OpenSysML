@@ -12,6 +12,7 @@ import (
 // nothing — parameters and no body, as a v1 call action naming no behavior
 // migrates to — whose outputs a flow reads after it fires.
 func TestRuntimeRobustnessStubAction(t *testing.T) {
+	t.Parallel()
 	t.Run("optional_output_flows_no_value", testStubActionOptionalOutputFlowsNoValue)
 	t.Run("required_output_never_written", testStubActionRequiredOutputNeverWritten)
 	t.Run("required_target_gets_no_value", testStubActionRequiredTargetGetsNoValue)

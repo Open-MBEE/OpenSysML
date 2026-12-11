@@ -60,6 +60,7 @@ func dispatchOrderRun(t *testing.T, policy SchedulePolicy) (int64, []ChoicePoint
 // earlier armed first by default and under `declared`, a draw under a seed, and
 // the choice is spelt so a witness reads back to it.
 func TestDispatchOrderChoice(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		policy string
 		last   int64

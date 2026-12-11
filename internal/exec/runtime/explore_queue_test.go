@@ -135,6 +135,7 @@ func actionRun(t *testing.T, idx *symbols.Index, path, name string) func(*Contex
 
 // Every conformance case with an admissible set explores the same on eight jobs as on one.
 func TestExploreWithIsExploreOverTheConformanceCorpus(t *testing.T) {
+	t.Parallel()
 	conformanceDir := filepath.Join("testdata", "conformance")
 	knownFailures := loadKnownFailures(t, conformanceDir)
 	entries, err := os.ReadDir(conformanceDir)

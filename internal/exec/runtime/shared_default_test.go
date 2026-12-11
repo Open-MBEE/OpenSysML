@@ -440,6 +440,7 @@ const extentFleetSrc = `package test {
 // A value or verdict decided over the run's extent is the occurrence's own: another
 // occurrence of the shape sees the objects made since, not what the first one counted.
 func TestExtentIsNotSharedBetweenOccurrences(t *testing.T) {
+	t.Parallel()
 	ctx, idx := libraryShapeContext(t, extentFleetSrc)
 	ctx.setSharedDefaults(true)
 	defer ctx.ShareVerdicts()()

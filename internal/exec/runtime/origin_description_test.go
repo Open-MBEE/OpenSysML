@@ -20,6 +20,7 @@ import (
 // TestOriginDescriptions pins what a message calls an action node over every action the
 // conformance fixtures lower: `node <name>` when named, else `the <NodeKind.Word>`.
 func TestOriginDescriptions(t *testing.T) {
+	t.Parallel()
 	conformanceDir := filepath.Join("testdata", "conformance")
 	entries, err := os.ReadDir(conformanceDir)
 	if err != nil {

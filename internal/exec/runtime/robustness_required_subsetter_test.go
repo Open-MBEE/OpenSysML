@@ -12,6 +12,7 @@ import (
 // TestRuntimeRobustnessRequiredSubsetter reads features holding one value with required features
 // subsetting them, as each kind of usage stating one value and stating none, in every read order.
 func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
+	t.Parallel()
 	// Rule: a feature holds what the features subsetting it hold, in every read order: one held to a single value (stated,
 	// inherited from what it subsets, or implicit for an attribute, item, part or port) shares it with them, any other adds theirs to its own.
 	shapes := []struct {

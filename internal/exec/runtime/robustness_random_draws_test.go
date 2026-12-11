@@ -11,6 +11,7 @@ import (
 // TestRuntimeRobustnessRandomDraws covers weighted decisions and random draws: mixed weights,
 // undecidable weights and exhausted draw policies.
 func TestRuntimeRobustnessRandomDraws(t *testing.T) {
+	t.Parallel()
 	t.Run("weighted_decision_whose_weights_do_not_sum_to_one", testWeightedDecisionWhoseWeightsDoNotSumToOne)
 	t.Run("weighted_decision_with_a_weight_outside_zero_to_one", testWeightedDecisionWithAWeightOutsideZeroToOne)
 	t.Run("decision_mixing_weighted_and_unweighted_successions", testDecisionMixingWeightedAndUnweightedSuccessions)

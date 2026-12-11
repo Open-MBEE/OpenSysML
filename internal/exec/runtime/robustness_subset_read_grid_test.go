@@ -1,12 +1,15 @@
 package runtime
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -74,23 +77,25 @@ var (
 
 // subsetGridReading reads the features of `h` in the given order, as model-level expressions of one context,
 // and gives what each read printed, objects named in the order met.
-func subsetGridReading(t *testing.T, src string, names, order []string) string {
-	t.Helper()
+func subsetGridReading(src string, names, order []string) (string, error) {
 	probe := "\npackage probe {\n"
 	for _, name := range order {
 		probe += "\tattribute " + name + "Read = M::h." + name + ";\n"
 	}
-	model, resolver, root := parseAndBuildLibraryModel(t, src+probe+"}")
+	model, resolver, root, err := buildLibraryModel(src + probe + "}")
+	if err != nil {
+		return "", err
+	}
 	pkg, ok := root.LookupLocal("probe")
 	if !ok || pkg == nil || pkg.Scope == nil {
-		t.Fatal("package probe has no scope")
+		return "", errors.New("package probe has no scope")
 	}
 	ctx := NewContext(typedModel(model, resolver), 10000)
 	got := map[string]string{}
 	for _, name := range order {
 		sym, ok := pkg.Scope.LookupLocal(name + "Read")
 		if !ok || sym == nil {
-			t.Fatalf("probe of %s not found", name)
+			return "", fmt.Errorf("probe of %s not found", name)
 		}
 		val, err := newEvalContext(ctx, pkg.Scope).Eval(sym.Decl.(*ast.Usage).Value)
 		switch {
@@ -112,7 +117,34 @@ func subsetGridReading(t *testing.T, src string, names, order []string) string {
 			objects[id] = fmt.Sprintf("object %c", 'A'+len(objects))
 		}
 		return objects[id]
-	})
+	}), nil
+}
+
+// subsetGridCellReading reads one cell in every order of its features: the reading of the first order, and each
+// later order that read otherwise.
+func subsetGridCellReading(cell subsetGridCell) (reading string, disagreements []string, err error) {
+	box := cell.src[strings.Index(cell.src, "part def Box"):]
+	box = box[:strings.Index(box, "} part h")]
+	var names []string
+	for _, match := range subsetGridDeclared.FindAllStringSubmatch(box, -1) {
+		if match[1] != "k" && !slices.Contains(names, match[1]) {
+			names = append(names, match[1])
+		}
+	}
+	for i, order := range readOrders(names) {
+		got, err := subsetGridReading(cell.src, names, order)
+		if err != nil {
+			return "", nil, fmt.Errorf("%s %s read %v: %w", cell.group, cell.form, order, err)
+		}
+		// An undetermined value names the feature left open as the read reached it, `w` or `h.w`.
+		got = strings.ReplaceAll(got, "<undetermined>: h.", "<undetermined>: ")
+		if i == 0 {
+			reading = got
+		} else if got != reading {
+			disagreements = append(disagreements, fmt.Sprintf("%s %s read %v:\n  %s\nread %v:\n  %s", cell.group, cell.form, names, reading, order, got))
+		}
+	}
+	return reading, disagreements, nil
 }
 
 // subsetGridBasis names what a cell's expected reading rests on: the pilot where it evaluates the cell, the
@@ -133,29 +165,40 @@ func subsetGridBasis(cell subsetGridCell) string {
 // reads the same in each order, its stated, bound and referential forms read `w`, `v` and `u` alike, and each
 // reading is the one recorded.
 func TestRuntimeRobustnessSubsetReadGrid(t *testing.T) {
+	t.Parallel()
 	cells := append(subsetGridAttributeCells(), subsetGridFileCells(t)...)
+	// The cells share nothing, so they are read side by side: one cell alone is a model built per order.
+	type cellReading struct {
+		reading       string
+		disagreements []string
+		err           error
+	}
+	readings := make([]cellReading, len(cells))
+	next := make(chan int)
+	var readers sync.WaitGroup
+	for range runtime.GOMAXPROCS(0) {
+		readers.Go(func() {
+			for i := range next {
+				r := &readings[i]
+				r.reading, r.disagreements, r.err = subsetGridCellReading(cells[i])
+			}
+		})
+	}
+	for i := range cells {
+		next <- i
+	}
+	close(next)
+	readers.Wait()
 	var lines []string
 	forms := map[string]map[string]string{}
-	for _, cell := range cells {
-		box := cell.src[strings.Index(cell.src, "part def Box"):]
-		box = box[:strings.Index(box, "} part h")]
-		var names []string
-		for _, match := range subsetGridDeclared.FindAllStringSubmatch(box, -1) {
-			if match[1] != "k" && !slices.Contains(names, match[1]) {
-				names = append(names, match[1])
-			}
+	for i, cell := range cells {
+		if readings[i].err != nil {
+			t.Fatal(readings[i].err)
 		}
-		var reading string
-		for i, order := range readOrders(names) {
-			got := subsetGridReading(t, cell.src, names, order)
-			// An undetermined value names the feature left open as the read reached it, `w` or `h.w`.
-			got = strings.ReplaceAll(got, "<undetermined>: h.", "<undetermined>: ")
-			if i == 0 {
-				reading = got
-			} else if got != reading {
-				t.Errorf("%s %s read %v:\n  %s\nread %v:\n  %s", cell.group, cell.form, names, reading, order, got)
-			}
+		for _, disagreement := range readings[i].disagreements {
+			t.Error(disagreement)
 		}
+		reading := readings[i].reading
 		lines = append(lines, strings.Join([]string{cell.group, cell.form, subsetGridBasis(cell), reading}, "\t"))
 		if cell.form == "plain" {
 			continue

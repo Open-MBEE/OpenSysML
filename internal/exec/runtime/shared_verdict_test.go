@@ -359,6 +359,7 @@ func libraryVerdicts(t *testing.T, src string, on bool) ([]string, int) {
 // An extent reads through every object it may reach, so one enumerated after a
 // verdict was taken counts the parts the taken check never materialized.
 func TestExtentAfterSharedVerdictsCountsEveryOccurrence(t *testing.T) {
+	t.Parallel()
 	const src = `package test {
 		private import SequenceFunctions::size;
 		part def Comp { attribute mass : ScalarValues::Integer = 3; }

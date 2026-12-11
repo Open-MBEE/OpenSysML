@@ -43,6 +43,7 @@ func tickerModel(t *testing.T) *exploreModel {
 // runs to the events budget and says so; with one it is exhaustive up to the
 // horizon, its final the configuration the machine rests in there.
 func TestCheckHorizonBoundsARearmingTimer(t *testing.T) {
+	t.Parallel()
 	m := tickerModel(t)
 	sym := m.state(t, "Ticker")
 	fresh := func() (*Context, error) {
@@ -97,6 +98,7 @@ func TestCheckHorizonBoundsARearmingTimer(t *testing.T) {
 // A property is evaluated at the horizon as at every state: one false only past
 // it holds, one false at it is violated with the schedule reaching it.
 func TestCheckHorizonEvaluatesPropertiesUpToIt(t *testing.T) {
+	t.Parallel()
 	m := tickerModel(t)
 	sym := m.state(t, "Ticker")
 	ticksUnder := func(limit int64) CheckProperty {
@@ -130,6 +132,7 @@ func TestCheckHorizonEvaluatesPropertiesUpToIt(t *testing.T) {
 // An action waiting on the clock past the horizon is final there, not deadlocked;
 // without a horizon its wait comes due and the action completes.
 func TestCheckHorizonLeavesAnActionWaitingPastIt(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `
 		package test {
 			private import SI::*;
@@ -190,6 +193,7 @@ func TestCheckHorizonLeavesAnActionWaitingPastIt(t *testing.T) {
 // A horizon the clock cannot run to — no finite instant, or one behind the clock
 // — is refused before the search, not run to forever.
 func TestCheckRefusesAHorizonTheClockCannotReach(t *testing.T) {
+	t.Parallel()
 	m := tickerModel(t)
 	sym := m.state(t, "Ticker")
 	for name, at := range map[string]float64{"nan": math.NaN(), "inf": math.Inf(1), "behind": -1} {
@@ -228,6 +232,7 @@ func TestCheckRefusesAHorizonTheClockCannotReach(t *testing.T) {
 // waits on the clock past the horizon: the sender the horizon leaves unreached
 // may be what feeds it, as it is here; without a horizon the action completes.
 func TestCheckHorizonLeavesAnAcceptFedPastIt(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `
 		package test {
 			private import SI::*;
@@ -363,6 +368,7 @@ func TestCheckReturnsNoInitialStateAsSetupFailure(t *testing.T) {
 // A caller's deadline stops a search with no end of its own as any other,
 // reporting what it searched by then.
 func TestCheckStopsARearmingTimerOnTheCallerDeadline(t *testing.T) {
+	t.Parallel()
 	m := tickerModel(t)
 	sym := m.state(t, "Ticker")
 	stop, cancel := context.WithCancel(context.Background())

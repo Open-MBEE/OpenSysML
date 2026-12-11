@@ -7,6 +7,7 @@ import (
 )
 
 func TestRuntimeRobustnessChangeTriggerWrites(t *testing.T) {
+	t.Parallel()
 	t.Run("started classifier behavior writes are observed individually", func(t *testing.T) {
 		idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `
 			package test {

@@ -13,6 +13,7 @@ import (
 // TestStateSpaceRobustness exercises the shapes a state-space run refuses: each is
 // a typed error naming the action and the protocol member at fault, never a wrong result.
 func TestStateSpaceRobustness(t *testing.T) {
+	t.Parallel()
 	t.Run("state_that_is_not_a_vector", testStateSpaceStateNotAVector)
 	t.Run("state_without_an_initial_value", testStateSpaceStateWithoutAnInitialValue)
 	t.Run("derivative_left_abstract", testStateSpaceDerivativeLeftAbstract)

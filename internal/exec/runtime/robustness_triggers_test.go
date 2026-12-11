@@ -14,6 +14,7 @@ import (
 // TestRuntimeRobustnessTriggers covers time and change triggers: non-numeric or wrongly
 // dimensioned times, non-boolean change conditions and clock advance.
 func TestRuntimeRobustnessTriggers(t *testing.T) {
+	t.Parallel()
 	t.Run("action_accept_time_waits", testActionAcceptTimeWaits)
 	t.Run("clock_advance", testClockAdvance)
 	t.Run("action_accept_non_boolean_change_trigger", testActionAcceptNonBooleanChangeTrigger)

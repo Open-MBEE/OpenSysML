@@ -145,6 +145,7 @@ func TestEvidenceProbeRefusesAHugeLazyCollection(t *testing.T) {
 // A preview continues the caller's seeded stream: it sees the next draw a regular
 // read would, and leaves the stream where the caller left it.
 func TestEvidenceProbeContinuesTheSeededDrawStream(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, drawingModel)
 	ctx, _ := m.fresh()
 	mustSchedule(t, ctx, mustPolicy(t, "seed:5"))
@@ -287,6 +288,7 @@ func TestProbeEvidenceRollsBackWritesAndObjects(t *testing.T) {
 // A top-level preview starts under the settings a new run would use, not under
 // the last run's scheduler: a seed or draw policy changed after that run counts.
 func TestEvidenceProbeUsesCurrentDrawSettingsAtTopLevel(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, drawingModel)
 	ctx, _ := m.fresh()
 	mustSchedule(t, ctx, mustPolicy(t, "declared"))
@@ -411,6 +413,7 @@ func TestNestedEvidenceProbeRollsBackOnPanic(t *testing.T) {
 // A probe that allocated no identity skips the identity scan on rollback, so a
 // population of reads over held objects stays linear under the runtime lock.
 func TestProbeWithoutAnAllocationDoesNotScanHeldIdentities(t *testing.T) {
+	t.Parallel()
 	src := `package P { part def D { attribute v : Integer = 1; }`
 	for i := 0; i < 3000; i++ {
 		src += fmt.Sprintf(" part p%d : D;", i)
