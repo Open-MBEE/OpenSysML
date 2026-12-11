@@ -31,7 +31,7 @@ func TestActionBodyLowering(t *testing.T) {
 	`)
 
 	sender := nodeNamed(t, graph, "sender")
-	body := graph.Bodies[sender]
+	body := graph.at(sender).body
 	if len(body) != 3 {
 		t.Fatalf("sender lowered to %d statements, want 3: %#v", len(body), body)
 	}
@@ -55,7 +55,7 @@ func TestActionBodyLowering(t *testing.T) {
 	}
 
 	reader := nodeNamed(t, graph, "reader")
-	accept, ok := graph.Accepts[reader]
+	accept, ok := graph.AcceptOf(graph.ids[reader])
 	if !ok {
 		t.Fatal("reader lowered without an accept")
 	}
@@ -63,7 +63,7 @@ func TestActionBodyLowering(t *testing.T) {
 		t.Errorf("reader accept = %+v, want {payload Warning}", accept)
 	}
 
-	if _, ok := graph.Accepts[nodeNamed(t, graph, "sender")]; ok {
+	if _, ok := graph.AcceptOf(graph.ids[nodeNamed(t, graph, "sender")]); ok {
 		t.Error("sender lowered with an accept it does not declare")
 	}
 }
@@ -81,7 +81,7 @@ func TestAcceptKeepsItsQualifiedSignalType(t *testing.T) {
 		}
 	`)
 
-	accept, ok := graph.Accepts[nodeNamed(t, graph, "reader")]
+	accept, ok := graph.AcceptOf(graph.ids[nodeNamed(t, graph, "reader")])
 	if !ok {
 		t.Fatal("reader lowered without an accept")
 	}
@@ -105,7 +105,7 @@ func TestAcceptKeepsTheGlobalQualifier(t *testing.T) {
 		}
 	`)
 
-	accept, ok := graph.Accepts[nodeNamed(t, graph, "reader")]
+	accept, ok := graph.AcceptOf(graph.ids[nodeNamed(t, graph, "reader")])
 	if !ok {
 		t.Fatal("reader lowered without an accept")
 	}
@@ -113,7 +113,7 @@ func TestAcceptKeepsTheGlobalQualifier(t *testing.T) {
 		t.Errorf("accept signal type = %+v, want global Alerts::Warning", accept.SignalType)
 	}
 
-	other, ok := graph.Accepts[nodeNamed(t, graph, "other")]
+	other, ok := graph.AcceptOf(graph.ids[nodeNamed(t, graph, "other")])
 	if !ok {
 		t.Fatal("other lowered without an accept")
 	}
@@ -154,7 +154,7 @@ func TestActionBodyLoopAndConditionalLowering(t *testing.T) {
 		}
 	`)
 
-	body := graph.Bodies[nodeNamed(t, graph, "driver")]
+	body := graph.at(nodeNamed(t, graph, "driver")).body
 	if len(body) != 3 {
 		t.Fatalf("driver lowered to %d statements, want 3: %#v", len(body), body)
 	}
@@ -247,7 +247,7 @@ func TestActionBodyUnexecutableMemberIsLowered(t *testing.T) {
 		}
 	`)
 
-	body := graph.Bodies[nodeNamed(t, graph, "driver")]
+	body := graph.at(nodeNamed(t, graph, "driver")).body
 	loop, ok := body[0].(Loop)
 	if !ok {
 		t.Fatalf("statement 0 = %T, want Loop", body[0])
@@ -280,7 +280,7 @@ func TestAcceptInALoopBodyIsLoweredAsAnAcceptNode(t *testing.T) {
 		}
 	`)
 
-	body := graph.Bodies[nodeNamed(t, graph, "driver")]
+	body := graph.at(nodeNamed(t, graph, "driver")).body
 	loop, ok := body[0].(Loop)
 	if !ok {
 		t.Fatalf("statement 0 = %T, want Loop", body[0])
@@ -292,14 +292,14 @@ func TestAcceptInALoopBodyIsLoweredAsAnAcceptNode(t *testing.T) {
 	if !loop.Body.Stated {
 		t.Fatal("the loop body flow is not stated")
 	}
-	if len(flow.Accepts) != 1 {
-		t.Fatalf("flow has %d accepts, want 1", len(flow.Accepts))
+	if len(flowAccepts(flow)) != 1 {
+		t.Fatalf("flow has %d accepts, want 1", len(flowAccepts(flow)))
 	}
-	for node, accept := range flow.Accepts {
+	for node, accept := range flowAccepts(flow) {
 		if accept.ParamName != "n" {
 			t.Errorf("accept parameter = %q, want n", accept.ParamName)
 		}
-		for _, stmt := range flow.Bodies[node] {
+		for _, stmt := range flow.at(node).body {
 			if _, ok := stmt.(Unsupported); ok {
 				t.Errorf("accept body contains Unsupported: %#v", stmt)
 			}
@@ -333,7 +333,7 @@ func TestActionBodyParameterLowersToItsBlock(t *testing.T) {
 		}
 	`)
 
-	body := graph.Bodies[nodeNamed(t, graph, "driver")]
+	body := graph.at(nodeNamed(t, graph, "driver")).body
 	if len(body) != 3 {
 		t.Fatalf("driver lowered to %d statements, want 3: %#v", len(body), body)
 	}
@@ -401,7 +401,7 @@ func TestActionBodyForLoopTakesShortNamedVariable(t *testing.T) {
 			succession first start then driver;
 		}
 	`)
-	body := graph.Bodies[nodeNamed(t, graph, "driver")]
+	body := graph.at(nodeNamed(t, graph, "driver")).body
 	if len(body) != 1 {
 		t.Fatalf("driver lowered to %d statements, want 1: %#v", len(body), body)
 	}
@@ -458,7 +458,7 @@ func TestActionInterfaceLowering_IgnoresTheBody(t *testing.T) {
 		}
 	`)
 	flow, err := ToActionGraph(usage, nil)
-	if err != nil || len(flow.Nodes) != 1 {
+	if err != nil || len(flow.decls()) != 1 {
 		t.Fatalf("ToActionGraph = %v, %v; want the assignment as the flow's one node", flow, err)
 	}
 	graph, err := ToActionInterface(usage, nil)
@@ -468,14 +468,14 @@ func TestActionInterfaceLowering_IgnoresTheBody(t *testing.T) {
 	if len(graph.Attributes) != 2 || graph.Attributes[0].Name != "x" || graph.Attributes[1].Name != "y" {
 		t.Errorf("attributes = %#v, want x and y", graph.Attributes)
 	}
-	if len(graph.Nodes) != 0 || graph.Initial != nil || len(graph.Bodies) != 0 {
-		t.Errorf("interface carries a flow: nodes %v, initial %v, bodies %v", graph.Nodes, graph.Initial, graph.Bodies)
+	if len(graph.decls()) != 0 || graph.DeclOf(graph.initial) != nil || len(flowBodies(graph)) != 0 {
+		t.Errorf("interface carries a flow: nodes %v, initial %v, bodies %v", graph.decls(), graph.DeclOf(graph.initial), flowBodies(graph))
 	}
 }
 
 func nodeNamed(t *testing.T, graph *ActionGraph, name string) ast.Node {
 	t.Helper()
-	for _, node := range graph.Nodes {
+	for _, node := range graph.decls() {
 		if usage, ok := node.(*ast.Usage); ok && usage.Ident.Name == name {
 			return node
 		}

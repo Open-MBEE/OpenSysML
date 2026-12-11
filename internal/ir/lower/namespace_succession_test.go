@@ -71,10 +71,10 @@ func TestNamespaceSuccessionHasNoTokenFlowOrNeighborGraphAttachment(t *testing.T
 	if err != nil {
 		t.Fatalf("ToActionGraph(neighbor): %v", err)
 	}
-	if len(graph.Nodes) != 2 {
-		t.Fatalf("neighbor graph has %d nodes, want only its start and finish nodes", len(graph.Nodes))
+	if len(graph.decls()) != 2 {
+		t.Fatalf("neighbor graph has %d nodes, want only its start and finish nodes", len(graph.decls()))
 	}
-	for source, edges := range graph.Edges {
+	for source, edges := range flowEdges(graph) {
 		for _, edge := range edges {
 			if edge.Decl == succession {
 				t.Fatalf("namespace succession was attached to neighbor graph from %T to %T", source, edge.Target)

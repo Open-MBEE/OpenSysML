@@ -50,7 +50,7 @@ func TestProbability_ReadOnEverySuccessionForm(t *testing.T) {
 		t.Fatalf("ToActionGraphWith: %v", err)
 	}
 	d := namedActionNode(t, graph, "d")
-	edges := graph.Edges[d]
+	edges := graph.at(d).edges
 	if len(edges) != 3 {
 		t.Fatalf("decision has %d edges, want 3", len(edges))
 	}
@@ -76,7 +76,7 @@ func TestProbability_ArithmeticOverLiteralsIsAConstantWeight(t *testing.T) {
 		t.Fatalf("ToActionGraphWith: %v", err)
 	}
 	for i, want := range []float64{0.7, 0.3} {
-		got, ok := graph.Edges[namedActionNode(t, graph, "d")][i].Probability.Constant()
+		got, ok := graph.at(namedActionNode(t, graph, "d")).edges[i].Probability.Constant()
 		if !ok || math.Abs(got-want) > ProbabilityTolerance {
 			t.Errorf("edge %d weight = %v, %v; want the arithmetic folded to %v", i, got, ok, want)
 		}
@@ -94,7 +94,7 @@ func TestProbability_NonConstantWeightIsKeptAsExpression(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToActionGraphWith: %v", err)
 	}
-	edges := graph.Edges[namedActionNode(t, graph, "d")]
+	edges := graph.at(namedActionNode(t, graph, "d")).edges
 	if _, ok := edges[0].Probability.Constant(); ok {
 		t.Error("a weight naming a feature was folded to a constant")
 	}
@@ -112,7 +112,7 @@ func TestProbability_WithoutResolverReadsNone(t *testing.T) {
 			action fast; action slow;
 		}
 	`)
-	for _, edge := range graph.Edges[namedActionNode(t, graph, "d")] {
+	for _, edge := range graph.at(namedActionNode(t, graph, "d")).edges {
 		if edge.Probability != nil {
 			t.Fatal("a lowering with no resolver read a Probability annotation")
 		}

@@ -23,7 +23,7 @@ func TestAssignChainedTargetLowering(t *testing.T) {
 		}
 	`)
 
-	body := graph.Bodies[nodeNamed(t, graph, "write")]
+	body := graph.at(nodeNamed(t, graph, "write")).body
 	if len(body) != 3 {
 		t.Fatalf("write lowered to %d statements, want 3: %#v", len(body), body)
 	}
@@ -95,7 +95,7 @@ func TestAssignQualifiedTargetRemainsUnsupported(t *testing.T) {
 		}
 	`)
 
-	body := graph.Bodies[nodeNamed(t, graph, "write")]
+	body := graph.at(nodeNamed(t, graph, "write")).body
 	if len(body) != 1 {
 		t.Fatalf("write lowered to %d statements, want 1: %#v", len(body), body)
 	}
