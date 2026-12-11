@@ -665,3 +665,57 @@ func TestElementPropertiesAMessageParameterReplacesEveryParameterItRedefines(t *
 		}
 	}
 }
+
+// A message's parameter that restates what a later parameter of its general redefines keeps that one from
+// being inherited, so a `to` event below has nothing to redefine, yet a clause may still name it; a parameter
+// the message's own redefines by position cannot be named.
+func TestElementPropertiesAMessageNamesTheParameterItsGeneralDoesNotInherit(t *testing.T) {
+	r := parseForElementProperties(t, `package W {
+		item def Sig;
+		part def Sys {
+			part a; part b;
+			message one2 of Sig { in event occurrence x; in event occurrence x2; }
+			message two2 :> one2 { in event occurrence y :>> targetEvent; }
+			message three2 :> two2 from a to b;
+			message four2 :> two2 { in event occurrence z :>> x2; }
+			message six2 :> two2 { in event occurrence z :>> one2::x2; }
+			message seven :> two2;
+			message eight :> seven from a to b;
+		}
+	}`)
+	r.implied = true
+	for id, want := range map[string][]string{
+		"W__Sys__two2__y":      {"Flows::Message::targetEvent", "W::Sys::one2::x"},
+		"W__Sys__three2_pend0": {"W::Sys::two2::y"},
+		"W__Sys__three2_pend1": nil,
+		"W__Sys__four2__z":     {"W::Sys::one2::x2", "W::Sys::two2::y"},
+		"W__Sys__six2__z":      {"W::Sys::one2::x2", "W::Sys::two2::y"},
+		"W__Sys__eight_pend0":  {"W::Sys::two2::y"},
+		"W__Sys__eight_pend1":  nil,
+	} {
+		if got := impliedRedefinedFeatures(r, id); !slices.Equal(got, want) {
+			t.Errorf("%s redefines %v, want %v", id, got, want)
+		}
+	}
+	srv := mustNewService(t, 10)
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: `package W {
+	item def Sig;
+	part def Sys {
+		message one2 of Sig { in event occurrence x; in event occurrence x2; }
+		message two2 :> one2 { in event occurrence y :>> targetEvent; }
+		message five2 :> two2 { in event occurrence z :>> x; }
+	}
+}`}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var unresolved []string
+	for _, d := range parsed.GetDiagnostics() {
+		if d.GetSeverity() == "error" && strings.Contains(d.GetMessage(), "unresolved reference: x ") {
+			unresolved = append(unresolved, d.GetMessage())
+		}
+	}
+	if len(unresolved) != 1 {
+		t.Errorf("unresolved references %v, want the one to x in five2", unresolved)
+	}
+}

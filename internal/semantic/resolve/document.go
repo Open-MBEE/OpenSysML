@@ -1342,6 +1342,10 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 					return
 				}
 			}
+			if sym := bases.MessageGeneralParameter(owner, featureName); sym != nil {
+				r.recordRedefined(qn, sym, r.Leave())
+				return
+			}
 		}
 	} else {
 		// The first segment is looked up as a single name is; the tail walks

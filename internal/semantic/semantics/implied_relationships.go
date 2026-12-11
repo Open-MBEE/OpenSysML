@@ -150,6 +150,41 @@ func (m *Model) MessageKindBases(sym *symbols.Symbol) []*symbols.Symbol {
 	return m.KindBases(sym)
 }
 
+// MessageGeneralParameter is the parameter named name that a general of the flow or message usage sym declares
+// and no parameter of its generals redefines, though one restating the same feature keeps sym from inheriting
+// it: the pilot still resolves a redefinition target there.
+func (m *Model) MessageGeneralParameter(sym *symbols.Symbol, name string) *symbols.Symbol {
+	if len(m.MessageKindBases(sym)) == 0 {
+		return nil
+	}
+	var generals []*symbols.Symbol
+	pending := m.messageGenerals(sym)
+	for i := 0; i < len(pending); i++ {
+		general := pending[i]
+		if slices.Contains(generals, general) || general == sym {
+			continue
+		}
+		generals = append(generals, general)
+		pending = append(pending, m.messageGenerals(general)...)
+	}
+	for _, general := range generals {
+		for _, parameter := range messageOwnedParameters(general) {
+			if parameter.Name != name {
+				continue
+			}
+			redefined := slices.ContainsFunc(generals, func(other *symbols.Symbol) bool {
+				return slices.ContainsFunc(messageOwnedParameters(other), func(p *symbols.Symbol) bool {
+					return p != parameter && m.redefinitionReach(p)[parameter]
+				})
+			})
+			if !redefined {
+				return parameter
+			}
+		}
+	}
+	return nil
+}
+
 // messageGenerals are the direct generals of the flow or message sym whose parameters its own redefine and
 // inherit: the ones it declares, and those its kind and position imply that no other makes redundant, so
 // `message m : F` of a flow definition F has both F and Flows::messages.
@@ -243,21 +278,27 @@ func messageOwnedParameters(sym *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
-// claimedMessageParameters are the parameters of a general that the owned ones take the place of, which are
-// then not inherited: each one an owned parameter restates and the one at its own position with its direction.
-func (m *Model) claimedMessageParameters(owned, general []*symbols.Symbol) []*symbols.Symbol {
-	var claimed []*symbols.Symbol
+// restatedMessageParameters are the features the owned parameters of a flow or message redefine directly: by
+// clause, and at their own position with their direction in each list of a general's parameters.
+func (m *Model) restatedMessageParameters(owned []*symbols.Symbol, generals [][]*symbols.Symbol) []*symbols.Symbol {
+	var restated []*symbols.Symbol
 	for i, p := range owned {
-		for _, g := range general {
-			if m.redefines(p, g) {
-				claimed = append(claimed, g)
+		restated = append(restated, m.RedefinedFeatures(p)...)
+		for _, general := range generals {
+			if i < len(general) && messageParameterDirection(p) == messageParameterDirection(general[i]) {
+				restated = append(restated, general[i])
 			}
 		}
-		if i < len(general) && messageParameterDirection(p) == messageParameterDirection(general[i]) {
-			claimed = append(claimed, general[i])
-		}
 	}
-	return claimed
+	return restated
+}
+
+// claimedMessageParameter reports whether the owned parameters take the place of a general's parameter, which
+// is then not inherited: one of them redefines it, or it and one of them redefine the same feature directly.
+func (m *Model) claimedMessageParameter(owned, restated []*symbols.Symbol, parameter *symbols.Symbol) bool {
+	return slices.Contains(restated, parameter) ||
+		slices.ContainsFunc(owned, func(p *symbols.Symbol) bool { return m.redefines(p, parameter) }) ||
+		slices.ContainsFunc(restated, func(r *symbols.Symbol) bool { return m.redefines(parameter, r) })
 }
 
 // messageParameterDirection is the direction of a parameter of a flow or message: in for an event its
@@ -299,11 +340,14 @@ func (m *Model) messageParameters(sym *symbols.Symbol) []*symbols.Symbol {
 
 	owned := messageOwnedParameters(sym)
 	out := slices.Clone(owned)
+	var generals [][]*symbols.Symbol
 	for _, general := range m.messageGenerals(sym) {
-		parameters := m.messageParameters(general)
-		claimed := m.claimedMessageParameters(owned, parameters)
+		generals = append(generals, m.messageParameters(general))
+	}
+	restated := m.restatedMessageParameters(owned, generals)
+	for _, parameters := range generals {
 		for _, parameter := range parameters {
-			if parameter.Visibility == ast.VisibilityPrivate || slices.Contains(claimed, parameter) || slices.Contains(out, parameter) || slices.ContainsFunc(out, func(p *symbols.Symbol) bool { return m.redefines(p, parameter) }) {
+			if parameter.Visibility == ast.VisibilityPrivate || m.claimedMessageParameter(owned, restated, parameter) || slices.Contains(out, parameter) || slices.ContainsFunc(out, func(p *symbols.Symbol) bool { return m.redefines(p, parameter) }) {
 				continue
 			}
 			if i := slices.IndexFunc(out[len(owned):], func(p *symbols.Symbol) bool { return m.redefines(parameter, p) }); i >= 0 {
