@@ -563,3 +563,100 @@ func TestSymbolAFlowParameterRedefiningByPositionMasksAndTakesTheType(t *testing
 		t.Errorf("FU::u type %v, want K::Occ", got)
 	}
 }
+
+// A message usage names `sourceEvent` in a redefinition even where the event its general declares in its body
+// has taken that parameter's place, reading it from the library message; a flow definition, an occurrence
+// and a qualified name of the general do not.
+func TestParseAMessageNamesTheLibraryEventItsGeneralsBodyEventReplaced(t *testing.T) {
+	srv := mustNewService(t, 10)
+	unresolved := func(content string) []string {
+		t.Helper()
+		parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: content}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var lines []string
+		for _, d := range parsed.GetDiagnostics() {
+			if d.GetSeverity() != "error" {
+				continue
+			}
+			if !strings.Contains(d.GetMessage(), "unresolved reference") {
+				t.Errorf("unexpected diagnostic: %s", d.GetMessage())
+			}
+			lines = append(lines, d.GetMessage())
+		}
+		return lines
+	}
+	r := parseForElementProperties(t, `package U {
+		item def Sig;
+		part def Sys {
+			part a; part b;
+			message rtgt of Sig { in event occurrence tgt :>> targetEvent; }
+			message rtgt2 :> rtgt { in event occurrence s2 :>> sourceEvent; }
+			message one of Sig { in event occurrence x; }
+			message two :> one { in event occurrence y :>> sourceEvent; }
+			message four :> two { in event occurrence w :>> sourceEvent; }
+			message base of Sig from a to b;
+			message rb :> base { in event occurrence te :>> targetEvent; }
+			message rb2 :> rb { in event occurrence q :>> sourceEvent; }
+		}
+		flow def FE :> Flows::Message { in event occurrence s; }
+		message m1 : FE { in event occurrence t :>> sourceEvent; }
+		flow f1 : FE { in event occurrence t :>> sourceEvent; }
+	}`)
+	r.implied = true
+	for id, want := range map[string][]string{
+		"U__Sys__rtgt2__s2": {"Flows::Message::sourceEvent", "U::Sys::rtgt::tgt"},
+		"U__Sys__two__y":    {"Flows::Message::sourceEvent", "U::Sys::one::x"},
+		"U__Sys__four__w":   {"Flows::Message::sourceEvent", "U::Sys::two::y"},
+		"U__Sys__rb2__q":    {"Flows::Message::sourceEvent", "U::Sys::rb::te"},
+		"U__m1__t":          {"Flows::Message::sourceEvent", "U::FE::s"},
+		"U__f1__t":          {"Flows::Message::sourceEvent", "U::FE::s"},
+	} {
+		if got := impliedRedefinedFeatures(r, id); !slices.Equal(got, want) {
+			t.Errorf("%s redefines %v, want %v", id, got, want)
+		}
+	}
+	got := unresolved(`package U {
+	item def Sig;
+	part def Sys {
+		message one of Sig { in event occurrence x; }
+		message eight :> one { in event occurrence v :>> one::sourceEvent; }
+		occurrence o1 :> one { ref r1 :>> sourceEvent; }
+	}
+	flow def FE :> Flows::Message { in event occurrence s; }
+	flow def FE2 :> FE { in event occurrence t :>> sourceEvent; }
+}`)
+	if len(got) != 3 {
+		t.Errorf("unresolved references %v, want one in each of eight, o1 and FE2", got)
+	}
+}
+
+// A general's parameter that redefines two parameters an earlier general lent takes the place of both, so the
+// order a message states its generals in does not change what its specializations redefine.
+func TestElementPropertiesAMessageParameterReplacesEveryParameterItRedefines(t *testing.T) {
+	r := parseForElementProperties(t, `package K {
+		item def Sig;
+		part def Sys {
+			part a; part b; part c;
+			message s1 of Sig from a to b;
+			message s2 of Sig from a to b;
+			message d4 :> s1, s2 { in event occurrence e :>> s1::targetEvent; }
+			message n1 :> s1, d4;
+			message n2 :> d4, s1;
+			message c1 :> n1 from b to c;
+			message c2 :> n2 from b to c;
+		}
+	}`)
+	r.implied = true
+	for id, want := range map[string]string{
+		"K__Sys__c1_pend0": "K::Sys::d4::e",
+		"K__Sys__c1_pend1": "K::Sys::s2::targetEvent",
+		"K__Sys__c2_pend0": "K::Sys::d4::e",
+		"K__Sys__c2_pend1": "K::Sys::s2::targetEvent",
+	} {
+		if got := impliedRedefinedFeatures(r, id); !slices.Equal(got, []string{want}) {
+			t.Errorf("%s redefines %v, want %s", id, got, want)
+		}
+	}
+}

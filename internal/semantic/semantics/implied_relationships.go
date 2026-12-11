@@ -138,6 +138,18 @@ func flowKind(sym *symbols.Symbol) bool {
 	return false
 }
 
+// MessageKindBases are the library definitions a flow or message usage is typed by through its kind, whatever
+// it declares: the pilot resolves a redefinition target its generals no longer pass on there.
+func (m *Model) MessageKindBases(sym *symbols.Symbol) []*symbols.Symbol {
+	if sym == nil {
+		return nil
+	}
+	if kind, ok := sym.UsageKind(); !ok || kind != ast.UsageFlow {
+		return nil
+	}
+	return m.KindBases(sym)
+}
+
 // messageGenerals are the direct generals of the flow or message sym whose parameters its own redefine and
 // inherit: the ones it declares, and those its kind and position imply that no other makes redundant, so
 // `message m : F` of a flow definition F has both F and Flows::messages.
@@ -296,6 +308,9 @@ func (m *Model) messageParameters(sym *symbols.Symbol) []*symbols.Symbol {
 			}
 			if i := slices.IndexFunc(out[len(owned):], func(p *symbols.Symbol) bool { return m.redefines(parameter, p) }); i >= 0 {
 				out[len(owned)+i] = parameter
+				out = slices.DeleteFunc(out, func(p *symbols.Symbol) bool {
+					return p != parameter && m.redefines(parameter, p)
+				})
 				continue
 			}
 			out = append(out, parameter)

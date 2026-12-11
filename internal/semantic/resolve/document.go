@@ -1334,6 +1334,15 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 			r.recordRedefined(qn, sym, r.Leave())
 			return
 		}
+		// A message reads a name its generals no longer pass on from the library message its kind implies.
+		if bases, ok := r.model.(messageBaseLookuper); ok && redefines {
+			for _, base := range bases.MessageKindBases(owner) {
+				if sym, ok := r.featureOf(base, featureName, walk); ok {
+					r.recordRedefined(qn, sym, r.Leave())
+					return
+				}
+			}
+		}
 	} else {
 		// The first segment is looked up as a single name is; the tail walks
 		// the members of what it named (KerML 8.2.3.5.2).
