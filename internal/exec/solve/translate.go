@@ -808,7 +808,7 @@ func (t *translator) condition(cond runtime.Condition) (*Term, error) {
 	if cond.Body && !requirementSubject(t.subject) {
 		// A body judged whole inside a constraint is what it requires, its assumptions binding
 		// no result there, as the evaluator reads it.
-		var required []runtime.Condition
+		required := []runtime.Condition{}
 		for _, sub := range cond.Group {
 			if sub.Required {
 				required = append(required, sub)
