@@ -234,6 +234,17 @@ func TestNamingConventionOffersNoInvalidRename(t *testing.T) {
 	}
 }
 
+// A word that only KerML reserves is a plain name in SysML, and is renamed.
+func TestCodeActionRenamesTheOtherLanguagesKeyword(t *testing.T) {
+	s, ws := hygieneServer(t, passes.CodeNamingConvention)
+	name := uri.File("/tmp/hygiene_other_keyword.sysml").FsPath()
+	ws.Open(name, []byte("package P {\n    part def type;\n}\n"), 1)
+	acts := fixesOf(t, s, name)
+	if len(acts) != 1 || acts[0].Title != "Rename 'type' to 'Type'" {
+		t.Errorf("actions = %+v, want the rename of type", acts)
+	}
+}
+
 // titlesOf lists the titles of acts, sorted.
 func titlesOf(acts []protocol.CodeAction) []string {
 	var out []string
