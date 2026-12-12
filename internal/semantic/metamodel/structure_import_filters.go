@@ -235,6 +235,10 @@ func (e *Evaluator) structureFilterImported(namespace Element, entries []importe
 // structureIncludeAsMember is Package::includeAsMember (KerML 8.3.4.13.4) and
 // ViewUsage::includeAsExposed (SysML 8.3.26.11): every condition holds for element given its metadata.
 func (e *Evaluator) structureIncludeAsMember(element Element, conditions []Element) (bool, bool) {
+	// With no condition, nothing reads the metadata, which a library element may not give.
+	if len(conditions) == 0 {
+		return true, true
+	}
 	metadata, ok := e.structureMetadataFeatures(element)
 	if !ok {
 		return false, false

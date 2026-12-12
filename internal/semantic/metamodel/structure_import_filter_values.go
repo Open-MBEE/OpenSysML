@@ -101,7 +101,8 @@ func (e *Evaluator) structureFilterOperator(condition, element Element, metadata
 		return filterValue{}, false
 	}
 	switch operator.String {
-	case "@":
+	case "@", "@@":
+		// `@@T` tests the metadata `@T` tests: its operand is the candidate's metadata (KerML 7.4.9.2).
 		if len(arguments) != 0 {
 			return filterValue{}, false
 		}
