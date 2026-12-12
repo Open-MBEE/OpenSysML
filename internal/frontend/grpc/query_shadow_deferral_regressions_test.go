@@ -19,6 +19,7 @@ const scopedTextFeatureModel = `package Demo {
 }`
 
 func TestOSLCScopedTextFeatureRejectsOrderingOperand(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: scopedTextFeatureModel},
@@ -48,6 +49,7 @@ const declaredShadowedAnnotationsModel = `package Demo {
 }`
 
 func TestOSLCConjunctionOrderDoesNotChangeDeclaredFeatureOperand(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: declaredShadowedAnnotationsModel},
@@ -69,6 +71,7 @@ func TestOSLCConjunctionOrderDoesNotChangeDeclaredFeatureOperand(t *testing.T) {
 // Reversing the terms of an AND cannot change whether a shadowed operand is
 // valid: the shadow is found in the rows the conjunction started with.
 func TestQueryConjunctionOrderDoesNotChangeShadowDeferral(t *testing.T) {
+	t.Parallel()
 	name := primitive(QueryPropName, opEqual, false, "ready")
 	inverseActivity := primitive(QueryPropIsActive, opEqual, true, "ready")
 	var forward, backward []string

@@ -23,6 +23,7 @@ const libraryDocsModel = `package LibraryDocs {
 // A cached model reads the documentation of standard-library elements from the
 // library files its index was built from, not only from the request's documents.
 func TestRunDocumentQueryReadsLibraryDocumentation(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: libraryDocsModel},

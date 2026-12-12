@@ -46,7 +46,7 @@ func registerImporting(s *mcp.Server, h *Host) {
 			"become DiagramLayout annotations (Layout, Route, Style, Canvas, Note, Picture) in the view's body, and a name retyped in a node, port or edge label becomes a rename of the element, " +
 			"declaration and references alike, applied as apply_model_edit applies its operations. Cells the rendering lacks, cells naming no element, deleted cells, a label edited beyond its name, " +
 			"an invalid or taken name, an emptied note and a picture source no file under the view's directory names are reported, never created, deleted or guessed. " +
-			"With structure set the file authors the model too: a shape labelled `«kind» name` or `kind name` declares that element in the element it is drawn inside, a line between two elements declares a connection " +
+			"With structure set the file authors the model too: a shape labelled `«kind» name` or `kind name`, or a named shape of the OpenSysML draw.io shape library, declares that element in the element it is drawn inside, a line between two elements declares a connection " +
 			"(a transition between states, a succession between actions, or the kind its label states), and an element whose cells were deleted is deleted, never cascading; what the model editor refuses is reported in notices. " +
 			"Answers the planned edits and text changes; writes the files only with apply=true.",
 		Annotations: toolkit.Mutating("Import diagram", false),

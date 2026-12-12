@@ -11,6 +11,7 @@ import (
 )
 
 func TestConvertPreparedModelLifecycle(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 2)
 	defer srv.Close()
 	parse := func(s *Service, revision string) string {

@@ -52,13 +52,13 @@ func (g *StateGraph) internExprs() {
 		}
 	}
 	completion := func(state *ast.StateNode) {
-		if config, ok := g.RunToCompletion[state]; ok {
+		if config, ok := g.draft.RunToCompletion[state]; ok {
 			config.ValueID = g.Exprs.Intern(config.Value, config.ValueScope)
-			g.RunToCompletion[state] = config
+			g.draft.RunToCompletion[state] = config
 		}
 	}
 	entries := func(owner ast.Node) {
-		for _, entry := range g.EntryTransitions[owner] {
+		for _, entry := range g.entriesIn(owner) {
 			entry.GuardID = g.Exprs.Intern(entry.Guard, entry.Scope)
 		}
 	}
@@ -67,14 +67,14 @@ func (g *StateGraph) internExprs() {
 	// the owners of regions among them, which are not among the states.
 	states := g.statesInOrder()
 	for _, state := range states {
-		attributes(g.StateAttributes[state])
+		attributes(g.attributesAt(state))
 	}
 	completion(nil)
 	for _, state := range states {
 		completion(state)
 	}
-	for _, owner := range g.featureOwners {
-		features := g.Features[owner]
+	for _, owner := range g.draft.featureOwners {
+		features := g.featuresOf(owner)
 		for i := range features {
 			features[i].ValueID = g.Exprs.Intern(features[i].Value, scopeOr(features[i].Scope, g.Scope))
 		}

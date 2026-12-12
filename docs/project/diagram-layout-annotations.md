@@ -665,8 +665,8 @@ view it draws (`-view`, `view`), declares what the page draws and deletes nothin
 
 | Drawn in draw.io | Model edit |
 |---|---|
-| A shape labelled `«kind» name` or `kind name`, or a copy of an exported shape retyped to a new name | The element is declared in the element the shape is drawn inside; on the canvas, in the namespace of the elements the view draws at its top |
-| A line between two elements, its label empty, `name`, `«kind»` or `«kind» name` | A `connection` — a `transition` between states, a `succession` between actions, or the stated kind — declared in the innermost namespace holding both ends |
+| A shape labelled `«kind» name` or `kind name`, a named shape of the [shape library](../guide/08-editors.md#starting-a-model-from-a-drawio-drawing) (`sysml -drawio-library`), whose stamp is its kind, or a copy of an exported shape retyped to a new name | The element is declared in the element the shape is drawn inside; on the canvas, in the namespace of the elements the view draws at its top |
+| A line between two elements, its label empty, `name`, `«kind»` or `«kind» name` | A `connection` — a `transition` between states, a `succession` between actions, or the kind its label or its library stamp states — declared in the innermost namespace holding both ends |
 | An element none of whose cells the file kept | The declaration is deleted, with its members |
 | A named connection, transition, succession, flow or binding whose line was deleted | The declaration is deleted |
 

@@ -11,6 +11,7 @@ import (
 // TestSessionTurnContextFollowsTheCall checks the context a session's tools are
 // bound to ends with the call Under is running, and stays open outside one.
 func TestSessionTurnContextFollowsTheCall(t *testing.T) {
+	t.Parallel()
 	ss := &Session{turn: make(chan struct{}, 1)}
 	tools := turnScoped{ss}
 
@@ -38,6 +39,7 @@ func TestSessionTurnContextFollowsTheCall(t *testing.T) {
 // end of its call's context answers the call's status, not a model failure,
 // while the same error outside an ended call stays the model's.
 func TestSessionToolEndedWithItsCallIsTheCallsEnd(t *testing.T) {
+	t.Parallel()
 	ss := &Session{turn: make(chan struct{}, 1)}
 	tool := fmt.Errorf("tool solve: %w", context.DeadlineExceeded)
 

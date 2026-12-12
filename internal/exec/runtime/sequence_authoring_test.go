@@ -51,6 +51,7 @@ func sequenceContext(t *testing.T, content string) (*Context, *symbols.Index, *s
 // Executing the Editor-authored ToastBread gives the same outcome and trace as
 // executing the directly written notation of the same body.
 func TestSequenceAuthoredActionsExecuteLikeWrittenOnes(t *testing.T) {
+	t.Parallel()
 	sf := source.New("toaster.sysml", []byte(sequenceToasterStart))
 	p := parser.New(sf)
 	root := p.ParseFile()

@@ -25,6 +25,7 @@ func twoInputSet(lib string) []sourceInput {
 // An undo to cached documents reuses the kept answer's stamps after the lineage
 // advanced: no document is affected, and no entry is promoted or inserted.
 func TestParseModelKeepingTransientUndoParity(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	ctx := context.Background()

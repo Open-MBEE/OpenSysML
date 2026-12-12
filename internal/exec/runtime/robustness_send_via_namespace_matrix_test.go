@@ -8,6 +8,7 @@ import (
 // Every way a package holds a sender meets every way it holds a receiver, with the receiver
 // read first or not and beside an unrelated connection on the same port names or not.
 func TestRuntimeRobustnessSendViaNamespaceMatrix(t *testing.T) {
+	t.Parallel()
 	senders := []struct{ name, decl, end, sender string }{
 		{"a_part", `part operator : Operator;`, "operator", "test::operator"},
 		{"a_constructed_reference", `ref part operator : Operator = new Operator();`, "operator", "test::operator"},

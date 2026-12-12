@@ -86,6 +86,7 @@ func mustEvaluateQuantity(t *testing.T, srv *Service, modelHash, expr string) *p
 // TestQuantityCrossesTheWire pins what a quantity carries: the magnitude in the
 // unit written, never reduced, plus the reduction that makes it comparable.
 func TestQuantityCrossesTheWire(t *testing.T) {
+	t.Parallel()
 	srv, modelHash, _, _ := mustQuantityModel(t)
 
 	tests := []struct {
@@ -150,6 +151,7 @@ func TestQuantityCrossesTheWire(t *testing.T) {
 // and comes back is the same quantity, unit included — same magnitude, same unit
 // as written, and a reduction over the very base-unit symbols it left with.
 func TestQuantityRoundTrip(t *testing.T) {
+	t.Parallel()
 	srv, modelHash, idx, sem := mustQuantityModel(t)
 
 	for _, expr := range []string{
@@ -199,6 +201,7 @@ func TestQuantityRoundTrip(t *testing.T) {
 // the runtime does, so a point and the magnitude it equals are one element sent
 // twice; with no runtime the two spellings stay apart.
 func TestSetOfPointsReadForARuntime(t *testing.T) {
+	t.Parallel()
 	srv, modelHash, idx, sem := mustQuantityModel(t)
 	cached, ok := srv.cache.Get(modelHash)
 	if !ok {
@@ -249,6 +252,7 @@ func mustUnitTerm(t *testing.T, sent *pb.Quantity, idx *symbols.Index, sem *sema
 // any order, a base unit repeated, an exponent that cancels — is commensurable
 // with the same unit the model derives, which compares factors element-wise.
 func TestQuantityFromWireIsNormalized(t *testing.T) {
+	t.Parallel()
 	srv, modelHash, idx, sem := mustQuantityModel(t)
 	derived := mustEvaluateQuantity(t, srv, modelHash, "10.0 [SI::m] / 2.0 [SI::s]")
 
@@ -276,6 +280,7 @@ func TestQuantityFromWireIsNormalized(t *testing.T) {
 // TestQuantityFromWireNeedsTheModel pins the two ways a quantity cannot be read
 // back: without the model's symbols, and over a base unit it does not declare.
 func TestQuantityFromWireNeedsTheModel(t *testing.T) {
+	t.Parallel()
 	srv, modelHash, idx, sem := mustQuantityModel(t)
 	sent := mustEvaluateQuantity(t, srv, modelHash, "5.0 [SI::kg]")
 
@@ -341,6 +346,7 @@ func TestQuantityFromWireNeedsTheModel(t *testing.T) {
 // over measurement units: a name resolving to a part, or to nothing at all, is
 // rejected rather than measured in.
 func TestQuantityOverSomethingThatIsNotAUnit(t *testing.T) {
+	t.Parallel()
 	_, _, idx, sem := mustQuantityModel(t)
 
 	overAPart := &pb.Quantity{
@@ -391,6 +397,7 @@ func TestQuantityOverSomethingThatIsNotAUnit(t *testing.T) {
 // TestQuantityFeatureValuesAndNestedQuantities drives Instantiate: every quantity feature value
 // of a part, and the quantity inside the part it holds, cross as quantities.
 func TestQuantityFeatureValuesAndNestedQuantities(t *testing.T) {
+	t.Parallel()
 	srv, modelHash, _, _ := mustQuantityModel(t)
 
 	resp, err := srv.Instantiate(context.Background(), &pb.InstantiateRequest{
@@ -451,6 +458,7 @@ func TestQuantityFeatureValuesAndNestedQuantities(t *testing.T) {
 // TestQuantityWithoutItsReduction pins that a named unit sent with no reduction
 // is rejected: dimension one would make it commensurable with a bare number.
 func TestQuantityWithoutItsReduction(t *testing.T) {
+	t.Parallel()
 	_, _, idx, sem := mustQuantityModel(t)
 
 	unreduced := &pb.Quantity{
@@ -476,6 +484,7 @@ func TestQuantityWithoutItsReduction(t *testing.T) {
 // wire keeps the named units its unit text composes, so an operation on it in a
 // calc cancels and merges them exactly as it does for a quantity written in the model.
 func TestQuantityFromWireComposesAsWritten(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	source := `package Q {
 	private import ScalarValues::*;
@@ -737,6 +746,7 @@ package Imperial {
 // remains, whatever made it opaque — text that is no unit expression, a name no
 // unit or two units bear, or a scaled reduction sent nameless.
 func TestOpaqueUnitFactorsSurviveTheWire(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelText := `package Q {
 	private import ScalarValues::*;
@@ -919,6 +929,7 @@ package Imperial {
 // written as one thing but reduced to another is rejected rather than read as
 // the text for display and the reduction for arithmetic.
 func TestQuantityFromWireRejectsUnitTextItsReductionContradicts(t *testing.T) {
+	t.Parallel()
 	srv, hash, idx, sem := mustQuantityModel(t)
 	seconds := mustEvaluateQuantity(t, srv, hash, "1.0 [SI::s]").GetUnitTerm()
 	kilograms := mustEvaluateQuantity(t, srv, hash, "1.0 [SI::kg]").GetUnitTerm()
@@ -1039,6 +1050,7 @@ func TestQuantityFromWireRejectsUnitTextItsReductionContradicts(t *testing.T) {
 // TestQuantityAsAnActionInput drives ExecuteAction with a quantity input: it is
 // decoded against the model, and one that cannot be read is reported by name.
 func TestQuantityAsAnActionInput(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	content := `
 package A {
@@ -1106,6 +1118,7 @@ package A {
 // TestQuantityInVerdict drives a constraint over quantities, whose verdict path
 // reports the values it compared.
 func TestQuantityInVerdict(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	content := `
 package V {

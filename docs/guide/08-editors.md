@@ -168,11 +168,20 @@ REPL's `%render` command prints, as an SVG canvas of its own, and redraws as you
   burst of editing has settled. The panel draws its own SVG, so nothing is fetched from the
   network.
 
-The model is the only thing edited, and new elements are written in the text: the panel
-creates nothing. A node's right-click menu (**Go to declaration**, **Rename…**, **Move to…**,
-**Delete…**) and a drag on the canvas each become a source-preserving edit of the `.sysml`
-file, applied to the editor's buffer like typed text, so <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it
-and the diagram redraws from what the file now says.
+A model can be begun and grown from the diagram. Right-click a node to add to it: the menu
+names the few kinds most often declared in a node of its kind (**Add part…**, **Add port…**,
+**Add attribute…**, **Add item…** on a part), **Add other…** searches every kind the
+node may hold, and **Connect to…** joins it to another node. Right-click the empty canvas, or
+press **Add…** in the toolbar, to add beside what is drawn; a document that declares nothing
+yet shows the same choices as buttons where the drawing would be. Whatever is offered is what
+the diagram's kind and the element can hold, so a state diagram offers states and transitions
+and an interconnection diagram parts, ports and connections.
+
+The model is the only thing edited. Those additions, the rest of a node's right-click menu
+(**Go to declaration**, **Rename…**, **Move to…**, **Delete…**) and a drag on the canvas each
+become a source-preserving edit of the `.sysml` file, applied to the editor's buffer like
+typed text, so <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it and the diagram redraws from what the
+file now says.
 
 Where a diagram's boxes go is the model's decision when it states one: a view whose body places
 its elements with the bundled `DiagramLayout` library (`metadata Layout about engine { x = 120;
@@ -345,6 +354,22 @@ a `.sysml` file saved once first: an untitled buffer has no file for the server 
 imports nothing. A page of cells copied out of one exported view still records that view and is read as an export of it; cells copied
 from several views are refused. On the command line the
 same is `sysml model.sysml -import-diagram sketch.drawio -import-structure -view Rover::structure -dry-run`.
+
+The kind need not be typed. [`editors/drawio/OpenSysML.xml`](../../editors/drawio/OpenSysML.xml) is a
+draw.io shape library (also printed by `sysml -drawio-library`): open it with *File > Open Library*
+and it lists the declarations (`part def`, `part`, `port`, `item`, `action`, `state`, `requirement`, …)
+and the lines (`connection`, `interface`, `flow`, `binding`, `allocation`, `succession`, `transition`),
+each drawn as *Export Diagram* draws its kind. A shape dragged from it is stamped with its kind, so the
+import declares it under whatever name its label is retyped to — `Wheel` alone is enough — and a line
+from it declares its kind between the two shapes it joins. A port is dropped inside the part that owns
+it, a state inside its state definition. The whole label is the name: `Front Wheel` declares
+`part def 'Front Wheel'`, one name written in quotes. A label that states a kind of its own, as
+`«item» cargo` or with leading keywords as `item cargo`, is still taken at its word; the keywords of
+KerML count too, so `class Wheel` asks for a class. Only keywords that declare an element state a kind:
+`inverse kinematics` and `end stop` are names. A label that writes more than a name
+(`engine : Engine`, `engine redefines base`) and a shape whose label is emptied are reported, not
+imported: a type, multiplicity, relationship or value is written in the model. A shape drawn inside
+one that is not imported is reported with it, not declared one level up.
 
 ## Emacs
 

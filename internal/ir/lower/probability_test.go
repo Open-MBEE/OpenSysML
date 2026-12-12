@@ -227,7 +227,7 @@ func TestTriggerKeyDistinguishesInvocations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
-	transitions := graph.Transitions[stateNamed(graph, "a")]
+	transitions := graph.transitionsFrom(stateNamed(graph, "a"))
 	if len(transitions) != 3 {
 		t.Fatalf("a has %d transitions, want 3", len(transitions))
 	}
@@ -253,7 +253,7 @@ func TestTriggerKeyDistinguishesInvocations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraph(via): %v", err)
 	}
-	viaTransitions := viaGraph.Transitions[stateNamed(viaGraph, "a")]
+	viaTransitions := viaGraph.transitionsFrom(stateNamed(viaGraph, "a"))
 	if len(viaTransitions) != 2 || TriggerKey(viaTransitions[0]) == TriggerKey(viaTransitions[1]) {
 		t.Errorf("via p and via this.p keyed alike: %v", viaTransitions)
 	}
@@ -276,7 +276,7 @@ func TestTriggerKeyCastAndUnrenderableFallback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
-	transitions := graph.Transitions[stateNamed(graph, "a")]
+	transitions := graph.transitionsFrom(stateNamed(graph, "a"))
 	if len(transitions) != 2 || TriggerKey(transitions[0]) == TriggerKey(transitions[1]) {
 		t.Errorf("casts of different operands keyed alike: %v", transitions)
 	}
@@ -292,7 +292,7 @@ func TestTriggerKeyCastAndUnrenderableFallback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraph(unkeyed): %v", err)
 	}
-	unkeyedTransitions := unkeyed.Transitions[stateNamed(unkeyed, "a")]
+	unkeyedTransitions := unkeyed.transitionsFrom(stateNamed(unkeyed, "a"))
 	if len(unkeyedTransitions) != 2 ||
 		TriggerKey(unkeyedTransitions[0]) == TriggerKey(unkeyedTransitions[1]) {
 		t.Errorf("unrenderable named-arg values keyed alike: %v", unkeyedTransitions)
@@ -419,7 +419,7 @@ func TestTriggerKeyResolvesSignalDefinitions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("A::Go weighted, B::Go not — different groups, so accepted: %v", err)
 	}
-	transitions := apart.Transitions[stateNamed(apart, "a")]
+	transitions := apart.transitionsFrom(stateNamed(apart, "a"))
 	if len(transitions) != 2 || TriggerKey(transitions[0]) == TriggerKey(transitions[1]) {
 		t.Fatalf("A::Go and B::Go keyed alike: %v", transitions)
 	}
@@ -471,7 +471,7 @@ func TestBareAcceptPayloadLowersResolvedSignal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraphWithEndpoints failed: %v", err)
 	}
-	transitions := graph.Transitions[stateNamed(graph, "idle")]
+	transitions := graph.transitionsFrom(stateNamed(graph, "idle"))
 	if len(transitions) != 1 {
 		t.Fatalf("got %d transitions from idle, want 1", len(transitions))
 	}

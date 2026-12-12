@@ -60,8 +60,9 @@ func renderViewFormEngine(t *testing.T) (*engine.Engine, string) {
 }
 
 func TestRenderViewFormMatchesEngineJSON(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	ctx := context.Background()
 	parsed, err := srv.ParseSources(ctx, &pb.ParseSourcesRequest{Documents: []*pb.SourceDocument{{
 		Source: &pb.SourceDocument_Content{Content: renderViewFormSource}, Name: "form.sysml",
@@ -114,8 +115,9 @@ func TestRenderViewFormMatchesEngineJSON(t *testing.T) {
 }
 
 func TestRenderViewFormRefusalsMatchEngineJSON(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	ctx := context.Background()
 	parsed, _ := parseContent(t, srv, renderViewFormSource)
 	eng, engineHash := renderViewFormEngine(t)
@@ -164,8 +166,9 @@ func TestRenderViewFormRefusalsMatchEngineJSON(t *testing.T) {
 // A model read from a file has sites, so a link template is filled and
 // draw.io records each element's file and line; inline content has none.
 func TestRenderViewFormLinksTheSourceOfAFile(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "form.sysml")
 	if err := os.WriteFile(path, []byte(renderViewFormSource), 0o600); err != nil {

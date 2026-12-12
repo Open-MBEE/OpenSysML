@@ -11,6 +11,7 @@ import (
 // TestGRPCRobustnessValueRing: part features of a definition valued by each other in a
 // ring answer every read with the cyclic feature value error, and the service keeps serving.
 func TestGRPCRobustnessValueRing(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, valueRingModel, "value-ring-robustness")
 	ctx := context.Background()

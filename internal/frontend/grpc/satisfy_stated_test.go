@@ -58,6 +58,7 @@ package ProductPkg {
 // definition the model holds, asks for one when it holds none, and reports no
 // verdict for the objective's `verify`.
 func TestVerifySatisfactionStatedByADefinitionSweepsHeldObjects(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, statedSatisfyModel, "stated-satisfy")
 	ctx := context.Background()

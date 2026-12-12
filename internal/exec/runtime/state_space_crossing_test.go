@@ -69,6 +69,7 @@ func expectInstants(t *testing.T, got, want []float64, within float64) {
 // TestZeroCrossingLocatedWithinStep runs dynamics whose guards cross zero inside
 // a step and checks each event's instant against the root, not the step's end.
 func TestZeroCrossingLocatedWithinStep(t *testing.T) {
+	t.Parallel()
 	const fixed = "ContinuousStateSpaceDynamics, FixedStepDynamics"
 
 	t.Run("sign_change_inside_a_step", func(t *testing.T) {

@@ -25,6 +25,7 @@ func TestMatchTraceCancellationDuringStartupIsInconclusive(t *testing.T) {
 }
 
 func TestMatchTraceRetriesFailedStartupOrder(t *testing.T) {
+	t.Parallel()
 	model := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		part def Host {

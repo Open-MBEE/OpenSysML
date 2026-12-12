@@ -11,6 +11,7 @@ import (
 // Convert names the unnamed roots of a model of several documents under their documents (#2990);
 // GetElementProperties reads each by the id written, and GetSymbol a comment by its positional name.
 func TestConvertModelOfSeveralDocumentsWithUnnamedRoots(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, metaclass, a, b string
 		// symbol marks a root the symbol table holds, which a positional name looks up.

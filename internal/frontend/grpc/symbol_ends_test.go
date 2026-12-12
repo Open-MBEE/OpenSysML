@@ -99,6 +99,7 @@ func wantEnds(t *testing.T, what string, got []string, want ...string) {
 // A succession written without the `succession` keyword lists the two ends it owns, each referencing
 // the feature it relates; a source the notation leaves to the member before it is declared by no text.
 func TestSuccessionListsItsEndsAndWhatTheyReference(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, symbolEndsModel)
 	wantEnds(t, "first a1 then a2", endFacts(t, srv, hash, unnamedChild(t, srv, hash, "Ends::Steps", "successionAsUsage")),
@@ -113,6 +114,7 @@ func TestSuccessionListsItsEndsAndWhatTheyReference(t *testing.T) {
 // A transition lists the members it owns without declaring them, its succession among them, whose
 // source end references the transition's source (checkTransitionUsageSuccessionSourceSpecialization).
 func TestTransitionListsItsSuccessionAndEnds(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, symbolEndsModel)
 	succession := unnamedChild(t, srv, hash, "Ends::Machine::t", "successionAsUsage")
@@ -128,6 +130,7 @@ func TestTransitionListsItsSuccessionAndEnds(t *testing.T) {
 // A flow's end references what precedes the feature that flows (FlowEndSubsetting), one entry per
 // chaining feature; an end declared in a connector's body keeps its kind and is marked an end.
 func TestConnectorEndsAreMarkedAndReferenced(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, symbolEndsModel)
 	wantEnds(t, "flow f", endFacts(t, srv, hash, "Ends::Sys::f"),
@@ -157,6 +160,7 @@ const pseudostateEndsModel = `package Pseudo {
 
 // Reading an end of a transition's succession leaves the state it references typed as it is read first.
 func TestReadingATransitionEndKeepsTheTypeOfWhatItReferences(t *testing.T) {
+	t.Parallel()
 	fresh := mustNewService(t, 10)
 	freshHash := mustParse(t, fresh, pseudostateEndsModel)
 	srv := mustNewService(t, 10)
