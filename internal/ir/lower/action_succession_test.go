@@ -28,13 +28,13 @@ func TestToActionGraph_ExplicitSuccessionUsage(t *testing.T) {
 	if _, ok := done.(*ast.FinalNode); !ok {
 		t.Fatalf("done node = %T, want implied final node", done)
 	}
-	if edges := graph.Edges[start]; len(edges) != 1 || edges[0].Target != compute {
+	if edges := graph.at(start).edges; len(edges) != 1 || edges[0].Target != compute {
 		t.Fatalf("start edges = %v, want [compute]", edges)
 	}
-	if edges := graph.Edges[compute]; len(edges) != 1 || edges[0].Target != done {
+	if edges := graph.at(compute).edges; len(edges) != 1 || edges[0].Target != done {
 		t.Fatalf("compute edges = %v, want [done]", edges)
 	}
-	if _, ok := graph.Edges[start][0].Decl.(*ast.Usage); !ok {
+	if _, ok := graph.at(start).edges[0].Decl.(*ast.Usage); !ok {
 		t.Error("explicit succession was not recorded as its Usage declaration")
 	}
 }
@@ -58,28 +58,28 @@ func TestToActionGraph_ImpliedEndpointsOnControlFlow(t *testing.T) {
 	firstCheck := namedActionNode(t, graph, "firstCheck")
 	secondCheck := namedActionNode(t, graph, "secondCheck")
 
-	if edges := graph.Edges[firstCheck]; len(edges) != 2 || edges[0].Target != done || edges[1].Target != secondCheck {
+	if edges := graph.at(firstCheck).edges; len(edges) != 2 || edges[0].Target != done || edges[1].Target != secondCheck {
 		t.Fatalf("firstCheck edges = %v, want [done secondCheck]", edges)
 	}
-	if edges := graph.Edges[secondCheck]; len(edges) != 2 || edges[0].Target != done || edges[1].Target != done {
+	if edges := graph.at(secondCheck).edges; len(edges) != 2 || edges[0].Target != done || edges[1].Target != done {
 		t.Fatalf("secondCheck edges = %v, want [done done]", edges)
 	}
-	if graph.Edges[secondCheck][0].Guard == nil {
+	if graph.at(secondCheck).edges[0].Guard == nil {
 		t.Fatal("secondCheck guarded done edge lost its guard")
 	}
-	if graph.Edges[secondCheck][1].Guard != nil {
+	if graph.at(secondCheck).edges[1].Guard != nil {
 		t.Fatal("secondCheck else done edge unexpectedly gained a guard")
 	}
-	if graph.Edges[secondCheck][0].Decl == nil || graph.Edges[secondCheck][1].Decl == nil {
+	if graph.at(secondCheck).edges[0].Decl == nil || graph.at(secondCheck).edges[1].Decl == nil {
 		t.Fatal("secondCheck done edges lost their declarations")
 	}
-	if graph.Edges[secondCheck][0].Decl == graph.Edges[secondCheck][1].Decl {
+	if graph.at(secondCheck).edges[0].Decl == graph.at(secondCheck).edges[1].Decl {
 		t.Fatal("secondCheck done edges share a declaration")
 	}
-	if len(graph.Finals) != 1 || graph.Finals[0] != done {
-		t.Fatalf("final nodes = %v, want one shared implied done node", graph.Finals)
+	if len(graph.declsOf(graph.finals)) != 1 || graph.declsOf(graph.finals)[0] != done {
+		t.Fatalf("final nodes = %v, want one shared implied done node", graph.declsOf(graph.finals))
 	}
-	if edges := graph.Edges[start]; len(edges) != 1 || edges[0].Target != firstCheck {
+	if edges := graph.at(start).edges; len(edges) != 1 || edges[0].Target != firstCheck {
 		t.Fatalf("start edges = %v, want [firstCheck]", edges)
 	}
 }
@@ -93,11 +93,11 @@ func TestToActionGraph_ImpliedEndpointOnInitialSuccessor(t *testing.T) {
 
 	start := namedActionNode(t, graph, "start")
 	done := namedActionNode(t, graph, "done")
-	if edges := graph.Edges[start]; len(edges) != 1 || edges[0].Target != done {
+	if edges := graph.at(start).edges; len(edges) != 1 || edges[0].Target != done {
 		t.Fatalf("start edges = %v, want [done]", edges)
 	}
-	if len(graph.Finals) != 1 || graph.Finals[0] != done {
-		t.Fatalf("final nodes = %v, want one shared implied done node", graph.Finals)
+	if len(graph.declsOf(graph.finals)) != 1 || graph.declsOf(graph.finals)[0] != done {
+		t.Fatalf("final nodes = %v, want one shared implied done node", graph.declsOf(graph.finals))
 	}
 }
 
@@ -114,7 +114,7 @@ func TestToActionGraph_ExplicitSuccessionFeatureChain(t *testing.T) {
 
 	source := nodeNamed(t, graph, "source")
 	target := nodeNamed(t, graph, "target")
-	if edges := graph.Edges[source]; len(edges) != 1 || edges[0].Target != target {
+	if edges := graph.at(source).edges; len(edges) != 1 || edges[0].Target != target {
 		t.Fatalf("source edges = %v, want [target]", edges)
 	}
 }
@@ -128,8 +128,8 @@ func TestToActionGraph_ExplicitSuccessionWithoutInitial(t *testing.T) {
 		}
 	`)
 
-	if graph.Initial != nil {
-		t.Fatalf("initial node = %v, want no initial node", graph.Initial)
+	if graph.DeclOf(graph.initial) != nil {
+		t.Fatalf("initial node = %v, want no initial node", graph.DeclOf(graph.initial))
 	}
 }
 
@@ -180,10 +180,10 @@ func TestToActionGraphCarriesActionAndSuccessionEndMultiplicities(t *testing.T) 
 	`)
 	p := nodeNamed(t, graph, "p")
 	a := nodeNamed(t, graph, "a")
-	if graph.Multiplicities[a] == nil {
+	if graph.at(a).multiplicity == nil {
 		t.Fatal("action node a lost its declared multiplicity")
 	}
-	edges := graph.Edges[p]
+	edges := graph.at(p).edges
 	if len(edges) != 1 {
 		t.Fatalf("p edges = %v, want one succession", edges)
 	}
@@ -222,7 +222,7 @@ func TestToActionGraph_ExplicitSuccessionBody(t *testing.T) {
 		}
 	`)
 	alpha := nodeNamed(t, graph, "alpha")
-	if edges := graph.Edges[alpha]; len(edges) != 1 || edges[0].Target != nodeNamed(t, graph, "beta") {
+	if edges := graph.at(alpha).edges; len(edges) != 1 || edges[0].Target != nodeNamed(t, graph, "beta") {
 		t.Fatalf("alpha edges = %v, want [beta]", edges)
 	}
 
@@ -246,7 +246,7 @@ func TestToActionGraph_ExplicitSuccessionBody(t *testing.T) {
 
 func namedActionNode(t *testing.T, graph *ActionGraph, name string) ast.Node {
 	t.Helper()
-	for _, node := range graph.Nodes {
+	for _, node := range graph.decls() {
 		if getNodeName(node) == name {
 			return node
 		}
@@ -270,19 +270,19 @@ func TestStartFlow(t *testing.T) {
 		graph := actionGraphFor(t, `action seq { `+tc.body+` }`)
 		StartFlow(graph)
 		if tc.start == "" {
-			if graph.Initial != nil {
-				t.Errorf("%s: initial node = %v, want none", tc.name, graph.Initial)
+			if graph.DeclOf(graph.initial) != nil {
+				t.Errorf("%s: initial node = %v, want none", tc.name, graph.DeclOf(graph.initial))
 			}
 			continue
 		}
 		if tc.start == "start" {
-			if _, ok := graph.Initial.(*ast.InitialNode); !ok {
-				t.Errorf("%s: initial node = %T, want the start node", tc.name, graph.Initial)
+			if _, ok := graph.DeclOf(graph.initial).(*ast.InitialNode); !ok {
+				t.Errorf("%s: initial node = %T, want the start node", tc.name, graph.DeclOf(graph.initial))
 			}
 			continue
 		}
-		if graph.Initial != nodeNamed(t, graph, tc.start) {
-			t.Errorf("%s: initial node = %v, want %s", tc.name, graph.Initial, tc.start)
+		if graph.DeclOf(graph.initial) != nodeNamed(t, graph, tc.start) {
+			t.Errorf("%s: initial node = %v, want %s", tc.name, graph.DeclOf(graph.initial), tc.start)
 		}
 	}
 }

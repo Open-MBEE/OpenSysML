@@ -1,0 +1,1 @@
+- **Report strict-mode loss of structured migration metadata.** Source-element findings distinguish stereotype and tag text retained in comments from omitted annotations and profile URIs, without changing generated SysML.

@@ -2890,7 +2890,7 @@ case, mixed, requirement, definition and package renderings, not sequence
 in draw.io is read back — compressed or not, matched to the model by the stamped names and
 diffed against a fresh export, so only what moved becomes `DiagramLayout` metadata written
 through the model editor — by `sysml -import-diagram` (with `-dry-run`), `opensysml/importDiagram`,
-the MCP `import_diagram` tool and the VS Code *Import layout from draw.io…* command
+the MCP `import_diagram` tool and the VS Code *Import from draw.io…* command
 ([the round trip](view-rendering-forms.md#round-trip)). A document figure in that form and an
 *open in draw.io* editor command are the open follow-ons.
 

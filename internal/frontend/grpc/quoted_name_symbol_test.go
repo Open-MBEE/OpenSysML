@@ -11,6 +11,7 @@ import (
 // A quoted name holding `::` is one name: GetSymbol reports its element under the quoted
 // spelling, and a path of that spelling names the nested element or nothing.
 func TestGetSymbolTellsAQuotedNameFromAPath(t *testing.T) {
+	t.Parallel()
 	const quoted, path = "Far::'pkg::T'", "Far::pkg::T"
 	for _, tc := range []struct {
 		name, src string
@@ -79,6 +80,7 @@ func TestGetSymbolTellsAQuotedNameFromAPath(t *testing.T) {
 // back, in a package whose own name needs quoting or not; and a quoted name holding
 // `::` and the path of its spelling stay two elements under every spelling.
 func TestReportedNamesOfAQuotedNameReadBack(t *testing.T) {
+	t.Parallel()
 	for _, pkg := range []string{"My Pkg", "MyPkg"} {
 		t.Run(pkg, func(t *testing.T) {
 			srv := mustNewService(t, 10)

@@ -118,7 +118,7 @@ func TestTransitionOwnerRecordsDeclaringBody(t *testing.T) {
 	`, "Machine")
 
 	var machineBody, workBody, regionBody *Transition
-	for source, transitions := range graph.Transitions {
+	for source, transitions := range transitionsBySource(graph) {
 		for _, transition := range transitions {
 			switch sourceName := source.(type) {
 			case *ast.StateNode:

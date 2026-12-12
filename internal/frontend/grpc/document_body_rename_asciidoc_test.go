@@ -34,6 +34,7 @@ func asciiDocFollowed(t *testing.T, srv *Service, id, model, target, newName, ne
 // TestApplyEditsRenameFollowsAnAsciiDocLinkToANameItsOpeningSpells renames a linked
 // feature to a name the link's own opening writes, as `m` in `sysml:ref[`.
 func TestApplyEditsRenameFollowsAnAsciiDocLinkToANameItsOpeningSpells(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	requireAsciiDocConverter(t, srv)
@@ -52,6 +53,7 @@ func TestApplyEditsRenameFollowsAnAsciiDocLinkToANameItsOpeningSpells(t *testing
 // TestApplyEditsRenameFollowsAnAsciiDocLinkBesideSubstitutedProse renames through each link form
 // after prose the converter rewrites or that spells the link; the markup tests table the rest.
 func TestApplyEditsRenameFollowsAnAsciiDocLinkBesideSubstitutedProse(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	requireAsciiDocConverter(t, srv)
@@ -71,6 +73,7 @@ func TestApplyEditsRenameFollowsAnAsciiDocLinkBesideSubstitutedProse(t *testing.
 // TestApplyEditsReadsAnAsciiDocLinkAfterProseSpellingItWithAReference parses and renames a link
 // to a name written with `>` after prose that writes the same name with `&gt;`.
 func TestApplyEditsReadsAnAsciiDocLinkAfterProseSpellingItWithAReference(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	requireAsciiDocConverter(t, srv)
@@ -94,6 +97,7 @@ func TestApplyEditsReadsAnAsciiDocLinkAfterProseSpellingItWithAReference(t *test
 // TestApplyEditsRenameFollowsAnAsciiDocLinkWhoseTargetIsNotAtItsOpening renames a feature linked by a named
 // attribute, after another one, between tabs, beside a `#`, or after text that reads as the link and is none.
 func TestApplyEditsRenameFollowsAnAsciiDocLinkWhoseTargetIsNotAtItsOpening(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	requireAsciiDocConverter(t, srv)

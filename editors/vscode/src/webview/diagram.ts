@@ -11,13 +11,13 @@ import {
   type ToWebview,
 } from "../protocol";
 import { cameoLook, type DiagramStyle, pilotLook, type Routing, routingOf, STYLE_LABELS, STYLES, styleOf } from "../style";
-import { MenuCommand, nodeMenu } from "./actions";
+import { canvasMenu, type MenuCommand, type MenuItem, nodeMenu } from "./actions";
 import { autoLayout, type AutoLayout } from "./autolayout";
 import { layoutRequests } from "./layoutrequests";
 import { loadAvoid, reportAvoidFailure } from "./avoid";
 import { cssEscape, drawCanvas, liftNode } from "./canvas";
 import { dragHint, Drop, dropOn } from "./drop";
-import { emptyElement, emptyMessage, nothingLaidOut } from "./empty";
+import { emptyElement, emptyMessage, nothingLaidOut, startElement } from "./empty";
 import { markSelection, neighbourhood, relatedByKind } from "./selection";
 import { tableOf } from "./table";
 import {
@@ -71,6 +71,7 @@ const undrawable = document.getElementById("undrawable") as HTMLDetailsElement;
 const undrawableList = document.getElementById("undrawable-list") as HTMLElement;
 const menu = document.getElementById("menu") as HTMLUListElement;
 const zoomReadout = document.getElementById("zoom") as HTMLElement;
+const addButton = document.getElementById("add") as HTMLButtonElement;
 const autoButton = document.getElementById("auto-layout") as HTMLButtonElement;
 const resetButton = document.getElementById("reset-layout") as HTMLButtonElement;
 const relations = document.getElementById("relations") as HTMLDetailsElement;
@@ -215,8 +216,10 @@ window.addEventListener("keyup", (event) => {
     drawDrag(false);
   }
 });
-// A right-click off a node offers nothing; the browser's own menu offers less.
+// The panel's own menus answer a right-click, never the browser's.
 diagram.addEventListener("contextmenu", (event) => event.preventDefault());
+// The toolbar's Add… searches every kind the diagram can add, as the canvas menu's last entry does.
+addButton.addEventListener("click", () => run({ kind: "addMember" }));
 
 // A table has no gestures; a click on a row holding a declaration opens it as a
 // node click does.
@@ -393,10 +396,11 @@ function draw(result: RenderResult): boolean {
     }
     // The rendering is current before it is shown: the selection's neighbourhood is read from it.
     last = result;
+    addButton.hidden = result.form !== "mermaid" || canvasMenu(result.palette).length === 0;
     if (layout !== undefined) {
       show(layout);
     } else {
-      diagram.replaceChildren(result.form === "mermaid" ? emptyElement(result) : tableOf(result));
+      diagram.replaceChildren(...(result.form === "mermaid" ? emptyElements(result) : [tableOf(result)]));
     }
     diagram.classList.remove("stale");
     emptyReason = empty || (result.form === "mermaid" && layout === undefined) ? emptyMessage(result) : undefined;
@@ -725,12 +729,14 @@ diagram.addEventListener("pointermove", moveGesture);
 diagram.addEventListener("pointerup", endGesture);
 diagram.addEventListener("pointercancel", () => cancelGesture());
 diagram.addEventListener("contextmenu", (event) => {
-  const node = last && nodeAt(event.target, last);
-  if (node && last) {
-    event.stopPropagation();
-    cancelGesture();
-    showMenu(node, last, event.clientX, event.clientY);
+  if (!last || last.form !== "mermaid") {
+    return;
   }
+  const node = nodeAt(event.target, last);
+  event.stopPropagation();
+  cancelGesture();
+  // A click on no node is on the canvas, which offers what a model is begun with.
+  showMenu(node ? nodeMenu(node, last.palette, { related }) : canvasMenu(last.palette), event.clientX, event.clientY);
 });
 
 // beginGesture starts a drag from what the pointer pressed: a waypoint or segment
@@ -1080,10 +1086,16 @@ function showHint(message: string): void {
   status.classList.toggle("hint", message !== "");
 }
 
-// showMenu opens a node's context menu where it was clicked, kept on screen;
-// its entries act on the rendering the node was drawn from.
-function showMenu(node: RenderNode, result: RenderResult, x: number, y: number): void {
-  const items = nodeMenu(node, result.palette, { related });
+// emptyElements stand where the drawing would be: why there is none, and on an editable
+// rendering the buttons a model is begun with.
+function emptyElements(result: RenderResult): HTMLElement[] {
+  const start = canvasMenu(result.palette);
+  return start.length > 0 ? [emptyElement(result), startElement(start, run)] : [emptyElement(result)];
+}
+
+// showMenu opens a context menu where it was clicked, kept on screen; its
+// entries act on the rendering shown.
+function showMenu(items: MenuItem[], x: number, y: number): void {
   menu.replaceChildren();
   if (items.length === 0) {
     hideMenu();

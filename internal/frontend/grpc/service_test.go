@@ -15,6 +15,7 @@ import (
 // TestGetServerInfo verifies the service reports its build version and the
 // capabilities a client can require.
 func TestGetServerInfo(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	resp, err := srv.GetServerInfo(context.Background(), &pb.ServerInfoRequest{})
@@ -38,6 +39,7 @@ func TestGetServerInfo(t *testing.T) {
 // type_facts capability matches what SymbolInfo actually carries, so a client
 // that requires it is not told yes by a build that answers without type facts.
 func TestGetServerInfoTypeFactsCapabilityIsHonest(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	info, err := srv.GetServerInfo(context.Background(), &pb.ServerInfoRequest{})
@@ -71,6 +73,7 @@ func TestGetServerInfoTypeFactsCapabilityIsHonest(t *testing.T) {
 
 // TestParseFile_ValidSyntax verifies ParseFile on well-formed input
 func TestParseFile_ValidSyntax(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10) // Cache size 10
 
 	content := `
@@ -108,6 +111,7 @@ package Vehicle {
 }
 
 func TestParseFileAPIJSONPathReturnsRootAndWarning(t *testing.T) {
+	t.Parallel()
 	path, err := filepath.Abs(filepath.Join("..", "..", "..", "tests", "export", "testdata", "interchange", "library_identity.toolkit.full.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -163,6 +167,7 @@ func TestParseFileAPIJSONPathReturnsRootAndWarning(t *testing.T) {
 }
 
 func TestParseFileUnconvertibleAPIJSONIsInvalidArgument(t *testing.T) {
+	t.Parallel()
 	path, err := filepath.Abs(filepath.Join("..", "..", "..", "tests", "export", "testdata", "interchange", "library_unmatched.toolkit.full.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -178,6 +183,7 @@ func TestParseFileUnconvertibleAPIJSONIsInvalidArgument(t *testing.T) {
 }
 
 func TestParseFile_InlineKerMLUsesImplicitLibraryBases(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	resp, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source:   &pb.ParseFileRequest_Content{Content: "class C; struct S;"},
@@ -210,6 +216,7 @@ func TestParseFile_InlineKerMLUsesImplicitLibraryBases(t *testing.T) {
 
 // TestParseFile_SyntaxErrors verifies ParseFile handles malformed input gracefully
 func TestParseFile_SyntaxErrors(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	content := `
@@ -252,6 +259,7 @@ package Vehicle {
 
 // TestParseFile_FileNotFound verifies ParseFile returns error when file doesn't exist
 func TestParseFile_FileNotFound(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	req := &pb.ParseFileRequest{
@@ -270,6 +278,7 @@ func TestParseFile_FileNotFound(t *testing.T) {
 
 // TestParseFile_CacheHit verifies cache reuses parsed models
 func TestParseFile_CacheHit(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	content := `package Test { part def A; }`
@@ -298,6 +307,7 @@ func TestParseFile_CacheHit(t *testing.T) {
 // read: an unchanged parse is reused, and a mismatched hash cannot serve another
 // model.
 func TestParseFileCachesByContentRead(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	const a = `package A { part def PartA; }`
@@ -346,6 +356,7 @@ func TestParseFileCachesByContentRead(t *testing.T) {
 // TestParseFileCachesPerFileName verifies the same content read from two paths
 // keeps a record each, so both hit the cache and each names its own file.
 func TestParseFileCachesPerFileName(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	dir := t.TempDir()
@@ -395,6 +406,7 @@ func TestParseFileCachesPerFileName(t *testing.T) {
 
 // TestGetSymbol_Found verifies GetSymbol retrieves known symbols
 func TestGetSymbol_Found(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	// First parse a model
@@ -439,6 +451,7 @@ package Vehicle {
 
 // TestGetSymbol_NotFound verifies GetSymbol handles missing symbols
 func TestGetSymbol_NotFound(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	// Parse a model
@@ -474,6 +487,7 @@ func TestGetSymbol_NotFound(t *testing.T) {
 
 // TestGetSymbol_InvalidModelHash verifies GetSymbol fails on unknown model hash
 func TestGetSymbol_InvalidModelHash(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	req := &pb.GetSymbolRequest{
@@ -493,6 +507,7 @@ func TestGetSymbol_InvalidModelHash(t *testing.T) {
 
 // TestGetDiagnostics verifies diagnostics retrieval
 func TestGetDiagnostics(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	// Parse model with errors
@@ -527,6 +542,7 @@ func TestGetDiagnostics(t *testing.T) {
 
 // TestGetDiagnostics_InvalidModelHash verifies error on unknown model
 func TestGetDiagnostics_InvalidModelHash(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	req := &pb.DiagnosticsRequest{
@@ -545,6 +561,7 @@ func TestGetDiagnostics_InvalidModelHash(t *testing.T) {
 
 // TestParseFile_FromFile verifies ParseFile can read from filesystem
 func TestParseFile_FromFile(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	// Create temp file

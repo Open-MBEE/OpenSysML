@@ -54,7 +54,7 @@ func TestDirectedCaseUsagesAreNotSteps(t *testing.T) {
 		}
 	`)
 	var nodes []string
-	for _, n := range graph.Nodes {
+	for _, n := range graph.decls() {
 		if u, ok := n.(*ast.Usage); ok {
 			nodes = append(nodes, u.Ident.Name)
 		}
@@ -65,7 +65,7 @@ func TestDirectedCaseUsagesAreNotSteps(t *testing.T) {
 	if len(graph.Parameters) != 2 || graph.Parameters[0].Name != "study" || graph.Parameters[1].Name != "checks" {
 		t.Errorf("parameters = %+v, want study, checks", graph.Parameters)
 	}
-	for _, n := range graph.Nodes {
+	for _, n := range graph.decls() {
 		if u, ok := n.(*ast.Usage); ok && IsCaseNode(u) && u.Direction != ast.DirNone {
 			t.Errorf("directed case %s is a node", u.Ident.Name)
 		}
@@ -83,7 +83,7 @@ func TestDirectedUseCaseUsageIsNotAStep(t *testing.T) {
 		}
 	`)
 	var nodes []string
-	for _, n := range graph.Nodes {
+	for _, n := range graph.decls() {
 		if u, ok := n.(*ast.Usage); ok {
 			nodes = append(nodes, u.Ident.Name)
 		}

@@ -14,6 +14,7 @@ import (
 const inlineSubsystems = `Project(WhereType(Descendants(Observatory::telescope), "PartUsage"), ("name", "mass"))`
 
 func TestRunDocumentQueryInlineAnswersTypedRows(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseTelescope(t, srv)
 
@@ -60,6 +61,7 @@ func TestRunDocumentQueryInlineAnswersTypedRows(t *testing.T) {
 }
 
 func TestRunDocumentQueryInlineBindsAParameterItDeclares(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseTelescope(t, srv)
 	resp, err := srv.RunDocumentQuery(context.Background(), &pb.RunDocumentQueryRequest{
@@ -83,6 +85,7 @@ func TestRunDocumentQueryInlineBindsAParameterItDeclares(t *testing.T) {
 }
 
 func TestRunDocumentQueryInlineReadsHeldObjects(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, `package Garage {
 	private import DocumentQueries::*;
@@ -108,6 +111,7 @@ func TestRunDocumentQueryInlineReadsHeldObjects(t *testing.T) {
 }
 
 func TestRunDocumentQueryInlineFaultsArePositionedInTheExpression(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseTelescope(t, srv)
 	cases := []struct {
@@ -133,6 +137,7 @@ func TestRunDocumentQueryInlineFaultsArePositionedInTheExpression(t *testing.T) 
 }
 
 func TestRunDocumentQueryInlineAttachesTheOutcomeDetail(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, `package Observatory { part telescope; }`)
 	_, err := srv.RunDocumentQuery(context.Background(), &pb.RunDocumentQueryRequest{
@@ -159,6 +164,7 @@ func TestRunDocumentQueryInlineAttachesTheOutcomeDetail(t *testing.T) {
 }
 
 func TestRunDocumentQueryNamedAndInlineAreExclusive(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseTelescope(t, srv)
 	for name, request := range map[string]*pb.RunDocumentQueryRequest{
@@ -173,6 +179,7 @@ func TestRunDocumentQueryNamedAndInlineAreExclusive(t *testing.T) {
 }
 
 func TestRunDocumentQueryInlineRequiresItsCapability(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityInlineDocumentQuery)
 	hash := parseTelescope(t, srv)
 	_, err := srv.RunDocumentQuery(context.Background(), &pb.RunDocumentQueryRequest{ModelHash: hash, InlineQuery: inlineSubsystems})

@@ -8,6 +8,7 @@ import (
 // A filtered import, a library import and a filter reading a metaclass attribute answer
 // importedMembership over the symbol structure as they do over the written graph.
 func TestElementPropertiesReadFilteredAndLibraryImports(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     metadata def Safety;
     part def A { @Safety; }
@@ -29,6 +30,7 @@ func TestElementPropertiesReadFilteredAndLibraryImports(t *testing.T) {
 
 // A library alias an import brings in is its Membership, read at the id the library's form writes.
 func TestElementPropertiesIdentifyImportedLibraryAliases(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P { private import SI::*; }`)
 	for i, value := range r.property("P", "importedMembership").Values {
 		if value.GetElement().GetId() == "" {
@@ -40,6 +42,7 @@ func TestElementPropertiesIdentifyImportedLibraryAliases(t *testing.T) {
 // Two filtered imports of one namespace each import their own filter package, so the
 // namespace imports what either filter keeps.
 func TestElementPropertiesReadEachFilteredImportOfANamespace(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     metadata def Safety;
     metadata def Security;
@@ -67,6 +70,7 @@ func TestElementPropertiesReadEachFilteredImportOfANamespace(t *testing.T) {
 // A filter package's condition is owned by the package through its filter membership, so the
 // condition's parameters have no qualified name: the package is unnamed.
 func TestElementPropertiesFilterPackageOwnsItsCondition(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P { metadata def M; package L { part a; } view v { expose L::**[@M]; } }`)
 	for _, tc := range []struct{ element, property, want string }{
 		{"P__v___400_pfilter", "owner", "Package"},

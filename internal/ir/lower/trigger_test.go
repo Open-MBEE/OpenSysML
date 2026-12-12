@@ -79,7 +79,7 @@ func TestTriggerClassification_SignalTrigger(t *testing.T) {
 		}
 	}
 
-	for _, trans := range graph.Transitions {
+	for _, trans := range transitionsBySource(graph) {
 		for _, tr := range trans {
 			if stateNode, ok := tr.Source.(*ast.StateNode); ok && stateNode.Name == "waiting" {
 				if targetNode, ok := tr.Target.(*ast.StateNode); ok && targetNode.Name == "done" {
@@ -160,7 +160,7 @@ func TestTriggerClassification_ChangeEvent(t *testing.T) {
 
 	// Find transition
 	var transition *Transition
-	for _, trans := range graph.Transitions {
+	for _, trans := range transitionsBySource(graph) {
 		for _, t := range trans {
 			if stateNode, ok := t.Source.(*ast.StateNode); ok && stateNode.Name == "waiting" {
 				transition = t
@@ -235,7 +235,7 @@ func TestTriggerClassification_NilCompletion(t *testing.T) {
 
 	// Find transition
 	var transition *Transition
-	for _, trans := range graph.Transitions {
+	for _, trans := range transitionsBySource(graph) {
 		for _, t := range trans {
 			if stateNode, ok := t.Source.(*ast.StateNode); ok && stateNode.Name == "waiting" {
 				transition = t
@@ -287,7 +287,7 @@ func TestTriggerClassification_CallTrigger(t *testing.T) {
 	}
 
 	var trigger *ast.CallEvent
-	for _, transitions := range graph.Transitions {
+	for _, transitions := range transitionsBySource(graph) {
 		for _, tr := range transitions {
 			source, ok := tr.Source.(*ast.StateNode)
 			if !ok || source.Name != "waiting" {

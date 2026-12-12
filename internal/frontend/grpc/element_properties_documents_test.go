@@ -29,6 +29,7 @@ func excludedNames(resp *pb.GetElementPropertiesResponse) []string {
 }
 
 func TestElementPropertiesExcludesOnlyTheDocumentWithASyntaxError(t *testing.T) {
+	t.Parallel()
 	r := parseDocumentsForElementProperties(t,
 		&pb.SourceDocument{Name: "a.sysml", Source: &pb.SourceDocument_Content{Content: "package A { part def Unit; }"}},
 		&pb.SourceDocument{Name: "b.sysml", Source: &pb.SourceDocument_Content{Content: "package B { import A::*; part u : Unit; }"}},
@@ -57,6 +58,7 @@ func TestElementPropertiesExcludesOnlyTheDocumentWithASyntaxError(t *testing.T) 
 }
 
 func TestElementPropertiesExcludesTheLaterDocumentDeclaringATopLevelNameAgain(t *testing.T) {
+	t.Parallel()
 	r := parseDocumentsForElementProperties(t,
 		&pb.SourceDocument{Name: "a.sysml", Source: &pb.SourceDocument_Content{Content: "package A { part def Unit; }"}},
 		&pb.SourceDocument{Name: "b.sysml", Source: &pb.SourceDocument_Content{Content: "package B { part def Other; }"}},
@@ -83,6 +85,7 @@ func TestElementPropertiesExcludesTheLaterDocumentDeclaringATopLevelNameAgain(t 
 }
 
 func TestElementPropertiesExcludesNothingForAValidationError(t *testing.T) {
+	t.Parallel()
 	r := parseDocumentsForElementProperties(t,
 		&pb.SourceDocument{Name: "a.sysml", Source: &pb.SourceDocument_Content{Content: "package A { part def Unit; }"}},
 		&pb.SourceDocument{Name: "b.sysml", Source: &pb.SourceDocument_Content{Content: "package B { part broken : Missing; }"}},
@@ -96,6 +99,7 @@ func TestElementPropertiesExcludesNothingForAValidationError(t *testing.T) {
 }
 
 func TestElementPropertiesReadsAPackageAnUnreadableDocumentAlsoDeclares(t *testing.T) {
+	t.Parallel()
 	r := parseDocumentsForElementProperties(t,
 		&pb.SourceDocument{Name: "broken.sysml", Source: &pb.SourceDocument_Content{Content: "package A { part def Unit; part def }"}},
 		&pb.SourceDocument{Name: "good.sysml", Source: &pb.SourceDocument_Content{Content: "package A { part def Whole; }"}},
@@ -110,6 +114,7 @@ func TestElementPropertiesReadsAPackageAnUnreadableDocumentAlsoDeclares(t *testi
 }
 
 func TestElementPropertiesKeepsDocumentsWhoseShortNameOnlyIsShared(t *testing.T) {
+	t.Parallel()
 	r := parseDocumentsForElementProperties(t,
 		&pb.SourceDocument{Name: "alpha.sysml", Source: &pb.SourceDocument_Content{Content: "package <A> Alpha { part def Unit; }"}},
 		&pb.SourceDocument{Name: "a.sysml", Source: &pb.SourceDocument_Content{Content: "package A { part def Other; }"}},
@@ -125,6 +130,7 @@ func TestElementPropertiesKeepsDocumentsWhoseShortNameOnlyIsShared(t *testing.T)
 // TestElementPropertiesAnswerBesideAnExcludedDocument: an element of a readable document answers
 // whatever a second document does (a syntax error, a top-level name declared again, a validation error).
 func TestElementPropertiesAnswerBesideAnExcludedDocument(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, document, content string
 		excluded                []string
@@ -154,6 +160,7 @@ func TestElementPropertiesAnswerBesideAnExcludedDocument(t *testing.T) {
 }
 
 func TestElementPropertiesNameAnExcludedDocumentsElement(t *testing.T) {
+	t.Parallel()
 	r := parseDocumentsForElementProperties(t,
 		&pb.SourceDocument{Name: "u.sysml", Source: &pb.SourceDocument_Content{Content: "package U { private import C::*; part u : CD; }"}},
 		&pb.SourceDocument{Name: "c.sysml", Source: &pb.SourceDocument_Content{Content: "package C { part def CD; part y }"}},
@@ -175,6 +182,7 @@ func TestElementPropertiesNameAnExcludedDocumentsElement(t *testing.T) {
 // An id the element form cannot mint refuses the model whole, as Convert does: no
 // element answers, one of a document the parser could not read whole included.
 func TestElementPropertiesRefuseAModelWhoseIdsCannotBeMinted(t *testing.T) {
+	t.Parallel()
 	r := parseDocumentsForElementProperties(t,
 		&pb.SourceDocument{Name: "c.sysml", Source: &pb.SourceDocument_Content{Content: "package C { part def Broken; part def X { ; }"}},
 		&pb.SourceDocument{Name: "d.sysml", Source: &pb.SourceDocument_Content{Content: "package D {\n\tprivate import IdentityMetadata::*;\n\tpart def A { @ElementId { id = \"bad id\"; } }\n}"}},
@@ -190,6 +198,7 @@ func TestElementPropertiesRefuseAModelWhoseIdsCannotBeMinted(t *testing.T) {
 // A document whose ids the element form cannot write (two declarations claiming one id) is
 // excluded alone, with that error; the other document still answers.
 func TestElementPropertiesExcludesTheDocumentWhoseIdsCollide(t *testing.T) {
+	t.Parallel()
 	r := parseDocumentsForElementProperties(t,
 		&pb.SourceDocument{Name: "a.sysml", Source: &pb.SourceDocument_Content{Content: "package A { part x; }"}},
 		&pb.SourceDocument{Name: "d.sysml", Source: &pb.SourceDocument_Content{Content: "package D {\n\tprivate import IdentityMetadata::*;\n\tpart def A { @ElementId { id = \"same\"; } }\n\tpart def B { @ElementId { id = \"same\"; } }\n}"}},
@@ -214,6 +223,7 @@ func TestElementPropertiesExcludesTheDocumentWhoseIdsCollide(t *testing.T) {
 
 // What one set of documents excludes is not reported for another set parsed by the same service.
 func TestElementPropertiesExclusionsStayWithTheirDocumentSet(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parse := func(documents ...*pb.SourceDocument) *elementPropertiesReader {
 		t.Helper()

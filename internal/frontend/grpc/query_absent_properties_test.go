@@ -19,6 +19,7 @@ const absentPropertyModel = `package Demo {
 // A property the metamodel declares is absent on the elements without it, never a refusal,
 // even when no answered element carries it; the one element that carries it answers it.
 func TestQueryAnswersADeclaredPropertyNoElementCarriesAsAbsent(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, absentPropertyModel, &pb.Query{
 		Where:  primitive("@type", pb.PrimitiveOperator_PRIMITIVE_OPERATOR_EQUAL, false, "PartUsage"),
 		Select: []string{"name", "body", "payloadArgument"},
@@ -51,6 +52,7 @@ func TestQueryAnswersADeclaredPropertyNoElementCarriesAsAbsent(t *testing.T) {
 // An empty select reports every property but elementId, those of particular
 // metaclasses on the elements that carry them.
 func TestQueryDefaultSelectionReportsTheMetaclassProperties(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, absentPropertyModel, &pb.Query{})
 	byType := map[string]map[string]string{}
 	for _, element := range resp.Elements {
@@ -72,6 +74,7 @@ func TestQueryDefaultSelectionReportsTheMetaclassProperties(t *testing.T) {
 
 // A row lacking the sort key sorts first ascending and last descending.
 func TestOSLCQueryDescendingOrderPutsMissingKeysLast(t *testing.T) {
+	t.Parallel()
 	srv, hash, _ := runQueryOnSource(t, absentPropertyModel, &pb.Query{})
 	descending := oslcQuery(t, srv, hash, "oslc.select=sysml:name&oslc.orderBy=-sysml:name").Elements
 	ascending := oslcQuery(t, srv, hash, "oslc.select=sysml:name&oslc.orderBy=%2Bsysml:name").Elements

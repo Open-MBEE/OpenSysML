@@ -220,7 +220,7 @@ func (s *Service) restoreFromDisk(ctx context.Context, inputs []sourceInput, mod
 				}
 				var runReads *resolve.Reads
 				doc.Unfiltered, runReads, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind, doc.Root,
-					doc.Diagnostics, idx, passes.Options{Conformance: mode, Context: ctx}, batch)
+					doc.Diagnostics, idx, passes.Options{Conformance: mode, Context: ctx, ModelHygiene: true}, batch)
 				reads[inputs[i].name] = runReads
 			}
 			if err := ctx.Err(); err != nil {

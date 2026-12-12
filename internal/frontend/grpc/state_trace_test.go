@@ -23,6 +23,7 @@ package Trace {
 `
 
 func TestTraceDroppedCountToInt32(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		dropped int64
@@ -56,6 +57,7 @@ func parseStateTraceModel(t *testing.T, service *Service, content string) string
 }
 
 func TestExecuteStateTraceOrderAndOptIn(t *testing.T) {
+	t.Parallel()
 	service := mustNewService(t, 10)
 	modelHash := parseStateTraceModel(t, service, stateTraceMachine)
 	request := &pb.ExecuteStateRequest{
@@ -100,6 +102,7 @@ func TestExecuteStateTraceOrderAndOptIn(t *testing.T) {
 }
 
 func TestExecuteStateTraceReportsTerminateAtTerminationInstant(t *testing.T) {
+	t.Parallel()
 	service := mustNewService(t, 10)
 	modelHash := parseStateTraceModel(t, service, `
 package Termination {
@@ -149,6 +152,7 @@ package Termination {
 }
 
 func TestExecuteStateTraceReportsChoice(t *testing.T) {
+	t.Parallel()
 	service := mustNewService(t, 10)
 	modelHash := parseStateTraceModel(t, service, `
 package Trace {
@@ -192,6 +196,7 @@ package Trace {
 }
 
 func TestExecuteStateTraceCapabilityAndExplore(t *testing.T) {
+	t.Parallel()
 	_, err := mustNewServiceWithout(t, CapabilityStateTrace).ExecuteState(context.Background(), &pb.ExecuteStateRequest{Trace: true})
 	if connect.CodeOf(err) != connect.CodeUnimplemented || !strings.Contains(err.Error(), CapabilityStateTrace) {
 		t.Fatalf("without capability: %v, want UNIMPLEMENTED naming %q", err, CapabilityStateTrace)
@@ -205,6 +210,7 @@ func TestExecuteStateTraceCapabilityAndExplore(t *testing.T) {
 }
 
 func TestExecuteStateTraceRetainsFailuresAndReportsDroppedRecords(t *testing.T) {
+	t.Parallel()
 	service := mustNewService(t, 10)
 	modelHash := parseStateTraceModel(t, service, `
 package Trace {

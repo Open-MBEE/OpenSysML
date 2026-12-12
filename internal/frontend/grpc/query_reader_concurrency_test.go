@@ -11,6 +11,7 @@ import (
 // A query row naming a library feature files its symbol in the reader GetElementProperties
 // shares; run with -race, the two calls must not read the memoizing model at once.
 func TestQueryAndGetElementPropertiesShareTheReaderUnderItsLock(t *testing.T) {
+	t.Parallel()
 	// The symbol is filed once per held model, so each round reads a fresh one.
 	for range 8 {
 		srv := mustNewService(t, 10)

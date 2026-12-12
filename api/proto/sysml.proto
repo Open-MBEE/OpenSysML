@@ -1189,12 +1189,11 @@ message ElementPropertyValue {
 // DiagnosticsRequest gets all diagnostics for a model
 message DiagnosticsRequest {
   string model_hash = 1;
-  // Lints left out of the diagnostics, by code (`sysml -disable-lint`): one of
-  // undeclared-signal, deferred-keeper-unmarked or
-  // rounded-real-literal. A code naming no lint is INVALID_ARGUMENT.
+  // Lints left out of the diagnostics, by code (`sysml -disable-lint`), as
+  // docs/reference/diagnostics.md lists them. A code naming no lint is INVALID_ARGUMENT.
   repeated string disable_lint = 2;
-  // Opt-in lints kept in the diagnostics, by code (`sysml -enable-lint`):
-  // rounded-real-literal. Off unless named; disable_lint wins.
+  // Opt-in lints kept in the diagnostics, by code (`sysml -enable-lint`).
+  // Off unless named; disable_lint wins.
   repeated string enable_lint = 3;
 }
 

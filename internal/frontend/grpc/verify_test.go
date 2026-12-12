@@ -90,6 +90,7 @@ func mustVerifyModel(t *testing.T, srv *Service, source, hash string) string {
 // TestVerificationCapabilityReported verifies a client can require verification
 // before asking for it.
 func TestVerificationCapabilityReported(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	info, err := srv.GetServerInfo(context.Background(), &pb.ServerInfoRequest{})
 	if err != nil {
@@ -104,6 +105,7 @@ func TestVerificationCapabilityReported(t *testing.T) {
 // for the subject named, and that a condition evaluating to false is reported as
 // a verdict rather than as an error.
 func TestVerifyConstraintHoldsAndFails(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verifyModelSource, "verify-constraint")
 
@@ -156,6 +158,7 @@ func TestVerifyConstraintHoldsAndFails(t *testing.T) {
 // TestVerifyRequirementHoldsAndFails verifies the same for requirements, whose
 // verdict is over their required constraints.
 func TestVerifyRequirementHoldsAndFails(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verifyModelSource, "verify-requirement")
 
@@ -197,6 +200,7 @@ func TestVerifyRequirementHoldsAndFails(t *testing.T) {
 // in the response rather than as a transport failure, as the other runtime RPCs
 // report theirs.
 func TestVerifyConstraintUnknownSymbol(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verifyModelSource, "verify-unknown-symbol")
 
@@ -215,6 +219,7 @@ func TestVerifyConstraintUnknownSymbol(t *testing.T) {
 // TestVerifyConstraintUnknownSubject verifies a subject that cannot be
 // instantiated is reported as such, not as a failing verdict.
 func TestVerifyConstraintUnknownSubject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verifyModelSource, "verify-unknown-subject")
 
@@ -234,6 +239,7 @@ func TestVerifyConstraintUnknownSubject(t *testing.T) {
 // TestVerifyUncachedModelIsNotFound verifies an evicted model is NOT FOUND, so a
 // client can tell it apart from a model that answers.
 func TestVerifyUncachedModelIsNotFound(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	for name, call := range map[string]func() error{
@@ -278,6 +284,7 @@ func TestVerifyUncachedModelIsNotFound(t *testing.T) {
 // TestVerifySatisfactionEvaluatesEveryAssertion verifies %satisfy's answer is
 // scriptable: one verdict per assertion the model states, in declaration order.
 func TestVerifySatisfactionEvaluatesEveryAssertion(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verifyModelSource, "verify-satisfy")
 
@@ -322,6 +329,7 @@ func TestVerifySatisfactionEvaluatesEveryAssertion(t *testing.T) {
 // TestVerifySatisfactionNarrowedToASymbol verifies a symbol limits evaluation to
 // the assertions that element states.
 func TestVerifySatisfactionNarrowedToASymbol(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	source := `package Demo {
 	part def Vehicle {
@@ -370,6 +378,7 @@ func TestVerifySatisfactionNarrowedToASymbol(t *testing.T) {
 // requirement <name> : <def> by <part>` usage is itself one assertion, so naming
 // it evaluates that assertion rather than the assertions of its scope.
 func TestVerifySatisfactionNarrowedToANamedAssertion(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	source := `package Demo {
 	part def Vehicle {
@@ -415,6 +424,7 @@ func TestVerifySatisfactionNarrowedToANamedAssertion(t *testing.T) {
 // TestVerifySatisfactionOfAnElementStatingNone verifies the answer for an element
 // that asserts nothing says so rather than reporting a passing model.
 func TestVerifySatisfactionOfAnElementStatingNone(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verifyModelSource, "verify-satisfy-none")
 
@@ -432,6 +442,7 @@ func TestVerifySatisfactionOfAnElementStatingNone(t *testing.T) {
 
 // TestEvaluateCalcInvokesWithArguments verifies %calc's invocation form.
 func TestEvaluateCalcInvokesWithArguments(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verifyModelSource, "verify-calc-args")
 
@@ -458,6 +469,7 @@ func TestEvaluateCalcInvokesWithArguments(t *testing.T) {
 // arguments is evaluated from its own members, as SysML 7.17 specifies and as
 // %calc does at the prompt.
 func TestEvaluateCalcUsageReportsItsOutputs(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	source := `package Demo {
 	calc def Two {
@@ -496,6 +508,7 @@ func TestEvaluateCalcUsageReportsItsOutputs(t *testing.T) {
 // A calc usage evaluated from its members is one run under the registry like any
 // other evaluation, so a caller already gone fails the call unperformed.
 func TestEvaluateCalcUsageCanceledCallerFailsTheCall(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, `package Demo {
 	calc def Two { in n; out a = n + 1; }
@@ -513,6 +526,7 @@ func TestEvaluateCalcUsageCanceledCallerFailsTheCall(t *testing.T) {
 // TestEvaluateCalcUnknownSymbol verifies an unknown name is reported in the
 // response rather than as a transport failure.
 func TestEvaluateCalcUnknownSymbol(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verifyModelSource, "verify-calc-unknown")
 
@@ -531,6 +545,7 @@ func TestEvaluateCalcUnknownSymbol(t *testing.T) {
 // TestVerifyWrongKindIsClassified verifies naming an element of another kind is
 // reported as a wrong request, distinguishably from an undecided verdict.
 func TestVerifyWrongKindIsClassified(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verifyModelSource, "verify-wrong-kind")
 
@@ -580,6 +595,7 @@ func TestVerifyWrongKindIsClassified(t *testing.T) {
 // TestVerifySatisfactionOfAnAliasIsWrongKind verifies narrowing satisfaction to an
 // element that can state none is reported as a wrong request.
 func TestVerifySatisfactionOfAnAliasIsWrongKind(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, `package Demo {
 	part def Vehicle;
@@ -602,6 +618,7 @@ func TestVerifySatisfactionOfAnAliasIsWrongKind(t *testing.T) {
 // TestVerdictFalseCarriesNoFailureReason verifies a model answering false stays a
 // verdict, so a client reading the reason cannot mistake it for a bad request.
 func TestVerdictFalseCarriesNoFailureReason(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verifyModelSource, "verify-false-reason")
 
@@ -625,6 +642,7 @@ func TestVerdictFalseCarriesNoFailureReason(t *testing.T) {
 // requests over one model answer alike, each on a worker of its own, including
 // ones that name an unknown symbol, whose resolution errors are that request's.
 func TestVerifyConstraintConcurrentRequestsShareTheModel(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verifyModelSource, "verify-concurrent")
 

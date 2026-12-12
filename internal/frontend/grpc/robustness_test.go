@@ -15,6 +15,7 @@ import (
 // TestGRPCRobustness exercises failure modes: missing models, invalid symbols, parse errors.
 // Each RPC must return typed errors, never panic.
 func TestGRPCRobustness(t *testing.T) {
+	t.Parallel()
 	service := mustNewService(t, 10) // cache size 10
 
 	t.Run("parse_invalid_syntax", func(t *testing.T) {
@@ -195,6 +196,7 @@ func TestGRPCRobustness(t *testing.T) {
 }
 
 func TestGRPCAuthoringRobustness(t *testing.T) {
+	t.Parallel()
 	service := mustNewService(t, 10)
 	hash := mustParsedModel(t, service, `package Demo {
     part def Base;
@@ -246,6 +248,7 @@ func TestGRPCAuthoringRobustness(t *testing.T) {
 // service does not hold fails with a typed status naming the parameter, never
 // a panic — nothing held, an unknown id, a path reaching no object.
 func TestGRPCObjectBindingRobustness(t *testing.T) {
+	t.Parallel()
 	service := mustNewService(t, 10)
 	hash := parseFixture(t, service, objectFixture)
 

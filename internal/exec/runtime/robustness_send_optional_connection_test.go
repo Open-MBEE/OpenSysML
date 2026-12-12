@@ -11,6 +11,7 @@ import (
 // TestRuntimeRobustnessSendOptionalConnection: a send through a port only an empty optional
 // connection usage names fails as a typed error naming the port; never delivered or dropped.
 func TestRuntimeRobustnessSendOptionalConnection(t *testing.T) {
+	t.Parallel()
 	t.Run("unbound_optional_connection_is_unroutable", testUnboundOptionalConnectionIsUnroutable)
 	t.Run("optional_connection_with_a_subsetter_routes", testOptionalConnectionWithASubsetterRoutes)
 	t.Run("optional_connection_bound_to_a_required_one_holds_it", testOptionalConnectionBoundToARequiredOneHoldsIt)

@@ -11,6 +11,7 @@ import (
 // ToolExecution: every one is the typed error of its kind, never a panic, a hang
 // or a body the calc was not to run.
 func TestRuntimeRobustnessToolCalc(t *testing.T) {
+	t.Parallel()
 	t.Run("no_runner", func(t *testing.T) {
 		ctx, scope := analysisFixture(t, toolCalcModel)
 		_, err := ctx.InvokeCalc(calcNamed(t, scope, "Thermal"), thermalArgs(t, ctx, scope), scope)

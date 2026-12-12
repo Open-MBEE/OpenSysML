@@ -52,6 +52,7 @@ func symbolOf(t *testing.T, r *elementPropertiesReader, req *pb.GetSymbolRequest
 }
 
 func TestSymbolReportsWhatTheDeclarationWrites(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, writtenFactsModel)
 	read := func(id string) *pb.SymbolInfo { return symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: id}) }
 
@@ -142,6 +143,7 @@ func TestSymbolReportsWhatTheDeclarationWrites(t *testing.T) {
 
 // What Symbol reports as written is what GetElementProperties derives, for every element a walk of child_ids reaches.
 func TestSymbolWrittenFactsAgreeWithElementProperties(t *testing.T) {
+	t.Parallel()
 	seen, compared := compareWrittenFacts(t, parseForElementProperties(t, writtenFactsModel), "P")
 	if seen < 40 || compared < 150 {
 		t.Errorf("walk reached %d elements and compared %d facts, want the whole model", seen, compared)
@@ -151,6 +153,7 @@ func TestSymbolWrittenFactsAgreeWithElementProperties(t *testing.T) {
 // A `first x;` marker is the Membership of the member it names (SysML.xtext InitialNodeMember), owned by the
 // body declaring it, here the inherited Actions::Action::start; `first x then y;` is a SuccessionAsUsage.
 func TestSymbolReadsAStartMarkerAsElementPropertiesDoes(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package F1 {
 	action def Descend { first start; action burn; first start then burn; then action coast; }
 }`)
@@ -267,6 +270,7 @@ func compareWrittenFacts(t *testing.T, r *elementPropertiesReader, root string) 
 }
 
 func TestSymbolDerivesOnlyWhatTheRequestNames(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, writtenFactsModel)
 	a := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: "P::A", Properties: []string{"ownedMember"}})
 	if len(a.Properties) != 1 || len(a.Properties[0].Values) != 1 {
@@ -315,6 +319,7 @@ func TestSymbolDerivesOnlyWhatTheRequestNames(t *testing.T) {
 }
 
 func TestSymbolWithholdsTheNewFactsWithoutTheirCapabilities(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, writtenFactsModel)
 	old, err := NewServiceWithUnavailableCapabilitiesForTesting(10, "test", []string{CapabilitySymbolWrittenFacts, CapabilitySymbolDerivedReads})
 	if err != nil {
@@ -346,6 +351,7 @@ const expressionReadModel = `package E {
 // TestSymbolReachesExpressionStructureByNamedReads walks a value's expression tree with Symbol
 // alone: value.expression_id names the root, and each node's named reads name its operands.
 func TestSymbolReachesExpressionStructureByNamedReads(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, expressionReadModel)
 	node := func(id string, names ...string) *pb.SymbolInfo {
 		t.Helper()
@@ -416,6 +422,7 @@ func TestSymbolReachesExpressionStructureByNamedReads(t *testing.T) {
 
 // A comment whose `about` names its owner is the owner's; an alias owns no annotation of its target's.
 func TestSymbolOwnedAnnotationsAreItsOwn(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package Q {
 	part def T { doc /* t doc */ }
 	alias U for T;
@@ -449,6 +456,7 @@ func TestSymbolOwnedAnnotationsAreItsOwn(t *testing.T) {
 
 // A relationship a derived read answers, implied ones included, reads again as a symbol under the id it was answered with.
 func TestSymbolReopensTheRelationshipsItsPropertiesAnswer(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
 	action def Shorthand { action a1; action a2; first a1; then a2; }
 }`)
@@ -491,6 +499,7 @@ func TestSymbolReopensTheRelationshipsItsPropertiesAnswer(t *testing.T) {
 // A request stating no lookup kind reads its string name first, then as an id, so it reopens every id a
 // derived read answered: relationships written and implied, and the unnamed elements they own.
 func TestSymbolReopensWhatItAnswersWithoutALookupKind(t *testing.T) {
+	t.Parallel()
 	const model = `package P {
 	action def Shorthand { action a1; action a2; first a1; then a2; }
 	part def D { attribute m = 1; part d : D [1..2]; }

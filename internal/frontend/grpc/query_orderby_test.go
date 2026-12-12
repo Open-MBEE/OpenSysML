@@ -32,6 +32,7 @@ func orderedQuery(where *pb.Constraint, orderBy ...string) *pb.Query {
 // elements by the named property's text, byte-wise, so capitals precede
 // lower-case names.
 func TestQueryOrderByNameSortsAscendingByteWise(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, orderedModel, orderedQuery(
 		primitive(QueryPropType, opInstanceOf, false, "Usage", "Definition"), QueryPropName))
 	want := []string{"Sorted::Alpha", "Sorted::Beta", "Sorted::alpha", "Sorted::alpha", "Sorted::many", "Sorted::nine", "Sorted::ten"}
@@ -43,6 +44,7 @@ func TestQueryOrderByNameSortsAscendingByteWise(t *testing.T) {
 // TestQueryOrderByListGovernsPrecedence verifies the first property sorts,
 // the next breaks its ties, and declaration order breaks the last ones.
 func TestQueryOrderByListGovernsPrecedence(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, orderedModel, orderedQuery(nil, QueryPropType, QueryPropName))
 	want := []string{"Sorted::alpha", "Sorted", "Sorted::Alpha", "Sorted::Beta", "Sorted::alpha", "Sorted::many", "Sorted::nine", "Sorted::ten"}
 	if got := queryIDs(resp); !slices.Equal(got, want) {
@@ -60,6 +62,7 @@ func TestQueryOrderByListGovernsPrecedence(t *testing.T) {
 // TestQueryOrderByNumberComparesNumerically verifies an ordered property sorts
 // as numbers, with the unbounded "*" greatest, rather than as text.
 func TestQueryOrderByNumberComparesNumerically(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, orderedModel, orderedQuery(
 		primitive(QueryPropType, opEqual, false, "PartUsage"), QueryPropMultiplicityUpper))
 	want := []string{"Sorted::alpha", "Sorted::nine", "Sorted::ten", "Sorted::many"}
@@ -71,6 +74,7 @@ func TestQueryOrderByNumberComparesNumerically(t *testing.T) {
 // TestQueryOrderByBooleanPutsFalseFirst verifies a boolean property sorts
 // false before true.
 func TestQueryOrderByBooleanPutsFalseFirst(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, orderedModel, orderedQuery(
 		primitive(QueryPropType, opEqual, false, "PartDefinition"), QueryPropIsAbstract))
 	if got, want := queryIDs(resp), []string{"Sorted::Alpha", "Sorted::Beta"}; !slices.Equal(got, want) {
@@ -82,6 +86,7 @@ func TestQueryOrderByBooleanPutsFalseFirst(t *testing.T) {
 // precede those with it, keeping declaration order among themselves, so a
 // property not every element has still gives one total order.
 func TestQueryOrderByAbsentValuesSortFirst(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, orderedModel, orderedQuery(
 		primitive(QueryPropType, opEqual, false, "PartUsage"), QueryPropShortName))
 	if got, want := queryIDs(resp), []string{"Sorted::ten", "Sorted::many", "Sorted::alpha", "Sorted::nine"}; !slices.Equal(got, want) {
@@ -97,6 +102,7 @@ func TestQueryOrderByAbsentValuesSortFirst(t *testing.T) {
 // TestQueryOrderByDoesNotWidenTheProjection verifies sorting by a property
 // select leaves out reports only what select asked for.
 func TestQueryOrderByDoesNotWidenTheProjection(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, orderedModel, orderedQuery(
 		primitive(QueryPropType, opEqual, false, "PartUsage"), QueryPropMultiplicityUpper))
 	for _, element := range resp.Elements {
@@ -112,6 +118,7 @@ func TestQueryOrderByDoesNotWidenTheProjection(t *testing.T) {
 // TestQueryOrderByUnknownPropertyFails verifies an unknown sort property is
 // refused as select and where refuse one, even when nothing would be sorted.
 func TestQueryOrderByUnknownPropertyFails(t *testing.T) {
+	t.Parallel()
 	_, err := runQuery(t, &pb.Query{OrderBy: []string{"colour"}})
 	assertQueryError(t, err, QueryErrUnknownProperty)
 	_, err = runQuery(t, &pb.Query{
@@ -124,6 +131,7 @@ func TestQueryOrderByUnknownPropertyFails(t *testing.T) {
 // TestQueryWithoutOrderByKeepsDeclarationOrder verifies an empty orderBy is
 // the declaration order the service always reported.
 func TestQueryWithoutOrderByKeepsDeclarationOrder(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, orderedModel, orderedQuery(primitive(QueryPropType, opInstanceOf, false, "Usage")))
 	want := []string{"Sorted::ten", "Sorted::nine", "Sorted::many", "Sorted::alpha", "Sorted::alpha"}
 	if got := queryIDs(resp); !slices.Equal(got, want) {

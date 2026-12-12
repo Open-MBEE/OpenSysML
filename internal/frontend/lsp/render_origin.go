@@ -5,6 +5,7 @@ import (
 	"go.lsp.dev/uri"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
@@ -50,7 +51,22 @@ func (s *Server) originOf(doc *model.Document, o view.Origin) *RenderOrigin {
 }
 
 // RenderOwner is one namespace declaring an element, as an edit names it.
+// Visibility is as RenderNode's: a path may not chain into a hidden owner.
 type RenderOwner struct {
-	FQN     string `json:"fqn"`
-	Feature bool   `json:"feature"`
+	FQN        string `json:"fqn"`
+	Feature    bool   `json:"feature"`
+	Visibility string `json:"visibility,omitempty"`
+}
+
+// renderVisibility names a declared visibility that hides a member from other
+// namespaces (`private`, `protected`); empty for a public one, stated or not.
+func renderVisibility(v ast.Visibility) string {
+	switch v {
+	case ast.VisibilityPrivate:
+		return "private"
+	case ast.VisibilityProtected:
+		return "protected"
+	default:
+		return ""
+	}
 }

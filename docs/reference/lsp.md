@@ -221,6 +221,12 @@ read the same way and corresponding to the CLI's `-enable-lint`:
 { "sysml": { "enabledLints": ["rounded-real-literal"] } }
 ```
 
+The opt-in lints are `rounded-real-literal` and the four
+[model hygiene lints](diagnostics.md#model-hygiene-lints-in-detail): `unused-definition`,
+`missing-doc`, `naming-convention` and `empty-enum`. Once enabled, the last three offer a quick
+fix as a code action: a documentation stub, a rename of the declaration and every name reaching
+it across the workspace, and a placeholder enumerated value.
+
 A lint named by both settings is off.
 
 ## Library roots (setting)
@@ -388,7 +394,8 @@ The result, for `{"view": "KitViews::widgetTree"}` over a document declaring
 | `rank` | On a node a `DiagramLayout::Rank` of the view orders: its place among its siblings, from 1, siblings ranked alike sharing a number. Absent for a node the view does not rank. |
 | `notation` | On a node with an `fqn`: the keyword the declaration was written with (`part def`, `port`, `state`), which is the `memberKind` a `move` asks the new owner to admit. |
 | `declaration` | On a node or edge a workspace document declares but no qualified name reaches — an unnamed transition, a connection inside an unnamed part — the `range` of that declaration, in place of `fqn`; the range is one of the document `origin.uri` names, this one or, for a client advertising `openSysmlCrossDocumentLayout`, another of the workspace. `opensysml/applyModelEdit`'s `setLayout` and `setRoute` take it, with `declaredIn` when it is another document's, as the target of an inline annotation, since a view body has no name to state one about; no other operation reaches such an element. |
-| `owners` | On a node with an `fqn`: the namespaces declaring it, nearest first, each as its `fqn` and whether it is a `feature`, whether or not the view draws them. A client writes a connection into the nearest owner two nodes share, or into the document when they share none, and spells each end from there — through a feature by `.`, into any other namespace by `::` (`tank.fuelOut`, `Car::tank.fuelOut`). Absent for a top-level declaration. |
+| `owners` | On a node with an `fqn`: the namespaces declaring it, nearest first, each as its `fqn`, whether it is a `feature`, and its `visibility` when hidden, whether or not the view draws them. A client writes a connection into the nearest owner two nodes share, or into the document when they share none, and spells each end from there — through a feature by `.`, into any other namespace by `::` (`tank.fuelOut`, `Car::tank.fuelOut`). Absent for a top-level declaration. |
+| `visibility` | On a node with an `fqn`, and on each of its `owners`: `private` or `protected` when the declaration is so, absent when it is public. A path chains only through public members after its first name, so a client offers no connection end whose path from the owner it would be written in passes a hidden one. |
 | `palette` | What a diagram of this kind offers to add, in the document's language: `members` are member kinds for `applyModelEdit`'s `addMember`, `connections` are connection kinds for `addConnection`, `typed` are the `members` that may be given a `type`, and `owners` lists, for each member only some bodies declare (`subject`, `actor`, `stakeholder` in a requirement or case, `objective` in a case), the ids of the nodes whose declaration opens such a body — a client offers such a member on those nodes alone, and a member absent from `owners` on every declared node. The same admission decides where a node may be moved: `owners` also lists, under the `notation` of each drawn node that only some bodies declare (`entry action`, `subject`), the nodes that admit it, so a client offers as the new owner of a node the declared nodes, and the document, that its `notation` finds in `owners` — or every one when it is absent. An `interconnection` offers parts, ports, items, attributes and the connection kinds; a `state` diagram states and transitions; an `action` or `sequence` diagram actions, control nodes and successions; a `tree` every kind the language has. Absent for a kind that is not edited from a diagram — a `table`, whose rows name no owner or endpoint to act on, included. |
 | `fill`, `border` | On a node, when the request named a `palette`: the `#RRGGBB` colours the palette gives the node's box and its outline, the same the DOT and Mermaid forms draw it with — a definition its keyword family's colour, a usage a lighter tint of it, both lightened until black text reads on them. PlantUML draws the same fill. A `sequence` participant carries `fill` alone when PlantUML fills it; Mermaid sequence diagrams accept a palette but cannot fill individual participants. Absent for a node the palette leaves black and white — a control node, a container drawn around its children (a `tree` fills those too, drawing containment as edges) — and for every node when no palette was named. A server that does not advertise `openSysmlRenderPalette` never sends them. |
 | `nameSynthesized` | On a node: `true` when the model did not give the `name`: a migration made it up for an element its source left unnamed (`MigrationMetadata::SynthesizedName`), or it is the language's own `start` or `done` of an action's flow. Such a name keys the node but a diagram does not show it — the DOT form draws the node unnamed, a control node as its bare symbol. Absent otherwise. An edge whose only text would be such a name carries no `label`, as one the source left unnamed. |
@@ -829,9 +836,10 @@ edited in draw.io, as the `DiagramLayout` edits `opensysml/applyModelEdit` would
 |---|---|
 | `textDocument` | The document the view is rendered through, as `opensysml/render` takes it. |
 | `path` / `content` | The draw.io file, by path on the server's host or as its text; one of the two. The compressed form draw.io desktop saves is read as the uncompressed one is. |
-| `view` | The view to import when the file has several pages; omitted, the one page's view. |
+| `view` | The view to import when the file has several pages; omitted, the one page's view. With `structure`, also the view a one-page file drawn in draw.io from scratch is drawn into: such a page records no view, and nothing is deleted for what it lacks. |
 | `inline` | Write the annotations beside the elements rather than in the view's body (for a node a view nested in the imported one draws, the body of that nested view, which is the one it reads). A `Layout`, `Route` or `Style` the view's body already states about an element is rewritten there, as that is the one the view draws. |
 | `structure` | Let the file author the model: shapes and lines drawn in draw.io are declared and elements whose cells were deleted are deleted (see below). Omitted, they are reported as `unknown` and `deleted` and the model keeps its structure. |
+| `seed` | The text a document holding nothing but blanks is imported into as if it held it: the view is rendered from it and `edit` writes it with what the file adds, over the document's own text. The document is not changed, and one that holds text is refused. |
 | `dryRun` | Echoed in the result; the server never writes files, so a client applying nothing gets the same answer. |
 
 The server renders the view, exports it again as the writer would, and compares the file with
@@ -850,11 +858,13 @@ editor refused and why. An untouched export answers no edits and no `edit`.
 
 With `structure` set, the structural edits come first in `edits`, each with the `kind` `add`,
 `connect` or `delete`, a `target` describing it (`add part valve to Plant::Loop`) and the `cell`
-it was read from: a shape labelled `«kind» name` or `kind name` (or a copy of an exported shape
-retyped to a new name) is declared in the element it is drawn inside, or in the namespace of the
+it was read from: a shape labelled `«kind» name` or `kind name`, a named shape of the draw.io
+shape library (an `<object>` whose `kind` is its only stamp; its whole label is the name, several
+words as one quoted name) or a copy of an exported shape
+retyped to a new name is declared in the element it is drawn inside, or in the namespace of the
 elements the view draws at its top; a line between two elements is declared as a `connection` (a
 `transition` between states, a `succession` between actions, or the kind its label states as
-`«kind» name`) in the innermost namespace holding both ends; an element none of whose cells the
+`«kind» name` or its library stamp names) in the innermost namespace holding both ends; an element none of whose cells the
 file kept, or a named connection, transition, succession, flow or binding whose line it dropped,
 is deleted without cascading — and only when the file's cells record the render options the
 import renders with; otherwise the missing cells stay in `deleted` with a notice. A structural edit the model editor refuses — an unknown kind, a

@@ -61,6 +61,7 @@ func errorDiagnostics(diags []*pb.Diagnostic) []*pb.Diagnostic {
 // model author writes the name — quoted — as well as in the unquoted spelling the
 // index records, which clients already send.
 func TestInstantiateAcceptsBothSpellings(t *testing.T) {
+	t.Parallel()
 	for _, id := range []string{"'My Pkg'::Car", "My Pkg::Car"} {
 		// A service of its own per spelling: one object of the type per model, so
 		// what is under test is the spelling, not a second materialization.
@@ -85,6 +86,7 @@ func TestInstantiateAcceptsBothSpellings(t *testing.T) {
 // The same rule holds for every RPC that takes a symbol ID, so no surface is the
 // odd one out.
 func TestSymbolIDSpellingHoldsOnEveryRPC(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseQuotedNamesModel(t, srv, "test-spelling-rpcs")
 	ctx := context.Background()
@@ -123,6 +125,7 @@ func TestSymbolIDSpellingHoldsOnEveryRPC(t *testing.T) {
 // A name nothing declares is still not found, whichever spelling asks for it, and
 // a malformed ID is reported rather than panicking.
 func TestSymbolIDSpellingDoesNotInventSymbols(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseQuotedNamesModel(t, srv, "test-spelling-missing")
 
@@ -143,6 +146,7 @@ func TestSymbolIDSpellingDoesNotInventSymbols(t *testing.T) {
 // The quoting is notation, not part of the name: the ID a client sends is read as
 // the name the index records.
 func TestUnquotedName(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		id   string
 		want string

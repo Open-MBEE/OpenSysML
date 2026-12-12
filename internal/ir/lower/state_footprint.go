@@ -50,7 +50,8 @@ func (g *StateGraph) BehaviorFootprint(behavior StateBehavior) Footprint {
 func (g *StateGraph) lowerFootprints() {
 	g.footprintsOnce.Do(func() {
 		g.behaviorFootprints = make(map[ast.Node]Footprint)
-		for _, behaviors := range g.Behaviors {
+		for id := range g.states {
+			behaviors := g.states[id].behaviors
 			if behaviors == nil {
 				continue
 			}
@@ -60,19 +61,18 @@ func (g *StateGraph) lowerFootprints() {
 				}
 			}
 		}
-		for _, behavior := range g.TerminateBehaviors {
-			g.behaviorFootprints[behavior.Node] = behaviorFootprint(g, behavior)
+		for i := range g.terminates {
+			if behavior := g.terminates[i].behavior; behavior != nil {
+				g.behaviorFootprints[behavior.Node] = behaviorFootprint(g, *behavior)
+			}
 		}
 		g.transitionFootprints = make(map[*Transition]Footprint)
 		g.branchFootprints = make(map[*Transition]Footprint)
-		for source, transitions := range g.Transitions {
-			_, isState := source.(*ast.StateNode)
-			for _, trans := range transitions {
-				if isState {
-					g.transitionFootprints[trans] = transitionFootprint(g, trans)
-				} else {
-					g.branchFootprints[trans] = branchFootprint(g, trans)
-				}
+		for _, trans := range g.TransitionList() {
+			if _, isState := trans.Source.(*ast.StateNode); isState {
+				g.transitionFootprints[trans] = transitionFootprint(g, trans)
+			} else {
+				g.branchFootprints[trans] = branchFootprint(g, trans)
 			}
 		}
 	})
@@ -186,11 +186,11 @@ func (g *StateGraph) sharedExitBoundary(origin *ast.StateNode, segs []*Transitio
 		}
 		boundary := g.commonAncestor(origin, target)
 		if g.encloses(origin, target) {
-			boundary = g.ParentState[origin]
+			boundary = g.parentState(origin)
 		}
 		boundaries[boundary] = true
 	}
-	for state := origin; state != nil; state = g.ParentState[state] {
+	for state := origin; state != nil; state = g.parentState(state) {
 		if boundaries[state] {
 			return state, true
 		}
@@ -210,7 +210,7 @@ func (g *StateGraph) branchFootprintFrom(source *ast.StateNode, seg *Transition,
 	b := &stateFootprintBuilder{footprintBuilder: &footprintBuilder{resolver: g.resolver, sem: g.Semantics()}, graph: g, crossed: make(map[*ast.PseudostateNode]bool)}
 	if shared {
 		b.exitedBefore = make(map[*ast.StateNode]bool)
-		for state := source; state != nil && state != upTo; state = g.ParentState[state] {
+		for state := source; state != nil && state != upTo; state = g.parentState(state) {
 			b.exitedBefore[state] = true
 		}
 	}
@@ -231,7 +231,7 @@ func (g *StateGraph) branchFootprintFrom(source *ast.StateNode, seg *Transition,
 // footprint dynamic.
 func (g *StateGraph) JoinSegmentFootprints(join *ast.PseudostateNode, segs []*Transition) []Footprint {
 	g.lowerFootprints()
-	plan := g.JoinPlans[join]
+	plan := g.joinPlan(join)
 	fps := make([]Footprint, len(segs))
 	for i, seg := range segs {
 		b := &stateFootprintBuilder{footprintBuilder: &footprintBuilder{resolver: g.resolver, sem: g.Semantics()}, graph: g, crossed: make(map[*ast.PseudostateNode]bool)}
@@ -247,7 +247,7 @@ func (g *StateGraph) JoinSegmentFootprints(join *ast.PseudostateNode, segs []*Tr
 		for _, effect := range seg.Effect {
 			b.statements(effect.Body)
 		}
-		for state := source; state != nil && state != plan.Owner; state = g.ParentState[state] {
+		for state := source; state != nil && state != plan.Owner; state = g.parentState(state) {
 			b.exits(state)
 		}
 		fps[i] = b.footprint
@@ -351,12 +351,12 @@ func (b *stateFootprintBuilder) terminate(source *ast.StateNode, node *ast.Usage
 // performs adds the body and termination of a terminate node naming the occurrence
 // it ends and returns the completion vertex it moves to; false for an unnamed one.
 func (b *stateFootprintBuilder) performs(node *ast.Usage) (*ast.StateNode, bool) {
-	behavior, named := b.graph.TerminateBehaviors[node]
+	behavior, named := b.graph.terminateBehavior(node)
 	if !named {
 		return nil, false
 	}
 	b.merge(b.graph.behaviorFootprints[behavior.Node])
-	return b.graph.TerminateCompletion[node], true
+	return b.graph.terminateCompletion(node), true
 }
 
 // pseudostate adds what a route through the pseudostate may do: every branch of
@@ -371,7 +371,7 @@ func (b *stateFootprintBuilder) pseudostate(source *ast.StateNode, seg *Transiti
 	b.crossed[ps] = true
 	switch ps.Kind {
 	case ast.PseudostateChoice, ast.PseudostateJunction:
-		for _, branch := range b.graph.Transitions[ps] {
+		for _, branch := range b.graph.transitionsFrom(ps) {
 			b.segment(source, branch)
 		}
 	case ast.PseudostateFork:
@@ -379,7 +379,7 @@ func (b *stateFootprintBuilder) pseudostate(source *ast.StateNode, seg *Transiti
 	case ast.PseudostateJoin:
 		b.join(source, seg, ps)
 	case ast.PseudostateShallowHistory, ast.PseudostateDeepHistory:
-		owner := b.graph.PseudostateOwner[ps]
+		owner := b.graph.pseudoOwner(ps)
 		if owner == nil {
 			b.footprint.Dynamic = true
 			return
@@ -395,7 +395,7 @@ func (b *stateFootprintBuilder) pseudostate(source *ast.StateNode, seg *Transiti
 // the move to each branch's target, the regions of the owner no branch starts
 // entered by default, and every child of the owner exited when reached from inside it.
 func (b *stateFootprintBuilder) fork(source *ast.StateNode, fork *ast.PseudostateNode) {
-	for _, branch := range b.graph.Transitions[fork] {
+	for _, branch := range b.graph.transitionsFrom(fork) {
 		b.reads(branch.BodyScope, branch.Guard)
 		for _, effect := range branch.Effect {
 			b.statements(effect.Body)
@@ -406,11 +406,11 @@ func (b *stateFootprintBuilder) fork(source *ast.StateNode, fork *ast.Pseudostat
 			b.footprint.Dynamic = true
 		}
 	}
-	plan := b.graph.ForkPlans[fork]
+	plan := b.graph.forkPlan(fork)
 	if plan == nil {
 		return
 	}
-	for _, region := range b.graph.CompositeStates[plan.Owner] {
+	for _, region := range b.graph.regionsAt(plan.Owner) {
 		if plan.Branches[region] == nil {
 			b.entersRegion(plan.Owner, region)
 		}
@@ -428,7 +428,7 @@ func (b *stateFootprintBuilder) fork(source *ast.StateNode, fork *ast.Pseudostat
 // leaves the owner (every region of the machine when the machine's are joined)
 // on the way out along the join's outgoing route.
 func (b *stateFootprintBuilder) join(source *ast.StateNode, seg *Transition, join *ast.PseudostateNode) {
-	plan := b.graph.JoinPlans[join]
+	plan := b.graph.joinPlan(join)
 	if plan == nil {
 		b.footprint.Dynamic = true
 		return
@@ -443,20 +443,20 @@ func (b *stateFootprintBuilder) join(source *ast.StateNode, seg *Transition, joi
 				b.statements(effect.Body)
 			}
 		}
-		for state := incomingSource; state != nil && state != plan.Owner; state = b.graph.ParentState[state] {
+		for state := incomingSource; state != nil && state != plan.Owner; state = b.graph.parentState(state) {
 			b.exits(state)
 		}
 	}
 	from := plan.Owner
 	if from == nil {
 		from = source
-		for _, region := range b.graph.TopRegions {
+		for _, region := range b.graph.topRegionDecls() {
 			b.exitsRegion(nil, region)
 		}
 	} else {
 		b.exits(from)
 	}
-	for _, branch := range b.graph.Transitions[join] {
+	for _, branch := range b.graph.transitionsFrom(join) {
 		b.segment(from, branch)
 	}
 }
@@ -467,12 +467,12 @@ func (b *stateFootprintBuilder) join(source *ast.StateNode, seg *Transition, joi
 func (b *stateFootprintBuilder) move(source, target *ast.StateNode) {
 	boundary := b.graph.commonAncestor(source, target)
 	if b.graph.encloses(source, target) {
-		boundary = b.graph.ParentState[source]
+		boundary = b.graph.parentState(source)
 	}
-	for state := source; state != nil && state != boundary; state = b.graph.ParentState[state] {
+	for state := source; state != nil && state != boundary; state = b.graph.parentState(state) {
 		b.exits(state)
 	}
-	for state := target; state != nil && state != boundary; state = b.graph.ParentState[state] {
+	for state := target; state != nil && state != boundary; state = b.graph.parentState(state) {
 		b.enters(state)
 	}
 	b.entersBelow(target)
@@ -485,7 +485,7 @@ func (b *stateFootprintBuilder) exits(state *ast.StateNode) {
 		return
 	}
 	b.write(b.graph.activity(state))
-	if behaviors := b.graph.Behaviors[state]; behaviors != nil {
+	if behaviors := b.graph.behaviorsAt(state); behaviors != nil {
 		for _, behavior := range behaviors.Exit {
 			b.merge(b.graph.behaviorFootprints[behavior.Node])
 		}
@@ -504,7 +504,7 @@ func (b *stateFootprintBuilder) enters(state *ast.StateNode) {
 	if !slices.Contains(b.entered, state) {
 		b.entered = append(b.entered, state)
 	}
-	if behaviors := b.graph.Behaviors[state]; behaviors != nil {
+	if behaviors := b.graph.behaviorsAt(state); behaviors != nil {
 		started := behaviors.Do
 		if b.withoutDo {
 			started = nil
@@ -516,7 +516,7 @@ func (b *stateFootprintBuilder) enters(state *ast.StateNode) {
 	if b.graph.Completes(state) {
 		b.footprint.Completion = true
 	}
-	for _, trans := range b.graph.Transitions[state] {
+	for _, trans := range b.graph.transitionsFrom(state) {
 		if trans.Trigger == nil {
 			b.footprint.Completion = true
 			b.reads(trans.BodyScope, trans.Guard)
@@ -536,12 +536,12 @@ func (b *stateFootprintBuilder) entersBelow(state *ast.StateNode) {
 // exitsRegion adds every state a region of owner may be left in: the graph-only
 // state standing for the region, or the states it declares, and all below them.
 func (b *stateFootprintBuilder) exitsRegion(owner *ast.StateNode, region *ast.StateRegion) {
-	if wrapper := b.graph.RegionState[region]; wrapper != nil {
+	if wrapper := b.graph.regionState(region); wrapper != nil {
 		b.exits(wrapper)
 		return
 	}
 	for _, child := range b.graph.children(owner) {
-		if b.graph.RegionOf[child] == region {
+		if b.graph.regionOf(child) == region {
 			b.exits(child)
 		}
 	}
@@ -551,13 +551,13 @@ func (b *stateFootprintBuilder) exitsRegion(owner *ast.StateNode, region *ast.St
 // graph-only state standing for the region, or the states it declares, and all
 // below them.
 func (b *stateFootprintBuilder) entersRegion(owner *ast.StateNode, region *ast.StateRegion) {
-	if wrapper := b.graph.RegionState[region]; wrapper != nil {
+	if wrapper := b.graph.regionState(region); wrapper != nil {
 		b.enters(wrapper)
 		b.entersBelow(wrapper)
 		return
 	}
 	for _, child := range b.graph.children(owner) {
-		if b.graph.RegionOf[child] == region {
+		if b.graph.regionOf(child) == region {
 			b.enters(child)
 			b.entersBelow(child)
 		}
@@ -567,14 +567,14 @@ func (b *stateFootprintBuilder) entersRegion(owner *ast.StateNode, region *ast.S
 // children lists the states whose parent is state, in graph order.
 func (g *StateGraph) children(state *ast.StateNode) []*ast.StateNode {
 	var children []*ast.StateNode
-	for _, candidate := range g.States {
-		if g.ParentState[candidate] == state {
+	for _, candidate := range g.stateDecls() {
+		if g.parentState(candidate) == state {
 			children = append(children, candidate)
 		}
 	}
 	// A hidden child owns one of the state's regions: the region table orders them.
-	for _, region := range g.CompositeStates[state] {
-		if owner := g.RegionState[region]; g.HiddenStates[owner] && g.ParentState[owner] == state {
+	for _, region := range g.regionsAt(state) {
+		if owner := g.regionState(region); g.hiddenState(owner) && g.parentState(owner) == state {
 			children = append(children, owner)
 		}
 	}
@@ -584,8 +584,8 @@ func (g *StateGraph) children(state *ast.StateNode) []*ast.StateNode {
 // incomingTo lists the transitions out of a state into ps, in state order.
 func (g *StateGraph) incomingTo(ps *ast.PseudostateNode) []*Transition {
 	var incoming []*Transition
-	for _, state := range g.States {
-		for _, trans := range g.Transitions[state] {
+	for _, state := range g.stateDecls() {
+		for _, trans := range g.transitionsFrom(state) {
 			if trans.Target == ast.Node(ps) {
 				incoming = append(incoming, trans)
 			}
@@ -598,10 +598,10 @@ func (g *StateGraph) incomingTo(ps *ast.PseudostateNode) []*Transition {
 // machine does.
 func (g *StateGraph) commonAncestor(a, b *ast.StateNode) *ast.StateNode {
 	above := make(map[*ast.StateNode]bool)
-	for state := g.ParentState[a]; state != nil; state = g.ParentState[state] {
+	for state := g.parentState(a); state != nil; state = g.parentState(state) {
 		above[state] = true
 	}
-	for state := g.ParentState[b]; state != nil; state = g.ParentState[state] {
+	for state := g.parentState(b); state != nil; state = g.parentState(state) {
 		if above[state] {
 			return state
 		}
@@ -611,7 +611,7 @@ func (g *StateGraph) commonAncestor(a, b *ast.StateNode) *ast.StateNode {
 
 // encloses reports whether target is source or lies below it.
 func (g *StateGraph) encloses(source, target *ast.StateNode) bool {
-	for state := target; state != nil; state = g.ParentState[state] {
+	for state := target; state != nil; state = g.parentState(state) {
 		if state == source {
 			return true
 		}
