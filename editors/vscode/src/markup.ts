@@ -12,6 +12,7 @@ export const PANEL_MARKUP = `<div id="bar">
     <summary title="Show or hide relationships by kind">Relations</summary>
     <div id="relation-list" role="group" aria-label="Relationship kinds"></div>
   </details>
+  <button id="add" type="button" hidden title="Search for an element to add to the model">Add…</button>
   <span id="nav" role="group" aria-label="Zoom">
     <button id="zoom-out" type="button" title="Zoom out (-)" aria-label="Zoom out">−</button>
     <span id="zoom" aria-live="polite">100%</span>

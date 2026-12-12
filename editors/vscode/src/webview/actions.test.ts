@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { EditPalette, RenderNode } from "../protocol";
-import { nodeMenu } from "./actions";
+import { canvasMenu, commonMembers, MAX_COMMON, nodeMenu } from "./actions";
 
 const palette: EditPalette = {};
 const origin = { uri: "file:///m.sysml", range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }, digest: "d0" };
@@ -27,9 +27,76 @@ test("nodeMenu offers the full set on a node the document declares", () => {
   assert.equal(items.filter((item) => item.separator).length, 1);
 });
 
-test("nodeMenu never offers to add to the model", () => {
-  const labels = nodeMenu(declared, { owners: { subject: ["n1"] } }).map((item) => item.label);
-  assert.ok(!labels.some((label) => label.startsWith("Add ") || label.endsWith("from here…")), labels.join(", "));
+// The tree palette of a SysML document, as the server lists it: every kind, alphabetical.
+const tree: EditPalette = {
+  members: ["action", "action def", "attribute", "attribute def", "item", "package", "part", "part def", "port", "port def", "requirement", "state", "subject"],
+  connections: ["connection", "flow"],
+  typed: ["action", "attribute", "item", "part", "port", "requirement", "state", "subject"],
+  owners: { subject: ["r1"] },
+};
+const labels = (items: { label: string; separator?: boolean }[]) => items.filter((item) => !item.separator).map((item) => item.label);
+
+test("nodeMenu offers a part its four commonest members, then the search and one connect entry", () => {
+  const items = nodeMenu(declared, tree);
+  assert.deepEqual(labels(items), ["tank", "Go to declaration", "Add part…", "Add port…", "Add attribute…", "Add item…", "Add other…", "Connect to…", "Rename…", "Move to…", "Delete…"]);
+  assert.deepEqual(items.find((item) => item.label === "Add port…")?.command, { kind: "addMember", memberKind: "port", owner: "n1" });
+  assert.deepEqual(items.find((item) => item.label === "Add other…")?.command, { kind: "addMember", owner: "n1" });
+  assert.deepEqual(items.find((item) => item.label === "Connect to…")?.command, { kind: "addConnection", from: "n1" });
+});
+
+test("nodeMenu never lists more than the common kinds by name, however many the palette offers", () => {
+  for (const kind of ["package", "part def", "state def", "action", "requirement def", "use case def", "port def", "enum def"]) {
+    const named = labels(nodeMenu({ ...declared, kind, notation: kind }, tree)).filter((label) => label.startsWith("Add ") && label !== "Add other…");
+    assert.ok(named.length > 0 && named.length <= MAX_COMMON, `${kind}: ${named.join(", ")}`);
+  }
+});
+
+test("commonMembers follow the kind of the node added to", () => {
+  const of = (kind: string, id = "n1") => commonMembers(tree, { ...declared, id, kind, notation: kind });
+  assert.deepEqual(of("package"), ["package", "part def", "part", "requirement"]);
+  assert.deepEqual(of("part def"), ["part", "port", "attribute", "item"]);
+  assert.deepEqual(of("state def"), ["state", "part", "port", "attribute"]);
+  assert.deepEqual(of("action def"), ["action", "item", "part", "port"]);
+  assert.deepEqual(of("port def"), ["attribute", "item", "port", "part"]);
+  // A subject is offered only in the body the palette admits one in.
+  assert.deepEqual(of("requirement", "r1"), ["subject", "requirement", "attribute", "part"]);
+  assert.deepEqual(of("requirement"), ["requirement", "attribute", "part", "port"]);
+  assert.deepEqual(commonMembers(tree), ["package", "part def", "part", "action def"]);
+});
+
+test("commonMembers keep to what the diagram's kind offers", () => {
+  const state: EditPalette = { members: ["state"], connections: ["succession", "transition"], typed: ["state"] };
+  const stateNode = { ...declared, kind: "state", notation: "state" };
+  assert.deepEqual(commonMembers(state, stateNode), ["state"]);
+  // One kind needs no search.
+  assert.deepEqual(labels(nodeMenu(stateNode, state)), ["tank", "Go to declaration", "Add state…", "Connect to…", "Rename…", "Move to…", "Delete…"]);
+  assert.deepEqual(labels(canvasMenu(state)), ["Add to the model", "Add state…"]);
+});
+
+test("a palette of kinds none of which is common still offers the search", () => {
+  const odd: EditPalette = { members: ["metadata def", "rendering"], connections: [] };
+  assert.deepEqual(labels(nodeMenu(declared, odd)), ["tank", "Go to declaration", "Add…", "Rename…", "Move to…", "Delete…"]);
+  assert.deepEqual(canvasMenu(odd).map((item) => item.command ?? item.label), ["Add to the model", { kind: "addMember", owner: undefined }]);
+});
+
+test("canvasMenu offers what a model is begun with, and nothing on a rendering that is not editable", () => {
+  const items = canvasMenu(tree);
+  assert.deepEqual(labels(items), ["Add to the model", "Add package…", "Add part def…", "Add part…", "Add action def…", "Add other…"]);
+  assert.deepEqual(items[1].command, { kind: "addMember", memberKind: "package", owner: undefined });
+  assert.deepEqual(canvasMenu(undefined), []);
+  assert.deepEqual(canvasMenu({}), []);
+});
+
+test("nodeMenu connects a usage alone: a definition or package is no end of a connection", () => {
+  for (const kind of ["part def", "package", "class"]) {
+    assert.ok(!labels(nodeMenu({ ...declared, kind, notation: kind }, tree)).includes("Connect to…"), kind);
+  }
+  assert.ok(labels(nodeMenu({ ...declared, kind: "feature", notation: "feature" }, tree)).includes("Connect to…"));
+});
+
+test("nodeMenu offers no addition on a palette listing no kinds", () => {
+  const found = labels(nodeMenu(declared, { owners: { subject: ["n1"] } }));
+  assert.ok(!found.some((label) => label.startsWith("Add") || label === "Connect to…"), found.join(", "));
 });
 
 // A server that gives no notation cannot say what a moved node asks its owner to admit.

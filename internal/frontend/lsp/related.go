@@ -152,7 +152,7 @@ func nodeOwners(sym *symbols.Symbol) ([]RenderOwner, bool) {
 		if !owner.Named() {
 			return nil, false
 		}
-		owners = append(owners, RenderOwner{FQN: notationName(owner), Feature: owner.IsFeature()})
+		owners = append(owners, RenderOwner{FQN: notationName(owner), Feature: owner.IsFeature(), Visibility: renderVisibility(owner.Visibility)})
 	}
 	return owners, true
 }
