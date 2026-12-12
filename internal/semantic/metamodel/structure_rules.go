@@ -5337,6 +5337,17 @@ func (e *Evaluator) structureImpliedBaseFQNs(element Element) ([]string, bool) {
 			return []string{semantics.TransitionAccepterFQN}, true
 		}
 		impliedBases = e.model.ImpliedBaseFQNsForMetaclass(metaclass, kind)
+		if metaclass == "FlowUsage" && kind != source.KindKerML {
+			// A flow usage subsets flows only when it owns ends; a message owns none
+			// (SysML v2 §8.4.12.2 checkFlowUsageSpecialization, checkFlowUsageFlowSpecialization).
+			ends, handled, ok := e.structureOwnedEndFeatures(element)
+			if !handled || !ok {
+				return nil, false
+			}
+			if len(ends.Values) == 0 {
+				impliedBases = []string{semantics.MessagesFQN}
+			}
+		}
 	}
 	if len(impliedBases) == 0 && element.Node != nil {
 		impliedBases = e.model.ImpliedBaseFQNs(element.Node, kind)

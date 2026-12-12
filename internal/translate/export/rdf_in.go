@@ -1535,11 +1535,345 @@ func (d *decoder) checkReferences() error {
 				triple.Predicate.Value == rdf.SysML+pRelatedElement) {
 			continue
 		}
+		if _, _, stated := d.statedMessageEvent(triple.Object); stated {
+			continue
+		}
 		if _, err := d.referencedElement(triple.Object.Value); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// statedMessageEvent is the message owning term and the name term is known by, empty where it redefines
+// nothing, where term is a `from` or `to` event a message states: it declares no name, so a reference
+// names it under its message.
+func (d *decoder) statedMessageEvent(term rdf.Term) (message rdf.Term, name string, ok bool) {
+	if !term.IsIRI() || d.metaclass(term) != mEventOccurrenceUsage {
+		return rdf.Term{}, "", false
+	}
+	membership, owner := d.ownership(term)
+	if !messageParameterEnd(d.metaclass(owner), d.metaclass(membership), mEventOccurrenceUsage) {
+		return rdf.Term{}, "", false
+	}
+	name, _ = d.graph.Lexical(term, rdf.SysML+pName)
+	return owner, name, true
+}
+
+// libraryMessageEventNames are the names of the events of Flows::Message, by the place of a `from` and a
+// `to` event: a message's event redefining nothing is named by the one at its place (resolve.resolveRedefinition).
+var libraryMessageEventNames = [...]string{"sourceEvent", "targetEvent"}
+
+// messageReadsEvent reports whether the library name of place, written in message, reads back to the unnamed
+// event as resolve.preferRedefining chooses; a general that is no message is not known to offer nothing.
+func (d *decoder) messageReadsEvent(message *element, event rdf.Term, place int) (bool, error) {
+	if message == nil || message.metaclass != usageMetaclass[ast.UsageFlow] {
+		return false, nil
+	}
+	lookup := &messageLookup{
+		d:           d,
+		parameters:  map[*element][]rdf.Term{},
+		inheritable: map[*element][]rdf.Term{message: nil},
+	}
+	var chosen rdf.Term
+	library := false
+	for _, general := range d.messageGeneralElements(message) {
+		if general == nil {
+			return false, nil
+		}
+		offered := lookup.offers(general, place)
+		switch {
+		case offered.Value == "":
+			library = library || (chosen.Value == "" && !lookup.hidesLibraryEvent(general, place, map[*element]bool{}))
+		case library:
+			if lookup.stated(offered) == "" || lookup.redefinesLibraryEvent(offered, place) {
+				chosen, library = offered, false
+			}
+		case chosen.Value == "" || lookup.redefines(offered, chosen):
+			chosen = offered
+		}
+	}
+	return !library && chosen == event, lookup.err
+}
+
+// messageLookup reads what the flows and messages of a graph pass on as the reader derives it from notation
+// (semantics.MessageGeneralEvent), each flow once: a flow being read answers a query for itself with nothing.
+type messageLookup struct {
+	d           *decoder
+	parameters  map[*element][]rdf.Term
+	inheritable map[*element][]rdf.Term
+	err         error
+}
+
+// offers is what a general offers under the library name of place: the first it passes on that bears the
+// name, or is an event at place with no name.
+func (l *messageLookup) offers(general *element, place int) rdf.Term {
+	name := libraryMessageEventNames[place]
+	for _, feature := range l.passedOn(general) {
+		stated := l.stated(feature)
+		// A private member is not inherited, so the name does not reach it.
+		if el := l.d.byIRI[feature.Value]; stated == name && (el == nil || l.d.visibility(el) != "private") {
+			return feature
+		}
+		if stated != "" {
+			continue
+		}
+		if owner := l.owner(feature); owner != nil && slices.Index(l.ends(owner), feature) == place {
+			return feature
+		}
+	}
+	return rdf.Term{}
+}
+
+// libraryEvent reports whether term is the event of Flows::Message at place.
+func (l *messageLookup) libraryEvent(term rdf.Term, place int) bool {
+	name, _ := l.d.graph.Lexical(term, rdf.SysML+pQualifiedName)
+	return name == "Flows::Message::"+libraryMessageEventNames[place]
+}
+
+// redefinesLibraryEvent reports whether feature redefines the event of Flows::Message at place, directly
+// or through others.
+func (l *messageLookup) redefinesLibraryEvent(feature rdf.Term, place int) bool {
+	seen := map[rdf.Term]bool{feature: true}
+	pending := []rdf.Term{feature}
+	for i := 0; i < len(pending); i++ {
+		for _, next := range l.redefined(pending[i]) {
+			if l.libraryEvent(next, place) {
+				return true
+			}
+			if !seen[next] {
+				seen[next] = true
+				pending = append(pending, next)
+			}
+		}
+	}
+	return false
+}
+
+// hidesLibraryEvent reports whether a member of the flow or message in, or of a general of it, redefines the
+// event of Flows::Message at place, so that the name no longer reaches that event through in.
+func (l *messageLookup) hidesLibraryEvent(in *element, place int, seen map[*element]bool) bool {
+	if seen[in] {
+		return false
+	}
+	seen[in] = true
+	for _, child := range in.children {
+		if l.redefinesLibraryEvent(rdf.IRI(child.iri), place) {
+			return true
+		}
+	}
+	for _, general := range l.d.messageGeneralElements(in) {
+		if general != nil && l.hidesLibraryEvent(general, place, seen) {
+			return true
+		}
+	}
+	return false
+}
+
+// stated is the name the graph gives feature, as declared where it says so.
+func (l *messageLookup) stated(feature rdf.Term) string {
+	if declared, ok := l.d.graph.Lexical(feature, rdf.SysML+pDeclaredName); ok {
+		return declared
+	}
+	name, _ := l.d.graph.Lexical(feature, rdf.SysML+pName)
+	return name
+}
+
+// passedOn are the parameters the flow or message in passes on, each once: its own, then those of its
+// generals in the order written, each followed down first, less the ones its own redefine (KerML 8.3.3.1.10).
+func (l *messageLookup) passedOn(in *element) []rdf.Term {
+	if features, ok := l.inheritable[in]; ok {
+		return features
+	}
+	l.inheritable[in] = nil
+	own := l.owned(in)
+	var masked []rdf.Term
+	for _, parameter := range own {
+		masked = append(masked, l.redefined(parameter)...)
+	}
+	features := slices.Clone(own)
+	// A member declared under a library event's name that is no parameter bears the name here all the same.
+	// One that is no parameter still hides what it redefines.
+	for _, child := range in.children {
+		term := rdf.IRI(child.iri)
+		if slices.Contains(features, term) {
+			continue
+		}
+		masked = append(masked, l.redefined(term)...)
+		if name := l.stated(term); slices.Contains(libraryMessageEventNames[:], name) {
+			features = append(features, term)
+		}
+	}
+	for _, general := range l.d.messageGeneralElements(in) {
+		if general == nil {
+			continue
+		}
+		for _, feature := range l.passedOn(general) {
+			if !slices.Contains(features, feature) && !slices.Contains(masked, feature) {
+				features = append(features, feature)
+			}
+		}
+	}
+	l.inheritable[in] = features
+	return features
+}
+
+// positional are the parameters of the flow or message in by position (KerML 7.4.7.2): the ones it owns, then
+// those of each general no owned one replaces, one redefining an earlier general's taking that one's place.
+func (l *messageLookup) positional(in *element) []rdf.Term {
+	if parameters, ok := l.parameters[in]; ok {
+		return parameters
+	}
+	l.parameters[in] = nil
+	owned := l.owned(in)
+	out := slices.Clone(owned)
+	var restated []rdf.Term
+	for _, parameter := range owned {
+		restated = append(restated, l.redefined(parameter)...)
+	}
+	for _, general := range l.d.messageGeneralElements(in) {
+		if general == nil {
+			continue
+		}
+		for _, parameter := range l.positional(general) {
+			claimed := slices.Contains(restated, parameter) || slices.Contains(out, parameter) ||
+				slices.ContainsFunc(out, func(p rdf.Term) bool { return l.redefines(p, parameter) }) ||
+				slices.ContainsFunc(restated, func(r rdf.Term) bool { return l.redefines(parameter, r) })
+			if claimed {
+				continue
+			}
+			if i := slices.IndexFunc(out[len(owned):], func(p rdf.Term) bool { return l.redefines(parameter, p) }); i >= 0 {
+				out[len(owned)+i] = parameter
+				out = slices.DeleteFunc(out, func(p rdf.Term) bool { return p != parameter && l.redefines(parameter, p) })
+				continue
+			}
+			out = append(out, parameter)
+		}
+	}
+	l.parameters[in] = out
+	return out
+}
+
+// owned are the parameters a flow or message states: its `from` and `to` events, then those of its body.
+func (l *messageLookup) owned(in *element) []rdf.Term {
+	out := slices.Clone(l.ends(in))
+	for _, child := range in.children {
+		term := rdf.IRI(child.iri)
+		if _, directed := l.d.graph.Lexical(term, rdf.SysML+pDirection); directed && !slices.Contains(out, term) {
+			out = append(out, term)
+		}
+	}
+	return out
+}
+
+// ends are the `from` and `to` events of a message, keeping the first failure to order them.
+func (l *messageLookup) ends(in *element) []rdf.Term {
+	ends, err := l.d.messageEnds(in)
+	if err != nil && l.err == nil {
+		l.err = err
+	}
+	return ends
+}
+
+// owner is the flow or message of the graph that owns feature, or nil.
+func (l *messageLookup) owner(feature rdf.Term) *element {
+	_, owner := l.d.ownership(feature)
+	return l.d.byIRI[owner.Value]
+}
+
+// redefined is what a parameter redefines directly: as the graph states, and the parameter at its position
+// in each general of its flow or message, of its direction unless it is a `from` or `to` event.
+func (l *messageLookup) redefined(parameter rdf.Term) []rdf.Term {
+	out := l.d.graph.Objects(parameter, rdf.SysML+relationshipProperty[ast.RelRedefines])
+	owner := l.owner(parameter)
+	if owner == nil {
+		return out
+	}
+	position := slices.Index(l.owned(owner), parameter)
+	if position < 0 {
+		return out
+	}
+	event := slices.Contains(l.ends(owner), parameter)
+	direction, _ := l.d.graph.Lexical(parameter, rdf.SysML+pDirection)
+	for _, general := range l.d.messageGeneralElements(owner) {
+		if general == nil {
+			continue
+		}
+		parameters := l.positional(general)
+		if position >= len(parameters) {
+			continue
+		}
+		target := parameters[position]
+		if !event {
+			// A body parameter takes the place of one of its direction, or as an `in` one of an event.
+			targetOwner := l.owner(target)
+			if targetOwner != nil && slices.Contains(l.ends(targetOwner), target) {
+				if direction != "in" {
+					continue
+				}
+			} else if theirs, _ := l.d.graph.Lexical(target, rdf.SysML+pDirection); theirs != direction {
+				continue
+			}
+		}
+		if target != parameter && !slices.Contains(out, target) {
+			out = append(out, target)
+		}
+	}
+	return out
+}
+
+// redefines reports whether feature redefines target, directly or through others.
+func (l *messageLookup) redefines(feature, target rdf.Term) bool {
+	seen := map[rdf.Term]bool{feature: true}
+	pending := []rdf.Term{feature}
+	for i := 0; i < len(pending); i++ {
+		for _, next := range l.redefined(pending[i]) {
+			if next == target {
+				return true
+			}
+			if !seen[next] {
+				seen[next] = true
+				pending = append(pending, next)
+			}
+		}
+	}
+	return false
+}
+
+// messageGeneralElements are the generals the message or flow el states, in the order of its head: the flow
+// usages and definitions of the graph it is typed by, subsets or redefines, and nil for any other general.
+func (d *decoder) messageGeneralElements(el *element) []*element {
+	subject := rdf.IRI(el.iri)
+	var terms []rdf.Term
+	for _, owned := range d.graph.Objects(subject, rdf.SysML+pOwnedRelationship) {
+		switch metaclass := d.metaclass(owned); metaclass {
+		case mSubsetting, mRedefinition, mFeatureTyping, mReferenceSubsetting, mSubclassification, mSpecialization:
+			for _, property := range headClauseTargets[metaclass] {
+				if general, ok := d.graph.Object(owned, rdf.SysML+property); ok {
+					terms = append(terms, general)
+					break
+				}
+			}
+		}
+	}
+	// What the collapsed properties state besides, in the order a head is written in.
+	for _, kind := range relationshipOrder {
+		switch kind {
+		case ast.RelTyping, ast.RelSpecializes, ast.RelSubsets, ast.RelRedefines, ast.RelReferences:
+			terms = append(terms, d.graph.Objects(subject, rdf.SysML+relationshipProperty[kind])...)
+		}
+	}
+	var out []*element
+	for _, term := range terms {
+		general := d.byIRI[term.Value]
+		if general != nil && general.metaclass != usageMetaclass[ast.UsageFlow] && general.metaclass != definitionMetaclass[ast.DefFlow] {
+			general = nil
+		}
+		if !slices.Contains(out, general) {
+			out = append(out, general)
+		}
+	}
+	return out
 }
 
 // chainFeatureTerm reports whether term is a chain feature of the graph: an
@@ -5334,6 +5668,40 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 		}
 		return strings.Join(parts, "."), nil
 	}
+	if message, name, ok := d.statedMessageEvent(term); ok {
+		// The event is a member of no namespace the rendering can check a spelling against.
+		owner, err := d.referencedElement(message.Value)
+		if err != nil {
+			return "", err
+		}
+		if name == "" {
+			ends, err := d.messageEnds(owner)
+			if err != nil {
+				return "", err
+			}
+			i := slices.Index(ends, term)
+			if i < 0 || i >= len(libraryMessageEventNames) {
+				return "", &UnsupportedError{
+					What: fmt.Sprintf("the reference <%s>", term.Value),
+					Note: "the message event it names has no name and no place among its message's events to be named by",
+				}
+			}
+			reads, err := d.messageReadsEvent(el.owner, term, i)
+			if err != nil {
+				return "", err
+			}
+			if !reads {
+				return "", &UnsupportedError{
+					What: fmt.Sprintf("the reference <%s>", term.Value),
+					Note: fmt.Sprintf("the message event it names has no name, and `%s` written where <%s> is declared is not known to read back to it: another general may offer that name first", libraryMessageEventNames[i], el.iri),
+				}
+			}
+			return libraryMessageEventNames[i], nil
+		}
+		spelled := d.spelledName(owner)
+		written := d.unshadowedName(spelled, referenceScope(spelled, owner.qname, el.qname, el.scope))
+		return qualifiedNameText(written) + "::" + nameText(name), nil
+	}
 	target, err := d.referencedElement(term.Value)
 	if err != nil {
 		return "", err
@@ -5361,6 +5729,23 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 		}
 	}
 	return qualifiedNameText(written), nil
+}
+
+// unshadowedName is the shortest spelling of qname relative to scope whose first segment no namespace
+// nearer to scope declares for another element, so the name written there still reaches qname.
+func (d *decoder) unshadowedName(qname, scope string) string {
+	parts := naming.Segments(qname)
+	scopeParts := naming.Segments(scope)
+	for n := len(naming.Segments(qname)) - len(naming.Segments(relativeName(qname, scope))); n > 0; n-- {
+		shadowed := false
+		for i := len(scopeParts); i > n && !shadowed; i-- {
+			_, shadowed = d.declaredName(strings.Join(append(slices.Clone(scopeParts[:i]), parts[n]), "::"))
+		}
+		if !shadowed {
+			return strings.Join(parts[n:], "::")
+		}
+	}
+	return qname
 }
 
 // bodyLocalName is the declared name of a feature an expression body declares,

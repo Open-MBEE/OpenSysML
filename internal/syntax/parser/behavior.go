@@ -1928,7 +1928,6 @@ func (p *Parser) parseConstraintBody() []ast.Node {
 // closing brace. A constraint body is a calculation body (SysML.xtext
 // CalculationBody), so beside its conditions it carries declarations, statements,
 // action nodes and successions; the owning-type rule rejects the nodes later.
-// A nested body keeps no documentation and no condition that failed to parse.
 func (p *Parser) parseConstraintMembers(nested bool) []ast.Node {
 	body := p.newBodyBuilder()
 
@@ -1945,9 +1944,11 @@ func (p *Parser) parseConstraintMembers(nested bool) []ast.Node {
 		var member ast.Node
 		switch {
 		case p.atKeyword("doc"):
-			if doc := p.parseDocumentation(before); !nested {
-				member = doc
-			}
+			member = p.parseDocumentation(before)
+		case p.atKeyword("comment"):
+			member = p.parseComment(before)
+		case p.atNamedAssertedConstraint():
+			member = p.parseBodyMember()
 		case p.atKeyword("assert") || p.atKeyword("assume"):
 			member = p.parseConstraintMember()
 		case p.at(lexer.Hash) && p.leadingPrefixIsActionNode(true):
@@ -2042,6 +2043,22 @@ func (p *Parser) atMetadataMember() bool {
 // isNameToken reports whether k spells a name segment.
 func isNameToken(k lexer.Kind) bool {
 	return k == lexer.Identifier || k == lexer.UnrestrictedName
+}
+
+// atNamedAssertedConstraint reports `assert [not] constraint <name>`, an assert constraint
+// usage the body declares as a feature (SysML v2 §7.20.5, 8.2.2.20.2).
+func (p *Parser) atNamedAssertedConstraint() bool {
+	if !p.atKeyword("assert") {
+		return false
+	}
+	n := 1
+	if t := p.peekN(n); t.Kind == lexer.Keyword && t.KeywordID == "not" {
+		n++
+	}
+	if t := p.peekN(n); t.Kind != lexer.Keyword || t.KeywordID != "constraint" {
+		return false
+	}
+	return isNameToken(p.peekN(n+1).Kind) || p.peekN(n+1).Kind == lexer.Lt
 }
 
 // atConstraintCondition reports whether an `assert`/`assume` condition follows,

@@ -1,0 +1,41 @@
+sha256 722c43d9acb80eb2c5cd0dfb00a7400ffbb6191f2eaa3da06b250fb9b5bf4cd4 bytes 205039 lines 4291
+@prefix elmt: <urn:sysmlv2:element:> .
+@prefix expr: <urn:opensysml:expr:> .
+@prefix json: <urn:sysmlv2:annotation:json:> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sysml: <https://www.omg.org/spec/SysML#> .
+@prefix sysx: <urn:opensysml:sysml:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+elmt:Payloads
+    a sysml:Package ;
+    sysml:qualifiedName "Payloads" ;
+    sysx:sourceLine "1"^^xsd:integer ;
+    sysx:sourceColumn "1"^^xsd:integer ;
+    sysx:sourceEndLine "12"^^xsd:integer ;
+    sysx:sourceEndColumn "2"^^xsd:integer ;
+    sysml:elementId "Payloads" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysx:sourceLanguage "sysml" ;
+    sysml:declaredName "Payloads" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Payloads__Prio, elmt:Payloads__Fuel, elmt:Payloads__A, elmt:Payloads__B, elmt:Payloads__Ctx ;
+    sysml:ownedMembership elmt:Payloads__Prio_om, elmt:Payloads__Fuel_om, elmt:Payloads__A_om, elmt:Payloads__B_om, elmt:Payloads__Ctx_om ;
+    sysml:ownedRelationship elmt:Payloads__Prio_om, elmt:Payloads__Fuel_om, elmt:Payloads__A_om, elmt:Payloads__B_om, elmt:Payloads__Ctx_om ;
+    sysx:sourceText "package Payloads {\n" ;
+    sysx:sourceTail "}\n" ;
+    json:ownedMember "[{\"@id\":\"Payloads__Prio\"},{\"@id\":\"Payloads__Fuel\"},{\"@id\":\"Payloads__A\"},{\"@id\":\"Payloads__B\"},{\"@id\":\"Payloads__Ctx\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Payloads__Prio_om\"},{\"@id\":\"Payloads__Fuel_om\"},{\"@id\":\"Payloads__A_om\"},{\"@id\":\"Payloads__B_om\"},{\"@id\":\"Payloads__Ctx_om\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Payloads__Prio_om\"},{\"@id\":\"Payloads__Fuel_om\"},{\"@id\":\"Payloads__A_om\"},{\"@id\":\"Payloads__B_om\"},{\"@id\":\"Payloads__Ctx_om\"}]" .
+
+elmt:Payloads__Prio
+    a sysml:AttributeDefinition ;
+    sysml:qualifiedName "Payloads::Prio" ;
+    sysx:sourceLine "2"^^xsd:integer ;
+    sysx:sourceColumn "5"^^xsd:integer ;
+    sysx:sourceEndLine "2"^^xsd:integer ;
+    sysx:sourceEndColumn "24"^^xsd:integer ;
+    sysml:elementId "Payloads__Prio" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Payloads ;
+    sysml:owner elmt:Payloads ;

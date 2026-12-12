@@ -758,6 +758,7 @@ func newEncoderNaming(file *source.SourceFile, root *ast.RootNamespace, form IDF
 		ifBranches:         map[ast.Node]*ast.IfBranchNode{},
 		triggerMembers:     map[ast.Node]string{},
 		links:              map[*ast.QualifiedName]*symbols.Symbol{},
+		statedEvents:       map[*ast.QualifiedName]rdf.Term{},
 		ids:                ids,
 		subjects:           map[string]string{},
 		regions:            map[rdf.Term]region{},
@@ -843,6 +844,8 @@ type encoder struct {
 	// links is what each written reference resolves to, read with the rule of
 	// its position (a redefinition among the generals, an edge end as a vertex).
 	links map[*ast.QualifiedName]*symbols.Symbol
+	// statedEvents is the event of a general message each redefinition of it names (linkStatedMessageEvents).
+	statedEvents map[*ast.QualifiedName]rdf.Term
 	// ids is the document's identity side table: effective ids, declaredness,
 	// scopes, and the annotation nodes consumed into it.
 	ids *identityFacts
@@ -1891,6 +1894,7 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 			}
 			e.relationships(subject, owner, relationships)
 		} else {
+			e.linkStatedMessageEvents(n)
 			e.relationships(subject, owner, nodeRelationships(n, metaclass))
 		}
 		if err := e.multiplicity(subject, within, n.Multiplicity); err != nil {
@@ -2719,6 +2723,11 @@ func (e *encoder) messageEnd(subject rdf.Term, index int, target ast.Node) (rdf.
 	e.graph.Prefixes[rdf.ExpressionPrefix] = rdf.Expression
 	e.typed(feature, mEventOccurrenceUsage)
 	e.graph.Add(feature, e.sysml(pElementID), rdf.String(rdf.LocalName(feature.Value)))
+	// An event is a parameter of the message, so its direction is in (KerML 8.3.4.6.4 parameterDirection).
+	e.graph.Add(feature, e.sysml(pDirection), rdf.String(directionKeyword(ast.DirIn)))
+	// Held by reference in the message, an occurrence, it varies in time (SysML v2 §8.3.6.4 deriveUsageMayTimeVary).
+	varies := e.ids.model.UsageMayTimeVaryUnderKind(ast.UsageFlow)
+	e.flags(feature, []boolProperty{{"isVariable", varies}, {"mayTimeVary", varies}})
 	e.graph.Add(subject, e.sysml(pOwnedRelationship), membership)
 	e.graph.Add(subject, e.sysml(pOwnedMembership), membership)
 	e.graph.Add(subject, e.sysml(pOwnedFeatureMembership), membership)
@@ -3481,6 +3490,33 @@ func (e *encoder) relationships(subject rdf.Term, owner string, rels []*ast.Rela
 	}
 }
 
+// linkStatedMessageEvents links a redefinition n writes of a general message's event to the event that
+// message states, which bears no declared name for the written name to bind to.
+func (e *encoder) linkStatedMessageEvents(n *ast.Usage) {
+	sym := e.ids.declSym[n]
+	if sym == nil {
+		return
+	}
+	for _, rel := range n.Relationships {
+		if rel == nil || rel.Kind != ast.RelRedefines {
+			continue
+		}
+		name, ok := rel.Target.(*ast.QualifiedName)
+		if !ok {
+			continue
+		}
+		event := e.ids.model.RelationshipTarget(sym, rel)
+		index, ok := semantics.MessageEventIndex(event)
+		if !ok {
+			continue
+		}
+		if message := e.symbolTerm(event.OwnerScope.Owner()); message.IsIRI() {
+			slot := rdf.ConnectorEndPosition(index)
+			e.statedEvents[name] = e.ids.mintedNode(rdf.ExpressionIRI(message, slot), message, slot)
+		}
+	}
+}
+
 // conjugateReference is the type a `: ~P` typing names: the ConjugatedPortDefinition minted
 // beside an element P here (SysML v2 8.3.12.3), that conjugate itself unchanged, else P as written.
 func (e *encoder) conjugateReference(target rdf.Term) rdf.Term {
@@ -3746,6 +3782,9 @@ func (e *encoder) reference(name *ast.QualifiedName) rdf.Term {
 	}
 	if variable, ok := e.loopVariableReference(name); ok {
 		return variable
+	}
+	if event, ok := e.statedEvents[name]; ok {
+		return event
 	}
 	if decl, fqn, ok := e.referent(name); ok {
 		return e.ids.subjectForNode(decl, fqn)

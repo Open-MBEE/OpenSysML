@@ -85,7 +85,10 @@ func TestConstraintMemberNestedBody(t *testing.T) {
 	if !strings.Contains(dump, `name="safetyLimit"`) {
 		t.Errorf("nested constraint name not kept\n%s", dump)
 	}
-	if got := strings.Count(dump, "(ConstraintMember"); got != 4 {
-		t.Errorf("constraint members = %d, want 4 (2 nested, 2 conditions)\n%s", got, dump)
+	if !strings.Contains(dump, `(Usage kind="constraint" name="safetyLimit"`) {
+		t.Errorf("named nested constraint is not a constraint usage\n%s", dump)
+	}
+	if got := strings.Count(dump, "(ConstraintMember"); got != 3 {
+		t.Errorf("constraint members = %d, want 3 (1 anonymous nested, 2 conditions)\n%s", got, dump)
 	}
 }

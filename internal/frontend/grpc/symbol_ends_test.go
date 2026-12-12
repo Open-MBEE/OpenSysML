@@ -186,3 +186,27 @@ func TestReadingATransitionEndKeepsTheTypeOfWhatItReferences(t *testing.T) {
 		t.Errorf("read %d referencing transition ends (one typed: %v), want 4 with a typed state among them", ends, typed)
 	}
 }
+
+// A flow or message stating its payload owns that payload feature beside its ends, so it is a child
+// under an id GetSymbol resolves back to it, named by the payload it redefines and listed where it is
+// declared, ahead of the ends (SysML v2 §8.4.12.2).
+func TestFlowListsItsPayloadAmongItsChildren(t *testing.T) {
+	srv := mustNewService(t, 10)
+	hash := mustParse(t, srv, symbolEndsModel)
+	for id, want := range map[string][]string{
+		"Ends::Sys::f":   {"payload", "source", "target"},
+		"Ends::Sys::msg": {"payload", "sourceEvent", "targetEvent"},
+	} {
+		var names []string
+		for _, child := range getSymbol(t, srv, hash, id).ChildIds {
+			sym := getSymbol(t, srv, hash, child)
+			if sym.Id != child {
+				t.Errorf("GetSymbol(%s) answers %s", child, sym.Id)
+			}
+			names = append(names, sym.Name)
+		}
+		if !slices.Equal(names, want) {
+			t.Errorf("%s children = %q, want %q", id, names, want)
+		}
+	}
+}

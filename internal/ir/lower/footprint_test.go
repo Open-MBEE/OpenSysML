@@ -832,13 +832,15 @@ func TestFootprintAssertionReads(t *testing.T) {
 			fork split;
 			action raise { assign level := 1; }
 			action touch { assign other := 1; }
-			assert constraint calm { level == 0 }
+			assert constraint calm { doc /* the level is still zero */ level == 0 }
 			assert constraint low : Low { in v = level; }
+			assert constraint nested { assert constraint { doc /* the level is still zero */ level == 0 } }
 			succession first start then split;
 			succession first split then raise;
 			succession first split then touch;
 			succession first split then calm;
 			succession first split then low;
+			succession first split then nested;
 		}
 	`, "Checks")
 
@@ -851,6 +853,11 @@ func TestFootprintAssertionReads(t *testing.T) {
 	}
 	if calm.Dependent(footprintNamed(t, graph, "touch")) {
 		t.Error("writing another feature meets the assertion of level")
+	}
+	// Documentation states no condition, in the body or in a constraint nested in it.
+	nested := footprintNamed(t, graph, "nested")
+	if !hasPlace(nested.Reads, "level") || nested.Dynamic || nested.Dependent(footprintNamed(t, graph, "touch")) {
+		t.Errorf("nested footprint:\n%s\nwant a read of level alone and no dynamic target", nested)
 	}
 	if low := footprintNamed(t, graph, "low"); !low.Dynamic {
 		t.Errorf("low footprint:\n%s\nwant a dynamic move for a condition its type states", low)

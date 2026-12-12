@@ -59,10 +59,13 @@ type Model struct {
 	scalars             map[*symbols.Symbol]PrimType // stdlib scalar symbols, resolved once
 	params              map[*symbols.Symbol]behaviorParameters
 	computingParams     map[*symbols.Symbol]int // lookup depth of a params entry being computed
-	invocations         map[invocationKey]*InvocationSelection
-	arguments           ArgumentTyper // the checker's argument typing, nil when no checker runs
-	sourceText          source.Lookup // notation of the loaded documents, nil when unavailable
-	sourceFile          source.Locate // the files the documents were read from, nil for source.FileNamed
+	// messageParams holds the parameters of flows and messages; computingMessageParams the lookup depth of an entry being computed.
+	messageParams          map[*symbols.Symbol][]*symbols.Symbol
+	computingMessageParams map[*symbols.Symbol]int
+	invocations            map[invocationKey]*InvocationSelection
+	arguments              ArgumentTyper // the checker's argument typing, nil when no checker runs
+	sourceText             source.Lookup // notation of the loaded documents, nil when unavailable
+	sourceFile             source.Locate // the files the documents were read from, nil for source.FileNamed
 	// typingArgs holds the calls whose arguments are being typed, so an argument
 	// whose type leads back to its own call is not typed again.
 	typingArgs map[*ast.InvocationExpr]bool
@@ -302,6 +305,8 @@ func NewModel(resolver *resolve.Resolver) *Model {
 		primTypes:              make(map[*symbols.Symbol]PrimType),
 		params:                 make(map[*symbols.Symbol]behaviorParameters),
 		computingParams:        make(map[*symbols.Symbol]int),
+		messageParams:          make(map[*symbols.Symbol][]*symbols.Symbol),
+		computingMessageParams: make(map[*symbols.Symbol]int),
 		invocations:            make(map[invocationKey]*InvocationSelection),
 		typingArgs:             make(map[*ast.InvocationExpr]bool),
 		composed:               make(map[composedKey][]*symbols.Symbol),
@@ -606,7 +611,7 @@ func (m *Model) DirectSupertypes(sym *symbols.Symbol) []*symbols.Symbol {
 	// A parameter of a behavior or step implicitly redefines the corresponding
 	// parameter of each behavior or step its owner specializes, and so takes
 	// that parameter's type when it declares none (see redefinition.go).
-	for _, redefined := range m.ImplicitParameterRedefinitions(sym) {
+	for _, redefined := range append(m.ImplicitParameterRedefinitions(sym), m.messageEventRedefinitions(sym)...) {
 		if seen[redefined] {
 			continue
 		}
@@ -840,8 +845,11 @@ func (m *Model) GeneralizationTargetOf(sym *symbols.Symbol, rel *ast.Relationshi
 		return nil
 	}
 	target = resolved
-	if rel.Kind == ast.RelTyping {
+	switch rel.Kind {
+	case ast.RelTyping:
 		target, _ = m.conjugatedTypingTarget(target, rel.Conjugated)
+	case ast.RelRedefines:
+		target = m.statedMessageEvent(sym, qn, target)
 	}
 	// A same-named subsetting targets the inherited feature, not the binding
 	// that resolves first in the owner's scope.
@@ -911,8 +919,11 @@ func (m *Model) relationshipTarget(sym *symbols.Symbol, rel *ast.Relationship) *
 	if !aliasOK {
 		return nil
 	}
-	if rel.Kind == ast.RelTyping {
+	switch rel.Kind {
+	case ast.RelTyping:
 		resolved, _ = m.conjugatedTypingTarget(resolved, rel.Conjugated)
+	case ast.RelRedefines:
+		resolved = m.statedMessageEvent(sym, node, resolved)
 	}
 	return resolved
 }

@@ -71,7 +71,10 @@ func (m *Model) usageMayTimeVary(sym *symbols.Symbol, performs func() bool) bool
 		// the trigger synthesizes, an action and so an Occurrence.
 		bodyParameter = true
 	default:
-		return false
+		// A message's event is declared by the node naming it; its owning type is the message.
+		if !IsMessageEnd(sym) {
+			return false
+		}
 	}
 	owner := synthesizedPartOwner(sym)
 	if owner == nil && sym.OwnerScope != nil {
@@ -184,7 +187,10 @@ func (m *Model) UsageMayTimeVaryForOwningType(sym, owner *symbols.Symbol) bool {
 				return false
 			}
 		default:
-			return false
+			// A message's event is declared by the node naming it.
+			if !IsMessageEnd(sym) {
+				return false
+			}
 		}
 	}
 	if owner == nil || m.isPayloadFeature(sym) || IsVariant(sym) || (!underAction && !m.owningTypeIsOccurrence(owner)) ||
@@ -232,7 +238,7 @@ func (m *Model) FeatureIsVariable(sym *symbols.Symbol) bool {
 		// A satisfy's `by` subject parameter.
 		return d.Kind == ast.RelSubject && !m.isKerMLDoc(sym) && m.UsageMayTimeVary(sym)
 	}
-	return false
+	return IsMessageEnd(sym) && m.UsageMayTimeVary(sym)
 }
 
 // IsKerMLFeature reports whether sym is a KerML feature declaration.
