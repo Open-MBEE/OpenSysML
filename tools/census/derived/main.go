@@ -372,7 +372,12 @@ func inSumScheme(recorded *Report) error {
 // pilot column verifies it and was exported from the checkout's inputs; the pilot is not run.
 func restate(opts options, committed string, current baseline.Record, inputs []inputFile) error {
 	if theirs, merging := revision(opts.repo, "MERGE_HEAD"); merging {
-		return restateMerge(opts, committed, theirs)
+		// A baseline the merge or the developer already resolved is restated as it stands.
+		if unmerged, err := git(opts.repo, "ls-files", "--unmerged", "--", CommittedBaseline); err != nil {
+			return err
+		} else if len(unmerged) > 0 {
+			return restateMerge(opts, committed, theirs)
+		}
 	}
 	recorded, err := readCommitted(committed)
 	if err != nil {
@@ -406,8 +411,8 @@ func restate(opts options, committed string, current baseline.Record, inputs []i
 	return nil
 }
 
-// restateMerge states the baseline of a merge in progress whose ancestor, or either side, states its
-// digests in the scheme before SumScheme, which leaves the driver a conflict: it restates each of the
+// restateMerge states the baseline a merge in progress left in conflict because its ancestor, or either side, states its
+// digests in the scheme before SumScheme: it restates each of the
 // three as restate does, over that commit's own records, and writes the driver's merge of them.
 func restateMerge(opts options, committed, theirs string) error {
 	ours, ok := revision(opts.repo, "HEAD")

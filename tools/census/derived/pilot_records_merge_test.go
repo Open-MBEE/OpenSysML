@@ -443,3 +443,28 @@ func TestRestateRefusesAMergeOverAnAncestorItsDigestDoesNotVerify(t *testing.T) 
 		t.Errorf("want the ancestor's column refused, got %v", err)
 	}
 }
+
+// A baseline the developer resolved in the merge is theirs: -restate reads it as it stands and does
+// not write the merge of the three commits over it.
+func TestRestateLeavesABaselineResolvedInTheMerge(t *testing.T) {
+	opts, restated := cutBeforeTheScheme(t)
+	if err := run(restated); err != nil {
+		t.Fatal(err)
+	}
+	mustStubGit(t, opts, "commit", "-q", "-a", "-m", "restated")
+	if _, err := stubGit(opts, "merge", "--no-edit", "develop"); err == nil {
+		t.Fatal("want the digest left in conflict")
+	}
+	mustStubGit(t, opts, "checkout", "--ours", CommittedBaseline)
+	mustStubGit(t, opts, "add", CommittedBaseline)
+	resolved, err := os.ReadFile(committedPath(opts)) // #nosec G304 -- the stub checkout's baseline
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := run(restated); err == nil || !strings.Contains(err.Error(), "moved the column") {
+		t.Errorf("want the resolved baseline held to the merged column, got %v", err)
+	}
+	if after, err := os.ReadFile(committedPath(opts)); err != nil || string(after) != string(resolved) { // #nosec G304 -- the stub checkout's baseline
+		t.Errorf("the resolved baseline was rewritten (%v)", err)
+	}
+}

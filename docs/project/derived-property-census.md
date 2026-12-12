@@ -140,7 +140,7 @@ unrestated baseline by naming it.
 A branch cut before the scheme that re-exported no root takes `develop`'s digests in the merge. One
 that re-exported a root shares with `develop` an ancestor that states the former scheme, so the
 driver leaves that root's digest in conflict, whether the branch restated first or not. Run in that
-merge, `-restate` reads the baseline and records of the ancestor and of both sides from git,
+merge while the baseline is still unmerged, `-restate` reads the baseline and records of the ancestor and of both sides from git,
 restates each digest of the former scheme once that commit's own column verifies it, and writes the
 driver's merge of the three: `git add` the baseline, and `-check -recorded-pilot` reproduces it with
 no re-export, under the same conditions as any merged digest.
