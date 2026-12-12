@@ -62,31 +62,46 @@ func TestHygieneLintsJudgeAShortNameAlone(t *testing.T) {
 		[]string{"this enumeration definition declares no enumerated value"})
 }
 
+// A word reserved by the other language alone needs no quotes here, so it is judged.
+func TestNamingConventionJudgesTheOtherLanguagesKeyword(t *testing.T) {
+	wantLints(t, "package P {\n\tpart def type;\n\tpart def 'part';\n}", CodeNamingConvention,
+		[]string{"part def type", "rename it to Type"})
+	const kerml = "package P {\n\tclass part;\n\tclass 'type';\n}"
+	wantLintMessages(t, CodeNamingConvention, kermlDiags(t, kerml, CodeNamingConvention), "class part is named against the convention")
+}
+
 func TestConventionalName(t *testing.T) {
 	for _, c := range []struct {
 		name       string
 		definition bool
+		kind       source.Kind
 		want       string
 	}{
-		{"vehicle", true, "Vehicle"},
-		{"Vehicle", true, ""},
-		{"_private", true, ""},
-		{"élan", true, ""},
-		{"To", false, ""},
-		{"Part", false, ""},
-		{"part", true, "Part"},
-		{"Car", false, "car"},
-		{"car", false, ""},
-		{"ECU", false, ""},
-		{"MAX_SPEED", false, ""},
-		{"ECUnit", false, "ecUnit"},
-		{"X1a", false, "x1a"},
-		{"Spare Car", false, ""},
-		{"", false, ""},
+		{"vehicle", true, source.KindSysML, "Vehicle"},
+		{"Vehicle", true, source.KindSysML, ""},
+		{"_private", true, source.KindSysML, ""},
+		{"élan", true, source.KindSysML, ""},
+		{"To", false, source.KindSysML, ""},
+		{"Part", false, source.KindSysML, ""},
+		{"part", true, source.KindSysML, ""},
+		{"def", true, source.KindSysML, ""},
+		{"type", true, source.KindSysML, "Type"},
+		{"type", true, source.KindKerML, ""},
+		{"part", true, source.KindKerML, "Part"},
+		{"type", true, source.KindUnknown, "Type"},
+		{"part", true, source.KindUnknown, ""},
+		{"Car", false, source.KindSysML, "car"},
+		{"car", false, source.KindSysML, ""},
+		{"ECU", false, source.KindSysML, ""},
+		{"MAX_SPEED", false, source.KindSysML, ""},
+		{"ECUnit", false, source.KindSysML, "ecUnit"},
+		{"X1a", false, source.KindSysML, "x1a"},
+		{"Spare Car", false, source.KindSysML, ""},
+		{"", false, source.KindSysML, ""},
 	} {
-		got, ok := ConventionalName(c.name, c.definition)
+		got, ok := ConventionalName(c.name, c.definition, c.kind)
 		if got != c.want || ok != (c.want != "") {
-			t.Errorf("ConventionalName(%q, %v) = %q, %v, want %q", c.name, c.definition, got, ok, c.want)
+			t.Errorf("ConventionalName(%q, %v, %v) = %q, %v, want %q", c.name, c.definition, c.kind, got, ok, c.want)
 		}
 	}
 }
