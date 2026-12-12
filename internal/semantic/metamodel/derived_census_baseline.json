@@ -96,20 +96,20 @@
       "pilotImplied": 18205,
       "pilotDuplicates": 24532,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:4ce5fb201bffa10fc5cccaebb85387d96604f09cce5ed658f2a8e67e0fa0b02d"
+      "pilotRecords": "sha256:295ba6d5e0970054313d231e33332661a7df89241a971f69b772b11c45b77a83"
     },
     {
       "name": "pilot-examples",
       "dir": "examples/pilot-corpora/sysml-examples",
       "files": 99,
       "rejected": 0,
-      "elements": 39495,
-      "implied": 23075,
+      "elements": 39501,
+      "implied": 23079,
       "pilotElements": 154950,
       "pilotImplied": 66280,
       "pilotDuplicates": 39018,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:ea3ac58a010c19d4bb68f917142670f470a7d6a0f06091601b39566ad7f28239"
+      "pilotRecords": "sha256:ab3d79144cc86a9a54b7a27e4556582b86d2168b4c3827a0a5ad1c6a09b15d2c"
     },
     {
       "name": "pilot-validation",
@@ -122,7 +122,7 @@
       "pilotImplied": 21785,
       "pilotDuplicates": 8576,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:ee93a2c3491d702e879aaeca6974eddb34ad119a62606010c8d03cd0aae42c13"
+      "pilotRecords": "sha256:cb16b715a24f449150ce7942ceb2dfd4d32856def108576e19f41f2e8a3ba7b5"
     },
     {
       "name": "kerml-examples",
@@ -148,7 +148,7 @@
       "pilotImplied": 17041,
       "pilotDuplicates": 68,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:1e696f874c3faea6334784d1c4d63db9321825334b154da1d8fc27ffc49c9102"
+      "pilotRecords": "sha256:5d0cb784ea9a845f88924c922bc496b452d5e0fa895460c0f3b832a12495c681"
     },
     {
       "name": "testdata",
@@ -161,7 +161,7 @@
       "pilotImplied": 3975,
       "pilotDuplicates": 731,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:2737ae146425d4b3fc5192a9ea7a1b8f3f2377254da0e167b189baf4ca051fd0"
+      "pilotRecords": "sha256:0df4164cf190917013bffeb55fb5e6d119d4bf10d69ad456396dcf069efc3c9b"
     },
     {
       "name": "examples",
@@ -174,7 +174,7 @@
       "pilotImplied": 118290,
       "pilotDuplicates": 427586,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:b625987d2d92d8b8716ee8a0bcbe7079b0a450889a15611892eb72521683a699"
+      "pilotRecords": "sha256:2ff3333178b4ff231998811b042dc887a8aa3fe47345e546dd2e7ad58a6f99ae"
     },
     {
       "name": "probes",
@@ -194,13 +194,13 @@
       "dir": "docs/manual/examples",
       "files": 11,
       "rejected": 0,
-      "elements": 9141,
-      "implied": 5440,
+      "elements": 9246,
+      "implied": 5516,
       "pilotElements": 40766,
       "pilotImplied": 17471,
       "pilotDuplicates": 0,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:5c8a8756c12024684e473c234788046adcd5d3daa7b3be1690ac8c31b5ea5a92"
+      "pilotRecords": "sha256:b17dc565004de40ea7abbf9a537bafe3c72fc5a5eceb653d1aa993541b976dbe"
     }
   ]
 }
