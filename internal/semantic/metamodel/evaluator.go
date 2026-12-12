@@ -733,7 +733,8 @@ func ownerValue(owner *symbols.Symbol) Value {
 	return elementValue(ElementOf(owner))
 }
 
-func (e *Evaluator) isMetaclass(element Element, expected string) (bool, bool) {
+// metaclassName is the metaclass element instantiates, as its source states it.
+func (e *Evaluator) metaclassName(element Element) (string, bool) {
 	actual := ""
 	ok := false
 	if element.Symbol != nil && e.resolver != nil && e.resolver.Index() != nil &&
@@ -755,7 +756,12 @@ func (e *Evaluator) isMetaclass(element Element, expected string) (bool, bool) {
 	if !ok && element.IsMembership && element.Membership.kind != "" {
 		actual, ok = element.Membership.kind, true
 	}
-	if !ok || actual == "" {
+	return actual, ok && actual != ""
+}
+
+func (e *Evaluator) isMetaclass(element Element, expected string) (bool, bool) {
+	actual, ok := e.metaclassName(element)
+	if !ok {
 		return false, false
 	}
 	if strings.HasPrefix(actual, ExtensionMetaclassPrefix) {

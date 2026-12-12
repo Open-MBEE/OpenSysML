@@ -297,8 +297,9 @@ func TestAPIJSONGraphImportedMembershipFiltersByLibrarySupertype(t *testing.T) {
 }`)
 	wantReferences(t, elements, "Probe__Semantic", "importedMembership",
 		"Probe__Lib__direct_om", "Probe__Lib__indirect_om")
+	// Every metaclass specializes Metaobject (KerML 7.4.13), so the untagged member is kept too.
 	wantReferences(t, elements, "Probe__Metaobject", "importedMembership",
-		"Probe__Lib__direct_om", "Probe__Lib__indirect_om", "Probe__Lib__other_om")
+		"Probe__Lib__direct_om", "Probe__Lib__indirect_om", "Probe__Lib__plain_om", "Probe__Lib__other_om")
 	if _, stated := elements["Probe__Unrelated"]["importedMembership"]; stated {
 		t.Errorf("Unrelated states importedMembership %v, want none imported", elements["Probe__Unrelated"]["importedMembership"])
 	}
