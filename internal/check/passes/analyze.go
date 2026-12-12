@@ -27,6 +27,8 @@ func DefaultRegistry() *Registry {
 	reg.Register(behavior.ActionEndpointPass{})
 	reg.Register(UndeclaredSignalPass{})
 	reg.Register(DeferredKeeperPass{})
+	reg.Register(ModelHygienePass{})
+	reg.Register(UnusedDefinitionPass{})
 	reg.Register(TypeCheckPass{})
 	reg.Register(TransitionGuardPass{})
 	reg.Register(TriggerArgumentPass{})

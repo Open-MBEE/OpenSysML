@@ -42,6 +42,7 @@ func GatherRelationships(ctx *Context, doc string) (*symbols.GatheredRelationshi
 	sent := map[string]bool{}
 	gatherSentSignals(ctx, root, sent)
 	g.out.SentSignals = slices.Sorted(maps.Keys(sent))
+	g.out.UsedDefinitions = usedDefinitionRefs(gatherUsedDefinitions(ctx, root))
 	if g.out.Empty() {
 		return nil, nil
 	}
