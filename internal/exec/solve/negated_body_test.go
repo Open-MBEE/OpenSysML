@@ -75,3 +75,29 @@ func TestRequirementConditionsExpressionIsTheImplication(t *testing.T) {
 		}
 	}
 }
+
+// A requirement a part asserts is read as a requirement whatever states it, so a body it
+// denies is the implication there too: with the assumption false the body holds vacuously,
+// its denial fails and no object of the part satisfies what it asserts.
+func TestCarriedRequirementReadsItsBodiesAsARequirement(t *testing.T) {
+	solver := requireSolver(t)
+	ctx, idx := fixture(t, "<test>", `
+		package test {
+			private import ScalarValues::Integer;
+			part def Excused { attribute level : Integer = 5;
+				assert requirement { require constraint { assert not constraint { assume constraint { level > 100 } level > 10 } } } }
+			part def Denied { attribute level : Integer = 500;
+				assert requirement { require constraint { assert not constraint { assume constraint { level > 100 } level > 1000 } } } }
+			part def Constrained { attribute level : Integer = 5;
+				assert constraint { assert not constraint { assume constraint { level > 100 } level > 10 } } }
+		}
+	`)
+	for name, want := range map[string]Status{"Excused": StatusUnsat, "Denied": StatusSat, "Constrained": StatusSat} {
+		sym := symbolNamed(t, idx, "test::"+name)
+		q, err := AssertedWith(ctx, sym, sym.OwnerScope, declaredPins(t, ctx, idx, "test::"+name))
+		if err != nil {
+			t.Fatalf("translate %s: %v", name, err)
+		}
+		solved(t, solver, q, want)
+	}
+}
