@@ -324,7 +324,7 @@ func (ctx *Context) appendConditions(out []Condition, node ast.Node, scope *symb
 }
 
 // appendConstraintBody appends what a constraint's body states: its conditions, grouped with the
-// steps they read when the body has statements, and negated as one conjunction.
+// steps they read when the body has statements, or its denial when the constraint is negated.
 func (ctx *Context) appendConstraintBody(out []Condition, m *ast.ConstraintMember, scope *symbols.Scope, required, negated bool,
 	seen map[*symbols.Symbol]bool) []Condition {
 	if len(m.Body) == 0 {
@@ -362,10 +362,11 @@ func (ctx *Context) appendConstraintBody(out []Condition, m *ast.ConstraintMembe
 			}
 			return append(out, withSteps)
 		}
-		// Its assumptions read the frame the steps leave, so they stay in the group, which
-		// leaves them out of its conjunction (scopedConditionHolds); with nothing required
-		// there is nothing to deny.
-		withSteps.Negated = requiresAny(body)
+		// The denial reads the frame the steps leave, as the body's own conditions do.
+		withSteps.Group = deniedBody(body)
+		for i := range withSteps.Group {
+			withSteps.Group[i].Required = required
+		}
 		return append(out, withSteps)
 	}
 	if !negated {
@@ -375,31 +376,66 @@ func (ctx *Context) appendConstraintBody(out []Condition, m *ast.ConstraintMembe
 		}
 		return out
 	}
-	// A body means the conjunction of the conditions it requires, so negating it negates
-	// that conjunction rather than each condition (De Morgan); an assumption binds no
-	// result (judgeConditions), so the negation states none. A conjunction of one is that one condition.
-	body = requiredOf(body)
-	if len(body) == 0 {
-		return out
-	}
-	if len(body) == 1 {
-		only := body[0]
-		only.Negated = !only.Negated
-		only.Required = required
-		return append(out, only)
-	}
-	return append(out, Condition{Group: body, Negated: true, Required: required})
+	return appendDenial(out, body, required)
 }
 
-// requiredOf returns the conditions of conds that are required, leaving out the ones only assumed.
-func requiredOf(conds []Condition) []Condition {
-	var requires []Condition
-	for _, c := range conds {
+// deniedBody returns the conditions that deny body. A body holds when its assumptions imply
+// what it requires, as a requirement check reads it (judgeConditions), so its denial is every
+// assumption holding and a required condition failing: the conjunction of the assumptions and
+// of the negated conjunction of the required conditions (De Morgan). A false assumption
+// therefore fails the denial, and a body requiring nothing, which holds whatever it assumes,
+// has a denial that never holds. Every condition returned is required: the denial is one claim.
+func deniedBody(body []Condition) []Condition {
+	var assumed, requires []Condition
+	for _, c := range body {
 		if c.Required {
-			requires = append(requires, c)
+			requires = append(requires, impliedSteps(c))
+		} else {
+			assumed = append(assumed, c)
 		}
 	}
-	return requires
+	if len(requires) == 0 {
+		return []Condition{{Group: []Condition{}, Negated: true, Required: true}}
+	}
+	denied := Condition{Group: requires, Negated: true, Required: true}
+	// A conjunction of one is that one condition.
+	if len(requires) == 1 {
+		denied = requires[0]
+		denied.Negated = !denied.Negated
+	}
+	for i := range assumed {
+		assumed[i].Required = true
+	}
+	return append(assumed, denied)
+}
+
+// impliedSteps returns c read as one truth value. A body with steps that also assumes is
+// judged condition by condition at the top of a check (evaluateStepsConditions); inside a
+// denial it is one conjunct, true when its assumptions imply what it requires, which is the
+// negation of its own denial.
+func impliedSteps(c Condition) Condition {
+	if c.Steps == nil || c.Negated {
+		return c
+	}
+	mixed := false
+	for _, sub := range c.Group {
+		mixed = mixed || !sub.Required
+	}
+	if !mixed {
+		return c
+	}
+	c.Group = []Condition{{Group: deniedBody(c.Group), Negated: true, Required: true}}
+	return c
+}
+
+// appendDenial appends the denial of body as one condition of the role required gives it.
+func appendDenial(out, body []Condition, required bool) []Condition {
+	denial := deniedBody(body)
+	if len(denial) == 1 {
+		denial[0].Required = required
+		return append(out, denial[0])
+	}
+	return append(out, Condition{Group: denial, Required: required})
 }
 
 // assertedConstraintOf returns the constraint usage a body asserts by declaring it
@@ -436,19 +472,16 @@ func (ctx *Context) appendAssertedConditions(out []Condition, asserted *symbols.
 		}
 		return out
 	}
-	// An assumption binds no result (judgeConditions), so `not` denies the conjunction of
-	// what the body requires and states none of its assumptions.
-	requires := requiredOf(group)
-	if len(requires) == 0 {
-		return out
-	}
-	// A conjunction of one is that one condition.
-	if only := requires[0]; len(requires) == 1 && only.Group == nil {
-		only.Negated = !only.Negated
+	// A body with steps is one group already, denied in the frame its steps leave.
+	if only := group[0]; len(group) == 1 && only.Steps != nil && !only.Negated {
+		only.Group = deniedBody(only.Group)
+		for i := range only.Group {
+			only.Group[i].Required = required
+		}
 		only.Required = required
 		return append(out, only)
 	}
-	return append(out, Condition{Group: requires, Negated: true, Required: required})
+	return appendDenial(out, group, required)
 }
 
 // appendSubrequirementConditions appends sub as one constraint of its container (Requirements.sysml
@@ -1805,19 +1838,13 @@ func (ctx *Context) scopedConditionHolds(cond Condition, bound []*Instance, env 
 	case cond.Subrequirement != nil:
 		return ctx.subrequirementHoldsAt(cond, env)
 	case cond.Group != nil:
-		// Beside a required condition an assumption is read but binds no result, as in
-		// judgeConditions; a group that is assumed whole requires none and reads them all.
-		requires := false
-		for _, sub := range cond.Group {
-			requires = requires || sub.Required
-		}
 		holds := true
 		for _, sub := range cond.Group {
 			subHolds, err := ctx.conditionHoldsAt(sub, env)
 			if err != nil {
 				return false, err
 			}
-			holds = holds && (subHolds || requires && !sub.Required)
+			holds = holds && subHolds
 		}
 		return holds, nil
 	}
@@ -2164,6 +2191,10 @@ func conditionLabel(cond Condition) string {
 			parts = append(parts, conditionLabel(sub))
 		}
 		text = "{ " + strings.Join(parts, "; ") + " }"
+		if len(parts) == 0 && cond.Subrequirement == nil {
+			// The denial of a body requiring nothing (deniedBody).
+			text = "a body that requires nothing"
+		}
 		if cond.Subrequirement != nil {
 			text = requirementKeyword(cond.Subrequirement) + " " + cond.Subrequirement.Name + " " + text
 		}

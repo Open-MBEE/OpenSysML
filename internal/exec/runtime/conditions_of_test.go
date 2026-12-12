@@ -283,43 +283,94 @@ func TestConditionsOfRedefinedAssertedConstraint(t *testing.T) {
 	}
 }
 
-// `not` over an asserted constraint, named or not, denies what its body requires: an assumption
-// binds no result, so one reading false leaves the negation false while the required condition holds.
-func TestNegatedAssertedConstraintIgnoresItsAssumptions(t *testing.T) {
-	bodies := map[string]string{
-		"AssumptionFails":      "attribute level = 50; assert not constraint %s { assume constraint { level > 100 } level > 10 }",
-		"RequiredFails":        "attribute level = 5; assert not constraint %s { assume constraint { level > 100 } level > 10 }",
-		"BothHold":             "attribute level = 500; assert not constraint %s { assume constraint { level > 100 } level > 10 }",
-		"OnlyAssumes":          "attribute level = 50; assert not constraint %s { assume constraint { level > 100 } } level > 10",
-		"StepsAssumptionFails": "attribute level = 50; assert not constraint %s { attribute x = 0; assign x := level; assume constraint { x > 100 } x > 10 }",
-		"StepsRequiredFails":   "attribute level = 5; assert not constraint %s { attribute x = 0; assign x := level; assume constraint { x > 100 } x > 10 }",
+// `assert not constraint { … }` is the negation of the plain form on the same body. The plain
+// form reads the body as its assumptions implying what it requires, so the negation holds only
+// when every assumption holds and a required condition fails; a false assumption, or a body
+// that only assumes, leaves it violated. Named or not, with or without steps, and negated twice.
+func TestNegatedAssertedConstraintNegatesThePlainVerdict(t *testing.T) {
+	// level 0 fails the assumption and the required condition, 5 the required one only, 50 neither.
+	levels := []int{0, 5, 50}
+	plain := func(level int) bool { return level != 5 }
+	forms := []struct {
+		name, open, close string
+		assumesOnly       bool
+		satisfied         func(level int) bool
+	}{
+		{name: "Plain", open: "assert constraint %[1]s {", close: "}", satisfied: plain},
+		{name: "Not", open: "assert not constraint %[1]s {", close: "}", satisfied: func(level int) bool { return !plain(level) }},
+		{name: "NotNot", open: "assert not constraint %[1]s { assert not constraint %[2]s {", close: "} }", satisfied: plain},
+		{name: "NotAssumesOnly", open: "assert not constraint %[1]s {", close: "}", assumesOnly: true, satisfied: func(int) bool { return false }},
+		{name: "NotNotAssumesOnly", open: "assert not constraint %[1]s { assert not constraint %[2]s {", close: "} }", assumesOnly: true, satisfied: func(int) bool { return true }},
 	}
-	holds := map[string]bool{"RequiredFails": true, "OnlyAssumes": true, "StepsRequiredFails": true}
-	for _, name := range []string{"", "c"} {
-		var model strings.Builder
-		model.WriteString("package test {\n")
-		for def, body := range bodies {
-			fmt.Fprintf(&model, "constraint def %s { "+body+" }\n", def, name)
-		}
-		fmt.Fprintf(&model, "requirement def R { attribute level = 50; require constraint { assert not constraint %s { assume constraint { level > 100 } level > 10 } } }\n}\n", name)
-		ctx, scope := conditionFixture(t, model.String())
-		sym := requirementNamed(t, scope, "AssumptionFails")
-		if got, want := labelsOf(ctx.ConditionsOf(sym, sym.OwnerScope)), "required not (level > 10)"; got != want {
-			t.Errorf("constraint %q: conditions are [%s], want [%s]", name, got, want)
-		}
-		req := requirementNamed(t, scope, "R")
-		if satisfied, err := ctx.EvaluateRequirement(req, req.OwnerScope); err == nil || satisfied {
-			t.Errorf("constraint %q: requirement R is satisfied=%v, err=%v; want it violated", name, satisfied, err)
-		}
-		for def := range bodies {
-			sym := requirementNamed(t, scope, def)
-			got, err := ctx.EvaluateConstraint(sym, sym.OwnerScope)
-			var violation *ViolationError
-			if err != nil && !errors.As(err, &violation) {
-				t.Errorf("constraint %q in %s: %v", name, def, err)
-			} else if got != holds[def] {
-				t.Errorf("constraint %q in %s: holds=%v, want %v", name, def, got, holds[def])
+	type testCase struct {
+		name      string
+		satisfied bool
+	}
+	var cases []testCase
+	var model strings.Builder
+	model.WriteString("package test {\n")
+	for _, form := range forms {
+		for _, outer := range []string{"", "o"} {
+			for _, inner := range []string{"", "i"} {
+				if inner != "" && !strings.Contains(form.open, "%[2]s") {
+					continue
+				}
+				for _, steps := range []bool{false, true} {
+					for _, level := range levels {
+						name := fmt.Sprintf("%s_%s_%s_%t_%d", form.name, outer, inner, steps, level)
+						read, prelude := "level", ""
+						if steps {
+							read, prelude = "x", "attribute x = 0; assign x := level; "
+						}
+						body := prelude + "assume constraint { " + read + " > 1 }"
+						if !form.assumesOnly {
+							body += " " + read + " > 10"
+						}
+						fmt.Fprintf(&model, "requirement def %[3]s { attribute level = %[4]d; require constraint { "+form.open+" %[5]s "+form.close+" } }\n",
+							outer, inner, name, level, body)
+						// A requirement stating only assumptions is vacuous, so the plain form is not read through one.
+						cases = append(cases, testCase{name, form.satisfied(level)})
+					}
+				}
 			}
+		}
+	}
+	// A false assumption beside two required conditions of which one fails, and around an inner
+	// negation that fails: the plain form holds vacuously, so its negation is violated.
+	for _, outer := range []string{"", "o"} {
+		for row, body := range map[string]string{
+			"TwoRequired": "assume constraint { level > 100 } assert constraint { level > 10 } assert constraint { level < 40 }",
+			"InnerNot":    "assume constraint { level > 100 } assert not constraint { level > 10 }",
+		} {
+			for negation, satisfied := range map[string]bool{"": true, "not": false} {
+				name := fmt.Sprintf("%s_%s_%s", row, outer, negation)
+				fmt.Fprintf(&model, "requirement def %s { attribute level = 50; require constraint { assert %s constraint %s { %s } } }\n",
+					name, negation, outer, body)
+				cases = append(cases, testCase{name, satisfied})
+			}
+		}
+	}
+	model.WriteString(`constraint def Label { attribute level = 50; assert not constraint { assume constraint { level > 100 } level > 10 } }
+		constraint def LabelAssumesOnly { attribute level = 50; assert not constraint c { assume constraint { level > 100 } } }
+	}`)
+	ctx, scope := conditionFixture(t, model.String())
+	for _, tc := range cases {
+		req := requirementNamed(t, scope, tc.name)
+		satisfied, err := ctx.EvaluateRequirement(req, req.OwnerScope)
+		var violation *ViolationError
+		if err != nil && !errors.As(err, &violation) {
+			t.Errorf("%s: %v", tc.name, err)
+		} else if satisfied != tc.satisfied {
+			t.Errorf("%s: satisfied=%v, want %v", tc.name, satisfied, tc.satisfied)
+		}
+	}
+	for name, want := range map[string]string{
+		"Label":            "required { level > 100; not (level > 10) }",
+		"LabelAssumesOnly": "required not a body that requires nothing",
+	} {
+		sym := requirementNamed(t, scope, name)
+		if got := labelsOf(ctx.ConditionsOf(sym, sym.OwnerScope)); got != want {
+			t.Errorf("%s: conditions are [%s], want [%s]", name, got, want)
 		}
 	}
 }
