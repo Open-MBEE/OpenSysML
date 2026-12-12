@@ -248,7 +248,8 @@ reading the document again.
   where the definition ends in `;`.
 - `naming-convention` reports a definition whose name starts with a lower-case letter and a
   usage whose name starts with an upper-case one, against the UpperCamelCase definitions and
-  lowerCamelCase usages of the SysML and KerML libraries. A name that needs quotes and a usage
+  lowerCamelCase usages of the SysML and KerML libraries. A name that needs quotes (a reserved
+  word such as `part` among them) and a usage
   name written all in capitals (`ECU`, `MAX_SPEED`) are left alone. The quick fix renames the
   declaration and every name reaching it in every workspace document, as a rename request
   does, and is not offered where that rename is refused, as when the name is already taken.
@@ -2072,7 +2073,7 @@ The definition states no documentation, so a reader has only its name to tell wh
 
 **warning** · Lints · a definition named with a lower-case initial, or a usage with an upper-case one (opt-in)
 
-The SysML and KerML libraries name definitions in UpperCamelCase and usages in lowerCamelCase, which tells the two apart where a name is read. A name that needs quotes, and a usage name written all in capitals, are left alone. Rename the declaration; the quick fix renames it and every name reaching it. This lint is off until enabled with `-enable-lint naming-convention`.
+The SysML and KerML libraries name definitions in UpperCamelCase and usages in lowerCamelCase, which tells the two apart where a name is read. A name that needs quotes, a reserved word among them, and a usage name written all in capitals, are left alone. Rename the declaration; the quick fix renames it and every name reaching it. This lint is off until enabled with `-enable-lint naming-convention`.
 
 #### `rounded-real-literal`
 
