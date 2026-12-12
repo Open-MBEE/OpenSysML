@@ -362,7 +362,10 @@ func (ctx *Context) appendConstraintBody(out []Condition, m *ast.ConstraintMembe
 			}
 			return append(out, withSteps)
 		}
-		withSteps.Negated = true
+		// Its assumptions read the frame the steps leave, so they stay in the group, which
+		// leaves them out of its conjunction (scopedConditionHolds); with nothing required
+		// there is nothing to deny.
+		withSteps.Negated = requiresAny(body)
 		return append(out, withSteps)
 	}
 	if !negated {
@@ -372,16 +375,31 @@ func (ctx *Context) appendConstraintBody(out []Condition, m *ast.ConstraintMembe
 		}
 		return out
 	}
-	// A body means the conjunction of its conditions, so negating it negates
-	// that conjunction rather than each condition (De Morgan). A conjunction
-	// of one is that one condition.
+	// A body means the conjunction of the conditions it requires, so negating it negates
+	// that conjunction rather than each condition (De Morgan); an assumption binds no
+	// result (judgeConditions), so the negation states none. A conjunction of one is that one condition.
+	body = requiredOf(body)
+	if len(body) == 0 {
+		return out
+	}
 	if len(body) == 1 {
 		only := body[0]
 		only.Negated = !only.Negated
-		only.Required = only.Required && required
+		only.Required = required
 		return append(out, only)
 	}
 	return append(out, Condition{Group: body, Negated: true, Required: required})
+}
+
+// requiredOf returns the conditions of conds that are required, leaving out the ones only assumed.
+func requiredOf(conds []Condition) []Condition {
+	var requires []Condition
+	for _, c := range conds {
+		if c.Required {
+			requires = append(requires, c)
+		}
+	}
+	return requires
 }
 
 // assertedConstraintOf returns the constraint usage a body asserts by declaring it
@@ -418,13 +436,19 @@ func (ctx *Context) appendAssertedConditions(out []Condition, asserted *symbols.
 		}
 		return out
 	}
+	// An assumption binds no result (judgeConditions), so `not` denies the conjunction of
+	// what the body requires and states none of its assumptions.
+	requires := requiredOf(group)
+	if len(requires) == 0 {
+		return out
+	}
 	// A conjunction of one is that one condition.
-	if only := group[0]; len(group) == 1 && only.Group == nil {
+	if only := requires[0]; len(requires) == 1 && only.Group == nil {
 		only.Negated = !only.Negated
-		only.Required = only.Required && required
+		only.Required = required
 		return append(out, only)
 	}
-	return append(out, Condition{Group: group, Negated: true, Required: required})
+	return append(out, Condition{Group: requires, Negated: true, Required: required})
 }
 
 // appendSubrequirementConditions appends sub as one constraint of its container (Requirements.sysml
@@ -1781,13 +1805,19 @@ func (ctx *Context) scopedConditionHolds(cond Condition, bound []*Instance, env 
 	case cond.Subrequirement != nil:
 		return ctx.subrequirementHoldsAt(cond, env)
 	case cond.Group != nil:
+		// Beside a required condition an assumption is read but binds no result, as in
+		// judgeConditions; a group that is assumed whole requires none and reads them all.
+		requires := false
+		for _, sub := range cond.Group {
+			requires = requires || sub.Required
+		}
 		holds := true
 		for _, sub := range cond.Group {
 			subHolds, err := ctx.conditionHoldsAt(sub, env)
 			if err != nil {
 				return false, err
 			}
-			holds = holds && subHolds
+			holds = holds && (subHolds || requires && !sub.Required)
 		}
 		return holds, nil
 	}
