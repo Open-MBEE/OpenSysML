@@ -829,9 +829,10 @@ edited in draw.io, as the `DiagramLayout` edits `opensysml/applyModelEdit` would
 |---|---|
 | `textDocument` | The document the view is rendered through, as `opensysml/render` takes it. |
 | `path` / `content` | The draw.io file, by path on the server's host or as its text; one of the two. The compressed form draw.io desktop saves is read as the uncompressed one is. |
-| `view` | The view to import when the file has several pages; omitted, the one page's view. |
+| `view` | The view to import when the file has several pages; omitted, the one page's view. With `structure`, also the view a one-page file drawn in draw.io from scratch is drawn into: such a page records no view, and nothing is deleted for what it lacks. |
 | `inline` | Write the annotations beside the elements rather than in the view's body (for a node a view nested in the imported one draws, the body of that nested view, which is the one it reads). A `Layout`, `Route` or `Style` the view's body already states about an element is rewritten there, as that is the one the view draws. |
 | `structure` | Let the file author the model: shapes and lines drawn in draw.io are declared and elements whose cells were deleted are deleted (see below). Omitted, they are reported as `unknown` and `deleted` and the model keeps its structure. |
+| `seed` | The text a document holding nothing but blanks is imported into as if it held it: the view is rendered from it and `edit` writes it with what the file adds, over the document's own text. The document is not changed, and one that holds text is refused. |
 | `dryRun` | Echoed in the result; the server never writes files, so a client applying nothing gets the same answer. |
 
 The server renders the view, exports it again as the writer would, and compares the file with
@@ -850,11 +851,13 @@ editor refused and why. An untouched export answers no edits and no `edit`.
 
 With `structure` set, the structural edits come first in `edits`, each with the `kind` `add`,
 `connect` or `delete`, a `target` describing it (`add part valve to Plant::Loop`) and the `cell`
-it was read from: a shape labelled `«kind» name` or `kind name` (or a copy of an exported shape
-retyped to a new name) is declared in the element it is drawn inside, or in the namespace of the
+it was read from: a shape labelled `«kind» name` or `kind name`, a named shape of the draw.io
+shape library (an `<object>` whose `kind` is its only stamp; its whole label is the name, several
+words as one quoted name) or a copy of an exported shape
+retyped to a new name is declared in the element it is drawn inside, or in the namespace of the
 elements the view draws at its top; a line between two elements is declared as a `connection` (a
 `transition` between states, a `succession` between actions, or the kind its label states as
-`«kind» name`) in the innermost namespace holding both ends; an element none of whose cells the
+`«kind» name` or its library stamp names) in the innermost namespace holding both ends; an element none of whose cells the
 file kept, or a named connection, transition, succession, flow or binding whose line it dropped,
 is deleted without cascading — and only when the file's cells record the render options the
 import renders with; otherwise the missing cells stay in `deleted` with a notice. A structural edit the model editor refuses — an unknown kind, a

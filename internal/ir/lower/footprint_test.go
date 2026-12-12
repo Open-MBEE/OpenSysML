@@ -36,7 +36,7 @@ func scopedActionGraph(t *testing.T, src, name string) *ActionGraph {
 func footprintNamed(t *testing.T, graph *ActionGraph, name string) Footprint {
 	t.Helper()
 	node := namedActionNode(t, graph, name)
-	fp, ok := graph.Footprints()[node]
+	fp, ok := flowFootprints(graph)[node]
 	if !ok {
 		t.Fatalf("node %s has no footprint", name)
 	}
@@ -83,8 +83,8 @@ func TestFootprintsCoverEveryNode(t *testing.T) {
 		}
 	`, "Clash")
 
-	for _, node := range graph.Nodes {
-		if _, ok := graph.Footprints()[node]; !ok {
+	for _, node := range graph.decls() {
+		if _, ok := flowFootprints(graph)[node]; !ok {
 			t.Errorf("node %s has no footprint", getNodeName(node))
 		}
 	}
@@ -385,11 +385,11 @@ func TestFootprintDynamicTargets(t *testing.T) {
 	if nested.Dynamic {
 		t.Errorf("a node stating its own flow is dynamic:\n%s", nested)
 	}
-	sub := graph.Subflows[namedActionNode(t, graph, "nested")]
+	sub := graph.at(namedActionNode(t, graph, "nested")).subflow
 	if sub == nil || sub.Graph == nil {
 		t.Fatal("nested subflow missing")
 	}
-	inner := sub.Graph.Footprints()[namedActionNode(t, sub.Graph, "inner")]
+	inner := flowFootprints(sub.Graph)[namedActionNode(t, sub.Graph, "inner")]
 	if !hasPlace(inner.Writes, "x") {
 		t.Errorf("inner footprint:\n%s\nwant a write of x", inner)
 	}
@@ -652,7 +652,7 @@ func TestFootprintsAreProjectedOnceOnFirstUse(t *testing.T) {
 
 	results := make(chan map[ast.Node]Footprint, 8)
 	for i := 0; i < cap(results); i++ {
-		go func() { results <- graph.Footprints() }()
+		go func() { results <- flowFootprints(graph) }()
 	}
 	first := <-results
 	for i := 1; i < cap(results); i++ {
@@ -660,8 +660,8 @@ func TestFootprintsAreProjectedOnceOnFirstUse(t *testing.T) {
 			t.Fatalf("concurrent Footprints disagree: %d vs %d entries", len(got), len(first))
 		}
 	}
-	if len(first) != len(graph.Nodes) {
-		t.Fatalf("Footprints has %d entries for %d nodes", len(first), len(graph.Nodes))
+	if len(first) != len(graph.decls()) {
+		t.Fatalf("Footprints has %d entries for %d nodes", len(first), len(graph.decls()))
 	}
 	step := footprintNamed(t, graph, "step")
 	if got := placeNames(step.Writes); strings.Join(got, ",") != "x" {
@@ -723,12 +723,12 @@ func TestFootprintStreamingWritesReachTargetPins(t *testing.T) {
 			succession flow producer.value to later.last;
 		}
 	`, "Stream")
-	producer := graph.Subflows[namedActionNode(t, graph, "producer")]
-	consumer := graph.Subflows[namedActionNode(t, graph, "consumer")]
+	producer := graph.at(namedActionNode(t, graph, "producer")).subflow
+	consumer := graph.at(namedActionNode(t, graph, "consumer")).subflow
 	if producer == nil || producer.Graph == nil || consumer == nil || consumer.Graph == nil {
 		t.Fatal("subflows missing")
 	}
-	emit := producer.Graph.Footprints()[namedActionNode(t, producer.Graph, "emit")]
+	emit := flowFootprints(producer.Graph)[namedActionNode(t, producer.Graph, "emit")]
 	for _, pin := range []string{"value", "got", "heard"} {
 		if !hasPlace(emit.Writes, pin) {
 			t.Errorf("emit footprint:\n%s\nwant a write of %s", emit, pin)
@@ -737,11 +737,11 @@ func TestFootprintStreamingWritesReachTargetPins(t *testing.T) {
 	if hasPlace(emit.Writes, "last") {
 		t.Errorf("emit footprint:\n%s\nwrites the succession flow's target pin before completing", emit)
 	}
-	idle := producer.Graph.Footprints()[namedActionNode(t, producer.Graph, "idle")]
+	idle := flowFootprints(producer.Graph)[namedActionNode(t, producer.Graph, "idle")]
 	if hasPlace(idle.Writes, "got") {
 		t.Errorf("idle footprint:\n%s\nwrites a pin it never streams to", idle)
 	}
-	take := consumer.Graph.Footprints()[namedActionNode(t, consumer.Graph, "take")]
+	take := flowFootprints(consumer.Graph)[namedActionNode(t, consumer.Graph, "take")]
 	if !emit.Dependent(take) || !take.Dependent(emit) {
 		t.Errorf("emit and take commute:\n%s\n%s", emit, take)
 	}
@@ -807,11 +807,11 @@ func TestFootprintStreamingFollowsRedefinedSourcePins(t *testing.T) {
 			flow relay.heard to sink.last;
 		}
 	`, "Stream")
-	producer := graph.Subflows[namedActionNode(t, graph, "producer")]
+	producer := graph.at(namedActionNode(t, graph, "producer")).subflow
 	if producer == nil || producer.Graph == nil {
 		t.Fatal("producer subflow missing")
 	}
-	emit := producer.Graph.Footprints()[namedActionNode(t, producer.Graph, "emit")]
+	emit := flowFootprints(producer.Graph)[namedActionNode(t, producer.Graph, "emit")]
 	for _, pin := range []string{"value", "got", "last"} {
 		if !hasPlace(emit.Writes, pin) {
 			t.Errorf("emit footprint:\n%s\nwant a write of %s", emit, pin)

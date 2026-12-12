@@ -1353,11 +1353,26 @@ class StarveSweepTest(Stub):
         self.assertEqual(self.cancels(), ["21", "24"])
         self.assertIn("keeping run 23 (#6) (cap 1)", self.text("watch.log"))
 
+    def test_a_merge_group_whose_failed_job_lost_its_runner_is_not_cancelled(self):
+        self.cap(4)
+        running = {"name": "Go (rest)", "status": "in_progress", "conclusion": None}
+        for steps in ([], [{"name": "Set up job", "conclusion": "success"}, {"name": "Test", "status": "in_progress", "conclusion": None}]):
+            lost = {"name": "Go (cli)", "status": "completed", "conclusion": "failure", "steps": steps}
+            self.starved_rules(10, [lost, running])
+            self.assertEqual(starve_sweep.main(["--config", self.config, "--once"]), 0)
+            self.assertNotIn("900", self.cancels())
+            self.assertIn("failing=no", self.text("watch.log"))
+        real = {"name": "Go (smt)", "status": "completed", "conclusion": "failure", "steps": [{"name": "Test", "conclusion": "failure"}]}
+        self.starved_rules(10, [lost, real, running], extra=[[r"^run cancel 900 ", "", 0]])
+        self.assertEqual(starve_sweep.main(["--config", self.config, "--once"]), 0)
+        self.assertIn("900", self.cancels())
+        self.assertIn("merge-group run 900: job 'Go (smt)' concluded failure; cancelled", self.text("watch.log"))
+
     def test_a_failing_merge_group_is_the_only_one_cancelled_and_is_not_queued(self):
         self.cap(4)
         old = {"status": "queued", "created_at": stamp(10)}
-        self.starved_rules(10, [{"name": "Go", "status": "completed", "conclusion": "failure"}, old],
-                           extra=[[r"^run cancel 900 ", "", 0]])
+        failed = {"name": "Go", "status": "completed", "conclusion": "failure", "steps": [{"name": "Test", "conclusion": "failure"}]}
+        self.starved_rules(10, [failed, old], extra=[[r"^run cancel 900 ", "", 0]])
         self.assertEqual(starve_sweep.main(["--config", self.config, "--once"]), 0)
         self.assertEqual(self.cancels(), ["900"])
         self.assertIsNone(self.cfg().read("auth_rerun.json"))

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 )
 
 // toolCaseModel is a tool-computed action and the case performing it.
@@ -40,7 +41,7 @@ func dryRunStandin(t *testing.T) string {
 // own and points OPENSYSML_TOOLS at it.
 func dryRunManifest(t *testing.T, entries ...string) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	for i, entry := range entries {
 		name := fmt.Sprintf("%02d%s", i, analysis.ManifestExt)
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(entry), 0o600); err != nil {

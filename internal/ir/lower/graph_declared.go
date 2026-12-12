@@ -255,7 +255,7 @@ func (e Effect) TargetAt() Extent { return extentOf(e.TargetExpr) }
 func (r Return) ValueAt() Extent { return extentOf(r.Value) }
 
 // Flows reports whether the block's statements are a flow of their own.
-func (block Block) Flows() bool { return block.Graph != nil && len(block.Graph.Nodes) > 0 }
+func (block Block) Flows() bool { return block.Graph != nil && len(block.Graph.decls()) > 0 }
 
 // Declared is the loop or branch the block belongs to.
 func (block Block) Declared() ast.Node { return block.Node }

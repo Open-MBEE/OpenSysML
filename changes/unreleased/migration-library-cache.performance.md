@@ -1,0 +1,1 @@
+- **Cache library classification during SysML v1 migration.** Reuse ownership classifications within each migration without changing generated models or reports.

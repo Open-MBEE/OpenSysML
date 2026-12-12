@@ -1862,7 +1862,7 @@ elements has is refused with the names there are.
 A draw.io file the form wrote can be edited in draw.io and read back: `sysml model.sysml
 -import-diagram view.drawio [-view <name>] [-dry-run]`, the LSP request `opensysml/importDiagram`,
 the MCP tool `import_diagram`, the gRPC call `ImportDiagram` (and each client library's method
-over it), the REPL and Jupyter command `%import-diagram` and the VS Code command *Import layout from draw.io…* each render
+over it), the REPL and Jupyter command `%import-diagram` and the VS Code command *Import from draw.io…* each render
 the view the file names, export it again as the writer would, and compare the file with that
 export cell by cell. Only what differs becomes an edit, applied through the model editor as a
 drag in the diagram panel is: a moved, resized or collapsed node is a `Layout` (absolute

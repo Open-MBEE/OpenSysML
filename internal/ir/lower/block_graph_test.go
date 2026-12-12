@@ -41,55 +41,55 @@ func TestBlockDeclaringAnActionNodeIsLoweredToAFlow(t *testing.T) {
 	}
 
 	flow := block.Graph
-	if len(flow.Nodes) != 4 {
-		t.Fatalf("block flow has %d nodes, want 4: %#v", len(flow.Nodes), flow.Nodes)
+	if len(flow.decls()) != 4 {
+		t.Fatalf("block flow has %d nodes, want 4: %#v", len(flow.decls()), flow.decls())
 	}
-	if flow.Initial != flow.Nodes[0] {
-		t.Errorf("block flow starts at %T, want its first node %T", flow.Initial, flow.Nodes[0])
+	if flow.DeclOf(flow.initial) != flow.decls()[0] {
+		t.Errorf("block flow starts at %T, want its first node %T", flow.DeclOf(flow.initial), flow.decls()[0])
 	}
-	for i := 0; i+1 < len(flow.Nodes); i++ {
-		successors := flow.Edges[flow.Nodes[i]]
-		if len(successors) != 1 || successors[0].Target != flow.Nodes[i+1] {
+	for i := 0; i+1 < len(flow.decls()); i++ {
+		successors := flow.at(flow.decls()[i]).edges
+		if len(successors) != 1 || successors[0].Target != flow.decls()[i+1] {
 			t.Errorf("node %d succeeds to %v, want the node written after it", i, successors)
 		}
 	}
-	if last := flow.Edges[flow.Nodes[3]]; len(last) != 0 {
+	if last := flow.at(flow.decls()[3]).edges; len(last) != 0 {
 		t.Errorf("the last node succeeds to %v, want nothing", last)
 	}
 
 	// The two assignments written together are one step of the flow, so what the
 	// first of them declares is in scope for the second.
-	if !flow.StatementRuns[flow.Nodes[0]] {
-		t.Errorf("the first node is not a run of statements: %#v", flow.Nodes[0])
+	if !flow.at(flow.decls()[0]).statementRun {
+		t.Errorf("the first node is not a run of statements: %#v", flow.decls()[0])
 	}
-	if got := len(flow.Bodies[flow.Nodes[0]]); got != 2 {
+	if got := len(flow.at(flow.decls()[0]).body); got != 2 {
 		t.Errorf("the first node runs %d statements, want the 2 written together", got)
 	}
 
 	// The nested action declaration is a node performed in a frame of its own,
 	// whose body holds its statements.
-	if body := flow.Bodies[flow.Nodes[1]]; len(body) != 1 {
+	if body := flow.at(flow.decls()[1]).body; len(body) != 1 {
 		t.Errorf("nested action holds %d statements, want 1: %#v", len(body), body)
 	} else if _, ok := body[0].(Assign); !ok {
 		t.Errorf("nested action's statement lowered to %#v, want its assignment", body[0])
 	}
-	if flow.StatementRuns[flow.Nodes[1]] {
+	if flow.at(flow.decls()[1]).statementRun {
 		t.Errorf("the nested action node is recorded as a run of statements")
 	}
 
 	// The `perform` is a node of the flow too, performed when the token reaches
 	// it: a usage with no body of its own, naming the action it performs.
-	if performed, ok := flow.Nodes[2].(*ast.Usage); !ok || performed.Keyword != "perform" {
-		t.Errorf("perform lowered to %#v, want the perform usage as a node", flow.Nodes[2])
+	if performed, ok := flow.decls()[2].(*ast.Usage); !ok || performed.Keyword != "perform" {
+		t.Errorf("perform lowered to %#v, want the perform usage as a node", flow.decls()[2])
 	}
-	if body := flow.Bodies[flow.Nodes[2]]; len(body) != 0 {
+	if body := flow.at(flow.decls()[2]).body; len(body) != 0 {
 		t.Errorf("perform holds %d statements, want none: %#v", len(body), body)
 	}
 
 	// The action nodes the loop body declares are recorded as those of the node
 	// running the loop, so a read of `bump.x` finds the node by name.
-	declared := graph.BlockNodes[nodeNamed(t, graph, "accumulate")]
-	if len(declared) != 2 || declared[0] != flow.Nodes[1] || declared[1] != flow.Nodes[2] {
+	declared := graph.at(nodeNamed(t, graph, "accumulate")).blockNodes
+	if len(declared) != 2 || declared[0] != flow.decls()[1] || declared[1] != flow.decls()[2] {
 		t.Errorf("accumulate declares block nodes %#v, want the nested action and the perform", declared)
 	}
 }
@@ -121,19 +121,19 @@ func TestBlockFlowNestsTwoLevels(t *testing.T) {
 	if block.Graph == nil {
 		t.Fatalf("loop body lowered to statements, want a flow of its own: %#v", block)
 	}
-	outerNode := block.Graph.Nodes[0]
-	outer, ok := block.Graph.Bodies[outerNode][0].(Block)
+	outerNode := block.Graph.decls()[0]
+	outer, ok := block.Graph.at(outerNode).body[0].(Block)
 	if !ok {
-		t.Fatalf("outer action lowered to %#v, want a block", block.Graph.Bodies[outerNode][0])
+		t.Fatalf("outer action lowered to %#v, want a block", block.Graph.at(outerNode).body[0])
 	}
 	if outer.Graph == nil {
 		t.Fatalf("outer action lowered to statements, want a flow of its own: %#v", outer)
 	}
-	if len(outer.Graph.Nodes) != 2 {
-		t.Fatalf("outer flow has %d nodes, want the assignment and the nested action", len(outer.Graph.Nodes))
+	if len(outer.Graph.decls()) != 2 {
+		t.Fatalf("outer flow has %d nodes, want the assignment and the nested action", len(outer.Graph.decls()))
 	}
-	innerNode := outer.Graph.Nodes[1]
-	if body := outer.Graph.Bodies[innerNode]; len(body) != 1 {
+	innerNode := outer.Graph.decls()[1]
+	if body := outer.Graph.at(innerNode).body; len(body) != 1 {
 		t.Errorf("inner action holds %d statements, want 1: %#v", len(body), body)
 	} else if _, ok := body[0].(Assign); !ok {
 		t.Errorf("inner action's statement lowered to %#v, want its assignment", body[0])
@@ -141,10 +141,10 @@ func TestBlockFlowNestsTwoLevels(t *testing.T) {
 
 	// Each level records the nodes its blocks declare: the loop's body declares
 	// outer, and outer's own flow declares inner.
-	if declared := graph.BlockNodes[nodeNamed(t, graph, "accumulate")]; len(declared) != 1 || declared[0] != outerNode {
+	if declared := graph.at(nodeNamed(t, graph, "accumulate")).blockNodes; len(declared) != 1 || declared[0] != outerNode {
 		t.Errorf("accumulate declares block nodes %#v, want outer alone", declared)
 	}
-	if declared := block.Graph.BlockNodes[outerNode]; len(declared) != 1 || declared[0] != innerNode {
+	if declared := block.Graph.at(outerNode).blockNodes; len(declared) != 1 || declared[0] != innerNode {
 		t.Errorf("outer declares block nodes %#v, want inner alone", declared)
 	}
 }
@@ -176,18 +176,18 @@ func TestBlockStatingItsOwnEdgeIsLoweredToAStatedFlow(t *testing.T) {
 	if block.Graph == nil || !block.Stated || block.Own {
 		t.Fatalf("loop body = %#v, want a stated non-own flow", block)
 	}
-	if len(block.Graph.Nodes) != 2 {
-		t.Fatalf("stated flow has %d nodes, want 2: %#v", len(block.Graph.Nodes), block.Graph.Nodes)
+	if len(block.Graph.decls()) != 2 {
+		t.Fatalf("stated flow has %d nodes, want 2: %#v", len(block.Graph.decls()), block.Graph.decls())
 	}
 	a, b := nodeNamed(t, block.Graph, "a"), nodeNamed(t, block.Graph, "b")
-	if block.Graph.Initial != a {
-		t.Errorf("stated flow initial = %T, want a", block.Graph.Initial)
+	if block.Graph.DeclOf(block.Graph.initial) != a {
+		t.Errorf("stated flow initial = %T, want a", block.Graph.DeclOf(block.Graph.initial))
 	}
-	if next := block.Graph.Edges[a]; len(next) != 1 || next[0].Target != b {
+	if next := block.Graph.at(a).edges; len(next) != 1 || next[0].Target != b {
 		t.Errorf("a successors = %#v, want b", next)
 	}
-	if len(block.Graph.Edges[b]) != 0 {
-		t.Errorf("b successors = %#v, want none", block.Graph.Edges[b])
+	if len(block.Graph.at(b).edges) != 0 {
+		t.Errorf("b successors = %#v, want none", block.Graph.at(b).edges)
 	}
 }
 
@@ -213,8 +213,8 @@ func TestBlockStatingACycleKeepsInitialUnset(t *testing.T) {
 	if block.Graph == nil || !block.Stated || block.Own {
 		t.Fatalf("loop body = %#v, want a stated non-own flow", block)
 	}
-	if block.Graph.Initial != nil {
-		t.Fatalf("cycle initial = %T, want nil", block.Graph.Initial)
+	if block.Graph.DeclOf(block.Graph.initial) != nil {
+		t.Fatalf("cycle initial = %T, want nil", block.Graph.DeclOf(block.Graph.initial))
 	}
 }
 
@@ -287,10 +287,10 @@ func TestStatedFlowInIfBranchInsideLoop(t *testing.T) {
 		t.Fatalf("if branch = %#v, want a stated non-own flow", ifStmt.Then)
 	}
 	e, d := nodeNamed(t, ifStmt.Then.Graph, "e"), nodeNamed(t, ifStmt.Then.Graph, "d")
-	if ifStmt.Then.Graph.Initial != e {
-		t.Errorf("if branch initial = %T, want e", ifStmt.Then.Graph.Initial)
+	if ifStmt.Then.Graph.DeclOf(ifStmt.Then.Graph.initial) != e {
+		t.Errorf("if branch initial = %T, want e", ifStmt.Then.Graph.DeclOf(ifStmt.Then.Graph.initial))
 	}
-	if next := ifStmt.Then.Graph.Edges[e]; len(next) != 1 || next[0].Target != d {
+	if next := ifStmt.Then.Graph.at(e).edges; len(next) != 1 || next[0].Target != d {
 		t.Errorf("e successors = %#v, want d", next)
 	}
 }
@@ -322,15 +322,15 @@ func TestNestedActionParametersAreLowered(t *testing.T) {
 	if block.Graph == nil {
 		t.Fatalf("loop body lowered to statements, want a flow of its own: %#v", block)
 	}
-	nested := block.Graph.Nodes[0]
-	body := block.Graph.Bodies[nested]
+	nested := block.Graph.decls()[0]
+	body := block.Graph.at(nested).body
 	if len(body) != 1 {
 		t.Fatalf("nested action holds %d statements, want its one assignment: %#v", len(body), body)
 	}
 	if assigned, ok := body[0].(Assign); !ok || assigned.Target != "total" {
 		t.Errorf("nested action's statement lowered to %#v, want the assignment to total", body[0])
 	}
-	features := block.Graph.Features[nested]
+	features := block.Graph.at(nested).features
 	if len(features) != 3 {
 		t.Fatalf("nested action declares %d features, want stride, reached and result: %#v", len(features), features)
 	}
@@ -372,8 +372,8 @@ func TestBlockBindingsAndFlowsAtItsNodesPinsAreLoweredIntoItsFlow(t *testing.T) 
 	}
 	flow := block.Graph
 	var actions []ast.Node
-	for _, node := range flow.Nodes {
-		if !flow.StatementRuns[node] {
+	for _, node := range flow.decls() {
+		if !flow.at(node).statementRun {
 			actions = append(actions, node)
 		}
 	}
@@ -384,16 +384,16 @@ func TestBlockBindingsAndFlowsAtItsNodesPinsAreLoweredIntoItsFlow(t *testing.T) 
 	if len(flow.Bindings) != 1 || flow.Bindings[0].Node != dbl || flow.Bindings[0].Pin != "a" {
 		t.Errorf("block flow lowered bindings %#v, want the one at dbl.a", flow.Bindings)
 	}
-	flows := flow.DataFlows[dbl]
+	flows := flow.at(dbl).flows
 	if len(flows) != 1 || flows[0].SourcePin != "sum" || flows[0].Target != acc || flows[0].TargetPin != "n" {
 		t.Errorf("block flow lowered object flows %#v, want dbl.sum to acc.n", flows)
 	}
 	var unsupported []Unsupported
-	for _, node := range flow.Nodes {
-		if !flow.StatementRuns[node] {
+	for _, node := range flow.decls() {
+		if !flow.at(node).statementRun {
 			continue
 		}
-		for _, stmt := range flow.Bodies[node] {
+		for _, stmt := range flow.at(node).body {
 			if u, ok := stmt.(Unsupported); ok {
 				unsupported = append(unsupported, u)
 			}
@@ -436,30 +436,30 @@ func TestBlockNodeStatingItsOwnFlowOwnsASubflow(t *testing.T) {
 		t.Fatal("loop body lowered to statements, want a flow of its own")
 	}
 	step := nodeNamed(t, flow, "step")
-	sub, owns := flow.Subflows[step]
+	sub, owns := flowSubflows(flow)[step]
 	if !owns || sub == nil {
-		t.Fatalf("step owns no subflow: %#v", flow.Subflows)
+		t.Fatalf("step owns no subflow: %#v", flowSubflows(flow))
 	}
 	if sub.Err != nil {
 		t.Fatalf("step's own flow failed to lower: %v", sub.Err)
 	}
-	if len(flow.Bodies[step]) != 0 {
-		t.Errorf("step lowered statements %#v beside its own flow", flow.Bodies[step])
+	if len(flow.at(step).body) != 0 {
+		t.Errorf("step lowered statements %#v beside its own flow", flow.at(step).body)
 	}
-	if len(flow.Features[step]) != 1 || flow.Features[step][0].Name != "v" {
-		t.Errorf("step declares features %#v, want its pin v", flow.Features[step])
+	if len(flow.at(step).features) != 1 || flow.at(step).features[0].Name != "v" {
+		t.Errorf("step declares features %#v, want its pin v", flow.at(step).features)
 	}
-	if sub.Graph.Initial == nil {
+	if sub.Graph.DeclOf(sub.Graph.initial) == nil {
 		t.Fatal("step's own flow has no initial node")
 	}
 	one, two := nodeNamed(t, sub.Graph, "one"), nodeNamed(t, sub.Graph, "two")
-	if next := sub.Graph.Edges[one]; len(next) != 1 || next[0].Target != two {
+	if next := sub.Graph.at(one).edges; len(next) != 1 || next[0].Target != two {
 		t.Errorf("one succeeds to %v, want two", next)
 	}
-	if len(sub.Graph.Features[one]) != 1 || sub.Graph.Features[one][0].Name != "w" {
-		t.Errorf("one declares features %#v, want its pin w", sub.Graph.Features[one])
+	if len(sub.Graph.at(one).features) != 1 || sub.Graph.at(one).features[0].Name != "w" {
+		t.Errorf("one declares features %#v, want its pin w", sub.Graph.at(one).features)
 	}
-	if next := sub.Graph.Edges[two]; len(next) != 1 {
+	if next := sub.Graph.at(two).edges; len(next) != 1 {
 		t.Errorf("two succeeds to %v, want done", next)
 	} else if _, done := next[0].Target.(*ast.FinalNode); !done {
 		t.Errorf("two succeeds to %T, want the final node", next[0].Target)
@@ -469,7 +469,7 @@ func TestBlockNodeStatingItsOwnFlowOwnsASubflow(t *testing.T) {
 // loopBodyOf returns the block the named action node's loop runs.
 func loopBodyOf(t *testing.T, graph *ActionGraph, node string) Block {
 	t.Helper()
-	body := graph.Bodies[nodeNamed(t, graph, node)]
+	body := graph.at(nodeNamed(t, graph, node)).body
 	if len(body) != 1 {
 		t.Fatalf("action node %s lowered to %d statements, want the loop", node, len(body))
 	}

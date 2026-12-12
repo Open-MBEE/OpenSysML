@@ -32,10 +32,12 @@ func TestActionGraphStepCountRequiresExactFiniteMultiplicity(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			node := stepTestNode("a")
-			graph := &ActionGraph{Multiplicities: map[ast.Node]*ast.Multiplicity{}}
+			draft := newFlowDraft(nil)
+			draft.Nodes = []ast.Node{node}
 			if test.multiplicity != nil {
-				graph.Multiplicities[node] = test.multiplicity
+				draft.Multiplicities[node] = test.multiplicity
 			}
+			graph := draft.seal()
 			got, err := graph.StepCount(node, nil)
 			if test.wantError {
 				var stepErr *StepMultiplicityError
@@ -114,7 +116,7 @@ func TestActionGraphRejectsUnaddressableStepAndSuccessionBounds(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			graph, model := lowerStepMultiplicityModel(t, test.model)
 			var node ast.Node
-			for candidate := range graph.Multiplicities {
+			for _, candidate := range graph.decls() {
 				if getNodeName(candidate) == test.step {
 					node = candidate
 					break
@@ -166,11 +168,10 @@ func lowerStepMultiplicityModel(t *testing.T, text string) (*ActionGraph, *seman
 
 func TestActionGraphMultiplicityText(t *testing.T) {
 	node := stepTestNode("a")
-	graph := &ActionGraph{
-		Multiplicities: map[ast.Node]*ast.Multiplicity{
-			node: stepTestMultiplicity("2", "", false),
-		},
-	}
+	draft := newFlowDraft(nil)
+	draft.Nodes = []ast.Node{node}
+	draft.Multiplicities[node] = stepTestMultiplicity("2", "", false)
+	graph := draft.seal()
 	if got := graph.MultiplicityText(node, nil); got != "[2]" {
 		t.Fatalf("MultiplicityText = %q, want [2]", got)
 	}
@@ -271,22 +272,20 @@ func TestActionGraphCheckStepSuccessions(t *testing.T) {
 				other = &ast.ForkNode{Name: "fork"}
 			}
 			done := &ast.FinalNode{}
-			graph := &ActionGraph{
-				Nodes:   []ast.Node{start, p, a, other, done},
-				Initial: start,
-				Edges: map[ast.Node][]ActionEdge{
-					start: {{Source: start, Target: p}},
-					p:     {{Source: p, Target: a}},
-					a:     {{Source: a, Target: done}},
-				},
-				Multiplicities: map[ast.Node]*ast.Multiplicity{
-					a: stepTestMultiplicity("3", "", false),
-				},
+			draft := newFlowDraft(nil)
+			draft.Nodes, draft.Initial = []ast.Node{start, p, a, other, done}, start
+			draft.Edges = map[ast.Node][]ActionEdge{
+				start: {{Source: start, Target: p}},
+				p:     {{Source: p, Target: a}},
+				a:     {{Source: a, Target: done}},
+			}
+			draft.Multiplicities = map[ast.Node]*ast.Multiplicity{
+				a: stepTestMultiplicity("3", "", false),
 			}
 			if test.repeatedIsSource {
-				graph.Edges[start] = []ActionEdge{{Source: start, Target: a}}
-				graph.Edges[p] = nil
-				graph.Edges[a] = []ActionEdge{{
+				draft.Edges[start] = []ActionEdge{{Source: start, Target: a}}
+				draft.Edges[p] = nil
+				draft.Edges[a] = []ActionEdge{{
 					Source:             a,
 					Target:             other,
 					Guard:              test.guard,
@@ -294,7 +293,7 @@ func TestActionGraphCheckStepSuccessions(t *testing.T) {
 					TargetMultiplicity: test.targetMultiplicity,
 				}}
 			} else {
-				graph.Edges[p] = []ActionEdge{{
+				draft.Edges[p] = []ActionEdge{{
 					Source:             p,
 					Target:             a,
 					Guard:              test.guard,
@@ -303,11 +302,12 @@ func TestActionGraphCheckStepSuccessions(t *testing.T) {
 				}}
 			}
 			if test.stepCount != 0 {
-				graph.Multiplicities[a] = stepTestMultiplicity(fmt.Sprint(test.stepCount), "", false)
+				draft.Multiplicities[a] = stepTestMultiplicity(fmt.Sprint(test.stepCount), "", false)
 			}
 			if test.neighborCount > 1 {
-				graph.Multiplicities[other] = stepTestMultiplicity(fmt.Sprint(test.neighborCount), "", false)
+				draft.Multiplicities[other] = stepTestMultiplicity(fmt.Sprint(test.neighborCount), "", false)
 			}
+			graph := draft.seal()
 			if err := graph.CheckStep(a, nil); test.wantCode == "" {
 				if err != nil {
 					t.Fatalf("CheckStep error = %v, want nil", err)
@@ -543,7 +543,7 @@ func TestActionGraphCheckStepControlNodeAdjacency(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			graph, model := lowerStepMultiplicityModel(t, test.model)
 			var node ast.Node
-			for candidate := range graph.Multiplicities {
+			for _, candidate := range graph.decls() {
 				if getNodeName(candidate) == "a" {
 					node = candidate
 					break
@@ -624,7 +624,7 @@ func TestActionGraphCheckStepGuardedSuccessions(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			graph, model := lowerStepMultiplicityModel(t, test.model)
 			var node ast.Node
-			for candidate := range graph.Multiplicities {
+			for _, candidate := range graph.decls() {
 				if getNodeName(candidate) == "a" {
 					node = candidate
 					break
@@ -651,11 +651,11 @@ func TestActionGraphCheckStepGuardedSuccessions(t *testing.T) {
 func TestActionGraphCheckStepRejectsRepeatedPins(t *testing.T) {
 	tests := []struct {
 		name      string
-		configure func(*ActionGraph, ast.Node)
+		configure func(*flowDraft, ast.Node)
 	}{
 		{
 			name: "object flow",
-			configure: func(graph *ActionGraph, node ast.Node) {
+			configure: func(graph *flowDraft, node ast.Node) {
 				graph.DataFlows = map[ast.Node][]ObjectFlow{
 					node: {{SourcePin: "out", TargetPin: "in"}},
 				}
@@ -663,46 +663,47 @@ func TestActionGraphCheckStepRejectsRepeatedPins(t *testing.T) {
 		},
 		{
 			name: "nested object flow path",
-			configure: func(graph *ActionGraph, _ ast.Node) {
+			configure: func(graph *flowDraft, _ ast.Node) {
 				outer := stepTestNode("outer")
-				graph.EnclosingNode = outer
-				graph.Enclosing = &ActionGraph{
-					DataFlows: map[ast.Node][]ObjectFlow{
-						outer: {{SourcePin: "a.out", Target: stepTestNode("q"), TargetPin: "in"}},
-					},
-				}
+				enclosing := newFlowDraft(nil)
+				enclosing.Nodes = []ast.Node{outer}
+				enclosing.DataFlows[outer] = []ObjectFlow{{SourcePin: "a.out", Target: stepTestNode("q"), TargetPin: "in"}}
+				graph.Enclosing = enclosing.seal()
+				graph.enclosingNode = graph.Enclosing.ids[outer]
 			},
 		},
 		{
 			name: "binding",
-			configure: func(graph *ActionGraph, node ast.Node) {
+			configure: func(graph *flowDraft, node ast.Node) {
 				graph.Bindings = []PinBinding{{Node: node, Pin: "in", OtherNode: stepTestNode("q"), OtherPin: "out"}}
 			},
 		},
 		{
 			name: "nested binding path",
-			configure: func(graph *ActionGraph, node ast.Node) {
+			configure: func(graph *flowDraft, node ast.Node) {
 				outer := stepTestNode("outer")
-				graph.Enclosing = &ActionGraph{
-					Bindings: []PinBinding{{Node: outer, Path: []ast.Node{node}, Pin: "in"}},
-				}
-				graph.EnclosingNode = outer
+				enclosing := newFlowDraft(nil)
+				enclosing.Nodes = []ast.Node{outer}
+				enclosing.Bindings = []PinBinding{{Node: outer, Path: []ast.Node{node}, Pin: "in"}}
+				graph.Enclosing = enclosing.seal()
+				graph.enclosingNode = graph.Enclosing.ids[outer]
 			},
 		},
 		{
 			name: "connection",
-			configure: func(graph *ActionGraph, _ ast.Node) {
+			configure: func(graph *flowDraft, _ ast.Node) {
 				graph.Connections = []Connection{{Ends: []ConnectionEnd{{Path: "a.out"}, {Path: "q.in"}}}}
 			},
 		},
 		{
 			name: "nested connection path",
-			configure: func(graph *ActionGraph, _ ast.Node) {
+			configure: func(graph *flowDraft, _ ast.Node) {
 				outer := stepTestNode("outer")
-				graph.Enclosing = &ActionGraph{
-					Connections: []Connection{{Ends: []ConnectionEnd{{Path: "outer.a.out"}, {Path: "q.in"}}}},
-				}
-				graph.EnclosingNode = outer
+				enclosing := newFlowDraft(nil)
+				enclosing.Nodes = []ast.Node{outer}
+				enclosing.Connections = []Connection{{Ends: []ConnectionEnd{{Path: "outer.a.out"}, {Path: "q.in"}}}}
+				graph.Enclosing = enclosing.seal()
+				graph.enclosingNode = graph.Enclosing.ids[outer]
 			},
 		},
 	}
@@ -711,18 +712,17 @@ func TestActionGraphCheckStepRejectsRepeatedPins(t *testing.T) {
 			start := &ast.InitialNode{}
 			a := stepTestNode("a")
 			done := &ast.FinalNode{}
-			graph := &ActionGraph{
-				Nodes:   []ast.Node{start, a, done},
-				Initial: start,
-				Edges: map[ast.Node][]ActionEdge{
-					start: {{Source: start, Target: a}},
-					a:     {{Source: a, Target: done}},
-				},
-				Multiplicities: map[ast.Node]*ast.Multiplicity{
-					a: stepTestMultiplicity("3", "", false),
-				},
+			draft := newFlowDraft(nil)
+			draft.Nodes, draft.Initial = []ast.Node{start, a, done}, start
+			draft.Edges = map[ast.Node][]ActionEdge{
+				start: {{Source: start, Target: a}},
+				a:     {{Source: a, Target: done}},
 			}
-			test.configure(graph, a)
+			draft.Multiplicities = map[ast.Node]*ast.Multiplicity{
+				a: stepTestMultiplicity("3", "", false),
+			}
+			test.configure(draft, a)
+			graph := draft.seal()
 			var stepErr *StepMultiplicityError
 			if err := graph.CheckStep(a, nil); !errors.As(err, &stepErr) ||
 				stepErr.Code != StepMultiplicityUnsupportedCode {
@@ -737,34 +737,32 @@ func TestActionGraphCheckStepZeroCountOrdering(t *testing.T) {
 	p := stepTestNode("p")
 	zero := stepTestNode("zero")
 	q := stepTestNode("q")
-	graph := &ActionGraph{
-		Nodes:   []ast.Node{start, p, zero, q},
-		Initial: start,
-		Edges: map[ast.Node][]ActionEdge{
-			start: {{Source: start, Target: p}},
-			p:     {{Source: p, Target: zero}},
-			zero:  {{Source: zero, Target: q}},
-		},
-		Multiplicities: map[ast.Node]*ast.Multiplicity{
-			zero: stepTestMultiplicity("0", "", false),
-		},
+	draft := newFlowDraft(nil)
+	draft.Nodes, draft.Initial = []ast.Node{start, p, zero, q}, start
+	draft.Edges = map[ast.Node][]ActionEdge{
+		start: {{Source: start, Target: p}},
+		p:     {{Source: p, Target: zero}},
+		zero:  {{Source: zero, Target: q}},
 	}
+	draft.Multiplicities = map[ast.Node]*ast.Multiplicity{
+		zero: stepTestMultiplicity("0", "", false),
+	}
+	graph := draft.seal()
 	var stepErr *StepMultiplicityError
 	if err := graph.CheckStep(zero, nil); !errors.As(err, &stepErr) || stepErr.Code != StepOrderOpenCode {
 		t.Fatalf("CheckStep error = %v, want %s", err, StepOrderOpenCode)
 	}
 
-	startGraph := &ActionGraph{
-		Nodes:   []ast.Node{start, zero, q},
-		Initial: start,
-		Edges: map[ast.Node][]ActionEdge{
-			start: {{Source: start, Target: zero}},
-			zero:  {{Source: zero, Target: q}},
-		},
-		Multiplicities: map[ast.Node]*ast.Multiplicity{
-			zero: stepTestMultiplicity("0", "", false),
-		},
+	startDraft := newFlowDraft(nil)
+	startDraft.Nodes, startDraft.Initial = []ast.Node{start, zero, q}, start
+	startDraft.Edges = map[ast.Node][]ActionEdge{
+		start: {{Source: start, Target: zero}},
+		zero:  {{Source: zero, Target: q}},
 	}
+	startDraft.Multiplicities = map[ast.Node]*ast.Multiplicity{
+		zero: stepTestMultiplicity("0", "", false),
+	}
+	startGraph := startDraft.seal()
 	if err := startGraph.CheckStep(zero, nil); err != nil {
 		t.Fatalf("zero step at flow start: CheckStep error = %v, want nil", err)
 	}
@@ -772,17 +770,16 @@ func TestActionGraphCheckStepZeroCountOrdering(t *testing.T) {
 	p = stepTestNode("p")
 	zero = stepTestNode("zero")
 	q = stepTestNode("q")
-	actionStartGraph := &ActionGraph{
-		Nodes:   []ast.Node{p, zero, q},
-		Initial: p,
-		Edges: map[ast.Node][]ActionEdge{
-			p:    {{Source: p, Target: zero}},
-			zero: {{Source: zero, Target: q}},
-		},
-		Multiplicities: map[ast.Node]*ast.Multiplicity{
-			zero: stepTestMultiplicity("0", "", false),
-		},
+	actionStartDraft := newFlowDraft(nil)
+	actionStartDraft.Nodes, actionStartDraft.Initial = []ast.Node{p, zero, q}, p
+	actionStartDraft.Edges = map[ast.Node][]ActionEdge{
+		p:    {{Source: p, Target: zero}},
+		zero: {{Source: zero, Target: q}},
 	}
+	actionStartDraft.Multiplicities = map[ast.Node]*ast.Multiplicity{
+		zero: stepTestMultiplicity("0", "", false),
+	}
+	actionStartGraph := actionStartDraft.seal()
 	if err := actionStartGraph.CheckStep(zero, nil); !errors.As(err, &stepErr) || stepErr.Code != StepOrderOpenCode {
 		t.Fatalf("zero step after initial action: CheckStep error = %v, want %s", err, StepOrderOpenCode)
 	}
@@ -791,16 +788,15 @@ func TestActionGraphCheckStepZeroCountOrdering(t *testing.T) {
 func TestActionGraphCheckStepChecksInitialActionPredecessor(t *testing.T) {
 	p := stepTestNode("p")
 	a := stepTestNode("a")
-	graph := &ActionGraph{
-		Nodes:   []ast.Node{p, a},
-		Initial: p,
-		Edges: map[ast.Node][]ActionEdge{
-			p: {{Source: p, Target: a}},
-		},
-		Multiplicities: map[ast.Node]*ast.Multiplicity{
-			a: stepTestMultiplicity("3", "", false),
-		},
+	draft := newFlowDraft(nil)
+	draft.Nodes, draft.Initial = []ast.Node{p, a}, p
+	draft.Edges = map[ast.Node][]ActionEdge{
+		p: {{Source: p, Target: a}},
 	}
+	draft.Multiplicities = map[ast.Node]*ast.Multiplicity{
+		a: stepTestMultiplicity("3", "", false),
+	}
+	graph := draft.seal()
 	var stepErr *StepMultiplicityError
 	if err := graph.CheckStep(a, nil); !errors.As(err, &stepErr) || stepErr.Code != StepOrderUnsatisfiableCode {
 		t.Fatalf("CheckStep error = %v, want %s", err, StepOrderUnsatisfiableCode)

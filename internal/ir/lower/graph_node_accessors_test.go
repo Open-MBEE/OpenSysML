@@ -14,7 +14,7 @@ func TestActionGraphNodeIDAndDecl(t *testing.T) {
 			t.Errorf("NodeIDOf(DeclOf(%d)) = %d, %t", id, got, ok)
 		}
 	}
-	if id, ok := graph.NodeIDOf(graph.Edges[namedNode(graph, "grind")][0].Decl); ok || id != 0 {
+	if id, ok := graph.NodeIDOf(graph.at(namedNode(graph, "grind")).edges[0].Decl); ok || id != 0 {
 		t.Errorf("NodeIDOf of a succession = %d, %t; want no node", id, ok)
 	}
 	if decl := graph.DeclOf(0); decl != nil {
@@ -27,18 +27,18 @@ func TestActionGraphNodeTablesByID(t *testing.T) {
 	graph := identityActionGraph(t, stepQuestionsSource)
 	for _, id := range graph.NodeIDs() {
 		decl := graph.DeclOf(id)
-		if got, want := graph.StatementOrderOf(id), graph.StatementOrders[decl]; got != want {
+		if got, want := graph.StatementOrderOf(id), graph.at(decl).order; got != want {
 			t.Errorf("StatementOrderOf(%d) = %v; want %v", id, got, want)
 		}
 		_, performs := graph.PerformedOf(id)
-		if _, want := graph.Performs[decl]; performs != want {
+		if _, want := graph.PerformedOf(graph.ids[decl]); performs != want {
 			t.Errorf("PerformedOf(%d) = %t; want %t", id, performs, want)
 		}
 		_, merged := graph.MergedTypeOf(id)
-		if _, want := graph.MergedTypedSubflows[decl]; merged != want {
+		if _, want := graph.MergedTypeOf(graph.ids[decl]); merged != want {
 			t.Errorf("MergedTypeOf(%d) = %t; want %t", id, merged, want)
 		}
-		got, want := graph.BindingFootprintOf(id), graph.BindingFootprints()[decl]
+		got, want := graph.BindingFootprintOf(id), flowBindingFootprints(graph)[decl]
 		if len(got.Reads) != len(want.Reads) || len(got.Writes) != len(want.Writes) {
 			t.Errorf("BindingFootprintOf(%d) = %v; want %v", id, got, want)
 		}

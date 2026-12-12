@@ -11,6 +11,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/solve"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 )
 
 func names(r *analysis.Registry) string {
@@ -95,7 +96,7 @@ func TestHoldsRanksSMTOverCheck(t *testing.T) {
 
 // The environment's tools join the build's registry as they join the framework's.
 func TestDefaultFromEnvAddsTheManifestsTools(t *testing.T) {
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	entry := analysis.ToolEntry{ToolName: "Zed", Version: "9", Executable: filepath.Join(dir, "zed"), Variables: []string{"x"}}
 	data, err := json.Marshal(entry)
 	if err != nil {

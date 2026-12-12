@@ -25,8 +25,8 @@ func TestActionGraphIncomingMatchesTheEdges(t *testing.T) {
 		}
 	`)
 	want := map[ast.Node][]ActionEdge{}
-	for _, source := range graph.Nodes {
-		for _, edge := range graph.Edges[source] {
+	for _, source := range graph.decls() {
+		for _, edge := range graph.at(source).edges {
 			want[edge.Target] = append(want[edge.Target], edge)
 		}
 	}

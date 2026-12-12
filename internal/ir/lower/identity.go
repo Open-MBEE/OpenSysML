@@ -132,8 +132,8 @@ func originName(node ast.Node) string {
 }
 
 // nodeKind is what a node of the graph does when a token reaches it.
-func (g *ActionGraph) nodeKind(node ast.Node) program.NodeKind {
-	if g.StatementRuns[node] {
+func (d *flowDraft) nodeKind(node ast.Node) program.NodeKind {
+	if d.StatementRuns[node] {
 		return program.NodeStatement
 	}
 	switch n := node.(type) {
@@ -160,7 +160,7 @@ func (g *ActionGraph) nodeKind(node ast.Node) program.NodeKind {
 	case *ast.IfActionNode:
 		return program.NodeIf
 	case *ast.Usage:
-		if _, ok := g.Accepts[node]; ok || n.IsAccept {
+		if _, ok := d.Accepts[node]; ok || n.IsAccept {
 			return program.NodeAccept
 		}
 		if n.IsTerminate {
@@ -169,30 +169,6 @@ func (g *ActionGraph) nodeKind(node ast.Node) program.NodeKind {
 		return program.NodeExecution
 	}
 	return program.NodeStatement
-}
-
-// assignIDs gives every node of the graph its id, dense from 1 in the order of
-// Nodes, and the origin and kind beside it; a graph lowered twice gets the same ids.
-func (g *ActionGraph) assignIDs() {
-	g.internExprs()
-	n := len(g.Nodes) + 1
-	g.ID = make(map[ast.Node]program.NodeID, len(g.Nodes))
-	g.Origins = make([]program.Origin, 1, n)
-	g.Kinds = make([]program.NodeKind, 1, n)
-	g.Provenance.nodes = make([]ast.Node, 1, n)
-	paths := originPaths{}
-	for _, node := range g.Nodes {
-		if _, seen := g.ID[node]; seen {
-			continue
-		}
-		id := program.NodeID(tableIndex(len(g.Provenance.nodes)))
-		g.ID[node] = id
-		g.Provenance.nodes = append(g.Provenance.nodes, node)
-		kind := g.nodeKind(node)
-		g.Kinds = append(g.Kinds, kind)
-		g.Origins = append(g.Origins, g.nodeOrigin(node, kind, paths))
-	}
-	g.stampIDs()
 }
 
 func (g *ActionGraph) nodeOrigin(node ast.Node, kind program.NodeKind, paths originPaths) program.Origin {
@@ -213,7 +189,7 @@ func (g *ActionGraph) nodeOrigin(node ast.Node, kind program.NodeKind, paths ori
 
 // OriginOf is the origin of a node of the graph; the zero Origin for one the graph does not index.
 func (g *ActionGraph) OriginOf(node ast.Node) program.Origin {
-	if id, ok := g.ID[node]; ok {
+	if id, ok := g.ids[node]; ok {
 		return g.Origins[id]
 	}
 	return program.Origin{}

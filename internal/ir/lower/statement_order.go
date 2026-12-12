@@ -183,7 +183,7 @@ func chainsStatements(graph *ActionGraph, node ast.Node, stmts []Statement) bool
 	if !ok || !u.IsActionNode || graph == nil {
 		return false
 	}
-	body := graph.Bodies[node]
+	body := graph.bodyAt(node)
 	return len(body) > 0 && len(stmts) > 0 && &body[0] == &stmts[0]
 }
 
