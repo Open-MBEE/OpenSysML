@@ -500,3 +500,56 @@ func TestNegatedAssumesOnlyBodyDoesNotReadItsAssumptions(t *testing.T) {
 		}
 	}
 }
+
+// An assumed body with steps stops at the first condition that fails, nested in another body
+// with steps as at the top of a check: a later condition that cannot be evaluated is not
+// reached, so the failed assumption still excuses the requirement.
+func TestAssumedStepsBodyStopsAtItsFirstFailure(t *testing.T) {
+	ctx, scope := conditionFixture(t, `
+		package test {
+			requirement def Top { attribute level = 50; attribute d = 0;
+				assume constraint { attribute x = 0; assign x := level; x > 100; 10 / d > 1 }
+				require constraint { level > 100 } }
+			requirement def Nested { attribute level = 50; attribute d = 0;
+				require constraint { attribute y = 0; assign y := level;
+					assume constraint { attribute x = 0; assign x := y; x > 100; 10 / d > 1 } y > 100 } }
+		}
+	`)
+	for _, name := range []string{"Top", "Nested"} {
+		sym := requirementNamed(t, scope, name)
+		got, err := ctx.EvaluateRequirement(sym, sym.OwnerScope)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+		} else if !got {
+			t.Errorf("%s: holds=false, want the failed assumption to excuse it", name)
+		}
+	}
+}
+
+// A body that only assumes holds vacuously under a requirement without its assumptions being
+// read, with steps as without, so its negation is its complement: an assumption that cannot
+// be evaluated aborts neither.
+func TestAssumesOnlyStepsBodyDoesNotReadItsAssumptions(t *testing.T) {
+	ctx, scope := conditionFixture(t, `
+		package test {
+			requirement def Pos { attribute z : ScalarValues::Integer = 0; attribute level : ScalarValues::Integer = 5;
+				require constraint { assert constraint g { attribute x : ScalarValues::Integer = 0; assign x := level;
+					assume constraint { 10 / z > 1 } } } }
+			requirement def Not { attribute z : ScalarValues::Integer = 0; attribute level : ScalarValues::Integer = 5;
+				require constraint { assert not constraint g { attribute x : ScalarValues::Integer = 0; assign x := level;
+					assume constraint { 10 / z > 1 } } } }
+			requirement def PosNoSteps { attribute z : ScalarValues::Integer = 0;
+				require constraint { assert constraint g { assume constraint { 10 / z > 1 } } } }
+		}
+	`)
+	for name, want := range map[string]bool{"Pos": true, "Not": false, "PosNoSteps": true} {
+		sym := requirementNamed(t, scope, name)
+		got, err := ctx.EvaluateRequirement(sym, sym.OwnerScope)
+		var violation *ViolationError
+		if err != nil && !errors.As(err, &violation) {
+			t.Errorf("%s: %v", name, err)
+		} else if got != want {
+			t.Errorf("%s: holds=%v, want %v", name, got, want)
+		}
+	}
+}
