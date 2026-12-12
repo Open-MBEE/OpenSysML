@@ -1,5 +1,7 @@
 package metamodel
 
+import "slices"
+
 // importedMembershipNames are the names a membership binds (KerML 8.3.2.4.3 memberName and
 // memberShortName), read from the structure or, for a library membership, from its symbol.
 func (e *Evaluator) importedMembershipNames(membership Membership) ([]string, bool) {
@@ -230,8 +232,8 @@ func (e *Evaluator) structureFilterImported(namespace Element, entries []importe
 	return kept, true
 }
 
-// structureIncludeAsMember is Package::includeAsMember (KerML 8.3.4.13.4): every
-// condition holds for element given the metadata annotating it.
+// structureIncludeAsMember is Package::includeAsMember (KerML 8.3.4.13.4) and
+// ViewUsage::includeAsExposed (SysML 8.3.26.11): every condition holds for element given its metadata.
 func (e *Evaluator) structureIncludeAsMember(element Element, conditions []Element) (bool, bool) {
 	metadata, ok := e.structureMetadataFeatures(element)
 	if !ok {
@@ -249,22 +251,57 @@ func (e *Evaluator) structureIncludeAsMember(element Element, conditions []Eleme
 	return true, true
 }
 
-// structureMetadataFeatures lists the metadata features annotating element (KerML
-// 8.3.2.3.2): those it owns that state no annotation, and those annotations make about it.
+// structureMetadataFeatures lists the metadata features of element's ownedAnnotations
+// (KerML 8.3.2.1): those it owns, and none an annotation states `about` it.
 func (e *Evaluator) structureMetadataFeatures(element Element) ([]Element, bool) {
 	if symbol := e.structureLibrarySymbol(element); symbol != nil {
-		// A library element's own metadata is not in the structure; only an annotation
-		// the model states `about` it is.
-		if e.model == nil || len(e.model.AnnotatingMetadataOf(symbol)) != 0 {
+		// A library element's own metadata is not in the structure.
+		if e.model == nil || len(e.model.OwnedMetadataOf(symbol)) != 0 {
 			return nil, false
 		}
-		return e.structureAnnotatingMetadata(element, nil)
+		return nil, true
 	}
 	candidates, ok := e.structureOwnedMetadataFeatures(element)
 	if !ok {
 		return nil, false
 	}
-	return e.structureAnnotatingMetadata(element, candidates)
+	// A prefix on an element that is no namespace is an Annotation the element owns.
+	annotations, ok := e.Property(element, "Element", "ownedAnnotation")
+	if !ok {
+		return nil, false
+	}
+	key := e.structureFeatureKey(element)
+	for _, annotation := range annotations.Values {
+		// An annotating element owns the Annotation of its `about` clause, which is not about it.
+		annotated, ok := e.Property(annotation.Element, "Annotation", "annotatedElement")
+		if !ok {
+			return nil, false
+		}
+		// An `about` that names nothing leaves the Annotation about no element.
+		if annotated.Kind == NullValue {
+			continue
+		}
+		if annotated.Kind != ElementValue {
+			return nil, false
+		}
+		if e.structureFeatureKey(annotated.Element) != key {
+			continue
+		}
+		annotating, ok := e.Property(annotation.Element, "Annotation", "annotatingElement")
+		if !ok || annotating.Kind != ElementValue {
+			return nil, false
+		}
+		isMetadata, known := e.isMetaclass(annotating.Element, "MetadataFeature")
+		if !known {
+			return nil, false
+		}
+		if isMetadata && !slices.ContainsFunc(candidates, func(c Element) bool {
+			return e.structureFeatureKey(c) == e.structureFeatureKey(annotating.Element)
+		}) {
+			candidates = append(candidates, annotating.Element)
+		}
+	}
+	return candidates, true
 }
 
 // structureOwnedMetadataFeatures lists the metadata features element owns that annotate
@@ -304,33 +341,6 @@ func (e *Evaluator) structureOwnedMetadataFeatures(element Element) ([]Element, 
 		}
 	}
 	return candidates, true
-}
-
-// structureAnnotatingMetadata adds to candidates the metadata features annotating element
-// through an Annotation it does not own.
-func (e *Evaluator) structureAnnotatingMetadata(element Element, candidates []Element) ([]Element, bool) {
-	annotating, ok := e.options.Structure.(AnnotationStructure)
-	if !ok {
-		return nil, false
-	}
-	annotations, ok := annotating.Annotations(element)
-	if !ok {
-		return nil, false
-	}
-	for _, annotation := range annotations {
-		sources, ok := e.relationshipEndpoints(annotation, "annotatingElement")
-		if !ok || len(sources) != 1 || sources[0].Kind != ElementValue {
-			return nil, false
-		}
-		isMetadata, known := e.isMetaclass(sources[0].Element, "MetadataFeature")
-		if !known {
-			return nil, false
-		}
-		if isMetadata {
-			candidates = append(candidates, sources[0].Element)
-		}
-	}
-	return uniqueStructureElements(candidates, e.options.Structure), true
 }
 
 // structureOperandExpressions lists the expressions an operator expression binds its

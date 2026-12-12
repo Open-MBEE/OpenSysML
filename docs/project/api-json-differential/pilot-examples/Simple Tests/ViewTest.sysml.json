@@ -11,8 +11,8 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 3018,
-      "presentDifferent": 425,
+      "presentEqual": 3019,
+      "presentDifferent": 424,
       "oursMissing": 95,
       "pilotMissing": 162,
       "absentBoth": 3169,
@@ -393,7 +393,7 @@
     "FramedConcernMembership.owningRelationship": [0,0,0,0,2,0,0],
     "FramedConcernMembership.owningType": [2,0,0,0,0,0,0],
     "FramedConcernMembership.referencedConcern": [0,0,2,0,0,0,0],
-    "FramedConcernMembership.referencedConstraint": [1,1,0,0,0,0,0],
+    "FramedConcernMembership.referencedConstraint": [2,0,0,0,0,0,0],
     "FramedConcernMembership.relatedElement": [2,0,0,0,0,0,0],
     "FramedConcernMembership.source": [2,0,0,0,0,0,0],
     "FramedConcernMembership.target": [2,0,0,0,0,0,0],

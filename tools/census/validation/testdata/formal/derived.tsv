@@ -31,6 +31,14 @@ deriveUseCaseUsageIncludedUseCase	UseCaseUsage::includedUseCase	cases.sysml	UseC
 deriveVerificationCaseDefinitionVerifiedRequirement	VerificationCaseDefinition::verifiedRequirement	cases.sysml	VerificationCaseDefinition	[RequirementUsage, RequirementUsage]
 deriveVerificationCaseUsageVerifiedRequirement	VerificationCaseUsage::verifiedRequirement	cases.sysml	VerificationCaseUsage	[RequirementUsage, RequirementUsage, RequirementUsage]
 deriveVewRenderingMembershipReferencedRendering	ViewRenderingMembership::referencedRendering	derived.sysml	ViewRenderingMembership	RenderingUsage
+deriveViewDefinitionSatisfiedViewpoint	ViewDefinition::satisfiedViewpoint	views.sysml	ViewDefinition	[ViewpointUsage]
+deriveViewDefinitionView	ViewDefinition::view	views.sysml	ViewDefinition	[ViewUsage,  Views::View::self,  Views::View::subviews]
+deriveViewDefinitionViewCondition	ViewDefinition::viewCondition	views.sysml	ViewDefinition	[OperatorExpression]
+deriveViewDefinitionViewRendering	ViewDefinition::viewRendering	views.sysml	ViewDefinition	RenderingUsage
+deriveViewUsageExposedElement	ViewUsage::exposedElement	views.sysml	ViewUsage	[PartDefinition]
+deriveViewUsageSatisfiedViewpoint	ViewUsage::satisfiedViewpoint	views.sysml	ViewUsage	[ViewpointUsage]
+deriveViewUsageViewCondition	ViewUsage::viewCondition	views.sysml	ViewUsage	[OperatorExpression]
+deriveViewUsageViewRendering	ViewUsage::viewRendering	views.sysml	ViewUsage	RenderingUsage
 deriveViewpointDefinitionViewpointStakeholder	ViewpointDefinition::viewpointStakeholder	cases.sysml	ViewpointDefinition	[PartUsage]
 deriveViewpointUsageViewpointStakeholder	ViewpointUsage::viewpointStakeholder	cases.sysml	ViewpointUsage	[PartUsage]
 deriveWhileLoopActionUsageUntilArgument	WhileLoopActionUsage::untilArgument	controls.sysml	WhileLoopActionUsage	OperatorExpression
