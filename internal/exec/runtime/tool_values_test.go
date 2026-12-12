@@ -158,7 +158,6 @@ func TestToolCalcSendsAnObjectWithItsFeatureValues(t *testing.T) {
 }
 
 func TestRuntimeRobustnessToolValues(t *testing.T) {
-	t.Parallel()
 	refused := map[string]struct {
 		answer ToolValue
 		detail string

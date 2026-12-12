@@ -10,7 +10,6 @@ import (
 // TestRuntimeRobustnessRecursiveTypedAction covers typed action bodies nested in
 // their own definition: bounded recursion runs, unbounded ends with the budget.
 func TestRuntimeRobustnessRecursiveTypedAction(t *testing.T) {
-	t.Parallel()
 	t.Run("unbounded_self_recursion_exhausts_action_steps", func(t *testing.T) {
 		_, err := executeRecursiveTypedAction(t, `package test {
 			private import ScalarValues::*;
