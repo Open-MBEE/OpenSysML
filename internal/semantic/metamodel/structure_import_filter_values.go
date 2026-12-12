@@ -38,7 +38,7 @@ func filterBoolean(value bool) filterValue {
 
 // structureFilterBoolean evaluates an operand a condition or Boolean operator needs: a
 // Boolean, or nothing at all.
-func (e *Evaluator) structureFilterBoolean(condition, element Element, metadata []Element) (filterValue, bool) {
+func (e *Evaluator) structureFilterBoolean(condition, element Element, metadata candidateMetadata) (filterValue, bool) {
 	value, ok := e.structureFilterValue(condition, element, metadata)
 	if !ok || (value.kind != filterValueBoolean && value.kind != filterValueEmpty) {
 		return filterValue{}, false
@@ -48,7 +48,7 @@ func (e *Evaluator) structureFilterBoolean(condition, element Element, metadata 
 
 // structureFilterValue evaluates condition for element (KerML 8.3.4.12.2 includeAsMember).
 // A form it does not cover is unknown, not false, so the filtered import is withheld.
-func (e *Evaluator) structureFilterValue(condition, element Element, metadata []Element) (filterValue, bool) {
+func (e *Evaluator) structureFilterValue(condition, element Element, metadata candidateMetadata) (filterValue, bool) {
 	class, known := e.options.Structure.Metaclass(condition)
 	if !known {
 		return filterValue{}, false
@@ -89,9 +89,29 @@ func (e *Evaluator) structureLiteralValue(literal Element) (filterValue, bool) {
 	return filterValue{}, false
 }
 
+// structureIsSelfReference reports whether expression is `self`: written as that name, which
+// a package gives no referent, or else a reference to Base::Anything::self or a redefinition.
+func (e *Evaluator) structureIsSelfReference(expression Element) (bool, bool) {
+	if class, known := e.options.Structure.Metaclass(expression); !known || class != "FeatureReferenceExpression" {
+		return false, known
+	}
+	node := expression.Node
+	if symbol, found := e.structureSymbolOf(expression); found && node == nil {
+		node = symbol.Decl
+	}
+	if reference, ok := node.(*ast.FeatureReference); ok && reference.Name != nil {
+		return len(reference.Name.Parts) == 1 && reference.Name.Parts[0].Text == "self", true
+	}
+	referent, ok := e.Property(expression, "FeatureReferenceExpression", "referent")
+	if !ok || referent.Kind != ElementValue {
+		return false, false
+	}
+	return e.structureConformsToSelf(referent.Element, map[ElementKey]bool{})
+}
+
 // structureFilterOperator evaluates the classification operator, a Boolean operator or
 // a comparison.
-func (e *Evaluator) structureFilterOperator(condition, element Element, metadata []Element) (filterValue, bool) {
+func (e *Evaluator) structureFilterOperator(condition, element Element, metadata candidateMetadata) (filterValue, bool) {
 	operator, ok := e.options.Structure.Attribute(condition, "operator")
 	if !ok || operator.Kind != StringValue {
 		return filterValue{}, false
@@ -103,8 +123,14 @@ func (e *Evaluator) structureFilterOperator(condition, element Element, metadata
 	switch operator.String {
 	case "@", "@@":
 		// `@@T` tests the metadata `@T` tests: its operand is the candidate's metadata (KerML 7.4.9.2).
-		if len(arguments) != 0 {
+		// With no first operand it is `self`, the candidate, which a condition may also state.
+		if len(arguments) > 1 {
 			return filterValue{}, false
+		}
+		if len(arguments) == 1 {
+			if self, ok := e.structureIsSelfReference(arguments[0]); !ok || !self {
+				return filterValue{}, false
+			}
 		}
 		classified, ok := e.structureMetadataClassified(condition, element, metadata)
 		return filterBoolean(classified), ok
@@ -140,7 +166,7 @@ func (e *Evaluator) structureFilterOperator(condition, element Element, metadata
 
 // structureFilterConnective applies a binary Boolean operator, settled by its left operand
 // where that decides it; an operand with no value leaves the result with none.
-func (e *Evaluator) structureFilterConnective(operator string, arguments []Element, element Element, metadata []Element) (filterValue, bool) {
+func (e *Evaluator) structureFilterConnective(operator string, arguments []Element, element Element, metadata candidateMetadata) (filterValue, bool) {
 	left, ok := e.structureFilterBoolean(arguments[0], element, metadata)
 	if !ok || left.kind == filterValueEmpty {
 		return left, ok
@@ -301,7 +327,7 @@ func (e *Evaluator) structureFilterOwningType(feature Element) (Element, bool) {
 
 // structureFilterReference evaluates a name used as a value: an enumeration literal, by
 // identity, or a feature of a metadata type or metaclass, read from the candidate.
-func (e *Evaluator) structureFilterReference(referent, element Element, metadata []Element) (filterValue, bool) {
+func (e *Evaluator) structureFilterReference(referent, element Element, metadata candidateMetadata) (filterValue, bool) {
 	if isLiteral, known := e.isMetaclass(referent, "EnumerationUsage"); !known {
 		return filterValue{}, false
 	} else if isLiteral {
@@ -319,7 +345,7 @@ func (e *Evaluator) structureFilterReference(referent, element Element, metadata
 
 // structureFilterCastRead evaluates `(as T).f`: f read from the candidate's metadata of
 // type T, the form KerML 7.4.9.2 gives for reading an annotation's feature.
-func (e *Evaluator) structureFilterCastRead(chain, element Element, metadata []Element) (filterValue, bool) {
+func (e *Evaluator) structureFilterCastRead(chain, element Element, metadata candidateMetadata) (filterValue, bool) {
 	operands, ok := e.structureOperandExpressions(chain)
 	if !ok || len(operands) != 1 {
 		return filterValue{}, false
@@ -356,7 +382,7 @@ func (e *Evaluator) structureFilterCastRead(chain, element Element, metadata []E
 
 // structureFilterRead reads feature of typ from the candidate's metadata typed by typ, else
 // from the candidate itself when typ is a metaclass it instantiates; else it has no value.
-func (e *Evaluator) structureFilterRead(typ, feature, element Element, metadata []Element) (filterValue, bool) {
+func (e *Evaluator) structureFilterRead(typ, feature, element Element, metadata candidateMetadata) (filterValue, bool) {
 	value, ok := e.structureAnnotationValue(typ, feature, metadata)
 	if !ok || value.kind != filterValueEmpty {
 		return value, ok
@@ -413,10 +439,14 @@ func propertyFilterValue(property Value) (filterValue, bool) {
 
 // structureAnnotationValue reads feature from the first metadata conforming to typ that
 // gives it a value: the one its redefinition is bound to, else its declared default.
-func (e *Evaluator) structureAnnotationValue(typ, feature Element, metadata []Element) (filterValue, bool) {
+func (e *Evaluator) structureAnnotationValue(typ, feature Element, metadata candidateMetadata) (filterValue, bool) {
+	features, ok := metadata()
+	if !ok {
+		return filterValue{}, false
+	}
 	typeKey := e.structureFeatureKey(typ)
 	target := e.structureFeatureKey(feature)
-	for _, annotation := range metadata {
+	for _, annotation := range features {
 		conforms, ok := e.structureMetadataConforms(annotation, typeKey)
 		if !ok {
 			return filterValue{}, false

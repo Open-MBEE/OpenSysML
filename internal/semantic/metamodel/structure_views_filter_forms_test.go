@@ -40,7 +40,7 @@ func TestExposedElementKeepsATaggedLibraryElementWithoutAFilter(t *testing.T) {
 // `@@T` in a filter condition tests the metadata `@T` tests (KerML 7.4.9.2: its operand
 // is the candidate's metadata, the annotations then the reflective metaobject).
 func TestStructureFilterEvaluatesMetaclassification(t *testing.T) {
-	evaluator, root := newTestEvaluatorWithIndex(t, libs.NewModelIndex(), "metaclassify.sysml", `package V {
+	assertFilterForms(t, `package V {
 	metadata def Safety;
 	metadata def Critical :> Safety;
 	package Model {
@@ -55,23 +55,106 @@ func TestStructureFilterEvaluatesMetaclassification(t *testing.T) {
 	view bracket { expose Model::*[@@Safety]; }
 	package Imports { import Model::*[@@SysML::PartUsage]; }
 	package Filtered { import Model::*; filter @@Safety; }
-}`)
-	structure := NewSymbolStructure(evaluator.resolver, evaluator.model)
-	e := New(evaluator.resolver, evaluator.model, Options{Structure: structure})
-	pkg := testSymbol(t, root, "V")
-	name := func(carrier string, member Element) string {
-		symbol, ok := structure.SymbolOf(member)
-		if !ok || symbol == nil {
-			t.Fatalf("%s: a member has no symbol", carrier)
-		}
-		return symbol.Name
-	}
-	for _, c := range []struct{ carrier, want string }{
+}`, []filterFormCase{
 		{"byMetaclass", "r1"},
 		{"byMetadata", "p1"},
 		{"negated", "r1 p2"},
 		{"bracket", "p1"},
-	} {
+	}, []filterFormCase{
+		{"Imports", "p1 p2"},
+		{"Filtered", "p1"},
+	})
+}
+
+// With a metaclass test the candidate's metadata is not read, which a library element that
+// owns metadata does not give.
+func TestStructureFilterTestsTheMetaclassOfATaggedLibraryElement(t *testing.T) {
+	assertFilterForms(t, `package V {
+	view byDefinition { expose NPR7150::SWERequirements::SWE033; filter @@SysML::RequirementDefinition; }
+	view byUsage { expose NPR7150::SWERequirements::SWE033; filter @SysML::RequirementUsage; }
+	view negated { expose NPR7150::SWERequirements::SWE033; filter not @SysML::PartUsage; }
+	view either { expose NPR7150::SWERequirements::SWE033; filter @SysML::RequirementDefinition or @SysML::PartUsage; }
+	package Imports { import NPR7150::SWERequirements::SWE033; filter @SysML::RequirementDefinition; }
+}`, []filterFormCase{
+		{"byDefinition", "SWE033"},
+		{"byUsage", ""},
+		{"negated", "SWE033"},
+		{"either", "SWE033"},
+	}, []filterFormCase{
+		{"Imports", "SWE033"},
+	})
+}
+
+// The last of an element's metadata is an instance of its reflective metaclass (KerML
+// 8.4.4.9.7), and every metaclass specializes Metaobjects::Metaobject (KerML 7.4.13).
+func TestStructureFilterClassifiesTheMetaclassByALibraryType(t *testing.T) {
+	assertFilterForms(t, `package V {
+	metadata def Safety;
+	package Model {
+		requirement r1;
+		part p1 { @Safety; }
+		part p2;
+	}
+	view metaobject { expose Model::*; filter @@Metaobjects::Metaobject; }
+	view object { expose Model::*; filter @Objects::Object; }
+	view semantic { expose Model::*; filter @Metaobjects::SemanticMetadata; }
+	view safety { expose Model::*; filter @Safety; }
+	package Imports { import Model::*[@Metaobjects::Metaobject]; }
+}`, []filterFormCase{
+		{"metaobject", "r1 p1 p2"},
+		{"object", "r1 p1 p2"},
+		{"semantic", ""},
+		{"safety", "p1"},
+	}, []filterFormCase{
+		{"Imports", "r1 p1 p2"},
+	})
+}
+
+// A classification with no first operand has `self` for it (KerML 7.4.9.2), so stating
+// `self` tests the same element.
+func TestStructureFilterTakesAnExplicitSelf(t *testing.T) {
+	assertFilterForms(t, `package V {
+	metadata def Safety;
+	package Model {
+		requirement r1;
+		part p1 { @Safety; }
+		part p2;
+	}
+	view byMetadata { expose Model::*; filter self @ Safety; }
+	view byMetaclass { expose Model::*; filter self @@ SysML::PartUsage; }
+	view negated { expose Model::*; filter not (self @@ Safety); }
+	package Imports { import Model::*; filter self @ Safety; }
+}`, []filterFormCase{
+		{"byMetadata", "p1"},
+		{"byMetaclass", "p1 p2"},
+		{"negated", "r1 p2"},
+	}, []filterFormCase{
+		{"Imports", "p1"},
+	})
+}
+
+// filterFormCase is a view or package of package V and the members it answers, in order.
+type filterFormCase struct{ carrier, want string }
+
+// assertFilterForms checks the exposedElement of each view and the importedMembership of
+// each package of package V in source.
+func assertFilterForms(t *testing.T, source string, views, packages []filterFormCase) {
+	t.Helper()
+	evaluator, root := newTestEvaluatorWithIndex(t, libs.NewModelIndex(), "forms.sysml", source)
+	structure := NewSymbolStructure(evaluator.resolver, evaluator.model)
+	e := New(evaluator.resolver, evaluator.model, Options{Structure: structure})
+	pkg := testSymbol(t, root, "V")
+	name := func(carrier string, member Element) string {
+		symbol := member.Symbol
+		if symbol == nil {
+			symbol, _ = structure.SymbolOf(member)
+		}
+		if symbol == nil {
+			t.Fatalf("%s: a member has no symbol", carrier)
+		}
+		return symbol.Name
+	}
+	for _, c := range views {
 		element := structure.ElementFor(testSymbol(t, pkg.Scope, c.carrier))
 		value, ok := e.Property(element, "ViewUsage", "exposedElement")
 		if !ok || !value.Success {
@@ -87,10 +170,7 @@ func TestStructureFilterEvaluatesMetaclassification(t *testing.T) {
 			t.Errorf("%s: exposed elements = %q, want %q", c.carrier, got, c.want)
 		}
 	}
-	for _, c := range []struct{ carrier, want string }{
-		{"Imports", "p1 p2"},
-		{"Filtered", "p1"},
-	} {
+	for _, c := range packages {
 		element := structure.ElementFor(testSymbol(t, pkg.Scope, c.carrier))
 		value, ok := e.Property(element, "Namespace", "importedMembership")
 		if !ok || !value.Success {
