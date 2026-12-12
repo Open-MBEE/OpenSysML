@@ -57,6 +57,12 @@ type Condition struct {
 	// whole conjunction Group stands for.
 	Negated bool
 
+	// Body marks Group as a constraint body judged whole, each condition in its own role, as
+	// the check reading it judges a body: under a requirement's its assumptions imply what it
+	// requires, under a constraint's they bind no result. `assert not constraint { … }` is
+	// such a body negated, so it negates the verdict of the plain form wherever it is read.
+	Body bool
+
 	// Required distinguishes a required condition from an assumption: a
 	// requirement holds when its assumptions imply its required conditions.
 	Required bool
@@ -362,11 +368,8 @@ func (ctx *Context) appendConstraintBody(out []Condition, m *ast.ConstraintMembe
 			}
 			return append(out, withSteps)
 		}
-		// The denial reads the frame the steps leave, as the body's own conditions do.
-		withSteps.Group = deniedBody(body)
-		for i := range withSteps.Group {
-			withSteps.Group[i].Required = required
-		}
+		// Its conditions keep their roles: the negation is of the body's verdict (Body).
+		withSteps.Negated, withSteps.Body = true, true
 		return append(out, withSteps)
 	}
 	if !negated {
@@ -379,63 +382,17 @@ func (ctx *Context) appendConstraintBody(out []Condition, m *ast.ConstraintMembe
 	return appendDenial(out, body, required)
 }
 
-// deniedBody returns the conditions that deny body. A body holds when its assumptions imply
-// what it requires, as a requirement check reads it (judgeConditions), so its denial is every
-// assumption holding and a required condition failing: the conjunction of the assumptions and
-// of the negated conjunction of the required conditions (De Morgan). A false assumption
-// therefore fails the denial, and a body requiring nothing, which holds whatever it assumes,
-// has a denial that never holds. Every condition returned is required: the denial is one claim.
-func deniedBody(body []Condition) []Condition {
-	var assumed, requires []Condition
-	for _, c := range body {
-		if c.Required {
-			requires = append(requires, impliedSteps(c))
-		} else {
-			assumed = append(assumed, c)
-		}
-	}
-	if len(requires) == 0 {
-		return []Condition{{Group: []Condition{}, Negated: true, Required: true}}
-	}
-	denied := Condition{Group: requires, Negated: true, Required: true}
-	// A conjunction of one is that one condition.
-	if len(requires) == 1 {
-		denied = requires[0]
-		denied.Negated = !denied.Negated
-	}
-	for i := range assumed {
-		assumed[i].Required = true
-	}
-	return append(assumed, denied)
-}
-
-// impliedSteps returns c read as one truth value. A body with steps that also assumes is
-// judged condition by condition at the top of a check (evaluateStepsConditions); inside a
-// denial it is one conjunct, true when its assumptions imply what it requires, which is the
-// negation of its own denial.
-func impliedSteps(c Condition) Condition {
-	if c.Steps == nil || c.Negated {
-		return c
-	}
-	mixed := false
-	for _, sub := range c.Group {
-		mixed = mixed || !sub.Required
-	}
-	if !mixed {
-		return c
-	}
-	c.Group = []Condition{{Group: deniedBody(c.Group), Negated: true, Required: true}}
-	return c
-}
-
-// appendDenial appends the denial of body as one condition of the role required gives it.
+// appendDenial appends the negation of body as one condition of the role required gives it.
+// A body means the verdict the check reading it reaches on its conditions, so its negation
+// negates that verdict rather than each condition (De Morgan), and an assumption weighs in the
+// negation as it does in the plain form (Body). One required condition alone is that condition.
 func appendDenial(out, body []Condition, required bool) []Condition {
-	denial := deniedBody(body)
-	if len(denial) == 1 {
-		denial[0].Required = required
-		return append(out, denial[0])
+	if only := body[0]; len(body) == 1 && only.Required && only.Group == nil {
+		only.Negated = !only.Negated
+		only.Required = required
+		return append(out, only)
 	}
-	return append(out, Condition{Group: denial, Required: required})
+	return append(out, Condition{Group: body, Negated: true, Body: true, Required: required})
 }
 
 // assertedConstraintOf returns the constraint usage a body asserts by declaring it
@@ -474,11 +431,7 @@ func (ctx *Context) appendAssertedConditions(out []Condition, asserted *symbols.
 	}
 	// A body with steps is one group already, denied in the frame its steps leave.
 	if only := group[0]; len(group) == 1 && only.Steps != nil && !only.Negated {
-		only.Group = deniedBody(only.Group)
-		for i := range only.Group {
-			only.Group[i].Required = required
-		}
-		only.Required = required
+		only.Negated, only.Body, only.Required = true, true, required
 		return append(out, only)
 	}
 	return appendDenial(out, group, required)
@@ -969,7 +922,7 @@ func (ctx *Context) judgeConditions(check conditionCheck, conds []Condition) (co
 			}
 			continue
 		}
-		holds, err := ctx.conditionHolds(activation, cond, check.featuresAt(ctx, cond.writtenIn(), features), self, check.occurrence, check.frames, check.bindingsAt(ctx, cond.writtenIn()))
+		holds, err := ctx.conditionHolds(activation, cond, check.featuresAt(ctx, cond.writtenIn(), features), self, check.occurrence, check.frames, check.bindingsAt(ctx, cond.writtenIn()), check.isRequirementCheck())
 		if err != nil {
 			return conditionVerdict{}, fmt.Errorf("%s %s: %s evaluation failed: %w", check.kind, check.name(), check.what, err)
 		}
@@ -1158,7 +1111,7 @@ func (ctx *Context) evaluateStepsConditions(activation int64, check conditionChe
 			return verdict, false, err
 		}
 		scoped, bindings, frames := scopedAt(sub.writtenIn())
-		holds, err := ctx.conditionHoldsAt(sub, conditionReading{activation: activation, features: scoped, self: self, occurrence: check.occurrence, frames: frames, bindings: bindings, stepFrame: &stepFrame})
+		holds, err := ctx.conditionHoldsAt(sub, conditionReading{activation: activation, features: scoped, self: self, occurrence: check.occurrence, frames: frames, bindings: bindings, stepFrame: &stepFrame, requirement: check.isRequirementCheck()})
 		if err != nil {
 			return verdict, false, fmt.Errorf("%s %s: %s evaluation failed: %w", check.kind, check.name(), check.what, err)
 		}
@@ -1758,8 +1711,8 @@ func (ctx *Context) definitionOf(sym *symbols.Symbol) *symbols.Symbol {
 
 // conditionHolds evaluates one condition: an expression, or a group that holds
 // when all of its conditions hold. Its negation, if any, is applied last.
-func (ctx *Context) conditionHolds(activation int64, cond Condition, features map[string]scopedExpr, self, occurrence *Instance, frames []frame, bindings frame) (bool, error) {
-	return ctx.conditionHoldsAt(cond, conditionReading{activation: activation, features: features, self: self, occurrence: occurrence, frames: frames, bindings: bindings})
+func (ctx *Context) conditionHolds(activation int64, cond Condition, features map[string]scopedExpr, self, occurrence *Instance, frames []frame, bindings frame, requirement bool) (bool, error) {
+	return ctx.conditionHoldsAt(cond, conditionReading{activation: activation, features: features, self: self, occurrence: occurrence, frames: frames, bindings: bindings, requirement: requirement})
 }
 
 // conditionReading is what one condition is read in: the features it may name, the object it is judged
@@ -1771,6 +1724,9 @@ type conditionReading struct {
 	frames           []frame
 	bindings         frame
 	stepFrame        *frame
+	// requirement says the check reading the condition is a requirement's, whose assumptions
+	// imply what it requires; a constraint's bind no result (Condition.Body).
+	requirement bool
 }
 
 // evalContext is an evaluation context reading env's features and frames from scope.
@@ -1837,6 +1793,9 @@ func (ctx *Context) scopedConditionHolds(cond Condition, bound []*Instance, env 
 		return ctx.boundSubrequirementsHold(cond, bound, env)
 	case cond.Subrequirement != nil:
 		return ctx.subrequirementHoldsAt(cond, env)
+	case cond.Body, cond.Steps != nil:
+		// A body with steps is one performance, so it is one verdict wherever it is nested.
+		return ctx.bodyHoldsAt(cond.Group, env)
 	case cond.Group != nil:
 		holds := true
 		for _, sub := range cond.Group {
@@ -1849,6 +1808,26 @@ func (ctx *Context) scopedConditionHolds(cond Condition, bound []*Instance, env 
 		return holds, nil
 	}
 	return ctx.expressionHolds(cond, env)
+}
+
+// bodyHoldsAt is the verdict of a constraint body judged whole (Condition.Body), as the check
+// reading it judges its conditions: a requirement's as an implication (checkHoldsAt), a
+// constraint's on what the body requires, its assumptions read in order but binding no result
+// (judgeConditions).
+func (ctx *Context) bodyHoldsAt(body []Condition, env conditionReading) (bool, error) {
+	if env.requirement {
+		return ctx.checkHoldsAt(body, nil, env, env.bindings)
+	}
+	for _, sub := range body {
+		holds, err := ctx.conditionHoldsAt(sub, env)
+		if err != nil {
+			return false, err
+		}
+		if !holds && sub.Required {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 // boundSubrequirementsHold is `allTrue` over the values of a bound subrequirement: one violated
@@ -1898,6 +1877,7 @@ func (ctx *Context) subrequirementHoldsAt(cond Condition, env conditionReading) 
 // assumptions of both implying the required conditions of both. own is read in ownBindings.
 func (ctx *Context) checkHoldsAt(group, own []Condition, env conditionReading, ownBindings frame) (bool, error) {
 	bindings := env.bindings
+	env.requirement = true
 	for _, required := range []bool{false, true} {
 		for i, sub := range slices.Concat(group, own) {
 			if sub.Required != required {
@@ -2191,10 +2171,6 @@ func conditionLabel(cond Condition) string {
 			parts = append(parts, conditionLabel(sub))
 		}
 		text = "{ " + strings.Join(parts, "; ") + " }"
-		if len(parts) == 0 && cond.Subrequirement == nil {
-			// The denial of a body requiring nothing (deniedBody).
-			text = "a body that requires nothing"
-		}
 		if cond.Subrequirement != nil {
 			text = requirementKeyword(cond.Subrequirement) + " " + cond.Subrequirement.Name + " " + text
 		}
