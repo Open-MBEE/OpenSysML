@@ -242,131 +242,98 @@ func (c *graphIDCheck) behaviors(g *lower.StateGraph, what string, list []lower.
 	c.t.Helper()
 	for _, behavior := range list {
 		c.stateID(g, what+" behavior owner", behavior.Owner, behavior.OwnerID)
-		if len(g.BehaviorFeatures(behavior)) != len(g.Features[behavior.Node]) {
-			c.errorf("%s: BehaviorFeatures differ from the behavior's", what)
-		}
 		c.statements(behavior.Body)
 	}
 }
 
 func (c *graphIDCheck) state(g *lower.StateGraph) {
-	for i := 1; i < len(g.Origins); i++ {
+	states, regions := len(g.Origins), len(g.RegionOrigins)
+	stateIn := func(what string, id program.StateID) {
+		if int(id) >= states && id != g.MachineID() {
+			c.errorf("%s: state id %d is outside the graph's", what, id)
+		}
+	}
+	regionIn := func(what string, id program.RegionID) {
+		if int(id) >= regions {
+			c.errorf("%s: region id %d is outside the graph's", what, id)
+		}
+	}
+	for i := 1; i < states; i++ {
 		id := program.StateID(i) // #nosec G115 -- a table index
-		state := g.Provenance.State(id)
-		c.stateID(g, "ID", state, id)
-		c.stateID(g, "ParentState", g.ParentState[state], g.ParentOf(id))
-		c.regionID(g, "RegionOf", g.RegionOf[state], g.StateRegion(id))
-		c.regionID(g, "HiddenRegionOf", g.HiddenRegionOf[state], g.HiddenRegion(id))
-		regions := g.RegionsOf(id)
-		if len(regions) != len(g.CompositeStates[state]) {
-			c.errorf("RegionsOf(%d): %d regions, want %d", id, len(regions), len(g.CompositeStates[state]))
-			continue
-		}
-		for i, region := range g.CompositeStates[state] {
-			c.regionID(g, "CompositeStates", region, regions[i])
-		}
-		if g.Hidden(id) != g.HiddenStates[state] || g.ParallelState(id) != g.Parallel[state] ||
-			len(g.AttributesOf(id)) != len(g.StateAttributes[state]) {
-			c.errorf("Hidden/ParallelState/AttributesOf(%d) differ from the state's", id)
-		}
-	}
-	if ids := g.StateIDs(); len(ids) != len(g.States) || slices.Contains(ids, 0) {
-		c.errorf("StateIDs: %v for %d states", ids, len(g.States))
-	}
-	c.stateID(g, "Initial", g.Initial, g.InitialID())
-	if g.Machine != nil {
-		c.stateID(g, "Machine", g.Machine, g.MachineID())
-	}
-	for state, own := range g.Behaviors {
-		id := g.StateIDOf(state)
-		if id == 0 || g.BehaviorsOf(id) != own {
-			c.errorf("Behaviors: state id %d does not reach its behaviors", id)
-		}
-		c.behaviors(g, "entry", own.Entry)
-		c.behaviors(g, "do", own.Do)
-		c.behaviors(g, "exit", own.Exit)
-	}
-	for _, table := range []map[*ast.StateNode]*ast.StateNode{g.ParentState} {
-		for child := range table {
-			if g.StateIDOf(child) == 0 {
-				c.errorf("ParentState: a child without an id")
+		c.stateID(g, "ID", g.Provenance.State(id), id)
+		stateIn("ParentOf", g.ParentOf(id))
+		regionIn("StateRegion", g.StateRegion(id))
+		regionIn("HiddenRegion", g.HiddenRegion(id))
+		for _, region := range g.RegionsOf(id) {
+			if region == 0 || g.RegionOwnerOf(region) != id {
+				c.errorf("RegionsOf(%d): region %d is owned by %d", id, region, g.RegionOwnerOf(region))
 			}
+			regionIn("RegionsOf", region)
+		}
+		if own := g.BehaviorsOf(id); own != nil {
+			c.behaviors(g, "entry", own.Entry)
+			c.behaviors(g, "do", own.Do)
+			c.behaviors(g, "exit", own.Exit)
 		}
 	}
-	for state := range g.RegionOf {
-		if g.StateIDOf(state) == 0 {
-			c.errorf("RegionOf: a state without an id")
+	if ids := g.StateIDs(); slices.Contains(ids, 0) {
+		c.errorf("StateIDs: %v names a state by 0", ids)
+	}
+	stateIn("InitialID", g.InitialID())
+	for _, id := range g.TopRegionIDs() {
+		if id == 0 {
+			c.errorf("TopRegionIDs names a region by 0")
 		}
+		regionIn("TopRegionIDs", id)
 	}
-	tops := g.TopRegionIDs()
-	if len(tops) != len(g.TopRegions) {
-		c.errorf("TopRegionIDs: %d ids for %d regions", len(tops), len(g.TopRegions))
+	entries := len(g.EntryTransitionsOf(0))
+	c.entries(g, g.EntryTransitionsOf(0))
+	for _, id := range g.EveryStateID() {
+		entries += len(g.EntryTransitionsOf(id))
+		c.entries(g, g.EntryTransitionsOf(id))
 	}
-	for i := 1; i < len(g.RegionOrigins); i++ {
+	for i := 1; i < regions; i++ {
 		id := program.RegionID(i) // #nosec G115 -- a table index
-		region := g.Provenance.Region(id)
-		c.regionID(g, "RegionID", region, g.RegionID[region])
-		c.stateID(g, "RegionOwner", g.RegionOwner[region], g.RegionOwnerOf(id))
-		c.stateID(g, "RegionInitials", g.RegionInitials[region], g.RegionInitialOf(id))
-		c.stateID(g, "RegionState", g.RegionState[region], g.RegionStateOf(id))
-		c.entries(g, g.EntryTransitions[region], g.RegionEntryTransitions(id))
-	}
-	for i := 1; i < len(g.PseudoOrigins); i++ {
-		id := program.PseudoID(i) // #nosec G115 -- a table index
-		ps := g.Provenance.Pseudostate(id)
-		c.vertex(g, "PseudoID", ps, program.PseudoVertex(id))
-		c.stateID(g, "PseudostateOwner", g.PseudostateOwner[ps], g.PseudostateOwnerOf(id))
-		c.regionID(g, "PseudostateRegion", g.PseudostateRegion[ps], g.PseudostateRegionOf(id))
-	}
-	for i, stop := range g.Terminates {
-		ref := program.TerminateVertex(uint32(i + 1)) // #nosec G115 -- a table index
-		c.vertex(g, "Terminates", stop, ref)
-		c.stateID(g, "TerminateOwner", g.TerminateOwner[stop], g.TerminateOwnerOf(ref))
-	}
-	for _, behavior := range g.TerminateBehaviors {
-		c.behaviors(g, "terminate", []lower.StateBehavior{behavior})
-	}
-	listed := 0
-	for source, transitions := range g.Transitions {
-		listed += len(transitions)
-		ref := g.VertexOf(source)
-		if ref.IsZero() || len(g.TransitionsOf(ref)) != len(transitions) {
-			c.errorf("Transitions: source %v does not reach its %d transitions", ref, len(transitions))
-		}
-		for _, trans := range transitions {
-			if g.TransID[trans] == 0 || trans.SourceRef != ref {
-				c.errorf("transition %d from %v listed under %v", g.TransID[trans], trans.SourceRef, ref)
-			}
-			c.vertex(g, "Transition.Source", trans.Source, trans.SourceRef)
-			c.vertex(g, "Transition.Target", trans.Target, trans.TargetRef)
-			c.stateID(g, "Transition.Owner", trans.Owner, trans.OwnerID)
-			c.behaviors(g, "effect", trans.Effect)
-		}
-	}
-	if listed != len(g.TransOrigins)-1 {
-		c.errorf("%d transitions listed, %d numbered", listed, len(g.TransOrigins)-1)
-	}
-	entries := 0
-	for _, own := range g.EntryTransitions {
-		entries += len(own)
+		c.regionID(g, "RegionID", g.Provenance.Region(id), g.RegionIDOf(g.Provenance.Region(id)))
+		stateIn("RegionOwnerOf", g.RegionOwnerOf(id))
+		stateIn("RegionInitialOf", g.RegionInitialOf(id))
+		stateIn("RegionStateOf", g.RegionStateOf(id))
+		entries += len(g.RegionEntryTransitions(id))
+		c.entries(g, g.RegionEntryTransitions(id))
 	}
 	if got := len(g.EntryTransitionList()); got != entries {
 		c.errorf("EntryTransitionList: %d entry transitions, want %d", got, entries)
 	}
-	c.entries(g, g.EntryTransitions[nil], g.EntryTransitionsOf(0))
-	for body, entries := range g.EntryTransitions {
-		if state, ok := body.(*ast.StateNode); ok {
-			c.entries(g, entries, g.EntryTransitionsOf(g.StateIDOf(state)))
+	for i := 1; i < len(g.PseudoOrigins); i++ {
+		id := program.PseudoID(i) // #nosec G115 -- a table index
+		c.vertex(g, "PseudoID", g.Provenance.Pseudostate(id), program.PseudoVertex(id))
+		stateIn("PseudostateOwnerOf", g.PseudostateOwnerOf(id))
+		regionIn("PseudostateRegionOf", g.PseudostateRegionOf(id))
+	}
+	for _, trans := range g.TransitionList() {
+		if g.TransID[trans] == 0 || !slices.Contains(g.TransitionsOf(trans.SourceRef), trans) {
+			c.errorf("transition %d is not among those leaving %v", g.TransID[trans], trans.SourceRef)
 		}
+		c.vertex(g, "Transition.Source", trans.Source, trans.SourceRef)
+		c.vertex(g, "Transition.Target", trans.Target, trans.TargetRef)
+		c.stateID(g, "Transition.Owner", trans.Owner, trans.OwnerID)
+		c.behaviors(g, "effect", trans.Effect)
+		if trans.TargetRef.Kind == program.VertexTerminate {
+			stateIn("TerminateOwnerOf", g.TerminateOwnerOf(trans.TargetRef))
+			if behavior, completion, named := g.TerminatePerforms(trans.TargetRef); named {
+				stateIn("TerminatePerforms", completion)
+				c.behaviors(g, "terminate", []lower.StateBehavior{behavior})
+			}
+		}
+	}
+	if listed := len(g.TransitionList()); listed != len(g.TransOrigins)-1 {
+		c.errorf("%d transitions listed, %d numbered", listed, len(g.TransOrigins)-1)
 	}
 }
 
-func (c *graphIDCheck) entries(g *lower.StateGraph, want, got []*lower.EntryTransition) {
+func (c *graphIDCheck) entries(g *lower.StateGraph, list []*lower.EntryTransition) {
 	c.t.Helper()
-	if !slices.Equal(want, got) {
-		c.errorf("entry transitions by id: %d, want %d", len(got), len(want))
-	}
-	for _, entry := range want {
+	for _, entry := range list {
 		c.stateID(g, "EntryTransition.Target", entry.Target, entry.TargetID)
 		if (entry.Via != nil) != (entry.ViaID != 0) || g.Provenance.Pseudostate(entry.ViaID) != entry.Via {
 			c.errorf("EntryTransition.Via: id %d does not name it", entry.ViaID)

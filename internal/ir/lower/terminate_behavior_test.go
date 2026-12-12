@@ -54,11 +54,11 @@ func TestNamedTerminateNodeLowersToOrderedBehaviorAndCompletion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraphWithEndpoints failed: %v", err)
 	}
-	if len(graph.Terminates) != 1 {
-		t.Fatalf("got %d terminate usages, want 1", len(graph.Terminates))
+	if len(graph.terminateDecls()) != 1 {
+		t.Fatalf("got %d terminate usages, want 1", len(graph.terminateDecls()))
 	}
-	halt := graph.Terminates[0]
-	behavior, ok := graph.TerminateBehaviors[halt]
+	halt := graph.terminateDecls()[0]
+	behavior, ok := graph.terminateBehavior(halt)
 	if !ok {
 		t.Fatal("no behavior recorded for the named terminate node")
 	}
@@ -74,11 +74,11 @@ func TestNamedTerminateNodeLowersToOrderedBehaviorAndCompletion(t *testing.T) {
 	if effect, isEffect := behavior.Body[1].(Effect); !isEffect || effect.Kind != EffectTerminate || effect.Terminates != TerminateOccurrence {
 		t.Errorf("behavior.Body[1] = %#v, want a terminate effect naming the occurrence", behavior.Body[1])
 	}
-	completion := graph.TerminateCompletion[halt]
+	completion := graph.terminateCompletion(halt)
 	if completion == nil || !graph.Completes(completion) {
 		t.Fatalf("completion vertex = %v, want the body's completion vertex", completion)
 	}
-	for _, trans := range graph.Transitions[stateNamed(graph, "busy")] {
+	for _, trans := range graph.transitionsFrom(stateNamed(graph, "busy")) {
 		if trans.Trigger == nil {
 			if done, isState := trans.Target.(*ast.StateNode); !isState || done != completion {
 				t.Errorf("`then done` from busy targets %v, want the same completion vertex the terminate node hands on to", trans.Target)

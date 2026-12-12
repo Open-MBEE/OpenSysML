@@ -727,7 +727,7 @@ record keeps for identity and diagnostics (93: `Node`, `Decl`), and tree value t
     this adds). What is left in the
     runtime's tests is `graph_ids_test.go`, which compares each accessor with the table it
     reads until 8d-2 and 8d-3 delete the table, and the fixtures that build a graph by field.
-  - **8d-2** (open). `lower` stores a flow by id. `ActionGraph` keeps one record per node,
+  - **8d-2** (merged, #3033). `lower` stores a flow by id. `ActionGraph` keeps one record per node,
     indexed by the node's id, in place of its 19 exported tables keyed by a tree node; the
     footprints and incoming successions it computes on demand are lists by id. While a flow is
     lowered its tables stay keyed by declaration in a draft (`flowDraft`), because inheritance
@@ -736,8 +736,16 @@ record keeps for identity and diagnostics (93: `Node`, `Decl`), and tree value t
     the one map from a declaration to its id, the lowering ancestors, the deferred flows
     already unfolded and the scope an inherited declaration was written in. A node's record
     still lists its block nodes and its multiplicity as declarations.
-  - **8d-3** (open). `lower` stores a machine by id: the 34 `StateGraph` tables and its
-    private maps.
+  - **8d-3** (open). `lower` stores a machine by id. `StateGraph` keeps one record per state,
+    region, pseudostate and terminate action, indexed by its id, in place of its 34 exported
+    tables keyed by a tree node. While a machine is lowered its tables stay keyed by
+    declaration in a draft (`machineDraft`), because inheritance still copies and replaces
+    vertices; sealing the numbered draft files each table under the id. Of the 21 private
+    fields naming a tree type ten remain: the machine's declaration and root state, the three
+    maps from a declaration to its id, the map from an endpoint's declaration to its vertex,
+    the features and footprints keyed by a behavior's action usage, and the two scope maps
+    keyed by declaration. A record still names the declaration a state or region was built
+    from and a terminate action's usage.
   - **8d-4** (open). The alias rename with the documentation, and this record stating whether
     the forbidden edge is reached and what remains.
 

@@ -14,7 +14,7 @@ func transitionOut(t *testing.T, graph *StateGraph, state string, i int) *Transi
 	if s == nil {
 		t.Fatalf("state %s was not lowered", state)
 	}
-	transitions := graph.Transitions[s]
+	transitions := graph.transitionsFrom(s)
 	if i >= len(transitions) {
 		t.Fatalf("state %s has %d transitions, want one at %d", state, len(transitions), i)
 	}
@@ -190,14 +190,14 @@ func TestTransitionFootprintsFollowChoiceBranchesAndCompletion(t *testing.T) {
 		t.Fatal("entering high, whose completion transition fires, queues a completion")
 	}
 	// A pseudostate's branches are segments of the transitions into it, not moves.
-	pick := graph.Pseudostates[0]
-	for _, branch := range graph.Transitions[pick] {
+	pick := graph.pseudoDecls()[0]
+	for _, branch := range graph.transitionsFrom(pick) {
 		if _, has := graph.TransitionFootprints()[branch]; has {
 			t.Fatal("a branch out of a pseudostate has no footprint of its own")
 		}
 	}
 	var done *ast.StateNode
-	for _, state := range graph.States {
+	for _, state := range graph.stateDecls() {
 		if graph.Completes(state) {
 			done = state
 		}
@@ -344,7 +344,7 @@ func TestJoinSegmentFootprintsCoverOnlyTheSegment(t *testing.T) {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
 	var join *ast.PseudostateNode
-	for _, ps := range graph.Pseudostates {
+	for _, ps := range graph.pseudoDecls() {
 		if ps.Kind == ast.PseudostateJoin {
 			join = ps
 		}
@@ -535,7 +535,7 @@ func TestBehaviorFootprintsCoverEveryBehavior(t *testing.T) {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
 	s := stateNamed(graph, "s")
-	behaviors := graph.Behaviors[s]
+	behaviors := graph.behaviorsAt(s)
 	do := graph.BehaviorFootprints()[behaviors.Do[0].Node]
 	if !hasPlace(do.Writes, "m") || !hasPlace(do.Reads, "n") || !hasPlace(do.Reads, "s") {
 		t.Fatalf("do footprint reads %v writes %v, want n and s's activity read, m written",
@@ -583,7 +583,7 @@ func TestTransitionFootprintsCoverNamedTerminateNode(t *testing.T) {
 	if !halt.Dynamic {
 		t.Fatal("ending another occurrence reaches beyond the machine: the footprint must be dynamic")
 	}
-	halting := graph.TerminateBehaviors[terminateNamed(t, graph, "halt")]
+	halting, _ := graph.terminateBehavior(terminateNamed(t, graph, "halt"))
 	if _, has := graph.BehaviorFootprints()[halting.Node]; !has {
 		t.Fatal("the named terminate node's behavior has no footprint")
 	}
@@ -610,20 +610,20 @@ func TestBranchFootprintsCoverNamedTerminateNode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
-	pick := graph.Pseudostates[0]
-	halt := graph.BranchFootprints()[graph.Transitions[pick][0]]
+	pick := graph.pseudoDecls()[0]
+	halt := graph.BranchFootprints()[graph.transitionsFrom(pick)[0]]
 	if !hasPlace(halt.Writes, "alarm") || !hasPlace(halt.Reads, "level") {
 		t.Fatalf("halt branch reads %v writes %v, want the node body's level read and alarm written",
 			placeNames(halt.Reads), placeNames(halt.Writes))
 	}
-	completion := graph.TerminateCompletion[terminateNamed(t, graph, "halt")]
+	completion := graph.terminateCompletion(terminateNamed(t, graph, "halt"))
 	if !hasPlace(halt.Writes, completion.Name) {
 		t.Fatalf("halt branch writes %v, want the activity of the completion vertex %s", placeNames(halt.Writes), completion.Name)
 	}
 	if !halt.Dynamic {
 		t.Fatal("ending another occurrence reaches beyond the machine: the footprint must be dynamic")
 	}
-	quiet := graph.BranchFootprints()[graph.Transitions[pick][1]]
+	quiet := graph.BranchFootprints()[graph.transitionsFrom(pick)[1]]
 	if hasPlace(quiet.Writes, "alarm") || quiet.Dynamic {
 		t.Fatalf("quiet branch writes %v dynamic %v, want neither the node body nor dynamism", placeNames(quiet.Writes), quiet.Dynamic)
 	}
@@ -631,7 +631,7 @@ func TestBranchFootprintsCoverNamedTerminateNode(t *testing.T) {
 
 func terminateNamed(t *testing.T, graph *StateGraph, name string) *ast.Usage {
 	t.Helper()
-	for usage := range graph.TerminateBehaviors {
+	for _, usage := range namedTerminates(graph) {
 		if n, _ := ast.EffectiveName(usage); n == name {
 			return usage
 		}
