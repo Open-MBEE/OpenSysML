@@ -25,11 +25,13 @@ type Refused struct {
 // stating it, outermost first (none for the element's own conditions), the
 // effective features of each object down that path (levels[0] the element's,
 // levels[i] those of the object path[i-1] holds), and the variants the holding
-// variations must select for the condition to apply.
+// variations must select for the condition to apply. requirement marks one a
+// requirement the element asserts states, read as a requirement's check is.
 type frame struct {
-	path       []*symbols.Symbol
-	levels     []map[string]*symbols.Symbol
-	selections []selection
+	path        []*symbols.Symbol
+	levels      []map[string]*symbols.Symbol
+	selections  []selection
+	requirement bool
 }
 
 // selection is a variant a holding feature, named by its chain from the
@@ -124,7 +126,7 @@ func (c *heldCollector) collect(
 				if cond, states := assertedCondition(conds, negated, a.Kind != runtime.AssertionConstraint); states {
 					group.conds = append(group.conds, cond)
 					group.bound = append(group.bound, subjects)
-					group.frames = append(group.frames, frame{path: fpath, levels: own, selections: under})
+					group.frames = append(group.frames, frame{path: fpath, levels: own, selections: under, requirement: a.Kind != runtime.AssertionConstraint})
 				}
 			}
 			if !recurse || cut {

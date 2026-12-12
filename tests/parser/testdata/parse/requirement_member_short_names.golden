@@ -40,7 +40,8 @@
               (*ast.QualifiedName))
             (Multiplicity range=false
               (LiteralInteger value="1"))
-            (LiteralBool value=true))
+            (LiteralBool value=true)
+            (Documentation locale=""))
           (RequireMember constraint="<r> rc"
             (PrefixMetadata type="M")
             (Relationship kind="typing" target=C

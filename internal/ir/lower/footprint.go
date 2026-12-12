@@ -1185,7 +1185,7 @@ func (b *footprintBuilder) assertion(s Assert) {
 }
 
 // conditions adds the reads of the condition members of a constraint body;
-// any other member makes the move dynamic.
+// an annotation reads nothing, and any other member makes the move dynamic.
 func (b *footprintBuilder) conditions(scope *symbols.Scope, members []ast.Node) {
 	for _, member := range members {
 		switch m := unwrapMembership(member).(type) {
@@ -1194,6 +1194,7 @@ func (b *footprintBuilder) conditions(scope *symbols.Scope, members []ast.Node) 
 			if len(m.Body) > 0 {
 				b.conditions(symbols.ConstraintBodyScope(scope, m), m.Body)
 			}
+		case *ast.Documentation, *ast.Comment, *ast.TextualRepresentation:
 		default:
 			b.footprint.Dynamic = true
 		}

@@ -2,6 +2,7 @@ package solve
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
@@ -119,52 +120,73 @@ func (x *Translator) Condition(cond runtime.Condition) (*Expression, error) {
 }
 
 // Conditions translates what the subject's conditions establish as a set, the
-// way the evaluator judges them: the required ones must hold, an assumed one is
-// evaluated but binds nothing, and a negated subject denies the conjunction of
-// its required ones. Its Term is that verdict; Defined holds the conditions
-// under which the evaluator computes every one it reaches, assumed ones
-// included — the evaluator stops at the first required one that fails, so a
-// later one need be defined only while those before it hold.
+// way the evaluator judges them: a constraint's required ones must hold, an assumed
+// one evaluated but binding nothing; a requirement's assumptions imply what it
+// requires; and a negated subject denies that verdict. Its Term is the verdict;
+// Defined holds the conditions under which the evaluator computes every one it
+// reaches — it stops at the first required one that fails, and a requirement's
+// check at the first assumption that fails, so a later one need be defined only
+// while those before it hold.
 func (x *Translator) Conditions(conds []runtime.Condition) (*Expression, error) {
 	t := x.t
 	if len(conds) == 0 && !requirementSubject(t.subject) {
 		return nil, t.subject.noResultValue("the constraint declares no condition")
 	}
-	var required []*Term
+	requirement := requirementSubject(t.subject)
+	var assumed, required []*Term
 	expr := &Expression{}
 	// A requirement over no required condition holds vacuously, so its assumptions
 	// are not read, as the evaluator does not read them.
-	if requirementSubject(t.subject) && !requiresAny(conds) {
+	if requirement && !requiresAny(conds) {
 		conds = nil
 	}
+	if requirement {
+		// A requirement's assumptions are judged before what it requires.
+		var first, then []runtime.Condition
+		for _, cond := range conds {
+			if cond.Required {
+				then = append(then, cond)
+			} else {
+				first = append(first, cond)
+			}
+		}
+		conds = append(first, then...)
+	}
 	for _, cond := range conds {
+		// A requirement's check also stops at the first assumption that fails, so what a
+		// later condition reads is read only where those before it hold.
+		before := slices.Concat(assumed, required)
+		outer := t.path
+		t.path = and(outer, conjunction(before))
 		one, err := x.Condition(cond)
+		t.path = outer
 		if err != nil {
 			return nil, err
 		}
-		reached := And(required...)
-		for _, defined := range one.Defined {
-			if len(required) > 0 {
-				defined = Or(Not(reached), defined)
-			}
-			expr.Defined = append(expr.Defined, defined)
-		}
-		if cond.Required {
+		expr.Defined = append(expr.Defined, one.Defined...)
+		switch {
+		case cond.Required:
 			required = append(required, one.Term)
+		case requirement:
+			assumed = append(assumed, one.Term)
 		}
+	}
+	if t.subject.Negated && len(required) == 0 {
+		if !requirement {
+			return nil, t.subject.noResultValue("the constraint declares no required condition to deny")
+		}
+		// A requirement over no required condition holds vacuously, so its denial is false.
+		required = []*Term{BoolTerm(true)}
+	}
+	// A requirement's required conditions apply only where its assumptions hold (SysML v2
+	// §7.21.2), so its verdict is the implication; a constraint's assumptions bind nothing.
+	expr.Term = And(required...)
+	if len(assumed) > 0 {
+		expr.Term = Or(Not(And(assumed...)), expr.Term)
 	}
 	if t.subject.Negated {
-		if len(required) == 0 {
-			if !requirementSubject(t.subject) {
-				return nil, t.subject.noResultValue("the constraint declares no required condition to deny")
-			}
-			// A requirement over no required condition holds vacuously, so its denial is false.
-			required = []*Term{BoolTerm(true)}
-		}
-		expr.Term = Not(And(required...))
-		return expr, nil
+		expr.Term = Not(expr.Term)
 	}
-	expr.Term = And(required...)
 	return expr, nil
 }
 

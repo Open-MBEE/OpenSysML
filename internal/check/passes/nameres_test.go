@@ -472,3 +472,29 @@ func TestDistinctNestedNameIsNoConflict(t *testing.T) {
 		t.Fatalf("got %+v, want no diagnostics", got)
 	}
 }
+
+// A constraint asserted by name in a constraint body is an owned member of it: a repeated
+// name conflicts, and a typing or a short name declares it as anywhere else.
+func TestNestedAssertedConstraintIsAnOwnedMember(t *testing.T) {
+	got := nameresDiags(t, `package P {
+		constraint outer {
+			assert constraint same { true }
+			assert constraint same { true }
+		}
+	}`)
+	if len(got) != 2 || got[0].Code != "name-conflict" || got[1].Code != "name-conflict" {
+		t.Errorf("got %+v, want a name-conflict on each `same`", got)
+	}
+	got = nameresDiags(t, `package P {
+		constraint def C { true }
+		constraint outer {
+			assert constraint typed : C { true }
+			assert not constraint <s1> long { false }
+			assert constraint sub :> typed;
+		}
+		constraint other :> outer::s1;
+	}`)
+	if len(got) != 0 {
+		t.Errorf("got %+v, want a typed and a short-named nested assertion to resolve", got)
+	}
+}
