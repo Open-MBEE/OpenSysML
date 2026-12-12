@@ -4,7 +4,8 @@ import { test } from "node:test";
 import { JSDOM } from "jsdom";
 
 import { nothingToDraw, type RenderResult } from "../protocol";
-import { emptyElement, emptyMessage, nothingLaidOut } from "./empty";
+import { canvasMenu } from "./actions";
+import { emptyElement, emptyMessage, nothingLaidOut, startElement } from "./empty";
 import { layoutCanvas } from "./layout";
 
 const dom = new JSDOM("<!DOCTYPE html><body></body>");
@@ -50,4 +51,15 @@ test("a layout of nothing, or without extent, is not drawn as a canvas", () => {
   assert.equal(nothingLaidOut({ roots: [{}], edges: [], width: 100, height: 0 }), true);
   const drawn = layoutCanvas({ ...empty, nodes: [{ id: "n0", kind: "part def", name: "M::A", type: "", detail: "" }] });
   assert.equal(nothingLaidOut(drawn), false);
+});
+
+test("the start buttons run the canvas menu's entries, under its heading", () => {
+  const ran: unknown[] = [];
+  const element = startElement(canvasMenu({ members: ["package", "part", "view"] }), (command) => ran.push(command));
+  assert.equal(element.getAttribute("aria-label"), "Add to the model");
+  assert.equal(element.querySelector("p")?.textContent, "Start the model here:");
+  const buttons = [...element.querySelectorAll("button")];
+  assert.deepEqual(buttons.map((button) => button.textContent), ["Add package…", "Add part…", "Add other…"]);
+  buttons[1].dispatchEvent(new dom.window.MouseEvent("click"));
+  assert.deepEqual(ran, [{ kind: "addMember", memberKind: "part", owner: undefined }]);
 });
