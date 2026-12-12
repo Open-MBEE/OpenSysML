@@ -56,6 +56,10 @@ func TestHygieneLintsJudgeAShortNameAlone(t *testing.T) {
 }`
 	wantLintMessages(t, CodeMissingDoc, kermlDiags(t, kerml, CodeMissingDoc), "class c has no documentation")
 	wantLintMessages(t, CodeNamingConvention, kermlDiags(t, kerml, CodeNamingConvention), "class c is named against the convention")
+	wantLints(t, "package P {\n\tenum def <C>;\n\tenum def <S> Size;\n\tenum def;\n}", CodeEmptyEnum,
+		[]string{"C declares no enumerated value"},
+		[]string{"Size declares no enumerated value"},
+		[]string{"this enumeration definition declares no enumerated value"})
 }
 
 func TestConventionalName(t *testing.T) {
@@ -226,6 +230,8 @@ func TestHygieneBodyFixes(t *testing.T) {
 			"enum def Color;", "enum def Color { enum value1; }"},
 		{"enum value beside a taken name", CodeEmptyEnum,
 			"enum def Color { attribute value1; }", "enum def Color { enum value2; attribute value1; }"},
+		{"enum value beside a taken short name", CodeEmptyEnum,
+			"enum def <C> { attribute <value1> low; }", "enum def <C> { enum value2; attribute <value1> low; }"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got := lintFixedBy(t, c.src, c.code)
