@@ -440,11 +440,10 @@ func (m *Model) DeclaresKerMLClassifier(sym *symbols.Symbol) bool {
 	if sym == nil || !m.isKerMLDoc(sym) {
 		return false
 	}
-	usage, ok := sym.Decl.(*ast.Usage)
-	if !ok {
+	if _, usage := sym.UsageKind(); !usage {
 		return false
 	}
-	_, ok = implicitKerMLBases[usage.Keyword]
+	_, ok := implicitKerMLBases[sym.Keyword()]
 	return ok
 }
 

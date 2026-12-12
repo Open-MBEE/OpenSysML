@@ -34,6 +34,10 @@ lint is neither, so it stays a warning and never changes the exit status or bloc
 | `undeclared-signal` | a transition's `when <name>` whose name matches no declaration visible where it is written and no signal the model sends | name resolution | on |
 | `deferred-keeper-unmarked` | an accept of a deferred signal at the root of the do action of a state annotated `MigrationMetadata::DeferredEvent` that is not marked `MigrationMetadata::DeferredKeeper` | name resolution | on |
 | `rounded-real-literal` | a decimal literal bound or assigned to a feature typed by `Real` that no binary64 value equals, so the feature holds it rounded | type | opt-in |
+| `unused-definition` | a named definition that no name written in any workspace document, outside its own declaration, reaches | name resolution | opt-in |
+| `missing-doc` | a named definition whose body holds no `doc` | syntax | opt-in |
+| `naming-convention` | a definition whose name starts with a lower-case letter, or a usage whose name starts with an upper-case one | syntax | opt-in |
+| `empty-enum` | an enumeration definition declaring no enumerated value | syntax | opt-in |
 
 ## Action-step multiplicity warnings
 
@@ -218,6 +222,38 @@ The lint is opt-in: a decimal written to a `Real` feature is how ordinary models
 measured values (`efficiency = 0.92`), and nearly all of them round. Switch it on with
 `-enable-lint rounded-real-literal`, `%lint rounded-real-literal on` or the `enabledLints`
 editor setting to find the literals whose rounding matters.
+
+## Model hygiene lints in detail
+
+Four opt-in lints report what makes a model harder to read or maintain rather than a slip in
+what it means. Each is off until switched on by its code (`-enable-lint missing-doc`, `%lint
+missing-doc on`, the `enabledLints` editor setting), reports the declared name, and leaves the
+standard libraries alone. In an editor each of the last three carries a quick fix. A KerML
+classifier (`class`, `datatype`, `struct`, `behavior`, `function`, `predicate`, `classifier`,
+`metaclass`) is a definition to each of them; a `feature` is a usage.
+
+A document held as its interface record keeps the findings of every lint, the opt-in ones
+included: enabling a lint reports its findings for that document from the record, without
+reading the document again.
+
+- `unused-definition` reports a named definition that nothing in the workspace names: no
+  typing, specialization, import by name, alias or expression reaches it from any workspace
+  document. A name written inside the definition's own declaration does not count, so a
+  definition that only refers to itself is reported, and neither does a wildcard import, which
+  makes the definition visible without using it. The top definition of a model, which nothing
+  else is expected to name, is reported too; that is why the lint is opt-in. A definition that
+  shares its qualified name with another declaration of its document is not judged.
+- `missing-doc` reports a named definition whose body holds no `doc`. The quick fix writes a
+  stub, `doc /* TODO: describe Wheel */`, as the first member of the body, opening the body
+  where the definition ends in `;`.
+- `naming-convention` reports a definition whose name starts with a lower-case letter and a
+  usage whose name starts with an upper-case one, against the UpperCamelCase definitions and
+  lowerCamelCase usages of the SysML and KerML libraries. A name that needs quotes and a usage
+  name written all in capitals (`ECU`, `MAX_SPEED`) are left alone. The quick fix renames the
+  declaration and every name reaching it in every workspace document, as a rename request
+  does, and is not offered where that rename is refused, as when the name is already taken.
+- `empty-enum` reports an enumeration definition that declares no enumerated value. The quick
+  fix writes a placeholder, `enum value1;`, to rename.
 
 ## Catalogue
 
@@ -2004,14 +2040,36 @@ Specification: SysML v2 §7.26 (views satisfy viewpoints)
 | Code | Severity | Summary |
 |------|----------|---------|
 | [`deferred-keeper-unmarked`](#deferred-keeper-unmarked) | warning | an accept of a deferred signal not marked as the keeping accept |
+| [`empty-enum`](#empty-enum) | warning | an enumeration definition declaring no enumerated value (opt-in) |
+| [`missing-doc`](#missing-doc) | warning | a named definition whose body holds no `doc` (opt-in) |
+| [`naming-convention`](#naming-convention) | warning | a definition named with a lower-case initial, or a usage with an upper-case one (opt-in) |
 | [`rounded-real-literal`](#rounded-real-literal) | warning | a decimal literal a Real feature holds rounded (opt-in) |
 | [`undeclared-signal`](#undeclared-signal) | warning | `when <name>` naming no visible declaration and no sent signal |
+| [`unused-definition`](#unused-definition) | warning | a named definition nothing in the workspace names (opt-in) |
 
 #### `deferred-keeper-unmarked`
 
 **warning** · Lints · an accept of a deferred signal not marked as the keeping accept
 
 In a state annotated `MigrationMetadata::DeferredEvent`, the accept at the root of the do action that buffers the deferred signal is expected to be marked `MigrationMetadata::DeferredKeeper`, so the migration tooling and readers can tell the keeper from an ordinary accept. Add the `@DeferredKeeper` annotation. Switch the lint off with `-disable-lint deferred-keeper-unmarked`.
+
+#### `empty-enum`
+
+**warning** · Lints · an enumeration definition declaring no enumerated value (opt-in)
+
+An `enum def` with no enumerated value has no instances, so a feature typed by it can hold nothing. Declare its values; the quick fix writes a placeholder value to rename. This lint is off until enabled with `-enable-lint empty-enum`.
+
+#### `missing-doc`
+
+**warning** · Lints · a named definition whose body holds no `doc` (opt-in)
+
+The definition states no documentation, so a reader has only its name to tell what it is. Add a `doc /* ... */` comment to its body; the quick fix writes a stub to fill in. This lint is off until enabled with `-enable-lint missing-doc`.
+
+#### `naming-convention`
+
+**warning** · Lints · a definition named with a lower-case initial, or a usage with an upper-case one (opt-in)
+
+The SysML and KerML libraries name definitions in UpperCamelCase and usages in lowerCamelCase, which tells the two apart where a name is read. A name written in quotes, and a usage name written all in capitals, are left alone. Rename the declaration; the quick fix renames it and every name reaching it. This lint is off until enabled with `-enable-lint naming-convention`.
 
 #### `rounded-real-literal`
 
@@ -2024,6 +2082,12 @@ A decimal literal bound to a feature typed by `Real` equals no binary64 value, s
 **warning** · Lints · `when <name>` naming no visible declaration and no sent signal
 
 A transition's `accept when <name>` or `when <name>` trigger names something no declaration visible where it is written matches and no `send` in the model emits, so only a signal injected from outside by that name ever fires it — almost always a misspelling. Name the signal's attribute or item definition, or declare it. Switch the lint off with `-disable-lint undeclared-signal`.
+
+#### `unused-definition`
+
+**warning** · Lints · a named definition nothing in the workspace names (opt-in)
+
+No name written in any workspace document outside the definition's own declaration reaches it: nothing is typed by it, specializes it, imports it by name or refers to it in an expression. A wildcard import that merely makes it visible does not count. Use the definition or remove it. This lint is off until enabled with `-enable-lint unused-definition`.
 
 ### Method rules
 

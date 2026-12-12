@@ -407,6 +407,57 @@ package P {
 	}
 }
 
+// A constraint asserted by name in a constraint body is renamed from its declaration.
+func TestRenameNestedAssertedConstraint(t *testing.T) {
+	ws := model.NewWorkspace()
+	const src = "package P {\n\tconstraint outer {\n\t\tassert constraint inner { true }\n\t}\n\tconstraint other :> outer::inner;\n}\n"
+	name := openRenameDoc(t, ws, "/tmp/rename_nested_assert.sysml", src)
+
+	for _, cursor := range []string{"inner { true }", "inner;"} {
+		got, err := applyRename(t, ws, name, cursor, "core")
+		if err != nil {
+			t.Fatalf("Rename at %q err = %v", cursor, err)
+		}
+		if want := strings.ReplaceAll(src, "inner", "core"); got[name] != want {
+			t.Errorf("rename at %q got:\n%s\nwant:\n%s", cursor, got[name], want)
+		}
+	}
+}
+
+// A nested asserted constraint is described and outlined as one a part definition asserts.
+func TestNestedAssertedConstraintHoverAndOutline(t *testing.T) {
+	ws := model.NewWorkspace()
+	s := NewServer(ws)
+	initMarkdownHover(t, s)
+	const src = "package P {\n\tpart def D {\n\t\tassert constraint top { true }\n\t}\n" +
+		"\tconstraint outer {\n\t\tassert constraint inner { true }\n\t}\n}\n"
+	name := openRenameDoc(t, ws, "/tmp/nested_assert_hover.sysml", src)
+
+	if got := hoverMarkup(t, hoverOf(t, s, name, src, "inner")).Value; !strings.Contains(got, "assert constraint inner") {
+		t.Errorf("hover = %q, want it to describe `assert constraint inner`", got)
+	}
+	syms, err := documentSymbols(t, s, context.Background(), &protocol.DocumentSymbolParams{
+		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File(name)},
+	})
+	if err != nil {
+		t.Fatalf("DocumentSymbol err = %v", err)
+	}
+	// Each is selected by the same part of its declaration, so the offsets differ as the declarations do.
+	start := map[string]int{}
+	var walk func([]protocol.DocumentSymbol)
+	walk = func(list []protocol.DocumentSymbol) {
+		for _, sym := range list {
+			start[sym.Name] = positionToOffset([]byte(src), sym.SelectionRange.Start)
+			walk(sym.Children)
+		}
+	}
+	walk(syms)
+	top, inner := strings.Index(src, "assert constraint top"), strings.Index(src, "assert constraint inner")
+	if start["top"] != top || start["inner"] != inner {
+		t.Errorf("outline selects top at %d and inner at %d, want %d and %d", start["top"], start["inner"], top, inner)
+	}
+}
+
 // A bundled library file is not the workspace's to rename in: a position in
 // one is refused as a document the workspace does not hold.
 func TestPrepareRenameRefusesABundledLibraryFile(t *testing.T) {

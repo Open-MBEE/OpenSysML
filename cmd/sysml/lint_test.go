@@ -62,3 +62,20 @@ func TestEnableLintReportsAnOptInLint(t *testing.T) {
 	}
 	wantReport(t, check(t, binary, roundedLiteral, "-enable-lint", "no-such-lint", "-validate"), 2, "no-such-lint")
 }
+
+// The model hygiene lints are silent until -enable-lint names them.
+func TestEnableLintReportsTheModelHygieneLints(t *testing.T) {
+	const model = `package P { part def wheel; enum def Color; }`
+	binary := buildCLI(t)
+	quiet := check(t, binary, model, "-validate")
+	wantReport(t, quiet, 0)
+	if strings.Contains(quiet.output(), "warning") {
+		t.Fatalf("a model hygiene lint reported by default:\n%s", quiet.output())
+	}
+	all := strings.Join([]string{passes.CodeUnusedDefinition, passes.CodeMissingDoc, passes.CodeNamingConvention, passes.CodeEmptyEnum}, ",")
+	wantReport(t, check(t, binary, model, "-enable-lint", all, "-validate"), 0,
+		"warning[unused-definition]: part def wheel is named nowhere in the workspace",
+		"warning[missing-doc]: enum def Color has no documentation",
+		"warning[naming-convention]: part def wheel is named against the convention",
+		"warning[empty-enum]: Color declares no enumerated value")
+}

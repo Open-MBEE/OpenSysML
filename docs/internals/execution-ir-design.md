@@ -720,15 +720,22 @@ record keeps for identity and diagnostics (93: `Node`, `Decl`), and tree value t
   | Exported tables keyed by a tree node, `StateGraph` | 34 | 298 | 294 | 31 | 58 |
   | Private fields whose type names a tree type | 37 | 206 | 6 | 0 | 0 |
 
-  - **8d-1** (open). `exec/runtime` and its tests stop reading those tables: a flow's
+  - **8d-1** (merged, #3017). `exec/runtime` and its tests stop reading those tables: a flow's
     nodes, edges, bodies, nested flows and accepts and a machine's states, regions,
     pseudostates and transitions are read by id (`StateOf`, `VertexDecl`, `RegionIDOf`,
     `PseudoIDOf`, `EntryTransitionList`, `BlockNodeOf` and `ReceivesFlow` are the accessors
     this adds). What is left in the
     runtime's tests is `graph_ids_test.go`, which compares each accessor with the table it
     reads until 8d-2 and 8d-3 delete the table, and the fixtures that build a graph by field.
-  - **8d-2** (open). `lower` stores a flow by id: the 19 `ActionGraph` tables and its private
-    maps.
+  - **8d-2** (open). `lower` stores a flow by id. `ActionGraph` keeps one record per node,
+    indexed by the node's id, in place of its 19 exported tables keyed by a tree node; the
+    footprints and incoming successions it computes on demand are lists by id. While a flow is
+    lowered its tables stay keyed by declaration in a draft (`flowDraft`), because inheritance
+    and redefinition still add, replace and drop nodes; sealing the draft numbers the nodes and
+    files each table under the id. Of the nine private fields naming a tree type four remain:
+    the one map from a declaration to its id, the lowering ancestors, the deferred flows
+    already unfolded and the scope an inherited declaration was written in. A node's record
+    still lists its block nodes and its multiplicity as declarations.
   - **8d-3** (open). `lower` stores a machine by id: the 34 `StateGraph` tables and its
     private maps.
   - **8d-4** (open). The alias rename with the documentation, and this record stating whether

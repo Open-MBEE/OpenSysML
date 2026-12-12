@@ -155,6 +155,7 @@ exclude_docs: |
   project/*.json
   project/api-json-differential/**
   project/omg-issues.md
+  project/migration-library-classification.md
   project/performance-release-0.10.1-vs-0.10.0.md
   project/performance-release-0.11.0-vs-0.10.1.md
   project/performance-release-0.12.0-vs-0.11.0.md

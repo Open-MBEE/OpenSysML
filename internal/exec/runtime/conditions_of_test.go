@@ -113,6 +113,26 @@ func TestConditionsOfNegatedSingletonBodyIsOneCondition(t *testing.T) {
 	}
 }
 
+// A nested body holding documentation alone states no condition, negated or not.
+func TestConditionsOfDocumentationOnlyBodyStatesNothing(t *testing.T) {
+	ctx, scope := conditionFixture(t, `
+		package test {
+			requirement def Window {
+				attribute level;
+				require constraint {
+					assert not constraint { doc /* no condition */ }
+					assert constraint { comment /* no condition */ }
+					level > 10
+				}
+			}
+		}
+	`)
+	sym := requirementNamed(t, scope, "Window")
+	if got, want := labelsOf(ctx.ConditionsOf(sym, sym.OwnerScope)), "required level > 10"; got != want {
+		t.Errorf("conditions are [%s], want [%s]", got, want)
+	}
+}
+
 // Each condition knows the scope its names resolve in and the element declaring
 // it, which is what a caller reporting about a condition needs.
 func TestConditionsOfCarryScopeAndOwner(t *testing.T) {
@@ -187,5 +207,76 @@ func TestConditionsOfWithoutConditions(t *testing.T) {
 	var missing *symbols.Symbol
 	if conds := ctx.ConditionsOf(missing, nil); conds != nil {
 		t.Errorf("a nil symbol states [%s], want nothing", labelsOf(conds))
+	}
+}
+
+// A constraint asserted by name states its body as a condition of the constraint asserting it.
+func TestConditionsOfNamedAssertedConstraint(t *testing.T) {
+	ctx, scope := conditionFixture(t, `
+		package test {
+			requirement def Window {
+				attribute level;
+				require constraint {
+					assert constraint high { level > 10 }
+					assert not constraint low { level < 2 }
+					assert not constraint silent { doc /* no condition */ }
+				}
+			}
+		}
+	`)
+	sym := requirementNamed(t, scope, "Window")
+	if got, want := labelsOf(ctx.ConditionsOf(sym, sym.OwnerScope)), "required level > 10; required not (level < 2)"; got != want {
+		t.Errorf("conditions are [%s], want [%s]", got, want)
+	}
+}
+
+// A named asserted constraint keeps the roles of its body: what the body assumes is assumed.
+func TestConditionsOfNamedAssertedConstraintKeepsRoles(t *testing.T) {
+	ctx, scope := conditionFixture(t, `
+		package test {
+			requirement def Unnamed {
+				attribute level;
+				require constraint {
+					assert constraint { assume constraint { level > 100 } level > 10 }
+				}
+			}
+			requirement def Named {
+				attribute level;
+				require constraint {
+					assert constraint c { assume constraint { level > 100 } level > 10 }
+				}
+			}
+		}
+	`)
+	const want = "assumed level > 100; required level > 10"
+	for _, name := range []string{"Unnamed", "Named"} {
+		sym := requirementNamed(t, scope, name)
+		if got := labelsOf(ctx.ConditionsOf(sym, sym.OwnerScope)); got != want {
+			t.Errorf("%s: conditions are [%s], want [%s]", name, got, want)
+		}
+	}
+}
+
+// A subtype that redefines or shadows an inherited asserted constraint states the
+// replacement only, as it does for a `require constraint` it redefines.
+func TestConditionsOfRedefinedAssertedConstraint(t *testing.T) {
+	ctx, scope := conditionFixture(t, `
+		package test {
+			requirement def RA { attribute level; require constraint c { level > 100 } }
+			requirement def RB :> RA { require constraint c2 :>> RA::c { level > 10 } }
+			constraint def A { attribute level; assert constraint c { level > 100 } }
+			constraint def B :> A { assert constraint c2 :>> A::c { level > 10 } }
+			constraint def S :> A { assert constraint c { level > 10 } }
+		}
+	`)
+	required := requirementNamed(t, scope, "RB")
+	redefined := requirementNamed(t, scope, "B")
+	want := labelsOf(ctx.ConditionsOf(required, required.OwnerScope))
+	if got := labelsOf(ctx.ConditionsOf(redefined, redefined.OwnerScope)); got != want {
+		t.Errorf("redefined assertion states [%s], want [%s] as the redefined requirement does", got, want)
+	}
+	shadowed := requirementNamed(t, scope, "S")
+	if got, want := labelsOf(ctx.ConditionsOf(shadowed, shadowed.OwnerScope)), "required level > 10"; got != want {
+		t.Errorf("shadowed assertion states [%s], want [%s]", got, want)
 	}
 }

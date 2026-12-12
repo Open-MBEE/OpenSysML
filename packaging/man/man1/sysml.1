@@ -75,12 +75,13 @@ to no OpenSysML library
 .TP
 .BR \-disable\-lint " \fIcode\fP"
 Leave this lint out of the model's diagnostics: undeclared\-signal,
-deferred\-keeper\-unmarked or rounded\-real\-literal, comma\-separated or
-repeated
+deferred\-keeper\-unmarked, rounded\-real\-literal, unused\-definition,
+missing\-doc, naming\-convention or empty\-enum, comma\-separated or repeated
 .TP
 .BR \-enable\-lint " \fIcode\fP"
 Report this opt\-in lint, off by default, in the model's diagnostics:
-rounded\-real\-literal, comma\-separated or repeated; \-disable\-lint wins
+rounded\-real\-literal, unused\-definition, missing\-doc, naming\-convention
+or empty\-enum, comma\-separated or repeated; \-disable\-lint wins
 .TP
 .BR \-library\-root " \fIdir\fP"
 Look for the installed projects a loaded file's project uses under this
@@ -495,8 +496,9 @@ source no file under the view's directory carries are reported, never created,
 deleted or guessed unless \-import\-structure is given
 .TP
 .BR \-view " \fIview\fP"
-The view \-import\-diagram imports, when the file has several pages; default
-the one page's view
+The view \-import\-diagram imports, when the file has several pages, and the
+view \-import\-structure draws a page into that was drawn in draw.io from
+scratch; default the one page's view
 .TP
 .B \-import\-structure
 With \-import\-diagram, let the file author the model as well: a shape drawn

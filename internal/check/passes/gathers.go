@@ -50,6 +50,8 @@ func Contributors(ctx *Context, name string) ([]string, bool) {
 		return hdbkUnionOf(ctx).Contributors(name)
 	case strings.HasPrefix(name, signalUnionPrefix):
 		return signalUnionOf(ctx).Contributors(name)
+	case strings.HasPrefix(name, usedDefinitionPrefix):
+		return usedDefinitionUnionOf(ctx).Contributors(name)
 	}
 	return identity.Contributors(ctx, name)
 }

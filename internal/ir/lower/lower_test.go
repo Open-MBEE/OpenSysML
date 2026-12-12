@@ -46,20 +46,20 @@ func TestToActionGraph_Simple(t *testing.T) {
 	}
 
 	// Validate graph structure
-	if graph.Initial == nil {
+	if graph.DeclOf(graph.initial) == nil {
 		t.Error("graph has no initial node")
 	}
 
-	if len(graph.Finals) == 0 {
+	if len(graph.declsOf(graph.finals)) == 0 {
 		t.Error("graph has no final nodes")
 	}
 
-	if len(graph.Nodes) != 2 {
-		t.Errorf("expected 2 nodes (initial + final), got %d", len(graph.Nodes))
+	if len(graph.decls()) != 2 {
+		t.Errorf("expected 2 nodes (initial + final), got %d", len(graph.decls()))
 	}
 
 	// Validate edges: initial → final
-	edges := graph.Edges[graph.Initial]
+	edges := graph.at(graph.DeclOf(graph.initial)).edges
 	if len(edges) != 1 {
 		t.Errorf("initial node should have 1 edge, got %d", len(edges))
 	}
@@ -182,13 +182,13 @@ func TestToActionGraph_ForkJoinMergeDecision(t *testing.T) {
 	}
 
 	// Should have: initial, fork, 2 actions, join, final = 6 nodes
-	if len(graph.Nodes) < 6 {
-		t.Errorf("expected at least 6 nodes, got %d", len(graph.Nodes))
+	if len(graph.decls()) < 6 {
+		t.Errorf("expected at least 6 nodes, got %d", len(graph.decls()))
 	}
 
 	// Fork should have 2 outgoing edges
 	var forkNode ast.Node
-	for _, node := range graph.Nodes {
+	for _, node := range graph.decls() {
 		if fn, ok := node.(*ast.ForkNode); ok {
 			forkNode = fn
 			break
@@ -199,8 +199,8 @@ func TestToActionGraph_ForkJoinMergeDecision(t *testing.T) {
 		t.Fatal("no fork node found")
 	}
 
-	if len(graph.Edges[forkNode]) != 2 {
-		t.Errorf("fork should have 2 outgoing edges, got %d", len(graph.Edges[forkNode]))
+	if len(graph.at(forkNode).edges) != 2 {
+		t.Errorf("fork should have 2 outgoing edges, got %d", len(graph.at(forkNode).edges))
 	}
 }
 

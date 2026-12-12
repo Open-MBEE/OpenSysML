@@ -229,10 +229,15 @@ func (r *Rendering) DrawioImporter(options Options) (*DrawioImporter, error) {
 	return importer, nil
 }
 
+// renders reports whether the file's page is one of the rendering: it records that view, or none and was named for it.
+func (i *DrawioImporter) renders(file *DrawioFile) bool {
+	return file.View == "" || file.named || file.View == i.norm.View
+}
+
 // Import reads an edited draw.io file of the rendering back as the edits by
 // which it differs from the baseline, as ImportDrawio does.
 func (i *DrawioImporter) Import(file *DrawioFile) (*DrawioImport, error) {
-	if file.View != "" && file.View != i.norm.View {
+	if !i.renders(file) {
 		return nil, &DrawioViewError{View: i.norm.View, Pages: []string{file.View}}
 	}
 	if filled, err := i.asExported(file); filled != nil || err != nil {
@@ -247,7 +252,7 @@ func (i *DrawioImporter) Import(file *DrawioFile) (*DrawioImport, error) {
 // Author is Import with the file authoring the model: the shapes and lines it drew and the cells it deleted
 // become Structure edits and leave Unknown, Unmatched and Deleted; what declares nothing is a notice.
 func (i *DrawioImporter) Author(file *DrawioFile) (*DrawioImport, error) {
-	if file.View != "" && file.View != i.norm.View {
+	if !i.renders(file) {
 		return nil, &DrawioViewError{View: i.norm.View, Pages: []string{file.View}}
 	}
 	if filled, err := i.asExported(file); filled != nil || err != nil {

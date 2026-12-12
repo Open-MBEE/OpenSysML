@@ -245,10 +245,16 @@ func (ctx *Context) namedConstraintOf(member scopedMember) *symbols.Symbol {
 }
 
 // conditionOwnerOf returns the usage a member states its conditions through: the
-// constraint usage of a require/assume member, or a subrequirement; nil otherwise.
+// constraint usage of a require/assume member, an asserted constraint usage, or a
+// subrequirement; nil otherwise.
 func (ctx *Context) conditionOwnerOf(member scopedMember) *symbols.Symbol {
 	if owner := ctx.namedConstraintOf(member); owner != nil {
 		return owner
+	}
+	if usage, ok := unwrapBodyMember(member.node).(*ast.Usage); ok {
+		if asserted := assertedConstraintOf(usage, member.scope); asserted != nil {
+			return asserted
+		}
 	}
 	return ctx.subrequirementOf(member.node, member.scope)
 }
@@ -306,6 +312,8 @@ func (ctx *Context) appendConditions(out []Condition, node ast.Node, scope *symb
 	case *ast.Usage:
 		if sub := ctx.subrequirementOf(m, scope); sub != nil {
 			out = ctx.appendSubrequirementConditions(out, sub, scope, required, seen)
+		} else if asserted := assertedConstraintOf(m, scope); asserted != nil {
+			out = ctx.appendAssertedConditions(out, asserted, scope, required, negated != m.IsNegated, seen)
 		}
 	default:
 		// A member stating neither a condition nor a step — an expression, a
@@ -341,6 +349,10 @@ func (ctx *Context) appendConstraintBody(out []Condition, m *ast.ConstraintMembe
 		}
 		body = ctx.appendConditions(body, nested, bodyScope, true, false, seen)
 	}
+	// A body of annotations alone states no condition, so negating it denies nothing.
+	if len(body) == 0 && len(steps) == 0 {
+		return out
+	}
 	if len(steps) > 0 {
 		withSteps := Condition{Group: body, Required: required,
 			Steps: ctx.constraintBodySteps(steps, stepMembers, bodyScope, stepNode)}
@@ -370,6 +382,49 @@ func (ctx *Context) appendConstraintBody(out []Condition, m *ast.ConstraintMembe
 		return append(out, only)
 	}
 	return append(out, Condition{Group: body, Negated: true, Required: required})
+}
+
+// assertedConstraintOf returns the constraint usage a body asserts by declaring it
+// (`assert constraint c { … }`, SysML v2 §7.20.5), nil for any other usage.
+func assertedConstraintOf(usage *ast.Usage, scope *symbols.Scope) *symbols.Symbol {
+	if usage.Kind != ast.UsageConstraint || usage.Keyword != "assert" && usage.PrefixKeyword != "assert" {
+		return nil
+	}
+	return memberSymbol(scope, usage)
+}
+
+// appendAssertedConditions appends what an asserted constraint usage states over its
+// chain, as one conjunction that its `not` negates whole.
+func (ctx *Context) appendAssertedConditions(out []Condition, asserted *symbols.Symbol, scope *symbols.Scope,
+	required, negated bool, seen map[*symbols.Symbol]bool) []Condition {
+	if seen[asserted] {
+		return append(out, Condition{Scope: scope, Required: required, Circular: asserted})
+	}
+	if seen == nil {
+		seen = map[*symbols.Symbol]bool{}
+	}
+	seen[asserted] = true
+	defer delete(seen, asserted)
+	group := ctx.appendMemberConditions(nil, asserted, ctx.chainMembers(asserted, scope), true, seen)
+	if len(group) == 0 {
+		return out
+	}
+	setConstraint(group, asserted)
+	// Unnegated, each condition keeps its role, so one the body only assumes fails nothing.
+	if !negated {
+		for _, c := range group {
+			c.Required = c.Required && required
+			out = append(out, c)
+		}
+		return out
+	}
+	// A conjunction of one is that one condition.
+	if only := group[0]; len(group) == 1 && only.Group == nil {
+		only.Negated = !only.Negated
+		only.Required = only.Required && required
+		return append(out, only)
+	}
+	return append(out, Condition{Group: group, Negated: true, Required: required})
 }
 
 // appendSubrequirementConditions appends sub as one constraint of its container (Requirements.sysml

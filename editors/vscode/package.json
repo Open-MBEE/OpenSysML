@@ -106,6 +106,26 @@
           "default": false,
           "markdownDescription": "Also list inherited members in a hover's member summary, grouped under the type each is inherited from. They count toward `#opensysml.hover.memberLimit#`."
         },
+        "opensysml.lints.enabled": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["rounded-real-literal", "unused-definition", "missing-doc", "naming-convention", "empty-enum"]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "markdownDescription": "The opt-in lints to report, by code. `unused-definition`, `missing-doc`, `naming-convention` and `empty-enum` report model hygiene; the last three offer a quick fix."
+        },
+        "opensysml.lints.disabled": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["undeclared-signal", "deferred-keeper-unmarked", "rounded-real-literal", "unused-definition", "missing-doc", "naming-convention", "empty-enum"]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "markdownDescription": "The lints to leave out of the diagnostics, by code. A lint named here and in `#opensysml.lints.enabled#` is off."
+        },
         "opensysml.trace.server": {
           "type": "string",
           "enum": [
@@ -222,7 +242,7 @@
             "Write the annotations in the body of the view the page was exported from, so they apply in that view alone.",
             "Write the annotations beside the elements, so they apply in every view: inline on a declaration, and in the body of the definition inheriting a member for one drawn there. An element the view's body already annotates is rewritten there."
           ],
-          "markdownDescription": "Where **SysML: Import layout from draw.io…** writes the `DiagramLayout` metadata it imports."
+          "markdownDescription": "Where **SysML: Import from draw.io…** writes the `DiagramLayout` metadata it imports."
         },
         "opensysml.diagram.hideRelations": {
           "type": "array",
@@ -311,7 +331,7 @@
       {
         "command": "opensysml.importDiagram",
         "category": "SysML",
-        "title": "Import layout from draw.io…"
+        "title": "Import from draw.io…"
       },
       {
         "command": "opensysml.diagram.popOut",
@@ -399,7 +419,7 @@
     }
   },
   "scripts": {
-    "grammar": "go run ./tools/gengrammar -out syntaxes",
+    "grammar": "go run ./tools/gengrammar -out syntaxes -reserved-out src/reserved.json",
     "build": "node esbuild.mjs",
     "build:landing": "node tools/build-landing.mjs",
     "watch": "node esbuild.mjs --watch",

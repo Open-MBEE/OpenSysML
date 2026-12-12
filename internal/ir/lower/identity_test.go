@@ -67,17 +67,17 @@ func identityActionGraph(t *testing.T, src string) *ActionGraph {
 
 func TestAssignIDs_ActionDenseInDeclarationOrder(t *testing.T) {
 	graph := identityActionGraph(t, identityActionSrc)
-	if len(graph.Nodes) < 6 {
-		t.Fatalf("fixture lowers %d nodes, want several", len(graph.Nodes))
+	if len(graph.decls()) < 6 {
+		t.Fatalf("fixture lowers %d nodes, want several", len(graph.decls()))
 	}
-	if got := len(graph.Origins); got != len(graph.Nodes)+1 {
-		t.Fatalf("len(Origins) = %d, want %d", got, len(graph.Nodes)+1)
+	if got := len(graph.Origins); got != len(graph.decls())+1 {
+		t.Fatalf("len(Origins) = %d, want %d", got, len(graph.decls())+1)
 	}
-	if len(graph.Kinds) != len(graph.Origins) || len(graph.ID) != len(graph.Nodes) {
-		t.Fatalf("Kinds %d, ID %d, Nodes %d", len(graph.Kinds), len(graph.ID), len(graph.Nodes))
+	if len(graph.Kinds) != len(graph.Origins) || len(graph.ids) != len(graph.decls()) {
+		t.Fatalf("Kinds %d, ID %d, Nodes %d", len(graph.Kinds), len(graph.ids), len(graph.decls()))
 	}
-	for i, node := range graph.Nodes {
-		id := graph.ID[node]
+	for i, node := range graph.decls() {
+		id := graph.ids[node]
 		if id != program.NodeID(i+1) {
 			t.Errorf("node %d has id %d, want %d", i, id, i+1)
 		}
@@ -91,7 +91,7 @@ func TestAssignIDs_ActionDenseInDeclarationOrder(t *testing.T) {
 			t.Errorf("node %d origin = %#v", id, origin)
 		}
 	}
-	if graph.Provenance.Node(0) != nil || graph.Provenance.Node(program.NodeID(len(graph.Nodes)+1)) != nil {
+	if graph.Provenance.Node(0) != nil || graph.Provenance.Node(program.NodeID(len(graph.decls())+1)) != nil {
 		t.Error("ids outside the table must map to nil")
 	}
 }
@@ -99,8 +99,8 @@ func TestAssignIDs_ActionDenseInDeclarationOrder(t *testing.T) {
 func TestAssignIDs_ActionOriginsNameWhatMessagesName(t *testing.T) {
 	graph := identityActionGraph(t, identityActionSrc)
 	byName := make(map[string]program.NodeID)
-	for _, node := range graph.Nodes {
-		byName[graph.Origins[graph.ID[node]].Name] = graph.ID[node]
+	for _, node := range graph.decls() {
+		byName[graph.Origins[graph.ids[node]].Name] = graph.ids[node]
 	}
 	grind := graph.Origins[byName["grind"]]
 	if grind.String() != "node grind" || grind.Kind != program.NodeExecution.Word() || grind.Path != "brew::grind" || grind.Doc != "test.sysml" {
@@ -156,9 +156,9 @@ func TestAssignIDs_ActionDeterministicAcrossLowerings(t *testing.T) {
 	if !reflect.DeepEqual(first.Kinds, second.Kinds) {
 		t.Errorf("kinds differ: %v vs %v", first.Kinds, second.Kinds)
 	}
-	for i := range first.Nodes {
-		if first.ID[first.Nodes[i]] != second.ID[second.Nodes[i]] {
-			t.Errorf("node %d: ids %d and %d", i, first.ID[first.Nodes[i]], second.ID[second.Nodes[i]])
+	for i := range first.decls() {
+		if first.ids[first.decls()[i]] != second.ids[second.decls()[i]] {
+			t.Errorf("node %d: ids %d and %d", i, first.ids[first.decls()[i]], second.ids[second.decls()[i]])
 		}
 	}
 }
@@ -379,16 +379,16 @@ func TestAssignIDs_CaseFlowCoversNodesAddedAfterLowering(t *testing.T) {
 		}
 	`)
 	flow, ok := body[0].(Block)
-	if !ok || flow.Graph == nil || len(flow.Graph.Nodes) != 2 {
+	if !ok || flow.Graph == nil || len(flow.Graph.decls()) != 2 {
 		t.Fatalf("body[0] = %#v, want the case flow of two nodes", body[0])
 	}
 	graph := flow.Graph
-	if len(graph.ID) != len(graph.Nodes) || len(graph.Origins) != len(graph.Nodes)+1 {
-		t.Fatalf("%d ids and %d origins for %d nodes", len(graph.ID), len(graph.Origins), len(graph.Nodes))
+	if len(graph.ids) != len(graph.decls()) || len(graph.Origins) != len(graph.decls())+1 {
+		t.Fatalf("%d ids and %d origins for %d nodes", len(graph.ids), len(graph.Origins), len(graph.decls()))
 	}
-	for i, node := range graph.Nodes {
-		if graph.ID[node] != program.NodeID(i+1) {
-			t.Errorf("node %d has id %d", i, graph.ID[node])
+	for i, node := range graph.decls() {
+		if graph.ids[node] != program.NodeID(i+1) {
+			t.Errorf("node %d has id %d", i, graph.ids[node])
 		}
 	}
 	if graph.Kinds[1] != program.NodeIf || graph.Kinds[2] != program.NodeExecution {

@@ -231,7 +231,7 @@ func metadataFeatureName(u *ast.Usage) string {
 // checkProbabilities refuses weights where they have no meaning: on a succession out
 // of anything but a decision node, on some but not all of a decision's, a constant
 // outside 0..1, or constants out of one decision that do not sum to 1.
-func checkProbabilities(graph *ActionGraph) error {
+func checkProbabilities(graph *flowDraft) error {
 	for _, node := range graph.Nodes {
 		edges := graph.Edges[node]
 		weighted := 0

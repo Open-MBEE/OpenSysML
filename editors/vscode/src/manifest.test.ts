@@ -202,7 +202,7 @@ test("the style setting offers every look the panel does, each described, and fo
   assert.ok(setting.markdownDescription, "the setting is described");
 });
 
-test("Import layout from draw.io sits beside Export Diagram in the editor title and context menus", () => {
+test("Import from draw.io sits beside Export Diagram in the editor title and context menus", () => {
   for (const menu of ["editor/title", "editor/context"]) {
     const items = menus[menu].filter((item) => item.command === IMPORT);
     assert.equal(items.length, 1, `${menu} lists the import once`);
@@ -211,5 +211,5 @@ test("Import layout from draw.io sits beside Export Diagram in the editor title 
     assert.equal(items[0].when, exported.when, `${menu}: the import is scoped as the export is`);
     scopedToModels(items[0].when, menu === "editor/title" ? "resourceLangId" : "editorLangId");
   }
-  assert.equal(commands.find((entry) => entry.command === IMPORT)?.title, "Import layout from draw.io…");
+  assert.equal(commands.find((entry) => entry.command === IMPORT)?.title, "Import from draw.io…");
 });
