@@ -1793,8 +1793,9 @@ func (ctx *Context) scopedConditionHolds(cond Condition, bound []*Instance, env 
 		return ctx.boundSubrequirementsHold(cond, bound, env)
 	case cond.Subrequirement != nil:
 		return ctx.subrequirementHoldsAt(cond, env)
-	case cond.Body, cond.Steps != nil:
-		// A body with steps is one performance, so it is one verdict wherever it is nested.
+	case cond.Body, cond.Steps != nil && cond.Required:
+		// A required body with steps is one performance, so it is one verdict wherever it is
+		// nested; one only assumed is the conjunction of what it states, as at the top of a check.
 		return ctx.bodyHoldsAt(cond.Group, env)
 	case cond.Group != nil:
 		holds := true
@@ -1816,6 +1817,11 @@ func (ctx *Context) scopedConditionHolds(cond Condition, bound []*Instance, env 
 // (judgeConditions).
 func (ctx *Context) bodyHoldsAt(body []Condition, env conditionReading) (bool, error) {
 	if env.requirement {
+		// Over no required condition it holds whatever its assumptions read, so they are not
+		// evaluated (judgeConditions).
+		if !requiresAny(body) {
+			return true, nil
+		}
 		return ctx.checkHoldsAt(body, nil, env, env.bindings)
 	}
 	for _, sub := range body {

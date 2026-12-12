@@ -449,3 +449,54 @@ func TestNestedStepsBodyKeepsItsAssumptionsRole(t *testing.T) {
 		}
 	}
 }
+
+// A body with steps that is only assumed, nested in another body with steps, is one assumption:
+// its result failing excuses the requirement rather than leaving what it requires to fail.
+func TestNestedAssumedStepsBodyExcusesTheRequirement(t *testing.T) {
+	ctx, scope := conditionFixture(t, `
+		package test {
+			requirement def Excused { attribute level = 50;
+				require constraint { attribute y = 0; assign y := level;
+					assume constraint { attribute x = 0; assign x := y; x > 100 } y > 100 } }
+			requirement def Failed { attribute level = 50;
+				require constraint { attribute y = 0; assign y := level;
+					assume constraint { attribute x = 0; assign x := y; x > 10 } y > 100 } }
+		}
+	`)
+	for name, want := range map[string]bool{"Excused": true, "Failed": false} {
+		sym := requirementNamed(t, scope, name)
+		got, err := ctx.EvaluateRequirement(sym, sym.OwnerScope)
+		var violation *ViolationError
+		if err != nil && !errors.As(err, &violation) {
+			t.Errorf("%s: %v", name, err)
+		} else if got != want {
+			t.Errorf("%s: holds=%v, want %v", name, got, want)
+		}
+	}
+}
+
+// Under a requirement a body that only assumes holds vacuously without its assumptions being
+// read, so its negation is violated whether or not they can be: an assumption reading a feature
+// with no value does not abort the check.
+func TestNegatedAssumesOnlyBodyDoesNotReadItsAssumptions(t *testing.T) {
+	ctx, scope := conditionFixture(t, `
+		package test {
+			requirement def Plain { attribute level : ScalarValues::Integer;
+				require constraint { assert constraint { assume constraint { level > 100 } } } }
+			requirement def Unnamed { attribute level : ScalarValues::Integer;
+				require constraint { assert not constraint { assume constraint { level > 100 } } } }
+			requirement def Named { attribute level : ScalarValues::Integer;
+				require constraint { assert not constraint c { assume constraint { level > 100 } } } }
+		}
+	`)
+	for name, want := range map[string]bool{"Plain": true, "Unnamed": false, "Named": false} {
+		sym := requirementNamed(t, scope, name)
+		got, err := ctx.EvaluateRequirement(sym, sym.OwnerScope)
+		var violation *ViolationError
+		if err != nil && !errors.As(err, &violation) {
+			t.Errorf("%s: %v", name, err)
+		} else if got != want {
+			t.Errorf("%s: holds=%v, want %v", name, got, want)
+		}
+	}
+}
