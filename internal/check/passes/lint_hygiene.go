@@ -140,7 +140,7 @@ func calledBy(id ast.Identification) (string, source.Span) {
 // checkName reports a declared name against the convention for its declaration.
 func (c *hygieneLint) checkName(id ast.Identification, noun string, definition bool) {
 	name, span := calledBy(id)
-	conventional, ok := ConventionalName(name, definition)
+	conventional, ok := ConventionalName(name, definition, c.ctx.Kind)
 	if !ok {
 		return
 	}
@@ -160,10 +160,10 @@ func declarationWord(definition bool) string {
 	return "usage"
 }
 
-// ConventionalName respells name with a definition's upper-case initial or a usage's
-// lower-case one; false when it follows that, needs quotes, is a usage's all in capitals or would be respelled as a keyword.
-func ConventionalName(name string, definition bool) (string, bool) {
-	if !source.IsIdentifier(name) || source.IsKeyword(name) {
+// ConventionalName respells name with a definition's upper-case initial or a usage's lower-case one; false when it follows
+// that, needs quotes in its language, is a usage's all in capitals or would be respelled as a keyword of either language.
+func ConventionalName(name string, definition bool, kind source.Kind) (string, bool) {
+	if !source.IsIdentifier(name) || source.IsKeywordIn(name, kind) {
 		return "", false
 	}
 	first := rune(name[0])

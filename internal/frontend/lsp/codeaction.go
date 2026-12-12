@@ -82,9 +82,10 @@ func (s *Server) conventionRename(name string, reported protocol.Diagnostic) (pr
 	}
 	// The finding has judged which convention the declaration is held to, and
 	// a name is against one only: its initial is in the other's case.
-	newName, ok := passes.ConventionalName(target.name, true)
+	kind := source.KindOf(name)
+	newName, ok := passes.ConventionalName(target.name, true, kind)
 	if !ok {
-		newName, ok = passes.ConventionalName(target.name, false)
+		newName, ok = passes.ConventionalName(target.name, false, kind)
 	}
 	if !ok {
 		return protocol.CodeAction{}, false
