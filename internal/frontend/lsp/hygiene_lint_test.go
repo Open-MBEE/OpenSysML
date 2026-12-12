@@ -206,9 +206,9 @@ func TestUnusedDefinitionFollowsOtherDocuments(t *testing.T) {
 }
 
 // A usage whose conventional spelling is a keyword, and a name that needs its
-// quotes, have no spelling to rename to: neither is reported or offered a rename.
+// quotes, a reserved word among them, are not reported or offered a rename.
 func TestNamingConventionOffersNoInvalidRename(t *testing.T) {
-	const src = "package P {\n    part To;\n    part def 'élan';\n    part Car;\n}\n"
+	const src = "package P {\n    part To;\n    part def 'élan';\n    part def 'part';\n    part def <'def'>;\n    part Car;\n}\n"
 	s, ws := hygieneServer(t, passes.CodeNamingConvention)
 	name := uri.File("/tmp/hygiene_keyword.sysml").FsPath()
 	ws.Open(name, []byte(src), 1)

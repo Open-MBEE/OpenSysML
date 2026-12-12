@@ -163,7 +163,7 @@ func declarationWord(definition bool) string {
 // ConventionalName respells name with a definition's upper-case initial or a usage's
 // lower-case one; false when it follows that, needs quotes, is a usage's all in capitals or would be respelled as a keyword.
 func ConventionalName(name string, definition bool) (string, bool) {
-	if !source.IsIdentifier(name) {
+	if !source.IsIdentifier(name) || source.IsKeyword(name) {
 		return "", false
 	}
 	first := rune(name[0])
