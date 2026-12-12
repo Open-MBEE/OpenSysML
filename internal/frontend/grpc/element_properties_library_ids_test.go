@@ -10,6 +10,7 @@ import (
 // catalog derives from a name: a relationship, an implied parameter, a membership, a literal, a
 // multiplicity, a typing and a chaining, each named by the generated index of the library's ids.
 func TestElementPropertiesReadsBackEveryKindOfLibraryElementID(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, elementPropertiesModel)
 	integer := r.read("ScalarValues::Integer", "ownedRelationship")
 	if integer.Error != "" || len(integer.Properties) != 1 || len(integer.Properties[0].Values) == 0 {

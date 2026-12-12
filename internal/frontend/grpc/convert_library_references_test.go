@@ -10,6 +10,7 @@ import (
 )
 
 func TestConvertLibraryCapabilities(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	if !srv.Supports(CapabilityConvertLibraryReferences) || !srv.Supports(CapabilityConvertLibraryStubs) {
 		t.Fatal("library compatibility capabilities not advertised")
@@ -27,6 +28,7 @@ func TestConvertLibraryCapabilities(t *testing.T) {
 // api-json carries owned structure; inherited_members adds the six inherited lists and
 // nothing else, and is refused for a target that has none.
 func TestConvertInheritedMembers(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	if !srv.Supports(CapabilityConvertInheritedMembers) {
 		t.Fatal("convert_inherited_members not advertised")
@@ -60,6 +62,7 @@ func TestConvertInheritedMembers(t *testing.T) {
 }
 
 func TestConvertLibraryTableForContentAndCachedDocuments(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	ctx := context.Background()
 	const source = `package P { private import SI::*; attribute time = 20 [s]; }`
@@ -93,6 +96,7 @@ func TestConvertLibraryTableForContentAndCachedDocuments(t *testing.T) {
 }
 
 func TestConvertLibraryTableNamesUnnamedMembersByPath(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	response, err := srv.Convert(context.Background(), &pb.ConvertRequest{
 		Source: &pb.ConvertRequest_Content{Content: "package P { part def V; part car : V; }"}, FromFormat: "sysml", ToFormat: "api-json", InheritedMembers: true,

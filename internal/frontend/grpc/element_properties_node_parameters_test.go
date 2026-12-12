@@ -12,6 +12,7 @@ import (
 // TestElementPropertiesReadActionNodeParameters pins that each part of an assignment, while, for
 // or bare loop statement is a parameter the node owns through a ParameterMembership.
 func TestElementPropertiesReadActionNodeParameters(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     private import ScalarValues::*;
     action def A {
@@ -137,6 +138,7 @@ func TestElementPropertiesReadActionNodeParameters(t *testing.T) {
 // TestElementPropertiesReadLoopBodyParameter pins that a loop body written `action <name>? { … }`
 // is the loop's body parameter itself, with no second action wrapping it.
 func TestElementPropertiesReadLoopBodyParameter(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     private import ScalarValues::*;
     action def A {
@@ -216,6 +218,7 @@ func TestElementPropertiesReadLoopBodyParameter(t *testing.T) {
 // TestElementPropertiesReadLoopBodyImport pins that an import in a loop's `{ … }` body is owned
 // by the body action alone, as the conversion writes it, and resolves names in that body.
 func TestElementPropertiesReadLoopBodyImport(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package Q { part def T; }
 package P {
     action def A {
@@ -252,6 +255,7 @@ package P {
 // TestElementPropertiesReadLoopVariableTypeOutsideBody pins that a for loop's variable is typed
 // where the loop is written: an import in the body does not rebind the name its type is written by.
 func TestElementPropertiesReadLoopVariableTypeOutsideBody(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package Q { part def T { attribute q; } }
 package R { part def T { attribute r; } }
 package P {
@@ -275,6 +279,7 @@ package P {
 // TestElementPropertiesReadLoopBodyImportShadowsOuterName pins KerML 8.2.3.5.4: a name a loop
 // body imports is found before the same name in an enclosing namespace, as in a plain action body.
 func TestElementPropertiesReadLoopBodyImportShadowsOuterName(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package Q { part def T; }
 package P {
     part def T;
@@ -308,6 +313,7 @@ package P {
 // TestParseLoopGuardDoesNotSeeBody pins KerML 8.2.3.5.4 for a loop's conditions: they are the loop's
 // own expressions beside its body, so they read neither what a `{ … }` body imports nor what it declares.
 func TestParseLoopGuardDoesNotSeeBody(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parse := func(content string) []*pb.Diagnostic {
 		t.Helper()
@@ -355,6 +361,7 @@ package P {
 // TestParseLoopGuardBodyExpressionDoesNotSeeBodyImport: a body expression in the condition is
 // part of the condition, so a name only the loop's body imports is unresolved there.
 func TestParseLoopGuardBodyExpressionDoesNotSeeBodyImport(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{
 		Content: `package Q { attribute only : ScalarValues::Integer; }

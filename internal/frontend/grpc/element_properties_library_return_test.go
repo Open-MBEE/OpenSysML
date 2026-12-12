@@ -8,6 +8,7 @@ import (
 // A library parameter named only by redefinition (BooleanEvaluation's `return : Boolean;`) answers
 // its catalogued id and effective qualified name, not its owner's name with an empty segment.
 func TestGetElementPropertiesNamesAnUnnamedLibraryParameterByItsEffectiveName(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
 		private import ScalarValues::*;
 		constraint def Cons { in x : Real; x > 0 }
@@ -35,6 +36,7 @@ func TestGetElementPropertiesNamesAnUnnamedLibraryParameterByItsEffectiveName(t 
 // An unnamed library member taking no name from a redefinition (Parts::Part's connectors and
 // invariants, inherited by every part definition) carries its library path, never an empty name.
 func TestGetElementPropertiesNamesAnUnnamedLibraryMemberByItsLibraryPath(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P { part def U; }`)
 	resp := r.read("P__U", "inheritedFeature")
 	if len(resp.Properties) != 1 || resp.Properties[0].Unsupported != "" {

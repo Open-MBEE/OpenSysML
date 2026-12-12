@@ -42,6 +42,7 @@ func parseForFacts(t *testing.T, content string) func(string) *pb.SymbolInfo {
 
 // TestTypeInfoTypedUsage verifies a typed part usage reports its resolved type.
 func TestTypeInfoTypedUsage(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, `
 package Demo {
     part def Engine;
@@ -71,6 +72,7 @@ package Demo {
 // TestTypeInfoDeclaredPrimitive verifies a usage typed by a library scalar
 // reports that scalar as its primitive.
 func TestTypeInfoDeclaredPrimitive(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, `
 package Demo {
     private import ScalarValues::*;
@@ -93,6 +95,7 @@ package Demo {
 // TestTypeInfoValueInferredPrimitive verifies an untyped attribute takes its
 // primitive from its default value, reported as inferred.
 func TestTypeInfoValueInferredPrimitive(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, `
 package Demo {
     part def Vehicle {
@@ -121,6 +124,7 @@ package Demo {
 // TestTypeInfoUnresolvedType verifies an unresolvable type is reported as
 // declared but unresolved rather than silently dropped.
 func TestTypeInfoUnresolvedType(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, `
 package Demo {
     part def Vehicle {
@@ -140,6 +144,7 @@ package Demo {
 // TestTypeInfoQuantity verifies a value written with a measurement unit is
 // reported as a quantity, with the unit as written.
 func TestTypeInfoQuantity(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, `
 package Demo {
     private import SI::*;
@@ -160,6 +165,7 @@ package Demo {
 // TestSpecializationsAll verifies every generalization edge is reported, not
 // only the first one metadata carries.
 func TestSpecializationsAll(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, `
 package Demo {
     part def Machine;
@@ -196,6 +202,7 @@ package Demo {
 // TestSpecializationsUsageKinds verifies typing, subsetting and redefinition
 // are each reported under their own kind.
 func TestSpecializationsUsageKinds(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, `
 package Demo {
     part def Wheel;
@@ -223,6 +230,7 @@ package Demo {
 // TestMultiplicityFacts verifies declared multiplicity bounds are reported and
 // an undeclared multiplicity is reported as absent.
 func TestMultiplicityFacts(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, `
 package Demo {
     part def Wheel;
@@ -255,6 +263,7 @@ package Demo {
 
 // TestTypeFactsAbsentForNonDefUsage verifies a package carries no type facts.
 func TestTypeFactsAbsentForNonDefUsage(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, `package Demo { part def Vehicle; }`)
 	pkg := get("Demo")
 	if pkg.TypeInfo != nil {
@@ -269,6 +278,7 @@ func TestTypeFactsAbsentForNonDefUsage(t *testing.T) {
 // cached model from several goroutines is safe: the shared resolver and
 // semantic model memoize into plain maps, so conversion must serialize.
 func TestSymbolContextConcurrentConversion(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: `

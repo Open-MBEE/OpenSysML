@@ -28,6 +28,7 @@ func ratConst(t *testing.T, text string) runtime.Value {
 // A Rational a double holds exactly keeps the real_value arm; any other crosses
 // as its lowest terms in rational_value, and both read back as the Rational sent.
 func TestRationalValueRoundTripsOverTheWire(t *testing.T) {
+	t.Parallel()
 	idx := symbols.NewIndex()
 	for _, tc := range []struct {
 		text     string
@@ -75,6 +76,7 @@ func TestRationalValueRoundTripsOverTheWire(t *testing.T) {
 // A quantity's Rational magnitude crosses in rational_magnitude unless a double
 // holds it exactly.
 func TestRationalQuantityMagnitudeCrossesExactly(t *testing.T) {
+	t.Parallel()
 	sent := protoconv.QuantityToProto(&runtime.Quantity{Num: ratConst(t, "1/3").Const}, nil)
 	if r := sent.GetRationalMagnitude(); r.GetNumerator() != "1" || r.GetDenominator() != "3" {
 		t.Fatalf("rational_magnitude = %v (magnitude %T)", r, sent.GetMagnitude())
@@ -88,6 +90,7 @@ func TestRationalQuantityMagnitudeCrossesExactly(t *testing.T) {
 // An inbound rational_value is in lowest terms over a positive denominator: a
 // fraction that is not is refused.
 func TestRationalValueReadsOnlyLowestTerms(t *testing.T) {
+	t.Parallel()
 	idx := symbols.NewIndex()
 	for _, terms := range [][2]string{{"2", "6"}, {"1", "-3"}, {"-1", "-3"}, {"1", "0"}, {"0", "2"}, {"4", "2"}, {"1.5", "7"}, {"", "3"}, {"1", ""}} {
 		pv := &pb.Value{Kind: &pb.Value_RationalValue{RationalValue: &pb.Rational{Numerator: terms[0], Denominator: terms[1]}}}
@@ -100,6 +103,7 @@ func TestRationalValueReadsOnlyLowestTerms(t *testing.T) {
 // A client sends every exact Rational as rational_value, so one a double holds
 // exactly reads as that Rational, not as a Real; real_value always reads as a Real.
 func TestBinaryExactRationalValueReadsAsARational(t *testing.T) {
+	t.Parallel()
 	idx := symbols.NewIndex()
 	for _, terms := range [][2]string{{"1", "2"}, {"3", "1"}, {"0", "1"}, {"-3", "8"}} {
 		pv := &pb.Value{Kind: &pb.Value_RationalValue{RationalValue: &pb.Rational{Numerator: terms[0], Denominator: terms[1]}}}
@@ -140,6 +144,7 @@ package R {
 
 // A calc invoked over gRPC takes and returns exact Rationals.
 func TestEvaluateCalcTakesAndReturnsRationals(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, rationalWireModel)
 	for _, tc := range []struct {
@@ -171,6 +176,7 @@ func TestEvaluateCalcTakesAndReturnsRationals(t *testing.T) {
 // unsupported — nested in a sequence included — and refuses one sent to it, as
 // big_int_values does; a Rational a double holds is unaffected.
 func TestRationalCapability(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	withheld := mustNewServiceWithout(t, CapabilityRationalValues)
 	modelHash := mustParse(t, withheld, rationalWireModel)
@@ -211,7 +217,7 @@ func TestRationalCapability(t *testing.T) {
 	}
 
 	available := mustNewService(t, 10)
-	t.Cleanup(available.Close)
+	closeAtEnd(t, available)
 	availableHash := mustParse(t, available, rationalWireModel)
 	if r := mustEvaluate(t, available, availableHash, "R::oneThird").GetRationalValue(); r.GetNumerator() != "1" || r.GetDenominator() != "3" {
 		t.Errorf("R::oneThird = %v, want rational_value 1/3", r)

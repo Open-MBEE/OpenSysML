@@ -28,6 +28,7 @@ package Demo {
 // than the id of an object with nothing in it. A valued feature value and an object-valued
 // one are unaffected.
 func TestInstantiate_ValuelessValueTypedFeatureValueIsSentUnset(t *testing.T) {
+	t.Parallel()
 	resp := instantiate(t, unsetFeatureValueModel, "unset-feature-value", "Demo::Vehicle")
 	fvs := resp.GetInstance().GetFeatureValues()
 
@@ -60,6 +61,7 @@ func TestInstantiate_ValuelessValueTypedFeatureValueIsSentUnset(t *testing.T) {
 // The empty object a valueless value-typed feature materializes is not reachable
 // as a value, so it is not sent as one of the graph's instances either.
 func TestInstantiate_UnsetFeatureValueContributesNoInstance(t *testing.T) {
+	t.Parallel()
 	resp := instantiate(t, unsetFeatureValueModel, "unset-feature-value-graph", "Demo::Vehicle")
 	if len(resp.Instances) != 2 {
 		ids := make([]int64, 0, len(resp.Instances))
@@ -73,6 +75,7 @@ func TestInstantiate_UnsetFeatureValueContributesNoInstance(t *testing.T) {
 // Unset says what a feature value holds, which is something to read and not to supply, so
 // a caller sending it is told so rather than having it read as some value.
 func TestProtoToValue_RejectsUnset(t *testing.T) {
+	t.Parallel()
 	_, err := protoconv.ProtoToValueIn(&pb.Value{Kind: &pb.Value_Unset{Unset: true}}, nil, nil)
 	if !errors.Is(err, protoconv.ErrUnsetNotAccepted) {
 		t.Errorf("err = %v, want %v", err, protoconv.ErrUnsetNotAccepted)
@@ -89,6 +92,7 @@ func TestProtoToValue_RejectsUnset(t *testing.T) {
 // A calc answers with the same spelling as every other RPC: a result or output
 // the model gives no value is sent undetermined rather than as an object reference.
 func TestEvaluateCalc_ValuelessOutputIsSentUndetermined(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	source := `package Demo {
 	private import ScalarValues::*;
@@ -141,6 +145,7 @@ func TestEvaluateCalc_ValuelessOutputIsSentUndetermined(t *testing.T) {
 // The unset arm is a wire-visible addition, so it is advertised as a capability
 // a client can require rather than left for a client to discover.
 func TestCapabilities_IncludeUnsetValue(t *testing.T) {
+	t.Parallel()
 	for _, name := range Capabilities() {
 		if name == CapabilityUnsetValue {
 			return

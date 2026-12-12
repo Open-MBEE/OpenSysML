@@ -59,6 +59,7 @@ package Coded {
 // A parse reports a syntax error as "syntax" and a validation finding under the
 // code its pass gave it, and GetDiagnostics reports the same codes.
 func TestParseFile_DiagnosticCodes(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	parseResp, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
@@ -97,6 +98,7 @@ func TestParseFile_DiagnosticCodes(t *testing.T) {
 // A document set's diagnostics carry their codes as one document's do: a
 // validation code when the set parses, "syntax" when a document does not.
 func TestParseSources_DiagnosticCodes(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 
@@ -121,6 +123,7 @@ func TestParseSources_DiagnosticCodes(t *testing.T) {
 
 // An expression that does not parse is refused with "syntax" diagnostics.
 func TestEvaluate_DiagnosticCodes(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, "package P {}")
 
@@ -142,6 +145,7 @@ func TestEvaluate_DiagnosticCodes(t *testing.T) {
 // could not evaluate as "guard-unevaluable", whether or not the choice was
 // located in the model.
 func TestExecuteAction_DiagnosticCodes(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	content := `
@@ -201,6 +205,7 @@ package Test {
 
 // A state run's choice among transitions is coded "choice-point".
 func TestExecuteState_DiagnosticCodes(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, `
 package Test {
@@ -233,6 +238,7 @@ package Test {
 // An analysis run's choice points, among tokens and among writes, are coded
 // "choice-point".
 func TestRunAnalysis_DiagnosticCodes(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, `
 package An {
@@ -276,6 +282,7 @@ package An {
 // A conversion refused for a syntax error codes each diagnostic "syntax",
 // with a span and without one alike.
 func TestConvert_DiagnosticCodes(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	for name, req := range map[string]*pb.ConvertRequest{
@@ -308,6 +315,7 @@ func TestConvert_DiagnosticCodes(t *testing.T) {
 // An edit refused for what it would make of the model reports the diagnostics
 // that refused it with their codes.
 func TestApplyEdits_DiagnosticCodes(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, editModelSource)
 
@@ -340,6 +348,7 @@ func TestApplyEdits_DiagnosticCodes(t *testing.T) {
 // diagnostics, identical but for the code, which is withheld; with it every
 // code is populated, so an empty one is a finding none was assigned.
 func TestDiagnosticCodes_Capability(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	current := mustNewService(t, 10)
 	withheld := mustNewServiceWithout(t, CapabilityDiagnosticCodes)

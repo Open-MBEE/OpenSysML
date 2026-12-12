@@ -10,8 +10,9 @@ import (
 // An alias named like a positional address ('@0') is drawn under the id of its membership, which
 // keeps the name apart from the address `@0` and is what GetSymbol reads the alias back by.
 func TestRenderedAliasNamedLikeAPositionKeepsItsOwnElementID(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	parsed, cached := parseContent(t, srv, `package Aliases {
 	package Lib {
 		part def Valve;

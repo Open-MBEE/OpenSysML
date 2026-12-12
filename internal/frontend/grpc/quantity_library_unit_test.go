@@ -13,6 +13,7 @@ import (
 // A quantity the service sends is read back beside a model package of the name of the
 // library package its base units are declared in: a unit id names the element it was sent for.
 func TestQuantityRoundTripBesideAModelPackageOfTheUnitLibrarysName(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	resp, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: "package SI { part def Mine; }\npackage P { attribute d = 2.0 [USCustomaryUnits::ft]; }\n"},
@@ -48,6 +49,7 @@ func TestQuantityRoundTripBesideAModelPackageOfTheUnitLibrarysName(t *testing.T)
 // A base unit id the service reports is read back as the element it was reported for, where the
 // model declares a unit of the library unit's qualified name: each as its own.
 func TestBaseUnitIDRoundTripsBesideAModelUnitOfTheLibraryUnitsName(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	resp, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: "package SI { private import ISQ::*; attribute <m> metre : LengthUnit; }\n" +
@@ -84,6 +86,7 @@ func TestBaseUnitIDRoundTripsBesideAModelUnitOfTheLibraryUnitsName(t *testing.T)
 // A library enumeration literal a calc is given by its reported id evaluates where the model
 // declares an attribute of that literal's qualified name.
 func TestCalcTakesALibraryLiteralBesideAModelAttributeOfItsName(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	hash := mustParsedModel(t, srv, "package VerificationCases { package VerdictKind { attribute pass = 1; } }\n"+
 		"package Q { calc def same { in v; v } }\n")
@@ -107,6 +110,7 @@ func TestCalcTakesALibraryLiteralBesideAModelAttributeOfItsName(t *testing.T) {
 // The library's base unit and the model's unit of its qualified name are two base units to the
 // service: it reports them under different ids and refuses to add a quantity over one to the other.
 func TestLibraryUnitAndModelUnitOfItsNameAreTwoBaseUnits(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	hash := mustParsedModel(t, srv, "package SI { private import ISQ::*; attribute <m> metre : LengthUnit; }\n"+
 		"package P { attribute d = 2.0 [USCustomaryUnits::ft]; attribute e = 3.0 [SI::metre]; }\n")

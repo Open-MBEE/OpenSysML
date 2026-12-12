@@ -17,6 +17,7 @@ import (
 // A parsed package of a bundled library package's name carries the notice in GetDiagnostics,
 // saying how its text compares, and is the package a name of the model reads.
 func TestGetDiagnosticsReportsALibraryPackageReplaced(t *testing.T) {
+	t.Parallel()
 	bundled := bundledScalarValues(t)
 	edited := strings.Replace(bundled, "datatype Real specializes", "datatype Furlong;\n\tdatatype Real specializes", 1)
 	if edited == bundled {
@@ -67,6 +68,7 @@ func TestGetDiagnosticsReportsALibraryPackageReplaced(t *testing.T) {
 // A version of a bundled library file is reported as a workspace reports it: the notice on the
 // copy alone, the bundled file not declared twice, and none on a plain package of the name.
 func TestGetDiagnosticsReportsAVersionOfALibraryFileAsAWorkspaceDoes(t *testing.T) {
+	t.Parallel()
 	content, err := os.ReadFile(filepath.Join("..", "..", "workspace", "libs", "stdlib", "OpenSysML Libraries", "QVTSView.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -146,6 +148,7 @@ func TestGetDiagnosticsReportsAVersionOfALibraryFileAsAWorkspaceDoes(t *testing.
 
 // Two versions of one bundled library file are still two declarations of its package.
 func TestGetDiagnosticsReportsTwoVersionsOfALibraryFileAsDeclaredTwice(t *testing.T) {
+	t.Parallel()
 	content, err := os.ReadFile(filepath.Join("..", "..", "workspace", "libs", "stdlib", "OpenSysML Libraries", "QVTSView.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -176,6 +179,7 @@ func TestGetDiagnosticsReportsTwoVersionsOfALibraryFileAsDeclaredTwice(t *testin
 
 // A version known by the id its root states, not by library keywords, is a declaration too.
 func TestGetDiagnosticsReportsAVersionStatingTheLibraryIDAsDeclaredTwice(t *testing.T) {
+	t.Parallel()
 	content, err := os.ReadFile(filepath.Join("..", "..", "workspace", "libs", "stdlib", "Systems Library", "Parts.sysml"))
 	if err != nil {
 		t.Fatal(err)

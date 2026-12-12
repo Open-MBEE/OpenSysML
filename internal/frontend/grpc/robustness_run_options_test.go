@@ -15,6 +15,7 @@ import (
 // code naming no lint, and a tool dry run under explore each refuse the call as
 // INVALID_ARGUMENT, before any model is looked up, and nothing panics.
 func TestGRPCRobustnessRunOptions(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, timedActionModel)
 	nan := math.NaN()

@@ -27,6 +27,7 @@ func namesakeOwner(property string) string {
 }
 
 func TestQuerySelectingNothingToleratesAnUnevaluableNamesake(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, unevaluableNamesakes, &pb.Query{Scope: []string{"Namesakes"}})
 	rows := map[string]map[string]string{}
 	for _, element := range resp.Elements {
@@ -54,6 +55,7 @@ func TestQuerySelectingNothingToleratesAnUnevaluableNamesake(t *testing.T) {
 }
 
 func TestQuerySelectingAnUnevaluableNamesakeStillFails(t *testing.T) {
+	t.Parallel()
 	srv, hash, _ := runQueryOnSource(t, unevaluableNamesakes, &pb.Query{Scope: []string{"Namesakes"}})
 	for _, property := range namesakeProperties {
 		_, err := srv.Query(context.Background(), &pb.QueryRequest{
@@ -67,6 +69,7 @@ func TestQuerySelectingAnUnevaluableNamesakeStillFails(t *testing.T) {
 }
 
 func TestQueryOrderingByAnUnevaluableNamesakeStillFails(t *testing.T) {
+	t.Parallel()
 	srv, hash, _ := runQueryOnSource(t, unevaluableNamesakes, &pb.Query{Scope: []string{"Namesakes"}})
 	for _, property := range namesakeProperties {
 		_, err := srv.Query(context.Background(), &pb.QueryRequest{

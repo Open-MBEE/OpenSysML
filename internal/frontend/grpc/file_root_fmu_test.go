@@ -17,6 +17,7 @@ import (
 // An FMU named relative to the root converts from the root: the importer opens the
 // file again, and must open the one the service read, not one beside the working directory.
 func TestConfinedServiceConvertsAnFMUNamedRelativeToItsRoot(t *testing.T) {
+	t.Parallel()
 	const description = `<fmiModelDescription fmiVersion="2.0" modelName="BouncingBall" guid="{1}">
 	<CoSimulation modelIdentifier="BouncingBall"/>
 	<ModelVariables>
@@ -46,7 +47,7 @@ func TestConfinedServiceConvertsAnFMUNamedRelativeToItsRoot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	resp, err := srv.Convert(context.Background(), &pb.ConvertRequest{
 		Source: &pb.ConvertRequest_FilePath{FilePath: "ball.fmu"}, ToFormat: "sysml",
 	})

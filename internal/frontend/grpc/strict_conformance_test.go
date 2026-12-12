@@ -14,6 +14,7 @@ import (
 const grpcExtension = "package P { state def S { choice c; state a; } }"
 
 func TestServerAdvertisesStrictConformance(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	info, err := srv.GetServerInfo(context.Background(), &pb.ServerInfoRequest{})
 	if err != nil {
@@ -25,6 +26,7 @@ func TestServerAdvertisesStrictConformance(t *testing.T) {
 }
 
 func TestParseFileStrictConformanceEscalatesOurNotation(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	for _, tc := range []struct {
 		name   string
@@ -55,6 +57,7 @@ func TestParseFileStrictConformanceEscalatesOurNotation(t *testing.T) {
 const grpcIndistinguishable = "package P { part def A; part def A; }"
 
 func TestParseFileStrictConformanceEscalatesIndistinguishableMemberships(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	for _, tc := range []struct {
 		name   string
@@ -78,6 +81,7 @@ func TestParseFileStrictConformanceEscalatesIndistinguishableMemberships(t *test
 }
 
 func TestParseSourcesStrictConformanceEscalatesIndistinguishableMemberships(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	for _, tc := range []struct {
 		name   string
@@ -121,6 +125,7 @@ func wantDuplicateSeverity(t *testing.T, diags []*pb.Diagnostic, severity string
 // The two modes must not share a cache entry, or the second caller is answered
 // with the first one's question.
 func TestParseFileCachesTheModesSeparately(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	def, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: grpcExtension},
@@ -165,6 +170,7 @@ const extensionEditable = "package P {\n    state def M {\n        transition t 
 // An edit's notation is judged at the strictness the model was parsed at: the
 // same move is applied to the default model and refused for the strict one.
 func TestApplyEditsJudgesTheEditAtTheParsedStrictness(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	for _, tc := range []struct {
 		name   string
@@ -198,6 +204,7 @@ func TestApplyEditsJudgesTheEditAtTheParsedStrictness(t *testing.T) {
 // The strictness a ParseSources request asked for follows its model into an
 // edit of any of its documents.
 func TestApplyEditsJudgesEachDocumentAtTheParsedStrictness(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	for _, tc := range []struct {
 		name   string

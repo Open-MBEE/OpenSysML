@@ -43,6 +43,7 @@ func metaobjectValue(elementID, metaclassID string) *pb.Value {
 // element's own metaclass by FQN, after any annotation objects it follows, and
 // reads back as the metaobject of the same element.
 func TestMetaobjectRoundTrip(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelHash := mustParse(t, srv, metaobjectWireModel)
 	cached, ok := srv.cache.Get(modelHash)
@@ -108,6 +109,7 @@ func TestMetaobjectRoundTrip(t *testing.T) {
 // A metaobject naming no element, an element no metaclass classifies, or a
 // metaclass other than the element's own is refused with a typed error.
 func TestMalformedMetaobjectsAreRejected(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelHash := mustParse(t, srv, metaobjectWireModel)
 	cached, _ := srv.cache.Get(modelHash)
@@ -165,6 +167,7 @@ package M {
 // An unnamed element's metaobject crosses under a positional id or form @id,
 // which GetElementProperties reads and the service binds back to the element.
 func TestUnnamedMetaobjectCrossesUnderItsElementID(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelHash := mustParse(t, srv, unnamedMetaobjectModel)
 	cached, _ := srv.cache.Get(modelHash)
@@ -230,6 +233,7 @@ func TestUnnamedMetaobjectCrossesUnderItsElementID(t *testing.T) {
 // An element_id two documents both declare identifies neither declaration, so
 // it is refused as ambiguous rather than bound to whichever the index lists first.
 func TestAmbiguousMetaobjectIsRejected(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	resp, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{
 		Documents: inlineDocuments("a.sysml", "package M { part def V; part seatBelt : V; }", "b.sysml", "package M { part def W; part seatBelt : W; }"),
@@ -257,6 +261,7 @@ func TestAmbiguousMetaobjectIsRejected(t *testing.T) {
 // A metaobject sent as a calc argument binds to the element it names, so the
 // calc reads that element's features and finds it identical to the model's own.
 func TestMetaobjectCrossesAsCalcArgument(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 4)
 	modelHash := mustParse(t, srv, metaobjectWireModel)
@@ -292,6 +297,7 @@ func TestMetaobjectCrossesAsCalcArgument(t *testing.T) {
 // Without metaobject_values a metaobject is withheld as an unsupported null
 // naming the element and its metaclass, and one sent is refused UNIMPLEMENTED.
 func TestMetaobjectCapability(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	found := false
 	for _, c := range Capabilities() {

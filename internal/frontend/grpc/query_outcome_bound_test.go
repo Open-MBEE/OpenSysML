@@ -20,6 +20,7 @@ const detailBudget = 4096
 // cut to the spellings nearest the step's argument, with the whole count kept,
 // so the detail fits a status trailer whatever the metamodel's size.
 func TestQueryFailuresBoundTheFrontier(t *testing.T) {
+	t.Parallel()
 	features := make([]queryexec.FeatureRef, 0, 400)
 	for i := 0; i < 400; i++ {
 		features = append(features, queryexec.FeatureRef{Name: fmt.Sprintf("property%03d", i)})
@@ -50,6 +51,7 @@ func TestQueryFailuresBoundTheFrontier(t *testing.T) {
 // failure per failing element; the wire form keeps the first failureLimit
 // with the whole count, and a modelError's findings and path failures alike.
 func TestQueryOutcomeBoundsTheFanOut(t *testing.T) {
+	t.Parallel()
 	failures := make([]queryexec.Failure, 0, 1000)
 	findings := make([]queryexec.Finding, 0, 1000)
 	for i := 0; i < 1000; i++ {
@@ -83,6 +85,7 @@ func TestQueryOutcomeBoundsTheFanOut(t *testing.T) {
 // TestQueryFailuresKeepSameNamedMembers: a member declared under several
 // metaclasses keeps every (name, metaclass) pair the record holds.
 func TestQueryFailuresKeepSameNamedMembers(t *testing.T) {
+	t.Parallel()
 	members := []queryexec.Member{{Name: "engine", Metaclass: "PartUsage"}, {Name: "engine", Metaclass: "PartDefinition"}, {Name: "wheel", Metaclass: "PartUsage"}}
 	for i := 0; i < 20; i++ {
 		members = append(members, queryexec.Member{Name: fmt.Sprintf("other%02d", i), Metaclass: "PartUsage"})
@@ -103,6 +106,7 @@ func TestQueryFailuresKeepSameNamedMembers(t *testing.T) {
 // detail, whose frontier is the whole metamodel's property table, stays within
 // the trailer budget and still names the nearest spelling.
 func TestQueryUnknownPropertyDetailFitsTheTrailer(t *testing.T) {
+	t.Parallel()
 	srv, hash, _ := runQueryOnSource(t, `package Paint { part def Can { attribute color : ScalarValues::String; } }`, &pb.Query{})
 	for _, c := range []struct {
 		request *pb.QueryRequest

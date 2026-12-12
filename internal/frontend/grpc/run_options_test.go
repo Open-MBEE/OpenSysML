@@ -50,6 +50,7 @@ func u64(v uint64) *uint64   { return &v }
 // whose wait ends later has not completed and says so, while one run long
 // enough reports its outputs and the clock it ended at.
 func TestExecuteActionAdvanceRunsForTheDuration(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, timedActionModel)
 
@@ -85,6 +86,7 @@ func TestExecuteActionAdvanceRunsForTheDuration(t *testing.T) {
 
 // A state machine run for a duration takes the transitions due within it.
 func TestExecuteStateAdvanceRunsForTheDuration(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, timedActionModel)
 	for _, tc := range []struct {
@@ -112,6 +114,7 @@ func TestExecuteStateAdvanceRunsForTheDuration(t *testing.T) {
 // -seed and -draws over the wire: the same seed draws the same run, a fixed
 // policy needs none and takes each call's bound.
 func TestExecuteActionSeedAndDrawsResolveTheModelsDraws(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, drawingActionModel)
 	run := func(req *pb.ExecuteActionRequest) *pb.ExecuteActionResponse {
@@ -148,6 +151,7 @@ func TestExecuteActionSeedAndDrawsResolveTheModelsDraws(t *testing.T) {
 // -clock-step over the wire: a wait comes due at the first multiple of the
 // step not before it ends.
 func TestExecuteActionClockStepRoundsTheWaits(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, timedActionModel)
 	resp, err := srv.ExecuteAction(context.Background(), &pb.ExecuteActionRequest{
@@ -167,6 +171,7 @@ func TestExecuteActionClockStepRoundsTheWaits(t *testing.T) {
 // -disable-lint and -enable-lint over the wire: the diagnostics follow the
 // request's selection, the parse's cached default selection untouched.
 func TestGetDiagnosticsSelectsLints(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, `package P {
 	private import ScalarValues::*;
@@ -206,6 +211,7 @@ func TestGetDiagnosticsSelectsLints(t *testing.T) {
 
 // A model parsed from a lineage keeps its lint findings for a later selection.
 func TestGetDiagnosticsSelectsLintsOnALineageModel(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	doc := func(x string) *pb.SourceDocument {
 		return &pb.SourceDocument{Name: "p.sysml", Source: &pb.SourceDocument_Content{Content: "package P { private import ScalarValues::*; attribute x : Real = " + x + "; }"}}
@@ -232,6 +238,7 @@ func TestGetDiagnosticsSelectsLintsOnALineageModel(t *testing.T) {
 
 // -engines -probe over the wire: the built-in engines are listed as without it.
 func TestListEnginesProbeListsTheBuiltInEngines(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	plain, err := srv.ListEngines(context.Background(), &pb.ListEnginesRequest{})
 	if err != nil {
@@ -270,7 +277,7 @@ func TestRunAnalysisToolDryRunPreviewsTheToolCall(t *testing.T) {
 	t.Setenv(analysis.ToolsEnv, tools)
 	t.Setenv(analysis.EnginesEnv, "")
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	model, err := os.ReadFile(filepath.Join(demo, "thermal.sysml"))
 	if err != nil {
 		t.Fatal(err)

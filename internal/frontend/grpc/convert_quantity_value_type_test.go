@@ -40,6 +40,7 @@ package M {
 // A quantity crosses with the quantity value type it is held as and reads back as held,
 // so the sibling type refuses it sent back; one held as no type crosses with none.
 func TestQuantityValueTypeRoundTrip(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelHash := mustParse(t, srv, quantityValueTypeWireModel)
 	cached, _ := srv.cache.Get(modelHash)
@@ -121,6 +122,7 @@ func TestQuantityValueTypeRoundTrip(t *testing.T) {
 // A quantity naming a value type it cannot be held as is refused with a typed
 // error, never read as held as none or as another type.
 func TestQuantityValueTypeIsChecked(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelHash := mustParse(t, srv, quantityValueTypeWireModel)
 	cached, _ := srv.cache.Get(modelHash)
@@ -169,6 +171,7 @@ func TestQuantityValueTypeIsChecked(t *testing.T) {
 // A quantity a document query projects off a feature crosses held as the
 // evaluated feature is, so the sibling type refuses it sent back all the same.
 func TestQuantityValueTypeCrossesFromADocumentQuery(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelHash := mustParse(t, srv, quantityValueTypeWireModel)
 	ctx := context.Background()

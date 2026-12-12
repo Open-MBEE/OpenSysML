@@ -10,6 +10,7 @@ import (
 // TestEvaluateReflectiveDirectionIsTheLibraryLiteral: Feature::direction travels as the
 // FeatureDirectionKind literal of the reflective KerML model; a meta cast's result is a sequence.
 func TestEvaluateReflectiveDirectionIsTheLibraryLiteral(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parseResp, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: `package D { action def A { in x; } }`},

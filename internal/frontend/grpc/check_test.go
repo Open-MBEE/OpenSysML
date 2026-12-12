@@ -41,6 +41,7 @@ const tankModel = `package Plant {
 `
 
 func TestCheckBehaviorWitnessesAViolationAndADivergence(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, tankModel, "check-tank")
@@ -102,6 +103,7 @@ func TestCheckBehaviorWitnessesAViolationAndADivergence(t *testing.T) {
 }
 
 func TestCheckBehaviorBoundsTheSearch(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, tankModel, "check-tank-bounded")
@@ -118,6 +120,7 @@ func TestCheckBehaviorBoundsTheSearch(t *testing.T) {
 }
 
 func TestGRPCRobustnessCheckBehavior(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, tankModel, "check-tank-robust")
@@ -169,6 +172,7 @@ func TestGRPCRobustnessCheckBehavior(t *testing.T) {
 }
 
 func TestCheckBehaviorDefaultsToTheCheckEngine(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, tankModel, "check-tank-default")
@@ -195,6 +199,7 @@ func TestCheckBehaviorDefaultsToTheCheckEngine(t *testing.T) {
 }
 
 func TestCheckBehaviorBindsTheInputs(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, `package Plant {
@@ -228,6 +233,7 @@ func TestCheckBehaviorBindsTheInputs(t *testing.T) {
 }
 
 func TestCheckBudgetFollowsTheSelection(t *testing.T) {
+	t.Parallel()
 	base := analysis.Budget{Depth: 7, Runs: 9}
 	if got := checkBudget(base, analysis.Only(analysis.CheckEngineName), 0, 0); got.Depth != analysis.DefaultCheckDepth || got.Runs != analysis.DefaultCheckStates {
 		t.Errorf("check engine alone: %+v, want its defaults", got)
@@ -244,6 +250,7 @@ func TestCheckBudgetFollowsTheSelection(t *testing.T) {
 }
 
 func TestCheckBehaviorNeedsNoEnginesCapabilityByDefault(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewServiceWithout(t, CapabilityEngines)
 	hash := mustVerifyModel(t, srv, tankModel, "check-tank-no-engines")

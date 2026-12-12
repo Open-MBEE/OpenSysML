@@ -9,6 +9,7 @@ import (
 
 // TestEvaluateViaTriggerReceiverArgument: an `accept … via p` accept's receiverArgument reaches p over Evaluate.
 func TestEvaluateViaTriggerReceiverArgument(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parseResp, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: `package D {

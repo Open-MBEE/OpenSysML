@@ -35,6 +35,7 @@ func parseUnitSystemModel(t *testing.T, srv *Service) string {
 // EvaluateRequest.unit_system reports a computed quantity in the system named and the answer
 // names it; unset, the result is in the unit its operation gives and the answer names none.
 func TestEvaluateUnitSystem(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseUnitSystemModel(t, srv)
 	for _, tc := range []struct{ expression, system, unit string }{
@@ -69,6 +70,7 @@ func reportedUnit(value *pb.Value) string {
 // unit_system on EvaluateCalc, ExecuteAction and RunAnalysis reports what each computes as
 // Evaluate does, and each answer names the system.
 func TestUnitSystemOnCalcActionAndAnalysis(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseUnitSystemModel(t, srv)
 	for _, tc := range []struct{ system, unit string }{
@@ -110,6 +112,7 @@ func TestUnitSystemOnCalcActionAndAnalysis(t *testing.T) {
 // An action output a quantity value type declares reports as a calculation's return of that
 // type does: the type says which of two units of one dimension the unit system means.
 func TestUnitSystemReportsDeclaredActionOutputs(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: `package W {
@@ -181,6 +184,7 @@ func TestUnitSystemReportsDeclaredActionOutputs(t *testing.T) {
 // A declared type that restricts its unit to no kind leaves the kind to the unit the result
 // is in: a joule sum held as a quantity of any unit is still reported as energy.
 func TestUnitSystemKeepsTheUnitsKindUnderAnUnrestrictedType(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: `package G {
@@ -219,6 +223,7 @@ func TestUnitSystemKeepsTheUnitsKindUnderAnUnrestrictedType(t *testing.T) {
 
 // A unit system is how a result is reported, so no value read bare and no verdict depends on it.
 func TestUnitSystemChangesNoVerdict(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseUnitSystemModel(t, srv)
 	for _, system := range []string{"", "si", "us-customary"} {
@@ -238,6 +243,7 @@ func TestUnitSystemChangesNoVerdict(t *testing.T) {
 // TestGRPCRobustnessUnitSystem: a unit system the service does not know is an invalid
 // argument, and a service without the capability refuses the field rather than ignoring it.
 func TestGRPCRobustnessUnitSystem(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseUnitSystemModel(t, srv)
 	for _, name := range []string{"imperial", " ", "SI "} {
@@ -275,6 +281,7 @@ func TestGRPCRobustnessUnitSystem(t *testing.T) {
 // A unit typed by a specialization of a unit definition, or subsetting another unit, is of that
 // definition's kind: a sum in a model's own length unit reports in the system's length unit.
 func TestUnitSystemReportsAUnitOfASpecializedUnitDefinition(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: `package G {

@@ -8,6 +8,7 @@ import (
 // A constructor's arguments value its result's features in the order of the instantiated type's
 // features they redefine (KerML 8.3.4.8.3), a library type's as a workspace type's.
 func TestGetElementPropertiesBindsALibraryConstructorsArguments(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package R {
 		private import ShapeItems::*;
 		private import SI::*;
@@ -43,6 +44,7 @@ func TestGetElementPropertiesBindsALibraryConstructorsArguments(t *testing.T) {
 
 // Arguments outnumbering the public features of the instantiated type have no feature to bind to.
 func TestGetElementPropertiesRefusesUnbindableConstructorArguments(t *testing.T) {
+	t.Parallel()
 	r := parseForElementPropertiesWithErrors(t, `package R {
 		attribute def One { attribute l; attribute w; }
 		attribute c = new One(1, 2, 3, 4, 5, 6, 7, 8);
@@ -55,6 +57,7 @@ func TestGetElementPropertiesRefusesUnbindableConstructorArguments(t *testing.T)
 
 // A named argument names its feature by the whole name, a `::` inside an unrestricted name included.
 func TestGetElementPropertiesBindsAConstructorArgumentNamedWithASeparator(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package R {
 		attribute def Box { attribute 'left::width'; attribute width; }
 		attribute c = new Box('left::width' = 1);

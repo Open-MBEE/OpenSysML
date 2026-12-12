@@ -10,6 +10,7 @@ import (
 // A flow end's owned feature takes the direction of the feature it redefines, so the end's
 // output and input derive (SysML v2 8.3.16.6 FlowUsage sourceOutputFeature, targetInputFeature).
 func TestElementPropertiesDirectAFlowEndsFeature(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
 	part def A { out x : A; in y : A; }
 	part def V { part a : A; part b : A; flow f1 from a.x to b.y; }

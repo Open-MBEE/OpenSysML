@@ -10,6 +10,7 @@ import (
 // TestEvaluateTransitionFeatureKindIsTheLibraryLiteral: TransitionFeatureMembership::kind and
 // TriggerInvocationExpression::kind travel as their SysML literal over Evaluate.
 func TestEvaluateTransitionFeatureKindIsTheLibraryLiteral(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parseResp, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: `package D {

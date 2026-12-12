@@ -10,6 +10,7 @@ import (
 // TestModelKeyHashesTheDelimitedFields pins the key to the SHA-256 of the
 // fields joined with their lengths: a hash a client holds must keep resolving.
 func TestModelKeyHashesTheDelimitedFields(t *testing.T) {
+	t.Parallel()
 	content := strings.Repeat("part def Vehicle;\n", 1000)
 	fields := []string{"model.sysml", "sysml", content, ""}
 

@@ -15,6 +15,7 @@ const stringShadowModel = `package Demo {
 // A bare name that shadows a Boolean built-in projects and filters as the
 // feature's own text; the explicit "@" spelling keeps the built-in's type.
 func TestQueryFiltersAndProjectsAStringShadowingIsActive(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, stringShadowModel, &pb.Query{
 		Scope:  []string{"Demo::a"},
 		Select: []string{QueryPropIsActive},

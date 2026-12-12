@@ -10,6 +10,7 @@ import (
 
 // The service reports the lints on by default and no opt-in one.
 func TestParseFileLeavesOptInLintsOut(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: `package P {

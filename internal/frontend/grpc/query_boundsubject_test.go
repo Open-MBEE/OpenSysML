@@ -23,6 +23,7 @@ func boundSubjectModel(t *testing.T) string {
 // TestQueryBoundSubjectNamesTheBoundDeclaration pins the bound FQN on each
 // case row, and absence on the unbound case — never the subject parameter.
 func TestQueryBoundSubjectNamesTheBoundDeclaration(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, boundSubjectModel(t), &pb.Query{
 		Select: []string{QueryPropID, QueryPropBoundSubject},
 	})
@@ -81,6 +82,7 @@ func projectedBoundSubjects(t *testing.T, model string) map[string]string {
 
 // A binding on a second general is found when the first is unbound.
 func TestQueryBoundSubjectReadsEveryGeneral(t *testing.T) {
+	t.Parallel()
 	got := projectedBoundSubjects(t, boundSubjectRedefinitionModel)
 	if value := got["Verification::twoGenerals"]; value != "Structure::boilerAsMaintained" {
 		t.Errorf("twoGenerals boundSubject = %q, want Structure::boilerAsMaintained", value)
@@ -89,6 +91,7 @@ func TestQueryBoundSubjectReadsEveryGeneral(t *testing.T) {
 
 // An explicit binding naming no declaration is absent, not an older binding.
 func TestQueryBoundSubjectStopsAtAConstructor(t *testing.T) {
+	t.Parallel()
 	got := projectedBoundSubjects(t, boundSubjectRedefinitionModel)
 	if value, present := got["Verification::constructed"]; present {
 		t.Errorf("constructed boundSubject = %q, want absence", value)
@@ -98,6 +101,7 @@ func TestQueryBoundSubjectStopsAtAConstructor(t *testing.T) {
 // TestQueryBoundSubjectSelectsCasesByTheirBinding pins an equality on the
 // bound FQN selecting only the case bound to that declaration.
 func TestQueryBoundSubjectSelectsCasesByTheirBinding(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, boundSubjectModel(t), &pb.Query{
 		Where:  primitive(QueryPropBoundSubject, opEqual, false, "Structure::spareBoiler"),
 		Select: []string{QueryPropID},
@@ -114,6 +118,7 @@ func TestQueryBoundSubjectSelectsCasesByTheirBinding(t *testing.T) {
 // TestQueryOSLCBoundSubject verifies the OpenSysML-namespace spelling works in
 // OSLC query text, as the other derived properties do.
 func TestQueryOSLCBoundSubject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: boundSubjectModel(t)},
@@ -136,6 +141,7 @@ func TestQueryOSLCBoundSubject(t *testing.T) {
 // TestQueryStillRefusesAPropertyNextToBoundSubject verifies the addition leaves
 // every other undeclared name an unknown property.
 func TestQueryStillRefusesAPropertyNextToBoundSubject(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"boundsubject", "bound_subject", "subjectFQN"} {
 		_, err := runQuery(t, &pb.Query{Select: []string{name}})
 		assertQueryError(t, err, QueryErrUnknownProperty)

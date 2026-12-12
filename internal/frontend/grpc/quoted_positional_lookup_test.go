@@ -38,6 +38,7 @@ func evaluateSubject(t *testing.T, srv *Service, hash, subject string) *pb.Evalu
 // A positional id resolves in the notation-legal spelling of its owner ('HL Requirements'::@2)
 // as it does in the recorded one, for an Evaluate subject and an ElementProperties element.
 func TestQuotedPositionalIDResolves(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, quotedPositionalModel)
 	r := &elementPropertiesReader{t: t, srv: srv, hash: hash}
@@ -62,6 +63,7 @@ func TestQuotedPositionalIDResolves(t *testing.T) {
 // Only owner names are unquoted: a member named '@1' stays apart from the unnamed member
 // at that position, and an owner whose name needs escapes or holds `::` is still found.
 func TestQuotedPositionalIDKeepsNamedMembersApart(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, quotedPositionalOwnersModel)
 	for id, want := range map[string]string{
@@ -94,6 +96,7 @@ func TestQuotedPositionalIDKeepsNamedMembersApart(t *testing.T) {
 // A member declared '@1' answers to @1 before the unnamed member at that position, however
 // the owner is spelled.
 func TestQuotedPositionalIDReadsADeclaredNameFirst(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, "package 'Named Like' { part '@1' { attribute mass = 3; } part { attribute mass = 4; } }")
 	for _, id := range []string{"Named Like::@1", "'Named Like'::@1", "'Named Like'::'@1'"} {
@@ -135,6 +138,7 @@ package Q {
 // A read that states an element id takes it exactly as reported. The quoted spelling of an
 // owner is refused there, and the refusal names the id the element is reported under.
 func TestQuotedPositionalIDReadAsAnElementIDNamesTheRecordedSpelling(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, quotedPositionalQueryModel)

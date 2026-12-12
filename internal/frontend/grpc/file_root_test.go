@@ -14,6 +14,7 @@ import (
 // relative or an absolute path, and refuses one elsewhere: by an absolute path, by
 // "..", or through a symbolic link that leads out.
 func TestConfinedServiceReadsNamedFilesOnlyUnderItsRoot(t *testing.T) {
+	t.Parallel()
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +40,7 @@ func TestConfinedServiceReadsNamedFilesOnlyUnderItsRoot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	ctx := context.Background()
 
 	for _, path := range []string{inside, "inside.sysml"} {
@@ -75,6 +76,7 @@ func TestConfinedServiceReadsNamedFilesOnlyUnderItsRoot(t *testing.T) {
 // Without a root the service reads any path it can, as the private child a client
 // starts for itself must.
 func TestUnconfinedServiceReadsAnyNamedFile(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "model.sysml")
 	if err := os.WriteFile(path, []byte("package P;"), 0o600); err != nil {
 		t.Fatal(err)
@@ -88,6 +90,7 @@ func TestUnconfinedServiceReadsAnyNamedFile(t *testing.T) {
 // A root is a directory that is there: a missing one, a regular file and an empty
 // name are each refused when the service starts, not served unconfined.
 func TestConfiningToWhatIsNotADirectoryIsAConfigurationError(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "model.sysml")
 	if err := os.WriteFile(file, []byte("package P;"), 0o600); err != nil {
 		t.Fatal(err)
@@ -107,6 +110,7 @@ func TestConfiningToWhatIsNotADirectoryIsAConfigurationError(t *testing.T) {
 // A confined service reads the file the system would for the name: one whose name
 // starts with a space, and the sibling of a link's target for a ".." after the link.
 func TestConfinedServiceReadsTheFileTheNameResolvesTo(t *testing.T) {
+	t.Parallel()
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -134,7 +138,7 @@ func TestConfinedServiceReadsTheFileTheNameResolvesTo(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	for name, want := range names {
 		if data, err := srv.readNamedFile(name); err != nil || string(data) != want {
 			t.Errorf("readNamedFile(%q) = %q, %v; want %q", name, data, err, want)
@@ -144,6 +148,7 @@ func TestConfinedServiceReadsTheFileTheNameResolvesTo(t *testing.T) {
 
 // A link put where a checked file was does not lead the read out of the root.
 func TestConfinedReadGoesThroughTheRoot(t *testing.T) {
+	t.Parallel()
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -168,6 +173,7 @@ func TestConfinedReadGoesThroughTheRoot(t *testing.T) {
 // A name that leaves the root on its way to a file under it is refused as a missing
 // file is, so the answer does not tell which paths outside the root lead into it.
 func TestConfinedServiceRefusesAWayIntoTheRootFromOutside(t *testing.T) {
+	t.Parallel()
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -194,7 +200,7 @@ func TestConfinedServiceRefusesAWayIntoTheRootFromOutside(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	sep := string(filepath.Separator)
 	missing := connect.CodeOf(srv.readNamedFileError(filepath.Join(outside, "absent.sysml")))
 	for _, name := range []string{
@@ -214,6 +220,7 @@ func TestConfinedServiceRefusesAWayIntoTheRootFromOutside(t *testing.T) {
 // The root is the same directory by the name it was given and by the one that
 // resolves to, and a link inside it may name its target by either.
 func TestConfinedServiceReadsUnderEitherNameOfItsRoot(t *testing.T) {
+	t.Parallel()
 	physical, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -238,7 +245,7 @@ func TestConfinedServiceReadsUnderEitherNameOfItsRoot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	for _, name := range []string{
 		filepath.Join(given, "inside.sysml"), filepath.Join(physical, "inside.sysml"),
 		"by-given.sysml", "by-physical.sysml", "relative.sysml",
@@ -252,6 +259,7 @@ func TestConfinedServiceReadsUnderEitherNameOfItsRoot(t *testing.T) {
 // An absolute name is under the root however its separators are doubled, as it is
 // for the system.
 func TestConfinedServiceReadsAnAbsoluteNameWithRepeatedSeparators(t *testing.T) {
+	t.Parallel()
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -263,7 +271,7 @@ func TestConfinedServiceReadsAnAbsoluteNameWithRepeatedSeparators(t *testing.T) 
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	sep := string(filepath.Separator)
 	parent, base := filepath.Split(root)
 	for _, name := range []string{
@@ -280,6 +288,7 @@ func TestConfinedServiceReadsAnAbsoluteNameWithRepeatedSeparators(t *testing.T) 
 // A name that goes through a file as if it were a directory names nothing, as for the
 // system, whatever follows the file.
 func TestConfinedServiceRefusesANameThroughAFile(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	for _, name := range []string{"inside.sysml", "beside.sysml"} {
 		if err := os.WriteFile(filepath.Join(root, name), []byte("package P;"), 0o600); err != nil {
@@ -291,7 +300,7 @@ func TestConfinedServiceRefusesANameThroughAFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	sep := string(filepath.Separator)
 	names := []string{
 		"inside.sysml" + sep,
@@ -315,6 +324,7 @@ func TestConfinedServiceRefusesANameThroughAFile(t *testing.T) {
 // When the name the root was configured by is made to lead elsewhere, a request by
 // that name is refused rather than answered with a file the name no longer reaches.
 func TestConfinedServiceRefusesTheGivenNameOnceItLeadsElsewhere(t *testing.T) {
+	t.Parallel()
 	physical, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -335,7 +345,7 @@ func TestConfinedServiceRefusesTheGivenNameOnceItLeadsElsewhere(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	name := filepath.Join(given, "m.sysml")
 	if data, err := srv.readNamedFile(name); err != nil || string(data) != "package Old;" {
 		t.Fatalf("readNamedFile(%q) = %q, %v", name, data, err)

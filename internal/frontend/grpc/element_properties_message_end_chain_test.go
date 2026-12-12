@@ -5,6 +5,7 @@ import "testing"
 // A message end's chain resolves where the message is written: a sibling named as a feature
 // the message inherits (Actions::Action::loops) is the sibling (SysML.xtext MessageEventMember).
 func TestElementPropertiesChainAMessageEndThroughAShadowingSibling(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
 	item def M;
 	part def L;

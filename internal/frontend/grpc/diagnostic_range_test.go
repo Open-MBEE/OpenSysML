@@ -37,6 +37,7 @@ type wantRange struct {
 // character, never after the whitespace following it. Each start is the
 // line:column the pinned pilot validator reports for the same finding.
 func TestDiagnosticRangesEndAtTheirSubject(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		model string

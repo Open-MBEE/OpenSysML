@@ -40,6 +40,7 @@ const definitionOwnedCaseModel = `package Cost {
 // TestRunAnalysisRunsADefinitionOwnedCaseOnTheSubjectGiven verifies the object
 // given to a case a definition owns is the object it runs as a feature of.
 func TestRunAnalysisRunsADefinitionOwnedCaseOnTheSubjectGiven(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, definitionOwnedCaseModel, "definition-owned-run")
 
@@ -65,6 +66,7 @@ func TestRunAnalysisRunsADefinitionOwnedCaseOnTheSubjectGiven(t *testing.T) {
 // TestValidateInstanceRunsADefinitionOwnedCaseOnTheObject verifies the cases
 // verifying a requirement a validated object satisfies run on that object.
 func TestValidateInstanceRunsADefinitionOwnedCaseOnTheObject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, definitionOwnedCaseModel, "definition-owned-validate")
 
@@ -117,6 +119,7 @@ func TestValidateInstanceRunsADefinitionOwnedCaseOnTheObject(t *testing.T) {
 // the definition held, every surface sweeping the case reports it inconclusive
 // and asking for an object, as the definition's satisfy does, not an error.
 func TestDefinitionOwnedCaseWithNoObjectNeedsOne(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, statedSatisfyModel+`
 package CasePkg {
@@ -230,6 +233,7 @@ const repeatedObjectsModel = `package Cost {
 // VerifyRequirement about the holder and VerifySatisfaction run a case a definition
 // owns once on each object a multiplicity repeats, each verdict naming its own object.
 func TestVerifyRunsADefinitionOwnedCaseOnEveryRepeatedObject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, repeatedObjectsModel, "definition-owned-repeated")
 	ctx := context.Background()

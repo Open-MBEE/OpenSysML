@@ -8,6 +8,7 @@ import (
 // TestGetElementPropertiesReadsInheritedFeaturesThroughALibraryType covers the
 // features a workspace attribute inherits through a standard-library type.
 func TestGetElementPropertiesReadsInheritedFeaturesThroughALibraryType(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
 		private import ScalarValues::*;
 		item def Ping { attribute seq : Integer; }

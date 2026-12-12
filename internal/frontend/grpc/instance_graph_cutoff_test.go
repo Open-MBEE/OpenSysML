@@ -59,6 +59,7 @@ func danglingIDs(resp *pb.InstantiateResponse) map[int64]bool {
 
 // A whole graph carries no cutoff warning and names no id it does not hold.
 func TestInstantiate_WholeGraphHasNoCutoffWarning(t *testing.T) {
+	t.Parallel()
 	resp := instantiate(t, `package Demo {
   part def Leaf { attribute v = 1; }
   part def Top { part a : Leaf; part b : Leaf; }
@@ -74,6 +75,7 @@ func TestInstantiate_WholeGraphHasNoCutoffWarning(t *testing.T) {
 // A recursive type stops the graph where the type recurs: the feature value
 // keeps the child's id, and a warning names the reference and the reason.
 func TestInstantiate_RecursiveTypeStopIsReported(t *testing.T) {
+	t.Parallel()
 	resp := instantiate(t, `package Demo {
   part def Node {
     attribute v = 1;
@@ -94,6 +96,7 @@ func TestInstantiate_RecursiveTypeStopIsReported(t *testing.T) {
 // The depth bound leaves what the deepest expanded objects hold unexpanded,
 // and a warning names those references.
 func TestInstantiate_DepthBoundIsReported(t *testing.T) {
+	t.Parallel()
 	var b strings.Builder
 	b.WriteString("package Demo {\n  part def L10 { attribute v = 1; }\n")
 	for i := 9; i >= 0; i-- {
@@ -121,6 +124,7 @@ func TestInstantiate_DepthBoundIsReported(t *testing.T) {
 // The object bound cuts a large graph short, and a warning names the bound,
 // how many held objects were left out and the first references to them.
 func TestInstantiate_ObjectBoundIsReported(t *testing.T) {
+	t.Parallel()
 	resp := instantiate(t, `package Demo {
   part def Leaf { attribute v = 1.0; }
   part def Mid { part leaves : Leaf[40]; }
@@ -146,6 +150,7 @@ func TestInstantiate_ObjectBoundIsReported(t *testing.T) {
 // Naming what the depth bound left out makes none of it: a collection held
 // lazily below the bound stays unmade, so the population is not spent on it.
 func TestInstantiate_DepthBoundWarningMakesNoObject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: `package Demo {
@@ -182,6 +187,7 @@ func TestInstantiate_DepthBoundWarningMakesNoObject(t *testing.T) {
 
 // A service without the capability says nothing of a cut, as one predating it.
 func TestInstantiate_CutoffWarningsFollowTheirCapability(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityGraphCutoffWarnings)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: `package Demo {

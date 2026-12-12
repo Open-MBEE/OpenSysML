@@ -8,6 +8,7 @@ import (
 // A transition target qualified with `::` names the state itself; only a `.` chains
 // (SysML.xtext TransitionSuccession).
 func TestElementPropertiesReadAQualifiedTransitionTarget(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     state def S {
         state a;

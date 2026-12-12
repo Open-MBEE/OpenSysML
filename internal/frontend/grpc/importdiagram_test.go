@@ -90,6 +90,7 @@ func hasDiagramEdit(edits []*pb.DiagramEdit, kind, target string) bool {
 }
 
 func TestImportDiagramOfAnUntouchedExportChangesNothing(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, diagramModel)
 	exported := exportDiagram(t, srv, hash, diagramView)
@@ -109,6 +110,7 @@ func TestImportDiagramOfAnUntouchedExportChangesNothing(t *testing.T) {
 }
 
 func TestImportDiagramDryRunReportsTheEditsAndCachesNothing(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, diagramModel)
 	moved := moveDiagramCell(t, exportDiagram(t, srv, hash, diagramView), "Plant::Loop::pump")
@@ -140,6 +142,7 @@ func TestImportDiagramDryRunReportsTheEditsAndCachesNothing(t *testing.T) {
 }
 
 func TestImportDiagramWritesTheLayoutIntoTheModel(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, diagramModel)
 	moved := moveDiagramCell(t, exportDiagram(t, srv, hash, diagramView), "Plant::Loop::pump")
@@ -165,6 +168,7 @@ func TestImportDiagramWritesTheLayoutIntoTheModel(t *testing.T) {
 }
 
 func TestImportDiagramInlineWritesBesideTheElement(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, diagramModel)
 	moved := moveDiagramCell(t, exportDiagram(t, srv, hash, diagramView), "Plant::Loop::pump")
@@ -179,6 +183,7 @@ func TestImportDiagramInlineWritesBesideTheElement(t *testing.T) {
 }
 
 func TestImportDiagramRenamesARetypedElement(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, diagramModel)
 	renamed := relabelDiagramCell(t, exportDiagram(t, srv, hash, diagramView), "Plant::Loop::pump", "pump", "feedPump")
@@ -202,6 +207,7 @@ func TestImportDiagramRenamesARetypedElement(t *testing.T) {
 
 // A name the model already uses is a notice, and holds back none of the other edits.
 func TestImportDiagramReportsARefusedRenameAsANotice(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, diagramModel)
 	exported := exportDiagram(t, srv, hash, diagramView)
@@ -222,6 +228,7 @@ func TestImportDiagramReportsARefusedRenameAsANotice(t *testing.T) {
 }
 
 func TestImportDiagramEditsTheDocumentDeclaringTheView(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: []*pb.SourceDocument{
 		{Name: "plant.sysml", Source: &pb.SourceDocument_Content{Content: diagramPlant}},
@@ -263,6 +270,7 @@ func TestImportDiagramEditsTheDocumentDeclaringTheView(t *testing.T) {
 }
 
 func TestImportDiagramReportsWhatItLeavesAlone(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, diagramModel)
 	exported := exportDiagram(t, srv, hash, diagramView)
@@ -283,6 +291,7 @@ func TestImportDiagramReportsWhatItLeavesAlone(t *testing.T) {
 }
 
 func TestGRPCRobustnessImportDiagram(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, diagramModel)
 	exported := exportDiagram(t, srv, hash, diagramView)
@@ -332,6 +341,7 @@ func TestGRPCRobustnessImportDiagram(t *testing.T) {
 // A moved file imported a second time finds its move made: the bend the router now gives an
 // edge no Route steers is not the file's to clear.
 func TestImportDiagramOfTheSameMovedFileTwiceChangesNothingMore(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, diagramModel)
 	moved := moveDiagramCell(t, exportDiagram(t, srv, hash, diagramView), "Plant::Loop::tank")
@@ -351,6 +361,7 @@ func TestImportDiagramOfTheSameMovedFileTwiceChangesNothingMore(t *testing.T) {
 // A view holding the negative height the v1 migrator writes exports and imports again: the cell
 // keeps its extent and an edit to another element gets in.
 func TestImportDiagramOfAMigratedNegativeHeightTakesAnotherEdit(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	migrated := strings.Replace(diagramModel, "expose Plant::Loop;", "expose Plant::Loop;\n\t\tmetadata DiagramLayout::Layout about Plant::Loop::pump { x = 40; y = 120; width = 80; height = -40; }\n\t\tmetadata DiagramLayout::Layout about Plant::Loop::tank { x = 240; y = 80; width = 80; height = 40; }", 1)
 	hash := mustParse(t, srv, migrated)
@@ -385,6 +396,7 @@ func diagramCellBox(t *testing.T, document, fqn string) [4]float64 {
 // Moving one node of a container the model does not place pins the container and the sibling
 // where the export drew them, so the sibling keeps the place the user saw.
 func TestImportDiagramPinsASiblingWhereTheExportDrewIt(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	placed := strings.Replace(diagramModel, "expose Plant::Loop;", "expose Plant::Loop;\n\t\tmetadata DiagramLayout::Layout about Plant::Loop::pump { x = 40; y = 120; width = 80; height = 40; }\n\t\tmetadata DiagramLayout::Layout about Plant::Loop::tank { x = 240; y = 80; width = 80; height = 40; }", 1)
 	hash := mustParse(t, srv, placed)
