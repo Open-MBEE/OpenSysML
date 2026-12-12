@@ -1,6 +1,8 @@
 package runtime
 
 import (
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -278,5 +280,46 @@ func TestConditionsOfRedefinedAssertedConstraint(t *testing.T) {
 	shadowed := requirementNamed(t, scope, "S")
 	if got, want := labelsOf(ctx.ConditionsOf(shadowed, shadowed.OwnerScope)), "required level > 10"; got != want {
 		t.Errorf("shadowed assertion states [%s], want [%s]", got, want)
+	}
+}
+
+// `not` over an asserted constraint, named or not, denies what its body requires: an assumption
+// binds no result, so one reading false leaves the negation false while the required condition holds.
+func TestNegatedAssertedConstraintIgnoresItsAssumptions(t *testing.T) {
+	bodies := map[string]string{
+		"AssumptionFails":      "attribute level = 50; assert not constraint %s { assume constraint { level > 100 } level > 10 }",
+		"RequiredFails":        "attribute level = 5; assert not constraint %s { assume constraint { level > 100 } level > 10 }",
+		"BothHold":             "attribute level = 500; assert not constraint %s { assume constraint { level > 100 } level > 10 }",
+		"OnlyAssumes":          "attribute level = 50; assert not constraint %s { assume constraint { level > 100 } } level > 10",
+		"StepsAssumptionFails": "attribute level = 50; assert not constraint %s { attribute x = 0; assign x := level; assume constraint { x > 100 } x > 10 }",
+		"StepsRequiredFails":   "attribute level = 5; assert not constraint %s { attribute x = 0; assign x := level; assume constraint { x > 100 } x > 10 }",
+	}
+	holds := map[string]bool{"RequiredFails": true, "OnlyAssumes": true, "StepsRequiredFails": true}
+	for _, name := range []string{"", "c"} {
+		var model strings.Builder
+		model.WriteString("package test {\n")
+		for def, body := range bodies {
+			fmt.Fprintf(&model, "constraint def %s { "+body+" }\n", def, name)
+		}
+		fmt.Fprintf(&model, "requirement def R { attribute level = 50; require constraint { assert not constraint %s { assume constraint { level > 100 } level > 10 } } }\n}\n", name)
+		ctx, scope := conditionFixture(t, model.String())
+		sym := requirementNamed(t, scope, "AssumptionFails")
+		if got, want := labelsOf(ctx.ConditionsOf(sym, sym.OwnerScope)), "required not (level > 10)"; got != want {
+			t.Errorf("constraint %q: conditions are [%s], want [%s]", name, got, want)
+		}
+		req := requirementNamed(t, scope, "R")
+		if satisfied, err := ctx.EvaluateRequirement(req, req.OwnerScope); err == nil || satisfied {
+			t.Errorf("constraint %q: requirement R is satisfied=%v, err=%v; want it violated", name, satisfied, err)
+		}
+		for def := range bodies {
+			sym := requirementNamed(t, scope, def)
+			got, err := ctx.EvaluateConstraint(sym, sym.OwnerScope)
+			var violation *ViolationError
+			if err != nil && !errors.As(err, &violation) {
+				t.Errorf("constraint %q in %s: %v", name, def, err)
+			} else if got != holds[def] {
+				t.Errorf("constraint %q in %s: holds=%v, want %v", name, def, got, holds[def])
+			}
+		}
 	}
 }
