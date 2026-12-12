@@ -495,6 +495,8 @@ func (g *StateGraph) TransitionsOf(ref program.VertexRef) []*Transition {
 			return g.state(ref.State()).transitions
 		case program.VertexPseudostate:
 			return g.pseudo(ref.Pseudo()).transitions
+		case program.VertexTerminate:
+			return g.terminate(g.terminateAt(int(ref.Terminate()) - 1)).transitions
 		}
 		return nil
 	}

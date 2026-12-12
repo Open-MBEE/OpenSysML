@@ -299,10 +299,11 @@ type machinePseudo struct {
 
 // machineTerminate is what a sealed machine records of one terminate action.
 type machineTerminate struct {
-	usage      *ast.Usage
-	owner      program.StateID
-	behavior   *StateBehavior
-	completion program.StateID
+	usage       *ast.Usage
+	owner       program.StateID
+	behavior    *StateBehavior
+	completion  program.StateID
+	transitions []*Transition
 }
 
 // seal files the draft's tables by the ids the graph assigned, after which the graph
@@ -363,9 +364,10 @@ func (g *StateGraph) seal() {
 	g.terminates = make([]machineTerminate, len(d.Terminates))
 	for i, usage := range d.Terminates {
 		rec := machineTerminate{
-			usage:      usage,
-			owner:      g.StateIDOf(d.TerminateOwner[usage]),
-			completion: g.StateIDOf(d.TerminateCompletion[usage]),
+			usage:       usage,
+			owner:       g.StateIDOf(d.TerminateOwner[usage]),
+			completion:  g.StateIDOf(d.TerminateCompletion[usage]),
+			transitions: d.Transitions[usage],
 		}
 		if behavior, named := d.TerminateBehaviors[usage]; named {
 			rec.behavior = &behavior
@@ -646,7 +648,7 @@ func (g *StateGraph) terminateCompletion(usage *ast.Usage) *ast.StateNode {
 	return g.StateOf(g.terminate(usage).completion)
 }
 
-// transitionsFrom are the transitions leaving a state or pseudostate, in declaration order.
+// transitionsFrom are the transitions leaving a vertex, in declaration order.
 func (g *StateGraph) transitionsFrom(source ast.Node) []*Transition {
 	if g.draft != nil {
 		return g.draft.Transitions[source]
@@ -656,6 +658,8 @@ func (g *StateGraph) transitionsFrom(source ast.Node) []*Transition {
 		return g.state(g.StateIDOf(source)).transitions
 	case *ast.PseudostateNode:
 		return g.pseudo(g.PseudoIDOf(source)).transitions
+	case *ast.Usage:
+		return g.terminate(source).transitions
 	}
 	return nil
 }

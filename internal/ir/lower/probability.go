@@ -664,13 +664,19 @@ func (g *StateGraph) transitionSources() []ast.Node {
 	for _, state := range g.statesInOrder() {
 		add(state)
 	}
-	if g.draft == nil {
-		return sources
-	}
+	// What is left are the terminate actions a transition leaves.
 	var rest []ast.Node
-	for node := range g.draft.Transitions {
-		if !seen[node] {
-			rest = append(rest, node)
+	if g.draft != nil {
+		for node := range g.draft.Transitions {
+			if !seen[node] {
+				rest = append(rest, node)
+			}
+		}
+	} else {
+		for _, usage := range g.terminateDecls() {
+			if len(g.transitionsFrom(usage)) > 0 {
+				rest = append(rest, usage)
+			}
 		}
 	}
 	slices.SortFunc(rest, func(a, b ast.Node) int {
