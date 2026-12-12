@@ -88,7 +88,7 @@ func TestConventionalName(t *testing.T) {
 		{"type", true, source.KindSysML, "Type"},
 		{"type", true, source.KindKerML, ""},
 		{"part", true, source.KindKerML, "Part"},
-		{"type", true, source.KindUnknown, ""},
+		{"type", true, source.KindUnknown, "Type"},
 		{"part", true, source.KindUnknown, ""},
 		{"Car", false, source.KindSysML, "car"},
 		{"car", false, source.KindSysML, ""},

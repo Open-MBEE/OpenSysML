@@ -53,7 +53,7 @@ func (s *Server) quickFixes(name string, doc *model.Document, want source.Span) 
 		}
 		reported := protocolDiagnostic(pos, diag)
 		if diag.Code == passes.CodeNamingConvention {
-			if action, ok := s.conventionRename(name, reported); ok {
+			if action, ok := s.conventionRename(name, doc.Kind(), reported); ok {
 				out = append(out, action)
 			}
 		}
@@ -75,14 +75,13 @@ func (s *Server) quickFixes(name string, doc *model.Document, want source.Span) 
 
 // conventionRename is the fix of a naming-convention finding: the workspace-wide
 // rename to the conventional spelling, none when it is refused, as by a taken name.
-func (s *Server) conventionRename(name string, reported protocol.Diagnostic) (protocol.CodeAction, bool) {
+func (s *Server) conventionRename(name string, kind source.Kind, reported protocol.Diagnostic) (protocol.CodeAction, bool) {
 	target, _, err := s.renameTargetAt(name, reported.Range.Start)
 	if err != nil {
 		return protocol.CodeAction{}, false
 	}
 	// The finding has judged which convention the declaration is held to, and
 	// a name is against one only: its initial is in the other's case.
-	kind := source.KindOf(name)
 	newName, ok := passes.ConventionalName(target.name, true, kind)
 	if !ok {
 		newName, ok = passes.ConventionalName(target.name, false, kind)

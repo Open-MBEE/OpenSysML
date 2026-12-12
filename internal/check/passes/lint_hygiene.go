@@ -163,6 +163,10 @@ func declarationWord(definition bool) string {
 // ConventionalName respells name with a definition's upper-case initial or a usage's lower-case one; false when it follows
 // that, needs quotes in its language, is a usage's all in capitals or would be respelled as a keyword of either language.
 func ConventionalName(name string, definition bool, kind source.Kind) (string, bool) {
+	// A buffer with no model extension is read as SysML, as the parser reads it.
+	if kind == source.KindUnknown {
+		kind = source.KindSysML
+	}
 	if !source.IsIdentifier(name) || source.IsKeywordIn(name, kind) {
 		return "", false
 	}
