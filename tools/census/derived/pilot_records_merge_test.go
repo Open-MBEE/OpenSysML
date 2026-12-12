@@ -326,3 +326,69 @@ func TestAColumnMergesWithAReexportOverAnEditedInput(t *testing.T) {
 		t.Errorf("the merged pilot column does not reproduce: %v", err)
 	}
 }
+
+// A line both exports wrote alike beside lines they wrote apart is in both digests, so the XOR drops
+// it where the records keep it once: the merged column fails closed and is re-exported.
+func TestALineBothExportsWroteBesideTheirOwnFailsTheMergedDigest(t *testing.T) {
+	shared := RuleCounts{Pilot: Counts{Carriers: 3, Value: 3}}
+	opts := pilotBranches(t, map[string]func(map[string]RuleCounts){
+		"ours": func(rules map[string]RuleCounts) {
+			rules["Added::both"], rules["Added::ours"] = shared, RuleCounts{Pilot: Counts{Carriers: 2, Value: 2}}
+		},
+		"theirs": func(rules map[string]RuleCounts) {
+			rules["Added::both"], rules["Added::theirs"] = shared, RuleCounts{Pilot: Counts{Carriers: 7, Empty: 7}}
+		},
+	})
+	mustStubGit(t, opts, "config", "merge.opensysml-cells.driver", "'"+mergeDriver(t)+"' %O %A %B %P")
+	mustStubGit(t, opts, "merge", "--no-edit", "theirs")
+	if err := checkRecorded(t, opts); err == nil || !strings.Contains(err.Error(), "pilotRecords") {
+		t.Errorf("a digest that drops a line the records keep reproduces: %v", err)
+	}
+}
+
+// A branch cut before the scheme shares an ancestor that states the former one, so the digest of a
+// root it re-exported conflicts with develop's restated one however the branch states its own. Where
+// develop did not move that column the branch's baseline, restated, is the merged one.
+func TestABranchCutBeforeTheSchemeKeepsItsRestatedDigest(t *testing.T) {
+	opts := recordStub(t)
+	exported(t, opts, func(rules map[string]RuleCounts) {
+		rules["Recorded::first"] = RuleCounts{Pilot: Counts{Carriers: 4, Value: 4}}
+	})
+	formerly(t, opts)
+	if err := writeFile(filepath.Join(opts.repo, ".gitattributes"), CommittedBaseline+" merge=opensysml-cells\n"+CommittedRecords+" merge=opensysml-cells\n"); err != nil {
+		t.Fatal(err)
+	}
+	mustStubGit(t, opts, "init", "-q", "-b", "base")
+	mustStubGit(t, opts, "add", "-A")
+	mustStubGit(t, opts, "commit", "-q", "-m", "base")
+	restated := opts
+	restated.restate = true
+
+	mustStubGit(t, opts, "checkout", "-q", "-b", "develop", "base")
+	if err := run(restated); err != nil {
+		t.Fatal(err)
+	}
+	mustStubGit(t, opts, "commit", "-q", "-a", "-m", "the scheme")
+
+	mustStubGit(t, opts, "checkout", "-q", "-b", "ours", "base")
+	exported(t, opts, func(rules map[string]RuleCounts) {
+		rules["Added::ours"] = RuleCounts{Pilot: Counts{Carriers: 3, Value: 3}}
+	})
+	formerly(t, opts)
+	mustStubGit(t, opts, "commit", "-q", "-a", "-m", "a re-export before the scheme")
+	if err := run(restated); err != nil {
+		t.Fatal(err)
+	}
+	mustStubGit(t, opts, "commit", "-q", "-a", "-m", "restated")
+
+	mustStubGit(t, opts, "config", "merge.opensysml-cells.driver", "'"+mergeDriver(t)+"' %O %A %B %P")
+	if out, err := stubGit(opts, "merge", "--no-edit", "develop"); err == nil || !strings.Contains(out, CommittedBaseline) {
+		t.Fatalf("want the digests of the two restatements left in conflict, got %v:\n%s", err, out)
+	}
+	mustStubGit(t, opts, "checkout", "--ours", CommittedBaseline)
+	mustStubGit(t, opts, "add", CommittedBaseline)
+	mustStubGit(t, opts, "commit", "-q", "--no-edit")
+	if err := checkRecorded(t, opts); err != nil {
+		t.Errorf("the branch's restated baseline does not reproduce after the merge: %v", err)
+	}
+}

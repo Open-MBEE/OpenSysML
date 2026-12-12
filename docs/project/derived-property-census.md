@@ -121,8 +121,9 @@ states the column two branches wrote apart as base ^ ours ^ theirs with no acces
 two pull requests that each add rules to a root, or move different rules' pilot counts, merge and
 `-check -recorded-pilot` reproduces the result with no re-record. The merged digest reproduces only
 when every line of the merged column is a line one side's export wrote: where both branches moved
-one pilot cell (the merge sums the movements, which no export measured), or an edit moved a cell or
-a total, `-check -recorded-pilot` and `-update -recorded-pilot` refuse the column and `-update`
+one pilot cell (the merge sums the movements, which no export measured), or wrote one line alike
+beside lines they wrote apart (both digests hold it and the XOR drops it), or an edit moved a cell
+or a total, `-check -recorded-pilot` and `-update -recorded-pilot` refuse the column and `-update`
 with the exporter re-records it.
 
 The digest pins the lines, not the files they were exported over; those are held by
@@ -133,8 +134,13 @@ nightly `-check -require-exporter`, not by the pull request's check.
 A baseline recorded before this scheme states `sha256:` digests, one hash over the whole column,
 which no merge restates. `go run -C tools ./cmd/derived-census -restate` rewrites them in place
 without the pilot, each only once the recorded column verifies the digest it replaces and the
-recorded inputs are the checkout's; a branch cut before the scheme runs it once, before merging
-`develop`, and `-check` and `-update -recorded-pilot` refuse an unrestated baseline by naming it.
+recorded inputs are the checkout's, and `-check` and `-update -recorded-pilot` refuse an
+unrestated baseline by naming it. A branch cut before the scheme that re-exported no root takes
+`develop`'s digests in the merge. One that re-exported a root runs `-restate` and then merges
+`develop`, and that root's digest is left in conflict, since the ancestor the two share states the
+former scheme: where `develop` has not moved the root's pilot column since, the branch's restated
+digest is the merged one (`git checkout --ours` the baseline, and `-check -recorded-pilot`
+reproduces it); where it has, the root is re-exported with `-update`, once.
 
 `TestDerivedCensusBaselineKeysServedRules` (`internal/semantic/metamodel`) holds the committed
 baseline to `rules.go` without corpora or Java: every rule it counts is served and its served total
