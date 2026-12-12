@@ -135,12 +135,15 @@ A baseline recorded before this scheme states `sha256:` digests, one hash over t
 which no merge restates. `go run -C tools ./cmd/derived-census -restate` rewrites them in place
 without the pilot, each only once the recorded column verifies the digest it replaces and the
 recorded inputs are the checkout's, and `-check` and `-update -recorded-pilot` refuse an
-unrestated baseline by naming it. A branch cut before the scheme that re-exported no root takes
-`develop`'s digests in the merge. One that re-exported a root runs `-restate` and then merges
-`develop`, and that root's digest is left in conflict, since the ancestor the two share states the
-former scheme: where `develop` has not moved the root's pilot column since, the branch's restated
-digest is the merged one (`git checkout --ours` the baseline, and `-check -recorded-pilot`
-reproduces it); where it has, the root is re-exported with `-update`, once.
+unrestated baseline by naming it.
+
+A branch cut before the scheme that re-exported no root takes `develop`'s digests in the merge. One
+that re-exported a root shares with `develop` an ancestor that states the former scheme, so the
+driver leaves that root's digest in conflict, whether the branch restated first or not. Run in that
+merge, `-restate` reads the baseline and records of the ancestor and of both sides from git,
+restates each digest of the former scheme once that commit's own column verifies it, and writes the
+driver's merge of the three: `git add` the baseline, and `-check -recorded-pilot` reproduces it with
+no re-export, under the same conditions as any merged digest.
 
 `TestDerivedCensusBaselineKeysServedRules` (`internal/semantic/metamodel`) holds the committed
 baseline to `rules.go` without corpora or Java: every rule it counts is served and its served total
