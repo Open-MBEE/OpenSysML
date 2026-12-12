@@ -61,10 +61,10 @@ package K { public import Q::*[@Meta::Mark]; }
 	}
 }
 
-// An alias whose target is reached through a filter on an `about` annotation
-// is followed once that annotation is indexed, whatever the declaration order.
+// An alias whose target lies behind a filter is followed while `about` annotations
+// naming it are indexed, whatever the declaration order.
 func TestFilterFollowsAnAliasAskedForWhileAboutAnnotationsAreIndexed(t *testing.T) {
-	const src = `package R { part def D; }
+	const src = `package R { #Meta::Mark part def D; }
 package F { public import R::*[@Meta::Mark]; }
 package Q { alias DD for F::D; }
 package K { public import Q::*[@Meta::Mark]; }
@@ -78,8 +78,8 @@ package Meta { metadata def Mark; }
 	}
 }
 
-// An alias named by an `about` annotation is asked for before the filter its
-// target lies behind can be judged; it is followed once the index is complete.
+// An alias named by an `about` annotation is asked for while the filter its target
+// lies behind is judged on the metadata the target owns; it is followed either way.
 func TestAliasAskedForWhileAboutAnnotationsAreIndexedIsFollowedAfterwards(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -92,13 +92,13 @@ func TestAliasAskedForWhileAboutAnnotationsAreIndexedIsFollowedAfterwards(t *tes
 			`package Z { metadata Meta::Mark about Q::DD; }`,
 			`package Ann { private import R::*; metadata Meta::Mark about D; }`,
 			`package F { public import R::*[@Meta::Mark]; }`,
-			`package R { part def D; }`,
+			`package R { #Meta::Mark part def D; }`,
 			`package Use { part a : Q::DD; part b : K::DD; part c : F::D; }`,
 		}},
 		{"an alias of a filtered alias", []string{
 			`package Q { alias DD for F::D; alias EE for K::DD; }`,
 			`package K { public import Q::*[@Meta::Mark]; }`,
-			`package R { part def D; }`,
+			`package R { #Meta::Mark part def D; }`,
 			`package Z { metadata Meta::Mark about Q::EE; }`,
 			`package Ann { private import R::*; metadata Meta::Mark about D; }`,
 			`package Meta { metadata def Mark; }`,
@@ -107,7 +107,7 @@ func TestAliasAskedForWhileAboutAnnotationsAreIndexedIsFollowedAfterwards(t *tes
 		}},
 		{"a chain of annotated aliases that re-enters the one being followed", []string{
 			`package Meta { metadata def Mark; }`,
-			`package R { part def D; }`,
+			`package R { #Meta::Mark part def D; }`,
 			`package F { public import R::*[@Meta::Mark]; }`,
 			`package Q { alias DD for F::D; alias EE for K::DD; alias GG for K2::EE; }`,
 			`package K { public import Q::*[@Meta::Mark]; }`,
@@ -123,7 +123,7 @@ func TestAliasAskedForWhileAboutAnnotationsAreIndexedIsFollowedAfterwards(t *tes
 			`package Q { alias DD for F::D; }`,
 			`package F { public import R::*[@Meta::Mark]; }`,
 			`package Ann { private import R::*; metadata Meta::Mark about D; }`,
-			`package R { part def D; }`,
+			`package R { #Meta::Mark part def D; }`,
 			`package Meta { metadata def Mark; }`,
 			`package Use { part a : Q::DD; part c : F::D; }`,
 		}},

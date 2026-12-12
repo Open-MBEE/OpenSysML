@@ -592,6 +592,8 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		return e.structureCaseProperty(element, name)
 	case "RequirementDefinition", "RequirementUsage":
 		return e.structureRequirementProperty(element, name)
+	case "ViewDefinition", "ViewUsage":
+		return e.structureViewProperty(element, class, name)
 	case "StateDefinition", "StateUsage":
 		return e.structureStateProperty(element, name)
 	case "TransitionUsage":
@@ -1017,12 +1019,18 @@ func (e *Evaluator) structureMembershipProperty(element Element, class, name str
 			return Value{}, true, false
 		}
 		return stringValue(id), true, true
+	case "verifiedRequirement", "referencedConstraint", "referencedConcern", "referencedRendering":
+		return e.structureReferencedMember(element, map[string]string{
+			"verifiedRequirement":  "RequirementUsage",
+			"referencedConstraint": "ConstraintUsage",
+			"referencedConcern":    "ConcernUsage",
+			"referencedRendering":  "RenderingUsage",
+		}[name])
 	case "memberElement", "ownedMemberElement", "ownedMemberFeature",
 		"ownedMemberParameter", "ownedActorParameter", "ownedSubjectParameter",
 		"ownedStakeholderParameter", "ownedResultExpression",
-		"ownedObjectiveRequirement", "ownedRequirement", "verifiedRequirement",
-		"ownedVariantUsage", "ownedConstraint", "referencedConstraint",
-		"ownedConcern", "referencedConcern", "ownedRendering", "referencedRendering",
+		"ownedObjectiveRequirement", "ownedRequirement", "ownedVariantUsage",
+		"ownedConstraint", "ownedConcern", "ownedRendering",
 		"action", "transitionFeature", "condition":
 		expected := map[string]string{
 			"ownedMemberElement":        "",
@@ -1034,14 +1042,10 @@ func (e *Evaluator) structureMembershipProperty(element Element, class, name str
 			"ownedResultExpression":     "Expression",
 			"ownedObjectiveRequirement": "RequirementUsage",
 			"ownedRequirement":          "RequirementUsage",
-			"verifiedRequirement":       "RequirementUsage",
 			"ownedVariantUsage":         "Usage",
 			"ownedConstraint":           "ConstraintUsage",
-			"referencedConstraint":      "ConstraintUsage",
 			"ownedConcern":              "ConcernUsage",
-			"referencedConcern":         "ConcernUsage",
 			"ownedRendering":            "RenderingUsage",
-			"referencedRendering":       "RenderingUsage",
 			"action":                    "ActionUsage",
 			"transitionFeature":         "Step",
 			"condition":                 "Expression",
@@ -8046,6 +8050,142 @@ func (e *Evaluator) structureReferencedFeature(element Element) (Element, bool, 
 		return Element{}, true, false
 	}
 	return targets[0].Element, true, true
+}
+
+// structureReferenceUnresolved reports whether element's one reference subsetting names nothing that resolved.
+func (e *Evaluator) structureReferenceUnresolved(element Element) bool {
+	references, handled, ok := e.structureOwnedFilter(element, "ReferenceSubsetting", false)
+	if !handled || !ok || len(references.Values) != 1 || references.Values[0].Kind != ElementValue {
+		return false
+	}
+	return e.hasUnresolvedRelatedElement(references.Values[0].Element, "referencedFeature")
+}
+
+// structureChainUnresolved reports whether one of feature's chainings names nothing that resolved:
+// its name is unresolved, or the structure holds no feature for it.
+func (e *Evaluator) structureChainUnresolved(feature Element) bool {
+	chainings, handled, ok := e.structureOwnedFilter(feature, "FeatureChaining", false)
+	if !handled || !ok {
+		return false
+	}
+	for _, chaining := range chainings.Values {
+		if chaining.Kind != ElementValue {
+			continue
+		}
+		if e.hasUnresolvedRelatedElement(chaining.Element, "chainingFeature") {
+			return true
+		}
+		if endpoints, ok := e.relationshipEndpoints(chaining.Element, "chainingFeature"); ok && len(endpoints) == 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// structureReferencedMember is the featureTarget of the feature a membership's owned member
+// references when it is of the expected class, else null; the owned member when it references no
+// feature: no reference, one that does not resolve, or one naming an element that is no Feature.
+func (e *Evaluator) structureReferencedMember(membership Element, expected string) (Value, bool, bool) {
+	members, ok := e.structureMembershipMembers(membership)
+	if !ok {
+		return Value{}, true, false
+	}
+	owned, ok := e.structureFilterElements(members, expected)
+	if !ok || len(owned) != 1 {
+		return Value{}, true, false
+	}
+	symbol, found := e.structureSymbolOf(owned[0].Element)
+	var chain []*symbols.Symbol
+	var written ast.Node
+	if found && e.model != nil {
+		chain, written = e.model.ReferencedFeatureChain(symbol)
+	}
+	var target Value
+	referenced, handled, ok := e.structureReferencedFeature(owned[0].Element)
+	switch {
+	case !handled || !ok:
+		// The structure holds no single feature for a chain: its featureTarget is its last feature.
+		if !referenceWritesChain(written) || len(chain) == 0 {
+			// A written reference that resolves to nothing references no feature.
+			if referenceWritesChain(written) || e.structureReferenceUnresolved(owned[0].Element) {
+				return owned[0], true, true
+			}
+			return Value{}, true, false
+		}
+		last := chain[len(chain)-1]
+		target = elementValue(ElementOf(last))
+		if structure, ok := e.options.Structure.(symbolBackedStructure); ok {
+			target = elementValue(structure.ElementFor(last))
+		}
+	case referenced.Symbol == nil && referenced.Node == nil && !referenced.IsMembership && referenced.Aspect == "":
+		// No reference, or one that did not resolve: no feature is referenced.
+		return owned[0], true, true
+	default:
+		// A reference naming an element that is no Feature references no feature either.
+		isFeature, known := e.isMetaclass(referenced, "Feature")
+		if !known {
+			return Value{}, true, false
+		}
+		if !isFeature {
+			return owned[0], true, true
+		}
+		target, ok = e.Property(referenced, "Feature", "featureTarget")
+		if !ok && e.structureLibraryFeatureUnchained(referenced) {
+			target, ok = elementValue(referenced), true
+		}
+		if !ok && (written != nil && len(chain) == 0 || e.structureChainUnresolved(referenced)) {
+			// A chain with a feature that did not resolve names no feature.
+			return owned[0], true, true
+		}
+		if !ok || target.Kind != ElementValue {
+			return Value{}, true, false
+		}
+	}
+	matches, known := e.isMetaclass(target.Element, expected)
+	if !known {
+		return Value{}, true, false
+	}
+	if !matches {
+		return nullValue(), true, true
+	}
+	return target, true, true
+}
+
+// referenceWritesChain reports a reference written as a feature chain (`a.b`).
+func referenceWritesChain(written ast.Node) bool {
+	switch node := written.(type) {
+	case *ast.FeatureChainExpr:
+		return true
+	case *ast.QualifiedName:
+		for _, part := range node.Parts {
+			if part.Chained {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// structureLibraryFeatureUnchained reports a library feature declared with no feature chain,
+// which is its own featureTarget though the structure holds none of its relationships.
+func (e *Evaluator) structureLibraryFeatureUnchained(feature Element) bool {
+	symbol := e.structureElementSymbol(feature)
+	if symbol == nil || e.resolver == nil || e.resolver.Index() == nil || !e.resolver.Index().Library(symbol) {
+		return false
+	}
+	if symbol.Recorded() {
+		return len(symbol.RecordedRelationships(ast.RelChains)) == 0
+	}
+	usage, ok := symbol.Decl.(*ast.Usage)
+	if !ok {
+		return false
+	}
+	for _, relationship := range usage.Relationships {
+		if relationship != nil && relationship.Kind == ast.RelChains {
+			return false
+		}
+	}
+	return true
 }
 
 // structureIncludedUseCases derives UseCaseDefinition::includedUseCase (SysML 8.3.25.3): the

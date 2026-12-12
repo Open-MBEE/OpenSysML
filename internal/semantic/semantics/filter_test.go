@@ -97,9 +97,11 @@ func TestFilterBodyMetadata(t *testing.T) {
 	want(t, cond, selects(t, metadataModel, cond, "seatBelt", "airBag", "keylessEntry"), true, true, false)
 }
 
+// Metadata stated `about` an element is owned by the metadata usage, not by the element,
+// so it is not among the ownedAnnotations a filter reads (KerML 8.3.4.13.4).
 func TestFilterAboutMetadata(t *testing.T) {
 	const cond = "@Comfort"
-	want(t, cond, selects(t, metadataModel, cond, "radio", "seatBelt"), true, false)
+	want(t, cond, selects(t, metadataModel, cond, "radio", "seatBelt"), false, false)
 }
 
 // A condition naming a metadata type selects an element annotated by a type

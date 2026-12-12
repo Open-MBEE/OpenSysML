@@ -321,7 +321,8 @@ the spec text agree, so the runtime now appends the reflective metaobject and th
 `.metadata` conformance fixtures moved with it: `metadata_access_annotations` expects the
 two annotation objects then `meta(test::seatBelt : SysML::Systems::PartUsage)` (and the metaobject
 alone for the element nothing annotates, where it expected `()`), and
-`metadata_access_textual_order` expects its four annotations then the metaobject. The `meta`
+`metadata_access_textual_order` expects its four annotations then the metaobject (two since
+`.metadata` stopped reading a usage stated `about` the element, as the pilot does). The `meta`
 cases fix the cast as `x.metadata as T` (§7.4.9.2): `(seatBelt meta KerML::Feature)->size()` is
 `1` (the metaobject alone — a `Safety` annotation is not a `Feature`), `(seatBelt meta
 Safety)->size()` `1` with `.level` `4`, `(chassis meta SysML::PartDefinition)->size()` `0` for a

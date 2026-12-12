@@ -53,6 +53,12 @@ type annotation struct {
 	recorded bool
 }
 
+// ownedBy reports whether sym owns the annotation: it is written on sym, or is an
+// `about` usage that is sym's own member (KerML 8.3.4.8.15 reads ownedElement).
+func (a annotation) ownedBy(sym *symbols.Symbol) bool {
+	return !a.about || (a.scope != nil && a.scope.Owner() == sym)
+}
+
 // annotationsOf returns the metadata annotating sym, memoized: an element filter
 // asks for it once per candidate and per import enumeration.
 func (m *Model) annotationsOf(sym *symbols.Symbol) []annotation {
@@ -323,8 +329,11 @@ type ElementMetadata struct {
 	Node ast.Node
 	// Doc is the document stating the annotation, which an `about` form states
 	// away from the element it annotates.
-	Doc      string
-	About    bool
+	Doc   string
+	About bool
+	// Owned is set for an annotation the element owns: one written on it, or an
+	// `about` usage that is its own member.
+	Owned    bool
 	Bindings []MetadataBinding
 }
 
@@ -343,6 +352,7 @@ func (m *Model) ElementMetadataOf(sym *symbols.Symbol) []ElementMetadata {
 			Node:     a.node,
 			Doc:      symbols.DocNameOf(a.scope),
 			About:    a.about,
+			Owned:    a.ownedBy(sym),
 			Bindings: metadataBindings(valueScope(a.scope, a.node), metadataBody(a.node)),
 		})
 	}

@@ -152,7 +152,7 @@ func TestAPIJSONGraphImportedMembershipHidesCollisions(t *testing.T) {
 }
 
 // A filtered import and a package's filter conditions keep the memberships whose member
-// meets every condition (7.2.5.4, 8.3.4.13.4 includeAsMember).
+// meets every condition over the metadata it owns (7.2.5.4, 8.3.4.13.4 includeAsMember).
 func TestAPIJSONGraphImportedMembershipAppliesFilters(t *testing.T) {
 	elements := importProbeElements(t, `package Probe {
 	metadata def Safety { attribute isMandatory : ScalarValues::Boolean; }
@@ -174,13 +174,13 @@ func TestAPIJSONGraphImportedMembershipAppliesFilters(t *testing.T) {
 	wantReferences(t, elements, "Probe__Bracket", "importedMembership", "Probe__Lib__a_om", "Probe__Lib__b_om")
 	wantReferences(t, elements, "Probe__Mandatory", "importedMembership", "Probe__Lib__a_om")
 	wantReferences(t, elements, "Probe__Either", "importedMembership",
-		"Probe__Lib__a_om", "Probe__Lib__b_om", "Probe__Lib__c_om", "Probe__Lib__d_om")
+		"Probe__Lib__a_om", "Probe__Lib__b_om", "Probe__Lib__c_om")
 	wantReferences(t, elements, "Probe__Usages", "importedMembership",
 		"Probe__Lib__a_om", "Probe__Lib__b_om", "Probe__Lib__c_om", "Probe__Lib__d_om")
 	neither := probeReferences(t, elements, "Probe__Neither", "importedMembership")
 	if !slices.Contains(neither, "Probe__Lib__E_om") || slices.Contains(neither, "Probe__Lib__a_om") ||
-		slices.Contains(neither, "Probe__Lib__d_om") {
-		t.Errorf("Neither.importedMembership = %v, want E without the annotated parts", neither)
+		!slices.Contains(neither, "Probe__Lib__d_om") {
+		t.Errorf("Neither.importedMembership = %v, want E and d, whose metadata is stated about it, without the parts owning metadata", neither)
 	}
 }
 

@@ -25,5 +25,13 @@ derivePackageFilterCondition	Package::filterCondition	derived.sysml	Package	[Ope
 deriveTerminateActionUsageTerminatedOccurrenceArgument	TerminateActionUsage::terminatedOccurrenceArgument	controls.sysml	TerminateActionUsage	FeatureReferenceExpression
 deriveUsageMayTimeVary	Usage::mayTimeVary	vehicle.sysml	PortUsage	true
 deriveVewRenderingMembershipReferencedRendering	ViewRenderingMembership::referencedRendering	derived.sysml	ViewRenderingMembership	RenderingUsage
+deriveViewDefinitionSatisfiedViewpoint	ViewDefinition::satisfiedViewpoint	views.sysml	ViewDefinition	[ViewpointUsage]
+deriveViewDefinitionView	ViewDefinition::view	views.sysml	ViewDefinition	[ViewUsage,  Views::View::self,  Views::View::subviews]
+deriveViewDefinitionViewCondition	ViewDefinition::viewCondition	views.sysml	ViewDefinition	[OperatorExpression]
+deriveViewDefinitionViewRendering	ViewDefinition::viewRendering	views.sysml	ViewDefinition	RenderingUsage
+deriveViewUsageExposedElement	ViewUsage::exposedElement	views.sysml	ViewUsage	[PartDefinition]
+deriveViewUsageSatisfiedViewpoint	ViewUsage::satisfiedViewpoint	views.sysml	ViewUsage	[ViewpointUsage]
+deriveViewUsageViewCondition	ViewUsage::viewCondition	views.sysml	ViewUsage	[OperatorExpression]
+deriveViewUsageViewRendering	ViewUsage::viewRendering	views.sysml	ViewUsage	RenderingUsage
 deriveWhileLoopActionUsageUntilArgument	WhileLoopActionUsage::untilArgument	controls.sysml	WhileLoopActionUsage	OperatorExpression
 deriveWhileLoopActionUsageWhileArgument	WhileLoopActionUsage::whileArgument	controls.sysml	WhileLoopActionUsage	OperatorExpression

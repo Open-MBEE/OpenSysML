@@ -160,7 +160,8 @@ func TestClassificationOfASubjectFromAnotherIndexGeneration(t *testing.T) {
 		{"Belt", "@Safety", true},
 		{"seatBelt", "@Safety", true},
 		{"airBag", "@Safety", true},
-		{"radio", "@Comfort", true},
+		// Comfort is stated `about` radio, which does not own it (KerML 8.3.4.8.15).
+		{"radio", "@Comfort", false},
 		{"Harness", "@Safety", true},
 		{"keylessEntry", "@Safety", false},
 		{"Belt", "@Comfort", false},

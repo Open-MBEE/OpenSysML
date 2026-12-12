@@ -14,9 +14,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
-// metadataSrc annotates seatBelt three times: from an `about` usage declared
-// before the part, and twice inline. `.metadata` answers them in that textual
-// order, the `about` one first.
+// metadataSrc annotates seatBelt three times: from an `about` usage declared before the
+// part, and twice inline. `.metadata` answers the two seatBelt owns, in textual order.
 const metadataSrc = `
 package before {
 	metadata test::Heritage about test::seatBelt;
@@ -85,18 +84,18 @@ func featureValue(t *testing.T, ctx *Context, inst *Instance, name string) Value
 	return fv.HeldValue()
 }
 
-// TestMetadataAccessBoundValues reads the metadata of an annotated element: one
-// object per annotation, in textual order whichever form states it, carrying the
-// values its body binds and the defaults its type declares.
+// TestMetadataAccessBoundValues reads the metadata of an annotated element: one object per
+// annotation it owns, in textual order, carrying the values its body binds and the
+// defaults its type declares.
 func TestMetadataAccessBoundValues(t *testing.T) {
 	ctx, got, err := evalDeclaredExpr(t, metadataSrc, "test::seatBelt.metadata")
 	if err != nil {
 		t.Fatalf("seatBelt.metadata failed: %v", err)
 	}
-	if want := []string{"test::Heritage", "test::Safety", "test::Legacy"}; !slices.Equal(metadataTypeNames(t, ctx, got), want) {
+	if want := []string{"test::Safety", "test::Legacy"}; !slices.Equal(metadataTypeNames(t, ctx, got), want) {
 		t.Errorf("metadata types = %v, want %v", metadataTypeNames(t, ctx, got), want)
 	}
-	safety, ok := ctx.getInstance(elementsOf(got)[1].Instance)
+	safety, ok := ctx.getInstance(elementsOf(got)[0].Instance)
 	if !ok {
 		t.Fatal("the Safety metadata value is no object")
 	}
@@ -108,14 +107,15 @@ func TestMetadataAccessBoundValues(t *testing.T) {
 	}
 }
 
-// TestMetadataAccessAboutForm reads metadata an `about` annotation states elsewhere.
+// TestMetadataAccessAboutForm reads an element metadata is only stated `about`: the usage
+// owns that annotation, so the element answers its metaobject alone (KerML 8.3.4.8.15).
 func TestMetadataAccessAboutForm(t *testing.T) {
 	ctx, got, err := evalDeclaredExpr(t, metadataSrc, "test::plain.metadata")
 	if err != nil {
 		t.Fatalf("plain.metadata failed: %v", err)
 	}
-	if want := []string{"test::Legacy"}; !slices.Equal(metadataTypeNames(t, ctx, got), want) {
-		t.Errorf("metadata types = %v, want %v", metadataTypeNames(t, ctx, got), want)
+	if names := metadataTypeNames(t, ctx, got); len(names) != 0 {
+		t.Errorf("metadata types = %v, want none", names)
 	}
 }
 
@@ -651,7 +651,6 @@ const adoptAboutModel = `package Demo {
 	part def Vehicle;
 	part seatBelt : Vehicle;
 	part def Holder { attribute mark [*]; }
-	part def Reader { attribute seen [*] = seatBelt.metadata; }
 }`
 
 const adoptAboutNotes = `package Notes {
@@ -664,22 +663,18 @@ const adoptAboutNotes = `package Notes {
 // element it annotates: editing the annotating document is what makes the object
 // made for it stale, and editing the annotated element's document does not.
 func TestAdoptReadsAChangedAboutAnnotationAgain(t *testing.T) {
-	read := func(t *testing.T, ctx *Context, obj *Instance) Value {
+	read := func(t *testing.T, ctx *Context) Value {
 		t.Helper()
-		fv, err := obj.GetFeatureValue(ctx, "seen")
-		if err != nil {
-			t.Fatalf("GetFeatureValue(seen): %v", err)
+		objects := ctx.AnnotationObjectsOf(lookupOne(t, ctx.Resolver().Index(), "Demo::seatBelt"))
+		if len(objects) != 1 || objects[0].Err != nil || objects[0].Object == nil {
+			t.Fatalf("seatBelt has annotation objects %v, want the one stated about it", objects)
 		}
-		return annotationRead(t, "seen", fv.HeldValue())
+		return Value{Kind: ValInstance, Instance: objects[0].Object.ID}
 	}
 	carry := func(t *testing.T, model, notes string) (int64, int64) {
 		t.Helper()
 		prev := contextOverDocs(t, [][2]string{{"model.sysml", adoptAboutModel}, {"notes.sysml", adoptAboutNotes}})
-		reader, err := prev.Instantiate(lookupOne(t, prev.Resolver().Index(), "Demo::Reader"))
-		if err != nil {
-			t.Fatalf("Instantiate: %v", err)
-		}
-		before := read(t, prev, reader)
+		before := read(t, prev)
 		holder, err := prev.Instantiate(lookupOne(t, prev.Resolver().Index(), "Demo::Holder"))
 		if err != nil {
 			t.Fatalf("Instantiate: %v", err)
@@ -691,11 +686,7 @@ func TestAdoptReadsAChangedAboutAnnotationAgain(t *testing.T) {
 		if _, err := ctx.Adopt(prev, prev.ShapesOf(holder), holder); err != nil {
 			t.Fatalf("Adopt: %v", err)
 		}
-		again, err := ctx.Instantiate(lookupOne(t, ctx.model.resolver.Index(), "Demo::Reader"))
-		if err != nil {
-			t.Fatalf("Instantiate after adoption: %v", err)
-		}
-		return before.Instance, read(t, ctx, again).Instance
+		return before.Instance, read(t, ctx).Instance
 	}
 
 	before, after := carry(t, adoptAboutModel+"\npart def Widget;", adoptAboutNotes)
@@ -734,13 +725,12 @@ package test {
 }
 `
 
-// TestMetadataAccessPrefixAboutForm reads metadata an `@M about x` usage states:
-// it annotates what its clause names, exactly as `metadata M about x` does, and
-// not the namespace owning it.
+// TestMetadataAccessPrefixAboutForm reads elements an `@M about x` usage names: as with
+// `metadata M about x`, neither they nor the namespace it is written in own it.
 func TestMetadataAccessPrefixAboutForm(t *testing.T) {
 	for expr, want := range map[string][]string{
-		"test::S::q.metadata": {"test::Tag", "test::Tag"},
-		"test::S::r.metadata": {"test::Tag", "test::Tag"},
+		"test::S::q.metadata": {},
+		"test::S::r.metadata": {},
 		"test::S.metadata":    {},
 		"test.metadata":       {},
 	} {
@@ -754,28 +744,24 @@ func TestMetadataAccessPrefixAboutForm(t *testing.T) {
 	}
 }
 
-// TestMetadataAccessPrefixAboutBoundValues reads the values an `@M about x`
-// body binds, in textual order, over the defaults its type declares.
-func TestMetadataAccessPrefixAboutBoundValues(t *testing.T) {
-	for expr, want := range map[string][]string{
-		"test::S::q.metadata": {`"none"`, `"both"`},
-		"test::S::r.metadata": {`"both"`, `"elsewhere"`},
+// TestAnnotationObjectsOfPrefixAboutBoundValues reads the values an `@M about x` body
+// binds, in textual order, over the defaults its type declares.
+func TestAnnotationObjectsOfPrefixAboutBoundValues(t *testing.T) {
+	for name, want := range map[string][]string{
+		"test::S::q": {`"none"`, `"both"`},
+		"test::S::r": {`"both"`, `"elsewhere"`},
 	} {
-		ctx, got, err := evalDeclaredExpr(t, metadataPrefixAboutSrc, expr)
-		if err != nil {
-			t.Fatalf("%s failed: %v", expr, err)
-		}
-		elements := elementsOf(got)
+		model, resolver, _ := parseAndBuildLibraryModel(t, metadataPrefixAboutSrc)
+		ctx := NewContext(typedModel(model, resolver), 10000)
 		var labels []string
-		for _, elem := range elements[:len(elements)-1] {
-			inst, ok := ctx.getInstance(elem.Instance)
-			if !ok {
-				t.Fatalf("%s: element %v is no object", expr, elem.Kind)
+		for _, object := range ctx.AnnotationObjectsOf(lookupOne(t, resolver.Index(), name)) {
+			if object.Err != nil {
+				t.Fatalf("%s: %v", name, object.Err)
 			}
-			labels = append(labels, FormatValue(featureValue(t, ctx, inst, "label")))
+			labels = append(labels, FormatValue(featureValue(t, ctx, object.Object, "label")))
 		}
 		if !slices.Equal(labels, want) {
-			t.Errorf("%s labels = %v, want %v", expr, labels, want)
+			t.Errorf("%s labels = %v, want %v", name, labels, want)
 		}
 	}
 }
