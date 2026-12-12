@@ -708,9 +708,9 @@ record keeps for identity and diagnostics (93: `Node`, `Decl`), and tree value t
   [open decision 9](#risks-and-open-decisions) leaves until after step 8. The `exec/smt`
   tests that removed a body or emptied a nested flow in a lowered graph lower a model that
   states the case instead.
-- **8d** (open). The tree fields and the step-1 parallel maps are deleted, the private
-  inheritance maps move into the builder, and the types are renamed `program.Action` and
-  `program.StateMachine`. Those fields are the storage lowering itself builds a graph in, so
+- **8d** (merged, without the rename). The tree fields and the step-1 parallel maps are deleted
+  and the private inheritance maps move into the builder; the types keep their names, as 8d-4
+  records. Those fields are the storage lowering itself builds a graph in, so
   the step is four parts, each landing before the next starts. Measured before 8d-1, by
   type-checked uses of a field of `ActionGraph` or `StateGraph`:
 
@@ -736,7 +736,7 @@ record keeps for identity and diagnostics (93: `Node`, `Decl`), and tree value t
     the one map from a declaration to its id, the lowering ancestors, the deferred flows
     already unfolded and the scope an inherited declaration was written in. A node's record
     still lists its block nodes and its multiplicity as declarations.
-  - **8d-3** (open). `lower` stores a machine by id. `StateGraph` keeps one record per state,
+  - **8d-3** (merged, #3039). `lower` stores a machine by id. `StateGraph` keeps one record per state,
     region, pseudostate and terminate action, indexed by its id, in place of its 34 exported
     tables keyed by a tree node. While a machine is lowered its tables stay keyed by
     declaration in a draft (`machineDraft`), because inheritance still copies and replaces
@@ -746,19 +746,43 @@ record keeps for identity and diagnostics (93: `Node`, `Decl`), and tree value t
     the features and footprints keyed by a behavior's action usage, and the two scope maps
     keyed by declaration. A record still names the declaration a state or region was built
     from and a terminate action's usage.
-  - **8d-4** (open). The alias rename with the documentation, and this record stating whether
-    the forbidden edge is reached and what remains.
+  - **8d-4**. This record of where step 8 ends; no code. `ActionGraph` and `StateGraph` are
+    not renamed `program.Action` and `program.StateMachine`, and no alias is added:
+    - `program` may not import `syntax/ast` (`tests/hygiene/layering_test.go`), and both
+      graphs still hold declarations: the four and ten private fields 8d-2 and 8d-3 list, a
+      node's block nodes and multiplicity, and the declaration a state, region or terminate
+      record was built from.
+    - Their 330 methods (113 and 217) are declared in `lower`, which imports `program`, so an
+      alias in `program` would be an import cycle; a type's methods cannot be declared outside
+      its package.
+    - Renaming them inside `lower` instead would touch about 780 references in 121 Go files
+      and 42 documents and bring them no nearer to `program`, so it is left undone.
 
-The forbidden `exec/runtime → syntax/ast` edge the row promises is not reached by removing graph
-fields: the runtime also instantiates from declarations (`*ast.Usage` 210 references,
-`*ast.Definition` 23) and takes expression syntax in the subsystems named above, in files that
-read no graph. 8d adds the edge only if those are gone by then; otherwise it records what
-remains.
+    The rename becomes possible once a sealed graph holds no declaration: its records keep an
+    `Origin` in place of each tree node, and what lowering needs of the tree stays in the
+    drafts (`flowDraft`, `machineDraft`).
+
+The forbidden `exec/runtime → syntax/ast` edge the row promises is not reached, and is not added.
+Removing the graph fields does not remove the import: after 8d, 124 of the runtime's 213
+production files still import `syntax/ast`, 44 of them importing no `lower`, with 2,203 textual
+references to 182 of its names. What remains, by what the runtime takes as syntax:
+
+| What the runtime still reads as a tree | Names | References |
+|---|---|---:|
+| The declaration a state, region or pseudostate was built from, handed out by a machine's accessors (`StateOf`, `VertexDecl`) | `*ast.StateNode`, `*ast.StateRegion`, `*ast.PseudostateNode` | 576 |
+| A declaration of any kind, for identity and diagnostics | `ast.Node` | 365 |
+| Instantiation from declarations | `*ast.Usage`, `*ast.Definition` | 234 |
+| Names and feature chains resolved at run time | `ast.QualifiedName`, `ast.NameSegment`, `ast.FeatureChainExpr`, `ast.FeatureReference` | 206 |
+| Tree value types (operators, directions and the rest of the 182 names) | `ast.OperatorKind`, `ast.OpMul`, `ast.DirInOut`, … | 822 |
+
+The edge is reached when the first three rows are gone: a machine's accessors answer by id and
+`Origin` only, and instantiation reads a lowered description of a declaration. The value types
+of the last row are the ones the row lets `program` re-export.
 
 `docs/project/spec-compliance.md` does not move: no semantic rule changes. The documentation
-census (`make docs-counts`) is unaffected until step 8 renames the graph types, when
-`architecture.md` §"Runtime consumes lowered IR" and `design/action-executor.md` are updated in
-the same pull request.
+census (`make docs-counts`) is unaffected: step 8 does not rename the graph types, so
+`architecture.md` keeps naming `ActionGraph` and `StateGraph`. `design/action-executor.md` shows
+a token's location as the node's id in its flow, as step 2 made it.
 
 ## Risks and open decisions
 

@@ -8,7 +8,7 @@ How a token moves through a lowered `ActionGraph`. The behavior as a user sees i
 ```
 Token {
     ID:       int64           // Unique token identifier
-    Location: ast.Node        // Current node in graph
+    Location: NodeRef         // Current node, by id in its flow
     Data:     map[string]Value // Token carries data through execution
 }
 ```
