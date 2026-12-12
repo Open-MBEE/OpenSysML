@@ -255,6 +255,9 @@ reading the document again.
 - `empty-enum` reports an enumeration definition that declares no enumerated value. The quick
   fix writes a placeholder, `enum value1;`, to rename.
 
+A declaration that declares a short name alone (`part def <w>;`) is called by it: `missing-doc`,
+`naming-convention` and `empty-enum` judge and report that short name as they would the name.
+
 ## Catalogue
 
 Every code, by the tier that reports it. A family (`document-plan`, `document-query`) is one
@@ -2069,7 +2072,7 @@ The definition states no documentation, so a reader has only its name to tell wh
 
 **warning** · Lints · a definition named with a lower-case initial, or a usage with an upper-case one (opt-in)
 
-The SysML and KerML libraries name definitions in UpperCamelCase and usages in lowerCamelCase, which tells the two apart where a name is read. A name written in quotes, and a usage name written all in capitals, are left alone. Rename the declaration; the quick fix renames it and every name reaching it. This lint is off until enabled with `-enable-lint naming-convention`.
+The SysML and KerML libraries name definitions in UpperCamelCase and usages in lowerCamelCase, which tells the two apart where a name is read. A name that needs quotes, and a usage name written all in capitals, are left alone. Rename the declaration; the quick fix renames it and every name reaching it. This lint is off until enabled with `-enable-lint naming-convention`.
 
 #### `rounded-real-literal`
 
