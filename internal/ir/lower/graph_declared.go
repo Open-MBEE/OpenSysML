@@ -13,7 +13,7 @@ import (
 
 // StateDecl is the declaration the state was lowered from, nil for no state.
 func (g *StateGraph) StateDecl(id program.StateID) ast.Node {
-	state := g.stateOf(id)
+	state := g.StateOf(id)
 	if state == nil {
 		return nil
 	}
@@ -31,7 +31,7 @@ func (g *StateGraph) RegionDecl(id program.RegionID) ast.Node {
 
 // VertexDoc is the document the vertex was written in, the machine's for no vertex.
 func (g *StateGraph) VertexDoc(ref program.VertexRef) string {
-	return g.DocOf(g.vertexDecl(ref))
+	return g.DocOf(g.VertexDecl(ref))
 }
 
 // RegionDoc is the document the region was written in, the machine's for no region.
@@ -56,7 +56,7 @@ func (g *StateGraph) StartOfState(id program.StateID) []*EntryTransition {
 	if id == 0 {
 		return g.StartOf(nil)
 	}
-	state := g.stateOf(id)
+	state := g.StateOf(id)
 	if state == nil {
 		return nil
 	}
@@ -70,9 +70,9 @@ func (g *StateGraph) StartsBody(id program.StateID) bool {
 		return false
 	}
 	var owner ast.Node
-	if region := g.RegionOf[state]; region != nil {
+	if region := g.regionOf(state); region != nil {
 		owner = region
-	} else if parent := g.ParentState[state]; parent != nil {
+	} else if parent := g.parentState(state); parent != nil {
 		owner = parent
 	}
 	return g.UnconditionalStart(owner) == state
@@ -255,7 +255,7 @@ func (e Effect) TargetAt() Extent { return extentOf(e.TargetExpr) }
 func (r Return) ValueAt() Extent { return extentOf(r.Value) }
 
 // Flows reports whether the block's statements are a flow of their own.
-func (block Block) Flows() bool { return block.Graph != nil && len(block.Graph.Nodes) > 0 }
+func (block Block) Flows() bool { return block.Graph != nil && len(block.Graph.decls()) > 0 }
 
 // Declared is the loop or branch the block belongs to.
 func (block Block) Declared() ast.Node { return block.Node }

@@ -14,8 +14,9 @@ var shapeModelPath = filepath.Join("..", "..", "ir", "view", "testdata", "shape-
 // The structured render carries each node's notation shape, so a canvas need
 // not parse a written form to draw a case, requirement or actor.
 func TestRenderViewCarriesNodeShape(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	content, err := os.ReadFile(shapeModelPath)
 	if err != nil {
 		t.Fatal(err)
@@ -53,8 +54,9 @@ func TestRenderViewCarriesNodeShape(t *testing.T) {
 // A client without the capability gets no shapes at all, as a server before
 // the field answered none.
 func TestRenderViewWithholdsNodeShapeWithoutCapability(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityRenderNodeShape)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	content, err := os.ReadFile(shapeModelPath)
 	if err != nil {
 		t.Fatal(err)

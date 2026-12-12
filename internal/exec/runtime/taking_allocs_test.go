@@ -3,7 +3,6 @@ package runtime
 import (
 	"testing"
 
-	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
@@ -33,10 +32,7 @@ func TestTakingATransitionAllocatesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var trans []*lower.Transition
-	for _, out := range exec.Graph().Transitions {
-		trans = append(trans, out...)
-	}
+	trans := exec.Graph().TransitionList()
 	if len(trans) == 0 {
 		t.Fatal("no transitions lowered")
 	}

@@ -14,6 +14,7 @@ import (
 // action body performs as a step, whose wait the action lists among its own,
 // and the refusal of a wait under a case read as a feature of an expression.
 func TestRuntimeRobustnessCaseClockWait(t *testing.T) {
+	t.Parallel()
 	t.Run("message_wait_still_deadlocks", testCaseClockWaitMessageStillDeadlocks)
 	t.Run("wait_under_a_held_clock", testCaseClockWaitUnderHeldClock)
 	t.Run("clock_lets_go_of_the_case_after_its_run", testCaseClockWaitDetachesAfterRun)

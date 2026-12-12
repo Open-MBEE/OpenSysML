@@ -129,9 +129,7 @@ func lowerStateBehavior(action, block ast.Node, scope *symbols.Scope, resolver *
 	behavior.Nodes = blockNodesOf(behavior.Body, nil)
 	behavior.Multiplicities = make(map[ast.Node]*ast.Multiplicity)
 	for _, graph := range BlockFlows(behavior.Body) {
-		for node, multiplicity := range graph.Multiplicities {
-			behavior.Multiplicities[node] = multiplicity
-		}
+		graph.statedMultiplicities(behavior.Multiplicities)
 	}
 	if usage, ok := action.(*ast.Usage); ok {
 		behavior.Multiplicity = usage.Multiplicity
@@ -238,9 +236,7 @@ func terminateBehavior(usage *ast.Usage, scope *symbols.Scope, owner *ast.StateN
 	}
 	behavior.Nodes = blockNodesOf(behavior.Body, nil)
 	for _, graph := range BlockFlows(behavior.Body) {
-		for node, multiplicity := range graph.Multiplicities {
-			behavior.Multiplicities[node] = multiplicity
-		}
+		graph.statedMultiplicities(behavior.Multiplicities)
 	}
 	return behavior
 }

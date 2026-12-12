@@ -349,6 +349,32 @@ func TestRenderTellsNamesHoldingTheSeparatorFromNestedOnes(t *testing.T) {
 	}
 }
 
+// A rendering says which nodes and owners are declared hidden, so a client
+// offers no connection end that a path from outside could not name.
+func TestRenderMarksHiddenMembersAndOwners(t *testing.T) {
+	const src = "package Vehicle {\n    part def Car {\n        private part tank { port fuelOut; protected port drain; }\n        public part engine { port fuelIn; }\n    }\n}\n"
+	s, docURI := renderServer(t, "hidden.sysml", src)
+	res := render(t, s, docURI, "#tree")
+	fqns := map[string]RenderNode{}
+	for _, n := range res.Nodes {
+		fqns[n.FQN] = n
+	}
+	for fqn, want := range map[string]string{
+		"Vehicle::Car::tank":          "private",
+		"Vehicle::Car::tank::drain":   "protected",
+		"Vehicle::Car::tank::fuelOut": "",
+		"Vehicle::Car::engine":        "",
+	} {
+		if n := fqns[fqn]; n.ID == "" || n.Visibility != want {
+			t.Errorf("%s rendered as %+v, want visibility %q", fqn, n, want)
+		}
+	}
+	want := []RenderOwner{{FQN: "Vehicle::Car::tank", Feature: true, Visibility: "private"}, {FQN: "Vehicle::Car"}, {FQN: "Vehicle"}}
+	if got := fqns["Vehicle::Car::tank::fuelOut"].Owners; !reflect.DeepEqual(got, want) {
+		t.Errorf("fuelOut owners = %+v, want %+v", got, want)
+	}
+}
+
 // A view exposing two features apart from the declaration holding them draws
 // them as roots; their owners still name that declaration, so a connection
 // between them is written there, spelled from its scope.

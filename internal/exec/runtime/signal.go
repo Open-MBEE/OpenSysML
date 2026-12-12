@@ -1755,7 +1755,7 @@ func (e *EvalContext) buildInvokedMessage(scope *symbols.Scope, invocation *ast.
 		return Message{}, err
 	}
 	return e.buildTypedMessage(scope, signalType, signal, target,
-		messageArgs{typeRef: invocation.Type, args: e.operandsIn(invocation.Args, invocation.NamedArgs), loneValue: true})
+		messageArgs{typeRef: invocation.Type, args: e.operandsIn(invocation.Args, invocation.NamedArgs), invoked: true})
 }
 
 // buildConstructedMessage builds the message of `send new Telemetry(3) via
@@ -1771,9 +1771,14 @@ func (e *EvalContext) buildConstructedMessage(scope *symbols.Scope, constructor 
 	if err := e.checkConstructorArity(signal, len(constructor.Args), "send "+signal.Name); err != nil {
 		return Message{}, err
 	}
+	// A data value is no occurrence to construct: what is sent is the value, typed by the data type.
+	args := e.operandsIn(constructor.Args, constructor.NamedArgs)
+	if value, ok, err := e.constructedDataValue(signal, constructor, args, "send new "+signal.Name); ok || err != nil {
+		return Message{SignalType: signal.Name, Signal: signal, Target: target, Payload: map[string]Value{}, Value: &value}, err
+	}
 	msg, inst, err := e.constructObject(func() (Message, error) {
 		return e.buildTypedMessage(scope, signal.Name, signal, target,
-			messageArgs{typeRef: constructor.Type, args: e.operandsIn(constructor.Args, constructor.NamedArgs)})
+			messageArgs{typeRef: constructor.Type, args: args})
 	}, "send new "+signal.Name, true)
 	if err != nil {
 		return Message{}, err
@@ -1794,6 +1799,9 @@ func (e *EvalContext) evalConstructor(x lowered) (Value, error) {
 	if err := e.checkConstructorArity(typ, len(args.positional), what); err != nil {
 		return Value{}, err
 	}
+	if value, ok, err := e.constructedDataValue(typ, constructor, args, what); ok || err != nil {
+		return value, err
+	}
 	// The object a usage's or feature's whole value constructs starts once that holds it.
 	held := e.ctx.heldConstruction != nil && e.ctx.heldConstruction.expr == constructor
 	_, inst, err := e.constructObject(func() (Message, error) {
@@ -1808,6 +1816,88 @@ func (e *EvalContext) evalConstructor(x lowered) (Value, error) {
 	}
 	e.ctx.noteConstructed(inst)
 	return e.ctx.objectValue(inst)
+}
+
+// constructedDataValue evaluates `new T(v)` of a data type T whose argument binds `self`:
+// a data value is its own self (Base.kerml `DataValue::self`), so what is constructed is v,
+// which must be a T. Not ok for a constructor binding no `self`.
+func (e *EvalContext) constructedDataValue(typ *symbols.Symbol, constructor *ast.ConstructorExpr, args operands, what string) (Value, bool, error) {
+	sem := e.ctx.model.semantics
+	if sem == nil || !sem.IsDataType(typ) {
+		return Value{}, false, nil
+	}
+	var self *lower.ExprEntry
+	slots := sem.ConstructibleFeatures(typ)
+	for i, arg := range args.positional {
+		if i < len(slots) && sem.IsSelf(slots[i]) {
+			self = arg
+		}
+	}
+	for j, arg := range args.named {
+		if feature, ok := e.ctx.resolveConstructorLabel(e.scope, constructor.Type, args.label(j)); ok && sem.IsSelf(feature) {
+			if self != nil {
+				return Value{}, false, fmt.Errorf("%s: self is bound twice", what)
+			}
+			self = arg
+		}
+	}
+	if self == nil {
+		return Value{}, false, nil
+	}
+	if args.count() != 1 {
+		return Value{}, false, fmt.Errorf("%s: self is the whole value, bound together with a feature of it", what)
+	}
+	// A refused argument leaves nothing: the objects it made are rolled back.
+	commit, rollback := e.ctx.beginJournal()
+	value, err := e.selfValue(typ, self, what)
+	if err != nil {
+		rollback()
+		return Value{}, false, err
+	}
+	commit()
+	return value, true, nil
+}
+
+// selfValue evaluates the argument binding the `self` of a data type typ: one value
+// (Base.kerml `self: Anything[1]`), a typ.
+func (e *EvalContext) selfValue(typ *symbols.Symbol, self *lower.ExprEntry, what string) (Value, error) {
+	value, err := e.evalExpr(lowered{entry: self})
+	if err != nil {
+		return Value{}, fmt.Errorf("eval argument self of %s: %w", what, err)
+	}
+	if msg := semantics.AssumedRange().HeldViolation(heldCountOf(&value)); msg != "" {
+		return Value{}, fmt.Errorf("%s: self: %w: %s", what, ErrMultiplicityViolation, msg)
+	}
+	value = soleElement(value)
+	conforms, refusal, err := e.ctx.valueConforms(e.scope, &value, typ, admitWritten)
+	if err != nil {
+		return Value{}, fmt.Errorf("%s: %w", what, err)
+	}
+	if !conforms {
+		if refusal == "" {
+			refusal = fmt.Sprintf("%s (%s) is not a %s", FormatValue(value), DescribeValue(value), SymbolText(typ))
+		}
+		return Value{}, fmt.Errorf("%s: self: %s", what, refusal)
+	}
+	return value, nil
+}
+
+// carriesSlot reports whether an object of typ holds the constructible feature slot
+// in its shape; one it does not hold (`self`, `portionOfLife`) the runtime answers itself.
+func (ctx *Context) carriesSlot(typ, slot *symbols.Symbol) bool {
+	sem := ctx.model.semantics
+	return slices.ContainsFunc(sem.ShapeFeatures(typ), func(f semantics.ShapeFeature) bool {
+		return sem.ConstructibleFeatureFor(typ, f.Declared) == slot
+	})
+}
+
+// errRuntimeAnswered refuses a constructor argument binding slot, a feature the object does not
+// hold: an expression it evaluates, or one the run time answers (`self`). Named as written.
+func errRuntimeAnswered(feature string, slot, typ *symbols.Symbol) error {
+	if !semantics.IsShapeFeature(slot) {
+		return fmt.Errorf("%s of %s is an expression the object evaluates; a constructor cannot bind a value to it", feature, typ.Name)
+	}
+	return fmt.Errorf("%s of %s is answered by the runtime itself; a constructor cannot bind it", feature, typ.Name)
 }
 
 // constructObject materializes the object `new T(…)` denotes (KerML §7.4.9): an occurrence
@@ -1899,17 +1989,18 @@ func (e *EvalContext) messageType(scope *symbols.Scope, typeRef *ast.QualifiedNa
 // argument under the feature it binds: a positional one the feature at its position
 // (`argN` where the type has none), a label the feature it names. Binding one feature
 // twice, by position and label or by two labels, is an error rather than the last
-// value. With loneValue a lone positional argument is also the message's Value.
+// value. An invocation's arguments bind what the invoked type holds, an expression taking no
+// position, and a lone positional one is also the message's Value.
 // Errors name the construct as written, `send T` unless stated otherwise.
 type messageArgs struct {
-	typeRef   *ast.QualifiedName
-	args      operands
-	loneValue bool
-	written   string
+	typeRef *ast.QualifiedName
+	args    operands
+	invoked bool
+	written string
 }
 
 func (e *EvalContext) buildTypedMessage(scope *symbols.Scope, signalType string, signal *symbols.Symbol, target string, in messageArgs) (Message, error) {
-	typeRef, args, named, loneValue := in.typeRef, in.args.positional, in.args.named, in.loneValue
+	typeRef, args, named, invoked := in.typeRef, in.args.positional, in.args.named, in.invoked
 	written := in.written
 	if written == "" {
 		written = "send " + signalType
@@ -1919,6 +2010,9 @@ func (e *EvalContext) buildTypedMessage(scope *symbols.Scope, signalType string,
 	var slots []*symbols.Symbol
 	if signal != nil && e.ctx != nil && e.ctx.model.semantics != nil {
 		slots = e.ctx.model.semantics.ConstructibleFeatures(signal)
+		if invoked {
+			slots = slices.DeleteFunc(slices.Clone(slots), func(slot *symbols.Symbol) bool { return !semantics.IsShapeFeature(slot) })
+		}
 	}
 	bound := make(map[*symbols.Symbol]string, len(args)+len(named))
 	for i, arg := range args {
@@ -1928,11 +2022,14 @@ func (e *EvalContext) buildTypedMessage(scope *symbols.Scope, signalType string,
 		}
 		name := fmt.Sprintf("arg%d", i+1)
 		if i < len(slots) {
+			if !e.ctx.carriesSlot(signal, slots[i]) {
+				return Message{}, fmt.Errorf("%s: %w", written, errRuntimeAnswered(slots[i].Name, slots[i], signal))
+			}
 			name = slots[i].Name
 			bound[slots[i]] = name
 		}
 		msg.Payload[name] = value
-		if loneValue && len(args) == 1 && len(named) == 0 {
+		if invoked && len(args) == 1 && len(named) == 0 {
 			msg.Value = &value
 		}
 	}
@@ -1977,6 +2074,9 @@ func (e *EvalContext) constructorLabel(scope *symbols.Scope, signal *symbols.Sym
 		return f.Declared == feature || f.Symbol == feature
 	})
 	if i < 0 {
+		if slot := e.ctx.model.semantics.ConstructibleFeatureFor(signal, feature); slot != nil {
+			return "", errRuntimeAnswered(label, slot, signal)
+		}
 		return "", fmt.Errorf("%s is not a feature of %s", label, signal.Name)
 	}
 	slot := e.ctx.model.semantics.ConstructibleFeatureFor(signal, shape[i].Declared)

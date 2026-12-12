@@ -80,7 +80,7 @@ func IsEntryTransition(source ast.Node) bool {
 // machine's own body. A state standing for a region of a parallel state starts
 // where that region's entry transitions say.
 func (g *StateGraph) StartOf(owner ast.Node) []*EntryTransition {
-	return g.EntryTransitions[g.EntryOwner(owner)]
+	return g.entriesIn(g.EntryOwner(owner))
 }
 
 // EntryOwner is the body owner's entry transitions are written in, as
@@ -114,14 +114,14 @@ func (g *StateGraph) unconditionalEntryTarget(target ast.Node, seen map[*ast.Pse
 	case *ast.StateNode:
 		return node
 	case *ast.PseudostateNode:
-		if seen[node] || len(g.Transitions[node]) != 1 || g.Transitions[node][0].Guard != nil {
+		if seen[node] || len(g.transitionsFrom(node)) != 1 || g.transitionsFrom(node)[0].Guard != nil {
 			return nil
 		}
 		if seen == nil {
 			seen = make(map[*ast.PseudostateNode]bool)
 		}
 		seen[node] = true
-		return g.unconditionalEntryTarget(g.Transitions[node][0].Target, seen)
+		return g.unconditionalEntryTarget(g.transitionsFrom(node)[0].Target, seen)
 	default:
 		return nil
 	}
@@ -129,7 +129,7 @@ func (g *StateGraph) unconditionalEntryTarget(target ast.Node, seen map[*ast.Pse
 
 // addEntryTransition records a transition out of a body's entry action.
 func (g *StateGraph) addEntryTransition(owner ast.Node, transition *EntryTransition) {
-	g.EntryTransitions[owner] = append(g.EntryTransitions[owner], transition)
+	g.draft.EntryTransitions[owner] = append(g.entriesIn(owner), transition)
 	g.recordDeclaredIn(transition.Decl, transition.Scope)
 	g.designateInitial(entryTransitionTarget(transition))
 }
@@ -138,12 +138,12 @@ func (g *StateGraph) addEntryTransition(owner ast.Node, transition *EntryTransit
 // Entry transitions written there replace those the body inherited, as its own
 // entry behavior replaces the inherited one (pickBehaviors).
 func (g *StateGraph) withOwnEntryTransitions(owner ast.Node, collect func() error) error {
-	inherited := len(g.EntryTransitions[owner])
+	inherited := len(g.entriesIn(owner))
 	if err := collect(); err != nil {
 		return err
 	}
-	if transitions := g.EntryTransitions[owner]; inherited > 0 && len(transitions) > inherited {
-		g.EntryTransitions[owner] = transitions[inherited:]
+	if transitions := g.entriesIn(owner); inherited > 0 && len(transitions) > inherited {
+		g.draft.EntryTransitions[owner] = transitions[inherited:]
 		g.redesignateInitials()
 	}
 	return nil
@@ -152,8 +152,8 @@ func (g *StateGraph) withOwnEntryTransitions(owner ast.Node, collect func() erro
 // redesignateInitials recomputes the states some entry transition names, once a
 // body's inherited entry transitions have been dropped.
 func (g *StateGraph) redesignateInitials() {
-	g.designatedInitials = make(map[*ast.StateNode]bool)
-	for _, transitions := range g.EntryTransitions {
+	g.draft.designatedInitials = make(map[*ast.StateNode]bool)
+	for _, transitions := range g.draft.EntryTransitions {
 		for _, transition := range transitions {
 			g.designateInitial(entryTransitionTarget(transition))
 		}
@@ -170,7 +170,7 @@ func entryTransitionTarget(transition *EntryTransition) ast.Node {
 // entryOwner is the body an entry transition written in state's body starts: the
 // region when state stands for one of a parallel state, else the state itself.
 func (g *StateGraph) entryOwner(state *ast.StateNode) ast.Node {
-	if region := g.HiddenRegionOf[state]; region != nil {
+	if region := g.hiddenRegionOf(state); region != nil {
 		return region
 	}
 	return state
@@ -180,7 +180,7 @@ func (g *StateGraph) entryOwner(state *ast.StateNode) ast.Node {
 // state standing for a parallel state's region, nil for the machine's own body.
 func (g *StateGraph) entryState(owner ast.Node) *ast.StateNode {
 	if region, ok := owner.(*ast.StateRegion); ok {
-		if state := g.RegionState[region]; state != nil {
+		if state := g.regionState(region); state != nil {
 			return state
 		}
 	}

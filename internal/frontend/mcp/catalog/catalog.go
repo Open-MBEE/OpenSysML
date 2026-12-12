@@ -317,6 +317,7 @@ var CLIOnly = map[string]string{
 	"bundle":               "archives a project directory on the host",
 	"unbundle":             "writes a project directory on the host",
 	"jobs":                 "host concurrency",
+	"drawio-library":       "prints a file of the build for draw.io to open; it reads no model",
 	"compile":              hostToolchain,
 	"target":               hostToolchain,
 	"source":               hostToolchain,

@@ -1346,13 +1346,12 @@ pub mod element_property_value {
 pub struct DiagnosticsRequest {
     #[prost(string, tag="1")]
     pub model_hash: ::prost::alloc::string::String,
-    /// Lints left out of the diagnostics, by code (`sysml -disable-lint`): one of
-    /// undeclared-signal, deferred-keeper-unmarked or
-    /// rounded-real-literal. A code naming no lint is INVALID_ARGUMENT.
+    /// Lints left out of the diagnostics, by code (`sysml -disable-lint`), as
+    /// docs/reference/diagnostics.md lists them. A code naming no lint is INVALID_ARGUMENT.
     #[prost(string, repeated, tag="2")]
     pub disable_lint: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
-    /// Opt-in lints kept in the diagnostics, by code (`sysml -enable-lint`):
-    /// rounded-real-literal. Off unless named; disable_lint wins.
+    /// Opt-in lints kept in the diagnostics, by code (`sysml -enable-lint`).
+    /// Off unless named; disable_lint wins.
     #[prost(string, repeated, tag="3")]
     pub enable_lint: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }

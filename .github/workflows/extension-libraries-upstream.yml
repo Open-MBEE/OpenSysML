@@ -7,7 +7,8 @@ name: Extension libraries upstream
 # blocking pull requests. It never pushes and never opens issues.
 on:
   schedule:
-    - cron: '41 4 * * *'
+    # 09:41 UTC (01:41 PST) daily: overnight Pacific time, off the PR runs' hours.
+    - cron: '41 9 * * *'
   workflow_dispatch:
     inputs:
       ref:

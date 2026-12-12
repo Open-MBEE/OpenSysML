@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"sync"
@@ -29,6 +30,9 @@ type Server struct {
 	// than a handler tearing the connection down under itself.
 	exited   chan struct{}
 	exitOnce sync.Once
+	// sessionCtx ends when Run returns, which stops a workspace load still running
+	// for it; a server driven without Run has a session that never ends.
+	sessionCtx context.Context
 
 	// crossDoc coalesces the sweep that republishes the other open documents, so
 	// a burst of keystrokes costs one pass over them instead of one per change.
@@ -123,6 +127,7 @@ func NewServer(ws *model.Workspace, opts ...Option) *Server {
 	s := &Server{
 		ws:           ws,
 		exited:       make(chan struct{}),
+		sessionCtx:   context.Background(),
 		crossDoc:     model.NewDebouncer(crossDocRefreshWindow),
 		renderNotify: model.NewDebouncer(crossDocRefreshWindow),
 		debug:        newDebugService(),
@@ -145,8 +150,15 @@ func NewServer(ws *model.Workspace, opts ...Option) *Server {
 // chain this server needs, with the lifecycle ordered ahead of the asynchronous
 // dispatch.
 func (s *Server) Run(ctx context.Context, rwc io.ReadWriteCloser) error {
-	stream := jsonrpc2.NewStream(rwc)
-	conn := jsonrpc2.NewConn(stream, jsonrpc2.WithCodec(lspCodec{}))
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	s.sessionCtx = ctx
+	stream := &sessionStream{Stream: jsonrpc2.NewStream(rwc), ended: make(chan struct{})}
+	var wire jsonrpc2.Stream = stream
+	if frames, ok := stream.Stream.(frameStream); ok {
+		wire = &sessionFrameStream{sessionStream: stream, frames: frames}
+	}
+	conn := jsonrpc2.NewConn(wire, jsonrpc2.WithCodec(lspCodec{}))
 	client := protocol.ClientDispatcher(conn)
 	ctx = protocol.WithClient(ctx, client)
 	s.client = client
@@ -161,7 +173,74 @@ func (s *Server) Run(ctx context.Context, rwc io.ReadWriteCloser) error {
 		// which a blocking stdin never releases.
 		_ = stream.Close()
 		return nil
+	case <-stream.ended:
+		// The client is gone: the session ends now, not when the handlers
+		// still running for it have finished, and their loads are cancelled.
+		_ = stream.Close()
+		return s.streamEnded(stream.err)
 	}
+}
+
+// streamEnded is what Run returns for a stream that ended on err: nil after an
+// exit, a close between messages or the caller's cancellation, as the connection does.
+func (s *Server) streamEnded(err error) error {
+	select {
+	case <-s.exited:
+		return nil
+	default:
+	}
+	if errors.Is(err, io.EOF) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return nil
+	}
+	return err
+}
+
+// sessionStream reports the end of the stream's readable side when it is read,
+// which the connection reports only once every handler has returned.
+type sessionStream struct {
+	jsonrpc2.Stream
+	ended chan struct{}
+	once  sync.Once
+	// err is the read error that ended the stream, set before ended is closed.
+	err error
+}
+
+func (s *sessionStream) Read(ctx context.Context) (jsonrpc2.Message, int64, error) {
+	msg, n, err := s.Stream.Read(ctx)
+	s.readEnded(err)
+	return msg, n, err
+}
+
+func (s *sessionStream) readEnded(err error) {
+	if err != nil {
+		s.once.Do(func() {
+			s.err = err
+			close(s.ended)
+		})
+	}
+}
+
+// frameStream is the raw frame access the connection reads batches through,
+// which a stream wrapped without it would lose.
+type frameStream interface {
+	ReadFrame(ctx context.Context) ([]byte, int64, error)
+	WriteFrame(ctx context.Context, data []byte) (int64, error)
+}
+
+// sessionFrameStream is a sessionStream over a stream that gives frame access.
+type sessionFrameStream struct {
+	*sessionStream
+	frames frameStream
+}
+
+func (s *sessionFrameStream) ReadFrame(ctx context.Context) ([]byte, int64, error) {
+	frame, n, err := s.frames.ReadFrame(ctx)
+	s.readEnded(err)
+	return frame, n, err
+}
+
+func (s *sessionFrameStream) WriteFrame(ctx context.Context, data []byte) (int64, error) {
+	return s.frames.WriteFrame(ctx, data)
 }
 
 // lspCodec encodes the wire as the protocol library does, so optional and union types are written as

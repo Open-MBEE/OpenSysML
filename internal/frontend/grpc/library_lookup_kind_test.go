@@ -11,6 +11,7 @@ import (
 // A standard-library element is read as the lookup kind states it: its normative id only as
 // an id, on both RPCs, and its qualified name as a name.
 func TestLibraryElementIsReadAsTheStatedLookupKind(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, elementPropertiesModel)
 	types := r.property("EP::Pair::x", "type")
 	if len(types.Values) != 1 || types.Values[0].GetElement().GetQualifiedName() != "ScalarValues::Real" {
@@ -49,6 +50,7 @@ func TestLibraryElementIsReadAsTheStatedLookupKind(t *testing.T) {
 // A library element's normative id names the library element, not a model declaration the
 // model spells with the same qualified name.
 func TestLibraryIDIsNotTheModelHomonym(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, "package ScalarValues { part def Real { part own; } }\n")
 	byID, byName := pb.LookupKind_LOOKUP_KIND_ELEMENT_ID, pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME
 	read := func(id string, lookup pb.LookupKind) *pb.SymbolInfo {
@@ -76,6 +78,7 @@ func TestLibraryIDIsNotTheModelHomonym(t *testing.T) {
 // A model with a syntax error still reads a library element by its normative id: the id
 // names the library's catalog, which the model's own parse does not touch.
 func TestLibraryIDIsReadInAModelWithASyntaxError(t *testing.T) {
+	t.Parallel()
 	types := parseForElementProperties(t, elementPropertiesModel).property("EP::Pair::x", "type")
 	if len(types.Values) != 1 || types.Values[0].GetElement().GetQualifiedName() != "ScalarValues::Real" {
 		t.Fatalf("EP::Pair::x.type = %+v", types)
@@ -96,6 +99,7 @@ func TestLibraryIDIsReadInAModelWithASyntaxError(t *testing.T) {
 // The id a library element is reported under names it as an id again, beside a model package
 // of its library package's name that has no such member.
 func TestReportedLibraryIDIsReadBesideAModelPackageOfItsPackagesName(t *testing.T) {
+	t.Parallel()
 	types := parseForElementProperties(t, elementPropertiesModel).property("EP::Pair::x", "type")
 	if len(types.Values) != 1 || types.Values[0].GetElement().GetQualifiedName() != "ScalarValues::Real" {
 		t.Fatalf("EP::Pair::x.type = %+v", types)

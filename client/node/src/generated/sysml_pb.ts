@@ -3043,17 +3043,16 @@ export type DiagnosticsRequest = Message<"sysml.DiagnosticsRequest"> & {
   modelHash: string;
 
   /**
-   * Lints left out of the diagnostics, by code (`sysml -disable-lint`): one of
-   * undeclared-signal, deferred-keeper-unmarked or
-   * rounded-real-literal. A code naming no lint is INVALID_ARGUMENT.
+   * Lints left out of the diagnostics, by code (`sysml -disable-lint`), as
+   * docs/reference/diagnostics.md lists them. A code naming no lint is INVALID_ARGUMENT.
    *
    * @generated from field: repeated string disable_lint = 2;
    */
   disableLint: string[];
 
   /**
-   * Opt-in lints kept in the diagnostics, by code (`sysml -enable-lint`):
-   * rounded-real-literal. Off unless named; disable_lint wins.
+   * Opt-in lints kept in the diagnostics, by code (`sysml -enable-lint`).
+   * Off unless named; disable_lint wins.
    *
    * @generated from field: repeated string enable_lint = 3;
    */

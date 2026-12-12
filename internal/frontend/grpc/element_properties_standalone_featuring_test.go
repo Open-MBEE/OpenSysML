@@ -11,6 +11,7 @@ import (
 // Feature::featuringType derives from every TypeFeaturing of the feature (KerML 8.3.3.3.4), so a
 // standalone `featuring` declaration answers as `featured by` does, and as Model.FeaturingTypes.
 func TestElementPropertiesFeaturingTypeReadsStandaloneFeaturing(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Language: "kerml",
@@ -97,6 +98,7 @@ func TestElementPropertiesFeaturingTypeReadsStandaloneFeaturing(t *testing.T) {
 // A library element is read from its library document's form, which holds no TypeFeaturing of the
 // model: the model's `featuring` of a library feature completes its featuringType (KerML 8.3.3.3.4).
 func TestElementPropertiesLibraryFeatureReadsTheModelsFeaturing(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Language: "kerml",
@@ -226,6 +228,7 @@ func (p *elementReaderProbe) libraryFeaturingTypes(element string) []string {
 
 // A `featuring` declaration of an excluded document gives no feature a featuring type on a read.
 func TestElementPropertiesFeaturingTypeLeavesOutAnExcludedDocument(t *testing.T) {
+	t.Parallel()
 	r := parseDocumentsForElementProperties(t,
 		&pb.SourceDocument{Name: "a.kerml", Language: "kerml", Source: &pb.SourceDocument_Content{Content: `package A {
 	classifier T;
@@ -258,6 +261,7 @@ func TestElementPropertiesFeaturingTypeLeavesOutAnExcludedDocument(t *testing.T)
 // A `member` feature has no FeatureMembership, so the type holding it is not one of its featuring
 // types (KerML 8.3.3.3.4), on the property read and the reflective read alike.
 func TestElementPropertiesFeaturingTypeLeavesOutTheHolderOfAMemberFeature(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Language: "kerml",

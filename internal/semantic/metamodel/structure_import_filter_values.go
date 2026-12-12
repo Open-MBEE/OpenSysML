@@ -222,7 +222,9 @@ func compareFilterValues(operator string, left, right filterValue) (filterValue,
 }
 
 // structureTypeArgument is the one type a classification or cast operator names, which
-// the element form states as the typing of the operator's parameter.
+// the element form states as the typing of the operator's parameter. What a parameter
+// redefines or subsets is not the argument: with the implied relationships included, each
+// parameter also redefines the one of the operator's function.
 func (e *Evaluator) structureTypeArgument(operator Element) (Element, bool) {
 	parameters, handled, ok := e.structureOwnedFeatures(operator)
 	if !handled || !ok {
@@ -233,11 +235,25 @@ func (e *Evaluator) structureTypeArgument(operator Element) (Element, bool) {
 		if parameter.Kind != ElementValue {
 			return Element{}, false
 		}
-		types, ok := e.structureSpecializedGeneralTypes(parameter.Element)
-		if !ok {
+		typings, handled, ok := e.structureOwnedFilter(parameter.Element, "FeatureTyping", false)
+		if !handled || !ok {
 			return Element{}, false
 		}
-		tested = append(tested, types...)
+		for _, typing := range typings.Values {
+			if typing.Kind != ElementValue {
+				return Element{}, false
+			}
+			types, ok := e.relationshipEndpoints(typing.Element, "type")
+			if !ok {
+				return Element{}, false
+			}
+			for _, typ := range types {
+				if typ.Kind != ElementValue {
+					return Element{}, false
+				}
+				tested = append(tested, typ.Element)
+			}
+		}
 	}
 	if len(tested) != 1 {
 		return Element{}, false

@@ -18,7 +18,7 @@ func lintDiags(t *testing.T, src, code string, mode diag.ConformanceMode) []diag
 	root := parser.New(source.New(name, []byte(src))).ParseFile()
 	idx := newTestIndex()
 	idx.AddDocument(name, root)
-	all := AnalyzeWithOptions(name, source.KindSysML, root, nil, idx, Options{Conformance: mode})
+	all := AnalyzeWithOptions(name, source.KindSysML, root, nil, idx, Options{Conformance: mode, ModelHygiene: true})
 	var out []diag.Diagnostic
 	for _, d := range all {
 		if d.Code == code {

@@ -10,8 +10,9 @@ import (
 // everything under it exposed, and reads the element id of every node, port and edge back
 // through GetElementProperties: the ids of library elements, implied ones included.
 func TestRenderedLibraryElementIDsReadBack(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	_, bare := parseContent(t, srv, "package P;\n")
 	var model strings.Builder
 	var views, packages []string
@@ -35,8 +36,13 @@ func TestRenderedLibraryElementIDsReadBack(t *testing.T) {
 	}
 	parsed, _ := parseContent(t, srv, model.String())
 	sweep := newRenderedIDSweep(srv)
-	for i, v := range views {
-		sweep.render(parsed.ModelHash, packages[i], v)
-	}
+	t.Run("views", func(t *testing.T) {
+		for i, v := range views {
+			t.Run(packages[i], func(t *testing.T) {
+				t.Parallel()
+				sweep.render(parsed.ModelHash, packages[i], v)
+			})
+		}
+	})
 	sweep.report(t)
 }

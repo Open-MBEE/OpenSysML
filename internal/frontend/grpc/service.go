@@ -1261,7 +1261,7 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 				}
 				var runReads *resolve.Reads
 				doc.Unfiltered, runReads, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind, doc.Root,
-					doc.Diagnostics, idx, passes.Options{Conformance: mode, Context: ctx}, batch)
+					doc.Diagnostics, idx, passes.Options{Conformance: mode, Context: ctx, ModelHygiene: true}, batch)
 				reads[inputs[i].name] = runReads
 			}
 			// An analysis its context stopped between passes holds part of a report,

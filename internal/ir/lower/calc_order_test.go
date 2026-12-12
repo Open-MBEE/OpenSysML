@@ -221,23 +221,23 @@ func TestCalcNestedBlocksCarryTheirOwnPrecedence(t *testing.T) {
 		walkStatements(label, block.Statements)
 	}
 	walkGraph = func(label string, graph *ActionGraph) {
-		for _, node := range graph.Nodes {
-			stmts := graph.Bodies[node]
+		for _, node := range graph.decls() {
+			stmts := graph.at(node).body
 			if len(stmts) > 0 {
 				nodeMembers := ast.NodeBodyMembers(node)
 				if usage, ok := node.(*ast.Usage); ok {
 					nodeMembers = usage.Members
 				}
-				assertOrder(label+" action body", nodeMembers, stmts, graph.StatementOrders[node])
+				assertOrder(label+" action body", nodeMembers, stmts, graph.at(node).order)
 				walkStatements(label+" action body", stmts)
 			}
-			if subflow := graph.Subflows[node]; subflow != nil && subflow.Graph != nil {
+			if subflow := graph.at(node).subflow; subflow != nil && subflow.Graph != nil {
 				if steps, ok := subflow.Graph.StatementList(); ok {
 					nodeMembers := ast.NodeBodyMembers(node)
 					if usage, ok := node.(*ast.Usage); ok {
 						nodeMembers = usage.Members
 					}
-					assertOrder(label+" subflow", nodeMembers, steps, graph.StatementOrders[node])
+					assertOrder(label+" subflow", nodeMembers, steps, graph.at(node).order)
 				}
 				walkGraph(label+" subflow", subflow.Graph)
 			}

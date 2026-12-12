@@ -74,6 +74,7 @@ func takenInt(t *testing.T, out map[string]Value, name string) int64 {
 // A weighted decision under a seed draws a branch; the same seed draws the same
 // branch, and the trace records the weights and the draw.
 func TestWeightedDecisionDrawsUnderASeed(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, weightedRouteModel)
 	picks := map[int64]int{}
 	for seed := uint64(1); seed <= 40; seed++ {
@@ -142,6 +143,7 @@ package test {
 // branches are drawn by their weights renormalized, and the most probable of
 // them is taken unseeded.
 func TestWeightedDecisionDrawsAmongTheHoldingBranches(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, guardedRouteModel)
 	picks := map[int64]int{}
 	for seed := uint64(1); seed <= 40; seed++ {
@@ -174,6 +176,7 @@ func TestWeightedDecisionDrawsAmongTheHoldingBranches(t *testing.T) {
 // A weighted branch left holding alone is taken without a choice or a draw, its
 // weight read all the same.
 func TestSoleHoldingWeightedBranchIsTakenWithoutADraw(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `
 package test {
 	private import ScalarValues::*;
@@ -209,6 +212,7 @@ package test {
 }
 
 func TestModelSeedIsIndependentOfTheScheduleSeed(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, drawingModel)
 	_, a, err := runAction(t, m, "draw", "seed:1", 7)
 	if err != nil {
@@ -237,6 +241,7 @@ func TestModelSeedIsIndependentOfTheScheduleSeed(t *testing.T) {
 // Unseeded, a declared or reverse run takes the most probable branch, whatever
 // the declaration order, and never draws.
 func TestWeightedDecisionTakesTheMostProbableBranchUnseeded(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, weightedRouteModel)
 	for _, policy := range []string{"declared", "reverse"} {
 		ctx, out, err := runAction(t, m, "route", policy)
@@ -307,6 +312,7 @@ package test {
 // it takes the most probable branch whatever the schedule order, and under a seed
 // it is drawn, the same seed drawing the same branch.
 func TestWeightedCaseStepsKeepTheirWeights(t *testing.T) {
+	t.Parallel()
 	verify := func(t *testing.T, policy string) (string, ChoicePoint) {
 		t.Helper()
 		idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, weightedCasesModel))
@@ -364,6 +370,7 @@ func TestWeightedCaseStepsKeepTheirWeights(t *testing.T) {
 
 // Explore still enumerates every branch of a weighted decision, weights notwithstanding.
 func TestExploreEnumeratesWeightedBranches(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, weightedRouteModel)
 	x := m.exploreAction(t, "explore", "route")
 	if !x.Complete() || len(x.Outcomes) != 2 {
@@ -386,6 +393,7 @@ func exactExploredProbability(t *testing.T, outcome ExploredOutcome) float64 {
 
 // A weighted decision gives each branch the model's stated share.
 func TestExploreWeighsLinearizations(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, weightedRouteModel)
 	x := m.exploreAction(t, "explore", "route")
 	if !x.Complete() || !x.weighted || len(x.Outcomes) != 2 {
@@ -411,6 +419,7 @@ func TestExploreWeighsLinearizations(t *testing.T) {
 // Scheduling choices have no probability; the weighted draw is bounded over
 // the schedulers that reach each outcome.
 func TestExploreSchedulingChoicesDoNotAddProbability(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		private import Stochastic::*;
@@ -470,6 +479,7 @@ func TestExploreSchedulingChoicesDoNotAddProbability(t *testing.T) {
 }
 
 func TestExploreIncompleteProbabilityBoundsNeedWeightedDraws(t *testing.T) {
+	t.Parallel()
 	weighted := parseLibraryModel(t, weightedRouteModel).exploreAction(t, "explore:runs=1", "route")
 	if weighted.Complete() || !weighted.weighted || !weighted.ProbabilitiesBounded() {
 		t.Fatalf("weighted exploration status %q, weighted=%v bounded=%v; want incomplete weighted lower bounds",
@@ -494,6 +504,7 @@ func TestExploreIncompleteProbabilityBoundsNeedWeightedDraws(t *testing.T) {
 }
 
 func TestExploreSchedulingIndependentOfWeightedDrawHasExactProbabilities(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		private import Stochastic::*;
@@ -535,6 +546,7 @@ func TestExploreSchedulingIndependentOfWeightedDrawHasExactProbabilities(t *test
 }
 
 func TestExploreMixedSchedulingAndWeightedProbabilityRanges(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		private import Stochastic::*;
@@ -589,6 +601,7 @@ func TestExploreMixedSchedulingAndWeightedProbabilityRanges(t *testing.T) {
 // A random function call without a seed, model or schedule, is a typed refusal
 // naming the call and the seed it needs; a probe of it draws nothing.
 func TestRandomFunctionRefusesToDrawUnseeded(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, drawingModel)
 	for _, policy := range []string{"", "declared", "reverse"} {
 		ctx, _, err := runAction(t, m, "draw", policy)
@@ -608,6 +621,7 @@ func TestRandomFunctionRefusesToDrawUnseeded(t *testing.T) {
 // Every random function refuses arguments bounding no distribution with a typed
 // error, before any draw is made.
 func TestRandomFunctionsRefuseAnEmptyDomain(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ name, expr, want string }{
 		{"uniform reversed", "uniform(80.0, 1.0)", "lo exceeds hi"},
 		{"uniformInteger reversed", "uniformInteger(6, 1)", "lo exceeds hi"},
@@ -643,6 +657,7 @@ func TestRandomFunctionsRefuseAnEmptyDomain(t *testing.T) {
 // A bound that is not a finite number, which no expression the evaluator accepts
 // produces but a library caller may hand in, is refused before any draw.
 func TestRandomFunctionsRefuseANonFiniteBound(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, drawingModel)
 	ctx, _ := m.fresh()
 	ctx.SetModelSeed(1)
@@ -667,6 +682,7 @@ func TestRandomFunctionsRefuseANonFiniteBound(t *testing.T) {
 // uniformInteger draws both ends of its range, exactly the one value of a
 // zero-width range, and the whole Integer range without overflowing.
 func TestUniformIntegerCoversItsRangeInclusively(t *testing.T) {
+	t.Parallel()
 	draw := func(t *testing.T, call string, seeds int) []int64 {
 		t.Helper()
 		m := parseLibraryModel(t, `
@@ -720,6 +736,7 @@ func TestUniformIntegerCoversItsRangeInclusively(t *testing.T) {
 
 // Each random function draws within its support and, under a fixed seed, the same value.
 func TestRandomFunctionsDrawWithinTheirSupport(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `
 		package test {
 			private import ScalarValues::*;
@@ -767,6 +784,7 @@ func TestRandomFunctionsDrawWithinTheirSupport(t *testing.T) {
 // largest Real the raw draw overflows to infinity on some seeds, and each such
 // run still yields a finite value that replays.
 func TestNormalDrawsStayFiniteNearTheLargestReal(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `
 		package test {
 			private import ScalarValues::*;
@@ -812,6 +830,7 @@ func TestNormalDrawsStayFiniteNearTheLargestReal(t *testing.T) {
 // forms, overflow — still bound the draws: every one is finite, within the
 // interval, spread over it rather than piled at hi, and replays.
 func TestWideBoundsStillBoundTheDraws(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `
 		package test {
 			private import ScalarValues::*;
@@ -895,6 +914,7 @@ func TestBetweenAndFractionOfWideSpans(t *testing.T) {
 // A run's witness records its draws, and replaying it reproduces the run: the same
 // values, the same branch, every draw consumed, no generator consulted.
 func TestReplayReproducesTheDrawsAndTheWeightedBranch(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `
 		package test {
 			private import ScalarValues::*;
@@ -954,6 +974,7 @@ func TestReplayReproducesTheDrawsAndTheWeightedBranch(t *testing.T) {
 // one drawn for another call, one missing, one left over, one the call could not
 // have drawn, and one spelt unreadably.
 func TestReplayRefusesDrawsItCannotConsume(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, drawingModel)
 	ctx, _, err := runAction(t, m, "draw", "seed:3")
 	if err != nil {
@@ -1015,6 +1036,7 @@ func TestReplayRefusesDrawsItCannotConsume(t *testing.T) {
 // A replayed draw must lie where its call's distribution puts it: a triangular draw
 // within its bounds, a normal draw finite and, at zero deviation, at the mean.
 func TestReplayRefusesDrawsOutsideTheCallsDistribution(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `
 		package test {
 			private import ScalarValues::*;
@@ -1085,6 +1107,7 @@ func TestReplayRefusesDrawsOutsideTheCallsDistribution(t *testing.T) {
 // A replayed witness's weighted choice is followed as recorded, even where a seed
 // would draw the other branch, and a choice not among the holding branches is refused.
 func TestReplayFollowsTheRecordedWeightedBranch(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, weightedRouteModel)
 	x := m.exploreAction(t, "explore", "route")
 	for _, o := range x.Outcomes {
@@ -1112,6 +1135,7 @@ func TestReplayFollowsTheRecordedWeightedBranch(t *testing.T) {
 // One weighed otherwise, drawn impossibly, or drawn for the other branch is refused
 // as a stale witness is, whatever the model seed would draw.
 func TestReplayRefusesAWeightedMoveTheDecisionDoesNotFit(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, weightedRouteModel)
 	ctx, _, err := runAction(t, m, "route", "declared", 7)
 	if err != nil {
@@ -1184,6 +1208,7 @@ func TestReplayRefusesAWeightedMoveTheDecisionDoesNotFit(t *testing.T) {
 // A replayed weighted move carries the witness's draw, so the replay's own witness
 // reads as the run's did.
 func TestReplayCarriesTheWitnessedDraw(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, weightedRouteModel)
 	ctx, _, err := runAction(t, m, "route", "declared", 7)
 	if err != nil {
@@ -1206,6 +1231,7 @@ func TestReplayCarriesTheWitnessedDraw(t *testing.T) {
 // A probe of a run that draws — a checker's or explorer's preview — leaves the
 // modeled stream where it was: the run after it draws what it would have.
 func TestProbeRestoresTheModeledStream(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, drawingModel)
 	ctx, _ := m.fresh()
 	mustSchedule(t, ctx, mustPolicy(t, "seed:5"))
@@ -1242,6 +1268,7 @@ func TestProbeRestoresTheModeledStream(t *testing.T) {
 // Under check, a weighted decision is searched like any other: both branches
 // are reached and reported as finals, the weights only recorded in the witness.
 func TestCheckSearchesWeightedBranchesAsASet(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, weightedRouteModel)
 	report := checkModel(t, m, "route", CheckBudget{}, CheckOptions{})
 	if len(report.Finals) != 2 {
@@ -1259,6 +1286,7 @@ func TestCheckSearchesWeightedBranchesAsASet(t *testing.T) {
 // same configuration and values are different states: the seeded stream stands
 // elsewhere on each, so what the run draws next differs.
 func TestCheckKeepsPathsApartByTheirModeledStream(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `
 package test {
 	private import ScalarValues::*;

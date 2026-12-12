@@ -405,8 +405,9 @@ func (e *ActionExecutor) declareRootFeatures(root *actionFrame, attributes []low
 // feature of root's own already holds stays that feature's (KerML 8.2.3.5.3): the
 // payload is then reached through its accept node alone.
 func (e *ActionExecutor) declareAcceptPayloads(root *actionFrame) {
-	for _, accept := range e.graph.Accepts {
-		if accept.ParamName == "" {
+	for _, id := range e.graph.NodeIDs() {
+		accept, accepts := e.graph.AcceptOf(id)
+		if !accepts || accept.ParamName == "" {
 			continue
 		}
 		if _, taken := root.features[accept.ParamName]; taken {

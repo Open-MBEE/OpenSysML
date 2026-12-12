@@ -465,7 +465,7 @@ func testRegionEntryGuardsReadTheRegionStateAttributes(t *testing.T) {
 		exec := stateExecutorForSource(t, "Machine", src)
 		active := make(map[string]string)
 		for _, state := range exec.ActiveStates() {
-			active[exec.graph.ParentState[state].Name] = state.Name
+			active[exec.stateDecl(exec.graph.ParentOf(exec.stateID(state))).Name] = state.Name
 		}
 		if active["left"] != "off" || active["right"] != "on" {
 			t.Errorf("%s: expected left in off and right in on after their entry behaviors, got %v", name, active)

@@ -11,6 +11,7 @@ import (
 )
 
 func TestRuntimeRobustnessNamespaceSuccession(t *testing.T) {
+	t.Parallel()
 	t.Run("cycle", testNamespaceSuccessionCycle)
 	t.Run("explicit_start_violation", testNamespaceSuccessionExplicitStartViolation)
 	t.Run("completed_later_before_earlier", testNamespaceSuccessionCompletedLaterBeforeEarlier)

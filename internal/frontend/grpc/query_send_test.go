@@ -10,6 +10,7 @@ import (
 // and receiverArgument are its arguments as written, each present only when the
 // send writes it (SysML v2 §8.3.17.15).
 func TestQuerySendActionArguments(t *testing.T) {
+	t.Parallel()
 	model := `package Demo {
 		item def Alarm;
 		part def Monitor {

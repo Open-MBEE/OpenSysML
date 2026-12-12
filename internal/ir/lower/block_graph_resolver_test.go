@@ -58,12 +58,12 @@ func TestToActionNodeFlowKeepsInheritedProbabilityWeights(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			graph, node := actionNodeFlowFromSource(t, tc.src, tc.owner, "prep", tc.stateEntry)
-			subflow := graph.Subflows[node]
+			subflow := graph.at(node).subflow
 			if subflow == nil || subflow.Graph == nil || subflow.Err != nil {
 				t.Fatalf("typed behavior subflow = %#v, want a merged action graph", subflow)
 			}
 			decision := namedActionNode(t, subflow.Graph, "d")
-			edges := subflow.Graph.Edges[decision]
+			edges := subflow.Graph.at(decision).edges
 			if len(edges) != 2 {
 				t.Fatalf("inherited decision has %d edges, want 2", len(edges))
 			}
@@ -97,7 +97,7 @@ func TestToActionNodeFlowDefersRecursiveTypedAction(t *testing.T) {
 		}
 	}`
 	graph, entry := actionNodeFlowFromSource(t, src, "m", "prep", true)
-	prep := graph.Subflows[entry]
+	prep := graph.at(entry).subflow
 	if prep == nil || prep.Graph == nil || prep.Err != nil {
 		t.Fatalf("entry behavior subflow = %#v, want A's graph", prep)
 	}

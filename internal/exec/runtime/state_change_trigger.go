@@ -424,7 +424,7 @@ func (e *StateExecutor) observeChangedValue(relevant func([]*FeatureValue) bool)
 	}
 	// A transition effect runs after the source exits but before the target
 	// enters. Enclosing states remain active throughout that interval.
-	observe(e.graph.Machine, true)
+	observe(e.machine(), true)
 	for _, source := range e.stateDecls(e.graph.StateIDs()) {
 		observe(source, true)
 	}

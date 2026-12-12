@@ -132,8 +132,8 @@ func originName(node ast.Node) string {
 }
 
 // nodeKind is what a node of the graph does when a token reaches it.
-func (g *ActionGraph) nodeKind(node ast.Node) program.NodeKind {
-	if g.StatementRuns[node] {
+func (d *flowDraft) nodeKind(node ast.Node) program.NodeKind {
+	if d.StatementRuns[node] {
 		return program.NodeStatement
 	}
 	switch n := node.(type) {
@@ -160,7 +160,7 @@ func (g *ActionGraph) nodeKind(node ast.Node) program.NodeKind {
 	case *ast.IfActionNode:
 		return program.NodeIf
 	case *ast.Usage:
-		if _, ok := g.Accepts[node]; ok || n.IsAccept {
+		if _, ok := d.Accepts[node]; ok || n.IsAccept {
 			return program.NodeAccept
 		}
 		if n.IsTerminate {
@@ -169,30 +169,6 @@ func (g *ActionGraph) nodeKind(node ast.Node) program.NodeKind {
 		return program.NodeExecution
 	}
 	return program.NodeStatement
-}
-
-// assignIDs gives every node of the graph its id, dense from 1 in the order of
-// Nodes, and the origin and kind beside it; a graph lowered twice gets the same ids.
-func (g *ActionGraph) assignIDs() {
-	g.internExprs()
-	n := len(g.Nodes) + 1
-	g.ID = make(map[ast.Node]program.NodeID, len(g.Nodes))
-	g.Origins = make([]program.Origin, 1, n)
-	g.Kinds = make([]program.NodeKind, 1, n)
-	g.Provenance.nodes = make([]ast.Node, 1, n)
-	paths := originPaths{}
-	for _, node := range g.Nodes {
-		if _, seen := g.ID[node]; seen {
-			continue
-		}
-		id := program.NodeID(tableIndex(len(g.Provenance.nodes)))
-		g.ID[node] = id
-		g.Provenance.nodes = append(g.Provenance.nodes, node)
-		kind := g.nodeKind(node)
-		g.Kinds = append(g.Kinds, kind)
-		g.Origins = append(g.Origins, g.nodeOrigin(node, kind, paths))
-	}
-	g.stampIDs()
 }
 
 func (g *ActionGraph) nodeOrigin(node ast.Node, kind program.NodeKind, paths originPaths) program.Origin {
@@ -213,7 +189,7 @@ func (g *ActionGraph) nodeOrigin(node ast.Node, kind program.NodeKind, paths ori
 
 // OriginOf is the origin of a node of the graph; the zero Origin for one the graph does not index.
 func (g *ActionGraph) OriginOf(node ast.Node) program.Origin {
-	if id, ok := g.ID[node]; ok {
+	if id, ok := g.ids[node]; ok {
 		return g.Origins[id]
 	}
 	return program.Origin{}
@@ -233,7 +209,7 @@ func (g *StateGraph) assignIDs() {
 // assignEntryOrigins gives each entry transition its origin and the text of the
 // source it was written from, so a run names it without its declaration.
 func (g *StateGraph) assignEntryOrigins() {
-	for _, transitions := range g.EntryTransitions {
+	for _, transitions := range g.draft.EntryTransitions {
 		for _, entry := range transitions {
 			entry.Origin = program.Origin{Doc: g.DocOf(entry.Decl), Span: entry.Decl.Span(), Kind: "entry transition"}
 			if member, ok := entry.Decl.(*ast.TransitionMember); ok && member.Source != nil {
@@ -246,26 +222,26 @@ func (g *StateGraph) assignEntryOrigins() {
 // statesInOrder lists the graph's states once each: States in order, then the
 // graph-only states of a parallel body's usages, which parent chains and region tables reach.
 func (g *StateGraph) statesInOrder() []*ast.StateNode {
-	seen := make(map[*ast.StateNode]bool, len(g.States))
-	out := make([]*ast.StateNode, 0, len(g.States))
+	seen := make(map[*ast.StateNode]bool, len(g.stateDecls()))
+	out := make([]*ast.StateNode, 0, len(g.stateDecls()))
 	add := func(state *ast.StateNode) {
 		if state != nil && !seen[state] {
 			seen[state] = true
 			out = append(out, state)
 		}
 	}
-	for _, state := range g.States {
+	for _, state := range g.stateDecls() {
 		add(state)
 	}
-	for _, region := range g.TopRegions {
-		add(g.RegionState[region])
+	for _, region := range g.topRegionDecls() {
+		add(g.regionState(region))
 	}
 	for i := 0; i < len(out); i++ {
-		for parent := g.ParentState[out[i]]; parent != nil && !seen[parent]; parent = g.ParentState[parent] {
+		for parent := g.parentState(out[i]); parent != nil && !seen[parent]; parent = g.parentState(parent) {
 			add(parent)
 		}
-		for _, region := range g.CompositeStates[out[i]] {
-			add(g.RegionState[region])
+		for _, region := range g.regionsAt(out[i]) {
+			add(g.regionState(region))
 		}
 	}
 	return out
@@ -274,16 +250,16 @@ func (g *StateGraph) statesInOrder() []*ast.StateNode {
 func (g *StateGraph) assignStateIDs(paths originPaths) {
 	states := g.statesInOrder()
 	n := len(states) + 1
-	g.ID = make(map[*ast.StateNode]program.StateID, len(states))
+	g.idOf = make(map[*ast.StateNode]program.StateID, len(states))
 	g.Origins = make([]program.Origin, 1, n)
 	g.Provenance.states = make([]*ast.StateNode, 1, n)
 	for _, state := range states {
-		if _, seen := g.ID[state]; seen {
+		if _, seen := g.idOf[state]; seen {
 			continue
 		}
-		g.ID[state] = program.StateID(tableIndex(len(g.Provenance.states)))
+		g.idOf[state] = program.StateID(tableIndex(len(g.Provenance.states)))
 		g.Provenance.states = append(g.Provenance.states, state)
-		scope := g.StateScopes[state]
+		scope := g.stateScopeAt(state)
 		var sym *symbols.Symbol
 		if scope != nil {
 			sym = scope.Owner()
@@ -311,22 +287,22 @@ func (g *StateGraph) regionsInOrder() []*ast.StateRegion {
 			}
 		}
 	}
-	add(g.TopRegions)
+	add(g.topRegionDecls())
 	for _, state := range g.statesInOrder() {
-		add(g.CompositeStates[state])
+		add(g.regionsAt(state))
 	}
 	return out
 }
 
 func (g *StateGraph) assignRegionIDs(paths originPaths) {
 	regions := g.regionsInOrder()
-	g.RegionID = make(map[*ast.StateRegion]program.RegionID, len(regions))
+	g.regionIDOf = make(map[*ast.StateRegion]program.RegionID, len(regions))
 	g.RegionOrigins = make([]program.Origin, 1, len(regions)+1)
 	g.Provenance.regions = make([]*ast.StateRegion, 1, len(regions)+1)
 	for _, region := range regions {
-		g.RegionID[region] = program.RegionID(tableIndex(len(g.Provenance.regions)))
+		g.regionIDOf[region] = program.RegionID(tableIndex(len(g.Provenance.regions)))
 		g.Provenance.regions = append(g.Provenance.regions, region)
-		scope := g.regionScopeOf[region]
+		scope := g.draft.regionScopeOf[region]
 		if scope == nil {
 			scope = g.declaredIn[region]
 		}
@@ -341,15 +317,15 @@ func (g *StateGraph) assignRegionIDs(paths originPaths) {
 }
 
 func (g *StateGraph) assignPseudoIDs(paths originPaths) {
-	n := len(g.Pseudostates) + 1
-	g.PseudoID = make(map[*ast.PseudostateNode]program.PseudoID, len(g.Pseudostates))
+	n := len(g.pseudoDecls()) + 1
+	g.pseudoIDOf = make(map[*ast.PseudostateNode]program.PseudoID, len(g.pseudoDecls()))
 	g.PseudoOrigins = make([]program.Origin, 1, n)
 	g.Provenance.pseudos = make([]*ast.PseudostateNode, 1, n)
-	for _, ps := range g.Pseudostates {
-		if _, seen := g.PseudoID[ps]; seen {
+	for _, ps := range g.pseudoDecls() {
+		if _, seen := g.pseudoIDOf[ps]; seen {
 			continue
 		}
-		g.PseudoID[ps] = program.PseudoID(tableIndex(len(g.Provenance.pseudos)))
+		g.pseudoIDOf[ps] = program.PseudoID(tableIndex(len(g.Provenance.pseudos)))
 		g.Provenance.pseudos = append(g.Provenance.pseudos, ps)
 		scope := g.declaredIn[ps]
 		var sym *symbols.Symbol
@@ -376,7 +352,7 @@ func (g *StateGraph) vertexOrigin(decl ast.Node, scope *symbols.Scope, sym *symb
 func (g *StateGraph) transitionsInOrder() []*Transition {
 	var out []*Transition
 	for _, source := range g.transitionSources() {
-		out = append(out, g.Transitions[source]...)
+		out = append(out, g.transitionsFrom(source)...)
 	}
 	return out
 }

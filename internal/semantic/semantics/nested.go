@@ -27,14 +27,15 @@ func (m *Model) ImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
-// computeImplicitSubsettings derives ImplicitSubsettings' answer: the library feature of the first
-// rule the usage kind and its owner's kind match, the one ownedPerformanceFQN names beside it,
-// and `subparts` for a view's view.
+// computeImplicitSubsettings derives ImplicitSubsettings' answer: the first matching rule's feature, the
+// one ownedPerformanceFQN names, `subparts` for a view's view, `suboccurrences` for a composite portion
+// and `snapshots` or `timeSlices` for any portion.
 func (m *Model) computeImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbol {
 	var out []*symbols.Symbol
 	fqn := m.nestedSubsettingFQN(sym)
 	// The rule names the library's feature, whatever a model namespace of its package's name declares.
-	for _, name := range []string{fqn, m.ownedPerformanceFQN(sym, fqn), m.viewSubpartFQN(sym)} {
+	names := []string{fqn, m.ownedPerformanceFQN(sym, fqn), m.viewSubpartFQN(sym), PortionSuboccurrenceFQN(fqn), m.portionFQN(sym)}
+	for _, name := range names {
 		if name == "" {
 			continue
 		}
@@ -43,6 +44,38 @@ func (m *Model) computeImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbo
 		}
 	}
 	return out
+}
+
+// PortionSuboccurrenceFQN is `suboccurrences` beside the `timeSlices` or `snapshots` of a composite
+// portion, which neither subsets (SysML 8.3.9 checkOccurrenceUsageSuboccurrenceSpecialization).
+func PortionSuboccurrenceFQN(fqn string) string {
+	if fqn == "Occurrences::Occurrence::timeSlices" || fqn == "Occurrences::Occurrence::snapshots" {
+		return "Occurrences::Occurrence::suboccurrences"
+	}
+	return ""
+}
+
+// PortionFQN is the `snapshots` or `timeSlices` a portion usage subsets by its portionKind alone, whatever
+// its kind, owner or compositeness (SysML 8.3.9 checkOccurrenceUsageSnapshotSpecialization, ...TimeSlice...).
+func PortionFQN(portion ast.PortionKind) string {
+	switch portion {
+	case ast.PortionSnapshot:
+		return "Occurrences::Occurrence::snapshots"
+	case ast.PortionTimeslice:
+		return "Occurrences::Occurrence::timeSlices"
+	}
+	return ""
+}
+
+// portionFQN is PortionFQN of a SysML occurrence usage declared a snapshot or time slice;
+// portionKind is a property of OccurrenceUsage alone (SysML 8.3.9).
+func (m *Model) portionFQN(sym *symbols.Symbol) string {
+	usage, ok := sym.Decl.(*ast.Usage)
+	if !ok || usage.Portion == ast.PortionNone || !m.isSysMLUsage(sym) ||
+		!m.reflectiveMetaclassConforms(sym, "OccurrenceUsage") {
+		return ""
+	}
+	return PortionFQN(usage.Portion)
 }
 
 // viewSubpartFQN is `Items::Item::subparts` for a composite view a view owns: a part of
@@ -288,6 +321,10 @@ func ImplicitSubsettingCandidates(u NestedUsage, owner NestedOwner) []string {
 // settle on, or step when they end in the KerML step fallback, which what the
 // owner conforms to decides.
 func nestedRuleFQN(u NestedUsage, owner NestedOwner) (fqn string, step bool) {
+	// A port outside a port is referential however it is written (SysML 8.3.12 validatePortUsageIsReference).
+	if u.Kind == ast.UsagePort && !ownerInPortFamily(owner) {
+		u.Composite = false
+	}
 	if fqn := familyNestedFQN(u, owner); fqn != "" {
 		return fqn, false
 	}
@@ -333,6 +370,11 @@ func familyNestedFQN(u NestedUsage, owner NestedOwner) string {
 	if fqn := familyRoleNestedFQN(u, owner); fqn != "" {
 		return fqn
 	}
+	// checkPortUsageOwnedPortSpecialization reads no isComposite: an end port of a connection
+	// definition is an owned port of that part too. A flow is an action and no part (SysML 8.3.16.2).
+	if u.Kind == ast.UsagePort && ownerInPartFamily(owner) && !ownerIsFlow(owner) {
+		return "Parts::Part::ownedPorts"
+	}
 	if !u.Composite {
 		return ""
 	}
@@ -344,16 +386,21 @@ func familyNestedFQN(u NestedUsage, owner NestedOwner) string {
 func familyRoleNestedFQN(u NestedUsage, owner NestedOwner) string {
 	switch u.Kind {
 	case ast.UsageAction:
-		if u.Performed && ownerInPartFamily(owner) {
+		// A flow is an action and no part (SysML 8.3.16.2, 8.3.16.3).
+		if u.Performed && ownerInPartFamily(owner) && !ownerIsFlow(owner) {
 			return "Parts::Part::performedActions"
 		}
 	case ast.UsageState:
-		if u.Exhibited && ownerInPartFamily(owner) {
+		if u.Exhibited && ownerInPartFamily(owner) && !ownerIsFlow(owner) {
 			return "Parts::Part::exhibitedStates"
 		}
 	case ast.UsageUseCase:
 		if ownerInUseCaseFamily(owner) && u.Included {
 			return "UseCases::UseCase::includedUseCases"
+		}
+		// An include use case usage is a perform action usage (SysML 8.3.25.3).
+		if u.Included && ownerInPartFamily(owner) && !ownerIsFlow(owner) {
+			return "Parts::Part::performedActions"
 		}
 	case ast.UsageOccurrence, ast.UsageIndividual:
 		if u.Event && ownerInOccurrenceFamily(owner) {
@@ -403,9 +450,6 @@ func familyCompositeNestedFQN(u NestedUsage, owner NestedOwner) string {
 			return "Views::View::subviews"
 		}
 	case ast.UsagePort:
-		if ownerInPartFamily(owner) {
-			return "Parts::Part::ownedPorts"
-		}
 		if ownerInPortFamily(owner) {
 			return "Ports::Port::subports"
 		}
@@ -566,11 +610,8 @@ func (m *Model) IsSubrequirement(sym *symbols.Symbol) bool {
 // is the KerML step fallback.
 func occurrenceNestedFQN(owner NestedOwner, composite bool, portion ast.PortionKind, stepFallback bool) (string, bool) {
 	if composite && ownerInOccurrenceFamily(owner) {
-		switch portion {
-		case ast.PortionTimeslice:
-			return "Occurrences::Occurrence::timeSlices", false
-		case ast.PortionSnapshot:
-			return "Occurrences::Occurrence::snapshots", false
+		if fqn := PortionFQN(portion); fqn != "" {
+			return fqn, false
 		}
 		return "Occurrences::Occurrence::suboccurrences", false
 	}
@@ -648,7 +689,7 @@ var (
 	})
 	nestedRequirementFamilyUsages = []ast.UsageKind{
 		ast.UsageRequirement, ast.UsageSatisfy, ast.UsageConcern,
-		ast.UsageFramedConcern, ast.UsageViewpoint,
+		ast.UsageFramedConcern, ast.UsageViewpoint, ast.UsageObjective,
 	}
 	nestedRequirementFamilyDefs = []ast.DefinitionKind{
 		ast.DefRequirement, ast.DefConcern, ast.DefViewpoint,
@@ -687,6 +728,10 @@ var (
 
 func ownerInPartFamily(owner NestedOwner) bool {
 	return ownerKindIn(owner, nestedPartFamilyUsages, nestedPartFamilyDefs)
+}
+
+func ownerIsFlow(owner NestedOwner) bool {
+	return ownerKindIn(owner, []ast.UsageKind{ast.UsageFlow}, []ast.DefinitionKind{ast.DefFlow})
 }
 
 func ownerInItemFamily(owner NestedOwner) bool {

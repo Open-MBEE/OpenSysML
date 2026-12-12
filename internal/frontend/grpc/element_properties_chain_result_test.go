@@ -5,6 +5,7 @@ import "testing"
 // A feature chain expression instantiates the '.' operator function and its result has the
 // target feature's types, its kind's when it is untyped (KerML 8.3.4.8.4).
 func TestGetElementPropertiesTypesAFeatureChainExpression(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package Example {
 		part def M { attribute id : ScalarValues::String; attribute n : ScalarValues::Integer; }
 		part def W {
@@ -60,6 +61,7 @@ func TestGetElementPropertiesTypesAFeatureChainExpression(t *testing.T) {
 // The result of an index or select expression has its first operand's types, the operand's
 // kind's when it is untyped (KerML 8.3.4.8.6, 8.3.4.8.18).
 func TestGetElementPropertiesTypesAnIndexOrSelectResultByItsOperand(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package Example {
 		part def M { attribute n : ScalarValues::Integer; }
 		part def W {

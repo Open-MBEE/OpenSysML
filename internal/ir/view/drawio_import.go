@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // DrawioFile is a draw.io file read back for one view: the page drawn for it,
@@ -38,6 +39,8 @@ type DrawioFile struct {
 	// rootView and pageRender are the view and the record the page's root cell carries.
 	rootView   string
 	pageRender string
+	// named is set when the page records no view and View is what the caller named it, in the caller's spelling.
+	named bool
 	// Cells are the page's cells in document order, the root cells 0 and 1 left out.
 	Cells []DrawioCell
 	byID  map[string]*DrawioCell
@@ -50,6 +53,8 @@ type DrawioCell struct {
 	// FQN, Kind, View, Link and Label are the `<object>` attributes a semantic
 	// cell wraps; all empty on a plain mxCell, whose Value is its text.
 	FQN, Kind, View, Link, Label string
+	// Stamp is the kind a shape of the library carries: an `<object>` with a kind and neither element nor view.
+	Stamp string
 	// Render is the writer's record of the options the cell's export was rendered with; "" where it wrote none.
 	Render       string
 	Value        string
@@ -119,6 +124,15 @@ func (e *DrawioViewError) Error() string {
 	return fmt.Sprintf("no page of the file was rendered from %s; the pages were rendered from %s", e.View, strings.Join(e.Pages, ", "))
 }
 
+// viewNotation is how an export stamps the view registered as name (my model::v): the notation's spelling, each
+// name quoted where it must be. A pseudo-view stays as it is.
+func viewNotation(name string) string {
+	if strings.HasPrefix(name, PseudoViewPrefix) {
+		return name
+	}
+	return source.QualifiedNameOf(strings.Split(name, "::"))
+}
+
 // drawioPageData is one <diagram> as parsed: its name and its model's XML.
 type drawioPageData struct {
 	name  string
@@ -134,8 +148,8 @@ func ReadDrawio(data []byte, view string) (*DrawioFile, error) {
 	return readDrawio(data, view, false)
 }
 
-// ReadDrawioAuthoring is ReadDrawio for an authoring import, which deletes what a page no longer holds: a page
-// with no semantic cell left is of the view its root cell records, whatever the page was renamed to.
+// ReadDrawioAuthoring is ReadDrawio for an authoring import: a page with no semantic cell left is of the view its
+// root cell records, and the one page of a file drawn from scratch, which records none, of the view named.
 func ReadDrawioAuthoring(data []byte, view string) (*DrawioFile, error) {
 	return readDrawio(data, view, true)
 }
@@ -147,6 +161,8 @@ func readDrawio(data []byte, view string, authoring bool) (*DrawioFile, error) {
 	}
 	files := make([]*DrawioFile, 0, len(pages))
 	var names []string
+	// drawn are the pages that record no view, on the root cell or on any other: none was exported from one.
+	var drawn []*DrawioFile
 	for _, page := range pages {
 		f, err := readDrawioModel(page.model)
 		if err != nil {
@@ -158,6 +174,9 @@ func readDrawio(data []byte, view string, authoring bool) (*DrawioFile, error) {
 		}
 		if f.View == "" {
 			f.View = page.name
+			if f.rootView == "" && !f.namesViews() {
+				drawn = append(drawn, f)
+			}
 		}
 		files = append(files, f)
 		names = append(names, page.name)
@@ -171,6 +190,18 @@ func readDrawio(data []byte, view string, authoring bool) (*DrawioFile, error) {
 		if f.View != "" && (view == "" || f.View == view) {
 			found = append(found, f)
 		}
+	}
+	// A page stamps its view as the notation writes it; a view named as it is registered is that page's when none is named so.
+	if written := viewNotation(view); len(found) == 0 && view != "" && written != view {
+		for _, f := range files {
+			if f.View == written {
+				found = append(found, f)
+			}
+		}
+	}
+	if len(found) == 0 && authoring && view != "" && len(files) == 1 && len(drawn) == 1 {
+		drawn[0].View, drawn[0].named = view, true
+		found = drawn
 	}
 	if len(found) != 1 {
 		var foundViews []string
@@ -499,6 +530,10 @@ func (r *drawioModelReader) openCell(attrs map[string]string) error {
 			r.f.Palette = palette
 		}
 		cell.Render = o["render"]
+		if cell.FQN == "" && cell.View == "" {
+			// A library shape: its kind is what to declare, not what an export drew.
+			cell.Stamp, cell.Kind = cell.Kind, ""
+		}
 		r.objects[n-1] = nil
 	}
 	if cell.ID == "" {

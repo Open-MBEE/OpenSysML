@@ -18,6 +18,7 @@ const kernelMemberModel = `package Probe {
 // the undetermined value rather than an empty list, and a name the type lacks is
 // refused naming the type.
 func TestSessionFeatureValueReadsKernelMembers(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: kernelMemberModel},

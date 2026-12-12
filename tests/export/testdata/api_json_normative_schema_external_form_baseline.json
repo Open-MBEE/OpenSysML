@@ -1,7 +1,7 @@
 {
   "fixtures": 13,
   "elements": 990,
-  "invalidElements": 487,
+  "invalidElements": 484,
   "missingRequired": {
     "actionDefinition": 1,
     "associationEnd": 1,
@@ -44,19 +44,14 @@
     "membership": 2,
     "occurrenceDefinition": 1,
     "output": 2,
-    "ownedMemberShortName": 3,
     "referent": 2,
-    "relatedType": 1,
     "satisfiedRequirement": 3,
     "satisfyingFeature": 3,
-    "shortName": 3,
     "source": 220,
-    "sourceType": 1,
     "specific": 57,
     "subsettedFeature": 23,
     "subsettingFeature": 7,
     "target": 217,
-    "targetType": 1,
     "type": 3,
     "usage": 2,
     "useCaseIncluded": 2
