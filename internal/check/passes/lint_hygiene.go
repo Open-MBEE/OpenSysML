@@ -240,13 +240,13 @@ func (c *hygieneLint) checkEnum(def *ast.Definition, d typeDeclaration) {
 			if m.Kind == ast.UsageEnumeration {
 				return
 			}
-			taken[m.Ident.Name] = true
+			taken[m.Ident.Name], taken[m.Ident.ShortName] = true, true
 		case *ast.Definition:
-			taken[m.Ident.Name] = true
+			taken[m.Ident.Name], taken[m.Ident.ShortName] = true, true
 		}
 	}
-	span, label := d.ident.NameSpan, d.ident.Name
-	if d.ident.Name == "" {
+	label, span := calledBy(d.ident)
+	if label == "" {
 		span, label = source.Span{Offset: d.node.Span().Offset}, "this enumeration definition"
 	}
 	placeholder := "value1"

@@ -255,8 +255,8 @@ reading the document again.
 - `empty-enum` reports an enumeration definition that declares no enumerated value. The quick
   fix writes a placeholder, `enum value1;`, to rename.
 
-A declaration that declares a short name alone (`part def <w>;`) is called by it: `missing-doc`
-and `naming-convention` judge that short name as they would the name.
+A declaration that declares a short name alone (`part def <w>;`) is called by it: `missing-doc`,
+`naming-convention` and `empty-enum` judge and report that short name as they would the name.
 
 ## Catalogue
 
