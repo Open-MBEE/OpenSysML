@@ -46,6 +46,7 @@ func codeSeverities(diags []*pb.Diagnostic) []string {
 // The service reports a reserved keyword written as a name the way the CLI
 // does: as an error coded reserved-keyword-name, in every conformance mode.
 func TestParseFileReportsReservedKeywordName(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 
@@ -87,6 +88,7 @@ func TestParseFileReportsReservedKeywordName(t *testing.T) {
 // ParseSources reports a reserved keyword written as a name in any of its
 // documents, against the document that wrote it.
 func TestParseSourcesReportsReservedKeywordName(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 
@@ -112,6 +114,7 @@ func TestParseSourcesReportsReservedKeywordName(t *testing.T) {
 // A parser nonstandard-notation warning is a warning by default and an error
 // under strict conformance, reported once either way.
 func TestParseFileStrictConformanceEscalatesParserNotationWarning(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 
@@ -142,6 +145,7 @@ func TestParseFileStrictConformanceEscalatesParserNotationWarning(t *testing.T) 
 // clean, warned, or failed: the parse's errors and warnings reach the client
 // through the passes, not alongside them.
 func TestModelDiagnosticsReportEachOnce(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 
@@ -227,6 +231,7 @@ func cliDiagnostics(t *testing.T, binary, file string, strict bool) []string {
 // The CLI and the service report the same diagnostics, by code and severity,
 // for the same document in the same conformance mode.
 func TestParseFileMatchesCLIValidate(t *testing.T) {
+	t.Parallel()
 	binary := sysmlCLI(t)
 	srv := mustNewService(t, 10)
 	defer srv.Close()

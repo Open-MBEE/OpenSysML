@@ -247,8 +247,8 @@ func TestSendNewResolvesQualifiedLabelsAtSend(t *testing.T) {
 	}
 }
 
-// A positional argument beyond the constructed type's features fails at the
-// send, also when no accept ever consumes the message. Nothing is validated first.
+// A positional argument beyond the features the constructed object holds fails at
+// the send, also when no accept ever consumes the message. Nothing is validated first.
 func TestSendNewRejectsExcessPositionalArgumentsAtSend(t *testing.T) {
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package P {
 		private import ScalarValues::*;
@@ -270,8 +270,8 @@ func TestSendNewRejectsExcessPositionalArgumentsAtSend(t *testing.T) {
 		}
 	}`))
 	for _, tc := range []struct{ action, want string }{
-		{"pipeline", "new Empty takes 0 argument(s), found 1"},
-		{"two", "new One takes 1 argument(s), found 2"},
+		{"pipeline", "self of Empty is answered by the runtime itself; a constructor cannot bind it"},
+		{"two", "self of One is answered by the runtime itself; a constructor cannot bind it"},
 	} {
 		sym := findSymbolByName(idx.DocumentRoot("<test>"), tc.action, ast.DefAction)
 		if sym == nil {
@@ -503,17 +503,19 @@ func TestSendNewLeavesNothingBehindWhenBuildFails(t *testing.T) {
 	}
 }
 
-// A label names only a feature the constructor binds: an inherited library
-// descriptor is refused at the send; a restatement of it in the type binds.
-func TestSendNewLabelMustNameConstructibleFeature(t *testing.T) {
+// A label names a public feature of the constructed type: an inherited library
+// descriptor binds as a restatement of it in the type does.
+func TestSendNewLabelBindsInheritedDescriptor(t *testing.T) {
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package P {
 		private import ScalarValues::*;
 		item def Box { attribute w : Integer; }
 		item def Solid :> Box { attribute :>> isSolid = false; }
 		action inherited {
+			attribute got : Integer = 0;
+			attribute solid : Boolean = false;
 			first start;
 			action sender { send new Box(w = 7, isSolid = true) to reader; }
-			action reader accept b : Box;
+			action reader accept b : Box { assign got := b.w; assign solid := b.isSolid; }
 			done;
 			succession first start then sender;
 			succession first sender then reader;
@@ -532,25 +534,19 @@ func TestSendNewLabelMustNameConstructibleFeature(t *testing.T) {
 		}
 	}`))
 	root := idx.DocumentRoot("<test>")
-	sym := findSymbolByName(root, "inherited", ast.DefAction)
-	if sym == nil {
-		t.Fatal("action inherited not found")
-	}
-	const want = "isSolid is not a feature a constructor of Box binds"
-	if _, err := ctx.ExecuteAction(sym); err == nil || !strings.Contains(err.Error(), want) {
-		t.Errorf("inherited: error %v, want %q", err, want)
-	}
-	sym = findSymbolByName(root, "restated", ast.DefAction)
-	if sym == nil {
-		t.Fatal("action restated not found")
-	}
-	outputs, err := ctx.ExecuteAction(sym)
-	if err != nil {
-		t.Fatalf("restated: %v", err)
-	}
-	assertIntOutput(t, outputs, "got", 7)
-	if v := outputs["solid"]; v.Kind != ValConst || !v.Const.Bool {
-		t.Errorf("solid = %+v, want true", v)
+	for _, action := range []string{"inherited", "restated"} {
+		sym := findSymbolByName(root, action, ast.DefAction)
+		if sym == nil {
+			t.Fatalf("action %s not found", action)
+		}
+		outputs, err := ctx.ExecuteAction(sym)
+		if err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+		assertIntOutput(t, outputs, "got", 7)
+		if v := outputs["solid"]; v.Kind != ValConst || !v.Const.Bool {
+			t.Errorf("%s: solid = %+v, want true", action, v)
+		}
 	}
 }
 

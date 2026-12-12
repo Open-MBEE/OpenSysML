@@ -228,6 +228,7 @@ func FromModelOptions(name string, model *sysmlv1.Model, opts Options) *Result {
 		indexed:           map[string]int{},
 		verdicts:          map[*sysmlv1.Element]Verdict{},
 		userProfiles:      map[*sysmlv1.Element]bool{},
+		libraries:         map[*sysmlv1.Element]bool{},
 		defsWritten:       map[*sysmlv1.Element]bool{},
 		files:             map[string][]byte{},
 		fileContents:      map[string]string{},
@@ -559,6 +560,8 @@ type migration struct {
 	// indexed locates each element's report entry by id, so an element that
 	// several writers account for is reported once.
 	indexed map[string]int
+	// reportEntries locates ID-less elements by source identity.
+	reportEntries map[*sysmlv1.Element]int
 	// verdicts is each reported element's verdict, kept per element: indexed
 	// cannot hold two elements sharing an id, an empty one included.
 	verdicts map[*sysmlv1.Element]Verdict
@@ -575,6 +578,8 @@ type migration struct {
 	imagesWritten int
 	// userProfiles memoizes which profiles are a user's own; see userProfile.
 	userProfiles map[*sysmlv1.Element]bool
+	// libraries memoizes ownership classification for this migration only.
+	libraries map[*sysmlv1.Element]bool
 	// namespacesOf lists the XML namespaces each profile's stereotypes are applied under.
 	namespacesOf map[*sysmlv1.Element][]string
 	// defsWritten marks the user stereotypes whose metadata def is written so far.
@@ -737,6 +742,10 @@ func (m *migration) add(e *sysmlv1.Element, v Verdict, target, note string) {
 		m.verdicts[e] = en.Verdict
 		return
 	}
+	if m.reportEntries == nil {
+		m.reportEntries = map[*sysmlv1.Element]int{}
+	}
+	m.reportEntries[e] = len(m.report.Entries)
 	m.indexed[e.ID] = len(m.report.Entries)
 	m.report.Entries = append(m.report.Entries, Entry{
 		ID: e.ID, Kind: kindOf(e), Name: qualifiedName(e), Target: target, Verdict: v, Note: joinNotes(note, renamed),
@@ -1665,6 +1674,9 @@ func (m *migration) note(e *sysmlv1.Element, note string) {
 // when approximate says so; an element not yet reported keeps the note until add reports it.
 func (m *migration) annotate(e *sysmlv1.Element, note string, approximate bool) {
 	i, ok := m.indexed[e.ID]
+	if e.ID == "" {
+		i, ok = m.reportEntries[e]
+	}
 	if !ok {
 		p := m.pending[e]
 		if p == nil {
@@ -3471,6 +3483,7 @@ func (m *migration) connector(c *sysmlv1.Element) {
 		return
 	}
 	paths, decl, kw, _, note := m.connectorForm(c, segs)
+	m.reportEndpointConflicts(c, paths)
 	if m.asFlows[c] {
 		m.connectorAsFlows(c, segs, paths)
 		return
@@ -3492,6 +3505,24 @@ func (m *migration) connector(c *sysmlv1.Element) {
 	m.add(c, Mapped, target, note)
 	for _, f := range m.flows[c] {
 		m.itemFlow(f, c, segs, paths)
+	}
+}
+
+// reportEndpointConflicts records contradictory single-part receivers without
+// changing the resolved path or treating a longer nested path as a contradiction.
+func (m *migration) reportEndpointConflicts(c *sysmlv1.Element, paths []string) {
+	for i, end := range c.Owned("end") {
+		nested := stereo(end, "NestedConnectorEnd")
+		if nested == nil || len(nested.IDs("propertyPath")) != 1 {
+			continue
+		}
+		part := m.model.Ref(end, "partWithPort")
+		path := m.model.Lookup(nested.IDs("propertyPath")[0])
+		if part == nil || path == nil || part.IsProxy() || path.IsProxy() || part == path {
+			continue
+		}
+		m.downgrade(c, fmt.Sprintf("conflicting connector end %s: partWithPort %s differs from propertyPath %s; emitted path %s",
+			end.ID, part.ID, path.ID, paths[i]))
 	}
 }
 
@@ -4866,6 +4897,7 @@ func (m *migration) appliedStereotypes(e *sysmlv1.Element, write bool, kind stri
 	var outside []string
 	byNamespace := map[string][]string{}
 	kindMarked := false
+	kindCommented := false
 	for _, s := range m.annotated(e) {
 		if m.metadataApplied(s) {
 			continue
@@ -4882,7 +4914,10 @@ func (m *migration) appliedStereotypes(e *sysmlv1.Element, write bool, kind stri
 			if outsider {
 				profile = s.Namespace
 			}
-			m.appliedStereotype(s.Name, profile, tags)
+			m.appliedStereotype(e, s.Name, profile, tags)
+			if s.Name == kind && isStandard(s) {
+				kindCommented = true
+			}
 		}
 		if outsider {
 			if byNamespace[s.Namespace] == nil {
@@ -4891,8 +4926,15 @@ func (m *migration) appliedStereotypes(e *sysmlv1.Element, write bool, kind stri
 			byNamespace[s.Namespace] = append(byNamespace[s.Namespace], "«"+s.Name+"»")
 		}
 	}
-	if kind != "" && !kindMarked && write && !m.strict {
-		m.appliedStereotype(kind, "", nil)
+	if kind != "" && !kindMarked && write {
+		if m.strict {
+			if !kindCommented {
+				m.strictStereotypeLoss(e, kind, "", nil, false)
+				m.note(e, "omitted annotation represents the standard dependency kind «"+kind+"»")
+			}
+		} else {
+			m.appliedStereotype(e, kind, "", nil)
+		}
 	}
 	// The SysML profile is the standard's, which no document has to define.
 	var standard, foreign []string
@@ -4932,7 +4974,9 @@ func (m *migration) classifyingApplication(e *sysmlv1.Element, s *sysmlv1.Stereo
 		return false
 	}
 	if write && (len(tags) > 0 || !m.strict || s.Name != kind) {
-		m.appliedStereotype(s.Name, "", tags)
+		m.appliedStereotype(e, s.Name, "", tags)
+	} else if write && m.strict {
+		m.strictStereotypeLoss(e, s.Name, "", tags, false)
 	}
 	if len(tags) > 0 {
 		m.downgrade(e, "«"+s.Name+"» "+strings.Join(tags, "; ")+" has no v2 form")
@@ -4966,10 +5010,29 @@ func outsideProfilesNote(outside []string, byNamespace map[string][]string, writ
 	return strings.Join(parts, " and ") + verdict
 }
 
+// strictStereotypeLoss distinguishes a comment's retained text from omitted
+// structured metadata on the source element's existing report entry.
+func (m *migration) strictStereotypeLoss(e *sysmlv1.Element, stereotype, profile string, tags []string, comment bool) {
+	note := "strict mode omits structured AppliedStereotype metadata for «" + stereotype + "»"
+	if comment {
+		note += "; stereotype name retained as comment text"
+		if len(tags) > 0 {
+			note += "; tag text retained in comment: " + strings.Join(tags, "; ")
+		}
+	} else {
+		note += "; stereotype annotation omitted entirely"
+	}
+	if profile != "" {
+		note += "; profile URI omitted: " + profile
+	}
+	m.downgrade(e, note)
+}
+
 // appliedStereotype marks the element whose body is open as having carried
 // stereotype: an AppliedStereotype metadata usage, or a line comment under -strict.
-func (m *migration) appliedStereotype(stereotype, profile string, tags []string) {
+func (m *migration) appliedStereotype(e *sysmlv1.Element, stereotype, profile string, tags []string) {
 	if m.strict {
+		m.strictStereotypeLoss(e, stereotype, profile, tags, true)
 		text := "applied stereotype «" + stereotype + "»"
 		if len(tags) > 0 {
 			text += ": " + strings.Join(tags, "; ")

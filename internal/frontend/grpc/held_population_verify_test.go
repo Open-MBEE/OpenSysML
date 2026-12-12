@@ -35,6 +35,7 @@ const heldPopulationModel = `package test {
 // TestVerifyRequirementWithoutASubjectSweepsTheHeldPopulation verifies that a subjectless
 // VerifyRequirement runs the definition-owned case once per held object, as %requirement does.
 func TestVerifyRequirementWithoutASubjectSweepsTheHeldPopulation(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, heldPopulationModel, "held-population-requirement")
 	ctx := context.Background()
@@ -76,6 +77,7 @@ func TestVerifyRequirementWithoutASubjectSweepsTheHeldPopulation(t *testing.T) {
 // TestVerifyConstraintWithoutASubjectIsAboutTheHeldCarrier verifies a subjectless constraint
 // check is about the one held carrier, ambiguous over two, on defaults with none, as %constraint.
 func TestVerifyConstraintWithoutASubjectIsAboutTheHeldCarrier(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, `package Tanks {
 	private import ScalarValues::Real;
@@ -129,6 +131,7 @@ func TestVerifyConstraintWithoutASubjectIsAboutTheHeldCarrier(t *testing.T) {
 // TestRunAnalysisWithoutASubjectRunsOnTheHeldObject verifies a subjectless definition-owned
 // case runs on the one held object, is ambiguous over two, and asks for one with none.
 func TestRunAnalysisWithoutASubjectRunsOnTheHeldObject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, definitionOwnedCaseModel, "held-definition-owned-analysis")
 	ctx := context.Background()
@@ -184,6 +187,7 @@ const displacedObjectModel = `package test {
 // holds, as VerifySatisfaction does, while a subjectless VerifyConstraint and RunAnalysis over
 // the two are an ambiguous subject naming both rather than silently about the latest.
 func TestVerifyRequirementWithoutASubjectSweepsADisplacedObject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, displacedObjectModel, "held-displaced-object")
 	ctx := context.Background()

@@ -10,6 +10,7 @@ import (
 // action's step budget and stop with a typed error, not hang; a loop variable
 // whose input pin receives no value must fail its read with a typed error.
 func TestRuntimeRobustnessMigratedLoop(t *testing.T) {
+	t.Parallel()
 	t.Run("decider_never_false_hits_step_budget", func(t *testing.T) {
 		idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `package test {
 			action def Run {

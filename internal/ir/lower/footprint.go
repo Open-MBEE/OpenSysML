@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -592,12 +593,14 @@ func controlNodeName(node ast.Node) string {
 // Footprints is node → what advancing a token through the node may read, write,
 // send, accept and converge on, for the model checker's independence relation.
 // It is computed from the lowered graph on first use and shared by every caller.
-func (g *ActionGraph) Footprints() map[ast.Node]Footprint {
+func (g *ActionGraph) footprintList() []Footprint {
 	g.footprintsOnce.Do(func() {
-		g.footprints = make(map[ast.Node]Footprint, len(g.Nodes))
+		g.footprints = make([]Footprint, len(g.nodes))
 		declared := declaredFeatures(g)
-		for _, node := range g.Nodes {
-			g.footprints[node] = footprintOf(g, node, declared)
+		for id, node := range g.Provenance.nodes {
+			if id != 0 {
+				g.footprints[id] = footprintOf(g, node, declared)
+			}
 		}
 	})
 	return g.footprints
@@ -607,8 +610,8 @@ func (g *ActionGraph) Footprints() map[ast.Node]Footprint {
 // features, each to the node holding it.
 func declaredFeatures(graph *ActionGraph) map[ast.Node]ast.Node {
 	declared := make(map[ast.Node]ast.Node)
-	for node, features := range graph.Features {
-		for _, f := range features {
+	for id, node := range graph.Provenance.nodes {
+		for _, f := range graph.node(program.NodeID(tableIndex(id))).features {
 			declared[f.Node] = node
 		}
 	}
@@ -623,7 +626,7 @@ func footprintOf(graph *ActionGraph, node ast.Node, declared map[ast.Node]ast.No
 		// The performed action runs in an executor of its own; what it touches is its.
 		b.footprint.Dynamic = true
 	}
-	b.statements(graph.Bodies[node])
+	b.statements(graph.bodyAt(node))
 	b.features()
 	b.bindings()
 	b.flows()
@@ -638,18 +641,21 @@ func footprintOf(graph *ActionGraph, node ast.Node, declared map[ast.Node]ast.No
 // accepted payload touches, apart from the statements its body runs: what a
 // performance's inputs are bound from and where its outputs go. Computed on
 // first use, as Footprints is.
-func (g *ActionGraph) BindingFootprints() map[ast.Node]Footprint {
+func (g *ActionGraph) bindingFootprintList() []Footprint {
 	g.bindingFootprintsOnce.Do(func() {
-		g.bindingFootprints = make(map[ast.Node]Footprint, len(g.Nodes))
+		g.bindingFootprints = make([]Footprint, len(g.nodes))
 		declared := declaredFeatures(g)
-		for _, node := range g.Nodes {
+		for id, node := range g.Provenance.nodes {
+			if id == 0 {
+				continue
+			}
 			b := &footprintBuilder{resolver: g.resolver, graph: g, node: node, scope: nodeScopeOf(g, node), declared: declared}
 			b.features()
 			b.bindings()
 			b.flows()
 			b.streams()
 			b.accept()
-			g.bindingFootprints[node] = b.footprint
+			g.bindingFootprints[id] = b.footprint
 		}
 	})
 	return g.bindingFootprints
@@ -670,7 +676,7 @@ func nodePerformsAction(node ast.Node) bool {
 // nodeScopeOf returns the scope a node's own expressions resolve in: the
 // namespace it owns, else the graph's.
 func nodeScopeOf(graph *ActionGraph, node ast.Node) *symbols.Scope {
-	if scope := graph.Scopes[node]; scope != nil {
+	if scope := graph.scopeAt(node); scope != nil {
 		return scope
 	}
 	return graph.Scope
@@ -758,7 +764,7 @@ func (b *footprintBuilder) place(scope *symbols.Scope, segments []string, each f
 	if sym == nil {
 		return nil
 	}
-	if b.graph != nil && sym.Decl != nil && slices.Contains(b.graph.Nodes, sym.Decl) {
+	if b.graph != nil && sym.Decl != nil && slices.Contains(b.graph.decls(), sym.Decl) {
 		// A node named as a value is read by its outputs (`assign total := diff`).
 		for _, p := range b.outputs(sym.Decl) {
 			each(p)
@@ -1145,7 +1151,7 @@ func (b *footprintBuilder) statement(stmt Statement) {
 		b.reads(s.Scope, s.Value)
 		wrote := false
 		if b.graph != nil {
-			for _, f := range b.graph.Features[b.node] {
+			for _, f := range b.graph.featuresAt(b.node) {
 				if f.IsResult || f.Direction == ast.DirOut {
 					b.write(Place{Sym: featureSymbol(b.scope, f), Name: f.Name, Local: true, Node: b.node})
 					wrote = true
@@ -1217,9 +1223,13 @@ func (b *footprintBuilder) flow(graph *ActionGraph, seen map[*ActionGraph]bool) 
 		return
 	}
 	seen[graph] = true
-	for _, node := range graph.Nodes {
-		b.merge(graph.Footprints()[node])
-		if sub := graph.Subflows[node]; sub != nil {
+	footprints := graph.footprintList()
+	for id, node := range graph.Provenance.nodes {
+		if id == 0 {
+			continue
+		}
+		b.merge(footprints[id])
+		if sub := graph.subflowAt(node); sub != nil {
 			if sub.Graph == nil {
 				b.footprint.Dynamic = true
 			}
@@ -1297,7 +1307,7 @@ func (b *footprintBuilder) features() {
 	params, body := b.performedParameters(b.node)
 	arguments := b.arguments(params)
 	own := make(map[string]bool)
-	for _, f := range b.graph.Features[b.node] {
+	for _, f := range b.graph.featuresAt(b.node) {
 		own[f.Name] = true
 		b.reads(f.Scope, f.Value)
 		b.pin(Place{Sym: featureSymbol(b.scope, f), Name: f.Name, Local: true, Node: b.node}, f, performs, arguments[f.Name])
@@ -1340,7 +1350,7 @@ func (b *footprintBuilder) outputs(node ast.Node) []Place {
 			out = append(out, Place{Sym: featureSymbol(scope, f), Name: f.Name, Local: true, Node: node})
 		}
 	}
-	for _, f := range b.graph.Features[node] {
+	for _, f := range b.graph.featuresAt(node) {
 		each(f, nodeScopeOf(b.graph, node))
 	}
 	params, body := b.performedParameters(node)
@@ -1466,8 +1476,8 @@ func (b *footprintBuilder) pinConnected(pin string) bool {
 			return true
 		}
 	}
-	for _, flows := range b.graph.DataFlows {
-		for _, flow := range flows {
+	for _, source := range b.graph.flowSources {
+		for _, flow := range b.graph.node(source).flows {
 			if flow.Target == b.node && flow.TargetPin == pin {
 				return true
 			}
@@ -1497,7 +1507,7 @@ func (b *footprintBuilder) bindingEnd(binding PinBinding, node ast.Node, path []
 			return
 		}
 		place := Place{Name: pin, Local: true, Node: node}
-		if scope := b.graph.Scopes[node]; scope != nil {
+		if scope := b.graph.scopeAt(node); scope != nil {
 			if sym, ok := scope.LookupLocal(pin); ok {
 				place.Sym = sym
 			}
@@ -1531,7 +1541,7 @@ func (b *footprintBuilder) bindingEnd(binding PinBinding, node ast.Node, path []
 // for a streaming flow, at each write to the source pin.
 func (b *footprintBuilder) flows() {
 	seen := make(map[pinKey]bool)
-	for _, flow := range b.graph.DataFlows[b.node] {
+	for _, flow := range b.graph.flowsAt(b.node) {
 		b.flowTarget(b.graph, flow, seen)
 	}
 }
@@ -1546,7 +1556,7 @@ type pinKey struct {
 // streams, the writes a value reaching that pin streams on to.
 func (b *footprintBuilder) flowTarget(graph *ActionGraph, flow ObjectFlow, seen map[pinKey]bool) {
 	place := Place{Name: flow.TargetPin, Local: true, Node: flow.Target}
-	if scope := graph.Scopes[flow.Target]; scope != nil {
+	if scope := graph.scopeAt(flow.Target); scope != nil {
 		if sym, ok := scope.LookupLocal(flow.TargetPin); ok {
 			place.Sym = sym
 		}
@@ -1561,14 +1571,14 @@ func (b *footprintBuilder) flowTarget(graph *ActionGraph, flow ObjectFlow, seen 
 // streamsFrom adds the writes a value written to node's pin streams on to, along
 // the streaming flows out of node in graph; a pin and the names it redefines are one.
 func (b *footprintBuilder) streamsFrom(graph *ActionGraph, node ast.Node, pin string, seen map[pinKey]bool) {
-	aliases := pinAliases(graph.Features[node])
+	aliases := pinAliases(graph.featuresAt(node))
 	pin = pinName(aliases, pin)
 	key := pinKey{node: node, pin: pin}
 	if seen[key] {
 		return
 	}
 	seen[key] = true
-	for _, flow := range graph.DataFlows[node] {
+	for _, flow := range graph.flowsAt(node) {
 		if flow.Kind == FlowStreaming && pinName(aliases, flow.SourcePin) == pin {
 			b.flowTarget(graph, flow, seen)
 		}
@@ -1613,9 +1623,10 @@ func (b *footprintBuilder) streams() {
 			continue
 		}
 		for g := b.graph; g.Enclosing != nil; g = g.Enclosing {
-			for _, f := range g.Enclosing.Features[g.EnclosingNode] {
-				if featureSymbol(g.Enclosing.Scopes[g.EnclosingNode], f) == place.Sym {
-					b.streamsFrom(g.Enclosing, g.EnclosingNode, f.Name, seen)
+			enclosing := g.Enclosing.node(g.enclosingNode)
+			for _, f := range enclosing.features {
+				if featureSymbol(enclosing.scope, f) == place.Sym {
+					b.streamsFrom(g.Enclosing, g.Enclosing.Provenance.Node(g.enclosingNode), f.Name, seen)
 				}
 			}
 		}
@@ -1625,10 +1636,11 @@ func (b *footprintBuilder) streams() {
 // accept adds the message the node waits for and the features its trigger
 // condition reads, which answer the wait of a parked token.
 func (b *footprintBuilder) accept() {
-	accept, ok := b.graph.Accepts[b.node]
-	if !ok {
+	stated := b.graph.node(b.graph.ids[b.node]).accept
+	if stated == nil {
 		return
 	}
+	accept := *stated
 	channel := Channel{Port: accept.ViaPort, Type: accept.SignalType, Scope: accept.Scope}
 	if accept.SignalType != nil {
 		channel.Signal = accept.SignalType.Text()
@@ -1662,7 +1674,7 @@ func acceptParamSymbol(scope *symbols.Scope, name string) *symbols.Symbol {
 // successions adds the features the guards of the node's outgoing successions
 // read: advancing the token evaluates them to pick the successor.
 func (b *footprintBuilder) successions() {
-	for _, edge := range b.graph.Edges[b.node] {
+	for _, edge := range b.graph.edgesAt(b.node) {
 		b.reads(b.graph.Scope, edge.Guard)
 	}
 }
@@ -1673,7 +1685,7 @@ func (b *footprintBuilder) control() {
 	if isConvergence(b.node) {
 		b.footprint.Control = append(b.footprint.Control, b.node)
 	}
-	for _, edge := range b.graph.Edges[b.node] {
+	for _, edge := range b.graph.edgesAt(b.node) {
 		if isConvergence(edge.Target) {
 			b.footprint.Control = append(b.footprint.Control, edge.Target)
 		}

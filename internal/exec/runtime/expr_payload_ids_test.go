@@ -303,10 +303,16 @@ func TestRegionAndMachinePayloadsCarryIDs(t *testing.T) {
 	if attrs != 1 {
 		t.Fatalf("found %d attributes of states, want 1", attrs)
 	}
-	if _, ok := graph.RunToCompletion[nil]; !ok || len(graph.RunToCompletion) < 2 {
-		t.Fatalf("run-to-completion is recorded for %d bodies, the machine among them: %v", len(graph.RunToCompletion), ok)
+	// The machine's own body is the nil state.
+	bodies := []*ast.StateNode{nil}
+	for _, id := range graph.StateIDs() {
+		bodies = append(bodies, graph.StateOf(id))
 	}
-	for state, config := range graph.RunToCompletion {
+	if len(bodies) < 2 {
+		t.Fatalf("run-to-completion is read for %d bodies, want the machine and a state", len(bodies))
+	}
+	for _, state := range bodies {
+		config := graph.RunToCompletionOf(state)
 		stated(t, "run-to-completion value", graph.Exprs, config.ValueID, config.Value)
 		if rtc, err := exec.rtcOf(state); err != nil || !rtc {
 			t.Fatalf("rtcOf = %v, %v; want true", rtc, err)

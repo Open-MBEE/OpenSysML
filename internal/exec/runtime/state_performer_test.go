@@ -55,6 +55,7 @@ package Road {
 // exhibiting part's features by name, a definition reads them through the `in ref`
 // parameter the performer binds, and the outcome reports them under `this.`.
 func TestStateMachineRunsOnItsPerformersFeatureValues(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		machine, performer, final, feature string
 		want                               int64

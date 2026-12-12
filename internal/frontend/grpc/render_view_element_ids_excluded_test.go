@@ -11,6 +11,7 @@ import (
 // Nothing a document the model is read without declares is drawn with an id, its relationships
 // included: no lookup reads one back.
 func TestRenderedElementsOfAnExcludedDocumentCarryNoID(t *testing.T) {
+	t.Parallel()
 	r := parseDocumentsForElementProperties(t,
 		&pb.SourceDocument{Name: "v.sysml", Source: &pb.SourceDocument_Content{Content: "package V { part def Kept; view v { expose C::**; expose V::Kept; } }"}},
 		&pb.SourceDocument{Name: "c.sysml", Source: &pb.SourceDocument_Content{Content: "package C { part def Base; part def Broken :> Base { part inner : Base; } part def Bad { ; }"}},

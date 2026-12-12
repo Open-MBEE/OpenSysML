@@ -43,6 +43,7 @@ func setValueOp(target, value string) *pb.EditOperation {
 // TestApplyEditsSetValuePreservesSource verifies an edited value comes back with
 // every other byte of the notation, comments and blank lines included, intact.
 func TestApplyEditsSetValuePreservesSource(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, editModelSource)
 
@@ -77,6 +78,7 @@ func TestApplyEditsSetValuePreservesSource(t *testing.T) {
 // a value added to a feature that had none, and a rename of an unreferenced
 // declaration.
 func TestApplyEditsAddsValueAndRenames(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, editModelSource)
 
@@ -112,6 +114,7 @@ func TestApplyEditsAddsValueAndRenames(t *testing.T) {
 // TestApplyEditsRefusalIsAResponse verifies a refused edit answers with its
 // failure kind and no content, rather than failing the call.
 func TestApplyEditsRefusalIsAResponse(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, editModelSource)
 
@@ -177,6 +180,7 @@ func TestApplyEditsRefusalIsAResponse(t *testing.T) {
 // TestApplyEditsRenameRewritesReferences verifies a rename over the wire
 // rewrites the references to the renamed element, not the declaration alone.
 func TestApplyEditsRenameRewritesReferences(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, `package Demo {
     part def SC {
@@ -214,6 +218,7 @@ func TestApplyEditsRenameRewritesReferences(t *testing.T) {
 // A rename through the edit API follows the batch edit layer's rule: a reference
 // written with the element's short name still resolves, so it is left as written.
 func TestApplyEditsRenameLeavesShortNameReferences(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, "package P {\n\tpart def <O> Old;\n\tpart a : O;\n\tpart b : Old;\n}\n")
 
@@ -240,6 +245,7 @@ func TestApplyEditsRenameLeavesShortNameReferences(t *testing.T) {
 // TestApplyEditsUncachedModelIsNotFound verifies an evicted model is named as
 // such, the way convert names it, rather than edited as empty notation.
 func TestApplyEditsUncachedModelIsNotFound(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	_, err := srv.ApplyEdits(context.Background(), &pb.ApplyEditsRequest{
@@ -253,6 +259,7 @@ func TestApplyEditsUncachedModelIsNotFound(t *testing.T) {
 
 // TestApplyEditsRequiresModelHash verifies an argument fault fails the call.
 func TestApplyEditsRequiresModelHash(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	_, err := srv.ApplyEdits(context.Background(), &pb.ApplyEditsRequest{
@@ -266,6 +273,7 @@ func TestApplyEditsRequiresModelHash(t *testing.T) {
 // TestApplyEditsCapabilityIsReported verifies a client can negotiate the RPC
 // before calling it.
 func TestApplyEditsCapabilityIsReported(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	info, err := srv.GetServerInfo(context.Background(), &pb.ServerInfoRequest{})

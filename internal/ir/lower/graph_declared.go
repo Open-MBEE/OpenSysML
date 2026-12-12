@@ -70,9 +70,9 @@ func (g *StateGraph) StartsBody(id program.StateID) bool {
 		return false
 	}
 	var owner ast.Node
-	if region := g.RegionOf[state]; region != nil {
+	if region := g.regionOf(state); region != nil {
 		owner = region
-	} else if parent := g.ParentState[state]; parent != nil {
+	} else if parent := g.parentState(state); parent != nil {
 		owner = parent
 	}
 	return g.UnconditionalStart(owner) == state
@@ -255,7 +255,7 @@ func (e Effect) TargetAt() Extent { return extentOf(e.TargetExpr) }
 func (r Return) ValueAt() Extent { return extentOf(r.Value) }
 
 // Flows reports whether the block's statements are a flow of their own.
-func (block Block) Flows() bool { return block.Graph != nil && len(block.Graph.Nodes) > 0 }
+func (block Block) Flows() bool { return block.Graph != nil && len(block.Graph.decls()) > 0 }
 
 // Declared is the loop or branch the block belongs to.
 func (block Block) Declared() ast.Node { return block.Node }

@@ -6,6 +6,15 @@ import {
   describeStale,
   editParams,
   fileLabel,
+  addableKinds,
+  addOwners,
+  connectionEnds,
+  connectionTargets,
+  defaultAddOwner,
+  describeOwner,
+  type Destination,
+  ownerOf,
+  parseDeclared,
   moveDestinations,
   moveOperation,
   offeredOn,
@@ -17,9 +26,24 @@ import {
   REDRAWN_MESSAGE,
   Rendering,
   validName,
+  nameSegments,
 } from "./edits";
 import { ExportHost, exportRendering, serverElements, serverForms, serverReadsDepth, serverStyles } from "./export";
-import { importIntoOf, importParams, importReport } from "./importdiagram";
+import {
+  IMPORT_SCOPES,
+  authoredSummary,
+  authoringParams,
+  authoringReport,
+  importIntoOf,
+  plannedVersions,
+  importParams,
+  importReport,
+  drawnView,
+  spliced,
+  type DrawingHost,
+  type ImportInto,
+  type ImportReport,
+} from "./importdiagram";
 import { askLayout } from "./layoutask";
 import {
   APPLY_MODEL_EDIT_CAPABILITY,
@@ -57,6 +81,8 @@ import {
   VIEWS_METHOD,
   ViewsResult,
   WorkspaceEdit,
+  isFeature,
+  REFERENCE_MEMBERS,
 } from "./protocol";
 import { ActiveEditor, AUTO_OPEN_SETTING, Dismissals, Lifecycle, renamedUri, shouldAutoOpen, Shown, TabKind } from "./autoopen";
 import { hiddenFrom, includeAfterPick, RelatedPickItem, relatedPickItems, supportsInclude, supportsRelated } from "./related";
@@ -107,6 +133,9 @@ async function listViews(client: LanguageClient, uri: string, output: vscode.Out
   return { declared: declaredViewEntries(listing), pseudo: pseudoViewEntries(listing.pseudoViews) };
 }
 
+/** The scheme of the documents an import preview shows as what the import would write. */
+const IMPORT_PREVIEW_SCHEME = "opensysml-import-preview";
+
 /**
  * DiagramPanels owns the diagram webviews: one per document and view, drawn from
  * the server's rendering of it and redrawn when the server says it went stale.
@@ -116,6 +145,9 @@ export class DiagramPanels implements vscode.Disposable {
   private readonly panels = new Map<string, DiagramPanel>();
   private readonly moves = new Map<DiagramPanel, Promise<void>>();
   private readonly disposables: vscode.Disposable[] = [];
+  /** What each open import preview proposes, by the URI of its side of the diff. */
+  private readonly proposals = new Map<string, string>();
+  private previews = 0;
   private readonly dismissals: Dismissals;
   private readonly chosenViews: ChosenViews;
   private notification: vscode.Disposable | undefined;
@@ -134,6 +166,7 @@ export class DiagramPanels implements vscode.Disposable {
     this.disposables.push(
       vscode.commands.registerCommand("opensysml.openDiagram", (target?: unknown) => this.open(target)),
       vscode.commands.registerCommand("opensysml.exportDiagram", (target?: unknown) => this.export(target)),
+      vscode.workspace.registerTextDocumentContentProvider(IMPORT_PREVIEW_SCHEME, { provideTextDocumentContent: (uri) => this.proposals.get(uri.toString()) ?? "" }),
       vscode.commands.registerCommand("opensysml.importDiagram", (target?: unknown) => this.importDiagram(target)),
       vscode.commands.registerCommand("opensysml.diagram.popOut", (target?: unknown) => this.popOut(target)),
       vscode.window.onDidChangeTextEditorSelection((event) => {
@@ -555,19 +588,15 @@ export class DiagramPanels implements vscode.Disposable {
     return editor?.viewColumn ?? vscode.ViewColumn.Beside;
   }
 
-  // exportedView is the view to export when no panel shows one: the document's
-  // sole drawable view, the model tree when it has none, or the user's pick among
-  // several. Undefined when the user picks none.
-  // Import layout from draw.io…: a draw.io file Export Diagram wrote and the
-  // user edited becomes DiagramLayout metadata, applied as one undoable edit.
+  // Import from draw.io…: a draw.io file's layout, or the model it draws as well, as the user picks.
   private async importDiagram(target?: unknown): Promise<void> {
-    const resolved = this.resolve(target, "import a draw.io layout into it");
+    const resolved = this.resolve(target, "import a draw.io file into it");
     const client = this.client;
     if (!resolved || !this.available() || !client) {
       return;
     }
     const picked = await vscode.window.showOpenDialog({
-      title: "Import layout from draw.io…",
+      title: "Import from draw.io…",
       canSelectMany: false,
       defaultUri: vscode.Uri.joinPath(resolved.uri, ".."),
       filters: { "draw.io diagram": ["drawio", "xml"] },
@@ -576,22 +605,17 @@ export class DiagramPanels implements vscode.Disposable {
     if (!file) {
       return;
     }
-    const into = importIntoOf(vscode.workspace.getConfiguration("opensysml.diagram", resolved.uri).get<unknown>("importInto"));
-    const params = importParams(resolved.uri.toString(), file.fsPath, into);
-    let result: ImportDiagramResult;
-    try {
-      result = await client.sendRequest<ImportDiagramResult>(IMPORT_DIAGRAM_METHOD, params);
-    } catch (error) {
-      void vscode.window.showErrorMessage(`Cannot import ${basename(file)}: ${error instanceof Error ? error.message : String(error)}`);
+    const scope = await vscode.window.showQuickPick(
+      IMPORT_SCOPES.map((entry) => ({ ...entry })),
+      { title: `Import what from ${basename(file)}?` },
+    );
+    if (!scope) {
       return;
     }
-    const report = importReport(basename(file), result);
-    if (report.applies) {
-      const edit = await client.protocol2CodeConverter.asWorkspaceEdit(result.edit as ProtocolWorkspaceEdit);
-      if (!(await vscode.workspace.applyEdit(edit))) {
-        void vscode.window.showErrorMessage(`The layout edits from ${basename(file)} could not be applied`);
-        return;
-      }
+    const into = importIntoOf(vscode.workspace.getConfiguration("opensysml.diagram", resolved.uri).get<unknown>("importInto"));
+    const report = scope.value === "model" ? await this.importModel(client, resolved.uri, file, into) : await this.importLayout(client, resolved.uri, file, into);
+    if (!report) {
+      return;
     }
     if (report.severity === "error") {
       void vscode.window.showErrorMessage(report.message);
@@ -602,6 +626,126 @@ export class DiagramPanels implements vscode.Disposable {
     }
   }
 
+  // importLayout writes what was moved, resized or restyled in a file Export Diagram wrote as DiagramLayout
+  // metadata, in one undoable edit. Undefined when the failure was already shown.
+  private async importLayout(client: LanguageClient, document: vscode.Uri, file: vscode.Uri, into: ImportInto): Promise<ImportReport | undefined> {
+    let result: ImportDiagramResult;
+    try {
+      result = await client.sendRequest<ImportDiagramResult>(IMPORT_DIAGRAM_METHOD, importParams(document.toString(), file.fsPath, into));
+    } catch (error) {
+      void vscode.window.showErrorMessage(`Cannot import ${basename(file)}: ${errorMessage(error)}`);
+      return undefined;
+    }
+    const report = importReport(basename(file), result);
+    if (report.applies) {
+      const edit = await client.protocol2CodeConverter.asWorkspaceEdit(result.edit as ProtocolWorkspaceEdit);
+      if (!(await vscode.workspace.applyEdit(edit))) {
+        void vscode.window.showErrorMessage(`The layout edits from ${basename(file)} could not be applied`);
+        return undefined;
+      }
+    }
+    return report;
+  }
+
+  // importModel also declares the shapes and lines drawn in the file, shown as a diff first and written
+  // whole only when the user applies it. Undefined when the failure was already shown or the user left a prompt.
+  private async importModel(client: LanguageClient, document: vscode.Uri, file: vscode.Uri, into: ImportInto): Promise<ImportReport | undefined> {
+    const plan = (view?: string, seed?: string) =>
+      client.sendRequest<ImportDiagramResult>(IMPORT_DIAGRAM_METHOD, authoringParams(document.toString(), file.fsPath, into, view, seed));
+    let applied = false;
+    try {
+      // An exported file says which view it draws; one drawn from scratch is asked about only once that fails.
+      const result = await plan().catch(async (unnamed: unknown) => {
+        const host = await this.drawingHost(client, document, basename(file));
+        const drawn = await drawnView(host);
+        if (drawn === undefined) {
+          throw unnamed;
+        }
+        if (drawn === "cancelled") {
+          return undefined;
+        }
+        // An empty document is planned as holding the seed and stays as it is until the import is applied.
+        return plan(drawn.view, drawn.seed);
+      });
+      if (result === undefined) {
+        return undefined;
+      }
+      if (importReport(basename(file), result).applies) {
+        const planned = await client.protocol2CodeConverter.asWorkspaceEdit(result.edit as ProtocolWorkspaceEdit);
+        applied = await this.previewed(planned, plannedVersions(result, (uri) => client.protocol2CodeConverter.asUri(uri).toString()), basename(file), `${authoredSummary(result)} into ${result.view}`);
+      }
+      return authoringReport(basename(file), result, applied);
+    } catch (error) {
+      void vscode.window.showErrorMessage(`Cannot import ${basename(file)}: ${errorMessage(error)}`);
+      return undefined;
+    }
+  }
+
+  // previewed shows each file the planned edit changes beside what the edit makes of it, and applies the
+  // edit whole once the user says so. It throws when a file is no longer the text the server planned over,
+  // whose version `versions` holds for each buffer it read: before showing it, or once the user applies.
+  private async previewed(planned: vscode.WorkspaceEdit, versions: ReadonlyMap<string, number>, file: string, summary: string): Promise<boolean> {
+    const shown: { document: vscode.TextDocument; version: number; proposed: vscode.Uri }[] = [];
+    try {
+      for (const [changed, edits] of planned.entries()) {
+        const document = await vscode.workspace.openTextDocument(changed);
+        const version = versions.get(changed.toString()) ?? document.version;
+        if (document.version !== version) {
+          throw new Error(`${basename(changed)} changed while the import was planned; import it again`);
+        }
+        const splices = edits.map((edit) => ({ start: document.offsetAt(edit.range.start), end: document.offsetAt(edit.range.end), text: edit.newText }));
+        const proposed = vscode.Uri.from({ scheme: IMPORT_PREVIEW_SCHEME, path: changed.path, query: String(++this.previews) });
+        this.proposals.set(proposed.toString(), spliced(document.getText(), splices));
+        shown.push({ document, version, proposed });
+        await vscode.commands.executeCommand("vscode.diff", changed, proposed, `${basename(changed)} ← ${file}`, { preview: false });
+      }
+      const answer = await vscode.window.showQuickPick(
+        [
+          { label: "Apply", detail: `Write ${summary}`, apply: true },
+          { label: "Discard", detail: "Write nothing", apply: false },
+        ],
+        { title: `Import ${file}?`, placeHolder: "The diff shows what the import writes", ignoreFocusOut: true },
+      );
+      if (!answer?.apply) {
+        return false;
+      }
+      const stale = shown.find((entry) => entry.document.version !== entry.version);
+      if (stale) {
+        throw new Error(`${basename(stale.document.uri)} changed while the import was previewed; import it again`);
+      }
+      return await vscode.workspace.applyEdit(planned);
+    } finally {
+      const previews = new Set(shown.map((entry) => entry.proposed.toString()));
+      const tabs = vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter((tab) => tab.input instanceof vscode.TabInputTextDiff && previews.has(tab.input.modified.toString()));
+      await vscode.window.tabGroups.close(tabs);
+      for (const preview of previews) {
+        this.proposals.delete(preview);
+      }
+    }
+  }
+
+  // drawingHost is the document an import draws into and the prompts that ask the user where.
+  private async drawingHost(client: LanguageClient, document: vscode.Uri, file: string): Promise<DrawingHost> {
+    const text = await vscode.workspace.openTextDocument(document);
+    return {
+      file: basename(document),
+      views: async () => {
+        const { declared, failed } = await listViews(client, document.toString(), this.output);
+        return failed ? undefined : declared.filter((entry) => entry.supported);
+      },
+      pickView: async (views) => {
+        const items = views.map((entry) => ({ label: entry.label, entry }));
+        const picked = await vscode.window.showQuickPick(items, { title: `${file} names no view. Import it into which view of ${basename(document)}?`, matchOnDetail: true });
+        return picked?.entry.value;
+      },
+      namePackage: async (suggested, valid) =>
+        vscode.window.showInputBox({ title: `${basename(document)} is empty. Name the package ${file} is imported into`, value: suggested, validateInput: valid }),
+      text: () => text.getText(),
+    };
+  }
+
+  // exportedView is the view to export when no panel shows one: the document's sole drawable view, the
+  // model tree when it has none, or the user's pick among several. Undefined when the user picks none.
   private async exportedView(client: LanguageClient, uri: string): Promise<string | undefined> {
     const { declared, pseudo } = await listViews(client, uri, this.output);
     const implied = impliedView(declared);
@@ -1278,7 +1422,123 @@ class DiagramPanel {
         return this.delete(rendering, action.id, false);
       case "move":
         return this.move(rendering, action.id);
+      case "addMember":
+        return this.addMember(rendering, action.memberKind, action.owner);
+      case "addConnection":
+        return this.addConnection(rendering, action.from);
     }
+  }
+
+  // A member is added to the node the menu was opened on; from the canvas, to the one
+  // place that can hold it, else to the one the user picks. Without a kind, a search
+  // of every kind that place admits asks for it.
+  private async addMember(rendering: Rendering, kind: string | undefined, at: string | undefined): Promise<ModelEditOperation[] | undefined> {
+    const node = at ? ownerOf(this.node(rendering, at), rendering.nodes) : undefined;
+    if (at && !(node && declaredHere(node))) {
+      return undefined;
+    }
+    const kinds = node
+      ? addableKinds(rendering.palette, node)
+      : (rendering.palette?.members ?? []).filter((candidate) => addOwners(rendering, candidate).length > 0);
+    const into = node ? ` to ${node.fqn}` : "";
+    const memberKind =
+      kind ??
+      (await vscode.window.showQuickPick(kinds, { title: `Add${into}`, placeHolder: "Search for the kind of element to add" }));
+    if (memberKind === undefined) {
+      return undefined;
+    }
+    if (!kinds.includes(memberKind)) {
+      void vscode.window.showErrorMessage(`A ${memberKind} cannot be declared ${node ? `in ${node.fqn}` : "from this diagram"}.`);
+      return undefined;
+    }
+    const owner: Destination | undefined = node && declaredHere(node) ? { fqn: node.fqn, node } : await this.addOwner(rendering, memberKind);
+    if (!owner) {
+      return undefined;
+    }
+    const title = `Add ${memberKind} to ${describeOwner({ fqn: owner.fqn, feature: false })}`;
+    if (REFERENCE_MEMBERS.has(memberKind)) {
+      const reference = await vscode.window.showInputBox({
+        title,
+        prompt: "The existing feature it refers to, as written from that scope (heat, or t.heat)",
+        validateInput: (value) => (value.trim() === "" ? "A reference is required." : undefined),
+      });
+      return reference === undefined ? undefined : [{ kind: "addMember", owner: owner.fqn, memberKind, name: reference.trim() }];
+    }
+    const typed = rendering.palette?.typed?.includes(memberKind) ?? false;
+    const entered = await vscode.window.showInputBox({
+      title,
+      prompt: typed ? "Name of the new element, or name : Type" : "Name of the new element",
+      validateInput: (value) => validName(parseDeclared(value, typed).name),
+    });
+    if (entered === undefined) {
+      return undefined;
+    }
+    const { name, type } = parseDeclared(entered, typed);
+    return [{ kind: "addMember", owner: owner.fqn, memberKind, name, type }];
+  }
+
+  // addOwner is where a member added from the canvas goes: asked for only when more than one place may hold it.
+  private async addOwner(rendering: Rendering, memberKind: string): Promise<Destination | undefined> {
+    const found = defaultAddOwner(rendering, memberKind);
+    if (found) {
+      return found;
+    }
+    const items = addOwners(rendering, memberKind).map((owner) => ({ ...this.destinationItem(owner), owner }));
+    const picked = await vscode.window.showQuickPick(items, { title: `Add ${memberKind} to`, matchOnDetail: true });
+    return picked?.owner;
+  }
+
+  private destinationItem({ fqn, node: into }: Destination): vscode.QuickPickItem & { fqn: string } {
+    return into
+      ? { label: into.name, description: into.type ? `${into.kind} : ${into.type}` : into.kind, detail: into.fqn, fqn }
+      : fqn === ""
+        ? { label: "Document", description: "a top-level declaration", fqn }
+        : { label: nameSegments(fqn).at(-1) as string, description: "not drawn", detail: fqn, fqn };
+  }
+
+  // A connection joins the node the menu was opened on to one picked from those it can
+  // reach; its kind is asked for when the diagram offers several.
+  private async addConnection(rendering: Rendering, fromID: string): Promise<ModelEditOperation[] | undefined> {
+    const from = this.node(rendering, fromID);
+    if (!from || !declaredHere(from) || !isFeature(from)) {
+      return undefined;
+    }
+    const targets = connectionTargets(from, rendering.nodes);
+    if (targets.length === 0) {
+      void vscode.window.showInformationMessage(`The diagram has no node ${from.name} can be connected to: both ends must be usages this document declares.`);
+      return undefined;
+    }
+    const kinds = rendering.palette?.connections ?? [];
+    const connectionKind =
+      kinds.length === 1
+        ? kinds[0]
+        : await vscode.window.showQuickPick(kinds, { title: `Connect ${from.name}`, placeHolder: "Search for the kind of connection" });
+    if (connectionKind === undefined) {
+      return undefined;
+    }
+    const picked = await vscode.window.showQuickPick(
+      targets.map((node) => ({ label: node.name, description: node.type ? `${node.kind} : ${node.type}` : node.kind, detail: this.endDetail(from, node, rendering.nodes), node })),
+      { title: `${connectionKind} from ${from.name} to`, matchOnDetail: true },
+    );
+    const ends = picked && connectionEnds(from, picked.node, rendering.nodes);
+    if (!ends) {
+      return undefined;
+    }
+    const name = await vscode.window.showInputBox({
+      title: `Add ${connectionKind} from ${ends.from} to ${ends.to}`,
+      prompt: "Name (leave empty for an unnamed connection)",
+      validateInput: (value) => (value.trim() === "" ? undefined : validName(value)),
+    });
+    if (name === undefined) {
+      return undefined;
+    }
+    return [{ kind: "addConnection", owner: ends.owner.fqn, memberKind: connectionKind, from: ends.from, to: ends.to, name: name.trim() || undefined }];
+  }
+
+  // endDetail tells apart ends of one name: the end as the connection would spell it, and where it would be written.
+  private endDetail(from: RenderNode, to: RenderNode, nodes: RenderNode[]): string | undefined {
+    const ends = connectionEnds(from, to, nodes);
+    return ends && `${ends.to}, written in ${describeOwner(ends.owner)}`;
   }
 
   private async rename(rendering: Rendering, id: string): Promise<ModelEditOperation[] | undefined> {
@@ -1317,11 +1577,7 @@ class DiagramPanel {
     if (!node || !declaredHere(node)) {
       return undefined;
     }
-    const items = moveDestinations(node, rendering).map(({ fqn, node: into }) =>
-      into
-        ? { label: into.name, description: into.type ? `${into.kind} : ${into.type}` : into.kind, detail: into.fqn, fqn }
-        : { label: "Document", description: "a top-level declaration", fqn },
-    );
+    const items = moveDestinations(node, rendering).map((destination) => this.destinationItem(destination));
     if (items.length === 0) {
       void vscode.window.showInformationMessage(`The diagram has no node a ${node.notation} can be moved into.`);
       return undefined;
@@ -1682,6 +1938,14 @@ function html(
       #diagram .opensysml-table tr.located:hover { background: var(--vscode-list-hoverBackground); }
       #diagram .opensysml-table tr.opensysml-selected { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
       #diagram .empty { opacity: 0.8; }
+      #diagram .start { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+      #diagram .start p { margin: 0; flex-basis: 100%; }
+      #diagram .start button, #bar > button { font: inherit; padding: 0.2rem 0.75rem; cursor: pointer; border-radius: 2px;
+        color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+        background: var(--vscode-button-secondaryBackground, transparent);
+        border: 1px solid var(--vscode-button-border, var(--vscode-widget-border, transparent)); }
+      #diagram .start button:hover, #bar > button:hover { background: var(--vscode-button-secondaryHoverBackground, var(--vscode-toolbar-hoverBackground)); }
+      #diagram .start button:focus-visible, #bar > button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
       /* The pilot visualizer's Standard B&W, as the DOT and PlantUML forms draw it; a palette's fills ride on each shape. */
       #diagram.pilot { background: white; color: black; }
       #diagram.pilot svg { font-family: Arial, Helvetica, "Liberation Sans", sans-serif; }

@@ -53,6 +53,7 @@ const stateQueryModel = `package Lamps {
 // the state and event queries over the held population: each is a connect
 // status, never a panic or a bare error.
 func TestGRPCRobustnessDocumentQueryStatesEvents(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, stateQueryModel)
 	holdObject(t, srv, hash, "Lamps::lamp")

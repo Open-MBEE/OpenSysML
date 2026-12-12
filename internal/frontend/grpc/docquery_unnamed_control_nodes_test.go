@@ -11,6 +11,7 @@ import (
 // RunDocumentQuery walks ownership through an unnamed control node (queryexec ownedRows): the
 // node is a row under its own metaclass, and what its body declares is reached through it.
 func TestRunDocumentQueryReachesUnnamedControlNodes(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		form, statement, metaclass string
 	}{

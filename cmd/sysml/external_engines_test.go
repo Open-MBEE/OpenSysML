@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 )
 
 // engineStandin builds the stand-in engine of the analysis package's tests once per test binary.
@@ -29,7 +30,7 @@ func recordingManifest(t *testing.T) (dir, record string) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the recording command is a shell script")
 	}
-	dir = t.TempDir()
+	dir = privatedir.New(t)
 	record = filepath.Join(dir, "record")
 	for _, name := range []string{"alpha", "beta"} {
 		script := "#!/bin/sh\necho " + name + " >> " + record + "\n" +
@@ -121,7 +122,7 @@ func TestProbeGoesWithEngines(t *testing.T) {
 // directory the models are read from is refused at startup, before any flag is acted on.
 func TestEnginesUnderTheWorkspaceIsNotRead(t *testing.T) {
 	binary := buildCLI(t)
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	manifest := filepath.Join(dir, "engines")
 	if err := os.Mkdir(manifest, 0o700); err != nil {
 		t.Fatal(err)

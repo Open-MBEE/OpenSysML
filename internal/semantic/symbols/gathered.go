@@ -29,6 +29,9 @@ type GatheredRelationships struct {
 	RequirementDerivations []GatheredEnds
 	// SentSignals are the signal names the body's `send` actions send, sorted.
 	SentSignals []string
+	// UsedDefinitions are the workspace definitions the body's names reach,
+	// each by its qualified name and document, sorted.
+	UsedDefinitions []ElementRef
 }
 
 // GatheredEnds are the two sides of one gathered relationship.
@@ -68,6 +71,7 @@ func (g *GatheredRelationships) Clone() *GatheredRelationships {
 		Verifications:          ends(g.Verifications),
 		RequirementDerivations: ends(g.RequirementDerivations),
 		SentSignals:            slices.Clone(g.SentSignals),
+		UsedDefinitions:        cloneRefs(g.UsedDefinitions),
 	}
 	for i := range out.Satisfactions {
 		out.Satisfactions[i].Requirements = cloneRefs(out.Satisfactions[i].Requirements)
@@ -78,7 +82,7 @@ func (g *GatheredRelationships) Clone() *GatheredRelationships {
 
 // Empty reports whether g states no relationship.
 func (g *GatheredRelationships) Empty() bool {
-	return g == nil || len(g.Derivations)+len(g.Allocations)+len(g.Conformances)+len(g.Satisfactions)+len(g.SentSignals)+
+	return g == nil || len(g.Derivations)+len(g.Allocations)+len(g.Conformances)+len(g.Satisfactions)+len(g.SentSignals)+len(g.UsedDefinitions)+
 		len(g.Dependencies)+len(g.Refinements)+len(g.Verifications)+len(g.RequirementDerivations) == 0
 }
 

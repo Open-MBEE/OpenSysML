@@ -36,6 +36,7 @@ func annotatingMetadataOfPump(t *testing.T, srv *Service) []string {
 // TestAnnotatingMetadataNamesAnAboutUsage verifies GetSymbol names the usage
 // annotating an element from elsewhere.
 func TestAnnotatingMetadataNamesAnAboutUsage(t *testing.T) {
+	t.Parallel()
 	srv, err := NewService(10, "test")
 	if err != nil {
 		t.Fatal(err)
@@ -48,6 +49,7 @@ func TestAnnotatingMetadataNamesAnAboutUsage(t *testing.T) {
 // TestAnnotatingMetadataWithheldWithoutCapability verifies a build without
 // symbol_annotating_metadata names no usage rather than some of them.
 func TestAnnotatingMetadataWithheldWithoutCapability(t *testing.T) {
+	t.Parallel()
 	srv, err := NewServiceWithUnavailableCapabilitiesForTesting(10, "test", []string{CapabilitySymbolAnnotatingMetadata})
 	if err != nil {
 		t.Fatal(err)

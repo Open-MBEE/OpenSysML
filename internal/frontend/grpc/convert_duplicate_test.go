@@ -13,6 +13,7 @@ import (
 // their own elements, the name-conflict warnings are reported, and neither is
 // an error.
 func TestConvertDuplicateMemberNames(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	const src = `package P {
 	private import ScalarValues::*;

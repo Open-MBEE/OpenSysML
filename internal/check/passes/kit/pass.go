@@ -116,6 +116,9 @@ type Batch struct {
 type Options struct {
 	// Conformance is the strictness the notation is judged at.
 	Conformance diag.ConformanceMode
+	// ModelHygiene also runs the model hygiene lints, which hold of most valid
+	// models: for a caller that applies a lint selection (passes.WithoutLints).
+	ModelHygiene bool
 	// Context, when set, stops the run between passes once it is done; the caller
 	// then discards the partial diagnostics. A workspace's kept options leave it nil.
 	Context context.Context

@@ -235,6 +235,29 @@ func checkStdlibExprTypeFindings(t *testing.T, src libs.Source, want []string) {
 	}
 }
 
+// TestExprTypeCheckLibraryConstructorsAsAModel validates library files the way a model
+// loaded from disk is, replacing the bundled package: Triggers.kerml constructs a
+// ChangeSignal, whose first public feature is `bool signalCondition`.
+func TestExprTypeCheckLibraryConstructorsAsAModel(t *testing.T) {
+	t.Parallel()
+	src := libs.DefaultSource()
+	for _, name := range []string{
+		"Kernel Libraries/Kernel Semantic Library/Triggers.kerml",
+		"Kernel Libraries/Kernel Semantic Library/Observation.kerml",
+	} {
+		data, err := src.Read(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		ws := NewWorkspace()
+		opened := "/models/" + filepath.Base(name)
+		ws.Open(opened, data, 1)
+		if got := exprTypeDiagnostics(ws, opened); len(got) != 0 {
+			t.Errorf("%s validated as a model: unexpected finding(s):\n%s", name, strings.Join(got, "\n"))
+		}
+	}
+}
+
 // TestExprTypeCheckStdlibFindingsNeedTheLibrary proves the gate above is not
 // vacuous: the quantity libraries the SI units are judged against stay in the
 // workspace after a file opened under a bundled name is closed.

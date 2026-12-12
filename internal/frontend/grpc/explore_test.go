@@ -121,6 +121,7 @@ func outcomeInts(t *testing.T, outcomes []*pb.Outcome, name string) []int64 {
 // Under explore an action answers with every distinct outcome, its linearization
 // count and a witness, in canonical order, and an ordinary run's fields stay empty.
 func TestExploreActionOverTheWire(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, exploreModel, "explore-action")
@@ -170,6 +171,7 @@ func TestExploreActionOverTheWire(t *testing.T) {
 }
 
 func TestExploreSetupFailureIsReturnedInTheResponse(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, exploreSetupFailureModel, "explore-setup-failure")
@@ -192,6 +194,7 @@ func TestExploreSetupFailureIsReturnedInTheResponse(t *testing.T) {
 }
 
 func TestExploreWeightedProbabilitiesAreCarriedOverTheWire(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, weightedExploreModel, "explore-weighted")
@@ -216,6 +219,7 @@ func TestExploreWeightedProbabilitiesAreCarriedOverTheWire(t *testing.T) {
 // A behavior with no choice point explores in one run; a budget hit is reported
 // as incomplete, naming the budget, never as an error.
 func TestExploreBudgetsOverTheWire(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, exploreModel, "explore-budget")
@@ -252,6 +256,7 @@ func TestExploreBudgetsOverTheWire(t *testing.T) {
 
 // A state machine's outcomes carry the state it rests in and the states entered.
 func TestExploreStateOverTheWire(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, scheduleModel, "explore-state")
@@ -325,6 +330,7 @@ package Wire {
 // connectors reach it; a machine the object exhibits is the one run. Under explore
 // each run makes the object anew. A path naming no object fails the call, or the run.
 func TestPerformOnANestedObjectOverTheWire(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, pairModel, "nested-performer")
@@ -433,6 +439,7 @@ package Tank {
 // An explored behavior's outcomes carry the performer's attributes under `this.`,
 // so two runs leaving the object differently are two outcomes, as the CLI tables them.
 func TestExploredOutcomesCarryThePerformersAttributesOverTheWire(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, performerRaceModel, "performer-race")
@@ -494,6 +501,7 @@ package Pump {
 // or explored, so it writes the object once; inputs for it are refused, as are
 // objects performing it twice over.
 func TestActionOnItsPerformerRunsOnceOverTheWire(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, performedActionModel, "performed-action")
@@ -545,6 +553,7 @@ func TestActionOnItsPerformerRunsOnceOverTheWire(t *testing.T) {
 
 // An analysis case's outcomes carry its outputs and verdicts.
 func TestExploreAnalysisOverTheWire(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, exploreModel, "explore-analysis")
 
@@ -566,6 +575,7 @@ func TestExploreAnalysisOverTheWire(t *testing.T) {
 // A run that fails during exploration is an error outcome and counts toward
 // the failed linearizations, without failing the RPC itself.
 func TestExploreReportsAFailingRunAsAnOutcome(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, `
@@ -625,6 +635,7 @@ package Fail {
 }
 
 func TestExploreReportsActionStepMultiplicityRefusalAsOutcome(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, `
@@ -658,6 +669,7 @@ package StepMultiplicity {
 // Exploring needs the schedule_explore capability on every RPC carrying the
 // field; the other policies need only schedule.
 func TestExploreIsUnimplementedWithoutItsCapability(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewServiceWithout(t, CapabilityScheduleExplore)
 	hash := mustVerifyModel(t, srv, scheduleModel, "explore-capability")
@@ -702,6 +714,7 @@ func TestExploreIsUnimplementedWithoutItsCapability(t *testing.T) {
 // behavior was to run once or be explored; neither is a failed run or an unmet
 // precondition.
 func TestExecuteActionCanceledCallerFailsTheCall(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, exploreModel, "explore-canceled")
 	ctx, cancel := context.WithCancel(context.Background())
@@ -766,6 +779,7 @@ package Road {
 // values and writes the performer, executed or explored; the final context, like
 // an explored outcome's outputs, reports the performer's attributes under `this.`.
 func TestStateMachineRunsOnItsPerformerOverTheWire(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, roadModel, "state-performer")
@@ -828,6 +842,7 @@ func TestStateMachineRunsOnItsPerformerOverTheWire(t *testing.T) {
 // executed, reports the performer's attributes in performer_attributes keyed as
 // its explored outcome's outputs key them, leaving outputs its parameters alone.
 func TestActionRunReportsItsPerformerOverTheWire(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, roadModel, "action-performer")
@@ -918,6 +933,7 @@ package Cov {
 `
 
 func TestExploreCoverageOverTheWire(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, coverageModel, "explore-coverage")

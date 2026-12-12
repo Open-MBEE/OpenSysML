@@ -9,7 +9,7 @@ authenticated `gh`, never in CI. Nothing in the Go build or test suite imports t
 | Tool | What it does |
 | --- | --- |
 | `watcher.py` | The throttle and watch loop. It caps concurrent ordinary pull-request runs, queues the over-cap ones in priority order, re-starts them when a slot frees, holds every slot for the merge queue, and reports each decision. |
-| `starve_sweep.py` | Frees runners for the merge queue. While a merge-queue run has waiting jobs, it cancels ordinary runs (every workflow and event except the protected ones) that have jobs but none started. When a merge-queue run with a queued or waiting job is older than `starve_grace_seconds`, it also cancels every started ordinary run except the one closest to finishing. While no merge-queue job waits, it cancels the ordinary runs over `cap`. It cancels a merge-queue run that has a failed job. Each ordinary run it cancels is queued for the watcher to re-run (`auth_rerun.json`). It logs one heartbeat line per pass. |
+| `starve_sweep.py` | Frees runners for the merge queue. While a merge-queue run has waiting jobs, it cancels ordinary runs (every workflow and event except the protected ones) that have jobs but none started. When a merge-queue run with a queued or waiting job is older than `starve_grace_seconds`, it also cancels every started ordinary run except the one closest to finishing. While no merge-queue job waits, it cancels the ordinary runs over `cap`. It cancels a merge-queue run that has a job with a failed step. Each ordinary run it cancels is queued for the watcher to re-run (`auth_rerun.json`). It logs one heartbeat line per pass. |
 | `infra_rerun.py` | Classifies the failed jobs of the runs in `infra_runs.json` as infrastructure (setup steps, DNS, apt mirrors) or real, and re-runs (`--failed`) only the infrastructure failures once the infrastructure has recovered. |
 | `drycheck.sh` | Dry-merges (`git merge-tree`) each pull request in `ready.txt` onto its base branch's head and prints CLEAN or DIRTY. |
 | `drywatch.sh` | Runs `drycheck.sh` every time the base branch moves and appends the results to `dry.log`. |
@@ -28,7 +28,9 @@ The code keeps these, and `tests/test_ci_tools.py` checks them:
   are `develop`, `main`, `release/` and `hotfix/`). `watcher.py` checks this again inside its
   `cancel`, from the run's own event and branch. The one exception is a `merge_group` run with a
   job whose conclusion is `failure` (a `cancelled` or `skipped` job doesn't count): that group can't
-  merge, so the sweeper cancels it to free its runners and the merge queue rebuilds it. The watcher
+  merge, so the sweeper cancels it to free its runners and the merge queue rebuilds it. A job that
+  failed with no step concluded lost its runner and doesn't count either: `pr.yml` runs that Go
+  shard again, and the group can still merge. The watcher
   never cancels a `merge_group` run.
 - **No cancel without authorization.** The watcher cancels a run only if its id is in
   `cancel_auth.json`. A run that has started a job is never cancelled, with one exception: a run

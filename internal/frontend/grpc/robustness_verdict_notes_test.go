@@ -18,6 +18,7 @@ import (
 // deployment produces — an old client decoding a new verdict, the JSON
 // transport, a refused translation — without a fault or a changed answer.
 func TestGRPCRobustnessVerdictNotes(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	hash := mustKerMLModel(t, srv)

@@ -189,7 +189,7 @@ func chainTarget(ref ast.Node) ast.Node {
 
 // chainSteps returns the steps performing the action a chain end reaches: those the
 // body or a general states by reference (`perform v.close;`), else one the end implies.
-func (g *ActionGraph) chainSteps(ref ast.Node, scope *symbols.Scope) []ast.Node {
+func (g *flowDraft) chainSteps(ref ast.Node, scope *symbols.Scope) []ast.Node {
 	key := g.chainKeyIn(scope, ref)
 	var steps []ast.Node
 	add := func(nodes ...ast.Node) {

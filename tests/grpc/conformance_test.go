@@ -22,6 +22,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/tests/fixtures"
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/gobuild"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -880,7 +881,7 @@ func runEvaluateCalcCase(t *testing.T, srv *grpc.Service, ctx context.Context, m
 // manifest registering it under the tool name the models use.
 func conformanceToolManifest(t *testing.T, tools []string) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	for _, tool := range tools {
 		spec, ok := conformanceTools[tool]
 		if !ok {

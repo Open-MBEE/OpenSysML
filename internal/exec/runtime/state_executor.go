@@ -3901,8 +3901,7 @@ func (e *StateExecutor) segmentGuardHolds(segment *lower.Transition, event *Even
 
 // joinSources returns the source state of every transition into join, in state
 // declaration order. That order is observable — it is the order the branches are
-// exited in — so it comes from graph.States rather than from the graph.Transitions
-// map, whose iteration order varies between runs.
+// exited in — so it comes from the graph's states in declaration order.
 func (e *StateExecutor) joinSources(join *ast.PseudostateNode) ([]*ast.StateNode, error) {
 	incoming := e.joinIncoming(join)
 	sources := make([]*ast.StateNode, len(incoming))

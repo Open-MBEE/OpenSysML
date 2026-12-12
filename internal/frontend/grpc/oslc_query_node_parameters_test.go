@@ -36,6 +36,7 @@ const nodeParameterQueryModel = `package P {
 // A query reads the parameter an action's notation states as the expression written for it, as it reads a
 // send's payload, and names one stated with none by its role under its action: none reads empty or is dropped.
 func TestOSLCQueryReadsTheParametersAnActionNodeStates(t *testing.T) {
+	t.Parallel()
 	srv := grpc.MustNewServiceForTest(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: nodeParameterQueryModel},
@@ -111,6 +112,7 @@ func TestOSLCQueryReadsTheParametersAnActionNodeStates(t *testing.T) {
 
 // A filter matches such a parameter by the text a query reads it as, in a body no name reaches included.
 func TestOSLCQueryFiltersByTheParametersAnActionNodeStates(t *testing.T) {
+	t.Parallel()
 	srv := grpc.MustNewServiceForTest(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: nodeParameterQueryModel},
@@ -140,6 +142,7 @@ func TestOSLCQueryFiltersByTheParametersAnActionNodeStates(t *testing.T) {
 // An assignment no name reaches, in a loop or conditional body or after a `then`, names its target under its
 // own positional identity: none reads an empty value.
 func TestOSLCQueryNamesTheTargetOfAnUnnamedAssignment(t *testing.T) {
+	t.Parallel()
 	const model = `package U {
     private import ScalarValues::*;
     action def A {
@@ -193,6 +196,7 @@ func TestOSLCQueryNamesTheTargetOfAnUnnamedAssignment(t *testing.T) {
 
 // A query orders such parameters by the text it reads them as.
 func TestOSLCQueryOrdersByTheParametersAnActionNodeStates(t *testing.T) {
+	t.Parallel()
 	const model = `package O {
     private import ScalarValues::*;
     action def A {

@@ -208,20 +208,6 @@ var featureModifierKeywords = map[string]bool{
 // IsPrefixModifierKeyword reports whether kw is a feature/usage prefix modifier the parser reads before a declaration's kind keyword.
 func IsPrefixModifierKeyword(kw string) bool { return featureModifierKeywords[kw] }
 
-// relationshipKeywords maps a spelled-out relationship keyword to its kind.
-var relationshipKeywords = map[string]ast.RelationshipKind{
-	"specializes": ast.RelSpecializes,
-	"subsets":     ast.RelSubsets,
-	"redefines":   ast.RelRedefines,
-	"references":  ast.RelReferences,
-	"crosses":     ast.RelCrosses,
-	"intersects":  ast.RelIntersects,
-	"disjoint":    ast.RelDisjoint, // followed by 'from' keyword
-	"unions":      ast.RelUnions,
-	"differences": ast.RelDifferences,
-	"chains":      ast.RelChains,
-}
-
 type featureMods struct {
 	isAbstract    bool
 	isVariation   bool
@@ -5404,7 +5390,7 @@ func (p *Parser) atTransitionEnds() bool {
 // atRelationshipKeyword checks if current token is a relationship keyword (redefines, subsets, etc.).
 func (p *Parser) atRelationshipKeyword() bool {
 	if t := p.peek(); t.Kind == lexer.Keyword {
-		if _, ok := relationshipKeywords[t.KeywordID]; ok {
+		if _, ok := ast.RelationshipKeyword(t.KeywordID); ok {
 			return true
 		}
 		// Special multi-word keywords
@@ -5425,7 +5411,7 @@ func (p *Parser) atRelationshipKeyword() bool {
 // nothing) when the current token does not begin a relationship clause.
 func (p *Parser) relationshipClauseKind(isUsage bool) (ast.RelationshipKind, bool) {
 	if t := p.peek(); t.Kind == lexer.Keyword {
-		if k, ok := relationshipKeywords[t.KeywordID]; ok {
+		if k, ok := ast.RelationshipKeyword(t.KeywordID); ok {
 			p.advance()
 			// 'disjoint' requires 'from' keyword after it
 			if k == ast.RelDisjoint {
