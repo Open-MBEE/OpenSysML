@@ -15,6 +15,7 @@ import (
 
 // TestSymbolToProto verifies exported SymbolToProtoIn API.
 func TestSymbolToProto(t *testing.T) {
+	t.Parallel()
 	sym := &symbols.Symbol{
 		Name:       "TestPart",
 		Kind:       symbols.SymbolPartDef,
@@ -42,6 +43,7 @@ func TestSymbolToProto(t *testing.T) {
 
 // TestDiagnosticToProto verifies DiagnosticToProto conversion.
 func TestDiagnosticToProto(t *testing.T) {
+	t.Parallel()
 	diag := diag.Diagnostic{
 		Severity: diag.SeverityError,
 		Message:  "test error",
@@ -67,6 +69,7 @@ func TestDiagnosticToProto(t *testing.T) {
 
 // TestConvertSpan verifies source.Span → proto.Span conversion.
 func TestConvertSpan(t *testing.T) {
+	t.Parallel()
 	// Create a simple source file
 	content := []byte("line1\nline2\nline3")
 	sf := source.New("test.sysml", content)
@@ -95,6 +98,7 @@ func TestConvertSpan(t *testing.T) {
 
 // TestConvertSymbolBasic verifies Symbol → SymbolInfo conversion for a simple part def.
 func TestConvertSymbolBasic(t *testing.T) {
+	t.Parallel()
 	// Parse real model to get symbol with proper structure
 	content := `package Test { part def MyPart; }`
 	sf := source.New("test.sysml", []byte(content))
@@ -124,6 +128,7 @@ func TestConvertSymbolBasic(t *testing.T) {
 
 // TestConvertSymbolWithChildren verifies child_ids population with FQNs.
 func TestConvertSymbolWithChildren(t *testing.T) {
+	t.Parallel()
 	// Parse model with nested symbols
 	content := `package Parent { part def Child1; attribute def Child2; }`
 	sf := source.New("test.sysml", []byte(content))
@@ -159,6 +164,7 @@ func TestConvertSymbolWithChildren(t *testing.T) {
 
 // TestConvertSymbolMetadata verifies metadata extraction from Usage node.
 func TestConvertSymbolMetadata(t *testing.T) {
+	t.Parallel()
 	// Parse model with typed attribute
 	content := `package MyPart { attribute mass : Real [1]; }`
 	sf := source.New("test.sysml", []byte(content))
@@ -187,6 +193,7 @@ func TestConvertSymbolMetadata(t *testing.T) {
 
 // TestSymbolIdIsFQN verifies Symbol.Id contains fully-qualified names for nested symbols.
 func TestSymbolIdIsFQN(t *testing.T) {
+	t.Parallel()
 	// Parse nested model
 	content := `
 package Vehicle {
@@ -250,6 +257,7 @@ package Vehicle {
 // TestCollectionElementsHandlesSetAndSequence verifies a collection feature value is
 // marshalled whichever collection kind the runtime left in it.
 func TestCollectionElementsHandlesSetAndSequence(t *testing.T) {
+	t.Parallel()
 	rt := runtime.NewContext(runtime.NewModel(nil, nil), runtime.DefaultMaxSteps)
 	one := runtime.Value{Kind: runtime.ValConst, Const: semantics.Value{Kind: semantics.ValInt, Int: 1}}
 	two := runtime.Value{Kind: runtime.ValConst, Const: semantics.Value{Kind: semantics.ValInt, Int: 2}}
@@ -280,6 +288,7 @@ func TestCollectionElementsHandlesSetAndSequence(t *testing.T) {
 // and `abstract`, a variant `variant`, an enumeration definition and its values
 // likewise, and an ordinary part none of them.
 func TestConvertSymbolVariability(t *testing.T) {
+	t.Parallel()
 	content := `package PLE {
 		part def Engine;
 		part fourCyl : Engine;

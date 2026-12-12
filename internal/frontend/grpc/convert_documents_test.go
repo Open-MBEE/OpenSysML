@@ -54,6 +54,7 @@ func convertElements(t *testing.T, srv *Service, hash string, documents ...strin
 // documents writes only the elements the named documents declare, and the
 // conversions of each document alone are the whole model's, element by element.
 func TestConvertDocumentsWritesTheNamedOnes(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	hash := documentsModel(t, srv)
@@ -171,6 +172,7 @@ func apiJSONValueLeavesDocument(value any, documents map[string]string) bool {
 
 // The capability is advertised.
 func TestConvertDocumentsCapabilityIsAdvertised(t *testing.T) {
+	t.Parallel()
 	if !slices.Contains(Capabilities(), CapabilityConvertDocuments) {
 		t.Errorf("capabilities %v do not include %q", Capabilities(), CapabilityConvertDocuments)
 	}
@@ -178,6 +180,7 @@ func TestConvertDocumentsCapabilityIsAdvertised(t *testing.T) {
 
 // documents is refused where it names nothing the model holds.
 func TestConvertDocumentsRefusals(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	hash := documentsModel(t, srv)
@@ -193,6 +196,7 @@ func TestConvertDocumentsRefusals(t *testing.T) {
 
 // A model of one document named by documents converts whole, as without it.
 func TestConvertDocumentsOfAModelOfOneDocument(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{

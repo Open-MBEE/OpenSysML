@@ -34,6 +34,7 @@ package Demo {
 // runs it on the performer, and a redefinition in the subtype is the one it
 // runs: its own step beside the step it inherits, not the inherited action alone.
 func TestExecuteAction_InheritedActionBySubtypesQualifiedName(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: inheritedBehaviorModel},
@@ -80,6 +81,7 @@ func TestExecuteAction_InheritedActionBySubtypesQualifiedName(t *testing.T) {
 
 // ExecuteState names an inherited state machine by the subtype's qualified name too.
 func TestExecuteState_InheritedMachineBySubtypesQualifiedName(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: inheritedBehaviorModel},
@@ -116,8 +118,9 @@ func TestExecuteState_InheritedMachineBySubtypesQualifiedName(t *testing.T) {
 
 // ExportGraphs takes the subtype's qualified name for an inherited behavior too.
 func TestExportGraphs_InheritedActionBySubtypesQualifiedName(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	parsed, _ := parseContent(t, srv, inheritedBehaviorModel)
 
 	resp, err := srv.ExportGraphs(context.Background(), &pb.ExportGraphsRequest{ModelHash: parsed.ModelHash, Subject: "Demo::HugePlant::fill"})
@@ -141,6 +144,7 @@ func TestExportGraphs_InheritedActionBySubtypesQualifiedName(t *testing.T) {
 // Concurrent requests naming inherited members share one cached model, whose
 // semantic model memoizes the member walk: the lookups must serialize on it.
 func TestExecuteAction_ConcurrentInheritedLookupsShareTheModel(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, _ := parseContent(t, srv, inheritedBehaviorModel)
 	var wg sync.WaitGroup

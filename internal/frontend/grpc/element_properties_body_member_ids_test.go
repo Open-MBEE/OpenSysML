@@ -5,6 +5,7 @@ import "testing"
 // A body's result expression and a `filter` member answer under the ids the conversion writes:
 // the result's referent Membership beside the result, the ElementFilterMembership at the member.
 func TestElementPropertiesReadBodyResultsAndFiltersAtTheConversionIDs(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
 	calc def F;
 	part def M { attribute mass; calc e : F { mass } }

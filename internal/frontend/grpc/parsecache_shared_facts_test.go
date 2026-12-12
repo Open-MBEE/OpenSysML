@@ -37,6 +37,7 @@ func diagnosticsOf(t *testing.T, answers modelAnswers, file string) []string {
 // Removing a shared fact from a restored set rechecks and reports the reader of
 // that fact, as it does in a live workspace.
 func TestPersistentParseCacheRestoresSharedFactsForAnEdit(t *testing.T) {
+	t.Parallel()
 	live := mustNewService(t, 10)
 	liveBase := answersOf(t, live, sharedFactRequest(sharedFactHub, ""))
 	if !slices.ContainsFunc(diagnosticsOf(t, liveBase, "sat.sysml"), func(d string) bool {

@@ -42,6 +42,7 @@ func severitiesByCode(diags []*pb.Diagnostic) map[string]string {
 // Without the field, a model the check only warns about or finds an
 // unresolved type in converts with no diagnostics, as it always has.
 func TestConvertCheckDiagnosticsDefaultUnchanged(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	for name, content := range map[string]string{"warning": nameConflictModel, "unresolved": unresolvedTypeModel} {
 		resp := convertContent(t, srv, content, false)
@@ -57,6 +58,7 @@ func TestConvertCheckDiagnosticsDefaultUnchanged(t *testing.T) {
 // With the field, the check's warning is reported with its own severity and
 // code, and the output is the one the default request writes.
 func TestConvertCheckDiagnosticsWarning(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	plain := convertContent(t, srv, nameConflictModel, false)
 	resp := convertContent(t, srv, nameConflictModel, true)
@@ -76,6 +78,7 @@ func TestConvertCheckDiagnosticsWarning(t *testing.T) {
 // An unresolved type is an error-severity check diagnostic, while the
 // conversion itself still succeeds as it does without the field.
 func TestConvertCheckDiagnosticsUnresolvedType(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	plain := convertContent(t, srv, unresolvedTypeModel, false)
 	resp := convertContent(t, srv, unresolvedTypeModel, true)
@@ -90,6 +93,7 @@ func TestConvertCheckDiagnosticsUnresolvedType(t *testing.T) {
 // A source with syntax errors reports those alone, whether the conversion
 // refused it or tolerated it: the check passes do not run on it.
 func TestConvertCheckDiagnosticsSyntaxErrorsOnly(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	broken := "package P {\n  part def A;\n  part def A\n"
 	resp := convertContent(t, srv, broken, true)
@@ -121,6 +125,7 @@ func TestConvertCheckDiagnosticsSyntaxErrorsOnly(t *testing.T) {
 
 // A graph source has no notation to check: the field is refused for it.
 func TestConvertCheckDiagnosticsRefusesGraphSource(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	plain := convertContent(t, srv, nameConflictModel, false)
 	ttl, err := srv.Convert(context.Background(), &pb.ConvertRequest{
@@ -136,6 +141,7 @@ func TestConvertCheckDiagnosticsRefusesGraphSource(t *testing.T) {
 // request names: notation in a file with no notation extension still converts,
 // and its check report comes with it.
 func TestConvertCheckDiagnosticsFilePathByFromFormat(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	path := filepath.Join(t.TempDir(), "model.json")
 	if err := os.WriteFile(path, []byte(nameConflictModel), 0o600); err != nil {
@@ -163,6 +169,7 @@ func TestConvertCheckDiagnosticsFilePathByFromFormat(t *testing.T) {
 // model parsed: two documents declaring one package are refused as a graph,
 // and the duplicate-name warning of one of them is reported with the refusal.
 func TestConvertCheckDiagnosticsWithRefusedConversion(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	sources, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{
 		Documents: inlineDocuments("warn.sysml", nameConflictModel, "again.sysml", "package P { part def B; }"),
@@ -187,6 +194,7 @@ func TestConvertCheckDiagnosticsWithRefusedConversion(t *testing.T) {
 // A model_hash reports the analysis its parse cached; with documents, the
 // written documents' only.
 func TestConvertCheckDiagnosticsCachedModel(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: nameConflictModel},

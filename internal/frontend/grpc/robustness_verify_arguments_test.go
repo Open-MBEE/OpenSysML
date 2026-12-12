@@ -12,6 +12,7 @@ import (
 // parameters, and a value of the wrong type each leave the verdict undecided,
 // naming the fault, rather than failing the call or deciding anything.
 func TestGRPCRobustnessVerifyArguments(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verifyArgumentsModel, "verify-arguments-robustness")
 

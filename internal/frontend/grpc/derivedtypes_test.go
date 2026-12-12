@@ -42,6 +42,7 @@ func typeIDs(info *pb.TypeInfo) string {
 // TestTypeInfoDerivedTypes verifies types reports Feature::type while declared
 // and resolved_id keep the written typing.
 func TestTypeInfoDerivedTypes(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, derivedTypesModel)
 	cases := []struct{ fqn, declared, resolved, types string }{
 		{"P::Owner::q", "T", "P::T", "P::T/partDef"},
@@ -71,6 +72,7 @@ func TestTypeInfoDerivedTypes(t *testing.T) {
 // keeps a written typing as stated (pBoth: V), so there the derived list only
 // has to contain it.
 func TestTypeInfoDerivedTypesAgreeWithElementProperties(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, derivedTypesModel)
 	for _, tc := range []struct {
 		fqn   string
@@ -100,6 +102,7 @@ func TestTypeInfoDerivedTypesAgreeWithElementProperties(t *testing.T) {
 // TestSpecializationsReferences verifies reference subsetting is reported as a
 // generalization edge of kind "references".
 func TestSpecializationsReferences(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, derivedTypesModel)
 	specs := get("P::Owner::pRef").Specializations
 	if len(specs) != 1 {

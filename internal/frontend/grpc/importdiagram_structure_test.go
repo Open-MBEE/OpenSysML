@@ -34,6 +34,7 @@ func deleteDiagramCell(t *testing.T, document, attribute string) string {
 }
 
 func TestImportDiagramAuthorsTheModelOnlyWithStructure(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, diagramModel)
 	drawn := drawDiagramShape(t, exportDiagram(t, srv, hash, diagramView), "Plant::Loop", "u1", "«part» valve")
@@ -62,6 +63,7 @@ func TestImportDiagramAuthorsTheModelOnlyWithStructure(t *testing.T) {
 }
 
 func TestImportDiagramWithStructureDeletesWhatTheFileDeleted(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, diagramModel)
 	lost := deleteDiagramCell(t, exportDiagram(t, srv, hash, diagramView), `kind="connection"`)
@@ -80,6 +82,7 @@ func TestImportDiagramWithStructureDeletesWhatTheFileDeleted(t *testing.T) {
 
 // A part deleted from the file takes the line that joined it, and a shape the model refuses to declare is a notice.
 func TestImportDiagramWithStructureDeletesALineWithItsEndAndNoticesARefusedShape(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, diagramModel)
 	lost := deleteDiagramCell(t, exportDiagram(t, srv, hash, diagramView), `fqn="Plant::Loop::pump"`)
@@ -100,6 +103,7 @@ func TestImportDiagramWithStructureDeletesALineWithItsEndAndNoticesARefusedShape
 
 // A build without import_diagram_structure refuses the field and still imports the layout.
 func TestImportDiagramStructureRefusedWithoutCapability(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityImportDiagramStructure)
 	hash := mustParse(t, srv, diagramModel)
 	drawn := drawDiagramShape(t, exportDiagram(t, srv, hash, diagramView), "Plant::Loop", "u1", "«part» valve")
@@ -129,6 +133,7 @@ package PlantViews {
 
 // A model parsed from content has no file, and its export names an inherited member as the import reads it.
 func TestImportDiagramPlacesAnInheritedMemberOfAModelWithoutAFile(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, inheritedDiagramModel)
 	moved := moveDiagramCell(t, exportDiagram(t, srv, hash, diagramView), "Plant::Base::pump")

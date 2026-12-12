@@ -118,6 +118,7 @@ func valueText(val *pb.Value) string {
 // TestRunSweepIntegerRangeStepsByOne verifies a range between Integers runs one
 // ordinary calc invocation per value, from its start through its end.
 func TestRunSweepIntegerRangeStepsByOne(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, sweepModelSource, "sweep-integers")
 
@@ -153,6 +154,7 @@ func TestRunSweepIntegerRangeStepsByOne(t *testing.T) {
 // as Reals, real literals over an Integer parameter as Integers, and a Real
 // parameter samples reals.
 func TestRunSweepBindsInTheParameterType(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, sweepModelSource, "sweep-typed")
 
@@ -215,6 +217,7 @@ func TestRunSweepBindsInTheParameterType(t *testing.T) {
 // TestRunSweepCartesianProduct verifies several ranges run their product, the
 // first range given varying slowest.
 func TestRunSweepCartesianProduct(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, sweepModelSource, "sweep-product")
 
@@ -240,6 +243,7 @@ func TestRunSweepCartesianProduct(t *testing.T) {
 // TestRunSweepStatedStep verifies a range advances by the step it states, and
 // includes the end where the step lands on it.
 func TestRunSweepStatedStep(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, sweepModelSource, "sweep-step")
 
@@ -257,6 +261,7 @@ func TestRunSweepStatedStep(t *testing.T) {
 // TestRunSweepAnalysisCaseOnSubject verifies an analysis case runs against the
 // object named once per row, reporting each row's outputs and verdict.
 func TestRunSweepAnalysisCaseOnSubject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, sweepModelSource, "sweep-analysis")
 
@@ -290,6 +295,7 @@ func TestRunSweepAnalysisCaseOnSubject(t *testing.T) {
 // TestRunSweepFailedRunIsARow verifies a run that failed is that row's typed
 // error, and that the rows after it are run all the same.
 func TestRunSweepFailedRunIsARow(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, sweepModelSource, "sweep-failed-row")
 
@@ -324,6 +330,7 @@ func TestRunSweepFailedRunIsARow(t *testing.T) {
 // TestRunSweepSamplesAreReproducible verifies a sampled request draws the same
 // rows from the same seed, different rows from another, and echoes the seed.
 func TestRunSweepSamplesAreReproducible(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, sweepModelSource, "sweep-samples")
 
@@ -352,6 +359,7 @@ func TestRunSweepSamplesAreReproducible(t *testing.T) {
 // request already binds, a range no values follow from, a request naming no
 // range, and a sweep beyond its budget.
 func TestRunSweepFailures(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, sweepModelSource, "sweep-failures")
 
@@ -468,6 +476,7 @@ func TestRunSweepFailures(t *testing.T) {
 // TestRunSweepUnknownModel verifies an evicted or unknown model fails the call
 // the way every other model-scoped RPC does.
 func TestRunSweepUnknownModel(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	_, err := srv.RunSweep(context.Background(), &pb.RunSweepRequest{
 		ModelHash: "nope", SymbolId: "Sw::Twice",
@@ -481,6 +490,7 @@ func TestRunSweepUnknownModel(t *testing.T) {
 // TestRunSweepCanceledCallerFailsTheCall verifies a caller that has gone away
 // fails the call rather than being reported as a table of failed rows.
 func TestRunSweepCanceledCallerFailsTheCall(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, sweepModelSource, "sweep-canceled")
 
@@ -501,6 +511,7 @@ func TestRunSweepCanceledCallerFailsTheCall(t *testing.T) {
 // TestRunSweepVerdictInstancesResolve verifies every row verdict names an
 // object the table carries, whose feature values a client can read.
 func TestRunSweepVerdictInstancesResolve(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, sweepModelSource, "sweep-instances")
 
@@ -539,6 +550,7 @@ func TestRunSweepVerdictInstancesResolve(t *testing.T) {
 // argument binds the input its run binds, the subject skipped, so sweeping that
 // input is refused rather than run twice over.
 func TestRunSweepRefusesAnalysisInputAnArgumentBinds(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, sweepModelSource, "sweep-collision")
 
@@ -555,6 +567,7 @@ func TestRunSweepRefusesAnalysisInputAnArgumentBinds(t *testing.T) {
 // TestRunSweepRefusesSweepingTheSubject verifies a case's subject is an object
 // an instantiation binds, which no range of values stands for.
 func TestRunSweepRefusesSweepingTheSubject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, sweepModelSource, "sweep-subject-range")
 
@@ -570,6 +583,7 @@ func TestRunSweepRefusesSweepingTheSubject(t *testing.T) {
 // TestRunSweepRefusesNonFiniteRanges verifies a range whose endpoint or step is
 // not a finite number states no run to make and is refused as a whole.
 func TestRunSweepRefusesNonFiniteRanges(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, sweepModelSource, "sweep-non-finite")
 
@@ -607,6 +621,7 @@ func TestRunSweepRefusesNonFiniteRanges(t *testing.T) {
 // TestRunSweepRefusesSamplingANonFiniteRange verifies a drawn range is refused
 // for the same reason a stepped one is: no draw lies in it.
 func TestRunSweepRefusesSamplingANonFiniteRange(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, sweepModelSource, "sweep-non-finite-samples")
 
@@ -630,8 +645,9 @@ func TestRunSweepRefusesSamplingANonFiniteRange(t *testing.T) {
 // response on eight jobs as on one apart from the time each row took: rows in plan
 // order, the same inputs, outputs, verdicts, evaluations, errors and instances.
 func TestRunSweepAnswersAlikeOnOneJobAndOnEight(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	sweep := mustVerifyModel(t, srv, sweepModelSource, "sweep-jobs")
 	trade := mustVerifyModel(t, srv, tradeStudyModelSource, "sweep-jobs-trade")
 	nested := mustVerifyModel(t, srv, nestedObjectsModelSource, "sweep-jobs-nested")
@@ -698,6 +714,7 @@ const sweepWritesModelSource = `package Rows {
 // each row's outputs, verdict, function and sequence resolve to the object that
 // row wrote, not to another row's, and the ids differ from row to row.
 func TestRunSweepRowsNameTheirOwnObjects(t *testing.T) {
+	t.Parallel()
 	for _, jobs := range []int{1, 8} {
 		t.Run(strconv.Itoa(jobs)+" jobs", func(t *testing.T) {
 			srv := mustNewService(t, 10)
@@ -803,8 +820,9 @@ const heldBehaviourModelSource = `package Held {
 // exhibits a state machine, or performs an action, answers on one job and on eight
 // the rows the REPL and the CLI print for the same sweep over the object held there.
 func TestRunSweepOverASubjectRunningABehaviour(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	hash := mustVerifyModel(t, srv, heldBehaviourModelSource, "held-behaviour")
 	want := "tax=0.0 total -> [5.0]\ntax=0.25 total -> [6.25]\ntax=0.5 total -> [7.5]"
 	for _, subject := range []string{"Held::beacon", "Held::tug"} {
@@ -830,8 +848,9 @@ func TestRunSweepOverASubjectRunningABehaviour(t *testing.T) {
 // verified model on two goroutines, eight jobs each, over the beacon and the tug, and
 // checks each answers as it does alone.
 func TestRunSweepOverSubjectsRunningABehaviourConcurrently(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	srv.jobs = 8
 	hash := mustVerifyModel(t, srv, heldBehaviourModelSource, "held-behaviour")
 	want := "tax=0.0 total -> [5.0]\ntax=0.25 total -> [6.25]\ntax=0.5 total -> [7.5]"

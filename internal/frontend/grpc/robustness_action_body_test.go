@@ -10,6 +10,7 @@ import (
 )
 
 func TestGRPCRobustnessActionBodyStatements(t *testing.T) {
+	t.Parallel()
 	service := mustNewService(t, 10)
 	hash := mustParsedModel(t, service, `package Demo {
     action def A { first start; }

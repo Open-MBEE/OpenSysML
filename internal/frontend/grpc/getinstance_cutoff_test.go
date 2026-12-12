@@ -33,6 +33,7 @@ func fetched(t *testing.T, srv *Service, hash string, id int64) *pb.InstantiateR
 
 // Fetching a root cut at the object bound warns as Instantiate did, word for word.
 func TestGetInstance_ObjectBoundIsReported(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash, resp := parseAndInstantiate(t, srv, getInstanceModel, "graphRoot")
 	want := cutoffWarnings(t, resp)
@@ -55,6 +56,7 @@ func TestGetInstance_ObjectBoundIsReported(t *testing.T) {
 // The object the depth bound leaves out is fetched whole, and each fetch that
 // is itself cut names what it leaves out, by a path from the fetched object.
 func TestGetInstance_DepthBoundIsReportedAndReadOn(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash, resp := parseAndInstantiate(t, srv, depthModel(), "Demo::L0")
 	dangling := danglingIDs(resp)
@@ -83,6 +85,7 @@ func TestGetInstance_DepthBoundIsReportedAndReadOn(t *testing.T) {
 
 // A service without the capability says nothing of a cut fetched graph either.
 func TestGetInstance_CutoffWarningsFollowTheirCapability(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityGraphCutoffWarnings)
 	hash, resp := parseAndInstantiate(t, srv, depthModel(), "Demo::L0")
 	got := fetched(t, srv, hash, resp.Instance.Id)

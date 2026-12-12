@@ -68,6 +68,7 @@ const validateModelSource = `package Demo {
 // walks the object held to every depth and answers every assertion about each
 // object reached, naming the object by its path.
 func TestValidateInstanceReportsEveryAssertionOnEveryObject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, validateModelSource, "validate-instance")
 
@@ -155,6 +156,7 @@ func TestValidateInstanceReportsEveryAssertionOnEveryObject(t *testing.T) {
 // TestValidateInstanceOfAValidObjectHolds verifies an object every assertion
 // about which holds gets a summary that holds.
 func TestValidateInstanceOfAValidObjectHolds(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, validateModelSource, "validate-instance")
 
@@ -184,6 +186,7 @@ func TestValidateInstanceOfAValidObjectHolds(t *testing.T) {
 // be evaluated leaves both its own verdict and the summary undecided, with the
 // reason, rather than answering false.
 func TestValidateInstanceUndecidedIsNotAVerdict(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, validateModelSource, "validate-instance")
 
@@ -220,6 +223,7 @@ func TestValidateInstanceUndecidedIsNotAVerdict(t *testing.T) {
 // TestValidateInstanceStatingNoAssertionDecidesNothing verifies an object no assertion
 // is about is not shown valid: the summary neither holds nor is a violation, and says why.
 func TestValidateInstanceStatingNoAssertionDecidesNothing(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, validateModelSource, "validate-instance")
 
@@ -244,6 +248,7 @@ func TestValidateInstanceStatingNoAssertionDecidesNothing(t *testing.T) {
 // TestValidateInstanceRefusesWhatIsNoPart verifies naming nothing, an unknown symbol or
 // one with no object (a package, an attribute) is a failure, the last of the wrong kind.
 func TestValidateInstanceRefusesWhatIsNoPart(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, validateModelSource, "validate-instance")
 
@@ -308,6 +313,7 @@ const subsettingValidateSource = `package Demo {
 // subsetting usage materializes by that usage (`small`, `smalls[2]`), never by
 // its position in the collection it subsets.
 func TestValidateAndVerifyLabelASubsettingObjectByItsDeclaration(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, subsettingValidateSource, "validate-subsetting")
 	ctx := context.Background()
@@ -346,6 +352,7 @@ func TestValidateAndVerifyLabelASubsettingObjectByItsDeclaration(t *testing.T) {
 // TestValidateInstanceReachesStructuredAttributeValues verifies the asserted constraints
 // of an attribute value the object owns are swept, agreeing with a direct verification.
 func TestValidateInstanceReachesStructuredAttributeValues(t *testing.T) {
+	t.Parallel()
 	const source = `attribute def Sample {
 	attribute number : ScalarValues::Integer = 0;
 	assert constraint positive { number > 0 }
@@ -396,6 +403,7 @@ part example {
 // TestValidateInstanceReachesReferencedObjects verifies the objects a `ref` is bound to are
 // swept though the root does not hold them, each once, agreeing with a direct verification.
 func TestValidateInstanceReachesReferencedObjects(t *testing.T) {
+	t.Parallel()
 	const source = `part def Device {
     attribute number : ScalarValues::Integer = 0;
     assert constraint positive { number > 0 }

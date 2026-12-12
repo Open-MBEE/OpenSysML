@@ -5,6 +5,7 @@ import "testing"
 // Each parameter of an expression body is an element of its own, read back by
 // the id the form writes for it, with its own typing and membership.
 func TestElementPropertiesTellsBodyParametersApart(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package BP {
     private import ControlFunctions::*;
     part def Rollup {

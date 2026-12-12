@@ -44,6 +44,7 @@ func infinityValue() *pb.Value {
 // The unbounded value crosses as its own arm, distinct from the string "*" a
 // client would otherwise read as text, and reads back as the same value.
 func TestInfinityRoundTrip(t *testing.T) {
+	t.Parallel()
 	idx := symbols.NewIndex()
 	unbounded := runtime.Value{Kind: runtime.ValConst, Const: semantics.Value{Kind: semantics.ValInfinity}}
 
@@ -88,6 +89,7 @@ func TestInfinityRoundTrip(t *testing.T) {
 // Evaluating the model reports the unbounded value on the arm and the ordinary
 // string as text, so a client can tell them apart.
 func TestInfinityEvaluate(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelHash := mustParse(t, srv, infinityWireModel)
 
@@ -108,6 +110,7 @@ func TestInfinityEvaluate(t *testing.T) {
 // structured value included — and refuses one sent to it rather than reading it
 // as another value. The string "*" is unaffected.
 func TestInfinityCapability(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	found := false
 	for _, c := range Capabilities() {
@@ -150,6 +153,7 @@ func TestInfinityCapability(t *testing.T) {
 // false, directly and nested: the arm is the unbounded value itself, so false
 // states no value and must not be read as one.
 func TestProtoToValueRefusesAFalseInfinityArm(t *testing.T) {
+	t.Parallel()
 	falseArm := &pb.Value{Kind: &pb.Value_Infinity{Infinity: false}}
 	for _, tc := range []struct {
 		name string
@@ -173,6 +177,7 @@ func TestProtoToValueRefusesAFalseInfinityArm(t *testing.T) {
 // TestNegativeInfinityRoundTrip: `-*`, the Real below every number, crosses as the double that holds it,
 // leaving the infinity arm to `*` alone; either infinity sent as a double reads back as what it denotes.
 func TestNegativeInfinityRoundTrip(t *testing.T) {
+	t.Parallel()
 	idx := symbols.NewIndex()
 	negative := runtime.Value{Kind: runtime.ValConst, Const: semantics.NegativeInfinity()}
 

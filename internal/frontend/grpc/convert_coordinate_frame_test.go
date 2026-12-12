@@ -78,6 +78,7 @@ func nearly(got, want []float64) bool {
 // A frame evaluates to the coordinate_frame arm: its declaration, type,
 // dimensions and one measurement reference per axis.
 func TestEvaluateCoordinateFrameCrossesOnItsArm(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelHash := mustParse(t, srv, coordinateFrameWireModel)
 
@@ -114,6 +115,7 @@ func TestEvaluateCoordinateFrameCrossesOnItsArm(t *testing.T) {
 // A posed frame carries its transformation: the source frame, the steps as
 // written, and the pose they resolve to. The target is the frame itself.
 func TestEvaluatePosedFrameCarriesItsTransformation(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelHash := mustParse(t, srv, coordinateFrameWireModel)
 
@@ -171,6 +173,7 @@ func TestEvaluatePosedFrameCarriesItsTransformation(t *testing.T) {
 // Instantiate answers a feature bound to a frame as the frame, and one
 // bound to a posed frame with the transformation posing it.
 func TestInstantiateAnswersCoordinateFrames(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelHash := mustParse(t, srv, coordinateFrameWireModel)
 	ctx := context.Background()
@@ -200,6 +203,7 @@ func TestInstantiateAnswersCoordinateFrames(t *testing.T) {
 // A frame or transformation built with no model behind it crosses with what it
 // holds: an affine matrix as bare numbers, a measurement scale as its unit.
 func TestValueToProto_CoordinateShapes(t *testing.T) {
+	t.Parallel()
 	base := semantics.UnitTerm{Scale: semantics.UnitScale(1)}
 	metre := semantics.Unit{Text: "m", Product: semantics.OpaqueUnitProduct("m", base), Term: base}
 	frame := &runtime.CoordinateFrame{Dimensions: []int64{3}, Axes: []runtime.Unit{metre, metre, metre}, Text: "spatialCF"}
@@ -233,6 +237,7 @@ func TestValueToProto_CoordinateShapes(t *testing.T) {
 
 // Two frames each posed in the other end where the first is reached again.
 func TestValueToProto_FramesPosedInEachOtherEnd(t *testing.T) {
+	t.Parallel()
 	a := &runtime.CoordinateFrame{Text: "a", Object: 1}
 	b := &runtime.CoordinateFrame{Text: "b", Object: 2}
 	a.Transformation = &runtime.CoordinateTransformation{Source: b, Target: a}
@@ -249,6 +254,7 @@ func TestValueToProto_FramesPosedInEachOtherEnd(t *testing.T) {
 
 // A frame is read from the model's objects, never supplied, alone or nested.
 func TestProtoToValue_RejectsCoordinateArms(t *testing.T) {
+	t.Parallel()
 	frame := &pb.Value{Kind: &pb.Value_CoordinateFrame{CoordinateFrame: &pb.CoordinateFrame{Name: "f"}}}
 	transformation := &pb.Value{Kind: &pb.Value_CoordinateTransformation{CoordinateTransformation: &pb.CoordinateTransformation{Name: "t"}}}
 	for _, tc := range []struct {
@@ -267,6 +273,7 @@ func TestProtoToValue_RejectsCoordinateArms(t *testing.T) {
 // The arms are advertised as a capability; a service without it answers the
 // unsupported null naming the frame, as every service did before the arms.
 func TestCapabilities_IncludeCoordinateFrameValues(t *testing.T) {
+	t.Parallel()
 	found := false
 	for _, name := range Capabilities() {
 		found = found || name == CapabilityCoordinateFrameValues
@@ -298,6 +305,7 @@ func TestCapabilities_IncludeCoordinateFrameValues(t *testing.T) {
 // A pose maps target coordinates in the target's units to the source's, so a
 // metre frame placed in a millimetre one scales each basis column by 1000.
 func TestEvaluatePoseScalesTargetUnitsIntoTheSource(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelHash := mustParse(t, srv, `
 package Scaled {

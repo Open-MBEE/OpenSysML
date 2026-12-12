@@ -24,6 +24,7 @@ func choiceDiagnostics(diags []*pb.Diagnostic) []*pb.Diagnostic {
 // informational diagnostic located at the declaration it was made at; a run
 // with one possible order reports none.
 func TestExecuteAction_ChoicePointDiagnostics(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	content := `
@@ -106,6 +107,7 @@ package Test {
 // A run that fails in a step one token had already taken reports the order the
 // two tokens went in alongside the error: the failure may depend on that order.
 func TestExecuteAction_ChoicePointDiagnosticsOnFailure(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	content := `
@@ -155,6 +157,7 @@ package Test {
 // An analysis whose performed action forked reports the order the executor
 // took among the branches and between their writes, with the case's outputs.
 func TestRunAnalysis_ChoicePointDiagnostics(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, `
 package An {
@@ -206,6 +209,7 @@ package An {
 // Two transitions out of one state enabled by one event are reported on the
 // state response; the first declared still fires.
 func TestExecuteState_ChoicePointDiagnostics(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	content := `
@@ -256,6 +260,7 @@ package Test {
 // One event enabling a transition in each of two regions draws the entry order and the
 // firings' unit order on the state response under the default policy; `seed:1` takes another.
 func TestExecuteState_RegionOrderChoiceDiagnostics(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	content := `
@@ -315,6 +320,7 @@ package Test {
 // informational diagnostic naming the decision, the branch and the failure; the
 // run itself is unchanged, and a first guard's failure still fails it.
 func TestExecuteAction_UnevaluableGuardDiagnostics(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	content := `
@@ -403,6 +409,7 @@ package Test {
 // from nothing order-dependent is not, and the choice's own diagnostic still
 // names what the choice itself touched.
 func TestExecuteAction_OrderDependentFollowsTheData(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	content := `

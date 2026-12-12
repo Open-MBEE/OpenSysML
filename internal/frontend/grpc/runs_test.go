@@ -45,6 +45,7 @@ func seedOf(n uint64) *uint64 { return &n }
 // row per run, in run order, each observing the features asked for and the
 // clock, and that every observable's distribution is summarised.
 func TestRunRunsActionTablesTheObservables(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, runsModelSource, "runs-action")
 
@@ -98,6 +99,7 @@ func TestRunRunsActionTablesTheObservables(t *testing.T) {
 // TestRunRunsFixedDrawsNeedNoSeed verifies the runs are seedless under a fixed
 // draw policy and that an observable no run produced is the table's error.
 func TestRunRunsFixedDrawsNeedNoSeed(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, runsModelSource, "runs-fixed")
 
@@ -121,6 +123,7 @@ func TestRunRunsFixedDrawsNeedNoSeed(t *testing.T) {
 // TestRunRunsMonteCarloCaseConcludes verifies a Simulation::MonteCarlo case's
 // runs report its observed value per row and the conclusion over the sample.
 func TestRunRunsMonteCarloCaseConcludes(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, runsModelSource, "runs-case")
 
@@ -176,6 +179,7 @@ func TestRunRunsMonteCarloCaseConcludes(t *testing.T) {
 // TestGRPCRobustnessRunRuns verifies the typed refusals of RunRuns: an
 // unreadable request is INVALID_ARGUMENT, an unknown behavior an in-band error.
 func TestGRPCRobustnessRunRuns(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, runsModelSource, "runs-robust")
 	invalid := []struct {

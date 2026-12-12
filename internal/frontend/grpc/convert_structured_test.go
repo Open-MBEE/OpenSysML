@@ -106,6 +106,7 @@ func mustEvaluate(t *testing.T, srv *Service, modelHash, expr string) *pb.Value 
 // An array crosses as its dimensions and row-major elements at every rank, an
 // element that is itself structured included, and reads back as the same array.
 func TestArrayRoundTrip(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	_, idx, sem := mustStructuredModel(t, srv)
 	metre := mustEvaluateQuantity(t, srv, mustParse(t, srv, quantityModel), "3 [SI::m]")
@@ -182,6 +183,7 @@ func mustParse(t *testing.T, srv *Service, content string) string {
 // A vector crosses component by component, Integer and Real kept apart, and
 // reads back as the same vector.
 func TestVectorRoundTrip(t *testing.T) {
+	t.Parallel()
 	idx := symbols.NewIndex()
 	cases := []struct {
 		name  string
@@ -225,6 +227,7 @@ func TestVectorRoundTrip(t *testing.T) {
 // A vector quantity crosses as one Quantity per axis, unit text and reduction
 // intact, in a composed unit and with axes in differing units alike.
 func TestVectorQuantityRoundTrip(t *testing.T) {
+	t.Parallel()
 	srv, modelHash, idx, sem := mustQuantityModel(t)
 	quantity := func(expr string) *runtime.Quantity {
 		val, err := protoconv.ProtoToQuantity(mustEvaluateQuantity(t, srv, modelHash, expr), idx, sem)
@@ -293,6 +296,7 @@ func TestVectorQuantityRoundTrip(t *testing.T) {
 // A malformed structured value is refused with a typed error naming what is
 // wrong, never read under another shape or as another number.
 func TestMalformedStructuredValuesAreRejected(t *testing.T) {
+	t.Parallel()
 	srv, modelHash, idx, sem := mustQuantityModel(t)
 	metre := mustEvaluateQuantity(t, srv, modelHash, "3 [SI::m]")
 	unreduced := &pb.Quantity{Magnitude: &pb.Quantity_IntMagnitude{IntMagnitude: 3}, Unit: "SI::m"}
@@ -344,6 +348,7 @@ func TestMalformedStructuredValuesAreRejected(t *testing.T) {
 // Evaluate, Instantiate, ExecuteAction and EvaluateCalc all carry the structured
 // kinds as themselves, in both directions.
 func TestStructuredValuesCrossEveryValueSurface(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 4)
 	modelHash, _, _ := mustStructuredModel(t, srv)
@@ -438,6 +443,7 @@ func TestStructuredValuesCrossEveryValueSurface(t *testing.T) {
 // service withholding them names each value as unsupported rather than
 // flattening it.
 func TestStructuredValuesCapability(t *testing.T) {
+	t.Parallel()
 	found := false
 	for _, c := range Capabilities() {
 		found = found || c == CapabilityStructuredValues
@@ -472,6 +478,7 @@ func TestStructuredValuesCapability(t *testing.T) {
 }
 
 func TestValueCarriesStructured(t *testing.T) {
+	t.Parallel()
 	one := intValue(1)
 	sequence := func(elements ...*pb.Value) *pb.Value {
 		return &pb.Value{Kind: &pb.Value_Sequence{Sequence: &pb.ValueSequence{Elements: elements}}}
@@ -502,6 +509,7 @@ func TestValueCarriesStructured(t *testing.T) {
 // A service without structured_values refuses a structured input outright,
 // however deeply nested, rather than reading it as another value.
 func TestStructuredInputNeedsStructuredValues(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	withheld := mustNewServiceWithout(t, CapabilityStructuredValues)
 	modelHash, _, _ := mustStructuredModel(t, withheld)

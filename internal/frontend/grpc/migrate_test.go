@@ -22,6 +22,7 @@ import (
 // TestMigrateMigratesXMI verifies Migrate reads inline xmi bytes and a .xmi file of inferred
 // form, reporting summary and counts always, element verdicts and text only when asked.
 func TestMigrateMigratesXMI(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	path := filepath.Join("..", "..", "..", "tests", "migrate", "testdata", "xmi", "vehicle.xmi")
 	data, err := os.ReadFile(path)
@@ -96,6 +97,7 @@ func TestMigrateMigratesXMI(t *testing.T) {
 // TestMigrateLaysOutFromMTIP verifies an MTIP export, by path or inline, lays
 // the migrated views out, and that the report says so.
 func TestMigrateLaysOutFromMTIP(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	dir := filepath.Join("..", "..", "..", "tests", "migrate", "testdata", "xmi")
 	layoutPath := filepath.Join(dir, "layout.layout.xml")
@@ -146,6 +148,7 @@ func TestMigrateLaysOutFromMTIP(t *testing.T) {
 // TestMigrateAttachesImageFilesAndResults verifies an archive's image files come back beside
 // the notation, and the result index when asked for, as `sysml -migrate` writes them.
 func TestMigrateAttachesImageFilesAndResults(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	xmi, err := os.ReadFile(filepath.Join("..", "..", "..", "tests", "migrate", "testdata", "xmi", "documents.xmi"))
 	if err != nil {
@@ -200,6 +203,7 @@ func TestMigrateAttachesImageFilesAndResults(t *testing.T) {
 // TestMigrateStrictWritesNoExtensionNotation verifies strict writes only
 // pinned SysML v2 notation, reporting the extension-only constructs unmapped.
 func TestMigrateStrictWritesNoExtensionNotation(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	path := filepath.Join("..", "..", "..", "tests", "migrate", "testdata", "xmi", "decision_property_probability.xmi")
 	lax, err := srv.Migrate(context.Background(), &pb.MigrateRequest{
@@ -233,6 +237,7 @@ func TestMigrateStrictWritesNoExtensionNotation(t *testing.T) {
 // TestMigrateRejectsBadArguments verifies argument faults fail the call, and
 // that a v2 model is refused: it is converted, not migrated.
 func TestMigrateRejectsBadArguments(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	xmi := filepath.Join("..", "..", "..", "tests", "migrate", "testdata", "xmi", "vehicle.xmi")
 	notation := &pb.MigrateRequest_Content{Content: []byte(convertModelSource)}

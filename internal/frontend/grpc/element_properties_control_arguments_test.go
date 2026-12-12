@@ -8,6 +8,7 @@ import (
 // Control actions answer the arguments and bodies their input parameters state, and nothing
 // where the notation states none (SysML v2 8.3.17.5, 8.3.17.9, 8.3.17.10, 8.3.17.12, 8.3.17.16, 8.3.17.19).
 func TestElementPropertiesReadControlActionArgumentsAndBodies(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     private import ScalarValues::*;
     action def A {

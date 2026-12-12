@@ -92,6 +92,7 @@ const opEqual = pb.PrimitiveOperator_PRIMITIVE_OPERATOR_EQUAL
 // TestQueryCapabilityIsReported verifies a client can require the Query RPC by
 // capability rather than by version.
 func TestQueryCapabilityIsReported(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	info, err := srv.GetServerInfo(context.Background(), &pb.ServerInfoRequest{})
 	if err != nil {
@@ -108,6 +109,7 @@ func TestQueryCapabilityIsReported(t *testing.T) {
 // TestQueryByTypeSelectsThatMetamodelType verifies the cookbook payload shape:
 // `@type` = ["PartUsage"] over the whole model.
 func TestQueryByTypeSelectsThatMetamodelType(t *testing.T) {
+	t.Parallel()
 	ids := mustRunQuery(t, &pb.Query{
 		Where: primitive(QueryPropType, opEqual, false, "PartUsage"),
 	})
@@ -120,6 +122,7 @@ func TestQueryByTypeSelectsThatMetamodelType(t *testing.T) {
 // TestQueryWithoutWhereSelectsWholeScope verifies an absent constraint filters
 // nothing, and that enumeration reaches nested elements.
 func TestQueryWithoutWhereSelectsWholeScope(t *testing.T) {
+	t.Parallel()
 	ids := mustRunQuery(t, &pb.Query{})
 	want := []string{
 		"Demo",
@@ -140,6 +143,7 @@ func TestQueryWithoutWhereSelectsWholeScope(t *testing.T) {
 // TestQueryScopeRestrictsToAnElementAndItsNested verifies a scope considers the
 // named element and everything nested inside it, and nothing else.
 func TestQueryScopeRestrictsToAnElementAndItsNested(t *testing.T) {
+	t.Parallel()
 	ids := mustRunQuery(t, &pb.Query{Scope: []string{"Demo::vehicle"}})
 	want := []string{"Demo::vehicle", "Demo::vehicle::wheels", "Demo::vehicle::wheels::@0", "Demo::vehicle::vin"}
 	if !slices.Equal(ids, want) {
@@ -148,6 +152,7 @@ func TestQueryScopeRestrictsToAnElementAndItsNested(t *testing.T) {
 }
 
 func TestQueryPreservesDeclarationOrderForNamedAndAnonymousMembers(t *testing.T) {
+	t.Parallel()
 	t.Run("unscoped", func(t *testing.T) {
 		model := `package Demo {
 			connect a to b;
@@ -188,6 +193,7 @@ func TestQueryPreservesDeclarationOrderForNamedAndAnonymousMembers(t *testing.T)
 // TestQueryScopeAndWhereCombine verifies a scope and a constraint apply
 // together.
 func TestQueryScopeAndWhereCombine(t *testing.T) {
+	t.Parallel()
 	ids := mustRunQuery(t, &pb.Query{
 		Scope: []string{"Demo::vehicle"},
 		Where: primitive(QueryPropType, opEqual, false, "PartUsage"),
@@ -201,6 +207,7 @@ func TestQueryScopeAndWhereCombine(t *testing.T) {
 // TestQueryUnknownScopeFails verifies a scope naming an element the model does
 // not have fails the call rather than answering with nothing.
 func TestQueryUnknownScopeFails(t *testing.T) {
+	t.Parallel()
 	_, err := runQuery(t, &pb.Query{Scope: []string{"Demo::Missing"}})
 	assertQueryError(t, err, QueryErrUnknownScope)
 }
@@ -208,6 +215,7 @@ func TestQueryUnknownScopeFails(t *testing.T) {
 // TestQuerySelectProjectsOnlyThoseProperties verifies `select` projects the
 // named properties, while identity and type stay reported.
 func TestQuerySelectProjectsOnlyThoseProperties(t *testing.T) {
+	t.Parallel()
 	resp, err := runQuery(t, &pb.Query{
 		Select: []string{QueryPropName, QueryPropOwner},
 		Where:  primitive(QueryPropQualifiedName, opEqual, false, "Demo::vehicle::wheels"),
@@ -236,6 +244,7 @@ func TestQuerySelectProjectsOnlyThoseProperties(t *testing.T) {
 // TestQuerySelectReportsEveryPropertyByDefault verifies an empty selection
 // reports every queryable property the element has, and omits those it lacks.
 func TestQuerySelectReportsEveryPropertyByDefault(t *testing.T) {
+	t.Parallel()
 	resp, err := runQuery(t, &pb.Query{
 		Where: primitive(QueryPropQualifiedName, opEqual, false, "Demo::vehicle::wheels"),
 	})
@@ -270,6 +279,7 @@ func TestQuerySelectReportsEveryPropertyByDefault(t *testing.T) {
 // TestQueryOmitsPropertiesAnElementDoesNotHave verifies a property with no
 // value is absent from the record rather than reported empty.
 func TestQueryOmitsPropertiesAnElementDoesNotHave(t *testing.T) {
+	t.Parallel()
 	resp, err := runQuery(t, &pb.Query{
 		Where: primitive(QueryPropQualifiedName, opEqual, false, "Demo"),
 	})
@@ -293,6 +303,7 @@ func TestQueryOmitsPropertiesAnElementDoesNotHave(t *testing.T) {
 // TestQuerySelectUnknownPropertyFails verifies projecting an unknown property
 // fails the call.
 func TestQuerySelectUnknownPropertyFails(t *testing.T) {
+	t.Parallel()
 	_, err := runQuery(t, &pb.Query{Select: []string{"effectiveName"}})
 	assertQueryError(t, err, QueryErrUnknownProperty)
 }
@@ -300,6 +311,7 @@ func TestQuerySelectUnknownPropertyFails(t *testing.T) {
 // TestQueryUnknownPropertyFailsRatherThanMatchingNothing verifies an unknown
 // property in a constraint is an error, not an empty result.
 func TestQueryUnknownPropertyFailsRatherThanMatchingNothing(t *testing.T) {
+	t.Parallel()
 	_, err := runQuery(t, &pb.Query{
 		Where: primitive("colour", opEqual, false, "red"),
 	})
@@ -312,6 +324,7 @@ func TestQueryUnknownPropertyFailsRatherThanMatchingNothing(t *testing.T) {
 // TestQueryInverseNegatesTheVerdict verifies `inverse` selects exactly the
 // complement of the constraint within the same scope.
 func TestQueryInverseNegatesTheVerdict(t *testing.T) {
+	t.Parallel()
 	plain := mustRunQuery(t, &pb.Query{
 		Scope: []string{"Demo"},
 		Where: primitive(QueryPropType, opEqual, false, "PartUsage"),
@@ -334,6 +347,7 @@ func TestQueryInverseNegatesTheVerdict(t *testing.T) {
 // TestQueryEqualMatchesAnyOfAListedValue verifies `=` against a list, which is
 // how the standard's clients write a `@type` filter.
 func TestQueryEqualMatchesAnyOfAListedValue(t *testing.T) {
+	t.Parallel()
 	ids := mustRunQuery(t, &pb.Query{
 		Where: primitive(QueryPropType, opEqual, false, "PartDefinition", "AttributeUsage"),
 	})
@@ -346,6 +360,7 @@ func TestQueryEqualMatchesAnyOfAListedValue(t *testing.T) {
 // TestQueryCompositeNesting verifies and/or nesting, including a composite
 // inside a composite.
 func TestQueryCompositeNesting(t *testing.T) {
+	t.Parallel()
 	ids := mustRunQuery(t, &pb.Query{
 		Where: composite(pb.CompositeOperator_COMPOSITE_OPERATOR_AND,
 			primitive(QueryPropType, opEqual, false, "PartUsage"),
@@ -364,6 +379,7 @@ func TestQueryCompositeNesting(t *testing.T) {
 // TestQueryOrderedComparisonOnMultiplicity verifies > and < on the one ordered
 // property pair, and that a bound of a usage that declares none does not match.
 func TestQueryOrderedComparisonOnMultiplicity(t *testing.T) {
+	t.Parallel()
 	greater := mustRunQuery(t, &pb.Query{
 		Where: primitive(QueryPropMultiplicityLower,
 			pb.PrimitiveOperator_PRIMITIVE_OPERATOR_GREATER, false, "1"),
@@ -383,6 +399,7 @@ func TestQueryOrderedComparisonOnMultiplicity(t *testing.T) {
 // TestQueryOrderedComparisonOnUnorderedPropertyFails verifies > on a property
 // that is not ordered is an error rather than a false verdict.
 func TestQueryOrderedComparisonOnUnorderedPropertyFails(t *testing.T) {
+	t.Parallel()
 	_, err := runQuery(t, &pb.Query{
 		Where: primitive(QueryPropName, pb.PrimitiveOperator_PRIMITIVE_OPERATOR_GREATER, false, "a"),
 	})
@@ -392,6 +409,7 @@ func TestQueryOrderedComparisonOnUnorderedPropertyFails(t *testing.T) {
 // TestQueryOrderedComparisonAgainstNonNumberFails verifies an operand that is
 // not a number is an error rather than a false verdict.
 func TestQueryOrderedComparisonAgainstNonNumberFails(t *testing.T) {
+	t.Parallel()
 	_, err := runQuery(t, &pb.Query{
 		Where: primitive(QueryPropMultiplicityLower,
 			pb.PrimitiveOperator_PRIMITIVE_OPERATOR_LESS, false, "many"),
@@ -402,6 +420,7 @@ func TestQueryOrderedComparisonAgainstNonNumberFails(t *testing.T) {
 // TestQueryOrderedComparisonNeedsOneOperand verifies > and < reject a value
 // list, which they have no comparison for.
 func TestQueryOrderedComparisonNeedsOneOperand(t *testing.T) {
+	t.Parallel()
 	_, err := runQuery(t, &pb.Query{
 		Where: primitive(QueryPropMultiplicityLower,
 			pb.PrimitiveOperator_PRIMITIVE_OPERATOR_GREATER, false, "1", "2"),
@@ -412,6 +431,7 @@ func TestQueryOrderedComparisonNeedsOneOperand(t *testing.T) {
 // TestQueryMalformedConstraintsFail verifies every shape a query can be broken
 // in fails the call, naming what is wrong.
 func TestQueryMalformedConstraintsFail(t *testing.T) {
+	t.Parallel()
 	cases := map[string]*pb.Constraint{
 		"no form":              {},
 		"unset primitive":      {Constraint: &pb.Constraint_Primitive{}},
@@ -438,6 +458,7 @@ func TestQueryMalformedConstraintsFail(t *testing.T) {
 // before any element is: over a model that declares nothing, an invalid query
 // still fails rather than reading as "nothing matched".
 func TestQueryFaultIsReportedWithNoElementsToConsider(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: "// nothing but a comment\n"},
@@ -480,6 +501,7 @@ func TestQueryFaultIsReportedWithNoElementsToConsider(t *testing.T) {
 // TestQueryFaultUnderADecisiveConstraintIsReported verifies a malformed nested
 // constraint fails the call even when a sibling already decides the verdict.
 func TestQueryFaultUnderADecisiveConstraintIsReported(t *testing.T) {
+	t.Parallel()
 	_, err := runQuery(t, &pb.Query{
 		Where: composite(pb.CompositeOperator_COMPOSITE_OPERATOR_OR,
 			primitive(QueryPropType, opEqual, false, "PartUsage"),
@@ -490,6 +512,7 @@ func TestQueryFaultUnderADecisiveConstraintIsReported(t *testing.T) {
 
 // TestQueryUnsetQueryFails verifies a request with no query at all fails.
 func TestQueryUnsetQueryFails(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: queryModel},
@@ -504,6 +527,7 @@ func TestQueryUnsetQueryFails(t *testing.T) {
 // TestQueryMatchingNothingIsEmptyNotAnError verifies a well-formed query that
 // selects nothing answers with no elements.
 func TestQueryMatchingNothingIsEmptyNotAnError(t *testing.T) {
+	t.Parallel()
 	resp, err := runQuery(t, &pb.Query{
 		Where: primitive(QueryPropName, opEqual, false, "Nonexistent"),
 	})
@@ -518,6 +542,7 @@ func TestQueryMatchingNothingIsEmptyNotAnError(t *testing.T) {
 // TestQueryUnknownModelFails verifies a model the cache no longer holds is
 // reported as NOT_FOUND rather than as an empty answer.
 func TestQueryUnknownModelFails(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	_, err := srv.Query(context.Background(), &pb.QueryRequest{
 		ModelHash: "nosuchmodel",
@@ -531,6 +556,7 @@ func TestQueryUnknownModelFails(t *testing.T) {
 // TestQueryIsAbstractSelectsAbstractDefinitions verifies the boolean property
 // compares as the text of the boolean.
 func TestQueryIsAbstractSelectsAbstractDefinitions(t *testing.T) {
+	t.Parallel()
 	ids := mustRunQuery(t, &pb.Query{
 		Where: primitive(QueryPropIsAbstract, opEqual, false, "true"),
 	})
@@ -543,6 +569,7 @@ func TestQueryIsAbstractSelectsAbstractDefinitions(t *testing.T) {
 // type's qualified name, which is how a client follows a usage to its
 // definition.
 func TestQueryTypePropertyReportsResolvedType(t *testing.T) {
+	t.Parallel()
 	ids := mustRunQuery(t, &pb.Query{
 		Where: primitive(QueryPropElementType, opEqual, false, "Demo::Wheel"),
 	})
@@ -555,6 +582,7 @@ func TestQueryTypePropertyReportsResolvedType(t *testing.T) {
 // TestQueryScopeMayNameALibraryElement verifies a scope is not restricted to
 // the parsed document: the loaded standard library is queryable too.
 func TestQueryScopeMayNameALibraryElement(t *testing.T) {
+	t.Parallel()
 	ids := mustRunQuery(t, &pb.Query{
 		Scope: []string{"ScalarValues"},
 		Where: primitive(QueryPropName, opEqual, false, "Real"),
@@ -567,6 +595,7 @@ func TestQueryScopeMayNameALibraryElement(t *testing.T) {
 // TestQueryUsesPositionalIdentityForUnnamedElements verifies exported positions
 // identify unnamed declarations without making body-local names queryable.
 func TestQueryUsesPositionalIdentityForUnnamedElements(t *testing.T) {
+	t.Parallel()
 	const model = `
 package Anon {
 	doc /* the package's documentation, which is unnamed */
@@ -615,6 +644,7 @@ package Anon {
 }
 
 func TestQueryUsesPositionalIdentityForNamedChildOfUnnamedOwner(t *testing.T) {
+	t.Parallel()
 	model := `package Demo {
 		part {
 			part wheel;
@@ -660,6 +690,7 @@ func TestQueryUsesPositionalIdentityForNamedChildOfUnnamedOwner(t *testing.T) {
 }
 
 func TestQueryInlineKerMLUsesPositionalIdentityAsScope(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source:   &pb.ParseFileRequest_Content{Content: "type C specializes Base::Anything; feature : C;"},
@@ -738,6 +769,7 @@ func satisfyUsageQuery(selected ...string) *pb.Query {
 }
 
 func TestQuerySatisfyEndsUsePositionalIdentity(t *testing.T) {
+	t.Parallel()
 	srv, modelHash, resp := runQueryOnSource(t, satisfyQueryModel, satisfyUsageQuery(
 		QueryPropSatisfiedRequirement, QueryPropSatisfyingFeature, QueryPropOwner, QueryPropQualifiedName,
 	))
@@ -806,6 +838,7 @@ func TestQuerySatisfyEndsUsePositionalIdentity(t *testing.T) {
 }
 
 func TestQueryDeclaredSatisfyRequirementUsesOwnIdentity(t *testing.T) {
+	t.Parallel()
 	model := `package Demo {
 		part def Toaster;
 		requirement def EnergyReq { subject t : Toaster; }
@@ -833,6 +866,7 @@ func TestQueryDeclaredSatisfyRequirementUsesOwnIdentity(t *testing.T) {
 }
 
 func TestQuerySatisfyWithoutByAndFeatureChain(t *testing.T) {
+	t.Parallel()
 	t.Run("no by", func(t *testing.T) {
 		model := `package Demo {
 			part def Toaster;
@@ -886,6 +920,7 @@ func TestQuerySatisfyWithoutByAndFeatureChain(t *testing.T) {
 }
 
 func TestQueryOmitsSatisfyingFeatureWithoutQueryIdentity(t *testing.T) {
+	t.Parallel()
 	model := `package Demo {
 		requirement r;
 		action def A {
@@ -949,6 +984,7 @@ func TestQueryOmitsSatisfyingFeatureWithoutQueryIdentity(t *testing.T) {
 // TestQueryVerifyIsARequirementUsage: an objective's `verify r;` is the RequirementUsage its
 // RequirementVerificationMembership owns (SysML 8.3.19), not a SatisfyRequirementUsage.
 func TestQueryVerifyIsARequirementUsage(t *testing.T) {
+	t.Parallel()
 	model := `package Demo {
 		requirement r;
 		verification def Check {
@@ -982,6 +1018,7 @@ func TestQueryVerifyIsARequirementUsage(t *testing.T) {
 }
 
 func TestQueryKeepsIDsDistinctForPositionalNameCollision(t *testing.T) {
+	t.Parallel()
 	model := `package Collision {
 		metadata def M;
 		#M part def Car {
@@ -1015,6 +1052,7 @@ func TestQueryKeepsIDsDistinctForPositionalNameCollision(t *testing.T) {
 // action body is not reported: the scope that declares it is owned by no symbol,
 // so its qualified name is a bare local one that names no element back.
 func TestQueryOmitsBodyLocalDeclarations(t *testing.T) {
+	t.Parallel()
 	const model = `
 package Demo {
 	action def Drive {
@@ -1051,6 +1089,7 @@ package Demo {
 // TestMetamodelTypeNameCoversEveryKind verifies the mapping is total over the
 // kinds a parsed declaration can have.
 func TestMetamodelTypeNameCoversEveryKind(t *testing.T) {
+	t.Parallel()
 	for kind := symbols.SymbolPackage; kind <= symbols.SymbolConnectorEnd; kind++ {
 		if corequery.MetamodelTypeName(kind) == "" {
 			t.Errorf("symbol kind %q has no metamodel type name", kind)
@@ -1084,6 +1123,7 @@ func assertQueryError(t *testing.T, err error, want QueryErrorKind) {
 // `metadata` spelling and the `@Tag;` / `@Tag { ... }` prefix spellings alike,
 // the unnamed ones identified by position.
 func TestQueryReportsMetadataUsages(t *testing.T) {
+	t.Parallel()
 	model := `package Q {
 	metadata def Tag;
 	part def S { @Tag; }
@@ -1158,6 +1198,7 @@ const annotatedQueryModel = `package Model {
 // §8.3.2.3 are reported: an element's textualRepresentation beside its
 // documentation, and a doc or rep element's own body, locale and language.
 func TestQueryReportsAnnotationBodies(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, annotatedQueryModel, &pb.Query{
 		Select: []string{
 			QueryPropTextualRepresentation, QueryPropDocumentation, QueryPropBody, QueryPropLanguage, QueryPropLocale,
@@ -1195,6 +1236,7 @@ func TestQueryReportsAnnotationBodies(t *testing.T) {
 // TestQueryConstrainsOnAnnotationBodies verifies the annotation properties
 // select as they report: by language, and by the body of the owner's rep.
 func TestQueryConstrainsOnAnnotationBodies(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, annotatedQueryModel, &pb.Query{
 		Where: primitive(QueryPropLanguage, opEqual, false, "rus"),
 	})
@@ -1220,6 +1262,7 @@ func answeredIDs(resp *pb.QueryResponse) []string {
 // A query execution that spent a runtime budget collecting evidence is
 // RESOURCE_EXHAUSTED over the Query RPC, however the evaluator wrapped it.
 func TestQueryExecStatusMapsEvidenceBudgetToResourceExhausted(t *testing.T) {
+	t.Parallel()
 	held := &heldObjects{}
 	for name, budget := range map[string]error{
 		"steps":    runtime.ErrStepLimitExceeded,

@@ -8,6 +8,7 @@ import (
 // A control action inherits the inputs of the library action its form subsets (SysML v2 8.3.17
 // check*ActionUsageSpecialization): a while without `until` still has WhileLoopAction::untilTest.
 func TestElementPropertiesReadControlActionInputs(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     private import ScalarValues::*;
     action def A {
@@ -57,6 +58,7 @@ func TestElementPropertiesReadControlActionInputs(t *testing.T) {
 // A redefining assignment keeps its own two inputs whatever was read before it: reading a sibling
 // that redefines the same assignment without a body first must not change the answer.
 func TestElementPropertiesReadRedefinedAssignmentInputsInAnyOrder(t *testing.T) {
+	t.Parallel()
 	r := parseForElementPropertiesWithErrors(t, `package R {
 		private import ScalarValues::*;
 		action def Flow {
@@ -82,6 +84,7 @@ func TestElementPropertiesReadRedefinedAssignmentInputsInAnyOrder(t *testing.T) 
 // A feature is redefined away only by a direct redefinition of one it redefines (KerML 8.3.3.1.10
 // removeRedefinedFeatures), not by sharing an indirectly redefined feature with an owned one.
 func TestElementPropertiesKeepInheritedFeatureSharingAnIndirectRedefinition(t *testing.T) {
+	t.Parallel()
 	r := parseForElementPropertiesWithErrors(t, `package R {
 		part def A { attribute a; }
 		part def B :> A { attribute b :>> a; }
@@ -102,6 +105,7 @@ func TestElementPropertiesKeepInheritedFeatureSharingAnIndirectRedefinition(t *t
 // Two assignments that subset each other are invalid, yet reading one still answers: deciding
 // whether a stated general already specializes the form's feature must end on the cycle.
 func TestElementPropertiesReadInheritedFeaturesOfMutuallySubsettingAssignments(t *testing.T) {
+	t.Parallel()
 	r := parseForElementPropertiesWithErrors(t, `package P {
     private import ScalarValues::*;
     action def A {
@@ -124,6 +128,7 @@ func TestElementPropertiesReadInheritedFeaturesOfMutuallySubsettingAssignments(t
 // An assignment subsetting a chain that ends in an assignment specializes the form's feature
 // through the chain's last step, so it has no implied form base and only its own two inputs.
 func TestElementPropertiesReadInputsOfAssignmentSubsettingAChain(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     private import ScalarValues::*;
     action def A {

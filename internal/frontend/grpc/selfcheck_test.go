@@ -37,6 +37,7 @@ func selfCheck(t *testing.T, srv *Service, req *pb.SelfCheckRequest) *pb.SelfChe
 // constraints to every element and reports each violation as a finding with
 // its element, location and the line the CLI prints.
 func TestSelfCheckReportsViolations(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, selfCheckModelSource)
 
@@ -76,6 +77,7 @@ func TestSelfCheckReportsViolations(t *testing.T) {
 // the bundled ones, that an untyped one is skipped with a warning, and that a
 // package nothing declares is the in-band error.
 func TestSelfCheckRulePackages(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, selfCheckModelSource)
 
@@ -104,6 +106,7 @@ func TestSelfCheckRulePackages(t *testing.T) {
 
 // TestGRPCRobustnessSelfCheck verifies the typed refusals of SelfCheck.
 func TestGRPCRobustnessSelfCheck(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, selfCheckModelSource)
 	t.Run("unknown model", func(t *testing.T) {

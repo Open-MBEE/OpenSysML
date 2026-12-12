@@ -48,6 +48,7 @@ func (step affectedStep) documents() []*pb.SourceDocument {
 // Each step names at least the documents it must and leaves out the ones
 // nothing it changed reaches.
 func TestParseSourcesAffectedLeavesOutOnlyWhatConvertsAsBefore(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 32)
 	defer srv.Close()
 	parse := func(base string, documents []*pb.SourceDocument) *pb.ParseSourcesResponse {
@@ -98,6 +99,7 @@ func TestParseSourcesAffectedLeavesOutOnlyWhatConvertsAsBefore(t *testing.T) {
 // cannot compare against, every document is affected: one it no longer holds,
 // one answered fresh, or one of another set.
 func TestParseSourcesAffectedIsEveryDocumentWithoutAComparableBase(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 32)
 	defer srv.Close()
 	all := []string{"lib.sysml", "top.sysml", "other.sysml"}
@@ -137,6 +139,7 @@ func TestParseSourcesAffectedIsEveryDocumentWithoutAComparableBase(t *testing.T)
 // A service without the capability answers no affected documents, and refuses
 // a base it cannot compare against (TestCapabilityGatedRequestsAreRefused).
 func TestParseSourcesAffectedNeedsTheCapability(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityParseSourcesAffected)
 	resp, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: inlineDocuments("p.sysml", "package P;")})
 	if err != nil {
@@ -152,6 +155,7 @@ func TestParseSourcesAffectedNeedsTheCapability(t *testing.T) {
 // document's conversion without changing its analysis: a model naming
 // ProjectRef has every document affected.
 func TestParseSourcesAffectedIsEveryDocumentWhereAnIdentityScopeMayChange(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 32)
 	defer srv.Close()
 	scoped := "package Other {\n\tprivate import IdentityMetadata::*;\n\t@ProjectRef { projectId = \"p\"; }\n\tpart def Wheel;\n}\n"
@@ -177,6 +181,7 @@ func TestParseSourcesAffectedIsEveryDocumentWhereAnIdentityScopeMayChange(t *tes
 // document; one adding a name it could suggest does, and its diagnostic is
 // then the one a fresh parse gives.
 func TestParseSourcesAffectedReachesASuggestionOnlyWhenTheSpellingsChange(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 32)
 	defer srv.Close()
 	broken := "package Broken {\n\tpart car : Enginee;\n}\n"

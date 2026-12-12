@@ -42,6 +42,7 @@ func omittedLeaves(t *testing.T, resp *pb.InstantiateResponse) (ids []int64, pos
 // An object the Instantiate graph names but does not hold is fetched by its
 // id, with the graph below it, and is the object Instantiate made.
 func TestGetInstance_FetchesAnOmittedObjectByID(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash, resp := parseAndInstantiate(t, srv, getInstanceModel, "graphRoot")
 	ids, _ := omittedLeaves(t, resp)
@@ -69,6 +70,7 @@ func TestGetInstance_FetchesAnOmittedObjectByID(t *testing.T) {
 // The same object is fetched by its path from the root and by its `#id`
 // label, and fetching makes no root and no second object.
 func TestGetInstance_FetchesAnOmittedObjectByPath(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash, resp := parseAndInstantiate(t, srv, getInstanceModel, "graphRoot")
 	ids, positions := omittedLeaves(t, resp)
@@ -100,6 +102,7 @@ func TestGetInstance_FetchesAnOmittedObjectByPath(t *testing.T) {
 // A graph fetched from the root is the one Instantiate answered, cut at the
 // same bound.
 func TestGetInstance_OfARootIsTheInstantiateGraph(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash, resp := parseAndInstantiate(t, srv, getInstanceModel, "graphRoot")
 	got, err := srv.GetInstance(context.Background(), &pb.GetInstanceRequest{ModelHash: hash, Object: &pb.DocumentObject{Path: "graphRoot"}})
@@ -119,6 +122,7 @@ func TestGetInstance_OfARootIsTheInstantiateGraph(t *testing.T) {
 // An object nothing holds is not found, an empty request is invalid, and a
 // service without the capability refuses the call.
 func TestGetInstance_Errors(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash, _ := parseAndInstantiate(t, srv, instancePathsModel, "Fuel::vehicle")
 	cases := []struct {
@@ -148,6 +152,7 @@ func TestGetInstance_Errors(t *testing.T) {
 
 // A model with no instantiated object has nothing to fetch.
 func TestGetInstance_BeforeInstantiateIsNotFound(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: getInstanceModel}})
 	if err != nil {
