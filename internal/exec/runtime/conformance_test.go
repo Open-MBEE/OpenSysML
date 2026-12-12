@@ -299,6 +299,7 @@ type ObjectRun struct {
 // Each case consists of <name>.sysml (or <name>.kerml) and <name>.expected.json.
 // Cases listed in known_failures.txt are skipped with SKIP log.
 func TestExecutionConformance(t *testing.T) {
+	t.Parallel()
 	conformanceDir := filepath.Join("testdata", "conformance")
 
 	// Load known failures
@@ -371,6 +372,7 @@ func sweepPoliciesWithSeeds(t *testing.T) []string {
 // linearization, kept until its admissible set is derived or the bug fixed.
 // OPENSYSML_SCHEDULE_SEEDS widens the sweep to further seeds.
 func TestExecutionConformanceUnderPolicies(t *testing.T) {
+	t.Parallel()
 	conformanceDir := filepath.Join("testdata", "conformance")
 	knownFailures := loadKnownFailures(t, conformanceDir)
 	entries, err := os.ReadDir(conformanceDir)
@@ -1013,6 +1015,7 @@ func loadLibraries(t *testing.T, idx *symbols.Index) {
 // A loaded library carries its parsed declaration on every path, with the cache
 // restoring only the facts derived from it.
 func TestLoadLibrariesKeepsDeclarationsAndRestoresFacts(t *testing.T) {
+	t.Parallel()
 	idx := symbols.NewIndex()
 	loadLibraries(t, idx)
 

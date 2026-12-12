@@ -207,6 +207,7 @@ func wantErrorIs(t *testing.T, name string, got calcOutcome, target error) {
 // The compiled tier spends the steps the evaluator would, so the budget trips
 // at the same point either way.
 func TestCompiledCalcStepParity(t *testing.T) {
+	t.Parallel()
 	for _, k := range []int64{0, 1, 2, 10, 15} {
 		wantSameOutcome(t, "Fib", intArg(k))
 	}
@@ -222,6 +223,7 @@ func TestCompiledCalcStepParity(t *testing.T) {
 
 // Every eligible operator answers as the evaluator does, at the edges too.
 func TestCompiledCalcOperatorParity(t *testing.T) {
+	t.Parallel()
 	extremes := []int64{0, 1, -1, 2, -2, 7, math.MaxInt64, math.MinInt64, math.MaxInt64 - 1, math.MinInt64 + 1}
 	for _, name := range []string{"Add", "Sub", "Mul", "Div", "Mod", "Pow"} {
 		for _, a := range extremes {
@@ -372,6 +374,7 @@ func TestCompiledCalcDefaults(t *testing.T) {
 // Recursion through a cycle resolves its targets lazily and still recurses in
 // bounded depth.
 func TestCompiledCalcCyclesAndLimits(t *testing.T) {
+	t.Parallel()
 	even := wantSameOutcome(t, "IsEven", intArg(101))
 	if even.err != nil || even.value.Const.Bool {
 		t.Fatalf("IsEven(101) = %s, %v", FormatTraceValue(even.value), even.err)
@@ -411,6 +414,7 @@ func eligibility(t *testing.T, ctx *Context, scope *symbols.Scope, name string) 
 // Only the scalar subset compiles — untyped and redeclared parameters, scalar
 // locals, named calls included; a caller of an ineligible calc is ineligible too.
 func TestCompiledCalcEligibility(t *testing.T) {
+	t.Parallel()
 	scope, ctx := compileRuntime(t, true)
 	eligible := []string{"Fib", "SumTo", "Add", "Div", "Pow", "Mixed", "Less", "Same", "Not", "Least", "Dflt", "Natural1", "Positive1", "TailPos", "IsEven", "IsOdd", "Nested", "Tail", "TailNat", "Untyped", "Inherits", "Local", "LocalPos", "NamedCall", "Redeclares"}
 	for _, name := range eligible {

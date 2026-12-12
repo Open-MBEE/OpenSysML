@@ -11,6 +11,7 @@ import (
 // TestRuntimeRobustnessAdvanceFailure covers a type-bound behavior failing while the clock
 // runs it: it ends with the failure recorded, and the advance that ran it reports that failure.
 func TestRuntimeRobustnessAdvanceFailure(t *testing.T) {
+	t.Parallel()
 	t.Run("transition_effect_failing_on_a_message_fails_the_advance", testAdvanceReportsTransitionEffectFailure)
 	t.Run("entry_action_failing_on_a_timed_transition_fails_the_advance", testAdvanceReportsEntryActionFailure)
 	t.Run("the_failure_is_an_error_outcome_of_an_exploration", testAdvanceFailureIsExploredOutcome)

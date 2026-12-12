@@ -74,6 +74,7 @@ func TestRuntimeRobustnessSubsetterRingOfAnotherObject(t *testing.T) {
 // A binding whose ends each state the one link every value has by default equates the connectors it
 // binds, as with no multiplicity: their required subsetters hold one connector in every read order.
 func TestRuntimeRobustnessBindingEndsOfOneShareConnector(t *testing.T) {
+	t.Parallel()
 	const decls = "part a : Node; part b : Node; connection def L { end p : Node; end q : Node; } " +
 		"connection real : L [1] connect a to b; connection link : L [1] connect a to b; " +
 		"connection r : L :> real; connection l : L :> link; "
@@ -230,6 +231,7 @@ func TestRuntimeRobustnessCollectionReadBeforeSubsetterWrite(t *testing.T) {
 // that identifies it, not from a `default` it also subsets, which yields to the value it holds. One its
 // owner binds whole states no multiplicity as one stating a value does, so it takes the collection's (SysML v2 §7.6.3).
 func TestRuntimeRobustnessCollectionDefaultBesideAnotherSource(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, body string
 		paths      []string
@@ -278,6 +280,7 @@ func TestRuntimeRobustnessNullDefaultHoldsSubsetterValue(t *testing.T) {
 // A reference a binding identifies with a part holds that part's object in every read order, and so
 // does a single-valued feature it subsets; a collection it subsets holds it as a value.
 func TestRuntimeRobustnessBoundReferenceHoldsOtherEnd(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ name, body, w string }{
 		{"alone", "part y : Node; ref part v : Node; bind v = y;", ""},
 		{"optional", "part y : Node; ref part v : Node [0..1]; bind v = y;", ""},

@@ -229,6 +229,7 @@ func TestCheckConformanceOracles(t *testing.T) {
 // Every case's final states are exactly the outcomes of explore's complete table,
 // reduced and unreduced: explore is the referee of the check.
 func TestCheckAgreesWithExploreOverTheConformanceCorpus(t *testing.T) {
+	t.Parallel()
 	for _, c := range checkCorpus(t) {
 		t.Run(c.name, func(t *testing.T) {
 			x := c.explore(t)
@@ -315,6 +316,7 @@ func explored(t *testing.T, x *Exploration) []string {
 // a final's run completes with its outcome, a divergent value's run leaves the
 // feature with that value, and the replayed trace equals the witness's.
 func TestCheckWitnessesReplayOverTheConformanceCorpus(t *testing.T) {
+	t.Parallel()
 	for _, c := range checkCorpus(t) {
 		t.Run(c.name, func(t *testing.T) {
 			report := c.checked(t, reduced())

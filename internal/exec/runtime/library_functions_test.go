@@ -281,6 +281,7 @@ func TestOpenSysMLMathFunctionsMatchTheShippedDeclarations(t *testing.T) {
 // meant, whose package an import would make visible — rather than being answered
 // by a declaration the model never made visible.
 func TestLibraryFunctionUnqualifiedNames(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name     string
 		call     string

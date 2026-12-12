@@ -14,6 +14,7 @@ import (
 )
 
 func TestRuntimeRobustnessRepeatedStepCoverage(t *testing.T) {
+	t.Parallel()
 	// A bind at a repeated step's out-pin takes the one value every performance
 	// agrees on; differing outputs are the conflict a binding cannot resolve.
 	t.Run("out-pin-binding-conflict", func(t *testing.T) {

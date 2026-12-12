@@ -12,6 +12,7 @@ import (
 // through a chain as any usage's do; a name the usage declares nowhere is a typed
 // error, and an input nothing supplies stays undetermined rather than failing.
 func TestRuntimeRobustnessUsageMembers(t *testing.T) {
+	t.Parallel()
 	t.Run("calc member nothing declares", testUsageMembersCalcUndeclared)
 	t.Run("unsupplied calc input is undetermined", testUsageMembersUnsuppliedCalcInput)
 	t.Run("constraint member nothing declares", testUsageMembersConstraintUndeclared)

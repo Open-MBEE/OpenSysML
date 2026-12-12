@@ -29,6 +29,7 @@ package test {
 // TestRuntimeRobustnessSubrequirementObject covers the reads through a subrequirement's object that reach
 // no verdict: each is undetermined or a typed error, never a verdict, a panic or a value made up.
 func TestRuntimeRobustnessSubrequirementObject(t *testing.T) {
+	t.Parallel()
 	read := func(t *testing.T, src string) (Value, error) {
 		ctx, idx := libraryShapeContext(t, subrequirementObjectModel)
 		return evalIn(t, ctx, idx.DocumentRoot("<test>"), src)
@@ -90,6 +91,7 @@ package test {
 // TestRuntimeRobustnessBoundSubrequirement covers a container's check over the values bound to a
 // subrequirement: none states nothing, and a value reaching no verdict leaves it undetermined or a typed error.
 func TestRuntimeRobustnessBoundSubrequirement(t *testing.T) {
+	t.Parallel()
 	read := func(t *testing.T, src string) (Value, error) {
 		ctx, idx := libraryShapeContext(t, boundSubrequirementModel)
 		return evalIn(t, ctx, idx.DocumentRoot("<test>"), src)

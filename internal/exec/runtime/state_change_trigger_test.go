@@ -62,6 +62,7 @@ func TestChangeTriggerFiresOnRiseFromDoBehavior(t *testing.T) {
 }
 
 func TestChangeTriggerKeepsOutsideWriteRiseUntilPoll(t *testing.T) {
+	t.Parallel()
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `
 		part def Holder {
 			attribute ready : Boolean = false;

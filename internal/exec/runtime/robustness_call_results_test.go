@@ -10,6 +10,7 @@ import (
 // call (StateExecutor.Call): held, untaken, empty, repeated and erroring calls,
 // and the caller released at its own step's end, ahead of later events and timers.
 func TestRuntimeRobustnessCallResults(t *testing.T) {
+	t.Parallel()
 	t.Run("call_left_queued_behind_termination", testCallResultsLeftQueued)
 	t.Run("call_nothing_takes_returns_empty", testCallResultsNothingTakes)
 	t.Run("results_do_not_carry_over", testCallResultsDoNotCarryOver)

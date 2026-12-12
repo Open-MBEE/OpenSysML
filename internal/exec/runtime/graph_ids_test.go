@@ -21,6 +21,7 @@ import (
 // TestLoweredGraphIDs lowers every action and state machine of the conformance models and
 // checks that each node, state and vertex a record names by declaration it names by id too.
 func TestLoweredGraphIDs(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join("testdata", "conformance")
 	entries, err := os.ReadDir(dir)
 	if err != nil {

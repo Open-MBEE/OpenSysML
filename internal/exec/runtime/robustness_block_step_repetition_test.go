@@ -14,6 +14,7 @@ import (
 // a loop repeating a counted step without end stops on the action step budget,
 // and the interleavings of an inherited count are explored, checked and replayed.
 func TestRuntimeRobustnessBlockStepRepetition(t *testing.T) {
+	t.Parallel()
 	t.Run("unordered_repeated_step_in_body_is_refused_as_open_order", testUnorderedRepeatedBodyStepRefused)
 	t.Run("action_step_budget_runs_out_over_repeated_body_steps", testActionStepBudgetOverRepeatedBodySteps)
 	t.Run("inherited_count_in_body_is_explored_checked_and_replayed", testInheritedBodyCountExplored)

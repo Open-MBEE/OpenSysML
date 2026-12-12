@@ -46,6 +46,7 @@ func plainActionBodyItem(op edit.Operation) edit.Operation {
 }
 
 func TestActionBodyStatementsMatchWrittenNotationAndExecution(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		ops     []edit.Operation

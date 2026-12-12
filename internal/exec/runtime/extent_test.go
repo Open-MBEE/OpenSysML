@@ -275,6 +275,7 @@ func TestNamespaceBindingToAnExtent(t *testing.T) {
 // The extent materializes a usage's object under the registered scope tree's symbol, so
 // reading the usage afterwards — or before — reads the same object.
 func TestExtentRootsAreTheSymbolsTheCallerResolvesIn(t *testing.T) {
+	t.Parallel()
 	const src = `package Demo {
 		private import SequenceFunctions::*;
 		part def Car { attribute n : Integer = 3; }
@@ -307,6 +308,7 @@ func TestExtentRootsAreTheSymbolsTheCallerResolvesIn(t *testing.T) {
 // a PartUsage), reached by `all T` before any read of the usage, while a usage stating
 // `[0..*]` denotes none, as a package-level part does.
 func TestNamespaceConnectorUsageDenotesOneObject(t *testing.T) {
+	t.Parallel()
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, `
 		package test {
 			private import ScalarValues::*;

@@ -34,6 +34,7 @@ var updateTraces = flag.Bool("update-traces", false, "Update golden trace files"
 // <case>.<policy>.trace.golden under each sweep policy, recording the
 // linearization that policy takes.
 func TestExecutionTrace(t *testing.T) {
+	t.Parallel()
 	conformanceDir := filepath.Join("testdata", "conformance")
 
 	entries, err := os.ReadDir(conformanceDir)

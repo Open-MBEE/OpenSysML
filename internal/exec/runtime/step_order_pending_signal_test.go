@@ -38,6 +38,7 @@ func pendingSignalModel(t *testing.T) *exploreModel {
 // nothing accepts hides the signal until the round closes, a queued event that acts
 // is drawn by name, and the signal is drawn by name only once nothing is ahead of it.
 func TestStepOrderDrawsThePendingSignalAsQueued(t *testing.T) {
+	t.Parallel()
 	m := pendingSignalModel(t)
 	cases := []struct {
 		name    string
