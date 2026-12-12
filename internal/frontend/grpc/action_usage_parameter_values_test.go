@@ -46,6 +46,7 @@ func executeActionUsage(t *testing.T, srv *Service, hash, action string, inputs 
 // ExecuteAction on a usage with no inputs performs it with its own `in` value,
 // whether the parameter redefines the definition's by name or explicitly.
 func TestExecuteActionUsageWithoutInputsUsesItsOwnValues(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, actionUsageParameterValuesSource, "execute-action-usage-values")
 	for _, action := range []string{"P::s", "P::r"} {
@@ -62,6 +63,7 @@ func TestExecuteActionUsageWithoutInputsUsesItsOwnValues(t *testing.T) {
 // EvaluateCalc on a usage whose output invokes another calc from its inputs
 // reports the computed output.
 func TestEvaluateCalcUsageNestedInvocation(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, `package P {
 	calc def Area { in w; in h; w * h }

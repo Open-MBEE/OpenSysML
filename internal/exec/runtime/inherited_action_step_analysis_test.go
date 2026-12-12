@@ -13,6 +13,7 @@ import (
 )
 
 func TestInheritedActionStepFixturesAnalyseCleanly(t *testing.T) {
+	t.Parallel()
 	paths, err := filepath.Glob(filepath.Join("testdata", "conformance", "inherited_action_steps_*.sysml"))
 	if err != nil {
 		t.Fatal(err)

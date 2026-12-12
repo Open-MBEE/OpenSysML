@@ -32,6 +32,7 @@ const markupBodyModel = `package Demo {
 // body loads clean, and a body naming an element the model lacks is reported
 // as that, not as a planner without its inputs.
 func TestParseFile_PlansMarkupBodies(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	load := func(member string) []*pb.Diagnostic {
 		t.Helper()

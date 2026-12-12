@@ -17,6 +17,7 @@ import (
 // range and the sum to 1 — are made of the values read when the decision is
 // reached, each a typed errBranchWeights, never a silent renormalization.
 func TestRuntimeRobustnessFeatureWeights(t *testing.T) {
+	t.Parallel()
 	t.Run("weight_of_no_numeric_type_is_refused_before_the_run", testFeatureWeightOfNoNumericTypeIsRefusedBeforeTheRun)
 	t.Run("weights_read_must_sum_to_one", testFeatureWeightsReadMustSumToOne)
 	t.Run("weight_read_outside_the_unit_interval_is_refused", testFeatureWeightReadOutsideTheUnitIntervalIsRefused)

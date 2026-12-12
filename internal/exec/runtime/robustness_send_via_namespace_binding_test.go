@@ -112,6 +112,7 @@ func namespaceBindingRow(t *testing.T, src string, steps []string) string {
 // Whatever a chain-bound sending reference is bound with, and in whichever order the bindings
 // are declared and the steps run, a read and a send agree on what the reference holds.
 func TestRuntimeRobustnessSendViaNamespaceBindingStates(t *testing.T) {
+	t.Parallel()
 	// states is the binding states and the row each order of steps gives: per step, what a read
 	// of source holds or how the made object's send went, then what system has heard.
 	states := map[string]namespaceBindingState{

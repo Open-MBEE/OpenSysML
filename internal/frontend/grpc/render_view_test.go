@@ -17,8 +17,9 @@ import (
 )
 
 func TestRenderViewRendersInterconnectionAndPorts(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	content, err := os.ReadFile(filepath.Join("..", "..", "..", "conformance", "fixtures", "views.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -74,8 +75,9 @@ func TestRenderViewRendersInterconnectionAndPorts(t *testing.T) {
 }
 
 func TestRenderViewRendersRelationshipMatrices(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	content, err := os.ReadFile(filepath.Join("..", "..", "..", "tests", "wasm", "testdata", "render-view.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -125,8 +127,9 @@ func TestRenderViewRendersRelationshipMatrices(t *testing.T) {
 }
 
 func TestRenderViewRendersCaseAndMixed(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	parsed, _ := parseContent(t, srv, `package RenderViewKinds {
 	private import OpenSysMLRenderings::*;
 
@@ -262,8 +265,9 @@ func TestRenderViewRendersCaseAndMixed(t *testing.T) {
 // The request's roles draws the actors and subjects cases have alike as one node, in the data and in a written
 // form's text; empty and separate draw each case's own, and a drawing there is not is INVALID_ARGUMENT.
 func TestRenderViewSharesCaseRoles(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	parsed, _ := parseContent(t, srv, `package Shared {
 	part def Machine; part def User; part def Admin;
 	use case def Start { subject machine : Machine; actor user : User; }
@@ -318,8 +322,9 @@ func TestRenderViewSharesCaseRoles(t *testing.T) {
 }
 
 func TestRenderViewMapsDiagramLayoutNotes(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	content, err := os.ReadFile(filepath.Join("..", "..", "..", "internal", "ir", "view", "testdata", "shared-notes.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -347,8 +352,9 @@ func TestRenderViewMapsDiagramLayoutNotes(t *testing.T) {
 }
 
 func TestRenderViewMatchesEngineJSON(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	content, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "assets", "opensysml-stack.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -406,8 +412,9 @@ func TestRenderViewMatchesEngineJSON(t *testing.T) {
 }
 
 func TestRenderViewErrorsMatchEngineSelection(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	content, err := os.ReadFile(filepath.Join("..", "..", "..", "conformance", "fixtures", "views.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -439,6 +446,7 @@ func TestRenderViewErrorsMatchEngineSelection(t *testing.T) {
 }
 
 func TestRenderViewRequiresCapability(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityRenderView)
 	_, err := srv.RenderView(context.Background(), &pb.RenderViewRequest{ModelHash: "unknown", View: "x"})
 	if connect.CodeOf(err) != connect.CodeUnimplemented || !strings.Contains(err.Error(), CapabilityRenderView) {
@@ -449,8 +457,9 @@ func TestRenderViewRequiresCapability(t *testing.T) {
 // A request's depth bounds how many levels are drawn below each exposed
 // element; a negative one is refused as an invalid argument.
 func TestRenderViewDepth(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	parsed, _ := parseContent(t, srv, `package Deep {
     private import Views::*;
     part vehicle {
@@ -483,8 +492,9 @@ func TestRenderViewDepth(t *testing.T) {
 // An interconnection rendering of a bodiless usage shows the parts it has from
 // its definition, each expanded through its own type.
 func TestRenderViewExpandsUsagesThroughTheirTypes(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	content, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "runtime-showcase", "mass-rollup.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -523,8 +533,9 @@ func TestRenderViewExpandsUsagesThroughTheirTypes(t *testing.T) {
 // A Layout binding only collapsed reaches gRPC and engine clients as geometry
 // that is collapsed and unplaced, so they can fold the node without a place.
 func TestRenderViewCarriesFoldOnlyLayoutUnplaced(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	content, err := os.ReadFile(filepath.Join("..", "..", "..", "internal", "ir", "view", "testdata", "layout-collapsed.sysml"))
 	if err != nil {
 		t.Fatal(err)

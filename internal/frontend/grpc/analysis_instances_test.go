@@ -118,6 +118,7 @@ func wantInstancesResolve(t *testing.T, outputs []*pb.CalcOutput, instances []*p
 // set, an array, a nested sequence or a function value in the outputs are among
 // the response's instances, each once.
 func TestRunAnalysisReportsNestedObjects(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, nestedObjectsModelSource, "nested-objects")
 
@@ -135,6 +136,7 @@ func TestRunAnalysisReportsNestedObjects(t *testing.T) {
 // TestRunSweepReportsNestedObjects verifies the same for every row of a sweep,
 // whose instance table carries every row's objects.
 func TestRunSweepReportsNestedObjects(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, nestedObjectsModelSource, "nested-objects-sweep")
 

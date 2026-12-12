@@ -13,6 +13,7 @@ import (
 )
 
 func TestOSLCQueryMatchesREPLQuery(t *testing.T) {
+	t.Parallel()
 	srv := grpc.MustNewServiceForTest(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: grpc.QueryModelForTest},

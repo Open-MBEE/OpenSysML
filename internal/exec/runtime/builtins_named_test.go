@@ -160,6 +160,7 @@ func TestAggregationsWithIdentityErrors(t *testing.T) {
 // A quantity identity is judged by its magnitude, as QuantityCalculations::isZero
 // is NumericalFunctions::isZero(x.num), and answers the empty fold in its unit.
 func TestAggregationsWithQuantityIdentity(t *testing.T) {
+	t.Parallel()
 	eval := func(t *testing.T, expr string) (Value, error) {
 		t.Helper()
 		return evalNamedAttribute(t, `package test {

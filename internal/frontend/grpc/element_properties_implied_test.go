@@ -11,6 +11,7 @@ import (
 // holds every implied relationship or none (KerML 8.3.2.1 isImpliedIncluded), so the end owns it only when
 // the request includes the implied relationships, and states isImpliedIncluded then.
 func TestElementPropertiesIncludeImpliedSuccessionSourceEnd(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
 	attribute def Sig;
 	action def Named { action a1; action a2; succession s first a1 then a2; }
@@ -92,6 +93,7 @@ func referencedFeatureName(r *elementPropertiesReader, end string) string {
 // A standard-library element is read from its own library document's form in either mode: that form holds
 // no implied relationship, and the element says so itself (KerML 8.3.2.1 states isImpliedIncluded per element).
 func TestElementPropertiesIncludeImpliedLeavesLibraryElementsStated(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P { action def A; }`)
 	implied := *r
 	implied.implied = true

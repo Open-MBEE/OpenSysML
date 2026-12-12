@@ -28,7 +28,7 @@ func forkMachine(left, right, branches string) string {
 }
 
 func forkNamed(graph *StateGraph, name string) *ast.PseudostateNode {
-	for _, ps := range graph.Pseudostates {
+	for _, ps := range graph.pseudoDecls() {
 		if ps.Name == name {
 			return ps
 		}
@@ -49,11 +49,11 @@ func TestToStateGraph_ForkEntersRegionsWithoutInitial(t *testing.T) {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
 	work := stateNamed(graph, "work")
-	regions := graph.CompositeStates[work]
+	regions := graph.regionsAt(work)
 	if len(regions) != 2 {
 		t.Fatalf("work has %d regions, want 2", len(regions))
 	}
-	plan := graph.ForkPlans[forkNamed(graph, "split")]
+	plan := graph.forkPlan(forkNamed(graph, "split"))
 	if plan == nil {
 		t.Fatal("fork split has no plan")
 	}
@@ -61,11 +61,11 @@ func TestToStateGraph_ForkEntersRegionsWithoutInitial(t *testing.T) {
 		t.Fatalf("plan owner = %v, want work", plan.Owner)
 	}
 	for _, region := range regions {
-		if len(graph.EntryTransitions[region]) != 0 {
+		if len(graph.entriesIn(region)) != 0 {
 			t.Errorf("region %s has entry transitions, want none", region.Name)
 		}
-		if graph.RegionInitials[region] != nil {
-			t.Errorf("region %s has an initial %s, want none", region.Name, graph.RegionInitials[region].Name)
+		if graph.regionInitial(region) != nil {
+			t.Errorf("region %s has an initial %s, want none", region.Name, graph.regionInitial(region).Name)
 		}
 		if !graph.ForkStarted(region) {
 			t.Errorf("region %s is not fork-started", region.Name)
@@ -74,19 +74,19 @@ func TestToStateGraph_ForkEntersRegionsWithoutInitial(t *testing.T) {
 		if branch == nil {
 			t.Fatalf("region %s has no branch in the plan", region.Name)
 		}
-		if graph.RegionOf[branch.Target.(*ast.StateNode)] != region {
+		if graph.regionOf(branch.Target.(*ast.StateNode)) != region {
 			t.Errorf("branch into %s targets %s outside it", region.Name, getNodeName(branch.Target))
 		}
 	}
 	targets := plan.Targets()
 	a, b := stateNamed(graph, "a"), stateNamed(graph, "b")
-	if targets[graph.RegionOf[a]] != a || targets[graph.RegionOf[b]] != b {
+	if targets[graph.regionOf(a)] != a || targets[graph.regionOf(b)] != b {
 		t.Errorf("targets = %v, want a and b in their regions", targets)
 	}
-	if len(plan.Branches[graph.RegionOf[a]].Effect) != 1 {
+	if len(plan.Branches[graph.regionOf(a)].Effect) != 1 {
 		t.Errorf("branch into a lost its effect")
 	}
-	if got := plan.Branches[graph.RegionOf[a]].Effect[0].Owner; got != nil {
+	if got := plan.Branches[graph.regionOf(a)].Effect[0].Owner; got != nil {
 		t.Errorf("machine-level fork's branch effect owned by %v, want nil", got)
 	}
 }
@@ -118,7 +118,7 @@ func TestToStateGraph_ForkBranchEffectsOwnedByDeclaringState(t *testing.T) {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
 	outer := stateNamed(graph, "outer")
-	for _, branch := range graph.ForkPlans[forkNamed(graph, "split")].Branches {
+	for _, branch := range graph.forkPlan(forkNamed(graph, "split")).Branches {
 		if got := branch.Effect[0].Owner; got != outer {
 			t.Errorf("branch into %s: effect owned by %v, want outer", getNodeName(branch.Target), got)
 		}
@@ -138,11 +138,11 @@ func TestToStateGraph_ForkKeepsRegionInitialApart(t *testing.T) {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
 	a0 := stateNamed(graph, "a0")
-	left := graph.RegionOf[a0]
-	if graph.RegionInitials[left] != a0 {
-		t.Errorf("left starts at %v, want a0", graph.RegionInitials[left])
+	left := graph.regionOf(a0)
+	if graph.regionInitial(left) != a0 {
+		t.Errorf("left starts at %v, want a0", graph.regionInitial(left))
 	}
-	if got := graph.ForkPlans[forkNamed(graph, "split")].Targets()[left]; got != stateNamed(graph, "a") {
+	if got := graph.forkPlan(forkNamed(graph, "split")).Targets()[left]; got != stateNamed(graph, "a") {
 		t.Errorf("fork enters left at %v, want a", got)
 	}
 }
@@ -164,11 +164,11 @@ func TestToStateGraph_ForkBranchTargetsNestedState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
-	plan := graph.ForkPlans[forkNamed(graph, "split")]
+	plan := graph.forkPlan(forkNamed(graph, "split"))
 	if plan.Owner != stateNamed(graph, "work") {
 		t.Fatalf("plan owner = %v, want work", plan.Owner)
 	}
-	left, right := graph.RegionOf[stateNamed(graph, "l0")], graph.RegionOf[stateNamed(graph, "r0")]
+	left, right := graph.regionOf(stateNamed(graph, "l0")), graph.regionOf(stateNamed(graph, "r0"))
 	targets := plan.Targets()
 	if targets[left] != stateNamed(graph, "a") || targets[right] != stateNamed(graph, "b") {
 		t.Errorf("targets = %v, want a in left and b in right", targets)
@@ -413,8 +413,8 @@ func TestToStateGraph_NestedForkLeavesUnenteredRegionsInactive(t *testing.T) {
 
 func requireRegionInitial(t *testing.T, graph *StateGraph, ownerName, regionName string, wantStart, wantFork bool) {
 	t.Helper()
-	for region, start := range graph.RegionInitials {
-		owner := graph.RegionOwner[region]
+	for region, start := range regionInitials(graph) {
+		owner := graph.regionOwner(region)
 		if owner == nil || owner.Name != ownerName || region.Name != regionName {
 			continue
 		}

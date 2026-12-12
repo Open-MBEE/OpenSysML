@@ -72,6 +72,7 @@ func kilometreTerm() *pb.UnitTerm {
 // unit the model declares, the declaration; it reads back as the same reference,
 // identity included, whether the declaration is sent or only the text.
 func TestMeasurementRefRoundTrip(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelHash := mustMeasurementRefModel(t, srv)
 	cached, ok := srv.cache.Get(modelHash)
@@ -184,6 +185,7 @@ func assertSameRef(t *testing.T, back runtime.Value, unit, unitID, term string) 
 // A malformed reference is refused with a typed error naming what is wrong,
 // never read as another unit.
 func TestMalformedMeasurementRefsAreRejected(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelHash := mustMeasurementRefModel(t, srv)
 	cached, _ := srv.cache.Get(modelHash)
@@ -268,6 +270,7 @@ func TestMalformedMeasurementRefsAreRejected(t *testing.T) {
 // Evaluate, Instantiate, ExecuteAction and EvaluateCalc carry a measurement
 // reference as itself, in both directions, and one read in converts a quantity.
 func TestMeasurementRefCrossesEveryValueSurface(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 4)
 	modelHash := mustMeasurementRefModel(t, srv)
@@ -347,6 +350,7 @@ func TestMeasurementRefCrossesEveryValueSurface(t *testing.T) {
 // built before the arm existed was always sent — nested in a sequence included,
 // and refuses one sent to it rather than reading it as another value.
 func TestMeasurementRefCapability(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	found := false
 	for _, c := range Capabilities() {
@@ -412,6 +416,7 @@ func TestMeasurementRefCapability(t *testing.T) {
 }
 
 func TestValueCarriesMeasurementRef(t *testing.T) {
+	t.Parallel()
 	one := intValue(1)
 	metre := measurementRefValue("m", "SI::metre", metreTerm())
 	sequence := func(elements ...*pb.Value) *pb.Value {

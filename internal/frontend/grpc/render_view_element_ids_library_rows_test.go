@@ -12,7 +12,7 @@ import (
 func libraryRendering(t *testing.T, pkg string) (*pb.RenderViewResponse, func(id string) *pb.GetElementPropertiesResponse) {
 	t.Helper()
 	srv := mustNewService(t, 4)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	parsed, _ := parseContent(t, srv, "package P {\n\tview v { expose "+pkg+"::**; }\n}\n")
 	rendered, err := srv.RenderView(context.Background(), &pb.RenderViewRequest{ModelHash: parsed.ModelHash, View: "P::v", Ports: "full"})
 	if err != nil {
@@ -33,6 +33,7 @@ func libraryRendering(t *testing.T, pkg string) (*pb.RenderViewResponse, func(id
 // The subject a library `satisfy ... by` clause declares is drawn with the id its document's form
 // mints for it under the satisfy usage, which reads back as that ReferenceUsage.
 func TestRenderedLibrarySatisfySubjectReadsBack(t *testing.T) {
+	t.Parallel()
 	rendered, read := libraryRendering(t, "Views")
 	var checked int
 	for _, node := range rendered.Nodes {
@@ -52,6 +53,7 @@ func TestRenderedLibrarySatisfySubjectReadsBack(t *testing.T) {
 // A feature a library annotation's body binds is drawn with its own id, one per annotation, not
 // the id of the metadata definition's feature it redefines.
 func TestRenderedLibraryAnnotationBodyFeaturesAreTheirOwn(t *testing.T) {
+	t.Parallel()
 	rendered, read := libraryRendering(t, "NPR7123")
 	kinds := map[string]string{}
 	for _, node := range rendered.Nodes {
@@ -79,8 +81,9 @@ func TestRenderedLibraryAnnotationBodyFeaturesAreTheirOwn(t *testing.T) {
 
 // The import a library package declares has the id its document's form writes for it.
 func TestLibraryImportIDReadsBack(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	parsed, cached := parseContent(t, srv, "package P;\n")
 	found := cached.Index.LookupQualified("ScalarValues")
 	if len(found) != 1 || found[0].Scope == nil || len(found[0].Scope.Imports()) == 0 {

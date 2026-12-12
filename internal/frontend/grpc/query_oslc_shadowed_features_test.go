@@ -18,6 +18,7 @@ const oslcShadowedFeaturesModel = `package Demo {
 // OSLC filters and projections over a model feature named like a built-in read
 // that feature; the "@" spellings still reach the evaluator's own properties.
 func TestOSLCQueriesReadFeaturesShadowingBuiltinNames(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: oslcShadowedFeaturesModel},

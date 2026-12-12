@@ -13,6 +13,7 @@ import (
 // warning in GetDiagnostics, whether or not the request selects lints: it is no
 // lint, so a selection leaves it in place.
 func TestGetDiagnosticsReportsALibraryDeclaredTwiceUnderAnyLintSelection(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	src := "library package Foo { part def A; }"
 	parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: inlineDocuments("a.sysml", src, "b.sysml", src)})

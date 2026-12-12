@@ -210,6 +210,7 @@ func TestReplayScheduleFixesTheWitnessInputs(t *testing.T) {
 // Timed waits are settled on the clock as a check settles them: the slow branch writes
 // last, so a replay to the end leaves x = 1.
 func TestReplayScheduleAdvancesTheClock(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import SI::*;
 		private import ScalarValues::*;

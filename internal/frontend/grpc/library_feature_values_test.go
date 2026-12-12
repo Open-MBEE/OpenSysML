@@ -22,6 +22,7 @@ package Demo {
 // own: a derived boolean as a value, an empty collection as no values, a
 // valueless optional feature unset, and the Kernel frame not at all.
 func TestInstantiate_SendsInheritedLibraryFeatureValues(t *testing.T) {
+	t.Parallel()
 	resp := instantiate(t, libraryFeatureValueModel, "library-feature-values", "Demo::box")
 	fvs := resp.GetInstance().GetFeatureValues()
 

@@ -39,6 +39,7 @@ func byName(attrs []*pb.AttributeInfo) map[string]*pb.AttributeInfo {
 // non-attribute members left out. Library types have bodies, so what a part
 // inherits from Occurrences/Objects/Base is withheld and counted, not dropped.
 func TestAttributesAreReportedOwnThenInherited(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, attributeModel)
 	car := get("Demo::Car")
 
@@ -58,6 +59,7 @@ func TestAttributesAreReportedOwnThenInherited(t *testing.T) {
 // A library element asked about directly reports what it declares: the policy
 // withholds library-inherited attributes, not the library's own contents.
 func TestOwnAttributesOfALibraryElementAreReported(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, attributeModel)
 	occurrence := get("Occurrences::Occurrence")
 	if occurrence == nil {
@@ -72,6 +74,7 @@ func TestOwnAttributesOfALibraryElementAreReported(t *testing.T) {
 // unit and constant default the service resolves, including through a
 // redefinition that restates neither.
 func TestAttributesCarryResolvedFacts(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, attributeModel)
 	attrs := byName(get("Demo::Car").Attributes)
 
@@ -102,6 +105,7 @@ func TestAttributesCarryResolvedFacts(t *testing.T) {
 // redefinition that states a default the service cannot fold reports none,
 // rather than the number it redefined and no longer states.
 func TestARedefinitionWithANonConstantDefaultReportsNoValue(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, `
 package Demo {
     part def Base {
@@ -127,6 +131,7 @@ package Demo {
 // writing no value takes the nearest stated default, not one an intermediate
 // declaration already replaced with a computed default.
 func TestAnIntermediateNonConstantDefaultStopsTheChainWalk(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, `
 package Demo {
     part def Base {
@@ -149,6 +154,7 @@ package Demo {
 // TestAttributesOfAnElementWithNoneIsEmpty verifies an element declaring none
 // reports none, and still states how many library-inherited ones it left out.
 func TestAttributesOfAnElementWithNoneIsEmpty(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, attributeModel)
 	engine := get("Demo::Car::engine")
 	if attrs := engine.Attributes; len(attrs) != 0 {
@@ -162,6 +168,7 @@ func TestAttributesOfAnElementWithNoneIsEmpty(t *testing.T) {
 // TestAnEscapedDefaultReadsTheSameAsEvaluatingIt requires the string an
 // attribute reports to be the string evaluating the same default answers.
 func TestAnEscapedDefaultReadsTheSameAsEvaluatingIt(t *testing.T) {
+	t.Parallel()
 	const model = `
 package Demo {
     part def Sign {

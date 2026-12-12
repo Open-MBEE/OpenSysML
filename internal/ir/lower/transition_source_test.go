@@ -49,7 +49,7 @@ func TestToStateGraph_SourcelessTransitionLeavesThePrecedingState(t *testing.T) 
 		if state == nil {
 			t.Fatalf("no state %s in the graph", name)
 		}
-		got := graph.Transitions[state]
+		got := graph.transitionsFrom(state)
 		if len(got) != len(targets) {
 			t.Fatalf("%s leaves %d transitions, want %d (%v)", name, len(got), len(targets), targets)
 		}
@@ -83,7 +83,7 @@ func TestToStateGraph_InheritedSourcelessTransitionLeavesEachMaterialization(t *
 	`, "Machine")
 
 	var leaves []*Transition
-	for source, transitions := range graph.Transitions {
+	for source, transitions := range transitionsBySource(graph) {
 		if state, ok := source.(*ast.StateNode); ok && state.Name == "a" {
 			leaves = append(leaves, transitions...)
 		}
@@ -99,8 +99,8 @@ func TestToStateGraph_InheritedSourcelessTransitionLeavesEachMaterialization(t *
 		if target.Name != "b" {
 			t.Errorf("transition reaches %s, want b", target.Name)
 		}
-		if graph.ParentState[source] != graph.ParentState[target] {
-			t.Errorf("a in %v leaves for b in %v", graph.ParentState[source], graph.ParentState[target])
+		if graph.parentState(source) != graph.parentState(target) {
+			t.Errorf("a in %v leaves for b in %v", graph.parentState(source), graph.parentState(target))
 		}
 	}
 
@@ -158,8 +158,8 @@ func TestToStateGraph_GuardedEntryTransitionsKeepDeclarationOrder(t *testing.T) 
 	if err != nil {
 		t.Fatalf("lower: %v", err)
 	}
-	if graph.Initial != nil {
-		t.Fatalf("Initial = %s, want none: the start is chosen by guard at initialize", graph.Initial.Name)
+	if graph.initialDecl() != nil {
+		t.Fatalf("Initial = %s, want none: the start is chosen by guard at initialize", graph.initialDecl().Name)
 	}
 	entries := graph.StartOf(nil)
 	want := []struct {
@@ -190,8 +190,8 @@ func TestToStateGraph_UnguardedEntryTransitionIsInitial(t *testing.T) {
 	if err != nil {
 		t.Fatalf("lower: %v", err)
 	}
-	if graph.Initial == nil || graph.Initial.Name != "idle" {
-		t.Fatalf("Initial = %v, want idle", graph.Initial)
+	if graph.initialDecl() == nil || graph.initialDecl().Name != "idle" {
+		t.Fatalf("Initial = %v, want idle", graph.initialDecl())
 	}
 }
 
@@ -268,8 +268,8 @@ func TestToStateGraph_EntryTransitionEffectAndRoute(t *testing.T) {
 	if len(entry.Effect) != 1 {
 		t.Fatalf("entry effect has %d behaviors, want one", len(entry.Effect))
 	}
-	if graph.Initial == nil || graph.Initial.Name != "idle" {
-		t.Fatalf("Initial = %v, want idle after the unguarded junction route", graph.Initial)
+	if graph.initialDecl() == nil || graph.initialDecl().Name != "idle" {
+		t.Fatalf("Initial = %v, want idle after the unguarded junction route", graph.initialDecl())
 	}
 }
 

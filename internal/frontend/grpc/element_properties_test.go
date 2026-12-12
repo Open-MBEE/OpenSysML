@@ -120,6 +120,7 @@ func containsAll(have []string, want ...string) bool {
 }
 
 func TestElementPropertiesReadsDerivedPropertiesBySpecName(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, elementPropertiesModel)
 
 	inherited := r.property("EP::Pair", "inheritedFeature")
@@ -169,6 +170,7 @@ func TestElementPropertiesReadsDerivedPropertiesBySpecName(t *testing.T) {
 }
 
 func TestElementPropertiesAddressesUnnamedElementsByPositionAndFormID(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, elementPropertiesModel)
 	everything := r.read("EP::Pair")
 	if everything.Error != "" || everything.Element.GetMetaclass() != "PartDefinition" || everything.Element.GetQualifiedName() != "EP::Pair" {
@@ -227,6 +229,7 @@ func TestElementPropertiesAddressesUnnamedElementsByPositionAndFormID(t *testing
 // A library element a value references is readable by the id the value
 // carries, and by its qualified name; what it answers is followable in turn.
 func TestElementPropertiesFollowsReferencesIntoTheStandardLibrary(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, elementPropertiesModel)
 	inherited := r.property("EP::Pair", "inheritedFeature")
 	var ports *pb.ElementRef
@@ -272,6 +275,7 @@ func TestElementPropertiesFollowsReferencesIntoTheStandardLibrary(t *testing.T) 
 }
 
 func TestElementPropertiesReportsWhyAPropertyHasNoAnswer(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, elementPropertiesModel)
 
 	undeclared := r.property("EP::Pair", "connectorEnd")
@@ -328,6 +332,7 @@ func TestElementPropertiesReportsWhyAPropertyHasNoAnswer(t *testing.T) {
 }
 
 func TestElementPropertiesRefusesUnreadableNotation(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: "package Broken { part def A { ; }"},
@@ -345,6 +350,7 @@ func TestElementPropertiesRefusesUnreadableNotation(t *testing.T) {
 }
 
 func TestElementPropertiesCapabilityIsAdvertised(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	info, err := srv.GetServerInfo(context.Background(), &pb.ServerInfoRequest{})
 	if err != nil {
@@ -375,6 +381,7 @@ package P {
 // Every id an answer carries is accepted back: each inherited membership of
 // P::a reads, and its memberElement reads, the unnamed library members included.
 func TestElementPropertiesReadsBackEveryIdAnAnswerCarries(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, libraryMembersModel)
 	memberships := r.property("P::a", "inheritedMembership")
 	unnamedMembers := 0
@@ -428,6 +435,7 @@ const flowEndsModel = `package P {
 }`
 
 func TestElementPropertiesAnswerFlowAndMessageEnds(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, flowEndsModel)
 	metaclasses := func(property *pb.ElementProperty) []string {
 		var out []string
@@ -485,6 +493,7 @@ func TestElementPropertiesAnswerFlowAndMessageEnds(t *testing.T) {
 // A feature has its own types and those of the features it subsets or redefines
 // (KerML 1.1 §8.3.3.3.4 deriveFeatureType), read directly and as a member of a usage.
 func TestElementPropertiesFeatureTypeJoinsOwnedAndInheritedTypings(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
 	part def T;
 	part def V;

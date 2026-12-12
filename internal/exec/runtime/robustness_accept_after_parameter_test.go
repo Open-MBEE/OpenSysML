@@ -11,6 +11,7 @@ import (
 // wait, one holding no duration or several is a typed error naming the count,
 // and a bound non-duration is still refused as before. Never a panic or a hang.
 func TestRuntimeRobustnessAcceptAfterParameter(t *testing.T) {
+	t.Parallel()
 	t.Run("bound_parameter_times_the_wait", testBoundParameterTimesTheWait)
 	t.Run("unbound_parameter_is_refused", testUnboundParameterIsRefused)
 	t.Run("multivalued_parameter_is_refused", testMultivaluedParameterIsRefused)

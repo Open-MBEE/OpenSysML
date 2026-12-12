@@ -17,6 +17,7 @@ const idFormModel = "package P { part def A; part a : A; }\n"
 // id_form spells derived ids as `sysml -id` does: the service's uuid form is
 // byte for byte the conversion's, and the default is the qualified form (#732).
 func TestConvertIDFormIsTheCommandLines(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	for _, form := range []string{"", "qualified", "uuid"} {
@@ -49,6 +50,7 @@ func TestConvertIDFormIsTheCommandLines(t *testing.T) {
 
 // A model parsed from several documents takes id_form too.
 func TestConvertModelOfSeveralDocumentsTakesIDForm(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{
@@ -77,6 +79,7 @@ func TestConvertModelOfSeveralDocumentsTakesIDForm(t *testing.T) {
 // id_form is refused where `-id` is: for a notation target, and for a value
 // that names no id form.
 func TestConvertIDFormRefusals(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{

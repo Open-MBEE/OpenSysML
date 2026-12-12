@@ -54,6 +54,7 @@ func assertTypes(t *testing.T, types map[string]string, want map[string]string) 
 // connector that declares it gives it: a ReferenceUsage on a connection
 // (SysML.xtext ConnectorEnd), a PortUsage on an interface (InterfaceEnd).
 func TestQueryTypeOfConnectorEnds(t *testing.T) {
+	t.Parallel()
 	types := queryTypesOf(t, `
 package Ends {
 	port def P;
@@ -77,6 +78,7 @@ package Ends {
 // TestQueryTypeOfKerMLTypes verifies a KerML type declaration reports its own
 // metaclass rather than nothing: symbols.SymbolKerMLType spans all of them.
 func TestQueryTypeOfKerMLTypes(t *testing.T) {
+	t.Parallel()
 	types := queryTypesOf(t, `
 package Kerml {
 	class C;
@@ -98,6 +100,7 @@ package Kerml {
 // TestQueryTypeOfSatisfyRequirement verifies a satisfy usage reports the
 // metamodel's SatisfyRequirementUsage (SysML.xtext SatisfyRequirementUsage).
 func TestQueryTypeOfSatisfyRequirement(t *testing.T) {
+	t.Parallel()
 	types := queryTypesOf(t, `
 package Sat {
 	requirement def R;
@@ -113,6 +116,7 @@ package Sat {
 // declaration can have has a name, the two kinds refined from the declaration
 // included — the old totality test stopped at SymbolConnectorEnd.
 func TestMetamodelTypeNameCoversEveryKindDeclared(t *testing.T) {
+	t.Parallel()
 	refined := map[symbols.SymbolKind]bool{symbols.SymbolKerMLType: true}
 	for kind := symbols.SymbolPackage; kind <= symbols.SymbolSatisfyRequirementUsage; kind++ {
 		if refined[kind] {
@@ -135,6 +139,7 @@ func TestMetamodelTypeNameCoversEveryKindDeclared(t *testing.T) {
 // reports the metamodel's ReferenceUsage (SysML v2 §7.6.4) and is not selected by
 // AttributeUsage, while the `attribute` keyword keeps its own metaclass.
 func TestQueryTypeOfKindlessUsages(t *testing.T) {
+	t.Parallel()
 	types := queryTypesOf(t, `
 package P {
 	part def V {
@@ -156,6 +161,7 @@ package P {
 // TestQueryByTypeSelectsReferenceUsages verifies `@type = ReferenceUsage`
 // reaches exactly the kindless usages, where AttributeUsage does not.
 func TestQueryByTypeSelectsReferenceUsages(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: `

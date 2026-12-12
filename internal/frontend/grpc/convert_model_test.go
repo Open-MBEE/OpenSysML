@@ -15,6 +15,7 @@ import (
 // a reference from one document to an element another declares links it
 // (#653). A notation target, which would have to be one file, is refused.
 func TestConvertModelOfSeveralDocuments(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{
@@ -63,6 +64,7 @@ func TestConvertModelOfSeveralDocuments(t *testing.T) {
 // diagnostics, as one converted alone is, rather than exported from the tree
 // the parser recovered.
 func TestConvertModelRefusesADocumentWithSyntaxErrors(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{

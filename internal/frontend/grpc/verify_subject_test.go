@@ -32,6 +32,7 @@ const nestedSubjectModelSource = `package Demo {
 // nested object it was evaluated against, so a client reading the reported feature values
 // sees the values behind the verdict.
 func TestVerifyConstraintNamesTheNestedSubject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, nestedSubjectModelSource, "verify-nested-subject")
 
@@ -101,6 +102,7 @@ const ambiguousSubjectModelSource = `package Demo {
 // An ambiguous subject is a check that was never made, so it arrives as a typed
 // reason rather than as a verdict of false a client would read as a violation.
 func TestVerifyConstraintReportsAnAmbiguousSubject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, ambiguousSubjectModelSource, "verify-ambiguous-subject")
 

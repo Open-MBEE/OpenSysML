@@ -63,6 +63,7 @@ func objectLabels(resp *pb.RunDocumentQueryResponse) []string {
 // TestInstantiateHoldsObjectsForQueries: an object Instantiate created is bound
 // by id, by name and by path, and answered as an object with its path and usage.
 func TestInstantiateHoldsObjectsForQueries(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseFixture(t, srv, objectFixture)
 
@@ -109,6 +110,7 @@ func TestInstantiateHoldsObjectsForQueries(t *testing.T) {
 // TestObjectsEnumeratesHeldObjects: Objects(type = T) answers over what the model
 // holds, in the order the REPL reports, and a later Instantiate joins it.
 func TestObjectsEnumeratesHeldObjects(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseFixture(t, srv, objectFixture)
 
@@ -132,6 +134,7 @@ func TestObjectsEnumeratesHeldObjects(t *testing.T) {
 // model holds — none before Instantiate, the ones created after — as
 // -render-document renders beside -instantiate.
 func TestRenderDocumentReadsHeldObjects(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseFixture(t, srv, objectFixture)
 	render := func() string {
@@ -159,6 +162,7 @@ func TestRenderDocumentReadsHeldObjects(t *testing.T) {
 // TestInstantiateAgainKeepsTheEarlierObject: the name denotes the newest
 // object; the earlier one stays held, reached by id.
 func TestInstantiateAgainKeepsTheEarlierObject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseFixture(t, srv, objectFixture)
 
@@ -185,6 +189,7 @@ func TestInstantiateAgainKeepsTheEarlierObject(t *testing.T) {
 // TestObjectBindingsRunConcurrently: requests over one model's objects serialize
 // on the population without racing or deadlocking.
 func TestObjectBindingsRunConcurrently(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseFixture(t, srv, objectFixture)
 	holdObject(t, srv, hash, "Garage::car")
@@ -231,6 +236,7 @@ func TestObjectBindingsRunConcurrently(t *testing.T) {
 // TestVerdictsOverHeldObject: Verdicts bound to a held object answers one row per
 // assertion on it and what it holds, each path from the object as bound.
 func TestVerdictsOverHeldObject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseFixture(t, srv, verdictFixture)
 	holdObject(t, srv, hash, "Garage::car")
@@ -275,6 +281,7 @@ func TestVerdictsOverHeldObject(t *testing.T) {
 // declaration of that name, so one instantiated among many is found and an
 // ambiguity names them all, however many sort ahead of it.
 func TestShortNameLookupSeesEveryDeclaration(t *testing.T) {
+	t.Parallel()
 	var src strings.Builder
 	src.WriteString("package Fleet {\n\tprivate import DocumentQueries::*;\n\tprivate import KerML::Root::Element;\n")
 	src.WriteString("\tpart def Item;\n\tcalc def Self :> Query { in root : Element; Project(source = root, properties = (\"qualifiedName\")) }\n")

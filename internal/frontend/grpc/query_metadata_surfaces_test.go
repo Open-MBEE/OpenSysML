@@ -34,6 +34,7 @@ const metadataSurfacesModel = `package Demo {
 // Both properties are selectable through the Query RPC with no schema change:
 // an annotated row answers its binding, a state its Boolean activity.
 func TestQuerySelectsAnnotationAndActivityProperties(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, metadataSurfacesModel, &pb.Query{
 		Scope:  []string{"Demo"},
 		Select: []string{QueryPropAnnotations, QueryPropIsActive},
@@ -57,6 +58,7 @@ func TestQuerySelectsAnnotationAndActivityProperties(t *testing.T) {
 // Reading the annotations of several annotated elements in one query makes no
 // per-element symbol calls, however many rows the answer carries.
 func TestQueryReadsAnnotationsWithNoPerElementSymbolLookups(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: metadataSurfacesModel},
@@ -95,6 +97,7 @@ const builtinFeatureCollisionModel = `package Demo {
 // The bare name reads the declared feature on every surface; the "@" spelling
 // of a built-in stays the built-in even where the model declares that feature.
 func TestBuiltinSpellingSurvivesAFeatureOfTheSameName(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: builtinFeatureCollisionModel},
@@ -146,6 +149,7 @@ func TestBuiltinSpellingSurvivesAFeatureOfTheSameName(t *testing.T) {
 
 // Both properties filter rows as they project them.
 func TestQueryFiltersByAnnotationAndActivityProperties(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, metadataSurfacesModel, &pb.Query{
 		Where: primitive(QueryPropAnnotations,
 			pb.PrimitiveOperator_PRIMITIVE_OPERATOR_EQUAL, false, "Demo::Tag::label=alpha"),

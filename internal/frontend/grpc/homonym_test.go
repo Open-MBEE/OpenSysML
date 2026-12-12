@@ -11,6 +11,7 @@ import (
 // A model may name a package exactly as a standard-library package is named.
 // The ID then matches two symbols, and the client asked about its own.
 func TestASymbolIDNamingBothAModelAndALibraryElementDenotesTheModelsOwn(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, `
 package Occurrences {
     part def Widget {
@@ -32,6 +33,7 @@ package Occurrences {
 // type's supertypes were being derived, and the answer computed under that
 // guard was memoized (internal/semantic/semantics/reference.go).
 func TestAMetadataAnnotationMemberDoesNotHideInheritedAttributes(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	both := make(map[string][]string)
 	for _, tc := range []struct {

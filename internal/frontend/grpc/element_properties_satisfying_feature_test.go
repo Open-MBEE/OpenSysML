@@ -8,6 +8,7 @@ import (
 // A satisfy's satisfyingFeature is the feature its subject is bound to: the one `by` or the first binding
 // of the subject in its body names, else Base::things::that (SysML v2 8.3.21.10, 8.4.17.3).
 func TestElementPropertiesReadASatisfyingFeature(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     part def T; requirement def R { subject s : T; }
     part def C { part t : T;

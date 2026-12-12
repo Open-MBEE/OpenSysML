@@ -28,6 +28,7 @@ func inlineDocuments(named ...string) []*pb.SourceDocument {
 }
 
 func TestParseSourcesResolvesBetweenDocuments(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 
@@ -67,6 +68,7 @@ func TestParseSourcesResolvesBetweenDocuments(t *testing.T) {
 }
 
 func TestParseSourcesLocatesEachDiagnosticInItsOwnDocument(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 
@@ -90,6 +92,7 @@ func TestParseSourcesLocatesEachDiagnosticInItsOwnDocument(t *testing.T) {
 }
 
 func TestParseSourcesRefusesADocumentSetItCannotParse(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 
@@ -108,6 +111,7 @@ func TestParseSourcesRefusesADocumentSetItCannotParse(t *testing.T) {
 }
 
 func TestParseSourcesIsCapabilityGated(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityParseSources)
 	defer srv.Close()
 
@@ -123,6 +127,7 @@ func TestParseSourcesIsCapabilityGated(t *testing.T) {
 // ApplyEdits edits the model as a whole, so the same model is answered, and an
 // empty request is refused as it is for one document: it names no edit.
 func TestOneDocumentOperationsRefuseAModelOfSeveral(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 
@@ -163,6 +168,7 @@ func TestOneDocumentOperationsRefuseAModelOfSeveral(t *testing.T) {
 }
 
 func TestAReexportBetweenDocumentsIsIndexed(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 
@@ -192,6 +198,7 @@ func TestAReexportBetweenDocumentsIsIndexed(t *testing.T) {
 }
 
 func TestTwoDocumentSetsDoNotShareAModel(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 

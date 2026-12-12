@@ -140,6 +140,7 @@ func expandByTheDocumentedRules(text string) ([]map[string]any, error) {
 }
 
 func TestConvertCompactExpandsByTheDocumentedRulesOnly(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 

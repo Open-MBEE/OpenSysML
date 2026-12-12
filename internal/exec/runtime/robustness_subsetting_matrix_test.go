@@ -53,6 +53,7 @@ func (r boxReader) read(path string) []string {
 // Every `default` kind of a collection against every kind of feature subsetting it, and the rings of
 // subsetters, hold the same values in every read order, with a write before any read or after any first one.
 func TestRuntimeRobustnessSubsettingMatrix(t *testing.T) {
+	t.Parallel()
 	for _, tc := range subsettingmatrix.Cases() {
 		// One test over the whole table: the suite counters read only tables declared in the test.
 		func() {

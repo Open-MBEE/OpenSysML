@@ -10,6 +10,7 @@ import (
 // TestRuntimeRobustnessSubsettedPool covers a subsetting feature drawing its values from what it
 // subsets (KerML 1.1 §7.3.4.4), objects or values: too few there is a multiplicity violation; a write redraws it.
 func TestRuntimeRobustnessSubsettedPool(t *testing.T) {
+	t.Parallel()
 	t.Run("under-populated subsetted collection is a multiplicity violation", testSubsettedPoolTooSmall)
 	t.Run("a write to the subsetted collection redraws the subsetter", testSubsettedPoolRewritten)
 	t.Run("too few subsetted values is a multiplicity violation", testSubsettedValuesTooFew)

@@ -78,8 +78,9 @@ const elementIDOwners = `package Owners {
 // implies (a satisfied subject) has the id minted under its owner's, and the start a succession
 // leaves is the library action every action inherits.
 func TestRenderedElementIDsUnderEveryOwnerKind(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	parsed, _ := parseContent(t, srv, elementIDOwners)
 	ids := map[string]string{}
 	relationships := map[string]bool{}

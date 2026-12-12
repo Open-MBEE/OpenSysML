@@ -43,6 +43,7 @@ func runUnderStep(t *testing.T, m *exploreModel, name string, step float64) (*Co
 // A continuous clock (the default) reads a wait due exactly when it ends: the
 // instants are the sums of the durations, and an absolute wait is its instant.
 func TestContinuousClockReadsWaitsExactly(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, steppedModel)
 	ctx, out, err := runUnderStep(t, m, "Stepped", 0)
 	if err != nil {
@@ -63,6 +64,7 @@ func TestContinuousClockReadsWaitsExactly(t *testing.T) {
 // relative wait from the tick it was set on, an absolute one at its instant when
 // that is a tick — so a run reads only ticks.
 func TestSteppedClockReadsWaitsOnTicks(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, steppedModel)
 	for _, tc := range []struct {
 		step float64
@@ -156,6 +158,7 @@ func TestCheckClockStep(t *testing.T) {
 // witness names none. A step line out of place, doubled, unreadable or naming a
 // continuous clock is refused with a typed error.
 func TestWitnessCarriesTheClockStep(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, steppedModel)
 	ctx, out, err := runUnderStep(t, m, "Stepped", 1)
 	if err != nil {

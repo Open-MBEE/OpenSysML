@@ -13,6 +13,7 @@ import (
 // typed error or the continuous clock's rule, never a panic or a wait that never
 // comes due.
 func TestRuntimeRobustnessClockStep(t *testing.T) {
+	t.Parallel()
 	t.Run("step_that_is_no_number_is_refused", testStepThatIsNoNumberIsRefused)
 	t.Run("negative_wait_is_refused_under_a_step", testNegativeWaitIsRefusedUnderAStep)
 	t.Run("step_set_mid_run_applies_to_the_waits_set_after_it", testStepSetMidRunAppliesToTheWaitsSetAfterIt)

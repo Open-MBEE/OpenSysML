@@ -11,6 +11,7 @@ import (
 // Every worker's semantic model reads documentation through the cached model's own
 // source lookup, so a request's runtime answers the same as the next request's.
 func TestRuntimeWorkersReadTheCachedSourceLookup(t *testing.T) {
+	t.Parallel()
 	const model = `
 package Demo {
 	requirement def <'R1'> Safe {

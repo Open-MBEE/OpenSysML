@@ -16,10 +16,6 @@ import (
 
 // StateGraph is the execution IR for state machines.
 type StateGraph struct {
-	// RunToCompletion contains effective RTC values for each state and the
-	// machine under the nil key.
-	RunToCompletion map[*ast.StateNode]RunToCompletion
-
 	// Scope is the scope the machine's own body was declared in, in which the
 	// expressions written directly among its members resolve their names.
 	Scope *symbols.Scope
@@ -27,79 +23,16 @@ type StateGraph struct {
 	// Attributes are the attributes the machine declares, in declaration order.
 	Attributes []Attribute
 
-	// StateScopes: state → the scope that state's body was declared in, which is
-	// what the names in its entry, do and exit behaviors resolve against.
-	StateScopes map[*ast.StateNode]*symbols.Scope
-
-	// Behaviors: state → its lowered entry, do and exit behaviors. The executor
-	// runs these rather than the state's AST members, so an inline action body is
-	// executable statements by the time it is reached.
-	Behaviors map[*ast.StateNode]*StateBehaviors
-
-	// Parallel: state → its substates run in parallel, by its own `parallel` or
-	// an inherited definition's; MachineParallel says it of the machine.
-	Parallel        map[*ast.StateNode]bool
+	// MachineParallel says the machine's own substates run in parallel.
 	MachineParallel bool
-
-	// Features: a state's entry, do or exit action usage → the directed parameters
-	// it declares (`in target : Target;`), the pins a view draws on its node.
-	Features map[ast.Node][]Feature
-	// featureOwners are the keys of Features in the order lowering recorded them.
-	featureOwners []ast.Node
-
-	// HiddenStates are graph-only composite owners synthesized for parallel
-	// regions. They execute behaviors but are not user-visible state visits.
-	HiddenStates map[*ast.StateNode]bool
-
-	// HiddenRegionOf: graph-only owner → the region it stands for, so a walk up
-	// the parent chain crosses it without losing which region a state is in.
-	HiddenRegionOf map[*ast.StateNode]*ast.StateRegion
-
-	// RegionState: synthesized region → the graph-only owner standing for it,
-	// which holds the attributes the region's body declares.
-	RegionState map[*ast.StateRegion]*ast.StateNode
-
-	// Machine is the graph-only root state for the machine's own entry, do and
-	// exit behaviors. A parallel machine's regions are TopRegions instead.
-	Machine *ast.StateNode
 
 	// machineID is the machine state's id, set when the states are numbered.
 	machineID program.StateID
-
-	// declOf: synthesized state → the declaration it was built from, since the
-	// scope tree is keyed by what the scope builder saw rather than by the state
-	// nodes lowering derives from it.
-	declOf map[*ast.StateNode]ast.Node
-
-	// regionDecl: synthesized region → the direct substate that supplies its
-	// body, since the scope tree is keyed by that substate rather than the region.
-	regionDecl map[*ast.StateRegion]ast.Node
-
-	// vertexOf: the declaration an endpoint resolves to → the graph node standing
-	// for it, the state node built from it or the pseudostate itself.
-	vertexOf map[ast.Node]ast.Node
-
-	// stateByDecl: the declaration a state was built from → that state, hidden
-	// region owners included, which is how the body a transition is written in is
-	// matched to the state owning it.
-	stateByDecl map[ast.Node]*ast.StateNode
-
-	// completing are the states whose entry completes the region they belong to,
-	// and with it the machine once every top-level region has completed. Entering
-	// `done` is what completes: the marker-free rule this replaces a marker with.
-	completing map[*ast.StateNode]bool
-
-	// completionOf: the state or region a body belongs to → the `done` vertex
-	// synthesized for it, so several transitions entering `done` in one body reach
-	// one vertex. The machine's own body is the nil key.
-	completionOf map[ast.Node]*ast.StateNode
 
 	// endpoints resolves what a transition endpoint names.
 	endpoints EndpointResolver
 	// machineDecl is the declaration whose body supplies the machine configuration.
 	machineDecl ast.Node
-	// runToCompletionDecls records effective RTC declarations by body.
-	runToCompletionDecls map[*ast.StateNode]map[string]runToCompletionDecl
 	// resolver is the name-resolution tier's behind endpoints, nil for none, by
 	// which the Probability metadata of a behavior's body is read.
 	resolver *resolve.Resolver
@@ -108,23 +41,55 @@ type StateGraph struct {
 	// Exprs is the table the graph's ExprIDs index, shared with the flows of its behaviors.
 	Exprs *ExprTable
 
-	// States in the machine (flat list, includes nested)
-	States []*ast.StateNode
+	// draft is the machine's draft while lowering builds it, nil once it is sealed.
+	draft *machineDraft
 
-	// ID is each state's graph-local id, dense from 1 in the order of States.
-	ID map[*ast.StateNode]program.StateID
+	// machine is the graph-only root state for the machine's own entry, do and exit
+	// behaviors, nil for a machine with none; its id is machineID.
+	machine *ast.StateNode
+
+	// states, regions and pseudos are what the machine records of each state, region
+	// and pseudostate, by id; index 0 is unused. terminates are its terminate actions
+	// in declaration order.
+	states     []machineState
+	regions    []machineRegion
+	pseudos    []machinePseudo
+	terminates []machineTerminate
+
+	// idOf, regionIDOf and pseudoIDOf are the id of each declaration the graph numbers.
+	idOf       map[*ast.StateNode]program.StateID
+	regionIDOf map[*ast.StateRegion]program.RegionID
+	pseudoIDOf map[*ast.PseudostateNode]program.PseudoID
+
+	// stateOrder are the declared states, nested ones included, in declaration order;
+	// pseudoOrder the pseudostates; compositeOrder the states owning regions; topRegions
+	// the machine's own orthogonal regions, whose order is the order they are entered
+	// and exited in.
+	stateOrder     []program.StateID
+	pseudoOrder    []program.PseudoID
+	compositeOrder []program.StateID
+	topRegions     []program.RegionID
+
+	// initial is the state a machine without top-level regions starts in, 0 for none.
+	initial program.StateID
+
+	// bodyEntries are the transitions out of the entry action of the machine's own body,
+	// and machineRTC its effective run-to-completion configuration.
+	bodyEntries []*EntryTransition
+	machineRTC  RunToCompletion
+
+	// vertexRefs: the declaration an endpoint resolves to → the vertex standing for it.
+	vertexRefs map[ast.Node]program.VertexRef
+
+	// features: a state's entry, do or exit action usage → the directed parameters it
+	// declares. A behavior has no id, so its declaration stays the key.
+	features map[ast.Node][]Feature
 
 	// Origins is each state's origin by id; Origins[0] is unused.
 	Origins []program.Origin
 
-	// RegionID is each region's id, the machine's own regions first, then each
-	// state's in state order; RegionOrigins is its origin by id.
-	RegionID      map[*ast.StateRegion]program.RegionID
+	// RegionOrigins and PseudoOrigins are each region's and pseudostate's origin by id.
 	RegionOrigins []program.Origin
-
-	// PseudoID is each pseudostate's id in the order of Pseudostates;
-	// PseudoOrigins is its origin by id.
-	PseudoID      map[*ast.PseudostateNode]program.PseudoID
 	PseudoOrigins []program.Origin
 
 	// TransID is each transition's id, those leaving each state in state order,
@@ -134,38 +99,6 @@ type StateGraph struct {
 
 	// Provenance maps the ids back to the records they were lowered from.
 	Provenance Provenance
-
-	// Pseudostates of the machine in declaration order. Not keyed by name:
-	// sibling regions may declare same-named pseudostates.
-	Pseudostates []*ast.PseudostateNode
-
-	// PseudostateOwner: pseudostate -> the composite state that declares it,
-	// absent for one declared directly in the machine. A history pseudostate
-	// restores the configuration of its owner, so the owner must survive lowering.
-	PseudostateOwner map[*ast.PseudostateNode]*ast.StateNode
-	// PseudostateRegion is the region its outgoing route segments run within, if any.
-	PseudostateRegion map[*ast.PseudostateNode]*ast.StateRegion
-
-	// Terminates are the machine's terminate action usages (`action stop terminate;`)
-	// in declaration order: a transition ending at one ends the machine's performance.
-	Terminates []*ast.Usage
-
-	// TerminateOwner: terminate action usage -> the composite state that declares
-	// it, absent for one declared directly in the machine.
-	TerminateOwner map[*ast.Usage]*ast.StateNode
-
-	// TerminateBehaviors: terminate action usage naming an occurrence (`action
-	// halt terminate worker;`) -> the behavior a transition ending at the usage
-	// performs in place of ending the machine: the usage's body, then the terminate.
-	TerminateBehaviors map[*ast.Usage]StateBehavior
-
-	// TerminateCompletion: terminate action usage naming an occurrence -> the
-	// completion vertex of the body declaring it, which a transition ending at
-	// the usage enters once its behavior has run, as one to `done` does.
-	TerminateCompletion map[*ast.Usage]*ast.StateNode
-
-	// Transitions: source node (StateNode or PseudostateNode) → list of transitions
-	Transitions map[ast.Node][]*Transition
 
 	// transitionFootprints: transition out of a state → what firing it may touch;
 	// behaviorFootprints: entry, do or exit behavior (its Node) → what running it
@@ -181,112 +114,22 @@ type StateGraph struct {
 	transitionSteps map[*Transition]TransitionStep
 	stepsOnce       sync.Once
 
-	// CompositeStates: state → regions
-	CompositeStates map[*ast.StateNode][]*ast.StateRegion
-
-	// CompositeStateOrder preserves declaration order for deterministic runtime
-	// selection of an active composite owner.
-	CompositeStateOrder []*ast.StateNode
-
-	// RegionInitials: region → initial state, nil when default entry leaves it inactive.
-	RegionInitials map[*ast.StateRegion]*ast.StateNode
-
-	// ParentState: child → parent
-	ParentState map[*ast.StateNode]*ast.StateNode
-
-	// RegionOwner: region → owning composite state
-	RegionOwner map[*ast.StateRegion]*ast.StateNode
-
-	// TopRegions are the machine's own orthogonal regions, in declaration order.
-	// The order is observable: it is the order regions are entered and exited in.
-	TopRegions []*ast.StateRegion
-
-	// RegionOf: state → the region that declares it (fork/join need the region a
-	// target belongs to)
-	RegionOf map[*ast.StateNode]*ast.StateRegion
-
-	// InitialState (required for simple machines, nil for multi-region)
-	Initial *ast.StateNode
-
-	// designatedInitials are the states a transition out of the body's entry
-	// action names as the state the machine starts in. It is graph-local: the
-	// parsed AST it is derived from stays as written.
-	designatedInitials map[*ast.StateNode]bool
-
-	// EntryTransitions: the body a transition out of the entry action is written
-	// in (a state, a region, nil for the machine's own body) → those transitions in
-	// declaration order; the first whose guard holds names the state it starts in.
-	EntryTransitions map[ast.Node][]*EntryTransition
-
-	// ForkPlans: fork → where its branches lead, checked when the graph is built.
-	ForkPlans map[*ast.PseudostateNode]*ForkPlan
-
-	// ForkEntered: region → the forks whose branches enter it, in declaration order.
-	ForkEntered map[*ast.StateRegion][]*ast.PseudostateNode
-
-	// JoinPlans: join → where its segments come from, checked when the graph is built.
-	JoinPlans map[*ast.PseudostateNode]*JoinPlan
-
 	// Connections are the connectors declared in the state machine body, which
 	// is how a `send ... via <port>` in an entry/do/exit/effect action finds the
 	// ports it reaches.
 	Connections []Connection
 
-	// StateAttributes: state → the attributes it owns, its own and those it
-	// inherits from the definition typing it. Each state owns its values, so two
-	// usages of one definition hold two sets of them.
-	StateAttributes map[*ast.StateNode][]Attribute
-
-	// instanceOf: state → the materialization of the content it inherits, which
-	// the transition pass lowers in the same context the vertices were collected in.
-	instanceOf map[*ast.StateNode]*stateInstance
-
-	// cur is the materialization being collected, nil for the machine's own body.
-	cur *stateInstance
-
-	// materializing are the state definitions whose content is being materialized,
-	// which is what makes a definition reaching itself a reportable error rather
-	// than an unbounded expansion.
-	materializing map[ast.Node]bool
-
-	// copying counts the inherited members whose content is being added, so a
-	// vertex a state usage's body declares inside one is copied, not shared.
-	copying int
-
 	// inherited are the declarations content was materialized from, each once,
 	// in the order they were first reached.
 	inherited []Inherited
-
-	// scopeOf: state → the scope its declaration was written in, recorded where
-	// the content came from a definition's body rather than the usage's.
-	scopeOf map[*ast.StateNode]*symbols.Scope
-
-	// regionScopeOf: region → the scope its declaration was written in, for a
-	// region a usage inherits.
-	regionScopeOf map[*ast.StateRegion]*symbols.Scope
 
 	// declaredIn: region, pseudostate or transition declaration → the scope of
 	// the body it was written in, which says which document declares it.
 	declaredIn map[ast.Node]*symbols.Scope
 
-	// copiedFrom: the copy of a pseudostate or terminate action a state usage
-	// inherits → the declaration it was copied from, which endpoints resolve to.
-	copiedFrom map[ast.Node]ast.Node
-
-	// behaviorScope: entry, do or exit action → the scope it was declared in,
-	// recorded where a state runs a behavior another body declares.
-	behaviorScope map[ast.Node]*symbols.Scope
-
 	// attributeScope: attribute declaration → the scope its default value
 	// resolves in.
 	attributeScope map[ast.Node]*symbols.Scope
-
-	// bodyOf: state → the members its content came from, inherited then its own.
-	bodyOf map[*ast.StateNode][]inheritedMember
-
-	// parallelState: state → whether its direct substates are orthogonal regions,
-	// which the definition typing it may say as much as its own declaration.
-	parallelState map[*ast.StateNode]bool
 }
 
 // Transition represents a state transition (lowered from TransitionEdge or TransitionMember).
@@ -353,7 +196,7 @@ func (g *StateGraph) declaringState(owner ast.Node) *ast.StateNode {
 	case *ast.StateNode:
 		return o
 	case *ast.StateRegion:
-		return g.RegionOwner[o]
+		return g.regionOwner(o)
 	default:
 		return g.findStateDecl(o)
 	}
@@ -407,7 +250,7 @@ func ToStateGraphWithEndpoints(stateMachineDecl ast.Node, scope *symbols.Scope, 
 		parallelMachine = parallelMachine || stateMachineIsParallel(owner)
 	}
 	graph.MachineParallel = parallelMachine
-	graph.Machine = graph.machineState(stateMachineDecl, inherited, members, scope)
+	graph.draft.Machine = graph.machineState(stateMachineDecl, inherited, members, scope)
 
 	for _, group := range groupMembers(body) {
 		if err := collectVertices(graph, group.nodes, group.scope, group.owner, parallelMachine); err != nil {
@@ -416,14 +259,14 @@ func ToStateGraphWithEndpoints(stateMachineDecl ast.Node, scope *symbols.Scope, 
 	}
 
 	graph.collectRegions(body)
-	for _, pseudo := range graph.Pseudostates {
-		if graph.PseudostateRegion[pseudo] == nil {
-			if owner := graph.PseudostateOwner[pseudo]; owner != nil {
-				region := graph.RegionOf[owner]
+	for _, pseudo := range graph.pseudoDecls() {
+		if graph.pseudoRegion(pseudo) == nil {
+			if owner := graph.pseudoOwner(pseudo); owner != nil {
+				region := graph.regionOf(owner)
 				if region == nil {
-					region = graph.HiddenRegionOf[owner]
+					region = graph.hiddenRegionOf(owner)
 				}
-				graph.PseudostateRegion[pseudo] = region
+				graph.draft.PseudostateRegion[pseudo] = region
 			}
 		}
 	}
@@ -450,8 +293,8 @@ func ToStateGraphWithEndpoints(stateMachineDecl ast.Node, scope *symbols.Scope, 
 
 	// A machine without top-level regions starts where its own body's entry
 	// transition says; a missing one is the executor's to report at initialize().
-	if len(graph.TopRegions) == 0 {
-		graph.Initial = graph.UnconditionalStart(nil)
+	if len(graph.topRegionDecls()) == 0 {
+		graph.draft.Initial = graph.UnconditionalStart(nil)
 	}
 
 	graph.ownTransitionEffects()
@@ -461,6 +304,7 @@ func ToStateGraphWithEndpoints(stateMachineDecl ast.Node, scope *symbols.Scope, 
 	}
 
 	graph.assignIDs()
+	graph.seal()
 	return graph, nil
 }
 
@@ -469,10 +313,10 @@ func ToStateGraphWithEndpoints(stateMachineDecl ast.Node, scope *symbols.Scope, 
 func (g *StateGraph) collectRegions(body []inheritedMember) {
 	for _, member := range body {
 		if region, ok := unwrapMembership(member.node).(*ast.StateRegion); ok {
-			g.TopRegions = append(g.TopRegions, region)
+			g.draft.TopRegions = append(g.draft.TopRegions, region)
 		}
 	}
-	for _, state := range g.States {
+	for _, state := range g.stateDecls() {
 		if len(state.Regions) > 0 {
 			g.recordCompositeState(state)
 		}
@@ -482,17 +326,17 @@ func (g *StateGraph) collectRegions(body []inheritedMember) {
 // recordRegionInitials records where every region starts, refusing only a
 // top-level region without an entry transition.
 func (g *StateGraph) recordRegionInitials() error {
-	for _, region := range g.TopRegions {
-		g.RegionInitials[region] = g.UnconditionalStart(region)
-		if len(g.EntryTransitions[region]) == 0 && !g.stateless(region) {
+	for _, region := range g.topRegionDecls() {
+		g.draft.RegionInitials[region] = g.UnconditionalStart(region)
+		if len(g.entriesIn(region)) == 0 && !g.stateless(region) {
 			return g.noInitialState(region, fmt.Sprintf("top-level region %s", region.Name))
 		}
 	}
-	for _, state := range g.CompositeStateOrder {
-		for _, region := range g.CompositeStates[state] {
-			g.RegionInitials[region] = g.UnconditionalStart(region)
-			if len(g.EntryTransitions[region]) == 0 && !g.stateless(region) {
-				if wrapper := g.RegionState[region]; wrapper != nil && g.parallelState[wrapper] {
+	for _, state := range g.compositeDecls() {
+		for _, region := range g.regionsAt(state) {
+			g.draft.RegionInitials[region] = g.UnconditionalStart(region)
+			if len(g.entriesIn(region)) == 0 && !g.stateless(region) {
+				if wrapper := g.regionState(region); wrapper != nil && g.draft.parallelState[wrapper] {
 					return g.noInitialState(region, "")
 				}
 			}
@@ -504,7 +348,7 @@ func (g *StateGraph) recordRegionInitials() error {
 // noInitialState is the error for a region nothing starts; a declared region
 // is told how to write its entry, an implied one is named as described.
 func (g *StateGraph) noInitialState(region *ast.StateRegion, described string) error {
-	if g.regionDecl[region] != nil {
+	if g.draft.regionDecl[region] != nil {
 		return fmt.Errorf("region %s has no initial state; write `entry; then <state>;` inside the region", region.Name)
 	}
 	return fmt.Errorf("%s has no initial state", described)
@@ -515,7 +359,7 @@ func (g *StateGraph) noInitialState(region *ast.StateRegion, described string) e
 // declaring the pseudostate it leaves, and for an entry transition the state
 // whose body it starts.
 func (g *StateGraph) ownTransitionEffects() {
-	for owner, entries := range g.EntryTransitions {
+	for owner, entries := range g.draft.EntryTransitions {
 		state := g.entryState(owner)
 		if state == nil {
 			continue
@@ -526,13 +370,13 @@ func (g *StateGraph) ownTransitionEffects() {
 			}
 		}
 	}
-	for source, transitions := range g.Transitions {
+	for source, transitions := range g.draft.Transitions {
 		var state *ast.StateNode
 		switch s := source.(type) {
 		case *ast.StateNode:
 			state = s
 		case *ast.PseudostateNode:
-			state = g.PseudostateOwner[s]
+			state = g.pseudoOwner(s)
 		}
 		if state == nil {
 			continue
@@ -673,7 +517,7 @@ func (g *StateGraph) lowerBehaviorsFor(state *ast.StateNode, actions []ast.Node,
 			continue
 		}
 		declared := scope
-		if inherited := g.behaviorScope[actual]; inherited != nil {
+		if inherited := g.draft.behaviorScope[actual]; inherited != nil {
 			declared = inherited
 		}
 		behavior := lowerStateBehavior(actual, nil, declared, g.resolver, g.Exprs)
@@ -692,9 +536,9 @@ func stateNodeFromUsage(graph *StateGraph, usage *ast.Usage, scope *symbols.Scop
 	name, _ := ast.EffectiveName(usage)
 	state := &ast.StateNode{Name: name}
 	state.NodeSpan = usage.NodeSpan
-	graph.declOf[state] = usage
+	graph.draft.declOf[state] = usage
 	bodyScope := childScope(scope, usage)
-	graph.scopeOf[state] = bodyScope
+	graph.draft.scopeOf[state] = bodyScope
 
 	inherited, owners, err := graph.inheritedContent(usage, scope)
 	if err != nil {
@@ -704,7 +548,7 @@ func stateNodeFromUsage(graph *StateGraph, usage *ast.Usage, scope *symbols.Scop
 	for _, owner := range owners {
 		parallel = parallel || stateMachineIsParallel(owner)
 	}
-	graph.Parallel[state] = parallel
+	graph.draft.Parallel[state] = parallel
 
 	body := append(append([]inheritedMember{}, inherited...), ownMembers(usage.Members, bodyScope)...)
 	graph.recordRunToCompletion(state, body, "the state "+name)
@@ -712,11 +556,11 @@ func stateNodeFromUsage(graph *StateGraph, usage *ast.Usage, scope *symbols.Scop
 	base := &stateContent{node: &ast.StateNode{Name: name}}
 	if len(inherited) > 0 {
 		for _, owner := range owners {
-			graph.materializing[owner] = true
+			graph.draft.materializing[owner] = true
 		}
 		err := graph.addMembers(base, inherited, parallel)
 		for _, owner := range owners {
-			graph.materializing[owner] = false
+			graph.draft.materializing[owner] = false
 		}
 		if err != nil {
 			return nil, err
@@ -730,10 +574,10 @@ func stateNodeFromUsage(graph *StateGraph, usage *ast.Usage, scope *symbols.Scop
 
 	replaced := redeclare(state, base.node, own.node)
 	if attrs := graph.keptAttributes(base.attrs, own.attrs); len(attrs) > 0 {
-		graph.StateAttributes[state] = attrs
+		graph.draft.StateAttributes[state] = attrs
 	}
-	graph.bodyOf[state] = body
-	graph.parallelState[state] = parallel
+	graph.draft.bodyOf[state] = body
+	graph.draft.parallelState[state] = parallel
 	if len(inherited) > 0 {
 		graph.newInstance(state, inherited, owners, replaced)
 	}
@@ -744,53 +588,11 @@ func stateNodeFromUsage(graph *StateGraph, usage *ast.Usage, scope *symbols.Scop
 // whose endpoints resolve through endpoints.
 func newStateGraph(scope *symbols.Scope, endpoints EndpointResolver) *StateGraph {
 	return &StateGraph{
-		Scope:                scope,
-		RunToCompletion:      make(map[*ast.StateNode]RunToCompletion),
-		runToCompletionDecls: make(map[*ast.StateNode]map[string]runToCompletionDecl),
-		vertexOf:             make(map[ast.Node]ast.Node),
-		stateByDecl:          make(map[ast.Node]*ast.StateNode),
-		completing:           make(map[*ast.StateNode]bool),
-		StateAttributes:      make(map[*ast.StateNode][]Attribute),
-		instanceOf:           make(map[*ast.StateNode]*stateInstance),
-		materializing:        make(map[ast.Node]bool),
-		scopeOf:              make(map[*ast.StateNode]*symbols.Scope),
-		regionScopeOf:        make(map[*ast.StateRegion]*symbols.Scope),
-		declaredIn:           make(map[ast.Node]*symbols.Scope),
-		copiedFrom:           make(map[ast.Node]ast.Node),
-		behaviorScope:        make(map[ast.Node]*symbols.Scope),
-		attributeScope:       make(map[ast.Node]*symbols.Scope),
-		bodyOf:               make(map[*ast.StateNode][]inheritedMember),
-		parallelState:        make(map[*ast.StateNode]bool),
-		completionOf:         make(map[ast.Node]*ast.StateNode),
-		endpoints:            endpoints,
-		StateScopes:          make(map[*ast.StateNode]*symbols.Scope),
-		Behaviors:            make(map[*ast.StateNode]*StateBehaviors),
-		Parallel:             make(map[*ast.StateNode]bool),
-		HiddenStates:         make(map[*ast.StateNode]bool),
-		HiddenRegionOf:       make(map[*ast.StateNode]*ast.StateRegion),
-		RegionState:          make(map[*ast.StateRegion]*ast.StateNode),
-		declOf:               make(map[*ast.StateNode]ast.Node),
-		States:               make([]*ast.StateNode, 0),
-		Pseudostates:         make([]*ast.PseudostateNode, 0),
-		PseudostateOwner:     make(map[*ast.PseudostateNode]*ast.StateNode),
-		PseudostateRegion:    make(map[*ast.PseudostateNode]*ast.StateRegion),
-		TerminateOwner:       make(map[*ast.Usage]*ast.StateNode),
-		TerminateBehaviors:   make(map[*ast.Usage]StateBehavior),
-		TerminateCompletion:  make(map[*ast.Usage]*ast.StateNode),
-		Transitions:          make(map[ast.Node][]*Transition),
-		CompositeStates:      make(map[*ast.StateNode][]*ast.StateRegion),
-		CompositeStateOrder:  make([]*ast.StateNode, 0),
-		RegionInitials:       make(map[*ast.StateRegion]*ast.StateNode),
-		ParentState:          make(map[*ast.StateNode]*ast.StateNode),
-		RegionOwner:          make(map[*ast.StateRegion]*ast.StateNode),
-		RegionOf:             make(map[*ast.StateNode]*ast.StateRegion),
-		regionDecl:           make(map[*ast.StateRegion]ast.Node),
-
-		designatedInitials: make(map[*ast.StateNode]bool),
-		EntryTransitions:   make(map[ast.Node][]*EntryTransition),
-		ForkPlans:          make(map[*ast.PseudostateNode]*ForkPlan),
-		ForkEntered:        make(map[*ast.StateRegion][]*ast.PseudostateNode),
-		JoinPlans:          make(map[*ast.PseudostateNode]*JoinPlan),
+		Scope:          scope,
+		endpoints:      endpoints,
+		declaredIn:     make(map[ast.Node]*symbols.Scope),
+		attributeScope: make(map[ast.Node]*symbols.Scope),
+		draft:          newMachineDraft(),
 	}
 }
 
@@ -810,7 +612,13 @@ func (g *StateGraph) Inherited() []Inherited {
 // DeclOf is the declaration state was lowered from: the node the scope tree
 // is keyed by, or the state itself when it was written as one.
 func (g *StateGraph) DeclOf(state *ast.StateNode) ast.Node {
-	if decl, ok := g.declOf[state]; ok {
+	if g.draft != nil {
+		if decl, ok := g.draft.declOf[state]; ok {
+			return decl
+		}
+		return state
+	}
+	if decl := g.state(g.StateIDOf(state)).decl; decl != nil {
 		return decl
 	}
 	return state
@@ -822,21 +630,18 @@ func (g *StateGraph) StateSymbol(state *ast.StateNode) *symbols.Symbol {
 	if g == nil || state == nil {
 		return nil
 	}
-	id, visible := g.ID[state]
+	id, visible := g.idOf[state]
 	if visible && g.Provenance.State(id) == nil {
 		return nil
 	}
 	decl := g.DeclOf(state)
 	if !visible {
 		// A graph-only owner is declared by the substate its region was built from.
-		for region, owner := range g.RegionState {
-			if owner == state {
-				decl = g.RegionDeclOf(region)
-				break
-			}
+		if region := g.regionStoodFor(state); region != nil {
+			decl = g.RegionDeclOf(region)
 		}
 	}
-	scope := g.StateScopes[state]
+	scope := g.stateScopeAt(state)
 	if scope == nil {
 		if declared := g.declaredIn[decl]; declared != nil {
 			scope = declared
@@ -862,8 +667,8 @@ func (g *StateGraph) DeclaredStates() []*ast.StateNode {
 	if g == nil {
 		return nil
 	}
-	out := make([]*ast.StateNode, 0, len(g.States)+len(g.RegionState))
-	seen := make(map[*ast.StateNode]bool, len(g.States)+len(g.RegionState))
+	out := make([]*ast.StateNode, 0, len(g.stateDecls()))
+	seen := make(map[*ast.StateNode]bool, len(g.stateDecls()))
 	add := func(state *ast.StateNode) {
 		if state == nil || seen[state] || g.StateSymbol(state) == nil {
 			return
@@ -871,15 +676,15 @@ func (g *StateGraph) DeclaredStates() []*ast.StateNode {
 		seen[state] = true
 		out = append(out, state)
 	}
-	for _, state := range g.States {
+	for _, state := range g.stateDecls() {
 		add(state)
 	}
-	for _, region := range g.TopRegions {
-		add(g.RegionState[region])
+	for _, region := range g.topRegionDecls() {
+		add(g.regionState(region))
 	}
 	for i := 0; i < len(out); i++ {
-		for _, region := range g.CompositeStates[out[i]] {
-			add(g.RegionState[region])
+		for _, region := range g.regionsAt(out[i]) {
+			add(g.regionState(region))
 		}
 	}
 	return out
@@ -888,7 +693,11 @@ func (g *StateGraph) DeclaredStates() []*ast.StateNode {
 // RegionDeclOf is the declaration region was built from: the direct substate of a
 // parallel state or machine that supplies its body, else the region itself.
 func (g *StateGraph) RegionDeclOf(region *ast.StateRegion) ast.Node {
-	if decl := g.regionDecl[region]; decl != nil {
+	decl := g.region(g.RegionIDOf(region)).decl
+	if g.draft != nil {
+		decl = g.draft.regionDecl[region]
+	}
+	if decl != nil {
 		return decl
 	}
 	return region
@@ -897,7 +706,13 @@ func (g *StateGraph) RegionDeclOf(region *ast.StateRegion) ast.Node {
 // Completes reports whether entering state completes the region it belongs to:
 // it is the `done` end shot of the state or machine whose body names it.
 func (g *StateGraph) Completes(state *ast.StateNode) bool {
-	return state != nil && g.completing[state]
+	if state == nil {
+		return false
+	}
+	if g.draft != nil {
+		return g.draft.completing[state]
+	}
+	return g.state(g.StateIDOf(state)).completing
 }
 
 // completion is the `done` vertex of the body owner owns, synthesized on first
@@ -910,23 +725,23 @@ func (g *StateGraph) completion(owner ast.Node, scope *symbols.Scope, span sourc
 	vertex := &ast.StateNode{NodeBase: ast.NodeBase{NodeSpan: span}, Name: ast.DoneFeature}
 	switch o := owner.(type) {
 	case *ast.StateRegion:
-		g.RegionOf[vertex] = o
-		if parent := g.RegionOwner[o]; parent != nil {
-			g.ParentState[vertex] = parent
+		g.draft.RegionOf[vertex] = o
+		if parent := g.regionOwner(o); parent != nil {
+			g.draft.ParentState[vertex] = parent
 		}
 	default:
 		if parent := g.findStateDecl(owner); parent != nil {
-			g.ParentState[vertex] = parent
-			if region := g.HiddenRegionOf[parent]; region != nil {
-				g.RegionOf[vertex] = region
+			g.draft.ParentState[vertex] = parent
+			if region := g.hiddenRegionOf(parent); region != nil {
+				g.draft.RegionOf[vertex] = region
 			}
 		}
 	}
-	g.States = append(g.States, vertex)
+	g.draft.States = append(g.draft.States, vertex)
 	g.addVertex(vertex)
-	g.StateScopes[vertex] = scope
-	g.Behaviors[vertex] = &StateBehaviors{}
-	g.completing[vertex] = true
+	g.draft.StateScopes[vertex] = scope
+	g.draft.Behaviors[vertex] = &StateBehaviors{}
+	g.draft.completing[vertex] = true
 	g.putCompletion(owner, vertex)
 	return vertex
 }
@@ -1016,14 +831,20 @@ func (g *StateGraph) succeedingVertex(scope *symbols.Scope, target, owner ast.No
 // IsInitial reports whether the machine may start in state: some entry transition
 // of its body names it. Whether it starts there unconditionally is UnconditionalStart's.
 func (g *StateGraph) IsInitial(state *ast.StateNode) bool {
-	return state != nil && g.designatedInitials[state]
+	if state == nil {
+		return false
+	}
+	if g.draft != nil {
+		return g.draft.designatedInitials[state]
+	}
+	return g.state(g.StateIDOf(state)).initial
 }
 
 // designateInitial records state as one the machine may start in.
 func (g *StateGraph) designateInitial(target ast.Node) {
 	switch node := target.(type) {
 	case *ast.StateNode:
-		g.designatedInitials[node] = true
+		g.draft.designatedInitials[node] = true
 	case *ast.PseudostateNode:
 		g.designateRouteInitials(node, make(map[*ast.PseudostateNode]bool))
 	}
@@ -1034,10 +855,10 @@ func (g *StateGraph) designateRouteInitials(pseudo *ast.PseudostateNode, seen ma
 		return
 	}
 	seen[pseudo] = true
-	for _, transition := range g.Transitions[pseudo] {
+	for _, transition := range g.transitionsFrom(pseudo) {
 		switch target := transition.Target.(type) {
 		case *ast.StateNode:
-			g.designatedInitials[target] = true
+			g.draft.designatedInitials[target] = true
 		case *ast.PseudostateNode:
 			if target.Kind == ast.PseudostateJunction || target.Kind == ast.PseudostateChoice {
 				g.designateRouteInitials(target, seen)
@@ -1065,7 +886,7 @@ func collectVertices(graph *StateGraph, members []ast.Node, scope *symbols.Scope
 		if err != nil {
 			return err
 		}
-		graph.TopRegions = append(graph.TopRegions, regions...)
+		graph.draft.TopRegions = append(graph.draft.TopRegions, regions...)
 	}
 	for _, member := range members {
 		actual := unwrapMembership(member)
@@ -1107,7 +928,7 @@ func collectVertices(graph *StateGraph, members []ast.Node, scope *symbols.Scope
 			// `state <name>;`, which declares a state with no body.
 			stateNode := &ast.StateNode{Name: n.Name}
 			stateNode.NodeSpan = n.NodeSpan
-			graph.declOf[stateNode] = n
+			graph.draft.declOf[stateNode] = n
 			if err := collectStates(graph, stateNode, nil, graph.stateScope(scope, stateNode)); err != nil {
 				return err
 			}
@@ -1127,18 +948,18 @@ func collectVertices(graph *StateGraph, members []ast.Node, scope *symbols.Scope
 // scope is the scope the state's own body was declared in, from which the scope
 // of each of its substates and regions is derived.
 func collectStates(graph *StateGraph, state, parent *ast.StateNode, scope *symbols.Scope) error {
-	graph.States = append(graph.States, state)
+	graph.draft.States = append(graph.draft.States, state)
 	graph.addVertex(state)
 	graph.recordDecl(state)
-	graph.StateScopes[state] = scope
-	graph.Behaviors[state] = graph.lowerStateBehaviors(state, scope)
+	graph.draft.StateScopes[state] = scope
+	graph.draft.Behaviors[state] = graph.lowerStateBehaviors(state, scope)
 	if parent != nil {
-		graph.ParentState[state] = parent
+		graph.draft.ParentState[state] = parent
 	}
 	// The content a state inherits is this usage's own: it is collected inside the
 	// state's materialization, so a second usage of the same definition collects a
 	// second set of vertices rather than sharing these.
-	if inst := graph.instanceOf[state]; inst != nil {
+	if inst := graph.draft.instanceOf[state]; inst != nil {
 		graph.push(inst)
 		defer graph.pop()
 	}
@@ -1148,14 +969,14 @@ func collectStates(graph *StateGraph, state, parent *ast.StateNode, scope *symbo
 // collectGraphOnlyState records a synthesized state's behavior and hierarchy
 // without exposing the region owner as a user-visible graph vertex.
 func collectGraphOnlyState(graph *StateGraph, state, parent *ast.StateNode, scope *symbols.Scope) error {
-	graph.HiddenStates[state] = true
+	graph.draft.HiddenStates[state] = true
 	graph.recordDecl(state)
-	graph.StateScopes[state] = scope
-	graph.Behaviors[state] = graph.lowerStateBehaviors(state, scope)
+	graph.draft.StateScopes[state] = scope
+	graph.draft.Behaviors[state] = graph.lowerStateBehaviors(state, scope)
 	if parent != nil {
-		graph.ParentState[state] = parent
+		graph.draft.ParentState[state] = parent
 	}
-	if inst := graph.instanceOf[state]; inst != nil {
+	if inst := graph.draft.instanceOf[state]; inst != nil {
 		graph.push(inst)
 		defer graph.pop()
 	}
@@ -1163,8 +984,8 @@ func collectGraphOnlyState(graph *StateGraph, state, parent *ast.StateNode, scop
 }
 
 func collectStateContents(graph *StateGraph, state *ast.StateNode, scope *symbols.Scope) error {
-	if graph.parallelState[state] {
-		regions, err := graph.parallelRegions(graph.bodyOf[state], state)
+	if graph.draft.parallelState[state] {
+		regions, err := graph.parallelRegions(graph.draft.bodyOf[state], state)
 		if err != nil {
 			return err
 		}
@@ -1186,7 +1007,7 @@ func collectStateContents(graph *StateGraph, state *ast.StateNode, scope *symbol
 			// ownership is what a history pseudostate restores from, and without it
 			// a nested pseudostate is not part of the graph at all.
 			graph.addPseudostate(child, scope)
-			graph.PseudostateOwner[child] = state
+			graph.draft.PseudostateOwner[child] = state
 		case *ast.Usage:
 			if IsTerminateUsage(child) {
 				graph.addTerminate(child, scope, state, state)
@@ -1196,7 +1017,7 @@ func collectStateContents(graph *StateGraph, state *ast.StateNode, scope *symbol
 
 	// Collect states in orthogonal regions
 	for _, region := range state.Regions {
-		if graph.regionDecl[region] != nil {
+		if graph.draft.regionDecl[region] != nil {
 			continue
 		}
 		if err := collectRegionStates(graph, region, state, graph.regionScope(scope, region)); err != nil {
@@ -1209,12 +1030,12 @@ func collectStateContents(graph *StateGraph, state *ast.StateNode, scope *symbol
 // recordCompositeState registers a state's regions while retaining their
 // declaration order for deterministic consumers.
 func (g *StateGraph) recordCompositeState(state *ast.StateNode) {
-	if _, exists := g.CompositeStates[state]; !exists {
-		g.CompositeStateOrder = append(g.CompositeStateOrder, state)
+	if _, exists := g.draft.CompositeStates[state]; !exists {
+		g.draft.CompositeStateOrder = append(g.draft.CompositeStateOrder, state)
 	}
-	g.CompositeStates[state] = state.Regions
+	g.draft.CompositeStates[state] = state.Regions
 	for _, region := range state.Regions {
-		g.RegionOwner[region] = state
+		g.draft.RegionOwner[region] = state
 	}
 }
 
@@ -1222,7 +1043,7 @@ func (g *StateGraph) recordCompositeState(state *ast.StateNode) {
 // (behaviors and transitions are not states): such a region
 // starts in, and stays in, that state, so it needs no initial.
 func (g *StateGraph) stateless(region *ast.StateRegion) bool {
-	if g.RegionState[region] == nil {
+	if g.regionState(region) == nil {
 		return false
 	}
 	scope := g.declaredIn[region]
@@ -1246,11 +1067,11 @@ func (g *StateGraph) stateless(region *ast.StateRegion) bool {
 // the body that declares it. A state lowering synthesized from a usage or a bare
 // substate declaration is keyed in the scope tree by that declaration.
 func (g *StateGraph) stateScope(parent *symbols.Scope, state *ast.StateNode) *symbols.Scope {
-	if scope := g.scopeOf[state]; scope != nil {
+	if scope := g.draft.scopeOf[state]; scope != nil {
 		return scope
 	}
 	decl := ast.Node(state)
-	if origin, ok := g.declOf[state]; ok {
+	if origin, ok := g.draft.declOf[state]; ok {
 		decl = origin
 	}
 	return childScope(parent, decl)
@@ -1274,15 +1095,15 @@ func collectRegionStates(graph *StateGraph, region *ast.StateRegion, parent *ast
 		case *ast.SubstateMember:
 			state = &ast.StateNode{Name: n.Name}
 			state.NodeSpan = n.NodeSpan
-			graph.declOf[state] = n
+			graph.draft.declOf[state] = n
 		case *ast.Usage:
 			if kind, annotated := graph.pseudostateKindOf(n, scope); annotated {
 				ps := pseudostateFromUsage(n, kind)
 				graph.copyInherited(ps, n, scope)
 				graph.addPseudostate(ps, scope)
-				graph.PseudostateRegion[ps] = region
+				graph.draft.PseudostateRegion[ps] = region
 				if parent != nil {
-					graph.PseudostateOwner[ps] = parent
+					graph.draft.PseudostateOwner[ps] = parent
 				}
 				continue
 			}
@@ -1299,9 +1120,9 @@ func collectRegionStates(graph *StateGraph, region *ast.StateRegion, parent *ast
 			state = built
 		case *ast.PseudostateNode:
 			graph.addPseudostate(n, scope)
-			graph.PseudostateRegion[n] = region
+			graph.draft.PseudostateRegion[n] = region
 			if parent != nil {
-				graph.PseudostateOwner[n] = parent
+				graph.draft.PseudostateOwner[n] = parent
 			}
 			continue
 		default:
@@ -1311,7 +1132,7 @@ func collectRegionStates(graph *StateGraph, region *ast.StateRegion, parent *ast
 		if err := collectStates(graph, state, parent, graph.stateScope(scope, state)); err != nil {
 			return err
 		}
-		graph.RegionOf[state] = region
+		graph.draft.RegionOf[state] = region
 	}
 	return nil
 }
@@ -1399,17 +1220,17 @@ func (g *StateGraph) parallelRegions(members []inheritedMember, parent *ast.Stat
 			Name:     wrapper.Name,
 			States:   regionBody(g, wrapper, actual),
 		}
-		g.regionDecl[region] = actual
+		g.draft.regionDecl[region] = actual
 		g.recordDeclaredIn(region, member.scope)
-		g.HiddenRegionOf[wrapper] = region
-		g.RegionState[region] = wrapper
-		before := len(g.States)
+		g.draft.HiddenRegionOf[wrapper] = region
+		g.draft.RegionState[region] = wrapper
+		before := len(g.stateDecls())
 		if err := collectGraphOnlyState(g, wrapper, parent, g.stateScope(member.scope, wrapper)); err != nil {
 			return nil, err
 		}
-		for _, state := range g.States[before:] {
-			if g.ParentState[state] == wrapper {
-				g.RegionOf[state] = region
+		for _, state := range g.stateDecls()[before:] {
+			if g.parentState(state) == wrapper {
+				g.draft.RegionOf[state] = region
 			}
 		}
 		regions = append(regions, region)
@@ -1427,8 +1248,8 @@ func (g *StateGraph) machineState(decl ast.Node, inherited []inheritedMember, me
 	}
 	state := parallelMachineState(decl, members)
 	_ = redeclare(state, parallelMachineState(decl, inheritedNodes), state)
-	g.StateScopes[state] = scope
-	g.Behaviors[state] = g.lowerStateBehaviors(state, scope)
+	g.draft.StateScopes[state] = scope
+	g.draft.Behaviors[state] = g.lowerStateBehaviors(state, scope)
 	return state
 }
 
@@ -1480,7 +1301,7 @@ func parallelRegionState(graph *StateGraph, member ast.Node, scope *symbols.Scop
 			NodeBase: ast.NodeBase{NodeSpan: n.NodeSpan},
 			Name:     n.Name,
 		}
-		graph.declOf[state] = n
+		graph.draft.declOf[state] = n
 		return state, nil
 	default:
 		return &ast.StateNode{}, nil
@@ -1490,7 +1311,7 @@ func parallelRegionState(graph *StateGraph, member ast.Node, scope *symbols.Scop
 // regionBody is the body a direct substate contributes to its synthesized
 // region: what it declares itself, and what it inherits.
 func regionBody(graph *StateGraph, wrapper *ast.StateNode, member ast.Node) []ast.Node {
-	if body, ok := graph.bodyOf[wrapper]; ok {
+	if body, ok := graph.draft.bodyOf[wrapper]; ok {
 		nodes := make([]ast.Node, 0, len(body))
 		for _, m := range body {
 			nodes = append(nodes, m.node)
@@ -1528,7 +1349,7 @@ func parallelRegionBody(member ast.Node) (string, []ast.Node) {
 // regionScope uses the source substate scope for synthesized regions and the
 // region's own scope for regions written with the extension syntax.
 func (g *StateGraph) regionScope(scope *symbols.Scope, region *ast.StateRegion) *symbols.Scope {
-	if inherited := g.regionScopeOf[region]; inherited != nil {
+	if inherited := g.draft.regionScopeOf[region]; inherited != nil {
 		return inherited
 	}
 	if decl := g.RegionDeclOf(region); decl != region {
@@ -1554,7 +1375,7 @@ func (g *StateGraph) endpointVertex(scope *symbols.Scope, target ast.Node) (ast.
 // declaration it was built from, which is what an endpoint resolves to.
 func (g *StateGraph) addVertex(state *ast.StateNode) {
 	g.putVertex(state, state)
-	if decl, ok := g.declOf[state]; ok {
+	if decl, ok := g.draft.declOf[state]; ok {
 		g.putVertex(decl, state)
 	}
 }
@@ -1563,7 +1384,7 @@ func (g *StateGraph) addVertex(state *ast.StateNode) {
 // itself included, since a hand-built graph declares no separate node.
 func (g *StateGraph) recordDecl(state *ast.StateNode) {
 	g.putStateDecl(state, state)
-	if decl, ok := g.declOf[state]; ok {
+	if decl, ok := g.draft.declOf[state]; ok {
 		g.putStateDecl(decl, state)
 	}
 }
@@ -1571,7 +1392,7 @@ func (g *StateGraph) recordDecl(state *ast.StateNode) {
 // addPseudostate records a pseudostate as a vertex of the graph, declared in
 // scope unless inheritance already recorded the general's body it was written in.
 func (g *StateGraph) addPseudostate(ps *ast.PseudostateNode, scope *symbols.Scope) {
-	g.Pseudostates = append(g.Pseudostates, ps)
+	g.draft.Pseudostates = append(g.draft.Pseudostates, ps)
 	g.putCopiedVertex(ps)
 	if g.declaredIn[ps] == nil {
 		g.recordDeclaredIn(ps, scope)
@@ -1582,7 +1403,7 @@ func (g *StateGraph) addPseudostate(ps *ast.PseudostateNode, scope *symbols.Scop
 // declaration, under that declaration, so an inherited transition reaches the copy.
 func (g *StateGraph) putCopiedVertex(node ast.Node) {
 	g.putVertex(node, node)
-	if decl, ok := g.copiedFrom[node]; ok {
+	if decl, ok := g.draft.copiedFrom[node]; ok {
 		g.putVertex(decl, node)
 	}
 }
@@ -1590,7 +1411,7 @@ func (g *StateGraph) putCopiedVertex(node ast.Node) {
 // copyInherited records that copied stands for decl, a pseudostate or terminate
 // action a state usage inherits, declared in the scope of the body writing decl.
 func (g *StateGraph) copyInherited(copied, decl ast.Node, scope *symbols.Scope) {
-	g.copiedFrom[copied] = decl
+	g.draft.copiedFrom[copied] = decl
 	g.recordDeclaredIn(copied, scope)
 }
 
@@ -1606,18 +1427,18 @@ func IsTerminateUsage(node ast.Node) bool {
 // is the machine body, state or region it is written in, whose completion a
 // usage naming an occurrence hands the transition on to.
 func (g *StateGraph) addTerminate(usage *ast.Usage, scope *symbols.Scope, owner *ast.StateNode, body ast.Node) {
-	g.Terminates = append(g.Terminates, usage)
+	g.draft.Terminates = append(g.draft.Terminates, usage)
 	g.putCopiedVertex(usage)
 	if g.declaredIn[usage] == nil {
 		g.recordDeclaredIn(usage, scope)
 	}
 	if owner != nil {
-		g.TerminateOwner[usage] = owner
+		g.draft.TerminateOwner[usage] = owner
 	}
 	if TerminatedOccurrence(usage) != nil {
 		declared := g.declaredIn[usage]
-		g.TerminateBehaviors[usage] = terminateBehavior(usage, declared, owner, g.resolver, g.Exprs)
-		g.TerminateCompletion[usage] = g.completion(body, declared, usage.Span())
+		g.draft.TerminateBehaviors[usage] = terminateBehavior(usage, declared, owner, g.resolver, g.Exprs)
+		g.draft.TerminateCompletion[usage] = g.completion(body, declared, usage.Span())
 	}
 }
 
@@ -1634,7 +1455,7 @@ func (g *StateGraph) recordDeclaredIn(decl ast.Node, scope *symbols.Scope) {
 
 // addTransition records a lowered transition among those leaving its source.
 func (g *StateGraph) addTransition(trans *Transition) {
-	g.Transitions[trans.Source] = append(g.Transitions[trans.Source], trans)
+	g.draft.Transitions[trans.Source] = append(g.transitionsFrom(trans.Source), trans)
 	g.recordDeclaredIn(trans.Decl, trans.Scope)
 }
 
@@ -1644,7 +1465,7 @@ func (g *StateGraph) DocOf(decl ast.Node) string {
 	var scope *symbols.Scope
 	switch n := decl.(type) {
 	case *ast.StateNode:
-		scope = g.StateScopes[n]
+		scope = g.stateScopeAt(n)
 	case nil:
 	default:
 		scope = g.declaredIn[decl]
@@ -1734,12 +1555,7 @@ func (g *StateGraph) vertexFor(scope *symbols.Scope, target, decl ast.Node) (ast
 	if !ok {
 		return nil, false
 	}
-	inst := g.instanceOf[ownerState]
-	if inst == nil {
-		return nil, false
-	}
-	node, ok := inst.vertexOf[decl]
-	return node, ok
+	return g.inheritedVertex(ownerState, decl)
 }
 
 // UnresolvedEndpointError marks a transition or succession endpoint that names
@@ -1836,7 +1652,7 @@ func lowerTransitionMember(graph *StateGraph, member *ast.TransitionMember, body
 		vertex, ok := graph.findVertex(decl)
 		if !ok || !IsStateSource(vertex) {
 			state := graph.findStateDecl(decl)
-			return nil, &TransitionSourceError{Source: decl, Region: state != nil && graph.HiddenRegionOf[state] != nil}
+			return nil, &TransitionSourceError{Source: decl, Region: state != nil && graph.hiddenRegionOf(state) != nil}
 		}
 		source = vertex
 	} else {
@@ -2093,11 +1909,11 @@ func collectStateTransitions(graph *StateGraph, usage *ast.Usage, owner ast.Node
 	if state == nil {
 		return nil
 	}
-	if inst := graph.instanceOf[state]; inst != nil {
+	if inst := graph.draft.instanceOf[state]; inst != nil {
 		graph.push(inst)
 		defer graph.pop()
 	}
-	for _, group := range groupMembers(graph.bodyOf[state]) {
+	for _, group := range groupMembers(graph.draft.bodyOf[state]) {
 		containing := group.owner
 		if containing == nil {
 			containing = usage
@@ -2352,7 +2168,7 @@ func (g *StateGraph) entryActionSource(body transitionBody, source ast.Node) boo
 // collectStateNodeTransitions collects the transitions within a state's
 // substates and its own regions.
 func collectStateNodeTransitions(graph *StateGraph, n *ast.StateNode, body transitionBody) error {
-	stateScope := graph.StateScopes[n]
+	stateScope := graph.stateScopeAt(n)
 	if stateScope == nil {
 		stateScope = graph.stateScope(body.scope, n)
 	}
@@ -2399,11 +2215,11 @@ func (g *StateGraph) lowerBehaviorFeatures(node ast.Node, scope *symbols.Scope) 
 	if len(features) == 0 {
 		return
 	}
-	if g.Features == nil {
-		g.Features = make(map[ast.Node][]Feature)
+	if g.draft.Features == nil {
+		g.draft.Features = make(map[ast.Node][]Feature)
 	}
-	if _, recorded := g.Features[usage]; !recorded {
-		g.featureOwners = append(g.featureOwners, usage)
+	if _, recorded := g.draft.Features[usage]; !recorded {
+		g.draft.featureOwners = append(g.draft.featureOwners, usage)
 	}
-	g.Features[usage] = features
+	g.draft.Features[usage] = features
 }

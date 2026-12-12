@@ -44,6 +44,7 @@ func mustConvert(t *testing.T, srv *Service, req *pb.ConvertRequest) *pb.Convert
 // TestConvertCapabilityReported verifies a client can require conversion before
 // asking for it.
 func TestConvertCapabilityReported(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	info, err := srv.GetServerInfo(context.Background(), &pb.ServerInfoRequest{})
 	if err != nil {
@@ -57,6 +58,7 @@ func TestConvertCapabilityReported(t *testing.T) {
 // TestConvertNotationRoundTrip verifies notation written back out parses to the
 // same model and keeps its comments.
 func TestConvertNotationRoundTrip(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	resp := mustConvert(t, srv, &pb.ConvertRequest{
@@ -87,6 +89,7 @@ func TestConvertNotationRoundTrip(t *testing.T) {
 
 // TestConvertToTurtleAndBack verifies a model survives a trip through RDF.
 func TestConvertToTurtleAndBack(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	turtle := mustConvert(t, srv, &pb.ConvertRequest{
@@ -115,6 +118,7 @@ func TestConvertToTurtleAndBack(t *testing.T) {
 // mapping's status in both directions, carries it on a refusal too, and leaves
 // it off a notation conversion.
 func TestConvertMarksRDFExperimental(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	turtle := mustConvert(t, srv, &pb.ConvertRequest{
@@ -191,6 +195,7 @@ func TestConvertMarksRDFExperimental(t *testing.T) {
 // TestConvertFilePathInfersFormat verifies a path source is read by the service
 // and its extension names the input format.
 func TestConvertFilePathInfersFormat(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	path := filepath.Join(t.TempDir(), "model.sysml")
 	if err := os.WriteFile(path, []byte(convertModelSource), 0o600); err != nil {
@@ -209,6 +214,7 @@ func TestConvertFilePathInfersFormat(t *testing.T) {
 // TestConvertModelHashConvertsWhatWasParsed verifies a hash converts the source
 // the service parsed, so a file edited since the parse does not change it.
 func TestConvertModelHashConvertsWhatWasParsed(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	path := filepath.Join(t.TempDir(), "model.sysml")
 	if err := os.WriteFile(path, []byte(convertModelSource), 0o600); err != nil {
@@ -248,6 +254,7 @@ func TestConvertModelHashConvertsWhatWasParsed(t *testing.T) {
 // TestConvertUncachedModelHashIsNotFound verifies an evicted or unknown model is
 // named as such rather than converted as empty notation.
 func TestConvertUncachedModelHashIsNotFound(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	_, err := srv.Convert(context.Background(), &pb.ConvertRequest{
@@ -262,6 +269,7 @@ func TestConvertUncachedModelHashIsNotFound(t *testing.T) {
 // TestConvertInlineContentNeedsFromFormat verifies inline content, which has no
 // extension to infer from, is rejected rather than guessed at.
 func TestConvertInlineContentNeedsFromFormat(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	_, err := srv.Convert(context.Background(), &pb.ConvertRequest{
@@ -276,6 +284,7 @@ func TestConvertInlineContentNeedsFromFormat(t *testing.T) {
 // TestConvertRejectsBadArguments verifies argument faults fail the call instead
 // of being reported as a conversion that did not work.
 func TestConvertRejectsBadArguments(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	content := &pb.ConvertRequest_Content{Content: convertModelSource}
 
@@ -303,6 +312,7 @@ func TestConvertRejectsBadArguments(t *testing.T) {
 // TestConvertReportsSyntaxErrors verifies a model the parser cannot read fails
 // the conversion with its diagnostics, spans and all.
 func TestConvertReportsSyntaxErrors(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 
 	resp, err := srv.Convert(context.Background(), &pb.ConvertRequest{
@@ -329,6 +339,7 @@ func TestConvertReportsSyntaxErrors(t *testing.T) {
 // TestConvertTolerantWritesNotationAnyway verifies tolerated syntax errors are
 // reported as diagnostics alongside the output, and only for notation output.
 func TestConvertTolerantWritesNotationAnyway(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	broken := &pb.ConvertRequest_Content{Content: "package P { part def }"}
 
@@ -365,6 +376,7 @@ func TestConvertTolerantWritesNotationAnyway(t *testing.T) {
 // help every surface gives: it is migrated, by Migrate, not converted — whether
 // from_format names a v1 form or the file's extension does.
 func TestConvertRefusesSysMLv1(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	path := filepath.Join("..", "..", "..", "tests", "migrate", "testdata", "xmi", "vehicle.xmi")
 	data, err := os.ReadFile(path)

@@ -14,6 +14,7 @@ import (
 // TestRuntimeRobustnessExpressionReads covers expression reads that cannot produce a value:
 // destroyed objects, unbounded values, metadata and chains through scalars.
 func TestRuntimeRobustnessExpressionReads(t *testing.T) {
+	t.Parallel()
 	t.Run("usage_read_through_a_part_without_an_output", testUsageReadThroughAPartWithoutAnOutput)
 	t.Run("operation_of_a_destroyed_object", testOperationOfADestroyedObject)
 	t.Run("structured_attribute_chain_of_an_unknown_feature", testStructuredAttributeChainOfAnUnknownFeature)

@@ -13,6 +13,7 @@ import (
 // index, so what a request resolves or parses is the request's, and requests on one
 // model run beside each other. Under -race, this is the service's isolation test.
 func TestEvaluateRunsEachRequestOnAWorkerOfItsOwn(t *testing.T) {
+	t.Parallel()
 	const model = `
 package Demo {
   calc def Twice { in x : ScalarValues::Real[1]; return : ScalarValues::Real = x * 2.0; }
@@ -92,6 +93,7 @@ package Demo {
 // A worker handed on from request to request keeps what it resolved of the model and nothing
 // of the requests' expressions: unique expressions, resolved or not, do not grow its memo.
 func TestWorkerHandedOnDoesNotRetainRequestExpressions(t *testing.T) {
+	t.Parallel()
 	const model = `
 package Demo {
   calc def Twice { in x : ScalarValues::Real[1]; return : ScalarValues::Real = x * 2.0; }
@@ -160,6 +162,7 @@ package Demo {
 // worker it holds, every request selects alike, and a selection the model's own declarations
 // made stays on the worker for the next request while the request's expression leaves nothing.
 func TestEvaluateSelectsInvocationsOnEachWorker(t *testing.T) {
+	t.Parallel()
 	const model = `
 package Demo {
   calc def Twice { in x : ScalarValues::Real[1]; return : ScalarValues::Real = x * 2.0; }

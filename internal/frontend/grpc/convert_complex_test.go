@@ -38,6 +38,7 @@ package C {
 // A Complex crosses as the one Complex arm, both parts intact, never as a pair
 // of Reals a client would read as two values.
 func TestComplexToProto(t *testing.T) {
+	t.Parallel()
 	idx := symbols.NewIndex()
 	pv := protoconv.ValueToProto(runtime.NewComplex(complex(1.5, -2)), idx)
 	c := pv.GetComplex()
@@ -66,6 +67,7 @@ func TestComplexToProto(t *testing.T) {
 // The wire form decodes to the same runtime value, so a Complex a client sends
 // back is the Complex it received.
 func TestComplexRoundTrip(t *testing.T) {
+	t.Parallel()
 	idx := symbols.NewIndex()
 	for _, z := range []complex128{complex(0, 0), complex(1.5, -2), complex(-0.25, 1e300), complex(3, 0)} {
 		back, err := protoconv.ProtoToValueIn(protoconv.ValueToProto(runtime.NewComplex(z), idx), idx, nil)
@@ -89,6 +91,7 @@ func TestComplexRoundTrip(t *testing.T) {
 // The Complex arm is advertised, so a client can require it, and a service
 // withholding it names the value as unsupported rather than splitting it.
 func TestComplexValuesCapability(t *testing.T) {
+	t.Parallel()
 	found := false
 	for _, c := range Capabilities() {
 		found = found || c == CapabilityComplexValues
@@ -108,6 +111,7 @@ func TestComplexValuesCapability(t *testing.T) {
 // Evaluate, Instantiate and ExecuteAction all carry a Complex as itself, in
 // both directions, including inside a sequence.
 func TestComplexCrossesEveryValueSurface(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 4)
 	parsed, err := srv.ParseFile(ctx, &pb.ParseFileRequest{
@@ -176,6 +180,7 @@ func TestComplexCrossesEveryValueSurface(t *testing.T) {
 }
 
 func TestValueCarriesComplex(t *testing.T) {
+	t.Parallel()
 	z := &pb.Value{Kind: &pb.Value_Complex{Complex: protoconv.ComplexToProto(complex(1, 2))}}
 	one := &pb.Value{Kind: &pb.Value_IntValue{IntValue: 1}}
 	sequence := func(elements ...*pb.Value) *pb.Value {
@@ -203,6 +208,7 @@ func TestValueCarriesComplex(t *testing.T) {
 // A service without complex_values refuses a Complex input outright, however
 // deeply a sequence nests it, rather than reading it as another value.
 func TestComplexInputNeedsComplexValues(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	withheld := mustNewServiceWithout(t, CapabilityComplexValues)
 	parsed, err := withheld.ParseFile(ctx, &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: complexWireModel}})

@@ -10,6 +10,7 @@ import (
 // A derived read on a Symbol is refused where the Symbol is, for a library's name below a model package of
 // its package's name, and answers the library element read by id as GetElementProperties does.
 func TestSymbolDerivedReadOfALibraryNameBesideAModelPackageOfItsPackagesName(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, "package Other { part def Real { attribute mine = 1; } }\npackage ScalarValues { public import Other::Real; }\n")
 	const name = "ScalarValues::Integer"
 	read := func(lookup pb.LookupKind) *pb.SymbolResponse {
@@ -41,6 +42,7 @@ func TestSymbolDerivedReadOfALibraryNameBesideAModelPackageOfItsPackagesName(t *
 // A library feature a model's action inherits is found by the action's name for it, and a derived read on that
 // Symbol answers the library's element.
 func TestSymbolDerivedReadOfALibraryMemberReachedFromAModelAction(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, "package P { part def Sig; action def A { action ac accept sg : Sig; } }\n")
 	const name, inherited = "P::A::ac::payload", "Transfers::AcceptPerformance::payload"
 	symbol, err := r.srv.GetSymbol(context.Background(), &pb.GetSymbolRequest{

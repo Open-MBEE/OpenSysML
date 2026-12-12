@@ -67,6 +67,7 @@ func (o matrixObject) read(path string) []string {
 // The subsetting matrix reads the same through a service session in every read order, with a write before
 // any read or after any first one.
 func TestGRPCRobustnessSubsettingMatrix(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 100)
 	for _, tc := range subsettingmatrix.Cases() {
 		// One test over the whole table: the suite counters read only tables declared in the test.

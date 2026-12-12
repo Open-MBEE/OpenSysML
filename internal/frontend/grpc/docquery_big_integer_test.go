@@ -41,6 +41,7 @@ package D {
 // stand in for one. One within int64 is unaffected, and a service offering the
 // capability answers the wide cell as big_int_value.
 func TestBigIntCapabilityDocumentQuery(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	withheld := mustNewServiceWithout(t, CapabilityBigIntValues)
 	hash := mustParse(t, withheld, bigIntegerDocumentModel)
@@ -80,7 +81,7 @@ func TestBigIntCapabilityDocumentQuery(t *testing.T) {
 	}
 
 	available := mustNewService(t, 10)
-	t.Cleanup(available.Close)
+	closeAtEnd(t, available)
 	availableHash := mustParse(t, available, bigIntegerDocumentModel)
 	answered, err := available.RunDocumentQuery(ctx, &pb.RunDocumentQueryRequest{ModelHash: availableHash, QueryId: "D::Counts"})
 	if err != nil {
@@ -103,6 +104,7 @@ func documentCount(t *testing.T, resp *pb.RunDocumentQueryResponse) *pb.Document
 // A vector holding a component beyond int64 is withheld whole, as unsupported,
 // rather than left a vector with a null component no vector decoder takes.
 func TestBigIntCapabilityVectorWithheldWhole(t *testing.T) {
+	t.Parallel()
 	withheld := mustNewServiceWithout(t, CapabilityBigIntValues)
 	vector := &pb.Value{Kind: &pb.Value_Vector{Vector: &pb.Vector{Components: []*pb.Value{
 		{Kind: &pb.Value_IntValue{IntValue: 1}},

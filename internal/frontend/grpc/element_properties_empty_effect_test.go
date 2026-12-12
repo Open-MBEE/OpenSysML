@@ -8,6 +8,7 @@ import (
 // TestElementPropertiesReadEmptyTransitionEffect pins that a bare `do` owns the empty action
 // it performs through a TransitionFeatureMembership (SysML.xtext EmptyActionUsage).
 func TestElementPropertiesReadEmptyTransitionEffect(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package R {
     state def S {
         entry; then a;

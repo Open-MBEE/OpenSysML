@@ -327,8 +327,9 @@ only hold rounded, is almost always a slip or a surprise. `-strict` leaves them 
 `-disable-lint <code>` switches one off (`%lint <code> off` at the prompt,
 `disabledLints` in an editor). `rounded-real-literal` is opt-in, since most decimals written
 to a `Real` round: `-enable-lint rounded-real-literal` switches it on (`%lint
-rounded-real-literal on`, `enabledLints`). [The diagnostics reference](../reference/diagnostics.md)
-states exactly what each reports.
+rounded-real-literal on`, `enabledLints`). Four more opt-in lints report model hygiene rather
+than slips: `unused-definition`, `missing-doc`, `naming-convention` and `empty-enum`.
+[The diagnostics reference](../reference/diagnostics.md) states exactly what each reports.
 
 ## Working inside a package-manager project
 

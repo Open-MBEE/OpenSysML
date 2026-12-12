@@ -57,6 +57,7 @@ func requestWithRetry() string {
 }
 
 func TestCheckProgressRequestResponse(t *testing.T) {
+	t.Parallel()
 	var outcomes []string
 	for _, tc := range []struct {
 		name, model string
@@ -189,6 +190,7 @@ func startProgressWalk(t *testing.T, model *exploreModel, start Starter, picks [
 }
 
 func TestCheckProgressBoundAndTerminal(t *testing.T) {
+	t.Parallel()
 	normal := respondingRequest
 	for _, tc := range []struct {
 		name   string
@@ -219,6 +221,7 @@ func TestCheckProgressBoundAndTerminal(t *testing.T) {
 }
 
 func TestRuntimeRobustnessProgress(t *testing.T) {
+	t.Parallel()
 	cappedMonitor := CheckProperty{Name: "unknown monitor", Holds: func(*Context, *Invocation) (bool, error) {
 		return true, errStatementOrderSweepLimit
 	}}
@@ -246,6 +249,7 @@ func pendingMachine() CheckProperty {
 }
 
 func TestCheckProgressStateRetry(t *testing.T) {
+	t.Parallel()
 	model := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		state handle {
@@ -271,6 +275,7 @@ func TestCheckProgressStateRetry(t *testing.T) {
 }
 
 func TestCheckProgressPendingDeadlock(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		body   string
@@ -318,6 +323,7 @@ func startProgressAtAccept(start Starter) Starter {
 }
 
 func TestCheckProgressStartupWitness(t *testing.T) {
+	t.Parallel()
 	model := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		state handle {
@@ -356,6 +362,7 @@ func TestCheckProgressStartupWitness(t *testing.T) {
 }
 
 func TestCheckProgressPendingExecutionFailure(t *testing.T) {
+	t.Parallel()
 	model := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		action handle {

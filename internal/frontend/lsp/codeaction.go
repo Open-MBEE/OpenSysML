@@ -2,8 +2,10 @@ package lsp
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 
 	"go.lsp.dev/protocol"
@@ -46,10 +48,15 @@ func (s *Server) quickFixes(name string, doc *model.Document, want source.Span) 
 	pos := positionsOf(doc)
 	var out []protocol.CodeAction
 	for _, diag := range s.ws.Diagnostics(name) {
-		if len(diag.Fixes) == 0 || !overlaps(diag.Span, want) {
+		if !overlaps(diag.Span, want) {
 			continue
 		}
 		reported := protocolDiagnostic(pos, diag)
+		if diag.Code == passes.CodeNamingConvention {
+			if action, ok := s.conventionRename(name, doc.Kind(), reported); ok {
+				out = append(out, action)
+			}
+		}
 		for _, fix := range diag.Fixes {
 			action := protocol.CodeAction{
 				Title:       fix.Title,
@@ -64,6 +71,34 @@ func (s *Server) quickFixes(name string, doc *model.Document, want source.Span) 
 		}
 	}
 	return out
+}
+
+// conventionRename is the fix of a naming-convention finding: the workspace-wide
+// rename to the conventional spelling, none when it is refused, as by a taken name.
+func (s *Server) conventionRename(name string, kind source.Kind, reported protocol.Diagnostic) (protocol.CodeAction, bool) {
+	target, _, err := s.renameTargetAt(name, reported.Range.Start)
+	if err != nil {
+		return protocol.CodeAction{}, false
+	}
+	// The finding has judged which convention the declaration is held to, and
+	// a name is against one only: its initial is in the other's case.
+	newName, ok := passes.ConventionalName(target.name, true, kind)
+	if !ok {
+		newName, ok = passes.ConventionalName(target.name, false, kind)
+	}
+	if !ok {
+		return protocol.CodeAction{}, false
+	}
+	edit, err := s.renameEdit(target, newName)
+	if err != nil {
+		return protocol.CodeAction{}, false
+	}
+	return protocol.CodeAction{
+		Title:       fmt.Sprintf("Rename '%s' to '%s'", target.name, newName),
+		Kind:        new(protocol.CodeActionKindQuickFix),
+		Diagnostics: []protocol.Diagnostic{reported},
+		Edit:        edit,
+	}, true
 }
 
 // wantsKind reports whether a kind filter asks for kind, prefixes included

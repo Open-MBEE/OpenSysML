@@ -23,6 +23,7 @@ func bundledScalarValues(t *testing.T) string {
 // An edit to a set holding a library stand-in still answers from the records,
 // without priming the warm lineage with the fresh path's analysis stamps.
 func TestPersistentParseCacheRestoresAnEditedLibraryStandIn(t *testing.T) {
+	t.Parallel()
 	app := "package App { private import ScalarValues::*; part p : Real; }\n"
 	request := func(second string) *pb.ParseSourcesRequest {
 		documents := inlineDocuments("copy.kerml", bundledScalarValues(t), "app.sysml", second)

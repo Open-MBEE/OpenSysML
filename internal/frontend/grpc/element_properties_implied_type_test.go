@@ -8,6 +8,7 @@ import (
 // KerML 1.1 §8.3.3.3.4 deriveFeatureType unions the types of implied subsettings with the
 // typings', so a part typed by an item definition is also a Parts::Part (SysML 8.3.11.3).
 func TestElementPropertiesFeatureTypeUnionsTheImpliedSubsettingsTypes(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
 	item def I;
 	part def PD;
@@ -35,6 +36,7 @@ func TestElementPropertiesFeatureTypeUnionsTheImpliedSubsettingsTypes(t *testing
 // An if action's branches are ActionUsages and a nested `else if` an IfActionUsage, so
 // Feature::type carries the implied subsetting's type (SysML 8.3.17.4, 8.3.17.10).
 func TestElementPropertiesFeatureTypeOfIfActionBranches(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
 	action def D {
 		attribute x = 1;
@@ -77,6 +79,7 @@ func TestElementPropertiesFeatureTypeOfIfActionBranches(t *testing.T) {
 // An end port subsetting Links::Link::participant (typed Anything) also subsets Ports::ports
 // (SysML 8.3.12.6), and deriveFeatureType removes Anything as a supertype of Ports::Port.
 func TestElementPropertiesFeatureTypeDropsTheRedundantSubsettedType(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
 	interface def I specializes Interfaces::Interface {
 		end port p1 subsets Links::Link::participant;

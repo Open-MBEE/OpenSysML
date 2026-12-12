@@ -247,6 +247,7 @@ const defaultNullCollectionModel = `
 // it do, however the subsetting is declared, and a rollup over the collection
 // reads them recursively.
 func TestDefaultNullCollectionHoldsTheMembersSubsettingIt(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		usage   string
 		members []string

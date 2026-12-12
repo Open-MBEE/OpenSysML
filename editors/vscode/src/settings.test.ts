@@ -14,7 +14,13 @@ function configuration(values: Record<string, unknown>) {
 
 test("serverSettings defaults to the statement layout and ten owned members", () => {
   assert.deepEqual(serverSettings(configuration({})), {
-    sysml: { keepLineBreaks: false, hoverMemberLimit: 10, hoverInheritedMembers: false },
+    sysml: {
+      keepLineBreaks: false,
+      hoverMemberLimit: 10,
+      hoverInheritedMembers: false,
+      enabledLints: [],
+      disabledLints: [],
+    },
   });
 });
 
@@ -24,7 +30,29 @@ test("serverSettings forwards opensysml.format.keepLineBreaks", () => {
 
 test("serverSettings forwards the hover member settings", () => {
   const settings = serverSettings(configuration({ "hover.memberLimit": 0, "hover.inheritedMembers": true }));
-  assert.deepEqual(settings.sysml, { keepLineBreaks: false, hoverMemberLimit: 0, hoverInheritedMembers: true });
+  assert.equal(settings.sysml.hoverMemberLimit, 0);
+  assert.equal(settings.sysml.hoverInheritedMembers, true);
+});
+
+test("serverSettings forwards the lint selections", () => {
+  const settings = serverSettings(
+    configuration({ "lints.enabled": ["missing-doc", "empty-enum"], "lints.disabled": ["undeclared-signal"] }),
+  );
+  assert.deepEqual(settings.sysml.enabledLints, ["missing-doc", "empty-enum"]);
+  assert.deepEqual(settings.sysml.disabledLints, ["undeclared-signal"]);
+});
+
+test("the lint settings offer the codes the server takes and default to none", () => {
+  const properties = manifest.contributes.configuration.properties;
+  const optIn = ["rounded-real-literal", "unused-definition", "missing-doc", "naming-convention", "empty-enum"];
+  assert.deepEqual(properties["opensysml.lints.enabled"].items.enum, optIn);
+  assert.deepEqual(properties["opensysml.lints.disabled"].items.enum, [
+    "undeclared-signal",
+    "deferred-keeper-unmarked",
+    ...optIn,
+  ]);
+  assert.deepEqual(properties["opensysml.lints.enabled"].default, []);
+  assert.deepEqual(properties["opensysml.lints.disabled"].default, []);
 });
 
 test("the hover settings are declared with the defaults serverSettings falls back to", () => {
@@ -32,7 +60,7 @@ test("the hover settings are declared with the defaults serverSettings falls bac
   assert.equal(properties["opensysml.hover.memberLimit"].default, serverSettings(configuration({})).sysml.hoverMemberLimit);
   assert.equal(properties["opensysml.hover.memberLimit"].minimum, 0);
   assert.equal(properties["opensysml.hover.inheritedMembers"].default, false);
-  for (const key of Object.keys(properties).filter((name) => /^opensysml\.(format|hover)\./.test(name))) {
+  for (const key of Object.keys(properties).filter((name) => /^opensysml\.(format|hover|lints)\./.test(name))) {
     assert.ok(SERVER_SETTING_SECTIONS.some((section) => key.startsWith(section + ".")), key);
   }
 });

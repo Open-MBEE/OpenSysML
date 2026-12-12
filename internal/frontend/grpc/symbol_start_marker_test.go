@@ -11,6 +11,7 @@ import (
 // A `first step;` marker naming an inherited action is a Membership of it and hides none:
 // the body's Symbol lists the marker and the action it inherits.
 func TestSymbolListsTheInheritedActionAStartMarkerNames(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
 	action def Base { action step; }
 	action def Derived :> Base { first step; }
@@ -27,6 +28,7 @@ func TestSymbolListsTheInheritedActionAStartMarkerNames(t *testing.T) {
 // A `first a;` marker beside the action `a` it starts at is its own element: the action answers under
 // `P::A::a`, the marker under its position, and neither id reads the other.
 func TestSymbolOfAStartMarkerIsNotTheActionItNames(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
 	action def A { action a; first a; action b; first a then b; }
 }`)
@@ -67,6 +69,7 @@ func TestSymbolOfAStartMarkerIsNotTheActionItNames(t *testing.T) {
 // A `first start;` marker names the inherited Actions::Action::start, so `P::A::start` reads that action
 // by name and is no element id; the marker answers under its position.
 func TestSymbolOfAStartMarkerNamingAnInheritedActionReadsThatAction(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
 	action def A { first start; action b; }
 }`)
@@ -93,6 +96,7 @@ func TestSymbolOfAStartMarkerNamingAnInheritedActionReadsThatAction(t *testing.T
 // The name of an inherited `first a;` marker reads the member as the type asked has it: a type that
 // redefines that member under another name has no member of the name, as without a marker.
 func TestSymbolOfAnInheritedStartMarkerNameReadsWhatTheTypeInherits(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ model, id, want string }{
 		{`action def Base { action a; } action def Mid :> Base { first a; } action def D :> Mid { action b :>> Base::a; }`, "P::D::a", ""},
 		{`action def Base { action a; } action def Mid :> Base { first a; } action def D :> Mid { action b :>> Base::a; }`, "P::Mid::a", "P::Base::a"},
@@ -122,6 +126,7 @@ func TestSymbolOfAnInheritedStartMarkerNameReadsWhatTheTypeInherits(t *testing.T
 // An alias for the name a start marker bears, or an import of it, names the member the marker
 // starts at as the namespace named has it, not the marker Membership.
 func TestSymbolOfAnAliasForAStartMarkerNameReadsTheMember(t *testing.T) {
+	t.Parallel()
 	const inherited = `action def Base { action a; } action def Mid :> Base { first a; } `
 	wantQualifiedSymbols(t, []namedSymbol{
 		{`action def A { first start; } alias ent for A::start;`, "P::ent", "Actions::Action::start"},
@@ -139,6 +144,7 @@ func TestSymbolOfAnAliasForAStartMarkerNameReadsTheMember(t *testing.T) {
 // An unqualified redefinition or subsetting of the name an inherited start marker bears targets
 // the member the marker starts at, so the model is valid and reads as without the marker.
 func TestSymbolOfARedefinitionOfAnInheritedStartMarkerName(t *testing.T) {
+	t.Parallel()
 	const inherited = `action def Base { action a; } action def Mid :> Base { first a; } `
 	wantQualifiedSymbols(t, []namedSymbol{
 		{inherited + `action def D :> Mid { action b :>> a; }`, "P::D::a", ""},
@@ -180,6 +186,7 @@ func (r *elementPropertiesReader) readAs(element string, lookup pb.LookupKind, p
 // A subtype repeating the start marker its general has starts at the same member: the name
 // reads that member through every marker, as the type asked has it.
 func TestSymbolOfARepeatedStartMarkerNameReadsTheMember(t *testing.T) {
+	t.Parallel()
 	const (
 		inherited = `action def Base { action a; } action def Mid :> Base { first a; } `
 		starts    = `action def Mid { first start; } action def D :> Mid { first start; } `
@@ -217,6 +224,7 @@ func TestSymbolOfARepeatedStartMarkerNameReadsTheMember(t *testing.T) {
 // A marker repeated down a chain of subtypes or in a usage's body, and a name re-exported by
 // further imports, read the member the first marker starts at.
 func TestSymbolOfAStartMarkerNameRepeatedOrReexportedReadsTheMember(t *testing.T) {
+	t.Parallel()
 	const model = `action def Base { action a; } action def Mid :> Base { first a; } action def Mid2 :> Mid { first a; }
 		action def Mid3 :> Mid2 { first a; } action def Mid4 :> Mid3 { action c; }
 		action def MS { first start; } action def MS2 :> MS { first start; } action def MS3 :> MS2 { first start; }
@@ -250,6 +258,7 @@ func TestSymbolOfAStartMarkerNameRepeatedOrReexportedReadsTheMember(t *testing.T
 // An alias for a start marker's name in a type that redefined the started member under another
 // name targets nothing, and reads as any alias whose target is unresolved.
 func TestSymbolOfAnAliasForARedefinedStartMarkerNameIsUnresolved(t *testing.T) {
+	t.Parallel()
 	const inherited = `action def Base { action a; } action def Mid :> Base { first a; } `
 	for _, c := range []struct{ model, target string }{
 		{inherited + `action def D :> Mid { action c; } alias e for D::nothing;`, "D::nothing"},
@@ -334,6 +343,7 @@ func parseWithoutErrors(t *testing.T, body string) *elementPropertiesReader {
 // A start marker whose started member the type redefined away binds no name there, so an alias
 // target written in that type goes on to the enclosing namespace, as past any masked member.
 func TestSymbolOfAnAliasPastAMaskedStartMarkerNameReadsTheOuterMember(t *testing.T) {
+	t.Parallel()
 	for _, c := range maskedStartMarkerModels {
 		for _, body := range []string{c.ordinary, c.marked} {
 			model := c.outer + body + `alias e for ` + c.name + `; }`
@@ -351,6 +361,7 @@ func TestSymbolOfAnAliasPastAMaskedStartMarkerNameReadsTheOuterMember(t *testing
 
 // The same holds for a subsetting target written in that type.
 func TestSymbolOfASubsettingPastAMaskedStartMarkerNameReadsTheOuterMember(t *testing.T) {
+	t.Parallel()
 	for _, c := range maskedStartMarkerModels {
 		for _, body := range []string{c.ordinary, c.marked} {
 			model := c.outer + body + `action c :> ` + c.name + `; }`
@@ -365,6 +376,7 @@ func TestSymbolOfASubsettingPastAMaskedStartMarkerNameReadsTheOuterMember(t *tes
 // A subsetting or redefinition target naming a start marker by a qualified name reads the member
 // it starts at as the type named has it, as an alias target does.
 func TestSymbolOfAQualifiedSubsettingOfAStartMarkerNameReadsTheMember(t *testing.T) {
+	t.Parallel()
 	const inherited = `action def Base { action a; } action def Mid :> Base { first a; } `
 	for _, c := range []struct{ body, element, relationship, end, want string }{
 		{inherited + `action def D :> Mid { action c :> Mid::a; }`, "P::D::c", "ownedSubsetting", "subsettedFeature", "P::Base::a"},
@@ -403,6 +415,7 @@ func TestSymbolOfAQualifiedSubsettingOfAStartMarkerNameReadsTheMember(t *testing
 // A type that redefined away the action its start marker starts still has the member of that
 // name another general contributes: the name reads that member, as it does with no marker.
 func TestSymbolOfANamePastAMaskedStartMarkerReadsTheOtherGeneralsMember(t *testing.T) {
+	t.Parallel()
 	const other = `action def Base { action a; } action def Mid :> Base { first a; } action def Other { action a; } `
 	const otherStart = `action def MidS { first start; } action def OtherS { action start; } `
 	for _, c := range []struct{ body, want string }{
@@ -435,6 +448,7 @@ func TestSymbolOfANamePastAMaskedStartMarkerReadsTheOtherGeneralsMember(t *testi
 // A name found only among the features nested in a redefined feature reads a start marker there
 // as the member it starts at, as that feature has it.
 func TestSymbolOfAnAliasForAStartMarkerNameNestedInARedefinedFeature(t *testing.T) {
+	t.Parallel()
 	const redefining = `action def D :> T { action x :>> y { alias e for a; } }`
 	for _, c := range []struct{ nested, want string }{
 		{`action z : Base;`, "P::Base::a"},
@@ -512,6 +526,7 @@ func (r *elementPropertiesReader) qualifiedSymbol(name string) string {
 // A nested feature whose start marker starts at nothing it has holds no member of that name, so
 // the search under a redefined feature goes on to the next feature that has one.
 func TestSymbolOfAnAliasPastAMaskedStartMarkerNestedInARedefinedFeature(t *testing.T) {
+	t.Parallel()
 	const base = `action def Base { action a; } `
 	const masked = `action z : Base { first a; action b :>> Base::a; } `
 	for _, c := range []struct{ body, alias, want string }{
@@ -532,6 +547,7 @@ func TestSymbolOfAnAliasPastAMaskedStartMarkerNestedInARedefinedFeature(t *testi
 // A qualified alias or subsetting target naming a start marker whose started member the type
 // redefined away reads the member another general of the type contributes under that name.
 func TestSymbolOfAQualifiedNamePastAMaskedStartMarkerReadsTheOtherGeneralsMember(t *testing.T) {
+	t.Parallel()
 	const other = `action def Base { action a; } action def Mid :> Base { first a; } action def Other { action a; } `
 	const otherStart = `action def MidS { first start; } action def OtherS { action start; } `
 	for _, c := range []struct{ body, want string }{
@@ -560,6 +576,7 @@ func TestSymbolOfAQualifiedNamePastAMaskedStartMarkerReadsTheOtherGeneralsMember
 // The qualified name of a start marker whose started member the type redefined away reads the
 // member another general of the type contributes under that name, as with no marker there.
 func TestSymbolOfAMaskedStartMarkerNameReadsTheOtherGeneralsMember(t *testing.T) {
+	t.Parallel()
 	r := parseWithoutErrors(t, `
     action def Base { action a; }
     action def Mid :> Base { first a; }
@@ -592,6 +609,7 @@ func TestSymbolOfAMaskedStartMarkerNameReadsTheOtherGeneralsMember(t *testing.T)
 // A masked start marker a type inherits through one general leaves the member another general
 // contributes under that name, whichever general is written first.
 func TestSymbolOfAMaskedStartMarkerNameInheritedOneLevelDownReadsTheOtherGeneralsMember(t *testing.T) {
+	t.Parallel()
 	const base = `action def Base { action a; } action def Mid :> Base { first a; } action def Other { action a; } `
 	for _, d := range []string{
 		`action def D :> Base { action b :>> Base::a; }`,

@@ -21,8 +21,9 @@ import (
 // TestRenderViewCarriesDurableElementIDs pins the structured form's element id
 // to the EffectiveID an identity lookup reports for the same declaration.
 func TestRenderViewCarriesDurableElementIDs(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	content, err := os.ReadFile(filepath.Join("..", "..", "..", "conformance", "fixtures", "views.sysml"))
 	if err != nil {
 		t.Fatal(err)

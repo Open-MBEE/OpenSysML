@@ -104,6 +104,7 @@ func verifyQuestion(t *testing.T, srv *Service, hash, symbol, question, subject,
 // TestVerifyQuestionsHoldsProvesTheLemma: the design's worked example — its
 // violation is unsat, proved under the evaluator's float64 arithmetic.
 func TestVerifyQuestionsHoldsProvesTheLemma(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	hash := mustSymbolicModel(t, srv)
@@ -122,6 +123,7 @@ func TestVerifyQuestionsHoldsProvesTheLemma(t *testing.T) {
 // TestVerifyQuestionsHoldsWitnessesAViolation: `bad` fails for some
 // assignment, and the witness is the violating one the evaluator replayed.
 func TestVerifyQuestionsHoldsWitnessesAViolation(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	hash := mustSymbolicModel(t, srv)
@@ -159,6 +161,7 @@ func TestVerifyQuestionsHoldsWitnessesAViolation(t *testing.T) {
 // TestVerifyQuestionsSatisfiableWitnessesAndRefuses: `bad` is satisfiable, a
 // witnessed assignment; `never` is not, proved.
 func TestVerifyQuestionsSatisfiableWitnessesAndRefuses(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	hash := mustSymbolicModel(t, srv)
@@ -180,6 +183,7 @@ func TestVerifyQuestionsSatisfiableWitnessesAndRefuses(t *testing.T) {
 // TestVerifyQuestionsQuantities: the non-negativity implication holds over the
 // quantity's free values; the cap does not, witnessed in the base units.
 func TestVerifyQuestionsQuantities(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	hash := mustSymbolicModel(t, srv)
@@ -206,6 +210,7 @@ func TestVerifyQuestionsQuantities(t *testing.T) {
 // TestVerifyQuestionsEnumAndBoolean: the enum covering holds; the gate is
 // violated by b true with m off.
 func TestVerifyQuestionsEnumAndBoolean(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	hash := mustSymbolicModel(t, srv)
@@ -239,6 +244,7 @@ func TestVerifyQuestionsEnumAndBoolean(t *testing.T) {
 // implying its requirement — bounded holds under a free power, steep is
 // violated since the assumption permits a nonnegative power over its limit.
 func TestVerifyQuestionsRequirement(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	hash := mustSymbolicModel(t, srv)
@@ -267,6 +273,7 @@ func TestVerifyQuestionsRequirement(t *testing.T) {
 // TestVerifyQuestionsSatisfaction: each assertion is asked one violation
 // query per verdict.
 func TestVerifyQuestionsSatisfaction(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	source := `package P {
@@ -302,6 +309,7 @@ func TestVerifyQuestionsSatisfaction(t *testing.T) {
 // is sub's power, not the subject's, so `deepLimit` is violated with
 // `vehicle.sub.power` in the witness.
 func TestVerifyQuestionsPinsNoSubObjectFeature(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	source := `package P {
@@ -347,6 +355,7 @@ func TestVerifyQuestionsPinsNoSubObjectFeature(t *testing.T) {
 // way evaluating c fails — the answer is undecided, never a false holds,
 // whichever order the query's variables iterate in.
 func TestVerifyQuestionsPinsNoChainVarOnAnotherObject(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	hash := mustSymbolicModel(t, srv)
@@ -365,6 +374,7 @@ func TestVerifyQuestionsPinsNoChainVarOnAnotherObject(t *testing.T) {
 // holds, `bad` holds — the pinned values witness no violation. Free, the same
 // constraint is violated.
 func TestVerifyQuestionsSubjectPins(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	hash := mustSymbolicModel(t, srv)
@@ -382,6 +392,7 @@ func TestVerifyQuestionsSubjectPins(t *testing.T) {
 // under a guard a violation query cannot hoist, so the question is undecided
 // naming the refusal — needing no solver.
 func TestVerifyQuestionsNonlinearIsUndecided(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustSymbolicModel(t, srv)
 	resp := verifyQuestion(t, srv, hash, "P::sq", "holds", "", "")
@@ -402,6 +413,7 @@ func TestVerifyQuestionsNonlinearIsUndecided(t *testing.T) {
 // TestVerifyQuestionsBogusIsInvalid: a question spelling the API does not know
 // is the caller's error, not an undecided verdict.
 func TestVerifyQuestionsBogusIsInvalid(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustSymbolicModel(t, srv)
 	_, err := srv.VerifyConstraint(context.Background(), &pb.VerifyConstraintRequest{
@@ -415,6 +427,7 @@ func TestVerifyQuestionsBogusIsInvalid(t *testing.T) {
 // TestVerifyQuestionsCapabilityWithheld: the solver questions need their
 // capability; evaluate does not.
 func TestVerifyQuestionsCapabilityWithheld(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityVerificationQuestions)
 	hash := mustSymbolicModel(t, srv)
 	_, err := srv.VerifyConstraint(context.Background(), &pb.VerifyConstraintRequest{
@@ -432,6 +445,7 @@ func TestVerifyQuestionsCapabilityWithheld(t *testing.T) {
 // TestVerifyQuestionsEngineRefusalIsUndecided: a question put to an engine
 // answering none of it is undecided naming the refusal.
 func TestVerifyQuestionsEngineRefusalIsUndecided(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustSymbolicModel(t, srv)
 	resp := verifyQuestion(t, srv, hash, "P::lemma", "holds", "", "run")
@@ -446,6 +460,7 @@ func TestVerifyQuestionsEngineRefusalIsUndecided(t *testing.T) {
 // TestVerifyQuestionsOmittedIsEvaluate: an unset question is the evaluation it
 // always was, the new fields naming what was answered.
 func TestVerifyQuestionsOmittedIsEvaluate(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verifyModelSource, "verify-evaluate-stamps")
 	resp := verifyQuestion(t, srv, hash, "Demo::Vehicle::massPositive", "", "Demo::sedan", "")
@@ -466,6 +481,7 @@ func TestVerifyQuestionsOmittedIsEvaluate(t *testing.T) {
 
 // TestVerifyQuestionsCapabilityReported verifies the capability is advertised.
 func TestVerifyQuestionsCapabilityReported(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	info, err := srv.GetServerInfo(context.Background(), &pb.ServerInfoRequest{})
 	if err != nil {
@@ -481,6 +497,7 @@ func TestVerifyQuestionsCapabilityReported(t *testing.T) {
 // `evaluate` is undecided rather than violated — and a `holds` question still
 // proves the lemma, since an evaluation error is no counterexample.
 func TestVerifyQuestionsOverflowIsNoVerdict(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	source := `package P {
 	private import ScalarValues::*;
@@ -551,6 +568,7 @@ const nestedCarrierModelSource = `package Demo {
 // violates inflated, pumped's at 25.0 proves it, and a van carrying two wheels
 // is ambiguous, reporting the same evaluation error evaluate does.
 func TestVerifyQuestionsAsksTheObjectThatCarries(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, nestedCarrierModelSource, "verify-nested-carrier")
@@ -598,6 +616,7 @@ const chainValuesModelSource = `package P {
 // violates negative (which hg.power, being pinned, never witnesses), and
 // satisfies satisfiable; the def-default and the deep chain pin the same way.
 func TestVerifyQuestionsPinsTheValuesChainsRead(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, chainValuesModelSource, "verify-chain-values")
@@ -666,6 +685,7 @@ const failedDefaultsModelSource = `package P {
 `
 
 func TestVerifyQuestionsAFailedDefaultIsUndecided(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, failedDefaultsModelSource, "verify-failed-defaults")
@@ -743,6 +763,7 @@ func TestVerifyQuestionsAFailedDefaultIsUndecided(t *testing.T) {
 }
 
 func TestVerifyQuestionsLeavesAMissingValueFree(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, failedDefaultsModelSource, "verify-missing-values-free")
@@ -802,6 +823,7 @@ const satisfactionChainModelSource = `package P {
 `
 
 func TestVerifyQuestionsSatisfactionChainsReadTheSubject(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, satisfactionChainModelSource, "verify-satisfaction-chain-values")
@@ -894,6 +916,7 @@ const shortCircuitModelSource = `package P {
 // reached on every assignment or where a proof would need the assignments that
 // reach it — never a verdict the evaluator contradicts.
 func TestVerifyQuestionsFollowTheEvaluatorsShortCircuitOrder(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, shortCircuitModelSource, "verify-short-circuit")
@@ -983,6 +1006,7 @@ const nestedReadModelSource = `package P {
 // the evaluator never reaches the read, and a feature a chain reaches that
 // holds nothing stays free.
 func TestVerifyQuestionsGuardNestedReads(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, nestedReadModelSource, "verify-nested-reads")
@@ -1084,6 +1108,7 @@ const laterGuardModelSource = `package P {
 // reaches bad before the evaluator divides, so the question stays undecided
 // naming that read rather than claiming unsatisfiable.
 func TestVerifyQuestionsAGuardAfterTheReadCertifiesNoProof(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, laterGuardModelSource, "verify-later-guard")
@@ -1107,6 +1132,7 @@ func TestVerifyQuestionsAGuardAfterTheReadCertifiesNoProof(t *testing.T) {
 // claim over no constraint — so the holds question proves it and the
 // satisfiable one is met, whatever the assumption says of the free feature.
 func TestVerifyQuestionsAssumptionOnlyRequirement(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	source := `package P {

@@ -10,6 +10,7 @@ import (
 // A required single-valued feature subsetting one stating a value holds it where its own source is unset, in
 // every read order, as does a binding's other end; it holds none where no one value is fixed above it.
 func TestRuntimeRobustnessRequiredSubsetterOfAStatedValue(t *testing.T) {
+	t.Parallel()
 	const unset = "no value"
 	for i, form := range []string{
 		"attribute v : Integer %s :> w = r;",
@@ -83,6 +84,7 @@ func TestRuntimeRobustnessPartSubsettersNamingAttributes(t *testing.T) {
 // One of two required part subsetters stating or bound to a declared part gives the feature they subset that
 // part, which the other holds too, whichever is declared first and in every read order.
 func TestRuntimeRobustnessPartSubsetterNamingADeclaredPartLeads(t *testing.T) {
+	t.Parallel()
 	for _, form := range [][2]string{
 		{"part %s : Node :> w = %s;", ""},
 		{"part %s : Node :> w;", "bind %s = %s;"},
@@ -122,6 +124,7 @@ func TestRuntimeRobustnessPartSubsetterNamingADeclaredPartLeads(t *testing.T) {
 // Two data features stating or bound to attributes the model leaves unset leave the optional feature they
 // subset open, with no second value, in the stated, bound and reference forms and every read order.
 func TestRuntimeRobustnessOptionalFeatureAboveUnsetBoundSubsetters(t *testing.T) {
+	t.Parallel()
 	for _, form := range []string{
 		"attribute %s : Integer :> w = %s;",
 		"attribute %s : Integer :> w; bind %[1]s = %s;",
@@ -154,6 +157,7 @@ func TestRuntimeRobustnessOptionalFeatureAboveUnsetBoundSubsetters(t *testing.T)
 // A part bound to an attribute gives the feature of one value it subsets that attribute's value, and with it
 // the part beside it stating none, whichever is declared and read first.
 func TestRuntimeRobustnessPartSubsetterBoundToAnAttributeLeads(t *testing.T) {
+	t.Parallel()
 	for _, subsetters := range []string{"part v :> w; part u :> w;", "part u :> w; part v :> w;"} {
 		src := "package test { private import ScalarValues::*; part def Box { attribute p : Integer = 1; part w [1]; " +
 			subsetters + " bind v = p; } }"

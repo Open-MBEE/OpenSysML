@@ -5,6 +5,7 @@ import "testing"
 // The result of a constructor expression is typed by the instantiated type, read as a send payload
 // and as a feature value (KerML 8.3.4.8.3 checkConstructorExpressionResultSpecialization).
 func TestGetElementPropertiesTypesAConstructorResult(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
 		private import ScalarValues::*;
 		attribute def Sig { attribute level : Real; }

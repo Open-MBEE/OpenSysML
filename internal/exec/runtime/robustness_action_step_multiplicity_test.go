@@ -482,6 +482,7 @@ func TestActionStepMultiplicityExploreHasOneExactOutcome(t *testing.T) {
 }
 
 func TestActionStepMultiplicityUnorderedStartsFollowEachSchedule(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		action def Rep {
@@ -531,6 +532,7 @@ func TestActionStepMultiplicityUnorderedStartsFollowEachSchedule(t *testing.T) {
 }
 
 func TestActionStepMultiplicityNestedUnorderedStartsExploreOneOutcome(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		action def Nested {
@@ -611,6 +613,7 @@ func TestActionStepMultiplicityExploreOmitsRepeatedLocals(t *testing.T) {
 }
 
 func TestRuntimeRobustnessActionStepMultiplicityOutcomes(t *testing.T) {
+	t.Parallel()
 	t.Run("top-level action explore", func(t *testing.T) {
 		m := parseLibraryModel(t, `package test {
 			action def Rep {

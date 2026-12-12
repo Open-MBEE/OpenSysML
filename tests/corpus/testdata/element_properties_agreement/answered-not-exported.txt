@@ -443,11 +443,11 @@ JoinNode::behavior	10	symbol-26
 JoinNode::definition	10	symbol-37
 JoinNode::occurrenceDefinition	10	symbol-41
 JoinNode::type	10	symbol-19
-LiteralBoolean::isModelLevelEvaluable	409	symbol-45
+LiteralBoolean::isModelLevelEvaluable	411	symbol-45
 LiteralInfinity::isModelLevelEvaluable	182	symbol-45
 LiteralInteger::isModelLevelEvaluable	1080	symbol-45
 LiteralRational::isModelLevelEvaluable	278	symbol-45
-LiteralString::isModelLevelEvaluable	1455	symbol-45
+LiteralString::isModelLevelEvaluable	1457	symbol-45
 Membership::memberElementId	31	symbol-47
 Membership::membershipOwningNamespace	2762	symbol-07
 Membership::relatedElement	366	symbol-10
@@ -466,7 +466,7 @@ MetadataAccessExpression::isModelLevelEvaluable	6	symbol-45
 MetadataUsage::metaclass	616	symbol-45
 MetadataUsage::ownedAnnotation	11	symbol-05
 MetadataUsage::owningAnnotatingRelationship	10	symbol-45
-Multiplicity::type	3318	symbol-19
+Multiplicity::type	3320	symbol-19
 MultiplicityRange::featuringType	2	symbol-17
 MultiplicityRange::type	546	symbol-19
 Namespace::importedMembership	1	symbol-82

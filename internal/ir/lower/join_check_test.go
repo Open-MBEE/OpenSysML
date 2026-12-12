@@ -87,7 +87,7 @@ func TestToStateGraph_JoinSegmentsOnePerRegion(t *testing.T) {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
 	var plan *JoinPlan
-	for join, p := range graph.JoinPlans {
+	for join, p := range joinPlans(graph) {
 		if join.Name == "sync" {
 			plan = p
 		}
@@ -150,7 +150,7 @@ func TestToStateGraph_JoinOfMachineRegionsRecordsTopLevelRegions(t *testing.T) {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
 	var plan *JoinPlan
-	for join, p := range graph.JoinPlans {
+	for join, p := range joinPlans(graph) {
 		if join.Name == "sync" {
 			plan = p
 		}
@@ -166,8 +166,8 @@ func TestToStateGraph_JoinOfMachineRegionsRecordsTopLevelRegions(t *testing.T) {
 		regions[vertexName(trans.Source)] = region
 	}
 	for source, want := range map[string]int{"a": 0, "b": 1} {
-		if regions[source] != graph.TopRegions[want] {
-			t.Errorf("segment out of %s leaves region %q, want the machine's region %q", source, regions[source].Name, graph.TopRegions[want].Name)
+		if regions[source] != graph.topRegionDecls()[want] {
+			t.Errorf("segment out of %s leaves region %q, want the machine's region %q", source, regions[source].Name, graph.topRegionDecls()[want].Name)
 		}
 	}
 }

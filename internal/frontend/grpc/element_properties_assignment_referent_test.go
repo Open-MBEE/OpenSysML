@@ -8,6 +8,7 @@ import (
 // An assignment's referent is the feature named after its target, the last of a chain (SysML v2
 // 8.3.17.5 deriveAssignmentActionUsageReferent).
 func TestElementPropertiesReadAnAssignmentReferent(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     private import ScalarValues::*;
     part def Q { attribute n : Integer; part q : Q; }
@@ -51,6 +52,7 @@ func TestElementPropertiesReadAnAssignmentReferent(t *testing.T) {
 
 // An assignment written as a bare statement, with no declared action usage, answers its referent too.
 func TestElementPropertiesReadAStatementAssignmentReferent(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     private import ScalarValues::*;
     action def A { attribute count : Integer; assign count := 1; }
@@ -72,6 +74,7 @@ func TestElementPropertiesReadAStatementAssignmentReferent(t *testing.T) {
 // A target that names no feature has no referent: a chain whose member its operand lacks does not
 // fall back to a name in scope, and a definition is not a feature.
 func TestElementPropertiesReadNoReferentOfABrokenAssignment(t *testing.T) {
+	t.Parallel()
 	r := parseForElementPropertiesWithErrors(t, `package P {
     private import ScalarValues::*;
     part def Q { attribute n : Integer; }

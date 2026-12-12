@@ -71,6 +71,7 @@ func annotationFirstValueInDocuments(t *testing.T, documents ...*pb.SourceDocume
 // An about annotation written before an inline one is the row's first binding,
 // and the inline one written first stays first when the order is reversed.
 func TestQueryRPCOrdersAnnotationsBySiteInOneDocument(t *testing.T) {
+	t.Parallel()
 	aboutFirst := "package Demo {\n" + annotationSiteDeclarations +
 		`	@Tag about a { label = "first"; }
 	part a { @Outer { nested { value = "second"; } } }
@@ -90,6 +91,7 @@ func TestQueryRPCOrdersAnnotationsBySiteInOneDocument(t *testing.T) {
 // Across documents, document order decides which site binds first. Both
 // sites share a source offset, so only the document can break the tie.
 func TestQueryRPCOrdersAnnotationsByDocumentAndSpan(t *testing.T) {
+	t.Parallel()
 	inlinePrefix := "package Demo {\n" + annotationSiteDeclarations + "\npart a { "
 	aboutPrefix := "package Annotations {\n\tprivate import Demo::*;\n"
 	inlineDoc := inlinePrefix +
