@@ -12,6 +12,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/client/opensysml"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 )
 
 func engineNames(engines []opensysml.EngineInfo) []string {
@@ -69,7 +70,7 @@ func TestListEnginesReportsEachEnginesOrigin(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Executable: %v", err)
 	}
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	toolFile := filepath.Join(dir, "solver.json")
 	engineFile := filepath.Join(dir, "standin.json")
 	entries := map[string]string{

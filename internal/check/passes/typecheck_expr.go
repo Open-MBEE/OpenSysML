@@ -1197,17 +1197,30 @@ func (ec *exprChecker) checkFeatureBinding(scope *symbols.Scope, arg ast.Node, f
 	}
 	want := ec.model.PrimTypeOf(feature)
 	wants := w8cMostSpecific(ec.model, ec.model.DeclaredFeatureTypes(feature))
-	written, held := ec.argumentElements(scope, arg)
+	// A thing is its own `self` (Base::Anything::self): what binds it is of the constructed type.
+	if ec.model.IsSelf(feature) {
+		want, wants = ec.model.PrimTypeOf(typ), []*symbols.Symbol{typ}
+	}
+	if !semantics.IsShapeFeature(feature) {
+		ec.checkExpressionBinding(scope, arg, feature, typ)
+		ec.checkBoundCount(scope, arg, u, feature, typ)
+		return
+	}
+	written, held := ec.boundElements(scope, arg)
 	// A value with no scalar type (an object, a constructor) is checked by
 	// conformance against the feature's types whether or not those are scalar.
-	if got := ec.silent().commonElementType(scope, written); want != semantics.PrimUnknown && got != semantics.PrimUnknown {
-		if !bindable(arg, got, want) {
-			ec.errorCode(codeConstructorArgument, arg.Span(), "%s of %s expects %s, found %s", feature.Name, typ.Name, want, got)
+	for _, value := range written {
+		if got := ec.elementPrim(scope, value); want != semantics.PrimUnknown && got != semantics.PrimUnknown {
+			if !bindable(value, got, want) {
+				ec.errorCode(codeConstructorArgument, value.Span(), "%s of %s expects %s, found %s", feature.Name, typ.Name, want, got)
+				continue
+			}
+			if ec.composedScalarsRefuse(wants, value) {
+				ec.errorCode(codeConstructorArgument, value.Span(), "%s of %s is typed by %s; cannot bind a value of type %s", feature.Name, typ.Name, typeNames(wants), got)
+			}
+			continue
 		}
-	} else {
-		for _, value := range written {
-			ec.checkObjectBinding(value, value.Span(), ec.argumentTypeSymbols(scope, value), wants, feature, typ)
-		}
+		ec.checkObjectBinding(value, value.Span(), ec.argumentTypeSymbols(scope, value), wants, feature, typ)
 	}
 	for _, el := range held {
 		if got := ec.heldPrim(el); want != semantics.PrimUnknown && got != semantics.PrimUnknown {
@@ -1218,6 +1231,11 @@ func (ec *exprChecker) checkFeatureBinding(scope *symbols.Scope, arg ast.Node, f
 		}
 		ec.checkObjectBinding(el.Node, heldSpan(el, arg), el.Types, wants, feature, typ)
 	}
+	ec.checkBoundCount(scope, arg, u, feature, typ)
+}
+
+// checkBoundCount reports an argument whose statically known count violates the multiplicity of feature.
+func (ec *exprChecker) checkBoundCount(scope *symbols.Scope, arg ast.Node, u *ast.Usage, feature, typ *symbols.Symbol) {
 	if held, known := ec.heldCount(scope, arg); known {
 		if r, ok := ec.effectiveRange(feature.OwnerScope, usageDecl(u), 0); ok {
 			if msg := r.HeldViolation(held); msg != "" {
@@ -1227,21 +1245,111 @@ func (ec *exprChecker) checkFeatureBinding(scope *symbols.Scope, arg ast.Node, f
 	}
 }
 
+// expressionTypes is what types the expression feature: what it declares or inherits, else what
+// its kind gives it (`BooleanEvaluation` for a `bool`).
+func (ec *exprChecker) expressionTypes(feature *symbols.Symbol) []*symbols.Symbol {
+	types := w8cMostSpecific(ec.model, ec.model.DeclaredFeatureTypes(feature))
+	if len(types) == 0 {
+		for _, general := range ec.model.ImplicitGenerals(feature) {
+			types = append(types, ec.model.DeclaredFeatureTypes(general)...)
+		}
+	}
+	return types
+}
+
+// checkExpressionBinding reports a value bound to feature, an expression (a `calc`, a KerML `bool` or
+// `expr`): each one written or held binds as an evaluation of its type, as an expression named or a `{…}` body is.
+func (ec *exprChecker) checkExpressionBinding(scope *symbols.Scope, arg ast.Node, feature, typ *symbols.Symbol) {
+	wants := ec.expressionTypes(feature)
+	written, held := ec.boundElements(scope, arg)
+	for _, value := range written {
+		ec.checkExpressionMember(scope, value, value.Span(), ec.argumentTypeSymbols(scope, value), wants, feature, typ)
+	}
+	for _, el := range held {
+		if el.Node == nil {
+			ec.checkExpressionMember(scope, nil, arg.Span(), el.Types, wants, feature, typ)
+			continue
+		}
+		ec.checkExpressionMember(el.Scope, el.Node, el.Node.Span(), ec.argumentTypeSymbols(el.Scope, el.Node), wants, feature, typ)
+	}
+}
+
+// checkExpressionMember checks one value bound to an expression feature, typed gots, against wants;
+// value is nil for one a result parameter produces.
+func (ec *exprChecker) checkExpressionMember(scope *symbols.Scope, value ast.Node, at source.Span, gots, wants []*symbols.Symbol, feature, typ *symbols.Symbol) {
+	// An expression named is typed as the one it binds is, whatever value it is given.
+	if named := ec.valueFeature(scope, value); named != nil && !semantics.IsShapeFeature(named) {
+		gots = ec.expressionTypes(named)
+	}
+	found := typeNames(gots)
+	if len(gots) == 0 {
+		if value == nil {
+			return
+		}
+		prim := ec.silent().commonElementType(scope, []ast.Node{value})
+		if prim == semantics.PrimUnknown {
+			return
+		}
+		found = prim.String()
+	}
+	for _, want := range wants {
+		if len(gots) > 0 && slices.ContainsFunc(gots, func(got *symbols.Symbol) bool {
+			return ec.holds(want, got, value)
+		}) {
+			continue
+		}
+		ec.errorCode(codeConstructorArgument, at,
+			"%s of %s is an expression, typed by %s; a value of type %s cannot bind it (label the arguments that bind the other features)",
+			feature.Name, typ.Name, want.Name, found)
+		return
+	}
+}
+
+// holds reports whether value, typed got, binds a feature typed want. A `new T(…)` is exactly
+// a T and a literal exactly of its type; another value may be a subtype of its declared type.
+func (ec *exprChecker) holds(want, got *symbols.Symbol, value ast.Node) bool {
+	if ec.model.Conforms(got, want) {
+		return true
+	}
+	if _, made := value.(*ast.ConstructorExpr); made {
+		return ec.model.Classifies(want, got)
+	}
+	if value != nil && literalPrimType(value) != semantics.PrimUnknown {
+		return ec.model.ClassifiesExact(got, want) != semantics.ClassifiesNone
+	}
+	return ec.model.ClassifiesDeclared(want, got) || ec.model.Conforms(want, got)
+}
+
 // checkObjectBinding checks one value a constructor argument binds, typed gots, against wants,
 // the types its feature declares or inherits; a `new T(…)` is exactly a T, another may be a subtype.
 func (ec *exprChecker) checkObjectBinding(value ast.Node, at source.Span, gots, wants []*symbols.Symbol, feature, typ *symbols.Symbol) {
 	if len(gots) == 0 {
 		return
 	}
-	_, exact := value.(*ast.ConstructorExpr)
 	for _, want := range wants {
 		if slices.ContainsFunc(gots, func(got *symbols.Symbol) bool {
-			return ec.model.Conforms(got, want) || (!exact && ec.model.Conforms(want, got))
+			return ec.holds(want, got, value)
 		}) {
 			continue
 		}
 		ec.errorCode(codeConstructorArgument, at, "%s of %s is typed by %s; cannot bind a value of type %s", feature.Name, typ.Name, want.Name, typeNames(gots))
 	}
+}
+
+// elementPrim is the scalar type of one bound value: the one inferred for it, else the library
+// scalar a cast names. A `new T(…)` or a cast to any other type is checked by type instead.
+func (ec *exprChecker) elementPrim(scope *symbols.Scope, value ast.Node) semantics.PrimType {
+	if ec.constructedTypeSymbol(scope, value) != nil {
+		return semantics.PrimUnknown
+	}
+	if got := ec.silent().commonElementType(scope, []ast.Node{value}); got != semantics.PrimUnknown {
+		return got
+	}
+	if cast, ok := value.(*ast.OperatorExpr); ok && cast.Operator == ast.OpAs {
+		prim, _ := ec.model.ScalarLatticeElement(ec.argumentTypeSymbol(scope, value))
+		return prim
+	}
+	return semantics.PrimUnknown
 }
 
 // argumentTypeSymbols is argumentTypeSymbol as a list, empty for none.
@@ -1253,8 +1361,12 @@ func (ec *exprChecker) argumentTypeSymbols(scope *symbols.Scope, value ast.Node)
 }
 
 // argumentTypeSymbol resolves a value's type in scope (feature reference or
-// chain, invocation result, body, constructed type, literal scalar), or nil.
+// chain, invocation result, body, constructed type, cast target, literal scalar), or nil.
 func (ec *exprChecker) argumentTypeSymbol(scope *symbols.Scope, value ast.Node) *symbols.Symbol {
+	// `x as T` results in T (KerML checkCastExpressionResultSpecialization).
+	if cast, ok := value.(*ast.OperatorExpr); ok && cast.Operator == ast.OpAs && cast.TypeRef != nil {
+		return ec.resolveTarget(scope, cast.TypeRef)
+	}
 	if got := ec.declaredValueType(scope, value); got != nil {
 		return got
 	}
@@ -1265,13 +1377,9 @@ func (ec *exprChecker) argumentTypeSymbol(scope *symbols.Scope, value ast.Node) 
 }
 
 // notConstructible words the rejection of a label for a member no constructor of
-// typ binds: a feature every object of its kind has from a more general library.
+// typ binds: one that is not public, or that holds no value.
 func notConstructible(feature, typ *symbols.Symbol) string {
-	msg := fmt.Sprintf("%s is not a feature a constructor of %s binds", feature.Name, typ.Name)
-	if owner := feature.Owner(); owner != nil && owner != typ {
-		msg += fmt.Sprintf(": %s declares it for every %s; redefine it in %s to bind it", owner.Name, owner.Name, typ.Name)
-	}
-	return msg
+	return fmt.Sprintf("%s is not a feature a constructor of %s binds", feature.Name, typ.Name)
 }
 
 // memberOf reports whether feature is a member typ declares or inherits.

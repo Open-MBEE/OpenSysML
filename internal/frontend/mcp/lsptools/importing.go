@@ -19,7 +19,7 @@ type ImportDiagramInput struct {
 	Path      string `json:"path" jsonschema:"the document declaring the view, absolute or relative to the workspace root"`
 	File      string `json:"file,omitempty" jsonschema:"the draw.io file to import, absolute or relative to the workspace root; alternative to content"`
 	Content   string `json:"content,omitempty" jsonschema:"the draw.io file's text, as render_view form drawio wrote it and draw.io saved it, compressed or not; alternative to file"`
-	View      string `json:"view,omitempty" jsonschema:"the view to import when the file has several pages; omitted, the one page's view"`
+	View      string `json:"view,omitempty" jsonschema:"the view to import when the file has several pages, and with structure the view a page drawn from scratch is drawn into; omitted, the one page's view"`
 	Inline    bool   `json:"inline,omitempty" jsonschema:"write the annotations beside the elements rather than in the view's body"`
 	Structure bool   `json:"structure,omitempty" jsonschema:"let the file author the model as well: declare the shapes and lines drawn in draw.io and delete the elements whose cells were deleted, where the default reports them and leaves the model alone"`
 	Apply     bool   `json:"apply,omitempty" jsonschema:"write the edits to disk; omitted, a dry run answering the edits and the text changes they amount to"`

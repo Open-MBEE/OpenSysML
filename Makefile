@@ -824,6 +824,7 @@ scripts-coverage: ## Run the repository scripts and their tests under coverage a
 	$(SCRIPTS_COVERAGE) scripts/release-announce-test.py
 	$(SCRIPTS_COVERAGE) scripts/release-downloads-test.py
 	$(SCRIPTS_COVERAGE) scripts/ci-verified-tree-test.py
+	$(SCRIPTS_COVERAGE) scripts/ci-lost-runner-shards-test.py
 	$(SCRIPTS_COVERAGE) scripts/mkdocs_census-test.py
 	$(SCRIPTS_COVERAGE) scripts/mkdocs_suite_figures-test.py
 	$(SCRIPTS_COVERAGE) scripts/mkdocs_install_scripts-test.py
@@ -906,9 +907,9 @@ mcp-npm-coverage: ## Run the sysml-mcp npm package's tests and write coverage-mc
 	sed -e 's|^SF:|SF:$(MCP_NPM_DIR)/|' $(MCP_NPM_DIR)/coverage/lcov.info > coverage-mcp-npm.lcov
 	@echo "✓ Wrote coverage-mcp-npm.lcov"
 
-vscode-grammar: ## Regenerate the VS Code TextMate grammars and the JupyterLab CodeMirror syntax table from the keyword lists
+vscode-grammar: ## Regenerate the VS Code TextMate grammars and reserved words and the JupyterLab CodeMirror syntax table from the keyword lists
 	@echo "Generating TextMate grammars and the CodeMirror syntax table..."
-	go run ./$(VSCODE_DIR)/tools/gengrammar -out $(VSCODE_DIR)/syntaxes -codemirror-out $(JUPYTERLAB_DIR)/src/syntax.json
+	go run ./$(VSCODE_DIR)/tools/gengrammar -out $(VSCODE_DIR)/syntaxes -codemirror-out $(JUPYTERLAB_DIR)/src/syntax.json -reserved-out $(VSCODE_DIR)/src/reserved.json
 	@echo "✓ Grammars generated"
 
 # `jupyter labextension build` needs the jupyterlab Python package on PATH

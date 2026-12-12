@@ -1,0 +1,26 @@
+<xmi:XMI xmlns:xmi="http://www.omg.org/spec/XMI/20131001" xmlns:uml="http://www.omg.org/spec/UML/20161101" xmlns:sysml="http://www.omg.org/spec/SysML/20181001/SysML">
+ <uml:Model xmi:type="uml:Model" xmi:id="_model" name="Model">
+  <packagedElement xmi:type="uml:Class" xmi:id="_system" name="System">
+   <ownedAttribute xmi:type="uml:Property" xmi:id="_a" name="original" type="_receiver" aggregation="composite"/>
+   <ownedAttribute xmi:type="uml:Property" xmi:id="_b" name="alternate" type="_receiver" aggregation="composite"/>
+   <ownedAttribute xmi:type="uml:Property" xmi:id="_box" name="box" type="_container" aggregation="composite"/>
+   <ownedConnector xmi:type="uml:Connector" xmi:id="_connector" name="wire">
+    <end xmi:type="uml:ConnectorEnd" xmi:id="_source" role="_port" partWithPort="_a"/>
+    <end xmi:type="uml:ConnectorEnd" xmi:id="_target" role="_port" partWithPort="PART"/>
+   </ownedConnector>
+  </packagedElement>
+  <packagedElement xmi:type="uml:Class" xmi:id="_receiver" name="Receiver">
+   <ownedAttribute xmi:type="uml:Port" xmi:id="_port" name="input" type="_interface"/>
+  </packagedElement>
+  <packagedElement xmi:type="uml:Class" xmi:id="_interface" name="Interface"/>
+  <packagedElement xmi:type="uml:Class" xmi:id="_container" name="Container">
+   <ownedAttribute xmi:type="uml:Property" xmi:id="_inner" name="inner" type="_receiver" aggregation="composite"/>
+  </packagedElement>
+ </uml:Model>
+ <sysml:Block xmi:id="_s1" base_Class="_system"/>
+ <sysml:Block xmi:id="_s2" base_Class="_receiver"/>
+ <sysml:Block xmi:id="_s3" base_Class="_container"/>
+ <sysml:InterfaceBlock xmi:id="_s4" base_Class="_interface"/>
+ <sysml:ProxyPort xmi:id="_s5" base_Port="_port"/>
+ <sysml:NestedConnectorEnd xmi:id="_nce" base_ConnectorEnd="_target" propertyPath="PATH"/>
+</xmi:XMI>

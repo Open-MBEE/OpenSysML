@@ -181,7 +181,7 @@ func (m *migration) simulationConfig(e *sysmlv1.Element, header, note string) {
 			m.w.lines(commentLines(resultsComment(results)))
 		}
 		if len(unread) > 0 {
-			m.appliedStereotype("SimulationConfig", "", unread)
+			m.appliedStereotype(e, "SimulationConfig", "", unread)
 		}
 		m.members(e)
 		m.scope = saved

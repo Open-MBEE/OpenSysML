@@ -7,7 +7,7 @@ import "slices"
 // bindings of graph's nodes, as the same bindings written in the action's body lower.
 // Scope stays the object's, so the other end resolves where it was written.
 func PerformedPinBindings(graph *ActionGraph, prefix []string, bindings []Binding, exprs *ExprTable) ([]PinBinding, error) {
-	nodes := nodesNamed(graph.Nodes)
+	nodes := nodesNamed(graph.decls())
 	var out []PinBinding
 	for _, binding := range bindings {
 		for i, end := range binding.Ends {

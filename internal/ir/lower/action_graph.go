@@ -34,11 +34,15 @@ type ActionGraph struct {
 	// the pins on its own frame. A usage's inherited ones are its type's.
 	Parameters []Feature
 
-	// Nodes in the graph (InitialNode, FinalNode, ExecutionNode, etc.)
-	Nodes []ast.Node
+	// nodes is what the flow records of each node, by id, dense from 1 in graph
+	// order; nodes[0] is unused.
+	nodes []flowNode
 
-	// ID is each node's graph-local id, dense from 1 in the order of Nodes.
-	ID map[ast.Node]program.NodeID
+	// draft is the flow's draft while lowering builds it, nil once it is sealed.
+	draft *flowDraft
+
+	// ids is the one map back from a declaration to the id of the node lowered from it.
+	ids map[ast.Node]program.NodeID
 
 	// Origins is each node's origin by id; Origins[0] is unused.
 	Origins []program.Origin
@@ -49,37 +53,18 @@ type ActionGraph struct {
 	// Provenance maps the ids back to the declarations they were lowered from.
 	Provenance Provenance
 
-	// Edges: source node → successions in declaration order.
-	Edges map[ast.Node][]ActionEdge
-
-	// Multiplicities are the declarations on action nodes themselves.
-	Multiplicities map[ast.Node]*ast.Multiplicity
-
-	// DataFlows: source node → list of object flows
-	DataFlows map[ast.Node][]ObjectFlow
-
-	// Bodies: node → the statements that node executes, in declaration order
-	Bodies map[ast.Node][]Statement
-
-	// footprints: node → what advancing a token through the node may read, write,
-	// send, accept and converge on; computed on the first call of Footprints.
-	footprints     map[ast.Node]Footprint
+	// footprints is, by id, what advancing a token through the node may read, write,
+	// send, accept and converge on; computed on the first call of footprintList.
+	footprints     []Footprint
 	footprintsOnce sync.Once
-	// bindingFootprints: node → what binding its features, pins and payload
-	// touches, apart from its body's statements; computed by BindingFootprints.
-	bindingFootprints     map[ast.Node]Footprint
+	// bindingFootprints is, by id, what binding the node's features, pins and payload
+	// touches, apart from its body's statements; computed by bindingFootprintList.
+	bindingFootprints     []Footprint
 	bindingFootprintsOnce sync.Once
 
-	// incoming: node → the successions into it; computed on the first call of Incoming.
-	incoming     map[ast.Node][]ActionEdge
+	// incoming is, by id, the successions into the node; computed on the first call of IncomingOf.
+	incoming     [][]ActionEdge
 	incomingOnce sync.Once
-
-	// Features: node → the parameters and attributes the node declares itself,
-	// in declaration order; each performance of the node holds its own values.
-	Features map[ast.Node][]Feature
-
-	// Scopes: node → the namespace the node owns, which its features resolve in.
-	Scopes map[ast.Node]*symbols.Scope
 
 	// Bindings are the bindings with an end at a node's pin (`bind add.a = x;`).
 	Bindings []PinBinding
@@ -95,56 +80,35 @@ type ActionGraph struct {
 	// so only an `inout` pin's, which writes back, is in Bindings as well.
 	ValueBindings []PinBinding
 
-	// Accepts: node → the message that node waits for
-	Accepts map[ast.Node]Accept
-
-	// Subflows: node → the flow the node's own members state, present only for a
-	// node that states one. Its subactions are subperformances of the node, so it
-	// completes only when that flow does (action_subflow.go).
-	Subflows map[ast.Node]*Subflow
-
-	// Enclosing and EnclosingNode are the graph and node a nested flow runs under,
-	// whose pins a write under the flow streams from; nil for the outermost flow.
+	// Enclosing and enclosingNode are the graph and its node a nested flow runs under,
+	// whose pins a write under the flow streams from; nil and 0 for the outermost flow.
 	Enclosing     *ActionGraph
-	EnclosingNode ast.Node
+	enclosingNode program.NodeID
 
-	// Initial is the node the flow's ordered part starts at: the one a `first`
-	// names, else its one node no succession leads to; nil where neither exists.
-	Initial ast.Node
+	// initial is the node the flow's ordered part starts at: the one a `first`
+	// names, else its one node no succession leads to; 0 where neither exists.
+	initial program.NodeID
 
-	doneMarker ast.Node
-
-	// Concurrent are the composite subactions no succession leads to, other than
-	// Initial, in declaration order: each starts when a performance of the flow
-	// does, unordered against Initial and against each other (StartFlow).
-	Concurrent []ast.Node
+	// concurrent are the composite subactions no succession leads to, other than initial, in
+	// declaration order: each starts with the flow, unordered against the others (StartFlow).
+	concurrent []program.NodeID
 
 	// Invalid is the error a stated body's flow failed to lower with,
 	// reported at initialize().
 	Invalid error
 
-	// FinalNodes (may be multiple)
-	Finals []ast.Node
+	// finals are the flow's final nodes; there may be several.
+	finals []program.NodeID
+
+	// flowSources are the nodes an object flow leaves, in id order.
+	flowSources []program.NodeID
 
 	// Connections are the connectors declared in the action body, which is how
 	// a `send ... via <port>` finds the ports it reaches.
 	Connections []Connection
 
-	// StatementRuns marks the nodes of a block's own flow that stand for a run of
-	// statements rather than for an action node (block_graph.go). Such a node is
-	// keyed by the first statement of the run, whose name names no step.
-	StatementRuns map[ast.Node]bool
-
-	// StatementOrders holds order metadata for body lists lowered as part of a
-	// calculation block's own flow.
-	StatementOrders map[ast.Node]*StatementOrder
-
 	// UnstatedCaseFlow marks an unordered case body lifted into an action graph.
 	UnstatedCaseFlow bool
-
-	// BlockNodes lists, per node, the action nodes its body's blocks (an `if` branch,
-	// a loop body) declare, in declaration order: subperformances reached by name from it.
-	BlockNodes map[ast.Node][]ast.Node
 
 	// resolver is the name-resolution tier's, by which lowering tells the metadata
 	// it gives a meaning to (Probability) from any other; nil reads none.
@@ -164,25 +128,49 @@ type ActionGraph struct {
 	// inherited are the actions the action specializes, nearest general first.
 	inherited []Inherited
 
-	// Performs records the inherited action type a redefining node performs
-	// when the node has no own invocation.
-	Performs map[ast.Node]PerformedType
-
-	// MergedTypedSubflows records typed action nodes whose body was merged into
-	// their subflow, so runtime does not perform the typing a second time.
-	MergedTypedSubflows map[ast.Node]PerformedType
-
-	replacedByIncompatible map[ast.Node]ast.Node
-
-	// impliedSteps: chained action → the step a succession end chaining to it
-	// through an object implies, where the body states no step performing it.
-	impliedSteps map[chainKey]ast.Node
 	// generals are the bodies of the actions the action specializes, nearest first.
 	generals []*symbols.Scope
 
 	// declaredIn: inherited node, flow or binding declaration → the scope of the
 	// general's body it was written in, which says which document declares it.
 	declaredIn map[ast.Node]*symbols.Scope
+}
+
+// flowNode is what a flow records of one node.
+type flowNode struct {
+	// edges are the successions out of the node, in declaration order.
+	edges []ActionEdge
+	// multiplicity is the one the node's declaration states.
+	multiplicity *ast.Multiplicity
+	// flows are the object flows out of the node.
+	flows []ObjectFlow
+	// body is the statements the node executes, in declaration order.
+	body []Statement
+	// features are the parameters and attributes the node declares itself, in
+	// declaration order; each performance of the node holds its own values.
+	features []Feature
+	// scope is the namespace the node owns, which its features resolve in.
+	scope *symbols.Scope
+	// accept is the message the node waits for, nil for a node that accepts none.
+	accept *Accept
+	// subflow is the flow the node's own members state, nil for a node stating none; the
+	// node completes only when that flow does (action_subflow.go).
+	subflow *Subflow
+	// statementRun marks a node of a block's own flow that stands for a run of
+	// statements rather than for an action node (block_graph.go).
+	statementRun bool
+	// order is the order metadata of a body lowered as part of a calculation
+	// block's own flow.
+	order *StatementOrder
+	// blockNodes are the action nodes the blocks of the body (an `if` branch, a loop
+	// body) declare, in declaration order: subperformances reached by name from it.
+	blockNodes []ast.Node
+	// performs is the inherited action type a redefining node performs when it has
+	// no invocation of its own.
+	performs *PerformedType
+	// mergedType is the typing whose body was merged into the node's subflow, so
+	// the runtime does not perform the typing a second time.
+	mergedType *PerformedType
 }
 
 // PerformedType is an action invocation inherited through action-node
@@ -197,17 +185,7 @@ type PerformedType struct {
 
 // Incoming returns the successions into node, in the declaration order of the
 // nodes they leave. The result is shared: callers must not modify it.
-func (g *ActionGraph) Incoming(node ast.Node) []ActionEdge {
-	g.incomingOnce.Do(func() {
-		g.incoming = make(map[ast.Node][]ActionEdge)
-		for _, source := range g.Nodes {
-			for _, edge := range g.Edges[source] {
-				g.incoming[edge.Target] = append(g.incoming[edge.Target], edge)
-			}
-		}
-	})
-	return g.incoming[node]
-}
+func (g *ActionGraph) Incoming(node ast.Node) []ActionEdge { return g.IncomingOf(g.ids[node]) }
 
 // recordDeclaredIn records the scope of the body an inherited declaration was written in.
 func (g *ActionGraph) recordDeclaredIn(decl ast.Node, scope *symbols.Scope) {
@@ -251,8 +229,8 @@ func (g *ActionGraph) Inherited() []Inherited {
 				out = append(out, in)
 			}
 		}
-		for _, node := range g.Nodes {
-			if sub := g.Subflows[node]; sub != nil && sub.Graph != nil {
+		for _, node := range g.decls() {
+			if sub := g.subflowAt(node); sub != nil && sub.Graph != nil {
 				collect(sub.Graph)
 			}
 		}
@@ -1037,18 +1015,25 @@ func lowerActionFlowWithTyping(members []ast.Node, scope *symbols.Scope, resolve
 
 func lowerActionFlowWithTypingAndAncestors(
 	members []ast.Node, scope *symbols.Scope, resolver *resolve.Resolver, exprs *ExprTable, typing bool, ancestors []ast.Node,
-) (graph *ActionGraph, err error) {
+) (*ActionGraph, error) {
+	draft, err := draftActionFlow(members, scope, resolver, exprs, typing, ancestors)
+	if draft == nil {
+		return nil, err
+	}
+	return draft.seal(), err
+}
+
+// draftActionFlow lowers the members of an action body to the draft of its flow, for
+// the caller to seal; with an error the draft holds what was lowered before it.
+func draftActionFlow(
+	members []ast.Node, scope *symbols.Scope, resolver *resolve.Resolver, exprs *ExprTable, typing bool, ancestors []ast.Node,
+) (graph *flowDraft, err error) {
 	if exprs == nil {
 		exprs = NewExprTable(resolver)
 	}
-	defer func() {
-		if graph != nil {
-			graph.assignIDs()
-		}
-	}()
 	generals, cyclic := resolve.ActionGeneralization(scope, typing)
 	if cyclic {
-		graph = newActionGraph(scope)
+		graph = newFlowDraft(scope)
 		graph.resolver, graph.Exprs = resolver, exprs
 		graph.lowering = actionLoweringAncestors(scope, ancestors)
 		return graph, fmt.Errorf("%w: %s", ErrCyclicSpecialization, actionDescription(scope))
@@ -1082,7 +1067,7 @@ func lowerActionFlowWithTypingAndAncestors(
 		return graph, err
 	}
 	recordBlockNodes(graph)
-	encloseBlockFlows(graph)
+	graph.enclosesBlocks = true
 	return graph, nil
 }
 
@@ -1108,7 +1093,7 @@ func actionLoweringAncestors(scope *symbols.Scope, ancestors []ast.Node) []ast.N
 // actionEdgeLowerer lowers the members of an action body that connect its nodes,
 // once the nodes themselves are collected.
 type actionEdgeLowerer struct {
-	graph        *ActionGraph
+	graph        *flowDraft
 	scope        *symbols.Scope
 	weights      *probabilityReader
 	nodes        nodeLookup
@@ -1306,8 +1291,8 @@ func (l *actionEdgeLowerer) sameMultiplicities(existing, edge ActionEdge) bool {
 	}
 	source := func(e ActionEdge) *ast.Multiplicity { return e.SourceMultiplicity }
 	target := func(e ActionEdge) *ast.Multiplicity { return e.TargetMultiplicity }
-	return sameActionEdgeEndMultiplicity(l.graph, l.model, existing, edge, source) &&
-		sameActionEdgeEndMultiplicity(l.graph, l.model, existing, edge, target)
+	return sameActionEdgeEndMultiplicity(l.graph.ActionGraph, l.model, existing, edge, source) &&
+		sameActionEdgeEndMultiplicity(l.graph.ActionGraph, l.model, existing, edge, target)
 }
 
 // sameActionEdgeEndMultiplicity compares the end multiplicity that end selects on both edges.
@@ -1601,7 +1586,7 @@ func (l *actionEdgeLowerer) successionUsage(n *ast.Usage) error {
 	})
 }
 
-func hasDeclaredNodeMultiplicity(graph *ActionGraph, ends []*ast.ConnectorEnd) bool {
+func hasDeclaredNodeMultiplicity(graph *flowDraft, ends []*ast.ConnectorEnd) bool {
 	for _, end := range ends {
 		node := resolveActionEndpoint(graph, connectorEndReference(end), false)
 		if graph.HasStepMultiplicity(node, nil) {
@@ -1614,7 +1599,7 @@ func hasDeclaredNodeMultiplicity(graph *ActionGraph, ends []*ast.ConnectorEnd) b
 // lowerInheritedPinConnections lowers the bindings and flows the actions the
 // action specializes wrote at pins of its nodes, nearest general first: a node
 // the action inherits keeps the connections its declaring action stated at it.
-func lowerInheritedPinConnections(graph *ActionGraph, bodies []*symbols.Scope) error {
+func lowerInheritedPinConnections(graph *flowDraft, bodies []*symbols.Scope) error {
 	for _, body := range bodies {
 		if !hasInheritedBody(graph, body) {
 			graph.inherited = append(graph.inherited, Inherited{Decl: body.Node(), Body: body})
@@ -1691,7 +1676,7 @@ func nodesNamed(nodes []ast.Node) nodeLookup {
 // node of graph standing for the declaration that name has in that body — the
 // declaration itself or a node redefining it — never to an unrelated node that
 // took the name in the specializing action.
-func inheritedNodeLookup(graph *ActionGraph, body *symbols.Scope) nodeLookup {
+func inheritedNodeLookup(graph *flowDraft, body *symbols.Scope) nodeLookup {
 	return func(name string) ast.Node {
 		decl, ok := resolve.ActionNodeOfBody(body, name)
 		if !ok {
@@ -1711,7 +1696,7 @@ func inheritedNodeLookup(graph *ActionGraph, body *symbols.Scope) nodeLookup {
 // resolveFirstNode reinterprets a one-ended `first a;` whose name is a node the
 // body declares: a is the flow's first node, so the initial node it parsed as is
 // not a node of the graph.
-func resolveFirstNode(graph *ActionGraph) error {
+func resolveFirstNode(graph *flowDraft) error {
 	initial, ok := graph.Initial.(*ast.InitialNode)
 	if !ok || !initial.Named() {
 		return nil
@@ -1792,7 +1777,7 @@ func (l *actionEdgeLowerer) resolveGates() error {
 }
 
 // flowSourceNamed returns the node the flow of that name leaves, nil for none.
-func flowSourceNamed(graph *ActionGraph, name string) ast.Node {
+func flowSourceNamed(graph *flowDraft, name string) ast.Node {
 	for _, node := range graph.Nodes {
 		for _, flow := range graph.DataFlows[node] {
 			if flow.Name == name {
@@ -1805,7 +1790,7 @@ func flowSourceNamed(graph *ActionGraph, name string) ast.Node {
 
 // lowerPinBindings lowers a binding to one PinBinding per end that addresses a
 // pin of a node nodes resolves; a binding addressing no node lowers to nothing.
-func lowerPinBindings(graph *ActionGraph, nodes nodeLookup, u *ast.Usage, scope *symbols.Scope) ([]PinBinding, error) {
+func lowerPinBindings(graph *flowDraft, nodes nodeLookup, u *ast.Usage, scope *symbols.Scope) ([]PinBinding, error) {
 	binding, ok := lowerBinding(u, scope)
 	if !ok {
 		return nil, nil
@@ -1858,7 +1843,7 @@ type OwnBinding struct {
 }
 
 // ownBindings lowers a binding whose ends each name one feature and no node.
-func ownBindings(graph *ActionGraph, nodes nodeLookup, u *ast.Usage, scope *symbols.Scope) []OwnBinding {
+func ownBindings(graph *flowDraft, nodes nodeLookup, u *ast.Usage, scope *symbols.Scope) []OwnBinding {
 	binding, ok := lowerBinding(u, scope)
 	if !ok {
 		return nil
@@ -1886,7 +1871,7 @@ func namesNode(nodes nodeLookup, scope, in *symbols.Scope, name string) bool {
 
 // ownEndName is the feature of scope's action a binding end names, and the scope that
 // declares it: scope for a plain name, else the action or general qualifying it.
-func ownEndName(graph *ActionGraph, end ast.Node, scope *symbols.Scope) (string, *symbols.Scope) {
+func ownEndName(graph *flowDraft, end ast.Node, scope *symbols.Scope) (string, *symbols.Scope) {
 	if ref, ok := end.(*ast.FeatureReference); ok {
 		end = ref.Name
 	}
@@ -1943,8 +1928,8 @@ func qualifiedBy(scope *symbols.Scope, qualifier []ast.NameSegment) bool {
 // reaches through under that one, and the pin: `leg.inner.v` is leg, [inner], v. node
 // is nil for an end addressing no node; a path reaching into a node that holds no
 // such nested action is an error.
-func pinPath(graph *ActionGraph, nodes nodeLookup, end ast.Node) (node ast.Node, path []ast.Node, pin string, err error) {
-	return pinPathOf(graph, nodes, end, endSegments(end))
+func pinPath(graph *flowDraft, nodes nodeLookup, end ast.Node) (node ast.Node, path []ast.Node, pin string, err error) {
+	return pinPathOf(graph.ActionGraph, nodes, end, endSegments(end))
 }
 
 // pinPathOf is pinPath over segments, the names of end left once a prefix the
@@ -1959,7 +1944,7 @@ func pinPathOf(graph *ActionGraph, nodes nodeLookup, end ast.Node, segments []st
 	}
 	current, in := node, graph
 	for _, name := range segments[1 : len(segments)-1] {
-		next, flow := nestedNodeNamed(in, current, name)
+		next, flow := in.nestedNode(current, func(candidate ast.Node) bool { return nodeAnswersTo(candidate, name) })
 		if next == nil {
 			return nil, nil, "", fmt.Errorf("binding end %s reaches into %s, which %s; bind at a pin of %s itself",
 				flowEndText(end), getNodeName(current), holdsNoNested(current, name), getNodeName(current))
@@ -2012,7 +1997,7 @@ func nodeAnswering(nodes []ast.Node, name string) ast.Node {
 // lowerFeatures records the parameters and attributes a node declares itself. An
 // `inout` pin valued by a feature name is bound to that feature, as a feature value
 // binds the feature to its result, so what the node leaves in the pin writes back.
-func lowerFeatures(graph *ActionGraph, node *ast.Usage, scope *symbols.Scope) {
+func lowerFeatures(graph *flowDraft, node *ast.Usage, scope *symbols.Scope) {
 	members := make([]effectiveActionMember, 0, len(node.Members))
 	for _, member := range node.Members {
 		members = append(members, effectiveActionMember{Decl: unwrapMembership(member), Scope: scope})
@@ -2020,7 +2005,7 @@ func lowerFeatures(graph *ActionGraph, node *ast.Usage, scope *symbols.Scope) {
 	lowerEffectiveActionNodeFeatures(graph, node, scope, members)
 }
 
-func lowerEffectiveActionNodeFeatures(graph *ActionGraph, node *ast.Usage, scope *symbols.Scope, members []effectiveActionMember) {
+func lowerEffectiveActionNodeFeatures(graph *flowDraft, node *ast.Usage, scope *symbols.Scope, members []effectiveActionMember) {
 	if graph.Features == nil {
 		graph.Features = make(map[ast.Node][]Feature)
 	}
@@ -2199,7 +2184,7 @@ func lowerParameters(members []ast.Node, scope *symbols.Scope) []Feature {
 // value naming a feature, once every node is collected so a value naming another
 // node's pin (`in t = heat.t;`) finds that node. A value reaching into a node
 // that holds no such pin binds the pin to no node and is left to the executor.
-func lowerValueBindings(graph *ActionGraph) {
+func lowerValueBindings(graph *flowDraft) {
 	nodes := nodesNamed(graph.Nodes)
 	for _, node := range graph.Nodes {
 		u, ok := node.(*ast.Usage)
@@ -2386,7 +2371,7 @@ func DeclaresNodeFeature(m *ast.Usage) bool {
 // lowerNodeBody records the statements the body of an action node declares, so
 // a body the notation admits on a control node or a succession executes when a
 // token reaches it rather than being dropped.
-func lowerNodeBody(graph *ActionGraph, node ast.Node, members []ast.Node, scope *symbols.Scope) {
+func lowerNodeBody(graph *flowDraft, node ast.Node, members []ast.Node, scope *symbols.Scope) {
 	body := childScope(scope, node)
 	for _, member := range BodyStatementMembers(members) {
 		graph.Bodies[node] = append(graph.Bodies[node], lowerStatement(unwrapMembership(member), body, graph.resolver, graph.Exprs, graph.lowering))
@@ -2396,7 +2381,7 @@ func lowerNodeBody(graph *ActionGraph, node ast.Node, members []ast.Node, scope 
 // lowerControlFeatures records the directed features a fork, join or merge declares
 // (`in ref inputObject1; out ref outputObject1 = inputObject1;`): the values the
 // object flows through it carry in and out.
-func lowerControlFeatures(graph *ActionGraph, node ast.Node, scope *symbols.Scope) {
+func lowerControlFeatures(graph *flowDraft, node ast.Node, scope *symbols.Scope) {
 	if !CarriesObjects(node) {
 		return
 	}
@@ -2887,7 +2872,7 @@ func resolveEnd(nodes []ast.Node, qname *ast.QualifiedName, member ast.Node) ast
 
 // resolveActionEndpointForEdge resolves an edge end, which the notation may have
 // bound to a member by position rather than named.
-func resolveActionEndpointForEdge(graph *ActionGraph, ref, member ast.Node, source bool) ast.Node {
+func resolveActionEndpointForEdge(graph *flowDraft, ref, member ast.Node, source bool) ast.Node {
 	if member != nil {
 		return resolveEnd(graph.Nodes, nil, member)
 	}
@@ -2896,7 +2881,7 @@ func resolveActionEndpointForEdge(graph *ActionGraph, ref, member ast.Node, sour
 
 // resolveActionEndpoint resolves an action edge end, or the implied start/done
 // node it names when the body declares no such node.
-func resolveActionEndpoint(graph *ActionGraph, ref ast.Node, source bool) ast.Node {
+func resolveActionEndpoint(graph *flowDraft, ref ast.Node, source bool) ast.Node {
 	node := findNodeByReference(graph.Nodes, ref)
 	if node != nil {
 		return node
@@ -2914,7 +2899,7 @@ func resolveActionEndpoint(graph *ActionGraph, ref ast.Node, source bool) ast.No
 	return nil
 }
 
-func ensureImpliedStart(graph *ActionGraph, ref ast.Node) ast.Node {
+func ensureImpliedStart(graph *flowDraft, ref ast.Node) ast.Node {
 	if graph.Initial != nil {
 		return graph.Initial
 	}
@@ -2927,7 +2912,7 @@ func ensureImpliedStart(graph *ActionGraph, ref ast.Node) ast.Node {
 	return initial
 }
 
-func ensureImpliedDone(graph *ActionGraph, ref ast.Node) ast.Node {
+func ensureImpliedDone(graph *flowDraft, ref ast.Node) ast.Node {
 	for _, final := range graph.Finals {
 		if getNodeName(final) == "done" {
 			return final
@@ -3124,7 +3109,7 @@ func nodeName(node ast.Node) (string, bool) {
 // Both ends must name action nodes of this graph, since a data flow moves a
 // value from one node's output to another's input; an end naming anything else
 // is reported rather than dropped.
-func lowerFlow(graph *ActionGraph, scope *symbols.Scope, nodes nodeLookup, flow *ast.Usage) (ast.Node, ObjectFlow, error) {
+func lowerFlow(graph *flowDraft, scope *symbols.Scope, nodes nodeLookup, flow *ast.Usage) (ast.Node, ObjectFlow, error) {
 	name, _ := ast.EffectiveName(flow)
 	// An indexed end selects one element of a feature of the flow's owner; a
 	// flow between the pins of action nodes moves whole pin values.
@@ -3188,7 +3173,7 @@ func lowerFlow(graph *ActionGraph, scope *symbols.Scope, nodes nodeLookup, flow 
 
 // payloadNames are the names a flow's payload names a pin by, the primary one first: the one it
 // declares, else those of the feature it redefines (`flow of :>> torque from a to b`).
-func payloadNames(graph *ActionGraph, scope *symbols.Scope, flow *ast.Usage) []string {
+func payloadNames(graph *flowDraft, scope *symbols.Scope, flow *ast.Usage) []string {
 	if name := ast.SimpleName(flow.FlowEnds.Payload); name != "" {
 		return []string{name}
 	}
@@ -3215,7 +3200,7 @@ func payloadNames(graph *ActionGraph, scope *symbols.Scope, flow *ast.Usage) []s
 
 // pinNamed is the name the pin of node goes by: the one written at the end, else the payload's,
 // read as the primary name of the feature of node answering to it, which a short name does too.
-func pinNamed(graph *ActionGraph, scope *symbols.Scope, node ast.Node, written string, payload []string) string {
+func pinNamed(graph *flowDraft, scope *symbols.Scope, node ast.Node, written string, payload []string) string {
 	names := payload
 	if written != "" {
 		names = []string{written}
@@ -3224,7 +3209,7 @@ func pinNamed(graph *ActionGraph, scope *symbols.Scope, node ast.Node, written s
 		return ""
 	}
 	for _, name := range names {
-		if primary, ok := featureAnsweringTo(graph, scope, node, name); ok {
+		if primary, ok := featureAnsweringTo(graph.ActionGraph, scope, node, name); ok {
 			return primary
 		}
 	}
@@ -3255,7 +3240,7 @@ func featureAnsweringTo(graph *ActionGraph, scope *symbols.Scope, node ast.Node,
 
 // succeedFlow adds the succession a `succession flow` also states: the target
 // starts once the source completes and the value has moved.
-func succeedFlow(graph *ActionGraph, source ast.Node, flow ObjectFlow) {
+func succeedFlow(graph *flowDraft, source ast.Node, flow ObjectFlow) {
 	if flow.Kind != FlowSuccession {
 		return
 	}

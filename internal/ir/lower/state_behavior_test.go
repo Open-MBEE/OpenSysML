@@ -60,10 +60,10 @@ func TestStateBehaviorBodyStatingAFlowIsLoweredToAnActionGraph(t *testing.T) {
 			t.Fatalf("%s body block: Graph=%v Stated=%v Own=%v, want the stated flow of its own",
 				tc.kind, block.Graph != nil, block.Stated, block.Own)
 		}
-		if block.Graph.Initial == nil {
+		if block.Graph.DeclOf(block.Graph.initial) == nil {
 			t.Fatalf("%s body flow has no initial node", tc.kind)
 		}
-		edges := block.Graph.Edges[block.Graph.Initial]
+		edges := block.Graph.at(block.Graph.DeclOf(block.Graph.initial)).edges
 		if len(edges) != 1 || edges[0].Target != nodeNamed(t, block.Graph, tc.into) {
 			t.Errorf("%s body flow's first succession = %v, want one into %s", tc.kind, edges, tc.into)
 		}
@@ -137,8 +137,8 @@ func TestStateBehaviorBodyStartsAtItsOneUnprecededStep(t *testing.T) {
 	if !ok || block.Graph == nil {
 		t.Fatalf("do body is not a stated flow: %#v", graph.Behaviors[stateNamed(graph, "s")].Do[0].Body)
 	}
-	if block.Graph.Initial != nodeNamed(t, block.Graph, "a") {
-		t.Errorf("initial node = %v, want the unpreceded step a", block.Graph.Initial)
+	if block.Graph.DeclOf(block.Graph.initial) != nodeNamed(t, block.Graph, "a") {
+		t.Errorf("initial node = %v, want the unpreceded step a", block.Graph.DeclOf(block.Graph.initial))
 	}
 }
 
@@ -166,8 +166,8 @@ func TestStateBehaviorBodyWithAmbiguousStartKeepsNoInitial(t *testing.T) {
 		if !ok || block.Graph == nil {
 			t.Fatalf("%s: do body is not a stated flow", name)
 		}
-		if block.Graph.Initial != nil {
-			t.Errorf("%s: initial node = %v, want none", name, block.Graph.Initial)
+		if block.Graph.DeclOf(block.Graph.initial) != nil {
+			t.Errorf("%s: initial node = %v, want none", name, block.Graph.DeclOf(block.Graph.initial))
 		}
 	}
 }

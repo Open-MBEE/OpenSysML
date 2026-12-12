@@ -388,6 +388,14 @@ the suite over a commit with a queue-tier or full-tier run, while `build-test` o
 tag's `release` workflow accept only a full-tier run (a tag also a green `build-test` of `main`
 on the same commit); see [releasing](docs/project/releasing.md).
 
+A merge-queue Go shard whose runner died under it (GitHub fails the job with no failed step and the
+annotation "runner lost communication with the server") says nothing about the commit, so the
+build gives it one more run: `Go shards that lost their runner` (`scripts/ci-lost-runner-shards.py`)
+names such shards once all have finished, `Go queue tests (…) retry` runs them, and `Build and test`
+accepts a pass there in place of the lost job. A shard that failed a step, was cancelled or timed
+out is never retried, and neither is a lost one beside it; a retry that fails or is lost again
+fails the build. The workflow run itself still ends as failed, because the lost job did.
+
 The first job, `Changed areas`, runs `scripts/ci-changed-areas.sh`, which decides the tier from
 the event, the label `ci:full` and the paths (`CI_TIER=quick|queue|full` forces it), and the
 areas from the pull request's files; the rest of the jobs are gated on what it reports: a

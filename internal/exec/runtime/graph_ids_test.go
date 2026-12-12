@@ -109,6 +109,17 @@ func (c *graphIDCheck) node(g *lower.ActionGraph, what string, node ast.Node, id
 	}
 }
 
+// id checks that id names a node of g, 0 only where a flow may have none.
+func (c *graphIDCheck) id(g *lower.ActionGraph, what string, id program.NodeID, optional bool) {
+	c.t.Helper()
+	if id == 0 && optional {
+		return
+	}
+	if id == 0 || int(id) >= len(g.Origins) || g.DeclOf(id) == nil {
+		c.errorf("%s: id %d names no node of the flow", what, id)
+	}
+}
+
 func (c *graphIDCheck) nodes(g *lower.ActionGraph, what string, nodes []ast.Node, ids []program.NodeID) {
 	c.t.Helper()
 	if len(nodes) != len(ids) {
@@ -134,63 +145,35 @@ func (c *graphIDCheck) action(g *lower.ActionGraph) {
 	if len(g.Origins) != len(g.Kinds) {
 		c.errorf("%d origins for %d kinds", len(g.Origins), len(g.Kinds))
 	}
-	c.node(g, "Initial", g.Initial, g.InitialID())
-	c.nodes(g, "Concurrent", g.Concurrent, g.ConcurrentIDs())
+	c.id(g, "InitialID", g.InitialID(), true)
+	for _, id := range g.ConcurrentIDs() {
+		c.id(g, "ConcurrentIDs", id, false)
+	}
 	c.nodes(g, "Starts", g.Starts(), g.StartIDs())
-	c.nodes(g, "Finals", g.Finals, g.FinalIDs())
+	for _, id := range g.FinalIDs() {
+		c.id(g, "FinalIDs", id, false)
+	}
 	if g.Enclosing != nil {
-		c.node(g.Enclosing, "EnclosingNode", g.EnclosingNode, g.EnclosingNodeID())
+		c.id(g.Enclosing, "EnclosingNodeID", g.EnclosingNodeID(), false)
 	}
-	keyed := map[ast.Node]bool{}
-	for node := range g.Edges {
-		keyed[node] = true
-	}
-	for node := range g.DataFlows {
-		keyed[node] = true
-	}
-	for node := range g.Bodies {
-		keyed[node] = true
-	}
-	for node := range g.Features {
-		keyed[node] = true
-	}
-	for node := range g.Accepts {
-		keyed[node] = true
-	}
-	for node := range g.Subflows {
-		keyed[node] = true
-	}
-	for node := range g.StatementRuns {
-		keyed[node] = true
-	}
-	for node := range g.BlockNodes {
-		keyed[node] = true
-	}
-	for node := range g.StatementOrders {
-		keyed[node] = true
-	}
-	for node := range keyed {
-		c.node(g, "table key", node, g.ID[node])
-	}
-	if len(g.NodeIDs()) != len(g.Nodes) {
-		c.errorf("%d ids for %d nodes", len(g.NodeIDs()), len(g.Nodes))
+	if len(g.NodeIDs()) != g.NodeCount() {
+		c.errorf("%d ids for %d nodes", len(g.NodeIDs()), g.NodeCount())
 	}
 	for i := 1; i < len(g.Origins); i++ {
 		id := program.NodeID(i) // #nosec G115 -- a table index
-		node := g.Provenance.Node(id)
-		c.node(g, "ID", node, g.ID[node])
-		if g.StatementOrderOf(id) != g.StatementOrders[node] {
-			c.errorf("StatementOrderOf(%d) differs from the node's", id)
+		node := g.DeclOf(id)
+		c.node(g, "DeclOf", node, id)
+		if got, ok := g.NodeIDOf(node); !ok || got != id {
+			c.errorf("NodeIDOf(DeclOf(%d)) = %d, %t", id, got, ok)
 		}
-		edges := g.EdgesOf(id)
-		if len(edges) != len(g.Edges[node]) {
-			c.errorf("EdgesOf(%d): %d edges, want %d", id, len(edges), len(g.Edges[node]))
-		}
-		for _, edge := range edges {
+		for _, edge := range g.EdgesOf(id) {
 			c.node(g, "ActionEdge.Source", edge.Source, edge.SourceID)
 			c.node(g, "ActionEdge.Target", edge.Target, edge.TargetID)
 			if edge.SourceID != id || edge.TargetID == 0 {
 				c.errorf("edge %d -> %d listed under %d", edge.SourceID, edge.TargetID, id)
+			}
+			if !slices.ContainsFunc(g.IncomingOf(edge.TargetID), func(in lower.ActionEdge) bool { return in.SourceID == id }) {
+				c.errorf("edge %d -> %d is not incoming to its target", id, edge.TargetID)
 			}
 		}
 		for _, edge := range g.IncomingOf(id) {
@@ -198,11 +181,7 @@ func (c *graphIDCheck) action(g *lower.ActionGraph) {
 				c.errorf("edge %d -> %d listed as incoming to %d", edge.SourceID, edge.TargetID, id)
 			}
 		}
-		flows := g.FlowsOf(id)
-		if len(flows) != len(g.DataFlows[node]) {
-			c.errorf("FlowsOf(%d): %d flows, want %d", id, len(flows), len(g.DataFlows[node]))
-		}
-		for _, flow := range flows {
+		for _, flow := range g.FlowsOf(id) {
 			c.node(g, "ObjectFlow.Target", flow.Target, flow.TargetID)
 			if !g.ReceivesFlow(flow.TargetID) {
 				c.errorf("ReceivesFlow(%d) is false at the target of a flow from %d", flow.TargetID, id)
@@ -211,31 +190,21 @@ func (c *graphIDCheck) action(g *lower.ActionGraph) {
 				c.errorf("flow from %d listed under %d", flow.SourceID, id)
 			}
 		}
-		if len(g.BodyOf(id)) != len(g.Bodies[node]) || len(g.FeaturesOf(id)) != len(g.Features[node]) {
-			c.errorf("BodyOf/FeaturesOf(%d) differ from the node's", id)
-		}
-		if _, ok := g.AcceptOf(id); ok != (g.Kinds[id] == program.NodeAccept && ok) {
+		if _, ok := g.AcceptOf(id); ok && g.Kinds[id] != program.NodeAccept {
 			c.errorf("AcceptOf(%d) on a %s node", id, g.Kinds[id])
 		}
-		if g.SubflowOf(id) != g.Subflows[node] || g.StatementRun(id) != g.StatementRuns[node] {
-			c.errorf("SubflowOf/StatementRun(%d) differ from the node's", id)
-		}
-		block := g.BlockNodesOf(id)
-		if len(block) != len(g.BlockNodes[node]) {
-			c.errorf("BlockNodesOf(%d): %d nodes, want %d", id, len(block), len(g.BlockNodes[node]))
-		} else {
-			for i, ref := range block {
-				c.node(ref.Graph, "BlockNodes", g.BlockNodes[node][i], ref.ID)
-				if one, ok := g.BlockNodeOf(id, g.BlockNodes[node][i]); !ok || one != ref {
-					c.errorf("BlockNodeOf(%d) of block node %d: %v, %t; want %v", id, i, one, ok, ref)
-				}
+		for i, ref := range g.BlockNodesOf(id) {
+			decl := ref.Graph.DeclOf(ref.ID)
+			c.node(ref.Graph, "BlockNodesOf", decl, ref.ID)
+			if one, ok := g.BlockNodeOf(id, decl); !ok || one != ref {
+				c.errorf("BlockNodeOf(%d) of block node %d: %v, %t; want %v", id, i, one, ok, ref)
 			}
 		}
 		if _, ok := g.BlockNodeOf(id, node); ok {
 			c.errorf("BlockNodeOf(%d) finds the node among its own block nodes", id)
 		}
-		c.statements(g.Bodies[node])
-		if sub := g.Subflows[node]; sub != nil {
+		c.statements(g.BodyOf(id))
+		if sub := g.SubflowOf(id); sub != nil {
 			c.action(sub.Graph)
 		}
 	}

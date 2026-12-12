@@ -35,13 +35,13 @@ func TestLoweredBodyFeaturesPreserveValueOperators(t *testing.T) {
 	}
 
 	var nested ast.Node
-	for _, node := range graph.Nodes {
+	for _, node := range graph.decls() {
 		if getNodeName(node) == "nested" {
 			nested = node
 			break
 		}
 	}
-	features := graph.Features[nested]
+	features := graph.at(nested).features
 	nestedBindings := make(map[string]bool, len(features))
 	for _, feature := range features {
 		nestedBindings[feature.Name] = feature.Binding
@@ -51,8 +51,8 @@ func TestLoweredBodyFeaturesPreserveValueOperators(t *testing.T) {
 	}
 
 	var local Declare
-	for _, node := range graph.Nodes {
-		for _, statement := range graph.Bodies[node] {
+	for _, node := range graph.decls() {
+		for _, statement := range graph.at(node).body {
 			branch, ok := statement.(If)
 			if !ok {
 				continue

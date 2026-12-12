@@ -361,8 +361,10 @@ func (e Effect) Performed(resolver *resolve.Resolver, scope *symbols.Scope) []*s
 
 // FootprintOf is the footprint of the node behind id, false for a node the graph has none for.
 func (g *ActionGraph) FootprintOf(id program.NodeID) (Footprint, bool) {
-	fp, ok := g.Footprints()[g.Provenance.Node(id)]
-	return fp, ok
+	if id == 0 || int(id) >= len(g.nodes) {
+		return Footprint{}, false
+	}
+	return g.footprintList()[id], true
 }
 
 // ControlIDs are the nodes the footprint converges on, 0 for one the graph does not index.
