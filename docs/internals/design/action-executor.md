@@ -7,28 +7,36 @@ How a token moves through a lowered `ActionGraph`. The behavior as a user sees i
 
 ```
 Token {
-    ID:       int64           // Unique token identifier
-    Location: NodeRef         // Current node, by id in its flow
-    Data:     map[string]Value // Token carries data through execution
+    ID:       int64            // Unique token identifier
+    Location: NodeRef          // Current node, by id in its flow
+    Via:      lower.ActionEdge // The succession that delivered it
+    Wait:     *AcceptWait      // Set while the token is parked at an accept node
 }
 ```
+
+A token carries no values of its own: the features of an action are one space that every
+token of its performance shares (`ActionExecutor.Data`).
 
 **Execution states:**
 - `StateReady` - Executor created, not started
 - `StateRunning` - Execution in progress (tokens active)
-- `StateCompleted` - All tokens consumed at FinalNode
+- `StateCompleted` - Reached a terminal state
 - `StateSuspended` - Execution paused (for debugging)
+- `StateWaiting` - Every remaining token is parked at an accept
+- `StateTerminated` - Ended by a terminate before reaching a terminal state
 
 ### Guard Evaluation
 
-Guards use the runtime expression evaluator with token data:
+A guard is a lowered expression, evaluated in the scope its succession was declared in and
+reading the features of the performance (`guardHolds`):
 
 ```go
-// Token data: {x: 15, y: 20}
-ec := newEvalContext(ctx)
-ec.Push(token.Data)  // Token data becomes evaluation scope
-result, _ := ec.Eval(guardExpression)  // Evaluate guard
-if result.Kind == ValConst && result.Const.Bool {
+ec = ec.evalIn(graph.DeclScope(edge.Decl)).reading(graph.Exprs)
+result, err := guardResult(ec, edge.Guard, edge.GuardID) // no guard is true
+if readsNoValue(err) {
+    // A guard reading a feature with no value is not true: the edge is not taken
+}
+if result.isBool() && result.Const.Bool {
     // Guard is true, take this edge
 }
 ```
