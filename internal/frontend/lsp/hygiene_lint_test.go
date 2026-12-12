@@ -10,6 +10,7 @@ import (
 	"go.lsp.dev/uri"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
@@ -242,6 +243,32 @@ func TestCodeActionRenamesTheOtherLanguagesKeyword(t *testing.T) {
 	acts := fixesOf(t, s, name)
 	if len(acts) != 1 || acts[0].Title != "Rename 'type' to 'Type'" {
 		t.Errorf("actions = %+v, want the rename of type", acts)
+	}
+}
+
+// The language is the one the document was opened as, not its extension's, so
+// a buffer opened as SysML under another name is renamed the same way.
+func TestCodeActionJudgesAKeywordByTheLanguageOpened(t *testing.T) {
+	s, ws := hygieneServer(t, passes.CodeNamingConvention)
+	name := uri.File("/tmp/hygiene_cells.ipynb").FsPath()
+	ws.OpenWithKind(name, []byte("package P {\n    part def type;\n}\n"), 1, source.KindSysML)
+	acts := fixesOf(t, s, name)
+	if len(acts) != 1 || acts[0].Title != "Rename 'type' to 'Type'" {
+		t.Errorf("actions = %+v, want the rename of type", acts)
+	}
+	kerml := uri.File("/tmp/hygiene_kerml_cells.ipynb").FsPath()
+	ws.OpenWithKind(kerml, []byte("package K {\n    class part;\n    class 'type';\n}\n"), 1, source.KindKerML)
+	if acts := fixesOf(t, s, kerml); len(acts) != 1 || acts[0].Title != "Rename 'part' to 'Part'" {
+		t.Errorf("KerML actions = %+v, want the rename of part", acts)
+	}
+	// A buffer of no known language is read as SysML, by the lint and the fix alike.
+	untitled := uri.File("/tmp/hygiene_untitled").FsPath()
+	ws.Open(untitled, []byte("package Q {\n    part def type;\n    part def 'part';\n}\n"), 1)
+	if got := codesOf(ws, untitled); len(got) != 1 {
+		t.Errorf("codes = %v, want the one finding on type", got)
+	}
+	if acts := fixesOf(t, s, untitled); len(acts) != 1 || acts[0].Title != "Rename 'type' to 'Type'" {
+		t.Errorf("untitled actions = %+v, want the rename of type", acts)
 	}
 }
 
