@@ -342,18 +342,20 @@ func indexCalcGraphOrders(orders *sync.Map, graph *lower.ActionGraph, seen map[*
 		return
 	}
 	seen[graph] = true
-	for node, order := range graph.StatementOrders {
-		stmts := graph.BodyOf(nodeID(graph, node))
-		if order != nil {
-			orders.Store(node, order)
+	ids := graph.NodeIDs()
+	for _, id := range ids {
+		order, stmts := graph.StatementOrderOf(id), graph.BodyOf(id)
+		if order == nil {
+			continue
 		}
-		if len(stmts) > 0 && order != nil {
+		orders.Store(graph.DeclOf(id), order)
+		if len(stmts) > 0 {
 			orders.Store(&stmts[0], order)
 		}
 		indexCalcStatementOrders(orders, stmts)
 	}
-	for _, subflow := range graph.Subflows {
-		if subflow != nil {
+	for _, id := range ids {
+		if subflow := graph.SubflowOf(id); subflow != nil {
 			indexCalcGraphOrders(orders, subflow.Graph, seen)
 		}
 	}

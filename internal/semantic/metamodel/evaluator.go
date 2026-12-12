@@ -848,12 +848,12 @@ func (e *Evaluator) completeSupertypes(sym *symbols.Symbol) bool {
 	if !e.completeRelationships(sym) {
 		return false
 	}
-	if e.model.SupertypesProvisional(sym) || e.model.HasSpecializationCycle(sym) {
+	if e.model.SupertypesProvisional(sym) || e.model.HasModelSpecializationCycle(sym) {
 		return false
 	}
 	supers := append([]*symbols.Symbol{sym}, e.model.AllSupertypes(sym)...)
 	for _, super := range supers {
-		if e.model.SupertypesProvisional(super) || e.model.HasSpecializationCycle(super) {
+		if e.model.SupertypesProvisional(super) || e.model.HasModelSpecializationCycle(super) {
 			return false
 		}
 		for _, base := range e.model.KindBaseFQNs(super, source.KindOf(symbols.DocNameOf(super.Scope)) == source.KindKerML) {

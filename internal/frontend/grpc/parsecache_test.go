@@ -53,7 +53,7 @@ func countingService(t *testing.T, cache *libs.Cache) (*Service, *parseCounter) 
 		counter.record(sf.Name())
 		return parseSourceFile(sf)
 	}
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	return srv, counter
 }
 
@@ -113,6 +113,7 @@ func hostileNodeStream(t *testing.T) []byte {
 // A process restored from another's records makes zero parse calls, including
 // after the writer edited through its active workspace.
 func TestPersistentParseCacheRestoresAcrossProcessesWithNoParses(t *testing.T) {
+	t.Parallel()
 	editedLibrary := sourcesLibrary + "// edited library\n"
 	editedTop := sourcesTop + "// edited top\n"
 	request := &pb.ParseSourcesRequest{Documents: inlineDocuments("lib.sysml", editedLibrary, "top.sysml", editedTop)}
@@ -137,6 +138,7 @@ func TestPersistentParseCacheRestoresAcrossProcessesWithNoParses(t *testing.T) {
 // Changing one byte of one document missifies exactly that document's record:
 // the other document's tree is restored, so the process parses one document.
 func TestPersistentParseCacheReparsesOnlyTheEditedDocument(t *testing.T) {
+	t.Parallel()
 	base := twoDocuments(sourcesTop)
 	cache, _ := recordCacheIn(t)
 	answersOf(t, recordingService(t, cache), base)
@@ -162,6 +164,7 @@ func TestPersistentParseCacheReparsesOnlyTheEditedDocument(t *testing.T) {
 // A real mid-size model restores through the same parse-count seam: its stream
 // is denser than the small fixtures, so the node-density bound must admit it.
 func TestPersistentParseCacheRestoresARealModel(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join("..", "..", "..", "examples", "self-model", "pipeline.sysml")
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("fixture: %v", err)
@@ -191,6 +194,7 @@ func TestPersistentParseCacheRestoresARealModel(t *testing.T) {
 // Trees are cached per document, so asking for the same bytes in another order
 // restores both trees and rebuilds the index in the new order, parsing neither.
 func TestPersistentParseCacheRestoresDocumentsInAnyOrder(t *testing.T) {
+	t.Parallel()
 	cache, _ := recordCacheIn(t)
 	answersOf(t, recordingService(t, cache), twoDocuments(sourcesTop))
 
@@ -208,6 +212,7 @@ func TestPersistentParseCacheRestoresDocumentsInAnyOrder(t *testing.T) {
 // A base restored from records still relates an edit document by document: the
 // lineage is primed with the restored trees, so only the edit is affected.
 func TestPersistentParseCacheKeepsAffectedAcrossProcesses(t *testing.T) {
+	t.Parallel()
 	cache, _ := recordCacheIn(t)
 	answersOf(t, recordingService(t, cache), twoDocuments(sourcesTop))
 
@@ -238,6 +243,7 @@ func TestPersistentParseCacheKeepsAffectedAcrossProcesses(t *testing.T) {
 // A parse-only restore carries no stamps that could hide an unanalyzed sibling:
 // fixing a syntax error must report it as affected, with its fresh diagnostic.
 func TestPersistentParseCacheRestoredSyntaxErrorDoesNotHideSiblingDiagnostics(t *testing.T) {
+	t.Parallel()
 	// The missing semicolon is a syntax error, but A::Fixed is declared in
 	// both versions: the sibling's suggestions read the same spellings.
 	broken := "package A {\n\tpart def Fixed\n}\n"
@@ -286,6 +292,7 @@ func TestPersistentParseCacheRestoredSyntaxErrorDoesNotHideSiblingDiagnostics(t 
 // Damage to a stored tree is a miss, not a false hit or a panic: the document
 // is parsed again, its record rewritten, and the next process restores it.
 func TestPersistentParseCacheRecoversFromADamagedRecord(t *testing.T) {
+	t.Parallel()
 	request := twoDocuments(sourcesTop)
 	cache, dir := recordCacheIn(t)
 	answersOf(t, recordingService(t, cache), request)
@@ -316,6 +323,7 @@ func TestPersistentParseCacheRecoversFromADamagedRecord(t *testing.T) {
 // A bit flip that changes a stored payload is a benign miss: the service parses
 // again and never answers from corrupt or invalid UTF-8 text.
 func TestPersistentParseCacheBitFlipIsABenignMiss(t *testing.T) {
+	t.Parallel()
 	request := twoDocuments(sourcesTop)
 	want := answersOf(t, mustNewService(t, 10), request)
 	cache, dir := recordCacheIn(t)
@@ -358,6 +366,7 @@ func TestPersistentParseCacheBitFlipIsABenignMiss(t *testing.T) {
 // A record with matching metadata but a root id that names a member node is a
 // miss: the decoder must run, refuse the tree, and leave the parse to the caller.
 func TestPersistentParseCacheRefusesAnImplausibleTree(t *testing.T) {
+	t.Parallel()
 	request := twoDocuments(sourcesTop)
 	cache, _ := recordCacheIn(t)
 	answersOf(t, recordingService(t, cache), request)
@@ -417,6 +426,7 @@ func TestPersistentParseCacheRefusesAHostileTreeWithoutAllocating(t *testing.T) 
 
 // ParseFile restores its single document the same way ParseSources does.
 func TestPersistentParseCacheRestoresParseFile(t *testing.T) {
+	t.Parallel()
 	req := &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: sourcesLibrary}}
 	cache, _ := recordCacheIn(t)
 	first, err := recordingService(t, cache).ParseFile(context.Background(), req)
@@ -439,6 +449,7 @@ func TestPersistentParseCacheRestoresParseFile(t *testing.T) {
 // A service with no record cache still parses every time: the persistent cache
 // is opt-in, and nothing about the answer changes when it is absent.
 func TestPersistentParseCacheIsOptIn(t *testing.T) {
+	t.Parallel()
 	request := twoDocuments(sourcesTop)
 	want := answersOf(t, mustNewService(t, 10), request)
 	srv, err := NewService(10, "test")

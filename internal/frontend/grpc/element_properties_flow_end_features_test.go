@@ -8,6 +8,7 @@ import (
 // A flow's sourceOutputFeature and targetInputFeature are the features its two ends own, which
 // redefine the attached features (KerML 8.3.4.9.2 deriveFlowSourceOutputFeature, deriveFlowTargetInputFeature).
 func TestElementPropertiesReadAFlowsEndFeatures(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
 	item def Fuel;
 	item def Sig;

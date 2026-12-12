@@ -19,7 +19,7 @@ import (
 // a workspace document or a bundled library one.
 func (s *Server) Hover(ctx context.Context, params *protocol.HoverParams) (*protocol.Hover, error) {
 	name := uriToName(params.TextDocument.URI)
-	doc := s.document(name)
+	doc := s.queried(name)
 	if doc == nil || doc.Scope == nil {
 		return nil, nil
 	}

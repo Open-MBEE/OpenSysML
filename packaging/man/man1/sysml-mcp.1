@@ -379,6 +379,10 @@ lsp, sysml:write: Edit a model by operations on its elements (setValue,
 rename, addMember, delete, move, ...) and answer the text edits; write them
 with apply.
 .TP
+.B check_text
+lsp, sysml:read: Check proposed text for a document against the workspace in
+one call; nothing is written or left open.
+.TP
 .B close_document
 lsp, sysml:write: Release a document held open by open_document; the server
 reads the file on disk again.

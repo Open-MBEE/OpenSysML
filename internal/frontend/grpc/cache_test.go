@@ -34,17 +34,28 @@ func mustNewService(t *testing.T, cacheSize int) *Service {
 	return srv
 }
 
+// closeAtEnd closes srv when the test ends and lets go of it: the testing package holds a parallel
+// test's cleanups until the whole run is over, which would keep its models and library index alive.
+func closeAtEnd(t *testing.T, srv *Service) {
+	t.Helper()
+	t.Cleanup(func() {
+		srv.Close()
+		srv = nil
+	})
+}
+
 func mustNewServiceWithout(t *testing.T, unavailable ...string) *Service {
 	t.Helper()
 	srv, err := NewServiceWithUnavailableCapabilitiesForTesting(10, "test", unavailable)
 	if err != nil {
 		t.Fatalf("NewServiceWithUnavailableCapabilitiesForTesting: %v", err)
 	}
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	return srv
 }
 
 func TestCachePutGet(t *testing.T) {
+	t.Parallel()
 	cache := mustNewCache(t, 2) // Max size 2
 
 	hash1 := "abc123"
@@ -65,6 +76,7 @@ func TestCachePutGet(t *testing.T) {
 }
 
 func TestCacheMiss(t *testing.T) {
+	t.Parallel()
 	cache := mustNewCache(t, 2)
 
 	_, ok := cache.Get("nonexistent")
@@ -74,6 +86,7 @@ func TestCacheMiss(t *testing.T) {
 }
 
 func TestCacheLRUEviction(t *testing.T) {
+	t.Parallel()
 	cache := mustNewCache(t, 2)
 
 	model1 := &CachedModel{Documents: []*CachedDocument{{Root: &ast.RootNamespace{}}}}
@@ -103,6 +116,7 @@ func TestCacheLRUEviction(t *testing.T) {
 // Peek reads an entry without touching its LRU position, and misses without
 // inserting, so a transient parse cannot refresh the caller's cached models.
 func TestCachePeekDoesNotPromote(t *testing.T) {
+	t.Parallel()
 	cache := mustNewCache(t, 2)
 	oldest := &CachedModel{}
 	newer := &CachedModel{}
@@ -128,6 +142,7 @@ func TestCachePeekDoesNotPromote(t *testing.T) {
 // TestCacheAddKeepsTheFirst: Add under a cached hash hands back the entry
 // already there and leaves it in place, where Put would replace it.
 func TestCacheAddKeepsTheFirst(t *testing.T) {
+	t.Parallel()
 	cache := mustNewCache(t, 2)
 	first := &CachedModel{Documents: []*CachedDocument{{Root: &ast.RootNamespace{}}}}
 	second := &CachedModel{Documents: []*CachedDocument{{Root: &ast.RootNamespace{}}}}
@@ -158,6 +173,7 @@ func TestCacheAddKeepsTheFirst(t *testing.T) {
 // TestParseModelSharesOneEntry: parses of one model racing to the cache all
 // come back with the same entry, so objects held on it stay reachable.
 func TestParseModelSharesOneEntry(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	const workers = 16
 	models := make([]*CachedModel, workers)
@@ -180,6 +196,7 @@ func TestParseModelSharesOneEntry(t *testing.T) {
 }
 
 func TestCacheThreadSafety(t *testing.T) {
+	t.Parallel()
 	cache := mustNewCache(t, 100)
 	var wg sync.WaitGroup
 
@@ -207,6 +224,7 @@ func TestCacheThreadSafety(t *testing.T) {
 }
 
 func TestCacheInvalidMaxSize(t *testing.T) {
+	t.Parallel()
 	if _, err := NewCache(0); err == nil {
 		t.Error("expected error for maxSize <= 0")
 	}
@@ -218,6 +236,7 @@ func TestCacheInvalidMaxSize(t *testing.T) {
 // A request holds a model's worker alone, hands it on warm when it is done, and a request
 // arriving while every worker is held gets one of its own rather than waiting.
 func TestCachedModelHandsWorkersOn(t *testing.T) {
+	t.Parallel()
 	model := &CachedModel{Documents: []*CachedDocument{{Root: &ast.RootNamespace{}}}, Index: symbols.NewIndex()}
 	model.Index.Freeze()
 

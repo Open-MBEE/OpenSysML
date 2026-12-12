@@ -24,8 +24,9 @@ func behaviorModel(t *testing.T, srv *Service) string {
 }
 
 func TestExportGraphsWritesTheCanonicalForm(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	hash := behaviorModel(t, srv)
 
 	for _, subject := range []string{"Test::race", "Test::Machine"} {
@@ -69,8 +70,9 @@ func TestExportGraphsWritesTheCanonicalForm(t *testing.T) {
 }
 
 func TestExportGraphsRefusals(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	hash := behaviorModel(t, srv)
 
 	tests := []struct {
@@ -101,8 +103,9 @@ func TestExportGraphsRefusals(t *testing.T) {
 // A subject asked for by another spelling than the refusal writes (an id at any
 // depth, a short name, an inherited member's name) keeps that spelling in front.
 func TestExportGraphsRefusalKeepsTheRequestedID(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	parsed, _ := parseContent(t, srv, `package P {
 		part def <C> Car { part wheel; }
 		alias Auto for Car;
@@ -133,8 +136,9 @@ func TestExportGraphsRefusalKeepsTheRequestedID(t *testing.T) {
 
 // A state without a body and a transition are refused in words, like on the CLI.
 func TestExportGraphsRefusesAVertexOrAnEdgeOfAMachine(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	parsed, _ := parseContent(t, srv, `package P {
 		state def Machine { state off; state on; transition off_on first off then on; }
 		part def Sig;
@@ -156,8 +160,9 @@ func TestExportGraphsRefusesAVertexOrAnEdgeOfAMachine(t *testing.T) {
 // A name the model declares twice denotes no one behavior, so neither graph
 // is exported for it; a name of the model's shadows the library's.
 func TestExportGraphsRefusesAnAmbiguousSubject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	parsed, _ := parseContent(t, srv, `package P {
     action Run { action a; }
     action Run { action b; }

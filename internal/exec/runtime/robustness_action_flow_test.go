@@ -477,15 +477,15 @@ func testFirstBesideAnInitialNode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create action executor: %v", err)
 	}
-	initial, ok := exec.graph.Initial.(*ast.InitialNode)
+	initial, ok := exec.graph.DeclOf(exec.graph.InitialID()).(*ast.InitialNode)
 	if !ok || initial.Name() != "start" {
-		t.Fatalf("initial node = %T, want the `first start;` marker", exec.graph.Initial)
+		t.Fatalf("initial node = %T, want the `first start;` marker", exec.graph.DeclOf(exec.graph.InitialID()))
 	}
-	if edges := exec.graph.Edges[initial]; len(edges) != 0 {
+	if edges := exec.graph.EdgesOf(nodeID(exec.graph, initial)); len(edges) != 0 {
 		t.Fatalf("start has %d successions, want none", len(edges))
 	}
 	var s1, s2 ast.Node
-	for _, node := range exec.graph.Nodes {
+	for _, node := range flowDecls(exec.graph) {
 		if u, ok := node.(*ast.Usage); ok {
 			switch u.Ident.Name {
 			case "s1":
@@ -498,7 +498,7 @@ func testFirstBesideAnInitialNode(t *testing.T) {
 	if s1 == nil || s2 == nil {
 		t.Fatal("s1 and s2 are not both nodes of the graph")
 	}
-	if edges := exec.graph.Edges[s1]; len(edges) != 1 || edges[0].Target != s2 {
+	if edges := exec.graph.EdgesOf(nodeID(exec.graph, s1)); len(edges) != 1 || edges[0].Target != s2 {
 		t.Fatalf("successions out of s1 = %d, want exactly s1 -> s2", len(edges))
 	}
 }

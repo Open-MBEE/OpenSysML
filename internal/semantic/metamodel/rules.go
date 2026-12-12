@@ -146,6 +146,7 @@ var servedRules = []Rule{
 	{DefiningClass: "RequirementUsage", Property: "stakeholderParameter", Constraint: "deriveRequirementUsageStakeholderParameter"},
 	{DefiningClass: "RequirementUsage", Property: "subjectParameter", Constraint: "deriveRequirementUsageSubjectParameter"},
 	{DefiningClass: "RequirementUsage", Property: "text", Constraint: "deriveRequirementUsageText"},
+	{DefiningClass: "SatisfyRequirementUsage", Property: "satisfyingFeature", Constraint: "deriveSatisfyRequirementUsageSatisfyingFeature"},
 	{DefiningClass: "StateDefinition", Property: "doAction", Constraint: "deriveStateDefinitionDoAction"},
 	{DefiningClass: "StateDefinition", Property: "entryAction", Constraint: "deriveStateDefinitionEntryAction"},
 	{DefiningClass: "StateDefinition", Property: "exitAction", Constraint: "deriveStateDefinitionExitAction"},
@@ -154,6 +155,11 @@ var servedRules = []Rule{
 	{DefiningClass: "StateUsage", Property: "entryAction", Constraint: "deriveStateUsageEntryAction"},
 	{DefiningClass: "StateUsage", Property: "exitAction", Constraint: "deriveStateUsageExitAction"},
 	{DefiningClass: "Connector", Property: "relatedFeature", Constraint: "deriveConnectorRelatedFeature"},
+	{DefiningClass: "Association", Property: "relatedType", Constraint: "deriveAssociationRelatedType"},
+	{DefiningClass: "Association", Property: "sourceType", Constraint: "deriveAssociationSourceType"},
+	{DefiningClass: "Association", Property: "targetType", Constraint: "deriveAssociationTargetType"},
+	{DefiningClass: "ConstructorExpression", Property: "argument", Constraint: "deriveConstructorExpressionArgument"},
+	{DefiningClass: "LiteralExpression", Property: "isModelLevelEvaluable", Constraint: "deriveLiteralExpressionIsModelLevelEvaluable"},
 	{DefiningClass: "Connector", Property: "sourceFeature", Constraint: "deriveConnectorSourceFeature"},
 	{DefiningClass: "Connector", Property: "targetFeature", Constraint: "deriveConnectorTargetFeature"},
 	{DefiningClass: "Connector", Property: "connectorEnd", Basis: "ConnectorEnd features of the connector"},
@@ -485,7 +491,6 @@ RequirementVerificationMembership::ownedRequirement
 RequirementVerificationMembership::verifiedRequirement
 ResultExpressionMembership::ownedResultExpression
 SatisfyRequirementUsage::satisfiedRequirement
-SatisfyRequirementUsage::satisfyingFeature
 SendActionUsage::payloadArgument
 SendActionUsage::receiverArgument
 SendActionUsage::senderArgument

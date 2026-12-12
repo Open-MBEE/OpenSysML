@@ -331,6 +331,12 @@ main.sysml  package Main { import Lib::*; part w : Widget; }
   declared view being drawn) and confirm the red status line names the error, then compare box
   brightness before/after.
 
+### Which layout placed the diagram (`src/webview/autolayout.ts`, `internal/frontend/lsp/layout.go`)
+
+- The panel places unplaced nodes, and everything under **Auto layout**, with the language server's Graphviz through `opensysml/layout` (capability `openSysmlLayout`), and falls back to the bundled ELK when the server answers `unavailable`, errors, or takes over 15 s. Both draw a plausible diagram, so a screenshot alone does not say which ran.
+- To prove the Graphviz path, check `dot -V` works in the environment VS Code was launched from, then compare against a second launch with `OPENSYSML_DOT=/nonexistent code ...` (the server inherits the variable): the two layouts differ visibly — Graphviz leaves 48 px between siblings (ELK 32 px), widens the ranks for port names written between them, and wraps unconnected siblings into a square block. `Developer: Toggle Developer Tools` on the webview shows a `Graphviz layout failed, laying out with ELK` warning only when the request threw; an `unavailable` answer falls back silently.
+- An interconnection or case view with no stated direction runs left to right under Graphviz and the other kinds top to bottom; a view stating `direction` is followed.
+
 ### What the diagram panel does and does not draw
 
 - A tree diagram lists connectors as member boxes, not as wires: `editors/vscode/src/webview/testdata/collapsed-ports.json` pins `FoldedPorts::tree` at 11 nodes and zero edges, three of the nodes `connect` members. Only the interconnection form draws them as edges, and in that fixture's `FoldedPorts::wiring` the edges name the port nodes themselves (no `fromPort`/`toPort` on the edge), so they end on those boxes, not on pins of the owning parts.
@@ -668,11 +674,25 @@ window's layout and any recording. For legible text, set User `"window.zoomLevel
   rendered owner for a connection. `expose Car` retains the Car node and its children.
 - Keep the Problems panel visible: this fixture should start and remain at zero. An
   empty Problems panel alone is not sufficient; confirm the diagram and live server too.
-- The panel creates nothing: there is no **Add…** list in the toolbar and no add entry in
-  the node menu. New members and connections are typed into the source; the server's
-  `addMember`/`addConnection` operations stay for `opensysml/applyModelEdit`, gRPC and MCP.
-- The custom context menu labels are **Go to declaration**, **Rename…**, **Move to…**
-  (only on a node with a notation), **Delete…**, and only on a node the document declares.
+- The panel adds to the model three ways. A declared node's menu has up to four
+  **Add <kind>…** entries ranked by the node's kind, **Add other…** (a quick pick of
+  every kind the node admits) and one **Connect to…**. A right-click on empty canvas
+  opens **Add to the model** (package / part def / part / action def on a tree, then
+  **Add other…**). The toolbar's **Add…** opens the kind search directly. An empty
+  `.sysml` file shows the canvas menu's entries as buttons under "Nothing to draw".
+- A member is one input box: `name`, or `name : Type` for a typed kind. Its title names
+  the owner (`Add part to Vehicle::Car`, `Add package to the document`): check it before
+  typing. From the canvas the owner is the document when nothing declared is drawn, else a
+  quick pick: the one root node first, then the undrawn packages around the roots
+  ("not drawn"), the other nodes, and **Document** last. `#tree` draws a package's
+  members, not the package, unless the package is empty (`package Vehicle;` is a node).
+- `perform`, `exhibit`, `assert`, `assert not` ask for a reference (`t.heat`), not a name.
+- **Connect to…** is only on usages (not definitions or packages).
+- **Connect to…** asks the connection kind only when the diagram offers several, then the
+  target, then an optional name. The target quick-pick also matches type details: typing
+  `engine` can match both `engine : Engine` and `battery : Engine`, so choose the label.
+- The rest of the context menu is **Go to declaration**, **Rename…**, **Move to…**
+  (only on a node with a notation), **Delete…**; edits only on a node the document declares.
 - All Delete actions first show a native confirmation dialog. Referenced deletion then
   shows a second dialog with **Delete all**. Unreferenced deletion should not show the
   second cascade dialog. Canceling the first dialog does not exercise server refusal.

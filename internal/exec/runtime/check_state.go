@@ -672,8 +672,8 @@ func nodeKey(node ast.Node) string {
 // flow does not hold is spelled by where it was written.
 func (s *stateSpeller) node(graph *lower.ActionGraph, node ast.Node) string {
 	if graph != nil {
-		if i := slices.Index(graph.Nodes, node); i >= 0 {
-			return fmt.Sprintf("%d:%s", i, nodeIdentifier(node))
+		if id, ok := graph.NodeIDOf(node); ok {
+			return fmt.Sprintf("%d:%s", id-1, nodeIdentifier(node))
 		}
 	}
 	return nodeKey(node)

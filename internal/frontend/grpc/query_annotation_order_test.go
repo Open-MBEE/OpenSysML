@@ -24,6 +24,7 @@ const orderedAnnotationsModel = `package Demo {
 // The Query RPC reports one value per cell, so the first binding written wins:
 // an earlier annotation's nested binding outranks a later direct one.
 func TestQueryRPCReportsFirstAnnotationInDeclarationOrder(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, orderedAnnotationsModel, &pb.Query{
 		Scope:  []string{"Demo::a"},
 		Select: []string{QueryPropAnnotations},

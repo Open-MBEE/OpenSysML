@@ -2,6 +2,7 @@ package lower
 
 import (
 	"fmt"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"slices"
 
@@ -19,30 +20,30 @@ func (block Block) Steps() []Statement {
 	if block.Graph == nil {
 		return block.Statements
 	}
-	steps := make([]Statement, 0, len(block.Graph.Nodes))
-	for _, node := range block.Graph.Nodes {
-		steps = append(steps, block.Graph.Bodies[node]...)
+	steps := make([]Statement, 0, len(block.Graph.decls()))
+	for _, node := range block.Graph.decls() {
+		steps = append(steps, block.Graph.bodyAt(node)...)
 	}
 	return steps
 }
 
 // StatementList returns a graph's sequential statement nodes as one list.
 func (graph *ActionGraph) StatementList() ([]Statement, bool) {
-	if graph == nil || len(graph.Nodes) == 0 {
+	if graph == nil || len(graph.decls()) == 0 {
 		return nil, false
 	}
 	var steps []Statement
-	for _, node := range graph.Nodes {
+	for _, node := range graph.decls() {
 		switch node.(type) {
 		case *ast.AssignmentActionNode, *ast.IfActionNode, *ast.SendStatement,
 			*ast.TerminateStatement, *ast.WhileLoopActionNode:
 		default:
 			return nil, false
 		}
-		if len(graph.Edges[node]) > 1 || len(graph.Bodies[node]) != 1 {
+		if len(graph.edgesAt(node)) > 1 || len(graph.bodyAt(node)) != 1 {
 			return nil, false
 		}
-		steps = append(steps, graph.Bodies[node][0])
+		steps = append(steps, graph.bodyAt(node)[0])
 	}
 	return steps, true
 }
@@ -94,7 +95,7 @@ func isActionUsageNode(u *ast.Usage) bool {
 }
 
 // recordNodeScope records a node's own namespace, which its members resolve in.
-func recordNodeScope(graph *ActionGraph, node ast.Node, scope *symbols.Scope) {
+func recordNodeScope(graph *flowDraft, node ast.Node, scope *symbols.Scope) {
 	if graph.Scopes == nil {
 		graph.Scopes = make(map[ast.Node]*symbols.Scope)
 	}
@@ -119,7 +120,7 @@ func outsideBlockFlow(member ast.Node) bool {
 // node, a node per run of plain statements, a succession in declaration order.
 // nodeBody says the members are a nested action's own, so a parameter is its own.
 func lowerBlockFlow(members []ast.Node, scope *symbols.Scope, nodeBody bool, resolver *resolve.Resolver, exprs *ExprTable, ancestors []ast.Node) *ActionGraph {
-	return lowerBlockFlowWith(members, scope, resolver, exprs, ancestors, func(graph *ActionGraph, nodes []ast.Node, member ast.Node) (Statement, bool) {
+	return lowerBlockFlowWith(members, scope, resolver, exprs, ancestors, func(graph *flowDraft, nodes []ast.Node, member ast.Node) (Statement, bool) {
 		return blockStep(graph, nodes, member, scope, nodeBody)
 	})
 }
@@ -135,11 +136,11 @@ func ToActionNodeFlow(node ast.Node, scope *symbols.Scope, resolver *resolve.Res
 // than one statement at a time: it holds an accept, whose token parks, or a step
 // declaring a count, whose performances are sibling tokens of one repetition group.
 func flowStated(flow *ActionGraph) bool {
-	if len(flow.Accepts) > 0 {
+	if flow.Waits() {
 		return true
 	}
 	var model *semantics.Model
-	for _, node := range flow.Nodes {
+	for _, node := range flow.decls() {
 		if _, ok := node.(*ast.Usage); !ok {
 			continue
 		}
@@ -158,9 +159,9 @@ func lowerStatedBlock(owner ast.Node, members []ast.Node, scope *symbols.Scope, 
 	graph, err := lowerActionFlowWithTypingAndAncestors(members, scope, resolver, exprs, false, ancestors)
 	if err != nil {
 		if graph == nil {
-			graph = newActionGraph(scope)
-			graph.Exprs = exprs
-			graph.assignIDs()
+			empty := newFlowDraft(scope)
+			empty.Exprs = exprs
+			graph = empty.seal()
 		}
 		graph.Invalid = err
 		StartFlow(graph)
@@ -172,7 +173,7 @@ func lowerStatedBlock(owner ast.Node, members []ast.Node, scope *symbols.Scope, 
 
 // blockStepLowering lowers a member of a block's flow that is not a node of it,
 // given the graph and its action nodes, reporting whether it states a step.
-type blockStepLowering func(graph *ActionGraph, nodes []ast.Node, member ast.Node) (Statement, bool)
+type blockStepLowering func(graph *flowDraft, nodes []ast.Node, member ast.Node) (Statement, bool)
 
 // lowerBlockFlowWith lowers a block to its declaration-order flow, lowering the
 // members between action nodes with step.
@@ -180,21 +181,9 @@ func lowerBlockFlowWith(members []ast.Node, scope *symbols.Scope, resolver *reso
 	if exprs == nil {
 		exprs = NewExprTable(resolver)
 	}
-	graph := &ActionGraph{
-		Scope:          scope,
-		resolver:       resolver,
-		Exprs:          exprs,
-		lowering:       slices.Clone(ancestors),
-		Nodes:          make([]ast.Node, 0, len(members)),
-		Edges:          make(map[ast.Node][]ActionEdge),
-		Multiplicities: make(map[ast.Node]*ast.Multiplicity),
-		DataFlows:      make(map[ast.Node][]ObjectFlow),
-		Bodies:         make(map[ast.Node][]Statement),
-		Accepts:        make(map[ast.Node]Accept),
-		Finals:         make([]ast.Node, 0),
-
-		StatementRuns: make(map[ast.Node]bool),
-	}
+	graph := newFlowDraft(scope)
+	graph.resolver, graph.Exprs, graph.lowering = resolver, exprs, slices.Clone(ancestors)
+	graph.StatementRuns = make(map[ast.Node]bool)
 
 	// The action nodes are known up front so that a connector written before the
 	// node it addresses (`bind add.a = x;` above `action add`) still finds it.
@@ -234,18 +223,17 @@ func lowerBlockFlowWith(members []ast.Node, scope *symbols.Scope, resolver *reso
 		graph.Edges[graph.Nodes[i]] = []ActionEdge{{Source: graph.Nodes[i], Target: graph.Nodes[i+1], DeclaredOrder: true}}
 	}
 	recordBlockNodes(graph)
-	graph.assignIDs()
-	return graph
+	return graph.seal()
 }
 
-func recordNodeMultiplicity(graph *ActionGraph, node ast.Node) {
+func recordNodeMultiplicity(graph *flowDraft, node ast.Node) {
 	if usage, ok := node.(*ast.Usage); ok && usage.Multiplicity != nil {
 		graph.Multiplicities[node] = usage.Multiplicity
 	}
 }
 
 // recordBlockNodes fills graph.BlockNodes from the bodies of its nodes.
-func recordBlockNodes(graph *ActionGraph) {
+func recordBlockNodes(graph *flowDraft) {
 	for node, body := range graph.Bodies {
 		nodes := blockNodesOf(body, nil)
 		if len(nodes) == 0 {
@@ -261,9 +249,9 @@ func recordBlockNodes(graph *ActionGraph) {
 // encloseBlockFlows records, for each block flow a node's body states, the graph
 // and node it runs under, recursively for the block flow's own nodes.
 func encloseBlockFlows(graph *ActionGraph) {
-	for node, body := range graph.Bodies {
-		for _, flow := range BlockFlows(body) {
-			flow.Enclosing, flow.EnclosingNode = graph, node
+	for id := 1; id < len(graph.nodes); id++ {
+		for _, flow := range BlockFlows(graph.nodes[id].body) {
+			flow.Enclosing, flow.enclosingNode = graph, program.NodeID(tableIndex(id))
 			encloseBlockFlows(flow)
 		}
 	}
@@ -325,41 +313,49 @@ func BlockFlows(stmts []Statement) []*ActionGraph {
 // a node of in, holds as its own: the flow node owns, or a block flow of its body.
 // nil when next is no such node.
 func NestedFlow(in *ActionGraph, node, next ast.Node) *ActionGraph {
-	_, flow := nestedNode(in, node, func(candidate ast.Node) bool { return candidate == next })
+	_, flow := in.nestedNode(node, func(candidate ast.Node) bool { return candidate == next })
 	return flow
 }
 
-// nestedNodeNamed returns the nested action named name a performance of node holds as
-// its own, with the flow it is a node of; nil when it holds none.
-func nestedNodeNamed(in *ActionGraph, node ast.Node, name string) (ast.Node, *ActionGraph) {
-	return nestedNode(in, node, func(candidate ast.Node) bool { return nodeAnswersTo(candidate, name) })
+// nestedNode finds the first nested action of node, a node of the flow, that matches,
+// with the flow it is a node of; nil when it holds none.
+func (g *ActionGraph) nestedNode(node ast.Node, matches func(ast.Node) bool) (ast.Node, *ActionGraph) {
+	return nestedNodeIn(g.subflowAt(node), g.bodyAt(node), matches)
 }
 
-// nestedNode finds the first nested action of node, a node of in, that matches: among
-// the nodes of the flow node owns, then those the blocks of its body declare.
-func nestedNode(in *ActionGraph, node ast.Node, matches func(ast.Node) bool) (ast.Node, *ActionGraph) {
-	if sub, owns := in.Subflows[node]; owns && sub != nil && sub.Graph != nil {
-		for _, candidate := range sub.Graph.Nodes {
+// nestedNodeIn finds the first nested action that matches among the nodes of the flow
+// a node owns, then those the blocks of its body declare.
+func nestedNodeIn(sub *Subflow, body []Statement, matches func(ast.Node) bool) (ast.Node, *ActionGraph) {
+	if sub != nil && sub.Graph != nil {
+		for _, candidate := range sub.Graph.decls() {
 			if matches(candidate) {
 				return candidate, sub.Graph
 			}
 		}
 	}
-	return blockNode(in.Bodies[node], matches)
+	return blockNode(body, matches)
+}
+
+// nestedFlow returns the flow next is a node of among those a performance of the node
+// behind id holds as its own; nil when next is no such node.
+func nestedFlow(in *ActionGraph, id program.NodeID, next ast.Node) *ActionGraph {
+	rec := in.node(id)
+	_, flow := nestedNodeIn(rec.subflow, rec.body, func(candidate ast.Node) bool { return candidate == next })
+	return flow
 }
 
 // blockNode finds the first action node the blocks among stmts declare that matches,
 // with the block flow it is a node of; a statement run's own blocks are searched too.
 func blockNode(stmts []Statement, matches func(ast.Node) bool) (ast.Node, *ActionGraph) {
 	for _, flow := range BlockFlows(stmts) {
-		for _, node := range flow.Nodes {
-			if _, isUsage := node.(*ast.Usage); isUsage && !flow.StatementRuns[node] {
+		for _, node := range flow.decls() {
+			if _, isUsage := node.(*ast.Usage); isUsage && !flow.statementRunAt(node) {
 				if matches(node) {
 					return node, flow
 				}
 				continue
 			}
-			if found, in := blockNode(flow.Bodies[node], matches); found != nil {
+			if found, in := blockNode(flow.bodyAt(node), matches); found != nil {
 				return found, in
 			}
 		}
@@ -373,19 +369,19 @@ func blockNodesIn(block Block, into []ast.Node) []ast.Node {
 	if block.Graph == nil {
 		return blockNodesOf(block.Statements, into)
 	}
-	for _, node := range block.Graph.Nodes {
-		if _, isUsage := node.(*ast.Usage); isUsage && !block.Graph.StatementRuns[node] {
+	for _, node := range block.Graph.decls() {
+		if _, isUsage := node.(*ast.Usage); isUsage && !block.Graph.statementRunAt(node) {
 			into = append(into, node)
 			continue
 		}
-		into = blockNodesOf(block.Graph.Bodies[node], into)
+		into = blockNodesOf(block.Graph.bodyAt(node), into)
 	}
 	return into
 }
 
 // lowerFlowNode records what one action node of a block's flow runs: the action
 // a `perform` names, or the features and body of a nested action declaration.
-func lowerFlowNode(graph *ActionGraph, node ast.Node, scope *symbols.Scope) {
+func lowerFlowNode(graph *flowDraft, node ast.Node, scope *symbols.Scope) {
 	switch n := node.(type) {
 	case *ast.PerformActionNode:
 		graph.Bodies[node] = []Statement{withExprs(performEffect(n, scope), graph.Exprs)}
@@ -418,7 +414,7 @@ func acceptsMessage(node *ast.Usage) bool {
 // lowerNestedNode records a nested action declared in a block like a node of the
 // action's flow: the features it declares, and the statements or flow its members
 // state — a flow of its own (`first`, a succession) as the subflow the node owns.
-func lowerNestedNode(graph *ActionGraph, node *ast.Usage, scope *symbols.Scope) {
+func lowerNestedNode(graph *flowDraft, node *ast.Usage, scope *symbols.Scope) {
 	typedBody, _ := mergedTypedActionBody(node, scope)
 	if node.IsTerminate || statesOwnFlow(node.Members) || PerformsLeafStatements(node.Members) || typedBody {
 		lowerActionNode(graph, node, scope)
@@ -460,7 +456,7 @@ func flowNodesAmong(members []ast.Node) []ast.Node {
 
 // blockStep lowers a member of a block's flow that is not a node of it, and reports
 // whether it states a step: a connector at a node's pin is part of the flow, not a step.
-func blockStep(graph *ActionGraph, nodes []ast.Node, member ast.Node, scope *symbols.Scope, nodeBody bool) (Statement, bool) {
+func blockStep(graph *flowDraft, nodes []ast.Node, member ast.Node, scope *symbols.Scope, nodeBody bool) (Statement, bool) {
 	if usage, ok := member.(*ast.Usage); ok {
 		if stmt, connects := lowerBlockConnector(graph, nodes, usage, scope); connects {
 			return stmt, stmt != nil
@@ -471,7 +467,7 @@ func blockStep(graph *ActionGraph, nodes []ast.Node, member ast.Node, scope *sym
 
 // lowerBlockConnector lowers a binding or flow at a pin of one of the block's nodes into
 // graph and reports whether u is one; one that cannot be lowered becomes an Unsupported step.
-func lowerBlockConnector(graph *ActionGraph, blockNodes []ast.Node, u *ast.Usage, scope *symbols.Scope) (Statement, bool) {
+func lowerBlockConnector(graph *flowDraft, blockNodes []ast.Node, u *ast.Usage, scope *symbols.Scope) (Statement, bool) {
 	nodes := nodesNamed(blockNodes)
 	switch {
 	case u.Kind == ast.UsageBinding:

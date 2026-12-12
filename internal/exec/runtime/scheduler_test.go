@@ -728,6 +728,7 @@ func dueOrderChoices(t *testing.T, policy SchedulePolicy, machines int) []Choice
 // Executors due at one instant are a choice point (last created first by default,
 // first under `declared`, a draw under a seed); one executor due is no choice.
 func TestDueOrderChoice(t *testing.T) {
+	t.Parallel()
 	if choices := dueOrderChoices(t, DefaultSchedulePolicy, 1); len(choices) != 0 {
 		t.Errorf("one machine due: choices = %v, want none", choices)
 	}
@@ -826,6 +827,7 @@ func changeWatchOrder(t *testing.T, policy SchedulePolicy) ([]int64, []ChoicePoi
 // Machines polling a change condition at one instant are a due-order choice like
 // any other work due: the one drawn polls first and what it does is what the next sees.
 func TestChangeWatchOrderChoice(t *testing.T) {
+	t.Parallel()
 	// The taker drawn first sees the raised 1 and leaves 2 for the other.
 	wantSeen := func(t *testing.T, policy string, seen []int64, first int) {
 		t.Helper()

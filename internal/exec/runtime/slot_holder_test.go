@@ -57,15 +57,11 @@ func TestSlotHoldersAgreeWithUncachedLookups(t *testing.T) {
 	first := instantiateQualified(t, ctx, idx, "test::alpha")
 	second := instantiateQualified(t, ctx, idx, "test::beta")
 	local := &symbols.Symbol{Decl: &ast.Usage{}}
-	stateLocal := &symbols.Symbol{Decl: &ast.Usage{}}
-	state := &StateExecutor{self: first, graph: &lower.StateGraph{
-		Attributes:      []lower.Attribute{{Node: local.Decl}},
-		StateAttributes: map[*ast.StateNode][]lower.Attribute{nil: {{Node: stateLocal.Decl}}},
-	}}
+	state := &StateExecutor{self: first, graph: &lower.StateGraph{Attributes: []lower.Attribute{{Node: local.Decl}}}}
 	action := &ActionExecutor{graph: &lower.ActionGraph{Attributes: []lower.Attribute{{Node: local.Decl}}}}
 	action.self = first
 	waiters := []clockWaiter{state, action, &StateExecutor{self: second, graph: &lower.StateGraph{}}, &ActionExecutor{graph: &lower.ActionGraph{}}}
-	syms := []*symbols.Symbol{nil, local, stateLocal, {Decl: &ast.Usage{}}}
+	syms := []*symbols.Symbol{nil, local, {Decl: &ast.Usage{}}}
 	for _, name := range []string{"test::Base::value", "test::Derived::value", "test::Derived::extra"} {
 		syms = append(syms, idx.LookupQualified(name)[0])
 	}

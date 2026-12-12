@@ -31,6 +31,7 @@ func recordRun(t *testing.T, srv *Service, req *pb.RecordRunRequest) *pb.RecordR
 // Records package beside the case's own, that the recorded model is cached
 // under the answered hash, and that a second recording joins the first.
 func TestRecordRunRecordsOneRun(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, recordModelSource, "record-one")
 
@@ -67,6 +68,7 @@ func TestRecordRunRecordsOneRun(t *testing.T) {
 
 // TestRecordRunRecordsASweep verifies each completed row of a sweep is a record.
 func TestRecordRunRecordsASweep(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, sweepModelSource, "record-sweep")
 
@@ -85,6 +87,7 @@ func TestRecordRunRecordsASweep(t *testing.T) {
 // TestRecordRunRecordsASample verifies a Monte Carlo case's completed runs
 // and the sample's conclusion are recorded.
 func TestRecordRunRecordsASample(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, runsModelSource, "record-sample")
 
@@ -104,6 +107,7 @@ func TestRecordRunRecordsASample(t *testing.T) {
 
 // TestGRPCRobustnessRecordRun verifies the typed refusals of RecordRun.
 func TestGRPCRobustnessRecordRun(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, recordModelSource, "record-robust")
 	invalid := []struct {

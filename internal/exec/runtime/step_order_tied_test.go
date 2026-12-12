@@ -12,6 +12,7 @@ import (
 // Two same-spelled time triggers arm one timer, whose dispatch is drawn against each
 // move of a due do step by name; no dispatch order is drawn; every witness replays.
 func TestStepOrderDrawsTheActingTiedEventAlone(t *testing.T) {
+	t.Parallel()
 	text, err := os.ReadFile(filepath.Join("testdata", "conformance", "state_do_step_or_tied_dispatch.sysml"))
 	if err != nil {
 		t.Fatal(err)

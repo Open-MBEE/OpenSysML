@@ -80,6 +80,7 @@ func cancelAtEveryCheck[Resp any](t *testing.T, cause error, call func(context.C
 }
 
 func TestParseSourcesStopsAtEveryCheck(t *testing.T) {
+	t.Parallel()
 	for _, cause := range []error{context.Canceled, context.DeadlineExceeded} {
 		t.Run(cause.Error(), func(t *testing.T) {
 			srv := mustNewService(t, 8)
@@ -114,6 +115,7 @@ func TestParseSourcesStopsAtEveryCheck(t *testing.T) {
 // The second and later parses of a document set go through its lineage's
 // workspace, which a cancelled call leaves for the next.
 func TestParseSourcesLineageSurvivesCancellation(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 8)
 	defer srv.Close()
 	fresh := mustNewService(t, 8)
@@ -139,6 +141,7 @@ func TestParseSourcesLineageSurvivesCancellation(t *testing.T) {
 }
 
 func TestParseFileStopsWhenCancelled(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 8)
 	defer srv.Close()
 	req := &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: "package P { part def A; part a : A; }"}}
@@ -156,6 +159,7 @@ func TestParseFileStopsWhenCancelled(t *testing.T) {
 }
 
 func TestConvertModelStopsAtEveryCheck(t *testing.T) {
+	t.Parallel()
 	for _, format := range []string{"ttl", "api-json"} {
 		for _, cause := range []error{context.Canceled, context.DeadlineExceeded} {
 			t.Run(format+"/"+cause.Error(), func(t *testing.T) {
@@ -195,6 +199,7 @@ func TestConvertModelStopsAtEveryCheck(t *testing.T) {
 }
 
 func TestCancelledCallLeavesOtherModelsAlone(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 8)
 	defer srv.Close()
 	other := &pb.ParseSourcesRequest{Documents: cancellationDocuments("O")}
@@ -228,6 +233,7 @@ func TestCancelledCallLeavesOtherModelsAlone(t *testing.T) {
 }
 
 func TestPreCancelledLongCallsDoNoWork(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 8)
 	defer srv.Close()
 	docs := cancellationDocuments("N")
@@ -265,6 +271,7 @@ func parseInOwnService(ctx context.Context, t *testing.T, cache *libs.Cache, req
 // A parse stopped while it analyzes writes no record of the model, so no later
 // process reads part of a report; one stopped while a record answers is as whole.
 func TestCancelledParseRecordsNoAnalysis(t *testing.T) {
+	t.Parallel()
 	for _, cause := range []error{context.Canceled, context.DeadlineExceeded} {
 		t.Run(cause.Error(), func(t *testing.T) {
 			req := &pb.ParseSourcesRequest{Documents: inlineDocuments(recordedModels[2]...)}

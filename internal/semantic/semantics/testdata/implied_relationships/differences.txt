@@ -103,6 +103,15 @@ model	rows.sysml	Specialization	R::AccT::aw/BindingConnector[0]/Feature[1]/Featu
 model	rows.sysml	TypeFeaturing	R::AccT::aw/BindingConnector[0]	R::AccT::aw	trigger-receiver
 model	rows.sysml	TypeFeaturing	R::AccT::aw/BindingConnector[0]/Feature[0]	R::AccT::aw/BindingConnector[0]	trigger-receiver
 model	rows.sysml	TypeFeaturing	R::AccT::aw/BindingConnector[0]/Feature[1]	R::AccT::aw/BindingConnector[0]	trigger-receiver
+model	rows.sysml	BindingConnector	R::Sat2/SatisfyRequirementUsage[0]	R::R::s = Base::things::that	satisfy-that-binding
+model	rows.sysml	Redefinition	R::Sat2/SatisfyRequirementUsage[0]/BindingConnector[0]/Feature[0]	Links::selfLinks::thisThing	satisfy-that-binding
+model	rows.sysml	Redefinition	R::Sat2/SatisfyRequirementUsage[0]/BindingConnector[0]/Feature[1]	Links::selfLinks::sameThing	satisfy-that-binding
+model	rows.sysml	Specialization	R::Sat2/SatisfyRequirementUsage[0]/BindingConnector[0]	Links::selfLinks	satisfy-that-binding
+model	rows.sysml	Specialization	R::Sat2/SatisfyRequirementUsage[0]/BindingConnector[0]/Feature[0]	R::R::s	satisfy-that-binding
+model	rows.sysml	Specialization	R::Sat2/SatisfyRequirementUsage[0]/BindingConnector[0]/Feature[1]	Base::things::that	satisfy-that-binding
+model	rows.sysml	TypeFeaturing	R::Sat2/SatisfyRequirementUsage[0]/BindingConnector[0]	R::Sat2/SatisfyRequirementUsage[0]	satisfy-that-binding
+model	rows.sysml	TypeFeaturing	R::Sat2/SatisfyRequirementUsage[0]/BindingConnector[0]/Feature[0]	R::Sat2/SatisfyRequirementUsage[0]/BindingConnector[0]	satisfy-that-binding
+model	rows.sysml	TypeFeaturing	R::Sat2/SatisfyRequirementUsage[0]/BindingConnector[0]/Feature[1]	R::Sat2/SatisfyRequirementUsage[0]/BindingConnector[0]	satisfy-that-binding
 model	triggers.sysml	BindingConnector	T::After::aaf	T::After::aaf::receiver = T::After::aaf/BindingConnector[0]/Feature[1]/Feature[0]	trigger-receiver
 model	triggers.sysml	BindingConnector	T::At::aat	Transfers::AcceptPerformance::receiver = T::At::aat/BindingConnector[0]/Feature[1]/Feature[0]	trigger-receiver
 model	triggers.sysml	FeatureChaining	T::After::aaf/BindingConnector[0]/Feature[1]/Feature[0]	[0] T::After::aaf::payload/TriggerInvocationExpression[0]	trigger-receiver

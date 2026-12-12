@@ -15,6 +15,7 @@ import (
 // is ended for good, an explicit execution of the same action is refused for
 // the same input, and a failure the input does not cause still fails creation.
 func TestRuntimeRobustnessPerformedActionInputs(t *testing.T) {
+	t.Parallel()
 	classes := []struct {
 		name     string
 		mult     string

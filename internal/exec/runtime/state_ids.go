@@ -1,8 +1,6 @@
 package runtime
 
 import (
-	"slices"
-
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -19,13 +17,12 @@ func (e *StateExecutor) machineID() program.StateID {
 
 // stateID is the graph-local id of state, 0 for nil.
 func (e *StateExecutor) stateID(state *ast.StateNode) program.StateID {
-	if state == nil {
-		return 0
-	}
-	if state == e.graph.Machine {
-		return e.machineID()
-	}
-	return e.graph.ID[state]
+	return e.graph.StateIDOf(state)
+}
+
+// machine is the machine state, nil for a graph declaring none.
+func (e *StateExecutor) machine() *ast.StateNode {
+	return e.graph.StateOf(e.machineID())
 }
 
 // stateOrigin is the origin lowering recorded for state; the zero Origin for the
@@ -39,10 +36,7 @@ func (e *StateExecutor) stateOrigin(state *ast.StateNode) program.Origin {
 
 // stateDecl is the state declared under id, nil for 0.
 func (e *StateExecutor) stateDecl(id program.StateID) *ast.StateNode {
-	if id == e.machineID() && e.graph.Machine != nil {
-		return e.graph.Machine
-	}
-	return e.graph.Provenance.State(id)
+	return e.graph.StateOf(id)
 }
 
 // stateIDs maps states to their ids, in order.
@@ -71,10 +65,7 @@ func (e *StateExecutor) stateDecls(ids []program.StateID) []*ast.StateNode {
 
 // regionID is the graph-local id of region, 0 for nil.
 func (e *StateExecutor) regionID(region *ast.StateRegion) program.RegionID {
-	if region == nil {
-		return 0
-	}
-	return e.graph.RegionID[region]
+	return e.graph.RegionIDOf(region)
 }
 
 // regionDecl is the region declared under id, nil for 0.
@@ -108,10 +99,7 @@ func (e *StateExecutor) regionDecls(ids []program.RegionID) []*ast.StateRegion {
 
 // pseudoID is the graph-local id of ps, 0 for nil.
 func (e *StateExecutor) pseudoID(ps *ast.PseudostateNode) program.PseudoID {
-	if ps == nil {
-		return 0
-	}
-	return e.graph.PseudoID[ps]
+	return e.graph.PseudoIDOf(ps)
 }
 
 // pseudoDecl is the pseudostate declared under id, nil for 0.
@@ -147,36 +135,12 @@ func (e *StateExecutor) transIDs(transitions []*lower.Transition) []program.Tran
 // vertexRef names a state, pseudostate or terminate action vertex by id; the zero
 // reference for nil or any other node.
 func (e *StateExecutor) vertexRef(node ast.Node) program.VertexRef {
-	switch n := node.(type) {
-	case *ast.StateNode:
-		return program.StateVertex(e.stateID(n))
-	case *ast.PseudostateNode:
-		return program.PseudoVertex(e.pseudoID(n))
-	case *ast.Usage:
-		if i := slices.Index(e.graph.Terminates, n); i >= 0 {
-			return program.TerminateVertex(uint32(i + 1)) // #nosec G115 -- a graph has far fewer than 2^32 terminates
-		}
-	}
-	return program.VertexRef{}
+	return e.graph.VertexOf(node)
 }
 
 // vertexDecl is the node declared under ref, nil for the zero reference.
 func (e *StateExecutor) vertexDecl(ref program.VertexRef) ast.Node {
-	switch ref.Kind {
-	case program.VertexState:
-		if state := e.stateDecl(ref.State()); state != nil {
-			return state
-		}
-	case program.VertexPseudostate:
-		if ps := e.pseudoDecl(ref.Pseudo()); ps != nil {
-			return ps
-		}
-	case program.VertexTerminate:
-		if i := int(ref.Index) - 1; i >= 0 && i < len(e.graph.Terminates) {
-			return e.graph.Terminates[i]
-		}
-	}
-	return nil
+	return e.graph.VertexDecl(ref)
 }
 
 // terminateDecl is the terminate action usage under ref, nil for any other reference.

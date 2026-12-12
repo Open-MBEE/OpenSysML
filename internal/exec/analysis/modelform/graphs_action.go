@@ -776,10 +776,7 @@ func (x *graphsExporter) attribute(enclosing *symbols.Scope, a lower.Attribute) 
 func (x *graphsExporter) feature(enclosing *symbols.Scope, f lower.Feature) FeatureForm {
 	scope := orScope(f.Scope, enclosing)
 	types, unit := x.typing(scope, f.Name, x.exprs.Entry(f.ValueID))
-	direction := ""
-	if f.Direction != 0 {
-		direction = f.Direction.String()
-	}
+	direction := f.DirectionWord()
 	return FeatureForm{
 		Name:      f.Name,
 		Direction: direction,
@@ -851,7 +848,7 @@ func (x *graphsExporter) connections(conns []lower.Connection, enclosing *symbol
 		var selectors []EndSelectorForm
 		for i, end := range c.Ends {
 			ends = append(ends, end.Path)
-			if end.Index == nil {
+			if !end.Indexed() {
 				continue
 			}
 			// An indexed end reads the written name, not Path: `'a.b'` and `a.b` flatten alike.

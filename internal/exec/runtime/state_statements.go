@@ -148,22 +148,17 @@ func (h *stateStmtHost) runBehavior() error {
 }
 
 func (e *StateExecutor) validateBehaviorMultiplicity(behavior lower.StateBehavior) error {
-	graph := &lower.ActionGraph{
-		Scope:          behavior.Scope,
-		Multiplicities: map[ast.Node]*ast.Multiplicity{},
-		Scopes:         map[ast.Node]*symbols.Scope{behavior.Node: behavior.Scope},
-	}
-	if behavior.Multiplicity != nil {
-		graph.Multiplicities[behavior.Node] = behavior.Multiplicity
-	}
-	if graph.HasStepMultiplicity(behavior.Node, e.ctx.Semantics()) {
-		count, err := graph.StepCount(behavior.Node, e.ctx.Semantics())
+	// Only a usage states or inherits a multiplicity.
+	usage, _ := behavior.Node.(*ast.Usage)
+	graph, step := lower.DeclaredStep(usage, behavior.Scope)
+	if graph.HasStepMultiplicityOf(step, e.ctx.Semantics()) {
+		count, err := graph.StepCountOf(step, e.ctx.Semantics())
 		if err != nil {
 			return fmt.Errorf("%w: %w", errActionStepMultiplicity, err)
 		}
 		if count != 1 {
-			return fmt.Errorf("%w: %w", errActionStepMultiplicity, graph.StepError(
-				behavior.Node, e.ctx.Semantics(), lower.StepMultiplicityUnsupportedCode,
+			return fmt.Errorf("%w: %w", errActionStepMultiplicity, graph.StepErrorOf(
+				step, e.ctx.Semantics(), lower.StepMultiplicityUnsupportedCode,
 				"the state entry, do, and exit performances have multiplicity [1]", nil))
 		}
 	}

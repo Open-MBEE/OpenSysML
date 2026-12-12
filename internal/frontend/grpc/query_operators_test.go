@@ -30,6 +30,7 @@ package Bounds {
 // bound equals the operand, which < does not, over the standard's reproducer
 // `multiplicityLower <= 2` against `attribute x : Real [2..*]`.
 func TestQueryLessEqualIncludesTheBound(t *testing.T) {
+	t.Parallel()
 	_, _, lessEqual := runQueryOnSource(t, boundedModel, &pb.Query{
 		Where: primitive(QueryPropMultiplicityLower, opLessEqual, false, "2"),
 	})
@@ -48,6 +49,7 @@ func TestQueryLessEqualIncludesTheBound(t *testing.T) {
 // bound equals the operand and the unbounded "*", which > 4 does not for the
 // bound itself.
 func TestQueryGreaterEqualIncludesTheBound(t *testing.T) {
+	t.Parallel()
 	_, _, greaterEqual := runQueryOnSource(t, boundedModel, &pb.Query{
 		Where: primitive(QueryPropMultiplicityUpper, opGreaterEqual, false, "4"),
 	})
@@ -66,6 +68,7 @@ func TestQueryGreaterEqualIncludesTheBound(t *testing.T) {
 // refused for the same reasons < and > are: an unordered property, a
 // non-number, and a value list.
 func TestQueryInclusiveComparisonFaultsMatchTheStrictOnes(t *testing.T) {
+	t.Parallel()
 	cases := map[string]struct {
 		constraint *pb.Constraint
 		kind       QueryErrorKind
@@ -89,6 +92,7 @@ func TestQueryInclusiveComparisonFaultsMatchTheStrictOnes(t *testing.T) {
 // whose property value is one of the listed values, over the standard's
 // reproducer `@type in [PartUsage, AttributeUsage]`, and that inverse negates it.
 func TestQueryInMatchesMembershipInTheList(t *testing.T) {
+	t.Parallel()
 	in := mustRunQuery(t, &pb.Query{
 		Where: primitive(QueryPropType, opIn, false, "PartUsage", "AttributeUsage"),
 	})
@@ -113,6 +117,7 @@ func TestQueryInMatchesMembershipInTheList(t *testing.T) {
 // TestQueryInWithOneValueIsEquality verifies a one-member list under `in` is
 // the degenerate membership, the same verdict `=` gives.
 func TestQueryInWithOneValueIsEquality(t *testing.T) {
+	t.Parallel()
 	in := mustRunQuery(t, &pb.Query{Where: primitive(QueryPropName, opIn, false, "spare")})
 	equal := mustRunQuery(t, &pb.Query{Where: primitive(QueryPropName, opEqual, false, "spare")})
 	if !slices.Equal(in, equal) || !slices.Equal(in, []string{"Demo::spare"}) {
@@ -123,6 +128,7 @@ func TestQueryInWithOneValueIsEquality(t *testing.T) {
 // TestQueryInNeedsAList verifies `in` with nothing to be a member of is
 // malformed, as `=` with no value is.
 func TestQueryInNeedsAList(t *testing.T) {
+	t.Parallel()
 	_, err := runQuery(t, &pb.Query{Where: primitive(QueryPropType, opIn, false)})
 	assertQueryError(t, err, QueryErrMalformedConstraint)
 }
@@ -131,6 +137,7 @@ func TestQueryInNeedsAList(t *testing.T) {
 // metamodel conformance rather than name equality: a PartUsage is an instance
 // of Usage, Feature and Element, while `=` on the same names matches nothing.
 func TestQueryInstanceOfSelectsByMetaclassConformance(t *testing.T) {
+	t.Parallel()
 	usages := []string{"Demo::Vehicle::mass", "Demo::vehicle", "Demo::vehicle::wheels", "Demo::vehicle::vin", "Demo::spare"}
 	namespaces := []string{"Demo", "Demo::Vehicle", "Demo::Vehicle::mass", "Demo::Wheel", "Demo::vehicle", "Demo::vehicle::wheels", "Demo::vehicle::vin", "Demo::spare"}
 	// The doc comment on wheels is a Documentation: an Element, not a Namespace.
@@ -167,6 +174,7 @@ func TestQueryInstanceOfSelectsByMetaclassConformance(t *testing.T) {
 // TestQueryInstanceOfAnyOfAListAndInverse verifies a list under instanceOf
 // matches an instance of any listed metaclass, and inverse negates the verdict.
 func TestQueryInstanceOfAnyOfAListAndInverse(t *testing.T) {
+	t.Parallel()
 	listed := mustRunQuery(t, &pb.Query{Where: primitive(QueryPropType, opInstanceOf, false, "Definition", "AttributeUsage")})
 	if want := []string{"Demo::Vehicle", "Demo::Vehicle::mass", "Demo::Wheel", "Demo::vehicle::vin"}; !slices.Equal(listed, want) {
 		t.Errorf("@type instanceOf [Definition, AttributeUsage] = %v, want %v", listed, want)
@@ -180,6 +188,7 @@ func TestQueryInstanceOfAnyOfAListAndInverse(t *testing.T) {
 // TestQueryInstanceOfCombinesWithOtherConstraints verifies instanceOf nests
 // under a composite like any primitive, so "usages named like this" is one query.
 func TestQueryInstanceOfCombinesWithOtherConstraints(t *testing.T) {
+	t.Parallel()
 	got := mustRunQuery(t, &pb.Query{Where: composite(pb.CompositeOperator_COMPOSITE_OPERATOR_AND,
 		primitive(QueryPropType, opInstanceOf, false, "Usage"),
 		primitive(QueryPropMultiplicityLower, opGreaterEqual, false, "4"),
@@ -193,6 +202,7 @@ func TestQueryInstanceOfCombinesWithOtherConstraints(t *testing.T) {
 // "@type", with an empty operand, and with a metaclass the library does not
 // declare — each a fault in the query rather than an empty answer.
 func TestQueryInstanceOfFaults(t *testing.T) {
+	t.Parallel()
 	cases := map[string]struct {
 		constraint *pb.Constraint
 		kind       QueryErrorKind
@@ -217,6 +227,7 @@ func TestQueryInstanceOfFaults(t *testing.T) {
 // TestQueryOperatorTextNamesEveryOperator verifies refusals name the operator
 // as the standard writes it, for all seven.
 func TestQueryOperatorTextNamesEveryOperator(t *testing.T) {
+	t.Parallel()
 	want := map[pb.PrimitiveOperator]string{
 		opEqual: "=", pb.PrimitiveOperator_PRIMITIVE_OPERATOR_GREATER: ">", pb.PrimitiveOperator_PRIMITIVE_OPERATOR_LESS: "<",
 		opLessEqual: "<=", opGreaterEqual: ">=", opIn: "in", opInstanceOf: "instanceOf",

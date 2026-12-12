@@ -463,3 +463,55 @@ func TestImportDiagramReadsARenamedEmptyPageByItsNameUnlessAuthoring(t *testing.
 		t.Errorf("authoring: exit status = %d\n%s", got.status, got.output())
 	}
 }
+
+// drawnFromScratch is a file as draw.io saves a new diagram: one page named by draw.io, no cell the drawio form wrote.
+const drawnFromScratch = `<mxfile host="app.diagrams.net"><diagram id="d1" name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="a" value="«part» engine" style="rounded=0;html=1;" vertex="1" parent="1"><mxGeometry x="20" y="40" width="120" height="80" as="geometry"/></mxCell>
+<mxCell id="b" value="part pump" style="rounded=0;html=1;" vertex="1" parent="1"><mxGeometry x="320" y="40" width="120" height="80" as="geometry"/></mxCell>
+<mxCell id="c" value="«port» outlet" style="html=1;" vertex="1" parent="a"><mxGeometry x="110" y="30" width="10" height="10" as="geometry"/></mxCell>
+<mxCell id="d" value="«port» inlet" style="html=1;" vertex="1" parent="b"><mxGeometry y="30" width="10" height="10" as="geometry"/></mxCell>
+<mxCell id="e" value="«interface» fuel" style="html=1;" edge="1" parent="1" source="c" target="d"><mxGeometry relative="1" as="geometry"/></mxCell>
+</root></mxGraphModel></diagram></mxfile>
+`
+
+func TestImportDiagramAuthorsAModelFromAFileDrawnFromScratch(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	const model = "package Rover {\n\tview structure {\n\t\texpose Rover::**;\n\t\trender Views::asInterconnectionDiagram;\n\t}\n\tview other {\n\t\texpose Rover::**;\n\t}\n}\n"
+	modelPath := filepath.Join(dir, "rover.sysml")
+	if err := os.WriteFile(modelPath, []byte(model), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "sketch.drawio")
+	if err := os.WriteFile(file, []byte(drawnFromScratch), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// The page records no view, so the import is told which one it draws.
+	got := runFiles(t, binary, []string{modelPath}, "-import-diagram", file, "-import-structure", "-view", "Rover::structure", "-dry-run")
+	if got.status != exitHolds {
+		t.Fatalf("exit status = %d\n%s", got.status, got.output())
+	}
+	for _, want := range []string{
+		"add part engine to Rover", "add port outlet to Rover::engine", "add interface fuel from engine.outlet to pump.inlet in Rover",
+		"+\tpart engine {", "+\t\tport outlet;", "+\tinterface fuel connect engine.outlet to pump.inlet;",
+	} {
+		if !strings.Contains(got.stdout, want) {
+			t.Errorf("stdout is missing %q:\n%s", want, got.stdout)
+		}
+	}
+	if strings.Contains(got.stdout, "delete ") {
+		t.Errorf("a page drawn from scratch deletes from the model:\n%s", got.stdout)
+	}
+	if after, _ := os.ReadFile(modelPath); string(after) != model {
+		t.Errorf("the dry run changed the model:\n%s", after)
+	}
+
+	// Without the view the page is read by its name, and a layout-only import never takes it for the named view.
+	for _, args := range [][]string{{"-import-structure"}, {"-view", "Rover::structure"}} {
+		refused := runFiles(t, binary, []string{modelPath}, append([]string{"-import-diagram", file, "-dry-run"}, args...)...)
+		if refused.status == exitHolds || refused.stdout != "" {
+			t.Errorf("%v: exit status = %d, want the import refused\n%s", args, refused.status, refused.output())
+		}
+	}
+}

@@ -169,7 +169,8 @@ jobs:
     permissions:
       contents: read
     timeout-minutes: 60
-    steps:
+    # go-tests-retry runs these same steps.
+    steps: &go_test_steps
       - name: Check out repository
         id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -262,6 +263,64 @@ jobs:
             queue) make test-queue SHARDS="$SHARD" ;;
             *) make test-quick SHARDS="$SHARD" ;;
           esac
+
+  # A runner that dies under a shard (a reclaimed spot instance, a dropped network) fails it without a verdict on
+  # the commit. When the Go shards of a merge-queue build failed, this job names the ones that failed that way and
+  # no other (scripts/ci-lost-runner-shards.py); go-tests-retry runs them once more and Build and test accepts a
+  # pass there in place of the lost job. A shard that failed a step is never retried, nor is anything beside one.
+  go-lost-runners:
+    name: Go shards that lost their runner
+    needs: [changes, go-tests]
+    if: always() && github.event_name == 'merge_group' && needs.go-tests.result == 'failure'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    timeout-minutes: 10
+    outputs:
+      recoverable: ${{ steps.lost.outputs.recoverable }}
+      shards: ${{ steps.lost.outputs.shards }}
+    steps:
+      - name: Check out repository
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+        continue-on-error: true
+
+      # A stalled fetch hangs rather than fails, so the action's own retries never see it.
+      - name: Check out repository again
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+
+      - name: Test the lost-runner reading
+        run: python3 scripts/ci-lost-runner-shards-test.py
+
+      - name: Name the shards that lost their runner
+        id: lost
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -o pipefail
+          python3 scripts/ci-lost-runner-shards.py --repo "$GITHUB_REPOSITORY" --run-id "$RUN_ID" --attempt "$RUN_ATTEMPT" | tee -a "$GITHUB_OUTPUT"
+
+  go-tests-retry:
+    # ` retry` follows the bracket so that neither go-lost-runners nor a reader takes it for a first run.
+    name: Go ${{ needs.changes.outputs.tier == 'full' && 'race ' || needs.changes.outputs.tier == 'queue' && 'queue ' || '' }}tests (${{ matrix.shard }}) retry
+    needs: [changes, go-tests, go-lost-runners]
+    if: always() && needs.go-lost-runners.outputs.recoverable == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.go-lost-runners.outputs.shards) }}
+    runs-on: ${{ github.event_name == 'merge_group' && vars.QUEUE_RUNNER && fromJSON(vars.QUEUE_RUNNER_LARGE && contains(fromJSON(vars.QUEUE_LARGE_SHARDS || '[]'), matrix.shard) && vars.QUEUE_RUNNER_LARGE || vars.QUEUE_RUNNER) || 'ubuntu-24.04' }}
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    steps: *go_test_steps
 
   static-and-integrity:
     name: Go static and integrity checks
@@ -1099,6 +1158,8 @@ jobs:
       - pdf-toolchain
       - python-test
       - go-tests
+      - go-lost-runners
+      - go-tests-retry
       - rust-test
       - static-and-integrity
       - vscode-extension
@@ -1132,6 +1193,8 @@ jobs:
           PDF_TOOLCHAIN_RESULT: ${{ needs.pdf-toolchain.result }}
           PYTHON_TEST_RESULT: ${{ needs.python-test.result }}
           GO_TESTS_RESULT: ${{ needs.go-tests.result }}
+          GO_LOST_RUNNERS_RECOVERABLE: ${{ needs.go-lost-runners.outputs.recoverable }}
+          GO_TESTS_RETRY_RESULT: ${{ needs.go-tests-retry.result }}
           RUST_TEST_RESULT: ${{ needs.rust-test.result }}
           STATIC_AND_INTEGRITY_RESULT: ${{ needs.static-and-integrity.result }}
           VSCODE_EXTENSION_RESULT: ${{ needs.vscode-extension.result }}
@@ -1145,6 +1208,8 @@ jobs:
           HIDEO_SUITE_RESULT: ${{ needs.hideo-suite.result }}
         run: |
           ok() { local result="$1"; [ "$result" = success ] || [ "$result" = skipped ]; }
+          # Go shards that failed only by losing their runner count as passed once every one of them passed its retry.
+          go_ok() { ok "$GO_TESTS_RESULT" || { [ "$GO_LOST_RUNNERS_RECOVERABLE" = true ] && [ "$GO_TESTS_RETRY_RESULT" = success ]; }; }
           if [ "$CHANGES_RESULT" != success ] ||
              ! ok "$BUILD_RESULT" ||
              ! ok "$MDK_PLUGIN_RESULT" ||
@@ -1159,7 +1224,7 @@ jobs:
              ! ok "$NODE_TEST_RESULT" ||
              ! ok "$PDF_TOOLCHAIN_RESULT" ||
              ! ok "$PYTHON_TEST_RESULT" ||
-             ! ok "$GO_TESTS_RESULT" ||
+             ! go_ok ||
              ! ok "$RUST_TEST_RESULT" ||
              ! ok "$STATIC_AND_INTEGRITY_RESULT" ||
              ! ok "$VSCODE_EXTENSION_RESULT" ||
@@ -1186,6 +1251,8 @@ jobs:
             echo "pdf-toolchain=$PDF_TOOLCHAIN_RESULT"
             echo "python-test=$PYTHON_TEST_RESULT"
             echo "go-tests=$GO_TESTS_RESULT"
+            echo "go-lost-runners.recoverable=$GO_LOST_RUNNERS_RECOVERABLE"
+            echo "go-tests-retry=$GO_TESTS_RETRY_RESULT"
             echo "rust-test=$RUST_TEST_RESULT"
             echo "static-and-integrity=$STATIC_AND_INTEGRITY_RESULT"
             echo "vscode-extension=$VSCODE_EXTENSION_RESULT"

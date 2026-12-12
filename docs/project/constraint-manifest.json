@@ -960,7 +960,7 @@
         "clause": "8.3.4.8.3",
         "name": "validateConstructorExpressionOwnedFeatures"
       },
-      "checks": "A constructor expression owns no feature but its result (`ownedFeatures->excluding(result)->isEmpty()`, `Owned feature not allowed`); the notation cannot violate it — the grammar places every argument under the result parameter (`ConstructorResultMember`), so the pilot never reports it on a textual model. A label naming no feature of the type (`new C(y = t)`) is the pilot's `checkConstructorExpressionResultFeatureRedefinition` (`Must correspond to one feature of the instantiated type`), a check the jar does not name as a `validate…` constraint; OpenSysML reports it as `unresolved member: y` and a positional argument past the type's constructible features as `new C takes 1 argument(s), found 2` where the pilot only warns `Bound features should have conforming types`",
+      "checks": "A constructor expression owns no feature but its result (`ownedFeatures->excluding(result)->isEmpty()`, `Owned feature not allowed`); the notation cannot violate it — the grammar places every argument under the result parameter (`ConstructorResultMember`), so the pilot never reports it on a textual model. A label naming no feature of the type (`new C(y = t)`) is the pilot's `checkConstructorExpressionResultFeatureRedefinition` (`Must correspond to one feature of the instantiated type`), a check the jar does not name as a `validate…` constraint; OpenSysML reports it as `unresolved member: y` and a positional argument past the type's own features binds the public features it inherits, `self` first, as the pilot binds it (a value `self` cannot take is `self of C is typed by C; cannot bind a value of type …`, where the pilot warns `Bound features should have conforming types`), and one past all of them is `new C takes 2 argument(s), found 3`",
       "implementation": "—",
       "message": "—",
       "negativeCase": "none",
@@ -5504,13 +5504,12 @@
       },
       "checks": "A binary Connector for an AssociationStructure must directly or indirectly specialize the base Connector Objects::binaryLinkObjects from the Kernel Semantic Library.",
       "ocl": "connectorEnds->size() = 2 and\nassociation->exists(oclIsKindOf(AssociationStructure)) implies\n    specializesFromLibrary('Objects::binaryLinkObjects')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `Connector` no implied specialization of `Objects::binaryLinkObjects`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__cb_impliedsubsetting0` of `K__cb` targets `Objects::binaryLinkObjects` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkConnectorBinarySpecialization",
@@ -6980,13 +6979,12 @@
       },
       "checks": "A LiteralExpression must directly or indirectly specialize the base LiteralExpression Performances::literalEvaluations from the Kernel Semantic Library.",
       "ocl": "specializesFromLibrary('Performances::literalEvaluations')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `LiteralExpression` no implied specialization of `Performances::literalEvaluations`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures",
+      "message": "observed at model level: the literal valuing each of `feature i = 1`, `r = 1.5`, `s = \"s\"`, `b = true` and `inf = *` has the base of its own kind as its one implied general and `Model.Conforms(literal, Performances::literalEvaluations)` is true through it, so no implied `Subsetting` targets `literalEvaluations` itself (internal/workspace/model/base_feature_conformance_test.go:TestLiteralExpressionSpecializesLiteralEvaluations)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkLiteralInfinitySpecialization",
@@ -7172,13 +7170,12 @@
       },
       "checks": "If this MetadataFeature is an application of SemanticMetadata, then its annotatingElement must be a Type. The annotated Type must then directly or indirectly specialize the specified value of the baseType, unless the Type is a Classifier and the baseType represents a kind of Feature, in which case the Classifier must directly or indirectly specialize each of the types of the Feature.",
       "ocl": "isSemantic() implies\n    let annotatedTypes : Sequence(Type) =\n        annotatedElement->selectAsKind(Type) in\n    let baseTypes : Sequence(MetadataFeature) =\n        evaluateFeature(resolveGlobal(\n             'Metaobjects::SemanticMetadata::baseType').\n             memberElement.\n             oclAsType(Feature))->\n        selectAsKind(MetadataFeature) in\n    annotatedTypes->notEmpty() and\n    baseTypes()->notEmpty() and\n    baseTypes()->first().isSyntactic() implies\n        let annotatedType : Type = annotatedTypes->first() in\n        let baseType : Element = baseTypes->first().syntaxElement() in\n        if annotatedType.oclIsKindOf(Classifier) and\n             baseType.oclIsKindOf(Feature) then\n             baseType.oclAsType(Feature).type->\n                  forAll(t | annotatedType.specializes(t))\n        else if baseType.oclIsKindOf(Type) then\n             annotatedType.specializes(baseType.oclAsType(Type))\n        else\n             true\n        endif",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `MetadataFeature` no implied specialization of `Metaobjects::SemanticMetadata::baseType`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/metadata.go:Model.SemanticMetadataBases; internal/semantic/semantics/implied_specializations.go:Model.ImpliedSpecializations; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/kernel.kerml` with implied relationships included: the implied `Subsetting` `K__tagged_impliedsubsetting0` of `K__tagged` targets `K::s1` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkMetadataFeatureSpecialization",
@@ -7821,13 +7818,12 @@
       },
       "checks": "A SatisfyRequirementUsage must have exactly one ownedMember that is a BindingConnector between its subjectParameter and some Feature other than the subjectParameter.",
       "ocl": "ownedMember->selectByKind(BindingConnector)->\n    select(b |\n        b.relatedElement->includes(subjectParameter) and\n        b.relatedElement->exists(r | r <> subjectParameter))->\n    size() = 1",
-      "implementation": "internal/semantic/semantics/binding.go:Model.LookupBinding",
-      "message": "not computed: the semantic model binds the related features directly and writes no implied BindingConnector",
+      "implementation": "internal/semantic/semantics/implied_bindings.go:Model.ImpliedBindingConnectors; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/named.sysml` with implied relationships included: the implied `BindingConnector` `E__p2__rq_heldbinding0` of `E__p2__rq` targets `Base::things::that` and is attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied BindingConnector is materialized: feature values, result expressions, arguments and transition sources are bound directly by the semantic model and the runtime, so no side table or export carries the connector the document derives"
+      "status": "faithful"
     },
     {
       "name": "checkSatisfyRequirementUsageSpecialization",
@@ -9029,13 +9025,13 @@
       },
       "checks": "The relatedTypes of an Association are the types of its associationEnds.",
       "ocl": "relatedType = associationEnd.type",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `Association::relatedType`; API-JSON differential scorecard `*.relatedType`: 0 equal, 0 different, 151 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/associations.kerml`: the metamodel evaluator serves `Association::relatedType` on a `Association` as `[Class, Structure, Structure]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`Association::relatedType` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property and a unit test holds it to the document's OCL (internal/semantic/metamodel/structure_association_test.go); the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveAssociationSourceType",
@@ -9049,13 +9045,13 @@
       },
       "checks": "The sourceType of an Association is its first relatedType (if any).",
       "ocl": "sourceType =\n    if relatedType->isEmpty() then null\n    else relatedType->first() endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `Association::sourceType`; API-JSON differential scorecard `*.sourceType`: 0 equal, 0 different, 151 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/associations.kerml`: the metamodel evaluator serves `Association::sourceType` on a `Association` as `Class` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`Association::sourceType` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property and a unit test holds it to the document's OCL (internal/semantic/metamodel/structure_association_test.go); the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveAssociationTargetType",
@@ -9069,13 +9065,13 @@
       },
       "checks": "targetType = if relatedType->size() < 2 then OrderedSet{} else relatedType-> subSequence(2, relatedType->size())-> asOrderedSet() endif",
       "ocl": "targetType =\n    if relatedType->size() < 2 then OrderedSet{}\n    else\n         relatedType->\n             subSequence(2, relatedType->size())->\n             asOrderedSet()\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `Association::targetType`; API-JSON differential scorecard `*.targetType`: 0 equal, 0 different, 150 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/associations.kerml`: the metamodel evaluator serves `Association::targetType` on a `Association` as `[Structure]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`Association::targetType` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property and a unit test holds it to the document's OCL (internal/semantic/metamodel/structure_association_test.go); the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveBehaviorStep",
@@ -9363,13 +9359,13 @@
       },
       "checks": "The arguments of a ConstructorExpression are the value Expressions of the FeatureValues of the ownedFeatures of its result parameter, in an order corresponding to the order of the features of the instantiatedType that the result ownedFeatures redefine.",
       "ocl": "instantiatedType.feature->collect(f |\n    result.ownedFeatures->select(redefines(f)).valuation->\n    select(v | v <> null).value\n)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ConstructorExpression::?`; no scorecard row",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/vehicle.sysml`: the metamodel evaluator serves `ConstructorExpression::argument` on a `ConstructorExpression` as `[LiteralInteger]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no semantic side table or exporter derives `ConstructorExpression::?`"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property and a unit test holds it to the document's OCL (internal/semantic/metamodel/structure_association_test.go); the api-json export of the probe writes the property too, and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveDefinitionDirectedUsage",
@@ -10820,13 +10816,13 @@
       },
       "checks": "A LiteralExpression is always model-level evaluable.",
       "ocl": "isModelLevelEvaluable = true",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `LiteralExpression::isModelLevelEvaluable`; API-JSON differential scorecard `*.isModelLevelEvaluable`: 0 equal, 0 different, 10392 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/vehicle.sysml`: the metamodel evaluator serves `LiteralExpression::isModelLevelEvaluable` on a `LiteralInteger` as `true` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no semantic side table or exporter derives `LiteralExpression::isModelLevelEvaluable`"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property and a unit test holds it to the document's OCL (internal/semantic/metamodel/structure_association_test.go); the api-json export of the probe does not write the property, and the served value was not compared with the pinned pilot"
     },
     {
       "name": "deriveLoopActionUsageBodyAction",
@@ -11570,13 +11566,13 @@
       },
       "checks": "The satisfyingFeature of a SatisfyRequirementUsage is the Feature to which the subjectParameter is bound.",
       "ocl": "satisfyingFeature =\n    let bindings: BindingConnector = ownedMember->\n        selectByKind(BindingConnector)->\n        select(b | b.relatedElement->includes(subjectParameter)) in\n    if bindings->isEmpty() or\n       not bindings->first().relatedElement->exits(r | r <> subjectParameter)\n    then null\n    else bindings->first().relatedElement->any(r | r <> subjectParameter)\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `SatisfyRequirementUsage::satisfyingFeature`; API-JSON differential scorecard `*.satisfyingFeature`: 0 equal, 0 different, 68 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "computed by the metamodel evaluator (`SatisfyRequirementUsage::satisfyingFeature`), not yet written by the api-json exporter; API-JSON differential scorecard `*.satisfyingFeature`: 0 equal, 0 different, 68 ours-missing",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`SatisfyRequirementUsage::satisfyingFeature` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator derives the property but the api-json exporter does not write it yet"
     },
     {
       "name": "deriveSendActionUsagePayloadArgument",

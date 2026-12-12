@@ -69,6 +69,7 @@ func heldObjectCount(srv *Service, hash string) int {
 }
 
 func TestObjectAndMigrateCallsStopAtEveryCheck(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 8)
 	defer srv.Close()
 	hash, target := fleetWithObjects(t, srv, "Fleet")
@@ -106,6 +107,7 @@ func TestObjectAndMigrateCallsStopAtEveryCheck(t *testing.T) {
 }
 
 func TestPreCancelledObjectAndMigrateCallsDoNoWork(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 8)
 	defer srv.Close()
 	hash, target := fleetWithObjects(t, srv, "Fleet")
@@ -127,6 +129,7 @@ func TestPreCancelledObjectAndMigrateCallsDoNoWork(t *testing.T) {
 
 // An Instantiate under a done context makes no object, and the next one still works.
 func TestInstantiateUnderADoneContextKeepsNothing(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 8)
 	defer srv.Close()
 	hash, _ := fleetWithObjects(t, srv, "Fleet")
@@ -146,6 +149,7 @@ func TestInstantiateUnderADoneContextKeepsNothing(t *testing.T) {
 }
 
 func TestCancelledObjectCallLeavesOtherModelsAlone(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 8)
 	defer srv.Close()
 	hash, target := fleetWithObjects(t, srv, "Fleet")

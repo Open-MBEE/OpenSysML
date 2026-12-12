@@ -563,14 +563,15 @@ are always projectable:
 | `isIndividual` | Boolean: whether a definition or usage carries the `individual` modifier |
 | `multiplicityLower`, `multiplicityUpper` | Integers, `*` as unbounded |
 | `satisfiedRequirement` | The requirement a satisfy usage names, or the usage itself when it declares the requirement |
-| `satisfyingFeature` | The feature named by a satisfy usage's `by` clause; a feature chain (`by v.heater`) reports the feature the chain ends at |
+| `satisfyingFeature` | The feature a satisfy usage's subject is bound to: the one its `by` clause names (a feature chain, `by v.heater`, reports the feature the chain ends at), else the one a `bind` of the subject in its body names, else `Base::things::that` |
 | `valuation` | What the row's own feature value binds (KerML `Feature::valuation`): the value an attribute or other usage is declared with (`attribute mass : MassValue = 5 [kg]`), the one a redefinition binds (`attribute :>> open = 7.5`), or an expression's result evaluated as [derived values](#derived-values) are; a quantity keeps its unit and an enumeration literal or other named element is held as `general` holds one. Absent on a usage bound to nothing and on a row that is not a feature |
 
 For example, the model's `satisfy massRequirement by telescope;` reports
 `satisfyingFeature = Cookbook::telescope` and
 `satisfiedRequirement = Cookbook::massRequirement`. Selecting these properties
 on `SatisfyRequirementUsage` elements shows which parts satisfy which
-requirements. A satisfy with no `by` clause has no `satisfyingFeature`.
+requirements. A satisfy with no `by` clause and no `bind` of its subject reports
+`Base::things::that`, the instance that features it (SysML 8.4.17.3).
 
 ```sysml
 calc def MassTable :> Query {

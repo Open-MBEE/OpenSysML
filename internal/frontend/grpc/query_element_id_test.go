@@ -20,6 +20,7 @@ import (
 // elements of two identity scopes, whose API JSON @id the scope qualifies while
 // elementId stays the element's own (#733).
 func TestQueryElementIDIsTheIDConvertWrites(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name      string
 		documents []string
@@ -134,6 +135,7 @@ func TestQueryElementIDIsTheIDConvertWrites(t *testing.T) {
 // A standard library element's elementId is its normative id, the id every
 // reference to it in a converted graph carries.
 func TestQueryElementIDOfALibraryElementIsItsNormativeID(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{
@@ -161,6 +163,7 @@ func TestQueryElementIDOfALibraryElementIsItsNormativeID(t *testing.T) {
 // A copy of a bundled library file parsed as a model is the library, as a
 // conversion analyses it: its elements' elementIds are their normative ids.
 func TestQueryElementIDOfALibraryCopyIsNormative(t *testing.T) {
+	t.Parallel()
 	library, err := os.ReadFile(filepath.Join("..", "..", "workspace", "libs", "stdlib",
 		"Kernel Libraries", "Kernel Data Type Library", "ScalarValues.kerml"))
 	if err != nil {
@@ -192,6 +195,7 @@ func TestQueryElementIDOfALibraryCopyIsNormative(t *testing.T) {
 // A model a conversion refuses has no elementIds: a query reading elementId
 // fails with the refusal, and one that does not is answered as before.
 func TestQueryElementIDOfAModelConvertRefuses(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{
@@ -237,6 +241,7 @@ func TestQueryElementIDOfAModelConvertRefuses(t *testing.T) {
 // A library element a model annotates with an id of its own is referenced by
 // name in a conversion (no id is written for it), so it has no elementId.
 func TestQueryElementIDOfAnAnnotatedLibraryElementIsAbsent(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	model := "package P {\n" +
@@ -284,6 +289,7 @@ func TestQueryElementIDOfAnAnnotatedLibraryElementIsAbsent(t *testing.T) {
 // Convert, so a query reading elementId of it fails too, rather than reading
 // ids from the trees the parser recovered.
 func TestQueryElementIDOfAModelWithSyntaxErrors(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{
@@ -313,6 +319,7 @@ func TestQueryElementIDOfAModelWithSyntaxErrors(t *testing.T) {
 // the two elements apart, and so does a query: each reports the elementId
 // written for its own declaration, not the one written last for the name.
 func TestQueryElementIDOfOneNameInTwoScopes(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	documents := inlineDocuments(

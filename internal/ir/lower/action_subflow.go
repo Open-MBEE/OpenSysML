@@ -65,7 +65,7 @@ func (d *DeferredSubflow) unfold() (*ActionGraph, error) {
 		d.err = err
 		return nil, err
 	}
-	graph.Enclosing, graph.EnclosingNode = d.owner, d.node
+	graph.Enclosing, graph.enclosingNode = d.owner, d.owner.ids[d.node]
 	if root.unfolded == nil {
 		root.unfolded = make(map[ast.Node]*ActionGraph)
 	}
@@ -86,12 +86,12 @@ func (g *ActionGraph) rootGraph() *ActionGraph {
 
 // recordDeferredSubflow records a typed body nested in its own type as a flow
 // lowered when first performed; it is a merged typed body, not an invocation.
-func recordDeferredSubflow(graph *ActionGraph, node *ast.Usage, scope *symbols.Scope, target ast.Node, typed PerformedType) {
+func recordDeferredSubflow(graph *flowDraft, node *ast.Usage, scope *symbols.Scope, target ast.Node, typed PerformedType) {
 	if graph.Subflows == nil {
 		graph.Subflows = make(map[ast.Node]*Subflow)
 	}
 	graph.Subflows[node] = &Subflow{Deferred: &DeferredSubflow{
-		owner: graph, node: node, scope: scope, target: target,
+		owner: graph.ActionGraph, node: node, scope: scope, target: target,
 	}}
 	if typed.Target != nil {
 		if graph.MergedTypedSubflows == nil {
@@ -148,7 +148,7 @@ func runsOwnFlow(members []ast.Node) bool {
 // lowerActionNode records what a nested action node runs: the flow its own
 // members state (its start inferred as a whole action's is), or — where they
 // state none — the statements and accept of a leaf. scope is the node's own namespace.
-func lowerActionNode(graph *ActionGraph, node *ast.Usage, scope *symbols.Scope) {
+func lowerActionNode(graph *flowDraft, node *ast.Usage, scope *symbols.Scope) {
 	members, cycle, err := effectiveActionMembers(node, scope)
 	if err != nil {
 		recordInvalidSubflow(graph, node, err)
@@ -201,7 +201,7 @@ func lowerActionNode(graph *ActionGraph, node *ast.Usage, scope *symbols.Scope) 
 	}
 	sub, err := toActionGraphWithTypingAndAncestors(node, scope, graph.resolver, typedBody, ancestors)
 	if err == nil {
-		sub.Enclosing, sub.EnclosingNode = graph, node
+		sub.Enclosing = graph.ActionGraph
 		StartFlow(sub)
 	}
 	graph.Subflows[node] = &Subflow{Graph: sub, Err: err}
@@ -226,7 +226,7 @@ func resolveTypedActionTarget(resolver *resolve.Resolver, typed PerformedType) a
 	return decl
 }
 
-func typedActionTargetIsAncestor(graph *ActionGraph, target ast.Node) bool {
+func typedActionTargetIsAncestor(graph *flowDraft, target ast.Node) bool {
 	if graph == nil {
 		return false
 	}
@@ -388,7 +388,7 @@ func effectiveMemberScope(members []effectiveActionMember, decl ast.Node, fallba
 	return fallback
 }
 
-func recordInvalidSubflow(graph *ActionGraph, node ast.Node, err error) {
+func recordInvalidSubflow(graph *flowDraft, node ast.Node, err error) {
 	if graph.Subflows == nil {
 		graph.Subflows = make(map[ast.Node]*Subflow)
 	}
@@ -398,7 +398,7 @@ func recordInvalidSubflow(graph *ActionGraph, node ast.Node, err error) {
 // lowerTerminateNode records what a terminate action usage runs: its body, the
 // statements of a leaf or the flow it states as a block, then the terminate it stands for.
 func lowerTerminateNode(
-	graph *ActionGraph,
+	graph *flowDraft,
 	node *ast.Usage,
 	scope *symbols.Scope,
 	members []effectiveActionMember,
@@ -420,9 +420,9 @@ func lowerTerminateNode(
 		}
 		blockGraph, err := lowerActionFlowWithTypingAndAncestors(steps, scope, graph.resolver, graph.Exprs, typedBody, ancestors)
 		if blockGraph == nil {
-			blockGraph = newActionGraph(scope)
-			blockGraph.resolver, blockGraph.Exprs = graph.resolver, graph.Exprs
-			blockGraph.assignIDs()
+			empty := newFlowDraft(scope)
+			empty.resolver, empty.Exprs = graph.resolver, graph.Exprs
+			blockGraph = empty.seal()
 		}
 		if err != nil {
 			blockGraph.Invalid = err
@@ -443,7 +443,7 @@ func lowerTerminateNode(
 // TerminateUsage returns the terminate a terminate action usage stands for, the last of
 // its node's body after the statements it declares; false for a node that is none.
 func (g *ActionGraph) TerminateUsage(node ast.Node) (Effect, bool) {
-	body := g.Bodies[node]
+	body := g.bodyAt(node)
 	if len(body) == 0 {
 		return Effect{}, false
 	}
@@ -457,7 +457,7 @@ func (g *ActionGraph) TerminateUsage(node ast.Node) (Effect, bool) {
 // StartUsage returns the start a performed action node stands for (`perform
 // obj.beh.start;`), the last of its body; false for a node that performs otherwise.
 func (g *ActionGraph) StartUsage(node ast.Node) (Effect, bool) {
-	body := g.Bodies[node]
+	body := g.bodyAt(node)
 	if len(body) == 0 {
 		return Effect{}, false
 	}
@@ -470,7 +470,7 @@ func (g *ActionGraph) StartUsage(node ast.Node) (Effect, bool) {
 
 // lowerEffectiveAccept records the message a nested action node waits for, which
 // a node owning a flow still does before that flow starts.
-func lowerEffectiveAccept(graph *ActionGraph, node *ast.Usage, members []effectiveActionMember) {
+func lowerEffectiveAccept(graph *flowDraft, node *ast.Usage, members []effectiveActionMember) {
 	for _, member := range members {
 		m, ok := member.Decl.(*ast.Usage)
 		if !ok || !m.IsAccept {
@@ -498,7 +498,7 @@ func lowerEffectiveAccept(graph *ActionGraph, node *ast.Usage, members []effecti
 // acceptPayloadSymbol is the feature the payload of node's accept member m
 // declares: a member of the node's own namespace, as resolution finds it
 // (resolve.acceptPayload); nil for a payload declaring no name.
-func acceptPayloadSymbol(graph *ActionGraph, node, m *ast.Usage) *symbols.Symbol {
+func acceptPayloadSymbol(graph *flowDraft, node, m *ast.Usage) *symbols.Symbol {
 	if !m.Ident.HasName() || graph.Scopes == nil {
 		return nil
 	}

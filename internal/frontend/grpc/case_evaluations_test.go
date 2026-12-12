@@ -66,6 +66,7 @@ const tradeStudyModelSource = `package Trade {
 // wire with each alternative's evaluation in subject order, the selected one
 // and the one tied with it marked, and every alternative among the instances.
 func TestRunAnalysisReportsCaseEvaluations(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	info, err := srv.GetServerInfo(context.Background(), &pb.ServerInfoRequest{})
 	if err != nil {
@@ -128,6 +129,7 @@ func TestRunAnalysisReportsCaseEvaluations(t *testing.T) {
 // evaluation fails still reports every evaluation made — the failed one carrying
 // its error — beside the run's error and the objective undecided.
 func TestRunAnalysisKeepsEvaluationsOfFailedRun(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, tradeStudyModelSource, "trade-study-failed")
 
@@ -162,6 +164,7 @@ func TestRunAnalysisKeepsEvaluationsOfFailedRun(t *testing.T) {
 // capability answers as before it: no evaluations, instances only the output
 // names, and a failed run as its error alone.
 func TestRunAnalysisWithoutCaseEvaluations(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityCaseEvaluations)
 	hash := mustVerifyModel(t, srv, tradeStudyModelSource, "trade-study-legacy")
 
@@ -180,6 +183,7 @@ func TestRunAnalysisWithoutCaseEvaluations(t *testing.T) {
 // carries that run's evaluations, the selected alternative marked, and that
 // every alternative a row names is among the table's instances.
 func TestRunSweepReportsCaseEvaluations(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, tradeStudyModelSource, "trade-study-sweep")
 
@@ -232,6 +236,7 @@ func TestRunSweepReportsCaseEvaluations(t *testing.T) {
 // objective beside the error, and a service without the capability reports
 // the error alone as before.
 func TestRunSweepKeepsEvaluationsOfFailedRow(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, tradeStudyModelSource, "trade-study-sweep-failed")
 	req := &pb.RunSweepRequest{

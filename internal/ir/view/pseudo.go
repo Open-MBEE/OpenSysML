@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // PseudoViewPrefix marks a rendering of exposed elements rather than a declared
@@ -71,6 +72,20 @@ func PseudoViewExposed(idx *symbols.Index, doc, target string) []*symbols.Symbol
 // DeclaredIn is the element fqn names in the document: by qualified name in the index,
 // else by qualified or simple name among the document's own declarations.
 func DeclaredIn(idx *symbols.Index, doc, fqn string) *symbols.Symbol {
+	if sym := declaredAs(idx, doc, fqn); sym != nil {
+		return sym
+	}
+	// An export stamps a name as the notation writes it ('my model'::v); the index registers it unquoted.
+	if segments, ok := source.QualifiedNameSegments(fqn); ok {
+		if registered := strings.Join(segments, "::"); registered != fqn {
+			return declaredAs(idx, doc, registered)
+		}
+	}
+	return nil
+}
+
+// declaredAs is DeclaredIn for a name spelled as the index registers it.
+func declaredAs(idx *symbols.Index, doc, fqn string) *symbols.Symbol {
 	for _, sym := range idx.LookupQualified(fqn) {
 		if sym.DocName == doc {
 			return sym
@@ -88,18 +103,26 @@ func DeclaredIn(idx *symbols.Index, doc, fqn string) *symbols.Symbol {
 	return found
 }
 
-// TopLevelDeclarations returns root declarations, expanding packages one level.
+// TopLevelDeclarations returns root declarations, expanding packages one level;
+// a package declaring nothing stands for itself, so that it is drawn at all.
 func TopLevelDeclarations(root *symbols.Scope) []*symbols.Symbol {
 	if root == nil {
 		return nil
 	}
 	var out []*symbols.Symbol
 	for _, sym := range root.Declarations() {
-		if sym.Kind == symbols.SymbolPackage {
-			out = append(out, sym.Scope.Declarations()...)
+		if members := packageMembers(sym); len(members) > 0 {
+			out = append(out, members...)
 			continue
 		}
 		out = append(out, sym)
 	}
 	return out
+}
+
+func packageMembers(sym *symbols.Symbol) []*symbols.Symbol {
+	if sym.Kind != symbols.SymbolPackage || sym.Scope == nil {
+		return nil
+	}
+	return sym.Scope.Declarations()
 }

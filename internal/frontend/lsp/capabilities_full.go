@@ -24,5 +24,6 @@ func customCapabilities() map[string]any {
 		RenderNodeShapeCapability:    true,
 		RelatedElementsCapability:    relatedKindNames(),
 		RenderOverlaysCapability:     renderOverlayNames(),
+		LayoutCapability:             true,
 	}
 }

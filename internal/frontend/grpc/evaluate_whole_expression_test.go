@@ -9,6 +9,7 @@ import (
 // notation, not an equality, and answering the 1 the parser did read would hide
 // the rest of the request.
 func TestEvaluateRejectsTextAfterTheExpression(t *testing.T) {
+	t.Parallel()
 	for _, expression := range []string{"1 = 1", "1 == 1 extra", "2 + 3;"} {
 		resp := evaluateIn(t, expression, "", "")
 		if resp.Error == "" {
@@ -23,6 +24,7 @@ func TestEvaluateRejectsTextAfterTheExpression(t *testing.T) {
 
 // TestEvaluateAcceptsSurroundingWhitespace: trailing space is not unread text.
 func TestEvaluateAcceptsSurroundingWhitespace(t *testing.T) {
+	t.Parallel()
 	resp := evaluateIn(t, "  1 + 2\n", "", "")
 	if resp.Error != "" {
 		t.Fatalf("unexpected error: %s", resp.Error)

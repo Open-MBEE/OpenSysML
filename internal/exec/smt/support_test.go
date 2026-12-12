@@ -110,7 +110,26 @@ func TestAnalyzeRefusesMessages(t *testing.T) {
 	if unsupported.Node != "sender" || unsupported.Construct != "send" {
 		t.Errorf("refusal names %q/%q, want node sender, construct send", unsupported.Node, unsupported.Construct)
 	}
-	delete(graph.Bodies, graph.Nodes[1])
+	_, idx := fixture(t, "<test>", `
+		package test {
+			private import ScalarValues::*;
+			action communicator {
+				first start;
+				action receiver accept msg : Integer;
+				done;
+				succession first start then receiver;
+				succession first receiver then done;
+			}
+		}`)
+	sym := idx.LookupQualified("test::communicator")
+	if len(sym) != 1 {
+		t.Fatalf("test::communicator matched %d symbols", len(sym))
+	}
+	graph, err = lower.ToActionGraph(sym[0].Decl, sym[0].Scope)
+	if err != nil {
+		t.Fatalf("lower: %v", err)
+	}
+	lower.StartFlow(graph)
 	_, err = Analyze(graph, nil, 10)
 	if !errors.As(err, &unsupported) || unsupported.Node != "receiver" || unsupported.Construct != "accept" {
 		t.Errorf("with the send gone: got %v, want node receiver, construct accept", err)
@@ -497,19 +516,22 @@ func TestStateVectorNamesEveryVariableAcrossMoves(t *testing.T) {
 func TestAnalyzeRefusesANestedFlowBeforeLookingInside(t *testing.T) {
 	for _, tc := range []struct {
 		name, leg string
-		noGraph   bool
+		// typed is the type leg states, "" for none.
+		typed string
+		// deferred is whether leg's flow is lowered only when it is first performed.
+		deferred bool
 	}{
 		{name: "well formed", leg: "first a; action a; action b; succession first a then b;"},
 		{name: "missing step", leg: "first a; action a; succession first a then missing;"},
 		{name: "no start", leg: "action a; action b; succession first a then b; succession first b then a;"},
-		{name: "no graph", leg: "first a; action a;", noGraph: true},
+		{name: "its own type", leg: "first a; action a;", typed: " : outer", deferred: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, idx := fixture(t, "<test>", `
 				package test {
-					action outer {
+					action def outer {
 						first start;
-						action leg { `+tc.leg+` }
+						action leg`+tc.typed+` { `+tc.leg+` }
 						done;
 						succession first start then leg;
 						succession first leg then done;
@@ -523,11 +545,12 @@ func TestAnalyzeRefusesANestedFlowBeforeLookingInside(t *testing.T) {
 			if err != nil {
 				t.Fatalf("lower: %v", err)
 			}
-			if graph.Subflows[graph.Nodes[1]] == nil {
-				t.Fatalf("leg states no flow of its own: %+v", graph.Subflows)
+			sub := graph.SubflowOf(graph.NodeIDs()[1])
+			if sub == nil {
+				t.Fatal("leg states no flow of its own")
 			}
-			if tc.noGraph {
-				graph.Subflows[graph.Nodes[1]] = &lower.Subflow{}
+			if tc.deferred != (sub.Graph == nil && sub.Err == nil) {
+				t.Fatalf("leg's flow deferred: got graph %v, error %v, want deferred %v", sub.Graph != nil, sub.Err, tc.deferred)
 			}
 			_, err = Analyze(graph, nil, 10)
 			var unsupported *UnsupportedError

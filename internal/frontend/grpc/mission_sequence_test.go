@@ -30,6 +30,7 @@ func missionSequenceRequest(t *testing.T, service *Service, performer string, ev
 }
 
 func TestMissionSequenceApollo11WaitsForGoThenLands(t *testing.T) {
+	t.Parallel()
 	service := mustNewService(t, 10)
 	waiting := missionSequenceRequest(t, service, "MissionSequence::apollo11")
 	if waiting.Error == "" || !strings.Contains(waiting.Error, "GoForDescent") {
@@ -58,6 +59,7 @@ func TestMissionSequenceApollo11WaitsForGoThenLands(t *testing.T) {
 }
 
 func TestMissionSequenceApollo8SkipsTheLanding(t *testing.T) {
+	t.Parallel()
 	service := mustNewService(t, 10)
 	flown := missionSequenceRequest(t, service, "MissionSequence::apollo8")
 	if flown.Error != "" {

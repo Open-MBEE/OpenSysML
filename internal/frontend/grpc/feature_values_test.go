@@ -12,6 +12,7 @@ import (
 // is reserved, so an object is sent under the one spelling and nothing occupies
 // field 3 on the wire.
 func TestInstantiate_SendsFeatureValuesAndNoSlots(t *testing.T) {
+	t.Parallel()
 	resp := instantiate(t, unsetFeatureValueModel, "feature-values", "Demo::Vehicle")
 
 	fields := (&pb.Instance{}).ProtoReflect().Descriptor().Fields()
@@ -39,6 +40,7 @@ func TestInstantiate_SendsFeatureValuesAndNoSlots(t *testing.T) {
 
 // The field is wire-visible, so a client can require it rather than discover it.
 func TestCapabilities_IncludeFeatureValues(t *testing.T) {
+	t.Parallel()
 	for _, name := range Capabilities() {
 		if name == CapabilityFeatureValues {
 			return

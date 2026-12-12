@@ -60,6 +60,11 @@ func (e *StaleError) Error() string {
 func (w *Workspace) ApplyEdit(name string, ops []edit.Operation, read []*Document) (result *EditResult, version int, ok bool, err error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	return w.applyEditLocked(name, ops, read)
+}
+
+// applyEditLocked is ApplyEdit for a caller that holds the write lock.
+func (w *Workspace) applyEditLocked(name string, ops []edit.Operation, read []*Document) (result *EditResult, version int, ok bool, err error) {
 	doc := w.docs[name]
 	if doc == nil {
 		return nil, 0, false, nil

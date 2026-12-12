@@ -17,6 +17,7 @@ const (
 	renderingFQN     = "Views::Rendering"
 	concernCheckFQN  = "Requirements::ConcernCheck"
 	linksFQN         = "Links::links"
+	linkObjectsFQN   = "Objects::linkObjects"
 	linkFQN          = "Links::Link"
 	partsFQN         = "Parts::parts"
 	dataValuesFQN    = "Base::dataValues"
@@ -228,7 +229,7 @@ var implicitKerMLFeatureBases = map[string]string{
 	"datatype":    dataValuesFQN,
 	"assoc":       linksFQN,
 	"association": linksFQN,
-	assocStructKw: "Objects::linkObjects",
+	assocStructKw: linkObjectsFQN,
 	"connector":   linksFQN,
 	"binding":     "Links::selfLinks",
 	"bind":        "Links::selfLinks",
@@ -422,11 +423,10 @@ func (m *Model) DeclaresKerMLClassifier(sym *symbols.Symbol) bool {
 	if sym == nil || !m.isKerMLDoc(sym) {
 		return false
 	}
-	usage, ok := sym.Decl.(*ast.Usage)
-	if !ok {
+	if _, usage := sym.UsageKind(); !usage {
 		return false
 	}
-	_, ok = implicitKerMLBases[usage.Keyword]
+	_, ok := implicitKerMLBases[sym.Keyword()]
 	return ok
 }
 
@@ -550,6 +550,10 @@ func (m *Model) kindBaseFQN(sym *symbols.Symbol, isKerML bool) (string, bool) {
 		if d.Keyword == "" && d.Kind == ast.UsageAttribute {
 			return anythingFQN, true
 		}
+		// A bare `variant x;` is a ReferenceUsage of what it refers to, of no kind of its own.
+		if d.IsVariantReference() {
+			return "", false
+		}
 		if fqn, ok := m.usageBaseFeatureFQN(sym); ok {
 			return fqn, true
 		}
@@ -636,6 +640,10 @@ func (m *Model) usageBaseFeatureFQN(sym *symbols.Symbol) (string, bool) {
 		// A usage with no kind keyword is a reference or plain usage, subsetting
 		// only Base::things, not an attribute's dataValues (SysML v2 §7.6.2).
 		if d.Keyword == "" && d.Kind == ast.UsageAttribute {
+			return "", false
+		}
+		// A bare `variant x;` is a ReferenceUsage, which no kind's specialization constraint holds of.
+		if d.IsVariantReference() {
 			return "", false
 		}
 		if len(m.ownedEnds(sym)) == 2 {
@@ -727,7 +735,7 @@ func usageRoleBaseFQN(d *ast.Usage) (string, bool) {
 			return fqn, true
 		}
 	case ast.UsageConstraint:
-		if d.PrefixKeyword == "assert" {
+		if d.PrefixKeyword == "assert" || d.Keyword == "assert" {
 			if d.IsNegated {
 				return "Constraints::negatedConstraintChecks", true
 			}
@@ -1120,6 +1128,10 @@ func (m *Model) computeImplicitKerMLFeatureBase(sym *symbols.Symbol, usage *ast.
 		fqn, ok = typed, true
 	}
 	if binary, bok := implicitKerMLBinaryFeatureBases[usage.Keyword]; bok && m.declaredEndCount(sym) == 2 {
+		if fqn == linkObjectsFQN {
+			// A binary connector for an association structure is a binary link object (KerML 1.1 §8.4.4.6).
+			binary = "Objects::binaryLinkObjects"
+		}
 		fqn, ok = binary, true
 	}
 	switch {
@@ -1228,13 +1240,14 @@ func (m *Model) computeImplicitUsageBaseFeature(sym *symbols.Symbol) *symbols.Sy
 	return nil
 }
 
-// declaredTypeFeatureBase returns the base feature implied by the kind of the
-// type sym is declared to have, if it declares one that is a KerML type.
+// declaredTypeFeatureBase returns the base feature implied by the kind of the types sym is declared
+// to have, the most specific of them wherever its type stands, if it declares one that is a KerML type.
 func (m *Model) declaredTypeFeatureBase(sym *symbols.Symbol) (string, bool) {
 	// A metadata feature subsets metaobjects whatever its type's kind (KerML 1.1 §8.4).
 	if keywordOf(sym) == "metadata" {
 		return "", false
 	}
+	base, found := "", false
 	for _, rel := range RelationshipsOf(sym) {
 		if rel == nil || rel.Kind != ast.RelTyping {
 			continue
@@ -1243,11 +1256,15 @@ func (m *Model) declaredTypeFeatureBase(sym *symbols.Symbol) (string, bool) {
 		if target == nil || !isKerMLTypeDecl(target) {
 			continue
 		}
-		if fqn, ok := implicitKerMLFeatureBases[keywordOf(target)]; ok {
-			return fqn, true
+		fqn, ok := implicitKerMLFeatureBases[keywordOf(target)]
+		if !ok {
+			continue
+		}
+		if !found || (fqn != base && m.resolver != nil && m.resolver.Index() != nil && m.libraryFeatureReaches(fqn, base)) {
+			base, found = fqn, true
 		}
 	}
-	return "", false
+	return base, found
 }
 
 // keywordOf returns the declaration keyword sym was written with.

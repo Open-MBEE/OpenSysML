@@ -1,6 +1,10 @@
 package semantics
 
-import "testing"
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
 
 // A union's instances are exactly those of its unioning types, so a union
 // conforms to every type all of them conform to (KerML 1.1 §7.3.2.3).
@@ -54,5 +58,25 @@ func TestDisjoint(t *testing.T) {
 		if got := m.Disjoint(nested(t, root, c.a), nested(t, root, c.b)); got != c.want {
 			t.Errorf("Disjoint(%s, %s) = %v, want %v", c.a, c.b, got, c.want)
 		}
+	}
+}
+
+// Intersections sharing their types at every level are read once each, not once per path:
+// forty levels answer where a reading per path would not finish.
+func TestConformsThroughNestedIntersectionsSharingTypes(t *testing.T) {
+	var src strings.Builder
+	src.WriteString("classifier Wheel; classifier Sprocket; classifier W :> Wheel;\n" +
+		"classifier T0 intersects W, Wheel; classifier S0 intersects W, Wheel;\n")
+	const levels = 40
+	for i := 1; i <= levels; i++ {
+		fmt.Fprintf(&src, "classifier T%[1]d intersects T%[2]d, S%[2]d; classifier S%[1]d intersects T%[2]d, S%[2]d;\n", i, i-1)
+	}
+	m, root := buildModelNamed(t, "a.kerml", src.String())
+	top := nested(t, root, fmt.Sprintf("T%d", levels))
+	if !m.Conforms(top, nested(t, root, "Wheel")) {
+		t.Error("an intersection of intersections of Wheels does not conform to Wheel")
+	}
+	if m.Conforms(top, nested(t, root, "Sprocket")) {
+		t.Error("an intersection of intersections of Wheels conforms to Sprocket")
 	}
 }

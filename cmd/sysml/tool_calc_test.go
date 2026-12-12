@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 )
 
 // toolCalcStandin builds the tool stand-in of the analysis package's tests once per
@@ -23,7 +24,7 @@ func toolCalcStandin(t *testing.T) string {
 // toolCalcManifest writes a manifest naming Thermo and points OPENSYSML_TOOLS at it.
 func toolCalcManifest(t *testing.T) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	entry := `{"kind":"tool","toolName":"Thermo","version":"1.0.0",` +
 		`"executable":` + strconv.Quote(toolCalcStandin(t)) + `,` +
 		`"variables":["mass","power","warn","Tmax"]}`
@@ -99,7 +100,7 @@ func TestCLIToolCalcAnswersFromTheTool(t *testing.T) {
 // Without a manifest entry the same invocation fails as not registered.
 func TestCLIToolCalcRefusesAnUnregisteredTool(t *testing.T) {
 	binary := buildCLI(t)
-	t.Setenv(analysis.ToolsEnv, t.TempDir())
+	t.Setenv(analysis.ToolsEnv, privatedir.New(t))
 
 	wantReport(t, check(t, binary, toolCalcModel,
 		"-calc", "thermo::Thermal(2 [SI::kg], 10 [SI::W])"), 2,

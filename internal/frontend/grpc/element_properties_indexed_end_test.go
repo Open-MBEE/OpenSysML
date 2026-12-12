@@ -41,6 +41,7 @@ var connectorProperties = []string{
 // API JSON and GetElementProperties agree on every connection and flow end,
 // with and without a reference subsetting on the indexed end.
 func TestIndexedEndsAgreeBetweenAPIJSONAndGetElementProperties(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{

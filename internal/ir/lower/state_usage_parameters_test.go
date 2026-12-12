@@ -74,8 +74,8 @@ func TestToStateGraphUsageParameterRedefinesByPosition(t *testing.T) {
 // it subsets — contributes its content once.
 func TestToStateGraphDiamondContributesOnce(t *testing.T) {
 	graph := usageStateGraph(t, stateUsageParametersSource, "diamond")
-	if len(graph.States) != 2 {
-		t.Fatalf("states = %d, want s1 and s2 once", len(graph.States))
+	if len(graph.stateDecls()) != 2 {
+		t.Fatalf("states = %d, want s1 and s2 once", len(graph.stateDecls()))
 	}
 	var n int
 	for _, attr := range graph.Attributes {

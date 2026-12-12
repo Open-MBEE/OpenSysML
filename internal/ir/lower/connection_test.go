@@ -103,7 +103,7 @@ func TestLowerSendRecordsViaForm(t *testing.T) {
 		}
 	`)
 	var sends []Send
-	for _, body := range graph.Bodies {
+	for _, body := range flowBodies(graph) {
 		for _, stmt := range body {
 			if send, ok := stmt.(Send); ok {
 				sends = append(sends, send)
@@ -150,7 +150,7 @@ func TestLowerSendRoutedReceiverKeepsFeaturePath(t *testing.T) {
 		}
 	`)
 	var sends []Send
-	for _, body := range graph.Bodies {
+	for _, body := range flowBodies(graph) {
 		for _, stmt := range body {
 			if send, ok := stmt.(Send); ok {
 				sends = append(sends, send)
@@ -188,7 +188,7 @@ func TestLowerSendKeepsAddressedPath(t *testing.T) {
 			}
 		`)
 		var sends []Send
-		for _, body := range graph.Bodies {
+		for _, body := range flowBodies(graph) {
 			for _, stmt := range body {
 				if send, ok := stmt.(Send); ok {
 					sends = append(sends, send)
@@ -221,7 +221,7 @@ func TestLowerSendViaQualifiedPortMatchesConnectionEnds(t *testing.T) {
 		}
 	`)
 	var via Send
-	for _, body := range graph.Bodies {
+	for _, body := range flowBodies(graph) {
 		for _, stmt := range body {
 			if send, ok := stmt.(Send); ok && send.IsVia {
 				via = send
@@ -247,10 +247,10 @@ func TestLowerAcceptRecordsViaPort(t *testing.T) {
 			succession first r then done;
 		}
 	`)
-	if len(graph.Accepts) != 1 {
-		t.Fatalf("Accepts = %v, want one accept", graph.Accepts)
+	if len(flowAccepts(graph)) != 1 {
+		t.Fatalf("Accepts = %v, want one accept", flowAccepts(graph))
 	}
-	for _, accept := range graph.Accepts {
+	for _, accept := range flowAccepts(graph) {
 		if accept.ViaPort != "inPort" {
 			t.Errorf("Accept = %+v, want ViaPort inPort", accept)
 		}
@@ -474,6 +474,9 @@ func TestLowerIndexedConnectionEndKeepsItsSelector(t *testing.T) {
 	}
 	if ends[0].Path != "p" || ends[0].Index == nil {
 		t.Fatalf("indexed end = %+v, want the port p with an index", ends[0])
+	}
+	if !ends[0].Indexed() || ends[1].Indexed() {
+		t.Errorf("Indexed = %v, %v; want only the first end indexed", ends[0].Indexed(), ends[1].Indexed())
 	}
 	if got := (ast.ExprPrinter{}).Text(ends[0].Index); got != "1" {
 		t.Errorf("indexed end selector = %q, want 1", got)

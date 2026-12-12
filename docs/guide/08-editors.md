@@ -87,6 +87,18 @@ type each comes from. Both reach the running server with no restart, as `sysml.h
 and `sysml.hoverInheritedMembers` ([LSP extensions](../reference/lsp.md#hover-member-summary-settings)),
 which another editor sets directly. Notebook cells show the same summary.
 
+### Lints
+
+The extension's `opensysml.lints.enabled` setting lists the opt-in
+[lints](../reference/diagnostics.md#lints) to report, among them the four
+[model hygiene lints](../reference/diagnostics.md#model-hygiene-lints-in-detail), and
+`opensysml.lints.disabled` the lints to leave out. Both reach the running server with no
+restart, as `sysml.enabledLints` and `sysml.disabledLints`
+([LSP extensions](../reference/lsp.md)), which another editor sets directly. With
+`missing-doc`, `naming-convention` or `empty-enum` enabled, the light bulb on a finding offers
+its quick fix: a documentation stub, a rename across the workspace, or a placeholder
+enumerated value.
+
 ### Working inside a package-manager project
 
 A workspace folder that is a project — a directory holding a `.project.json`, as a SysML v2
@@ -156,24 +168,37 @@ REPL's `%render` command prints, as an SVG canvas of its own, and redraws as you
   burst of editing has settled. The panel draws its own SVG, so nothing is fetched from the
   network.
 
-The model is the only thing edited, and new elements are written in the text: the panel
-creates nothing. A node's right-click menu (**Go to declaration**, **Rename…**, **Move to…**,
-**Delete…**) and a drag on the canvas each become a source-preserving edit of the `.sysml`
-file, applied to the editor's buffer like typed text, so <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it
-and the diagram redraws from what the file now says.
+A model can be begun and grown from the diagram. Right-click a node to add to it: the menu
+names the few kinds most often declared in a node of its kind (**Add part…**, **Add port…**,
+**Add attribute…**, **Add item…** on a part), **Add other…** searches every kind the
+node may hold, and **Connect to…** joins it to another node. Right-click the empty canvas, or
+press **Add…** in the toolbar, to add beside what is drawn; a document that declares nothing
+yet shows the same choices as buttons where the drawing would be. Whatever is offered is what
+the diagram's kind and the element can hold, so a state diagram offers states and transitions
+and an interconnection diagram parts, ports and connections.
+
+The model is the only thing edited. Those additions, the rest of a node's right-click menu
+(**Go to declaration**, **Rename…**, **Move to…**, **Delete…**) and a drag on the canvas each
+become a source-preserving edit of the `.sysml` file, applied to the editor's buffer like
+typed text, so <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it and the diagram redraws from what the
+file now says.
 
 Where a diagram's boxes go is the model's decision when it states one: a view whose body places
 its elements with the bundled `DiagramLayout` library (`metadata Layout about engine { x = 120;
 y = 80; }`, and `Route` for an edge's waypoints) is drawn exactly so, and a node the model does
-not place is laid out in layers under its owner by the ELK layered algorithm, its edges
-running orthogonally around the boxes (a rendering of more than 600 nodes falls back to a
-square grid). The toolbar's **Auto layout** button lays the whole diagram out that way for the
+not place is laid out in layers under its owner by Graphviz, the layout the `dot` and `drawio`
+forms are placed with, its edges routed at right angles around the boxes by the panel's bundled
+libavoid router. That needs Graphviz's `dot` on the language server's `PATH` (or named by
+`OPENSYSML_DOT`); without it, and in the browser, the ELK layered algorithm lays the nodes out
+and routes the edges instead. A view's stated direction is followed; otherwise an
+interconnection and a case diagram run left to right and the rest top to bottom. A rendering of
+more than 600 nodes falls back to a square grid. The toolbar's **Auto layout** button lays the whole diagram out that way for the
 panel alone, the model's `Layout` and `Route` annotations set aside until the next rendering or
 **Reset to model**; nothing is written unless you then drag a node, which writes that node's
 `Layout` as a drag always does. Dragging a node writes that annotation — into
 the view's body when a view is drawn, into the element's own when the document is drawn
 directly — as one edit when the pointer is released; dragging the handle on an edge bends it
-through a `Route` waypoint. An edge at a node the model places, which ELK's route no longer
+through a `Route` waypoint. An edge at a node the model places, which an ELK route no longer
 fits, is routed at right angles around the other boxes — out of every container except the
 ones its ends lie inside — by the panel's bundled libavoid router once the node is dropped,
 and drawn straight until the router has loaded, while it is dragged, or when the router finds
@@ -292,8 +317,8 @@ and the constant a value evaluates to from the model alone (<kbd>Ctrl</kbd>+<kbd
 
 #### Importing a layout from draw.io
 
-`SysML: Import layout from draw.io…` (beside *Export Diagram* in the title bar's `…` menu and the
-right-click menu) reads a `.drawio` file that *Export Diagram* wrote and you edited in draw.io
+`SysML: Import from draw.io…` (beside *Export Diagram* in the title bar's `…` menu and the
+right-click menu), asked for the *Layout*, reads a `.drawio` file that *Export Diagram* wrote and you edited in draw.io
 desktop, the diagrams.net editor or the VS Code draw.io extension, and writes what you moved,
 resized, collapsed, re-routed or recoloured — and a changed page size, a moved or retyped note, a
 picture pointed at another image file — back into the model as `DiagramLayout` metadata in the
@@ -312,6 +337,39 @@ statement in the view. The same import is
 planned edits and a diff first; `%import-diagram view.drawio dry-run` at the REPL prompt and in a
 Jupyter cell, and the `ImportDiagram` call of `sysml-grpc` that every client library wraps. Each
 takes `structure` (`-import-structure` on the command line) to let the file author the model too.
+
+#### Starting a model from a draw.io drawing
+
+Asked for *Model and layout* instead, `SysML: Import from draw.io…` is that authoring import: a shape labelled `«part» engine` or `part def Engine` becomes a declaration,
+owned by the shape it is drawn inside, a line between two shapes a `connection` (or the kind its
+label states, as `«interface» fuel`), and an element whose cells you deleted from an exported file
+is deleted. Nothing is written straight away: each file the import would change opens as a diff
+against what it would become, and one prompt applies the whole import or discards it. The file can be one *Export Diagram* wrote,
+or one drawn in draw.io from scratch. A drawing from scratch records no view, so it is drawn into
+the document's one drawable view, or the one you pick among several, and deletes nothing; into an
+empty document the import also writes a package you name and a `structure` view exposing
+everything in it (the file and its tab are not touched until you apply the import), so a new `.sysml` file and a sketch are enough to start.
+The package is suggested from the file's name, quoted when that is a reserved word (`'part'` for `part.sysml`), and the file has to be
+a `.sysml` file saved once first: an untitled buffer has no file for the server to import into, and an empty `.kerml` file is refused, since a view is SysML notation. Leaving the view pick or the name prompt with Escape
+imports nothing. A page of cells copied out of one exported view still records that view and is read as an export of it; cells copied
+from several views are refused. On the command line the
+same is `sysml model.sysml -import-diagram sketch.drawio -import-structure -view Rover::structure -dry-run`.
+
+The kind need not be typed. [`editors/drawio/OpenSysML.xml`](../../editors/drawio/OpenSysML.xml) is a
+draw.io shape library (also printed by `sysml -drawio-library`): open it with *File > Open Library*
+and it lists the declarations (`part def`, `part`, `port`, `item`, `action`, `state`, `requirement`, …)
+and the lines (`connection`, `interface`, `flow`, `binding`, `allocation`, `succession`, `transition`),
+each drawn as *Export Diagram* draws its kind. A shape dragged from it is stamped with its kind, so the
+import declares it under whatever name its label is retyped to — `Wheel` alone is enough — and a line
+from it declares its kind between the two shapes it joins. A port is dropped inside the part that owns
+it, a state inside its state definition. The whole label is the name: `Front Wheel` declares
+`part def 'Front Wheel'`, one name written in quotes. A label that states a kind of its own, as
+`«item» cargo` or with leading keywords as `item cargo`, is still taken at its word; the keywords of
+KerML count too, so `class Wheel` asks for a class. Only keywords that declare an element state a kind:
+`inverse kinematics` and `end stop` are names. A label that writes more than a name
+(`engine : Engine`, `engine redefines base`) and a shape whose label is emptied are reported, not
+imported: a type, multiplicity, relationship or value is written in the model. A shape drawn inside
+one that is not imported is reported with it, not declared one level up.
 
 ## Emacs
 

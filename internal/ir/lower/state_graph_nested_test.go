@@ -80,7 +80,7 @@ func TestToStateGraph_NestedPseudostateOwner(t *testing.T) {
 	if pick == nil {
 		t.Fatal("pseudostate declared inside outer was not collected")
 	}
-	owner := graph.PseudostateOwner[pick]
+	owner := graph.pseudoOwner(pick)
 	if owner == nil || owner.Name != "outer" {
 		t.Fatalf("PseudostateOwner[pick] = %v, want outer", owner)
 	}
@@ -107,7 +107,7 @@ func TestToStateGraph_TopLevelPseudostateHasNoOwner(t *testing.T) {
 	if pick == nil {
 		t.Fatal("choice pseudostate not collected")
 	}
-	if owner, ok := graph.PseudostateOwner[pick]; ok {
+	if owner := graph.pseudoOwner(pick); owner != nil {
 		t.Errorf("PseudostateOwner[pick] = %v, want no owner", owner)
 	}
 }
@@ -154,24 +154,24 @@ func TestToStateGraph_ParallelMatchesExplicitRegions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("region ToStateGraph: %v", err)
 	}
-	if parallelGraph.Initial != nil {
-		t.Fatalf("parallel graph initial = %v, want nil", parallelGraph.Initial.Name)
+	if parallelGraph.initialDecl() != nil {
+		t.Fatalf("parallel graph initial = %v, want nil", parallelGraph.initialDecl().Name)
 	}
-	if len(parallelGraph.TopRegions) != 2 || len(regionGraph.TopRegions) != 2 {
+	if len(parallelGraph.topRegionDecls()) != 2 || len(regionGraph.topRegionDecls()) != 2 {
 		t.Fatalf("top regions: parallel=%d explicit=%d, want 2 each",
-			len(parallelGraph.TopRegions), len(regionGraph.TopRegions))
+			len(parallelGraph.topRegionDecls()), len(regionGraph.topRegionDecls()))
 	}
-	for i, region := range parallelGraph.TopRegions {
-		want := regionGraph.TopRegions[i]
+	for i, region := range parallelGraph.topRegionDecls() {
+		want := regionGraph.topRegionDecls()[i]
 		if region.Name != want.Name {
 			t.Errorf("region %d name = %q, want %q", i, region.Name, want.Name)
 		}
-		if got, wantState := parallelGraph.RegionInitials[region].Name, regionGraph.RegionInitials[want].Name; got != wantState {
+		if got, wantState := parallelGraph.regionInitial(region).Name, regionGraph.regionInitial(want).Name; got != wantState {
 			t.Errorf("region %q initial = %q, want %q", region.Name, got, wantState)
 		}
 		var gotStates, wantStates []string
 		seenGot := make(map[string]bool)
-		for state, owner := range parallelGraph.RegionOf {
+		for state, owner := range regionByState(parallelGraph) {
 			if owner == region && !seenGot[state.Name] {
 				gotStates = append(gotStates, state.Name)
 				seenGot[state.Name] = true
@@ -179,18 +179,18 @@ func TestToStateGraph_ParallelMatchesExplicitRegions(t *testing.T) {
 		}
 		seenWant := make(map[string]bool)
 		var gotFinal, wantFinal []string
-		for state, owner := range regionGraph.RegionOf {
+		for state, owner := range regionByState(regionGraph) {
 			if owner == want && !seenWant[state.Name] {
 				wantStates = append(wantStates, state.Name)
 				seenWant[state.Name] = true
 			}
 		}
-		for state, owner := range parallelGraph.RegionOf {
+		for state, owner := range regionByState(parallelGraph) {
 			if owner == region && parallelGraph.Completes(state) {
 				gotFinal = append(gotFinal, state.Name)
 			}
 		}
-		for state, owner := range regionGraph.RegionOf {
+		for state, owner := range regionByState(regionGraph) {
 			if owner == want && regionGraph.Completes(state) {
 				wantFinal = append(wantFinal, state.Name)
 			}
@@ -229,11 +229,11 @@ func TestToStateGraph_ParallelStateUsage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parallel state usage: %v", err)
 	}
-	if graph.Initial != nil {
-		t.Fatalf("parallel state usage initial = %v, want nil", graph.Initial.Name)
+	if graph.initialDecl() != nil {
+		t.Fatalf("parallel state usage initial = %v, want nil", graph.initialDecl().Name)
 	}
-	if len(graph.TopRegions) != 2 {
-		t.Fatalf("parallel state usage regions = %d, want 2", len(graph.TopRegions))
+	if len(graph.topRegionDecls()) != 2 {
+		t.Fatalf("parallel state usage regions = %d, want 2", len(graph.topRegionDecls()))
 	}
 }
 
@@ -258,23 +258,23 @@ func TestToStateGraph_ParallelStateBehaviors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parallel state behaviors: %v", err)
 	}
-	if graph.Machine == nil {
+	if graph.machineNode() == nil {
 		t.Fatal("parallel machine root was not lowered")
 	}
-	if got := len(graph.Behaviors[graph.Machine].Entry); got != 1 {
+	if got := len(graph.behaviorsAt(graph.machineNode()).Entry); got != 1 {
 		t.Fatalf("parallel machine entry behaviors = %d, want 1", got)
 	}
-	if got := len(graph.Behaviors[graph.Machine].Do); got != 1 {
+	if got := len(graph.behaviorsAt(graph.machineNode()).Do); got != 1 {
 		t.Fatalf("parallel machine do behaviors = %d, want 1", got)
 	}
-	if got := len(graph.Behaviors[graph.Machine].Exit); got != 1 {
+	if got := len(graph.behaviorsAt(graph.machineNode()).Exit); got != 1 {
 		t.Fatalf("parallel machine exit behaviors = %d, want 1", got)
 	}
 	idle := stateNamed(graph, "idle")
 	if idle == nil {
 		t.Fatal("left region's idle state was not lowered")
 	}
-	left := graph.ParentState[idle]
+	left := graph.parentState(idle)
 	if left == nil || left.Name != "left" {
 		t.Fatalf("idle parent = %v, want graph-only left region state", left)
 	}
@@ -296,8 +296,8 @@ func TestToStateGraph_ParallelBodyNonRegionMembers(t *testing.T) {
 		if err != nil {
 			t.Fatalf("parallel state with port: %v", err)
 		}
-		if len(graph.TopRegions) != 1 || graph.TopRegions[0].Name != "left" {
-			t.Fatalf("parallel regions = %v, want only left (not port)", graph.TopRegions)
+		if len(graph.topRegionDecls()) != 1 || graph.topRegionDecls()[0].Name != "left" {
+			t.Fatalf("parallel regions = %v, want only left (not port)", graph.topRegionDecls())
 		}
 	})
 
@@ -317,8 +317,8 @@ func TestToStateGraph_ParallelBodyNonRegionMembers(t *testing.T) {
 		if err != nil {
 			t.Fatalf("parallel state with metadata: %v", err)
 		}
-		if len(graph.TopRegions) != 1 || graph.TopRegions[0].Name != "left" {
-			t.Fatalf("parallel regions = %v, want only left (not metadata)", graph.TopRegions)
+		if len(graph.topRegionDecls()) != 1 || graph.topRegionDecls()[0].Name != "left" {
+			t.Fatalf("parallel regions = %v, want only left (not metadata)", graph.topRegionDecls())
 		}
 	})
 
@@ -374,7 +374,7 @@ func TestToStateGraph_ParallelStateOwnsItsPseudostatesAndEdges(t *testing.T) {
 	if working == nil || pick == nil {
 		t.Fatalf("working = %v, pick = %v, want both collected", working, pick)
 	}
-	if owner := graph.PseudostateOwner[pick]; owner != working {
+	if owner := graph.pseudoOwner(pick); owner != working {
 		t.Fatalf("PseudostateOwner[pick] = %v, want working", owner)
 	}
 	lidle, lfast := stateNamed(graph, "lidle"), stateNamed(graph, "lfast")
@@ -384,12 +384,12 @@ func TestToStateGraph_ParallelStateOwnsItsPseudostatesAndEdges(t *testing.T) {
 	if !leadsTo(graph, pick, lfast) {
 		t.Fatal("transition pick -> lfast missing")
 	}
-	left := graph.CompositeStates[working][0]
-	if got := graph.RegionOf[lidle]; got != left {
+	left := graph.regionsAt(working)[0]
+	if got := graph.regionOf(lidle); got != left {
 		t.Fatalf("RegionOf[lidle] = %v, want the left region", got)
 	}
 	var leftOwner *ast.StateNode
-	for state, region := range graph.HiddenRegionOf {
+	for state, region := range hiddenRegionByState(graph) {
 		if region == left {
 			leftOwner = state
 		}
@@ -448,21 +448,21 @@ func TestToStateGraph_NestedParallelRegions(t *testing.T) {
 	if outer == nil {
 		t.Fatal("outer state not collected")
 	}
-	regions := graph.CompositeStates[outer]
+	regions := graph.regionsAt(outer)
 	if len(regions) != 2 {
 		t.Fatalf("outer regions = %d, want 2", len(regions))
 	}
 	for _, region := range regions {
-		if graph.RegionOwner[region] != outer {
-			t.Errorf("region %q owner = %v, want outer", region.Name, graph.RegionOwner[region])
+		if graph.regionOwner(region) != outer {
+			t.Errorf("region %q owner = %v, want outer", region.Name, graph.regionOwner(region))
 		}
-		if graph.RegionInitials[region] == nil {
+		if graph.regionInitial(region) == nil {
 			t.Errorf("region %q has no initial", region.Name)
 		}
 	}
 	for _, name := range []string{"a1", "b1"} {
 		var matches []*ast.StateNode
-		for _, state := range graph.States {
+		for _, state := range graph.stateDecls() {
 			if state.Name == name {
 				matches = append(matches, state)
 			}
@@ -470,11 +470,11 @@ func TestToStateGraph_NestedParallelRegions(t *testing.T) {
 		if len(matches) != 1 {
 			t.Fatalf("%s states = %d, want one", name, len(matches))
 		}
-		parent := graph.ParentState[matches[0]]
-		if parent == nil || !graph.HiddenStates[parent] {
+		parent := graph.parentState(matches[0])
+		if parent == nil || !graph.hiddenState(parent) {
 			t.Fatalf("%s parent = %v, want hidden region owner", name, parent)
 		}
-		if graph.RegionOf[matches[0]] == nil {
+		if graph.regionOf(matches[0]) == nil {
 			t.Fatalf("%s has no owning region", name)
 		}
 	}
@@ -511,7 +511,7 @@ func stateDefinitionIn(t *testing.T, src string) *ast.Definition {
 
 func transitionShape(graph *StateGraph) map[string][]string {
 	shape := make(map[string][]string)
-	for source, transitions := range graph.Transitions {
+	for source, transitions := range transitionsBySource(graph) {
 		for _, transition := range transitions {
 			sourceState, sourceOK := source.(*ast.StateNode)
 			targetState, targetOK := transition.Target.(*ast.StateNode)
@@ -578,7 +578,7 @@ func TestToStateGraph_QualifiedEndpointReachesNestedState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
-	for from, transitions := range graph.Transitions {
+	for from, transitions := range transitionsBySource(graph) {
 		if source, ok := from.(*ast.StateNode); !ok || source.Name != "start" {
 			continue
 		}
@@ -629,12 +629,12 @@ func TestToStateGraph_UnqualifiedEndpointResolvesFromWhereItIsWritten(t *testing
 	}
 
 	var from *ast.StateNode
-	for node := range graph.Transitions {
+	for node := range transitionsBySource(graph) {
 		state, ok := node.(*ast.StateNode)
 		if !ok || state.Name != "work" {
 			continue
 		}
-		if graph.ParentState[state] != nil && graph.ParentState[state].Name == "beta" {
+		if graph.parentState(state) != nil && graph.parentState(state).Name == "beta" {
 			from = state
 		}
 	}
@@ -683,10 +683,10 @@ func TestSuccessionReachesAPseudostate(t *testing.T) {
 	if route == nil {
 		t.Fatal("junction route was not collected")
 	}
-	if len(graph.Transitions[route]) != 1 {
-		t.Fatalf("transitions out of route = %d, want the succession `route then done`", len(graph.Transitions[route]))
+	if len(graph.transitionsFrom(route)) != 1 {
+		t.Fatalf("transitions out of route = %d, want the succession `route then done`", len(graph.transitionsFrom(route)))
 	}
-	if target := graph.Transitions[route][0].Target; target != ast.Node(stateNamed(graph, "done")) {
+	if target := graph.transitionsFrom(route)[0].Target; target != ast.Node(stateNamed(graph, "done")) {
 		t.Fatalf("route leads to %v, want done", target)
 	}
 	if !leadsTo(graph, stateNamed(graph, "busy"), route) {
@@ -717,14 +717,14 @@ func TestSuccessionQualifiedTargetNamesTheVertexItQualifies(t *testing.T) {
 	graph := graphOf(t, root, machine)
 
 	alpha := stateNamed(graph, "alpha")
-	if len(graph.Transitions[alpha]) != 1 {
-		t.Fatalf("transitions out of alpha = %d, want the succession `alpha then beta::work`", len(graph.Transitions[alpha]))
+	if len(graph.transitionsFrom(alpha)) != 1 {
+		t.Fatalf("transitions out of alpha = %d, want the succession `alpha then beta::work`", len(graph.transitionsFrom(alpha)))
 	}
-	target, ok := graph.Transitions[alpha][0].Target.(*ast.StateNode)
+	target, ok := graph.transitionsFrom(alpha)[0].Target.(*ast.StateNode)
 	if !ok {
-		t.Fatalf("alpha leads to %T, want a state", graph.Transitions[alpha][0].Target)
+		t.Fatalf("alpha leads to %T, want a state", graph.transitionsFrom(alpha)[0].Target)
 	}
-	if owner := graph.ParentState[target]; owner == nil || owner.Name != "beta" {
+	if owner := graph.parentState(target); owner == nil || owner.Name != "beta" {
 		t.Fatalf("alpha leads to the work of %v, want beta's", owner)
 	}
 }
@@ -763,7 +763,7 @@ func TestSameNamedPseudostatesInSiblingRegionsAreBothCollected(t *testing.T) {
 	graph := graphOf(t, root, machine)
 
 	var picks []*ast.PseudostateNode
-	for _, ps := range graph.Pseudostates {
+	for _, ps := range graph.pseudoDecls() {
 		if ps.Name == "pick" {
 			picks = append(picks, ps)
 		}
@@ -775,15 +775,15 @@ func TestSameNamedPseudostatesInSiblingRegionsAreBothCollected(t *testing.T) {
 		t.Fatal("the two regions share one pseudostate node")
 	}
 	for _, pick := range picks {
-		if len(graph.Transitions[pick]) != 1 {
-			t.Fatalf("transitions out of a pick = %d, want its own region's", len(graph.Transitions[pick]))
+		if len(graph.transitionsFrom(pick)) != 1 {
+			t.Fatalf("transitions out of a pick = %d, want its own region's", len(graph.transitionsFrom(pick)))
 		}
-		target, ok := graph.Transitions[pick][0].Target.(*ast.StateNode)
+		target, ok := graph.transitionsFrom(pick)[0].Target.(*ast.StateNode)
 		if !ok {
-			t.Fatalf("a pick leads to %T, want a state", graph.Transitions[pick][0].Target)
+			t.Fatalf("a pick leads to %T, want a state", graph.transitionsFrom(pick)[0].Target)
 		}
-		if graph.RegionOf[target] != graph.RegionOf[graph.PseudostateOwner[pick]] &&
-			graph.RegionOf[target] == nil {
+		if graph.regionOf(target) != graph.regionOf(graph.pseudoOwner(pick)) &&
+			graph.regionOf(target) == nil {
 			t.Fatalf("a pick leads to %s, which no region declares", target.Name)
 		}
 	}
@@ -825,7 +825,7 @@ func TestKeywordlessSuccessionLowersLikeTheSuccessionKeyword(t *testing.T) {
 	`
 	describe := func(graph *StateGraph) []string {
 		var edges []string
-		for source, transitions := range graph.Transitions {
+		for source, transitions := range transitionsBySource(graph) {
 			for _, tr := range transitions {
 				if tr.Trigger != nil || tr.Guard != nil || tr.Effect != nil {
 					t.Errorf("%v -> %v carries a trigger, guard or effect, want a bare completion", source, tr.Target)
@@ -845,8 +845,8 @@ func TestKeywordlessSuccessionLowersLikeTheSuccessionKeyword(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("keyword-less successions lower to\n%v\nwant the `succession` spelling's\n%v", got, want)
 	}
-	if graph.Initial != stateNamed(graph, "start") {
-		t.Fatalf("the machine starts in %v, want the entry succession's start", graph.Initial)
+	if graph.initialDecl() != stateNamed(graph, "start") {
+		t.Fatalf("the machine starts in %v, want the entry succession's start", graph.initialDecl())
 	}
 	if len(want) < 6 {
 		t.Fatalf("the `succession` spelling lowered only %v", want)
@@ -880,7 +880,7 @@ func TestSuccessionChainedEndpointsNameNestedVertices(t *testing.T) {
 	`
 	describe := func(graph *StateGraph) []string {
 		var edges []string
-		for source, transitions := range graph.Transitions {
+		for source, transitions := range transitionsBySource(graph) {
 			for _, tr := range transitions {
 				if tr.Trigger != nil || tr.Guard != nil || tr.Effect != nil {
 					t.Errorf("%v -> %v carries a trigger, guard or effect, want a bare completion", source, tr.Target)
@@ -900,8 +900,8 @@ func TestSuccessionChainedEndpointsNameNestedVertices(t *testing.T) {
 			if got := describe(graph); !reflect.DeepEqual(got, want) {
 				t.Errorf("%s: lowered %v, want %v", name, got, want)
 			}
-			if graph.Initial != stateNamed(graph, "a") {
-				t.Errorf("%s: the machine starts in %v, want a", name, graph.Initial)
+			if graph.initialDecl() != stateNamed(graph, "a") {
+				t.Errorf("%s: the machine starts in %v, want a", name, graph.initialDecl())
 			}
 		}
 	}
@@ -909,8 +909,8 @@ func TestSuccessionChainedEndpointsNameNestedVertices(t *testing.T) {
 
 // regionName is the name of the region a vertex belongs to, "" at the top level.
 func regionName(graph *StateGraph, vertex ast.Node) string {
-	if state, ok := vertex.(*ast.StateNode); ok && graph.RegionOf[state] != nil {
-		return graph.RegionOf[state].Name
+	if state, ok := vertex.(*ast.StateNode); ok && graph.regionOf(state) != nil {
+		return graph.regionOf(state).Name
 	}
 	return ""
 }
@@ -932,7 +932,7 @@ func graphOf(t *testing.T, root *ast.RootNamespace, machine *ast.Usage) *StateGr
 
 // stateNamed is the graph's state with that simple name, or nil.
 func stateNamed(graph *StateGraph, name string) *ast.StateNode {
-	for _, state := range graph.States {
+	for _, state := range graph.stateDecls() {
 		if state.Name == name {
 			return state
 		}
@@ -942,7 +942,7 @@ func stateNamed(graph *StateGraph, name string) *ast.StateNode {
 
 // leadsTo reports whether a transition of the graph goes from source to target.
 func leadsTo(graph *StateGraph, source, target ast.Node) bool {
-	for _, trans := range graph.Transitions[source] {
+	for _, trans := range graph.transitionsFrom(source) {
 		if trans.Target == target {
 			return true
 		}
@@ -981,17 +981,17 @@ func TestScopelessLoweringNamesTheRegionLocalState(t *testing.T) {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
 
-	for _, region := range graph.CompositeStates[stateNamed(graph, "both")] {
-		for state, owner := range graph.RegionOf {
+	for _, region := range graph.regionsAt(stateNamed(graph, "both")) {
+		for state, owner := range regionByState(graph) {
 			if owner != region || state.Name != "idle" {
 				continue
 			}
-			transitions := graph.Transitions[state]
+			transitions := graph.transitionsFrom(state)
 			if len(transitions) != 1 {
 				t.Fatalf("transitions out of %s's idle = %d, want its own", region.Name, len(transitions))
 			}
 			target, ok := transitions[0].Target.(*ast.StateNode)
-			if !ok || graph.RegionOf[target] != region {
+			if !ok || graph.regionOf(target) != region {
 				t.Fatalf("%s's idle leads outside its region, to %v", region.Name, transitions[0].Target)
 			}
 		}
@@ -1048,10 +1048,10 @@ func TestMachineIDIsFixedWhenStatesAreNumbered(t *testing.T) {
 	`)
 	graph := graphOf(t, root, machine)
 	want := graph.MachineID()
-	if int(want) != len(graph.ID)+1 {
-		t.Fatalf("machine id %d over %d numbered states, want one past the last", want, len(graph.ID))
+	if int(want) != len(graph.idOf)+1 {
+		t.Fatalf("machine id %d over %d numbered states, want one past the last", want, len(graph.idOf))
 	}
-	for _, id := range graph.ID {
+	for _, id := range graph.idOf {
 		if id == want {
 			t.Fatalf("machine id %d is also a state's", want)
 		}

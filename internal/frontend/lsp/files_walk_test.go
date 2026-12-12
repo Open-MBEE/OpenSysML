@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -29,10 +30,10 @@ func TestWalkFolderStopsWhereAsked(t *testing.T) {
 	}
 	widgets := filepath.Join(dir, "Widgets.sysml")
 	gears := filepath.Join(dir, "packages", "gears", "Gears.sysml")
-	if got, _ := walkFolder(dir, -1, nil); !reflect.DeepEqual(got, []string{widgets, gears}) {
+	if got, _ := walkFolder(context.Background(), dir, -1, nil); !reflect.DeepEqual(got, []string{widgets, gears}) {
 		t.Errorf("walkFolder = %v, want both files", got)
 	}
-	if got, _ := walkFolder(dir, -1, project.IsProjectDir); !reflect.DeepEqual(got, []string{widgets}) {
+	if got, _ := walkFolder(context.Background(), dir, -1, project.IsProjectDir); !reflect.DeepEqual(got, []string{widgets}) {
 		t.Errorf("walkFolder stopping at projects = %v, want Widgets.sysml alone", got)
 	}
 }

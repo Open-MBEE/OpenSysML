@@ -15,6 +15,7 @@ import (
 // call as INVALID_ARGUMENT naming the fault, over a model with elements and
 // over one with none, and nothing panics or answers "nothing matched".
 func TestGRPCRobustnessQueryOperators(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, queryModel)
 	empty := mustParse(t, srv, "package Empty;")

@@ -107,6 +107,7 @@ func functionValue(calcID string, selfID int64) *pb.Value {
 // A calc held as a value crosses as the declaration it is a value of; a client
 // echoing what the service sent reads back the same function, which applies.
 func TestFunctionRoundTrip(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 4)
 	modelHash := mustParse(t, srv, functionWireModel)
@@ -278,6 +279,7 @@ func TestFunctionRoundTrip(t *testing.T) {
 // matched to whatever object that call numbers the same. The object-bound calc
 // applies within the one call that reads it off its object.
 func TestObjectBoundFunctionsDoNotCrossCalls(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 4)
 	modelHash := mustParse(t, srv, functionWireModel)
@@ -326,6 +328,7 @@ func TestObjectBoundFunctionsDoNotCrossCalls(t *testing.T) {
 // A function naming no calc of the model, an object the runtime does not
 // hold, or read with no runtime to bind it in, is refused with a typed error.
 func TestMalformedFunctionsAreRejected(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 4)
 	modelHash := mustParse(t, srv, functionWireModel)
@@ -396,6 +399,7 @@ func TestMalformedFunctionsAreRejected(t *testing.T) {
 // The arm is advertised under its own capability; a service withholding it
 // names the function as unsupported and refuses one sent to it.
 func TestFunctionCapability(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	found := false
 	for _, c := range Capabilities() {
@@ -445,6 +449,7 @@ func TestFunctionCapability(t *testing.T) {
 }
 
 func TestValueCarriesFunction(t *testing.T) {
+	t.Parallel()
 	one := intValue(1)
 	sq := functionValue("F::Sq", 0)
 	sequence := func(elements ...*pb.Value) *pb.Value {

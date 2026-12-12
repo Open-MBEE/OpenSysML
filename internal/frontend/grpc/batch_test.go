@@ -21,6 +21,7 @@ const forwardBatchSource = `package P {
 // may name a declaration a later operation of the same batch adds, and the
 // operations succeed in either order.
 func TestApplyEditsResolvesReferencesAgainstTheWholeBatch(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, forwardBatchSource)
 	tests := []struct {
@@ -98,6 +99,7 @@ func TestApplyEditsResolvesReferencesAgainstTheWholeBatch(t *testing.T) {
 // A reference nothing in the batch declares, and a name an earlier operation
 // of the batch already took, are refused as they are outside a batch.
 func TestApplyEditsRefusesReferencesUnresolvedAfterTheWholeBatch(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, forwardBatchSource)
 	tests := []struct {
@@ -165,6 +167,7 @@ func TestApplyEditsRefusesReferencesUnresolvedAfterTheWholeBatch(t *testing.T) {
 // renaming what it names, or the declaration carrying it, does not unsettle
 // it, and a duplicate prefix is refused whatever its target is renamed to.
 func TestApplyEditsFollowsReferencesThroughLaterRenames(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, `package P {
     metadata def Tag;

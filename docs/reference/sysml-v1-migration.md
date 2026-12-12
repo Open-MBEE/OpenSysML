@@ -197,7 +197,7 @@ ties each of its mapping classes to the code that carries it out (or records why
 | `private` feature reached from outside by a connector, a slot, a redefinition, a subset, an expression or the end of a connection def that crosses it | visibility dropped so the reference resolves; the report names the reacher — a connector or slot that is itself left as a comment reaches nothing | approximated |
 | `private`, `package` or `protected` packaged element (a block, value type, enumeration…) | visibility dropped: a v2 private member is out of reach of every other package, which v1 tools do not enforce, so an import brings it in | approximated |
 | Property or port sharing the name of an inherited feature without redefining it | `:>>` the inherited feature when both are the same kind of usage; otherwise the collision is reported and left | approximated |
-| Connector, nested ends | `connect a.b to c.d` | mapped |
+| Connector, nested ends | `connect a.b to c.d`; a resolved single-segment `NestedConnectorEnd.propertyPath` takes precedence over `partWithPort` | mapped; approximated when both references resolve to different parts, with the connector-end ID, both part IDs and emitted path in the report |
 | Connector realizing item flows, carrying nothing of its own (no name, type, comment or stereotype), every item flow writable | its flows alone, `flow f of Item from a.p.x to b.q.x;` per item flow, no `connection`: a flow is itself the connection between the two ports, and a renderer draws one line where the tool drew one connector; the diagram's route and the view's `expose` go on the flows, and the report says the connector was written as its flows | mapped |
 | «BindingConnector» | `bind`, or `binding name bind` when named | mapped |
 | InformationFlow / «ItemFlow» over a connector | `flow f of Item from a.x to b.y`, named after the item flow (a name a sibling member holds is numbered, `'f 2'`; an anonymous item flow stays anonymous unless a diagram shows a connector written as its flows, which names it after the connector's ends and marks it `SynthesizedName`), from the end standing for the flow's source to the one standing for its target: the end whose role it is, whose path names it or a part typed by it (a flow a tool draws between parts or blocks), or the connector's own port when it is the connector's owner | mapped |
@@ -1185,7 +1185,10 @@ output inlines the library package as it does `SynthesizedName`. Three cases wri
 
 Under `-strict`, which names no OpenSysML library, the marker is a line comment
 (`// applied stereotype «Critical»: level = high`) — not a model element, so no tool draws it —
-and a plain dependency's name alone carries its kind. Documentation (`doc`, v1 Comments) and the
+and a plain dependency's name alone carries its kind. The source element is reported as
+approximated: its finding distinguishes stereotype and tag text retained in a comment from
+an annotation omitted entirely, and identifies any profile URI lost from the structured marker.
+Combining `-strict` with `-portable` does not restore that metadata. Documentation (`doc`, v1 Comments) and the
 `/* not migrated: … */` records of refused elements are comments as before.
 
 An application is written as metadata only when the document defines its stereotype: an

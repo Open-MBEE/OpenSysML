@@ -25,15 +25,6 @@ func refOf(graph *lower.ActionGraph, node ast.Node) NodeRef {
 	return NodeRef{Graph: graph, ID: id}
 }
 
-// refsOf references each of nodes in graph, in order.
-func refsOf(graph *lower.ActionGraph, nodes []ast.Node) []NodeRef {
-	refs := make([]NodeRef, len(nodes))
-	for i, node := range nodes {
-		refs[i] = refOf(graph, node)
-	}
-	return refs
-}
-
 // Origin is where the node the reference names was written; the zero Origin for none.
 func (r NodeRef) Origin() program.Origin {
 	if r.Graph == nil || int(r.ID) >= len(r.Graph.Origins) {
@@ -109,11 +100,11 @@ func locateNode(flow *lower.ActionGraph, node ast.Node) (NodeRef, bool) {
 	}
 	for _, id := range flow.NodeIDs() {
 		owner := flow.DeclOf(id)
-		if _, isUsage := owner.(*ast.Usage); isUsage || !slices.Contains(flow.BlockNodes[owner], node) {
+		if _, isUsage := owner.(*ast.Usage); isUsage {
 			continue
 		}
-		if block := lower.NestedFlow(flow, owner, node); block != nil {
-			return refOf(block, node), true
+		if under, ok := flow.BlockNodeOf(id, node); ok {
+			return NodeRef(under), true
 		}
 	}
 	return NodeRef{}, false
@@ -136,11 +127,28 @@ func blockNodeRefs(stmts []lower.Statement) []NodeRef {
 	return refs
 }
 
+// blockNodeDecls are the declarations of the action nodes the blocks of node's body declare.
+func blockNodeDecls(graph *lower.ActionGraph, node ast.Node) []ast.Node {
+	under := graph.BlockNodesOf(nodeID(graph, node))
+	if len(under) == 0 {
+		return nil
+	}
+	decls := make([]ast.Node, len(under))
+	for i, ref := range under {
+		decls[i] = ref.Graph.DeclOf(ref.ID)
+	}
+	return decls
+}
+
 // flowNodeRefs references the nodes of graph: its own, then those the blocks of its
 // statement nodes declare.
 func flowNodeRefs(graph *lower.ActionGraph) []NodeRef {
-	refs := refsOf(graph, graph.Nodes)
-	for _, id := range graph.NodeIDs() {
+	ids := graph.NodeIDs()
+	refs := make([]NodeRef, len(ids))
+	for i, id := range ids {
+		refs[i] = NodeRef{Graph: graph, ID: id}
+	}
+	for _, id := range ids {
 		node := graph.DeclOf(id)
 		if _, isUsage := node.(*ast.Usage); isUsage {
 			continue

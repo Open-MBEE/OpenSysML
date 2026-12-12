@@ -18,6 +18,7 @@ const libraryPrefixSweepCommand = "go test ./internal/exec/runtime -run TestLibr
 // TestLibraryAndPrefixSweep pins the outcome of every library-feature read, Kernel Function
 // Library call and prefix-by-usage-kind probe, so a gap or regression on any axis is a reviewed diff.
 func TestLibraryAndPrefixSweep(t *testing.T) {
+	t.Parallel()
 	var lines []string
 	lines = append(lines, sweepSystemsLibraryReads(t)...)
 	lines = append(lines, sweepKernelFunctionCalls(t)...)

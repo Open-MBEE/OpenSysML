@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 )
 
 // toolCaseSource is a tool-computed action and the case performing it.
@@ -43,7 +44,7 @@ func toolStandin(t *testing.T) string {
 // test's own and puts the registry it makes on the session.
 func toolManifest(t *testing.T, s *Session, entries ...string) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	for i, entry := range entries {
 		name := fmt.Sprintf("%02d%s", i, analysis.ManifestExt)
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(entry), 0o600); err != nil {
@@ -179,7 +180,7 @@ func TestRecordWritesTheToolsARunReached(t *testing.T) {
 		t.Skip("the tool is a shell script")
 	}
 	s := loadSource(t, toolCaseSource)
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	script := "#!/bin/sh\ncat >/dev/null\n" +
 		`printf '{"outputs":{"tMax":{"value":87.2}}}\n'` + "\n"
 	if err := os.WriteFile(filepath.Join(dir, "solver.sh"), []byte(script), 0o700); err != nil {
@@ -220,7 +221,7 @@ func TestRecordSweepWritesEachRowsOwnTools(t *testing.T) {
 		t.Skip("the tool is a shell script")
 	}
 	s := loadSource(t, toolSweepSource)
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	script := "#!/bin/sh\n" +
 		`printf '{"outputs":{"tMax":{"value":87.2}}}\n'` + "\n"
 	if err := os.WriteFile(filepath.Join(dir, "solver.sh"), []byte(script), 0o700); err != nil {
@@ -541,7 +542,7 @@ package Tools {
 		perform action heat : Heating { in mass = 7.0; }
 	}
 }`)
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	script := "#!/bin/sh\ncat >/dev/null\n" +
 		`printf '{"outputs":{"tMax":{"value":87.2}}}\n'` + "\n"
 	if err := os.WriteFile(filepath.Join(dir, "solver.sh"), []byte(script), 0o700); err != nil {
