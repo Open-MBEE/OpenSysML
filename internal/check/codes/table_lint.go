@@ -41,7 +41,7 @@ var lintCodes = []Entry{
 	{
 		Code: "naming-convention", Tier: TierLint, Severity: "warning",
 		Summary: "a definition named with a lower-case initial, or a usage with an upper-case one (opt-in)",
-		Meaning: "The SysML and KerML libraries name definitions in UpperCamelCase and usages in lowerCamelCase, which tells the two apart where a name is read. A name written in quotes, and a usage name written all in capitals, are left alone. " +
+		Meaning: "The SysML and KerML libraries name definitions in UpperCamelCase and usages in lowerCamelCase, which tells the two apart where a name is read. A name that needs quotes, and a usage name written all in capitals, are left alone. " +
 			"Rename the declaration; the quick fix renames it and every name reaching it. This lint is off until enabled with `-enable-lint naming-convention`.",
 		Spec: "",
 	},
