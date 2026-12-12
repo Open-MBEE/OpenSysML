@@ -1,6 +1,10 @@
 package solve
 
-import "testing"
+import (
+	"errors"
+	"strings"
+	"testing"
+)
 
 // A negated body inside a constraint denies what the body requires, its assumptions binding no
 // result there, as the evaluator judges it: a level failing both is a witness, and a required
@@ -99,5 +103,30 @@ func TestCarriedRequirementReadsItsBodiesAsARequirement(t *testing.T) {
 			t.Fatalf("translate %s: %v", name, err)
 		}
 		solved(t, solver, q, want)
+	}
+}
+
+// A subrequirement an assumption excuses never evaluates what it requires, so a division
+// there may go unevaluated: asserting its divisor non-zero over the whole query would prove
+// the requirement unsatisfiable where the evaluator holds it, and the translation refuses.
+func TestExcusedSubrequirementDivisionIsRefused(t *testing.T) {
+	const src = `
+		package test {
+			private import ScalarValues::Integer;
+			requirement def Nested { attribute z : Integer = 0;
+				requirement s { assume constraint { z > 0 } require constraint { 10 / z > 1 } } }
+			requirement def Beside { attribute z : Integer = 0; attribute level : Integer = 5;
+				require constraint { level > 1 }
+				requirement s { assume constraint { z > 0 } require constraint { 10 / z > 1 } } }
+		}
+	`
+	for _, name := range []string{"Nested", "Beside"} {
+		ctx, idx := fixture(t, "<test>", src)
+		sym := symbolNamed(t, idx, "test::"+name)
+		_, err := Requirement(ctx, sym, sym.OwnerScope)
+		var refused *NotTranslatableError
+		if !errors.As(err, &refused) || !strings.Contains(refused.Construct, "computed divisor") {
+			t.Errorf("%s: translated with %v, want the computed divisor refused", name, err)
+		}
 	}
 }

@@ -1017,6 +1017,14 @@ func requiresAny(conds []Condition) bool {
 			}
 			continue
 		}
+		if cond.Steps != nil && !cond.Negated && len(cond.Group) > 0 {
+			// The conditions a body's steps leave are judged each on its own Required
+			// (evaluateStepsConditions), so the body requires what they do.
+			if cond.Required && requiresAny(cond.Group) {
+				return true
+			}
+			continue
+		}
 		if cond.Required {
 			return true
 		}
@@ -1105,11 +1113,6 @@ func (ctx *Context) evaluateStepsConditions(activation int64, check conditionChe
 	}
 	if len(cond.Group) == 0 {
 		return verdict, false, check.noResultValue("the body's steps leave it no result expression to evaluate")
-	}
-	if check.isRequirementCheck() && cond.Required && !requiresAny(cond.Group) {
-		// Over no required condition the body holds whatever its assumptions read, so
-		// they are not evaluated, as those of a body stating no steps are not.
-		return verdict, false, nil
 	}
 	for _, sub := range check.assumptionsFirst(cond.Group) {
 		if err := ctx.circularCondition(check, sub); err != nil {
@@ -1802,9 +1805,10 @@ func (ctx *Context) scopedConditionHolds(cond Condition, bound []*Instance, env 
 		// A required body with steps is one performance, so it is one verdict wherever it is
 		// nested; one only assumed is the conjunction of what it states, as at the top of a check.
 		return ctx.bodyHoldsAt(cond.Group, env)
-	case cond.Steps != nil:
+	case cond.Steps != nil && env.requirement:
 		// The conditions an assumed body's steps leave are read in turn, as at the top of a
-		// check: the first that fails is its verdict, a later one not reached.
+		// check: under a requirement the first that fails is its verdict, a later one not
+		// reached; a constraint's assumption stops nothing, so there each is read.
 		for _, sub := range cond.Group {
 			holds, err := ctx.conditionHoldsAt(sub, env)
 			if err != nil || !holds {

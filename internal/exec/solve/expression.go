@@ -153,17 +153,19 @@ func (x *Translator) Conditions(conds []runtime.Condition) (*Expression, error) 
 		conds = append(first, then...)
 	}
 	for _, cond := range conds {
-		// A requirement's check also stops at the first assumption that fails, so what a
-		// later condition reads is read only where those before it hold.
-		before := slices.Concat(assumed, required)
-		outer := t.path
-		t.path = and(outer, conjunction(before))
 		one, err := x.Condition(cond)
-		t.path = outer
 		if err != nil {
 			return nil, err
 		}
-		expr.Defined = append(expr.Defined, one.Defined...)
+		// A requirement's check also stops at the first assumption that fails.
+		before := slices.Concat(assumed, required)
+		reached := And(before...)
+		for _, defined := range one.Defined {
+			if len(before) > 0 {
+				defined = Or(Not(reached), defined)
+			}
+			expr.Defined = append(expr.Defined, defined)
+		}
 		switch {
 		case cond.Required:
 			required = append(required, one.Term)

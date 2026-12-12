@@ -870,7 +870,7 @@ func (t *translator) requirementBody(cond runtime.Condition) (*Term, error) {
 			if sub.Required != role {
 				continue
 			}
-			term, err := t.under(conjunction(slices.Concat(assumed, required)), func() (*Term, error) { return t.condition(sub) })
+			term, err := t.reached(conjunction(slices.Concat(assumed, required)), sub)
 			if err != nil {
 				return nil, err
 			}
@@ -899,7 +899,7 @@ func (t *translator) constraintBody(cond runtime.Condition) (*Term, error) {
 	}
 	var required []*Term
 	for _, sub := range cond.Group {
-		term, err := t.under(conjunction(required), func() (*Term, error) { return t.condition(sub) })
+		term, err := t.reached(conjunction(required), sub)
 		if err != nil {
 			return nil, err
 		}
@@ -908,6 +908,29 @@ func (t *translator) constraintBody(cond runtime.Condition) (*Term, error) {
 		}
 	}
 	return negate(And(required...), cond.Negated), nil
+}
+
+// reached translates a condition of a body the evaluator reads only where the conditions
+// before it left reach true. One so reached is not always evaluated, so nothing it needs to
+// be defined is asserted over the whole query (hoistable). Where reach itself reads a
+// variable only some path reads, the condition is translated as always reached instead: a
+// variable's reads may not be conditional on its own value.
+func (t *translator) reached(reach *Term, cond runtime.Condition) (*Term, error) {
+	if reach == nil {
+		return t.condition(cond)
+	}
+	t.branched++
+	defer func() { t.branched-- }()
+	conditional := false
+	reach.walk(func(term *Term) {
+		if term.Op == OpVar && !t.always[term.Var] {
+			conditional = true
+		}
+	})
+	if conditional {
+		return t.condition(cond)
+	}
+	return t.under(reach, func() (*Term, error) { return t.condition(cond) })
 }
 
 // negate applies a written negation.

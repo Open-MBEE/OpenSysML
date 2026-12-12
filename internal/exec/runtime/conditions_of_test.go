@@ -553,3 +553,24 @@ func TestAssumesOnlyStepsBodyDoesNotReadItsAssumptions(t *testing.T) {
 		}
 	}
 }
+
+// A constraint's assumption binds no result and stops nothing, so an assumed body with steps
+// nested in another is read to its end there as at the top of a check: a division by zero
+// after its first failed condition fails the check.
+func TestAssumedStepsBodyIsReadToItsEndUnderAConstraint(t *testing.T) {
+	ctx, scope := conditionFixture(t, `
+		package test {
+			constraint def Nested { attribute level = 50; attribute d = 0;
+				attribute y = 0; assign y := level;
+				assume constraint { attribute x = 0; assign x := y; x > 100; 10 / d > 1 } y > 10 }
+			constraint def Top { attribute level = 50; attribute d = 0;
+				assume constraint { attribute x = 0; assign x := level; x > 100; 10 / d > 1 } level > 10 }
+		}
+	`)
+	for _, name := range []string{"Nested", "Top"} {
+		sym := requirementNamed(t, scope, name)
+		if _, err := ctx.EvaluateConstraint(sym, sym.OwnerScope); err == nil || !strings.Contains(err.Error(), "division by zero") {
+			t.Errorf("%s: err=%v, want the division by zero", name, err)
+		}
+	}
+}
