@@ -22,3 +22,8 @@
     - `A` not evaluable, no `R`, under a requirement: was holds, now violated.
     - `R` false written before `A` not evaluable, under a constraint: was not covered, now holds.
     - `R` not evaluable written before `A` false, under a requirement: was not covered, now violated.
+- Consequences of the same rule for a body with two required conditions, where reading stops at the first that fails: these 10 verdicts of `assert not` were an evaluation failure (division by zero) under both `-engine check` and `-engine smt`, because the negation read a condition the plain form never reaches, and now hold (`level = 5`, `z = 0`):
+    - `assert not constraint { level > 10; 10 / z > 1 }`, under a constraint and under a requirement, named and unnamed, and as `cNot` and `rNot` of the short-circuit model (6 verdicts): was an evaluation failure, now holds.
+    - `assert not constraint { assume constraint { level > 100 } level > 10; 10 / z > 1 }`, under a constraint, named and unnamed (2 verdicts): was an evaluation failure, now holds.
+    - `assert not constraint { assert not constraint { assume constraint { z > 0 } 10 / z > 1 } }`, under a requirement, named and unnamed (2 verdicts): was an evaluation failure, now holds.
+- Unchanged from `develop`: a requirement whose later assumption reads an input with no value after an earlier assumption fails is still reported as not covered under `-engine smt`, though the evaluator never reads that input.

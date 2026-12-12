@@ -29,6 +29,7 @@ func TestAssertedBodyVerdictTable(t *testing.T) {
 		"R false":  "level > 10",
 		"R true":   "level > 1",
 		"R errors": "10 / z > 2",
+		"R denied": "assert not constraint { assume constraint { z > 0 } 10 / z > 1 }",
 	}
 	rows := []struct {
 		body                    []string
@@ -52,6 +53,11 @@ func TestAssertedBodyVerdictTable(t *testing.T) {
 		// A required condition written before the assumption.
 		{[]string{"R false", "A errors"}, erred, violated},
 		{[]string{"R errors", "A false"}, holds, erred},
+		// Two required conditions: reading stops at the first that fails, so the error after
+		// it is not reached, and a denied body inside reads its own assumption the same way.
+		{[]string{"R false", "R errors"}, violated, violated},
+		{[]string{"A false", "R false", "R errors"}, holds, violated},
+		{[]string{"R denied"}, violated, erred},
 	}
 	complement := map[string]string{holds: violated, violated: holds, erred: erred}
 
