@@ -123,14 +123,37 @@ func TestStructureFilterTakesAnExplicitSelf(t *testing.T) {
 	view byMetadata { expose Model::*; filter self @ Safety; }
 	view byMetaclass { expose Model::*; filter self @@ SysML::PartUsage; }
 	view negated { expose Model::*; filter not (self @@ Safety); }
-	package Imports { import Model::*; filter self @ Safety; }
 }`, []filterFormCase{
 		{"byMetadata", "p1"},
 		{"byMetaclass", "p1 p2"},
 		{"negated", "r1 p2"},
-	}, []filterFormCase{
-		{"Imports", "p1"},
-	})
+	}, nil)
+}
+
+// An operand is `self` by its referent, not its name: a view's own feature named `self`
+// is not the candidate, and a package gives the name no referent at all.
+func TestStructureFilterRefusesAnOperandThatIsNotSelf(t *testing.T) {
+	evaluator, root := newTestEvaluatorWithIndex(t, libs.NewModelIndex(), "forms.sysml", `package V {
+	metadata def Safety;
+	package Model {
+		part p1 { @Safety; }
+		part p2;
+	}
+	view shadowed { part self; expose Model::*; filter self @ Safety; }
+	package Imports { import Model::*; filter self @ Safety; }
+}`)
+	structure := NewSymbolStructure(evaluator.resolver, evaluator.model)
+	e := New(evaluator.resolver, evaluator.model, Options{Structure: structure})
+	pkg := testSymbol(t, root, "V")
+	for carrier, property := range map[string][2]string{
+		"shadowed": {"ViewUsage", "exposedElement"},
+		"Imports":  {"Namespace", "importedMembership"},
+	} {
+		element := structure.ElementFor(testSymbol(t, pkg.Scope, carrier))
+		if value, ok := e.Property(element, property[0], property[1]); ok && value.Success {
+			t.Errorf("%s: %s is answered with %d values, want it unanswered", carrier, property[1], len(value.Values))
+		}
+	}
 }
 
 // filterFormCase is a view or package of package V and the members it answers, in order.

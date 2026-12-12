@@ -89,21 +89,14 @@ func (e *Evaluator) structureLiteralValue(literal Element) (filterValue, bool) {
 	return filterValue{}, false
 }
 
-// structureIsSelfReference reports whether expression is `self`: written as that name, which
-// a package gives no referent, or else a reference to Base::Anything::self or a redefinition.
+// structureIsSelfReference reports whether expression refers to Base::Anything::self or a
+// redefinition of it. The name alone does not decide: a package gives `self` no referent.
 func (e *Evaluator) structureIsSelfReference(expression Element) (bool, bool) {
 	if class, known := e.options.Structure.Metaclass(expression); !known || class != "FeatureReferenceExpression" {
 		return false, known
 	}
-	node := expression.Node
-	if symbol, found := e.structureSymbolOf(expression); found && node == nil {
-		node = symbol.Decl
-	}
-	if reference, ok := node.(*ast.FeatureReference); ok && reference.Name != nil {
-		return len(reference.Name.Parts) == 1 && reference.Name.Parts[0].Text == "self", true
-	}
-	referent, ok := e.Property(expression, "FeatureReferenceExpression", "referent")
-	if !ok || referent.Kind != ElementValue {
+	referent, handled, ok := e.structureFeatureReferenceReferent(expression)
+	if !handled || !ok || referent.Kind != ElementValue {
 		return false, false
 	}
 	return e.structureConformsToSelf(referent.Element, map[ElementKey]bool{})
