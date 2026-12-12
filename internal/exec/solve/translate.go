@@ -805,10 +805,21 @@ func (t *translator) condition(cond runtime.Condition) (*Term, error) {
 	if cond.Bound != nil {
 		return nil, t.refuse(t.ctx.ExprEntry(cond.Bound.DefaultValueID), "bound subrequirement "+cond.Subrequirement.Name, "not covered: the solver does not encode the values a bound subrequirement's binding yields, which its container's check ranges over")
 	}
+	if cond.Body && !requirementSubject(t.subject) {
+		// A body judged whole inside a constraint is what it requires, its assumptions binding
+		// no result there, as the evaluator reads it.
+		var required []runtime.Condition
+		for _, sub := range cond.Group {
+			if sub.Required {
+				required = append(required, sub)
+			}
+		}
+		return t.condition(runtime.Condition{Group: required, Negated: cond.Negated, Required: true})
+	}
 	if cond.Subrequirement != nil || cond.Body {
 		// A subrequirement is its own check, its assumptions implying its required
 		// conditions (SysML v2 §7.21.2), as the evaluator reads it; true over none. A body
-		// judged whole reads the same way, as an assertion stating both does (assertedCondition).
+		// judged whole inside a requirement reads the same way (assertedCondition).
 		claim, ok := assertedCondition(cond.Group, cond.Negated, true)
 		if !ok {
 			return BoolTerm(true), nil
