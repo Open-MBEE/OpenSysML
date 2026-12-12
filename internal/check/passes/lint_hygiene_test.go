@@ -36,6 +36,28 @@ func TestNamingConventionLint(t *testing.T) {
 		[]string{"usage Red", "rename it to red"})
 }
 
+// A declaration called by its short name alone is judged by that name.
+func TestHygieneLintsJudgeAShortNameAlone(t *testing.T) {
+	src := `package P {
+	part def <w>;
+	part def <Axle> { doc /* Carries the wheels. */ }
+	part def <e> Engine { doc /* The prime mover. */ }
+	part <Spare> : w;
+	part <S2> spare2 : w;
+}`
+	wantLints(t, src, CodeMissingDoc,
+		[]string{"part def w has no documentation"})
+	wantLints(t, src, CodeNamingConvention,
+		[]string{"part def w", "rename it to W"},
+		[]string{"usage Spare", "rename it to spare"})
+	const kerml = `package P {
+	class <c>;
+	feature x : c;
+}`
+	wantLintMessages(t, CodeMissingDoc, kermlDiags(t, kerml, CodeMissingDoc), "class c has no documentation")
+	wantLintMessages(t, CodeNamingConvention, kermlDiags(t, kerml, CodeNamingConvention), "class c is named against the convention")
+}
+
 func TestConventionalName(t *testing.T) {
 	for _, c := range []struct {
 		name       string
@@ -198,6 +220,8 @@ func TestHygieneBodyFixes(t *testing.T) {
 			"enum def Color {\n\t// to come\n}", "enum def Color {\n\t// to come\n\tenum value1;\n}"},
 		{"doc of an unrestricted name", CodeMissingDoc,
 			"part def 'A */ B';", "part def 'A */ B' { doc /* TODO: describe this element */ }"},
+		{"doc of a short name alone", CodeMissingDoc,
+			"part def <W>;", "part def <W> { doc /* TODO: describe W */ }"},
 		{"enum value on a semicolon body", CodeEmptyEnum,
 			"enum def Color;", "enum def Color { enum value1; }"},
 		{"enum value beside a taken name", CodeEmptyEnum,

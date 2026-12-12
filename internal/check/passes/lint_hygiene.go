@@ -128,9 +128,19 @@ func definitionNoun(d *ast.Definition) string {
 	return keyword
 }
 
+// calledBy is the name a declaration is called by and where it is written:
+// its name, or its short name when it declares that alone.
+func calledBy(id ast.Identification) (string, source.Span) {
+	if id.HasName() || !id.HasShortName() {
+		return id.Name, id.NameSpan
+	}
+	return id.ShortName, id.ShortNameSpan
+}
+
 // checkName reports a declared name against the convention for its declaration.
 func (c *hygieneLint) checkName(id ast.Identification, noun string, definition bool) {
-	conventional, ok := ConventionalName(id.Name, definition)
+	name, span := calledBy(id)
+	conventional, ok := ConventionalName(name, definition)
 	if !ok {
 		return
 	}
@@ -138,9 +148,9 @@ func (c *hygieneLint) checkName(id ast.Identification, noun string, definition b
 	if definition {
 		initial, style = "an upper-case", "UpperCamelCase"
 	}
-	c.report(CodeNamingConvention, id.NameSpan, nil,
+	c.report(CodeNamingConvention, span, nil,
 		"%s %s is named against the convention that a %s name starts with %s letter (%s); rename it to %s",
-		noun, id.Name, declarationWord(definition), initial, style, conventional)
+		noun, name, declarationWord(definition), initial, style, conventional)
 }
 
 func declarationWord(definition bool) string {
@@ -200,7 +210,8 @@ func bodyOpening(text string) int {
 
 // checkDoc reports a named definition whose body holds no documentation.
 func (c *hygieneLint) checkDoc(d typeDeclaration) {
-	if d.ident.Name == "" {
+	name, span := calledBy(d.ident)
+	if name == "" {
 		return
 	}
 	for _, member := range d.members {
@@ -209,12 +220,12 @@ func (c *hygieneLint) checkDoc(d typeDeclaration) {
 		}
 	}
 	subject := "this element"
-	if source.IsIdentifier(d.ident.Name) {
-		subject = d.ident.Name
+	if source.IsIdentifier(name) {
+		subject = name
 	}
-	c.report(CodeMissingDoc, d.ident.NameSpan,
+	c.report(CodeMissingDoc, span,
 		c.bodyFix("Add a documentation stub", d, "doc /* TODO: describe "+subject+" */"),
-		"%s %s has no documentation; add a `doc` comment to its body saying what it is", d.noun, d.ident.Name)
+		"%s %s has no documentation; add a `doc` comment to its body saying what it is", d.noun, name)
 }
 
 // checkEnum reports an enumeration definition declaring no enumerated value.

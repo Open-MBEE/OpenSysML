@@ -139,6 +139,30 @@ func TestCodeActionRenamesToTheConvention(t *testing.T) {
 	}
 }
 
+// A declaration called by its short name alone is renamed by that name.
+func TestCodeActionRenamesAShortNameAlone(t *testing.T) {
+	const src = "package A {\n    part def <wheel>;\n    part w : wheel;\n}\n"
+	s, ws := hygieneServer(t, passes.CodeNamingConvention)
+	name := uri.File("/tmp/hygiene_short_name.sysml").FsPath()
+	ws.Open(name, []byte(src), 1)
+	acts := fixesOf(t, s, name)
+	if len(acts) != 1 || acts[0].Title != "Rename 'wheel' to 'Wheel'" {
+		t.Fatalf("actions = %+v, want the rename", acts)
+	}
+	fixed := src
+	edits := acts[0].Edit.Changes[uri.File(name)]
+	if len(edits) != 2 {
+		t.Fatalf("edits = %v, want the declaration and its one use", edits)
+	}
+	slices.SortFunc(edits, func(a, b protocol.TextEdit) int { return int(b.Range.Start.Line) - int(a.Range.Start.Line) })
+	for _, e := range edits {
+		fixed = apply(t, fixed, e)
+	}
+	if want := "package A {\n    part def <Wheel>;\n    part w : Wheel;\n}\n"; fixed != want {
+		t.Fatalf("fixed to %q, want %q", fixed, want)
+	}
+}
+
 // A rename the workspace refuses is not offered.
 func TestCodeActionOffersNoConflictingRename(t *testing.T) {
 	const src = "package P {\n    part def wheel;\n    part def Wheel;\n    part a : wheel;\n    part b : Wheel;\n}\n"
