@@ -18,7 +18,7 @@ type JoinPlan struct {
 // (UML: the transitions into a join originate in different orthogonal regions),
 // so every segment fires when the join does, and records where each comes from.
 func (g *StateGraph) checkJoins() error {
-	for _, ps := range g.Pseudostates {
+	for _, ps := range g.pseudoDecls() {
 		if ps.Kind != ast.PseudostateJoin {
 			continue
 		}
@@ -32,8 +32,8 @@ func (g *StateGraph) checkJoins() error {
 func (g *StateGraph) checkJoin(join *ast.PseudostateNode) error {
 	var sources []*ast.StateNode
 	var segments []*Transition
-	for _, state := range g.States {
-		for _, trans := range g.Transitions[state] {
+	for _, state := range g.stateDecls() {
+		for _, trans := range g.transitionsFrom(state) {
 			if trans.Target == ast.Node(join) {
 				sources = append(sources, state)
 				segments = append(segments, trans)
@@ -66,6 +66,6 @@ func (g *StateGraph) checkJoin(join *ast.PseudostateNode) error {
 		seen[region] = source
 		plan.Regions[segments[i]] = region
 	}
-	g.JoinPlans[join] = plan
+	g.draft.JoinPlans[join] = plan
 	return nil
 }

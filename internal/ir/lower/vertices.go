@@ -30,13 +30,13 @@ func VertexDeclsResolving(stateMachineDecl ast.Node, scope *symbols.Scope, resol
 			return nil, err
 		}
 	}
-	vertices := make(map[ast.Node]bool, len(graph.vertexOf))
-	for decl := range graph.vertexOf {
+	vertices := make(map[ast.Node]bool, len(graph.draft.vertexOf))
+	for decl := range graph.draft.vertexOf {
 		vertices[decl] = true
 	}
 	// A declaration a state inherits is a vertex of the machine too: it is named
 	// through the state that inherits it (`nested.i1`).
-	for _, inst := range graph.instanceOf {
+	for _, inst := range graph.draft.instanceOf {
 		for decl := range inst.vertexOf {
 			vertices[decl] = true
 		}

@@ -45,14 +45,14 @@ func TestToStateGraph_DeferIsAnOrdinaryName(t *testing.T) {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
 	var names []string
-	for _, state := range graph.States {
+	for _, state := range graph.stateDecls() {
 		names = append(names, state.Name)
 	}
 	if len(names) != 2 || names[0] != "defer" || names[1] != "busy" {
 		t.Fatalf("states = %v, want [defer busy]", names)
 	}
-	if graph.Initial == nil || graph.Initial.Name != "defer" {
-		t.Fatalf("initial = %v, want the state named defer", graph.Initial)
+	if graph.initialDecl() == nil || graph.initialDecl().Name != "defer" {
+		t.Fatalf("initial = %v, want the state named defer", graph.initialDecl())
 	}
 }
 
@@ -93,8 +93,8 @@ func TestToStateGraph_HistoryNotation(t *testing.T) {
 		if ps.Kind != kind {
 			t.Errorf("pseudostate %q: expected kind %v, got %v", name, kind, ps.Kind)
 		}
-		owner, ok := graph.PseudostateOwner[ps]
-		if !ok || owner.Name != "outer" {
+		owner := graph.pseudoOwner(ps)
+		if owner == nil || owner.Name != "outer" {
 			t.Errorf("pseudostate %q: expected owner outer, got %v", name, owner)
 		}
 	}
@@ -117,11 +117,11 @@ func TestToStateGraph_EntrySuccessionNamesInitialState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
-	if graph.Initial == nil {
+	if graph.initialDecl() == nil {
 		t.Fatal("expected the entry succession to name an initial state")
 	}
-	if graph.Initial.Name != "off" {
-		t.Errorf("expected off to be the initial state, got %q", graph.Initial.Name)
+	if graph.initialDecl().Name != "off" {
+		t.Errorf("expected off to be the initial state, got %q", graph.initialDecl().Name)
 	}
 }
 
@@ -142,13 +142,13 @@ func TestToStateGraph_EntryActionTransitionNamesInitialState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
-	if graph.Initial == nil {
+	if graph.initialDecl() == nil {
 		t.Fatal("expected the entry action's transition to name an initial state")
 	}
-	if graph.Initial.Name != "off" {
-		t.Errorf("expected off to be the initial state, got %q", graph.Initial.Name)
+	if graph.initialDecl().Name != "off" {
+		t.Errorf("expected off to be the initial state, got %q", graph.initialDecl().Name)
 	}
-	if got := len(graph.Transitions); got != 1 {
+	if got := len(transitionsBySource(graph)); got != 1 {
 		t.Errorf("expected only off's transition to be an edge, got %d sources", got)
 	}
 }
@@ -169,11 +169,11 @@ func TestToStateGraph_EntryActionSuccessionNamesInitialState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
-	if graph.Initial == nil {
+	if graph.initialDecl() == nil {
 		t.Fatal("expected the entry action's succession to name an initial state")
 	}
-	if graph.Initial.Name != "off" {
-		t.Errorf("expected off to be the initial state, got %q", graph.Initial.Name)
+	if graph.initialDecl().Name != "off" {
+		t.Errorf("expected off to be the initial state, got %q", graph.initialDecl().Name)
 	}
 }
 
@@ -201,11 +201,11 @@ func TestToStateGraph_EntryActionNamesInitialStateFromScopeAlone(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
-	if graph.Initial == nil {
+	if graph.initialDecl() == nil {
 		t.Fatal("expected the entry action's transition to name an initial state")
 	}
-	if graph.Initial.Name != "off" {
-		t.Errorf("expected off to be the initial state, got %q", graph.Initial.Name)
+	if graph.initialDecl().Name != "off" {
+		t.Errorf("expected off to be the initial state, got %q", graph.initialDecl().Name)
 	}
 }
 
@@ -235,14 +235,14 @@ func TestToStateGraph_InitialDesignationIsRecordedOnTheGraph(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ToStateGraph: %v", err)
 			}
-			if graph.Initial == nil || graph.Initial.Name != "off" {
-				t.Fatalf("expected off to be the initial state, got %v", graph.Initial)
+			if graph.initialDecl() == nil || graph.initialDecl().Name != "off" {
+				t.Fatalf("expected off to be the initial state, got %v", graph.initialDecl())
 			}
-			if !graph.IsInitial(graph.Initial) {
+			if !graph.IsInitial(graph.initialDecl()) {
 				t.Error("expected the graph to report its initial state as initial")
 			}
-			for _, state := range graph.States {
-				if state != graph.Initial && graph.IsInitial(state) {
+			for _, state := range graph.stateDecls() {
+				if state != graph.initialDecl() && graph.IsInitial(state) {
 					t.Errorf("state %q designated initial as well", state.Name)
 				}
 			}

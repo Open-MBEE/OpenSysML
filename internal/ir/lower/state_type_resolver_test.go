@@ -95,7 +95,7 @@ func TestStateTypeResolverWithheldTypeContributesNothing(t *testing.T) {
 		t.Fatal("the usage typed by the withheld definition was not collected")
 	}
 	if self := stateNamed(graph, "self"); self != nil {
-		t.Fatalf("withheld content was materialized under %v", graph.ParentState[self])
+		t.Fatalf("withheld content was materialized under %v", graph.parentState(self))
 	}
 	if stateNamed(graph, "i1") == nil {
 		t.Fatal("a resolved type's content was not inherited alongside the withheld one")
@@ -116,7 +116,7 @@ func TestStateTypeResolverUnresolvedTypeFallsBackToTheScopeTree(t *testing.T) {
 	if i1 == nil {
 		t.Fatal("content of the type the scope tree resolves was not inherited")
 	}
-	if parent := graph.ParentState[i1]; parent == nil || parent.Name != "nested" {
+	if parent := graph.parentState(i1); parent == nil || parent.Name != "nested" {
 		t.Fatalf("parent of i1 = %v, want nested", parent)
 	}
 
@@ -191,7 +191,7 @@ func TestPlainResolverInheritsAnImportedStateDefinition(t *testing.T) {
 	if i1 == nil {
 		t.Fatal("content of the imported definition was not inherited")
 	}
-	if parent := graph.ParentState[i1]; parent == nil || parent.Name != "nested" {
+	if parent := graph.parentState(i1); parent == nil || parent.Name != "nested" {
 		t.Fatalf("parent of i1 = %v, want nested", parent)
 	}
 }

@@ -153,8 +153,8 @@ func (g *StateGraph) recordRunToCompletion(state *ast.StateNode, body []inherite
 			effective[feature] = member
 		}
 	}
-	if g.runToCompletionDecls[state] == nil {
-		g.runToCompletionDecls[state] = make(map[string]runToCompletionDecl)
+	if g.draft.runToCompletionDecls[state] == nil {
+		g.draft.runToCompletionDecls[state] = make(map[string]runToCompletionDecl)
 	}
 	for _, feature := range []string{isRunToCompletionFeature, runToCompletionScopeFeature} {
 		member, ok := effective[feature]
@@ -166,7 +166,7 @@ func (g *StateGraph) recordRunToCompletion(state *ast.StateNode, body []inherite
 			owner = DescribeMember(member.owner) + ", inherited by " + self + ","
 		}
 		usage := unwrapMembership(member.node).(*ast.Usage)
-		g.runToCompletionDecls[state][feature] = runToCompletionDecl{
+		g.draft.runToCompletionDecls[state][feature] = runToCompletionDecl{
 			usage: usage,
 			scope: member.scope,
 			owner: owner,
@@ -177,7 +177,13 @@ func (g *StateGraph) recordRunToCompletion(state *ast.StateNode, body []inherite
 // RunToCompletionOf returns the effective configuration for state, or the
 // machine when state is nil.
 func (g *StateGraph) RunToCompletionOf(state *ast.StateNode) RunToCompletion {
-	return g.RunToCompletion[state]
+	if g.draft != nil {
+		return g.draft.RunToCompletion[state]
+	}
+	if state == nil {
+		return g.machineRTC
+	}
+	return g.state(g.StateIDOf(state)).rtc
 }
 
 // resolveRunToCompletion resolves recorded RTC declarations after graph vertices exist.
@@ -186,7 +192,7 @@ func (g *StateGraph) resolveRunToCompletion() error {
 	if err := g.resolveCompletionState(nil, done); err != nil {
 		return err
 	}
-	for _, state := range g.States {
+	for _, state := range g.stateDecls() {
 		if err := g.resolveCompletionState(state, done); err != nil {
 			return err
 		}
@@ -200,28 +206,28 @@ func (g *StateGraph) resolveCompletionState(state *ast.StateNode, done map[*ast.
 	if done[state] {
 		return nil
 	}
-	if parent := g.ParentState[state]; parent != nil {
+	if parent := g.parentState(state); parent != nil {
 		if err := g.resolveCompletionState(parent, done); err != nil {
 			return err
 		}
 	}
 	r := RunToCompletion{}
 	if state != nil {
-		r = g.RunToCompletion[g.ParentState[state]]
+		r = g.RunToCompletionOf(g.parentState(state))
 	}
-	if decl := g.runToCompletionDecls[state][isRunToCompletionFeature]; decl.usage != nil {
+	if decl := g.draft.runToCompletionDecls[state][isRunToCompletionFeature]; decl.usage != nil {
 		r.Value = decl.usage.Value
 		r.ValueScope = decl.scope
 		r.ValueOwner = state
 	}
-	if decl := g.runToCompletionDecls[state][runToCompletionScopeFeature]; decl.usage != nil {
+	if decl := g.draft.runToCompletionDecls[state][runToCompletionScopeFeature]; decl.usage != nil {
 		scope, err := g.declaredScope(state, decl)
 		if err != nil {
 			return err
 		}
 		r.Scope = scope
 	}
-	g.RunToCompletion[state] = r
+	g.draft.RunToCompletion[state] = r
 	done[state] = true
 	return nil
 }
@@ -238,7 +244,7 @@ func (g *StateGraph) declaredScope(state *ast.StateNode, decl runToCompletionDec
 	}
 	if scope != nil {
 		ancestor := false
-		for current := state; current != nil; current = g.ParentState[current] {
+		for current := state; current != nil; current = g.parentState(current) {
 			if current == scope {
 				ancestor = true
 				break

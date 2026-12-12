@@ -70,9 +70,9 @@ func (g *StateGraph) StartsBody(id program.StateID) bool {
 		return false
 	}
 	var owner ast.Node
-	if region := g.RegionOf[state]; region != nil {
+	if region := g.regionOf(state); region != nil {
 		owner = region
-	} else if parent := g.ParentState[state]; parent != nil {
+	} else if parent := g.parentState(state); parent != nil {
 		owner = parent
 	}
 	return g.UnconditionalStart(owner) == state

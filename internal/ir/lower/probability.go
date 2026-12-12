@@ -645,27 +645,30 @@ func TransitionGroups(source ast.Node, transitions []*Transition) [][]int {
 // transitionSources lists the vertices transitions leave, states then
 // pseudostates in declaration order, so the first refusal is deterministic.
 func (g *StateGraph) transitionSources() []ast.Node {
-	seen := make(map[ast.Node]bool, len(g.Transitions))
+	seen := make(map[ast.Node]bool)
 	var sources []ast.Node
 	add := func(node ast.Node) {
-		if node == nil || seen[node] || len(g.Transitions[node]) == 0 {
+		if node == nil || seen[node] || len(g.transitionsFrom(node)) == 0 {
 			return
 		}
 		seen[node] = true
 		sources = append(sources, node)
 	}
-	for _, state := range g.States {
+	for _, state := range g.stateDecls() {
 		add(state)
 	}
-	for _, ps := range g.Pseudostates {
+	for _, ps := range g.pseudoDecls() {
 		add(ps)
 	}
 	// Graph-only states are in no vertex list, but statesInOrder reaches them.
 	for _, state := range g.statesInOrder() {
 		add(state)
 	}
+	if g.draft == nil {
+		return sources
+	}
 	var rest []ast.Node
-	for node := range g.Transitions {
+	for node := range g.draft.Transitions {
 		if !seen[node] {
 			rest = append(rest, node)
 		}
@@ -683,7 +686,7 @@ func (g *StateGraph) transitionSources() []ast.Node {
 // one group that do not sum to 1.
 func checkTransitionProbabilities(graph *StateGraph) error {
 	for _, source := range graph.transitionSources() {
-		transitions := graph.Transitions[source]
+		transitions := graph.transitionsFrom(source)
 		groups := TransitionGroups(source, transitions)
 		if pseudo, pseudostate := source.(*ast.PseudostateNode); pseudostate && len(groups) == 0 {
 			// A weight on a branch no pick draws among is refused outright.

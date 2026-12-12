@@ -36,8 +36,8 @@ func TestToStateGraphTypedStateUsageInheritsSubstates(t *testing.T) {
 		if child == nil {
 			t.Fatalf("inherited substate %s was not collected", name)
 		}
-		if graph.ParentState[child] != nested {
-			t.Fatalf("parent of %s = %v, want nested", name, graph.ParentState[child])
+		if graph.parentState(child) != nested {
+			t.Fatalf("parent of %s = %v, want nested", name, graph.parentState(child))
 		}
 	}
 	if !graph.IsInitial(stateNamed(graph, "i1")) {
@@ -71,7 +71,7 @@ func TestToStateGraphTwoTypedUsagesAreIndependent(t *testing.T) {
 		t.Fatal("two usages of one definition share a vertex")
 	}
 	var leaves []*ast.StateNode
-	for _, state := range graph.States {
+	for _, state := range graph.stateDecls() {
 		if state.Name == "i1" {
 			leaves = append(leaves, state)
 		}
@@ -82,9 +82,9 @@ func TestToStateGraphTwoTypedUsagesAreIndependent(t *testing.T) {
 	if leaves[0] == leaves[1] {
 		t.Fatal("both usages share the inherited leaf")
 	}
-	if len(graph.StateAttributes[one]) != 1 || len(graph.StateAttributes[two]) != 1 {
+	if len(graph.attributesAt(one)) != 1 || len(graph.attributesAt(two)) != 1 {
 		t.Fatalf("attributes: one = %v, two = %v, want one each",
-			graph.StateAttributes[one], graph.StateAttributes[two])
+			graph.attributesAt(one), graph.attributesAt(two))
 	}
 }
 
@@ -112,11 +112,11 @@ func TestToStateGraphInheritanceTwoLevelsDeep(t *testing.T) {
 	if leaf == nil {
 		t.Fatal("two-level inherited substate was not collected")
 	}
-	deep := graph.ParentState[leaf]
+	deep := graph.parentState(leaf)
 	if deep == nil || deep.Name != "deep" {
 		t.Fatalf("parent of l1 = %v, want deep", deep)
 	}
-	if parent := graph.ParentState[deep]; parent == nil || parent.Name != "mid" {
+	if parent := graph.parentState(deep); parent == nil || parent.Name != "mid" {
 		t.Fatalf("parent of deep = %v, want mid", parent)
 	}
 }
@@ -144,8 +144,8 @@ func TestToStateGraphUsageBodyAddsAndRedeclares(t *testing.T) {
 	nested := stateNamed(graph, "nested")
 	var names []string
 	var redeclared *ast.StateNode
-	for _, state := range graph.States {
-		if graph.ParentState[state] != nested {
+	for _, state := range graph.stateDecls() {
+		if graph.parentState(state) != nested {
 			continue
 		}
 		names = append(names, state.Name)
@@ -156,7 +156,7 @@ func TestToStateGraphUsageBodyAddsAndRedeclares(t *testing.T) {
 	if len(names) != 3 {
 		t.Fatalf("substates of nested = %v, want i1, i2 and i3", names)
 	}
-	if redeclared == nil || len(graph.Behaviors[redeclared].Entry) != 1 {
+	if redeclared == nil || len(graph.behaviorsAt(redeclared).Entry) != 1 {
 		t.Fatalf("the usage's own i2 did not replace the inherited one: %v", redeclared)
 	}
 }
@@ -185,7 +185,7 @@ func TestToStateGraphTypedParallelRegion(t *testing.T) {
 		t.Fatalf("regions of running = %v, want one per typed usage", running)
 	}
 	for _, region := range running.Regions {
-		if graph.RegionInitials[region] == nil {
+		if graph.regionInitial(region) == nil {
 			t.Fatalf("region %s has no inherited initial state", region.Name)
 		}
 	}
@@ -322,7 +322,7 @@ func TestToStateGraphMachineSupertypeReusedBySubstate(t *testing.T) {
 		t.Fatal("the substate typed by the machine's own supertype was not collected")
 	}
 	var leaves int
-	for _, state := range graph.States {
+	for _, state := range graph.stateDecls() {
 		if state.Name == "i1" {
 			leaves++
 		}
@@ -349,7 +349,7 @@ func TestToStateGraphUsageRedeclaresInheritedSubstate(t *testing.T) {
 	`, "Machine")
 
 	var working *ast.StateNode
-	for _, state := range graph.States {
+	for _, state := range graph.stateDecls() {
 		if state.Name != "working" {
 			continue
 		}
@@ -405,18 +405,18 @@ func TestToStateGraphTwoTypedUsagesOwnInheritedTerminateAndPseudostate(t *testin
 	if one == nil || two == nil {
 		t.Fatal("both typed usages must be collected")
 	}
-	if len(graph.Terminates) != 4 {
-		t.Fatalf("terminate vertices = %d, want two per usage", len(graph.Terminates))
+	if len(graph.terminateDecls()) != 4 {
+		t.Fatalf("terminate vertices = %d, want two per usage", len(graph.terminateDecls()))
 	}
-	if len(graph.Pseudostates) != 2 {
-		t.Fatalf("pseudostates = %d, want one per usage", len(graph.Pseudostates))
+	if len(graph.pseudoDecls()) != 2 {
+		t.Fatalf("pseudostates = %d, want one per usage", len(graph.pseudoDecls()))
 	}
 	ownerOf := func(usage *ast.StateNode, target ast.Node) *ast.StateNode {
 		switch v := target.(type) {
 		case *ast.Usage:
-			return graph.TerminateOwner[v]
+			return graph.terminateOwner(v)
 		case *ast.PseudostateNode:
-			return graph.PseudostateOwner[v]
+			return graph.pseudoOwner(v)
 		}
 		return nil
 	}
@@ -437,7 +437,7 @@ func TestToStateGraphTwoTypedUsagesOwnInheritedTerminateAndPseudostate(t *testin
 			t.Fatal("both usages share the terminate action nested in the inherited composite")
 		}
 		targets[halt] = true
-		if owner := ownerOf(usage, halt); owner == nil || owner.Name != "work" || graph.ParentState[owner] != usage {
+		if owner := ownerOf(usage, halt); owner == nil || owner.Name != "work" || graph.parentState(owner) != usage {
 			t.Fatalf("owner of halt under %s = %v, want that usage's copy of work", usage.Name, owner)
 		}
 	}
@@ -447,12 +447,12 @@ func TestToStateGraphTwoTypedUsagesOwnInheritedTerminateAndPseudostate(t *testin
 // the inherited vertex called name.
 func inheritedTarget(t *testing.T, graph *StateGraph, usage *ast.StateNode, name string) ast.Node {
 	t.Helper()
-	for _, source := range graph.States {
-		for p := source; p != nil; p = graph.ParentState[p] {
+	for _, source := range graph.stateDecls() {
+		for p := source; p != nil; p = graph.parentState(p) {
 			if p != usage {
 				continue
 			}
-			for _, trans := range graph.Transitions[source] {
+			for _, trans := range graph.transitionsFrom(source) {
 				if vertexName(trans.Target) == name {
 					return trans.Target
 				}
@@ -496,8 +496,8 @@ func TestToStateGraphTypedStateUsageSkipsInheritedViewsAndMetadata(t *testing.T)
 		if child == nil {
 			t.Fatalf("inherited substate %s was not collected", name)
 		}
-		if graph.ParentState[child] != nested {
-			t.Fatalf("parent of %s = %v, want nested", name, graph.ParentState[child])
+		if graph.parentState(child) != nested {
+			t.Fatalf("parent of %s = %v, want nested", name, graph.parentState(child))
 		}
 	}
 }

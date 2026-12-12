@@ -38,8 +38,8 @@ func metadataStateGraph(t *testing.T, prelude, body string) (*StateGraph, error)
 }
 
 func pseudostateShape(g *StateGraph) []string {
-	shape := make([]string, 0, len(g.Pseudostates))
-	for _, ps := range g.Pseudostates {
+	shape := make([]string, 0, len(g.pseudoDecls()))
+	for _, ps := range g.pseudoDecls() {
 		shape = append(shape, ps.Kind.String()+":"+ps.Name)
 	}
 	return shape
