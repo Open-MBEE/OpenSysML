@@ -1804,7 +1804,7 @@ func (ctx *Context) scopedConditionHolds(cond Condition, bound []*Instance, env 
 	case cond.Body, cond.Steps != nil && cond.Required:
 		// A required body with steps is one performance, so it is one verdict wherever it is
 		// nested; one only assumed is the conjunction of what it states, as at the top of a check.
-		return ctx.bodyHoldsAt(cond.Group, env)
+		return ctx.bodyHoldsAt(cond.Group, cond.Negated, env)
 	case cond.Steps != nil && env.requirement:
 		// The conditions an assumed body's steps leave are read in turn, as at the top of a
 		// check: under a requirement the first that fails is its verdict, a later one not
@@ -1833,26 +1833,31 @@ func (ctx *Context) scopedConditionHolds(cond Condition, bound []*Instance, env 
 // bodyHoldsAt is the verdict of a constraint body judged whole (Condition.Body), as the check
 // reading it judges its conditions: a requirement's as an implication (checkHoldsAt), a
 // constraint's on what the body requires, its assumptions read in order but binding no result
-// (judgeConditions).
-func (ctx *Context) bodyHoldsAt(body []Condition, env conditionReading) (bool, error) {
+// (judgeConditions). A body `assert not` denies is read to its end, so a required condition
+// after one that fails is still evaluated and its error is the body's.
+func (ctx *Context) bodyHoldsAt(body []Condition, denied bool, env conditionReading) (bool, error) {
 	if env.requirement {
 		// Over no required condition it holds whatever its assumptions read, so they are not
 		// evaluated (judgeConditions).
 		if !requiresAny(body) {
 			return true, nil
 		}
-		return ctx.checkHoldsAt(body, nil, env, env.bindings)
+		return ctx.checkHoldsAt(body, nil, denied, env, env.bindings)
 	}
+	verdict := true
 	for _, sub := range body {
 		holds, err := ctx.conditionHoldsAt(sub, env)
 		if err != nil {
 			return false, err
 		}
 		if !holds && sub.Required {
-			return false, nil
+			if !denied {
+				return false, nil
+			}
+			verdict = false
 		}
 	}
-	return true, nil
+	return verdict, nil
 }
 
 // boundSubrequirementsHold is `allTrue` over the values of a bound subrequirement: one violated
@@ -1895,14 +1900,16 @@ func (ctx *Context) expressionHolds(cond Condition, env conditionReading) (bool,
 // subrequirementHoldsAt is a subrequirement's RequirementCheck::result within its container's
 // check: `allTrue(assumptions()) implies allTrue(constraints())` over its group, true over no required one.
 func (ctx *Context) subrequirementHoldsAt(cond Condition, env conditionReading) (bool, error) {
-	return ctx.checkHoldsAt(cond.Group, nil, env, env.bindings)
+	return ctx.checkHoldsAt(cond.Group, nil, false, env, env.bindings)
 }
 
 // checkHoldsAt is a requirement check over two groups of conditions read in their own bindings: the
-// assumptions of both implying the required conditions of both. own is read in ownBindings.
-func (ctx *Context) checkHoldsAt(group, own []Condition, env conditionReading, ownBindings frame) (bool, error) {
+// assumptions of both implying the required conditions of both. own is read in ownBindings. A false
+// assumption ends the reading; whole reads every required condition after one that fails.
+func (ctx *Context) checkHoldsAt(group, own []Condition, whole bool, env conditionReading, ownBindings frame) (bool, error) {
 	bindings := env.bindings
 	env.requirement = true
+	verdict := true
 	for _, required := range []bool{false, true} {
 		for i, sub := range slices.Concat(group, own) {
 			if sub.Required != required {
@@ -1916,12 +1923,19 @@ func (ctx *Context) checkHoldsAt(group, own []Condition, env conditionReading, o
 			if err != nil {
 				return false, err
 			}
-			if !holds {
-				return !required, nil
+			if holds {
+				continue
 			}
+			if !required {
+				return true, nil
+			}
+			if !whole {
+				return false, nil
+			}
+			verdict = false
 		}
 	}
-	return true, nil
+	return verdict, nil
 }
 
 // boundSubrequirements is the requirement objects the binding of a bound subrequirement yields in its
@@ -1975,7 +1989,7 @@ func (ctx *Context) boundSubrequirementHolds(cond Condition, value *Instance, en
 		ownBindings = ctx.withSubjectNamesOf(typ, cond.Subrequirement, env.bindings)
 	}
 	env.self = value
-	return ctx.checkHoldsAt(cond.Group, own, env, ownBindings)
+	return ctx.checkHoldsAt(cond.Group, own, false, env, ownBindings)
 }
 
 // withSubjectNamesOf is bindings with the subject sub reads there bound also under the names typ,

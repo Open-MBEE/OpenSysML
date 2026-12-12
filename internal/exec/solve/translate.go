@@ -852,7 +852,8 @@ func (t *translator) condition(cond runtime.Condition) (*Term, error) {
 // requirement, as the evaluator reads it: its own check, its assumptions implying its
 // required conditions (SysML v2 §7.21.2), true over none without reading them. The
 // check reads the assumptions first and stops at the first condition that fails, so a
-// later one is evaluated only where those before it hold.
+// later one is evaluated only where those before it hold; a body `assert not` denies
+// reads every required condition once its assumptions hold.
 func (t *translator) requirementBody(cond runtime.Condition) (*Term, error) {
 	if !requiresAny(cond.Group) {
 		return negate(BoolTerm(true), cond.Negated), nil
@@ -870,7 +871,11 @@ func (t *translator) requirementBody(cond runtime.Condition) (*Term, error) {
 			if sub.Required != role {
 				continue
 			}
-			term, err := t.reached(conjunction(slices.Concat(assumed, required)), sub)
+			before := assumed
+			if !cond.Negated || cond.Subrequirement != nil {
+				before = slices.Concat(assumed, required)
+			}
+			term, err := t.reached(conjunction(before), sub)
 			if err != nil {
 				return nil, err
 			}
@@ -889,9 +894,9 @@ func (t *translator) requirementBody(cond runtime.Condition) (*Term, error) {
 }
 
 // constraintBody translates a body judged whole inside a constraint as the evaluator
-// reads it there: its conditions in turn until a required one fails, the required ones
-// its verdict. An assumption binds no result, yet is evaluated where it is reached, so
-// what it needs to be evaluated at all still guards the body.
+// reads it there: its conditions in turn until a required one fails, or to its end where
+// `assert not` denies it, the required ones its verdict. An assumption binds no result, yet
+// is evaluated where it is reached, so what it needs to be evaluated at all still guards the body.
 func (t *translator) constraintBody(cond runtime.Condition) (*Term, error) {
 	if cond.Negated {
 		t.branched++
@@ -899,7 +904,11 @@ func (t *translator) constraintBody(cond runtime.Condition) (*Term, error) {
 	}
 	var required []*Term
 	for _, sub := range cond.Group {
-		term, err := t.reached(conjunction(required), sub)
+		var before *Term
+		if !cond.Negated {
+			before = conjunction(required)
+		}
+		term, err := t.reached(before, sub)
 		if err != nil {
 			return nil, err
 		}

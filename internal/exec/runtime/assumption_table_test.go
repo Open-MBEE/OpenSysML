@@ -18,8 +18,12 @@ import (
 // nothing, and reading stops at the first error or the first required condition that fails.
 //
 // A body stating steps reads as the one without, and `assert not` is the complement of the
-// plain verdict, an error staying an error. A requirement reads the same verdict when the
-// required condition stands beside the asserted body rather than in it.
+// plain verdict (SysML v2 §8.4.16.3), an error staying an error. A requirement reads the same
+// verdict when the required condition stands beside the asserted body rather than in it.
+//
+// A denied body is read to its end rather than to its first required condition that fails, so
+// an error after one is the denial's verdict where the plain form is violated. No clause
+// orders the reading, so those rows (denied below) stay as they were before the complement.
 func TestAssertedBodyVerdictTable(t *testing.T) {
 	const holds, violated, erred = "holds", "violated", "error"
 	conditions := map[string]string{
@@ -31,33 +35,36 @@ func TestAssertedBodyVerdictTable(t *testing.T) {
 		"R errors": "10 / z > 2",
 		"R denied": "assert not constraint { assume constraint { z > 0 } 10 / z > 1 }",
 	}
+	type denial struct{ requirement, constraint string }
 	rows := []struct {
 		body                    []string
 		requirement, constraint string
+		denied                  *denial
 	}{
-		{[]string{"A false", "R true"}, holds, holds},
-		{[]string{"A false", "R false"}, holds, violated},
-		{[]string{"A false", "R errors"}, holds, erred},
-		{[]string{"A false"}, holds, holds},
-		{[]string{"A true", "R true"}, holds, holds},
-		{[]string{"A true", "R false"}, violated, violated},
-		{[]string{"A true", "R errors"}, erred, erred},
-		{[]string{"A true"}, holds, holds},
-		{[]string{"A errors", "R true"}, erred, erred},
-		{[]string{"A errors", "R false"}, erred, erred},
-		{[]string{"A errors", "R errors"}, erred, erred},
-		{[]string{"A errors"}, holds, erred},
-		{[]string{"R true"}, holds, holds},
-		{[]string{"R false"}, violated, violated},
-		{[]string{"R errors"}, erred, erred},
+		{[]string{"A false", "R true"}, holds, holds, nil},
+		{[]string{"A false", "R false"}, holds, violated, nil},
+		{[]string{"A false", "R errors"}, holds, erred, nil},
+		{[]string{"A false"}, holds, holds, nil},
+		{[]string{"A true", "R true"}, holds, holds, nil},
+		{[]string{"A true", "R false"}, violated, violated, nil},
+		{[]string{"A true", "R errors"}, erred, erred, nil},
+		{[]string{"A true"}, holds, holds, nil},
+		{[]string{"A errors", "R true"}, erred, erred, nil},
+		{[]string{"A errors", "R false"}, erred, erred, nil},
+		{[]string{"A errors", "R errors"}, erred, erred, nil},
+		{[]string{"A errors"}, holds, erred, nil},
+		{[]string{"R true"}, holds, holds, nil},
+		{[]string{"R false"}, violated, violated, nil},
+		{[]string{"R errors"}, erred, erred, nil},
 		// A required condition written before the assumption.
-		{[]string{"R false", "A errors"}, erred, violated},
-		{[]string{"R errors", "A false"}, holds, erred},
-		// Two required conditions: reading stops at the first that fails, so the error after
-		// it is not reached, and a denied body inside reads its own assumption the same way.
-		{[]string{"R false", "R errors"}, violated, violated},
-		{[]string{"A false", "R false", "R errors"}, holds, violated},
-		{[]string{"R denied"}, violated, erred},
+		{[]string{"R false", "A errors"}, erred, violated, &denial{erred, erred}},
+		{[]string{"R errors", "A false"}, holds, erred, nil},
+		// Two required conditions: the plain form stops at the first that fails, the denial
+		// reads the error after it; a false assumption still excuses a requirement's.
+		{[]string{"R false", "R errors"}, violated, violated, &denial{erred, erred}},
+		{[]string{"A false", "R false", "R errors"}, holds, violated, &denial{violated, erred}},
+		// A denial inside the body is one required condition, read as the complement it is.
+		{[]string{"R denied"}, violated, erred, nil},
 	}
 	complement := map[string]string{holds: violated, violated: holds, erred: erred}
 
@@ -97,17 +104,18 @@ func TestAssertedBodyVerdictTable(t *testing.T) {
 					asserted, form = asserted+steps+" ", form+", steps"
 				}
 				asserted += body + " }"
-				want := func(plain string) string {
-					if negated {
-						return complement[plain]
+				wantRequirement, wantConstraint := row.requirement, row.constraint
+				if negated {
+					wantRequirement, wantConstraint = complement[wantRequirement], complement[wantConstraint]
+					if row.denied != nil {
+						wantRequirement, wantConstraint = row.denied.requirement, row.denied.constraint
 					}
-					return plain
 				}
 				label := strings.Join(row.body, ", ") + " (" + form + ")"
 				r, c := fmt.Sprintf("R%d_%t_%t", i, stepped, negated), fmt.Sprintf("C%d_%t_%t", i, stepped, negated)
 				fmt.Fprintf(&model, "requirement def %s { %s require constraint { %s } }\n", r, attributes, asserted)
 				fmt.Fprintf(&model, "constraint def %s { %s %s }\n", c, attributes, asserted)
-				cells = append(cells, cell{r, "requirement: " + label, want(row.requirement)}, cell{c, "constraint: " + label, want(row.constraint)})
+				cells = append(cells, cell{r, "requirement: " + label, wantRequirement}, cell{c, "constraint: " + label, wantConstraint})
 			}
 		}
 	}

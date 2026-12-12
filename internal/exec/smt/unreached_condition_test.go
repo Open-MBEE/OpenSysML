@@ -9,8 +9,9 @@ import (
 // A property is defined where the interpreter evaluates every condition it reaches. A
 // constraint evaluates the assumptions of a body it denies
 // though they bind no result, so one that cannot be evaluated fails the run. A body judged
-// whole stops as its check does, denied or not: at its first required condition that fails,
-// and under a requirement at its first assumption that fails.
+// whole stops as its check does: at its first required condition that fails, and under a
+// requirement at its first assumption that fails. One `assert not` denies is read to its
+// end, so a division by zero after a required condition that fails still fails the run.
 func TestEnginePropertyIsDefinedWhereTheInterpreterReachesIt(t *testing.T) {
 	e := engine(t)
 	d := indexed(t, "unreached.sysml", `package test {
@@ -60,7 +61,7 @@ func TestEnginePropertyIsDefinedWhereTheInterpreterReachesIt(t *testing.T) {
 			t.Errorf("%s: answer %v/%v (%s), want holds/proved", name, result.Claim, result.Strength, result.Reason)
 		}
 	}
-	for name, claim := range map[string]analysis.Claim{"cNot": analysis.ClaimHolds, "rNot": analysis.ClaimHolds, "aNot": analysis.ClaimViolated} {
+	for name, claim := range map[string]analysis.Claim{"cNot": analysis.ClaimViolated, "rNot": analysis.ClaimViolated, "aNot": analysis.ClaimViolated} {
 		result := answer(t, e, d, d.holds(t, "test::Stopped", "test::Stopped::"+name), analysis.Budget{Depth: 3})
 		if result.Claim != claim {
 			t.Errorf("%s: answer %v/%v (%s), want %v", name, result.Claim, result.Strength, result.Reason, claim)
