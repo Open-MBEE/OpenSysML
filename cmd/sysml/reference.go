@@ -21,10 +21,10 @@ var referenceAsk referenceRun
 func init() {
 	referenceFeature.link(func(fs *flag.FlagSet) {
 		fs.BoolVar(&referenceAsk.releases, "reference-releases", false, "Name the SysML v2 / KerML release this build carries and whether another can be fetched, and exit; reads no model")
-		fs.StringVar(&referenceAsk.lookup, "reference-lookup", "", "Look up a metaclass, an enumeration, a metamodel property as Class::property or a standard library declaration by qualified name in a release, with its source, and exit; reads no model")
-		fs.StringVar(&referenceAsk.search, "reference-search", "", "Search a release's metamodel and standard library names for this text and exit; reads no model")
-		fs.StringVar(&referenceAsk.release, "reference-release", "", "Release -reference-lookup or -reference-search answers about, by its tag (2025-12); default the bundled one. Another is fetched and cached only with OPENSYSML_REFERENCE_REMOTE=1")
-		fs.IntVar(&referenceAsk.limit, "reference-limit", 0, "Most hits -reference-search writes; default 50, at most 500")
+		fs.StringVar(&referenceAsk.lookup, referenceLookupFlag, "", "Look up a metaclass, an enumeration, a metamodel property as Class::property or a standard library declaration by qualified name in a release, with its source, and exit; reads no model")
+		fs.StringVar(&referenceAsk.search, referenceSearchFlag, "", "Search a release's metamodel and standard library names for this text and exit; reads no model")
+		fs.StringVar(&referenceAsk.release, referenceReleaseFlag, "", "Release -reference-lookup or -reference-search answers about, by its tag (2025-12); default the bundled one. Another is fetched and cached only with OPENSYSML_REFERENCE_REMOTE=1")
+		fs.IntVar(&referenceAsk.limit, referenceLimitFlag, 0, "Most hits -reference-search writes; default 50, at most 500")
 		fs.StringVar(&referenceAsk.form, "reference-form", "", "Form a reference answer is written in: text (default) or json")
 	})
 }
@@ -65,18 +65,18 @@ type referenceRun struct {
 
 // requested reports whether the run asked a reference question.
 func (r referenceRun) requested() bool {
-	return r.releases || flagGiven("reference-lookup") || flagGiven("reference-search")
+	return r.releases || flagGiven(referenceLookupFlag) || flagGiven(referenceSearchFlag)
 }
 
 // modified reports whether a flag that only shapes a reference question was given.
 func (r referenceRun) modified() bool {
-	return flagGiven("reference-release") || flagGiven("reference-limit") || flagGiven("reference-form")
+	return flagGiven(referenceReleaseFlag) || flagGiven(referenceLimitFlag) || flagGiven("reference-form")
 }
 
 // validate rejects a combination of reference flags that asks nothing answerable.
 func (r referenceRun) validate(args []string) error {
 	asked := 0
-	for _, given := range []bool{r.releases, flagGiven("reference-lookup"), flagGiven("reference-search")} {
+	for _, given := range []bool{r.releases, flagGiven(referenceLookupFlag), flagGiven(referenceSearchFlag)} {
 		if given {
 			asked++
 		}
@@ -93,9 +93,9 @@ func (r referenceRun) validate(args []string) error {
 		return fmt.Errorf("a reference question reads no model: unexpected argument %q", args[0])
 	case r.form != "" && r.form != "text" && r.form != "json":
 		return fmt.Errorf("unknown -reference-form %q: text or json", r.form)
-	case r.releases && flagGiven("reference-release"):
+	case r.releases && flagGiven(referenceReleaseFlag):
 		return errors.New("-reference-release names the release of a -reference-lookup or -reference-search, not of -reference-releases")
-	case flagGiven("reference-limit") && !flagGiven("reference-search"):
+	case flagGiven(referenceLimitFlag) && !flagGiven(referenceSearchFlag):
 		return errors.New("-reference-limit bounds the hits of -reference-search")
 	case r.limit < 0:
 		return fmt.Errorf("-reference-limit %d is negative", r.limit)
@@ -160,7 +160,7 @@ func (r referenceRun) answer(ctx context.Context, refs *reference.Catalog) (inte
 	if err != nil {
 		return nil, err
 	}
-	if flagGiven("reference-lookup") {
+	if flagGiven(referenceLookupFlag) {
 		return set.Lookup(r.lookup)
 	}
 	return set.Search(r.search, r.limit)

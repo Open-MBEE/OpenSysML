@@ -19,6 +19,14 @@ const (
 	checkDepthFlag  = "check-depth"
 	checkStatesFlag = "check-states"
 	checkUnrollFlag = "check-unroll"
+
+	renderDocumentFlag   = "render-document"
+	referenceLookupFlag  = "reference-lookup"
+	referenceSearchFlag  = "reference-search"
+	referenceReleaseFlag = "reference-release"
+	referenceLimitFlag   = "reference-limit"
+
+	versionHelp = "Show the version and exit"
 )
 
 // doc describes the command for both the terminal help and the man page, so a
@@ -713,8 +721,8 @@ func registerFlags(fs *flag.FlagSet) {
 	const helpUsage = "Show the short help and exit; -help=<topic> shows the options and notes of one topic it lists, -help=all every one"
 	fs.Var(&helpAsked, "help", helpUsage)
 	fs.Var(&helpAsked, "h", helpUsage)
-	fs.BoolVar(&showVersion, "version", false, "Show the version and exit")
-	fs.BoolVar(&showVersion, "v", false, "Show the version and exit")
+	fs.BoolVar(&showVersion, "version", false, versionHelp)
+	fs.BoolVar(&showVersion, "v", false, versionHelp)
 	fs.BoolVar(&showMan, "man", false, "Write this command's manual page, in roff, to stdout and exit")
 
 	fs.Var(&evalExprs, "eval", "Evaluate this expression, against the model when one is loaded, and exit (repeatable)")
@@ -823,7 +831,7 @@ func registerFlags(fs *flag.FlagSet) {
 	fs.StringVar(&renderCompartments, "render-compartments", "", "How a tree rendering of -render, -render-all or a document diagram folds a node's owned members into compartment rows of its box: positioned (default) folds only the members without a Layout of a tree some Layout positions, most folds every owned usage that no Layout, nested definition or package keeps a node (the pilot's COMPMOST), ports folds the port usages with the ports nested under them (COMPTREE)")
 	fs.StringVar(&renderRoles, "render-roles", "", "How -render, -render-all or a document diagram draws the actors and subjects of cases: separate (default) draws each role of each case as a node of its own, as the notation does; shared draws the actors, and the subjects, that have the same name and type in several cases as one node associated with each of them")
 
-	fs.StringVar(&renderDoc, "render-document", "", "Compile this document definition, run its queries and write the rendered document")
+	fs.StringVar(&renderDoc, renderDocumentFlag, "", "Compile this document definition, run its queries and write the rendered document")
 	fs.StringVar(&listWhat, "list", "", "List the model's documents, views, diagrams (the graph-shaped views), pseudo-views or all of them, by the qualified names -render-document and -render read: documents, views, diagrams, pseudo-views or all")
 	fs.StringVar(&listKinds, "list-kind", "", "Comma-separated view kinds -list views, diagrams or all keeps, as state,action")
 	fs.StringVar(&listForm, "list-form", "", "Form -list writes: text (default), one aligned line per item, tsv or json")
@@ -873,10 +881,10 @@ func commonOptions() []usage.Brief {
 		{Name: "state", Text: "Run a state machine"},
 		{Name: "convert", Text: "Convert the model to another format"},
 		{Name: "render", Text: "Render a view"},
-		{Name: "render-document", Text: "Render a document"},
+		{Name: renderDocumentFlag, Text: "Render a document"},
 		{Name: "output", Text: "Write the result to a file, not stdout"},
 		{Name: "json", Text: "Report the checks as JSON"},
-		{Name: "version", Text: "Show the version and exit"},
+		{Name: "version", Text: versionHelp},
 	}
 }
 
@@ -928,10 +936,10 @@ func optionGroups() []usage.OptionGroup {
 		Topic: "reference",
 		Options: []usage.Option{
 			usage.Opt("reference-releases", ""),
-			usage.Opt("reference-lookup", nameArg),
-			usage.Opt("reference-search", "<text>"),
-			usage.Opt("reference-release", "<tag>"),
-			usage.Opt("reference-limit", "<n>"),
+			usage.Opt(referenceLookupFlag, nameArg),
+			usage.Opt(referenceSearchFlag, "<text>"),
+			usage.Opt(referenceReleaseFlag, "<tag>"),
+			usage.Opt(referenceLimitFlag, "<n>"),
 			usage.Opt("reference-form", "text|json"),
 		},
 	}, {
@@ -1084,7 +1092,7 @@ func optionGroups() []usage.OptionGroup {
 		Title: "Rendering documents",
 		Topic: "documents",
 		Options: []usage.Option{
-			usage.Opt("render-document", nameArg),
+			usage.Opt(renderDocumentFlag, nameArg),
 			usage.Opt("render-documents", "<dir>"),
 			usage.Opt("doc-form", formArg),
 			usage.Opt("diagram-form", formArg),

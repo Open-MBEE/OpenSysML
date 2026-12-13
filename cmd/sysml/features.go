@@ -92,7 +92,7 @@ var (
 	referenceFeature = &feature{
 		name: "reference",
 		flags: append(boolFlags("reference-releases"),
-			flags("reference-lookup", "reference-search", "reference-release", "reference-limit", "reference-form")...),
+			flags(referenceLookupFlag, referenceSearchFlag, referenceReleaseFlag, referenceLimitFlag, "reference-form")...),
 	}
 )
 

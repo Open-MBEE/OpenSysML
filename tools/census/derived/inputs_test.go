@@ -180,7 +180,7 @@ func TestPilotRecordsAreStatedPerRoot(t *testing.T) {
 		t.Error("a moved pilot cell of examples left its digest unmoved")
 	}
 	report.Roots[0].PilotElements++
-	if moved := header(report).Roots[0].PilotRecords; moved == after[0].PilotRecords {
+	if header(report).Roots[0].PilotRecords == after[0].PilotRecords {
 		t.Error("a moved pilot total of testdata left its digest unmoved")
 	}
 }
