@@ -158,3 +158,22 @@ package Use { private import Own::*; part u1 :> p1; part u2 :> p2; }
 		})
 	}
 }
+
+// A feature stating its featuring type (`featured by`) has a featuring type whatever
+// namespace owns it, so it is no model-level evaluable operand (KerML 8.3.4.8).
+func TestFilterRefusesAnOperandStatingItsFeaturingType(t *testing.T) {
+	for _, condition := range []string{"q @ Tag", "q @@ Tag"} {
+		t.Run(condition, func(t *testing.T) {
+			src := `package Model { metaclass Tag; feature p1 { @Tag; } }
+package Own { classifier T; feature q featured by T; public import Model::*; filter ` + condition + `; }
+`
+			var got []string
+			for _, d := range filterDiags(t, src) {
+				got = append(got, d.Message)
+			}
+			if want := []string{msgFilterNotEvaluable}; !slices.Equal(got, want) {
+				t.Errorf("diagnostics %q, want %q", got, want)
+			}
+		})
+	}
+}

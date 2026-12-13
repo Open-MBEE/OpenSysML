@@ -680,6 +680,11 @@ func (m *Model) referenceNotEvaluable(sym *symbols.Symbol) (string, bool) {
 	if !ok {
 		return "", false
 	}
+	for _, rel := range usage.Relationships {
+		if rel.Kind == ast.RelFeaturedBy {
+			return fmt.Sprintf("%s is featured by a type and is not model-level evaluable", m.fqnOf(sym)), true
+		}
+	}
 	if usage.Value == nil {
 		return "", false
 	}
