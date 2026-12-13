@@ -262,6 +262,10 @@ func declaredDirection(feature *symbols.Symbol) ast.FeatureDirection {
 	if feature.Recorded() {
 		return feature.Facts.Direction
 	}
+	if IsMessageEnd(feature) {
+		// A `from` or `to` event states no direction and is an `in` parameter (KerML 8.3.4.6.4).
+		return ast.DirIn
+	}
 	traits, _ := featureTraitsOf(feature)
 	return traits.Direction
 }
