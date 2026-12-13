@@ -94,7 +94,7 @@ func TestFlowPayloadSpecialization(t *testing.T) {
 			if decl.IsOrdered != strings.Contains(tt.decl, "ordered") {
 				t.Errorf("payload ordered = %t, want %t", decl.IsOrdered, !decl.IsOrdered)
 			}
-			if wantShort := strings.Contains(tt.decl, "<pl>"); (decl.Ident.ShortName == "pl") != wantShort {
+			if (decl.Ident.ShortName == "pl") != strings.Contains(tt.decl, "<pl>") {
 				t.Errorf("payload short name = %q", decl.Ident.ShortName)
 			}
 			if flow.FlowEnds.From == nil || flow.FlowEnds.To == nil {

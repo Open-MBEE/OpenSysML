@@ -5243,57 +5243,7 @@ func (p *Parser) parseFlowEnds(u *ast.Usage) {
 		// 2. Typed declaration: of name : Type, of name[1] : Type, of name : Type[1]
 		// Check for (name + colon) pattern to distinguish
 		if p.atPayloadDeclaration() {
-			// Typed declaration - parse as nested member
-			// Create a usage for the payload declaration
-			payloadStart := p.peek().Span.Offset
-			payloadUsage := &ast.Usage{
-				Kind: ast.UsageAttribute, // default to attribute
-			}
-			// `ordered` and `nonunique` belong to the multiplicity part, so they do not name the payload.
-			payloadUsage.Ident = p.parseIdentificationStopping("ordered", "nonunique")
-
-			// The multiplicity part comes before the specializations or among them, once, with its
-			// `ordered` and `nonunique` after it (SysML.xtext PayloadFeatureSpecializationPart).
-			if p.at(lexer.LBracket) {
-				payloadUsage.Multiplicity = p.parseMultiplicity()
-			}
-			p.parsePayloadFlags(payloadUsage)
-			reported := len(p.Diagnostics)
-			p.parsePayloadSpecializations(payloadUsage)
-			if payloadUsage.Multiplicity == nil && p.at(lexer.LBracket) {
-				payloadUsage.Multiplicity = p.parseMultiplicity()
-			}
-			p.parsePayloadFlags(payloadUsage)
-			p.parsePayloadSpecializations(payloadUsage)
-			p.parseUsageValue(payloadUsage)
-			if len(payloadUsage.Relationships) == 0 && len(p.Diagnostics) == reported {
-				if payloadUsage.Value == nil {
-					p.error(p.peek().Span, "expected what the payload is after its name: a typing (`of p : T`), a subsetting or redefinition (`of p :>> payload`) or a value (SysML.xtext Payload)")
-				} else if payloadUsage.Multiplicity != nil || payloadUsage.IsOrdered || payloadUsage.IsNonunique {
-					// The multiplicity part belongs to the specialization part, which a payload stating only a value has not.
-					p.error(payloadUsage.ValueOperatorSpan, "a payload states a multiplicity, `ordered` or `nonunique` with a specialization: write its typing, subsetting or redefinition (`of p [1] : T = v`) or leave them out (SysML.xtext Payload, PayloadFeatureSpecializationPart)")
-				}
-			}
-
-			// The declaration is a member like any other, so it carries its own
-			// span: the symbol built from it is what go-to-definition, hover and
-			// rename identify a payload by.
-			payloadUsage.NodeSpan = p.spanFrom(payloadStart)
-
-			// Store payload usage as member (nested in flow)
-			u.Members = append(u.Members, payloadUsage)
-			fe.PayloadDecl = payloadUsage
-			// The flow refers to a declared payload by its name; one declaring none (`of :>> payload`)
-			// is reached through PayloadDecl, the feature it redefines being named once, there.
-			if payloadUsage.Ident.HasName() {
-				qn := &ast.QualifiedName{
-					Parts: []ast.NameSegment{
-						{Text: payloadUsage.Ident.Name, Span: payloadUsage.Ident.NameSpan},
-					},
-				}
-				qn.NodeSpan = payloadUsage.Ident.NameSpan
-				fe.Payload = qn
-			}
+			p.parsePayloadDeclaration(u, fe)
 		} else if p.at(lexer.LBracket) {
 			// `of [1] Publish` — the multiplicity may precede the typing
 			// (SysML.xtext:1306).
@@ -5326,6 +5276,66 @@ func (p *Parser) parseFlowEnds(u *ast.Usage) {
 	if fe != nil {
 		fe.NodeSpan = p.spanFrom(start)
 		u.FlowEnds = fe
+	}
+}
+
+// parsePayloadDeclaration parses the typed payload declaration of a flow (`of name : Type`) as
+// a member nested in the flow u, which fe names.
+func (p *Parser) parsePayloadDeclaration(u *ast.Usage, fe *ast.FlowEnds) {
+	payloadStart := p.peek().Span.Offset
+	payloadUsage := &ast.Usage{
+		Kind: ast.UsageAttribute, // default to attribute
+	}
+	// `ordered` and `nonunique` belong to the multiplicity part, so they do not name the payload.
+	payloadUsage.Ident = p.parseIdentificationStopping("ordered", "nonunique")
+
+	// The multiplicity part comes before the specializations or among them, once, with its
+	// `ordered` and `nonunique` after it (SysML.xtext PayloadFeatureSpecializationPart).
+	if p.at(lexer.LBracket) {
+		payloadUsage.Multiplicity = p.parseMultiplicity()
+	}
+	p.parsePayloadFlags(payloadUsage)
+	reported := len(p.Diagnostics)
+	p.parsePayloadSpecializations(payloadUsage)
+	if payloadUsage.Multiplicity == nil && p.at(lexer.LBracket) {
+		payloadUsage.Multiplicity = p.parseMultiplicity()
+	}
+	p.parsePayloadFlags(payloadUsage)
+	p.parsePayloadSpecializations(payloadUsage)
+	p.parseUsageValue(payloadUsage)
+	if len(payloadUsage.Relationships) == 0 && len(p.Diagnostics) == reported {
+		p.checkPayloadStates(payloadUsage)
+	}
+
+	// The declaration is a member like any other, so it carries its own
+	// span: the symbol built from it is what go-to-definition, hover and
+	// rename identify a payload by.
+	payloadUsage.NodeSpan = p.spanFrom(payloadStart)
+
+	// Store payload usage as member (nested in flow)
+	u.Members = append(u.Members, payloadUsage)
+	fe.PayloadDecl = payloadUsage
+	// The flow refers to a declared payload by its name; one declaring none (`of :>> payload`)
+	// is reached through PayloadDecl, the feature it redefines being named once, there.
+	if payloadUsage.Ident.HasName() {
+		qn := &ast.QualifiedName{
+			Parts: []ast.NameSegment{
+				{Text: payloadUsage.Ident.Name, Span: payloadUsage.Ident.NameSpan},
+			},
+		}
+		qn.NodeSpan = payloadUsage.Ident.NameSpan
+		fe.Payload = qn
+	}
+}
+
+// checkPayloadStates reports a payload declaration that states no specialization: one stating
+// nothing, or a multiplicity part beside a value alone.
+func (p *Parser) checkPayloadStates(payloadUsage *ast.Usage) {
+	if payloadUsage.Value == nil {
+		p.error(p.peek().Span, "expected what the payload is after its name: a typing (`of p : T`), a subsetting or redefinition (`of p :>> payload`) or a value (SysML.xtext Payload)")
+	} else if payloadUsage.Multiplicity != nil || payloadUsage.IsOrdered || payloadUsage.IsNonunique {
+		// The multiplicity part belongs to the specialization part, which a payload stating only a value has not.
+		p.error(payloadUsage.ValueOperatorSpan, "a payload states a multiplicity, `ordered` or `nonunique` with a specialization: write its typing, subsetting or redefinition (`of p [1] : T = v`) or leave them out (SysML.xtext Payload, PayloadFeatureSpecializationPart)")
 	}
 }
 

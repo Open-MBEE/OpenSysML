@@ -202,7 +202,7 @@ func TestSetOnDiskAllStopsOnceItsContextEnds(t *testing.T) {
 	cancel()
 
 	ws.SetOnDiskAll(ctx, []Input{{Name: "a.sysml", Content: []byte("package A { part def X; }")}})
-	if doc := ws.Document("a.sysml"); doc != nil {
+	if ws.Document("a.sysml") != nil {
 		t.Errorf("a.sysml was indexed by a batch whose context had ended")
 	}
 	if _, ok := ws.OnDisk("a.sysml"); ok {
@@ -274,7 +274,7 @@ func TestCommitBatchStopsWhereItsContextEnds(t *testing.T) {
 	if diags := ws.Diagnostics("b.sysml"); len(diags) != 0 {
 		t.Errorf("b.sysml reports %v, want A::X resolved from the documents installed", messagesOf(diags))
 	}
-	if doc := ws.Document("c.sysml"); doc != nil {
+	if ws.Document("c.sysml") != nil {
 		t.Error("c.sysml was installed after the batch's context ended")
 	}
 	if syms := ws.LookupQualified("C::Y"); len(syms) != 0 {

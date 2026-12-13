@@ -110,23 +110,77 @@ func (s *Set) Search(query string, limit int) (Results, error) {
 	if limit > MaxSearchLimit {
 		limit = MaxSearchLimit
 	}
-	type ranked struct {
-		hit  Hit
-		rank int
-	}
-	var found []ranked
-	qualified := strings.Contains(query, "::")
-	add := func(hit Hit, names ...string) {
-		rank := noMatch
-		for _, name := range names {
-			rank = min(rank, matchRank(name, query))
-		}
-		if rank < noMatch {
-			found = append(found, ranked{hit, rank})
+	found := searchHits{query: query, qualified: strings.Contains(query, "::")}
+	s.searchMetamodel(&found)
+	res := Results{Release: s.release, Hits: []Hit{}}
+	d, err := s.load()
+	if err != nil {
+		res.Unread = []string{err.Error()}
+	} else {
+		res.Unread = d.unread
+		for _, decl := range d.all {
+			found.addDeclaration(decl)
 		}
 	}
+	sort.SliceStable(found.ranked, func(i, j int) bool {
+		if found.ranked[i].rank != found.ranked[j].rank {
+			return found.ranked[i].rank < found.ranked[j].rank
+		}
+		return found.ranked[i].hit.QualifiedName < found.ranked[j].hit.QualifiedName
+	})
+	res.Total = len(found.ranked)
+	for _, f := range found.ranked[:min(limit, len(found.ranked))] {
+		res.Hits = append(res.Hits, f.hit)
+	}
+	return res, nil
+}
+
+// rankedHit is a hit and how well its name matches the query.
+type rankedHit struct {
+	hit  Hit
+	rank int
+}
+
+// searchHits gathers the hits whose names match a lower-cased query, which matches qualified
+// names where it is qualified.
+type searchHits struct {
+	query     string
+	qualified bool
+	ranked    []rankedHit
+}
+
+// add keeps hit where one of names matches the query, ranked by the best match.
+func (f *searchHits) add(hit Hit, names ...string) {
+	rank := noMatch
+	for _, name := range names {
+		rank = min(rank, matchRank(name, f.query))
+	}
+	if rank < noMatch {
+		f.ranked = append(f.ranked, rankedHit{hit, rank})
+	}
+}
+
+// addDeclaration keeps a library declaration matching by its name or short name.
+func (f *searchHits) addDeclaration(decl Declaration) {
+	segments := symbols.SegmentsOf(decl.QualifiedName)
+	names := []string{segments[len(segments)-1]}
+	if f.qualified {
+		names[0] = decl.QualifiedName
+	}
+	if decl.ShortName != "" {
+		short := decl.ShortName
+		if f.qualified {
+			short = source.QualifiedNameOf(append(segments[:len(segments)-1:len(segments)-1], short))
+		}
+		names = append(names, short)
+	}
+	f.add(Hit{Kind: "declaration", QualifiedName: decl.QualifiedName, DeclarationKind: decl.Kind, Source: decl.Source}, names...)
+}
+
+// searchMetamodel keeps the metaclasses and enumerations matching the query.
+func (s *Set) searchMetamodel(found *searchHits) {
 	var held reflective
-	if qualified {
+	if found.qualified {
 		held = s.reflective()
 	}
 	for _, name := range s.names {
@@ -135,47 +189,11 @@ func (s *Set) Search(query string, limit int) (Results, error) {
 			kind = "enumeration"
 		}
 		names := []string{name}
-		if qualified {
+		if found.qualified {
 			names = held.names(name)
 		}
-		add(Hit{Kind: kind, QualifiedName: name, Source: s.metamodelSource()}, names...)
+		found.add(Hit{Kind: kind, QualifiedName: name, Source: s.metamodelSource()}, names...)
 	}
-	res := Results{Release: s.release, Hits: []Hit{}}
-	d, err := s.load()
-	if err != nil {
-		res.Unread = []string{err.Error()}
-	} else {
-		res.Unread = d.unread
-		for _, decl := range d.all {
-			segments := symbols.SegmentsOf(decl.QualifiedName)
-			names := []string{segments[len(segments)-1]}
-			if qualified {
-				names[0] = decl.QualifiedName
-			}
-			if decl.ShortName != "" {
-				short := decl.ShortName
-				if qualified {
-					short = source.QualifiedNameOf(append(segments[:len(segments)-1:len(segments)-1], short))
-				}
-				names = append(names, short)
-			}
-			add(Hit{Kind: "declaration", QualifiedName: decl.QualifiedName, DeclarationKind: decl.Kind, Source: decl.Source}, names...)
-		}
-	}
-	sort.SliceStable(found, func(i, j int) bool {
-		if found[i].rank != found[j].rank {
-			return found[i].rank < found[j].rank
-		}
-		return found[i].hit.QualifiedName < found[j].hit.QualifiedName
-	})
-	res.Total = len(found)
-	for _, f := range found {
-		if len(res.Hits) == limit {
-			break
-		}
-		res.Hits = append(res.Hits, f.hit)
-	}
-	return res, nil
 }
 
 const noMatch = 3

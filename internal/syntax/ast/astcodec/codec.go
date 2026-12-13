@@ -236,9 +236,9 @@ func NewDecoder(r *pack.Reader) *Decoder {
 	return &Decoder{r: r, head: r}
 }
 
-// LimitNodes refuses a node table holding more than max nodes. Zero leaves the
+// LimitNodes refuses a node table holding more than limit nodes. Zero leaves the
 // decoder unbounded, for callers that trust the stream's source.
-func (d *Decoder) LimitNodes(max int) { d.maxNodes = max }
+func (d *Decoder) LimitNodes(limit int) { d.maxNodes = limit }
 
 // Decode reads the node table Encode wrote: Allocate then Fill. Errors are
 // left on the reader for the caller to check.

@@ -139,63 +139,79 @@ func (c *strictRedefinitionChecker) inaccessible(sym *symbols.Symbol, rel *ast.R
 // contextTypes lists the declaring type's members and, for a portion, its occurrence's.
 // Only snapshot and timeslice owners contribute an enclosing occurrence's declared type.
 func (c *strictRedefinitionChecker) contextTypes(owner, sym *symbols.Symbol) ([]*symbols.Symbol, *symbols.Symbol) {
-	var types []*symbols.Symbol
-	var named *symbols.Symbol
-	seen := map[*symbols.Symbol]bool{}
-	add := func(owner *symbols.Symbol) {
-		if owner == nil || owner.Kind == symbols.SymbolPackage || owner.Kind == symbols.SymbolNamespace {
-			return
-		}
-		declared := c.model.DeclaredTypes(owner)
-		fromTyping := len(declared) > 0
-		if !fromTyping {
-			declared = []*symbols.Symbol{owner}
-		}
-		for _, typ := range declared {
-			if typ == nil || seen[typ] {
-				continue
-			}
-			seen[typ] = true
-			types = append(types, typ)
-			if fromTyping && named == nil {
-				named = typ
-			}
-		}
-		for _, ft := range c.model.FeaturingTypes(owner) {
-			if ft != nil && !seen[ft] {
-				seen[ft] = true
-				types = append(types, ft)
-			}
-		}
-		// A `featured by` clause can name a nested member whose symbol is still
-		// being resolved; match it by name so its own view joins the context.
-		for _, rel := range semantics.RelationshipsOf(owner) {
-			if rel == nil || rel.Kind != ast.RelFeaturedBy || rel.Target == nil {
-				continue
-			}
-			written, _ := ast.TargetName(rel.Target)
-			if sym != nil && written != "" && (written == sym.Name || written == sym.ShortName) && !seen[sym] {
-				seen[sym] = true
-				types = append(types, sym)
-			}
-		}
-		// A typed usage that redefines or subsets a usage inherits that usage's
-		// members, so its own declaring view joins the declared type's.
-		if redefinesOrSubsets(owner) && !seen[owner] {
-			seen[owner] = true
-			types = append(types, owner)
-		}
-	}
-	add(owner)
+	set := &contextTypeSet{seen: map[*symbols.Symbol]bool{}}
+	c.addContext(set, owner, sym)
 	for portionUsage(owner) {
 		parent := owner.OwnerScope
 		if parent == nil {
 			break
 		}
 		owner = parent.Owner()
-		add(owner)
+		c.addContext(set, owner, sym)
 	}
-	return types, named
+	return set.types, set.named
+}
+
+// contextTypeSet collects contextTypes' result: each type once, in the order found.
+type contextTypeSet struct {
+	types []*symbols.Symbol
+	named *symbols.Symbol
+	seen  map[*symbols.Symbol]bool
+}
+
+// add appends typ unless it is nil or already there, and reports whether it did.
+func (s *contextTypeSet) add(typ *symbols.Symbol) bool {
+	if typ == nil || s.seen[typ] {
+		return false
+	}
+	s.seen[typ] = true
+	s.types = append(s.types, typ)
+	return true
+}
+
+// addContext adds the types whose members owner's body reads, for the declaration sym in it.
+func (c *strictRedefinitionChecker) addContext(set *contextTypeSet, owner, sym *symbols.Symbol) {
+	if owner == nil || owner.Kind == symbols.SymbolPackage || owner.Kind == symbols.SymbolNamespace {
+		return
+	}
+	declared := c.model.DeclaredTypes(owner)
+	fromTyping := len(declared) > 0
+	if !fromTyping {
+		declared = []*symbols.Symbol{owner}
+	}
+	for _, typ := range declared {
+		if set.add(typ) && fromTyping && set.named == nil {
+			set.named = typ
+		}
+	}
+	for _, ft := range c.model.FeaturingTypes(owner) {
+		set.add(ft)
+	}
+	if featuredByNamed(owner, sym) {
+		set.add(sym)
+	}
+	// A typed usage that redefines or subsets a usage inherits that usage's
+	// members, so its own declaring view joins the declared type's.
+	if redefinesOrSubsets(owner) {
+		set.add(owner)
+	}
+}
+
+// featuredByNamed reports whether a `featured by` clause of owner names sym. The clause can name
+// a nested member whose symbol is still being resolved, so it is matched by name.
+func featuredByNamed(owner, sym *symbols.Symbol) bool {
+	if sym == nil {
+		return false
+	}
+	for _, rel := range semantics.RelationshipsOf(owner) {
+		if rel == nil || rel.Kind != ast.RelFeaturedBy || rel.Target == nil {
+			continue
+		}
+		if written, _ := ast.TargetName(rel.Target); written != "" && (written == sym.Name || written == sym.ShortName) {
+			return true
+		}
+	}
+	return false
 }
 
 // declaringScopeProvides reports whether the clause's target is a name the
@@ -225,45 +241,56 @@ func (c *strictRedefinitionChecker) declaringScopeProvides(sym, owner *symbols.S
 		}
 		return target.OwnerScope.Owner() != nil && target.OwnerScope.Owner().Kind == symbols.SymbolPackage
 	}
-	if variantUsage(owner) {
-		if c.namespaceProvides(owner.OwnerScope, target, member, qualified) {
-			return true
-		}
-	}
-	if !portionUsage(owner) && (len(c.model.DeclaredTypes(owner)) == 0 || redefinesOrSubsets(owner)) {
-		// A usage with no declared typing reads names from its enclosing
-		// namespace; one that redefines or subsets stands in for the original.
-		if c.namespaceProvides(owner.OwnerScope, target, member, qualified) {
-			return true
-		}
+	return c.usageScopeProvides(sym, owner, target, member, qualified)
+}
+
+// usageScopeProvides is declaringScopeProvides for a declaration in the body of the usage owner.
+func (c *strictRedefinitionChecker) usageScopeProvides(sym, owner, target *symbols.Symbol, member string, qualified bool) bool {
+	// A variant reads its enclosing namespace's names. So does a usage with no declared
+	// typing, and one that redefines or subsets, which stands in for the original.
+	fromNamespace := variantUsage(owner) ||
+		!portionUsage(owner) && (len(c.model.DeclaredTypes(owner)) == 0 || redefinesOrSubsets(owner))
+	if fromNamespace && c.namespaceProvides(owner.OwnerScope, target, member, qualified) {
+		return true
 	}
 	if !redefinesOrSubsets(owner) {
 		// A plain typed usage may name a feature of its enclosing namespace.
 		// A portion reads names from the occurrence it portions, not that namespace.
-		if !portionUsage(owner) {
-			for s := owner.OwnerScope; s != nil; s = s.Parent() {
-				if s == target.OwnerScope && isNamespace(s.Owner()) {
-					return true
-				}
-			}
-		}
-		return false
+		return !portionUsage(owner) && enclosedByNamespace(owner, target.OwnerScope)
 	}
 	// A usage that redefines or subsets stands in for the original feature,
 	// so the names of the types that enclose it are in its declaration's scope.
 	for enc := owner.OwnerScope.Owner(); enc != nil; {
-		if c.resolvesIn([]*symbols.Symbol{enc}, sym, member) {
+		if c.resolvesInTyped(enc, sym, member) {
 			return true
-		}
-		for _, typ := range c.model.DeclaredTypes(enc) {
-			if c.resolvesIn([]*symbols.Symbol{typ}, sym, member) {
-				return true
-			}
 		}
 		if enc.OwnerScope == nil {
 			break
 		}
 		enc = enc.OwnerScope.Owner()
+	}
+	return false
+}
+
+// enclosedByNamespace reports whether scope is a package's or namespace's enclosing owner.
+func enclosedByNamespace(owner *symbols.Symbol, scope *symbols.Scope) bool {
+	for s := owner.OwnerScope; s != nil; s = s.Parent() {
+		if s == scope && isNamespace(s.Owner()) {
+			return true
+		}
+	}
+	return false
+}
+
+// resolvesInTyped reports whether member resolves in enc or in one of its declared types.
+func (c *strictRedefinitionChecker) resolvesInTyped(enc, sym *symbols.Symbol, member string) bool {
+	if c.resolvesIn([]*symbols.Symbol{enc}, sym, member) {
+		return true
+	}
+	for _, typ := range c.model.DeclaredTypes(enc) {
+		if c.resolvesIn([]*symbols.Symbol{typ}, sym, member) {
+			return true
+		}
 	}
 	return false
 }

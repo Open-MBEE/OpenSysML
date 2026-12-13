@@ -56,10 +56,10 @@ type ParseRecord struct {
 // payloadDigest hashes every field but Digest itself. A copy is hashed so a
 // store leaves its caller's record untouched.
 func (r *ParseRecord) payloadDigest() [sha256.Size]byte {
-	copy := *r
-	copy.Digest = [sha256.Size]byte{}
+	clone := *r
+	clone.Digest = [sha256.Size]byte{}
 	var buf bytes.Buffer
-	if err := gob.NewEncoder(&buf).Encode(&copy); err != nil {
+	if err := gob.NewEncoder(&buf).Encode(&clone); err != nil {
 		return [sha256.Size]byte{}
 	}
 	return sha256.Sum256(buf.Bytes())

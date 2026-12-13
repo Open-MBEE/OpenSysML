@@ -80,55 +80,10 @@ func (tc *typeChecker) walk(scope *symbols.Scope, members []ast.Node) {
 			})
 			tc.expr.checkBoundOperators(scope, d.Multiplicity)
 			tc.expr.checkRelationshipBounds(scope, d.Relationships)
-			if child := childScopeOf(scope, d); child != nil {
-				tc.walk(child, d.Members)
-			}
+			tc.walkBody(scope, d, d.Members)
 		case *ast.Usage:
-			tc.checkRelationships(scope, d.Relationships, declKind{
-				lang:         tc.lang,
-				useKind:      d.Kind,
-				direction:    d.Direction,
-				isReference:  d.IsReference,
-				isEnd:        d.IsEnd,
-				isPayload:    tc.flowPayloads[d],
-				isIndividual: d.IsIndividual,
-				portion:      d.Portion,
-				keyword:      d.Keyword,
-				hasType:      hasTypingRelationship(d.Relationships),
-				span:         d.Span(),
-				sym:          scope.MemberDeclaring(d),
-			})
-			tc.expr.checkUsageBounds(scope, d)
-			switch target := tc.metadataTargets[d]; {
-			case target != nil:
-				tc.checkOneType(scope, usageDecl(d))
-				tc.checkMetadataBinding(scope, d, target)
-			case tc.sendPayloads[d]:
-				tc.checkOneType(scope, usageDecl(d))
-			default:
-				tc.checkFeatureDecl(scope, usageDecl(d))
-			}
-			if cross := d.CrossFeature; cross != nil {
-				// A cross feature is a reference usage of its own (SysML.xtext
-				// OwnedCrossFeatureMember), typed by any definition.
-				tc.checkRelationships(scope, cross.Relationships, declKind{
-					lang:        tc.lang,
-					useKind:     ast.UsageAttribute,
-					isReference: true,
-					hasType:     hasTypingRelationship(cross.Relationships),
-					span:        cross.Span(),
-				})
-			}
-			tc.markMetadataUsageBody(scope, d)
-			if d.FlowEnds != nil && d.FlowEnds.PayloadDecl != nil {
-				if tc.flowPayloads == nil {
-					tc.flowPayloads = map[*ast.Usage]bool{}
-				}
-				tc.flowPayloads[d.FlowEnds.PayloadDecl] = true
-			}
-			if child := childScopeOf(scope, d); child != nil {
-				tc.walk(child, d.Members)
-			}
+			tc.checkUsage(scope, d)
+			tc.walkBody(scope, d, d.Members)
 		case *ast.AssumeMember, *ast.RequireMember:
 			tc.checkOwnedConstraint(scope, d)
 			tc.checkBehaviorMember(scope, d)
@@ -136,25 +91,70 @@ func (tc *typeChecker) walk(scope *symbols.Scope, members []ast.Node) {
 			tc.checkPrefixMetadata(scope, d)
 		case *ast.MultiplicityDecl:
 			tc.expr.checkBoundOperators(scope, d.Range)
-			if child := childScopeOf(scope, d); child != nil {
-				tc.walk(child, d.Members)
-			}
+			tc.walkBody(scope, d, d.Members)
 		case *ast.RelationshipMember:
 			tc.checkRelationshipMember(scope, d)
-			if child := childScopeOf(scope, d); child != nil {
-				tc.walk(child, d.Members)
-			}
+			tc.walkBody(scope, d, d.Members)
 		case *ast.Package:
-			if child := childScopeOf(scope, d); child != nil {
-				tc.walk(child, d.Members)
-			}
+			tc.walkBody(scope, d, d.Members)
 		case *ast.Namespace:
-			if child := childScopeOf(scope, d); child != nil {
-				tc.walk(child, d.Members)
-			}
+			tc.walkBody(scope, d, d.Members)
 		default:
 			tc.checkBehaviorMember(scope, d)
 		}
+	}
+}
+
+// walkBody walks the members of decl in the scope its body opens, if it opens one.
+func (tc *typeChecker) walkBody(scope *symbols.Scope, decl ast.Node, members []ast.Node) {
+	if child := childScopeOf(scope, decl); child != nil {
+		tc.walk(child, members)
+	}
+}
+
+// checkUsage checks what a usage declares itself: its relationships, bounds, type and value.
+func (tc *typeChecker) checkUsage(scope *symbols.Scope, d *ast.Usage) {
+	tc.checkRelationships(scope, d.Relationships, declKind{
+		lang:         tc.lang,
+		useKind:      d.Kind,
+		direction:    d.Direction,
+		isReference:  d.IsReference,
+		isEnd:        d.IsEnd,
+		isPayload:    tc.flowPayloads[d],
+		isIndividual: d.IsIndividual,
+		portion:      d.Portion,
+		keyword:      d.Keyword,
+		hasType:      hasTypingRelationship(d.Relationships),
+		span:         d.Span(),
+		sym:          scope.MemberDeclaring(d),
+	})
+	tc.expr.checkUsageBounds(scope, d)
+	switch target := tc.metadataTargets[d]; {
+	case target != nil:
+		tc.checkOneType(scope, usageDecl(d))
+		tc.checkMetadataBinding(scope, d, target)
+	case tc.sendPayloads[d]:
+		tc.checkOneType(scope, usageDecl(d))
+	default:
+		tc.checkFeatureDecl(scope, usageDecl(d))
+	}
+	if cross := d.CrossFeature; cross != nil {
+		// A cross feature is a reference usage of its own (SysML.xtext
+		// OwnedCrossFeatureMember), typed by any definition.
+		tc.checkRelationships(scope, cross.Relationships, declKind{
+			lang:        tc.lang,
+			useKind:     ast.UsageAttribute,
+			isReference: true,
+			hasType:     hasTypingRelationship(cross.Relationships),
+			span:        cross.Span(),
+		})
+	}
+	tc.markMetadataUsageBody(scope, d)
+	if d.FlowEnds != nil && d.FlowEnds.PayloadDecl != nil {
+		if tc.flowPayloads == nil {
+			tc.flowPayloads = map[*ast.Usage]bool{}
+		}
+		tc.flowPayloads[d.FlowEnds.PayloadDecl] = true
 	}
 }
 

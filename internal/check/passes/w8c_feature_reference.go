@@ -518,23 +518,7 @@ func (c *featureReferenceChecker) walkExpr(site refSite, scope *symbols.Scope, n
 		c.walkExpr(site, scope, e.Operand)
 		c.walkExpr(site, scope, e.Index)
 	case *ast.InvocationExpr:
-		column := c.isDocumentQueryColumn(scope, e)
-		for i, arg := range e.Args {
-			if column && i == 1 {
-				continue
-			}
-			argSite := site
-			argSite.invocationArgumentValue = true
-			c.walkExpr(argSite, scope, arg)
-		}
-		for _, arg := range e.NamedArgs {
-			if column && namedArgumentIs(arg.Name, "expression") {
-				continue
-			}
-			argSite := site
-			argSite.invocationArgumentValue = true
-			c.walkExpr(argSite, scope, arg.Value)
-		}
+		c.walkInvocation(site, scope, e)
 	case *ast.ConstructorExpr:
 		// The arguments are features of the result redefining the type's; one
 		// binding a feature bound with `=` overrides it (validateFeatureValueOverriding).
@@ -556,21 +540,45 @@ func (c *featureReferenceChecker) walkExpr(site refSite, scope *symbols.Scope, n
 		c.walkExpr(site, scope, e.Operand)
 		c.walkExpr(site, scope, e.Body)
 	case *ast.BodyExpr:
-		body := enclosingBodyExprScope(scope, e)
-		// What a body names is its own expression's referent, not the argument the body stands as.
-		site.invocationArgumentValue = false
-		for i := range e.Params {
-			c.walkExpr(site, body, e.Params[i].Value)
-			// A parameter's own body is featured by the parameter, and reaches what the body does.
-			inner, paramSite := symbols.BodyParamScope(body, &e.Params[i]), site
-			if inner != body && inner.Owner() != nil {
-				paramSite = refSite{sym: inner.Owner(), inBody: true, enclosing: &site}
-			}
-			c.walkBodyDeclarations(paramSite, inner, e.Params[i].Members)
-		}
-		c.walkBodyDeclarations(site, body, e.Members)
-		c.walkExpr(site, body, e.Result)
+		c.walkBodyExpr(site, scope, e)
 	}
+}
+
+// walkInvocation visits an invocation's arguments, each as a value given to a parameter; the
+// expression a document query column takes is not one.
+func (c *featureReferenceChecker) walkInvocation(site refSite, scope *symbols.Scope, e *ast.InvocationExpr) {
+	column := c.isDocumentQueryColumn(scope, e)
+	site.invocationArgumentValue = true
+	for i, arg := range e.Args {
+		if column && i == 1 {
+			continue
+		}
+		c.walkExpr(site, scope, arg)
+	}
+	for _, arg := range e.NamedArgs {
+		if column && namedArgumentIs(arg.Name, "expression") {
+			continue
+		}
+		c.walkExpr(site, scope, arg.Value)
+	}
+}
+
+// walkBodyExpr visits a body expression's parameters, declarations and result in the body's scope.
+func (c *featureReferenceChecker) walkBodyExpr(site refSite, scope *symbols.Scope, e *ast.BodyExpr) {
+	body := enclosingBodyExprScope(scope, e)
+	// What a body names is its own expression's referent, not the argument the body stands as.
+	site.invocationArgumentValue = false
+	for i := range e.Params {
+		c.walkExpr(site, body, e.Params[i].Value)
+		// A parameter's own body is featured by the parameter, and reaches what the body does.
+		inner, paramSite := symbols.BodyParamScope(body, &e.Params[i]), site
+		if inner != body && inner.Owner() != nil {
+			paramSite = refSite{sym: inner.Owner(), inBody: true, enclosing: &site}
+		}
+		c.walkBodyDeclarations(paramSite, inner, e.Params[i].Members)
+	}
+	c.walkBodyDeclarations(site, body, e.Members)
+	c.walkExpr(site, body, e.Result)
 }
 
 // enclosingBodyExprScope is the scope of a body written in scope: a declaration's value is walked

@@ -962,52 +962,89 @@ func (w *Workspace) ImportedInto(scope *symbols.Scope) []*symbols.Symbol {
 	return out
 }
 
-// SpecializableBy keeps of features, each visible from scope, those declaring (nil when it declares
-// no name) may subset or, redefining, redefine in owner with no error; what is no feature is kept.
-// Chained, the features end a feature chain, by which a subsetting reaches what declaring does not access itself;
-// the target declaring writes at the offset at is the one being replaced.
-func (w *Workspace) SpecializableBy(scope *symbols.Scope, owner, declaring *symbols.Symbol, redefining, chained, qualified bool, at int, features []*symbols.Symbol) []*symbols.Symbol {
-	if scope == nil {
+// SpecializationSite is where a usage writes the target of a subsetting or redefinition.
+type SpecializationSite struct {
+	// Scope is the scope the target is written in, and Owner the type the usage is declared in.
+	Scope *symbols.Scope
+	Owner *symbols.Symbol
+	// Declaring is the usage writing the target, nil when it declares no name.
+	Declaring *symbols.Symbol
+	// Redefining has the usage redefine the target rather than subset it.
+	Redefining bool
+	// Chained has the target end a feature chain, by which a subsetting reaches what Declaring
+	// does not access itself.
+	Chained bool
+	// Qualified has the target follow a qualifier.
+	Qualified bool
+	// At is the offset of the target Declaring writes, the one being replaced.
+	At int
+}
+
+// SpecializableBy keeps of features, each visible from the site's scope, those its usage may subset
+// or, redefining, redefine in its owner with no error; what is no feature is kept.
+func (w *Workspace) SpecializableBy(site SpecializationSite, features []*symbols.Symbol) []*symbols.Symbol {
+	if site.Scope == nil {
 		return features
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	var out []*symbols.Symbol
-	w.queryLocked(symbols.DocNameOf(scope), func(resolver *resolve.Resolver, sem *semantics.Model) {
-		targets := passes.NewUsageTargets(sem, w.index, resolver, declaring, at)
+	w.queryLocked(symbols.DocNameOf(site.Scope), func(resolver *resolve.Resolver, sem *semantics.Model) {
+		targets := passes.NewUsageTargets(sem, w.index, resolver, site.Declaring, site.At)
 		for _, named := range features {
-			// An alias is judged as the element it names.
-			feature := named
-			if target, ok := resolver.ResolveAliasTarget(named); ok && target != named {
-				feature = target
-				if !target.IsFeature() && target.Kind != symbols.SymbolPackage && target.Kind != symbols.SymbolNamespace {
-					continue
-				}
+			if site.takes(resolver, sem, targets, named) {
+				out = append(out, named)
 			}
-			// A redefinition names a member of its owner's supertypes, which no chain from the owner's own feature reaches.
-			if feature.IsFeature() && chained && redefining {
-				continue
-			}
-			// A feature the usage cannot access, or a constant one a varying usage names, is refused (KerML 8.3.3.3.9, 8.3.3.3.10).
-			if feature.IsFeature() && declaring != nil && feature != declaring &&
-				(!chained && !sem.CanAccess(declaring, feature) || !sem.KeepsConstancyNaming(declaring, feature, targets.Unwritten())) {
-				continue
-			}
-			if feature.IsFeature() && (!targets.Takes(feature, redefining) || redefining &&
-				(!sem.RestatesDirection(owner, declaring, feature) || passes.EndRedefinedByNone(sem, owner, declaring, feature) ||
-					declaring != nil && (sem.OwningType(feature) == sem.OwningType(declaring) ||
-						!sem.RedefinitionFeaturingTypesDiffer(declaring, feature)))) {
-				continue
-			}
-			// Strict conformance has a redefinition name a member of its declaring type.
-			if feature.IsFeature() && redefining && !chained &&
-				passes.RedefinitionResolvesToNothing(sem, resolver, redefinitionOwner(sem, owner, declaring), declaring, feature, named.Name, qualified) {
-				continue
-			}
-			out = append(out, named)
 		}
 	})
 	return out
+}
+
+// takes reports whether the site's usage may name named as its target with no error.
+func (site SpecializationSite) takes(resolver *resolve.Resolver, sem *semantics.Model, targets *passes.UsageTargets, named *symbols.Symbol) bool {
+	// An alias is judged as the element it names.
+	feature := named
+	if target, ok := resolver.ResolveAliasTarget(named); ok && target != named {
+		feature = target
+		if !target.IsFeature() && target.Kind != symbols.SymbolPackage && target.Kind != symbols.SymbolNamespace {
+			return false
+		}
+	}
+	if !feature.IsFeature() {
+		return true
+	}
+	return site.takesFeature(resolver, sem, targets, feature, named.Name)
+}
+
+// takesFeature is takes for a feature, written by name.
+func (site SpecializationSite) takesFeature(resolver *resolve.Resolver, sem *semantics.Model, targets *passes.UsageTargets, feature *symbols.Symbol, name string) bool {
+	owner, declaring, redefining, chained := site.Owner, site.Declaring, site.Redefining, site.Chained
+	// A redefinition names a member of its owner's supertypes, which no chain from the owner's own feature reaches.
+	if chained && redefining {
+		return false
+	}
+	// A feature the usage cannot access, or a constant one a varying usage names, is refused (KerML 8.3.3.3.9, 8.3.3.3.10).
+	if declaring != nil && feature != declaring &&
+		(!chained && !sem.CanAccess(declaring, feature) || !sem.KeepsConstancyNaming(declaring, feature, targets.Unwritten())) {
+		return false
+	}
+	if !targets.Takes(feature, redefining) || redefining && !site.redefines(sem, feature) {
+		return false
+	}
+	// Strict conformance has a redefinition name a member of its declaring type.
+	return !redefining || chained ||
+		!passes.RedefinitionResolvesToNothing(sem, resolver, redefinitionOwner(sem, owner, declaring), declaring, feature, name, site.Qualified)
+}
+
+// redefines reports whether the site's usage may redefine feature: it restates its direction,
+// redefines an end as one, and is featured by another type.
+func (site SpecializationSite) redefines(sem *semantics.Model, feature *symbols.Symbol) bool {
+	owner, declaring := site.Owner, site.Declaring
+	if !sem.RestatesDirection(owner, declaring, feature) || passes.EndRedefinedByNone(sem, owner, declaring, feature) {
+		return false
+	}
+	return declaring == nil || sem.OwningType(feature) != sem.OwningType(declaring) &&
+		sem.RedefinitionFeaturingTypesDiffer(declaring, feature)
 }
 
 // redefinitionOwner is the type that declares declaring, owner when it is not declared yet.

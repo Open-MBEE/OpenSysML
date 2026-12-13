@@ -63,32 +63,7 @@ func DuplicateLibraries(idx *symbols.Index) []Finding {
 // duplicateLibraries is DuplicateLibraries with the displaced library documents left out and
 // each document of standsFor read as a library document, which is what it stands in for.
 func duplicateLibraries(idx *symbols.Index, displaced map[string]bool, standsFor map[string]string) []Finding {
-	// Nearly every library package is declared once, so only the first
-	// declaration of a name is kept until a second is met.
-	first := map[string]*symbols.Symbol{}
-	byName := map[string][]*symbols.Symbol{}
-	var order []string
-	for _, doc := range idx.Documents() {
-		root := idx.DocumentRoot(doc)
-		if root == nil || displaced[doc] {
-			continue
-		}
-		library := idx.IsLibraryDocument(doc) || standsFor[doc] != ""
-		root.ForEachMember(func(sym *symbols.Symbol) bool {
-			if !sym.Named() || sym.Kind != symbols.SymbolPackage || !(library || symbols.IsLibraryPackage(sym)) {
-				return true
-			}
-			if before, seen := first[sym.Name]; !seen {
-				first[sym.Name] = sym
-			} else if syms := byName[sym.Name]; syms == nil {
-				order = append(order, sym.Name)
-				byName[sym.Name] = []*symbols.Symbol{before, sym}
-			} else {
-				byName[sym.Name] = append(syms, sym)
-			}
-			return true
-		})
-	}
+	byName, order := repeatedLibraryPackages(idx, displaced, standsFor)
 	var dups []duplicate
 	for _, name := range order {
 		library, loaded := apartFromReplaced(idx, name, byName[name], standsFor)
@@ -96,21 +71,67 @@ func duplicateLibraries(idx *symbols.Index, displaced map[string]bool, standsFor
 			if len(syms) < 2 {
 				continue
 			}
-			used := usedDeclaration(idx, name, syms)
-			d := duplicate{name: name, used: used, replaced: i == 0 && loaded != nil}
-			seen := map[string]bool{used.DocName: true}
-			for _, sym := range syms {
-				if !seen[sym.DocName] {
-					seen[sym.DocName] = true
-					d.shadowed = append(d.shadowed, sym)
-				}
-			}
-			if len(d.shadowed) > 0 {
+			if d := duplicateOf(idx, name, syms, i == 0 && loaded != nil); len(d.shadowed) > 0 {
 				dups = append(dups, d)
 			}
 		}
 	}
 	return group(idx, dups)
+}
+
+// repeatedLibraryPackages gathers the declarations of each root library package name declared
+// more than once, and the names in the order their second declaration is met.
+func repeatedLibraryPackages(idx *symbols.Index, displaced map[string]bool, standsFor map[string]string) (map[string][]*symbols.Symbol, []string) {
+	repeated := repeatedPackages{first: map[string]*symbols.Symbol{}, byName: map[string][]*symbols.Symbol{}}
+	for _, doc := range idx.Documents() {
+		root := idx.DocumentRoot(doc)
+		if root == nil || displaced[doc] {
+			continue
+		}
+		library := idx.IsLibraryDocument(doc) || standsFor[doc] != ""
+		root.ForEachMember(func(sym *symbols.Symbol) bool {
+			if sym.Named() && sym.Kind == symbols.SymbolPackage && (library || symbols.IsLibraryPackage(sym)) {
+				repeated.note(sym)
+			}
+			return true
+		})
+	}
+	return repeated.byName, repeated.order
+}
+
+// repeatedPackages keeps the declarations of each package name declared more than once. Nearly
+// every library package is declared once, so only the first declaration of a name is kept until
+// a second is met.
+type repeatedPackages struct {
+	first  map[string]*symbols.Symbol
+	byName map[string][]*symbols.Symbol
+	order  []string
+}
+
+func (r *repeatedPackages) note(sym *symbols.Symbol) {
+	if before, seen := r.first[sym.Name]; !seen {
+		r.first[sym.Name] = sym
+	} else if syms := r.byName[sym.Name]; syms == nil {
+		r.order = append(r.order, sym.Name)
+		r.byName[sym.Name] = []*symbols.Symbol{before, sym}
+	} else {
+		r.byName[sym.Name] = append(syms, sym)
+	}
+}
+
+// duplicateOf is the duplication the declarations syms of name make: the one used, and one
+// shadowed declaration for each other document declaring it.
+func duplicateOf(idx *symbols.Index, name string, syms []*symbols.Symbol, replaced bool) duplicate {
+	used := usedDeclaration(idx, name, syms)
+	d := duplicate{name: name, used: used, replaced: replaced}
+	seen := map[string]bool{used.DocName: true}
+	for _, sym := range syms {
+		if !seen[sym.DocName] {
+			seen[sym.DocName] = true
+			d.shadowed = append(d.shadowed, sym)
+		}
+	}
+	return d
 }
 
 // apartFromReplaced splits the library's declarations of name from the loaded ones where a loaded
