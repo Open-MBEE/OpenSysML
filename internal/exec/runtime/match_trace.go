@@ -61,13 +61,13 @@ func MatchTrace(stop context.Context, fresh func() (*Context, error), start Star
 	if budget.States == 0 {
 		budget.States = 10000
 	}
-	s := &traceSearch{stop: stop, rows: rows, keys: keys, budget: budget}
+	s := &traceSearch{rows: rows, keys: keys, budget: budget}
 	starts := [][]int{nil}
 	for cursor := 0; cursor < len(starts); cursor++ {
-		if !s.allow(0) {
+		if !s.allow(stop, 0) {
 			break
 		}
-		more, err := s.from(fresh, start, starts[cursor])
+		more, err := s.from(stop, fresh, start, starts[cursor])
 		if stop.Err() != nil {
 			break
 		}
@@ -92,7 +92,6 @@ func MatchTrace(stop context.Context, fresh func() (*Context, error), start Star
 }
 
 type traceSearch struct {
-	stop    context.Context
 	rows    []TraceRow
 	keys    []string
 	budget  CheckBudget
@@ -163,10 +162,10 @@ func traceEqual(a, b Value) bool {
 	}
 }
 
-func (s *traceSearch) allow(depth int) bool {
+func (s *traceSearch) allow(stop context.Context, depth int) bool {
 	switch {
-	case s.stop.Err() != nil:
-		s.note(s.stop.Err().Error())
+	case stop.Err() != nil:
+		s.note(stop.Err().Error())
 	case depth > s.budget.Depth:
 		s.note("reached the move limit (-check-depth)")
 	case s.visits >= s.budget.States:
@@ -183,7 +182,7 @@ func (s *traceSearch) note(reason string) {
 	}
 }
 
-func (s *traceSearch) from(fresh func() (*Context, error), start Starter, picks []int) ([][]int, error) {
+func (s *traceSearch) from(stop context.Context, fresh func() (*Context, error), start Starter, picks []int) ([][]int, error) {
 	ctx, err := fresh()
 	if err != nil {
 		return nil, err
@@ -191,9 +190,9 @@ func (s *traceSearch) from(fresh func() (*Context, error), start Starter, picks 
 	if err = ctx.SetSchedule(checkPolicy(&checkScript{due: -1, picks: picks})); err != nil {
 		return nil, err
 	}
-	previous := ctx.traceStop
-	ctx.traceStop = s.stop
-	defer func() { ctx.traceStop = previous }()
+	previous := ctx.traceEnded
+	ctx.traceEnded = stop.Err
+	defer func() { ctx.traceEnded = previous }()
 	run, err := beginInvocation(ctx, start)
 	var setup *SetupError
 	if errors.As(err, &setup) {
@@ -202,7 +201,7 @@ func (s *traceSearch) from(fresh func() (*Context, error), start Starter, picks 
 	if run.inv != nil {
 		defer run.inv.Release()
 	}
-	if s.stop.Err() != nil {
+	if stop.Err() != nil {
 		return nil, nil
 	}
 	check := run.checking()
@@ -252,11 +251,11 @@ func (s *traceSearch) from(fresh func() (*Context, error), start Starter, picks 
 	if len(picks) > 0 {
 		path = []string{fmt.Sprintf("start picks %v", picks)}
 	}
-	return more, s.walk(0, 0, path)
+	return more, s.walk(stop, 0, 0, path)
 }
 
-func (s *traceSearch) walk(row, depth int, path []string) error {
-	if !s.allow(depth) {
+func (s *traceSearch) walk(stop context.Context, row, depth int, path []string) error {
+	if !s.allow(stop, depth) {
 		return nil
 	}
 	s.visits++
@@ -280,7 +279,7 @@ func (s *traceSearch) walk(row, depth int, path []string) error {
 			return nil
 		}
 		matches, err := s.observes(row)
-		if stopErr := s.stop.Err(); stopErr != nil {
+		if stopErr := stop.Err(); stopErr != nil {
 			s.note(stopErr.Error())
 			return nil
 		}
@@ -298,7 +297,7 @@ func (s *traceSearch) walk(row, depth int, path []string) error {
 		// Use this machine's queue, not the shared bus.
 		// Dispatch, deferral and dropping follow the machine's ordinary semantics.
 		r.inv.States[0].enqueueSignal(s.signals[row+1])
-		return s.walk(row+1, depth, append(path, input.Signal))
+		return s.walk(stop, row+1, depth, append(path, input.Signal))
 	}
 	snap, err := r.inv.snapshot()
 	if err != nil {
@@ -311,7 +310,7 @@ func (s *traceSearch) walk(row, depth int, path []string) error {
 	}
 	f.moves = slices.Clone(f.all)
 	for f.next < len(f.moves) {
-		if !s.allow(depth + 1) {
+		if !s.allow(stop, depth+1) {
 			break
 		}
 		m := f.moves[f.next]
@@ -325,7 +324,7 @@ func (s *traceSearch) walk(row, depth int, path []string) error {
 			s.note(err.Error())
 			continue
 		}
-		if err = s.walk(row, depth+1, append(path, fmt.Sprintf("%s %v", m.Label, m.Picks))); err != nil {
+		if err = s.walk(stop, row, depth+1, append(path, fmt.Sprintf("%s %v", m.Label, m.Picks))); err != nil {
 			return err
 		}
 		if s.report.Status == TraceMatched {

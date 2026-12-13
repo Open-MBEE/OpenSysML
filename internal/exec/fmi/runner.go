@@ -3,6 +3,7 @@ package fmi
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -313,37 +314,11 @@ func replyOf(call *runtime.ToolCall, d *Description, plan seriesPlan, stdout, st
 	if math.IsNaN(*reply.Time) || math.IsInf(*reply.Time, 0) {
 		return nil, malformed(fmt.Sprintf("the runner answered a non-finite time %v", *reply.Time))
 	}
-	var series *runnerSeriesReply
-	var times []float64
-	if plan.requested() {
-		if reply.Series == nil {
-			return nil, malformed("the runner answered no series")
-		}
-		if len(reply.Series.Times) != plan.samples {
-			return nil, malformed(fmt.Sprintf("the runner answered %d sample times, expected %d", len(reply.Series.Times), plan.samples))
-		}
-		times = make([]float64, 0, plan.samples)
-		for i, at := range reply.Series.Times {
-			if at == nil {
-				return nil, malformed(fmt.Sprintf("sample time %d is absent", i))
-			}
-			t := *at
-			if math.IsNaN(t) || math.IsInf(t, 0) {
-				return nil, malformed(fmt.Sprintf("sample time %d is not finite", i))
-			}
-			if i > 0 && t < times[i-1] {
-				return nil, malformed(fmt.Sprintf("sample times are not ordered at index %d", i))
-			}
-			times = append(times, t)
-		}
-		for i, want := range plan.instants {
-			got := times[i]
-			if math.Abs(got-want) > 1e-9*math.Max(1, math.Abs(want)) {
-				return nil, malformed(fmt.Sprintf("sample time %d is %v, expected %v from %s", i, got, want, seriesIntervalInput))
-			}
-		}
-		series = reply.Series
+	times, err := sampleTimesOf(&reply, plan)
+	if err != nil {
+		return nil, malformed(err.Error())
 	}
+	series := reply.Series
 	outputs := make(map[string]runtime.ToolValue, len(call.Outputs))
 	for _, out := range call.Outputs {
 		kind, v, name := classifyOutput(out.Variable, d)
@@ -377,6 +352,40 @@ func replyOf(call *runtime.ToolCall, d *Description, plan seriesPlan, stdout, st
 		}
 	}
 	return outputs, nil
+}
+
+// sampleTimesOf reads the sample times of a reply to a call asking for a series, which
+// are to be the plan's instants; a call asking for none has none.
+func sampleTimesOf(reply *runnerReply, plan seriesPlan) ([]float64, error) {
+	if !plan.requested() {
+		return nil, nil
+	}
+	if reply.Series == nil {
+		return nil, errors.New("the runner answered no series")
+	}
+	if len(reply.Series.Times) != plan.samples {
+		return nil, fmt.Errorf("the runner answered %d sample times, expected %d", len(reply.Series.Times), plan.samples)
+	}
+	times := make([]float64, 0, plan.samples)
+	for i, at := range reply.Series.Times {
+		if at == nil {
+			return nil, fmt.Errorf("sample time %d is absent", i)
+		}
+		t := *at
+		if math.IsNaN(t) || math.IsInf(t, 0) {
+			return nil, fmt.Errorf("sample time %d is not finite", i)
+		}
+		if i > 0 && t < times[i-1] {
+			return nil, fmt.Errorf("sample times are not ordered at index %d", i)
+		}
+		times = append(times, t)
+	}
+	for i, want := range plan.instants {
+		if got := times[i]; math.Abs(got-want) > 1e-9*math.Max(1, math.Abs(want)) {
+			return nil, fmt.Errorf("sample time %d is %v, expected %v from %s", i, got, want, seriesIntervalInput)
+		}
+	}
+	return times, nil
 }
 
 // seriesOutput is one variable's trajectory as a ToolValue: one item per sample,

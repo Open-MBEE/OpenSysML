@@ -714,75 +714,19 @@ func (ctx *Context) subsettersOf(typ *symbols.Symbol, name string) []EffectiveFe
 // feature materializes it, so a cycle between subsetting features is reported as
 // ErrCyclicFeatureValue rather than recursing until the step budget runs out.
 func (ctx *Context) subsettingContributions(inst *Instance, name string) ([]Value, error) {
-	var values, open []Value
-	var seen map[int64]bool
+	c := &subsetContributions{ctx: ctx, inst: inst, name: name}
 	// A connector usage bound to another is one feature with it, so the subsetters of each add to both.
 	for _, bound := range ctx.boundConnectorsOf(inst, name) {
-		_, err := ctx.eachSubsetterOf(inst, bound, false, func(holder *Instance, feat *EffectiveFeature) error {
-			// A subsetter that is to draw one of the values this feature's `default` states adds none to it.
-			if fv, sub := inst.FeatureValues[name], holder.FeatureValues[feat.Name]; fv != nil && sub != nil &&
-				ctx.drawsDefaultOf(holder, sub, ctx.CompositeTypeOf(feat), fv) {
-				// A value later written to it takes the default's place, so this feature reads it again.
-				ctx.listHeld(sub, fv)
-				return nil
-			}
-			// One bound to a required feature the model gives no value holds that one's, as one stating it does.
-			if sub := holder.FeatureValues[feat.Name]; sub != nil && ctx.readThrough(rootObject(holder)) {
-				if unset, ok := ctx.boundToUnset(holder, sub); ok {
-					values = append(values, unset)
-					return nil
-				}
-			}
-			// So does one drawing its values from this feature.
-			if ctx.drawingSubsetters[featureValueRef{instance: holder.ID, feature: feat.Name}] {
-				return nil
-			}
-			sub, err := holder.GetFeatureValue(ctx, feat.Name)
-			// A feature reporting what was written apart below it still gives a collection above what it was written.
-			if errors.Is(err, errWrittenApart) {
-				if err := ctx.apartBelow(inst, name, err); err != nil {
-					return err
-				}
-				sub, err = holder.FeatureValues[feat.Name], nil
-			}
-			if err != nil {
-				return err
-			}
-			fv := inst.FeatureValues[name]
-			// A reference bound to data holds nothing until that data is read: it is read first.
-			if scalar := fv != nil && fv.Feature != nil && fv.Feature.Scalar(); scalar && !sub.Materialized && ctx.boundToData(holder, feat) {
-				for _, bound := range ctx.boundSiblings(holder, feat.Name) {
-					if _, err := holder.GetFeatureValue(ctx, bound); err != nil {
-						return err
-					}
-				}
-			}
-			held, err := ctx.HeldElements(sub.HeldValue())
-			if err != nil {
-				return err
-			}
-			// The feature holds what its subsetter does, so a write to the subsetter is one it reads again.
-			if fv != nil && fv != sub {
-				ctx.listHeld(sub, fv)
-			}
-			// Data features bound to ones left unset give a feature of one value the one open value, in any read order.
-			if fv != nil && fv.Feature != nil && fv.Feature.Scalar() && ctx.boundToData(holder, feat) && ctx.leftOpen(sub) {
-				if open == nil {
-					open = held
-				}
-				return nil
-			}
-			values, seen = appendUniqueInstances(values, held, seen)
-			return nil
-		}, func(denoted []Value) { values, seen = appendUniqueInstances(values, denoted, seen) })
+		_, err := ctx.eachSubsetterOf(inst, bound, false, c.read,
+			func(denoted []Value) { c.values, c.seen = appendUniqueInstances(c.values, denoted, c.seen) })
 		if err != nil {
 			return nil, err
 		}
 	}
-	if len(values) == 0 {
-		values, seen = appendUniqueInstances(values, open, seen)
+	if len(c.values) == 0 {
+		c.values, c.seen = appendUniqueInstances(c.values, c.open, c.seen)
 	}
-	values, err := ctx.endContributions(inst, name, values, seen)
+	values, err := ctx.endContributions(inst, name, c.values, c.seen)
 	if err != nil {
 		return nil, err
 	}
@@ -790,6 +734,83 @@ func (ctx *Context) subsettingContributions(inst *Instance, name string) ([]Valu
 		return nil, err
 	}
 	return values, nil
+}
+
+// subsetContributions gathers what the subsetters of one feature of inst add to it: the
+// values held, and the open value data features left unset give a feature of one value.
+type subsetContributions struct {
+	ctx          *Context
+	inst         *Instance
+	name         string
+	values, open []Value
+	seen         map[int64]bool
+}
+
+// read adds what the subsetter feat of holder holds.
+func (c *subsetContributions) read(holder *Instance, feat *EffectiveFeature) error {
+	ctx, inst, name := c.ctx, c.inst, c.name
+	// A subsetter that is to draw one of the values this feature's `default` states adds none to it.
+	if fv, sub := inst.FeatureValues[name], holder.FeatureValues[feat.Name]; fv != nil && sub != nil &&
+		ctx.drawsDefaultOf(holder, sub, ctx.CompositeTypeOf(feat), fv) {
+		// A value later written to it takes the default's place, so this feature reads it again.
+		ctx.listHeld(sub, fv)
+		return nil
+	}
+	// One bound to a required feature the model gives no value holds that one's, as one stating it does.
+	if sub := holder.FeatureValues[feat.Name]; sub != nil && ctx.readThrough(rootObject(holder)) {
+		if unset, ok := ctx.boundToUnset(holder, sub); ok {
+			c.values = append(c.values, unset)
+			return nil
+		}
+	}
+	// So does one drawing its values from this feature.
+	if ctx.drawingSubsetters[featureValueRef{instance: holder.ID, feature: feat.Name}] {
+		return nil
+	}
+	sub, err := c.subsetterValue(holder, feat)
+	if err != nil {
+		return err
+	}
+	fv := inst.FeatureValues[name]
+	scalar := fv != nil && fv.Feature != nil && fv.Feature.Scalar()
+	// A reference bound to data holds nothing until that data is read: it is read first.
+	if scalar && !sub.Materialized && ctx.boundToData(holder, feat) {
+		for _, bound := range ctx.boundSiblings(holder, feat.Name) {
+			if _, err := holder.GetFeatureValue(ctx, bound); err != nil {
+				return err
+			}
+		}
+	}
+	held, err := ctx.HeldElements(sub.HeldValue())
+	if err != nil {
+		return err
+	}
+	// The feature holds what its subsetter does, so a write to the subsetter is one it reads again.
+	if fv != nil && fv != sub {
+		ctx.listHeld(sub, fv)
+	}
+	// Data features bound to ones left unset give a feature of one value the one open value, in any read order.
+	if scalar && ctx.boundToData(holder, feat) && ctx.leftOpen(sub) {
+		if c.open == nil {
+			c.open = held
+		}
+		return nil
+	}
+	c.values, c.seen = appendUniqueInstances(c.values, held, c.seen)
+	return nil
+}
+
+// subsetterValue reads the value the subsetter feat of holder holds.
+func (c *subsetContributions) subsetterValue(holder *Instance, feat *EffectiveFeature) (*FeatureValue, error) {
+	sub, err := holder.GetFeatureValue(c.ctx, feat.Name)
+	// A feature reporting what was written apart below it still gives a collection above what it was written.
+	if errors.Is(err, errWrittenApart) {
+		if err := c.ctx.apartBelow(c.inst, c.name, err); err != nil {
+			return nil, err
+		}
+		return holder.FeatureValues[feat.Name], nil
+	}
+	return sub, err
 }
 
 // endContributions appends the attached ends of a connector object whose end feature subsets the
@@ -1179,15 +1200,10 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 	ctx.drawingSubsetters[key] = true
 	defer delete(ctx.drawingSubsetters, key)
 
-	slots := make([]subsetterSlot, 0, len(subsetted))
-	for _, sub := range subsetted {
-		slots = append(slots, subsetterSlot{holder: inst, name: sub})
-	}
-	elsewhere, err := ctx.reachedSubsetted(inst, name)
+	slots, err := ctx.subsettedSlots(inst, name, subsetted)
 	if err != nil {
 		return false, err
 	}
-	slots = append(slots, elsewhere...)
 	pool, pooled, err := ctx.subsettedPool(inst, fv, slots, composite)
 	if err != nil {
 		return false, err
@@ -1199,14 +1215,9 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 	}) {
 		return false, nil
 	}
-	// The objects fv made for a subsetted feature's value read meanwhile are the ones it draws first.
-	if made := elementsOf(fv.HeldValue()); fv.Materialized && len(made) > 0 && ctx.makesOwnObjects(fv.Feature, composite) {
-		own := ctx.valuesAlsoIn(pool, made)
-		pool = append(own, ctx.valuesNotIn(pool, own)...)
-		// An optional one, which draws none, keeps the object it made where the subsetted feature holds it.
-		if fewestOf(mult) == 0 && len(own) == len(made) {
-			return true, nil
-		}
+	pool, keeps := ctx.ownObjectsFirst(fv, composite, pool)
+	if keeps {
+		return true, nil
 	}
 	taken := ctx.siblingSubsetterValues(fv, slots)
 	draw, err := ctx.bindingWitnesses(inst, name, composite, pool, pooled, taken)
@@ -1233,6 +1244,39 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 	} else if len(chosen) == 0 || composite == nil && int64(len(chosen)) < want {
 		return false, nil
 	}
+	return inst.holdDrawn(ctx, fv, name, composite, chosen, want, pooled)
+}
+
+// subsettedSlots gives the features the named feature of inst subsets: those subsetted
+// name on inst itself, then the ones reached elsewhere.
+func (ctx *Context) subsettedSlots(inst *Instance, name string, subsetted []string) ([]subsetterSlot, error) {
+	slots := make([]subsetterSlot, 0, len(subsetted))
+	for _, sub := range subsetted {
+		slots = append(slots, subsetterSlot{holder: inst, name: sub})
+	}
+	elsewhere, err := ctx.reachedSubsetted(inst, name)
+	if err != nil {
+		return nil, err
+	}
+	return append(slots, elsewhere...), nil
+}
+
+// ownObjectsFirst orders pool so that the objects fv made for a subsetted feature's value read
+// meanwhile are drawn first, and reports whether fv keeps what it made, drawing none.
+func (ctx *Context) ownObjectsFirst(fv *FeatureValue, composite *symbols.Symbol, pool []Value) ([]Value, bool) {
+	made := elementsOf(fv.HeldValue())
+	if !fv.Materialized || len(made) == 0 || !ctx.makesOwnObjects(fv.Feature, composite) {
+		return pool, false
+	}
+	own := ctx.valuesAlsoIn(pool, made)
+	// An optional one, which draws none, keeps the object it made where the subsetted feature holds it.
+	return append(own, ctx.valuesNotIn(pool, own)...), fewestOf(fv.Feature.Multiplicity) == 0 && len(own) == len(made)
+}
+
+// holdDrawn has fv hold the values chosen for it, making the objects it still lacks of the
+// want it must hold where no pool supplies them.
+func (inst *Instance) holdDrawn(ctx *Context, fv *FeatureValue, name string, composite *symbols.Symbol, chosen []Value, want int64, pooled bool) (bool, error) {
+	mult := fv.Feature.Multiplicity
 	mark := len(ctx.created)
 	if int64(len(chosen)) < want && !pooled {
 		if err := ctx.chargeElements(want - int64(len(chosen))); err != nil {
@@ -1284,32 +1328,11 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 		if draws {
 			ctx.listHeld(fv, subFV)
 		}
-		subKey := featureValueRef{instance: slot.holder.ID, feature: sub}
-		if !subFV.Materialized {
-			if ctx.collectingSubsets[subKey] || ctx.readingSubsetted[subKey] || ctx.drawingSubsetters[subKey] {
-				continue
+		if skip, err := ctx.readSubsettedToPool(inst, fv, slot, composite); skip || err != nil {
+			if err != nil {
+				return nil, false, err
 			}
-			// A subsetted feature whose value reads fv is derived by fv's own draw, where fv makes
-			// an object of its own; a data or referential fv, or an optional one below a collection, is a cycle.
-			shares := fewestOf(fv.Feature.Multiplicity) > 0 || subFV.Feature.Scalar()
-			if ctx.derivingFeatureValues[subKey] && shares && ctx.makesOwnObjects(fv.Feature, composite) {
-				return nil, false, &subsetterFirstError{subsetted: subFV, subsettedIn: slot.holder, subsettedName: sub, holder: inst, subsetter: fv.Feature.Name}
-			}
-			// One a required feature below populates holds that feature's objects, which the value then reads.
-			if ctx.derivingFeatureValues[subKey] && shares && ctx.populatedBelow(inst, fv.Feature.Name) {
-				continue
-			}
-			// One whose value reads fv, bound to another feature, awaits that one's value, not one drawn from it.
-			if ctx.derivingFeatureValues[subKey] && len(ctx.boundSiblings(inst, fv.Feature.Name)) > 0 {
-				continue
-			}
-			if _, err := slot.holder.GetFeatureValue(ctx, sub); err != nil {
-				return nil, false, ctx.belowErr(inst, "subsetted", sub, fv.Feature.Name, err)
-			}
-		} else if err := ctx.boundOutside[subKey]; err != nil {
-			// A subsetted feature refused on its reads is refused here as there, though it holds a value.
-			refused := &FeatureValueError{Err: err, Instance: slot.holder, Feature: sub}
-			return nil, false, ctx.belowErr(inst, "subsetted", sub, fv.Feature.Name, refused)
+			continue
 		}
 		held, err := ctx.HeldElements(subFV.HeldValue())
 		if err != nil {
@@ -1335,6 +1358,42 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 		}
 	}
 	return kept, pooled, nil
+}
+
+// readSubsettedToPool reads the subsetted feature at slot before fv draws from it, and
+// reports whether fv is to draw nothing from it instead.
+func (ctx *Context) readSubsettedToPool(inst *Instance, fv *FeatureValue, slot subsetterSlot, composite *symbols.Symbol) (skip bool, err error) {
+	sub := slot.name
+	subFV := slot.holder.FeatureValues[sub]
+	subKey := featureValueRef{instance: slot.holder.ID, feature: sub}
+	if subFV.Materialized {
+		// A subsetted feature refused on its reads is refused here as there, though it holds a value.
+		if err := ctx.boundOutside[subKey]; err != nil {
+			refused := &FeatureValueError{Err: err, Instance: slot.holder, Feature: sub}
+			return false, ctx.belowErr(inst, "subsetted", sub, fv.Feature.Name, refused)
+		}
+		return false, nil
+	}
+	if ctx.collectingSubsets[subKey] || ctx.readingSubsetted[subKey] || ctx.drawingSubsetters[subKey] {
+		return true, nil
+	}
+	if ctx.derivingFeatureValues[subKey] {
+		// A subsetted feature whose value reads fv is derived by fv's own draw, where fv makes
+		// an object of its own; a data or referential fv, or an optional one below a collection, is a cycle.
+		shares := fewestOf(fv.Feature.Multiplicity) > 0 || subFV.Feature.Scalar()
+		if shares && ctx.makesOwnObjects(fv.Feature, composite) {
+			return false, &subsetterFirstError{subsetted: subFV, subsettedIn: slot.holder, subsettedName: sub, holder: inst, subsetter: fv.Feature.Name}
+		}
+		// One a required feature below populates holds that feature's objects, which the value then reads.
+		// One whose value reads fv, bound to another feature, awaits that one's value, not one drawn from it.
+		if shares && ctx.populatedBelow(inst, fv.Feature.Name) || len(ctx.boundSiblings(inst, fv.Feature.Name)) > 0 {
+			return true, nil
+		}
+	}
+	if _, err := slot.holder.GetFeatureValue(ctx, sub); err != nil {
+		return false, ctx.belowErr(inst, "subsetted", sub, fv.Feature.Name, err)
+	}
+	return false, nil
 }
 
 // drawsDefaultOf reports a required feature of holder, neither written nor bound, making no object of its own and
@@ -1443,7 +1502,9 @@ func (ctx *Context) defaultYields(inst *Instance, feat *EffectiveFeature) bool {
 			states := unwritten && (sub.DefaultValue != nil || sub.statesValue() || ctx.boundToData(holder, sub)) || ctx.holdsWrite(holder, sub.Name, map[string]bool{})
 			yields = yields || states || !ctx.holdsData(sub) && makes
 			return nil
-		}, func([]Value) {})
+		}, func([]Value) {
+			// The values a subsetter denotes populate nothing: only its own do.
+		})
 		if err != nil {
 			return false
 		}

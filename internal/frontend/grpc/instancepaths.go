@@ -77,7 +77,7 @@ func pathsFromRoots(ctx context.Context, rt *runtime.Context, roots []*runtime.I
 	for _, root := range roots {
 		remaining := limit - len(paths)
 		if remaining <= 0 {
-			more := rt.PathsTo(root, target, runtime.PathBounds{Depth: depth, Paths: 1, Context: ctx})
+			more := rt.PathsTo(ctx, root, target, runtime.PathBounds{Depth: depth, Paths: 1})
 			if more.Err != nil {
 				return nil, false, more.Err
 			}
@@ -87,7 +87,7 @@ func pathsFromRoots(ctx context.Context, rt *runtime.Context, roots []*runtime.I
 			}
 			continue
 		}
-		found := rt.PathsTo(root, target, runtime.PathBounds{Depth: depth, Paths: remaining, Context: ctx})
+		found := rt.PathsTo(ctx, root, target, runtime.PathBounds{Depth: depth, Paths: remaining})
 		if found.Err != nil {
 			return nil, false, found.Err
 		}

@@ -212,67 +212,102 @@ func boundParameters(ctx *runtime.Context, sym *symbols.Symbol) map[*symbols.Sym
 // feature no state carries is refused, or with carry made a feature when it is an
 // attribute of the performing object, which is all a carrying adoption does.
 func (e *Encoding) adopt(translator *solve.Translator, expr *solve.Expression, within string, bound map[*symbols.Symbol]runtime.EffectiveFeature, carry bool) error {
-	label := nodeLabel(initialOf(e.Flow.Graph))
-	var refused error
-	refuse := func(v *solve.Var) {
-		if refused == nil {
-			refused = &UnsupportedError{Node: label, Construct: within,
-				Reason: "it reads " + v.Name + ", a feature the action does not carry; objects and their features are encoded by a later stage"}
-		}
+	a := &adoption{
+		e: e, translator: translator, expr: expr, within: within, bound: bound, carry: carry,
+		label:   nodeLabel(initialOf(e.Flow.Graph)),
+		reading: make(map[*symbols.Symbol]bool),
+		reach:   reaches{always: make(map[string]bool), tracing: make(map[*solve.Var]bool)},
 	}
-	reading := make(map[*symbols.Symbol]bool)
-	reach := reaches{always: make(map[string]bool), tracing: make(map[*solve.Var]bool)}
-	var visit func(v *solve.Var) *solve.Term
-	visit = func(v *solve.Var) *solve.Term {
-		held := e.resolve(v)
-		outer, traced := reach.enter(v, visit)
-		if traced {
-			defer reach.leave(v, outer)
-		}
-		if _, ok := e.features[held.Name]; !ok {
-			f, binds := bound[v.Symbol]
-			if _, _, owned := e.held.PerformerValue(v.Symbol); carry && !binds && owned {
-				e.features[held.Name], e.canonical[v.Symbol] = held, held
-				return nil
-			}
-			if !binds || reading[v.Symbol] {
-				refuse(v)
-				return nil
-			}
-			value, err := translator.Expression(e.ctx.ExprEntry(f.DefaultValueID), f.DefaultScope(), within)
-			if err != nil {
-				if refused == nil {
-					refused = refusal(label, within, err)
-				}
-				return nil
-			}
-			reading[v.Symbol] = true
-			defer delete(reading, v.Symbol)
-			// The binding is evaluated where the parameter is read: one a short circuit skips need not be defined.
-			for _, d := range value.Defined {
-				if v.Reached != nil {
-					d = solve.Or(solve.Not(v.Reached), d)
-				}
-				expr.Defined = append(expr.Defined, solve.Substitute(d, visit))
-			}
-			return solve.Substitute(value.Term, visit)
-		}
-		if traced {
-			reach.read(held.Name)
-		}
-		if held == v {
-			return nil
-		}
-		return solve.VarTerm(held)
-	}
+	visit, reach := a.visit, &a.reach
 	expr.Term = solve.Substitute(expr.Term, visit)
 	for i, d := range expr.Defined {
 		expr.Defined[i] = solve.Substitute(d, visit)
 	}
-	if refused != nil || carry {
-		return refused
+	if a.refused != nil || carry {
+		return a.refused
 	}
 	expr.Reached = reach.sometimes
+	e.noteQueryOf(translator, expr.Term)
+	return nil
+}
+
+// adoption is one expression being adopted into an encoding, and what reading it has found.
+type adoption struct {
+	e          *Encoding
+	translator *solve.Translator
+	expr       *solve.Expression
+	within     string
+	bound      map[*symbols.Symbol]runtime.EffectiveFeature
+	carry      bool
+	label      string
+	// refused is the first refusal met; reading holds the parameters whose bindings are being read.
+	refused error
+	reading map[*symbols.Symbol]bool
+	reach   reaches
+}
+
+// refuse records that the expression reads v, which the action does not carry.
+func (a *adoption) refuse(v *solve.Var) {
+	if a.refused == nil {
+		a.refused = &UnsupportedError{Node: a.label, Construct: a.within,
+			Reason: "it reads " + v.Name + ", a feature the action does not carry; objects and their features are encoded by a later stage"}
+	}
+}
+
+// visit gives the term standing for v in the encoding, or nil where v stands for itself.
+func (a *adoption) visit(v *solve.Var) *solve.Term {
+	e := a.e
+	held := e.resolve(v)
+	outer, traced := a.reach.enter(v, a.visit)
+	if traced {
+		defer a.reach.leave(v, outer)
+	}
+	if _, ok := e.features[held.Name]; !ok {
+		return a.unheld(v, held)
+	}
+	if traced {
+		a.reach.read(held.Name)
+	}
+	if held == v {
+		return nil
+	}
+	return solve.VarTerm(held)
+}
+
+// unheld is visit for a v the encoding holds no feature for: the performer's own is
+// carried, and a bound parameter reads its binding.
+func (a *adoption) unheld(v, held *solve.Var) *solve.Term {
+	e := a.e
+	f, binds := a.bound[v.Symbol]
+	if _, _, owned := e.held.PerformerValue(v.Symbol); a.carry && !binds && owned {
+		e.features[held.Name], e.canonical[v.Symbol] = held, held
+		return nil
+	}
+	if !binds || a.reading[v.Symbol] {
+		a.refuse(v)
+		return nil
+	}
+	value, err := a.translator.Expression(e.ctx.ExprEntry(f.DefaultValueID), f.DefaultScope(), a.within)
+	if err != nil {
+		if a.refused == nil {
+			a.refused = refusal(a.label, a.within, err)
+		}
+		return nil
+	}
+	a.reading[v.Symbol] = true
+	defer delete(a.reading, v.Symbol)
+	// The binding is evaluated where the parameter is read: one a short circuit skips need not be defined.
+	for _, d := range value.Defined {
+		if v.Reached != nil {
+			d = solve.Or(solve.Not(v.Reached), d)
+		}
+		a.expr.Defined = append(a.expr.Defined, solve.Substitute(d, a.visit))
+	}
+	return solve.Substitute(value.Term, a.visit)
+}
+
+// noteQueryOf has the query declare the sorts translator read and note the arithmetic term asks of the solver.
+func (e *Encoding) noteQueryOf(translator *solve.Translator, term *solve.Term) {
 	declared := make(map[string]bool, len(e.Query.Sorts))
 	for _, s := range e.Query.Sorts {
 		declared[s.Name] = true
@@ -282,9 +317,8 @@ func (e *Encoding) adopt(translator *solve.Translator, expr *solve.Expression, w
 			e.Query.Sorts = append(e.Query.Sorts, s)
 		}
 	}
-	e.Query.Nonlinear = e.Query.Nonlinear || nonlinear([]solve.Assertion{{Term: expr.Term}})
-	e.Query.IntegerDivision = e.Query.IntegerDivision || integerDivision([]solve.Assertion{{Term: expr.Term}})
-	return nil
+	e.Query.Nonlinear = e.Query.Nonlinear || nonlinear([]solve.Assertion{{Term: term}})
+	e.Query.IntegerDivision = e.Query.IntegerDivision || integerDivision([]solve.Assertion{{Term: term}})
 }
 
 // reaches collects, per feature a property reads, the condition under which the
