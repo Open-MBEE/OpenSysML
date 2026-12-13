@@ -250,6 +250,9 @@ func (w *impliedWriter) computeTerm(sym *symbols.Symbol) rdf.Term {
 	return rdf.IRI(strings.TrimSuffix(base.Value, parentID) + id)
 }
 
+// impliedLabel names an included element of a metaclass in a claim or an error.
+func impliedLabel(metaclass string) string { return "the implied " + metaclass }
+
 // element states one included element: its metaclass, its id and every property the metamodel
 // declares of it that the model answers, with the inverse its owner states of an owned relationship.
 func (w *impliedWriter) element(sym *symbols.Symbol) {
@@ -260,9 +263,9 @@ func (w *impliedWriter) element(sym *symbols.Symbol) {
 	if !ok {
 		return
 	}
-	if prior, taken := e.claim(subject.Value, "the implied "+metaclass+" "+rdf.LocalName(subject.Value)); taken && e.idErr == nil {
+	if prior, taken := e.claim(subject.Value, impliedLabel(metaclass)+" "+rdf.LocalName(subject.Value)); taken && e.idErr == nil {
 		e.idErr = &UnsupportedError{
-			What: "the implied " + metaclass + " <" + subject.Value + ">",
+			What: impliedLabel(metaclass) + " <" + subject.Value + ">",
 			Note: "its id lands on the same IRI as " + prior + ", and merging two elements into one subject would be a different model",
 		}
 		return
@@ -272,6 +275,22 @@ func (w *impliedWriter) element(sym *symbols.Symbol) {
 	}
 	e.typed(subject, metaclass)
 	e.graph.Add(subject, e.sysml(pElementID), rdf.String(rdf.LocalName(subject.Value)))
+	w.properties(subject, handle, metaclass)
+	if owner, ok, _ := w.structure.OwningRelatedElement(handle); ok {
+		w.owned(owner, subject, metaclass)
+	}
+	if owning, ok, _ := w.structure.OwningRelationship(handle); ok {
+		if target, ok := w.structure.SymbolOf(owning); ok {
+			if term, ok := w.term(target); ok {
+				e.graph.Add(term, e.sysml(pOwnedRelatedElement), subject)
+			}
+		}
+	}
+}
+
+// properties states every property the metamodel declares of the metaclass that the model answers.
+func (w *impliedWriter) properties(subject rdf.Term, handle metamodel.Element, metaclass string) {
+	e := w.e
 	for _, property := range ontology.Properties() {
 		if !ontology.IsAncestorOrSelf(metaclass, property.DefiningClass) || property.Name == pElementID {
 			continue
@@ -300,16 +319,6 @@ func (w *impliedWriter) element(sym *symbols.Symbol) {
 			}
 		}
 	}
-	if owner, ok, _ := w.structure.OwningRelatedElement(handle); ok {
-		w.owned(owner, subject, metaclass)
-	}
-	if owning, ok, _ := w.structure.OwningRelationship(handle); ok {
-		if target, ok := w.structure.SymbolOf(owning); ok {
-			if term, ok := w.term(target); ok {
-				e.graph.Add(term, e.sysml(pOwnedRelatedElement), subject)
-			}
-		}
-	}
 }
 
 // record keeps the constraint requiring an included relationship; one no constraint requires is refused.
@@ -323,7 +332,7 @@ func (w *impliedWriter) record(sym *symbols.Symbol, subject rdf.Term, metaclass 
 	if !ok {
 		if e.idErr == nil {
 			e.idErr = &UnsupportedError{
-				What: "the implied " + metaclass + " <" + subject.Value + ">",
+				What: impliedLabel(metaclass) + " <" + subject.Value + ">",
 				Note: "no semantic constraint or clause of the specifications is known to require it, and its provenance could not say why it is there",
 			}
 		}

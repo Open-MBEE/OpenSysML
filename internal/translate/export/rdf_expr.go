@@ -1319,47 +1319,7 @@ func (d *decoder) ownedConnectorEnd(triple rdf.Triple) bool {
 // resolveExpression renders one triple's expression-valued property as notation
 // on the element it belongs to.
 func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.Term, valueTargets map[string]string, directValues map[string]rdf.Term) error {
-	if ownershipPredicates[triple.Predicate.Value] || d.nodeMembership[triple.Object.Value] {
-		return nil
-	}
-	if el, ok := d.byIRI[triple.Subject.Value]; ok && expressionMetaclasses[el.metaclass] {
-		// An expression element's predicates are its structure, which its own
-		// head renders whole; the collapsed head properties still resolve.
-		switch triple.Predicate.Value {
-		case rdf.SysML + pLowerBound, rdf.SysML + pUpperBound, rdf.SysML + pValue, rdf.SysML + pMultiplicity:
-		default:
-			return nil
-		}
-	}
-	if triple.Predicate.Value == rdf.SysML+pReferences &&
-		d.graph.BoolValue(triple.Subject, rdf.SysML+pIsEnd) {
-		return nil
-	}
-	if d.derivedConnectorFeature(triple) {
-		return nil
-	}
-	if d.ownedConnectorEnd(triple) {
-		return nil
-	}
-	if triple.Predicate.Value == rdf.SysML+pLoopVariable {
-		// A `for` loop's variable is the feature its head declares, not an expression.
-		return nil
-	}
-	if el, ok := d.byIRI[triple.Subject.Value]; ok && el.inExpression && triple.Predicate.Value == rdf.OpenSysML+xBodyMember {
-		// What an expression body's member declares in its own body is written with the member.
-		return nil
-	}
-	if !d.isExpressionNode(triple.Object) {
-		return nil
-	}
-	if ontology.IsAncestorOrSelf(d.metaclass(triple.Object), mMembership) && triple.Predicate.Value != rdf.OpenSysML+xTarget {
-		// A membership is an ownership edge under every derived list restating it, never a value:
-		// only the one an assignment states as its written target is text (assignmentTargetMember).
-		return nil
-	}
-	if d.statementPart(triple.Object) {
-		// An assignment's parameter and a flow's end are the statement's structure, which the
-		// lists deriving them restate: no property holding one is an expression to render.
+	if !d.statesExpression(triple) {
 		return nil
 	}
 	isChain, err := d.chainFeatureTerm(triple.Object)
@@ -1370,20 +1330,7 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 		// A chain feature is written as its `a.b.c` reference wherever the
 		// property that names it is written, not as an expression.
 		parents[triple.Object.Value] = append(parents[triple.Object.Value], triple.Subject)
-		if el, ok := d.byIRI[triple.Subject.Value]; ok && triple.Predicate.Value == rdf.OpenSysML+xTarget {
-			// The chain an assignment owns as its written target is the text after its base.
-			text, kept := d.expressionText(triple.Object)
-			if !kept {
-				if text, err = d.referenceName(triple.Object, el); err != nil {
-					return err
-				}
-			}
-			if el.expressions == nil {
-				el.expressions = map[string]string{}
-			}
-			el.expressions[triple.Predicate.Value] = text
-		}
-		return nil
+		return d.resolveChainTarget(triple)
 	}
 	featureValueOwner, skip, err := d.valueOwner(triple, valueTargets, directValues)
 	if err != nil || skip {
@@ -1391,15 +1338,11 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 	}
 	parents[triple.Object.Value] = append(parents[triple.Object.Value], triple.Subject)
 	el, ok := d.byIRI[triple.Subject.Value]
+	if !ok && featureValueOwner.Value != "" {
+		el, ok = d.byIRI[featureValueOwner.Value]
+	}
 	if !ok {
-		if featureValueOwner.Value != "" {
-			el, ok = d.byIRI[featureValueOwner.Value]
-			if !ok {
-				return nil
-			}
-		} else {
-			return nil
-		}
+		return nil
 	}
 	if d.isResultExpression(el) {
 		// The subject is an expression node; its parts are written with it.
@@ -1419,9 +1362,6 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 	if err != nil {
 		return err
 	}
-	if el.expressions == nil {
-		el.expressions = map[string]string{}
-	}
 	if triple.Predicate.Value == rdf.SysML+pValue {
 		owner := rdf.IRI(el.iri)
 		if featureValueOwner.Value != "" {
@@ -1431,8 +1371,83 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 			return err
 		}
 	}
-	el.expressions[triple.Predicate.Value] = text
+	el.setExpression(triple.Predicate.Value, text)
 	return nil
+}
+
+// statesExpression reports whether a triple's object is an expression its subject's notation
+// spells, rather than structure another form of the model writes.
+func (d *decoder) statesExpression(triple rdf.Triple) bool {
+	if ownershipPredicates[triple.Predicate.Value] || d.nodeMembership[triple.Object.Value] {
+		return false
+	}
+	if el, ok := d.byIRI[triple.Subject.Value]; ok && expressionMetaclasses[el.metaclass] {
+		// An expression element's predicates are its structure, which its own
+		// head renders whole; the collapsed head properties still resolve.
+		switch triple.Predicate.Value {
+		case rdf.SysML + pLowerBound, rdf.SysML + pUpperBound, rdf.SysML + pValue, rdf.SysML + pMultiplicity:
+		default:
+			return false
+		}
+	}
+	if triple.Predicate.Value == rdf.SysML+pReferences &&
+		d.graph.BoolValue(triple.Subject, rdf.SysML+pIsEnd) {
+		return false
+	}
+	if d.derivedConnectorFeature(triple) {
+		return false
+	}
+	if d.ownedConnectorEnd(triple) {
+		return false
+	}
+	if triple.Predicate.Value == rdf.SysML+pLoopVariable {
+		// A `for` loop's variable is the feature its head declares, not an expression.
+		return false
+	}
+	if el, ok := d.byIRI[triple.Subject.Value]; ok && el.inExpression && triple.Predicate.Value == rdf.OpenSysML+xBodyMember {
+		// What an expression body's member declares in its own body is written with the member.
+		return false
+	}
+	if !d.isExpressionNode(triple.Object) {
+		return false
+	}
+	if ontology.IsAncestorOrSelf(d.metaclass(triple.Object), mMembership) && triple.Predicate.Value != rdf.OpenSysML+xTarget {
+		// A membership is an ownership edge under every derived list restating it, never a value:
+		// only the one an assignment states as its written target is text (assignmentTargetMember).
+		return false
+	}
+	if d.statementPart(triple.Object) {
+		// An assignment's parameter and a flow's end are the statement's structure, which the
+		// lists deriving them restate: no property holding one is an expression to render.
+		return false
+	}
+	return true
+}
+
+// resolveChainTarget records the chain an assignment owns as its written target: the text
+// after its base. A chain any other property names is written as its reference there.
+func (d *decoder) resolveChainTarget(triple rdf.Triple) error {
+	el, ok := d.byIRI[triple.Subject.Value]
+	if !ok || triple.Predicate.Value != rdf.OpenSysML+xTarget {
+		return nil
+	}
+	text, kept := d.expressionText(triple.Object)
+	if !kept {
+		var err error
+		if text, err = d.referenceName(triple.Object, el); err != nil {
+			return err
+		}
+	}
+	el.setExpression(triple.Predicate.Value, text)
+	return nil
+}
+
+// setExpression records the notation of the expression el states under predicate.
+func (el *element) setExpression(predicate, text string) {
+	if el.expressions == nil {
+		el.expressions = map[string]string{}
+	}
+	el.expressions[predicate] = text
 }
 
 // noteSegments records in wanted the element every feature chain reaches, kept

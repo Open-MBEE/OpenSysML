@@ -312,10 +312,13 @@ func (d *decoder) candidateName(roots []*element) (string, bool) {
 		language = d.libraryLanguage()
 	}
 	if language == "" {
-		return "<converted>", true
+		return convertedName, true
 	}
-	return "<converted>." + language, true
+	return convertedName + "." + language, true
 }
+
+// convertedName names a file read from a graph that records no source name.
+const convertedName = "<converted>"
 
 // libraryLanguage is the grammar the library document the graph is a version of
 // is written in, as languageName records it; "" for a graph that is no library.

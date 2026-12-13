@@ -79,15 +79,48 @@ func (n *projectionNames) add(name string, subject rdf.Term) {
 func newAPIJSONProjectionIndex(graph *rdf.Graph, writer *apiJSONElementWriter, p *APIJSONProjection) (*apiJSONProjectionIndex, error) {
 	names := newProjectionNames()
 	metaclasses := newProjectionNames()
-	annotationTypes := newProjectionNames()
 	for _, subject := range graph.SubjectsView() {
-		if name, err := writer.writtenQualifiedName(subject); err != nil {
+		name, err := writer.writtenQualifiedName(subject)
+		if err != nil {
 			return nil, err
-		} else {
-			names.add(name, subject)
 		}
+		names.add(name, subject)
 		metaclasses.add(apiJSONProjectionMetaclass(graph, subject), subject)
 	}
+	annotationTypes := apiJSONProjectionAnnotationTypes(graph)
+
+	selected := map[rdf.Term]bool{}
+	selectNamed := func(selector string, index *projectionNames, wanted []string, known func(string) bool) error {
+		for _, name := range wanted {
+			found := index.byName[name]
+			if len(found) == 0 && !known(name) {
+				return &APIJSONProjectionError{Selector: selector, Name: name}
+			}
+			for _, subject := range found {
+				selected[subject] = true
+			}
+		}
+		return nil
+	}
+	unknown := func(string) bool { return false }
+	// A declared metaclass is known even when this model has none of it.
+	declared := func(name string) bool { _, ok := ontology.LookupClass(name); return ok }
+	if err := selectNamed("qualified_names", names, p.QualifiedNames, unknown); err != nil {
+		return nil, err
+	}
+	if err := selectNamed("metaclasses", metaclasses, p.Metaclasses, declared); err != nil {
+		return nil, err
+	}
+	if err := selectNamed("annotation_types", annotationTypes, p.AnnotationTypes, unknown); err != nil {
+		return nil, err
+	}
+	return &apiJSONProjectionIndex{selected: selected}, nil
+}
+
+// apiJSONProjectionAnnotationTypes indexes, by the name of each annotation type, the elements
+// an annotation of that type is written with.
+func apiJSONProjectionAnnotationTypes(graph *rdf.Graph) *projectionNames {
+	annotationTypes := newProjectionNames()
 	for _, subject := range graph.SubjectsView() {
 		if apiJSONProjectionMetaclass(graph, subject) != "Annotation" {
 			continue
@@ -111,6 +144,13 @@ func newAPIJSONProjectionIndex(graph *rdf.Graph, writer *apiJSONElementWriter, p
 			}
 		}
 	}
+	apiJSONAddAnnotationMembers(graph, annotationTypes)
+	return annotationTypes
+}
+
+// apiJSONAddAnnotationMembers adds the members an annotation owns in its body, with the
+// owners and memberships that reach them.
+func apiJSONAddAnnotationMembers(graph *rdf.Graph, annotationTypes *projectionNames) {
 	for _, subject := range graph.SubjectsView() {
 		if !apiJSONIsAnnotationMember(graph, subject) {
 			continue
@@ -136,40 +176,6 @@ func newAPIJSONProjectionIndex(graph *rdf.Graph, writer *apiJSONElementWriter, p
 			apiJSONAddAnnotationBinding(graph, annotationTypes, name, subject)
 		}
 	}
-
-	selected := map[rdf.Term]bool{}
-	for _, name := range p.QualifiedNames {
-		found := names.byName[name]
-		if len(found) == 0 {
-			return nil, &APIJSONProjectionError{Selector: "qualified_names", Name: name}
-		}
-		for _, subject := range found {
-			selected[subject] = true
-		}
-	}
-	for _, name := range p.Metaclasses {
-		found := metaclasses.byName[name]
-		if len(found) == 0 {
-			// A declared metaclass is known even when this model has none of it.
-			if _, declared := ontology.LookupClass(name); !declared {
-				return nil, &APIJSONProjectionError{Selector: "metaclasses", Name: name}
-			}
-			continue
-		}
-		for _, subject := range found {
-			selected[subject] = true
-		}
-	}
-	for _, name := range p.AnnotationTypes {
-		found := annotationTypes.byName[name]
-		if len(found) == 0 {
-			return nil, &APIJSONProjectionError{Selector: "annotation_types", Name: name}
-		}
-		for _, subject := range found {
-			selected[subject] = true
-		}
-	}
-	return &apiJSONProjectionIndex{selected: selected}, nil
 }
 
 // apiJSONOwnsAnnotation reports whether subject annotates through an Annotation it owns, by the

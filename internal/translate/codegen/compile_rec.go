@@ -61,59 +61,79 @@ func (fc *funcCompiler) recordFields(r *Record) string {
 			r.Fields = append(r.Fields, f)
 			continue
 		}
-		u, ok := sf.Symbol.Decl.(*ast.Usage)
-		if !ok {
-			return fmt.Sprintf("%s.%s is not a usage", r.Short, sf.Name)
+		f, declared, why := fc.recordField(r, sf)
+		if why != "" {
+			return why
 		}
-		if u.Kind == ast.UsageCalc {
-			continue
+		if declared {
+			r.Fields = append(r.Fields, f)
 		}
-		if u.Kind != ast.UsageAttribute || sf.Symbol != sf.Declared || sf.Symbol.Owner() != r.sym || inheritsShape(u) || u.Direction != ast.DirNone {
-			return fmt.Sprintf("%s.%s is not an attribute %s declares itself", r.Short, sf.Name, r.Short)
-		}
-		b, err := fc.declaredBinding(r.sym.Scope, u, sf.Name)
-		if err != nil {
-			return whyOf(err)
-		}
-		switch e := b.t.Elem(); {
-		case e.IsFn():
-			return fmt.Sprintf("%s.%s holds a function value", r.Short, sf.Name)
-		case b.t.Many() && b.unique && e.IsRec():
-			return fmt.Sprintf("%s.%s, a unique collection of records, whose uniqueness violation names an object by its number", r.Short, sf.Name)
-		}
-		b = c.slotted(b, slot{key: specKey{sym: r.sym}, name: sf.Name, decl: u})
-		f := Field{Name: sf.Name, T: b.t, b: b}
-		if u.Value != nil {
-			if !u.ValueIsDefault || u.ValueIsInitial {
-				return fmt.Sprintf("%s.%s is bound to its value rather than given a default", r.Short, sf.Name)
-			}
-			v, ok := c.model.EvalWithin(unwrap(u.Value), runtime.DefaultMaxIntegerBits)
-			switch {
-			case !ok || b.t.Many():
-				return fmt.Sprintf("the default of %s.%s is computed as the record is made", r.Short, sf.Name)
-			case v.Kind == semantics.ValInt:
-				f.def = intLit(v)
-			case v.Kind == semantics.ValReal:
-				f.def = RealLit{Value: v.Real}
-			case v.Kind == semantics.ValRational && b.t.Elem() == TypeReal:
-				// A Real field holds the Rational default rounded once, as the interpreter does.
-				realValue, err := semantics.RealOf(v)
-				if err != nil {
-					return fmt.Sprintf("the default of %s.%s: %v", r.Short, sf.Name, err)
-				}
-				f.def = RealLit{Value: realValue.Real}
-			case v.Kind == semantics.ValBool:
-				f.def = BoolLit{Value: v.Bool}
-			default:
-				return fmt.Sprintf("the default of %s.%s is not a number or a Boolean", r.Short, sf.Name)
-			}
-		}
-		r.Fields = append(r.Fields, f)
 	}
 	if collection && r.elements < 0 {
 		return untypedElements(r)
 	}
 	return ""
+}
+
+// recordField compiles one feature of r into a field; a calculation is no field,
+// and why says what keeps the record from being compiled.
+func (fc *funcCompiler) recordField(r *Record, sf semantics.ShapeFeature) (f Field, declared bool, why string) {
+	c := fc.c
+	u, ok := sf.Symbol.Decl.(*ast.Usage)
+	if !ok {
+		return Field{}, false, fmt.Sprintf("%s.%s is not a usage", r.Short, sf.Name)
+	}
+	if u.Kind == ast.UsageCalc {
+		return Field{}, false, ""
+	}
+	if u.Kind != ast.UsageAttribute || sf.Symbol != sf.Declared || sf.Symbol.Owner() != r.sym || inheritsShape(u) || u.Direction != ast.DirNone {
+		return Field{}, false, fmt.Sprintf("%s.%s is not an attribute %s declares itself", r.Short, sf.Name, r.Short)
+	}
+	b, err := fc.declaredBinding(r.sym.Scope, u, sf.Name)
+	if err != nil {
+		return Field{}, false, whyOf(err)
+	}
+	switch e := b.t.Elem(); {
+	case e.IsFn():
+		return Field{}, false, fmt.Sprintf("%s.%s holds a function value", r.Short, sf.Name)
+	case b.t.Many() && b.unique && e.IsRec():
+		return Field{}, false, fmt.Sprintf("%s.%s, a unique collection of records, whose uniqueness violation names an object by its number", r.Short, sf.Name)
+	}
+	b = c.slotted(b, slot{key: specKey{sym: r.sym}, name: sf.Name, decl: u})
+	f = Field{Name: sf.Name, T: b.t, b: b}
+	if u.Value != nil {
+		if f.def, why = fc.fieldDefault(r, sf.Name, u, b.t); why != "" {
+			return Field{}, false, why
+		}
+	}
+	return f, true, ""
+}
+
+// fieldDefault is the literal a field of type t defaults to, or why its default is not compiled.
+func (fc *funcCompiler) fieldDefault(r *Record, name string, u *ast.Usage, t Type) (Expr, string) {
+	if !u.ValueIsDefault || u.ValueIsInitial {
+		return nil, fmt.Sprintf("%s.%s is bound to its value rather than given a default", r.Short, name)
+	}
+	v, ok := fc.c.model.EvalWithin(unwrap(u.Value), runtime.DefaultMaxIntegerBits)
+	switch {
+	case !ok || t.Many():
+		return nil, fmt.Sprintf("the default of %s.%s is computed as the record is made", r.Short, name)
+	case v.Kind == semantics.ValInt:
+		return intLit(v), ""
+	case v.Kind == semantics.ValReal:
+		return RealLit{Value: v.Real}, ""
+	case v.Kind == semantics.ValRational && t.Elem() == TypeReal:
+		// A Real field holds the Rational default rounded once, as the interpreter does.
+		realValue, err := semantics.RealOf(v)
+		if err != nil {
+			return nil, fmt.Sprintf("the default of %s.%s: %v", r.Short, name, err)
+		}
+		return RealLit{Value: realValue.Real}, ""
+	case v.Kind == semantics.ValBool:
+		return BoolLit{Value: v.Bool}, ""
+	default:
+		return nil, fmt.Sprintf("the default of %s.%s is not a number or a Boolean", r.Short, name)
+	}
 }
 
 // collectionElements is the feature a library Collection holds its elements in.
