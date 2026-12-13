@@ -381,8 +381,13 @@ func (m *Model) compileReferentClassification(scope *symbols.Scope, e *ast.Opera
 	if usage, ok := referent.Decl.(*ast.Usage); ok && usage.Value != nil && e.Operator == ast.OpAt {
 		return evaluatorUnsupported(span, operandValueLimitation, nil)
 	}
-	holds := e.Operator == ast.OpMetaAt && m.classifiedByType(m.indexedElement(referent), test.Type, test.TypeFQN)
-	return &symbols.FilterPredicate{Op: symbols.FilterConst, Value: boolValue(holds), Span: span}
+	if e.Operator == ast.OpAt {
+		return &symbols.FilterPredicate{Op: symbols.FilterConst, Value: boolValue(false), Span: span}
+	}
+	// The referent's metadata is read per evaluation: the `about` index it comes from may
+	// be partial while a condition is compiled.
+	test.Subject = referent
+	return test
 }
 
 // operandValueLimitation is the reason `x @ T` reports for a feature with a value: the
@@ -672,7 +677,10 @@ func (m *Model) referenceNotEvaluable(sym *symbols.Symbol) (string, bool) {
 			m.fqnOf(sym), m.fqnOf(owner)), true
 	}
 	usage, ok := sym.Decl.(*ast.Usage)
-	if !ok || usage.Value == nil {
+	if !ok {
+		return "", false
+	}
+	if usage.Value == nil {
 		return "", false
 	}
 	if !m.ModelLevelEvaluable(sym.OwnerScope, usage.Value) {
@@ -747,6 +755,9 @@ func (m *Model) evalPredicate(p *symbols.FilterPredicate, cand *symbols.Symbol) 
 		return p.Value, nil
 
 	case symbols.FilterClassify, symbols.FilterMetaClassify:
+		if p.Subject != nil {
+			cand = m.indexedElement(p.Subject)
+		}
 		return boolValue(m.classifiedByType(cand, m.predicateType(p), p.TypeFQN)), nil
 
 	case symbols.FilterFeature:
