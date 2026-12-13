@@ -21,10 +21,10 @@ var referenceAsk referenceRun
 func init() {
 	referenceFeature.link(func(fs *flag.FlagSet) {
 		fs.BoolVar(&referenceAsk.releases, "reference-releases", false, "Name the SysML v2 / KerML release this build carries and whether another can be fetched, and exit; reads no model")
-		fs.StringVar(&referenceAsk.lookup, referenceLookupFlag, "", "Look up a metaclass, an enumeration, a metamodel property as Class::property or a standard library declaration by qualified name in a release, with its source, and exit; reads no model")
-		fs.StringVar(&referenceAsk.search, referenceSearchFlag, "", "Search a release's metamodel and standard library names for this text and exit; reads no model")
-		fs.StringVar(&referenceAsk.release, referenceReleaseFlag, "", "Release -reference-lookup or -reference-search answers about, by its tag (2025-12); default the bundled one. Another is fetched and cached only with OPENSYSML_REFERENCE_REMOTE=1")
-		fs.IntVar(&referenceAsk.limit, referenceLimitFlag, 0, "Most hits -reference-search writes; default 50, at most 500")
+		fs.StringVar(&referenceAsk.lookup, "reference-lookup", "", "Look up a metaclass, an enumeration, a metamodel property as Class::property or a standard library declaration by qualified name in a release, with its source, and exit; reads no model")
+		fs.StringVar(&referenceAsk.search, "reference-search", "", "Search a release's metamodel and standard library names for this text and exit; reads no model")
+		fs.StringVar(&referenceAsk.release, "reference-release", "", "Release -reference-lookup or -reference-search answers about, by its tag (2025-12); default the bundled one. Another is fetched and cached only with OPENSYSML_REFERENCE_REMOTE=1")
+		fs.IntVar(&referenceAsk.limit, "reference-limit", 0, "Most hits -reference-search writes; default 50, at most 500")
 		fs.StringVar(&referenceAsk.form, "reference-form", "", "Form a reference answer is written in: text (default) or json")
 	})
 }
