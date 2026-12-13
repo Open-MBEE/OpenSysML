@@ -95,7 +95,8 @@ func OwnedResultExpressions(sym *symbols.Symbol) []ResultExpression {
 }
 
 // StatesOwnCondition reports whether sym's own body states a condition a check
-// evaluates: a result expression or a nested `assert`/`assume constraint` member.
+// evaluates: a result expression, a nested `assert`/`assume constraint` member or an
+// asserted constraint usage (`assert constraint c { … }`).
 func StatesOwnCondition(sym *symbols.Symbol) bool {
 	if !FunctionLike(sym) {
 		return false
@@ -105,6 +106,9 @@ func StatesOwnCondition(sym *symbols.Symbol) bool {
 			member = m.Member
 		}
 		if _, ok := member.(*ast.ConstraintMember); ok || IsResultExpression(member) {
+			return true
+		}
+		if usage, ok := member.(*ast.Usage); ok && usage.Kind == ast.UsageConstraint && usageAsserts(usage) {
 			return true
 		}
 	}

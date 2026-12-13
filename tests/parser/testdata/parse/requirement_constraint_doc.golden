@@ -1,0 +1,24 @@
+(RootNamespace
+  (Membership visibility="default"
+    (Package name="P" library=false standard=false
+      (Membership visibility="default"
+        (Usage kind="requirement" name="r" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (AssumeMember constraint="c2"
+            (Documentation locale=""))
+          (RequireMember constraint="r1"
+            (Documentation locale="")
+            (Comment about="" locale="")
+            (Comment about="r" locale="")
+            (Membership visibility="default"
+              (Usage kind="constraint" name="inner" ref=false direction="none" composite=false derived=false ordered=false nonunique=false prefix="assert"
+                (Documentation locale="")
+                (Comment about="" locale="")
+                (ConstraintMember assert=true negated=false
+                  (LiteralBool value=true)))))
+          (AssumeMember
+            (Documentation locale="")
+            (ConstraintMember assert=true negated=false
+              (LiteralBool value=true)))
+          (Usage kind="constraint" name="c4" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+            (Documentation locale="")
+            (Comment about="" locale="")))))))

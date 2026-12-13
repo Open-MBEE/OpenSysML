@@ -531,8 +531,11 @@ func (ctx *Context) caseMemberConditions(member scopedMember) []Condition {
 	if _, step := statementKeyword(member.node); step {
 		return nil
 	}
-	out := ctx.appendConditions(nil, member.node, member.scope, true, false, nil)
-	return ctx.appendCheckedConstraint(out, member)
+	// A constraint usage the case checks states what it holds once, as that check.
+	if _, _, ok := checkedConstraint(member); ok {
+		return ctx.appendCheckedConstraint(nil, member)
+	}
+	return ctx.appendConditions(nil, member.node, member.scope, true, false, nil)
 }
 
 // checkedConstraint is the nested constraint usage member is when the case requires, assumes,

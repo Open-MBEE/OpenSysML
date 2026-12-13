@@ -110,6 +110,7 @@
             (Relationship kind="typing" target=ScalarValues::Real
               (*ast.QualifiedName))
             (LiteralReal value="10.0")))
+        (Documentation locale="")
         (Membership visibility="default"
           (Usage kind="attribute" name="y" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
             (OperatorExpr operator="+"
@@ -140,15 +141,16 @@
             (LiteralReal value="5.0")))
         (Membership visibility="default"
           (PrefixMetadata type="Safety"))
-        (ConstraintMember assert=true negated=false keyword="assert" name="inner"
-          (Membership visibility="default"
-            (Usage kind="attribute" name="w" ref=false direction="in" composite=false derived=false ordered=false nonunique=false
-              (Relationship kind="typing" target=ScalarValues::Real
-                (*ast.QualifiedName))))
-          (ConstraintMember assert=true negated=false
-            (OperatorExpr operator=">"
-              (FeatureReference name="w")
-              (LiteralReal value="0.0"))))
+        (Membership visibility="default"
+          (Usage kind="constraint" name="inner" ref=false direction="none" composite=false derived=false ordered=false nonunique=false prefix="assert"
+            (Membership visibility="default"
+              (Usage kind="attribute" name="w" ref=false direction="in" composite=false derived=false ordered=false nonunique=false
+                (Relationship kind="typing" target=ScalarValues::Real
+                  (*ast.QualifiedName))))
+            (ConstraintMember assert=true negated=false
+              (OperatorExpr operator=">"
+                (FeatureReference name="w")
+                (LiteralReal value="0.0")))))
         (ConstraintMember assert=true negated=false
           (OperatorExpr operator=">"
             (FeatureReference name="z")
