@@ -550,9 +550,9 @@ func TestTranslatorConditionsJudgeTheSetAsTheEvaluatorDoes(t *testing.T) {
 	}
 }
 
-// TestTranslatorConditionsStopAtTheFirstFailure: the evaluator reads the
-// conditions in order and stops at a required one that fails, so a later one is
-// defined only where those before it hold; an assumption stops nothing.
+// TestTranslatorConditionsStopAtTheFirstFailure: the evaluator reads a requirement's
+// assumptions first, then its required conditions in order, and stops at the first that
+// fails, so a later one is defined only where those before it, assumptions included, hold.
 func TestTranslatorConditionsStopAtTheFirstFailure(t *testing.T) {
 	ctx, idx := fixture(t, "<test>", `
 		package test {
@@ -573,8 +573,8 @@ func TestTranslatorConditionsStopAtTheFirstFailure(t *testing.T) {
 		t.Fatalf("translate: %v", err)
 	}
 	want := []string{
-		"(or (not (> |test::P::b| 0)) (distinct |test::P::b| 0))",
-		"(or (not (and (> |test::P::b| 0) (> (/ (to_real |test::P::a|) (to_real |test::P::b|)) 1.0))) (distinct |test::P::a| 0))",
+		"(or (not (and (> |test::P::a| 0) (> |test::P::b| 0))) (distinct |test::P::b| 0))",
+		"(or (not (and (> |test::P::a| 0) (> |test::P::b| 0) (> (/ (to_real |test::P::a|) (to_real |test::P::b|)) 1.0))) (distinct |test::P::a| 0))",
 	}
 	got := make([]string, len(expr.Defined))
 	for i, d := range expr.Defined {
