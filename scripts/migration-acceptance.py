@@ -4,8 +4,8 @@
 import argparse
 import json
 import os
+import stat
 import sys
-from pathlib import Path
 
 VERDICTS = {"mapped", "approximated", "unmapped", "skipped"}
 
@@ -45,13 +45,13 @@ def evaluate(report, rejected):
 
 
 def read_report(name):
-    """Read the report the operator named: one regular file, at the path its links resolve to."""
-    # os.path.realpath reports a link loop as OSError on every supported Python; Path.resolve raised
-    # RuntimeError before 3.13.
-    path = Path(os.path.realpath(name, strict=True))
-    if not path.is_file():
-        raise ValueError(f"{name} is not a regular file")
-    return json.loads(path.read_text(encoding="utf-8"))
+    """Read the report the operator named: a regular file, or a pipe such as /dev/stdin or <(...)."""
+    with open(name, encoding="utf-8") as source:
+        # The kind is asked of the open file, so it is the kind of what is then read.
+        mode = os.fstat(source.fileno()).st_mode
+        if not (stat.S_ISREG(mode) or stat.S_ISFIFO(mode)):
+            raise ValueError(f"{name} is neither a regular file nor a pipe")
+        return json.loads(source.read())
 
 
 def main(argv=None):

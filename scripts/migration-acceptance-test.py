@@ -115,7 +115,7 @@ class AcceptanceTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertNotIn("Traceback", result.stderr)
 
-    def test_only_a_regular_file_is_read(self):
+    def test_only_a_regular_file_or_a_pipe_is_read(self):
         with tempfile.TemporaryDirectory() as directory:
             report = Path(directory) / "report.json"
             report.write_text(json.dumps(self.report("mapped")))
@@ -135,7 +135,18 @@ class AcceptanceTest(unittest.TestCase):
                     result = subprocess.run([sys.executable, str(SCRIPT), name],
                                             capture_output=True, text=True, check=False, timeout=30)
                     self.assertEqual(result.returncode, 2)
-                    self.assertIn("is not a regular file", result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+            self.assertIn("is neither a regular file nor a pipe", result.stderr)
+            piped = subprocess.run([sys.executable, str(SCRIPT), "/dev/stdin"], input=report.read_text(),
+                                   capture_output=True, text=True, check=False, timeout=30)
+            self.assertEqual(piped.returncode, 0, piped.stderr)
+            fifo = Path(directory) / "fifo.json"
+            os.mkfifo(fifo)
+            reader = subprocess.Popen([sys.executable, str(SCRIPT), str(fifo)],
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            fifo.write_text(report.read_text())
+            _, errors = reader.communicate(timeout=30)
+            self.assertEqual(reader.returncode, 0, errors)
 
     def test_each_policy_verdict_and_repeated_flags(self):
         for verdict in ("approximated", "unmapped", "skipped"):
