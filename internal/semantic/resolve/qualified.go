@@ -139,6 +139,18 @@ func (r *Resolver) membersNamed(scope *symbols.Scope, cur *symbols.Symbol, name 
 		all = hide.without(r.namedThroughNamespaces(r.LocalBindings(cur.Scope, name)))
 	}
 
+	// A feature cur's notation implies is its member under the name of the library feature it
+	// redefines, in place of that feature (KerML 8.3.3.3.4, 8.3.3.1.10).
+	if len(all) == 0 && r.model != nil && cur.Kind != symbols.SymbolPackage {
+		if implied, ok := r.model.(interface {
+			ImpliedMemberNamed(*symbols.Symbol, string) *symbols.Symbol
+		}); ok {
+			if member := implied.ImpliedMemberNamed(cur, name); member != nil {
+				all = hide.without([]*symbols.Symbol{member})
+			}
+		}
+	}
+
 	// A member cur inherits hides one its imports surface (KerML 8.3.3.1.4);
 	// what cur's features redefine is not inherited (KerML 8.3.3.3.6).
 	if len(all) == 0 {

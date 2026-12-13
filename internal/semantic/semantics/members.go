@@ -223,6 +223,27 @@ func (m *Model) eachMember(sym *symbols.Symbol, view memberView, declaring *symb
 				return
 			}
 		}
+		// So is a feature the owner's notation implies, named by the library feature it redefines (KerML 8.3.3.3.4).
+		for _, s := range m.impliedNamedMembers(scope.Owner()) {
+			name := m.EffectiveNameOf(s)
+			if seenName[name] {
+				continue
+			}
+			if !inherited && view.pending() && NotYetMember(s, declaring) {
+				continue
+			}
+			if !seenSym[s] {
+				if inherited && m.maskedBy(mask, s) {
+					continue
+				}
+				seenSym[s] = true
+				if !yield(s) {
+					stopped = true
+					return
+				}
+			}
+			positional = append(positional, name)
+		}
 		// Mark this scope's names only after processing it, so a short+primary
 		// pair in the same scope does not mask its own second key. A name no
 		// kept member binds masks nothing.
@@ -261,6 +282,9 @@ func (m *Model) LookupMember(sym *symbols.Symbol, name string) (*symbols.Symbol,
 	}
 	// Local first.
 	if s, ok := m.resolver.LocalBinding(sym.Scope, name); ok {
+		return s, true
+	}
+	if s := m.ImpliedMemberNamed(sym, name); s != nil {
 		return s, true
 	}
 	// If no scope (cached stdlib symbol), query index for direct children
@@ -348,6 +372,10 @@ func (m *Model) eachContributedMember(sym *symbols.Symbol, name string, yield fu
 			if stop {
 				return
 			}
+			// So is the feature sup's notation implies under the name (KerML 8.3.3.3.4).
+			if s := m.ImpliedMemberNamed(sup, name); s != nil && m.passedOnTo(sym, s) && !yield(s) {
+				return
+			}
 			continue
 		}
 		// A cached source with no scope is read from the index.
@@ -391,6 +419,54 @@ func (m *Model) positionallyNamedParameters(owner *symbols.Symbol) []*symbols.Sy
 		}
 	}
 	return out
+}
+
+// impliedNamedMembers are the features owner owns under a name no scope binds for them, the one of the
+// library feature each redefines (KerML 8.3.3.3.4 effectiveName): a flow's payload stated by its type
+// (8.3.4.9.5) and the ends its `from` and `to` imply, and a transition's transitionLinkSource and
+// transitionLink (SysML 8.3.17.9).
+func (m *Model) impliedNamedMembers(owner *symbols.Symbol) []*symbols.Symbol {
+	if m == nil || owner == nil || owner.Implicit != nil || owner.Recorded() {
+		return nil
+	}
+	var out []*symbols.Symbol
+	add := func(member *symbols.Symbol) {
+		if member == nil || member.Named() {
+			return
+		}
+		if _, named := m.EffectiveNamed(member); named {
+			out = append(out, member)
+		}
+	}
+	if flowKind(owner) && owner.Scope != nil {
+		owner.Scope.ForEachMember(func(member *symbols.Symbol) bool {
+			if member.OwnerScope == owner.Scope && IsFlowPayload(member) {
+				add(member)
+			}
+			return true
+		})
+		for _, end := range m.FlowEndMembers(owner) {
+			add(end)
+		}
+	}
+	if parts := m.transitionPartsOf(owner); parts != nil {
+		if len(parts.linkParameters) > 0 {
+			add(parts.linkParameters[0])
+		}
+		add(parts.transitionLink)
+	}
+	return out
+}
+
+// ImpliedMemberNamed is the feature owner's notation implies that takes name from the library feature it
+// redefines, which owner has in place of that feature (KerML 8.3.3.1.10); nil when it implies none under name.
+func (m *Model) ImpliedMemberNamed(owner *symbols.Symbol, name string) *symbols.Symbol {
+	for _, member := range m.impliedNamedMembers(owner) {
+		if m.EffectiveNameOf(member) == name {
+			return member
+		}
+	}
+	return nil
 }
 
 // PositionallyNamed reports whether sym is a parameter declared without a name of

@@ -1159,6 +1159,14 @@ func (r *Resolver) inheritedAsFrom(sym, found *symbols.Symbol, hide *refFilter) 
 	if redefiner := model.NamingRedefiner(sym, found); redefiner != nil {
 		return redefiner, true
 	}
+	// The feature whose own target is being resolved is not yet a member of sym, so what only it
+	// redefines, by a redefinition its notation implies, is still read there (KerML 8.3.3.3.6).
+	if hide != nil && sym.Scope != nil {
+		if declaring := sym.Scope.MemberDeclaring(hide.decl); declaring != nil &&
+			!model.InheritanceMaskedDeclaring(sym, declaring, found) {
+			return found, true
+		}
+	}
 	return nil, false
 }
 

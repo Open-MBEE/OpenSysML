@@ -203,7 +203,16 @@ func resolvesAfter(src, marker, name string, strict bool) (resolves, checked boo
 	// What strict conformance adds for the name is measured against the sibling under the default mode.
 	strict = false
 	base, _ := errorsWith("later")
-	return !unresolved && slices.Equal(codes, base), len(base) == 0
+	// The name may also settle an error of the sibling's: a payload redefining `payload` keeps that name for the flow's body.
+	clean, rest := len(base) == 0, base
+	for _, code := range codes {
+		at, found := slices.BinarySearch(rest, code)
+		if !found {
+			return false, clean
+		}
+		rest = slices.Delete(rest, at, at+1)
+	}
+	return !unresolved, clean
 }
 
 // Every declared element offered at a target, the library's included, validates once accepted: none

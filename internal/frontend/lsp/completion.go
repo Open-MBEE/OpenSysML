@@ -202,17 +202,17 @@ func (c *completionItems) addSpecializable(s *Server, scope *symbols.Scope, owne
 	for _, sym := range s.ws.MembersOfSpecializable(scope, owner, c.declaring, redefining) {
 		taken[sym] = true
 		// The usage's own name hides an inherited one from all but its redefinition.
-		own := named && !redefining && c.declaring != nil && symbols.MemberName(sym) == symbols.MemberName(c.declaring)
+		own := named && !redefining && c.declaring != nil && s.ws.NameOf(sym) == symbols.MemberName(c.declaring)
 		if inheritedBy(owner, sym) && !own {
 			c.addSymbol(s, sym)
-			offered[symbols.MemberName(sym)] = true
+			offered[s.ws.NameOf(sym)] = true
 		}
 	}
 	for _, sym := range s.ws.MembersOf(scope, owner) {
 		// A feature named by what it redefines leaves that name to the one redefined, already offered.
 		if inheritedBy(owner, sym) && !taken[sym] && sym != c.declaring &&
-			!(sym.Naming == symbols.NamedByRedefinition && offered[symbols.MemberName(sym)]) {
-			c.hidden[symbols.MemberName(sym)] = true
+			!(sym.Naming == symbols.NamedByRedefinition && offered[s.ws.NameOf(sym)]) {
+			c.hidden[s.ws.NameOf(sym)] = true
 		}
 	}
 }
@@ -309,7 +309,7 @@ func (c *completionItems) addSymbol(s *Server, sym *symbols.Symbol) {
 	}
 	// The usage's own name finds the usage, so a feature further out is offered by its qualified name.
 	shadowed := c.usageTarget && c.declaring != nil && sym.IsFeature() &&
-		symbols.MemberName(sym) == symbols.MemberName(c.declaring) && declaredAround(c.declaring.Owner(), sym)
+		s.ws.NameOf(sym) == symbols.MemberName(c.declaring) && declaredAround(c.declaring.Owner(), sym)
 	qualifies := sym.Kind == symbols.SymbolPackage || sym.Kind == symbols.SymbolNamespace
 	if c.qualified {
 		// After a qualifier the name is the segment written, and a definition the next qualifier.
@@ -318,10 +318,10 @@ func (c *completionItems) addSymbol(s *Server, sym *symbols.Symbol) {
 	}
 	if c.usageTarget && !sym.IsFeature() && !qualifies && sym.Kind != symbols.SymbolAlias {
 		// A usage specializes a feature; a type of the name hides whatever is declared further out.
-		c.hidden[symbols.MemberName(sym)] = true
+		c.hidden[s.ws.NameOf(sym)] = true
 		return
 	}
-	if c.hidden[symbols.MemberName(sym)] {
+	if c.hidden[s.ws.NameOf(sym)] {
 		return
 	}
 	if c.accepted != nil {
@@ -342,7 +342,7 @@ func (c *completionItems) addSymbol(s *Server, sym *symbols.Symbol) {
 	case qualifies:
 		named = c.addSegment
 	}
-	name := symbols.MemberName(sym)
+	name := s.ws.NameOf(sym)
 	if shadowed {
 		if fqn := s.ws.FQNOf(sym); fqn != "" {
 			item.Label = fqn
@@ -367,8 +367,11 @@ func (s *Server) judgeUsageTarget(c *completionItems, content []byte, scope *sym
 	c.usageTarget = true
 	owner := scope.Owner()
 	if flow := flowAt(content, scope, offset); flow != nil && payload {
-		// A payload that declares no name is no element to leave out, and its flow is not the one written.
+		// The payload is the one written, not its flow; one declaring no name is the flow's `payload` (KerML 8.3.3.3.4).
 		c.declaring = declaringAt(content, offset, flow)
+		if c.declaring == nil {
+			c.declaring = declaringAmong(content, offset, flow.AllMembers())
+		}
 		owner = flow.Owner()
 	} else {
 		c.declaring = declaringAt(content, offset, scope, scope.Parent())
@@ -1126,19 +1129,31 @@ var declaresType = map[string]bool{
 func declaringAt(content []byte, offset int, scopes ...*symbols.Scope) *symbols.Symbol {
 	offset = identStart(content, min(offset, len(content)))
 	start := statementStart(content, offset)
-	var declaring *symbols.Symbol
+	var members []*symbols.Symbol
 	for _, sc := range scopes {
-		if sc == nil {
+		if sc != nil {
+			members = append(members, sc.Members()...)
+		}
+	}
+	return declaringIn(start, offset, members)
+}
+
+// declaringAmong is declaringAt over members, which may declare no name.
+func declaringAmong(content []byte, offset int, members []*symbols.Symbol) *symbols.Symbol {
+	offset = identStart(content, min(offset, len(content)))
+	return declaringIn(statementStart(content, offset), offset, members)
+}
+
+// declaringIn returns the member whose declaration opens last in [start, offset).
+func declaringIn(start, offset int, members []*symbols.Symbol) *symbols.Symbol {
+	var declaring *symbols.Symbol
+	for _, sym := range members {
+		if sym == nil || sym.Decl == nil {
 			continue
 		}
-		for _, sym := range sc.Members() {
-			if sym == nil || sym.Decl == nil {
-				continue
-			}
-			if at := sym.Decl.Span().Offset; start <= at && at < offset &&
-				(declaring == nil || at > declaring.Decl.Span().Offset) {
-				declaring = sym
-			}
+		if at := sym.Decl.Span().Offset; start <= at && at < offset &&
+			(declaring == nil || at > declaring.Decl.Span().Offset) {
+			declaring = sym
 		}
 	}
 	return declaring

@@ -1054,6 +1054,24 @@ func (w *Workspace) MembersOfSpecializable(scope *symbols.Scope, sym, declaring 
 	return out
 }
 
+// NameOf is the name sym is a member under: the declared one, or the one a feature
+// declaring no name takes from the feature it redefines (KerML 8.3.3.3.4).
+func (w *Workspace) NameOf(sym *symbols.Symbol) string {
+	if sym == nil {
+		return ""
+	}
+	if name := symbols.MemberName(sym); name != "" {
+		return name
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var name string
+	w.queryLocked(sym.DocName, func(_ *resolve.Resolver, sem *semantics.Model) {
+		name = sem.EffectiveNameOf(sym)
+	})
+	return name
+}
+
 // ShortNameOf is the short name sym is referable by: the declared one, or the
 // one a feature declaring no name takes from its naming feature.
 func (w *Workspace) ShortNameOf(sym *symbols.Symbol) string {

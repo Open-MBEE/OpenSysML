@@ -12,7 +12,8 @@ import (
 )
 
 // Where a flow's payload names what it is typed by, subsets, redefines or references, completion offers
-// the features the flow inherits, `payload` among them, whether or not a sibling flow parses.
+// the features the flow inherits, `payload` among them, whether or not a sibling flow parses. A payload's
+// type is read with the payload in place, which redefines `payload` (KerML 8.3.4.9.5), so none is offered there.
 func TestCompletionOffersPayloadToAFlowPayloadSpecialization(t *testing.T) {
 	const head = "package M { item def Fuel; part def P { part a { out o : Fuel; } part b { in i : Fuel; }\n"
 	for _, tc := range []struct {
@@ -21,7 +22,7 @@ func TestCompletionOffersPayloadToAFlowPayloadSpecialization(t *testing.T) {
 	}{
 		{"beside a sibling redefining flow", "flow f1 of q redefines payload : Fuel from a.o to b.i;\n flow f2 of :>> }", "f2 of :>> ", true},
 		{"beside a sibling flow redefining payload itself", "flow q redefines payload : Fuel;\n flow of :>> }", " of :>> ", true},
-		{"payload typing beside a sibling redefining flow", "flow f1 of q redefines payload : Fuel from a.o to b.i;\n flow f2 of p : }", "f2 of p : ", true},
+		{"payload typing beside a sibling redefining flow", "flow f1 of q redefines payload : Fuel from a.o to b.i;\n flow f2 of p : }", "f2 of p : ", false},
 		{"with no sibling", "flow f2 of :>> }", "of :>> ", true},
 		{"before the ends", "flow f2 of :>> from a.o to b.i; }", "of :>> ", true},
 		{"named payload", "flow f2 of p :>> ; }", "of p :>> ", true},
@@ -35,11 +36,11 @@ func TestCompletionOffersPayloadToAFlowPayloadSpecialization(t *testing.T) {
 		{"unnamed flow before its end", "flow of :>> ; }", "of :>> ", true},
 		{"at the end of the target a named payload redefines", "flow f2 of p :>> payload : Fuel from a.o to b.i; }", ":>> payload", true},
 		{"after the target a named payload redefines", "flow f2 of p :>> payload, ; }", "payload, ", true},
-		{"payload typing", "flow f2 of p : }", "of p : ", true},
+		{"payload typing", "flow f2 of p : }", "of p : ", false},
 		{"type of a payload that redefines it", "flow f2 of q redefines payload : ; }", "payload : ", false},
-		{"type of a payload that subsets it", "flow f2 of q subsets payload : ; }", "payload : ", true},
+		{"type of a payload that subsets it", "flow f2 of q subsets payload : ; }", "payload : ", false},
 		{"payload named as the feature it redefines", "flow f2 of payload :>>  from a.o to b.i; }", "of payload :>> ", true},
-		{"type after a qualified target ending in a clause keyword", "flow f2 of q subsets Carry::default : ; }", "default : ", true},
+		{"type after a qualified target ending in a clause keyword", "flow f2 of q subsets Carry::default : ; }", "default : ", false},
 		{"named payload of a flow whose body redefines payload", "flow f2 of p :>>  from a.o to b.i { item z :>> payload; } }", "of p :>> ", true},
 		{"unnamed payload of a flow whose body redefines payload", "flow f2 of :>>  from a.o to b.i { item z :>> payload; } }", "of :>> ", true},
 		{"payload named payload in a flow whose body redefines payload", "flow f2 of payload :>>  from a.o to b.i { item z :>> payload; } }", "of payload :>> ", true},
@@ -53,7 +54,7 @@ func TestCompletionOffersPayloadToAFlowPayloadSpecialization(t *testing.T) {
 		{"after the ends", "flow f2 of p :>> payload from }", "from ", false},
 		{"another usage", "item x :>> }", "x :>> ", false},
 		{"partial name", "flow f2 of :>> pay }", ":>> pay", true},
-		{"second type", "flow f2 of p : Fuel, ; }", "Fuel, ", true},
+		{"second type", "flow f2 of p : Fuel, ; }", "Fuel, ", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := head + " " + tc.body + " }\n"
