@@ -33,6 +33,7 @@ func TestRuntimeRobustnessCalcUsage(t *testing.T) {
 	t.Run("multiple_outputs_invoked_as_an_expression", testMultipleOutputsInvokedAsAnExpression)
 	t.Run("inherited_binding_reads_redefining_usage_without_a_result", testInheritedBindingReadsRedefiningUsageWithoutAResult)
 	t.Run("calc_usage_unnamed_input_override_without_a_value", testCalcUsageUnnamedInputOverrideWithoutAValue)
+	t.Run("calc_usage_unnamed_input_beyond_inherited_without_a_value", testCalcUsageUnnamedInputBeyondInheritedWithoutAValue)
 	t.Run("calc_arguments_out_of_signature_order", testCalcArgumentsOutOfSignatureOrder)
 }
 
@@ -567,5 +568,38 @@ func testCalcArgumentsOutOfSignatureOrder(t *testing.T) {
 		if !errors.Is(err, ErrTypeMismatch) || !strings.Contains(err.Error(), c.names) {
 			t.Errorf("%s out of signature order: %v; want a type mismatch naming %s", c.calc, err, c.names)
 		}
+	}
+}
+
+// testCalcUsageUnnamedInputBeyondInheritedWithoutAValue: an unnamed input past the inherited ones is a
+// parameter of its own, which a usage must supply; arguments past the declared inputs are still refused.
+func testCalcUsageUnnamedInputBeyondInheritedWithoutAValue(t *testing.T) {
+	src := `
+		package test {
+			calc def Required {
+				in n : Integer[1] default = 1;
+				out a = n + 1;
+			}
+			calc def Further :> Required { in : Integer[1]; in : Integer[1]; }
+			calc c : Further;
+		}
+	`
+	idx, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, src))
+	ctx.maxSteps = 10000
+	sym := findSymbolByName(idx.DocumentRoot("<test>"), "c", ast.DefCalc)
+	if sym == nil {
+		t.Fatal("calc usage c not found")
+	}
+	value, err := ctx.calcUsageOutput(sym, "a", sym.OwnerScope, nil)
+	if err != nil || value.Kind != ValUndetermined || !strings.Contains(value.Undetermined().reason, `parameter "<input 2>"`) {
+		t.Errorf("output a of c = %s, %v; want undetermined naming the second input by its position", FormatTraceValue(value), err)
+	}
+	further := findSymbolByName(idx.DocumentRoot("<test>"), "Further", ast.DefCalc)
+	if further == nil {
+		t.Fatal("calc def Further not found")
+	}
+	three := []Value{constInt(1), constInt(2), constInt(3)}
+	if _, err := ctx.InvokeCalc(further, three, further.OwnerScope); !errors.Is(err, errCalcArity) || !strings.Contains(err.Error(), "takes 2 argument(s), got 3") {
+		t.Errorf("three arguments to Further: %v; want an arity error counting both inputs", err)
 	}
 }
