@@ -145,3 +145,85 @@ func TestAssertedBodyVerdictTable(t *testing.T) {
 		}
 	}
 }
+
+// An asserted body a constraint only assumes is an assumption whether or not it states steps:
+// false, it excuses a requirement and fails nothing in a constraint, which still reads it to
+// its end, and its `assert not` is the assumption's complement.
+func TestAssumedAssertedBodyVerdictTable(t *testing.T) {
+	const holds, violated, erred = "holds", "violated", "error"
+	rows := []struct {
+		requirement bool
+		body, want  string
+	}{
+		{true, "assume constraint { assert constraint g { %s level > 100 } } require constraint { level > 10 }", holds},
+		{true, "assume constraint { assert constraint g { %s level > 100 } } require constraint { level > 1 }", holds},
+		{true, "assume constraint { assert constraint g { %s level > 1 } } require constraint { level > 10 }", violated},
+		{true, "assume constraint { assert not constraint g { %s level > 1 } } require constraint { level > 10 }", holds},
+		{true, "assume constraint { assert not constraint g { %s level > 100 } } require constraint { level > 10 }", violated},
+		{true, "require constraint { assert constraint o { assume constraint { assert constraint g { %s level > 100 } } level > 10 } }", holds},
+		{true, "require constraint { assert not constraint o { assume constraint { assert constraint g { %s level > 100 } } level > 10 } }", violated},
+		{true, "require constraint { assert constraint o { assume constraint { assert constraint g { %s level > 100; 10 / z > 1 } } level > 1 } }", holds},
+		{false, "assert constraint o { assume constraint { assert constraint g { %s level > 100 } } level > 1 }", holds},
+		{false, "assume constraint { assert constraint g { %s level > 100 } } level > 1", holds},
+		{false, "assume constraint { assert constraint g { %s level > 100 } } level > 10", violated},
+		{false, "assert constraint o { assume constraint { assert constraint g { %s 10 / z > 1 } } level > 1 }", erred},
+		{false, "assert constraint o { assume constraint { assert constraint g { %s level > 100; 10 / z > 1 } } level > 1 }", erred},
+		{false, "assert constraint o { assume constraint { assert not constraint g { %s level > 1 } } level > 1 }", holds},
+	}
+	const attributes = "attribute level : ScalarValues::Integer = 5; attribute z : ScalarValues::Integer = 0;"
+	const steps = "attribute x : ScalarValues::Integer = 0; assign x := level;"
+	type cell struct {
+		name, label, want string
+		requirement       bool
+	}
+	var cells []cell
+	var model strings.Builder
+	model.WriteString("package test {\n")
+	for i, row := range rows {
+		for _, stepped := range []bool{false, true} {
+			for _, named := range []bool{true, false} {
+				body, form := row.body, "plain"
+				if !named {
+					body, form = strings.ReplaceAll(body, "constraint g {", "constraint {"), "unnamed"
+				}
+				stated := ""
+				if stepped {
+					stated, form = steps, form+", steps"
+				}
+				body = fmt.Sprintf(body, stated)
+				kind := "constraint"
+				if row.requirement {
+					kind = "requirement"
+				}
+				name := fmt.Sprintf("D%d_%t_%t", i, stepped, named)
+				fmt.Fprintf(&model, "%s def %s { %s %s }\n", kind, name, attributes, body)
+				cells = append(cells, cell{name, kind + ": " + row.body + " (" + form + ")", row.want, row.requirement})
+			}
+		}
+	}
+	model.WriteString("}\n")
+
+	ctx, scope := conditionFixture(t, model.String())
+	for _, cell := range cells {
+		sym := requirementNamed(t, scope, cell.name)
+		evaluate := ctx.EvaluateConstraint
+		if cell.requirement {
+			evaluate = ctx.EvaluateRequirement
+		}
+		got, err := evaluate(sym, sym.OwnerScope)
+		read := violated
+		var violation *ViolationError
+		switch {
+		case err != nil && !errors.As(err, &violation):
+			read = erred
+			if !strings.Contains(err.Error(), "division by zero") {
+				read = err.Error()
+			}
+		case got:
+			read = holds
+		}
+		if read != cell.want {
+			t.Errorf("%s: %s, want %s", cell.label, read, cell.want)
+		}
+	}
+}

@@ -363,10 +363,7 @@ func (ctx *Context) appendConstraintBody(out []Condition, m *ast.ConstraintMembe
 		withSteps := Condition{Group: body, Required: required,
 			Steps: ctx.constraintBodySteps(steps, stepMembers, bodyScope, stepNode)}
 		if !negated {
-			for i := range withSteps.Group {
-				withSteps.Group[i].Required = withSteps.Group[i].Required && required
-			}
-			return append(out, withSteps)
+			return append(out, inRole(withSteps, required))
 		}
 		// Its conditions keep their roles: the negation is of the body's verdict (Body).
 		withSteps.Negated, withSteps.Body = true, true
@@ -374,12 +371,28 @@ func (ctx *Context) appendConstraintBody(out []Condition, m *ast.ConstraintMembe
 	}
 	if !negated {
 		for _, c := range body {
-			c.Required = c.Required && required
-			out = append(out, c)
+			out = append(out, inRole(c, required))
 		}
 		return out
 	}
 	return appendDenial(out, body, required)
+}
+
+// inRole returns c as a body that is required, or only assumed, states it: assumed, c is an
+// assumption, and so is each condition the steps of an undenied body leave, judged on its own.
+func inRole(c Condition, required bool) Condition {
+	if required {
+		return c
+	}
+	c.Required = false
+	if c.Steps != nil && !c.Negated {
+		group := make([]Condition, len(c.Group))
+		for i, sub := range c.Group {
+			group[i] = inRole(sub, false)
+		}
+		c.Group = group
+	}
+	return c
 }
 
 // appendDenial appends the negation of body as one condition of the role required gives it.
@@ -424,8 +437,7 @@ func (ctx *Context) appendAssertedConditions(out []Condition, asserted *symbols.
 	// Unnegated, each condition keeps its role, so one the body only assumes fails nothing.
 	if !negated {
 		for _, c := range group {
-			c.Required = c.Required && required
-			out = append(out, c)
+			out = append(out, inRole(c, required))
 		}
 		return out
 	}
