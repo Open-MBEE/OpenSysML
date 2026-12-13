@@ -192,3 +192,42 @@ func mustGit(t *testing.T, repo string, args ...string) string {
 	}
 	return out
 }
+
+// censusBase is the roots of a census baseline, each stating the digest of its pilot records.
+const censusBase = "{\n  \"roots\": [\n    {\n      \"name\": \"training\",\n      \"pilotRecords\": \"xor-sha256:" + digestBase + "\"\n    }\n  ]\n}\n"
+
+const (
+	digestBase   = "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+	digestOurs   = "3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c"
+	digestTheirs = "5555555555555555555555555555555555555555555555555555555555555555"
+	digestMerged = "6666666666666666666666666666666666666666666666666666666666666666"
+)
+
+// A records digest two branches both rewrote, which git's merge conflicts on, merges through the
+// driver to the XOR of the three; the same digests in the scheme before it stay in conflict.
+func TestGitMergesARecordsDigestThroughTheDriver(t *testing.T) {
+	repo := branchesOf(t, censusBase, strings.Replace(censusBase, digestBase, digestOurs, 1), strings.Replace(censusBase, digestBase, digestTheirs, 1))
+	if out, err := git(repo, "merge", "--no-edit", "theirs"); err == nil {
+		t.Fatalf("git's line merge no longer conflicts here, so the test proves nothing:\n%s", out)
+	}
+	mustGit(t, repo, "merge", "--abort")
+	configure(t, repo)
+	mustGit(t, repo, "merge", "--no-edit", "theirs")
+	merged, err := os.ReadFile(filepath.Join(repo, tracked)) // #nosec G304 -- the test's own repository
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.Replace(censusBase, digestBase, digestMerged, 1); string(merged) != want {
+		t.Fatalf("merged %q, want %q", merged, want)
+	}
+
+	former := strings.Replace(censusBase, "xor-sha256:", "sha256:", 1)
+	repo = branchesOf(t, former, strings.Replace(former, digestBase, digestOurs, 1), strings.Replace(former, digestBase, digestTheirs, 1))
+	configure(t, repo)
+	if out, err := git(repo, "merge", "--no-edit", "theirs"); err == nil {
+		t.Fatalf("a digest no merge restates merged:\n%s", out)
+	}
+	if status := mustGit(t, repo, "status", "--porcelain"); !strings.Contains(status, "UU "+tracked) {
+		t.Fatalf("the file is not left in conflict:\n%s", status)
+	}
+}
