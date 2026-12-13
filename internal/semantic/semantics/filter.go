@@ -339,14 +339,55 @@ func composesFilterOperands(op ast.OperatorKind) bool {
 
 // compileClassification compiles `@T` and `@@T`. The operand is the element the
 // condition is evaluated for, which the syntax leaves out; an explicit `self`
-// says the same thing, and anything else names another element, which a filter
-// condition cannot reach.
+// says the same thing, and any other operand is a reference judged by its referent.
 func (m *Model) compileClassification(scope *symbols.Scope, e *ast.OperatorExpr) *symbols.FilterPredicate {
-	if len(e.Operands) > 1 || (len(e.Operands) == 1 && !isSelfReference(e.Operands[0])) {
-		return unsupported(spanOf(e), fmt.Sprintf("`%s` in a filter condition classifies the element being filtered, so it takes no left operand", e.Operator))
+	if len(e.Operands) == 0 {
+		return m.classificationPredicate(scope, e)
 	}
-	return m.classificationPredicate(scope, e)
+	reference, ok := e.Operands[0].(*ast.FeatureReference)
+	if len(e.Operands) > 1 || !ok || reference.Name == nil {
+		return unsupported(spanOf(e), fmt.Sprintf("`%s` in a filter condition classifies the element being filtered or one it names", e.Operator))
+	}
+	referent, ok := m.resolver.ResolveQualified(scope, reference.Name)
+	if !ok || referent == nil {
+		if isSelfReference(reference) {
+			// Unresolved where nothing has a `self`, which name resolution reports.
+			return m.classificationPredicate(scope, e)
+		}
+		return unresolvedReference(spanOf(reference), fmt.Sprintf("%s does not resolve", reference.Name.Text()))
+	}
+	if m.IsSelf(referent) {
+		return m.classificationPredicate(scope, e)
+	}
+	return m.compileReferentClassification(scope, e, referent)
 }
+
+// compileReferentClassification compiles `x @ T` and `x @@ T` for a referent that is not the
+// candidate's `self`: one answer for every candidate. `x` evaluates to its referent (KerML
+// 8.4.4.9.8 rule 3), an element no type classifies, so `@` is false (7.4.9.2); `x @@ T` is
+// `x.metadata @ T`, a test of the referent's own metadata (8.4.4.9.8 rule 4).
+func (m *Model) compileReferentClassification(scope *symbols.Scope, e *ast.OperatorExpr, referent *symbols.Symbol) *symbols.FilterPredicate {
+	span := spanOf(e)
+	if resolved, ok := m.resolver.ResolveAliasTarget(referent); ok && resolved != nil {
+		referent = resolved
+	}
+	if reason, notEvaluable := m.referenceNotEvaluable(referent); notEvaluable {
+		return unsupported(span, reason)
+	}
+	test := m.classificationPredicate(scope, e)
+	if test.Op == symbols.FilterUnsupported {
+		return test
+	}
+	if usage, ok := referent.Decl.(*ast.Usage); ok && usage.Value != nil && e.Operator == ast.OpAt {
+		return evaluatorUnsupported(span, operandValueLimitation, nil)
+	}
+	holds := e.Operator == ast.OpMetaAt && m.classifiedByType(m.indexedElement(referent), test.Type, test.TypeFQN)
+	return &symbols.FilterPredicate{Op: symbols.FilterConst, Value: boolValue(holds), Span: span}
+}
+
+// operandValueLimitation is the reason `x @ T` reports for a feature with a value: the
+// spec classifies what that value evaluates to.
+const operandValueLimitation = "the operand of `@` has a value, which OpenSysML does not classify in a filter condition"
 
 // classificationPredicate compiles the test `@T`/`@@T` states, leaving the
 // element it is evaluated for to the caller: a filter condition supplies the
