@@ -70,8 +70,9 @@ beside the baseline, and the baseline carries no recording date: two branches th
 model of ours and re-record move different lines, where one digest per input and the date were
 lines both rewrote, so the second to land had to merge and re-record. `pilotRecords` is stated per
 root for the same reason: two branches whose edits move the pilot's column in different roots
-rewrite different lines. Two branches that edit the same file or files on neighbouring lines, or
-that move the pilot's column of one root, still meet there. This repository's own rules are not digested (a branch would move
+rewrite different lines, and two that move the pilot's column of one root rewrite one line the
+merge driver merges (below). Two branches that edit the same file or files on neighbouring lines
+still meet there. This repository's own rules are not digested (a branch would move
 the baseline without moving a count), so a rule change is caught where it moves a count or the
 `silent` list, and nowhere else. To re-record:
 
@@ -111,9 +112,38 @@ need the driver. The records and the baseline merge cell by cell rather than lin
 one branch moved takes that branch's value and one both moved takes the sum of the two movements.
 A merged file is the measurement only once `-check -recorded-pilot` reproduces it; when it does
 not, `-update -recorded-pilot` re-records it without the pilot; a digest two branches did rewrite
-differently is a conflict, not a merge. It re-records our columns only: where a root's pilot column no longer matches
-its `pilotRecords`, because a merge summed a pilot cell or took one side's digest, it refuses, and the
-column is re-recorded by `-update` with the exporter.
+differently is a conflict, not a merge, unless it is a `pilotRecords`. It re-records our columns only: where a root's pilot column no longer matches
+its `pilotRecords`, it refuses, and the column is re-recorded by `-update` with the exporter.
+
+**The `pilotRecords` digest merges.** It is written `xor-sha256:` and is the XOR of one SHA-256 per
+line of the root's pilot column (its pilot totals, and each rule's five pilot counts), so the driver
+states the column two branches wrote apart as base ^ ours ^ theirs with no access to the records:
+two pull requests that each add rules to a root, or move different rules' pilot counts, merge and
+`-check -recorded-pilot` reproduces the result with no re-record. The merged digest reproduces only
+when every line of the merged column is a line one side's export wrote: where both branches moved
+one pilot cell (the merge sums the movements, which no export measured), or wrote one line alike
+beside lines they wrote apart (both digests hold it and the XOR drops it), or an edit moved a cell
+or a total, `-check -recorded-pilot` and `-update -recorded-pilot` refuse the column and `-update`
+with the exporter re-records it.
+
+The digest pins the lines, not the files they were exported over; those are held by
+`derived_census_inputs.tsv`, which merges file by file. A line one branch exported therefore merges
+with the other branch's edit to a model of the same root, and is held to the merged inputs by the
+nightly `-check -require-exporter`, not by the pull request's check.
+
+A baseline recorded before this scheme states `sha256:` digests, one hash over the whole column,
+which no merge restates. `go run -C tools ./cmd/derived-census -restate` rewrites them in place
+without the pilot, each only once the recorded column verifies the digest it replaces and the
+recorded inputs are the checkout's, and `-check` and `-update -recorded-pilot` refuse an
+unrestated baseline by naming it.
+
+A branch cut before the scheme that re-exported no root takes `develop`'s digests in the merge. One
+that re-exported a root shares with `develop` an ancestor that states the former scheme, so the
+driver leaves that root's digest in conflict, whether the branch restated first or not. Run in that
+merge while the baseline is still unmerged, `-restate` reads the baseline and records of the ancestor and of both sides from git,
+restates each digest of the former scheme once that commit's own column verifies it, and writes the
+driver's merge of the three: `git add` the baseline, and `-check -recorded-pilot` reproduces it with
+no re-export, under the same conditions as any merged digest.
 
 `TestDerivedCensusBaselineKeysServedRules` (`internal/semantic/metamodel`) holds the committed
 baseline to `rules.go` without corpora or Java: every rule it counts is served and its served total
