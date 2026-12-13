@@ -1818,6 +1818,11 @@ func (inst *Instance) materializeDerived(ctx *Context, fv *FeatureValue, name st
 	return held, err
 }
 
+// nothingJournaled is the commit and the rollback of a value no journal follows.
+func nothingJournaled() {
+	// Nothing was journaled, so there is nothing to keep or to undo.
+}
+
 // holdDerived holds what derive states for the feature, recording what it reads, once
 // that conforms to the feature's multiplicity and type.
 func (inst *Instance) holdDerived(ctx *Context, fv *FeatureValue, name string, derive func() (Value, error)) (*FeatureValue, error) {
@@ -1829,7 +1834,7 @@ func (inst *Instance) holdDerived(ctx *Context, fv *FeatureValue, name string, d
 	ctx.heldConstruction = construction
 	defer func() { ctx.heldConstruction = construction.outer }()
 	// A constructor value is held whole or not at all: refused, it leaves no object behind.
-	commit, rollback := func() {}, func() {}
+	commit, rollback := nothingJournaled, nothingJournaled
 	if construction.expr != nil {
 		commit, rollback = ctx.beginJournal()
 	}
@@ -2503,44 +2508,51 @@ func (ctx *Context) outsideRefusal(inst *Instance, fv, held *FeatureValue, other
 		if slices.ContainsFunc(within, func(in Value) bool { return ctx.equalValues(value, in) }) {
 			continue
 		}
-		name, subsetted := fv.Feature.Name, held.Feature.Name
-		// A value written apart from what a feature it subsets holds, or from one written to an optional feature
-		// beside it, is read as written; the subsetted feature, holding at most one, reports the two.
-		if fv.Written && (other == subsetted || ctx.subsetsFeature(inst, name, other) ||
-			(fewestOf(fv.Feature.Multiplicity) == 0 || held.Feature.DefaultValue != nil) && ctx.written(inst, other)) {
-			if own || !held.Feature.Scalar() {
-				continue
-			}
-			return &writtenApartError{in: inst, typ: inst.Type.Name, feature: subsetted, held: other, heldValue: ctx.heldNames(inst, held),
-				below: name, belowValue: ctx.heldNames(inst, fv)}
+		if err := ctx.outsideValueRefusal(inst, fv, held, other, own, value, within); err != nil {
+			return err
 		}
-		// Two declared parts stay apart, each feature holding the one it names; two objects written apart are not merged.
-		if ctx.mayBeOneObject(value, within) {
-			if !fv.Written && !held.Written && !ctx.written(inst, other) {
-				continue
-			}
-			// Only a feature of one value has its features hold one object; one of many is told what it lacks.
-			if held.Feature.Scalar() {
-				return fmt.Errorf("feature value %s.%s: %w: %s and %s must hold one object, as %s holds both",
-					inst.Type.Name, name, errOneValueNotBuilt, name, other, subsetted)
-			}
-		}
-		// A data value the subsetted feature's type admits none like is refused for its type, whatever that one states.
-		if _, object := value.Object(); !object && held.Feature.Type != nil {
-			if refusal, refused := ctx.elementRefusal(held.Feature.DeclScope(), held.Feature.Type, &value, admitDeclared); refused {
-				return fmt.Errorf("feature value %s.%s: %w: %s", inst.Type.Name, name, ErrTypeMismatch, refusal)
-			}
-		}
-		// A value the subsetted feature states itself is one its subsetter's must be (KerML 1.1 §7.3.4.4); one it
-		// takes from a subsetter is another value of a feature holding one.
-		if other == subsetted && !held.Feature.defaultIsFallback() {
-			return fmt.Errorf("feature value %s.%s: %w: %s states %s, which is no value of %s",
-				inst.Type.Name, name, ErrSubsettingViolation, name, ctx.heldNames(inst, fv), subsetted)
-		}
-		return fmt.Errorf("feature value %s.%s: %w: %s states a value other than the one %s gives %s, which holds at most one",
-			inst.Type.Name, name, ErrMultiplicityViolation, name, other, subsetted)
 	}
 	return nil
+}
+
+// outsideValueRefusal is outsideRefusal for one value fv holds that is none of within, which held holds.
+func (ctx *Context) outsideValueRefusal(inst *Instance, fv, held *FeatureValue, other string, own bool, value Value, within []Value) error {
+	name, subsetted := fv.Feature.Name, held.Feature.Name
+	// A value written apart from what a feature it subsets holds, or from one written to an optional feature
+	// beside it, is read as written; the subsetted feature, holding at most one, reports the two.
+	if fv.Written && (other == subsetted || ctx.subsetsFeature(inst, name, other) ||
+		(fewestOf(fv.Feature.Multiplicity) == 0 || held.Feature.DefaultValue != nil) && ctx.written(inst, other)) {
+		if own || !held.Feature.Scalar() {
+			return nil
+		}
+		return &writtenApartError{in: inst, typ: inst.Type.Name, feature: subsetted, held: other, heldValue: ctx.heldNames(inst, held),
+			below: name, belowValue: ctx.heldNames(inst, fv)}
+	}
+	// Two declared parts stay apart, each feature holding the one it names; two objects written apart are not merged.
+	if ctx.mayBeOneObject(value, within) {
+		if !fv.Written && !held.Written && !ctx.written(inst, other) {
+			return nil
+		}
+		// Only a feature of one value has its features hold one object; one of many is told what it lacks.
+		if held.Feature.Scalar() {
+			return fmt.Errorf("feature value %s.%s: %w: %s and %s must hold one object, as %s holds both",
+				inst.Type.Name, name, errOneValueNotBuilt, name, other, subsetted)
+		}
+	}
+	// A data value the subsetted feature's type admits none like is refused for its type, whatever that one states.
+	if _, object := value.Object(); !object && held.Feature.Type != nil {
+		if refusal, refused := ctx.elementRefusal(held.Feature.DeclScope(), held.Feature.Type, &value, admitDeclared); refused {
+			return fmt.Errorf("feature value %s.%s: %w: %s", inst.Type.Name, name, ErrTypeMismatch, refusal)
+		}
+	}
+	// A value the subsetted feature states itself is one its subsetter's must be (KerML 1.1 §7.3.4.4); one it
+	// takes from a subsetter is another value of a feature holding one.
+	if other == subsetted && !held.Feature.defaultIsFallback() {
+		return fmt.Errorf("feature value %s.%s: %w: %s states %s, which is no value of %s",
+			inst.Type.Name, name, ErrSubsettingViolation, name, ctx.heldNames(inst, fv), subsetted)
+	}
+	return fmt.Errorf("feature value %s.%s: %w: %s states a value other than the one %s gives %s, which holds at most one",
+		inst.Type.Name, name, ErrMultiplicityViolation, name, other, subsetted)
 }
 
 // errWrittenApart marks the multiplicity violation of a feature of one value written apart from one below it.

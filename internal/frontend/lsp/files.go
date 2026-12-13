@@ -116,7 +116,7 @@ func (s *Server) loadFolders(ctx context.Context) {
 
 	s.debugEdit(ctx, "", func() {
 		for _, folder := range folders {
-			s.loadFolder(folder)
+			s.loadFolder(ctx, folder)
 		}
 	})
 	s.refreshOpenDiagnostics(ctx, "")
@@ -125,22 +125,22 @@ func (s *Server) loadFolders(ctx context.Context) {
 // loadFolder reads the model sources one folder holds, skipping hidden and
 // vendored directories and passing over entries it cannot read, and those of
 // the installed projects the folder's project uses.
-func (s *Server) loadFolder(folder string) { s.scanFolder(folder, -1) }
+func (s *Server) loadFolder(ctx context.Context, folder string) { s.scanFolder(ctx, folder, -1) }
 
 // scanFolder is loadFolder over at most budget directories, every directory
 // when budget is negative; a walk that runs out of budget stops where it is.
 // The sources found are indexed as one batch, not one at a time: each document
 // added alone would re-derive the imports of every package that reads it.
-func (s *Server) scanFolder(folder string, budget int) {
-	paths, _ := s.walkWorkspace(folder, budget)
-	s.loadFilesFromDisk(paths)
+func (s *Server) scanFolder(ctx context.Context, folder string, budget int) {
+	paths, _ := s.walkWorkspace(ctx, folder, budget)
+	s.loadFilesFromDisk(ctx, paths)
 }
 
 // walkWorkspace is walkFolder over folder followed by the directories of the
 // installed projects that the project at or above folder uses, each once; the
 // dependency sources are recorded against folder so they can be dropped with it.
-func (s *Server) walkWorkspace(folder string, budget int) (paths, unlisted []string) {
-	paths, unlisted = walkFolder(s.sessionCtx, folder, budget, nil)
+func (s *Server) walkWorkspace(ctx context.Context, folder string, budget int) (paths, unlisted []string) {
+	paths, unlisted = walkFolder(ctx, folder, budget, nil)
 	seen := make(map[string]bool, len(paths))
 	for _, path := range paths {
 		seen[path] = true
@@ -153,7 +153,7 @@ func (s *Server) walkWorkspace(folder string, budget int) (paths, unlisted []str
 		} else {
 			// A project nested in an installed one is a project of its own,
 			// read through its own installation.
-			more, failed = walkFolder(s.sessionCtx, used.Dir, -1, project.IsProjectDir)
+			more, failed = walkFolder(ctx, used.Dir, -1, project.IsProjectDir)
 		}
 		unlisted = append(unlisted, failed...)
 		for _, path := range more {
@@ -226,21 +226,21 @@ func (s *Server) reloadDependencies(ctx context.Context) {
 		walked := map[string]bool{}
 		var paths []string
 		for _, folder := range folders {
-			found, _ := s.walkWorkspace(folder, -1)
+			found, _ := s.walkWorkspace(ctx, folder, -1)
 			paths = append(paths, found...)
 		}
 		for _, dir := range openDirs {
-			found, _ := s.walkWorkspace(dir, maxOpenedDirs)
+			found, _ := s.walkWorkspace(ctx, dir, maxOpenedDirs)
 			paths = append(paths, found...)
 		}
 		for _, path := range paths {
 			walked[path] = true
 		}
-		if s.sessionCtx.Err() != nil {
+		if ctx.Err() != nil {
 			// A walk cut short has not seen what is still there.
 			return
 		}
-		s.loadFilesFromDisk(paths)
+		s.loadFilesFromDisk(ctx, paths)
 		for name := range before {
 			if !walked[name] && !s.ws.IsOpen(name) {
 				s.ws.DeleteOnDisk(name)
@@ -354,7 +354,7 @@ func (s *Server) Rescan(ctx context.Context) {
 		onDisk := map[string]bool{}
 		var changed, unlisted []string
 		for _, folder := range folders {
-			paths, failed := s.walkWorkspace(folder, -1)
+			paths, failed := s.walkWorkspace(ctx, folder, -1)
 			unlisted = append(unlisted, failed...)
 			for _, path := range paths {
 				onDisk[path] = true
@@ -363,11 +363,11 @@ func (s *Server) Rescan(ctx context.Context) {
 				}
 			}
 		}
-		if s.sessionCtx.Err() != nil {
+		if ctx.Err() != nil {
 			// A walk cut short has not seen what is still there.
 			return
 		}
-		s.loadFilesFromDisk(changed)
+		s.loadFilesFromDisk(ctx, changed)
 		for _, name := range s.ws.DocumentNames() {
 			if onDisk[name] || s.ws.IsLibraryDocument(name) || s.ws.IsOpen(name) || !(underFolders(name, folders) || before[name]) {
 				continue
@@ -423,10 +423,10 @@ func underFolders(name string, folders []string) bool {
 }
 
 // loadFilesFromDisk is loadFromDisk over the paths as one batch of the workspace.
-func (s *Server) loadFilesFromDisk(paths []string) {
+func (s *Server) loadFilesFromDisk(ctx context.Context, paths []string) {
 	inputs := make([]model.Input, 0, len(paths))
 	for _, path := range paths {
-		if s.sessionCtx.Err() != nil {
+		if ctx.Err() != nil {
 			// The session is over: nobody is left to index for.
 			return
 		}
@@ -434,7 +434,7 @@ func (s *Server) loadFilesFromDisk(paths []string) {
 			inputs = append(inputs, model.Input{Name: path, Content: content})
 		}
 	}
-	s.ws.SetOnDiskAll(s.sessionCtx, inputs)
+	s.ws.SetOnDiskAll(ctx, inputs)
 }
 
 // skipDir reports whether a directory holds no model sources worth indexing.
@@ -528,11 +528,11 @@ func (s *Server) DidChangeWorkspaceFolders(ctx context.Context, params *protocol
 			s.dropFolder(uriToName(folder.URI))
 		}
 		for _, folder := range params.Event.Added {
-			s.addFolder(uriToName(folder.URI))
+			s.addFolder(ctx, uriToName(folder.URI))
 		}
 		// A document whose folder was just removed is now a lone file.
 		for _, name := range s.ws.OpenNames() {
-			s.indexOpenedDirectory(name)
+			s.indexOpenedDirectory(ctx, name)
 		}
 	})
 	s.refreshOpenDiagnostics(ctx, "")
@@ -547,7 +547,7 @@ const maxOpenedDirs = 2000
 // indexOpenedDirectory indexes the directory of a document opened outside every
 // folder, so sibling imports resolve; it is rescanned once all its documents
 // close. The filesystem root is never indexed: walking it can take minutes.
-func (s *Server) indexOpenedDirectory(name string) {
+func (s *Server) indexOpenedDirectory(ctx context.Context, name string) {
 	if !filepath.IsAbs(name) {
 		return
 	}
@@ -565,7 +565,7 @@ func (s *Server) indexOpenedDirectory(name string) {
 	}
 	s.openDirs[dir] = true
 	s.mu.Unlock()
-	s.scanFolder(dir, maxOpenedDirs)
+	s.scanFolder(ctx, dir, maxOpenedDirs)
 }
 
 // releaseOpenedDirectories forgets every indexed directory no open document lies
@@ -608,7 +608,7 @@ func underAnyOpen(dir string, open []string) bool {
 }
 
 // addFolder records a folder and indexes the model sources under it.
-func (s *Server) addFolder(folder string) {
+func (s *Server) addFolder(ctx context.Context, folder string) {
 	if folder == "" {
 		return
 	}
@@ -621,7 +621,7 @@ func (s *Server) addFolder(folder string) {
 	}
 	s.folders = append(s.folders, folder)
 	s.mu.Unlock()
-	s.loadFolder(folder)
+	s.loadFolder(ctx, folder)
 }
 
 // dropFolder forgets a folder and the documents only it contributed; folders can
