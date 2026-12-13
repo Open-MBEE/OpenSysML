@@ -2,6 +2,7 @@ package export_test
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
@@ -9,7 +10,9 @@ import (
 )
 
 const relationshipOwnerModel = `private import ScalarValues::*;
+private import Q::*[@M];
 package Q {
+	metadata def M;
 	private import ScalarValues::Real;
 	alias R for Real;
 	part def A { attribute x : Real = 1.0; doc /* d */ }
@@ -106,7 +109,8 @@ func TestTurtleOwnerIsDerivedThroughTheOwningRelationship(t *testing.T) {
 		}
 		owned++
 		want := graph.Objects(through[0], rdf.SysML+"owningRelatedElement")
-		if len(owners) != 1 || len(want) != 1 || owners[0] != want[0] {
+		// A top-level import has no owning element in the graph, so what it owns has no owner there.
+		if len(want) > 1 || !slices.Equal(owners, want) {
 			t.Errorf("%s: sysml:owner %v, want its owningRelationship's owningRelatedElement %v", subject.Value, owners, want)
 		}
 	}

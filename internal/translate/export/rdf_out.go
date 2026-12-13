@@ -2518,7 +2518,9 @@ func (e *encoder) relationshipOwnership(member, owner rdf.Term, ownerClass, memb
 		e.graph.Add(owner, e.sysml(pOwnedRelationship), member)
 		return
 	}
-	e.graph.Add(member, e.sysml(pOwner), e.ownerThrough(owner, ownerClass))
+	if through, ok := e.ownerThrough(owner, ownerClass); ok {
+		e.graph.Add(member, e.sysml(pOwner), through)
+	}
 	e.graph.Add(owner, e.sysml(pOwnedRelatedElement), member)
 	e.graph.Add(member, e.sysml(pOwningRelationship), owner)
 	// Only an OwningMembership owns its member; a plain Membership (an alias,
@@ -2533,17 +2535,15 @@ func (e *encoder) relationshipOwnership(member, owner rdf.Term, ownerClass, memb
 	}
 }
 
-// ownerThrough is the owner KerML derives for a member a relationship owns:
-// the relationship's own owning element (Element::owner), the relationship
-// itself only while it is a membership or owns no element yet.
-func (e *encoder) ownerThrough(owner rdf.Term, ownerClass string) rdf.Term {
+// ownerThrough is the owner KerML derives for a member a relationship owns: the relationship's own owning
+// element (Element::owner), the relationship itself while it is a membership, and none while no element
+// owns the relationship, as a document's top-level import.
+func (e *encoder) ownerThrough(owner rdf.Term, ownerClass string) (rdf.Term, bool) {
 	if !isRelationship(ownerClass) || ontology.IsAncestorOrSelf(ownerClass, mMembership) {
-		return owner
+		return owner, true
 	}
-	if through := firstIRI(e.graph, owner, pOwningRelatedElement, pOwner); through.Value != "" {
-		return through
-	}
-	return owner
+	through := firstIRI(e.graph, owner, pOwningRelatedElement, pOwner)
+	return through, through.Value != ""
 }
 
 // metaclassOf is the ontology name of the metaclass a subject is typed with,

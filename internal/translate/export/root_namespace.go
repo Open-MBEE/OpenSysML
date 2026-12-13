@@ -52,12 +52,15 @@ func withRootNamespace(graph *rdf.Graph) (*rdf.Graph, error) {
 		namespace, membership rdf.Term
 	}
 	owned := map[string]rootPlace{}
+	// A top-level import the namespace owns directly, whose owned elements take the namespace as owner.
+	direct := map[rdf.Term]rdf.Term{}
 	for _, w := range wrappers {
 		wrapperSubjects[w.namespace] = true
 		for i, root := range w.roots {
 			wrapperSubjects[root] = true
 			wrapperSubjects[w.memberships[i]] = true
 			if w.memberships[i].Value == "" {
+				direct[root] = w.namespace
 				continue
 			}
 			owned[root.Value] = rootPlace{w.namespace, w.memberships[i]}
@@ -135,6 +138,9 @@ func withRootNamespace(graph *rdf.Graph) (*rdf.Graph, error) {
 			placed[triple] = true
 		}
 		triples = append(triples, triple)
+		if namespace, ok := direct[triple.Object]; ok && triple.Predicate == sysml(pOwningRelationship) {
+			add(triple.Subject, sysml(pOwner), namespace)
+		}
 		if place, ok := owned[triple.Subject.Value]; ok {
 			delete(owned, triple.Subject.Value)
 			add(triple.Subject, sysml(pOwner), place.namespace)
