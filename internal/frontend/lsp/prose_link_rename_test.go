@@ -116,3 +116,24 @@ func TestRenameRefusesAnUnreadProseBody(t *testing.T) {
 		t.Fatalf("renaming a name the body does not link: %v\n%s", err, got[name])
 	}
 }
+
+// A prose link written before a notation use of the same element is listed before it.
+func TestReferencesListsProseLinksInPositionOrder(t *testing.T) {
+	ws := model.NewWorkspace()
+	src := strings.Replace(proseLinkParts, "\t}\n}\n", "\t\tpart again : Telescope;\n\t}\n}\n", 1)
+	name := openRenameDoc(t, ws, "/tmp/prose_order.sysml", src)
+	locs, err := NewServer(ws).References(context.Background(), &protocol.ReferenceParams{
+		TextDocumentPositionParams: protocol.TextDocumentPositionParams{
+			TextDocument: protocol.TextDocumentIdentifier{URI: uri.File(name)},
+			Position:     offsetToPosition([]byte(src), strings.Index(src, "Telescope {")),
+		},
+	})
+	if err != nil || len(locs) != 3 {
+		t.Fatalf("References = %v, %v, want two typings around the prose link", locs, err)
+	}
+	for i := 1; i < len(locs); i++ {
+		if locs[i-1].Range.Start.Line > locs[i].Range.Start.Line {
+			t.Errorf("references out of position order: %v before %v", locs[i-1].Range.Start, locs[i].Range.Start)
+		}
+	}
+}

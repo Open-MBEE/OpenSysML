@@ -1,7 +1,9 @@
 package model
 
 import (
+	"cmp"
 	"context"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/edit"
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
@@ -151,6 +153,10 @@ func (w *Workspace) indexReferencesLocked(doc *Document) {
 			}
 		}
 	})
+	// A prose body's links are indexed after the notation's names: back to position order.
+	for _, entries := range w.refs.docs[doc.Name] {
+		slices.SortStableFunc(entries, func(a, b refEntry) int { return cmp.Compare(a.Span.Offset, b.Span.Offset) })
+	}
 }
 
 // analysisContext is the context the workspace's analyses run under.
