@@ -571,9 +571,8 @@ func testCalcArgumentsOutOfSignatureOrder(t *testing.T) {
 	}
 }
 
-// testCalcUsageUnnamedInputBeyondInheritedWithoutAValue: an unnamed input past the inherited
-// ones is a parameter of its own, so a usage supplying it nothing computes no output, and an
-// invocation passing more arguments than the inputs declared is still refused.
+// testCalcUsageUnnamedInputBeyondInheritedWithoutAValue: an unnamed input past the inherited ones is a
+// parameter of its own, which a usage must supply; arguments past the declared inputs are still refused.
 func testCalcUsageUnnamedInputBeyondInheritedWithoutAValue(t *testing.T) {
 	src := `
 		package test {
