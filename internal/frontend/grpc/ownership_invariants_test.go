@@ -202,8 +202,8 @@ var knownOwnershipGaps = map[string]string{
 }
 
 func init() {
-	// A flow's payload is no child of its Symbol, and the names of a flow's payload and ends,
-	// and of what its ends reference, look up the library features they redefine or nothing.
+	// The names of a flow's payload and ends, and of what its ends reference, look up the
+	// library features they redefine or nothing; what an end references is no child of it.
 	for _, flow := range []string{"f", "g"} {
 		for _, end := range []string{"source", "target"} {
 			knownOwnershipGaps["lookup\tP::Vehicle::"+flow+"::"+end] = "#3042"
@@ -218,7 +218,6 @@ func init() {
 		knownOwnershipGaps["lookup\tP::Drive::t::"+feature] = "#3042, the same lookup on a transition's implied features"
 	}
 	for _, flow := range []string{"f", "g", "h"} {
-		knownOwnershipGaps["child_ids\tP::Vehicle::"+flow+"::payload"] = "#3042"
 		knownOwnershipGaps["lookup\tP::Vehicle::"+flow+"::payload"] = "#3042"
 	}
 }

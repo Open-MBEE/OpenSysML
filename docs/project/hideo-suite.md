@@ -153,7 +153,7 @@ named when there is one. The matrices themselves are described in the suite's
 | B11 | 90 | 90 / 0 / 0 | 90 / 0 / 0 | 90 / 0 / 0 | 90 / 0 / 0 |
 | B12 | 108 | 108 / 0 / 0 | 108 / 0 / 0 | 108 / 0 / 0 | 108 / 0 / 0 |
 | B13 | 165 | 165 / 0 / 0 | 165 / 0 / 0 | 165 / 0 / 0 | 165 / 0 / 0 |
-| B20 | 105 | 99 / 3 / 3 | 99 / 3 / 3 | 87 / 15 / 3 | 87 / 15 / 3 |
+| B20 | 105 | 102 / 0 / 3 | 102 / 0 / 3 | 102 / 0 / 3 | 102 / 0 / 3 |
 | C01 | 114 | 114 / 0 / 0 | 114 / 0 / 0 | 114 / 0 / 0 | 114 / 0 / 0 |
 | C10 | 116 | 96 / 0 / 20 | 96 / 0 / 20 | 96 / 0 / 20 | 96 / 0 / 20 |
 | C20 | 168 | 168 / 0 / 0 | 168 / 0 / 0 | 168 / 0 / 0 | 168 / 0 / 0 |
@@ -164,7 +164,7 @@ named when there is one. The matrices themselves are described in the suite's
 | D20 | 48 | 48 / 0 / 0 | 48 / 0 / 0 | 48 / 0 / 0 | 48 / 0 / 0 |
 | E10 | 48 | 48 / 0 / 0 | 48 / 0 / 0 | 48 / 0 / 0 | 48 / 0 / 0 |
 | F10 | 30 | 30 / 0 / 0 | 30 / 0 / 0 | 30 / 0 / 0 | 30 / 0 / 0 |
-| **All** | 2143 | 2107 / 3 / 33 | 2107 / 3 / 33 | 2105 / 15 / 23 | 2105 / 15 / 23 |
+| **All** | 2143 | 2110 / 0 / 33 | 2110 / 0 / 33 | 2120 / 0 / 23 | 2120 / 0 / 23 |
 <!-- hideo-suite:end counts -->
 
 The two element-properties readers agree on every case, and so do the two Symbol readers. Since
@@ -180,12 +180,10 @@ The `unsupported` cases, by the reader's note:
 | `B20-088` to `B20-090` | 3 | all four | `Connector::relatedFeature` is not derived for a flow written without ends |
 | `C10-061` to `C10-080` | 20 | all four | no property holds an expression's source text |
 
-The `fail` cases:
-
-| Cases | Count | Readers | The read | Tracked in |
-|---|---:|---|---|---|
-| `B20-091` to `B20-102` | 12 | Symbol | a flow's children are its two ends; the pilot and `ownedFeature` also list its `payload` | [#3042](https://github.com/Open-MBEE/OpenSysML/issues/3042) |
-| `B20-103` to `B20-105` | 3 | all four | a message's owned features are unnamed where the pilot names `sourceEvent` and `targetEvent`, and its Symbol lists no `payload` | [#2928](https://github.com/Open-MBEE/OpenSysML/issues/2928), #3042 |
+No case fails. At the move to `v1.7.2` the Symbol readers failed `B20-091` to `B20-102`, where a
+flow's Symbol listed its two ends but not its `payload`
+([#3042](https://github.com/Open-MBEE/OpenSysML/issues/3042)), and all four failed `B20-103` to
+`B20-105`, a message's owned features; both were fixed before the baseline was recorded.
 
 ## What the ratchet does not read
 
@@ -212,7 +210,7 @@ properties to one another, whatever its metaclass:
   is the element its own qualified name looks up.
 
 An invariant the tree does not yet hold is listed in the test's `knownOwnershipGaps` with the
-issue that tracks it: the relationship `owner` of #2929, and for #3042 the flow `payload` absent
-from `child_ids` and the names of a flow's payload and ends, and of a transition's implied
-`transitionLink` and `transitionLinkSource`, looking up the library features they redefine. The list is exact: a violation it does not name fails, and so does an entry
+issue that tracks it: the relationship `owner` of #2929, and for #3042 the names of a flow's
+payload and ends, and of a transition's implied `transitionLink` and `transitionLinkSource`,
+looking up the library features they redefine. The list is exact: a violation it does not name fails, and so does an entry
 nothing violates any more, so the fix removes its entry and the invariant holds from then on.
