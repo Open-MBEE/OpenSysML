@@ -25,6 +25,8 @@
     "test::cNew": {"type": "Boolean", "value": true},
     "test::cnNested": {"type": "Boolean", "value": true},
     "test::cnfNested": {"type": "Boolean", "value": false},
+    "test::cnnNamed": {"type": "Boolean", "value": true},
+    "test::cnnfNamed": {"type": "Boolean", "value": false},
     "test::r13Nested": {"type": "Boolean", "value": false},
     "test::caAssumeOnly": {"type": "Boolean", "value": true},
     "test::cnegNoCondition": {"type": "Undetermined"},
