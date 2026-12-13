@@ -196,7 +196,7 @@ func (r *run) encode() (refusal error, err error) {
 			Reason: "a machine the performing object exhibits may take a transition while the constraint is checked; the encoding does not carry the machine's transitions"}, nil
 	}
 	asserted = append(slices.Clip(asserted), attached...)
-	encoding, err := EncodeAsserting(ctx, r.q.Holds.Behavior, exec.Graph(), exec.Held(), r.q.Holds.Inputs, asserted, r.moves, r.unroll)
+	encoding, err := EncodeAsserting(ctx, r.q.Holds.Behavior, exec.Graph(), exec.Held(), r.q.Holds.Inputs, asserted, Unrolling{Moves: r.moves, Loops: r.unroll})
 	if err != nil {
 		return refusalOf(err)
 	}
