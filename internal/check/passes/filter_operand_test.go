@@ -129,3 +129,32 @@ func TestFilterReportsAnOperandWithAValue(t *testing.T) {
 		t.Errorf("diagnostics %q, want %q", got, want)
 	}
 }
+
+// `self` is the candidate by its referent, however the name is written: the qualified name of
+// Base::Anything::self, or of a feature restating it, is the operand the syntax leaves out.
+func TestFilterTakesAQualifiedSelfForTheCandidate(t *testing.T) {
+	for _, operand := range []string{"self", "Base::Anything::self", "Parts::Part::self"} {
+		t.Run(operand, func(t *testing.T) {
+			src := `package Model { metadata def Safety; part p1 { @Safety; } part p2; }
+package Views { view v { expose Model::*; filter ` + operand + ` @ Model::Safety; } }
+package Own { public import Model::*[` + operand + ` @@ Model::Safety]; }
+package Use { private import Own::*; part u1 :> p1; part u2 :> p2; }
+`
+			var got []string
+			for _, d := range analyzeSysMLFilterSource(t, src) {
+				if d.Code == "unresolved" || strings.HasPrefix(d.Code, "filter-") {
+					message, _, _ := strings.Cut(d.Message, " — ")
+					got = append(got, message)
+				}
+			}
+			want := []string{"unresolved reference: p2"}
+			if operand == "self" {
+				// A package gives the bare name no referent.
+				want = []string{"unresolved reference: self", "unresolved reference: p2"}
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("diagnostics %q, want %q", got, want)
+			}
+		})
+	}
+}
