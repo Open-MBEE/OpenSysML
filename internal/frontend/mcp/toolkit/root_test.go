@@ -267,32 +267,32 @@ func TestAMemberNamedBeneathAnArchiveFileIsJudgedByTheArchive(t *testing.T) {
 // Opens judges the file the system opens: a link out, a `..` after a link, a dangling link and a
 // root link retargeted since are refused, existing or not; a root named by a link is itself.
 func TestOpensJudgesTheFileTheSystemOpens(t *testing.T) {
-	real, outside := t.TempDir(), t.TempDir()
+	workspace, outside := t.TempDir(), t.TempDir()
 	link := filepath.Join(t.TempDir(), "workspace")
-	if err := os.Symlink(real, link); err != nil {
+	if err := os.Symlink(workspace, link); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
 	root, err := NewRoot(link)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, dir := range []string{filepath.Join(real, "sub"), filepath.Join(outside, "deep")} {
+	for _, dir := range []string{filepath.Join(workspace, "sub"), filepath.Join(outside, "deep")} {
 		if err := os.Mkdir(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, file := range []string{filepath.Join(real, "in.png"), filepath.Join(outside, "out.png")} {
+	for _, file := range []string{filepath.Join(workspace, "in.png"), filepath.Join(outside, "out.png")} {
 		if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for name, target := range map[string]string{"deep": filepath.Join(outside, "deep"), "dangling": filepath.Join(outside, "none")} {
-		if err := os.Symlink(target, filepath.Join(real, name)); err != nil {
+		if err := os.Symlink(target, filepath.Join(workspace, name)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	sep := string(filepath.Separator)
-	evaluated, err := filepath.EvalSymlinks(real)
+	evaluated, err := filepath.EvalSymlinks(workspace)
 	if err != nil {
 		t.Fatal(err)
 	}

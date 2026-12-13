@@ -11,10 +11,17 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan/markup"
 )
 
-// asciiDocFollowed renames target in model, which must be accepted, then renames the
-// result's next to zz9 and reports whether each of links links follows.
-func asciiDocFollowed(t *testing.T, srv *Service, id, model, target, newName, next string, links int) {
+// asciiDocRename is one case of asciiDocFollowed: id names it in a failure.
+type asciiDocRename struct {
+	id, model, target, newName, next string
+	links                            int
+}
+
+// asciiDocFollowed renames c.target in c.model, which must be accepted, then renames the
+// result's c.next to zz9 and reports whether each of c.links links follows.
+func asciiDocFollowed(t *testing.T, srv *Service, c asciiDocRename) {
 	t.Helper()
+	id, model, target, newName, next, links := c.id, c.model, c.target, c.newName, c.next, c.links
 	resp := applyEdits(t, srv, mustParsedSources(t, srv, "report.sysml", model), renameOp(target, newName))
 	if resp.Error != "" {
 		t.Errorf("%s: renaming %s to %s is refused: (%s) %q", id, target, newName, resp.Failure, resp.Error)
@@ -45,7 +52,7 @@ func TestApplyEditsRenameFollowsAnAsciiDocLinkToANameItsOpeningSpells(t *testing
 	for _, form := range forms {
 		model := strings.Replace(asciiDocRenameModel(form), "part overview;", "part overview; attribute mass = 5;", 1)
 		for _, name := range []string{"m", "s", "x", "lue", "sysml", "weight"} {
-			asciiDocFollowed(t, srv, form, model, "Demo::mass", name, "Demo::"+name, 1)
+			asciiDocFollowed(t, srv, asciiDocRename{id: form, model: model, target: "Demo::mass", newName: name, next: "Demo::" + name, links: 1})
 		}
 	}
 }
@@ -64,7 +71,7 @@ func TestApplyEditsRenameFollowsAnAsciiDocLinkBesideSubstitutedProse(t *testing.
 		for _, words := range prose {
 			model := asciiDocRenameModel(words + " " + link)
 			for _, rename := range renames {
-				asciiDocFollowed(t, srv, name+" after "+words, model, rename[0], rename[1], rename[2], 1)
+				asciiDocFollowed(t, srv, asciiDocRename{id: name + " after " + words, model: model, target: rename[0], newName: rename[1], next: rename[2], links: 1})
 			}
 		}
 	}
@@ -89,7 +96,7 @@ func TestApplyEditsReadsAnAsciiDocLinkAfterProseSpellingItWithAReference(t *test
 				t.Errorf("%s after %s: %v", name, spelled[0], parsed.Diagnostics)
 				continue
 			}
-			asciiDocFollowed(t, srv, name+" after "+spelled[0], model, spelled[1], "base", "pkg::base", 1)
+			asciiDocFollowed(t, srv, asciiDocRename{id: name + " after " + spelled[0], model: model, target: spelled[1], newName: "base", next: "pkg::base", links: 1})
 		}
 	}
 }
@@ -124,7 +131,7 @@ func TestApplyEditsRenameFollowsAnAsciiDocLinkWhoseTargetIsNotAtItsOpening(t *te
 	for _, form := range forms {
 		model := strings.Replace(asciiDocRenameModel(form), "part overview;", "part overview; attribute mass = 5;", 1)
 		for _, name := range []string{"weight", "m", "x", "target", "label"} {
-			asciiDocFollowed(t, srv, form, model, "Demo::mass", name, "Demo::"+name, 1)
+			asciiDocFollowed(t, srv, asciiDocRename{id: form, model: model, target: "Demo::mass", newName: name, next: "Demo::" + name, links: 1})
 		}
 	}
 }
@@ -152,7 +159,7 @@ func TestApplyEditsRenameRefusesAnUnconvertedAsciiDocLinkWhoseTargetIsNotAtItsOp
 			t.Fatalf("ParseSources: %v", err)
 		}
 		resp := applyEdits(t, srv, parsed.ModelHash, renameOp("Demo::Telescope::mount", "base"))
-		if refused := resp.Failure == pb.EditFailure_EDIT_FAILURE_RENAME_REFERENCED; refused != linked {
+		if (resp.Failure == pb.EditFailure_EDIT_FAILURE_RENAME_REFERENCED) != linked {
 			t.Errorf("%s: rename = (%s) %q, want refused %v", link, resp.Failure, resp.Error, linked)
 		}
 	}

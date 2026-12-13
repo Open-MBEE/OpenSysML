@@ -159,7 +159,7 @@ func TestCompletionKeywordsAfterOfInKerML(t *testing.T) {
 				}
 			}
 			slices.Sort(keywords)
-			if got := strings.Join(keywords, " "); got != c.keywords {
+			if strings.Join(keywords, " ") != c.keywords {
 				t.Errorf("%d keywords are offered (%.6q), want %q", len(keywords), keywords, c.keywords)
 			}
 		})

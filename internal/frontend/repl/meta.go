@@ -3324,6 +3324,9 @@ func (s *Session) doTokens() ([]string, bool, error) {
 	return out, false, nil
 }
 
+// noneLabel stands where there is no node, state or name to show.
+const noneLabel = "<none>"
+
 // tokenLabel names the node a token stands at, or describes one that declares no name by kind.
 func tokenLabel(tok runtime.Token) string {
 	if name := tok.NodeName(); name != "" {
@@ -3331,7 +3334,7 @@ func tokenLabel(tok runtime.Token) string {
 	}
 	form, stands := tok.Form()
 	if !stands {
-		return "<none>"
+		return noneLabel
 	}
 	return anonymousNodeLabel(form)
 }
@@ -3343,7 +3346,7 @@ func sourceLabel(tok runtime.Token, edge lower.ActionEdge) string {
 		return name
 	}
 	if source.Graph == nil || source.ID == 0 {
-		return "<none>"
+		return noneLabel
 	}
 	return anonymousNodeLabel(source.Graph.FormOf(source.ID))
 }
@@ -4155,7 +4158,7 @@ func (s *Session) doCurrent() ([]string, bool, error) {
 func currentStateName(exec *runtime.StateExecutor) string {
 	active := exec.ActiveStateIDs()
 	if len(active) == 0 {
-		return "<none>"
+		return noneLabel
 	}
 	names := make([]string, 0, len(active))
 	for _, state := range active {

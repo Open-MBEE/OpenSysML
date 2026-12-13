@@ -30,9 +30,6 @@ type Server struct {
 	// than a handler tearing the connection down under itself.
 	exited   chan struct{}
 	exitOnce sync.Once
-	// sessionCtx ends when Run returns, which stops a workspace load still running
-	// for it; a server driven without Run has a session that never ends.
-	sessionCtx context.Context
 
 	// crossDoc coalesces the sweep that republishes the other open documents, so
 	// a burst of keystrokes costs one pass over them instead of one per change.
@@ -127,7 +124,6 @@ func NewServer(ws *model.Workspace, opts ...Option) *Server {
 	s := &Server{
 		ws:           ws,
 		exited:       make(chan struct{}),
-		sessionCtx:   context.Background(),
 		crossDoc:     model.NewDebouncer(crossDocRefreshWindow),
 		renderNotify: model.NewDebouncer(crossDocRefreshWindow),
 		debug:        newDebugService(),
@@ -152,7 +148,6 @@ func NewServer(ws *model.Workspace, opts ...Option) *Server {
 func (s *Server) Run(ctx context.Context, rwc io.ReadWriteCloser) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	s.sessionCtx = ctx
 	stream := &sessionStream{Stream: jsonrpc2.NewStream(rwc), ended: make(chan struct{})}
 	var wire jsonrpc2.Stream = stream
 	if frames, ok := stream.Stream.(frameStream); ok {

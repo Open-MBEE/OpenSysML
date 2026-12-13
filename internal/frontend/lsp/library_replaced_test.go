@@ -65,7 +65,7 @@ func TestPublishFindingsKeepsTheDiagnosticsOfADocumentOpenedSince(t *testing.T) 
 	fc := &fakeClient{}
 	s.client = fc
 	ctx := context.Background()
-	s.loadFilesFromDisk([]string{path})
+	s.loadFilesFromDisk(context.Background(), []string{path})
 	s.refreshOpenDiagnostics(ctx, "")
 	if last := fc.all()[len(fc.all())-1]; last.URI != uri.File(path) || len(last.Diagnostics) != 1 || diagnosticCode(last.Diagnostics[0]) != checkws.CodeLibraryReplaced {
 		t.Fatalf("published before the file is open = %+v, want the notice on %s", last, path)

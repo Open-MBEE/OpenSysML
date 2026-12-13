@@ -84,7 +84,7 @@ func TestPublishFindingsReachesADocumentNotOpenAndWithdraws(t *testing.T) {
 	fc := &fakeClient{}
 	s.client = fc
 	ctx := context.Background()
-	s.loadFilesFromDisk([]string{first, second})
+	s.loadFilesFromDisk(context.Background(), []string{first, second})
 	s.refreshOpenDiagnostics(ctx, "")
 
 	got := libraryDeclaredTwice(fc.all())
@@ -126,7 +126,7 @@ func TestPublishFindingsSendsAClosedDocumentsFindingsTogether(t *testing.T) {
 	s := NewServer(ws)
 	fc := &fakeClient{}
 	s.client = fc
-	s.loadFilesFromDisk(paths)
+	s.loadFilesFromDisk(context.Background(), paths)
 	s.refreshOpenDiagnostics(context.Background(), "")
 
 	both := uri.File(filepath.Join(dir, "c", "Both.sysml"))

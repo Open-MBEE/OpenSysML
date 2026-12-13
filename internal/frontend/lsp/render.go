@@ -772,42 +772,7 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 	name := snapshot.Rendered.Name
 	var declared []declaredNode
 	for _, node := range nodes {
-		n := RenderNode{
-			ID:              node.ID,
-			ElementID:       node.ElementID,
-			Kind:            node.Kind,
-			Name:            node.Name,
-			NameSynthesized: node.NameSynthesized,
-			Inherited:       node.Inherited,
-			Type:            node.Type,
-			Parallel:        node.Parallel,
-			Detail:          node.Detail,
-			Text:            view.DisplayText(node.Text),
-			Arrow:           node.Arrow,
-			Parent:          node.Parent,
-			Compartment:     node.Compartment,
-			Shape:           string(node.Shape),
-			Fill:            fills[node.ID].Fill,
-			Border:          fills[node.ID].Border,
-			Style:           wireStyle(node.Style),
-			Verdict:         node.Verdict,
-			Fitted:          node.Fitted,
-			Rank:            node.Rank,
-			Included:        node.Parent == "" && slices.Contains(included, node.Origin) || slices.Contains(pastFilters, node.Origin),
-		}
-		for _, port := range node.Ports {
-			n.Ports = append(n.Ports, RenderPort{
-				ID: port.ID, ElementID: port.ElementID, Name: port.Name, Type: port.Type, Direction: port.Direction.String(), Inherited: port.Inherited,
-			})
-		}
-		if node.Style != nil {
-			if node.Style.Fill != "" {
-				n.Fill = node.Style.Fill
-			}
-			if node.Style.Line != "" {
-				n.Border = node.Style.Line
-			}
-		}
+		n := renderNode(node, fills[node.ID], included, pastFilters)
 		declaring := s.declaring(snapshot, node.Origin)
 		n.Origin = s.originOf(declaring, node.Origin)
 		if sym := nodeSymbol(s.targetable(snapshot, declaring), node.Origin); sym != nil {
@@ -836,23 +801,64 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 				n.Declaration = &decl
 			}
 		}
-		if g := node.Geometry; g != nil {
-			n.Collapsed = g.Collapsed
-			n.KeywordHidden = g.Hidden.Keyword
-		}
-		if g := node.Geometry; g != nil && !g.Unplaced {
-			x, y := g.X, g.Y
-			n.X, n.Y = &x, &y
-			if g.HasSize {
-				w, h := g.Width, g.Height
-				n.Width, n.Height = &w, &h
-			}
-		}
 		out.Nodes = append(out.Nodes, n)
 	}
 	for _, d := range declared {
 		out.Palette.admit(d.id, d.decl)
 	}
+}
+
+// renderNode converts what a node carries of itself: its text, colours, ports and geometry.
+func renderNode(node view.NodeData, fill view.Fill, included, pastFilters []view.Origin) RenderNode {
+	n := RenderNode{
+		ID:              node.ID,
+		ElementID:       node.ElementID,
+		Kind:            node.Kind,
+		Name:            node.Name,
+		NameSynthesized: node.NameSynthesized,
+		Inherited:       node.Inherited,
+		Type:            node.Type,
+		Parallel:        node.Parallel,
+		Detail:          node.Detail,
+		Text:            view.DisplayText(node.Text),
+		Arrow:           node.Arrow,
+		Parent:          node.Parent,
+		Compartment:     node.Compartment,
+		Shape:           string(node.Shape),
+		Fill:            fill.Fill,
+		Border:          fill.Border,
+		Style:           wireStyle(node.Style),
+		Verdict:         node.Verdict,
+		Fitted:          node.Fitted,
+		Rank:            node.Rank,
+		Included:        node.Parent == "" && slices.Contains(included, node.Origin) || slices.Contains(pastFilters, node.Origin),
+	}
+	for _, port := range node.Ports {
+		n.Ports = append(n.Ports, RenderPort{
+			ID: port.ID, ElementID: port.ElementID, Name: port.Name, Type: port.Type, Direction: port.Direction.String(), Inherited: port.Inherited,
+		})
+	}
+	if node.Style != nil {
+		if node.Style.Fill != "" {
+			n.Fill = node.Style.Fill
+		}
+		if node.Style.Line != "" {
+			n.Border = node.Style.Line
+		}
+	}
+	if g := node.Geometry; g != nil {
+		n.Collapsed = g.Collapsed
+		n.KeywordHidden = g.Hidden.Keyword
+	}
+	if g := node.Geometry; g != nil && !g.Unplaced {
+		x, y := g.X, g.Y
+		n.X, n.Y = &x, &y
+		if g.HasSize {
+			w, h := g.Width, g.Height
+			n.Width, n.Height = &w, &h
+		}
+	}
+	return n
 }
 
 // renderEdges converts the rendering's edges into out, each with its route and
