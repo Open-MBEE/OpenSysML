@@ -1113,7 +1113,7 @@
         "presentEqual": 4285437,
         "presentDifferent": 638309,
         "oursMissing": 85645,
-        "pilotMissing": 36954,
+        "pilotMissing": 36184,
         "absentBoth": 4262102,
         "indeterminate": 207039,
         "pilotNondeterministic": 681
@@ -1154,7 +1154,7 @@
           "presentEqual": 291139,
           "presentDifferent": 44694,
           "oursMissing": 4201,
-          "pilotMissing": 2366,
+          "pilotMissing": 2256,
           "absentBoth": 292433,
           "indeterminate": 11050,
           "pilotNondeterministic": 76
@@ -1190,7 +1190,7 @@
           "presentEqual": 1097812,
           "presentDifferent": 163853,
           "oursMissing": 16874,
-          "pilotMissing": 8457,
+          "pilotMissing": 8269,
           "absentBoth": 1070710,
           "indeterminate": 44454,
           "pilotNondeterministic": 224
@@ -1226,7 +1226,7 @@
           "presentEqual": 354829,
           "presentDifferent": 53070,
           "oursMissing": 4920,
-          "pilotMissing": 2761,
+          "pilotMissing": 2719,
           "absentBoth": 354844,
           "indeterminate": 14002,
           "pilotNondeterministic": 74
@@ -1300,7 +1300,7 @@
           "presentEqual": 274952,
           "presentDifferent": 36973,
           "oursMissing": 13853,
-          "pilotMissing": 3055,
+          "pilotMissing": 3045,
           "absentBoth": 273772,
           "indeterminate": 8505,
           "pilotNondeterministic": 28
@@ -1374,7 +1374,7 @@
           "presentEqual": 1722374,
           "presentDifferent": 268083,
           "oursMissing": 32293,
-          "pilotMissing": 15132,
+          "pilotMissing": 14712,
           "absentBoth": 1758754,
           "indeterminate": 100451,
           "pilotNondeterministic": 230

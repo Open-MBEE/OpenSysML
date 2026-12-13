@@ -48,7 +48,6 @@ elmt:Synonyms__Temperature
 elmt:Synonyms__Temperature_om
     a sysml:OwningMembership ;
     sysml:elementId "Synonyms__Temperature_om" ;
-    sysml:owner elmt:Synonyms ;
     sysml:memberElement elmt:Synonyms__Temperature ;
     sysml:ownedMemberElement elmt:Synonyms__Temperature ;
     sysml:ownedRelatedElement elmt:Synonyms__Temperature ;
@@ -86,7 +85,6 @@ elmt:Synonyms__reading
 elmt:Synonyms__reading_om
     a sysml:OwningMembership ;
     sysml:elementId "Synonyms__reading_om" ;
-    sysml:owner elmt:Synonyms ;
     sysml:memberElement elmt:Synonyms__reading ;
     sysml:ownedMemberElement elmt:Synonyms__reading ;
     sysml:ownedRelatedElement elmt:Synonyms__reading ;
@@ -119,7 +117,6 @@ elmt:Synonyms__Average
 elmt:Synonyms__Average_om
     a sysml:OwningMembership ;
     sysml:elementId "Synonyms__Average_om" ;
-    sysml:owner elmt:Synonyms ;
     sysml:memberElement elmt:Synonyms__Average ;
     sysml:ownedMemberElement elmt:Synonyms__Average ;
     sysml:ownedRelatedElement elmt:Synonyms__Average ;
@@ -152,7 +149,6 @@ elmt:Synonyms__base
 elmt:Synonyms__base_om
     a sysml:OwningMembership ;
     sysml:elementId "Synonyms__base_om" ;
-    sysml:owner elmt:Synonyms ;
     sysml:memberElement elmt:Synonyms__base ;
     sysml:ownedMemberElement elmt:Synonyms__base ;
     sysml:ownedRelatedElement elmt:Synonyms__base ;
@@ -188,7 +184,6 @@ elmt:Synonyms__atStart
 elmt:Synonyms__atStart_om
     a sysml:OwningMembership ;
     sysml:elementId "Synonyms__atStart_om" ;
-    sysml:owner elmt:Synonyms ;
     sysml:memberElement elmt:Synonyms__atStart ;
     sysml:ownedMemberElement elmt:Synonyms__atStart ;
     sysml:ownedRelatedElement elmt:Synonyms__atStart ;
@@ -224,7 +219,6 @@ elmt:Synonyms__during
 elmt:Synonyms__during_om
     a sysml:OwningMembership ;
     sysml:elementId "Synonyms__during_om" ;
-    sysml:owner elmt:Synonyms ;
     sysml:memberElement elmt:Synonyms__during ;
     sysml:ownedMemberElement elmt:Synonyms__during ;
     sysml:ownedRelatedElement elmt:Synonyms__during ;
@@ -257,7 +251,6 @@ elmt:Synonyms__note
 elmt:Synonyms__note_om
     a sysml:OwningMembership ;
     sysml:elementId "Synonyms__note_om" ;
-    sysml:owner elmt:Synonyms ;
     sysml:memberElement elmt:Synonyms__note ;
     sysml:ownedMemberElement elmt:Synonyms__note ;
     sysml:ownedRelatedElement elmt:Synonyms__note ;
@@ -313,7 +306,6 @@ elmt:Synonyms___407
 elmt:Synonyms___407_om
     a sysml:OwningMembership ;
     sysml:elementId "Synonyms___407_om" ;
-    sysml:owner elmt:Synonyms ;
     sysml:memberElement elmt:Synonyms___407 ;
     sysml:ownedMemberElement elmt:Synonyms___407 ;
     sysml:ownedRelatedElement elmt:Synonyms___407 ;
@@ -349,7 +341,6 @@ expr:Synonyms___407_pend0
 expr:Synonyms___407_pend0_om
     a sysml:EndFeatureMembership ;
     sysml:elementId "Synonyms___407_pend0_om" ;
-    sysml:owner elmt:Synonyms___407 ;
     sysml:memberElement expr:Synonyms___407_pend0 ;
     sysml:ownedMemberElement expr:Synonyms___407_pend0 ;
     sysml:ownedRelatedElement expr:Synonyms___407_pend0 ;
@@ -375,7 +366,6 @@ expr:Synonyms___407_pend0_prs
     sysml:general elmt:Synonyms__reading ;
     sysml:target elmt:Synonyms__reading ;
     sysml:relatedElement expr:Synonyms___407_pend0, elmt:Synonyms__reading ;
-    sysml:owner expr:Synonyms___407_pend0 ;
     sysml:owningRelatedElement expr:Synonyms___407_pend0 ;
     json:relatedElement "[{\"@id\":\"Synonyms___407_pend0\"},{\"@id\":\"Synonyms__reading\"}]" .
 
@@ -390,7 +380,6 @@ expr:Synonyms___407_pend0_pmultiplicity
 expr:Synonyms___407_pend0_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Synonyms___407_pend0_pmultiplicity_om" ;
-    sysml:owner expr:Synonyms___407_pend0 ;
     sysml:memberElement expr:Synonyms___407_pend0_pmultiplicity ;
     sysml:ownedMemberElement expr:Synonyms___407_pend0_pmultiplicity ;
     sysml:ownedRelatedElement expr:Synonyms___407_pend0_pmultiplicity ;
@@ -426,7 +415,6 @@ expr:Synonyms___407_pend1
 expr:Synonyms___407_pend1_om
     a sysml:EndFeatureMembership ;
     sysml:elementId "Synonyms___407_pend1_om" ;
-    sysml:owner elmt:Synonyms___407 ;
     sysml:memberElement expr:Synonyms___407_pend1 ;
     sysml:ownedMemberElement expr:Synonyms___407_pend1 ;
     sysml:ownedRelatedElement expr:Synonyms___407_pend1 ;
@@ -452,7 +440,6 @@ expr:Synonyms___407_pend1_prs
     sysml:general elmt:Synonyms__base ;
     sysml:target elmt:Synonyms__base ;
     sysml:relatedElement expr:Synonyms___407_pend1, elmt:Synonyms__base ;
-    sysml:owner expr:Synonyms___407_pend1 ;
     sysml:owningRelatedElement expr:Synonyms___407_pend1 ;
     json:relatedElement "[{\"@id\":\"Synonyms___407_pend1\"},{\"@id\":\"Synonyms__base\"}]" .
 
@@ -467,7 +454,6 @@ expr:Synonyms___407_pend1_pmultiplicity
 expr:Synonyms___407_pend1_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Synonyms___407_pend1_pmultiplicity_om" ;
-    sysml:owner expr:Synonyms___407_pend1 ;
     sysml:memberElement expr:Synonyms___407_pend1_pmultiplicity ;
     sysml:ownedMemberElement expr:Synonyms___407_pend1_pmultiplicity ;
     sysml:ownedRelatedElement expr:Synonyms___407_pend1_pmultiplicity ;
@@ -498,7 +484,6 @@ elmt:Synonyms__Drive
 elmt:Synonyms__Drive_om
     a sysml:OwningMembership ;
     sysml:elementId "Synonyms__Drive_om" ;
-    sysml:owner elmt:Synonyms ;
     sysml:memberElement elmt:Synonyms__Drive ;
     sysml:ownedMemberElement elmt:Synonyms__Drive ;
     sysml:ownedRelatedElement elmt:Synonyms__Drive ;
@@ -530,7 +515,6 @@ elmt:Synonyms__Safe
 elmt:Synonyms__Safe_om
     a sysml:OwningMembership ;
     sysml:elementId "Synonyms__Safe_om" ;
-    sysml:owner elmt:Synonyms ;
     sysml:memberElement elmt:Synonyms__Safe ;
     sysml:ownedMemberElement elmt:Synonyms__Safe ;
     sysml:ownedRelatedElement elmt:Synonyms__Safe ;
@@ -562,7 +546,6 @@ elmt:Synonyms__Idle
 elmt:Synonyms__Idle_om
     a sysml:OwningMembership ;
     sysml:elementId "Synonyms__Idle_om" ;
-    sysml:owner elmt:Synonyms ;
     sysml:memberElement elmt:Synonyms__Idle ;
     sysml:ownedMemberElement elmt:Synonyms__Idle ;
     sysml:ownedRelatedElement elmt:Synonyms__Idle ;
@@ -605,7 +588,6 @@ elmt:Synonyms__Vehicle
 elmt:Synonyms__Vehicle_om
     a sysml:OwningMembership ;
     sysml:elementId "Synonyms__Vehicle_om" ;
-    sysml:owner elmt:Synonyms ;
     sysml:memberElement elmt:Synonyms__Vehicle ;
     sysml:ownedMemberElement elmt:Synonyms__Vehicle ;
     sysml:ownedRelatedElement elmt:Synonyms__Vehicle ;
@@ -650,7 +632,6 @@ elmt:Synonyms__Vehicle__idling
 elmt:Synonyms__Vehicle__idling_om
     a sysml:FeatureMembership ;
     sysml:elementId "Synonyms__Vehicle__idling_om" ;
-    sysml:owner elmt:Synonyms__Vehicle ;
     sysml:memberElement elmt:Synonyms__Vehicle__idling ;
     sysml:ownedMemberElement elmt:Synonyms__Vehicle__idling ;
     sysml:ownedRelatedElement elmt:Synonyms__Vehicle__idling ;
@@ -692,7 +673,6 @@ elmt:Synonyms__Vehicle__safe
 elmt:Synonyms__Vehicle__safe_om
     a sysml:FeatureMembership ;
     sysml:elementId "Synonyms__Vehicle__safe_om" ;
-    sysml:owner elmt:Synonyms__Vehicle ;
     sysml:memberElement elmt:Synonyms__Vehicle__safe ;
     sysml:ownedMemberElement elmt:Synonyms__Vehicle__safe ;
     sysml:ownedRelatedElement elmt:Synonyms__Vehicle__safe ;
@@ -734,7 +714,6 @@ elmt:Synonyms__Vehicle__alsoSafe
 elmt:Synonyms__Vehicle__alsoSafe_om
     a sysml:FeatureMembership ;
     sysml:elementId "Synonyms__Vehicle__alsoSafe_om" ;
-    sysml:owner elmt:Synonyms__Vehicle ;
     sysml:memberElement elmt:Synonyms__Vehicle__alsoSafe ;
     sysml:ownedMemberElement elmt:Synonyms__Vehicle__alsoSafe ;
     sysml:ownedRelatedElement elmt:Synonyms__Vehicle__alsoSafe ;
@@ -768,7 +747,6 @@ elmt:Synonyms__AsTree
 elmt:Synonyms__AsTree_om
     a sysml:OwningMembership ;
     sysml:elementId "Synonyms__AsTree_om" ;
-    sysml:owner elmt:Synonyms ;
     sysml:memberElement elmt:Synonyms__AsTree ;
     sysml:ownedMemberElement elmt:Synonyms__AsTree ;
     sysml:ownedRelatedElement elmt:Synonyms__AsTree ;
@@ -811,7 +789,6 @@ elmt:Synonyms__Dashboard
 elmt:Synonyms__Dashboard_om
     a sysml:OwningMembership ;
     sysml:elementId "Synonyms__Dashboard_om" ;
-    sysml:owner elmt:Synonyms ;
     sysml:memberElement elmt:Synonyms__Dashboard ;
     sysml:ownedMemberElement elmt:Synonyms__Dashboard ;
     sysml:ownedRelatedElement elmt:Synonyms__Dashboard ;
@@ -855,7 +832,6 @@ elmt:Synonyms__Dashboard__display
 elmt:Synonyms__Dashboard__display_om
     a sysml:ViewRenderingMembership ;
     sysml:elementId "Synonyms__Dashboard__display_om" ;
-    sysml:owner elmt:Synonyms__Dashboard ;
     sysml:memberElement elmt:Synonyms__Dashboard__display ;
     sysml:ownedMemberElement elmt:Synonyms__Dashboard__display ;
     sysml:ownedRelatedElement elmt:Synonyms__Dashboard__display ;
@@ -881,7 +857,6 @@ expr:Synonyms__Dashboard__display_pmultiplicity
 expr:Synonyms__Dashboard__display_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Synonyms__Dashboard__display_pmultiplicity_om" ;
-    sysml:owner elmt:Synonyms__Dashboard__display ;
     sysml:memberElement expr:Synonyms__Dashboard__display_pmultiplicity ;
     sysml:ownedMemberElement expr:Synonyms__Dashboard__display_pmultiplicity ;
     sysml:ownedRelatedElement expr:Synonyms__Dashboard__display_pmultiplicity ;
@@ -923,7 +898,6 @@ elmt:Synonyms__Dashboard__viewRendering
 elmt:Synonyms__Dashboard__viewRendering_om
     a sysml:ViewRenderingMembership ;
     sysml:elementId "Synonyms__Dashboard__viewRendering_om" ;
-    sysml:owner elmt:Synonyms__Dashboard ;
     sysml:memberElement elmt:Synonyms__Dashboard__viewRendering ;
     sysml:ownedMemberElement elmt:Synonyms__Dashboard__viewRendering ;
     sysml:ownedRelatedElement elmt:Synonyms__Dashboard__viewRendering ;
@@ -949,7 +923,6 @@ expr:Synonyms__Dashboard__viewRendering_pmultiplicity
 expr:Synonyms__Dashboard__viewRendering_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Synonyms__Dashboard__viewRendering_pmultiplicity_om" ;
-    sysml:owner elmt:Synonyms__Dashboard__viewRendering ;
     sysml:memberElement expr:Synonyms__Dashboard__viewRendering_pmultiplicity ;
     sysml:ownedMemberElement expr:Synonyms__Dashboard__viewRendering_pmultiplicity ;
     sysml:ownedRelatedElement expr:Synonyms__Dashboard__viewRendering_pmultiplicity ;
@@ -971,7 +944,6 @@ elmt:Synonyms__reading_ft0
     sysml:type elmt:Synonyms__Temperature ;
     sysml:general elmt:Synonyms__Temperature ;
     sysml:target elmt:Synonyms__Temperature ;
-    sysml:owner elmt:Synonyms__reading ;
     sysml:relatedElement elmt:Synonyms__reading, elmt:Synonyms__Temperature ;
     json:relatedElement "[{\"@id\":\"Synonyms__reading\"},{\"@id\":\"Synonyms__Temperature\"}]" .
 
@@ -988,7 +960,6 @@ elmt:Synonyms__Vehicle__idling_rs
     sysml:subsettedFeature "idling" ;
     sysml:general "idling" ;
     sysml:target "idling" ;
-    sysml:owner elmt:Synonyms__Vehicle__idling ;
     sysml:relatedElement elmt:Synonyms__Vehicle__idling, "idling" ;
     json:relatedElement "[{\"@id\":\"Synonyms__Vehicle__idling\"},\"idling\"]" .
 
@@ -1003,7 +974,6 @@ elmt:Synonyms__Vehicle__idling_ft0
     sysml:type elmt:Synonyms__Idle ;
     sysml:general elmt:Synonyms__Idle ;
     sysml:target elmt:Synonyms__Idle ;
-    sysml:owner elmt:Synonyms__Vehicle__idling ;
     sysml:relatedElement elmt:Synonyms__Vehicle__idling, elmt:Synonyms__Idle ;
     json:relatedElement "[{\"@id\":\"Synonyms__Vehicle__idling\"},{\"@id\":\"Synonyms__Idle\"}]" .
 
@@ -1018,7 +988,6 @@ elmt:Synonyms__Vehicle__safe_ft0
     sysml:type elmt:Synonyms__Safe ;
     sysml:general elmt:Synonyms__Safe ;
     sysml:target elmt:Synonyms__Safe ;
-    sysml:owner elmt:Synonyms__Vehicle__safe ;
     sysml:relatedElement elmt:Synonyms__Vehicle__safe, elmt:Synonyms__Safe ;
     json:relatedElement "[{\"@id\":\"Synonyms__Vehicle__safe\"},{\"@id\":\"Synonyms__Safe\"}]" .
 
@@ -1033,7 +1002,6 @@ elmt:Synonyms__Vehicle__alsoSafe_ft0
     sysml:type elmt:Synonyms__Safe ;
     sysml:general elmt:Synonyms__Safe ;
     sysml:target elmt:Synonyms__Safe ;
-    sysml:owner elmt:Synonyms__Vehicle__alsoSafe ;
     sysml:relatedElement elmt:Synonyms__Vehicle__alsoSafe, elmt:Synonyms__Safe ;
     json:relatedElement "[{\"@id\":\"Synonyms__Vehicle__alsoSafe\"},{\"@id\":\"Synonyms__Safe\"}]" .
 
@@ -1050,7 +1018,6 @@ elmt:Synonyms__Dashboard__display_rs
     sysml:subsettedFeature "display" ;
     sysml:general "display" ;
     sysml:target "display" ;
-    sysml:owner elmt:Synonyms__Dashboard__display ;
     sysml:relatedElement elmt:Synonyms__Dashboard__display, "display" ;
     json:relatedElement "[{\"@id\":\"Synonyms__Dashboard__display\"},\"display\"]" .
 
@@ -1065,7 +1032,6 @@ elmt:Synonyms__Dashboard__viewRendering_ft0
     sysml:type elmt:Synonyms__AsTree ;
     sysml:general elmt:Synonyms__AsTree ;
     sysml:target elmt:Synonyms__AsTree ;
-    sysml:owner elmt:Synonyms__Dashboard__viewRendering ;
     sysml:relatedElement elmt:Synonyms__Dashboard__viewRendering, elmt:Synonyms__AsTree ;
     json:relatedElement "[{\"@id\":\"Synonyms__Dashboard__viewRendering\"},{\"@id\":\"Synonyms__AsTree\"}]" .
 
