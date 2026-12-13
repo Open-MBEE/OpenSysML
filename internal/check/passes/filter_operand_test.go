@@ -209,3 +209,19 @@ package Own { classifier T; feature q featured by T; public import Model::*; fil
 		t.Errorf("diagnostics %q, want %q", got, want)
 	}
 }
+
+// A metadata feature whose value reads the feature again has no value to classify: the
+// condition is refused, and compiling it ends.
+func TestFilterRefusesAnOperandWhoseValueReadsItself(t *testing.T) {
+	for _, tc := range []struct{ name, features, condition string }{
+		{"itself", "attribute q = q @ C;", "C::q @ Model::Safety"},
+		{"through another", "attribute a = b @ C; attribute b = a @ C;", "C::a @ Model::Safety"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := filterOperandMessages(t, "metadata def C { "+tc.features+" }", tc.condition)
+			if want := []string{msgFilterNotEvaluable}; !slices.Equal(got, want) {
+				t.Errorf("diagnostics %q, want %q", got, want)
+			}
+		})
+	}
+}
