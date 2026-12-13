@@ -382,8 +382,7 @@ func (m *Model) compileReferentClassification(scope *symbols.Scope, e *ast.Opera
 		}
 		return test
 	}
-	usage, ok := referent.Decl.(*ast.Usage)
-	if !ok {
+	if !referent.IsFeature() {
 		return unsupported(span, fmt.Sprintf("%s is not a feature, so `@` has no value of it to classify", m.fqnOf(referent)))
 	}
 	if reason, notEvaluable := m.referenceNotEvaluable(referent); notEvaluable {
@@ -394,10 +393,13 @@ func (m *Model) compileReferentClassification(scope *symbols.Scope, e *ast.Opera
 		return test
 	}
 	holds := false
-	if usage.Value != nil {
+	if usage, ok := referent.Decl.(*ast.Usage); ok && usage.Value != nil {
 		if holds, ok = m.constantClassifiedBy(m.compileCondition(referent.OwnerScope, usage.Value), m.predicateType(test)); !ok {
 			return evaluatorUnsupported(span, operandValueLimitation, nil)
 		}
+	} else if referent.Recorded() && referent.Facts.Modifiers.Has(symbols.ModValued) {
+		// A record keeps that the feature has a value, not the value.
+		return evaluatorUnsupported(span, operandValueLimitation, nil)
 	}
 	return &symbols.FilterPredicate{Op: symbols.FilterConst, Value: boolValue(holds), Span: span}
 }
