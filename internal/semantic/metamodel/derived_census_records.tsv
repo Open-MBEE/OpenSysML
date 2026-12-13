@@ -2038,7 +2038,7 @@ TransitionUsage::succession	examples	232	232	0	0	232	232	0	0	0
 TransitionUsage::target	examples	232	232	0	0	232	232	0	0	0
 TransitionUsage::triggerAction	examples	232	59	173	0	232	59	173	0	0
 Type::differencingType	examples	27193	0	27193	0	63990	0	63990	0	0
-Type::directedFeature	examples	27193	8633	18554	0	63990	10694	53296	0	0
+Type::directedFeature	examples	27193	8633	18560	0	63990	10694	53296	0	0
 Type::endFeature	examples	27193	944	26249	0	63990	9485	54505	0	0
 Type::feature	examples	27193	21828	5365	0	63990	63952	38	0	0
 Type::featureMembership	examples	27193	21828	5365	0	63990	63952	38	0	0
@@ -2048,7 +2048,7 @@ Type::input	examples	27193	3619	23574	0	63990	4550	59440	0	0
 Type::intersectingType	examples	27193	0	27193	0	63990	0	63990	0	0
 Type::isConjugated	examples	27193	27193	0	0	63990	63990	0	0	0
 Type::multiplicity	examples	27193	2964	24229	0	63990	3797	0	60193	0
-Type::output	examples	27193	8005	19182	0	63990	9945	54045	0	0
+Type::output	examples	27193	8005	19188	0	63990	9945	54045	0	0
 Type::ownedConjugator	examples	27193	38	27155	0	63990	38	0	63952	0
 Type::ownedDifferencing	examples	27193	0	27193	0	63990	0	63990	0	0
 Type::ownedDisjoining	examples	27193	0	27193	0	63990	0	63990	0	0
