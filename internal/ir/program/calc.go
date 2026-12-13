@@ -81,8 +81,8 @@ type CalcParam struct {
 	Unnamed bool
 }
 
-// UnnamedParamName is what a parameter with no effective name is keyed by: its zero-based
-// position in the signature of the calc declaring it, in a form no declared name resolves to.
+// UnnamedParamName is what a parameter with no effective name is keyed by, unless a
+// declared name spells the same: its zero-based position in the signature of the calc declaring it.
 func UnnamedParamName(position int) string {
 	return fmt.Sprintf("<input %d>", position+1)
 }
