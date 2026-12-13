@@ -42,3 +42,24 @@ func TestFilterJudgesARecordedOperandAsAParsedOne(t *testing.T) {
 		}
 	}
 }
+
+// A recorded feature that states its featuring type is no more evaluable than a parsed one.
+func TestFilterRefusesARecordedOperandFeaturedByAType(t *testing.T) {
+	const src = `package Lib {
+		metaclass Safety;
+		classifier T;
+		feature q featured by T;
+		feature candidate { @Safety; }
+	}`
+	for i, fixture := range reflectiveFixtures(t, "recorded-featured.kerml", source.KindKerML, src) {
+		p := parser.New(source.New("<condition>", []byte("Lib::q @ Lib::Safety")))
+		op, ok := p.ParseExpression().(*ast.OperatorExpr)
+		if !ok || len(p.Diagnostics) != 0 {
+			t.Fatalf("failed to parse the condition: %v", p.Diagnostics)
+		}
+		filter := symbols.ElementFilter{Expr: op, Scope: fixture.root, Span: op.Span()}
+		if _, err := fixture.model.EvalElementFilter(filter, relFixtureSymbol(t, fixture, "candidate")); !errors.Is(err, ErrFilterUnevaluable) {
+			t.Errorf("fixture %d (0 parsed, 1 recorded): err = %v; want %v", i, err, ErrFilterUnevaluable)
+		}
+	}
+}

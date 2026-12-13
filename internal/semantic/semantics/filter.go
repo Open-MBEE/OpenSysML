@@ -721,13 +721,17 @@ func (m *Model) referenceNotEvaluable(sym *symbols.Symbol) (string, bool) {
 			"%s is featured within type %s and is not model-level evaluable",
 			m.fqnOf(sym), m.fqnOf(owner)), true
 	}
+	featuredBy := fmt.Sprintf("%s is featured by a type and is not model-level evaluable", m.fqnOf(sym))
+	if sym.Recorded() && len(sym.RecordedRelationships(ast.RelFeaturedBy)) != 0 {
+		return featuredBy, true
+	}
 	usage, ok := sym.Decl.(*ast.Usage)
 	if !ok {
 		return "", false
 	}
 	for _, rel := range usage.Relationships {
 		if rel.Kind == ast.RelFeaturedBy {
-			return fmt.Sprintf("%s is featured by a type and is not model-level evaluable", m.fqnOf(sym)), true
+			return featuredBy, true
 		}
 	}
 	if usage.Value == nil {
