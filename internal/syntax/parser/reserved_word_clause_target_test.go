@@ -20,10 +20,13 @@ func TestRelationshipClauseTargetRefusesAReservedWord(t *testing.T) {
 		{"usage_redefinition", "m.sysml", "item p :>> part;", "part"},
 		{"usage_reference_subsetting", "m.sysml", "item p ::> part;", "part"},
 		{"usage_chain", "m.sysml", "item p :> a.part;", "part"},
+		{"usage_global_typing", "m.sysml", "item p : $::Repro::part;", "part"},
+		{"usage_typing_after_a_foreign_word", "m.sysml", "item p : class::part;", "part"},
 		{"definition_specialization", "m.sysml", "item def D :> part;", "part"},
 		{"definition_keyword_specialization", "m.sysml", "item def D specializes part;", "part"},
 		{"kerml_feature_typing", "m.kerml", "feature p : class;", "class"},
 		{"kerml_classifier_specialization", "m.kerml", "class D :> struct;", "struct"},
+		{"kerml_typing_after_a_foreign_word", "m.kerml", "feature p : part::class;", "class"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			src := "package Repro { " + tt.decl + " }"
@@ -47,6 +50,8 @@ func TestRelationshipClauseTargetTakesAQuotedOrForeignReservedWord(t *testing.T)
 		{"m.sysml", "item p :> a.'part';"},
 		{"m.sysml", "item def D :> 'part';"},
 		{"m.sysml", "item p : class;"},
+		{"m.sysml", "item p : $::Repro::'part';"},
+		{"m.sysml", "item p : class::struct;"},
 		{"m.kerml", "feature p : part;"},
 	} {
 		if _, diags := parseFeatureFix(t, tt.file, "package Repro { "+tt.decl+" }"); len(diags) != 0 {

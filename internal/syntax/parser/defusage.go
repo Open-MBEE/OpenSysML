@@ -5200,6 +5200,9 @@ func (p *Parser) reportReservedWordInTarget() {
 	if p.at(lexer.Tilde) {
 		i++
 	}
+	if p.peekN(i).Kind == lexer.Dollar && p.peekN(i+1).Kind == lexer.ColonColon {
+		i += 2
+	}
 	for ; ; i += 2 {
 		t := p.peekN(i)
 		if t.Kind == lexer.Keyword && p.reservedWord(t.KeywordID) && !(p.acceptEndsDecl && t.KeywordID == "accept") {
