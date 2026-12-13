@@ -1020,7 +1020,6 @@ func (e *encoder) referenceMembershipAt(subject, target, membership rdf.Term) {
 	e.typed(membership, mMembership)
 	e.graph.Add(membership, e.sysml(pElementID), rdf.String(rdf.LocalName(membership.Value)))
 	e.graph.Add(membership, e.sysml(pMemberElement), target)
-	e.graph.Add(membership, e.sysml(pOwner), subject)
 	e.graph.Add(membership, e.sysml(pOwningRelatedElement), subject)
 	if target.IsIRI() {
 		e.membershipEnds(membership, subject, target)
@@ -1728,8 +1727,9 @@ func (d *decoder) operandElement(chain rdf.Term) string {
 // assignmentTargetBase is the base of the chain an assignment writes node as the rest of:
 // the value of its target parameter (assignmentTarget).
 func (d *decoder) assignmentTargetBase(node rdf.Term) (rdf.Term, bool) {
-	owner, ok := d.graph.Object(node, rdf.SysML+pOwner)
-	if !ok {
+	// The assignment owns a one-name target's Membership directly, and a chain Feature through a membership.
+	owner := firstIRI(d.graph, node, pOwningRelatedElement, pOwner)
+	if owner.Value == "" {
 		return rdf.Term{}, false
 	}
 	if written, ok := d.graph.Object(owner, rdf.OpenSysML+xTarget); !ok || written != node {
@@ -1766,7 +1766,7 @@ func (d *decoder) assignmentTargetLink(node rdf.Term) bool {
 	if d.metaclass(node) != mFeatureChaining {
 		return false
 	}
-	chain, ok := d.graph.Object(node, rdf.SysML+pOwner)
+	chain, ok := d.graph.Object(node, rdf.SysML+pOwningRelatedElement)
 	if !ok {
 		return false
 	}

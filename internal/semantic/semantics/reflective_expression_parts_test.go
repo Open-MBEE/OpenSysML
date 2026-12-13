@@ -429,8 +429,12 @@ func TestExpressionOwnsTheMembershipToWhatItNames(t *testing.T) {
 			if got, ok := m.ReflectiveElements(membership, "memberElement"); !ok || len(got) != 1 || got[0] != c.target {
 				t.Errorf("%s: Membership.memberElement = %v", c.name, names(got))
 			}
-			if got, ok := m.ReflectiveElements(membership, "owner"); !ok || len(got) != 1 || got[0] != expr {
-				t.Errorf("%s: Membership.owner is not the expression", c.name)
+			if got, ok := m.ReflectiveElements(membership, "owningRelatedElement"); !ok || len(got) != 1 || got[0] != expr {
+				t.Errorf("%s: Membership.owningRelatedElement is not the expression", c.name)
+			}
+			// The expression owns the Membership directly, so it has no owningRelationship to derive an owner through.
+			if got, ok := m.ReflectiveElements(membership, "owner"); !ok || len(got) != 0 {
+				t.Errorf("%s: Membership.owner = %v (ok %v), want none", c.name, names(got), ok)
 			}
 			if _, ok := m.ReflectiveElements(membership, "ownedMemberElement"); ok {
 				t.Errorf("%s: a plain Membership derives ownedMemberElement", c.name)

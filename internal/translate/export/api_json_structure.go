@@ -567,8 +567,6 @@ func (s *apiJSONGraphStructure) OwningRelatedElement(element metamodel.Element) 
 	switch {
 	case ontology.IsAncestorOrSelf(class, "Membership"):
 		property = "membershipOwningNamespace"
-	case class == "FeatureChaining":
-		property = "owner"
 	case class == "Annotation":
 		property = "annotatedElement"
 	}

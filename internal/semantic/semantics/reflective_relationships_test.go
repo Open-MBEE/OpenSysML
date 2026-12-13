@@ -102,7 +102,7 @@ func TestImplicitSubclassification(t *testing.T) {
 		assertRelFeature(t, model, rel, "ownedRelatedElement")
 		assertRelFeature(t, model, rel, "owningClassifier", a)
 		assertRelFeature(t, model, rel, "owningType", a)
-		assertRelFeature(t, model, rel, "owner", a)
+		assertRelFeature(t, model, rel, "owner")
 		assertRelBool(t, model, rel, "isImplied", false)
 		assertRelUnsupported(t, model, rel, "subsettingFeature")
 		assertRelFeature(t, model, a, "ownedSubclassification", rel)

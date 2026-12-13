@@ -238,15 +238,15 @@ func (s *SymbolStructure) markerRelated(sym *symbols.Symbol, property string) ([
 		return nil, false
 	}
 	// The namespace declaring the marker owns its Membership (KerML 8.3.2.4.2 membershipOwningNamespace).
-	owners, _ := s.model.ReflectiveElements(sym, "owner")
+	owners, _ := s.model.ReflectiveElements(sym, "owningNamespace")
 	switch property {
 	case "memberElement", "target":
 		return []*symbols.Symbol{target}, true
-	case "source", "membershipOwningNamespace", "owningRelatedElement", "owner", "owningNamespace":
+	case "source", "membershipOwningNamespace", "owningRelatedElement", "owningNamespace":
 		return owners, true
 	case "relatedElement":
 		return append(slices.Clone(owners), target), true
-	case "ownedRelatedElement", "ownedRelationship", "ownedElement", "owningRelationship", "owningMembership":
+	case "owner", "ownedRelatedElement", "ownedRelationship", "ownedElement", "owningRelationship", "owningMembership":
 		return nil, true
 	}
 	return nil, false
@@ -359,8 +359,6 @@ func (s *SymbolStructure) owningRelatedElementLocked(element Element) (Element, 
 	switch {
 	case s.specializes(row.class, "Membership"):
 		property = "membershipOwningNamespace"
-	case row.class == "FeatureChaining":
-		property = "owner"
 	case row.class == "Annotation":
 		property = "annotatedElement"
 	}

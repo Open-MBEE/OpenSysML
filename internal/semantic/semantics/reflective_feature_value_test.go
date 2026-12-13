@@ -48,12 +48,16 @@ func TestValuedFeatureOwnsItsFeatureValue(t *testing.T) {
 		t.Errorf("membership metaclass = %v, want FeatureValue", got)
 	}
 	for feature, want := range map[string]*symbols.Symbol{
-		"featureWithValue": mass, "owningRelatedElement": mass, "membershipOwningNamespace": mass, "owner": mass,
+		"featureWithValue": mass, "owningRelatedElement": mass, "membershipOwningNamespace": mass,
 		"value": expr, "memberElement": expr, "ownedMemberElement": expr, "ownedRelatedElement": expr,
 	} {
 		if got, ok := m.ReflectiveElements(fv, feature); !ok || len(got) != 1 || got[0] != want {
 			t.Errorf("%s of the FeatureValue = %v (ok %v), want %s", feature, got, ok, want.Name)
 		}
+	}
+	// mass owns the FeatureValue directly: no owningRelationship, so no owner (KerML 8.3.2.1 deriveElementOwner).
+	if got, ok := m.ReflectiveElements(fv, "owner"); !ok || len(got) != 0 {
+		t.Errorf("owner of the FeatureValue = %v (ok %v), want none", got, ok)
 	}
 	for feature, want := range map[string]bool{"isDefault": false, "isInitial": false} {
 		if got, ok := m.ReflectiveFeatureValue(fv, feature); !ok || got.Bool != want {

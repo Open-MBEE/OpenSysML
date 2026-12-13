@@ -14,7 +14,7 @@
       "presentEqual": 110,
       "presentDifferent": 9,
       "oursMissing": 0,
-      "pilotMissing": 4,
+      "pilotMissing": 0,
       "absentBoth": 86,
       "indeterminate": 0,
       "pilotNondeterministic": 0
@@ -97,7 +97,6 @@
     "OwningMembership.ownedMemberName": [3,0,0,0,0,0,0],
     "OwningMembership.ownedRelatedElement": [4,0,0,0,0,0,0],
     "OwningMembership.ownedRelationship": [0,0,0,0,4,0,0],
-    "OwningMembership.owner": [0,0,0,4,0,0,0],
     "OwningMembership.owningRelatedElement": [4,0,0,0,0,0,0],
     "OwningMembership.owningRelationship": [0,0,0,0,4,0,0],
     "OwningMembership.relatedElement": [4,0,0,0,0,0,0],

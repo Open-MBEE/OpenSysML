@@ -39,7 +39,6 @@ elmt:ClauseOrder___400
     sysml:elementId "ClauseOrder___400" ;
     sysx:memberIndex "0"^^xsd:integer ;
     sysml:owningNamespace elmt:ClauseOrder ;
-    sysml:owner elmt:ClauseOrder ;
     sysml:owningRelatedElement elmt:ClauseOrder ;
     sysml:importOwningNamespace elmt:ClauseOrder ;
     sysml:visibility "private" ;
@@ -73,7 +72,6 @@ elmt:ClauseOrder__Quantity
 elmt:ClauseOrder__Quantity_om
     a sysml:OwningMembership ;
     sysml:elementId "ClauseOrder__Quantity_om" ;
-    sysml:owner elmt:ClauseOrder ;
     sysml:memberElement elmt:ClauseOrder__Quantity ;
     sysml:ownedMemberElement elmt:ClauseOrder__Quantity ;
     sysml:ownedRelatedElement elmt:ClauseOrder__Quantity ;
@@ -115,7 +113,6 @@ elmt:ClauseOrder__Quantity__num
 elmt:ClauseOrder__Quantity__num_om
     a sysml:FeatureMembership ;
     sysml:elementId "ClauseOrder__Quantity__num_om" ;
-    sysml:owner elmt:ClauseOrder__Quantity ;
     sysml:memberElement elmt:ClauseOrder__Quantity__num ;
     sysml:ownedMemberElement elmt:ClauseOrder__Quantity__num ;
     sysml:ownedRelatedElement elmt:ClauseOrder__Quantity__num ;
@@ -140,7 +137,6 @@ expr:ClauseOrder__Quantity__num_pmultiplicity
 expr:ClauseOrder__Quantity__num_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "ClauseOrder__Quantity__num_pmultiplicity_om" ;
-    sysml:owner elmt:ClauseOrder__Quantity__num ;
     sysml:memberElement expr:ClauseOrder__Quantity__num_pmultiplicity ;
     sysml:ownedMemberElement expr:ClauseOrder__Quantity__num_pmultiplicity ;
     sysml:ownedRelatedElement expr:ClauseOrder__Quantity__num_pmultiplicity ;
@@ -180,7 +176,6 @@ elmt:ClauseOrder__Ratio
 elmt:ClauseOrder__Ratio_om
     a sysml:OwningMembership ;
     sysml:elementId "ClauseOrder__Ratio_om" ;
-    sysml:owner elmt:ClauseOrder ;
     sysml:memberElement elmt:ClauseOrder__Ratio ;
     sysml:ownedMemberElement elmt:ClauseOrder__Ratio ;
     sysml:ownedRelatedElement elmt:ClauseOrder__Ratio ;
@@ -223,7 +218,6 @@ elmt:ClauseOrder__Ratio__num
 elmt:ClauseOrder__Ratio__num_om
     a sysml:FeatureMembership ;
     sysml:elementId "ClauseOrder__Ratio__num_om" ;
-    sysml:owner elmt:ClauseOrder__Ratio ;
     sysml:memberElement elmt:ClauseOrder__Ratio__num ;
     sysml:ownedMemberElement elmt:ClauseOrder__Ratio__num ;
     sysml:ownedRelatedElement elmt:ClauseOrder__Ratio__num ;
@@ -257,7 +251,6 @@ elmt:ClauseOrder__Ctx
 elmt:ClauseOrder__Ctx_om
     a sysml:OwningMembership ;
     sysml:elementId "ClauseOrder__Ctx_om" ;
-    sysml:owner elmt:ClauseOrder ;
     sysml:memberElement elmt:ClauseOrder__Ctx ;
     sysml:ownedMemberElement elmt:ClauseOrder__Ctx ;
     sysml:ownedRelatedElement elmt:ClauseOrder__Ctx ;
@@ -300,7 +293,6 @@ elmt:ClauseOrder__Mission
 elmt:ClauseOrder__Mission_om
     a sysml:OwningMembership ;
     sysml:elementId "ClauseOrder__Mission_om" ;
-    sysml:owner elmt:ClauseOrder ;
     sysml:memberElement elmt:ClauseOrder__Mission ;
     sysml:ownedMemberElement elmt:ClauseOrder__Mission ;
     sysml:ownedRelatedElement elmt:ClauseOrder__Mission ;
@@ -343,7 +335,6 @@ elmt:ClauseOrder__Mission__context
 elmt:ClauseOrder__Mission__context_om
     a sysml:FeatureMembership ;
     sysml:elementId "ClauseOrder__Mission__context_om" ;
-    sysml:owner elmt:ClauseOrder__Mission ;
     sysml:memberElement elmt:ClauseOrder__Mission__context ;
     sysml:ownedMemberElement elmt:ClauseOrder__Mission__context ;
     sysml:ownedRelatedElement elmt:ClauseOrder__Mission__context ;
@@ -368,7 +359,6 @@ expr:ClauseOrder__Mission__context_pmultiplicity
 expr:ClauseOrder__Mission__context_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "ClauseOrder__Mission__context_pmultiplicity_om" ;
-    sysml:owner elmt:ClauseOrder__Mission__context ;
     sysml:memberElement expr:ClauseOrder__Mission__context_pmultiplicity ;
     sysml:ownedMemberElement expr:ClauseOrder__Mission__context_pmultiplicity ;
     sysml:ownedRelatedElement expr:ClauseOrder__Mission__context_pmultiplicity ;
@@ -411,7 +401,6 @@ elmt:ClauseOrder__Mission__groundSystemAtIngress
 elmt:ClauseOrder__Mission__groundSystemAtIngress_om
     a sysml:FeatureMembership ;
     sysml:elementId "ClauseOrder__Mission__groundSystemAtIngress_om" ;
-    sysml:owner elmt:ClauseOrder__Mission ;
     sysml:memberElement elmt:ClauseOrder__Mission__groundSystemAtIngress ;
     sysml:ownedMemberElement elmt:ClauseOrder__Mission__groundSystemAtIngress ;
     sysml:ownedRelatedElement elmt:ClauseOrder__Mission__groundSystemAtIngress ;
@@ -436,7 +425,6 @@ elmt:ClauseOrder__Quantity__num_ft0
     sysml:type <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:general <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:target <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
-    sysml:owner elmt:ClauseOrder__Quantity__num ;
     sysml:relatedElement elmt:ClauseOrder__Quantity__num, <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     json:relatedElement "[{\"@id\":\"ClauseOrder__Quantity__num\"},{\"@id\":\"14c0aa22-5489-59b5-b438-ded26e83ba31\"}]" .
 
@@ -451,7 +439,6 @@ elmt:ClauseOrder__Ratio_sc0
     sysml:superclassifier elmt:ClauseOrder__Quantity ;
     sysml:general elmt:ClauseOrder__Quantity ;
     sysml:target elmt:ClauseOrder__Quantity ;
-    sysml:owner elmt:ClauseOrder__Ratio ;
     sysml:relatedElement elmt:ClauseOrder__Ratio, elmt:ClauseOrder__Quantity ;
     json:relatedElement "[{\"@id\":\"ClauseOrder__Ratio\"},{\"@id\":\"ClauseOrder__Quantity\"}]" .
 
@@ -468,7 +455,6 @@ elmt:ClauseOrder__Ratio__num_rd0
     sysml:subsettedFeature elmt:ClauseOrder__Quantity__num ;
     sysml:general elmt:ClauseOrder__Quantity__num ;
     sysml:target elmt:ClauseOrder__Quantity__num ;
-    sysml:owner elmt:ClauseOrder__Ratio__num ;
     sysml:relatedElement elmt:ClauseOrder__Ratio__num, elmt:ClauseOrder__Quantity__num ;
     json:relatedElement "[{\"@id\":\"ClauseOrder__Ratio__num\"},{\"@id\":\"ClauseOrder__Quantity__num\"}]" .
 
@@ -483,7 +469,6 @@ elmt:ClauseOrder__Ratio__num_ft0
     sysml:type <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:general <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:target <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
-    sysml:owner elmt:ClauseOrder__Ratio__num ;
     sysml:relatedElement elmt:ClauseOrder__Ratio__num, <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     json:relatedElement "[{\"@id\":\"ClauseOrder__Ratio__num\"},{\"@id\":\"14c0aa22-5489-59b5-b438-ded26e83ba31\"}]" .
 
@@ -498,7 +483,6 @@ elmt:ClauseOrder__Mission__context_ft0
     sysml:type elmt:ClauseOrder__Ctx ;
     sysml:general elmt:ClauseOrder__Ctx ;
     sysml:target elmt:ClauseOrder__Ctx ;
-    sysml:owner elmt:ClauseOrder__Mission__context ;
     sysml:relatedElement elmt:ClauseOrder__Mission__context, elmt:ClauseOrder__Ctx ;
     json:relatedElement "[{\"@id\":\"ClauseOrder__Mission__context\"},{\"@id\":\"ClauseOrder__Ctx\"}]" .
 
@@ -513,7 +497,6 @@ elmt:ClauseOrder__Mission__groundSystemAtIngress_ss0
     sysml:subsettedFeature elmt:ClauseOrder__Mission__context ;
     sysml:general elmt:ClauseOrder__Mission__context ;
     sysml:target elmt:ClauseOrder__Mission__context ;
-    sysml:owner elmt:ClauseOrder__Mission__groundSystemAtIngress ;
     sysml:relatedElement elmt:ClauseOrder__Mission__groundSystemAtIngress, elmt:ClauseOrder__Mission__context ;
     json:relatedElement "[{\"@id\":\"ClauseOrder__Mission__groundSystemAtIngress\"},{\"@id\":\"ClauseOrder__Mission__context\"}]" .
 
@@ -528,7 +511,6 @@ elmt:ClauseOrder__Mission__groundSystemAtIngress_ft0
     sysml:type elmt:ClauseOrder__Ctx ;
     sysml:general elmt:ClauseOrder__Ctx ;
     sysml:target elmt:ClauseOrder__Ctx ;
-    sysml:owner elmt:ClauseOrder__Mission__groundSystemAtIngress ;
     sysml:relatedElement elmt:ClauseOrder__Mission__groundSystemAtIngress, elmt:ClauseOrder__Ctx ;
     json:relatedElement "[{\"@id\":\"ClauseOrder__Mission__groundSystemAtIngress\"},{\"@id\":\"ClauseOrder__Ctx\"}]" .
 

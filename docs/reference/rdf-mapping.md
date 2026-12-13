@@ -1144,7 +1144,6 @@ elmt:Demo
 elmt:Demo__Vehicle_om
     a sysml:OwningMembership ;
     sysml:elementId "Demo__Vehicle_om" ;
-    sysml:owner elmt:Demo ;
     sysml:memberElement elmt:Demo__Vehicle ;
     sysml:ownedMemberElement elmt:Demo__Vehicle ;
     sysml:ownedRelatedElement elmt:Demo__Vehicle ;
@@ -1200,6 +1199,14 @@ ownership edges above and are checked through them, not as references of their o
   entry membership — is owned directly, with `sysml:owningRelatedElement` on it
   and `sysml:ownedRelationship` on the owner, and no membership between. An
   import also states `sysml:importOwningNamespace` and `sysml:ownedImport`.
+- **A relationship owned directly states no `sysml:owner`.** `Element::owner` is
+  `owningRelationship.owningRelatedElement` (KerML 8.3.2.1, `deriveElementOwner`), so a
+  membership, an import, a `FeatureTyping`, a specialization, a `FeatureValue`, an
+  `Annotation` or a `FeatureChaining` that its related element owns has no
+  `sysml:owningRelationship` and so no owner; `sysml:owningRelatedElement` names that
+  element. The same holds in the API element form and for `owner` read reflectively or
+  over gRPC. A graph written by an earlier release, which stated `sysml:owner` there
+  too, still reads.
 - An element a **relationship** owns — the action of an entry membership — states
   the relationship in `sysml:owner` and `sysml:owningMembership`, and the
   relationship states it in `sysml:memberElement`.

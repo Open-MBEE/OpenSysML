@@ -47,7 +47,6 @@ elmt:AnonymousPortions__Fuel
 elmt:AnonymousPortions__Fuel_om
     a sysml:OwningMembership ;
     sysml:elementId "AnonymousPortions__Fuel_om" ;
-    sysml:owner elmt:AnonymousPortions ;
     sysml:memberElement elmt:AnonymousPortions__Fuel ;
     sysml:ownedMemberElement elmt:AnonymousPortions__Fuel ;
     sysml:ownedRelatedElement elmt:AnonymousPortions__Fuel ;
@@ -85,7 +84,6 @@ elmt:AnonymousPortions__Vehicle
 elmt:AnonymousPortions__Vehicle_om
     a sysml:OwningMembership ;
     sysml:elementId "AnonymousPortions__Vehicle_om" ;
-    sysml:owner elmt:AnonymousPortions ;
     sysml:memberElement elmt:AnonymousPortions__Vehicle ;
     sysml:ownedMemberElement elmt:AnonymousPortions__Vehicle ;
     sysml:ownedRelatedElement elmt:AnonymousPortions__Vehicle ;
@@ -128,7 +126,6 @@ elmt:AnonymousPortions__Vehicle__fuel
 elmt:AnonymousPortions__Vehicle__fuel_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousPortions__Vehicle__fuel_om" ;
-    sysml:owner elmt:AnonymousPortions__Vehicle ;
     sysml:memberElement elmt:AnonymousPortions__Vehicle__fuel ;
     sysml:ownedMemberElement elmt:AnonymousPortions__Vehicle__fuel ;
     sysml:ownedRelatedElement elmt:AnonymousPortions__Vehicle__fuel ;
@@ -153,7 +150,6 @@ expr:AnonymousPortions__Vehicle__fuel_pmultiplicity
 expr:AnonymousPortions__Vehicle__fuel_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "AnonymousPortions__Vehicle__fuel_pmultiplicity_om" ;
-    sysml:owner elmt:AnonymousPortions__Vehicle__fuel ;
     sysml:memberElement expr:AnonymousPortions__Vehicle__fuel_pmultiplicity ;
     sysml:ownedMemberElement expr:AnonymousPortions__Vehicle__fuel_pmultiplicity ;
     sysml:ownedRelatedElement expr:AnonymousPortions__Vehicle__fuel_pmultiplicity ;
@@ -194,7 +190,6 @@ elmt:AnonymousPortions__Car
 elmt:AnonymousPortions__Car_om
     a sysml:OwningMembership ;
     sysml:elementId "AnonymousPortions__Car_om" ;
-    sysml:owner elmt:AnonymousPortions ;
     sysml:memberElement elmt:AnonymousPortions__Car ;
     sysml:ownedMemberElement elmt:AnonymousPortions__Car ;
     sysml:ownedRelatedElement elmt:AnonymousPortions__Car ;
@@ -217,7 +212,6 @@ expr:AnonymousPortions__Car_pmultiplicity
 expr:AnonymousPortions__Car_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "AnonymousPortions__Car_pmultiplicity_om" ;
-    sysml:owner elmt:AnonymousPortions__Car ;
     sysml:memberElement expr:AnonymousPortions__Car_pmultiplicity ;
     sysml:ownedMemberElement expr:AnonymousPortions__Car_pmultiplicity ;
     sysml:ownedRelatedElement expr:AnonymousPortions__Car_pmultiplicity ;
@@ -265,7 +259,6 @@ elmt:AnonymousPortions__car
 elmt:AnonymousPortions__car_om
     a sysml:OwningMembership ;
     sysml:elementId "AnonymousPortions__car_om" ;
-    sysml:owner elmt:AnonymousPortions ;
     sysml:memberElement elmt:AnonymousPortions__car ;
     sysml:ownedMemberElement elmt:AnonymousPortions__car ;
     sysml:ownedRelatedElement elmt:AnonymousPortions__car ;
@@ -312,7 +305,6 @@ elmt:AnonymousPortions__car__start
 elmt:AnonymousPortions__car__start_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousPortions__car__start_om" ;
-    sysml:owner elmt:AnonymousPortions__car ;
     sysml:memberElement elmt:AnonymousPortions__car__start ;
     sysml:ownedMemberElement elmt:AnonymousPortions__car__start ;
     sysml:ownedRelatedElement elmt:AnonymousPortions__car__start ;
@@ -357,7 +349,6 @@ elmt:AnonymousPortions__car__start__fuel
 elmt:AnonymousPortions__car__start__fuel_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousPortions__car__start__fuel_om" ;
-    sysml:owner elmt:AnonymousPortions__car__start ;
     sysml:memberElement elmt:AnonymousPortions__car__start__fuel ;
     sysml:ownedMemberElement elmt:AnonymousPortions__car__start__fuel ;
     sysml:ownedRelatedElement elmt:AnonymousPortions__car__start__fuel ;
@@ -384,7 +375,6 @@ expr:AnonymousPortions__car__start__fuel_pvalue
 expr:AnonymousPortions__car__start__fuel_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "AnonymousPortions__car__start__fuel_pvalue_om" ;
-    sysml:owner elmt:AnonymousPortions__car__start__fuel ;
     sysml:memberElement expr:AnonymousPortions__car__start__fuel_pvalue ;
     sysml:ownedMemberElement expr:AnonymousPortions__car__start__fuel_pvalue ;
     sysml:ownedRelatedElement expr:AnonymousPortions__car__start__fuel_pvalue ;
@@ -432,7 +422,6 @@ elmt:AnonymousPortions__car__portionOfLife
 elmt:AnonymousPortions__car__portionOfLife_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousPortions__car__portionOfLife_om" ;
-    sysml:owner elmt:AnonymousPortions__car ;
     sysml:memberElement elmt:AnonymousPortions__car__portionOfLife ;
     sysml:ownedMemberElement elmt:AnonymousPortions__car__portionOfLife ;
     sysml:ownedRelatedElement elmt:AnonymousPortions__car__portionOfLife ;
@@ -477,7 +466,6 @@ elmt:AnonymousPortions__car__portionOfLife__fuel
 elmt:AnonymousPortions__car__portionOfLife__fuel_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousPortions__car__portionOfLife__fuel_om" ;
-    sysml:owner elmt:AnonymousPortions__car__portionOfLife ;
     sysml:memberElement elmt:AnonymousPortions__car__portionOfLife__fuel ;
     sysml:ownedMemberElement elmt:AnonymousPortions__car__portionOfLife__fuel ;
     sysml:ownedRelatedElement elmt:AnonymousPortions__car__portionOfLife__fuel ;
@@ -504,7 +492,6 @@ expr:AnonymousPortions__car__portionOfLife__fuel_pvalue
 expr:AnonymousPortions__car__portionOfLife__fuel_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "AnonymousPortions__car__portionOfLife__fuel_pvalue_om" ;
-    sysml:owner elmt:AnonymousPortions__car__portionOfLife__fuel ;
     sysml:memberElement expr:AnonymousPortions__car__portionOfLife__fuel_pvalue ;
     sysml:ownedMemberElement expr:AnonymousPortions__car__portionOfLife__fuel_pvalue ;
     sysml:ownedRelatedElement expr:AnonymousPortions__car__portionOfLife__fuel_pvalue ;
@@ -555,7 +542,6 @@ elmt:AnonymousPortions__car__done
 elmt:AnonymousPortions__car__done_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousPortions__car__done_om" ;
-    sysml:owner elmt:AnonymousPortions__car ;
     sysml:memberElement elmt:AnonymousPortions__car__done ;
     sysml:ownedMemberElement elmt:AnonymousPortions__car__done ;
     sysml:ownedRelatedElement elmt:AnonymousPortions__car__done ;
@@ -600,7 +586,6 @@ elmt:AnonymousPortions__car__done__fuel
 elmt:AnonymousPortions__car__done__fuel_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousPortions__car__done__fuel_om" ;
-    sysml:owner elmt:AnonymousPortions__car__done ;
     sysml:memberElement elmt:AnonymousPortions__car__done__fuel ;
     sysml:ownedMemberElement elmt:AnonymousPortions__car__done__fuel ;
     sysml:ownedRelatedElement elmt:AnonymousPortions__car__done__fuel ;
@@ -627,7 +612,6 @@ expr:AnonymousPortions__car__done__fuel_pvalue
 expr:AnonymousPortions__car__done__fuel_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "AnonymousPortions__car__done__fuel_pvalue_om" ;
-    sysml:owner elmt:AnonymousPortions__car__done__fuel ;
     sysml:memberElement expr:AnonymousPortions__car__done__fuel_pvalue ;
     sysml:ownedMemberElement expr:AnonymousPortions__car__done__fuel_pvalue ;
     sysml:ownedRelatedElement expr:AnonymousPortions__car__done__fuel_pvalue ;
@@ -663,7 +647,6 @@ elmt:AnonymousPortions__car___403
 elmt:AnonymousPortions__car___403_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousPortions__car___403_om" ;
-    sysml:owner elmt:AnonymousPortions__car ;
     sysml:memberElement elmt:AnonymousPortions__car___403 ;
     sysml:ownedMemberElement elmt:AnonymousPortions__car___403 ;
     sysml:ownedRelatedElement elmt:AnonymousPortions__car___403 ;
@@ -703,7 +686,6 @@ elmt:AnonymousPortions__car___404
 elmt:AnonymousPortions__car___404_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousPortions__car___404_om" ;
-    sysml:owner elmt:AnonymousPortions__car ;
     sysml:memberElement elmt:AnonymousPortions__car___404 ;
     sysml:ownedMemberElement elmt:AnonymousPortions__car___404 ;
     sysml:ownedRelatedElement elmt:AnonymousPortions__car___404 ;
@@ -727,7 +709,6 @@ elmt:AnonymousPortions__Vehicle__fuel_ft0
     sysml:type elmt:AnonymousPortions__Fuel ;
     sysml:general elmt:AnonymousPortions__Fuel ;
     sysml:target elmt:AnonymousPortions__Fuel ;
-    sysml:owner elmt:AnonymousPortions__Vehicle__fuel ;
     sysml:relatedElement elmt:AnonymousPortions__Vehicle__fuel, elmt:AnonymousPortions__Fuel ;
     json:relatedElement "[{\"@id\":\"AnonymousPortions__Vehicle__fuel\"},{\"@id\":\"AnonymousPortions__Fuel\"}]" .
 
@@ -742,7 +723,6 @@ elmt:AnonymousPortions__Car_sc0
     sysml:superclassifier elmt:AnonymousPortions__Vehicle ;
     sysml:general elmt:AnonymousPortions__Vehicle ;
     sysml:target elmt:AnonymousPortions__Vehicle ;
-    sysml:owner elmt:AnonymousPortions__Car ;
     sysml:relatedElement elmt:AnonymousPortions__Car, elmt:AnonymousPortions__Vehicle ;
     json:relatedElement "[{\"@id\":\"AnonymousPortions__Car\"},{\"@id\":\"AnonymousPortions__Vehicle\"}]" .
 
@@ -757,7 +737,6 @@ elmt:AnonymousPortions__car_ft0
     sysml:type elmt:AnonymousPortions__Car ;
     sysml:general elmt:AnonymousPortions__Car ;
     sysml:target elmt:AnonymousPortions__Car ;
-    sysml:owner elmt:AnonymousPortions__car ;
     sysml:relatedElement elmt:AnonymousPortions__car, elmt:AnonymousPortions__Car ;
     json:relatedElement "[{\"@id\":\"AnonymousPortions__car\"},{\"@id\":\"AnonymousPortions__Car\"}]" .
 
@@ -774,7 +753,6 @@ elmt:AnonymousPortions__car__start_rd0
     sysml:subsettedFeature elmt:ed80d442-d498-5236-96ae-71a8a52531d2 ;
     sysml:general elmt:ed80d442-d498-5236-96ae-71a8a52531d2 ;
     sysml:target elmt:ed80d442-d498-5236-96ae-71a8a52531d2 ;
-    sysml:owner elmt:AnonymousPortions__car__start ;
     sysml:relatedElement elmt:AnonymousPortions__car__start, elmt:ed80d442-d498-5236-96ae-71a8a52531d2 ;
     json:relatedElement "[{\"@id\":\"AnonymousPortions__car__start\"},{\"@id\":\"ed80d442-d498-5236-96ae-71a8a52531d2\"}]" .
 
@@ -791,7 +769,6 @@ elmt:AnonymousPortions__car__start__fuel_rd0
     sysml:subsettedFeature elmt:AnonymousPortions__Vehicle__fuel ;
     sysml:general elmt:AnonymousPortions__Vehicle__fuel ;
     sysml:target elmt:AnonymousPortions__Vehicle__fuel ;
-    sysml:owner elmt:AnonymousPortions__car__start__fuel ;
     sysml:relatedElement elmt:AnonymousPortions__car__start__fuel, elmt:AnonymousPortions__Vehicle__fuel ;
     json:relatedElement "[{\"@id\":\"AnonymousPortions__car__start__fuel\"},{\"@id\":\"AnonymousPortions__Vehicle__fuel\"}]" .
 
@@ -808,7 +785,6 @@ elmt:AnonymousPortions__car__portionOfLife_rd0
     sysml:subsettedFeature elmt:fa859d04-71c3-510a-bdb7-d35d7bc10bee ;
     sysml:general elmt:fa859d04-71c3-510a-bdb7-d35d7bc10bee ;
     sysml:target elmt:fa859d04-71c3-510a-bdb7-d35d7bc10bee ;
-    sysml:owner elmt:AnonymousPortions__car__portionOfLife ;
     sysml:relatedElement elmt:AnonymousPortions__car__portionOfLife, elmt:fa859d04-71c3-510a-bdb7-d35d7bc10bee ;
     json:relatedElement "[{\"@id\":\"AnonymousPortions__car__portionOfLife\"},{\"@id\":\"fa859d04-71c3-510a-bdb7-d35d7bc10bee\"}]" .
 
@@ -825,7 +801,6 @@ elmt:AnonymousPortions__car__portionOfLife__fuel_rd0
     sysml:subsettedFeature elmt:AnonymousPortions__Vehicle__fuel ;
     sysml:general elmt:AnonymousPortions__Vehicle__fuel ;
     sysml:target elmt:AnonymousPortions__Vehicle__fuel ;
-    sysml:owner elmt:AnonymousPortions__car__portionOfLife__fuel ;
     sysml:relatedElement elmt:AnonymousPortions__car__portionOfLife__fuel, elmt:AnonymousPortions__Vehicle__fuel ;
     json:relatedElement "[{\"@id\":\"AnonymousPortions__car__portionOfLife__fuel\"},{\"@id\":\"AnonymousPortions__Vehicle__fuel\"}]" .
 
@@ -842,7 +817,6 @@ elmt:AnonymousPortions__car__done_rd0
     sysml:subsettedFeature elmt:dd677401-a352-5fe3-846a-dad08d3eab06 ;
     sysml:general elmt:dd677401-a352-5fe3-846a-dad08d3eab06 ;
     sysml:target elmt:dd677401-a352-5fe3-846a-dad08d3eab06 ;
-    sysml:owner elmt:AnonymousPortions__car__done ;
     sysml:relatedElement elmt:AnonymousPortions__car__done, elmt:dd677401-a352-5fe3-846a-dad08d3eab06 ;
     json:relatedElement "[{\"@id\":\"AnonymousPortions__car__done\"},{\"@id\":\"dd677401-a352-5fe3-846a-dad08d3eab06\"}]" .
 
@@ -857,7 +831,6 @@ elmt:AnonymousPortions__car__done_ss0
     sysml:subsettedFeature elmt:AnonymousPortions__Vehicle__fuel ;
     sysml:general elmt:AnonymousPortions__Vehicle__fuel ;
     sysml:target elmt:AnonymousPortions__Vehicle__fuel ;
-    sysml:owner elmt:AnonymousPortions__car__done ;
     sysml:relatedElement elmt:AnonymousPortions__car__done, elmt:AnonymousPortions__Vehicle__fuel ;
     json:relatedElement "[{\"@id\":\"AnonymousPortions__car__done\"},{\"@id\":\"AnonymousPortions__Vehicle__fuel\"}]" .
 
@@ -874,7 +847,6 @@ elmt:AnonymousPortions__car__done__fuel_rd0
     sysml:subsettedFeature elmt:AnonymousPortions__Vehicle__fuel ;
     sysml:general elmt:AnonymousPortions__Vehicle__fuel ;
     sysml:target elmt:AnonymousPortions__Vehicle__fuel ;
-    sysml:owner elmt:AnonymousPortions__car__done__fuel ;
     sysml:relatedElement elmt:AnonymousPortions__car__done__fuel, elmt:AnonymousPortions__Vehicle__fuel ;
     json:relatedElement "[{\"@id\":\"AnonymousPortions__car__done__fuel\"},{\"@id\":\"AnonymousPortions__Vehicle__fuel\"}]" .
 
@@ -889,7 +861,6 @@ elmt:AnonymousPortions__car___404_ft0
     sysml:type elmt:AnonymousPortions__Car ;
     sysml:general elmt:AnonymousPortions__Car ;
     sysml:target elmt:AnonymousPortions__Car ;
-    sysml:owner elmt:AnonymousPortions__car___404 ;
     sysml:relatedElement elmt:AnonymousPortions__car___404, elmt:AnonymousPortions__Car ;
     json:relatedElement "[{\"@id\":\"AnonymousPortions__car___404\"},{\"@id\":\"AnonymousPortions__Car\"}]" .
 

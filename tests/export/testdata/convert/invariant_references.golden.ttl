@@ -37,7 +37,6 @@ elmt:InvariantReferences___400
     sysml:elementId "InvariantReferences___400" ;
     sysx:memberIndex "0"^^xsd:integer ;
     sysml:owningNamespace elmt:InvariantReferences ;
-    sysml:owner elmt:InvariantReferences ;
     sysml:owningRelatedElement elmt:InvariantReferences ;
     sysml:importOwningNamespace elmt:InvariantReferences ;
     sysml:visibility "private" ;
@@ -77,7 +76,6 @@ elmt:InvariantReferences__Tank
 elmt:InvariantReferences__Tank_om
     a sysml:OwningMembership ;
     sysml:elementId "InvariantReferences__Tank_om" ;
-    sysml:owner elmt:InvariantReferences ;
     sysml:memberElement elmt:InvariantReferences__Tank ;
     sysml:ownedMemberElement elmt:InvariantReferences__Tank ;
     sysml:ownedRelatedElement elmt:InvariantReferences__Tank ;
@@ -115,7 +113,6 @@ elmt:InvariantReferences__Tank__ready
 elmt:InvariantReferences__Tank__ready_om
     a sysml:FeatureMembership ;
     sysml:elementId "InvariantReferences__Tank__ready_om" ;
-    sysml:owner elmt:InvariantReferences__Tank ;
     sysml:memberElement elmt:InvariantReferences__Tank__ready ;
     sysml:ownedMemberElement elmt:InvariantReferences__Tank__ready ;
     sysml:ownedRelatedElement elmt:InvariantReferences__Tank__ready ;
@@ -155,7 +152,6 @@ elmt:InvariantReferences__Tank__sealed
 elmt:InvariantReferences__Tank__sealed_om
     a sysml:FeatureMembership ;
     sysml:elementId "InvariantReferences__Tank__sealed_om" ;
-    sysml:owner elmt:InvariantReferences__Tank ;
     sysml:memberElement elmt:InvariantReferences__Tank__sealed ;
     sysml:ownedMemberElement elmt:InvariantReferences__Tank__sealed ;
     sysml:ownedRelatedElement elmt:InvariantReferences__Tank__sealed ;
@@ -195,7 +191,6 @@ elmt:InvariantReferences__Tank__level
 elmt:InvariantReferences__Tank__level_om
     a sysml:FeatureMembership ;
     sysml:elementId "InvariantReferences__Tank__level_om" ;
-    sysml:owner elmt:InvariantReferences__Tank ;
     sysml:memberElement elmt:InvariantReferences__Tank__level ;
     sysml:ownedMemberElement elmt:InvariantReferences__Tank__level ;
     sysml:ownedRelatedElement elmt:InvariantReferences__Tank__level ;
@@ -235,7 +230,6 @@ elmt:InvariantReferences__Tank___403
 elmt:InvariantReferences__Tank___403_om
     a sysml:FeatureMembership ;
     sysml:elementId "InvariantReferences__Tank___403_om" ;
-    sysml:owner elmt:InvariantReferences__Tank ;
     sysml:memberElement elmt:InvariantReferences__Tank___403 ;
     sysml:ownedMemberElement elmt:InvariantReferences__Tank___403 ;
     sysml:ownedRelatedElement elmt:InvariantReferences__Tank___403 ;
@@ -275,7 +269,6 @@ elmt:InvariantReferences__Tank___403___400
 elmt:InvariantReferences__Tank___403___400_om
     a sysml:ResultExpressionMembership ;
     sysml:elementId "InvariantReferences__Tank___403___400_om" ;
-    sysml:owner elmt:InvariantReferences__Tank___403 ;
     sysml:memberElement elmt:InvariantReferences__Tank___403___400 ;
     sysml:ownedMemberElement elmt:InvariantReferences__Tank___403___400 ;
     sysml:ownedRelatedElement elmt:InvariantReferences__Tank___403___400 ;
@@ -293,7 +286,6 @@ elmt:InvariantReferences__Tank___403___400_referent
     a sysml:Membership ;
     sysml:elementId "InvariantReferences__Tank___403___400_referent" ;
     sysml:memberElement elmt:InvariantReferences__Tank__ready ;
-    sysml:owner elmt:InvariantReferences__Tank___403___400 ;
     sysml:owningRelatedElement elmt:InvariantReferences__Tank___403___400 ;
     sysml:source elmt:InvariantReferences__Tank___403___400 ;
     sysml:target elmt:InvariantReferences__Tank__ready ;
@@ -313,7 +305,6 @@ expr:InvariantReferences__Tank___403___400_pout
 expr:InvariantReferences__Tank___403___400_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "InvariantReferences__Tank___403___400_pout_om" ;
-    sysml:owner elmt:InvariantReferences__Tank___403___400 ;
     sysml:memberElement expr:InvariantReferences__Tank___403___400_pout ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank___403___400_pout ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank___403___400_pout ;
@@ -354,7 +345,6 @@ elmt:InvariantReferences__Tank__holds
 elmt:InvariantReferences__Tank__holds_om
     a sysml:FeatureMembership ;
     sysml:elementId "InvariantReferences__Tank__holds_om" ;
-    sysml:owner elmt:InvariantReferences__Tank ;
     sysml:memberElement elmt:InvariantReferences__Tank__holds ;
     sysml:ownedMemberElement elmt:InvariantReferences__Tank__holds ;
     sysml:ownedRelatedElement elmt:InvariantReferences__Tank__holds ;
@@ -400,7 +390,6 @@ elmt:InvariantReferences__Tank__holds___400
 elmt:InvariantReferences__Tank__holds___400_om
     a sysml:ResultExpressionMembership ;
     sysml:elementId "InvariantReferences__Tank__holds___400_om" ;
-    sysml:owner elmt:InvariantReferences__Tank__holds ;
     sysml:memberElement elmt:InvariantReferences__Tank__holds___400 ;
     sysml:ownedMemberElement elmt:InvariantReferences__Tank__holds___400 ;
     sysml:ownedRelatedElement elmt:InvariantReferences__Tank__holds___400 ;
@@ -436,7 +425,6 @@ expr:InvariantReferences__Tank__holds___400_pa0_preferent
     a sysml:Membership ;
     sysml:elementId "InvariantReferences__Tank__holds___400_pa0_preferent" ;
     sysml:memberElement elmt:InvariantReferences__Tank__sealed ;
-    sysml:owner expr:InvariantReferences__Tank__holds___400_pa0 ;
     sysml:owningRelatedElement expr:InvariantReferences__Tank__holds___400_pa0 ;
     sysml:source expr:InvariantReferences__Tank__holds___400_pa0 ;
     sysml:target elmt:InvariantReferences__Tank__sealed ;
@@ -456,7 +444,6 @@ expr:InvariantReferences__Tank__holds___400_pa0_pout
 expr:InvariantReferences__Tank__holds___400_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "InvariantReferences__Tank__holds___400_pa0_pout_om" ;
-    sysml:owner expr:InvariantReferences__Tank__holds___400_pa0 ;
     sysml:memberElement expr:InvariantReferences__Tank__holds___400_pa0_pout ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank__holds___400_pa0_pout ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank__holds___400_pa0_pout ;
@@ -485,7 +472,6 @@ expr:InvariantReferences__Tank__holds___400_pin0
 expr:InvariantReferences__Tank__holds___400_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "InvariantReferences__Tank__holds___400_pin0_om" ;
-    sysml:owner elmt:InvariantReferences__Tank__holds___400 ;
     sysml:memberElement expr:InvariantReferences__Tank__holds___400_pin0 ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank__holds___400_pin0 ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank__holds___400_pin0 ;
@@ -503,7 +489,6 @@ expr:InvariantReferences__Tank__holds___400_pin0_om
 expr:InvariantReferences__Tank__holds___400_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "InvariantReferences__Tank__holds___400_pa0_om" ;
-    sysml:owner expr:InvariantReferences__Tank__holds___400_pin0 ;
     sysml:memberElement expr:InvariantReferences__Tank__holds___400_pa0 ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank__holds___400_pa0 ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank__holds___400_pa0 ;
@@ -529,7 +514,6 @@ expr:InvariantReferences__Tank__holds___400_pout
 expr:InvariantReferences__Tank__holds___400_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "InvariantReferences__Tank__holds___400_pout_om" ;
-    sysml:owner elmt:InvariantReferences__Tank__holds___400 ;
     sysml:memberElement expr:InvariantReferences__Tank__holds___400_pout ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank__holds___400_pout ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank__holds___400_pout ;
@@ -569,7 +553,6 @@ elmt:InvariantReferences__Tank___405
 elmt:InvariantReferences__Tank___405_om
     a sysml:FeatureMembership ;
     sysml:elementId "InvariantReferences__Tank___405_om" ;
-    sysml:owner elmt:InvariantReferences__Tank ;
     sysml:memberElement elmt:InvariantReferences__Tank___405 ;
     sysml:ownedMemberElement elmt:InvariantReferences__Tank___405 ;
     sysml:ownedRelatedElement elmt:InvariantReferences__Tank___405 ;
@@ -616,7 +599,6 @@ elmt:InvariantReferences__Tank___405___400
 elmt:InvariantReferences__Tank___405___400_om
     a sysml:ResultExpressionMembership ;
     sysml:elementId "InvariantReferences__Tank___405___400_om" ;
-    sysml:owner elmt:InvariantReferences__Tank___405 ;
     sysml:memberElement elmt:InvariantReferences__Tank___405___400 ;
     sysml:ownedMemberElement elmt:InvariantReferences__Tank___405___400 ;
     sysml:ownedRelatedElement elmt:InvariantReferences__Tank___405___400 ;
@@ -652,7 +634,6 @@ expr:InvariantReferences__Tank___405___400_pa0_preferent
     a sysml:Membership ;
     sysml:elementId "InvariantReferences__Tank___405___400_pa0_preferent" ;
     sysml:memberElement elmt:InvariantReferences__Tank__sealed ;
-    sysml:owner expr:InvariantReferences__Tank___405___400_pa0 ;
     sysml:owningRelatedElement expr:InvariantReferences__Tank___405___400_pa0 ;
     sysml:source expr:InvariantReferences__Tank___405___400_pa0 ;
     sysml:target elmt:InvariantReferences__Tank__sealed ;
@@ -672,7 +653,6 @@ expr:InvariantReferences__Tank___405___400_pa0_pout
 expr:InvariantReferences__Tank___405___400_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "InvariantReferences__Tank___405___400_pa0_pout_om" ;
-    sysml:owner expr:InvariantReferences__Tank___405___400_pa0 ;
     sysml:memberElement expr:InvariantReferences__Tank___405___400_pa0_pout ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank___405___400_pa0_pout ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank___405___400_pa0_pout ;
@@ -701,7 +681,6 @@ expr:InvariantReferences__Tank___405___400_pin0
 expr:InvariantReferences__Tank___405___400_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "InvariantReferences__Tank___405___400_pin0_om" ;
-    sysml:owner elmt:InvariantReferences__Tank___405___400 ;
     sysml:memberElement expr:InvariantReferences__Tank___405___400_pin0 ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank___405___400_pin0 ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank___405___400_pin0 ;
@@ -719,7 +698,6 @@ expr:InvariantReferences__Tank___405___400_pin0_om
 expr:InvariantReferences__Tank___405___400_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "InvariantReferences__Tank___405___400_pa0_om" ;
-    sysml:owner expr:InvariantReferences__Tank___405___400_pin0 ;
     sysml:memberElement expr:InvariantReferences__Tank___405___400_pa0 ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank___405___400_pa0 ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank___405___400_pa0 ;
@@ -754,7 +732,6 @@ expr:InvariantReferences__Tank___405___400_pa1_preferent
     a sysml:Membership ;
     sysml:elementId "InvariantReferences__Tank___405___400_pa1_preferent" ;
     sysml:memberElement elmt:InvariantReferences__Tank__ready ;
-    sysml:owner expr:InvariantReferences__Tank___405___400_pa1 ;
     sysml:owningRelatedElement expr:InvariantReferences__Tank___405___400_pa1 ;
     sysml:source expr:InvariantReferences__Tank___405___400_pa1 ;
     sysml:target elmt:InvariantReferences__Tank__ready ;
@@ -774,7 +751,6 @@ expr:InvariantReferences__Tank___405___400_pa1_pout
 expr:InvariantReferences__Tank___405___400_pa1_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "InvariantReferences__Tank___405___400_pa1_pout_om" ;
-    sysml:owner expr:InvariantReferences__Tank___405___400_pa1 ;
     sysml:memberElement expr:InvariantReferences__Tank___405___400_pa1_pout ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank___405___400_pa1_pout ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank___405___400_pa1_pout ;
@@ -803,7 +779,6 @@ expr:InvariantReferences__Tank___405___400_pin1
 expr:InvariantReferences__Tank___405___400_pin1_om
     a sysml:ParameterMembership ;
     sysml:elementId "InvariantReferences__Tank___405___400_pin1_om" ;
-    sysml:owner elmt:InvariantReferences__Tank___405___400 ;
     sysml:memberElement expr:InvariantReferences__Tank___405___400_pin1 ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank___405___400_pin1 ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank___405___400_pin1 ;
@@ -821,7 +796,6 @@ expr:InvariantReferences__Tank___405___400_pin1_om
 expr:InvariantReferences__Tank___405___400_pa1_om
     a sysml:FeatureValue ;
     sysml:elementId "InvariantReferences__Tank___405___400_pa1_om" ;
-    sysml:owner expr:InvariantReferences__Tank___405___400_pin1 ;
     sysml:memberElement expr:InvariantReferences__Tank___405___400_pa1 ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank___405___400_pa1 ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank___405___400_pa1 ;
@@ -847,7 +821,6 @@ expr:InvariantReferences__Tank___405___400_pout
 expr:InvariantReferences__Tank___405___400_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "InvariantReferences__Tank___405___400_pout_om" ;
-    sysml:owner elmt:InvariantReferences__Tank___405___400 ;
     sysml:memberElement expr:InvariantReferences__Tank___405___400_pout ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank___405___400_pout ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank___405___400_pout ;
@@ -894,7 +867,6 @@ elmt:InvariantReferences__Tank__bounded
 elmt:InvariantReferences__Tank__bounded_om
     a sysml:FeatureMembership ;
     sysml:elementId "InvariantReferences__Tank__bounded_om" ;
-    sysml:owner elmt:InvariantReferences__Tank ;
     sysml:memberElement elmt:InvariantReferences__Tank__bounded ;
     sysml:ownedMemberElement elmt:InvariantReferences__Tank__bounded ;
     sysml:ownedRelatedElement elmt:InvariantReferences__Tank__bounded ;
@@ -943,7 +915,6 @@ elmt:InvariantReferences__Tank__bounded___400
 elmt:InvariantReferences__Tank__bounded___400_om
     a sysml:FeatureMembership ;
     sysml:elementId "InvariantReferences__Tank__bounded___400_om" ;
-    sysml:owner elmt:InvariantReferences__Tank__bounded ;
     sysml:memberElement elmt:InvariantReferences__Tank__bounded___400 ;
     sysml:ownedMemberElement elmt:InvariantReferences__Tank__bounded___400 ;
     sysml:ownedRelatedElement elmt:InvariantReferences__Tank__bounded___400 ;
@@ -978,7 +949,6 @@ expr:InvariantReferences__Tank__bounded___400_pa0_preferent
     a sysml:Membership ;
     sysml:elementId "InvariantReferences__Tank__bounded___400_pa0_preferent" ;
     sysml:memberElement elmt:InvariantReferences__Tank__level ;
-    sysml:owner expr:InvariantReferences__Tank__bounded___400_pa0 ;
     sysml:owningRelatedElement expr:InvariantReferences__Tank__bounded___400_pa0 ;
     sysml:source expr:InvariantReferences__Tank__bounded___400_pa0 ;
     sysml:target elmt:InvariantReferences__Tank__level ;
@@ -997,7 +967,6 @@ expr:InvariantReferences__Tank__bounded___400_pa0_pout
 expr:InvariantReferences__Tank__bounded___400_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "InvariantReferences__Tank__bounded___400_pa0_pout_om" ;
-    sysml:owner expr:InvariantReferences__Tank__bounded___400_pa0 ;
     sysml:memberElement expr:InvariantReferences__Tank__bounded___400_pa0_pout ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank__bounded___400_pa0_pout ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank__bounded___400_pa0_pout ;
@@ -1024,7 +993,6 @@ expr:InvariantReferences__Tank__bounded___400_pin0
 expr:InvariantReferences__Tank__bounded___400_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "InvariantReferences__Tank__bounded___400_pin0_om" ;
-    sysml:owner elmt:InvariantReferences__Tank__bounded___400 ;
     sysml:memberElement expr:InvariantReferences__Tank__bounded___400_pin0 ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank__bounded___400_pin0 ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank__bounded___400_pin0 ;
@@ -1041,7 +1009,6 @@ expr:InvariantReferences__Tank__bounded___400_pin0_om
 expr:InvariantReferences__Tank__bounded___400_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "InvariantReferences__Tank__bounded___400_pa0_om" ;
-    sysml:owner expr:InvariantReferences__Tank__bounded___400_pin0 ;
     sysml:memberElement expr:InvariantReferences__Tank__bounded___400_pa0 ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank__bounded___400_pa0 ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank__bounded___400_pa0 ;
@@ -1078,7 +1045,6 @@ expr:InvariantReferences__Tank__bounded___400_pin1
 expr:InvariantReferences__Tank__bounded___400_pin1_om
     a sysml:ParameterMembership ;
     sysml:elementId "InvariantReferences__Tank__bounded___400_pin1_om" ;
-    sysml:owner elmt:InvariantReferences__Tank__bounded___400 ;
     sysml:memberElement expr:InvariantReferences__Tank__bounded___400_pin1 ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank__bounded___400_pin1 ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank__bounded___400_pin1 ;
@@ -1095,7 +1061,6 @@ expr:InvariantReferences__Tank__bounded___400_pin1_om
 expr:InvariantReferences__Tank__bounded___400_pa1_om
     a sysml:FeatureValue ;
     sysml:elementId "InvariantReferences__Tank__bounded___400_pa1_om" ;
-    sysml:owner expr:InvariantReferences__Tank__bounded___400_pin1 ;
     sysml:memberElement expr:InvariantReferences__Tank__bounded___400_pa1 ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank__bounded___400_pa1 ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank__bounded___400_pa1 ;
@@ -1120,7 +1085,6 @@ expr:InvariantReferences__Tank__bounded___400_pout
 expr:InvariantReferences__Tank__bounded___400_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "InvariantReferences__Tank__bounded___400_pout_om" ;
-    sysml:owner elmt:InvariantReferences__Tank__bounded___400 ;
     sysml:memberElement expr:InvariantReferences__Tank__bounded___400_pout ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank__bounded___400_pout ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank__bounded___400_pout ;
@@ -1161,7 +1125,6 @@ elmt:InvariantReferences__Tank__bounded___401
 elmt:InvariantReferences__Tank__bounded___401_om
     a sysml:ResultExpressionMembership ;
     sysml:elementId "InvariantReferences__Tank__bounded___401_om" ;
-    sysml:owner elmt:InvariantReferences__Tank__bounded ;
     sysml:memberElement elmt:InvariantReferences__Tank__bounded___401 ;
     sysml:ownedMemberElement elmt:InvariantReferences__Tank__bounded___401 ;
     sysml:ownedRelatedElement elmt:InvariantReferences__Tank__bounded___401 ;
@@ -1179,7 +1142,6 @@ elmt:InvariantReferences__Tank__bounded___401_referent
     a sysml:Membership ;
     sysml:elementId "InvariantReferences__Tank__bounded___401_referent" ;
     sysml:memberElement elmt:InvariantReferences__Tank__ready ;
-    sysml:owner elmt:InvariantReferences__Tank__bounded___401 ;
     sysml:owningRelatedElement elmt:InvariantReferences__Tank__bounded___401 ;
     sysml:source elmt:InvariantReferences__Tank__bounded___401 ;
     sysml:target elmt:InvariantReferences__Tank__ready ;
@@ -1199,7 +1161,6 @@ expr:InvariantReferences__Tank__bounded___401_pout
 expr:InvariantReferences__Tank__bounded___401_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "InvariantReferences__Tank__bounded___401_pout_om" ;
-    sysml:owner elmt:InvariantReferences__Tank__bounded___401 ;
     sysml:memberElement expr:InvariantReferences__Tank__bounded___401_pout ;
     sysml:ownedMemberElement expr:InvariantReferences__Tank__bounded___401_pout ;
     sysml:ownedRelatedElement expr:InvariantReferences__Tank__bounded___401_pout ;
@@ -1224,7 +1185,6 @@ elmt:InvariantReferences__Tank__ready_ft0
     sysml:type elmt:d1e9242d-b2e3-5270-bf69-4f4fb0447193 ;
     sysml:general elmt:d1e9242d-b2e3-5270-bf69-4f4fb0447193 ;
     sysml:target elmt:d1e9242d-b2e3-5270-bf69-4f4fb0447193 ;
-    sysml:owner elmt:InvariantReferences__Tank__ready ;
     sysml:relatedElement elmt:InvariantReferences__Tank__ready, elmt:d1e9242d-b2e3-5270-bf69-4f4fb0447193 ;
     json:relatedElement "[{\"@id\":\"InvariantReferences__Tank__ready\"},{\"@id\":\"d1e9242d-b2e3-5270-bf69-4f4fb0447193\"}]" .
 
@@ -1239,7 +1199,6 @@ elmt:InvariantReferences__Tank__sealed_ft0
     sysml:type elmt:d1e9242d-b2e3-5270-bf69-4f4fb0447193 ;
     sysml:general elmt:d1e9242d-b2e3-5270-bf69-4f4fb0447193 ;
     sysml:target elmt:d1e9242d-b2e3-5270-bf69-4f4fb0447193 ;
-    sysml:owner elmt:InvariantReferences__Tank__sealed ;
     sysml:relatedElement elmt:InvariantReferences__Tank__sealed, elmt:d1e9242d-b2e3-5270-bf69-4f4fb0447193 ;
     json:relatedElement "[{\"@id\":\"InvariantReferences__Tank__sealed\"},{\"@id\":\"d1e9242d-b2e3-5270-bf69-4f4fb0447193\"}]" .
 
@@ -1254,7 +1213,6 @@ elmt:InvariantReferences__Tank__level_ft0
     sysml:type <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:general <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:target <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
-    sysml:owner elmt:InvariantReferences__Tank__level ;
     sysml:relatedElement elmt:InvariantReferences__Tank__level, <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     json:relatedElement "[{\"@id\":\"InvariantReferences__Tank__level\"},{\"@id\":\"14c0aa22-5489-59b5-b438-ded26e83ba31\"}]" .
 

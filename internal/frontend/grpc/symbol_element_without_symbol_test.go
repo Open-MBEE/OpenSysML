@@ -23,7 +23,7 @@ func readSymbol(t *testing.T, r *elementPropertiesReader, id string, lookup pb.L
 }
 
 // The relationships a library element owns have no symbol; GetSymbol answers each by the id
-// GetElementProperties reports, with its metaclass, its owner and the properties named.
+// GetElementProperties reports, with its metaclass and the properties named, and no owner: the element owns it directly.
 func TestSymbolOfALibraryRelationshipWithoutASymbol(t *testing.T) {
 	t.Parallel()
 	r := parseForElementProperties(t, "package Q { part p; }\n")
@@ -44,7 +44,7 @@ func TestSymbolOfALibraryRelationshipWithoutASymbol(t *testing.T) {
 			if err != nil || element.Error != "" {
 				t.Fatalf("GetElementProperties(%s, %v) = %+v, %v", ref.Id, lookup, element, err)
 			}
-			want := &pb.SymbolInfo{Id: ref.Id, Kind: "relationship", Metaclass: ref.Metaclass, OwnerId: owner}
+			want := &pb.SymbolInfo{Id: ref.Id, Kind: "relationship", Metaclass: ref.Metaclass}
 			if got := readSymbol(t, r, ref.Id, lookup); got.Error != "" || !proto.Equal(got.Symbol, want) {
 				t.Errorf("GetSymbol(%s, %v) = %+v; want %+v", ref.Id, lookup, got, want)
 			}
@@ -119,18 +119,28 @@ func TestSymbolOfALibraryElementWithoutASymbolNamesItsOwner(t *testing.T) {
 	if got := readSymbol(t, r, multiplicity, pb.LookupKind_LOOKUP_KIND_ELEMENT_ID); got.Error != "" || !proto.Equal(got.Symbol, want) {
 		t.Errorf("GetSymbol(%s) = %+v; want %+v", multiplicity, got, want)
 	}
-	want = &pb.SymbolInfo{Id: bound, Kind: "relationship", Metaclass: "OwningMembership", OwnerId: multiplicity}
+	// The multiplicity owns its bound's membership directly, so the membership has no owner; the bound it owns does.
+	want = &pb.SymbolInfo{Id: bound, Kind: "relationship", Metaclass: "OwningMembership"}
 	if got := readSymbol(t, r, bound, pb.LookupKind_LOOKUP_KIND_ELEMENT_ID); got.Error != "" || !proto.Equal(got.Symbol, want) {
 		t.Errorf("GetSymbol(%s) = %+v; want %+v", bound, got, want)
 	}
+	owned := readSymbol(t, r, bound, pb.LookupKind_LOOKUP_KIND_ELEMENT_ID, "ownedRelatedElement")
+	if owned.Symbol == nil || len(owned.Symbol.Properties) != 1 || len(owned.Symbol.Properties[0].Values) != 1 {
+		t.Fatalf("GetSymbol(%s, ownedRelatedElement) = %+v; want the bound", bound, owned)
+	}
+	literal := owned.Symbol.Properties[0].Values[0].GetElement().GetId()
+	if got := readSymbol(t, r, literal, pb.LookupKind_LOOKUP_KIND_ELEMENT_ID); got.Symbol == nil || got.Symbol.OwnerId != multiplicity {
+		t.Errorf("GetSymbol(%s) = %+v; want owner_id %s", literal, got, multiplicity)
+	}
 }
 
-// The owner of a library relationship is named by an id that reads that owner: where the model declares
+// The owner of a library element without a symbol is named by an id that reads that owner: where the model declares
 // the owner's qualified name itself, or the root it lies below, the name reads the model's, so the owner's
 // element id is reported.
 func TestSymbolOfALibraryElementWithoutASymbolNamesAnOwnerTheModelShadows(t *testing.T) {
 	t.Parallel()
-	const relationship, owner = "9a6312a9-0c61-53e8-8a2e-7e8cdc1fd29c", "6e44fcc3-4ac4-5e93-a695-61791fa23309"
+	// The documentation of Actions::Action, which the library's Action owns through an OwningMembership.
+	const documentation, owner = "37ac61c6-b60a-5680-be18-a846dd2acc3e", "6e44fcc3-4ac4-5e93-a695-61791fa23309"
 	for _, tc := range []struct{ source, ownerID string }{
 		{"package Q { part p; }\n", "Actions::Action"},
 		{"package Actions { action def Action; }\n", owner},
@@ -139,9 +149,9 @@ func TestSymbolOfALibraryElementWithoutASymbolNamesAnOwnerTheModelShadows(t *tes
 		srv := mustNewService(t, 10)
 		r := &elementPropertiesReader{t: t, srv: srv, hash: mustParse(t, srv, tc.source)}
 		for _, lookup := range idLookups {
-			got := readSymbol(t, r, relationship, lookup)
+			got := readSymbol(t, r, documentation, lookup)
 			if got.Symbol == nil || got.Symbol.OwnerId != tc.ownerID {
-				t.Errorf("%q: GetSymbol(%s, %v) = %+v; want owner_id %s", tc.source, relationship, lookup, got, tc.ownerID)
+				t.Errorf("%q: GetSymbol(%s, %v) = %+v; want owner_id %s", tc.source, documentation, lookup, got, tc.ownerID)
 				continue
 			}
 			for _, following := range idLookups {
@@ -203,7 +213,7 @@ func TestSymbolOfAMintedIDInAModelReadWithoutADocument(t *testing.T) {
 			r := &elementPropertiesReader{t: t, srv: srv, hash: parsed.ModelHash}
 			for id, owner := range map[string]string{
 				"Ok__A__w___400__x":    "",
-				"Ok__A__w___400__x_om": "Ok__A__w_loopBody",
+				"Ok__A__w___400__x_om": "",
 				"Ok__A__w_loopBody":    "Ok::A::w",
 			} {
 				for _, lookup := range idLookups {
@@ -214,7 +224,7 @@ func TestSymbolOfAMintedIDInAModelReadWithoutADocument(t *testing.T) {
 							continue
 						}
 						if owner == "" {
-							// A member of the loop's body states no owner of its own.
+							// A member of the loop's body states no owner of its own, and the body owns its membership directly.
 							continue
 						}
 						if read := readSymbol(t, r, got.Symbol.OwnerId, lookup); read.Symbol == nil || read.Symbol.Id != owner {
@@ -325,7 +335,7 @@ func TestSymbolOwnerOfAnElementHeldByIDIsReadUnderLock(t *testing.T) {
 		}
 		for p := range packages {
 			name := fmt.Sprintf("P%d", p)
-			read(name+"_om", name+"_ns")
+			read(name+"_om", "")
 			read(name, "")
 			read(name+"::p", name)
 			wg.Go(func() {

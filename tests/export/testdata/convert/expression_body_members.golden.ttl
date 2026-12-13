@@ -47,7 +47,6 @@ elmt:Bodies__Real
 elmt:Bodies__Real_om
     a sysml:OwningMembership ;
     sysml:elementId "Bodies__Real_om" ;
-    sysml:owner elmt:Bodies ;
     sysml:memberElement elmt:Bodies__Real ;
     sysml:ownedMemberElement elmt:Bodies__Real ;
     sysml:ownedRelatedElement elmt:Bodies__Real ;
@@ -90,7 +89,6 @@ elmt:Bodies__Scaled
 elmt:Bodies__Scaled_om
     a sysml:OwningMembership ;
     sysml:elementId "Bodies__Scaled_om" ;
-    sysml:owner elmt:Bodies ;
     sysml:memberElement elmt:Bodies__Scaled ;
     sysml:ownedMemberElement elmt:Bodies__Scaled ;
     sysml:ownedRelatedElement elmt:Bodies__Scaled ;
@@ -131,7 +129,6 @@ elmt:Bodies__Scaled__x
 elmt:Bodies__Scaled__x_om
     a sysml:FeatureMembership ;
     sysml:elementId "Bodies__Scaled__x_om" ;
-    sysml:owner elmt:Bodies__Scaled ;
     sysml:memberElement elmt:Bodies__Scaled__x ;
     sysml:ownedMemberElement elmt:Bodies__Scaled__x ;
     sysml:ownedRelatedElement elmt:Bodies__Scaled__x ;
@@ -175,7 +172,6 @@ elmt:Bodies__Scaled___401
 elmt:Bodies__Scaled___401_om
     a sysml:ResultExpressionMembership ;
     sysml:elementId "Bodies__Scaled___401_om" ;
-    sysml:owner elmt:Bodies__Scaled ;
     sysml:memberElement elmt:Bodies__Scaled___401 ;
     sysml:ownedMemberElement elmt:Bodies__Scaled___401 ;
     sysml:ownedRelatedElement elmt:Bodies__Scaled___401 ;
@@ -213,7 +209,6 @@ expr:Bodies__Scaled___401_pbody
 expr:Bodies__Scaled___401_pbody_om
     a sysml:FeatureMembership ;
     sysml:elementId "Bodies__Scaled___401_pbody_om" ;
-    sysml:owner elmt:Bodies__Scaled___401 ;
     sysml:memberElement expr:Bodies__Scaled___401_pbody ;
     sysml:ownedMemberElement expr:Bodies__Scaled___401_pbody ;
     sysml:ownedRelatedElement expr:Bodies__Scaled___401_pbody ;
@@ -245,7 +240,6 @@ expr:Bodies__Scaled___401_pin0
 expr:Bodies__Scaled___401_pin0_om
     a sysml:FeatureMembership ;
     sysml:elementId "Bodies__Scaled___401_pin0_om" ;
-    sysml:owner expr:Bodies__Scaled___401_pbody ;
     sysml:memberElement expr:Bodies__Scaled___401_pin0 ;
     sysml:ownedMemberElement expr:Bodies__Scaled___401_pin0 ;
     sysml:ownedRelatedElement expr:Bodies__Scaled___401_pin0 ;
@@ -284,7 +278,6 @@ expr:Bodies__Scaled___401_pm1_pvalue
 expr:Bodies__Scaled___401_pm1_om
     a sysml:FeatureMembership ;
     sysml:elementId "Bodies__Scaled___401_pm1_om" ;
-    sysml:owner expr:Bodies__Scaled___401_pbody ;
     sysml:memberElement expr:Bodies__Scaled___401_pm1 ;
     sysml:ownedMemberElement expr:Bodies__Scaled___401_pm1 ;
     sysml:ownedRelatedElement expr:Bodies__Scaled___401_pm1 ;
@@ -368,7 +361,6 @@ expr:Bodies__Scaled___401_presult_pa0_pa0_preferent
     a sysml:Membership ;
     sysml:elementId "Bodies__Scaled___401_presult_pa0_pa0_preferent" ;
     sysml:memberElement "y" ;
-    sysml:owner expr:Bodies__Scaled___401_presult_pa0_pa0 ;
     sysml:owningRelatedElement expr:Bodies__Scaled___401_presult_pa0_pa0 .
 
 expr:Bodies__Scaled___401_presult_pa0_pa0_pout
@@ -384,7 +376,6 @@ expr:Bodies__Scaled___401_presult_pa0_pa0_pout
 expr:Bodies__Scaled___401_presult_pa0_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Bodies__Scaled___401_presult_pa0_pa0_pout_om" ;
-    sysml:owner expr:Bodies__Scaled___401_presult_pa0_pa0 ;
     sysml:memberElement expr:Bodies__Scaled___401_presult_pa0_pa0_pout ;
     sysml:ownedMemberElement expr:Bodies__Scaled___401_presult_pa0_pa0_pout ;
     sysml:ownedRelatedElement expr:Bodies__Scaled___401_presult_pa0_pa0_pout ;
@@ -413,7 +404,6 @@ expr:Bodies__Scaled___401_presult_pa0_pin0
 expr:Bodies__Scaled___401_presult_pa0_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "Bodies__Scaled___401_presult_pa0_pin0_om" ;
-    sysml:owner expr:Bodies__Scaled___401_presult_pa0 ;
     sysml:memberElement expr:Bodies__Scaled___401_presult_pa0_pin0 ;
     sysml:ownedMemberElement expr:Bodies__Scaled___401_presult_pa0_pin0 ;
     sysml:ownedRelatedElement expr:Bodies__Scaled___401_presult_pa0_pin0 ;
@@ -431,7 +421,6 @@ expr:Bodies__Scaled___401_presult_pa0_pin0_om
 expr:Bodies__Scaled___401_presult_pa0_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "Bodies__Scaled___401_presult_pa0_pa0_om" ;
-    sysml:owner expr:Bodies__Scaled___401_presult_pa0_pin0 ;
     sysml:memberElement expr:Bodies__Scaled___401_presult_pa0_pa0 ;
     sysml:ownedMemberElement expr:Bodies__Scaled___401_presult_pa0_pa0 ;
     sysml:ownedRelatedElement expr:Bodies__Scaled___401_presult_pa0_pa0 ;
@@ -466,7 +455,6 @@ expr:Bodies__Scaled___401_presult_pa0_pa1_preferent
     a sysml:Membership ;
     sysml:elementId "Bodies__Scaled___401_presult_pa0_pa1_preferent" ;
     sysml:memberElement "k" ;
-    sysml:owner expr:Bodies__Scaled___401_presult_pa0_pa1 ;
     sysml:owningRelatedElement expr:Bodies__Scaled___401_presult_pa0_pa1 .
 
 expr:Bodies__Scaled___401_presult_pa0_pa1_pout
@@ -482,7 +470,6 @@ expr:Bodies__Scaled___401_presult_pa0_pa1_pout
 expr:Bodies__Scaled___401_presult_pa0_pa1_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Bodies__Scaled___401_presult_pa0_pa1_pout_om" ;
-    sysml:owner expr:Bodies__Scaled___401_presult_pa0_pa1 ;
     sysml:memberElement expr:Bodies__Scaled___401_presult_pa0_pa1_pout ;
     sysml:ownedMemberElement expr:Bodies__Scaled___401_presult_pa0_pa1_pout ;
     sysml:ownedRelatedElement expr:Bodies__Scaled___401_presult_pa0_pa1_pout ;
@@ -511,7 +498,6 @@ expr:Bodies__Scaled___401_presult_pa0_pin1
 expr:Bodies__Scaled___401_presult_pa0_pin1_om
     a sysml:ParameterMembership ;
     sysml:elementId "Bodies__Scaled___401_presult_pa0_pin1_om" ;
-    sysml:owner expr:Bodies__Scaled___401_presult_pa0 ;
     sysml:memberElement expr:Bodies__Scaled___401_presult_pa0_pin1 ;
     sysml:ownedMemberElement expr:Bodies__Scaled___401_presult_pa0_pin1 ;
     sysml:ownedRelatedElement expr:Bodies__Scaled___401_presult_pa0_pin1 ;
@@ -529,7 +515,6 @@ expr:Bodies__Scaled___401_presult_pa0_pin1_om
 expr:Bodies__Scaled___401_presult_pa0_pa1_om
     a sysml:FeatureValue ;
     sysml:elementId "Bodies__Scaled___401_presult_pa0_pa1_om" ;
-    sysml:owner expr:Bodies__Scaled___401_presult_pa0_pin1 ;
     sysml:memberElement expr:Bodies__Scaled___401_presult_pa0_pa1 ;
     sysml:ownedMemberElement expr:Bodies__Scaled___401_presult_pa0_pa1 ;
     sysml:ownedRelatedElement expr:Bodies__Scaled___401_presult_pa0_pa1 ;
@@ -555,7 +540,6 @@ expr:Bodies__Scaled___401_presult_pa0_pout
 expr:Bodies__Scaled___401_presult_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Bodies__Scaled___401_presult_pa0_pout_om" ;
-    sysml:owner expr:Bodies__Scaled___401_presult_pa0 ;
     sysml:memberElement expr:Bodies__Scaled___401_presult_pa0_pout ;
     sysml:ownedMemberElement expr:Bodies__Scaled___401_presult_pa0_pout ;
     sysml:ownedRelatedElement expr:Bodies__Scaled___401_presult_pa0_pout ;
@@ -584,7 +568,6 @@ expr:Bodies__Scaled___401_presult_pin0
 expr:Bodies__Scaled___401_presult_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "Bodies__Scaled___401_presult_pin0_om" ;
-    sysml:owner expr:Bodies__Scaled___401_presult ;
     sysml:memberElement expr:Bodies__Scaled___401_presult_pin0 ;
     sysml:ownedMemberElement expr:Bodies__Scaled___401_presult_pin0 ;
     sysml:ownedRelatedElement expr:Bodies__Scaled___401_presult_pin0 ;
@@ -602,7 +585,6 @@ expr:Bodies__Scaled___401_presult_pin0_om
 expr:Bodies__Scaled___401_presult_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "Bodies__Scaled___401_presult_pa0_om" ;
-    sysml:owner expr:Bodies__Scaled___401_presult_pin0 ;
     sysml:memberElement expr:Bodies__Scaled___401_presult_pa0 ;
     sysml:ownedMemberElement expr:Bodies__Scaled___401_presult_pa0 ;
     sysml:ownedRelatedElement expr:Bodies__Scaled___401_presult_pa0 ;
@@ -637,7 +619,6 @@ expr:Bodies__Scaled___401_presult_pa1_preferent
     a sysml:Membership ;
     sysml:elementId "Bodies__Scaled___401_presult_pa1_preferent" ;
     sysml:memberElement elmt:Bodies__Scaled__x ;
-    sysml:owner expr:Bodies__Scaled___401_presult_pa1 ;
     sysml:owningRelatedElement expr:Bodies__Scaled___401_presult_pa1 ;
     sysml:source expr:Bodies__Scaled___401_presult_pa1 ;
     sysml:target elmt:Bodies__Scaled__x ;
@@ -657,7 +638,6 @@ expr:Bodies__Scaled___401_presult_pa1_pout
 expr:Bodies__Scaled___401_presult_pa1_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Bodies__Scaled___401_presult_pa1_pout_om" ;
-    sysml:owner expr:Bodies__Scaled___401_presult_pa1 ;
     sysml:memberElement expr:Bodies__Scaled___401_presult_pa1_pout ;
     sysml:ownedMemberElement expr:Bodies__Scaled___401_presult_pa1_pout ;
     sysml:ownedRelatedElement expr:Bodies__Scaled___401_presult_pa1_pout ;
@@ -686,7 +666,6 @@ expr:Bodies__Scaled___401_presult_pin1
 expr:Bodies__Scaled___401_presult_pin1_om
     a sysml:ParameterMembership ;
     sysml:elementId "Bodies__Scaled___401_presult_pin1_om" ;
-    sysml:owner expr:Bodies__Scaled___401_presult ;
     sysml:memberElement expr:Bodies__Scaled___401_presult_pin1 ;
     sysml:ownedMemberElement expr:Bodies__Scaled___401_presult_pin1 ;
     sysml:ownedRelatedElement expr:Bodies__Scaled___401_presult_pin1 ;
@@ -704,7 +683,6 @@ expr:Bodies__Scaled___401_presult_pin1_om
 expr:Bodies__Scaled___401_presult_pa1_om
     a sysml:FeatureValue ;
     sysml:elementId "Bodies__Scaled___401_presult_pa1_om" ;
-    sysml:owner expr:Bodies__Scaled___401_presult_pin1 ;
     sysml:memberElement expr:Bodies__Scaled___401_presult_pa1 ;
     sysml:ownedMemberElement expr:Bodies__Scaled___401_presult_pa1 ;
     sysml:ownedRelatedElement expr:Bodies__Scaled___401_presult_pa1 ;
@@ -730,7 +708,6 @@ expr:Bodies__Scaled___401_presult_pout
 expr:Bodies__Scaled___401_presult_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Bodies__Scaled___401_presult_pout_om" ;
-    sysml:owner expr:Bodies__Scaled___401_presult ;
     sysml:memberElement expr:Bodies__Scaled___401_presult_pout ;
     sysml:ownedMemberElement expr:Bodies__Scaled___401_presult_pout ;
     sysml:ownedRelatedElement expr:Bodies__Scaled___401_presult_pout ;
@@ -747,7 +724,6 @@ expr:Bodies__Scaled___401_presult_pout_om
 expr:Bodies__Scaled___401_presult_om
     a sysml:ResultExpressionMembership ;
     sysml:elementId "Bodies__Scaled___401_presult_om" ;
-    sysml:owner expr:Bodies__Scaled___401_pbody ;
     sysml:memberElement expr:Bodies__Scaled___401_presult ;
     sysml:ownedMemberElement expr:Bodies__Scaled___401_presult ;
     sysml:ownedRelatedElement expr:Bodies__Scaled___401_presult ;
@@ -773,7 +749,6 @@ expr:Bodies__Scaled___401_pout
 expr:Bodies__Scaled___401_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Bodies__Scaled___401_pout_om" ;
-    sysml:owner elmt:Bodies__Scaled___401 ;
     sysml:memberElement expr:Bodies__Scaled___401_pout ;
     sysml:ownedMemberElement expr:Bodies__Scaled___401_pout ;
     sysml:ownedRelatedElement expr:Bodies__Scaled___401_pout ;
@@ -798,7 +773,6 @@ elmt:Bodies__Scaled__x_ft0
     sysml:type elmt:Bodies__Real ;
     sysml:general elmt:Bodies__Real ;
     sysml:target elmt:Bodies__Real ;
-    sysml:owner elmt:Bodies__Scaled__x ;
     sysml:relatedElement elmt:Bodies__Scaled__x, elmt:Bodies__Real ;
     json:relatedElement "[{\"@id\":\"Bodies__Scaled__x\"},{\"@id\":\"Bodies__Real\"}]" .
 
@@ -813,7 +787,6 @@ expr:Bodies__Scaled___401_pin0_ft0
     sysml:type elmt:Bodies__Real ;
     sysml:general elmt:Bodies__Real ;
     sysml:target elmt:Bodies__Real ;
-    sysml:owner expr:Bodies__Scaled___401_pin0 ;
     sysml:relatedElement expr:Bodies__Scaled___401_pin0, elmt:Bodies__Real ;
     json:relatedElement "[{\"@id\":\"Bodies__Scaled___401_pin0\"},{\"@id\":\"Bodies__Real\"}]" .
 
@@ -828,7 +801,6 @@ expr:Bodies__Scaled___401_pm1_ft0
     sysml:type elmt:Bodies__Real ;
     sysml:general elmt:Bodies__Real ;
     sysml:target elmt:Bodies__Real ;
-    sysml:owner expr:Bodies__Scaled___401_pm1 ;
     sysml:relatedElement expr:Bodies__Scaled___401_pm1, elmt:Bodies__Real ;
     json:relatedElement "[{\"@id\":\"Bodies__Scaled___401_pm1\"},{\"@id\":\"Bodies__Real\"}]" .
 

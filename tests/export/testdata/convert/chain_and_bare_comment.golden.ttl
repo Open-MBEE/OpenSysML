@@ -46,7 +46,6 @@ elmt:Chains___400
 elmt:Chains___400_om
     a sysml:OwningMembership ;
     sysml:elementId "Chains___400_om" ;
-    sysml:owner elmt:Chains ;
     sysml:memberElement elmt:Chains___400 ;
     sysml:ownedMemberElement elmt:Chains___400 ;
     sysml:ownedRelatedElement elmt:Chains___400 ;
@@ -83,7 +82,6 @@ elmt:Chains__V
 elmt:Chains__V_om
     a sysml:OwningMembership ;
     sysml:elementId "Chains__V_om" ;
-    sysml:owner elmt:Chains ;
     sysml:memberElement elmt:Chains__V ;
     sysml:ownedMemberElement elmt:Chains__V ;
     sysml:ownedRelatedElement elmt:Chains__V ;
@@ -126,7 +124,6 @@ elmt:Chains__V__e
 elmt:Chains__V__e_om
     a sysml:FeatureMembership ;
     sysml:elementId "Chains__V__e_om" ;
-    sysml:owner elmt:Chains__V ;
     sysml:memberElement elmt:Chains__V__e ;
     sysml:ownedMemberElement elmt:Chains__V__e ;
     sysml:ownedRelatedElement elmt:Chains__V__e ;
@@ -151,7 +148,6 @@ expr:Chains__V__e_pmultiplicity
 expr:Chains__V__e_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Chains__V__e_pmultiplicity_om" ;
-    sysml:owner elmt:Chains__V__e ;
     sysml:memberElement expr:Chains__V__e_pmultiplicity ;
     sysml:ownedMemberElement expr:Chains__V__e_pmultiplicity ;
     sysml:ownedRelatedElement expr:Chains__V__e_pmultiplicity ;
@@ -187,7 +183,6 @@ elmt:Chains__v
 elmt:Chains__v_om
     a sysml:OwningMembership ;
     sysml:elementId "Chains__v_om" ;
-    sysml:owner elmt:Chains ;
     sysml:memberElement elmt:Chains__v ;
     sysml:ownedMemberElement elmt:Chains__v ;
     sysml:ownedRelatedElement elmt:Chains__v ;
@@ -225,7 +220,6 @@ elmt:Chains__c
 elmt:Chains__c_om
     a sysml:OwningMembership ;
     sysml:elementId "Chains__c_om" ;
-    sysml:owner elmt:Chains ;
     sysml:memberElement elmt:Chains__c ;
     sysml:ownedMemberElement elmt:Chains__c ;
     sysml:ownedRelatedElement elmt:Chains__c ;
@@ -260,7 +254,6 @@ elmt:Chains__Named
 elmt:Chains__Named_om
     a sysml:OwningMembership ;
     sysml:elementId "Chains__Named_om" ;
-    sysml:owner elmt:Chains ;
     sysml:memberElement elmt:Chains__Named ;
     sysml:ownedMemberElement elmt:Chains__Named ;
     sysml:ownedRelatedElement elmt:Chains__Named ;
@@ -283,7 +276,6 @@ elmt:Chains__V__e_ft0
     sysml:type elmt:Chains__V ;
     sysml:general elmt:Chains__V ;
     sysml:target elmt:Chains__V ;
-    sysml:owner elmt:Chains__V__e ;
     sysml:relatedElement elmt:Chains__V__e, elmt:Chains__V ;
     json:relatedElement "[{\"@id\":\"Chains__V__e\"},{\"@id\":\"Chains__V\"}]" .
 
@@ -298,7 +290,6 @@ elmt:Chains__v_ft0
     sysml:type elmt:Chains__V ;
     sysml:general elmt:Chains__V ;
     sysml:target elmt:Chains__V ;
-    sysml:owner elmt:Chains__v ;
     sysml:relatedElement elmt:Chains__v, elmt:Chains__V ;
     json:relatedElement "[{\"@id\":\"Chains__v\"},{\"@id\":\"Chains__V\"}]" .
 
@@ -313,7 +304,6 @@ elmt:Chains__c_ft0
     sysml:type elmt:Chains__V ;
     sysml:general elmt:Chains__V ;
     sysml:target elmt:Chains__V ;
-    sysml:owner elmt:Chains__c ;
     sysml:relatedElement elmt:Chains__c, elmt:Chains__V ;
     json:relatedElement "[{\"@id\":\"Chains__c\"},{\"@id\":\"Chains__V\"}]" .
 
@@ -326,7 +316,6 @@ elmt:Chains__Named_an0
     sysml:owningRelatedElement elmt:Chains__Named ;
     sysml:annotatedElement elmt:Chains__V ;
     sysml:target elmt:Chains__V ;
-    sysml:owner elmt:Chains__Named ;
     sysml:relatedElement elmt:Chains__Named, elmt:Chains__V ;
     json:relatedElement "[{\"@id\":\"Chains__Named\"},{\"@id\":\"Chains__V\"}]" .
 

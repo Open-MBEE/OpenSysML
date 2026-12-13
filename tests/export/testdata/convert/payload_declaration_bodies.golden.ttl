@@ -47,7 +47,6 @@ elmt:Payloads__Prio
 elmt:Payloads__Prio_om
     a sysml:OwningMembership ;
     sysml:elementId "Payloads__Prio_om" ;
-    sysml:owner elmt:Payloads ;
     sysml:memberElement elmt:Payloads__Prio ;
     sysml:ownedMemberElement elmt:Payloads__Prio ;
     sysml:ownedRelatedElement elmt:Payloads__Prio ;
@@ -79,7 +78,6 @@ elmt:Payloads__Fuel
 elmt:Payloads__Fuel_om
     a sysml:OwningMembership ;
     sysml:elementId "Payloads__Fuel_om" ;
-    sysml:owner elmt:Payloads ;
     sysml:memberElement elmt:Payloads__Fuel ;
     sysml:ownedMemberElement elmt:Payloads__Fuel ;
     sysml:ownedRelatedElement elmt:Payloads__Fuel ;
@@ -116,7 +114,6 @@ elmt:Payloads__A
 elmt:Payloads__A_om
     a sysml:OwningMembership ;
     sysml:elementId "Payloads__A_om" ;
-    sysml:owner elmt:Payloads ;
     sysml:memberElement elmt:Payloads__A ;
     sysml:ownedMemberElement elmt:Payloads__A ;
     sysml:ownedRelatedElement elmt:Payloads__A ;
@@ -159,7 +156,6 @@ elmt:Payloads__A__i
 elmt:Payloads__A__i_om
     a sysml:FeatureMembership ;
     sysml:elementId "Payloads__A__i_om" ;
-    sysml:owner elmt:Payloads__A ;
     sysml:memberElement elmt:Payloads__A__i ;
     sysml:ownedMemberElement elmt:Payloads__A__i ;
     sysml:ownedRelatedElement elmt:Payloads__A__i ;
@@ -184,7 +180,6 @@ expr:Payloads__A__i_pmultiplicity
 expr:Payloads__A__i_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Payloads__A__i_pmultiplicity_om" ;
-    sysml:owner elmt:Payloads__A__i ;
     sysml:memberElement expr:Payloads__A__i_pmultiplicity ;
     sysml:ownedMemberElement expr:Payloads__A__i_pmultiplicity ;
     sysml:ownedRelatedElement expr:Payloads__A__i_pmultiplicity ;
@@ -220,7 +215,6 @@ elmt:Payloads__B
 elmt:Payloads__B_om
     a sysml:OwningMembership ;
     sysml:elementId "Payloads__B_om" ;
-    sysml:owner elmt:Payloads ;
     sysml:memberElement elmt:Payloads__B ;
     sysml:ownedMemberElement elmt:Payloads__B ;
     sysml:ownedRelatedElement elmt:Payloads__B ;
@@ -263,7 +257,6 @@ elmt:Payloads__B__j
 elmt:Payloads__B__j_om
     a sysml:FeatureMembership ;
     sysml:elementId "Payloads__B__j_om" ;
-    sysml:owner elmt:Payloads__B ;
     sysml:memberElement elmt:Payloads__B__j ;
     sysml:ownedMemberElement elmt:Payloads__B__j ;
     sysml:ownedRelatedElement elmt:Payloads__B__j ;
@@ -288,7 +281,6 @@ expr:Payloads__B__j_pmultiplicity
 expr:Payloads__B__j_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Payloads__B__j_pmultiplicity_om" ;
-    sysml:owner elmt:Payloads__B__j ;
     sysml:memberElement expr:Payloads__B__j_pmultiplicity ;
     sysml:ownedMemberElement expr:Payloads__B__j_pmultiplicity ;
     sysml:ownedRelatedElement expr:Payloads__B__j_pmultiplicity ;
@@ -329,7 +321,6 @@ elmt:Payloads__Ctx
 elmt:Payloads__Ctx_om
     a sysml:OwningMembership ;
     sysml:elementId "Payloads__Ctx_om" ;
-    sysml:owner elmt:Payloads ;
     sysml:memberElement elmt:Payloads__Ctx ;
     sysml:ownedMemberElement elmt:Payloads__Ctx ;
     sysml:ownedRelatedElement elmt:Payloads__Ctx ;
@@ -371,7 +362,6 @@ elmt:Payloads__Ctx__x
 elmt:Payloads__Ctx__x_om
     a sysml:FeatureMembership ;
     sysml:elementId "Payloads__Ctx__x_om" ;
-    sysml:owner elmt:Payloads__Ctx ;
     sysml:memberElement elmt:Payloads__Ctx__x ;
     sysml:ownedMemberElement elmt:Payloads__Ctx__x ;
     sysml:ownedRelatedElement elmt:Payloads__Ctx__x ;
@@ -396,7 +386,6 @@ expr:Payloads__Ctx__x_pmultiplicity
 expr:Payloads__Ctx__x_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Payloads__Ctx__x_pmultiplicity_om" ;
-    sysml:owner elmt:Payloads__Ctx__x ;
     sysml:memberElement expr:Payloads__Ctx__x_pmultiplicity ;
     sysml:ownedMemberElement expr:Payloads__Ctx__x_pmultiplicity ;
     sysml:ownedRelatedElement expr:Payloads__Ctx__x_pmultiplicity ;
@@ -437,7 +426,6 @@ elmt:Payloads__Ctx__y
 elmt:Payloads__Ctx__y_om
     a sysml:FeatureMembership ;
     sysml:elementId "Payloads__Ctx__y_om" ;
-    sysml:owner elmt:Payloads__Ctx ;
     sysml:memberElement elmt:Payloads__Ctx__y ;
     sysml:ownedMemberElement elmt:Payloads__Ctx__y ;
     sysml:ownedRelatedElement elmt:Payloads__Ctx__y ;
@@ -462,7 +450,6 @@ expr:Payloads__Ctx__y_pmultiplicity
 expr:Payloads__Ctx__y_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Payloads__Ctx__y_pmultiplicity_om" ;
-    sysml:owner elmt:Payloads__Ctx__y ;
     sysml:memberElement expr:Payloads__Ctx__y_pmultiplicity ;
     sysml:ownedMemberElement expr:Payloads__Ctx__y_pmultiplicity ;
     sysml:ownedRelatedElement expr:Payloads__Ctx__y_pmultiplicity ;
@@ -514,7 +501,6 @@ elmt:Payloads__Ctx___402
 elmt:Payloads__Ctx___402_om
     a sysml:FeatureMembership ;
     sysml:elementId "Payloads__Ctx___402_om" ;
-    sysml:owner elmt:Payloads__Ctx ;
     sysml:memberElement elmt:Payloads__Ctx___402 ;
     sysml:ownedMemberElement elmt:Payloads__Ctx___402 ;
     sysml:ownedRelatedElement elmt:Payloads__Ctx___402 ;
@@ -551,7 +537,6 @@ elmt:Payloads__Ctx___402__fuel
 elmt:Payloads__Ctx___402__fuel_om
     a sysml:FeatureMembership ;
     sysml:elementId "Payloads__Ctx___402__fuel_om" ;
-    sysml:owner elmt:Payloads__Ctx___402 ;
     sysml:memberElement elmt:Payloads__Ctx___402__fuel ;
     sysml:ownedMemberElement elmt:Payloads__Ctx___402__fuel ;
     sysml:ownedRelatedElement elmt:Payloads__Ctx___402__fuel ;
@@ -587,7 +572,6 @@ expr:Payloads__Ctx___402_pend0
 expr:Payloads__Ctx___402_pend0_om
     a sysml:EndFeatureMembership ;
     sysml:elementId "Payloads__Ctx___402_pend0_om" ;
-    sysml:owner elmt:Payloads__Ctx___402 ;
     sysml:memberElement expr:Payloads__Ctx___402_pend0 ;
     sysml:ownedMemberElement expr:Payloads__Ctx___402_pend0 ;
     sysml:ownedRelatedElement expr:Payloads__Ctx___402_pend0 ;
@@ -613,7 +597,6 @@ expr:Payloads__Ctx___402_pend0_prs
     sysml:general elmt:Payloads__Ctx__x ;
     sysml:target elmt:Payloads__Ctx__x ;
     sysml:relatedElement expr:Payloads__Ctx___402_pend0, elmt:Payloads__Ctx__x ;
-    sysml:owner expr:Payloads__Ctx___402_pend0 ;
     sysml:owningRelatedElement expr:Payloads__Ctx___402_pend0 ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___402_pend0\"},{\"@id\":\"Payloads__Ctx__x\"}]" .
 
@@ -637,7 +620,6 @@ expr:Payloads__Ctx___402_pend0_pff
 expr:Payloads__Ctx___402_pend0_pff_om
     a sysml:FeatureMembership ;
     sysml:elementId "Payloads__Ctx___402_pend0_pff_om" ;
-    sysml:owner expr:Payloads__Ctx___402_pend0 ;
     sysml:memberElement expr:Payloads__Ctx___402_pend0_pff ;
     sysml:ownedMemberElement expr:Payloads__Ctx___402_pend0_pff ;
     sysml:ownedRelatedElement expr:Payloads__Ctx___402_pend0_pff ;
@@ -671,7 +653,6 @@ expr:Payloads__Ctx___402_pend1
 expr:Payloads__Ctx___402_pend1_om
     a sysml:EndFeatureMembership ;
     sysml:elementId "Payloads__Ctx___402_pend1_om" ;
-    sysml:owner elmt:Payloads__Ctx___402 ;
     sysml:memberElement expr:Payloads__Ctx___402_pend1 ;
     sysml:ownedMemberElement expr:Payloads__Ctx___402_pend1 ;
     sysml:ownedRelatedElement expr:Payloads__Ctx___402_pend1 ;
@@ -697,7 +678,6 @@ expr:Payloads__Ctx___402_pend1_prs
     sysml:general elmt:Payloads__Ctx__y ;
     sysml:target elmt:Payloads__Ctx__y ;
     sysml:relatedElement expr:Payloads__Ctx___402_pend1, elmt:Payloads__Ctx__y ;
-    sysml:owner expr:Payloads__Ctx___402_pend1 ;
     sysml:owningRelatedElement expr:Payloads__Ctx___402_pend1 ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___402_pend1\"},{\"@id\":\"Payloads__Ctx__y\"}]" .
 
@@ -721,7 +701,6 @@ expr:Payloads__Ctx___402_pend1_pff
 expr:Payloads__Ctx___402_pend1_pff_om
     a sysml:FeatureMembership ;
     sysml:elementId "Payloads__Ctx___402_pend1_pff_om" ;
-    sysml:owner expr:Payloads__Ctx___402_pend1 ;
     sysml:memberElement expr:Payloads__Ctx___402_pend1_pff ;
     sysml:ownedMemberElement expr:Payloads__Ctx___402_pend1_pff ;
     sysml:ownedRelatedElement expr:Payloads__Ctx___402_pend1_pff ;
@@ -763,7 +742,6 @@ elmt:Payloads__Ctx___402__w
 elmt:Payloads__Ctx___402__w_om
     a sysml:FeatureMembership ;
     sysml:elementId "Payloads__Ctx___402__w_om" ;
-    sysml:owner elmt:Payloads__Ctx___402 ;
     sysml:memberElement elmt:Payloads__Ctx___402__w ;
     sysml:ownedMemberElement elmt:Payloads__Ctx___402__w ;
     sysml:ownedRelatedElement elmt:Payloads__Ctx___402__w ;
@@ -788,7 +766,6 @@ expr:Payloads__Ctx___402__w_pmultiplicity
 expr:Payloads__Ctx___402__w_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Payloads__Ctx___402__w_pmultiplicity_om" ;
-    sysml:owner elmt:Payloads__Ctx___402__w ;
     sysml:memberElement expr:Payloads__Ctx___402__w_pmultiplicity ;
     sysml:ownedMemberElement expr:Payloads__Ctx___402__w_pmultiplicity ;
     sysml:ownedRelatedElement expr:Payloads__Ctx___402__w_pmultiplicity ;
@@ -830,7 +807,6 @@ elmt:Payloads__Ctx__m
 elmt:Payloads__Ctx__m_om
     a sysml:FeatureMembership ;
     sysml:elementId "Payloads__Ctx__m_om" ;
-    sysml:owner elmt:Payloads__Ctx ;
     sysml:memberElement elmt:Payloads__Ctx__m ;
     sysml:ownedMemberElement elmt:Payloads__Ctx__m ;
     sysml:ownedRelatedElement elmt:Payloads__Ctx__m ;
@@ -868,7 +844,6 @@ elmt:Payloads__Ctx__m__cmd
 elmt:Payloads__Ctx__m__cmd_om
     a sysml:FeatureMembership ;
     sysml:elementId "Payloads__Ctx__m__cmd_om" ;
-    sysml:owner elmt:Payloads__Ctx__m ;
     sysml:memberElement elmt:Payloads__Ctx__m__cmd ;
     sysml:ownedMemberElement elmt:Payloads__Ctx__m__cmd ;
     sysml:ownedRelatedElement elmt:Payloads__Ctx__m__cmd ;
@@ -898,7 +873,6 @@ expr:Payloads__Ctx__m_pend0
 expr:Payloads__Ctx__m_pend0_om
     a sysml:ParameterMembership ;
     sysml:elementId "Payloads__Ctx__m_pend0_om" ;
-    sysml:owner elmt:Payloads__Ctx__m ;
     sysml:memberElement expr:Payloads__Ctx__m_pend0 ;
     sysml:ownedMemberElement expr:Payloads__Ctx__m_pend0 ;
     sysml:ownedRelatedElement expr:Payloads__Ctx__m_pend0 ;
@@ -932,7 +906,6 @@ expr:Payloads__Ctx__m_pend0_pchain_pfc0
     sysml:owningRelatedElement expr:Payloads__Ctx__m_pend0_pchain ;
     sysml:chainingFeature elmt:Payloads__Ctx__x ;
     sysml:target elmt:Payloads__Ctx__x ;
-    sysml:owner expr:Payloads__Ctx__m_pend0_pchain ;
     sysml:relatedElement expr:Payloads__Ctx__m_pend0_pchain, elmt:Payloads__Ctx__x ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx__m_pend0_pchain\"},{\"@id\":\"Payloads__Ctx__x\"}]" .
 
@@ -944,7 +917,6 @@ expr:Payloads__Ctx__m_pend0_pchain_pfc1
     sysml:owningRelatedElement expr:Payloads__Ctx__m_pend0_pchain ;
     sysml:chainingFeature elmt:Payloads__A__i ;
     sysml:target elmt:Payloads__A__i ;
-    sysml:owner expr:Payloads__Ctx__m_pend0_pchain ;
     sysml:relatedElement expr:Payloads__Ctx__m_pend0_pchain, elmt:Payloads__A__i ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx__m_pend0_pchain\"},{\"@id\":\"Payloads__A__i\"}]" .
 
@@ -962,7 +934,6 @@ expr:Payloads__Ctx__m_pend0_prs
     sysml:general expr:Payloads__Ctx__m_pend0_pchain ;
     sysml:target expr:Payloads__Ctx__m_pend0_pchain ;
     sysml:relatedElement expr:Payloads__Ctx__m_pend0, expr:Payloads__Ctx__m_pend0_pchain ;
-    sysml:owner expr:Payloads__Ctx__m_pend0 ;
     sysml:owningRelatedElement expr:Payloads__Ctx__m_pend0 ;
     sysml:ownedRelatedElement expr:Payloads__Ctx__m_pend0_pchain ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx__m_pend0\"},{\"@id\":\"Payloads__Ctx__m_pend0_pchain\"}]" .
@@ -983,7 +954,6 @@ expr:Payloads__Ctx__m_pend1
 expr:Payloads__Ctx__m_pend1_om
     a sysml:ParameterMembership ;
     sysml:elementId "Payloads__Ctx__m_pend1_om" ;
-    sysml:owner elmt:Payloads__Ctx__m ;
     sysml:memberElement expr:Payloads__Ctx__m_pend1 ;
     sysml:ownedMemberElement expr:Payloads__Ctx__m_pend1 ;
     sysml:ownedRelatedElement expr:Payloads__Ctx__m_pend1 ;
@@ -1017,7 +987,6 @@ expr:Payloads__Ctx__m_pend1_pchain_pfc0
     sysml:owningRelatedElement expr:Payloads__Ctx__m_pend1_pchain ;
     sysml:chainingFeature elmt:Payloads__Ctx__y ;
     sysml:target elmt:Payloads__Ctx__y ;
-    sysml:owner expr:Payloads__Ctx__m_pend1_pchain ;
     sysml:relatedElement expr:Payloads__Ctx__m_pend1_pchain, elmt:Payloads__Ctx__y ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx__m_pend1_pchain\"},{\"@id\":\"Payloads__Ctx__y\"}]" .
 
@@ -1029,7 +998,6 @@ expr:Payloads__Ctx__m_pend1_pchain_pfc1
     sysml:owningRelatedElement expr:Payloads__Ctx__m_pend1_pchain ;
     sysml:chainingFeature elmt:Payloads__B__j ;
     sysml:target elmt:Payloads__B__j ;
-    sysml:owner expr:Payloads__Ctx__m_pend1_pchain ;
     sysml:relatedElement expr:Payloads__Ctx__m_pend1_pchain, elmt:Payloads__B__j ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx__m_pend1_pchain\"},{\"@id\":\"Payloads__B__j\"}]" .
 
@@ -1047,7 +1015,6 @@ expr:Payloads__Ctx__m_pend1_prs
     sysml:general expr:Payloads__Ctx__m_pend1_pchain ;
     sysml:target expr:Payloads__Ctx__m_pend1_pchain ;
     sysml:relatedElement expr:Payloads__Ctx__m_pend1, expr:Payloads__Ctx__m_pend1_pchain ;
-    sysml:owner expr:Payloads__Ctx__m_pend1 ;
     sysml:owningRelatedElement expr:Payloads__Ctx__m_pend1 ;
     sysml:ownedRelatedElement expr:Payloads__Ctx__m_pend1_pchain ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx__m_pend1\"},{\"@id\":\"Payloads__Ctx__m_pend1_pchain\"}]" .
@@ -1083,7 +1050,6 @@ elmt:Payloads__Ctx___404
 elmt:Payloads__Ctx___404_om
     a sysml:FeatureMembership ;
     sysml:elementId "Payloads__Ctx___404_om" ;
-    sysml:owner elmt:Payloads__Ctx ;
     sysml:memberElement elmt:Payloads__Ctx___404 ;
     sysml:ownedMemberElement elmt:Payloads__Ctx___404 ;
     sysml:ownedRelatedElement elmt:Payloads__Ctx___404 ;
@@ -1123,7 +1089,6 @@ elmt:Payloads__Ctx___404__cmd
 elmt:Payloads__Ctx___404__cmd_om
     a sysml:FeatureMembership ;
     sysml:elementId "Payloads__Ctx___404__cmd_om" ;
-    sysml:owner elmt:Payloads__Ctx___404 ;
     sysml:memberElement elmt:Payloads__Ctx___404__cmd ;
     sysml:ownedMemberElement elmt:Payloads__Ctx___404__cmd ;
     sysml:ownedRelatedElement elmt:Payloads__Ctx___404__cmd ;
@@ -1183,7 +1148,6 @@ expr:Payloads__Ctx___404__cmd_pvalue_pa0_preferent
     a sysml:Membership ;
     sysml:elementId "Payloads__Ctx___404__cmd_pvalue_pa0_preferent" ;
     sysml:memberElement elmt:Payloads__Ctx__m ;
-    sysml:owner expr:Payloads__Ctx___404__cmd_pvalue_pa0 ;
     sysml:owningRelatedElement expr:Payloads__Ctx___404__cmd_pvalue_pa0 ;
     sysml:source expr:Payloads__Ctx___404__cmd_pvalue_pa0 ;
     sysml:target elmt:Payloads__Ctx__m ;
@@ -1203,7 +1167,6 @@ expr:Payloads__Ctx___404__cmd_pvalue_pa0_pout
 expr:Payloads__Ctx___404__cmd_pvalue_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Payloads__Ctx___404__cmd_pvalue_pa0_pout_om" ;
-    sysml:owner expr:Payloads__Ctx___404__cmd_pvalue_pa0 ;
     sysml:memberElement expr:Payloads__Ctx___404__cmd_pvalue_pa0_pout ;
     sysml:ownedMemberElement expr:Payloads__Ctx___404__cmd_pvalue_pa0_pout ;
     sysml:ownedRelatedElement expr:Payloads__Ctx___404__cmd_pvalue_pa0_pout ;
@@ -1232,7 +1195,6 @@ expr:Payloads__Ctx___404__cmd_pvalue_pin0
 expr:Payloads__Ctx___404__cmd_pvalue_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "Payloads__Ctx___404__cmd_pvalue_pin0_om" ;
-    sysml:owner expr:Payloads__Ctx___404__cmd_pvalue ;
     sysml:memberElement expr:Payloads__Ctx___404__cmd_pvalue_pin0 ;
     sysml:ownedMemberElement expr:Payloads__Ctx___404__cmd_pvalue_pin0 ;
     sysml:ownedRelatedElement expr:Payloads__Ctx___404__cmd_pvalue_pin0 ;
@@ -1250,7 +1212,6 @@ expr:Payloads__Ctx___404__cmd_pvalue_pin0_om
 expr:Payloads__Ctx___404__cmd_pvalue_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "Payloads__Ctx___404__cmd_pvalue_pa0_om" ;
-    sysml:owner expr:Payloads__Ctx___404__cmd_pvalue_pin0 ;
     sysml:memberElement expr:Payloads__Ctx___404__cmd_pvalue_pa0 ;
     sysml:ownedMemberElement expr:Payloads__Ctx___404__cmd_pvalue_pa0 ;
     sysml:ownedRelatedElement expr:Payloads__Ctx___404__cmd_pvalue_pa0 ;
@@ -1267,7 +1228,6 @@ expr:Payloads__Ctx___404__cmd_pvalue_ptargetFeature
     a sysml:Membership ;
     sysml:elementId "Payloads__Ctx___404__cmd_pvalue_ptargetFeature" ;
     sysml:memberElement elmt:Payloads__Ctx__m__cmd ;
-    sysml:owner expr:Payloads__Ctx___404__cmd_pvalue ;
     sysml:owningRelatedElement expr:Payloads__Ctx___404__cmd_pvalue ;
     sysml:source expr:Payloads__Ctx___404__cmd_pvalue ;
     sysml:target elmt:Payloads__Ctx__m__cmd ;
@@ -1287,7 +1247,6 @@ expr:Payloads__Ctx___404__cmd_pvalue_pout
 expr:Payloads__Ctx___404__cmd_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Payloads__Ctx___404__cmd_pvalue_pout_om" ;
-    sysml:owner expr:Payloads__Ctx___404__cmd_pvalue ;
     sysml:memberElement expr:Payloads__Ctx___404__cmd_pvalue_pout ;
     sysml:ownedMemberElement expr:Payloads__Ctx___404__cmd_pvalue_pout ;
     sysml:ownedRelatedElement expr:Payloads__Ctx___404__cmd_pvalue_pout ;
@@ -1304,7 +1263,6 @@ expr:Payloads__Ctx___404__cmd_pvalue_pout_om
 expr:Payloads__Ctx___404__cmd_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "Payloads__Ctx___404__cmd_pvalue_om" ;
-    sysml:owner elmt:Payloads__Ctx___404__cmd ;
     sysml:memberElement expr:Payloads__Ctx___404__cmd_pvalue ;
     sysml:ownedMemberElement expr:Payloads__Ctx___404__cmd_pvalue ;
     sysml:ownedRelatedElement expr:Payloads__Ctx___404__cmd_pvalue ;
@@ -1333,7 +1291,6 @@ expr:Payloads__Ctx___404_pend0
 expr:Payloads__Ctx___404_pend0_om
     a sysml:ParameterMembership ;
     sysml:elementId "Payloads__Ctx___404_pend0_om" ;
-    sysml:owner elmt:Payloads__Ctx___404 ;
     sysml:memberElement expr:Payloads__Ctx___404_pend0 ;
     sysml:ownedMemberElement expr:Payloads__Ctx___404_pend0 ;
     sysml:ownedRelatedElement expr:Payloads__Ctx___404_pend0 ;
@@ -1367,7 +1324,6 @@ expr:Payloads__Ctx___404_pend0_pchain_pfc0
     sysml:owningRelatedElement expr:Payloads__Ctx___404_pend0_pchain ;
     sysml:chainingFeature elmt:Payloads__Ctx__x ;
     sysml:target elmt:Payloads__Ctx__x ;
-    sysml:owner expr:Payloads__Ctx___404_pend0_pchain ;
     sysml:relatedElement expr:Payloads__Ctx___404_pend0_pchain, elmt:Payloads__Ctx__x ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___404_pend0_pchain\"},{\"@id\":\"Payloads__Ctx__x\"}]" .
 
@@ -1379,7 +1335,6 @@ expr:Payloads__Ctx___404_pend0_pchain_pfc1
     sysml:owningRelatedElement expr:Payloads__Ctx___404_pend0_pchain ;
     sysml:chainingFeature elmt:Payloads__A__i ;
     sysml:target elmt:Payloads__A__i ;
-    sysml:owner expr:Payloads__Ctx___404_pend0_pchain ;
     sysml:relatedElement expr:Payloads__Ctx___404_pend0_pchain, elmt:Payloads__A__i ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___404_pend0_pchain\"},{\"@id\":\"Payloads__A__i\"}]" .
 
@@ -1397,7 +1352,6 @@ expr:Payloads__Ctx___404_pend0_prs
     sysml:general expr:Payloads__Ctx___404_pend0_pchain ;
     sysml:target expr:Payloads__Ctx___404_pend0_pchain ;
     sysml:relatedElement expr:Payloads__Ctx___404_pend0, expr:Payloads__Ctx___404_pend0_pchain ;
-    sysml:owner expr:Payloads__Ctx___404_pend0 ;
     sysml:owningRelatedElement expr:Payloads__Ctx___404_pend0 ;
     sysml:ownedRelatedElement expr:Payloads__Ctx___404_pend0_pchain ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___404_pend0\"},{\"@id\":\"Payloads__Ctx___404_pend0_pchain\"}]" .
@@ -1418,7 +1372,6 @@ expr:Payloads__Ctx___404_pend1
 expr:Payloads__Ctx___404_pend1_om
     a sysml:ParameterMembership ;
     sysml:elementId "Payloads__Ctx___404_pend1_om" ;
-    sysml:owner elmt:Payloads__Ctx___404 ;
     sysml:memberElement expr:Payloads__Ctx___404_pend1 ;
     sysml:ownedMemberElement expr:Payloads__Ctx___404_pend1 ;
     sysml:ownedRelatedElement expr:Payloads__Ctx___404_pend1 ;
@@ -1452,7 +1405,6 @@ expr:Payloads__Ctx___404_pend1_pchain_pfc0
     sysml:owningRelatedElement expr:Payloads__Ctx___404_pend1_pchain ;
     sysml:chainingFeature elmt:Payloads__Ctx__y ;
     sysml:target elmt:Payloads__Ctx__y ;
-    sysml:owner expr:Payloads__Ctx___404_pend1_pchain ;
     sysml:relatedElement expr:Payloads__Ctx___404_pend1_pchain, elmt:Payloads__Ctx__y ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___404_pend1_pchain\"},{\"@id\":\"Payloads__Ctx__y\"}]" .
 
@@ -1464,7 +1416,6 @@ expr:Payloads__Ctx___404_pend1_pchain_pfc1
     sysml:owningRelatedElement expr:Payloads__Ctx___404_pend1_pchain ;
     sysml:chainingFeature elmt:Payloads__B__j ;
     sysml:target elmt:Payloads__B__j ;
-    sysml:owner expr:Payloads__Ctx___404_pend1_pchain ;
     sysml:relatedElement expr:Payloads__Ctx___404_pend1_pchain, elmt:Payloads__B__j ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___404_pend1_pchain\"},{\"@id\":\"Payloads__B__j\"}]" .
 
@@ -1482,7 +1433,6 @@ expr:Payloads__Ctx___404_pend1_prs
     sysml:general expr:Payloads__Ctx___404_pend1_pchain ;
     sysml:target expr:Payloads__Ctx___404_pend1_pchain ;
     sysml:relatedElement expr:Payloads__Ctx___404_pend1, expr:Payloads__Ctx___404_pend1_pchain ;
-    sysml:owner expr:Payloads__Ctx___404_pend1 ;
     sysml:owningRelatedElement expr:Payloads__Ctx___404_pend1 ;
     sysml:ownedRelatedElement expr:Payloads__Ctx___404_pend1_pchain ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___404_pend1\"},{\"@id\":\"Payloads__Ctx___404_pend1_pchain\"}]" .
@@ -1517,7 +1467,6 @@ elmt:Payloads__Ctx___404__w
 elmt:Payloads__Ctx___404__w_om
     a sysml:FeatureMembership ;
     sysml:elementId "Payloads__Ctx___404__w_om" ;
-    sysml:owner elmt:Payloads__Ctx___404 ;
     sysml:memberElement elmt:Payloads__Ctx___404__w ;
     sysml:ownedMemberElement elmt:Payloads__Ctx___404__w ;
     sysml:ownedRelatedElement elmt:Payloads__Ctx___404__w ;
@@ -1542,7 +1491,6 @@ expr:Payloads__Ctx___404__w_pmultiplicity
 expr:Payloads__Ctx___404__w_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Payloads__Ctx___404__w_pmultiplicity_om" ;
-    sysml:owner elmt:Payloads__Ctx___404__w ;
     sysml:memberElement expr:Payloads__Ctx___404__w_pmultiplicity ;
     sysml:ownedMemberElement expr:Payloads__Ctx___404__w_pmultiplicity ;
     sysml:ownedRelatedElement expr:Payloads__Ctx___404__w_pmultiplicity ;
@@ -1564,7 +1512,6 @@ elmt:Payloads__A__i_ft0
     sysml:type elmt:Payloads__Fuel ;
     sysml:general elmt:Payloads__Fuel ;
     sysml:target elmt:Payloads__Fuel ;
-    sysml:owner elmt:Payloads__A__i ;
     sysml:relatedElement elmt:Payloads__A__i, elmt:Payloads__Fuel ;
     json:relatedElement "[{\"@id\":\"Payloads__A__i\"},{\"@id\":\"Payloads__Fuel\"}]" .
 
@@ -1579,7 +1526,6 @@ elmt:Payloads__B__j_ft0
     sysml:type elmt:Payloads__Fuel ;
     sysml:general elmt:Payloads__Fuel ;
     sysml:target elmt:Payloads__Fuel ;
-    sysml:owner elmt:Payloads__B__j ;
     sysml:relatedElement elmt:Payloads__B__j, elmt:Payloads__Fuel ;
     json:relatedElement "[{\"@id\":\"Payloads__B__j\"},{\"@id\":\"Payloads__Fuel\"}]" .
 
@@ -1594,7 +1540,6 @@ elmt:Payloads__Ctx__x_ft0
     sysml:type elmt:Payloads__A ;
     sysml:general elmt:Payloads__A ;
     sysml:target elmt:Payloads__A ;
-    sysml:owner elmt:Payloads__Ctx__x ;
     sysml:relatedElement elmt:Payloads__Ctx__x, elmt:Payloads__A ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx__x\"},{\"@id\":\"Payloads__A\"}]" .
 
@@ -1609,7 +1554,6 @@ elmt:Payloads__Ctx__y_ft0
     sysml:type elmt:Payloads__B ;
     sysml:general elmt:Payloads__B ;
     sysml:target elmt:Payloads__B ;
-    sysml:owner elmt:Payloads__Ctx__y ;
     sysml:relatedElement elmt:Payloads__Ctx__y, elmt:Payloads__B ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx__y\"},{\"@id\":\"Payloads__B\"}]" .
 
@@ -1624,7 +1568,6 @@ elmt:Payloads__Ctx___402__fuel_ft0
     sysml:type elmt:Payloads__Fuel ;
     sysml:general elmt:Payloads__Fuel ;
     sysml:target elmt:Payloads__Fuel ;
-    sysml:owner elmt:Payloads__Ctx___402__fuel ;
     sysml:relatedElement elmt:Payloads__Ctx___402__fuel, elmt:Payloads__Fuel ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___402__fuel\"},{\"@id\":\"Payloads__Fuel\"}]" .
 
@@ -1641,7 +1584,6 @@ expr:Payloads__Ctx___402_pend0_pff_rd0
     sysml:subsettedFeature elmt:Payloads__A__i ;
     sysml:general elmt:Payloads__A__i ;
     sysml:target elmt:Payloads__A__i ;
-    sysml:owner expr:Payloads__Ctx___402_pend0_pff ;
     sysml:relatedElement expr:Payloads__Ctx___402_pend0_pff, elmt:Payloads__A__i ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___402_pend0_pff\"},{\"@id\":\"Payloads__A__i\"}]" .
 
@@ -1658,7 +1600,6 @@ expr:Payloads__Ctx___402_pend1_pff_rd0
     sysml:subsettedFeature elmt:Payloads__B__j ;
     sysml:general elmt:Payloads__B__j ;
     sysml:target elmt:Payloads__B__j ;
-    sysml:owner expr:Payloads__Ctx___402_pend1_pff ;
     sysml:relatedElement expr:Payloads__Ctx___402_pend1_pff, elmt:Payloads__B__j ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___402_pend1_pff\"},{\"@id\":\"Payloads__B__j\"}]" .
 
@@ -1673,7 +1614,6 @@ elmt:Payloads__Ctx___402__w_ft0
     sysml:type elmt:Payloads__Prio ;
     sysml:general elmt:Payloads__Prio ;
     sysml:target elmt:Payloads__Prio ;
-    sysml:owner elmt:Payloads__Ctx___402__w ;
     sysml:relatedElement elmt:Payloads__Ctx___402__w, elmt:Payloads__Prio ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___402__w\"},{\"@id\":\"Payloads__Prio\"}]" .
 
@@ -1688,7 +1628,6 @@ elmt:Payloads__Ctx__m__cmd_ft0
     sysml:type elmt:Payloads__Prio ;
     sysml:general elmt:Payloads__Prio ;
     sysml:target elmt:Payloads__Prio ;
-    sysml:owner elmt:Payloads__Ctx__m__cmd ;
     sysml:relatedElement elmt:Payloads__Ctx__m__cmd, elmt:Payloads__Prio ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx__m__cmd\"},{\"@id\":\"Payloads__Prio\"}]" .
 
@@ -1703,7 +1642,6 @@ elmt:Payloads__Ctx___404__cmd_ft0
     sysml:type elmt:Payloads__Prio ;
     sysml:general elmt:Payloads__Prio ;
     sysml:target elmt:Payloads__Prio ;
-    sysml:owner elmt:Payloads__Ctx___404__cmd ;
     sysml:relatedElement elmt:Payloads__Ctx___404__cmd, elmt:Payloads__Prio ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___404__cmd\"},{\"@id\":\"Payloads__Prio\"}]" .
 
@@ -1718,7 +1656,6 @@ elmt:Payloads__Ctx___404__w_ft0
     sysml:type elmt:Payloads__Prio ;
     sysml:general elmt:Payloads__Prio ;
     sysml:target elmt:Payloads__Prio ;
-    sysml:owner elmt:Payloads__Ctx___404__w ;
     sysml:relatedElement elmt:Payloads__Ctx___404__w, elmt:Payloads__Prio ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___404__w\"},{\"@id\":\"Payloads__Prio\"}]" .
 

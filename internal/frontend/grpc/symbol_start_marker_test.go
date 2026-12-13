@@ -52,9 +52,13 @@ func TestSymbolOfAStartMarkerIsNotTheActionItNames(t *testing.T) {
 		}
 	}
 	for _, lookup := range []pb.LookupKind{pb.LookupKind_LOOKUP_KIND_UNSPECIFIED, pb.LookupKind_LOOKUP_KIND_ELEMENT_ID} {
-		marker := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: "P::A::@1", Lookup: lookup, Properties: []string{"memberElement"}})
-		if marker.Id != "P::A::@1" || marker.Metaclass != "Membership" || marker.OwnerId != "P::A" {
-			t.Errorf("P::A::@1 (%v) = %s, a %s owned by %s, want the Membership P::A::@1 owned by P::A", lookup, marker.Id, marker.Metaclass, marker.OwnerId)
+		marker := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: "P::A::@1", Lookup: lookup, Properties: []string{"memberElement", "owningRelatedElement"}})
+		// A owns the Membership directly, so it has no owner (KerML 8.3.2.1 deriveElementOwner).
+		if marker.Id != "P::A::@1" || marker.Metaclass != "Membership" || marker.OwnerId != "" {
+			t.Errorf("P::A::@1 (%v) = %s, a %s with owner %q, want the Membership P::A::@1 without an owner", lookup, marker.Id, marker.Metaclass, marker.OwnerId)
+		}
+		if related := marker.Properties[1].Values; len(related) != 1 || related[0].GetElement().GetQualifiedName() != "P::A" {
+			t.Errorf("P::A::@1 (%v) owningRelatedElement = %v, want P::A", lookup, related)
 		}
 		if member := marker.Properties[0].Values; len(member) != 1 || member[0].GetElement().GetQualifiedName() != "P::A::a" {
 			t.Errorf("P::A::@1 (%v) memberElement = %v, want P::A::a", lookup, member)
@@ -88,8 +92,10 @@ func TestSymbolOfAStartMarkerNamingAnInheritedActionReadsThatAction(t *testing.T
 	if resp := r.readAs("P::A::start", pb.LookupKind_LOOKUP_KIND_ELEMENT_ID, "owner"); resp.Error != "element not found: P::A::start" {
 		t.Errorf("element P::A::start by element id = %v, want element not found", resp)
 	}
-	if s := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: "P::A::@0"}); s.Metaclass != "Membership" || s.OwnerId != "P::A" {
-		t.Errorf("P::A::@0 = a %s owned by %s, want the Membership owned by P::A", s.Metaclass, s.OwnerId)
+	s := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: "P::A::@0", Properties: []string{"owningRelatedElement"}})
+	related := s.Properties[0].Values
+	if s.Metaclass != "Membership" || s.OwnerId != "" || len(related) != 1 || related[0].GetElement().GetQualifiedName() != "P::A" {
+		t.Errorf("P::A::@0 = a %s with owner %q and owningRelatedElement %v, want the Membership P::A owns directly", s.Metaclass, s.OwnerId, related)
 	}
 }
 

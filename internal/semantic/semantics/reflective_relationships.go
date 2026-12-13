@@ -253,7 +253,9 @@ func portConjugationSymbol(conjugate, original *symbols.Symbol) *symbols.Symbol 
 func portConjugationElements(sym *symbols.Symbol, feature string) ([]*symbols.Symbol, bool) {
 	rel := sym.Implicit
 	switch feature {
-	case "source", "conjugatedType", "owningRelatedElement", "owner", "owningType":
+	case "owner":
+		return noRelationshipOwner()
+	case "source", "conjugatedType", "owningRelatedElement", "owningType":
 		return []*symbols.Symbol{rel.Owner}, true
 	case "target", "originalType", "originalPortDefinition":
 		return []*symbols.Symbol{rel.Member}, true
@@ -595,7 +597,9 @@ func (m *Model) implicitRelationshipElements(sym *symbols.Symbol, feature string
 			return []*symbols.Symbol{original}, true
 		}
 		return []*symbols.Symbol{tgt}, true
-	case "owningRelatedElement", "owner":
+	case "owner":
+		return noRelationshipOwner()
+	case "owningRelatedElement":
 		return source, true
 	case "ownedRelatedElement":
 		if sym.Implicit.Form == symbols.ImplicitImplied {
@@ -963,4 +967,10 @@ func (m *Model) typeArgumentType(sym *symbols.Symbol) *symbols.Symbol {
 		return nil
 	}
 	return m.referencedSymbol(expr, name)
+}
+
+// noRelationshipOwner answers Element::owner of a relationship an element owns directly: it has
+// no owningRelationship, so no owner (KerML 8.3.2.1 deriveElementOwner); owningRelatedElement names that element.
+func noRelationshipOwner() ([]*symbols.Symbol, bool) {
+	return []*symbols.Symbol{}, true
 }

@@ -26,7 +26,7 @@ func TestBareStateSubactionStatesItsEmptyAction(t *testing.T) {
 			continue
 		}
 		membership := triple.Subject
-		if owner, _ := graph.Object(membership, rdf.SysML+"owner"); owner.Value == "" {
+		if owner, _ := graph.Object(membership, rdf.SysML+"owningRelatedElement"); owner.Value == "" {
 			continue // a library membership the graph names, not one of S's
 		}
 		kind, _ := graph.Lexical(membership, rdf.SysML+"kind")

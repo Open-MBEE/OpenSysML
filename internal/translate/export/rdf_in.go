@@ -3910,7 +3910,9 @@ func (d *decoder) rootOfMembership(membership rdf.Term) (rdf.Term, bool) {
 		})
 		for _, w := range rootWrappers(d.graph, roots) {
 			for i, root := range w.roots {
-				d.rootMemberships[w.memberships[i].Value] = root
+				if w.memberships[i].Value != "" {
+					d.rootMemberships[w.memberships[i].Value] = root
+				}
 			}
 		}
 	}

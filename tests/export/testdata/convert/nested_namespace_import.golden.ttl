@@ -53,7 +53,6 @@ elmt:NestedNamespaceImport__Pkg1
 elmt:NestedNamespaceImport__Pkg1_om
     a sysml:OwningMembership ;
     sysml:elementId "NestedNamespaceImport__Pkg1_om" ;
-    sysml:owner elmt:NestedNamespaceImport ;
     sysml:memberElement elmt:NestedNamespaceImport__Pkg1 ;
     sysml:ownedMemberElement elmt:NestedNamespaceImport__Pkg1 ;
     sysml:ownedRelatedElement elmt:NestedNamespaceImport__Pkg1 ;
@@ -85,7 +84,6 @@ elmt:NestedNamespaceImport__Pkg1__A
 elmt:NestedNamespaceImport__Pkg1__A_om
     a sysml:OwningMembership ;
     sysml:elementId "NestedNamespaceImport__Pkg1__A_om" ;
-    sysml:owner elmt:NestedNamespaceImport__Pkg1 ;
     sysml:memberElement elmt:NestedNamespaceImport__Pkg1__A ;
     sysml:ownedMemberElement elmt:NestedNamespaceImport__Pkg1__A ;
     sysml:ownedRelatedElement elmt:NestedNamespaceImport__Pkg1__A ;
@@ -121,7 +119,6 @@ elmt:NestedNamespaceImport__Pkg1__Pkg11
 elmt:NestedNamespaceImport__Pkg1__Pkg11_om
     a sysml:OwningMembership ;
     sysml:elementId "NestedNamespaceImport__Pkg1__Pkg11_om" ;
-    sysml:owner elmt:NestedNamespaceImport__Pkg1 ;
     sysml:memberElement elmt:NestedNamespaceImport__Pkg1__Pkg11 ;
     sysml:ownedMemberElement elmt:NestedNamespaceImport__Pkg1__Pkg11 ;
     sysml:ownedRelatedElement elmt:NestedNamespaceImport__Pkg1__Pkg11 ;
@@ -153,7 +150,6 @@ elmt:NestedNamespaceImport__Pkg1__Pkg11__B
 elmt:NestedNamespaceImport__Pkg1__Pkg11__B_om
     a sysml:OwningMembership ;
     sysml:elementId "NestedNamespaceImport__Pkg1__Pkg11__B_om" ;
-    sysml:owner elmt:NestedNamespaceImport__Pkg1__Pkg11 ;
     sysml:memberElement elmt:NestedNamespaceImport__Pkg1__Pkg11__B ;
     sysml:ownedMemberElement elmt:NestedNamespaceImport__Pkg1__Pkg11__B ;
     sysml:ownedRelatedElement elmt:NestedNamespaceImport__Pkg1__Pkg11__B ;
@@ -194,7 +190,6 @@ elmt:NestedNamespaceImport__Pkg2
 elmt:NestedNamespaceImport__Pkg2_om
     a sysml:OwningMembership ;
     sysml:elementId "NestedNamespaceImport__Pkg2_om" ;
-    sysml:owner elmt:NestedNamespaceImport ;
     sysml:memberElement elmt:NestedNamespaceImport__Pkg2 ;
     sysml:ownedMemberElement elmt:NestedNamespaceImport__Pkg2 ;
     sysml:ownedRelatedElement elmt:NestedNamespaceImport__Pkg2 ;
@@ -217,7 +212,6 @@ elmt:NestedNamespaceImport__Pkg2___400
     sysml:elementId "NestedNamespaceImport__Pkg2___400" ;
     sysx:memberIndex "0"^^xsd:integer ;
     sysml:owningNamespace elmt:NestedNamespaceImport__Pkg2 ;
-    sysml:owner elmt:NestedNamespaceImport__Pkg2 ;
     sysml:owningRelatedElement elmt:NestedNamespaceImport__Pkg2 ;
     sysml:importOwningNamespace elmt:NestedNamespaceImport__Pkg2 ;
     sysml:visibility "private" ;
@@ -237,7 +231,6 @@ elmt:NestedNamespaceImport__Pkg2___401
     sysml:elementId "NestedNamespaceImport__Pkg2___401" ;
     sysx:memberIndex "1"^^xsd:integer ;
     sysml:owningNamespace elmt:NestedNamespaceImport__Pkg2 ;
-    sysml:owner elmt:NestedNamespaceImport__Pkg2 ;
     sysml:owningRelatedElement elmt:NestedNamespaceImport__Pkg2 ;
     sysml:importOwningNamespace elmt:NestedNamespaceImport__Pkg2 ;
     sysml:visibility "public" ;
@@ -258,7 +251,6 @@ elmt:NestedNamespaceImport__Pkg2___402
     sysml:elementId "NestedNamespaceImport__Pkg2___402" ;
     sysx:memberIndex "2"^^xsd:integer ;
     sysml:owningNamespace elmt:NestedNamespaceImport__Pkg2 ;
-    sysml:owner elmt:NestedNamespaceImport__Pkg2 ;
     sysml:owningRelatedElement elmt:NestedNamespaceImport__Pkg2 ;
     sysml:importOwningNamespace elmt:NestedNamespaceImport__Pkg2 ;
     sysml:visibility "private" ;
@@ -293,7 +285,6 @@ elmt:NestedNamespaceImport__Pkg2__a
 elmt:NestedNamespaceImport__Pkg2__a_om
     a sysml:OwningMembership ;
     sysml:elementId "NestedNamespaceImport__Pkg2__a_om" ;
-    sysml:owner elmt:NestedNamespaceImport__Pkg2 ;
     sysml:memberElement elmt:NestedNamespaceImport__Pkg2__a ;
     sysml:ownedMemberElement elmt:NestedNamespaceImport__Pkg2__a ;
     sysml:ownedRelatedElement elmt:NestedNamespaceImport__Pkg2__a ;
@@ -330,7 +321,6 @@ elmt:NestedNamespaceImport__Pkg2__b
 elmt:NestedNamespaceImport__Pkg2__b_om
     a sysml:OwningMembership ;
     sysml:elementId "NestedNamespaceImport__Pkg2__b_om" ;
-    sysml:owner elmt:NestedNamespaceImport__Pkg2 ;
     sysml:memberElement elmt:NestedNamespaceImport__Pkg2__b ;
     sysml:ownedMemberElement elmt:NestedNamespaceImport__Pkg2__b ;
     sysml:ownedRelatedElement elmt:NestedNamespaceImport__Pkg2__b ;
@@ -353,7 +343,6 @@ elmt:NestedNamespaceImport__Pkg2__a_ft0
     sysml:type elmt:NestedNamespaceImport__Pkg1__A ;
     sysml:general elmt:NestedNamespaceImport__Pkg1__A ;
     sysml:target elmt:NestedNamespaceImport__Pkg1__A ;
-    sysml:owner elmt:NestedNamespaceImport__Pkg2__a ;
     sysml:relatedElement elmt:NestedNamespaceImport__Pkg2__a, elmt:NestedNamespaceImport__Pkg1__A ;
     json:relatedElement "[{\"@id\":\"NestedNamespaceImport__Pkg2__a\"},{\"@id\":\"NestedNamespaceImport__Pkg1__A\"}]" .
 
@@ -368,7 +357,6 @@ elmt:NestedNamespaceImport__Pkg2__b_ft0
     sysml:type elmt:NestedNamespaceImport__Pkg1__Pkg11__B ;
     sysml:general elmt:NestedNamespaceImport__Pkg1__Pkg11__B ;
     sysml:target elmt:NestedNamespaceImport__Pkg1__Pkg11__B ;
-    sysml:owner elmt:NestedNamespaceImport__Pkg2__b ;
     sysml:relatedElement elmt:NestedNamespaceImport__Pkg2__b, elmt:NestedNamespaceImport__Pkg1__Pkg11__B ;
     json:relatedElement "[{\"@id\":\"NestedNamespaceImport__Pkg2__b\"},{\"@id\":\"NestedNamespaceImport__Pkg1__Pkg11__B\"}]" .
 

@@ -14,6 +14,6 @@ FeatureTyping::@id	4	export-55
 ForkNode::@id	2	export-49
 Membership::@id	14	export-53
 Multiplicity::@id	4	symbol-55
-OwningMembership::@id	6	export-50
+OwningMembership::@id	4	export-50
 ReferenceSubsetting::@id	4	export-44
 Subsetting::@id	3	export-48

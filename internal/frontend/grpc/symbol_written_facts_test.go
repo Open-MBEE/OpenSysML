@@ -150,8 +150,8 @@ func TestSymbolWrittenFactsAgreeWithElementProperties(t *testing.T) {
 	}
 }
 
-// A `first x;` marker is the Membership of the member it names (SysML.xtext InitialNodeMember), owned by the
-// body declaring it, here the inherited Actions::Action::start; `first x then y;` is a SuccessionAsUsage.
+// A `first x;` marker is the Membership of the member it names (SysML.xtext InitialNodeMember), here the
+// inherited Actions::Action::start, which its body owns directly, so with no owner; `first x then y;` is a SuccessionAsUsage.
 func TestSymbolReadsAStartMarkerAsElementPropertiesDoes(t *testing.T) {
 	t.Parallel()
 	r := parseForElementProperties(t, `package F1 {
@@ -162,8 +162,11 @@ func TestSymbolReadsAStartMarkerAsElementPropertiesDoes(t *testing.T) {
 	}
 	for id, owner := range map[string]string{"F1::Descend::@0": "F1::Descend"} {
 		s := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: id, Properties: []string{"owner", "owningRelatedElement", "memberElement"}})
-		if s.Kind != "relationship" || s.Metaclass != "Membership" || s.OwnerId != owner {
-			t.Errorf("%s: kind %q, metaclass %q owned by %q, want a relationship that is a Membership owned by %s", id, s.Kind, s.Metaclass, s.OwnerId, owner)
+		if s.Kind != "relationship" || s.Metaclass != "Membership" || s.OwnerId != "" {
+			t.Errorf("%s: kind %q, metaclass %q with owner %q, want a relationship that is a Membership without an owner", id, s.Kind, s.Metaclass, s.OwnerId)
+		}
+		if stated := s.Properties[0].Values; len(stated) != 0 {
+			t.Errorf("%s: owner = %v, want none without an owningRelationship", id, stated)
 		}
 		if s.IsIndividual != nil || s.IsComposite != nil || s.IsReference != nil || s.IsEnd != nil {
 			t.Errorf("%s: a Membership reports feature flags: %v", id, s)
@@ -171,10 +174,8 @@ func TestSymbolReadsAStartMarkerAsElementPropertiesDoes(t *testing.T) {
 		if member := s.Properties[2].Values; len(member) != 1 || member[0].GetElement().GetQualifiedName() != "Actions::Action::start" {
 			t.Errorf("%s: memberElement = %v, want Actions::Action::start", id, member)
 		}
-		for _, property := range s.Properties[:2] {
-			if len(property.Values) != 1 || property.Values[0].GetElement().GetQualifiedName() != owner {
-				t.Errorf("%s: %s = %v, want %s", id, property.Name, property.Values, owner)
-			}
+		if related := s.Properties[1].Values; len(related) != 1 || related[0].GetElement().GetQualifiedName() != owner {
+			t.Errorf("%s: owningRelatedElement = %v, want %s", id, related, owner)
 		}
 	}
 	descend := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: "F1::Descend"})
@@ -469,9 +470,12 @@ func TestSymbolReopensTheRelationshipsItsPropertiesAnswer(t *testing.T) {
 	for _, succession := range successionsUnder(&implied, "P::Shorthand") {
 		for _, end := range propertyElementIDs(implied.property(succession, "connectorEnd").Values) {
 			for _, id := range propertyElementIDs(read(end, "ownedRelationship").Properties[0].Values) {
-				relationship := read(id, "isImplied")
-				if relationship.Id != id || relationship.OwnerId != end {
-					t.Errorf("%s reopened as %q owned by %q, want itself owned by %s", id, relationship.Id, relationship.OwnerId, end)
+				relationship := read(id, "isImplied", "owningRelatedElement")
+				related := propertyElementIDs(relationship.Properties[1].Values)
+				// The end owns the relationship directly, so it reopens with no owner (KerML 8.3.2.1 deriveElementOwner).
+				if relationship.Id != id || relationship.OwnerId != "" || !slices.Equal(related, []string{end}) {
+					t.Errorf("%s reopened as %q with owner %q and owningRelatedElement %v, want itself, no owner, related to %s",
+						id, relationship.Id, relationship.OwnerId, related, end)
 				}
 				reopened++
 				if values := relationship.Properties[0].Values; len(values) == 1 && values[0].GetBoolValue() {

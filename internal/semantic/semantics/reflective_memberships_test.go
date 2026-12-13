@@ -242,7 +242,8 @@ func TestOwnedAnnotationsAndAnnotatingElements(t *testing.T) {
 		assertRelFeature(t, model, anns[0], "owningAnnotatingElement", c)
 		assertRelFeature(t, model, anns[0], "owningAnnotatedElement")
 		assertRelFeature(t, model, anns[0], "ownedAnnotatingElement")
-		assertRelFeature(t, model, anns[0], "owner", c)
+		assertRelFeature(t, model, anns[0], "owningRelatedElement", c)
+		assertRelFeature(t, model, anns[0], "owner")
 		assertRelFeature(t, model, c, "ownedRelationship", anns...)
 
 		// A doc in a dependency's body is owned through an Annotation of the dependency.

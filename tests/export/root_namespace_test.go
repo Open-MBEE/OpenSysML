@@ -114,7 +114,10 @@ func TestAPIJSONRootNamespaceShape(t *testing.T) {
 			if rootString(t, membership["@type"]) != "OwningMembership" {
 				t.Errorf("membership @type = %s", membership["@type"])
 			}
-			if rootRef(t, membership["owner"]) != form.ns || rootRef(t, membership["memberElement"]) != form.pkg ||
+			if _, ok := membership["owner"]; ok {
+				t.Errorf("the root membership states owner %s, with no owningRelationship to derive it through", membership["owner"])
+			}
+			if rootRef(t, membership["owningRelatedElement"]) != form.ns || rootRef(t, membership["memberElement"]) != form.pkg ||
 				rootRef(t, membership["ownedMemberElement"]) != form.pkg ||
 				rootRef(t, membership["membershipOwningNamespace"]) != form.ns {
 				t.Errorf("membership ends are wrong:\n%s", membership)

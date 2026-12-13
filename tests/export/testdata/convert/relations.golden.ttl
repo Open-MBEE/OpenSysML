@@ -47,7 +47,6 @@ elmt:Relations__Base
 elmt:Relations__Base_om
     a sysml:OwningMembership ;
     sysml:elementId "Relations__Base_om" ;
-    sysml:owner elmt:Relations ;
     sysml:memberElement elmt:Relations__Base ;
     sysml:ownedMemberElement elmt:Relations__Base ;
     sysml:ownedRelatedElement elmt:Relations__Base ;
@@ -89,7 +88,6 @@ elmt:Relations__Sub
 elmt:Relations__Sub_om
     a sysml:OwningMembership ;
     sysml:elementId "Relations__Sub_om" ;
-    sysml:owner elmt:Relations ;
     sysml:memberElement elmt:Relations__Sub ;
     sysml:ownedMemberElement elmt:Relations__Sub ;
     sysml:ownedRelatedElement elmt:Relations__Sub ;
@@ -132,7 +130,6 @@ elmt:Relations__Sub__b
 elmt:Relations__Sub__b_om
     a sysml:FeatureMembership ;
     sysml:elementId "Relations__Sub__b_om" ;
-    sysml:owner elmt:Relations__Sub ;
     sysml:memberElement elmt:Relations__Sub__b ;
     sysml:ownedMemberElement elmt:Relations__Sub__b ;
     sysml:ownedRelatedElement elmt:Relations__Sub__b ;
@@ -157,7 +154,6 @@ expr:Relations__Sub__b_pmultiplicity
 expr:Relations__Sub__b_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Relations__Sub__b_pmultiplicity_om" ;
-    sysml:owner elmt:Relations__Sub__b ;
     sysml:memberElement expr:Relations__Sub__b_pmultiplicity ;
     sysml:ownedMemberElement expr:Relations__Sub__b_pmultiplicity ;
     sysml:ownedRelatedElement expr:Relations__Sub__b_pmultiplicity ;
@@ -202,7 +198,6 @@ elmt:Relations__Other
 elmt:Relations__Other_om
     a sysml:OwningMembership ;
     sysml:elementId "Relations__Other_om" ;
-    sysml:owner elmt:Relations ;
     sysml:memberElement elmt:Relations__Other ;
     sysml:ownedMemberElement elmt:Relations__Other ;
     sysml:ownedRelatedElement elmt:Relations__Other ;
@@ -242,7 +237,6 @@ elmt:Relations__Other__r
 elmt:Relations__Other__r_om
     a sysml:FeatureMembership ;
     sysml:elementId "Relations__Other__r_om" ;
-    sysml:owner elmt:Relations__Other ;
     sysml:memberElement elmt:Relations__Other__r ;
     sysml:ownedMemberElement elmt:Relations__Other__r ;
     sysml:ownedRelatedElement elmt:Relations__Other__r ;
@@ -283,7 +277,6 @@ elmt:Relations__Other__s
 elmt:Relations__Other__s_om
     a sysml:FeatureMembership ;
     sysml:elementId "Relations__Other__s_om" ;
-    sysml:owner elmt:Relations__Other ;
     sysml:memberElement elmt:Relations__Other__s ;
     sysml:ownedMemberElement elmt:Relations__Other__s ;
     sysml:ownedRelatedElement elmt:Relations__Other__s ;
@@ -308,7 +301,6 @@ elmt:Relations__Sub_sc0
     sysml:superclassifier elmt:Relations__Base ;
     sysml:general elmt:Relations__Base ;
     sysml:target elmt:Relations__Base ;
-    sysml:owner elmt:Relations__Sub ;
     sysml:relatedElement elmt:Relations__Sub, elmt:Relations__Base ;
     json:relatedElement "[{\"@id\":\"Relations__Sub\"},{\"@id\":\"Relations__Base\"}]" .
 
@@ -323,7 +315,6 @@ elmt:Relations__Sub__b_ft0
     sysml:type elmt:Relations__Base ;
     sysml:general elmt:Relations__Base ;
     sysml:target elmt:Relations__Base ;
-    sysml:owner elmt:Relations__Sub__b ;
     sysml:relatedElement elmt:Relations__Sub__b, elmt:Relations__Base ;
     json:relatedElement "[{\"@id\":\"Relations__Sub__b\"},{\"@id\":\"Relations__Base\"}]" .
 
@@ -338,7 +329,6 @@ elmt:Relations__Other_sc0
     sysml:superclassifier elmt:Relations__Sub ;
     sysml:general elmt:Relations__Sub ;
     sysml:target elmt:Relations__Sub ;
-    sysml:owner elmt:Relations__Other ;
     sysml:relatedElement elmt:Relations__Other, elmt:Relations__Sub ;
     json:relatedElement "[{\"@id\":\"Relations__Other\"},{\"@id\":\"Relations__Sub\"}]" .
 
@@ -355,7 +345,6 @@ elmt:Relations__Other__r_rd0
     sysml:subsettedFeature elmt:Relations__Sub__b ;
     sysml:general elmt:Relations__Sub__b ;
     sysml:target elmt:Relations__Sub__b ;
-    sysml:owner elmt:Relations__Other__r ;
     sysml:relatedElement elmt:Relations__Other__r, elmt:Relations__Sub__b ;
     json:relatedElement "[{\"@id\":\"Relations__Other__r\"},{\"@id\":\"Relations__Sub__b\"}]" .
 
@@ -370,7 +359,6 @@ elmt:Relations__Other__s_ss0
     sysml:subsettedFeature elmt:Relations__Other__r ;
     sysml:general elmt:Relations__Other__r ;
     sysml:target elmt:Relations__Other__r ;
-    sysml:owner elmt:Relations__Other__s ;
     sysml:relatedElement elmt:Relations__Other__s, elmt:Relations__Other__r ;
     json:relatedElement "[{\"@id\":\"Relations__Other__s\"},{\"@id\":\"Relations__Other__r\"}]" .
 
