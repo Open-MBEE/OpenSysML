@@ -898,7 +898,8 @@ func chainReadMembers(resolver *resolve.Resolver, sem *semantics.Model, sym *sym
 				continue
 			}
 			inherited[candidate] = true
-			name := symbols.MemberName(candidate)
+			// A feature its owner's notation implies is read by the name it derives (KerML 8.3.3.3.4).
+			name := sem.EffectiveNameOf(candidate)
 			if judged[name] {
 				continue
 			}

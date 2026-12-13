@@ -262,6 +262,15 @@ func (m *Model) eachMember(sym *symbols.Symbol, view memberView, declaring *symb
 	}
 
 	collect(sym.Scope, false)
+	if sym.Scope == nil {
+		// A flow's end declares no body, and the feature it owns is its member all the same.
+		for _, s := range m.impliedNamedMembers(sym) {
+			seenSym[s], seenName[m.EffectiveNameOf(s)] = true, true
+			if !yield(s) {
+				return
+			}
+		}
+	}
 	for _, src := range m.MemberSources(sym) {
 		if stopped {
 			return

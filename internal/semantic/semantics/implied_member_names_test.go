@@ -131,3 +131,19 @@ func TestImpliedFeatureIsAReflectiveMemberOnce(t *testing.T) {
 		}
 	}
 }
+
+// A flow's end declares no body and owns the feature it names, which is a member of the end.
+func TestFlowEndFeatureIsAMemberOfItsEnd(t *testing.T) {
+	m, root := buildModelWithStdlib(t, impliedMemberNamesSrc)
+	flow := nestedSym(t, root, "P::Vehicle::f")
+	for end, name := range map[string]string{"source": "fuelOut", "target": "fuelIn"} {
+		sym, ok := m.LookupMember(flow, end)
+		if !ok {
+			t.Fatalf("f::%s is no member", end)
+		}
+		feature := m.FlowEndFeatureMember(sym)
+		if feature == nil || !slices.Contains(m.MembersOf(sym), feature) || m.EffectiveNameOf(feature) != name {
+			t.Errorf("f::%s has no member %s among MembersOf", end, name)
+		}
+	}
+}

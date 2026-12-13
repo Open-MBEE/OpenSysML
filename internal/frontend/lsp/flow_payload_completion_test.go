@@ -181,3 +181,22 @@ func TestCompletionKeepsAnotherDocumentsFeatureForAPayload(t *testing.T) {
 		t.Error("the payload is offered to itself")
 	}
 }
+
+// A flow's end owns the feature it names, which completion offers after a chain through the end, as
+// it offers the flow's own implied features after a chain through the flow.
+func TestCompletionOffersTheFeatureAFlowEndOwns(t *testing.T) {
+	const head = "package M { item def Fuel; part def P { part a { out o : Fuel; } part b { in i : Fuel; }\n" +
+		" flow f of Fuel from a.o to b.i;\n"
+	for _, tc := range []struct{ name, body, marker, want string }{
+		{"source", "ref x :> f.source.; }", "f.source.", "o"},
+		{"target", "ref x :> f.target.; }", "f.target.", "i"},
+		{"flow source", "ref x :> f.; }", ":> f.", "source"},
+		{"flow payload", "ref x :> f.; }", ":> f.", "payload"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, ok := completionAt(t, head+" "+tc.body+" }\n", tc.marker)[tc.want]; !ok {
+				t.Errorf("%s is not offered", tc.want)
+			}
+		})
+	}
+}
