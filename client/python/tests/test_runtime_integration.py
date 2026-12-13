@@ -94,15 +94,19 @@ class TestRuntimeIntegration:
         position, ref = omitted[-1]
 
         by_ref = model.get_instance(ref)
-        assert by_ref.id == ref.id and by_ref.type_symbol_id == "Leaf"
+        assert by_ref.id == ref.id
+        assert by_ref.type_symbol_id == "Leaf"
         assert by_ref.core.mass == 7
-        assert by_ref.complete is True and by_ref.cutoffs == []
+        assert by_ref.complete is True
+        assert by_ref.cutoffs == []
         again = model.get_instance(root)
-        assert again.complete is False and [d.code for d in again.cutoffs] == ["graph-object-bound"]
+        assert again.complete is False
+        assert [d.code for d in again.cutoffs] == ["graph-object-bound"]
         assert again.cutoffs[0].message == root.cutoffs[0].message
         assert model.get_instance(ref.id).core.id == by_ref.core.id
         by_path = model.get_instance(f"graphRoot.leaves[{position}]")
-        assert by_path.id == ref.id and by_path.core.id == by_ref.core.id
+        assert by_path.id == ref.id
+        assert by_path.core.id == by_ref.core.id
         assert [str(path) for path in model.instance_paths(ref)] == [f"graphRoot.leaves[{position}]"]
         with pytest.raises(SymbolNotFoundError):
             model.get_instance(10 ** 9)
@@ -141,7 +145,8 @@ class TestRuntimeIntegration:
 
         node = self.conn.instantiate("Demo::Node", model.hash)
         assert isinstance(node.next, InstanceRef)
-        assert node.complete is False and node.leaf.complete is False
+        assert node.complete is False
+        assert node.leaf.complete is False
         assert [d.code for d in node.cutoffs] == ["graph-recursive-type"]
         assert node.cutoffs[0].severity == "warning"
         assert node.cutoffs[0].message == (
@@ -150,7 +155,8 @@ class TestRuntimeIntegration:
         )
 
         leaf = self.conn.instantiate("Demo::Leaf", model.hash)
-        assert leaf.complete is True and leaf.cutoffs == []
+        assert leaf.complete is True
+        assert leaf.cutoffs == []
 
     def test_verification_graph_does_not_claim_to_be_whole(self):
         """A verification's graph is bounded as an instantiation's is but
@@ -171,7 +177,8 @@ class TestRuntimeIntegration:
         validation = self.conn.validate_instance("Demo::Node", model.hash)
         node = validation.instances[0]
         assert isinstance(node.next, InstanceRef)
-        assert node.complete is None and node.cutoffs == []
+        assert node.complete is None
+        assert node.cutoffs == []
 
     def test_instantiate_returns_pythonic_values(self):
         """Slot values arrive as Python scalars, not protobuf messages."""
