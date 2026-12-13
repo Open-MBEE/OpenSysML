@@ -1,10 +1,12 @@
 package passes
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
@@ -223,5 +225,29 @@ func TestFilterRefusesAnOperandWhoseValueReadsItself(t *testing.T) {
 				t.Errorf("diagnostics %q, want %q", got, want)
 			}
 		})
+	}
+}
+
+// `q @@ C` reads the metadata of q and not its value, so a value that tests its own feature
+// that way is no cycle: the condition stays an evaluable one the filter does not compute.
+func TestFilterReadsTheMetadataOfTheFeatureAValueBelongsTo(t *testing.T) {
+	got := filterOperandMessages(t, "metadata def C { attribute q = q @@ C; }", "C::q @ Model::Safety")
+	if slices.Contains(got, msgFilterNotEvaluable) {
+		t.Errorf("diagnostics %q, want no %q", got, msgFilterNotEvaluable)
+	}
+}
+
+// A value classified through more features than a condition may nest is refused at a
+// bounded call depth, however long the chain of declarations.
+func TestFilterRefusesAnOperandClassifiedThroughTooManyFeatures(t *testing.T) {
+	const links = 4 * semantics.MaxFilterDepth
+	var features strings.Builder
+	for i := range links {
+		fmt.Fprintf(&features, "attribute f%d = f%d @ C; ", i, i+1)
+	}
+	fmt.Fprintf(&features, "attribute f%d = 1;", links)
+	got := filterOperandMessages(t, "metadata def C { "+features.String()+" }", "C::f0 @ Model::Safety")
+	if want := []string{msgFilterNotEvaluable}; !slices.Equal(got, want) {
+		t.Errorf("diagnostics %q, want %q", got, want)
 	}
 }
