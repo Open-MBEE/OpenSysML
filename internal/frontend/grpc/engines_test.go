@@ -13,14 +13,16 @@ import (
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 	"google.golang.org/protobuf/proto"
 )
 
 // ListEngines names every registered engine in name order, with its authority,
 // the questions it answers and whether it can run here.
 func TestListEnginesNamesEveryEngine(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	resp, err := srv.ListEngines(context.Background(), &pb.ListEnginesRequest{})
 	if err != nil {
 		t.Fatalf("ListEngines: %v", err)
@@ -70,6 +72,7 @@ func TestListEnginesNamesEveryEngine(t *testing.T) {
 // ListEngines and the engine field need the engines capability; an unset field
 // is auto and needs nothing, though the response then withholds the standing.
 func TestEngineFieldNeedsTheEnginesCapability(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewServiceWithout(t, CapabilityEngines)
 	hash := mustVerifyModel(t, srv, verifyModelSource, "engines-withheld")
@@ -95,9 +98,10 @@ func TestEngineFieldNeedsTheEnginesCapability(t *testing.T) {
 // A spelling that names no engine is INVALID_ARGUMENT on every RPC carrying the
 // field, before the model is looked up.
 func TestAnUnknownEngineIsInvalidArgument(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	hash := mustVerifyModel(t, srv, verifyModelSource, "engines-unknown")
 	for _, h := range []string{hash, "missing"} {
 		for name, call := range engineCalls(ctx, srv, h, "nope") {
@@ -160,9 +164,10 @@ func unreached(bounds []*pb.Bound) bool {
 // it earned and the bounds it ran under; unset, auto, run and all answer alike
 // where run is the one covering engine. A violation one run saw is witnessed.
 func TestVerdictsCarryEngineStrengthAndBounds(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	hash := mustVerifyModel(t, srv, verifyModelSource, "engines-standing")
 
 	for _, engine := range []string{"", "auto", "run", "all"} {
@@ -218,9 +223,10 @@ func TestVerdictsCarryEngineStrengthAndBounds(t *testing.T) {
 // A named engine that does not answer the question is the answer: the verdict
 // is its refusal, not covered, and no other engine is tried.
 func TestNamedEngineRefusalIsFinalOverTheWire(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	hash := mustVerifyModel(t, srv, verifyModelSource, "engines-refusal")
 
 	resp, err := srv.VerifyConstraint(ctx, &pb.VerifyConstraintRequest{ModelHash: hash, SymbolId: "Demo::Vehicle::massPositive", Engine: "sweep"})
@@ -242,8 +248,9 @@ func TestNamedEngineRefusalIsFinalOverTheWire(t *testing.T) {
 // standing of the explore engine; without the schedule-explore capability it is
 // refused as that schedule is.
 func TestEngineExploreIsScheduleExplore(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	hash := mustVerifyModel(t, srv, exploreModel, "engines-explore")
 
 	bySchedule := runAnalysis(t, srv, &pb.RunAnalysisRequest{ModelHash: hash, SymbolId: "Race::raced", Schedule: "explore"})
@@ -284,7 +291,7 @@ func engineStandin(t *testing.T) string {
 // A tool manifest entry composing its process from an invocation block and
 // reading a CSV reply lists its protocol as argv+none/csv rather than object.
 func TestAToolEntryListsItsComposedProtocol(t *testing.T) {
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	entry := `{"kind":"tool","toolName":"Solver","version":"1.0","executable":"` + engineStandin(t) + `",` +
 		`"variables":["x","y"],"invocation":{"args":["--x","{x}"],"stdin":"none"},` +
 		`"reply":{"format":"csv","outputs":{"y":{"column":"y"}}}}`
@@ -294,7 +301,7 @@ func TestAToolEntryListsItsComposedProtocol(t *testing.T) {
 	t.Setenv(analysis.ToolsEnv, dir)
 	t.Setenv(analysis.EnginesEnv, "")
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 
 	resp, err := srv.ListEngines(context.Background(), &pb.ListEnginesRequest{})
 	if err != nil {
@@ -314,7 +321,7 @@ func TestAToolEntryListsItsComposedProtocol(t *testing.T) {
 // standinManifest points OPENSYSML_ENGINES at a manifest registering the stand-in as `standin`.
 func standinManifest(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	entry := `{"kind":"engine","name":"standin","version":"1.0.0","command":["` + engineStandin(t) + `"],` +
 		`"protocol":1,"answers":["holds"],"model":["sources"],"witness":"schedule","authority":"bounded"}`
 	file := filepath.Join(dir, "standin.json")
@@ -349,7 +356,7 @@ func TestManifestEnginesAreListedButNotServedByDefault(t *testing.T) {
 	ctx := context.Background()
 	file := standinManifest(t)
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 
 	info := standinInfo(t, srv)
 	if info.Served || info.Ready || info.Kind != "engine" || info.Protocol != "stdio/1" || info.Source != file ||
@@ -404,7 +411,7 @@ func TestServeExternalEnginesRunsTheNamedManifestEngines(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService serving standin: %v", err)
 	}
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 
 	if info := standinInfo(t, srv); !info.Served || !info.Ready || info.Unavailable != "" {
 		t.Errorf("standin = %v, want served and ready", info)
@@ -433,7 +440,7 @@ func TestServeExternalEnginesRunsTheNamedManifestEngines(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService serving all: %v", err)
 	}
-	t.Cleanup(all.Close)
+	closeAtEnd(t, all)
 	if info := standinInfo(t, all); !info.Served {
 		t.Errorf("standin under all = %v, want served", info)
 	}

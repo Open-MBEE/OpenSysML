@@ -20,6 +20,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 )
 
 // pilotFixture is the pilot corpus file declaring ComputeDynamics, the action ToolExecution
@@ -188,7 +189,7 @@ func pilotEntry(executable string) ToolEntry {
 // manifestDir writes one JSON file per entry into a directory of the test's own.
 func manifestDir(t *testing.T, entries ...ToolEntry) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	for i, entry := range entries {
 		data, err := json.MarshalIndent(entry, "", "  ")
 		if err != nil {

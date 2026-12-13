@@ -15,6 +15,7 @@ import (
 // inside a leaf body: another performance may run between a body's start shot and
 // its assignment, and every surface that enumerates or replays schedules reaches it.
 func TestRuntimeRobustnessExploreBodyInterleavings(t *testing.T) {
+	t.Parallel()
 	t.Run("explore_reaches_every_admitted_outcome", testBodyInterleavingsExplored)
 	t.Run("budget_exhaustion_is_reported", testBodyInterleavingsBudgetHit)
 	t.Run("recorded_interleaving_replays", testBodyInterleavingsReplay)

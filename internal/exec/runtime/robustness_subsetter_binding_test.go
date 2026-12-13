@@ -15,6 +15,7 @@ import (
 // TestRuntimeRobustnessSubsetterBinding reads features stating values under a feature they subset, in every
 // read order, twice: no stated value lies outside the subsetted feature, and one that would is reported on each read.
 func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
+	t.Parallel()
 	// Rule: a feature stating a value that must differ from the one a feature it subsets holds is a multiplicity violation on its reads and
 	// those of the features above and below it. Separately declared parts are never made one object: naming two is such a value.
 	const (
@@ -335,6 +336,7 @@ func TestRuntimeRobustnessSubsetterSharedValueAfterWrite(t *testing.T) {
 // A write to any feature among those sharing one value is read by each of them, and two writes of
 // objects that may be one are the object the runtime does not build.
 func TestRuntimeRobustnessSubsetterSiblingWrite(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, body string
 		writes     []string
@@ -426,6 +428,7 @@ func TestRuntimeRobustnessSubsetterBindingBesideAWrite(t *testing.T) {
 // A feature holding many values holds the object assigned to a feature subsetting it in place of the one
 // that feature held, and keeps the values it holds beside its subsetters'.
 func TestRuntimeRobustnessSubsetterWriteUnderACollection(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, body, target string
 		names              []string
@@ -634,6 +637,7 @@ func TestRuntimeRobustnessSubsetterBindingOfAnEmptySubsetter(t *testing.T) {
 // A `default` holds above an optional subsetter that makes no object; where that one makes an object, the
 // defaulted feature holds it and the default's stays apart, whichever is read first.
 func TestRuntimeRobustnessDefaultAboveAnOptionalSubsetter(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, w, s string
 		defaulted  bool
@@ -694,6 +698,7 @@ func TestRuntimeRobustnessSubsetterBoundToAMissingFeature(t *testing.T) {
 // Two data subsetters of a single-valued feature naming attributes are held to its one value as two stating
 // literals are, whichever is declared first: values that differ violate its multiplicity, and one left unset gives none.
 func TestRuntimeRobustnessDataSubsettersNamingAttributes(t *testing.T) {
+	t.Parallel()
 	const apart = "which holds at most one"
 	const unset = "no value"
 	for _, form := range [][3]string{
@@ -752,6 +757,7 @@ func TestRuntimeRobustnessDataSubsettersNamingAttributes(t *testing.T) {
 // Two parts subsetting a single-valued one and naming different declared parts, stated or bound, violate its
 // multiplicity on every read of the three, whichever is declared first; the parts named read as declared.
 func TestRuntimeRobustnessPartSubsettersNamingDeclaredParts(t *testing.T) {
+	t.Parallel()
 	for _, form := range [][3]string{
 		{"part v : Node :> w = p;", "part u : Node :> w = q;", ""},
 		{"part v : Node :> w;", "part u : Node :> w;", "bind v = p; bind u = q;"},
@@ -790,6 +796,7 @@ func TestRuntimeRobustnessPartSubsettersNamingDeclaredParts(t *testing.T) {
 // Part subsetters naming one object by two names (bound whole or stated), or one an optional part holding none,
 // are below a single-valued feature without a violation, in both forms, declaration orders and every read order.
 func TestRuntimeRobustnessPartSubsettersNamingOneObject(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ parts, v, vWant string }{
 		{"part p : Node; part q : Node; bind p = q;", "part v : Node :> w", "q"},
 		{"part q : Node; part p : Node = q;", "part v : Node :> w", "q"},
@@ -829,6 +836,7 @@ func TestRuntimeRobustnessPartSubsettersNamingOneObject(t *testing.T) {
 // A value written to an optional subsetter of a feature with a `default` is held by that feature in
 // place of the default, whichever was read before the write and whichever is read after.
 func TestRuntimeRobustnessWriteToAnOptionalSubsetterBelowADefault(t *testing.T) {
+	t.Parallel()
 	for _, tc := range [][2]string{{"[0..1]", "[0..1]"}, {"", "[0..1]"}, {"[0..1]", "[*]"}, {"[*]", "[0..1]"}} {
 		src := "package test { part def Node; part def Box { part o : Node; part z : Node; part w : Node " + tc[0] + " default z; part s : Node " + tc[1] + " :> w; } }"
 		for _, before := range [][]string{{}, {"w"}, {"s"}, {"s", "w"}} {
@@ -864,6 +872,7 @@ func TestRuntimeRobustnessWriteToAnOptionalSubsetterBelowADefault(t *testing.T) 
 // A `default` yields to a value written below it through a feature between or to a data subsetter, and
 // applies again once the subsetter is emptied, whichever was read before and between the writes.
 func TestRuntimeRobustnessDefaultFollowsWhatIsWrittenBelow(t *testing.T) {
+	t.Parallel()
 	parts := "part w : Node [0..1] default z; part s : Node [0..1] :> w;"
 	for _, tc := range []struct {
 		name, body string
@@ -938,6 +947,7 @@ func TestRuntimeRobustnessDefaultFollowsWhatIsWrittenBelow(t *testing.T) {
 // A value assigned to a subsetter stays beside the one its subsetted feature states or was assigned, and
 // values assigned apart below a `default` of one value leave it, whichever was read before the writes.
 func TestRuntimeRobustnessWriteBesideWhatTheSubsettedFeatureHolds(t *testing.T) {
+	t.Parallel()
 	below := " part s : Node [0..1] :> w;"
 	for _, tc := range []struct {
 		name, body string
@@ -1034,6 +1044,7 @@ func TestRuntimeRobustnessWriteBesideWhatTheSubsettedFeatureHolds(t *testing.T) 
 // Values written apart below a feature of one value are reported naming the feature read and the two holding them,
 // and a feature between the two as the failed read of the one it subsets.
 func TestRuntimeRobustnessValuesWrittenApartAreNamed(t *testing.T) {
+	t.Parallel()
 	chain := "part w : Node [0..1] default z; part m : Node [0..1] :> w; part n : Node [0..1] :> m; part s : Node [0..1] :> n;"
 	for _, tc := range []struct {
 		name, body string

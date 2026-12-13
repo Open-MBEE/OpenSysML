@@ -95,6 +95,7 @@ func TestReducedSearchKeepsTheOrdersAnAssertedConstraintReads(t *testing.T) {
 // Moves writing nothing an asserted constraint reads are not reordered for it: the
 // reduced search makes fewer moves than the search of every order.
 func TestReducedSearchLeavesMovesAnAssertedConstraintDoesNotReadUnordered(t *testing.T) {
+	t.Parallel()
 	m := parseExploreModel(t, assertedReduceModel)
 	start := assertedReduceStart(t, m, "ForkAside")
 	every, fewer := checkStart(t, m, start, unreduced()), checkStart(t, m, start, reduced())

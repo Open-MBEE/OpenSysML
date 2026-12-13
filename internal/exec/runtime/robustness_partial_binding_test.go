@@ -14,6 +14,7 @@ import (
 // each end holds what its own declaration states and the binding is a verdict when the
 // object is validated; never a panic or a hang.
 func TestRuntimeRobustnessPartialBinding(t *testing.T) {
+	t.Parallel()
 	t.Run("underdetermined end holds its own declaration", testPartialBindingUnderdeterminedEnd)
 	t.Run("lower bound above the link count", testPartialBindingLowerBoundAboveLinks)
 	t.Run("mutually partial bindings terminate", testPartialBindingMutual)

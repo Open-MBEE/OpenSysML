@@ -125,7 +125,7 @@ func StatesFlow(stmts []Statement) bool {
 			return StatesFlow(block.Statements)
 		}
 		_, sequential := block.Graph.StatementList()
-		return block.Stated && !sequential || len(block.Graph.Bindings) > 0 || len(block.Graph.DataFlows) > 0 ||
+		return block.Stated && !sequential || len(block.Graph.Bindings) > 0 || block.Graph.statesObjectFlow() ||
 			nodeStatesFlow(block.Graph)
 	}
 	for _, stmt := range stmts {
@@ -160,11 +160,11 @@ func flowBody(steps []Statement) bool {
 // nodeStatesFlow reports whether an action node of graph states such a flow, in
 // its own body or in a block of it.
 func nodeStatesFlow(graph *ActionGraph) bool {
-	for _, node := range graph.Nodes {
-		if StatesFlow(graph.Bodies[node]) {
+	for _, node := range graph.decls() {
+		if StatesFlow(graph.bodyAt(node)) {
 			return true
 		}
-		sub := graph.Subflows[node]
+		sub := graph.subflowAt(node)
 		if sub == nil || sub.Graph == nil {
 			continue
 		}
@@ -182,14 +182,14 @@ func PerformsActions(stmts []Statement) bool {
 		if block.Graph == nil {
 			return PerformsActions(block.Statements)
 		}
-		if len(block.Graph.Accepts) > 0 {
+		if block.Graph.Waits() {
 			return true
 		}
-		for _, node := range block.Graph.Nodes {
-			if _, usage := node.(*ast.Usage); usage && !block.Graph.StatementRuns[node] {
+		for _, node := range block.Graph.decls() {
+			if _, usage := node.(*ast.Usage); usage && !block.Graph.statementRunAt(node) {
 				return true
 			}
-			if PerformsActions(block.Graph.Bodies[node]) {
+			if PerformsActions(block.Graph.bodyAt(node)) {
 				return true
 			}
 		}
@@ -297,34 +297,35 @@ func calcGraphStatementOrders(graph *ActionGraph) {
 	if graph == nil {
 		return
 	}
-	if graph.StatementOrders == nil {
-		graph.StatementOrders = make(map[ast.Node]*StatementOrder)
-	}
-	for _, node := range graph.Nodes {
-		stmts := graph.Bodies[node]
+	for id, node := range graph.Provenance.nodes {
+		if id == 0 {
+			continue
+		}
+		rec := &graph.nodes[id]
+		stmts := rec.body
 		members := ast.NodeBodyMembers(node)
 		if usage, ok := node.(*ast.Usage); ok {
 			members = usage.Members
 		}
-		scope := graph.Scopes[node]
+		scope := rec.scope
 		if scope == nil {
 			scope = graph.Scope
 		}
 		if len(stmts) > 0 {
-			graph.StatementOrders[node] = CalcBodyStatementOrder(scope, members, stmts)
+			rec.order = CalcBodyStatementOrder(scope, members, stmts)
 		}
 		for i, stmt := range stmts {
 			stmts[i] = calcStatementOrders(stmt)
 		}
-		graph.Bodies[node] = stmts
-		if subflow := graph.Subflows[node]; subflow != nil && subflow.Graph != nil {
+		rec.body = stmts
+		if subflow := rec.subflow; subflow != nil && subflow.Graph != nil {
 			if steps, ok := subflow.Graph.StatementList(); ok {
-				graph.StatementOrders[node] = CalcBodyStatementOrder(scope, members, steps)
+				rec.order = CalcBodyStatementOrder(scope, members, steps)
 			}
 		}
 	}
-	for _, subflow := range graph.Subflows {
-		if subflow != nil {
+	for id := range graph.nodes {
+		if subflow := graph.nodes[id].subflow; subflow != nil {
 			calcGraphStatementOrders(subflow.Graph)
 		}
 	}

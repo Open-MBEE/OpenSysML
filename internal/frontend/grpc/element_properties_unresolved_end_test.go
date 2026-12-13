@@ -27,6 +27,7 @@ const unresolvedEndModel = `package Probe {
 // A connector end whose reference does not resolve contributes no related feature; the resolved
 // ends are still answered, and source and target derive from them (KerML 1.1 §8.3.4.5.3).
 func TestElementPropertiesAnswerAConnectorsResolvedEnds(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
@@ -118,6 +119,7 @@ func TestElementPropertiesAnswerAConnectorsResolvedEnds(t *testing.T) {
 // A succession or connection with an end that names nothing answers the ends that did resolve, each at its own
 // position: `connect missing to b;` relates b alone, as the target, and has no source.
 func TestElementPropertiesUnresolvedConnectorEndAnswersResolvedEndsByPosition(t *testing.T) {
+	t.Parallel()
 	r := parseForElementPropertiesWithErrors(t, `package P {
 	action def A { action b; action c; first missing; then b; first b then c; first c then gone; succession s first absent then c; }
 	action def B { action b; then gone; }
@@ -175,6 +177,7 @@ func TestElementPropertiesUnresolvedConnectorEndAnswersResolvedEndsByPosition(t 
 // A succession end attached to a statement no element stands for is not an end naming nothing: the succession's
 // end features stay unanswered rather than short, so no later end is read at the wrong position.
 func TestElementPropertiesUnrepresentedSuccessionEndIsUnanswered(t *testing.T) {
+	t.Parallel()
 	r := parseForElementPropertiesWithErrors(t, `package P {
 	action def D { first start; then merge again; then decide; if true then again; else a; action a; then done; }
 }`)
@@ -207,6 +210,7 @@ func TestElementPropertiesUnrepresentedSuccessionEndIsUnanswered(t *testing.T) {
 // A succession after a `perform` with a body leaves a member no element stands for: `source` and `target` are
 // unanswered with `relatedFeature`, not read by position from the one end that has an element.
 func TestElementPropertiesUnrepresentedSuccessionSourceLeavesSourceAndTargetUnanswered(t *testing.T) {
+	t.Parallel()
 	r := parseForElementPropertiesWithErrors(t, `package P {
 	action advance while t < endTime
 		action step {
@@ -245,6 +249,7 @@ func TestElementPropertiesUnrepresentedSuccessionSourceLeavesSourceAndTargetUnan
 // A `first a then b.c` succession's target end references the chain Feature its ReferenceSubsetting owns, a resolved
 // end (KerML 1.0 §8.3.4.5.3): it is answered by the id the export states, not dropped as an end resolving to nothing.
 func TestElementPropertiesAnswerAChainedSuccessionTarget(t *testing.T) {
+	t.Parallel()
 	compareSuccessionsWithExport(t, `package Probe {
 	part def Driver { action ready; }
 	action def Chained { part driver : Driver; action p; first p then driver.ready; }
@@ -255,6 +260,7 @@ func TestElementPropertiesAnswerAChainedSuccessionTarget(t *testing.T) {
 // A state body's `then` after an `entry` action leaves the action that member performs: both ends are answered
 // as the export states them, for a state and for the done the state inherits (KerML 1.0 §8.3.4.5.3).
 func TestElementPropertiesAnswerAnEntrySuccessionsEnds(t *testing.T) {
+	t.Parallel()
 	compareSuccessionsWithExport(t, `package Probe {
 	state def EntryState { entry action e; then s1; state s1; }
 	state def EntryDone { entry action e; then done; }

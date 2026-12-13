@@ -4597,6 +4597,14 @@
         },
         "ownedPorts": {
           "featureName": "ownedPorts",
+          "values": [
+            {
+              "instanceId": "5"
+            },
+            {
+              "instanceId": "6"
+            }
+          ],
           "materialized": true
         },
         "ownedStates": {
@@ -5671,6 +5679,14 @@
         },
         "ownedPorts": {
           "featureName": "ownedPorts",
+          "values": [
+            {
+              "instanceId": "9"
+            },
+            {
+              "instanceId": "6"
+            }
+          ],
           "materialized": true
         },
         "ownedStates": {

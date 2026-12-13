@@ -12,6 +12,7 @@ import (
 // at their initial transition: the search takes the entry moves alone, holds the
 // clock, scopes its outcome when work is left, and refuses an action beside it.
 func TestRuntimeRobustnessStateInitialHorizon(t *testing.T) {
+	t.Parallel()
 	t.Run("pending_do_body_is_scoped", testInitialHorizonScopesPendingDo)
 	t.Run("rearming_timer_stops_at_entry", testInitialHorizonStopsARearmingTimer)
 	t.Run("nothing_pending_is_not_scoped", testInitialHorizonNothingPending)

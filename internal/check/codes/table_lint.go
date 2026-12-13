@@ -24,6 +24,34 @@ var lintCodes = []Entry{
 			"Use a `Rational` feature where exactness matters, or accept the rounding. This lint is off until enabled with `-enable-lint rounded-real-literal`.",
 		Spec: "",
 	},
+	{
+		Code: "unused-definition", Tier: TierLint, Severity: "warning",
+		Summary: "a named definition nothing in the workspace names (opt-in)",
+		Meaning: "No name written in any workspace document outside the definition's own declaration reaches it: nothing is typed by it, specializes it, imports it by name or refers to it in an expression. A wildcard import that merely makes it visible does not count. " +
+			"Use the definition or remove it. This lint is off until enabled with `-enable-lint unused-definition`.",
+		Spec: "",
+	},
+	{
+		Code: "missing-doc", Tier: TierLint, Severity: "warning",
+		Summary: "a named definition whose body holds no `doc` (opt-in)",
+		Meaning: "The definition states no documentation, so a reader has only its name to tell what it is. " +
+			"Add a `doc /* ... */` comment to its body; the quick fix writes a stub to fill in. This lint is off until enabled with `-enable-lint missing-doc`.",
+		Spec: "",
+	},
+	{
+		Code: "naming-convention", Tier: TierLint, Severity: "warning",
+		Summary: "a definition named with a lower-case initial, or a usage with an upper-case one (opt-in)",
+		Meaning: "The SysML and KerML libraries name definitions in UpperCamelCase and usages in lowerCamelCase, which tells the two apart where a name is read. A name that needs quotes, a word its language reserves among them, and a usage name written all in capitals, are left alone. " +
+			"Rename the declaration; the quick fix renames it and every name reaching it. This lint is off until enabled with `-enable-lint naming-convention`.",
+		Spec: "",
+	},
+	{
+		Code: "empty-enum", Tier: TierLint, Severity: "warning",
+		Summary: "an enumeration definition declaring no enumerated value (opt-in)",
+		Meaning: "An `enum def` with no enumerated value has no instances, so a feature typed by it can hold nothing. " +
+			"Declare its values; the quick fix writes a placeholder value to rename. This lint is off until enabled with `-enable-lint empty-enum`.",
+		Spec: "",
+	},
 }
 
 // The extension libraries the method codes cite.

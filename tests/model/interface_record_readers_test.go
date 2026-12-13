@@ -3,11 +3,13 @@ package model_test
 import (
 	"bytes"
 	"errors"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/doc/docrender"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -369,6 +371,52 @@ func TestInterfaceRecordKeyNamesTheDocument(t *testing.T) {
 	}
 }
 
+// reportedOf is the diagnostics rec stores that a workspace enabling no opt-in
+// lint reports.
+func reportedOf(rec *libs.InterfaceRecord) []diag.Diagnostic {
+	return passes.WithoutLints(rec.Diagnostics, nil, nil)
+}
+
+// checkRecordKeepsEveryLint holds that rec stores the opt-in lints' findings and
+// that ws reports them only once enabled, from the record, without hydrating it.
+func checkRecordKeepsEveryLint(t *testing.T, ws *model.Workspace, name string, rec *libs.InterfaceRecord) {
+	t.Helper()
+	optIn := map[string]bool{}
+	for _, d := range rec.Diagnostics {
+		if passes.IsOptInLint(d.Code) {
+			optIn[d.Code] = true
+		}
+	}
+	if len(optIn) == 0 || len(reportedOf(rec)) != len(rec.Diagnostics)-countOptIn(rec.Diagnostics) {
+		t.Fatalf("%s: its record stores opt-in lints %v among %d diagnostics: the fixture is vacuous", name, optIn, len(rec.Diagnostics))
+	}
+	if diags := ws.Diagnostics(name); len(diags) != len(reportedOf(rec)) || countOptIn(diags) != 0 {
+		t.Fatalf("%s reports %d diagnostics, %d of opt-in lints; its record stores %d outside them",
+			name, len(diags), countOptIn(diags), len(reportedOf(rec)))
+	}
+	if err := ws.SetEnabledLints(slices.Sorted(maps.Keys(optIn))); err != nil {
+		t.Fatal(err)
+	}
+	if diags := ws.Diagnostics(name); len(diags) != len(rec.Diagnostics) || !ws.Recorded(name) {
+		t.Fatalf("%s reports %d diagnostics with its opt-in lints enabled, recorded %v; its record stores %d",
+			name, len(diags), ws.Recorded(name), len(rec.Diagnostics))
+	}
+	if err := ws.SetEnabledLints(nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// countOptIn counts the findings of opt-in lints among diags.
+func countOptIn(diags []diag.Diagnostic) int {
+	n := 0
+	for _, d := range diags {
+		if passes.IsOptInLint(d.Code) {
+			n++
+		}
+	}
+	return n
+}
+
 // A recorded document keeps the text its record was written from, so its
 // stored diagnostics locate in it and its digest is the text's; other bytes
 // are refused rather than reported against. What the record does not carry —
@@ -399,8 +447,9 @@ func TestInterfaceRecordKeepsContentAndRefusesBodyQuestions(t *testing.T) {
 	if !bytes.Equal(doc.Content, a) || doc.Digest() != loaded.Document("a.sysml").Digest() {
 		t.Fatalf("recorded a.sysml holds content %q, digest %q", doc.Content, doc.Digest())
 	}
+	checkRecordKeepsEveryLint(t, ws, "a.sysml", rec)
 	content, diags, ok := ws.AnalyzedContent("a.sysml")
-	if !ok || !bytes.Equal(content, a) || len(diags) != len(rec.Diagnostics) {
+	if !ok || !bytes.Equal(content, a) || len(diags) != len(reportedOf(rec)) {
 		t.Fatalf("AnalyzedContent = %q, %d diagnostics, %v", content, len(diags), ok)
 	}
 	span := diags[0].Span
@@ -462,8 +511,9 @@ func TestInterfaceRecordOwnsItsContent(t *testing.T) {
 	if !bytes.Equal(doc.Content, a) || doc.Digest() != rec.Digest {
 		t.Fatalf("recorded a.sysml holds content %q, digest %q after the caller's buffer changed", doc.Content, doc.Digest())
 	}
+	checkRecordKeepsEveryLint(t, ws, "a.sysml", rec)
 	content, diags, ok := ws.AnalyzedContent("a.sysml")
-	if !ok || !bytes.Equal(content, a) || len(diags) != len(rec.Diagnostics) {
+	if !ok || !bytes.Equal(content, a) || len(diags) != len(reportedOf(rec)) {
 		t.Fatalf("AnalyzedContent = %q, %d diagnostics, %v", content, len(diags), ok)
 	}
 	span := diags[0].Span
@@ -528,8 +578,9 @@ func TestInterfaceRecordConformanceMode(t *testing.T) {
 	if !ws.Recorded("a.sysml") {
 		t.Fatal("setting the mode held hydrated a.sysml")
 	}
-	if diags := ws.Diagnostics("a.sysml"); len(diags) != len(rec.Diagnostics) {
-		t.Fatalf("a.sysml reports %d diagnostics, its record stores %d", len(diags), len(rec.Diagnostics))
+	checkRecordKeepsEveryLint(t, ws, "a.sysml", rec)
+	if diags := ws.Diagnostics("a.sysml"); len(diags) != len(reportedOf(rec)) {
+		t.Fatalf("a.sysml reports %d diagnostics, its record stores %d", len(diags), len(reportedOf(rec)))
 	}
 	ws.SetConformanceMode(diag.ConformanceStrict)
 	if ws.ConformanceMode() != diag.ConformanceStrict || ws.Recorded("a.sysml") {

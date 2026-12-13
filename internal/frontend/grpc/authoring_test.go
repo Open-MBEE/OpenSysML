@@ -121,6 +121,7 @@ func moveOp(target, owner string) *pb.EditOperation {
 }
 
 func TestApplyEditsMove(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, "package P {\n    part def Base;\n    part def Holder;\n    part x : P::Base;\n}\n")
 
@@ -149,6 +150,7 @@ func TestApplyEditsMove(t *testing.T) {
 }
 
 func TestApplyEditsAddMemberAndDelete(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, "package P {\n    part def Base;\n    part x : Base;\n}\n")
 
@@ -180,6 +182,7 @@ func TestApplyEditsAddMemberAndDelete(t *testing.T) {
 }
 
 func TestApplyEditsAddConnection(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, "package Demo {\n    part def System {\n        part a;\n        part b;\n    }\n}\n")
 
@@ -241,6 +244,7 @@ func TestApplyEditsAddConnection(t *testing.T) {
 }
 
 func TestApplyEditsAddConnectionRefusals(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		source  string
@@ -284,6 +288,7 @@ func TestApplyEditsAddConnectionRefusals(t *testing.T) {
 }
 
 func TestApplyEditsAddConnectionRequiresAuthoring(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityAuthoring)
 	ctx := context.Background()
 	hash := mustParsedModel(t, srv, "package Demo {\n    part def System {\n        part a;\n        part b;\n    }\n}\n")
@@ -299,6 +304,7 @@ func TestApplyEditsAddConnectionRequiresAuthoring(t *testing.T) {
 }
 
 func TestApplyEditsAddMetadataPrefixRequiresAuthoring(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityAuthoring)
 	if err := srv.requireCapability(CapabilityMetadataPrefixAuthoring); err != nil {
 		t.Fatalf("metadata prefix capability unexpectedly unavailable: %v", err)
@@ -316,6 +322,7 @@ func TestApplyEditsAddMetadataPrefixRequiresAuthoring(t *testing.T) {
 }
 
 func TestApplyEditsAddConnectionRequiresConnectionAuthoring(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityConnectionAuthoring)
 	ctx := context.Background()
 	hash := mustParsedModel(t, srv, "package Demo {\n    part def System {\n        part a;\n        part b;\n    }\n}\n")
@@ -342,6 +349,7 @@ func TestApplyEditsAddConnectionRequiresConnectionAuthoring(t *testing.T) {
 }
 
 func TestApplyEditsAddSequenceRequiresSequenceAuthoring(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilitySequenceAuthoring)
 	ctx := context.Background()
 	hash := mustParsedModel(t, srv, "action def A {\n    action a;\n}\n")
@@ -368,6 +376,7 @@ func TestApplyEditsAddSequenceRequiresSequenceAuthoring(t *testing.T) {
 }
 
 func TestApplyEditsAddSequence(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, "action def A {\n    action a;\n}\n")
 
@@ -416,6 +425,7 @@ func TestApplyEditsAddSequence(t *testing.T) {
 }
 
 func TestApplyEditsAddTransitionRequiresTransitionAuthoring(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityTransitionAuthoring)
 	ctx := context.Background()
 	hash := mustParsedModel(t, srv, "state def S { state idle; }\n")
@@ -442,6 +452,7 @@ func TestApplyEditsAddTransitionRequiresTransitionAuthoring(t *testing.T) {
 }
 
 func TestApplyEditsAuthorsVerificationAndMetadata(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	source := `package ToasterDemo {
     private import ISQ::*;
@@ -479,6 +490,7 @@ func TestApplyEditsAuthorsVerificationAndMetadata(t *testing.T) {
 }
 
 func TestApplyEditsAddsMetadataPrefixToExistingDeclaration(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	source := "package Demo { metadata def M; part def A; }\n"
 	hash := mustParsedModel(t, srv, source)
@@ -499,6 +511,7 @@ func TestApplyEditsAddsMetadataPrefixToExistingDeclaration(t *testing.T) {
 // AddMemberEdit with an empty kind writes a directed usage with no keyword
 // (`in x : T;`) and asks for the implicit_parameters capability.
 func TestApplyEditsImplicitParameter(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, "package Demo { part def T; }\n")
 	resp, err := srv.ApplyEdits(context.Background(), &pb.ApplyEditsRequest{
@@ -518,6 +531,7 @@ func TestApplyEditsImplicitParameter(t *testing.T) {
 }
 
 func TestApplyEditsAddImportRequiresImportAuthoring(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityImportAuthoring)
 	ctx := context.Background()
 	hash := mustParsedModel(t, srv, "package P {\n}\n")
@@ -544,6 +558,7 @@ func TestApplyEditsAddImportRequiresImportAuthoring(t *testing.T) {
 }
 
 func TestApplyEditsAddImportWritesAndRefuses(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	ctx := context.Background()
 	hash := mustParsedModel(t, srv, "package P {\n}\n")
@@ -575,6 +590,7 @@ func TestApplyEditsAddImportWritesAndRefuses(t *testing.T) {
 }
 
 func TestApplyEditsNewAuthoringOperationsRequireDedicatedCapabilities(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		capability string
@@ -741,6 +757,7 @@ func TestApplyEditsNewAuthoringOperationsRequireDedicatedCapabilities(t *testing
 }
 
 func TestApplyEditsNewOperationsRoundTrip(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, `package Demo {
     requirement def R { subject x : Real; }
@@ -772,6 +789,7 @@ func TestApplyEditsNewOperationsRoundTrip(t *testing.T) {
 }
 
 func TestApplyEditsAuthoredVerificationMatchesParsedRuntimeVerdicts(t *testing.T) {
+	t.Parallel()
 	const source = `package Demo {
     private import VerificationCases::*;
     part def V { attribute m : ScalarValues::Integer = 0; }
@@ -828,6 +846,7 @@ func TestApplyEditsAuthoredVerificationMatchesParsedRuntimeVerdicts(t *testing.T
 }
 
 func TestApplyEditsReferenceAssertionsAndResultBodiesRoundTrip(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, `package Demo {
     constraint c;
@@ -870,6 +889,7 @@ func TestApplyEditsReferenceAssertionsAndResultBodiesRoundTrip(t *testing.T) {
 }
 
 func TestApplyEditsConstraintBodiesAndStateBehaviorRoundTrip(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, `package Demo {
     constraint def ConstraintType;
@@ -947,6 +967,7 @@ func TestApplyEditsConstraintBodiesAndStateBehaviorRoundTrip(t *testing.T) {
 }
 
 func TestApplyEditsNewConstraintAndStateKindsRefuseIllegalCases(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, `package Demo {
     enum def Values { enum one; }
@@ -976,6 +997,7 @@ func TestApplyEditsNewConstraintAndStateKindsRefuseIllegalCases(t *testing.T) {
 }
 
 func TestApplyEditsConstraintRuntimeMatchesParsedTarget(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	source := `package P {
@@ -1039,6 +1061,7 @@ func TestApplyEditsConstraintRuntimeMatchesParsedTarget(t *testing.T) {
 }
 
 func TestApplyEditsStateActionExecutionMatchesParsedTarget(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	source := `package P {
@@ -1093,6 +1116,7 @@ func TestApplyEditsStateActionExecutionMatchesParsedTarget(t *testing.T) {
 }
 
 func TestApplyEditsDocumentationRoundTrip(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, "package Demo {\n    item def Bread;\n}\n")
 	added, err := srv.ApplyEdits(context.Background(), &pb.ApplyEditsRequest{
@@ -1147,6 +1171,7 @@ func TestApplyEditsDocumentationRoundTrip(t *testing.T) {
 }
 
 func TestApplyEditsCommentAndNoteRoundTrip(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, "package Demo {\n    item def Bread;\n    item def Toast;\n}\n")
 	body := " Browned.\n\tTwice. "
@@ -1216,6 +1241,7 @@ func TestApplyEditsCommentAndNoteRoundTrip(t *testing.T) {
 }
 
 func TestApplyEditsNewFailureEnumsAreMapped(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		failure edit.Failure
 		want    pb.EditFailure
@@ -1236,6 +1262,7 @@ func TestApplyEditsNewFailureEnumsAreMapped(t *testing.T) {
 }
 
 func TestGetServerInfoAuthoringCapabilities(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	info, err := srv.GetServerInfo(context.Background(), &pb.ServerInfoRequest{})
 	if err != nil {
@@ -1263,6 +1290,7 @@ func TestGetServerInfoAuthoringCapabilities(t *testing.T) {
 }
 
 func TestParseFileInlineKerMLLanguage(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	content := "namespace N;"
 	sysml, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{

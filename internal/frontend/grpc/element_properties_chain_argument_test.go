@@ -5,6 +5,7 @@ import "testing"
 // A feature chain's one argument is its source expression (KerML 8.3.4.8.4):
 // the chained feature it instantiates has no inputs to bind arguments against.
 func TestGetElementPropertiesAnswersAFeatureChainsArgument(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
 		private import ScalarValues::*;
 		part def L { attribute burnRate : Real; }

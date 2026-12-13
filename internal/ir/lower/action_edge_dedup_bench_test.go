@@ -24,7 +24,7 @@ func TestToActionGraphDeduplicatesAStarOfRestatedSuccessions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("lower S: %v", err)
 	}
-	if got := len(graph.Edges[namedNode(graph, "a")]); got != count {
+	if got := len(graph.at(namedNode(graph, "a")).edges); got != count {
 		t.Fatalf("a has %d out-edges, want one per restated succession (%d)", got, count)
 	}
 }

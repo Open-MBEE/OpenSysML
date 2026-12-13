@@ -47,6 +47,7 @@ func rowsByID(t *testing.T, resp *pb.QueryResponse) map[string]*pb.QueryResultEl
 // A `verify` answers the requirement it verifies and the verification case whose objective
 // holds it, in one query; a `satisfy` stays on its own pair and an unresolved end is absent.
 func TestQueryAnswersVerifyEnds(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, verifyQueryModel, &pb.Query{
 		Select: []string{"verifiedRequirement", "verifyingCase", QueryPropSatisfiedRequirement},
 	})
@@ -94,6 +95,7 @@ func TestQueryAnswersVerifyEnds(t *testing.T) {
 
 // The verifier half of a consistency check is one predicate over either end.
 func TestQueryFiltersByVerifyEnds(t *testing.T) {
+	t.Parallel()
 	srv, hash, resp := runQueryOnSource(t, verifyQueryModel, &pb.Query{
 		Where:  primitive("verifyingCase", pb.PrimitiveOperator_PRIMITIVE_OPERATOR_EQUAL, false, "Ver::massTest"),
 		Select: []string{"verifiedRequirement"},
@@ -130,6 +132,7 @@ const portGraphModel = `package Net {
 // The port graph is one scoped query: each connector row reports the port either end
 // reaches and that port's definition, so a mismatch is a predicate over the answer.
 func TestQueryAnswersThePortGraph(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, portGraphModel, &pb.Query{
 		Scope: []string{"Net::sys"},
 		Where: primitive("@type", pb.PrimitiveOperator_PRIMITIVE_OPERATOR_INSTANCE_OF, false, "Connector"),
@@ -167,6 +170,7 @@ func TestQueryAnswersThePortGraph(t *testing.T) {
 
 // The connectors reaching one port are a predicate too, whichever end reaches it.
 func TestQuerySelectsTheConnectorsReachingAPort(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, portGraphModel, &pb.Query{
 		Where: primitive("relatedFeature.featureTarget", pb.PrimitiveOperator_PRIMITIVE_OPERATOR_EQUAL, false, "Net::Box::q"),
 	})
@@ -200,6 +204,7 @@ const machineQueryModel = `package SM {
 // A transition is a row of its own with identity, owner, source and target, so a machine's
 // cyclomatic number E − N + 2P comes from one answer.
 func TestQueryAnswersTransitionRows(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, machineQueryModel, &pb.Query{
 		Where: composite(pb.CompositeOperator_COMPOSITE_OPERATOR_OR,
 			primitive("@type", pb.PrimitiveOperator_PRIMITIVE_OPERATOR_EQUAL, false, "TransitionUsage"),
@@ -234,6 +239,7 @@ func TestQueryAnswersTransitionRows(t *testing.T) {
 
 // A name outside the grown set is still refused, a near miss of a new name included.
 func TestQueryRefusesNamesOutsideTheRelationshipProperties(t *testing.T) {
+	t.Parallel()
 	srv, hash, _ := runQueryOnSource(t, verifyQueryModel, &pb.Query{})
 	for _, name := range []string{"verifyingCas", "verifiedBy", "attachment", "reachingConnector"} {
 		_, err := srv.Query(context.Background(), &pb.QueryRequest{ModelHash: hash, Query: &pb.Query{Select: []string{name}}})

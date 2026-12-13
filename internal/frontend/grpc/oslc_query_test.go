@@ -9,6 +9,7 @@ import (
 )
 
 func TestOSLCQueryText(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: queryModel},
@@ -32,6 +33,7 @@ func TestOSLCQueryText(t *testing.T) {
 }
 
 func TestOSLCQueryMutuallyExclusive(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: queryModel},

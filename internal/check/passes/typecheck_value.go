@@ -57,13 +57,17 @@ func (ec *exprChecker) checkElementConformance(valueScope *symbols.Scope, wants 
 		return
 	}
 	if scalar {
+		ec.checkComposedScalarTarget(wants, value)
 		ec.checkEnumeratedTarget(valueScope, wants, value)
 		return
 	}
 	// The feature's type has no scalar ancestor, so a literal conforms only where the type
 	// generalizes its scalar type. Only literals and bodies are judged: others may produce an instance.
 	if prim := literalPrimType(value); prim != semantics.PrimUnknown {
-		if lit := ec.model.ScalarSymbol(prim); lit != nil && ec.boundTypesConform(nil, []*symbols.Symbol{lit}, wants) {
+		// A literal is exactly of its type, so a type narrower than it holds it only by what it intersects.
+		if lit := ec.model.ScalarSymbol(prim); lit != nil && slices.ContainsFunc(wants, func(want *symbols.Symbol) bool {
+			return ec.model.ClassifiesExact(lit, want) != semantics.ClassifiesNone
+		}) {
 			return
 		}
 		ec.errorCode(codeBindingConnectorTypeConformance, value.Span(), "cannot bind %s value to a feature typed by %s", prim, typeNames(wants))
@@ -110,6 +114,26 @@ func (ec *exprChecker) checkComputedValue(valueScope *symbols.Scope, wants []*sy
 		return
 	}
 	ec.checkEnumeratedTarget(valueScope, wants, value)
+}
+
+// checkComposedScalarTarget refuses a literal bound to a feature whose scalar types are each
+// also composed of types that do not hold it.
+func (ec *exprChecker) checkComposedScalarTarget(wants []*symbols.Symbol, value ast.Node) {
+	if prim := literalPrimType(value); ec.composedScalarsRefuse(wants, value) {
+		ec.errorCode(codeBindingConnectorTypeConformance, value.Span(), "cannot bind %s value to a feature typed by %s", prim, typeNames(wants))
+	}
+}
+
+// composedScalarsRefuse reports a literal the lattice takes for wants, each of which is
+// composed of types that do not hold it.
+func (ec *exprChecker) composedScalarsRefuse(wants []*symbols.Symbol, value ast.Node) bool {
+	prim := literalPrimType(value)
+	lit := ec.model.ScalarSymbol(prim)
+	return lit != nil && slices.ContainsFunc(wants, func(want *symbols.Symbol) bool {
+		return semantics.PrimConforms(prim, ec.model.PrimTypeOf(want))
+	}) && !slices.ContainsFunc(wants, func(want *symbols.Symbol) bool {
+		return !ec.model.IsComposed(want) || ec.model.ComposesExact(lit, want)
+	})
 }
 
 // checkEnumeratedTarget applies checkEnumeratedValue where the one declared type is an enumeration.
@@ -432,7 +456,17 @@ func valueElements(value ast.Node) []ast.Node {
 // argumentElements is the values an argument binds: those written — the argument, or the elements
 // of a collection literal — and, apart, each element a collection value among them holds.
 func (ec *exprChecker) argumentElements(scope *symbols.Scope, value ast.Node) (written []ast.Node, held []semantics.CollectionElement) {
-	for _, element := range valueElements(value) {
+	return ec.elementsAmong(scope, valueElements(value))
+}
+
+// boundElements is argumentElements with each conditional among them replaced by what its branches
+// write: either may be the value bound.
+func (ec *exprChecker) boundElements(scope *symbols.Scope, value ast.Node) (written []ast.Node, held []semantics.CollectionElement) {
+	return ec.elementsAmong(scope, branchElements(value))
+}
+
+func (ec *exprChecker) elementsAmong(scope *symbols.Scope, elements []ast.Node) (written []ast.Node, held []semantics.CollectionElement) {
+	for _, element := range elements {
 		if elements, collection := ec.model.CollectionElements(scope, element); collection {
 			held = append(held, elements...)
 			continue
@@ -440,6 +474,20 @@ func (ec *exprChecker) argumentElements(scope *symbols.Scope, value ast.Node) (w
 		written = append(written, element)
 	}
 	return written, held
+}
+
+// branchElements is valueElements over value and, for a conditional, over each of its branches.
+func branchElements(value ast.Node) []ast.Node {
+	var out []ast.Node
+	for _, element := range valueElements(value) {
+		if op, ok := element.(*ast.OperatorExpr); ok && op.Operator == ast.OpConditional && len(op.Operands) == 3 {
+			out = append(out, branchElements(op.Operands[1])...)
+			out = append(out, branchElements(op.Operands[2])...)
+			continue
+		}
+		out = append(out, element)
+	}
+	return out
 }
 
 // heldSpan is where a held element is written, or the argument when a result parameter produces it.

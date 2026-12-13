@@ -12,6 +12,7 @@ import (
 )
 
 func TestAnalysisCaseStepOrderOutcomes(t *testing.T) {
+	t.Parallel()
 	m := caseStepOrderModel(t, "analysis_explore_step_order")
 	sym := namedOrFoundSymbol(t, m.idx, "test::An", m.idx.DocumentRoot(m.path), ast.DefAnalysisCase, ast.UsageAnalysisCase)
 	exploration := exploreCaseAnalysis(t, m, sym)
@@ -63,6 +64,7 @@ func TestAnalysisCaseStepOrderOutcomes(t *testing.T) {
 }
 
 func TestAnalysisCaseStepOrderCheckOracle(t *testing.T) {
+	t.Parallel()
 	m := caseStepOrderModel(t, "analysis_explore_step_order")
 	want := loadCheckExpected(t, "analysis_explore_step_order")
 	report := checkStart(t, m, starterOf(m.action(t, "Use")),
@@ -78,6 +80,7 @@ func TestAnalysisCaseStepOrderCheckOracle(t *testing.T) {
 }
 
 func TestAnalysisCaseStepOrderCommutingAndStatedFlow(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		fqn  string
@@ -104,6 +107,7 @@ func TestAnalysisCaseStepOrderCommutingAndStatedFlow(t *testing.T) {
 }
 
 func TestVerificationCaseStepOrderOutcomes(t *testing.T) {
+	t.Parallel()
 	m := caseStepOrderModel(t, "verification_explore_step_order")
 	sym := namedOrFoundSymbol(t, m.idx, "test::OrderCheck", m.idx.DocumentRoot(m.path), ast.DefVerificationCase, ast.UsageVerificationCase)
 	policy, err := ExplorePolicy(DefaultExploreBudget)
@@ -140,6 +144,7 @@ func TestVerificationCaseStepOrderOutcomes(t *testing.T) {
 }
 
 func TestVerificationCaseStepOrderCheckFindsViolation(t *testing.T) {
+	t.Parallel()
 	m := caseStepOrderModel(t, "verification_explore_step_order")
 	property := CheckProperty{
 		Name: "verification case passes",

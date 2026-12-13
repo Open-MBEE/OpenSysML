@@ -2,7 +2,20 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  addableKinds,
+  addOwners,
   ancestors,
+  connectionEnds,
+  connectionOwner,
+  connectionTargets,
+  defaultAddOwner,
+  describeOwner,
+  endpointPath,
+  nameSegments,
+  ownerOf,
+  ownersOf,
+  parseDeclared,
+  rootOwner,
   describeRefusal,
   describeStale,
   fileLabel,
@@ -578,4 +591,477 @@ test("placementOperations names the edge of an inherited role as the member of t
   assert.deepEqual(placementOperations({ nodes: [], edges: [inherited], pseudoView: "#case", version: 1 }, [], [steers[0]]), [
     { kind: "setRoute", target: "Trips::Trip::driver", declaredIn: tripOrigin.uri, digest: "trip", view: undefined, route },
   ]);
+});
+
+test("ownerOf is the node itself when it is declared here", () => {
+  assert.equal(ownerOf(tank, nodes), tank);
+});
+
+test("ownerOf climbs past a node the document does not declare", () => {
+  assert.equal(ownerOf(imported, nodes), car);
+  assert.equal(ownerOf(undefined, nodes), undefined);
+});
+
+test("rootOwner is the single declared root, or nothing", () => {
+  assert.equal(rootOwner(nodes), car);
+  const other: RenderNode = { id: "n7", kind: "part def", name: "Bike", type: "", detail: "", fqn: "Vehicle::Bike", declaredHere: true, owners: [vehicle] };
+  assert.equal(rootOwner([...nodes, other]), undefined);
+  assert.equal(rootOwner([imported]), undefined);
+});
+
+test("ownersOf ends at the document, and is nothing for a node the document does not declare", () => {
+  assert.deepEqual(ownersOf(fuelOut), [tankOwner, carOwner, vehicle, DOCUMENT_ROOT]);
+  assert.deepEqual(ownersOf({ ...car, owners: undefined }), [DOCUMENT_ROOT]);
+  assert.equal(ownersOf(imported), undefined);
+});
+
+test("connectionOwner is the nearest namespace declaring both ends", () => {
+  assert.deepEqual(connectionOwner(fuelOut, fuelIn, nodes), carOwner);
+  assert.deepEqual(connectionOwner(tank, engine, nodes), carOwner);
+});
+
+test("connectionOwner is the namespace declaring the container when one end contains the other", () => {
+  assert.deepEqual(connectionOwner(tank, fuelOut, nodes), carOwner);
+  assert.deepEqual(connectionOwner(fuelOut, tank, nodes), carOwner);
+  assert.equal(endpointPath(tank, carOwner, nodes), "tank");
+  assert.equal(endpointPath(fuelOut, carOwner, nodes), "tank.fuelOut");
+});
+
+test("connectionOwner reaches the package two roots are declared in", () => {
+  const other: RenderNode = { id: "n7", kind: "part def", name: "Bike", type: "", detail: "", fqn: "Vehicle::Bike", declaredHere: true, owners: [vehicle] };
+  assert.deepEqual(connectionOwner(car, other, nodes), vehicle);
+});
+
+test("connectionOwner is nothing when an end is not declared by the document", () => {
+  assert.equal(connectionOwner(fuelOut, imported, nodes), undefined);
+  assert.equal(connectionOwner(imported, fuelOut, nodes), undefined);
+});
+
+// The interconnection rendering of a view exposing Vehicle::Car::tank and
+// Vehicle::Car::engine: both are drawn as roots, Car is not drawn at all, yet
+// their owners still name it.
+const exposedTank: RenderNode = { ...tank, id: "e1", parent: undefined };
+const exposedFuelOut: RenderNode = { ...fuelOut, id: "e2", parent: "e1" };
+const exposedEngine: RenderNode = { ...engine, id: "e3", parent: undefined };
+const exposedFuelIn: RenderNode = { ...fuelIn, id: "e4", parent: "e3" };
+
+test("connectionOwner finds the declaration exposed siblings share even when it is not drawn", () => {
+  assert.deepEqual(connectionOwner(exposedFuelOut, exposedFuelIn, nodes), carOwner);
+  assert.deepEqual(connectionOwner(exposedTank, exposedEngine, nodes), carOwner);
+  assert.equal(endpointPath(exposedFuelOut, carOwner, nodes), "tank.fuelOut");
+  assert.equal(endpointPath(exposedEngine, carOwner, nodes), "engine");
+});
+
+// The tree rendering of
+//   part pump { port outlet; } part tank { port inlet; }
+const pumpOwner: RenderOwner = { fqn: "pump", feature: true };
+const topTankOwner: RenderOwner = { fqn: "tank", feature: true };
+const pump: RenderNode = { id: "r1", kind: "part", name: "pump", type: "", detail: "", fqn: "pump", declaredHere: true };
+const outlet: RenderNode = { id: "r2", kind: "port", name: "outlet", type: "", detail: "", parent: "r1", fqn: "pump::outlet", declaredHere: true, owners: [pumpOwner] };
+const topTank: RenderNode = { id: "r3", kind: "part", name: "tank", type: "", detail: "", fqn: "tank", declaredHere: true };
+const inlet: RenderNode = { id: "r4", kind: "port", name: "inlet", type: "", detail: "", parent: "r3", fqn: "tank::inlet", declaredHere: true, owners: [topTankOwner] };
+
+test("connectionOwner is the document root for two top-level declarations", () => {
+  assert.deepEqual(connectionOwner(pump, topTank, nodes), DOCUMENT_ROOT);
+  assert.deepEqual(connectionOwner(outlet, inlet, nodes), DOCUMENT_ROOT);
+  assert.deepEqual(connectionOwner(outlet, topTank, nodes), DOCUMENT_ROOT);
+});
+
+test("connectionOwner prefers a declared common owner to the document root", () => {
+  assert.deepEqual(connectionOwner(outlet, { ...inlet, owners: [pumpOwner] }, nodes), pumpOwner);
+  assert.deepEqual(connectionOwner(outlet, pump, nodes), DOCUMENT_ROOT);
+});
+
+test("connectionOwner is nothing when a root is not declared by the document", () => {
+  const library: RenderNode = { id: "r5", kind: "part", name: "lib", type: "", detail: "" };
+  assert.equal(connectionOwner(pump, library, nodes), undefined);
+});
+
+test("DOCUMENT_ROOT is named by the empty owner and described as the document", () => {
+  assert.equal(DOCUMENT_ROOT.fqn, "");
+  assert.equal(describeOwner(DOCUMENT_ROOT), "the document");
+  assert.equal(describeOwner(carOwner), "Vehicle::Car");
+});
+
+test("endpointPath spells the feature chain below the owner", () => {
+  assert.equal(endpointPath(fuelOut, carOwner, nodes), "tank.fuelOut");
+  assert.equal(endpointPath(tank, carOwner, nodes), "tank");
+  assert.equal(endpointPath(fuelOut, tankOwner, nodes), "fuelOut");
+});
+
+test("endpointPath refuses the owner itself and a node outside it", () => {
+  assert.equal(endpointPath(car, carOwner, nodes), undefined);
+  assert.equal(endpointPath(fuelIn, tankOwner, nodes), undefined);
+  assert.equal(endpointPath(imported, carOwner, nodes), undefined);
+});
+
+test("endpointPath from the document root spells the whole chain", () => {
+  assert.equal(endpointPath(outlet, DOCUMENT_ROOT, nodes), "pump.outlet");
+  assert.equal(endpointPath(topTank, DOCUMENT_ROOT, nodes), "tank");
+});
+
+test("endpointPath steps into a namespace that is not a feature by ::", () => {
+  assert.equal(endpointPath(fuelOut, DOCUMENT_ROOT, nodes), "Vehicle::Car::tank.fuelOut");
+  assert.equal(endpointPath(fuelOut, vehicle, nodes), "Car::tank.fuelOut");
+});
+
+test("nameSegments splits at :: outside quotes only", () => {
+  assert.deepEqual(nameSegments("Vehicle::Car"), ["Vehicle", "Car"]);
+  assert.deepEqual(nameSegments("'P::Q'::tank"), ["'P::Q'", "tank"]);
+  assert.deepEqual(nameSegments("'fuel::out'"), ["'fuel::out'"]);
+  assert.deepEqual(nameSegments("'it\\'s::x'"), ["'it\\'s::x'"]);
+  assert.deepEqual(nameSegments(""), [""]);
+});
+
+// The tree rendering of
+//   part 'x::y' { port 'fuel::out'; } part def 'Top Def' { port in1; } package x { part y; }
+// The server quotes each name of an fqn on its own, so 'x::y' and x::y stay apart.
+const quotedPartOwner: RenderOwner = { fqn: "'x::y'", feature: true };
+const quotedDefOwner: RenderOwner = { fqn: "'Top Def'", feature: false };
+const quotedPart: RenderNode = { id: "q1", kind: "part", name: "'x::y'", type: "", detail: "", fqn: "'x::y'", declaredHere: true };
+const quotedPort: RenderNode = { id: "q2", kind: "port", name: "'fuel::out'", type: "", detail: "", parent: "q1", fqn: "'x::y'::'fuel::out'", declaredHere: true, owners: [quotedPartOwner] };
+const quotedDef: RenderNode = { id: "q3", kind: "part def", name: "'Top Def'", type: "", detail: "", fqn: "'Top Def'", declaredHere: true };
+const quotedIn: RenderNode = { id: "q4", kind: "port", name: "in1", type: "", detail: "", parent: "q3", fqn: "'Top Def'::in1", declaredHere: true, owners: [quotedDefOwner] };
+const nestedY: RenderNode = { id: "q6", kind: "part", name: "y", type: "", detail: "", parent: "q5", fqn: "x::y", declaredHere: true, owners: [{ fqn: "x", feature: false }] };
+
+test("endpointPath keeps a quoted name holding :: as one step", () => {
+  assert.equal(endpointPath(quotedPort, quotedPartOwner, nodes), "'fuel::out'");
+  assert.equal(endpointPath(quotedPort, DOCUMENT_ROOT, nodes), "'x::y'.'fuel::out'");
+  assert.equal(endpointPath(quotedIn, DOCUMENT_ROOT, nodes), "'Top Def'::in1");
+  assert.equal(endpointPath(nestedY, DOCUMENT_ROOT, nodes), "x::y");
+});
+
+test("connectionOwner takes a quoted top-level name holding :: as the document's", () => {
+  assert.deepEqual(connectionOwner(quotedPort, quotedIn, nodes), DOCUMENT_ROOT);
+  assert.deepEqual(connectionOwner(quotedPart, quotedDef, nodes), DOCUMENT_ROOT);
+});
+
+test("connectionOwner tells 'x::y' from x::y", () => {
+  assert.deepEqual(connectionOwner(quotedPort, nestedY, nodes), DOCUMENT_ROOT);
+  assert.deepEqual(connectionOwner(quotedPort, { ...quotedPort, id: "q7", name: "sink", fqn: "'x::y'::sink" }, nodes), quotedPartOwner);
+});
+
+
+// The palette of a tree rendering: a subject goes only into the bodies that take one.
+const authoring = { members: ["part", "part def", "port", "subject"], connections: ["connection"], typed: ["part", "port", "subject"], owners: { subject: ["n4"] } };
+
+test("addableKinds are the palette's kinds a node admits, and for the document those no body confines", () => {
+  assert.deepEqual(addableKinds(authoring, tank), ["part", "part def", "port"]);
+  assert.deepEqual(addableKinds(authoring, engine), ["part", "part def", "port", "subject"]);
+  assert.deepEqual(addableKinds(authoring, undefined), ["part", "part def", "port"]);
+  assert.deepEqual(addableKinds(undefined, tank), []);
+  assert.deepEqual(addableKinds({ owners: {} }, tank), []);
+});
+
+test("addOwners are the one root, the namespaces no node draws, the other admitting nodes, then the document", () => {
+  const rendering = { nodes, palette: authoring, version: 1 };
+  assert.deepEqual(addOwners(rendering, "part").map(({ fqn }) => fqn), ["Vehicle::Car", "Vehicle", "Vehicle::Car::tank", "Vehicle::Car::tank::fuelOut", "Vehicle::Car::engine", "Vehicle::Car::engine::fuelIn", ""]);
+  assert.deepEqual(addOwners({ nodes: [pump, outlet, topTank, inlet], palette: authoring, version: 1 }, "part").map(({ fqn }) => fqn), ["pump", "pump::outlet", "tank", "tank::inlet", ""]);
+  assert.deepEqual(addOwners({ nodes: [], palette: authoring, version: 1 }, "part"), [{ fqn: "" }]);
+});
+
+test("addOwners of a kind the palette confines are the nodes it names alone", () => {
+  assert.deepEqual(addOwners({ nodes, palette: authoring, version: 1 }, "subject").map(({ fqn }) => fqn), ["Vehicle::Car::engine"]);
+  assert.deepEqual(addOwners({ nodes: [], palette: authoring, version: 1 }, "subject"), []);
+});
+
+test("defaultAddOwner is the one place that may hold the member, else a question", () => {
+  assert.deepEqual(defaultAddOwner({ nodes: [], palette: authoring, version: 1 }, "part"), { fqn: "" });
+  assert.deepEqual(defaultAddOwner({ nodes: [imported], palette: authoring, version: 1 }, "part"), { fqn: "" });
+  assert.equal(defaultAddOwner({ nodes, palette: authoring, version: 1 }, "subject")?.node, engine);
+  assert.equal(defaultAddOwner({ nodes, palette: authoring, version: 1 }, "part"), undefined);
+  assert.equal(defaultAddOwner({ nodes: [], palette: authoring, version: 1 }, "subject"), undefined);
+});
+
+test("parseDeclared reads a name, and a type after the first colon outside quotes for a kind that takes one", () => {
+  assert.deepEqual(parseDeclared(" tank ", true), { name: "tank" });
+  assert.deepEqual(parseDeclared("tank : Tank", true), { name: "tank", type: "Tank" });
+  assert.deepEqual(parseDeclared("tank:Parts::Tank", true), { name: "tank", type: "Parts::Tank" });
+  assert.deepEqual(parseDeclared("tank :", true), { name: "tank", type: undefined });
+  assert.deepEqual(parseDeclared("'a:b' : 'T:U'", true), { name: "'a:b'", type: "'T:U'" });
+  assert.deepEqual(parseDeclared("'it\\'s:x'", true), { name: "'it\\'s:x'" });
+  assert.deepEqual(parseDeclared("Tank : Base", false), { name: "Tank : Base" });
+  assert.equal(validName(parseDeclared("Tank : Base", false).name), "A name is an identifier, or any text in single quotes.");
+});
+
+test("connectionEnds names the shared owner and spells both ends from it", () => {
+  assert.deepEqual(connectionEnds(fuelOut, fuelIn, nodes), { owner: carOwner, from: "tank.fuelOut", to: "engine.fuelIn" });
+  assert.deepEqual(connectionEnds(outlet, inlet, nodes), { owner: DOCUMENT_ROOT, from: "pump.outlet", to: "tank.inlet" });
+  assert.equal(connectionEnds(fuelOut, imported, nodes), undefined);
+  // The nearest owner declaring a node and its own port is the node's owner, never the node.
+  assert.deepEqual(connectionEnds(tank, fuelOut, nodes), { owner: carOwner, from: "tank", to: "tank.fuelOut" });
+});
+
+test("connectionTargets are the other features the document declares that a connection can be spelled to", () => {
+  assert.deepEqual(connectionTargets(fuelOut, nodes).map((node) => node.id), ["n2", "n4", "n5"]);
+  assert.deepEqual(connectionTargets(imported, nodes), []);
+});
+
+test("a node drawn under an owner inheriting it is an end reached through that owner", () => {
+  const tankDef: RenderNode = { id: "t1", kind: "part def", name: "Vehicle::Tank", type: "", detail: "", fqn: "Vehicle::Tank", declaredHere: true, notation: "part def", owners: [vehicle] };
+  const out: RenderNode = { id: "t2", kind: "port", name: "out", type: "", detail: "", parent: "t1", fqn: "Vehicle::Tank::out", declaredHere: true, notation: "port", owners: [{ fqn: "Vehicle::Tank", feature: false }, vehicle] };
+  const a: RenderNode = { ...tank, id: "u1", name: "a", fqn: "Vehicle::Car::a", notation: "part" };
+  const b: RenderNode = { ...tank, id: "u2", name: "b", fqn: "Vehicle::Car::b", notation: "part" };
+  const aOut: RenderNode = { ...out, id: "u3", parent: "u1", inherited: true };
+  const bOut: RenderNode = { ...out, id: "u4", parent: "u2", inherited: true };
+  const drawn = [tankDef, out, car, a, aOut, b, bOut];
+  assert.deepEqual(connectionEnds(aOut, bOut, drawn), { owner: carOwner, from: "a.out", to: "b.out" });
+  assert.deepEqual(connectionEnds(aOut, out, drawn), { owner: vehicle, from: "Car::a.out", to: "Tank::out" });
+  assert.equal(connectionEnds({ ...aOut, parent: "gone" }, bOut, drawn), undefined);
+});
+
+test("an end inherited through an inherited owner is reached through every usage above it", () => {
+  const nested: RenderOwner = { fqn: "Nested", feature: false };
+  const assembly: RenderOwner = { fqn: "Nested::Assembly", feature: false };
+  const part = (id: string, name: string, fqn: string, owners: RenderOwner[], parent?: string): RenderNode => ({
+    id,
+    kind: "part",
+    name,
+    type: "",
+    detail: "",
+    parent,
+    fqn,
+    declaredHere: true,
+    notation: "part",
+    owners,
+  });
+  const tankOwners = [{ fqn: "Nested::Tank", feature: false }, nested];
+  const cartridgeOwners = [{ fqn: "Nested::Cartridge", feature: false }, nested];
+  const a = part("a", "a", "Nested::Assembly::a", [assembly, nested]);
+  const b = part("b", "b", "Nested::Assembly::b", [assembly, nested]);
+  // reached draws ^core with its ^feed and ^drain under parent, and the same again below it to depth.
+  const reached = (id: string, parent: string, depth: number): RenderNode[] => {
+    const core = { ...part(`${id}c`, "core", "Nested::Tank::core", tankOwners, parent), inherited: true };
+    const feed = {
+      ...part(`${id}f`, "feed", "Nested::Cartridge::feed", cartridgeOwners, core.id),
+      kind: "port",
+      notation: "port",
+      inherited: true,
+    };
+    const drain = { ...feed, id: `${id}d`, name: "drain", fqn: "Nested::Cartridge::drain" };
+    return [core, feed, drain, ...(depth > 1 ? reached(core.id, core.id, depth - 1) : [])];
+  };
+  const drawn = [a, ...reached("a", "a", 2), b, ...reached("b", "b", 2)];
+  const node = (id: string): RenderNode => drawn.find((candidate) => candidate.id === id) as RenderNode;
+  const aOwner: RenderOwner = { fqn: "Nested::Assembly::a", feature: true };
+
+  assert.deepEqual(connectionEnds(node("af"), node("bf"), drawn), {
+    owner: assembly,
+    from: "a.core.feed",
+    to: "b.core.feed",
+  });
+  assert.deepEqual(connectionEnds(node("af"), node("ad"), drawn), {
+    owner: aOwner,
+    from: "core.feed",
+    to: "core.drain",
+  });
+  assert.deepEqual(connectionEnds(node("acf"), node("bcf"), drawn), {
+    owner: assembly,
+    from: "a.core.core.feed",
+    to: "b.core.core.feed",
+  });
+  assert.deepEqual(connectionEnds(node("acf"), node("af"), drawn), {
+    owner: aOwner,
+    from: "core.core.feed",
+    to: "core.feed",
+  });
+  const ends = connectionTargets(node("af"), drawn).map((to) => {
+    const end = connectionEnds(node("af"), to, drawn);
+    return `${end?.to} in ${end?.owner.fqn}`;
+  });
+  assert.equal(new Set(ends).size, ends.length, `each target is spelled apart: ${ends.join("; ")}`);
+});
+
+test("what an inherited owner declares is reached through the usages above it, like what it inherits", () => {
+  const nested: RenderOwner = { fqn: "Nested", feature: false };
+  const assembly: RenderOwner = { fqn: "Nested::Assembly", feature: false };
+  const tank: RenderOwner = { fqn: "Nested::Tank", feature: false };
+  const coreOwner: RenderOwner = { fqn: "Nested::Tank::core", feature: true };
+  const innerOwner: RenderOwner = { fqn: "Nested::Tank::core::inner", feature: true };
+  const node = (
+    id: string,
+    notation: string,
+    fqn: string,
+    owners: RenderOwner[],
+    parent?: string,
+    inherited?: boolean,
+  ): RenderNode => ({
+    id,
+    kind: notation,
+    name: fqn.split("::").at(-1) as string,
+    type: "",
+    detail: "",
+    parent,
+    fqn,
+    declaredHere: true,
+    notation,
+    owners,
+    inherited,
+  });
+  // core is drawn as the server draws `part core : Cartridge { port extra; part inner { port deep; } }` under holder.
+  const core = (id: string, holder: string, inherited?: boolean): RenderNode[] => [
+    node(`${id}c`, "part", coreOwner.fqn, [tank, nested], holder, inherited),
+    node(`${id}x`, "port", "Nested::Tank::core::extra", [coreOwner, tank, nested], `${id}c`),
+    node(`${id}i`, "part", innerOwner.fqn, [coreOwner, tank, nested], `${id}c`),
+    node(`${id}d`, "port", "Nested::Tank::core::inner::deep", [innerOwner, coreOwner, tank, nested], `${id}i`),
+    node(`${id}f`, "port", "Nested::Cartridge::feed", [{ fqn: "Nested::Cartridge", feature: false }, nested], `${id}c`, true),
+  ];
+  const drawn = [
+    node("t", "part def", tank.fqn, [nested]),
+    ...core("t", "t"),
+    node("a", "part", "Nested::Assembly::a", [assembly, nested]),
+    ...core("a", "a", true),
+    node("b", "part", "Nested::Assembly::b", [assembly, nested]),
+    ...core("b", "b", true),
+  ];
+  const at = (id: string): RenderNode => drawn.find((candidate) => candidate.id === id) as RenderNode;
+  const aOwner: RenderOwner = { fqn: "Nested::Assembly::a", feature: true };
+
+  assert.deepEqual(connectionEnds(at("ax"), at("af"), drawn), { owner: aOwner, from: "core.extra", to: "core.feed" });
+  assert.deepEqual(connectionEnds(at("ax"), at("bx"), drawn), {
+    owner: assembly,
+    from: "a.core.extra",
+    to: "b.core.extra",
+  });
+  assert.deepEqual(connectionEnds(at("ad"), at("bd"), drawn), {
+    owner: assembly,
+    from: "a.core.inner.deep",
+    to: "b.core.inner.deep",
+  });
+  assert.deepEqual(connectionEnds(at("ad"), at("ax"), drawn), {
+    owner: aOwner,
+    from: "core.inner.deep",
+    to: "core.extra",
+  });
+  assert.deepEqual(
+    connectionEnds(at("tx"), at("td"), drawn),
+    { owner: coreOwner, from: "extra", to: "inner.deep" },
+    "where the owner is drawn as declared, its members are written in it",
+  );
+});
+
+test("an end the owner's scope cannot name is not offered: paths chain through public members only", () => {
+  const pkg: RenderOwner = { fqn: "P", feature: false };
+  const car: RenderOwner = { fqn: "P::Car", feature: false };
+  const fleet: RenderOwner = { fqn: "P::Fleet", feature: false };
+  const tank: RenderOwner = {
+    fqn: "P::Car::tank",
+    feature: true,
+    visibility: "private",
+  };
+  const engine: RenderOwner = { fqn: "P::Car::engine", feature: true };
+  const aux: RenderOwner = {
+    fqn: "P::Car::aux",
+    feature: true,
+    visibility: "protected",
+  };
+  const node = (
+    id: string,
+    fqn: string,
+    owners: RenderOwner[],
+    more: Partial<RenderNode> = {},
+  ): RenderNode => ({
+    id,
+    kind: "port",
+    name: fqn.split("::").at(-1) as string,
+    type: "",
+    detail: "",
+    fqn,
+    declaredHere: true,
+    notation: "port",
+    owners,
+    ...more,
+  });
+  // `part def Car { private part tank { port out; private port p; } part engine { port in; } protected part aux { port x; } }`
+  const members = (
+    id: string,
+    holder: string,
+    inherited?: boolean,
+  ): RenderNode[] => [
+    node(`${id}t`, tank.fqn, [car, pkg], {
+      notation: "part",
+      parent: holder,
+      visibility: "private",
+      inherited,
+    }),
+    node(`${id}o`, "P::Car::tank::out", [tank, car, pkg], { parent: `${id}t` }),
+    node(`${id}p`, "P::Car::tank::p", [tank, car, pkg], {
+      parent: `${id}t`,
+      visibility: "private",
+    }),
+    node(`${id}e`, engine.fqn, [car, pkg], {
+      notation: "part",
+      parent: holder,
+      inherited,
+    }),
+    node(`${id}i`, "P::Car::engine::in", [engine, car, pkg], {
+      parent: `${id}e`,
+    }),
+    node(`${id}a`, aux.fqn, [car, pkg], {
+      notation: "part",
+      parent: holder,
+      visibility: "protected",
+      inherited,
+    }),
+    node(`${id}x`, "P::Car::aux::x", [aux, car, pkg], { parent: `${id}a` }),
+  ];
+  const drawn = [
+    node("car", car.fqn, [pkg], { notation: "part def" }),
+    ...members("d", "car"),
+    node("c", "P::Fleet::c", [fleet, pkg], { notation: "part" }),
+    ...members("c", "c", true),
+    node("k", "P::Fleet::k", [fleet, pkg]),
+  ];
+  const at = (id: string): RenderNode =>
+    drawn.find((candidate) => candidate.id === id) as RenderNode;
+  const cOwner: RenderOwner = { fqn: "P::Fleet::c", feature: true };
+
+  assert.deepEqual(
+    connectionEnds(at("do"), at("di"), drawn),
+    { owner: car, from: "tank.out", to: "engine.in" },
+    "a path starts at any member its owner declares",
+  );
+  assert.deepEqual(connectionEnds(at("dp"), at("do"), drawn), {
+    owner: { fqn: tank.fqn, feature: true },
+    from: "p",
+    to: "out",
+  });
+  assert.equal(
+    connectionEnds(at("dp"), at("di"), drawn),
+    undefined,
+    "tank.p chains to a private port",
+  );
+  assert.equal(
+    connectionEnds(at("dx"), at("di"), drawn) !== undefined,
+    true,
+    "aux.x starts at aux",
+  );
+
+  assert.deepEqual(
+    connectionEnds(at("cx"), at("ci"), drawn),
+    { owner: cOwner, from: "aux.x", to: "engine.in" },
+    "an inherited protected member is named where it is inherited",
+  );
+  assert.equal(
+    connectionEnds(at("cx"), at("k"), drawn),
+    undefined,
+    "c.aux chains to a protected part",
+  );
+  assert.equal(connectionEnds(at("ci"), at("k"), drawn)?.from, "c.engine.in");
+  assert.equal(
+    connectionEnds(at("co"), at("ci"), drawn),
+    undefined,
+    "a private member is not inherited",
+  );
+
+  const offered = (id: string): string[] =>
+    connectionTargets(at(id), drawn).map((to) => to.id);
+  assert.deepEqual(
+    offered("di").filter((id) => id.startsWith("d")),
+    ["dt", "do", "de", "da", "dx"],
+  );
+  assert.deepEqual(
+    offered("k").filter((id) => id.startsWith("c")),
+    ["c", "ce", "ci"],
+  );
 });

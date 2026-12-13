@@ -24,6 +24,7 @@ const scopedMixedBuiltinModel = `package Demo {
 // A scoped filter compares the final property of the related element: one
 // owner's numeric feature matches, the other's annotation text is skipped.
 func TestOSLCScopedFilterSkipsIncompatibleBuiltinRows(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: scopedMixedBuiltinModel},

@@ -28,6 +28,10 @@ func (m *Model) FeatureValueGeneral(sym *symbols.Symbol) *symbols.Symbol {
 	if dir, _ := ReflectiveDirection(sym); dir != ast.DirNone {
 		return nil
 	}
+	// A metadata body's `name = …` owns the Redefinition of the feature it names, which is not implied.
+	if m.RestatesMetadataBodyFeature(sym) {
+		return nil
+	}
 	m.resolver.Enter()
 	out := m.resolver.FeatureValueGeneral(sym)
 	if out == sym {

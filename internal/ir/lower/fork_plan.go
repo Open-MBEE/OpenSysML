@@ -25,7 +25,7 @@ func (p *ForkPlan) Targets() map[*ast.StateRegion]*ast.StateNode {
 // planForks checks every fork's outgoing branches and records, per fork, where
 // each region starts, and per region, the forks that enter it.
 func (g *StateGraph) planForks() error {
-	for _, ps := range g.Pseudostates {
+	for _, ps := range g.pseudoDecls() {
 		if ps.Kind != ast.PseudostateFork {
 			continue
 		}
@@ -33,9 +33,9 @@ func (g *StateGraph) planForks() error {
 		if err != nil {
 			return err
 		}
-		g.ForkPlans[ps] = plan
+		g.draft.ForkPlans[ps] = plan
 		for region := range plan.Branches {
-			g.ForkEntered[region] = append(g.ForkEntered[region], ps)
+			g.draft.ForkEntered[region] = append(g.forksEntering(region), ps)
 		}
 	}
 	return nil
@@ -45,7 +45,7 @@ func (g *StateGraph) planForks() error {
 // guarded, each into a state of a distinct orthogonal region, all regions of one
 // composite state.
 func (g *StateGraph) planFork(fork *ast.PseudostateNode) (*ForkPlan, error) {
-	branches := g.Transitions[fork]
+	branches := g.transitionsFrom(fork)
 	if len(branches) < 2 {
 		return nil, fmt.Errorf("fork %s needs at least two outgoing transitions, found %d", fork.Name, len(branches))
 	}
@@ -61,7 +61,7 @@ func (g *StateGraph) planFork(fork *ast.PseudostateNode) (*ForkPlan, error) {
 		if !ok {
 			return nil, fmt.Errorf("fork %s: branch target must be a state, got %s", fork.Name, DescribeMember(branch.Target))
 		}
-		if g.HiddenRegionOf[target] != nil {
+		if g.hiddenRegionOf(target) != nil {
 			return nil, fmt.Errorf("fork %s: branch target %s is an orthogonal region, not a state in one", fork.Name, target.Name)
 		}
 		if g.enclosingRegion(target) == nil {
@@ -71,7 +71,7 @@ func (g *StateGraph) planFork(fork *ast.PseudostateNode) (*ForkPlan, error) {
 	}
 	plan := &ForkPlan{Owner: g.forkOwner(targets), Branches: make(map[*ast.StateRegion]*Transition, len(branches))}
 	if plan.Owner == nil {
-		if g.RegionOwner[g.enclosingRegion(targets[0])] == nil {
+		if g.regionOwner(g.enclosingRegion(targets[0])) == nil {
 			return nil, fmt.Errorf("fork %s: branch target %s is in a top-level region and has no owning composite state", fork.Name, targets[0].Name)
 		}
 		return nil, fmt.Errorf("fork %s: branches span more than one composite state", fork.Name)
@@ -92,22 +92,22 @@ func (g *StateGraph) planFork(fork *ast.PseudostateNode) (*ForkPlan, error) {
 // forkOwner is the innermost orthogonal state every target lies below, nil when
 // only the machine encloses them all.
 func (g *StateGraph) forkOwner(targets []*ast.StateNode) *ast.StateNode {
-	owner := g.ParentState[targets[0]]
+	owner := g.parentState(targets[0])
 	for _, target := range targets[1:] {
 		for owner != nil && !g.within(owner, target) {
-			owner = g.ParentState[owner]
+			owner = g.parentState(owner)
 		}
 	}
-	for owner != nil && len(g.CompositeStates[owner]) == 0 {
-		owner = g.ParentState[owner]
+	for owner != nil && len(g.regionsAt(owner)) == 0 {
+		owner = g.parentState(owner)
 	}
 	return owner
 }
 
 // enclosingRegion is the innermost orthogonal region state lies in, nil if none.
 func (g *StateGraph) enclosingRegion(state *ast.StateNode) *ast.StateRegion {
-	for s := state; s != nil; s = g.ParentState[s] {
-		if region := g.RegionOf[s]; region != nil {
+	for s := state; s != nil; s = g.parentState(s) {
+		if region := g.regionOf(s); region != nil {
 			return region
 		}
 	}
@@ -116,12 +116,12 @@ func (g *StateGraph) enclosingRegion(state *ast.StateNode) *ast.StateRegion {
 
 // ForkStarted reports whether a fork branch enters region.
 func (g *StateGraph) ForkStarted(region *ast.StateRegion) bool {
-	return len(g.ForkEntered[region]) > 0
+	return len(g.forksEntering(region)) > 0
 }
 
 // within reports whether state is owner or lies below it.
 func (g *StateGraph) within(owner, state *ast.StateNode) bool {
-	for s := state; s != nil; s = g.ParentState[s] {
+	for s := state; s != nil; s = g.parentState(s) {
 		if s == owner {
 			return true
 		}
@@ -132,11 +132,11 @@ func (g *StateGraph) within(owner, state *ast.StateNode) bool {
 // regionUnder is the region of owner that state lies in, nil for owner itself;
 // a nil owner is the machine, whose regions are the top-level ones.
 func (g *StateGraph) regionUnder(owner, state *ast.StateNode) *ast.StateRegion {
-	for s := state; s != nil && s != owner; s = g.ParentState[s] {
-		if region := g.HiddenRegionOf[s]; region != nil && g.RegionOwner[region] == owner {
+	for s := state; s != nil && s != owner; s = g.parentState(s) {
+		if region := g.hiddenRegionOf(s); region != nil && g.regionOwner(region) == owner {
 			return region
 		}
-		if region := g.RegionOf[s]; region != nil && g.RegionOwner[region] == owner {
+		if region := g.regionOf(s); region != nil && g.regionOwner(region) == owner {
 			return region
 		}
 	}

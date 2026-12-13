@@ -54,18 +54,39 @@ func (m *Model) ImpliedSpecializations(sym *symbols.Symbol) []*symbols.Symbol {
 	if source := m.impliedSuccessionSourceEnd(sym); source != nil {
 		candidates = append(candidates, source)
 	}
+	// An ownedSpecialization with the same general leaves the implied one out (KerML 8.4.2 rule 1).
+	stated := m.statedGenerals(sym)
+	candidates = slices.DeleteFunc(candidates, func(general *symbols.Symbol) bool { return slices.Contains(stated, general) })
 	// What is left of the supertypes is what the declaration states.
 	declared := slices.DeleteFunc(slices.Clone(m.DirectSupertypes(sym)), func(super *symbols.Symbol) bool {
 		return slices.Contains(candidates, super)
 	})
 	add(m.ImplicitSubsettings(sym))
-	out := m.withoutRedundant(sym, candidates, declared)
+	out := m.withoutRedundant(sym, candidates, slices.Concat(declared, stated))
 	if len(out) == 0 && len(declared) == 0 && m.isUnresolvedInvocationArgument(sym) {
 		out = append(out, m.libSymbol(baseThingsFQN))
 	}
 	if m.resolver.Leave() {
 		journal(m, m.impliedSpecializations, sym, sym.Decl)
 		m.impliedSpecializations[sym] = out
+	}
+	return out
+}
+
+// statedGenerals returns the generals of the Specializations sym's declaration writes, the
+// ReferenceSubsetting included, which inheritance does not read as a supertype.
+func (m *Model) statedGenerals(sym *symbols.Symbol) []*symbols.Symbol {
+	var out []*symbols.Symbol
+	for _, rel := range RelationshipsOf(sym) {
+		if rel == nil || rel.Target == nil || !Generalizes(sym, rel.Kind) {
+			continue
+		}
+		if target := m.GeneralizationTargetOf(sym, rel); target != nil {
+			out = append(out, target)
+		}
+	}
+	if referenced := m.ReferencedFeature(sym); referenced != nil && referenced != sym {
+		out = append(out, referenced)
 	}
 	return out
 }
@@ -120,7 +141,8 @@ func (m *Model) withoutRedundant(sym *symbols.Symbol, candidates, declared []*sy
 	var out []*symbols.Symbol
 	for i, general := range candidates {
 		subsumes := func(other *symbols.Symbol) bool {
-			return other != nil && other != sym && (symbols.SameElement(other, general) || m.Conforms(other, general) ||
+			return other != nil && other != sym && (symbols.SameElement(other, general) ||
+				m.specializesByReference(other, general, map[*symbols.Symbol]bool{}) ||
 				m.subsetsByPosition(other, general))
 		}
 		// A general that reaches sym again is in a cycle with it and makes nothing redundant:

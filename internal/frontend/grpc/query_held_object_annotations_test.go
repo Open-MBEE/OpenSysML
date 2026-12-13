@@ -18,6 +18,7 @@ const heldAnnotationsModel = `package Demo {
 // A held object selects the annotations of the declaration it stands for, both
 // for projection and for the single value the Query RPC reports.
 func TestQueryRPCReadsAnnotationsOfAHeldObject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: heldAnnotationsModel},
