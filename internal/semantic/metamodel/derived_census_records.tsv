@@ -1946,7 +1946,7 @@ InstantiationExpression::instantiatedType	examples	1505	1505	0	0	1505	1505	0	0	0
 InterfaceUsage::interfaceDefinition	examples	8	8	0	0	8	8	0	0	0
 InvocationExpression::operand	examples	1486	1459	27	0	1486	0	584	902	0
 ItemUsage::itemDefinition	examples	2018	2018	0	0	2018	2018	0	0	0
-LiteralExpression::isModelLevelEvaluable	examples	2901	2901	0	0	2901	2901	0	0	0
+LiteralExpression::isModelLevelEvaluable	examples	2902	2902	0	0	2902	2902	0	0	0
 LoopActionUsage::bodyAction	examples	2	2	0	0	2	2	0	0	0
 Membership::memberElement	examples	29436	29433	3	0	54197	54197	0	0	0
 Membership::memberElementId	examples	29436	9211	0	20225	54197	54197	0	0	0

@@ -174,7 +174,7 @@
       "pilotImplied": 118301,
       "pilotDuplicates": 427789,
       "pilotFailed": 0,
-      "pilotRecords": "xor-sha256:ba488c38f534e174d98eaf1307e280a8aa9a462bc2572cfb0193c4c149c392b4"
+      "pilotRecords": "xor-sha256:b1ac342169b43413826fc60eb4e3ffe05656e03bf6e01d8c4809b8334b7caab8"
     },
     {
       "name": "probes",
