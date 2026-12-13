@@ -35,12 +35,20 @@ def evaluate(report, rejected):
         raise ValueError("select at least one of approximated, unmapped or skipped")
     if not any(entry["verdict"] in {"mapped", "approximated"} for entry in report["entries"]):
         raise ValueError("report records no mapped or approximated elements; no useful output established")
-    counts = {verdict: 0 for verdict in sorted(VERDICTS)}
+    counts = dict.fromkeys(sorted(VERDICTS), 0)
     for entry in report["entries"]:
         counts[entry["verdict"]] += 1
     failures = [dict(entry) for entry in report["entries"] if entry["verdict"] in rejected]
     return {"accepted": not failures, "rejected": sorted(rejected),
             "counts": counts, "violations": failures}
+
+
+def read_report(name):
+    """Read the report the operator named: one regular file, at the path its links resolve to."""
+    path = Path(name).resolve(strict=True)
+    if not path.is_file():
+        raise ValueError(f"{name} is not a regular file")
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def main(argv=None):
@@ -52,7 +60,7 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
     try:
-        report = json.loads(Path(args.report).read_text(encoding="utf-8"))
+        report = read_report(args.report)
         decision = evaluate(report, args.reject or ["unmapped"])
     except (OSError, ValueError, RecursionError) as error:
         print(f"migration acceptance: {error}", file=sys.stderr)

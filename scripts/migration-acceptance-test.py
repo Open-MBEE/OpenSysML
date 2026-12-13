@@ -5,6 +5,7 @@ import io
 from contextlib import redirect_stderr, redirect_stdout
 import runpy
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -113,6 +114,22 @@ class AcceptanceTest(unittest.TestCase):
                                         capture_output=True, text=True, check=False)
                 self.assertEqual(result.returncode, 2)
                 self.assertNotIn("Traceback", result.stderr)
+
+    def test_only_a_regular_file_is_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "report.json"
+            report.write_text(json.dumps(self.report("mapped")))
+            link = Path(directory) / "link.json"
+            link.symlink_to(report)
+            accepted = subprocess.run([sys.executable, str(SCRIPT), str(link)],
+                                      capture_output=True, text=True, check=False)
+            self.assertEqual(accepted.returncode, 0, accepted.stderr)
+            for name in (directory, os.devnull):
+                with self.subTest(name=name):
+                    result = subprocess.run([sys.executable, str(SCRIPT), name],
+                                            capture_output=True, text=True, check=False, timeout=30)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn("is not a regular file", result.stderr)
 
     def test_each_policy_verdict_and_repeated_flags(self):
         for verdict in ("approximated", "unmapped", "skipped"):

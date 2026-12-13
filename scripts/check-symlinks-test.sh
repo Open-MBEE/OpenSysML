@@ -42,8 +42,9 @@ check() {
 
 # expect <name> <target> <exit code> <text the output must hold>
 expect() {
-	make_repo "$work/$1" "$2"
-	check "$1" "$work/$1" "$3" "$4"
+	local name=$1 target=$2 want=$3 text=$4
+	make_repo "$work/$name" "$target"
+	check "$name" "$work/$name" "$want" "$text"
 }
 
 echo outside >"$work/outside"
