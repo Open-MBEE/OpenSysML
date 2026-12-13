@@ -12,6 +12,7 @@ import (
 // the response lists the values each feature holds within the element budget and reports
 // the budget on a feature reaching every one, rather than listing them.
 func TestGRPCRobustnessLazyRequired(t *testing.T) {
+	t.Parallel()
 	service := mustNewService(t, 10)
 	hash := mustParsedModel(t, service, `package test {
     private import ScalarValues::*;

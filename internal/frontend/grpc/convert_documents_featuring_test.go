@@ -12,6 +12,7 @@ import (
 // A nested feature featured by a type of a document that is loaded but not written, inline or by
 // a standalone `featuring`, is written with that type and its owning type (KerML 8.3.3.3.4).
 func TestConvertDocumentsKeepsANestedFeaturesOwningType(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: []*pb.SourceDocument{

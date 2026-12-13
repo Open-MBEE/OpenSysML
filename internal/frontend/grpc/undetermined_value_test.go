@@ -37,6 +37,7 @@ func evaluateUndetermined(t *testing.T, srv *Service, hash, expression string) *
 // A model-level expression over a feature the model gives no value is answered, not
 // refused: the result crosses as the undetermined arm with its reason and count.
 func TestEvaluate_UnboundFeatureIsSentUndetermined(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, undeterminedModel, "verify-undetermined")
 
@@ -64,6 +65,7 @@ func TestEvaluate_UnboundFeatureIsSentUndetermined(t *testing.T) {
 // An open multiplicity crosses with the bounds the model states, so a client can
 // tell an unfixed count from an unbound scalar.
 func TestEvaluate_OpenCardinalityIsSentUndeterminedWithBounds(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, undeterminedModel, "verify-undetermined-bounds")
 
@@ -84,6 +86,7 @@ func TestEvaluate_OpenCardinalityIsSentUndeterminedWithBounds(t *testing.T) {
 
 // A constant operand that fixes a Boolean form answers even beside an unknown.
 func TestEvaluate_ConstantOperandFoldsBesideUndetermined(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, undeterminedModel, "verify-undetermined-fold")
 
@@ -103,6 +106,7 @@ func TestEvaluate_ConstantOperandFoldsBesideUndetermined(t *testing.T) {
 // The undetermined arm is never the unset one: a materialized feature holding no
 // value and a model-level answer the model leaves open are told apart on the wire.
 func TestValueToProto_UndeterminedIsNotUnset(t *testing.T) {
+	t.Parallel()
 	one := semantics.Bound{Value: 1, Known: true}
 	val := runtime.NewUndeterminedValue("u has no value in the model", semantics.Range{Lower: one, Upper: one})
 	got := protoconv.ValueToProtoIn(nil, val, nil)
@@ -120,6 +124,7 @@ func TestValueToProto_UndeterminedIsNotUnset(t *testing.T) {
 
 // Undetermined is something to read and not to supply, as unset is.
 func TestProtoToValue_RejectsUndetermined(t *testing.T) {
+	t.Parallel()
 	arm := &pb.Value{Kind: &pb.Value_Undetermined{Undetermined: &pb.Undetermined{Reason: "x"}}}
 	if _, err := protoconv.ProtoToValueIn(arm, nil, nil); !errors.Is(err, protoconv.ErrUndeterminedNotAccepted) {
 		t.Errorf("err = %v, want %v", err, protoconv.ErrUndeterminedNotAccepted)
@@ -135,6 +140,7 @@ func TestProtoToValue_RejectsUndetermined(t *testing.T) {
 // The arm is a wire-visible addition, so it is advertised as a capability and
 // withheld as an unsupported null from a client that did not negotiate it.
 func TestCapabilities_IncludeUndeterminedValue(t *testing.T) {
+	t.Parallel()
 	found := false
 	for _, name := range Capabilities() {
 		found = found || name == CapabilityUndeterminedValue

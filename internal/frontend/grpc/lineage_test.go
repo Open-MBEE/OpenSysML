@@ -29,6 +29,7 @@ var lineageSteps = [][]string{
 // steps before it has the diagnostics, and converts to the api-json, that a
 // service seeing the documents for the first time gives them.
 func TestParseSourcesFromALineageEqualsAFreshParse(t *testing.T) {
+	t.Parallel()
 	for _, strict := range []bool{false, true} {
 		incremental := mustNewService(t, 10)
 		for step, named := range lineageSteps {
@@ -76,6 +77,7 @@ func TestParseSourcesFromALineageEqualsAFreshParse(t *testing.T) {
 // answers it: the workspace would index it under the library's tier, which
 // silences what the passes say about a user document declaring a library package.
 func TestParseSourcesFromALineageTreatsALibraryVersionAsAFreshParseDoes(t *testing.T) {
+	t.Parallel()
 	version := func(text string) []*pb.SourceDocument {
 		return []*pb.SourceDocument{{
 			Source: &pb.SourceDocument_Content{Content: "standard library package ScalarValues {\n" + text + "}\n"},
@@ -105,6 +107,7 @@ func TestParseSourcesFromALineageTreatsALibraryVersionAsAFreshParseDoes(t *testi
 // The first parse of a document set builds no workspace: a one-off parse pays
 // for nothing it will not reuse. The second builds one, and later ones reuse it.
 func TestParseSourcesBuildsALineageOnlyForASetParsedAgain(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	parse := func(named ...string) {
@@ -141,6 +144,7 @@ func TestParseSourcesBuildsALineageOnlyForASetParsedAgain(t *testing.T) {
 
 // The service keeps a few lineages at most, dropping the least recently used.
 func TestLineagesAreBounded(t *testing.T) {
+	t.Parallel()
 	ls := newLineages(2)
 	for _, key := range []string{"a", "b", "a", "c"} {
 		ls.get(key, func() *lineage { return &lineage{held: map[string]string{}} })
@@ -158,6 +162,7 @@ func TestLineagesAreBounded(t *testing.T) {
 // Requests for states of one document set that arrive at once each get the
 // model of their own documents: the lineage serves them one at a time.
 func TestParseSourcesFromALineageUnderConcurrentRequests(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 32)
 	defer srv.Close()
 	want := make([]string, len(lineageSteps))
@@ -193,6 +198,7 @@ func TestParseSourcesFromALineageUnderConcurrentRequests(t *testing.T) {
 // A set answered fresh because it held a library version is noted afresh once
 // that document changes, so it is answered from a workspace again.
 func TestALibraryVersionSetRegainsItsLineage(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	parse := func(library, top string) {

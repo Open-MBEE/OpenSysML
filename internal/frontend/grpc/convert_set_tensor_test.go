@@ -75,6 +75,7 @@ func stringValue(s string) *pb.Value { return &pb.Value{Kind: &pb.Value_StringVa
 // runtime's canonical order, and reads back as an equal set whatever order it
 // is sent in.
 func TestSetRoundTrip(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelHash := mustSetTensorModel(t, srv)
 	cached, ok := srv.cache.Get(modelHash)
@@ -169,6 +170,7 @@ func TestSetRoundTrip(t *testing.T) {
 // read as the set holding it once, so a sequence sent under the wrong arm is
 // never silently deduplicated; a malformed element is refused as it is anywhere.
 func TestMalformedSetsAreRejected(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelHash := mustSetTensorModel(t, srv)
 	cached, _ := srv.cache.Get(modelHash)
@@ -210,6 +212,7 @@ func TestMalformedSetsAreRejected(t *testing.T) {
 // they would read back as one repeated, so the null names the set instead. A
 // sequence of the same still crosses member by member, its places kept.
 func TestSetHoldingAMemberWithNoWireFormIsWithheldWhole(t *testing.T) {
+	t.Parallel()
 	metaclass := &symbols.Symbol{Name: "Feature"}
 	unnamed := []runtime.Value{
 		runtime.NewMetaobject(&symbols.Symbol{}, metaclass),
@@ -281,6 +284,7 @@ package G {
 // Two functions that render alike — one calc read against two objects — are
 // two members, sent in one order however the set was written.
 func TestSetOfAlikeFunctionsCrossesInOneOrder(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelHash := mustParse(t, srv, functionSetModel)
 	if eq := mustEvaluate(t, srv, modelHash, "G::ab == G::ba"); !eq.GetBoolValue() {
@@ -311,6 +315,7 @@ func TestSetOfAlikeFunctionsCrossesInOneOrder(t *testing.T) {
 // tensor; a rank-two tensor and a rank-one tensor are not a Vector or a
 // VectorQuantity.
 func TestTensorQuantityRoundTrip(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelHash := mustSetTensorModel(t, srv)
 	cached, _ := srv.cache.Get(modelHash)
@@ -405,6 +410,7 @@ func mustEvaluateTensor(t *testing.T, srv *Service, modelHash, expr string) *run
 // A malformed tensor is refused with a typed error naming what is wrong, never
 // read under another shape or with a unit it did not send.
 func TestMalformedTensorQuantitiesAreRejected(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 4)
 	modelHash := mustSetTensorModel(t, srv)
 	cached, _ := srv.cache.Get(modelHash)
@@ -439,6 +445,7 @@ func TestMalformedTensorQuantitiesAreRejected(t *testing.T) {
 // Sets and tensors cross every surface a value does: a feature value, a
 // sequence element, a calc argument the model reads as the kind it is.
 func TestSetAndTensorCrossEveryValueSurface(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 4)
 	modelHash := mustSetTensorModel(t, srv)
@@ -510,6 +517,7 @@ func TestSetAndTensorCrossEveryValueSurface(t *testing.T) {
 // was always sent — nested values included, and refuses one sent to it rather
 // than reading it as another value.
 func TestSetAndTensorCapabilities(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, want := range []string{CapabilitySetValues, CapabilityTensorValues} {
 		found := false
@@ -593,6 +601,7 @@ func TestSetAndTensorCapabilities(t *testing.T) {
 }
 
 func TestValueCarriesSetAndTensor(t *testing.T) {
+	t.Parallel()
 	one := intValue(1)
 	set := setOf(one)
 	tensor := tensorQuantityValue([]int64{1}, &pb.Quantity{Unit: "m"})

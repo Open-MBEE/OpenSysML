@@ -13,6 +13,7 @@ import (
 // TestElementPropertiesAnswersEveryElementOfTheCorpora loads the pilot corpora and the
 // training examples as one model: every element answers, or its excluded document's error.
 func TestElementPropertiesAnswersEveryElementOfTheCorpora(t *testing.T) {
+	t.Parallel()
 	var documents []*pb.SourceDocument
 	for _, root := range []string{"../../../examples/pilot-corpora", "../../../examples/sysml-v2-training"} {
 		if _, err := os.Stat(root); err != nil {

@@ -71,6 +71,7 @@ package Sched {
 // The schedule field selects the order a run resolves its choice points in,
 // and the choice it reports is the one that policy took; empty is the default.
 func TestScheduleFieldSelectsThePolicyOnEveryRunRPC(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, scheduleModel, "schedule-field")
@@ -136,6 +137,7 @@ func TestScheduleFieldSelectsThePolicyOnEveryRunRPC(t *testing.T) {
 
 // The same seed orders the same run the same way, request after request.
 func TestSeededScheduleIsReproducibleOverTheWire(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, scheduleModel, "schedule-seed")
@@ -166,6 +168,7 @@ func TestSeededScheduleIsReproducibleOverTheWire(t *testing.T) {
 // A spelling that names no policy is INVALID_ARGUMENT before anything runs,
 // on every RPC carrying the field, whether or not the model exists.
 func TestAnUnknownScheduleIsInvalidArgument(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, scheduleModel, "schedule-invalid")
@@ -203,6 +206,7 @@ func TestAnUnknownScheduleIsInvalidArgument(t *testing.T) {
 // A replay names a file of the caller's, which no request carries: the spelling
 // is INVALID_ARGUMENT without the service reading any file of its own.
 func TestAReplayScheduleIsInvalidArgument(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, scheduleModel, "schedule-replay")
@@ -226,6 +230,7 @@ func TestAReplayScheduleIsInvalidArgument(t *testing.T) {
 // needs, so a malformed spelling is INVALID_ARGUMENT on a service that withholds
 // verification too; a valid one there is still refused for verification.
 func TestAnUnknownScheduleIsInvalidArgumentWithoutVerification(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewServiceWithout(t, CapabilityVerification)
 	_, err := srv.RunAnalysis(ctx, &pb.RunAnalysisRequest{ModelHash: "missing", SymbolId: "Sched::forked", Schedule: "seed:abc"})

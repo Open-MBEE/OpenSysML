@@ -10,6 +10,7 @@ import (
 // An edit of a model holding a document's prose body is validated with the body
 // read, so adding a member or renaming one the body links is not refused.
 func TestApplyEditsKeepsADocumentProseBodyReadable(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, `package Demo {
 	private import DocumentQueries::*;

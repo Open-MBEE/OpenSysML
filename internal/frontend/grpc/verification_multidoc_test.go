@@ -78,6 +78,7 @@ func mustParseTwoDocuments(t *testing.T, srv *Service) string {
 // a requirement's verification cases are reported when the cases are written in
 // a document other than the requirement's, each case answering once.
 func TestVerifyRequirementFindsCasesInAnotherDocument(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	hash := mustParseTwoDocuments(t, srv)
@@ -104,6 +105,7 @@ func TestVerifyRequirementFindsCasesInAnotherDocument(t *testing.T) {
 // verdict of a satisfaction assertion, for the named assertion and for the whole
 // model.
 func TestVerifySatisfactionFindsCasesInAnotherDocument(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	hash := mustParseTwoDocuments(t, srv)

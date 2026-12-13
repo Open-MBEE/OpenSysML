@@ -15,6 +15,7 @@ import (
 // A build made without the SysML v1 migration neither reports the migrate
 // capability nor serves the call: it is refused as unimplemented, by name.
 func TestMigrateIsRefusedWithoutTheMigration(t *testing.T) {
+	t.Parallel()
 	if slices.Contains(Capabilities(), CapabilityMigrate) {
 		t.Errorf("Capabilities() reports %q in a build without the migration", CapabilityMigrate)
 	}

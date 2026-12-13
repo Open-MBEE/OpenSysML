@@ -11,6 +11,7 @@ import (
 // A parameter an action's notation states reads the same by qualified name as by id, before and after its
 // owner is read; one the element form holds no element for is not found rather than answered empty.
 func TestElementPropertiesReadANodeParameterByNameAsById(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     private import ScalarValues::*;
     attribute def Sig { attribute v : Integer; }
@@ -67,6 +68,7 @@ func TestElementPropertiesReadANodeParameterByNameAsById(t *testing.T) {
 // A parameter the element form holds no element for, a terminate's, reads by name as the feature of its action's
 // kind it redefines; a bare terminate states none and inherits it. One the form holds reads as itself.
 func TestElementPropertiesReadAnUnwrittenNodeParameterAsTheOneItRedefines(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     private import ScalarValues::*;
     action def Base {
@@ -111,6 +113,7 @@ func TestElementPropertiesReadAnUnwrittenNodeParameterAsTheOneItRedefines(t *tes
 
 // The variable a `for` loop declares is a parameter the loop owns (SysML 8.3.17.10), read under the loop's name.
 func TestElementPropertiesReadAForLoopVariableByName(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     action def Base {
         attribute count = 0;
@@ -140,6 +143,7 @@ func TestElementPropertiesReadAForLoopVariableByName(t *testing.T) {
 
 // A parameter in a document the model excludes answers that document's error, whether or not the form holds it.
 func TestElementPropertiesReadANodeParameterOfAnExcludedDocument(t *testing.T) {
+	t.Parallel()
 	r := parseDocumentsForElementProperties(t, &pb.SourceDocument{Name: "c.sysml", Source: &pb.SourceDocument_Content{
 		Content: "package C { action def D { attribute n = 0; action w while n < 1 { } } part def Broken { ; }",
 	}})
@@ -152,6 +156,7 @@ func TestElementPropertiesReadANodeParameterOfAnExcludedDocument(t *testing.T) {
 
 // A loop's variable reads by the name its id read answers: quoted, by its short name, and through an inheriting definition.
 func TestElementPropertiesReadALoopVariableByEveryNameItAnswers(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     action def Base {
         action quoted for 'my var' in (1, 2) { }
@@ -203,6 +208,7 @@ func TestElementPropertiesReadALoopVariableByEveryNameItAnswers(t *testing.T) {
 
 // A loop reached through a type whose quoted name differs from another type's only by its quoting is that type's loop.
 func TestElementPropertiesReadALoopVariableThroughAQuotedAncestor(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     action def Spaced { action 'a::b' for v in (1, 2) { } }
     action def Bare { action 'a::b' for v in (1, 2) { } }

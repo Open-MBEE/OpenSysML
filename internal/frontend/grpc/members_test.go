@@ -40,6 +40,7 @@ func memberIDs(members []*pb.MemberInfo) string {
 // its type declares as inherited from it, its private member left out, while
 // child_ids stays the owned members, and the library members are counted.
 func TestMembersAreReportedWithProvenance(t *testing.T) {
+	t.Parallel()
 	get := parseForFacts(t, memberModel)
 	controller := get("Demo::system::controller")
 	if len(controller.ChildIds) != 0 {
@@ -78,6 +79,7 @@ func TestMembersAreReportedWithProvenance(t *testing.T) {
 // TestLibraryMembersListedOnRequest verifies include_library_members lists
 // what is otherwise counted, each marked library with its provenance.
 func TestLibraryMembersListedOnRequest(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: memberModel},
@@ -117,6 +119,7 @@ func TestLibraryMembersListedOnRequest(t *testing.T) {
 // reports neither the members nor the count, so a client cannot mistake the
 // absence for an element without members.
 func TestMembersWithheldWithoutCapability(t *testing.T) {
+	t.Parallel()
 	srv, err := NewServiceWithUnavailableCapabilitiesForTesting(10, "test", []string{CapabilitySymbolMembers})
 	if err != nil {
 		t.Fatal(err)
@@ -141,6 +144,7 @@ func TestMembersWithheldWithoutCapability(t *testing.T) {
 // TestResolveNameIgnoredWithoutCapability verifies a build without symbol_name_resolution reads
 // symbol_id as a reported id, as a service predating resolve_name does, and does not advertise it.
 func TestResolveNameIgnoredWithoutCapability(t *testing.T) {
+	t.Parallel()
 	const model = `package Vis { package Lib { part def Pump; alias PumpAlias for Pump; } }`
 	for _, tc := range []struct {
 		srv  *Service
@@ -170,6 +174,7 @@ func TestResolveNameIgnoredWithoutCapability(t *testing.T) {
 // TestResolveNameAnswersGeneratedIDs verifies resolve_name still reads the ids no name spells:
 // a positional id and an unnamed connector end's element id, as a client following child_ids sends.
 func TestResolveNameAnswersGeneratedIDs(t *testing.T) {
+	t.Parallel()
 	const model = `package Gen { part def V { part q; part r; connection c connect q to r; bind q = r; } }`
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{

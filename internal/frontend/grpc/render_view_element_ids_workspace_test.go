@@ -18,12 +18,13 @@ import (
 // element id the service's rendering of the same view carries: one id per element on every surface
 // that links the converter.
 func TestWorkspaceRenderingsCarryTheServiceElementIDs(t *testing.T) {
+	t.Parallel()
 	paths, err := filepath.Glob(filepath.Join("..", "..", "ir", "view", "testdata", "*.sysml"))
 	if err != nil || len(paths) == 0 {
 		t.Fatalf("no view fixtures: %v", err)
 	}
 	srv := mustNewService(t, 4)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	var checked int
 	for _, path := range paths {
 		content, err := os.ReadFile(path)

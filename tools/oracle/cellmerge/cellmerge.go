@@ -4,6 +4,7 @@ package cellmerge
 
 import (
 	"bytes"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -12,12 +13,46 @@ import (
 	"strings"
 )
 
-// line is one line of a baseline: its text with every count replaced by a placeholder, the
-// counts themselves, and the key that addresses it in the other versions.
+// line is one line of a baseline: its text with every cell replaced by a placeholder, the
+// cells themselves, and the key that addresses it in the other versions.
 type line struct {
 	key    string
 	parts  []string
-	counts []int
+	counts []cell
+}
+
+// SumScheme opens a digest that merges: the XOR of one SHA-256 per record, in hex, so the digest
+// of the records two sides wrote apart is base ^ ours ^ theirs.
+const SumScheme = "xor-sha256:"
+
+// sumDigits is the length of a sum as written.
+const sumDigits = 64
+
+// cell is a value a merge combines: a count, or the sum that follows a SumScheme.
+type cell struct {
+	count int
+	sum   []byte
+}
+
+func (c cell) equal(other cell) bool { return c.count == other.count && bytes.Equal(c.sum, other.sum) }
+
+func (c cell) String() string {
+	if c.sum != nil {
+		return hex.EncodeToString(c.sum)
+	}
+	return strconv.Itoa(c.count)
+}
+
+// moved is the cell both sides moved from base, each its own way: the sum of the movements.
+func moved(base, ours, theirs cell) cell {
+	if ours.sum == nil {
+		return cell{count: ours.count + theirs.count - base.count}
+	}
+	sum := make([]byte, len(ours.sum))
+	for i := range sum {
+		sum[i] = base.sum[i] ^ ours.sum[i] ^ theirs.sum[i]
+	}
+	return cell{sum: sum}
 }
 
 // Conflict is a movement the cells cannot merge; the caller falls back to re-recording.
@@ -62,7 +97,7 @@ func Merge(base, ours, theirs []byte) (*Result, error) {
 	}
 	ourKept, theirKept := inPlace(o, at), inPlace(t, at)
 	// A line one side moved takes the other side's movement of its counts to where it went.
-	moved := func(side []line, kept, otherKept map[string]bool, other map[string]line) {
+	carry := func(side []line, kept, otherKept map[string]bool, other map[string]line) {
 		for j, l := range side {
 			i, known := at[l.key]
 			yours, has := other[l.key]
@@ -76,8 +111,8 @@ func Merge(base, ours, theirs []byte) (*Result, error) {
 			}
 		}
 	}
-	moved(o, ourKept, theirKept, inTheirs)
-	moved(t, theirKept, ourKept, inOurs)
+	carry(o, ourKept, theirKept, inTheirs)
+	carry(t, theirKept, ourKept, inOurs)
 	ourEdits, theirEdits := editsOf(o, b, at, ourKept), editsOf(t, b, at, theirKept)
 	ourPlaces, theirPlaces := ourEdits.places(), theirEdits.places()
 	ourEdits.follow(theirPlaces)
@@ -705,33 +740,25 @@ func changedAmongPlacedObjects(base, ours, theirs []line) error {
 	return nil
 }
 
-// mergeCounts merges one line's counts and reports whether any took the sum of two movements.
-func mergeCounts(base, ours, theirs []int) ([]int, bool) {
-	merged, summed := make([]int, len(ours)), false
+// mergeCounts merges one line's cells and reports whether a count took the sum of two movements;
+// a digest that did is the digest of both sides' records, as it is made to be.
+func mergeCounts(base, ours, theirs []cell) ([]cell, bool) {
+	merged, summed := make([]cell, len(ours)), false
 	for i := range ours {
 		switch {
-		case ours[i] == base[i]:
+		case ours[i].equal(base[i]):
 			merged[i] = theirs[i]
-		case theirs[i] == base[i], ours[i] == theirs[i]:
+		case theirs[i].equal(base[i]), ours[i].equal(theirs[i]):
 			merged[i] = ours[i]
 		default:
-			merged[i], summed = ours[i]+theirs[i]-base[i], true
+			merged[i] = moved(base[i], ours[i], theirs[i])
+			summed = summed || merged[i].sum == nil
 		}
 	}
 	return merged, summed
 }
 
-func equal(a, b []int) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
+func equal(a, b []cell) bool { return slices.EqualFunc(a, b, cell.equal) }
 
 func index(lines []line) map[string]line {
 	byKey := make(map[string]line, len(lines))
@@ -747,7 +774,7 @@ func (l line) text() string {
 	for i, part := range l.parts {
 		b.WriteString(part)
 		if i < len(l.counts) {
-			b.WriteString(strconv.Itoa(l.counts[i]))
+			b.WriteString(l.counts[i].String())
 		}
 	}
 	return b.String()
@@ -815,7 +842,8 @@ func named(opener string, rest []string) string {
 		}
 		member := strings.TrimSuffix(strings.TrimSpace(raw), ",")
 		if indent(raw) == indent(rest[0]) && strings.HasSuffix(member, "\"") && strings.Contains(member, "\": \"") {
-			name += "\x03" + member
+			// A sum is a cell of the object, not its name: the sides move it and the object stays.
+			name += "\x03" + withoutSums(member)
 		}
 	}
 	return name
@@ -843,12 +871,51 @@ func closes(raw string) bool {
 	return false
 }
 
-// split separates a line's counts from its text: a count is a run of digits between the line's
+// sumAt reads the sum that follows a SumScheme at i, which ends where its digits do.
+func sumAt(raw string, i int) ([]byte, bool) {
+	from := i + len(SumScheme)
+	if !strings.HasPrefix(raw[i:], SumScheme) || len(raw) < from+sumDigits {
+		return nil, false
+	}
+	digits := raw[from : from+sumDigits]
+	sum, err := hex.DecodeString(digits)
+	if err != nil || digits != strings.ToLower(digits) {
+		return nil, false
+	}
+	if end := from + sumDigits; end < len(raw) && strings.ContainsRune("0123456789abcdefABCDEF", rune(raw[end])) {
+		return nil, false
+	}
+	return sum, true
+}
+
+// withoutSums is the text with every sum taken out of it, its scheme left standing.
+func withoutSums(text string) string {
+	var b strings.Builder
+	for i := 0; i < len(text); i++ {
+		if _, ok := sumAt(text, i); ok {
+			b.WriteString(SumScheme)
+			i += len(SumScheme) + sumDigits - 1
+			continue
+		}
+		b.WriteByte(text[i])
+	}
+	return b.String()
+}
+
+// split separates a line's cells from its text: a count is a run of digits between the line's
 // start or a blank and its end, a blank or a comma, so a digit inside a name or a digest is text.
 func split(raw string) line {
 	var l line
 	start := 0
 	for i := 0; i < len(raw); {
+		if sum, ok := sumAt(raw, i); ok {
+			i += len(SumScheme)
+			l.parts = append(l.parts, raw[start:i])
+			l.counts = append(l.counts, cell{sum: sum})
+			i += sumDigits
+			start = i
+			continue
+		}
 		if raw[i] < '0' || raw[i] > '9' {
 			i++
 			continue
@@ -861,7 +928,7 @@ func split(raw string) line {
 		after := end == len(raw) || raw[end] == ' ' || raw[end] == '\t' || raw[end] == ','
 		if count, err := strconv.Atoi(raw[i:end]); before && after && err == nil && (end-i == 1 || raw[i] != '0') {
 			l.parts = append(l.parts, raw[start:i])
-			l.counts = append(l.counts, count)
+			l.counts = append(l.counts, cell{count: count})
 			start = end
 		}
 		i = end

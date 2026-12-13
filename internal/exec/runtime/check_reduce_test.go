@@ -87,6 +87,7 @@ func finalOutcomes(report *CheckReport) []string {
 // Soundness: the reduced search reaches exactly the final states of the full one
 // on every clause of the dependence relation, and every final is witnessed.
 func TestCheckReductionIsSound(t *testing.T) {
+	t.Parallel()
 	for _, c := range reductionCorpus {
 		t.Run(c.file, func(t *testing.T) {
 			m := reductionModel(t, c.file, c.library)
@@ -120,6 +121,7 @@ func TestCheckReductionIsSound(t *testing.T) {
 // Effectiveness: the state and move counts of the reduced search over the
 // corpus are pinned as a ratchet; every movement is adjudicated.
 func TestCheckReductionRatchet(t *testing.T) {
+	t.Parallel()
 	got := make(map[string]string, len(reductionCorpus))
 	for _, c := range reductionCorpus {
 		m := reductionModel(t, c.file, c.library)

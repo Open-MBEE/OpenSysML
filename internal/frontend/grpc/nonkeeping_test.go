@@ -35,6 +35,7 @@ func parseSourcesWithKeep(t *testing.T, srv *Service, keep *bool, base string,
 // A derived union read twice, with the other project between the reads, keeps the
 // open model cached; a kept union proves the fixture can evict one of the three.
 func TestParseSourcesKeepFalseLeavesTheOpenModelCached(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 3)
 	defer srv.Close()
 	ctx := context.Background()
@@ -94,6 +95,7 @@ func TestParseSourcesKeepFalseLeavesTheOpenModelCached(t *testing.T) {
 // A transient parse resolves its base without refreshing that base's place in
 // the LRU: the next kept parse still evicts the base, not a newer model.
 func TestParseSourcesKeepFalseDoesNotPromoteTheBase(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 3)
 	defer srv.Close()
 	keepFalse, keepTrue := false, true
@@ -125,6 +127,7 @@ func TestParseSourcesKeepFalseDoesNotPromoteTheBase(t *testing.T) {
 // A transient parse answers the same hash, roots, diagnostics and affected set
 // as a kept parse; only its cache effect differs.
 func TestParseSourcesKeepFalseAnswersWhatAKeptParseAnswers(t *testing.T) {
+	t.Parallel()
 	kept := mustNewService(t, 10)
 	defer kept.Close()
 	transient := mustNewService(t, 10)
@@ -146,6 +149,7 @@ func TestParseSourcesKeepFalseAnswersWhatAKeptParseAnswers(t *testing.T) {
 // A transient parse stopped at any cancellation point leaves nothing cached,
 // even when the stop was during analysis.
 func TestParseSourcesKeepFalseCancelledParseKeepsNothing(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 3)
 	defer srv.Close()
 	keepFalse := false
@@ -167,6 +171,7 @@ func TestParseSourcesKeepFalseCancelledParseKeepsNothing(t *testing.T) {
 // A service without the capability refuses a stated field, so a transient caller
 // is never silently given a kept model; an ordinary parse still works.
 func TestParseSourcesKeepNeedsTheCapability(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewServiceWithout(t, CapabilityParseSourcesKeep)
 	defer srv.Close()

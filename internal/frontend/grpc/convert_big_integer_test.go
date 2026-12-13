@@ -37,6 +37,7 @@ func bigConst(t *testing.T, digits string) runtime.Value {
 // An Integer that fits int64 keeps the int_value arm; one beyond it crosses as
 // its decimal in big_int_value, and both read back as the Integer sent.
 func TestBigIntegerValueRoundTripsOverTheWire(t *testing.T) {
+	t.Parallel()
 	idx := symbols.NewIndex()
 	for _, tc := range []struct {
 		name  string
@@ -80,6 +81,7 @@ func TestBigIntegerValueRoundTripsOverTheWire(t *testing.T) {
 // A quantity whose Integer magnitude is beyond int64 crosses in
 // big_int_magnitude and keeps its unit.
 func TestBigIntegerQuantityMagnitudeCrossesAsDecimal(t *testing.T) {
+	t.Parallel()
 	sent := protoconv.QuantityToProto(&runtime.Quantity{Num: bigConst(t, "-1180591620717411303424").Const}, nil)
 	if got := sent.GetBigIntMagnitude(); got != "-1180591620717411303424" {
 		t.Fatalf("big_int_magnitude = %q (magnitude %T)", got, sent.GetMagnitude())
@@ -93,6 +95,7 @@ func TestBigIntegerQuantityMagnitudeCrossesAsDecimal(t *testing.T) {
 // big_int_value carries decimal digits with an optional sign and nothing else;
 // a spelling that fits int64 reads as the int64 Integer it equals.
 func TestBigIntegerValueReadsOnlyDecimal(t *testing.T) {
+	t.Parallel()
 	idx := symbols.NewIndex()
 	for _, text := range []string{"", "-", "0x10", "1e30", "12 34", "+-1", "١٢"} {
 		_, err := protoconv.ProtoToValueIn(&pb.Value{Kind: &pb.Value_BigIntValue{BigIntValue: text}}, idx, nil)
@@ -111,6 +114,7 @@ func TestBigIntegerValueReadsOnlyDecimal(t *testing.T) {
 
 // A calc invoked over gRPC takes and returns Integers beyond int64 exactly.
 func TestEvaluateCalcTakesAndReturnsBigIntegers(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, bigIntegerWireModel)
 	for _, tc := range []struct {
@@ -161,6 +165,7 @@ package W {
 // a sequence and as a quantity magnitude included — and refuses one sent to it
 // rather than reading it as null. An Integer within int64 is unaffected.
 func TestBigIntCapability(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	found := false
 	for _, capability := range Capabilities() {
@@ -216,7 +221,7 @@ func TestBigIntCapability(t *testing.T) {
 	}
 
 	available := mustNewService(t, 10)
-	t.Cleanup(available.Close)
+	closeAtEnd(t, available)
 	availableHash := mustParse(t, available, bigIntegerCapabilityModel)
 	if got := mustEvaluate(t, available, availableHash, "W::wide"); got.GetBigIntValue() != "1180591620717411303424" {
 		t.Errorf("W::wide = %v, want big_int_value 1180591620717411303424", got)

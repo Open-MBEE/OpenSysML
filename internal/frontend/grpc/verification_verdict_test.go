@@ -87,6 +87,7 @@ func wantVerdicts(t *testing.T, surface string, got []*pb.VerificationVerdict, w
 // verdict is unchanged and the verdict of each verifying case's body is
 // reported beside it.
 func TestVerifyRequirementReportsTheBodyVerdicts(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verificationVerdictModel, "verification-verdicts")
 
@@ -117,6 +118,7 @@ func TestVerifyRequirementReportsTheBodyVerdicts(t *testing.T) {
 // TestVerifySatisfactionReportsTheBodyVerdicts verifies the same beside the
 // verdict of each satisfaction assertion.
 func TestVerifySatisfactionReportsTheBodyVerdicts(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verificationVerdictModel, "verification-verdicts-satisfy")
 
@@ -186,6 +188,7 @@ const twoRequirementModel = `package Demo {
 // a client keeps them apart rather than reading one requirement's cases as
 // another's.
 func TestVerifySatisfactionAssociatesBodyVerdictsWithTheirRequirement(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, twoRequirementModel, "verification-verdicts-two")
 
@@ -251,6 +254,7 @@ const declaredSatisfactionModel = `package Demo {
 // satisfaction declaring its own requirement is associated with it too, so the
 // cases verifying that requirement are reported and named for it.
 func TestVerifySatisfactionOfADeclaredRequirementReportsItsBodyVerdicts(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, declaredSatisfactionModel, "verification-verdicts-declared")
 
@@ -283,6 +287,7 @@ func TestVerifySatisfactionOfADeclaredRequirementReportsItsBodyVerdicts(t *testi
 // by the run RPC rather than refused, reporting its body verdict and the verdict
 // of each subcase it performs.
 func TestRunAnalysisRunsAVerificationCase(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verificationVerdictModel, "verification-verdicts-run")
 
@@ -307,6 +312,7 @@ func TestRunAnalysisRunsAVerificationCase(t *testing.T) {
 // body that cannot run is the case's error verdict carrying the message, not a
 // failure of the call.
 func TestRunAnalysisOfAVerificationCaseWithoutASubjectIsAnErrorVerdict(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verificationVerdictModel, "verification-verdicts-error")
 
@@ -328,6 +334,7 @@ func TestRunAnalysisOfAVerificationCaseWithoutASubjectIsAnErrorVerdict(t *testin
 // TestCapabilitiesAdvertiseVerificationVerdicts verifies a client can ask
 // whether the service reports body verdicts before reading the field.
 func TestCapabilitiesAdvertiseVerificationVerdicts(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	resp, err := srv.GetServerInfo(context.Background(), &pb.ServerInfoRequest{})
 	if err != nil {
@@ -345,6 +352,7 @@ func TestCapabilitiesAdvertiseVerificationVerdicts(t *testing.T) {
 // run's outputs and objective verdicts but no body verdict, refuses a
 // verification case rather than running it as an analysis case.
 func TestRunSweepRefusesAVerificationCase(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verificationVerdictModel, "verification-verdicts-sweep")
 
@@ -393,6 +401,7 @@ const objectiveSubjectModel = `package Demo {
 // verification's subject, agreeing with the body's verdict, and that
 // VerifyRequirement reports those body verdicts beside the requirement's own.
 func TestRunAnalysisDecidesAVerificationObjectiveAgainstTheCaseSubject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, objectiveSubjectModel, "verification-objective-subject")
 

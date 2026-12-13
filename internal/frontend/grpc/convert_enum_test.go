@@ -33,6 +33,7 @@ func enumWireIndex(t *testing.T, fqn string) (*symbols.Index, *symbols.Symbol) {
 // TestEnumLiteralToProto verifies a literal travels as the declaration it is,
 // not as an unsupported null.
 func TestEnumLiteralToProto(t *testing.T) {
+	t.Parallel()
 	idx, red := enumWireIndex(t, "D::Color::red")
 
 	pv := protoconv.ValueToProto(runtime.NewEnumLiteral(red), idx)
@@ -54,6 +55,7 @@ func TestEnumLiteralToProto(t *testing.T) {
 // TestEnumLiteralRoundTrip verifies the wire form resolves back to the same
 // literal, which is what makes two round-tripped values equal.
 func TestEnumLiteralRoundTrip(t *testing.T) {
+	t.Parallel()
 	idx, red := enumWireIndex(t, "D::Color::red")
 	original := runtime.NewEnumLiteral(red)
 
@@ -73,6 +75,7 @@ func TestEnumLiteralRoundTrip(t *testing.T) {
 // TestEnumLiteralRoundTripInSequence verifies a literal inside a sequence keeps
 // its identity, and that distinct literals stay distinct.
 func TestEnumLiteralRoundTripInSequence(t *testing.T) {
+	t.Parallel()
 	idx, red := enumWireIndex(t, "D::Color::red")
 	green := idx.LookupQualified("D::Color::green")
 	if len(green) == 0 {
@@ -99,6 +102,7 @@ func TestEnumLiteralRoundTripInSequence(t *testing.T) {
 // TestEnumLiteralUnresolvedIsAnError verifies a literal the model does not
 // declare is reported rather than becoming a null or a made-up identity.
 func TestEnumLiteralUnresolvedIsAnError(t *testing.T) {
+	t.Parallel()
 	idx, _ := enumWireIndex(t, "D::Color::red")
 
 	cases := map[string]*pb.EnumLiteral{
@@ -124,6 +128,7 @@ func TestEnumLiteralUnresolvedIsAnError(t *testing.T) {
 // TestInstantiate_EnumTypedFeatureValueCarriesLiteral verifies an enum-typed default
 // reaches a client as the literal it is rather than as an unsupported null.
 func TestInstantiate_EnumTypedFeatureValueCarriesLiteral(t *testing.T) {
+	t.Parallel()
 	content := `
 package D {
   enum def Color { red; green; blue; }
@@ -152,6 +157,7 @@ package D {
 // TestEnumValuesCapabilityReported verifies the enum-literal wire form is
 // advertised, so a client can require it.
 func TestEnumValuesCapabilityReported(t *testing.T) {
+	t.Parallel()
 	for _, c := range Capabilities() {
 		if c == CapabilityEnumValues {
 			return
@@ -163,6 +169,7 @@ func TestEnumValuesCapabilityReported(t *testing.T) {
 // TestEnumLiteralWithoutDeclarationIsUnsupported verifies a value whose literal
 // is missing is reported unsupported rather than sent as an empty identity.
 func TestEnumLiteralWithoutDeclarationIsUnsupported(t *testing.T) {
+	t.Parallel()
 	idx, _ := enumWireIndex(t, "D::Color::red")
 
 	pv := protoconv.ValueToProto(runtime.Value{Kind: runtime.ValEnumLiteral}, idx)

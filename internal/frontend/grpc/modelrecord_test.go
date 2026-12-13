@@ -29,7 +29,7 @@ func recordingService(t *testing.T, cache *libs.Cache) *Service {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	return srv
 }
 
@@ -94,6 +94,7 @@ func requireSameAnswers(t *testing.T, label string, got, want modelAnswers) {
 // A service that finds the record another wrote answers as one that analyzed the
 // model itself, in both conformance modes, and so does the one that wrote it.
 func TestParseSourcesFromARecordEqualsAFreshParse(t *testing.T) {
+	t.Parallel()
 	for _, strict := range []bool{false, true} {
 		for i, named := range recordedModels {
 			request := &pb.ParseSourcesRequest{Documents: inlineDocuments(named...), StrictConformance: strict}
@@ -152,6 +153,7 @@ func reportsPlanted(resp *pb.ParseSourcesResponse) bool {
 
 // A model with a record is not analyzed: what the record holds is what is answered.
 func TestParseSourcesReadsTheRecordInsteadOfAnalyzing(t *testing.T) {
+	t.Parallel()
 	cache, _ := recordCacheIn(t)
 	srv := recordingService(t, cache)
 	request := &pb.ParseSourcesRequest{Documents: inlineDocuments("lib.sysml", sourcesLibrary, "top.sysml", sourcesTop)}
@@ -168,6 +170,7 @@ func TestParseSourcesReadsTheRecordInsteadOfAnalyzing(t *testing.T) {
 // A record answers only the model it was filed under: another conformance mode,
 // another content, another name or another order of the documents is analyzed.
 func TestARecordAnswersOnlyItsOwnModel(t *testing.T) {
+	t.Parallel()
 	cache, _ := recordCacheIn(t)
 	srv := recordingService(t, cache)
 	recorded := &pb.ParseSourcesRequest{Documents: inlineDocuments("lib.sysml", sourcesLibrary, "top.sysml", sourcesTop)}
@@ -196,6 +199,7 @@ func TestARecordAnswersOnlyItsOwnModel(t *testing.T) {
 // The model hash does not tell a file read as KerML from an inline document of its
 // name and content read as SysML, so the record tells them apart.
 func TestARecordIsOfTheLanguageEachDocumentWasReadAs(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "lib.kerml")
 	content := "package Lib {\n\tpart def Engine;\n}\n"
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
@@ -220,6 +224,7 @@ func TestARecordIsOfTheLanguageEachDocumentWasReadAs(t *testing.T) {
 // A record that is missing, unreadable, or not of the model's documents is a
 // miss: the model is analyzed, answers as a fresh parse, and is recorded again.
 func TestAMissingOrCorruptRecordFallsBackToAnalysis(t *testing.T) {
+	t.Parallel()
 	request := &pb.ParseSourcesRequest{Documents: inlineDocuments(recordedModels[2]...)}
 	want := answersOf(t, mustNewService(t, 10), request)
 	damage := map[string]func(t *testing.T, srv *Service, file string){
@@ -268,6 +273,7 @@ func TestAMissingOrCorruptRecordFallsBackToAnalysis(t *testing.T) {
 // A model that does not parse clean is not analyzed, so it has no record; and
 // a service without a cache writes none.
 func TestNoRecordWithoutAnAnalysisOrACache(t *testing.T) {
+	t.Parallel()
 	cache, dir := recordCacheIn(t)
 	broken := &pb.ParseSourcesRequest{Documents: inlineDocuments("lib.sysml", "package Lib {\n\tpart def Engine {\n", "top.sysml", sourcesTop)}
 	requireSameAnswers(t, "unparsed", answersOf(t, recordingService(t, cache), broken), answersOf(t, mustNewService(t, 10), broken))

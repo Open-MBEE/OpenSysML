@@ -92,7 +92,7 @@ func TestStateGraphPreservesAttributeValueOperators(t *testing.T) {
 	if root["bound"] != true || root["initial"] || root["fallback"] {
 		t.Errorf("state machine attribute bindings = %v", root)
 	}
-	for state, attrs := range graph.StateAttributes {
+	for state, attrs := range attributesByState(graph) {
 		if state.Name != "active" {
 			continue
 		}

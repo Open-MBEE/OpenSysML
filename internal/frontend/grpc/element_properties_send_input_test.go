@@ -34,6 +34,7 @@ func answeredElements(t *testing.T, r *elementPropertiesReader, id, property str
 // Type::input is every in or inout feature of the type (KerML 8.3.3.1.10): a send action's payload and
 // sender parameters, then the receiver it inherits, not the argument expressions valuing them.
 func TestGetElementPropertiesListsASendActionsInputParameters(t *testing.T) {
+	t.Parallel()
 	// Sig declares no feature for the argument, which the reader answers over all the same.
 	r := parseForElementPropertiesWithErrors(t, `package P {
 		attribute def Sig;

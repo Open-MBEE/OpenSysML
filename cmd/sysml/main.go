@@ -151,6 +151,7 @@ var (
 	importView               string
 	dryRun                   bool
 	importStructure          bool
+	drawioLibrary            bool
 	graphsSubject            string
 	renderAllDir             string
 	renderForm               string
@@ -452,6 +453,12 @@ func runCLI() int {
 	// Handle version flag
 	if showVersion {
 		fmt.Print(build().Report("sysml"))
+		return 0
+	}
+
+	// The shape library is the build's too: the kinds its import declares, drawn as its export draws them.
+	if drawioLibrary {
+		fmt.Print(view.DrawioLibrary())
 		return 0
 	}
 

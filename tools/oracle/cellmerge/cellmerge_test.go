@@ -688,3 +688,51 @@ func TestACountMovedInAListElementBehindOneTheOtherSideAddedStaysInItsElement(t 
 		}
 	})
 }
+
+// sum is a digest of SumScheme whose every byte is b.
+func sum(b byte) string { return SumScheme + strings.Repeat(fmt.Sprintf("%02x", b), 32) }
+
+// sumRoots is a baseline's roots, each stating a count and the digest of its records.
+func sumRoots(elements int, first, second string) string {
+	return fmt.Sprintf("{\n  \"roots\": [\n    {\n      \"name\": \"training\",\n      \"pilotElements\": %d,\n      \"pilotRecords\": \"%s\"\n    },\n    {\n      \"name\": \"testdata\",\n      \"pilotElements\": 7,\n      \"pilotRecords\": \"%s\"\n    }\n  ]\n}\n", elements, first, second)
+}
+
+// A digest of SumScheme both sides rewrote is the XOR of the three, under the object that states
+// it; one a single side rewrote is that side's, and a count beside it merges as counts do.
+func TestASumBothSidesRewroteIsTheSumOfTheirRecords(t *testing.T) {
+	base := sumRoots(3, sum(0x0f), sum(0x11))
+	result := merge(t, base, sumRoots(5, sum(0x3c), sum(0x11)), sumRoots(3, sum(0x55), sum(0x22)))
+	if want := sumRoots(5, sum(0x0f^0x3c^0x55), sum(0x22)); string(result.Content) != want {
+		t.Fatalf("got %s, want %s", result.Content, want)
+	}
+	if len(result.Summed) != 0 {
+		t.Errorf("a merged digest is reported as a summed count: %v", result.Summed)
+	}
+	alike := merge(t, base, sumRoots(3, sum(0x3c), sum(0x11)), sumRoots(3, sum(0x3c), sum(0x11)))
+	if want := sumRoots(3, sum(0x3c), sum(0x11)); string(alike.Content) != want {
+		t.Errorf("both sides stating one digest: got %s, want %s", alike.Content, want)
+	}
+}
+
+// Only a whole lower-case digest of SumScheme is a sum: any other digest both sides rewrote, one
+// of another scheme or length among them, conflicts as text does.
+func TestADigestOfAnotherSchemeBothSidesRewroteConflicts(t *testing.T) {
+	former := func(b byte) string { return "sha256:" + strings.Repeat(fmt.Sprintf("%02x", b), 32) }
+	for name, digests := range map[string][3]string{
+		"another scheme":   {former(1), former(2), former(3)},
+		"a restated side":  {former(1), sum(2), former(3)},
+		"both restated":    {former(1), sum(2), sum(3)},
+		"too short":        {sum(1)[:70], sum(2)[:70], sum(3)[:70]},
+		"too long":         {sum(1) + "0", sum(2) + "0", sum(3) + "0"},
+		"upper case":       {strings.ToUpper(sum(0xa1)), strings.ToUpper(sum(0xa2)), strings.ToUpper(sum(0xa3))},
+		"a digit not hex":  {sum(1)[:74] + "g", sum(2)[:74] + "g", sum(3)[:74] + "g"},
+		"an upper digit":   {sum(1)[:74] + "A", sum(2)[:74] + "B", sum(3)[:74] + "C"},
+		"one side shorter": {sum(1), sum(2)[:70], sum(3)},
+	} {
+		_, err := Merge([]byte(sumRoots(3, digests[0], sum(9))), []byte(sumRoots(3, digests[1], sum(9))), []byte(sumRoots(3, digests[2], sum(9))))
+		var conflict *Conflict
+		if !errors.As(err, &conflict) {
+			t.Errorf("%s: want a conflict, got %v", name, err)
+		}
+	}
+}

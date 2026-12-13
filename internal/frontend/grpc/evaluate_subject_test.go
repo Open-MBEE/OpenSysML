@@ -54,6 +54,7 @@ func evaluateIn(t *testing.T, expression, contextID, subjectID string) *pb.Evalu
 // TestEvaluateWithSubjectReadsThatObject verifies a subject binds the object a
 // feature is read from, so a redefined value wins over the declared default.
 func TestEvaluateWithSubjectReadsThatObject(t *testing.T) {
+	t.Parallel()
 	resp := evaluateIn(t, "mass", "", "Demo::sedan")
 	if resp.Error != "" {
 		t.Fatalf("unexpected error: %s", resp.Error)
@@ -66,6 +67,7 @@ func TestEvaluateWithSubjectReadsThatObject(t *testing.T) {
 // TestEvaluateWithSubjectAppliesToExpressions verifies the bound object is read
 // wherever the feature appears, not only as the whole expression.
 func TestEvaluateWithSubjectAppliesToExpressions(t *testing.T) {
+	t.Parallel()
 	resp := evaluateIn(t, "mass * 2", "", "Demo::sedan")
 	if resp.Error != "" {
 		t.Fatalf("unexpected error: %s", resp.Error)
@@ -78,6 +80,7 @@ func TestEvaluateWithSubjectAppliesToExpressions(t *testing.T) {
 // TestEvaluateWithSubjectInNamedContext verifies a named context still resolves
 // the expression while the subject supplies the object read from.
 func TestEvaluateWithSubjectInNamedContext(t *testing.T) {
+	t.Parallel()
 	resp := evaluateIn(t, "mass", "Demo::Vehicle", "Demo::sedan")
 	if resp.Error != "" {
 		t.Fatalf("unexpected error: %s", resp.Error)
@@ -90,6 +93,7 @@ func TestEvaluateWithSubjectInNamedContext(t *testing.T) {
 // TestEvaluateWithoutSubjectReadsTheDeclaredDefault verifies the no-subject call
 // is unchanged: a scope alone reads the declaration.
 func TestEvaluateWithoutSubjectReadsTheDeclaredDefault(t *testing.T) {
+	t.Parallel()
 	resp := evaluateIn(t, "mass", "Demo::Vehicle", "")
 	if resp.Error != "" {
 		t.Fatalf("unexpected error: %s", resp.Error)
@@ -102,6 +106,7 @@ func TestEvaluateWithoutSubjectReadsTheDeclaredDefault(t *testing.T) {
 // TestEvaluateSubjectNotFound verifies an unknown subject is reported in-band
 // rather than evaluated as something else.
 func TestEvaluateSubjectNotFound(t *testing.T) {
+	t.Parallel()
 	resp := evaluateIn(t, "mass", "", "Demo::nosuch")
 	if !strings.Contains(resp.Error, "subject not found: Demo::nosuch") {
 		t.Errorf("error = %q, want it to name the missing subject", resp.Error)

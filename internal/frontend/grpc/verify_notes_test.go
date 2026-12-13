@@ -40,6 +40,7 @@ func mustKerMLModel(t *testing.T, srv *Service) string {
 // A solver's verdict carries the assumption the REPL prints, as one note naming
 // the feature; the evaluator's verdict about the same constraint carries none.
 func TestVerifyQuestionsCarryTheOneValueAssumption(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewService(t, 10)
 	hash := mustKerMLModel(t, srv)
@@ -68,6 +69,7 @@ func TestVerifyQuestionsCarryTheOneValueAssumption(t *testing.T) {
 // A service that withholds verdict_notes leaves the field empty, as every
 // response-population capability does, while still answering the question.
 func TestVerdictNotesAreWithheldWithTheCapability(t *testing.T) {
+	t.Parallel()
 	requireSolver(t)
 	srv := mustNewServiceWithout(t, CapabilityVerdictNotes)
 	hash := mustKerMLModel(t, srv)
@@ -83,6 +85,7 @@ func TestVerdictNotesAreWithheldWithTheCapability(t *testing.T) {
 // The notes are the query's, in the order the REPL prints them: what the query
 // leaves uncovered first, then what it assumes holds one, each worded once.
 func TestVerdictNotesFollowTheQueryOrder(t *testing.T) {
+	t.Parallel()
 	one := semantics.Bound{Value: 1, Known: true}
 	q := &solve.Query{
 		Uncovered:  []solve.Refused{{Path: "gear", Reason: "it may hold more than one object"}},

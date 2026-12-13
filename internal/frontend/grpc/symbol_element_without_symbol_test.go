@@ -25,6 +25,7 @@ func readSymbol(t *testing.T, r *elementPropertiesReader, id string, lookup pb.L
 // The relationships a library element owns have no symbol; GetSymbol answers each by the id
 // GetElementProperties reports, with its metaclass, its owner and the properties named.
 func TestSymbolOfALibraryRelationshipWithoutASymbol(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, "package Q { part p; }\n")
 	const owner = "Actions::Action"
 	owned, err := r.srv.GetElementProperties(context.Background(), &pb.GetElementPropertiesRequest{
@@ -64,6 +65,7 @@ func TestSymbolOfALibraryRelationshipWithoutASymbol(t *testing.T) {
 // An id the element form mints for a model element names the same Symbol whether properties are named or not,
 // and names nothing in a model that does not declare the element, the library's package of that name included.
 func TestSymbolOfAMintedIDIsTheSameWithoutProperties(t *testing.T) {
+	t.Parallel()
 	const id = "Actions__A__w_loopBody"
 	srv := mustNewService(t, 10)
 	r := &elementPropertiesReader{t: t, srv: srv, hash: mustParse(t, srv, "package Actions {\n\taction def A {\n\t\taction w while true { action x; }\n\t}\n}\n")}
@@ -97,6 +99,7 @@ func TestSymbolOfAMintedIDIsTheSameWithoutProperties(t *testing.T) {
 
 // A service without derived reads on Symbol answers an element that has no symbol as it did: not found.
 func TestSymbolOfAnElementWithoutASymbolNeedsDerivedReads(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilitySymbolDerivedReads)
 	r := &elementPropertiesReader{t: t, srv: srv, hash: mustParse(t, srv, "package Actions {\n\taction def A {\n\t\taction w while true { action x; }\n\t}\n}\n")}
 	for _, id := range []string{"Actions__A__w_loopBody", "9a6312a9-0c61-53e8-8a2e-7e8cdc1fd29c"} {
@@ -109,6 +112,7 @@ func TestSymbolOfAnElementWithoutASymbolNeedsDerivedReads(t *testing.T) {
 // An element of the library that is no relationship has no kind to report, and one whose owner has no
 // qualified name names that owner by its id, which reads in turn.
 func TestSymbolOfALibraryElementWithoutASymbolNamesItsOwner(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, "package Q { part p; }\n")
 	const feature, multiplicity, bound = "Base::things", "eaa33a0d-7766-5e2b-b40d-a19a7ea7f941", "eceffb3b-1fd8-5d18-a21f-93c7803f7c08"
 	want := &pb.SymbolInfo{Id: multiplicity, Metaclass: "MultiplicityRange", OwnerId: feature}
@@ -125,6 +129,7 @@ func TestSymbolOfALibraryElementWithoutASymbolNamesItsOwner(t *testing.T) {
 // the owner's qualified name itself, or the root it lies below, the name reads the model's, so the owner's
 // element id is reported.
 func TestSymbolOfALibraryElementWithoutASymbolNamesAnOwnerTheModelShadows(t *testing.T) {
+	t.Parallel()
 	const relationship, owner = "9a6312a9-0c61-53e8-8a2e-7e8cdc1fd29c", "6e44fcc3-4ac4-5e93-a695-61791fa23309"
 	for _, tc := range []struct{ source, ownerID string }{
 		{"package Q { part p; }\n", "Actions::Action"},
@@ -152,6 +157,7 @@ func TestSymbolOfALibraryElementWithoutASymbolNamesAnOwnerTheModelShadows(t *tes
 // A private member of a library element is no name resolution reaches: the read of its name is not answered
 // instead from the element the library holds, which is read by its id alone.
 func TestSymbolOfAPrivateLibraryNameIsNotAnsweredByItsElement(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, "package Q { part p; }\n")
 	for _, name := range []string{
 		"SampledFunctions::interpolateLinear::domainValues",
@@ -174,6 +180,7 @@ func TestSymbolOfAPrivateLibraryNameIsNotAnsweredByItsElement(t *testing.T) {
 // An element held by its id alone, with no symbol id that reads it, answers under the id asked and names the owner it states by the id the
 // reader holds it under, in a model read without one of its documents as in one read whole.
 func TestSymbolOfAMintedIDInAModelReadWithoutADocument(t *testing.T) {
+	t.Parallel()
 	const loop = "package Ok { action def A { action w while true { action x; } } }"
 	inline := func(name, content string) *pb.SourceDocument {
 		return &pb.SourceDocument{Source: &pb.SourceDocument_Content{Content: content}, Name: name}
@@ -223,6 +230,7 @@ func TestSymbolOfAMintedIDInAModelReadWithoutADocument(t *testing.T) {
 // An element that has a symbol answers under its symbol id when it is read by its element id, in a model
 // read without one of its documents as in one read whole: the id its owner lists it under, which reads it again.
 func TestSymbolOfANamedElementReadByItsElementIDAnswersUnderItsSymbolID(t *testing.T) {
+	t.Parallel()
 	const model = "package Ok { action def A { action w while true { action x; } } }\npackage D { part p; part def P { part a; } }\n"
 	inline := func(name, content string) *pb.SourceDocument {
 		return &pb.SourceDocument{Source: &pb.SourceDocument_Content{Content: content}, Name: name}
@@ -270,6 +278,7 @@ func TestSymbolOfANamedElementReadByItsElementIDAnswersUnderItsSymbolID(t *testi
 
 // A multiplicity is held by its minted id alone, which is the id it answers under.
 func TestSymbolOfAMintedMultiplicityAnswersUnderItsID(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, "package U { part def P { part a[2]; } }\n")
 	const id = "U__P__a_pmultiplicity"
 	for _, lookup := range idLookups {
@@ -284,6 +293,7 @@ func TestSymbolOfAMintedMultiplicityAnswersUnderItsID(t *testing.T) {
 // Reading the owner of an element held by its id alone takes the lock of the model it reads: plain reads of the
 // root memberships of a model read without one document run beside the symbol reads that record each root namespace.
 func TestSymbolOwnerOfAnElementHeldByIDIsReadUnderLock(t *testing.T) {
+	t.Parallel()
 	const packages, iterations = 40, 2
 	doc := func(name, content string) *pb.SourceDocument {
 		return &pb.SourceDocument{Source: &pb.SourceDocument_Content{Content: content}, Name: name}

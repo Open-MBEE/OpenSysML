@@ -149,6 +149,8 @@ export interface RenderNode {
   fqn?: string;
   /** The requested document declares the node, so every edit reaches it; absent, only a layout does. */
   declaredHere?: boolean;
+  /** `private` or `protected` when the declaration is so; a path from another namespace cannot chain to such a node. */
+  visibility?: Visibility;
   /** True when the request's `include` drew the node rather than the view; a node the view's own content draws is never marked. */
   included?: boolean;
   /** The node's place among the siblings a Rank annotation of the view orders, from 1; absent for a node it does not rank. */
@@ -232,11 +234,15 @@ export interface RenderFrame {
   annotations?: string[];
 }
 
-/** RenderOwner is a namespace declaring a node: its qualified name, and whether it is a feature an end path chains through with `.`. */
+/** RenderOwner is a namespace declaring a node: its qualified name, whether it is a feature an end path chains through with `.`, and its visibility as a node's. */
 export interface RenderOwner {
   fqn: string;
   feature: boolean;
+  visibility?: Visibility;
 }
+
+/** Visibility of a declaration only its own namespace names; a public one has none. */
+export type Visibility = "private" | "protected";
 
 export interface RenderEdge {
   /** The connection's EffectiveID; absent when no element declares the edge. */
@@ -304,7 +310,7 @@ export interface RenderResult {
   canvas?: RenderCanvas;
   /** The view frame drawn round the diagram; absent from a frameless rendering or a server predating frames. */
   frame?: RenderFrame;
-  /** What the server lets a diagram of this kind edit; absent when the rendering is not editable. */
+  /** What the server lets a diagram of this kind add and edit; absent when the rendering is not editable. */
   palette?: EditPalette;
   version: number;
 }
@@ -321,8 +327,12 @@ export interface LayoutGeometry {
 /** What a `setLayout` writes: a place, or a Layout that only folds and places nothing. */
 export type SetLayoutGeometry = LayoutGeometry | { collapsed: true };
 
-/** Sent with every editable rendering; the server also lists the member and connection kinds a diagram of the kind may add, which the panel does not read. */
+/** Sent with every editable rendering: the member and connection kinds a diagram of its kind may add, in the document's language. */
 export interface EditPalette {
+  members?: string[];
+  connections?: string[];
+  /** The members that take a type. */
+  typed?: string[];
   /** For each member only some bodies declare (`subject`), and each drawn notation that is one, the ids of the nodes that open one. */
   owners?: Record<string, string[]>;
 }
@@ -353,6 +363,25 @@ export function admits(palette: EditPalette | undefined, memberKind: string, nod
   return owners ? owners.includes(node.id) : true;
 }
 
+const CLASSIFIER_NOTATIONS = new Set([
+  "class", "classifier", "subclassifier", "datatype", "struct", "assoc",
+  "assoc struct", "behavior", "function", "predicate", "interaction", "metaclass", "type",
+]);
+
+/** isFeature: whether a node's declaration is a usage or feature, which a path chains through with `.` and a connection may end at; a definition, classifier, package or namespace is not. */
+export function isFeature(node: RenderNode): boolean {
+  const notation = node.notation ?? node.kind;
+  return (
+    !notation.endsWith(" def") &&
+    !notation.endsWith("package") &&
+    notation !== "namespace" &&
+    !CLASSIFIER_NOTATIONS.has(notation)
+  );
+}
+
+/** REFERENCE_MEMBERS are the member kinds whose name is a reference to an existing feature (`perform t.heat`), not a new identifier. */
+export const REFERENCE_MEMBERS: ReadonlySet<string> = new Set(["perform", "exhibit", "assert", "assert not"]);
+
 /** declaredHere: whether the requested document declares a node, which every edit reaches; another document's takes a layout alone. */
 export function declaredHere(node: RenderNode): node is RenderNode & { fqn: string } {
   return node.declaredHere === true && node.fqn !== undefined;
@@ -377,6 +406,10 @@ export type ModelEditOperation =
   | { kind: "rename"; target: string; newName: string }
   | { kind: "delete"; target: string; cascade?: boolean }
   | { kind: "move"; target: string; owner: string }
+  /** Declares a member in `owner`, the document itself by the empty owner. */
+  | { kind: "addMember"; owner: string; memberKind: string; name: string; type?: string }
+  /** Declares a connection in `owner` between two features spelled from its scope. */
+  | { kind: "addConnection"; owner: string; memberKind: string; from: string; to: string; name?: string }
   /** Places `target` in `view`'s body, or inline in its own declaration without a view; no `layout` clears the annotation. `declaredIn` names the document declaring `target`, whose text `digest` fingerprints as its origin reported, so that a namesake declared since is answered stale rather than placed. `within` names the action a dragged swimlane is drawn in, `target` being its performer: of several lanes of one performer in `view`, the server places the one the `Layout` is about and refuses any other. Without a view, `rendering` names the pseudo-view the lane was dragged in, which the server reads the lanes of. */
   | { kind: "setLayout"; target: string; declaredIn?: string; digest?: string; view?: string; within?: string[]; rendering?: string; layout?: SetLayoutGeometry }
   /** Places the node declared at `declaration`, which no qualified name reaches, inline: a view body cannot name it. The range is one of the document `declaredIn` names — whose text `digest` fingerprints, as its origin reported — or of the edited document without it. */
@@ -551,7 +584,11 @@ export type ToWebview =
 export type EditAction =
   | { kind: "rename"; id: string }
   | { kind: "delete"; id: string }
-  | { kind: "move"; id: string };
+  | { kind: "move"; id: string }
+  /** Adds a member to the node `owner`, or where the extension finds for a click on no node; without a kind the extension offers a search of them. */
+  | { kind: "addMember"; memberKind?: string; owner?: string }
+  /** Joins the node `from` to one the extension asks for. */
+  | { kind: "addConnection"; from: string };
 
 /** Where a gesture left a node. */
 export interface NodePlacement {

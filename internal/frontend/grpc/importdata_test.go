@@ -32,6 +32,7 @@ func importData(t *testing.T, srv *Service, req *pb.ImportDataRequest) *pb.Impor
 }
 
 func TestImportDataSetsDeclaredAndInheritedValues(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, importModelSource)
 	resp := importData(t, srv, &pb.ImportDataRequest{ModelHash: hash, Imports: []*pb.DataImport{
@@ -69,6 +70,7 @@ func TestImportDataSetsDeclaredAndInheritedValues(t *testing.T) {
 }
 
 func TestImportDataDryRunChangesNothing(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, importModelSource)
 	resp := importData(t, srv, &pb.ImportDataRequest{ModelHash: hash, ImportDryRun: true, Imports: []*pb.DataImport{
@@ -83,6 +85,7 @@ func TestImportDataDryRunChangesNothing(t *testing.T) {
 }
 
 func TestImportDataIsAtomic(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, importModelSource)
 	for _, tc := range []struct{ content, want string }{
@@ -102,6 +105,7 @@ func TestImportDataIsAtomic(t *testing.T) {
 }
 
 func TestGRPCRobustnessImportData(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, importModelSource)
 	cases := map[string]struct {
@@ -145,6 +149,7 @@ func TestGRPCRobustnessImportData(t *testing.T) {
 }
 
 func TestImportDataStagesNothingInTheCache(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 1)
 	hash := mustParse(t, srv, importModelSource)
 	resp := importData(t, srv, &pb.ImportDataRequest{ModelHash: hash, ImportDryRun: true, Imports: []*pb.DataImport{
@@ -170,6 +175,7 @@ func TestImportDataStagesNothingInTheCache(t *testing.T) {
 }
 
 func TestImportDataWithoutValuesKeepsTheModel(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, importModelSource)
 	resp := importData(t, srv, &pb.ImportDataRequest{ModelHash: hash, Imports: []*pb.DataImport{{Name: "empty.csv", Content: "element,count\n"}}})
@@ -182,6 +188,7 @@ func TestImportDataWithoutValuesKeepsTheModel(t *testing.T) {
 }
 
 func TestImportDataRefusalReportsNoEarlierFiles(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 1)
 	hash := mustParse(t, srv, importModelSource)
 	resp := importData(t, srv, &pb.ImportDataRequest{ModelHash: hash, Imports: []*pb.DataImport{

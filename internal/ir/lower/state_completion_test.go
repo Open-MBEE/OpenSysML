@@ -34,8 +34,8 @@ func TestToStateGraph_DoneLowersToACompletionVertex(t *testing.T) {
 	if busy := stateNamed(graph, "busy"); busy == nil || graph.Completes(busy) {
 		t.Error("an ordinary state completes the machine")
 	}
-	if len(graph.Transitions[stateNamed(graph, "busy")]) != 1 {
-		t.Errorf("expected busy to keep its transition, got %v", graph.Transitions[stateNamed(graph, "busy")])
+	if len(graph.transitionsFrom(stateNamed(graph, "busy"))) != 1 {
+		t.Errorf("expected busy to keep its transition, got %v", graph.transitionsFrom(stateNamed(graph, "busy")))
 	}
 }
 
@@ -59,7 +59,7 @@ func TestToStateGraph_CompletionVertexIsShared(t *testing.T) {
 	}
 
 	completions := 0
-	for _, state := range graph.States {
+	for _, state := range graph.stateDecls() {
 		if graph.Completes(state) {
 			completions++
 		}
@@ -93,11 +93,11 @@ func TestToStateGraph_EachRegionOwnsItsCompletion(t *testing.T) {
 	}
 
 	regions := map[string]bool{}
-	for _, state := range graph.States {
+	for _, state := range graph.stateDecls() {
 		if !graph.Completes(state) {
 			continue
 		}
-		region := graph.RegionOf[state]
+		region := graph.regionOf(state)
 		if region == nil {
 			t.Fatal("a completion vertex belongs to no region")
 		}
@@ -125,7 +125,7 @@ func TestToStateGraph_DeclaredDoneIsNotACompletion(t *testing.T) {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
 
-	for _, state := range graph.States {
+	for _, state := range graph.stateDecls() {
 		if graph.Completes(state) {
 			t.Errorf("state %q completes the machine, want the declared state", state.Name)
 		}

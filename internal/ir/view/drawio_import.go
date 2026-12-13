@@ -53,6 +53,8 @@ type DrawioCell struct {
 	// FQN, Kind, View, Link and Label are the `<object>` attributes a semantic
 	// cell wraps; all empty on a plain mxCell, whose Value is its text.
 	FQN, Kind, View, Link, Label string
+	// Stamp is the kind a shape of the library carries: an `<object>` with a kind and neither element nor view.
+	Stamp string
 	// Render is the writer's record of the options the cell's export was rendered with; "" where it wrote none.
 	Render       string
 	Value        string
@@ -528,6 +530,10 @@ func (r *drawioModelReader) openCell(attrs map[string]string) error {
 			r.f.Palette = palette
 		}
 		cell.Render = o["render"]
+		if cell.FQN == "" && cell.View == "" {
+			// A library shape: its kind is what to declare, not what an export drew.
+			cell.Stamp, cell.Kind = cell.Kind, ""
+		}
 		r.objects[n-1] = nil
 	}
 	if cell.ID == "" {

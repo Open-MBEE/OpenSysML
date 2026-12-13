@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 	"testing"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
@@ -21,54 +22,69 @@ import (
 // back by that id: a named or positional declaration's, and those minted under the declaration
 // that implies the element (a satisfied subject, a connector's end).
 func TestRenderedElementIDsAreTheElementFormIDs(t *testing.T) {
+	t.Parallel()
 	paths, err := filepath.Glob(filepath.Join("..", "..", "ir", "view", "testdata", "*.sysml"))
 	if err != nil || len(paths) == 0 {
 		t.Fatalf("no view fixtures: %v", err)
 	}
-	srv := mustNewService(t, 4)
-	t.Cleanup(srv.Close)
+	// Every fixture stays cached while the others are parsed beside it.
+	srv := mustNewService(t, len(paths))
+	closeAtEnd(t, srv)
 	sweep := newRenderedIDSweep(srv)
-	for _, path := range paths {
-		content, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
+	t.Run("fixtures", func(t *testing.T) {
+		for _, path := range paths {
+			name := filepath.Base(path)
+			if name == "notation.sysml" {
+				// Written against the grammar on purpose (`behavior def`): the element form does not hold that declaration.
+				continue
+			}
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				sweep.renderFixture(t, path)
+			})
 		}
-		name := filepath.Base(path)
-		if name == "notation.sysml" {
-			// Written against the grammar on purpose (`behavior def`): the element form does not hold that declaration.
-			continue
-		}
-		parsed, cached := parseContent(t, srv, string(content))
-		reader := cached.elementReader()
-		if reader.ids == nil || reader.idsRefusal != nil {
-			continue
-		}
-		var views []string
-		for _, doc := range cached.Documents {
-			root := cached.Index.DocumentRoot(doc.Source.Name())
-			views = append(views, declaredViews(cached.Index, root)...)
-			for _, top := range root.AllMembers() {
-				if !top.Named() {
-					continue
-				}
-				for _, kind := range view.Kinds() {
-					if kind.Supported() {
-						views = append(views, "#"+string(kind)+":"+cached.Index.GetFQN(top))
-					}
+	})
+	sweep.report(t)
+}
+
+// renderFixture draws every view of the fixture at path, declared or of a supported kind over a top-level member.
+func (s *renderedIDSweep) renderFixture(t *testing.T, path string) {
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Base(path)
+	parsed, cached := parseContent(t, s.srv, string(content))
+	reader := cached.elementReader()
+	if reader.ids == nil || reader.idsRefusal != nil {
+		return
+	}
+	var views []string
+	for _, doc := range cached.Documents {
+		root := cached.Index.DocumentRoot(doc.Source.Name())
+		views = append(views, declaredViews(cached.Index, root)...)
+		for _, top := range root.AllMembers() {
+			if !top.Named() {
+				continue
+			}
+			for _, kind := range view.Kinds() {
+				if kind.Supported() {
+					views = append(views, "#"+string(kind)+":"+cached.Index.GetFQN(top))
 				}
 			}
 		}
-		for _, v := range views {
-			sweep.render(parsed.ModelHash, name, v)
-		}
 	}
-	sweep.report(t)
+	for _, v := range views {
+		s.render(parsed.ModelHash, name, v)
+	}
 }
 
 // renderedIDSweep reads every element id of the renderings it is given back through
 // GetElementProperties, counting each by what drew it.
 type renderedIDSweep struct {
-	srv      *Service
+	srv *Service
+	// mu guards the tallies below, which the parallel subtests of a sweep share.
+	mu       sync.Mutex
 	checked  int
 	counts   map[string]int
 	failures map[string]int
@@ -112,22 +128,29 @@ func (s *renderedIDSweep) render(modelHash, name, v string) {
 }
 
 func (s *renderedIDSweep) check(modelHash, name, v, what, id string) {
+	s.mu.Lock()
 	s.checked++
 	s.counts[what]++
-	fail := func(what, example string) {
-		if s.failures[what]++; s.failures[what] == 1 {
-			s.examples[what] = example
-		}
-	}
+	s.mu.Unlock()
 	if id == "" {
-		fail(what+": no element id", name+" "+v)
+		s.fail(what+": no element id", name+" "+v)
 		return
 	}
 	resp, err := s.srv.GetElementProperties(context.Background(), &pb.GetElementPropertiesRequest{
 		ModelHash: modelHash, ElementId: id, Lookup: pb.LookupKind_LOOKUP_KIND_ELEMENT_ID,
 	})
 	if err != nil || resp.Error != "" || resp.Element.GetId() != id {
-		fail(what+": id does not read back", fmt.Sprintf("%s %s: GetElementProperties(%q) = %q, %v %q", name, v, id, resp.GetElement().GetId(), err, resp.GetError()))
+		s.fail(what+": id does not read back", fmt.Sprintf("%s %s: GetElementProperties(%q) = %q, %v %q", name, v, id, resp.GetElement().GetId(), err, resp.GetError()))
+	}
+}
+
+// fail counts a failure of the kind what and keeps the smallest example of it, so the report
+// does not depend on the order the subtests ran in.
+func (s *renderedIDSweep) fail(what, example string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.failures[what]++; s.failures[what] == 1 || example < s.examples[what] {
+		s.examples[what] = example
 	}
 }
 
@@ -149,16 +172,14 @@ func (s *renderedIDSweep) one(modelHash, name, v, what, id string, origin *pb.Sp
 	}
 	// A usage written as its statement (`action a assign x := 1;`) is drawn from either's start.
 	at := fmt.Sprintf("%s:%d:%d", origin.File, origin.EndLine, origin.EndCol)
+	s.mu.Lock()
 	other, ok := s.declared[modelHash+" "+id]
 	if !ok {
 		s.declared[modelHash+" "+id] = at
-		return
 	}
-	if other != at {
-		what += ": id names two declarations"
-		if s.failures[what]++; s.failures[what] == 1 {
-			s.examples[what] = fmt.Sprintf("%s %s: %q at %s and at %s", name, v, id, at, other)
-		}
+	s.mu.Unlock()
+	if ok && other != at {
+		s.fail(what+": id names two declarations", fmt.Sprintf("%s %s: %q at %s and at %s", name, v, id, min(at, other), max(at, other)))
 	}
 }
 

@@ -6,9 +6,9 @@ import (
 	"encoding/hex"
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/baseline"
+	"github.com/Open-MBEE/OpenSysML/tools/oracle/cellmerge"
 	"maps"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 )
@@ -101,7 +101,7 @@ type rootHeader struct {
 	PilotDuplicates int    `json:"pilotDuplicates"`
 	PilotFailed     int    `json:"pilotFailed"`
 	// PilotRecords digests the root's pilot totals and its records' pilot columns, which a run reusing
-	// them cannot re-measure; per root, so re-exports of different roots rewrite different lines.
+	// them cannot re-measure; per root and record by record, so the merge driver merges two re-exports.
 	PilotRecords string `json:"pilotRecords"`
 }
 
@@ -119,17 +119,30 @@ func header(r *Report) headerView {
 	return h
 }
 
-// pilotRecordsDigest digests a root's pilot totals and each of its records' rule and pilot counts,
-// in rule order.
+// pilotRecordsDigest digests a root's pilot totals and each of its records' rule and pilot counts. It is
+// the XOR of the lines' digests, so the merge driver states two recordings' lines as base ^ ours ^ theirs.
 func pilotRecordsDigest(root RootReport) string {
+	var sum [sha256.Size]byte
+	add := func(line string) {
+		digest := sha256.Sum256([]byte(line))
+		for i := range sum {
+			sum[i] ^= digest[i]
+		}
+	}
+	add(fmt.Sprintf("%s\t%d\t%d\t%d\t%d", root.Name, root.PilotElements, root.PilotImplied, root.PilotDuplicates, root.PilotFailed))
+	for name, counts := range root.Rules {
+		pilot := counts.Pilot
+		add(fmt.Sprintf("%s\t%s\t%d\t%d\t%d\t%d\t%d", root.Name, name, pilot.Carriers, pilot.Value, pilot.Empty, pilot.NotDerived, pilot.Nondeterministic))
+	}
+	return cellmerge.SumScheme + hex.EncodeToString(sum[:])
+}
+
+// formerPilotRecordsDigest is the digest a baseline stated before SumScheme: one SHA-256 over the
+// root's pilot totals and its records in rule order, which no merge restates.
+func formerPilotRecordsDigest(root RootReport) string {
 	hash := sha256.New()
 	fmt.Fprintf(hash, "%s\t%d\t%d\t%d\t%d\n", root.Name, root.PilotElements, root.PilotImplied, root.PilotDuplicates, root.PilotFailed)
-	names := make([]string, 0, len(root.Rules))
-	for name := range root.Rules {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
+	for _, name := range slices.Sorted(maps.Keys(root.Rules)) {
 		pilot := root.Rules[name].Pilot
 		fmt.Fprintf(hash, "%s\t%d\t%d\t%d\t%d\t%d\n", name, pilot.Carriers, pilot.Value, pilot.Empty, pilot.NotDerived, pilot.Nondeterministic)
 	}

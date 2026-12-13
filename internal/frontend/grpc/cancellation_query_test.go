@@ -86,6 +86,7 @@ func stoppableCalls(pkg string) []stoppableCall {
 }
 
 func TestQueryAndRenderStopAtEveryCheck(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 8)
 	defer srv.Close()
 	hash := mustParse(t, srv, cancellationFleet("Fleet"))
@@ -125,6 +126,7 @@ func TestQueryAndRenderStopAtEveryCheck(t *testing.T) {
 }
 
 func TestPreCancelledQueryAndRenderDoNoWork(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 8)
 	defer srv.Close()
 	hash := mustParse(t, srv, cancellationFleet("Fleet"))
@@ -142,6 +144,7 @@ func TestPreCancelledQueryAndRenderDoNoWork(t *testing.T) {
 }
 
 func TestCancelledQueryLeavesOtherCallsAlone(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 8)
 	defer srv.Close()
 	hash := mustParse(t, srv, cancellationFleet("Fleet"))

@@ -117,17 +117,17 @@ func TestToStateGraph_Simple(t *testing.T) {
 	}
 
 	// Validate graph structure
-	if graph.Initial == nil {
+	if graph.initialDecl() == nil {
 		t.Error("graph has no initial state")
 	}
 
-	if len(graph.States) < 2 {
-		t.Errorf("expected at least 2 states, got %d", len(graph.States))
+	if len(graph.stateDecls()) < 2 {
+		t.Errorf("expected at least 2 states, got %d", len(graph.stateDecls()))
 	}
 
 	// Find initial state
 	initialFound := false
-	for _, state := range graph.States {
+	for _, state := range graph.stateDecls() {
 		if graph.IsInitial(state) {
 			initialFound = true
 			t.Logf("Found initial state: %s", state.Name)
@@ -259,20 +259,20 @@ func TestToStateGraph_Regions(t *testing.T) {
 	}
 
 	// Should have 2 regions with initial states
-	if len(graph.RegionInitials) != 2 {
-		t.Errorf("expected 2 region initials, got %d", len(graph.RegionInitials))
+	if len(regionInitials(graph)) != 2 {
+		t.Errorf("expected 2 region initials, got %d", len(regionInitials(graph)))
 	}
 
 	// Should have 4 states (Red, Green, Walk, DontWalk) + 2 initials = 6
-	if len(graph.States) < 6 {
-		t.Errorf("expected at least 6 states, got %d", len(graph.States))
+	if len(graph.stateDecls()) < 6 {
+		t.Errorf("expected at least 6 states, got %d", len(graph.stateDecls()))
 	}
 }
 
 // pseudostateNamed is the graph's pseudostate with that simple name, or nil. The
 // graph keys none by name, since two regions may declare same-named ones.
 func pseudostateNamed(graph *StateGraph, name string) *ast.PseudostateNode {
-	for _, ps := range graph.Pseudostates {
+	for _, ps := range graph.pseudoDecls() {
 		if ps.Name == name {
 			return ps
 		}
@@ -325,8 +325,8 @@ func TestToStateGraph_Pseudostates(t *testing.T) {
 	}
 
 	// Should have 1 choice pseudostate
-	if len(graph.Pseudostates) != 1 {
-		t.Errorf("expected 1 pseudostate, got %d", len(graph.Pseudostates))
+	if len(graph.pseudoDecls()) != 1 {
+		t.Errorf("expected 1 pseudostate, got %d", len(graph.pseudoDecls()))
 	}
 
 	choiceNode := pseudostateNamed(graph, "c")

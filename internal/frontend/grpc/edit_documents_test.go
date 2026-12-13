@@ -79,6 +79,7 @@ func documentContent(t *testing.T, resp *pb.ApplyEditsResponse, name string) str
 // A single-document model answers in both shapes: content as before, and
 // documents with one entry, named as the parse named it, carrying the same notation.
 func TestApplyEditsSingleDocumentFillsContentAndDocuments(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedModel(t, srv, editModelSource)
 
@@ -104,6 +105,7 @@ func TestApplyEditsSingleDocumentFillsContentAndDocuments(t *testing.T) {
 // A single document parsed through ParseSources under a name of its own is
 // listed under that name.
 func TestApplyEditsSingleDocumentIsNamedAsParsed(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedSources(t, srv, "demo.sysml", editModelSource)
 
@@ -119,6 +121,7 @@ func TestApplyEditsSingleDocumentIsNamedAsParsed(t *testing.T) {
 // A request not accepting documents reads only content, which a model of several leaves
 // empty, so it is refused before anything is edited, whatever document it names.
 func TestApplyEditsRefusesAModelOfSeveralUnlessDocumentsAreAccepted(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedSources(t, srv, "p.sysml", editDocP, "q.sysml", editDocQ)
 
@@ -143,6 +146,7 @@ func TestApplyEditsRefusesAModelOfSeveralUnlessDocumentsAreAccepted(t *testing.T
 // A model of one document is edited whether or not the request accepts
 // documents, and answers content and documents alike either way.
 func TestApplyEditsSingleDocumentIgnoresAcceptDocuments(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedSources(t, srv, "demo.sysml", editModelSource)
 
@@ -170,6 +174,7 @@ func TestApplyEditsSingleDocumentIgnoresAcceptDocuments(t *testing.T) {
 // referrers and no applied document names; a model of several is refused even
 // for a request accepting documents.
 func TestApplyEditsWithoutEditDocumentsAnswersContentAlone(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityEditDocuments)
 	ctx := context.Background()
 
@@ -218,6 +223,7 @@ func TestApplyEditsWithoutEditDocumentsAnswersContentAlone(t *testing.T) {
 // the model's first document first and the others in name order. content stays
 // empty: it is one document's notation, and the model has several.
 func TestApplyEditsRenameCrossesDocuments(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedSources(t, srv, "p.sysml", editDocP, "r.sysml", editDocR, "q.sysml", editDocQ)
 
@@ -251,6 +257,7 @@ func TestApplyEditsRenameCrossesDocuments(t *testing.T) {
 // with content empty: a document the edits left as parsed is not listed. The
 // request names the document its operations target.
 func TestApplyEditsListsChangedDocumentsOnly(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedSources(t, srv, "p.sysml", editDocP, "q.sysml", editDocQ)
 
@@ -272,6 +279,7 @@ func TestApplyEditsListsChangedDocumentsOnly(t *testing.T) {
 // A cascade delete removes the target and its referrers in every document,
 // their referrers in turn included, and returns each rewritten document.
 func TestApplyEditsCascadeDeleteCrossesDocuments(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedSources(t, srv, "p.sysml", editDocP, "q.sysml", editDocQ, "r.sysml", editDocR)
 
@@ -293,6 +301,7 @@ func TestApplyEditsCascadeDeleteCrossesDocuments(t *testing.T) {
 // A delete without cascade of a declaration referred to from another document
 // is refused, naming the referrers with their documents, and returns no notation.
 func TestApplyEditsRefusalNamesReferrersInOtherDocuments(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedSources(t, srv, "p.sysml", editDocP, "q.sysml", editDocQ)
 
@@ -326,6 +335,7 @@ func TestApplyEditsRefusalNamesReferrersInOtherDocuments(t *testing.T) {
 // Referrers are answered in document then name order, referring_elements
 // beside them, when the engine found the edited document's own first.
 func TestApplyEditsRefusalOrdersReferrersByDocument(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedSources(t, srv, "z.sysml", editDocP, "a.sysml", editDocQ)
 
@@ -355,6 +365,7 @@ func TestApplyEditsRefusalOrdersReferrersByDocument(t *testing.T) {
 // A move respells references in its own document only, so one referred to from
 // another document is refused as REFERENCED_ELSEWHERE, naming the referrer.
 func TestApplyEditsMoveReferredToFromAnotherDocumentIsRefused(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedSources(t, srv, "p.sysml", editDocP, "q.sysml", editDocQ)
 
@@ -382,6 +393,7 @@ func TestApplyEditsMoveReferredToFromAnotherDocumentIsRefused(t *testing.T) {
 // Operations across documents are one batch: a refused operation leaves every
 // document unedited, including one another operation of the batch had rewritten.
 func TestApplyEditsAcrossDocumentsIsAtomic(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedSources(t, srv, "p.sysml", editDocP, "q.sysml", editDocQ)
 
@@ -407,6 +419,7 @@ func TestApplyEditsAcrossDocumentsIsAtomic(t *testing.T) {
 // would capture the new name in another document is refused, naming the site
 // there, and nothing is rewritten anywhere.
 func TestApplyEditsRefusesARenameAnotherDocumentWouldCapture(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedSources(t, srv,
 		"p.sysml", "package P {\n    part def Old;\n}\n",
@@ -439,6 +452,7 @@ func TestApplyEditsRefusesARenameAnotherDocumentWouldCapture(t *testing.T) {
 // A move refused for a reference it cannot respell names the referring
 // declaration of the unedited document in both the legacy and structured fields.
 func TestApplyEditsNamesTheReferrerAMoveCannotRespell(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedSources(t, srv, "move.sysml",
 		"package P {\n    part def Base;\n    part def H {\n        part b : Base;\n    }\n"+
@@ -467,6 +481,7 @@ func TestApplyEditsNamesTheReferrerAMoveCannotRespell(t *testing.T) {
 // A request naming a document the model does not have is a call failure, not
 // a refused edit, and it lists the documents the model has.
 func TestApplyEditsRejectsAnUnknownDocument(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedSources(t, srv, "p.sysml", editDocP, "q.sysml", editDocQ)
 
@@ -484,6 +499,7 @@ func TestApplyEditsRejectsAnUnknownDocument(t *testing.T) {
 // An operation targeting a declaration of a document other than the one the
 // request names is refused as an unknown target, naming that document.
 func TestApplyEditsRefusesATargetOfAnotherDocument(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedSources(t, srv, "p.sysml", editDocP, "q.sysml", editDocQ)
 
@@ -504,6 +520,7 @@ func TestApplyEditsRefusesATargetOfAnotherDocument(t *testing.T) {
 // The edited notation is validated in the whole model: a value naming a
 // declaration of another document resolves, so the edit is not refused.
 func TestApplyEditsValidatesAgainstTheOtherDocuments(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedSources(t, srv,
 		"lib.sysml", "package Lib {\n\tattribute basePower = 150;\n\tpart def Engine;\n}\n",
@@ -540,6 +557,7 @@ func TestApplyEditsValidatesAgainstTheOtherDocuments(t *testing.T) {
 // rewrites the imports and leaves the names they surface resolving: the edited
 // documents are judged with their rewritten imports, chained re-exports included.
 func TestApplyEditsRenamesAWildcardImportedPackage(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParsedSources(t, srv,
 		"p.sysml", "package P {\n    package Inner {\n        part def Old;\n    }\n}\n",
