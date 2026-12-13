@@ -1,0 +1,1 @@
+- An input a calculation declares without a name past the inputs it inherits is a parameter of its own, bound by position (`calc def M :> L { in : Integer; in : Integer; }`, then `M(2, 3)`): the invocation validated but failed at run time with `takes 1 argument(s), got 2`, or bound the argument to the next named input.

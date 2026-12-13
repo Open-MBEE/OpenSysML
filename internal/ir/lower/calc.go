@@ -522,12 +522,21 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 				// An unnamed input answers to the name of the parameter its position redefines.
 				name = env.Semantics.EffectiveNameOf(sym)
 			}
-			if name == "" {
-				continue
+			keyed := name == ""
+			if keyed {
+				// An unnamed input past the inherited ones redefines none (KerML 7.4.7.2): it is
+				// a further parameter no name reaches, bound by position and keyed by its place.
+				position := slices.IndexFunc(env.Semantics.SignatureParametersOf(link), func(listed semantics.SignatureParameter) bool {
+					return listed.Symbol == sym
+				})
+				if position < 0 {
+					continue
+				}
+				name = program.UnnamedParamName(position)
 			}
 			param := program.CalcParam{
 				Name: name, Default: trees.intern(usage.Value, link), Owner: link,
-				Sym: sym, IsActor: actor,
+				Sym: sym, IsActor: actor, Unnamed: keyed,
 				Declarations: declarationsOf(nil, link, sym, name), IsCalc: IsCalcUsageSymbol(sym),
 			}
 			if valueIsBinding(usage.Value, usage.ValueIsInitial, usage.ValueIsDefault) {

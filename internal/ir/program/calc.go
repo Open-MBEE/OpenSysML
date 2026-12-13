@@ -1,6 +1,7 @@
 package program
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -75,6 +76,15 @@ type CalcParam struct {
 	IsActor bool
 	// IsCalc marks a calc usage parameter (`in calc f`), which a function value binds.
 	IsCalc bool
+	// Unnamed marks a parameter with no effective name, keyed by UnnamedParamName: an
+	// argument binds it by position, and no feature of the performance answers to its key.
+	Unnamed bool
+}
+
+// UnnamedParamName is what a parameter with no effective name is keyed by: its zero-based
+// position in the signature of the calc declaring it, in a form no declared name resolves to.
+func UnnamedParamName(position int) string {
+	return fmt.Sprintf("<input %d>", position+1)
 }
 
 // CalcOutput is one output feature of a calc — an `out` parameter, or the result
