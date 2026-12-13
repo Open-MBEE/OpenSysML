@@ -1,6 +1,7 @@
 package semantics
 
 import (
+	"slices"
 	"sort"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
@@ -327,7 +328,8 @@ func (m *Model) withTransitionParts(sym *symbols.Symbol, members []*symbols.Symb
 	out := make([]*symbols.Symbol, 0, len(members)+len(parts))
 	for _, member := range members {
 		// A named trigger payload is declared in the transition's scope and owned by the trigger's accept.
-		if !m.isTriggerPayload(sym, member) {
+		// A part named by the library feature it redefines is a member already, and is one once.
+		if !m.isTriggerPayload(sym, member) && !slices.Contains(parts, member) {
 			out = append(out, member)
 		}
 	}

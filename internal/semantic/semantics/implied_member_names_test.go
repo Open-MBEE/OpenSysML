@@ -113,3 +113,21 @@ func TestFeatureChainReadsTheImpliedFeature(t *testing.T) {
 		}
 	}
 }
+
+// Namespace::member is a set: an implied feature that is a member under its derived name is read
+// once by reflection, which also places a flow's ends and a transition's parts among the members.
+func TestImpliedFeatureIsAReflectiveMemberOnce(t *testing.T) {
+	m, root := buildModelWithStdlib(t, impliedMemberNamesSrc)
+	for _, owner := range []string{"P::Vehicle::f", "P::Vehicle::m", "P::Drive::t"} {
+		for _, feature := range []string{"member", "feature", "ownedMember"} {
+			elements, _ := m.ReflectiveElements(nestedSym(t, root, owner), feature)
+			seen := make(map[*symbols.Symbol]bool, len(elements))
+			for _, element := range elements {
+				if seen[element] {
+					t.Errorf("%s.%s holds %q twice", owner, feature, m.EffectiveNameOf(element))
+				}
+				seen[element] = true
+			}
+		}
+	}
+}
