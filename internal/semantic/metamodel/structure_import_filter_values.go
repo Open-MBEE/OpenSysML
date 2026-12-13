@@ -156,7 +156,7 @@ func (e *Evaluator) structureReferentClassified(condition Element, operator stri
 var literalValueTypes = map[string]string{
 	"LiteralBoolean":  "ScalarValues::Boolean",
 	"LiteralInteger":  "ScalarValues::Integer",
-	"LiteralRational": "ScalarValues::Real",
+	"LiteralRational": "ScalarValues::Rational",
 	"LiteralString":   "ScalarValues::String",
 }
 
