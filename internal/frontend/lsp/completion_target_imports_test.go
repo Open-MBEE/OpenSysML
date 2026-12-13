@@ -63,7 +63,7 @@ func TestCompletionAtAUsagesTargetOffersImportedFeatures(t *testing.T) {
 						}
 					}
 				}
-				if imported := form.name != "privately imported"; imported != (accepted > 0) {
+				if (form.name != "privately imported") != (accepted > 0) {
 					t.Errorf("%s, %s %s: %d targets validate", form.name, vis, where.name, accepted)
 				}
 			}
