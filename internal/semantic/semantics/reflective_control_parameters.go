@@ -75,116 +75,141 @@ func (m *Model) controlPartsOf(sym *symbols.Symbol) *controlParts {
 	journal(m, m.controlParts, sym, sym.Decl)
 	parts := &controlParts{values: map[*symbols.Symbol]*symbols.Symbol{}, names: map[*symbols.Symbol]string{}}
 	m.controlParts[sym] = parts
-	// The conversion files the parameters under the statement itself, not under a usage nesting it as a node.
-	filed := statementOf(sym) != nil
-	operand := func(slot string) *symbols.Symbol {
-		for _, candidate := range m.statementOperands(sym) {
-			if candidate.Expr.Slot == slot {
-				return candidate
-			}
-		}
-		return nil
-	}
-	// reference adds a ReferenceUsage parameter at span, valued by the expression written at slot.
-	reference := func(name string, span source.Span, slot string, value ast.Node) *symbols.Symbol {
-		decl := &ast.Usage{Kind: ast.UsageAttribute, IsReference: true, Direction: ast.DirIn, Value: value}
-		decl.NodeSpan = span
-		param := transitionPart(sym, decl, span, symbols.SymbolReferenceUsage, sym, symbols.ExpressionPayload)
-		param.Expr.Index = len(parts.params)
-		if filed {
-			param.Expr.Slot = controlParameterSlots[name]
-		}
-		parts.names[param] = name
-		parts.params = append(parts.params, param)
-		if value != nil {
-			m.bindArgumentReference(operandScope(sym), value)
-			expr := transitionPart(sym, value, value.Span(), symbols.SymbolExpression, param, symbols.ExpressionValue)
-			expr.Expr.Slot = slot
-			parts.values[param] = expr
-		}
-		return param
-	}
-	add := func(name string, param *symbols.Symbol) {
-		if param != nil {
-			parts.names[param] = name
-			parts.params = append(parts.params, param)
-		}
-	}
 	if accepted != nil {
 		m.withAcceptParts(parts, sym, accepted)
 		return parts
 	}
+	// The conversion files the parameters under the statement itself, not under a usage nesting it as a node.
+	b := controlPartsBuilder{m: m, sym: sym, parts: parts, filed: statementOf(sym) != nil}
 	switch d := statement.(type) {
 	case *ast.AssignmentActionNode:
-		// The target is the occurrence the assigned feature is accessed on: the operand of a
-		// chain, else the featuring instance, which no expression states.
-		var base ast.Node
-		span := source.Span{Offset: d.Span().Offset}
-		if d.Target != nil {
-			span = source.Span{Offset: d.Target.Span().Offset}
-		}
-		stated := span
-		if start, links := ast.TargetChain(d.Target); len(links) > 0 {
-			// The target a chain states is the expression it starts from, written where that is.
-			base, parts.referent, stated = start, links[len(links)-1], start.Span()
-			parts.chain, _ = d.Target.(*ast.FeatureChainExpr)
-		} else {
-			_, parts.referent, _ = expressionReference(d.Target)
-		}
-		target := reference("target", stated, "target", base)
-		nested := func(owner *symbols.Symbol, slot string) *symbols.Symbol {
-			decl := &ast.Usage{Kind: ast.UsageAttribute, IsReference: true}
-			decl.NodeSpan = span
-			part := transitionPart(sym, decl, span, symbols.SymbolReferenceUsage, owner, symbols.ExpressionAccess)
-			if filed {
-				part.Expr.Slot = slot
-			}
-			return part
-		}
-		if namesAssignmentTarget(d.Target) {
-			parts.targetMembership = &symbols.Symbol{
-				Kind:       symbols.SymbolRelationship,
-				DocName:    sym.DocName,
-				DeclSpan:   d.Target.Span(),
-				Visibility: sym.Visibility,
-				Implicit:   &symbols.ImplicitRelationship{Owner: sym, Form: symbols.ImplicitReferenceMembership, Slot: "ptarget"},
-			}
-		}
-		parts.startingAt = nested(target, "targetFeature")
-		parts.accessedFeature = nested(parts.startingAt, "accessedFeature")
-		if d.Value != nil {
-			reference("replacementValues", d.Value.Span(), "value", d.Value)
-		}
+		b.assignment(d)
 	case *ast.WhileLoopActionNode:
-		body := m.loopBody(sym, d)
-		switch d.Kind {
-		case ast.LoopFor:
-			add("var", m.loopVariable(sym, d))
-			if d.Collection != nil {
-				reference("seq", d.Collection.Span(), "collection", d.Collection)
-			}
-			add("body", body)
-		case ast.LoopUntil:
-			// `loop` tests nothing before its body: an empty whileTest stands ahead of it.
-			reference("whileTest", source.Span{Offset: d.Span().Offset}, "", nil)
-			add("body", body)
-			add("untilTest", operand("untilCondition"))
-		default:
-			add("whileTest", operand("whileCondition"))
-			add("body", body)
-			add("untilTest", operand("untilCondition"))
-		}
+		b.loop(d)
 	case *ast.IfActionNode:
-		add("ifTest", operand("condition"))
+		b.add("ifTest", b.operand("condition"))
 		for i, branch := range m.statementNodes(sym) {
-			add([]string{"thenClause", "elseClause"}[min(i, 1)], branch)
+			b.add([]string{"thenClause", "elseClause"}[min(i, 1)], branch)
 		}
 	case *ast.TerminateStatement:
 		if d.Target != nil {
-			reference("terminatedOccurrence", d.Target.Span(), "expression", d.Target)
+			b.reference("terminatedOccurrence", d.Target.Span(), "expression", d.Target)
 		}
 	}
 	return parts
+}
+
+// controlPartsBuilder gives the control action sym its parameters, in their order.
+type controlPartsBuilder struct {
+	m     *Model
+	sym   *symbols.Symbol
+	parts *controlParts
+	filed bool
+}
+
+// operand is the operand the statement states at slot, nil when it states none.
+func (b *controlPartsBuilder) operand(slot string) *symbols.Symbol {
+	for _, candidate := range b.m.statementOperands(b.sym) {
+		if candidate.Expr.Slot == slot {
+			return candidate
+		}
+	}
+	return nil
+}
+
+// reference adds a ReferenceUsage parameter at span, valued by the expression written at slot.
+func (b *controlPartsBuilder) reference(name string, span source.Span, slot string, value ast.Node) *symbols.Symbol {
+	sym, parts := b.sym, b.parts
+	decl := &ast.Usage{Kind: ast.UsageAttribute, IsReference: true, Direction: ast.DirIn, Value: value}
+	decl.NodeSpan = span
+	param := transitionPart(sym, decl, span, symbols.SymbolReferenceUsage, sym, symbols.ExpressionPayload)
+	param.Expr.Index = len(parts.params)
+	if b.filed {
+		param.Expr.Slot = controlParameterSlots[name]
+	}
+	parts.names[param] = name
+	parts.params = append(parts.params, param)
+	if value != nil {
+		b.m.bindArgumentReference(operandScope(sym), value)
+		expr := transitionPart(sym, value, value.Span(), symbols.SymbolExpression, param, symbols.ExpressionValue)
+		expr.Expr.Slot = slot
+		parts.values[param] = expr
+	}
+	return param
+}
+
+// add names param, when there is one, as the next parameter.
+func (b *controlPartsBuilder) add(name string, param *symbols.Symbol) {
+	if param != nil {
+		b.parts.names[param] = name
+		b.parts.params = append(b.parts.params, param)
+	}
+}
+
+// assignment gives an assignment its target, the features the target nests and its replacement values.
+func (b *controlPartsBuilder) assignment(d *ast.AssignmentActionNode) {
+	sym, parts := b.sym, b.parts
+	// The target is the occurrence the assigned feature is accessed on: the operand of a
+	// chain, else the featuring instance, which no expression states.
+	var base ast.Node
+	span := source.Span{Offset: d.Span().Offset}
+	if d.Target != nil {
+		span = source.Span{Offset: d.Target.Span().Offset}
+	}
+	stated := span
+	if start, links := ast.TargetChain(d.Target); len(links) > 0 {
+		// The target a chain states is the expression it starts from, written where that is.
+		base, parts.referent, stated = start, links[len(links)-1], start.Span()
+		parts.chain, _ = d.Target.(*ast.FeatureChainExpr)
+	} else {
+		_, parts.referent, _ = expressionReference(d.Target)
+	}
+	target := b.reference("target", stated, "target", base)
+	nested := func(owner *symbols.Symbol, slot string) *symbols.Symbol {
+		decl := &ast.Usage{Kind: ast.UsageAttribute, IsReference: true}
+		decl.NodeSpan = span
+		part := transitionPart(sym, decl, span, symbols.SymbolReferenceUsage, owner, symbols.ExpressionAccess)
+		if b.filed {
+			part.Expr.Slot = slot
+		}
+		return part
+	}
+	if namesAssignmentTarget(d.Target) {
+		parts.targetMembership = &symbols.Symbol{
+			Kind:       symbols.SymbolRelationship,
+			DocName:    sym.DocName,
+			DeclSpan:   d.Target.Span(),
+			Visibility: sym.Visibility,
+			Implicit:   &symbols.ImplicitRelationship{Owner: sym, Form: symbols.ImplicitReferenceMembership, Slot: "ptarget"},
+		}
+	}
+	parts.startingAt = nested(target, "targetFeature")
+	parts.accessedFeature = nested(parts.startingAt, "accessedFeature")
+	if d.Value != nil {
+		b.reference("replacementValues", d.Value.Span(), "value", d.Value)
+	}
+}
+
+// loop gives a loop its tests, variable, sequence and body in the order its kind declares them.
+func (b *controlPartsBuilder) loop(d *ast.WhileLoopActionNode) {
+	body := b.m.loopBody(b.sym, d)
+	switch d.Kind {
+	case ast.LoopFor:
+		b.add("var", b.m.loopVariable(b.sym, d))
+		if d.Collection != nil {
+			b.reference("seq", d.Collection.Span(), "collection", d.Collection)
+		}
+		b.add("body", body)
+	case ast.LoopUntil:
+		// `loop` tests nothing before its body: an empty whileTest stands ahead of it.
+		b.reference("whileTest", source.Span{Offset: d.Span().Offset}, "", nil)
+		b.add("body", body)
+		b.add("untilTest", b.operand("untilCondition"))
+	default:
+		b.add("whileTest", b.operand("whileCondition"))
+		b.add("body", body)
+		b.add("untilTest", b.operand("untilCondition"))
+	}
 }
 
 // withAcceptParts adds to parts the payload the accept action sym declares and the receiver its

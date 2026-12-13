@@ -351,57 +351,82 @@ func (idx *Index) seekMembers(fqn, name string, inside bool, pending *ast.Import
 		member, ok := idx.wildcardTargetAt(key)
 		return []string{member}, nil, ok
 	}
-	members, filtered, visible, seen, aliased, known := idx.boundByLookup(fqn, key, name, inside, pending, look)
+	b, aliased, known := idx.boundByLookup(fqn, key, name, inside, pending, look)
 	if !known {
 		return nil, nil, false
 	}
 	// An alias is a member, named before anything an import brings.
-	if !aliased {
-		// Past its named imports, what its wildcard imports bring: the members of the
-		// targets the index resolved, then of the ones left to name lookup.
-		leave, found := look.enter(namedIn{fqn, ofMember + name})
-		switch found {
-		case tooDeep:
-			return nil, nil, false
-		case entered:
-			defer leave()
-			for _, imp := range idx.distinctImports(fqn, look) {
-				if look.passes(namedIn{fqn, ofWildcardImport + imp.target}) || !idx.surfacesBeside(fqn, imp.target, name, look) {
-					continue
-				}
-				var targets []string
-				if imp.resolved != "" && !idx.leftBy(fqn, imp.target, look) {
-					targets = []string{imp.resolved}
-				} else if targets, known = idx.lookupTargets(fqn, imp.target, ofWildcardImport, false, nil, look); !known {
-					return nil, nil, false
-				}
-				for _, target := range targets {
-					brought, known := idx.membersByLookup(target, name, false, nil, look)
-					if !known {
-						return nil, nil, false
-					}
-					switch {
-					case len(brought) == 0:
-					case imp.gated:
-						filtered, seen = union(filtered, brought), seen || inside || !imp.private
-					default:
-						members, visible = union(members, brought), visible || inside || !imp.private
-					}
-				}
-			}
-		}
+	if !aliased && !idx.addWildcardMembers(&b, fqn, name, inside, look) {
+		return nil, nil, false
 	}
-	if len(members) > 1 {
+	if len(b.members) > 1 {
 		return nil, nil, true // they hide each other, whatever a filtered import adds
 	}
-	filtered = slices.DeleteFunc(filtered, func(member string) bool { return slices.Contains(members, member) })
+	b.filtered = slices.DeleteFunc(b.filtered, func(member string) bool { return slices.Contains(b.members, member) })
 	switch {
-	case len(members) == 1 && !visible && seen:
+	case len(b.members) == 1 && !b.visible && b.seen:
 		return nil, nil, false // a filtered import alone would make the name visible
-	case len(members) == 1 && !visible, len(members) == 0 && !seen:
+	case len(b.members) == 1 && !b.visible, len(b.members) == 0 && !b.seen:
 		return nil, nil, true
 	}
-	return members, filtered, true
+	return b.members, b.filtered, true
+}
+
+// nameBindings is what the imports of a namespace bind a name to: visible when the reader sees one binding it.
+// What an import brings past a filter is apart (filtered, seen): whether it satisfies one is the model's to answer.
+type nameBindings struct {
+	members, filtered []string
+	visible, seen     bool
+}
+
+// add records what an import brought, gated by a filter or not, reaching the reader or not.
+func (b *nameBindings) add(brought []string, gated, reaches bool) {
+	switch {
+	case len(brought) == 0:
+	case gated:
+		b.filtered, b.seen = union(b.filtered, brought), b.seen || reaches
+	default:
+		b.members, b.visible = union(b.members, brought), b.visible || reaches
+	}
+}
+
+// addWildcardMembers adds what the wildcard imports of the namespace under fqn bring under name: the members of
+// the targets the index resolved, then of the ones left to name lookup. False when the index cannot tell.
+func (idx *Index) addWildcardMembers(b *nameBindings, fqn, name string, inside bool, look *targetLookup) bool {
+	leave, found := look.enter(namedIn{fqn, ofMember + name})
+	if found == tooDeep {
+		return false
+	}
+	if found != entered {
+		return true
+	}
+	defer leave()
+	for _, imp := range idx.distinctImports(fqn, look) {
+		if look.passes(namedIn{fqn, ofWildcardImport + imp.target}) || !idx.surfacesBeside(fqn, imp.target, name, look) {
+			continue
+		}
+		targets, known := idx.wildcardImportTargets(fqn, imp, look)
+		if !known {
+			return false
+		}
+		for _, target := range targets {
+			brought, known := idx.membersByLookup(target, name, false, nil, look)
+			if !known {
+				return false
+			}
+			b.add(brought, imp.gated, inside || !imp.private)
+		}
+	}
+	return true
+}
+
+// wildcardImportTargets lists the namespaces a wildcard import stated through the
+// namespace under fqn names: the one the index resolved, else those name lookup reads.
+func (idx *Index) wildcardImportTargets(fqn string, imp distinctImport, look *targetLookup) (targets []string, known bool) {
+	if imp.resolved != "" && !idx.leftBy(fqn, imp.target, look) {
+		return []string{imp.resolved}, true
+	}
+	return idx.lookupTargets(fqn, imp.target, ofWildcardImport, false, nil, look)
 }
 
 // distinctImport is what a member lookup reads of the wildcard imports stated through
@@ -449,32 +474,14 @@ func (idx *Index) gated(fqn string, imp statedImport) bool {
 // of name, whatever their visibility; visible when one binding it is seen by the reader.
 // What a named import brings past a `filter` member of the namespace is listed apart
 // (filtered, seen): whether it satisfies one is the semantic model's to answer.
-func (idx *Index) boundByLookup(fqn, key, name string, inside bool, pending *ast.Import, look *targetLookup) (bound, filtered []string, visible, seen, aliased, known bool) {
-	reexported := idx.reexported.at(key)
-	for _, sym := range idx.fqn.at(key) {
-		if sym.Kind != SymbolAlias || reexported.has(sym) {
-			continue
-		}
-		if !inside && !VisibleOutside(sym.Visibility) {
-			return nil, nil, false, false, true, true
-		}
-		if sym.Recorded() {
-			if sym.Facts.Alias.IsZero() {
-				return nil, nil, false, false, true, false
-			}
-			return []string{sym.Facts.Alias.FQN}, nil, true, false, true, true
-		}
-		al, ok := sym.Decl.(*ast.Alias)
-		if !ok || al.For == nil {
-			return nil, nil, false, false, true, false
-		}
-		bound, known = idx.lookupTargets(fqn, al.For.Text(), ofAlias, al.For.Global, nil, look)
-		return bound, nil, true, false, true, known
+func (idx *Index) boundByLookup(fqn, key, name string, inside bool, pending *ast.Import, look *targetLookup) (b nameBindings, aliased, known bool) {
+	if bound, visible, aliased, known := idx.aliasedByLookup(fqn, key, inside, look); aliased {
+		return nameBindings{members: bound, visible: visible}, true, known
 	}
 	if !idx.mayBind(idx.statedNames(fqn, true, look), name, look) {
-		return nil, nil, false, false, false, true
+		return nameBindings{}, false, true
 	}
-	reexported = idx.reexported.at(fqn)
+	reexported := idx.reexported.at(fqn)
 	for _, sym := range idx.fqn.at(fqn) {
 		if sym.Scope == nil || reexported.has(sym) {
 			continue
@@ -484,42 +491,72 @@ func (idx *Index) boundByLookup(fqn, key, name string, inside bool, pending *ast
 			if imp == pending || !idx.mayName(imp, name) {
 				continue
 			}
-			of := ofNamedImport
-			if imp.Kind != ast.ImportMembership {
-				of = ofRecursiveImport
-			}
-			if look.passes(namedIn{fqn, of + imp.Imported.Text()}) {
-				continue
-			}
-			targets, known := idx.lookupTargets(fqn, imp.Imported.Text(), of, imp.Imported.Global, imp, look)
+			bears, known := idx.importBears(fqn, name, imp, look)
 			if !known {
-				return nil, nil, false, false, false, false
+				return nameBindings{}, false, false
 			}
-			// An import written under name binds it whatever its target is called: an alias.
-			written := imp.Imported.Parts[len(imp.Imported.Parts)-1].Text == name
-			var bears []string
-			for _, target := range targets {
-				if imp.Kind == ast.ImportMembership && (written || idx.bears(target, name)) {
-					bears = union(bears, []string{target})
-				}
-				if imp.IsRecursive {
-					below, known := idx.namedBelow(target, name)
-					if !known {
-						return nil, nil, false, false, false, false
-					}
-					bears = union(bears, below)
-				}
-			}
-			switch reaches := inside || VisibleOutside(imp.Visibility); {
-			case len(bears) == 0:
-			case gated:
-				filtered, seen = union(filtered, bears), seen || reaches
-			default:
-				bound, visible = union(bound, bears), visible || reaches
-			}
+			b.add(bears, gated, inside || VisibleOutside(imp.Visibility))
 		}
 	}
-	return bound, filtered, visible, seen, false, true
+	return b, false, true
+}
+
+// aliasedByLookup answers the target of the first alias the namespace under fqn
+// declares under key, when it declares one (aliased); visible when the reader sees it.
+func (idx *Index) aliasedByLookup(fqn, key string, inside bool, look *targetLookup) (bound []string, visible, aliased, known bool) {
+	reexported := idx.reexported.at(key)
+	for _, sym := range idx.fqn.at(key) {
+		if sym.Kind != SymbolAlias || reexported.has(sym) {
+			continue
+		}
+		if !inside && !VisibleOutside(sym.Visibility) {
+			return nil, false, true, true
+		}
+		if sym.Recorded() {
+			if sym.Facts.Alias.IsZero() {
+				return nil, false, true, false
+			}
+			return []string{sym.Facts.Alias.FQN}, true, true, true
+		}
+		al, ok := sym.Decl.(*ast.Alias)
+		if !ok || al.For == nil {
+			return nil, false, true, false
+		}
+		bound, known = idx.lookupTargets(fqn, al.For.Text(), ofAlias, al.For.Global, nil, look)
+		return bound, true, true, known
+	}
+	return nil, false, false, true
+}
+
+// importBears lists what the named or recursive import imp, stated through the
+// namespace under fqn, binds name to; nothing while the import is being passed over.
+func (idx *Index) importBears(fqn, name string, imp *ast.Import, look *targetLookup) (bears []string, known bool) {
+	of := ofNamedImport
+	if imp.Kind != ast.ImportMembership {
+		of = ofRecursiveImport
+	}
+	if look.passes(namedIn{fqn, of + imp.Imported.Text()}) {
+		return nil, true
+	}
+	targets, known := idx.lookupTargets(fqn, imp.Imported.Text(), of, imp.Imported.Global, imp, look)
+	if !known {
+		return nil, false
+	}
+	// An import written under name binds it whatever its target is called: an alias.
+	written := imp.Imported.Parts[len(imp.Imported.Parts)-1].Text == name
+	for _, target := range targets {
+		if imp.Kind == ast.ImportMembership && (written || idx.bears(target, name)) {
+			bears = union(bears, []string{target})
+		}
+		if imp.IsRecursive {
+			below, known := idx.namedBelow(target, name)
+			if !known {
+				return nil, false
+			}
+			bears = union(bears, below)
+		}
+	}
+	return bears, true
 }
 
 // mayName reports whether imp may bind name by itself: a named import of an element

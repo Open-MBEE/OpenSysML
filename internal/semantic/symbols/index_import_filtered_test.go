@@ -151,7 +151,7 @@ func TestReadsPastTheIndexAreBounded(t *testing.T) {
 			t.Fatalf("%d reads are kept after %d names, want at most %d", n, i+1, pastIndexCap)
 		}
 	}
-	if n := kept(); n == 0 {
+	if kept() == 0 {
 		t.Error("no read of a name an element is under is kept")
 	}
 }

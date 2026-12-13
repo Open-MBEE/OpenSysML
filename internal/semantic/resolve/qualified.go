@@ -131,6 +131,48 @@ func (r *Resolver) qualifiedSegment(scope *symbols.Scope, qn *ast.QualifiedName,
 // order; it records nothing.
 func (r *Resolver) membersNamed(scope *symbols.Scope, cur *symbols.Symbol, name string, global bool, hide *refFilter) []*symbols.Symbol {
 	from := r.ReferringNamespaceFQN(scope)
+	all := r.ownMembersNamed(scope, cur, name, hide)
+
+	// If local lookup fails (or no scope), look the segment up under the FQN
+	// walked so far. This handles cases like ScalarValues::Real where
+	// ScalarValues is a package from stdlib that was indexed with full FQNs
+	// but doesn't have a populated Scope, at any nesting depth.
+	memberFQN := r.registeredFQN(cur) + "::" + name
+	if len(all) == 0 && r.idx != nil {
+		if visible, settled := r.registeredMembersNamed(scope, cur, name, memberFQN, from, global, hide); settled {
+			return visible
+		}
+	}
+
+	// The name exists under cur but only because a private import surfaced it
+	// there: it is invisible from here (KerML 8.2.3.3), and the member search
+	// below reaches cached symbols by a route that does not know that.
+	if len(all) == 0 && r.idx != nil && r.idx.HiddenFrom(memberFQN, r.memberLookupOrigin(cur, from)) {
+		return nil
+	}
+
+	// A segment may name a member the current symbol inherits rather than
+	// declares: `engine::'4cylEngine'` reaches the variants of the type
+	// `engine` is typed by.
+	if len(all) == 0 {
+		if sym, ok := r.memberNamedThrough(scope, cur, name, hide); ok {
+			all = []*symbols.Symbol{sym}
+		}
+	}
+
+	// A member another general still passes on, past a redefinition on one path, is named as a
+	// chain reads it, where no other route names one.
+	if len(all) == 0 && r.model != nil && cur.Kind != symbols.SymbolPackage {
+		if passed, ok := r.passedOnMembersNamed(cur, name, hide); ok {
+			return passed
+		}
+	}
+	return all
+}
+
+// ownMembersNamed returns the members named name that cur declares, else the one it
+// inherits, else the one its imports surface to scope, less those hide covers.
+func (r *Resolver) ownMembersNamed(scope *symbols.Scope, cur *symbols.Symbol, name string, hide *refFilter) []*symbols.Symbol {
 	var all []*symbols.Symbol
 
 	// Try local scope lookup first if available. A segment names a member of
@@ -155,75 +197,65 @@ func (r *Resolver) membersNamed(scope *symbols.Scope, cur *symbols.Symbol, name 
 			all = []*symbols.Symbol{sym}
 		}
 	}
-
-	// If local lookup fails (or no scope), look the segment up under the FQN
-	// walked so far. This handles cases like ScalarValues::Real where
-	// ScalarValues is a package from stdlib that was indexed with full FQNs
-	// but doesn't have a populated Scope, at any nesting depth.
-	memberFQN := r.registeredFQN(cur) + "::" + name
-	if len(all) == 0 && r.idx != nil {
-		origin := r.memberLookupOrigin(cur, from)
-		found := spelled(r.idx.LookupQualifiedFrom(memberFQN, origin), name)
-		if !global {
-			found = r.notConflatedWith(cur, found)
-		}
-		// A loaded namespace replacing a library's does not read what the library imported.
-		found = r.idx.WithoutLibraryImports(cur, memberFQN, found)
-		candidates := r.withoutHiddenImports(cur.Scope, name, r.namedUnder(r.registeredFQN(cur),
-			r.admittedUnder(r.documentOf(scope), origin, memberFQN, found)))
-		switch visible := hide.without(candidates); {
-		case len(visible) > 0:
-			return visible
-		case len(candidates) > 0:
-			// Only what the reference must not see is declared here; a general may
-			// still contribute the name.
-		case len(found) > 0:
-			// Every candidate the name reaches is filtered out, so it is not a
-			// member of the namespace it appears under (KerML 8.2.4) and no
-			// other route may recover it.
-			return nil
-		}
-	}
-
-	// The name exists under cur but only because a private import surfaced it
-	// there: it is invisible from here (KerML 8.2.3.3), and the member search
-	// below reaches cached symbols by a route that does not know that.
-	if len(all) == 0 && r.idx != nil && r.idx.HiddenFrom(memberFQN, r.memberLookupOrigin(cur, from)) {
-		return nil
-	}
-
-	// A segment may name a member the current symbol inherits rather than
-	// declares: `engine::'4cylEngine'` reaches the variants of the type
-	// `engine` is typed by.
-	if len(all) == 0 {
-		// An import of cur surfaces the name only to a reference it is visible to.
-		visible := func(imp *ast.Import) bool {
-			return r.allVisible > 0 || r.importVisibleFrom(cur, scope, imp)
-		}
-		if sym, ok := r.lookupMemberThrough(cur, name, hide, visible); ok && r.namedThroughNamespace(sym) && !hide.hides(sym) {
-			if sym, ok = r.inheritedAsFrom(cur, sym, hide); ok {
-				all = []*symbols.Symbol{sym}
-			}
-		}
-	}
-
-	// A member another general still passes on, past a redefinition on one path, is named as a
-	// chain reads it, where no other route names one.
-	if len(all) == 0 && r.model != nil && cur.Kind != symbols.SymbolPackage {
-		// A parameter an action node's notation states is the member, in place of the one it redefines.
-		if stated, ok := r.model.(interface {
-			NodeParameterNamed(*symbols.Symbol, string) *symbols.Symbol
-		}); ok {
-			if parameter := stated.NodeParameterNamed(cur, name); parameter != nil {
-				return hide.without([]*symbols.Symbol{parameter})
-			}
-		}
-		if sym, ok := r.soleReadMember(cur, name); ok && sym.IsFeature() && !hide.hides(sym) && visibleAsInheritedMember(cur, sym) &&
-			r.namedThroughNamespace(sym) && sym.OwnerScope != nil && slices.Contains(r.GeneralsClosure(cur), sym.OwnerScope.Owner()) {
-			all = []*symbols.Symbol{sym}
-		}
-	}
 	return all
+}
+
+// registeredMembersNamed reads the index for memberFQN, the segment name under cur: settled, the members hide
+// leaves visible, none when all the name reaches are filtered out; unsettled, another route may still name one.
+func (r *Resolver) registeredMembersNamed(scope *symbols.Scope, cur *symbols.Symbol, name, memberFQN, from string, global bool, hide *refFilter) (visible []*symbols.Symbol, settled bool) {
+	origin := r.memberLookupOrigin(cur, from)
+	found := spelled(r.idx.LookupQualifiedFrom(memberFQN, origin), name)
+	if !global {
+		found = r.notConflatedWith(cur, found)
+	}
+	// A loaded namespace replacing a library's does not read what the library imported.
+	found = r.idx.WithoutLibraryImports(cur, memberFQN, found)
+	candidates := r.withoutHiddenImports(cur.Scope, name, r.namedUnder(r.registeredFQN(cur),
+		r.admittedUnder(r.documentOf(scope), origin, memberFQN, found)))
+	switch visible := hide.without(candidates); {
+	case len(visible) > 0:
+		return visible, true
+	case len(candidates) > 0:
+		// Only what the reference must not see is declared here; a general may
+		// still contribute the name.
+	case len(found) > 0:
+		// Every candidate the name reaches is filtered out, so it is not a member of the
+		// namespace it appears under (KerML 8.2.4) and no other route may recover it.
+		return nil, true
+	}
+	return nil, false
+}
+
+// memberNamedThrough is the member cur inherits under name, read through the imports
+// of cur visible to a reference from scope.
+func (r *Resolver) memberNamedThrough(scope *symbols.Scope, cur *symbols.Symbol, name string, hide *refFilter) (*symbols.Symbol, bool) {
+	// An import of cur surfaces the name only to a reference it is visible to.
+	visible := func(imp *ast.Import) bool {
+		return r.allVisible > 0 || r.importVisibleFrom(cur, scope, imp)
+	}
+	sym, ok := r.lookupMemberThrough(cur, name, hide, visible)
+	if !ok || !r.namedThroughNamespace(sym) || hide.hides(sym) {
+		return nil, false
+	}
+	return r.inheritedAsFrom(cur, sym, hide)
+}
+
+// passedOnMembersNamed answers the parameter an action node's notation states under
+// name, else the feature a general of cur still passes on under it.
+func (r *Resolver) passedOnMembersNamed(cur *symbols.Symbol, name string, hide *refFilter) ([]*symbols.Symbol, bool) {
+	// A parameter an action node's notation states is the member, in place of the one it redefines.
+	if stated, ok := r.model.(interface {
+		NodeParameterNamed(*symbols.Symbol, string) *symbols.Symbol
+	}); ok {
+		if parameter := stated.NodeParameterNamed(cur, name); parameter != nil {
+			return hide.without([]*symbols.Symbol{parameter}), true
+		}
+	}
+	if sym, ok := r.soleReadMember(cur, name); ok && sym.IsFeature() && !hide.hides(sym) && visibleAsInheritedMember(cur, sym) &&
+		r.namedThroughNamespace(sym) && sym.OwnerScope != nil && slices.Contains(r.GeneralsClosure(cur), sym.OwnerScope.Owner()) {
+		return []*symbols.Symbol{sym}, true
+	}
+	return nil, false
 }
 
 // spelled keeps the index entries name, one segment, may name (symbols.Spells).

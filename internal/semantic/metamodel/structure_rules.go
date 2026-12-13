@@ -4298,6 +4298,9 @@ func (e *Evaluator) structureFeatureDirections(element Element, features []Value
 // directionSpellings spells each direction, and unknownDirectionSpelling one that is not known.
 var directionSpellings = [...]byte{ast.DirNone: 'n', ast.DirIn: 'i', ast.DirOut: 'o', ast.DirInOut: 'b'}
 
+// featureChainingFeature names the property a chain-dependent derivation declines over.
+const featureChainingFeature = "Feature::chainingFeature"
+
 const unknownDirectionSpelling = '?'
 
 // structureSharedDirections is the list of direction values, a null last when unknownLast:
@@ -6100,38 +6103,49 @@ func (e *Evaluator) structureRedefinitionCandidates(memberships []Value) (*redef
 		if !ok {
 			return nil, false
 		}
-		var entry redefinitionCandidate
-		for _, member := range members {
-			isFeature, known := e.isMetaclass(member, "Feature")
-			if !known {
-				return nil, false
-			}
-			if !isFeature {
-				continue
-			}
-			if len(members) != 1 {
-				return nil, false
-			}
-			entry.own = e.structureFeatureKey(member)
-			entry.isFeature = true
-			redefined, ok := e.structureAllRedefinedFeatures(member)
-			if !ok {
-				return nil, false
-			}
-			for _, feature := range redefined {
-				if key := e.structureFeatureKey(feature); key != entry.own {
-					entry.redefined = append(entry.redefined, key)
-					if candidates.redefinedByOthers == nil {
-						candidates.redefinedByOthers = make(map[ElementKey]bool)
-					}
-					candidates.redefinedByOthers[key] = true
-				}
-			}
+		entry, ok := e.structureRedefinitionCandidate(candidates, members)
+		if !ok {
+			return nil, false
 		}
 		candidates.entries = append(candidates.entries, entry)
 	}
 	candidates.unredefined = sharedValueList(candidates.without(nil))
 	return candidates, true
+}
+
+// structureRedefinitionCandidate is the candidate a membership bringing members is, noting on
+// candidates what its feature redefines; not ok when a feature is not the only member or is unknown.
+func (e *Evaluator) structureRedefinitionCandidate(candidates *redefinitionCandidates, members []Element) (entry redefinitionCandidate, ok bool) {
+	for _, member := range members {
+		isFeature, known := e.isMetaclass(member, "Feature")
+		if !known {
+			return entry, false
+		}
+		if !isFeature {
+			continue
+		}
+		if len(members) != 1 {
+			return entry, false
+		}
+		entry.own = e.structureFeatureKey(member)
+		entry.isFeature = true
+		redefined, ok := e.structureAllRedefinedFeatures(member)
+		if !ok {
+			return entry, false
+		}
+		for _, feature := range redefined {
+			key := e.structureFeatureKey(feature)
+			if key == entry.own {
+				continue
+			}
+			entry.redefined = append(entry.redefined, key)
+			if candidates.redefinedByOthers == nil {
+				candidates.redefinedByOthers = make(map[ElementKey]bool)
+			}
+			candidates.redefinedByOthers[key] = true
+		}
+	}
+	return entry, true
 }
 
 // without is the memberships less the features one of them or ownedRedefined redefines; a
@@ -6681,7 +6695,7 @@ func (e *Evaluator) structureFeatureTypesAfter(element Element, followed map[Ele
 		return unsupported(Reason{Category: ReasonUnrepresentedEndpoint, Detail: "Feature::type FeatureChaining endpoints are unavailable"})
 	}
 	if len(chaining.Values) != 0 {
-		declined := Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::chainingFeature"}
+		declined := Reason{Category: ReasonDependsOnUnsupported, Dependency: featureChainingFeature}
 		// A chain declaring no type answers as its last chaining feature does (KerML 8.3.3.3.4).
 		last := chaining.Values[len(chaining.Values)-1]
 		if last.Kind != ElementValue {
@@ -7075,48 +7089,67 @@ func (e *Evaluator) featureTypeConforms(specific, general Element) (bool, bool) 
 		}
 		visited[key] = true
 		if symbol := e.structureElementSymbol(candidate); symbol != nil {
-			if e.model == nil || !e.completeSupertypes(symbol) {
-				return false, false
+			supertypes, conforms, known := e.symbolTypeConforms(symbol, generalSymbol)
+			if !known || conforms {
+				return conforms, known
 			}
-			if generalSymbol == nil {
-				for _, super := range e.model.DirectSupertypes(symbol) {
-					queue = append(queue, ElementOf(super))
-				}
-				continue
-			}
-			if !e.completeSupertypes(generalSymbol) {
-				return false, false
-			}
-			if e.model.Conforms(symbol, generalSymbol) {
-				return true, true
-			}
+			queue = append(queue, supertypes...)
 			continue
 		}
-		if e.options.Structure == nil {
-			return false, false
-		}
-		supertypes, ok := e.structureOwnedSupertypes(candidate)
+		generals, ok := e.structureTypeGenerals(candidate)
 		if !ok {
 			return false, false
 		}
-		if e.model != nil && e.resolver != nil && e.resolver.Index() != nil {
-			// A type conforms to the library types it specializes by implication and by its kind.
-			implied, ok := e.structureImpliedBaseFQNs(candidate)
-			if !ok {
-				return false, false
-			}
-			if metaclass, known := e.options.Structure.Metaclass(candidate); known {
-				implied = append(implied, e.model.KerMLClassifierConformanceBaseFQNs(metaclass)...)
-			}
-			for _, fqn := range implied {
-				for _, base := range e.resolver.Index().LookupQualified(fqn) {
-					queue = append(queue, ElementOf(base))
-				}
-			}
-		}
-		queue = append(queue, supertypes...)
+		queue = append(queue, generals...)
 	}
 	return false, true
+}
+
+// symbolTypeConforms reports whether symbol conforms to general by the model's supertypes; with
+// no general symbol to ask the model about, supertypes are the ones still to compare.
+func (e *Evaluator) symbolTypeConforms(symbol, general *symbols.Symbol) (supertypes []Element, conforms, known bool) {
+	if e.model == nil || !e.completeSupertypes(symbol) {
+		return nil, false, false
+	}
+	if general == nil {
+		for _, super := range e.model.DirectSupertypes(symbol) {
+			supertypes = append(supertypes, ElementOf(super))
+		}
+		return supertypes, false, true
+	}
+	if !e.completeSupertypes(general) {
+		return nil, false, false
+	}
+	return nil, e.model.Conforms(symbol, general), true
+}
+
+// structureTypeGenerals lists what a type no symbol stands for conforms to directly: the library
+// types it specializes by implication and by its kind, then its owned supertypes.
+func (e *Evaluator) structureTypeGenerals(candidate Element) ([]Element, bool) {
+	if e.options.Structure == nil {
+		return nil, false
+	}
+	supertypes, ok := e.structureOwnedSupertypes(candidate)
+	if !ok {
+		return nil, false
+	}
+	if e.model == nil || e.resolver == nil || e.resolver.Index() == nil {
+		return supertypes, true
+	}
+	implied, ok := e.structureImpliedBaseFQNs(candidate)
+	if !ok {
+		return nil, false
+	}
+	if metaclass, known := e.options.Structure.Metaclass(candidate); known {
+		implied = append(implied, e.model.KerMLClassifierConformanceBaseFQNs(metaclass)...)
+	}
+	var generals []Element
+	for _, fqn := range implied {
+		for _, base := range e.resolver.Index().LookupQualified(fqn) {
+			generals = append(generals, ElementOf(base))
+		}
+	}
+	return append(generals, supertypes...), true
 }
 
 func (e *Evaluator) structureTypedDefinition(
@@ -7563,7 +7596,7 @@ func (e *Evaluator) structureFeatureTarget(element Element) (Value, bool, bool) 
 	if !handled || !ok {
 		e.recordUnsupportedReason(
 			element, "Feature", "featureTarget",
-			Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::chainingFeature"},
+			Reason{Category: ReasonDependsOnUnsupported, Dependency: featureChainingFeature},
 		)
 		return Value{}, true, false
 	}
@@ -7662,11 +7695,11 @@ func (e *Evaluator) structureImpliedFeaturingTypes(
 	}
 	chains, handled, ok := e.structureFeatureChaining(element)
 	if !handled || !ok {
-		return nil, Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::chainingFeature"}, false
+		return nil, Reason{Category: ReasonDependsOnUnsupported, Dependency: featureChainingFeature}, false
 	}
 	if len(chains.Values) > 0 {
 		if chains.Values[0].Kind != ElementValue {
-			return nil, Reason{Category: ReasonUnrepresentedEndpoint, Detail: "Feature::chainingFeature"}, false
+			return nil, Reason{Category: ReasonUnrepresentedEndpoint, Detail: featureChainingFeature}, false
 		}
 		features, handled, ok := e.structureFeaturingTypes(
 			chains.Values[0].Element, seen, class, property,
@@ -8639,11 +8672,6 @@ func (e *Evaluator) structureConnectorEndReferences(element Element) ([][]Value,
 			Detail:   "Connector::relatedFeature has no owned end features",
 		})
 	}
-	// An end attached to a member no element stands for references a feature, not nothing: the connector is unanswered.
-	unrepresentedEnd := Reason{
-		Category: ReasonUnrepresentedEndpoint,
-		Detail:   "Connector::relatedFeature end references a member no element stands for",
-	}
 	var byEnd [][]Value
 	for _, end := range ends.Values {
 		if end.Kind != ElementValue {
@@ -8669,44 +8697,63 @@ func (e *Evaluator) structureConnectorEndReferences(element Element) ([][]Value,
 				// A name resolving to nothing holds its position: the end after it stays the target.
 				byEnd = append(byEnd, nil)
 			case minted:
-				return unsupported(unrepresentedEnd)
+				return unsupported(unrepresentedConnectorEnd())
 			}
 			continue
 		}
-		var referenced []Value
-		for _, reference := range references.Values {
-			if reference.Kind != ElementValue {
-				return unsupported(Reason{
-					Category: ReasonUnrepresentedElement,
-					Detail:   "Connector::relatedFeature ReferenceSubsetting is not represented as an Element",
-				})
-			}
-			// An end whose reference names nothing relates nothing; the other ends still do.
-			if e.hasUnresolvedRelatedElement(reference.Element, "referencedFeature") {
-				if _, _, unrepresented := e.structureMintedSuccessionEnd(end.Element); unrepresented {
-					return unsupported(unrepresentedEnd)
-				}
-				continue
-			}
-			targets, ok := e.relationshipEndpoints(reference.Element, "referencedFeature")
-			if !ok {
-				return unsupported(Reason{
-					Category: ReasonUnrepresentedEndpoint,
-					Detail:   "Connector::relatedFeature ReferenceSubsetting target is unavailable",
-				})
-			}
-			filtered, ok := e.structureFilterValues(targets, "Feature")
-			if !ok {
-				return unsupported(Reason{
-					Category: ReasonUnrepresentedElement,
-					Detail:   "Connector::relatedFeature target metaclass is unavailable",
-				})
-			}
-			referenced = append(referenced, filtered...)
+		referenced, failure := e.structureEndReferenced(end.Element, references.Values)
+		if failure != nil {
+			return unsupported(*failure)
 		}
 		byEnd = append(byEnd, referenced)
 	}
 	return byEnd, true, true
+}
+
+// unrepresentedConnectorEnd is why a connector is unanswered when an end is attached to a
+// member no element stands for: the end references a feature, not nothing.
+func unrepresentedConnectorEnd() Reason {
+	return Reason{
+		Category: ReasonUnrepresentedEndpoint,
+		Detail:   "Connector::relatedFeature end references a member no element stands for",
+	}
+}
+
+// structureEndReferenced lists the features the ReferenceSubsetting relationships of a
+// connector's end name; failure is why they are unavailable.
+func (e *Evaluator) structureEndReferenced(end Element, references []Value) (referenced []Value, failure *Reason) {
+	for _, reference := range references {
+		if reference.Kind != ElementValue {
+			return nil, &Reason{
+				Category: ReasonUnrepresentedElement,
+				Detail:   "Connector::relatedFeature ReferenceSubsetting is not represented as an Element",
+			}
+		}
+		// An end whose reference names nothing relates nothing; the other ends still do.
+		if e.hasUnresolvedRelatedElement(reference.Element, "referencedFeature") {
+			if _, _, unrepresented := e.structureMintedSuccessionEnd(end); unrepresented {
+				reason := unrepresentedConnectorEnd()
+				return nil, &reason
+			}
+			continue
+		}
+		targets, ok := e.relationshipEndpoints(reference.Element, "referencedFeature")
+		if !ok {
+			return nil, &Reason{
+				Category: ReasonUnrepresentedEndpoint,
+				Detail:   "Connector::relatedFeature ReferenceSubsetting target is unavailable",
+			}
+		}
+		filtered, ok := e.structureFilterValues(targets, "Feature")
+		if !ok {
+			return nil, &Reason{
+				Category: ReasonUnrepresentedElement,
+				Detail:   "Connector::relatedFeature target metaclass is unavailable",
+			}
+		}
+		referenced = append(referenced, filtered...)
+	}
+	return referenced, nil
 }
 
 // structureImpliedEndReference is the feature a succession's minted end references without owning the subsetting

@@ -918,108 +918,15 @@ func (idx *Index) wildcardTarget(pkgFQN, targetText string, all bool, look *targ
 // seekWildcardTarget resolves the target of the wildcard import stated against the
 // index as it stands.
 func (idx *Index) seekWildcardTarget(stated namedIn, all bool, look *targetLookup) string {
-	pkgFQN, targetText := stated.fqn, stated.name
-	first, rest, qualified := strings.Cut(targetText, "::")
-	walk := lookupWalk{name: first, importer: pkgFQN, target: targetText, seen: look.unseen(), look: look}
-	defer look.recycle(walk.seen)
-seek:
-	for prefix := pkgFQN; prefix != ""; {
-		key := prefix + "::" + first
-		idx.readName(prefix)
-		idx.readName(key)
-		// A member the namespace owns is found before any import of its name.
-		owned := idx.declaresUnder(key)
-		if !owned && idx.mayInherit(prefix) {
-			// What the namespace inherits is the semantic model's to answer.
-			if idx.leftToLookup != nil {
-				idx.leftToLookup[stated] = true
-			}
-			return ""
-		}
-		if !owned && idx.namesByLookup(prefix, key, true, &walk) {
-			// The segment is bound as name lookup reads it here, when the index can tell.
-			fqn, found, known := idx.boundBeside(pkgFQN, targetText, prefix, first, look)
-			switch {
-			case found && qualified:
-				return idx.memberTarget(fqn, rest, all, look)
-			case found:
-				return fqn
-			case known:
-				// Nothing bears it here, or what does hides each other: it is sought further out.
-				if i := lastSeparator(prefix); i >= 0 {
-					prefix = prefix[:i]
-					continue
-				}
-				break seek
-			}
-			if idx.leftToLookup != nil {
-				idx.leftToLookup[stated] = true
-			}
-			return ""
-		}
-		// What an import whose target name lookup follows brought binds no other
-		// import's first segment by itself: beside one, the segment is bound to the
-		// one namespace name lookup reads there, when the index can tell.
-		if !owned && idx.leavesToLookup(prefix, look) {
-			brings := idx.leftBrings(prefix, first, look)
-			fqn, found, known := idx.boundBeside(pkgFQN, targetText, prefix, first, look)
-			switch {
-			case found:
-				if !brings {
-					idx.noteUnnamed(&walk)
-				}
-				if qualified {
-					fqn = idx.memberTarget(fqn, rest, all, look)
-				}
-			case known && !brings:
-				// None or several bear it here: it is sought further out.
-				if i := lastSeparator(prefix); i >= 0 {
-					prefix = prefix[:i]
-					continue
-				}
-				break seek
-			}
-			if fqn == "" && idx.leftToLookup != nil {
-				idx.leftToLookup[stated] = true
-			}
+	first, rest, qualified := strings.Cut(stated.name, "::")
+	seek := wildcardSeek{
+		stated: stated, first: first, rest: rest, qualified: qualified, all: all, look: look,
+		walk: lookupWalk{name: first, importer: stated.fqn, target: stated.name, seen: look.unseen(), look: look},
+	}
+	defer look.recycle(seek.walk.seen)
+	for prefix := stated.fqn; prefix != ""; {
+		if fqn, settled := idx.seekWildcardTargetIn(&seek, prefix); settled {
 			return fqn
-		}
-		// The nearest namespace binding the first segment binds the target. Past a
-		// segment a wildcard import brought, the rest is left to name lookup too.
-		if fqn, ok := idx.wildcardTargetAt(key); ok {
-			// Whether a filtered import brings the segment is the semantic model's to
-			// answer, so the target is left to name lookup.
-			if !owned && idx.conditional(key) {
-				if idx.leftToLookup != nil {
-					idx.leftToLookup[stated] = true
-				}
-				return ""
-			}
-			idx.noteUnnamed(&walk)
-			switch {
-			case !qualified:
-				return fqn
-			case owned:
-				return idx.memberTarget(fqn, rest, all, look)
-			}
-			// Past a segment a wildcard import brought, the rest is read as name lookup
-			// reads the segment here, when the index can tell.
-			fqn, found, known := idx.boundBeside(pkgFQN, targetText, prefix, first, look)
-			switch {
-			case found:
-				return idx.memberTarget(fqn, rest, all, look)
-			case !known:
-				return ""
-			}
-		} else if len(idx.reexported.at(key)) > 1 {
-			// Of several its wildcard imports brought, the one name lookup reads here.
-			if fqn, found, _ := idx.boundBeside(pkgFQN, targetText, prefix, first, look); found {
-				idx.noteUnnamed(&walk)
-				if qualified {
-					fqn = idx.memberTarget(fqn, rest, all, look)
-				}
-				return fqn
-			}
 		}
 		i := lastSeparator(prefix)
 		if i < 0 {
@@ -1027,7 +934,7 @@ seek:
 		}
 		prefix = prefix[:i]
 	}
-	idx.noteUnnamed(&walk)
+	idx.noteUnnamed(&seek.walk)
 
 	// Global namespace
 	idx.readName(first)
@@ -1040,6 +947,137 @@ seek:
 
 	// Target not found or ambiguous
 	return ""
+}
+
+// wildcardSeek is one seekWildcardTarget: the import stated, its target's first
+// segment and the rest, and the walk its reads are noted on.
+type wildcardSeek struct {
+	stated      namedIn
+	first, rest string
+	qualified   bool
+	all         bool
+	look        *targetLookup
+	walk        lookupWalk
+}
+
+// leaveToLookup leaves the import stated to name lookup while importers are derived afresh.
+func (idx *Index) leaveToLookup(stated namedIn) string {
+	if idx.leftToLookup != nil {
+		idx.leftToLookup[stated] = true
+	}
+	return ""
+}
+
+// boundBesideIn is boundBeside for the first segment of s read in prefix.
+func (idx *Index) boundBesideIn(s *wildcardSeek, prefix string) (fqn string, found, known bool) {
+	return idx.boundBeside(s.stated.fqn, s.stated.name, prefix, s.first, s.look)
+}
+
+// seekWildcardTargetIn reads the target's first segment in the namespace prefix.
+// Unsettled, the segment is sought in the enclosing namespace.
+func (idx *Index) seekWildcardTargetIn(s *wildcardSeek, prefix string) (fqn string, settled bool) {
+	key := prefix + "::" + s.first
+	idx.readName(prefix)
+	idx.readName(key)
+	// A member the namespace owns is found before any import of its name.
+	owned := idx.declaresUnder(key)
+	switch {
+	case owned:
+	case idx.mayInherit(prefix):
+		// What the namespace inherits is the semantic model's to answer.
+		return idx.leaveToLookup(s.stated), true
+	case idx.namesByLookup(prefix, key, true, &s.walk):
+		return idx.seekNamedByLookup(s, prefix)
+	case idx.leavesToLookup(prefix, s.look):
+		return idx.seekBesideLeft(s, prefix)
+	}
+	// The nearest namespace binding the first segment binds the target. Past a
+	// segment a wildcard import brought, the rest is left to name lookup too.
+	if fqn, ok := idx.wildcardTargetAt(key); ok {
+		return idx.seekPastBound(s, prefix, key, fqn, owned)
+	}
+	return idx.seekAmongReexported(s, prefix, key)
+}
+
+// seekNamedByLookup binds the segment as name lookup reads it in prefix, when the index can tell.
+func (idx *Index) seekNamedByLookup(s *wildcardSeek, prefix string) (string, bool) {
+	fqn, found, known := idx.boundBesideIn(s, prefix)
+	switch {
+	case found && s.qualified:
+		return idx.memberTarget(fqn, s.rest, s.all, s.look), true
+	case found:
+		return fqn, true
+	case known:
+		// Nothing bears it here, or what does hides each other: it is sought further out.
+		return "", false
+	}
+	return idx.leaveToLookup(s.stated), true
+}
+
+// seekBesideLeft reads the segment in a namespace with an import left to name lookup, which binds no other
+// import's first segment by itself: the segment is the one namespace name lookup reads there, when the index can tell.
+func (idx *Index) seekBesideLeft(s *wildcardSeek, prefix string) (string, bool) {
+	brings := idx.leftBrings(prefix, s.first, s.look)
+	fqn, found, known := idx.boundBesideIn(s, prefix)
+	switch {
+	case found:
+		if !brings {
+			idx.noteUnnamed(&s.walk)
+		}
+		if s.qualified {
+			fqn = idx.memberTarget(fqn, s.rest, s.all, s.look)
+		}
+	case known && !brings:
+		// None or several bear it here: it is sought further out.
+		return "", false
+	}
+	if fqn == "" {
+		idx.leaveToLookup(s.stated)
+	}
+	return fqn, true
+}
+
+// seekPastBound answers the target whose first segment the namespace prefix binds to fqn.
+func (idx *Index) seekPastBound(s *wildcardSeek, prefix, key, fqn string, owned bool) (string, bool) {
+	// Whether a filtered import brings the segment is the semantic model's to
+	// answer, so the target is left to name lookup.
+	if !owned && idx.conditional(key) {
+		return idx.leaveToLookup(s.stated), true
+	}
+	idx.noteUnnamed(&s.walk)
+	switch {
+	case !s.qualified:
+		return fqn, true
+	case owned:
+		return idx.memberTarget(fqn, s.rest, s.all, s.look), true
+	}
+	// Past a segment a wildcard import brought, the rest is read as name lookup
+	// reads the segment here, when the index can tell.
+	fqn, found, known := idx.boundBesideIn(s, prefix)
+	switch {
+	case found:
+		return idx.memberTarget(fqn, s.rest, s.all, s.look), true
+	case !known:
+		return "", true
+	}
+	return "", false
+}
+
+// seekAmongReexported answers, of several the namespace's wildcard imports brought
+// under key, the one name lookup reads there.
+func (idx *Index) seekAmongReexported(s *wildcardSeek, prefix, key string) (string, bool) {
+	if len(idx.reexported.at(key)) <= 1 {
+		return "", false
+	}
+	fqn, found, _ := idx.boundBesideIn(s, prefix)
+	if !found {
+		return "", false
+	}
+	idx.noteUnnamed(&s.walk)
+	if s.qualified {
+		fqn = idx.memberTarget(fqn, s.rest, s.all, s.look)
+	}
+	return fqn, true
 }
 
 // anyClaim reports whether fn holds for a claim among docs.

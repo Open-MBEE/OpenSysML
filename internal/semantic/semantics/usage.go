@@ -9,18 +9,18 @@ import (
 
 // UsageMayTimeVary derives SysML Usage::mayTimeVary (SysML v2 §8.3.6.4).
 func (m *Model) UsageMayTimeVary(sym *symbols.Symbol) bool {
-	return m.usageMayTimeVary(sym, func() bool { return m.conformsByName(sym, "Actions::Action") })
+	return m.usageMayTimeVary(sym, func() bool { return m.conformsByName(sym, fqnAction) })
 }
 
 // UsageMayTimeVaryNaming is UsageMayTimeVary for sym once it names target in place of the types in
 // but, which a declaration still being written names where the feature goes.
 func (m *Model) UsageMayTimeVaryNaming(sym, target *symbols.Symbol, but []*symbols.Symbol) bool {
 	return m.usageMayTimeVary(sym, func() bool {
-		if m.conformsByName(target, "Actions::Action") {
+		if m.conformsByName(target, fqnAction) {
 			return true
 		}
 		for _, general := range m.DirectSupertypes(sym) {
-			if !slices.Contains(but, general) && m.conformsByName(general, "Actions::Action") {
+			if !slices.Contains(but, general) && m.conformsByName(general, fqnAction) {
 				return true
 			}
 		}
@@ -199,7 +199,7 @@ func (m *Model) UsageMayTimeVaryForOwningType(sym, owner *symbols.Symbol) bool {
 		m.conformsByName(sym, "Occurrences::HappensLink") {
 		return false
 	}
-	return !m.EffectiveIsComposite(sym) || !m.conformsByName(sym, "Actions::Action")
+	return !m.EffectiveIsComposite(sym) || !m.conformsByName(sym, fqnAction)
 }
 
 // FeatureIsVariable derives KerML Feature::isVariable (KerML 1.1 §8.3.3.1): declared by
