@@ -237,15 +237,16 @@ func TestHint(t *testing.T) {
 	}
 }
 
-// Notation quotes the segments no basic name spells and leaves a keyword the
-// library writes bare as it is, so `TriggerKind::when` is offered as written.
+// Notation quotes the segments no basic name spells, a reserved word among them,
+// so `TriggerKind::'when'` is offered as a reference may be written.
 func TestNotation(t *testing.T) {
 	tests := map[string]string{
 		"":                                  "",
 		"SA-506":                            "'SA-506'",
 		"T::SA-506":                         "T::'SA-506'",
 		"My Pkg::Car":                       "'My Pkg'::Car",
-		"SysML::Systems::TriggerKind::when": "SysML::Systems::TriggerKind::when",
+		"SysML::Systems::TriggerKind::when": "SysML::Systems::TriggerKind::'when'",
+		"$::P::part":                        "$::P::'part'",
 		"BaseFunctions::#::index":           "BaseFunctions::'#'::index",
 		"$::T::SA-506":                      "$::T::'SA-506'",
 		"T::'left::right-X'":                "T::'left::right-X'",

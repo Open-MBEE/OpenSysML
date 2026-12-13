@@ -194,10 +194,16 @@ const globalRoot = "$::"
 // Name writes a registered name as it is typed back: quoted unless a basic name
 // spells it, so a name holding `::` is one segment however it reads.
 func Name(name string) string {
-	if source.IsIdentifier(name) {
+	if basicName(name) {
 		return name
 	}
 	return source.UnrestrictedNameText(name)
+}
+
+// basicName reports whether a reference may write name bare: a reserved word of
+// either language is spelled like a basic name and is none (KerML 8.2.2.3).
+func basicName(name string) bool {
+	return source.IsIdentifier(name) && !source.IsKeyword(name)
 }
 
 // Spelled writes the registered fqn whose last segment is name as it is typed
@@ -211,7 +217,7 @@ func Spelled(fqn, name string) string {
 }
 
 // Notation writes a registered qualified name as it is typed back: a segment no
-// basic name spells is quoted, one the library writes bare (`when`) is left so.
+// basic name spells is quoted, a reserved word the library declares bare (`when`) too.
 func Notation(fqn string) string {
 	if fqn == "" {
 		return fqn
@@ -219,7 +225,7 @@ func Notation(fqn string) string {
 	rest, global := strings.CutPrefix(fqn, globalRoot)
 	segs := segments(rest)
 	for i, seg := range segs {
-		if !quoted(seg) && !source.IsIdentifier(seg) {
+		if !quoted(seg) && !basicName(seg) {
 			segs[i] = source.UnrestrictedNameText(seg)
 		}
 	}
