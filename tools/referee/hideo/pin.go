@@ -104,6 +104,29 @@ func (p Pin) Verify(dir string) error {
 	return nil
 }
 
+// measured are the paths of the suite an outcome depends on: the cases and the models they
+// read, the two readers that are run, and the runner whose commands the ratchet mirrors.
+var measured = []string{suiteDir + "/data", pythonDir, goDir, suiteDir + "/run-all.sh"}
+
+// Behind fetches the suite's default branch into the checkout at dir, changing no tracked file,
+// and lists the measured paths in which its head differs from the pin.
+func (p Pin) Behind(dir string) (head string, changed []string, err error) {
+	if _, err := git(dir, "fetch", "--quiet", "--depth", "1", p.Repository, "HEAD"); err != nil {
+		return "", nil, err
+	}
+	if head, err = git(dir, "rev-parse", "FETCH_HEAD^{commit}"); err != nil || head == p.Commit {
+		return head, nil, err
+	}
+	names, err := git(dir, append([]string{"diff", "--name-only", p.Commit, head, "--"}, measured...)...)
+	if err != nil {
+		return "", nil, err
+	}
+	if names != "" {
+		changed = strings.Split(names, "\n")
+	}
+	return head, changed, nil
+}
+
 // gitTimeout and maxGitAnswer bound one git query about the suite's checkout.
 const (
 	gitTimeout   = 5 * time.Minute

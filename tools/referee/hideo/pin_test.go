@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -138,5 +139,59 @@ func TestVerifyRefusesAnUntrackedFile(t *testing.T) {
 	write(goDir + "/extra_test.go")
 	if err := pin.Verify(dir); err == nil || !strings.Contains(err.Error(), "untracked files") || !strings.Contains(err.Error(), "extra_test.go") {
 		t.Errorf("an untracked test file: %v", err)
+	}
+}
+
+// A head that moved only outside the measured paths leaves the pin current; one that
+// added a case or changed a reader names what changed.
+func TestBehindNamesTheMeasuredPathsTheHeadMoved(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	upstream, checkout := t.TempDir(), t.TempDir()
+	commit := func(name string) string {
+		t.Helper()
+		path := filepath.Join(upstream, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(name+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, args := range [][]string{{"add", "."}, {"-c", "user.name=t", "-c", "user.email=t@example.test", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", name}} {
+			if _, err := git(upstream, args...); err != nil {
+				t.Fatal(err)
+			}
+		}
+		head, err := git(upstream, "rev-parse", "HEAD")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return head
+	}
+	if _, err := git(upstream, "init", "--quiet"); err != nil {
+		t.Fatal(err)
+	}
+	pin := Pin{Repository: upstream, Commit: commit(suiteDir + "/data/cases/B20.json")}
+	for _, args := range [][]string{{"init", "--quiet"}, {"fetch", "--quiet", "--depth", "1", upstream, pin.Commit}, {"checkout", "--quiet", "FETCH_HEAD"}} {
+		if _, err := git(checkout, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if head, changed, err := pin.Behind(checkout); err != nil || head != pin.Commit || len(changed) != 0 {
+		t.Errorf("at the head: %s, %v, %v", head, changed, err)
+	}
+	snapshot := commit(suiteDir + "/report-all-SNAPSHOT.md")
+	if head, changed, err := pin.Behind(checkout); err != nil || head != snapshot || len(changed) != 0 {
+		t.Errorf("a head that moved a snapshot: %s, %v, %v", head, changed, err)
+	}
+	commit(suiteDir + "/data/cases/B21.json")
+	moved := commit(pythonDir + "/test_matrices.py")
+	head, changed, err := pin.Behind(checkout)
+	if want := []string{suiteDir + "/data/cases/B21.json", pythonDir + "/test_matrices.py"}; err != nil || head != moved || !slices.Equal(changed, want) {
+		t.Errorf("a head with a new case and a changed reader: %s, %v, %v", head, changed, err)
+	}
+	if err := pin.Verify(checkout); err != nil {
+		t.Errorf("the fetch left the checkout other than the pin: %v", err)
 	}
 }
