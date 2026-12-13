@@ -183,7 +183,7 @@ func TestSharingRolesOnTheRendering(t *testing.T) {
 		Edges: []Edge{{From: "n1", To: "n0", Kind: EdgeAssociation}, {From: "n3", To: "n2", Kind: EdgeAssociation}},
 		Notes: []Note{{Anchor: "n3", Text: "why"}, {EdgeFrom: "n3", EdgeTo: "n2", Text: "how"}},
 	}
-	if got := r.sharingRoles(RolesSeparate); got != r {
+	if r.sharingRoles(RolesSeparate) != r {
 		t.Error("separate copied the rendering")
 	}
 	out := r.sharingRoles(RolesShared)
@@ -206,11 +206,11 @@ func TestSharingRolesOnTheRendering(t *testing.T) {
 	}
 	run := *r
 	run.Run = true
-	if got := run.sharingRoles(RolesShared); got != &run {
+	if run.sharingRoles(RolesShared) != &run {
 		t.Error("a run's drawing was merged")
 	}
 	single := &Rendering{Kind: KindCase, Roots: r.Roots[:1]}
-	if got := single.sharingRoles(RolesShared); got != single {
+	if single.sharingRoles(RolesShared) != single {
 		t.Error("a rendering sharing no role was copied")
 	}
 }

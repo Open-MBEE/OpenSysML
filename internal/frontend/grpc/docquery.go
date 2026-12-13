@@ -95,7 +95,7 @@ func (s *Service) RunDocumentQuery(ctx context.Context, req *pb.RunDocumentQuery
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	result, err := queryexec.Execute(program, qctx, bindings, queryexec.Options{Context: ctx})
+	result, err := queryexec.Execute(program, qctx, bindings, queryexec.Options{Stop: ctx.Err})
 	if gone := callerGone(ctx, err); gone != nil {
 		return nil, gone
 	}
@@ -228,7 +228,7 @@ func (s *Service) RenderDocument(ctx context.Context, req *pb.RenderDocumentRequ
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	rendered, err := docset.Render(qctx, sym, cachedSourceText(cached), docset.Options{Form: form, Context: ctx})
+	rendered, err := docset.RenderContext(ctx, qctx, sym, cachedSourceText(cached), docset.Options{Form: form})
 	// A caller gone during the render gets no answer, written or refused.
 	if gone := ctx.Err(); gone != nil {
 		return nil, gone
