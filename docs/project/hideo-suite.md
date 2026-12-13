@@ -210,7 +210,5 @@ properties to one another, whatever its metaclass:
   is the element its own qualified name looks up.
 
 An invariant the tree does not yet hold is listed in the test's `knownOwnershipGaps` with the
-issue that tracks it: the relationship `owner` of #2929, and for #3042 the names of a flow's
-payload and ends, and of a transition's implied `transitionLink` and `transitionLinkSource`,
-looking up the library features they redefine. The list is exact: a violation it does not name fails, and so does an entry
+issue that tracks it: the relationship `owner` of #2929. The list is exact: a violation it does not name fails, and so does an entry
 nothing violates any more, so the fix removes its entry and the invariant holds from then on.

@@ -423,8 +423,8 @@ func (m *Model) positionallyNamedParameters(owner *symbols.Symbol) []*symbols.Sy
 
 // impliedNamedMembers are the features owner owns under a name no scope binds for them, the one of the
 // library feature each redefines (KerML 8.3.3.3.4 effectiveName): a flow's payload stated by its type
-// (8.3.4.9.5) and the ends its `from` and `to` imply, and a transition's transitionLinkSource and
-// transitionLink (SysML 8.3.17.9).
+// (8.3.4.9.5) and the ends its `from` and `to` imply, the feature such an end owns, and a transition's
+// transitionLinkSource and transitionLink (SysML 8.3.17.9).
 func (m *Model) impliedNamedMembers(owner *symbols.Symbol) []*symbols.Symbol {
 	if m == nil || owner == nil || owner.Implicit != nil || owner.Recorded() {
 		return nil
@@ -449,6 +449,7 @@ func (m *Model) impliedNamedMembers(owner *symbols.Symbol) []*symbols.Symbol {
 			add(end)
 		}
 	}
+	add(m.FlowEndFeatureMember(owner))
 	if parts := m.transitionPartsOf(owner); parts != nil {
 		if len(parts.linkParameters) > 0 {
 			add(parts.linkParameters[0])
