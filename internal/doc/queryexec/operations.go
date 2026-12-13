@@ -524,118 +524,186 @@ func (e *executor) evaluateWhereFeature(expression queryplan.Expression) (sequen
 	if err != nil {
 		return sequence{}, err
 	}
-	operator, err := e.stringArgument(expression, "operator")
-	if err != nil {
-		return sequence{}, err
-	}
-	expected, err := e.stringArgument(expression, "value")
-	if err != nil {
-		return sequence{}, err
-	}
-	comparison, compareErr := newFeatureComparison(operator, expected)
-	if compareErr != nil {
-		if compareErr != errComparison {
-			return sequence{}, e.invalidArgument(expression, "value", expected)
-		}
-		return sequence{}, e.operatorError(expression, operator)
-	}
-	tolerate, err := e.tolerateArgument(expression)
+	filter, err := e.newFeatureFilter(expression, property)
 	if err != nil {
 		return sequence{}, err
 	}
 	if len(source.values) == 0 {
 		return source, nil
 	}
-	result := filtered(source)
-	var known pathEvidence
-	var missing []*Error
 	seen := newCandidates()
 	columnIndex := projectedColumn(source, property)
 	// Operand evidence comes from the query's starting rows, so conjunction
 	// term order cannot change an operand's verdict.
-	evidence := e.builtinShadowEvidence(source, property, comparison, columnIndex)
-	if evidence.interrupted != nil {
-		return sequence{}, evidence.interrupted
+	filter.evidence = e.builtinShadowEvidence(source, property, filter.comparison, columnIndex)
+	if filter.evidence.interrupted != nil {
+		return sequence{}, filter.evidence.interrupted
 	}
-	var columnErr error
-	columnComparable := false
+	result, err := filter.selected(source, columnIndex, seen)
+	if err != nil {
+		return sequence{}, err
+	}
+	if filter.known.unknown() {
+		if err := e.unknownUnlessDeclared(expression, property, seen); err != nil {
+			return sequence{}, err
+		}
+	}
+	if err := joinMissing(filter.missing); err != nil {
+		return sequence{}, err
+	}
+	return result, nil
+}
+
+// newFeatureFilter reads the operator, value and tolerance a where-feature filter states.
+func (e *executor) newFeatureFilter(expression queryplan.Expression, property string) (*featureFilter, error) {
+	operator, err := e.stringArgument(expression, "operator")
+	if err != nil {
+		return nil, err
+	}
+	expected, err := e.stringArgument(expression, "value")
+	if err != nil {
+		return nil, err
+	}
+	comparison, compareErr := newFeatureComparison(operator, expected)
+	if compareErr != nil {
+		return nil, e.comparisonError(expression, operator, expected, compareErr)
+	}
+	tolerate, err := e.tolerateArgument(expression)
+	if err != nil {
+		return nil, err
+	}
+	return &featureFilter{e: e, expression: expression, property: property, operator: operator, expected: expected,
+		comparison: comparison, tolerate: tolerate}, nil
+}
+
+// comparisonError is the query error for an operand a comparison refused: an operator
+// that does not apply, else a value that is not one.
+func (e *executor) comparisonError(expression queryplan.Expression, operator, expected string, compareErr error) error {
+	if compareErr != errComparison {
+		return e.invalidArgument(expression, "value", expected)
+	}
+	return e.operatorError(expression, operator)
+}
+
+// featureFilter compares the values a where-feature filter reads with its operand.
+type featureFilter struct {
+	e                            *executor
+	expression                   queryplan.Expression
+	property, operator, expected string
+	comparison                   comparison
+	// tolerate reads a feature a row does not have as absent rather than missing.
+	tolerate bool
+	evidence builtinShadowEvidence
+	// known is how far the rows reached the feature, missing the rows that lack it.
+	known   pathEvidence
+	missing []*Error
+	// columnErr is the first refusal of a computed column's cell; columnComparable
+	// reports that some value of the selected column took the operand.
+	columnErr        error
+	columnComparable bool
+}
+
+// selected keeps the rows of source one of whose values satisfies the comparison, noting
+// each row read in seen.
+func (f *featureFilter) selected(source sequence, columnIndex int, seen *candidates) (sequence, error) {
+	e := f.e
+	result := filtered(source)
 	for i := range source.values {
 		if err := e.interrupt.step(); err != nil {
 			return sequence{}, err
 		}
 		e.note(seen, source.values[i])
-		values, reach, origins, valueErr := e.featureValues(expression, source, i, property, columnIndex)
-		if valueErr != nil {
-			if !tolerate || !unserved(valueErr) {
-				return sequence{}, valueErr
-			}
-			// A property the evaluator does not derive is absent, as tolerated.
-			values, reach, origins = nil, pathAbsent, nil
-		}
-		if reach == pathAbsent && !tolerate {
-			if m := e.missingFeature(expression, property, source.values[i]); m != nil {
-				missing = append(missing, m)
-			}
-		}
-		known.note(reach)
-		for j, actual := range values {
-			origin := sourceModel
-			if j < len(origins) {
-				origin = origins[j]
-			}
-			match, compareErr := e.compareValue(actual, comparison)
-			if compareErr != nil {
-				switch {
-				case origin == sourceColumn:
-					// A computed column is heterogeneous: an incompatible cell
-					// does not hide a comparable one, whether it matches or not.
-					if columnErr == nil {
-						columnErr = compareErr
-					}
-					continue
-				case (origin == sourceBuiltin || origin == sourceProjectedBuiltin) && evidence.shadowed && evidence.comparable:
-					// A built-in defers only to a shadow that can take the
-					// operand; a filtered-out, incompatible shadow cannot.
-					continue
-				case (origin == sourceShadow || origin == sourceProjectedShadow) && evidence.comparable:
-					// A value read from a feature shadowing a built-in name
-					// follows the shadow's operand, whatever the term order.
-					continue
-				}
-				if compareErr == errComparison && evidenceCanExcuse(origin) && evidence.unavailable != nil {
-					// Evidence could not finish reading, so the operand's
-					// verdict is not the reason a deferring value failed.
-					return sequence{}, evidence.unavailable
-				}
-				if compareErr != errComparison {
-					return sequence{}, e.invalidArgument(expression, "value", expected)
-				}
-				return sequence{}, e.operatorError(expression, operator)
-			}
-			// Any successful comparison in the selected column shows its
-			// operand is valid, whatever layer supplied the value.
-			columnComparable = true
-			if match {
-				appendSelected(&result, source, i)
-				break
-			}
-		}
-	}
-	if columnErr != nil && !columnComparable {
-		if columnErr != errComparison {
-			return sequence{}, e.invalidArgument(expression, "value", expected)
-		}
-		return sequence{}, e.operatorError(expression, operator)
-	}
-	if known.unknown() {
-		if err := e.unknownUnlessDeclared(expression, property, seen); err != nil {
+		values, origins, err := f.read(source, i, columnIndex)
+		if err != nil {
 			return sequence{}, err
 		}
+		match, err := f.matches(values, origins)
+		if err != nil {
+			return sequence{}, err
+		}
+		if match {
+			appendSelected(&result, source, i)
+		}
 	}
-	if err := joinMissing(missing); err != nil {
-		return sequence{}, err
+	if f.columnErr != nil && !f.columnComparable {
+		return sequence{}, e.comparisonError(f.expression, f.operator, f.expected, f.columnErr)
 	}
 	return result, nil
+}
+
+// read reads the feature's values on row i and the layer each comes from, noting how far
+// the row reached it.
+func (f *featureFilter) read(source sequence, i, columnIndex int) ([]Value, []valueSource, error) {
+	e := f.e
+	values, reach, origins, valueErr := e.featureValues(f.expression, source, i, f.property, columnIndex)
+	if valueErr != nil {
+		if !f.tolerate || !unserved(valueErr) {
+			return nil, nil, valueErr
+		}
+		// A property the evaluator does not derive is absent, as tolerated.
+		values, reach, origins = nil, pathAbsent, nil
+	}
+	if reach == pathAbsent && !f.tolerate {
+		if m := e.missingFeature(f.expression, f.property, source.values[i]); m != nil {
+			f.missing = append(f.missing, m)
+		}
+	}
+	f.known.note(reach)
+	return values, origins, nil
+}
+
+// matches reports whether one of a row's values, each read from the layer origins names,
+// satisfies the comparison.
+func (f *featureFilter) matches(values []Value, origins []valueSource) (bool, error) {
+	for j, actual := range values {
+		origin := sourceModel
+		if j < len(origins) {
+			origin = origins[j]
+		}
+		match, compareErr := f.e.compareValue(actual, f.comparison)
+		if compareErr != nil {
+			if err := f.refused(origin, compareErr); err != nil {
+				return false, err
+			}
+			continue
+		}
+		// Any successful comparison in the selected column shows its
+		// operand is valid, whatever layer supplied the value.
+		f.columnComparable = true
+		if match {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// refused decides a value the comparison refused: nil where the value's layer excuses it,
+// else the query's error.
+func (f *featureFilter) refused(origin valueSource, compareErr error) error {
+	evidence := f.evidence
+	switch {
+	case origin == sourceColumn:
+		// A computed column is heterogeneous: an incompatible cell
+		// does not hide a comparable one, whether it matches or not.
+		if f.columnErr == nil {
+			f.columnErr = compareErr
+		}
+		return nil
+	case (origin == sourceBuiltin || origin == sourceProjectedBuiltin) && evidence.shadowed && evidence.comparable:
+		// A built-in defers only to a shadow that can take the
+		// operand; a filtered-out, incompatible shadow cannot.
+		return nil
+	case (origin == sourceShadow || origin == sourceProjectedShadow) && evidence.comparable:
+		// A value read from a feature shadowing a built-in name
+		// follows the shadow's operand, whatever the term order.
+		return nil
+	}
+	if compareErr == errComparison && evidenceCanExcuse(origin) && evidence.unavailable != nil {
+		// Evidence could not finish reading, so the operand's
+		// verdict is not the reason a deferring value failed.
+		return evidence.unavailable
+	}
+	return f.e.comparisonError(f.expression, f.operator, f.expected, compareErr)
 }
 
 // terminalProperty is the name a dotted read finally resolves: the property
@@ -1556,67 +1624,24 @@ func (e *executor) reflectiveQueryableValues(sym *symbols.Symbol, property strin
 }
 
 func (e *executor) propertyValuesBeforeMemberPathWithSourceMode(row Value, property string, evidence bool) ([]Value, bool, []valueSource, error) {
-	builtin, isBuiltin := query.BuiltinProperty(property)
-	// An explicit model feature or built-in decides the read. The bare name
-	// gives a declared feature precedence, as body, locale and language do.
-	explicitBuiltin := isBuiltin && (query.IsBuiltinAlias(property) || e.context.Builtins[property])
-	explicitFeature := isBuiltin && e.context.Features[property]
 	if _, _, isObject := row.Object(); isObject {
-		values, present, source, err := e.objectPropertyValuesMode(row, property, evidence)
-		if !present && err == nil && property == PropertyValuation {
-			// An object is no feature: its valuation is absent unless it
-			// holds a member so named.
-			return nil, true, nil, nil
-		}
-		return values, present, sourcesOf(len(values), source), err
+		return e.objectRowPropertyValues(row, property, evidence)
 	}
 	if _, isVerdict := row.Verdict(); isVerdict {
-		values, present, sources, err := e.verdictPropertyValuesWithSourceMode(row, property, evidence)
-		return values, present, sources, err
+		return e.verdictPropertyValuesWithSourceMode(row, property, evidence)
 	}
 	if _, isState := row.State(); isState {
-		values, present, sources, err := e.statePropertyValuesWithSourceMode(row, property, evidence)
-		return values, present, sources, err
+		return e.statePropertyValuesWithSourceMode(row, property, evidence)
 	}
 	if _, isEvent := row.Event(); isEvent {
-		values, present, sources, err := e.eventPropertyValuesWithSourceMode(row, property, evidence)
-		return values, present, sources, err
+		return e.eventPropertyValuesWithSourceMode(row, property, evidence)
 	}
 	sym, _ := row.Element()
-	if isBuiltin && query.IsBuiltinAlias(property) && explicitFeature {
-		values, present, err := e.shadowingFeatureValues(sym, builtin)
-		return values, present, sourcesOf(len(values), sourceModel), err
-	}
-	if isBuiltin && !explicitBuiltin && !explicitFeature {
-		if values, present, err := e.shadowingFeatureValues(sym, builtin); present || err != nil {
-			return values, present, sourcesOf(len(values), e.shadowFeatureSource(sym, builtin)), err
-		}
-	}
-	if isBuiltin && !explicitFeature && !evidence {
-		var values []Value
-		var present bool
-		var err error
-		if builtin == query.PropertyIsActive {
-			values, present, err = e.stateActivityValues(sym)
-		} else {
-			values, present, err = e.annotationValues(sym)
-		}
-		return values, present, sourcesOf(len(values), sourceBuiltin), err
+	if values, present, sources, decided, err := e.builtinNameValues(sym, property, evidence); decided {
+		return values, present, sources, err
 	}
 	if isQueryableProperty(property) && readsAnnotationProperty(sym, property) {
-		values, present := e.reader.Values(sym, property)
-		if property == query.PropertyElementID && e.elementIDErr != nil {
-			return nil, true, nil, e.unevaluable(queryplan.Expression{}, property, row, e.elementIDErr)
-		}
-		if !present {
-			values, err := e.reflectiveQueryableValues(sym, property)
-			return values, true, sourcesOf(len(values), sourceModel), err
-		}
-		result := make([]Value, 0, len(values))
-		for _, value := range values {
-			result = append(result, e.typedPropertyValue(property, value, sym))
-		}
-		return result, true, sourcesOf(len(result), sourceModel), nil
+		return e.queryablePropertyValues(row, sym, property)
 	}
 	if property == PropertyValuation {
 		values, err := e.valuationValues(sym)
@@ -1633,6 +1658,63 @@ func (e *executor) propertyValuesBeforeMemberPathWithSourceMode(row Value, prope
 	}
 	values, present, err := e.metaclassPropertyValues(sym, property)
 	return values, present, sourcesOf(len(values), sourceModel), err
+}
+
+// objectRowPropertyValues reads a property of an object row. An object is no feature: its
+// valuation is absent unless it holds a member so named.
+func (e *executor) objectRowPropertyValues(row Value, property string, evidence bool) ([]Value, bool, []valueSource, error) {
+	values, present, source, err := e.objectPropertyValuesMode(row, property, evidence)
+	if !present && err == nil && property == PropertyValuation {
+		return nil, true, nil, nil
+	}
+	return values, present, sourcesOf(len(values), source), err
+}
+
+// builtinNameValues reads an element's property named as a built-in when the name decides
+// it: explicitly a model feature or the built-in, or a bare name a declared feature takes.
+func (e *executor) builtinNameValues(sym *symbols.Symbol, property string, evidence bool) (values []Value, present bool, sources []valueSource, decided bool, err error) {
+	builtin, isBuiltin := query.BuiltinProperty(property)
+	if !isBuiltin {
+		return nil, false, nil, false, nil
+	}
+	explicitBuiltin := query.IsBuiltinAlias(property) || e.context.Builtins[property]
+	explicitFeature := e.context.Features[property]
+	if query.IsBuiltinAlias(property) && explicitFeature {
+		values, present, err = e.shadowingFeatureValues(sym, builtin)
+		return values, present, sourcesOf(len(values), sourceModel), true, err
+	}
+	if !explicitBuiltin && !explicitFeature {
+		if values, present, err = e.shadowingFeatureValues(sym, builtin); present || err != nil {
+			return values, present, sourcesOf(len(values), e.shadowFeatureSource(sym, builtin)), true, err
+		}
+	}
+	if explicitFeature || evidence {
+		return nil, false, nil, false, nil
+	}
+	if builtin == query.PropertyIsActive {
+		values, present, err = e.stateActivityValues(sym)
+	} else {
+		values, present, err = e.annotationValues(sym)
+	}
+	return values, present, sourcesOf(len(values), sourceBuiltin), true, err
+}
+
+// queryablePropertyValues reads a queryable property the element's annotations state,
+// else the reflective reading of it, typed as the property is.
+func (e *executor) queryablePropertyValues(row Value, sym *symbols.Symbol, property string) ([]Value, bool, []valueSource, error) {
+	values, present := e.reader.Values(sym, property)
+	if property == query.PropertyElementID && e.elementIDErr != nil {
+		return nil, true, nil, e.unevaluable(queryplan.Expression{}, property, row, e.elementIDErr)
+	}
+	if !present {
+		values, err := e.reflectiveQueryableValues(sym, property)
+		return values, true, sourcesOf(len(values), sourceModel), err
+	}
+	result := make([]Value, 0, len(values))
+	for _, value := range values {
+		result = append(result, e.typedPropertyValue(property, value, sym))
+	}
+	return result, true, sourcesOf(len(result), sourceModel), nil
 }
 
 // verifyEndValues reads verifiedRequirement or verifyingCase of a `verify`, whose own metaclass

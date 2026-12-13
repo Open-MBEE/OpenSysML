@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan/markup"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/queryplan"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
@@ -43,8 +44,8 @@ const (
 const diagramSourceName = "source"
 
 type compiler struct {
-	// ctx stops the converters of markup bodies once it is done.
-	ctx      context.Context
+	// convert parses a markup body, its converter stopped once the compilation is.
+	convert  func(language markup.Parser, body string) ([]markup.Block, error)
 	index    *symbols.Index
 	model    *semantics.Model
 	resolver *resolve.Resolver
@@ -223,7 +224,9 @@ func compileIn(ctx context.Context, index *symbols.Index, model *semantics.Model
 		return nil, nil, &Error{Kind: ErrorNotDocumentDefinition, Document: name, Origin: entry.Origin()}
 	}
 	c := &compiler{
-		ctx:      ctx,
+		convert: func(language markup.Parser, body string) ([]markup.Block, error) {
+			return language.Parse(ctx, body)
+		},
 		index:    index,
 		model:    model,
 		resolver: resolver,

@@ -183,7 +183,7 @@ func (s *Service) Query(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRes
 	}
 	qctx.Features = plan.Features
 	qctx.Builtins = plan.Builtins
-	result, err := queryexec.Execute(plan.Program, qctx, bindings, queryexec.Options{Context: ctx})
+	result, err := queryexec.Execute(plan.Program, qctx, bindings, queryexec.Options{Stop: ctx.Err})
 	if gone := callerGone(ctx, err); gone != nil {
 		return nil, gone
 	}
