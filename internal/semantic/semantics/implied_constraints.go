@@ -380,6 +380,9 @@ func (m *Model) redefinitionConstraint(sym, target *symbols.Symbol) string {
 	case slices.Contains(m.controlParameterRedefinitions(sym), target):
 		// The parameters of an action usage redefine those of the library action at their positions.
 		return "checkFeatureParameterRedefinition"
+	case slices.Contains(m.messageEventRedefinitions(sym), target):
+		// A message's events are its parameters, redefining those of Flows::Message at their positions.
+		return "checkFeatureParameterRedefinition"
 	}
 	return ""
 }

@@ -1103,24 +1103,24 @@
       "pilotFailed": 0,
       "pilotLibraryElements": 127021,
       "elements": {
-        "matched": 269487,
-        "oursOnly": 44825,
-        "pilotOnly": 67715,
-        "pilotOnlyImplied": 19437,
+        "matched": 270578,
+        "oursOnly": 44166,
+        "pilotOnly": 66624,
+        "pilotOnlyImplied": 19221,
         "typeMismatch": 471
       },
       "properties": {
-        "presentEqual": 4266774,
-        "presentDifferent": 636621,
-        "oursMissing": 85407,
-        "pilotMissing": 35968,
-        "absentBoth": 4241853,
-        "indeterminate": 206964,
+        "presentEqual": 4285437,
+        "presentDifferent": 638309,
+        "oursMissing": 85645,
+        "pilotMissing": 36954,
+        "absentBoth": 4262102,
+        "indeterminate": 207039,
         "pilotNondeterministic": 681
       },
       "rows": 11871,
-      "unkeyedReferences": 411408,
-      "extensionProperties": 502298,
+      "unkeyedReferences": 412943,
+      "extensionProperties": 503609,
       "duplicateElements": {
         "ours": 1641,
         "pilot": 277625
@@ -1130,7 +1130,7 @@
         "pilot": 750
       },
       "unkeyableElements": {
-        "ours": 308534,
+        "ours": 308630,
         "pilot": 543255
       }
     },
@@ -1144,19 +1144,19 @@
         "oursColliding": 6,
         "pilotLibraryElements": 4175,
         "elements": {
-          "matched": 18104,
-          "oursOnly": 2564,
-          "pilotOnly": 4826,
-          "pilotOnlyImplied": 1450,
+          "matched": 18256,
+          "oursOnly": 2468,
+          "pilotOnly": 4674,
+          "pilotOnlyImplied": 1422,
           "typeMismatch": 1
         },
         "properties": {
-          "presentEqual": 288603,
-          "presentDifferent": 44486,
-          "oursMissing": 4173,
-          "pilotMissing": 2228,
-          "absentBoth": 289695,
-          "indeterminate": 11040,
+          "presentEqual": 291139,
+          "presentDifferent": 44694,
+          "oursMissing": 4201,
+          "pilotMissing": 2366,
+          "absentBoth": 292433,
+          "indeterminate": 11050,
           "pilotNondeterministic": 76
         },
         "duplicateElements": {
@@ -1180,19 +1180,19 @@
         "pilotFailed": 0,
         "pilotLibraryElements": 7968,
         "elements": {
-          "matched": 68264,
-          "oursOnly": 10220,
-          "pilotOnly": 12521,
-          "pilotOnlyImplied": 3548,
+          "matched": 68529,
+          "oursOnly": 10059,
+          "pilotOnly": 12256,
+          "pilotOnlyImplied": 3496,
           "typeMismatch": 1
         },
         "properties": {
-          "presentEqual": 1093266,
-          "presentDifferent": 163482,
-          "oursMissing": 16824,
-          "pilotMissing": 8217,
-          "absentBoth": 1065817,
-          "indeterminate": 44431,
+          "presentEqual": 1097812,
+          "presentDifferent": 163853,
+          "oursMissing": 16874,
+          "pilotMissing": 8457,
+          "absentBoth": 1070710,
+          "indeterminate": 44454,
           "pilotNondeterministic": 224
         },
         "duplicateElements": {
@@ -1204,7 +1204,7 @@
           "pilot": 40
         },
         "unkeyableElements": {
-          "ours": 72887,
+          "ours": 72927,
           "pilot": 92007
         }
       },
@@ -1216,19 +1216,19 @@
         "pilotFailed": 0,
         "pilotLibraryElements": 3294,
         "elements": {
-          "matched": 22150,
-          "oursOnly": 4508,
-          "pilotOnly": 5243,
-          "pilotOnlyImplied": 1660,
+          "matched": 22210,
+          "oursOnly": 4472,
+          "pilotOnly": 5183,
+          "pilotOnlyImplied": 1648,
           "typeMismatch": 0
         },
         "properties": {
-          "presentEqual": 353794,
-          "presentDifferent": 52977,
-          "oursMissing": 4908,
-          "pilotMissing": 2707,
-          "absentBoth": 353722,
-          "indeterminate": 13996,
+          "presentEqual": 354829,
+          "presentDifferent": 53070,
+          "oursMissing": 4920,
+          "pilotMissing": 2761,
+          "absentBoth": 354844,
+          "indeterminate": 14002,
           "pilotNondeterministic": 74
         },
         "duplicateElements": {
@@ -1290,18 +1290,18 @@
         "oursWithoutImplied": 7,
         "pilotLibraryElements": 4106,
         "elements": {
-          "matched": 17568,
-          "oursOnly": 4711,
-          "pilotOnly": 7473,
-          "pilotOnlyImplied": 2737,
+          "matched": 17582,
+          "oursOnly": 4705,
+          "pilotOnly": 7459,
+          "pilotOnlyImplied": 2733,
           "typeMismatch": 110
         },
         "properties": {
-          "presentEqual": 274702,
-          "presentDifferent": 36965,
-          "oursMissing": 13825,
-          "pilotMissing": 3041,
-          "absentBoth": 273496,
+          "presentEqual": 274952,
+          "presentDifferent": 36973,
+          "oursMissing": 13853,
+          "pilotMissing": 3055,
+          "absentBoth": 273772,
           "indeterminate": 8505,
           "pilotNondeterministic": 28
         },
@@ -1314,7 +1314,7 @@
           "pilot": 234
         },
         "unkeyableElements": {
-          "ours": 13717,
+          "ours": 13773,
           "pilot": 17885
         }
       },
@@ -1364,19 +1364,19 @@
         "oursColliding": 27,
         "pilotLibraryElements": 87201,
         "elements": {
-          "matched": 108889,
-          "oursOnly": 19214,
-          "pilotOnly": 31948,
-          "pilotOnlyImplied": 8308,
+          "matched": 109489,
+          "oursOnly": 18854,
+          "pilotOnly": 31348,
+          "pilotOnlyImplied": 8188,
           "typeMismatch": 43
         },
         "properties": {
-          "presentEqual": 1712078,
-          "presentDifferent": 267075,
-          "oursMissing": 32173,
-          "pilotMissing": 14592,
-          "absentBoth": 1747534,
-          "indeterminate": 100415,
+          "presentEqual": 1722374,
+          "presentDifferent": 268083,
+          "oursMissing": 32293,
+          "pilotMissing": 15132,
+          "absentBoth": 1758754,
+          "indeterminate": 100451,
           "pilotNondeterministic": 230
         },
         "duplicateElements": {
