@@ -563,7 +563,10 @@ func (ctx *Context) startCalcUsage(shape *loadedCalc, key calcUsageKey, reader *
 			if err != nil {
 				return nil, err
 			}
-			for _, name := range shape.ParamNames {
+			for i, name := range shape.ParamNames {
+				if shape.Params[i].Unnamed {
+					continue
+				}
 				if value, held := start.occurrence.params.lookup(name); held {
 					if err := inst.BindFeatureValue(ctx, name, value); err != nil {
 						return nil, fmt.Errorf("%w: seed %s of object #%d: %w",

@@ -1,0 +1,25 @@
+{
+  "type": "instance",
+  "instantiate": "test::direct",
+  "libraries": true,
+  "slots": {
+    "neither": {"type": "Integer", "value": 5},
+    "one": {"type": "Integer", "value": 2},
+    "both": {"type": "Integer", "value": 2},
+    "required": {"type": "Integer", "value": 2},
+    "later": {"type": "Integer", "value": 24},
+    "laterAll": {"type": "Integer", "value": 26},
+    "more": {"type": "Integer", "value": 5},
+    "moreAll": {"type": "Integer", "value": 2},
+    "own": {"type": "Integer", "value": 9},
+    "renamed": {"type": "Integer", "value": 17},
+    "again": {"type": "Integer", "value": 9},
+    "quoted": {"type": "Integer", "value": 4},
+    "quotedBoth": {"type": "Integer", "value": 2},
+    "bothGenerals": {"type": "Integer", "value": 57},
+    "bothNone": {"type": "Integer", "value": 13},
+    "held": {"type": "Integer", "value": 6},
+    "hr": {"type": "Integer", "value": 4},
+    "dr": {"type": "Integer", "value": 6}
+  }
+}

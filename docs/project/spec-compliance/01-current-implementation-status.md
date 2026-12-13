@@ -31,6 +31,7 @@ what cannot be checked by anything is in
 - Parameter defaults (own and inherited)
 - Inherited parameters and result through a typed calc usage, including redeclaration
 - An unnamed input redefining the inherited input at its position, its value or default replacing the inherited one (`ir/lower/calc.go` `calcParameters`; `instance_calc_unnamed_input_override`)
+- An unnamed input past the inherited inputs, a further parameter an argument binds by position (`ir/lower/calc.go` `calcParameters`; `instance_calc_unnamed_input_beyond_inherited`)
 - An input redefining inputs of several general calculations, by position or by clause, standing for all of them as one input (`ir/lower/calc.go` `alsoRedeclared`, `redefinesByPosition`, `firstGeneralFirst`, `dropParameter`, `CalcInputs`, which `check/passes/typecheck_expr.go` `loweredInputs` counts arguments against; `instance_calc_unnamed_input_override`, `TestInvocationInputRedefiningSeveralGenerals`)
 - A binding inherited by a part reading the calc usage the part redefines, not the usage the binding was declared against (`runtime/calc_usage.go` `EvalContext.redefiningCalcUsage`; `instance_binding_reads_redefined_calc_usage`)
 - Nested calc invocation, and invocation from a constraint
