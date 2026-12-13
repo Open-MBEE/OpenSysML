@@ -284,7 +284,8 @@ func (sc *Context) ownedIdentity(sym *symbols.Symbol) string {
 		return id
 	}
 	if sym.Kind != symbols.SymbolConnectorEnd {
-		if sym.Expr == nil {
+		// A flow's payload stated by its type alone (`of T`) is declared by no name, as an expression's element is.
+		if sym.Expr == nil && !semantics.IsFlowPayload(sym) {
 			return ""
 		}
 		return sc.FormID(sym)

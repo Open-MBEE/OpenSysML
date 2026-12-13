@@ -1,0 +1,1 @@
+- The WebAssembly gate allows a gzipped browser REPL `sysml.wasm` of 15,650,000 bytes, up from 15,573,760: `develop` had grown to 15,557,395, and resolving a message's `from`/`to` events against `Flows::Message` takes it to 15,592,953.

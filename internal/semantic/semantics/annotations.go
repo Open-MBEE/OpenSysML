@@ -2967,6 +2967,10 @@ func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
 		// A loop's body is its parameter (SysML.xtext ActionBodyParameterMember).
 		return ast.DirIn, true
 	}
+	if IsMessageEnd(sym) {
+		// A message's `from` and `to` events are its parameters (SysML.xtext MessageEventMember; KerML 8.3.4.6.4 parameterDirection).
+		return ast.DirIn, true
+	}
 	if sym != nil && sym.Recorded() {
 		if !sym.IsFeature() {
 			return ast.DirNone, false

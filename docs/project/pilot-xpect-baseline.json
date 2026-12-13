@@ -23,7 +23,7 @@
         "digest": "sha256:2ab96c36445009f83900a27716327e68876de7165a45ace4e8440ca07abac0de"
       }
     ],
-    "recorded": "2026-12-10"
+    "recorded": "2026-12-13"
   },
   "totals": {
     "files": 432,
@@ -5280,7 +5280,7 @@
               "verdict": "wording-only",
               "rule": "unresolved-reference",
               "declared": "error: \"Couldn't resolve reference to Feature 'x'.\"",
-              "ours": "line 68 offset 2446: unresolved reference: x — did you mean DataFunctions::max::x, DataFunctions::min::x or DataFunctions::not::x?"
+              "ours": "line 68 offset 2446: unresolved reference: x — did you mean DataFunctions::max::x, DataFunctions::min::x or DataFunctions::'not'::x?"
             },
             {
               "kind": "errors",
@@ -5289,7 +5289,7 @@
               "verdict": "wording-only",
               "rule": "unresolved-reference",
               "declared": "error: \"Couldn't resolve reference to Feature 'y'.\"",
-              "ours": "line 75 offset 2572: unresolved reference: y — did you mean DataFunctions::max::y, DataFunctions::min::y or DataFunctions::xor::y?"
+              "ours": "line 75 offset 2572: unresolved reference: y — did you mean DataFunctions::max::y, DataFunctions::min::y or DataFunctions::'xor'::y?"
             }
           ]
         },

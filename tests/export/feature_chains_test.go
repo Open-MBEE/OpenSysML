@@ -372,8 +372,8 @@ func TestToolkitFeatureChainsDecode(t *testing.T) {
 		t.Fatalf("toolkit compact decode: %v", err)
 	}
 	for _, want := range []string{
-		"connection launchVehicle.instrumentUnit.pip to supplier.pip;",
-		"connect launchVehicle.instrumentUnit.pip to supplier.pip;",
+		"\n        connect launchVehicle.instrumentUnit.pip to supplier.pip;",
+		"interface ic : II connect launchVehicle.instrumentUnit.pip to supplier.pip;",
 		"= launchVehicle.instrumentUnit.pip;",
 		"redefines launchVehicle.instrumentUnit",
 	} {
