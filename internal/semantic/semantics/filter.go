@@ -363,13 +363,28 @@ func (m *Model) compileClassification(scope *symbols.Scope, e *ast.OperatorExpr)
 }
 
 // compileReferentClassification compiles `x @ T` and `x @@ T` for a referent that is not the
-// candidate's `self`: one answer for every candidate. `x` evaluates to its referent (KerML
-// 8.4.4.9.8 rule 3), an element no type classifies, so `@` is false (7.4.9.2); `x @@ T` is
-// `x.metadata @ T`, a test of the referent's own metadata (8.4.4.9.8 rule 4).
+// candidate's `self`: one answer for every candidate. `x @@ T` is `x.metadata @ T`, a
+// metadata access, which is always model-level evaluable and reads the named element's own
+// metadata, whatever kind of element it is (KerML 8.3.4.8.15, 8.4.4.9.8 rule 4). `x @ T`
+// holds a feature reference, so x is a feature (8.3.4.8) that evaluates to its value when it
+// has one and otherwise to itself, an element no type classifies (8.4.4.9.8 rule 3, 7.4.9.2).
 func (m *Model) compileReferentClassification(scope *symbols.Scope, e *ast.OperatorExpr, referent *symbols.Symbol) *symbols.FilterPredicate {
 	span := spanOf(e)
 	if resolved, ok := m.resolver.ResolveAliasTarget(referent); ok && resolved != nil {
 		referent = resolved
+	}
+	if e.Operator == ast.OpMetaAt {
+		test := m.classificationPredicate(scope, e)
+		if test.Op != symbols.FilterUnsupported {
+			// The referent's metadata is read per evaluation: the `about` index it comes
+			// from may be partial while a condition is compiled.
+			test.Subject = referent
+		}
+		return test
+	}
+	usage, ok := referent.Decl.(*ast.Usage)
+	if !ok {
+		return unsupported(span, fmt.Sprintf("%s is not a feature, so `@` has no value of it to classify", m.fqnOf(referent)))
 	}
 	if reason, notEvaluable := m.referenceNotEvaluable(referent); notEvaluable {
 		return unsupported(span, reason)
@@ -378,21 +393,49 @@ func (m *Model) compileReferentClassification(scope *symbols.Scope, e *ast.Opera
 	if test.Op == symbols.FilterUnsupported {
 		return test
 	}
-	if usage, ok := referent.Decl.(*ast.Usage); ok && usage.Value != nil && e.Operator == ast.OpAt {
-		return evaluatorUnsupported(span, operandValueLimitation, nil)
+	holds := false
+	if usage.Value != nil {
+		if holds, ok = m.constantClassifiedBy(m.compileCondition(referent.OwnerScope, usage.Value), m.predicateType(test)); !ok {
+			return evaluatorUnsupported(span, operandValueLimitation, nil)
+		}
 	}
-	if e.Operator == ast.OpAt {
-		return &symbols.FilterPredicate{Op: symbols.FilterConst, Value: boolValue(false), Span: span}
-	}
-	// The referent's metadata is read per evaluation: the `about` index it comes from may
-	// be partial while a condition is compiled.
-	test.Subject = referent
-	return test
+	return &symbols.FilterPredicate{Op: symbols.FilterConst, Value: boolValue(holds), Span: span}
 }
 
-// operandValueLimitation is the reason `x @ T` reports for a feature with a value: the
-// spec classifies what that value evaluates to.
-const operandValueLimitation = "the operand of `@` has a value, which OpenSysML does not classify in a filter condition"
+// operandValueLimitation is the reason `x @ T` reports for a feature whose value is not a
+// literal constant, or is one that T may classify by its magnitude.
+const operandValueLimitation = "the operand of `@` has a value that OpenSysML does not classify in a filter condition"
+
+// scalarValueTypes are the library types of the constants a filter condition folds.
+var scalarValueTypes = map[symbols.FilterValueKind]string{
+	symbols.FilterValueBool:     "ScalarValues::Boolean",
+	symbols.FilterValueInt:      "ScalarValues::Integer",
+	symbols.FilterValueRational: "ScalarValues::Real",
+	symbols.FilterValueReal:     "ScalarValues::Real",
+	symbols.FilterValueString:   "ScalarValues::String",
+}
+
+// constantClassifiedBy reports whether typ classifies the constant value compiles to: the
+// empty sequence has no value to classify, and a scalar is classified by the supertypes of
+// its library type. ok is false for a value that is no such constant, and for a scalar type
+// outside those supertypes, which may classify the constant by its magnitude (`Natural`).
+func (m *Model) constantClassifiedBy(value *symbols.FilterPredicate, typ *symbols.Symbol) (holds, ok bool) {
+	if value == nil || value.Op != symbols.FilterConst || typ == nil {
+		return false, false
+	}
+	if value.Value.Kind == symbols.FilterValueEmpty {
+		return false, true
+	}
+	scalar := m.libraryTypeByFQN(scalarValueTypes[value.Value.Kind])
+	root := m.libraryTypeByFQN("ScalarValues::ScalarValue")
+	if scalar == nil || root == nil {
+		return false, false
+	}
+	if scalar == typ || m.Conforms(scalar, typ) {
+		return true, true
+	}
+	return false, typ != root && !m.Conforms(typ, root)
+}
 
 // classificationPredicate compiles the test `@T`/`@@T` states, leaving the
 // element it is evaluated for to the caller: a filter condition supplies the
