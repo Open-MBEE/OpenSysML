@@ -1,6 +1,8 @@
 package metamodel
 
 import (
+	"sync"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -102,6 +104,39 @@ func (e *Evaluator) structureIsSelfReference(expression Element) (bool, bool) {
 	return e.structureConformsToSelf(referent.Element, map[ElementKey]bool{})
 }
 
+// structureReferentClassified evaluates `x @ T` and `x @@ T` for an operand that is not the
+// candidate's `self`, one answer for every candidate. The referent must make the reference
+// model-level evaluable (KerML 8.3.4.8). `x` then evaluates to its referent (8.4.4.9.8 rule 3),
+// an element no type classifies, so `@` is false (7.4.9.2); `x @@ T` is `x.metadata @ T`, a
+// test of the referent's own metadata (8.4.4.9.8 rule 4). `@` over a feature with a value
+// classifies what the value evaluates to, which is left unanswered.
+func (e *Evaluator) structureReferentClassified(condition Element, operator string, operand Element) (filterValue, bool) {
+	if class, known := e.options.Structure.Metaclass(operand); !known || class != "FeatureReferenceExpression" {
+		return filterValue{}, false
+	}
+	referent, handled, ok := e.structureFeatureReferenceReferent(operand)
+	if !handled || !ok || referent.Kind != ElementValue {
+		return filterValue{}, false
+	}
+	feature := referent.Element
+	walk := &modelLevelWalk{visited: map[ElementKey]*modelLevelFrame{}, read: map[ElementKey]modelLevelRead{}, clear: map[*modelLevelAnswer]int{}}
+	if evaluable, ok := e.structureReferenceModelLevelEvaluable(operand, walk); !ok || !evaluable {
+		return filterValue{}, false
+	}
+	if operator == "@" {
+		values, ok := e.structureFeatureValueExpressions(feature)
+		if !ok || len(values) != 0 {
+			return filterValue{}, false
+		}
+		return filterBoolean(false), true
+	}
+	metadata := candidateMetadata(sync.OnceValues(func() ([]Element, bool) {
+		return e.structureMetadataFeatures(feature)
+	}))
+	classified, ok := e.structureMetadataClassified(condition, feature, metadata)
+	return filterBoolean(classified), ok
+}
+
 // structureFilterOperator evaluates the classification operator, a Boolean operator or
 // a comparison.
 func (e *Evaluator) structureFilterOperator(condition, element Element, metadata candidateMetadata) (filterValue, bool) {
@@ -121,8 +156,12 @@ func (e *Evaluator) structureFilterOperator(condition, element Element, metadata
 			return filterValue{}, false
 		}
 		if len(arguments) == 1 {
-			if self, ok := e.structureIsSelfReference(arguments[0]); !ok || !self {
+			self, ok := e.structureIsSelfReference(arguments[0])
+			if !ok {
 				return filterValue{}, false
+			}
+			if !self {
+				return e.structureReferentClassified(condition, operator.String, arguments[0])
 			}
 		}
 		classified, ok := e.structureMetadataClassified(condition, element, metadata)
