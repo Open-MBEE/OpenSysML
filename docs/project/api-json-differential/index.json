@@ -1142,9 +1142,9 @@
         "oursColliding": 6,
         "pilotLibraryElements": 4175,
         "elements": {
-          "matched": 18104,
+          "matched": 18110,
           "oursOnly": 2573,
-          "pilotOnly": 4826,
+          "pilotOnly": 4820,
           "pilotOnlyImplied": 1444,
           "typeMismatch": 1
         },
