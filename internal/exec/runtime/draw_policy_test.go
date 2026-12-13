@@ -85,6 +85,7 @@ func TestDrawPolicySpellsAndParses(t *testing.T) {
 // A fixed policy resolves every call to the point of its distribution the policy
 // names, needs no seed, and records the draws it made as a witness lists them.
 func TestFixedDrawPoliciesResolveEveryCallWithoutASeed(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, drawPolicyModel)
 	cases := []struct {
 		policy DrawPolicy
@@ -132,6 +133,7 @@ func TestFixedDrawPoliciesResolveEveryCallWithoutASeed(t *testing.T) {
 // The average of a uniformInteger is its midpoint, a half rounded toward hi, and
 // stays exact at the ends of the Integer range; the average of a normal is its mean.
 func TestAverageDrawsOfDiscreteAndUnboundedCalls(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `
 		package test {
 			private import ScalarValues::*;
@@ -162,6 +164,7 @@ func TestAverageDrawsOfDiscreteAndUnboundedCalls(t *testing.T) {
 // Under random the policy changes nothing: the seeded draws are today's, and the
 // witness carries no policy line.
 func TestRandomDrawPolicyIsTheSeededStream(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, drawPolicyModel)
 	ctx, out, err := runAction(t, m, "draw", "declared", 7)
 	if err != nil {
@@ -189,6 +192,7 @@ func TestRandomDrawPolicyIsTheSeededStream(t *testing.T) {
 // same values with no seed on the replaying context; a witness that names a policy
 // after its draws, or names one twice, is refused with a typed error.
 func TestWitnessCarriesTheDrawPolicy(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, drawPolicyModel)
 	ctx, out, err := runUnderDraws(t, m, "draw", DrawMax)
 	if err != nil {
@@ -249,6 +253,7 @@ func TestWitnessCarriesTheDrawPolicy(t *testing.T) {
 // under max, though uniform never draws hi at random; not at the midpoint under
 // max, though uniform draws it at random.
 func TestReplayAdmitsDrawsUnderTheWitnessPolicy(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, drawingModel)
 	realValue := func(x float64) semantics.Value { return semantics.Value{Kind: semantics.ValReal, Real: x} }
 	integer := func(n int64) semantics.Value { return semantics.Value{Kind: semantics.ValInt, Int: n} }
@@ -296,6 +301,7 @@ func TestReplayAdmitsDrawsUnderTheWitnessPolicy(t *testing.T) {
 // A weighted decision draws from the seed under every policy, and unseeded takes
 // the most probable branch: the policy resolves durations, not decisions.
 func TestWeightedDecisionsDrawTheSameUnderEveryPolicy(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, weightedRouteModel)
 	_, seeded, err := runAction(t, m, "route", "declared", 3)
 	if err != nil {
@@ -326,6 +332,7 @@ func TestWeightedDecisionsDrawTheSameUnderEveryPolicy(t *testing.T) {
 // replay resolves each call to its fixed point, as the run did, and records what it took;
 // a partial record, or none under random, is still a witness the replay refuses.
 func TestFixedPolicyWitnessWithoutDrawsReplaysByThePolicy(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, drawPolicyModel)
 	for _, tc := range []struct {
 		policy DrawPolicy
@@ -368,6 +375,7 @@ func TestFixedPolicyWitnessWithoutDrawsReplaysByThePolicy(t *testing.T) {
 // The clock of a run whose durations are all drawn is deterministic under a
 // fixed policy: the same duration every run, at the point the policy names.
 func TestFixedDrawPolicyMakesTheClockDeterministic(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, drawPolicyModel)
 	for _, tc := range []struct {
 		policy DrawPolicy

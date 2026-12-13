@@ -5,6 +5,7 @@ import "testing"
 // A constructor owns only its result, which owns one `in` feature per argument named after the type's
 // feature it values (a named one redefining it); argument follows declared feature order (KerML 8.3.4.8.3).
 func TestGetElementPropertiesShapesAConstructorExpression(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
 		private import ScalarValues::*;
 		item def Ping { attribute seq : Integer; attribute tag : String; }

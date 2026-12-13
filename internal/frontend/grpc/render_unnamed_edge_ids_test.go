@@ -32,8 +32,9 @@ const unnamedEdgeIDsModel = `package Beh {
 // TestRenderViewUnnamedEdgesHaveDistinctResolvableIDs pins a resolvable id per
 // unnamed edge, which a shared owner id could not give a canvas or lookup.
 func TestRenderViewUnnamedEdgesHaveDistinctResolvableIDs(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	parsed, _ := parseContent(t, srv, unnamedEdgeIDsModel)
 
 	for _, view := range []string{"#action:Beh::Drive", "#state:Beh::Modes::states"} {

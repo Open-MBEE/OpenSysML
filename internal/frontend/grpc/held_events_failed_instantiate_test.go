@@ -48,7 +48,7 @@ func heldLamps(t *testing.T, events int) (*Service, string, string) {
 	t.Helper()
 	t.Setenv(HeldEventsEnvVar, fmt.Sprint(events))
 	srv := mustNewService(t, 8)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	hash := mustParse(t, srv, heldEventsModel)
 	holdObject(t, srv, hash, "Lamps::lamp")
 	holdObject(t, srv, hash, "Lamps::lamp")
@@ -143,7 +143,7 @@ const endlessEffect = `first start; then while n >= 0 { assign n := n + 1; } don
 func heldServer(t *testing.T, effect string) (*Service, string, string) {
 	t.Helper()
 	srv := mustNewService(t, 8)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	hash := mustParse(t, srv, heldCallModel(effect))
 	holdObject(t, srv, hash, "Net::server")
 	history := heldHistory(srv, hash)
@@ -170,6 +170,7 @@ func TestInstantiateRefusedMidTransitionRestoresTheOlderObject(t *testing.T) {
 // An Instantiate whose caller leaves while an older object is between two states
 // restores the object too, so a later client still finds it in idle.
 func TestInstantiateStoppedMidTransitionRestoresTheOlderObject(t *testing.T) {
+	t.Parallel()
 	srv, hash, history := heldServer(t, endlessEffect)
 	for _, patience := range []time.Duration{time.Millisecond, 5 * time.Millisecond, 25 * time.Millisecond} {
 		ctx, cancel := context.WithTimeout(context.Background(), patience)
@@ -187,6 +188,7 @@ func TestInstantiateStoppedMidTransitionRestoresTheOlderObject(t *testing.T) {
 // An Instantiate cancelled once an older object has answered it undoes the
 // answer: the object is where it was, and the next client's Ping is its first.
 func TestCancelledInstantiateUndoesWhatOlderObjectsDid(t *testing.T) {
+	t.Parallel()
 	srv, hash, history := heldServer(t, "first start; then done;")
 	stopped := 0
 	for live := 0; ; live++ {

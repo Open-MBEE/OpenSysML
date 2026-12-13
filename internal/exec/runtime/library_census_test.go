@@ -103,6 +103,7 @@ var censusSentinels = []struct {
 // TestAnalysisLibraryCensus records, per callable library declaration, whether its
 // invocation evaluated, was refused by a typed error or was wrong, and pins the committed file.
 func TestAnalysisLibraryCensus(t *testing.T) {
+	t.Parallel()
 	census := fixtures.LibraryCensus{Command: libraryCensusCommand}
 	for _, pkg := range censusPackages {
 		census.Packages = append(census.Packages, measureLibraryPackage(t, pkg))

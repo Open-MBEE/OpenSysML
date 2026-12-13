@@ -196,6 +196,7 @@ func NewWorkspaceWithIndex(idx *symbols.Index, opts ...Option) *Workspace {
 		displaced:    map[string]symbols.LibraryDocument{},
 		workers:      DefaultWorkers(),
 		batched:      map[string]*resolve.Reads{},
+		analysis:     passes.Options{ModelHygiene: true},
 	}
 	for _, name := range idx.Documents() {
 		record := idx.LibraryDocumentOf(name)

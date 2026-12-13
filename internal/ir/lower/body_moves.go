@@ -13,10 +13,10 @@ import (
 // ReadsAtStart reports whether a performance of node, beginning, evaluates initial
 // values at its start shot before its body runs.
 func ReadsAtStart(graph *ActionGraph, node ast.Node) bool {
-	if len(graph.Bodies[node]) == 0 {
+	if len(graph.bodyAt(node)) == 0 {
 		return false
 	}
-	for _, feature := range graph.Features[node] {
+	for _, feature := range graph.featuresAt(node) {
 		if feature.Value != nil {
 			return true
 		}
@@ -91,10 +91,11 @@ func FlowSharesMoves(graph *ActionGraph) bool {
 	}
 	var walk func(g *ActionGraph) bool
 	walk = func(g *ActionGraph) bool {
-		for _, n := range g.Nodes {
-			if touches(g.Footprints()[n]) {
+		footprints := g.footprintList()
+		for id, n := range g.Provenance.nodes {
+			if id != 0 && touches(footprints[id]) {
 				shared++
-				if g.Multiplicities[n] != nil {
+				if g.multiplicityAt(n) != nil {
 					shared++
 				}
 			}
@@ -116,10 +117,10 @@ func FlowSharesMoves(graph *ActionGraph) bool {
 // flows of the loop and branch bodies among its statements.
 func nestedFlows(graph *ActionGraph, node ast.Node) []*ActionGraph {
 	var flows []*ActionGraph
-	if sub := graph.Subflows[node]; sub != nil && sub.Graph != nil {
+	if sub := graph.subflowAt(node); sub != nil && sub.Graph != nil {
 		flows = append(flows, sub.Graph)
 	}
-	return append(flows, BlockFlows(graph.Bodies[node])...)
+	return append(flows, BlockFlows(graph.bodyAt(node))...)
 }
 
 // ownFeatures are the symbols of the attributes and in parameters graph's action declares;
@@ -176,7 +177,7 @@ func bodyMoves(graph *ActionGraph, node ast.Node) []bodyMove {
 	var moves []bodyMove
 	if ReadsAtStart(graph, node) {
 		b := builder()
-		for _, f := range graph.Features[node] {
+		for _, f := range graph.featuresAt(node) {
 			b.reads(f.Scope, f.Value)
 			if f.Direction == ast.DirOut || f.Direction == ast.DirInOut || f.IsResult {
 				b.write(Place{Sym: featureSymbol(b.scope, f), Name: f.Name, Local: true, Node: node})
@@ -212,7 +213,7 @@ func bodyMoves(graph *ActionGraph, node ast.Node) []bodyMove {
 			moves = append(moves, bodyMove{footprint: b.footprint, times: times})
 		}
 	}
-	walk(graph.Bodies[node])
+	walk(graph.bodyAt(node))
 	return moves
 }
 
@@ -224,8 +225,12 @@ func concurrentFootprints(root, graph *ActionGraph, node ast.Node) []Footprint {
 	var out []Footprint
 	var walk func(g *ActionGraph)
 	walk = func(g *ActionGraph) {
-		for _, n := range g.Nodes {
-			footprint := g.Footprints()[n]
+		footprints := g.footprintList()
+		for id, n := range g.Provenance.nodes {
+			if id == 0 {
+				continue
+			}
+			footprint := footprints[id]
 			if g == graph && n == node {
 				if !selfConcurrent(graph, node) {
 					continue
@@ -245,7 +250,7 @@ func concurrentFootprints(root, graph *ActionGraph, node ast.Node) []Footprint {
 // selfConcurrent reports whether two performances of node may overlap: it declares
 // a multiplicity, or a succession path leads from it back to it.
 func selfConcurrent(graph *ActionGraph, node ast.Node) bool {
-	if graph.Multiplicities[node] != nil {
+	if graph.multiplicityAt(node) != nil {
 		return true
 	}
 	seen := map[ast.Node]bool{}
@@ -253,7 +258,7 @@ func selfConcurrent(graph *ActionGraph, node ast.Node) bool {
 	for len(stack) > 0 {
 		n := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
-		for _, edge := range graph.Edges[n] {
+		for _, edge := range graph.edgesAt(n) {
 			if edge.Target == node {
 				return true
 			}
@@ -285,21 +290,21 @@ func sharedOnly(f Footprint) Footprint {
 // it forks, starts subactions together, repeats a step or leaves a node by two
 // successions other than a decision's.
 func runsConcurrently(root *ActionGraph) bool {
-	if len(root.Concurrent) > 0 {
+	if len(root.concurrent) > 0 {
 		return true
 	}
-	for _, m := range root.Multiplicities {
-		if m != nil {
+	for id := range root.nodes {
+		if root.nodes[id].multiplicity != nil {
 			return true
 		}
 	}
-	for _, n := range root.Nodes {
+	for _, n := range root.decls() {
 		switch n.(type) {
 		case *ast.ForkNode:
 			return true
 		case *ast.DecisionNode:
 		default:
-			if len(root.Edges[n]) > 1 {
+			if len(root.edgesAt(n)) > 1 {
 				return true
 			}
 		}

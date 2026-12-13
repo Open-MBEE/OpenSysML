@@ -9,6 +9,7 @@ import (
 )
 
 func TestRuntimeRobustnessSteppedStateBehaviorClockWait(t *testing.T) {
+	t.Parallel()
 	for _, behavior := range []string{"entry", "exit"} {
 		t.Run(behavior, func(t *testing.T) {
 			testSteppedStateBehaviorClockWait(t, behavior)

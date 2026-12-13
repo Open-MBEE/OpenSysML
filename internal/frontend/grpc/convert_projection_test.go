@@ -86,6 +86,7 @@ func assertProjectedElementsMatchWhole(t *testing.T, whole, projected string) {
 }
 
 func TestConvertProjectionCapabilityIsAdvertised(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	if !slices.Contains(Capabilities(), CapabilityConvertProjection) {
@@ -94,6 +95,7 @@ func TestConvertProjectionCapabilityIsAdvertised(t *testing.T) {
 }
 
 func TestConvertProjectionByQualifiedName(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	whole := convertProjected(t, srv, nil, nil)
@@ -110,6 +112,7 @@ func TestConvertProjectionByQualifiedName(t *testing.T) {
 }
 
 func TestConvertProjectionByMetaclass(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	whole := convertProjected(t, srv, nil, nil)
@@ -132,6 +135,7 @@ func TestConvertProjectionByMetaclass(t *testing.T) {
 }
 
 func TestConvertProjectionByAnnotationType(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	whole := convertProjected(t, srv, nil, nil)
@@ -156,6 +160,7 @@ func TestConvertProjectionByAnnotationType(t *testing.T) {
 // A selected annotation must carry the owned members and value expressions
 // that let a caller follow its usage to the literal a metadata feature binds.
 func TestConvertProjectionByAnnotationTypeCarriesBindings(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	whole := convertProjected(t, srv, nil, nil)
@@ -210,6 +215,7 @@ func TestConvertProjectionByAnnotationTypeCarriesBindings(t *testing.T) {
 // An alias inside a selected annotation names a declaration; the projection
 // must write the alias without following that reference into another package.
 func TestConvertProjectionDoesNotFollowAliasTargets(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	req := &pb.ConvertRequest{
@@ -251,6 +257,7 @@ package P {
 }
 
 func TestConvertProjectionUnknownNamesAreInvalidArgument(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	for _, tc := range []struct {
@@ -277,6 +284,7 @@ func TestConvertProjectionUnknownNamesAreInvalidArgument(t *testing.T) {
 }
 
 func TestConvertProjectionRefusals(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	projection := &pb.ConvertProjection{QualifiedNames: []string{"P::Faceted"}}
@@ -302,6 +310,7 @@ func TestConvertProjectionRefusals(t *testing.T) {
 }
 
 func TestConvertProjectionOfSeveralDocuments(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	hash := documentsModel(t, srv)
@@ -318,6 +327,7 @@ func TestConvertProjectionOfSeveralDocuments(t *testing.T) {
 }
 
 func TestConvertProjectionWithDocumentsAndCompact(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	hash := documentsModel(t, srv)
@@ -342,6 +352,7 @@ func TestConvertProjectionWithDocumentsAndCompact(t *testing.T) {
 // Body annotations are owned members rather than about relationships; their
 // metaclass and metadata-definition names still select them and their owners.
 func TestConvertProjectionBodyAnnotationTypes(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	source := &pb.ConvertRequest_Content{Content: `package P {
@@ -384,6 +395,7 @@ func TestConvertProjectionBodyAnnotationTypes(t *testing.T) {
 // A metadata definition in an excluded document is a bare reference in the
 // document-filtered graph; the selector still resolves against the full model.
 func TestConvertProjectionAnnotationTypeAcrossDocuments(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{
@@ -419,6 +431,7 @@ func TestConvertProjectionAnnotationTypeAcrossDocuments(t *testing.T) {
 // A graph that types a declaration with a legacy KerML name is written as its
 // normalized metaclass; the selector matches the @type the reply carries.
 func TestConvertProjectionMatchesWrittenMetaclassFromTTL(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	converted, err := srv.Convert(context.Background(), &pb.ConvertRequest{
@@ -463,6 +476,7 @@ func TestConvertProjectionMatchesWrittenMetaclassFromTTL(t *testing.T) {
 // The writer derives qualifiedName when a graph does not state it; selecting
 // by that name must work on an api-json source too.
 func TestConvertProjectionMatchesDerivedQualifiedNameFromAPIJSON(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	whole := convertProjected(t, srv, nil, nil)
@@ -505,6 +519,7 @@ func TestConvertProjectionMatchesDerivedQualifiedNameFromAPIJSON(t *testing.T) {
 }
 
 func TestConvertProjectionEmptyIsTheWholeCorpus(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	whole := convertProjected(t, srv, nil, nil)

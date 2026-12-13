@@ -26,11 +26,12 @@ func availableService(t *testing.T, capability string) *Service {
 }
 
 func TestCapabilityAvailabilityDrivesAdvertisementAndRefusal(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, capability := range Capabilities() {
 		t.Run(capability, func(t *testing.T) {
 			available := availableService(t, capability)
-			t.Cleanup(available.Close)
+			closeAtEnd(t, available)
 			info, err := available.GetServerInfo(ctx, &pb.ServerInfoRequest{})
 			if err != nil {
 				t.Fatalf("GetServerInfo available: %v", err)
@@ -59,12 +60,14 @@ func TestCapabilityAvailabilityDrivesAdvertisementAndRefusal(t *testing.T) {
 }
 
 func TestUnavailableCapabilityMustBeKnown(t *testing.T) {
+	t.Parallel()
 	if _, err := NewServiceWithUnavailableCapabilitiesForTesting(10, "test", []string{"not-a-capability"}); err == nil {
 		t.Fatal("unknown unavailable capability was accepted")
 	}
 }
 
 func TestCapabilityGatedRequestsAreRefused(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	tests := []struct {
 		name       string
@@ -365,6 +368,7 @@ func TestCapabilityGatedRequestsAreRefused(t *testing.T) {
 }
 
 func TestUnsetCapabilityGatedFieldsKeepWorking(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	source := &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: "package P;"},
@@ -407,6 +411,7 @@ func TestUnsetCapabilityGatedFieldsKeepWorking(t *testing.T) {
 }
 
 func TestResponseCapabilitiesControlPopulationWithoutRefusing(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewServiceWithout(t,
 		CapabilityTypeFacts,
@@ -451,6 +456,7 @@ part def P {
 }
 
 func TestRenderDocumentFileNameIsWithheldWithoutItsCapability(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityRenderDocumentFileName)
 	hash := parseTelescope(t, srv)
 	resp, err := srv.RenderDocument(context.Background(), &pb.RenderDocumentRequest{
@@ -467,6 +473,7 @@ func TestRenderDocumentFileNameIsWithheldWithoutItsCapability(t *testing.T) {
 // A capability is appended after every one before it: the newest ends the
 // list, directly after the ones that were newest before it.
 func TestRenderViewRolesCapabilityIsTheNewest(t *testing.T) {
+	t.Parallel()
 	all := Capabilities()
 	want := []string{
 		CapabilityInlineDocumentQuery, CapabilitySymbolNameResolution, CapabilityRenderViewForm,
@@ -483,6 +490,7 @@ func TestRenderViewRolesCapabilityIsTheNewest(t *testing.T) {
 }
 
 func TestUnavailableValueCapabilitiesUseUnsupportedNull(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityEnumValues, CapabilityUnsetValue)
 	enumValue := &pb.Value{Kind: &pb.Value_EnumLiteral{EnumLiteral: &pb.EnumLiteral{Name: "red"}}}
 	unsetValue := &pb.Value{Kind: &pb.Value_Unset{Unset: true}}

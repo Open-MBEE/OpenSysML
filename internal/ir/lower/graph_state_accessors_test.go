@@ -24,12 +24,12 @@ func TestStatePlansAndListsByID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
-	if len(graph.ForkPlans) != 1 || len(graph.JoinPlans) != 1 {
-		t.Fatalf("fixture lowers %d fork plans and %d join plans", len(graph.ForkPlans), len(graph.JoinPlans))
+	if len(forkPlans(graph)) != 1 || len(joinPlans(graph)) != 1 {
+		t.Fatalf("fixture lowers %d fork plans and %d join plans", len(forkPlans(graph)), len(joinPlans(graph)))
 	}
 	for _, id := range graph.PseudoIDs() {
 		ps := graph.Provenance.Pseudostate(id)
-		if graph.ForkPlanOf(id) != graph.ForkPlans[ps] || graph.JoinPlanOf(id) != graph.JoinPlans[ps] {
+		if graph.ForkPlanOf(id) != graph.forkPlan(ps) || graph.JoinPlanOf(id) != graph.joinPlan(ps) {
 			t.Errorf("pseudostate %s: plans by id differ from the tables", ps.Name)
 		}
 	}
@@ -39,7 +39,7 @@ func TestStatePlansAndListsByID(t *testing.T) {
 
 	var listed []*Transition
 	for _, source := range graph.transitionSources() {
-		listed = append(listed, graph.Transitions[source]...)
+		listed = append(listed, graph.transitionsFrom(source)...)
 	}
 	if len(listed) != 6 || !slices.Equal(graph.TransitionList(), listed) {
 		t.Errorf("TransitionList has %d transitions, the table %d in another order or number", len(graph.TransitionList()), len(listed))
@@ -51,10 +51,10 @@ func TestStatePlansAndListsByID(t *testing.T) {
 	}
 
 	every := graph.EveryStateID()
-	if len(every) != len(graph.ID)+1 || every[len(every)-1] != graph.MachineID() {
-		t.Fatalf("EveryStateID = %v over %d numbered states and machine %d", every, len(graph.ID), graph.MachineID())
+	if len(every) != len(graph.idOf)+1 || every[len(every)-1] != graph.MachineID() {
+		t.Fatalf("EveryStateID = %v over %d numbered states and machine %d", every, len(graph.idOf), graph.MachineID())
 	}
-	for state := range graph.StateScopes {
+	for _, state := range scopedStates(graph) {
 		if !slices.Contains(every, graph.StateIDOf(state)) {
 			t.Errorf("state %s owns a scope and is not listed", state.Name)
 		}
@@ -95,10 +95,10 @@ func TestTerminatePerformsByRef(t *testing.T) {
 		t.Fatal("a machine with terminate actions is not terminating")
 	}
 	halt := terminateNamed(t, graph, "halt")
-	stop := graph.Terminates[slices.IndexFunc(graph.Terminates, func(u *ast.Usage) bool { return u != halt })]
+	stop := graph.terminateDecls()[slices.IndexFunc(graph.terminateDecls(), func(u *ast.Usage) bool { return u != halt })]
 	behavior, completion, named := graph.TerminatePerforms(graph.VertexOf(halt))
-	if !named || behavior.Node != graph.TerminateBehaviors[halt].Node || behavior.Node == nil ||
-		completion == 0 || completion != graph.StateIDOf(graph.TerminateCompletion[halt]) {
+	if !named || behavior.Node != graph.terminate(halt).behavior.Node || behavior.Node == nil ||
+		completion == 0 || completion != graph.StateIDOf(graph.terminateCompletion(halt)) {
 		t.Errorf("halt: performs = %v, completion %d", named, completion)
 	}
 	if _, completion, named := graph.TerminatePerforms(graph.VertexOf(stop)); named || completion != 0 {

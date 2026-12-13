@@ -24,7 +24,7 @@ func nodeIDNamed(t *testing.T, graph *ActionGraph, name string) program.NodeID {
 	if node == nil {
 		t.Fatalf("no node named %s", name)
 	}
-	return graph.ID[node]
+	return graph.ids[node]
 }
 
 // The step questions a reader asks by id answer as the declaration-keyed tables do.
@@ -66,7 +66,7 @@ func TestActionGraphStepQuestionsByID(t *testing.T) {
 	if stepErr.Node != graph.Provenance.Node(pour) || stepErr.Code != StepOrderOpenCode || stepErr.Reason != reason {
 		t.Errorf("StepErrorOf = %+v, want pour refused with %s", stepErr, StepOrderOpenCode)
 	}
-	if site, ok := graph.StepErrorSite(stepErr, nil).(*ast.Multiplicity); !ok || site != graph.Multiplicities[stepErr.Node] {
+	if site, ok := graph.StepErrorSite(stepErr, nil).(*ast.Multiplicity); !ok || site != graph.at(stepErr.Node).multiplicity {
 		t.Errorf("StepErrorSite = %T, want pour's multiplicity", graph.StepErrorSite(stepErr, nil))
 	}
 	edge := graph.IncomingOf(pour)[0]

@@ -17,6 +17,7 @@ import (
 // A rename follows the names a document's prose body links: an element, a
 // feature of a chain, and the document a heading of another report is in.
 func TestApplyEditsRenameFollowsProseLinks(t *testing.T) {
+	t.Parallel()
 	const parts = `package Demo {
 	private import DocumentQueries::*;
 	part def Telescope { part mount; }
@@ -94,6 +95,7 @@ func TestApplyEditsRenameFollowsProseLinks(t *testing.T) {
 // An edit that would leave a prose link of a document it does not rewrite naming
 // nothing is refused, as one breaking a link of the edited document is.
 func TestApplyEditsRefusesBreakingAProseLinkInAnotherDocument(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	hash := mustParsedSources(t, srv,
@@ -144,6 +146,7 @@ func renamedProse(t *testing.T, srv *Service, body, target, newName string) stri
 // A rename writes a prose link's destination so that it is still the link it was, whatever
 // the name holds and however the destination is delimited: a second rename finds it.
 func TestApplyEditsRenameRoundTripsMarkdownDestinations(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	names := []string{
@@ -174,6 +177,7 @@ func TestApplyEditsRenameRoundTripsMarkdownDestinations(t *testing.T) {
 // A rename is refused, with the reason the body is not read, when a prose body that
 // does not parse writes the renamed name: a link in it could not be followed.
 func TestApplyEditsRenameRefusesAnUnreadProseBody(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	for name, body := range map[string]string{
@@ -222,6 +226,7 @@ func TestApplyEditsRenameRefusesAnUnconvertedAsciiDocLink(t *testing.T) {
 // A link whose destination names a heading path is left as written when an
 // element shares the path's first name.
 func TestApplyEditsRenameLeavesHeadingPaths(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	content := renamedProse(t, srv, "\t\t * # Overview\n\t\t *\n\t\t * ## Mass budget\n\t\t *\n\t\t * See [](sysml:overview.mass_budget).\n", "Demo::overview", "summaryPart")
@@ -233,6 +238,7 @@ func TestApplyEditsRenameLeavesHeadingPaths(t *testing.T) {
 // A value link and a chain naming two elements alike are rewritten as a reference link is,
 // each segment where it is written.
 func TestApplyEditsRenameFollowsValueAndChainDestinations(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	model := "package Demo {\n\tprivate import DocumentQueries::*;\n\tpart def Telescope { attribute mass = 3; part mount { part mount; } }\n\tpart telescope : Telescope;\n" +
@@ -258,6 +264,7 @@ func TestApplyEditsRenameFollowsValueAndChainDestinations(t *testing.T) {
 // A destination Markdown reads as a link is followed however it is padded or bracketed: one
 // ending in a space, and one holding an unescaped opening angle bracket.
 func TestApplyEditsRenameFollowsLooselyWrittenDestinations(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	content := renamedProse(t, srv, "\t\t * See [a](<sysml:telescope.mount >).\n", "Demo::Telescope::mount", "base")
@@ -275,6 +282,7 @@ func TestApplyEditsRenameFollowsLooselyWrittenDestinations(t *testing.T) {
 // A rename to a name holding a line break is refused when a prose link writes the old
 // name: no link destination can hold the break.
 func TestApplyEditsRenameRefusesALineBreakInALinkedName(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	hash := mustParsedSources(t, srv, "report.sysml", proseModel("\t\t * See [a](sysml:telescope.mount).\n"))
@@ -346,6 +354,7 @@ var asciiDocLinkForms = map[string]string{
 // TestApplyEditsRenameFollowsAsciiDocLinksOfTheInstalledConverter renames through each form of
 // AsciiDoc link, alone and beside a second link: it is refused, or the next rename follows.
 func TestApplyEditsRenameFollowsAsciiDocLinksOfTheInstalledConverter(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	requireAsciiDocConverter(t, srv)
@@ -439,6 +448,7 @@ func TestApplyEditsRenameRefusesAsciiDocLinksWithoutTheConverter(t *testing.T) {
 // TestApplyEditsRenameReadsBackEachAsciiDocLink pins that a link the rename breaks is not
 // excused by another link of the body that already reads the renamed target.
 func TestApplyEditsRenameReadsBackEachAsciiDocLink(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	model := func(body string) string {
@@ -474,6 +484,7 @@ func TestApplyEditsRenameReadsBackEachAsciiDocLink(t *testing.T) {
 // TestApplyEditsRenameReadsAnAsciiDocReferenceAsWritten pins that a name written with a
 // character reference is not taken for the name holding the character.
 func TestApplyEditsRenameReadsAnAsciiDocReferenceAsWritten(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	requireAsciiDocConverter(t, srv)
@@ -492,6 +503,7 @@ func TestApplyEditsRenameReadsAnAsciiDocReferenceAsWritten(t *testing.T) {
 // TestApplyEditsRenameFollowsAsciiDocLinksWhereverWritten renames a name linked from a list
 // item, a value link, a chain and several links of one line.
 func TestApplyEditsRenameFollowsAsciiDocLinksWhereverWritten(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	requireAsciiDocConverter(t, srv)
@@ -525,6 +537,7 @@ func TestApplyEditsRenameFollowsAsciiDocLinksWhereverWritten(t *testing.T) {
 // TestApplyEditsRenameReadsBackAnAsciiDocLinkBesideADanglingOne refuses a rename
 // the converter reads as plain text though a dangling link already spells its target.
 func TestApplyEditsRenameReadsBackAnAsciiDocLinkBesideADanglingOne(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	requireAsciiDocConverter(t, srv)

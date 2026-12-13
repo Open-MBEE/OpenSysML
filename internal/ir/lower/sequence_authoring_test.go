@@ -104,9 +104,9 @@ func findActionDef(members []ast.Node, qname string) *ast.Definition {
 
 // nodeOrder returns each graph node's name, the implicit markers by kind.
 func nodeOrder(graph *lower.ActionGraph) []string {
-	names := make([]string, 0, len(graph.Nodes))
-	for _, node := range graph.Nodes {
-		switch n := node.(type) {
+	names := make([]string, 0, graph.NodeCount())
+	for _, id := range graph.NodeIDs() {
+		switch n := graph.DeclOf(id).(type) {
 		case *ast.Usage:
 			name, _ := ast.EffectiveName(n)
 			names = append(names, name)
@@ -260,14 +260,14 @@ func TestActionBodyStatementsLowerRecursively(t *testing.T) {
 		if graph == nil {
 			return
 		}
-		counts["accept"] += len(graph.Accepts)
-		for _, statements := range graph.Bodies {
-			for _, statement := range statements {
+		for _, id := range graph.NodeIDs() {
+			if _, accepts := graph.AcceptOf(id); accepts {
+				counts["accept"]++
+			}
+			for _, statement := range graph.BodyOf(id) {
 				visitStatement(statement)
 			}
-		}
-		for _, subflow := range graph.Subflows {
-			if subflow != nil {
+			if subflow := graph.SubflowOf(id); subflow != nil {
 				visitGraph(subflow.Graph)
 			}
 		}

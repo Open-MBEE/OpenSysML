@@ -594,7 +594,7 @@ exactly the bytes it produced before; the existing rendering goldens pin that.
 
 - **draw.io.** The `drawio` rendering form round-trips: a file it wrote and a user edited in
   draw.io is read back by `sysml -import-diagram`, `opensysml/importDiagram`, the MCP
-  `import_diagram` tool or the VS Code *Import layout from draw.io…* command, which diff it
+  `import_diagram` tool or the VS Code *Import from draw.io…* command, which diff it
   against a fresh export of the same view and write what moved as `setLayout`, `setRoute`,
   `setStyle`, `setCanvas`, `setNote` and `setPicture` operations — the same edits the panel
   writes, view-local by default — a retyped note or a re-pointed picture as a `setNote` or
@@ -658,12 +658,15 @@ reported, and the model keeps its structure. `sysml -import-diagram <file> -impo
 (`structure` on `opensysml/importDiagram`, on the MCP `import_diagram` and `import_model_diagram`
 tools, on the gRPC `ImportDiagram` call and each client library's method over it, and on the REPL
 and Jupyter `%import-diagram`) opts in to
-authoring, through the same model editor every other edit goes through:
+authoring, through the same model editor every other edit goes through. The file need not be an
+export: a one-page file drawn in draw.io from scratch records no view, so the import is told the
+view it draws (`-view`, `view`), declares what the page draws and deletes nothing. In VS Code,
+*Import from draw.io…* offers this import as *Model and layout*, shown as a diff to apply or discard whole before anything is written:
 
 | Drawn in draw.io | Model edit |
 |---|---|
-| A shape labelled `«kind» name` or `kind name`, or a copy of an exported shape retyped to a new name | The element is declared in the element the shape is drawn inside; on the canvas, in the namespace of the elements the view draws at its top |
-| A line between two elements, its label empty, `name`, `«kind»` or `«kind» name` | A `connection` — a `transition` between states, a `succession` between actions, or the stated kind — declared in the innermost namespace holding both ends |
+| A shape labelled `«kind» name` or `kind name`, a named shape of the [shape library](../guide/08-editors.md#starting-a-model-from-a-drawio-drawing) (`sysml -drawio-library`), whose stamp is its kind, or a copy of an exported shape retyped to a new name | The element is declared in the element the shape is drawn inside; on the canvas, in the namespace of the elements the view draws at its top |
+| A line between two elements, its label empty, `name`, `«kind»` or `«kind» name` | A `connection` — a `transition` between states, a `succession` between actions, or the kind its label or its library stamp states — declared in the innermost namespace holding both ends |
 | An element none of whose cells the file kept | The declaration is deleted, with its members |
 | A named connection, transition, succession, flow or binding whose line was deleted | The declaration is deleted |
 

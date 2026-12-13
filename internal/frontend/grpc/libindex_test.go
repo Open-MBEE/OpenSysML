@@ -411,6 +411,7 @@ func TestIndexPrewarmLegacyEnvName(t *testing.T) {
 // library would each parse what the other was about to cache, and would cost two
 // copies of it.
 func TestLibraryBaseBuildsOnceUnderConcurrentDemand(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	built := 0
 	base := newLibraryBase(func() (*symbols.Index, libs.Source) {
@@ -457,6 +458,7 @@ func TestLibraryBaseBuildsOnceUnderConcurrentDemand(t *testing.T) {
 // one library rather than one per call, and that close waits for the build it
 // started rather than leaving it running.
 func TestLibraryBasePrewarmsOnce(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	built := 0
 	base := newLibraryBase(func() (*symbols.Index, libs.Source) {

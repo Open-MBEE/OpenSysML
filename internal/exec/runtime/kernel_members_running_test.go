@@ -95,6 +95,7 @@ func runningBucket(outcome, static, want string, err error) string {
 // TestKernelLibraryMembersReadableWhileRunning pins every public Kernel Semantic
 // Library member at points in seven runs, one golden per scenario (pilot=decl: the pilot cannot run them).
 func TestKernelLibraryMembersReadableWhileRunning(t *testing.T) {
+	t.Parallel()
 	for _, sc := range runningScenarios {
 		t.Run(sc.name, func(t *testing.T) {
 			ctx, idx := libraryShapeContext(t, sc.model)

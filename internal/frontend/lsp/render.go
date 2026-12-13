@@ -262,6 +262,9 @@ type RenderNode struct {
 	Width           *float64        `json:"width,omitzero"`
 	Height          *float64        `json:"height,omitzero"`
 	Collapsed       bool            `json:"collapsed,omitzero"`
+	// Visibility is `private` or `protected` on a node with an FQN declared so: only
+	// its own namespace names it, so no path from outside may chain to it.
+	Visibility string `json:"visibility,omitempty"`
 	// KeywordHidden marks a node whose Layout hides its keyword line (showKeyword = false).
 	KeywordHidden bool `json:"keywordHidden,omitzero"`
 	// Fitted marks a swimlane the Layout about its performer does not place, being another lane's.
@@ -811,6 +814,7 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 			if owners, ok := nodeOwners(sym); ok {
 				n.FQN = notationName(sym)
 				n.Notation = sym.Notation()
+				n.Visibility = renderVisibility(sym.Visibility)
 				n.Owners = owners
 				n.DeclaredHere = declaring.Name == name
 				n.PlacedAs = s.placedAs(snapshot, node.InheritedBy, sym)

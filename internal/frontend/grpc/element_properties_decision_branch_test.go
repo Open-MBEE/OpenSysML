@@ -8,6 +8,7 @@ import (
 // A decision's branch (`if g then b;`, `else c;`) owns a succession whose target end
 // references the branch's target through a ReferenceSubsetting (SysML.xtext TargetSuccession).
 func TestElementPropertiesReadADecisionBranchTargetEnd(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     action def Act {
         action a;

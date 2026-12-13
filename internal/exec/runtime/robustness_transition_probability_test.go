@@ -57,6 +57,7 @@ func weightedStateRun(t *testing.T, body, signal string) error {
 // event — and the checks made of the values read at dispatch, each a typed
 // error naming the transition, never a silent renormalization.
 func TestRuntimeRobustnessTransitionProbability(t *testing.T) {
+	t.Parallel()
 	t.Run("negative_weight", testTransitionNegativeWeight)
 	t.Run("weight_above_one", testTransitionWeightAboveOne)
 	t.Run("weights_not_summing_to_one", testTransitionWeightsNotSummingToOne)
@@ -201,6 +202,7 @@ func testTransitionHoldingTotalZero(t *testing.T) {
 // An explore of a weighted dispatch enumerates both weighted alternatives, and
 // each witness replays to the state the draw picked.
 func TestExploreEnumeratesWeightedTransitions(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, weightedMachine(`
 		transition first a accept go then b { @Probability { p = 0.4; } }
 		transition first a accept go then c { @Probability { p = 0.6; } }`))
@@ -228,6 +230,7 @@ func TestExploreEnumeratesWeightedTransitions(t *testing.T) {
 // same event is outranked, not weighed against — and each witness replays to
 // the configuration the draw picked.
 func TestExploreEnumeratesNestedWeightedTransitions(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 	private import ScalarValues::*;
 	private import Stochastic::*;
@@ -289,6 +292,7 @@ func TestExploreEnumeratesNestedWeightedTransitions(t *testing.T) {
 // Explore still enumerates every weighted alternative and each outcome carries
 // the product of its run's pick shares: the stated weight for a weighted pick.
 func TestExploreReportsTransitionProbabilities(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, weightedMachine(`
 		transition first a accept go then b { @Probability { p = 0.3; } }
 		transition first a accept go then c { @Probability { p = 0.7; } }
@@ -316,6 +320,7 @@ func TestExploreReportsTransitionProbabilities(t *testing.T) {
 // A check of a machine whose dispatch is a weighted pick charges each violation
 // the share of the path that reaches it: 0.3 for the 0.3-weighted transition.
 func TestCheckWeightsViolationMass(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		private import Stochastic::*;
@@ -411,6 +416,7 @@ func testTriggerArgumentWeightOutOfRange(t *testing.T) {
 // the arguments the triggering call carried — a route at priority 0.25 draws
 // the 0.75 branch three times as often, which explore reports back.
 func TestExploreWeighsTransitionsByTriggerArguments(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, weightedMachine(`
 		transition first a accept route(priority) then b { @Probability { p = priority; } }
 		transition first a accept route(priority) then c { @Probability { p = 1.0 - priority; } }`))
@@ -448,6 +454,7 @@ func TestExploreWeighsTransitionsByTriggerArguments(t *testing.T) {
 // single occurrence they compete for, drawn by weight — explore reports the
 // 0.9 branch nine times likelier than the 0.1 one.
 func TestExploreWeighsTimedTransitionsAsOneOccurrence(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		private import SI::*;
@@ -493,6 +500,7 @@ func TestExploreWeighsTimedTransitionsAsOneOccurrence(t *testing.T) {
 // A check of the grouped timer charges each violation the weight its member
 // was drawn at: the 0.1-weighted branch's failure carries mass 0.1.
 func TestCheckWeighsTimedTransitionsAsOneOccurrence(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		private import SI::*;
@@ -524,6 +532,7 @@ func TestCheckWeighsTimedTransitionsAsOneOccurrence(t *testing.T) {
 // spellings key the groups, so a `uniform` and a `normal` each get their own
 // occurrence rather than collapsing into the first member's.
 func TestDistinctInvocationTimersArmSeparately(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, `package test {
 		private import ScalarValues::*;
 		private import SI::*;

@@ -8,6 +8,7 @@ import (
 // A `for` loop owns its variable once, as its first owned feature with an id of its own
 // (SysML.xtext ForVariableDeclarationMember), written as a named action node or as a statement.
 func TestElementPropertiesReadAForLoopVariable(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     private import ScalarValues::*;
     action def Named { action forAct for i : Integer in (1, 2, 3) { action each; } }
@@ -51,6 +52,7 @@ func TestElementPropertiesReadAForLoopVariable(t *testing.T) {
 // A `for` variable keeps the short name its head declares, and owns nothing of the loop's
 // body: a nested loop is the outer loop's member alone.
 func TestElementPropertiesReadAForLoopVariableShortNameAndBody(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package P {
     private import ScalarValues::*;
     action def S { for <c> i : Integer in (1, 2, 3) { while true { action each; } action other; } }
