@@ -59,7 +59,7 @@ func TestUnresolvedReferenceSuggestsSpelling(t *testing.T) {
 		},
 		{
 			name: "a name spelled exactly right is still located",
-			src:  "part def A { attribute x : when; }",
+			src:  "part def A { attribute x : 'when'; }",
 			want: "unresolved reference: when — did you mean SysML::Systems::TriggerKind::when?",
 		},
 		{

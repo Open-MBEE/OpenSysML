@@ -457,7 +457,7 @@ func TestCollectionReduceMayReturnTheElement(t *testing.T) {
 		part one : C[1];
 		part atMost : C[0..1];
 		part def Pair { part items : C[2]; part item : C[1]; }
-		part def Pairs :> Pair { part :>> items; part :>> item; }
+		part def Pairs :> Pair { part :>> items; part :>> 'item'; }
 		part pair : Pairs[1];
 		part pairs : Pairs[*];
 		part couple : Pairs[2];

@@ -5,9 +5,8 @@ import (
 	"testing"
 )
 
-// A reserved word names an element only as an unrestricted name (KerML 8.2.2.3), so one written
-// unquoted as the target of a typing or specialization clause is refused where it stands, whether
-// or not an element of that name is in scope.
+// A reserved word names an element only as an unrestricted name (KerML 8.2.2.3), so an unquoted one
+// is refused as a typing or specialization target, whether or not an element of that name is in scope.
 func TestRelationshipClauseTargetRefusesAReservedWord(t *testing.T) {
 	for _, tt := range []struct{ name, file, decl, word string }{
 		{"usage_typing", "m.sysml", "item p : part;", "part"},

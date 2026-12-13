@@ -5193,9 +5193,8 @@ func (p *Parser) parsePayloadSpecializations(u *ast.Usage) {
 	}
 }
 
-// reportReservedWordInTarget reports the first unquoted reserved word among the names of the target
-// at the cursor, which names an element only as an unrestricted name (KerML 8.2.2.3); it consumes nothing.
-// The `accept` that ends an accept node's declaration is no name of the target and is left to its reader.
+// reportReservedWordInTarget reports, consuming nothing, the first unquoted reserved word among the target's
+// names (KerML 8.2.2.3), but for the `accept` that ends an accept node's declaration.
 func (p *Parser) reportReservedWordInTarget() {
 	i := 0
 	if p.at(lexer.Tilde) {
