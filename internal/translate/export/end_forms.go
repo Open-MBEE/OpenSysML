@@ -357,6 +357,14 @@ func relationshipTarget(n *ast.Usage, kind ast.RelationshipKind) ast.Node {
 	return nil
 }
 
+// undeclaredEndVerb is the verb that stands in for a SysML kind keyword whose ends follow no
+// declaration; `interface a to b`, `flow a to b` and `succession first a then b` keep theirs.
+var undeclaredEndVerb = map[string]string{
+	"connection": "connect",
+	"binding":    "bind",
+	"allocation": "allocate",
+}
+
 // endWords rebuilds the ends of an end-binding head from the graph: the form it
 // states, the verb it writes them after, and the features it relates. declared
 // reports that a declaration part precedes the ends, which the verb then separates.

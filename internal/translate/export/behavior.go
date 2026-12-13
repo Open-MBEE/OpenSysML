@@ -1930,6 +1930,14 @@ func (d *decoder) successionHead(el *element) (string, error) {
 	return strings.Join(words, " "), nil
 }
 
+// endsOwnMultiplicity reports whether a connector end of el owns a multiplicity.
+func (d *decoder) endsOwnMultiplicity(el *element) bool {
+	ends, _ := d.standardEndFeatures(el)
+	return slices.ContainsFunc(ends, func(end rdf.Term) bool {
+		return d.graph.HasProperty(end, rdf.SysML+pMultiplicity)
+	})
+}
+
 // thenSuccessionText writes `then <target>;` with the multiplicities its ends
 // carry: the source end's before or after `then`, the target end's crossing
 // multiplicity ahead of the target (`then [m] b;`).
@@ -3088,7 +3096,7 @@ func (d *decoder) payloadArgumentAgrees(accepter, payload *element) error {
 	if len(stated) == 0 {
 		return nil
 	}
-	value, ok := d.graph.Object(rdf.IRI(payload.iri), rdf.SysML+pValue)
+	value, ok := d.valueTerm(payload.iri)
 	if len(stated) > 1 || !ok || stated[0] != value {
 		return &UnsupportedError{
 			What: fmt.Sprintf("the trigger action <%s>", accepter.iri),
@@ -3096,6 +3104,29 @@ func (d *decoder) payloadArgumentAgrees(accepter, payload *element) error {
 		}
 	}
 	return nil
+}
+
+// restatesPayloadValue reports whether argument is the value of the payload parameter accepter owns.
+func (d *decoder) restatesPayloadValue(accepter *element, argument rdf.Term) bool {
+	payload, err := d.triggerPayload(accepter)
+	if err != nil || payload == nil {
+		return false
+	}
+	value, ok := d.valueTerm(payload.iri)
+	return ok && value == argument
+}
+
+// valueTerm is the expression valuing a feature: its collapsed sysml:value, else the value of
+// the FeatureValue it owns, which is how the element form states it.
+func (d *decoder) valueTerm(feature string) (rdf.Term, bool) {
+	if value, ok := d.graph.Object(rdf.IRI(feature), rdf.SysML+pValue); ok {
+		return value, true
+	}
+	membership, ok := d.featureValues[feature]
+	if !ok {
+		return rdf.Term{}, false
+	}
+	return d.graph.Object(membership, rdf.SysML+pValue)
 }
 
 // sendArgument is the notation of the argument a send names at property
@@ -3122,7 +3153,7 @@ func (d *decoder) sendArgument(el *element, property string, position int) (stri
 		}
 		return d.expressionNodeText(stated[0], el)
 	}
-	value, valued := d.graph.Object(rdf.IRI(param.iri), rdf.SysML+pValue)
+	value, valued := d.valueTerm(param.iri)
 	switch {
 	case !valued && len(stated) == 0:
 		return "", nil
@@ -3184,7 +3215,7 @@ func (d *decoder) receiverParams(accepter, payload *element) []*element {
 		if !ok || d.metaclass(rdf.IRI(m.iri)) != mParameterMembership {
 			continue
 		}
-		if d.graph.HasProperty(rdf.IRI(child.iri), rdf.SysML+pValue) {
+		if _, valued := d.valueTerm(child.iri); valued {
 			params = append(params, child)
 		}
 	}
@@ -3271,7 +3302,7 @@ func (d *decoder) triggerReceiver(el, accepter, payload *element) (string, error
 	}
 	receiver := stated[0]
 	for _, child := range params {
-		if value, _ := d.graph.Object(rdf.IRI(child.iri), rdf.SysML+pValue); value == receiver {
+		if value, _ := d.valueTerm(child.iri); value == receiver {
 			if text, ok := d.stringOf(child, rdf.SysML+pValue); ok {
 				return text, nil
 			}
