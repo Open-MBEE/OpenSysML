@@ -71,9 +71,8 @@ func (m Model) renameSplices(i int, op Operation, sym *symbols.Symbol) ([]splice
 	return append([]splice{declaration}, written...), nil
 }
 
-// occurrenceSplices are the byte ranges writing op's new name at occurrences, text reading
-// the documents and own naming the edited one: a segment where it is written, or the whole
-// destination of a Markdown link that escapes. A link that cannot follow the rename refuses it.
+// occurrenceSplices are the byte ranges writing op's new name at occurrences (a Markdown link that
+// escapes by its whole destination), read through text; a link that cannot follow refuses the rename.
 func occurrenceSplices(ctx context.Context, text source.Lookup, own string, i int, op Operation, occurrences []occurrence) ([]splice, error) {
 	rewritten := map[proseDestination]bool{}
 	out := make([]splice, 0, len(occurrences))
@@ -116,9 +115,8 @@ type RenameEdit struct {
 	Text string
 }
 
-// RenameEdits are the replacements writing newName at sites, the names of target that text
-// reads: what Apply writes for a rename's references, for a caller holding its own index
-// of them. A prose link that cannot follow the rename refuses it.
+// RenameEdits are the replacements Apply writes for a rename's references, for a caller indexing
+// the sites itself; text reads their documents. A prose link that cannot follow refuses the rename.
 func RenameEdits(ctx context.Context, text source.Lookup, target, newName string, sites []RenameSite) ([]RenameEdit, error) {
 	occurrences := make([]occurrence, 0, len(sites))
 	for _, site := range sites {
@@ -294,7 +292,7 @@ func renamedText(name string, occ occurrence, occurrences []occurrence) string {
 // and names the declarations of the documents it may not rewrite that spell it.
 // A reference written with the short name is left alone: the rename does not
 // change the short name. The LSP applies the same rule through
-// Workspace.RenameEdits.
+// Workspace.NameReferencesTo.
 func (m Model) renameOccurrences(r *resolve.Resolver, sem *semantics.Model, sym *symbols.Symbol, ident ast.Identification) ([]occurrence, []Referrer, *Error) {
 	var out []occurrence
 	var elsewhere []Referrer

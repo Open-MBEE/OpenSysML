@@ -93,7 +93,6 @@ func (s *Server) renameEdit(target renameTarget, newName string) (*protocol.Work
 
 	// Every segment, in every document, that writes this name of target: an alias
 	// use is rewritten by renaming the alias and not by renaming its target.
-	// A name a prose body's link writes follows too, as the link writes it.
 	refs, err := s.ws.RenameEdits(target.sym, target.name, newName)
 	if err != nil {
 		return nil, err

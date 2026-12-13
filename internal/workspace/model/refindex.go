@@ -23,8 +23,7 @@ type ReferenceLocation struct {
 // refEntry is a segment listed under an element: one it reaches, one whose name it
 // writes (an alias's own name), or both when the name is the element's own.
 // text is the name as written, telling a long-name spelling from a short one;
-// ref and part locate the segment in its reference, for a rename's capture check;
-// link is set for a segment a prose body's link writes.
+// ref and part locate the segment in its reference, for a rename's capture check.
 type refEntry struct {
 	ReferenceLocation
 	text    string
@@ -32,7 +31,8 @@ type refEntry struct {
 	named   bool
 	ref     resolve.Reference
 	part    int
-	link    *docplan.ProseReference
+	// link is the prose link writing the segment, nil for one the notation writes.
+	link *docplan.ProseReference
 }
 
 // unreadBody is a prose body that does not parse, whose links are not indexed.
@@ -43,10 +43,10 @@ type unreadBody struct {
 
 // refIndex maps every element (by symbols.KeyOf) to the segments in the
 // workspace's documents — never the library's — that reach it or write its name,
-// one table per document so a change drops only the documents it moved. unread
-// holds, per document, the prose bodies whose links the tables lack.
+// one table per document so a change drops only the documents it moved.
 type refIndex struct {
-	docs   map[string]map[symbols.ElementKey][]refEntry
+	docs map[string]map[symbols.ElementKey][]refEntry
+	// unread holds, per document, the prose bodies whose links the tables lack.
 	unread map[string][]unreadBody
 }
 
@@ -169,13 +169,8 @@ func (w *Workspace) ReferencesTo(target *symbols.Symbol) ([]ReferenceLocation, e
 	return w.referenceLocations(target, func(refEntry) bool { return true })
 }
 
-// RenameEdits are the replacements renaming target's name (long or short, as written) to
-// newName at every segment in the workspace's documents that writes it as target's own
-// name, each with the document text its span addresses. A segment spelling target's other
-// name (short for long, or the reverse) still resolves after the rename and is left alone;
-// an alias use is edited via the alias. A name a prose body's link writes is rewritten as
-// the link writes it, and a link that could not follow the rename refuses it. A recorded
-// document is hydrated first, as for ReferencesTo.
+// RenameEdits are the replacements renaming name to newName at the segments NameReferencesTo lists:
+// a prose link's name is rewritten as the link writes it, and one that cannot follow refuses the rename.
 func (w *Workspace) RenameEdits(target *symbols.Symbol, name, newName string) ([]RenameEdit, error) {
 	if target == nil {
 		return nil, nil
@@ -217,7 +212,10 @@ type RenameEdit struct {
 }
 
 // NameReferencesTo returns every segment in the workspace's documents that writes
-// name as target's own name — what renaming that name edits, as RenameEdits writes it.
+// name as target's own name — what renaming that name edits. A segment spelling
+// target's other name (short for long, or the reverse) still resolves after the
+// rename and is left alone; an alias use is edited via the alias. A recorded
+// document is hydrated first, as for ReferencesTo.
 func (w *Workspace) NameReferencesTo(target *symbols.Symbol, name string) ([]ReferenceLocation, error) {
 	return w.referenceLocations(target, func(e refEntry) bool { return e.named && e.text == name })
 }
