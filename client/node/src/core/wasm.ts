@@ -572,11 +572,25 @@ export function serveWasmPort(port: WasmPortLike, loaders: WasmPortLoaders = {})
       return;
     }
     queued.delete(request.id);
-    port.postMessage({ type: "answer", id: request.id, envelope: await answer(request) });
+    const envelope = await answer(request);
+    try {
+      port.postMessage({ type: "answer", id: request.id, envelope });
+    } catch (cause) {
+      reportUnposted(request.id, cause);
+    }
     if (queued.size > 0) {
       void drain();
     } else {
       draining = false;
+    }
+  };
+
+  // An answer the port refuses costs that call alone: the calls behind it are still served.
+  const reportUnposted = (id: number, cause: unknown): void => {
+    try {
+      port.postMessage({ type: "answer", id, envelope: errorEnvelope(cause) });
+    } catch {
+      // The port takes no answer for this call at all, so its caller is left to its own deadline.
     }
   };
 
