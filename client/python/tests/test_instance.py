@@ -466,7 +466,8 @@ def test_instance_without_cutoff_warnings_is_complete():
     noted = Instance(vehicle, graph, _cutoffs_reported=True, _diagnostics=[
         Diagnostic(sysml_pb2.Diagnostic(severity="warning", code="choice-point", message="took a")),
     ])
-    assert noted.complete is True and len(noted.diagnostics) == 1
+    assert noted.complete is True
+    assert len(noted.diagnostics) == 1
 
 
 def test_instance_completeness_is_unknown_where_the_service_does_not_say():

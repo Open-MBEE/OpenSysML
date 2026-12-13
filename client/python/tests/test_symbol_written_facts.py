@@ -46,9 +46,11 @@ class TestWrittenFacts:
         assert (symbol.short_name, symbol.owner_id, symbol.metaclass) == ("m", "P::D", "AttributeUsage")
         assert symbol.is_individual is None
         assert (symbol.is_composite, symbol.is_reference, symbol.is_end) == (False, True, False)
-        assert symbol.value.is_default and symbol.value.expression_id == "P__D__mass_pvalue"
+        assert symbol.value.is_default
+        assert symbol.value.expression_id == "P__D__mass_pvalue"
         assert [(d.body, d.locale) for d in symbol.documentation] == [("the mass ", "en_US")]
-        assert symbol.comments == [] and symbol.textual_representations == []
+        assert symbol.comments == []
+        assert symbol.textual_representations == []
         assert symbol.annotated_element_ids is None
 
     def test_tells_an_unwritten_value_and_an_empty_annotation_apart(self):
@@ -81,7 +83,8 @@ class TestDerivedReadRequests:
 
         request = stub.GetSymbol.call_args.args[0]
         assert list(request.properties) == ["sourceFeature"]
-        assert request.include_implied and request.all_supertypes
+        assert request.include_implied
+        assert request.all_supertypes
 
     def test_asks_for_nothing_derived_by_default(self, connect):
         connection, stub = connect(set())
@@ -89,7 +92,8 @@ class TestDerivedReadRequests:
         connection.get_symbol("h", id="P::A")
 
         request = stub.GetSymbol.call_args.args[0]
-        assert not request.properties and not request.all_supertypes
+        assert not request.properties
+        assert not request.all_supertypes
 
     @pytest.mark.parametrize("asked", [{"properties": ["sourceFeature"]}, {"all_supertypes": True}])
     def test_refuses_a_derived_read_the_service_would_ignore(self, connect, asked):

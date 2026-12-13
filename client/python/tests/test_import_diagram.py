@@ -49,7 +49,9 @@ def test_import_diagram_sends_the_file_and_builds_the_result():
     result = conn.import_diagram("h", "<mxfile/>")
     request = stub.ImportDiagram.call_args[0][0]
     assert (request.model_hash, request.content, request.view) == ("h", "<mxfile/>", "")
-    assert not request.inline and not request.dry_run and not request.accept_documents
+    assert not request.inline
+    assert not request.dry_run
+    assert not request.accept_documents
     assert not request.structure
     assert isinstance(result, DiagramImportResult)
     assert result.view == "PlantViews::loopView"
@@ -75,8 +77,12 @@ def test_import_diagram_sends_every_option():
                                  structure=True)
     request = stub.ImportDiagram.call_args[0][0]
     assert request.view == "V::v"
-    assert request.inline and request.dry_run and request.accept_documents and request.structure
-    assert result.edits == [] and result.model_hash == ""
+    assert request.inline
+    assert request.dry_run
+    assert request.accept_documents
+    assert request.structure
+    assert result.edits == []
+    assert result.model_hash == ""
 
 
 def test_import_diagram_refusal_raises_with_its_diagnostics():
