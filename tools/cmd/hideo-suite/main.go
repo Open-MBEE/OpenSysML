@@ -19,6 +19,8 @@ import (
 type options struct {
 	repo, suite                             string
 	check, update, acceptRegressions, noRun bool
+	// pinCurrent compares the pin with the suite's head and runs no reader.
+	pinCurrent bool
 }
 
 const usage = `Usage: hideo-suite [flags]
@@ -28,6 +30,10 @@ the suite's four OpenSysML readers and compares every case's outcome with
 ` + hideo.BaselinePath + `. The suite is fetched by
 ./scripts/download-hideo-suite.sh; when it is absent the command reports so and
 exits 0, unless ` + hideo.RequireEnv + ` is set.
+
+-pin-current runs no reader: it fetches the head of the suite's default branch
+and fails when that head differs from the pin in the cases, the models or the
+readers of these suites, which the baseline then does not measure.
 
 A pass is agreement with the suite's expectation, which is the OMG pilot's
 answer, on one read of one model; it is never evidence of conformance.
@@ -43,6 +49,7 @@ func parse(flags *flag.FlagSet, args []string) (options, error) {
 	flags.BoolVar(&o.update, "update", false, "record this run as "+hideo.BaselinePath+" and rewrite the table of "+hideo.DocPath)
 	flags.BoolVar(&o.acceptRegressions, "accept-regressions", false, "with -update, record a run in which a case got worse")
 	flags.BoolVar(&o.noRun, "no-run", false, "compare the results already under <suite>/"+hideo.ResultsDir+" instead of running the suites")
+	flags.BoolVar(&o.pinCurrent, "pin-current", false, "run no reader; fail when the suite's default branch holds cases, models or readers of these suites that the pinned commit does not")
 	flags.Usage = func() {
 		fmt.Fprint(flags.Output(), usage)
 		flags.PrintDefaults()
@@ -71,6 +78,9 @@ func run(ctx context.Context, out, log io.Writer, o options) error {
 	if o.acceptRegressions && !o.update {
 		return errors.New("-accept-regressions is for -update only")
 	}
+	if o.pinCurrent && (o.check || o.update || o.noRun) {
+		return errors.New("-pin-current runs alone")
+	}
 	root, err := repo.Choose(o.repo)
 	if err != nil {
 		return err
@@ -94,6 +104,9 @@ func run(ctx context.Context, out, log io.Writer, o options) error {
 	}
 	if err := pin.Verify(dir); err != nil {
 		return err
+	}
+	if o.pinCurrent {
+		return pinCurrent(out, pin, dir)
 	}
 	if !o.noRun {
 		if err := hideo.Execute(ctx, dir, root, log); err != nil {
@@ -127,6 +140,34 @@ func run(ctx context.Context, out, log io.Writer, o options) error {
 		return fmt.Errorf("%s does not reproduce", hideo.BaselinePath)
 	}
 	return nil
+}
+
+// maxNamed bounds the changed paths a stale pin names.
+const maxNamed = 20
+
+// pinCurrent fails when the suite's head measures what the pin does not: the baseline then
+// holds no outcome for cases the suite already has, so a gap they would show goes unread.
+func pinCurrent(out io.Writer, pin hideo.Pin, dir string) error {
+	head, changed, err := pin.Behind(dir)
+	if err != nil {
+		return err
+	}
+	if len(changed) == 0 {
+		fmt.Fprintf(out, "the pin %s measures what the suite's head %s does\n", pin.Commit, head)
+		return nil
+	}
+	named := changed
+	if len(named) > maxNamed {
+		named = named[:maxNamed]
+	}
+	for _, name := range named {
+		fmt.Fprintf(out, "  %s\n", name)
+	}
+	if rest := len(changed) - len(named); rest > 0 {
+		fmt.Fprintf(out, "  and %d more\n", rest)
+	}
+	return fmt.Errorf("the suite's head %s differs from the pin %s in %d measured path(s); move the pin and re-record (%s, \"The pin moves\")",
+		head, pin.Commit, len(changed), hideo.DocPath)
 }
 
 // record writes the run as the baseline, refusing a regression against the
