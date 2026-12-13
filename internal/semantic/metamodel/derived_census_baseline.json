@@ -96,7 +96,7 @@
       "pilotImplied": 18205,
       "pilotDuplicates": 24532,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:4ce5fb201bffa10fc5cccaebb85387d96604f09cce5ed658f2a8e67e0fa0b02d"
+      "pilotRecords": "xor-sha256:0c3944673011ef05a3707d23083d6d9e1f4614050ae7fe9112c04eecbf5f57fa"
     },
     {
       "name": "pilot-examples",
@@ -109,7 +109,7 @@
       "pilotImplied": 66280,
       "pilotDuplicates": 39018,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:ea3ac58a010c19d4bb68f917142670f470a7d6a0f06091601b39566ad7f28239"
+      "pilotRecords": "xor-sha256:14ed02cadf81b43ab5a825ad0ca6507c79934e16bec6e0c888b085434ef6b76b"
     },
     {
       "name": "pilot-validation",
@@ -122,7 +122,7 @@
       "pilotImplied": 21785,
       "pilotDuplicates": 8576,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:ee93a2c3491d702e879aaeca6974eddb34ad119a62606010c8d03cd0aae42c13"
+      "pilotRecords": "xor-sha256:bc8b612869ec5a41af307da10a3d5e7dc74be073893141ea370a0c2a3cf1ad67"
     },
     {
       "name": "kerml-examples",
@@ -135,7 +135,7 @@
       "pilotImplied": 9385,
       "pilotDuplicates": 2593,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:a728835b167f3b80ea80ec51186317a584640a30860dacc12b12dedf55383bff"
+      "pilotRecords": "xor-sha256:cae577ecd7ff60e5c7d1b528fffaf3f73e2af6d0d96947421d6045d5d0cd56a9"
     },
     {
       "name": "spec-examples",
@@ -148,7 +148,7 @@
       "pilotImplied": 17041,
       "pilotDuplicates": 68,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:1e696f874c3faea6334784d1c4d63db9321825334b154da1d8fc27ffc49c9102"
+      "pilotRecords": "xor-sha256:c82dc914ade47f05c0d38bc0d54e64263265bc2e1d1ce63976c13d39ea90fb66"
     },
     {
       "name": "testdata",
@@ -161,7 +161,7 @@
       "pilotImplied": 3975,
       "pilotDuplicates": 731,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:2737ae146425d4b3fc5192a9ea7a1b8f3f2377254da0e167b189baf4ca051fd0"
+      "pilotRecords": "xor-sha256:26fc615ba6532e2dfcd2ade0b695c93049d6cc88399bcd2201af24073fdb3216"
     },
     {
       "name": "examples",
@@ -174,7 +174,7 @@
       "pilotImplied": 118290,
       "pilotDuplicates": 427586,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:b625987d2d92d8b8716ee8a0bcbe7079b0a450889a15611892eb72521683a699"
+      "pilotRecords": "xor-sha256:6d76f9af15b2599efe4298cb5380685675949664f8f8efa0fb718c794f4c19fc"
     },
     {
       "name": "probes",
@@ -187,7 +187,7 @@
       "pilotImplied": 52,
       "pilotDuplicates": 0,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:57a6896e74364358fd81280b98f5a29637c739090fd2675b3ef02a66d7d60fe6"
+      "pilotRecords": "xor-sha256:d5eb9d04fdb0220a327385ea58853f0229d6302c4338a8bdfa45378a6fb36d68"
     },
     {
       "name": "manual-examples",
@@ -200,7 +200,7 @@
       "pilotImplied": 17471,
       "pilotDuplicates": 0,
       "pilotFailed": 0,
-      "pilotRecords": "sha256:5c8a8756c12024684e473c234788046adcd5d3daa7b3be1690ac8c31b5ea5a92"
+      "pilotRecords": "xor-sha256:caa1961ec8759161f6818dc7e1bedaac7eb30ae052b73991f99d44800201dc1e"
     }
   ]
 }
