@@ -294,8 +294,8 @@ func TestAPIJSONInterchangeReadsBackAGraphWithQualifiedIDs(t *testing.T) {
             in value;
             out output;
         }
-        binding compute.value = x;
-        binding result = compute.output;
+        bind compute.value = x;
+        bind result = compute.output;
     }
 }
 `

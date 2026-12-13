@@ -2919,6 +2919,11 @@ func (d *decoder) usageHeadAs(el *element, kind ast.UsageKind, keyword string) (
 			return "", err
 		}
 	}
+	if el.metaclass == mPerform && len(identWords) == 0 && len(references) > 0 && d.effectMembership(el) &&
+		!d.graph.HasProperty(rdf.IRI(el.iri), rdf.OpenSysML+xDeclaredKeyword) {
+		// A transition's `do act` names the action performed (SysML.xtext TransitionPerformActionUsage).
+		keyword = ""
+	}
 	if variantReference && variantName == "" {
 		// Written as its reference, a variant's one-segment name would read
 		// back as `variant x;` naming itself: the reference is qualified.
@@ -3377,6 +3382,17 @@ func (d *decoder) usageHeadAs(el *element, kind ast.UsageKind, keyword string) (
 			// SysML's `bind` shorthand declares nothing; `bind [1] a = b` gives the
 			// first end the `[1]`, so the declaration takes the `binding … bind` form.
 			words[keywordAt] = "binding"
+		}
+		if _, verbed := d.stringOf(el, rdf.OpenSysML+xEndVerb); !verbed && !declared && keywordAt < len(words) && !d.kerml(el) {
+			// SysML writes ends that follow no declaration after the verb alone:
+			// `connect a to b`, never `connection a to b` (SysML.xtext ConnectionUsage).
+			if verb, ok := undeclaredEndVerb[words[keywordAt]]; ok {
+				words[keywordAt] = verb
+			}
+		}
+		if !declared && keywordAt < len(words) && words[keywordAt] == "succession" && !d.kerml(el) && !d.endsOwnMultiplicity(el) {
+			// The keyword declares a usage whose ends each own a Multiplicity; `first a then b` alone owns none.
+			words = slices.Delete(words, keywordAt, keywordAt+1)
 		}
 		ends, err := d.endWords(el, endForm, declared)
 		if err != nil {
