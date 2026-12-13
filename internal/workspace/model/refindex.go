@@ -1,9 +1,11 @@
 package model
 
 import (
-	"sort"
+	"context"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/edit"
+	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -21,7 +23,8 @@ type ReferenceLocation struct {
 // refEntry is a segment listed under an element: one it reaches, one whose name it
 // writes (an alias's own name), or both when the name is the element's own.
 // text is the name as written, telling a long-name spelling from a short one;
-// ref and part locate the segment in its reference, for a rename's capture check.
+// ref and part locate the segment in its reference, for a rename's capture check;
+// link is set for a segment a prose body's link writes.
 type refEntry struct {
 	ReferenceLocation
 	text    string
@@ -29,36 +32,46 @@ type refEntry struct {
 	named   bool
 	ref     resolve.Reference
 	part    int
+	link    *docplan.ProseReference
+}
+
+// unreadBody is a prose body that does not parse, whose links are not indexed.
+type unreadBody struct {
+	text string
+	err  error
 }
 
 // refIndex maps every element (by symbols.KeyOf) to the segments in the
 // workspace's documents — never the library's — that reach it or write its name,
-// one table per document so a change drops only the documents it moved.
+// one table per document so a change drops only the documents it moved. unread
+// holds, per document, the prose bodies whose links the tables lack.
 type refIndex struct {
-	docs map[string]map[symbols.ElementKey][]refEntry
+	docs   map[string]map[symbols.ElementKey][]refEntry
+	unread map[string][]unreadBody
 }
 
 func newRefIndex() *refIndex {
-	return &refIndex{docs: map[string]map[symbols.ElementKey][]refEntry{}}
+	return &refIndex{docs: map[string]map[symbols.ElementKey][]refEntry{}, unread: map[string][]unreadBody{}}
 }
 
 // drop forgets doc's table; the next query rebuilds it. A nil index holds none.
 func (x *refIndex) drop(doc string) {
 	if x != nil {
 		delete(x.docs, doc)
+		delete(x.unread, doc)
 	}
 }
 
 // add records segment part of ref, which reaches element and writes name (either
-// may be nil), in doc's table.
-func (x *refIndex) add(doc *Document, ref resolve.Reference, part int, element, name *symbols.Symbol) {
+// may be nil), in doc's table; link is the prose link writing it, nil for notation.
+func (x *refIndex) add(doc *Document, ref resolve.Reference, part int, element, name *symbols.Symbol, link *docplan.ProseReference) {
 	seg := ref.QN.Parts[part]
 	loc := ReferenceLocation{Doc: doc.Name, Content: doc.Content, Span: seg.Span}
 	entries := x.docs[doc.Name]
 	put := func(sym *symbols.Symbol, reached, named bool) {
 		key := symbols.KeyOf(sym)
 		entries[key] = append(entries[key], refEntry{ReferenceLocation: loc, text: seg.Text,
-			reached: reached, named: named, ref: ref, part: part})
+			reached: reached, named: named, ref: ref, part: part, link: link})
 	}
 	switch {
 	case element == nil && name == nil:
@@ -83,11 +96,7 @@ func (x *refIndex) add(doc *Document, ref resolve.Reference, part int, element, 
 // by an edit. Caller holds the write lock.
 func (w *Workspace) referencesLocked(key symbols.ElementKey) ([]refEntry, error) {
 	w.hydrateAllLocked()
-	names := make([]string, 0, len(w.docs))
-	for name := range w.docs {
-		names = append(names, name)
-	}
-	sort.Strings(names)
+	names := w.sortedDocNamesLocked()
 	w.settleGathersLocked()
 	if w.refs == nil {
 		w.refs = newRefIndex()
@@ -110,20 +119,46 @@ func (w *Workspace) indexReferencesLocked(doc *Document) {
 	if doc.Scope == nil {
 		return
 	}
+	text := source.Lookup(w.sourceText())
 	w.queryLocked(doc.Name, func(r *resolve.Resolver, sem *semantics.Model) {
-		for _, ref := range resolve.References(doc.AST, doc.Scope) {
+		index := func(ref resolve.Reference, link *docplan.ProseReference) {
 			if ref.QN == nil || len(ref.QN.Parts) == 0 {
-				continue
+				return
 			}
 			r.ResolveReference(ref)
 			sel := invocationSelection(r, sem, ref)
 			elements := segmentElements(r, ref, sel)
 			written := segmentNames(r, sem, ref, sel)
 			for i := range ref.QN.Parts {
-				w.refs.add(doc, ref, i, elements[i], written[i])
+				w.refs.add(doc, ref, i, elements[i], written[i], link)
+			}
+		}
+		for _, ref := range resolve.References(doc.AST, doc.Scope) {
+			index(ref, nil)
+		}
+		// The names the links of the document's prose bodies write (`sysml:A::B`).
+		for _, rep := range kit.Symbols(nil, doc.Scope) {
+			if rep.Kind != symbols.SymbolTextualRepresentation {
+				continue
+			}
+			links, body, err := docplan.ProseReferences(w.analysisContext(), w.index, sem, r, rep, text)
+			if err != nil {
+				w.refs.unread[doc.Name] = append(w.refs.unread[doc.Name], unreadBody{text: body, err: err})
+				continue
+			}
+			for _, link := range links {
+				index(link.Reference, &link)
 			}
 		}
 	})
+}
+
+// analysisContext is the context the workspace's analyses run under.
+func (w *Workspace) analysisContext() context.Context {
+	if ctx := w.analysis.Context; ctx != nil {
+		return ctx
+	}
+	return context.Background()
 }
 
 // ReferencesTo returns every segment in the workspace's documents that reaches
@@ -134,11 +169,55 @@ func (w *Workspace) ReferencesTo(target *symbols.Symbol) ([]ReferenceLocation, e
 	return w.referenceLocations(target, func(refEntry) bool { return true })
 }
 
-// NameReferencesTo returns every segment in the workspace's documents that writes
-// name as target's own name — what renaming that name edits. A segment spelling
-// target's other name (short for long, or the reverse) still resolves after the
-// rename and is left alone; an alias use is edited via the alias. A recorded
+// RenameEdits are the replacements renaming target's name (long or short, as written) to
+// newName at every segment in the workspace's documents that writes it as target's own
+// name, each with the document text its span addresses. A segment spelling target's other
+// name (short for long, or the reverse) still resolves after the rename and is left alone;
+// an alias use is edited via the alias. A name a prose body's link writes is rewritten as
+// the link writes it, and a link that could not follow the rename refuses it. A recorded
 // document is hydrated first, as for ReferencesTo.
+func (w *Workspace) RenameEdits(target *symbols.Symbol, name, newName string) ([]RenameEdit, error) {
+	if target == nil {
+		return nil, nil
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	entries, err := w.referencesLocked(symbols.KeyOf(target))
+	if err != nil {
+		return nil, err
+	}
+	for _, doc := range w.sortedDocNamesLocked() {
+		for _, body := range w.refs.unread[doc] {
+			if docplan.LinksWrite(body.text, name) {
+				return nil, edit.ProseUnread(doc, name, body.err)
+			}
+		}
+	}
+	var sites []edit.RenameSite
+	for _, e := range entries {
+		if e.named && e.text == name {
+			sites = append(sites, edit.RenameSite{RenameOccurrence: edit.RenameOccurrence{Ref: e.ref, Part: e.part}, Doc: e.Doc, Link: e.link})
+		}
+	}
+	edits, err := edit.RenameEdits(w.analysisContext(), source.Lookup(w.sourceText()), symbols.FQNOf(target), newName, sites)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]RenameEdit, 0, len(edits))
+	for _, e := range edits {
+		out = append(out, RenameEdit{ReferenceLocation: ReferenceLocation{Doc: e.Doc, Content: w.docs[e.Doc].Content, Span: e.Span}, Text: e.Text})
+	}
+	return out, nil
+}
+
+// RenameEdit replaces the bytes at Span of a workspace document with Text.
+type RenameEdit struct {
+	ReferenceLocation
+	Text string
+}
+
+// NameReferencesTo returns every segment in the workspace's documents that writes
+// name as target's own name — what renaming that name edits, as RenameEdits writes it.
 func (w *Workspace) NameReferencesTo(target *symbols.Symbol, name string) ([]ReferenceLocation, error) {
 	return w.referenceLocations(target, func(e refEntry) bool { return e.named && e.text == name })
 }
