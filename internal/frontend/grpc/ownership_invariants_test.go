@@ -196,10 +196,7 @@ const ownerWithoutOwningRelationship = "owner without owningRelationship"
 
 // knownOwnershipGaps are the violations the tree has, each with the issue that tracks it. The
 // list is exact: a fix removes its entries, and nothing is added without an issue to name.
-var knownOwnershipGaps = map[string]string{
-	// A relationship its element owns directly answers that element, where the derivation gives none.
-	ownerWithoutOwningRelationship: "#2929",
-}
+var knownOwnershipGaps = map[string]string{}
 
 func init() {
 	// The names of a flow's payload and ends, and of what its ends reference, look up the
