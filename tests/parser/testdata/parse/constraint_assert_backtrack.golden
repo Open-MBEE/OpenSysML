@@ -19,11 +19,12 @@
         (FeatureReference name="Positive"))
       (ConstraintMember assert=true negated=true keyword="assert" terminated=true
         (FeatureReference name="Positive"))
-      (ConstraintMember assert=true negated=false keyword="assert" name="positive"
-        (ConstraintMember assert=true negated=false
-          (OperatorExpr operator=">"
-            (FeatureReference name="x")
-            (LiteralInteger value="0"))))
+      (Membership visibility="default"
+        (Usage kind="constraint" name="positive" ref=false direction="none" composite=false derived=false ordered=false nonunique=false prefix="assert"
+          (ConstraintMember assert=true negated=false
+            (OperatorExpr operator=">"
+              (FeatureReference name="x")
+              (LiteralInteger value="0")))))
       (ConstraintMember assert=true negated=false keyword="assert"
         (ConstraintMember assert=true negated=false
           (OperatorExpr operator="<"

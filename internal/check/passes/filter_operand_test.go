@@ -112,6 +112,12 @@ func TestFilterMetaclassifiesTheNamedOperand(t *testing.T) {
 		{"an untagged part named self", "part self;", "self @@ Model::Safety", noCandidate},
 		{"a tagged part named self", "part self { @Model::Safety; }", "self @@ Model::Safety", everyCandidate},
 		{"a qualified name", "part self { @Model::Safety; }", "Own::self @@ Model::Safety", everyCandidate},
+		// A metadata access is always model-level evaluable (KerML 8.3.4.8.15), whatever
+		// features the element and whatever kind of element it is.
+		{"a tagged part a type features", "part def Holder { part q { @Model::Safety; } }", "Holder::q @@ Model::Safety", everyCandidate},
+		{"an untagged part a type features", "part def Holder { part q; }", "Holder::q @@ Model::Safety", noCandidate},
+		{"a tagged definition", "part def D { @Model::Safety; }", "D @@ Model::Safety", everyCandidate},
+		{"an untagged definition", "part def D;", "D @@ Model::Safety", noCandidate},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := filterOperandMessages(t, tc.own, tc.condition); !slices.Equal(got, tc.want) {
@@ -121,12 +127,39 @@ func TestFilterMetaclassifiesTheNamedOperand(t *testing.T) {
 	}
 }
 
-// A feature with a model-level evaluable value is a valid operand whose value `@` classifies,
-// which the filter does not compute: it says so and keeps every candidate.
-func TestFilterReportsAnOperandWithAValue(t *testing.T) {
-	want := []string{msgFilterNotEvaluated}
-	if got := filterOperandMessages(t, "attribute q = 1;", "q @ Model::Safety"); !slices.Equal(got, want) {
+// `x @ T` holds a feature reference, whose referent is a feature: a definition has no value
+// for `@` to classify, so the condition stays an error.
+func TestFilterRefusesAnOperandThatIsNoFeature(t *testing.T) {
+	want := []string{msgFilterNotEvaluable}
+	if got := filterOperandMessages(t, "part def D;", "D @ Model::Safety"); !slices.Equal(got, want) {
 		t.Errorf("diagnostics %q, want %q", got, want)
+	}
+}
+
+// A feature with a model-level evaluable value evaluates to that value, which `@` classifies
+// (KerML 8.4.4.9.8 rule 3): a literal is classified by the supertypes of its library type.
+// A value the filter does not compute is said so and keeps every candidate.
+func TestFilterClassifiesTheValueOfAnOperand(t *testing.T) {
+	notEvaluated := []string{msgFilterNotEvaluated}
+	for _, tc := range []struct {
+		name, own, condition string
+		want                 []string
+	}{
+		{"an integer against metadata", "attribute q = 1;", "q @ Model::Safety", noCandidate},
+		{"an integer against its type", "attribute q = 1;", "q @ ScalarValues::Integer", everyCandidate},
+		{"an integer against a supertype", "attribute q = 1;", "q @ ScalarValues::Real", everyCandidate},
+		{"a scalar type that is no supertype", "attribute q = 1;", "q @ ScalarValues::String", notEvaluated},
+		{"a string against its type", `attribute q = "a";`, "q @ ScalarValues::String", everyCandidate},
+		{"a folded constant", "attribute q = 1 + 1;", "q @ Model::Safety", noCandidate},
+		{"no value", "attribute q = null;", "q @ Model::Safety", noCandidate},
+		{"a type that classifies by magnitude", "attribute q = 1;", "q @ ScalarValues::Natural", notEvaluated},
+		{"a value read from another feature", "attribute r = 1; attribute q = r;", "q @ Model::Safety", notEvaluated},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := filterOperandMessages(t, tc.own, tc.condition); !slices.Equal(got, tc.want) {
+				t.Errorf("diagnostics %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 
@@ -156,5 +189,20 @@ package Use { private import Own::*; part u1 :> p1; part u2 :> p2; }
 				t.Errorf("diagnostics %q, want %q", got, want)
 			}
 		})
+	}
+}
+
+// A feature stating its featuring type (`featured by`) has a featuring type whatever
+// namespace owns it, so it is no model-level evaluable operand (KerML 8.3.4.8).
+func TestFilterRefusesAnOperandStatingItsFeaturingType(t *testing.T) {
+	const src = `package Model { metaclass Tag; feature p1 { @Tag; } }
+package Own { classifier T; feature q featured by T; public import Model::*; filter q @ Tag; }
+`
+	var got []string
+	for _, d := range filterDiags(t, src) {
+		got = append(got, d.Message)
+	}
+	if want := []string{msgFilterNotEvaluable}; !slices.Equal(got, want) {
+		t.Errorf("diagnostics %q, want %q", got, want)
 	}
 }

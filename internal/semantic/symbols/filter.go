@@ -103,6 +103,10 @@ type FilterPredicate struct {
 	// so namesakes of it are told apart; nil when only the name is known.
 	Type *Symbol
 
+	// Subject is the element a FilterMetaClassify tests in place of the candidate,
+	// when the condition names its operand (`q @@ T`); nil tests the candidate.
+	Subject *Symbol
+
 	// Feature is the annotation feature FilterFeature reads.
 	Feature string
 
