@@ -1147,9 +1147,19 @@ func (d *decoder) isExpressionNode(subject rdf.Term) bool {
 		d.nodeMemberships[subject.Value].member == subject.Value ||
 		expressionMetaclasses[d.metaclass(subject)] && !hasAddress(d.graph, subject) &&
 			!d.declaredMembership(subject) && !LibraryReference(d.graph, subject) ||
-		d.nodeRelationship(subject)
+		d.nodeRelationship(subject) || d.nodeChain(subject)
 	d.expressionNodes[subject.Value] = known
 	return known
+}
+
+// nodeChain reports the unnamed chain Feature a node's relationship owns: the `a.p` a message
+// end's ReferenceSubsetting refers to is part of the head that writes the end, not an element.
+func (d *decoder) nodeChain(subject rdf.Term) bool {
+	if d.metaclass(subject) != mFeature || d.graph.HasProperty(subject, rdf.SysML+pDeclaredName) {
+		return false
+	}
+	relationship := firstIRI(d.graph, subject, pOwningRelationship)
+	return relationship.IsIRI() && d.nodeRelationship(relationship)
 }
 
 // bodyMemberRelationship reports whether subject is a relationship element an expression body's
@@ -1415,6 +1425,12 @@ func (d *decoder) statesExpression(triple rdf.Triple) bool {
 		// A membership is an ownership edge under every derived list restating it, never a value:
 		// only the one an assignment states as its written target is text (assignmentTargetMember).
 		return false
+	}
+	if triple.Predicate.Value == rdf.SysML+pPayloadArgument && d.metaclass(triple.Subject) == mAcceptAction {
+		if accepter, ok := d.byIRI[triple.Subject.Value]; ok && d.restatesPayloadValue(accepter, triple.Object) {
+			// The payload parameter writes the trigger an accept's derived payloadArgument restates.
+			return false
+		}
 	}
 	if d.statementPart(triple.Object) {
 		// An assignment's parameter and a flow's end are the statement's structure, which the

@@ -1,193 +1,114 @@
 package hygiene
 
 import (
+	"os"
 	"os/exec"
+	"path"
+	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
+	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
 const modulePath = "github.com/Open-MBEE/OpenSysML/"
 
-// layers is the module's layer directories under internal/ from the bottom up.
-var layers = []string{
-	"syntax",
-	"semantic",
-	"ir",
-	"check",
-	"exec",
-	"translate",
-	"doc",
-	"workspace",
-	"frontend",
-	"tooling",
+// layersModel is the self-model file that holds the layer table: the layers, the
+// layers each may import, and the layer of every package.
+const layersModel = "../../examples/self-model/layers.sysml"
+
+// layerTable is the layer table as layers.sysml states it.
+type layerTable struct {
+	// permitted names the layers each layer may import, its own included.
+	permitted map[string][]string
+	// packageLayer assigns every package under internal/, cmd/, api/ and client/ to a layer.
+	packageLayer map[string]string
 }
 
-// permitted names the layers each layer may import, its own included; exec runs
-// lowered IR and takes its argument typer from the caller, so it never imports check.
-var permitted = map[string][]string{
-	"syntax":    {"syntax"},
-	"semantic":  {"syntax", "semantic"},
-	"ir":        {"syntax", "semantic", "ir"},
-	"check":     {"syntax", "semantic", "ir", "check"},
-	"exec":      {"syntax", "semantic", "ir", "exec"},
-	"translate": {"syntax", "semantic", "ir", "exec", "translate"},
-	"doc":       {"syntax", "semantic", "ir", "exec", "translate", "doc"},
-	"workspace": {"syntax", "semantic", "ir", "check", "exec", "translate", "doc", "workspace"},
-	"frontend":  {"syntax", "semantic", "ir", "check", "exec", "translate", "doc", "workspace", "frontend"},
-	"tooling":   layers,
+// readLayerTable instantiates OpenSysMLLayers::LayeredCodebase and reads each layer
+// part's directory, mayImport and package parts.
+func readLayerTable(t *testing.T) layerTable {
+	t.Helper()
+
+	content, err := os.ReadFile(layersModel)
+	if err != nil {
+		t.Fatalf("read the layer table: %v", err)
+	}
+	name := filepath.Base(layersModel)
+	idx, _ := model.NewIndexWithStdlib()
+	idx.AddDocument(name, parser.New(source.New(name, content)).ParseFile())
+	defs := idx.LookupQualified("OpenSysMLLayers::LayeredCodebase")
+	if len(defs) != 1 {
+		t.Fatalf("%s declares OpenSysMLLayers::LayeredCodebase %d times", name, len(defs))
+	}
+	resolver := resolve.New(idx)
+	ctx := runtime.NewContext(runtime.NewModel(passes.NewTypedModel(resolver), resolver), 100000)
+	codebase, err := ctx.Instantiate(defs[0])
+	if err != nil {
+		t.Fatalf("instantiate LayeredCodebase: %v", err)
+	}
+
+	table := layerTable{permitted: map[string][]string{}, packageLayer: map[string]string{}}
+	for feature, layer := range objectFeatures(t, ctx, codebase) {
+		layerName := path.Base(stringFeature(t, ctx, layer, feature, "directory"))
+		if _, dup := table.permitted[layerName]; dup {
+			t.Fatalf("%s models layer %q twice", name, layerName)
+		}
+		table.permitted[layerName] = strings.Split(stringFeature(t, ctx, layer, feature, "mayImport"), ", ")
+		for pkg := range objectFeatures(t, ctx, layer) {
+			if other, dup := table.packageLayer[pkg]; dup {
+				t.Fatalf("%s names %s in both %s and %s", name, pkg, other, layerName)
+			}
+			table.packageLayer[pkg] = layerName
+		}
+	}
+	if len(table.permitted) == 0 || len(table.packageLayer) == 0 {
+		t.Fatalf("%s models %d layers and %d packages", name, len(table.permitted), len(table.packageLayer))
+	}
+	return table
 }
 
-// packageLayer assigns every package under internal/, cmd/, api/ and client/ to a
-// layer; an unnamed package fails, as does an entry the root module no longer has.
-var packageLayer = map[string]string{
-	"internal/syntax/source":       "syntax",
-	"internal/syntax/ast":          "syntax",
-	"internal/syntax/diag":         "syntax",
-	"internal/syntax/ast/astcodec": "syntax",
-	"internal/syntax/pack":         "syntax",
+// objectFeatures returns the instance's features that hold one object each, by name.
+func objectFeatures(t *testing.T, ctx *runtime.Context, inst *runtime.Instance) map[string]*runtime.Instance {
+	t.Helper()
 
-	"internal/syntax/lexer":   "syntax",
-	"internal/syntax/parser":  "syntax",
-	"internal/syntax/semtok":  "syntax",
-	"internal/syntax/format":  "syntax",
-	"internal/syntax/nsmerge": "syntax",
+	parts := map[string]*runtime.Instance{}
+	for feature := range inst.FeatureValues {
+		fv, err := inst.GetFeatureValue(ctx, feature)
+		if err != nil {
+			t.Fatalf("%s: %v", feature, err)
+		}
+		id, ok := fv.Value.Object()
+		if !ok {
+			continue
+		}
+		part, ok := ctx.Instance(id)
+		if !ok {
+			t.Fatalf("%s denotes object %d, which the runtime does not hold", feature, id)
+		}
+		parts[feature] = part
+	}
+	return parts
+}
 
-	"internal/semantic/symbols":   "semantic",
-	"internal/semantic/suggest":   "semantic",
-	"internal/semantic/resolve":   "semantic",
-	"internal/semantic/semantics": "semantic",
-	"internal/semantic/identity":  "semantic",
-	"internal/semantic/naming":    "semantic",
-	"internal/semantic/metamodel": "semantic",
+// stringFeature reads a String attribute of the named layer part.
+func stringFeature(t *testing.T, ctx *runtime.Context, inst *runtime.Instance, owner, feature string) string {
+	t.Helper()
 
-	"internal/ir/lower":                     "ir",
-	"internal/ir/program":                   "ir",
-	"internal/ir/queryplan":                 "ir",
-	"internal/ir/docplan":                   "ir",
-	"internal/ir/docplan/markup":            "ir",
-	"internal/ir/docplan/markup/markuptest": "ir",
-	"internal/ir/view":                      "ir",
-	"internal/ir/view/layout":               "ir",
-	"internal/ir/view/route":                "ir",
-	"internal/ir/imagefile":                 "ir",
-
-	"internal/check/codes":           "check",
-	"internal/check/passes":          "check",
-	"internal/check/passes/kit":      "check",
-	"internal/check/passes/document": "check",
-	"internal/check/passes/diagram":  "check",
-	"internal/check/passes/identity": "check",
-	"internal/check/passes/behavior": "check",
-	"internal/check/edit":            "check",
-	"internal/check/workspace":       "check",
-
-	"internal/exec/runtime":             "exec",
-	"internal/exec/internal/progress":   "exec",
-	"internal/exec/sweep":               "exec",
-	"internal/exec/runtrace":            "exec",
-	"internal/exec/solve":               "exec",
-	"internal/exec/smt":                 "exec",
-	"internal/exec/analysis":            "exec",
-	"internal/exec/analysis/enginewire": "exec",
-	"internal/exec/analysis/modelform":  "exec",
-	"internal/exec/analysis/record":     "exec",
-	"internal/exec/simresults":          "exec",
-	"internal/exec/ingest":              "exec",
-	"internal/exec/engines":             "exec",
-	"internal/exec/fmi":                 "exec",
-	"internal/exec/hostcap":             "exec",
-	"internal/exec/objref":              "exec",
-
-	"internal/translate/rdf":               "translate",
-	"internal/translate/rdf/ecore":         "translate",
-	"internal/translate/rdf/ontology":      "translate",
-	"internal/translate/convert":           "translate",
-	"internal/translate/export":            "translate",
-	"internal/translate/elementids":        "translate",
-	"internal/translate/filename":          "translate",
-	"internal/translate/fmi":               "translate",
-	"internal/translate/migrate":           "translate",
-	"internal/translate/deferred":          "translate",
-	"internal/translate/mtip":              "translate",
-	"internal/translate/xmi":               "translate",
-	"internal/translate/xmi/sysmlv1":       "translate",
-	"internal/translate/codegen":           "translate",
-	"internal/translate/interop/sysmlapi":  "translate",
-	"internal/translate/interop/modelsync": "translate",
-	"internal/translate/interop/flexo":     "translate",
-	"internal/translate/interop/reposync":  "translate",
-
-	"internal/semantic/query":           "semantic",
-	"internal/doc/queryexec":            "doc",
-	"internal/doc/queryexec/elementids": "doc",
-	"internal/doc/querytranslate":       "doc",
-	"internal/doc/docir":                "doc",
-	"internal/doc/docrender":            "doc",
-	"internal/doc/docset":               "doc",
-	"internal/doc/docpdf":               "doc",
-
-	"internal/workspace/model":       "workspace",
-	"internal/workspace/selfcheck":   "workspace",
-	"internal/workspace/dataimport":  "workspace",
-	"internal/workspace/modelrt":     "workspace",
-	"internal/workspace/modeldoc":    "workspace",
-	"internal/semantic/highlight":    "semantic",
-	"internal/workspace/libs":        "workspace",
-	"internal/workspace/libs/errata": "workspace",
-	"internal/workspace/reference":   "workspace",
-	"internal/workspace/project":     "workspace",
-	"internal/workspace/notebook":    "workspace",
-	"internal/workspace/envvar":      "workspace",
-
-	"api/proto":                                 "frontend",
-	"api/proto/protoconnect":                    "frontend",
-	"client/opensysml":                          "frontend",
-	"internal/frontend/protoconv":               "frontend",
-	"internal/frontend/report/junit":            "frontend",
-	"internal/frontend/report/sarif":            "frontend",
-	"internal/frontend/report/sarif/sariftest":  "frontend",
-	"internal/frontend/repl":                    "frontend",
-	"internal/frontend/jupyter":                 "frontend",
-	"internal/frontend/lsp":                     "frontend",
-	"internal/frontend/grpc":                    "frontend",
-	"internal/frontend/engine":                  "frontend",
-	"internal/frontend/core":                    "frontend",
-	"internal/frontend/combined":                "frontend",
-	"internal/frontend/jsonrpc":                 "frontend",
-	"internal/frontend/symbolfacts":             "frontend",
-	"internal/frontend/symbolfacts/elementform": "frontend",
-	"internal/frontend/syntax":                  "frontend",
-	"internal/frontend/stdiorpc":                "frontend",
-	"internal/frontend/usage":                   "frontend",
-	"internal/frontend/buildinfo":               "frontend",
-	"internal/frontend/guard":                   "frontend",
-	"internal/frontend/guard/apikey":            "frontend",
-	"internal/frontend/guard/flags":             "frontend",
-	"internal/frontend/guard/oidc":              "frontend",
-	"internal/frontend/mcp":                     "frontend",
-	"internal/frontend/mcp/catalog":             "frontend",
-	"internal/frontend/mcp/toolkit":             "frontend",
-	"internal/frontend/mcp/lsptools":            "frontend",
-	"internal/frontend/mcp/runtimetools":        "frontend",
-	"internal/frontend/mcp/sessiontools":        "frontend",
-	"cmd/sysml":                                 "frontend",
-	"cmd/sysml-grpc":                            "frontend",
-	"cmd/sysml-jupyter-kernel":                  "frontend",
-	"cmd/sysml-lsp":                             "frontend",
-	"cmd/sysml-mcp":                             "frontend",
-	"cmd/sysml-engine":                          "frontend",
-	"cmd/sysml-syntax":                          "frontend",
-	"cmd/sysml-core":                            "frontend",
-	"cmd/sysml-wasm":                            "frontend",
-
-	"internal/frontend/repl/replext":               "frontend",
-	"internal/frontend/repl/replext/all":           "frontend",
-	"internal/frontend/repl/replext/graphviz":      "frontend",
-	"internal/frontend/repl/replext/instancegraph": "frontend",
-	"internal/frontend/repl/replext/notation":      "frontend",
-	"internal/frontend/repl/replext/positional":    "frontend",
-	"internal/frontend/repl/replext/repository":    "frontend",
+	fv, err := inst.GetFeatureValue(ctx, feature)
+	if err != nil {
+		t.Fatalf("%s.%s: %v", owner, feature, err)
+	}
+	if fv.Value.Kind != runtime.ValString {
+		t.Fatalf("%s.%s is %s, not a string", owner, feature, fv.Value.Kind)
+	}
+	return fv.Value.Str()
 }
 
 // tolerated is the imports the layer table does not permit and that still
@@ -224,38 +145,31 @@ var removed = map[string][]string{
 	"internal/exec/sweep":               {"internal/syntax/ast"},
 }
 
-// TestPackageLayering checks the import graph against the layer tables: every
+// TestPackageLayering checks the import graph against the self-model's layer table: every
 // package has a layer, and the imports outside permitted are exactly the tolerated ones.
 func TestPackageLayering(t *testing.T) {
-	known := map[string]bool{}
-	for _, l := range layers {
-		known[l] = true
-	}
-	for pkg, layer := range packageLayer {
-		if !known[layer] {
-			t.Fatalf("%s is assigned to unknown layer %q", pkg, layer)
-		}
-	}
+	table := readLayerTable(t)
+	permitted, packageLayer := table.permitted, table.packageLayer
 	allowed := map[string]map[string]bool{}
 	for layer, targets := range permitted {
-		if !known[layer] {
-			t.Fatalf("permitted names unknown layer %q", layer)
-		}
 		allowed[layer] = map[string]bool{}
 		for _, target := range targets {
-			if !known[target] {
-				t.Fatalf("permitted[%q] names unknown layer %q", layer, target)
+			if _, known := permitted[target]; !known {
+				t.Fatalf("layer %q may import unknown layer %q", layer, target)
 			}
 			allowed[layer][target] = true
 		}
 	}
-	for _, l := range layers {
-		if allowed[l] == nil {
-			t.Fatalf("permitted has no entry for layer %q", l)
+
+	// The api/ and client/ packages the model names are listed by path: client/ holds vendored trees.
+	patterns := []string{"./internal/...", "./cmd/..."}
+	for pkg := range packageLayer {
+		if !strings.HasPrefix(pkg, "internal/") && !strings.HasPrefix(pkg, "cmd/") {
+			patterns = append(patterns, "./"+pkg)
 		}
 	}
-
-	cmd := exec.Command("go", "list", "-f", "{{.ImportPath}} {{join .Imports \" \"}}", "./internal/...", "./cmd/...")
+	sort.Strings(patterns)
+	cmd := exec.Command("go", append([]string{"list", "-f", "{{.ImportPath}} {{join .Imports \" \"}}"}, patterns...)...)
 	cmd.Dir = "../.."
 	out, err := cmd.Output()
 	if err != nil {
@@ -266,11 +180,14 @@ func TestPackageLayering(t *testing.T) {
 	listed := map[string]bool{}
 	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
 		from := strings.TrimPrefix(fields[0], modulePath)
 		listed[from] = true
 		fromLayer, ok := packageLayer[from]
 		if !ok {
-			t.Errorf("%s is not assigned to a layer", from)
+			t.Errorf("%s is not assigned to a layer; name it in examples/self-model/layers.sysml", from)
 			continue
 		}
 		for _, imp := range fields[1:] {
@@ -317,13 +234,13 @@ func TestPackageLayering(t *testing.T) {
 
 	var gone []string
 	for pkg := range packageLayer {
-		if (strings.HasPrefix(pkg, "internal/") || strings.HasPrefix(pkg, "cmd/")) && !listed[pkg] {
+		if !listed[pkg] {
 			gone = append(gone, pkg)
 		}
 	}
 	sort.Strings(gone)
 	for _, pkg := range gone {
-		t.Errorf("%s is not in the module; remove it from the layer table", pkg)
+		t.Errorf("%s is not in the module; remove it from examples/self-model/layers.sysml", pkg)
 	}
 }
 

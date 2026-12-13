@@ -705,7 +705,10 @@ func (ctx *Context) calcOccurrenceMaterializer(shape *loadedCalc, locals frame, 
 		if err != nil {
 			return nil, err
 		}
-		for _, name := range shape.ParamNames {
+		for i, name := range shape.ParamNames {
+			if shape.Params[i].Unnamed {
+				continue
+			}
 			if value, held := locals.lookup(name); held {
 				if err := inst.BindFeatureValue(ctx, name, value); err != nil {
 					return nil, fmt.Errorf("%w: seed %s of object #%d: %w",
@@ -878,7 +881,7 @@ func (ctx *Context) bindCalcParameterAt(
 	if site.bound != nil {
 		site.bound[program.Canonical(bindings.aliases, param.Name)] = true
 	}
-	if occurrence != nil && occurrence.inst != nil {
+	if occurrence != nil && occurrence.inst != nil && !param.Unnamed {
 		// A parameter default read `this` earlier, so the occurrence exists
 		// and needs this binding like a run's later defaults do.
 		if err := occurrence.inst.BindFeatureValue(ctx, param.Name, value); err != nil {

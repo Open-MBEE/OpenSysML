@@ -332,6 +332,7 @@ func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*r
 		nodeOwner:         map[string]rdf.Term{},
 		membershipSubject: map[string]bool{},
 		ownerMembers:      map[string][]rdf.Term{},
+		writtenMembers:    map[string][]rdf.Term{},
 		qname:             map[string]string{},
 		visiting:          map[string]bool{},
 	}
@@ -382,9 +383,11 @@ type normalizer struct {
 	nodeOwner         map[string]rdf.Term
 	membershipSubject map[string]bool
 	ownerMembers      map[string][]rdf.Term
-	qname             map[string]string
-	visiting          map[string]bool
-	roots             []rdf.Term
+	// writtenMembers is ownerMembers with every restating Membership in its place, for the owners that have one.
+	writtenMembers map[string][]rdf.Term
+	qname          map[string]string
+	visiting       map[string]bool
+	roots          []rdf.Term
 }
 
 func (n *normalizer) chainFeature(t rdf.Term) (bool, error) {
@@ -459,7 +462,10 @@ func (n *normalizer) indexMemberships() {
 // lists none takes the order the memberships appear.
 func (n *normalizer) orderMembers() {
 	for owner := range n.membershipOwners() {
-		n.ownerMembers[owner] = n.orderedMembersOf(owner)
+		n.ownerMembers[owner] = n.orderedMembersOf(owner, false)
+		if written := n.orderedMembersOf(owner, true); len(written) != len(n.ownerMembers[owner]) {
+			n.writtenMembers[owner] = written
+		}
 	}
 }
 
@@ -492,12 +498,16 @@ func (n *normalizer) membershipOwners() map[string]bool {
 	return owners
 }
 
-// orderedMembersOf is the owner's members in the order its memberships list them.
-func (n *normalizer) orderedMembersOf(owner string) []rdf.Term {
+// orderedMembersOf is the owner's members in the order its memberships list them; restatements
+// lists a member again wherever a plain Membership (`first a;`) names it.
+func (n *normalizer) orderedMembersOf(owner string, restatements bool) []rdf.Term {
 	graph, meta, memberOwner, nodeMember := n.graph, n.meta, n.memberOwner, n.nodeMember
 	term := rdf.IRI(owner)
 	var ordered []rdf.Term
 	seen := map[string]bool{}
+	foreign := func(m rdf.Term) bool {
+		return m.IsIRI() && memberOwner[m.Value].Value != owner && !nodeMember[m.Value]
+	}
 	appendMember := func(m rdf.Term) {
 		// A feature's `[n]` range and the expressions valuing it are part
 		// of its head, not body members that take a position.
@@ -512,10 +522,19 @@ func (n *normalizer) orderedMembersOf(owner string) []rdf.Term {
 	appendMembership := func(ms rdf.Term) {
 		// Only memberships and imports take a position; a specialization
 		// or typing beside them is part of the owner's head.
-		if m := meta(ms); m == "" || !strings.HasSuffix(m, "Membership") && !strings.HasSuffix(m, "Import") {
+		m := meta(ms)
+		if m == "" || !strings.HasSuffix(m, "Membership") && !strings.HasSuffix(m, "Import") {
 			return
 		} else if m == mSubaction && !n.bareSubaction(ms) {
 			appendMember(ms)
+			return
+		}
+		// `first start;` written again names the library's member again, at a place of its own; a
+		// transition's Membership names its source in the head instead.
+		if restated := firstIRI(graph, ms, pMemberElement); m == mMembership && restated.IsIRI() && meta(term) != mTransition &&
+			(restatements || seen[restated.Value] && foreign(restated)) {
+			seen[restated.Value] = true
+			ordered = append(ordered, restated)
 			return
 		}
 		if member := firstObject(graph, ms, pMemberElement, "memberFeature", "memberNamespace",
@@ -891,7 +910,10 @@ func (n *normalizer) sequencedNeighbours(owner, subject rdf.Term) (previous, nex
 		return m != "" && !ontology.IsAncestorOrSelf(m, "Succession") &&
 			(m == mMembership || m == mSubaction || !relationshipLike(m))
 	}
-	members := n.ownerMembers[owner.Value]
+	members, ok := n.writtenMembers[owner.Value]
+	if !ok {
+		members = n.ownerMembers[owner.Value]
+	}
 	for i, member := range members {
 		if member != subject {
 			continue
@@ -931,11 +953,13 @@ func (n *normalizer) stateMemberIndices() {
 		if indexed || sameTerms(all, merged) {
 			continue
 		}
+		restated := map[string]int{}
 		for i, m := range merged {
 			if !children[m.Value] {
 				// A member owned elsewhere (`first start;` names the library's) is here as the plain
-				// Membership naming it, which takes the place.
-				n.indexNamingMemberships(owner, m, i)
+				// Membership naming it, which takes the place: the nth entry is the nth Membership.
+				n.indexNamingMembership(owner, m, restated[m.Value], i)
+				restated[m.Value]++
 				continue
 			}
 			if n.meta(n.memberMembership[m.Value]) == mResultExpressionMembership || n.transitionLink(m) {
@@ -991,6 +1015,21 @@ func (n *normalizer) indexNamingMemberships(owner string, m rdf.Term, i int) {
 		if n.meta(ms) == mMembership && firstIRI(graph, ms, pMemberElement) == m {
 			graph.Add(ms, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(i))
 		}
+	}
+}
+
+// indexNamingMembership states the place of the nth plain Membership of the owner naming m.
+func (n *normalizer) indexNamingMembership(owner string, m rdf.Term, nth, i int) {
+	graph := n.graph
+	for _, ms := range graph.Objects(rdf.IRI(owner), rdf.SysML+pOwnedRelationship) {
+		if n.meta(ms) != mMembership || firstIRI(graph, ms, pMemberElement) != m {
+			continue
+		}
+		if nth == 0 {
+			graph.Add(ms, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(i))
+			return
+		}
+		nth--
 	}
 }
 
@@ -1218,6 +1257,12 @@ func (n *normalizer) derivedName(subject rdf.Term) string {
 			// is the one — contributes no name.
 			return ""
 		}
+		if ms := n.memberMembership[subject.Value]; n.meta(owner) == mTransition && n.meta(ms) == mTransitionFeatureMembership {
+			if kind, _ := graph.Lexical(ms, rdf.SysML+pKind); kind == "trigger" {
+				// The trigger's accept is the transition's `@trigger` member, whatever it owns ahead of it.
+				return base + "::" + naming.TriggerSegment
+			}
+		}
 		return naming.Positional(base, n.unnamedPosition(owner, subject, siblings))
 	}
 	q := naming.Qualify(base, naming.Name{Text: name, Named: true}, 0)
@@ -1270,14 +1315,15 @@ func (n *normalizer) namedAmong(elements []rdf.Term, q string) bool {
 }
 
 // headMember reports a member its owner's head writes, which takes no place among the body members:
-// a connector's unnamed end, and the payload feature of a flow's `of` clause.
+// a connector's unnamed end, a `message` end, and the payload feature of a flow's `of` clause.
 func (n *normalizer) headMember(member rdf.Term) bool {
 	membership := n.meta(n.memberMembership[member.Value])
 	if membership == mEndFeatureMembership {
 		return !n.graph.HasProperty(member, rdf.SysML+pDeclaredName)
 	}
-	return membership == mFeatureMembership && n.meta(member) == mPayloadFeature &&
-		flowMetaclasses[n.meta(n.memberOwner[member.Value])]
+	owner := n.meta(n.memberOwner[member.Value])
+	return membership == mFeatureMembership && n.meta(member) == mPayloadFeature && flowMetaclasses[owner] ||
+		messageParameterEnd(owner, membership, n.meta(member))
 }
 
 // declaredLoopBody reports the action a `while` or `for` loop owns as the body it declares
@@ -1297,6 +1343,16 @@ func (n *normalizer) bodyPosition(siblings []rdf.Term, i int) int {
 	if n.headMember(siblings[i]) && n.meta(siblings[i]) != mPayloadFeature {
 		return i
 	}
+	if owner := n.memberOwner[siblings[i].Value]; n.meta(owner) == mTransition && n.transitionPlaced(owner, siblings[i]) {
+		// naming.TransitionMembers counts a transition's effect actions and then its body members.
+		position := 0
+		for _, sibling := range siblings[:i] {
+			if n.transitionPlaced(owner, sibling) {
+				position++
+			}
+		}
+		return position
+	}
 	position := 0
 	for j, sibling := range siblings {
 		if !n.headMember(sibling) && (j < i || n.meta(siblings[i]) == mPayloadFeature) {
@@ -1304,6 +1360,20 @@ func (n *normalizer) bodyPosition(siblings []rdf.Term, i int) int {
 		}
 	}
 	return position + n.restatementsBefore(siblings[i])
+}
+
+// transitionPlaced reports a member a transition's `do` or body declares, as against the source,
+// link parameters, trigger, guard, target succession and transitionLink its head stands for.
+func (n *normalizer) transitionPlaced(transition, member rdf.Term) bool {
+	membership := n.memberMembership[member.Value]
+	switch n.meta(membership) {
+	case mTransitionFeatureMembership:
+		kind, _ := n.graph.Lexical(membership, rdf.SysML+pKind)
+		return kind == "effect"
+	case mParameterMembership:
+		return false
+	}
+	return n.memberOwner[member.Value] == transition && n.meta(member) != mSuccession && !n.transitionLink(member)
 }
 
 // restatementsBefore counts the Memberships listed ahead of member that restate a member its owner
@@ -1832,6 +1902,7 @@ func dropStatedDefaults(graph *rdf.Graph, meta func(rdf.Term) string, elementFor
 		return nil, err
 	}
 	var unresolvedTriples []rdf.Triple
+	chained := map[rdf.Triple]bool{}
 	graph.RewriteTriples(func(triple *rdf.Triple) bool {
 		if d.dropped(triple.Subject.Value) || d.ownsDroppedMember(triple.Subject) {
 			return false
@@ -1840,6 +1911,9 @@ func dropStatedDefaults(graph *rdf.Graph, meta func(rdf.Term) string, elementFor
 		if object.IsIRI() {
 			var unresolvedName string
 			object, unresolvedName, keep = d.iriObject(*triple)
+			if keep && !object.IsIRI() {
+				chained[rdf.Triple{Subject: triple.Subject, Predicate: rdf.AnnotationJSONTerm(rdf.LocalName(triple.Predicate.Value))}] = true
+			}
 			if keep && unresolvedName != "" {
 				unresolvedTriples = append(unresolvedTriples, rdf.Triple{
 					Subject: triple.Subject, Predicate: triple.Predicate,
@@ -1857,6 +1931,13 @@ func dropStatedDefaults(graph *rdf.Graph, meta func(rdf.Term) string, elementFor
 		triple.Object = object
 		return true
 	})
+	if len(chained) > 0 {
+		// The typed triples now write a chain where the collection's annotation names its last
+		// feature: they keep the order, and the annotation would only disagree with them.
+		graph.RewriteTriples(func(triple *rdf.Triple) bool {
+			return !chained[rdf.Triple{Subject: triple.Subject, Predicate: triple.Predicate}]
+		})
+	}
 	for _, triple := range unresolvedTriples {
 		graph.AddTriple(triple)
 	}
