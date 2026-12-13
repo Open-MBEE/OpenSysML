@@ -124,6 +124,12 @@ class AcceptanceTest(unittest.TestCase):
             accepted = subprocess.run([sys.executable, str(SCRIPT), str(link)],
                                       capture_output=True, text=True, check=False)
             self.assertEqual(accepted.returncode, 0, accepted.stderr)
+            loop = Path(directory) / "loop.json"
+            loop.symlink_to(loop)
+            looped = subprocess.run([sys.executable, str(SCRIPT), str(loop)],
+                                    capture_output=True, text=True, check=False)
+            self.assertEqual(looped.returncode, 2)
+            self.assertNotIn("Traceback", looped.stderr)
             for name in (directory, os.devnull):
                 with self.subTest(name=name):
                     result = subprocess.run([sys.executable, str(SCRIPT), name],
