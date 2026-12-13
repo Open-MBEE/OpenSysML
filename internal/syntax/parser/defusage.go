@@ -4552,6 +4552,7 @@ func (p *Parser) parseTypingRelationships() []*ast.Relationship {
 // including the `~` of a conjugated port typing (SysML v2 8.2.2.12).
 func (p *Parser) parseRelationshipClauseTarget(kind ast.RelationshipKind) *ast.Relationship {
 	start := p.peek().Span.Offset
+	p.reportReservedWordInTarget()
 	tildeTok, conjugated := p.accept(lexer.Tilde)
 	if conjugated && kind != ast.RelTyping {
 		p.error(tildeTok.Span, "'~' conjugates a port type and is only allowed after ':' or 'defined by'")
@@ -5185,7 +5186,6 @@ func (p *Parser) parsePayloadSpecializations(u *ast.Usage) {
 				p.error(p.peek().Span, fmt.Sprintf("expected the target of `%s` before `%s`", relationshipClauseSpelling(kind, false), p.peek().KeywordID))
 				break
 			}
-			p.reportReservedWordInTarget()
 			r := p.parseRelationshipClauseTarget(kind)
 			r.TypedBy, typedBy = typedBy, source.Span{}
 			u.Relationships = append(u.Relationships, r)
@@ -5195,6 +5195,7 @@ func (p *Parser) parsePayloadSpecializations(u *ast.Usage) {
 
 // reportReservedWordInTarget reports the first unquoted reserved word among the names of the target
 // at the cursor, which names an element only as an unrestricted name (KerML 8.2.2.3); it consumes nothing.
+// The `accept` that ends an accept node's declaration is no name of the target and is left to its reader.
 func (p *Parser) reportReservedWordInTarget() {
 	i := 0
 	if p.at(lexer.Tilde) {
@@ -5202,7 +5203,7 @@ func (p *Parser) reportReservedWordInTarget() {
 	}
 	for ; ; i += 2 {
 		t := p.peekN(i)
-		if t.Kind == lexer.Keyword && p.reservedWord(t.KeywordID) {
+		if t.Kind == lexer.Keyword && p.reservedWord(t.KeywordID) && !(p.acceptEndsDecl && t.KeywordID == "accept") {
 			p.error(t.Span, fmt.Sprintf("`%s` is a reserved word and names nothing here: write it as an unrestricted name (`'%s'`)", t.KeywordID, t.KeywordID))
 			return
 		}
