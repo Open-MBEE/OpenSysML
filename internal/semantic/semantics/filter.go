@@ -410,7 +410,7 @@ const operandValueLimitation = "the operand of `@` has a value that OpenSysML do
 var scalarValueTypes = map[symbols.FilterValueKind]string{
 	symbols.FilterValueBool:     "ScalarValues::Boolean",
 	symbols.FilterValueInt:      "ScalarValues::Integer",
-	symbols.FilterValueRational: "ScalarValues::Real",
+	symbols.FilterValueRational: "ScalarValues::Rational",
 	symbols.FilterValueReal:     "ScalarValues::Real",
 	symbols.FilterValueString:   "ScalarValues::String",
 }

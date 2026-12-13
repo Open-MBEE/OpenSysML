@@ -30,12 +30,14 @@ func TestStructureFilterJudgesANamedOperandByItsReferent(t *testing.T) {
 	package Featured { import Model::*; filter Holder::q @@ Safety; }
 	package Valued { attribute q = 1; import Model::*; filter q @ Safety; }
 	package ValuedByType { attribute q = 1; import Model::*; filter q @ ScalarValues::Integer; }
+	package Rational { attribute q = 1.5; import Model::*; filter q @ ScalarValues::Rational; }
 }`, nil, []filterFormCase{
 		{"LocalSelf", "p1 p2"},
 		{"Qualified", "p1 p2"},
 		{"Featured", "p1 p2"},
 		{"Valued", ""},
 		{"ValuedByType", "p1 p2"},
+		{"Rational", "p1 p2"},
 		{"Classified", ""},
 		{"Tagged", "p1 p2"},
 		{"Untagged", ""},
