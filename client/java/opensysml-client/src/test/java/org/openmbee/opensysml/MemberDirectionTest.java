@@ -65,6 +65,10 @@ class MemberDirectionTest {
       assertEquals(
           Map.of("cmd", "out", "ack", "in"),
           directions(model.members(model.symbol("P::CmdPort"))));
+      // A document root lists no members of its own: its declarations are its children.
+      Symbol root = model.root().orElseThrow();
+      assertTrue(root.members().isEmpty());
+      assertEquals(List.of("P"), model.members(root).stream().map(Symbol::name).toList());
     }
   }
 

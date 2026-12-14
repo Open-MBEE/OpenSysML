@@ -1529,17 +1529,19 @@ impl Symbol {
     pub fn children(&self) -> Result<Vec<Symbol>, Error> {
         self.fetch_symbols(&self.wire.child_ids)
     }
-    /// Every member the service listed, own then inherited, fetched lazily; the children from
-    /// a service without `symbol_members`, which lists no others. One it cannot resolve is
+    /// Every member the service listed, own then inherited, fetched lazily; the children where
+    /// it lists none: a service without `symbol_members`, or the root of a document, whose
+    /// declarations are its children. One it cannot resolve is
     /// left out. Each is read as this symbol's member, so a feature states its direction
     /// relative to this symbol: reversed where a conjugated port typing lies between
     /// (`port p : ~P` reads `P`'s `out` feature as `in`). A service without
     /// `symbol_member_direction` states the declared direction.
     pub fn member_symbols(&self) -> Result<Vec<Symbol>, Error> {
-        if !self
-            .connection()
-            .capabilities()
-            .has(CAPABILITY_SYMBOL_MEMBERS)
+        if self.wire.members.is_empty()
+            || !self
+                .connection()
+                .capabilities()
+                .has(CAPABILITY_SYMBOL_MEMBERS)
         {
             return self.children();
         }

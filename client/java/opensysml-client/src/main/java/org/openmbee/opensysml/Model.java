@@ -454,8 +454,9 @@ public final class Model {
 
   /**
    * The members of a symbol as symbols, own then inherited, each fetched by the id {@link
-   * Symbol#members()} lists it under; the owned ones ({@link Symbol#childIds()}) from a service
-   * without {@code symbol_members}, which lists no others. A member the service does not resolve
+   * Symbol#members()} lists it under; the owned ones ({@link Symbol#childIds()}) where it lists
+   * none: a service without {@code symbol_members}, or the root of a document, whose declarations
+   * are its children. A member the service does not resolve
    * is left out.
    *
    * <p>Each is read as the symbol's member, so a feature states its direction relative to the
@@ -470,7 +471,7 @@ public final class Model {
   public List<Symbol> members(Symbol symbol) {
     Objects.requireNonNull(symbol, "symbol");
     List<String> ids =
-        connection.capabilities().has(Capabilities.SYMBOL_MEMBERS)
+        connection.capabilities().has(Capabilities.SYMBOL_MEMBERS) && !symbol.members().isEmpty()
             ? symbol.members().stream().map(Symbol.Member::id).toList()
             : symbol.childIds();
     SymbolOptions options = SymbolOptions.defaults().lookup(Lookup.ELEMENT_ID);

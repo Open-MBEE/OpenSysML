@@ -58,8 +58,8 @@ public sealed partial class Model
 
     /// <summary>
     /// The members of a symbol as symbols, own then inherited, each fetched by the id <see cref="Symbol.Members"/> lists it
-    /// under; the owned ones (<see cref="Symbol.ChildIds"/>) from a service without <see cref="Capabilities.SymbolMembers"/>,
-    /// which lists no others. A member the service does not resolve is left out.
+    /// under; the owned ones (<see cref="Symbol.ChildIds"/>) where it lists none: a service without
+    /// <see cref="Capabilities.SymbolMembers"/>, or the root of a document, whose declarations are its children. A member the service does not resolve is left out.
     /// </summary>
     /// <remarks>
     /// Each is read as the symbol's member, so a feature states its direction relative to the symbol: reversed where a
@@ -77,7 +77,7 @@ public sealed partial class Model
     {
         ArgumentNullException.ThrowIfNull(symbol);
         Connection.ThrowIfDisposed();
-        IEnumerable<string> ids = Connection.Capabilities.Has(Capabilities.SymbolMembers)
+        IEnumerable<string> ids = Connection.Capabilities.Has(Capabilities.SymbolMembers) && symbol.Members.Count > 0
             ? symbol.Members.Select(member => member.Id)
             : symbol.ChildIds;
         var options = Connection.Capabilities.Has(Capabilities.SymbolMemberDirection)

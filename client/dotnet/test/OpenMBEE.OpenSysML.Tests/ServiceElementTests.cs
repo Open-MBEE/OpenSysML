@@ -121,6 +121,10 @@ public sealed class ServiceElementTests(ServiceFixture services) : IClassFixture
         Assert.Equal("in", await DirectionAsync("P::CmdPort::cmd", "P::Device::pIn"));
         Assert.Equal("out", await DirectionAsync("P::CmdPort::ack", "P::Device::pIn"));
         Assert.Equal("out", await DirectionAsync("P::CmdPort::cmd", "P::Device::pOut"));
+        // A document root lists no members of its own: its declarations are its children.
+        var root = model.Roots[0];
+        Assert.Empty(root.Members);
+        Assert.Equal(["P"], (await model.MembersAsync(root, Token)).Select(member => member.Name));
     }
 
     [Theory]

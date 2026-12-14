@@ -276,6 +276,18 @@ fn a_conjugated_ports_members_state_their_direction_relative_to_the_port() {
         .and_then(|definition| definition.children())
         .unwrap_or_else(|error| panic!("children failed: {error}"));
     assert_eq!(cmd_and_ack(&children), [("cmd", "out"), ("ack", "in")]);
+    // A document root lists no members of its own: its declarations are its children.
+    let root = model
+        .root()
+        .unwrap_or_else(|| panic!("the parse has no root"));
+    assert!(root.members().is_empty());
+    let declared: Vec<String> = root
+        .member_symbols()
+        .unwrap_or_else(|error| panic!("members of the root failed: {error}"))
+        .iter()
+        .map(|symbol| symbol.name().to_owned())
+        .collect();
+    assert_eq!(declared, ["P"]);
 }
 
 #[test]

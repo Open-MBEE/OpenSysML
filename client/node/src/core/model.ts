@@ -882,6 +882,7 @@ export class Model {
       response.excludedDocuments.map(
         (excluded) => new ExcludedDocument({ document: excluded.document, error: excluded.error }),
       ),
+      memberOf,
     );
   }
 
@@ -1068,13 +1069,17 @@ export class ModelSymbol {
 
   private readonly connection: Connection;
   private readonly modelHash: string;
+  /** The symbol this one was read as a member of, which a refetch names again; empty for none. */
+  private readonly memberOf: string;
 
   constructor(
     connection: Connection,
     modelHash: string,
     info: SymbolInfo,
     excludedDocuments: readonly ExcludedDocument[] = [],
+    memberOf = "",
   ) {
+    this.memberOf = memberOf;
     this.connection = connection;
     this.modelHash = modelHash;
     this.id = info.id;
@@ -1144,14 +1149,17 @@ export class ModelSymbol {
 
   /**
    * Every member in `members`, own then inherited, fetched one call each; the owned ones
-   * (`childIds`) from a service without `symbol_members`, which lists no others. Each is
+   * (`childIds`) where the service lists no members: one without `symbol_members`, or the
+   * root of a document, whose declarations are its children. Each is
    * read as this symbol's member, so a feature states its direction relative to this symbol:
    * reversed where a conjugated port typing lies between (`port p : ~P` reads `P`'s `out`
    * feature as `in`). A service without `symbol_member_direction` states the declared direction.
    */
   async memberSymbols(): Promise<ModelSymbol[]> {
     return this.fetchSymbols(
-      this.connection.info.has(CAPABILITY_SYMBOL_MEMBERS) ? this.members.map((member) => member.id) : this.childIds,
+      this.connection.info.has(CAPABILITY_SYMBOL_MEMBERS) && this.members.length > 0
+        ? this.members.map((member) => member.id)
+        : this.childIds,
     );
   }
 
@@ -1171,14 +1179,14 @@ export class ModelSymbol {
   }
 
   private async fetchSymbols(ids: readonly string[]): Promise<ModelSymbol[]> {
-    const relative = this.connection.info.has(CAPABILITY_SYMBOL_MEMBER_DIRECTION) ? { memberOf: this.id } : {};
+    const memberOf = this.connection.info.has(CAPABILITY_SYMBOL_MEMBER_DIRECTION) ? this.id : "";
     const responses = await Promise.all(
       ids.map((id) =>
         callRpc(
           this.connection.rpc.getSymbol(
             {
               ...symbolRequest(this.connection.info, this.modelHash, id, LookupKind.ELEMENT_ID, false, false),
-              ...relative,
+              memberOf,
             },
             this.connection.callOptions(),
           ),
@@ -1188,7 +1196,7 @@ export class ModelSymbol {
     const symbols: ModelSymbol[] = [];
     for (const response of responses) {
       if (response.symbol !== undefined) {
-        symbols.push(new ModelSymbol(this.connection, this.modelHash, response.symbol));
+        symbols.push(new ModelSymbol(this.connection, this.modelHash, response.symbol, [], memberOf));
       }
     }
     return symbols;
@@ -1222,14 +1230,17 @@ export class ModelSymbol {
     requireCapability(this.connection.info, CAPABILITY_SYMBOL_MEMBERS, upgradeRemedy(CAPABILITY_SYMBOL_MEMBERS));
     const response = await callRpc(
       this.connection.rpc.getSymbol(
-        symbolRequest(this.connection.info, this.modelHash, this.id, LookupKind.ELEMENT_ID, false, true),
+        {
+          ...symbolRequest(this.connection.info, this.modelHash, this.id, LookupKind.ELEMENT_ID, false, true),
+          memberOf: this.memberOf,
+        },
         this.connection.callOptions(),
       ),
     );
     if (response.symbol === undefined) {
       throw new SymbolNotFoundError(this.id);
     }
-    return new ModelSymbol(this.connection, this.modelHash, response.symbol);
+    return new ModelSymbol(this.connection, this.modelHash, response.symbol, [], this.memberOf);
   }
 }
 

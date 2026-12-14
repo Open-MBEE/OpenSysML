@@ -51,6 +51,34 @@ test("a conjugated port's members state their direction relative to the port", a
   assert.deepEqual(directions(await def.memberSymbols()), { cmd: "out", ack: "in" });
 });
 
+test("a member fetched again with its library members keeps the direction it was read with", async () => {
+  await using connection = await connect();
+  const model = await connection.loads(PORTS);
+
+  const pIn = await model.symbolByName("P::Device::pIn");
+  const cmd = (await pIn.memberSymbols()).find((symbol) => symbol.name === "cmd");
+  assert.ok(cmd);
+  assert.equal(cmd.metadata["direction"], "in");
+  assert.equal((await cmd.withLibraryMembers()).metadata["direction"], "in");
+  const looked = await model.symbolByName("P::CmdPort::cmd", { memberOf: "P::Device::pIn" });
+  assert.equal((await looked.withLibraryMembers()).metadata["direction"], "in");
+  const declared = await model.symbolByName("P::CmdPort::cmd");
+  assert.equal((await declared.withLibraryMembers()).metadata["direction"], "out");
+});
+
+test("a document root lists its declarations as members", async () => {
+  await using connection = await connect();
+  assert.ok(connection.info.has(CAPABILITY_SYMBOL_MEMBERS));
+  const model = await connection.loads(PORTS);
+  const [root] = model.roots;
+  assert.ok(root);
+  assert.deepEqual(root.members, []);
+  assert.deepEqual(
+    (await root.memberSymbols()).map((symbol) => symbol.name),
+    ["P"],
+  );
+});
+
 test("a lookup naming the type it reads a member of reports the relative direction", async () => {
   await using connection = await connect();
   const model = await connection.loads(PORTS);
