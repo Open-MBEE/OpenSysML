@@ -37,58 +37,16 @@ func (r *Resolver) walkUnqualifiedHiding(scope *symbols.Scope, name string, hide
 // walkUnqualifiedReading is walkUnqualifiedHiding which, with started, reads a start marker as the
 // member it starts at as the namespace bearing it has it; one that has none does not bind the name.
 func (r *Resolver) walkUnqualifiedReading(scope *symbols.Scope, name string, hide *refFilter, started bool) resolution {
-	read := func(ns, sym *symbols.Symbol) (*symbols.Symbol, bool) {
-		if !started {
-			return sym, true
-		}
-		return r.startedMember(ns, sym, nil)
-	}
 	// Each namespace answers with all its memberships, inherited and imported ones
 	// too, before the one around it is asked (KerML 8.2.3.5.4).
 	for s := scope; s != nil; s = s.Parent() {
-		// marked: a start marker answered for name where s has no member it starts at.
-		marked := false
-		if sym, ok := r.localBinding(s, name, hide); ok {
-			if sym, ok = read(r.scopeOwner(s), sym); ok {
-				return resolution{sym: sym, ok: true}
-			}
-			marked = true
-		}
-
-		// An accept's payload and an implicitly named parameter are features, never a marker.
-		if sym, ok := r.acceptPayload(s, name); ok && !hide.hides(sym) {
+		if sym, ok := r.unqualifiedIn(s, name, hide, started); ok {
 			return resolution{sym: sym, ok: true}
-		}
-
-		if sym, ok := r.implicitlyNamedMember(s, name, hide); ok {
-			return resolution{sym: sym, ok: true}
-		}
-
-		owner := r.scopeOwner(s)
-		sym, ok, missed := r.visibleMemberReading(owner, name, hide)
-		if ok {
-			if sym, ok = read(owner, sym); ok {
-				return resolution{sym: sym, ok: true}
-			}
-			marked = true
-		}
-		if marked {
-			if sym, ok := r.memberBesideMarker(owner, name, hide); ok {
-				return resolution{sym: sym, ok: true}
-			}
-		}
-		// Only the imports of s itself were read: an owner may hold another namespace.
-		missed = missed && owner != nil && owner.Scope == s
-
-		if sym, ok := r.importedName(s, name, hide, missed); ok {
-			if sym, ok = read(nil, sym); ok {
-				return resolution{sym: sym, ok: true}
-			}
 		}
 	}
 	if root := rootOf(scope); root != nil {
 		if sym, ok := r.localBinding(root, name, hide); ok {
-			if sym, ok = read(nil, sym); ok {
+			if sym, ok = r.readStarted(nil, sym, started); ok {
 				return resolution{sym: sym, ok: true}
 			}
 		}
@@ -98,11 +56,65 @@ func (r *Resolver) walkUnqualifiedReading(scope *symbols.Scope, name string, hid
 	}
 	// Final fallback: check global index (cross-document top-level names)
 	if sym := r.lookupGlobalTop(scope, name); sym != nil && !hide.hides(sym) {
-		if sym, ok := read(nil, sym); ok {
+		if sym, ok := r.readStarted(nil, sym, started); ok {
 			return resolution{sym: sym, ok: true}
 		}
 	}
 	return resolution{}
+}
+
+// readStarted is sym as walkUnqualifiedReading reads it: itself, or with started the
+// member a start marker starts at as ns has it.
+func (r *Resolver) readStarted(ns, sym *symbols.Symbol, started bool) (*symbols.Symbol, bool) {
+	if !started {
+		return sym, true
+	}
+	return r.startedMember(ns, sym, nil)
+}
+
+// unqualifiedIn is what the namespace of s answers for name with all its memberships:
+// its own, then inherited, then imported.
+func (r *Resolver) unqualifiedIn(s *symbols.Scope, name string, hide *refFilter, started bool) (*symbols.Symbol, bool) {
+	// marked: a start marker answered for name where s has no member it starts at.
+	marked := false
+	if sym, ok := r.localBinding(s, name, hide); ok {
+		if sym, ok = r.readStarted(r.scopeOwner(s), sym, started); ok {
+			return sym, true
+		}
+		marked = true
+	}
+
+	// An accept's payload and an implicitly named parameter are features, never a marker.
+	if sym, ok := r.acceptPayload(s, name); ok && !hide.hides(sym) {
+		return sym, true
+	}
+
+	if sym, ok := r.implicitlyNamedMember(s, name, hide); ok {
+		return sym, true
+	}
+
+	owner := r.scopeOwner(s)
+	sym, ok, missed := r.visibleMemberReading(owner, name, hide)
+	if ok {
+		if sym, ok = r.readStarted(owner, sym, started); ok {
+			return sym, true
+		}
+		marked = true
+	}
+	if marked {
+		if sym, ok := r.memberBesideMarker(owner, name, hide); ok {
+			return sym, true
+		}
+	}
+	// Only the imports of s itself were read: an owner may hold another namespace.
+	missed = missed && owner != nil && owner.Scope == s
+
+	if sym, ok := r.importedName(s, name, hide, missed); ok {
+		if sym, ok = r.readStarted(nil, sym, started); ok {
+			return sym, true
+		}
+	}
+	return nil, false
 }
 
 // memberReadingMarker is sym, which ns answered for name, as an alias or a subsetting target reads

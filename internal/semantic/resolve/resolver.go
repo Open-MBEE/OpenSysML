@@ -821,11 +821,7 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 	// A filter that skips the naming target or the borrowed name is the one qn's own
 	// site resolves it under, so its answer is qn's and replaces an unfiltered one.
 	cacheMain := hide == nil || hide.skipNamingTarget || hide.skipBorrowedName
-	if cacheMain {
-		if res, done := r.memo[qn]; done && (hide == nil || !res.unfiltered) {
-			return r.found(res)
-		}
-	} else if res, done := r.filtered[filteredMemoKey{qn: qn, decl: hide.decl}]; done {
+	if res, done := r.memoizedQualified(qn, hide, cacheMain); done {
 		return r.found(res)
 	}
 	mode, keyed := r.modeKey(qn, hide)
@@ -838,6 +834,54 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 		r.CutShort(depth)
 		return nil, false
 	}
+	res, settled := r.readQualifiedPastAlias(scope, qn, hide)
+	if !settled || (r.leadPassed && r.leadOf.Imported == qn) {
+		return r.found(res)
+	}
+	// A failure met during a semantic query is not memoized: the reference it
+	// belongs to must still report when its own document is resolved.
+	if keyed && (res.ok || r.quiet == 0) {
+		journalNew(r, r.modeMemo, mode, qn)
+		r.modeMemo[mode] = res
+	}
+	if (res.ok || r.quiet == 0) && r.allVisible == 0 {
+		r.memoizeQualified(qn, hide, cacheMain, res)
+	}
+	return r.found(res)
+}
+
+// filteredKey keys the memo of a qualified name read under a filter the main memo does not serve.
+func filteredKey(qn *ast.QualifiedName, hide *refFilter) filteredMemoKey {
+	return filteredMemoKey{qn: qn, decl: hide.decl}
+}
+
+// memoizedQualified is the settled answer for qn under hide, when one is kept.
+func (r *Resolver) memoizedQualified(qn *ast.QualifiedName, hide *refFilter, cacheMain bool) (resolution, bool) {
+	if cacheMain {
+		res, done := r.memo[qn]
+		return res, done && (hide == nil || !res.unfiltered)
+	}
+	res, done := r.filtered[filteredKey(qn, hide)]
+	return res, done
+}
+
+// memoizeQualified keeps the settled answer for qn under hide.
+func (r *Resolver) memoizeQualified(qn *ast.QualifiedName, hide *refFilter, cacheMain bool, res resolution) {
+	if cacheMain {
+		if res.ok || hide == nil {
+			res.unfiltered = hide == nil
+			r.memoize(qn, res)
+		}
+		return
+	}
+	key := filteredKey(qn, hide)
+	journalNew(r, r.filtered, key, qn)
+	r.filtered[key] = res
+}
+
+// readQualifiedPastAlias walks qn from scope; settled reports that the answer holds beyond this read. A reference
+// through an alias waits for the alias's own target, read here only when no lookup it may wait on is under way.
+func (r *Resolver) readQualifiedPastAlias(scope *symbols.Scope, qn *ast.QualifiedName, hide *refFilter) (res resolution, settled bool) {
 	read := func() (resolution, bool) {
 		r.resolving[qn] = r.Enter()
 		// A feature that took its name from qn is never what qn names.
@@ -847,45 +891,22 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 		pending := r.aliasPending(res.sym)
 		return res, r.leave(!res.ok || r.aliasMissed(res.sym)) && !pending
 	}
-	res, settled := read()
-	// A reference through an alias waits for the alias's own target reference,
-	// read here only when no lookup that it may itself wait on is under way.
-	if alias := res.sym; r.aliasUnread(alias) {
-		switch {
-		case len(r.frames) > 0 || len(r.resolvingImports) > 0:
-			settled = false
-		case !r.resolvingAlias[alias]:
-			r.resolvingAlias[alias] = true
-			r.AliasTarget(alias)
-			delete(r.resolvingAlias, alias)
-			res, settled = read()
-			settled = settled && !r.aliasUnread(res.sym)
-		}
+	res, settled = read()
+	alias := res.sym
+	if !r.aliasUnread(alias) {
+		return res, settled
 	}
-	if !settled || (r.leadPassed && r.leadOf.Imported == qn) {
-		return r.found(res)
+	switch {
+	case len(r.frames) > 0 || len(r.resolvingImports) > 0:
+		settled = false
+	case !r.resolvingAlias[alias]:
+		r.resolvingAlias[alias] = true
+		r.AliasTarget(alias)
+		delete(r.resolvingAlias, alias)
+		res, settled = read()
+		settled = settled && !r.aliasUnread(res.sym)
 	}
-	// A failure met during a semantic query is not memoized: the reference it
-	// belongs to must still report when its own document is resolved.
-	if keyed {
-		if res.ok || r.quiet == 0 {
-			journalNew(r, r.modeMemo, mode, qn)
-			r.modeMemo[mode] = res
-		}
-	}
-	if (res.ok || r.quiet == 0) && r.allVisible == 0 {
-		if cacheMain {
-			if res.ok || hide == nil {
-				res.unfiltered = hide == nil
-				r.memoize(qn, res)
-			}
-		} else if res.ok || r.quiet == 0 {
-			key := filteredMemoKey{qn: qn, decl: hide.decl}
-			journalNew(r, r.filtered, key, qn)
-			r.filtered[key] = res
-		}
-	}
-	return r.found(res)
+	return res, settled
 }
 
 // ResolveName resolves a single-segment (unqualified) reference from the given

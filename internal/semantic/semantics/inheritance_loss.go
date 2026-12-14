@@ -217,8 +217,28 @@ func (m *Model) walkInheritanceLoss(sym *symbols.Symbol, walked map[*symbols.Sym
 	}
 	unoffered := lossSet{from: m.unofferedBy(contributors, losses)}
 	// Condition 1: a feature another inheritable membership redefines is removed.
+	reached := m.offerRedefiners(loss, contributors, losses)
+	unoffered.dropOwnMembers(sym)
+	inherited := lossSet{from: unoffered.set()}
+	for _, reach := range reached {
+		for target := range reach {
+			inherited.add(target)
+		}
+	}
+	m.loseLibraryEnds(&inherited, loss.redefiners, reached)
+	inherited.dropOwnMembers(sym)
+	loss.unoffered, loss.inherited = unoffered.set(), inherited.set()
+	// What sym inherits is known before its own features are read: resolving
+	// the features they redefine asks for it.
+	m.redefLoss[sym] = loss
+	loss.full = m.lossWithOwn(sym, loss, m.ownRedefinitions(sym, nil))
+	return loss
+}
+
+// offerRedefiners lists on loss the features the contributors offer, their own inheritable
+// members and those they pass on, that redefine something, each once, and returns what each reaches.
+func (m *Model) offerRedefiners(loss *inheritanceLoss, contributors []*symbols.Symbol, losses []*inheritanceLoss) (reached []map[*symbols.Symbol]bool) {
 	offered := make(map[*symbols.Symbol]bool)
-	var reached []map[*symbols.Symbol]bool
 	offer := func(feature *symbols.Symbol) {
 		if offered[feature] {
 			return
@@ -244,30 +264,21 @@ func (m *Model) walkInheritanceLoss(sym *symbols.Symbol, walked map[*symbols.Sym
 			offer(feature)
 		}
 	}
-	unoffered.dropOwnMembers(sym)
-	inherited := lossSet{from: unoffered.set()}
-	for _, reach := range reached {
-		for target := range reach {
-			inherited.add(target)
-		}
-	}
-	// A library end redefining what a declared end redefines by position is lost with it.
-	for _, end := range loss.redefiners {
+	return reached
+}
+
+// loseLibraryEnds adds to inherited each library end among redefiners that redefines
+// what a declared end redefines by position: it is lost with it.
+func (m *Model) loseLibraryEnds(inherited *lossSet, redefiners []*symbols.Symbol, reached []map[*symbols.Symbol]bool) {
+	for _, end := range redefiners {
 		for _, target := range m.declaredEndRedefinitions(end) {
-			for i, other := range loss.redefiners {
+			for i, other := range redefiners {
 				if reached[i][target] && declaresEnd(other) && m.resolver.Index().Library(other) {
 					inherited.add(other)
 				}
 			}
 		}
 	}
-	inherited.dropOwnMembers(sym)
-	loss.unoffered, loss.inherited = unoffered.set(), inherited.set()
-	// What sym inherits is known before its own features are read: resolving
-	// the features they redefine asks for it.
-	m.redefLoss[sym] = loss
-	loss.full = m.lossWithOwn(sym, loss, m.ownRedefinitions(sym, nil))
-	return loss
 }
 
 // cutShortLoss records that a reader was answered by a loss still being walked.

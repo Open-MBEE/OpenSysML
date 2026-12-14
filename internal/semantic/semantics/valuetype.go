@@ -29,6 +29,9 @@ const (
 	fqnMetaobject                 = "Metaobjects::Metaobject"
 	fqnTensorMeasurementReference = "MeasurementReferences::TensorMeasurementReference"
 	fqnTensorQuantityValue        = "Quantities::TensorQuantityValue"
+	fqnObject                     = "Objects::Object"
+	fqnAction                     = "Actions::Action"
+	fqnEnclosedPerformances       = "Performances::Performance::enclosedPerformances"
 )
 
 // Conformance is the outcome of judging an expression's value against a type.
