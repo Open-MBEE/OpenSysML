@@ -145,6 +145,14 @@ InstancePaths paths = model.instancePaths(engine);       // or by id, or by path
 paths.paths().get(0).steps();    // InstancePaths.Step records; paths.truncated() when the search was bounded
 ```
 
+`model.members(symbol)` fetches every member `symbol.members()` lists as a `Symbol`. Each is read
+as a feature of the symbol that lists it, so its `metadata().get("direction")` is the direction
+relative to that symbol: `cmd`, declared `out` in `port def CmdPort`, reads `in` among the members
+of `port pIn : ~CmdPort`. `SymbolOptions.defaults().asMemberOf(typeId)` asks the same of one
+lookup. Both need the `symbol_member_direction` capability: a listing from an older service states
+the declared direction, and `asMemberOf` is refused with a `CapabilityException` before anything
+is sent.
+
 `members()` is populated by a service advertising `symbol_members` and empty from one that
 does not; asking for library members, `elementProperties` and `instancePaths` are each refused
 with a `CapabilityException` before anything is sent when the service lacks `symbol_members`,

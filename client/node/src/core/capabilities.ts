@@ -11,6 +11,8 @@ export const CAPABILITY_TYPE_FACTS = "type_facts";
 export const CAPABILITY_SYMBOL_ATTRIBUTES = "symbol_attributes";
 /** Populated `SymbolInfo.members`: every member, own and inherited, with its provenance. */
 export const CAPABILITY_SYMBOL_MEMBERS = "symbol_members";
+/** `GetSymbolRequest.memberOf` honoured: a feature's direction stated relative to the type it is read as a member of. */
+export const CAPABILITY_SYMBOL_MEMBER_DIRECTION = "symbol_member_direction";
 /** `GetSymbolRequest.resolveName` honoured; without it every id is read as one the service reported. */
 export const CAPABILITY_SYMBOL_NAME_RESOLUTION = "symbol_name_resolution";
 /** Populated `SymbolInfo.annotating_metadata_ids`: the metadata usages annotating a symbol. */
