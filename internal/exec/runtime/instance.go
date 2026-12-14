@@ -1683,6 +1683,12 @@ func (inst *Instance) materializeUnvalued(ctx *Context, fv *FeatureValue, name s
 				return fv, err
 			}
 		}
+		// One no feature subsets, the last of a chain a namespace-owned binding ends at, holds its class's value.
+		if len(ctx.subsettingFeaturesOf(inst, name)) == 0 {
+			if held, err := inst.holdNamespaceClassValue(ctx, fv, name); err != nil || held {
+				return fv, err
+			}
+		}
 		return inst.holdContributions(ctx, fv, name)
 	}
 
@@ -1693,6 +1699,11 @@ func (inst *Instance) materializeUnvalued(ctx *Context, fv *FeatureValue, name s
 			return nil, err
 		}
 		return fv, nil
+	}
+
+	// The last feature of a chain a namespace-owned binding ends at holds its class's value.
+	if held, err := inst.holdNamespaceClassValue(ctx, fv, name); err != nil || held {
+		return fv, err
 	}
 
 	// Lazy instantiation: a composite feature holds objects of its own.

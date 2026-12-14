@@ -1,0 +1,104 @@
+package runtime
+
+import (
+	"strings"
+	"testing"
+)
+
+// A chain end of a namespace-owned binding whose last feature states no value takes the
+// class's value: no object of its own is made for it, composite or referential.
+func TestRuntimeRobustnessNamespaceBindingChainEndTakesClassValue(t *testing.T) {
+	const conflict = `package test {
+		part def Inner;
+		part def Outer;
+		part def SpecialOuter :> Outer { part inner : Inner; }
+		part def Holder { PART outer : Outer; }
+		part holder : Holder[1];
+		part special : SpecialOuter[1];
+		bind holder.outer = special;
+		requirement def OnOuter { subject o : Outer; }
+		requirement def OnInner { subject i : Inner; }
+		requirement onOuter : OnOuter;
+		requirement onInner : OnInner;
+		satisfy onOuter by special;
+		satisfy onInner by special.inner;
+	}`
+	const value = `package test {
+		private import ScalarValues::Real;
+		part def Box { attribute x : Real; }
+		part def SpecialBox :> Box { attribute :>> x = 1.0; }
+		part def Holder { PART box : Box; }
+		part holder : Holder[1];
+		part special : SpecialBox[1];
+		bind holder.box = special;
+		requirement def XIsOne { subject b : Box; require constraint { b.x == 1.0 } }
+		requirement xIsOne : XIsOne;
+		satisfy xIsOne by holder.box;
+	}`
+	for _, kind := range []string{"part", "ref part"} {
+		name := strings.ReplaceAll(kind, " ", "_")
+		t.Run("satisfactions_hold_"+name, func(t *testing.T) {
+			for _, model := range []string{conflict, value} {
+				idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, strings.Replace(model, "PART", kind, 1)))
+				assertions := ctx.SatisfyAssertionsIn(idx.DocumentRoot("<test>"))
+				if len(assertions) == 0 {
+					t.Fatal("no satisfy assertions")
+				}
+				for _, a := range assertions {
+					if ok, err := ctx.EvaluateSatisfaction(a); err != nil || !ok {
+						t.Errorf("%s = %v, %v, want it to hold", a.Text(), ok, err)
+					}
+				}
+			}
+		})
+		for _, order := range [][]string{
+			{"special.inner", "holder.outer.inner", "holder.outer === special", "holder.outer.inner === special.inner"},
+			{"holder.outer.inner === special.inner", "holder.outer === special", "special.inner"},
+			{"holder", "special", "holder.outer === special", "holder.outer.inner === special.inner"},
+		} {
+			t.Run("one_object_"+name+"_"+strings.ReplaceAll(order[0], " ", "_"), func(t *testing.T) {
+				idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, strings.Replace(conflict, "PART", kind, 1)))
+				scope := oneSymbol(t, idx, "test").Scope
+				for _, src := range order {
+					val, err := evalIn(t, ctx, scope, src)
+					if err != nil {
+						t.Fatalf("%s: %v", src, err)
+					}
+					if strings.Contains(src, "===") && !(val.isBool() && val.Const.Bool) {
+						t.Errorf("%s = %v, want true", src, val)
+					}
+				}
+			})
+		}
+		t.Run("value_"+name, func(t *testing.T) {
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, strings.Replace(value, "PART", kind, 1)))
+			val, err := evalIn(t, ctx, oneSymbol(t, idx, "test").Scope, "holder.box.x == 1.0")
+			if err != nil || !val.isBool() || !val.Const.Bool {
+				t.Errorf("holder.box.x == 1.0 = %v, %v, want true", val, err)
+			}
+		})
+	}
+	// A chain end whose value the model states carries it into the class.
+	t.Run("stated_end", func(t *testing.T) {
+		stated := strings.Replace(conflict, "PART outer : Outer;", "ref part outer : Outer = other;", 1)
+		stated = strings.Replace(stated, "part holder", "part other : Outer[1];\n\t\t\tpart holder", 1)
+		idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, stated))
+		scope := oneSymbol(t, idx, "test").Scope
+		for _, src := range []string{"special === other", "holder.outer === other"} {
+			if val, err := evalIn(t, ctx, scope, src); err != nil || !val.isBool() || !val.Const.Bool {
+				t.Errorf("%s = %v, %v, want true", src, val, err)
+			}
+		}
+	})
+	// An optional last feature takes the class's value as a required one does.
+	t.Run("optional_end", func(t *testing.T) {
+		optional := strings.Replace(conflict, "PART outer : Outer;", "part outer : Outer[0..1];", 1)
+		idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, optional))
+		scope := oneSymbol(t, idx, "test").Scope
+		for _, src := range []string{"special === holder.outer", "holder.outer.inner === special.inner"} {
+			if val, err := evalIn(t, ctx, scope, src); err != nil || !val.isBool() || !val.Const.Bool {
+				t.Errorf("%s = %v, %v, want true", src, val, err)
+			}
+		}
+	})
+}
