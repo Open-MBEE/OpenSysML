@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -183,7 +184,7 @@ func migrateInput(name string, data []byte, _, to convert.Format) (produced, err
 	if err != nil {
 		return produced{}, err
 	}
-	migrated, err := convert.Migrate(name, data, to, migOpts)
+	migrated, err := convert.Migrate(context.Background(), name, data, to, migOpts)
 	if err != nil {
 		return produced{}, err
 	}

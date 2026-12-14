@@ -642,16 +642,7 @@ func (s *SymbolIDs) expressionID(sym *symbols.Symbol) (string, bool) {
 		// The wrapper's referent is the condition, minted off the wrapper (changeArgument).
 		return s.partID(owner, "change")
 	case symbols.ExpressionChainFeature, symbols.ExpressionOperand:
-		if owner.Implicit != nil && semantics.IsFilterPackage(owner.Implicit.Owner) {
-			// A filter package's condition is minted off the import written with the filter.
-			filtered := s.model.FilterPackageImport(owner.Implicit.Owner)
-			base, ok := s.of(filtered)
-			if !ok {
-				return "", false
-			}
-			return rdf.ExpressionNodeID(base, sym.Expr.Slot), true
-		}
-		return s.partID(owner, sym.Expr.Slot)
+		return s.operandID(sym, owner)
 	case symbols.ExpressionAccess:
 		// A feature an assignment's target nests is minted at its slot (nodeParameter).
 		return s.partID(owner, sym.Expr.Slot)
@@ -671,51 +662,82 @@ func (s *SymbolIDs) expressionID(sym *symbols.Symbol) (string, bool) {
 	case symbols.ExpressionConnectorEnd:
 		return s.partID(owner, rdf.ConnectorEndPosition(sym.Expr.Index))
 	case symbols.ExpressionBound:
-		// A range's bound is minted off the feature declaring the range, or off a
-		// multiplicity declaration's own id (multiplicityBound).
-		if _, declared := owner.Decl.(*ast.MultiplicityDecl); declared {
-			return s.partID(owner, sym.Expr.Slot)
-		}
-		if owner.OwnerScope == nil || owner.OwnerScope.Owner() == nil {
-			return "", false
-		}
-		return s.partID(owner.OwnerScope.Owner(), sym.Expr.Slot)
+		return s.boundID(sym, owner)
 	case symbols.ExpressionTransitionLinkParameter:
 		// A transition's link parameters are minted at linkparam and triggerparam (transitionHeadMembers).
 		return s.partID(owner, []string{"linkparam", "triggerparam"}[sym.Expr.Index])
 	case symbols.ExpressionTriggerAction:
-		// The trigger's accept is minted as the transition's `@trigger` member (encodeTrigger), off the
-		// transition's qualified name whatever id the transition declares.
-		if element, _, ok := s.ids.OfExpressionPart(doc, owner.Decl, "trigger"); ok && element != "" {
-			return element, true
-		}
-		if base, ok := s.of(owner); ok {
-			return base + encodedSegment(naming.TriggerSegment), true
-		}
+		return s.triggerActionID(sym, owner)
 	case symbols.ExpressionPayload:
-		if slot, ok := semantics.NodeParameterSlot(sym); ok {
-			// An assignment's or loop's parameter is minted at its slot (nodeParameter).
-			return s.partID(owner, slot)
+		return s.payloadID(sym, owner)
+	}
+	return s.declaredExpressionID(sym, owner)
+}
+
+// operandID is the id of an operand or chain feature, minted at its slot off its owner.
+func (s *SymbolIDs) operandID(sym, owner *symbols.Symbol) (string, bool) {
+	if owner.Implicit != nil && semantics.IsFilterPackage(owner.Implicit.Owner) {
+		// A filter package's condition is minted off the import written with the filter.
+		filtered := s.model.FilterPackageImport(owner.Implicit.Owner)
+		base, ok := s.of(filtered)
+		if !ok {
+			return "", false
 		}
-		if owner.Kind == symbols.SymbolSendActionUsage {
-			// A send's argument parameter is its unnamed member at the argument's position, minted off the
-			// send's qualified name whatever id the send declares (encodeSendArguments).
-			if id, ok := s.ids.OfPositionalMember(doc, owner.Decl, sym.Expr.Index); ok {
-				return id, true
-			}
-			base, ok := s.of(owner)
-			if !ok {
-				return "", false
-			}
-			return base + encodedSegment(fmt.Sprintf("@%d", sym.Expr.Index)), true
-		}
-		if id, ok := s.ids.OfDeclaration(doc, sym.Decl, ""); ok {
+		return rdf.ExpressionNodeID(base, sym.Expr.Slot), true
+	}
+	return s.partID(owner, sym.Expr.Slot)
+}
+
+// boundID is the id of a range's bound.
+func (s *SymbolIDs) boundID(sym, owner *symbols.Symbol) (string, bool) {
+	// A range's bound is minted off the feature declaring the range, or off a
+	// multiplicity declaration's own id (multiplicityBound).
+	if _, declared := owner.Decl.(*ast.MultiplicityDecl); declared {
+		return s.partID(owner, sym.Expr.Slot)
+	}
+	if owner.OwnerScope == nil || owner.OwnerScope.Owner() == nil {
+		return "", false
+	}
+	return s.partID(owner.OwnerScope.Owner(), sym.Expr.Slot)
+}
+
+// triggerActionID is the id of the accept a transition's trigger states.
+func (s *SymbolIDs) triggerActionID(sym, owner *symbols.Symbol) (string, bool) {
+	// The trigger's accept is minted as the transition's `@trigger` member (encodeTrigger), off the
+	// transition's qualified name whatever id the transition declares.
+	if element, _, ok := s.ids.OfExpressionPart(sym.DocName, owner.Decl, "trigger"); ok && element != "" {
+		return element, true
+	}
+	if base, ok := s.of(owner); ok {
+		return base + encodedSegment(naming.TriggerSegment), true
+	}
+	return s.declaredExpressionID(sym, owner)
+}
+
+// payloadID is the id of a payload parameter.
+func (s *SymbolIDs) payloadID(sym, owner *symbols.Symbol) (string, bool) {
+	if slot, ok := semantics.NodeParameterSlot(sym); ok {
+		// An assignment's or loop's parameter is minted at its slot (nodeParameter).
+		return s.partID(owner, slot)
+	}
+	if owner.Kind == symbols.SymbolSendActionUsage {
+		// A send's argument parameter is its unnamed member at the argument's position, minted off the
+		// send's qualified name whatever id the send declares (encodeSendArguments).
+		if id, ok := s.ids.OfPositionalMember(sym.DocName, owner.Decl, sym.Expr.Index); ok {
 			return id, true
 		}
-		// A time or change trigger's payload is an implied unnamed parameter of the accept.
-		if base, ok := s.of(owner); ok {
-			return base + encodedSegment(fmt.Sprintf("@%d", sym.Expr.Index)), true
+		base, ok := s.of(owner)
+		if !ok {
+			return "", false
 		}
+		return base + encodedSegment(fmt.Sprintf("@%d", sym.Expr.Index)), true
+	}
+	if id, ok := s.ids.OfDeclaration(sym.DocName, sym.Decl, ""); ok {
+		return id, true
+	}
+	// A time or change trigger's payload is an implied unnamed parameter of the accept.
+	if base, ok := s.of(owner); ok {
+		return base + encodedSegment(fmt.Sprintf("@%d", sym.Expr.Index)), true
 	}
 	return s.declaredExpressionID(sym, owner)
 }
