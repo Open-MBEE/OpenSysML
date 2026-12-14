@@ -14,12 +14,14 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -213,10 +215,18 @@ final class PullAction extends MDAction {
     Path file = replaces ? destination.toRealPath() : destination.toAbsolutePath();
     Path written = file.resolveSibling(file.getFileName() + "." + UUID.randomUUID() + ".part");
     try {
-      // A new file takes the permissions any file the user creates does, not a temporary file's.
-      Files.writeString(written, text, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+      // A new file takes the permissions any file the user creates does, not a temporary file's;
+      // one that replaces a file is never readable by more than that file was.
       PosixFileAttributeView kept = replaces ? Files.getFileAttributeView(file, PosixFileAttributeView.class) : null;
-      if (kept != null) Files.setPosixFilePermissions(written, kept.readAttributes().permissions());
+      if (kept == null) {
+        Files.createFile(written);
+      } else {
+        Set<PosixFilePermission> permissions = kept.readAttributes().permissions();
+        Files.createFile(written, PosixFilePermissions.asFileAttribute(permissions));
+        // The creation mask may have narrowed them.
+        Files.setPosixFilePermissions(written, permissions);
+      }
+      Files.writeString(written, text, StandardCharsets.UTF_8);
       try {
         Files.move(written, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
       } catch (AtomicMoveNotSupportedException unsupported) {
