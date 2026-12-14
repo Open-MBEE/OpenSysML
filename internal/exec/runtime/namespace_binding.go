@@ -322,6 +322,8 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 		text string
 	}
 	var vals []held
+	// stated is the value each valued member's own declaration gave.
+	stated := make(map[*symbols.Symbol]Value)
 	// required is the most values a chain end taking the class's value requires of it.
 	var required int64
 	seen := make(map[*symbols.Symbol]bool)
@@ -366,6 +368,7 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 				return nil, true, err
 			}
 			vals = append(vals, held{val, ctx.bindingEndpointText(src.binding, src.end)})
+			stated[src.usage] = val
 			continue
 		}
 		ctx.namespaceChainReads[class] = true
@@ -584,10 +587,13 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 					ctx.recordOccurrenceTail(member, seq.required)
 					recorded = append(recorded, member)
 				}
-				// A valued member naming no object keeps its value as the class's, for a read through the binding.
-				if _, bound := ctx.namespaceBindings[member]; !bound && !namespaceObjectUsage(member) {
-					ctx.bindNamespace(member, val)
-					taken = append(taken, member)
+				// A valued member naming no object keeps the value it states, equal to the class's,
+				// for a read through the binding.
+				if own, ok := stated[member]; ok && !namespaceObjectUsage(member) {
+					if _, bound := ctx.namespaceBindings[member]; !bound {
+						ctx.bindNamespace(member, own)
+						taken = append(taken, member)
+					}
 				}
 				continue
 			}

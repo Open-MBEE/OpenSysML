@@ -187,4 +187,20 @@ func TestRuntimeRobustnessNamespaceBindingChainEndTakesClassValue(t *testing.T) 
 			}
 		}
 	})
+	// Each valued attribute keeps the value it states: resolving the binding changes neither's type.
+	t.Run("scalar_members_keep_their_values", func(t *testing.T) {
+		src := `package test {
+			private import ScalarValues::*;
+			attribute a : Integer = 1;
+			attribute b : Real = 1.0;
+			bind a = b;
+		}`
+		exprs := []string{"a == b", "a hastype Integer", "not (b hastype Integer)"}
+		idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+		for _, expr := range exprs {
+			if val, err := evalIn(t, ctx, oneSymbol(t, idx, "test").Scope, expr); err != nil || !val.isBool() || !val.Const.Bool {
+				t.Errorf("%s = %v, %v, want true", expr, val, err)
+			}
+		}
+	})
 }
